@@ -18,8 +18,10 @@ except ImportError:          # Python before 3.11: defaults only
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATH = os.path.join(HERE, "hopper_settings.toml")
 AGENTS = ("gemini", "codex", "claude")
+FLOORS = ("quota_floor_5h", "quota_floor_weekly")
 DEFAULTS = {
-    "quota_floor": {"gemini": 0.15, "codex": 0.15, "claude": 0.25},
+    "quota_floor_5h": {"gemini": 0.15, "codex": 0.15, "claude": 0.25},
+    "quota_floor_weekly": {"gemini": 0.05, "codex": 0.15, "claude": 0.25},
     "quota": {"gemini_fresh_minutes": 30},
     "routes": {"either": [("gemini", None), ("codex", None), ("claude", "sonnet")],
                "codex": [("codex", None), ("claude", "opus")],
@@ -63,13 +65,14 @@ def read(path=None):
     except tomllib.TOMLDecodeError as e:
         return s, [f"{os.path.basename(path)} isn't valid TOML ({e}): using the built-in settings"]
     problems = []
-    for name, value in raw.get("quota_floor", {}).items():
-        if name not in AGENTS:
-            problems.append(f"[quota_floor] {name}: not an agent (use {', '.join(AGENTS)})")
-        elif isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
-            problems.append(f"[quota_floor] {name} = {value!r}: should be a bare number from 0 to 1, like 0.10")
-        else:
-            s["quota_floor"][name] = float(value)
+    for section in FLOORS:
+        for name, value in raw.get(section, {}).items():
+            if name not in AGENTS:
+                problems.append(f"[{section}] {name}: not an agent (use {', '.join(AGENTS)})")
+            elif isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
+                problems.append(f"[{section}] {name} = {value!r}: should be a bare number from 0 to 1, like 0.10")
+            else:
+                s[section][name] = float(value)
     minutes = raw.get("quota", {}).get("gemini_fresh_minutes", s["quota"]["gemini_fresh_minutes"])
     if isinstance(minutes, bool) or not isinstance(minutes, (int, float)) or minutes <= 0:
         problems.append(f"[quota] gemini_fresh_minutes = {minutes!r}: should be a bare number of minutes, like 30")
@@ -109,7 +112,8 @@ def main():
     s, problems = read()
     for p in problems:
         print("problem: " + p)
-    print("quota floors: " + ", ".join(f"{a} {v:.0%}" for a, v in s["quota_floor"].items()))
+    print("quota floors (5-hour / weekly): " + ", ".join(
+        f"{a} {s['quota_floor_5h'][a]:.0%} / {s['quota_floor_weekly'][a]:.0%}" for a in AGENTS))
     print(f"a Gemini reading counts for {s['quota']['gemini_fresh_minutes']} min")
     for name, route in s["routes"].items():
         print(f"For: {name}: " + " then ".join(a + (f" ({m})" if m else f" ({s['models'][a]})") for a, m in route))

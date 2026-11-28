@@ -37,21 +37,24 @@ with open(hs.PATH, "rb") as f:
 missing = [f"[{sec}] {k}" for sec, values in hs.DEFAULTS.items() for k in values if k not in shipped.get(sec, {})]
 check("the shipped file lists every setting (its values are William's to tune)", missing == [], missing)
 
+s, problems = hs.read(write("[quota_floor_5h]\ngemini = 0.2\n[quota_floor_weekly]\ngemini = 0.02\n"))
+check("the 5-hour and weekly floors are read apart",
+      problems == [] and s["quota_floor_5h"]["gemini"] == 0.2 and s["quota_floor_weekly"]["gemini"] == 0.02, (s, problems))
 s, problems = hs.read("")
 check("no file named: the built-in settings, no problem", s == hs.DEFAULTS and problems == [])
 s, problems = hs.read(os.path.join(tmp, "missing.toml"))
 check("a missing file: the built-in settings, one problem", s == hs.DEFAULTS and len(problems) == 1, problems)
 
-s, problems = hs.read(write("[quota_floor]\ngemini = 0.10\ncodex = \n"))
+s, problems = hs.read(write("[quota_floor_5h]\ngemini = 0.10\ncodex = \n"))
 check("invalid TOML: the built-in settings, and the problem says it isn't valid TOML",
       s == hs.DEFAULTS and "isn't valid TOML" in problems[0], problems)
 
-s, problems = hs.read(write('[quota_floor]\ngemini = "10%"\nclaude = 0.30\n'))
+s, problems = hs.read(write('[quota_floor_5h]\ngemini = "10%"\nclaude = 0.30\n'))
 check("a floor in quotes: that one falls back, the others are read",
-      s["quota_floor"]["gemini"] == hs.DEFAULTS["quota_floor"]["gemini"] and s["quota_floor"]["claude"] == 0.30, s["quota_floor"])
+      s["quota_floor_5h"]["gemini"] == hs.DEFAULTS["quota_floor_5h"]["gemini"] and s["quota_floor_5h"]["claude"] == 0.30, s["quota_floor_5h"])
 check("... and the problem shows the example form", any("like 0.10" in p for p in problems), problems)
-s, problems = hs.read(write("[quota_floor]\ncodex = 10\n"))
-check("a floor over 1 (10 for 10%) is refused", s["quota_floor"]["codex"] == hs.DEFAULTS["quota_floor"]["codex"] and problems, problems)
+s, problems = hs.read(write("[quota_floor_5h]\ncodex = 10\n"))
+check("a floor over 1 (10 for 10%) is refused", s["quota_floor_5h"]["codex"] == hs.DEFAULTS["quota_floor_5h"]["codex"] and problems, problems)
 
 s, problems = hs.read(write('[routes]\neither = ["codex", "claude:opus"]\ncodex = ["sol"]\n'))
 check("a route is read as (agent, model)", s["routes"]["either"] == [("codex", None), ("claude", "opus")], s["routes"])
@@ -62,12 +65,12 @@ s, problems = hs.read(write('[models]\ncodex = "gpt-6.2-astra"\n[quotas]\nx = 1\
 check("a model is read", s["models"]["codex"] == "gpt-6.2-astra", s["models"])
 check("a misspelt section is reported", any("[quotas]" in p for p in problems), problems)
 
-os.environ["HOPPER_SETTINGS"] = write("[quota_floor]\ngemini = bad\n")
+os.environ["HOPPER_SETTINGS"] = write("[quota_floor_5h]\ngemini = bad\n")
 err = io.StringIO()
 hs.load(out=err); hs.load(out=err)
 check("load reports a problem once, not every poll", err.getvalue().count("hopper settings:") == 1, err.getvalue())
 
-os.environ["HOPPER_SETTINGS"] = write('[routes]\neither = ["claude:haiku"]\n[quota_floor]\nclaude = 0.5\n')
+os.environ["HOPPER_SETTINGS"] = write('[routes]\neither = ["claude:haiku"]\n[quota_floor_5h]\nclaude = 0.5\n')
 import job
 check("the hopper routes by the file", job.route_for("either", {}) == ("claude", "haiku"))
 import launch

@@ -2075,7 +2075,7 @@ check("quota prints one line per agent with 5-hour and weekly left",
       len(q_out) == 3 and "5-hour 83% left (resets " in q["Claude"] and "weekly 25% left (resets " in q["Claude"]
       and "5-hour 50% left, weekly 90% left;" in q["Gemini"], q_out)
 check("quota marks an agent at or under its floor as getting no new jobs",
-      "NO new jobs" in q["Claude"] and "25% floor" in q["Claude"] and "NO new jobs" in q["Codex"]
+      "NO new jobs" in q["Claude"] and "floors: 5-hour 25%, weekly 25%" in q["Claude"] and "NO new jobs" in q["Codex"]
       and "gets new jobs" in q["Gemini"], q_out)
 check("a window past its reset is unknown", "5-hour 10% left" in q["Codex"] and "weekly unknown" in q["Codex"], q["Codex"])
 q_out = []
@@ -2379,8 +2379,12 @@ _qenv = {"AGY_USAGE_DIR": os.path.join(_qdir, "agy"), "CLAUDE_QUOTA_DIR": os.pat
 with patch.dict(os.environ, _qenv):
     _gem(0.5, 0.5); _cla(0.5, 0.5); _cdx(50, 50)
     check("quota: plenty left everywhere is low nowhere", job.quota_low(NOW) == {"gemini": False, "codex": False, "claude": False}, job.quota_low(NOW))
+    _gem(0.9, 0.05)
+    check("quota: Gemini weekly at 5% left is low", job.quota_low(NOW)["gemini"])
     _gem(0.9, 0.10)
-    check("quota: Gemini weekly at 10% left is low", job.quota_low(NOW)["gemini"])
+    check("quota: Gemini weekly at 10% left is not low (its weekly floor is lower)", not job.quota_low(NOW)["gemini"])
+    _gem(0.10, 0.9)
+    check("quota: Gemini 5-hour at 10% left is low (its 5-hour floor is higher)", job.quota_low(NOW)["gemini"])
     _gem(0.01, 0.01, age=31 * 60)
     check("quota: a Gemini sample over 30 min old fails open", not job.quota_low(NOW)["gemini"])
     _cdx(92, 10)

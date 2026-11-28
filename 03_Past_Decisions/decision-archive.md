@@ -48,6 +48,7 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | P59 | The first move takes decision-log.md and decision-archive.md into Napkin/02_Past_Decisi... | Superseded |
 | P76 | While Gemini has 10% or less left of its 5-hour or weekly quota, the hopper gives it no... | Superseded |
 | P77 | While Gemini has 10% or less left of its 5-hour or weekly quota, the hopper gives it no... | Superseded |
+| P83 | The hopper gives Codex and Gemini no new job unless more than 15% of both their 5-hour ... | Superseded |
 | W03a | Hard cell-shaped pigment and per-cell flip timing. | Superseded |
 | W04a | Wave starts only after FreeCAD confirms. | Superseded |
 | W05a | Edits: pigment ripple only; while waiting, an extra amber ring pulses. | Superseded |

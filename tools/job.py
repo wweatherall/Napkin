@@ -2040,16 +2040,20 @@ def _quota_left(agent, now, resets=None):
 
 
 def quota_low(now=None):
-    """{agent: True} for each agent at or under its quota floor (hopper_settings.toml) in any bucket."""
+    """{agent: True} for each agent at or under its 5-hour or weekly quota floor (hopper_settings.toml)."""
     now = now or time.time()
-    floor = _settings()["quota_floor"]
-    return {a: any(v <= floor[a] for v in _quota_left(a, now).values()) for a in floor}
+    return {a: any(v <= _floor(a, k) for k, v in _quota_left(a, now).items()) for a in AGENTS}
+
+
+def _floor(agent, bucket):
+    """The floor for one of _quota_left's buckets: "<agent>-5h", else the weekly one."""
+    return _settings()["quota_floor_5h" if bucket.endswith("-5h") else "quota_floor_weekly"][agent]
 
 
 def quota(out=print, now=None):
     """One line per agent: its 5-hour and weekly quota left, when each resets, and whether the hopper gives it jobs."""
     now = now or time.time()
-    floor, low = _settings()["quota_floor"], quota_low(now)
+    low = quota_low(now)
     for agent in AGENTS:
         resets = {}
         left = _quota_left(agent, now, resets)
@@ -2065,8 +2069,8 @@ def quota(out=print, now=None):
                 today = at.date() == datetime.datetime.fromtimestamp(now).date()
                 when = f" (resets {at:%H:%M})" if today else f" (resets {at:%a %d %b %H:%M})"
             parts.append(f"{label} {left[key]:.0%} left{when}")
-        verdict = (f"NO new jobs (at or under its {floor[agent]:.0%} floor)" if low[agent]
-                   else f"gets new jobs (floor {floor[agent]:.0%})")
+        floors = f"floors: 5-hour {_floor(agent, f'{agent}-5h'):.0%}, weekly {_floor(agent, f'{agent}-weekly'):.0%}"
+        verdict = f"NO new jobs (at or under a floor; {floors})" if low[agent] else f"gets new jobs ({floors})"
         out(f"{agent.capitalize()}: {', '.join(parts)}; {verdict}")
     return 0
 

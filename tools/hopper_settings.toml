@@ -14,12 +14,20 @@
 # Check your edit:   python3 tools/hopper_settings.py      (prints the settings it read, or what's wrong)
 
 
-[quota_floor]
-# An agent with this much or less left of its 5-hour OR weekly quota gets no new jobs.
-# A fraction from 0 to 1: 0.10 means 10% left. 0 turns the floor off for that agent.
-gemini = 0.05
+# Quota floors (P85): an agent at or under EITHER of its two floors gets no new jobs.
+# A fraction from 0 to 1: 0.10 means 10% left. 0 turns that floor off for that agent.
+
+[quota_floor_5h]
+# Left of the 5-hour window: enough to finish a job without stalling partway.
+gemini = 0.15
 codex = 0.15
 claude = 0.25        # higher, because the integrator is usually a Claude session
+
+[quota_floor_weekly]
+# Left of the week: can be lower, since a full 5-hour window may still fit inside what's left.
+gemini = 0.05
+codex = 0.15
+claude = 0.25
 
 
 [quota]
