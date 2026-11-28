@@ -5,10 +5,14 @@ Named scripts for every action a person or worker runs directly. Each script is 
 - `GET_A_JOB.py` — claim the next Ready job (`job.py take`).
 - `SUBMIT_JOB.py` — mark your finished job answered and ready for review (`job.py done`).
 - `ANSWER_A_WORKERS_QUESTION.py` — answer a waiting worker's question (`job.py answer`).
+- `RELAUNCH_A_STALLED_JOB.py` — relaunch a stalled job's session with full permissions, lock holder only (`job.py relaunch`, P79).
+- `SHOW_THE_DIGEST.py` — what the integrator did on William's standing permissions (`job.py digest`; `add "<line>"`, `--clear`; P79, P80).
 - `RETURN_JOB.py` — return a job to the board with review notes (`job.py return`).
 - `CHECK_THE_JOB_BOARD.py` — show the live job queue status (`job.py status`).
 - `WAIT_FOR_THE_NEXT_JOB.py` — wait for the next worker or queue event (`job.py watch --next`).
-- `RUN_THE_HOPPER.py` — run the hopper: launch one worker at a time (`--window` opens a Terminal running `--forever`, `job.py hopper`); draws the animated workshop in a Terminal (plain picture when redirected), and keeps the Mac awake with `caffeinate -i` while any work is left.
+- `RUN_THE_HOPPER.py` — run the hopper: launch one worker at a time (`--window` opens a Terminal running `--forever`, `job.py hopper`); draws the animated workshop in a Terminal (plain picture when redirected); a `--forever` hopper keeps the Mac awake with `caffeinate -i` while any work is left and lets it sleep when none is.
+- `hopper_settings.toml` — the hopper's settings for William to edit (quota floors, who takes each kind of job, each agent's model;
+  read every poll, P78); `python3 tools/hopper_settings.py` checks an edit and prints what's in use.
 - `STOP_THE_HOPPER.py` — the integrator's kill switch: `<session>` stops the running hopper at its next poll; only the lock holder may (`job.py hopper-stop`).
 - `SHOW_THE_HOPPER.py` — draw the responsive Hopper workshop (`--watch` animates in a Terminal, `--plain` draws the original three-part ASCII picture).
 - `WAIT_FOR_THE_HOPPER.py` — wait for the next hopper wake condition without launching (`job.py hopper-wait`).
@@ -29,6 +33,11 @@ Named scripts for every action a person or worker runs directly. Each script is 
 - `protocol_map.py` — rebuild and check the message table and references in `docs/protocol.md` (`python3 tools/protocol_map.py [--check]`).
 - `../../09_Tools/MEASURE_TOKEN_USE.py` — inspect session usage and token benchmarks (moved to `comitatus/09_Tools`, P69; run `python3 ../../09_Tools/MEASURE_TOKEN_USE.py`).
 - `COMPARE_TEST_SUITES.py` — compare viewport suite runs with `tests/reference/` (`compare_suites.py`).
+- `test_inventory.py` — list every check, its file, suite and time in `tests/test_inventory.json` (`--quick` adds the quick lanes, `--report` prints the totals, slowest and unparsed files from the saved file; `--coverage` runs the worker and tools tests under `line_trace.py` and writes `tests/test_coverage.json`, `--coverage-report` prints it; T172, H214, H215).
+- `line_trace.py` — run one Python test under `sys.settrace` (child `python3` and `freecadcmd` processes too) and write the `worker/` and `tools/` lines and functions it ran (H215).
+- `mutate.py` — plant small bugs in `worker/` one at a time in detached worktrees and record which tests catch each (`--lanes N`, `--sample N`, `--budget-minutes M`; rerun to resume, skipping saved mutants; `--matrix` exports `tests/kill_matrix.json`; T171, H217).
+- `kill_matrix.py` — read `tests/kill_matrix.json` (`--report` prints scores per worker file, survivors by function and which tests stand for which; `--tree` writes and prints the draft dense-test tree `tests/dense_tree_draft.json`; T171, H218).
+- `reading_cost.py` — what each agent read before and while doing a job, from the saved transcripts (`<H0NN>` for one job, `--all` writes `tests/reading_cost.json`, `--report` prints it by kind and day; T175, H216).
 - `CHECK_TYPED_LENGTHS_AGAINST_FREECAD.py` — regenerate `tests/length_cases.json` with `freecadcmd` (`length_cases.py`).
 - `UPDATE_OLD_FILES.py` — one-time updater rewriting pre-H199 ops in `.FCStd` and `.json` files (`worker/update_old_files.py`).
 - `TEST_YOUR_CODE_FAST.sh` — run the quick test (`quicktest.sh`).

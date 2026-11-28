@@ -6,13 +6,15 @@ and can't skip the brief.
 
 Runs `tools/startup.py --role worker` in the main checkout, writes the brief and the worker's instruction ("check the
 board") to scratch/launch/<name>.txt, and opens a Terminal window running the agent with that file as its first
-prompt. William's own permission settings apply, with one exception: Gemini runs with --dangerously-skip-permissions
-for now (William, 2026-11-27), while we find out which prompt stalls Gemini workers before they commit; set
-GEMINI_SKIP_PERMISSIONS to False to stop. Claude and Codex never get a bypass or full-access flag. --dry-run prints the
+prompt. William's own permission settings apply, with two exceptions: Gemini runs with --dangerously-skip-permissions
+for now (William, 2026-11-27), while we find out which prompt stalls Gemini workers before they commit (set
+GEMINI_SKIP_PERMISSIONS to False to stop); and a stalled job's session that the integrator relaunches gets its agent's
+bypass flag (FULL_PERMISSIONS, P79, William 2026-11-28). A fresh Claude or Codex launch never gets one. --dry-run prints the
 Terminal command and the prompt's first lines instead of opening the window. Run outside the sandbox (osascript).
 
 Models: Gemini `gemini-4-hydrogen-medium` (default; `gemini-4-neon-medium` when asked), Claude `sonnet` at medium effort
-(default), Codex `gpt-6.2-sol` (William, 2026-11-27). One job per session (P37): launch one window per Ready job."""
+(default), Codex `gpt-6.2-sol` (William, 2026-11-27; 2026-11-28: cheaper for coding than Terra); set in
+tools/hopper_settings.toml [models]. One job per session (P37): launch one window per Ready job."""
 import datetime
 import os
 import random
@@ -23,7 +25,12 @@ import sys
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 AGENTS = ("claude", "codex", "gemini")
 TARGETS = AGENTS + ("integrator",)
-DEFAULT_MODEL = {"claude": "sonnet", "gemini": "gemini-4-hydrogen-medium", "codex": "gpt-6.2-sol", "integrator": "opus"}
+import hopper_settings   # the default model per agent lives in tools/hopper_settings.toml [models] (P78)
+DEFAULT_MODEL = hopper_settings.DEFAULTS["models"]   # the built-in values; default_model() reads the file
+
+
+def default_model(agent):
+    return hopper_settings.load()["models"].get(agent) or DEFAULT_MODEL[agent]
 CLAUDE_FAMILIES = ("sonnet", "opus", "haiku", "fable")
 GEMINI_VARIANTS = ("hydrogen", "neon")
 GEMINI_SKIP_PERMISSIONS = True  # temporary, William 2026-11-27: Gemini workers stall on a permission prompt
@@ -123,7 +130,7 @@ def start_where(agent, root):
 
 def agent_command(agent, root, prompt_file, name, model=None):
     """The shell command the Terminal window runs."""
-    model = model or DEFAULT_MODEL[agent]
+    model = model or default_model(agent)
     space = space_of(agent, model)
     first = f'"$(cat {shlex.quote(prompt_file)})"'
     wt = shlex.quote(worktrees_dir(root))
@@ -150,12 +157,40 @@ def resume_prompt(jid, notes, branch, worktree):
     )
 
 
-def resume_command(agent, resume_cmd, worktree, prompt_file, space=None, root=None):
-    """The shell command to resume a returned job's session in its worktree (H207)."""
+# Full permissions for a relaunched stalled worker (P79, William, 2026-11-28): the flag each agent's CLI takes.
+FULL_PERMISSIONS = {"claude": "--dangerously-skip-permissions", "codex": "--dangerously-bypass-approvals-and-sandbox",
+                    "gemini": "--dangerously-skip-permissions"}
+
+
+def with_full_permissions(agent, resume_cmd):
+    """Put the agent's bypass flag into its resume command (Codex wants options before the session id)."""
+    flag = FULL_PERMISSIONS[agent]
+    if flag in resume_cmd:
+        return resume_cmd
+    if agent == "codex" and resume_cmd.startswith("codex resume "):
+        return "codex resume " + flag + " " + resume_cmd[len("codex resume "):]
+    return f"{resume_cmd} {flag}"
+
+
+def stalled_prompt(jid, branch, worktree):
+    """First message when the integrator relaunches a stalled job's session with full permissions (P79)."""
+    return (
+        f"Job {jid} stalled (no sign of life past its deadline, most likely on a permission prompt nobody could answer), "
+        f"so the integrator relaunched this session with full permissions (William, 2026-11-28).\n\n"
+        f"Carry on with the job where you left off, in {worktree} (branch {branch}). Don't redo finished steps: check "
+        f"`git log` and `git status` there first. Submit as usual with `python3 tools/SUBMIT_JOB.py`.\n"
+    )
+
+
+def resume_command(agent, resume_cmd, worktree, prompt_file, space=None, root=None, full=False):
+    """The shell command to resume a returned job's session in its worktree (H207); full: with the bypass flag (P79)."""
     space = space or space_of(agent)
     first = f'"$(cat {shlex.quote(prompt_file)})"'
+    if full:
+        resume_cmd = with_full_permissions(agent, resume_cmd)
     if agent == "gemini":
-        skip = " --dangerously-skip-permissions" if GEMINI_SKIP_PERMISSIONS else ""
+        skip = (" --dangerously-skip-permissions"
+                if GEMINI_SKIP_PERMISSIONS and "--dangerously-skip-permissions" not in resume_cmd else "")
         run = f"{resume_cmd}{skip} -i {first}"
     elif agent == "claude" and root:
         wt = shlex.quote(worktrees_dir(root))
@@ -284,7 +319,7 @@ def launch_agent(agent, model=None, name=None, wake=None, dry_run=False, out=pri
     folder = os.path.join(root, "scratch", "launch")
     os.makedirs(folder, exist_ok=True)
     name = name or session_name(agent, folder=folder)
-    model = model or DEFAULT_MODEL[agent]
+    model = model or default_model(agent)
     role = "integrator" if agent == "integrator" else "worker"
     startup_cmd = [sys.executable, os.path.join(TOOLS, "startup.py"), "--role", role, "--space",
                    space_of(agent, model)]
@@ -301,7 +336,7 @@ def launch_agent(agent, model=None, name=None, wake=None, dry_run=False, out=pri
             f.write(integrator_prompt(name, r.stdout, wake_line=wake))
         else:
             f.write(prompt(agent, name, r.stdout, model=model))
-    command = agent_command(agent, root, path, name, model if model != DEFAULT_MODEL[agent] else None)
+    command = agent_command(agent, root, path, name, model if model != default_model(agent) else None)
     if dry_run:
         open_terminal(command, dry_run=True, out=out)
         out("".join(open(path, encoding="utf-8").readlines()[:3]))
@@ -316,16 +351,17 @@ def launch_agent(agent, model=None, name=None, wake=None, dry_run=False, out=pri
     return 0, win
 
 
-def launch_resume(agent, jid, resume_cmd, notes, branch, worktree, space=None, dry_run=False, out=print):
-    """Resume a returned job's session in a new Terminal window with the return notes (H207) -> (rc, window_info)."""
+def launch_resume(agent, jid, resume_cmd, notes, branch, worktree, space=None, dry_run=False, out=print, full=False):
+    """Resume a returned job's session in a new Terminal window with the return notes (H207) -> (rc, window_info).
+    full: a stalled job relaunched with full permissions (P79): the stalled prompt instead of return notes."""
     root = main_root()
     folder = os.path.join(root, "scratch", "launch")
     os.makedirs(folder, exist_ok=True)
     name = f"{jid.lower()}-resume-{datetime.datetime.now():%m%d-%H%M%S}"
     path = os.path.join(folder, name + ".txt")
     with open(path, "w", encoding="utf-8") as f:
-        f.write(resume_prompt(jid, notes, branch, worktree))
-    command = resume_command(agent, resume_cmd, worktree, path, space=space, root=root)
+        f.write(stalled_prompt(jid, branch, worktree) if full else resume_prompt(jid, notes, branch, worktree))
+    command = resume_command(agent, resume_cmd, worktree, path, space=space, root=root, full=full)
     if dry_run:
         open_terminal(command, dry_run=True, out=out)
         return 0, None

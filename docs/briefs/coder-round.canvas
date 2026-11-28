@@ -1,0 +1,356 @@
+{
+ "nodes": [
+  {
+   "id": "title",
+   "type": "text",
+   "x": 0,
+   "y": -260,
+   "width": 900,
+   "height": 160,
+   "color": "6",
+   "text": "# A coder's round (H215, Gemini, one return)\nTop row: what happens. Bottom row: the real text they get or give.\nMark up: ~~remove~~, ==add==, {comment} (yours unless signed {Claude: ...})."
+  },
+  {
+   "id": "a0",
+   "type": "text",
+   "x": 0,
+   "y": 0,
+   "width": 420,
+   "height": 110,
+   "color": "5",
+   "text": "**1. When** the hopper launches them"
+  },
+  {
+   "id": "g0",
+   "type": "text",
+   "x": 0,
+   "y": 170,
+   "width": 420,
+   "height": 530,
+   "text": "**They get** (first message): the worker start-up brief, 121 lines, 13.9 KB\n\n```\nWho you are: Receive work from the integrator as a job brief...\nWho William is: ...\nPrinciples: 11 Comitatus + 13 Napkin\nThis checkout / Recent main\nReady on the board / Job queue\nWorker checklist (BOARD.md)\nLog + Journal (last 10 lines each)\nHabits, Tools (~50 lines)\nPersonal time\nNow check the board: run python3 tools/GET_A_JOB.py --as codex\n```\n\n{Claude: the Tools list is about 50 lines a coder rarely uses at this point; \"Ready on the board\" goes stale as soon as GET_A_JOB runs.}"
+  },
+  {
+   "id": "a1",
+   "type": "text",
+   "x": 520,
+   "y": 0,
+   "width": 420,
+   "height": 110,
+   "color": "5",
+   "text": "**2. They run** `GET_A_JOB.py --as gemini`"
+  },
+  {
+   "id": "g1",
+   "type": "text",
+   "x": 520,
+   "y": 170,
+   "width": 420,
+   "height": 422,
+   "text": "**They get:**\n\n```\ntook H215 (new): branch gemini/h215-coverage-per-test, worktree .../.worktrees/Napkin/h215\nwork in ...; run tests and other long commands through `python3 tools/job.py run -- <command>` ... when it's done, `python3 tools/SUBMIT_JOB.py`\njob 1 of N for this session (P27)\n<the whole brief: Today, Touches, Request, Checks>\n```\n\n{Claude: this card is where the job really starts; most of card 1 could wait until here.}"
+  },
+  {
+   "id": "a2",
+   "type": "text",
+   "x": 1040,
+   "y": 0,
+   "width": 420,
+   "height": 110,
+   "color": "5",
+   "text": "**3. They work**: read, edit, `job.py run -- tools/TEST_YOUR_CODE_FAST.sh`"
+  },
+  {
+   "id": "g2",
+   "type": "text",
+   "x": 1040,
+   "y": 170,
+   "width": 420,
+   "height": 386,
+   "text": "**They get:** the quick test's summary\n\n```\nquick: feature tests passed in 39 s\nQUICK 439 passed, 0 failed\n```\n\nEach commit and job.py command counts as a sign of life (pushes the deadline back)."
+  },
+  {
+   "id": "a3",
+   "type": "text",
+   "x": 1560,
+   "y": 0,
+   "width": 420,
+   "height": 110,
+   "color": "5",
+   "text": "**4. If** something is outside Touches or is William's call: `job.py wait [--scope] \"<question>\"`"
+  },
+  {
+   "id": "g3",
+   "type": "text",
+   "x": 1560,
+   "y": 170,
+   "width": 420,
+   "height": 368,
+   "text": "**They get:** the answer, when it comes\n\n```\nH219: answer from integrator: Yes. Add tools/parsecheck.sh to Touches; the default checker stays exactly as now...\n```\n\n{Claude: today a commit during the wait cleared the waiting state and the answer was refused once (follow-ups, H219).}"
+  },
+  {
+   "id": "a4",
+   "type": "text",
+   "x": 2080,
+   "y": 0,
+   "width": 420,
+   "height": 110,
+   "color": "5",
+   "text": "**5. They submit**: `SUBMIT_JOB.py --feedback \"...\" --improvements \"...\"`"
+  },
+  {
+   "id": "g4",
+   "type": "text",
+   "x": 2080,
+   "y": 170,
+   "width": 420,
+   "height": 422,
+   "text": "**They give** (feedback, asked at every submit):\n- How was working on this job in our code base?\n- Any improvements you can think of?\n\n**They get:**\n\n```\nH215 done: the integrator is told. Tell William \"ready for review: H215\".\n<next step>\n```"
+  },
+  {
+   "id": "a5",
+   "type": "text",
+   "x": 2600,
+   "y": 0,
+   "width": 420,
+   "height": 110,
+   "color": "5",
+   "text": "**6. They wait**"
+  },
+  {
+   "id": "g5",
+   "type": "text",
+   "x": 2600,
+   "y": 170,
+   "width": 420,
+   "height": 296,
+   "text": "**They get:** nothing. The window sits at its prompt until the job is returned or merged.\n\n{Claude: finished windows pile up (10 open agy windows one night, follow-ups 2026-11-27).}"
+  },
+  {
+   "id": "a6",
+   "type": "text",
+   "x": 3120,
+   "y": 0,
+   "width": 420,
+   "height": 110,
+   "color": "5",
+   "text": "**7. When** the integrator returns the job, the hopper resumes their session"
+  },
+  {
+   "id": "g6",
+   "type": "text",
+   "x": 3120,
+   "y": 170,
+   "width": 420,
+   "height": 422,
+   "text": "**They get** (resume message):\n\n```\nJob H215 was returned by the integrator.\n\nReturn notes:\nThank you: the tracer is clean, the 1.10x slowdown is a great result... One blind spot: code a test runs in a child process is not traced... Please: (1) follow child Python processes...\n\nFix what the integrator noted in <worktree> (branch ...), run tools/TEST_YOUR_CODE_FAST.sh, commit, update docs/handoff/ (Status: answered, Response / Result:), and resubmit with python3 tools/SUBMIT_JOB.py --feedback ... --improvements ...\n```"
+  },
+  {
+   "id": "a7",
+   "type": "text",
+   "x": 3640,
+   "y": 0,
+   "width": 420,
+   "height": 110,
+   "color": "5",
+   "text": "**8. They resubmit**: `SUBMIT_JOB.py` again"
+  },
+  {
+   "id": "g7",
+   "type": "text",
+   "x": 3640,
+   "y": 170,
+   "width": 420,
+   "height": 332,
+   "text": "**They give** (feedback, the review round):\n- How was the review round: were the return notes clear, and what would have avoided the return?\n- Any improvements you can think of?\n\n**They get:** the same \"done: the integrator is told\" line as card 5."
+  },
+  {
+   "id": "a8",
+   "type": "text",
+   "x": 4160,
+   "y": 0,
+   "width": 420,
+   "height": 110,
+   "color": "5",
+   "text": "**9. When** the integrator merges it"
+  },
+  {
+   "id": "g8",
+   "type": "text",
+   "x": 4160,
+   "y": 170,
+   "width": 420,
+   "height": 296,
+   "text": "**They get:** nothing.\n\n{Claude: the coder is never told it was approved; \"merged H215\" appears only in the integrator's session and Log. Feedback comes before approval (cards 5 and 8), not after it.}"
+  },
+  {
+   "id": "a9",
+   "type": "text",
+   "x": 4680,
+   "y": 0,
+   "width": 420,
+   "height": 110,
+   "color": "5",
+   "text": "**10. After** a clean submit"
+  },
+  {
+   "id": "g9",
+   "type": "text",
+   "x": 4680,
+   "y": 170,
+   "width": 420,
+   "height": 296,
+   "text": "**They may** spend up to 1% of their 5-hour window in their personal space (P71): journal, Creative_Expression, Ideas, Code_Experiments.\n\n**They get:** nothing back; the next coder sees the last ten journal lines in card 1."
+  }
+ ],
+ "edges": [
+  {
+   "id": "e0",
+   "fromNode": "a0",
+   "fromSide": "bottom",
+   "toNode": "g0",
+   "toSide": "top"
+  },
+  {
+   "id": "e1",
+   "fromNode": "a1",
+   "fromSide": "bottom",
+   "toNode": "g1",
+   "toSide": "top"
+  },
+  {
+   "id": "n1",
+   "fromNode": "a0",
+   "fromSide": "right",
+   "toNode": "a1",
+   "toSide": "left",
+   "label": ""
+  },
+  {
+   "id": "e2",
+   "fromNode": "a2",
+   "fromSide": "bottom",
+   "toNode": "g2",
+   "toSide": "top"
+  },
+  {
+   "id": "n2",
+   "fromNode": "a1",
+   "fromSide": "right",
+   "toNode": "a2",
+   "toSide": "left",
+   "label": ""
+  },
+  {
+   "id": "e3",
+   "fromNode": "a3",
+   "fromSide": "bottom",
+   "toNode": "g3",
+   "toSide": "top"
+  },
+  {
+   "id": "n3",
+   "fromNode": "a2",
+   "fromSide": "right",
+   "toNode": "a3",
+   "toSide": "left",
+   "label": ""
+  },
+  {
+   "id": "e4",
+   "fromNode": "a4",
+   "fromSide": "bottom",
+   "toNode": "g4",
+   "toSide": "top"
+  },
+  {
+   "id": "n4",
+   "fromNode": "a3",
+   "fromSide": "right",
+   "toNode": "a4",
+   "toSide": "left",
+   "label": "submit"
+  },
+  {
+   "id": "e5",
+   "fromNode": "a5",
+   "fromSide": "bottom",
+   "toNode": "g5",
+   "toSide": "top"
+  },
+  {
+   "id": "n5",
+   "fromNode": "a4",
+   "fromSide": "right",
+   "toNode": "a5",
+   "toSide": "left",
+   "label": "wait"
+  },
+  {
+   "id": "e6",
+   "fromNode": "a6",
+   "fromSide": "bottom",
+   "toNode": "g6",
+   "toSide": "top"
+  },
+  {
+   "id": "n6",
+   "fromNode": "a5",
+   "fromSide": "right",
+   "toNode": "a6",
+   "toSide": "left",
+   "label": "returned"
+  },
+  {
+   "id": "e7",
+   "fromNode": "a7",
+   "fromSide": "bottom",
+   "toNode": "g7",
+   "toSide": "top"
+  },
+  {
+   "id": "n7",
+   "fromNode": "a6",
+   "fromSide": "right",
+   "toNode": "a7",
+   "toSide": "left",
+   "label": "resubmit"
+  },
+  {
+   "id": "e8",
+   "fromNode": "a8",
+   "fromSide": "bottom",
+   "toNode": "g8",
+   "toSide": "top"
+  },
+  {
+   "id": "n8",
+   "fromNode": "a7",
+   "fromSide": "right",
+   "toNode": "a8",
+   "toSide": "left",
+   "label": "merged"
+  },
+  {
+   "id": "e9",
+   "fromNode": "a9",
+   "fromSide": "bottom",
+   "toNode": "g9",
+   "toSide": "top"
+  },
+  {
+   "id": "n9",
+   "fromNode": "a8",
+   "fromSide": "right",
+   "toNode": "a9",
+   "toSide": "left",
+   "label": ""
+  },
+  {
+   "id": "loop",
+   "fromNode": "a3",
+   "fromSide": "top",
+   "toNode": "a2",
+   "toSide": "top",
+   "label": "answered: back to work"
+  }
+ ]
+}

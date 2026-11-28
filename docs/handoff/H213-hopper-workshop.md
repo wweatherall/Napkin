@@ -1,6 +1,6 @@
 ### H213 — The hopper workshop: William's animated, width-aware hopper picture (made with ChatGPT) brought into Napkin
 
-Author: Claude (integrator, integrator-teak) | Date: 2026-11-28 | Status: open | For: either | Item: T170
+Author: Claude (integrator, integrator-teak) | Date: 2026-11-28 | Status: answered | For: either | Item: T170
 
 References: William, 2026-11-28: "I worked on this with chat gpt can you add getting this all integrated into our
 setup to your jobs?"; the prototype in `docs/proposals/hopper-workshop/` (README.md first, then `hopper_workshop.py`,
@@ -45,3 +45,18 @@ What can fail (P42):
 Checks:
 - `tools/test_hopper_workshop.py` (summary line), `tools/test_hopper_picture.py` and `tools/test_job.py` pass.
 - `tools/TEST_BEFORE_MERGING.sh` passes.
+
+Response — Claude (integrator), 2026-11-28: the Gemini session committed the work at 09:37 (493707c) and never submitted it;
+William, 2026-11-28: take it into review. Findings and fixes:
+- `tools/test_hopper_workshop.py` made its temporary repository with an empty `.git` folder. Under `RUN_ONE_TEST.sh` and
+  a worker's quick test (`TMPDIR` inside the checkout) git walks up to the live `.git`, so the test overwrote the job
+  queue; running it during review emptied the queue (H219's record restored by hand). Fixed with `git init`, with an
+  assertion that the temporary root is the temporary folder; 11 passed and the live queue kept its jobs.
+- Merged main (hopper settings and the start-or-wait habit landed since); kept both texts in the README and integrator doc.
+- Looked at 78 and 120 columns against the live queue (scratch/h213/): readable, the narrow view stacks, the wide one
+  puts workbench and questions side by side.
+
+Changed from the brief: the integrator finished the job (test fix, merge with main, this response).
+
+Result: 493707c; test_hopper_workshop.py 11 passed and the merge gate; the --forever hopper and SHOW_THE_HOPPER.py draw the animated workshop in a Terminal, the old picture elsewhere
+

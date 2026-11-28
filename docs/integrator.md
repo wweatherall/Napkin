@@ -26,16 +26,25 @@ Architecture: lines, the response) and CLAUDE.md (commit trailers); this page sa
   worker waiting on William; the queue empty while a worker waits on `GET_A_JOB.py --wait`: check in with William — self-triggered
   `returned` events are ignored by `--next` and reported only by `--once`). Start
   it again after each. After a context clear, re-arm it.
+- Stalled jobs and William's questions while he's away (William, 2026-11-28): a stale job (no sign of life past
+  its deadline, most likely a permission prompt) is relaunched with full permissions, `python3
+  tools/RELAUNCH_A_STALLED_JOB.py H0NN <your session>` (outside the sandbox; P79); a worker's question for William
+  that he isn't there to answer gets your best answer, `ANSWER_A_WORKERS_QUESTION.py H0NN "<answer>" --from integrator`,
+  logged as your call where a ruling is needed (unless it would countermand an Active ruling: that waits, P01; P80).
+  Both go in the digest, `python3 tools/SHOW_THE_DIGEST.py add "<line>"` (the relaunch adds its own line); give
+  William the digest when he's back, then `SHOW_THE_DIGEST.py --clear`.
 - A worker's question (T114) shows as `waiting: H0NN asks the integrator (scope): <q>` or `waiting: H0NN asks
   William: <q>`. Answer a scope question with `python3 tools/ANSWER_A_WORKERS_QUESTION.py H0NN "<text>"`; relay William's answer
   with `--from william` (he can run it himself). The worker's background `wait` prints it; answers sent before
   it reads them arrive together, in recorded order (P47).
 - `python3 tools/CHECK_THE_JOB_BOARD.py` shows the queue; `python3 tools/REBUILD_THE_JOB_BOARD.py` rebuilds the board's job table (the
   commit hook does it on main).
-- **The hopper** (`Pace: one at a time` in `BOARD.md` under `Order:`): start the hopper once in its own Terminal
-  window with `python3 tools/RUN_THE_HOPPER.py --window` (outside the sandbox; it runs `--forever` in the animated workshop view and survives a
-  context clear, and a pid file in `.git/` refuses a second `--forever` hopper). After each start-up or clear, run
-  `python3 tools/WAIT_FOR_THE_HOPPER.py` in the background: it launches nothing and wakes you when all work is paused
+- **The hopper** (routes by quota, P78; `Pace: one at a time` in `BOARD.md` under `Order:`): start and watch the hopper with one background command, `python3 02_Habits/WHEN_YOU_START_THE_HOPPER_WAIT_FOR_IT.py`
+  (outside the sandbox): it opens the hopper's Terminal window if none is running (`RUN_THE_HOPPER.py --window`, which runs
+  `--forever` in the animated workshop view, survives a context clear, and a pid file in `.git/` refuses a second one), then waits as
+  `WAIT_FOR_THE_HOPPER.py` does; run it again after each wake and after each start-up or clear. Never start the hopper
+  without the wait: a pause with no waiter launches a new integrator (P74), which on 2026-11-28 started a second
+  integrator beside a live one. The wait launches nothing and wakes you when all work is paused
   (nothing `in progress`, no launch pending, and nothing takeable, with at least one job submitted or waiting on a
   question; stale jobs and launch failures still wake at once), with no need to restart the hopper after a clear.
   Questions don't hold the queue (P74): a waiting worker idles while the hopper launches the next takeable job, and
@@ -113,6 +122,9 @@ Architecture: lines, the response) and CLAUDE.md (commit trailers); this page sa
   `viewport/keys.gd`, `main.gd` `redo`, `tool_context.gd` and `test_tool_context.gd`, `test_tools.gd`,
   `tools/push_tool.gd`, `tools/CLAUDE.md`, `worker/scenario/99_op_registry.py`.
 - **Find callers before finalizing `Touches`**: when a brief changes a tool's hotkey, input mode, op schema, or function contract, run `python3 tools/dependency_map.py touches <file>:<function> [...]` (H174): it prints a ready Touches line from qualified calls, tests on their own, and lists calls it can't resolve for you to check by hand; `callers <file>:<function>` shows each call site. docs/dependency-map.md says which files use which.
+- Who builds it (P78): write a higher-complexity job (several modules, a tricky reading path, FreeCAD geometry, a
+  protocol or saving change) `For: Codex`: the hopper gives it to Codex Sol, or Claude Opus when Codex is low; the rest
+  `For: either`: Gemini Hydrogen, then Codex Sol, then Claude Sonnet as each runs low (floors: `QUOTA_FLOOR`).
 - Write the next jobs as handoff entries (a Status of open is Ready; "queued (after H0NN)" waits), each with its
   Touches list, and keep the board's Order line. Before marking one Ready, compare its Touches with every Ready or
   claimed job's: two whose lists overlap don't run at once (tell William before starting one that does). A

@@ -49,7 +49,7 @@ One subject per decision; the Decisions column is generated.
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09 |
 | Materials | Wood cards, grain and painting. | A05, I33, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, I68, P06 |
-| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P09, P10, P14, P15, P16, P17, P18, P19, P20, P21, P22, P23, P24, P25, P26, P28, P29, P31, P32, P33, P34, P35, P36, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P50, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P67, P68, P69, P70, P71, P72, P73, P74, P75 |
+| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P09, P10, P14, P15, P16, P17, P18, P19, P20, P21, P22, P23, P24, P25, P26, P28, P29, P31, P32, P33, P34, P35, P36, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P50, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P67, P68, P69, P70, P71, P72, P73, P74, P75, P78, P79, P80, P81, P82, P83 |
 
 ## Principles
 
@@ -331,6 +331,12 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | P73 | A worker doesn't ask the integrator before a change outside Touches that follows mechan... | Active |
 | P74 | The hopper brings in the integrator only when all work is paused: nothing in progress a... | Active |
 | P75 | The hopper's pace defaults to one at a time: a board without a Pace line, or with an unknown one, runs... | Active |
+| P78 | The hopper routes each job by quota: an agent at or under its floor of quota left (5-ho... | Active |
+| P79 | When a job stalls (the queue's deadline passes with no sign of life, most likely a perm... | Active |
+| P80 | When a worker asks William a question and he isn't there to answer, the integrator answ... | Active |
+| P81 | The hopper launches one hopper watcher when it starts: Claude Haiku 5.5 at low effort w... | Active |
+| P82 | Worker feedback is batched: SUBMIT_JOB.py still records it in docs/worker-feedback.md, ... | Active |
+| P83 | The hopper gives Codex and Gemini no new job unless more than 15% of both their 5-hour ... | Active |
 
 ## Open questions
 
@@ -388,11 +394,16 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T163 | Suspected bug (found by H179's T161 proposal): flipping a board (mirror with replace) t... | Open |
 | T164 | Find a home for (or delete) Napkin's three top-level reference docs: 'Codex's suggestio... | Open |
 | T165 | User test for William, one day after the fit rulings are built (I76, I77): try fits und... | Open |
-| T166 | Integrator's doubts about H205, for William to look at once it has run for a few days: ... | Open |
 | T167 | William's notes from a session in Napkin (2026-11-28), as written: blue is select & 2D ... | Open |
 | T168 | Keep the array when one copy inside it is moved: a FreeCAD array that holds a per-copy ... | Parked |
 | T169 | Build I82 (components and arrays the SketchUp way): check each part against the app, fi... | On the board (H212) |
 | T170 | Bring William's hopper workshop (an animated, width-aware hopper picture made with Chat... | On the board (H213) |
+| T171 | Mutation testing: plant small bugs (flip a comparison, delete a line, change a constant... | On the board (H219) |
+| T172 | Dense tests: a few front-line tests that fail for whatever would fail many others (a lo... | Open |
+| T173 | Reduce the merge gate: drop probes from the gate only where the kill matrix shows a den... | Open |
+| T174 | One quota reader: a 'quota left now' function in comitatus/09_Tools/MEASURE_TOKEN_USE.p... | Open |
+| T175 | Measure what agents read per job, from their saved transcripts (ChatGPT's review, 2026-... | Open |
+| T176 | Go through the start-up briefs (02_Habits/REMEMBER_WHO_YOU_ARE.py: the integrator's, th... | Open |
 
 ## Tunables
 
@@ -441,5 +452,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | MAX_JOBS | 1 | Jobs one worker session takes before job.py refuses the next and it asks William for a /clear. | tools/job.py | P37 |
 | WORKER_WAIT | 1200 s | How long job.py take --wait looks for a Ready job before it stops (exit 1). | tools/job.py | P27 |
 | FIT_PAUSE_DEG | 2.0 | Degrees within 90 where a fit to a rotating rectangular target pauses instead of jumping to the opposite face | worker/plane_fit.py | I76 |
+| QUOTA_FLOOR | gemini 0.10, codex 0.10, claude 0.25 | Fraction of an agent's 5-hour or weekly quota left at or under which the hopper gives it no new job (with the routes, models and Gemini freshness) | tools/hopper_settings.toml | P78 |
 
 ## Details

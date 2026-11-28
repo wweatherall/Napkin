@@ -46,6 +46,8 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | P48 | Trial, from 2026-11-23 for a couple of days: Gemini (neon) is the full integrator in pl... | Superseded |
 | P55 | Paths use underscores, and the code base is named after the app: ~/Sites/Organization/0... | Superseded |
 | P59 | The first move takes decision-log.md and decision-archive.md into Napkin/02_Past_Decisi... | Superseded |
+| P76 | While Gemini has 10% or less left of its 5-hour or weekly quota, the hopper gives it no... | Superseded |
+| P77 | While Gemini has 10% or less left of its 5-hour or weekly quota, the hopper gives it no... | Superseded |
 | W03a | Hard cell-shaped pigment and per-cell flip timing. | Superseded |
 | W04a | Wave starts only after FreeCAD confirms. | Superseded |
 | W05a | Edits: pigment ripple only; while waiting, an extra amber ring pulses. | Superseded |
@@ -221,6 +223,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T159 | Clarify push_pull and separate its jobs: one op today extrudes a profile or face, cuts,... | Done |
 | T160 | Check every field the window sends in an op is one the worker reads (today unknown fiel... | Done |
 | T162 | Fits become their own ops: plane_fit and replace_fit leave property_edit as fit and unf... | Done |
+| T166 | Integrator's doubts about H205, for William to look at once it has run for a few days: ... | Done |
 
 ## Details
 

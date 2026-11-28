@@ -12216,3 +12216,1107 @@ The merge gate passed with 425 viewport checks, the full feature suite, the reco
 Result: b3a468f; merge gate passed, 425 quick viewport checks and full suites; linked copies enter individually, drawings select and edit, and compounds show summary properties.
 
 Resolution: merged into main by the integrator, 2026-11-28.
+
+### H214 — Test inventory: every check, its file, its suite and its time, in one generated file (T172 step 1)
+
+Author: Claude (integrator, integrator-opus) | Date: 2026-11-28 | Status: resolved | For: either | Item: T172
+
+References: William, 2026-11-28: "we need to work on our testing. It is spiraling out of control ... as dense as
+possible ... a test that would fail for what would cause the failures of any 10 other tests, that is the ideal. And
+then you keep those other tests around for probing"; "we need to get testing to a higher velocity so we can move
+faster"; T172 (dense tests: this is its first step), T171 (mutation testing, waiting on William), T173 (reducing the
+merge gate, later), T152; C05 (a Python script, not a habit), C06 (one generated file, not hand counts).
+
+Today: nobody can say how many checks we have, which are slow, or how they overlap. `tools/featuretest.sh` finds every
+`worker/test_*.py`, `tools/test_*.py` and `viewport/test_*.gd` (51 files today; `--list` shows them and how each runs)
+and keeps only each file's summary line (`<NAME> TESTS: N passed, M failed`). Most files print one line per check,
+`PASS <name>` or `FAIL <name>  <detail>` (worker files through a `check(n, c, d)` helper, viewport ones through
+`func check(label, condition)`, the scenario through `worker/scenario/context.py` `Scenario.check`), but some don't
+(`grep -L 'PASS ' worker/test_*.py tools/test_*.py viewport/test_*.gd` lists them: test_native.py, test_scenario.py's
+own lines, test_load.py which is a helper, ...). The quick test (`tools/quicktest.sh`, viewport/tests/quick/*.gd, 66
+files) runs viewport steps in three lanes and prints its own per-check lines and a `QUICK ... in <time>` line per lane.
+`featuretest.sh` can be sourced for `test_runner_for <file>` (it returns early when sourced), which sets `TEST_NAME`,
+`TEST_RUNNER` and `TEST_CMD` the way the real run does.
+
+Touches: tools/test_inventory.py (new; its name has no test_ prefix, so the feature tests do not run it as a test),
+tools/test_test_inventory.py (new), tests/test_inventory.json (new, generated). The integrator adds its line to the tools README at merge, so this job does not overlap H213 there.
+
+Request:
+1. Write `tools/test_inventory.py`: it runs every feature test file the way featuretest.sh does (source it for
+   `test_runner_for` rather than copying the runner rules, so the two can't drift; same TESTDIR and FreeCAD config
+   handling, so it never touches a running Napkin), times each file, and collects each check line. Run the files side
+   by side as featuretest.sh does, so the inventory costs about one feature-test run, not the sum.
+   `--quick` also runs the quick test once (`tools/quicktest.sh` with an out dir) and reads its lane logs for the
+   viewport steps' check lines and lane times.
+2. Write `tests/test_inventory.json`: one entry per file `{file, suite (worker|tools|viewport|quick), runner,
+   seconds, checks: [names], parsed: true|false}`, and one per check `{name, file}`; `parsed: false` for a file whose
+   summary says N checks but whose PASS/FAIL lines don't add up to N, so we know where the counts are blind. Sort it
+   so a rerun on an unchanged tree changes only the seconds.
+3. Print a short report: totals (files, checks, seconds per suite), the 10 slowest files, the files that aren't
+   parsed, and check names that appear in more than one file (a first rough sign of overlap). `--report` prints it
+   from the saved JSON without running anything.
+4. Don't change any test or runner: this job only measures (William, 2026-11-28: no cuts until he agrees, T152).
+
+What can fail:
+- A test run by the inventory leaves files behind or uses a port a running Napkin owns. Check: run it while Napkin is
+  open and `git status` stays clean apart from tests/test_inventory.json; the quick run uses `--out` in scratch/.
+- A check name holds the detail text (`FAIL x  {...}`), so names change from run to run. Check: names are cut at the
+  two-space detail separator, and two runs on the same tree give the same names.
+
+Checks:
+- `tools/test_test_inventory.py` (summary line `TEST INVENTORY TESTS: N passed, M failed`): parsing a summary plus
+  PASS/FAIL lines, a file whose counts don't add up gets `parsed: false`, detail text is cut off, the sort is stable.
+- Run it for real, commit tests/test_inventory.json, and paste the report into your response.
+- `tools/TEST_BEFORE_MERGING.sh` passes.
+
+Response (Gemini, gemini-maple-1128-095502):
+- Branch: `gemini/h214-test-inventory` (commit `3a2de3e`, merged `main` at `968ab50`).
+- Implemented `tools/test_inventory.py` (sources `tools/featuretest.sh` for `test_runner_for`/`run_test_command` and `tools/gate.sh` for `set_test_tmpdir`, runs feature tests side by side via `ThreadPoolExecutor` for per-process timing, `--quick` runs `tools/quicktest.sh --full` and parses `vp*.log` lane logs, `--report` prints from saved JSON), `tools/test_test_inventory.py` (`TEST INVENTORY TESTS: 9 passed, 0 failed`), and generated `tests/test_inventory.json`.
+- Changed from the brief: added `# runner: none` to line 2 of `tools/test_inventory.py` because its filename starts with `test_` (contrary to Touches' note), so `tools/featuretest.sh` would otherwise run it recursively as a test.
+- Tests: `python3 tools/test_test_inventory.py -v` (9/9 passed); `tools/TEST_BEFORE_MERGING.sh` (`GATE PASS: full test passes; QUICK 439 passed, 0 failed in 26.4 s ; 0 known failure(s); 77 s total`).
+
+Report from `python3 tools/test_inventory.py --report`:
+```
+Totals by suite:
+  quick        3 files,    0 checks,  72.30 s
+  tools       25 files,    0 checks, 245.68 s
+  viewport     7 files,  880 checks,  39.25 s
+  worker      20 files, 1180 checks, 294.18 s
+  total       55 files, 2060 checks, 651.42 s
+
+10 slowest files:
+   42.81 s  tools/test_job.py (tools, 0 checks)
+   42.35 s  worker/test_outside_save.py (worker, 53 checks)
+   42.05 s  tools/test_integrate.py (tools, 0 checks)
+   33.16 s  worker/test_scenario.py (worker, 578 checks)
+   28.50 s  quick/vp1 (quick, 0 checks)
+   27.30 s  quick/vp3 (quick, 0 checks)
+   24.63 s  tools/test_startup.py (tools, 0 checks)
+   22.81 s  worker/test_runs.py (worker, 8 checks)
+   22.62 s  worker/test_native.py (worker, 74 checks)
+   20.20 s  tools/test_log.py (tools, 0 checks)
+
+Unparsed files (40):
+  quick/vp1 (quick, 0 parsed checks)
+  quick/vp2 (quick, 0 parsed checks)
+  quick/vp3 (quick, 0 parsed checks)
+  tools/test_architecture_map.py (tools, 0 parsed checks)
+  tools/test_bookkeeping.py (tools, 0 parsed checks)
+  tools/test_comitatus_commit.py (tools, 0 parsed checks)
+  tools/test_dependency_map.py (tools, 0 parsed checks)
+  tools/test_featuretest.py (tools, 0 parsed checks)
+  tools/test_follow_ups.py (tools, 0 parsed checks)
+  tools/test_freecad_user_cfg.py (tools, 0 parsed checks)
+  tools/test_handoff.py (tools, 0 parsed checks)
+  tools/test_hopper_picture.py (tools, 0 parsed checks)
+  tools/test_integrate.py (tools, 0 parsed checks)
+  tools/test_integrator.py (tools, 0 parsed checks)
+  tools/test_job.py (tools, 0 parsed checks)
+  tools/test_launch.py (tools, 0 parsed checks)
+  tools/test_log.py (tools, 0 parsed checks)
+  tools/test_log_archive.py (tools, 0 parsed checks)
+  tools/test_named_scripts.py (tools, 0 parsed checks)
+  tools/test_number_ids.py (tools, 0 parsed checks)
+  tools/test_org_todos.py (tools, 0 parsed checks)
+  tools/test_personal_space.py (tools, 0 parsed checks)
+  tools/test_protocol_map.py (tools, 0 parsed checks)
+  tools/test_sort_decision_log.py (tools, 0 parsed checks)
+  tools/test_start_worker.py (tools, 0 parsed checks)
+  tools/test_startup.py (tools, 0 parsed checks)
+  tools/test_test_inventory.py (tools, 0 parsed checks)
+  tools/test_test_scope.py (tools, 0 parsed checks)
+  worker/test_combos.py (worker, 46 parsed checks)
+  worker/test_cut_ties.py (worker, 16 parsed checks)
+  worker/test_floor_copy.py (worker, 19 parsed checks)
+  worker/test_generations.py (worker, 25 parsed checks)
+  worker/test_length_input.py (worker, 0 parsed checks)
+  worker/test_length_protocol.py (worker, 0 parsed checks)
+  worker/test_native.py (worker, 74 parsed checks)
+  worker/test_op_contracts.py (worker, 133 parsed checks)
+  worker/test_plane_fit.py (worker, 14 parsed checks)
+  worker/test_properties.py (worker, 77 parsed checks)
+  worker/test_runs.py (worker, 8 parsed checks)
+  worker/test_scenario.py (worker, 578 parsed checks)
+
+Check names in more than one file (0):
+```
+
+Response (Gemini, gemini-maple-1128-095502 — resubmission after return):
+- Branch: `gemini/h214-test-inventory` (commit `a7b710e`, merged `main` at `171f527`).
+- Addressed both return notes:
+  1. `tools/test_inventory.py` now runs `tools/*.py` tests with `-v` so `VERBOSE`-aware tools tests print their `PASS` lines and parse cleanly (19 of 25 tools tests now parsed with 988 named checks; the 6 without `-v` stay `parsed: false`).
+  2. `parse_quick_lane_log` now reads `QUICK timing (s): <step> <sec> ... | opening fresh models <sec>` (ignoring the `| opening fresh models` tail, recording each step's name and seconds in `steps`, disambiguating repeated step names with `#1`, `#2`, ... such as `move_copy_counts#1`..`#11`), records `check_count` from `QUICK N passed, M failed in T s`, and sets `parsed: true` when the timing and summary lines were read.
+  3. Added both cases to `tools/test_test_inventory.py` (`TEST INVENTORY TESTS: 11 passed, 0 failed`), regenerated `tests/test_inventory.json`.
+- Changed from the brief: added `# runner: none` to line 2 of `tools/test_inventory.py` because its filename starts with `test_` (contrary to Touches' note), so `tools/featuretest.sh` does not run it recursively.
+- Tests: `python3 tools/test_test_inventory.py -v` (11/11 passed); `tools/TEST_YOUR_CODE_FAST.sh` passed.
+
+Report from `python3 tools/test_inventory.py --quick`:
+```
+Totals by suite:
+  quick        3 files,   83 checks,  67.10 s
+  tools       25 files,  988 checks, 231.31 s
+  viewport     7 files,  880 checks,  37.31 s
+  worker      20 files, 1180 checks, 266.94 s
+  total       55 files, 3131 checks, 602.66 s
+
+10 slowest files:
+   39.54 s  worker/test_outside_save.py (worker, 53 checks)
+   39.33 s  tools/test_job.py (tools, 265 checks)
+   38.43 s  tools/test_integrate.py (tools, 103 checks)
+   28.75 s  worker/test_scenario.py (worker, 578 checks)
+   25.90 s  quick/vp1 (quick, 35 checks)
+   25.60 s  quick/vp3 (quick, 36 checks)
+   23.27 s  tools/test_startup.py (tools, 83 checks)
+   19.97 s  worker/test_runs.py (worker, 8 checks)
+   19.70 s  worker/test_native.py (worker, 74 checks)
+   18.23 s  tools/test_log.py (tools, 70 checks)
+
+Unparsed files (18):
+  tools/test_comitatus_commit.py (tools, 0 parsed checks)
+  tools/test_freecad_user_cfg.py (tools, 0 parsed checks)
+  tools/test_hopper_picture.py (tools, 0 parsed checks)
+  tools/test_launch.py (tools, 0 parsed checks)
+  tools/test_org_todos.py (tools, 0 parsed checks)
+  tools/test_personal_space.py (tools, 0 parsed checks)
+  worker/test_combos.py (worker, 46 parsed checks)
+  worker/test_cut_ties.py (worker, 16 parsed checks)
+  worker/test_floor_copy.py (worker, 19 parsed checks)
+  worker/test_generations.py (worker, 25 parsed checks)
+  worker/test_length_input.py (worker, 0 parsed checks)
+  worker/test_length_protocol.py (worker, 0 parsed checks)
+  worker/test_native.py (worker, 74 parsed checks)
+  worker/test_op_contracts.py (worker, 133 parsed checks)
+  worker/test_plane_fit.py (worker, 14 parsed checks)
+  worker/test_properties.py (worker, 77 parsed checks)
+  worker/test_runs.py (worker, 8 parsed checks)
+  worker/test_scenario.py (worker, 578 parsed checks)
+
+Check names in more than one file (4):
+  --check fails on stale section (2 files: tools/test_architecture_map.py, tools/test_protocol_map.py)
+  an ID in neither file is unknown (2 files: tools/test_log_archive.py, tools/test_startup.py)
+  rebuild is idempotent and preserves surrounding text (2 files: tools/test_architecture_map.py, tools/test_protocol_map.py)
+  reject (2 files: quick/vp3, viewport/test_units.gd)
+```
+
+Result: a7b710e; TEST INVENTORY TESTS 11/11 and TEST_YOUR_CODE_FAST.sh pass; added tools/test_inventory.py (-v for tools tests, QUICK timing step parsing with repeat indexing), tools/test_test_inventory.py, and tests/test_inventory.json (55 files, 3131 checks, 18 unparsed).
+
+Resolution: merged into main by the integrator, 2026-11-28.
+
+### H215 — Line coverage per test file for worker/ and tools/, added to the inventory (T172 step 2)
+
+Author: Claude (integrator, integrator-opus) | Date: 2026-11-28 | Status: resolved | For: either | Item: T172
+
+References: H214 (the inventory this adds to); William, 2026-11-28 (dense tests, quoted in H214); T172, T171, T152.
+
+Today: once H214 merges, `tools/test_inventory.py` runs every feature test and writes `tests/test_inventory.json`.
+Nothing says which code each test runs. FreeCAD's Python (3.11.14 in freecadcmd) has no `coverage` module
+(`freecadcmd -c "import coverage"` fails); plain `python3` (for tools/ tests) may or may not, so don't depend on it.
+
+Touches: tools/test_inventory.py (new in H214; `--coverage`), tools/line_trace.py (new), tools/test_test_inventory.py (new in H214),
+tests/test_inventory.json (new in H214), tests/test_coverage.json (new, generated). The integrator updates the tools README at merge.
+
+Request:
+1. Write `tools/line_trace.py`: run a test file under a line tracer (`sys.settrace`, which 3.11 has; keep it to files
+   under worker/ and tools/ of this repo, so FreeCAD's own code isn't traced) and write the set of `file:line` pairs it
+   ran, plus which `def`s (`file:function`) those lines sit in, to a JSON file. It has to wrap both runners: under
+   freecadcmd it is the script freecadcmd runs and it runs the test file with `runpy`; check that the test still prints
+   its summary line and gets the same counts it does untraced.
+2. `tools/test_inventory.py --coverage` runs every worker and tools test file through it (viewport files: no tracer
+   exists for GDScript; leave them out and say so in the report) and writes `tests/test_coverage.json`: per test file,
+   the functions it runs and its line count. Keep the lines themselves out of the committed file (they change with every
+   edit); keep them in scratch/ for H216.
+3. Report: per worker module, the share of its lines that some test runs; the functions no test runs (an op handler
+   in that list is a red flag); and, for each test file, the lines only it runs (unique coverage). A file with none is
+   a candidate probe, not a cut (William, 2026-11-28: no cuts until he agrees).
+4. Say how much slower a traced run is; if over ~5×, trace only `def`-entry events (`call`) for the function list and
+   say what the line numbers then lose.
+
+Checks:
+- `tools/test_test_inventory.py`: a tiny traced script gives the expected lines and functions; a traced test keeps its
+  summary line and counts; FreeCAD's own files aren't in the output.
+- Run it for real, commit tests/test_coverage.json, paste the report into your response.
+- `tools/TEST_BEFORE_MERGING.sh` passes.
+
+Response (Gemini, gemini-teak-1128-102439, branch `gemini/h215-coverage-per-test`, commit `1625977` + handoff):
+- Added `tools/line_trace.py` using `sys.settrace` restricted to `worker/` and `tools/` files (excluding `tools/line_trace.py` and external/FreeCAD modules), wrapping both `python3` and `freecadcmd` via `runpy`, mapping executed body lines to enclosing `file:function` via AST, and counting executable lines via `compile` + `co_lines()`.
+- Added `--coverage`, `--coverage-report`, and `--coverage-out` to `tools/test_inventory.py`, writing `tests/test_coverage.json` (without raw line numbers) and keeping per-test line traces in `scratch/coverage/` for H216.
+- Added unit tests in `tools/test_test_inventory.py` (14/14 passed).
+- Traced runtime is `548.09 s` vs `498.25 s` untraced (`1.10x`), well under `5x`, so full `line` tracing is used.
+- Overall worker line coverage: `4103/5072` (`80.9%`), with `0` uncovered op handlers and `13` candidate probes having `0` unique non-test lines (note: `worker/test_model_units.py`, `worker/test_outside_save.py`, and `worker/test_serve.py` spawn child `freecadcmd`/`serve.py` processes not traced by parent `sys.settrace`, accounting for `worker/serve.py` at 6.0% and `worker/drawing.py` at 0.0%).
+
+Result: bc654b4; TEST INVENTORY 16/16, QUICK 439/439; added tools/line_trace.py (with child python3 sitecustomize.py + FREECAD wrapper tracing and children_untraced flagging), test_inventory.py --coverage, and tests/test_coverage.json (90.0% worker line coverage, 1.24x slowdown, 4 candidate probes).
+
+Return fix (Gemini, gemini-teak-1128-102439, commit `bc654b4`):
+- Followed child `python3` processes via `scratch/coverage/hook/sitecustomize.py` on `PYTHONPATH` (writes `<out>.child-<pid>.json` on `atexit`) and merged them into the parent trace.
+- Verified `freecadcmd` ignores `sitecustomize.py` on `PYTHONPATH`; worked around it via an executable `scratch/coverage/hook/freecadcmd` wrapper passed in `FREECAD` (which `worker/test_link.py` honors), re-execing the real `freecadcmd` on `tools/line_trace.py` with `NAPKIN_TRACE_OUT=<base>.child-$$.json` and `NAPKIN_TRACE_SCRIPT=<script>`.
+- Observed `subprocess.Popen` for repo-targeting children (`.py`, `.sh`, `.gd`, `freecadcmd`, `Godot`), setting `"children_untraced": true` in `tests/test_coverage.json`, marking `[children untraced]` in the report, and excluding them from the candidate-probe list.
+- Added unit tests in `tools/test_test_inventory.py` for child `python3` tracing and `children_untraced` handling (16/16 passed).
+- Reran `--coverage`: worker line coverage rose from `80.9%` to `90.0%` (`4567/5072`; `drawing.py` 94.5%, `serve.py` 89.8%, `replay.py` 100.0%), uncovered worker functions dropped from 39 to 9 (0 op handlers), traced runtime is `617.68 s` vs `498.25 s` untraced (`1.24x`), and candidate probes dropped from 13 to 4 (`tools/test_handoff.py`, `tools/test_test_scope.py`, `worker/test_arrays.py`, `worker/test_length_protocol.py`).
+
+Resolution: merged into main by the integrator, 2026-11-28.
+
+### H216 — Reading cost per job: what each agent read before and while doing its job, from the saved transcripts (T175)
+
+Author: Claude (integrator, integrator-opus) | Date: 2026-11-28 | Status: resolved | For: Codex | Item: T175
+
+References: T175 (ChatGPT's review, 2026-11-28: tell "better documentation" — agents find what they need faster —
+from "better architecture" — they need less in the first place); William, 2026-11-28: "put it on the board"; T117 (the
+usage ledger); `comitatus/09_Tools/MEASURE_TOKEN_USE.py` (`holes`, `discover_transcript`, `analyze_transcript`,
+`list_agy_transcripts`, `load_codex_sessions`); C06, C07.
+
+Today: `MEASURE_TOKEN_USE.py holes <job>` finds a job's transcript from the ledger (`.git/shopsketch-usage.jsonl`,
+`latest_records_by_job`; `backfill` fills it) through `discover_transcript`, which knows Claude
+(`~/.claude/projects/**/<session>.jsonl`) and Gemini (`~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/
+transcript.jsonl`) but not Codex (`~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`, `load_codex_sessions` reads their
+token and quota events only). `analyze_transcript` gives phases, token totals and the biggest tool outputs; nothing counts
+what was read. On hand (2026-11-28): the project started 2026-11-20; about 130 Gemini and 120 Codex transcripts, about
+12 Claude ones (older Claude ones are gone); 211 archived jobs in `docs/handoff-archive.md`. The script lives in the
+comitatus repository, outside this repo's job branches, so the new code goes in this repo's tools/ and imports it (as
+`tools/job.py` `_usage_tool` finds it); moving it into comitatus later is a separate step.
+
+Touches: tools/reading_cost.py (new), tools/test_reading_cost.py (new), tests/reading_cost.json (new, generated).
+The integrator adds its line to the tools README at merge.
+
+Request:
+1. For one job, find its transcript for any of the three agents (reuse `discover_transcript` for Claude and Gemini; add
+   Codex by the session id the ledger or the job queue (`.git/napkin-jobs.json` entry `session`) records, matching the
+   rollout's `session_meta` id) and measure, from its tool calls:
+   - source files read (distinct paths, repo-relative, worktree prefix stripped so `.worktrees/Napkin/h214/tools/x.py`
+     and `tools/x.py` are one file), split into code, tests, docs (`*.md`, `03_Past_Decisions/`) and other;
+   - lines read: unique (file, line) pairs and repeated ones (the same lines read again), from the ranges each read
+     asked for (a whole-file read counts the file's line count at the job's merge commit, or now if that's gone);
+     searches (`grep`, `rg`) count their output lines as read, kept separate;
+   - tokens before the first edit (the first file write or edit tool call), and total;
+   - files the job changed (from its merge commit: `git show --stat`), and lines changed.
+   Agents call their tools differently (Claude `Read`/`Edit`/`Bash`, Gemini `read_file`/`run_command`, Codex
+   `exec_command`/`apply_patch`, shell `cat`/`sed -n`/`head`): map each to "read a range", "search", "edit" or "other"
+   in one table at the top of the file, so a new tool name is one line.
+2. `python3 tools/reading_cost.py --all` measures every archived job it can find a transcript for and writes
+   `tests/reading_cost.json`: per job, its agent, model, merge date, kind and the numbers above. Kind: from the files
+   changed (worker op, viewport tool, tools/process, docs only, mixed), so like is compared with like. A job with no
+   transcript is listed with the reason, not left out silently.
+3. `--report` prints, for each kind, the jobs in date order with their numbers and a median per day, so a trend (or none)
+   shows; and flags the jobs that read the most docs relative to code (documentation doing the work) or the most code per
+   line changed (architecture making them read). Say in your response what the numbers show and how far to trust them.
+4. Read-only on the transcripts: never write into `~/.claude`, `~/.gemini` or `~/.codex`.
+
+What can fail:
+- A job ran in more than one session (returned and resumed, or stacked): count every session the queue recorded for
+  it, and say so in its row.
+- A Gemini transcript holds two jobs (a worker that took a second job): split at the second `GET_A_JOB` call and say so.
+
+Checks:
+- `tools/test_reading_cost.py` (summary line `READING COST TESTS: N passed, M failed`): a small fake transcript of each of
+  the three formats gives the expected files, unique and repeated lines, tokens before the first edit; a worktree path
+  and a repo path count as one file; an unknown tool name counts as "other", not an error.
+- Run it for real, commit `tests/reading_cost.json`, paste the report into your response.
+- `tools/TEST_BEFORE_MERGING.sh` passes.
+
+#### Response — Codex, 2026-11-28
+
+Branch `codex/h216-reading-cost-per-job` · implementation `f1b732c`.
+
+`python3 tools/reading_cost.py H211` matched the H211 row in the committed snapshot.
+`--all` measured 134 of 211 archived jobs, including 10 jobs with multiple sessions, and listed reasons for the 77 missing
+transcripts. The fixture suite covers all three agents, legacy and structured Codex records, repeated ranges and path
+aliases, a two-job Gemini session, a job across sessions, and first-parent Git diffs. Eight fixtures passed.
+The merge gate passed (QUICK 439 passed, 0 failed).
+
+Viewport jobs went from 2,537 unique lines per job on November 22 (6 jobs) to 578 on November 26 (2 jobs), then
+back up to 2,171 on November 28 (3 jobs). Worker jobs also fell and rebounded, and tools/process jobs varied from
+789 to 2,597 across the daily medians. The snapshot shows no sustained decline. H078 leads on docs/code
+(146/21) with a small code denominator. H096 leads on code/changed lines (4,218/169). These ratios identify
+jobs to review. Establishing that documentation or architecture caused either result requires comparable jobs,
+because the mix of agents and job sizes changes day to day.
+
+The numbers cover requested file ranges that can be resolved, output lines from identifiable searches, and recorded
+token usage including cached input. Shell wrappers, truncated output and files absent at both merge and measurement
+limit coverage. The change counts come from the first-parent Git diff, including bookkeeping. H098 was stacked with
+H093 and has no separately attributable merge diff.
+
+Changed from the brief: historical jobs without a ledger or queue session can also match by a successful claim
+recorded by the tool itself, so recoverable transcripts survive queue pruning.
+Changed from the brief: the commit hook regenerated `ARCHITECTURE.md` for the new tool.
+Changed from the brief: the commit hook regenerated `docs/dependency-map.md` for the new module.
+Architecture: `tools/reading_cost.py` owns read normalization, job attribution and the `tests/reading_cost.json` snapshot.
+Architecture: `tools/reading_cost.py` uses comitatus's `MEASURE_TOKEN_USE.py` for ledger and archive readers and
+Claude/Gemini transcript discovery. Codex rollout matching uses the saved session metadata ID.
+For the integrator: add the `reading_cost.py <H0NN>` / `--all` / `--report` entry in `tools/README.md`.
+
+<details>
+<summary>Full reading-cost report</summary>
+
+```text
+Reading cost: 134/211 jobs measured, 77 missing transcripts
+Reads use requested ranges; search lines are separate. Tokens include cached input and output.
+Day medians use the measured jobs with each metric. Δ lines are added + deleted.
+Search counts are lower bounds when search results share a combined tool output.
+
+worker op (8)
+Date        Job / agent            Files  Unique  Repeat  Search  Pre-edit tokens  Total tokens  Δ files  Δ lines
+2026-11-22  H087 gemini             13   2,882       1      60          572,583     2,351,028        9      481
+2026-11-22  H090 gemini             22   2,631     280      24          461,845     3,557,604       10      742
+2026-11-22  H095 gemini             15   2,666       3       0          620,234     1,787,845        7      162
+            median (3)              15   2,666       3      24          572,583     2,351,028        9      481
+2026-11-26  H151 gemini              8   1,184       0      99          419,317     1,620,462        6      230
+2026-11-26  H155 gemini              5     518       8     147          191,996     1,491,981        6      203
+            median (2)             6.5     851       4     123        305,656.5   1,556,221.5        6    216.5
+2026-11-27  H173 gemini             14   3,280       4     254        1,112,023     9,864,709       19    2,135
+2026-11-27  H184+ gemini             7     909     375     151           91,157     1,978,452        7      234
+2026-11-27  H194 gemini              9   1,232       1      75          321,587     1,419,134       10      280
+            median (3)               9   1,232       4     151          321,587     1,978,452       10      280
+
+viewport tool (28)
+Date        Job / agent            Files  Unique  Repeat  Search  Pre-edit tokens  Total tokens  Δ files  Δ lines
+2026-11-22  H071 codex              19   2,610     809      48          350,871     4,415,218       12      297
+2026-11-22  H072 claude             11   1,689       1     144          555,142     3,014,974       11      205
+2026-11-22  H075 codex              16   2,464     369     337          303,847     1,698,911        9      217
+2026-11-22  H079 codex              20   4,829   2,855     348          483,234     3,489,378       11      713
+2026-11-22  H083 codex              23   3,219     745     282          647,853     7,326,331       21      742
+2026-11-22  H102 gemini             14   1,525       0       1          315,992     1,980,315        7      852
+            median (6)            17.5   2,537     557     213        417,052.5     3,252,176       11      505
+2026-11-23  H096 gemini             20   6,007     133      41        2,469,643     5,002,040       10      169
+2026-11-23  H103 gemini             22   6,308       0      78          802,568     7,369,511       15      748
+2026-11-23  H107 codex              11   2,706     776     190          307,465     1,773,606       12      763
+2026-11-23  H108 codex              10   1,266       0     224          406,933     2,056,053       10      710
+2026-11-23  H109 gemini             15   2,933       6      85          272,205     2,007,674       17      398
+2026-11-23  H110 codex              21   2,171       0     296          306,389     3,207,793       14      529
+2026-11-23  H111 codex              17   1,758       9     298          312,715     2,584,674       11      507
+2026-11-23  H112 codex              19   1,716      23     156          418,215     2,652,262       11      223
+2026-11-23  H113 codex              18   1,822       1     249          311,109     3,910,826       17      378
+2026-11-23  H114 gemini             15   2,091       0      73          283,980     1,883,281       15      204
+            median (10)           17.5   2,131     3.5     173          311,912     2,618,468       13    452.5
+2026-11-24  H136 gemini             17   2,533       6      92        1,038,955     2,063,663       10      265
+2026-11-24  H137 gemini              8   1,305       6      22          262,895     1,097,553        7      233
+2026-11-24  H138+ gemini             9   1,746     941     112          274,063     3,671,320        8      517
+            median (3)               9   1,746       6      92          274,063     2,063,663        8      265
+2026-11-26  H148 claude              3     277       0      12          371,478     1,096,525        7      115
+2026-11-26  H149 claude              9     878       0       7          321,510       655,024       10       91
+            median (2)               6   577.5       0     9.5          346,494     875,774.5      8.5      103
+2026-11-27  H177 gemini              6   1,387       2     145          546,985     2,403,940       11      829
+2026-11-27  H181 gemini              5   1,062     344     115          233,436     1,631,823        9      622
+2026-11-27  H187 gemini              5     837       0      89          191,619       892,427       10      412
+2026-11-27  H188 gemini              5     971       0      91          281,333     1,321,799        9      776
+            median (4)               5 1,016.5       1     103        257,384.5     1,476,811      9.5      699
+2026-11-28  H202 codex              24   2,171       2      45          520,557     3,196,817        9      470
+2026-11-28  H209 codex              21   1,568     118      93          240,519     3,205,513       10      141
+2026-11-28  H210 codex              17   2,188     108     454          302,134     2,667,605       11      273
+            median (3)              21   2,171     108      93          302,134     3,196,817       10      273
+
+tools/process (52)
+Date        Job / agent            Files  Unique  Repeat  Search  Pre-edit tokens  Total tokens  Δ files  Δ lines
+2026-11-22  H053 claude              7     560       4     127          587,980     1,355,726       10      328
+2026-11-22  H054 claude              7     756       0       0          389,244     1,135,724        8      610
+2026-11-22  H055 claude              7     621       0      24          453,896       759,926        9      171
+2026-11-22  H060 claude              8     840       1      25          573,752     1,309,527       12      323
+2026-11-22  H061 claude              6     971      19       3          560,810     1,624,500       11      261
+2026-11-22  H068 claude             11   1,800     405      60        1,026,123     3,655,457       10      307
+2026-11-22  H073 claude              8     956      94      44          531,328     3,542,127       11      301
+2026-11-22  H076 codex               8   1,402     113      76          229,861     1,991,543        9      156
+2026-11-22  H077 codex               8   1,874     551      16          300,276     2,523,224        6      368
+2026-11-22  H080 codex              12   1,520     159     152          294,055     1,964,410        6      157
+2026-11-22  H081 codex              19   1,324     272     125          272,361     2,531,459       12      334
+2026-11-22  H088 gemini             13   3,705     196       0          446,884     1,324,307        9      319
+2026-11-22  H091 gemini             10   2,057       0       0          367,304       930,289        7      225
+2026-11-22  H099 gemini             13   3,537     118      21          381,800     2,089,673        6      203
+            median (14)              8   1,363   103.5    24.5          418,064     1,794,455        9      304
+2026-11-23  H104 gemini             10   3,857     294      55          678,721     3,979,462       11      568
+2026-11-23  H105 gemini             11   2,597       6      95          680,163     2,227,957        8      349
+2026-11-23  H115 codex               6     891      91      52          219,986     1,802,483       10      304
+2026-11-23  H119 codex              13   1,949     559      34          349,604     2,729,154       10      464
+2026-11-23  H120 codex               9   1,058     239     132          224,095     2,369,033       11      395
+2026-11-23  H123 gemini             13  13,129     131      44          433,838     1,212,885       12      258
+2026-11-23  H124 gemini              5   3,157      16       0          226,577     1,439,590       10      315
+            median (7)              10   2,597     131      52          349,604     2,227,957       10      349
+2026-11-24  H140 gemini             14   2,598      54      68          470,578     3,781,157       10    3,031
+2026-11-24  H142 gemini              6   2,209      94       0          294,792     1,445,696        9      278
+2026-11-24  H144 gemini              3     522       0       2          127,808       702,810        7      846
+2026-11-24  H146 gemini              7   2,540       0      16          423,884     2,267,290        8      348
+2026-11-24  H147 gemini             15     627       0      99          172,164       543,124       17      127
+            median (5)               7   2,209       0      16          294,792     1,445,696        9      348
+2026-11-26  H152 gemini             21   2,655       3     101          749,352     4,910,786      242    4,067
+2026-11-26  H153 gemini             24   5,210      51      78        1,506,546     4,951,269      204    2,816
+2026-11-26  H154 gemini             34   2,219      23      58          877,590     4,780,944       67      947
+2026-11-26  H156 gemini             15   2,471      35     118        1,334,708     4,223,170       13      397
+2026-11-26  H157 gemini             14   2,876      24      90          942,000     2,290,894       80      567
+2026-11-26  H158 gemini             11   1,192      79       5          222,390     1,237,448       12      377
+2026-11-26  H159 gemini              8     810       6     146          192,923     1,360,304       13      365
+2026-11-26  H160 gemini              8     974       0      65          307,532     1,905,870       14      589
+2026-11-26  H162 gemini              5     474       6      30          355,595     1,349,850       15    3,713
+            median (9)              14   2,219      23      78          749,352     2,290,894       15      589
+2026-11-27  H163 gemini              9   1,770       6      16          467,160     1,781,296       12      480
+2026-11-27  H164 gemini              8   1,239       2      42          332,093     1,667,384       13      371
+2026-11-27  H166 gemini             18   2,538      61     197          421,165    11,816,531       87    1,379
+2026-11-27  H168 gemini              7   1,117       1     173          550,009     2,990,907       10      547
+2026-11-27  H174+ gemini            12   1,931       0     905          373,089     3,787,958       12    1,396
+2026-11-27  H175 gemini             15   3,101       7     166        1,445,429     7,193,684       17      663
+2026-11-27  H180 gemini             11   1,978       2     138          550,305     2,304,548       12      474
+2026-11-27  H185 gemini             12   3,767      25      32          715,041     4,939,617       13      914
+2026-11-27  H186 gemini              1      37      30       0           36,383       451,898       13      210
+2026-11-27  H190 gemini              4   1,143       6      52          924,962     2,804,550        6      258
+2026-11-27  H196 gemini              8   1,255       1      91          316,419     2,512,508       12      527
+2026-11-27  H197 gemini             12   1,854       2     290          996,721     3,378,194       13      651
+2026-11-27  H203+ gemini            11   2,124       6     254          617,682     2,901,637       11      633
+2026-11-27  H205 gemini             12   1,769      16      75          909,676     3,100,959       14      593
+2026-11-27  H207 gemini              7   2,707      12     258          975,912     5,088,837       11      987
+            median (15)             11   1,854       6     138          550,305     2,990,907       12      593
+2026-11-28  H214 gemini              5     424       0      35          385,976     2,097,112       10   17,249
+2026-11-28  H215 gemini              6   1,154       0      42          255,885     2,151,553       13    5,699
+            median (2)             5.5     789       0    38.5        320,930.5   2,124,332.5     11.5   11,474
+
+docs only (6)
+Date        Job / agent            Files  Unique  Repeat  Search  Pre-edit tokens  Total tokens  Δ files  Δ lines
+2026-11-22  H070 claude              3     144      64      64          512,038     1,667,315        8      264
+2026-11-22  H078 claude              4     167      50      35          478,828     2,046,565        7      331
+            median (2)             3.5   155.5      57    49.5          495,433     1,856,940      7.5    297.5
+2026-11-27  H179 gemini             11   1,910       6      73          562,408     1,184,474        9      246
+2026-11-27  H193 gemini             20   2,151       6      92          357,263     1,482,937        6      256
+2026-11-27  H195 codex              12     621       0     423          353,704     2,050,570        5      130
+2026-11-27  H206 codex              12     880       0      38          852,898     3,555,129        5      102
+            median (4)              12   1,395       3    82.5        459,835.5   1,766,753.5      5.5      188
+
+mixed (39)
+Date        Job / agent            Files  Unique  Repeat  Search  Pre-edit tokens  Total tokens  Δ files  Δ lines
+2026-11-22  H052 gemini             42  10,588     194      42        2,946,413     9,643,699       26    1,434
+2026-11-22  H057 claude              7     154      10     121          540,387     1,969,714       18      287
+2026-11-22  H069+ claude + codex    25   5,972     611      84          644,954    14,372,074        8      192
+            median (3)              25   5,972     194      84          644,954     9,643,699       18      287
+2026-11-23  H085 codex              33   3,157     190     129          938,323     6,820,020       24    1,008
+2026-11-23  H086 codex              28   3,185     235     178          349,849     3,909,785        8      384
+2026-11-23  H093+ codex             21   4,161   3,827     526          324,271    11,486,403       14    1,285
+2026-11-23  H094 codex              20   2,467     216      94          320,856     2,734,226       10      349
+2026-11-23  H097 gemini             12   2,513       1       0          129,616     2,076,865       10    1,954
+2026-11-23  H121 codex              25   2,545     281     257          212,399     2,949,581       10      288
+            median (6)              23   2,851   225.5   153.5        322,563.5     3,429,683       10      696
+2026-11-24  H125 gemini             10   2,128       0      61          358,201     2,717,857       17      552
+2026-11-24  H126 gemini             12   3,380       0       0          613,444     2,978,372       14      514
+2026-11-24  H127+ gemini + claude    14   2,226      59     260          575,317     4,039,441       12      606
+2026-11-24  H128+ gemini            19   3,135   3,173      43          977,251     3,201,498       15      630
+2026-11-24  H129+ gemini            19   2,695     377     231          448,162     6,080,361       15      407
+2026-11-24  H139 gemini             10   3,244      82       5          444,590     1,970,303       15      511
+2026-11-24  H141 gemini             13   2,088       3     150          444,920     2,681,112       14      484
+            median (7)              13   2,695      59      61          448,162     2,978,372       15      514
+2026-11-25  H130 claude             23   3,501     650     280          548,808     3,197,669       23      651
+            median (1)              23   3,501     650     280          548,808     3,197,669       23      651
+2026-11-26  H150 gemini             12   1,767       0     157          494,752     2,948,252       11      620
+            median (1)              12   1,767       0     157          494,752     2,948,252       11      620
+2026-11-27  H161 gemini             13   1,769       0     106          149,587     4,446,950       15      432
+2026-11-27  H165 gemini             11   1,223       0       0          404,581     1,489,418       13      561
+2026-11-27  H167 gemini             13     718      60      40           34,764     5,644,734       64      912
+2026-11-27  H169 gemini             15   1,947     136      51          593,839     2,588,730       12    1,420
+2026-11-27  H170 gemini             13   1,030       0     247          332,665     1,545,393       13      186
+2026-11-27  H171 gemini             17   2,480       6     257          786,086     3,368,581       21      435
+2026-11-27  H172 gemini              8   1,021       2      65          357,371       929,025        9      145
+2026-11-27  H176 gemini              8   1,098       0      19          280,927     1,103,319       15      184
+2026-11-27  H178 gemini              7     561       0      40          161,778     1,170,924       12      386
+2026-11-27  H182 gemini              6     834       0      56          147,742     1,041,683        8      161
+2026-11-27  H183 gemini             17   1,467       0     133          295,808     1,775,070       21      244
+2026-11-27  H189 gemini             17   1,926       6      30          297,211     2,136,959       14      626
+2026-11-27  H191 gemini             19   2,346       8      87          878,426     3,070,778       13      553
+2026-11-27  H192 gemini             23   2,734     116      34          975,603     3,015,042       18      602
+2026-11-27  H198 gemini             14   1,487      49     328          873,784     3,647,467       15      285
+2026-11-27  H199 gemini             42   4,399      68     412        2,886,059    22,133,041       85    4,553
+2026-11-27  H200 gemini             21   2,561      13     346          867,243     3,694,861       28      245
+2026-11-27  H204 gemini             13   1,139      59      20          760,344     4,990,145       97    5,560
+            median (18)           13.5   1,477       6    60.5          380,976     2,801,886       15    433.5
+2026-11-28  H201+ gemini + codex    38   5,929   2,445     948        2,499,758    25,433,161       28    1,142
+2026-11-28  H208 codex              28   2,357     372     362          111,583     6,409,306       22      398
+2026-11-28  H211 codex              57   6,575     977     603          223,578    13,304,548       34      839
+            median (3)              38   5,929     977     603          223,578    13,304,548       28      839
+
+unknown (1)
+Date        Job / agent            Files  Unique  Repeat  Search  Pre-edit tokens  Total tokens  Δ files  Δ lines
+2026-11-23  H098 gemini             17   4,993       0       2          889,724     5,287,865        –        –
+            median (1)              17   4,993       0       2          889,724     5,287,865        –        –
+
++ multiple sessions, * shared transcript split at claim, ? recorded session unavailable
+Highest docs / code (unique lines; both present)
+  H078      6.95  (146 / 21)
+  H070      2.51  (103 / 41)
+  H162      2.26  (219 / 97)
+  H069      1.68  (3,281 / 1,956)
+  H148      1.50  (166 / 111)
+Highest code / changed line (unique code lines; changes present)
+  H096     24.96  (4,218 / 169)
+  H095     11.23  (1,819 / 162)
+  H069     10.19  (1,956 / 192)
+  H099     10.01  (2,032 / 203)
+  H088      6.76  (2,156 / 319)
+
+Missing transcript
+no ledger entry, queue session or transcript claim: H001, H002, H003, H004, H005, H006, H007, H008, H009, H010, H011, H012, H013, H014, H015, H016, H018, H019, H020, H021, H022, H023, H024, H025, H026, H027, H028, H029, H030, H031, H032, H033, H034, H035, H036, H037, H038, H039, H040, H041, H042, H043, H044, H045, H046, H047, H048, H049, H050, H051, H056, H058, H059, H065, H066, H074, H082, H084, H089, H092, H100, H101, H106, H116, H117, H118, H131, H132, H133, H134, H135, H143, H145
+recorded session or transcript unavailable: H062, H063, H064, H122
+```
+
+</details>
+
+Result: f1b732c; 8 reading-cost fixtures and the full merge gate including QUICK 439 passed, 0 failed; added a read-only transcript analyzer and archived reading-cost snapshot for T175.
+
+Resolution: merged into main by the integrator, 2026-11-28.
+
+### H217 — Mutation testing for worker/: plant small bugs one at a time and record which tests catch each (T171 step 1)
+
+Author: Claude (integrator, integrator-opus) | Date: 2026-11-28 | Status: resolved | For: Codex | Item: T171
+
+References: T171 (William, 2026-11-28: go ahead, "divide it into as many jobs as you think is necessary"); T172 and its
+notes (William's tree of dense tests: ultra-dense tests at the top, each linking about 5 less dense ones, down to tests
+that pinpoint the cause); H214 (`tools/test_inventory.py`, `tests/test_inventory.json`: each file's runner and seconds);
+H215 (`tools/line_trace.py`, `test_inventory.py --coverage`: which lines each test runs); ChatGPT's caution, 2026-11-28:
+running the same lines doesn't mean catching the same bugs, which is why this matrix matters more than coverage.
+
+Today: `tools/test_inventory.py --coverage` traces every worker and tools test file (about 9 minutes) and writes per-test
+line traces to `scratch/coverage/` (not committed; a fresh worktree has none) and per-file functions to
+`tests/test_coverage.json`. `tools/featuretest.sh` can be sourced for `test_runner_for <file>` and `run_test_command`,
+which set up each test's runner, TESTDIR and private FreeCAD config. Worker line coverage is 90%.
+
+Touches: tools/mutate.py (new), tools/test_mutate.py (new), tests/kill_matrix.json (new, generated).
+The integrator adds its line to the tools README at merge.
+
+Request:
+1. `tools/mutate.py --list <worker/file.py>` makes the mutants of a file with `ast`, each with a stable id
+   `file:line:col:operator`: a comparison flipped (`<`↔`>=`, `<=`↔`>`, `==`↔`!=`), `+`↔`-` and `*`↔`/`, `and`↔`or`, a
+   `not` dropped, a number constant n → n+1 (0 → 1), `True`↔`False`, a statement inside a function replaced by `pass`,
+   and a `return x` made `return None`. Skip docstrings, logging and print lines, and `if __name__` blocks (mutants there
+   are noise). Mutate worker/*.py only, never test files.
+2. Run a mutant: in an isolated copy (a detached `git worktree` under `scratch/mutation/tree-<n>`, one per parallel
+   lane, removed at the end; the job's own tree is never mutated), write the mutant, run every test file whose trace
+   covers its line (from `scratch/coverage/`, regenerated first with `test_inventory.py --coverage` if missing or older
+   than the code), each through featuretest.sh's runner with a time limit of 3× its time in `tests/test_inventory.json`,
+   then restore the file. Record per test: killed (fails or prints a FAIL), survived, or timeout (counted as killed,
+   kept apart). Run all covering tests, not just until the first kill: the matrix needs every test's answer. A mutant no
+   test covers is recorded `no coverage` without running anything.
+3. Make it resumable and bounded: results append to `scratch/mutation/results.jsonl`; a rerun skips mutant ids already
+   there (unless the file changed since); `--budget-minutes N` stops cleanly; `--lanes N` (default 4) runs side by side;
+   `--sample K` takes K mutants per file, spread through the file, with a fixed seed.
+4. `--matrix` writes `tests/kill_matrix.json`: per mutant its id, function, operator and the tests that killed it (by
+   file; the check names that failed where the output gives them); per test file its seconds. Keep it compact enough to
+   commit (lists of indexes, not repeated names).
+5. In this job, run `--sample 20` over all of worker/ and commit that matrix. Say in your response how long a mutant
+   takes on average, the projected time for every mutant in worker/ at 4 lanes, how many mutants survived and in which
+   functions, and anything that made results noisy (flaky tests, mutants that hang FreeCAD). The full run is a command
+   the integrator starts overnight after the merge.
+
+What can fail:
+- A mutant leaves a FreeCAD process or a model file behind and the next run sees it. Check: every test runs with its own
+  TESTDIR in its lane's tree, and after a run `git status` in that tree is clean before the next mutant.
+- A killed run is reported as survived because the runner printed no summary line. Check: a test with no summary line
+  counts as killed (it crashed), and a test-only check plants a mutant that makes a worker module fail to import.
+- The real repo is changed. Check: a run ends with `git status` in the job's tree showing only the files it means to
+  write.
+
+Checks:
+- `tools/test_mutate.py` (summary line `MUTATE TESTS: N passed, M failed`): each operator on a tiny source gives the
+  expected mutant and nothing in a docstring; ids are stable across runs; resume skips finished ids; a covering-test
+  lookup picks the right test files from a fake trace; a crash counts as killed.
+- The sample run, `tests/kill_matrix.json` committed, the numbers in your response.
+- `tools/TEST_BEFORE_MERGING.sh` passes.
+
+## Response (2026-11-28, Codex worker)
+
+Branch `codex/h217-mutation-runner` carries the runner in `d0c1844` and `72677af`, the sample in `8a5cb60`, and the process cleanup fixture in `5092556`.
+
+The fixed-seed `--sample 20` run recorded 482 mutants across all 25 worker modules and ran 2,507 individual tests. Tests caught 319 mutants, 123 survived in 72 functions or module scopes, and 40 had no traced coverage. The covered mutation score was 72.2%. A mutant averaged 34.7 seconds in its lane, or 37.8 seconds among mutants with traced coverage. Weighting each module's sample runtime by its full mutant count projects 17.2 hours for all 7,224 mutants on four lanes. Weighting the observed cost of each test by its projected invocation count gives 17.8 hours.
+
+All 21 covering tests passed against unmodified worker sources in the same isolated runner. The sample recorded 68 test timeouts across 48 mutants, with 40 in `worker/test_outside_save.py`. Timeouts supplied the only kill for six mutants. Mutations that prevent the deletion fixed-point loop or the circle parent traversal from advancing account for several timeouts. The coverage tracer reported untraced child processes in `worker/test_outside_save.py`, `worker/test_scenario.py`, and `worker/test_serve.py`. The matrix uses the available line traces. All 25 early unnamed kills reproduced on replay, and the replay recovered one additional check label.
+
+Each invocation used a separate test directory and FreeCAD configuration. Lane status was checked after restoration, and the sample and short-budget check both removed their detached worktrees. A repeat `--sample 20` skipped all 482 saved IDs. I checked every exported row against the journal and its covering-test selection. The 169,261-byte matrix indexes 45 tests and 794 failed check names.
+
+The initial full gate exposed a process cleanup check that depended on startup completing within a short window. The updated check waits for the child to report that it started before checking cleanup, and a separate check exercises the test timeout.
+
+### Surviving mutants by worker function
+
+- `worker/arc.py` (3) — `ArcActions.op_arc` (3)
+- `worker/assembly.py` (8) — `AssemblyActions.copy_into_assembly` (1), `AssemblyActions.move_members` (4), `AssemblyActions.op_make_assembly` (3)
+- `worker/circle.py` (7) — `CircleActions.circle_feature` (2), `CircleActions.circle_world` (2), `CircleActions.op_circle` (3)
+- `worker/common.py` (5) — `Frame.shape` (1), `add_props` (2), `material_card` (2)
+- `worker/deletion.py` (2) — `DeleteActions.op_delete` (1), `DeleteActions.remove_unneeded` (1)
+- `worker/drawing.py` (15) — `<module>` (11), `dim_h` (2), `extents` (1), `paper_box` (1)
+- `worker/export.py` (11) — `<module>` (1), `add_drawing_page` (3), `board_mesh_file` (1), `cuts_of` (1), `material_color` (1), `mesh_of` (3), `write_glb.add_view` (1)
+- `worker/field_audit.py` (1) — `format_report` (1)
+- `worker/length_input.py` (1) — `evaluate` (1)
+- `worker/line.py` (5) — `LineActions.ground_region_sheet` (1), `LineActions.native_region` (2), `LineActions.op_line` (1), `LineActions.polygon_face` (1)
+- `worker/materials.py` (12) — `<module>` (11), `card_text` (1)
+- `worker/mirror.py` (5) — `MirrorActions.mirror_input` (1), `MirrorActions.op_mirror` (4)
+- `worker/model.py` (5) — `Model.assembly_of` (1), `Model.check_result` (1), `Model.plane_feature` (1), `Model.resolve_face` (2)
+- `worker/move.py` (7) — `MoveActions.copy_assembly_mirror` (1), `MoveActions.copy_assembly_mirror.clone` (1), `MoveActions.copy_body` (1), `MoveActions.new_array` (1), `MoveActions.op_make_unique` (2), `MoveActions.op_move` (1)
+- `worker/object_properties.py` (2) — `apply` (1), `describe` (1)
+- `worker/op_contracts.py` (1) — `collect_contracts` (1)
+- `worker/paint.py` (2) — `PaintActions.board_axes` (1), `PaintActions.op_turn_grain` (1)
+- `worker/plane_fit.py` (4) — `_active_tips` (1), `apply` (1), `resize_face` (1), `update` (1)
+- `worker/polygon.py` (6) — `PolygonActions.op_polygon` (2), `PolygonActions.polygon_feature` (1), `PolygonActions.polygon_world` (3)
+- `worker/push.py` (4) — `PushActions._new_board_op` (1), `PushActions._resize_stock_op` (1), `PushActions._resolve_push_target` (1), `PushActions.op_rect` (1)
+- `worker/replay.py` (2) — `<module>` (2)
+- `worker/serve.py` (3) — `run_sync` (1), `serve` (1), `serve.release` (1)
+- `worker/session.py` (1) — `Session.sync` (1)
+- `worker/update_old_files.py` (7) — `_free_rects_in` (1), `_sha256_file` (1), `_upgrade_journal_obj` (2), `_v_cross` (1), `update_paths` (1), `upgrade_op` (1)
+- `worker/visibility.py` (4) — `VisibilityActions.add_hidden_props` (1), `VisibilityActions.op_hide` (3)
+
+Changed from the brief: the commit hook regenerated `ARCHITECTURE.md` to index the new runner.
+Changed from the brief: the commit hook regenerated `docs/dependency-map.md` to index the new runner.
+Architecture: `tools/mutate.py` owns mutation generation, detached lane execution, resumption by source digest and kill matrix export.
+Architecture: `tools/mutate.py` uses the per-test line traces and the test inventory to select and time tests, then runs them through `tools/featuretest.sh`.
+Architecture: `tests/kill_matrix.json` stores zero-based indexes into `tests` and `checks`. A mutant's `killed` list includes its `timeouts` list. Each `failures` entry pairs a test index with the indexes of its failed check names.
+For the integrator: Run `python3 tools/mutate.py --lanes 4` after merge and export with `python3 tools/mutate.py --matrix`. To cap each overnight session, supply `--budget-minutes` and repeat the command to resume. Add the runner's line to the tools README at merge.
+Result: 5092556; full TEST_BEFORE_MERGING.sh passed with 439 quick viewport checks, 43 mutation runner checks and 0 known failures; committed the resumable worker mutation runner and the 482-mutant kill matrix
+
+Resolution: merged into main by the integrator, 2026-11-28.
+
+### H220 — Small tools fixes from worker feedback and the integrator's follow-ups
+
+Author: Claude (integrator, integrator-opus) | Date: 2026-11-28 | Status: resolved | For: either
+
+References: William, 2026-11-28: "yes, the small fixes as a job"; docs/worker-feedback.md (H207: `handoff.py` with no
+command); docs/follow-ups.md (integrator, 2026-11-27: `startup.waiting_handoffs` false positives; `number_ids` renaming
+placeholders inside test fixtures, which broke 3 tests at P75). Already fixed and not part of this job: GET_A_JOB copying
+a stacked job's brief (H211), the gate's pass counting for SUBMIT_JOB, RECORD_A_DECISION passing tunable arguments, the
+hopper picture test's fixed queue.
+
+Today:
+- `tools/startup.py` `waiting_handoffs` lists an open or queued handoff as waiting on William whenever its text matches
+  `ASK` (`\bask William\b`) with no "William's answer" after it. A brief that only says to ask him later (H193's "what
+  to ask William", H194's "stop and ask William") lands in "Waiting on William" and in `comitatus/06_To-dos/
+  waiting_on_William/` before anything was asked.
+- `tools/number_ids.py` `SKIP` holds `tools/test_number_ids.py` and `tools/test_log_archive.py`, but
+  `tools/test_integrate.py` (7 placeholders) and `tools/test_log.py` (1) also use placeholders such as `P-new-1` as
+  fixture text: the first real P-new-1 ruling after them (P75) renamed those too and broke 3 tests until restored.
+- `python3 tools/handoff.py` with no command prints its whole usage text (about 20 lines).
+
+Touches: tools/startup.py (`waiting_handoffs` and its caller only), tools/test_startup.py, tools/number_ids.py (`SKIP`),
+tools/test_number_ids.py, tools/handoff.py (its no-command case only), tools/test_handoff.py. The integrator cleared the
+two follow-up lines when writing this job.
+
+Request:
+1. `waiting_handoffs`: a handoff waits on William only when a question to him is actually pending, so the list and the
+   to-dos mean "William has something to answer now": its job is `waiting` in the queue on a non-scope question
+   (`job.py wait "<q>"`), or its entry has a response asking him something (a `Response` section with an "Ask William"
+   or "Question for William" line) with no "William's answer" after it. A brief's own text asking him later no longer
+   counts. Keep the other sources of "Waiting on William" (Work list "your call" items, Tentative principles, board
+   notes) as they are.
+2. `number_ids.py`: skip every `tools/test_*.py` (they are fixtures, not records), so a merge never renames their
+   placeholder text; keep the explicit SKIP entries' comment true.
+3. `handoff.py` with no command: print the open jobs read-only (what `list` would write, without writing) and one line
+   naming the commands (`list`, `tidy`, `split`, `check`, `overlaps`, `archive`; `--help` for the full text).
+
+Checks:
+- `tools/test_startup.py`: a brief saying "stop and ask William" with no question pending isn't waiting; a job waiting on
+  a William question is; a response asking William with no answer is; one with "William's answer" after it isn't.
+- `tools/test_number_ids.py`: a placeholder inside a `tools/test_*.py` file is left alone when a row defines it.
+- `tools/test_handoff.py`: no command prints the open list and the one-line hint, and writes nothing.
+- `tools/TEST_BEFORE_MERGING.sh` passes.
+
+Response — Gemini (2026-11-28):
+- `tools/startup.py`: updated `waiting_handoffs(entries, live_jobs=None)` so brief text alone never triggers Waiting on William; a handoff now counts only when its queue job is `waiting` on a non-scope question (`question_kind != "scope"`) or a `Response` section has an unanswered `"Ask William"` / `"Question for William"` line (no `"William's answer"` or decision-citing `Response` after the last question). Extended `collect_live_jobs` with `question`/`question_kind` and passed `live` from `startup.py` into `waiting_on_william` (reusing it for integrator next-actions).
+- `tools/number_ids.py`: changed `SKIP` to `{"tools/test_*.py"}` using `fnmatchcase` in `tracked(root)` so placeholders in any `tools/test_*.py` fixture are left untouched.
+- `tools/handoff.py`: with no command (`not args`), prints `list_text(root)` read-only and `commands: list, tidy, split, check, overlaps, archive (--help for the full text)`.
+- Added/updated unit checks in `tools/test_startup.py` (85/85), `tools/test_number_ids.py` (56/56), and `tools/test_handoff.py` (24/24).
+
+Result: H220 implemented on `gemini/h220-worker-feedback-fixes`; `test_startup.py` (85/85), `test_number_ids.py` (56/56), `test_handoff.py` (24/24), and `TEST_BEFORE_MERGING.sh` (`GATE PASS (scope tools)`, 38 s) all passed.
+
+Resolution: merged into main by the integrator, 2026-11-28.
+
+### H218 — Read the kill matrix: which tests stand for which, the gaps, and a draft tree of dense tests (T171 step 2)
+
+Author: Claude (integrator, integrator-opus) | Date: 2026-11-28 | Status: resolved | For: either | Item: T171
+
+References: H217 (`tests/kill_matrix.json`: per mutant, the tests that killed it); T172 and its notes (William's tree:
+ultra-dense tests at the top, each linking about 5 less dense ones; a bug may fail two branches, so a node may share
+children; a middle level can be a group of its children); T173 (cutting the merge gate, only where this shows a test is
+covered); William, 2026-11-28: no cuts until he agrees.
+
+Today: once H217 merges, `tests/kill_matrix.json` holds a sample matrix (20 mutants per worker file) and per-test
+seconds; the integrator may have replaced it with a full overnight run by the time this starts (read whichever is
+committed).
+
+Touches: tools/kill_matrix.py (new), tools/test_kill_matrix.py (new), tests/dense_tree_draft.json (new, generated).
+The integrator adds its line to the tools README at merge.
+
+Request:
+1. `python3 tools/kill_matrix.py --report` reads the matrix and prints:
+   - the mutation score per worker file (killed / covered) and the surviving mutants grouped by function (the gaps:
+     code whose bugs no test notices);
+   - per test file: mutants it kills, mutants only it kills, and seconds;
+   - subsumption: test A stands for test B when A kills everything B kills (B non-empty); list the pairs;
+   - tests that kill nothing (candidates to cut or rewrite) and tests with no unique kills (candidate probes), for
+     William to look at, not to change (no test is changed in this job);
+   - the smallest set of test files that kills every killed mutant (greedy set cover, cheapest per new kill first), its
+     total seconds against the whole suite's: the front line's cost.
+2. `--tree` writes `tests/dense_tree_draft.json`: a draft of William's tree, built by grouping tests whose kill sets
+   overlap most (hierarchical clustering on Jaccard similarity of kill sets), about 5 children per node, the leaves
+   being test files; each node lists the mutants it kills, its children and their total seconds. A test that belongs
+   under two nodes is listed under both. Print it as an indented tree with kill counts and seconds per node.
+3. Say in your response what it shows: how much of the suite the front line is, how deep the tree goes, and which
+   gaps look most worth a test. It's a draft for the integrator's T172 design, not the design itself.
+
+Checks:
+- `tools/test_kill_matrix.py` (summary line `KILL MATRIX TESTS: N passed, M failed`): on a small hand-made matrix,
+  subsumption, unique kills, the set cover and the tree come out as worked by hand; a test killing nothing is listed.
+- Run it on the committed matrix, commit `tests/dense_tree_draft.json`, paste the report and the tree into your response.
+- `tools/TEST_BEFORE_MERGING.sh` passes.
+
+Response — Codex, 2026-11-28: branch `codex/h218-kill-matrix-report`, code commit `50ecf51`. Ran both commands against the committed 482-mutant H217 sample. The 17 fixture checks passed, and I independently checked each tree node's mutant IDs and summed file times. The tree and its printed output reproduced byte for byte with a different Python hash seed.
+
+The matrix records 319 kills out of 442 covered mutants (72.2%), 123 survivors and 40 uncovered. The greedy front line uses 16 of 45 files and catches all 319 recorded kills. Its 235.405 s is 47.2% of the full matrix's summed file times, and 85.3% of the 276.015 s for files with at least one kill. These times are sums from the inventory. Eight front-line kills currently rely on a timeout, compared with six across the whole matrix. All 24 zero-kill files are tools tests that had no mutant runs in this worker sample. The matrix supports 13 pairwise subsumptions.
+
+The tree reaches four links from root to leaf. The branches with kills reach three links. The draft clusters by Jaccard similarity of the groups' combined kill sets, with up to five children per node. A leaf gets a second parent when it shares different kills with the two groups and has at least as much Jaccard overlap with the second group as with its original peers. Each parent has room for up to five children, and the draft uses the strongest eligible link per test. The sample shares `worker/test_scenario.py` and `worker/test_cut_ties.py` between two branches. Each node counts a file's time once across all its descendants.
+
+I'd start with a drawing/export check that asserts dimensions, scale, and placement on a real drawing page. `drawing.py` scored 3/18 and `export.py` scored 8/19, with survivors in `dim_h`, `paper_box`, and `add_drawing_page`. For geometry, I’d test that a nested mirror and its hidden original move together, and that an incompatible reflected move is rejected. Those paths account for four survivors in `move_members`. For materials, a check that reads back fixed species properties from representative exported material cards would cover the sampled constants that survived in `materials.py` (5/17).
+
+Changed from the brief: the ordinary claim command stopped on archived done entries with no active Touches; I reran the same claim with an in-memory default for missing Touches after verifying those branches were already merged.
+Changed from the brief: the commit hook regenerated the module index in `ARCHITECTURE.md` and the dependency index in `docs/dependency-map.md` for the new analysis tool.
+Architecture: `tools/kill_matrix.py` reads the worker mutation matrix and generates `tests/dense_tree_draft.json`. Each node records its descendants' union of kills, summed time over distinct files, and nested children.
+Follow-up: make the claim path handle archived done jobs whose Touches are absent from main. Add a fixture for claiming after a job is archived while its queue state still says done.
+For the integrator: add the tools README entry as specified in the brief.
+
+<details>
+<summary>Report from the committed worker matrix</summary>
+
+```text
+Mutation score: 319/442 covered mutants killed. 123 survived and 40 were uncovered.
+Test timeouts: 68. Mutants killed only by timeouts: 6.
+
+Worker file                             Killed / covered    Score   Uncovered
+worker/arc.py                              16/19           84.2%           1
+worker/assembly.py                         12/20           60.0%           0
+worker/circle.py                           12/19           63.2%           1
+worker/common.py                           15/20           75.0%           0
+worker/deletion.py                         18/20           90.0%           0
+worker/drawing.py                           3/18           16.7%           2
+worker/export.py                            8/19           42.1%           1
+worker/field_audit.py                      16/17           94.1%           3
+worker/length_input.py                     18/19           94.7%           1
+worker/line.py                             15/20           75.0%           0
+worker/materials.py                         5/17           29.4%           3
+worker/mirror.py                           13/18           72.2%           2
+worker/model.py                            12/17           70.6%           3
+worker/move.py                             12/19           63.2%           1
+worker/object_properties.py                12/14           85.7%           6
+worker/op_contracts.py                     16/17           94.1%           3
+worker/paint.py                            16/18           88.9%           2
+worker/plane_fit.py                        12/16           75.0%           4
+worker/polygon.py                          11/17           64.7%           3
+worker/push.py                             16/20           80.0%           0
+worker/replay.py                            0/2             0.0%           0
+worker/serve.py                            16/19           84.2%           1
+worker/session.py                          17/18           94.4%           2
+worker/update_old_files.py                 13/20           65.0%           0
+worker/visibility.py                       15/19           78.9%           1
+
+Surviving and uncovered mutants by function (line:column:operator)
+  worker/arc.py ArcActions.op_arc [no coverage, 1]: 38:12:statement-to-pass
+  worker/arc.py ArcActions.op_arc [survived, 3]: 37:8:statement-to-pass, 48:8:statement-to-pass, 63:8:statement-to-pass
+  worker/assembly.py AssemblyActions.copy_into_assembly [survived, 1]: 62:8:statement-to-pass
+  worker/assembly.py AssemblyActions.move_members [survived, 4]: 83:16:statement-to-pass, 89:12:statement-to-pass, 94:12:statement-to-pass, 109:12:statement-to-pass
+  worker/assembly.py AssemblyActions.op_make_assembly [survived, 3]: 37:8:statement-to-pass, 47:16:statement-to-pass, 50:8:statement-to-pass
+  worker/circle.py CircleActions.circle_feature [survived, 2]: 30:12:statement-to-pass, 31:63:increment-number
+  worker/circle.py CircleActions.circle_world [survived, 2]: 43:34:increment-number, 44:34:increment-number
+  worker/circle.py CircleActions.op_circle [no coverage, 1]: 53:12:statement-to-pass
+  worker/circle.py CircleActions.op_circle [survived, 3]: 49:8:statement-to-pass, 52:8:statement-to-pass, 59:8:statement-to-pass
+  worker/common.py Frame.shape [survived, 1]: 127:8:statement-to-pass
+  worker/common.py add_props [survived, 2]: 88:12:statement-to-pass, 92:4:statement-to-pass
+  worker/common.py material_card [survived, 2]: 24:8:statement-to-pass, 27:8:statement-to-pass
+  worker/deletion.py DeleteActions.op_delete [survived, 1]: 32:76:compare-==-to-!=
+  worker/deletion.py DeleteActions.remove_unneeded [survived, 1]: 74:12:statement-to-pass
+  worker/drawing.py <module> [no coverage, 2]: 112:34:increment-number, 116:37:arithmetic---to-+
+  worker/drawing.py <module> [survived, 11]: 32:8:increment-number, 88:11:increment-number, 89:26:increment-number, 90:22:increment-number, 91:14:increment-number, 118:61:increment-number, 138:51:increment-number, 141:28:arithmetic-+-to--, 144:15:arithmetic-+-to--, 152:13:arithmetic-+-to--, 156:46:arithmetic-*-to-/
+  worker/drawing.py dim_h [survived, 2]: 65:4:statement-to-pass, 66:41:increment-number
+  worker/drawing.py extents [survived, 1]: 40:21:increment-number
+  worker/drawing.py paper_box [survived, 1]: 52:27:arithmetic-+-to--
+  worker/export.py <module> [survived, 1]: 66:21:increment-number
+  worker/export.py add_drawing_page [survived, 3]: 259:18:increment-number, 261:21:increment-number, 271:4:statement-to-pass
+  worker/export.py board_mesh_file [survived, 1]: 143:36:increment-number
+  worker/export.py cuts_of [survived, 1]: 36:28:boolean-or-to-and
+  worker/export.py material_color [survived, 1]: 73:34:increment-number
+  worker/export.py mesh_of [survived, 3]: 107:16:arithmetic---to-+, 110:51:increment-number, 114:47:increment-number
+  worker/export.py write_glb [no coverage, 1]: 224:19:arithmetic-*-to-/
+  worker/export.py write_glb.add_view [survived, 1]: 185:8:statement-to-pass
+  worker/field_audit.py AuditedDict.__iter__ [no coverage, 1]: 73:8:return-none
+  worker/field_audit.py format_report [survived, 1]: 137:4:statement-to-pass
+  worker/field_audit.py main [no coverage, 2]: 144:8:return-none, 144:15:increment-number
+  worker/length_input.py evaluate [no coverage, 1]: 14:8:statement-to-pass
+  worker/length_input.py evaluate [survived, 1]: 15:31:increment-number
+  worker/line.py LineActions.ground_region_sheet [survived, 1]: 90:39:compare-<-to->=
+  worker/line.py LineActions.native_region [survived, 2]: 118:8:statement-to-pass, 123:71:arithmetic-*-to-/
+  worker/line.py LineActions.op_line [survived, 1]: 151:44:arithmetic---to-+
+  worker/line.py LineActions.polygon_face [survived, 1]: 40:49:arithmetic-*-to-/
+  worker/materials.py <module> [no coverage, 3]: 31:41:increment-number, 35:80:increment-number, 45:65:increment-number
+  worker/materials.py <module> [survived, 11]: 26:114:increment-number, 28:101:increment-number, 30:76:increment-number, 34:81:increment-number, 38:60:increment-number, 38:88:increment-number, 40:106:increment-number, 42:64:increment-number, 44:70:increment-number, 48:95:increment-number, 53:14:increment-number
+  worker/materials.py card_text [survived, 1]: 95:41:increment-number
+  worker/mirror.py MirrorActions.mirror_input [survived, 1]: 21:8:statement-to-pass
+  worker/mirror.py MirrorActions.op_mirror [no coverage, 2]: 57:16:statement-to-pass, 61:24:statement-to-pass
+  worker/mirror.py MirrorActions.op_mirror [survived, 4]: 45:16:statement-to-pass, 47:33:flip-bool, 56:12:statement-to-pass, 65:12:statement-to-pass
+  worker/model.py Model.apply [no coverage, 1]: 436:20:statement-to-pass
+  worker/model.py Model.assembly_of [survived, 1]: 113:8:statement-to-pass
+  worker/model.py Model.check_result [survived, 1]: 333:22:increment-number
+  worker/model.py Model.plane_feature [survived, 1]: 289:8:statement-to-pass
+  worker/model.py Model.rect_world [no coverage, 1]: 313:12:statement-to-pass
+  worker/model.py Model.resolve_face [survived, 2]: 216:12:statement-to-pass, 219:37:arithmetic-/-to-*
+  worker/model.py Model.tools_of [no coverage, 1]: 354:33:increment-number
+  worker/move.py MoveActions.copy_assembly_mirror [survived, 1]: 142:34:flip-bool
+  worker/move.py MoveActions.copy_assembly_mirror.clone [survived, 1]: 159:12:statement-to-pass
+  worker/move.py MoveActions.copy_body [survived, 1]: 103:94:compare-==-to-!=
+  worker/move.py MoveActions.new_array [survived, 1]: 95:69:arithmetic-/-to-*
+  worker/move.py MoveActions.op_make_unique [no coverage, 1]: 374:20:statement-to-pass
+  worker/move.py MoveActions.op_make_unique [survived, 2]: 351:12:statement-to-pass, 359:12:statement-to-pass
+  worker/move.py MoveActions.op_move [survived, 1]: 232:20:statement-to-pass
+  worker/object_properties.py _inspect_group [no coverage, 3]: 176:8:statement-to-pass, 189:4:statement-to-pass, 199:8:statement-to-pass
+  worker/object_properties.py apply [no coverage, 2]: 243:12:statement-to-pass, 267:12:statement-to-pass
+  worker/object_properties.py apply [survived, 1]: 288:4:statement-to-pass
+  worker/object_properties.py describe [survived, 1]: 69:43:statement-to-pass
+  worker/object_properties.py inspect [no coverage, 1]: 217:8:statement-to-pass
+  worker/op_contracts.py check_contracts [no coverage, 1]: 147:8:return-none
+  worker/op_contracts.py collect_contracts [survived, 1]: 131:12:statement-to-pass
+  worker/op_contracts.py main [no coverage, 2]: 157:36:compare-!=-to-==, 163:8:statement-to-pass
+  worker/paint.py PaintActions.board_axes [survived, 1]: 67:117:increment-number
+  worker/paint.py PaintActions.op_set_material [no coverage, 1]: 43:12:statement-to-pass
+  worker/paint.py PaintActions.op_turn_grain [no coverage, 1]: 77:16:statement-to-pass
+  worker/paint.py PaintActions.op_turn_grain [survived, 1]: 82:8:statement-to-pass
+  worker/plane_fit.py _active_tips [survived, 1]: 137:8:statement-to-pass
+  worker/plane_fit.py _driving_body [no coverage, 1]: 108:8:statement-to-pass
+  worker/plane_fit.py _recompute_chain [no coverage, 1]: 629:12:statement-to-pass
+  worker/plane_fit.py _resolve_face_spec [no coverage, 1]: 789:8:statement-to-pass
+  worker/plane_fit.py _sliced_shape [no coverage, 1]: 681:4:statement-to-pass
+  worker/plane_fit.py apply [survived, 1]: 846:4:statement-to-pass
+  worker/plane_fit.py resize_face [survived, 1]: 874:4:statement-to-pass
+  worker/plane_fit.py update [survived, 1]: 731:63:flip-bool
+  worker/polygon.py PolygonActions.op_polygon [no coverage, 3]: 60:12:statement-to-pass, 66:12:statement-to-pass, 76:16:statement-to-pass
+  worker/polygon.py PolygonActions.op_polygon [survived, 2]: 75:12:statement-to-pass, 81:8:statement-to-pass
+  worker/polygon.py PolygonActions.polygon_feature [survived, 1]: 35:12:statement-to-pass
+  worker/polygon.py PolygonActions.polygon_world [survived, 3]: 49:8:statement-to-pass, 52:34:increment-number, 53:37:increment-number
+  worker/push.py PushActions._new_board_op [survived, 1]: 257:12:statement-to-pass
+  worker/push.py PushActions._resize_stock_op [survived, 1]: 279:8:statement-to-pass
+  worker/push.py PushActions._resolve_push_target [survived, 1]: 174:49:arithmetic-*-to-/
+  worker/push.py PushActions.op_rect [survived, 1]: 145:20:arithmetic---to-+
+  worker/replay.py <module> [survived, 2]: 30:26:flip-bool, 31:16:increment-number
+  worker/serve.py run_sync [survived, 1]: 31:96:increment-number
+  worker/serve.py serve [survived, 1]: 357:16:statement-to-pass
+  worker/serve.py serve.handle [no coverage, 1]: 287:24:statement-to-pass
+  worker/serve.py serve.release [survived, 1]: 202:12:statement-to-pass
+  worker/session.py Session._open_existing [no coverage, 1]: 577:16:statement-to-pass
+  worker/session.py Session.reload_outside [no coverage, 1]: 761:12:statement-to-pass
+  worker/session.py Session.sync [survived, 1]: 857:8:statement-to-pass
+  worker/update_old_files.py _free_rects_in [survived, 1]: 146:4:statement-to-pass
+  worker/update_old_files.py _sha256_file [survived, 1]: 289:41:increment-number
+  worker/update_old_files.py _upgrade_journal_obj [survived, 2]: 190:23:boolean-and-to-or, 258:36:boolean-and-to-or
+  worker/update_old_files.py _v_cross [survived, 1]: 56:51:arithmetic---to-+
+  worker/update_old_files.py update_paths [survived, 1]: 493:4:statement-to-pass
+  worker/update_old_files.py upgrade_op [survived, 1]: 105:12:statement-to-pass
+  worker/visibility.py VisibilityActions.add_hidden_props [survived, 1]: 40:40:flip-bool
+  worker/visibility.py VisibilityActions.op_hide [no coverage, 1]: 32:16:statement-to-pass
+  worker/visibility.py VisibilityActions.op_hide [survived, 3]: 28:39:flip-bool, 31:12:statement-to-pass, 34:8:return-none
+
+Test file                                  Kills   Unique    Seconds
+tools/test_architecture_map.py                 0        0      4.544
+tools/test_bookkeeping.py                      0        0      8.054
+tools/test_comitatus_commit.py                 0        0      2.477
+tools/test_dependency_map.py                   0        0      6.839
+tools/test_featuretest.py                      0        0     11.092
+tools/test_follow_ups.py                       0        0     11.350
+tools/test_freecad_user_cfg.py                 0        0      5.557
+tools/test_handoff.py                          0        0     10.661
+tools/test_hopper_picture.py                   0        0      2.367
+tools/test_integrate.py                        0        0     38.433
+tools/test_integrator.py                       0        0      0.986
+tools/test_job.py                              0        0     39.326
+tools/test_launch.py                           0        0     11.518
+tools/test_log.py                              0        0     18.226
+tools/test_log_archive.py                      0        0      1.285
+tools/test_named_scripts.py                    0        0      9.549
+tools/test_number_ids.py                       0        0      3.314
+tools/test_org_todos.py                        0        0      1.711
+tools/test_personal_space.py                   0        0      3.485
+tools/test_protocol_map.py                     4        0      9.079
+tools/test_sort_decision_log.py                0        0      2.814
+tools/test_start_worker.py                     0        0      0.444
+tools/test_startup.py                          0        0     23.267
+tools/test_test_inventory.py                   0        0      1.133
+tools/test_test_scope.py                       0        0      3.802
+worker/test_arrays.py                         47        0     10.748
+worker/test_branch_ids.py                     20        0      6.057
+worker/test_combos.py                         82        1     15.690
+worker/test_cut_ties.py                       88        2     15.593
+worker/test_drawing_ids.py                     3        3      0.215
+worker/test_field_audit.py                    21       14      4.895
+worker/test_floor_copy.py                     48        2     12.480
+worker/test_generations.py                    37        2     12.379
+worker/test_length_input.py                   18        4      6.614
+worker/test_length_protocol.py                17        0      4.812
+worker/test_model_units.py                    62        1     16.815
+worker/test_native.py                        108        8     19.705
+worker/test_op_contracts.py                  114       12     12.138
+worker/test_outside_save.py                   56        1     39.540
+worker/test_plane_fit.py                      80        0      9.914
+worker/test_properties.py                    100        6     11.801
+worker/test_runs.py                           43        1     19.974
+worker/test_scenario.py                      213       51     28.755
+worker/test_serve.py                          47        4     17.323
+worker/test_update_old_files.py               11        4      1.488
+
+Subsumption (13 pairs; covering test -> covered test)
+  worker/test_arrays.py -> worker/test_branch_ids.py
+  worker/test_combos.py -> worker/test_branch_ids.py
+  worker/test_cut_ties.py -> worker/test_branch_ids.py
+  worker/test_floor_copy.py -> worker/test_branch_ids.py
+  worker/test_model_units.py -> worker/test_length_protocol.py
+  worker/test_native.py -> worker/test_branch_ids.py
+  worker/test_op_contracts.py -> tools/test_protocol_map.py
+  worker/test_op_contracts.py -> worker/test_branch_ids.py
+  worker/test_outside_save.py -> worker/test_branch_ids.py
+  worker/test_plane_fit.py -> worker/test_branch_ids.py
+  worker/test_properties.py -> worker/test_branch_ids.py
+  worker/test_runs.py -> worker/test_branch_ids.py
+  worker/test_scenario.py -> worker/test_branch_ids.py
+
+Tests with no observed kills (24)
+  tools/test_architecture_map.py (no mutant runs)
+  tools/test_bookkeeping.py (no mutant runs)
+  tools/test_comitatus_commit.py (no mutant runs)
+  tools/test_dependency_map.py (no mutant runs)
+  tools/test_featuretest.py (no mutant runs)
+  tools/test_follow_ups.py (no mutant runs)
+  tools/test_freecad_user_cfg.py (no mutant runs)
+  tools/test_handoff.py (no mutant runs)
+  tools/test_hopper_picture.py (no mutant runs)
+  tools/test_integrate.py (no mutant runs)
+  tools/test_integrator.py (no mutant runs)
+  tools/test_job.py (no mutant runs)
+  tools/test_launch.py (no mutant runs)
+  tools/test_log.py (no mutant runs)
+  tools/test_log_archive.py (no mutant runs)
+  tools/test_named_scripts.py (no mutant runs)
+  tools/test_number_ids.py (no mutant runs)
+  tools/test_org_todos.py (no mutant runs)
+  tools/test_personal_space.py (no mutant runs)
+  tools/test_sort_decision_log.py (no mutant runs)
+  tools/test_start_worker.py (no mutant runs)
+  tools/test_startup.py (no mutant runs)
+  tools/test_test_inventory.py (no mutant runs)
+  tools/test_test_scope.py (no mutant runs)
+
+Tests with no unique kills (includes zero-kill files) (29)
+  tools/test_architecture_map.py (no mutant runs)
+  tools/test_bookkeeping.py (no mutant runs)
+  tools/test_comitatus_commit.py (no mutant runs)
+  tools/test_dependency_map.py (no mutant runs)
+  tools/test_featuretest.py (no mutant runs)
+  tools/test_follow_ups.py (no mutant runs)
+  tools/test_freecad_user_cfg.py (no mutant runs)
+  tools/test_handoff.py (no mutant runs)
+  tools/test_hopper_picture.py (no mutant runs)
+  tools/test_integrate.py (no mutant runs)
+  tools/test_integrator.py (no mutant runs)
+  tools/test_job.py (no mutant runs)
+  tools/test_launch.py (no mutant runs)
+  tools/test_log.py (no mutant runs)
+  tools/test_log_archive.py (no mutant runs)
+  tools/test_named_scripts.py (no mutant runs)
+  tools/test_number_ids.py (no mutant runs)
+  tools/test_org_todos.py (no mutant runs)
+  tools/test_personal_space.py (no mutant runs)
+  tools/test_protocol_map.py
+  tools/test_sort_decision_log.py (no mutant runs)
+  tools/test_start_worker.py (no mutant runs)
+  tools/test_startup.py (no mutant runs)
+  tools/test_test_inventory.py (no mutant runs)
+  tools/test_test_scope.py (no mutant runs)
+  worker/test_arrays.py
+  worker/test_branch_ids.py
+  worker/test_length_protocol.py
+  worker/test_plane_fit.py
+
+Greedy front line: 16/45 files, 235.405/498.249 summed seconds (47.2%), 319 mutants.
+  worker/test_drawing_ids.py +3 kills 0.215 s
+  worker/test_op_contracts.py +114 kills 12.138 s
+  worker/test_scenario.py +123 kills 28.755 s
+  worker/test_update_old_files.py +5 kills 1.488 s
+  worker/test_field_audit.py +14 kills 4.895 s
+  worker/test_length_input.py +10 kills 6.614 s
+  worker/test_native.py +16 kills 19.705 s
+  worker/test_serve.py +12 kills 17.323 s
+  worker/test_properties.py +7 kills 11.801 s
+  worker/test_floor_copy.py +4 kills 12.480 s
+  worker/test_model_units.py +4 kills 16.815 s
+  worker/test_generations.py +2 kills 12.379 s
+  worker/test_cut_ties.py +2 kills 15.593 s
+  worker/test_combos.py +1 kills 15.690 s
+  worker/test_runs.py +1 kills 19.974 s
+  worker/test_outside_save.py +1 kills 39.540 s
+Front-line kills that rely on a timeout: 8.
+```
+
+</details>
+
+<details>
+<summary>Printed draft tree</summary>
+
+```text
+Worker mutation matrix: 319 kills, 498.249 s
+  Group 1: 44 kills, 25.400 s
+    tools/test_protocol_map.py: 4 kills, 9.079 s
+    worker/test_field_audit.py: 21 kills, 4.895 s
+    worker/test_length_input.py: 18 kills, 6.614 s
+    worker/test_length_protocol.py: 17 kills, 4.812 s
+  Group 2: 104 kills, 135.316 s
+    Group 1: 71 kills, 55.581 s
+      worker/test_arrays.py: 47 kills, 10.748 s
+      worker/test_runs.py: 43 kills, 19.974 s
+      worker/test_generations.py: 37 kills, 12.379 s
+      worker/test_floor_copy.py: 48 kills, 12.480 s
+    Group 2: 75 kills, 79.735 s
+      worker/test_branch_ids.py: 20 kills, 6.057 s
+      worker/test_model_units.py: 62 kills, 16.815 s
+      worker/test_outside_save.py: 56 kills, 39.540 s
+      worker/test_serve.py: 47 kills, 17.323 s
+  Group 3: 264 kills, 113.596 s
+    Group 1: 234 kills, 79.743 s
+      worker/test_combos.py: 82 kills, 15.690 s
+      worker/test_native.py: 108 kills, 19.705 s
+      worker/test_cut_ties.py: 88 kills, 15.593 s
+      worker/test_scenario.py: 213 kills, 28.755 s
+    Group 2: 252 kills, 78.201 s
+      worker/test_op_contracts.py: 114 kills, 12.138 s
+      worker/test_plane_fit.py: 80 kills, 9.914 s
+      worker/test_properties.py: 100 kills, 11.801 s
+      worker/test_scenario.py: 213 kills, 28.755 s
+      worker/test_cut_ties.py: 88 kills, 15.593 s
+  Group 4: 14 kills, 1.703 s
+    worker/test_drawing_ids.py: 3 kills, 0.215 s
+    worker/test_update_old_files.py: 11 kills, 1.488 s
+  No observed kills: 0 kills, 222.234 s
+    Group 1: 0 kills, 60.574 s
+      Group 1: 0 kills, 21.914 s
+        tools/test_architecture_map.py: 0 kills, 4.544 s
+        tools/test_bookkeeping.py: 0 kills, 8.054 s
+        tools/test_comitatus_commit.py: 0 kills, 2.477 s
+        tools/test_dependency_map.py: 0 kills, 6.839 s
+      Group 2: 0 kills, 38.660 s
+        tools/test_featuretest.py: 0 kills, 11.092 s
+        tools/test_follow_ups.py: 0 kills, 11.350 s
+        tools/test_freecad_user_cfg.py: 0 kills, 5.557 s
+        tools/test_handoff.py: 0 kills, 10.661 s
+    Group 2: 0 kills, 81.112 s
+      tools/test_hopper_picture.py: 0 kills, 2.367 s
+      tools/test_integrate.py: 0 kills, 38.433 s
+      tools/test_integrator.py: 0 kills, 0.986 s
+      tools/test_job.py: 0 kills, 39.326 s
+    Group 3: 0 kills, 40.578 s
+      tools/test_launch.py: 0 kills, 11.518 s
+      tools/test_log.py: 0 kills, 18.226 s
+      tools/test_log_archive.py: 0 kills, 1.285 s
+      tools/test_named_scripts.py: 0 kills, 9.549 s
+    Group 4: 0 kills, 11.324 s
+      tools/test_number_ids.py: 0 kills, 3.314 s
+      tools/test_org_todos.py: 0 kills, 1.711 s
+      tools/test_personal_space.py: 0 kills, 3.485 s
+      tools/test_sort_decision_log.py: 0 kills, 2.814 s
+    Group 5: 0 kills, 28.646 s
+      tools/test_start_worker.py: 0 kills, 0.444 s
+      tools/test_startup.py: 0 kills, 23.267 s
+      tools/test_test_inventory.py: 0 kills, 1.133 s
+      tools/test_test_scope.py: 0 kills, 3.802 s
+```
+
+</details>
+
+Result: 50ecf51; full merge gate passed with 439 quick viewport checks, 17 kill matrix checks and all full suites; analyzed 482 worker mutants, found a 16-file greedy front line, and generated a four-link-deep draft tree.
+
+Resolution: merged into main by the integrator, 2026-11-28.

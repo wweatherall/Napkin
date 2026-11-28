@@ -33,3 +33,33 @@
 ### 2026-11-28 07:58 — H208 (codex, 01a22259-fffe-7730-ae03-79149a9938c1, first submit)
 - **How was working on this job in our code base?** The shared worker test helper covered several direct FreeCAD launches. The floor-copy check exposed an implicit dependency on the desktop backup preference once the suite ran with clean configs.
 - **Any improvements you can think of?** Keep test subprocesses behind their shared launch helpers and set any preferences a fixture depends on explicitly.
+
+### 2026-11-28 10:11 — H214 (gemini, fba6d597-0497-4fd3-8e05-be47be972671, first submit)
+- **How was working on this job in our code base?** H214 brief was clear and well-scoped; noting that tools/test_inventory.py starts with test_ despite Touches saying it has no test_ prefix, so # runner: none was needed in its header to keep featuretest.sh from running it recursively.
+- **Any improvements you can think of?** When a new tools/ script starts with test_ and is not a test file, mention # runner: none in the brief or name it without the test_ prefix.
+
+### 2026-11-28 10:20 — H214 (gemini, ?, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** The return note was crystal clear and caught two real blind spots (-v for tools/*.py tests and QUICK timing (s): step parsing); resubmission was fast and clean.
+- **Any improvements you can think of?** Record quicktest.sh passes automatically for job.py done reuse (just like gate.sh does), so workers don't have to wait for a second quicktest run on submit.
+
+### 2026-11-28 10:31 — H215 (gemini, 6af2a9f7-b0af-486e-b5d4-546a2f71b0a5, first submit)
+- **How was working on this job in our code base?** Smooth, well-scoped brief: building on H214's test_inventory.py and featuretest.sh runner discovery made wiring --coverage straightforward, and the 5x slowdown threshold gave a clear target.
+- **Any improvements you can think of?** Note in docs/tools README that freecadcmd puts -u/-s flags before the script in sys.argv and runs top-level scripts with __name__ == <stem> rather than __main__, which is useful for any future freecadcmd wrapper.
+
+### 2026-11-28 10:39 — H215 (gemini, ?, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** Sharp return review: catching the untraced child-process blind spot immediately turned 9 false candidate probes into real coverage (serve.py 6%->89.8%, drawing.py 0%->94.5%, total 80.9%->90.0%).
+- **Any improvements you can think of?** Document in tools/README.md that freecadcmd ignores sitecustomize.py on PYTHONPATH, so child FreeCAD tracing works via the FREECAD wrapper that worker/test_link.py already honors.
+
+### 2026-11-28 12:36 — H216 (codex, 01a22319-c293-7210-bf4f-84e0f9b270c9, first submit)
+- **How was working on this job in our code base?** The brief gave me three concrete transcript formats and clear checks. Live logs exposed an extra Codex representation and a few ledger matches to integrator sessions. Checking claims, worktree activity, and merge history made those discrepancies traceable.
+- **Any improvements you can think of?** Record the confirmed transcript ID and start and end timestamps per job attempt. That would make returned and reassigned jobs easier to measure after queue pruning.
+### 2026-11-28 14:10 — H217 (codex, 01a22371-a885-7001-9acc-b13de31ed500, first submit)
+- **How was working on this job in our code base?** The Touches and failure modes gave a clear scope. The existing traces and timing inventory were directly usable.
+- **Any improvements you can think of?** Record the worker tracer's untraced children and FreeCAD's exit-zero assertion message format in future mutation-testing briefs.
+### 2026-11-28 14:14 — H220 (gemini, 69a492da-37aa-47b7-bf52-76afb2a599ec, first submit)
+- **How was working on this job in our code base?** GET_A_JOB.py, TEST_BEFORE_MERGING.sh, and the targeted unit tests were smooth and fast.
+- **Any improvements you can think of?** none
+
+### 2026-11-28 14:23 — H218 (codex, 01a223cc-8300-7022-9756-6dcd6d954567, first submit)
+- **How was working on this job in our code base?** The committed worker matrix was enough to derive and independently verify the report and tree. The normal claim crashed on archived jobs whose queue state still said done, so I verified their branches were in main and used an in-memory workaround for the claim.
+- **Any improvements you can think of?** Use an empty Touches mapping for archived completed jobs and test claiming with a done queue entry whose handoff has moved to the archive. Check timeout-only kills before using this sample to narrow a test lane.

@@ -122,19 +122,24 @@ One-line index per module (`tools/architecture_map.py`). Per-file details, warni
 - `tools/gate.sh` — The merge gate (P18): quick then full, one verdict; successful quick checks are reused (T90)
 - `tools/handoff.py` — The handoff's entries, one file each (T77): docs/handoff/H037-short-slug.md holds one entry, headed "### H037 — Subject" with the usual Author | Date | Status…
 - `tools/hopper_picture.py` — Draw the job queue as a four-part ASCII picture (H203): hopper, workbench, questions, integrator's desk; reads the queue through job.py, and job.py's hopper wi…
+- `tools/hopper_settings.py` — The hopper's settings (P78): read tools/hopper_settings.toml, checked value by value against the built-in defaults
 - `tools/hopper_workshop.py` — Responsive ASCII view of Napkin's Hopper
 - `tools/integrate.py` — Merge one agent branch into main (P20): the integrator's steps, in one command
 - `tools/integrator.py` — Who is the integrator (P19): one lock, shared by every worktree (it lives in git's common folder, untracked)
 - `tools/job.py` — The job queue (P24): a worker takes a job and says done; a dead man's switch flags one gone quiet
+- `tools/kill_matrix.py` — Analyze the worker mutation matrix and draft a hierarchy of test files
 - `tools/launch.py` — Start a worker session with its start-up brief already in its first message (T134), so it skips the start-up round and can't skip the brief
 - `tools/length_cases.py` — Writes tests/length_cases.json: what FreeCAD's length input (worker/length_input.py evaluate) gives for a fixed set of typed lengths, plus random expressions b…
+- `tools/line_trace.py` — Run a Python test script under sys.settrace and record executed lines and functions
 - `tools/log.py` — Add to and read the decision log (T92, P09, P23) without editing its tables by hand
+- `tools/mutate.py` — Measure which feature tests catch individual AST mutations in worker modules
 - `tools/number_ids.py` — Give placeholder IDs their numbers at merge (T74), so two branches never take the same number
 - `tools/org_todos.py` — Fill comitatus/06_To-dos (T134, P57's way): one file per thing waiting on someone, from this code base's main
 - `tools/parsecheck.sh` — Loads every viewport script once, headless, and prints any parse error
 - `tools/personal_space.py` — Personal spaces (T134, T150): one folder per member in comitatus/04_Personal_Space/<name>/ (opus-integrator, gemini-coder, ...), each with a Log.md (what you d…
 - `tools/protocol_map.py` — Generate and check the protocol message table and references in docs/protocol.md (H169)
 - `tools/quicktest.sh` — Quick check, after every change (~12 s): the feature tests (tools/featuretest.sh: every test_* file in worker/, tools/ and viewport/, no window) beside the UI…
+- `tools/reading_cost.py` — Measure observable repository reads in saved worker transcripts (H216)
 - `tools/sort_decision_log.py` — Keep the decision log tidy (P23): two files with the same IDs, 03_Past_Decisions/decision-log.md (live) and 03_Past_Decisions/decision-archive.md (history)
 - `tools/start_worker.sh` — Opens a Terminal window running a Claude worker with Remote Control (F005, P38): the same as typing cd <this checkout> ; claude ; /remote-control ; Check the b…
 - `tools/startup.py` — Session startup report (T56): run this instead of reading the big documents
