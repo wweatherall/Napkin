@@ -2,6 +2,7 @@
 # Loads every viewport script once, headless, and prints any parse error. Exit 1 if there is one.
 # The test scripts run this first: a script that doesn't parse leaves Godot sitting with no test running.
 # One Godot per script, all side by side (T49: 3.9 -> ~1 s).
+# --batched checks the same scripts in one Godot. Demo scene smoke tests still get their own processes.
 cd "$(dirname "$0")/.."
 . tools/gate.sh || exit 1
 set_test_tmpdir || exit 1
@@ -9,11 +10,49 @@ GD=/Applications/Godot.app/Contents/MacOS/Godot
 OUT=$(mktemp -d "${TEST_TMPDIR%/}/napkin-parse.XXXXXX") || exit 1
 i=0
 shopt -s nullglob
-for f in viewport/*.gd viewport/tools/*.gd viewport/tests/*.gd viewport/tests/quick/*.gd viewport/tests/suites/*.gd viewport/demos/*.gd; do
-  ( ERR=$("$GD" --headless --path viewport --check-only --script "res://${f#viewport/}" 2>&1 | grep -E "SCRIPT ERROR|Parse Error" | head -3)
-    [ -n "$ERR" ] && printf 'PARSE %s:\n%s\n' "$f" "$ERR" > "$OUT/$i" ) &
+SCRIPTS=(viewport/*.gd viewport/tools/*.gd viewport/tests/*.gd viewport/tests/quick/*.gd viewport/tests/suites/*.gd viewport/demos/*.gd)
+check_batched() {
+  local dir="$OUT/batch" f
+  local paths=()
+  mkdir "$dir" || return 2
+  for f in "$@"; do paths+=("${f#viewport/}"); done
+  cat > "$dir/check.gd" <<'GD'
+extends SceneTree
+
+func _initialize() -> void:
+	for path in OS.get_cmdline_user_args():
+		print("NAPKIN_PARSE_FILE ", path)
+		var script := ResourceLoader.load("res://" + path) as GDScript
+		# The loader can return an invalid script, including one already loaded as a dependency.
+		if script == null or (not script.can_instantiate() and not script.is_abstract()):
+			printerr("SCRIPT ERROR: Could not compile ", path)
+	print("NAPKIN_PARSE_COMPLETE")
+	quit()
+GD
+  if ! "$GD" --headless --path viewport --script "$dir/check.gd" -- "${paths[@]}" > "$dir/log" 2>&1 ||
+     ! grep -qx 'NAPKIN_PARSE_COMPLETE' "$dir/log"; then
+    cat "$dir/log" >&2
+    return 2
+  fi
+  awk '
+    /^NAPKIN_PARSE_FILE / { file = substr($0, length("NAPKIN_PARSE_FILE ") + 1); errors = 0; next }
+    /SCRIPT ERROR|Parse Error/ && file != "" && errors < 3 {
+      if (errors++ == 0) printf "PARSE viewport/%s:\n", file
+      print
+    }
+  ' "$dir/log" > "$OUT/$i" || return 2
+  if [ ! -s "$OUT/$i" ]; then rm "$OUT/$i"; fi
+}
+if [ "${1:-}" = "--batched" ]; then
+  if ! check_batched "${SCRIPTS[@]}"; then rm -rf "$OUT"; exit 2; fi
   i=$((i + 1))
-done
+else
+  for f in "${SCRIPTS[@]}"; do
+    ( ERR=$("$GD" --headless --path viewport --check-only --script "res://${f#viewport/}" 2>&1 | grep -E "SCRIPT ERROR|Parse Error" | head -3)
+      [ -n "$ERR" ] && printf 'PARSE %s:\n%s\n' "$f" "$ERR" > "$OUT/$i" ) &
+    i=$((i + 1))
+  done
+fi
 # stand-alone demo scenes (H202) also open headless for a few frames
 for f in viewport/demos/*.tscn; do
   ( ERR=$("$GD" --headless --path viewport "res://${f#viewport/}" --quit-after 3 2>&1 | grep -E "SCRIPT ERROR|Parse Error|ERROR" | head -3)

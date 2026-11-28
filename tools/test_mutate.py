@@ -323,11 +323,16 @@ with TemporaryDirectory(prefix="mutate-test-", dir=ROOT / "scratch") as folder:
           viewport_files(root) == [gd_path, root / "viewport/tools/tool.gd"])
     for name in (PARSE_TEST, "tools/parsecheck.sh", "tools/gate.sh"):
         shutil.copy(ROOT / name, root / name)
+    def read_output(rc, log):
+        return {"rc": rc, "text": log.read()}
+
     gd_sites = find_gd_mutants(GD_FILE, gd_source)
     parse_mutant = next(m for m in gd_sites if m.operator == "return-null")
     gd_module = Module(gd_source, hashlib.sha256(gd_source).hexdigest(), gd_sites)
     check("the real parse gate accepts the unmutated fixture",
           run_logged(root, [PARSE_TEST], 30, Budget(), classify_parse)["outcome"] == "survived")
+    check("the batched parse gate accepts the clean fixture",
+          run_logged(root, [PARSE_TEST, "--batched"], 30, Budget(), classify_parse)["outcome"] == "survived")
     with patch("mutate.ensure_clean"):
         result = run_mutant(root, parse_mutant, gd_module, ["feature must not run"], {}, Budget(),
                             gd=True, with_quick=True)
@@ -336,6 +341,16 @@ with TemporaryDirectory(prefix="mutate-test-", dir=ROOT / "scratch") as folder:
           and [test["file"] for test in result["tests"]] == [PARSE_TEST]
           and matrix_row(result, {PARSE_TEST: 0}, {})["killed"] == [0]
           and gd_path.read_bytes() == gd_source and not (gd_path.parent / "override.cfg").exists())
+
+    (root / "viewport/broken_a.gd").write_bytes(parse_mutant.apply(gd_source))
+    (root / "viewport/broken_b.gd").write_bytes(b"extends RefCounted\nvar broken =\n")
+    default_parse = run_logged(root, [PARSE_TEST], 30, Budget(), read_output)
+    batched_parse = run_logged(root, [PARSE_TEST, "--batched"], 30, Budget(), read_output)
+    check("the batched parse gate names both broken scripts just like the default",
+          default_parse["rc"] == batched_parse["rc"] == 1
+          and all({line for line in result["text"].splitlines() if line.startswith("PARSE ")} ==
+                  {"PARSE viewport/broken_a.gd:", "PARSE viewport/broken_b.gd:"}
+                  for result in (default_parse, batched_parse)))
 
     fake_godot = root / "fake-godot"
     fake_godot.write_text("#!/bin/bash\ncase \"$*\" in *--quicktest*--quick-lane=*) "
@@ -352,16 +367,13 @@ with TemporaryDirectory(prefix="mutate-test-", dir=ROOT / "scratch") as folder:
     (root / "tools/featuretest.sh").write_text("#!/bin/bash\necho 'features: FAKE TESTS: 1 passed, 0 failed'\n")
     (root / "tools/featuretest.sh").chmod(0o755)
 
-    def read_quick(rc, log):
-        return {"rc": rc, "text": log.read()}
-
-    viewport_only = run_logged(root, ["tools/quicktest.sh", "--viewport-only"], 30, Budget(), read_quick)
+    viewport_only = run_logged(root, ["tools/quicktest.sh", "--viewport-only"], 30, Budget(), read_output)
     check("--viewport-only runs all three quick lanes and skips the already-run parse and features",
           viewport_only["rc"] == 0 and "QUICK 3 passed, 0 failed" in viewport_only["text"]
           and "quick: feature tests started" not in viewport_only["text"]
           and "quick: parse started" not in viewport_only["text"]
           and "FAKE TESTS" not in viewport_only["text"])
-    default = run_logged(root, ["tools/quicktest.sh"], 30, Budget(), read_quick)
+    default = run_logged(root, ["tools/quicktest.sh"], 30, Budget(), read_output)
     check("default quick runs both the feature batch and all three viewport lanes",
           default["rc"] == 0 and "QUICK 3 passed, 0 failed" in default["text"]
           and "quick: feature tests started" in default["text"] and "FAKE TESTS" in default["text"]

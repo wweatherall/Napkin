@@ -566,14 +566,11 @@ def run_test(tree, file, seconds, budget, known_checks=()):
 
 
 @contextmanager
-def godot_settings(tree, parse_only=False):
+def godot_settings(tree):
     # Godot on macOS normally writes its console log under the live project's user data.
     settings = tree / "viewport" / "override.cfg"
     with settings.open("x") as out:
         out.write("[debug]\nfile_logging/enable_file_logging=false\nfile_logging/enable_file_logging.pc=false\n")
-        if parse_only:
-            # parsecheck starts a Godot per script concurrently, with no need for worker threads.
-            out.write("[threading]\nworker_pool/max_threads=1\n")
     try:
         yield
     finally:
@@ -678,15 +675,14 @@ def run_mutant(tree, mutant, module, covering_tests, inventory, budget, *,
             clear_bytecode(path)
         try:
             path.write_bytes(mutant.apply(module.source))
-            if gd and not saved:
-                with godot_settings(tree, parse_only=True):
-                    parse = run_logged(tree, [PARSE_TEST], 120, budget, classify_parse)
-                parse_seconds = parse["seconds"]
-                if parse["outcome"] == "parse":
-                    results.append({"file": PARSE_TEST, **parse})
             with ExitStack() as stack:
-                if gd and mutation_status(results) != "parse":
+                if gd:
                     stack.enter_context(godot_settings(tree))
+                if gd and not saved:
+                    parse = run_logged(tree, [PARSE_TEST, "--batched"], 120, budget, classify_parse)
+                    parse_seconds = parse["seconds"]
+                    if parse["outcome"] == "parse":
+                        results.append({"file": PARSE_TEST, **parse})
                 if not results:
                     results.extend(run_test(tree, file, inventory[file]["seconds"], budget,
                                             inventory[file]["checks"]) for file in covering_tests)
