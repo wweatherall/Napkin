@@ -67,3 +67,7 @@
 ### 2026-11-28 15:23 — H221 (claude, 3206fe1f-c63c-4e1e-9a1f-c543dbb01d35, first submit)
 - **How was working on this job in our code base?** The brief was clear and complete; naming what can fail was the most useful part. The one snag: the first gate run failed two test_log checks only because main and comitatus had gained P84 since the branch was cut.
 - **Any improvements you can think of?** Have the gate (or test_log) say 'merge main' when the log check fails only because comitatus has rulings newer than the branch's index.
+
+### 2026-11-28 17:56 — H223 (gemini, 211a1781-b12e-47ae-b73f-b787473631bc, first submit)
+- **How was working on this job in our code base?** The H223 brief was crisp and self-contained: every requirement mapped cleanly to job.py, SEND_A_JOB.py, and startup.py without ambiguity.
+- **Any improvements you can think of?** None needed for this brief; having GET_A_JOB.py and the startup brief pre-loaded saved an extra round trip.
