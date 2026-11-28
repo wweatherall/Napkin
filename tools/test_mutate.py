@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Check AST mutations, covering-test lookup, resume, and feature-runner outcomes."""
+"""Check Python and GDScript mutations, test selection, resume, and outcomes."""
 from collections import Counter
 import hashlib
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -10,10 +11,12 @@ import signal
 import sys
 import time
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from mutate import (
-    Budget, Module, ROOT, classify_test, find_mutants, matrix_row, record_result,
-    run_test, sample_mutants, saved_results, trace_index, worker_files, write_matrix,
+    Budget, Module, PARSE_TEST, ROOT, classify_parse, classify_quick, classify_test,
+    find_gd_mutants, find_mutants, matrix_row, record_result, run_logged, run_mutant, run_test, sample_mutants,
+    saved_results, trace_index, viewport_files, worker_files, write_matrix,
 )
 
 RESULTS = []
@@ -101,6 +104,75 @@ check("sampling selects one stable site from each of four file sections",
       (sample := sample_mutants(MUTANTS, 4)) == sample_mutants(MUTANTS, 4)
       and all(m in MUTANTS[i * len(MUTANTS) // 4:(i + 1) * len(MUTANTS) // 4]
               for i, m in enumerate(sample)))
+
+GD_FILE = "viewport/sample.gd"
+GD_SOURCE = '''extends RefCounted
+const FIXED = 42
+static func f(a, b, c):
+	var total = (a + b) - (b * c / a)
+	var valid = a < b and b <= c or c > a and a >= b or b == c and c != a
+	var other = a && b || !c
+	if not valid:
+		total = -2
+	var é = 0x11 + 0b01 + .25 + 1e-2
+	var enabled = true
+	var disabled = false
+	var text = "escaped \\" # 99 and false" # not 77 + true
+	var raw_text = r'4 < 5 and false'
+	var many = """# 9 or true
+		10 != 11 until the closing delimiter"""
+	var more = [
+		true, 54,
+	]
+	return total # keep this comment
+'''.encode()
+GD_MUTANTS = find_gd_mutants(GD_FILE, GD_SOURCE)
+GD_EXPECTED = [entry for entry in EXPECTED if entry[0].startswith(("arithmetic-", "compare-"))] + [
+    ("boolean-and-to-or", "a < b and b", "a < b or b"),
+    ("boolean-or-to-and", "b <= c or c", "b <= c and c"),
+    ("boolean-&&-to-||", "a && b", "a || b"),
+    ("boolean-||-to-&&", "b || !c", "b && !c"),
+    ("drop-not", "!c", "c"),
+    ("drop-not", "not valid", " valid"),
+    ("increment-number", "total = -2", "total = -1"),
+    ("increment-number", "0x11", "18"),
+    ("increment-number", "0b01", "2"),
+    ("increment-number", ".25", "1.25"),
+    ("increment-number", "1e-2", "1.01"),
+    ("flip-bool", "enabled = true", "enabled = false"),
+    ("flip-bool", "disabled = false", "disabled = true"),
+    ("statement-to-pass", "\t\ttotal = -2", "\t\tpass"),
+    ("return-null", "\treturn total #", "\treturn null #"),
+]
+for operator, before, after in GD_EXPECTED:
+    expected = GD_SOURCE.replace(before.encode(), after.encode(), 1)
+    check(f"GDScript {operator} changes {before!r} to {after!r}",
+          any(m.apply(GD_SOURCE) == expected for m in GD_MUTANTS if m.operator == operator))
+check("GDScript skips operators in escaped, raw and multiline strings and comments",
+      all(m.operator == "statement-to-pass" for m in GD_MUTANTS if 12 <= m.line <= 15))
+check("GDScript pass skips module declarations, block headers and continuation lines",
+      {m.line for m in GD_MUTANTS if m.operator == "statement-to-pass"} == {4, 5, 6, 8, 9, 10, 11, 12, 13, 19})
+check("GDScript IDs are stable and use UTF-8 byte columns",
+      len({m.id for m in GD_MUTANTS}) == len(GD_MUTANTS)
+      and GD_MUTANTS == find_gd_mutants(GD_FILE, GD_SOURCE)
+      and any(m.column == len("\tvar é = ".encode()) and m.function == "f"
+              for m in GD_MUTANTS if m.line == 9 and m.operator == "increment-number"))
+check("GDScript recognizes whole assignment operators, exponent signs and return arrows",
+      not [m for m in find_gd_mutants(GD_FILE, b"func f() -> int:\n\tv -= 2e-3\n\tv <<= 2\n")
+           if m.operator.startswith(("arithmetic-", "compare-"))])
+check("GDScript runtime errors kill even with a successful summary",
+      classify_test(0, ["SCRIPT ERROR: Invalid access", "DEMO TESTS: 1 passed, 0 failed"],
+                    script_errors=True)["outcome"] == "killed")
+check("quick classification uses viewport outcomes when the separate features fail",
+      classify_quick(1, StringIO("quick: feature tests failed in 5 s\n"
+                                 "quick: viewport tests passed in 26 s\n"
+                                 "features: failed | viewport: QUICK 439 passed, 0 failed in 26.0 s\n"
+                                 ))["outcome"] == "survived")
+check("quick classification keeps check names and watchdog timeouts",
+      classify_quick(1, StringIO("QUICK FAIL [move] moves a board  expected 1\n"
+                                 "QUICK FAIL the viewport run took over 120 s: stopped it\n"
+                                 "quick: viewport tests failed in 120 s\n")) ==
+      {"outcome": "timeout", "reason": "time limit", "checks": ["[move] moves a board"]})
 
 covering = trace_index([
     {"test": "worker/test_a.py", "lines": [FILE + ":10", FILE + ":11", FILE + ":11"]},
@@ -238,6 +310,32 @@ with TemporaryDirectory(prefix="mutate-test-", dir=ROOT / "scratch") as folder:
           matrix_row(dict(row, tests=[]), {}, {})["status"] == "no coverage"
           and matrix_row(dict(row, tests=[before]), {"worker/test_sample.py": 0}, {})["status"]
           == "survived")
+
+    for name in ("viewport", "viewport/tools", "viewport/tests"):
+        (root / name).mkdir()
+    for name in ("viewport/project.godot", "viewport/test_example.gd", "viewport/tests.gd",
+                 "viewport/tools/tool.gd", "viewport/tools/test_tool.gd", "viewport/tests/harness.gd"):
+        (root / name).touch()
+    gd_path = root / GD_FILE
+    gd_source = b"extends RefCounted\nfunc f() -> int:\n\treturn 1\n"
+    gd_path.write_bytes(gd_source)
+    check("viewport mutation discovery excludes top-level tests, tool tests and the test harness",
+          viewport_files(root) == [gd_path, root / "viewport/tools/tool.gd"])
+    for name in (PARSE_TEST, "tools/parsecheck.sh", "tools/gate.sh"):
+        shutil.copy(ROOT / name, root / name)
+    gd_sites = find_gd_mutants(GD_FILE, gd_source)
+    parse_mutant = next(m for m in gd_sites if m.operator == "return-null")
+    gd_module = Module(gd_source, hashlib.sha256(gd_source).hexdigest(), gd_sites)
+    check("the real parse gate accepts the unmutated fixture",
+          run_logged(root, [PARSE_TEST], 30, Budget(), classify_parse)["outcome"] == "survived")
+    with patch("mutate.ensure_clean"):
+        result = run_mutant(root, parse_mutant, gd_module, ["feature must not run"], {}, Budget(),
+                            gd=True, with_quick=True)
+    check("the real parse gate records a parse-breaking mutant before feature or quick tests",
+          result["status"] == "parse"
+          and [test["file"] for test in result["tests"]] == [PARSE_TEST]
+          and matrix_row(result, {PARSE_TEST: 0}, {})["killed"] == [0]
+          and gd_path.read_bytes() == gd_source)
 
 counts = Counter(RESULTS)
 print(f"MUTATE TESTS: {counts[True]} passed, {counts[False]} failed")
