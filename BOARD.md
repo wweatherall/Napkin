@@ -75,10 +75,10 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H212 | Codex | Claimed: branch codex/h212-components-the-sketchup-way | Components and arrays the SketchUp way: one click takes the group, inside every copy is linked, the original is marked (I82) | [H212](docs/handoff/H212-components-the-sketchup-way.md) |  |
-| H219 | Codex | **Stale** (codex, no beat since 15:23) | Mutation testing for the viewport's GDScript (T171 step 3) | [H219](docs/handoff/H219-mutation-gdscript.md) |  |
+| H219 | Codex | In progress (codex since 14:23) | Mutation testing for the viewport's GDScript (T171 step 3) | [H219](docs/handoff/H219-mutation-gdscript.md) |  |
 | H223 | either | **Ready** | Send a job to a chosen agent and model, past the routes and the quota floor (P84) | [H223](docs/handoff/H223-send-a-job.md) |  |
 | H222 | either | Queued | Tools that say only what's needed: job.py's help from its commands, quiet numbering, feedback counted by the hopper (P82) | [H222](docs/handoff/H222-help-noise-feedback.md) | H223 |
-| H224 | either | **Ready** | Colour in the hopper's animated picture: Claude orange, Codex grey and white, Gemini a moving rainbow | [H224](docs/handoff/H224-hopper-colours.md) |  |
+| H224 | either | **Ready** | The hopper's animated picture: a colour for each agent, and the integrator and hopper watcher animated | [H224](docs/handoff/H224-hopper-colours.md) |  |
 
 <!-- end of job table -->
 
