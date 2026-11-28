@@ -3,7 +3,7 @@
 "Check the board" sends you here. Only the integrator edits this file; the job table is built from docs/handoff/
 and the job queue.
 
-Order: H191, H192, H196, H197, H195, H193, H194, H198, H199, H206, H205, H204, H207, H200, H201, H211, H208, H209, H210, H202, H203, H212, H213, H214, H215, H216, H217, H218, H219, H220, H221, H223, H222
+Order: H191, H192, H196, H197, H195, H193, H194, H198, H199, H206, H205, H204, H207, H200, H201, H211, H208, H209, H210, H202, H203, H212, H213, H214, H215, H216, H217, H218, H219, H220, H221, H223, H222, H224
 Pace: one at a time
 
 ## If you're not the integrator
@@ -78,6 +78,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H219 | Codex | **Stale** (codex, no beat since 15:23) | Mutation testing for the viewport's GDScript (T171 step 3) | [H219](docs/handoff/H219-mutation-gdscript.md) |  |
 | H223 | either | **Ready** | Send a job to a chosen agent and model, past the routes and the quota floor (P84) | [H223](docs/handoff/H223-send-a-job.md) |  |
 | H222 | either | Queued | Tools that say only what's needed: job.py's help from its commands, quiet numbering, feedback counted by the hopper (P82) | [H222](docs/handoff/H222-help-noise-feedback.md) | H223 |
+| H224 | either | **Ready** | Colour in the hopper's animated picture: Claude orange, Codex grey and white, Gemini a moving rainbow | [H224](docs/handoff/H224-hopper-colours.md) |  |
 
 <!-- end of job table -->
 
