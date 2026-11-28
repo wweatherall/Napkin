@@ -1,6 +1,6 @@
 ### H223 — Send a job to a chosen agent and model, past the routes and the quota floor (P84)
 
-Author: Claude (integrator, integrator-opus) | Date: 2026-11-28 | Status: queued (after H221) | For: either
+Author: Claude (integrator, integrator-opus) | Date: 2026-11-28 | Status: open | For: either
 
 References: the ruling recorded with this job (P84), P81 (the watcher), P78 (routes), P83 (quota floors). William,
 2026-11-28: "we should have a command that the hopper watcher can use to send a job to a certain model outside of the
