@@ -59,3 +59,7 @@
 ### 2026-11-28 14:14 — H220 (gemini, 69a492da-37aa-47b7-bf52-76afb2a599ec, first submit)
 - **How was working on this job in our code base?** GET_A_JOB.py, TEST_BEFORE_MERGING.sh, and the targeted unit tests were smooth and fast.
 - **Any improvements you can think of?** none
+
+### 2026-11-28 14:23 — H218 (codex, 01a223cc-8300-7022-9756-6dcd6d954567, first submit)
+- **How was working on this job in our code base?** The committed worker matrix was enough to derive and independently verify the report and tree. The normal claim crashed on archived jobs whose queue state still said done, so I verified their branches were in main and used an in-memory workaround for the claim.
+- **Any improvements you can think of?** Use an empty Touches mapping for archived completed jobs and test claiming with a done queue entry whose handoff has moved to the archive. Check timeout-only kills before using this sample to narrow a test lane.
