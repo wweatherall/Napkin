@@ -4,7 +4,7 @@
   python3 tools/hopper_settings.py      print the settings in use, and any problem with the file
 
 A missing file, a TOML mistake or a bad value never stops the hopper: each problem is reported once and that value
-falls back to its default below (which are the values the file ships with). HOPPER_SETTINGS names another file;
+falls back to its default below (the file's own values are William's to tune). HOPPER_SETTINGS names another file;
 set it to "" to use only the defaults (the tests do, so William's edits can't change their answers)."""
 import copy
 import os

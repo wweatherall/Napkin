@@ -32,7 +32,10 @@ def write(text):
 
 s, problems = hs.read(hs.PATH)
 check("the shipped file reads with no problems", problems == [], problems)
-check("the shipped file holds the built-in values (its comment says so)", s == hs.DEFAULTS, s)
+with open(hs.PATH, "rb") as f:
+    shipped = hs.tomllib.load(f)
+missing = [f"[{sec}] {k}" for sec, values in hs.DEFAULTS.items() for k in values if k not in shipped.get(sec, {})]
+check("the shipped file lists every setting (its values are William's to tune)", missing == [], missing)
 
 s, problems = hs.read("")
 check("no file named: the built-in settings, no problem", s == hs.DEFAULTS and problems == [])

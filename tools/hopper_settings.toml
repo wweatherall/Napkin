@@ -1,6 +1,6 @@
 # Hopper settings (P78). The hopper reads this file every time it checks the queue, so a saved change counts at its
 # next check: no restart needed. If the file has a mistake, the hopper says so once in its window and uses the
-# built-in value for whatever it couldn't read (the values below are those built-in values), so a typo never stops it.
+# built-in value for whatever it couldn't read (the values below are yours to tune), so a typo never stops it.
 #
 # Editing TOML safely:
 #   - A line starting with # is a comment: the hopper ignores it.
