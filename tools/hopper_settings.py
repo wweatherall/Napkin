@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PATH = os.path.join(HERE, "hopper_settings.toml")
 AGENTS = ("gemini", "codex", "claude")
 DEFAULTS = {
-    "quota_floor": {"gemini": 0.10, "codex": 0.10, "claude": 0.25},
+    "quota_floor": {"gemini": 0.15, "codex": 0.15, "claude": 0.25},
     "quota": {"gemini_fresh_minutes": 30},
     "routes": {"either": [("gemini", None), ("codex", None), ("claude", "sonnet")],
                "codex": [("codex", None), ("claude", "opus")],

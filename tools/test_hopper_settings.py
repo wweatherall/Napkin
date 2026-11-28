@@ -45,10 +45,10 @@ check("invalid TOML: the built-in settings, and the problem says it isn't valid 
 
 s, problems = hs.read(write('[quota_floor]\ngemini = "10%"\nclaude = 0.30\n'))
 check("a floor in quotes: that one falls back, the others are read",
-      s["quota_floor"]["gemini"] == 0.10 and s["quota_floor"]["claude"] == 0.30, s["quota_floor"])
+      s["quota_floor"]["gemini"] == hs.DEFAULTS["quota_floor"]["gemini"] and s["quota_floor"]["claude"] == 0.30, s["quota_floor"])
 check("... and the problem shows the example form", any("like 0.10" in p for p in problems), problems)
 s, problems = hs.read(write("[quota_floor]\ncodex = 10\n"))
-check("a floor over 1 (10 for 10%) is refused", s["quota_floor"]["codex"] == 0.10 and problems, problems)
+check("a floor over 1 (10 for 10%) is refused", s["quota_floor"]["codex"] == hs.DEFAULTS["quota_floor"]["codex"] and problems, problems)
 
 s, problems = hs.read(write('[routes]\neither = ["codex", "claude:opus"]\ncodex = ["sol"]\n'))
 check("a route is read as (agent, model)", s["routes"]["either"] == [("codex", None), ("claude", "opus")], s["routes"])

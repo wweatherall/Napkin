@@ -17,8 +17,8 @@
 [quota_floor]
 # An agent with this much or less left of its 5-hour OR weekly quota gets no new jobs.
 # A fraction from 0 to 1: 0.10 means 10% left. 0 turns the floor off for that agent.
-gemini = 0.10
-codex = 0.10
+gemini = 0.15
+codex = 0.15
 claude = 0.25        # higher, because the integrator is usually a Claude session
 
 
