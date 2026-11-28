@@ -28,6 +28,8 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 - [H212 — Components and arrays the SketchUp way: one click takes the group, inside every copy is linked, the original is marked (I82)](handoff/H212-components-the-sketchup-way.md) — status: open; for: codex
 - [H213 — The hopper workshop: William's animated, width-aware hopper picture (made with ChatGPT) brought into Napkin](handoff/H213-hopper-workshop.md) — status: open; for: either
 - [H219 — Mutation testing for the viewport's GDScript (T171 step 3)](handoff/H219-mutation-gdscript.md) — status: open; for: Codex
+- [H221 — The hopper watcher: a Haiku session William can ask "show me the hopper" and "how much usage is left" (P81)](handoff/H221-hopper-watcher.md) — status: open; for: Codex
+- [H222 — Tools that say only what's needed: job.py's help from its commands, quiet numbering, feedback counted by the hopper (P82)](handoff/H222-help-noise-feedback.md) — status: queued (after H221); for: either
 
 <!-- end of open list -->
 
