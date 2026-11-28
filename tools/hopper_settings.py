@@ -25,8 +25,10 @@ DEFAULTS = {
                "codex": [("codex", None), ("claude", "opus")],
                "gemini": [("gemini", None)],
                "claude": [("claude", None)]},
-    "models": {"gemini": "gemini-4-hydrogen-medium", "codex": "gpt-6.2-sol", "claude": "sonnet", "integrator": "opus"},
+    "models": {"gemini": "gemini-4-hydrogen-medium", "codex": "gpt-6.2-sol", "claude": "sonnet", "integrator": "opus",
+               "watcher": "haiku", "watcher_effort": "low"},
 }
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
 _reported = set()
 
 
@@ -79,8 +81,10 @@ def read(path=None):
         except ValueError as e:
             problems.append(f"[routes] {name}: {e}")
     for name, model in raw.get("models", {}).items():
-        if name not in AGENTS + ("integrator",):
+        if name not in DEFAULTS["models"]:
             problems.append(f"[models] {name}: not an agent")
+        elif name == "watcher_effort" and model not in EFFORTS:
+            problems.append(f"[models] {name} = {model!r}: should be one of {', '.join(EFFORTS)}, in double quotes")
         elif not isinstance(model, str) or not model:
             problems.append(f"[models] {name} = {model!r}: should be a model name in double quotes")
         else:

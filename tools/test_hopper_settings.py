@@ -73,5 +73,13 @@ check("the launcher's default model comes from the file", launch.default_model("
 os.environ["HOPPER_SETTINGS"] = ""
 check("with no file, the launcher keeps the built-in model", launch.default_model("codex") == "gpt-6.2-sol")
 
+# H221 (P81): the watcher's model and effort
+s, problems = hs.read(write('[models]\nwatcher = "sonnet"\nwatcher_effort = "high"\n'))
+check("the watcher's model and effort are read",
+      (s["models"]["watcher"], s["models"]["watcher_effort"], problems) == ("sonnet", "high", []), (s["models"], problems))
+s, problems = hs.read(write('[models]\nwatcher = 5\nwatcher_effort = "tiny"\n'))
+check("a bad watcher model or effort falls back to haiku and low, each reported",
+      (s["models"]["watcher"], s["models"]["watcher_effort"], len(problems)) == ("haiku", "low", 2), (s["models"], problems))
+
 print(f"HOPPER SETTINGS TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 sys.exit(0 if all(RESULTS) else 1)

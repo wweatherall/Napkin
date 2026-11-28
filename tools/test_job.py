@@ -22,6 +22,7 @@ import integrate
 import integrator
 import job
 job.CAFFEINATE = []     # no real caffeinate from the tests; the KeepAwake checks set their own command
+_real_watcher_pid = job._watcher_pid
 os.environ.pop("NAPKIN_SPACE", None)  # a worker session sets it (launch.py); the tests pick their own spaces
 
 # Isolate from host agent env vars so tests behave identically whether run by Claude, Codex, Gemini, or CI.
@@ -1970,6 +1971,118 @@ check("hopper --forever launches one integrator when no wait is running, not two
       len(int_calls) == 1 and "paused: review" in int_calls[0][1]
       and "integrator_launched" not in state(h196_root),
       (int_calls, state(h196_root).get("integrator_launched")))
+
+# H221 (P81): the hopper watcher
+if os.path.exists(job.watcher_path(h196_root)):
+    os.remove(job.watcher_path(h196_root))
+watchers, w_out = [], []
+_alive = set()                       # the fake watchers whose process is running
+_finder = lambda session: 4321 if session in _alive else None
+def _watch_launch():
+    name = f"hopper-watcher-{len(watchers) + 1}"
+    watchers.append(name)
+    _alive.add(name)
+    return 0, {"name": name, "id": 77, "tty": "/dev/ttys077", "pid": 1}
+def _run_hopper():
+    try:
+        job.hopper(h196_root, forever=True, launcher=lambda a: 0, integrator_launcher=lambda s, d: 0,
+                   watcher_launcher=_watch_launch, out=w_out.append, now=9000,
+                   sleep=lambda _: (_ for _ in ()).throw(SystemExit(1)), poll=0)
+    except SystemExit:
+        pass
+with patch.object(job, "_watcher_pid", _finder):
+    _run_hopper()
+    rec = json.load(open(job.watcher_path(h196_root)))
+    check("a starting --forever hopper launches one watcher and records its session, pid and window",
+          watchers == ["hopper-watcher-1"] and rec["session"] == "hopper-watcher-1" and rec["pid"] == 1
+          and rec["window"] == {"id": 77, "tty": "/dev/ttys077"}, (watchers, rec))
+    _run_hopper()
+    check("a hopper restarted while the watcher is alive launches none", watchers == ["hopper-watcher-1"], (watchers, w_out))
+    _alive.clear()
+    _run_hopper()
+    check("with the recorded watcher dead, a starting hopper launches a new one",
+          watchers == ["hopper-watcher-1", "hopper-watcher-2"], watchers)
+
+    os.remove(job.watcher_path(h196_root))
+    job.ensure_watcher(h196_root, lambda: (_ for _ in ()).throw(OSError("no osascript")), out=w_out.append)
+    job.ensure_watcher(h196_root, lambda: (1, None), out=w_out.append)
+    check("a watcher that fails to launch leaves no record and doesn't stop the hopper",
+          not os.path.exists(job.watcher_path(h196_root)) and any("no osascript" in l for l in w_out), w_out)
+    _alive.clear()
+    job.ensure_watcher(h196_root, _watch_launch, out=w_out.append)
+    live_name, dead_name = watchers[-1], watchers[0]
+
+    json.dump({"holder": "int-A"}, open(_integrator.lock_path(h196_root), "w"))
+    live_proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        open(job.hopper_pid_path(h196_root), "w").write(f"{live_proc.pid}\n")
+        s_out = []
+        check("hopper_stop refuses anyone else, a dead watcher's name and no name at all",
+              [job.hopper_stop(h196_root, who, out=s_out.append) for who in ("worker-B", dead_name, "")] == [1, 1, 1]
+              and not os.path.exists(job.hopper_stop_path(h196_root)), s_out)
+        _alive.discard(live_name)
+        check("hopper_stop refuses the recorded watcher once its process has ended",
+              job.hopper_stop(h196_root, live_name, out=s_out.append) == 1
+              and not os.path.exists(job.hopper_stop_path(h196_root)), s_out)
+        _alive.add(live_name)
+        check("hopper_stop accepts the live watcher",
+              job.hopper_stop(h196_root, live_name, "William asked", out=s_out.append) == 0
+              and os.path.exists(job.hopper_stop_path(h196_root)), s_out)
+        os.remove(job.hopper_stop_path(h196_root))
+        check("hopper_stop still accepts the lock holder",
+              job.hopper_stop(h196_root, "int-A", "mutation run\nuntil it ends", out=s_out.append, now=9100) == 0, s_out)
+    finally:
+        live_proc.terminate()
+        live_proc.wait()
+    why = f"int-A at {job.hhmm(9100)}: mutation run until it ends"
+    open(job.hopper_pid_path(h196_root), "w").write("999999\n")
+    stop_line = job._stop_requested(h196_root)
+    check("the stop file holds who, when and why on one line", stop_line == why, stop_line)
+    st_out = []
+    job.status(h196_root, out=st_out.append, now=9110)
+    check("the job board shows who stopped the hopper and why after it has gone",
+          f"hopper stopped by {why}" in st_out, st_out)
+    _run_hopper()
+    st_out = []
+    job.status(h196_root, out=st_out.append, now=9120)
+    check("a hopper started again clears the stop from the board", not any("hopper stopped" in l for l in st_out), st_out)
+    os.remove(_integrator.lock_path(h196_root))
+
+    with patch.object(job.subprocess, "run", return_value=subprocess.CompletedProcess(["ps"], 0, stdout=(
+            "  10 /bin/zsh -c claude --remote-control hopper-watcher-9\n"
+            "  11 claude --model haiku --remote-control hopper-watcher-90 hi\n"
+            "  12 /opt/homebrew/bin/claude --model haiku --remote-control hopper-watcher-9 hi\n"), stderr="")):
+        found = (_real_watcher_pid("hopper-watcher-9"), _real_watcher_pid("hopper-watcher-8"))
+    check("the watcher is found by its claude process and exact session name", found == (12, None), found)
+
+# job.py quota: each agent's 5-hour and weekly left, resets, and the floor (P83)
+q_tmp = tempfile.mkdtemp(prefix="quota-cmd-")
+q_now = 1_800_000_000
+os.makedirs(os.path.join(q_tmp, "codex", "2026", "11", "28"))
+for _name, _row in (("claude", {"ts": q_now * 1000, "buckets": {"claude-5h": 0.83, "claude-7d": 0.25},
+                                "resets": {"claude-5h": (q_now + 3600) * 1000, "claude-7d": (q_now + 3 * 86400) * 1000}}),
+                    ("gemini", {"ts": q_now * 1000, "buckets": {"gemini-5h": 0.5, "gemini-weekly": 0.9}})):
+    os.makedirs(os.path.join(q_tmp, _name))
+    open(os.path.join(q_tmp, _name, "history.jsonl"), "w").write(json.dumps(_row) + "\n")
+open(os.path.join(q_tmp, "codex", "2026", "11", "28", "rollout-a.jsonl"), "w").write(json.dumps({"payload": {"rate_limits": {
+    "primary": {"used_percent": 90, "resets_at": q_now + 60}, "secondary": {"used_percent": 10, "resets_at": q_now - 1}}}}) + "\n")
+q_out = []
+with patch.dict(os.environ, {"CLAUDE_QUOTA_DIR": os.path.join(q_tmp, "claude"), "AGY_USAGE_DIR": os.path.join(q_tmp, "gemini"),
+                             "CODEX_SESSIONS_DIR": os.path.join(q_tmp, "codex")}):
+    job.quota(out=q_out.append, now=q_now)
+q = {l.split(":")[0]: l for l in q_out}
+check("quota prints one line per agent with 5-hour and weekly left",
+      len(q_out) == 3 and "5-hour 83% left (resets " in q["Claude"] and "weekly 25% left (resets " in q["Claude"]
+      and "5-hour 50% left, weekly 90% left;" in q["Gemini"], q_out)
+check("quota marks an agent at or under its floor as getting no new jobs",
+      "NO new jobs" in q["Claude"] and "25% floor" in q["Claude"] and "NO new jobs" in q["Codex"]
+      and "gets new jobs" in q["Gemini"], q_out)
+check("a window past its reset is unknown", "5-hour 10% left" in q["Codex"] and "weekly unknown" in q["Codex"], q["Codex"])
+q_out = []
+job.quota(out=q_out.append, now=q_now)
+check("with no readings, quota says unknown and that jobs are still given",
+      all("5-hour unknown, weekly unknown; gets new jobs" in l for l in q_out), q_out)
+shutil.rmtree(q_tmp)
 
 shutil.rmtree(h196_base)
 
