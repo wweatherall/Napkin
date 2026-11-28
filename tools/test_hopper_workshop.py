@@ -148,7 +148,9 @@ class WorkshopTests(unittest.TestCase):
 
     def test_hopper_tty_workshop_and_fallback(self):
         with tempfile.TemporaryDirectory() as tmp:
-            os.makedirs(os.path.join(tmp, '.git'), exist_ok=True)
+            # A real repository: with an empty .git, git walks up from TMPDIR (inside the checkout) to the live queue.
+            subprocess.run(['git', 'init', '-q', tmp], check=True)
+            self.assertEqual(os.path.realpath(tmp), job.main_root(tmp))
             with open(os.path.join(tmp, 'BOARD.md'), 'w', encoding='utf-8') as f:
                 f.write('# Board\n\nOrder:\n- Pace: one at a time\n\n## Ready\n\n')
             with open(job.state_path(tmp), 'w', encoding='utf-8') as f:
