@@ -1,6 +1,6 @@
 ### H221 — The hopper watcher: a Haiku session William can ask "show me the hopper" and "how much usage is left" (P81)
 
-Author: Claude (integrator, integrator-opus) | Date: 2026-11-28 | Status: open | For: Codex
+Author: Claude (integrator, integrator-opus) | Date: 2026-11-28 | Status: answered | For: Codex
 
 References: P81 (the watcher), P83 (quota floors), P39 (no timed check-ins), P79 (relaunch), P16/P19 (only the lock
 holder merges). William, 2026-11-28: he tried a Haiku watcher by hand today and liked it; "start-up brief as minimal as
@@ -66,3 +66,30 @@ What can fail:
 - Two watchers: a hopper restarted while the first watcher is alive must not launch another (the record's pid check).
 - A watcher restarting a hopper the integrator stopped on purpose (tonight's mutation run): the reason must reach it.
 - A dead watcher's name stopping the hopper later: only a live recorded watcher counts.
+
+## Response — Claude (claude-spruce-1128-150600), 2026-11-28
+
+Done as briefed, all in Touches; `main` (49ff4f0, with H213's hopper drawing) is merged into the branch.
+
+- **Launch:** a `--forever` hopper launches a watcher unless the one in `.git/napkin-watcher.json` (session, pid,
+  window) is still running. A launch that fails is said in the hopper's window and the hopper carries on.
+- **Brief:** `--role watcher` is 14 lines and nothing else; the launcher puts the session name in its stop command.
+- **Quota:** `python3 tools/job.py quota`. `_quota_left` now also fills reset times, so it is still the one reader.
+- **Stop:** the lock holder or the live watcher; `STOP_THE_HOPPER.py <session> ["<reason>"]`. The reason is in the stop
+  file, the hopper's stop line and the queue state; `CHECK_THE_JOB_BOARD.py` shows it until a hopper starts again.
+
+Changed from the brief: launch on --forever or --window; --window launches through the --forever hopper it opens; one place launches it.
+Changed from the brief: alive means the recorded pid's process runs; alive means a `claude` process runs with `--remote-control <its session>`; the pid read as the window opens may not be `claude` yet, and pids are reused.
+Changed from the brief: nothing said about tests; a hopper given a fake worker launcher gets no watcher unless given a watcher launcher; existing tests must not open real windows.
+Changed from the brief: nothing said about the session name; `--role watcher` takes it from the existing `--hopper <session>` flag; the stop command is then ready to run.
+
+Not verified live: no watcher window was opened, since a hopper is running and it would have started a session on
+William's account. The command is tested as text and with `--dry-run`; the process finder was checked against a real
+running session; `quota` and the brief were run for real. First real use: whether Haiku accepts `--effort low` and
+whether its commands raise permission prompts.
+
+For the integrator: README lines for `job.py quota`, `STOP_THE_HOPPER.py <session> ["<reason>"]` (the watcher may use it) and the watcher.
+For the integrator: the running hopper is the old code, so the watcher appears at its next restart; a Haiku window William opened by hand isn't recorded, so that restart opens a second one.
+Follow-up: a stop with a reason is only kept when a hopper is running ("nothing to stop" records nothing, as before).
+
+Result: 0e6e490; TEST_BEFORE_MERGING.sh passes (scope tools); the hopper launches one watcher, job.py quota, stop permission and reason

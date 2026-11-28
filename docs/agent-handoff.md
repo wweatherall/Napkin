@@ -27,7 +27,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
 - [H212 — Components and arrays the SketchUp way: one click takes the group, inside every copy is linked, the original is marked (I82)](handoff/H212-components-the-sketchup-way.md) — status: open; for: codex
 - [H219 — Mutation testing for the viewport's GDScript (T171 step 3)](handoff/H219-mutation-gdscript.md) — status: open; for: Codex
-- [H221 — The hopper watcher: a Haiku session William can ask "show me the hopper" and "how much usage is left" (P81)](handoff/H221-hopper-watcher.md) — status: open; for: Codex
+- [H221 — The hopper watcher: a Haiku session William can ask "show me the hopper" and "how much usage is left" (P81)](handoff/H221-hopper-watcher.md) — status: answered; for: Codex
 - [H222 — Tools that say only what's needed: job.py's help from its commands, quiet numbering, feedback counted by the hopper (P82)](handoff/H222-help-noise-feedback.md) — status: queued (after H223); for: either
 - [H223 — Send a job to a chosen agent and model, past the routes and the quota floor (P84)](handoff/H223-send-a-job.md) — status: queued (after H221); for: either
 
