@@ -26,7 +26,6 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
 - [H212 — Components and arrays the SketchUp way: one click takes the group, inside every copy is linked, the original is marked (I82)](handoff/H212-components-the-sketchup-way.md) — status: open; for: codex
-- [H213 — The hopper workshop: William's animated, width-aware hopper picture (made with ChatGPT) brought into Napkin](handoff/H213-hopper-workshop.md) — status: open; for: either
 - [H219 — Mutation testing for the viewport's GDScript (T171 step 3)](handoff/H219-mutation-gdscript.md) — status: open; for: Codex
 - [H221 — The hopper watcher: a Haiku session William can ask "show me the hopper" and "how much usage is left" (P81)](handoff/H221-hopper-watcher.md) — status: open; for: Codex
 - [H222 — Tools that say only what's needed: job.py's help from its commands, quiet numbering, feedback counted by the hopper (P82)](handoff/H222-help-noise-feedback.md) — status: queued (after H221); for: either
@@ -37,6 +36,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 Full entries in [handoff-archive.md](handoff-archive.md).
 
+- H213 — The hopper workshop: William's animated, width-aware hopper picture (made with ChatGPT) brought into Napkin. Resolved: merged into main by the integrator, 2026-11-28.
 - H218 — Read the kill matrix: which tests stand for which, the gaps, and a draft tree of dense tests (T171 step 2). Resolved: merged into main by the integrator, 2026-11-28.
 - H220 — Small tools fixes from worker feedback and the integrator's follow-ups. Resolved: merged into main by the integrator, 2026-11-28.
 - H217 — Mutation testing for worker/: plant small bugs one at a time and record which tests catch each (T171 step 1). Resolved: merged into main by the integrator, 2026-11-28.
@@ -46,9 +46,8 @@ Full entries in [handoff-archive.md](handoff-archive.md).
 - H211 — Double-click enters William's copies; drawings (2D shapes) can be selected; a compound's properties show (T167). Resolved: merged into main by the integrator, 2026-11-28.
 - H208 — Napkin's freecadcmd never saves over William's FreeCAD settings (T167). Resolved: merged into main by the integrator, 2026-11-28.
 - H202 — Design: how a fit that lost its face looks (a chain crumbling, or another gentle metaphor), a proposal with drafts for William. Resolved: merged into main by the integrator, 2026-11-28.
-- H209 — The toolbar shows each tool's key in brackets next to its name (T167). Resolved: merged into main by the integrator, 2026-11-28.
 
-Older: docs/handoff-archive.md (215 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
+Older: docs/handoff-archive.md (216 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
 
 ## Entry template
 
