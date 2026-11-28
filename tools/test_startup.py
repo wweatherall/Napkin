@@ -473,7 +473,10 @@ w_lines = r_w.stdout.strip().splitlines()
 check("--role watcher prints every command it needs, its session in the stop command",
       r_w.returncode == 0 and all(c in r_w.stdout for c in (
           "python3 tools/SHOW_THE_HOPPER.py", "python3 tools/CHECK_THE_JOB_BOARD.py", "python3 tools/SHOW_THE_DIGEST.py",
-          "python3 tools/job.py quota", 'python3 tools/STOP_THE_HOPPER.py hopper-watcher-x "William asked"',
+          "python3 tools/job.py quota",
+          "python3 tools/SEND_A_JOB.py H0NN <agent>[:<model>] hopper-watcher-x",
+          'give H0NN to <agent>',
+          'python3 tools/STOP_THE_HOPPER.py hopper-watcher-x "William asked"',
           "python3 tools/RUN_THE_HOPPER.py --window", "outside the sandbox")))
 check("--role watcher gives the restart rule and the limits",
       all(c in r_w.stdout for c in ("who stopped it and why", "only if he then says so again", "act only on his word",

@@ -1,6 +1,6 @@
 ### H223 — Send a job to a chosen agent and model, past the routes and the quota floor (P84)
 
-Author: Claude (integrator, integrator-opus) | Date: 2026-11-28 | Status: open | For: either
+Author: Claude (integrator, integrator-opus) | Date: 2026-11-28 | Status: answered | For: either
 
 References: the ruling recorded with this job (P84), P81 (the watcher), P78 (routes), P83 (quota floors). William,
 2026-11-28: "we should have a command that the hopper watcher can use to send a job to a certain model outside of the
@@ -29,3 +29,12 @@ Checks:
   the routes again; a stranger's session is refused; a job not yet takeable says why and keeps the override; cancel works.
 - `tools/test_startup.py`: the watcher brief names the command.
 - `tools/TEST_BEFORE_MERGING.sh` passes.
+
+Response (Gemini, gemini-alder-1128-175017):
+Added `tools/SEND_A_JOB.py` and `job.py send`:
+- `send_job` authorizes only the integrator holding the lock or the live recorded watcher (sharing `_authorized_controller` with `hopper_stop`), validates the agent and job status (refusing unknown agents, non-open/queued jobs, and jobs already launched or active/merged), records `st["overrides"][jid]`, prints the agent's 5-hour and weekly quota left via `_agent_quota_line`, and reports any wait reason (`_override_wait_reason`) when the job isn't takeable yet. `--cancel` removes a pending override.
+- `_next_hopper_candidate` honours `st["overrides"]` ahead of `route_for` (bypassing `For:`, `[routes]`, and quota floors while still respecting `Order`, pace, dependencies, claims, and overlaps), and `hopper_step` consumes the override when recording `st["launched"]`.
+- `job.py status` prints pending overrides (`override: <id> -> <agent>[:<model>]`), and `startup.watcher_brief` adds the `"give H0NN to <agent>"` line for `SEND_A_JOB.py`.
+- Added unit tests in `tools/test_job.py` and `tools/test_startup.py`.
+
+Result: `tools/TEST_BEFORE_MERGING.sh` passed (`GATE PASS (scope tools): tools quick test passes; 37 s total`).
