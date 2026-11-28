@@ -87,6 +87,13 @@ func unit_of(bid: String) -> Dictionary:
 		var r: String = body_row.get(bid, "")
 		if r != "" and context == "":
 			return {"id": r, "kind": "row", "bodies": body_row.keys().filter(func(b): return body_row[b] == r)}
+	if context == "":
+		var family: String = body_family.get(bid, "")
+		if family != "":
+			var loose := body_family.keys().filter(func(b):
+				return body_family[b] == family and body_row[b] == "" and body_assembly[b] == "")
+			if loose.size() > 1:
+				return {"id": loose[0], "kind": "component", "bodies": loose}
 	return {"id": bid, "kind": "board", "bodies": [bid]}
 
 
@@ -96,13 +103,13 @@ func inspection_unit() -> Dictionary:
 	var bid: String = selection[0]
 	var unit := unit_of(bid)
 	var members: Array = unit.bodies
-	if unit.kind in ["assembly", "row"]:
+	if unit.kind in ["assembly", "row", "component"]:
 		var picked := members.filter(func(b): return not is_hidden(b) or selection.has(b))
 		if picked.size() == selection.size() and picked.all(func(b): return selection.has(b)):
 			return unit
 	if selection.size() != 1: return {}
 	var siblings := siblings_of(bid)
-	if context == "" and unit.kind == "board" and not siblings.is_empty():
+	if context == "" and unit.kind in ["board", "component"] and not siblings.is_empty():
 		return {"id": bid, "kind": "component", "bodies": [bid] + siblings}
 	return {"id": bid, "kind": "board", "bodies": [bid]}
 
@@ -141,7 +148,26 @@ func in_context(bid: String) -> bool:
 
 func is_context_sibling(bid: String) -> bool:
 	if not context.begins_with("component:") or bid == "": return false
-	return siblings_of(context.substr(10)).has(bid)
+	var entered := context.substr(10)
+	var family: String = body_family.get(entered, "")
+	return bid != entered and family != "" and body_family.get(bid, "") == family
+
+
+func context_source() -> String:
+	"""The original to mark in an entered row or linked component."""
+	if context.begins_with("row:"): return context.substr(4)
+	if not context.begins_with("component:"): return ""
+	var entered := context.substr(10)
+	var family: String = body_family.get(entered, "")
+	if family == "": return ""
+	var source: String = body_row.get(entered, "")
+	if body_family.get(source, "") == family: return source
+	var first := ""
+	for b in body_family:
+		if body_family[b] != family: continue
+		if body_row.get(b, "") == b: return b
+		if first == "": first = b       # older, loose links arrive in native object order
+	return first
 
 
 func context_assembly() -> String:

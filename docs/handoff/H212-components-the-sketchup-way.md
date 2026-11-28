@@ -44,3 +44,10 @@ What can fail (P42):
 Checks:
 - A named check per part (a)-(f) with a fixture like William's (one board, 5x copies), and the three above.
 - `tools/TEST_BEFORE_MERGING.sh` passes.
+
+Response — Codex, 2026-11-28:
+
+Architecture: viewport/selection.gd resolves loose linked components and identifies the original in the current context.
+Architecture: viewport/selection_view.gd owns the original's outline and maps the Push/Pull prism into visible siblings' stock frames.
+Architecture: viewport/tools/push_tool.gd uses viewport/selection_view.gd through viewport/tool_context.gd to draw the linked shape edit during the gesture and pending confirmation.
+Architecture: worker/move.py promotes the native array and linked-definition source within Make Unique's transaction.

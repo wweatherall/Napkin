@@ -385,7 +385,15 @@ func _preview_push(d: float) -> void:
 		ctx.view.preview(state.tris, "hover")
 		return
 	var pr := _push_shape(d)
-	ctx.view.preview(pr, "cut" if d < 0 else "draft", Geo.feature_edges(pr))
+	var lines := Geo.feature_edges(pr)
+	var rect: String = state.get("rect", "")
+	var profile := rect != "" or state.has("region")
+	if ef.is_empty() and not (profile and d > 0 and ctx.ui.new_board()):
+		var on: String = ctx.model.profile(rect).on if rect != "" else state.get("body", "")
+		for sibling in ctx.view.linked_push_geometry(on, pr):
+			pr.append_array(sibling)
+			lines.append_array(Geo.feature_edges(sibling))
+	ctx.view.preview(pr, "cut" if d < 0 else "draft", lines)
 
 
 func _finish_push() -> void:
@@ -471,7 +479,13 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 	var is_new := new_id != ""
 	var wave := {"origin": state.anchor + state.n * d, "tris": pr if is_new or not ctx.model.has_body(on) else ctx.model.triangles(on),
 		"is_new": is_new, "bodies": [new_id if is_new else on], "attach": "drafts" if is_new else "confirmed"}
-	ctx.view.present_draft(op, [piece], wave)
+	var pieces := [piece]
+	if not is_new and edge_fit.is_empty():
+		for sibling in ctx.view.linked_push_geometry(on, pr):
+			var preview := piece.duplicate()
+			preview.tris = sibling
+			pieces.append(preview)
+	ctx.view.present_draft(op, pieces, wave)
 	reset()
 	ctx.view.clear_preview()
 	ctx.view.hide_marker()
