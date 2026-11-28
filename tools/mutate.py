@@ -346,6 +346,7 @@ def find_gd_mutants(file, source):
             if len(header) >= 3 and header[0] == b"func" and header[2] == b"(":
                 functions.append((indent, header[1].decode()))
         function = ".".join(name for _, name in functions) or "<module>"
+        before_line = previous
 
         def add(token, operator, replacement, end=None):
             offset = token.start()
@@ -371,7 +372,7 @@ def find_gd_mutants(file, source):
                 number = gd_number(value)
                 first = token
                 if (i and values[i - 1] in (b"+", b"-")
-                        and not gd_operand_ends(tokens[i - 2] if i >= 2 else None)):
+                        and not gd_operand_ends(tokens[i - 2] if i >= 2 else before_line)):
                     first = tokens[i - 1]
                     if first.group() == b"-":
                         number = -number
@@ -557,9 +558,44 @@ def run_logged(tree, command, timeout, budget, classify):
 
 
 def run_test(tree, file, seconds, budget, known_checks=()):
+    gd = file.endswith(".gd")
+    timeout = max(30, 3 * seconds) if gd else 3 * seconds
     return {"file": file, **run_logged(
-        tree, ["bash", "-c", RUN_TEST, "_", file], 3 * seconds, budget,
-        lambda rc, log: classify_test(rc, log, known_checks, script_errors=file.endswith(".gd")))}
+        tree, ["bash", "-c", RUN_TEST, "_", file], timeout, budget,
+        lambda rc, log: classify_test(rc, log, known_checks, script_errors=gd))}
+
+
+@contextmanager
+def godot_settings(tree, parse_only=False):
+    # Godot on macOS normally writes its console log under the live project's user data.
+    settings = tree / "viewport" / "override.cfg"
+    with settings.open("x") as out:
+        out.write("[debug]\nfile_logging/enable_file_logging=false\nfile_logging/enable_file_logging.pc=false\n")
+        if parse_only:
+            # parsecheck starts a Godot per script concurrently, with no need for worker threads.
+            out.write("[threading]\nworker_pool/max_threads=1\n")
+    try:
+        yield
+    finally:
+        settings.unlink()
+
+
+def run_viewport_quick(tree, budget):
+    # A mutant can switch the app out of test mode. Protect the real settings and give
+    # the lane's FreeCAD worker its own identity so it can never share the app's worker.
+    live_profile = Path.home() / "Library/Application Support/Godot/app_userdata/Napkin"
+    live_models = Path.home() / "Documents/Napkin"
+    sandbox = ('(version 1) (allow default) (deny file-read-data file-write* '
+               '(subpath (param "NAPKIN_PROFILE")) (subpath (param "NAPKIN_DOCUMENTS")))')
+    command = ["/usr/bin/sandbox-exec", "-p", sandbox, "-D", f"NAPKIN_PROFILE={live_profile}",
+               "-D", f"NAPKIN_DOCUMENTS={live_models}", QUICK_TEST, "--viewport-only"]
+    identity = tree / "worker" / "_mutation_identity.py"
+    with identity.open("x") as out:
+        out.write(f"# Mutation lane worker at {tree}\n")
+    try:
+        return run_logged(tree, command, 180, budget, classify_quick)
+    finally:
+        identity.unlink()
 
 
 def classify_parse(rc, log):
@@ -583,7 +619,7 @@ def classify_quick(rc, log):
         outcome, reason = "killed", "failed viewport quick test"
     else:
         match = QUICK_SUMMARY_RE.match(text.partition("| viewport: ")[2])
-        if not match or int(match[2]) or not any(
+        if rc or not match or int(match[2]) or not any(
                 line.startswith("quick: viewport tests passed") for line in lines):
             raise RuntimeError(f"{QUICK_TEST} did not complete the viewport quick test "
                                f"(exit {rc}):\n{text[-2000:]}")
@@ -643,16 +679,19 @@ def run_mutant(tree, mutant, module, covering_tests, inventory, budget, *,
         try:
             path.write_bytes(mutant.apply(module.source))
             if gd and not saved:
-                parse = run_logged(tree, [PARSE_TEST], 120, budget, classify_parse)
+                with godot_settings(tree, parse_only=True):
+                    parse = run_logged(tree, [PARSE_TEST], 120, budget, classify_parse)
                 parse_seconds = parse["seconds"]
                 if parse["outcome"] == "parse":
                     results.append({"file": PARSE_TEST, **parse})
-            if not results:
-                results.extend(run_test(tree, file, inventory[file]["seconds"], budget,
-                                        inventory[file]["checks"]) for file in covering_tests)
-            if with_quick and mutation_status(results) != "parse":
-                quick = run_logged(tree, [QUICK_TEST, "--full"], 180, budget, classify_quick)
-                results.append({"file": QUICK_TEST, **quick})
+            with ExitStack() as stack:
+                if gd and mutation_status(results) != "parse":
+                    stack.enter_context(godot_settings(tree))
+                if not results:
+                    results.extend(run_test(tree, file, inventory[file]["seconds"], budget,
+                                            inventory[file]["checks"]) for file in covering_tests)
+                if with_quick and mutation_status(results) != "parse":
+                    results.append({"file": QUICK_TEST, **run_viewport_quick(tree, budget)})
         finally:
             path.write_bytes(module.source)
             if not gd:

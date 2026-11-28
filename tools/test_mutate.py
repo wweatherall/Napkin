@@ -6,6 +6,7 @@ from io import StringIO
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import signal
 import sys
@@ -163,11 +164,10 @@ check("GDScript recognizes whole assignment operators, exponent signs and return
 check("GDScript runtime errors kill even with a successful summary",
       classify_test(0, ["SCRIPT ERROR: Invalid access", "DEMO TESTS: 1 passed, 0 failed"],
                     script_errors=True)["outcome"] == "killed")
-check("quick classification uses viewport outcomes when the separate features fail",
-      classify_quick(1, StringIO("quick: feature tests failed in 5 s\n"
-                                 "quick: viewport tests passed in 26 s\n"
-                                 "features: failed | viewport: QUICK 439 passed, 0 failed in 26.0 s\n"
-                                 ))["outcome"] == "survived")
+check("quick classification accepts the viewport-only summary",
+      classify_quick(0, StringIO("quick: viewport tests passed in 26 s\n"
+                                 "features: skipped (--viewport-only) | "
+                                 "viewport: QUICK 439 passed, 0 failed in 26.0 s\n"))["outcome"] == "survived")
 check("quick classification keeps check names and watchdog timeouts",
       classify_quick(1, StringIO("QUICK FAIL [move] moves a board  expected 1\n"
                                  "QUICK FAIL the viewport run took over 120 s: stopped it\n"
@@ -335,7 +335,37 @@ with TemporaryDirectory(prefix="mutate-test-", dir=ROOT / "scratch") as folder:
           result["status"] == "parse"
           and [test["file"] for test in result["tests"]] == [PARSE_TEST]
           and matrix_row(result, {PARSE_TEST: 0}, {})["killed"] == [0]
-          and gd_path.read_bytes() == gd_source)
+          and gd_path.read_bytes() == gd_source and not (gd_path.parent / "override.cfg").exists())
+
+    fake_godot = root / "fake-godot"
+    fake_godot.write_text("#!/bin/bash\ncase \"$*\" in *--quicktest*--quick-lane=*) "
+                          "echo 'QUICK 1 passed, 0 failed in 0.1 s' ;; *) exit 1 ;; esac\n")
+    fake_godot.chmod(0o755)
+    quick_script = root / "tools/quicktest.sh"
+    quick_source = (ROOT / "tools/quicktest.sh").read_text()
+    quick_script.write_text(quick_source.replace(
+        "/Applications/Godot.app/Contents/MacOS/Godot", shlex.quote(str(fake_godot))))
+    quick_script.chmod(0o755)
+    (root / "tools/job.py").write_text("raise SystemExit(0)\n")
+    (root / "tools/test_scope.py").write_text("print('full')\n")
+    (root / "tools/parsecheck.sh").write_text("#!/bin/bash\nexit 0\n")
+    (root / "tools/featuretest.sh").write_text("#!/bin/bash\necho 'features: FAKE TESTS: 1 passed, 0 failed'\n")
+    (root / "tools/featuretest.sh").chmod(0o755)
+
+    def read_quick(rc, log):
+        return {"rc": rc, "text": log.read()}
+
+    viewport_only = run_logged(root, ["tools/quicktest.sh", "--viewport-only"], 30, Budget(), read_quick)
+    check("--viewport-only runs all three quick lanes and skips the already-run parse and features",
+          viewport_only["rc"] == 0 and "QUICK 3 passed, 0 failed" in viewport_only["text"]
+          and "quick: feature tests started" not in viewport_only["text"]
+          and "quick: parse started" not in viewport_only["text"]
+          and "FAKE TESTS" not in viewport_only["text"])
+    default = run_logged(root, ["tools/quicktest.sh"], 30, Budget(), read_quick)
+    check("default quick runs both the feature batch and all three viewport lanes",
+          default["rc"] == 0 and "QUICK 3 passed, 0 failed" in default["text"]
+          and "quick: feature tests started" in default["text"] and "FAKE TESTS" in default["text"]
+          and "quick: parse passed" in default["text"])
 
 counts = Counter(RESULTS)
 print(f"MUTATE TESTS: {counts[True]} passed, {counts[False]} failed")
