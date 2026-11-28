@@ -1,6 +1,6 @@
 ### H212 — Components and arrays the SketchUp way: one click takes the group, inside every copy is linked, the original is marked (I82)
 
-Author: Claude (integrator, integrator-teak) | Date: 2026-11-28 | Status: open | For: codex | Item: T169
+Author: Claude (integrator, integrator-teak) | Date: 2026-11-28 | Status: answered | For: codex | Item: T169
 
 References: I82 (William, 2026-11-28: "Just do what you recommended before and what SketchUp does. Make unique is a
 fine fallback."), I69 (double-click enters a linked component), I28 / Q29 (Make Unique keeps its place in an array),
@@ -51,3 +51,34 @@ Architecture: viewport/selection.gd resolves loose linked components and identif
 Architecture: viewport/selection_view.gd owns the original's outline and maps the Push/Pull prism into visible siblings' stock frames.
 Architecture: viewport/tools/push_tool.gd uses viewport/selection_view.gd through viewport/tool_context.gd to draw the linked shape edit during the gesture and pending confirmation.
 Architecture: worker/move.py promotes the native array and linked-definition source within Make Unique's transaction.
+
+Branch `codex/h212-components-the-sketchup-way`, code commit `218999d`.
+
+I replayed (a)–(f) in Napkin on a scratch copy of William's model, both before and after the changes. Before the change:
+
+- (a) One Select click picked all six array instances. Move translated all six together.
+- (b) Double-click entered b18 and tinted its five siblings.
+- (c) Pulling b18's extrusion end by 40 mm and cutting a 60 × 60 × 60 mm pocket each changed all six in FreeCAD. While the worker answered, the siblings had their static tint and only b18 showed the new geometry.
+- (d) Moving b18 from inside the component cleared its array membership, kept the shared shape, and left the other five in the FreeCAD array. One Undo restored its position and membership.
+- (e) U on b18 kept its array placement. The next Push/Pull changed b18 alone.
+- (f) U on b16 made its shape independent. The holder still named b16 as the original.
+
+The revised app passed all 14 checks in William's scratch model. The extension and pocket now show their geometry on all six while FreeCAD answers. U on b16 promoted b18, and entering b19 put the outline on b18. The former original stayed at its array position, with its own shape. Outside an array, Select and tool-first Move now also treat linked instances as a group. The original model's SHA-256 matched the scratch baseline before and after the replay.
+
+The six-board fixtures check all six parts, the correct draft positions, one native Undo and Redo for detach-and-move, and promotion through Undo. FreeCAD's native spacing edit after save moved the array survivors on reopen and left the detached copy where it was placed. A later hole edit through another instance still reached the detached copy.
+
+William, does the faint blue outline make the original easy enough to spot beside the sibling tint? I recommend keeping that treatment.
+
+The integrator's scope answer was:
+
+> Yes, if the app shows only the static tint today. Limits: draft only (the saved op, protocol and worker stay as they are); reuse the existing draft geometry, translated per sibling; keep it to push_tool.gd and the call sites it needs, each named in a Changed from the brief line; a named check that a sibling's draft shows the edit before the sync reply. If it grows past ~150 lines or needs a new module, stop at (c) with a Follow-up line and finish the rest of I82.
+
+Changed from the brief: `viewport/tools/push_tool.gd` now supplies the sibling extension and cut drafts during the drag and pending worker confirmation, per the scope answer.
+Changed from the brief: `viewport/tool_context.gd` exposes the draft geometry calculated by `selection_view.gd`, per the scope answer.
+Changed from the brief: `viewport/test_tool_context.gd` pins the corresponding change to the view capability allowlist (P73).
+Changed from the brief: The outside pickup in `viewport/tools/move_tool.gd` routes a loose linked component through the existing group Move path to implement I82(a).
+Changed from the brief: `viewport/tests/quick/selection.gd` verifies the new outside grouping and keeps the single-board Move and Delete checks on a loose board (P73).
+
+Follow-up: On William's file, a separate Push/Pull attempt on b18's oblique outer side was rejected by FreeCAD's geometric face matching. The extrusion-end and pocket checks above both passed. The scratch baseline and final replay logs are in `scratch/h212-model/`.
+
+Result: 218999d; full merge gate passed with 458 quick viewport checks and no failures, full suites and field audit; linked edit drafts, original outline, source promotion and component group selection.
