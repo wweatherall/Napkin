@@ -33,3 +33,7 @@
 ### 2026-11-28 07:58 — H208 (codex, 01a22259-fffe-7730-ae03-79149a9938c1, first submit)
 - **How was working on this job in our code base?** The shared worker test helper covered several direct FreeCAD launches. The floor-copy check exposed an implicit dependency on the desktop backup preference once the suite ran with clean configs.
 - **Any improvements you can think of?** Keep test subprocesses behind their shared launch helpers and set any preferences a fixture depends on explicitly.
+
+### 2026-11-28 09:34 — H212 (codex, 01a222bd-ffb5-71d3-9509-e1f9176887a7, first submit)
+- **How was working on this job in our code base?** The six-board fixture and William's scratch model exposed different gaps. The scope answer kept the draft change small, and the native spacing edit proved the moved copy stayed detached.
+- **Any improvements you can think of?** For a job on William's saved model, identify one known-good pick point and include the model's display units in the scratch replay. That would make the baseline faster and isolate independent picking issues.
