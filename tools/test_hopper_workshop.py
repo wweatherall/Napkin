@@ -182,7 +182,8 @@ class WorkshopTests(unittest.TestCase):
                  mock.patch.object(job.KeepAwake, 'follow'), \
                  mock.patch.object(job.KeepAwake, 'stop'):
                 try:
-                    job.hopper(tmp, forever=True, poll=0.5, sleep=fake_sleep, now=10_000)
+                    job.hopper(tmp, forever=True, poll=0.5, sleep=fake_sleep, now=10_000,
+                               launcher=lambda a: 0)   # a fake launcher: no real watcher window (P81)
                 except StopLoop:
                     pass
             self.assertIn('NAPKIN / HOPPER', stdout_buf.getvalue())
@@ -211,7 +212,8 @@ class WorkshopTests(unittest.TestCase):
                  mock.patch.object(job.KeepAwake, 'stop'), \
                  mock.patch.object(hopper_workshop, 'load_snapshot', side_effect=RuntimeError('bad queue')):
                 try:
-                    job.hopper(tmp, forever=True, poll=0.5, sleep=fake_sleep, now=10_000)
+                    job.hopper(tmp, forever=True, poll=0.5, sleep=fake_sleep, now=10_000,
+                               launcher=lambda a: 0)   # a fake launcher: no real watcher window (P81)
                 except StopLoop:
                     pass
             out_text = fallback_buf.getvalue()
