@@ -13320,3 +13320,165 @@ Worker mutation matrix: 319 kills, 498.249 s
 Result: 50ecf51; full merge gate passed with 439 quick viewport checks, 17 kill matrix checks and all full suites; analyzed 482 worker mutants, found a 16-file greedy front line, and generated a four-link-deep draft tree.
 
 Resolution: merged into main by the integrator, 2026-11-28.
+
+### H213 — The hopper workshop: William's animated, width-aware hopper picture (made with ChatGPT) brought into Napkin
+
+Author: Claude (integrator, integrator-teak) | Date: 2026-11-28 | Status: resolved | For: either | Item: T170
+
+References: William, 2026-11-28: "I worked on this with chat gpt can you add getting this all integrated into our
+setup to your jobs?"; the prototype in `docs/proposals/hopper-workshop/` (README.md first, then `hopper_workshop.py`,
+`test_hopper_workshop.py`, `integration.patch`, `preview-78.txt`, `preview-120.txt`); H203 (the current
+`tools/hopper_picture.py` and `tools/SHOW_THE_HOPPER.py`); the keep-awake change on main (`job.py` `KeepAwake`,
+`hopper_has_work`, William, 2026-11-28); C07 (no token cost: it's a terminal picture), C06.
+
+Today: the `--forever` hopper (`tools/job.py` `hopper`) redraws `hopper_picture.render_root` in its Terminal window
+when the picture changes, with the last six log lines under it; `SHOW_THE_HOPPER.py [--watch]` draws the same picture.
+The prototype adds an animated workshop (a sprite per agent: Claude a sunburst, Gemini twin diamonds, Codex a knot),
+side-by-side panels at 100+ columns, compact symbols when the window is small, and keeps the old picture for
+redirected output and `--plain`. Its patch was made against excerpts reconstructed from GitHub, not a live checkout,
+and main has moved since (the keep-awake lines sit in the same loop), so expect to apply it by hand.
+
+Touches: tools/hopper_workshop.py (new), tools/test_hopper_workshop.py (new), tools/SHOW_THE_HOPPER.py,
+tools/job.py (`hopper`: the drawing part of its loop only), tools/README.md (the SHOW_THE_HOPPER and RUN_THE_HOPPER
+lines), docs/integrator.md (one line, if the hopper's window changes how it reads).
+
+Request:
+1. Bring `hopper_workshop.py` into tools/ and wire it in as the patch intends: the `--forever` hopper draws the
+   workshop in a Terminal (a tty, TERM not dumb), anything else keeps the old picture; `SHOW_THE_HOPPER.py` draws the
+   workshop, `--plain` the old one. Keep H203's renderer and its golden tests unchanged.
+2. Keep everything the loop does today, in the same order, in the workshop path too: the stop-file check each poll
+   (STOP_THE_HOPPER must still stop it within one poll), `hopper_step`, `KeepAwake.follow`, the log lines (now passed to
+   the workshop), and the poll interval. Whatever waits between polls must go through the `sleep` the function was
+   given, so the existing hopper tests (which pass a `sleep` that raises) still drive it.
+3. Make `test_hopper_workshop.py` one of ours: the feature tests find `tools/test_*.py` and need the summary line
+   `HOPPER WORKSHOP TESTS: N passed, M failed` (see any tools test); convert from unittest or wrap it, and run it with
+   `tools/RUN_ONE_TEST.sh`.
+4. Check the agent names it draws against the ones the queue records (`claude`, `codex`, `gemini`) and that an unknown
+   agent gets a plain sprite rather than an error.
+5. Look at it: run `python3 tools/SHOW_THE_HOPPER.py` in a Terminal at about 78 and 120 columns against the live queue
+   (read-only) and paste both into scratch/; say in the response how it looks and anything you'd change, as a question
+   for William if it's a matter of taste.
+
+What can fail (P42):
+- The workshop raises on an odd queue (a job with no agent, a returned job, a stacked `base:` job): the hopper must keep
+  dispatching. Check: render the prototype's edge states plus those three; and in `hopper`, a drawing error falls back to
+  the old picture for that poll with one log line, never stopping the loop.
+- Output that isn't a terminal gets escape codes. Check: `SHOW_THE_HOPPER.py | cat` prints the plain picture.
+
+Checks:
+- `tools/test_hopper_workshop.py` (summary line), `tools/test_hopper_picture.py` and `tools/test_job.py` pass.
+- `tools/TEST_BEFORE_MERGING.sh` passes.
+
+Response — Claude (integrator), 2026-11-28: the Gemini session committed the work at 09:37 (493707c) and never submitted it;
+William, 2026-11-28: take it into review. Findings and fixes:
+- `tools/test_hopper_workshop.py` made its temporary repository with an empty `.git` folder. Under `RUN_ONE_TEST.sh` and
+  a worker's quick test (`TMPDIR` inside the checkout) git walks up to the live `.git`, so the test overwrote the job
+  queue; running it during review emptied the queue (H219's record restored by hand). Fixed with `git init`, with an
+  assertion that the temporary root is the temporary folder; 11 passed and the live queue kept its jobs.
+- Merged main (hopper settings and the start-or-wait habit landed since); kept both texts in the README and integrator doc.
+- Looked at 78 and 120 columns against the live queue (scratch/h213/): readable, the narrow view stacks, the wide one
+  puts workbench and questions side by side.
+
+Changed from the brief: the integrator finished the job (test fix, merge with main, this response).
+
+Result: 493707c; test_hopper_workshop.py 11 passed and the merge gate; the --forever hopper and SHOW_THE_HOPPER.py draw the animated workshop in a Terminal, the old picture elsewhere
+
+Resolution: merged into main by the integrator, 2026-11-28.
+
+### H221 — The hopper watcher: a Haiku session William can ask "show me the hopper" and "how much usage is left" (P81)
+
+Author: Claude (integrator, integrator-opus) | Date: 2026-11-28 | Status: resolved | For: Codex
+
+References: P81 (the watcher), P83 (quota floors), P39 (no timed check-ins), P79 (relaunch), P16/P19 (only the lock
+holder merges). William, 2026-11-28: he tried a Haiku watcher by hand today and liked it; "start-up brief as minimal as
+possible while giving him the necessary commands"; "see how it goes".
+
+Today:
+- `tools/job.py` `hopper` launches workers and, at a pause, an integrator; nothing launches a watcher.
+- `tools/job.py` `hopper_stop` refuses anyone but the integrator holding the lock, and its stop file holds only
+  `<session> <hh:mm>`.
+- The quota left per agent is read by `_quota_left(agent, now)` in `tools/job.py` (Claude 5-hour and 7-day, Codex
+  5-hour and weekly, Gemini from its monitor), but no command prints it for a person.
+- `tools/launch.py` `agent_command` starts Claude as `claude --model M --effort medium --add-dir <worktrees>
+  --remote-control <name> "<first message>"` in comitatus.
+- `tools/startup.py` prints the integrator's and the worker's briefs (`--role integrator|worker`).
+- Tonight the integrator stops the hopper at 22:00 for the worker/ mutation run and restarts it when the run ends:
+  a watcher must not restart a hopper stopped like that without telling William why it was stopped.
+
+Touches: tools/job.py (`hopper` start-up, `hopper_stop`, a new `quota` command, the watcher's record), tools/launch.py
+(a watcher launch), tools/startup.py (a `--role watcher` brief only), tools/hopper_settings.py and
+tools/hopper_settings.toml (a watcher model and effort), tools/STOP_THE_HOPPER.py (a reason argument), and their tests
+tools/test_job.py, tools/test_launch.py, tools/test_startup.py, tools/test_hopper_settings.py. The integrator adds the
+README lines at merge.
+
+Request:
+1. **Launch:** when the hopper starts (`--forever` or `--window`), it launches one watcher unless a watcher it recorded is
+   still alive (its process is running). The record (session name, pid, window) lives beside the queue state in
+   `.git/`; a restarted hopper finds the live watcher and launches none. The watcher is Claude at the model and effort
+   in `hopper_settings.toml` (new `[models] watcher = "haiku"` and `watcher_effort = "low"`; built-in values the
+   same), with `--remote-control hopper-watcher-<MMDD-HHMM>`, started in the Napkin checkout. The watcher stays open when
+   the hopper stops, so William can ask it to restart.
+2. **Its brief:** `02_Habits/REMEMBER_WHO_YOU_ARE.py --role watcher` (startup.py), put in its first message, at most
+   about 25 lines: who it is (it shows William the hopper and acts only on his word), and each command with the question
+   it answers:
+   - "show me the hopper": `python3 tools/SHOW_THE_HOPPER.py`
+   - "what's running / who's waiting": `python3 tools/CHECK_THE_JOB_BOARD.py`
+   - "what did the integrator do": `python3 tools/SHOW_THE_DIGEST.py`
+   - "how much usage is left": `python3 tools/job.py quota`
+   - "stop the hopper": `python3 tools/STOP_THE_HOPPER.py <its session> "William asked"`
+   - "start the hopper": `python3 tools/RUN_THE_HOPPER.py --window`, but first, if the last stop gave a reason
+     (`CHECK_THE_JOB_BOARD.py` shows it), tell William who stopped it and why, and restart only if he says so again.
+   And the limits: it never takes the integrator lock, merges, answers workers, edits files or launches workers itself;
+   anything else goes to the integrator. Commands run outside the sandbox. No principles, logs or journals in this brief.
+3. **Quota command:** `python3 tools/job.py quota` prints one line per agent: 5-hour and weekly left as percentages, when
+   each resets (when known), and whether the hopper currently gives that agent jobs (at or under its floor, P83).
+   It uses `_quota_left`, so T174's single quota reader later changes one function.
+4. **Stop permission:** `hopper_stop` also accepts the recorded live watcher's session name. `STOP_THE_HOPPER.py
+   <session> ["<reason>"]` writes the reason into the stop file, and the hopper's stop line, the board status and the
+   watcher brief's restart rule can show "stopped by <session> at <hh:mm>: <reason>". The integrator's lock still
+   governs everything else.
+
+Checks:
+- `tools/test_job.py`: a starting hopper launches a watcher once; a second start with the first watcher alive launches
+  none; with it dead, launches one. `hopper_stop` accepts the lock holder and the live watcher, refuses anyone else and a
+  dead watcher's name. The stop reason is kept and shown. `job.py quota` prints each agent's 5-hour and weekly left and
+  marks an agent at its floor (fixture quota files).
+- `tools/test_launch.py`: the watcher command uses the settings' model and effort, `--remote-control`, and the Napkin
+  checkout.
+- `tools/test_startup.py`: `--role watcher` prints every command above and the limits, in at most 25 lines.
+- `tools/test_hopper_settings.py`: the watcher model and effort are read, and fall back to the built-in values.
+- `tools/TEST_BEFORE_MERGING.sh` passes.
+
+What can fail:
+- Two watchers: a hopper restarted while the first watcher is alive must not launch another (the record's pid check).
+- A watcher restarting a hopper the integrator stopped on purpose (tonight's mutation run): the reason must reach it.
+- A dead watcher's name stopping the hopper later: only a live recorded watcher counts.
+
+## Response — Claude (claude-spruce-1128-150600), 2026-11-28
+
+Done as briefed, all in Touches; `main` (49ff4f0, with H213's hopper drawing) is merged into the branch.
+
+- **Launch:** a `--forever` hopper launches a watcher unless the one in `.git/napkin-watcher.json` (session, pid,
+  window) is still running. A launch that fails is said in the hopper's window and the hopper carries on.
+- **Brief:** `--role watcher` is 14 lines and nothing else; the launcher puts the session name in its stop command.
+- **Quota:** `python3 tools/job.py quota`. `_quota_left` now also fills reset times, so it is still the one reader.
+- **Stop:** the lock holder or the live watcher; `STOP_THE_HOPPER.py <session> ["<reason>"]`. The reason is in the stop
+  file, the hopper's stop line and the queue state; `CHECK_THE_JOB_BOARD.py` shows it until a hopper starts again.
+
+Changed from the brief: launch on --forever or --window; --window launches through the --forever hopper it opens; one place launches it.
+Changed from the brief: alive means the recorded pid's process runs; alive means a `claude` process runs with `--remote-control <its session>`; the pid read as the window opens may not be `claude` yet, and pids are reused.
+Changed from the brief: nothing said about tests; a hopper given a fake worker launcher gets no watcher unless given a watcher launcher; existing tests must not open real windows.
+Changed from the brief: nothing said about the session name; `--role watcher` takes it from the existing `--hopper <session>` flag; the stop command is then ready to run.
+
+Not verified live: no watcher window was opened, since a hopper is running and it would have started a session on
+William's account. The command is tested as text and with `--dry-run`; the process finder was checked against a real
+running session; `quota` and the brief were run for real. First real use: whether Haiku accepts `--effort low` and
+whether its commands raise permission prompts.
+
+For the integrator: README lines for `job.py quota`, `STOP_THE_HOPPER.py <session> ["<reason>"]` (the watcher may use it) and the watcher.
+For the integrator: the running hopper is the old code, so the watcher appears at its next restart; a Haiku window William opened by hand isn't recorded, so that restart opens a second one.
+Follow-up: a stop with a reason is only kept when a hopper is running ("nothing to stop" records nothing, as before).
+
+Result: 0e6e490; TEST_BEFORE_MERGING.sh passes (scope tools); the hopper launches one watcher, job.py quota, stop permission and reason
+
+Resolution: merged into main by the integrator, 2026-11-28.

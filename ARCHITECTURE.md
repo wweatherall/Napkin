@@ -123,6 +123,7 @@ One-line index per module (`tools/architecture_map.py`). Per-file details, warni
 - `tools/handoff.py` — The handoff's entries, one file each (T77): docs/handoff/H037-short-slug.md holds one entry, headed "### H037 — Subject" with the usual Author | Date | Status…
 - `tools/hopper_picture.py` — Draw the job queue as a four-part ASCII picture (H203): hopper, workbench, questions, integrator's desk; reads the queue through job.py, and job.py's hopper wi…
 - `tools/hopper_settings.py` — The hopper's settings (P78): read tools/hopper_settings.toml, checked value by value against the built-in defaults
+- `tools/hopper_workshop.py` — Responsive ASCII view of Napkin's Hopper
 - `tools/integrate.py` — Merge one agent branch into main (P20): the integrator's steps, in one command
 - `tools/integrator.py` — Who is the integrator (P19): one lock, shared by every worktree (it lives in git's common folder, untracked)
 - `tools/job.py` — The job queue (P24): a worker takes a job and says done; a dead man's switch flags one gone quiet

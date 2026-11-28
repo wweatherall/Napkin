@@ -41,7 +41,7 @@ Architecture: lines, the response) and CLAUDE.md (commit trailers); this page sa
   commit hook does it on main).
 - **The hopper** (routes by quota, P78; `Pace: one at a time` in `BOARD.md` under `Order:`): start and watch the hopper with one background command, `python3 02_Habits/WHEN_YOU_START_THE_HOPPER_WAIT_FOR_IT.py`
   (outside the sandbox): it opens the hopper's Terminal window if none is running (`RUN_THE_HOPPER.py --window`, which runs
-  `--forever`, survives a context clear, and a pid file in `.git/` refuses a second one), then waits as
+  `--forever` in the animated workshop view, survives a context clear, and a pid file in `.git/` refuses a second one), then waits as
   `WAIT_FOR_THE_HOPPER.py` does; run it again after each wake and after each start-up or clear. Never start the hopper
   without the wait: a pause with no waiter launches a new integrator (P74), which on 2026-11-28 started a second
   integrator beside a live one. The wait launches nothing and wakes you when all work is paused
@@ -56,7 +56,8 @@ Architecture: lines, the response) and CLAUDE.md (commit trailers); this page sa
   `python3 tools/MERGE_THE_BATCH.py [--push] [--yes]` (shows all review pauses together first, takes one `--continue`,
   runs the gate once, and resets `main` if the gate fails).
 - **Kill switch** (William, 2026-11-28): `python3 tools/STOP_THE_HOPPER.py <your session name>` stops the running
-  hopper at its next poll (outside the sandbox); only the lock holder may, and running workers carry on. Restart it with
+  hopper at its next poll (outside the sandbox); only the lock holder or the hopper watcher (P81) may, and running workers carry on; add
+  a reason as a second argument so nobody restarts a hopper stopped on purpose. Restart it with
   `RUN_THE_HOPPER.py --window`.
 - Spinning up a worker window: `python3 tools/LAUNCH_A_WORKER.py <gemini|claude|codex> [--model M]` (T134; outside the sandbox;
   tell William) opens it with its start-up brief already in the first message; `--dry-run` shows the command. The

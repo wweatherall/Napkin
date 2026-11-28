@@ -49,7 +49,7 @@ One subject per decision; the Decisions column is generated.
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09 |
 | Materials | Wood cards, grain and painting. | A05, I33, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, I68, P06 |
-| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P09, P10, P14, P15, P16, P17, P18, P19, P20, P21, P22, P23, P24, P25, P26, P28, P29, P31, P32, P33, P34, P35, P36, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P50, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P67, P68, P69, P70, P71, P72, P73, P74, P75, P78, P79, P80, P81, P82 |
+| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P09, P10, P14, P15, P16, P17, P18, P19, P20, P21, P22, P23, P24, P25, P26, P28, P29, P31, P32, P33, P34, P35, P36, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P50, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P67, P68, P69, P70, P71, P72, P73, P74, P75, P78, P79, P80, P81, P82, P84, P85, P86 |
 
 ## Principles
 
@@ -336,6 +336,9 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | P80 | When a worker asks William a question and he isn't there to answer, the integrator answ... | Active |
 | P81 | The hopper launches one hopper watcher when it starts: Claude Haiku 5.5 at low effort w... | Active |
 | P82 | Worker feedback is batched: SUBMIT_JOB.py still records it in docs/worker-feedback.md, ... | Active |
+| P84 | On William's word, the hopper watcher (or the integrator) can send a chosen job to a ch... | Active |
+| P85 | The hopper has two quota floors per agent, one for the 5-hour window and one for the we... | Active |
+| P86 | The hopper's animated picture has a colour for each agent: Claude orange; Codex (ChatGP... | Active |
 
 ## Open questions
 
@@ -396,7 +399,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T167 | William's notes from a session in Napkin (2026-11-28), as written: blue is select & 2D ... | Open |
 | T168 | Keep the array when one copy inside it is moved: a FreeCAD array that holds a per-copy ... | Parked |
 | T169 | Build I82 (components and arrays the SketchUp way): check each part against the app, fi... | On the board (H212) |
-| T170 | Bring William's hopper workshop (an animated, width-aware hopper picture made with Chat... | On the board (H213) |
+| T170 | Bring William's hopper workshop (an animated, width-aware hopper picture made with Chat... | Open |
 | T171 | Mutation testing: plant small bugs (flip a comparison, delete a line, change a constant... | On the board (H219) |
 | T172 | Dense tests: a few front-line tests that fail for whatever would fail many others (a lo... | Open |
 | T173 | Reduce the merge gate: drop probes from the gate only where the kill matrix shows a den... | Open |

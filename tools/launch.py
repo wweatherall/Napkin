@@ -146,6 +146,45 @@ def agent_command(agent, root, prompt_file, name, model=None):
     return f"cd {shlex.quote(start)} && NAPKIN_SPACE={shlex.quote(space)} {run}"
 
 
+def watcher_command(root, prompt_file, name):
+    """The hopper watcher (P81): Claude at the settings' watcher model and effort, in the Napkin checkout."""
+    models = hopper_settings.load()["models"]
+    return (f"cd {shlex.quote(root)} && claude --model {shlex.quote(models['watcher'])} --effort "
+            f"{shlex.quote(models['watcher_effort'])} --add-dir {shlex.quote(worktrees_dir(root))} "
+            f"--remote-control {shlex.quote(name)} \"$(cat {shlex.quote(prompt_file)})\"")
+
+
+def watcher_prompt(name, brief):
+    """The watcher's first message: its whole brief."""
+    return (f"Your start-up brief is below: 02_Habits/REMEMBER_WHO_YOU_ARE.py --role watcher has already been run "
+            f"for you (session {name}), so don't run it again or any other start-up step. Say you're ready in one "
+            f"line, then wait for William.\n\n{brief.strip()}\n")
+
+
+def launch_watcher(now=None, dry_run=False, out=print):
+    """Open the hopper watcher's Terminal window -> (rc, {name, and the window's id/tty/pid where known})."""
+    root = main_root()
+    folder = os.path.join(root, "scratch", "launch")
+    os.makedirs(folder, exist_ok=True)
+    name = f"hopper-watcher-{now or datetime.datetime.now():%m%d-%H%M}"
+    r = subprocess.run([sys.executable, os.path.join(TOOLS, "startup.py"), "--role", "watcher", "--hopper", name],
+                       cwd=root, capture_output=True, text=True)
+    if r.returncode != 0:
+        out(r.stdout + r.stderr)
+        return 1, None
+    path = os.path.join(folder, name + ".txt")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(watcher_prompt(name, r.stdout))
+    command = watcher_command(root, path, name)
+    if dry_run:
+        open_terminal(command, dry_run=True, out=out)
+        return 0, {"name": name}
+    rc, win = open_terminal_window(command, out=out)
+    if rc != 0:
+        return 1, None
+    return 0, dict(win or {}, name=name)
+
+
 def resume_prompt(jid, notes, branch, worktree):
     """First message when resuming a returned job's session with the integrator's return notes (H207)."""
     return (

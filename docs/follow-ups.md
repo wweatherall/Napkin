@@ -33,3 +33,4 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H202 (2026-11-28): After William replays both, ask which look best shows that the board kept its length and the fit let go.
 - H218 (2026-11-28): make the claim path handle archived done jobs whose Touches are absent from main. Add a fixture for claiming after a job is archived while its queue state still says done.
 - integrator (2026-11-28): a worker's beat while it waits (a commit or any job.py command) flips the job back to "in progress" with its question still stored and unanswered, and `ANSWER_A_WORKERS_QUESTION.py` then refuses ("not waiting for an answer"); H219 hit this at 14:42. The answer could be accepted whenever `question` is set and `answer` is empty.
+- H221 (2026-11-28): a stop with a reason is only kept when a hopper is running ("nothing to stop" records nothing, as before).

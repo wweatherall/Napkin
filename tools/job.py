@@ -51,6 +51,13 @@ Integrator:
                                 into ../.worktrees/<checkout>/ if needed and drops it from the old session's count)
   python3 tools/job.py merged <id>
                                 mark a job merged in the queue (for any merge finished outside integrate.py)
+  python3 tools/job.py hopper [--forever | --window | --dry-run]
+                                launch workers in the board's order; a --forever hopper (--window opens one) also
+                                launches a hopper watcher unless the one it recorded is still running (P81)
+  python3 tools/job.py hopper-stop <session> ["<reason>"]
+                                stop the running hopper: the lock holder or the live watcher only; the reason is kept
+                                and `status` shows it until a hopper starts again
+  python3 tools/job.py quota    each agent's 5-hour and weekly quota left, and whether the hopper gives it jobs (P83)
 tools/integrate.py marks a merged job merged and deletes its worktree and branch.
 
 The live state (claims, beats, done) is a JSON file beside the integrator lock in git's common folder
@@ -1552,6 +1559,8 @@ def status(cwd, out=print, now=None, readonly=False):
     if pace_warn:
         out(pace_warn)
     with state_read(state_path(cwd), readonly=readonly) as st:
+        if st.get("hopper_stopped"):
+            out(f"hopper stopped by {st['hopper_stopped']}")
         live = [(k, j) for k, j in st["jobs"].items() if j.get("state") in ACTIVE]
         for k, j in live:
             act = refresh(root, j, now)
@@ -1663,6 +1672,11 @@ def _default_resume_launch(agent, jid, prev):
         agent, jid, prev["resume_cmd"], prev.get("notes", ""),
         prev.get("branch", ""), prev.get("worktree", ""), space=prev.get("space"),
     )
+
+
+def _default_launch_watcher():
+    import launch
+    return launch.launch_watcher()
 
 
 def _default_launch_integrator(session, wake_line):
@@ -1806,20 +1820,79 @@ def hopper_stop_path(cwd=None):
     return os.path.join(common_dir(cwd), "napkin-hopper.stop")
 
 
-def hopper_stop(cwd, session, out=print, now=None):
-    """Ask the running hopper to stop. Only the integrator holding the lock may (P16, P19)."""
+# The hopper watcher (P81): a small Claude session that shows William the hopper. One at a time.
+def watcher_path(cwd=None):
+    return os.path.join(common_dir(cwd), "napkin-watcher.json")
+
+
+def _watcher_pid(session):
+    """The pid of the claude process running --remote-control <session>, or None."""
+    r = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, text=True)
+    wanted = re.compile(r"--remote-control " + re.escape(session) + r"(\s|$)")
+    for line in r.stdout.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) == 3 and os.path.basename(parts[1]) == "claude" and wanted.search(parts[2]):
+            return int(parts[0])
+    return None
+
+
+def live_watcher(cwd=None, finder=None):
+    """The recorded watcher {session, pid, window, at} while its process runs, else None. It's found by its session
+    name: the pid read as the window opened may not have been claude yet, and a pid can be reused."""
+    try:
+        with open(watcher_path(cwd), encoding="utf-8") as f:
+            rec = json.load(f)
+        pid = (finder or _watcher_pid)(rec["session"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return dict(rec, pid=pid) if pid else None
+
+
+def ensure_watcher(root, launcher, out=print, now=None, finder=None):
+    """Launch a watcher unless the recorded one is alive. A failure is said and never stops the hopper."""
+    now = now or time.time()
+    alive = live_watcher(root, finder=finder)
+    if alive:
+        out(f"{hhmm(now)} hopper watcher {alive['session']} is already running (pid {alive['pid']})")
+        return False
+    try:
+        rc, win = launcher()
+    except Exception as e:                   # the workers matter more than the watcher
+        rc, win = 1, None
+        out(f"{hhmm(now)} couldn't launch the hopper watcher ({e})")
+    if rc != 0 or not (win or {}).get("name"):
+        out(f"{hhmm(now)} no hopper watcher; the hopper carries on without one")
+        return False
+    rec = {"session": win["name"], "pid": win.get("pid"), "at": now,
+           "window": {k: win[k] for k in ("id", "tty") if k in win}}
+    with open(watcher_path(root) + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(rec, f)
+    os.replace(watcher_path(root) + ".tmp", watcher_path(root))
+    out(f"{hhmm(now)} launched hopper watcher {win['name']}")
+    return True
+
+
+def hopper_stop(cwd, session, reason=None, out=print, now=None, finder=None):
+    """Ask the running hopper to stop. Only the integrator holding the lock (P16, P19) or the live watcher (P81) may.
+    The reason is kept in the queue state, so `status` shows it until a hopper starts again."""
     import integrator
     root = main_root(cwd)
     lock = integrator.read(integrator.lock_path(root)) or {}
-    if not session or lock.get("holder") != session:
-        out(f"refused: only the integrator holding the lock can stop the hopper (holder: {lock.get('holder') or 'nobody'})")
+    if not session or (lock.get("holder") != session
+                       and (live_watcher(root, finder=finder) or {}).get("session") != session):
+        out(f"refused: only the integrator holding the lock or the running hopper watcher can stop the hopper "
+            f"(holder: {lock.get('holder') or 'nobody'})")
         return 1
     pid = _running_hopper_pid(root)
     if pid is None:
         out("no hopper is running: nothing to stop")     # no stop file left behind to kill the next one at start
         return 0
+    reason = " ".join((reason or "").split())        # one line
+    line = f"{session} at {hhmm(now or time.time())}" + (f": {reason}" if reason else "")
+    with locked(state_path(root)) as st:
+        st["hopper_stopped"] = line
     with open(hopper_stop_path(root), "w", encoding="utf-8") as f:
-        f.write(f"{session} {hhmm(now or time.time())}\n")
+        f.write(line + "\n")
     out(f"hopper (pid {pid}) stops at its next poll (within {WATCH_POLL} s); running workers carry on")
     return 0
 
@@ -1922,8 +1995,10 @@ def _last_line(path, needle=None):
     return lines[-1]
 
 
-def _quota_left(agent, now):
-    """{bucket: fraction left} from the agent's newest still-valid sample, or {} when unknown (fail open)."""
+def _quota_left(agent, now, resets=None):
+    """{bucket: fraction left} from the agent's newest still-valid sample, or {} when unknown (fail open).
+    resets: a dict to fill with {bucket: time it resets}, where the sample says."""
+    resets = {} if resets is None else resets
     try:
         if agent == "gemini":
             base = os.environ.get("AGY_USAGE_DIR", "/Users/Will/Sites/agy-usage-monitor")
@@ -1938,9 +2013,11 @@ def _quota_left(agent, now):
             if not base:
                 return {}
             row = json.loads(_last_line(os.path.join(base, "history.jsonl")))
-            resets = row.get("resets", {})
-            return {k: float(v) for k, v in row["buckets"].items()
-                    if k in ("claude-5h", "claude-7d") and now * 1000 < resets.get(k, 0)}   # valid until it resets
+            ends = row.get("resets", {})
+            left = {k: float(v) for k, v in row["buckets"].items()
+                    if k in ("claude-5h", "claude-7d") and now * 1000 < ends.get(k, 0)}     # valid until it resets
+            resets.update({k: ends[k] / 1000.0 for k in left})
+            return left
         if agent == "codex":
             base = os.environ.get("CODEX_SESSIONS_DIR", os.path.expanduser("~/.codex/sessions"))
             if not base:
@@ -1955,6 +2032,7 @@ def _quota_left(agent, now):
                 w = limits.get(slot) or {}
                 if isinstance(w.get("used_percent"), (int, float)) and now < w.get("resets_at", 0):
                     out[key] = 1 - w["used_percent"] / 100.0
+                    resets[key] = w["resets_at"]
             return out
     except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
         return {}
@@ -1962,10 +2040,39 @@ def _quota_left(agent, now):
 
 
 def quota_low(now=None):
-    """{agent: True} for each agent at or under its quota floor (hopper_settings.toml) in any bucket."""
+    """{agent: True} for each agent at or under its 5-hour or weekly quota floor (hopper_settings.toml)."""
     now = now or time.time()
-    floor = _settings()["quota_floor"]
-    return {a: any(v <= floor[a] for v in _quota_left(a, now).values()) for a in floor}
+    return {a: any(v <= _floor(a, k) for k, v in _quota_left(a, now).items()) for a in AGENTS}
+
+
+def _floor(agent, bucket):
+    """The floor for one of _quota_left's buckets: "<agent>-5h", else the weekly one."""
+    return _settings()["quota_floor_5h" if bucket.endswith("-5h") else "quota_floor_weekly"][agent]
+
+
+def quota(out=print, now=None):
+    """One line per agent: its 5-hour and weekly quota left, when each resets, and whether the hopper gives it jobs."""
+    now = now or time.time()
+    low = quota_low(now)
+    for agent in AGENTS:
+        resets = {}
+        left = _quota_left(agent, now, resets)
+        parts = []
+        for label, buckets in (("5-hour", (f"{agent}-5h",)), ("weekly", (f"{agent}-weekly", f"{agent}-7d"))):
+            key = next((b for b in buckets if b in left), None)
+            if key is None:
+                parts.append(f"{label} unknown")
+                continue
+            when = ""
+            if key in resets:
+                at = datetime.datetime.fromtimestamp(resets[key])
+                today = at.date() == datetime.datetime.fromtimestamp(now).date()
+                when = f" (resets {at:%H:%M})" if today else f" (resets {at:%a %d %b %H:%M})"
+            parts.append(f"{label} {left[key]:.0%} left{when}")
+        floors = f"floors: 5-hour {_floor(agent, f'{agent}-5h'):.0%}, weekly {_floor(agent, f'{agent}-weekly'):.0%}"
+        verdict = f"NO new jobs (at or under a floor; {floors})" if low[agent] else f"gets new jobs ({floors})"
+        out(f"{agent.capitalize()}: {', '.join(parts)}; {verdict}")
+    return 0
 
 
 def route_for(job_for, low):
@@ -2210,8 +2317,11 @@ class KeepAwake:
 
 
 def hopper(cwd, dry_run=False, launcher=None, out=print, now=None, sleep=time.sleep, poll=None,
-           forever=False, window=False, integrator_launcher=None):
-    """Run the hopper (H185, H196, H197): launch one worker at a time, wake or start the integrator when all work pauses."""
+           forever=False, window=False, integrator_launcher=None, watcher_launcher=None):
+    """Run the hopper (H185, H196, H197): launch one worker at a time, wake or start the integrator when all work pauses.
+    A --forever hopper first makes sure a hopper watcher is running (P81)."""
+    if watcher_launcher is None and launcher is None:       # a caller faking the workers gets no real watcher window
+        watcher_launcher = _default_launch_watcher
     root = main_root(cwd)
     if window:
         import launch
@@ -2248,7 +2358,12 @@ def hopper(cwd, dry_run=False, launcher=None, out=print, now=None, sleep=time.sl
                     if stale(j, act, t0):
                         seen.add(("stale", k, act))
         import hopper_picture
-        tty_draw = forever and out is print and sys.stdout.isatty()
+        tty_draw = (forever and out is print and sys.stdout.isatty()
+                    and os.environ.get("TERM") != "dumb")
+        workshop = None
+        if tty_draw:
+            import hopper_workshop
+            workshop = hopper_workshop.WorkshopDisplay(sleep=sleep)
         log_lines = []
         last_pic = None
 
@@ -2259,6 +2374,10 @@ def hopper(cwd, dry_run=False, launcher=None, out=print, now=None, sleep=time.sl
                 out(line)
 
         if forever:
+            with locked(state_path(root)) as st:
+                st.pop("hopper_stopped", None)       # it's running again
+            if watcher_launcher is not None:
+                ensure_watcher(root, watcher_launcher, out=emit, now=now)
             awake = KeepAwake(out=emit)
             awake.start()
 
@@ -2287,20 +2406,30 @@ def hopper(cwd, dry_run=False, launcher=None, out=print, now=None, sleep=time.sl
                     seen = {k for k in seen if k[0] != "paused"}
             if awake is not None:
                 awake.follow(hopper_has_work(root, now=t), now=t)
-            if forever:
-                pic = hopper_picture.render_root(root, now=t)
-                if pic != last_pic or action in ("launched", "exit"):
-                    if tty_draw:
+            if tty_draw:
+                try:
+                    # Render from a single snapshot while waiting for the next dispatch poll.
+                    workshop.draw_for(hopper_workshop.load_snapshot(root), poll, now=t, logs=log_lines)
+                except Exception as exc:
+                    emit(f"{hhmm(t)} workshop draw error ({type(exc).__name__}: {exc}); falling back to plain picture")
+                    pic = hopper_picture.render_root(root, now=t)
+                    if pic != last_pic or action in ("launched", "exit"):
                         sys.stdout.write("\033[H\033[J")
                         sys.stdout.flush()
                         out(pic)
                         for line in log_lines:
                             out(line)
-                    elif pic != last_pic:
+                        sys.stdout.flush()
+                        last_pic = pic
+                    sleep(poll)
+            else:
+                if forever:
+                    pic = hopper_picture.render_root(root, now=t)
+                    if pic != last_pic:
                         out(pic)
-                    sys.stdout.flush()
-                    last_pic = pic
-            sleep(poll)
+                        sys.stdout.flush()
+                        last_pic = pic
+                sleep(poll)
     finally:
         if awake is not None:
             awake.stop(why="the hopper stopped")
@@ -2411,7 +2540,9 @@ def main(argv):
     if cmd == "hopper-wait":
         return hopper_wait(cwd)
     if cmd == "hopper-stop":
-        return hopper_stop(cwd, argv[1] if len(argv) > 1 else "")
+        return hopper_stop(cwd, argv[1] if len(argv) > 1 else "", " ".join(argv[2:]))
+    if cmd == "quota":
+        return quota()
     if cmd == "relaunch" and len(argv) >= 3:
         return relaunch_full(cwd, argv[1].upper(), argv[2])
     if cmd == "digest":

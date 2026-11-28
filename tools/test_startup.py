@@ -466,5 +466,21 @@ with tempfile.TemporaryDirectory() as fb_tmp:
     check("after job.feedback_read, unread_worker_feedback is empty while docs/worker-feedback.md keeps the entry",
           unread2 == [] and "2026-11-27 23:00 — H207" in open(fb_doc).read())
 
+# H221 (P81): the hopper watcher's brief
+r_w = subprocess.run([sys.executable, os.path.join(HERE, "startup.py"), "--role", "watcher", "--hopper", "hopper-watcher-x"],
+                     capture_output=True, text=True, timeout=120)
+w_lines = r_w.stdout.strip().splitlines()
+check("--role watcher prints every command it needs, its session in the stop command",
+      r_w.returncode == 0 and all(c in r_w.stdout for c in (
+          "python3 tools/SHOW_THE_HOPPER.py", "python3 tools/CHECK_THE_JOB_BOARD.py", "python3 tools/SHOW_THE_DIGEST.py",
+          "python3 tools/job.py quota", 'python3 tools/STOP_THE_HOPPER.py hopper-watcher-x "William asked"',
+          "python3 tools/RUN_THE_HOPPER.py --window", "outside the sandbox")))
+check("--role watcher gives the restart rule and the limits",
+      all(c in r_w.stdout for c in ("who stopped it and why", "only if he then says so again", "act only on his word",
+                                    "never take the integrator lock, merge, answer workers, edit files or launch workers",
+                                    "goes to the integrator")))
+check("--role watcher is at most 25 lines, with no principles, logs or journals",
+      len(w_lines) <= 25 and not any(h in r_w.stdout for h in ("Principles", "Log (", "Journal (", "Habits:")))
+
 print(f"STARTUP TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 sys.exit(0 if all(RESULTS) else 1)

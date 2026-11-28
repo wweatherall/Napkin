@@ -4,7 +4,7 @@
   python3 tools/hopper_settings.py      print the settings in use, and any problem with the file
 
 A missing file, a TOML mistake or a bad value never stops the hopper: each problem is reported once and that value
-falls back to its default below (which are the values the file ships with). HOPPER_SETTINGS names another file;
+falls back to its default below (the file's own values are William's to tune). HOPPER_SETTINGS names another file;
 set it to "" to use only the defaults (the tests do, so William's edits can't change their answers)."""
 import copy
 import os
@@ -18,15 +18,19 @@ except ImportError:          # Python before 3.11: defaults only
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATH = os.path.join(HERE, "hopper_settings.toml")
 AGENTS = ("gemini", "codex", "claude")
+FLOORS = ("quota_floor_5h", "quota_floor_weekly")
 DEFAULTS = {
-    "quota_floor": {"gemini": 0.10, "codex": 0.10, "claude": 0.25},
+    "quota_floor_5h": {"gemini": 0.15, "codex": 0.15, "claude": 0.25},
+    "quota_floor_weekly": {"gemini": 0.05, "codex": 0.15, "claude": 0.25},
     "quota": {"gemini_fresh_minutes": 30},
     "routes": {"either": [("gemini", None), ("codex", None), ("claude", "sonnet")],
                "codex": [("codex", None), ("claude", "opus")],
                "gemini": [("gemini", None)],
                "claude": [("claude", None)]},
-    "models": {"gemini": "gemini-4-hydrogen-medium", "codex": "gpt-6.2-sol", "claude": "sonnet", "integrator": "opus"},
+    "models": {"gemini": "gemini-4-hydrogen-medium", "codex": "gpt-6.2-sol", "claude": "sonnet", "integrator": "opus",
+               "watcher": "haiku", "watcher_effort": "low"},
 }
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
 _reported = set()
 
 
@@ -61,13 +65,14 @@ def read(path=None):
     except tomllib.TOMLDecodeError as e:
         return s, [f"{os.path.basename(path)} isn't valid TOML ({e}): using the built-in settings"]
     problems = []
-    for name, value in raw.get("quota_floor", {}).items():
-        if name not in AGENTS:
-            problems.append(f"[quota_floor] {name}: not an agent (use {', '.join(AGENTS)})")
-        elif isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
-            problems.append(f"[quota_floor] {name} = {value!r}: should be a bare number from 0 to 1, like 0.10")
-        else:
-            s["quota_floor"][name] = float(value)
+    for section in FLOORS:
+        for name, value in raw.get(section, {}).items():
+            if name not in AGENTS:
+                problems.append(f"[{section}] {name}: not an agent (use {', '.join(AGENTS)})")
+            elif isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
+                problems.append(f"[{section}] {name} = {value!r}: should be a bare number from 0 to 1, like 0.10")
+            else:
+                s[section][name] = float(value)
     minutes = raw.get("quota", {}).get("gemini_fresh_minutes", s["quota"]["gemini_fresh_minutes"])
     if isinstance(minutes, bool) or not isinstance(minutes, (int, float)) or minutes <= 0:
         problems.append(f"[quota] gemini_fresh_minutes = {minutes!r}: should be a bare number of minutes, like 30")
@@ -79,8 +84,10 @@ def read(path=None):
         except ValueError as e:
             problems.append(f"[routes] {name}: {e}")
     for name, model in raw.get("models", {}).items():
-        if name not in AGENTS + ("integrator",):
+        if name not in DEFAULTS["models"]:
             problems.append(f"[models] {name}: not an agent")
+        elif name == "watcher_effort" and model not in EFFORTS:
+            problems.append(f"[models] {name} = {model!r}: should be one of {', '.join(EFFORTS)}, in double quotes")
         elif not isinstance(model, str) or not model:
             problems.append(f"[models] {name} = {model!r}: should be a model name in double quotes")
         else:
@@ -105,7 +112,8 @@ def main():
     s, problems = read()
     for p in problems:
         print("problem: " + p)
-    print("quota floors: " + ", ".join(f"{a} {v:.0%}" for a, v in s["quota_floor"].items()))
+    print("quota floors (5-hour / weekly): " + ", ".join(
+        f"{a} {s['quota_floor_5h'][a]:.0%} / {s['quota_floor_weekly'][a]:.0%}" for a in AGENTS))
     print(f"a Gemini reading counts for {s['quota']['gemini_fresh_minutes']} min")
     for name, route in s["routes"].items():
         print(f"For: {name}: " + " then ".join(a + (f" ({m})" if m else f" ({s['models'][a]})") for a, m in route))

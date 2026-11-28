@@ -4,6 +4,8 @@
   python3 tools/startup.py                     full report plus a --role tip
   python3 tools/startup.py --role integrator   full report plus open integrator notes and checklist
   python3 tools/startup.py --role worker       lean worker report (checkout, recent main, board, queue, checklist)
+  python3 tools/startup.py --role watcher      the hopper watcher's whole brief, nothing else (P81; --hopper <session>
+                                               puts its session name in the stop command)
   python3 tools/startup.py [--role R] T54 ...  also each Work list row asked for, with the rows its Covers column cites
   python3 tools/startup.py --space <name> ...  also the last ten lines of that member's Log and Journal (T134;
                                                the integrator's, opus-integrator, are shown without it)
@@ -407,7 +409,7 @@ def journal_lines(root, limit=20):
     return lines[-limit:]
 
 
-ROLES = ("integrator", "worker")
+ROLES = ("integrator", "worker", "watcher")
 
 
 def parse_args(argv):
@@ -640,6 +642,26 @@ def role_brief(role):
             "  Done: run tools/TEST_YOUR_CODE_FAST.sh, record response + Result:, set Status: answered, run python3 tools/SUBMIT_JOB.py --feedback \"<answer 1>\" --improvements \"<answer 2>\", tell William.",
         ]
     return []
+
+
+def watcher_brief(session, root):
+    """The hopper watcher's whole start-up brief (P81): short on purpose, no principles, logs or journals."""
+    session = session or "<your session>"
+    return [
+        f"You are the hopper watcher (session {session}): you show William the hopper and act only on his word (P81).",
+        f"Run these in {root}, outside the sandbox. This brief is all you need: read no other start-up material.",
+        "When William asks, run the command and copy what it prints into your reply (he can't see tool output):",
+        '  "show me the hopper":           python3 tools/SHOW_THE_HOPPER.py',
+        '  "what\'s running / who\'s waiting": python3 tools/CHECK_THE_JOB_BOARD.py',
+        '  "what did the integrator do":   python3 tools/SHOW_THE_DIGEST.py   (never with --clear)',
+        '  "how much usage is left":       python3 tools/job.py quota',
+        f'  "stop the hopper":              python3 tools/STOP_THE_HOPPER.py {session} "William asked"',
+        '  "start the hopper":             first python3 tools/CHECK_THE_JOB_BOARD.py. If it says "hopper stopped by',
+        "    ...\" with a reason, tell William who stopped it and why, and start it only if he then says so again.",
+        "    Then: python3 tools/RUN_THE_HOPPER.py --window",
+        "Limits: never take the integrator lock, merge, answer workers, edit files or launch workers yourself.",
+        "Anything else goes to the integrator: tell William that.",
+    ]
 
 
 def collect_live_jobs(root):
@@ -965,6 +987,10 @@ def main(argv):
     if not root:
         print("startup.py: not inside a git checkout")
         return 1
+    if role == "watcher":
+        import job
+        print("\n".join(watcher_brief(hopper_session, job.main_root(root))))
+        return 0
     org, main_repo = comitatus_root(root)
     if role in ROLES:
         for line in who_lines(role, org) + principles_lines(org, main_repo):

@@ -10,11 +10,12 @@ Named scripts for every action a person or worker runs directly. Each script is 
 - `RETURN_JOB.py` — return a job to the board with review notes (`job.py return`).
 - `CHECK_THE_JOB_BOARD.py` — show the live job queue status (`job.py status`).
 - `WAIT_FOR_THE_NEXT_JOB.py` — wait for the next worker or queue event (`job.py watch --next`).
-- `RUN_THE_HOPPER.py` — run the hopper: launch one worker at a time (`--window` opens a Terminal running `--forever`, `job.py hopper`); a `--forever` hopper keeps the Mac awake with `caffeinate -i` while any work is left and lets it sleep when none is.
-- `hopper_settings.toml` — the hopper's settings for William to edit (quota floors, who takes each kind of job, each agent's model;
+- `RUN_THE_HOPPER.py` — run the hopper: launch one worker at a time (`--window` opens a Terminal running `--forever`, `job.py hopper`); draws the animated workshop in a Terminal (plain picture when redirected); a `--forever` hopper also launches a hopper watcher unless one is running (a small Claude session that shows you the hopper and stops or starts it on your word, P81) and keeps the Mac awake with `caffeinate -i` while any work is left and lets it sleep when none is.
+- `hopper_settings.toml` — the hopper's settings for William to edit (5-hour and weekly quota floors, who takes each kind of job, each agent's model;
   read every poll, P78); `python3 tools/hopper_settings.py` checks an edit and prints what's in use.
-- `STOP_THE_HOPPER.py` — the integrator's kill switch: `<session>` stops the running hopper at its next poll; only the lock holder may (`job.py hopper-stop`).
-- `SHOW_THE_HOPPER.py` — draw the queue as a three-part ASCII picture (`--watch` redraws when the queue changes).
+- `STOP_THE_HOPPER.py` — the integrator's kill switch: `<session> ["<reason>"]` stops the running hopper at its next poll; only the lock holder or the live watcher may, and the reason shows on the board until a hopper starts again (`job.py hopper-stop`).
+- `job.py quota` — each agent's 5-hour and weekly quota left, and whether the hopper gives it jobs (P83).
+- `SHOW_THE_HOPPER.py` — draw the responsive Hopper workshop (`--watch` animates in a Terminal, `--plain` draws the original three-part ASCII picture).
 - `WAIT_FOR_THE_HOPPER.py` — wait for the next hopper wake condition without launching (`job.py hopper-wait`).
 - `REBUILD_THE_JOB_BOARD.py` — rebuild `BOARD.md`'s job table (`job.py board`).
 - `MERGE_JOB.py` — review, gate, and merge a job branch into `main` (`integrate.py`).
