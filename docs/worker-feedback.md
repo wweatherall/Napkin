@@ -63,3 +63,7 @@
 ### 2026-11-28 14:23 — H218 (codex, 01a223cc-8300-7022-9756-6dcd6d954567, first submit)
 - **How was working on this job in our code base?** The committed worker matrix was enough to derive and independently verify the report and tree. The normal claim crashed on archived jobs whose queue state still said done, so I verified their branches were in main and used an in-memory workaround for the claim.
 - **Any improvements you can think of?** Use an empty Touches mapping for archived completed jobs and test claiming with a done queue entry whose handoff has moved to the archive. Check timeout-only kills before using this sample to narrow a test lane.
+
+### 2026-11-28 15:23 — H221 (claude, 3206fe1f-c63c-4e1e-9a1f-c543dbb01d35, first submit)
+- **How was working on this job in our code base?** The brief was clear and complete; naming what can fail was the most useful part. The one snag: the first gate run failed two test_log checks only because main and comitatus had gained P84 since the branch was cut.
+- **Any improvements you can think of?** Have the gate (or test_log) say 'merge main' when the log check fails only because comitatus has rulings newer than the branch's index.

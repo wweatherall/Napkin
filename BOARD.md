@@ -75,9 +75,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H212 | Codex | Claimed: branch codex/h212-components-the-sketchup-way | Components and arrays the SketchUp way: one click takes the group, inside every copy is linked, the original is marked (I82) | [H212](docs/handoff/H212-components-the-sketchup-way.md) |  |
-| H219 | Codex | In progress (codex since 14:23) | Mutation testing for the viewport's GDScript (T171 step 3) | [H219](docs/handoff/H219-mutation-gdscript.md) |  |
-| H221 | Codex | In progress (claude since 15:06) | The hopper watcher: a Haiku session William can ask "show me the hopper" and "how much usage is left" (P81) | [H221](docs/handoff/H221-hopper-watcher.md) |  |
-| H223 | either | Queued | Send a job to a chosen agent and model, past the routes and the quota floor (P84) | [H223](docs/handoff/H223-send-a-job.md) | H221 |
+| H219 | Codex | **Stale** (codex, no beat since 15:23) | Mutation testing for the viewport's GDScript (T171 step 3) | [H219](docs/handoff/H219-mutation-gdscript.md) |  |
+| H223 | either | **Ready** | Send a job to a chosen agent and model, past the routes and the quota floor (P84) | [H223](docs/handoff/H223-send-a-job.md) |  |
 | H222 | either | Queued | Tools that say only what's needed: job.py's help from its commands, quiet numbering, feedback counted by the hopper (P82) | [H222](docs/handoff/H222-help-noise-feedback.md) | H223 |
 
 <!-- end of job table -->

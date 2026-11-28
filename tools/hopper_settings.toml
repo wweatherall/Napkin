@@ -44,3 +44,5 @@ gemini = "gemini-4-hydrogen-medium"   # or "gemini-4-neon-medium"
 codex = "gpt-6.2-sol"                 # others: "gpt-6.2-astra", "gpt-6.1-terra"
 claude = "sonnet"                     # or "opus", "haiku"
 integrator = "opus"
+watcher = "haiku"                     # the hopper watcher (P81): it shows you the hopper when you ask
+watcher_effort = "low"                # "low", "medium", "high", "xhigh" or "max"

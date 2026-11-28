@@ -177,5 +177,27 @@ check("close_terminal targets only the recorded window id",
       c_rc == 0 and "window id 98765" in c_script and "close window id 98765" in c_script, (c_rc, c_script))
 check("close_terminal refuses None", launch.close_terminal(None) == 1)
 
+# H221 (P81): the hopper watcher
+wc = launch.watcher_command(root, "/x/w.txt", "hopper-watcher-1128-1530")
+check("the watcher runs Claude haiku at low effort with --remote-control, in the Napkin checkout, with no bypass flag",
+      wc == "cd /x/comitatus/08_Code_Bases/Napkin && claude --model haiku --effort low --add-dir "
+      "/x/comitatus/08_Code_Bases/.worktrees/Napkin --remote-control hopper-watcher-1128-1530 \"$(cat /x/w.txt)\"", wc)
+with tempfile.TemporaryDirectory() as _wtmp:
+    _set = os.path.join(_wtmp, "s.toml")
+    open(_set, "w").write('[models]\nwatcher = "sonnet"\nwatcher_effort = "medium"\n')
+    with patch.dict(os.environ, {"HOPPER_SETTINGS": _set}):
+        wc2 = launch.watcher_command(root, "/x/w.txt", "w")
+check("the watcher takes its model and effort from the hopper settings", "claude --model sonnet --effort medium " in wc2, wc2)
+w_out = []
+w_made = os.path.join(launch.main_root(), "scratch", "launch", "hopper-watcher-0102-0304.txt")
+w_rc, w_win = launch.launch_watcher(now=datetime.datetime(2026, 1, 2, 3, 4), dry_run=True, out=w_out.append)
+w_text = open(w_made).read() if os.path.exists(w_made) else ""
+check("a watcher is named hopper-watcher-<MMDD-HHMM> and its first message is the watcher brief with that name",
+      w_rc == 0 and w_win == {"name": "hopper-watcher-0102-0304"} and "--remote-control hopper-watcher-0102-0304" in w_out[0]
+      and 'STOP_THE_HOPPER.py hopper-watcher-0102-0304 "William asked"' in w_text and "Principles:" not in w_text,
+      (w_rc, w_win, w_out, w_text))
+if os.path.exists(w_made):
+    os.remove(w_made)
+
 print(f"LAUNCH TESTS: {passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)
