@@ -2103,7 +2103,12 @@ def hopper(cwd, dry_run=False, launcher=None, out=print, now=None, sleep=time.sl
                     if stale(j, act, t0):
                         seen.add(("stale", k, act))
         import hopper_picture
-        tty_draw = forever and out is print and sys.stdout.isatty()
+        tty_draw = (forever and out is print and sys.stdout.isatty()
+                    and os.environ.get("TERM") != "dumb")
+        workshop = None
+        if tty_draw:
+            import hopper_workshop
+            workshop = hopper_workshop.WorkshopDisplay(sleep=sleep)
         log_lines = []
         last_pic = None
 
@@ -2142,20 +2147,30 @@ def hopper(cwd, dry_run=False, launcher=None, out=print, now=None, sleep=time.sl
                     seen = {k for k in seen if k[0] != "paused"}
             if awake is not None:
                 awake.follow(hopper_has_work(root, now=t), now=t)
-            if forever:
-                pic = hopper_picture.render_root(root, now=t)
-                if pic != last_pic or action in ("launched", "exit"):
-                    if tty_draw:
+            if tty_draw:
+                try:
+                    # Render from a single snapshot while waiting for the next dispatch poll.
+                    workshop.draw_for(hopper_workshop.load_snapshot(root), poll, now=t, logs=log_lines)
+                except Exception as exc:
+                    emit(f"{hhmm(t)} workshop draw error ({type(exc).__name__}: {exc}); falling back to plain picture")
+                    pic = hopper_picture.render_root(root, now=t)
+                    if pic != last_pic or action in ("launched", "exit"):
                         sys.stdout.write("\033[H\033[J")
                         sys.stdout.flush()
                         out(pic)
                         for line in log_lines:
                             out(line)
-                    elif pic != last_pic:
+                        sys.stdout.flush()
+                        last_pic = pic
+                    sleep(poll)
+            else:
+                if forever:
+                    pic = hopper_picture.render_root(root, now=t)
+                    if pic != last_pic:
                         out(pic)
-                    sys.stdout.flush()
-                    last_pic = pic
-            sleep(poll)
+                        sys.stdout.flush()
+                        last_pic = pic
+                sleep(poll)
     finally:
         if awake is not None:
             awake.stop(why="the hopper stopped")

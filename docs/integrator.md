@@ -33,7 +33,7 @@ Architecture: lines, the response) and CLAUDE.md (commit trailers); this page sa
 - `python3 tools/CHECK_THE_JOB_BOARD.py` shows the queue; `python3 tools/REBUILD_THE_JOB_BOARD.py` rebuilds the board's job table (the
   commit hook does it on main).
 - **The hopper** (`Pace: one at a time` in `BOARD.md` under `Order:`): start the hopper once in its own Terminal
-  window with `python3 tools/RUN_THE_HOPPER.py --window` (outside the sandbox; it runs `--forever` and survives a
+  window with `python3 tools/RUN_THE_HOPPER.py --window` (outside the sandbox; it runs `--forever` in the animated workshop view and survives a
   context clear, and a pid file in `.git/` refuses a second `--forever` hopper). After each start-up or clear, run
   `python3 tools/WAIT_FOR_THE_HOPPER.py` in the background: it launches nothing and wakes you when all work is paused
   (nothing `in progress`, no launch pending, and nothing takeable, with at least one job submitted or waiting on a
