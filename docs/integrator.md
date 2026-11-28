@@ -41,7 +41,7 @@ Architecture: lines, the response) and CLAUDE.md (commit trailers); this page sa
   commit hook does it on main).
 - **The hopper** (routes by quota, P78; `Pace: one at a time` in `BOARD.md` under `Order:`): start and watch the hopper with one background command, `python3 02_Habits/WHEN_YOU_START_THE_HOPPER_WAIT_FOR_IT.py`
   (outside the sandbox): it opens the hopper's Terminal window if none is running (`RUN_THE_HOPPER.py --window`, which runs
-  `--forever`, survives a context clear, and a pid file in `.git/` refuses a second one), then waits as
+  `--forever` in the animated workshop view, survives a context clear, and a pid file in `.git/` refuses a second one), then waits as
   `WAIT_FOR_THE_HOPPER.py` does; run it again after each wake and after each start-up or clear. Never start the hopper
   without the wait: a pause with no waiter launches a new integrator (P74), which on 2026-11-28 started a second
   integrator beside a live one. The wait launches nothing and wakes you when all work is paused
