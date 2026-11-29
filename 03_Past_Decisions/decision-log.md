@@ -70,6 +70,7 @@ Each states one idea; its file is `03_Past_Decisions/rulings/<ID>.md` (`python3 
 | G11 | Nothing rests on memory: every decision is logged, every behaviour has a named test, an... | Active |
 | G12 | Work splits by files, and one integrator merges, numbers and keeps the records. | Active |
 | G13 | Show what an edit will change before it does. | Active |
+| G14 | The FreeCAD file reads like a person made it: human-readable, editable there, and built... | Active |
 
 ## Decisions
 
