@@ -133,6 +133,18 @@ def state(root):
     return job.read_state(job.state_path(root))
 
 
+def attempt_path(cwd):
+    return os.path.join(job.common_dir(cwd), job.ATTEMPTS_FILE)
+
+
+def attempt_rows(cwd):
+    path = attempt_path(cwd)
+    if not os.path.isfile(path):
+        return []
+    with open(path, encoding="utf-8") as log:
+        return [json.loads(line) for line in log]
+
+
 base, root = repo()
 sh(root, "git", "branch", "claude/h006-claimed-job")        # a job claimed the old way, by making its branch
 
@@ -779,6 +791,7 @@ sh(root, "git", "worktree", "move", state(root)["jobs"]["H003"]["worktree"], old
 old_wt3 = os.path.realpath(old_wt3)
 with job.locked(job.state_path(root)) as st:
     st["jobs"]["H003"]["worktree"] = old_wt3
+    st["jobs"]["H003"].pop("attempt")  # this is a legacy claim
 open(os.path.join(old_wt3, "wip.txt"), "w").write("uncommitted wip\n")
 open(os.path.join(old_wt3, "wip2.txt"), "w").write("second file\n")
 run(job.return_job, root, "H003", "needs another pair of eyes", now=now0 + 10)
@@ -837,6 +850,11 @@ check("reassign of an in-progress job with recent beat warns to stop the worker 
       and state(root)["jobs"]["H003"]["agent"] == "claude"
       and state(root)["jobs"]["H003"]["notes"].startswith("take over\n\nEarlier notes: ")
       and "H003" not in state(root)["sessions"].get("gem-1", []), out_inprog)
+
+attempts_h003 = [row for row in attempt_rows(root) if row["job"] == "H003"]
+check("reassign records the outgoing worker and preserves the start of its actual claim",
+      attempts_h003 == [dict(job="H003", attempt=1, agent="gemini", session="gem-1", transcript_id=None,
+                             started=now0 + 40, ended=now0 + 40 + 5 * 60, reason="reassigned")], attempts_h003)
 
 # 3. Reassign of a job whose session was never counted (fallback session name): no error.
 r_fb, _ = run(job.take, root, "claude", "claude", now=now0 + 400)
@@ -1778,7 +1796,7 @@ check("a --forever hopper that sees the stop exits 0 before launching anything, 
 json.dump({"holder": "int-A"}, open(_integrator.lock_path(h196_root), "w"))
 with job.locked(job.state_path(h196_root)) as _st:
     _st["jobs"]["H777"] = {"state": "in progress", "agent": "codex", "session": "s1", "branch": "codex/h777-x",
-                           "worktree": "/wt/h777", "taken": 1, "beat": 1,
+                           "worktree": "/wt/h777", "taken": 1, "beat": 1, "attempt": 1,
                            "windows": [{"id": 41, "tty": "/dev/ttys041"}]}
     _st["jobs"]["H778"] = {"state": "merged", "agent": "codex"}
 rl_calls, rl_closed, rl_out = [], [], []
@@ -1796,6 +1814,8 @@ check("relaunch closes only that job's windows, resumes its session with full=Tr
       rc == 0 and rl_closed == [{"H777"}] and rl_calls and rl_calls[0][1].get("full") is True
       and rl_calls[0][0][2] == "codex resume abc" and _j["relaunched"] == [8000] and {"id": 42} in _j["windows"],
       (rc, rl_closed, rl_calls, _j))
+check("relaunch keeps the attempt number and start without adding a closed attempt",
+      _j["attempt"] == 1 and _j["taken"] == 1 and not attempt_rows(h196_root), _j)
 check("relaunch writes a digest line for William",
       "H777 (codex) stalled; relaunched" in open(job.digest_path(h196_root)).read())
 import launch as _launch
@@ -2212,13 +2232,38 @@ check("done refuses without --feedback and --improvements and asks first-submit 
       not r_no_fb and "How was working on this job in our code base?" in out_no_fb
       and "Any improvements you can think of?" in out_no_fb, out_no_fb)
 
-r_fb, out_fb = run(job.done, wt20, now=1020, feedback="Smooth and fast.", improvements="Add a shortcut.")
+check("take and refused done leave the attempt open", not attempt_rows(wt20))
+with patch("reading_cost.attempt_transcript_id", return_value="worker-transcript"):
+    r_fb, out_fb = run(job.done, wt20, now=1020, feedback="Smooth and fast.", improvements="Add a shortcut.")
+first_attempt = dict(job="H020", attempt=1, agent="gemini", session="s-h207", transcript_id="worker-transcript",
+                     started=1000, ended=1020, reason="done")
+check("done appends the original claim's identity and times beside the shared queue",
+      attempt_rows(h207_root) == attempt_rows(wt20) == [first_attempt], attempt_rows(wt20))
+with open(attempt_path(wt20), "rb") as attempt_log:
+    first_attempt_bytes = attempt_log.read()
 fb_file = os.path.join(wt20, "docs", "worker-feedback.md")
 fb_text = open(fb_file).read() if os.path.isfile(fb_file) else ""
 check("done writes dated first-submit entry to docs/worker-feedback.md and commits it",
       r_fb and "H020 (gemini, s-h207, first submit)" in fb_text
       and "Smooth and fast." in fb_text and "Add a shortcut." in fb_text
       and not sh(wt20, "git", "status", "--porcelain").stdout.strip(), (out_fb, fb_text))
+
+# A worker can update a submission before review or resume it directly after return.
+for status, submitted_at in (("done", 1022), ("returned", 1026)):
+    if status == "returned":
+        run(job.return_job, h207_root, "H020", "fix directly in the resumed session", now=1024)
+    with open(h20_path, "a", encoding="utf-8") as brief:
+        brief.write(f"\nFollow-up after {status}.\n")
+    commit(wt20, f"follow-up after {status}")
+    amended = sh(wt20, "git", "rev-parse", "HEAD").stdout.strip()
+    repeat, repeat_out = run(job.done, wt20, now=submitted_at, feedback="Follow-up.", improvements="None.")
+    submitted = state(h207_root)["jobs"]["H020"]
+    with open(attempt_path(wt20), "rb") as attempt_log:
+        check(f"submitting a follow-up commit from {status} preserves the closed attempt",
+              repeat and "ready for review: H020" in repeat_out and submitted["state"] == "done"
+              and submitted["commit"] == sh(wt20, "git", "rev-parse", "HEAD").stdout.strip()
+              and sh(wt20, "git", "merge-base", "--is-ancestor", amended, submitted["commit"]).returncode == 0
+              and attempt_log.read() == first_attempt_bytes, repeat_out)
 
 # 2. Resubmit asks the review-round question and appends a resubmit entry
 run(job.return_job, h207_root, "H020", "fix edge case", now=1030)
@@ -2227,7 +2272,17 @@ r_no_rfb, out_no_rfb = run(job.done, wt20, now=1050)
 check("resubmit refuses without feedback and asks the review-round question",
       not r_no_rfb and "How was the review round: were the return notes clear, and what would have avoided the return?" in out_no_rfb,
       out_no_rfb)
-r_rfb, out_rfb = run(job.done, wt20, now=1060, feedback="Clear notes, missed a branch.", improvements="Run gate earlier.")
+with patch("reading_cost.attempt_transcript_id", side_effect=OSError("transcript read failed")):
+    r_rfb, out_rfb = run(job.done, wt20, now=1060, feedback="Clear notes, missed a branch.",
+                         improvements="Run gate earlier.")
+second_attempt = dict(first_attempt, attempt=2, session="s-h207-2", transcript_id=None, started=1040, ended=1060)
+with open(attempt_path(wt20), "rb") as attempt_log:
+    check("return and resubmit append a separate attempt without rewriting the original",
+          attempt_log.read().startswith(first_attempt_bytes) and attempt_rows(wt20) == [first_attempt, second_attempt],
+          attempt_rows(wt20))
+check("a transcript lookup error is reported once and submission succeeds with a null ID",
+      r_rfb and out_rfb.count("transcript lookup failed") == 1, out_rfb)
+
 fb_text2 = open(fb_file).read()
 check("resubmit appends resubmit entry while keeping first-submit entry",
       r_rfb and "first submit" in fb_text2 and "H020 (gemini, s-h207-2, resubmit)" in fb_text2
@@ -2348,7 +2403,7 @@ sh(h207_root, "git", "merge", "--no-ff", "-q", state(h207_root)["jobs"]["H020"][
 fb_read_out = []
 job.feedback_read(h207_root, out=fb_read_out.append)
 check("feedback_read marks all entries read in state",
-      len(state(h207_root).get("feedback_read", [])) == 2 and "marked 2 feedback entries read" in fb_read_out[0],
+      len(state(h207_root).get("feedback_read", [])) == 3 and "marked 3 feedback entries read" in fb_read_out[0],
       (fb_read_out, state(h207_root).get("feedback_read")))
 
 job.QUICKTEST = _saved_qt
@@ -2819,6 +2874,25 @@ check("direct quicktest.sh pass is reused by done and fixture run leaves live qu
       and job.read_state(job.state_path(live_repo)) == live_state_before,
       (qt_pass.returncode, ok_done_t, out_done_t))
 shutil.rmtree(h225_t_base, ignore_errors=True)
+
+
+# H227: a legacy claim and an unavailable attempt log never stop the queue.
+attempt_base, attempt_root = repo()
+legacy_jid, _ = run(job.take, attempt_root, "codex", "legacy-session", now=1000)
+with job.locked(job.state_path(attempt_root)) as st:
+    st["jobs"][legacy_jid].pop("attempt")
+legacy_ok, legacy_out = run(job.reassign_job, attempt_root, legacy_jid, "gemini", now=1010)
+check("reassign of a pre-H227 claim leaves no attempt record or diagnostic",
+      legacy_ok and not attempt_rows(attempt_root) and "attempt" not in legacy_out, legacy_out)
+
+new_jid, _ = run(job.take, attempt_root, "gemini", "new-session", now=1020)
+os.mkdir(attempt_path(attempt_root))
+with patch("reading_cost.attempt_transcript_id", return_value="worker-id"):
+    unavailable_ok, unavailable_out = run(job.reassign_job, attempt_root, new_jid, "codex", now=1030)
+check("an unwritable attempt log is reported once and reassignment still succeeds",
+      unavailable_ok and state(attempt_root)["jobs"][new_jid]["agent"] == "codex"
+      and unavailable_out.count("could not write attempt record") == 1, unavailable_out)
+shutil.rmtree(attempt_base, ignore_errors=True)
 
 print(f"JOB TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 sys.exit(0 if all(RESULTS) else 1)

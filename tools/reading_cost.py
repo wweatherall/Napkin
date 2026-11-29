@@ -38,7 +38,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = "tests/reading_cost.json"
 CATEGORIES = ("code", "tests", "docs", "other")
 KINDS = ("worker op", "viewport tool", "tools/process", "docs only", "mixed", "unknown")
-CLAIM = re.compile(r"(?m)^took (H\d+) \((?:new|resumed[^)]*)\): branch (\w+)/[^,]+, worktree (\S+)")
+CLAIM = re.compile(r"(?m)^took (H\d+) \((?:new|resumed[^)]*)\): branch (\w+)/[^,]+, worktree ([^\r\n]+)")
 CLAIM_CMD = re.compile(r"(?:^|[\s/])(?:GET_A_JOB\.py\b|job\.py\s+take\b)")
 WORKTREE = re.compile(r"(?:^|/)(?:\.worktrees/(?:Napkin|ShopSketch|fretchup)/|"
                       r"(?:fretchup|shopsketch|napkin)-jobs/|fretchup-)"
@@ -110,12 +110,14 @@ class Call:
     result_lines: int = None
     numbered_matches: int = 0
     failed: bool = False
+    finished: float = None
 
     @property
     def action(self):
         return TOOL_ACTION.get(self.name.lower().split(".")[-1], "other")
 
-    def result(self, content, failed=False):
+    def result(self, content, failed=False, when=None):
+        self.finished = when
         output = output_text(content)
         command = cmd_arg(self.args)
         status = re.search(r"(?im)^(?:Process exited with code|Command exited with code) (\d+)", output)
@@ -192,7 +194,7 @@ def read_claude(rows, sid):
                 if key:
                     calls[key] = call
             elif block.get("type") == "tool_result" and block.get("tool_use_id") in calls:
-                calls[block["tool_use_id"]].result(block.get("content"), block.get("is_error", False))
+                calls[block["tool_use_id"]].result(block.get("content"), block.get("is_error", False), when)
     return Transcript("claude", sid, events)
 
 
@@ -208,7 +210,7 @@ def read_gemini(rows, sid):
                 pending.append(call)
                 events.append(call)
         elif kind == "GENERIC" and pending:
-            pending.popleft().result(row.get("content"), row.get("status") in ("ERROR", "FAILED"))
+            pending.popleft().result(row.get("content"), row.get("status") in ("ERROR", "FAILED"), when)
         elif kind == "USER_INPUT":
             pending.clear()
     return Transcript("gemini", sid, events)
@@ -262,7 +264,7 @@ def read_codex(rows, sid):
         elif kind == "response_item" and event in ("function_call_output", "custom_tool_call_output"):
             call = legacy.get(payload.get("call_id"))
             if call:
-                call.result(payload.get("output"))
+                call.result(payload.get("output"), when=when)
         elif event == "item_completed":
             item = payload.get("item") or {}
             name = item.get("type")
@@ -271,7 +273,7 @@ def read_codex(rows, sid):
             if name == "CommandExecution":
                 where = item.get("cwd") or cwd
                 call = Call(name, {"cmd": codex_command(item.get("command"))}, where, started)
-                call.result(item.get("aggregated_output"), item.get("exit_code") not in (None, 0, "0"))
+                call.result(item.get("aggregated_output"), item.get("exit_code") not in (None, 0, "0"), when)
                 modern.append(call)
             elif name == "FileChange":
                 modern.append(Call(name, cwd=cwd, when=started, failed=item.get("status") == "failed"))
@@ -292,6 +294,57 @@ def parse(path, agent):
     path = Path(path)
     sid = path.parent.parent.parent.name if agent == "gemini" else path.stem
     return PARSERS[agent](json_rows(path), sid)
+
+
+def transcript_paths(agent, *, agy_brain=None):
+    home = Path.home()
+    if agent == "codex":
+        directory = os.environ.get("CODEX_SESSIONS_DIR", home / ".codex" / "sessions")
+        return sorted(Path(directory).expanduser().rglob("rollout-*.jsonl")) if directory else []
+    if agent == "claude":
+        return sorted((home / ".claude" / "projects").glob("*/*.jsonl"))
+    if agy_brain is None:
+        agy_brain = os.environ.get("AGY_BRAIN_DIR", home / ".gemini" / "antigravity-cli" / "brain")
+    return sorted(Path(agy_brain).expanduser().glob("*/.system_generated/logs/transcript.jsonl")) if agy_brain else []
+
+
+def attempt_transcript_id(agent, session, job, worktree, started):
+    """Require a successful claim for this exact queue transition and worktree."""
+    if agent not in PARSERS or not worktree:
+        return None
+    worktree = Path(worktree).resolve()
+    # Gateway timestamps in Gemini's transcript are whole seconds. The result
+    # can be nearly two seconds earlier than the queue's local start time.
+    grace = 3 if agent == "gemini" else 0
+    matches = set()
+    claim_marker = f"took {job} (".encode()
+    for path in transcript_paths(agent):
+        try:
+            if path.stat().st_mtime < started - grace:
+                continue
+            with path.open("rb") as source:
+                if not any(claim_marker in line for line in source):
+                    continue
+        except OSError:
+            continue
+        transcript = parse(path, agent)
+        for _, call in transcript.claims:
+            jid, _, claimed_tree = call.match
+            if (jid == job and not call.failed and call.when is not None and call.finished is not None
+                    and call.when <= started <= call.finished + grace
+                    and Path(decode_path(claimed_tree)).resolve() == worktree):
+                matches.add(transcript.session)
+    if agent == "gemini" and len(matches) != 1:
+        return None
+    if session in matches:
+        return session
+    if len(matches) == 1 and not real_session_id(session):
+        return matches.pop()
+    return None
+
+
+def real_session_id(session):
+    return bool(session and re.fullmatch(r"[0-9a-fA-F-]{36}", session))
 
 
 def decode_path(value):
@@ -573,6 +626,11 @@ def spans(transcript, job, record):
             if event.when is None or (not begin or event.when >= begin) and (not end or event.when <= end)]
 
 
+def attempt_span(transcript, attempt):
+    start, end = attempt["started"], attempt["ended"]
+    return [event for event in transcript.events if event.when is not None and start <= event.when < end]
+
+
 def git(root, *args, binary=False):
     result = subprocess.run(("git", *args), cwd=root, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                             text=not binary, encoding=None if binary else "utf-8",
@@ -747,22 +805,15 @@ def load_usage(repository):
 
 
 class Sessions:
-    def __init__(self, usage):
+    def __init__(self, usage, *, search_claims=True):
         self.usage = usage
         self.by_id = {}
         self.by_claim = defaultdict(list)
         self.parsed = {}
-        home = Path.home()
-        codex_dir = Path(os.environ.get("CODEX_SESSIONS_DIR", home / ".codex" / "sessions")).expanduser()
-        brain = usage.DEFAULT_AGY_BRAIN
-        paths = {
-            "codex": sorted(codex_dir.rglob("rollout-*.jsonl")),
-            "claude": sorted((home / ".claude" / "projects").glob("*/*.jsonl")),
-            "gemini": sorted(Path(path) for _, _, path in usage.list_agy_transcripts(brain)) if brain else [],
-        }
         # Explicit successful take output recovers archived jobs pruned from
         # the queue and ledger. The session's real ID still comes from the log.
-        for agent, items in paths.items():
+        for agent in PARSERS:
+            items = transcript_paths(agent, agy_brain=usage.DEFAULT_AGY_BRAIN)
             for path in items:
                 streamed = json_rows(path)
                 if agent == "codex":
@@ -776,6 +827,8 @@ class Sessions:
                     sid = path.parent.parent.parent.name
                 if sid:
                     self.by_id[agent, sid] = path
+                if not search_claims:
+                    continue
                 try:
                     with path.open("rb") as source:
                         has_claim = any(b"took H" in line for line in source)
@@ -793,6 +846,15 @@ class Sessions:
         if key not in self.parsed:
             self.parsed[key] = parse(path, agent)
         return self.parsed[key]
+
+    def find_attempts(self, attempts):
+        for attempt in attempts:
+            agent, sid = attempt.get("agent"), attempt.get("transcript_id")
+            path = self.by_id.get((agent, sid))
+            if path:
+                transcript = self.get(agent, path)
+                if transcript.session == sid:
+                    yield transcript, attempt, "attempt record"
 
     def find(self, jid, records, queue_ids):
         candidates = {}
@@ -851,6 +913,8 @@ def worker_evidence(transcript, job):
 
 
 def collect(repository, wanted=None):
+    from job import ATTEMPTS_FILE
+
     usage = load_usage(repository)
     archive = usage.load_archive_index(repository.root)
     queue = usage.load_json(usage.jobs_state_path(repository.root), {}) or {}
@@ -865,10 +929,16 @@ def collect(repository, wanted=None):
     for sid, jobs in queue.get("sessions", {}).items():
         for jid in jobs:
             queue_ids[jid].append(sid)
+    attempts = defaultdict(dict)
+    for row in json_rows(repository.common / ATTEMPTS_FILE):
+        jid, number = row.get("job"), row.get("attempt")
+        start, end = row.get("started"), row.get("ended")
+        if jid and isinstance(number, int) and isinstance(start, (int, float)) and isinstance(end, (int, float)):
+            attempts[jid].setdefault(number, row)
     jobs = archive if wanted is None else {wanted: archive.get(wanted, "")}
-    if wanted and wanted not in archive and wanted not in latest and wanted not in queue.get("jobs", {}):
+    if wanted and wanted not in archive and wanted not in latest and wanted not in queue.get("jobs", {}) and wanted not in attempts:
         raise ValueError(f"No archived or queued job {wanted}")
-    index = Sessions(usage)
+    index = Sessions(usage, search_claims=any(jid not in attempts for jid in jobs))
     rows = []
     for jid, brief in sorted(jobs.items()):
         current = queue.get("jobs", {}).get(jid, {})
@@ -879,21 +949,33 @@ def collect(repository, wanted=None):
                    kind=classify_job(files), files_changed=files,
                    changed_file_count=len(files) if files is not None else None,
                    lines_changed=sum(n or 0 for n in files.values()) if files is not None else None)
-        sources = index.find(jid, records[jid] + [current | {"job": jid}], queue_ids[jid])
+        recorded = [row for _, row in sorted(attempts[jid].items())]
+        if recorded:
+            sources = index.find_attempts(recorded)
+        else:
+            sources = index.find(jid, records[jid] + [current | {"job": jid}], queue_ids[jid])
         source_rows, events = [], []
         for transcript, attempt, match in sources:
-            portion = spans(transcript, jid, attempt)
+            portion = attempt_span(transcript, attempt) if recorded else spans(transcript, jid, attempt)
             if not portion:
                 continue
             events.append(portion)
-            source_rows.append(dict(agent=transcript.agent, session=transcript.session, matched_by=match,
-                                    claims=len(transcript.claims),
-                                    split_at_claim=len({call.match[0] for _, call in transcript.claims}) > 1))
+            source = dict(agent=transcript.agent, session=transcript.session, matched_by=match,
+                          claims=len(transcript.claims),
+                          split_at_claim=not recorded and len({call.match[0] for _, call in transcript.claims}) > 1)
+            if recorded:
+                source.update(attempt=attempt["attempt"], started=attempt["started"], ended=attempt["ended"])
+            source_rows.append(source)
         row["sessions"] = source_rows
         represented = {s["session"] for s in source_rows}
-        expected = set(queue_ids[jid]) | {r["session"] for r in [current, *records[jid]] if r.get("session")}
+        if recorded:
+            expected = {r["transcript_id"] for r in recorded if r.get("transcript_id")}
+            measured_attempts = {s["attempt"] for s in source_rows}
+            row["unmatched_recorded_attempts"] = sorted(r["attempt"] for r in recorded if r["attempt"] not in measured_attempts)
+        else:
+            expected = set(queue_ids[jid]) | {r["session"] for r in [current, *records[jid]] if r.get("session")}
         # Older queue strings were worker launch labels; report actual session IDs.
-        real_ids = {sid for sid in expected if re.fullmatch(r"[0-9a-fA-F-]{36}", sid)}
+        real_ids = expected if recorded else {sid for sid in expected if real_session_id(sid)}
         row["unmatched_recorded_sessions"] = sorted(real_ids - represented)
         if source_rows:
             row.update(measure(events, repository, rev, record.get("worktree") or str(repository.main)))
@@ -901,7 +983,7 @@ def collect(repository, wanted=None):
             if row["models"]:
                 row["model"] = " + ".join(row["models"])
         else:
-            row["missing_transcript"] = ("recorded session or transcript unavailable" if expected or record
+            row["missing_transcript"] = ("recorded session or transcript unavailable" if expected or record or recorded
                                          else "no ledger entry, queue session or transcript claim")
         rows.append(row)
     return {"jobs": rows}
@@ -936,13 +1018,13 @@ def report(data):
                 values.append(stats)
                 marker = ("+" if len(row["sessions"]) > 1 else "") + (
                     "*" if any(s["split_at_claim"] for s in row["sessions"]) else "") + (
-                    "?" if row["unmatched_recorded_sessions"] else "")
+                    "?" if row["unmatched_recorded_sessions"] or row.get("unmatched_recorded_attempts") else "")
                 label = f'{row["job"]}{marker} {row["agent"]}'
                 print(f'{date or "unknown":<11} {label:<20} ' + format_stats(stats))
             medians = [median(present) if (present := [v for v in column if v is not None]) else None
                        for column in zip(*values)]
             print(f'{"":11} {"median (" + str(len(values)) + ")":<20} ' + format_stats(medians))
-    print("\n+ multiple sessions, * shared transcript split at claim, ? recorded session unavailable")
+    print("\n+ multiple attempts or sessions, * shared transcript split at claim, ? recorded transcript unavailable")
     print("Highest docs / code (unique lines; both present)")
     print_ratios(measured, lambda r: r["reads"]["docs"]["unique"], lambda r: r["reads"]["code"]["unique"])
     print("Highest code / changed line (unique code lines; changes present)")

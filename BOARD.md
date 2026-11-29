@@ -74,7 +74,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H227 | either | In progress (codex since 19:28) | Record each job attempt: transcript ID, start and end | [H227](docs/handoff/H227-attempt-record.md) |  |
 
 <!-- end of job table -->
 
