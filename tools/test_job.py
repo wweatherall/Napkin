@@ -2241,15 +2241,29 @@ check("done appends the original claim's identity and times beside the shared qu
       attempt_rows(h207_root) == attempt_rows(wt20) == [first_attempt], attempt_rows(wt20))
 with open(attempt_path(wt20), "rb") as attempt_log:
     first_attempt_bytes = attempt_log.read()
-repeat, _ = run(job.done, wt20, now=1021, feedback="Duplicate.", improvements="None.")
-check("retrying a completed submission leaves exactly one line", not repeat and attempt_rows(wt20) == [first_attempt])
-
 fb_file = os.path.join(wt20, "docs", "worker-feedback.md")
 fb_text = open(fb_file).read() if os.path.isfile(fb_file) else ""
 check("done writes dated first-submit entry to docs/worker-feedback.md and commits it",
       r_fb and "H020 (gemini, s-h207, first submit)" in fb_text
       and "Smooth and fast." in fb_text and "Add a shortcut." in fb_text
       and not sh(wt20, "git", "status", "--porcelain").stdout.strip(), (out_fb, fb_text))
+
+# A worker can update a submission before review or resume it directly after return.
+for status, submitted_at in (("done", 1022), ("returned", 1026)):
+    if status == "returned":
+        run(job.return_job, h207_root, "H020", "fix directly in the resumed session", now=1024)
+    with open(h20_path, "a", encoding="utf-8") as brief:
+        brief.write(f"\nFollow-up after {status}.\n")
+    commit(wt20, f"follow-up after {status}")
+    amended = sh(wt20, "git", "rev-parse", "HEAD").stdout.strip()
+    repeat, repeat_out = run(job.done, wt20, now=submitted_at, feedback="Follow-up.", improvements="None.")
+    submitted = state(h207_root)["jobs"]["H020"]
+    with open(attempt_path(wt20), "rb") as attempt_log:
+        check(f"submitting a follow-up commit from {status} preserves the closed attempt",
+              repeat and "ready for review: H020" in repeat_out and submitted["state"] == "done"
+              and submitted["commit"] == sh(wt20, "git", "rev-parse", "HEAD").stdout.strip()
+              and sh(wt20, "git", "merge-base", "--is-ancestor", amended, submitted["commit"]).returncode == 0
+              and attempt_log.read() == first_attempt_bytes, repeat_out)
 
 # 2. Resubmit asks the review-round question and appends a resubmit entry
 run(job.return_job, h207_root, "H020", "fix edge case", now=1030)
@@ -2389,7 +2403,7 @@ sh(h207_root, "git", "merge", "--no-ff", "-q", state(h207_root)["jobs"]["H020"][
 fb_read_out = []
 job.feedback_read(h207_root, out=fb_read_out.append)
 check("feedback_read marks all entries read in state",
-      len(state(h207_root).get("feedback_read", [])) == 2 and "marked 2 feedback entries read" in fb_read_out[0],
+      len(state(h207_root).get("feedback_read", [])) == 3 and "marked 3 feedback entries read" in fb_read_out[0],
       (fb_read_out, state(h207_root).get("feedback_read")))
 
 job.QUICKTEST = _saved_qt

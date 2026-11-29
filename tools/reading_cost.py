@@ -313,11 +313,14 @@ def attempt_transcript_id(agent, session, job, worktree, started):
     if agent not in PARSERS or not worktree:
         return None
     worktree = Path(worktree).resolve()
+    # Gateway timestamps in Gemini's transcript are whole seconds. The result
+    # can be nearly two seconds earlier than the queue's local start time.
+    grace = 3 if agent == "gemini" else 0
     matches = set()
     claim_marker = f"took {job} (".encode()
     for path in transcript_paths(agent):
         try:
-            if path.stat().st_mtime < started:
+            if path.stat().st_mtime < started - grace:
                 continue
             with path.open("rb") as source:
                 if not any(claim_marker in line for line in source):
@@ -328,9 +331,11 @@ def attempt_transcript_id(agent, session, job, worktree, started):
         for _, call in transcript.claims:
             jid, _, claimed_tree = call.match
             if (jid == job and not call.failed and call.when is not None and call.finished is not None
-                    and call.when <= started <= call.finished
+                    and call.when <= started <= call.finished + grace
                     and Path(decode_path(claimed_tree)).resolve() == worktree):
                 matches.add(transcript.session)
+    if agent == "gemini" and len(matches) != 1:
+        return None
     if session in matches:
         return session
     if len(matches) == 1 and not real_session_id(session):

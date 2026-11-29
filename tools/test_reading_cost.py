@@ -4,6 +4,7 @@
 from contextlib import redirect_stdout
 from io import StringIO
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -273,6 +274,38 @@ def test_attempt_lookup_requires_the_successful_claim_for_this_worktree_and_time
             paths.append(ambiguous)
             assert attempt_transcript_id("codex", "worker-label", JOB, worktree, 10) is None
             assert attempt_transcript_id("codex", "real-worker", JOB, worktree, 10) == "real-worker"
+
+
+def test_gemini_claim_matches_rounded_times_but_refuses_ambiguous_sessions():
+    with TemporaryDirectory() as directory:
+        brain = Path(directory)
+        minute = 1795911180  # 2026-11-29T00:13:00Z
+        taken = minute + 28.677
+
+        def conversation(sid, finished, exit_code=0, mtime=None):
+            path = brain / sid / ".system_generated" / "logs" / "transcript.jsonl"
+            path.parent.mkdir(parents=True)
+            response = gemini_turn(2, ("run_command", {"CommandLine": "python3 tools/GET_A_JOB.py --as gemini"}))
+            result = generic(take("gemini", JOB))
+            result["content"] = result["content"].replace("code 0.", f"code {exit_code}.")
+            write_rows(path, [
+                dict(response, created_at=f"2026-11-29T00:13:{finished - 3:02d}Z"),
+                dict(result, created_at=f"2026-11-29T00:13:{finished:02d}Z", status="DONE"),
+            ])
+            mtime = mtime if mtime is not None else minute + finished
+            os.utime(path, (mtime, mtime))
+            return path
+
+        worker = conversation("worker", 27)
+        old = conversation("older-claim", 25, mtime=taken + 1)
+        failed = conversation("failed-claim", 28, exit_code=1, mtime=taken + 1)
+        paths = [old, failed]
+        with patch("reading_cost.transcript_paths", return_value=paths):
+            assert attempt_transcript_id("gemini", "worker", JOB, BRANCH, taken) is None
+            paths.append(worker)
+            assert attempt_transcript_id("gemini", "worker-label", JOB, BRANCH, taken) == "worker"
+            paths.append(conversation("other-worker", 26))
+            assert attempt_transcript_id("gemini", "worker", JOB, BRANCH, taken) is None
 
 
 def test_recorded_attempt_windows_take_precedence_and_legacy_claim_search_still_works():

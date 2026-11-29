@@ -1380,8 +1380,9 @@ def done(cwd, jid=None, now=None, out=print, feedback=None, improvements=None):
     if not j:
         out("no job of yours here")
         return False
-    if j.get("state") not in WORKING:
-        out(f"refused: {k} has no active attempt to submit")
+    initial_state = j.get("state")
+    if initial_state not in ACTIVE:
+        out(f"refused: {k} is {initial_state}")
         return False
     resubmit = bool(j.get("returned"))
     q1 = FEEDBACK_Q1_RESUBMIT if resubmit else FEEDBACK_Q1
@@ -1432,11 +1433,13 @@ def done(cwd, jid=None, now=None, out=print, feedback=None, improvements=None):
         out(f"{k}: resume command lookup failed ({' '.join(str(exc).split())})")
 
     def go(st, k, current):
-        claim = ("attempt", "taken", "agent", "session")
-        if current.get("state") not in WORKING or any(current.get(key) != j.get(key) for key in claim):
-            out(f"refused: {k}'s active attempt changed while submitting")
+        states = WORKING if initial_state in WORKING else (initial_state,)
+        claim = ("attempt", "taken", "agent", "session", "done", "returned")
+        if current.get("state") not in states or any(current.get(key) != j.get(key) for key in claim):
+            out(f"refused: {k}'s queue entry changed while submitting")
             return None
-        record_attempt(queue_path, k, current, now, "done", out)
+        if current.get("state") in WORKING:
+            record_attempt(queue_path, k, current, now, "done", out)
         clear_question(current)
         current.update(state="done", done=now, commit=head, beat=now)
         if resume_cmd:
