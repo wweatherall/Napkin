@@ -91,3 +91,7 @@
 ### 2026-11-28 19:26 — H226 (codex, 01a224e3-43a6-73b0-a11e-3469a8ec7994, first submit)
 - **How was working on this job in our code base?** The exact diagnostic, reproduction, and four-file scope made all three requests straightforward to verify.
 - **Any improvements you can think of?** Specify whether a test diagnostic needs to appear in the aggregate runner output as well as in the individual test log. The feature runner currently forwards only FAIL lines.
+
+### 2026-11-28 19:37 — H227 (codex, 01a224ea-99da-7b80-a214-79975869f66f, first submit)
+- **How was working on this job in our code base?** The brief named the queue transitions and the prior wrong-match case. The existing queue fixtures let me test the change through submit and reassignment.
+- **Any improvements you can think of?** Include one sanitized successful claim for each transcript format next time we change transcript discovery. It would make cross-agent timestamp checks easier.
