@@ -107,3 +107,7 @@
 ### 2026-11-29 10:41 — H229 (codex, 01a2281b-0c73-78a1-8667-6d9771857748, first submit)
 - **How was working on this job in our code base?** Using Model to build the present form made it easy to compare real worker actions with Draft. Saved files exposed differences between the link child, evaluated solids and STEP that a placement-only probe would have missed.
 - **Any improvements you can think of?** Keep the native STEP reader and fixed-camera GUI pick as shared checks for future FreeCAD representation trials. Run GUI selection probes with camera animation out of the loop.
+
+### 2026-11-29 11:06 — H231 (codex, 01a22837-942d-7743-a211-7a40cf36cc61, first submit)
+- **How was working on this job in our code base?** The brief identified the no-motion and immediate-typing cases clearly, and I84 settled what M should do with the selection.
+- **Any improvements you can think of?** When a shortcut and an existing click gesture diverge, call out the shared test fixtures that should keep using the click path.
