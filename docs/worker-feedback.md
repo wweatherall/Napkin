@@ -81,3 +81,6 @@
 ### 2026-11-28 18:22 — H222 (gemini, e8f99478-a014-4bf7-9564-658727ff770a, first submit)
 - **How was working on this job in our code base?** The H222 brief was crystal clear—each of the four noise and safety issues had an exact root cause, clear Touches, and concrete verification checks.
 - **Any improvements you can think of?** None for this job; unifying job.py dispatch and help into COMMANDS and keeping tests isolated with GIT_CEILING_DIRECTORIES already makes the tools workflow cleaner.
+### 2026-11-28 09:34 — H212 (codex, 01a222bd-ffb5-71d3-9509-e1f9176887a7, first submit)
+- **How was working on this job in our code base?** The six-board fixture and William's scratch model exposed different gaps. The scope answer kept the draft change small, and the native spacing edit proved the moved copy stayed detached.
+- **Any improvements you can think of?** For a job on William's saved model, identify one known-good pick point and include the model's display units in the scratch replay. That would make the baseline faster and isolate independent picking issues.

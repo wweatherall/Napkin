@@ -48,3 +48,141 @@ func run() -> void:
 	await harness._menu("detach")
 	await harness._wait_wave()
 	harness._ok("Edit > Detach from array takes it out of the row", m.body_array.get(det, "x") == "" and m.body_family.get(det, "") != "", [det, m.body_array, m.body_family])
+
+	await _component_row()
+
+
+func _component_row() -> void:
+	var plank := harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18))
+	await harness._fresh("component_row", plank + [{"id": "mv1", "type": "move", "targets": ["b1"],
+		"vector": [150, 0, 0], "copy": true, "count": 5, "new_ids": ["b2", "b3", "b4", "b5", "b6"]}])
+	var row := harness._shown_ids()
+	var original := harness.id("b1")
+	var member := harness.id("b2")
+	var third := harness.id("b3")
+	var top := Vector3(200, 25, 18)
+	var end := Vector3(250, 25, 9)
+	await harness._view(Vector3(410, 25, 18), 0, -80, 2.0)
+	m.set_tool("select")
+	await harness._click_at(top)
+	harness._ok("I82(a) one click selects the original and five array copies",
+		row.size() == 6 and m.selection.size() == 6 and row.all(func(b): return m.selection.has(b)), m.selection)
+	var before := harness._bodies()
+	await _move_on_axis(top, Vector3.RIGHT, KEY_RIGHT, "25mm")
+	await harness._wait_wave()
+	var after := harness._bodies()
+	harness._ok("I82(a) outside Move translates all six once",
+		row.all(func(b): return is_equal_approx(after[b].world_bbox[0], before[b].world_bbox[0] + 25)), m.ops.back())
+	await harness._key_cmd(KEY_Z)
+	await harness._wait_wave()
+	m.set_tool("select")
+	await harness._double_click_at(top)
+	harness._ok("I82(b) double-click enters the picked copy and tints all five siblings",
+		m.context == "component:" + member and m.sel.in_context(member) and row.all(func(b):
+			return b == member or m.bodies_root.get_node(b).material_override == m.mat_sibling), m.context)
+	harness._ok("I82 original outline is on the first board", _outline_on(original))
+
+	await harness._view(end, 65, -22, 0.7)
+	await _edit_end(end, true)
+	after = harness._bodies()
+	harness._ok("I82(c) the end edit lengthens all six boards",
+		row.all(func(b): return is_equal_approx(after[b].volume_mm3, 120.0 * 50 * 18)), m.ui_sync.text)
+	await harness._view(top, -25, -60, 0.7)
+	await harness._rect(Vector3(182, 12, 18), Vector3(202, 32, 18), "20mm,20mm")
+	m.test_delay_ms = 600
+	await harness._push(Vector3(192, 22, 18), Vector3(192, 22, 0), "-18mm")
+	_check_sibling_drafts("I82(c) all five siblings show the cut while FreeCAD is still answering", -18.0)
+	await harness._wait_wave()
+	after = harness._bodies()
+	harness._ok("I82(c) the same through-hole is cut in all six",
+		row.all(func(b): return is_equal_approx(after[b].volume_mm3, (120.0 * 50 - 20 * 20) * 18)), m.ui_sync.text)
+
+	await harness._view(top, 0, -80, 0.7)
+	await _move_on_axis(Vector3(228, 32, 18), Vector3(0, 1, 0), KEY_LEFT, "80mm")
+	await harness._wait_wave()
+	var moved := harness._bodies()
+	harness._ok("I82(d) inside Move detaches placement and leaves the shape linked",
+		moved[member].row == "" and moved[member].array == "" and moved[member].family == moved[original].family
+		and is_equal_approx(moved[member].world_bbox[1] - after[member].world_bbox[1], 80)
+		and row.all(func(b): return b == member or moved[b].world_bbox == after[b].world_bbox), m.ops.back())
+	await harness._key_cmd(KEY_Z)
+	await harness._wait_wave()
+	harness._ok("I82(d) one Undo restores array membership and position",
+		m.body_row[member] == original and harness._bbox(member)[1] == 0.0 and m.context == "component:" + member)
+
+	m.set_tool("select")
+	await harness._drag_to(Vector3(228, 32, 18), 4)
+	await harness._key(KEY_U)
+	await harness._wait_wave()
+	harness._ok("I82(e) U preserves a unique copy's position as an array member",
+		m.body_family[member] == "" and m.body_row[member] == original and harness._bbox(member)[0] == 150.0)
+	var unique_end := end + Vector3(20, 0, 0)
+	await harness._view(unique_end, 65, -22, 0.7)
+	await _edit_end(unique_end)
+	var unique := harness._bodies()
+	harness._ok("I82(e) the unique copy edits alone",
+		unique[member].volume_mm3 > after[member].volume_mm3 and row.all(func(b):
+			return b == member or unique[b].volume_mm3 == after[b].volume_mm3), m.ui_sync.text)
+	await harness._key_cmd(KEY_Z)
+	await harness._wait_wave()
+	await harness._key_cmd(KEY_Z)
+	await harness._wait_wave()
+	await harness._key(KEY_ESCAPE)
+
+	await harness._view(Vector3(180, 25, 18), 0, -80, 1.3)
+	m.set_tool("select")
+	await harness._drag_to(Vector3(75, 32, 18), 4)
+	await harness._key(KEY_U)
+	await harness._wait_wave()
+	harness._ok("I82(f) making the original unique promotes a remaining link",
+		m.body_row[original] == member and m.body_row[third] == member
+		and m.body_family[original] == "" and m.body_family[member] == m.body_family[third], m.body_row)
+	await harness._double_click_at(Vector3(375, 32, 18))
+	harness._ok("I82(f) entering a survivor marks the new original",
+		m.context == "component:" + third and _outline_on(member), m.sel.context_source())
+	await harness._key_cmd(KEY_Z)
+	await harness._wait_wave()
+	harness._ok("I82(f) Undo restores the original outline inside the component", _outline_on(original))
+	await harness._key(KEY_ESCAPE)
+	harness._ok("I82 original outline clears on leaving", m.pres.selection_view._source_outline.mesh == null)
+
+
+func _move_on_axis(point: Vector3, direction: Vector3, axis: Key, value: String) -> void:
+	await harness._grab(point)
+	await harness._key(axis)
+	await harness._drag_to(point + direction * 120, 6)
+	await harness._type(value + "\n")
+
+
+func _edit_end(end: Vector3, check_preview := false) -> void:
+	m.set_tool("push")
+	await harness._click_at(end)
+	await harness._drag_to(end + Vector3(55, 0, 0), 6)
+	if check_preview:
+		var mesh: Mesh = m.overlay.mesh
+		harness._ok("I82(c) the end drag draws along the whole row before committing",
+			mesh != null and mesh.get_aabb().size.x > 0.75)
+		m.test_delay_ms = 600
+	await harness._type("20mm\n")
+	if check_preview:
+		_check_sibling_drafts("I82(c) all five sibling end drafts persist until FreeCAD answers", 20.0)
+	await harness._wait_wave()
+
+
+func _check_sibling_drafts(label: String, distance: float) -> void:
+	var op: Dictionary = m.ops.back()
+	var draft: Node3D = m.drafts.get(op.id)
+	var placed := []
+	if draft != null:
+		for piece in draft.get_children():
+			var bounds: AABB = piece.mesh.get_aabb()
+			placed.append(snappedf(bounds.position.x * 1000.0, 0.01))
+	placed.sort()
+	harness._ok(label, m.in_flight and op.get("distance") == distance and placed.size() == 6
+		and range(1, 6).all(func(i): return is_equal_approx(placed[i] - placed[i - 1], 150.0)), [op, placed])
+
+
+func _outline_on(board: String) -> bool:
+	var outline: MeshInstance3D = m.pres.selection_view._source_outline
+	if outline == null or outline.mesh == null or m.sel.context_source() != board: return false
+	return is_equal_approx(outline.mesh.get_aabb().position.x * 1000.0, harness._bbox(board)[0])

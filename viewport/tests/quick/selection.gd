@@ -69,7 +69,24 @@ func run() -> void:
 	harness._ok("three selected boards mirror in one action", m.ops.back()["type"] == "mirror" and m.ops.back()["targets"].size() == 3 and harness._shown_ids().size() == 9, m.ops.back())
 	m.undo(); await harness._wait_wave()
 	harness._ok("multi-mirror undoes as one action", harness._shown_ids().size() == 6)
-	# Tool first, with no prior selection, still picks just the pointed board.
+
+	var first := harness.id("b1")
+	var sibling: String = m.sel.siblings_of(first)[0]
+	m.set_tool("select")
+	await harness._click_at(Vector3(90, 25, 18))
+	harness._ok("I82(a) a click selects both instances of a component outside an array",
+		m.selection.size() == 2 and m.selection.has(first) and m.selection.has(sibling), m.selection)
+	m.sel.set_selection([])
+	await harness._grab(Vector3(90, 25, 18))
+	await harness._key(KEY_RIGHT); await harness._drag_to(Vector3(130, 25, 18), 6); await harness._type("20\n"); await harness._wait_wave()
+	var targets: Array = m.ops.back()["targets"]
+	harness._ok("I82(a) tool-first Move translates both instances of a standalone component",
+		targets.size() == 2 and targets.has(first) and targets.has(sibling)
+		and harness._bbox(first)[0] == 60.0 and harness._bbox(sibling)[0] == 60.0, m.ops.back())
+	m.undo(); await harness._wait_wave()
+	m.undo(); await harness._wait_wave()
+
+	# A loose board is still a single target for tool-first Move and Delete.
 	m.sel.set_selection([])
 	await harness._grab(Vector3(90, 25, 18))
 	harness._ok("tool-first grab after undo uses restored relationships", m.tools["move"].state.get("active", false) and m.body_assembly.get(harness.id("b1"), "") == "", [m.tools["move"].state, m.body_assembly])

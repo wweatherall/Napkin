@@ -399,7 +399,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T165 | User test for William, one day after the fit rulings are built (I76, I77): try fits und... | Open |
 | T167 | William's notes from a session in Napkin (2026-11-28), as written: blue is select & 2D ... | Open |
 | T168 | Keep the array when one copy inside it is moved: a FreeCAD array that holds a per-copy ... | Parked |
-| T169 | Build I82 (components and arrays the SketchUp way): check each part against the app, fi... | On the board (H212) |
+| T169 | Build I82 (components and arrays the SketchUp way): check each part against the app, fi... | Open |
 | T170 | Bring William's hopper workshop (an animated, width-aware hopper picture made with Chat... | Open |
 | T171 | Mutation testing: plant small bugs (flip a comparison, delete a line, change a constant... | Open |
 | T172 | Dense tests: a few front-line tests that fail for whatever would fail many others (a lo... | Open |

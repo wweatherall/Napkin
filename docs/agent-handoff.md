@@ -25,7 +25,6 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
-- [H212 — Components and arrays the SketchUp way: one click takes the group, inside every copy is linked, the original is marked (I82)](handoff/H212-components-the-sketchup-way.md) — status: open; for: codex
 
 <!-- end of open list -->
 
@@ -33,6 +32,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 Full entries in [handoff-archive.md](handoff-archive.md).
 
+- H212 — Components and arrays the SketchUp way: one click takes the group, inside every copy is linked, the original is marked (I82). Resolved: merged into main by the integrator, 2026-11-28.
 - H222 — Tools that say only what's needed: job.py's help from its commands, quiet numbering, feedback counted by the hopper (P82). Resolved: merged into main by the integrator, 2026-11-28.
 - H224 — The hopper's animated picture: a colour for each agent, and the integrator and hopper watcher animated. Resolved: merged into main by the integrator, 2026-11-28.
 - H223 — Send a job to a chosen agent and model, past the routes and the quota floor (P84). Resolved: merged into main by the integrator, 2026-11-28.
@@ -42,9 +42,8 @@ Full entries in [handoff-archive.md](handoff-archive.md).
 - H218 — Read the kill matrix: which tests stand for which, the gaps, and a draft tree of dense tests (T171 step 2). Resolved: merged into main by the integrator, 2026-11-28.
 - H220 — Small tools fixes from worker feedback and the integrator's follow-ups. Resolved: merged into main by the integrator, 2026-11-28.
 - H217 — Mutation testing for worker/: plant small bugs one at a time and record which tests catch each (T171 step 1). Resolved: merged into main by the integrator, 2026-11-28.
-- H216 — Reading cost per job: what each agent read before and while doing its job, from the saved transcripts (T175). Resolved: merged into main by the integrator, 2026-11-28.
 
-Older: docs/handoff-archive.md (221 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
+Older: docs/handoff-archive.md (222 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
 
 ## Entry template
 

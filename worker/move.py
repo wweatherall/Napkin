@@ -319,6 +319,7 @@ class MoveActions:
             obj = self.body(t)
             if not getattr(obj, "SSArray", ""):
                 raise OpError(f"'{t}' isn't a copy in an array", about=[t])
+            placement = obj.Placement if not self.is_mirror(obj) else None
             if self.is_mirror(obj):
                 source = obj
                 while self.is_mirror(source):
@@ -328,6 +329,7 @@ class MoveActions:
             else:
                 for c in "xyz":
                     obj.setExpression(f".Placement.Base.{c}", None)
+                obj.Placement = placement
             obj.SSArray = ""
         return list(op["targets"])
 
@@ -340,6 +342,19 @@ class MoveActions:
             if not self.is_instance(link):
                 raise OpError(f"'{t}' isn't linked to anything", about=[t])
             dfn = link.LinkedObject
+            assembly = self.assembly_of(link)
+            siblings = [obj for obj in self.bodies().values()
+                        if obj is not link and self.is_instance(obj) and obj.LinkedObject == dfn]
+            holders = [arr for arr in self.arrays_of(link) if arr.SSSource == t]
+            names = {arr.Name for arr in holders}
+            heirs = sorted((obj for obj in siblings if getattr(obj, "SSArray", "") in names),
+                           key=lambda obj: (obj.SSArrayIndex, obj.BodyId))
+            heir = heirs[0] if heirs else None
+            old_holder = self.doc.getObject(heir.SSArray) if heir is not None else None
+            if heir is not None:
+                self.op_detach({"targets": [heir.BodyId]})
+                for arr in holders:
+                    arr.SSSource = heir.BodyId
             copy = self.doc.copyObject(dfn, True)
             for g in copy.InList:
                 if g.TypeId == "App::DocumentObjectGroup":
@@ -350,36 +365,49 @@ class MoveActions:
             copy.ComponentName = ""
             copy.Visibility = True
             copy.Placement = link.Placement
+            if assembly is not None:
+                assembly.addObject(copy)
             if hasattr(getattr(copy, "Tip", None), "SSStock"):
                 copy.Tip.SSTargetId = ""
                 copy.Tip.SSFitResult = "Detached · shape kept"
                 if hasattr(copy.Tip, "SSSourceBodyId"):
                     copy.Tip.SSSourceBodyId = ""
-            add_props(copy, SSArray=getattr(link, "SSArray", ""), SSArrayIndex=int(getattr(link, "SSArrayIndex", 0)))
+            array = old_holder.Name if old_holder is not None else getattr(link, "SSArray", "")
+            index = int(getattr(link, "SSArrayIndex", 0))
+            add_props(copy, SSArray=array, SSArrayIndex=index)
             if not hasattr(copy, "SSHidden"):           # (a definition from a file older than T28)
                 add_props(copy, SSHidden=False)
             copy.SSHidden = bool(getattr(link, "SSHidden", False))
             if copy.SSArray:
-                self.array_follow(copy, self.doc.getObject(copy.SSArray), copy.SSArrayIndex)
+                holder = self.doc.getObject(copy.SSArray)
+                offset = copy.Placement.Base - (holder.Origin + holder.Step * index)
+                self.array_follow(copy, holder, index)
+                # An original promoted earlier may have stayed still through a spacing edit.
+                if old_holder is not None:
+                    for c in "xyz":
+                        delta = getattr(offset, c)
+                        if abs(delta) > TOL:
+                            copy.setExpression(f".Placement.Base.{c}",
+                                               f"{holder.Name}.Origin.{c} + {holder.Name}.Step.{c} * {index} + ({delta:.12f} mm)")
             link.BodyId = ""
             link.SSRole = "unique-replaced"
             self.doc.removeObject(link.Name)
+            successor = heir if heir is not None else (siblings[0] if siblings else None)
+            if successor is not None and dfn.BodyId == t:
+                dfn.BodyId = successor.BodyId
             if hasattr(getattr(dfn, "Tip", None), "SSStock") and getattr(dfn.Tip, "SSSourceBodyId", "") == t:
-                siblings = [bid for bid, obj in self.bodies().items()
-                            if self.is_instance(obj) and obj.LinkedObject == dfn]
-                if siblings:
-                    dfn.Tip.SSSourceBodyId = siblings[0]
-                else:
-                    dfn.Tip.SSSourceBodyId = ""
+                dfn.Tip.SSSourceBodyId = successor.BodyId if successor is not None else ""
+                if successor is None:
                     dfn.Tip.SSTargetId = ""
             changed.append(t)
         return changed
 
     def move_selection(self, op):
         members = {t: self.body(t) for t in op["targets"]}
+        if op.get("detach"):
+            targets = [obj.BodyId for obj in members.values() if getattr(obj, "SSArray", "")]
+            self.op_detach({"targets": targets})
         for obj in list(members.values()):
-            if op.get("detach") and getattr(obj, "SSArray", ""):
-                self.op_detach({"targets": [obj.BodyId]})
             for arr in self.arrays_of(obj):
                 members[arr.SSSource] = self.body(arr.SSSource)
                 members.update({b: o for b, o in self.bodies().items()

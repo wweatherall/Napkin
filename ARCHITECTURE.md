@@ -177,6 +177,8 @@ Confirmed ≠ saved. Draft ≠ accepted solid. Mesh cache ≠ durable feature hi
 7. `document.gd:on_sync_reply()` forwards only a reply for current `seq` with nothing newer waiting; only the in-flight reply clears `in_flight`; `open` gates on `is_current_open`. `presenter.gd` replaces drafts with confirmed nodes and runs rejection waves.
 8. After 0.25 s of socket quiet, `serve.py:save_pending` saves dirty models and emits `saved` (or `save_failed`).
 
+Linked copies (I82): `selection.gd` picks unit and original; `selection_view.gd` outlines it and drafts sibling Push/Pulls; `worker/move.py` Make Unique promotes a new original.
+
 Typed lengths evaluate locally first (`units.gd:evaluate_length`, matching `length_input.py` via `tests/length_cases.json`); declined inputs go asynchronously as `length` (cancelled on new input, independent of geometry `in_flight`). `property_edit` runs through normal `sync`/export; `plane_fit.py` resolves target faces geometrically (`SSTargetNormal`/`SSTargetPoint`) and refits chains in topological order.
 
 ## Files, persistence and recovery

@@ -11,6 +11,7 @@ var pres                            # presenter.gd
 var plane_node: MeshInstance3D      # the mirror plane, shown inside an entered mirror group (A11b)
 var _sel_overlay: MeshInstance3D
 var _sel_edges: MeshInstance3D
+var _source_outline: MeshInstance3D
 var _sibling_overlay: MeshInstance3D
 var _sibling_key := ""              # the siblings now tinted ("-": out of date, draw again)
 var mat_ghost: StandardMaterial3D
@@ -80,7 +81,45 @@ func apply_context() -> void:
 	for id in pres.loose_lines:
 		var line: Node3D = pres.drafts.get("line:" + id)
 		if line != null: line.visible = not pres.sel.is_hidden(id) and pres.sel.in_context(id)
+	show_source()
 	show_mirror_plane()
+
+
+func show_source() -> void:
+	var source: String = pres.sel.context_source()
+	var segments: PackedVector3Array = pres.body_edges.get(source, PackedVector3Array())
+	if segments.is_empty() or pres.sel.is_hidden(source) or pres.sel.body_hidden.has(source):
+		if _source_outline != null: _source_outline.mesh = null
+		return
+	if _source_outline == null:
+		_source_outline = _overlay_node()
+		_source_outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_source_outline.extra_cull_margin = 0.05
+	var color: Color = pres.m.mat_selected.get_shader_parameter("color")
+	color.a = 0.55
+	_source_outline.mesh = pres.line_mesh(segments, color, 2.0)
+
+
+func linked_push_geometry(body: String, tris: PackedVector3Array) -> Array[PackedVector3Array]:
+	"""Place the shared Push/Pull prism in each visible sibling's stock frame."""
+	var previews: Array[PackedVector3Array] = []
+	if not (pres.sel.context.begins_with("component:") or pres.sel.context.begins_with("row:")):
+		return previews
+	var source: Dictionary = pres.stock_frames.get(body, {})
+	if not source.has("axes"): return previews
+	var inverse := _stock_transform(source).affine_inverse()
+	for b in pres.sel.siblings_of(body):
+		if pres.sel.is_hidden(b) or pres.sel.body_hidden.has(b): continue
+		var stock: Dictionary = pres.stock_frames.get(b, {})
+		if stock.has("axes"):
+			previews.append((_stock_transform(stock) * inverse) * tris)
+	return previews
+
+
+static func _stock_transform(stock: Dictionary) -> Transform3D:
+	var v := func(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
+	var axes: Array = stock.axes
+	return Transform3D(v.call(axes[0]), v.call(axes[1]), v.call(axes[2]), v.call(stock.origin))
 
 
 func show_mirror_plane() -> void:

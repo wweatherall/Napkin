@@ -314,6 +314,10 @@ class ViewCapability extends _Capability:
 	func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 		_pres.present_draft(op.duplicate(true), pieces.duplicate(true), wave.duplicate(true))
 
+	func linked_push_geometry(body: String, tris: PackedVector3Array) -> Array[PackedVector3Array]:
+		if _pres == null: return []
+		return _pres.selection_view.linked_push_geometry(body, tris)
+
 	func register_profile(o: Dictionary) -> void:
 		"""Draw a just-made rect or circle op as a pickable profile (presenter.gd register_rect)."""
 		_pres.register_rect(o.duplicate(true))

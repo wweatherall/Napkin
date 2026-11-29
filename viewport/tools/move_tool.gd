@@ -324,10 +324,12 @@ func _move_click(screen: Vector2) -> void:
 		if drawing.is_empty() and not ctx.model.has_body(p["body"]): return
 		last_oid = ""
 		var tris: PackedVector3Array = ctx.model.triangles(p["body"])
-		var unit := ctx.selection.unit_of(p["body"])             # from outside: the whole assembly, or the array's row (I32)
+		var unit := ctx.selection.unit_of(p["body"])
 		var selected := ctx.selection.ids()
 		if selected.has(p["body"]) and selected.size() > 1:
 			unit = {"id": p["body"], "kind": "selection", "bodies": selected}
+		elif unit.kind == "component":
+			unit.kind = "selection"                # a loose linked component moves through the group path (I82)
 		var segments := PackedVector3Array()
 		var drawing_ids: Array = unit.bodies.filter(func(id): return not ctx.model.drawing(id).is_empty())
 		var cut := ctx.model.cut_at(p["body"], p["point"]) if unit["kind"] == "board" and not selected.has(p["body"]) else {}
