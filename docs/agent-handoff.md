@@ -25,7 +25,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
-- [H232 — A drawing on a board face stays attached through a move along that face](handoff/H232-drawing-stays.md) — status: queued (after H231); for: either
+- [H232 — A drawing on a board face stays attached through a move along that face](handoff/H232-drawing-stays.md) — status: open; for: either
 - [H233 — Push/Pull only on closed shapes, and it says why when a loop is broken](handoff/H233-closed-profiles.md) — status: open; for: either
 
 <!-- end of open list -->

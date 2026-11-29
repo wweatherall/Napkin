@@ -1,6 +1,6 @@
 ### H232 — A drawing on a board face stays attached through a move along that face
 
-Author: Claude (integrator) | Date: 2026-11-29 | Status: queued (after H231) | For: either
+Author: Claude (integrator) | Date: 2026-11-29 | Status: open | For: either
 
 References: I80 (read it first), H211, I82. William, 2026-11-28: "If it stays on the board face, it should stay
 attached to the board."
