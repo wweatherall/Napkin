@@ -6,8 +6,11 @@ from io import StringIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import patch
 
-from reading_cost import Call, Repository, classify_job, measure, parse, report, spans
+from job import ATTEMPTS_FILE
+from reading_cost import Call, Repository, attempt_transcript_id, classify_job, collect, measure, parse, report, spans
 
 ROOT = Path("/project/Napkin")
 BRANCH = "/project/.worktrees/Napkin/h216"
@@ -232,6 +235,97 @@ def test_merge_diff_uses_first_parent_and_job_kind():
         assert classify_job({"tools/script.py": 4, "tests/cases.json": 3}) == "tools/process"
         assert classify_job({"docs/guide.md": 4}) == "docs only"
 
+
+
+def write_rows(path, rows):
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    return path
+
+
+def claim(job, worktree=BRANCH, *, start=8, end=12, branch_agent="codex"):
+    return modern_command(end, start, "python3 tools/GET_A_JOB.py --as codex",
+                          f"took {job} (new): branch {branch_agent}/{job.lower()}-test, worktree {worktree}")
+
+
+def test_attempt_lookup_requires_the_successful_claim_for_this_worktree_and_time():
+    with TemporaryDirectory() as directory:
+        directory = Path(directory)
+        worktree = BRANCH + " with spaces"
+
+        def rollout(sid, *events):
+            return write_rows(directory / f"rollout-{sid}.jsonl",
+                              [codex_row("session_meta", 1, id=sid, cwd=BRANCH), *events])
+
+        # An integrator can have the correct cwd, call tools there and quote the worker's claim.
+        integrator = rollout("integrator", modern_command(2, 1, "python3 tools/integrator.py take"),
+                             modern_command(11, 9, "cat scratch/worker.log",
+                                            f"took {JOB} (new): branch codex/h216-test, worktree {worktree}"))
+        wrong_tree = rollout("another-tree", claim(JOB, f"{worktree}-different"))
+        old_claim = rollout("earlier-worker", claim(JOB, worktree, start=2, end=4))
+        worker = rollout("real-worker", claim(JOB, worktree, branch_agent="gemini"))
+        ambiguous = rollout("another-worker", claim(JOB, worktree))
+        paths = [integrator, wrong_tree, old_claim]
+        with patch("reading_cost.transcript_paths", return_value=paths):
+            assert attempt_transcript_id("codex", "integrator", JOB, worktree, 10) is None
+            paths.append(worker)
+            assert attempt_transcript_id("codex", "worker-label", JOB, worktree, 10) == "real-worker"
+            assert attempt_transcript_id("codex", "01234567-89ab-cdef-0123-456789abcdef", JOB, worktree, 10) is None
+            paths.append(ambiguous)
+            assert attempt_transcript_id("codex", "worker-label", JOB, worktree, 10) is None
+            assert attempt_transcript_id("codex", "real-worker", JOB, worktree, 10) == "real-worker"
+
+
+def test_recorded_attempt_windows_take_precedence_and_legacy_claim_search_still_works():
+    with TemporaryDirectory() as directory:
+        common = Path(directory)
+        legacy_job = "H217"
+        same_session = write_rows(common / "rollout-two-attempts.jsonl", [
+            codex_row("session_meta", 1, id="same-session", cwd=BRANCH),
+            codex_tokens(2, 100),
+            claim(JOB),
+            modern_command(14, 13, "head -3 worker/build.py"),
+            codex_tokens(16, 110),
+            modern_command(22, 21, "cat docs/guide.md"),
+            codex_tokens(23, 210),
+            claim(JOB, start=28, end=32),
+            modern_command(34, 33, "sed -n '2,4p' worker/build.py"),
+            codex_tokens(36, 230),
+            modern_command(42, 41, "cat tests/data.json"),
+        ])
+        legacy = write_rows(common / "rollout-legacy.jsonl", [
+            codex_row("session_meta", 1, id="legacy-session", cwd=BRANCH),
+            claim(legacy_job), modern_command(14, 13, "cat docs/guide.md"),
+        ])
+        decoy = write_rows(common / "rollout-decoy.jsonl", [
+            codex_row("session_meta", 1, id="decoy", cwd=BRANCH),
+            claim(JOB), modern_command(14, 13, "cat tests/data.json"),
+        ])
+        first = dict(job=JOB, attempt=1, agent="codex", session="first", transcript_id="same-session",
+                     started=10, ended=20, reason="done")
+        second = dict(first, attempt=2, session="second", started=30, ended=40)
+        missing = dict(first, attempt=3, transcript_id=None, started=50, ended=60)
+        write_rows(common / ATTEMPTS_FILE, [first, second, second, missing])
+        repository = Files()
+        repository.common = common
+        repository.main = ROOT
+        repository.diff = lambda *_: ("merge", "2026-11-28", "codex", {"worker/build.py": 1})
+        usage = SimpleNamespace(DEFAULT_AGY_BRAIN="", load_archive_index=lambda _: {JOB: "", legacy_job: ""},
+                                jobs_state_path=lambda _: None, load_json=lambda *_: {},
+                                latest_records_by_job=lambda _: {})
+        with patch("reading_cost.load_usage", return_value=usage), patch(
+                "reading_cost.transcript_paths", side_effect=lambda agent, **_: (
+                    [same_session, legacy, decoy] if agent == "codex" else [])):
+            recorded_row, legacy_row = collect(repository)["jobs"]
+            assert collect(repository, JOB)["jobs"] == [recorded_row]
+        assert [(row["attempt"], row["session"], row["matched_by"]) for row in recorded_row["sessions"]] == [
+            (1, "same-session", "attempt record"), (2, "same-session", "attempt record"),
+        ], recorded_row
+        assert recorded_row["files_read"] == ["worker/build.py"], recorded_row
+        assert recorded_row["reads"]["code"] == {"files": 1, "unique": 4, "repeated": 2}, recorded_row
+        assert recorded_row["tokens_total"] == 30, recorded_row
+        assert recorded_row["unmatched_recorded_attempts"] == [3], recorded_row
+        assert legacy_row["sessions"][0]["matched_by"] == "successful claim", legacy_row
+        assert legacy_row["files_read"] == ["docs/guide.md"], legacy_row
 
 def test_report_lists_missing_and_handles_zero_denominators():
     output = StringIO()

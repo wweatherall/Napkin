@@ -63,7 +63,8 @@ Integrator:
 tools/integrate.py marks a merged job merged and deletes its worktree and branch.
 
 The live state (claims, beats, done) is a JSON file beside the integrator lock in git's common folder
-(napkin-jobs.json): shared by every worktree, never committed. The jobs themselves are docs/handoff/ entries:
+(napkin-jobs.json): shared by every worktree, never committed. Closed attempts go in the append-only
+napkin-job-attempts.jsonl beside it. The jobs themselves are docs/handoff/ entries:
 Status "open" is Ready, "queued (after ...)" Queued, "answered" awaiting review; "For" says whose."""
 import contextlib
 import datetime
@@ -92,6 +93,7 @@ WORKER_WAIT = 20 * 60       # seconds a worker waits for a job or an answer befo
 QUICKTEST = ["tools/quicktest.sh"]
 AGENTS = ("claude", "codex", "gemini")
 BOARD = "BOARD.md"
+ATTEMPTS_FILE = "napkin-job-attempts.jsonl"
 START = "<!-- job table: built by tools/job.py board from docs/handoff/ and the queue; don't edit by hand -->"
 END = "<!-- end of job table -->"
 ACTIVE = ("in progress", "waiting", "done", "returned")     # a job in one of these holds its files
@@ -187,6 +189,43 @@ def state_path(cwd=None):
         except OSError:
             pass
     return new
+
+
+def record_attempt(queue_path, jid, job, ended, reason, out):
+    """Append a completed attempt while the caller has the queue lock."""
+    number = job.get("attempt")
+    if number is None:  # a claim made before attempts were tracked
+        return
+    agent, session, started = job["agent"], job["session"], job["taken"]
+    transcript_id = None
+    try:
+        from reading_cost import attempt_transcript_id
+
+        transcript_id = attempt_transcript_id(agent, session, jid, job.get("worktree"), started)
+        if not transcript_id:
+            out(f"{jid} attempt {number}: no verified worker transcript found")
+    except Exception as exc:
+        out(f"{jid} attempt {number}: transcript lookup failed ({' '.join(str(exc).split())})")
+
+    path = os.path.join(os.path.dirname(queue_path), ATTEMPTS_FILE)
+    row = dict(job=jid, attempt=number, agent=agent, session=session, transcript_id=transcript_id,
+               started=started, ended=ended, reason=reason)
+    try:
+        with open(path, "a+", encoding="utf-8") as log:
+            # A retry can see an append made just before an interrupted queue save.
+            log.seek(0)
+            line = ""
+            for line in log:
+                try:
+                    previous = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(previous, dict) and (previous.get("job"), previous.get("attempt")) == (jid, number):
+                    return
+            separator = "\n" if line and not line.endswith("\n") else ""
+            log.write(separator + json.dumps(row) + "\n")
+    except (OSError, ValueError) as exc:
+        out(f"{jid} attempt {number}: could not write attempt record ({' '.join(str(exc).split())})")
 
 
 def read_state(path):
@@ -654,7 +693,8 @@ def _take(cwd, agent, session, now=None, out=print):
         space = os.environ.get("NAPKIN_SPACE") or default_space
         entry = {**{k: prev[k] for k in ("notes", "returned", "base", "windows", "resume_cmd") if k in prev},
                  "state": "in progress", "agent": agent, "session": session, "branch": branch,
-                 "worktree": wt, "handoff": job["name"], "space": space, "taken": now, "beat": now}
+                 "worktree": wt, "handoff": job["name"], "space": space, "taken": now, "beat": now,
+                 "attempt": prev.get("attempt", 0) + 1}
         if base_ref != "main":
             entry["base"] = base_ref
         launched_info = st.get("launched", {}).pop(job["id"], None) or {}
@@ -1333,11 +1373,15 @@ def feedback_read(cwd, out=print, todos=None):
 
 def done(cwd, jid=None, now=None, out=print, feedback=None, improvements=None):
     top = toplevel(cwd)
-    with locked(state_path(cwd)) as st:
+    queue_path = state_path(cwd)
+    with locked(queue_path) as st:
         k = find_job(st, cwd, jid)
         j = st["jobs"].get(k) if k else None
     if not j:
         out("no job of yours here")
+        return False
+    if j.get("state") not in WORKING:
+        out(f"refused: {k} has no active attempt to submit")
         return False
     resubmit = bool(j.get("returned"))
     q1 = FEEDBACK_Q1_RESUBMIT if resubmit else FEEDBACK_Q1
@@ -1381,16 +1425,26 @@ def done(cwd, jid=None, now=None, out=print, feedback=None, improvements=None):
         out("refused: could not commit docs/worker-feedback.md")
         return False
     head = git(top, "rev-parse", "HEAD").stdout.strip()
-    resume_cmd = find_resume_command(j.get("agent"), j.get("worktree"), taken=j.get("taken"), session=j.get("session"))
+    try:
+        resume_cmd = find_resume_command(j.get("agent"), j.get("worktree"), taken=j.get("taken"), session=j.get("session"))
+    except Exception as exc:
+        resume_cmd = None
+        out(f"{k}: resume command lookup failed ({' '.join(str(exc).split())})")
 
-    def go(st, k, j):
-        clear_question(j)
-        j.update(state="done", done=now, commit=head, beat=now)
+    def go(st, k, current):
+        claim = ("attempt", "taken", "agent", "session")
+        if current.get("state") not in WORKING or any(current.get(key) != j.get(key) for key in claim):
+            out(f"refused: {k}'s active attempt changed while submitting")
+            return None
+        record_attempt(queue_path, k, current, now, "done", out)
+        clear_question(current)
+        current.update(state="done", done=now, commit=head, beat=now)
         if resume_cmd:
-            j["resume_cmd"] = resume_cmd
-        event(st, "done", k, f"{k} done on {j['branch']} ({head[:7]})", now)
+            current["resume_cmd"] = resume_cmd
+        event(st, "done", k, f"{k} done on {current['branch']} ({head[:7]})", now)
         return k
-    with_job(cwd, k, out, go)
+    if not with_job(cwd, k, out, go):
+        return False
     out(f"{k} done: the integrator is told. Tell William \"ready for review: {k}\".")
     out(next_step(read_state(state_path(cwd)), j.get("session")))
     record_usage(main_root(cwd), "done", k, quiet=True)
@@ -1472,7 +1526,8 @@ def reassign_job(cwd, jid, to_agent, notes=None, now=None, out=print):
         return False
     now = now or time.time()
     beat_warn = None
-    with locked(state_path(cwd)) as st:
+    queue_path = state_path(cwd)
+    with locked(queue_path) as st:
         j = st["jobs"].get(jid)
         if not j:
             out(f"{jid} isn't in the queue")
@@ -1519,6 +1574,8 @@ def reassign_job(cwd, jid, to_agent, notes=None, now=None, out=print):
         for sess_jobs in st.get("sessions", {}).values():
             while jid in sess_jobs:
                 sess_jobs.remove(jid)
+        if state in WORKING:
+            record_attempt(queue_path, jid, j, now, "reassigned", out)
         clear_question(j)
         j.update(state="returned", agent=agent, session=None, notes=note, returned=now, worktree=wt)
         event(st, "reassigned", jid, note, now)
@@ -2797,7 +2854,8 @@ HELP_INTRO = "The job queue (P24): a worker takes a job and says done; a dead ma
 HELP_OUTRO = (
     "tools/integrate.py marks a merged job merged and deletes its worktree and branch.\n\n"
     "The live state (claims, beats, done) is a JSON file beside the integrator lock in git's common folder\n"
-    "(napkin-jobs.json): shared by every worktree, never committed. The jobs themselves are docs/handoff/ entries:\n"
+    "(napkin-jobs.json): shared by every worktree, never committed. Closed attempts go in the append-only\n"
+    "napkin-job-attempts.jsonl beside it. The jobs themselves are docs/handoff/ entries:\n"
     'Status "open" is Ready, "queued (after ...)" Queued, "answered" awaiting review; "For" says whose.'
 )
 WORKER_GROUP = "Worker (run in your job's worktree unless it says otherwise):"
