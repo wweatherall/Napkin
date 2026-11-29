@@ -103,3 +103,7 @@
 ### 2026-11-28 21:08 — H228 (codex, 01a2253b-f696-7381-839a-306957869eae, first submit)
 - **How was working on this job in our code base?** The scratch-profile boundary and success, failure, and interruption checks were clear. The exact stack made it possible to verify the same bug on this Mac.
 - **Any improvements you can think of?** When counting crash reports, match instruction offsets and binary UUIDs as well as symbol names. Include the packaged smoke test when listing the Godot launches in a build.
+
+### 2026-11-29 10:41 — H229 (codex, 01a2281b-0c73-78a1-8667-6d9771857748, first submit)
+- **How was working on this job in our code base?** Using Model to build the present form made it easy to compare real worker actions with Draft. Saved files exposed differences between the link child, evaluated solids and STEP that a placement-only probe would have missed.
+- **Any improvements you can think of?** Keep the native STEP reader and fixed-camera GUI pick as shared checks for future FreeCAD representation trials. Run GUI selection probes with camera animation out of the loop.
