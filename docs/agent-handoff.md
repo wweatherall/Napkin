@@ -25,7 +25,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
-- [H225 — Queue fixes: claiming past an archived job, a question that survives a beat, and test passes reused at submit](handoff/H225-queue-fixes.md) — status: open; for: either
+- [H225 — Queue fixes: claiming past an archived job, a question that survives a beat, and test passes reused at submit](handoff/H225-queue-fixes.md) — status: answered; for: either
 - [H226 — Small conveniences: --demo on the hopper picture, a "merge main" hint, two freecadcmd quirks written down](handoff/H226-small-conveniences.md) — status: open; for: either
 - [H227 — Record each job attempt: transcript ID, start and end](handoff/H227-attempt-record.md) — status: queued (after H225); for: either
 

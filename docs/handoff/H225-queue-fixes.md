@@ -1,6 +1,6 @@
 ### H225 — Queue fixes: claiming past an archived job, a question that survives a beat, and test passes reused at submit
 
-Author: Claude (integrator) | Date: 2026-11-28 | Status: open | For: either
+Author: Claude (integrator) | Date: 2026-11-28 | Status: answered | For: either
 
 References: worker feedback H218, H219, H207, H214, H220; docs/follow-ups.md (the two lines this job takes on are already
 cleared); P24, P47, P74, T114. William, 2026-11-28: "write jobs for the broken things".
@@ -40,3 +40,13 @@ What can fail (P42), each with a named check:
 
 Checks: `tools/test_job.py` and `tools/test_test_scope.py` cover 1-3 and the cases above; each new check fails without
 the change. `tools/TEST_BEFORE_MERGING.sh` passes.
+
+Response:
+- **Claim past archived job (`tools/job.py` `_take`):** Changed `touches_by_id.get(jid, ())` to `touches_by_id.get(jid, {})` so a `done` job whose handoff is no longer on `main` passes an empty Touches dict to `overlap` / `handoff.shared_touches` instead of raising `AttributeError`.
+- **Question pending (`tools/job.py` `has_pending_question`, `clear_question`, `wait`, `answer`, `done`, `return_job`, `reassign_job`, `live_label`, `conditions`, `status`):** Added `question_pending` (with `state == "waiting"` fallback) so `beat` and `refresh` can flip `state` to `"in progress"` for the dead man's switch while `answer` still accepts answers, `wait` keeps waiting and receives multiple answers in order (P47), and `status`/`conditions`/`live_label` still show the pending question. `answer` clears `question_pending` (leaving `since` intact so `wait` receives queued answers), and `done`, `return_job`, and `reassign_job` call `clear_question` so old questions are refused after the job leaves the worker (while `return_job`/`reassign_job` still preserve unread `answers` for the next `take`).
+- **Quick-test pass reuse (`tools/quicktest.sh`, `tools/gate.sh`, `tools/job.py` `_needed_test_scope`, `record_test`, `quick_pass_covers`):**
+  - Why `gate.sh` left out `tools`: H205 excluded `TEST_SCOPE == "tools"` so a `tools`-only pass could not be reused if a later change needed `full` scope. Because `done` itself runs `tools/quicktest.sh` (which runs the same `test_scope.py` check), a `tools`-scope pass is safe to reuse whenever `done` also only needs `tools` scope, and unsafe only if `done` needs `full` scope (e.g. a subsequent edit widens the diff) or if the run was partial (`--viewport-only`), failed, or dirty.
+  - `tools/quicktest.sh` now records `--scope "$TEST_SCOPE"` (alongside `--commit` and `--clean`) on pass for both `tools` and `full` scopes, skipping `--viewport-only`. `tools/gate.sh` also records `--scope "$TEST_SCOPE"` on pass (covering stubbed `quicktest.sh` fixtures in tests). `quick_pass_covers` checks `_needed_test_scope(top)` and refuses a `tools`-scope pass when `full` scope is needed.
+- **Checks:** `tools/test_job.py` (341/341), `tools/test_test_scope.py` (57/57), and `tools/TEST_BEFORE_MERGING.sh` (full scope, QUICK 458/458, 94 s) all passed on `3881d57`.
+
+Result: 3881d57; JOB 341/341, TEST SCOPE 57/57, GATE PASS (full, QUICK 458/458); fixed archived-job claim, question_pending across beat/refresh, and scope-aware quicktest/gate pass reuse
