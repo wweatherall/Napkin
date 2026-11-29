@@ -231,6 +231,9 @@ def resume_command(agent, resume_cmd, worktree, prompt_file, space=None, root=No
         skip = (" --dangerously-skip-permissions"
                 if GEMINI_SKIP_PERMISSIONS and "--dangerously-skip-permissions" not in resume_cmd else "")
         run = f"{resume_cmd}{skip} -i {first}"
+    elif agent == "codex" and resume_cmd.startswith("codex resume "):
+        # Name the folder, or Codex stops to ask which one to resume in and the job waits unseen.
+        run = f"codex resume -C {shlex.quote(worktree)} {resume_cmd[len('codex resume '):]} {first}"
     elif agent == "claude" and root:
         wt = shlex.quote(worktrees_dir(root))
         run = f"{resume_cmd} --add-dir {wt} {first}"

@@ -160,8 +160,8 @@ rc_cmd = launch.resume_command("claude", "claude --resume abc", "/tmp/wt/h207", 
 check("resume_command for claude includes --add-dir and prompt",
       "NAPKIN_SPACE=sonnet-coder claude --resume abc --add-dir /x/comitatus/08_Code_Bases/.worktrees/Napkin \"$(cat /tmp/p.txt)\"" in rc_cmd, rc_cmd)
 rx_cmd = launch.resume_command("codex", "codex resume xyz", "/tmp/wt/h207", "/tmp/p.txt", space="codex-coder")
-check("resume_command for codex runs from worktree",
-      rx_cmd == "cd /tmp/wt/h207 && NAPKIN_SPACE=codex-coder codex resume xyz \"$(cat /tmp/p.txt)\"", rx_cmd)
+check("resume_command for codex runs from worktree and names it, so Codex doesn't ask",
+      rx_cmd == "cd /tmp/wt/h207 && NAPKIN_SPACE=codex-coder codex resume -C /tmp/wt/h207 xyz \"$(cat /tmp/p.txt)\"", rx_cmd)
 
 from unittest.mock import patch
 with patch.object(launch.subprocess, "run", return_value=subprocess.CompletedProcess(["osascript"], 0, stdout="98765 /dev/ttys009\n", stderr="")) as mock_run:
