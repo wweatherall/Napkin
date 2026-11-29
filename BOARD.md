@@ -74,9 +74,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H225 | either | **Ready** | Queue fixes: claiming past an archived job, a question that survives a beat, and test passes reused at submit | [H225](docs/handoff/H225-queue-fixes.md) |  |
-| H226 | either | **Ready** | Small conveniences: --demo on the hopper picture, a "merge main" hint, two freecadcmd quirks written down | [H226](docs/handoff/H226-small-conveniences.md) |  |
-| H227 | either | Queued | Record each job attempt: transcript ID, start and end | [H227](docs/handoff/H227-attempt-record.md) | H225 |
+| H226 | either | **Done**: for review (codex) | Small conveniences: --demo on the hopper picture, a "merge main" hint, two freecadcmd quirks written down | [H226](docs/handoff/H226-small-conveniences.md) |  |
+| H227 | either | **Ready** | Record each job attempt: transcript ID, start and end | [H227](docs/handoff/H227-attempt-record.md) |  |
 
 <!-- end of job table -->
 

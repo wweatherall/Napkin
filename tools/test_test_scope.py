@@ -169,6 +169,19 @@ with tempfile.TemporaryDirectory(prefix="test-scope-", dir=os.environ.get("TESTD
     )
     git(wt, "checkout", "--", "worker/foo.py")
 
+    # Editing tools/quicktest.sh or tools/gate.sh widens scope from tools to full
+    for script in ("tools/quicktest.sh", "tools/gate.sh"):
+        (wt / script).write_text("#!/bin/bash\n")
+        git(wt, "add", script)
+        rc, scope, files = run_cli(wt)
+        check(
+            f"worktree {script} widens -> full",
+            rc == 0 and scope == "full" and files == [script],
+            (rc, scope, files),
+        )
+        git(wt, "reset", "-q", "HEAD", "--", script)
+        (wt / script).unlink()
+
     # Detached HEAD in worktree -> full
     git(wt, "checkout", "-q", "--detach", "HEAD")
     rc, scope, files = run_cli(wt)

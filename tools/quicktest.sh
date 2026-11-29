@@ -29,12 +29,18 @@ else
   resolve_test_scope "$@"
 fi
 echo "quick: $TEST_SCOPE_DESC"
+QUICK_HEAD=$(git rev-parse HEAD 2>/dev/null)
+QUICK_CLEAN=0
+[ -z "$(git status --porcelain 2>/dev/null)" ] && QUICK_CLEAN=1
 OUT=$(mktemp -d "${TEST_TMPDIR%/}/napkin-quick.XXXXXX") || exit 1
 if [ "$TEST_SCOPE" = "tools" ]; then
   run_stage "quick: feature tests" run_features "$OUT" --tools-only
   FT=$?
   grep -vE "^features:" "$OUT/feature.log"
   echo "$(grep -E "^features:" "$OUT/feature.log" | sed 's/  (logs:.*//') | viewport: skipped (tools-only)  (logs: $OUT)"
+  if [ $FT -eq 0 ] && [ -n "$QUICK_HEAD" ]; then
+    python3 tools/job.py record-test --commit "$QUICK_HEAD" --clean "$QUICK_CLEAN" --scope "$TEST_SCOPE" >/dev/null 2>&1 || true
+  fi
   [ $FT -eq 0 ]
   exit $?
 fi
@@ -83,4 +89,7 @@ fi
 wait "$FEATURES"; FT=$?
 grep -vE "^features:" "$OUT/feature.log"
 echo "$(grep -E "^features:" "$OUT/feature.log" | sed 's/  (logs:.*//') | viewport: $Q  (logs: $OUT)"
+if [ $VP -eq 0 ] && [ $FT -eq 0 ] && [ -n "$QUICK_HEAD" ]; then
+  python3 tools/job.py record-test --commit "$QUICK_HEAD" --clean "$QUICK_CLEAN" --scope "$TEST_SCOPE" >/dev/null 2>&1 || true
+fi
 [ $VP -eq 0 ] && [ $FT -eq 0 ]
