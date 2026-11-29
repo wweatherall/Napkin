@@ -1,0 +1,150 @@
+"""Build the example with native Draft view providers and probe the FreeCAD window."""
+import json
+import os
+import shutil
+from pathlib import Path
+import sys
+import traceback
+
+import FreeCADGui as Gui
+from pivy import coin
+
+SOURCE = Path(os.environ["NAPKIN_ARRAY_TRIAL_SOURCE"])
+OUT = Path(os.environ["NAPKIN_ARRAY_TRIAL"])
+sys.path.insert(0, str(SOURCE))
+from rows import App, COUNT, Draft, V, bounds, build, member, placed, row_object
+import Part
+from session import write_gui_document
+
+
+def show(doc):
+    view = Gui.getDocument(doc.Name).activeView()
+    Gui.updateGui()
+    # Use a fixed isometric camera. FreeCAD's view presets can animate across a macro call.
+    x = V(1, 1, 0)
+    z = V(1, -1, 1)
+    rotation = App.Rotation(x, z.cross(x), z, "ZXY")
+    center = V(195, 28, 8)
+    pos = center + rotation.multVec(V(0, 0, 800))
+    camera = view.getCameraNode()
+    camera.orientation.setValue(coin.SbRotation(*rotation.Q))
+    camera.position.setValue(*pos)
+    camera.height.setValue(400)
+    camera.focalDistance.setValue(800)
+    camera.nearDistance.setValue(10)
+    camera.farDistance.setValue(2000)
+    Gui.updateGui()
+
+
+def check_hit(view, row, point):
+    x, y = view.getPointOnScreen(point)
+    result = view.getObjectInfo((x, y))
+    assert result and result["ParentObject"] == row, (row.Label, point, result)
+    return {key: value for key, value in result.items() if key != "ParentObject"}
+
+
+def headless_probe(name, previous=None):
+    path = OUT / (name + ".FCStd")
+    if not path.exists():
+        return
+    copy = OUT / (name + "-with-view.FCStd")
+    shutil.copyfile(path, copy)
+    write_gui_document(str(copy), previous)
+    doc = App.openDocument(str(copy))
+    doc.recompute(None, True)
+    show(doc)
+    row = doc.PointArray
+    vp = row.ViewObject
+    view = Gui.getDocument(doc.Name).activeView()
+    hit = view.getObjectInfo(view.getPointOnScreen(V(170, 10, 12)))
+    picked = hit["SubName"] if hit and hit["ParentObject"] == row else "none"
+    if row.AlwaysSyncPlacement:
+        assert picked.startswith(member(doc, "Point").Name + "."), picked
+    else:
+        assert picked == "none", picked
+    with (OUT / "gui-details").open("a") as out:
+        mode = "prior native view" if previous else "fresh synthesized view"
+        out.write(f"HEADLESS VIEW {name} ({mode}) {vp.TypeId} {type(vp.Proxy).__name__} "
+                  f"visible={row.Visibility}, hit={picked}\n")
+    App.closeDocument(doc.Name)
+
+
+def main():
+    App.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt("CountBackupFiles", 0)
+    headless_probe("headless-GUI-probe")
+    headless_probe("headless-GUI-synced")
+
+    doc = build("Point")
+    doc.Label = "Board arrays — FreeCAD trial"
+    row = doc.PointArray
+    row.Label = "Point link array — moved board"
+    row.AlwaysSyncPlacement = True
+    doc.Station003.X, doc.Station003.Y, doc.Station003.Z = 160, -35, 9
+
+    ortho = Draft.make_ortho_array(doc.Board, v_x=V(50, 0, 0), n_x=8, n_y=1, n_z=1, use_link=True)
+    ortho.Label = "Ortho link array — regular row"
+    ortho.Placement = placed(V(0, 75, 0))
+    ortho.AlwaysSyncPlacement = True
+    doc.Board.Visibility = False
+    doc.Stations.Visibility = False
+    for station in doc.Stations.Links:
+        station.Visibility = False
+    Gui.Selection.clearSelection()
+    doc.recompute(None, True)
+    show(doc)
+    path = OUT / "example.FCStd"
+    doc.saveAs(str(path))
+    App.closeDocument(doc.Name)
+
+    doc = App.openDocument(str(path))
+    doc.recompute(None, True)
+    show(doc)
+    row = row_object(doc, "Point")
+    item = member(doc, "Point")
+    assert type(row.ViewObject.Proxy).__name__ == "ViewProviderDraftLink"
+    assert row.Visibility and doc.Array.Visibility and not doc.Board.Visibility
+    assert bounds(Part.getShape(item)) == (160, -35, 9, 200, -15, 21)
+    view = Gui.getDocument(doc.Name).activeView()
+    view.saveImage(str(OUT / "example.png"), 1200, 800, "Current")
+    hits = []
+    for i in range(COUNT):
+        p = V(180, -25, 21) if i == 3 else V(i * 50 + 20, 10, 12)
+        hit = check_hit(view, row, p)
+        assert hit["SubName"].startswith(member(doc, "Point", i).Name + "."), hit
+        hits.append(hit["SubName"])
+        check_hit(view, doc.Array, V(i * 50 + 20, 85, 12))
+
+    # Display-only paint on an expanded link is distinct from a material on the definition.
+    paint = item.ViewObject.ShapeMaterial
+    paint.DiffuseColor = (0.85, 0.2, 0.13)
+    item.ViewObject.ShapeMaterial = paint
+    item.ViewObject.OverrideMaterial = True
+    path = OUT / "gui-paint-probe.FCStd"
+    doc.saveAs(str(path))
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(str(path))
+    doc.recompute(None, True)
+    show(doc)
+    item = member(doc, "Point")
+    assert item.ViewObject.OverrideMaterial
+    assert not member(doc, "Point", 2).ViewObject.OverrideMaterial
+    assert item.ViewObject.ShapeMaterial.DiffuseColor[0] > 0.7
+    view = Gui.getDocument(doc.Name).activeView()
+    check_hit(view, doc.PointArray, V(180, -25, 21))
+    view.saveImage(str(OUT / "gui-paint-probe.png"), 1200, 800, "Current")
+    with (OUT / "gui-details").open("a") as info:
+        info.write(f"NATIVE GUI 16 board hits, 8 point member paths {json.dumps(hits)}; one paint override persisted\n")
+    App.closeDocument(doc.Name)
+    headless_probe("headless-GUI-synced", previous=str(OUT / "example.FCStd"))
+
+
+try:
+    main()
+except Exception:
+    traceback.print_exc()
+else:
+    (OUT / "gui-passed").write_text("ARRAY GUI TRIAL PASSED\n")
+finally:
+    for name in list(App.listDocuments()):
+        App.closeDocument(name)
+    Gui.getMainWindow().close()

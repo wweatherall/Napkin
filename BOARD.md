@@ -74,9 +74,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H229 | either | **Done**: for review (codex) | Trial: can FreeCAD's point and path link arrays hold Napkin's arrays, with copies still working as boards? | [H229](docs/handoff/H229-array-trial.md) |  |
-| H230 | either | In progress (codex since 10:41) | Properties panel: selecting a polygon board fails, and the native properties section misbehaves | [H230](docs/handoff/H230-properties-errors.md) |  |
-| H231 | either | **Ready** | Move: pick up the selection on M, and show the copy and mirror keys under the button | [H231](docs/handoff/H231-move-pickup.md) |  |
+| H230 | either | **Done**: for review (codex) | Properties panel: selecting a polygon board fails, and the native properties section misbehaves | [H230](docs/handoff/H230-properties-errors.md) |  |
+| H231 | either | In progress (codex since 10:51) | Move: pick up the selection on M, and show the copy and mirror keys under the button | [H231](docs/handoff/H231-move-pickup.md) |  |
 | H232 | either | Queued | A drawing on a board face stays attached through a move along that face | [H232](docs/handoff/H232-drawing-stays.md) | H231 |
 | H233 | either | **Ready** | Push/Pull only on closed shapes, and it says why when a loop is broken | [H233](docs/handoff/H233-closed-profiles.md) |  |
 

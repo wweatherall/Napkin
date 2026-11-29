@@ -25,7 +25,6 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
-- [H229 — Trial: can FreeCAD's point and path link arrays hold Napkin's arrays, with copies still working as boards?](handoff/H229-array-trial.md) — status: open; for: either
 - [H230 — Properties panel: selecting a polygon board fails, and the native properties section misbehaves](handoff/H230-properties-errors.md) — status: open; for: either
 - [H231 — Move: pick up the selection on M, and show the copy and mirror keys under the button](handoff/H231-move-pickup.md) — status: open; for: either
 - [H232 — A drawing on a board face stays attached through a move along that face](handoff/H232-drawing-stays.md) — status: queued (after H231); for: either
@@ -37,6 +36,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 Full entries in [handoff-archive.md](handoff-archive.md).
 
+- H229 — Trial: can FreeCAD's point and path link arrays hold Napkin's arrays, with copies still working as boards?. Resolved: merged into main by the integrator, 2026-11-29.
 - H228 — Understand the Godot crash reports: headless runs aborting while rotating their log file. Resolved: merged into main by the integrator, 2026-11-28.
 - H227 — Record each job attempt: transcript ID, start and end. Resolved: merged into main by the integrator, 2026-11-28.
 - H226 — Small conveniences: --demo on the hopper picture, a "merge main" hint, two freecadcmd quirks written down. Resolved: merged into main by the integrator, 2026-11-28.
@@ -46,9 +46,8 @@ Full entries in [handoff-archive.md](handoff-archive.md).
 - H224 — The hopper's animated picture: a colour for each agent, and the integrator and hopper watcher animated. Resolved: merged into main by the integrator, 2026-11-28.
 - H223 — Send a job to a chosen agent and model, past the routes and the quota floor (P84). Resolved: merged into main by the integrator, 2026-11-28.
 - H219 — Mutation testing for the viewport's GDScript (T171 step 3). Resolved: merged into main by the integrator, 2026-11-28.
-- H221 — The hopper watcher: a Haiku session William can ask "show me the hopper" and "how much usage is left" (P81). Resolved: merged into main by the integrator, 2026-11-28.
 
-Older: docs/handoff-archive.md (226 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
+Older: docs/handoff-archive.md (227 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
 
 ## Entry template
 
