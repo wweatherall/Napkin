@@ -35,6 +35,7 @@ import tempfile
 import threading
 import time
 import tokenize
+import traceback
 
 from test_inventory import FEATURE_SUMMARY_RE, QUICK_SUMMARY_RE, discover_feature_tests, strip_detail
 
@@ -459,8 +460,8 @@ def wait_for_process(command, cwd, env, log, budget, timeout=math.inf):
             # Children can outlive the shell even when it exits successfully.
             try:
                 os.killpg(proc.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+            except (ProcessLookupError, PermissionError):
+                pass  # nothing left to stop; macOS says EPERM for a group of exited processes
 
 
 def read_traces(root, tests):
@@ -874,6 +875,7 @@ def main(argv=None):
         print("Mutation run stopped. Finished mutants were saved.", flush=True)
         return 0
     except (OSError, RuntimeError, ValueError) as err:
+        traceback.print_exc()
         print(f"mutate: {err}", file=sys.stderr)
         return 1
 

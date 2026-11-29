@@ -379,6 +379,26 @@ with TemporaryDirectory(prefix="mutate-test-", dir=ROOT / "scratch") as folder:
           and "quick: feature tests started" in default["text"] and "FAKE TESTS" in default["text"]
           and "quick: parse passed" in default["text"])
 
+# macOS answers EPERM, not "no such process", for a group whose processes have all exited (2026-11-29).
+import mutate as _mutate
+
+
+def _refused(pid, sig):
+    raise PermissionError(1, "Operation not permitted")
+
+
+_real_killpg = os.killpg
+os.killpg = _refused
+try:
+    with open(os.devnull, "w") as quiet:
+        rc = _mutate.wait_for_process([sys.executable, "-c", "pass"], os.getcwd(), os.environ.copy(), quiet,
+                                      _mutate.Budget())
+    check("a refused cleanup of an exited process group doesn't stop the run", rc == 0)
+except PermissionError:
+    check("a refused cleanup of an exited process group doesn't stop the run", False)
+finally:
+    os.killpg = _real_killpg
+
 counts = Counter(RESULTS)
 print(f"MUTATE TESTS: {counts[True]} passed, {counts[False]} failed")
 sys.exit(bool(counts[False]))
