@@ -628,7 +628,7 @@ def _take(cwd, agent, session, now=None, out=print):
                 done_overlaps = [
                     (jid, s) for jid, s in st["jobs"].items()
                     if s.get("state") == "done" and s.get("branch")
-                    and overlap(job["touches"], touches_by_id.get(jid, ()))
+                    and overlap(job["touches"], touches_by_id.get(jid, {}))
                 ]
                 if done_overlaps:
                     _, newest_s = max(done_overlaps, key=lambda pair: (pair[1].get("done") or 0, pair[1].get("taken") or 0))
@@ -803,6 +803,15 @@ def print_answers(answers, out):
         out(f"answer from {answer['from']}: {answer['text']}")
 
 
+def has_pending_question(job):
+    return bool(job.get("question_pending")) or job.get("state") == "waiting"
+
+
+def clear_question(job):
+    for key in ("question_pending", "question", "question_kind", "since"):
+        job.pop(key, None)
+
+
 def who_is_asked(job):
     return "the integrator (scope)" if job.get("question_kind") == "scope" else "William"
 
@@ -826,8 +835,12 @@ def wait(cwd, question, jid=None, now=None, out=print, *, scope=False, wait=None
         answers = j.pop("answers", [])
         if answers:
             return k, j["taken"], j.get("session"), j.get("since"), answers
-        if (j.get("state"), j.get("question"), j.get("question_kind", "behaviour")) != ("waiting", question, kind):
-            j.update(state="waiting", question=question, question_kind=kind, since=start, beat=start)
+        same_question = has_pending_question(j) and (j.get("question"), j.get("question_kind", "behaviour")) == (question, kind)
+        if same_question:
+            if j.get("state") != "waiting":
+                j.update(state="waiting", beat=start)
+        else:
+            j.update(state="waiting", question=question, question_kind=kind, question_pending=True, since=start, beat=start)
             event(st, "waiting", k, question, start)
         out(waiting_line(k, j))
         return k, j["taken"], j.get("session"), j.get("since"), []
@@ -852,7 +865,7 @@ def wait(cwd, question, jid=None, now=None, out=print, *, scope=False, wait=None
                 out(f"{k}: this wait has ended")
                 return False
             answers = j.pop("answers", [])
-            if not answers and j.get("state") != "waiting":
+            if not answers and not has_pending_question(j):
                 out(f"{k}: this wait has ended")
                 return False
         if answers:
@@ -871,11 +884,12 @@ def answer(cwd, jid, text, source="integrator", now=None, out=print):
             out(f"refused: {jid} isn't in the queue")
             return False
         state = j.get("state")
-        if state != "waiting" and not (state == "in progress" and j.get("answers")):
+        if state not in WORKING or (not has_pending_question(j) and not j.get("answers")):
             out(f"refused: {jid} is {state}, not waiting for an answer")
             return False
         who = "William" if source == "william" else "integrator"
         j.setdefault("answers", []).append({"from": who, "text": text})
+        j.pop("question_pending", None)
         j.update(state="in progress", beat=now)
         event(st, "answered", jid, text, now)
     out(f"{jid}: answer from {who} recorded")
@@ -907,16 +921,32 @@ def run_quick(top, out=print):
     return rc == 0, output.strip().split("\n")[-1:]
 
 
-def record_test(cwd, ok=True, jid=None, commit=None, clean=None, out=print):
-    """Record a quick-test result (commit, clean, ok, at) for the current job worktree, if any."""
+def _needed_test_scope(top):
+    script = os.path.join(top, "tools", "test_scope.py")
+    if os.path.isfile(script):
+        r = subprocess.run([sys.executable, script], cwd=top, capture_output=True, text=True)
+        if r.returncode == 0 and r.stdout.strip():
+            return r.stdout.splitlines()[0].strip()
+        return "full"
+    try:
+        import test_scope
+    except ImportError:
+        return "full"
+    return test_scope.classify(top)[0]
+
+
+def record_test(cwd, ok=True, jid=None, commit=None, clean=None, scope=None, out=print):
+    """Record a quick-test result (commit, clean, ok, scope, at) for the current job worktree, if any."""
     top = toplevel(cwd)
     head = commit or git(top, "rev-parse", "HEAD").stdout.strip()
     if clean is None:
         clean = not git(top, "status", "--porcelain").stdout.strip()
+    if scope is None:
+        scope = _needed_test_scope(top)
     now = time.time()
 
     def go(st, k, j):
-        j["test"] = {"commit": head, "clean": bool(clean), "ok": bool(ok), "at": now}
+        j["test"] = {"commit": head, "clean": bool(clean), "ok": bool(ok), "scope": scope, "at": now}
         j["beat"] = now
         return k
     return with_job(cwd, jid, lambda _s: None, go)
@@ -938,6 +968,10 @@ def test(cwd, jid=None, out=print):
 
 def quick_pass_covers(top, recorded, head, out):
     if not (recorded.get("clean") and recorded.get("ok")):
+        return False
+    needed_scope = _needed_test_scope(top)
+    recorded_scope = recorded.get("scope", "full")
+    if needed_scope == "full" and recorded_scope != "full":
         return False
     passed = recorded.get("commit")
     if passed == head:
@@ -1350,6 +1384,7 @@ def done(cwd, jid=None, now=None, out=print, feedback=None, improvements=None):
     resume_cmd = find_resume_command(j.get("agent"), j.get("worktree"), taken=j.get("taken"), session=j.get("session"))
 
     def go(st, k, j):
+        clear_question(j)
         j.update(state="done", done=now, commit=head, beat=now)
         if resume_cmd:
             j["resume_cmd"] = resume_cmd
@@ -1407,6 +1442,7 @@ def return_job(cwd, jid, notes, now=None, out=print):
         if not j:
             out(f"{jid} isn't in the queue")
             return False
+        clear_question(j)
         j.update(state="returned", notes=notes, returned=now, session=None)
         st.get("launched", {}).pop(jid, None)
         event(st, "returned", jid, notes, now)
@@ -1483,6 +1519,7 @@ def reassign_job(cwd, jid, to_agent, notes=None, now=None, out=print):
         for sess_jobs in st.get("sessions", {}).values():
             while jid in sess_jobs:
                 sess_jobs.remove(jid)
+        clear_question(j)
         j.update(state="returned", agent=agent, session=None, notes=note, returned=now, worktree=wt)
         event(st, "reassigned", jid, note, now)
         branch = j.get("branch")
@@ -1554,6 +1591,8 @@ def live_label(job, act, now):
     if s == "in progress":
         if stale(job, act, now):
             return f"**Stale** ({who}, no beat since {hhmm(act)})"
+        if has_pending_question(job):
+            return f"Waiting on {who_is_asked(job)} ({who}): {job.get('question', '')}"
         return f"In progress ({who} since {hhmm(job.get('taken'))})"
     if s == "waiting":
         return f"Waiting on {who_is_asked(job)} ({who}): {job.get('question', '')}"
@@ -1585,9 +1624,9 @@ def conditions(root, st, jobs, order, now, procs=None):
             out[("returned", k, j.get("returned"), j.get("agent"))] = f"returned: {k} waits for a {j.get('agent')} worker"
         elif s in WORKING:
             act = refresh(root, j, now, (procs or {}).get(k))
-            if j["state"] == "waiting":
+            if has_pending_question(j):
                 out[("waiting", k, j.get("since"))] = waiting_line(k, j)
-            elif stale(j, act, now):
+            if j["state"] == "in progress" and stale(j, act, now):
                 out[("stale", k, act)] = (f"stale: {k} ({j.get('agent')}) no beat since {hhmm(act)}: check "
                                           f"{j.get('branch')} in {j.get('worktree')}")
     claims = branch_claims(root)
@@ -1641,7 +1680,7 @@ def status(cwd, out=print, now=None, readonly=False):
             act = refresh(root, j, now)
             left = DEADLINE - (now - act)
             extra = f"; deadline in {int(left // 60)} min" if j.get("state") == "in progress" and left > 0 else ""
-            label = waiting_line(k, j) if j.get("state") == "waiting" else f"{k}: {live_label(j, act, now)}"
+            label = waiting_line(k, j) if has_pending_question(j) else f"{k}: {live_label(j, act, now)}"
             resume = f"; resume: {j['resume_cmd']}" if j.get("resume_cmd") else ""
             out(f"{label}; {j.get('branch')}; last sign of life {hhmm(act)}{extra}{resume}")
         if not live:
@@ -2673,7 +2712,8 @@ def _cmd_run(cwd, argv, opt):
 def _cmd_record_test(cwd, argv, opt):
     clean_opt = opt("--clean")
     clean_val = None if clean_opt is None else (clean_opt == "1")
-    record_test(cwd, ok="--fail" not in argv, jid=opt("--job"), commit=opt("--commit"), clean=clean_val)
+    record_test(cwd, ok="--fail" not in argv, jid=opt("--job"), commit=opt("--commit"),
+                clean=clean_val, scope=opt("--scope"))
     return 0
 
 
@@ -2786,7 +2826,7 @@ COMMANDS = {
     "test": (WORKER_GROUP, "test [--job <id>]",
              ["run tools/quicktest.sh and record the result for the latest commit"],
              lambda cwd, argv, opt: 0 if test(cwd, opt("--job")) else 1),
-    "record-test": (WORKER_GROUP, "record-test [--fail] [--job <id>] [--commit <sha>] [--clean 0|1]",
+    "record-test": (WORKER_GROUP, "record-test [--fail] [--job <id>] [--commit <sha>] [--clean 0|1] [--scope tools|full]",
                     ["record a quick-test result for the given commit in the queue state"],
                     _cmd_record_test),
     "wait": (WORKER_GROUP, 'wait [--scope] "<question>"',

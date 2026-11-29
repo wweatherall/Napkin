@@ -2142,13 +2142,15 @@ check("done prints the missing Result line note before running the quick test",
       not r and "has no line \"Result:" in out and "no quick-test pass recorded" in out
       and out.index("has no line \"Result:") < out.index("no quick-test pass recorded"), out)
 
-# 2. gate.sh with scope tools records nothing, so done still refuses to reuse
-prev_test = state(h205_root)["jobs"]["H010"].get("test")
+# 2. gate.sh with scope tools records the pass with scope=tools, and done reuses it
 g_tools = subprocess.run(["bash", "tools/gate.sh"], cwd=h205_wt, capture_output=True, text=True)
-check("gate.sh (scope tools) passes without recording a quick-test pass",
+tools_head = sh(h205_wt, "git", "rev-parse", "HEAD").stdout.strip()
+t_tools = state(h205_root)["jobs"]["H010"].get("test") or {}
+check("gate.sh (scope tools) records commit, clean, ok, and scope=tools in job state",
       g_tools.returncode == 0 and "GATE PASS (scope tools)" in g_tools.stdout
-      and state(h205_root)["jobs"]["H010"].get("test") == prev_test,
-      (g_tools.stdout, g_tools.stderr, state(h205_root)["jobs"]["H010"]))
+      and t_tools.get("commit") == tools_head and t_tools.get("clean") is True
+      and t_tools.get("ok") is True and t_tools.get("scope") == "tools",
+      (g_tools.stdout, g_tools.stderr, t_tools))
 
 # 3. gate.sh with full scope records the pass, and a handoff-only commit + done reuses it
 open(os.path.join(h205_wt, "tools", "test_scope.py"), "w").write("print('full\\nworker/foo.py')\n")
@@ -2628,6 +2630,195 @@ with tempfile.TemporaryDirectory() as fb_tmp:
           os.listdir(os.path.join(fb_todos, "waiting_on_William")) == []
           and os.listdir(os.path.join(fb_todos, "waiting_on_integrator")) == []
           and len(job.read_state(job.state_path(fb_root)).get("feedback_read", [])) == 10)
+
+# --- H225: archived done job at take, pending question across beat/refresh, and quicktest/gate pass reuse ---
+
+# 1. Claiming past an archived done job under `one at a time` pace
+h225_claim_base = tempfile.mkdtemp(prefix="job-h225-claim-")
+h225_claim_root = os.path.join(h225_claim_base, "repo")
+os.makedirs(os.path.join(h225_claim_root, "docs", "handoff"))
+sh(h225_claim_root, "git", "init", "-q", "-b", "main")
+sh(h225_claim_root, "git", "config", "user.email", "t@example.invalid")
+sh(h225_claim_root, "git", "config", "user.name", "T")
+open(os.path.join(h225_claim_root, "docs", "agent-handoff.md"), "w").write(job.handoff.START + "\n" + job.handoff.END + "\n")
+open(os.path.join(h225_claim_root, "BOARD.md"), "w").write("Pace: one at a time\nOrder: H002\n" + job.START + "\n" + job.END + "\n")
+open(os.path.join(h225_claim_root, "docs", "handoff", "H002-new.md"), "w").write(
+    "### H002 — New job\n\nAuthor: Claude | Date: 2026-11-28 | Status: open | For: gemini\n\nTouches: tools/a.py\n"
+)
+job.handoff.write_list(h225_claim_root)
+commit(h225_claim_root, "init h225 claim")
+with job.locked(job.state_path(h225_claim_root)) as st_c:
+    st_c["jobs"]["H001"] = {"state": "done", "branch": "gemini/h001-archived", "done": 100.0}
+jid_c, out_c = run(job.take, h225_claim_root, "gemini", "h225-claim-s1")
+check("take under one-at-a-time skips archived done job with no handoff on main",
+      jid_c == "H002" and not state(h225_claim_root)["jobs"]["H002"].get("base"),
+      (jid_c, out_c, state(h225_claim_root)))
+shutil.rmtree(h225_claim_base, ignore_errors=True)
+
+# 2. Question pending survives beat/refresh, keeps status/answer/wait working, and clears on return/reassign/done
+h225_q_base, h225_q_root = repo()
+h225_q_jid, _ = run(job.take, h225_q_root, "gemini", "h225-q-worker")
+h225_q_wt = job.worktree_for(h225_q_root, h225_q_jid)
+q_clock = [time.time() + 1]
+q_jobs, q_order = job.main_view(h225_q_root)
+
+# Ask, then beat and commit+refresh, then answer twice before wait reads
+run(job.wait, h225_q_wt, "which default?", now=q_clock[0], wait=0, clock=lambda: q_clock[0])
+q_clock[0] += 10
+run(job.beat, h225_q_wt, now=q_clock[0])
+commit(h225_q_wt, "carried on after asking", when=q_clock[0] + 5)
+with job.locked(job.state_path(h225_q_root)) as st_q:
+    job.refresh(h225_q_root, st_q["jobs"][h225_q_jid], q_clock[0] + 10, procs=[])
+    cond_q = job.conditions(h225_q_root, st_q, q_jobs, q_order, q_clock[0] + 10, procs={})
+_, status_q = run(job.status, h225_q_root, now=q_clock[0] + 10)
+check("beat and refresh keep question pending in state, status, and conditions",
+      state(h225_q_root)["jobs"][h225_q_jid]["state"] == "in progress"
+      and state(h225_q_root)["jobs"][h225_q_jid].get("question_pending") is True
+      and f"waiting: {h225_q_jid} asks William: which default?" in status_q
+      and any(k[0] == "waiting" and k[1] == h225_q_jid for k in cond_q),
+      (state(h225_q_root)["jobs"][h225_q_jid], status_q, cond_q))
+
+def beat_then_two_answers(seconds):
+    q_clock[0] += seconds
+    run(job.beat, h225_q_wt, now=q_clock[0])
+    if q_clock[0] >= q_start + 10:
+        run(job.answer, h225_q_root, h225_q_jid, "first", source="william", now=q_clock[0])
+        run(job.answer, h225_q_root, h225_q_jid, "second", source="integrator", now=q_clock[0] + 1)
+
+q_start = q_clock[0]
+ok_q, out_q = run(job.wait, h225_q_wt, "which default?", wait=20, poll=5,
+                  sleep=beat_then_two_answers, clock=lambda: q_clock[0])
+check("background wait survives beat and receives two answers in order (P47)",
+      ok_q and out_q.splitlines()[-2:] == ["answer from William: first", "answer from integrator: second"],
+      (ok_q, out_q))
+
+# Old question refused after return and reassign
+for xfer in ("return", "reassign"):
+    run(job.wait, h225_q_wt, f"q before {xfer}", now=q_clock[0], wait=0, clock=lambda: q_clock[0])
+    if xfer == "return":
+        run(job.return_job, h225_q_root, h225_q_jid, "back to board")
+        next_agent = "gemini"
+    else:
+        run(job.reassign_job, h225_q_root, h225_q_jid, "codex")
+        next_agent = "codex"
+    ans_ok, ans_out = run(job.answer, h225_q_root, h225_q_jid, "too late")
+    check(f"answer refuses old question after {xfer}",
+          not ans_ok and "not waiting for an answer" in ans_out
+          and not state(h225_q_root)["jobs"][h225_q_jid].get("question_pending"),
+          (ans_ok, ans_out, state(h225_q_root)["jobs"][h225_q_jid]))
+    h225_q_jid, _ = run(job.take, h225_q_root, next_agent, f"h225-{xfer}-worker")
+    h225_q_wt = job.worktree_for(h225_q_root, h225_q_jid)
+
+# Old question refused after done
+run(job.wait, h225_q_wt, "q before done", now=q_clock[0], wait=0, clock=lambda: q_clock[0])
+hp_q = os.path.join(h225_q_wt, "docs", "handoff", state(h225_q_root)["jobs"][h225_q_jid]["handoff"])
+open(hp_q, "w").write(open(hp_q).read() + "\n| Status: answered\n\nResponse: ok.\nResult: abc1234; 1/1; ok.\n")
+open(os.path.join(h225_q_wt, ".gitignore"), "w").write("scratch/\n__pycache__/\n*.pyc\n")
+job.handoff.write_list(h225_q_wt)
+commit(h225_q_wt, "answer q job")
+_saved_qt_q = job.QUICKTEST
+job.QUICKTEST = ["true"]
+run(job.record_test, h225_q_wt, ok=True, clean=True, scope="full")
+ok_done_q, out_done_q = run(job.done, h225_q_wt, feedback="good", improvements="none")
+job.QUICKTEST = _saved_qt_q
+ans_done_ok, ans_done_out = run(job.answer, h225_q_root, h225_q_jid, "after done")
+check("answer refuses old question after done",
+      ok_done_q and not ans_done_ok and "not waiting for an answer" in ans_done_out,
+      (ok_done_q, out_done_q, ans_done_ok, ans_done_out))
+shutil.rmtree(h225_q_base, ignore_errors=True)
+
+# 3. Direct quicktest.sh pass reuse, partial/failed/dirty/narrow-scope rejections, and nested fixture isolation
+h225_t_base = tempfile.mkdtemp(prefix="job-h225-test-")
+h225_t_root = os.path.join(h225_t_base, "repo")
+os.makedirs(os.path.join(h225_t_root, "docs", "handoff"))
+os.makedirs(os.path.join(h225_t_root, "tools"))
+sh(h225_t_root, "git", "init", "-q", "-b", "main")
+sh(h225_t_root, "git", "config", "user.email", "t@example.invalid")
+sh(h225_t_root, "git", "config", "user.name", "T")
+for fn in ("job.py", "handoff.py", "gate.sh", "quicktest.sh", "test_scope.py", "test_bookkeeping.py"):
+    shutil.copy(os.path.join(HERE, fn), os.path.join(h225_t_root, "tools", fn))
+open(os.path.join(h225_t_root, "tools", "featuretest.sh"), "w").write(
+    "#!/bin/bash\necho 'features: TOOLS TESTS: 1 passed, 0 failed'\nexit 0\n"
+)
+open(os.path.join(h225_t_root, "tools", "parsecheck.sh"), "w").write("#!/bin/bash\nexit 0\n")
+open(os.path.join(h225_t_root, "tools", "fulltest.sh"), "w").write("#!/bin/bash\nexit 0\n")
+for s in ("gate.sh", "quicktest.sh", "featuretest.sh", "parsecheck.sh", "fulltest.sh"):
+    os.chmod(os.path.join(h225_t_root, "tools", s), 0o755)
+open(os.path.join(h225_t_root, ".gitignore"), "w").write("scratch/\n__pycache__/\n*.pyc\n")
+open(os.path.join(h225_t_root, "docs", "agent-handoff.md"), "w").write(job.handoff.START + "\n" + job.handoff.END + "\n")
+open(os.path.join(h225_t_root, "BOARD.md"), "w").write("Order: H030\n" + job.START + "\n" + job.END + "\n")
+open(os.path.join(h225_t_root, "docs", "handoff", "H030-qt.md"), "w").write(
+    "### H030 — Quicktest reuse\n\nAuthor: Claude | Date: 2026-11-28 | Status: open | For: gemini\n\nTouches: tools/a.py\n"
+)
+job.handoff.write_list(h225_t_root)
+commit(h225_t_root, "init h225 test")
+
+t_jid, _ = run(job.take, h225_t_root, "gemini", "h225-t-worker")
+t_wt = job.worktree_for(h225_t_root, t_jid)
+
+# Direct quicktest.sh in tools scope records scope=tools and done reuses it
+open(os.path.join(t_wt, "tools", "a.py"), "w").write("x = 1\n")
+open(os.path.join(t_wt, "docs", "handoff", "H030-qt.md"), "w").write(
+    "### H030 — Quicktest reuse\n\nAuthor: Claude | Date: 2026-11-28 | Status: answered | For: gemini\n\n"
+    "Touches: tools/a.py\n\nResponse: ok.\nResult: 0000000; 1/1; ok.\n"
+)
+job.handoff.write_list(t_wt)
+commit(t_wt, "tools-only change")
+qt_tools = subprocess.run(["bash", "tools/quicktest.sh"], cwd=t_wt, capture_output=True, text=True)
+qt_head = sh(t_wt, "git", "rev-parse", "HEAD").stdout.strip()
+qt_rec = state(h225_t_root)["jobs"][t_jid].get("test") or {}
+check("direct quicktest.sh (tools scope) records commit, clean, ok, and scope=tools",
+      qt_tools.returncode == 0 and qt_rec.get("commit") == qt_head and qt_rec.get("clean") is True
+      and qt_rec.get("ok") is True and qt_rec.get("scope") == "tools",
+      (qt_tools.stdout, qt_tools.stderr, qt_rec))
+
+# Narrower scope (tools) is NOT reused when the worktree needs full scope
+open(os.path.join(t_wt, "tools", "test_scope.py"), "w").write("print('full\\nworker/foo.py')\n")
+check("quick_pass_covers refuses a tools-scope pass when full scope is needed",
+      not job.quick_pass_covers(t_wt, qt_rec, qt_head, lambda _s: None), qt_rec)
+sh(t_wt, "git", "checkout", "--", "tools/test_scope.py")
+
+# Uncommitted tree and failed run do NOT let done skip the test
+check("quick_pass_covers refuses dirty or failed records",
+      not job.quick_pass_covers(t_wt, {"commit": qt_head, "clean": False, "ok": True, "scope": "full"}, qt_head, lambda _s: None)
+      and not job.quick_pass_covers(t_wt, {"commit": qt_head, "clean": True, "ok": False, "scope": "full"}, qt_head, lambda _s: None))
+
+# --viewport-only on a new commit must not record a pass
+open(os.path.join(t_wt, "tools", "a.py"), "w").write("x = 2\n")
+commit(t_wt, "new commit before viewport-only")
+vp_only = subprocess.run(["bash", "tools/quicktest.sh", "--viewport-only"], cwd=t_wt, capture_output=True, text=True)
+new_head = sh(t_wt, "git", "rev-parse", "HEAD").stdout.strip()
+check("quicktest.sh --viewport-only does not record a pass for the new commit",
+      (state(h225_t_root)["jobs"][t_jid].get("test") or {}).get("commit") != new_head,
+      (vp_only.returncode, vp_only.stdout, state(h225_t_root)["jobs"][t_jid].get("test")))
+
+# Failed quicktest.sh does not record a pass for the new commit
+open(os.path.join(t_wt, "tools", "featuretest.sh"), "w").write("#!/bin/bash\necho 'features: TOOLS TESTS: 0 passed, 1 failed'\nexit 1\n")
+os.chmod(os.path.join(t_wt, "tools", "featuretest.sh"), 0o755)
+commit(t_wt, "failing featuretest")
+fail_head = sh(t_wt, "git", "rev-parse", "HEAD").stdout.strip()
+qt_fail = subprocess.run(["bash", "tools/quicktest.sh"], cwd=t_wt, capture_output=True, text=True)
+check("failed quicktest.sh does not record a pass for the commit",
+      qt_fail.returncode != 0 and (state(h225_t_root)["jobs"][t_jid].get("test") or {}).get("commit") != fail_head,
+      (qt_fail.returncode, state(h225_t_root)["jobs"][t_jid].get("test")))
+
+# Restore passing featuretest, run quicktest.sh, and verify done reuses it (and doesn't touch live Napkin queue)
+open(os.path.join(t_wt, "tools", "featuretest.sh"), "w").write("#!/bin/bash\necho 'features: TOOLS TESTS: 1 passed, 0 failed'\nexit 0\n")
+os.chmod(os.path.join(t_wt, "tools", "featuretest.sh"), 0o755)
+commit(t_wt, "passing featuretest")
+live_repo = os.path.dirname(HERE)
+live_state_before = job.read_state(job.state_path(live_repo))
+qt_pass = subprocess.run(["bash", "tools/quicktest.sh"], cwd=t_wt, capture_output=True, text=True)
+pass_head = sh(t_wt, "git", "rev-parse", "HEAD").stdout.strip()
+_saved_qt_t = job.QUICKTEST
+job.QUICKTEST = ["false"]
+ok_done_t, out_done_t = run(job.done, t_wt, feedback="good", improvements="none")
+job.QUICKTEST = _saved_qt_t
+check("direct quicktest.sh pass is reused by done and fixture run leaves live queue untouched",
+      qt_pass.returncode == 0 and ok_done_t and "no quick-test pass recorded" not in out_done_t
+      and job.read_state(job.state_path(live_repo)) == live_state_before,
+      (qt_pass.returncode, ok_done_t, out_done_t))
+shutil.rmtree(h225_t_base, ignore_errors=True)
 
 print(f"JOB TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 sys.exit(0 if all(RESULTS) else 1)
