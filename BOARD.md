@@ -75,7 +75,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H212 | Codex | Claimed: branch codex/h212-components-the-sketchup-way | Components and arrays the SketchUp way: one click takes the group, inside every copy is linked, the original is marked (I82) | [H212](docs/handoff/H212-components-the-sketchup-way.md) |  |
-| H222 | either | **Ready** | Tools that say only what's needed: job.py's help from its commands, quiet numbering, feedback counted by the hopper (P82) | [H222](docs/handoff/H222-help-noise-feedback.md) |  |
 
 <!-- end of job table -->
 

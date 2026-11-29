@@ -459,12 +459,20 @@ with tempfile.TemporaryDirectory() as fb_tmp:
     unread1 = s.unread_worker_feedback(fb_repo)
     check("unread_worker_feedback returns unread entries from main:docs/worker-feedback.md",
           len(unread1) == 1 and unread1[0][0].startswith("2026-11-27 23:00 — H207"))
+    r_int = subprocess.run([sys.executable, os.path.join(HERE, "startup.py"), "--role", "integrator"],
+                           cwd=fb_repo, capture_output=True, text=True, timeout=120)
+    check("integrator brief shows only the one count line for worker feedback, never entry text (H222)",
+          "worker feedback: 1 unread; a review to-do is added at 10" in r_int.stdout
+          and "Great." not in r_int.stdout and "2026-11-27 23:00 — H207" not in r_int.stdout)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import job
     job.feedback_read(fb_repo, out=lambda _: None)
     unread2 = s.unread_worker_feedback(fb_repo)
-    check("after job.feedback_read, unread_worker_feedback is empty while docs/worker-feedback.md keeps the entry",
-          unread2 == [] and "2026-11-27 23:00 — H207" in open(fb_doc).read())
+    r_int2 = subprocess.run([sys.executable, os.path.join(HERE, "startup.py"), "--role", "integrator"],
+                            cwd=fb_repo, capture_output=True, text=True, timeout=120)
+    check("after job.feedback_read, unread_worker_feedback is empty and brief has no worker feedback line",
+          unread2 == [] and "2026-11-27 23:00 — H207" in open(fb_doc).read()
+          and "worker feedback:" not in r_int2.stdout)
 
 # H221 (P81): the hopper watcher's brief
 r_w = subprocess.run([sys.executable, os.path.join(HERE, "startup.py"), "--role", "watcher", "--hopper", "hopper-watcher-x"],

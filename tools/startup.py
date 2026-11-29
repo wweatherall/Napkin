@@ -1105,16 +1105,8 @@ def main(argv):
             else:
                 print("  (none)")
             fb_unread = unread_worker_feedback(root)
-            print("Worker feedback (unread, main:docs/worker-feedback.md):")
             if fb_unread:
-                for key, flines in fb_unread:
-                    print(f"  ### {key}")
-                    for fl in flines:
-                        if fl.strip():
-                            print(f"    {fl}")
-                print("  Mark read: python3 tools/job.py feedback-read")
-            else:
-                print("  (none)")
+                print(f"worker feedback: {len(fb_unread)} unread; a review to-do is added at 10")
             print("Next actions (read-only briefing; does not take the lock):")
             import job as _job
             for act in integrator_next_actions(lock_holder, state_note_ids, merge_info, live, len(jobs),

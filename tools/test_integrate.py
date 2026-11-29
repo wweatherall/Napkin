@@ -1405,8 +1405,9 @@ check("batch gate failure resets main to pre-batch commit, pushes nothing, and l
 
 # 16c. Passing gate merges both, pauses once for review, then --continue runs gate once and pushes once
 write(b_root, "tools/gate.sh", "#!/bin/sh\necho 'gate: PASS'\nexit 0\n")
+write(b_root, "docs/notes.md", "Example: Q-new-9.\n")
 os.chmod(os.path.join(b_root, "tools/gate.sh"), 0o755)
-sh(b_root, "git", "add", "tools/gate.sh"); sh(b_root, "git", "commit", "-qm", "passing gate")
+sh(b_root, "git", "add", "tools/gate.sh", "docs/notes.md"); sh(b_root, "git", "commit", "-qm", "passing gate")
 sh(b_root, "git", "push", "-q", "origin", "main")
 cwd = os.getcwd(); os.chdir(b_root)
 buf_ok1, buf_ok2 = io.StringIO(), io.StringIO()
@@ -1418,6 +1419,8 @@ try:
 finally:
     os.chdir(cwd)
 st_after_batch = job.read_state(job.state_path(b_root))
+batch_out = buf_ok1.getvalue()
+not_num_lines = [l for l in batch_out.splitlines() if "not numbered:" in l]
 check("batch merge with --continue runs gate once, marks H201/H202 merged, leaves H203 done, and pushes",
       rc_ok1 == 0 and rc_ok2 == 0
       and open(os.path.join(b_root, "app.txt")).read() == "v1\nv2\n"
@@ -1425,7 +1428,11 @@ check("batch merge with --continue runs gate once, marks H201/H202 merged, leave
       and st_after_batch["jobs"]["H202"]["state"] == "merged"
       and st_after_batch["jobs"]["H203"]["state"] == "done"
       and sh(b_root, "git", "rev-parse", "HEAD").stdout.strip() == sh(b_root, "git", "rev-parse", "origin/main").stdout.strip(),
-      (rc_ok1, rc_ok2, buf_ok1.getvalue(), buf_ok2.getvalue(), st_after_batch))
+      (rc_ok1, rc_ok2, batch_out, buf_ok2.getvalue(), st_after_batch))
+check("two-job batch prints the unnumbered placeholder summary line once",
+      len(not_num_lines) == 1
+      and "not numbered: 1 placeholder in 1 file (python3 tools/NUMBER_A_NEW_ID.py --dry-run lists them)" in not_num_lines[0],
+      not_num_lines)
 shutil.rmtree(b_base)
 
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")

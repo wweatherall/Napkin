@@ -246,16 +246,28 @@ check("prose examples: an example in the archive stays as written",
 check("prose examples: an example in a handoff entry stays as written, its real reference numbered",
       "Write one like Q-new-2." in read(root, "docs/handoff/H036-current.md")
       and "Logged I49." in read(root, "docs/handoff/H036-current.md"))
-check("prose examples: each one is reported with its file and line",
-      any(s.startswith("not numbered: docs/handoff-archive.md:") and "P-new-1" in s for s in said)
-      and any(s.startswith("not numbered: docs/handoff/H036-current.md:6") and "Q-new-2" in s for s in said))
+check("prose examples: history files are not reported; other files give one summary line; --dry-run lists them",
+      not any("docs/handoff-archive.md" in s for s in said)
+      and any(s == "not numbered: 1 placeholder in 1 file (python3 tools/NUMBER_A_NEW_ID.py --dry-run lists them)"
+              for s in said))
 shutil.rmtree(root)
 
-root = tree({"docs/handoff-archive.md": ARCHIVE + "\nAn example: I-new-1.\n"})
+root = tree({
+    "docs/handoff-archive.md": ARCHIVE + "\nAn example: I-new-1.\n",
+    "tests/test_inventory.json": '{"example": "T-new-9"}\n',
+})
 before = read(root, "docs/handoff-archive.md")
 got, said = run(root)
-check("only prose examples: nothing numbered, nothing changed, it says so",
-      got == {} and said[-1] == "nothing numbered" and read(root, "docs/handoff-archive.md") == before)
+check("history files and generated tests/*.json are quiet: no placeholders reported, nothing changed",
+      got == {} and said == ["no placeholders"] and read(root, "docs/handoff-archive.md") == before)
+shutil.rmtree(root)
+
+root = tree({"docs/handoff/H036-current.md": entry("H036", "Current", extra="Example A-new-1 and B-new-2.\n")})
+dry_said = []
+n.apply(root, dry_run=True, out=dry_said.append)
+check("--dry-run lists each unnumbered placeholder individually",
+      any(s.startswith("not numbered: docs/handoff/H036-current.md:") and "A-new-1" in s for s in dry_said)
+      and any(s.startswith("not numbered: docs/handoff/H036-current.md:") and "B-new-2" in s for s in dry_said))
 shutil.rmtree(root)
 
 # the real docs
