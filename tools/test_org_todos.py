@@ -81,5 +81,17 @@ plain = tempfile.mkdtemp(prefix="todos-plain-")
 subprocess.run(["git", "init", "-q", "-b", "main", plain], check=True)
 check("a checkout outside comitatus writes nothing", org_todos.todos_dir(plain) is None)
 
+# Obsidian wiki links (William, 2026-11-29): the vault root is the comitatus folder
+open(os.path.join(root, "docs", "handoff-archive.md"), "w").write("### H3 \u2014 Old job\n")
+link = org_todos.linker(root, org)
+got = org_todos.linkify("see T11, H5, H3 and docs/follow-ups.md; not T99 or docs/missing.md", link)
+check("a Work list ID links to its file", "[[08_Code_Bases/Proj/03_Past_Decisions/work/T11|T11]]" in got, got)
+check("an open job links to its file", "[[08_Code_Bases/Proj/docs/handoff/H5-review-me|H5]]" in got, got)
+check("an archived job links to its heading", "[[08_Code_Bases/Proj/docs/handoff-archive#H3 \u2014 Old job|H3]]" in got, got)
+check("a written path links once", "[[08_Code_Bases/Proj/docs/follow-ups|docs/follow-ups.md]]" in got, got)
+check("what has no file stays plain text", "not T99 or docs/missing.md" in got, got)
+body = list(org_todos.files_for("Proj", [("T11", "your call", "Choose")], "m", link).values())[0]
+check("a to-do links its own entry", "Source: [[08_Code_Bases/Proj/03_Past_Decisions/work/T11|T11]]" in body, body)
+
 print(f"ORG TODOS TESTS: {passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

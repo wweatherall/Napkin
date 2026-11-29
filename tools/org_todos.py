@@ -11,7 +11,9 @@ one_day_for_William/: each Parked Work list item: ideas for one day in the futur
 2026-11-28).
 A file is named <code base>_<ID>_<FIRST_WORDS>.md and says it is generated. Generated files that no longer match
 anything are removed; files written by hand (no generated line) are never touched. A checkout that isn't in
-comitatus/08_Code_Bases writes nothing."""
+comitatus/08_Code_Bases writes nothing. The comitatus folder is William's Obsidian vault, so every ID and file a
+to-do mentions is a wiki link to it when that file exists, and a Source line links the to-do's own entry
+(William, 2026-11-29)."""
 import os
 import re
 import subprocess
@@ -103,14 +105,68 @@ def one_day_items(root):
             if entries[ident]["meta"].get("Status", "") == "Parked"]
 
 
-def files_for(base, items, mark):
+REF = re.compile(r"(?<![\w/.\[|-])(?:(?P<path>(?:[\w.-]+/)+[\w.-]+\.(?:md|canvas|png|pdf))|(?P<id>[A-Z]\d+[a-z]?))(?![\w/\[\]|-])")
+
+
+def wiki(org, path, label, heading=""):
+    """[[path from the vault root|label]]; Obsidian wants .md left off and other extensions kept."""
+    rel = os.path.relpath(path, org).replace(os.sep, "/")
+    if rel.endswith(".md"):
+        rel = rel[:-3]
+    return f"[[{rel}{'#' + heading if heading else ''}|{label}]]"
+
+
+def linker(root, org):
+    """A function giving the wiki link for an ID or a written path, or None when there's no such file."""
+    jobs, folder = {}, os.path.join(root, "docs", "handoff")
+    archive = os.path.join(root, "docs", "handoff-archive.md")
+    for m in re.finditer(r"^### ((H\d+) .*)$", read(root, "docs/handoff-archive.md"), re.M):
+        jobs[m.group(2)] = (archive, m.group(1).strip())
+    for n in os.listdir(folder) if os.path.isdir(folder) else []:
+        m = re.match(r"(H\d+)-.*\.md$", n)
+        if m:
+            jobs[m.group(1)] = (os.path.join(folder, n), "")
+    places = [os.path.join(base, "03_Past_Decisions", kind) for base in (root, org)
+              for kind in ("work", "rulings", "questions")] + [os.path.join(org, "01_Principles")]
+
+    def link(ref, is_path=False):
+        if is_path:
+            for base in (root, org):
+                path = os.path.join(base, ref)
+                if os.path.isfile(path):
+                    return wiki(org, path, ref)
+            return None
+        if ref in jobs:
+            return wiki(org, jobs[ref][0], ref, jobs[ref][1])
+        for place in places:
+            path = os.path.join(place, ref + ".md")
+            if os.path.isfile(path):
+                return wiki(org, path, ref)
+        return None
+    return link
+
+
+def linkify(text, link):
+    def one(m):
+        found = link(m.group("path"), True) if m.group("path") else link(m.group("id"))
+        return found or m.group(0)
+    return REF.sub(one, text)
+
+
+def files_for(base, items, mark, link=None):
     files, seen = {}, {}
     for ident, kind, text in items:
         name = f"{base}_{ident}_{slug(text)}.md"
         seen[name] = seen.get(name, 0) + 1
         if seen[name] > 1:
             name = name[:-3] + f"_{seen[name]}.md"
-        files[name] = f"{mark}\n\n# {ident} ({kind})\n\n{text}\n\nFrom {base} (comitatus/08_Code_Bases/{base}).\n"
+        source = ""
+        if link:
+            own = link("docs/follow-ups.md", True) if kind.startswith("follow-up") else link(ident)
+            source = f"Source: {own}\n\n" if own else ""
+            text = linkify(text, link)
+        files[name] = (f"{mark}\n\n# {ident} ({kind})\n\n{text}\n\n{source}"
+                       f"From {base} (comitatus/08_Code_Bases/{base}).\n")
     return files
 
 
@@ -148,10 +204,11 @@ def main(argv=None):
     mark = MARK.format(base=base)
     dry = "--dry-run" in argv
     quiet = (lambda *a: None) if "--quiet" in argv else print
-    changed = sync(os.path.join(todos, "waiting_on_William"), files_for(base, william_items(root), mark), mark, dry, quiet)
-    changed += sync(os.path.join(todos, "waiting_on_integrator"), files_for(base, integrator_items(root), mark), mark,
+    link = linker(root, os.path.dirname(todos))
+    changed = sync(os.path.join(todos, "waiting_on_William"), files_for(base, william_items(root), mark, link), mark, dry, quiet)
+    changed += sync(os.path.join(todos, "waiting_on_integrator"), files_for(base, integrator_items(root), mark, link), mark,
                     dry, quiet)
-    changed += sync(os.path.join(todos, "one_day_for_William"), files_for(base, one_day_items(root), mark), mark, dry, quiet)
+    changed += sync(os.path.join(todos, "one_day_for_William"), files_for(base, one_day_items(root), mark, link), mark, dry, quiet)
     if changed and not dry:
         import comitatus_commit
         comitatus_commit.commit(os.path.dirname(todos), [todos], f"06_To-dos: {base}'s items (generated)", out=quiet)
