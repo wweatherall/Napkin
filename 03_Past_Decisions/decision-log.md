@@ -407,6 +407,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T174 | One quota reader: a 'quota left now' function in comitatus/09_Tools/MEASURE_TOKEN_USE.p... | Open |
 | T175 | Measure what agents read per job, from their saved transcripts (ChatGPT's review, 2026-... | Open |
 | T176 | Go through the start-up briefs (02_Habits/REMEMBER_WHO_YOU_ARE.py: the integrator's, th... | Open |
+| T177 | Path link arrays: let Napkin lay copies of a board along a drawn path, as a FreeCAD Dra... | Open |
 
 ## Tunables
 
