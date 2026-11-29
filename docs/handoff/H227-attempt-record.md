@@ -1,6 +1,6 @@
 ### H227 — Record each job attempt: transcript ID, start and end
 
-Author: Claude (integrator) | Date: 2026-11-28 | Status: queued (after H225) | For: either
+Author: Claude (integrator) | Date: 2026-11-28 | Status: open | For: either
 
 References: worker feedback H216 (Codex's idea); T175, H216. William, 2026-11-28: "do codex's idea about start and end
 times". Queued after H225 because both change `tools/job.py`.
