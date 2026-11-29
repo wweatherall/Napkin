@@ -126,7 +126,9 @@ func _orbit_by(dyaw_deg: float, steps: int) -> void:
 	await _frames(2)
 
 func _grab(p_model: Vector3) -> void:
-	await _key(KEY_M)
+	# Exercise the manual grab path, including when the fixture has a selection.
+	m.set_tool("move")
+	await _frames(1)
 	await _drag_to(p_model, 10); await _press()
 
 func _log_move(tag: String) -> void:

@@ -30,3 +30,10 @@ hint shows and follows the mode. Full gate.
 What can fail (P42):
 - Selecting by a click then pressing M without moving the mouse: no motion event has arrived yet.
 - A typed distance right after M: its direction is from the original corner to the cursor, not from the click.
+
+Architecture: The registered keyboard shortcut now tells Main when it activates a tool. Main supplies the current
+cursor and whether it is over the view to the optional Tool shortcut hook. Move owns the deferred pickup and feeds
+the chosen anchor into its existing gesture and snapping path.
+
+Architecture: Move supplies the modifier hint text. The UI positions it below the active tool button and owns
+the toolbar, status and Properties bounds used for shortcut pickup.

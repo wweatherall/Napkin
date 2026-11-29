@@ -149,6 +149,190 @@ func run() -> void:
 		[moved, m.ops.back(), length_id, m.length_id])
 
 
+	await _shortcut_boards()
+	await _shortcut_drawings()
+	await _shortcut_entered_copy()
+
+
+func _shortcut_boards() -> void:
+	var size := Vector3(100, 60, 18)
+	await harness._fresh("move_shortcut", harness._plank(1, Vector3.ZERO, size)
+		+ harness._plank(2, Vector3(200, 50, 0), size) + harness._plank(3, Vector3(400, 0, 0), size))
+	await harness._view(Vector3(220, 60, 0), -12, -76, 0.95)
+	var first := harness.id("b1")
+	var second := harness.id("b2")
+	var initial_ops := m.ops.duplicate()
+	var toolbar_before: Rect2 = m.ui._bar.get_global_rect()
+	var buttons_before := _toolbar_button_rects()
+	await harness._key(KEY_M)
+	harness._ok("M without a selection waits for a manual grab", m.tool == "move" and not m.tools["move"].in_gesture())
+	m.set_tool("select")
+	var cursor := Vector3(78, 51, 18)
+	await harness._click_at(cursor)
+	await harness._key(KEY_M)
+	var anchor: Vector3 = m.move_state.get("ref", Vector3.INF)
+	var movement: Vector3 = m.move_state.get("vec", Vector3.ZERO)
+	var projected := harness._screen_of(anchor, Vector2.ZERO) if anchor.is_finite() else Vector2.INF
+	var is_nearest: bool = anchor in m.body_verts[first]
+	for corner in m.body_verts[first]:
+		is_nearest = is_nearest and projected.distance_squared_to(m.cursor2d.position) <= \
+			harness._screen_of(corner, Vector2.ZERO).distance_squared_to(m.cursor2d.position) + 0.01
+	harness._ok("M after a Select click previews from the nearest projected corner without mouse motion",
+		m.selection == [first] and is_nearest and movement.length() > 1.0
+		and m.marker.visible and m.overlay.mesh != null and m.ops == initial_ops, [anchor, movement, m.selection])
+
+	var hint: Label = m.ui._toolbar_note_text
+	var hint_rect: Rect2 = m.ui._toolbar_note.get_global_rect()
+	var button_center: float = m.ui.tool_buttons["move"].get_global_rect().get_center().x
+	var view_rect := m.get_viewport().get_visible_rect()
+	harness._ok("Move modifier hint fits beneath the button without shifting the toolbar or meeting Properties",
+		hint.is_visible_in_tree() and hint.text == "Option = copy (×N or /N)    Shift = mirror"
+		and is_equal_approx(hint_rect.get_center().x, button_center) and hint_rect.position.y >= toolbar_before.end.y
+		and view_rect.size.x == 1280 and view_rect.encloses(hint_rect)
+		and not hint_rect.intersects(m.properties_panel.get_global_rect())
+		and m.ui._bar.get_global_rect() == toolbar_before and _toolbar_button_rects() == buttons_before, hint_rect)
+	await harness._key(KEY_ALT)
+	harness._ok("Option marks Copy in the toolbar", m.tools["move"].copy and "[Copy]" in hint.text and not "[Mirror]" in hint.text, hint.text)
+	await harness._key_state(KEY_SHIFT, true)
+	await harness._key_state(KEY_SHIFT, false)
+	harness._ok("Shift marks Mirror alongside Copy in the toolbar", m.tools["move"].mirror and "[Copy]" in hint.text and "[Mirror]" in hint.text, hint.text)
+	await harness._key(KEY_ESCAPE)
+	harness._ok("Escape restores selection, geometry and toolbar mode after M", m.selection == [first] and m.ops == initial_ops
+		and harness._bbox(first).slice(0, 3) == [0.0, 0.0, 0.0] and not m.tools["move"].in_gesture()
+		and not m.marker.visible and m.overlay.mesh == null and not "[" in hint.text, [m.selection, hint.text])
+
+	# Reuse the same cursor so an immediately typed distance can only follow the shortcut's initial direction.
+	await harness._key(KEY_M)
+	await harness._type("35mm\n")
+	await harness._wait_wave()
+	var op: Dictionary = m.ops.back()
+	var vec: Array = op.get("vector", [0.0, 0.0, 0.0])
+	harness._ok("A distance typed immediately after M moves along the initial corner-to-cursor direction",
+		op.get("targets") == [first] and Vector3(vec[0], vec[1], vec[2]).is_equal_approx(movement.normalized() * 35.0),
+		[op, movement])
+	m.undo()
+	await harness._wait_wave()
+
+	await harness._key(KEY_M)
+	await harness._double_click_at(cursor)
+	await harness._wait_wave()
+	harness._ok("A drop reported as a double-click still commits M's preview once", m.ops.size() == initial_ops.size() + 1
+		and m.ops.back().get("targets") == [first] and not m.tools["move"].in_gesture(), m.ops.back())
+	m.undo()
+	await harness._wait_wave()
+
+	m.set_tool("select")
+	harness._ok("The modifier note hides when another tool is active", not hint.is_visible_in_tree())
+	await harness._click_at(Vector3(50, 30, 18))
+	await harness._key_state(KEY_SHIFT, true)
+	await harness._click_at(Vector3(280, 96, 18))
+	await harness._key_state(KEY_SHIFT, false)
+	m.cursor2d.position = m.ui.tool_buttons["move"].get_global_rect().get_center()
+	await harness._key(KEY_M)
+	harness._ok("M over the toolbar defers pickup", m.selection == [first, second] and m.tools["move"].in_gesture()
+		and m.move_state.is_empty() and m.overlay.mesh == null and not m.marker.visible, m.selection)
+	await harness._key(KEY_ESCAPE)
+	harness._ok("Escape while waiting for the view keeps both selected boards", m.selection == [first, second]
+		and not m.tools["move"].in_gesture() and m.ops == initial_ops, m.selection)
+	m.cursor2d.position = Vector2(-1, 400)
+	await harness._key(KEY_M)
+	harness._ok("M outside the window also waits for the view", m.move_state.is_empty() and not m.marker.visible)
+	await harness._drag_to(Vector3(320, 140, 18), 4)
+	harness._ok("A deferred M picks up both boards on entering empty view space", m.tools["move"].in_gesture()
+		and m.move_state.get("unit", {}).get("bodies") == [first, second] and m.marker.visible, m.selection)
+	await harness._key(KEY_ESCAPE)
+
+	# With the cursor in empty view space, the nearest corner can belong to either selected board.
+	await harness._key(KEY_M)
+	anchor = m.move_state.get("ref", Vector3.INF)
+	var local: bool = anchor in m.body_verts[second]
+	await harness._drag_to(Vector3(400, 0, 18), 4)
+	var snapped: bool = m.move_state.get("kind") == "endpoint" and Main.m2g(Vector3(400, 0, 18)).is_equal_approx(m.marker.position)
+	await harness._press()
+	await harness._wait_wave()
+	op = m.ops.back()
+	harness._ok("M with several boards grabs a corner of the nearest board and clicks onto an endpoint as one move",
+		local and snapped and op.get("targets") == [first, second] and m.ops.size() == initial_ops.size() + 1,
+		[anchor, snapped, op])
+
+	m.undo()
+	await harness._wait_wave()
+	m.sel.set_selection([first])
+	await harness._drag_to(Vector3(160, 42, 18), 4)
+	await harness._key(KEY_M)
+	await harness._key(KEY_RIGHT)
+	await harness._key(KEY_ALT)
+	await harness._type("/2\n")
+	var dividing: bool = m.move_state.get("count") == 2 and m.move_state.get("divide", false)
+	await harness._type("120mm\n")
+	await harness._wait_wave()
+	op = m.ops.back()
+	var copies: Array = op.get("new_ids", [])
+	harness._ok("Option and a divide count during keyboard pickup place evenly spaced copies on the locked axis",
+		dividing and op.get("targets") == [first] and copies.size() == 2
+		and harness._bbox(copies[0])[0] == 60.0 and harness._bbox(copies[1])[0] == 120.0, op)
+
+
+func _toolbar_button_rects() -> Array:
+	return m.ui.tool_buttons.values().map(func(button): return button.get_global_rect())
+
+
+func _shortcut_drawings() -> void:
+	var centre := Vector3(122, 59, 0)
+	await harness._fresh("move_shortcut_drawings", [
+		{"id": "r1", "type": "circle", "plane": {"origin": [110, 65, 0], "normal": [0, 0, 1]}, "center": [12, -6], "radius": 37},
+		{"id": "r2", "type": "line", "plane": {"origin": [230, 80, 0], "normal": [0, 0, 1]}, "end": [320, 80, 0]}])
+	m._rebuild_rect_drafts()
+	await harness._view(Vector3(210, 65, 0), 0, -82, 0.78)
+	m.set_tool("select")
+	await harness._click_at(centre + Vector3(17, 8, 0))
+	await harness._key(KEY_M)
+	var anchor: Vector3 = m.move_state.get("ref", Vector3.INF)
+	await harness._drag_to(centre + Vector3(22, 31, 0), 4)
+	await harness._press()
+	await harness._wait_wave()
+	var circle := harness.id("r1")
+	harness._ok("M picks up a circle by its centre and a click moves the circle intact",
+		anchor.is_equal_approx(centre) and m.ops.back().get("targets") == [circle]
+		and m.rects[circle].pts[0].is_equal_approx(centre + Vector3(57, 30, 0)), [anchor, m.ops.back()])
+
+	m.set_tool("select")
+	await harness._click_at(Vector3(302, 80, 0))
+	await harness._key(KEY_M)
+	anchor = m.move_state.get("ref", Vector3.INF)
+	await harness._key(KEY_RIGHT)
+	await harness._type("45mm\n")
+	await harness._wait_wave()
+	var line := harness.id("r2")
+	harness._ok("M picks up a drawing by its nearest endpoint and a typed length moves it along the locked axis",
+		anchor.is_equal_approx(Vector3(320, 80, 0)) and m.ops.back().get("targets") == [line]
+		and m.pres.profiles.loose_lines[line].b.is_equal_approx(Vector3(275, 80, 0)), [anchor, m.ops.back()])
+
+
+func _shortcut_entered_copy() -> void:
+	await harness._fresh("move_shortcut_entered_copy", harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18))
+		+ [{"id": "mv1", "type": "move", "targets": ["b1"], "vector": [150, 0, 0], "copy": true,
+			"count": 2, "new_ids": ["b2", "b3"]}])
+	await harness._view(Vector3(195, 25, 0), 0, -80, 1.15)
+	m.set_tool("select")
+	var on_copy := Vector3(230, 34, 18)
+	await harness._double_click_at(on_copy)
+	await harness._click_at(on_copy)
+	await harness._key(KEY_M)
+	var member := harness.id("b2")
+	var isolated: bool = m.context == "component:" + member and m.move_state.get("body") == member
+	await harness._key(KEY_LEFT)
+	await harness._drag_to(Vector3(250, 130, 18), 4)
+	await harness._type("80mm\n")
+	await harness._wait_wave()
+	var original := harness.id("b1")
+	var sibling := harness.id("b3")
+	harness._ok("M inside an entered copy moves only that member and preserves the shared shape",
+		isolated and m.ops.back().get("targets") == [member] and m.ops.back().get("detach", false)
+		and harness._bbox(member)[1] == 80.0 and harness._bbox(original)[1] == 0.0 and harness._bbox(sibling)[1] == 0.0
+		and m.body_family.get(member, "") == m.body_family.get(original, "missing"), m.ops.back())
+
+
 func _begin_copy() -> void:
 	await harness._fresh("move_copy_counts", harness._plank(1, Vector3.ZERO, Vector3(90, 50, 18)))
 	await harness._view(Vector3(240, 25, 0), -30, -45, 2.2)
