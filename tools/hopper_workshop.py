@@ -549,7 +549,8 @@ class WorkshopDisplay:
                 rows = rows[:max(0, height - 1)] + [fit(f'[{hidden} more lines; enlarge window]', width)]
                 picture = '\n'.join(rows)
             if picture != self.last:
-                self.stream.write('\033[H' + picture + '\033[J')
+                # Clear the rest of every line: the picture leaves the last column free, so old text stays there.
+                self.stream.write('\033[H' + picture.replace('\n', '\033[K\n') + '\033[K\033[J')
                 self.stream.flush()
                 self.last = picture
             remaining = deadline - self.monotonic()

@@ -1927,6 +1927,25 @@ def _close_merged_windows(root, now=None, out=print, closer=None, alive_fn=None,
                     wins[idx]["closed"] = now
 
 
+def hopper_window_path(cwd=None):
+    return os.path.join(common_dir(cwd), "napkin-hopper-window.json")
+
+
+def close_old_hopper_window(root, out=print, closer=None, window_tty_fn=None, tty_pids_fn=None):
+    """Close the window the last hopper ran in, so restarts don't pile windows up (William, 2026-11-28). Left alone
+    when it's gone, its tty is another window's now, or something is still running in it."""
+    import launch
+    try:
+        with open(hopper_window_path(root), encoding="utf-8") as f:
+            win = json.load(f)
+        wid, tty = win["id"], win["tty"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    if (window_tty_fn or launch.window_tty)(wid) != tty or (tty_pids_fn or launch.tty_pids)(tty):
+        return False
+    return (closer or launch.close_terminal)(wid, out=out) == 0
+
+
 DIGEST = "integrator-digest.md"   # in .git/: what the integrator did on William's standing permissions (P79, P80)
 
 
@@ -2603,9 +2622,15 @@ def hopper(cwd, dry_run=False, launcher=None, out=print, now=None, sleep=time.sl
                 out(f"hopper already running (pid {existing})")
                 return 1
         cmd = f"cd {shlex.quote(root)} && python3 tools/RUN_THE_HOPPER.py --forever"
-        rc = launch.open_terminal(cmd, dry_run=dry_run, out=out)
+        if dry_run:
+            return launch.open_terminal(cmd, dry_run=True, out=out)
+        close_old_hopper_window(root, out=out)
+        rc, win = launch.open_terminal_window(cmd, out=out)
         if rc != 0:
             return rc
+        if win and "id" in win:
+            with open(hopper_window_path(root), "w", encoding="utf-8") as f:
+                json.dump({k: win[k] for k in ("id", "tty") if k in win}, f)
         if not dry_run:
             out("opened hopper in a new Terminal window (python3 tools/RUN_THE_HOPPER.py --forever)")
         return 0

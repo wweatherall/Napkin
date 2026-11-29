@@ -2894,5 +2894,19 @@ check("an unwritable attempt log is reported once and reassignment still succeed
       and unavailable_out.count("could not write attempt record") == 1, unavailable_out)
 shutil.rmtree(attempt_base, ignore_errors=True)
 
+# the old hopper window is closed when a new one opens, unless it's still in use
+with tempfile.TemporaryDirectory() as hw_tmp:
+    sh(hw_tmp, "git", "init", "-q", "-b", "main")
+    closed_ids = []
+    def _close(tty_now="/dev/ttys9", procs=()):
+        return job.close_old_hopper_window(hw_tmp, closer=lambda w, out=None: closed_ids.append(w) or 0,
+                                           window_tty_fn=lambda w: tty_now, tty_pids_fn=lambda t: list(procs))
+    check("no recorded hopper window: nothing closed", not _close() and closed_ids == [])
+    with open(job.hopper_window_path(hw_tmp), "w") as f:
+        json.dump({"id": 42, "tty": "/dev/ttys9"}, f)
+    check("a hopper window still running something is left open", not _close(procs=[(7, "python")]) and closed_ids == [])
+    check("a hopper window whose tty moved on is left alone", not _close(tty_now="/dev/ttys1") and closed_ids == [])
+    check("an idle old hopper window is closed", _close() and closed_ids == [42], closed_ids)
+
 print(f"JOB TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 sys.exit(0 if all(RESULTS) else 1)

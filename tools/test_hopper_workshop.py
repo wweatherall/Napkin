@@ -136,6 +136,13 @@ class WorkshopTests(unittest.TestCase):
         self.assertLessEqual(len(out.getvalue().splitlines()), 12)
         self.assertIn('more lines', out.getvalue())
 
+    def test_every_drawn_line_clears_what_was_after_it(self):
+        out = io.StringIO()
+        d = WorkshopDisplay(out, width=lambda: 78, height=lambda: 80)
+        d.draw_for(demo_snapshot(), 0)
+        body = out.getvalue().split('\x1b[H', 1)[1].removesuffix('\x1b[J')
+        self.assertTrue(all(line.endswith('\x1b[K') for line in body.split('\n')))
+
     def test_empty_static(self):
         s = make_snapshot({}, [], [])
         self.assertEqual(render(s, now=1, frame=0), render(s, now=1, frame=25))
