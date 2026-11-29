@@ -77,3 +77,7 @@
 ### 2026-11-28 18:01 — H224 (gemini, a0f9cdea-ee17-475c-9c5a-22a48fe780e3, first submit)
 - **How was working on this job in our code base?** The H224 brief was clear and well-structured; one small note is that --demo lives on tools/hopper_workshop.py rather than tools/SHOW_THE_HOPPER.py, though the workshop checks and pty preview were easy to verify.
 - **Any improvements you can think of?** Supporting --demo in tools/SHOW_THE_HOPPER.py (or forwarding it to hopper_workshop) would make python3 tools/SHOW_THE_HOPPER.py --demo --watch work directly as written in the brief.
+
+### 2026-11-28 18:22 — H222 (gemini, e8f99478-a014-4bf7-9564-658727ff770a, first submit)
+- **How was working on this job in our code base?** The H222 brief was crystal clear—each of the four noise and safety issues had an exact root cause, clear Touches, and concrete verification checks.
+- **Any improvements you can think of?** None for this job; unifying job.py dispatch and help into COMMANDS and keeping tests isolated with GIT_CEILING_DIRECTORIES already makes the tools workflow cleaner.
