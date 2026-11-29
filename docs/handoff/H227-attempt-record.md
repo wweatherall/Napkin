@@ -45,3 +45,25 @@ Architecture: `tools/job.py` owns the active attempt number and the append-only 
 Architecture: `tools/reading_cost.py` uses verified transcript IDs and timestamp windows from completed attempts.
 
 Result: fa44e1a; full merge gate passed with 458 quick viewport checks, 350 queue checks and 10 reading-cost checks; closed attempts append to shared Git history and supply the reading-cost timeline.
+
+Response — Codex (worker), 2026-11-28, return round, `codex/h227-attempt-record`, `eb13ec4`.
+
+Gemini now allows up to three seconds between the reported finish of a successful claim and the queue's start time.
+The claim must name the exact job and worktree. Two matching sessions yield a null transcript ID. With the worktrees
+removed, the lookup returned these Gemini transcript IDs from the saved claims:
+
+| Job | Transcript ID |
+|---|---|
+| H222 | `e8f99478-a014-4bf7-9564-658727ff770a` |
+| H223 | `211a1781-b12e-47ae-b73f-b787473631bc` |
+| H224 | `a0f9cdea-ee17-475c-9c5a-22a48fe780e3` |
+| H225 | `19759897-bd01-42ab-8b77-f310f8c47fbe` |
+
+All four match the queue's saved resume IDs. On Claude's H149, the queue's 07:40:03.548 start fell inside the
+07:40:02.393–07:40:05.976 call interval and the exact matcher resolved the session.
+
+Submitting a follow-up commit before review works again. A worker resuming directly from a return can also submit
+from the existing worktree. Both paths update the submitted commit and keep one history record for the original claim.
+The regression checks cover both paths, the real Gemini timestamp shape and ambiguous sessions.
+
+Result: eb13ec4; quick test and full merge gate passed with 458 quick viewport checks, 351 queue checks and 11 reading-cost checks; Gemini claim matching tolerates rounded times and follow-up submissions preserve attempt history.
