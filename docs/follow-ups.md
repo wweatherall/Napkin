@@ -33,3 +33,4 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H202 (2026-11-28): After William replays both, ask which look best shows that the board kept its length and the fit let go.
 - H221 (2026-11-28): a stop with a reason is only kept when a hopper is running ("nothing to stop" records nothing, as before).
 - H212 (2026-11-28): On William's file, a separate Push/Pull attempt on b18's oblique outer side was rejected by FreeCAD's geometric face matching. The extrusion-end and pocket checks above both passed. The scratch baseline and final replay logs are in `scratch/h212-model/`.
+- integrator (2026-11-28): after a launch timeout the hopper launches the job again without closing the window that never took it: six `codex resume` windows of one session piled up for H227 over an hour, all at a startup prompt. A relaunch should close or reuse the earlier window, and give up after a couple of tries.
