@@ -15,16 +15,24 @@ if HERE not in sys.path:
 
 import hopper_workshop
 from hopper_workshop import (
+    ANSI_RE,
+    CLAUDE_COLOR,
+    GEMINI_RAINBOW,
     ICONS,
+    IntegratorState,
     SPRITES,
     UNKNOWN,
     WorkshopDisplay,
     cells,
     demo_snapshot,
+    load_snapshot,
     make_snapshot,
     render,
     sprite,
+    use_colour,
+    watcher_sprite,
 )
+import integrator
 import job
 
 
@@ -220,6 +228,128 @@ class WorkshopTests(unittest.TestCase):
             self.assertEqual(len(steps), 2)
             self.assertIn('workshop draw error (RuntimeError: bad queue)', out_text)
             self.assertIn("INTEGRATOR'S DESK", out_text)
+
+    def test_colour_layout_matches_colourless(self):
+        snap = demo_snapshot()
+        for width in (30, 78, 120):
+            for compact in (False, True):
+                with self.subTest(width=width, compact=compact):
+                    plain = render(snap, width=width, now=10_000, frame=2, compact=compact, color=False)
+                    coloured = render(snap, width=width, now=10_000, frame=2, compact=compact, color=True)
+                    self.assertIn('\x1b[38;5;', coloured)
+                    self.assertNotIn('\x1b', plain)
+                    self.assertEqual(ANSI_RE.sub('', coloured), plain)
+                    self.assertTrue(all(cells(line) <= width for line in coloured.splitlines()))
+
+    def test_agent_colours_and_gemini_rainbow_motion(self):
+        claude_art = '\n'.join(sprite('claude', frame=0, active=True, color=True))
+        codex_art = '\n'.join(sprite('codex', frame=0, active=True, color=True))
+        gem_active_0 = sprite('gemini', frame=0, active=True, color=True)
+        gem_active_2 = sprite('gemini', frame=2, active=True, color=True)
+        gem_wait_0 = sprite('gemini', frame=0, active=False, color=True)
+        gem_wait_2 = sprite('gemini', frame=2, active=False, color=True)
+
+        self.assertIn(f'\x1b[38;5;{CLAUDE_COLOR}m', claude_art)
+        self.assertNotEqual(claude_art, codex_art)
+        self.assertIn('\x1b[38;5;255m', codex_art)
+        self.assertNotEqual(gem_active_0, gem_active_2)
+        self.assertEqual(gem_wait_0, gem_wait_2)
+        # Leading Gemini colour is blue, and all four rainbow colours appear.
+        wait_codes = [int(m) for m in __import__('re').findall(r'\x1b\[38;5;(\d+)m', ''.join(gem_wait_0))]
+        self.assertEqual(wait_codes[0], GEMINI_RAINBOW[0])
+        self.assertTrue(set(GEMINI_RAINBOW).issubset(set(wait_codes)))
+        name_codes = [int(m) for m in __import__('re').findall(r'\x1b\[38;5;(\d+)m', hopper_workshop._paint('GEMINI', 'gemini', color=True))]
+        self.assertEqual(name_codes[:4], list(GEMINI_RAINBOW))
+
+    def test_colour_gating_no_color_term_dumb_and_non_tty(self):
+        class FakeStream(io.StringIO):
+            def __init__(self, tty):
+                super().__init__()
+                self._tty = tty
+            def isatty(self):
+                return self._tty
+
+        with mock.patch.dict(os.environ, {'TERM': 'xterm-256color'}, clear=False):
+            os.environ.pop('NO_COLOR', None)
+            self.assertTrue(use_colour(FakeStream(True)))
+            self.assertFalse(use_colour(FakeStream(False)))
+
+        with mock.patch.dict(os.environ, {'TERM': 'xterm-256color', 'NO_COLOR': '1'}):
+            self.assertFalse(use_colour(FakeStream(True)))
+            d = WorkshopDisplay(FakeStream(True), width=lambda: 78, height=lambda: 40)
+            self.assertFalse(d.color)
+
+        with mock.patch.dict(os.environ, {'TERM': 'dumb'}):
+            os.environ.pop('NO_COLOR', None)
+            self.assertFalse(use_colour(FakeStream(True)))
+            d = WorkshopDisplay(FakeStream(True), width=lambda: 78, height=lambda: 40)
+            self.assertFalse(d.color)
+
+        snap = demo_snapshot()
+        with mock.patch('sys.stdout', FakeStream(False)):
+            self.assertNotIn('\x1b', render(snap, width=78, frame=2))
+
+    def test_job_title_escape_stripped_even_with_colour(self):
+        st = {'jobs': {'H1': {'state': 'in progress', 'agent': 'claude',
+                              'taken': 9_900, 'title': 'Fix \x1b[2J clear'}}}
+        jobs = [{'id': 'H1', 'item': 'Fix \x1b[2J clear', 'kind': 'in progress'}]
+        snap = make_snapshot(st, jobs, ['H1'])
+        pic = render(snap, width=78, now=10_000, frame=1, color=True)
+        self.assertNotIn('\x1b[2J', pic)
+        self.assertIn('Fix [2J clear', ANSI_RE.sub('', pic))
+
+    def test_integrator_desk_animation_states(self):
+        now = 10_000
+        fresh = make_snapshot({}, [], [], integrator=IntegratorState('napkin-73', seen=now - 60, merging=False))
+        merging = make_snapshot({}, [], [], integrator=IntegratorState('napkin-73', seen=now - 900, merging=True))
+        stale = make_snapshot({}, [], [], integrator=IntegratorState('napkin-73', seen=now - 600, merging=False))
+        nobody = make_snapshot({}, [], [], integrator=None)
+
+        self.assertNotEqual(render(fresh, now=now, frame=0), render(fresh, now=now, frame=2))
+        self.assertNotEqual(render(merging, now=now, frame=0), render(merging, now=now, frame=2))
+        self.assertEqual(render(stale, now=now, frame=0), render(stale, now=now, frame=2))
+        self.assertIn('napkin-73', render(stale, now=now, frame=0))
+        self.assertNotIn('INTEGRATOR /', render(nobody, now=now, frame=0))
+        # Compact mode fits integrator on one line.
+        compact_lines = [l for l in render(fresh, width=78, now=now, compact=True).splitlines() if 'INTEGRATOR /' in l]
+        self.assertEqual(len(compact_lines), 1)
+
+    def test_watcher_drawn_only_when_running_and_blinks(self):
+        with_watcher = make_snapshot({}, [], [], watcher='claude-watch-1')
+        no_watcher = make_snapshot({}, [], [], watcher=None)
+        pic_open = render(with_watcher, width=78, frame=0)
+        pic_blink = render(with_watcher, width=78, frame=15)
+        self.assertIn('HOPPER WATCHER', pic_open)
+        self.assertIn('claude-watch-1', pic_open)
+        self.assertIn('(o o)', pic_open)
+        self.assertIn('(- -)', pic_blink)
+        self.assertNotIn('HOPPER WATCHER', render(no_watcher, width=78, frame=0))
+        self.assertEqual(len(watcher_sprite(frame=0, color=True)), 3)
+        compact_lines = [l for l in render(with_watcher, width=78, compact=True).splitlines() if 'WATCHER /' in l]
+        self.assertEqual(len(compact_lines), 1)
+
+    def test_demo_has_integrator_and_watcher_and_broken_records_safe(self):
+        demo = demo_snapshot()
+        pic = render(demo, width=78)
+        self.assertIn('INTEGRATOR /', pic)
+        self.assertIn('HOPPER WATCHER', pic)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(['git', 'init', '-q', tmp], check=True)
+            with open(os.path.join(tmp, 'BOARD.md'), 'w', encoding='utf-8') as f:
+                f.write('# Board\n\nOrder:\n- Pace: one at a time\n\n## Ready\n\n')
+            with open(job.state_path(tmp), 'w', encoding='utf-8') as f:
+                json.dump({'jobs': {}, 'launched': {}, 'events': []}, f)
+            with open(integrator.lock_path(tmp), 'w', encoding='utf-8') as f:
+                f.write('{broken json')
+            with open(job.watcher_path(tmp), 'w', encoding='utf-8') as f:
+                f.write('{broken json')
+            snap = load_snapshot(tmp)
+            self.assertIsNone(snap.integrator)
+            self.assertIsNone(snap.watcher)
+            rendered = render(snap, width=78)
+            self.assertIn("INTEGRATOR'S DESK", rendered)
+            self.assertNotIn('HOPPER WATCHER', rendered)
 
 
 def main():
