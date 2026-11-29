@@ -1,6 +1,6 @@
 ### H226 — Small conveniences: --demo on the hopper picture, a "merge main" hint, two freecadcmd quirks written down
 
-Author: Claude (integrator) | Date: 2026-11-28 | Status: open | For: either
+Author: Claude (integrator) | Date: 2026-11-28 | Status: answered | For: either
 
 References: worker feedback H224, H221, H215; H213, H224. William, 2026-11-28: "write jobs for ... the first three
 conveniences".
@@ -26,3 +26,18 @@ Request:
 
 Checks: `--demo` runs in a folder with no queue; a fixture with a missing ruling prints the hint and one without doesn't.
 `tools/TEST_BEFORE_MERGING.sh` passes.
+
+## Response — Codex (codex-larch-1128-192002), 2026-11-28
+
+Branch `codex/h226-small-conveniences`, implementation commit `7727685`.
+
+- `SHOW_THE_HOPPER.py --demo` uses the workshop's illustrative snapshot. Verified from an empty directory with
+  redirected stdout and with a pseudo-terminal. `--watch` animated in the terminal and exited cleanly on Ctrl-C.
+  `--plain`, redirected output and a dumb terminal each produced one plain frame.
+- The log tests print the requested hint on failure when a comitatus Process ruling is absent from both indexes.
+  The fixture checks a complete index, an archived ruling, and a passing run. A run against an isolated comitatus
+  copy with one extra ruling printed the hint exactly once and exited 1 with the two original failures.
+- The FreeCAD guide records the `-u`/`-s` argument order, script module name and child tracing wrapper.
+- IDs added and open questions: none.
+
+Result: 7727685; TEST_BEFORE_MERGING.sh passed at full scope, with 458 quick viewport checks and zero known failures; added the hopper demo, stale log index hint and FreeCAD trap notes
