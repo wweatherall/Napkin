@@ -1,0 +1,186 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="1500" viewBox="0 0 1040 1500" font-family="Helvetica, Arial, sans-serif">
+<rect width="1040" height="1500" fill="#ffffff"/>
+<text x="20" y="30" font-size="16" fill="#1c1c1e" font-weight="bold" text-anchor="start">1. One click: the whole array</text>
+<rect x="20" y="42" width="1000" height="490" rx="10" fill="#f6f7f9" fill-opacity="1" stroke="#d1d1d6" stroke-width="1"/>
+<rect x="660" y="54" width="344" height="466" rx="8" fill="#f5f5f7" fill-opacity="1" stroke="#b4b4ba" stroke-width="1"/>
+<rect x="32" y="54" width="59.0" height="26" rx="13" fill="#ececef" fill-opacity="1" stroke="none" stroke-width="1"/>
+<text x="61.5" y="71" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="middle">Model</text>
+<text x="97.0" y="72" font-size="15" fill="#8e8e93" font-weight="normal" text-anchor="start">›</text>
+<rect x="111.0" y="54" width="73.80000000000001" height="26" rx="13" fill="#1a73ff" fill-opacity="1" stroke="none" stroke-width="1"/>
+<text x="147.9" y="71" font-size="12" fill="#ffffff" font-weight="normal" text-anchor="middle">Array 1</text>
+<rect x="206.8" y="54" width="86" height="26" rx="6" fill="#ffffff" fill-opacity="1" stroke="#c4c4c9" stroke-width="1"/>
+<text x="249.8" y="71" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="middle">↑ Up (esc)</text>
+<polygon points="172,260 146.0,283.4 146.0,363.4 172,340" fill="#9dc2ff" fill-opacity="1" stroke="#1a73ff" stroke-width="2" stroke-dasharray=""/>
+<polygon points="146.0,283.4 94.0,283.4 94.0,363.4 146.0,363.4" fill="#9dc2ff" fill-opacity="1" stroke="#1a73ff" stroke-width="2" stroke-dasharray=""/>
+<polygon points="94.0,283.4 68,260 68,340 94.0,363.4" fill="#9dc2ff" fill-opacity="1" stroke="#1a73ff" stroke-width="2" stroke-dasharray=""/>
+<polygon points="68,260 94.0,236.6 146.0,236.6 172,260 146.0,283.4 94.0,283.4" fill="#9dc2ff" fill-opacity="1" stroke="#1a73ff" stroke-width="2" stroke-dasharray=""/>
+<polygon points="103.36,253.76 130.4,253.76 136.64,266.24 109.6,266.24" fill="#ffffff" fill-opacity="1" stroke="#1a73ff" stroke-width="1" stroke-dasharray=""/>
+<polygon points="312,260 286.0,283.4 286.0,363.4 312,340" fill="#9dc2ff" fill-opacity="1" stroke="#1a73ff" stroke-width="2" stroke-dasharray=""/>
+<polygon points="286.0,283.4 234.0,283.4 234.0,363.4 286.0,363.4" fill="#9dc2ff" fill-opacity="1" stroke="#1a73ff" stroke-width="2" stroke-dasharray=""/>
+<polygon points="234.0,283.4 208,260 208,340 234.0,363.4" fill="#9dc2ff" fill-opacity="1" stroke="#1a73ff" stroke-width="2" stroke-dasharray=""/>
+<polygon points="208,260 234.0,236.6 286.0,236.6 312,260 286.0,283.4 234.0,283.4" fill="#9dc2ff" fill-opacity="1" stroke="#1a73ff" stroke-width="2" stroke-dasharray=""/>
+<polygon points="243.36,253.76 270.4,253.76 276.64,266.24 249.6,266.24" fill="#ffffff" fill-opacity="1" stroke="#1a73ff" stroke-width="1" stroke-dasharray=""/>
+<polygon points="452,260 426.0,283.4 426.0,363.4 452,340" fill="#9dc2ff" fill-opacity="1" stroke="#1a73ff" stroke-width="2" stroke-dasharray=""/>
+<polygon points="426.0,283.4 374.0,283.4 374.0,363.4 426.0,363.4" fill="#9dc2ff" fill-opacity="1" stroke="#1a73ff" stroke-width="2" stroke-dasharray=""/>
+<polygon points="374.0,283.4 348,260 348,340 374.0,363.4" fill="#9dc2ff" fill-opacity="1" stroke="#1a73ff" stroke-width="2" stroke-dasharray=""/>
+<polygon points="348,260 374.0,236.6 426.0,236.6 452,260 426.0,283.4 374.0,283.4" fill="#9dc2ff" fill-opacity="1" stroke="#1a73ff" stroke-width="2" stroke-dasharray=""/>
+<polygon points="383.36,253.76 410.4,253.76 416.64,266.24 389.6,266.24" fill="#ffffff" fill-opacity="1" stroke="#1a73ff" stroke-width="1" stroke-dasharray=""/>
+<polygon points="592,260 566.0,283.4 566.0,363.4 592,340" fill="#9dc2ff" fill-opacity="1" stroke="#1a73ff" stroke-width="2" stroke-dasharray=""/>
+<polygon points="566.0,283.4 514.0,283.4 514.0,363.4 566.0,363.4" fill="#9dc2ff" fill-opacity="1" stroke="#1a73ff" stroke-width="2" stroke-dasharray=""/>
+<polygon points="514.0,283.4 488,260 488,340 514.0,363.4" fill="#9dc2ff" fill-opacity="1" stroke="#1a73ff" stroke-width="2" stroke-dasharray=""/>
+<polygon points="488,260 514.0,236.6 566.0,236.6 592,260 566.0,283.4 514.0,283.4" fill="#9dc2ff" fill-opacity="1" stroke="#1a73ff" stroke-width="2" stroke-dasharray=""/>
+<polygon points="523.36,253.76 550.4,253.76 556.64,266.24 529.6,266.24" fill="#ffffff" fill-opacity="1" stroke="#1a73ff" stroke-width="1" stroke-dasharray=""/>
+<text x="676" y="80" font-size="16" fill="#1c1c1e" font-weight="bold" text-anchor="start">Array 1</text>
+<text x="676" y="98" font-size="11" fill="#6b6b70" font-weight="normal" text-anchor="start">4 × Hexagonal prism with rectangular hole</text>
+<text x="676" y="124" font-size="13" fill="#1c1c1e" font-weight="bold" text-anchor="start">Array</text>
+<text x="990" y="124" font-size="11" fill="#8e8e93" font-weight="normal" text-anchor="end">made with ×3</text>
+<text x="676" y="147" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">Number</text>
+<rect x="781" y="132" width="110" height="22" rx="4" fill="#ffffff" fill-opacity="1" stroke="#c4c4c9" stroke-width="1"/>
+<text x="786" y="147" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="start">3</text>
+<text x="898" y="147" font-size="11" fill="#8e8e93" font-weight="normal" text-anchor="start">copies</text>
+<text x="676" y="173" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">Offset</text>
+<rect x="781" y="158" width="110" height="22" rx="4" fill="#ffffff" fill-opacity="1" stroke="#c4c4c9" stroke-width="1"/>
+<text x="786" y="173" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="start">150</text>
+<text x="898" y="173" font-size="11" fill="#8e8e93" font-weight="normal" text-anchor="start">mm</text>
+<text x="676" y="199" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">Span</text>
+<rect x="781" y="184" width="110" height="22" rx="4" fill="#f2f2f4" fill-opacity="1" stroke="#c4c4c9" stroke-width="1"/>
+<text x="786" y="199" font-size="12" fill="#6b6b70" font-weight="normal" text-anchor="start">450</text>
+<text x="898" y="199" font-size="11" fill="#8e8e93" font-weight="normal" text-anchor="start">= 3 × 150</text>
+<text x="676" y="232" font-size="13" fill="#1c1c1e" font-weight="bold" text-anchor="start">Hexagon</text>
+<text x="676" y="255" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">Radius</text>
+<rect x="781" y="240" width="110" height="22" rx="4" fill="#ffffff" fill-opacity="1" stroke="#c4c4c9" stroke-width="1"/>
+<text x="786" y="255" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="start">60</text>
+<text x="898" y="255" font-size="11" fill="#8e8e93" font-weight="normal" text-anchor="start">mm</text>
+<text x="676" y="281" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">X, Y, Z</text>
+<rect x="781" y="266" width="110" height="22" rx="4" fill="#ffffff" fill-opacity="1" stroke="#c4c4c9" stroke-width="1"/>
+<text x="786" y="281" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="start">200, 100, 0</text>
+<text x="898" y="281" font-size="11" fill="#8e8e93" font-weight="normal" text-anchor="start">mm</text>
+<text x="676" y="307" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">Rotation</text>
+<rect x="781" y="292" width="110" height="22" rx="4" fill="#ffffff" fill-opacity="1" stroke="#c4c4c9" stroke-width="1"/>
+<text x="786" y="307" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="start">0</text>
+<text x="898" y="307" font-size="11" fill="#8e8e93" font-weight="normal" text-anchor="start">°</text>
+<text x="676" y="340" font-size="13" fill="#1c1c1e" font-weight="bold" text-anchor="start">Pull</text>
+<text x="676" y="363" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">Length</text>
+<rect x="781" y="348" width="110" height="22" rx="4" fill="#ffffff" fill-opacity="1" stroke="#c4c4c9" stroke-width="1"/>
+<text x="786" y="363" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="start">90</text>
+<text x="898" y="363" font-size="11" fill="#8e8e93" font-weight="normal" text-anchor="start">mm</text>
+<text x="676" y="396" font-size="13" fill="#1c1c1e" font-weight="bold" text-anchor="start">▸ Rectangle and cut</text>
+<text x="990" y="396" font-size="11" fill="#8e8e93" font-weight="normal" text-anchor="end">30 × 20</text>
+<text x="676" y="428" font-size="13" fill="#1c1c1e" font-weight="bold" text-anchor="start">History</text>
+<text x="676" y="448" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="start">Hexagon → Pull → Rectangle → Cut → Array</text>
+<text x="676" y="480" font-size="13" fill="#1c1c1e" font-weight="bold" text-anchor="start">▸ All FreeCAD properties</text>
+<text x="20" y="560" font-size="16" fill="#1c1c1e" font-weight="bold" text-anchor="start">2. Double-click: inside, on one prism (the others share its shape)</text>
+<rect x="20" y="572" width="1000" height="440" rx="10" fill="#f6f7f9" fill-opacity="1" stroke="#d1d1d6" stroke-width="1"/>
+<rect x="660" y="584" width="344" height="416" rx="8" fill="#f5f5f7" fill-opacity="1" stroke="#b4b4ba" stroke-width="1"/>
+<rect x="32" y="584" width="59.0" height="26" rx="13" fill="#ececef" fill-opacity="1" stroke="none" stroke-width="1"/>
+<text x="61.5" y="601" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="middle">Model</text>
+<text x="97.0" y="602" font-size="15" fill="#8e8e93" font-weight="normal" text-anchor="start">›</text>
+<rect x="111.0" y="584" width="73.80000000000001" height="26" rx="13" fill="#ececef" fill-opacity="1" stroke="none" stroke-width="1"/>
+<text x="147.9" y="601" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="middle">Array 1</text>
+<text x="190.8" y="602" font-size="15" fill="#8e8e93" font-weight="normal" text-anchor="start">›</text>
+<rect x="204.8" y="584" width="133.0" height="26" rx="13" fill="#1a73ff" fill-opacity="1" stroke="none" stroke-width="1"/>
+<text x="271.3" y="601" font-size="12" fill="#ffffff" font-weight="normal" text-anchor="middle">Hexagonal prism</text>
+<rect x="359.8" y="584" width="86" height="26" rx="6" fill="#ffffff" fill-opacity="1" stroke="#c4c4c9" stroke-width="1"/>
+<text x="402.8" y="601" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="middle">↑ Up (esc)</text>
+<polygon points="172,790 146.0,813.4 146.0,893.4 172,870" fill="#a8dedb" fill-opacity="1" stroke="#14958f" stroke-width="3" stroke-dasharray=""/>
+<polygon points="146.0,813.4 94.0,813.4 94.0,893.4 146.0,893.4" fill="#a8dedb" fill-opacity="1" stroke="#14958f" stroke-width="3" stroke-dasharray=""/>
+<polygon points="94.0,813.4 68,790 68,870 94.0,893.4" fill="#a8dedb" fill-opacity="1" stroke="#14958f" stroke-width="3" stroke-dasharray=""/>
+<polygon points="68,790 94.0,766.6 146.0,766.6 172,790 146.0,813.4 94.0,813.4" fill="#a8dedb" fill-opacity="1" stroke="#14958f" stroke-width="3" stroke-dasharray=""/>
+<polygon points="103.36,783.76 130.4,783.76 136.64,796.24 109.6,796.24" fill="#ffffff" fill-opacity="1" stroke="#14958f" stroke-width="1" stroke-dasharray=""/>
+<polygon points="312,790 286.0,813.4 286.0,893.4 312,870" fill="#9dc2ff" fill-opacity="1" stroke="#1a73ff" stroke-width="2" stroke-dasharray=""/>
+<polygon points="286.0,813.4 234.0,813.4 234.0,893.4 286.0,893.4" fill="#9dc2ff" fill-opacity="1" stroke="#1a73ff" stroke-width="2" stroke-dasharray=""/>
+<polygon points="234.0,813.4 208,790 208,870 234.0,893.4" fill="#9dc2ff" fill-opacity="1" stroke="#1a73ff" stroke-width="2" stroke-dasharray=""/>
+<polygon points="208,790 234.0,766.6 286.0,766.6 312,790 286.0,813.4 234.0,813.4" fill="#9dc2ff" fill-opacity="1" stroke="#1a73ff" stroke-width="2" stroke-dasharray=""/>
+<polygon points="243.36,783.76 270.4,783.76 276.64,796.24 249.6,796.24" fill="#ffffff" fill-opacity="1" stroke="#1a73ff" stroke-width="1" stroke-dasharray=""/>
+<polygon points="452,790 426.0,813.4 426.0,893.4 452,870" fill="#a8dedb" fill-opacity="1" stroke="#14958f" stroke-width="1" stroke-dasharray=""/>
+<polygon points="426.0,813.4 374.0,813.4 374.0,893.4 426.0,893.4" fill="#a8dedb" fill-opacity="1" stroke="#14958f" stroke-width="1" stroke-dasharray=""/>
+<polygon points="374.0,813.4 348,790 348,870 374.0,893.4" fill="#a8dedb" fill-opacity="1" stroke="#14958f" stroke-width="1" stroke-dasharray=""/>
+<polygon points="348,790 374.0,766.6 426.0,766.6 452,790 426.0,813.4 374.0,813.4" fill="#a8dedb" fill-opacity="1" stroke="#14958f" stroke-width="1" stroke-dasharray=""/>
+<polygon points="383.36,783.76 410.4,783.76 416.64,796.24 389.6,796.24" fill="#ffffff" fill-opacity="1" stroke="#14958f" stroke-width="1" stroke-dasharray=""/>
+<polygon points="592,790 566.0,813.4 566.0,893.4 592,870" fill="#a8dedb" fill-opacity="1" stroke="#14958f" stroke-width="1" stroke-dasharray=""/>
+<polygon points="566.0,813.4 514.0,813.4 514.0,893.4 566.0,893.4" fill="#a8dedb" fill-opacity="1" stroke="#14958f" stroke-width="1" stroke-dasharray=""/>
+<polygon points="514.0,813.4 488,790 488,870 514.0,893.4" fill="#a8dedb" fill-opacity="1" stroke="#14958f" stroke-width="1" stroke-dasharray=""/>
+<polygon points="488,790 514.0,766.6 566.0,766.6 592,790 566.0,813.4 514.0,813.4" fill="#a8dedb" fill-opacity="1" stroke="#14958f" stroke-width="1" stroke-dasharray=""/>
+<polygon points="523.36,783.76 550.4,783.76 556.64,796.24 529.6,796.24" fill="#ffffff" fill-opacity="1" stroke="#14958f" stroke-width="1" stroke-dasharray=""/>
+<text x="120" y="910" font-size="11" fill="#14958f" font-weight="normal" text-anchor="middle">original</text>
+<text x="676" y="610" font-size="14" fill="#1c1c1e" font-weight="bold" text-anchor="start">Hexagonal prism with rectangular hole</text>
+<text x="676" y="628" font-size="11" fill="#14958f" font-weight="normal" text-anchor="start">Changes here change all 4</text>
+<text x="676" y="656" font-size="13" fill="#1c1c1e" font-weight="bold" text-anchor="start">Hexagon</text>
+<text x="676" y="679" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">Radius</text>
+<rect x="781" y="664" width="110" height="22" rx="4" fill="#ffffff" fill-opacity="1" stroke="#c4c4c9" stroke-width="1"/>
+<text x="786" y="679" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="start">60</text>
+<text x="898" y="679" font-size="11" fill="#8e8e93" font-weight="normal" text-anchor="start">mm</text>
+<text x="676" y="705" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">X, Y on base</text>
+<rect x="781" y="690" width="110" height="22" rx="4" fill="#ffffff" fill-opacity="1" stroke="#c4c4c9" stroke-width="1"/>
+<text x="786" y="705" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="start">0, 0</text>
+<text x="898" y="705" font-size="11" fill="#8e8e93" font-weight="normal" text-anchor="start">mm</text>
+<text x="676" y="731" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">Rotation</text>
+<rect x="781" y="716" width="110" height="22" rx="4" fill="#ffffff" fill-opacity="1" stroke="#c4c4c9" stroke-width="1"/>
+<text x="786" y="731" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="start">0</text>
+<text x="898" y="731" font-size="11" fill="#8e8e93" font-weight="normal" text-anchor="start">°</text>
+<text x="676" y="764" font-size="13" fill="#1c1c1e" font-weight="bold" text-anchor="start">Pull</text>
+<text x="676" y="787" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">Length</text>
+<rect x="781" y="772" width="110" height="22" rx="4" fill="#ffffff" fill-opacity="1" stroke="#c4c4c9" stroke-width="1"/>
+<text x="786" y="787" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="start">90</text>
+<text x="898" y="787" font-size="11" fill="#8e8e93" font-weight="normal" text-anchor="start">mm</text>
+<text x="676" y="820" font-size="13" fill="#1c1c1e" font-weight="bold" text-anchor="start">Rectangle on top face</text>
+<text x="676" y="843" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">Length</text>
+<rect x="781" y="828" width="110" height="22" rx="4" fill="#ffffff" fill-opacity="1" stroke="#c4c4c9" stroke-width="1"/>
+<text x="786" y="843" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="start">30</text>
+<text x="898" y="843" font-size="11" fill="#8e8e93" font-weight="normal" text-anchor="start">mm</text>
+<text x="676" y="869" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">Width</text>
+<rect x="781" y="854" width="110" height="22" rx="4" fill="#ffffff" fill-opacity="1" stroke="#c4c4c9" stroke-width="1"/>
+<text x="786" y="869" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="start">20</text>
+<text x="898" y="869" font-size="11" fill="#8e8e93" font-weight="normal" text-anchor="start">mm</text>
+<text x="676" y="895" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">X, Y on face</text>
+<rect x="781" y="880" width="110" height="22" rx="4" fill="#ffffff" fill-opacity="1" stroke="#c4c4c9" stroke-width="1"/>
+<text x="786" y="895" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="start">5, 0</text>
+<text x="898" y="895" font-size="11" fill="#8e8e93" font-weight="normal" text-anchor="start">mm</text>
+<text x="676" y="928" font-size="13" fill="#1c1c1e" font-weight="bold" text-anchor="start">Cut</text>
+<text x="676" y="951" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">Depth</text>
+<rect x="781" y="936" width="110" height="22" rx="4" fill="#ffffff" fill-opacity="1" stroke="#c4c4c9" stroke-width="1"/>
+<text x="786" y="951" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="start">through</text>
+<text x="898" y="951" font-size="11" fill="#8e8e93" font-weight="normal" text-anchor="start"></text>
+<text x="20" y="1060" font-size="16" fill="#1c1c1e" font-weight="bold" text-anchor="start">3. Double-click again: inside a 2D drawing</text>
+<rect x="20" y="1072" width="1000" height="400" rx="10" fill="#f6f7f9" fill-opacity="1" stroke="#d1d1d6" stroke-width="1"/>
+<rect x="660" y="1084" width="344" height="376" rx="8" fill="#f5f5f7" fill-opacity="1" stroke="#b4b4ba" stroke-width="1"/>
+<rect x="32" y="1084" width="59.0" height="26" rx="13" fill="#ececef" fill-opacity="1" stroke="none" stroke-width="1"/>
+<text x="61.5" y="1101" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="middle">Model</text>
+<text x="97.0" y="1102" font-size="15" fill="#8e8e93" font-weight="normal" text-anchor="start">›</text>
+<rect x="111.0" y="1084" width="73.80000000000001" height="26" rx="13" fill="#ececef" fill-opacity="1" stroke="none" stroke-width="1"/>
+<text x="147.9" y="1101" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="middle">Array 1</text>
+<text x="190.8" y="1102" font-size="15" fill="#8e8e93" font-weight="normal" text-anchor="start">›</text>
+<rect x="204.8" y="1084" width="133.0" height="26" rx="13" fill="#ececef" fill-opacity="1" stroke="none" stroke-width="1"/>
+<text x="271.3" y="1101" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="middle">Hexagonal prism</text>
+<text x="343.8" y="1102" font-size="15" fill="#8e8e93" font-weight="normal" text-anchor="start">›</text>
+<rect x="357.8" y="1084" width="88.60000000000001" height="26" rx="13" fill="#1a73ff" fill-opacity="1" stroke="none" stroke-width="1"/>
+<text x="402.1" y="1101" font-size="12" fill="#ffffff" font-weight="normal" text-anchor="middle">Rectangle</text>
+<rect x="468.40000000000003" y="1084" width="86" height="26" rx="6" fill="#ffffff" fill-opacity="1" stroke="#c4c4c9" stroke-width="1"/>
+<text x="511.40000000000003" y="1101" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="middle">↑ Up (esc)</text>
+<polygon points="110,1280 220,1180 460,1180 570,1280 460,1380 220,1380" fill="#e4e4e7" fill-opacity="1" stroke="#c4c4c9" stroke-width="1.5" stroke-dasharray=""/>
+<polygon points="280,1245 410,1245 410,1320 280,1320" fill="#9dc2ff" fill-opacity="1" stroke="#1a73ff" stroke-width="2.5" stroke-dasharray=""/>
+<text x="345" y="1238" font-size="12" fill="#1a73ff" font-weight="normal" text-anchor="middle">30</text>
+<text x="418" y="1287" font-size="12" fill="#1a73ff" font-weight="normal" text-anchor="start">20</text>
+<text x="676" y="1110" font-size="16" fill="#1c1c1e" font-weight="bold" text-anchor="start">Rectangle</text>
+<text x="676" y="1128" font-size="11" fill="#6b6b70" font-weight="normal" text-anchor="start">Drawn on the top face of the prism</text>
+<text x="676" y="1158" font-size="13" fill="#1c1c1e" font-weight="bold" text-anchor="start">Size</text>
+<text x="676" y="1181" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">Length</text>
+<rect x="781" y="1166" width="110" height="22" rx="4" fill="#ffffff" fill-opacity="1" stroke="#c4c4c9" stroke-width="1"/>
+<text x="786" y="1181" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="start">30</text>
+<text x="898" y="1181" font-size="11" fill="#8e8e93" font-weight="normal" text-anchor="start">mm</text>
+<text x="676" y="1207" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">Width</text>
+<rect x="781" y="1192" width="110" height="22" rx="4" fill="#ffffff" fill-opacity="1" stroke="#c4c4c9" stroke-width="1"/>
+<text x="786" y="1207" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="start">20</text>
+<text x="898" y="1207" font-size="11" fill="#8e8e93" font-weight="normal" text-anchor="start">mm</text>
+<text x="676" y="1240" font-size="13" fill="#1c1c1e" font-weight="bold" text-anchor="start">Place on face</text>
+<text x="676" y="1263" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">X, Y</text>
+<rect x="781" y="1248" width="110" height="22" rx="4" fill="#ffffff" fill-opacity="1" stroke="#c4c4c9" stroke-width="1"/>
+<text x="786" y="1263" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="start">5, 0</text>
+<text x="898" y="1263" font-size="11" fill="#8e8e93" font-weight="normal" text-anchor="start">mm</text>
+<text x="676" y="1289" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">Rotation</text>
+<rect x="781" y="1274" width="110" height="22" rx="4" fill="#ffffff" fill-opacity="1" stroke="#c4c4c9" stroke-width="1"/>
+<text x="786" y="1289" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="start">0</text>
+<text x="898" y="1289" font-size="11" fill="#8e8e93" font-weight="normal" text-anchor="start">°</text>
+<text x="676" y="1322" font-size="13" fill="#1c1c1e" font-weight="bold" text-anchor="start">Used by</text>
+<text x="676" y="1342" font-size="12" fill="#1c1c1e" font-weight="normal" text-anchor="start">Cut (through)</text>
+</svg>

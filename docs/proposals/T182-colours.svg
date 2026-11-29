@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="430" viewBox="0 0 760 430" font-family="Helvetica, Arial, sans-serif">
+<rect width="760" height="430" fill="#ffffff"/>
+<text x="20" y="30" font-size="18" fill="#1c1c1e" font-weight="bold" text-anchor="start">Proposed: what each colour means</text>
+<rect x="20" y="55" width="44" height="36" rx="6" fill="#1a73ff" fill-opacity="1" stroke="none" stroke-width="1"/>
+<text x="78" y="71" font-size="14" fill="#1c1c1e" font-weight="bold" text-anchor="start">Blue</text>
+<text x="78" y="88" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">Selected: what your next action changes (lighter while hovering)</text>
+<rect x="20" y="107" width="44" height="36" rx="6" fill="#14958f" fill-opacity="1" stroke="none" stroke-width="1"/>
+<text x="78" y="123" font-size="14" fill="#1c1c1e" font-weight="bold" text-anchor="start">Teal  (new)</text>
+<text x="78" y="140" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">Linked: shares its shape with what you are editing; the original gets a solid outline</text>
+<rect x="20" y="159" width="44" height="36" rx="6" fill="#6b6b70" fill-opacity="1" stroke="none" stroke-width="1"/>
+<text x="78" y="175" font-size="14" fill="#1c1c1e" font-weight="bold" text-anchor="start">Graphite  (was blue)</text>
+<text x="78" y="192" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">A 2D drawing: its lines, and a faint fill when closed</text>
+<rect x="20" y="211" width="44" height="36" rx="6" fill="#f2b84d" fill-opacity="1" stroke="none" stroke-width="1"/>
+<text x="78" y="227" font-size="14" fill="#1c1c1e" font-weight="bold" text-anchor="start">Amber</text>
+<text x="78" y="244" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">New, or still waiting for FreeCAD (as now)</text>
+<rect x="20" y="263" width="44" height="36" rx="6" fill="#804dd9" fill-opacity="1" stroke="none" stroke-width="1"/>
+<text x="78" y="279" font-size="14" fill="#1c1c1e" font-weight="bold" text-anchor="start">Violet</text>
+<text x="78" y="296" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">Cuts (as now)</text>
+<rect x="20" y="315" width="44" height="36" rx="6" fill="#bf1a1a" fill-opacity="1" stroke="none" stroke-width="1"/>
+<text x="78" y="331" font-size="14" fill="#1c1c1e" font-weight="bold" text-anchor="start">Red</text>
+<text x="78" y="348" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">Rejected (as now)</text>
+<text x="20" y="390" font-size="12" fill="#48484a" font-weight="normal" text-anchor="start">Unchanged: red, green and blue axis guides; the coloured snap markers.</text>
+</svg>
