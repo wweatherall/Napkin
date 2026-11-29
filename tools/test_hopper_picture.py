@@ -3,6 +3,7 @@
 import os
 import subprocess
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -136,21 +137,33 @@ check("waiting job without running job has no started-while line and shows asks 
 
 # 5. SHOW_THE_HOPPER.py --help and single run work
 root = os.path.dirname(HERE)
-help_r = subprocess.run([sys.executable, os.path.join(HERE, "SHOW_THE_HOPPER.py"), "--help"],
+show = [sys.executable, os.path.join(HERE, "SHOW_THE_HOPPER.py")]
+help_r = subprocess.run([*show, "--help"],
                         cwd=root, capture_output=True, text=True)
-run_r = subprocess.run([sys.executable, os.path.join(HERE, "SHOW_THE_HOPPER.py")],
+run_r = subprocess.run(show,
                        cwd=root, capture_output=True, text=True)
 check("SHOW_THE_HOPPER.py --help and single run succeed",
-      help_r.returncode == 0 and "--watch" in help_r.stdout
+      help_r.returncode == 0 and all(flag in help_r.stdout for flag in ("--watch", "--demo"))
       and run_r.returncode == 0 and "HOPPER" in run_r.stdout and "INTEGRATOR'S DESK" in run_r.stdout,
       (help_r.returncode, run_r.returncode, run_r.stderr))
+
+# Demo still shows the illustrative jobs from an empty directory with output redirected.
+scratch = os.environ.get("TESTDIR") or os.path.join(root, "scratch")
+os.makedirs(scratch, exist_ok=True)
+with tempfile.TemporaryDirectory(dir=scratch) as empty:
+    for flags in ([], ["--watch"], ["--watch", "--plain"]):
+        demo = subprocess.run([*show, "--demo", *flags], cwd=empty, capture_output=True, text=True,
+                              env={**os.environ, "COLUMNS": "90"}, timeout=5)
+        check(f"SHOW_THE_HOPPER.py {' '.join(['--demo', *flags])} draws a plain demo without a queue",
+              demo.returncode == 0 and "H214 Repair extrusion" in demo.stdout
+              and "HOPPER WATCHER" in demo.stdout and "\x1b" not in demo.stdout,
+              (demo.returncode, demo.stderr, demo.stdout))
 
 # 6. watch() clamps poll >= WATCH_POLL and redraws once when state doesn't change
 # against a fixed queue file and picture, so another worker writing the live queue can't make it redraw (H211)
 sleeps = []
 outs = []
-fixture_q = os.path.join(os.environ.get("TESTDIR") or os.path.join(root, "scratch"), "hopper-watch-queue.json")
-os.makedirs(os.path.dirname(fixture_q), exist_ok=True)
+fixture_q = os.path.join(scratch, "hopper-watch-queue.json")
 open(fixture_q, "w").write("{}")
 real_state_path, real_render = job.state_path, hopper_picture.render_root
 job.state_path = lambda _root: fixture_q

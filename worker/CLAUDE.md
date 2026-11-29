@@ -87,7 +87,9 @@ ARCHITECTURE.md the module map and protocol (update it in the same commit when y
 - Removing objects inside a transaction: remove what others depend on first, its dependents after. The other way
   round, undo brings them back without their expression links (`deletion.py remove_unneeded`, 1.1.4).
 - Launch `freecadcmd` through the app, test runners, or named tools, always with isolated `-u` and `-s` config paths.
-- `freecadcmd` includes its own arguments in `sys.argv`: pass application paths through environment variables.
+- `freecadcmd` puts its `-u` and `-s` flags and their values before the script in `sys.argv`. Pass application paths through environment variables.
+- `freecadcmd` sets a top-level script's `__name__` to its filename stem, so an `if __name__ == "__main__"` guard will skip it.
+- `freecadcmd` ignores `sitecustomize.py` on `PYTHONPATH`. Trace child processes with the `FREECAD` wrapper in `tools/line_trace.py`, which `worker/test_link.py` honours.
 - When a script raises, `freecadcmd` runs it a second time: a crashed test shows every check twice, and the second
   pass trips over the first one's files. Read the first error.
 - Removing a TechDraw page also removes its views and template (1.1.4); removing an already-deleted object then
