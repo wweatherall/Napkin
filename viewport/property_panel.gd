@@ -27,6 +27,7 @@ var piece_subtitle: Label
 var parametric_badge: Label
 var native_toggle: Button
 var native_section: VBoxContainer
+var native_scroll: ScrollContainer
 var format_length: Callable = func(mm: float) -> String: return "%.2f mm" % mm
 var result: Label
 var mode_picker: OptionButton
@@ -91,6 +92,8 @@ func _ready() -> void:
 	column.add_child(native_section)
 	native_toggle.toggled.connect(func(on): native_section.visible = on)
 	object_picker = OptionButton.new()
+	object_picker.fit_to_longest_item = false
+	object_picker.clip_text = true
 	object_picker.item_selected.connect(func(_index): _show_feature())
 	native_section.add_child(object_picker)
 	help = Label.new()
@@ -106,13 +109,13 @@ func _ready() -> void:
 			active_input.insert_text_at_caret(str(data.references[index].name) + ".")
 			active_input.grab_focus())
 	native_section.add_child(reference_picker)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	native_section.add_child(scroll)
+	native_scroll = ScrollContainer.new()
+	native_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	native_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	native_section.add_child(native_scroll)
 	fields = VBoxContainer.new()
 	fields.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(fields)
+	native_scroll.add_child(fields)
 
 func message(text: String) -> void:
 	ready_to_edit = false
@@ -171,7 +174,14 @@ func _show_feature() -> void:
 	var toggle := Button.new()
 	toggle.text = "Other native properties"
 	toggle.toggle_mode = true
-	toggle.toggled.connect(func(on): details.visible = on)
+	toggle.toggled.connect(func(on):
+		details.visible = on
+		if not on or details.get_child_count() == 0: return
+		var first_row := details.get_child(0) as Control
+		# The button can be at the bottom edge of the scroll area. Reveal a row after layout.
+		await get_tree().process_frame
+		if is_instance_valid(first_row) and first_row.is_visible_in_tree():
+			native_scroll.ensure_control_visible(first_row))
 	fields.add_child(toggle)
 	fields.add_child(details)
 	details.hide()

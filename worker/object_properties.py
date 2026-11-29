@@ -28,7 +28,10 @@ def related(model, body):
     return [o for o in found.values() if not o.TypeId.startswith(('App::Origin', 'App::Line', 'App::Plane', 'App::Point'))]
 
 def expressions(obj):
-    return {path.lstrip('.'): text for path, text in getattr(obj, 'ExpressionEngine', [])}
+    try:
+        return {path.lstrip('.'): text for path, text in getattr(obj, 'ExpressionEngine', [])}
+    except Exception:  # Keep the other values visible without guessing which are driven by expressions.
+        return None
 
 def editable(obj, prop):
     if prop in PROTECTED or prop.startswith('SS'):
@@ -40,49 +43,60 @@ def editable(obj, prop):
         return False
     return True
 
-def field(obj, name, path, value, kind, writable, exprs, **extra):
+def field(name, path, value, kind, writable, exprs, **extra):
     return dict(name=name, path=path, value=value, kind=kind, editable=writable,
                 expression=exprs.get(path, ''), **extra)
+
+def _property_fields(obj, prop, exprs):
+    typ = obj.getTypeIdOfProperty(prop)
+    val = getattr(obj, prop)
+    write = exprs is not None and editable(obj, prop)
+    exprs = exprs or {}
+    if typ == 'App::PropertyPlacement':
+        for axis in 'xyz':
+            path = prop + '.Base.' + axis
+            yield field(prop + ' ' + axis.upper() + ' (local)', path,
+                        str(getattr(val.Base, axis)) + ' mm', 'length', write, exprs)
+        yield field(prop + ' rotation', prop + '.Rotation', str(val.Rotation), 'read', False, exprs)
+    elif typ == 'App::PropertyVector':
+        for axis in 'xyz':
+            yield field(prop + '.' + axis, prop + '.' + axis,
+                        str(getattr(val, axis)) + (' mm' if prop in ('Origin', 'Step', 'Span') else ''),
+                        'length' if prop in ('Origin', 'Step', 'Span') else 'number', write, exprs)
+    elif typ in SCALARS:
+        kind = 'text' if typ == 'App::PropertyString' else 'number'
+        if typ in ('App::PropertyLength', 'App::PropertyDistance'): kind = 'length'
+        if typ == 'App::PropertyAngle': kind = 'angle'
+        if typ == 'App::PropertyBool': kind = 'bool'
+        if typ == 'App::PropertyEnumeration': kind = 'enum'
+        choices = obj.getEnumerationsOfProperty(prop) if kind == 'enum' else []
+        yield field(prop, prop, str(val), kind, write, exprs, choices=choices)
+    elif 'PropertyLink' in typ:
+        def link_label(x):
+            return x.Label + ' (' + x.Name + ')' if hasattr(x, 'Name') else str(x)
+        value = ', '.join(link_label(x) for x in val) if isinstance(val, (list, tuple)) else link_label(val)
+        yield field(prop, prop, value, 'link', False, exprs)
+    else:
+        if typ == 'Part::PropertyPartShape':
+            value = ('Null shape' if val is None or val.isNull() else
+                     'Shape: %d solids, volume %.6g mm³' % (len(val.Solids), val.Volume))
+        elif prop == 'ExpressionEngine':
+            value = '; '.join(path + ' = ' + expression for path, expression in val)
+        else:
+            value = str(val)[:1000]
+        yield field(prop, prop, value, 'read', False, exprs)
+
 
 def describe(obj):
     rows = []
     exprs = expressions(obj)
     for prop in obj.PropertiesList:
-        typ = obj.getTypeIdOfProperty(prop)
-        val = getattr(obj, prop)
-        write = editable(obj, prop)
-        if typ == 'App::PropertyPlacement':
-            for axis in 'xyz':
-                path = prop + '.Base.' + axis
-                rows.append(field(obj, prop + ' ' + axis.upper() + ' (local)', path,
-                                  str(getattr(val.Base, axis)) + ' mm', 'length', write, exprs))
-            rows.append(field(obj, prop + ' rotation', prop + '.Rotation', str(val.Rotation), 'read', False, exprs))
-        elif typ == 'App::PropertyVector':
-            for axis in 'xyz':
-                rows.append(field(obj, prop + '.' + axis, prop + '.' + axis,
-                                  str(getattr(val, axis)) + (' mm' if prop in ('Origin', 'Step', 'Span') else ''),
-                                  'length' if prop in ('Origin', 'Step', 'Span') else 'number', write, exprs))
-        elif typ in SCALARS:
-            kind = 'text' if typ == 'App::PropertyString' else 'number'
-            if typ in ('App::PropertyLength', 'App::PropertyDistance'): kind = 'length'
-            if typ == 'App::PropertyAngle': kind = 'angle'
-            if typ == 'App::PropertyBool': kind = 'bool'
-            if typ == 'App::PropertyEnumeration': kind = 'enum'
-            choices = obj.getEnumerationsOfProperty(prop) if kind == 'enum' else []
-            rows.append(field(obj, prop, prop, str(val), kind, write, exprs, choices=choices))
-        elif 'PropertyLink' in typ:
-            def link_label(x):
-                return x.Label + ' (' + x.Name + ')' if hasattr(x, 'Name') else str(x)
-            value = ', '.join(link_label(x) for x in val) if isinstance(val, (list, tuple)) else link_label(val)
-            rows.append(field(obj, prop, prop, value, 'link', False, exprs))
-        else:
-            if typ == 'Part::PropertyPartShape':
-                value = 'Shape: %d solids, volume %.6g mm³' % (len(val.Solids), val.Volume)
-            elif prop == 'ExpressionEngine':
-                value = '; '.join(path + ' = ' + expression for path, expression in val)
-            else:
-                value = str(val)[:1000]
-            rows.append(field(obj, prop, prop, value, 'read', False, exprs))
+        try:
+            # Collect a compound property before adding rows so a failed component leaves one read-only row.
+            fields = list(_property_fields(obj, prop, exprs))
+        except Exception:
+            fields = [field(prop, prop, 'Unreadable', 'read', False, exprs or {})]
+        rows.extend(fields)
     priority = {'Label': 0, 'Length': 1, 'Width': 2, 'Height': 3, 'LengthFwd': 4, 'LengthRev': 5}
     rows.sort(key=lambda row: (priority.get(row['path'], 10 if row['path'].startswith('Placement.') else 20), row['path']))
     return dict(name=obj.Name, label=obj.Label, type=obj.TypeId, fields=rows)
@@ -106,7 +120,7 @@ def _summary(model, body, boards, objs):
 
     board = boards.get(body)
     is_fitted = bool(board and board.get('fitted', False))
-    has_expr = any(bool(getattr(o, 'ExpressionEngine', [])) for o in objs)
+    has_expr = any(expressions(o) for o in objs)
     parametric = is_fitted or has_expr
 
     dimensions = []
@@ -202,6 +216,16 @@ def _inspect_group(model, body, group):
     return dict(body=body, summary=summary, boards={}, objects=[], references=[])
 
 
+def _shape_reference(obj):
+    if 'Shape' in obj.PropertiesList:
+        return True
+    # Some containers and links expose a Shape that is not in PropertiesList.
+    try:
+        return hasattr(obj, 'Shape')
+    except Exception:
+        return False
+
+
 def inspect(model, body, group=None):
     if group is not None:
         return _inspect_group(model, body, group)
@@ -222,7 +246,7 @@ def inspect(model, body, group=None):
     objs = related(model, body)
     return dict(body=body, boards=boards, summary=_summary(model, body, boards, objs),
                 objects=[describe(o) for o in objs],
-                references=[dict(name=o.Name, label=o.Label) for o in model.doc.Objects if hasattr(o, 'Shape')])
+                references=[dict(name=o.Name, label=o.Label) for o in model.doc.Objects if _shape_reference(o)])
 
 def apply(model, op):
     candidates = {o.Name: o for o in related(model, op['body'])}

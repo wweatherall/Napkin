@@ -8,7 +8,7 @@ import test_load  # Configure the FreeCAD test runtime before loading worker mod
 import FreeCAD as App
 from session import Session
 from model import OpError
-from object_properties import inspect  # noqa: E402
+from object_properties import describe, inspect  # noqa: E402
 passed = 0
 
 def check(name, cond):
@@ -95,6 +95,37 @@ family_ops.append(dict(id='prop_family',type='property_edit',body='b3',object=pl
 s.sync(family_ops)
 check('instance dimension edit succeeds',s.status()[-1]['status']=='ok')
 check('shared dimension updates both copies', all(abs(s.model.world_shape(s.model.body(b)).Volume-210000)<1e-6 for b in ['b1','b3']))
+# Sketcher's InternalShape can be null even when the polygon board and its linked copy are valid.
+polygon_session = Session(os.path.join(folder, 'polygon_properties.FCStd'), fresh=True)
+polygon_session.sync([
+    dict(id='poly', type='polygon', plane={'origin': [0, 0, 0], 'normal': [0, 0, 1]}, radius=40, sides=6),
+    dict(id='extrude', type='new_board', target={'rect': 'poly'}, distance=20, body='polygon'),
+    dict(id='copy', type='move', targets=['polygon'], vector=[100, 0, 0], copy=True, new_ids=['polygon_copy']),
+])
+sketch = polygon_session.model.rect_obj('poly')
+check('H230 polygon fixture has a null InternalShape', sketch.InternalShape.isNull())
+for body in ('polygon', 'polygon_copy'):
+    details = inspect(polygon_session.model, body)
+    profile = next(obj for obj in details['objects'] if obj['name'] == sketch.Name)
+    fields = {entry['path']: entry for entry in profile['fields']}
+    check(f'H230 {body} reports the null InternalShape as a read-only row',
+          fields['InternalShape']['value'] == 'Null shape' and not fields['InternalShape']['editable'])
+    check(f'H230 {body} still exposes board dimensions and readable sketch properties',
+          len(details['summary']['dimensions']) == 3 and fields['Label']['value'] == sketch.Label
+          and fields['Shape']['value'].startswith('Shape: 0 solids'))
+
+class UnreadableSketch:
+    def __getattr__(self, name):
+        if name == 'Geometry':
+            raise RuntimeError('could not read geometry')
+        return getattr(sketch, name)
+
+fields = {entry['path']: entry for entry in describe(UnreadableSketch())['fields']}
+check('H230 an unreadable non-shape getter leaves a read-only row and readable neighbours',
+      fields['Geometry']['value'] == 'Unreadable' and not fields['Geometry']['editable']
+      and fields['Label']['value'] == sketch.Label)
+polygon_session.close()
+
 # Tilt a target about Y: the near and far ends differ by 100 mm at 45 degrees.
 fit_session = Session(os.path.join(folder,'fit.FCStd'), fresh=True)
 base_ops = ops[:4]
