@@ -404,8 +404,11 @@ func forget_op(op: Dictionary, ops: Array, used: Dictionary) -> void:
 		if rid != "" and not op["target"].has("region"):
 			for r in ops:
 				if r["id"] == rid and not used.has(rid):
-					rects.erase(rid); register_rect(r)
+					rects.erase(rid)
+					if r.type == "line": _refresh_saved_outlines(ops, used)
+					else: register_rect(r)
 					_refresh_loop_drafts()
+					break
 
 
 func drop_confirmed_drafts(used: Dictionary) -> void:

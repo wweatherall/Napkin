@@ -197,6 +197,13 @@ func _break_and_close_loop(label: String, on_face: bool, saved_outline: bool) ->
 	harness._ok(label + " selects one drawn edge", m.selection == ["r2"], m.selection)
 	m.ops.append({"id": m.doc.next_id("m"), "type": "move", "targets": ["r2"], "vector": [0, -20, 0]})
 	m.sync()
+	if saved_outline:
+		# Simulate rollback of a pending push picked before the move, without sending the discarded op.
+		var discarded := m.doc.next_id("pp")
+		m.ops.insert(m.ops.size() - 1, {"id": discarded, "type": "push_pull", "target": {"rect": "r5"}, "distance": 10})
+		m.doc.remove_op(discarded)
+		harness._ok(label + " dropping a pending push keeps the opened outline gone",
+			not m.rects.has("r5") and not m.drafts.has("r5"), m.drafts.keys())
 	await harness.get_tree().physics_frame
 	await _open_loop(label + " after moving an edge", center, surviving_edge)
 	await harness._wait_confirm()
