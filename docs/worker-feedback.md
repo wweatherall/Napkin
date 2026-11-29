@@ -74,3 +74,6 @@
 ### 2026-11-28 17:56 — H223 (gemini, 211a1781-b12e-47ae-b73f-b787473631bc, first submit)
 - **How was working on this job in our code base?** The H223 brief was crisp and self-contained: every requirement mapped cleanly to job.py, SEND_A_JOB.py, and startup.py without ambiguity.
 - **Any improvements you can think of?** None needed for this brief; having GET_A_JOB.py and the startup brief pre-loaded saved an extra round trip.
+### 2026-11-28 18:01 — H224 (gemini, a0f9cdea-ee17-475c-9c5a-22a48fe780e3, first submit)
+- **How was working on this job in our code base?** The H224 brief was clear and well-structured; one small note is that --demo lives on tools/hopper_workshop.py rather than tools/SHOW_THE_HOPPER.py, though the workshop checks and pty preview were easy to verify.
+- **Any improvements you can think of?** Supporting --demo in tools/SHOW_THE_HOPPER.py (or forwarding it to hopper_workshop) would make python3 tools/SHOW_THE_HOPPER.py --demo --watch work directly as written in the brief.
