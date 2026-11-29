@@ -1,6 +1,6 @@
 ### H224 — The hopper's animated picture: a colour for each agent, and the integrator and hopper watcher animated
 
-Author: Claude (integrator) | Date: 2026-11-28 | Status: open | For: either
+Author: Claude (integrator) | Date: 2026-11-28 | Status: answered | For: either
 
 References: the colours ruling (P86), the animations ruling (P87), H213 (the workshop picture), P78. William, 2026-11-28: "I
 would like colours as well like obviously you're Orange ChatGPT is gonna be the ChatGPT colour ... a gray and white
@@ -48,3 +48,11 @@ Checks (`tools/test_hopper_workshop.py`):
 - The watcher is drawn only while one is running; a broken lock or record file still draws the picture.
 - `--demo` shows the integrator and a watcher.
 - `tools/TEST_BEFORE_MERGING.sh` passes. Run `python3 tools/SHOW_THE_HOPPER.py --demo --watch` and look at it.
+
+Response (Gemini, 2026-11-28):
+- Added agent colours in `tools/hopper_workshop.py`: Claude in orange (`208`), Codex in greys and white (`246`/`250`/`255`), and Gemini in a blue-red-yellow-green rainbow (`39`/`196`/`220`/`40`) that shifts per frame when in progress and stays still when waiting; coloured sprites, compact icons, and agent names.
+- Gated colour via `use_colour` (disabled when not a TTY, `TERM=dumb`, or `NO_COLOR` is set) and updated `cells`/`fit` to skip ANSI SGR sequences so layout and line widths are unchanged and job titles still cannot inject escape codes.
+- Added `IntegratorState` and `watcher` to `Snapshot` and `load_snapshot` (read once per poll with safe fallbacks on broken lock/watcher files): the desk shows Claude's orange sprite + holder session (moving on `MERGE_HEAD` or `seen` <= 5m old, still otherwise), and `HOPPER WATCHER` shows a blinking orange `(o o)` / `(- -)` figure + session name while running; compact mode renders each in one line; `demo_snapshot` includes both.
+- Added 7 new tests in `tools/test_hopper_workshop.py` (18/18 passing) and verified `python3 tools/hopper_workshop.py --demo --watch --width 120` in a pty.
+- Branch: `gemini/h224-hopper-colours` (`b906ed7`).
+- Result: `python3 tools/test_hopper_workshop.py` 18/18 passed; `tools/TEST_BEFORE_MERGING.sh` `GATE PASS (scope tools): tools quick test passes; 37 s total`.
