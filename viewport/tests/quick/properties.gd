@@ -260,6 +260,7 @@ func run() -> void:
 	m.properties_panel.hide()
 
 	await _compound_properties()
+	await _polygon_properties()
 
 	# T62: Properties "Pick face…" can tie a board to a circular board's planar face and updates when target moves.
 	var cyl_scene := harness._plank(1, Vector3.ZERO, Vector3(40, 40, 20))
@@ -364,4 +365,70 @@ func _compound_properties() -> void:
 	await harness._click_at(Vector3(695, 25, 18))
 	await harness._wait_properties()
 	harness._ok("entering a component shows its member fields", panel.native_toggle.visible and panel.ready_to_edit)
+	panel.hide()
+
+
+func _polygon_properties() -> void:
+	var scene := [
+		{"id": "r1", "type": "polygon", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "radius": 40, "sides": 6},
+		{"id": "pp1", "type": "new_board", "target": {"rect": "r1"}, "distance": 20, "body": "b1"},
+	]
+	await harness._fresh("polygon_properties", scene)
+	await harness._view(Vector3(0, 0, 20), 0, -80, 0.3)
+	m.set_tool("select")
+	var panel = m.properties_panel
+	panel.native_toggle.button_pressed = false
+	panel.show()
+	await harness._click_at(Vector3(0, 0, 20))
+	await harness._wait_properties()
+	var sketch_index := -1
+	for i in panel.data.get("objects", []).size():
+		if panel.data.objects[i].type == "Sketcher::SketchObject":
+			sketch_index = i
+			break
+	var found_sketch: bool = panel.ready_to_edit and sketch_index >= 0
+	harness._ok("H230 selecting a polygon board exposes its native sketch", found_sketch, panel.status.text)
+	if not found_sketch:
+		panel.hide()
+		return
+	# The long sketch label affects the native picker, while the board keeps its original name.
+	var long_label := "Hexagonal outline at the end of the upper rail, with clearance for the two mounting blocks"
+	m._edit_property({"body": harness.id("b1"), "object": panel.data.objects[sketch_index].name,
+		"property": "Label", "mode": "value", "value": long_label})
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	await harness._frames(2)
+	harness._ok("H230 the native picker includes the long sketch label",
+		panel.object_picker.get_item_text(sketch_index).begins_with(long_label))
+	var closed_width: float = panel.size.x
+	m.cursor2d.position = panel.native_toggle.get_global_rect().get_center()
+	await harness._press()
+	await harness._frames(2)
+	var opened_width: float = panel.size.x
+	var scroll: ScrollContainer = panel.native_scroll
+	var toggle := panel.fields.get_child(-2) as Button
+	var details := panel.fields.get_child(-1) as VBoxContainer
+	scroll.ensure_control_visible(toggle)
+	await harness._frames(2)
+	await harness._shot("polygon_properties_closed")
+	m.cursor2d.position = toggle.get_global_rect().get_center()
+	await harness._press()
+	await harness._frames(2)
+	var first_row := details.get_child(0) as Control
+	harness._ok("H230 clicking Other native properties brings the first row into view",
+		toggle.button_pressed and first_row.is_visible_in_tree()
+		and scroll.get_global_rect().encloses(first_row.get_global_rect()),
+		[toggle.get_global_rect(), first_row.get_global_rect(), scroll.get_global_rect(), scroll.scroll_vertical])
+	var details_width: float = panel.size.x
+	harness._ok("H230 the visible Properties panel keeps its width with native rows open",
+		panel.is_visible_in_tree() and details.is_visible_in_tree() and closed_width > 0.0
+		and is_equal_approx(closed_width, opened_width) and is_equal_approx(closed_width, details_width),
+		[closed_width, opened_width, details_width])
+	await harness._shot("polygon_properties_open")
+	panel.object_picker.select(sketch_index)
+	panel.object_picker.item_selected.emit(sketch_index)
+	await harness._frames(2)
+	harness._ok("H230 selecting a long feature name keeps the panel width",
+		panel.native_section.is_visible_in_tree() and is_equal_approx(closed_width, panel.size.x),
+		[closed_width, panel.size.x])
 	panel.hide()

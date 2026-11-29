@@ -107,3 +107,6 @@
 ### 2026-11-29 10:41 — H229 (codex, 01a2281b-0c73-78a1-8667-6d9771857748, first submit)
 - **How was working on this job in our code base?** Using Model to build the present form made it easy to compare real worker actions with Draft. Saved files exposed differences between the link child, evaluated solids and STEP that a placement-only probe would have missed.
 - **Any improvements you can think of?** Keep the native STEP reader and fixed-camera GUI pick as shared checks for future FreeCAD representation trials. Run GUI selection probes with camera animation out of the loop.
+### 2026-11-29 10:50 — H230 (codex, 01a2282e-a699-7753-8f12-8d4c63d4c748, first submit)
+- **How was working on this job in our code base?** Both UI reports reproduced in the app independently of the null shape error.
+- **Any improvements you can think of?** For scroll regressions, assert that a newly revealed row lies inside the scroll viewport after a real click.
