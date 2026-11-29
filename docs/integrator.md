@@ -119,6 +119,10 @@ Architecture: lines, the response) and CLAUDE.md (commit trailers); this page sa
 
 ## Writing jobs
 - **Full briefs only on `BOARD.md`**: when taking a Work list item off `06_To-dos` to turn into jobs, run `python3 tools/PICK_UP_A_TO_DO.py T<n>` first. Every handoff entry on the board (whether `open` or `queued (after H0NN)`) must be a complete, ready-to-run brief (`Today`, `Reading path`, `Request`, `Touches`, `Checks`) so H146's auto-unblock works hands-free; write all of an item's jobs in one commit (the second as `queued (after H0NN)`), or if one merges before the next is written, it returns to `Open` with `"step merged (H0NN)"` in its result (a job's last step says `Completes: T<n>` to mark it `Done`; add `Item: T<n>` if the heading doesn't name it); partial ideas and unexpanded follow-ons stay in the Work list (`03_Past_Decisions/decision-log.md`) until ready for a full brief.
+- From worker feedback (William, 2026-11-28). A keyboard bug: the reproduction includes the physical modifier key events,
+  and checks the active and the after-click paths apart (H210). A bug in William's model: name a known-good pick point
+  and the model's display units (H212). A new op prefix also needs a `viewport/document.gd` counters entry (H200). A new
+  `tools/` script named `test_*` that isn't a test says `# runner: none` (H214).
 - A job adding a tool or an op also lists the places that pin them (H130 asked for them one by one):
   `viewport/keys.gd`, `main.gd` `redo`, `tool_context.gd` and `test_tool_context.gd`, `test_tools.gd`,
   `tools/push_tool.gd`, `tools/CLAUDE.md`, `worker/scenario/99_op_registry.py`.

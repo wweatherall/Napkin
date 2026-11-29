@@ -3,7 +3,7 @@
 "Check the board" sends you here. Only the integrator edits this file; the job table is built from docs/handoff/
 and the job queue.
 
-Order: H191, H192, H196, H197, H195, H193, H194, H198, H199, H206, H205, H204, H207, H200, H201, H211, H208, H209, H210, H202, H203, H212, H213, H214, H215, H216, H217, H218, H219, H220, H221, H223, H222, H224
+Order: H191, H192, H196, H197, H195, H193, H194, H198, H199, H206, H205, H204, H207, H200, H201, H211, H208, H209, H210, H202, H203, H212, H213, H214, H215, H216, H217, H218, H219, H220, H221, H223, H222, H224, H225, H226, H227
 Pace: one at a time
 
 ## If you're not the integrator
@@ -74,6 +74,9 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H225 | either | **Ready** | Queue fixes: claiming past an archived job, a question that survives a beat, and test passes reused at submit | [H225](docs/handoff/H225-queue-fixes.md) |  |
+| H226 | either | **Ready** | Small conveniences: --demo on the hopper picture, a "merge main" hint, two freecadcmd quirks written down | [H226](docs/handoff/H226-small-conveniences.md) |  |
+| H227 | either | Queued | Record each job attempt: transcript ID, start and end | [H227](docs/handoff/H227-attempt-record.md) | H225 |
 
 <!-- end of job table -->
 
