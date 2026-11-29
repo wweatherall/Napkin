@@ -6,7 +6,7 @@ The op types Model handles are its op_<type> methods (HANDLERS).
 a method name defined by two mixins is an error. `resolve_face` finds a planar face by normal and point containment
 (rejecting missing/ambiguous matches). `edit_frame()` translates edits through component placements and mirrors into
 definition coordinates: new tools must not assume world and local frames coincide.
-Entry points: apply, HANDLERS, action_mixins, resolve_face, edit_frame, boolean."""
+Entry points: apply, HANDLERS, action_mixins, resolve_face, drawing_face_offset, drawing_owners, edit_frame, boolean."""
 import ast
 import importlib
 import os
@@ -131,6 +131,51 @@ class Model(*action_mixins()):
                                   for g in obj.InList):
             raise OpError(f"'{identity}' is not a stand-alone drawing", about=[identity])
         return obj
+
+    def drawing_owners(self):
+        """OnBody by drawing ID, preferring the line to any derived outline with the same ID."""
+        owners = {}
+        for obj in self.doc.Objects:
+            line = getattr(obj, "SSLineId", "")
+            profile = getattr(obj, "RectId", "")
+            if line:
+                owners[line] = getattr(obj, "OnBody", "")
+            elif profile:
+                owners.setdefault(profile, getattr(obj, "OnBody", ""))
+        return owners
+
+    def drawing_face_offset(self, obj, board_shape, offset):
+        """Return the in-face translation, or None if the drawing leaves its original face."""
+        if getattr(obj, "SSLineId", ""):
+            shape = self.world_shape(obj)
+            normal = obj.Placement.Rotation.multVec(V(0, 0, 1))
+        else:
+            shape, normal, *_ = self._resolve_push_target({"rect": obj.RectId})
+        if abs(offset.dot(normal)) > TOL or not shape.Vertexes:
+            return None
+        point = shape.Vertexes[0].Point
+        for face in board_shape.Faces:
+            surface = face.Surface
+            if not isinstance(surface, Part.Plane):
+                continue
+            distance = (point - surface.Position).dot(surface.Axis)
+            if abs(distance) > TOL or face.normalAt(0, 0).dot(normal) < NORMAL_TOL:
+                continue
+            correction = surface.Axis * distance
+            original = shape.translated(-correction)
+            if face.distToShape(original)[0] > TOL:
+                continue
+            projected = offset - surface.Axis * offset.dot(surface.Axis)
+            moved = original.translated(projected)
+            covered = moved.common(face)
+            # A filled profile must cover no void, and a line or exact arc must fit along its whole length.
+            if moved.Faces:
+                inside = covered.Area > 0 and moved.Area - covered.Area <= TOL * TOL
+            else:
+                inside = covered.Length > 0 and moved.Length - covered.Length <= TOL
+            if inside:
+                return projected - correction
+        return None
 
     def forget_drawing_outlines(self, drawings):
         """An edited line can invalidate a generated face. Keep faces still driving a native feature."""

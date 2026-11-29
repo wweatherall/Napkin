@@ -22,3 +22,7 @@ Checks: feature tests for in plane, out of plane, off the face, a rotated board,
 What can fail (P42):
 - A test that checks `OnBody` but never pushes the moved drawing.
 - The plane test passing for the opposite face or another board's coplanar face.
+
+Architecture: `worker/model.py` owns exact native face containment for drawing moves and reads drawing owners from `OnBody`.
+Architecture: `viewport/profiles.gd` predicts drawing ownership from the board mesh and reconciles it from accepted sync replies, including after reopen.
+Architecture: Protocol 26 adds `result.drawing_owners` to sync replies and their `status.json` projection. The drawing op and FCStd journal formats are unchanged.

@@ -291,6 +291,7 @@ func reset() -> void:
 	for oid in waves.op_waves.keys(): waves.end_wave(oid)
 	for k in drafts: drafts[k].queue_free()
 	drafts.clear(); rects.clear(); loose_lines.clear()
+	profiles.reset_drawing_edits()
 	for c in m.bodies_root.get_children(): m.bodies_root.remove_child(c)
 	for f in _boards: _boards[f]["node"].queue_free()
 	_boards.clear(); _states.clear(); _state_lru.clear(); shown_key = ""

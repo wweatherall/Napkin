@@ -173,6 +173,8 @@ func _on_synced(resp: Dictionary) -> void:
 		if o["status"] == "ok": ok_ids[o["id"]] = true
 	var key := _ops_key(m.ops.filter(func(op): return ok_ids.has(op["id"])))
 	m.pres.show_confirmed(resp["outdir"], key)          # unless already on screen (an undo shown from the cache)
+	if res.has("drawing_owners"):
+		m.pres.profiles.apply_drawing_edits(m.ops, m.doc.consumed_rects(), false, res.drawing_owners)
 	m.pres.drop_confirmed_drafts(m.doc.consumed_rects())  # a rejected draft stays until its red wave is done
 	if m.true_latency: m.doc.last_sync_ms = int((m.movie_clock - float(m.sent_clock.get(m.seq, m.movie_clock))) * 1000.0)
 	m.ui_sync.text = "✓ FreeCAD confirmed  (round trip %d ms)" % m.last_sync_ms

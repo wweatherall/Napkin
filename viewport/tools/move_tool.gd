@@ -509,6 +509,9 @@ func _move_move(screen: Vector2) -> void:
 						for i in 3:
 							if absf(fn[i]) < 0.5: vec[i] = snappedf(vec[i], ctx.pick.grid_step())
 						dest = ref + vec
+						if ctx.model.drawing(body).get("on", "") == hit["body"]:
+							# World-axis rounding can lift a drawing off its sloped board face.
+							dest -= fn * (dest - hit["point"]).dot(fn)
 					kind = "on face"
 				else:
 					dest = ctx.pick.plane_dest(screen, ref, plane_n)
