@@ -8,6 +8,8 @@ cd "$(dirname "$0")/.."
 set_test_tmpdir || exit 1
 GD=/Applications/Godot.app/Contents/MacOS/Godot
 OUT=$(mktemp -d "${TEST_TMPDIR%/}/napkin-parse.XXXXXX") || exit 1
+# Keep engine logs in this run's output folder, away from the app's rotating log.
+mkdir "$OUT/engine" || exit 1
 i=0
 shopt -s nullglob
 SCRIPTS=(viewport/*.gd viewport/tools/*.gd viewport/tests/*.gd viewport/tests/quick/*.gd viewport/tests/suites/*.gd viewport/demos/*.gd)
@@ -29,7 +31,7 @@ func _initialize() -> void:
 	print("NAPKIN_PARSE_COMPLETE")
 	quit()
 GD
-  if ! "$GD" --headless --path viewport --script "$dir/check.gd" -- "${paths[@]}" > "$dir/log" 2>&1 ||
+  if ! "$GD" --headless --path viewport --log-file "$dir/engine.log" --script "$dir/check.gd" -- "${paths[@]}" > "$dir/log" 2>&1 ||
      ! grep -qx 'NAPKIN_PARSE_COMPLETE' "$dir/log"; then
     cat "$dir/log" >&2
     return 2
@@ -48,14 +50,14 @@ if [ "${1:-}" = "--batched" ]; then
   i=$((i + 1))
 else
   for f in "${SCRIPTS[@]}"; do
-    ( ERR=$("$GD" --headless --path viewport --check-only --script "res://${f#viewport/}" 2>&1 | grep -E "SCRIPT ERROR|Parse Error" | head -3)
+    ( ERR=$("$GD" --headless --path viewport --log-file "$OUT/engine/$i.log" --check-only --script "res://${f#viewport/}" 2>&1 | grep -E "SCRIPT ERROR|Parse Error" | head -3)
       [ -n "$ERR" ] && printf 'PARSE %s:\n%s\n' "$f" "$ERR" > "$OUT/$i" ) &
     i=$((i + 1))
   done
 fi
 # stand-alone demo scenes (H202) also open headless for a few frames
 for f in viewport/demos/*.tscn; do
-  ( ERR=$("$GD" --headless --path viewport "res://${f#viewport/}" --quit-after 3 2>&1 | grep -E "SCRIPT ERROR|Parse Error|ERROR" | head -3)
+  ( ERR=$("$GD" --headless --path viewport --log-file "$OUT/engine/$i.log" "res://${f#viewport/}" --quit-after 3 2>&1 | grep -E "SCRIPT ERROR|Parse Error|ERROR" | head -3)
     [ -n "$ERR" ] && printf 'SCENE %s:\n%s\n' "$f" "$ERR" > "$OUT/$i" ) &
   i=$((i + 1))
 done

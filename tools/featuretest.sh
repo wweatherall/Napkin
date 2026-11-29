@@ -33,6 +33,9 @@ run_test_command() {
   if [ "$1" = "$FC" ]; then
     shift
     "$FC" -u "$TESTDIR/user.cfg" -s "$TESTDIR/system.cfg" "$@"
+  elif [ "$1" = "$GD" ]; then
+    shift
+    "$GD" --log-file "$TESTDIR/engine.log" "$@"
   else
     "$@"
   fi
@@ -68,6 +71,8 @@ if [ "$LIST" -eq 1 ]; then
     IFS='|' read -r name cmd <<< "$t"
     if [[ "$cmd" == "$FC "* ]]; then
       printf '%-26s %s -u "$TESTDIR/user.cfg" -s "$TESTDIR/system.cfg" %s\n' "$name" "$FC" "${cmd#"$FC "}"
+    elif [[ "$cmd" == "$GD "* ]]; then
+      printf '%-26s %s --log-file "$TESTDIR/engine.log" %s\n' "$name" "$GD" "${cmd#"$GD "}"
     else
       printf '%-26s %s\n' "$name" "$cmd"
     fi
