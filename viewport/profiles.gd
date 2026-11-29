@@ -55,11 +55,18 @@ static func polyline_segments(points: PackedVector3Array) -> PackedVector3Array:
 	return segments
 
 
-func register_line(op: Dictionary) -> void:
+static func _line_endpoints(op: Dictionary) -> Array[Vector3]:
+	var plane: Dictionary = op.plane.get("on", op.plane)
+	var a: Array = plane.get("point", plane.get("origin", [0, 0, 0]))
+	var b: Array = op.end
+	return [Vector3(a[0], a[1], a[2]), Vector3(b[0], b[1], b[2])]
+
+
+func register_line(op: Dictionary, refresh := true) -> void:
 	var src: Dictionary = op.plane.get("on", op.plane)
-	var start: Array = src.get("point", src.get("origin", [0, 0, 0]))
-	var a := Vector3(start[0], start[1], start[2])
-	var b := Vector3(op.end[0], op.end[1], op.end[2])
+	var endpoints := _line_endpoints(op)
+	var a := endpoints[0]
+	var b := endpoints[1]
 	var n := Vector3(src.normal[0], src.normal[1], src.normal[2])
 	loose_lines[op.id] = {"a": a, "b": b, "n": n, "on": src.get("body", ""), "snap_start": op.get("snap_start", false), "snap_end": op.get("snap_end", false)}
 	drop_draft("line:" + op.id)
@@ -73,8 +80,9 @@ func register_line(op: Dictionary) -> void:
 	var node: MeshInstance3D = pres.lines(segments, Color(0.1, 0.2, 0.6))
 	pres.m.drafts_root.add_child(node)
 	pres.drafts["line:" + op.id] = node
-	if op.has("outline"): register_rect(op)
-	if loose_lines[op.id].on == "": _refresh_loop_drafts()
+	if refresh:
+		if op.has("outline"): register_rect(op)
+		if loose_lines[op.id].on == "": _refresh_loop_drafts()
 
 
 func drawing_owner(id: String) -> Variant:
@@ -266,8 +274,7 @@ func rebuild_rect_drafts(ops: Array, used: Dictionary) -> void:
 	"""After an open: every rectangle's data, and a draft for those not yet pushed out."""
 	for op in ops:
 		if op.type in ["line", "arc"]:
-			if not loose_lines.has(op.id): register_line(op)
-			if used.has(op.id): drop_draft(op.id)
+			if not loose_lines.has(op.id): register_line(op, false)
 			continue
 		if op["type"] in ["rect", "circle", "polygon"]:
 			if used.has(op["id"]):
@@ -275,7 +282,6 @@ func rebuild_rect_drafts(ops: Array, used: Dictionary) -> void:
 			elif not pres.drafts.has(op["id"]):
 				register_rect(op)
 	apply_drawing_edits(ops, used, true)
-	_refresh_loop_drafts()
 
 
 func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false) -> void:
@@ -319,34 +325,57 @@ func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false) -> v
 		if edits.has(id) and op.plane.has("on"):
 			op.plane = {"origin": plane.point, "normal": plane.normal}
 		if line:
-			if edits.has(id): op.erase("outline")
-			register_line(op)
+			register_line(op, false)
 		else:
 			register_rect(op)
 		if used.has(id): drop_draft(id)
-	if changed_lines:
-		_refresh_saved_outlines(sources, used)
+	if changed_lines or rebuilding:
+		_refresh_saved_outlines(ops, used)
 		_refresh_loop_drafts()
 	pres.apply_context()
 	pres.show_selection()
 
 
-func _refresh_saved_outlines(sources: Dictionary, used: Dictionary) -> void:
-	var unchanged := loose_lines.keys().filter(func(id): return not _drawing_edits.has(id))
-	for op in sources.values():
-		if not op.has("outline") or not loose_lines.has(op.id): continue
+static func _matches_edge(p: Vector3, q: Vector3, a: Vector3, b: Vector3) -> bool:
+	return (p.distance_to(a) <= Regions.EPS and q.distance_to(b) <= Regions.EPS) or (
+		p.distance_to(b) <= Regions.EPS and q.distance_to(a) <= Regions.EPS)
+
+
+func _refresh_saved_outlines(ops: Array, used: Dictionary) -> void:
+	# Track the geometry at each edit. FreeCAD clears matching native outlines that already existed.
+	var segments := {}
+	var outlines := []
+	var edited_edges := []
+	for op in ops:
+		if op.type == "line":
+			segments[op.id] = _line_endpoints(op)
+			if op.has("outline"): outlines.append({"op": op, "first_edit": edited_edges.size()})
+		elif op.type == "delete" or (op.type == "move" and not op.get("copy", false)):
+			var delta := Vector3.ZERO
+			if op.type == "move":
+				delta = Vector3(op.vector[0], op.vector[1], op.vector[2])
+				if delta == Vector3.ZERO: continue
+			for id in op.targets:
+				if not segments.has(id): continue
+				var edge: Array = segments[id]
+				edited_edges.append(edge)
+				if op.type == "delete": segments.erase(id)
+				else: segments[id] = [edge[0] + delta, edge[1] + delta]
+	var live_edges := loose_lines.values()
+	for saved in outlines:
+		var op: Dictionary = saved.op
+		if not loose_lines.has(op.id): continue
 		var edges: Array = op.outline
 		var owner: String = op.plane.get("on", {}).get("body", "")
+		var edits := edited_edges.slice(saved.first_edit)
 		var complete := true
 		for i in edges.size():
 			var a := Vector3(edges[i][0], edges[i][1], edges[i][2])
 			var j := (i + 1) % edges.size()
 			var b := Vector3(edges[j][0], edges[j][1], edges[j][2])
-			if not unchanged.any(func(id):
-				var line: Dictionary = loose_lines[id]
-				return not line.has("pts") and line.on == owner and (
-					(line.a.distance_to(a) < Regions.EPS and line.b.distance_to(b) < Regions.EPS) or
-					(line.a.distance_to(b) < Regions.EPS and line.b.distance_to(a) < Regions.EPS))):
+			# Replacement or returned edges can close a live region without restoring its native outline.
+			if edits.any(func(edge): return _matches_edge(edge[0], edge[1], a, b)) or not live_edges.any(func(line):
+				return not line.has("pts") and line.on == owner and _matches_edge(line.a, line.b, a, b)):
 				complete = false
 				break
 		if complete and not rects.has(op.id): register_rect(op)
@@ -361,6 +390,7 @@ func forget_op(op: Dictionary, ops: Array, used: Dictionary) -> void:
 	drop_draft(oid)
 	if op.type in ["line", "arc"]:
 		loose_lines.erase(oid); rects.erase(oid); drop_draft("line:" + oid)
+		_refresh_saved_outlines(ops, used)
 		_refresh_loop_drafts()
 	elif op["type"] in ["rect", "circle", "polygon"]:
 		rects.erase(oid)

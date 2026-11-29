@@ -167,6 +167,104 @@ func run() -> void:
 		and redo_hover.get("rect", "") == split_rect and redo_hover.has("region")
 		and absf(redo_hover.get("region", {}).get("area", 0.0) - 20000) < 0.1, [bodies, m.drafts.keys(), redo_hover])
 
+	await _break_and_close_loop("ground chain", false, true)
+	await _break_and_close_loop("loose ground loop", false, false)
+	await _break_and_close_loop("loop on a face", true, true)
+
+
+func _break_and_close_loop(label: String, on_face: bool, saved_outline: bool) -> void:
+	var z := 20.0 if on_face else 0.0
+	var corners := [[60, 60, z], [140, 60, z], [140, 140, z], [60, 140, z]]
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(200, 200, z)) if on_face else []
+	for i in 4:
+		var plane := {"normal": [0, 0, 1], "origin": corners[i]}
+		if on_face: plane = {"on": {"body": "b1", "normal": [0, 0, 1], "point": corners[i]}}
+		var line := {"id": "r%d" % (i + 2), "type": "line", "plane": plane, "end": corners[(i + 1) % 4]}
+		if saved_outline and i == 3: line["outline"] = corners
+		ops.append(line)
+	await harness._fresh(label, ops)
+	m._rebuild_rect_drafts()
+	await harness._view(Vector3(100, 100, z), -30, -50, 1.0)
+	await harness.get_tree().physics_frame
+	var center := Vector3(100, 100, z)
+	var edge := Vector3(100, 60, z)
+	var surviving_edge := Vector3(100, 140, z)
+	await harness._key(KEY_P)
+	await harness._drag_to(center, 4)
+	harness._ok(label + " starts with a pushable fill", _loop_pushable(), m.tools.push.hover)
+	m.set_tool("select")
+	await harness._click_at(edge)
+	harness._ok(label + " selects one drawn edge", m.selection == ["r2"], m.selection)
+	m.ops.append({"id": m.doc.next_id("m"), "type": "move", "targets": ["r2"], "vector": [0, -20, 0]})
+	m.sync()
+	await harness.get_tree().physics_frame
+	await _open_loop(label + " after moving an edge", center, surviving_edge)
+	await harness._wait_confirm()
+	m.undo()
+	await harness._wait_confirm()
+	await harness._drag_to(center, 4)
+	harness._ok(label + " undo move restores the pushable fill", _loop_pushable(), m.tools.push.hover)
+
+	m.set_tool("select")
+	await harness._click_at(edge)
+	await harness._key(KEY_DELETE)
+	await harness.get_tree().physics_frame
+	await _open_loop(label + " after deleting an edge", center, surviving_edge)
+	await harness._wait_confirm()
+	m.undo()
+	await harness._wait_confirm()
+	await harness._drag_to(center, 4)
+	harness._ok(label + " undo delete restores the pushable fill", _loop_pushable(), m.tools.push.hover)
+
+	m.redo()
+	await harness._wait_confirm()
+	var replacement: Dictionary = ops[2 if on_face else 0].duplicate(true)
+	replacement.id = m.doc.next_id("r")
+	m.ops.append(replacement)
+	m.pres.register_line(replacement)
+	m.sync()
+	await harness._wait_confirm()
+	m._rebuild_rect_drafts()
+	await harness.get_tree().physics_frame
+	await harness._click_at(center)
+	harness._ok(label + " starts a push after closing with a replacement edge", m.tools.push.busy(), m.tools.push.hover)
+	m.undo()
+	await harness._wait_confirm()
+	var before := m.ops.size()
+	m.reject_note = ""
+	await harness._type("10\n")
+	harness._ok(label + " a push already picked cannot use a region after undo opens it",
+		not m.tools.push.busy() and m.ops.size() == before and m.reject_note.contains("closed loop"),
+		[m.tools.push.busy(), m.reject_note])
+	m.redo()
+	await harness._wait_confirm()
+	await harness._push(center, center + Vector3(0, 0, 40), "10")
+	await harness._wait_wave()
+	var board := harness.id("b1")
+	var expected := 864000.0 if on_face else 64000.0
+	harness._ok(label + " a replacement edge closes a loop that FreeCAD can push",
+		absf(harness._bodies().get(board, {}).get("volume_mm3", 0.0) - expected) < 0.1, [m.ops.back(), harness._bodies()])
+
+
+func _loop_pushable() -> bool:
+	var hover: Dictionary = m.tools.push.hover
+	return not hover.is_empty() and absf(_area(hover.tris) - 6400.0) < 0.1
+
+
+func _open_loop(label: String, center: Vector3, surviving_edge: Vector3) -> void:
+	await harness._key(KEY_P)
+	await harness._drag_to(center, 4)
+	harness._ok(label + " drops its fill and cached region",
+		not m.drafts.has("r5") and not m.drafts.has("line:loops") and not _loop_pushable(), [m.drafts.keys(), m.tools.push.hover])
+	var before := m.ops.size()
+	m.reject_note = ""
+	await harness._click_at(surviving_edge)
+	harness._ok(label + " explains why Push/Pull cannot start at the edge",
+		not m.tools.push.busy() and m.ops.size() == before and m.reject_note.contains("closed loop"),
+		[m.tools.push.busy(), m.reject_note, m.tools.push.hover])
+	if m.tools.push.busy(): m.tools.push.reset()
+
+
 func _segment(a: Vector3, b: Vector3) -> void:
 	await harness._key(KEY_L)
 	# Pick the top side of the boundary, then snap to the exact edge; the edge has two visible normals.

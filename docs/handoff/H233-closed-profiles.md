@@ -22,3 +22,8 @@ Checks: tests for breaking a loop by moving one edge, by deleting one, closing i
 What can fail (P42):
 - A stale fill or cached region still accepting a push after the loop is broken.
 - Ends that miss by less than the snapping tolerance: use the tolerance the regions code already uses.
+
+Response — Codex, 2026-11-29:
+
+Architecture: `viewport/profiles.gd` validates saved native outline drafts against live edges and the journal's line edits. Replacement edges close a live region even when FreeCAD has removed the native outline.
+Architecture: `viewport/tools/push_tool.gd` uses `viewport/regions.gd` to tell whether a picked drawing edge still bounds a face. Push/Pull revalidates its picked drawing region before committing if the line geometry changed.

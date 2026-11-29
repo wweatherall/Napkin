@@ -210,6 +210,23 @@ func _init() -> void:
 	for pair in loop:
 		var ps := points(pair); free.append({"a":ps[0], "b":ps[1]})
 	check("independent loose segments close into a free region", absf(Regions.find(PackedVector3Array(), free, Vector3(0,0,1), Vector3(50,50,0)).get("area",0) - 1600) < 0.01)
+	var gap := Vector3(0, -0.0004, 0)
+	free[0] = {"a": free[0].a + gap, "b": free[0].b + gap}
+	var opposite_edge := points([[50, 70]])[0]
+	check("a ground loop within endpoint tolerance keeps its fill and boundary",
+		Regions.all_faces(free, Vector3.BACK).size() == 1
+		and not Regions.find(PackedVector3Array(), free, Vector3.BACK, opposite_edge, true).is_empty())
+	gap = Vector3(0, -0.01, 0)
+	free[0] = {"a": free[0].a + gap, "b": free[0].b + gap}
+	check("a gap outside endpoint tolerance removes the ground loop fill and boundary",
+		Regions.all_faces(free, Vector3.BACK).is_empty()
+		and Regions.find(PackedVector3Array(), free, Vector3.BACK, opposite_edge, true).is_empty())
+	var divider := {"a": Vector3(50, 0, 0), "b": Vector3(50, 100, 0)}
+	check("a drawing joined to the stock boundary can bound a pushable face",
+		not Regions.find(sq, [divider], Vector3.BACK, Vector3(50, 50, 0), true).is_empty())
+	divider.b = Vector3(50, 60, 0)
+	check("a dangling drawing does not borrow the surrounding stock fill",
+		Regions.find(sq, [divider], Vector3.BACK, Vector3(50, 30, 0), true).is_empty())
 	_mixed_loop_examples()
 	var arc_prediction := _arc_example()
 	for arg in OS.get_cmdline_user_args():
