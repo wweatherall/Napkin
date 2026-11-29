@@ -77,10 +77,11 @@ class GodotLoggingTests(unittest.TestCase):
     def test_feature_runner_keeps_stdout_and_stderr_while_isolating_the_log(self):
         self.script.write_text(PROBE.replace('    quit()', '    printerr("PROBE STDERR")\n    quit()'))
         out = self.tree / "feature output"
-        run = self.run_tool("featuretest", str(out))
+        run = self.run_tool("featuretest", out.name)
         self.assertEqual(run.returncode, 0, run.stdout)
         self.assertIn("PROBE TESTS: 1 passed, 0 failed", run.stdout)
         self.assertIn("PROBE STDERR", (out / "viewport-probe.log").read_text())
+        self.assertTrue((out / "viewport-probe" / "engine.log").is_file())
         self.assert_logging_isolated()
 
     def test_interrupted_batched_parse_leaves_no_override(self):

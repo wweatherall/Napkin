@@ -35,7 +35,10 @@ run_test_command() {
     "$FC" -u "$TESTDIR/user.cfg" -s "$TESTDIR/system.cfg" "$@"
   elif [ "$1" = "$GD" ]; then
     shift
-    "$GD" --log-file "$TESTDIR/engine.log" "$@"
+    # Godot resolves relative log paths after changing directory for --path.
+    local log_dir
+    log_dir=$(cd "$TESTDIR" && pwd -P) || return 1
+    "$GD" --log-file "$log_dir/engine.log" "$@"
   else
     "$@"
   fi
