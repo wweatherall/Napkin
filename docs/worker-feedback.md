@@ -103,3 +103,7 @@
 ### 2026-11-28 21:08 — H228 (codex, 01a2253b-f696-7381-839a-306957869eae, first submit)
 - **How was working on this job in our code base?** The scratch-profile boundary and success, failure, and interruption checks were clear. The exact stack made it possible to verify the same bug on this Mac.
 - **Any improvements you can think of?** When counting crash reports, match instruction offsets and binary UUIDs as well as symbol names. Include the packaged smoke test when listing the Godot launches in a build.
+
+### 2026-11-29 10:50 — H230 (codex, 01a2282e-a699-7753-8f12-8d4c63d4c748, first submit)
+- **How was working on this job in our code base?** Both UI reports reproduced in the app independently of the null shape error.
+- **Any improvements you can think of?** For scroll regressions, assert that a newly revealed row lies inside the scroll viewport after a real click.
