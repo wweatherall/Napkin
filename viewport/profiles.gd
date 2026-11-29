@@ -6,7 +6,7 @@ extends RefCounted
 ## `polyline_segments`, `register_line`, `lines_on`, `drawn_region`, `register_rect`, `circle_geometry`,
 ## `polygon_geometry`, `rebuild_rect_drafts`, `forget_op`, `drop_confirmed_drafts`).
 ## Entry points: register_line, lines_on, drawn_region, register_rect, circle_geometry, polygon_geometry,
-## rebuild_rect_drafts, forget_op, drop_confirmed_drafts.
+## rebuild_rect_drafts, apply_drawing_edits, reset_drawing_edits, forget_op, drop_confirmed_drafts.
 
 const Regions := preload("res://regions.gd")
 const Geo := preload("res://tool_geometry.gd")
@@ -16,6 +16,7 @@ const CIRCLE_SEGMENTS := 64
 var pres                            # presenter.gd
 var rects := {}                     # profile id (rectangle, circle or polygon) -> {"tris","n","on","pts"}
 var _drawing_edits := {}
+var _move_owners := {}              # drawing move history key -> predicted or confirmed owner
 var loose_lines := {}               # line id -> {a, b, n, on}; rebuilt from journal
 
 
@@ -284,7 +285,12 @@ func rebuild_rect_drafts(ops: Array, used: Dictionary) -> void:
 	apply_drawing_edits(ops, used, true)
 
 
-func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false) -> void:
+func reset_drawing_edits() -> void:
+	_drawing_edits.clear()
+	_move_owners.clear()
+
+
+func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false, native_owners := {}) -> void:
 	"""Project explicitly moved or deleted drawings from their original ops, including undo and reopen."""
 	var sources := {}
 	var edits := {}
@@ -296,9 +302,27 @@ func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false) -> v
 				for id in op.targets:
 					if not sources.has(id): continue
 					if op.type == "delete": edits[id] = null
-					elif edits.get(id, Vector3.ZERO) != null and not op.get("copy", false):
+					elif edits.get(id, {}) != null and not op.get("copy", false):
 						var delta := Vector3(op.vector[0], op.vector[1], op.vector[2])
-						if delta != Vector3.ZERO: edits[id] = edits.get(id, Vector3.ZERO) + delta
+						if delta == Vector3.ZERO: continue
+						var prior: Dictionary = edits.get(id, {})
+						var source_owner: String = sources[id].plane.get("on", {}).get("body", "")
+						var on: String = prior.get("on", source_owner)
+						var offset: Vector3 = prior.get("offset", Vector3.ZERO)
+						var key := JSON.stringify([prior.get("key", ""), id, op]).sha256_text()
+						if _move_owners.has(key):
+							on = _move_owners[key]
+						elif on != "" and native_owners.is_empty():
+							var stays = _predict_face_attachment(id, on, offset, delta, op)
+							if stays != null:
+								if not stays: on = ""
+								_move_owners[key] = on
+						edits[id] = {"offset": offset + delta, "on": on, "key": key}
+	for id in native_owners:
+		var edit = edits.get(id)
+		if edit == null: continue
+		edit.on = native_owners[id]
+		_move_owners[edit.key] = edit.on
 	var previous := _drawing_edits
 	if edits == previous and not rebuilding: return
 	var affected := previous.duplicate()
@@ -314,16 +338,20 @@ func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false) -> v
 		var op: Dictionary = sources[id].duplicate(true)
 		var line: bool = op.type in ["line", "arc"]
 		changed_lines = changed_lines or line
-		var translation = edits.get(id, Vector3.ZERO)
-		if translation == null: continue
+		var edit = edits.get(id, {})
+		if edit == null: continue
+		var translation: Vector3 = edit.get("offset", Vector3.ZERO)
 		var plane: Dictionary = op.plane.get("on", op.plane)
 		var key := "point" if op.plane.has("on") else "origin"
 		for axis in 3:
 			plane[key][axis] += translation[axis]
 			if line: op.end[axis] += translation[axis]
 			if op.has("mid"): op.mid[axis] += translation[axis]
-		if edits.has(id) and op.plane.has("on"):
-			op.plane = {"origin": plane.point, "normal": plane.normal}
+		if edit.has("on") and op.plane.has("on"):
+			if edit.on == "":
+				op.plane = {"origin": plane.point, "normal": plane.normal}
+			else:
+				plane.body = edit.on
 		if line:
 			register_line(op, false)
 		else:
@@ -334,6 +362,120 @@ func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false) -> v
 		_refresh_loop_drafts()
 	pres.apply_context()
 	pres.show_selection()
+
+
+func _predict_face_attachment(id: String, owner: String, offset: Vector3, delta: Vector3, op: Dictionary) -> Variant:
+	# Earlier moves are replayed from their cached answers. The visible mesh can predict a new move.
+	var profile: Dictionary = rects.get(id, {})
+	var line: Dictionary = loose_lines.get(id, {})
+	var body: PackedVector3Array = pres.body_tris.get(owner, PackedVector3Array())
+	if body.is_empty() or (profile.is_empty() and line.is_empty()): return null
+	var points: PackedVector3Array = profile.pts if line.is_empty() else line.get("pts", PackedVector3Array([line.a, line.b]))
+	if points.size() < 2: return null
+	var normal: Vector3 = (profile.n if line.is_empty() else line.n).normalized()
+	var shown = _drawing_edits.get(id)
+	var board_shift := delta if op.targets.has(owner) and pres.drafts.has(op.id) else Vector3.ZERO
+	if absf((delta - board_shift).dot(normal)) > Regions.EPS: return false
+	var relative: Vector3 = offset - (shown.offset if shown != null else Vector3.ZERO)
+	var origin := points[0] + relative + board_shift
+	var basis := Geo.plane_basis(normal)
+	var flat := func(p: Vector3) -> Vector2: return Vector2(p.dot(basis[0]), p.dot(basis[1]))
+	var original := PackedVector2Array()
+	var moved := PackedVector2Array()
+	for p in points:
+		original.append(flat.call(p - points[0]))
+		moved.append(flat.call(p - points[0] + delta - board_shift))
+	var area := absf(Regions._area(moved)) if line.is_empty() else 0.0
+	for face in _face_patches(body, origin, normal, flat):
+		if line.is_empty():
+			var covered := _covered_area(moved, face)
+			if covered <= 0.0 or area - covered > maxf(Regions.EPS, area * 2e-6): continue
+			if _covered_area(original, face) > 0.0 or _polyline_on_face(original + PackedVector2Array([original[0]]), face, false):
+				return true
+		elif _polyline_on_face(moved, face) and _polyline_on_face(original, face, false):
+			return true
+	return false
+
+
+static func _face_patches(body: PackedVector3Array, origin: Vector3, normal: Vector3, flat: Callable) -> Array:
+	"""Connected coplanar triangles keep disconnected patches from counting as one face."""
+	var triangles := {}
+	var neighbors := {}
+	var edges := {}
+	for i in range(0, body.size(), 3):
+		var a := body[i]; var b := body[i + 1]; var c := body[i + 2]
+		var facing := (b - a).cross(c - a).normalized().dot(normal)
+		if absf(facing) < 0.999: continue
+		var distances := Vector3((a - origin).dot(normal), (b - origin).dot(normal), (c - origin).dot(normal)).abs()
+		if distances[distances.max_axis_index()] > Regions.EPS: continue
+		# Confirmed meshes are clockwise. Clip against counter-clockwise triangles in the drawing plane.
+		if facing < 0.0:
+			var swap := b
+			b = c
+			c = swap
+		triangles[i] = PackedVector2Array([flat.call(a - origin), flat.call(b - origin), flat.call(c - origin)])
+		neighbors[i] = []
+		for pair in [[a, b], [b, c], [c, a]]:
+			var edge: Array = pair if pair[0] < pair[1] else [pair[1], pair[0]]
+			if edges.has(edge):
+				neighbors[i].append(edges[edge])
+				neighbors[edges[edge]].append(i)
+			else:
+				edges[edge] = i
+	var faces := []
+	while not triangles.is_empty():
+		var patch := []
+		var pending := [triangles.keys()[0]]
+		while not pending.is_empty():
+			var i: int = pending.pop_back()
+			if not triangles.has(i): continue
+			patch.append(triangles[i])
+			triangles.erase(i)
+			pending.append_array(neighbors[i])
+		faces.append(patch)
+	return faces
+
+
+static func _covered_area(polygon: PackedVector2Array, face: Array) -> float:
+	var area := 0.0
+	for triangle in face:
+		for overlap in Geometry2D.intersect_polygons(polygon, triangle):
+			area += absf(Regions._area(overlap))
+	return area
+
+
+static func _polyline_on_face(points: PackedVector2Array, face: Array, entirely := true) -> bool:
+	for i in range(1, points.size()):
+		var a := points[i - 1]; var b := points[i]
+		var intervals := []
+		for triangle in face:
+			var span := _segment_in_triangle(a, b, triangle)
+			if span.x > span.y: continue
+			if not entirely: return true
+			intervals.append(span)
+		if not entirely: continue
+		intervals.sort()
+		var reached := 0.0
+		for span in intervals:
+			if span.x > reached: break
+			reached = maxf(reached, span.y)
+		if reached < 1.0: return false
+	return entirely
+
+
+static func _segment_in_triangle(a: Vector2, b: Vector2, triangle: PackedVector2Array) -> Vector2:
+	var lo := 0.0
+	var hi := 1.0
+	for i in 3:
+		var start := triangle[i]
+		var edge := triangle[(i + 1) % 3] - start
+		var limit := Regions.EPS * edge.length()
+		var da := edge.cross(a - start) + limit
+		var db := edge.cross(b - start) + limit
+		if da < 0.0 and db < 0.0: return Vector2(1.0, 0.0)
+		if da < 0.0: lo = maxf(lo, da / (da - db))
+		elif db < 0.0: hi = minf(hi, da / (da - db))
+	return Vector2(lo, hi)
 
 
 static func _matches_edge(p: Vector3, q: Vector3, a: Vector3, b: Vector3) -> bool:
@@ -407,7 +549,8 @@ func forget_op(op: Dictionary, ops: Array, used: Dictionary) -> void:
 					rects.erase(rid)
 					if r.type == "line": _refresh_saved_outlines(ops, used)
 					else: register_rect(r)
-					_refresh_loop_drafts()
+					if _drawing_edits.has(rid): apply_drawing_edits(ops, used, true)
+					else: _refresh_loop_drafts()
 					break
 
 

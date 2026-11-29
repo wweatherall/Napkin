@@ -151,6 +151,7 @@ func run() -> void:
 
 	await _shortcut_boards()
 	await _shortcut_drawings()
+	await _drawing_face_moves()
 	await _shortcut_entered_copy()
 
 
@@ -307,6 +308,61 @@ func _shortcut_drawings() -> void:
 	harness._ok("M picks up a drawing by its nearest endpoint and a typed length moves it along the locked axis",
 		anchor.is_equal_approx(Vector3(320, 80, 0)) and m.ops.back().get("targets") == [line]
 		and m.pres.profiles.loose_lines[line].b.is_equal_approx(Vector3(275, 80, 0)), [anchor, m.ops.back()])
+
+
+func _drawing_face_moves() -> void:
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(160, 120, 18))
+	ops.append({"id": "r2", "type": "rect", "plane": {"on": {"body": "b1", "point": [30, 30, 18],
+		"normal": [0, 0, 1]}}, "size": [20, 15]})
+	ops.append({"id": "ln1", "type": "line", "plane": {"on": {"body": "b1", "point": [15, 85, 18],
+		"normal": [0, 0, 1]}}, "end": [140, 85, 18]})
+	await harness._fresh("drawing_face_move", ops, true)
+	m._rebuild_rect_drafts()
+	await harness._view(Vector3(80, 60, 18), 0, -80, 0.55)
+	var rid := harness.id("r2")
+	var board := harness.id("b1")
+	var line := harness.id("ln1")
+	_commit_drawing_move(line, Vector3(15, 85, 18), Vector3(0, 5, 0))
+	var profiles = m.pres.profiles
+	harness._ok("A line crossing face triangles stays attached in the draft",
+		m.in_flight and profiles.loose_lines[line].on == board, profiles.loose_lines[line])
+	await harness._wait_wave()
+	var moved := Vector3(70, 45, 18)
+	_commit_drawing_move(rid, Vector3(30, 30, 18), Vector3(40, 15, 0))
+	harness._ok("The moved profile draft stays attached before FreeCAD replies",
+		m.in_flight and m.rects[rid].on == board and m.rects[rid].pts[0].is_equal_approx(moved), m.rects[rid])
+	await harness._wait_wave()
+	await harness._push(moved + Vector3(10, 7, 0), moved + Vector3(10, 7, -3), "-5")
+	await harness._wait_wave()
+	harness._ok("Push/Pull on the moved draft cuts its board",
+		m.ops.back().type == "push_pull" and m.ops.back().target.get("rect", "") == rid
+		and is_equal_approx(harness._bodies()[board].volume_mm3, 160.0 * 120 * 18 - 20 * 15 * 5), m.ops.back())
+	m.undo()
+	harness._ok("Undoing the cut restores the draft at its moved position",
+		m.rects[rid].on == board and m.rects[rid].pts[0].is_equal_approx(moved), m.rects[rid])
+	await harness._wait_wave()
+
+	var overhang := Vector3(150, 45, 18)
+	_commit_drawing_move(rid, moved, overhang - moved)
+	harness._ok("A partly overhanging profile detaches in the draft", m.in_flight and m.rects[rid].on == "", m.rects[rid])
+	await harness._wait_wave()
+	_commit_drawing_move(rid, overhang, moved - overhang)
+	harness._ok("Returning a detached draft to the face keeps it detached", m.rects[rid].on == "", m.rects[rid])
+	await harness._wait_wave()
+	var saved := m.model_path
+	await harness._fresh("drawing_face_move_other")
+	m.switch_model(saved)
+	while not m.opened: await harness._frames(1)
+	await harness._wait_confirm()
+	harness._ok("Reopening confirms the detached owner even though the drawing is back on the face",
+		m.rects[rid].on == "" and m.rects[rid].pts[0].is_equal_approx(moved), m.rects[rid])
+
+
+func _commit_drawing_move(id: String, point: Vector3, delta: Vector3) -> void:
+	m.set_tool("move")
+	var tool = m.tools["move"]
+	tool._begin_move({"body": id, "point": point, "normal": Vector3(0, 0, 1)})
+	tool.commit_move(delta)
 
 
 func _shortcut_entered_copy() -> void:

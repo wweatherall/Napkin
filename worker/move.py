@@ -225,13 +225,25 @@ class MoveActions:
                 raise OpError("Drawings can be moved. Copy requires boards.", about=drawings)
             targets = [self.editable_drawing(t) for t in dict.fromkeys(drawings)]
             offset = vec(op["vector"])
+            board_targets = [t for t in op["targets"] if t not in drawings]
+            owners = {obj.OnBody for obj in targets if obj.OnBody in boards}
+            before = {bid: self.world_shape(boards[bid]) for bid in owners} if offset.Length > 0.0 else {}
+            changed = self.op_move({**op, "targets": board_targets}) if board_targets else []
             if offset.Length > 0.0:
+                board_offsets = {}
+                if board_targets:
+                    self.doc.recompute()
+                    # These moves translate solid geometry, including placements driven by arrays and mirrors.
+                    board_offsets = {bid: self.world_shape(boards[bid]).BoundBox.Center - shape.BoundBox.Center
+                                     for bid, shape in before.items()}
                 self.forget_drawing_outlines(targets)
                 for obj in targets:
-                    obj.Placement = App.Placement(obj.Placement.Base + offset, obj.Placement.Rotation)
-                    obj.OnBody = ""
-            board_targets = [t for t in op["targets"] if t not in drawings]
-            changed = self.op_move({**op, "targets": board_targets}) if board_targets else []
+                    board_shift = board_offsets.get(obj.OnBody, V(0, 0, 0))
+                    shape = before.get(obj.OnBody)
+                    on_face = self.drawing_face_offset(obj, shape, offset - board_shift) if shape is not None else None
+                    self.shift(obj, offset if on_face is None else on_face + board_shift)
+                    if on_face is None:
+                        obj.OnBody = ""
             return list(dict.fromkeys(drawings)) + changed
         if op.get("selection") and not op.get("copy", False):
             return self.move_selection(op)

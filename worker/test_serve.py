@@ -54,7 +54,7 @@ try:
     with open(os.path.join(HERE, "..", "viewport", "main.gd")) as f:
         window_version = int(re.search(r"^const PROTOCOL_VERSION := (\d+)$", f.read(), re.M).group(1))
     check("hello carries the protocol version (serve.py PROTOCOL_VERSION), the same main.gd checks for",
-          ha.get("protocol") == version == window_version == 25 and isinstance(ha.get("protocol"), int),
+          ha.get("protocol") == version == window_version == 26 and isinstance(ha.get("protocol"), int),
           (ha.get("protocol"), version, window_version))
     rp_unknown = a.ask({"cmd": "replay", "model": m1, "seq": 10}, "replay")
     check("replay command is rejected as an unknown command (H176)",
@@ -241,6 +241,7 @@ try:
     worker.stop()
 
     # H172: serve mode with SERVE_STATUS_FILE=1 and one-off replay both write status.json
+    status_fields = {"oplog", "total_ms", "export_ms", "how", "ops", "rev", "model", "drawing_owners"}
     st_dir = os.path.join(tmp, "status_serve")
     w_st = start_worker(st_dir, SERVE_STATUS_FILE="1")
     try:
@@ -252,7 +253,7 @@ try:
         st_data = json.load(open(st_path)) if os.path.exists(st_path) else None
         check("serve-mode sync with SERVE_STATUS_FILE=1 writes status.json matching sync result (H172)",
               ss["ok"] and st_data == ss["result"]
-              and set(st_data.keys()) == {"oplog", "total_ms", "export_ms", "how", "ops", "rev", "model"},
+              and set(st_data) == status_fields and st_data["drawing_owners"] == {"r1": ""},
               (st_data, ss.get("result")))
         ss_no_name = ws.ask({"cmd": "sync", "model": ms, "outdir": ms + "-out",
                              "oplog": {"format": "oplog/0.1", "units": "mm", "ops": board_ops(230)}}, "sync")
@@ -275,7 +276,7 @@ try:
     rp_st = json.load(open(rp_st_path)) if os.path.exists(rp_st_path) else None
     check("one-off replay writes status.json with expected fields (H172)",
           rp_proc.returncode == 0 and rp_st is not None
-          and set(rp_st.keys()) == {"oplog", "total_ms", "export_ms", "how", "ops", "rev", "model"}
+          and set(rp_st) == status_fields and rp_st["drawing_owners"] == {"r1": ""}
           and rp_st["oplog"] == "ops.json" and len(rp_st["ops"]) == 2
           and all(o["status"] == "ok" for o in rp_st["ops"]),
           (rp_proc.returncode, rp_proc.stdout, rp_proc.stderr, rp_st))

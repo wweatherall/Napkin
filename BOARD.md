@@ -74,7 +74,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H232 | either | In progress (codex since 11:20) | A drawing on a board face stays attached through a move along that face | [H232](docs/handoff/H232-drawing-stays.md) |  |
 
 <!-- end of job table -->
 

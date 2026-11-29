@@ -14,7 +14,7 @@ import length_input
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 # Reported in hello; a window whose PROTOCOL_VERSION (viewport/main.gd) differs starts its own worker.
-PROTOCOL_VERSION = 25
+PROTOCOL_VERSION = 26
 
 
 def run_sync(session, req):
@@ -28,7 +28,8 @@ def run_sync(session, req):
     export_ms = session.export(outdir)
     status = session.status()
     result = {"oplog": req.get("name", "live"), "total_ms": ms, "export_ms": export_ms, "how": how,
-              "ops": status, "rev": session.rev + (1 if (session.dirty or session.drawing) else 0), "model": session.path}
+              "ops": status, "rev": session.rev + (1 if (session.dirty or session.drawing) else 0), "model": session.path,
+              "drawing_owners": session.model.drawing_owners()}
     if not os.environ.get("SERVE_PORT") or os.environ.get("SERVE_STATUS_FILE") == "1":
         atomic_json(os.path.join(outdir, "status.json"), result)
     return result, outdir
