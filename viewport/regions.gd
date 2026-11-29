@@ -213,7 +213,13 @@ static func _snap_boundary(p: Vector2, segments: Array, limit: float) -> Vector2
 		if d < best: best = d; result = q
 	return result
 
-static func find(source: PackedVector3Array, lines: Array, normal: Vector3, point: Vector3) -> Dictionary:
+static func _on_boundary(point: Vector2, outline: PackedVector2Array) -> bool:
+	for i in outline.size():
+		if _near_segment(point, outline[i], outline[(i + 1) % outline.size()]): return true
+	return false
+
+
+static func find(source: PackedVector3Array, lines: Array, normal: Vector3, point: Vector3, edge_only := false) -> Dictionary:
 	var basis := Geo.plane_basis(normal)
 	# Physics hits have float noise. Reconstruct on the source geometry's plane, never the ray hit's plane.
 	var plane_point: Vector3 = source[0] if not source.is_empty() else (lines[0].a if not lines.is_empty() else point)
@@ -252,7 +258,8 @@ static func find(source: PackedVector3Array, lines: Array, normal: Vector3, poin
 	var cycles := _cycles(segments, source2, boundary_count)
 	var chosen := PackedVector2Array()
 	for cycle in cycles:
-		if Geometry2D.is_point_in_polygon(Vector2.ZERO, cycle) and (chosen.is_empty() or _area(cycle) < _area(chosen)):
+		var contains := _on_boundary(Vector2.ZERO, cycle) if edge_only else Geometry2D.is_point_in_polygon(Vector2.ZERO, cycle)
+		if contains and (chosen.is_empty() or _area(cycle) < _area(chosen)):
 			chosen = cycle
 	if chosen.is_empty(): return {}
 	var holes := []

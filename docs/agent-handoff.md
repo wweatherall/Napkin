@@ -26,7 +26,6 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
 - [H232 — A drawing on a board face stays attached through a move along that face](handoff/H232-drawing-stays.md) — status: open; for: either
-- [H233 — Push/Pull only on closed shapes, and it says why when a loop is broken](handoff/H233-closed-profiles.md) — status: open; for: either
 
 <!-- end of open list -->
 
@@ -34,6 +33,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 Full entries in [handoff-archive.md](handoff-archive.md).
 
+- H233 — Push/Pull only on closed shapes, and it says why when a loop is broken. Resolved: merged into main by the integrator, 2026-11-29.
 - H231 — Move: pick up the selection on M, and show the copy and mirror keys under the button. Resolved: merged into main by the integrator, 2026-11-29.
 - H230 — Properties panel: selecting a polygon board fails, and the native properties section misbehaves. Resolved: merged into main by the integrator, 2026-11-29.
 - H229 — Trial: can FreeCAD's point and path link arrays hold Napkin's arrays, with copies still working as boards?. Resolved: merged into main by the integrator, 2026-11-29.
@@ -43,9 +43,8 @@ Full entries in [handoff-archive.md](handoff-archive.md).
 - H225 — Queue fixes: claiming past an archived job, a question that survives a beat, and test passes reused at submit. Resolved: merged into main by the integrator, 2026-11-28.
 - H212 — Components and arrays the SketchUp way: one click takes the group, inside every copy is linked, the original is marked (I82). Resolved: merged into main by the integrator, 2026-11-28.
 - H222 — Tools that say only what's needed: job.py's help from its commands, quiet numbering, feedback counted by the hopper (P82). Resolved: merged into main by the integrator, 2026-11-28.
-- H224 — The hopper's animated picture: a colour for each agent, and the integrator and hopper watcher animated. Resolved: merged into main by the integrator, 2026-11-28.
 
-Older: docs/handoff-archive.md (229 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
+Older: docs/handoff-archive.md (230 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
 
 ## Entry template
 

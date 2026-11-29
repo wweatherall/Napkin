@@ -8,6 +8,9 @@ extends "res://tools/tool.gd"
 
 const TOOL := {"id": "push", "label": "Push/Pull", "tip": "Push/Pull (P)", "key": KEY_P, "order": 40, "show_links": true}   # the toolbar, the Tools menu and the key (tool_registry.gd)
 
+const Regions := preload("res://regions.gd")
+const OPEN_LOOP := "region drawings do not form a closed loop"
+
 var state := {}
 const FIT_MODES := ["Butt to plane", "Slice at plane", "Fully reach plane"]   # I41: ⌥ Option cycles them
 var hover := {}          # the face, rectangle or circle under the cursor
@@ -43,9 +46,18 @@ func mouse_moved(screen: Vector2) -> void:
 func click(screen: Vector2) -> void:
 	if not state.get("active", false):
 		_push_hover(screen)
+		if _open_edge(screen):
+			_reject_open_loop()
+			return
 		if hover.is_empty(): return
-		if ctx.selection.edit_blocked(hover.get("body", "") if hover.get("rect", "") == "" else ctx.model.profile(hover["rect"]).on): return
+		var profile := ctx.model.profile(hover["rect"])
+		if ctx.selection.edit_blocked(hover["body"] if profile.is_empty() else profile.on): return
 		state = hover.duplicate()
+		state["line_profile"] = profile.get("kind") == "line"
+		if state.has("region"):
+			state["drawing_lines"] = _hover_cache.lines
+			state["drawing_owner"] = _hover_cache.on
+			state["region_sample"] = _hover_cache.hover.anchor
 		state["active"] = true
 		state["dist"] = 0.0
 		state["depths"] = _depths_behind()
@@ -166,6 +178,48 @@ func _push_hover(screen: Vector2) -> void:
 	if not region.is_empty(): hover["region"] = region
 	_hover_cache = {"key": key, "on": on, "source_tris": source_tris, "lines": lines, "hover": hover.duplicate()}
 	ctx.view.preview(tris, "hover")
+
+
+func _open_edge(screen: Vector2) -> bool:
+	var hit := ctx.pick.drawing_hit(screen, {})
+	if hit.is_empty(): return false
+	var drawing := ctx.model.drawing(hit.body)
+	var point: Vector3 = hit.point
+	var normal: Vector3 = hit.normal
+	var owner: String = drawing.on
+	var source := PackedVector3Array()
+	var profile := ctx.model.profile(hover.get("rect", ""))
+	if not profile.is_empty() and profile.on == owner and absf(profile.n.dot(normal)) > 0.9999 \
+			and absf((point - profile.pts[0]).dot(normal)) <= Regions.EPS:
+		source = profile.tris
+	elif owner != "":
+		source = coplanar_region(owner, normal, point)
+	var lines := ctx.model.lines_on(owner, normal, point)
+	return Regions.find(source, lines, normal, point, true).is_empty()
+
+
+func _reject_open_loop() -> void:
+	reset()
+	ctx.view.clear_preview()
+	ctx.view.hide_marker()
+	ctx.ui.show_rejection(OPEN_LOOP)
+
+
+func _changed_drawn_region(profile: Dictionary) -> bool:
+	if not state.has("drawing_lines"): return false
+	var normal: Vector3 = state.n
+	var point: Vector3 = state.region_sample
+	var owner: String = state.drawing_owner
+	var lines := ctx.model.lines_on(owner, normal, point)
+	if lines == state.drawing_lines: return false
+	var source: PackedVector3Array = profile.get("tris", PackedVector3Array())
+	if state.rect == "" and owner != "":
+		source = coplanar_region(owner, normal, point)
+	var current := ctx.model.drawn_region(source, owner, normal, point)
+	if current.is_empty() or current.outline != state.region.outline or current.holes != state.region.holes:
+		return true
+	state.region = current
+	return false
 
 
 static func _point_in_tris(p: Vector3, tris: PackedVector3Array) -> bool:
@@ -404,6 +458,10 @@ func _finish_push() -> void:
 
 func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 	if absf(d) < GEOMETRY_TOLERANCE_MM: return
+	var profile := ctx.model.profile(state["rect"])
+	if (state.get("line_profile", false) and profile.is_empty()) or _changed_drawn_region(profile):
+		_reject_open_loop()
+		return
 	ctx.ui.clear_rejection()
 	var op: Dictionary
 	var on := ""
@@ -444,7 +502,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 		var target := {}
 		if state["rect"] != "":
 			target = {"rect": state["rect"]}
-			on = ctx.model.profile(state["rect"]).on
+			on = profile.on
 		else:
 			target = {"face": {"body": state["body"], "normal": Geo.arr3(state["n"]), "point": Geo.arr3(state["anchor"])}}
 			on = state["body"]

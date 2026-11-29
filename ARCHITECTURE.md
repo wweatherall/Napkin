@@ -173,14 +173,15 @@ Confirmed ≠ saved. Draft ≠ accepted solid. Mesh cache ≠ durable feature hi
 2. Tool renders a draft (`presenter.gd`) and appends an op to `document.gd:ops`.
 3. `document.gd:sync()` bumps `seq` and sends ops when nothing is in flight; further edits coalesce.
 4. `Session.sync()` diffs against applied ops, undoes the tail, or rebuilds from empty or `<model>.floor.FCStd`.
-5. Each op runs in a FreeCAD transaction (`Model.HANDLERS`); failure aborts that op.
+5. Each op runs in a FreeCAD transaction (`Model.HANDLERS`); failure aborts it.
 6. `export.py` writes `bodies.json` and changed `meshes/*.bin`; worker replies with per-op status and `outdir`.
-7. `document.gd:on_sync_reply()` forwards only a reply for current `seq` with nothing newer waiting; only the in-flight reply clears `in_flight`; `open` gates on `is_current_open`. `presenter.gd` replaces drafts with confirmed nodes and runs rejection waves.
-8. After 0.25 s of socket quiet, `serve.py:save_pending` saves dirty models and emits `saved` (or `save_failed`).
+7. `document.gd:on_sync_reply()` forwards only the current `seq`'s reply, none newer waiting; only the in-flight reply clears `in_flight`; `open` gates on `is_current_open`. `presenter.gd` swaps drafts for confirmed nodes and runs rejection waves.
+8. After 0.25 s quiet, `serve.py:save_pending` saves dirty models and emits `saved` (or `save_failed`).
 
-Linked copies (I82): `selection_view.gd` drafts sibling Push/Pulls; Make Unique (`worker/move.py`) promotes a new original.
+I82: `selection_view.gd` drafts sibling pushes; Unique (`worker/move.py`) promotes a new original.
+I81: `profiles.gd` rechecks outlines, `push_tool.gd` asks `regions.gd` if an edge bounds a face.
 
-Typed lengths evaluate locally first (`units.gd:evaluate_length`, matching `length_input.py` via `tests/length_cases.json`); declined inputs go asynchronously as `length` (cancelled on new input, independent of geometry `in_flight`). `property_edit` runs through normal `sync`/export; `plane_fit.py` resolves target faces geometrically (`SSTargetNormal`/`SSTargetPoint`) and refits chains in topological order.
+Typed lengths evaluate locally first (`units.gd:evaluate_length`, matching `length_input.py` via `tests/length_cases.json`); declined ones go as `length` (cancelled on new input, apart from `in_flight`). `property_edit` uses `sync`; `plane_fit.py` finds target faces geometrically (`SSTargetNormal`/`SSTargetPoint`) and refits chains in topological order.
 
 ## Files, persistence and recovery
 
