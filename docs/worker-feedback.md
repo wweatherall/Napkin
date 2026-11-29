@@ -88,3 +88,6 @@
 ### 2026-11-28 19:19 — H225 (gemini, 19759897-bd01-42ab-8b77-f310f8c47fbe, first submit)
 - **How was working on this job in our code base?** Yes, the brief was clear and well-scoped; checking the existing test_job.py H205 fixture showed that gate.sh also needs to call record-test alongside quicktest.sh so stubbed quicktest fixtures still record passes.
 - **Any improvements you can think of?** Nothing blocked the job; having a small .gitignore helper in test_job.py temp repos would avoid __pycache__/ and scratch/ making minimal fixture trees dirty.
+### 2026-11-28 19:26 — H226 (codex, 01a224e3-43a6-73b0-a11e-3469a8ec7994, first submit)
+- **How was working on this job in our code base?** The exact diagnostic, reproduction, and four-file scope made all three requests straightforward to verify.
+- **Any improvements you can think of?** Specify whether a test diagnostic needs to appear in the aggregate runner output as well as in the individual test log. The feature runner currently forwards only FAIL lines.

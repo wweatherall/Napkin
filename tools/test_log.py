@@ -3,6 +3,8 @@
 repository (on main, and on a branch). Prints PASS/FAIL per check and one summary line:
 LOG TESTS: N passed, M failed."""
 import atexit
+from contextlib import redirect_stdout
+import io
 import os
 import re
 import shutil
@@ -70,6 +72,19 @@ def repo(branch="main"):
 
 def text(root, rel=s.LIVE):
     return open(os.path.join(root, rel), encoding="utf-8").read()
+
+
+def report_merge_main(root, failed):
+    if not failed:
+        return
+    cdir = s.comitatus_rulings_dir(root)
+    if not cdir:
+        return
+    indexed = {s.row_id(line) for rel in (s.LIVE, s.ARCHIVE) for line in text(root, rel).splitlines()}
+    missing = sorted(ident for ident, ruling in s.read_entries(cdir).items()
+                     if ruling["meta"].get("Subject") == "Process" and ident not in indexed)
+    if missing:
+        print(f"merge main: comitatus has rulings this branch's index lacks ({', '.join(missing)})")
 
 
 def fails(fn, *args, has=""):
@@ -366,6 +381,32 @@ def comitatus_checks():
         except log.LogError as e:
             check("set on comitatus ruling is refused on a branch with exact message",
                   str(e) == "P16 lives in comitatus; the integrator changes it on main")
+
+        out = io.StringIO()
+        with redirect_stdout(out):
+            report_merge_main(proj, failed=True)
+        check("failed log checks with a complete index print no merge hint", out.getvalue() == "")
+
+        open(os.path.join(proj, s.LIVE), "w").write(live_txt)
+        archive = os.path.join(proj, s.ARCHIVE)
+        with open(archive, "w", encoding="utf-8") as f:
+            f.write(arch_txt.replace("## Decided questions", "| P17 | New org rule. | Superseded | G01 | — | 2026-11-27 |\n\n"
+                                    "## Decided questions"))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            report_merge_main(proj, failed=True)
+        check("a ruling in the archive index does not trigger the merge hint", out.getvalue() == "")
+
+        with open(archive, "w", encoding="utf-8") as f:
+            f.write(arch_txt)
+        with redirect_stdout(out):
+            report_merge_main(proj, failed=False)
+        check("passing log checks with a missing ruling print no merge hint", out.getvalue() == "")
+
+        with redirect_stdout(out):
+            report_merge_main(proj, failed=True)
+        check("failed log checks with a missing ruling print one merge hint for its ID",
+              out.getvalue() == "merge main: comitatus has rulings this branch's index lacks (P17)\n")
     finally:
         if old_env is not None:
             os.environ["NAPKIN_COMITATUS"] = old_env
@@ -384,6 +425,7 @@ def main():
     cli_checks()
     comitatus_checks()
     passed = sum(RESULTS)
+    report_merge_main(REPO, failed=passed != len(RESULTS))
     print(f"LOG TESTS: {passed} passed, {len(RESULTS) - passed} failed")
     sys.exit(0 if passed == len(RESULTS) else 1)
 
