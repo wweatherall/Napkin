@@ -5,6 +5,7 @@
 # so it never touches a running Napkin. Each step checks its own answer.
 #   tools/quicktest.sh            the lanes side by side
 #   tools/quicktest.sh --one      every section in one window, one after another (as before T49)
+#   tools/quicktest.sh --viewport-only  run the viewport lanes after the caller has checked parsing
 # If anything fails, run tools/fulltest.sh. Exit status 0 = all passed.
 cd "$(dirname "$0")/.."
 # Only exit on the guard's refusal; an unavailable helper must not block tests.
@@ -15,10 +16,18 @@ START=$SECONDS
 set_test_tmpdir || exit 1
 GD=/Applications/Godot.app/Contents/MacOS/Godot
 LANES=3
+VIEWPORT_ONLY=0
 for arg in "$@"; do
-  [ "$arg" = "--one" ] && LANES=0
+  case "$arg" in
+    --one) LANES=0 ;;
+    --viewport-only) VIEWPORT_ONLY=1 ;;
+  esac
 done
-resolve_test_scope "$@"
+if [ "$VIEWPORT_ONLY" -eq 1 ]; then
+  resolve_test_scope --full
+else
+  resolve_test_scope "$@"
+fi
 echo "quick: $TEST_SCOPE_DESC"
 OUT=$(mktemp -d "${TEST_TMPDIR%/}/napkin-quick.XXXXXX") || exit 1
 if [ "$TEST_SCOPE" = "tools" ]; then
@@ -29,10 +38,12 @@ if [ "$TEST_SCOPE" = "tools" ]; then
   [ $FT -eq 0 ]
   exit $?
 fi
-run_stage "quick: feature tests" run_features "$OUT" &
-FEATURES=$!
-run_stage "quick: parse" tools/parsecheck.sh || { echo "quick test not run: a viewport script doesn't parse"; wait "$FEATURES"; exit 1; }
-echo "TIMING parse: $((SECONDS - START)) s"
+if [ "$VIEWPORT_ONLY" -eq 0 ]; then
+  run_stage "quick: feature tests" run_features "$OUT" &
+  FEATURES=$!
+  run_stage "quick: parse" tools/parsecheck.sh || { echo "quick test not run: a viewport script doesn't parse"; wait "$FEATURES"; exit 1; }
+  echo "TIMING parse: $((SECONDS - START)) s"
+fi
 viewport_tests() {
   PIDS=()
   if [ $LANES -eq 0 ]; then RUNS=(""); else RUNS=(); for i in $(seq 1 $LANES); do RUNS+=("--quick-lane=$i"); done; fi
@@ -65,6 +76,10 @@ viewport_tests() {
 }
 run_stage "quick: viewport tests" viewport_tests
 VP=$?
+if [ "$VIEWPORT_ONLY" -eq 1 ]; then
+  echo "features: skipped (--viewport-only) | viewport: $Q  (logs: $OUT)"
+  exit "$VP"
+fi
 wait "$FEATURES"; FT=$?
 grep -vE "^features:" "$OUT/feature.log"
 echo "$(grep -E "^features:" "$OUT/feature.log" | sed 's/  (logs:.*//') | viewport: $Q  (logs: $OUT)"

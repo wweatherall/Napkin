@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Measure which feature tests catch individual AST mutations in worker modules.
+"""Measure which tests catch individual mutations in worker or viewport modules.
 
 Run:    python3 tools/mutate.py [--sample 20] [--lanes 4] [--budget-minutes 8]
-Review: python3 tools/mutate.py --list worker/model.py
-Export: python3 tools/mutate.py --matrix [--sample 20]
+        python3 tools/mutate.py --gd [viewport/file.gd] [--with-quick] [--sample 2]
+Review: python3 tools/mutate.py --list worker/model.py  # also accepts viewport scripts
+Export: python3 tools/mutate.py --matrix [--gd] [--sample 20]
 
 The run needs permission to create detached Git worktrees and start FreeCAD.
 Results and coverage stay in scratch. --matrix exports the current source's
@@ -26,6 +27,7 @@ import math
 import os
 from pathlib import Path
 import random
+import re
 import signal
 import subprocess
 import sys
@@ -34,7 +36,7 @@ import threading
 import time
 import tokenize
 
-from test_inventory import FEATURE_SUMMARY_RE, discover_feature_tests, strip_detail
+from test_inventory import FEATURE_SUMMARY_RE, QUICK_SUMMARY_RE, discover_feature_tests, strip_detail
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE_SEED = 171
@@ -53,6 +55,8 @@ test_runner_for "$1"
 [ -n "$TEST_CMD" ] || exit 2
 run_test_command $TEST_CMD
 """
+PARSE_TEST = "tools/CHECK_THE_SCRIPTS_PARSE.sh"
+QUICK_TEST = "tools/TEST_YOUR_CODE_FAST.sh"
 
 
 @dataclass(frozen=True)
@@ -268,17 +272,139 @@ def find_mutants(file, source):
     return sorted(sites.mutants, key=lambda m: (m.line, m.column, m.operator))
 
 
+GD_TOKENS = re.compile(rb"""
+    (?P<string>r?(?:"{3}(?:\\[\s\S]|(?!"{3})[^\\])*"{3}
+                  |'''(?:\\[\s\S]|(?!''')[^\\])*'''
+                  |"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'))
+  | (?P<comment>\#[^\r\n]*)
+  | (?P<name>[A-Za-z_\x80-\xff][\w\x80-\xff]*)
+  | (?P<number>0[xX][\da-fA-F_]+|0[bB][01_]+
+               |(?:\d[\d_]*(?:\.(?!\.)[\d_]*)?|\.\d[\d_]*)(?:[eE][+-]?\d[\d_]*)?)
+  | (?P<symbol>->|\.\.|(?:<<|>>|\*\*|&&|\|\|)=?|[+\-*/%<>=!&|^]=|:=|[^\s])
+""", re.VERBOSE)
+GD_REPLACEMENTS = {
+    old.encode(): (f"{kind}-{old}-to-{new}", new.encode())
+    for kind, symbols in (
+        ("compare", COMPARISONS.values()), ("arithmetic", ARITHMETIC.values()),
+        ("boolean", (("and", "or"), ("or", "and"), ("&&", "||"), ("||", "&&"))),
+    )
+    for old, new in symbols
+}
+GD_PREFIX_WORDS = {
+    b"and", b"or", b"not", b"if", b"elif", b"else", b"while", b"return", b"in", b"is",
+    b"as", b"await", b"assert",
+}
+GD_NON_STATEMENTS = {
+    b"if", b"elif", b"else", b"for", b"while", b"match", b"when", b"func", b"class", b"@", b"pass",
+}
+
+
+def gd_number(token):
+    spelling = token.replace(b"_", b"").lower()
+    if spelling.startswith((b"0x", b"0b")):
+        return int(spelling, 0)
+    if b"." in spelling or b"e" in spelling:
+        return float(spelling)
+    return int(spelling)
+
+
+def gd_operand_ends(token):
+    if token is None:
+        return False
+    value = token.group()
+    return (token.lastgroup in ("number", "string")
+            or (token.lastgroup == "name" and value not in GD_PREFIX_WORDS)
+            or value in (b")", b"]", b"}"))
+
+
+def gd_lines(source):
+    starts = [0, *(match.end() for match in re.finditer(rb"\n", source))]
+    tokens = defaultdict(list)
+    for token in GD_TOKENS.finditer(source):
+        if token.lastgroup != "comment":
+            tokens[bisect_right(starts, token.start())].append(token)
+    for line, parts in tokens.items():
+        start = starts[line - 1]
+        yield line, start, parts
+
+
+def find_gd_mutants(file, source):
+    mutants = []
+    functions = []
+    depth = 0
+    continued = False
+    previous = None
+    for line, start, tokens in gd_lines(source):
+        prefix = source[start:tokens[0].start()]
+        indent = len(prefix.expandtabs())
+        values = [token.group() for token in tokens]
+        header = values[1:] if values[0] == b"static" else values
+        if not (depth or continued or prefix.strip()):
+            previous = None
+            while functions and indent <= functions[-1][0]:
+                functions.pop()
+            if len(header) >= 3 and header[0] == b"func" and header[2] == b"(":
+                functions.append((indent, header[1].decode()))
+        function = ".".join(name for _, name in functions) or "<module>"
+        before_line = previous
+
+        def add(token, operator, replacement, end=None):
+            offset = token.start()
+            edits = ((offset, token.end() if end is None else end, replacement),)
+            mutants.append(Mutant(file, line, offset - start, operator, function, edits))
+
+        whole_line = not (depth or continued or prefix.strip())
+        for value in values:
+            if value in (b"(", b"[", b"{"):
+                depth += 1
+            elif value in (b")", b"]", b"}"):
+                depth -= 1
+        continued = values[-1] == b"\\"
+        if (whole_line and not (depth or continued) and functions and indent > functions[-1][0]
+                and values[0] not in GD_NON_STATEMENTS
+                and values[-1] != b":" and not any(b"\n" in value for value in values)):
+            add(tokens[0], "statement-to-pass", b"pass", tokens[-1].end())
+            if values[0] == b"return" and len(values) > 1 and values[1:] != [b"null"]:
+                add(tokens[0], "return-null", b"return null", tokens[-1].end())
+
+        for i, (token, value) in enumerate(zip(tokens, values)):
+            if token.lastgroup == "number":
+                number = gd_number(value)
+                first = token
+                if (i and values[i - 1] in (b"+", b"-")
+                        and not gd_operand_ends(tokens[i - 2] if i >= 2 else before_line)):
+                    first = tokens[i - 1]
+                    if first.group() == b"-":
+                        number = -number
+                if number + 1 != number:
+                    add(first, "increment-number", repr(number + 1).encode(), token.end())
+            elif value in (b"true", b"false"):
+                add(token, "flip-bool", b"false" if value == b"true" else b"true")
+            elif value in (b"not", b"!"):
+                add(token, "drop-not", b"")
+            elif value in GD_REPLACEMENTS and (value not in (b"+", b"-") or gd_operand_ends(previous)):
+                add(token, *GD_REPLACEMENTS[value])
+            previous = token
+    return sorted(mutants, key=lambda m: (m.line, m.column, m.operator))
+
+
 def worker_files(root):
     return [path for path in sorted((root / "worker").glob("*.py"))
             if not path.name.startswith("test_") and not path.is_symlink()]
 
 
-def load_modules(root):
+def viewport_files(root):
+    return [path for path in sorted((root / "viewport").glob("*.gd"))
+            + sorted((root / "viewport" / "tools").glob("*.gd"))
+            if path.name != "tests.gd" and not path.name.startswith("test_") and not path.is_symlink()]
+
+
+def load_modules(root, paths=None, find=find_mutants):
     modules = {}
-    for path in worker_files(root):
+    for path in worker_files(root) if paths is None else paths:
         file = path.relative_to(root).as_posix()
         source = path.read_bytes()
-        modules[file] = Module(source, hashlib.sha256(source).hexdigest(), find_mutants(file, source))
+        modules[file] = Module(source, hashlib.sha256(source).hexdigest(), find(file, source))
     return modules
 
 
@@ -382,7 +508,7 @@ def load_coverage(root, budget):
     return trace_index(traces)
 
 
-def classify_test(rc, lines, known_checks=()):
+def classify_test(rc, lines, known_checks=(), script_errors=False):
     checks = set()
     known_checks = set(known_checks)
     failed_line = False
@@ -393,6 +519,8 @@ def classify_test(rc, lines, known_checks=()):
             failed_line = True
             if line.startswith("FAIL "):
                 checks.add(strip_detail(line[5:]))
+        if script_errors and line.startswith("SCRIPT ERROR:"):
+            failed_line = True
         # FreeCAD reports a failed assert as a bracketed message and can exit 0.
         # Match against the inventory so arbitrary exception details stay unnamed.
         if line.startswith("Exception while processing file: ") and line.endswith("]"):
@@ -415,7 +543,7 @@ def classify_test(rc, lines, known_checks=()):
     return {"outcome": outcome, "reason": reason, "checks": sorted(checks)}
 
 
-def run_test(tree, file, seconds, budget, known_checks=()):
+def run_logged(tree, command, timeout, budget, classify):
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="test-", dir=tree / "scratch") as folder:
         # macOS Qt resolves FreeCAD's application data through CoreFoundation.
@@ -423,11 +551,77 @@ def run_test(tree, file, seconds, budget, known_checks=()):
                    CFFIXED_USER_HOME=folder, XDG_DATA_HOME=folder, XDG_CONFIG_HOME=folder,
                    XDG_CACHE_HOME=folder, PYTHONDONTWRITEBYTECODE="1")
         with tempfile.TemporaryFile(mode="w+t", dir=folder, encoding="utf-8", errors="replace") as log:
-            rc = wait_for_process(["bash", "-c", RUN_TEST, "_", file], tree, env, log, budget,
-                                  timeout=3 * seconds)
+            rc = wait_for_process(command, tree, env, log, budget, timeout=timeout)
             log.seek(0)
-            result = classify_test(rc, log, known_checks)
-    return {"file": file, **result, "seconds": round(time.monotonic() - started, 3)}
+            result = classify(rc, log)
+    return {**result, "seconds": round(time.monotonic() - started, 3)}
+
+
+def run_test(tree, file, seconds, budget, known_checks=()):
+    gd = file.endswith(".gd")
+    timeout = max(30, 3 * seconds) if gd else 3 * seconds
+    return {"file": file, **run_logged(
+        tree, ["bash", "-c", RUN_TEST, "_", file], timeout, budget,
+        lambda rc, log: classify_test(rc, log, known_checks, script_errors=gd))}
+
+
+@contextmanager
+def godot_settings(tree):
+    # Godot on macOS normally writes its console log under the live project's user data.
+    settings = tree / "viewport" / "override.cfg"
+    with settings.open("x") as out:
+        out.write("[debug]\nfile_logging/enable_file_logging=false\nfile_logging/enable_file_logging.pc=false\n")
+    try:
+        yield
+    finally:
+        settings.unlink()
+
+
+def run_viewport_quick(tree, budget):
+    # A mutant can switch the app out of test mode. Protect the real settings and give
+    # the lane's FreeCAD worker its own identity so it can never share the app's worker.
+    live_profile = Path.home() / "Library/Application Support/Godot/app_userdata/Napkin"
+    live_models = Path.home() / "Documents/Napkin"
+    sandbox = ('(version 1) (allow default) (deny file-read-data file-write* '
+               '(subpath (param "NAPKIN_PROFILE")) (subpath (param "NAPKIN_DOCUMENTS")))')
+    command = ["/usr/bin/sandbox-exec", "-p", sandbox, "-D", f"NAPKIN_PROFILE={live_profile}",
+               "-D", f"NAPKIN_DOCUMENTS={live_models}", QUICK_TEST, "--viewport-only"]
+    identity = tree / "worker" / "_mutation_identity.py"
+    with identity.open("x") as out:
+        out.write(f"# Mutation lane worker at {tree}\n")
+    try:
+        return run_logged(tree, command, 180, budget, classify_quick)
+    finally:
+        identity.unlink()
+
+
+def classify_parse(rc, log):
+    text = log.read()
+    if rc == 0:
+        return {"outcome": "survived", "reason": "", "checks": []}
+    if rc == 1 and any(line.startswith(("PARSE ", "SCENE ")) for line in text.splitlines()):
+        return {"outcome": "parse", "reason": "parse check failed", "checks": []}
+    reason = "time limit" if rc is None else f"exit {rc}"
+    raise RuntimeError(f"{PARSE_TEST} did not complete ({reason}):\n{text[-2000:]}")
+
+
+def classify_quick(rc, log):
+    text = log.read()
+    lines = text.splitlines()
+    checks = sorted({strip_detail(line.removeprefix("QUICK FAIL ")) for line in lines
+                     if line.startswith("QUICK FAIL [")})
+    if rc is None or any(line.startswith("QUICK FAIL the viewport run took over") for line in lines):
+        outcome, reason = "timeout", "time limit"
+    elif any(line.startswith("quick: viewport tests failed") for line in lines):
+        outcome, reason = "killed", "failed viewport quick test"
+    else:
+        match = QUICK_SUMMARY_RE.match(text.partition("| viewport: ")[2])
+        if rc or not match or int(match[2]) or not any(
+                line.startswith("quick: viewport tests passed") for line in lines):
+            raise RuntimeError(f"{QUICK_TEST} did not complete the viewport quick test "
+                               f"(exit {rc}):\n{text[-2000:]}")
+        outcome, reason = "survived", ""
+    return {"outcome": outcome, "reason": reason, "checks": checks}
 
 
 def git(root, *args):
@@ -462,29 +656,49 @@ def clear_bytecode(path):
 def mutation_status(tests):
     if not tests:
         return "no coverage"
+    if any(test["outcome"] == "parse" for test in tests):
+        return "parse"
     return "killed" if any(test["outcome"] != "survived" for test in tests) else "survived"
 
 
-def run_mutant(tree, mutant, module, covering_tests, inventory, budget):
-    results = []
-    elapsed = 0
-    if covering_tests:
+def run_mutant(tree, mutant, module, covering_tests, inventory, budget, *,
+               gd=False, with_quick=False, saved=None):
+    results = list(saved["tests"]) if saved else []
+    elapsed = saved["seconds"] if saved else 0
+    parse_seconds = saved.get("parse_seconds") if saved else None
+    if covering_tests or gd:
         started = time.monotonic()
         path = tree / mutant.file
         if path.read_bytes() != module.source:
             raise RuntimeError(f"{mutant.file} differs from the detached revision")
-        clear_bytecode(path)
+        if not gd:
+            clear_bytecode(path)
         try:
             path.write_bytes(mutant.apply(module.source))
-            results = [run_test(tree, file, inventory[file]["seconds"], budget, inventory[file]["checks"])
-                       for file in covering_tests]
+            with ExitStack() as stack:
+                if gd:
+                    stack.enter_context(godot_settings(tree))
+                if gd and not saved:
+                    parse = run_logged(tree, [PARSE_TEST, "--batched"], 120, budget, classify_parse)
+                    parse_seconds = parse["seconds"]
+                    if parse["outcome"] == "parse":
+                        results.append({"file": PARSE_TEST, **parse})
+                if not results:
+                    results.extend(run_test(tree, file, inventory[file]["seconds"], budget,
+                                            inventory[file]["checks"]) for file in covering_tests)
+                if with_quick and mutation_status(results) != "parse":
+                    results.append({"file": QUICK_TEST, **run_viewport_quick(tree, budget)})
         finally:
             path.write_bytes(module.source)
-            clear_bytecode(path)
+            if not gd:
+                clear_bytecode(path)
             ensure_clean(tree)
-        elapsed = round(time.monotonic() - started, 3)
-    return {"id": mutant.id, "function": mutant.function, "operator": mutant.operator,
-            "digest": module.digest, "status": mutation_status(results), "tests": results, "seconds": elapsed}
+        elapsed = round(elapsed + time.monotonic() - started, 3)
+    row = {"id": mutant.id, "function": mutant.function, "operator": mutant.operator,
+           "digest": module.digest, "status": mutation_status(results), "tests": results, "seconds": elapsed}
+    if parse_seconds is not None:
+        row["parse_seconds"] = parse_seconds
+    return row
 
 
 def saved_results(path, modules):
@@ -508,14 +722,20 @@ def record_result(stream, result):
     stream.flush()
 
 
-def run_mutations(root, directory, modules, pending, journal, coverage, inventory, lanes, budget):
+def run_mutations(root, directory, modules, pending, journal, coverage, inventory, lanes, budget, *,
+                  gd_tests=None, with_quick=False, saved=None):
     unknown = {test for mutant in pending for test in coverage.get((mutant.file, mutant.line), ())
                if test not in inventory}
     if unknown:
         raise RuntimeError(f"refresh tests/test_inventory.json for covering tests: {', '.join(sorted(unknown))}")
     revision = git(root, "rev-parse", "HEAD").strip()
-    required = git(root, "diff", "--name-only", revision, "--", "worker", "tools/featuretest.sh",
-                   "tools/test_*.py", "tests", ":(exclude)tests/kill_matrix.json")
+    inputs = ("worker", "tools/featuretest.sh", "tools/test_*.py", "tests", ":(exclude)tests/kill_matrix.json",
+              ":(exclude)tests/kill_matrix_viewport.json")
+    if gd_tests is not None:
+        inputs += ("viewport", "tools")
+    required = git(root, "diff", "--name-only", revision, "--", *inputs)
+    if gd_tests is not None:
+        required += git(root, "ls-files", "--others", "--exclude-standard", "--", *inputs)
     if required:
         raise RuntimeError(f"commit the mutation inputs before running:\n{required}")
     lock = threading.Lock()
@@ -531,8 +751,10 @@ def run_mutations(root, directory, modules, pending, journal, coverage, inventor
                     mutant = next(jobs, None)
                 if mutant is None:
                     return
-                covering = coverage.get((mutant.file, mutant.line), [])
-                result = run_mutant(tree, mutant, modules[mutant.file], covering, inventory, budget)
+                covering = gd_tests if gd_tests is not None else coverage.get((mutant.file, mutant.line), [])
+                result = run_mutant(tree, mutant, modules[mutant.file], covering, inventory, budget,
+                                    gd=gd_tests is not None, with_quick=with_quick,
+                                    saved=saved.get(mutant.id) if saved else None)
                 with lock:
                     record_result(journal, result)
                     completed += 1
@@ -604,23 +826,42 @@ def positive_minutes(value):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--list", metavar="worker/file.py", help="list mutation IDs and functions")
+    modes.add_argument("--list", metavar="FILE", help="list mutation IDs and functions")
     modes.add_argument("--matrix", action="store_true", help="export saved results")
+    parser.add_argument("--gd", nargs="?", const="", metavar="viewport/file.gd",
+                        help="mutate viewport scripts, or just the named file")
+    parser.add_argument("--with-quick", action="store_true", help="also run the viewport quick test with --gd")
     parser.add_argument("--sample", type=positive_int, metavar="K", help="select K mutants per file")
     parser.add_argument("--lanes", type=positive_int, default=4, metavar="N")
     parser.add_argument("--budget-minutes", type=positive_minutes, metavar="N")
     args = parser.parse_args(argv)
+    if args.with_quick and args.gd is None:
+        parser.error("--with-quick requires --gd")
+    args.gd_paths = None
+    if args.gd is not None:
+        args.gd_paths = viewport_files(ROOT)
+        if args.gd:
+            path = (ROOT / args.gd).resolve()
+            if path not in args.gd_paths:
+                parser.error("--gd requires a non-test script directly inside viewport/ or viewport/tools/")
+            args.gd_paths = [path]
     if args.list:
         path = (ROOT / args.list).resolve()
-        if path not in worker_files(ROOT):
-            parser.error("--list requires a non-test module directly inside worker/")
+        if path in viewport_files(ROOT):
+            find = find_gd_mutants
+        elif path in worker_files(ROOT):
+            find = find_mutants
+        else:
+            parser.error("--list requires a non-test module in worker/, viewport/ or viewport/tools/")
         file = path.relative_to(ROOT).as_posix()
-        for mutant in find_mutants(file, path.read_bytes()):
+        for mutant in find(file, path.read_bytes()):
             print(mutant.id, mutant.function, sep="\t")
         return 0
 
     budget = Budget(args.budget_minutes)
     directory = ROOT / "scratch" / "mutation"
+    if args.gd_paths is not None:
+        directory = directory / "viewport"
     directory.mkdir(parents=True, exist_ok=True)
     try:
         with (directory / "run.lock").open("a") as lock:
@@ -638,23 +879,44 @@ def main(argv=None):
 
 
 def run_or_export(args, directory, budget):
-    modules = load_modules(ROOT)
+    gd = args.gd_paths is not None
+    modules = load_modules(ROOT, args.gd_paths, find_gd_mutants if gd else find_mutants)
     selected = [mutant for module in modules.values()
                 for mutant in sample_mutants(module.mutants, args.sample)]
     journal = directory / "results.jsonl"
     saved = saved_results(journal, modules)
     feature_tests = json.loads((ROOT / "tests" / "test_inventory.json").read_text())["files"]
-    inventory = {test["file"]: test for test in feature_tests if test["suite"] in ("worker", "tools")}
+    gd_tests = None
+    if gd:
+        inventory = {test["file"]: test for test in feature_tests if test["suite"] == "viewport"}
+        discovered, _ = discover_feature_tests(ROOT)
+        gd_tests = [test["file"] for test in discovered if test["suite"] == "viewport"]
+        for file in gd_tests:
+            inventory.setdefault(file, {"seconds": 10, "checks": []})
+        if not gd_tests:
+            raise RuntimeError("no viewport feature tests discovered")
+    else:
+        inventory = {test["file"]: test for test in feature_tests if test["suite"] in ("worker", "tools")}
     if args.matrix:
         results = [saved[mutant.id] for mutant in selected if mutant.id in saved]
         if not results:
             raise RuntimeError("no saved results for the current selection")
-        path = ROOT / "tests" / "kill_matrix.json"
-        write_matrix(path, results, {file: test["seconds"] for file, test in inventory.items()})
+        path = ROOT / "tests" / ("kill_matrix_viewport.json" if gd else "kill_matrix.json")
+        timings = {file: inventory[file]["seconds"] for file in (gd_tests or inventory)}
+        if gd:
+            parse_times = [row["parse_seconds"] for row in results]
+            timings[PARSE_TEST] = round(sum(parse_times) / len(parse_times), 3)
+            quick_times = [test["seconds"] for row in results for test in row["tests"]
+                           if test["file"] == QUICK_TEST]
+            if quick_times:
+                timings[QUICK_TEST] = round(sum(quick_times) / len(quick_times), 3)
+        write_matrix(path, results, timings)
         print(f"Wrote {len(results)}/{len(selected)} mutants to {path.relative_to(ROOT)}")
         return 0
 
-    pending = [mutant for mutant in selected if mutant.id not in saved]
+    pending = [mutant for mutant in selected if mutant.id not in saved or (
+        args.with_quick and saved[mutant.id]["status"] != "parse"
+        and not any(test["file"] == QUICK_TEST for test in saved[mutant.id]["tests"]))]
     print(f"{len(selected)} selected, {len(selected) - len(pending)} already recorded, "
           f"{len(pending)} pending", flush=True)
     if not pending:
@@ -663,10 +925,11 @@ def run_or_export(args, directory, budget):
     for sig in (signal.SIGINT, signal.SIGTERM):
         previous_handlers[sig] = signal.signal(sig, lambda *_: budget.stopped.set())
     try:
-        coverage = load_coverage(ROOT, budget)
+        coverage = {} if gd else load_coverage(ROOT, budget)
         with journal.open("a") as stream:
             completed = run_mutations(ROOT, directory, modules, pending, stream, coverage,
-                                      inventory, args.lanes, budget)
+                                      inventory, args.lanes, budget, gd_tests=gd_tests,
+                                      with_quick=args.with_quick, saved=saved)
         print(f"Recorded {completed}; {len(pending) - completed} remain.", flush=True)
     finally:
         for sig, handler in previous_handlers.items():
