@@ -25,6 +25,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
+- [H228 — Understand the Godot crash reports: headless runs aborting while rotating their log file](handoff/H228-godot-log-crash.md) — status: open; for: either
 
 <!-- end of open list -->
 

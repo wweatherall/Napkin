@@ -3,7 +3,7 @@
 "Check the board" sends you here. Only the integrator edits this file; the job table is built from docs/handoff/
 and the job queue.
 
-Order: H191, H192, H196, H197, H195, H193, H194, H198, H199, H206, H205, H204, H207, H200, H201, H211, H208, H209, H210, H202, H203, H212, H213, H214, H215, H216, H217, H218, H219, H220, H221, H223, H222, H224, H225, H226, H227
+Order: H191, H192, H196, H197, H195, H193, H194, H198, H199, H206, H205, H204, H207, H200, H201, H211, H208, H209, H210, H202, H203, H212, H213, H214, H215, H216, H217, H218, H219, H220, H221, H223, H222, H224, H225, H226, H227, H228
 Pace: one at a time
 
 ## If you're not the integrator
@@ -74,6 +74,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H228 | either | **Ready** | Understand the Godot crash reports: headless runs aborting while rotating their log file | [H228](docs/handoff/H228-godot-log-crash.md) |  |
 
 <!-- end of job table -->
 
