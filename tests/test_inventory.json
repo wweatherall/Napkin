@@ -1,461 +1,10 @@
 {
   "files": [
     {
-      "file": "quick/vp1",
-      "suite": "quick",
-      "runner": "godot",
-      "seconds": 25.9,
-      "checks": [
-        "faces",
-        "hole",
-        "line",
-        "line_dangling",
-        "line_exact_circle",
-        "line_loop_face",
-        "line_regions",
-        "line_split_profile",
-        "move",
-        "move_array_amend_dist",
-        "move_array_preview",
-        "move_copy_counts#1",
-        "move_copy_counts#10",
-        "move_copy_counts#11",
-        "move_copy_counts#2",
-        "move_copy_counts#3",
-        "move_copy_counts#4",
-        "move_copy_counts#5",
-        "move_copy_counts#6",
-        "move_copy_counts#7",
-        "move_copy_counts#8",
-        "move_copy_counts#9",
-        "move_divide_preview",
-        "pocket_floor",
-        "preferences",
-        "profile_selection",
-        "push",
-        "push_cache",
-        "rect",
-        "rect_amend",
-        "rect_rotated",
-        "save_failure",
-        "selection",
-        "selection_row",
-        "snap"
-      ],
-      "parsed": true,
-      "steps": [
-        {
-          "name": "faces",
-          "seconds": 0.9
-        },
-        {
-          "name": "hole",
-          "seconds": 1.7
-        },
-        {
-          "name": "line",
-          "seconds": 0.4
-        },
-        {
-          "name": "line_dangling",
-          "seconds": 0.2
-        },
-        {
-          "name": "line_exact_circle",
-          "seconds": 0.9
-        },
-        {
-          "name": "line_loop_face",
-          "seconds": 0.7
-        },
-        {
-          "name": "line_regions",
-          "seconds": 0.9
-        },
-        {
-          "name": "line_split_profile",
-          "seconds": 0.6
-        },
-        {
-          "name": "move",
-          "seconds": 0.7
-        },
-        {
-          "name": "move_array_amend_dist",
-          "seconds": 0.6
-        },
-        {
-          "name": "move_array_preview",
-          "seconds": 0.6
-        },
-        {
-          "name": "move_copy_counts#1",
-          "seconds": 0.5
-        },
-        {
-          "name": "move_copy_counts#10",
-          "seconds": 0.5
-        },
-        {
-          "name": "move_copy_counts#11",
-          "seconds": 0.3
-        },
-        {
-          "name": "move_copy_counts#2",
-          "seconds": 0.5
-        },
-        {
-          "name": "move_copy_counts#3",
-          "seconds": 0.5
-        },
-        {
-          "name": "move_copy_counts#4",
-          "seconds": 0.5
-        },
-        {
-          "name": "move_copy_counts#5",
-          "seconds": 0.5
-        },
-        {
-          "name": "move_copy_counts#6",
-          "seconds": 0.5
-        },
-        {
-          "name": "move_copy_counts#7",
-          "seconds": 0.5
-        },
-        {
-          "name": "move_copy_counts#8",
-          "seconds": 0.5
-        },
-        {
-          "name": "move_copy_counts#9",
-          "seconds": 0.4
-        },
-        {
-          "name": "move_divide_preview",
-          "seconds": 0.4
-        },
-        {
-          "name": "pocket_floor",
-          "seconds": 3.5
-        },
-        {
-          "name": "preferences",
-          "seconds": 0.9
-        },
-        {
-          "name": "profile_selection",
-          "seconds": 0.4
-        },
-        {
-          "name": "push",
-          "seconds": 0.9
-        },
-        {
-          "name": "push_cache",
-          "seconds": 0.5
-        },
-        {
-          "name": "rect",
-          "seconds": 0.2
-        },
-        {
-          "name": "rect_amend",
-          "seconds": 1.4
-        },
-        {
-          "name": "rect_rotated",
-          "seconds": 0.3
-        },
-        {
-          "name": "save_failure",
-          "seconds": 0.7
-        },
-        {
-          "name": "selection",
-          "seconds": 2.6
-        },
-        {
-          "name": "selection_row",
-          "seconds": 0.3
-        },
-        {
-          "name": "snap",
-          "seconds": 0.2
-        }
-      ],
-      "check_count": 158
-    },
-    {
-      "file": "quick/vp2",
-      "suite": "quick",
-      "runner": "godot",
-      "seconds": 15.6,
-      "checks": [
-        "assembly",
-        "assembly_row",
-        "faceplane",
-        "hide",
-        "linked",
-        "mirrorgroup",
-        "outside_save",
-        "outside_save_broken",
-        "press",
-        "protocol",
-        "small",
-        "wood"
-      ],
-      "parsed": true,
-      "steps": [
-        {
-          "name": "assembly",
-          "seconds": 1.4
-        },
-        {
-          "name": "assembly_row",
-          "seconds": 2.1
-        },
-        {
-          "name": "faceplane",
-          "seconds": 0.5
-        },
-        {
-          "name": "hide",
-          "seconds": 1.4
-        },
-        {
-          "name": "linked",
-          "seconds": 3.2
-        },
-        {
-          "name": "mirrorgroup",
-          "seconds": 0.6
-        },
-        {
-          "name": "outside_save",
-          "seconds": 1.8
-        },
-        {
-          "name": "outside_save_broken",
-          "seconds": 1.0
-        },
-        {
-          "name": "press",
-          "seconds": 0.5
-        },
-        {
-          "name": "protocol",
-          "seconds": 0.1
-        },
-        {
-          "name": "small",
-          "seconds": 1.6
-        },
-        {
-          "name": "wood",
-          "seconds": 0.9
-        }
-      ],
-      "check_count": 85
-    },
-    {
-      "file": "quick/vp3",
-      "suite": "quick",
-      "runner": "godot",
-      "seconds": 25.6,
-      "checks": [
-        "arc",
-        "arc_angled_corner",
-        "arc_corner",
-        "arc_face",
-        "arc_ground_loop",
-        "arc_largest_fillet",
-        "chain_fit",
-        "circle",
-        "circle_face",
-        "circle_prediction_0",
-        "circle_prediction_1",
-        "circle_prediction_2",
-        "circle_prediction_3",
-        "circle_prediction_4",
-        "compound_properties",
-        "corner_fit",
-        "edge_fit",
-        "linked_fit",
-        "models",
-        "models_b",
-        "plane_fit",
-        "polygon",
-        "polygon_face",
-        "polygon_prediction_0",
-        "polygon_prediction_1",
-        "polygon_prediction_2",
-        "polygon_prediction_3",
-        "properties",
-        "registry",
-        "reject",
-        "t147_nonrect_fitted_end",
-        "t62_cyl_fit",
-        "trackpad",
-        "undo",
-        "units",
-        "worker"
-      ],
-      "parsed": true,
-      "steps": [
-        {
-          "name": "arc",
-          "seconds": 0.4
-        },
-        {
-          "name": "arc_angled_corner",
-          "seconds": 0.2
-        },
-        {
-          "name": "arc_corner",
-          "seconds": 0.7
-        },
-        {
-          "name": "arc_face",
-          "seconds": 0.7
-        },
-        {
-          "name": "arc_ground_loop",
-          "seconds": 0.6
-        },
-        {
-          "name": "arc_largest_fillet",
-          "seconds": 0.1
-        },
-        {
-          "name": "chain_fit",
-          "seconds": 0.3
-        },
-        {
-          "name": "circle",
-          "seconds": 0.5
-        },
-        {
-          "name": "circle_face",
-          "seconds": 1.1
-        },
-        {
-          "name": "circle_prediction_0",
-          "seconds": 0.2
-        },
-        {
-          "name": "circle_prediction_1",
-          "seconds": 0.2
-        },
-        {
-          "name": "circle_prediction_2",
-          "seconds": 0.2
-        },
-        {
-          "name": "circle_prediction_3",
-          "seconds": 0.2
-        },
-        {
-          "name": "circle_prediction_4",
-          "seconds": 0.1
-        },
-        {
-          "name": "compound_properties",
-          "seconds": 0.6
-        },
-        {
-          "name": "corner_fit",
-          "seconds": 0.3
-        },
-        {
-          "name": "edge_fit",
-          "seconds": 0.4
-        },
-        {
-          "name": "linked_fit",
-          "seconds": 0.4
-        },
-        {
-          "name": "models",
-          "seconds": 0.0
-        },
-        {
-          "name": "models_b",
-          "seconds": 0.4
-        },
-        {
-          "name": "plane_fit",
-          "seconds": 1.1
-        },
-        {
-          "name": "polygon",
-          "seconds": 0.9
-        },
-        {
-          "name": "polygon_face",
-          "seconds": 0.4
-        },
-        {
-          "name": "polygon_prediction_0",
-          "seconds": 0.2
-        },
-        {
-          "name": "polygon_prediction_1",
-          "seconds": 0.2
-        },
-        {
-          "name": "polygon_prediction_2",
-          "seconds": 0.2
-        },
-        {
-          "name": "polygon_prediction_3",
-          "seconds": 0.4
-        },
-        {
-          "name": "properties",
-          "seconds": 0.4
-        },
-        {
-          "name": "registry",
-          "seconds": 0.1
-        },
-        {
-          "name": "reject",
-          "seconds": 1.0
-        },
-        {
-          "name": "t147_nonrect_fitted_end",
-          "seconds": 0.4
-        },
-        {
-          "name": "t62_cyl_fit",
-          "seconds": 0.4
-        },
-        {
-          "name": "trackpad",
-          "seconds": 0.0
-        },
-        {
-          "name": "undo",
-          "seconds": 5.7
-        },
-        {
-          "name": "units",
-          "seconds": 3.7
-        },
-        {
-          "name": "worker",
-          "seconds": 2.7
-        }
-      ],
-      "check_count": 196
-    },
-    {
       "file": "tools/test_architecture_map.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 4.544,
+      "seconds": 6.923,
       "checks": [
         "--check fails on missing header and names file",
         "--check fails on stale section",
@@ -476,7 +25,7 @@
       "file": "tools/test_bookkeeping.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 8.054,
+      "seconds": 10.936,
       "checks": [
         "--push without --yes stops before the push",
         "a Done item's result lands in the archive, where its row went",
@@ -499,7 +48,7 @@
       "file": "tools/test_comitatus_commit.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 2.477,
+      "seconds": 3.341,
       "checks": [],
       "parsed": false
     },
@@ -507,7 +56,7 @@
       "file": "tools/test_dependency_map.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 6.839,
+      "seconds": 10.744,
       "checks": [
         "--check fails when stale",
         "--check passes after generate",
@@ -536,7 +85,7 @@
       "file": "tools/test_featuretest.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 11.092,
+      "seconds": 13.782,
       "checks": [
         "--list leaves out tools/test_check_architecture.py (runner: none)",
         "--list leaves out worker/test_load.py (runner: none)",
@@ -594,7 +143,7 @@
       "file": "tools/test_follow_ups.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 11.35,
+      "seconds": 14.739,
       "checks": [
         "--continue commits the merge with the map in it",
         "--continue refuses when code changed while paused (the gate passed on other code)",
@@ -630,7 +179,15 @@
       "file": "tools/test_freecad_user_cfg.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 5.557,
+      "seconds": 8.825,
+      "checks": [],
+      "parsed": false
+    },
+    {
+      "file": "tools/test_godot_logging.py",
+      "suite": "tools",
+      "runner": "python3",
+      "seconds": 15.907,
       "checks": [],
       "parsed": false
     },
@@ -638,7 +195,7 @@
       "file": "tools/test_handoff.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 10.661,
+      "seconds": 15.465,
       "checks": [
         "all entries clean: archive is ignored and command is silent",
         "archive --commit refuses when .git is unwritable and leaves working tree untouched",
@@ -655,6 +212,7 @@
         "hook ignores untouched briefs and archive wording",
         "hook rejects a staged Ready brief even with an answered worktree copy",
         "known top-level file, folders, excluded prose and marked new paths pass",
+        "no command prints open list and one-line hint without writing docs/agent-handoff.md",
         "plain archive moves entry and leaves git history unchanged",
         "queued brief reports each malformed path and exits 1",
         "tidy --check fails on a broken relative link and prints its line",
@@ -670,7 +228,43 @@
       "file": "tools/test_hopper_picture.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 2.367,
+      "seconds": 3.491,
+      "checks": [],
+      "parsed": false
+    },
+    {
+      "file": "tools/test_hopper_settings.py",
+      "suite": "tools",
+      "runner": "python3",
+      "seconds": 0.335,
+      "checks": [
+        "... and the problem shows the example form",
+        "a bad watcher model or effort falls back to haiku and low, each reported",
+        "a floor in quotes: that one falls back, the others are read",
+        "a floor over 1 (10 for 10%) is refused",
+        "a missing file: the built-in settings, one problem",
+        "a misspelt section is reported",
+        "a model is read",
+        "a route is read as (agent, model)",
+        "an unknown agent in a route: that route falls back, with a problem",
+        "invalid TOML: the built-in settings, and the problem says it isn't valid TOML",
+        "load reports a problem once, not every poll",
+        "no file named: the built-in settings, no problem",
+        "the 5-hour and weekly floors are read apart",
+        "the hopper routes by the file",
+        "the launcher's default model comes from the file",
+        "the shipped file lists every setting (its values are William's to tune)",
+        "the shipped file reads with no problems",
+        "the watcher's model and effort are read",
+        "with no file, the launcher keeps the built-in model"
+      ],
+      "parsed": true
+    },
+    {
+      "file": "tools/test_hopper_workshop.py",
+      "suite": "tools",
+      "runner": "python3",
+      "seconds": 13.772,
       "checks": [],
       "parsed": false
     },
@@ -678,7 +272,7 @@
       "file": "tools/test_integrate.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 38.433,
+      "seconds": 44.755,
       "checks": [
         "--continue after P44 stop with nothing else changed commits with the changes in the merge commit message",
         "--continue after unexplained structure accepts and commits",
@@ -772,6 +366,7 @@
         "the ordered run gates, commits, and records the merge result",
         "the real known-failures list holds only failures with an open Work list item",
         "the result commit itself still writes the full uncut Result text to the Work list row",
+        "two-job batch prints the unnumbered placeholder summary line once",
         "usage hook: --job scratch merge calls NAPKIN_USAGE_TOOL once for the merged job without --quiet",
         "usage hook: merge calls NAPKIN_USAGE_TOOL with --repo <tmp_root>, --event merge, --job, and no --quiet",
         "usage hook: merge succeeds when NAPKIN_USAGE_TOOL exits 1 (fail-open)",
@@ -790,7 +385,7 @@
       "file": "tools/test_integrator.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 0.986,
+      "seconds": 1.397,
       "checks": [
         "William can hand it over",
         "a free lock can be taken",
@@ -816,7 +411,7 @@
       "file": "tools/test_job.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 39.326,
+      "seconds": 57.296,
       "checks": [
         "... and holds no job while it waits",
         "... and marks the job merged",
@@ -847,6 +442,10 @@
         "a concurrent answer survives a poll that already held the lock",
         "a failing quick test still streams progress live and prints the failure verdict",
         "a fresh job isn't stale",
+        "a hopper restarted while the watcher is alive launches none",
+        "a hopper started again clears the stop from the board",
+        "a hopper window still running something is left open",
+        "a hopper window whose tty moved on is left alone",
         "a job stacked on a branch without its brief gets main's brief in its worktree and prints it (H211)",
         "a job that builds on another (Builds on: H001) isn't held back by sharing its files",
         "a job whose files overlap one in progress is passed over",
@@ -855,26 +454,39 @@
         "a just-submitted job keeps its window for CLOSE_AFTER_DONE",
         "a pause the wait already woke the integrator for starts no second integrator",
         "a process still running in the worktree is a beat",
+        "a relaunch's first message says it stalled and to check git before redoing steps",
+        "a relaunched Gemini resume doesn't get the skip flag twice",
         "a retry reads William's stored answer immediately without re-asking",
         "a returned job comes first and resumes its branch",
         "a second --forever hopper refuses and exits 1 while one is running",
         "a session takes one job by default (P37)",
         "a session whose job is done may take the next",
         "a stale open list refuses reuse",
+        "a starting --forever hopper launches one watcher and records its session, pid and window",
         "a test run is a beat",
+        "a transcript lookup error is reported once and submission succeeds with a null ID",
         "a waiting job is never stale",
+        "a watcher that fails to launch leaves no record and doesn't stop the hopper",
+        "a window past its reset is unknown",
         "a window whose tty no longer matches is never killed or closed, and is marked done with",
         "activity() degrades cleanly when ps/lsof raise PermissionError in a sandbox",
         "after handoff-only commits done runs only bookkeeping and names the reused pass",
         "after passing gate and a handoff-only commit, done reuses the gate's pass",
         "after waiting worker takes a job, its waiting_workers entry is gone and no empty event fires",
         "an answer received during the wait is printed within one poll",
+        "an idle old hopper window is closed",
         "an unchanged board leaves the bucket's file alone",
+        "an unwritable attempt log is reported once and reassignment still succeeds",
         "another session isn't refused",
         "answer and poll both use the shared state lock",
         "answer refuses both an unknown job and a job without an open question without changing state",
+        "answer refuses old question after done",
+        "answer refuses old question after reassign",
+        "answer refuses old question after return",
         "answer resumes the job and beats at the time of delivery",
         "at the default, done after the first job says ready for a /clear (P37)",
+        "background wait survives beat and receives two answers in order (P47)",
+        "beat and refresh keep question pending in state, status, and conditions",
         "before reassign, old session still counts H003 toward MAX_JOBS",
         "board: Ready and Queued from the handoffs' Status, with what a job waits for",
         "board: a job claimed by a hand-made branch shows the branch",
@@ -890,6 +502,9 @@
         "default_agent returns None without agent env vars",
         "default_session falls back to NAPKIN_SESSION before agent",
         "default_session returns ANTIGRAVITY_CONVERSATION_ID when set",
+        "direct quicktest.sh (tools scope) records commit, clean, ok, and scope=tools",
+        "direct quicktest.sh pass is reused by done and fixture run leaves live queue untouched",
+        "done appends the original claim's identity and times beside the shared queue",
         "done marks the job done once all is in order",
         "done notes a response with no Result line (T91)",
         "done prints the missing Result line note before running the quick test",
@@ -906,15 +521,21 @@
         "done's closing message at the 3rd job: tell William you're ready for a /clear",
         "done() commits and pushes the worker's personal space without touching other spaces",
         "done() without NAPKIN_SPACE in env uses the space recorded on the job at take()",
+        "empty .git in temp folder fails rev-parse --git-common-dir (GIT_CEILING_DIRECTORIES)",
         "even a reverted code change requires the quick test",
+        "every command in job.COMMANDS appears in -h help text",
+        "failed quicktest.sh does not record a pass for the commit",
         "fallback session takes H003 without being added to sessions",
         "feedback_read marks all entries read in state",
+        "feedback_read marks entries read and closes the feedback review to-do",
         "find_resume_command picks Claude session matching worktree",
         "find_resume_command picks Codex rollout matching worktree",
         "find_resume_command picks the Gemini worker transcript matching worktree (ignoring integrator and other wt)",
         "fresh fixture repo starts with no -jobs folder",
+        "full permissions: Claude's flag is added once",
+        "full permissions: Codex's bypass flag goes before the session id",
         "gate.sh (full scope) records commit, clean, and ok in job state",
-        "gate.sh (scope tools) passes without recording a quick-test pass",
+        "gate.sh (scope tools) records commit, clean, ok, and scope=tools in job state",
         "gate.sh: allows the deliberate override",
         "gate.sh: refuses the main checkout and names the job's worktree (CLAUDE_CODE_SESSION_ID)",
         "gate.sh: refuses the main checkout and names the job's worktree (CODEX_SESSION_ID)",
@@ -926,12 +547,6 @@
         "gate.sh: runs with an invalid queue structure",
         "gate.sh: runs with an unreadable queue",
         "gate.sh: runs without a detectable session ID",
-        "gemini quota: 5-hour at 8% left is low",
-        "gemini quota: a sample over 30 min old fails open",
-        "gemini quota: an unreadable sample fails open",
-        "gemini quota: no file fails open",
-        "gemini quota: plenty left is not low",
-        "gemini quota: weekly at 10% left is low",
         "guard_checkout allows main checkout for AGY session when NAPKIN_ANY_CHECKOUT=1",
         "guard_checkout allows running inside the AGY job's worktree",
         "guard_checkout also refuses main checkout when AGY job was taken with a manual --session",
@@ -940,9 +555,14 @@
         "hopper --forever launches one integrator when no wait is running, not two on the same pause, and clears when work moves on",
         "hopper --forever prints paused, carries on to launch new Ready job, and clears pid file on exit",
         "hopper --window --dry-run prints the Terminal command without opening a window",
-        "hopper: quota low and only a Gemini job left, nothing launches",
-        "hopper: quota low, the Gemini job waits and the 'either' job goes to Codex",
-        "hopper: with quota, a Gemini job goes to Gemini first",
+        "hopper adds one feedback review to-do for William and integrator at 10 unread entries naming job IDs",
+        "hopper does not add a second feedback review to-do while the first is open",
+        "hopper does not add feedback review to-do at 9 unread entries",
+        "hopper launches overridden agent and model even though Gemini is at its floor and H1 is For: Codex",
+        "hopper: Gemini and Codex low, the Gemini job waits and the complex job goes to Claude Opus",
+        "hopper: a returned job resumes its own agent first, even when that agent is low (it finishes its work)",
+        "hopper: only a Gemini job left and Gemini low, nothing launches",
+        "hopper: with quota, the Gemini job goes to Gemini first",
         "hopper_has_work: false with everything merged and nothing to launch; true for a job to review or a launch pending",
         "hopper_step --dry-run prints what it would launch without launching or recording",
         "hopper_step exits 0 when batch is all done",
@@ -951,6 +571,10 @@
         "hopper_step resumes returned job with resume_cmd and records new window",
         "hopper_step still prioritizes a returned job for an agent",
         "hopper_step wakes on 10-minute launch timeout",
+        "hopper_stop accepts the live watcher",
+        "hopper_stop refuses anyone else, a dead watcher's name and no name at all",
+        "hopper_stop refuses the recorded watcher once its process has ended",
+        "hopper_stop still accepts the lock holder",
         "hopper_wait exits immediately on paused batch with the exact hopper_step line and launches nothing",
         "hopper_wait wakes when waiting job finishes and all work is paused",
         "integrate.py merges the job's branch",
@@ -976,17 +600,27 @@
         "merged removes the old-style recorded worktree and leaves -jobs intact",
         "merged() keeps a standing branch (small-fixes) and its worktree (P22)",
         "multi-dep H129 stays Queued showing only H128 when only H126 is merged",
+        "next job follows routes again (Gemini at floor -> Codex)",
+        "no recorded hopper window: nothing closed",
         "non-ID wait and bare queued are NOT auto-unblocked",
         "nothing new, no new events (keys are stable between looks)",
         "once H126 is merged in state, H127 becomes Ready in table() and takeable()",
         "once blockers are absent from docs/handoff/, H127 and H129 become Ready and H127 is taken by take()",
         "one at a time blocks taking a second job while one is in progress",
         "one job per session: a second take is refused",
+        "org_todos.sync leaves the hopper feedback review to-do in place",
         "overlapping Ready job stacks on newest done job's branch and records base",
+        "override is recorded in queue state",
+        "override is used up after launch",
         "paused wake line lists done jobs and waiting questions with who is asked",
         "queued (after H126) stays Queued while H126 is answered/done",
         "queued (after H126) stays Queued while H126 is open",
+        "queued job keeps its override (no model -> uses settings)",
         "queued jobs aren't taken: nothing Ready for Codex",
+        "queued overridden job does not launch early",
+        "quick_pass_covers refuses a tools-scope pass when full scope is needed",
+        "quick_pass_covers refuses dirty or failed records",
+        "quicktest.sh --viewport-only does not record a pass for the new commit",
         "quicktest.sh: allows the deliberate override",
         "quicktest.sh: refuses the main checkout and names the job's worktree (CLAUDE_CODE_SESSION_ID)",
         "quicktest.sh: refuses the main checkout and names the job's worktree (CODEX_SESSION_ID)",
@@ -998,12 +632,28 @@
         "quicktest.sh: runs with an invalid queue structure",
         "quicktest.sh: runs with an unreadable queue",
         "quicktest.sh: runs without a detectable session ID",
+        "quota marks an agent at or under its floor as getting no new jobs",
+        "quota prints one line per agent with 5-hour and weekly left",
+        "quota: Claude at 25% left is low (its floor is higher)",
+        "quota: Claude at 30% left is not low",
+        "quota: Codex 5-hour at 8% left is low (its latest rate_limits line)",
+        "quota: Gemini 5-hour at 10% left is low (its 5-hour floor is higher)",
+        "quota: Gemini weekly at 10% left is not low (its weekly floor is lower)",
+        "quota: Gemini weekly at 5% left is low",
+        "quota: a Claude sample past its reset time fails open",
+        "quota: a Codex sample past its reset time fails open",
+        "quota: a Gemini sample over 30 min old fails open",
+        "quota: an unreadable sample fails open",
+        "quota: no files fail open",
+        "quota: plenty left everywhere is low nowhere",
         "reassign keeps uncommitted work and reports the uncommitted file count and new path",
         "reassign leaves state unchanged and prints error when target worktree already exists",
         "reassign leaves the unread answer on the job",
+        "reassign of a pre-H227 claim leaves no attempt record or diagnostic",
         "reassign of a returned job moves its worktree into ../.worktrees/<checkout>/, updates agent/state/notes/event",
         "reassign of a waiting job is allowed",
         "reassign of an in-progress job with recent beat warns to stop the worker and applies custom notes",
+        "reassign records the outgoing worker and preserves the start of its actual claim",
         "reassign refuses a done job and leaves state unchanged",
         "reassign refuses a job not in the queue",
         "reassign refuses a merged job and leaves state unchanged",
@@ -1011,11 +661,25 @@
         "reassign removes the job from the old session's count",
         "reassign to another agent drops the old agent's resume command and keeps the earlier notes (2026-11-28 H201)",
         "reassign with uncounted fallback session succeeds with no error and no recent-beat warning when stale",
+        "relaunch closes only that job's windows, resumes its session with full=True, and records it",
+        "relaunch keeps the attempt number and start without adding a closed attempt",
+        "relaunch refuses a merged job",
+        "relaunch refuses a session that doesn't hold the lock",
+        "relaunch writes a digest line for William",
         "resubmit appends resubmit entry while keeping first-submit entry",
         "resubmit refuses without feedback and asks the review-round question",
         "retaking a job with an old-style recorded worktree keeps that path",
+        "return and resubmit append a separate attempt without rewriting the original",
         "return leaves the unread answer on the job",
         "return_job warns about jobs built on the returned job",
+        "route: For: Claude, Claude low: waits",
+        "route: For: Codex (complex) goes to Codex",
+        "route: For: Codex, Codex low: Claude Opus",
+        "route: For: Gemini, Gemini low: waits",
+        "route: either goes to Gemini",
+        "route: either, Gemini and Codex low: Claude Sonnet",
+        "route: either, Gemini low: Codex",
+        "route: either, all low: nothing",
         "run passes a command's exit code through",
         "run says so when the command can't start",
         "run stops a command past its limit with every process it started, says HUNG, exits 124",
@@ -1026,17 +690,30 @@
         "same ANTIGRAVITY_CONVERSATION_ID calling take after done is still refused (P37 MAX_JOBS=1)",
         "same ANTIGRAVITY_CONVERSATION_ID calling take while holding a job is refused",
         "same ANTIGRAVITY_CONVERSATION_ID repeating manual --session while holding is refused",
+        "send_job --cancel removes the pending override",
+        "send_job accepts lock holder, records override, prints quota left",
+        "send_job accepts the live recorded watcher",
+        "send_job on queued job says what it waits for",
+        "send_job refuses a job already in progress",
+        "send_job refuses a job already launched",
+        "send_job refuses a missing job",
+        "send_job refuses a stranger's session",
+        "send_job refuses an unknown agent",
         "state_path migrates legacy shopsketch-jobs.json to napkin-jobs.json keeping every job",
         "status routes a plain question to William",
+        "status shows the pending override",
         "status warns on unknown Pace in BOARD.md",
         "status() and watch(once=True) fall back cleanly when .git/*.lock raises PermissionError",
         "status(readonly=True) reads the queue without creating a .lock file",
+        "submitting a follow-up commit from done preserves the closed attempt",
+        "submitting a follow-up commit from returned preserves the closed attempt",
         "take --as <new> resumes the reassigned job's branch in the moved worktree with uncommitted work and notes",
         "take --wait gives up at once when refused (the session's 3 jobs)",
         "take --wait records waiting_workers under locked and watch fires empty while waiting",
         "take --wait removes waiting_workers entry when it stops at WORKER_WAIT",
         "take --wait stops at WORKER_WAIT with nothing",
         "take --wait takes a job that turns Ready while it waits",
+        "take and refused done leave the attempt open",
         "take counts a session's jobs",
         "take gives the first Ready job in the board's order",
         "take makes the -jobs folder when missing and puts the worktree inside it",
@@ -1045,15 +722,21 @@
         "take prints the handoff and delivers the unread answer after reassign",
         "take prints the handoff and delivers the unread answer after return",
         "take records who, when, branch and worktree",
+        "take under one-at-a-time skips archived done job with no handoff on main",
+        "take: a Claude worker launched for a For: Codex job can take it (P78)",
+        "take: without that launch, Claude can't take a For: Codex job",
         "test and done use the old-style recorded worktree, not the new -jobs path",
         "the bucket gets the board's job table, its links pointing into the code base (P57)",
         "the fallback session (no real ID) isn't counted",
+        "the job board shows who stopped the hopper and why after it has gone",
         "the jobs bucket is Organization/05_Jobs/<code base>.md for a checkout in 08_Code_Bases",
         "the next beat turns the switch back on",
         "the next poll after resuming a returned job waits for its take, never opens a second window (2026-11-28 window storm)",
         "the queue reports the shared function and takes the Ready job naming another function in main.gd",
         "the refusal names the session and its jobs, and says a reused name needs a new one",
         "the state lives in git's common folder, shared by every worktree",
+        "the stop file holds who, when and why on one line",
+        "the watcher is found by its claude process and exact session name",
         "timeout reports how to retry and leaves the job waiting",
         "two different ANTIGRAVITY_CONVERSATION_IDs calling take --as gemini (no --session) take distinct jobs",
         "two different ANTIGRAVITY_CONVERSATION_IDs with identical manual --session both succeed without colliding",
@@ -1081,8 +764,36 @@
         "watch reports a stale job",
         "watch reports an empty queue only for an agent with a waiting worker",
         "watch stays quiet about an empty queue when no worker is waiting",
+        "with no readings, quota says unknown and that jobs are still given",
+        "with the recorded watcher dead, a starting hopper launches a new one",
         "without ANTIGRAVITY_CONVERSATION_ID, manual --session is recorded verbatim and collides on repeat",
         "worktree_for puts jobs in ../.worktrees/<checkout>/<id> (P63)"
+      ],
+      "parsed": true
+    },
+    {
+      "file": "tools/test_kill_matrix.py",
+      "suite": "tools",
+      "runner": "python3",
+      "seconds": 2.422,
+      "checks": [
+        "Jaccard clusters the two families and links the bridge under both",
+        "an empty kill universe produces an empty front line",
+        "an empty matrix yields a zero-second root",
+        "equal nonempty sets subsume each other",
+        "front-line time is compared with the sum for all tests",
+        "greedy cover chooses the cheapest new kills and reprices remaining ones",
+        "greedy ties choose more kills then the first file name",
+        "kill sets use the matrix's original test indices",
+        "multiple layers preserve every test, keep branch width bounded and total their unions",
+        "only c.py has a unique kill and each row includes its timing",
+        "printed tree shows indentation, kills, seconds and both links",
+        "score excludes the uncovered mutant and shows surviving mutants",
+        "subsumption includes strict supersets and excludes empty right-hand sides",
+        "the bridge adds kills and time to each branch but is counted once overall",
+        "timeout-only kills are visible and still count in the sampled result",
+        "zero-kill and zero-unique files are listed",
+        "zero-kill tests retain their measurement in a separate branch"
       ],
       "parsed": true
     },
@@ -1090,7 +801,7 @@
       "file": "tools/test_launch.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 11.518,
+      "seconds": 16.403,
       "checks": [],
       "parsed": false
     },
@@ -1098,9 +809,10 @@
       "file": "tools/test_log.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 18.226,
+      "seconds": 25.903,
       "checks": [
         "a refused add leaves the log as it was",
+        "a ruling in the archive index does not trigger the merge hint",
         "add --subject Process on a branch writes placeholder in Napkin",
         "add --subject Process on main writes to comitatus and commits+pushes it",
         "add T writes a placeholder file on a branch",
@@ -1109,7 +821,7 @@
         "add a decision on a branch: I-new-1",
         "add a decision on a branch: the Subjects index lists it",
         "add a decision on a branch: under its subject's group",
-        "add a decision on main: I83",
+        "add a decision on main: I85",
         "add a decision on main: the Subjects index lists it",
         "add a decision on main: under its subject's group",
         "add a principle on a branch",
@@ -1135,11 +847,14 @@
         "command line: add prints the row it wrote",
         "command line: an unknown subject exits 1 with a message",
         "command line: show ID --top",
+        "failed log checks with a complete index print no merge hint",
+        "failed log checks with a missing ruling print one merge hint for its ID",
         "note appends to a Work list file's Result line",
         "note: a decision isn't a Work list row",
         "note: a second note follows the first",
         "note: an unknown ID",
         "note: kept after the existing result",
+        "passing log checks with a missing ruling print no merge hint",
         "pick moves an Open item to Picked up with who and when",
         "pick refuses an item that isn't Open",
         "placeholder: a row that defines one does count",
@@ -1177,7 +892,7 @@
       "file": "tools/test_log_archive.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 1.285,
+      "seconds": 1.803,
       "checks": [
         "--status T2=Done moves it to the archive and says so",
         "--status on an archived item changes it there, nothing moves",
@@ -1220,10 +935,101 @@
       "parsed": true
     },
     {
+      "file": "tools/test_mutate.py",
+      "suite": "tools",
+      "runner": "python3",
+      "seconds": 16.762,
+      "checks": [
+        "--viewport-only runs all three quick lanes and skips the already-run parse and features",
+        "GDScript IDs are stable and use UTF-8 byte columns",
+        "GDScript arithmetic-*-to-/ changes 'b * c' to 'b / c'",
+        "GDScript arithmetic-+-to-- changes '(a + b)' to '(a - b)'",
+        "GDScript arithmetic---to-+ changes ') - (' to ') + ('",
+        "GDScript arithmetic-/-to-* changes 'c / a' to 'c * a'",
+        "GDScript boolean-&&-to-|| changes 'a && b' to 'a || b'",
+        "GDScript boolean-and-to-or changes 'a < b and b' to 'a < b or b'",
+        "GDScript boolean-or-to-and changes 'b <= c or c' to 'b <= c and c'",
+        "GDScript boolean-||-to-&& changes 'b || !c' to 'b && !c'",
+        "GDScript compare-!=-to-== changes 'c != a' to 'c == a'",
+        "GDScript compare-<-to->= changes 'a < b' to 'a >= b'",
+        "GDScript compare-<=-to-> changes 'b <= c' to 'b > c'",
+        "GDScript compare-==-to-!= changes 'b == c' to 'b != c'",
+        "GDScript compare->-to-<= changes 'c > a' to 'c <= a'",
+        "GDScript compare->=-to-< changes 'a >= b' to 'a < b'",
+        "GDScript drop-not changes '!c' to 'c'",
+        "GDScript drop-not changes 'not valid' to ' valid'",
+        "GDScript flip-bool changes 'disabled = false' to 'disabled = true'",
+        "GDScript flip-bool changes 'enabled = true' to 'enabled = false'",
+        "GDScript increment-number changes '.25' to '1.25'",
+        "GDScript increment-number changes '0b01' to '2'",
+        "GDScript increment-number changes '0x11' to '18'",
+        "GDScript increment-number changes '1e-2' to '1.01'",
+        "GDScript increment-number changes 'total = -2' to 'total = -1'",
+        "GDScript pass skips module declarations, block headers and continuation lines",
+        "GDScript recognizes whole assignment operators, exponent signs and return arrows",
+        "GDScript return-null changes '\\treturn total #' to '\\treturn null #'",
+        "GDScript runtime errors kill even with a successful summary",
+        "GDScript skips operators in escaped, raw and multiline strings and comments",
+        "GDScript statement-to-pass changes '\\t\\ttotal = -2' to '\\t\\tpass'",
+        "UTF-8 byte offsets and repeated comparison operators select separate sites",
+        "a FAIL line kills and carries the check name without detail",
+        "a missing summary kills even with exit status zero",
+        "a mutation that crashes on import is killed through the real feature runner",
+        "a nonzero exit kills even when the summary reports no failures",
+        "a timed-out test returns its distinct outcome and removes its test files",
+        "all mutation IDs are unique and repeatable",
+        "all ordinary mutations in the fixture compile",
+        "arithmetic inside an f-string field can be mutated",
+        "arithmetic-*-to-/ can turn 'b * c' into 'b / c'",
+        "arithmetic-+-to-- can turn '(a + b)' into '(a - b)'",
+        "arithmetic---to-+ can turn ') - (' into ') + ('",
+        "arithmetic-/-to-* can turn 'c / a' into 'c * a'",
+        "boolean-and-to-or can turn 'x = a and b and c' into 'x = (a or b or c)'",
+        "boolean-or-to-and can turn '(b or c)' into '((b and c))'",
+        "compare-!=-to-== can turn 'c != a' into 'c == a'",
+        "compare-<-to->= can turn 'a < b' into 'a >= b'",
+        "compare-<=-to-> can turn 'b <= c' into 'b > c'",
+        "compare-==-to-!= can turn 'b == c' into 'b != c'",
+        "compare->-to-<= can turn 'c > a' into 'c <= a'",
+        "compare->=-to-< can turn 'a >= b' into 'a < b'",
+        "default quick runs both the feature batch and all three viewport lanes",
+        "docstrings, diagnostics and main guard have no mutations",
+        "drop-not can turn 'if not valid:' into 'if (valid):'",
+        "flip-bool can turn 'counted = False' into 'counted = True'",
+        "flip-bool can turn 'skipped = True' into 'skipped = False'",
+        "function labels follow class and nested function scopes",
+        "increment-number can turn 'gap = -2' into 'gap = -1'",
+        "increment-number can turn 'total = 0' into 'total = 1'",
+        "known assertion labels survive FreeCAD's exception formatting",
+        "matrix counts timeouts as kills and indexes failed check names",
+        "matrix keeps uncovered and survived mutants distinct",
+        "matrix uses sorted test indexes and retains per-test seconds",
+        "mutation inputs exclude tests and worker/scenario",
+        "normal feature runner passes and removes the test's model and directory",
+        "only tests tracing the exact worker file and line are selected",
+        "quick classification accepts the viewport-only summary",
+        "quick classification keeps check names and watchdog timeouts",
+        "replacing a decorated statement removes its decorators",
+        "resume ignores results for changed module content",
+        "resume keeps complete IDs and repairs a partial final row",
+        "return-none can turn 'return total' into 'return None'",
+        "sampling selects one stable site from each of four file sections",
+        "statement-to-pass can turn 'return total' into 'pass'",
+        "the batched parse gate accepts the clean fixture",
+        "the batched parse gate names both broken scripts just like the default",
+        "the real parse gate accepts the unmutated fixture",
+        "the real parse gate records a parse-breaking mutant before feature or quick tests",
+        "the runner stops an already-started child after its test exits",
+        "timeout is distinct and retains any check names printed first",
+        "viewport mutation discovery excludes top-level tests, tool tests and the test harness"
+      ],
+      "parsed": true
+    },
+    {
       "file": "tools/test_named_scripts.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 9.549,
+      "seconds": 13.102,
       "checks": [
         "RECORD_A_DECISION.py add tunable ... reaches the tunable rules, not the usage line (H201)",
         "START_A_WORKER.sh DRY_RUN=1 reaches start_worker.sh from another dir",
@@ -1318,8 +1124,9 @@
       "file": "tools/test_number_ids.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 3.314,
+      "seconds": 5.367,
       "checks": [
+        "--dry-run lists each unnumbered placeholder individually",
         "a branch's rulings/I-new-1.md is renamed to its number and its citations renumbered",
         "a glob covers the files under it",
         "a glob overlaps a named function as a whole-file touch",
@@ -1340,16 +1147,17 @@
         "docs/agent-handoff.md: the open list matches docs/handoff/",
         "dry run: reports the number and the rename, changes nothing",
         "examples written with N are left alone",
+        "history files and generated tests/*.json are quiet: no placeholders reported, nothing changed",
         "history files keep already-archived placeholders untouched while numbering new entries",
         "member expressions, wildcards and paths in backticks do not name functions",
         "next free H counts the archive's headings and pads like H036",
         "no placeholder is left",
         "no placeholders: nothing numbered, nothing changed, it says so",
-        "only prose examples: nothing numbered, nothing changed, it says so",
+        "placeholders inside tools/test_*.py are left alone while other files are numbered",
         "placeholders of one kind are numbered in their own order",
         "prose examples: an example in a handoff entry stays as written, its real reference numbered",
         "prose examples: an example in the archive stays as written",
-        "prose examples: each one is reported with its file and line",
+        "prose examples: history files are not reported; other files give one summary line; --dry-run lists them",
         "prose examples: real rows and entries still number (I, T, H)",
         "prose examples: the log rows, the entry and BOARD.md's mention of it are numbered",
         "rebuilding the list twice changes nothing",
@@ -1382,7 +1190,7 @@
       "file": "tools/test_org_todos.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 1.711,
+      "seconds": 2.049,
       "checks": [],
       "parsed": false
     },
@@ -1390,7 +1198,7 @@
       "file": "tools/test_personal_space.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 3.485,
+      "seconds": 5.333,
       "checks": [],
       "parsed": false
     },
@@ -1398,7 +1206,7 @@
       "file": "tools/test_protocol_map.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 9.079,
+      "seconds": 13.234,
       "checks": [
         "--check fails on missing .gd function reference",
         "--check fails on missing code section and extra doc section",
@@ -1421,10 +1229,18 @@
       "parsed": true
     },
     {
+      "file": "tools/test_reading_cost.py",
+      "suite": "tools",
+      "runner": "python3",
+      "seconds": 2.516,
+      "checks": [],
+      "parsed": false
+    },
+    {
       "file": "tools/test_sort_decision_log.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 2.814,
+      "seconds": 3.528,
       "checks": [
         "--check / layout_problems refuses an ID present in both folders",
         "--check refuses an ID both in a table and a file",
@@ -1474,7 +1290,7 @@
       "file": "tools/test_start_worker.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 0.444,
+      "seconds": 0.574,
       "checks": [
         "a name can't run anything (it's quoted)",
         "it starts claude in the repository with Remote Control, named, told to check the board",
@@ -1486,16 +1302,20 @@
       "file": "tools/test_startup.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 23.267,
+      "seconds": 29.542,
       "checks": [
         "'Your call, <date>:' records an answer; Parked and Done rows aren't listed",
+        "--role watcher gives the restart rule and the limits",
+        "--role watcher is at most 25 lines, with no principles, logs or journals",
+        "--role watcher prints every command it needs, its session in the stop command",
         "Covers IDs are read from a Work list row",
+        "William's answer, a Response naming a decision, a scope question, and an answered entry aren't waiting",
         "a 'your call' item in a file is waiting on William",
         "a 'your call' row with a decision ID after it was answered and isn't listed",
-        "a Response naming a logged decision, or a 'William's answers' line, answers it; an answered entry isn't open",
         "a Tentative principle is waiting; an Active one isn't",
         "a branch an open handoff names but that's gone is reported; a live one (local or origin/) isn't",
         "a branch containing the job ID in lower case claims it",
+        "a brief saying 'stop and ask William' with no question pending isn't waiting; response & queue questions are",
         "a cited (Details below.) row says it has a ### section",
         "a cited ID missing from the log says so",
         "a decision row is printed without following citations",
@@ -1507,7 +1327,8 @@
         "a remote claude/* branch is shown; other remote branches aren't",
         "a remote copy of a local branch is not shown twice",
         "a row is found by its first cell",
-        "after job.feedback_read, unread_worker_feedback is empty while docs/worker-feedback.md keeps the entry",
+        "a running hopper: the brief says to wait for it with the start-and-wait habit, not the queue watch",
+        "after job.feedback_read, unread_worker_feedback is empty and brief has no worker feedback line",
         "an ID in neither file is unknown",
         "an ID only in 03_Past_Decisions/decision-archive.md is found and marked (P23)",
         "an ID that is only a prefix of another doesn't match",
@@ -1515,7 +1336,6 @@
         "an archived Work list item's Covers IDs are looked up in the live file",
         "an asked-for row is printed whole",
         "an empty board gives no jobs and no notes",
-        "an open handoff with an unanswered 'Ask William' is waiting, with its sentence",
         "an unknown ID asked for is reported",
         "annotate_integrator_log_lines appends [claude 5h -1.2] only to matching Log lines",
         "board notes addressed to William are listed; others aren't",
@@ -1526,6 +1346,7 @@
         "fetch_log_claude_5h returns {} when tool exits non-zero",
         "fetch_log_claude_5h returns {} when tool is absent",
         "habits_lines and tools_lines keep comitatus then code base lists including continuations",
+        "integrator brief shows only the one count line for worker feedback, never entry text (H222)",
         "integrator_next_actions keeps authority separate and surfaces merge, waiting, done, stale, combined lock+archive, watch",
         "integrator_next_actions lists resume_cmd for jobs on the desk",
         "integrator_next_actions omits --william and --archive when lock is free and no state notes exist",
@@ -1534,6 +1355,7 @@
         "is_state_note spots pre-/clear state notes and ignores design handoffs",
         "main, small-fixes and origin/main are never shown",
         "missing sources and checkouts outside comitatus are skipped silently",
+        "no hopper: the brief keeps the queue watch",
         "no open follow-ups (or no file on main) says (none)",
         "notes are the Notes section's lines, not the next section's",
         "nothing waiting says so; no lock, no reminder",
@@ -1578,11 +1400,14 @@
       "file": "tools/test_test_inventory.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 1.133,
+      "seconds": 1.367,
       "checks": [
         "--report prints saved JSON report and exits 0",
+        "build_coverage omits raw lines and identifies uncovered worker functions + unique lines",
         "build_inventory sort is stable across runs (differs only in seconds)",
+        "children_untraced test is flagged in JSON and report and stays off candidate probes",
         "format_report includes suite totals, slowest, unparsed, and duplicate check names",
+        "line_trace records expected lines and functions and excludes outside/ files",
         "mismatched summary count sets parsed=False",
         "missing summary line sets parsed=False",
         "parse_feature_log parses all checks and sets parsed=True",
@@ -1590,7 +1415,9 @@
         "parse_quick_lane_log sets parsed=False when timing line is missing",
         "strip_detail cuts off two-space detail text",
         "tools test with -v switch prints checks and gets parsed=True",
-        "tools test without -v switch stays parsed=False"
+        "tools test without -v switch stays parsed=False",
+        "traced script running a child python3 script records and merges the child's lines and functions",
+        "traced test preserves summary line and check counts"
       ],
       "parsed": true
     },
@@ -1598,7 +1425,7 @@
       "file": "tools/test_test_scope.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 3.802,
+      "seconds": 7.583,
       "checks": [
         "full file: Start Napkin.command",
         "full file: common.sh",
@@ -1654,6 +1481,8 @@
         "worktree committed tools + uncommitted docs -> tools",
         "worktree detached HEAD -> full",
         "worktree missing main base -> full",
+        "worktree tools/gate.sh widens -> full",
+        "worktree tools/quicktest.sh widens -> full",
         "worktree uncommitted worker/foo.py widens -> full"
       ],
       "parsed": true
@@ -1662,7 +1491,7 @@
       "file": "viewport/test_document.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 4.011,
+      "seconds": 6.488,
       "checks": [
         "'Keep Napkin's' asks the worker to keep both",
         "'Use FreeCAD's version' reloads even with a sync out",
@@ -1869,7 +1698,7 @@
       "file": "viewport/test_preferences.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 4.475,
+      "seconds": 7.083,
       "checks": [
         "DRAG_PX above max (40.01) fails",
         "DRAG_PX below min (0.99) fails",
@@ -2073,10 +1902,14 @@
       "file": "viewport/test_regions.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 5.014,
+      "seconds": 7.397,
       "checks": [
         "T junction: area",
         "T junction: preview stays on plane and has the same area",
+        "a dangling drawing does not borrow the surrounding stock fill",
+        "a drawing joined to the stock boundary can bound a pushable face",
+        "a gap outside endpoint tolerance removes the ground loop fill and boundary",
+        "a ground loop within endpoint tolerance keeps its fill and boundary",
         "all_faces prunes dangling tails and floating segments",
         "an arc polyline splits the square into two cells",
         "arc facets use the circle's angular density",
@@ -2149,7 +1982,7 @@
       "file": "viewport/test_selection.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 3.704,
+      "seconds": 6.604,
       "checks": [
         "Delete clears selection and predicts removal",
         "Delete is one action for the selected boards",
@@ -2218,7 +2051,7 @@
       "file": "viewport/test_tool_context.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 7.152,
+      "seconds": 13.096,
       "checks": [
         "Circle at its own centre falls back to the grid (no zero circle)",
         "Circle commits one circle op through the document: next id, the exact radius, the plane",
@@ -2394,7 +2227,7 @@
       "file": "viewport/test_tools.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 5.877,
+      "seconds": 9.002,
       "checks": [
         "Arc declares order 38",
         "a repeated id and a repeated key are reported",
@@ -2418,7 +2251,7 @@
       "file": "viewport/test_units.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 7.074,
+      "seconds": 10.055,
       "checks": [
         "+5",
         "-1' 6\"",
@@ -2605,26 +2438,33 @@
       "file": "worker/test_arrays.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 10.748,
+      "seconds": 16.296,
       "checks": [
         "6 holes cut (original + 5 copies)",
         "FreeCAD tree has a Draft array",
+        "a row with a promoted source moves all six positions once",
+        "after reopening with a FreeCAD spacing edit, only array members follow the holder",
         "array op ok",
         "back to one hole",
         "bodies.json lists 6 cut-outs, all from pp2",
         "count changed in FreeCAD (9) shows on reopen",
+        "inside Move clears array placement expressions and keeps the same linked definition",
+        "making the original unique promotes the first linked copy and preserves all six positions",
         "moved hole now at x 130..150, y 80..100",
         "moving a hole off the board is rejected",
+        "one native undo restores the member's placement, holder and expressions",
+        "redo restores the detached position and array survivors",
         "retyped as /4 over 240 mm: 5 holes",
+        "undo of original Make Unique restores the holder and family source",
         "undo the array uses FreeCAD undo"
       ],
-      "parsed": true
+      "parsed": false
     },
     {
       "file": "worker/test_branch_ids.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 6.057,
+      "seconds": 9.053,
       "checks": [
         "a claimed reservation cannot be reassigned to another op",
         "an abandoned board ID cannot belong to another creation",
@@ -2656,7 +2496,7 @@
       "file": "worker/test_combos.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 15.69,
+      "seconds": 21.768,
       "checks": [
         "across independent from grain",
         "after rejected ops pruned True",
@@ -2711,7 +2551,7 @@
       "file": "worker/test_cut_ties.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 15.593,
+      "seconds": 22.356,
       "checks": [
         "+X vertical cut tie: tied and depth 6",
         "+Z and +X ties follow deeper floor edits",
@@ -2736,7 +2576,7 @@
       "file": "worker/test_drawing_ids.py",
       "suite": "worker",
       "runner": "python3",
-      "seconds": 0.215,
+      "seconds": 0.909,
       "checks": [
         "a failed op on the drawing is named pp7",
         "drawing.py runs on the fixture",
@@ -2746,10 +2586,37 @@
       "parsed": true
     },
     {
+      "file": "worker/test_drawing_moves.py",
+      "suite": "worker",
+      "runner": "freecadcmd",
+      "seconds": 12.066,
+      "checks": [
+        "A diagonal in-plane move on a rotated face retains the polygon and allows a cut",
+        "A line along the face stays attached",
+        "A line crossing a hole detaches even though both endpoints remain on the face",
+        "A second move back to the original face does not reattach",
+        "An arc wholly inside the face stays attached",
+        "An arc with its endpoints inside but its curve beyond the edge detaches",
+        "An exactly edge-aligned drawing stays attached",
+        "In-plane move retains the original owner and updates native Placement",
+        "Moving a board with its drawing preserves their relative placement",
+        "Moving away from the plane detaches the drawing",
+        "Moving beyond the edge detaches the drawing",
+        "Moving onto the opposite face detaches the drawing",
+        "Moving partly over the edge detaches the drawing",
+        "Push/Pull can extrude the attached drawing after reopen",
+        "Push/Pull cuts the moved footprint on the original board",
+        "Reopen restores the moved drawing's saved native owner and placement",
+        "Undo restores a detached drawing's owner and original placement",
+        "Undo restores the moved drawing and its owner after a push"
+      ],
+      "parsed": false
+    },
+    {
       "file": "worker/test_field_audit.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 4.895,
+      "seconds": 8.779,
       "checks": [
         "AuditedDict is a dict",
         "[] returns value",
@@ -2788,7 +2655,7 @@
       "file": "worker/test_floor_copy.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 12.48,
+      "seconds": 18.382,
       "checks": [
         "... FreeCAD's cube survives the rebuild and boards are b1..b4",
         "... floor_copy matches the floor bytes' sha and undo_floor",
@@ -2816,7 +2683,7 @@
       "file": "worker/test_generations.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 12.379,
+      "seconds": 18.019,
       "checks": [
         "... and first save removes the old journal and floor file",
         "... and the open reply has no recovered field",
@@ -2850,7 +2717,7 @@
       "file": "worker/test_length_input.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 6.614,
+      "seconds": 10.862,
       "checks": [],
       "parsed": false
     },
@@ -2858,7 +2725,7 @@
       "file": "worker/test_length_protocol.py",
       "suite": "worker",
       "runner": "python3",
-      "seconds": 4.812,
+      "seconds": 7.737,
       "checks": [],
       "parsed": false
     },
@@ -2866,7 +2733,7 @@
       "file": "worker/test_model_units.py",
       "suite": "worker",
       "runner": "python3",
-      "seconds": 16.815,
+      "seconds": 23.296,
       "checks": [
         "24 actions synced",
         "FreeCAD's length_input round-trips all formatted styles and bare-number default_units (P21)",
@@ -2897,7 +2764,7 @@
       "file": "worker/test_native.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 19.705,
+      "seconds": 27.087,
       "checks": [
         "...and at 12 mm thick, still through (the blind one, drawn at 18 mm, now only reaches 8..12 mm)",
         "25-step undo/amend walk always equals a fresh build",
@@ -2980,7 +2847,7 @@
       "file": "worker/test_op_contracts.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 12.138,
+      "seconds": 17.5,
       "checks": [
         "H194 Model.apply (below min) about",
         "H194 Model.apply (below min) message",
@@ -3122,7 +2989,7 @@
       "file": "worker/test_outside_save.py",
       "suite": "worker",
       "runner": "python3",
-      "seconds": 39.54,
+      "seconds": 46.664,
       "checks": [
         "FreeCAD reopens the saved reload with the model's file stem as its label",
         "FreeCAD's rev 1 save keeps both boards' ops and drops newer actions after 52 more saves",
@@ -3184,7 +3051,7 @@
       "file": "worker/test_plane_fit.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 9.914,
+      "seconds": 15.658,
       "checks": [
         "G04 saved fit to a cut target follows its first resize after reopening",
         "I75 integer face in fit op is rejected",
@@ -3207,24 +3074,30 @@
       "file": "worker/test_properties.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 11.801,
+      "seconds": 17.596,
       "checks": [
         "3-board cycle rejected and leaves prior fits intact",
         "H199 un-updated file is rejected on open with OLD_FILE_MSG",
+        "H230 an unreadable non-shape getter leaves a read-only row and readable neighbours",
+        "H230 polygon fixture has a null InternalShape",
+        "H230 polygon reports the null InternalShape as a read-only row",
+        "H230 polygon still exposes board dimensions and readable sketch properties",
+        "H230 polygon_copy reports the null InternalShape as a read-only row",
+        "H230 polygon_copy still exposes board dimensions and readable sketch properties",
         "T162 _file_ops reads upgraded Meta NapkinOps",
         "T162 first save after open writes upgraded ops to journal and Meta NapkinOps",
         "T162 property_edit refuses mode=plane_fit",
         "T162 property_edit refuses mode=replace_fit",
+        "T162 redo upgraded fit restores fitted board",
         "T162 sync with upgraded ops after open does nothing (no undo or rebuild)",
-        "T162 undo across upgraded fit restores plain stock",
         "T162 updated file keeps upgraded journal ops and dropped entries without changing IDs",
+        "T61 Slice mode follows moved tilted target on both copies",
         "T61 board c1 fits to linked sibling b2 fitted end",
         "T61 cross-sibling cycle b1 -> c1 -> b2 rejected without mutating",
-        "T61 make unique on non-driving b2 detaches b2 while b1 and b3 follow t1",
+        "T61 detached linked siblings stay put when former target moves",
+        "T61 make unique on driving b1 hands driving duty to surviving sibling so b2 and b3 follow t1",
         "T61 moving t1 ripples through linked family (b1, b2) to c1",
         "T61 moving target updates both linked siblings",
-        "T61 pushing linked copy tied end detaches and updates all siblings",
-        "T61 reopened linked tie follows target movement",
         "T61 replace_fit on linked copy detaches and updates all siblings",
         "T61 save and reopen preserves shared tie on definition",
         "T61 self-sibling fit rejected without mutating",
@@ -3234,10 +3107,13 @@
         "T62 moving target updates circular board extrusion length live",
         "T62 moving target updates cut board extrusion length live",
         "T62 pushing tied circular end detaches cleanly and resizes",
-        "T62 snapshots expose planar faces for circular and cut boards",
+        "a detached end stays put when the rail moves",
         "board includes native rectangle feature",
+        "chain A <- B <- C initial volumes and snapshot fitted_end",
+        "chain moving A updates B and C",
         "chain reopen preserves both ties",
         "chain reopened follows further moves of A",
+        "chain through sloped Slice target meets B actual sloped plane",
         "chain undo restores B and C",
         "cut board summary falls back to read-only BoundBox extents",
         "cycle rejected",
@@ -3270,16 +3146,15 @@
         "push end condition 2 is stored",
         "push_pull with edge_fit on face is refused",
         "pushing a sloped tied end detaches it and adds the push",
-        "pushing the tied end again detaches it",
         "rectangle edge push reaches rail underside",
         "redo restores value",
         "reopen retains label and geometry",
+        "reopened fit retains target and result",
         "saved expressions survive reopen",
         "shared dimension updates both copies",
         "slice fit has a sloped end",
         "snapshot is JSON serializable",
         "stale edit rejected",
-        "target movement updates fit",
         "tilted fit mode 1",
         "tilted fit mode 2",
         "undo numeric re-pull restores dimension",
@@ -3293,7 +3168,7 @@
       "file": "worker/test_runs.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 19.974,
+      "seconds": 27.206,
       "checks": [
         "a cut after the merges starts a third run",
         "a detached bump in a merge run is rejected (I08)",
@@ -3310,7 +3185,7 @@
       "file": "worker/test_scenario.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 28.755,
+      "seconds": 36.535,
       "checks": [
         "6-sided through cut: back to the fixture by undo",
         "6-sided through cut: exact volume removed",
@@ -3897,7 +3772,7 @@
       "file": "worker/test_serve.py",
       "suite": "worker",
       "runner": "python3",
-      "seconds": 17.323,
+      "seconds": 23.778,
       "checks": [
         "a command reply can follow unsolicited events",
         "a flush with nothing pending saves nothing and answers ok",
@@ -3940,7 +3815,7 @@
       "file": "worker/test_update_old_files.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 1.488,
+      "seconds": 1.684,
       "checks": [
         "FCStd Napkin* Meta keys, NapkinFloor.FCStd, and ContentSha256 updated",
         "first run updates 3 files and warns on 1",
@@ -4090,6 +3965,10 @@
       "file": "tools/test_integrate.py"
     },
     {
+      "name": "--dry-run lists each unnumbered placeholder individually",
+      "file": "tools/test_number_ids.py"
+    },
+    {
       "name": "--job: a job not in the queue is refused, nothing merged",
       "file": "tools/test_integrate.py"
     },
@@ -4218,6 +4097,18 @@
       "file": "tools/test_test_inventory.py"
     },
     {
+      "name": "--role watcher gives the restart rule and the limits",
+      "file": "tools/test_startup.py"
+    },
+    {
+      "name": "--role watcher is at most 25 lines, with no principles, logs or journals",
+      "file": "tools/test_startup.py"
+    },
+    {
+      "name": "--role watcher prints every command it needs, its session in the stop command",
+      "file": "tools/test_startup.py"
+    },
+    {
       "name": "--status Done keeps the file and moves its index line",
       "file": "tools/test_integrate.py"
     },
@@ -4228,6 +4119,10 @@
     {
       "name": "--status on an archived item changes it there, nothing moves",
       "file": "tools/test_log_archive.py"
+    },
+    {
+      "name": "--viewport-only runs all three quick lanes and skips the already-run parse and features",
+      "file": "tools/test_mutate.py"
     },
     {
       "name": "-1' 6\"",
@@ -4272,6 +4167,10 @@
     {
       "name": "... and the open reply has no recovered field",
       "file": "worker/test_generations.py"
+    },
+    {
+      "name": "... and the problem shows the example form",
+      "file": "tools/test_hopper_settings.py"
     },
     {
       "name": "... and the retry saves it",
@@ -4470,6 +4369,34 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "A diagonal in-plane move on a rotated face retains the polygon and allows a cut",
+      "file": "worker/test_drawing_moves.py"
+    },
+    {
+      "name": "A line along the face stays attached",
+      "file": "worker/test_drawing_moves.py"
+    },
+    {
+      "name": "A line crossing a hole detaches even though both endpoints remain on the face",
+      "file": "worker/test_drawing_moves.py"
+    },
+    {
+      "name": "A second move back to the original face does not reattach",
+      "file": "worker/test_drawing_moves.py"
+    },
+    {
+      "name": "An arc wholly inside the face stays attached",
+      "file": "worker/test_drawing_moves.py"
+    },
+    {
+      "name": "An arc with its endpoints inside but its curve beyond the edge detaches",
+      "file": "worker/test_drawing_moves.py"
+    },
+    {
+      "name": "An exactly edge-aligned drawing stays attached",
+      "file": "worker/test_drawing_moves.py"
+    },
+    {
       "name": "Arc declares order 38",
       "file": "viewport/test_tools.gd"
     },
@@ -4666,12 +4593,108 @@
       "file": "worker/test_plane_fit.py"
     },
     {
+      "name": "GDScript IDs are stable and use UTF-8 byte columns",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript arithmetic-*-to-/ changes 'b * c' to 'b / c'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript arithmetic-+-to-- changes '(a + b)' to '(a - b)'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript arithmetic---to-+ changes ') - (' to ') + ('",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript arithmetic-/-to-* changes 'c / a' to 'c * a'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript boolean-&&-to-|| changes 'a && b' to 'a || b'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript boolean-and-to-or changes 'a < b and b' to 'a < b or b'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript boolean-or-to-and changes 'b <= c or c' to 'b <= c and c'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript boolean-||-to-&& changes 'b || !c' to 'b && !c'",
+      "file": "tools/test_mutate.py"
+    },
+    {
       "name": "GDScript class_name reference resolved",
       "file": "tools/test_dependency_map.py"
     },
     {
+      "name": "GDScript compare-!=-to-== changes 'c != a' to 'c == a'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript compare-<-to->= changes 'a < b' to 'a >= b'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript compare-<=-to-> changes 'b <= c' to 'b > c'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript compare-==-to-!= changes 'b == c' to 'b != c'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript compare->-to-<= changes 'c > a' to 'c <= a'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript compare->=-to-< changes 'a >= b' to 'a < b'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript drop-not changes '!c' to 'c'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript drop-not changes 'not valid' to ' valid'",
+      "file": "tools/test_mutate.py"
+    },
+    {
       "name": "GDScript extends path resolved",
       "file": "tools/test_dependency_map.py"
+    },
+    {
+      "name": "GDScript flip-bool changes 'disabled = false' to 'disabled = true'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript flip-bool changes 'enabled = true' to 'enabled = false'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript increment-number changes '.25' to '1.25'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript increment-number changes '0b01' to '2'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript increment-number changes '0x11' to '18'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript increment-number changes '1e-2' to '1.01'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript increment-number changes 'total = -2' to 'total = -1'",
+      "file": "tools/test_mutate.py"
     },
     {
       "name": "GDScript m.func forwarder resolved",
@@ -4684,6 +4707,30 @@
     {
       "name": "GDScript m.subobj resolved",
       "file": "tools/test_dependency_map.py"
+    },
+    {
+      "name": "GDScript pass skips module declarations, block headers and continuation lines",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript recognizes whole assignment operators, exponent signs and return arrows",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript return-null changes '\\treturn total #' to '\\treturn null #'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript runtime errors kill even with a successful summary",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript skips operators in escaped, raw and multiline strings and comments",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "GDScript statement-to-pass changes '\\t\\ttotal = -2' to '\\t\\tpass'",
+      "file": "tools/test_mutate.py"
     },
     {
       "name": "GRID above max (1000.01) fails",
@@ -4934,6 +4981,30 @@
       "file": "worker/test_op_contracts.py"
     },
     {
+      "name": "H230 an unreadable non-shape getter leaves a read-only row and readable neighbours",
+      "file": "worker/test_properties.py"
+    },
+    {
+      "name": "H230 polygon fixture has a null InternalShape",
+      "file": "worker/test_properties.py"
+    },
+    {
+      "name": "H230 polygon reports the null InternalShape as a read-only row",
+      "file": "worker/test_properties.py"
+    },
+    {
+      "name": "H230 polygon still exposes board dimensions and readable sketch properties",
+      "file": "worker/test_properties.py"
+    },
+    {
+      "name": "H230 polygon_copy reports the null InternalShape as a read-only row",
+      "file": "worker/test_properties.py"
+    },
+    {
+      "name": "H230 polygon_copy still exposes board dimensions and readable sketch properties",
+      "file": "worker/test_properties.py"
+    },
+    {
       "name": "HOLD_MS 300.5 keeps last good 400",
       "file": "viewport/test_preferences.gd"
     },
@@ -5054,6 +5125,14 @@
       "file": "viewport/test_preferences.gd"
     },
     {
+      "name": "In-plane move retains the original owner and updates native Placement",
+      "file": "worker/test_drawing_moves.py"
+    },
+    {
+      "name": "Jaccard clusters the two families and links the bridge under both",
+      "file": "tools/test_kill_matrix.py"
+    },
+    {
       "name": "Keep Napkin's copies FreeCAD's file aside as <model>.freecad-<time>.FCStd",
       "file": "worker/test_outside_save.py"
     },
@@ -5110,8 +5189,28 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "Moving a board with its drawing preserves their relative placement",
+      "file": "worker/test_drawing_moves.py"
+    },
+    {
       "name": "Moving an edge removes the stale derived outline",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "Moving away from the plane detaches the drawing",
+      "file": "worker/test_drawing_moves.py"
+    },
+    {
+      "name": "Moving beyond the edge detaches the drawing",
+      "file": "worker/test_drawing_moves.py"
+    },
+    {
+      "name": "Moving onto the opposite face detaches the drawing",
+      "file": "worker/test_drawing_moves.py"
+    },
+    {
+      "name": "Moving partly over the edge detaches the drawing",
+      "file": "worker/test_drawing_moves.py"
     },
     {
       "name": "NapkinOps with a different revision falls back to no ops",
@@ -5132,6 +5231,14 @@
     {
       "name": "Paint click targets the whole assembly through the context",
       "file": "viewport/test_tool_context.gd"
+    },
+    {
+      "name": "Push/Pull can extrude the attached drawing after reopen",
+      "file": "worker/test_drawing_moves.py"
+    },
+    {
+      "name": "Push/Pull cuts the moved footprint on the original board",
+      "file": "worker/test_drawing_moves.py"
     },
     {
       "name": "Python import resolved",
@@ -5216,6 +5323,10 @@
     {
       "name": "Rectangle won't start on an assembly board from outside",
       "file": "viewport/test_tool_context.gd"
+    },
+    {
+      "name": "Reopen restores the moved drawing's saved native owner and placement",
+      "file": "worker/test_drawing_moves.py"
     },
     {
       "name": "Retry asks again",
@@ -5330,11 +5441,11 @@
       "file": "worker/test_properties.py"
     },
     {
-      "name": "T162 sync with upgraded ops after open does nothing (no undo or rebuild)",
+      "name": "T162 redo upgraded fit restores fitted board",
       "file": "worker/test_properties.py"
     },
     {
-      "name": "T162 undo across upgraded fit restores plain stock",
+      "name": "T162 sync with upgraded ops after open does nothing (no undo or rebuild)",
       "file": "worker/test_properties.py"
     },
     {
@@ -5350,6 +5461,10 @@
       "file": "worker/test_plane_fit.py"
     },
     {
+      "name": "T61 Slice mode follows moved tilted target on both copies",
+      "file": "worker/test_properties.py"
+    },
+    {
       "name": "T61 board c1 fits to linked sibling b2 fitted end",
       "file": "worker/test_properties.py"
     },
@@ -5358,7 +5473,11 @@
       "file": "worker/test_properties.py"
     },
     {
-      "name": "T61 make unique on non-driving b2 detaches b2 while b1 and b3 follow t1",
+      "name": "T61 detached linked siblings stay put when former target moves",
+      "file": "worker/test_properties.py"
+    },
+    {
+      "name": "T61 make unique on driving b1 hands driving duty to surviving sibling so b2 and b3 follow t1",
       "file": "worker/test_properties.py"
     },
     {
@@ -5367,14 +5486,6 @@
     },
     {
       "name": "T61 moving target updates both linked siblings",
-      "file": "worker/test_properties.py"
-    },
-    {
-      "name": "T61 pushing linked copy tied end detaches and updates all siblings",
-      "file": "worker/test_properties.py"
-    },
-    {
-      "name": "T61 reopened linked tie follows target movement",
       "file": "worker/test_properties.py"
     },
     {
@@ -5411,10 +5522,6 @@
     },
     {
       "name": "T62 pushing tied circular end detaches cleanly and resizes",
-      "file": "worker/test_properties.py"
-    },
-    {
-      "name": "T62 snapshots expose planar faces for circular and cut boards",
       "file": "worker/test_properties.py"
     },
     {
@@ -5462,6 +5569,14 @@
       "file": "viewport/test_tool_context.gd"
     },
     {
+      "name": "UTF-8 byte offsets and repeated comparison operators select separate sites",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "Undo restores a detached drawing's owner and original placement",
+      "file": "worker/test_drawing_moves.py"
+    },
+    {
       "name": "Undo restores deleted boards immediately",
       "file": "viewport/test_selection.gd"
     },
@@ -5472,6 +5587,10 @@
     {
       "name": "Undo restores native drawings at their moved placements",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "Undo restores the moved drawing and its owner after a push",
+      "file": "worker/test_drawing_moves.py"
     },
     {
       "name": "Unhide all: every hidden board still in the model",
@@ -5492,6 +5611,10 @@
     {
       "name": "William can hand it over",
       "file": "tools/test_integrator.py"
+    },
+    {
+      "name": "William's answer, a Response naming a decision, a scope question, and an answered entry aren't waiting",
+      "file": "tools/test_startup.py"
     },
     {
       "name": "XML quotes, ampersand, angle bracket and degree sign survive with the same canonical op keys",
@@ -5714,6 +5837,10 @@
       "file": "tools/test_bookkeeping.py"
     },
     {
+      "name": "a FAIL line kills and carries the check name without detail",
+      "file": "tools/test_mutate.py"
+    },
+    {
       "name": "a FreeCAD save changing only a property (no geometry) while closed opens external",
       "file": "worker/test_outside_save.py"
     },
@@ -5728,10 +5855,6 @@
     {
       "name": "a Parked item is never moved",
       "file": "tools/test_sort_decision_log.py"
-    },
-    {
-      "name": "a Response naming a logged decision, or a 'William's answers' line, answers it; an answered entry isn't open",
-      "file": "tools/test_startup.py"
     },
     {
       "name": "a Superseded decision moves to the archive",
@@ -5754,6 +5877,10 @@
       "file": "tools/test_featuretest.py"
     },
     {
+      "name": "a bad watcher model or effort falls back to haiku and low, each reported",
+      "file": "tools/test_hopper_settings.py"
+    },
+    {
       "name": "a board flipped in place stays in its group, and moves with it",
       "file": "worker/test_native.py"
     },
@@ -5772,6 +5899,10 @@
     {
       "name": "a branch's rulings/I-new-1.md is renamed to its number and its citations renumbered",
       "file": "tools/test_number_ids.py"
+    },
+    {
+      "name": "a brief saying 'stop and ask William' with no question pending isn't waiting; response & queue questions are",
+      "file": "tools/test_startup.py"
     },
     {
       "name": "a bump drawn on it lands on the shared definition",
@@ -5842,6 +5973,10 @@
       "file": "worker/test_runs.py"
     },
     {
+      "name": "a dangling drawing does not borrow the surrounding stock fill",
+      "file": "viewport/test_regions.gd"
+    },
+    {
       "name": "a decision naming a principle that doesn't exist is reported",
       "file": "tools/test_log_archive.py"
     },
@@ -5860,6 +5995,14 @@
     {
       "name": "a detached bump in a merge run is rejected (I08)",
       "file": "worker/test_runs.py"
+    },
+    {
+      "name": "a detached end stays put when the rail moves",
+      "file": "worker/test_properties.py"
+    },
+    {
+      "name": "a drawing joined to the stock boundary can bound a pushable face",
+      "file": "viewport/test_regions.gd"
     },
     {
       "name": "a face push leaves the profile rejection armed",
@@ -5934,6 +6077,14 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "a floor in quotes: that one falls back, the others are read",
+      "file": "tools/test_hopper_settings.py"
+    },
+    {
+      "name": "a floor over 1 (10 for 10%) is refused",
+      "file": "tools/test_hopper_settings.py"
+    },
+    {
       "name": "a flush of a held model copies FreeCAD's save aside before saving ours",
       "file": "worker/test_outside_save.py"
     },
@@ -5958,6 +6109,10 @@
       "file": "tools/test_integrate.py"
     },
     {
+      "name": "a gap outside endpoint tolerance removes the ground loop fill and boundary",
+      "file": "viewport/test_regions.gd"
+    },
+    {
       "name": "a glob covers the files under it",
       "file": "tools/test_number_ids.py"
     },
@@ -5968,6 +6123,10 @@
     {
       "name": "a glob with a file extension covers files in its own directory only",
       "file": "tools/test_number_ids.py"
+    },
+    {
+      "name": "a ground loop within endpoint tolerance keeps its fill and boundary",
+      "file": "viewport/test_regions.gd"
     },
     {
       "name": "a held model's file deleted and its window closed: the worker keeps running",
@@ -5984,6 +6143,22 @@
     {
       "name": "a hole inside an existing hole of the run is rejected (I08)",
       "file": "worker/test_runs.py"
+    },
+    {
+      "name": "a hopper restarted while the watcher is alive launches none",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "a hopper started again clears the stop from the board",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "a hopper window still running something is left open",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "a hopper window whose tty moved on is left alone",
+      "file": "tools/test_job.py"
     },
     {
       "name": "a job stacked on a branch without its brief gets main's brief in its worktree and prints it (H211)",
@@ -6114,6 +6289,26 @@
       "file": "tools/test_follow_ups.py"
     },
     {
+      "name": "a missing file: the built-in settings, one problem",
+      "file": "tools/test_hopper_settings.py"
+    },
+    {
+      "name": "a missing summary kills even with exit status zero",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "a misspelt section is reported",
+      "file": "tools/test_hopper_settings.py"
+    },
+    {
+      "name": "a model is read",
+      "file": "tools/test_hopper_settings.py"
+    },
+    {
+      "name": "a mutation that crashes on import is killed through the real feature runner",
+      "file": "tools/test_mutate.py"
+    },
+    {
       "name": "a name can't run anything (it's quoted)",
       "file": "tools/test_start_worker.py"
     },
@@ -6152,6 +6347,10 @@
     {
       "name": "a new-layout branch's row keeps the subject it was written under",
       "file": "tools/test_log_archive.py"
+    },
+    {
+      "name": "a nonzero exit kills even when the summary reports no failures",
+      "file": "tools/test_mutate.py"
     },
     {
       "name": "a normal save: only m.FCStd in its folder, whole, rev=3",
@@ -6230,6 +6429,14 @@
       "file": "tools/test_log.py"
     },
     {
+      "name": "a relaunch's first message says it stalled and to check git before redoing steps",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "a relaunched Gemini resume doesn't get the skip flag twice",
+      "file": "tools/test_job.py"
+    },
+    {
       "name": "a reload failure while writing the floor copy leaves the live document intact",
       "file": "worker/test_outside_save.py"
     },
@@ -6282,12 +6489,28 @@
       "file": "tools/test_job.py"
     },
     {
+      "name": "a route is read as (agent, model)",
+      "file": "tools/test_hopper_settings.py"
+    },
+    {
       "name": "a row is found by its first cell",
       "file": "tools/test_startup.py"
     },
     {
+      "name": "a row with a promoted source moves all six positions once",
+      "file": "worker/test_arrays.py"
+    },
+    {
+      "name": "a ruling in the archive index does not trigger the merge hint",
+      "file": "tools/test_log.py"
+    },
+    {
       "name": "a ruling row added by an old branch is moved into its file by the tidy",
       "file": "tools/test_sort_decision_log.py"
+    },
+    {
+      "name": "a running hopper: the brief says to wait for it with the start-and-wait habit, not the queue watch",
+      "file": "tools/test_startup.py"
     },
     {
       "name": "a save landing clears the failure",
@@ -6346,6 +6569,10 @@
       "file": "tools/test_job.py"
     },
     {
+      "name": "a starting --forever hopper launches one watcher and records its session, pid and window",
+      "file": "tools/test_job.py"
+    },
+    {
       "name": "a subject heading missing from the index is reported",
       "file": "tools/test_log_archive.py"
     },
@@ -6390,7 +6617,19 @@
       "file": "tools/test_log_archive.py"
     },
     {
+      "name": "a timed-out test returns its distinct outcome and removes its test files",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "a transcript lookup error is reported once and submission succeeds with a null ID",
+      "file": "tools/test_job.py"
+    },
+    {
       "name": "a waiting job is never stale",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "a watcher that fails to launch leaves no record and doesn't stop the hopper",
       "file": "tools/test_job.py"
     },
     {
@@ -6400,6 +6639,10 @@
     {
       "name": "a window leaving says bye (its model saved and let go)",
       "file": "worker/test_serve.py"
+    },
+    {
+      "name": "a window past its reset is unknown",
+      "file": "tools/test_job.py"
     },
     {
       "name": "a window whose tty no longer matches is never killed or closed, and is marked done with",
@@ -6478,7 +6721,7 @@
       "file": "tools/test_log.py"
     },
     {
-      "name": "add a decision on main: I83",
+      "name": "add a decision on main: I85",
       "file": "tools/test_log.py"
     },
     {
@@ -6626,7 +6869,7 @@
       "file": "tools/test_job.py"
     },
     {
-      "name": "after job.feedback_read, unread_worker_feedback is empty while docs/worker-feedback.md keeps the entry",
+      "name": "after job.feedback_read, unread_worker_feedback is empty and brief has no worker feedback line",
       "file": "tools/test_startup.py"
     },
     {
@@ -6652,6 +6895,10 @@
     {
       "name": "after rejected ops pruned True",
       "file": "worker/test_combos.py"
+    },
+    {
+      "name": "after reopening with a FreeCAD spacing edit, only array members follow the holder",
+      "file": "worker/test_arrays.py"
     },
     {
       "name": "after waiting worker takes a job, its waiting_workers entry is gone and no empty event fires",
@@ -6728,6 +6975,14 @@
     {
       "name": "all header forms parse without missing",
       "file": "tools/test_architecture_map.py"
+    },
+    {
+      "name": "all mutation IDs are unique and repeatable",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "all ordinary mutations in the fixture compile",
+      "file": "tools/test_mutate.py"
     },
     {
       "name": "all passing: exit 0 and both summaries in the features line",
@@ -6818,6 +7073,18 @@
       "file": "tools/test_startup.py"
     },
     {
+      "name": "an empty kill universe produces an empty front line",
+      "file": "tools/test_kill_matrix.py"
+    },
+    {
+      "name": "an empty matrix yields a zero-second root",
+      "file": "tools/test_kill_matrix.py"
+    },
+    {
+      "name": "an idle old hopper window is closed",
+      "file": "tools/test_job.py"
+    },
+    {
       "name": "an independent op does not join an earlier rejection",
       "file": "viewport/test_document.gd"
     },
@@ -6878,10 +7145,6 @@
       "file": "viewport/test_document.gd"
     },
     {
-      "name": "an open handoff with an unanswered 'Ask William' is waiting, with its sentence",
-      "file": "tools/test_startup.py"
-    },
-    {
       "name": "an open reply echoes its seq and model, so a late one can be told apart (T70)",
       "file": "worker/test_serve.py"
     },
@@ -6926,6 +7189,10 @@
       "file": "tools/test_startup.py"
     },
     {
+      "name": "an unknown agent in a route: that route falls back, with a problem",
+      "file": "tools/test_hopper_settings.py"
+    },
+    {
       "name": "an unknown op id produces an empty rejection result",
       "file": "viewport/test_document.gd"
     },
@@ -6948,6 +7215,10 @@
     {
       "name": "an untidy pair is reported",
       "file": "tools/test_log_archive.py"
+    },
+    {
+      "name": "an unwritable attempt log is reported once and reassignment still succeeds",
+      "file": "tools/test_job.py"
     },
     {
       "name": "and it says what's left",
@@ -7030,6 +7301,18 @@
       "file": "tools/test_job.py"
     },
     {
+      "name": "answer refuses old question after done",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "answer refuses old question after reassign",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "answer refuses old question after return",
+      "file": "tools/test_job.py"
+    },
+    {
       "name": "answer resumes the job and beats at the time of delivery",
       "file": "tools/test_job.py"
     },
@@ -7040,10 +7323,6 @@
     {
       "name": "apply wrote audit record",
       "file": "worker/test_field_audit.py"
-    },
-    {
-      "name": "arc",
-      "file": "quick/vp3"
     },
     {
       "name": "arc facets use the circle's angular density",
@@ -7182,26 +7461,6 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "arc_angled_corner",
-      "file": "quick/vp3"
-    },
-    {
-      "name": "arc_corner",
-      "file": "quick/vp3"
-    },
-    {
-      "name": "arc_face",
-      "file": "quick/vp3"
-    },
-    {
-      "name": "arc_ground_loop",
-      "file": "quick/vp3"
-    },
-    {
-      "name": "arc_largest_fillet",
-      "file": "quick/vp3"
-    },
-    {
       "name": "arch story reopens with exact curved solid",
       "file": "worker/test_scenario.py"
     },
@@ -7246,6 +7505,26 @@
       "file": "tools/test_number_ids.py"
     },
     {
+      "name": "arithmetic inside an f-string field can be mutated",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "arithmetic-*-to-/ can turn 'b * c' into 'b / c'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "arithmetic-+-to-- can turn '(a + b)' into '(a - b)'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "arithmetic---to-+ can turn ') - (' into ') + ('",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "arithmetic-/-to-* can turn 'c / a' into 'c * a'",
+      "file": "tools/test_mutate.py"
+    },
+    {
       "name": "arr3 keeps its 0.001 rounding",
       "file": "viewport/test_tool_context.gd"
     },
@@ -7280,10 +7559,6 @@
     {
       "name": "assemble bottom and shelf, lift 10: the sides didn't move",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "assembly",
-      "file": "quick/vp2"
     },
     {
       "name": "assembly /3: accepted in one operation",
@@ -7378,10 +7653,6 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "assembly_row",
-      "file": "quick/vp2"
-    },
-    {
       "name": "at least one op contract is registered",
       "file": "worker/test_op_contracts.py"
     },
@@ -7408,6 +7679,10 @@
     {
       "name": "back to one hole",
       "file": "worker/test_arrays.py"
+    },
+    {
+      "name": "background wait survives beat and receives two answers in order (P47)",
+      "file": "tools/test_job.py"
     },
     {
       "name": "backticked names in a nested parenthetical are read through the matching close",
@@ -7530,6 +7805,10 @@
       "file": "tools/test_integrate.py"
     },
     {
+      "name": "beat and refresh keep question pending in state, status, and conditions",
+      "file": "tools/test_job.py"
+    },
+    {
       "name": "before delete: SNAP_PX 25",
       "file": "viewport/test_preferences.gd"
     },
@@ -7650,6 +7929,14 @@
       "file": "worker/test_native.py"
     },
     {
+      "name": "boolean-and-to-or can turn 'x = a and b and c' into 'x = (a or b or c)'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "boolean-or-to-and can turn '(b or c)' into '((b and c))'",
+      "file": "tools/test_mutate.py"
+    },
+    {
       "name": "boss start plane: A=10 -> B=16",
       "file": "worker/test_cut_ties.py"
     },
@@ -7710,6 +7997,10 @@
       "file": "tools/test_integrate.py"
     },
     {
+      "name": "build_coverage omits raw lines and identifies uncovered worker functions + unique lines",
+      "file": "tools/test_test_inventory.py"
+    },
+    {
       "name": "build_inventory sort is stable across runs (differs only in seconds)",
       "file": "tools/test_test_inventory.py"
     },
@@ -7734,6 +8025,14 @@
       "file": "viewport/test_units.gd"
     },
     {
+      "name": "chain A <- B <- C initial volumes and snapshot fitted_end",
+      "file": "worker/test_properties.py"
+    },
+    {
+      "name": "chain moving A updates B and C",
+      "file": "worker/test_properties.py"
+    },
+    {
       "name": "chain reopen preserves both ties",
       "file": "worker/test_properties.py"
     },
@@ -7742,12 +8041,12 @@
       "file": "worker/test_properties.py"
     },
     {
-      "name": "chain undo restores B and C",
+      "name": "chain through sloped Slice target meets B actual sloped plane",
       "file": "worker/test_properties.py"
     },
     {
-      "name": "chain_fit",
-      "file": "quick/vp3"
+      "name": "chain undo restores B and C",
+      "file": "worker/test_properties.py"
     },
     {
       "name": "changed_from_brief ignores lines in the brief before the Response heading",
@@ -7766,8 +8065,8 @@
       "file": "tools/test_job.py"
     },
     {
-      "name": "circle",
-      "file": "quick/vp3"
+      "name": "children_untraced test is flagged in JSON and report and stays off candidate probes",
+      "file": "tools/test_test_inventory.py"
     },
     {
       "name": "circle on arbitrary plane: accepted",
@@ -7860,30 +8159,6 @@
     {
       "name": "circle: required-only op succeeds",
       "file": "worker/test_op_contracts.py"
-    },
-    {
-      "name": "circle_face",
-      "file": "quick/vp3"
-    },
-    {
-      "name": "circle_prediction_0",
-      "file": "quick/vp3"
-    },
-    {
-      "name": "circle_prediction_1",
-      "file": "quick/vp3"
-    },
-    {
-      "name": "circle_prediction_2",
-      "file": "quick/vp3"
-    },
-    {
-      "name": "circle_prediction_3",
-      "file": "quick/vp3"
-    },
-    {
-      "name": "circle_prediction_4",
-      "file": "quick/vp3"
     },
     {
       "name": "circle_tool.gd has no main.gd reference in its code",
@@ -7986,8 +8261,28 @@
       "file": "tools/test_named_scripts.py"
     },
     {
-      "name": "compound_properties",
-      "file": "quick/vp3"
+      "name": "compare-!=-to-== can turn 'c != a' into 'c == a'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "compare-<-to->= can turn 'a < b' into 'a >= b'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "compare-<=-to-> can turn 'b <= c' into 'b > c'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "compare-==-to-!= can turn 'b == c' into 'b != c'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "compare->-to-<= can turn 'c > a' into 'c <= a'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "compare->=-to-< can turn 'a >= b' into 'a < b'",
+      "file": "tools/test_mutate.py"
     },
     {
       "name": "concave U-shaped ground loop with arc notch: back to the fixture by undo",
@@ -8112,10 +8407,6 @@
     {
       "name": "copy the 5th hole into a row of 4: 3 more holes, listed under its op",
       "file": "worker/test_runs.py"
-    },
-    {
-      "name": "corner_fit",
-      "file": "quick/vp3"
     },
     {
       "name": "count changed in FreeCAD (9) shows on reopen",
@@ -8288,6 +8579,10 @@
     {
       "name": "default inches",
       "file": "viewport/test_units.gd"
+    },
+    {
+      "name": "default quick runs both the feature batch and all three viewport lanes",
+      "file": "tools/test_mutate.py"
     },
     {
       "name": "default skips answered briefs and an explicit ID checks them",
@@ -8682,6 +8977,14 @@
       "file": "worker/test_properties.py"
     },
     {
+      "name": "direct quicktest.sh (tools scope) records commit, clean, ok, and scope=tools",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "direct quicktest.sh pass is reused by done and fixture run leaves live queue untouched",
+      "file": "tools/test_job.py"
+    },
+    {
       "name": "dirty: an answer can't stand for the state on screen",
       "file": "viewport/test_document.gd"
     },
@@ -8696,6 +8999,10 @@
     {
       "name": "docs/agent-handoff.md: the open list matches docs/handoff/",
       "file": "tools/test_number_ids.py"
+    },
+    {
+      "name": "docstrings, diagnostics and main guard have no mutations",
+      "file": "tools/test_mutate.py"
     },
     {
       "name": "document.append adds a copy",
@@ -8748,6 +9055,10 @@
     {
       "name": "document: public methods are the allowlist",
       "file": "viewport/test_tool_context.gd"
+    },
+    {
+      "name": "done appends the original claim's identity and times beside the shared queue",
+      "file": "tools/test_job.py"
     },
     {
       "name": "done marks the job done once all is in order",
@@ -8862,6 +9173,10 @@
       "file": "worker/test_drawing_ids.py"
     },
     {
+      "name": "drop-not can turn 'if not valid:' into 'if (valid):'",
+      "file": "tools/test_mutate.py"
+    },
+    {
       "name": "dry run: reports the number and the rename, changes nothing",
       "file": "tools/test_number_ids.py"
     },
@@ -8894,16 +9209,16 @@
       "file": "worker/test_properties.py"
     },
     {
-      "name": "edge_fit",
-      "file": "quick/vp3"
-    },
-    {
       "name": "editing an assembly's board from outside is blocked, with a message",
       "file": "viewport/test_selection.gd"
     },
     {
       "name": "edits while one is in flight wait (one request)",
       "file": "viewport/test_document.gd"
+    },
+    {
+      "name": "empty .git in temp folder fails rev-parse --git-common-dir (GIT_CEILING_DIRECTORIES)",
+      "file": "tools/test_job.py"
     },
     {
       "name": "empty file has one problem",
@@ -8954,12 +9269,20 @@
       "file": "tools/test_follow_ups.py"
     },
     {
+      "name": "equal nonempty sets subsume each other",
+      "file": "tools/test_kill_matrix.py"
+    },
+    {
       "name": "even a reverted code change requires the quick test",
       "file": "tools/test_job.py"
     },
     {
       "name": "every Work list and question row becomes its file, word for word",
       "file": "tools/test_sort_decision_log.py"
+    },
+    {
+      "name": "every command in job.COMMANDS appears in -h help text",
+      "file": "tools/test_job.py"
     },
     {
       "name": "every ruling row becomes its file, word for word",
@@ -9154,16 +9477,20 @@
       "file": "viewport/test_regions.gd"
     },
     {
-      "name": "faceplane",
-      "file": "quick/vp2"
-    },
-    {
-      "name": "faces",
-      "file": "quick/vp1"
-    },
-    {
       "name": "failed expression leaves value intact",
       "file": "worker/test_properties.py"
+    },
+    {
+      "name": "failed log checks with a complete index print no merge hint",
+      "file": "tools/test_log.py"
+    },
+    {
+      "name": "failed log checks with a missing ruling print one merge hint for its ID",
+      "file": "tools/test_log.py"
+    },
+    {
+      "name": "failed quicktest.sh does not record a pass for the commit",
+      "file": "tools/test_job.py"
     },
     {
       "name": "failed reload leaves the outside file intact",
@@ -9199,6 +9526,10 @@
     },
     {
       "name": "feedback_read marks all entries read in state",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "feedback_read marks entries read and closes the feedback review to-do",
       "file": "tools/test_job.py"
     },
     {
@@ -9342,6 +9673,14 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "flip-bool can turn 'counted = False' into 'counted = True'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "flip-bool can turn 'skipped = True' into 'skipped = False'",
+      "file": "tools/test_mutate.py"
+    },
+    {
       "name": "flipped board moved",
       "file": "worker/test_native.py"
     },
@@ -9404,6 +9743,10 @@
     {
       "name": "friendly Board names accept random IDs and preserve old names",
       "file": "worker/test_branch_ids.py"
+    },
+    {
+      "name": "front-line time is compared with the sum for all tests",
+      "file": "tools/test_kill_matrix.py"
     },
     {
       "name": "full file: Start Napkin.command",
@@ -9534,6 +9877,18 @@
       "file": "tools/test_test_scope.py"
     },
     {
+      "name": "full permissions: Claude's flag is added once",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "full permissions: Codex's bypass flag goes before the session id",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "function labels follow class and nested function scopes",
+      "file": "tools/test_mutate.py"
+    },
+    {
       "name": "further actions wait for the choice after a failed reload",
       "file": "viewport/test_document.gd"
     },
@@ -9594,7 +9949,7 @@
       "file": "tools/test_job.py"
     },
     {
-      "name": "gate.sh (scope tools) passes without recording a quick-test pass",
+      "name": "gate.sh (scope tools) records commit, clean, ok, and scope=tools in job state",
       "file": "tools/test_job.py"
     },
     {
@@ -9642,30 +9997,6 @@
       "file": "tools/test_job.py"
     },
     {
-      "name": "gemini quota: 5-hour at 8% left is low",
-      "file": "tools/test_job.py"
-    },
-    {
-      "name": "gemini quota: a sample over 30 min old fails open",
-      "file": "tools/test_job.py"
-    },
-    {
-      "name": "gemini quota: an unreadable sample fails open",
-      "file": "tools/test_job.py"
-    },
-    {
-      "name": "gemini quota: no file fails open",
-      "file": "tools/test_job.py"
-    },
-    {
-      "name": "gemini quota: plenty left is not low",
-      "file": "tools/test_job.py"
-    },
-    {
-      "name": "gemini quota: weekly at 10% left is low",
-      "file": "tools/test_job.py"
-    },
-    {
       "name": "generate exits 0",
       "file": "tools/test_dependency_map.py"
     },
@@ -9684,6 +10015,14 @@
     {
       "name": "good before half-write: SNAP_PX 22",
       "file": "viewport/test_preferences.gd"
+    },
+    {
+      "name": "greedy cover chooses the cheapest new kills and reprices remaining ones",
+      "file": "tools/test_kill_matrix.py"
+    },
+    {
+      "name": "greedy ties choose more kills then the first file name",
+      "file": "tools/test_kill_matrix.py"
     },
     {
       "name": "ground 2-arc lens keeps exact arcs on both sides: lens has exact Part.Circle edges on both sides",
@@ -9874,10 +10213,6 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "hide",
-      "file": "quick/vp2"
-    },
-    {
       "name": "hide a board that doesn't exist (refused): back to the fixture by undo",
       "file": "worker/test_scenario.py"
     },
@@ -9974,12 +10309,12 @@
       "file": "viewport/test_selection.gd"
     },
     {
-      "name": "history files keep already-archived placeholders untouched while numbering new entries",
+      "name": "history files and generated tests/*.json are quiet: no placeholders reported, nothing changed",
       "file": "tools/test_number_ids.py"
     },
     {
-      "name": "hole",
-      "file": "quick/vp1"
+      "name": "history files keep already-archived placeholders untouched while numbering new entries",
+      "file": "tools/test_number_ids.py"
     },
     {
       "name": "hook accepts clean staged open and queued entries",
@@ -10014,15 +10349,35 @@
       "file": "tools/test_job.py"
     },
     {
-      "name": "hopper: quota low and only a Gemini job left, nothing launches",
+      "name": "hopper adds one feedback review to-do for William and integrator at 10 unread entries naming job IDs",
       "file": "tools/test_job.py"
     },
     {
-      "name": "hopper: quota low, the Gemini job waits and the 'either' job goes to Codex",
+      "name": "hopper does not add a second feedback review to-do while the first is open",
       "file": "tools/test_job.py"
     },
     {
-      "name": "hopper: with quota, a Gemini job goes to Gemini first",
+      "name": "hopper does not add feedback review to-do at 9 unread entries",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "hopper launches overridden agent and model even though Gemini is at its floor and H1 is For: Codex",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "hopper: Gemini and Codex low, the Gemini job waits and the complex job goes to Claude Opus",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "hopper: a returned job resumes its own agent first, even when that agent is low (it finishes its work)",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "hopper: only a Gemini job left and Gemini low, nothing launches",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "hopper: with quota, the Gemini job goes to Gemini first",
       "file": "tools/test_job.py"
     },
     {
@@ -10055,6 +10410,22 @@
     },
     {
       "name": "hopper_step wakes on 10-minute launch timeout",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "hopper_stop accepts the live watcher",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "hopper_stop refuses anyone else, a dead watcher's name and no name at all",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "hopper_stop refuses the recorded watcher once its process has ended",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "hopper_stop still accepts the lock holder",
       "file": "tools/test_job.py"
     },
     {
@@ -10138,6 +10509,14 @@
       "file": "viewport/test_units.gd"
     },
     {
+      "name": "increment-number can turn 'gap = -2' into 'gap = -1'",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "increment-number can turn 'total = 0' into 'total = 1'",
+      "file": "tools/test_mutate.py"
+    },
+    {
       "name": "independent loose segments close into a free region",
       "file": "viewport/test_regions.gd"
     },
@@ -10148,6 +10527,10 @@
     {
       "name": "initial save writes model.glb",
       "file": "worker/test_generations.py"
+    },
+    {
+      "name": "inside Move clears array placement expressions and keeps the same linked definition",
+      "file": "worker/test_arrays.py"
     },
     {
       "name": "inside a mirror group, its plane",
@@ -10204,6 +10587,10 @@
     {
       "name": "integrate.py merges the job's branch",
       "file": "tools/test_job.py"
+    },
+    {
+      "name": "integrator brief shows only the one count line for worker feedback, never entry text (H222)",
+      "file": "tools/test_startup.py"
     },
     {
       "name": "integrator_next_actions keeps authority separate and surfaces merge, waiting, done, stale, combined lock+archive, watch",
@@ -10284,6 +10671,10 @@
     {
       "name": "invalid NapkinOps JSON falls back to the live revision",
       "file": "worker/test_outside_save.py"
+    },
+    {
+      "name": "invalid TOML: the built-in settings, and the problem says it isn't valid TOML",
+      "file": "tools/test_hopper_settings.py"
     },
     {
       "name": "invalid line endpoint rejected atomically [800, 0, 0]: back to the fixture by undo",
@@ -10454,6 +10845,14 @@
       "file": "worker/test_field_audit.py"
     },
     {
+      "name": "kill sets use the matrix's original test indices",
+      "file": "tools/test_kill_matrix.py"
+    },
+    {
+      "name": "known assertion labels survive FreeCAD's exception formatting",
+      "file": "tools/test_mutate.py"
+    },
+    {
       "name": "known top-level file, folders, excluded prose and marked new paths pass",
       "file": "tools/test_handoff.py"
     },
@@ -10488,10 +10887,6 @@
     {
       "name": "length table includes bare-number-in-inches cases (P21)",
       "file": "viewport/test_units.gd"
-    },
-    {
-      "name": "line",
-      "file": "quick/vp1"
     },
     {
       "name": "line extends beyond face: area",
@@ -10550,28 +10945,12 @@
       "file": "worker/test_op_contracts.py"
     },
     {
-      "name": "line_dangling",
-      "file": "quick/vp1"
-    },
-    {
-      "name": "line_exact_circle",
-      "file": "quick/vp1"
-    },
-    {
-      "name": "line_loop_face",
-      "file": "quick/vp1"
-    },
-    {
-      "name": "line_regions",
-      "file": "quick/vp1"
-    },
-    {
-      "name": "line_split_profile",
-      "file": "quick/vp1"
-    },
-    {
       "name": "line_tool.gd has no main.gd reference in its code",
       "file": "viewport/test_tool_context.gd"
+    },
+    {
+      "name": "line_trace records expected lines and functions and excludes outside/ files",
+      "file": "tools/test_test_inventory.py"
     },
     {
       "name": "lines preserve drawings without solids: back to the fixture by undo",
@@ -10598,10 +10977,6 @@
       "file": "viewport/test_document.gd"
     },
     {
-      "name": "linked",
-      "file": "quick/vp2"
-    },
-    {
       "name": "linked expression succeeds",
       "file": "worker/test_properties.py"
     },
@@ -10612,10 +10987,6 @@
     {
       "name": "linked measurement follows source",
       "file": "worker/test_properties.py"
-    },
-    {
-      "name": "linked_fit",
-      "file": "quick/vp3"
     },
     {
       "name": "live guide has no old tool commands: AGENTS.md",
@@ -10680,6 +11051,10 @@
     {
       "name": "load 4 removing GRID reverts to default and lists GRID",
       "file": "viewport/test_preferences.gd"
+    },
+    {
+      "name": "load reports a problem once, not every poll",
+      "file": "tools/test_hopper_settings.py"
     },
     {
       "name": "local answers agree with FreeCAD on all 1165 it gave (of 2521 cases)",
@@ -10798,6 +11173,10 @@
       "file": "worker/test_op_contracts.py"
     },
     {
+      "name": "making the original unique promotes the first linked copy and preserves all six positions",
+      "file": "worker/test_arrays.py"
+    },
+    {
       "name": "matched rows and sections give no problems",
       "file": "tools/test_sort_decision_log.py"
     },
@@ -10836,6 +11215,18 @@
     {
       "name": "materials_mirror reopen equals fresh",
       "file": "worker/test_combos.py"
+    },
+    {
+      "name": "matrix counts timeouts as kills and indexes failed check names",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "matrix keeps uncovered and survived mutants distinct",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "matrix uses sorted test indexes and retains per-test seconds",
+      "file": "tools/test_mutate.py"
     },
     {
       "name": "member expressions, wildcards and paths in backticks do not name functions",
@@ -10938,10 +11329,6 @@
       "file": "worker/test_combos.py"
     },
     {
-      "name": "mirrorgroup",
-      "file": "quick/vp2"
-    },
-    {
       "name": "mismatched summary count sets parsed=False",
       "file": "tools/test_test_inventory.py"
     },
@@ -11042,18 +11429,6 @@
       "file": "viewport/test_tool_context.gd"
     },
     {
-      "name": "models",
-      "file": "quick/vp3"
-    },
-    {
-      "name": "models_b",
-      "file": "quick/vp3"
-    },
-    {
-      "name": "move",
-      "file": "quick/vp1"
-    },
-    {
       "name": "move the left side out 50: accepted",
       "file": "worker/test_scenario.py"
     },
@@ -11144,62 +11519,6 @@
     {
       "name": "move: label, tooltip, key, menu name, linked tint",
       "file": "viewport/test_tools.gd"
-    },
-    {
-      "name": "move_array_amend_dist",
-      "file": "quick/vp1"
-    },
-    {
-      "name": "move_array_preview",
-      "file": "quick/vp1"
-    },
-    {
-      "name": "move_copy_counts#1",
-      "file": "quick/vp1"
-    },
-    {
-      "name": "move_copy_counts#10",
-      "file": "quick/vp1"
-    },
-    {
-      "name": "move_copy_counts#11",
-      "file": "quick/vp1"
-    },
-    {
-      "name": "move_copy_counts#2",
-      "file": "quick/vp1"
-    },
-    {
-      "name": "move_copy_counts#3",
-      "file": "quick/vp1"
-    },
-    {
-      "name": "move_copy_counts#4",
-      "file": "quick/vp1"
-    },
-    {
-      "name": "move_copy_counts#5",
-      "file": "quick/vp1"
-    },
-    {
-      "name": "move_copy_counts#6",
-      "file": "quick/vp1"
-    },
-    {
-      "name": "move_copy_counts#7",
-      "file": "quick/vp1"
-    },
-    {
-      "name": "move_copy_counts#8",
-      "file": "quick/vp1"
-    },
-    {
-      "name": "move_copy_counts#9",
-      "file": "quick/vp1"
-    },
-    {
-      "name": "move_divide_preview",
-      "file": "quick/vp1"
     },
     {
       "name": "move_tool.gd has no main.gd reference in its code",
@@ -11298,6 +11617,14 @@
       "file": "viewport/test_preferences.gd"
     },
     {
+      "name": "multiple layers preserve every test, keep branch width bounded and total their unions",
+      "file": "tools/test_kill_matrix.py"
+    },
+    {
+      "name": "mutation inputs exclude tests and worker/scenario",
+      "file": "tools/test_mutate.py"
+    },
+    {
       "name": "mutation works",
       "file": "worker/test_field_audit.py"
     },
@@ -11390,6 +11717,10 @@
       "file": "tools/test_number_ids.py"
     },
     {
+      "name": "next job follows routes again (Gemini at floor -> Codex)",
+      "file": "tools/test_job.py"
+    },
+    {
       "name": "next ordinary edit+save after drawing export in serve does not re-generate views.json",
       "file": "worker/test_serve.py"
     },
@@ -11418,12 +11749,24 @@
       "file": "viewport/test_tool_context.gd"
     },
     {
+      "name": "no command prints open list and one-line hint without writing docs/agent-handoff.md",
+      "file": "tools/test_handoff.py"
+    },
+    {
       "name": "no family, no siblings",
       "file": "viewport/test_selection.gd"
     },
     {
       "name": "no feature-test summary at all fails the gate",
       "file": "tools/test_integrate.py"
+    },
+    {
+      "name": "no file named: the built-in settings, no problem",
+      "file": "tools/test_hopper_settings.py"
+    },
+    {
+      "name": "no hopper: the brief keeps the queue watch",
+      "file": "tools/test_startup.py"
     },
     {
       "name": "no mirror plane outside",
@@ -11444,6 +11787,10 @@
     {
       "name": "no problems (fields, repeated ids or keys)",
       "file": "viewport/test_tools.gd"
+    },
+    {
+      "name": "no recorded hopper window: nothing closed",
+      "file": "tools/test_job.py"
     },
     {
       "name": "no structural change prints nothing about structure",
@@ -11504,6 +11851,10 @@
     {
       "name": "non-object units still applies tuning",
       "file": "viewport/test_preferences.gd"
+    },
+    {
+      "name": "normal feature runner passes and removes the test's model and directory",
+      "file": "tools/test_mutate.py"
     },
     {
       "name": "not JSON has one problem",
@@ -11646,6 +11997,10 @@
       "file": "tools/test_job.py"
     },
     {
+      "name": "one native undo restores the member's placement, holder and expressions",
+      "file": "worker/test_arrays.py"
+    },
+    {
       "name": "one run reads h and another run of the same type doesn't -> flagged",
       "file": "worker/test_field_audit.py"
     },
@@ -11662,12 +12017,16 @@
       "file": "tools/test_startup.py"
     },
     {
+      "name": "only c.py has a unique kill and each row includes its timing",
+      "file": "tools/test_kill_matrix.py"
+    },
+    {
       "name": "only explicitly snapped arc ends bridge the source boundary",
       "file": "viewport/test_regions.gd"
     },
     {
-      "name": "only prose examples: nothing numbered, nothing changed, it says so",
-      "file": "tools/test_number_ids.py"
+      "name": "only tests tracing the exact worker file and line are selected",
+      "file": "tools/test_mutate.py"
     },
     {
       "name": "only the holder can mark it in use",
@@ -11722,6 +12081,10 @@
       "file": "worker/test_generations.py"
     },
     {
+      "name": "org_todos.sync leaves the hopper feedback review to-do in place",
+      "file": "tools/test_job.py"
+    },
+    {
       "name": "org_todos_lines counts both queues and lists waiting_on_William filenames",
       "file": "tools/test_startup.py"
     },
@@ -11758,16 +12121,8 @@
       "file": "viewport/test_selection.gd"
     },
     {
-      "name": "outside_save",
-      "file": "quick/vp2"
-    },
-    {
       "name": "outside_save with rev null reloads instead of aborting",
       "file": "viewport/test_document.gd"
-    },
-    {
-      "name": "outside_save_broken",
-      "file": "quick/vp2"
     },
     {
       "name": "overhanging merge on a copy adds the whole rectangle, on every copy",
@@ -11788,6 +12143,14 @@
     {
       "name": "overlapping duplicate line: preview stays on plane and has the same area",
       "file": "viewport/test_regions.gd"
+    },
+    {
+      "name": "override is recorded in queue state",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "override is used up after launch",
+      "file": "tools/test_job.py"
     },
     {
       "name": "paint appends one set_material op with copied targets and a document ID",
@@ -11926,6 +12289,10 @@
       "file": "tools/test_integrate.py"
     },
     {
+      "name": "passing log checks with a missing ruling print no merge hint",
+      "file": "tools/test_log.py"
+    },
+    {
       "name": "paused wake line lists done jobs and waiting questions with who is asked",
       "file": "tools/test_job.py"
     },
@@ -12008,6 +12375,10 @@
     {
       "name": "placeholder: so does a ### Details heading",
       "file": "tools/test_log.py"
+    },
+    {
+      "name": "placeholders inside tools/test_*.py are left alone while other files are numbered",
+      "file": "tools/test_number_ids.py"
     },
     {
       "name": "placeholders of one kind are numbered in their own order",
@@ -12098,20 +12469,8 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "plane_fit",
-      "file": "quick/vp3"
-    },
-    {
-      "name": "pocket_floor",
-      "file": "quick/vp1"
-    },
-    {
       "name": "pointing at nothing says so",
       "file": "viewport/test_selection.gd"
-    },
-    {
-      "name": "polygon",
-      "file": "quick/vp3"
     },
     {
       "name": "polygon reused for a second board: both prisms remain",
@@ -12198,26 +12557,6 @@
       "file": "worker/test_op_contracts.py"
     },
     {
-      "name": "polygon_face",
-      "file": "quick/vp3"
-    },
-    {
-      "name": "polygon_prediction_0",
-      "file": "quick/vp3"
-    },
-    {
-      "name": "polygon_prediction_1",
-      "file": "quick/vp3"
-    },
-    {
-      "name": "polygon_prediction_2",
-      "file": "quick/vp3"
-    },
-    {
-      "name": "polygon_prediction_3",
-      "file": "quick/vp3"
-    },
-    {
       "name": "pop returns value",
       "file": "worker/test_field_audit.py"
     },
@@ -12266,24 +12605,16 @@
       "file": "tools/test_dependency_map.py"
     },
     {
-      "name": "preferences",
-      "file": "quick/vp1"
-    },
-    {
       "name": "present_draft hides replaced meshes and attaches ordered pieces under one root",
       "file": "viewport/test_tool_context.gd"
-    },
-    {
-      "name": "press",
-      "file": "quick/vp2"
     },
     {
       "name": "principles_lines prints P70 header, Comitatus then code base in order",
       "file": "tools/test_startup.py"
     },
     {
-      "name": "profile_selection",
-      "file": "quick/vp1"
+      "name": "printed tree shows indentation, kills, seconds and both links",
+      "file": "tools/test_kill_matrix.py"
     },
     {
       "name": "promoted original: native dimensions still edit linked survivors",
@@ -12292,10 +12623,6 @@
     {
       "name": "promoted row: moving survivor moves the row once",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "properties",
-      "file": "quick/vp3"
     },
     {
       "name": "property_edit plane_fit -> fit with normal/point",
@@ -12314,7 +12641,7 @@
       "file": "tools/test_number_ids.py"
     },
     {
-      "name": "prose examples: each one is reported with its file and line",
+      "name": "prose examples: history files are not reported; other files give one summary line; --dry-run lists them",
       "file": "tools/test_number_ids.py"
     },
     {
@@ -12326,16 +12653,8 @@
       "file": "tools/test_number_ids.py"
     },
     {
-      "name": "protocol",
-      "file": "quick/vp2"
-    },
-    {
       "name": "pure set_units save skips rewriting existing model.glb",
       "file": "worker/test_generations.py"
-    },
-    {
-      "name": "push",
-      "file": "quick/vp1"
     },
     {
       "name": "push end condition 2 is stored",
@@ -12382,10 +12701,6 @@
       "file": "viewport/test_tools.gd"
     },
     {
-      "name": "push_cache",
-      "file": "quick/vp1"
-    },
-    {
       "name": "push_pull edge_fit on face left as is with note",
       "file": "worker/test_update_old_files.py"
     },
@@ -12410,10 +12725,6 @@
       "file": "worker/test_properties.py"
     },
     {
-      "name": "pushing the tied end again detaches it",
-      "file": "worker/test_properties.py"
-    },
-    {
       "name": "queued (after H126) stays Queued while H126 is answered/done",
       "file": "tools/test_job.py"
     },
@@ -12426,8 +12737,24 @@
       "file": "tools/test_handoff.py"
     },
     {
+      "name": "queued job keeps its override (no model -> uses settings)",
+      "file": "tools/test_job.py"
+    },
+    {
       "name": "queued jobs aren't taken: nothing Ready for Codex",
       "file": "tools/test_job.py"
+    },
+    {
+      "name": "queued overridden job does not launch early",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "quick classification accepts the viewport-only summary",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "quick classification keeps check names and watchdog timeouts",
+      "file": "tools/test_mutate.py"
     },
     {
       "name": "quick, full and gate keep their final summaries (job, TMPDIR=custom temp)",
@@ -12440,6 +12767,18 @@
     {
       "name": "quick, full and gate keep their final summaries (main, TMPDIR=custom temp)",
       "file": "tools/test_featuretest.py"
+    },
+    {
+      "name": "quick_pass_covers refuses a tools-scope pass when full scope is needed",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "quick_pass_covers refuses dirty or failed records",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "quicktest.sh --viewport-only does not record a pass for the new commit",
+      "file": "tools/test_job.py"
     },
     {
       "name": "quicktest.sh: allows the deliberate override",
@@ -12488,6 +12827,62 @@
     {
       "name": "quit from the last window stops the worker",
       "file": "worker/test_serve.py"
+    },
+    {
+      "name": "quota marks an agent at or under its floor as getting no new jobs",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "quota prints one line per agent with 5-hour and weekly left",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "quota: Claude at 25% left is low (its floor is higher)",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "quota: Claude at 30% left is not low",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "quota: Codex 5-hour at 8% left is low (its latest rate_limits line)",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "quota: Gemini 5-hour at 10% left is low (its 5-hour floor is higher)",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "quota: Gemini weekly at 10% left is not low (its weekly floor is lower)",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "quota: Gemini weekly at 5% left is low",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "quota: a Claude sample past its reset time fails open",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "quota: a Codex sample past its reset time fails open",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "quota: a Gemini sample over 30 min old fails open",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "quota: an unreadable sample fails open",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "quota: no files fail open",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "quota: plenty left everywhere is low nowhere",
+      "file": "tools/test_job.py"
     },
     {
       "name": "random board IDs keep readable tree and status names",
@@ -12638,6 +13033,10 @@
       "file": "tools/test_job.py"
     },
     {
+      "name": "reassign of a pre-H227 claim leaves no attempt record or diagnostic",
+      "file": "tools/test_job.py"
+    },
+    {
       "name": "reassign of a returned job moves its worktree into ../.worktrees/<checkout>/, updates agent/state/notes/event",
       "file": "tools/test_job.py"
     },
@@ -12647,6 +13046,10 @@
     },
     {
       "name": "reassign of an in-progress job with recent beat warns to stop the worker and applies custom notes",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "reassign records the outgoing worker and preserves the start of its actual claim",
       "file": "tools/test_job.py"
     },
     {
@@ -12714,10 +13117,6 @@
       "file": "viewport/test_document.gd"
     },
     {
-      "name": "rect",
-      "file": "quick/vp1"
-    },
-    {
       "name": "rect: creations matches contract.creates",
       "file": "worker/test_op_contracts.py"
     },
@@ -12754,14 +13153,6 @@
       "file": "worker/test_op_contracts.py"
     },
     {
-      "name": "rect_amend",
-      "file": "quick/vp1"
-    },
-    {
-      "name": "rect_rotated",
-      "file": "quick/vp1"
-    },
-    {
       "name": "rect_tool.gd has no main.gd reference in its code",
       "file": "viewport/test_tool_context.gd"
     },
@@ -12776,6 +13167,10 @@
     {
       "name": "redo is available after undo",
       "file": "viewport/test_document.gd"
+    },
+    {
+      "name": "redo restores the detached position and array survivors",
+      "file": "worker/test_arrays.py"
     },
     {
       "name": "redo restores value",
@@ -13442,14 +13837,6 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "registry",
-      "file": "quick/vp3"
-    },
-    {
-      "name": "reject",
-      "file": "quick/vp3"
-    },
-    {
       "name": "reject",
       "file": "viewport/test_units.gd"
     },
@@ -13826,6 +14213,26 @@
       "file": "worker/test_combos.py"
     },
     {
+      "name": "relaunch closes only that job's windows, resumes its session with full=True, and records it",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "relaunch keeps the attempt number and start without adding a closed attempt",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "relaunch refuses a merged job",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "relaunch refuses a session that doesn't hold the lock",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "relaunch writes a digest line for William",
+      "file": "tools/test_job.py"
+    },
+    {
       "name": "released means free",
       "file": "tools/test_integrator.py"
     },
@@ -13872,6 +14279,10 @@
     {
       "name": "reopened document == built one",
       "file": "worker/test_native.py"
+    },
+    {
+      "name": "reopened fit retains target and result",
+      "file": "worker/test_properties.py"
     },
     {
       "name": "reopening a whole single-file save: not external, rev=3, 6 ops",
@@ -13966,6 +14377,10 @@
       "file": "worker/test_generations.py"
     },
     {
+      "name": "replacing a decorated statement removes its decorators",
+      "file": "tools/test_mutate.py"
+    },
+    {
       "name": "replay command is rejected as an unknown command (H176)",
       "file": "worker/test_serve.py"
     },
@@ -14006,6 +14421,14 @@
       "file": "tools/test_integrate.py"
     },
     {
+      "name": "resume ignores results for changed module content",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "resume keeps complete IDs and repairs a partial final row",
+      "file": "tools/test_mutate.py"
+    },
+    {
       "name": "retaking a job with an old-style recorded worktree keeps that path",
       "file": "tools/test_job.py"
     },
@@ -14018,8 +14441,16 @@
       "file": "viewport/test_document.gd"
     },
     {
+      "name": "return and resubmit append a separate attempt without rewriting the original",
+      "file": "tools/test_job.py"
+    },
+    {
       "name": "return leaves the unread answer on the job",
       "file": "tools/test_job.py"
+    },
+    {
+      "name": "return-none can turn 'return total' into 'return None'",
+      "file": "tools/test_mutate.py"
     },
     {
       "name": "return_job warns about jobs built on the returned job",
@@ -14146,6 +14577,38 @@
       "file": "viewport/test_units.gd"
     },
     {
+      "name": "route: For: Claude, Claude low: waits",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "route: For: Codex (complex) goes to Codex",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "route: For: Codex, Codex low: Claude Opus",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "route: For: Gemini, Gemini low: waits",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "route: either goes to Gemini",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "route: either, Gemini and Codex low: Claude Sonnet",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "route: either, Gemini low: Codex",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "route: either, all low: nothing",
+      "file": "tools/test_job.py"
+    },
+    {
       "name": "ruling_dirs finds both Napkin and comitatus rulings folders when comitatus is beside it",
       "file": "tools/test_sort_decision_log.py"
     },
@@ -14206,16 +14669,16 @@
       "file": "tools/test_protocol_map.py"
     },
     {
+      "name": "sampling selects one stable site from each of four file sections",
+      "file": "tools/test_mutate.py"
+    },
+    {
       "name": "save after geometry/material edit rewrites model.glb",
       "file": "worker/test_generations.py"
     },
     {
       "name": "save rewrites model.glb when it is missing",
       "file": "worker/test_generations.py"
-    },
-    {
-      "name": "save_failure",
-      "file": "quick/vp1"
     },
     {
       "name": "saved and pending start at the file's revision",
@@ -14244,6 +14707,10 @@
     {
       "name": "saving doesn't touch the undo history",
       "file": "worker/test_native.py"
+    },
+    {
+      "name": "score excludes the uncovered mutant and shows surviving mutants",
+      "file": "tools/test_kill_matrix.py"
     },
     {
       "name": "script errors fail the gate and keep full parsing enabled",
@@ -14278,10 +14745,6 @@
       "file": "viewport/test_tool_context.gd"
     },
     {
-      "name": "selection",
-      "file": "quick/vp1"
-    },
-    {
       "name": "selection.assembly_of reads the map; '' for none",
       "file": "viewport/test_tool_context.gd"
     },
@@ -14314,16 +14777,48 @@
       "file": "viewport/test_tool_context.gd"
     },
     {
-      "name": "selection_row",
-      "file": "quick/vp1"
-    },
-    {
       "name": "self crossing closed chain: area",
       "file": "viewport/test_regions.gd"
     },
     {
       "name": "self crossing closed chain: preview stays on plane and has the same area",
       "file": "viewport/test_regions.gd"
+    },
+    {
+      "name": "send_job --cancel removes the pending override",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "send_job accepts lock holder, records override, prints quota left",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "send_job accepts the live recorded watcher",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "send_job on queued job says what it waits for",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "send_job refuses a job already in progress",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "send_job refuses a job already launched",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "send_job refuses a missing job",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "send_job refuses a stranger's session",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "send_job refuses an unknown agent",
+      "file": "tools/test_job.py"
     },
     {
       "name": "sent drawing request clears before the next sync",
@@ -14510,10 +15005,6 @@
       "file": "worker/test_properties.py"
     },
     {
-      "name": "small",
-      "file": "quick/vp2"
-    },
-    {
       "name": "small move 0.001200 mm: accepted",
       "file": "worker/test_scenario.py"
     },
@@ -14654,10 +15145,6 @@
       "file": "tools/test_startup.py"
     },
     {
-      "name": "snap",
-      "file": "quick/vp1"
-    },
-    {
       "name": "snapshot is JSON serializable",
       "file": "worker/test_properties.py"
     },
@@ -14726,7 +15213,15 @@
       "file": "tools/test_job.py"
     },
     {
+      "name": "statement-to-pass can turn 'return total' into 'pass'",
+      "file": "tools/test_mutate.py"
+    },
+    {
       "name": "status routes a plain question to William",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "status shows the pending override",
       "file": "tools/test_job.py"
     },
     {
@@ -14786,6 +15281,14 @@
       "file": "tools/test_log_archive.py"
     },
     {
+      "name": "submitting a follow-up commit from done preserves the closed attempt",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "submitting a follow-up commit from returned preserves the closed attempt",
+      "file": "tools/test_job.py"
+    },
+    {
       "name": "subsequent explicit unit converts without flipping locked units",
       "file": "viewport/test_units.gd"
     },
@@ -14796,6 +15299,10 @@
     {
       "name": "subsequent save replaces unreadable Meta with valid units",
       "file": "worker/test_model_units.py"
+    },
+    {
+      "name": "subsumption includes strict supersets and excludes empty right-hand sides",
+      "file": "tools/test_kill_matrix.py"
     },
     {
       "name": "successful run with unread fields is flagged",
@@ -14842,14 +15349,6 @@
       "file": "worker/test_branch_ids.py"
     },
     {
-      "name": "t147_nonrect_fitted_end",
-      "file": "quick/vp3"
-    },
-    {
-      "name": "t62_cyl_fit",
-      "file": "quick/vp3"
-    },
-    {
       "name": "table rows sort by number, a lettered ID after its number",
       "file": "tools/test_sort_decision_log.py"
     },
@@ -14890,6 +15389,10 @@
       "file": "tools/test_job.py"
     },
     {
+      "name": "take and refused done leave the attempt open",
+      "file": "tools/test_job.py"
+    },
+    {
       "name": "take counts a session's jobs",
       "file": "tools/test_job.py"
     },
@@ -14919,6 +15422,18 @@
     },
     {
       "name": "take records who, when, branch and worktree",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "take under one-at-a-time skips archived done job with no handoff on main",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "take: a Claude worker launched for a For: Codex job can take it (P78)",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "take: without that launch, Claude can't take a For: Codex job",
       "file": "tools/test_job.py"
     },
     {
@@ -14966,10 +15481,6 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "target movement updates fit",
-      "file": "worker/test_properties.py"
-    },
-    {
       "name": "test and done use the old-style recorded worktree, not the new -jobs path",
       "file": "tools/test_job.py"
     },
@@ -15002,6 +15513,10 @@
       "file": "worker/test_native.py"
     },
     {
+      "name": "the 5-hour and weekly floors are read apart",
+      "file": "tools/test_hopper_settings.py"
+    },
+    {
       "name": "the actions saved after the revision FreeCAD opened are dropped",
       "file": "worker/test_outside_save.py"
     },
@@ -15018,12 +15533,24 @@
       "file": "viewport/test_tools.gd"
     },
     {
+      "name": "the batched parse gate accepts the clean fixture",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "the batched parse gate names both broken scripts just like the default",
+      "file": "tools/test_mutate.py"
+    },
+    {
       "name": "the branch's Details section comes along",
       "file": "tools/test_log_archive.py"
     },
     {
       "name": "the branch's new Work list row lands in the live Work list",
       "file": "tools/test_log_archive.py"
+    },
+    {
+      "name": "the bridge adds kills and time to each branch but is counted once overall",
+      "file": "tools/test_kill_matrix.py"
     },
     {
       "name": "the bucket gets the board's job table, its links pointing into the code base (P57)",
@@ -15094,6 +15621,10 @@
       "file": "tools/test_integrator.py"
     },
     {
+      "name": "the hopper routes by the file",
+      "file": "tools/test_hopper_settings.py"
+    },
+    {
       "name": "the index lists each Active ruling under its subject, and Superseded ones in the archive's index",
       "file": "tools/test_sort_decision_log.py"
     },
@@ -15114,8 +15645,16 @@
       "file": "tools/test_bookkeeping.py"
     },
     {
+      "name": "the job board shows who stopped the hopper and why after it has gone",
+      "file": "tools/test_job.py"
+    },
+    {
       "name": "the jobs bucket is Organization/05_Jobs/<code base>.md for a checkout in 08_Code_Bases",
       "file": "tools/test_job.py"
+    },
+    {
+      "name": "the launcher's default model comes from the file",
+      "file": "tools/test_hopper_settings.py"
     },
     {
       "name": "the live file holds no Superseded, Decided or Done row",
@@ -15222,6 +15761,14 @@
       "file": "tools/test_integrate.py"
     },
     {
+      "name": "the real parse gate accepts the unmutated fixture",
+      "file": "tools/test_mutate.py"
+    },
+    {
+      "name": "the real parse gate records a parse-breaking mutant before feature or quick tests",
+      "file": "tools/test_mutate.py"
+    },
+    {
       "name": "the refusal names the session and its jobs, and says a reused name needs a new one",
       "file": "tools/test_job.py"
     },
@@ -15262,6 +15809,10 @@
       "file": "tools/test_bookkeeping.py"
     },
     {
+      "name": "the runner stops an already-started child after its test exits",
+      "file": "tools/test_mutate.py"
+    },
+    {
       "name": "the same entry and text isn't added twice (spacing and date aside); another entry's is",
       "file": "tools/test_follow_ups.py"
     },
@@ -15278,7 +15829,19 @@
       "file": "tools/test_log_archive.py"
     },
     {
+      "name": "the shipped file lists every setting (its values are William's to tune)",
+      "file": "tools/test_hopper_settings.py"
+    },
+    {
+      "name": "the shipped file reads with no problems",
+      "file": "tools/test_hopper_settings.py"
+    },
+    {
       "name": "the state lives in git's common folder, shared by every worktree",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "the stop file holds who, when and why on one line",
       "file": "tools/test_job.py"
     },
     {
@@ -15300,6 +15863,14 @@
     {
       "name": "the viewport's predicted fit length matches FreeCAD's",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "the watcher is found by its claude process and exact session name",
+      "file": "tools/test_job.py"
+    },
+    {
+      "name": "the watcher's model and effort are read",
+      "file": "tools/test_hopper_settings.py"
     },
     {
       "name": "the window that owns a model hears when it's saved",
@@ -15374,8 +15945,16 @@
       "file": "viewport/test_regions.gd"
     },
     {
+      "name": "timeout is distinct and retains any check names printed first",
+      "file": "tools/test_mutate.py"
+    },
+    {
       "name": "timeout reports how to retry and leaves the job waiting",
       "file": "tools/test_job.py"
+    },
+    {
+      "name": "timeout-only kills are visible and still count in the sampled result",
+      "file": "tools/test_kill_matrix.py"
     },
     {
       "name": "to_face on open point makes plain untied cut: back to the fixture by undo",
@@ -15502,12 +16081,16 @@
       "file": "tools/test_number_ids.py"
     },
     {
-      "name": "tracked individual reads",
-      "file": "worker/test_field_audit.py"
+      "name": "traced script running a child python3 script records and merges the child's lines and functions",
+      "file": "tools/test_test_inventory.py"
     },
     {
-      "name": "trackpad",
-      "file": "quick/vp3"
+      "name": "traced test preserves summary line and check counts",
+      "file": "tools/test_test_inventory.py"
+    },
+    {
+      "name": "tracked individual reads",
+      "file": "worker/test_field_audit.py"
     },
     {
       "name": "tunable: a decision's option is refused",
@@ -15638,6 +16221,10 @@
       "file": "tools/test_job.py"
     },
     {
+      "name": "two-job batch prints the unnumbered placeholder summary line once",
+      "file": "tools/test_integrate.py"
+    },
+    {
       "name": "typed amendments keep the same logical profile, op and board",
       "file": "worker/test_branch_ids.py"
     },
@@ -15704,10 +16291,6 @@
     {
       "name": "under an inch (3/4\")",
       "file": "viewport/test_units.gd"
-    },
-    {
-      "name": "undo",
-      "file": "quick/vp3"
     },
     {
       "name": "undo after a units change leaves the units intact",
@@ -15804,6 +16387,10 @@
     {
       "name": "undo numeric re-pull restores dimension",
       "file": "worker/test_properties.py"
+    },
+    {
+      "name": "undo of original Make Unique restores the holder and family source",
+      "file": "worker/test_arrays.py"
     },
     {
       "name": "undo past the session start rebuilds from the journal",
@@ -15912,10 +16499,6 @@
     {
       "name": "unique member retains array but leaves family",
       "file": "worker/test_combos.py"
-    },
-    {
-      "name": "units",
-      "file": "quick/vp3"
     },
     {
       "name": "units default cm:0.1 accepted",
@@ -16158,6 +16741,10 @@
       "file": "viewport/test_tool_context.gd"
     },
     {
+      "name": "viewport mutation discovery excludes top-level tests, tool tests and the test harness",
+      "file": "tools/test_mutate.py"
+    },
+    {
       "name": "wait marks the job waiting on William",
       "file": "tools/test_job.py"
     },
@@ -16290,12 +16877,24 @@
       "file": "tools/test_integrate.py"
     },
     {
+      "name": "with no file, the launcher keeps the built-in model",
+      "file": "tools/test_hopper_settings.py"
+    },
+    {
+      "name": "with no readings, quota says unknown and that jobs are still given",
+      "file": "tools/test_job.py"
+    },
+    {
       "name": "with nothing on its way, an outside save is reloaded at once",
       "file": "viewport/test_document.gd"
     },
     {
       "name": "with nothing unsaved it says so, and gives the file's revision",
       "file": "worker/test_outside_save.py"
+    },
+    {
+      "name": "with the recorded watcher dead, a starting hopper launches a new one",
+      "file": "tools/test_job.py"
     },
     {
       "name": "with_format keeps compatible rounding and resets incompatible",
@@ -16322,14 +16921,6 @@
       "file": "worker/test_native.py"
     },
     {
-      "name": "wood",
-      "file": "quick/vp2"
-    },
-    {
-      "name": "worker",
-      "file": "quick/vp3"
-    },
-    {
       "name": "worker crash after set_units reply but before autosave lands still resends on reconnect",
       "file": "viewport/test_units.gd"
     },
@@ -16347,6 +16938,14 @@
     },
     {
       "name": "worktree missing main base -> full",
+      "file": "tools/test_test_scope.py"
+    },
+    {
+      "name": "worktree tools/gate.sh widens -> full",
+      "file": "tools/test_test_scope.py"
+    },
+    {
+      "name": "worktree tools/quicktest.sh widens -> full",
       "file": "tools/test_test_scope.py"
     },
     {
@@ -16484,6 +17083,14 @@
     {
       "name": "wrong units rejected",
       "file": "worker/test_properties.py"
+    },
+    {
+      "name": "zero-kill and zero-unique files are listed",
+      "file": "tools/test_kill_matrix.py"
+    },
+    {
+      "name": "zero-kill tests retain their measurement in a separate branch",
+      "file": "tools/test_kill_matrix.py"
     }
   ]
 }
