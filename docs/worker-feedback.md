@@ -67,3 +67,7 @@
 ### 2026-11-28 15:23 — H221 (claude, 3206fe1f-c63c-4e1e-9a1f-c543dbb01d35, first submit)
 - **How was working on this job in our code base?** The brief was clear and complete; naming what can fail was the most useful part. The one snag: the first gate run failed two test_log checks only because main and comitatus had gained P84 since the branch was cut.
 - **Any improvements you can think of?** Have the gate (or test_log) say 'merge main' when the log check fails only because comitatus has rulings newer than the branch's index.
+
+### 2026-11-28 18:01 — H224 (gemini, a0f9cdea-ee17-475c-9c5a-22a48fe780e3, first submit)
+- **How was working on this job in our code base?** The H224 brief was clear and well-structured; one small note is that --demo lives on tools/hopper_workshop.py rather than tools/SHOW_THE_HOPPER.py, though the workshop checks and pty preview were easy to verify.
+- **Any improvements you can think of?** Supporting --demo in tools/SHOW_THE_HOPPER.py (or forwarding it to hopper_workshop) would make python3 tools/SHOW_THE_HOPPER.py --demo --watch work directly as written in the brief.
