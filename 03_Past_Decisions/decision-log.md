@@ -414,6 +414,10 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T177 | Path link arrays: let Napkin lay copies of a board along a drawn path, as a FreeCAD Dra... | Open |
 | T178 | Component history: a read-only list of the selected object's edits with a preview of ea... | Open |
 | T179 | Human names in the FreeCAD file: William goes through the objects and properties Napkin... | Open |
+| T180 | Array properties: offset, span and number for a selected array, each calculated from th... | Open |
+| T181 | Seeing what you've selected: editable main values of the 2D shapes and pulls (also with... | Open |
+| T182 | Blue means too many things: selection, a new rectangle, and the original in an array | Open |
+| T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Open |
 
 ## Tunables
 
