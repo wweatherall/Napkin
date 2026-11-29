@@ -1,5 +1,6 @@
 extends "res://tools/tool.gd"
-## Move (M), SketchUp style: grab a point on a board (or a hole's wall: the hole), move, click or type a distance.
+## Move (M) picks up the selection or lets you grab a point on a board (or a hole's wall: the hole).
+## Move the cursor, then click or type a distance.
 ## Ctrl/Option toggles copy, Shift toggles mirror (the board flips across the plane halfway to the cursor).
 ## Arrows cycle axis lock -> plane lock -> free. After a copy: 5x, x5, *5 or 5* for an array, /5 to spread copies.
 ##
@@ -13,6 +14,7 @@ var state := {}
 var copy := false
 var mirror := false
 var _shift_tap := false
+var _pickup_pending := false
 var last_oid := ""      # the move/copy you can still adjust by typing
 var memo := {}          # move op id -> {"tris": geometry before the move, "ref": pick-up point}
 
@@ -23,10 +25,22 @@ func reset() -> void:
 	copy = false
 	mirror = false
 	_shift_tap = false
+	_pickup_pending = false
 
 
 func hint() -> String:
 	return "Move: grab a point on a board, click or type a distance. Ctrl/Option = copy, Shift = mirror, arrows lock axis. After a copy: 5x or /5"
+
+
+func toolbar_hint() -> String:
+	return "Option = %s (×N or /N)    Shift = %s" % ["[Copy]" if copy else "copy", "[Mirror]" if mirror else "mirror"]
+
+
+func shortcut_started(screen: Vector2, over_view: bool) -> void:
+	if ctx.selection.ids().is_empty(): return
+	last_oid = ""
+	_pickup_pending = true
+	if over_view: _pick_up_selection(screen)
 
 
 func busy() -> bool:
@@ -34,7 +48,7 @@ func busy() -> bool:
 
 
 func in_gesture() -> bool:
-	return state.get("active", false)        # (after a move, typing amends it; that isn't a gesture)
+	return _pickup_pending or state.get("active", false)
 
 
 func accepts(ch: String) -> bool:
@@ -42,12 +56,24 @@ func accepts(ch: String) -> bool:
 
 
 func mouse_moved(screen: Vector2) -> void:
+	if _pickup_pending:
+		_pick_up_selection(screen)
+		return
 	press_moved(screen)
 	_move_move(screen)
 
 
 func click(screen: Vector2) -> void:
+	if _pickup_pending:
+		_pick_up_selection(screen)
+		return
 	_move_click(screen)
+
+
+func double_click(screen: Vector2) -> void:
+	# The first drop can be reported as a double-click with the preceding Select click.
+	if state.get("active", false) and state.get("from_shortcut", false):
+		click(screen)
 
 
 func release(screen: Vector2) -> void:
@@ -79,7 +105,7 @@ func _moving_drawings() -> bool:
 
 func _refresh_mode() -> void:
 	var cursor := ctx.pick.cursor()
-	if in_gesture(): _move_move(cursor)
+	if state.get("active", false): _move_move(cursor)
 	ctx.ui.refresh_measurements()
 	ctx.ui.refresh_tip(cursor)
 
@@ -314,59 +340,115 @@ func _end_commit() -> void:
 	ctx.document.sync()
 
 
+func _pick_up_selection(screen: Vector2) -> void:
+	var anchor := {}
+	var nearest := INF
+	for id in ctx.selection.ids():
+		var drawing := ctx.model.drawing(id)
+		for point in _pickup_points(id, drawing):
+			var p := ctx.pick.project(point)
+			if p.behind: continue
+			var distance := screen.distance_squared_to(p.screen)
+			if distance >= nearest: continue
+			nearest = distance
+			anchor = {"body": id, "point": point, "screen": p.screen, "normal": drawing.get("normal", Vector3.ZERO)}
+	if anchor.is_empty(): return
+	if anchor.normal == Vector3.ZERO:
+		anchor.normal = _pickup_normal(ctx.model.triangles(anchor.body), anchor.point, anchor.screen)
+	_pickup_pending = false
+	_begin_move(anchor)
+	state["from_shortcut"] = true
+	_move_move(screen)
+	ctx.ui.refresh_tip(screen)
+
+
+func _pickup_points(id: String, drawing: Dictionary) -> PackedVector3Array:
+	if drawing.is_empty():
+		return Geo.feature_edges(ctx.model.triangles(id))
+	var segments: PackedVector3Array = drawing.segments
+	if not segments.is_empty():
+		return PackedVector3Array([segments[0], segments[-1]])
+	var profile := ctx.model.profile(id)
+	var corners: PackedVector3Array = profile.pts
+	if profile.get("kind") == "circle":
+		# The profile's points include opposite ends of a diameter, including after a move.
+		return PackedVector3Array([(corners[0] + corners[floori(corners.size() * 0.5)]) * 0.5])
+	return corners
+
+
+func _pickup_normal(tris: PackedVector3Array, corner: Vector3, screen: Vector2) -> Vector3:
+	# Mirror uses the grab face. Use the incident face most directly facing the camera.
+	var ray: Vector3 = ctx.pick.ray(screen).direction
+	var best := Vector3(0, 0, 1)
+	var facing := -1.0
+	for i in range(0, tris.size(), 3):
+		var a := tris[i]; var b := tris[i + 1]; var c := tris[i + 2]
+		if corner != a and corner != b and corner != c: continue
+		var normal := (b - a).cross(c - a).normalized()
+		var dot := -normal.dot(ray)
+		if absf(dot) <= facing: continue
+		best = normal if dot >= 0.0 else -normal
+		facing = absf(dot)
+	return best
+
+
 func _move_click(screen: Vector2) -> void:
 	if not state.get("active", false):
 		var hit := ctx.pick.hit(screen)
 		var drawing_hit := ctx.pick.drawing_hit(screen, hit)
 		var p := ctx.pick.snap(hit, screen) if drawing_hit.is_empty() else drawing_hit
 		if not p.get("hit", false) or p["body"] == "": return
-		var drawing := ctx.model.drawing(p["body"])
-		if drawing.is_empty() and not ctx.model.has_body(p["body"]): return
-		last_oid = ""
-		var tris: PackedVector3Array = ctx.model.triangles(p["body"])
-		var unit := ctx.selection.unit_of(p["body"])
-		var selected := ctx.selection.ids()
-		if selected.has(p["body"]) and selected.size() > 1:
-			unit = {"id": p["body"], "kind": "selection", "bodies": selected}
-		elif unit.kind == "component":
-			unit.kind = "selection"                # a loose linked component moves through the group path (I82)
-		var segments := PackedVector3Array()
-		var drawing_ids: Array = unit.bodies.filter(func(id): return not ctx.model.drawing(id).is_empty())
-		var cut := ctx.model.cut_at(p["body"], p["point"]) if unit["kind"] == "board" and not selected.has(p["body"]) else {}
-		var cut_ref := {}
-		if unit["kind"] != "board":
-			tris = ctx.model.unit_triangles(unit)
-		for id in drawing_ids:
-			var profile := ctx.model.drawing(id)
-			tris.append_array(profile.tris)
-			segments.append_array(profile.segments)
-		if not drawing_ids.is_empty():
-			copy = false
-			mirror = false
-		if not cut.is_empty():                       # clicked a hole: move / copy the hole, not the board
-			cut_ref = {"body": p["body"], "op": cut["op"], "kind": cut["kind"]}
-			tris = ctx.model.cut_triangles(p["body"], cut["op"])
-		var lo := Vector3(INF, INF, INF); var hi := -lo
-		for q in tris + segments: lo = lo.min(q); hi = hi.max(q)
-		var n: Vector3 = p["normal"]
-		var fax := 0
-		for i in 3:
-			if absf(n[i]) > absf(n[fax]): fax = i
-		state = {"active": true, "body": p["body"], "tris": tris, "ref": p["point"],
-					  "vec": Vector3.ZERO, "lock": -1, "lock_mode": "free", "inferred": -1, "kind": "",
-					  "count": 1, "divide": false, "lo": lo, "hi": hi,
-					  "face_ax": fax, "face_c": snappedf(p["point"][fax], 0.01), "face_sign": signf(n[fax]),
-					  "cut": cut_ref, "unit": unit, "drawing_ids": drawing_ids, "segments": segments}
+		if ctx.model.drawing(p["body"]).is_empty() and not ctx.model.has_body(p["body"]): return
+		_begin_move(p)
 		press_started(screen)
 	else:
+		if state.get("from_shortcut", false): _move_move(screen)
 		_finish()
+
+
+func _begin_move(p: Dictionary) -> void:
+	last_oid = ""
+	var tris := ctx.model.triangles(p["body"])
+	var unit := ctx.selection.unit_of(p["body"])
+	var selected := ctx.selection.ids()
+	if selected.has(p["body"]) and selected.size() > 1:
+		unit = {"id": p["body"], "kind": "selection", "bodies": selected}
+	elif unit.kind == "component":
+		unit.kind = "selection"                # a loose linked component moves through the group path (I82)
+	var segments := PackedVector3Array()
+	var drawing_ids: Array = unit.bodies.filter(func(id): return not ctx.model.drawing(id).is_empty())
+	var cut := ctx.model.cut_at(p["body"], p["point"]) if unit["kind"] == "board" and not selected.has(p["body"]) else {}
+	var cut_ref := {}
+	if unit["kind"] != "board":
+		tris = ctx.model.unit_triangles(unit)
+	for id in drawing_ids:
+		var profile := ctx.model.drawing(id)
+		tris.append_array(profile.tris)
+		segments.append_array(profile.segments)
+	if not drawing_ids.is_empty():
+		copy = false
+		mirror = false
+	if not cut.is_empty():                       # clicked a hole: move / copy the hole, not the board
+		cut_ref = {"body": p["body"], "op": cut["op"], "kind": cut["kind"]}
+		tris = ctx.model.cut_triangles(p["body"], cut["op"])
+	var lo := Vector3(INF, INF, INF); var hi := -lo
+	for q in tris + segments: lo = lo.min(q); hi = hi.max(q)
+	var n: Vector3 = p["normal"]
+	var fax := 0
+	for i in 3:
+		if absf(n[i]) > absf(n[fax]): fax = i
+	state = {"active": true, "body": p["body"], "tris": tris, "ref": p["point"],
+				  "vec": Vector3.ZERO, "lock": -1, "lock_mode": "free", "inferred": -1, "kind": "",
+				  "count": 1, "divide": false, "lo": lo, "hi": hi,
+				  "face_ax": fax, "face_c": snappedf(p["point"][fax], 0.01), "face_sign": signf(n[fax]),
+				  "cut": cut_ref, "unit": unit, "drawing_ids": drawing_ids, "segments": segments}
 
 
 func _finish() -> void:
 	"""The second click, or the release of a drag: the move (or mirror) is made."""
 	if mirror and state.get("cut", {}).is_empty():
 		if state.get("mir_face", "") != "": commit_mirror(state["mir_p"], state["mir_n"])
-		else: commit_mirror_move(state["mir_ax"], state["mir_c"])
+		elif state.has("mir_ax"): commit_mirror_move(state["mir_ax"], state["mir_c"])
 	else:
 		if not pointer_distance_ok(state["vec"].length(), state.get("point_snap", false)): return
 		commit_move(state["vec"], state.get("count", 1), state.get("divide", false))

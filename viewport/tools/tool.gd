@@ -44,6 +44,16 @@ func hint() -> String:
 	return ""
 
 
+## A tool chosen by its keyboard shortcut may start a gesture at the cursor.
+func shortcut_started(_screen: Vector2, _over_view: bool) -> void:
+	pass
+
+
+## A short modifier hint shown beneath this tool's button while active.
+func toolbar_hint() -> String:
+	return ""
+
+
 func mouse_moved(_screen: Vector2) -> void:
 	pass
 

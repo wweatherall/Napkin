@@ -74,9 +74,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H231 | either | In progress (codex since 10:51) | Move: pick up the selection on M, and show the copy and mirror keys under the button | [H231](docs/handoff/H231-move-pickup.md) |  |
-| H232 | either | Queued | A drawing on a board face stays attached through a move along that face | [H232](docs/handoff/H232-drawing-stays.md) | H231 |
-| H233 | either | **Ready** | Push/Pull only on closed shapes, and it says why when a loop is broken | [H233](docs/handoff/H233-closed-profiles.md) |  |
+| H232 | either | **Ready** | A drawing on a board face stays attached through a move along that face | [H232](docs/handoff/H232-drawing-stays.md) |  |
+| H233 | either | In progress (codex since 11:07) | Push/Pull only on closed shapes, and it says why when a loop is broken | [H233](docs/handoff/H233-closed-profiles.md) |  |
 
 <!-- end of job table -->
 

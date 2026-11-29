@@ -13,6 +13,10 @@ var dark := false
 var accent := Color(0.0, 0.48, 1.0)
 var tool_buttons := {}
 var _toggle_buttons := {}
+var _bar: PanelContainer
+var _status: PanelContainer
+var _toolbar_note: PanelContainer
+var _toolbar_note_text: Label
 
 
 func _init(main) -> void:
@@ -104,6 +108,48 @@ func _segments(items: Array, toggles: bool) -> PanelContainer:
 	return track
 
 
+func is_over_view(screen: Vector2) -> bool:
+	return m.get_viewport().get_visible_rect().has_point(screen) \
+		and not _bar.get_global_rect().has_point(screen) and not _status.get_global_rect().has_point(screen) \
+		and (not m.properties_panel.visible or not m.properties_panel.get_global_rect().has_point(screen))
+
+
+func update_toolbar_hint(text: String) -> void:
+	if text == "":
+		_toolbar_note.hide()
+		return
+	if _toolbar_note_text.text != text:
+		_toolbar_note_text.text = text
+		_toolbar_note.reset_size()
+	if not _toolbar_note.visible:
+		_toolbar_note.show()
+		_place_toolbar_hint()
+
+
+func _place_toolbar_hint() -> void:
+	if not _toolbar_note.visible: return
+	var button: Button = tool_buttons[m.tool]
+	var x := button.get_global_rect().get_center().x - _toolbar_note.size.x * 0.5
+	_toolbar_note.global_position = Vector2(x, _bar.get_global_rect().end.y + 3)
+
+
+func _make_toolbar_hint(root: Control, bar_color: Color) -> void:
+	# The note sits beneath the active button without participating in the toolbar layout.
+	_toolbar_note = PanelContainer.new()
+	_toolbar_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toolbar_note.add_theme_stylebox_override("panel", box(bar_color, 5, Color(0, 0, 0, 0), 0, Vector2(7, 2)))
+	_toolbar_note_text = Label.new()
+	_toolbar_note_text.theme_type_variation = "Quiet"
+	_toolbar_note_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toolbar_note.add_child(_toolbar_note_text)
+	root.add_child(_toolbar_note)
+	_toolbar_note.hide()
+	for button in tool_buttons.values():
+		button.item_rect_changed.connect(_place_toolbar_hint)
+	_bar.item_rect_changed.connect(_place_toolbar_hint)
+	_toolbar_note.resized.connect(_place_toolbar_hint)
+
+
 func make_ui() -> void:
 	dark = DisplayServer.is_dark_mode_supported() and DisplayServer.is_dark_mode()
 	for a in OS.get_cmdline_user_args():
@@ -119,18 +165,18 @@ func make_ui() -> void:
 	root.theme = _make_theme()
 	layer.add_child(root)
 	# toolbar
-	var bar := PanelContainer.new()
-	bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_bar = PanelContainer.new()
+	_bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	var bar_style := box(c(Color(0.93, 0.93, 0.94), Color(0.17, 0.17, 0.18)), 0, Color(0, 0, 0, 0), 0, Vector2(10, 7))
 	bar_style.border_width_bottom = 1; bar_style.border_color = c(Color(0.8, 0.8, 0.82), Color(0.07, 0.07, 0.08))
-	bar.add_theme_stylebox_override("panel", bar_style)
-	root.add_child(bar)
+	_bar.add_theme_stylebox_override("panel", bar_style)
+	root.add_child(_bar)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	var toolbar_theme := Theme.new()
 	toolbar_theme.set_font_size("font_size", "Button", 12)
 	row.theme = toolbar_theme
-	bar.add_child(row)
+	_bar.add_child(row)
 	var registry := preload("res://tool_registry.gd")
 	row.add_child(_segments(m.tool_list.map(func(t): return [registry.menu_label(t), t["id"], t["tip"]]), false))
 	var command := func(label: String, tag: String, key: String, tip := "") -> Array:
@@ -152,6 +198,7 @@ func make_ui() -> void:
 		m.properties_panel.visible = not m.properties_panel.visible
 		if m.properties_panel.visible: m._request_properties())
 	row.add_child(properties_button)
+	_make_toolbar_hint(root, bar_style.bg_color)
 	m.properties_panel = load("res://property_panel.gd").new()
 	root.add_child(m.properties_panel)
 	m.properties_panel.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
@@ -172,16 +219,16 @@ func make_ui() -> void:
 			fit_outline.mesh = outline.mesh
 			outline.free())
 	# status bar with the measurements field
-	var status := PanelContainer.new()
-	status.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	status.grow_vertical = Control.GROW_DIRECTION_BEGIN          # grow up from the bottom edge
+	_status = PanelContainer.new()
+	_status.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_status.grow_vertical = Control.GROW_DIRECTION_BEGIN          # grow up from the bottom edge
 	var st_style := box(c(Color(0.95, 0.95, 0.96), Color(0.15, 0.15, 0.16)), 0, Color(0, 0, 0, 0), 0, Vector2(12, 4))
 	st_style.border_width_top = 1; st_style.border_color = c(Color(0.82, 0.82, 0.84), Color(0.07, 0.07, 0.08))
-	status.add_theme_stylebox_override("panel", st_style)
-	root.add_child(status)
+	_status.add_theme_stylebox_override("panel", st_style)
+	root.add_child(_status)
 	var srow := HBoxContainer.new()
 	srow.add_theme_constant_override("separation", 14)
-	status.add_child(srow)
+	_status.add_child(srow)
 	m.ui_hint = Label.new(); m.ui_hint.theme_type_variation = "Quiet"; m.ui_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	m.ui_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; m.ui_hint.clip_text = true
 	m.ui_sync = Label.new(); m.ui_sync.theme_type_variation = "Quiet"; m.ui_sync.size_flags_horizontal = Control.SIZE_EXPAND_FILL

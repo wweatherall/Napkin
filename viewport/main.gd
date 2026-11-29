@@ -522,16 +522,21 @@ func snap(p: Dictionary, screen: Vector2) -> Dictionary:
 	return infer.snap(p, screen)
 
 
-func set_tool(t: String) -> void:
+func set_tool(t: String, from_shortcut := false) -> void:
 	length_pending = {}
 	tool = t
 	for k in tools: tools[k].reset()
 	vcb = ""
 	pres.clear_guides()
 	if ui_tip: ui_tip.visible = false
+	marker.visible = false
 	overlay.mesh = null; overlay_lines.mesh = null
 	ui_hint.text = tools[t].hint()
 	if ui.tool_buttons.has(t): ui.tool_buttons[t].set_pressed_no_signal(true)
+	if from_shortcut:
+		var screen := _cursor_pos()
+		tools[t].shortcut_started(screen, ui.is_over_view(screen))
+	ui.update_toolbar_hint(tools[t].toolbar_hint())
 	_update_vcb()
 
 
@@ -554,6 +559,7 @@ static func _rect_pts(origin: Vector3, x: Vector3, y: Vector3, du: float, dv: fl
 
 func _update_tip(screen: Vector2) -> void:
 	if ui_tip == null: return
+	ui.update_toolbar_hint(tools[tool].toolbar_hint())
 	var txt: String = tools[tool].tip()
 	var n := sel.siblings_of(hover_body).size()
 	if n > 0:

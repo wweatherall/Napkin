@@ -76,7 +76,7 @@ One-line index per module (`tools/architecture_map.py`). Per-file details, warni
 - `viewport/tools/arc_tool.gd` — I60: both gestures save the start, halfway point and end of one circular arc
 - `viewport/tools/circle_tool.gd` — Circle (C): centre, then radius; the same click/drag gesture as Rectangle (I43)
 - `viewport/tools/line_tool.gd` — I58: click-click chain or a single press-drag-release segment
-- `viewport/tools/move_tool.gd` — Move (M), SketchUp style: grab a point on a board (or a hole's wall: the hole), move, click or type a distance
+- `viewport/tools/move_tool.gd` — Move (M) picks up the selection or lets you grab a point on a board (or a hole's wall: the hole)
 - `viewport/tools/paint_tool.gd` — Paint: click a board to give it the wood picked in the Wood menu (T15)
 - `viewport/tools/polygon_tool.gd` — Polygon (T84, I64): centre, then circumradius; Circle's click/drag gesture (I43)
 - `viewport/tools/push_tool.gd` — Push/Pull (P): click a face, rectangle or circle, move, then click or type a distance + Return (minus = cut)
