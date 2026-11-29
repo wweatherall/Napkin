@@ -2438,5 +2438,130 @@ check("take: a Claude worker launched for a For: Codex job can take it (P78)", r
 r, _ = job.takeable("", {"jobs": {}}, "claude", _rjobs, ["H902"], {}, pace="all at once")
 check("take: without that launch, Claude can't take a For: Codex job", r is None, r)
 
+# H223 (P84): send a job to a chosen agent and model, past routes and quota floor
+with tempfile.TemporaryDirectory() as sdir:
+    sroot = os.path.join(sdir, "repo")
+    subprocess.run(["git", "init", "-q", "-b", "main", sroot], check=True)
+    subprocess.run(["git", "-C", sroot, "config", "user.email", "t@t"], check=True)
+    subprocess.run(["git", "-C", sroot, "config", "user.name", "t"], check=True)
+    os.makedirs(os.path.join(sroot, "docs", "handoff"), exist_ok=True)
+    open(os.path.join(sroot, "BOARD.md"), "w").write(
+        "Order: H1, H2, H3\nPace: all at once\n"
+    )
+    open(os.path.join(sroot, "docs", "handoff", "H1-codex.md"), "w").write(
+        entry("H1", "Codex", "open", "tools/a.py.", "T1: complex")
+    )
+    open(os.path.join(sroot, "docs", "handoff", "H2-either.md"), "w").write(
+        entry("H2", "either", "open", "tools/b.py.", "T2: simple")
+    )
+    open(os.path.join(sroot, "docs", "handoff", "H3-queued.md"), "w").write(
+        entry("H3", "either", "queued (after H1)", "tools/c.py.", "T3: queued")
+    )
+    subprocess.run(["git", "-C", sroot, "add", "."], check=True)
+    subprocess.run(["git", "-C", sroot, "commit", "-q", "-m", "init"], check=True)
+
+    json.dump({"holder": "int-s"}, open(_integrator.lock_path(sroot), "w"))
+    with patch.object(job, "_quota_left", lambda a, now, r=None: {f"{a}-5h": 0.05, f"{a}-weekly": 0.04} if a == "gemini" else {}):
+        out_s = []
+        check("send_job refuses a stranger's session",
+              job.send_job(sroot, "H1", "gemini", "stranger", out=out_s.append) == 1
+              and "refused:" in out_s[-1], out_s)
+        out_s.clear()
+        check("send_job refuses an unknown agent",
+              job.send_job(sroot, "H1", "bogus", "int-s", out=out_s.append) == 1
+              and "unknown agent" in out_s[-1], out_s)
+        out_s.clear()
+        check("send_job refuses a missing job",
+              job.send_job(sroot, "H999", "gemini", "int-s", out=out_s.append) == 1
+              and "not an open or queued" in out_s[-1], out_s)
+        out_s.clear()
+        check("send_job accepts lock holder, records override, prints quota left",
+              job.send_job(sroot, "H1", "gemini:gemini-4-neon-medium", "int-s", out=out_s.append) == 0
+              and any("override set: H1 -> gemini:gemini-4-neon-medium" in l for l in out_s)
+              and any("Gemini: 5-hour 5% left, weekly 4% left" in l for l in out_s), out_s)
+        st_s = job.read_state(job.state_path(sroot))
+        check("override is recorded in queue state",
+              st_s.get("overrides", {}).get("H1") == {"agent": "gemini", "model": "gemini-4-neon-medium"}, st_s)
+        st_out = []
+        job.status(sroot, out=st_out.append)
+        check("status shows the pending override",
+              any("override: H1 -> gemini:gemini-4-neon-medium" in l for l in st_out), st_out)
+
+        launched_s = []
+        act, _, _, _ = job.hopper_step(
+            sroot, launcher=lambda a, m=None: (launched_s.append((a, m)) or 0), out=lambda *_: None
+        )
+        check("hopper launches overridden agent and model even though Gemini is at its floor and H1 is For: Codex",
+              act == "launched" and launched_s == [("gemini", "gemini-4-neon-medium")], (act, launched_s))
+        st_s = job.read_state(job.state_path(sroot))
+        check("override is used up after launch", "H1" not in st_s.get("overrides", {}), st_s)
+
+        # Job already launched is refused
+        out_s.clear()
+        check("send_job refuses a job already launched",
+              job.send_job(sroot, "H1", "claude", "int-s", out=out_s.append) == 1
+              and "already launched" in out_s[-1], out_s)
+
+        # Simulate worker taking H1 (moves from launched to jobs[H1] in progress)
+        with job.locked(job.state_path(sroot)) as st_mut:
+            st_mut.get("launched", {}).pop("H1", None)
+            st_mut["jobs"]["H1"] = {"state": "in progress", "agent": "gemini"}
+
+        # Job in progress is refused
+        out_s.clear()
+        check("send_job refuses a job already in progress",
+              job.send_job(sroot, "H1", "claude", "int-s", out=out_s.append) == 1
+              and "already in progress" in out_s[-1], out_s)
+
+        # Mark H1 as done so the hopper is free to launch H2 (H3 stays queued until H1 is merged)
+        with job.locked(job.state_path(sroot)) as st_mut:
+            st_mut["jobs"]["H1"] = {"state": "done", "agent": "gemini"}
+
+        # Next job (H2, For: either) follows the routes again: Gemini is at floor, so Codex gets H2
+        launched_s.clear()
+        act2, _, _, _ = job.hopper_step(
+            sroot, launcher=lambda a, m=None: (launched_s.append((a, m)) or 0), out=lambda *_: None
+        )
+        check("next job follows routes again (Gemini at floor -> Codex)",
+              act2 == "launched" and launched_s == [("codex", None)], (act2, launched_s))
+
+        # Mark H2 as done too so hopper isn't waiting on H2's pending launch
+        with job.locked(job.state_path(sroot)) as st_mut:
+            st_mut.get("launched", {}).pop("H2", None)
+            st_mut["jobs"]["H2"] = {"state": "done", "agent": "codex"}
+
+        # Queued job (H3, after H1) isn't takeable yet: says why and keeps the override
+        out_s.clear()
+        check("send_job on queued job says what it waits for",
+              job.send_job(sroot, "H3", "gemini", "int-s", out=out_s.append) == 0
+              and any("H3 waits: queued after H1" in l for l in out_s), out_s)
+        st_s = job.read_state(job.state_path(sroot))
+        check("queued job keeps its override (no model -> uses settings)",
+              st_s.get("overrides", {}).get("H3") == {"agent": "gemini"}, st_s)
+        launched_s.clear()
+        act3, _, _, _ = job.hopper_step(
+            sroot, launcher=lambda a, m=None: (launched_s.append((a, m)) or 0), out=lambda *_: None
+        )
+        check("queued overridden job does not launch early",
+              act3 == "exit" and launched_s == [] and "H3" in job.read_state(job.state_path(sroot)).get("overrides", {}),
+              (act3, launched_s))
+
+        # Cancel removes the override
+        out_s.clear()
+        check("send_job --cancel removes the pending override",
+              job.send_job(sroot, "H3", None, "int-s", cancel=True, out=out_s.append) == 0
+              and any("cancelled override for H3" in l for l in out_s)
+              and "H3" not in job.read_state(job.state_path(sroot)).get("overrides", {}), out_s)
+
+        # Live watcher is also authorized
+        job.watcher_path(sroot)
+        json.dump({"session": "watcher-live", "pid": os.getpid()}, open(job.watcher_path(sroot), "w"))
+        out_s.clear()
+        check("send_job accepts the live recorded watcher",
+              job.send_job(sroot, "H3", "claude:opus", "watcher-live", out=out_s.append,
+                           finder=lambda s: os.getpid() if s == "watcher-live" else None) == 0
+              and job.read_state(job.state_path(sroot)).get("overrides", {}).get("H3") == {"agent": "claude", "model": "opus"},
+              out_s)
+
 print(f"JOB TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 sys.exit(0 if all(RESULTS) else 1)

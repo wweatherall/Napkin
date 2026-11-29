@@ -57,6 +57,8 @@ Integrator:
   python3 tools/job.py hopper-stop <session> ["<reason>"]
                                 stop the running hopper: the lock holder or the live watcher only; the reason is kept
                                 and `status` shows it until a hopper starts again
+  python3 tools/job.py send <id> <agent>[:<model>] <session> | <id> --cancel <session>
+                                override the next hopper launch for one job past routes, For: and quota floor (P84)
   python3 tools/job.py quota    each agent's 5-hour and weekly quota left, and whether the hopper gives it jobs (P83)
 tools/integrate.py marks a merged job merged and deletes its worktree and branch.
 
@@ -1571,6 +1573,9 @@ def status(cwd, out=print, now=None, readonly=False):
             out(f"{label}; {j.get('branch')}; last sign of life {hhmm(act)}{extra}{resume}")
         if not live:
             out("no job in progress")
+        for jid, ov in sorted(st.get("overrides", {}).items()):
+            target = ov["agent"] + (f":{ov['model']}" if ov.get("model") else "")
+            out(f"override: {jid} -> {target}")
         for agent in AGENTS:
             job, why = takeable(root, st, agent, jobs, order, pace=pace)
             out(f"next for {agent.capitalize()}: " + (f"{job['id']} ({job['item']})" if job else "nothing Ready")
@@ -1872,16 +1877,23 @@ def ensure_watcher(root, launcher, out=print, now=None, finder=None):
     return True
 
 
+def _authorized_controller(root, session, action, out=print, finder=None):
+    """True if session holds the integrator lock (P16, P19) or is the live recorded watcher (P81)."""
+    import integrator
+    lock = integrator.read(integrator.lock_path(root)) or {}
+    if session and (lock.get("holder") == session
+                    or (live_watcher(root, finder=finder) or {}).get("session") == session):
+        return True
+    out(f"refused: only the integrator holding the lock or the running hopper watcher can {action} "
+        f"(holder: {lock.get('holder') or 'nobody'})")
+    return False
+
+
 def hopper_stop(cwd, session, reason=None, out=print, now=None, finder=None):
     """Ask the running hopper to stop. Only the integrator holding the lock (P16, P19) or the live watcher (P81) may.
     The reason is kept in the queue state, so `status` shows it until a hopper starts again."""
-    import integrator
     root = main_root(cwd)
-    lock = integrator.read(integrator.lock_path(root)) or {}
-    if not session or (lock.get("holder") != session
-                       and (live_watcher(root, finder=finder) or {}).get("session") != session):
-        out(f"refused: only the integrator holding the lock or the running hopper watcher can stop the hopper "
-            f"(holder: {lock.get('holder') or 'nobody'})")
+    if not _authorized_controller(root, session, "stop the hopper", out=out, finder=finder):
         return 1
     pid = _running_hopper_pid(root)
     if pid is None:
@@ -2050,28 +2062,109 @@ def _floor(agent, bucket):
     return _settings()["quota_floor_5h" if bucket.endswith("-5h") else "quota_floor_weekly"][agent]
 
 
+def _agent_quota_line(agent, now, low=None):
+    """Format one agent's 5-hour and weekly quota left and floor verdict (P83, P84)."""
+    low = quota_low(now) if low is None else low
+    resets = {}
+    left = _quota_left(agent, now, resets)
+    parts = []
+    for label, buckets in (("5-hour", (f"{agent}-5h",)), ("weekly", (f"{agent}-weekly", f"{agent}-7d"))):
+        key = next((b for b in buckets if b in left), None)
+        if key is None:
+            parts.append(f"{label} unknown")
+            continue
+        when = ""
+        if key in resets:
+            at = datetime.datetime.fromtimestamp(resets[key])
+            today = at.date() == datetime.datetime.fromtimestamp(now).date()
+            when = f" (resets {at:%H:%M})" if today else f" (resets {at:%a %d %b %H:%M})"
+        parts.append(f"{label} {left[key]:.0%} left{when}")
+    floors = f"floors: 5-hour {_floor(agent, f'{agent}-5h'):.0%}, weekly {_floor(agent, f'{agent}-weekly'):.0%}"
+    verdict = f"NO new jobs (at or under a floor; {floors})" if low[agent] else f"gets new jobs ({floors})"
+    return f"{agent.capitalize()}: {', '.join(parts)}; {verdict}"
+
+
 def quota(out=print, now=None):
     """One line per agent: its 5-hour and weekly quota left, when each resets, and whether the hopper gives it jobs."""
     now = now or time.time()
     low = quota_low(now)
     for agent in AGENTS:
-        resets = {}
-        left = _quota_left(agent, now, resets)
-        parts = []
-        for label, buckets in (("5-hour", (f"{agent}-5h",)), ("weekly", (f"{agent}-weekly", f"{agent}-7d"))):
-            key = next((b for b in buckets if b in left), None)
-            if key is None:
-                parts.append(f"{label} unknown")
-                continue
-            when = ""
-            if key in resets:
-                at = datetime.datetime.fromtimestamp(resets[key])
-                today = at.date() == datetime.datetime.fromtimestamp(now).date()
-                when = f" (resets {at:%H:%M})" if today else f" (resets {at:%a %d %b %H:%M})"
-            parts.append(f"{label} {left[key]:.0%} left{when}")
-        floors = f"floors: 5-hour {_floor(agent, f'{agent}-5h'):.0%}, weekly {_floor(agent, f'{agent}-weekly'):.0%}"
-        verdict = f"NO new jobs (at or under a floor; {floors})" if low[agent] else f"gets new jobs ({floors})"
-        out(f"{agent.capitalize()}: {', '.join(parts)}; {verdict}")
+        out(_agent_quota_line(agent, now, low=low))
+    return 0
+
+
+def _override_wait_reason(root, st, j, jobs, order, claims, pace, owner):
+    """Why an overridden job isn't takeable yet, or None if it's next to launch (P84)."""
+    resolved = resolve_dependencies(jobs, st)
+    rj = next((x for x in resolved if x["id"] == j["id"]), j)
+    if rj["kind"] == "queued":
+        return f"queued after {rj['waits']}" if rj.get("waits") else "queued"
+    if pace == "one at a time":
+        pacing = _pacing_jobs(st)
+        if pacing:
+            return f"pace is one at a time ({', '.join(pacing)} active)"
+    picked, why = takeable(root, st, owner, jobs, order, claims, pace=pace)
+    if picked and picked["id"] == j["id"]:
+        return None
+    own_why = [w for w in (why or []) if w.startswith(f"{j['id']}:")]
+    if own_why:
+        return own_why[0].split(": ", 1)[1]
+    if picked:
+        return f"behind {picked['id']} in Order"
+    return "waiting"
+
+
+def send_job(cwd, jid, target, session, cancel=False, out=print, now=None, finder=None):
+    """Record or cancel a one-launch agent[:model] override for a job, past routes, For: and quota floor (P84)."""
+    now = now or time.time()
+    root = main_root(cwd)
+    if not _authorized_controller(root, session, "send a job", out=out, finder=finder):
+        return 1
+    jid = (jid or "").upper()
+    if cancel:
+        with locked(state_path(root)) as st:
+            ov = st.get("overrides", {}).pop(jid, None)
+        if ov is None:
+            out(f"no override pending for {jid}")
+        else:
+            was = ov["agent"] + (f":{ov['model']}" if ov.get("model") else "")
+            out(f"cancelled override for {jid} (was {was})")
+        return 0
+    agent, _, model = (target or "").partition(":")
+    agent = agent.lower()
+    model = model.strip() or None
+    if agent not in AGENTS:
+        out(f"refused: unknown agent {agent!r} (use {', '.join(AGENTS)})")
+        return 1
+    jobs, order = main_view(root)
+    pace, _ = main_pace(root)
+    claims = branch_claims(root)
+    j = next((x for x in jobs if x["id"] == jid), None)
+    if j is None:
+        out(f"refused: {jid} is not an open or queued job")
+        return 1
+    if j["kind"] not in ("ready", "queued"):
+        out(f"refused: {jid} is {j['kind']}, not open or queued")
+        return 1
+    with locked(state_path(root)) as st:
+        s = st["jobs"].get(jid, {})
+        if s.get("state") in ACTIVE or s.get("state") == "merged":
+            out(f"refused: {jid} is already {s['state']}")
+            return 1
+        if jid in st.get("launched", {}):
+            out(f"refused: {jid} is already launched ({st['launched'][jid].get('agent')})")
+            return 1
+        ov = {"agent": agent}
+        if model is not None:
+            ov["model"] = model
+        st.setdefault("overrides", {})[jid] = ov
+        owner = agent if j["for"] == "either" else j["for"]
+        wait_reason = _override_wait_reason(root, st, j, jobs, order, claims, pace, owner)
+    eff_model = model or _settings()["models"][agent]
+    out(f"override set: {jid} -> {agent}:{eff_model}" + ("" if model else " (from settings)"))
+    out(_agent_quota_line(agent, now))
+    if wait_reason:
+        out(f"{jid} waits: {wait_reason}")
     return 0
 
 
@@ -2096,10 +2189,14 @@ def _next_hopper_candidate(root, st, jobs, order, claims, pace, low=None):
     for j in ordered(jobs, order):
         if st["jobs"].get(j["id"], {}).get("state") == "returned":
             continue
-        route = route_for(j["for"], low)
-        if route is None:
-            continue
-        agent, model = route
+        ov = st.get("overrides", {}).get(j["id"])
+        if ov:
+            agent, model = ov["agent"], ov.get("model")
+        else:
+            route = route_for(j["for"], low)
+            if route is None:
+                continue
+            agent, model = route
         owner = agent if j["for"] == "either" else j["for"]
         picked, _ = takeable(root, st, owner, jobs, order, claims, pace=pace)
         if picked and picked["id"] == j["id"]:
@@ -2213,6 +2310,7 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
                     return "dry", 0, None, None
                 st.setdefault("launched", {})[picked["id"]] = dict({"at": now, "agent": target_agent},
                                                                    **({"model": model} if model else {}))
+                st.get("overrides", {}).pop(picked["id"], None)
                 launch_target = (picked, target_agent, prev_resume, model)
             if launch_target is None:
                 if dry_run:
@@ -2541,6 +2639,13 @@ def main(argv):
         return hopper_wait(cwd)
     if cmd == "hopper-stop":
         return hopper_stop(cwd, argv[1] if len(argv) > 1 else "", " ".join(argv[2:]))
+    if cmd == "send":
+        if len(argv) == 4 and argv[2] == "--cancel":
+            return send_job(cwd, argv[1], None, argv[3], cancel=True)
+        if len(argv) == 4:
+            return send_job(cwd, argv[1], argv[2], argv[3])
+        print("usage: job.py send <id> <agent>[:<model>] <session> | <id> --cancel <session>")
+        return 2
     if cmd == "quota":
         return quota()
     if cmd == "relaunch" and len(argv) >= 3:

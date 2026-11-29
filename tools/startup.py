@@ -655,6 +655,7 @@ def watcher_brief(session, root):
         '  "what\'s running / who\'s waiting": python3 tools/CHECK_THE_JOB_BOARD.py',
         '  "what did the integrator do":   python3 tools/SHOW_THE_DIGEST.py   (never with --clear)',
         '  "how much usage is left":       python3 tools/job.py quota',
+        f'  "give H0NN to <agent>":         python3 tools/SEND_A_JOB.py H0NN <agent>[:<model>] {session}  (--cancel {session})',
         f'  "stop the hopper":              python3 tools/STOP_THE_HOPPER.py {session} "William asked"',
         '  "start the hopper":             first python3 tools/CHECK_THE_JOB_BOARD.py. If it says "hopper stopped by',
         "    ...\" with a reason, tell William who stopped it and why, and start it only if he then says so again.",

@@ -27,7 +27,6 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
 - [H212 — Components and arrays the SketchUp way: one click takes the group, inside every copy is linked, the original is marked (I82)](handoff/H212-components-the-sketchup-way.md) — status: open; for: codex
 - [H222 — Tools that say only what's needed: job.py's help from its commands, quiet numbering, feedback counted by the hopper (P82)](handoff/H222-help-noise-feedback.md) — status: queued (after H223); for: either
-- [H223 — Send a job to a chosen agent and model, past the routes and the quota floor (P84)](handoff/H223-send-a-job.md) — status: open; for: either
 - [H224 — The hopper's animated picture: a colour for each agent, and the integrator and hopper watcher animated](handoff/H224-hopper-colours.md) — status: open; for: either
 
 <!-- end of open list -->
@@ -36,6 +35,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 Full entries in [handoff-archive.md](handoff-archive.md).
 
+- H223 — Send a job to a chosen agent and model, past the routes and the quota floor (P84). Resolved: merged into main by the integrator, 2026-11-28.
 - H219 — Mutation testing for the viewport's GDScript (T171 step 3). Resolved: merged into main by the integrator, 2026-11-28.
 - H221 — The hopper watcher: a Haiku session William can ask "show me the hopper" and "how much usage is left" (P81). Resolved: merged into main by the integrator, 2026-11-28.
 - H213 — The hopper workshop: William's animated, width-aware hopper picture (made with ChatGPT) brought into Napkin. Resolved: merged into main by the integrator, 2026-11-28.
@@ -45,9 +45,8 @@ Full entries in [handoff-archive.md](handoff-archive.md).
 - H216 — Reading cost per job: what each agent read before and while doing its job, from the saved transcripts (T175). Resolved: merged into main by the integrator, 2026-11-28.
 - H215 — Line coverage per test file for worker/ and tools/, added to the inventory (T172 step 2). Resolved: merged into main by the integrator, 2026-11-28.
 - H214 — Test inventory: every check, its file, its suite and its time, in one generated file (T172 step 1). Resolved: merged into main by the integrator, 2026-11-28.
-- H211 — Double-click enters William's copies; drawings (2D shapes) can be selected; a compound's properties show (T167). Resolved: merged into main by the integrator, 2026-11-28.
 
-Older: docs/handoff-archive.md (218 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
+Older: docs/handoff-archive.md (219 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
 
 ## Entry template
 

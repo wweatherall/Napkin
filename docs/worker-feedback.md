@@ -71,3 +71,6 @@
 ### 2026-11-28 17:50 — H219 (codex, 01a223d3-688a-7663-934d-48ba2ec1d058, first submit)
 - **How was working on this job in our code base?** The scope answers kept the two opt-in test paths explicit, and comparing both parses on the same mutants made the timing change easy to check.
 - **Any improvements you can think of?** Keep the worker waiting state through job.py run heartbeats so a test finishing cannot drop a pending scope question. The integrator has recorded this in docs/follow-ups.md.
+### 2026-11-28 17:56 — H223 (gemini, 211a1781-b12e-47ae-b73f-b787473631bc, first submit)
+- **How was working on this job in our code base?** The H223 brief was crisp and self-contained: every requirement mapped cleanly to job.py, SEND_A_JOB.py, and startup.py without ambiguity.
+- **Any improvements you can think of?** None needed for this brief; having GET_A_JOB.py and the startup brief pre-loaded saved an extra round trip.
