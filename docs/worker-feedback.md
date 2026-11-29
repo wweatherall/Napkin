@@ -118,3 +118,7 @@
 ### 2026-11-29 11:20 — H233 (codex, 01a22846-2c6d-7580-8246-597232ccb77b, first submit)
 - **How was working on this job in our code base?** The region tests already distinguished a drawable edge from a bounded face. Rebuilding a replaced edge was the quickest way to see where the viewport could still refer to a native outline FreeCAD had deleted.
 - **Any improvements you can think of?** Include a rebuild and a pending-action rollback when a brief changes a derived draft. Both paths can recreate geometry after the live edit path has correctly removed it.
+
+### 2026-11-29 11:33 — H232 (codex, 01a22852-8a24-7560-afd4-a0eda98bb637, first submit)
+- **How was working on this job in our code base?** The explicit edge and Push/Pull checks made the requested behavior testable. Reopen exposed that the journal by itself could not reconstruct the native ownership after later board edits.
+- **Any improvements you can think of?** For behavior that must survive reopen, name the saved native value and how the viewport receives it in the brief.
