@@ -25,7 +25,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
-- [H229 — Trial: can FreeCAD's point and path link arrays hold Napkin's arrays, with copies still working as boards?](handoff/H229-array-trial.md) — status: open; for: either
+- [H229 — Trial: can FreeCAD's point and path link arrays hold Napkin's arrays, with copies still working as boards?](handoff/H229-array-trial.md) — status: answered; for: either
 
 <!-- end of open list -->
 

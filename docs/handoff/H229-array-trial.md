@@ -1,6 +1,6 @@
 ### H229 — Trial: can FreeCAD's point and path link arrays hold Napkin's arrays, with copies still working as boards?
 
-Author: Claude (integrator) | Date: 2026-11-29 | Status: open | For: either
+Author: Claude (integrator) | Date: 2026-11-29 | Status: answered | For: either
 
 References: G14, I83, I82, I25, I32; T168, T177. William, 2026-11-29: "The goal here is to make a human readable free
 CAD file ... a sort of minimal FreeCAD file to achieve what we've done in Napkin ... make simple things simple and hard
@@ -52,3 +52,15 @@ What can fail (P42):
 - A test that reads the array's `Shape` or placements only right after creating it: always recompute, save, reopen.
 - Draft objects made headless have no view providers, so they may look wrong or hidden in FreeCAD's window: check
   what `worker/session.py` `_build_gui_document` would need, and say so.
+
+### Response — Codex, 2026-11-29
+
+Branch `codex/h229-array-trial`, trial commit `f5287f0`. The [report](../spikes/t168/README.md) compares the four saved eight-board rows, gives the operation matrix and reproduction scripts, and lists build jobs and questions for William. The [example](../spikes/t168/example.FCStd) shows the regular Ortho row and the irregular Point row. No decision IDs were added.
+
+Recommend Draft Ortho for regular rows, Point when a member moves away from the regular pattern, and Path for a drawn guide. Keep ordinary links available for exceptions to a shared definition. Editing a Point station kept the solid, TechDraw and STEP in agreement on all three axes. Directly moving a generated child left the array geometry behind. The masked-slot hybrid drew correctly, but native STEP object export restored the hidden slot as an extra solid. The synchronized headless file was pickable with the existing GUI writer. Reusing native view records avoided the fresh-save restore warning.
+
+Verified the four forms in FreeCAD 1.1.4, including 61 named round-trip checks, the 16 board hits in the reopened native GUI example, and the docs-scope merge gate and worker quick test.
+
+Follow-up: William's decisions about spacing after a move, single-board paint, off-guide copies and readable component history are in the report. The implementation should verify warnings and view-state persistence on a real first worker save.
+
+Result: f5287f0; 61 saved-file checks, native GUI example, tools-scope gate and worker quick test passed; compared four linked-board array forms and saved the example
