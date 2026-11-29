@@ -25,6 +25,7 @@ if [ "$TEST_RUNNER" = "none" ]; then
   exit 1
 fi
 OUT=$(mktemp -d "${TEST_TMPDIR%/}/napkin-one.XXXXXX") || exit 1
+export GIT_CEILING_DIRECTORIES=$(cd "$(dirname "$OUT")" && pwd -P)
 mkdir -p "$OUT/$TEST_NAME" || exit 1
 TESTDIR="$OUT/$TEST_NAME" run_test_command $TEST_CMD > "$OUT/$TEST_NAME.log" 2>&1; RC=$?
 grep -E "^FAIL" "$OUT/$TEST_NAME.log" | sed "s/^/[$TEST_NAME] /"

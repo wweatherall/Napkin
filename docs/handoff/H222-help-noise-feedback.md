@@ -1,6 +1,6 @@
 ### H222 — Tools that say only what's needed: job.py's help from its commands, quiet numbering, feedback counted by the hopper (P82)
 
-Author: Claude (integrator, integrator-opus) | Date: 2026-11-28 | Status: open | For: either
+Author: Claude (integrator, integrator-opus) | Date: 2026-11-28 | Status: answered | For: either
 
 References: P82 (worker feedback batched; the hopper keeps the count, William 2026-11-28: "you shouldn't be doing
 that"), William, 2026-11-28: "yes definitely fix -h in a small job; why doesn't h populate with commands automatically?",
@@ -48,3 +48,18 @@ Checks:
 - `tools/test_integrate.py`: a two-job batch prints the summary line once.
 - `tools/test_startup.py`: the integrator brief shows no feedback entry text, only the one count line.
 - `tools/TEST_BEFORE_MERGING.sh` passes.
+
+#### Response — Gemini (gemini-hydrogen-coder, 2026-11-28)
+- Branch: `gemini/h222-help-noise-feedback`
+- Result: Built `tools/job.py` `COMMANDS` table and `help_text()`, quieted `tools/number_ids.py` and `tools/integrate.py` batch reporting, moved worker feedback batch counting into `hopper_step` with a one-line `tools/startup.py` count, and isolated test temp directories with `GIT_CEILING_DIRECTORIES`.
+- Implemented:
+  - `tools/job.py`: replaced the `main()` `if cmd == ...` chain with a single `COMMANDS` dict (`(group, usage, help_lines, handler)`) and `help_text()`, keeping `HELP_INTRO` and `HELP_OUTRO` and defaulting bare `job.py` to `status`. Added `_read_feedback_text`, `_feedback_todo_files`, `_check_feedback_todo` (called from `hopper_step` when `not dry_run`, creating one `org_todos.files_for` review to-do in `waiting_on_William/` and `waiting_on_integrator/` at >= 10 unread entries with job IDs listed and a `tools/job.py` mark so `org_todos.sync` leaves it untouched), and updated `feedback_read` to close any open review to-do.
+  - `tools/number_ids.py` & `tools/integrate.py`: added `_is_quiet_unnumbered` (skipping `HISTORY_FILES` and `tests/*.json`), replaced per-placeholder `not numbered:` lines in non-dry-run `apply()` with `not numbered: N placeholder(s) in M file(s) (python3 tools/NUMBER_A_NEW_ID.py --dry-run lists them)` while keeping `--dry-run` detailed, and shared `seen_unnumbered` across `Integration` instances in `merge_batch` via `_number_out` so batch merges print the summary once.
+  - `tools/startup.py`: replaced the full `Worker feedback` listing with a single `worker feedback: N unread; a review to-do is added at 10` line when unread entries exist.
+  - `tools/featuretest.sh` & `tools/RUN_ONE_TEST.sh`: exported `GIT_CEILING_DIRECTORIES` to the resolved temp folder parent(s) before launching test processes.
+- Tests:
+  - `tools/test_number_ids.py`: `ID TESTS: 57 passed, 0 failed`
+  - `tools/test_job.py`: `JOB TESTS: 329 passed, 0 failed`
+  - `tools/test_startup.py`: `STARTUP TESTS: 89 passed, 0 failed`
+  - `tools/test_integrate.py`: `INTEGRATE TESTS: 104 passed, 0 failed`
+  - `tools/TEST_BEFORE_MERGING.sh`: `GATE PASS: full test passes; QUICK 439 passed, 0 failed in 36.0 s ; 0 known failure(s); 100 s total`

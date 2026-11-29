@@ -238,14 +238,25 @@ def replace(text, numbers):
                                       if (m.group(1), int(m.group(2))) in numbers else m.group(0)), text)
 
 
+def _is_quiet_unnumbered(rel):
+    """History files and generated tests/*.json files are never reported as unnumbered (H222)."""
+    return rel in HISTORY_FILES or fnmatchcase(rel, "tests/*.json")
+
+
 def apply(root, files=None, dry_run=False, out=print):
     """Number every placeholder that is an ID; returns the numbers given ({"I-new-N": "I49", ...})."""
     files = tracked(root) if files is None else files
     numbers, cited, renames, left = plan(root, files)
-    for rel, line, ph in left:
-        out(f"not numbered: {rel}" + (f":{line}" if line else "") + f" ({ph}: no log row or handoff entry defines it)")
+    reported = [(rel, line, ph) for rel, line, ph in left if not _is_quiet_unnumbered(rel)]
+    if dry_run:
+        for rel, line, ph in reported:
+            out(f"not numbered: {rel}" + (f":{line}" if line else "") + f" ({ph}: no log row or handoff entry defines it)")
+    elif reported:
+        n_files = len({rel for rel, _, _ in reported})
+        out(f"not numbered: {len(reported)} {'placeholder' if len(reported) == 1 else 'placeholders'} in "
+            f"{n_files} {'file' if n_files == 1 else 'files'} (python3 tools/NUMBER_A_NEW_ID.py --dry-run lists them)")
     if not numbers:
-        out("nothing numbered" if left else "no placeholders")
+        out("nothing numbered" if reported else "no placeholders")
         return {}
     for (kind, n), new in sorted(numbers.items()):
         out(f"{kind}-new-{n} -> {new}  ({', '.join(cited[(kind, n)])})")

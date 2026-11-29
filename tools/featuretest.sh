@@ -79,6 +79,13 @@ fi
 set_test_tmpdir || exit 1
 if [ -z "$OUT" ]; then OUT=$(mktemp -d "${TEST_TMPDIR%/}/napkin-feature.XXXXXX") || exit 1; fi
 mkdir -p "$OUT" || exit 1
+OUT_PARENT=$(cd "$(dirname "$OUT")" && pwd -P)
+TMP_REAL=$(cd "$TEST_TMPDIR" && pwd -P)
+if [ "$OUT_PARENT" = "$TMP_REAL" ]; then
+  export GIT_CEILING_DIRECTORIES="$OUT_PARENT"
+else
+  export GIT_CEILING_DIRECTORIES="$OUT_PARENT:$TMP_REAL"
+fi
 PIDS=()
 for t in "${TESTS[@]}"; do
   IFS='|' read -r name cmd <<< "$t"

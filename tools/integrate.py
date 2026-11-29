@@ -727,6 +727,7 @@ class Integration:
     bumped: tuple | None = None
     extra: list = field(default_factory=list)
     statuses: list = field(default_factory=list)
+    seen_unnumbered: set = field(default_factory=set)
     answered: list = field(default_factory=list)
     payload: dict = field(default_factory=dict)
     drafted: bool = False
@@ -893,13 +894,26 @@ def check_touches(s):
     return s
 
 
+def _number_out(s):
+    """Forward number_ids output, printing any 'not numbered:' summary at most once per run/batch (H222)."""
+    def _emit(line):
+        if line == "no placeholders":
+            return
+        if line.startswith("not numbered: "):
+            if "not_numbered" in s.seen_unnumbered:
+                return
+            s.seen_unnumbered.add("not_numbered")
+        s.say(line)
+    return _emit
+
+
 def number_entries(s):
     root, branch, base, argv, say = s.root, s.branch, s.base, s.argv, s.say
     statuses = [argv[i + 1].split("=", 1) for i, a in enumerate(argv)
                 if a == "--status" and i + 1 < len(argv) and "=" in argv[i + 1]]
     answered = answered_by(root, branch, base)
     # Number first (H060): an entry named H-new-N-slug.md is H0NN by the time its Result and follow-ups are recorded.
-    numbers = number_ids.apply(root, out=lambda s: say(s) if s != "no placeholders" else None)
+    numbers = number_ids.apply(root, out=_number_out(s))
     sort_decision_log.move_process_rulings(root, out=say)
     answered = [numbered(rel, numbers) for rel in answered]
     statuses = [[numbered(t, numbers), s] for t, s in statuses]
@@ -937,7 +951,7 @@ def update_statuses(s):
     root, statuses, say = s.root, s.statuses, s.say
     for tid, status in statuses:        # --status T33=Done: the integrator's verdict for the item the branch did
         say(set_status(root, tid, status))
-    number_ids.apply(root, out=lambda s: say(s) if s != "no placeholders" else None)
+    number_ids.apply(root, out=_number_out(s))
     return s
 
 
@@ -1538,11 +1552,12 @@ def batch_main(argv):
         return 0
     pre_batch = git("rev-parse", "HEAD", root=root).stdout.strip()
     batch_jobs = []
+    seen_unnumbered = set()
     all_now, all_maps, all_changed, all_results, all_missing, all_completes = [], [], [], [], [], []
     for jid, j in planned:
         branch = j["branch"]
         say(f"merging {jid} ({branch})...")
-        s = Integration(argv, root, name, impact, branch, jid)
+        s = Integration(argv, root, name, impact, branch, jid, seen_unnumbered=seen_unnumbered)
         rc = run_steps(s, BATCH_PREP_STEPS)
         if rc != 0:
             if git("rev-parse", "-q", "--verify", "MERGE_HEAD", root=root).returncode == 0:

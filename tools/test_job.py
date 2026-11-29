@@ -2563,5 +2563,71 @@ with tempfile.TemporaryDirectory() as sdir:
               and job.read_state(job.state_path(sroot)).get("overrides", {}).get("H3") == {"agent": "claude", "model": "opus"},
               out_s)
 
+# --- H222: help from COMMANDS, GIT_CEILING_DIRECTORIES isolation, and hopper feedback counting (P82) ---
+help_out = job.help_text()
+check("every command in job.COMMANDS appears in -h help text",
+      all(f"python3 tools/job.py {cmd}" in help_out for cmd in job.COMMANDS),
+      [c for c in job.COMMANDS if f"python3 tools/job.py {c}" not in help_out])
+
+# GIT_CEILING_DIRECTORIES: a temp folder with an empty .git must not reach the checkout's .git
+with tempfile.TemporaryDirectory() as ceil_tmp:
+    os.makedirs(os.path.join(ceil_tmp, ".git"))
+    r_ceil = subprocess.run(["git", "-C", ceil_tmp, "rev-parse", "--git-common-dir"],
+                            capture_output=True, text=True)
+    check("empty .git in temp folder fails rev-parse --git-common-dir (GIT_CEILING_DIRECTORIES)",
+          r_ceil.returncode != 0, (r_ceil.returncode, r_ceil.stdout, r_ceil.stderr))
+
+# Hopper feedback counting (P82)
+with tempfile.TemporaryDirectory() as fb_tmp:
+    import org_todos
+    fb_root = os.path.join(fb_tmp, "Napkin")
+    fb_todos = os.path.join(fb_tmp, "06_To-dos")
+    os.makedirs(os.path.join(fb_root, "docs"), exist_ok=True)
+    os.makedirs(fb_todos, exist_ok=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", fb_root], check=True)
+    subprocess.run(["git", "-C", fb_root, "config", "user.email", "t@example.invalid"], check=True)
+    subprocess.run(["git", "-C", fb_root, "config", "user.name", "T"], check=True)
+    fb_doc = os.path.join(fb_root, "docs", "worker-feedback.md")
+
+    def _write_fb(count):
+        lines = ["# Worker feedback\n"]
+        for i in range(1, count + 1):
+            lines.append(f"\n### 2026-11-28 18:{i:02d} — H{i:03d} (gemini, s1, first submit)\n- **Q1** Ok.\n- **Q2** None.\n")
+        open(fb_doc, "w").write("".join(lines))
+        subprocess.run(["git", "-C", fb_root, "add", "docs/worker-feedback.md"], check=True)
+        subprocess.run(["git", "-C", fb_root, "commit", "-q", "-m", f"fb {count}"], check=True)
+
+    _write_fb(9)
+    added_9 = job._check_feedback_todo(fb_root, [], todos=fb_todos)
+    check("hopper does not add feedback review to-do at 9 unread entries",
+          not added_9 and not os.path.isdir(os.path.join(fb_todos, "waiting_on_William")))
+
+    _write_fb(10)
+    added_10 = job._check_feedback_todo(fb_root, [], todos=fb_todos)
+    w_files = os.listdir(os.path.join(fb_todos, "waiting_on_William"))
+    i_files = os.listdir(os.path.join(fb_todos, "waiting_on_integrator"))
+    w_body = open(os.path.join(fb_todos, "waiting_on_William", w_files[0])).read() if w_files else ""
+    check("hopper adds one feedback review to-do for William and integrator at 10 unread entries naming job IDs",
+          added_10 and len(w_files) == 1 and len(i_files) == 1 and "H001" in w_body and "H010" in w_body,
+          (added_10, w_files, i_files, w_body))
+
+    # org_todos.sync must not remove it
+    mark_org = org_todos.MARK.format(base="Napkin")
+    org_todos.sync(os.path.join(fb_todos, "waiting_on_William"), {}, mark_org, out=lambda *_: None)
+    check("org_todos.sync leaves the hopper feedback review to-do in place",
+          os.path.isfile(os.path.join(fb_todos, "waiting_on_William", w_files[0])))
+
+    # Second check while open does not add a second one
+    added_again = job._check_feedback_todo(fb_root, [], todos=fb_todos)
+    check("hopper does not add a second feedback review to-do while the first is open",
+          not added_again and len(os.listdir(os.path.join(fb_todos, "waiting_on_William"))) == 1)
+
+    # feedback_read marks batch read and closes the to-do
+    job.feedback_read(fb_root, out=lambda *_: None, todos=fb_todos)
+    check("feedback_read marks entries read and closes the feedback review to-do",
+          os.listdir(os.path.join(fb_todos, "waiting_on_William")) == []
+          and os.listdir(os.path.join(fb_todos, "waiting_on_integrator")) == []
+          and len(job.read_state(job.state_path(fb_root)).get("feedback_read", [])) == 10)
+
 print(f"JOB TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 sys.exit(0 if all(RESULTS) else 1)
