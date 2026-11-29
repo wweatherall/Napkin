@@ -114,3 +114,7 @@
 ### 2026-11-29 11:06 — H231 (codex, 01a22837-942d-7743-a211-7a40cf36cc61, first submit)
 - **How was working on this job in our code base?** The brief identified the no-motion and immediate-typing cases clearly, and I84 settled what M should do with the selection.
 - **Any improvements you can think of?** When a shortcut and an existing click gesture diverge, call out the shared test fixtures that should keep using the click path.
+
+### 2026-11-29 11:20 — H233 (codex, 01a22846-2c6d-7580-8246-597232ccb77b, first submit)
+- **How was working on this job in our code base?** The region tests already distinguished a drawable edge from a bounded face. Rebuilding a replaced edge was the quickest way to see where the viewport could still refer to a native outline FreeCAD had deleted.
+- **Any improvements you can think of?** Include a rebuild and a pending-action rollback when a brief changes a derived draft. Both paths can recreate geometry after the live edit path has correctly removed it.
