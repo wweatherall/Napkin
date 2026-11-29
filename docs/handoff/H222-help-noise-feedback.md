@@ -1,6 +1,6 @@
 ### H222 — Tools that say only what's needed: job.py's help from its commands, quiet numbering, feedback counted by the hopper (P82)
 
-Author: Claude (integrator, integrator-opus) | Date: 2026-11-28 | Status: queued (after H223) | For: either
+Author: Claude (integrator, integrator-opus) | Date: 2026-11-28 | Status: open | For: either
 
 References: P82 (worker feedback batched; the hopper keeps the count, William 2026-11-28: "you shouldn't be doing
 that"), William, 2026-11-28: "yes definitely fix -h in a small job; why doesn't h populate with commands automatically?",
