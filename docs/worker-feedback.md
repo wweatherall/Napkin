@@ -84,3 +84,7 @@
 ### 2026-11-28 09:34 — H212 (codex, 01a222bd-ffb5-71d3-9509-e1f9176887a7, first submit)
 - **How was working on this job in our code base?** The six-board fixture and William's scratch model exposed different gaps. The scope answer kept the draft change small, and the native spacing edit proved the moved copy stayed detached.
 - **Any improvements you can think of?** For a job on William's saved model, identify one known-good pick point and include the model's display units in the scratch replay. That would make the baseline faster and isolate independent picking issues.
+
+### 2026-11-28 19:26 — H226 (codex, 01a224e3-43a6-73b0-a11e-3469a8ec7994, first submit)
+- **How was working on this job in our code base?** The exact diagnostic, reproduction, and four-file scope made all three requests straightforward to verify.
+- **Any improvements you can think of?** Specify whether a test diagnostic needs to appear in the aggregate runner output as well as in the individual test log. The feature runner currently forwards only FAIL lines.
