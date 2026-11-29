@@ -55,7 +55,7 @@ viewport_tests() {
   if [ $LANES -eq 0 ]; then RUNS=(""); else RUNS=(); for i in $(seq 1 $LANES); do RUNS+=("--quick-lane=$i"); done; fi
   for i in "${!RUNS[@]}"; do
     D="$OUT/vp$((i + 1))"; mkdir -p "$D/out" "$D/shots"
-    "$GD" --path viewport -- --quicktest ${RUNS[$i]} --out="$D/out" --shots="$D/shots" --worker-log="$D/worker.log" \
+    "$GD" --path viewport --log-file "$D/engine.log" -- --quicktest ${RUNS[$i]} --out="$D/out" --shots="$D/shots" --worker-log="$D/worker.log" \
       > "$D.log" 2>&1 &
     PIDS+=($!)
   done

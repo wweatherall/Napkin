@@ -74,7 +74,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H228 | either | **Ready** | Understand the Godot crash reports: headless runs aborting while rotating their log file | [H228](docs/handoff/H228-godot-log-crash.md) |  |
 
 <!-- end of job table -->
 

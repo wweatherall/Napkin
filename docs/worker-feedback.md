@@ -99,3 +99,7 @@
 ### 2026-11-28 20:46 — H227 (codex, ?, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** The return notes gave real Gemini claim intervals and queue timestamps, which made the mismatch quick to reproduce. The follow-up submission example also exposed the direct resume path from a return.
 - **Any improvements you can think of?** Keep a sanitized pair of claim timestamps and queue times per agent as fixtures. Exercise submit after a follow-up commit when changing submission state.
+
+### 2026-11-28 21:08 — H228 (codex, 01a2253b-f696-7381-839a-306957869eae, first submit)
+- **How was working on this job in our code base?** The scratch-profile boundary and success, failure, and interruption checks were clear. The exact stack made it possible to verify the same bug on this Mac.
+- **Any improvements you can think of?** When counting crash reports, match instruction offsets and binary UUIDs as well as symbol names. Include the packaged smoke test when listing the Godot launches in a build.

@@ -48,7 +48,8 @@ lane() {   # lane <n> <suites...>: its own worker, then each suite in turn
     mkdir -p "$OUT/$suite/out" "$OUT/$suite/shots"
     local suite_start=$SECONDS
     for try in 1 2; do
-      timeout 300 "$GD" --path viewport -- --$suite $FAST --out="$OUT/$suite/out" --shots="$OUT/$suite/shots" --port=$port \
+      timeout 300 "$GD" --path viewport --log-file "$OUT/$suite/engine-$try.log" \
+        -- --$suite $FAST --out="$OUT/$suite/out" --shots="$OUT/$suite/shots" --port=$port \
         > "$OUT/$suite/godot.log" 2>&1
       local rc=$?
       # T80: Godot sometimes crashes at startup (signal 11 in macOS open-file handling) before any of our scripts

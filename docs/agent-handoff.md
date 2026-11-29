@@ -25,7 +25,6 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
-- [H228 — Understand the Godot crash reports: headless runs aborting while rotating their log file](handoff/H228-godot-log-crash.md) — status: open; for: either
 
 <!-- end of open list -->
 
@@ -33,6 +32,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 Full entries in [handoff-archive.md](handoff-archive.md).
 
+- H228 — Understand the Godot crash reports: headless runs aborting while rotating their log file. Resolved: merged into main by the integrator, 2026-11-28.
 - H227 — Record each job attempt: transcript ID, start and end. Resolved: merged into main by the integrator, 2026-11-28.
 - H226 — Small conveniences: --demo on the hopper picture, a "merge main" hint, two freecadcmd quirks written down. Resolved: merged into main by the integrator, 2026-11-28.
 - H225 — Queue fixes: claiming past an archived job, a question that survives a beat, and test passes reused at submit. Resolved: merged into main by the integrator, 2026-11-28.
@@ -42,9 +42,8 @@ Full entries in [handoff-archive.md](handoff-archive.md).
 - H223 — Send a job to a chosen agent and model, past the routes and the quota floor (P84). Resolved: merged into main by the integrator, 2026-11-28.
 - H219 — Mutation testing for the viewport's GDScript (T171 step 3). Resolved: merged into main by the integrator, 2026-11-28.
 - H221 — The hopper watcher: a Haiku session William can ask "show me the hopper" and "how much usage is left" (P81). Resolved: merged into main by the integrator, 2026-11-28.
-- H213 — The hopper workshop: William's animated, width-aware hopper picture (made with ChatGPT) brought into Napkin. Resolved: merged into main by the integrator, 2026-11-28.
 
-Older: docs/handoff-archive.md (225 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
+Older: docs/handoff-archive.md (226 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
 
 ## Entry template
 
