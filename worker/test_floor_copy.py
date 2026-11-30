@@ -6,8 +6,10 @@ legacy journal without floor_copy, FreeCAD save on top of an embedded floor copy
   freecadcmd worker/test_floor_copy.py        (TESTDIR=<folder> for its files)"""
 import json
 import os
+from pathlib import Path
 import shutil
 import sys
+import tempfile
 import zipfile
 
 sys.dont_write_bytecode = True
@@ -17,7 +19,12 @@ from common import OpError
 from session import OLD_FILE_MSG, Session, no_backups, read_journal, sha256_bytes, write_meta_journal
 import update_old_files as uof
 
-tmp = os.environ.get("TESTDIR", "/tmp/floor_copy_test")
+tmp = os.environ.get("TESTDIR")
+if tmp is None:
+    scratch = Path(__file__).resolve().parents[1] / "scratch"
+    scratch.mkdir(exist_ok=True)
+    tmp = tempfile.mkdtemp(prefix="napkin-floor-copy-", dir=scratch)
+    (Path(tmp) / ".metadata_never_index").touch()
 os.makedirs(tmp, exist_ok=True)
 R = [0, 0]
 MISSING_MSG = "can't undo past the FreeCAD edit: its copy is missing"

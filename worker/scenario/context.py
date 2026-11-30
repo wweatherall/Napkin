@@ -1,6 +1,6 @@
 """T48 scenario test: one session, one busy fixture model, many operations against it.
 
-  TESTDIR=/tmp/scenario freecadcmd worker/test_scenario.py
+  freecadcmd worker/test_scenario.py  (TESTDIR can override the fresh scratch folder)
 
 The fixture (tests/scenario_fixture.json: a carcass with a mirror group, pin-hole array, through-hole, linked
 shelf, paint) is built once. Each step syncs fixture + its ops, checks its own answer by name, then syncs back to
@@ -9,7 +9,9 @@ the next. A cumulative story at the end chains several steps and must equal a fr
 Exceptions are caught per step (freecadcmd reruns a script that raises)."""
 import json
 import os
+from pathlib import Path
 import sys
+import tempfile
 import time
 import traceback
 
@@ -66,12 +68,19 @@ def only(before, after, ids):
 class Scenario:
     """One fixture, live session, assertion totals and explicitly shared story actions."""
 
-    def __init__(self):
+    def __init__(self, count_fixture=True):
         self.T0 = time.perf_counter()
-        self.TESTDIR = os.environ.get("TESTDIR", "/tmp/napkin-scenario")
+        self.TESTDIR = os.environ.get("TESTDIR")
+        if self.TESTDIR is None:
+            scratch = Path(HERE).parent / "scratch"
+            scratch.mkdir(exist_ok=True)
+            self.TESTDIR = tempfile.mkdtemp(prefix="napkin-scenario-", dir=scratch)
+            (Path(self.TESTDIR) / ".metadata_never_index").touch()
         os.makedirs(self.TESTDIR, exist_ok=True)
         self.FIX = json.load(open(os.path.join(HERE, "..", "tests", "scenario_fixture.json")))["ops"]
         self.R = [0, 0]
+        # Each lane validates its fixture. Report its passing checks once across the lanes.
+        self.count_passes = count_fixture
 
         # ---------- the fixture ----------
         self.S = Session(os.path.join(self.TESTDIR, "scenario.FCStd"), fresh=True)
@@ -90,11 +99,14 @@ class Scenario:
         self.check("fixture: bottom is white oak", self.B0["bottom"]["mat"] == "white-oak", self.B0["bottom"]["mat"])
         self.check("fixture: sides form a mirror group", self.S0["groups"].get("sides") == ["left", "right"], self.S0["groups"])
         self.T_FIX = time.perf_counter() - self.T0
+        self.count_passes = True
 
         self.STEP_MS = []
         self.actions = {}
 
     def check(self, name, cond, detail=""):
+        if cond and not self.count_passes:
+            return
         self.R[0 if cond else 1] += 1
         print(("PASS " if cond else "FAIL ") + name + ("" if cond else f"  {detail}"), flush=True)
 

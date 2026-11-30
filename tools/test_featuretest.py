@@ -3,6 +3,8 @@
 nothing it shouldn't); in a throwaway copy, a new test file is picked up with no other edit, a `runner:` line is
 obeyed, and a file that prints no summary line fails by name.
 Summary line: FEATURETEST TESTS: N passed, M failed."""
+import ast
+import json
 import os
 from pathlib import Path
 import re
@@ -10,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 os.environ.pop("GATE_FULL", None)   # fixture gates pick their own scope, even under a forced full gate (H201)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -139,6 +142,92 @@ def executable(path, body):
     path.chmod(0o755)
 
 
+# H238: validate the committed selection and exercise the scenario planner without starting FreeCAD.
+sys.path.insert(0, os.path.join(ROOT, "worker"))
+from test_scenario import load_costs, plan_lanes, select_models, source_hash
+
+dense = json.loads((Path(ROOT) / "tests/dense_set.json").read_text())
+models = {}
+for model in sorted((Path(ROOT) / "worker/scenario").glob("[0-9][0-9]_*.py")):
+    assignments = [node for node in ast.parse(model.read_text()).body if isinstance(node, ast.Assign)]
+    requires = next((ast.literal_eval(node.value) for node in assignments
+                     if any(isinstance(target, ast.Name) and target.id == "requires" for target in node.targets)), ())
+    models[model.name] = SimpleNamespace(requires=requires, __file__=str(model))
+check("dense set: every named file and model exists",
+      set(dense["files"]).issubset(found) and set(dense["models"]).issubset(models))
+selected = select_models(models, dense["models"])
+check("dense set: a model's requires are in level 1 or pulled in",
+      all(set(model.requires).issubset(selected) for model in selected.values())
+      and {"99_mixed_loops.py", "99_arcs.py"}.issubset(selected))
+
+example_costs = {name: i + 1 for i, name in enumerate(models)}
+for label, weights in (("recorded costs", example_costs), ("no costs", {})):
+    planned = plan_lanes(models, dense["lanes"], weights)
+    assignments = [name for lane in planned for name in lane]
+    check(f"scenario lanes: every model runs in exactly one lane, requires kept ({label})",
+          sorted(assignments) == list(models)
+          and all(set(models[name].requires).issubset(lane) for lane in planned for name in lane), planned)
+
+with tempfile.TemporaryDirectory(prefix="dense-featuretest-", dir=os.environ.get("TESTDIR")) as folder:
+    base = Path(folder)
+    for subdir in ("tools", "tests", "worker/scenario"):
+        (base / subdir).mkdir(parents=True)
+    for script in ("featuretest.sh", "gate.sh", "test_scope.py"):
+        shutil.copy(Path(ROOT) / "tools" / script, base / "tools")
+    (base / ".gitignore").write_text("out/\n__pycache__/\n")
+    (base / "tests/dense_set.json").write_text(json.dumps({
+        "files": ["worker/test_plain.py"], "models": ["10_sample.py"], "lanes": 2,
+    }))
+    (base / "tests/test_inventory.json").write_text(json.dumps({"files": [
+        {"file": "worker/test_drawing_ids.py", "suite": "worker"},
+        {"file": "worker/test_plain.py", "suite": "worker"},
+        {"file": "worker/test_scenario.py", "suite": "worker"},
+    ]}))
+    (base / "tests/test_coverage.json").write_text(json.dumps({"files": [
+        {"file": "worker/test_drawing_ids.py", "functions": ["worker/drawing.py:dim_v"]},
+    ]}))
+    (base / "worker/scenario/10_sample.py").touch()
+    cost_path = base / "tests/scenario_cost.json"
+    sample_model = SimpleNamespace(__file__=str(base / "worker/scenario/10_sample.py"))
+    sample_models = {"10_sample.py": sample_model}
+    cost_path.write_text(json.dumps({"models": {
+        "10_sample.py": {"seconds": 3.0, "sha256": source_hash(sample_model)},
+    }}))
+    check("scenario lanes: load recorded model seconds", load_costs(sample_models, cost_path) == {"10_sample.py": 3.0})
+    Path(sample_model.__file__).write_text("# changed")
+    check("scenario lanes: stale or missing timing uses counts",
+          not load_costs(sample_models, cost_path) and not load_costs(sample_models, base / "missing.json"))
+    (base / "worker/drawing.py").touch()
+    for test in ("plain", "drawing_ids"):
+        (base / f"worker/test_{test}.py").write_text('# runner: python3\nprint("SAMPLE TESTS: 1 passed, 0 failed")\n')
+    (base / "worker/test_scenario.py").write_text(
+        '# runner: python3\nimport sys\n'
+        'if "2/2" in sys.argv:\n    sys.exit(7)\n'
+        'print("SCENARIO TESTS: 1 passed, 0 failed")\n'
+    )
+    for command in (("init", "-q"), ("add", "."), ("-c", "user.name=Test", "-c",
+                     "user.email=test@example.invalid", "commit", "-qm", "fixture")):
+        subprocess.run(["git", *command], cwd=base, check=True, capture_output=True)
+    script = str(base / "tools/featuretest.sh")
+    (base / "worker/test_plain.py").write_text('# runner: python3\nprint("PLAIN TESTS: 1 passed, 0 failed")\n')
+    rc, out = run(script, "--dense", "--list")
+    check("quick test: an unrelated change runs the dense set only", rc == 0
+          and "worker-plain " in out and "worker-scenario-1 " in out and "worker-scenario-2 " in out
+          and "--lane 2/2 --dense" in out and "worker-drawing_ids " not in out, out)
+    (base / "worker/drawing.py").write_text("# edited\n")
+    rc, out = run(script, "--dense", "--list")
+    check("quick test: a change to worker/drawing.py runs test_drawing_* too",
+          rc == 0 and "worker-drawing_ids " in out, out)
+    rc, out = run(script, "--dense", str(base / "out"))
+    check("scenario lanes: a process without a summary fails by lane name",
+          rc != 0 and "worker-scenario-2 did not finish" in out and "[worker-scenario-2] exited 7" in out, out)
+    (base / "worker/unknown.py").touch()
+    rc, out = run(script, "--dense", "--list")
+    check("quick test: an unmapped new file reports and runs the full feature suite",
+          rc == 0 and "features mode: full (no coverage mapping for worker/unknown.py)" in out
+          and "worker-drawing_ids " in out and "worker-scenario " in out and "--lane" not in out, out)
+
+
 with tempfile.TemporaryDirectory(prefix="script-tests-", dir=os.environ.get("TESTDIR")) as folder:
     base = Path(folder).resolve()
     main, job, custom = base / "main", base / "job", base / "custom temp"
@@ -218,6 +307,8 @@ echo "$dir"
               standalone.returncode == 0 and {d.name.split(".")[0] for d in paths} ==
               {"napkin-" + name for name in ("gate", "parse", "quick", "full", "feature")}
               and all(d.parent == expected for d in paths), paths)
+        check(f"runner output folders exclude Spotlight ({label})",
+              all((d / ".metadata_never_index").is_file() for d in paths if d.exists()), paths)
 
 print(f"FEATURETEST TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary

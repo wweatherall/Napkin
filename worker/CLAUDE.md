@@ -100,12 +100,16 @@ ARCHITECTURE.md the module map and protocol (update it in the same commit when y
   overlap twice. A Part::Cut with a compound tool is right even when cutters overlap.
 - FreeCAD 1.1.4 is installed; don't work around bugs that 1.1.4 no longer has.
 
-## Tests (each runs in both test scripts)
+## Tests
 - `tools/TEST_WITHOUT_THE_APP.sh` finds every `worker/test_*.py` and runs it with freecadcmd, unless one of its first five
   lines says `runner: python3` (tests that start freecadcmd themselves, like the serve and length-protocol tests) or
   `runner: none` (helpers: `test_load.py`, `test_native_common.py`, `test_link.py`). Each prints `<NAME> TESTS: N passed, M failed`;
   one that prints none fails. A new test file needs no other edit; its docstring says what it covers.
-  `tools/TEST_WITHOUT_THE_APP.sh --list` shows what's found. Use `TESTDIR=<dir>` for outputs.
+  `tools/TEST_WITHOUT_THE_APP.sh --list` shows what's found. Use `TESTDIR=<dir>` to choose where outputs go.
+- Level 1 (`tools/TEST_YOUR_CODE_FAST.sh`, ~32 s with the hopper idle) runs the seven worker files and two scenario
+  lanes from `tests/dense_set.json` beside the viewport lanes. The dense worker set takes ~6 s on its own.
+  Changed files add covering tests from `tests/test_inventory.json` and `tests/test_coverage.json`. The full feature
+  suite runs before merging, with `--full`, or when a changed file has no coverage mapping.
 - `test_link.py` (`runner: none`) holds the shared worker-link and P42 failure-path helpers for worker tests:
   `start_worker` / `Worker` (`kill`, `restart`, `stop`), `Window` (`send`, `ask`, `wait`, `drop`), `fresh_model`,
   `board_ops`, `sync`, `freecad_save`, `Checks`, and the restoring context managers `read_only`, `unreadable`, and
@@ -117,6 +121,8 @@ ARCHITECTURE.md the module map and protocol (update it in the same commit when y
   worker behaviour: add a numbered `scenario/NN_feature.py` with `run(ctx)` first; the thin runner discovers these
   in lexical order. `scenario/context.py` owns the fixture/session and checks; shared story ops go in `ctx.actions`.
   Declare `requires = ("NN_earlier.py",)` when consuming earlier ops; missing or out-of-order prerequisites fail
-  before the fixture opens. New files need no shared registration.
+  before the fixture opens. The full scenario run discovers new files automatically. In FreeCAD, pass script
+  flags after `--`: `--lane K/N` to run one lane, `--dense` to select the level-1 models and their requirements,
+  and `--update-cost` on a full single run to refresh `tests/scenario_cost.json`.
 - Tests import names explicitly from their owning modules after putting this folder on `sys.path`;
   `import test_load` configures the FreeCAD test runtime without re-exporting worker names.

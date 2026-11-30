@@ -1,10 +1,11 @@
 #!/bin/bash
-# Quick check, after every change (~12 s): the feature tests (tools/featuretest.sh: every test_* file in worker/, tools/ and
-# viewport/, no window) beside the UI test, every viewport feature once (--quicktest). The UI test runs in
+# Quick check, after every change (~32 s for a clean app run): the dense worker set (two scenario lanes),
+# plus tests covering changed files, beside the UI test. The UI test checks every viewport feature once and runs in
 # LANES windows side by side (T49), each with its own worker and a share of the sections (viewport/tests/quick_runner.gd QUICK_LANES),
 # so it never touches a running Napkin. Each step checks its own answer.
 #   tools/quicktest.sh            the lanes side by side
 #   tools/quicktest.sh --one      every section in one window, one after another (as before T49)
+#   tools/quicktest.sh --full     all feature tests and the viewport lanes
 #   tools/quicktest.sh --viewport-only  run the viewport lanes after the caller has checked parsing
 # If anything fails, run tools/fulltest.sh. Exit status 0 = all passed.
 cd "$(dirname "$0")/.."
@@ -17,12 +18,15 @@ set_test_tmpdir || exit 1
 GD=/Applications/Godot.app/Contents/MacOS/Godot
 LANES=3
 VIEWPORT_ONLY=0
+FEATURE_ARGS=(--dense)
 for arg in "$@"; do
   case "$arg" in
     --one) LANES=0 ;;
     --viewport-only) VIEWPORT_ONLY=1 ;;
+    --full|--full-features) FEATURE_ARGS=() ;;
   esac
 done
+[ "${GATE_FULL:-0}" = 1 ] && FEATURE_ARGS=()
 if [ "$VIEWPORT_ONLY" -eq 1 ]; then
   resolve_test_scope --full
 else
@@ -32,7 +36,7 @@ echo "quick: $TEST_SCOPE_DESC"
 QUICK_HEAD=$(git rev-parse HEAD 2>/dev/null)
 QUICK_CLEAN=0
 [ -z "$(git status --porcelain 2>/dev/null)" ] && QUICK_CLEAN=1
-OUT=$(mktemp -d "${TEST_TMPDIR%/}/napkin-quick.XXXXXX") || exit 1
+OUT=$(make_test_output quick) || exit 1
 if [ "$TEST_SCOPE" = "tools" ]; then
   run_stage "quick: feature tests" run_features "$OUT" --tools-only
   FT=$?
@@ -45,10 +49,10 @@ if [ "$TEST_SCOPE" = "tools" ]; then
   exit $?
 fi
 if [ "$VIEWPORT_ONLY" -eq 0 ]; then
-  run_stage "quick: feature tests" run_features "$OUT" &
-  FEATURES=$!
-  run_stage "quick: parse" tools/parsecheck.sh || { echo "quick test not run: a viewport script doesn't parse"; wait "$FEATURES"; exit 1; }
+  run_stage "quick: parse" tools/parsecheck.sh || { echo "quick test not run: a viewport script doesn't parse"; exit 1; }
   echo "TIMING parse: $((SECONDS - START)) s"
+  run_stage "quick: feature tests" run_features "$OUT" "${FEATURE_ARGS[@]}" &
+  FEATURES=$!
 fi
 viewport_tests() {
   PIDS=()

@@ -4,9 +4,10 @@
 # says (worker: freecadcmd; tools: python3; viewport: Godot headless) unless one of the file's first five lines says
 # `runner: freecadcmd|python3|godot|none` (none: a helper, or a test run elsewhere). Each prints one summary line,
 # "<NAME> TESTS: N passed, M failed"; a file that prints none fails, by name. Run them while building a feature,
-# before its tool exists; tools/quicktest.sh runs them too, beside the viewport session.
+# before its tool exists. The quick test asks for the dense set and affected tests.
 #   tools/featuretest.sh [--tools-only] [outdir]  exit status 0 = all passed; prints one summary line
 #   tools/featuretest.sh [--tools-only] --list    what it found and how it runs each, without running them
+#   tools/featuretest.sh --dense [--list] [outdir]    dense set plus tests covering changed files
 FC=/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd
 GD=/Applications/Godot.app/Contents/MacOS/Godot
 TAG='^[A-Z][A-Z -]* TESTS: [0-9]+ passed, [0-9]+ failed'
@@ -44,28 +45,101 @@ run_test_command() {
   fi
 }
 
+dense_plan() {
+  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools python3 - <<'PY'
+import json
+from pathlib import Path
+from test_scope import changed_files
+
+
+def load(name):
+    return json.loads(Path("tests", name + ".json").read_text())
+
+
+try:
+    dense = load("dense_set")
+    files = set(dense["files"])
+    lanes = dense["lanes"]
+    if type(lanes) is not int or lanes < 1:
+        raise ValueError("invalid scenario lane count")
+    if not all(Path("worker/scenario", model).is_file() for model in dense["models"]):
+        raise ValueError("a dense scenario model is missing")
+    inventory = load("test_inventory")
+    coverage = load("test_coverage")
+    tests = {entry["file"] for entry in inventory["files"] if entry["suite"] != "viewport-quick"}
+    by_file = {path: {path} for path in tests}
+    for entry in coverage["files"]:
+        for function in entry["functions"]:
+            source, _, _ = function.partition(":")
+            by_file.setdefault(source, set()).add(entry["file"])
+    by_file["tests/scenario_fixture.json"] = {"worker/test_scenario.py"}
+    changed = changed_files(".")
+    if changed is None:
+        raise ValueError("changed files could not be determined")
+    unknown = set(changed).difference(by_file)
+    if unknown:
+        raise ValueError("no coverage mapping for " + ", ".join(sorted(unknown)))
+    for source in changed:
+        files.update(by_file[source])
+    if any(not Path(path).is_file() for path in files):
+        raise ValueError("a selected feature test is missing")
+    print(f"dense {lanes}")
+    print("\n".join(sorted(files)))
+except (OSError, KeyError, TypeError, ValueError) as error:
+    print(f"full ({error})")
+PY
+}
+
 if [[ ${BASH_SOURCE[0]} != "$0" ]]; then return 0; fi
 
 cd "$(dirname "$0")/.."
 
 TOOLS_ONLY=0
+DENSE=0
 LIST=0
 OUT=""
 for arg in "$@"; do
   case "$arg" in
     --tools-only) TOOLS_ONLY=1 ;;
+    --dense) DENSE=1 ;;
     --list) LIST=1 ;;
     *) [ -z "$OUT" ] && OUT=$arg ;;
   esac
 done
 
-# name | command, one per test file found
+SCENARIO_LANES=0
+if [ "$DENSE" -eq 1 ] && [ "$TOOLS_ONLY" -eq 0 ]; then
+  PLAN=$(dense_plan) || PLAN="full (could not read the dense test plan)"
+  PLAN_MODE=${PLAN%%$'\n'*}
+  if [[ "$PLAN_MODE" == dense\ * ]]; then
+    SCENARIO_LANES=${PLAN_MODE#dense }
+    SELECTED=$'\n'$PLAN$'\n'
+    echo "features mode: dense ($SCENARIO_LANES scenario lanes plus affected tests)"
+  else
+    echo "features mode: $PLAN_MODE"
+  fi
+fi
+
+# name | command, one per selected test file or scenario lane
 TESTS=()
 for f in worker/test_*.py tools/test_*.py viewport/test_*.gd; do
   [ -f "$f" ] || continue
   [ "$TOOLS_ONLY" -eq 1 ] && [[ "$f" != tools/* ]] && continue
+  if [ "$SCENARIO_LANES" -gt 0 ] && [ "$f" != worker/test_scenario.py ] &&
+     [[ "$SELECTED" != *$'\n'"$f"$'\n'* ]]; then continue; fi
   test_runner_for "$f"
   [ -z "$TEST_CMD" ] && continue
+  if [ "$SCENARIO_LANES" -gt 0 ] && [ "$f" = worker/test_scenario.py ]; then
+    SCENARIO_ARGS=--dense
+    if [[ "$SELECTED" == *$'\n'"$f"$'\n'* ]]; then
+      SCENARIO_ARGS=
+      echo "features mode: running all scenario models (affected)"
+    fi
+    for ((lane=1; lane<=SCENARIO_LANES; lane++)); do
+      TESTS+=("$TEST_NAME-$lane|$TEST_CMD -- --lane $lane/$SCENARIO_LANES $SCENARIO_ARGS")
+    done
+    continue
+  fi
   TESTS+=("$TEST_NAME|$TEST_CMD")
 done
 
@@ -85,8 +159,8 @@ fi
 
 . tools/gate.sh || exit 1
 set_test_tmpdir || exit 1
-if [ -z "$OUT" ]; then OUT=$(mktemp -d "${TEST_TMPDIR%/}/napkin-feature.XXXXXX") || exit 1; fi
-mkdir -p "$OUT" || exit 1
+if [ -z "$OUT" ]; then OUT=$(make_test_output feature) || exit 1; fi
+mkdir -p "$OUT" && touch "$OUT/.metadata_never_index" || exit 1
 OUT_PARENT=$(cd "$(dirname "$OUT")" && pwd -P)
 TMP_REAL=$(cd "$TEST_TMPDIR" && pwd -P)
 if [ "$OUT_PARENT" = "$TMP_REAL" ]; then

@@ -77,15 +77,16 @@ confirmed meshes, the worker link, typed values, drawing rules, viewport tests) 
 
 ## Tests
 - Two kinds of test (P07): feature tests check Napkin's answers against FreeCAD with no window
-  (`tools/TEST_WITHOUT_THE_APP.sh`, ~10 s, all side by side; it finds every `worker/test_*.py`, `tools/test_*.py` and
+  (`tools/TEST_WITHOUT_THE_APP.sh`, all side by side; it finds every `worker/test_*.py`, `tools/test_*.py` and
   `viewport/test_*.gd` itself, T95, `--list` shows them; the folder guides say how); UI tests drive the viewport.
   A new feature gets a numbered file in `worker/scenario/` first (run the feature tests while building it), then a
   quick-test step once its tool exists.
-- After every change: `tools/TEST_YOUR_CODE_FAST.sh` (~8 s): the feature tests beside every viewport feature once, in three
-  Godot windows side by side (`--quicktest --quick-lane=N`, T49; `--one` for a single window), each step checking its
-  own answer. Each window starts its own worker on a port it owns, so test runs never touch a running Napkin
-  or each other.
-- Before a merge: `tools/TEST_BEFORE_MERGING.sh` (the quick test, then the full test, one verdict; failures listed in
+- After every change: `tools/TEST_YOUR_CODE_FAST.sh` (~32 s measured with the hopper idle). It runs the dense worker
+  set (T188, ~6 s on its own) and the tests covering changed files. A change without a coverage mapping triggers
+  the full feature suite. Three Godot windows check each viewport feature once (`--quicktest --quick-lane=N`,
+  T49; `--one` for a single window). Each window starts its own worker on its own port.
+- Before a merge: `tools/TEST_BEFORE_MERGING.sh` (the quick test with the complete feature suite, then the full test,
+  one verdict; failures listed in
   `tests/known_failures.txt` with their Work list item pass, nothing else, P18). When only tools, hooks, docs or
   top-level guides changed, quick and gate runs skip viewport, worker and full tests and run parse plus `tools-*`
   feature tests (`--full` or `GATE_FULL=1` forces everything).

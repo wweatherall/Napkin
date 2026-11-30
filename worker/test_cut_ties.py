@@ -7,7 +7,9 @@ push-up detach, and region pushes leaving ties intact.
 
   freecadcmd worker/test_cut_ties.py        (TESTDIR=<folder> for its files)"""
 import os
+from pathlib import Path
 import sys
+import tempfile
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -58,7 +60,12 @@ def prop_len(oid, body, obj_name, val):
             "property": "LengthFwd", "value": val, "mode": "value"}
 
 
-tmp = os.environ.get("TESTDIR", "/tmp/cut_ties_test")
+tmp = os.environ.get("TESTDIR")
+if tmp is None:
+    scratch = Path(__file__).resolve().parents[1] / "scratch"
+    scratch.mkdir(exist_ok=True)
+    tmp = tempfile.mkdtemp(prefix="napkin-cut-ties-", dir=scratch)
+    (Path(tmp) / ".metadata_never_index").touch()
 os.makedirs(tmp, exist_ok=True)
 
 # 1. Expression drives depth regardless of op distance, different start levels (boss), shallower + deeper, push-up detach

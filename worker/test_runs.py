@@ -5,7 +5,9 @@ hole of a run, undo and redo.
   freecadcmd worker/test_runs.py        (TESTDIR=<folder> for its files)"""
 import json
 import os
+from pathlib import Path
 import sys
+import tempfile
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -16,7 +18,12 @@ from test_native_common import (
     HOPS, R, V1, bodies_of, check, diff, fresh, hole, kinds, push, statuses, vol,
 )
 
-tmp = os.environ.get("TESTDIR", "/tmp/runs_test")
+tmp = os.environ.get("TESTDIR")
+if tmp is None:
+    scratch = Path(__file__).resolve().parents[1] / "scratch"
+    scratch.mkdir(exist_ok=True)
+    tmp = tempfile.mkdtemp(prefix="napkin-runs-", dir=scratch)
+    (Path(tmp) / ".metadata_never_index").touch()
 os.makedirs(tmp, exist_ok=True)
 
 # ---------- runs: back-to-back cuts share one Cut, back-to-back merges one MultiFuse (Q20) ----------
