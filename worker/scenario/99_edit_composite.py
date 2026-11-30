@@ -207,77 +207,18 @@ def _run_generations(ctx, root_dir):
     ctx.check("... and the retry saves it", s.rev == 4 and _whole_fcstd(cp_path) and int(read_journal(cp_path)["rev"]) == 4)
     s.close()
 
-    # 2. Legacy upgrade & floor rebuild & sha mismatch
-    upg_dir = os.path.join(root_dir, "gen-legacy")
-    shutil.copytree(LEGACY_FIXTURE, upg_dir)
-    upg_p = os.path.join(upg_dir, "model.FCStd")
-    with open(os.path.join(upg_dir, "model.unmatched.FCStd"), "wb") as f:
-        f.write(b"user-unmatched-bytes")
-    s = Session(upg_p)
-    res99 = "b99_" + f"{99:032x}"
-    ctx.check("legacy fixture opens with full history, undo_floor=4, dropped, reserved_ids, units, WorkshopCube",
-              not s.external and s.undo_floor == 4 and len(s.applied) == 26 and len(s.dropped) == 2
-              and res99 in s.ids.reserved and s.units == "in-frac:1/16"
-              and s.doc.getObject("WorkshopCube") is not None and len(s.model.bodies()) == 13)
-    kept_to_floor = [e["op"] for e in s.applied[:6]]
-    how_u, _ = s.sync(kept_to_floor)
-    ctx.check("legacy fixture undoes > 20 steps via floor copy and keeps WorkshopCube",
-              how_u == "rebuilt" and s.doc.getObject("WorkshopCube") is not None and len(s.model.bodies()) == 3)
-    refused_below = False
+    # 2. An old layout (A44): a .napkin.json beside the model is refused and nothing changes (the updater folds it)
+    old_dir = os.path.join(root_dir, "gen-legacy")
+    shutil.copytree(LEGACY_FIXTURE, old_dir)
+    before_old = {n: Path(old_dir, n).read_bytes() for n in sorted(os.listdir(old_dir))}
+    refused = None
     try:
-        s.sync([e["op"] for e in s.applied[:2]])
-    except OpError:
-        refused_below = True
-    ctx.check("legacy fixture refuses undo before undo_floor", refused_below)
-
-    os.chmod(upg_dir, 0o555)
-    ro_failed = False
-    try:
-        s.save()
-    except PermissionError:
-        ro_failed = True
-    finally:
-        os.chmod(upg_dir, 0o755)
-    ctx.check("failed save on legacy model leaves old journal and floor copy in place",
-              ro_failed and os.path.exists(os.path.join(upg_dir, "model.napkin.json"))
-              and os.path.exists(os.path.join(upg_dir, "model.floor.FCStd")))
-    s.save()
-    ctx.check("first save removes legacy journal/floor and preserves .unmatched",
-              sorted(os.listdir(upg_dir)) == ["model.FCStd", "model.unmatched.FCStd"])
-    s.close()
-
-    alone_dir = os.path.join(root_dir, "gen-legacy-alone")
-    os.makedirs(alone_dir, exist_ok=True)
-    alone_p = os.path.join(alone_dir, "model.FCStd")
-    shutil.copy2(upg_p, alone_p)
-    s = Session(alone_p)
-    ctx.check("reopening upgraded .FCStd alone keeps bodies, WorkshopCube, floor, dropped, reserved_ids, units",
-              not s.external and s.undo_floor == 4 and len(s.applied) == 6 and len(s.dropped) == 2
-              and res99 in s.ids.reserved and s.units == "in-frac:1/16"
-              and s.doc.getObject("WorkshopCube") is not None and len(s.model.bodies()) == 3)
-    more_u = []
-    for n in range(20, 32):
-        more_u += _board(n)
-    s.sync(kept_to_floor + more_u)
-    how_u2, _ = s.sync(kept_to_floor)
-    ctx.check("upgraded .FCStd alone still rebuilds > 20 steps from embedded floor copy",
-              how_u2 == "rebuilt" and s.doc.getObject("WorkshopCube") is not None and len(s.model.bodies()) == 3)
-    s.close()
-
-    mm_dir = os.path.join(root_dir, "gen-legacy-mismatch")
-    shutil.copytree(LEGACY_FIXTURE, mm_dir)
-    mm_p = os.path.join(mm_dir, "model.FCStd")
-    mm_jp = os.path.join(mm_dir, "model.napkin.json")
-    with open(mm_jp) as f:
-        mm_j = json.load(f)
-    mm_j["file_sha256"] = "0" * 64
-    with open(mm_jp, "w") as f:
-        json.dump(mm_j, f)
-    s = Session(mm_p)
-    ctx.check("legacy journal with mismatched sha opens external on first open", s.external and s.undo_floor == 26)
-    s.save()
-    ctx.check("... and first save removes the old journal and floor file", os.listdir(mm_dir) == ["model.FCStd"])
-    s.close()
+        Session(os.path.join(old_dir, "model.FCStd")).close()
+    except OpError as e:
+        refused = str(e)
+    ctx.check("opening a model with a .napkin.json beside it says to run the updater and changes nothing",
+              refused == S.OLD_FILE_MSG
+              and {n: Path(old_dir, n).read_bytes() for n in sorted(os.listdir(old_dir))} == before_old)
 
     # 3. Drawing export, GLB write skipping, and backup preference restoration
     prefs = App.ParamGet("User parameter:BaseApp/Preferences/Document")

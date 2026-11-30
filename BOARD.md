@@ -77,7 +77,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H251 | Codex | **Done**: for review (claude) | T201: old-layout models go through the updater, not through open | [H251](docs/handoff/H251-old-layouts-to-updater.md) |  |
 | H252 | either | **Ready** | T202: main.gd's 22 test-mode flags become one suite name | [H252](docs/handoff/H252-one-suite-name.md) |  |
 
 <!-- end of job table -->

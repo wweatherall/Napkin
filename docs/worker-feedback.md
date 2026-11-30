@@ -183,3 +183,6 @@
 ### 2026-11-30 16:19 — H250 (claude, 1bd7b22e-c344-4322-8e88-40bb8378d5af, first submit)
 - **How was working on this job in our code base?** The brief was clear and the mutation results pointed straight at untested behaviour; writing the checks as behaviours turned up a real crash. The recorded run was on an older serve.py than my branch, so I had to map line numbers by hand, and job.py run's 10 minute limit cut the first score off.
 - **Any improvements you can think of?** Let mutate.py map saved survivors onto the current source and score just those; make --score resumable instead of truncating; and let the gate honour known_failures.txt for feature tests, so a job that finds a bug does not have to invent its own exemption.
+### 2026-11-30 17:02 — H251 (claude, 87c4adb9-ca44-4d69-931c-80f59a063cb2, first submit)
+- **How was working on this job in our code base?** Clear brief; the finding-15 line numbers and reading path made the legacy branch quick to find. The fixture-in-DEFAULT_PATHS trap wasn't mentioned and would have eaten the test fixture.
+- **Any improvements you can think of?** mutate.py could take --function NAME to score one function's mutants directly; I wrote a 15-line targets builder in scratch to do it.

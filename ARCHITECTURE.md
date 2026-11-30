@@ -107,7 +107,7 @@ One-line index per module (`tools/architecture_map.py`). Per-file details, warni
 - `worker/push.py` — Rectangles and Push/Pull: new boards, cuts and joins, through-cuts (I24), pocket-floor ties (T59)
 - `worker/replay.py` — Napkin worker: keeps a live FreeCAD document and edits it with native features
 - `worker/serve.py` — The connection loop: one worker serving every window (W13), and the one-off replay (main)
-- `worker/session.py` — Session: one live document bound to one .FCStd file; sync, undo, journal, saving (A23, A42)
+- `worker/session.py` — Session: one live document bound to one .FCStd file; sync, undo, journal, saving (A23, A44)
 - `worker/update_old_files.py` — One-time updater for pre-H199/H204 saved files (.FCStd and .json) (T159, T139, A43, G09); session.py reads its old-name tables to refuse a file not yet updated
 - `worker/visibility.py` — Hide and unhide (T28, I37): SketchUp-style hiding, kept as a board property so it is undoable and saved
 

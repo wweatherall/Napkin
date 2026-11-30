@@ -1,7 +1,7 @@
 """Reading a model's journal without FreeCAD (A44, H249): plain python3 can import this (drawing.py does).
 
 The journal lives in the .FCStd's Document.xml Meta as `NapkinJournal`; a legacy `<model>.napkin.json` beside it
-is read too (the first save upgrades it). Entry points: read_journal, validate_journal, JOURNAL_FORMAT."""
+is read too (tools/UPDATE_OLD_FILES.py folds it in, A44). Entry points: read_journal, validate_journal, JOURNAL_FORMAT."""
 import json
 import xml.etree.ElementTree as ET
 import zipfile
