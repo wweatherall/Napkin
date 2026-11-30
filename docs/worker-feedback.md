@@ -165,3 +165,7 @@
 ### 2026-11-30 14:19 — H245 (claude, 20e6cfea-bbbe-4d2f-bb35-35c0df137c84, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** Brief was clear. The surprise was the score tool: a candidate that crashes on clean code counts as a kill, and the all-dense-models command does, which gave a false 353 of 353. Saved results had gone stale for 1372 of 2321 targets; I mapped them by line diff.
 - **Any improvements you can think of?** mutate.py --score should run each candidate on clean code first and refuse one that fails; and remap stale targets by line diff instead of skipping them.
+
+### 2026-11-30 15:00 — H247 (claude, e3673a7d-62f1-4ce4-b991-a644fb294974, first submit)
+- **How was working on this job in our code base?** Brief was clear and sized right; the suspects list saved time (move/push turned out to share nothing). Nothing blocked me.
+- **Any improvements you can think of?** job.py run -- job.py test is the obvious chain but BOARD.md only shows each half; one line with the combined command would help. The helper-search in a probe like this wants a ready list of app files, which find_duplicates.app_files() now gives.
