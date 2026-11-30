@@ -98,6 +98,7 @@ def parse_args(argv):
     parser.add_argument("--lane", metavar="K/N", default="1/1")
     parser.add_argument("--dense", action="store_true")
     parser.add_argument("--deep", action="store_true", default=os.environ.get("NAPKIN_SCENARIO_DEEP") == "1")
+    parser.add_argument("--models", metavar="LIST", help="comma-separated scenario model filenames")
     parser.add_argument("--update-cost", action="store_true")
     args = parser.parse_args(argv)
     try:
@@ -106,7 +107,9 @@ def parse_args(argv):
         lane, count = 0, 0
     if not 1 <= lane <= count:
         raise ValueError("--lane must be K/N with 1 <= K <= N")
-    if args.update_cost and (args.dense or args.deep or count != 1):
+    if args.dense and args.models:
+        raise ValueError("--dense and --models cannot be used together")
+    if args.update_cost and (args.dense or args.deep or args.models or count != 1):
         raise ValueError("--update-cost needs a level-1 unsharded run of all the models")
     return args, lane, count
 
@@ -142,6 +145,8 @@ def main(argv):
         costs = load_costs(modules) if count > 1 else {}
         if args.dense:
             modules = select_models(modules, json.loads((TESTS / "dense_set.json").read_text())["models"])
+        elif args.models:
+            modules = select_models(modules, [name.strip() for name in args.models.split(",") if name.strip()])
         names = plan_lanes(modules, count, costs)[lane - 1] if count > 1 else tuple(modules)
         print(f"scenario lane {lane}/{count}: {' '.join(names)}", flush=True)
         ctx = Scenario(count_fixture=lane == 1, deep=args.deep)

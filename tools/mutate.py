@@ -28,7 +28,9 @@ import os
 from pathlib import Path
 import random
 import re
+import shlex
 import signal
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -52,9 +54,11 @@ ARITHMETIC = {
 }
 RUN_TEST = """
 source tools/featuretest.sh
-test_runner_for "$1"
+f=$1
+shift
+test_runner_for "$f"
 [ -n "$TEST_CMD" ] || exit 2
-run_test_command $TEST_CMD
+run_test_command $TEST_CMD "$@"
 """
 PARSE_TEST = "tools/CHECK_THE_SCRIPTS_PARSE.sh"
 QUICK_TEST = "tools/TEST_YOUR_CODE_FAST.sh"
@@ -818,6 +822,275 @@ def write_matrix(path, results, timings):
     temporary.replace(path)
 
 
+def sanitize_name(text):
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "-", text).strip("-.")
+    return cleaned or "run"
+
+
+def default_targets_name(test_files):
+    if len(test_files) <= 3:
+        return sanitize_name("-".join(Path(file).stem for file in test_files))
+    digest = hashlib.sha256(",".join(sorted(test_files)).encode()).hexdigest()[:8]
+    return f"{len(test_files)}-tests-{digest}"
+
+
+def default_score_name(candidates):
+    if len(candidates) == 1:
+        parts = shlex.split(candidates[0])
+        if "--models" in parts:
+            idx = parts.index("--models")
+            if idx + 1 < len(parts):
+                return sanitize_name(Path(parts[0]).stem + "-" + parts[idx + 1])
+        return sanitize_name(Path(parts[0]).stem)
+    digest = hashlib.sha256("\n".join(candidates).encode()).hexdigest()[:8]
+    return f"{len(candidates)}-tests-{digest}"
+
+
+def resolve_modules(modules, spec):
+    selected = []
+    for raw in spec.split(","):
+        item = raw.strip()
+        if not item:
+            continue
+        if item in modules:
+            selected.append(item)
+            continue
+        matches = [file for file in modules if Path(file).name == item]
+        if len(matches) == 1:
+            selected.append(matches[0])
+        elif len(matches) > 1:
+            raise ValueError(f"ambiguous module {item!r}: {', '.join(matches)}")
+        else:
+            raise ValueError(f"unknown module {item!r}")
+    if not selected:
+        raise ValueError("--modules requires at least one module")
+    return set(selected)
+
+
+def load_saved_rows(journal):
+    """Read saved mutation results without modifying the journal; reject missing or older-version files."""
+    if not journal.is_file():
+        raise RuntimeError(f"missing saved results: {journal}")
+    rows = {}
+    with journal.open("rb") as stream:
+        for line_no, raw in enumerate(stream, 1):
+            if not raw.endswith(b"\n"):
+                break
+            try:
+                row = json.loads(raw)
+            except (UnicodeError, json.JSONDecodeError) as exc:
+                raise RuntimeError(f"{journal}:{line_no} is not valid JSON: {exc}") from exc
+            if (not isinstance(row, dict)
+                    or not {"id", "function", "operator", "digest", "tests"}.issubset(row)
+                    or not isinstance(row["id"], str) or ":" not in row["id"]
+                    or not isinstance(row["tests"], list)
+                    or any(not isinstance(t, dict) or not {"file", "outcome", "checks"}.issubset(t)
+                           or not isinstance(t["checks"], list) for t in row["tests"])):
+                raise RuntimeError(
+                    f"{journal} is from an older mutate version (expected id, function, operator, digest, tests)"
+                )
+            rows[row["id"]] = row
+    if not rows:
+        raise RuntimeError(f"{journal} has no saved results")
+    return rows
+
+
+def build_targets(rows, test_files, modules_filter=None):
+    test_set = set(test_files)
+    targets = []
+    for row in rows.values():
+        file = row["id"].split(":", 1)[0]
+        if modules_filter is not None and file not in modules_filter:
+            continue
+        killing = [t for t in row["tests"] if t["file"] in test_set and t["outcome"] != "survived"]
+        if not killing:
+            continue
+        targets.append({
+            "id": row["id"],
+            "file": file,
+            "function": row["function"],
+            "operator": row["operator"],
+            "digest": row["digest"],
+            "checks": sorted({name for t in killing for name in t["checks"]}),
+            "killed_by": sorted({t["file"] for t in killing}),
+        })
+    return targets
+
+
+def write_targets(path, test_files, targets, modules_filter=None):
+    payload = {
+        "version": 1,
+        "tests": sorted(set(test_files)),
+        "modules": sorted(modules_filter) if modules_filter is not None else None,
+        "targets": targets,
+    }
+    temporary = path.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(payload, indent=2) + "\n")
+    temporary.replace(path)
+
+
+def run_candidate(tree, candidate, inventory, budget):
+    parts = shlex.split(candidate)
+    if not parts:
+        raise ValueError("empty candidate test command")
+    entry = parts[0]
+    info = inventory.get(entry)
+    gd = entry.endswith(".gd")
+    if info is not None:
+        timeout = max(30, 3 * info["seconds"])
+        known_checks = info["checks"]
+    else:
+        timeout = 180
+        known_checks = ()
+    if (tree / entry).is_file() and entry.endswith((".py", ".gd")):
+        command = ["bash", "-c", RUN_TEST, "_", entry, *parts[1:]]
+    else:
+        command = parts
+    return {"file": candidate, **run_logged(
+        tree, command, timeout, budget,
+        lambda rc, log: classify_test(rc, log, known_checks, script_errors=gd))}
+
+
+def run_score_mutant(tree, mutant, module, candidates, inventory, budget):
+    started = time.monotonic()
+    path = tree / mutant.file
+    if path.read_bytes() != module.source:
+        raise RuntimeError(f"{mutant.file} differs from the detached revision")
+    clear_bytecode(path)
+    results = []
+    left = []
+    try:
+        path.write_bytes(mutant.apply(module.source))
+        for candidate in candidates:
+            result = run_candidate(tree, candidate, inventory, budget)
+            results.append(result)
+            if result["outcome"] != "survived":
+                break
+    finally:
+        path.write_bytes(module.source)
+        clear_bytecode(path)
+        left = ensure_clean(tree)
+    elapsed = round(time.monotonic() - started, 3)
+    row = {"id": mutant.id, "function": mutant.function, "operator": mutant.operator,
+           "digest": module.digest, "status": mutation_status(results), "tests": results, "seconds": elapsed}
+    if left:
+        row["left_changes"] = left
+    return row
+
+
+def print_score_report(targets_by_id, scored_rows, stale):
+    total_targets = len(targets_by_id)
+    kept_rows = [row for row in scored_rows if row["status"] != "survived"]
+    lost_rows = [row for row in scored_rows if row["status"] == "survived"]
+    times = [row["seconds"] for row in scored_rows]
+    median_s = statistics.median(times) if times else 0.0
+    total_s = sum(times)
+    stale_note = f" ({len(stale)} stale skipped)" if stale else ""
+    print(f"kept {len(kept_rows)} of {total_targets}{stale_note}; "
+          f"median {median_s:.3f} s, total {total_s:.2f} s", flush=True)
+    by_module = defaultdict(lambda: [0, 0])
+    for row in scored_rows:
+        file = row["id"].split(":", 1)[0]
+        by_module[file][1] += 1
+        if row["status"] != "survived":
+            by_module[file][0] += 1
+    for file in sorted(by_module):
+        kept, count = by_module[file]
+        print(f"  {file}: kept {kept} of {count}", flush=True)
+    if stale:
+        stale_by_file = Counter_map = defaultdict(int)
+        for target in stale:
+            stale_by_file[target["id"].split(":", 1)[0]] += 1
+        summary = ", ".join(f"{file} ({count})" for file, count in sorted(stale_by_file.items()))
+        print(f"stale targets (digest mismatch, not scored): {summary}", flush=True)
+    if lost_rows:
+        print("lost mutants:", flush=True)
+        grouped = defaultdict(list)
+        for row in lost_rows:
+            file = row["id"].split(":", 1)[0]
+            grouped[(file, row["function"])].append(row)
+        for (file, func), rows in sorted(grouped.items()):
+            print(f"  {file} :: {func}", flush=True)
+            for row in rows:
+                checks = targets_by_id[row["id"]].get("checks", [])
+                checks_text = ", ".join(checks) if checks else "(no named check)"
+                print(f"    {row['id']} [{row['operator']}] old checks: {checks_text}", flush=True)
+
+
+def run_score(root, directory, modules, targets_path, candidates, inventory, lanes, budget, score_name,
+              modules_filter=None):
+    data = json.loads(targets_path.read_text())
+    if not isinstance(data, dict) or not isinstance(data.get("targets"), list):
+        raise ValueError(f"invalid targets file: {targets_path}")
+    raw_targets = data["targets"]
+    if modules_filter is not None:
+        raw_targets = [t for t in raw_targets if t["id"].split(":", 1)[0] in modules_filter]
+    mutant_by_id = {m.id: m for module in modules.values() for m in module.mutants}
+    stale = []
+    active = []
+    for target in raw_targets:
+        file = target["id"].split(":", 1)[0]
+        module = modules.get(file)
+        if module is None or target.get("digest") != module.digest or target["id"] not in mutant_by_id:
+            stale.append(target)
+        else:
+            active.append(target)
+    targets_by_id = {target["id"]: target for target in active}
+    score_path = directory / f"score-{score_name}.jsonl"
+    if not active:
+        score_path.write_text("")
+        print_score_report(targets_by_id, [], stale)
+        return 0
+    revision = git(root, "rev-parse", "HEAD").strip()
+    inputs = ("worker", "tools/featuretest.sh", "tools/test_*.py", "tests", ":(exclude)tests/kill_matrix.json",
+              ":(exclude)tests/kill_matrix_viewport.json")
+    required = git(root, "diff", "--name-only", revision, "--", *inputs)
+    if required:
+        raise RuntimeError(f"commit the mutation inputs before running:\n{required}")
+    lock = threading.Lock()
+    jobs = iter(active)
+    scored = []
+    completed = 0
+
+    def run_lane(tree):
+        nonlocal completed
+        try:
+            while True:
+                budget.check()
+                with lock:
+                    target = next(jobs, None)
+                if target is None:
+                    return
+                mutant = mutant_by_id[target["id"]]
+                result = run_score_mutant(tree, mutant, modules[mutant.file], candidates, inventory, budget)
+                with lock:
+                    record_result(journal_stream, result)
+                    scored.append(result)
+                    completed += 1
+                    if completed % 20 == 0:
+                        print(f"Scored {completed}/{len(active)} targets", flush=True)
+        except StopRun:
+            return
+        except BaseException:
+            budget.stopped.set()
+            raise
+
+    lane_count = min(lanes, len(active))
+    with score_path.open("w") as journal_stream:
+        with ExitStack() as stack:
+            trees = []
+            for i in range(lane_count):
+                budget.check()
+                trees.append(stack.enter_context(lane_tree(root, directory / f"tree-{i + 1}", revision)))
+            with ThreadPoolExecutor(max_workers=lane_count) as pool:
+                futures = [pool.submit(run_lane, tree) for tree in trees]
+                for future in futures:
+                    future.result()
+    print_score_report(targets_by_id, scored, stale)
+    print(f"Wrote {len(scored)} scored targets to {score_path.relative_to(root)}", flush=True)
+    return 0
+
+
 def positive_int(value):
     number = int(value)
     if number < 1:
@@ -837,6 +1110,15 @@ def main(argv=None):
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--list", metavar="FILE", help="list mutation IDs and functions")
     modes.add_argument("--matrix", action="store_true", help="export saved results")
+    modes.add_argument("--targets-from", metavar="TESTS",
+                       help="build targets-<name>.json from saved results for comma-separated test files")
+    modes.add_argument("--score", metavar="CANDIDATE", nargs="+",
+                       help="score candidate test file(s) or command(s) against --targets")
+    parser.add_argument("--targets", metavar="FILE", help="target set JSON file for --score")
+    parser.add_argument("--modules", metavar="FILES",
+                        help="comma-separated module files to include in --targets-from or --score")
+    parser.add_argument("--name", metavar="NAME",
+                        help="name suffix for targets-<name>.json or score-<name>.jsonl")
     parser.add_argument("--gd", nargs="?", const="", metavar="viewport/file.gd",
                         help="mutate viewport scripts, or just the named file")
     parser.add_argument("--with-quick", action="store_true", help="also run the viewport quick test with --gd")
@@ -846,6 +1128,14 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.with_quick and args.gd is None:
         parser.error("--with-quick requires --gd")
+    if args.score and not args.targets:
+        parser.error("--score requires --targets")
+    if args.targets and not args.score:
+        parser.error("--targets requires --score")
+    if args.modules and not (args.targets_from or args.score):
+        parser.error("--modules requires --targets-from or --score")
+    if args.gd is not None and (args.targets_from or args.score):
+        parser.error("--gd cannot be used with --targets-from or --score")
     args.gd_paths = None
     if args.gd is not None:
         args.gd_paths = viewport_files(ROOT)
@@ -901,11 +1191,41 @@ def report_metric_findings(directory, journal, modules, selected):
 def run_or_export(args, directory, budget):
     gd = args.gd_paths is not None
     modules = load_modules(ROOT, args.gd_paths, find_gd_mutants if gd else find_mutants)
+    modules_filter = resolve_modules(modules, args.modules) if args.modules else None
+    journal = directory / "results.jsonl"
+    if args.targets_from:
+        test_files = [item.strip() for item in args.targets_from.split(",") if item.strip()]
+        if not test_files:
+            raise ValueError("--targets-from requires at least one test file")
+        rows = load_saved_rows(journal)
+        targets = build_targets(rows, test_files, modules_filter)
+        name = sanitize_name(args.name) if args.name else default_targets_name(test_files)
+        path = directory / f"targets-{name}.json"
+        write_targets(path, test_files, targets, modules_filter)
+        print(f"Wrote {len(targets)} targets from {len(rows)} saved mutants to {path.relative_to(ROOT)}",
+              flush=True)
+        return 0
+    inventory_path = ROOT / "tests" / "test_inventory.json"
+    feature_tests = json.loads(inventory_path.read_text())["files"] if inventory_path.is_file() else []
+    if args.score:
+        inventory = {test["file"]: test for test in feature_tests if test["suite"] in ("worker", "tools")}
+        targets_path = Path(args.targets)
+        if not targets_path.is_absolute():
+            targets_path = ROOT / targets_path
+        score_name = sanitize_name(args.name) if args.name else default_score_name(args.score)
+        previous_handlers = {}
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            previous_handlers[sig] = signal.signal(sig, lambda *_: budget.stopped.set())
+        try:
+            return run_score(ROOT, directory, modules, targets_path, args.score, inventory,
+                             args.lanes, budget, score_name, modules_filter)
+        finally:
+            for sig, handler in previous_handlers.items():
+                signal.signal(sig, handler)
+
     selected = [mutant for module in modules.values()
                 for mutant in sample_mutants(module.mutants, args.sample)]
-    journal = directory / "results.jsonl"
     saved = saved_results(journal, modules)
-    feature_tests = json.loads((ROOT / "tests" / "test_inventory.json").read_text())["files"]
     gd_tests = None
     if gd:
         inventory = {test["file"]: test for test in feature_tests if test["suite"] == "viewport"}

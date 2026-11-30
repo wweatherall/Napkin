@@ -428,6 +428,154 @@ with TemporaryDirectory() as lane:
           (lane / "drawing one.FCStd").read_text() == "original" and not (lane / "stray.txt").exists())
     check("the reset lane names the files the test changed", sorted(left) == ["drawing one.FCStd", "stray.txt"])
 
+with TemporaryDirectory(prefix="mutate-score-", dir=ROOT / "scratch") as folder:
+    repo = Path(folder)
+    for name in ("tools", "worker", "scratch", "scratch/mutation", "tests"):
+        (repo / name).mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ROOT / "tools/featuretest.sh", repo / "tools/featuretest.sh")
+    mod_a = repo / "worker/alpha.py"
+    mod_b = repo / "worker/beta.py"
+    src_a = b"def calc(x):\n    if x > 0:\n        return x + 1\n    return 0\n"
+    src_b = b"def flag():\n    return True\n"
+    mod_a.write_bytes(src_a)
+    mod_b.write_bytes(src_b)
+    test_a = repo / "worker/test_a.py"
+    test_b = repo / "worker/test_b.py"
+    test_cand_all = repo / "worker/test_cand_all.py"
+    test_cand_partial = repo / "worker/test_cand_partial.py"
+    test_a.write_text("# runner: python3\nprint('A TESTS: 1 passed, 0 failed')\n")
+    test_b.write_text("# runner: python3\nprint('B TESTS: 1 passed, 0 failed')\n")
+    test_cand_all.write_text(
+        "# runner: python3\n"
+        "import sys\n"
+        "from alpha import calc\n"
+        "from beta import flag\n"
+        "assert calc(2) == 3, 'calc positive'\n"
+        "assert calc(0) == 0, 'calc zero'\n"
+        "assert flag() is True, 'flag true'\n"
+        "print('CAND TESTS: 3 passed, 0 failed')\n"
+    )
+    test_cand_partial.write_text(
+        "# runner: python3\n"
+        "from alpha import calc\n"
+        "if calc(2) != 3:\n"
+        "    print('FAIL calc positive  got', calc(2))\n"
+        "    print('CAND TESTS: 0 passed, 1 failed')\n"
+        "else:\n"
+        "    print('CAND TESTS: 1 passed, 0 failed')\n"
+    )
+    run_git = lambda *a: subprocess.run(["git", *a], cwd=repo, capture_output=True, text=True, check=True)
+    run_git("init", "-q")
+    run_git("add", ".")
+    run_git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "fixture")
+
+    muts_a = find_mutants("worker/alpha.py", src_a)
+    muts_b = find_mutants("worker/beta.py", src_b)
+    m_arith = next(m for m in muts_a if m.operator == "arithmetic-+-to--")
+    m_ret = next(m for m in muts_a if m.operator == "return-none" and m.line == 4)
+    m_bool = next(m for m in muts_b if m.operator == "flip-bool")
+    dig_a = hashlib.sha256(src_a).hexdigest()
+    dig_b = hashlib.sha256(src_b).hexdigest()
+
+    journal = repo / "scratch/mutation/results.jsonl"
+    saved_rows = [
+        {"id": m_arith.id, "function": m_arith.function, "operator": m_arith.operator, "digest": dig_a,
+         "status": "killed", "seconds": 0.2, "tests": [
+             {"file": "worker/test_a.py", "outcome": "killed", "reason": "failed check", "checks": ["a check"], "seconds": 0.1},
+             {"file": "worker/test_b.py", "outcome": "killed", "reason": "failed check", "checks": ["b check"], "seconds": 0.1},
+         ]},
+        {"id": m_ret.id, "function": m_ret.function, "operator": m_ret.operator, "digest": dig_a,
+         "status": "killed", "seconds": 0.2, "tests": [
+             {"file": "worker/test_a.py", "outcome": "killed", "reason": "failed check", "checks": ["ret zero check"], "seconds": 0.1},
+             {"file": "worker/test_b.py", "outcome": "survived", "reason": "", "checks": [], "seconds": 0.1},
+         ]},
+        {"id": m_bool.id, "function": m_bool.function, "operator": m_bool.operator, "digest": dig_b,
+         "status": "killed", "seconds": 0.2, "tests": [
+             {"file": "worker/test_b.py", "outcome": "killed", "reason": "failed check", "checks": ["bool check"], "seconds": 0.1},
+         ]},
+    ]
+    journal.write_text("".join(json.dumps(r) + "\n" for r in saved_rows))
+    original_journal_bytes = journal.read_bytes()
+
+    with patch.object(_mutate, "ROOT", repo), patch.object(_mutate, "run_test", side_effect=AssertionError("must not rerun")):
+        out_buf = StringIO()
+        with patch("sys.stdout", out_buf):
+            rc = _mutate.main(["--targets-from", "worker/test_a.py,worker/test_b.py", "--name", "grp"])
+    targets_file = repo / "scratch/mutation/targets-grp.json"
+    targets_data = json.loads(targets_file.read_text()) if targets_file.is_file() else {}
+    target_ids = [t["id"] for t in targets_data.get("targets", [])]
+    check("targets: built from saved results, no rerun", rc == 0 and len(target_ids) == 3)
+    arith_target = next((t for t in targets_data.get("targets", []) if t["id"] == m_arith.id), {})
+    check("targets: a mutant killed by two group files appears once",
+          target_ids.count(m_arith.id) == 1 and arith_target.get("checks") == ["a check", "b check"])
+
+    with patch.object(_mutate, "ROOT", repo):
+        buf_all = StringIO()
+        with patch("sys.stdout", buf_all):
+            rc_all = _mutate.main(["--score", "worker/test_cand_all.py", "--targets", str(targets_file),
+                                   "--lanes", "1", "--name", "all"])
+        buf_part = StringIO()
+        with patch("sys.stdout", buf_part):
+            rc_part = _mutate.main(["--score", "worker/test_cand_partial.py", "--targets", str(targets_file),
+                                    "--lanes", "1", "--modules", "worker/alpha.py", "--name", "part"])
+    check("score: a candidate that catches everything reports kept M of M",
+          rc_all == 0 and "kept 3 of 3" in buf_all.getvalue()
+          and "worker/alpha.py: kept 2 of 2" in buf_all.getvalue()
+          and "worker/beta.py: kept 1 of 1" in buf_all.getvalue())
+    check("score: a lost mutant is listed with the old check names",
+          rc_part == 0 and "kept 1 of 2" in buf_part.getvalue()
+          and m_ret.id in buf_part.getvalue() and "ret zero check" in buf_part.getvalue()
+          and m_bool.id not in buf_part.getvalue())
+    check("score: results go to their own file; results.jsonl unchanged",
+          (repo / "scratch/mutation/score-all.jsonl").is_file()
+          and (repo / "scratch/mutation/score-part.jsonl").is_file()
+          and journal.read_bytes() == original_journal_bytes)
+
+    stale_targets = repo / "scratch/mutation/targets-stale.json"
+    stale_targets.write_text(json.dumps({
+        "version": 1, "tests": ["worker/test_a.py"], "modules": None,
+        "targets": [
+            {"id": m_arith.id, "file": "worker/alpha.py", "function": m_arith.function,
+             "operator": m_arith.operator, "digest": "deadbeef", "checks": ["a check"]},
+            {"id": m_bool.id, "file": "worker/beta.py", "function": m_bool.function,
+             "operator": m_bool.operator, "digest": dig_b, "checks": ["bool check"]},
+        ],
+    }))
+    with patch.object(_mutate, "ROOT", repo):
+        buf_stale = StringIO()
+        with patch("sys.stdout", buf_stale):
+            rc_stale = _mutate.main(["--score", "worker/test_cand_all.py", "--targets", str(stale_targets),
+                                     "--lanes", "1", "--name", "stale"])
+    check("score: stale target mutant is reported and not scored",
+          rc_stale == 0 and "kept 1 of 1 (1 stale skipped)" in buf_stale.getvalue()
+          and "stale targets (digest mismatch, not scored): worker/alpha.py (1)" in buf_stale.getvalue())
+
+    with patch.object(_mutate, "ROOT", repo):
+        journal.write_text('{"id":"worker/alpha.py:1:0:flip-bool","status":"killed"}\n')
+        err_old = StringIO()
+        with patch("sys.stderr", err_old):
+            rc_old = _mutate.main(["--targets-from", "worker/test_a.py"])
+        journal.unlink()
+        err_missing = StringIO()
+        with patch("sys.stderr", err_missing):
+            rc_missing = _mutate.main(["--targets-from", "worker/test_a.py"])
+    check("targets: refuses missing or older-version results.jsonl with reason",
+          rc_old == 1 and "older mutate version" in err_old.getvalue()
+          and rc_missing == 1 and "missing saved results" in err_missing.getvalue())
+
+    cmd_args = _mutate.run_candidate.__code__.co_varnames
+    with patch.object(_mutate, "run_logged", return_value={"outcome": "survived", "reason": "", "checks": [], "seconds": 0.1}) as mock_run:
+        (repo / "worker/test_scenario.py").write_text("# runner: freecadcmd\n")
+        _mutate.run_candidate(repo, "worker/test_scenario.py -- --models 99_x.py,99_y.py", {}, _mutate.Budget())
+        called_cmd = mock_run.call_args.args[1]
+    check("score: scenario --models command forwards extra args to feature runner",
+          called_cmd[0] == "bash" and called_cmd[4:] == ["worker/test_scenario.py", "--", "--models", "99_x.py,99_y.py"])
+
+sys.path.insert(0, str(ROOT / "worker"))
+import test_scenario as _test_scenario
+sc_args, _, _ = _test_scenario.parse_args(["--models", "99_bookcase.py,99_moved.py"])
+check("scenario: --models parses comma list for select_models", sc_args.models == "99_bookcase.py,99_moved.py")
+
 counts = Counter(RESULTS)
 print(f"MUTATE TESTS: {counts[True]} passed, {counts[False]} failed")
 sys.exit(bool(counts[False]))
