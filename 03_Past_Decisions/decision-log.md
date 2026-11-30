@@ -428,6 +428,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T191 | Dense test: a bookcase built step by step, then its cut list, drawing page and glb expo... | Open |
 | T192 | Contracts for the five op types that have none (move, mirror, push_pull, fit, property_... | On the board (H242) |
 | T193 | mutate.py scores a candidate test against the mutants a group of tests caught (--target... | Open |
+| T194 | Composite test for the worker link and saving group (serve, model_units, outside_save, ... | Open |
 
 ## Tunables
 
