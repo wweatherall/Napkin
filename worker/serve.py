@@ -9,6 +9,7 @@ Entry points: handle, claim, let_go, release, save_pending, session_for."""
 import hashlib
 import json
 import os
+import signal
 import time
 from common import HERE, OpError
 from session import Session, atomic_json, file_rev
@@ -64,6 +65,9 @@ def open_reply(s, seq):
 def serve(port):
     """Long-running worker serving Napkin windows over localhost TCP (one worker per protocol version, W13).
     Wire messages, request/reply fields, events and save lifecycle are documented in docs/protocol.md."""
+    # A write to a window that has gone must fail with an error, not kill the worker and every other window's
+    # unsaved work (freecadcmd leaves SIGPIPE at its default; send() already catches OSError).
+    signal.signal(signal.SIGPIPE, signal.SIG_IGN)
     import select
     import socket
     sessions = {}
