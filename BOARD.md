@@ -77,8 +77,11 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H252 | either | **Ready** | T202: main.gd's 22 test-mode flags become one suite name | [H252](docs/handoff/H252-one-suite-name.md) |  |
+| H252 | either | In progress (claude since 17:40) | T202: main.gd's 22 test-mode flags become one suite name | [H252](docs/handoff/H252-one-suite-name.md) |  |
 | H253 | either | **Ready** | T203: the model file keeps one op list | [H253](docs/handoff/H253-one-op-list.md) |  |
+| H255 | Codex | **Ready** | T205: undo past 20 steps rebuilds from the newest autosave | [H255](docs/handoff/H255-rebuild-from-autosave.md) |  |
+| H256 | either | **Ready** | T206: facts both sides need live in one file both read | [H256](docs/handoff/H256-shared-facts.md) |  |
+| H257 | Codex | **Ready** | T207: the sync reply carries the boards | [H257](docs/handoff/H257-boards-in-the-reply.md) |  |
 
 <!-- end of job table -->
 
