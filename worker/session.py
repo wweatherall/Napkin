@@ -1,4 +1,4 @@
-"""Session: one live document bound to one .FCStd file; sync, undo, journal, saving (A23, A42).
+"""Session: one live document bound to one .FCStd file; sync, undo, journal, saving (A23, A44).
 
 Owns `IdRegistry` (`accept`, `seed_native` from BodyId/RectId/SSOp/AssemblyId/SSLineId), display units (`set_units`,
 `NapkinUnits` Meta), atomic single-file saves (`save()`: `glb_dirty`, disables `CreateBackupFiles`,
@@ -229,26 +229,6 @@ def saving_path(model_path):
     return base + ".saving" + ext
 
 
-def legacy_sidecars(model_path):
-    """Sidecar files from the pre-A42 file-and-journal layout (removed after the first save, except .unmatched)."""
-    base, ext = os.path.splitext(model_path)
-    return {
-        "journal": base + ".napkin.json",
-        "saving_journal": base + ".napkin.saving.json",
-        "prev_file": base + ".prev" + ext,
-        "prev_journal": base + ".napkin.prev.json",
-        "floor_file": base + ".floor" + ext,
-    }
-
-
-def _remove_legacy_sidecars(model_path):
-    for p in legacy_sidecars(model_path).values():
-        try:
-            os.remove(p)
-        except OSError:
-            pass
-
-
 OLD_FILE_MSG = "This file was saved by an older Napkin: run tools/UPDATE_OLD_FILES.py on it"
 
 
@@ -412,6 +392,11 @@ class Session:
         self.file_sha = None       # the sha256 of the file as we last read or wrote it: an outside save differs (A36)
         self.rev_ops = {}          # rev -> the applied entries that revision of the file holds (what a reload keeps)
         self.dropped = []          # actions an outside save didn't have, taken out by a reload (A36; T65 offers them)
+        if self.path and not fresh and os.path.exists(self.path):
+            from update_old_files import OLD_SIDECAR_SUFFIX, legacy_sidecars
+            old = [*legacy_sidecars(self.path).values(), os.path.splitext(self.path)[0] + OLD_SIDECAR_SUFFIX]
+            if any(os.path.exists(p) for p in old):
+                raise OpError(OLD_FILE_MSG)     # an older layout, refused before anything is read or removed (A44)
         if self.path and not fresh and not outside_reload:
             sp = saving_path(self.path)
             if os.path.exists(sp):
@@ -472,46 +457,25 @@ class Session:
         if outside_reload:
             validate_project(self.path)
         self._load_file()
-        from update_old_files import META_KEY_RENAMES, OLD_SIDECAR_SUFFIX
-        base = os.path.splitext(self.path)[0]
-        if any(k in self.doc.Meta for k in META_KEY_RENAMES) or os.path.exists(base + OLD_SIDECAR_SUFFIX):
+        from update_old_files import META_KEY_RENAMES
+        if any(k in self.doc.Meta for k in META_KEY_RENAMES):
             self.close()
             raise OpError(OLD_FILE_MSG)
         file_meta_rev = int(self.doc.Meta.get("NapkinRev", "0") or 0)
         self.rev = file_meta_rev
         self.units = parse_units(self.doc.Meta.get("NapkinUnits"))
         self.file_sha = sha256(self.path)
-        sidecars = legacy_sidecars(self.path)
-        legacy_jp = sidecars["journal"]
-        using_legacy = os.path.exists(legacy_jp)
         j = None
-        if using_legacy:
+        raw_meta_j = self.doc.Meta.get("NapkinJournal")
+        if raw_meta_j:
             try:
-                with open(legacy_jp) as f:
-                    raw_j = json.load(f)
-                if isinstance(raw_j, dict) and raw_j.get("format") == JOURNAL_FORMAT:
-                    j = _validate_journal_dict(raw_j, require_sha=False)
-            except (OSError, ValueError):
+                j = _validate_journal_dict(json.loads(raw_meta_j), require_sha=False)
+            except ValueError:
                 j = None
-            if j:
-                journal_rev = int(j.get("rev", -1))
-                self.external = not (journal_rev == file_meta_rev and j.get("file_sha256") == self.file_sha)
-            else:
-                self.external = True
-        else:
-            raw_meta_j = self.doc.Meta.get("NapkinJournal")
-            if raw_meta_j:
-                try:
-                    j = _validate_journal_dict(json.loads(raw_meta_j), require_sha=False)
-                except ValueError:
-                    j = None
-            csha = self.doc.Meta.get("NapkinContentSha256")
-            content_ok = bool(csha and csha == content_sha256(self.path))
-            if j:
-                journal_rev = int(j.get("rev", -1))
-                self.external = not (content_ok and journal_rev == file_meta_rev)
-            else:
-                self.external = True     # not written by Napkin (stage 3 will adopt foreign solids)
+        csha = self.doc.Meta.get("NapkinContentSha256")
+        content_ok = bool(csha and csha == content_sha256(self.path))
+        # ours when the content hash and revision match; otherwise FreeCAD (or something else) wrote it
+        self.external = not (j and content_ok and int(j.get("rev", -1)) == file_meta_rev)
         try:
             raw_meta_ops = self.doc.Meta.get("NapkinOps")
             if raw_meta_ops:
@@ -553,25 +517,14 @@ class Session:
             self._floor_bytes = None
             if isinstance(self.floor_copy, dict) and not self.external:
                 want_sha = self.floor_copy.get("sha256")
-                if using_legacy:
-                    fp = sidecars["floor_file"]
-                    if os.path.exists(fp):
-                        try:
-                            with open(fp, "rb") as f:
-                                data = f.read()
+                try:
+                    with zipfile.ZipFile(self.path, "r") as z:
+                        if "NapkinFloor.FCStd" in z.namelist():
+                            data = z.read("NapkinFloor.FCStd")
                             if sha256_bytes(data) == want_sha:
                                 self._floor_bytes = data
-                        except OSError:
-                            pass
-                else:
-                    try:
-                        with zipfile.ZipFile(self.path, "r") as z:
-                            if "NapkinFloor.FCStd" in z.namelist():
-                                data = z.read("NapkinFloor.FCStd")
-                                if sha256_bytes(data) == want_sha:
-                                    self._floor_bytes = data
-                    except (OSError, zipfile.BadZipFile):
-                        pass
+                except (OSError, zipfile.BadZipFile):
+                    pass
         self.file_sig = self.disk_sig()
         self.glb_dirty = True
 
@@ -939,7 +892,6 @@ class Session:
         finalize_fcstd(tmp, previous=self.path, floor_bytes=floor_bytes)
         os.replace(tmp, self.path)
         self.file_sha = sha256(self.path)
-        _remove_legacy_sidecars(self.path)
 
     def write_views(self, outdir):
         """The drawing's views.json (H249): TechDraw on a throwaway copy of the live document, so no TechDraw

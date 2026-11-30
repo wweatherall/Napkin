@@ -1,6 +1,6 @@
-"""Atomic single-file saves (A42) and legacy file-and-journal upgrades (G09): saves write <model>.saving.FCStd
-and rename it over <model>.FCStd; nothing else is written beside the model. Opening removes any leftover
-.saving.FCStd, and upgrades legacy <model>.napkin.json + <model>.floor.FCStd on first save.
+"""Atomic single-file saves (A42, A44): saves write <model>.saving.FCStd and rename it over <model>.FCStd; nothing
+else is written beside the model. Opening removes any leftover .saving.FCStd, and refuses a pre-A42 model with a
+<model>.napkin.json beside it (tools/UPDATE_OLD_FILES.py folds it in: worker/test_update_old_files.py).
 
   freecadcmd worker/test_generations.py        (TESTDIR=<folder> for its files)"""
 import json
@@ -167,99 +167,25 @@ s.save()
 check("... and the retry saves it", s.rev == 4 and whole(p) and rev_of(p) == 4)
 s.close()
 
-# ---------- legacy upgrade (G09): fixture written by main's code upgrades on first save ----------
-upg_dir = os.path.join(tmp, "legacy-upgrade")
-shutil.rmtree(upg_dir, ignore_errors=True)
-shutil.copytree(LEGACY_FIXTURE, upg_dir)
-upg_p = os.path.join(upg_dir, "model.FCStd")
-upg_unmatched = os.path.join(upg_dir, "model.unmatched.FCStd")
-with open(upg_unmatched, "wb") as f:
-    f.write(b"user-unmatched-bytes")
+# ---------- an old layout (A44): a .napkin.json beside the model is refused, and nothing changes ----------
+old_dir = os.path.join(tmp, "legacy-refused")
+shutil.rmtree(old_dir, ignore_errors=True)
+shutil.copytree(LEGACY_FIXTURE, old_dir)
 
-s = Session(upg_p)
-res99 = "b99_" + f"{99:032x}"
-check("legacy fixture opens with full history, undo_floor=4, dropped, reserved_ids, units, WorkshopCube",
-      not s.external and s.undo_floor == 4 and len(s.applied) == 26 and len(s.dropped) == 2
-      and res99 in s.ids.reserved and s.units == "in-frac:1/16"
-      and s.doc.getObject("WorkshopCube") is not None and len(s.model.bodies()) == 13,
-      (s.external, s.undo_floor, len(s.applied), len(s.dropped), res99 in s.ids.reserved, s.units))
 
-# Undo > 20 steps back to undo_floor + 2 ops (rebuilds from legacy model.floor.FCStd)
-kept_to_floor = [e["op"] for e in s.applied[:6]]
-how_u, _ = s.sync(kept_to_floor)
-check("legacy fixture undoes > 20 steps via floor copy and keeps WorkshopCube",
-      how_u == "rebuilt" and s.doc.getObject("WorkshopCube") is not None and len(s.model.bodies()) == 3,
-      (how_u, len(s.model.bodies())))
+def folder_bytes(folder):
+    return {n: Path(folder, n).read_bytes() for n in sorted(os.listdir(folder))}
 
-# Undoing before undo_floor is refused
-refused_below = False
+
+before_old = folder_bytes(old_dir)
+refused_msg = None
 try:
-    s.sync([e["op"] for e in s.applied[:2]])
-except OpError:
-    refused_below = True
-check("legacy fixture refuses undo before undo_floor", refused_below)
-
-# A failing save (read-only folder) leaves the old journal and floor copy in place
-os.chmod(upg_dir, 0o555)
-ro_failed = False
-try:
-    s.save()
-except PermissionError:
-    ro_failed = True
-finally:
-    os.chmod(upg_dir, 0o755)
-check("failed save on legacy model leaves old journal and floor copy in place",
-      ro_failed and os.path.exists(os.path.join(upg_dir, "model.napkin.json"))
-      and os.path.exists(os.path.join(upg_dir, "model.floor.FCStd")),
-      (ro_failed, os.listdir(upg_dir)))
-
-# First successful save embeds everything and removes old journal/floor, leaving .unmatched alone
-s.save()
-after_ls = sorted(os.listdir(upg_dir))
-check("first save removes legacy journal/floor and preserves .unmatched",
-      after_ls == ["model.FCStd", "model.unmatched.FCStd"], after_ls)
-s.close()
-
-# Copy ONLY model.FCStd to a fresh folder and reopen: everything survives + floor rebuild still works
-alone_dir = os.path.join(tmp, "legacy-alone")
-shutil.rmtree(alone_dir, ignore_errors=True)
-os.makedirs(alone_dir)
-alone_p = os.path.join(alone_dir, "model.FCStd")
-shutil.copy2(upg_p, alone_p)
-s = Session(alone_p)
-check("reopening upgraded .FCStd alone keeps bodies, WorkshopCube, floor, dropped, reserved_ids, units",
-      not s.external and s.undo_floor == 4 and len(s.applied) == 6 and len(s.dropped) == 2
-      and res99 in s.ids.reserved and s.units == "in-frac:1/16"
-      and s.doc.getObject("WorkshopCube") is not None and len(s.model.bodies()) == 3,
-      (s.external, s.undo_floor, len(s.applied), len(s.dropped), res99 in s.ids.reserved, s.units))
-more_u = []
-for n in range(20, 32):
-    more_u += board(n)
-s.sync(kept_to_floor + more_u)
-how_u2, _ = s.sync(kept_to_floor)
-check("upgraded .FCStd alone still rebuilds > 20 steps from embedded floor copy",
-      how_u2 == "rebuilt" and s.doc.getObject("WorkshopCube") is not None and len(s.model.bodies()) == 3,
-      (how_u2, len(s.model.bodies())))
-s.close()
-
-# Legacy journal with mismatched sha opens external on first open, then removes old journal on save
-mm_dir = os.path.join(tmp, "legacy-mismatch")
-shutil.rmtree(mm_dir, ignore_errors=True)
-shutil.copytree(LEGACY_FIXTURE, mm_dir)
-mm_p = os.path.join(mm_dir, "model.FCStd")
-mm_jp = os.path.join(mm_dir, "model.napkin.json")
-with open(mm_jp) as f:
-    mm_j = json.load(f)
-mm_j["file_sha256"] = "0" * 64
-with open(mm_jp, "w") as f:
-    json.dump(mm_j, f)
-s = Session(mm_p)
-check("legacy journal with mismatched sha opens external on first open",
-      s.external and s.undo_floor == 26, (s.external, s.undo_floor))
-s.save()
-check("... and first save removes the old journal and floor file",
-      os.listdir(mm_dir) == ["model.FCStd"], os.listdir(mm_dir))
-s.close()
+    Session(os.path.join(old_dir, "model.FCStd")).close()
+except OpError as e:
+    refused_msg = str(e)
+check("opening a model with a .napkin.json beside it says to run the updater and changes nothing",
+      refused_msg == S.OLD_FILE_MSG and "UPDATE_OLD_FILES" in refused_msg and folder_bytes(old_dir) == before_old,
+      (refused_msg, sorted(os.listdir(old_dir))))
 
 # ---------- T125: one-shot drawing export, clean Label / no .FCBak, GLB write skipping ----------
 import xml.etree.ElementTree as ET

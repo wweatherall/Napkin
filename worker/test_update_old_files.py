@@ -1,4 +1,6 @@
-"""Tests for worker/update_old_files.py (H199, A43, G09)."""
+"""Tests for worker/update_old_files.py (H199, A43, A44, G09), with the pre-A42 fold opened in a real Session.
+
+  freecadcmd worker/test_update_old_files.py"""
 import io
 import json
 import os
@@ -9,7 +11,11 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import update_old_files as uof
+
+LEGACY_FIXTURE = Path(__file__).resolve().parents[1] / "tests" / "legacy_one_file"
 
 R = [0, 0]
 
@@ -30,6 +36,121 @@ def _make_fcstd(path, meta_items):
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("Document.xml", xml_bytes)
         z.writestr("Dummy.bin", b"hello-fcstd")
+
+
+def _board(n, w=200):
+    return [{"id": f"r{n}", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [0, n * 300, 0]}, "size": [w, 100]},
+            {"id": f"pp{n}", "type": "new_board", "target": {"rect": f"r{n}"}, "distance": 18, "body": f"b{n}"}]
+
+
+def _meta(path):
+    with zipfile.ZipFile(path) as z:
+        root = ET.fromstring(z.read("Document.xml"))
+        names = z.namelist()
+        floor = z.read("NapkinFloor.FCStd") if "NapkinFloor.FCStd" in names else None
+    return {i.get("key"): i.get("value") for i in root.findall("./Properties/Property[@name='Meta']/Map/Item")}, floor
+
+
+def run_fold(td_path):
+    """The pre-A42 layout (A44): the updater folds <model>.napkin.json and <model>.floor.FCStd into the model,
+    giving what Napkin's first save after opening gave; the session opens the result (checks moved from
+    test_generations, which now checks that the old layout is refused)."""
+    from common import OpError
+    from session import Session, content_sha256, sha256_bytes
+
+    fold_dir = td_path / "fold"
+    shutil.copytree(LEGACY_FIXTURE, fold_dir)
+    p = fold_dir / "model.FCStd"
+    (fold_dir / "model.unmatched.FCStd").write_bytes(b"user-unmatched-bytes")
+    old_j = json.loads((fold_dir / "model.napkin.json").read_text(encoding="utf-8"))
+    floor_file = (fold_dir / "model.floor.FCStd").read_bytes()
+    changed, _ = uof.update_paths([fold_dir], out=io.StringIO(), err=io.StringIO())
+    meta, floor = _meta(p)
+    j = json.loads(meta.get("NapkinJournal", "null") or "null") or {}
+    ok_ops = [op for op, st in zip(old_j["ops"], old_j["status"]) if st.get("status") == "ok"]
+    check("a .napkin.json model is folded into its .FCStd and the side files go",
+          p in changed and sorted(os.listdir(fold_dir)) == ["model.FCStd", "model.unmatched.FCStd"]
+          and meta.get("NapkinRev") == str(old_j["rev"] + 1) and j.get("rev") == old_j["rev"] + 1
+          and json.loads(meta["NapkinOps"]) == ok_ops == j.get("ops") and meta.get("NapkinUnits") == "in-frac:1/16"
+          and j.get("floor") == old_j["floor"] and j.get("dropped") == old_j["dropped"]
+          and j.get("floor_copy") == old_j["floor_copy"] and "file_sha256" not in j
+          and floor == floor_file and sha256_bytes(floor) == j["floor_copy"]["sha256"]
+          and meta.get("NapkinContentSha256") == content_sha256(str(p)),
+          (changed, sorted(os.listdir(fold_dir)), meta.get("NapkinRev"), sorted(j)))
+    again, _ = uof.update_paths([fold_dir], out=io.StringIO(), err=io.StringIO())
+    check("folding again changes nothing", again == [], again)
+
+    s = Session(str(p))
+    res99 = "b99_" + f"{99:032x}"
+    check("a folded model opens with its ops, undo floor and dropped actions, and isn't external",
+          not s.external and s.undo_floor == 4 and len(s.applied) == 26 and len(s.dropped) == 2
+          and res99 in s.ids.reserved and s.units == "in-frac:1/16"
+          and s.doc.getObject("WorkshopCube") is not None and len(s.model.bodies()) == 13,
+          (s.external, s.undo_floor, len(s.applied), len(s.dropped), res99 in s.ids.reserved, s.units))
+    kept_to_floor = [e["op"] for e in s.applied[:6]]
+    how, _ = s.sync(kept_to_floor)
+    check("a folded model with a floor copy rebuilds past 20 undo steps from it",
+          how == "rebuilt" and s.doc.getObject("WorkshopCube") is not None and len(s.model.bodies()) == 3,
+          (how, len(s.model.bodies())))
+    refused_below = False
+    try:
+        s.sync([e["op"] for e in s.applied[:2]])
+    except OpError:
+        refused_below = True
+    check("a folded model refuses undo before its undo floor", refused_below)
+    s.save()
+    s.close()
+
+    alone_dir = td_path / "fold-alone"
+    alone_dir.mkdir()
+    shutil.copy2(p, alone_dir / "model.FCStd")
+    s = Session(str(alone_dir / "model.FCStd"))
+    check("reopening a saved folded .FCStd alone keeps bodies, WorkshopCube, floor, dropped, reserved_ids, units",
+          not s.external and s.undo_floor == 4 and len(s.applied) == 6 and len(s.dropped) == 2
+          and res99 in s.ids.reserved and s.units == "in-frac:1/16"
+          and s.doc.getObject("WorkshopCube") is not None and len(s.model.bodies()) == 3,
+          (s.external, s.undo_floor, len(s.applied), len(s.dropped), res99 in s.ids.reserved, s.units))
+    more = []
+    for n in range(20, 32):
+        more += _board(n)
+    s.sync(kept_to_floor + more)
+    how2, _ = s.sync(kept_to_floor)
+    check("a saved folded .FCStd alone still rebuilds > 20 steps from its embedded floor copy",
+          how2 == "rebuilt" and s.doc.getObject("WorkshopCube") is not None and len(s.model.bodies()) == 3,
+          (how2, len(s.model.bodies())))
+    s.close()
+
+    # A journal FreeCAD's save has outdated: folded without a content hash, so it opens external as before
+    mm_dir = td_path / "fold-mismatch"
+    shutil.copytree(LEGACY_FIXTURE, mm_dir)
+    mm_jp = mm_dir / "model.napkin.json"
+    mm_j = json.loads(mm_jp.read_text(encoding="utf-8"))
+    mm_j["file_sha256"] = "0" * 64
+    mm_jp.write_text(json.dumps(mm_j), encoding="utf-8")
+    uof.update_paths([mm_dir], out=io.StringIO(), err=io.StringIO())
+    check("a folded journal that doesn't match its file leaves no side files",
+          os.listdir(mm_dir) == ["model.FCStd"], os.listdir(mm_dir))
+    s = Session(str(mm_dir / "model.FCStd"))
+    check("... and the model opens as changed outside Napkin, every op behind the undo floor",
+          s.external and s.undo_floor == 26 and len(s.applied) == 26, (s.external, s.undo_floor))
+    s.close()
+
+    # An interrupted fold leaves the model and its side files as they were
+    int_dir = td_path / "fold-interrupted"
+    shutil.copytree(LEGACY_FIXTURE, int_dir)
+    before = {n: (int_dir / n).read_bytes() for n in sorted(os.listdir(int_dir))}
+    real_replace = os.replace
+    uof.os.replace = lambda src, dst: (_ for _ in ()).throw(RuntimeError("simulated crash"))
+    crashed = False
+    try:
+        uof.fold_legacy_journal(int_dir / "model.FCStd", [])
+    except RuntimeError:
+        crashed = True
+    finally:
+        uof.os.replace = real_replace
+    after = {n: (int_dir / n).read_bytes() for n in sorted(os.listdir(int_dir))}
+    check("an interrupted fold leaves the model and its side files as they were", crashed and after == before,
+          (crashed, sorted(after)))
 
 
 def run():
@@ -102,10 +223,12 @@ def run():
         })
         with zipfile.ZipFile(fcstd, "a", zipfile.ZIP_DEFLATED) as z:
             z.writestr("ShopSketchFloor.FCStd", b"floor-bytes")
-        old_sha = uof._sha256_file(fcstd)
-        old_sidecar = td_path / "m.shopsketch.json"
-        sidecar = td_path / "m.napkin.json"
-        old_sidecar.write_text(json.dumps({**journal, "file_sha256": old_sha}, indent=1), encoding="utf-8")
+        side_model = td_path / "s.FCStd"     # a pre-A42 model: its journal beside it, not in its Meta
+        _make_fcstd(side_model, {"NapkinRev": "1"})
+        old_sidecar = td_path / "s.shopsketch.json"
+        sidecar = td_path / "s.napkin.json"
+        old_sidecar.write_text(json.dumps({**journal, "file_sha256": uof._sha256_file(side_model)}, indent=1),
+                               encoding="utf-8")
 
         status_file = td_path / "status.json"
         status_file.write_text(json.dumps({
@@ -125,23 +248,22 @@ def run():
 
         out1, err1 = io.StringIO(), io.StringIO()
         changed1, warnings1 = uof.update_paths([td_path], out=out1, err=err1)
-        check("first run updates 3 files and warns on 1",
-              len(changed1) == 3 and len(warnings1) == 1 and "pp_w" in warnings1[0],
+        check("first run updates 4 files and warns on 1",
+              len(changed1) == 4 and len(warnings1) == 1 and "pp_w" in warnings1[0],
               (changed1, warnings1))
 
-        new_sha = uof._sha256_file(fcstd)
-        sc_data = json.loads(sidecar.read_text(encoding="utf-8"))
-        check("sidecar renamed to .napkin.json and format, file_sha256, ops, dropped, status, id_owners updated",
-              not old_sidecar.exists()
-              and sc_data["format"] == "napkin-journal/0.1"
-              and sc_data["file_sha256"] == new_sha
-              and sc_data["ops"][1]["type"] == "new_board"
-              and sc_data["ops"][2]["type"] == "push_pull"
-              and sc_data["status"][1]["type"] == "new_board"
-              and sc_data["dropped"][0]["op"]["type"] == "new_board"
-              and sc_data["id_owners"]["pp1"] == "op:new_board"
-              and sc_data["id_owners"]["pp_d"] == "op:new_board",
-              sc_data)
+        with zipfile.ZipFile(side_model) as z:
+            folded = json.loads({i.get("key"): i.get("value") for i in ET.fromstring(z.read("Document.xml")).findall(
+                "./Properties/Property[@name='Meta']/Map/Item")}["NapkinJournal"])
+        check("a .shopsketch.json sidecar is renamed, its format, ops, dropped and id_owners updated, and folded in",
+              not old_sidecar.exists() and not sidecar.exists()
+              and folded["format"] == "napkin-journal/0.1"
+              and folded["ops"][1]["type"] == "new_board"
+              and folded["ops"][2]["type"] == "push_pull"
+              and folded["dropped"][0]["op"]["type"] == "new_board"
+              and folded["id_owners"]["pp1"] == "op:new_board"
+              and folded["id_owners"]["pp_d"] == "op:new_board",
+              folded)
 
         st_data = json.loads(status_file.read_text(encoding="utf-8"))
         check("status.json upgrades only body-creating push_pull",
@@ -164,10 +286,10 @@ def run():
               meta)
 
         # 3. Idempotency
-        mtimes_before = {p: p.stat().st_mtime_ns for p in (fcstd, sidecar, status_file)}
+        mtimes_before = {p: p.stat().st_mtime_ns for p in (fcstd, side_model, status_file)}
         out2, err2 = io.StringIO(), io.StringIO()
         changed2, _ = uof.update_paths([td_path], out=out2, err=err2)
-        mtimes_after = {p: p.stat().st_mtime_ns for p in (fcstd, sidecar, status_file)}
+        mtimes_after = {p: p.stat().st_mtime_ns for p in (fcstd, side_model, status_file)}
         check("second run is a no-op and preserves mtimes",
               changed2 == [] and out2.getvalue() == "" and mtimes_before == mtimes_after,
               (changed2, out2.getvalue()))
@@ -200,6 +322,8 @@ def run():
             check("interrupted write leaves no temp files behind", leftover == [], leftover)
         finally:
             uof.os.replace = real_replace
+
+        run_fold(td_path)
 
     print(f"UPDATE OLD FILES TESTS: {R[0]} passed, {R[1]} failed", flush=True)
     return 1 if R[1] else 0

@@ -6,6 +6,8 @@ Rewrites:
 - `push_pull` with `resize_stock: true` on a face -> `resize_stock` (T159, I74)
 - `status.json` `push_pull` entries that created a body -> `new_board`
 - `ShopSketch*` Meta keys, `ShopSketchFloor.FCStd`, `shopsketch-journal/0.1`, and `.shopsketch.json` sidecars -> Napkin (T139)
+- a pre-A42 `<model>.napkin.json` (and `<model>.floor.FCStd`) beside a model -> folded into the .FCStd as Napkin's
+  first save after opening would (`fold_legacy_journal`, A44); then the side files (`legacy_sidecars`) go
 
 Reports and leaves untouched:
 - `push_pull` with `edge_fit` on a face (H198's old shape)
@@ -20,8 +22,10 @@ import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
+from journal_file import JOURNAL_FORMAT
+
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_PATHS = ("examples", "tests/legacy_one_file", "tests/reference", "04_Napkin_Drawings", "models")
+DEFAULT_PATHS = ("examples", "tests/reference", "04_Napkin_Drawings", "models")   # not tests/legacy_one_file: a fixture
 
 META_KEY_RENAMES = {
     "ShopSketchOps": "NapkinOps",
@@ -34,6 +38,18 @@ ZIP_ENTRY_RENAMES = {
     "ShopSketchFloor.FCStd": "NapkinFloor.FCStd",
 }
 OLD_SIDECAR_SUFFIX = ".shopsketch.json"
+
+
+def legacy_sidecars(model_path):
+    """Side files of the pre-A42 file-and-journal layout: session.py refuses a model with any of them (A44)."""
+    base, ext = os.path.splitext(str(model_path))
+    return {
+        "journal": base + ".napkin.json",
+        "saving_journal": base + ".napkin.saving.json",
+        "prev_file": base + ".prev" + ext,
+        "prev_journal": base + ".napkin.prev.json",
+        "floor_file": base + ".floor" + ext,
+    }
 
 
 def _v_sub(a, b):
@@ -242,7 +258,7 @@ def _upgrade_journal_obj(data, path_str, warnings):
     if isinstance(data.get("status"), list) and len(data["status"]) == len(new_ops):
         new_status = []
         for st, op in zip(data["status"], new_ops):
-            if isinstance(st, dict) and isinstance(op, dict) and st.get("type") != op.get("type"):
+            if isinstance(st, dict) and isinstance(op, dict) and "type" in st and st["type"] != op.get("type"):
                 changed = True
                 new_status.append({**st, "type": op["type"]})
             else:
@@ -317,11 +333,15 @@ def _compute_content_sha256(entries):
 def update_fcstd(path, warnings):
     """Update Napkin/ShopSketch Meta, ops, journal, and floor entry inside a .FCStd file. Returns True if changed."""
     path = Path(path)
-    with zipfile.ZipFile(path, "r") as zin:
-        infolist = zin.infolist()
-        if "Document.xml" not in zin.namelist():
-            return False
-        entries = {item.filename: zin.read(item.filename) for item in infolist}
+    try:
+        with zipfile.ZipFile(path, "r") as zin:
+            infolist = zin.infolist()
+            if "Document.xml" not in zin.namelist():
+                return False
+            entries = {item.filename: zin.read(item.filename) for item in infolist}
+    except zipfile.BadZipFile:
+        warnings.append(f"{path}: not a FreeCAD file (not a zip); left as is")
+        return False
 
     old_sha_matched = False
     root = ET.fromstring(entries["Document.xml"])
@@ -403,6 +423,95 @@ def update_fcstd(path, warnings):
         except OSError:
             pass
         raise
+    return True
+
+
+def _folded_journal(j, ok_rev, file_ok):
+    """The NapkinJournal a first save after opening writes (Session._journal): only ops that succeeded."""
+    kept = [(op, st) for op, st in zip(j.get("ops", []), j.get("status", []))
+            if isinstance(st, dict) and st.get("status") == "ok"]
+    out = {"format": JOURNAL_FORMAT, "rev": ok_rev,
+           "ops": [op for op, _ in kept],
+           "status": [{k: st[k] for k in ("status", "changed", "message", "ms") if k in st} for _, st in kept],
+           "floor": min(int(j.get("floor", 0) or 0), len(kept)) if file_ok else len(kept),
+           "dropped": list(j.get("dropped", [])),
+           "reserved_ids": sorted(j.get("reserved_ids", [])), "id_owners": dict(j.get("id_owners", {}))}
+    if isinstance(j.get("floor_copy"), dict):
+        out["floor_copy"] = dict(j["floor_copy"])
+    return out
+
+
+def fold_legacy_journal(path, warnings):
+    """Fold a pre-A42 `<model>.napkin.json` (and its `.floor.FCStd`) into the model (A44), then remove the side
+    files. A journal that matches the file gives what a first save gives: the next revision, NapkinOps,
+    NapkinJournal, NapkinFloor.FCStd inside the zip and NapkinContentSha256. One that doesn't (FreeCAD saved the
+    file since) is folded without a content hash, so the model opens as changed outside Napkin, as it did before;
+    an unreadable one is only removed. Returns True if anything changed."""
+    path = Path(path)
+    sidecars = legacy_sidecars(path)
+    present = [Path(p) for p in sidecars.values() if os.path.exists(p)]
+    if not present or not path.exists() or not zipfile.is_zipfile(path):
+        return False
+    try:
+        j = json.loads(Path(sidecars["journal"]).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        j = None
+    if not (isinstance(j, dict) and j.get("format") == JOURNAL_FORMAT and isinstance(j.get("ops"), list)):
+        if os.path.exists(sidecars["journal"]):
+            warnings.append(f"{path}: its .napkin.json isn't a Napkin journal; removed, the model opens as changed outside Napkin")
+        j = None
+    if j is not None:
+        with zipfile.ZipFile(path, "r") as zin:
+            entries = {item.filename: zin.read(item.filename) for item in zin.infolist()}
+        root = ET.fromstring(entries["Document.xml"])
+        meta_map = root.find("./Properties/Property[@name='Meta']/Map")
+        meta = {i.get("key"): i for i in meta_map.findall("Item")}
+        meta_rev = int(meta["NapkinRev"].get("value") or 0) if "NapkinRev" in meta else 0
+        file_ok = int(j.get("rev", -1)) == meta_rev and j.get("file_sha256") == _sha256_file(path)
+        rev = meta_rev + 1 if file_ok else meta_rev
+        new_j = _folded_journal(j, rev, file_ok)
+        floor_bytes = None
+        fc = new_j.get("floor_copy")
+        if file_ok and new_j["floor"] > 0 and isinstance(fc, dict) and os.path.exists(sidecars["floor_file"]):
+            data = Path(sidecars["floor_file"]).read_bytes()
+            if hashlib.sha256(data).hexdigest() == fc.get("sha256"):
+                floor_bytes = data
+        values = {"NapkinJournal": json.dumps(new_j, separators=(",", ":"))}
+        if file_ok:
+            values["NapkinOps"] = json.dumps(new_j["ops"], separators=(",", ":"))
+            values["NapkinRev"] = str(rev)
+        for item in list(meta_map.findall("Item")):
+            if item.get("key") in values or item.get("key") == "NapkinContentSha256":
+                meta_map.remove(item)
+        for k, v in values.items():
+            ET.SubElement(meta_map, "Item", key=k, value=v)
+        new_entries = {n: d for n, d in entries.items() if n != "NapkinFloor.FCStd" or not file_ok}
+        if floor_bytes is not None:
+            new_entries["NapkinFloor.FCStd"] = floor_bytes
+        if file_ok:
+            meta_map.set("count", str(len(meta_map.findall("Item"))))
+            new_entries["Document.xml"] = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+            ET.SubElement(meta_map, "Item", key="NapkinContentSha256", value=_compute_content_sha256(new_entries))
+        meta_map.set("count", str(len(meta_map.findall("Item"))))
+        new_entries["Document.xml"] = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+        fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp")
+        os.close(fd)
+        try:
+            with zipfile.ZipFile(tmp_name, "w", zipfile.ZIP_DEFLATED) as zout:
+                for name, data in new_entries.items():
+                    zout.writestr(name, data)
+            os.replace(tmp_name, path)
+        except BaseException:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+            raise
+    for p in present:
+        try:
+            os.remove(p)
+        except OSError:
+            pass
     return True
 
 
@@ -512,6 +621,12 @@ def update_paths(paths=None, out=None, err=None):
         if update_json(f, warnings, fcstd_sha_map=fcstd_sha_map):
             changed_files.append(f)
             print(f"updated {f}", file=out)
+
+    for f in fcstds:      # after the .json pass: a .shopsketch.json is a .napkin.json by now (and its hashes current)
+        if fold_legacy_journal(f, warnings):
+            if f not in changed_files:
+                changed_files.append(f)
+            print(f"folded {f}", file=out)
 
     for w in warnings:
         print(f"warning: {w}", file=err)
