@@ -12,7 +12,12 @@ checkout (8,464 rows, read-only: copy it, never write it).
 
 Touches: tools/mutate.py, tools/test_mutate.py.
 
-Request: the draft's three changes. The scoring reruns only the target mutants (P44: that's what makes a
+Request: the draft's three changes, plus a module filter: `--modules worker/serve.py,worker/session.py`
+limits the targets (and so the scoring) to mutants in those files. William, 2026-11-30, asked for targeted runs
+where the dense set and the full test differ most. First use, reported in the response: the dense quick set
+(tests/dense_set.json files plus `worker/test_scenario.py -- --dense`) scored against the full test's catches in
+worker/serve.py, worker/session.py, worker/drawing.py and worker/length_input.py (about 1,100 target mutants,
+roughly 45 minutes on 4 lanes): kept N of M per module, and the lost list grouped by function. The scoring reruns only the target mutants (P44: that's what makes a
 composite measurable in minutes; a full run defeats it).
 
 FreeCAD first: not a FreeCAD feature; skip.

@@ -22,6 +22,10 @@ those mutants, not all 8,464.
 3. `--score` also accepts a scenario model list (`worker/test_scenario.py -- --models 99_x.py,99_y.py`) so a
    composite built as scenario models can be scored alone.
 
+4. `--modules a.py,b.py` limits targets and scoring to mutants in those files. First use: the dense set against
+   the full test in serve.py, session.py, drawing.py and length_input.py, the four modules where the dense set
+   keeps least (55%, 88%, 0% before the bookcase, 76% of the full test's catches; estimate from the 2026-11-30 run).
+
 ## Rules for the composite jobs (T194-T196), recorded here once
 - **Don't delete the old tests.** A composite replaces a group in the quick test's dense set only when it keeps
   every target mutant, or each loss is listed with why it doesn't matter (an equivalent mutant, a log message).
