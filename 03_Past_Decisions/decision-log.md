@@ -418,6 +418,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T181 | Seeing what you've selected: editable main values of the 2D shapes and pulls (also with... | Open |
 | T182 | Blue means too many things: selection, a new rectangle, and the original in an array | Open |
 | T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Open |
+| T184 | The document is the only thing that adds to the op list: one doc.add_op() that makes th... | Open |
 
 ## Tunables
 
