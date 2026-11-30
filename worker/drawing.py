@@ -11,6 +11,10 @@ import os
 import re
 import sys
 from collections import OrderedDict
+from textwrap import wrap
+from xml.sax.saxutils import escape
+
+from materials import library
 
 try:
     import cairosvg
@@ -125,11 +129,12 @@ groups = OrderedDict()
 for b in bodies:
     key = (b["component"] or short_id(b["id"]), tuple(b["size"]), b["material"])
     groups.setdefault(key, []).append(short_id(b["id"]))
+material_names = {entry["key"]: entry["name"] for entry in library()}
 rows = []
 for (name, size, mat), ids in groups.items():
     t, w, ln = size
     rows.append({"part": name, "qty": len(ids), "thickness": t, "width": w, "length": ln,
-                 "material": mat or "-", "ids": " ".join(ids)})
+                 "material": material_names.get(mat, mat or "-"), "ids": " ".join(ids)})
 with open(os.path.join(out, "cutlist.csv"), "w", newline="") as f:
     wtr = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
     wtr.writeheader(); wtr.writerows(rows)
@@ -140,16 +145,21 @@ g.append(f'<text x="{tx}" y="{ty - 6}" class="vl">CUT LIST (mm, finished size)</
 for name, dx in cols:
     g.append(f'<text x="{tx + dx}" y="{ty}" class="th">{name}</text>')
 g.append(f'<line x1="{tx}" y1="{ty + 1.5}" x2="{tx + 148}" y2="{ty + 1.5}" class="thin"/>')
-for i, r in enumerate(rows):
-    y = ty + 6 + i * 5
+y = ty + 6
+for r in rows:
     vals = [r["part"], r["qty"], fmt(r["thickness"]), fmt(r["width"]), fmt(r["length"]), r["material"]]
-    for (name, dx), v in zip(cols, vals):
-        g.append(f'<text x="{tx + dx}" y="{y}" class="td">{v}</text>')
+    for (_, dx), value in zip(cols, vals):
+        g.append(f'<text x="{tx + dx}" y="{y}" class="td">{escape(str(value))}</text>')
+    if r["part"] != r["ids"]:
+        for ids in wrap(r["ids"], width=24, break_long_words=False, break_on_hyphens=False):
+            y += 3
+            g.append(f'<text x="{tx}" y="{y}" class="td">{escape(ids)}</text>')
+    y += 5
 
 # replay status box
 ops = status["ops"]
 ok = sum(1 for o in ops if o["status"] == "ok")
-sy = ty + 12 + len(rows) * 5
+sy = y + 6
 g.append(f'<text x="{tx}" y="{sy}" class="vl">REPLAY</text>')
 g.append(f'<text x="{tx}" y="{sy + 5}" class="td">{ok}/{len(ops)} ops ok, {status["total_ms"]} ms</text>')
 for i, o in enumerate([o for o in ops if o["status"] != "ok"][:3]):

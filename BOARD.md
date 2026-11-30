@@ -75,7 +75,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H240 | either | Waiting on the integrator (scope) (codex): H240 names 120 Scenario.step calls and also requires every step of every scenario model. Several numbered models drive Session.sync directly, including the cumulative story. May I route those live transitions through the same checker in their scenario call sites, and declare intended linked effects there? I recommend covering those models too. | T190: every step of every scenario model keeps the invariants | [H240](docs/handoff/H240-step-invariants.md) |  |
-| H241 | either | **Done**: for review (codex) | T191: a bookcase's cut list, drawing and export, checked against the model | [H241](docs/handoff/H241-shop-deliverables.md) |  |
 | H242 | either | **Ready** | T192: a contract for every op type (move, mirror, push_pull, fit, property_edit) | [H242](docs/handoff/H242-contracts-for-every-op.md) |  |
 
 <!-- end of job table -->
