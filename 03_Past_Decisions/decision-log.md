@@ -420,6 +420,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Open |
 | T184 | The document is the only thing that adds to the op list: one doc.add_op() that makes th... | Open |
 | T185 | Op contracts check what's inside a Plane, FaceRef (body, normal, point), Direction and ... | Open |
+| T186 | The hopper records each job's numbers at merge (files and parts touched, lines, attempt... | Open |
 
 ## Tunables
 

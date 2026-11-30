@@ -60,10 +60,15 @@ Touches: the files this job expects to change (P11).
 Finding or request: ... Each rule says what it's for ("RELEASE_DEG never below INFER_DEG, so an axis can't let
 go before it sticks"), so the worker can tell when the letter defeats it (P44).
 
+FreeCAD first: if FreeCAD has this feature (or one like it), read how it does it before building (the Python
+modules in `/Applications/FreeCAD.app/Contents/Resources/Mod/`, or FreeCAD's public source), and say in the
+response what you took from it or didn't, and why. Its geometry and file structure are worth copying (G14); its
+interaction usually isn't.
+
 What can fail (a job touching saving, reloading or the worker link, P42): each step that can fail (a file
 missing or unreadable, the worker gone, a reply late or out of order, a dialog open while replies arrive), what
 should happen, and the named check that proves it. The worker may add cases, not drop any.
 
-Response — Author, YYYY-MM-DD: ... (a `Changed from the brief:` line per departure, P44)
+Response — Author, YYYY-MM-DD: ... (a `Changed from the brief:` line per departure, P44; a `From FreeCAD:` line)
 
 Resolution: ...
