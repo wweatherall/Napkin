@@ -1,9 +1,7 @@
 {
   "files": [
     "worker/test_field_audit.py",
-    "worker/test_generations.py",
     "worker/test_model_units.py",
-    "worker/test_native.py",
     "worker/test_op_contracts.py",
     "worker/test_properties.py",
     "worker/test_update_old_files.py"
@@ -29,6 +27,10 @@
     "99_assembly_rows.py",
     "99_bookcase.py",
     "99_cut_ties.py",
+    "99_edit_composite.py",
+    "99_fit_composite.py",
+    "99_fit_floor.py",
+    "99_fit_native.py",
     "99_mixed_loops.py",
     "99_moved.py",
     "99_op_registry.py",
