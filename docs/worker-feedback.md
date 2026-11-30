@@ -161,3 +161,7 @@
 ### 2026-11-30 10:12 — H244 (gemini, 30709876-8972-48a3-84b0-70dfe6ae78a0, first submit)
 - **How was working on this job in our code base?** The T194/T193 drafts and mutate.py --targets-from/--score worked smoothly; adding resume support to mutate.py --score (skipping IDs already in score-<name>.jsonl) would avoid needing manual batch splits when scoring >300 slow-test targets under the 10-minute job.py run limit.
 - **Any improvements you can think of?** worker/test_link_composite.py distills test_serve, test_model_units, test_outside_save, and test_length_protocol into 112 named checks in 8.01 s (vs ~40 s) with 666/666 active targets kept (0 lost, 714 stale skipped) and SERVE_IDLE_SAVE_S/SERVE_WATCH_S overrides in worker/serve.py.
+
+### 2026-11-30 14:19 — H245 (claude, 20e6cfea-bbbe-4d2f-bb35-35c0df137c84, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** Brief was clear. The surprise was the score tool: a candidate that crashes on clean code counts as a kill, and the all-dense-models command does, which gave a false 353 of 353. Saved results had gone stale for 1372 of 2321 targets; I mapped them by line diff.
+- **Any improvements you can think of?** mutate.py --score should run each candidate on clean code first and refuse one that fails; and remap stale targets by line diff instead of skipping them.
