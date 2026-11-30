@@ -96,3 +96,10 @@ mention the finding's file, so the to-do carries the coders' own words beside th
 the feedback of the last jobs that changed the weak file. It is written once; when the integrator turns it
 into a Work list item or dismisses it, the follow-up is closed and the to-do goes away. Findings that need
 William's call become Work list items marked "your call" (waiting_on_William).
+
+## A review every N jobs (William, 2026-11-29)
+Every `review_every` merges (a setting in tools/hopper_settings.toml, starting at 10; William may raise it to 20 or
+40 when things run smoothly), one to-do is written for William even when nothing was found:
+"Review of jobs H... to H...": the card for those jobs against the ones before, links to that round's findings,
+and a short summary of their coder feedback with a link to each entry. Ticking it off (or the next review
+arriving) closes it. The setting goes in the decision log's Tunables table when built.
