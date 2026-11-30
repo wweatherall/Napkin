@@ -40,3 +40,9 @@ twice; an op added with `sync_now = false` and never synced (a tool cancelled) m
 the counters out of step. Name the check for each.
 
 Architecture: add a line for `add_op` and the rule that only `document.gd` writes the op list.
+
+Response — Codex (codex-ash-1129-220517), 2026-11-29:
+
+Architecture: Only `viewport/document.gd` writes the desired op list. `add_op` owns the op-type prefixes and the counters they seed. It reserves an ID, copies the fields, records the op, emits `op_added`, and can request a sync. The loader and test setter forward to `replace_ops`.
+Architecture: `tool_context.gd` runs the push filter on the worker payload before `add_op`. The returned draft uses the same ID and the original tool fields. Tools draw and then call `sync`. Selection and Properties also request sync after their existing local updates.
+Architecture: The architecture check examines changed non-test viewport scripts in the staged commit or PR head and refuses direct op-list writes. Worker op-contract validation remains authoritative.

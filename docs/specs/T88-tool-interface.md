@@ -297,11 +297,11 @@ entered-assembly exclusion. Sources: `selection.gd:unit_of`, `members_of`,
 ### Document: `ctx.document`
 
 Document implements `next_id(prefix) -> String`, `op(id) -> Dictionary`,
-`append(op) -> void`, `remove(id, resync=true) -> void`, `sync() -> void`.
-`next_id` increments the existing counter and formats exactly as today; it does
-not roll back on rejection. Prefixes remain `r`, `pp`, `b`, `mv`, `m`, `a`,
-`sm` etc., without a new per-tool registry. `op` returns a deep snapshot of
-`document.gd:op_of`; `append` stores a deep copy, does not sync or predict;
+`append(op) -> Dictionary`, `remove(id, resync=true) -> void`, `sync() -> void`.
+Tools use `next_id` to reserve new board and assembly IDs. The document keeps
+those reservations across rejection. `op` returns a deep snapshot of
+`document.gd:op_of`. `append` calls `document.gd:add_op` to allocate and record
+the action ID, then returns the op for drawing. The tool syncs after drawing.
 `remove` keeps `op_removed`/`removed` signalling and `resync` semantics of
 `document.gd:remove_op`; `sync` retains current coalescing and sequence rules.
 Sources: `document.gd:restore_counters`, `op_of`, `remove_op`, `sync` and the
@@ -370,7 +370,7 @@ directly, and selection's blocked-edit messages still use its signal.
 
 A proposed `viewport/appearance.gd` owns the wood library, paint selection,
 `current_name() -> String` and `apply(targets) -> void`. Lift the current
-`main.gd:paint` command there, using document.next_id/append/sync and a status
+`main.gd:paint` command there, using document.append/sync and a status
 signal connected to Main's `_say_status`. Menus retain their layout in Main
 and ask appearance to select a wood; selecting still activates Paint.
 This adapter exposes no library map/material resources and preserves the

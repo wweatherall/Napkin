@@ -382,10 +382,10 @@ func _commit(a: Vector3, mid: Vector3, b: Vector3, snap_start: bool, snap_end: b
 	var coordinates := func(p: Vector3) -> Array: return [p.x, p.y, p.z] if tangent else Geo.arr3(p)
 	var plane := {"origin": coordinates.call(a), "normal": Geo.arr3(state.n)}
 	if state.on != "": plane = {"on": {"body": state.on, "point": plane.origin, "normal": plane.normal}}
-	var op := {"id": ctx.document.next_id("r"), "type": "arc", "plane": plane, "mid": coordinates.call(mid),
+	var op := {"type": "arc", "plane": plane, "mid": coordinates.call(mid),
 		"end": coordinates.call(b), "snap_start": snap_start, "snap_end": snap_end}
 	ctx.ui.clear_rejection()
-	ctx.document.append(op)
+	op = ctx.document.append(op)
 	ctx.view.register_line(op)
 	_clear_gesture()
 	ctx.view.hide_marker()

@@ -1,7 +1,7 @@
 extends Node
-## The document controller (A31, T39): one model's action list and its sync with FreeCAD.
+## The document controller (A31, T39) owns the op list and records new actions through add_op (T184).
 ## It owns the model path, the ops, ID reservations and friendly counters, request numbering, which ops FreeCAD has confirmed, the undo floor,
-## the redo stack and the save revisions. Tools append to `ops` and call sync(); FreeCAD's replies come in here and
+## the redo stack and the save revisions. Tools add ops, draw, and call sync(); FreeCAD's replies come in here and
 ## go out as signals. It knows nothing of meshes, shaders or the camera: main.gd draws what the signals say.
 ## Undo and (later) branching history (U01, T36) go through here.
 ##
@@ -16,7 +16,7 @@ extends Node
 ## `saved` is. After an outside save, only a sync that succeeds triggers A39.
 ## `redo_stack` is linear and in-memory only; any other change ends it. `save_error` holds failed-save reasons until `saved`.
 ## Entry points: sync, on_sync_reply, on_opened, on_saved, on_outside_save, on_link_up, reset, open, remove_op(s),
-## undo, take_redo, next_id, reserve_values, restore_counters, reject, rejected_ids.
+## undo, take_redo, add_op, next_id, reserve_values, restore_counters, reject, rejected_ids.
 
 signal sync_started                 # a new desired state is on its way to FreeCAD (sync())
 signal sent(seq_no: int)            # a sync request left, with this seq
@@ -25,6 +25,7 @@ signal sync_failed(error: String)   # the worker couldn't run the sync
 signal save_changed                 # pending_rev, saved_rev or save_error moved
 signal close_ready                  # closing (begin_close): the latest revision is on disk, the window may go
 signal close_blocked(reason: String)   # closing: the latest revision couldn't be saved (I55: ask what to do)
+signal op_added(op: Dictionary)     # a new action, before any sync
 signal op_removed(op: Dictionary)   # one op left the list (undo, rejection): drop what it drew
 signal removed                      # done removing (one or several): show the state before resyncing
 signal idle                         # nothing in flight and nothing waiting
@@ -39,8 +40,16 @@ var client                          # anything with send(Dictionary) (worker_cli
 var model_path := ""                # the FreeCAD file: the model itself (A21)
 var out_dir := ""                   # where the worker writes this model's meshes and exports
 
+const OP_PREFIXES := {
+	"property_edit": "pr", "fit": "ft", "unfit": "uf",
+	"rect": "r", "circle": "r", "polygon": "r", "line": "r", "arc": "r",
+	"new_board": "nb", "push_pull": "pp", "resize_stock": "rs",
+	"mirror": "m", "move": "mv", "make_unique": "mu", "detach": "dt", "make_assembly": "as",
+	"set_material": "sm", "turn_grain": "tg", "hide": "hd", "delete": "del",
+}
+
 var ops: Array = []
-var counters := {"pr": 0, "ft": 0, "uf": 0, "r": 0, "b": 0, "nb": 0, "pp": 0, "rs": 0, "m": 0, "mv": 0, "mu": 0, "dt": 0, "as": 0, "a": 0, "sm": 0, "tg": 0, "hd": 0, "del": 0}
+var counters := {"a": 0, "b": 0}    # assembly and board IDs; op counters come from OP_PREFIXES
 # Reservations outlive undo, rejected actions and abandoned futures; only reset() changes documents.
 var reserved_ids := {}
 var _crypto := Crypto.new()
@@ -76,6 +85,10 @@ var dropped: Array = []             # the ops the last reload took out (FreeCAD'
 # action list it left behind. Redo puts it back only while the list is still that one, so any new action (or an
 # amend, a rejection, another model) ends redo, as in SketchUp.
 var redo_stack: Array = []          # [{"op", "key": ops key right after its undo}], newest last
+
+
+func _init() -> void:
+	for prefix in OP_PREFIXES.values(): counters[prefix] = 0
 
 
 static func seq_of(resp: Dictionary) -> int:
@@ -433,7 +446,33 @@ func open(path: String, fresh: bool) -> void:
 	send_open(fresh)
 
 
-# ---------------- removing, undo, redo ----------------
+# ---------------- adding, removing, undo, redo ----------------
+func add_op(type: String, fields: Dictionary, sync_now := true) -> Dictionary:
+	"""Record a new action. An amendment can reuse its just-removed op's reserved ID."""
+	if not OP_PREFIXES.has(type):
+		push_error("Document.add_op: unknown op type \"%s\"" % type)
+		return {}
+	var op := fields.duplicate(true)
+	var id: String = op.get("id", "")
+	if id == "":
+		id = next_id(OP_PREFIXES[type])
+	elif not reserved_ids.has(id) or not op_of(id).is_empty():
+		push_error("Document.add_op: cannot reuse op ID \"%s\"" % id)
+		return {}
+	if id == "": return {}
+	op["id"] = id
+	op["type"] = type
+	ops.append(op)
+	op_added.emit(op)
+	if sync_now: sync()
+	return op
+
+
+func replace_ops(loaded: Array) -> void:
+	"""Install a loaded list (also used by the viewport test harness)."""
+	ops = loaded
+
+
 func remove_op(oid: String, resync := true) -> void:
 	"""Remove one op (undo, or FreeCAD rejected it) and resync."""
 	var idx := -1

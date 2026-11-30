@@ -23,13 +23,13 @@ const SNAP_PX := Inference.SNAP_PX
 
 # ---------------- state ----------------
 # The model's actions and their sync with FreeCAD live in the document controller (document.gd, A31, T39). These
-# names forward to it, so tools and tests can keep writing m.ops, m.counters, m.seq.
+# names forward to it; the ops setter installs a list for loading and tests.
 const Document := preload("res://document.gd")
 var doc: Document = Document.new()
 var appearance = load("res://appearance.gd").new(doc, _beside_project)
 var ops: Array:
 	get: return doc.ops
-	set(v): doc.ops = v
+	set(v): doc.replace_ops(v)
 var counters: Dictionary:
 	get: return doc.counters
 var seq: int:
@@ -674,12 +674,8 @@ func _edit_property(change: Dictionary) -> void:
 		_request_properties()
 		return
 	if sel.inspection_unit().get("kind") != "board" or change.body != selection[0]: return
-	var op := change.duplicate(true)
-	var kind: String = str(op.get("type", "property_edit"))
-	var prefix := "ft" if kind == "fit" else ("uf" if kind == "unfit" else "pr")
-	op["id"] = doc.next_id(prefix)
-	op["type"] = kind
-	ops.append(op)
+	var kind := str(change.get("type", "property_edit"))
+	doc.add_op(kind, change, false)
 	properties_panel.message("Applying property…")
 	sync()
 

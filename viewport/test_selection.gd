@@ -1,24 +1,18 @@
 extends SceneTree
-## Selection and context (selection.gd, A33b, T41) on their own, with no window and no worker: a stand-in document
-## records ops and syncs. Checks what a board stands for from outside and inside an assembly or array row, entering
+## Selection and context (selection.gd, A33b, T41) on their own, with no window and no worker. The real document
+## records ops and syncs to a stand-in client. Checks what a board stands for from outside and inside an assembly or array row, entering
 ## and leaving, the hidden set following the ops (hide, unhide, undo), View > Hidden geometry, siblings, and the ops
 ## that hide, assemble, make unique and detach add.
 ## Run: Godot --headless --path viewport --script res://test_selection.gd
 const Selection = preload("res://selection.gd")
+const Document = preload("res://document.gd")
 var passed := 0
 var failed := 0
 var made: Array = []
 
 
-class FakeDoc:
-	var ops: Array = []
-	var counters := {"hd": 0, "as": 0, "a": 0, "mu": 0, "dt": 0, "del": 0}
-	var syncs := 0
-	func board_name(identity: String) -> String: return identity
-	func next_id(prefix: String) -> String:
-		counters[prefix] += 1
-		return "%s%d" % [prefix, counters[prefix]]
-	func sync() -> void: syncs += 1
+class FakeClient:
+	func send(_request: Dictionary) -> void: pass
 
 
 func check(label: String, condition: bool) -> void:
@@ -45,7 +39,9 @@ const BOARDS := [
 func make() -> Array:
 	var s := Selection.new()
 	made.append(s)
-	var d := FakeDoc.new()
+	var d := Document.new()
+	made.append(d)
+	d.client = FakeClient.new()
 	s.doc = d
 	s.set_boards(BOARDS)
 	var seen := {"selection": 0, "context": 0, "hidden": [], "links": 0, "say": []}
@@ -108,7 +104,7 @@ func _init() -> void:
 	s.hide_selected()
 	check("H with nothing selected hides the assembly under the cursor",
 		d.ops.size() == 1 and d.ops[0]["type"] == "hide" and sorted(d.ops[0]["targets"]) == ["b1", "b2"]
-		and d.ops[0]["id"] == "hd1" and d.syncs == 1 and seen["hidden"] == [true])
+		and d.ops[0]["id"].begins_with("hd1_") and d.seq == 1 and seen["hidden"] == [true])
 	check("the hidden set doesn't change until refreshed (main does it as it draws)", s.body_hidden.is_empty())
 	s.refresh_hidden()
 	check("the hidden set follows the ops", s.body_hidden.has("b1") and s.body_hidden.has("b2") and s.is_hidden("b1"))
@@ -142,8 +138,8 @@ func _init() -> void:
 	s.set_selection(["b1", "b6", "b3"])
 	s.make_assembly()
 	check("Make assembly takes the selected boards not already in one",
-		d.ops[0]["type"] == "make_assembly" and d.ops[0]["targets"] == ["b6", "b3"] and d.ops[0]["new_id"] == "a1"
-		and d.ops[0]["id"] == "as1" and s.selection.is_empty() and d.syncs == 1)
+		d.ops[0]["type"] == "make_assembly" and d.ops[0]["targets"] == ["b6", "b3"] and d.ops[0]["new_id"].begins_with("a1_")
+		and d.ops[0]["id"].begins_with("as1_") and s.selection.is_empty() and d.seq == 1)
 	s.make_assembly()
 	check("Make assembly with nothing selected says so", d.ops.size() == 1 and seen["say"].size() == 2)
 	s.hover_body = "b6"
@@ -151,15 +147,15 @@ func _init() -> void:
 	check("Make unique on an unlinked board says so", d.ops.size() == 1)
 	s.hover_body = "b4"
 	s.linked_op("make_unique")
-	check("Make unique on a linked board", d.ops.back() == {"id": "mu1", "type": "make_unique", "targets": ["b4"]}
+	check("Make unique on a linked board", d.ops.back().id.begins_with("mu1_") and d.ops.back().type == "make_unique" and d.ops.back().targets == ["b4"]
 		and seen["links"] == 1)
 	s.hover_body = "b3"
 	s.linked_op("detach")
 	check("Detach on a board that isn't a copy says so", d.ops.size() == 2)
 	s.hover_body = "b5"
 	s.linked_op("detach")
-	check("Detach a copy from its array", d.ops.back() == {"id": "dt1", "type": "detach", "targets": ["b5"]}
-		and d.syncs == 3)
+	check("Detach a copy from its array", d.ops.back().id.begins_with("dt1_") and d.ops.back().type == "detach" and d.ops.back().targets == ["b5"]
+		and d.seq == 3)
 	s.hover_body = ""
 	s.linked_op("detach")
 	check("pointing at nothing says so", d.ops.size() == 3 and seen["say"].back() == "Point at a board first")
@@ -170,7 +166,8 @@ func _init() -> void:
 	r = make(); s = r[0]; d = r[1]
 	s.set_selection(["b3", "b6"])
 	s.delete_selected()
-	check("Delete is one action for the selected boards", d.ops == [{"id": "del1", "type": "delete", "targets": ["b3", "b6"]}] and d.syncs == 1)
+	check("Delete is one action for the selected boards", d.ops.size() == 1 and d.ops[0].id.begins_with("del1_")
+		and d.ops[0].type == "delete" and d.ops[0].targets == ["b3", "b6"] and d.seq == 1)
 	check("Delete clears selection and predicts removal", s.selection.is_empty() and s.is_hidden("b3"))
 	s.toggle_hidden_geometry()
 	check("Hidden geometry never reveals deleted boards", s.is_hidden("b3"))

@@ -233,11 +233,16 @@ class DocumentCapability extends _Capability:
 		"""True when the op with this id is the document's latest op."""
 		return id != "" and not _doc.ops.is_empty() and _doc.ops.back().get("id", "") == id
 
-	func append(o: Dictionary) -> void:
-		"""Add an op (a copy of it) at the end. Doesn't sync: draw it, then call sync()."""
-		var copy := o.duplicate(true)
-		if _push_filter.is_valid() and copy.get("type") in ["push_pull", "new_board", "resize_stock"]: _push_filter.call(copy)
-		_doc.ops.append(copy)
+	func append(o: Dictionary) -> Dictionary:
+		"""Record the op and return the draft with its ID. Draw before calling sync()."""
+		var fields := o
+		if _push_filter.is_valid() and o["type"] in ["push_pull", "new_board", "resize_stock"]:
+			# Forced rejection changes only what FreeCAD receives.
+			fields = o.duplicate(true)
+			_push_filter.call(fields)
+		var added: Dictionary = _doc.add_op(o["type"], fields, false)
+		if added.is_empty(): return {}
+		return o.merged({"id": added["id"]}, true)
 
 	func remove(id: String, resync := true) -> void:
 		"""Take an op out (document.gd remove_op): op_removed fires; with resync, removed and a sync follow."""

@@ -75,12 +75,12 @@ func _commit(single: bool) -> void:
 	var a: Vector3 = state.a; var b: Vector3 = state.b
 	var plane := {"origin": [a.x, a.y, a.z], "normal": [state.n.x, state.n.y, state.n.z]}
 	if state.on != "": plane = {"on": {"body": state.on, "normal": plane.normal, "point": plane.origin}}
-	var op := {"id": ctx.document.next_id("r"), "type": "line", "plane": plane, "end": [b.x, b.y, b.z], "snap_start": state.get("start_snap", false), "snap_end": state.get("snapped", false)}
+	var op := {"type": "line", "plane": plane, "end": [b.x, b.y, b.z], "snap_start": state.get("start_snap", false), "snap_end": state.get("snapped", false)}
 	var chain: Array = state.chain
 	var closed := chain.size() >= 3 and b.distance_to(chain[0]) < GEOMETRY_TOLERANCE_MM
 	if closed: op["outline"] = chain.map(func(v): return [v.x, v.y, v.z])
 	ctx.ui.clear_rejection()
-	ctx.document.append(op)
+	op = ctx.document.append(op)
 	ctx.view.register_line(op)
 	if single or closed: reset()
 	else:

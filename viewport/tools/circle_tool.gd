@@ -92,14 +92,13 @@ func _finish_circle() -> void:
 
 func commit_circle(radius: float) -> void:
 	if not is_finite(radius) or radius < GEOMETRY_TOLERANCE_MM: return
-	var rid := ctx.document.next_id("r")
 	var plane := {}
 	if state["on"] != "":
 		plane = {"on": {"body": state["on"], "normal": Geo.arr3(state["n"]), "point": Geo.arr3(state["origin"])}}
 	else:
 		plane = {"origin": Geo.arr3(state["origin"]), "normal": Geo.arr3(state["n"])}
-	var op := {"id": rid, "type": "circle", "plane": plane, "radius": radius}
-	ctx.document.append(op)
+	var op := {"type": "circle", "plane": plane, "radius": radius}
+	op = ctx.document.append(op)
 	ctx.view.register_profile(op)      # shared loose-profile presentation and picking
 	reset()
 	ctx.view.clear_preview()

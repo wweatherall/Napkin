@@ -275,7 +275,6 @@ func _finish_rect() -> void:
 
 func commit_rect(du: float, dv: float, reuse_oid := "") -> void:
 	if absf(du) < GEOMETRY_TOLERANCE_MM or absf(dv) < GEOMETRY_TOLERANCE_MM: return
-	var rid := reuse_oid if reuse_oid != "" else ctx.document.next_id("r")
 	var n: Vector3 = state["n"]
 	var is_rotated: bool = state.get("rotated", rotated)
 	var plane := {}
@@ -283,14 +282,15 @@ func commit_rect(du: float, dv: float, reuse_oid := "") -> void:
 		plane = {"on": {"body": state["on"], "normal": Geo.arr3(n), "point": Geo.arr3(state["origin"])}}
 	else:
 		plane = {"origin": Geo.arr3(state["origin"]), "normal": Geo.arr3(n)}
-	var op := {"id": rid, "type": "rect", "plane": plane,
+	var op := {"type": "rect", "plane": plane,
 			   "corner": [minf(0, du), minf(0, dv)], "size": [absf(du), absf(dv)]}
 	if is_rotated:
 		var x: Vector3 = state["x"]
 		op["x"] = [x.x, x.y, x.z]  # unrounded: a 0.001 step turns a snapped corner up to ~0.7 mm off over 1 m
-	ctx.document.append(op)
+	if reuse_oid != "": op["id"] = reuse_oid
+	op = ctx.document.append(op)
 	ctx.view.register_profile(op)
-	last_oid = rid
+	last_oid = op["id"]
 	last_meta = {
 		"origin": state["origin"], "n": n, "x": state["x"], "y": state["y"], "on": state["on"],
 		"su": -1.0 if du < 0 else 1.0, "sv": -1.0 if dv < 0 else 1.0, "du": du, "dv": dv,

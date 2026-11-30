@@ -301,9 +301,8 @@ func commit_mirror(pp: Vector3, n: Vector3) -> void:
 	"""Mirror the grabbed board across the plane through pp with normal n (any angle)."""
 	ctx.ui.clear_rejection()
 	var body: String = state["body"]
-	var oid := ctx.document.next_id("m")
 	var targets: Array = state["unit"]["bodies"].duplicate() if state.get("unit", {}).get("kind", "") == "selection" else [body]
-	var op := {"id": oid, "type": "mirror", "targets": targets, "plane": {"point": Geo.arr3(pp), "normal": Geo.arr3(n)}}
+	var op := {"type": "mirror", "targets": targets, "plane": {"point": Geo.arr3(pp), "normal": Geo.arr3(n)}}
 	var made: Array = []
 	if copy:
 		for b in targets:
@@ -314,7 +313,7 @@ func commit_mirror(pp: Vector3, n: Vector3) -> void:
 	else:
 		op["replace"] = true
 		made = targets.duplicate()
-	ctx.document.append(op)
+	op = ctx.document.append(op)
 	var pieces := []
 	var all := PackedVector3Array()
 	for i in targets.size():
@@ -569,10 +568,7 @@ func commit_move(vec: Vector3, count := 1, divide := false, reuse_oid := "") -> 
 	var assembly_row: bool = unit["kind"] == "row" and assembly != ""
 	var targets: Array = unit["bodies"].duplicate() if unit["kind"] in ["selection", "assembly"] or assembly_row else [body]
 	var whole := _whole_assemblies(targets) if copy else []
-	var oid := reuse_oid
-	if oid == "":
-		oid = ctx.document.next_id("mv")
-	var op := {"id": oid, "type": "move", "targets": targets, "selection": unit["kind"] in ["selection", "assembly"] or assembly_row,
+	var op := {"type": "move", "targets": targets, "selection": unit["kind"] in ["selection", "assembly"] or assembly_row,
 			   "vector": [vec.x, vec.y, vec.z], "copy": copy}
 	if not whole.is_empty():                     # each wholly copied assembly comes out as a new one (I47)
 		var groups := {}
@@ -593,7 +589,9 @@ func commit_move(vec: Vector3, count := 1, divide := false, reuse_oid := "") -> 
 			for i in offsets.size():
 				made.append(ctx.document.next_id("b"))
 		op["new_ids"] = made
-	ctx.document.append(op)
+	if reuse_oid != "": op["id"] = reuse_oid
+	op = ctx.document.append(op)
+	var oid: String = op["id"]
 	var pieces := []
 	var all := PackedVector3Array()
 	var src: PackedVector3Array = state["tris"]
@@ -623,15 +621,14 @@ func _commit_cut_move(vec: Vector3, count: int, divide: bool, reuse_oid: String)
 	"""Move a hole, or copy it (FreeCAD makes the copies a Draft array of the cutter)."""
 	var cut: Dictionary = state["cut"]
 	var body: String = cut["body"]
-	var oid := reuse_oid
-	if oid == "":
-		oid = ctx.document.next_id("mv")
-	var op := {"id": oid, "type": "move", "targets": [], "cut": {"body": body, "op": cut["op"]},
+	var op := {"type": "move", "targets": [], "cut": {"body": body, "op": cut["op"]},
 		"vector": [vec.x, vec.y, vec.z], "copy": copy}
 	if copy:
 		op["count"] = count
 		op["divide"] = divide
-	ctx.document.append(op)
+	if reuse_oid != "": op["id"] = reuse_oid
+	op = ctx.document.append(op)
+	var oid: String = op["id"]
 	var pieces := []
 	var src: PackedVector3Array = state["tris"]
 	memo[oid] = {"tris": src, "ref": state["ref"], "cut": cut}

@@ -489,7 +489,6 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 			return
 		var reverse: bool = _vec(src.axes[axis]).dot(state["n"]) < 0.0
 		op = {
-			"id": ctx.document.next_id("ft"),
 			"type": "fit",
 			"body": on,
 			"target_body": edge_fit["target_body"],
@@ -517,20 +516,20 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 		# pushing a body's own face always edits that body, like SketchUp
 		if (state["rect"] != "" or state.has("region")) and (on == "" or (d > 0 and ctx.ui.new_board())):
 			new_id = ctx.document.next_id("b")
-			op = {"id": ctx.document.next_id("nb"), "type": "new_board", "target": target, "distance": d, "body": new_id}
+			op = {"type": "new_board", "target": target, "distance": d, "body": new_id}
 			if ctx.selection.context_assembly() != "": op["assembly"] = ctx.selection.context_assembly()   # drawn inside: it joins (T20)
 			if not edge_fit.is_empty(): op["fit"] = edge_fit.duplicate(true)
 		elif not state.has("region") and state.rect == "" and not ctx.model.stock_frame(on).get("fitted", true) and ctx.model.stock_frame(on).get("rectangular", true):
-			op = {"id": ctx.document.next_id("rs"), "type": "resize_stock", "target": target, "distance": d}
+			op = {"type": "resize_stock", "target": target, "distance": d}
 		else:
-			op = {"id": ctx.document.next_id("pp"), "type": "push_pull", "target": target, "distance": d}
+			op = {"type": "push_pull", "target": target, "distance": d}
 			var depths: Array = state.get("depths", [])
 			if d < 0 and not depths.is_empty() and absf(d - float(depths.back())) < 0.01:
 				op["through"] = true        # to the opposite face: FreeCAD keeps it through if the board changes (I24)
 			if snapped_to_floor and d < 0 and on != "" and (state.rect != "" or state.has("region")) \
 					and not op.has("through"):
 				op["to_face"] = {"normal": Geo.arr3(state.n), "point": Geo.arr3(state.anchor + state.n * d)}
-	ctx.document.append(op)
+	op = ctx.document.append(op)
 	var pr := _push_shape(d)
 	var piece := {"tris": pr, "style": "cut" if d < 0 else "draft", "line_color": Color(0.6, 0.35, 0),
 		"body_id": new_id, "replace": false}

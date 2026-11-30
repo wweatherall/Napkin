@@ -98,6 +98,11 @@ class FakeMeasure:
 	func format_length(mm: float, down := false) -> String: return load("res://units.gd").format_length(mm, unit_spec, 0, down)
 
 
+class FakeProperties extends PanelContainer:
+	var events: Array
+	func message(text: String) -> void: events.append(text)
+
+
 class FakeClient:
 	var sent: Array = []
 	func send(d: Dictionary) -> void: sent.append(d)
@@ -266,26 +271,29 @@ func _initialize() -> void:
 	check("document.next_id: an unknown prefix gives \"\"", ctx.document.next_id("zz") == "")
 	doc.ops = []
 	var seq0: int = doc.seq
-	var o := {"id": "r3", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "corner": [0, 0], "size": [10, 20]}
-	ctx.document.append(o)
-	o["size"][0] = 999; o["id"] = "changed"
-	check("document.append adds a copy", doc.ops.size() == 1 and doc.ops[0]["id"] == "r3" and doc.ops[0]["size"][0] == 10)
+	var o := {"type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "corner": [0, 0], "size": [10, 20]}
+	var added: Dictionary = ctx.document.append(o)
+	var id: String = added.id
+	o["size"][0] = 999; added["id"] = "changed"
+	check("document.append allocates the shared profile ID and records a copy",
+		id.begins_with("r3_") and doc.ops == [ctx.document.op(id)] and doc.ops[0]["size"][0] == 10)
 	check("document.append doesn't sync", doc.seq == seq0 and client.sent.is_empty())
-	var snap: Dictionary = ctx.document.op("r3")
+	var snap: Dictionary = ctx.document.op(id)
 	snap["plane"]["normal"][2] = -1
 	check("document.op is a deep copy; {} for none", doc.ops[0]["plane"]["normal"][2] == 1 and ctx.document.op("r9").is_empty())
-	check("document.is_last matches only the latest op", ctx.document.is_last("r3") and not ctx.document.is_last("r9") and not ctx.document.is_last(""))
+	check("document.is_last matches only the latest op", ctx.document.is_last(id) and not ctx.document.is_last("r9") and not ctx.document.is_last(""))
 	ctx.document.sync()
 	check("document.sync sends once", doc.seq == seq0 + 1 and client.sent.filter(func(d): return d["cmd"] == "sync").size() == 1)
 	var seen := {"ops": [], "removed": 0}
 	doc.op_removed.connect(func(op): seen["ops"].append(op["id"]))
 	doc.removed.connect(func(): seen["removed"] += 1)
-	ctx.document.append({"id": "r4", "type": "rect"}); ctx.document.append({"id": "r5", "type": "rect"})
+	var id4: String = ctx.document.append({"type": "rect"}).id
+	var id5: String = ctx.document.append({"type": "rect"}).id
 	var seq1: int = doc.seq
-	ctx.document.remove("r4", false)
-	check("document.remove without resync: op_removed only, no sync", seen["ops"] == ["r4"] and seen["removed"] == 0 and doc.seq == seq1)
-	ctx.document.remove("r5")
-	check("document.remove: op_removed, removed, then a sync", seen["ops"] == ["r4", "r5"] and seen["removed"] == 1 and doc.seq == seq1 + 1)
+	ctx.document.remove(id4, false)
+	check("document.remove without resync: op_removed only, no sync", seen["ops"] == [id4] and seen["removed"] == 0 and doc.seq == seq1)
+	ctx.document.remove(id5)
+	check("document.remove: op_removed, removed, then a sync", seen["ops"] == [id4, id5] and seen["removed"] == 1 and doc.seq == seq1 + 1)
 	ctx.document.remove("r9")
 	check("document.remove of a missing op does nothing", seen["ops"].size() == 2 and seen["removed"] == 1)
 
@@ -593,6 +601,8 @@ func _initialize() -> void:
 	rect.click(Vector2.ZERO)
 	check("Rectangle won't start on an assembly board from outside", not rect.busy())
 
+	_test_add_actions()
+	_test_push_filter()
 	_test_push()
 	_test_move()
 	_test_profile_contracts()
@@ -625,6 +635,96 @@ func _initialize() -> void:
 	quit(1 if failed > 0 else 0)
 
 
+func _test_add_actions() -> void:
+	for fixture in [
+		["hide", "hd", {"targets": ["b1"], "hidden": true}, func(sel): sel.hide_selected()],
+		["make_assembly", "as", {"targets": ["b1"], "name": "Assembly 1"}, func(sel): sel.make_assembly()],
+		["make_unique", "mu", {"targets": ["b1"]}, func(sel): sel.linked_op("make_unique")],
+		["detach", "dt", {"targets": ["b1"]}, func(sel): sel.linked_op("detach")],
+		["delete", "del", {"targets": ["b1"]}, func(sel): sel.delete_selected()],
+	]:
+		var t := make()
+		var doc: Document = t.doc
+		var sel: Selection = t.sel
+		var events := []
+		doc.op_added.connect(func(_op): events.append("added"))
+		doc.sync_started.connect(func(): events.append("sync"))
+		sel.selection = ["b1"]
+		sel.hover_body = "b1"
+		sel.body_family = {"b1": "family"} if fixture[0] == "make_unique" else {}
+		sel.body_array = {"b1": "array"} if fixture[0] == "detach" else {}
+		fixture[3].call(sel)
+		var expected: Dictionary = fixture[2]
+		if fixture[0] == "make_assembly":
+			var assembly_id: String = doc.ops.back().new_id
+			check("make assembly allocates its assembly ID separately", assembly_id.begins_with("a1_"))
+			expected["new_id"] = assembly_id
+		_check_action(doc, t.client, events, fixture[0], fixture[1], expected)
+
+	for fixture in [
+		["property_edit", "pr", {"body": "b1", "object": "Pad", "property": "Length", "mode": "value", "value": 20}],
+		["fit", "ft", {"type": "fit", "body": "b1", "axis": 2, "target_body": "b2",
+			"face": {"normal": [0, 0, 1], "point": [0, 0, 20]}, "fit_mode": 0, "reverse": false}],
+		["unfit", "uf", {"type": "unfit", "body": "b1", "axis": 2, "value": 20}],
+	]:
+		var m := Main.new()
+		made.append(m)
+		for node in [m.doc, m.sel, m.pres, m.prompts, m.keys, m.measure]: m.add_child(node)
+		var panel := FakeProperties.new()
+		m.add_child(panel)
+		m.properties_panel = panel
+		var client := FakeClient.new()
+		m.doc.client = client
+		m.properties_seq = m.seq
+		m.sel.selection = ["b1"]
+		var events := []
+		panel.events = events
+		m.doc.op_added.connect(func(_op): events.append("added"))
+		m.doc.sync_started.connect(func(): events.append("sync"))
+		m._edit_property(fixture[2])
+		check("%s updates the panel before requesting sync" % fixture[0],
+			events == ["added", "Applying property…", "sync"], events)
+		_check_action(m.doc, client, events.filter(func(event): return event != "Applying property…"),
+			fixture[0], fixture[1], fixture[2])
+
+
+func _check_action(doc: Document, client: FakeClient, events: Array, kind: String, prefix: String, fields: Dictionary) -> void:
+	var op: Dictionary = doc.ops.back() if not doc.ops.is_empty() else {}
+	var id: String = op.get("id", "")
+	check("%s records the same fields and prefix, then syncs once" % kind,
+		id.begins_with(prefix + "1_") and op == fields.merged({"id": id, "type": kind}, true)
+		and doc.ops.size() == 1 and events == ["added", "sync"] and client.sent.size() == 1)
+	doc.on_sync_reply({"ok": true, "seq": doc.seq, "result": {"ops": []}})
+	doc.undo()
+	check("%s undo empties the list and syncs" % kind, doc.ops.is_empty() and client.sent.size() == 2)
+	doc.on_sync_reply({"ok": true, "seq": doc.seq, "result": {"ops": []}})
+	var redone := doc.take_redo()
+	doc.sync()
+	check("%s redo restores the exact op and syncs once" % kind,
+		not redone.is_empty() and redone == op and doc.ops == [op] and client.sent.size() == 3)
+
+
+func _test_push_filter() -> void:
+	var t := make()
+	var client: FakeClient = t.client
+	var doc: Document = t.doc
+	var calls := []
+	var parts: Dictionary = t.parts.duplicate()
+	parts["push_filter"] = func(fields):
+		calls.append([fields.type, doc.ops.size()])
+		fields["target"]["rect"] = "rejected"
+	var ctx := ToolContext.new(parts)
+	for kind in ["push_pull", "new_board", "resize_stock", "fit", "rect"]:
+		var draft := ctx.document.append({"type": kind, "target": {"rect": "profile"}})
+		var stored: Dictionary = doc.ops.back()
+		check("%s records before drawing and keeps the draft target intact" % kind,
+			draft.id == stored.id and draft.target.rect == "profile"
+			and stored.target.rect == ("rejected" if kind in ["push_pull", "new_board", "resize_stock"] else "profile")
+			and client.sent.is_empty())
+	check("only push_pull, new_board and resize_stock run the filter before recording",
+		calls == [["push_pull", 0], ["new_board", 1], ["resize_stock", 2]], calls)
+
+
 func _test_push() -> void:
 	var t := make()
 	var pres: Presenter = t.pres
@@ -640,7 +740,7 @@ func _test_push() -> void:
 	var normal := Vector3(0, 0, 1)
 	var plane := {"origin": [0, 0, 0], "normal": [0, 0, 1]}
 	var rect := {"id": "profile", "type": "rect", "plane": plane, "corner": [0, 0], "size": [10, 10]}
-	ctx.document.append(rect)
+	t.doc.ops.append(rect.duplicate(true))
 	ctx.view.register_profile(rect)
 	var profile_node: Node = pres.drafts.profile
 	infer.hit = {"hit": true, "point": Vector3(4, 4, 0), "normal": normal, "rect": "profile", "body": ""}
@@ -678,7 +778,7 @@ func _test_push() -> void:
 		var profile := rect.duplicate(true)
 		profile.id = id
 		profile.plane = {"on": {"body": board, "normal": [0, 0, 1], "point": [0, 0, 6.25]}}
-		ctx.document.append(profile); ctx.view.register_profile(profile)
+		t.doc.ops.append(profile); ctx.view.register_profile(profile)
 		infer.hit.rect = id
 		push.click(Vector2.ZERO); push.typed(str(distance))
 		var edit: Dictionary = t.doc.ops.back()
@@ -694,7 +794,7 @@ func _test_push() -> void:
 	push.click(Vector2.ZERO); push.typed("1")
 	check("a face push leaves the profile rejection armed", pres.draft_tests.reject_next and t.doc.ops.back().target.has("face"))
 	rect.id = "rejected-profile"
-	ctx.document.append(rect); ctx.view.register_profile(rect)
+	t.doc.ops.append(rect.duplicate(true)); ctx.view.register_profile(rect)
 	infer.hit.rect = rect.id; infer.hit.body = ""; infer.hit.point.z = 0
 	push.click(Vector2.ZERO); push.typed("3")
 	var rejected: Dictionary = t.doc.ops.back()

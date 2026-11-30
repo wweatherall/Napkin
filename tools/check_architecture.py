@@ -17,6 +17,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from dependency_map import _strip_gd_comments_and_strings
+
 
 def git(*args):
     return subprocess.check_output(['git', *args], text=True)
@@ -79,6 +81,26 @@ def handoff_reader(revision):
     return read
 
 
+OPS_WRITE = re.compile(
+    r'\bops\s*(?:\.\s*(?:append|insert|erase|remove_at|clear|append_array)\s*\(|:?=(?!=))'
+)
+
+
+def op_list_writes(paths, revision):
+    violations = []
+    for path in sorted(paths):
+        p = Path(path)
+        if (p.suffix != '.gd' or path == 'viewport/document.gd'
+                or not watched(path) or p.parts[1] == 'tests'):
+            continue
+        source = git('show', revision + path)
+        code = '\n'.join(_strip_gd_comments_and_strings(source))
+        for match in OPS_WRITE.finditer(code):
+            line = code.count('\n', 0, match.start()) + 1
+            violations.append(f'{path}:{line}')
+    return violations
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -99,6 +121,12 @@ def main():
     arch_patch = git(*diff, '--ignore-all-space', '--', 'ARCHITECTURE.md')
     # Deleting the document or reducing it to whitespace cannot satisfy the guard.
     revision = ':' if args.staged else args.revision_range.split('..')[-1] + ':'
+    gd_paths = git(*diff, '--name-only', '--diff-filter=ACMRT', '-z', '--', 'viewport/').split('\0')
+    violations = op_list_writes((p for p in gd_paths if p), revision)
+    if violations:
+        print('Only viewport/document.gd may write the op list. Use add_op, undo or removal methods:\n  '
+              + '\n  '.join(violations))
+        return 1
     architecture_changed = False
     if arch_patch and 'ARCHITECTURE.md' in paths:
         try:
