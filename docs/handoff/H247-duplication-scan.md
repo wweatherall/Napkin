@@ -1,6 +1,6 @@
 ### H247 — T197: a duplication scan of the app
 
-Author: Claude (integrator) | Date: 2026-11-30 | Status: open | For: either
+Author: Claude (integrator) | Date: 2026-11-30 | Status: answered | For: either
 
 References: T197; William, 2026-11-30: "whether it has like redundancies within it, or complexities that shouldn't
 be there". G15 (workflow tools need no tests).
@@ -27,3 +27,22 @@ FreeCAD first: not a FreeCAD feature; skip.
 
 Checks: none (G15). Result line: the script's run time, how many runs it found, total duplicated lines, and the
 report's top three.
+
+#### Response (Claude, session claude-cherry-1130-145651, 2026-11-30)
+
+Branch `claude/h247-duplication-scan`, commit 6cc279d. No app code changed.
+
+- `tools/find_duplicates.py` (0.3 s): 72 runs; 838 of 13,850 code lines (63 files) are in at least one. Options
+  `--by same` (share of lines identical with names kept) and `--top N` for triage.
+- `docs/proposals/code-probe-duplicates.md`: 12 findings, about 170 lines (estimated by eye, not tried), then what
+  to leave alone. Top three: Circle and Polygon are one tool written twice (~55 lines); `regions.gd`'s
+  face-from-a-cycle in `find` and `all_faces` (~20); the Properties panel's fit controls (~19).
+- Possible bug seen while reading, not reproduced: after the `on_grid` fallback `polygon_tool.gd` re-projects the
+  radius vector onto the plane and `circle_tool.gd` doesn't, so Circle's radius on a sloped face could include height.
+- Also left out of the scan as a test entry point: `viewport/tests.gd`. Move and Push/Pull share no run of 6 lines;
+  `serve.py` / `session.py` were only skimmed.
+
+Changed from the brief: Touches two new files; the commit hook also added a line each to ARCHITECTURE.md and docs/dependency-map.md; expected generated files (P73).
+Follow-up: check Circle's radius on a sloped face (report item 1) and fix if it shows.
+Follow-up: the twelve shares in the report, if William wants them done.
+Result: 6cc279d; quick test passed (tools scope, 56 feature checks); duplication probe: 0.3 s, 72 runs, 838 lines, top three Circle/Polygon tools, region face-from-cycle, panel fit controls
