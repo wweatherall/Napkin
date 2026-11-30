@@ -26,6 +26,8 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
 - [H252 — T202: main.gd's 22 test-mode flags become one suite name](handoff/H252-one-suite-name.md) — status: open; for: either
+- [H253 — T203: the model file keeps one op list](handoff/H253-one-op-list.md) — status: open; for: either
+- [H254 — T204: probe the cost of a snapshot per op, measured in FreeCAD 1.1.4](handoff/H254-snapshot-probe.md) — status: open; for: codex
 
 <!-- end of open list -->
 

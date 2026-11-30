@@ -78,6 +78,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H252 | either | **Ready** | T202: main.gd's 22 test-mode flags become one suite name | [H252](docs/handoff/H252-one-suite-name.md) |  |
+| H253 | either | **Ready** | T203: the model file keeps one op list | [H253](docs/handoff/H253-one-op-list.md) |  |
+| H254 | Codex | **Ready** | T204: probe the cost of a snapshot per op, measured in FreeCAD 1.1.4 | [H254](docs/handoff/H254-snapshot-probe.md) |  |
 
 <!-- end of job table -->
 
