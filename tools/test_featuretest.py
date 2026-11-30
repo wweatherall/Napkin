@@ -40,10 +40,8 @@ BEFORE = {
     "worker/test_length_input.py": "freecadcmd", "worker/test_length_protocol.py": "python3",
     "worker/test_serve.py": "python3", "viewport/test_units.gd": "Godot", "viewport/test_document.gd": "Godot",
     "viewport/test_selection.gd": "Godot", "viewport/test_tools.gd": "Godot",
-    "viewport/test_tool_context.gd": "Godot", "tools/test_sort_decision_log.py": "python3",
-    "tools/test_log_archive.py": "python3", "tools/test_job.py": "python3", "tools/test_log.py": "python3",
-    "tools/test_bookkeeping.py": "python3", "tools/test_number_ids.py": "python3",
-    "tools/test_startup.py": "python3", "tools/test_integrator.py": "python3", "tools/test_integrate.py": "python3",
+    "viewport/test_tool_context.gd": "Godot", "tools/test_number_ids.py": "python3",
+    "tools/test_integrator.py": "python3", "tools/test_integrate.py": "python3",
 }
 rc, out = run(SCRIPT, "--list")
 lines = [l for l in out.splitlines() if l.strip()]
@@ -53,7 +51,7 @@ for f, runner in BEFORE.items():
     expected_name = f"{folder}-{os.path.splitext(os.path.basename(f))[0].removeprefix('test_')}"
     hit = [l for l in lines if l.endswith(" " + key) or (" " + key + " ") in l or l.endswith(key)]
     check(f"--list runs {f} with {runner}", rc == 0 and hit and hit[0].split()[0] == expected_name and runner in hit[0], out)
-for helper in ("worker/test_load.py", "worker/test_native_common.py", "tools/test_check_architecture.py"):
+for helper in ("worker/test_load.py", "worker/test_native_common.py"):
     check(f"--list leaves out {helper} (runner: none)", not any(l.endswith(helper) for l in lines), out)
 found = set()
 for l in lines:
@@ -221,6 +219,10 @@ with tempfile.TemporaryDirectory(prefix="dense-featuretest-", dir=os.environ.get
     rc, out = run(script, "--dense", str(base / "out"))
     check("scenario lanes: a process without a summary fails by lane name",
           rc != 0 and "worker-scenario-2 did not finish" in out and "[worker-scenario-2] exited 7" in out, out)
+    (base / "tools/job.py").write_text("# a workflow tool\n")
+    rc, out = run(script, "--dense", "--list")
+    check("quick test: a workflow file changed beside app code needs no mapping and adds no test (G15)",
+          rc == 0 and "features mode: dense" in out and "worker-drawing_ids " in out, out)
     (base / "worker/unknown.py").touch()
     rc, out = run(script, "--dense", "--list")
     check("quick test: an unmapped new file reports and runs the full feature suite",

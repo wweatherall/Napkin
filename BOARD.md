@@ -22,6 +22,9 @@ worktree (T102).
 3. Change only the files on the job's Touches line; to touch another, ask first, in chat and your response (P45).
    One exception (P46): a `tools/test_*.py` check that only asserts on output your job changes (a message, a
    printed line) you update without asking, and name it in a `Changed from the brief:` line.
+   A job on our own workflow tools (tools/, 02_Habits/) writes no new tests (G15), except for the merge, the
+   integrator lock, ID numbering and test selection (tools/test_integrate.py, test_integrator.py, test_number_ids.py,
+   test_featuretest.py, test_test_scope.py, test_test_inventory.py), which stay tested.
    Leave these alone:
    - the Work list: your result goes in your response (P17);
    - ARCHITECTURE.md and docs/protocol.md: a change to a module, a message, a file format, who owns some state,

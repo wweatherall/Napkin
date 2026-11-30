@@ -1049,7 +1049,7 @@ def quick_pass_covers(top, recorded, head, out):
                                  for path in changes.stdout.split(b"\0") if path):
         return False
 
-    # test_bookkeeping.py exercises result handling on fixtures. Check this worktree's open list too.
+    # Check this worktree's open list too.
     try:
         with open(os.path.join(top, handoff.HANDOFF), encoding="utf-8") as f:
             listed = f.read()
@@ -1058,9 +1058,6 @@ def quick_pass_covers(top, recorded, head, out):
             return False
     except (OSError, ValueError, SystemExit) as e:
         out(f"could not check the handoff open list: {e}")
-        return False
-    if subprocess.run([sys.executable, "tools/test_bookkeeping.py"], cwd=top).returncode:
-        out("handoff bookkeeping check failed")
         return False
     out(f"reused the quick-test pass from {passed[:7]} for {head[:7]} after checking the handoff")
     return True

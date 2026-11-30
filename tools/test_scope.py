@@ -53,6 +53,8 @@ def is_tools_file(path):
         return True
     if any(p.startswith(d) for d in TOOLS_DIRS):
         return True
+    if p == "tests/test_inventory.json":   # generated list of test names: a workflow change rewrites it (G15)
+        return True
     if "/" not in p and (p.endswith(".md") or p == "README.txt"):
         return True
     return False
