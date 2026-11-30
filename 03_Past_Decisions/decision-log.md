@@ -427,6 +427,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T190 | Dense test: every step of every scenario model keeps the invariants (valid solids, mate... | On the board (H240) |
 | T191 | Dense test: a bookcase built step by step, then its cut list, drawing page and glb expo... | Open |
 | T192 | Contracts for the five op types that have none (move, mirror, push_pull, fit, property_... | On the board (H242) |
+| T193 | mutate.py scores a candidate test against the mutants a group of tests caught (--target... | Open |
 
 ## Tunables
 
