@@ -137,3 +137,7 @@
 ### 2026-11-30 00:39 — H237 (codex, 01a22b24-74ed-7390-bcf3-86be3cb99f81, first submit)
 - **How was working on this job in our code base?** The brief's timestamped incident made a good regression test. The historical fixture needed an explicit worker branch so the current main commit would not count as a worker beat.
 - **Any improvements you can think of?** Give wait-loop fixtures a failing sleep callback so a missing wake shows the setup error immediately.
+
+### 2026-11-30 07:01 — H241 (codex, 01a22c83-8621-78c3-aa84-7488245461ab, first submit)
+- **How was working on this job in our code base?** The request gave a clear oracle. Comparing the finished files with the live FreeCAD solids caught two small display defects immediately.
+- **Any improvements you can think of?** List the composer test with its actual filename, and document which live-worker event guarantees that views.json is ready for drawing composition.
