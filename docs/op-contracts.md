@@ -24,9 +24,10 @@ CONTRACT = {
 
 ## 2. Ops Covered and What Is Checked
 
-Fourteen ops now have contracts:
-- **5 profile ops** (`circle`, `rect`, `polygon`, `line`, `arc`; H189 + H191). Note: `line` and `arc` carry `snap_start` and `snap_end` marked `viewport_only: True` (sent by the tools, used by `register_line`, documented in `docs/protocol.md`, unread by the Python handlers).
-- **9 single-mode board ops** (`set_material`, `turn_grain`, `hide`, `delete`, `make_component`, `detach`, `make_unique`, `make_assembly`, `unfit`; H192). Modules with multiple handlers (`worker/paint.py`, `worker/move.py`) define `CONTRACTS = [...]`, and `worker/op_contracts.py` collects both `CONTRACT` and `CONTRACTS` (including `worker/model.py` for `op_unfit`).
+All 21 handlers have a contract. The five added by H242 cover `move`, `mirror`, `push_pull`, `fit`
+and `property_edit`. Line and arc carry `snap_start` and `snap_end` marked `viewport_only` because
+the viewport uses them when registering linework. Modules with multiple handlers define `CONTRACTS`;
+single-handler modules can define `CONTRACT`.
 
 | Place | What it encodes | Checked against `CONTRACT`? |
 |---|---|---|
@@ -57,20 +58,21 @@ Each defect was introduced in turn, `tests/op_contracts.json` regenerated where 
 4. **Change `min` from `0.001` to `1.0` in `CONTRACT`**: caught by `worker/test_op_contracts.py` (`radius < 1.0 (min) is rejected` failed).
 5. **Remove `center` from `docs/protocol.md` `circle` row**: caught by `tools/protocol_map.py --check` (`missing ['center?']`).
 
-Gaps (ops left out, for H193 + H194):
-- **`mirror`** (`worker/mirror.py:op_mirror`): left out of H192 because `group` (and `new_ids` / `creates`) depend on `replace` (`replace=False` copy mode reads `group` and creates `new_ids`/`group`; `replace=True` flip-in-place mode short-circuits `group` unread and reuses target `BodyId`s).
-- **`move`**, **`push_pull`**, **`property_edit`**, **`fit`**: ops with modes or conditional field sets (proposal: [op-contracts-with-modes.md](proposals/op-contracts-with-modes.md)).
-- Runtime validation against `CONTRACT` for contracted ops is enforced in `worker/op_contracts.py:validate` before `Model.apply` dispatches to the handler (H194). Uncontracted ops still run without upfront contract checks.
+`Model.apply` validates the contract before it dispatches the op. The handler still resolves references,
+checks the model state and enforces geometry-dependent rules.
 
-### Geometry field kinds (H235)
+### Geometry field kinds (H235, H242)
 
 | Kind | Accepted values |
 |---|---|
 | `Point` | Three finite numbers in model-space millimetres. |
+| `Displacement` | Three finite numbers in model-space millimetres, including the zero vector. |
 | `Direction` | Three finite numbers with length greater than `1e-9`. |
 | `UnitDirection` | A direction whose length differs from 1 by at most `0.001`, allowing for the viewport's rounding to three decimal places. |
 | `FaceRef` | `{body, normal, point}`, with a nonempty body ID, a unit direction and a point. |
 | `Plane` | `{normal, origin}` or `{on: FaceRef}`. A free plane takes a direction of any valid length, which FreeCAD normalizes, and a point. Both forms accept the optional `xdir` direction. |
+| `FacePlane` | `{normal, point}`, with a direction of any valid length and a point. The body is either known from the context or named separately. |
+| `Rotation` | `{axis, angle, center}`, with a unit direction, a finite right-hand angle in degrees and a world-space point. Reserved for a future Rotate op. A rigid transform moves the center and turns the axis. A reflection also reverses the angle. |
 | `Target` | A nonempty `rect` ID, a `face` reference, or a `region`. A region can also be paired with either source. |
 | `Region` | A point list `outline`, a unit `normal`, optional `holes` as lists of points and optional `lines` as a list of string IDs. Geometry and drawing references are checked by the handler. |
 | `FitSpec` | An object. The handler checks its contents. |
@@ -81,8 +83,13 @@ in the plane. The contract compares the normalized dot product to `1e-6`, or `0.
 rounded to three decimal places because the viewport sends the first edge unrounded. On an attached plane
 the check uses the referenced face's normal.
 
-## 5. What Move and Push/Pull contracts would need
+## 5. Conditional fields
 
-**Move (`worker/move.py:op_move`)**: `op_move` has three dispatch modes (`cut`, `selection`, and normal/copy move) with conditional field sets: when `cut` is set, `move_cut` reads `cut` (`{body, op}`) instead of `targets` (which `move_tool` sends as `[]`, currently exempted by `UNREAD_WHEN` in `worker/field_audit.py`); `copy`, `count`, `divide`, `detach`, `new_ids`, and `groups` (`{old: new | [new, ...]}`) are conditional on copying or arrays. A contract for `move` would need per-mode or conditional field rules (`when`/`unless`), list/dict-valued `creates` (`new_ids`, `groups` values) rather than single scalar keys, and conditional `refers_to` across `targets`, `cut.body`, `cut.op`, and `groups` keys.
+A move requires `targets` unless it specifies a `cut` with a body and cutter op ID. Cut moves require a
+nonzero displacement. Board and drawing moves accept zero. A drawing-only move skips `selection`.
+Move's assembly copy destinations accept either one ID or a list of IDs. Replace-mode Mirror keeps the
+target ID and ignores `group`.
 
-**Push/Pull (`worker/push.py:op_push_pull`)**: `op_push_pull` takes a tagged-union `target` (`{rect}`, `{face}`, `{region}`, or `face`/`rect` paired with `region`) and optional mode flags (`body`, `assembly`, `through`, `resize_stock`, `edge_fit`, `to_face`) with mutual-exclusion rules (e.g. `to_face` is rejected if `distance >= 0`, `through`, `edge_fit`, `resize_stock`, or `body` is set, or `not on`). Its `distance` constraint is nonzero (`abs(d) >= 0.001`) rather than a positive `min`, its `creates` (`id` plus optional `body`) is conditional, and its `refers_to` depends on which `target` variant and optional `edge_fit`/`assembly` fields are present.
+Push/Pull's `to_face` is a face plane in the target board context. The handler uses it on negative cuts
+without `through` to find a pocket floor. Model-dependent checks (including whether the floor can be tied
+or a fit axis is supported by the source stock) stay in the handlers.

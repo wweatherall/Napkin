@@ -8,6 +8,25 @@ from common import OpError, TOL, V, add_props, board_label, unit, vec
 
 CONTRACTS = [
     {
+        "type": "move",
+        "fields": {
+            "targets": {"required": False, "required_without": "cut", "kind": "[string]"},
+            "vector": {"kind": "Displacement"},
+            "cut": {"required": False, "kind": "CutRef"},
+            "copy": {"required": False, "kind": "bool", "default": False},
+            "count": {"required": False, "kind": "int-convertible", "default": 1},
+            "divide": {"required": False, "kind": "bool", "default": False},
+            "new_ids": {"required": False, "kind": "[string]"},
+            "selection": {"required": False, "kind": "bool", "default": False},
+            "detach": {"required": False, "kind": "bool", "default": False},
+            "groups": {"required": False, "kind": "AssemblyCopyIds"},
+            "note": {"required": False, "kind": "string", "ignored": True},
+        },
+        "refers_to": ["targets", "cut.body", "cut.op"],
+        "creates": ["id", "new_ids", "groups.*"],
+        "tool": "viewport/tools/move_tool.gd",
+    },
+    {
         "type": "make_component",
         "fields": {
             "body": {"required": True, "kind": "string"},

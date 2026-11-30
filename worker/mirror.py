@@ -5,6 +5,21 @@ Auto-discovered `MirrorActions`: linked sources need a compound wrapper to prese
 from common import OpError, add_props, board_label, unit, vec
 
 
+CONTRACT = {
+    "type": "mirror",
+    "fields": {
+        "targets": {"kind": "[string]"},
+        "plane": {"kind": "FacePlane"},
+        "replace": {"required": False, "kind": "bool", "default": False},
+        "new_ids": {"required": False, "kind": "[string]"},
+        "group": {"required": False, "kind": "string"},
+    },
+    "refers_to": ["targets"],
+    "creates": ["id", "new_ids", "group"],
+    "tool": "viewport/tools/move_tool.gd",
+}
+
+
 class MirrorActions:
     """Part of Model (model.py): works through self on the FreeCAD document."""
 

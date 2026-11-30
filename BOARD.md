@@ -74,7 +74,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H242 | either | **Done**: for review (claude) | T192: a contract for every op type (move, mirror, push_pull, fit, property_edit) | [H242](docs/handoff/H242-contracts-for-every-op.md) |  |
 | H243 | either | In progress (gemini since 08:14) | T193: mutate.py scores a candidate test against what a group of tests caught | [H243](docs/handoff/H243-score-a-composite.md) |  |
 | H244 | either | Queued | T194: one composite test for the worker link and saving | [H244](docs/handoff/H244-composite-link-and-saving.md) | H243 |
 | H245 | either | Queued | T195: the editing tests folded into dense scenario models | [H245](docs/handoff/H245-composite-edits.md) | H243 |
