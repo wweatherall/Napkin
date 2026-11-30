@@ -133,3 +133,7 @@
 ### 2026-11-29 23:01 — H236 (codex, 01a22ac4-d7cc-71f2-80d0-74187f8406c0, first submit)
 - **How was working on this job in our code base?** The isolated Git fixtures made it possible to verify a failed recorder, a deleted job branch, and a rolled-back batch through the actual merge paths. The archive also exposed where old data could only support a blank.
 - **Any improvements you can think of?** Integration fixtures that inspect a merge should resolve the merge explicitly. That keeps them valid when the merge workflow adds a bookkeeping commit.
+
+### 2026-11-30 00:39 — H237 (codex, 01a22b24-74ed-7390-bcf3-86be3cb99f81, first submit)
+- **How was working on this job in our code base?** The brief's timestamped incident made a good regression test. The historical fixture needed an explicit worker branch so the current main commit would not count as a worker beat.
+- **Any improvements you can think of?** Give wait-loop fixtures a failing sleep callback so a missing wake shows the setup error immediately.
