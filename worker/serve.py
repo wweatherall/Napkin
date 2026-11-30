@@ -1,8 +1,9 @@
 """The connection loop: one worker serving every window (W13), and the one-off replay (main).
 
 Select-based multi-client loop executing geometry serially; single-window ownership by absolute path; `WATCH_S`
-(0.25 s) outside-save stat watch; `save_pending` (0.25 s quiet, skips held or failed models); `SERVE_PORT=0` /
-`SERVE_PORT_FILE`; `SERVE_IDLE_EXIT`; `SERVE_STATUS_FILE`.
+(0.25 s, override `SERVE_WATCH_S`) outside-save stat watch; `save_pending` (0.25 s quiet, override
+`SERVE_IDLE_SAVE_S`, skips held or failed models); `SERVE_PORT=0` / `SERVE_PORT_FILE`; `SERVE_IDLE_EXIT`;
+`SERVE_STATUS_FILE`.
 Entry points: handle, claim, let_go, release, save_pending, session_for."""
 import hashlib
 import json
@@ -72,8 +73,8 @@ def serve(port):
     failed = set()        # paths in to_save whose last save failed: retried on the next sync or flush, not by the timer
     owners = {}           # model path -> the connection (window) that has it open
     clients = {}          # connection -> {"buf": bytes, "models": set of paths}
-    IDLE_SAVE_S = 0.25
-    WATCH_S = 0.25        # how often each open model's file is looked at for an outside save (A36)
+    IDLE_SAVE_S = float(os.environ.get("SERVE_IDLE_SAVE_S", "0.25") or 0.25)
+    WATCH_S = float(os.environ.get("SERVE_WATCH_S", "0.25") or 0.25)  # how often each open model's file is looked at for an outside save (A36)
     held = {}             # model path -> the outside save it waits on: {"rev", "since"} (nothing saves over it)
     settling = {}         # model path -> the changed file's (mtime, size) last look: it must hold still one look
     idle_exit = float(os.environ.get("SERVE_IDLE_EXIT", "0") or 0)
@@ -346,7 +347,7 @@ def serve(port):
         os.replace(tmp, os.environ["SERVE_PORT_FILE"])
     clock["watch"] = 0.0
     while True:
-        readable, _, _ = select.select([srv] + list(clients), [], [], IDLE_SAVE_S)
+        readable, _, _ = select.select([srv] + list(clients), [], [], min(IDLE_SAVE_S, WATCH_S))
         now = time.monotonic()
         if now - clock["watch"] >= WATCH_S:          # a stat per open model: has FreeCAD saved one? (A36)
             clock["watch"] = now

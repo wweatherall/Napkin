@@ -74,8 +74,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H244 | either | **Ready** | T194: one composite test for the worker link and saving | [H244](docs/handoff/H244-composite-link-and-saving.md) |  |
-| H245 | either | **Ready** | T195: the editing tests folded into dense scenario models | [H245](docs/handoff/H245-composite-edits.md) |  |
+| H245 | either | **Stale** (gemini, no beat since 10:24) | T195: the editing tests folded into dense scenario models | [H245](docs/handoff/H245-composite-edits.md) |  |
 | H246 | either | **Ready** | T196: the fit and file tests folded into dense scenario models | [H246](docs/handoff/H246-composite-fits-and-files.md) |  |
 
 <!-- end of job table -->
