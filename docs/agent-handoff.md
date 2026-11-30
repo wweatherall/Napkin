@@ -25,6 +25,10 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
+- [H249 — T199: File > Drawing works again, end to end](handoff/H249-drawing-works-again.md) — status: open; for: codex
+- [H250 — T200: serve.py's ownership rules get named checks](handoff/H250-ownership-checks.md) — status: open; for: either
+- [H251 — T201: old-layout models go through the updater, not through open](handoff/H251-old-layouts-to-updater.md) — status: open; for: codex
+- [H252 — T202: main.gd's 22 test-mode flags become one suite name](handoff/H252-one-suite-name.md) — status: open; for: either
 
 <!-- end of open list -->
 
