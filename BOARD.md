@@ -74,8 +74,12 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H240 | either | Waiting on the integrator (scope) (codex): H240 names 120 Scenario.step calls and also requires every step of every scenario model. Several numbered models drive Session.sync directly, including the cumulative story. May I route those live transitions through the same checker in their scenario call sites, and declare intended linked effects there? I recommend covering those models too. | T190: every step of every scenario model keeps the invariants | [H240](docs/handoff/H240-step-invariants.md) |  |
-| H242 | either | **Ready** | T192: a contract for every op type (move, mirror, push_pull, fit, property_edit) | [H242](docs/handoff/H242-contracts-for-every-op.md) |  |
+| H240 | either | Waiting on the integrator (scope) (codex): H240 scope follow-up. May I route the direct live Session.sync call sites in the numbered scenario models through the common checker and include two verified small fixes outside Touches? In scratch, stabilizing round-off ties in worker/paint.py keeps arc and tilted-cylinder grain across reload, and checking owned SSHidden properties in worker/visibility.py keeps a legacy shelf hide from hiding its unnamed linked copy. I recommend both fixes under the brief’s fix-if-small rule. | T190: every step of every scenario model keeps the invariants | [H240](docs/handoff/H240-step-invariants.md) |  |
+| H242 | either | In progress (codex since 07:23) | T192: a contract for every op type (move, mirror, push_pull, fit, property_edit) | [H242](docs/handoff/H242-contracts-for-every-op.md) |  |
+| H243 | either | **Ready** | T193: mutate.py scores a candidate test against what a group of tests caught | [H243](docs/handoff/H243-score-a-composite.md) |  |
+| H244 | either | Queued | T194: one composite test for the worker link and saving | [H244](docs/handoff/H244-composite-link-and-saving.md) | H243 |
+| H245 | either | Queued | T195: the editing tests folded into dense scenario models | [H245](docs/handoff/H245-composite-edits.md) | H243 |
+| H246 | either | Queued | T196: the fit and file tests folded into dense scenario models | [H246](docs/handoff/H246-composite-fits-and-files.md) | H243 |
 
 <!-- end of job table -->
 
