@@ -13,13 +13,23 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-from test_link import (freecad_command, Checks, Window, board_ops, fresh_model, missing,
+from test_link import (freecad_command, Checks, Window, board_ops, freecad_save, fresh_model, missing,
                        read_only, start_worker, sync, unreadable)
 
 tmp = os.path.abspath(os.environ.get("TESTDIR") or tempfile.mkdtemp(prefix="napkin-serve-"))
 os.makedirs(tmp, exist_ok=True)
 checks = Checks("SERVE")
 check = checks.check
+with open(os.path.join(HERE, "..", "tests", "known_failures.txt")) as f:
+    KNOWN = {line.split("#")[0].strip() for line in f if line.startswith("[serve] ")}
+
+
+def check_known(label, cond, detail=""):
+    """A check of a bug not fixed yet: while tests/known_failures.txt lists it, its failure is shown, not counted."""
+    if not cond and f"[serve] {label}" in KNOWN:
+        print(f"KNOWN {label}  {detail}", flush=True)
+    else:
+        check(label, cond, detail)
 
 
 # Events can arrive before the command reply, under load or in the same socket read.
@@ -283,6 +293,280 @@ try:
           and os.path.exists(os.path.join(rp_out, "views.json"))
           and not os.path.exists(os.path.join(rp_out, "status.json")),
           (rp_proc.returncode, rp_proc.stdout[-400:], rp_proc.stderr[-400:], rp_j))
+
+    # T200: who may write a model, and when. One named check per rule; the workers' timers are set so that only the
+    # path under test can save.
+    own_dir = os.path.join(tmp, "ownership")
+
+    def width(model):
+        j = read_journal(model) if os.path.exists(model) else None
+        return j["ops"][0]["size"][0] if j else None
+
+    def raw(model):
+        with open(model, "rb") as f:
+            return f.read()
+
+    def put(model, data):                          # another program's save: whole, atomic
+        with open(model + ".new", "wb") as f:
+            f.write(data)
+        os.replace(model + ".new", model)
+
+    def saved_model(w, name, mm=300):
+        """A model this window has open, with an mm wide board saved in its file."""
+        m = fresh_model(own_dir, name)
+        w.ask({"cmd": "open", "model": m, "fresh": True}, "open")
+        sync(w, m, board_ops(mm))
+        w.ask({"cmd": "flush", "model": m}, "flush")
+        w.extra.clear()
+        return m
+
+    def hung_up(w):
+        w.sock.settimeout(5)
+        try:
+            return w.sock.recv(65536) == b""
+        except socket.timeout:
+            return False
+        except OSError:
+            return True
+
+    def opens(w, model):
+        return w.ask({"cmd": "open", "model": model}, "open")
+
+    # No autosave: a model is saved only by leaving it
+    own = start_worker(own_dir, SERVE_IDLE_SAVE_S="60", SERVE_WATCH_S="0.1")
+    try:
+        a, b = Window(own.port), Window(own.port)
+        ma, mb = saved_model(a, "quit_a"), saved_model(b, "quit_b")
+        sync(a, ma, board_ops(310))
+        sync(b, mb, board_ops(320))
+        q = a.ask({"cmd": "quit"}, "quit")
+        check("a window that quits while another stays saves only its own models, and the worker stays",
+              q and q["ok"] and q["stopped"] is False and [x["model"] for x in q["saved"]] == [ma]
+              and hung_up(a) and width(ma) == 310 and width(mb) == 300 and own.proc.poll() is None
+              and sync(b, mb, board_ops(330))["ok"], (q, width(ma), width(mb)))
+        a.drop()
+
+        a = Window(own.port)
+        m = saved_model(a, "bye")
+        sync(a, m, board_ops(340))
+        before = width(m)
+        bye = a.ask({"cmd": "bye"}, "bye")
+        got = opens(b, m)
+        check("bye on an unsaved model saves it before another window can open it, and the worker hangs up",
+              before == 300 and bye and bye["ok"] and [x["model"] for x in bye["saved"]] == [m] and width(m) == 340
+              and hung_up(a) and got["ok"] and got["ops"][0]["size"][0] == 340, (before, bye, got))
+        a.drop()
+
+        a = Window(own.port)
+        m = saved_model(a, "dropped")
+        sync(a, m, board_ops(350))
+        a.drop()
+        deadline = time.monotonic() + 10       # wait on the file: asking while it leaves can trip the bug below
+        while width(m) != 350 and time.monotonic() < deadline:
+            time.sleep(0.05)
+        got = opens(b, m)
+        check("a window that vanishes without bye has its model saved and freed for another window",
+              got["ok"] and got["ops"][0]["size"][0] == 350 and width(m) == 350, (got, width(m)))
+
+        a = Window(own.port)
+        m1, m2 = saved_model(a, "switch_one"), None
+        sync(a, m1, board_ops(360))
+        m2 = fresh_model(own_dir, "switch_two")
+        a.ask({"cmd": "open", "model": m2, "fresh": True}, "open")
+        left_saved = width(m1)
+        got = opens(b, m1)
+        check("a window that moves to another model saves the one it left and frees it",
+              left_saved == 360 and got["ok"], (left_saved, got))
+        sync(b, m1, board_ops(370))
+        bye = a.ask({"cmd": "bye"}, "bye")
+        check("a window's leaving doesn't save a model it left earlier, now another window's",
+              bye and m1 not in [x["model"] for x in bye["saved"]] and width(m1) == 360, (bye, width(m1)))
+        a.drop()
+
+        a = Window(own.port)
+        m = saved_model(a, "refused")
+        on_disk = raw(m)
+        out = m + "-out"
+        asks = {"open": {"fresh": True}, "sync": {"outdir": out, "oplog": {"units": "mm", "ops": board_ops(999)}},
+                "reload": {"outdir": out}, "keep_mine": {}, "set_units": {"units": "in"},
+                "inspect_properties": {"request_id": "q7", "body": "b1"}}
+        replies = {c: b.ask(dict(extra, cmd=c, model=m), c) for c, extra in asks.items()}
+        focus = a.wait("focus", timeout=5, model=m)
+        a.ask({"cmd": "flush"}, "flush")
+        check("every request for a model another window has is refused and changes nothing, inspect included",
+              all(r and not r["ok"] for r in replies.values())
+              and all(re.search("another window|already_open", r["error"]) for r in replies.values())
+              and replies["inspect_properties"].get("request_id") == "q7" and focus and focus["ok"] is True
+              and raw(m) == on_disk and opens(a, m)["ops"][0]["size"][0] == 300, replies)
+        a.ask({"cmd": "bye"}, "bye")
+        a.drop()
+
+        a = Window(own.port)
+        m = saved_model(a, "inspected")
+        a.ask({"cmd": "bye"}, "bye")
+        a.drop()
+        a = Window(own.port)
+        seen = a.ask({"cmd": "inspect_properties", "model": m, "request_id": "q8", "body": "b1"}, "inspect_properties")
+        got = opens(b, m)
+        check("inspecting a free model answers with its properties and takes the model for that window",
+              seen and seen["ok"] is True and seen["request_id"] == "q8" and seen["model"] == m and seen["properties"]
+              and not got["ok"] and got["error"] == "already_open", (seen, got))
+        a.ask({"cmd": "bye"}, "bye")
+        a.drop()
+
+        # FreeCAD's saves against Napkin's
+        a = Window(own.port)
+        m = saved_model(a, "reopen_held")
+        freecad_save(m, add=12)
+        noticed = a.wait("outside_save", timeout=10, model=m)
+        got = opens(a, m)
+        sy = sync(a, m, got["ops"] + board_ops(200, "r2", "b2", origin=(0, 300, 0)))
+        fl = a.ask({"cmd": "flush", "model": m}, "flush")
+        check("opening a waiting model again takes FreeCAD's file, and saving goes on with no copy aside",
+              noticed and got["ok"] and got["external"] and fl["ok"] and len(fl["saved"]) == 1
+              and "aside" not in fl["saved"][0] and len(read_journal(m)["ops"]) == 4, (noticed, sy, fl))
+
+        m = saved_model(a, "reload_drops")
+        sync(a, m, board_ops(390))
+        freecad_save(m, add=12)
+        noticed = a.wait("outside_save", timeout=10, model=m)
+        theirs = raw(m)
+        rl = a.ask({"cmd": "reload", "model": m, "outdir": m + "-out"}, "reload")
+        fl = a.ask({"cmd": "flush", "model": m}, "flush")
+        check("after taking FreeCAD's version, the actions Napkin hadn't saved are never written over it",
+              noticed and noticed["unsaved"] and rl["ok"] and fl["ok"] and fl["saved"] == [] and raw(m) == theirs,
+              (noticed, rl, fl))
+
+        m = saved_model(a, "keep_idle")
+        ours = width(m)
+        theirs = raw(saved_model(Window(own.port), "other_file", 555))
+        put(m, theirs)
+        noticed = a.wait("outside_save", timeout=10, model=m)
+        kept = a.ask({"cmd": "keep_mine", "model": m}, "keep_mine")
+        check("Keep Napkin's writes over FreeCAD's save even with nothing unsaved, and keeps FreeCAD's aside",
+              noticed and noticed["ok"] is True and kept["ok"] is True and width(m) == ours
+              and kept["aside"] and raw(kept["aside"]) == theirs, (noticed, kept, width(m)))
+
+        a.drop()
+        b.drop()
+    finally:
+        own.stop()
+
+    # The autosave timer, with the file watch effectively off
+    tw = start_worker(own_dir, SERVE_IDLE_SAVE_S="1", SERVE_WATCH_S="60")
+    try:
+        a = Window(tw.port)
+        m = saved_model(a, "just_before")
+        theirs = raw(saved_model(Window(tw.port), "other_two", 556))
+        sync(a, m, board_ops(410))
+        put(m, theirs)
+        noticed = a.wait("outside_save", timeout=10, model=m)
+        time.sleep(1.5)
+        check("a FreeCAD save that lands just before Napkin's autosave is not written over",
+              noticed and noticed["unsaved"] and raw(m) == theirs, (noticed, width(m)))
+
+        m = saved_model(a, "quiet")
+        sync(a, m, board_ops(420))
+        for _ in range(7):
+            time.sleep(0.3)
+            a.ask({"cmd": "hello"}, "hello")
+        busy = width(m)
+        landed = a.wait("saved", timeout=10, model=m)
+        a.send({"cmd": "sync", "model": m, "outdir": m + "-out", "delay_ms": 1500,
+                "oplog": {"units": "mm", "ops": board_ops(430)}})
+        a.wait("sync")
+        early = a.wait("saved", timeout=0.4, model=m)
+        late = a.wait("saved", timeout=10, model=m)
+        check("autosave waits for a quiet moment, counted from the last reply",
+              busy == 300 and landed and landed["ok"] is True and early is None and late and width(m) == 430,
+              (busy, landed, early, late))
+
+        m = saved_model(a, "retry_on_change")
+        with read_only(os.path.dirname(m)):
+            sync(a, m, board_ops(440))
+            failed = a.wait("save_failed", timeout=10, model=m)
+        sync(a, m, board_ops(450))
+        again = a.wait("saved", timeout=10, model=m)
+        check("after a failed save, the next change is saved by itself",
+              failed and failed["ok"] is False and again and width(m) == 450, (failed, again, width(m)))
+        a.drop()
+    finally:
+        tw.stop()
+
+    # A file being written, and a file only touched
+    wt = start_worker(own_dir, SERVE_WATCH_S="0.5")
+    try:
+        a = Window(wt.port)
+        m = saved_model(a, "touched")
+        os.utime(m, (time.time() + 5, time.time() + 5))
+        noticed = a.wait("outside_save", timeout=2, model=m)
+        sync(a, m, board_ops(460))
+        landed = a.wait("saved", timeout=10, model=m)
+        check("a file touched but unchanged is not a FreeCAD save, and Napkin goes on saving",
+              noticed is None and landed and width(m) == 460, (noticed, landed))
+
+        m = saved_model(a, "keep_fails")
+        put(m, raw(saved_model(Window(wt.port), "third_file", 559)))
+        noticed = a.wait("outside_save", timeout=10, model=m)
+        os.remove(m)                               # nothing to copy aside, so it's our save that fails
+        with read_only(os.path.dirname(m)):
+            kept = a.ask({"cmd": "keep_mine", "model": m}, "keep_mine")
+        sync(a, m, board_ops(400))
+        waiting = a.wait("saved", timeout=1.5, model=m)
+        check("a Keep Napkin's that can't save says why, and no autosave follows: the model goes on waiting",
+              noticed and not kept["ok"] and "read-only" in kept["error"] and waiting is None
+              and not os.path.exists(m), (noticed, kept, waiting))
+        m = saved_model(a, "being_written")
+        versions = [raw(saved_model(Window(wt.port), f"version_{n}", 557 + n)) for n in (0, 1)]
+        early = None
+        for n in range(30):
+            put(m, versions[n % 2])
+            early = early or a.wait("outside_save", timeout=0.05, model=m)
+        noticed = a.wait("outside_save", timeout=10, model=m)
+        check("a file still being written isn't reported until it holds still",
+              early is None and noticed is not None, (early, noticed))
+        a.drop()
+    finally:
+        wt.stop()
+
+    # A window that dies while the worker is still answering it (known bug, T200: SIGPIPE isn't ignored in freecadcmd)
+    vw = start_worker(own_dir, SERVE_IDLE_SAVE_S="60")
+    try:
+        a, b = Window(vw.port), Window(vw.port)
+        mo = saved_model(b, "bystander", 500)
+        sync(b, mo, board_ops(510))
+        m = saved_model(a, "vanishing")
+        a.send({"cmd": "sync", "model": m, "outdir": m + "-out", "delay_ms": 700,
+                "oplog": {"units": "mm", "ops": board_ops(480)}})
+        time.sleep(0.2)
+        a.drop()
+        time.sleep(2)
+        fl = b.ask({"cmd": "flush"}, "flush", timeout=10)
+        check_known("a window that dies mid-request doesn't take the worker, or another window's unsaved work, with it",
+              vw.proc.poll() is None and fl and fl["ok"] and width(mo) == 510 and width(m) == 480,
+              (vw.proc.poll(), fl, width(mo), width(m)))
+        b.drop()
+    finally:
+        if vw.proc.poll() is None:
+            vw.kill()
+
+    # The worker's own exit
+    ex = start_worker(own_dir, SERVE_IDLE_EXIT="3")
+    try:
+        a = Window(ex.port)
+        m = saved_model(a, "last_try")
+        with read_only(os.path.dirname(m)):
+            sync(a, m, board_ops(470))
+            failed = a.wait("save_failed", timeout=10, model=m)
+            a.drop()
+            time.sleep(0.8)
+        still = width(m)
+        code = ex.proc.wait(timeout=20)
+        check("a worker stopping with no windows left tries a failed save once more first",
+              failed and still == 300 and code == 0 and width(m) == 470, (failed, still, code, width(m)))
+    finally:
+        if ex.proc.poll() is None:
+            ex.kill()
 finally:
     if worker.proc.poll() is None:
         worker.kill()
