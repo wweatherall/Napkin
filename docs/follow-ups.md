@@ -56,3 +56,5 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H246 (2026-11-30): if the old files stay in the pre-merge run, their checks are now written twice (here and in worker/test_*.py); H247's duplication scan or the integrator could retire one copy.
 - H247 (2026-11-30): check Circle's radius on a sloped face (report item 1) and fix if it shows.
 - H247 (2026-11-30): the twelve shares in the report, if William wants them done.
+- H248 (2026-11-30): findings 10 and 15 change A42's file layout or its "folded in at first save" and need William's ruling first.
+- H248 (2026-11-30): finding 2 (stale .napkin.json mentions incl. top-level CLAUDE.md) fits a P22 small fix.

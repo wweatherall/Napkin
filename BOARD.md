@@ -77,7 +77,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H248 | Codex | **Done**: for review (claude) | T198: a what-would-we-build-today review of the six most-changed app files | [H248](docs/handoff/H248-build-it-today-review.md) |  |
 
 <!-- end of job table -->
 

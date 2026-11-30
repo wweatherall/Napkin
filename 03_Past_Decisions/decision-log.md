@@ -433,7 +433,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T195 | Composite test for the editing group (combos, arrays, branch_ids, generations, cut_ties... | Open |
 | T196 | Composite test for the fits and files group (plane_fit, native, floor_copy, drawing_mov... | Open |
 | T197 | A duplication scan of the app: a script lists near-identical code across worker/ and vi... | Open |
-| T198 | A what-would-we-build-today review of the six most-changed app files: ranked findings, ... | On the board (H248) |
+| T198 | A what-would-we-build-today review of the six most-changed app files: ranked findings, ... | Open |
 
 ## Tunables
 

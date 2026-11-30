@@ -25,7 +25,6 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
-- [H248 — T198: a what-would-we-build-today review of the six most-changed app files](handoff/H248-build-it-today-review.md) — status: open; for: codex
 
 <!-- end of open list -->
 
@@ -33,6 +32,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 Full entries in [handoff-archive.md](handoff-archive.md).
 
+- H248 — T198: a what-would-we-build-today review of the six most-changed app files. Resolved: merged into main by the integrator, 2026-11-30.
 - H247 — T197: a duplication scan of the app. Resolved: merged into main by the integrator, 2026-11-30.
 - H246 — T196: the fit and file tests folded into dense scenario models. Resolved: merged into main by the integrator, 2026-11-30.
 - H245 — T195: the editing tests folded into dense scenario models. Resolved: merged into main by the integrator, 2026-11-30.
@@ -42,9 +42,8 @@ Full entries in [handoff-archive.md](handoff-archive.md).
 - H240 — T190: every step of every scenario model keeps the invariants. Resolved: merged into main by the integrator, 2026-11-30.
 - H241 — T191: a bookcase's cut list, drawing and export, checked against the model. Resolved: merged into main by the integrator, 2026-11-30.
 - H239 — T189: the same model, moved, turned and mirrored, gives the same answers. Resolved: merged into main by the integrator, 2026-11-30.
-- H238 — T188: the quick test runs the dense set, with the scenarios in lanes. Resolved: merged into main by the integrator, 2026-11-30.
 
-Older: docs/handoff-archive.md (245 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
+Older: docs/handoff-archive.md (246 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
 
 ## Entry template
 

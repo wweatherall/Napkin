@@ -172,3 +172,6 @@
 ### 2026-11-30 15:00 — H247 (claude, e3673a7d-62f1-4ce4-b991-a644fb294974, first submit)
 - **How was working on this job in our code base?** Brief was clear and sized right; the suspects list saved time (move/push turned out to share nothing). Nothing blocked me.
 - **Any improvements you can think of?** job.py run -- job.py test is the obvious chain but BOARD.md only shows each half; one line with the combined command would help. The helper-search in a probe like this wants a ready list of app files, which find_duplicates.app_files() now gives.
+### 2026-11-30 15:03 — H248 (claude, 14952716-3ea1-47c0-a2ed-961743850521, first submit)
+- **How was working on this job in our code base?** The brief was clear and probe 1 was a good lead: following it found two more breaks in the same chain. The mutation results were easy to slice by function.
+- **Any improvements you can think of?** A brief for a read-only review could name the mutation file's fields (id, function, status) so the reader doesn't have to look at a sample first; and a tools/ check that flags .napkin.json outside the updater would have caught finding 2 earlier.
