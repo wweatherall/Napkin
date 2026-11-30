@@ -26,7 +26,7 @@ claude = 0.25        # higher, because the integrator is usually a Claude sessio
 [quota_floor_weekly]
 # Left of the week: can be lower, since a full 5-hour window may still fit inside what's left.
 gemini = 0.01        # William, 2026-11-30: run Gemini down to 1% of the week (Codex out of credits)
-codex = 0.3
+codex = 0.03       # William, 2026-11-30: run Codex down to 3% of the week
 claude = 0.15
 
 
