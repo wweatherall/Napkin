@@ -10,18 +10,37 @@ import Part
 from common import NORMAL_TOL, OpError, TOL, add_props, unit, vec
 
 
-CONTRACT = {
-    "type": "rect",
-    "fields": {
-        "plane": {"required": True, "kind": "Plane"},
-        "size": {"required": True, "kind": "[number, number]", "movement": "PlaneLocal"},
-        "corner": {"required": False, "kind": "[number, number]", "movement": "PlaneLocal", "default": [0, 0]},
-        "x": {"required": False, "kind": "[number, number, number]", "movement": "Direction"},
+CONTRACTS = [
+    {
+        "type": "push_pull",
+        "fields": {
+            "target": {"kind": "Target"},
+            "distance": {"kind": "float-convertible", "min_abs": 0.001},
+            "through": {"required": False, "kind": "bool", "default": False},
+            "to_face": {"required": False, "kind": "FacePlane", "nullable": True},
+            # The handler reads these only to reject obsolete modes when truthy.
+            "body": {"required": False, "kind": "any"},
+            "edge_fit": {"required": False, "kind": "any"},
+            "resize_stock": {"required": False, "kind": "any"},
+            "note": {"required": False, "kind": "string", "ignored": True},
+        },
+        "refers_to": ["target.region.lines", "target.rect", "target.face.body"],
+        "creates": ["id"],
+        "tool": "viewport/tools/push_tool.gd",
     },
-    "refers_to": ["plane.on.body"],
-    "creates": ["id"],
-    "tool": "viewport/tools/rect_tool.gd",
-}
+    {
+        "type": "rect",
+        "fields": {
+            "plane": {"required": True, "kind": "Plane"},
+            "size": {"required": True, "kind": "[number, number]", "movement": "PlaneLocal"},
+            "corner": {"required": False, "kind": "[number, number]", "movement": "PlaneLocal", "default": [0, 0]},
+            "x": {"required": False, "kind": "[number, number, number]", "movement": "Direction"},
+        },
+        "refers_to": ["plane.on.body"],
+        "creates": ["id"],
+        "tool": "viewport/tools/rect_tool.gd",
+    },
+]
 
 
 class PushActions:

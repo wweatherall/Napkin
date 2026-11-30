@@ -12,6 +12,7 @@ from session import Session, canon
 requires = ()
 
 BOX_TOL = 1e-3
+MOVED_BOARDS = {"ring", "ring_copy_1", "ring_copy_2", "ring_mirror"}
 
 
 def _rect(oid, origin, size):
@@ -49,6 +50,11 @@ def _piece():
         dict(id="frame_group", type="make_assembly", targets=["top", "post"], new_id="frame"),
         dict(id="paint_seat", type="set_material", targets=["seat", "ring"], material="white-oak"),
         dict(id="grain_seat", type="turn_grain", targets=["seat"]),
+        dict(id="move_ring", type="move", targets=["ring"], vector=[23, -17, 11]),
+        dict(id="copy_ring", type="move", targets=["ring"], vector=[230, 146, 60],
+             copy=True, divide=True, count=2, new_ids=["ring_copy_1", "ring_copy_2"]),
+        dict(id="mirror_ring", type="mirror", targets=["ring_copy_1"], new_ids=["ring_mirror"],
+             group="ring_pair", plane={"point": [251, 37, 52], "normal": [2, 0, 0]}),
     ]
 
 
@@ -111,6 +117,7 @@ def _compare(ctx, label, T, before, after):
     ctx.check(f"moved: {label}: same ids", same_ids,
               ((sorted(original), sorted(original_groups)), (sorted(moved), sorted(moved_groups))))
 
+    move_mirror_differences = {}
     for name, key, transform, equal in (
         ("volumes equal", "volume", lambda v: v, lambda a, b: isclose(a, b, rel_tol=1e-9, abs_tol=1e-3)),
         ("boxes transformed", "box", lambda b: _transform_box(b, T), _same_box),
@@ -125,12 +132,20 @@ def _compare(ctx, label, T, before, after):
             if not equal(expected, actual):
                 differences[bid] = (expected, actual)
         ctx.check(f"moved: {label}: {name}", same_ids and not differences, differences)
+        affected = MOVED_BOARDS.intersection(differences)
+        if affected:
+            move_mirror_differences[name] = {bid: differences[bid] for bid in sorted(affected)}
 
     before_materials = {bid: board["material"] for bid, board in original.items()}
     after_materials = {bid: board["material"] for bid, board in moved.items()}
     ctx.check(f"moved: {label}: materials and groups equal",
               before_materials == after_materials and original_groups == moved_groups,
               ((before_materials, original_groups), (after_materials, moved_groups)))
+    ctx.check(f"moved: {label}: move and mirror agree",
+              MOVED_BOARDS <= original.keys() & moved.keys()
+              and original_groups.get("ring_pair") == moved_groups.get("ring_pair") == ["ring_copy_1", "ring_mirror"]
+              and all(before_materials[bid] == after_materials[bid] for bid in MOVED_BOARDS)
+              and not move_mirror_differences, move_mirror_differences)
 
 
 def _probe_frame(ctx, op, label, T, legacy_box):
@@ -166,6 +181,16 @@ def _check_unit_normal(ctx, T):
 def run(ctx):
     ops = _piece()
     original = _build(ctx, "original", ops)
+    boards, _ = original
+    expected_boxes = {
+        "ring": (54, 10, 192, 125, 43, 202),
+        "ring_copy_1": (169, 83, 222, 240, 116, 232),
+        "ring_copy_2": (284, 156, 252, 355, 189, 262),
+        "ring_mirror": (262, 83, 222, 333, 116, 232),
+    }
+    ctx.check("moved: original: move, divided copies and mirror reach their expected positions",
+              all(bid in boards and _same_box(expected, boards[bid]["box"])
+                  for bid, expected in expected_boxes.items()))
     transforms = _transforms()
     _check_unit_normal(ctx, transforms["turn x"])
     for label, transform in transforms.items():

@@ -100,6 +100,49 @@
     "tool": "viewport/selection.gd",
     "type": "detach"
   },
+  "fit": {
+    "creates": [
+      "id"
+    ],
+    "fields": {
+      "axis": {
+        "choices": [
+          0,
+          1,
+          2
+        ],
+        "kind": "integer"
+      },
+      "body": {
+        "kind": "nonempty string"
+      },
+      "face": {
+        "kind": "FacePlane"
+      },
+      "fit_mode": {
+        "choices": [
+          0,
+          1,
+          2
+        ],
+        "kind": "integer"
+      },
+      "reverse": {
+        "default": false,
+        "kind": "bool",
+        "required": false
+      },
+      "target_body": {
+        "kind": "nonempty string"
+      }
+    },
+    "refers_to": [
+      "body",
+      "target_body"
+    ],
+    "tool": "viewport/property_panel.gd",
+    "type": "fit"
+  },
   "hide": {
     "creates": [
       "id"
@@ -220,6 +263,105 @@
     "tool": "viewport/selection.gd",
     "type": "make_unique"
   },
+  "mirror": {
+    "creates": [
+      "id",
+      "new_ids",
+      "group"
+    ],
+    "fields": {
+      "group": {
+        "kind": "string",
+        "required": false
+      },
+      "new_ids": {
+        "kind": "[string]",
+        "required": false
+      },
+      "plane": {
+        "kind": "FacePlane"
+      },
+      "replace": {
+        "default": false,
+        "kind": "bool",
+        "required": false
+      },
+      "targets": {
+        "kind": "[string]"
+      }
+    },
+    "refers_to": [
+      "targets"
+    ],
+    "tool": "viewport/tools/move_tool.gd",
+    "type": "mirror"
+  },
+  "move": {
+    "creates": [
+      "id",
+      "new_ids",
+      "groups.*"
+    ],
+    "fields": {
+      "copy": {
+        "default": false,
+        "kind": "bool",
+        "required": false
+      },
+      "count": {
+        "default": 1,
+        "kind": "int-convertible",
+        "required": false
+      },
+      "cut": {
+        "kind": "CutRef",
+        "required": false
+      },
+      "detach": {
+        "default": false,
+        "kind": "bool",
+        "required": false
+      },
+      "divide": {
+        "default": false,
+        "kind": "bool",
+        "required": false
+      },
+      "groups": {
+        "kind": "AssemblyCopyIds",
+        "required": false
+      },
+      "new_ids": {
+        "kind": "[string]",
+        "required": false
+      },
+      "note": {
+        "ignored": true,
+        "kind": "string",
+        "required": false
+      },
+      "selection": {
+        "default": false,
+        "kind": "bool",
+        "required": false
+      },
+      "targets": {
+        "kind": "[string]",
+        "required": false,
+        "required_without": "cut"
+      },
+      "vector": {
+        "kind": "Displacement"
+      }
+    },
+    "refers_to": [
+      "targets",
+      "cut.body",
+      "cut.op"
+    ],
+    "tool": "viewport/tools/move_tool.gd",
+    "type": "move"
+  },
   "new_board": {
     "creates": [
       "id",
@@ -297,6 +439,90 @@
     ],
     "tool": "viewport/tools/polygon_tool.gd",
     "type": "polygon"
+  },
+  "property_edit": {
+    "creates": [
+      "id"
+    ],
+    "fields": {
+      "body": {
+        "kind": "nonempty string"
+      },
+      "expected": {
+        "kind": "PropertySnapshot",
+        "nullable": true,
+        "required": false
+      },
+      "mode": {
+        "choices": [
+          "value",
+          "expression"
+        ],
+        "kind": "string"
+      },
+      "object": {
+        "kind": "nonempty string"
+      },
+      "property": {
+        "kind": "nonempty string"
+      },
+      "value": {
+        "kind": "any"
+      }
+    },
+    "refers_to": [
+      "body"
+    ],
+    "tool": "viewport/property_panel.gd",
+    "type": "property_edit"
+  },
+  "push_pull": {
+    "creates": [
+      "id"
+    ],
+    "fields": {
+      "body": {
+        "kind": "any",
+        "required": false
+      },
+      "distance": {
+        "kind": "float-convertible",
+        "min_abs": 0.001
+      },
+      "edge_fit": {
+        "kind": "any",
+        "required": false
+      },
+      "note": {
+        "ignored": true,
+        "kind": "string",
+        "required": false
+      },
+      "resize_stock": {
+        "kind": "any",
+        "required": false
+      },
+      "target": {
+        "kind": "Target"
+      },
+      "through": {
+        "default": false,
+        "kind": "bool",
+        "required": false
+      },
+      "to_face": {
+        "kind": "FacePlane",
+        "nullable": true,
+        "required": false
+      }
+    },
+    "refers_to": [
+      "target.region.lines",
+      "target.rect",
+      "target.face.body"
+    ],
+    "tool": "viewport/tools/push_tool.gd",
+    "type": "push_pull"
   },
   "rect": {
     "creates": [

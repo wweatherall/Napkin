@@ -39,6 +39,21 @@ def _is_integer(val):
 
 
 def _check_basic_kind(val, kind):
+    if kind == "any":
+        return True, ""
+    if kind in ("int-convertible", "float-convertible"):
+        label = "convertible to an integer" if kind == "int-convertible" else "convertible to a finite number"
+        if not (_is_number(val) or isinstance(val, str)):
+            return False, label
+        convert = int if kind == "int-convertible" else float
+        try:
+            converted = convert(val)
+        except (ValueError, OverflowError):
+            return False, label
+        return kind == "int-convertible" or math.isfinite(converted), label
+    if kind == "finite number":
+        limit = sys.float_info.max
+        return _is_number(val) and -limit <= val <= limit, "a finite number"
     if kind == "number":
         return _is_number(val), "a number"
     if kind == "integer":
@@ -91,7 +106,7 @@ def _check_vector(val, kind, path):
     if (not isinstance(val, (list, tuple)) or len(val) != 3
             or not all(_is_number(x) and -limit <= x <= limit for x in val)):
         return f"{path} must be a list of three finite numbers"
-    if kind == "Point":
+    if kind in ("Point", "Displacement"):
         return None
     length = math.hypot(*val)
     if length <= MIN_DIRECTION_LENGTH:
@@ -102,8 +117,25 @@ def _check_vector(val, kind, path):
 
 
 def _check_kind(val, kind, path):
-    if kind in ("Point", "Direction", "UnitDirection"):
+    if kind in ("Point", "Displacement", "Direction", "UnitDirection"):
         return _check_vector(val, kind, path)
+    if kind == "Rotation":
+        return _check_object(val, path, {"axis": "UnitDirection", "angle": "finite number", "center": "Point"})
+    if kind == "FacePlane":
+        return _check_object(val, path, {"normal": "Direction", "point": "Point"})
+    if kind == "CutRef":
+        return _check_object(val, path, {"body": "nonempty string", "op": "nonempty string"})
+    if kind == "PropertySnapshot":
+        return _check_object(val, path, {"value": "string", "expression": "string"})
+    if kind == "AssemblyCopyIds":
+        if not isinstance(val, dict):
+            return f"{path} must map assembly ids to destination ids"
+        for source, dest in val.items():
+            if not isinstance(source, str) or not (
+                isinstance(dest, str) or _check_basic_kind(dest, "[string]")[0]
+            ):
+                return f"{path} must map assembly ids to a string or list of strings"
+        return None
     if kind == "nonempty string":
         return None if isinstance(val, str) and val else f"{path} must be a nonempty string"
     if kind == "FaceRef":
@@ -164,8 +196,15 @@ def validate(op, contracts=None):
     if contract is None:
         return None
     fields = contract.get("fields", {})
+    if op_type == "property_edit":
+        # Historical fit edits get the mode diagnostic before any missing-field error.
+        mode = dict.get(op, "mode")
+        if mode not in fields["mode"]["choices"]:
+            return f"unknown property_edit mode {mode!r}"
     for fname, spec in fields.items():
-        if spec.get("required", True) and not dict.__contains__(op, fname):
+        required_without = spec.get("required_without")
+        required = spec.get("required", True) or (required_without and not dict.get(op, required_without))
+        if required and not dict.__contains__(op, fname):
             return f"{op_type}: missing {fname}"
     for fname in dict.keys(op):
         if fname not in ("id", "type") and fname not in fields:
@@ -174,6 +213,8 @@ def validate(op, contracts=None):
         if not dict.__contains__(op, fname):
             continue
         val = dict.__getitem__(op, fname)
+        if val is None and spec.get("nullable"):
+            continue
         kind = "Direction" if op_type == "rect" and fname == "x" else spec["kind"]
         problem = _check_kind(val, kind, fname)
         if problem:
@@ -182,6 +223,12 @@ def validate(op, contracts=None):
             return f"{op_type}: {fname} must be at least {spec['min']}"
         if "max" in spec and val > spec["max"]:
             return f"{op_type}: {fname} must be at most {spec['max']}"
+        if "choices" in spec and val not in spec["choices"]:
+            return f"{op_type}: {fname} must be one of {', '.join(map(str, spec['choices']))}"
+        if "min_abs" in spec and abs(float(val)) < spec["min_abs"]:
+            return f"{op_type}: {fname} is zero"
+    if op_type == "move" and dict.get(op, "cut") and not any(dict.__getitem__(op, "vector")):
+        return "move: distance is zero"
     if op_type == "rect" and dict.__contains__(op, "x"):
         problem = _check_rect_x(dict.__getitem__(op, "x"), dict.__getitem__(op, "plane"))
         if problem:

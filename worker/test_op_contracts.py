@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import OpError
 from field_audit import AuditedDict
 from model import Model
+from scenario.moved import _transform
 import op_contracts
 from session import OLD_FILE_MSG, Session, creations
 from update_old_files import upgrade_op
@@ -25,13 +26,13 @@ def _sample_value(spec, fname=""):
     kind = spec["kind"]
     if kind == "Plane":
         return {"origin": [0, 0, 0], "normal": [0, 0, 1]}
-    if kind == "number":
+    if kind in ("number", "float-convertible"):
         return max(float(spec.get("min", 1.0)) * 10.0, 10.0)
-    if kind == "integer":
-        return int(spec.get("min", 1))
+    if kind in ("integer", "int-convertible"):
+        return int(spec.get("min", spec.get("default", 1)))
     if kind == "bool":
         return not bool(spec.get("default", False))
-    if kind == "string":
+    if kind in ("string", "nonempty string"):
         if fname == "material":
             return "white-oak"
         if fname == "value":
@@ -51,6 +52,14 @@ def _sample_value(spec, fname=""):
         return {"rect": "sample_rect"}
     if kind == "FitSpec":
         return {"target_body": "sample_body", "face": {"normal": [0.0, 0.0, -1.0], "point": [0.0, 0.0, 0.0]}, "fit_mode": 0}
+    if kind == "Displacement":
+        return [200, 0, 0]
+    if kind == "FacePlane":
+        return {"point": [0, 200, 0], "normal": [0, 2, 0]}
+    if kind == "PropertySnapshot":
+        return {"value": "sample", "expression": ""}
+    if kind in ("any", "CutRef", "AssemblyCopyIds"):
+        return None
     raise ValueError(f"unsupported contract field kind: {kind!r}")
 
 
@@ -101,6 +110,37 @@ def _prepare_op(m, op_id, contract, include_optional, shared):
         m.apply({"id": _next_tag("mv"), "type": "move", "targets": [src], "vector": [200, 0, 0],
                  "copy": True, "count": 1, "new_ids": [c1]})
         op["targets"] = [c1]
+    elif op_type == "move":
+        bid = _make_board(m, "moving")
+        op["targets"] = [bid]
+        if include_optional:
+            aid = _next_tag("source_asm")
+            m.apply({"id": _next_tag("as"), "type": "make_assembly", "targets": [bid], "new_id": aid})
+            op.update(groups={aid: [_next_tag("copy_asm")]}, new_ids=[_next_tag("moved_copy")])
+            del op["cut"]  # Cut dispatch is exercised separately.
+    elif op_type == "mirror":
+        op["targets"] = [_make_board(m, "mirrored")]
+        if include_optional:
+            op.update(replace=False, new_ids=[_next_tag("mirror_copy")], group=_next_tag("mirror_asm"))
+    elif op_type == "fit":
+        if include_optional:
+            origin, normal, point = -200, [2, 0, 0], [-100, 0, 0]
+        else:
+            origin, normal, point = 200, [-1, 0, 0], [200, 0, 0]
+        op.update(body=_make_board(m, "fit_src"), target_body=_make_board(m, "fit_dst", origin_x=origin),
+                  axis=0, face={"normal": normal, "point": point}, fit_mode=0)
+    elif op_type == "property_edit":
+        bid = _make_board(m, "property")
+        obj = m.body(bid)
+        op.update(body=bid, object=obj.Name, property="Label", value=42, mode="value")
+        if include_optional:
+            op["expected"] = {"value": obj.Label, "expression": ""}
+    elif op_type == "push_pull":
+        bid = _make_board(m, "pushed")
+        op.update(target={"face": {"body": bid, "normal": [0, 0, 1], "point": [50, 25, 18]}},
+                  distance=-5 if include_optional else "5")
+        if include_optional:
+            op.update(through=False, to_face={"normal": [0, 0, 2], "point": [50, 25, 13]})
     elif op_type == "unfit":
         ba = _make_board(m, "fit_a", origin_x=0.0)
         bb = _make_board(m, "fit_b", origin_x=200.0)
@@ -130,6 +170,8 @@ def _prepare_op(m, op_id, contract, include_optional, shared):
 def _resolve_path(op, dotted):
     cur = op
     for part in dotted.split("."):
+        if part == "*" and isinstance(cur, dict):
+            return [item for value in cur.values() for item in (value if isinstance(value, list) else [value])]
         if not isinstance(cur, dict) or part not in cur:
             return None
         cur = cur[part]
@@ -232,10 +274,94 @@ def _check_geometry_contracts(model):
         check(f"H235 accepts {name}", problem is None, f"got={problem!r}")
 
 
+def _check_new_contracts(model):
+    cut_move = dict(id="move_cut", type="move", cut={"body": "board", "op": "pocket"}, vector=[0, 0, 0])
+    board_move = dict(id="move_board", type="move", targets=["board"], vector=[0, 0, 0])
+    mirror = dict(id="mirror_plane", type="mirror", targets=["board"], plane={"point": [0, 0, 0]})
+    push = dict(id="push_to_face", type="push_pull", target={"rect": "pocket"}, distance=-5, to_face="floor")
+    fit = dict(id="fit_face", type="fit", body="source", target_body="target", axis=0, face=2, fit_mode=0)
+    prop = dict(id="edit_mode", type="property_edit", body="board", object="Board", property="Label",
+                value="new label", mode="replace_fit")
+    for name, op, expected in [
+        ("move: zero vector refused for a cutter", cut_move, "move: distance is zero"),
+        ("move: board move requires targets", {k: v for k, v in board_move.items() if k != "targets"},
+         "move: missing targets"),
+        ("mirror: plane with no normal refused", mirror, "mirror: plane.normal is required"),
+        ("push_pull: to_face that is not a face ref refused", push, "push_pull: to_face must be an object"),
+        ("push_pull: zero distance refused", dict(push, distance=0, to_face=None), "push_pull: distance is zero"),
+        ("fit: face index refused", fit, "fit: face must be an object"),
+        ("fit: unknown axis refused", dict(fit, axis=3, face={"normal": [1, 0, 0], "point": [200, 0, 0]}),
+         "fit: axis must be one of 0, 1, 2"),
+        ("property_edit: unknown mode refused", prop, "unknown property_edit mode 'replace_fit'"),
+        ("property_edit: incomplete expected snapshot refused", dict(prop, mode="value", expected={"value": "old"}),
+         "property_edit: expected.expression is required"),
+    ]:
+        before = tuple(o.Name for o in model.doc.Objects)
+        try:
+            model.apply(op)
+        except OpError as e:
+            outcome = str(e), e.about
+        else:
+            outcome = None
+        check(name, outcome == (expected, (op["id"],)) and before == tuple(o.Name for o in model.doc.Objects),
+              outcome)
+    for name, op in [
+        ("move: accepts zero board displacement", board_move),
+        ("move: cutter move accepts absent targets", dict(cut_move, vector=[10, 0, 0])),
+        ("move: accepts a legacy single assembly copy id", dict(board_move, groups={"old": "new"}, note="saved example")),
+        ("push_pull: accepts null to_face and obsolete false flags",
+         dict(push, to_face=None, body="", edge_fit=None, resize_stock=False, note="saved example")),
+    ]:
+        problem = op_contracts.validate(op)
+        check(name, problem is None, problem)
+
+
+def _check_rotation_kind():
+    schema = {"probe": {"fields": {"rotation": {"kind": "Rotation"}}}}
+    rotation = {"axis": [0, 0, 1], "angle": 90, "center": [3, 5, 7]}
+
+    def validate(value):
+        return op_contracts.validate({"id": "probe", "type": "probe", "rotation": value}, schema)
+
+    check("op contracts: Rotation kind: point, unit axis and degree angle accepted", validate(rotation) is None)
+    for name, value, problem in [
+        ("non-unit axis refused", dict(rotation, axis=[0, 0, 2]), "axis must have length 1"),
+        ("infinite angle refused", dict(rotation, angle=float("inf")), "angle must be a finite number"),
+        ("NaN angle refused", dict(rotation, angle=float("nan")), "angle must be a finite number"),
+        ("missing center refused", {"axis": [0, 0, 1], "angle": 90}, "center is required"),
+    ]:
+        check(f"op contracts: Rotation kind: {name}", validate(value) == f"probe: rotation.{problem}")
+
+    def place(value):
+        return App.Placement(App.Vector(), App.Rotation(App.Vector(*value["axis"]), value["angle"]),
+                             App.Vector(*value["center"]))
+
+    start = App.Vector(5, 5, 7)
+    end = place(rotation).multVec(start)
+    check("op contracts: Rotation kind: FreeCAD uses right-hand degrees about center",
+          (end - App.Vector(3, 7, 7)).Length < 1e-9, end)
+
+    mirror = App.Matrix()
+    mirror.scale(-1, 1, 1)
+    turn_and_shift = App.Placement(App.Vector(11, 13, 17),
+                                   App.Rotation(App.Vector(0, 1, 0), 90)).toMatrix()
+    for label, matrix, angle in [
+        ("mirror flips the angle", mirror, -90),
+        ("turn and translation preserve the angle", turn_and_shift, 90),
+    ]:
+        moved = _transform(rotation, "Rotation", matrix)
+        actual = place(moved).multVec(matrix.multVec(start))
+        check(f"op contracts: Rotation kind: {label}",
+              validate(moved) is None and moved["angle"] == angle and (actual - matrix.multVec(end)).Length < 1e-9,
+              (moved, actual))
+
+
 check("tests/op_contracts.json is up to date", op_contracts.check_contracts() == [], op_contracts.check_contracts())
 
 contracts = op_contracts.collect_contracts()
-check("at least one op contract is registered", bool(contracts))
+check("op contracts: every handler in Model.HANDLERS has a contract",
+      set(contracts) == Model.HANDLERS,
+      (sorted(Model.HANDLERS - contracts.keys()), sorted(contracts.keys() - Model.HANDLERS)))
 
 vector_movements = {
     "[number, number]": {"PlaneLocal"},
@@ -258,7 +384,7 @@ try:
     for op_type, contract in sorted(contracts.items()):
         fields = contract["fields"]
         required = {k for k, v in fields.items() if v.get("required", True)}
-        handler_fields = {k for k, v in fields.items() if not v.get("viewport_only", False)}
+        handler_fields = {k for k, v in fields.items() if not (v.get("viewport_only") or v.get("ignored"))}
 
         # 1. Required-only op succeeds and reads every sent field, none outside contract.fields
         req_op = AuditedDict(_prepare_op(m, f"{op_type}_req", contract, False, shared))
@@ -274,7 +400,7 @@ try:
         check(f"{op_type}: required-only op reads all sent fields", required <= req_read, f"read={sorted(req_read)}")
         check(f"{op_type}: required-only op reads no undocumented fields", req_read <= handler_fields, f"extra={sorted(req_read - handler_fields)}")
 
-        # 2. Full op (with all optional fields) reads every handler field in contract.fields
+        # 2. The full sample reads every field, except metadata the worker ignores.
         full_op = AuditedDict(_prepare_op(m, f"{op_type}_all", contract, True, shared))
         try:
             m.apply(full_op)
@@ -354,7 +480,7 @@ try:
         check(f"{op_type}: creations matches contract.creates", got_ids == expected_ids,
               f"got={got_ids} expected={expected_ids}")
 
-    # 6. H194 runtime validation: all four problems, about=[op_id], uncontracted ops, legacy upgrade
+    # 6. H194 runtime validation: all four problems, about=[op_id], and legacy upgrade
     base_circle = {"id": "c_val", "type": "circle", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "radius": 10.0}
     cases = [
         ("missing required field", {k: v for k, v in base_circle.items() if k != "radius"}, "circle: missing radius"),
@@ -391,9 +517,8 @@ try:
 
     _check_geometry_contracts(m)
 
-    # Uncontracted op type is untouched by validate
-    check("H194 uncontracted op untouched",
-          op_contracts.validate({"id": "pp_u", "type": "push_pull", "extra": 1}) is None)
+    _check_new_contracts(m)
+    _check_rotation_kind()
 
     # Legacy saved op upgraded first, then passes validate and Model.apply
     ba_leg = _make_board(m, "leg_a", origin_x=0.0)

@@ -12,7 +12,8 @@ OBJECT_FIELDS = {
     "FaceRef": {"normal": "UnitDirection", "point": "Point"},
     "Target": {"face": "FaceRef", "region": "Region"},
     "Region": {"outline": "[Point]", "holes": "[[Point]]", "normal": "UnitDirection"},
-    "FitSpec": {"face": "FaceRef"},
+    "FacePlane": {"normal": "Direction", "point": "Point"},
+    "FitSpec": {"face": "FacePlane"},
 }
 
 
@@ -32,12 +33,18 @@ def transform_direction(T, xyz):
 def _transform(value, kind, T):
     if kind == "Point":
         return list(transform_point(T, value))
-    if kind in ("Direction", "UnitDirection"):
+    if kind in ("Direction", "Displacement", "UnitDirection"):
         direction = transform_direction(T, value)
         if kind == "UnitDirection":
             direction.normalize()
         return list(direction)
-    if kind in OBJECT_FIELDS:
+    if kind == "Rotation":
+        return {
+            "axis": _transform(value["axis"], "UnitDirection", T),
+            "angle": -value["angle"] if T.determinant() < 0 else value["angle"],
+            "center": _transform(value["center"], "Point", T),
+        }
+    if kind in OBJECT_FIELDS and value is not None:
         fields = OBJECT_FIELDS[kind]
         return {name: _transform(element, fields.get(name), T) for name, element in value.items()}
     if kind and kind.startswith("[") and kind.endswith("]"):

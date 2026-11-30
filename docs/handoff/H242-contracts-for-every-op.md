@@ -25,3 +25,6 @@ Checks: the draft's, each named.
 What can fail: an old saved file sends a field shape the new contract refuses (run update_old_files' corpus and
 the scenarios; a refusal there is a contract bug); field_audit shows a field read conditionally (mark it not
 required, with its condition in the response).
+
+Architecture: `worker/op_contracts.py` validates the fields of all 21 Model handlers from their contract declarations. It defines Rotation as a unit axis, right-hand degrees and a world-space center.
+Architecture: `worker/scenario/moved.py` uses the generated contract kinds and FreeCAD matrices to transform scenario geometry. Reflections reverse the Rotation angle.
