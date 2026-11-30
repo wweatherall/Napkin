@@ -237,6 +237,20 @@ check("tests/op_contracts.json is up to date", op_contracts.check_contracts() ==
 contracts = op_contracts.collect_contracts()
 check("at least one op contract is registered", bool(contracts))
 
+vector_movements = {
+    "[number, number]": {"PlaneLocal"},
+    "[number, number, number]": {"Point", "Direction", "UnitDirection"},
+    "[[number, number, number]]": {"[Point]", "[Direction]", "[UnitDirection]"},
+}
+unclassified = [
+    (op_type, name, spec.get("movement"))
+    for op_type, contract in contracts.items()
+    for name, spec in contract["fields"].items()
+    if spec["kind"] in vector_movements and spec.get("movement") not in vector_movements[spec["kind"]]
+]
+check("op contracts: every vector field says how it moves", not unclassified, unclassified)
+
+
 doc = App.newDocument("OpContractTest")
 try:
     m = Model(doc)

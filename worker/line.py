@@ -16,8 +16,8 @@ CONTRACT = {
     "type": "line",
     "fields": {
         "plane": {"required": True, "kind": "Plane"},
-        "end": {"required": True, "kind": "[number, number, number]"},
-        "outline": {"required": False, "kind": "[[number, number, number]]"},
+        "end": {"required": True, "kind": "[number, number, number]", "movement": "Point"},
+        "outline": {"required": False, "kind": "[[number, number, number]]", "movement": "[Point]"},
         "snap_start": {"required": False, "kind": "bool", "default": False, "viewport_only": True},
         "snap_end": {"required": False, "kind": "bool", "default": False, "viewport_only": True},
     },
