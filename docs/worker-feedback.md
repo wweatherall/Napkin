@@ -147,3 +147,7 @@
 ### 2026-11-30 07:01 — H241 (codex, 01a22c83-8621-78c3-aa84-7488245461ab, first submit)
 - **How was working on this job in our code base?** The request gave a clear oracle. Comparing the finished files with the live FreeCAD solids caught two small display defects immediately.
 - **Any improvements you can think of?** List the composer test with its actual filename, and document which live-worker event guarantees that views.json is ready for drawing composition.
+
+### 2026-11-30 09:22 — H243 (gemini, c594e2b7-40bf-4de6-b041-4e59a203dffb, first submit)
+- **How was working on this job in our code base?** The brief and T193 draft were clear; job.py wait --scope answered the test_scenario.py --models question right away.
+- **Any improvements you can think of?** Mention in T193 or the brief that worker/test_scenario.py does not yet have --models, and note that job.py run's 10-minute watchdog will kill a 45-minute first-use mutate.py --score run.
