@@ -1,6 +1,6 @@
 ### H249 — T199: File > Drawing works again, end to end
 
-Author: Claude (integrator) | Date: 2026-11-30 | Status: open | For: codex
+Author: Claude (integrator) | Date: 2026-11-30 | Status: answered | For: codex
 
 References: T199; the code probe review, docs/proposals/code-probe-review.md finding 1 (read it first: it has
 the line numbers); A44 (one file per model); H172 (status.json written only for the one-off replay).
@@ -70,3 +70,4 @@ Architecture: worker/serve.py `run_sync` writes views.json when the sync has `dr
 Architecture: worker/drawing.py takes `OUTDIR MODEL.FCStd`, reads views.json and bodies.json from OUTDIR and the ops/statuses/revision from the model's journal; makes the PDF/PNG with CairoSVG, else Qt (PySide6). viewport/main.gd runs it with the python beside freecadcmd, without blocking (OS.execute_with_pipe). ARCHITECTURE.md's drawing.py line should say "and the model's journal".
 Follow-up: worker/CLAUDE.md's module list could name journal_file.py, and "drawing.py: shop drawings (plain python3, not the worker)" could add "run with FreeCAD's python by the app, for Qt's PDF".
 Follow-up: scenario/99_bookcase.py still runs drawing.py with `python3`, so its PDF/PNG check still SKIPs here; it could use the python beside freecadcmd as test_drawing.py does.
+Result: 63a84ce; quick test passed on 63a84ce (full feature suite, every file 0 failed; QUICK 525/525) plus the full scenario 1164/1164; File > Drawing was broken four ways (no .napkin.json, no status.json, views.json written after the reply, no PDF without CairoSVG) and now works: the four named checks pass (views.json before the reply, drawing.pdf and cutlist.csv from the real script, 4/5 ops from the file's journal, test_drawing_ids on the new arguments), drawing.py takes ~875 ms on the fixture model, so the app runs it without blocking
