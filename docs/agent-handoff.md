@@ -25,7 +25,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
-- [H252 — T202: main.gd's 22 test-mode flags become one suite name](handoff/H252-one-suite-name.md) — status: open; for: either
+- [H252 — T202: main.gd's 22 test-mode flags become one suite name](handoff/H252-one-suite-name.md) — status: answered; for: either
 - [H253 — T203: the model file keeps one op list](handoff/H253-one-op-list.md) — status: open; for: either
 
 <!-- end of open list -->
