@@ -211,7 +211,7 @@ for checkout in (root, wt1):
     os.makedirs(folder, exist_ok=True)
     for name in ("job.py", "handoff.py"):
         shutil.copy(os.path.join(HERE, name), folder)
-    for name, marker in (("quicktest.sh", "START=$SECONDS"), ("gate.sh", "OUT=$(mktemp")):
+    for name, marker in (("quicktest.sh", "START=$SECONDS"), ("gate.sh", "OUT=$(make_test_output")):
         prefix = open(os.path.join(HERE, name)).read().split(marker, 1)[0]
         open(os.path.join(folder, name), "w").write(prefix + "echo tests-started\n")
 
