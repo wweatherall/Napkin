@@ -28,7 +28,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 - [H238 — T188: the quick test runs the dense set, with the scenarios in lanes](handoff/H238-dense-quick-test.md) — status: open; for: either
 - [H239 — T189: the same model, moved, turned and mirrored, gives the same answers](handoff/H239-moved-model.md) — status: open; for: either
 - [H240 — T190: every step of every scenario model keeps the invariants](handoff/H240-step-invariants.md) — status: queued (after H238); for: either
-- [H241 — T191: a bookcase's cut list, drawing and export, checked against the model](handoff/H241-shop-deliverables.md) — status: open; for: either
+- [H241 — T191: a bookcase's cut list, drawing and export, checked against the model](handoff/H241-shop-deliverables.md) — status: answered; for: either
 - [H242 — T192: a contract for every op type (move, mirror, push_pull, fit, property_edit)](handoff/H242-contracts-for-every-op.md) — status: queued (after H239); for: either
 
 <!-- end of open list -->
