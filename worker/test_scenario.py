@@ -3,13 +3,14 @@
 Add worker/scenario/NN_feature.py with run(ctx). Declare requires = ("NN_other.py",)
 when reading ctx.actions from an earlier feature; discovery validates every dependency
 before opening the fixture. Bare runs include every feature. FreeCAD script flags
-follow `--`: `-- --lane 1/3`, `-- --lane 1/2 --dense`, or `-- --update-cost`.
+follow `--`: `-- --lane 1/3`, `-- --lane 1/2 --dense`, `-- --deep`, or `-- --update-cost`.
 """
 import argparse
 import hashlib
 import importlib.util
 import json
 import math
+import os
 from pathlib import Path
 import sys
 import time
@@ -96,6 +97,7 @@ def parse_args(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lane", metavar="K/N", default="1/1")
     parser.add_argument("--dense", action="store_true")
+    parser.add_argument("--deep", action="store_true", default=os.environ.get("NAPKIN_SCENARIO_DEEP") == "1")
     parser.add_argument("--update-cost", action="store_true")
     args = parser.parse_args(argv)
     try:
@@ -104,9 +106,29 @@ def parse_args(argv):
         lane, count = 0, 0
     if not 1 <= lane <= count:
         raise ValueError("--lane must be K/N with 1 <= K <= N")
-    if args.update_cost and (args.dense or count != 1):
-        raise ValueError("--update-cost needs an unsharded run of all the models")
+    if args.update_cost and (args.dense or args.deep or count != 1):
+        raise ValueError("--update-cost needs a level-1 unsharded run of all the models")
     return args, lane, count
+
+
+def check_planted_break(ctx):
+    from scenario.context import invariants, named_boards, snap
+
+    op = {"id": "planted_hide", "type": "hide", "targets": ["bottom"], "hidden": True}
+    expected = ctx.FIX + [op]
+    try:
+        ctx.S.sync(ctx.FIX + [dict(op, targets=["bottom", "shelf2"])])
+        facts = {}
+        after = snap(ctx.S, facts=facts)
+        checks = invariants(ctx.S, expected, ctx.S.status(), ctx.S0, after, facts,
+                            named_boards(ctx.FIX, expected), ctx.validity)
+        failures = [(name, detail) for name, passed, detail in checks if not passed]
+        ctx.check("invariants: an unnamed board changed is caught",
+                  len(failures) == 1 and failures[0][0] == "nothing else changed"
+                  and set(failures[0][1]) == {"shelf2"}, failures)
+    finally:
+        ctx.S.sync(ctx.FIX)
+    ctx.check("invariants: planted change undoes back to the fixture", snap(ctx.S) == ctx.S0)
 
 
 def main(argv):
@@ -122,15 +144,20 @@ def main(argv):
             modules = select_models(modules, json.loads((TESTS / "dense_set.json").read_text())["models"])
         names = plan_lanes(modules, count, costs)[lane - 1] if count > 1 else tuple(modules)
         print(f"scenario lane {lane}/{count}: {' '.join(names)}", flush=True)
-        ctx = Scenario(count_fixture=lane == 1)
+        ctx = Scenario(count_fixture=lane == 1, deep=args.deep)
+        if lane == 1:
+            check_planted_break(ctx)
         timings = {}
         for name in names:
             t = time.perf_counter()
-            modules[name].run(ctx)
+            with ctx.model(name):
+                modules[name].run(ctx)
             timings[name] = time.perf_counter() - t
         total = time.perf_counter() - ctx.T0
         slow = sorted(ctx.STEP_MS, key=lambda x: -x[1])[:3]
         print(f"timing: fixture {ctx.T_FIX:.1f} s, {len(ctx.STEP_MS)} steps {sum(ms for _, ms in ctx.STEP_MS) / 1000:.1f} s, total {total:.1f} s; slowest {slow}")
+        cheap, deep = (ms / 1000 for ms in ctx.invariant_ms)
+        print(f"timing: invariants {cheap:.3f} s" + (f", deep {deep:.3f} s" if args.deep else ""))
         if args.update_cost and not ctx.R[1]:
             data = {name: {"seconds": round(seconds, 6), "sha256": source_hash(modules[name])}
                     for name, seconds in timings.items()}

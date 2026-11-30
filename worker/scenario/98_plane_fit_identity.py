@@ -66,7 +66,7 @@ def run(ctx):
         # Here we fit to a small side face of target, then slice that side off).
         ops_side = (_board('t2', [0, 0, 200], [100, 60, 20])
                     + _board('side_leg', [0, 10, 0], [20, 20, 20])
-                    + [_fit('f_side', 'side_leg', 't2', axis=2, face=4)])
+                    + [_fit('f_side', 'side_leg', 't2', axis=2, face=_face([0, 0, -1], [0, 0, 200]))])
         s.sync(ops_side)
         # Cut away all of t2's bottom (z=200) -> wait: cutting whole t2 leaves no valid solid;
         # instead cut t2's right end (face=1, x=100) with a board fitted along X to face=1.
@@ -120,7 +120,7 @@ def run(ctx):
                   and s.model.body('post').TypeId == 'Part::Mirroring',
                   s.status()[-1])
         ops_mv = ops_flip + [_move('mv1', ['target'], [0, 0, 50])]
-        s.sync(ops_mv)
+        with ctx.affects('post'): s.sync(ops_mv)
         ctx.check('flipping a fitted board keeps it following its target',
                   abs(s.model.world_shape(s.model.body('post')).BoundBox.ZMax - 250.0) < 0.01,
                   s.model.world_shape(s.model.body('post')).BoundBox.ZMax)
@@ -132,7 +132,7 @@ def run(ctx):
         s.sync(ops_mir)
         ctx.check('fit identity: mirror + delete ops accepted',
                   all(e['status'] == 'ok' for e in s.status()), s.status()[-1])
-        s.sync(ops_mir + [_move('mv2', ['target'], [0, 0, 40])])
+        with ctx.affects('post_m'): s.sync(ops_mir + [_move('mv2', ['target'], [0, 0, 40])])
         ctx.check('deleting a fitted board a mirror still reads keeps the mirror following',
                   abs(s.model.world_shape(s.model.body('post_m')).BoundBox.ZMax - 240.0) < 0.01,
                   s.model.world_shape(s.model.body('post_m')).BoundBox.ZMax)
@@ -157,13 +157,13 @@ def run(ctx):
         ctx.check('fit identity: C initially reaches B top at z=300',
                   abs(s.model.world_shape(s.model.body('C')).BoundBox.ZMax - 300.0) < 0.01)
 
-        s.sync(ops_chain + [_move('mvA', ['A'], [0, 0, 50])])
+        with ctx.affects('B', 'C'): s.sync(ops_chain + [_move('mvA', ['A'], [0, 0, 50])])
         ctx.check('a chain through a fitted-then-cut board reaches the target\'s new position',
                   abs(s.model.world_shape(s.model.body('C')).BoundBox.ZMax - 350.0) < 0.01,
                   s.model.world_shape(s.model.body('C')).BoundBox.ZMax)
 
         # Cycle check: try fitting A to B (B is fitted to A and cut).
-        s.sync(ops_chain)
+        with ctx.affects('B', 'C'): s.sync(ops_chain)
         a_vol_before = s.model.world_shape(s.model.body('A')).Volume
         s.sync(ops_chain + [_fit('f_cycle', 'A', 'B', axis=2, face=_face(top_n, top_pt))])
         last = s.status()[-1]
@@ -195,17 +195,17 @@ def run(ctx):
         ctx.check('fit identity: reopened legacy file lacks SSTargetNormal',
                   not hasattr(tip, 'SSTargetNormal'))
         ops_mv = ops + [_move('mv_mig', ['target'], [0, 0, 30])]
-        s.sync(ops_mv)
+        with ctx.affects('leg'): s.sync(ops_mv)
         tip = s.model.body('leg').Tip
         ctx.check('an old file\'s fit migrates to its face once',
                   hasattr(tip, 'SSTargetNormal') and tip.SSTargetNormal.Length > 0.99
                   and abs(s.model.world_shape(s.model.body('leg')).BoundBox.ZMax - 230.0) < 0.01,
                   getattr(tip, 'SSTargetNormal', None))
         # Undo past the migration op and refit again: must still land on z=200, then z=240.
-        s.sync(ops)
+        with ctx.affects('leg'): s.sync(ops)
         ctx.check('fit identity: undo past migration restores z=200',
                   abs(s.model.world_shape(s.model.body('leg')).BoundBox.ZMax - 200.0) < 0.01)
-        s.sync(ops + [_move('mv_mig2', ['target'], [0, 0, 40])])
+        with ctx.affects('leg'): s.sync(ops + [_move('mv_mig2', ['target'], [0, 0, 40])])
         ctx.check('fit identity: refit after undo past migration still follows',
                   abs(s.model.world_shape(s.model.body('leg')).BoundBox.ZMax - 240.0) < 0.01)
     finally:

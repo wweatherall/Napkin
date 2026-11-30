@@ -14,5 +14,6 @@ def run(ctx):
         ok(st, 2), only(a, b, {"left", "right"}),
         ("left lost 30 x 30 x 18", abs(a["boards"]["left"]["vol"] - b["boards"]["left"]["vol"] - 30 * 30 * 18) < 0.1,
          b["boards"]["left"]["vol"]),
-        ("the mirror has it too", b["boards"]["right"]["vol"] == b["boards"]["left"]["vol"], b["boards"]["right"]["vol"])])
+        ("the mirror has it too", b["boards"]["right"]["vol"] == b["boards"]["left"]["vol"], b["boards"]["right"]["vol"])],
+         affects={"right"})
     ctx.actions.update(HOLE_L=HOLE_L)
