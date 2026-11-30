@@ -26,7 +26,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
 - [H234 — T184: the document is the only thing that adds to the op list](handoff/H234-document-owns-ops.md) — status: open; for: either
-- [H235 — T185: op contracts check what's inside planes, face references and directions](handoff/H235-contract-kinds.md) — status: open; for: either
+- [H235 — T185: op contracts check what's inside planes, face references and directions](handoff/H235-contract-kinds.md) — status: answered; for: either
 - [H236 — T186: every merged job records how hard it was; findings and reviews become to-dos](handoff/H236-job-metrics.md) — status: open; for: either
 
 <!-- end of open list -->
