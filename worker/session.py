@@ -143,17 +143,6 @@ def _build_gui_document(doc_xml_bytes, previous=None):
     return b"<?xml version='1.0' encoding='utf-8'?>\n" + ET.tostring(out)
 
 
-def write_gui_document(fcstd, previous=None):
-    """Add GuiDocument.xml to an .FCStd archive if absent."""
-    with zipfile.ZipFile(fcstd) as z:
-        if "GuiDocument.xml" in z.namelist():
-            return
-        doc_bytes = z.read("Document.xml")
-    gui_bytes = _build_gui_document(doc_bytes, previous)
-    with zipfile.ZipFile(fcstd, "a", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("GuiDocument.xml", gui_bytes)
-
-
 def sha256_bytes(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -453,7 +442,6 @@ class Session:
         self.file_sha = None       # the sha256 of the file as we last read or wrote it: an outside save differs (A36)
         self.rev_ops = {}          # rev -> the applied entries that revision of the file holds (what a reload keeps)
         self.dropped = []          # actions an outside save didn't have, taken out by a reload (A36; T65 offers them)
-        self.recovered = None      # kept for open_reply compatibility; single-file saves are atomic
         if self.path and not fresh and not outside_reload:
             sp = saving_path(self.path)
             if os.path.exists(sp):

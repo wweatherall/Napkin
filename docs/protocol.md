@@ -39,8 +39,8 @@ Examples are illustrative JSON lines; timing values, paths, IDs and hashes vary.
 | `quit` | command | `seq?` | `ok`, `cmd`, `seq`, `**saves`, `**extra`, `error?`, `stopped` | `worker/serve.py:serve.handle` |
 | `bye` | command | `seq?` | `ok`, `cmd`, `seq`, `**saves`, `**extra`, `error?` | `worker/serve.py:serve.handle` |
 | `flush` | command | `model`, `seq?` | `ok`, `cmd`, `seq`, `**saves`, `**extra`, `error?` | `worker/serve.py:serve.handle` |
-| `open` | command | `model`, `fresh?`, `seq?` | `ok`, `cmd`, `error`, `model`, `seq`, `rev`, `ops`, `undo_floor`, `external`, `reserved_ids`, `units?`, `recovered?` | `worker/serve.py:serve.handle` |
-| `reload` | command | `model`, `outdir?`, `seq?` | `ok`, `cmd`, `model`, `rev`, `ops`, `undo_floor`, `external`, `seq`, `reserved_ids`, `units?`, `recovered?`, `outdir`, `**info` | `worker/serve.py:serve.handle` |
+| `open` | command | `model`, `fresh?`, `seq?` | `ok`, `cmd`, `error`, `model`, `seq`, `rev`, `ops`, `undo_floor`, `external`, `reserved_ids`, `units?` | `worker/serve.py:serve.handle` |
+| `reload` | command | `model`, `outdir?`, `seq?` | `ok`, `cmd`, `model`, `rev`, `ops`, `undo_floor`, `external`, `seq`, `reserved_ids`, `units?`, `outdir`, `**info` | `worker/serve.py:serve.handle` |
 | `keep_mine` | command | `model`, `outdir?`, `seq?` | `ok`, `cmd`, `model`, `aside`, `rev`, `seq` | `worker/serve.py:serve.handle` |
 | `set_units` | command | `model`, `units?`, `seq?` | `ok`, `cmd`, `model`, `units`, `rev`, `seq` | `worker/serve.py:serve.handle` |
 | `inspect_properties` | command | `model`, `request_id`, `body`, `group?`, `seq?` | `ok`, `cmd`, `seq`, `model`, `request_id`, `properties` | `worker/serve.py:serve.handle` |
@@ -65,7 +65,7 @@ Producer/consumer: [worker/serve.py](../worker/serve.py):`serve.handle`, `worker
 
 ### `open`
 
-Request: `cmd: "open"`, `model: string`, `fresh?: boolean = false`, `seq?: integer` (the window always sends one). Success: `ok: true`, `cmd: "open"`, `model: string` (absolute), `seq` (echo or null), `rev: integer`, `ops: Op[]`, `undo_floor: integer`, `external: boolean`, `reserved_ids: string[]` (protocol 7: every ID the document has reserved, sorted; the window adds them to its own), `units?: string` (protocol 9: the model's display units as `<format>:<rounding>`, e.g. `in-frac:1/16`, from Meta `NapkinUnits`; omitted when the file has none or an unreadable value, and the window then uses the last units used, I62), `recovered?: {from: "new"|"prev", rev: integer, why: string}` (sent once, when opening found a save that stopped part way and put the newest whole file-and-journal pair in place, A32). `fresh` discards the cached/live document and starts empty; otherwise an existing cached session is reloaded if its disk signature changed. Opening does not export meshes or enqueue a save.
+Request: `cmd: "open"`, `model: string`, `fresh?: boolean = false`, `seq?: integer` (the window always sends one). Success: `ok: true`, `cmd: "open"`, `model: string` (absolute), `seq` (echo or null), `rev: integer`, `ops: Op[]`, `undo_floor: integer`, `external: boolean`, `reserved_ids: string[]` (protocol 7: every ID the document has reserved, sorted; the window adds them to its own), `units?: string` (protocol 9: the model's display units as `<format>:<rounding>`, e.g. `in-frac:1/16`, from Meta `NapkinUnits`; omitted when the file has none or an unreadable value, and the window then uses the last units used, I62). `fresh` discards the cached/live document and starts empty; otherwise an existing cached session is reloaded if its disk signature changed. Opening does not export meshes or enqueue a save.
 
 ```json
 {"cmd":"open","model":"/tmp/chair.FCStd","fresh":false,"seq":7}

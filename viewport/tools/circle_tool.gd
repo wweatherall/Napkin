@@ -77,6 +77,7 @@ func _radius_drag(screen: Vector2) -> void:
 	if p.get("snap", "grid") != "grid" and v.length() < GEOMETRY_TOLERANCE_MM:
 		p = ctx.pick.on_grid({"hit": true, "point": q, "normal": n, "body": state["on"], "rect": ""})
 		v = p["point"] - state["origin"]
+		v -= n * v.dot(n)     # the grid rounds in world axes: keep the radius in the plane, as Polygon does
 	ctx.view.marker(p)
 	state["point_snap"] = p.get("snap", "") in ["endpoint", "midpoint", "on edge"]
 	state["radius"] = v.length()

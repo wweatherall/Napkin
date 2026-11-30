@@ -28,9 +28,6 @@ func update_saved() -> void:
 	if m.doc.save_error != "":            # stays until a save lands (I54); the worker retries on the next change
 		m.ui_saved.text = "Couldn't save: %s" % m.doc.save_error
 		m.ui_saved.add_theme_color_override("font_color", Color(0.75, 0.1, 0.1))
-	elif m.doc.recovered_note != "" and m.pending_rev <= m.saved_rev:     # until the next save lands (A32)
-		m.ui_saved.text = m.doc.recovered_note
-		m.ui_saved.remove_theme_color_override("font_color")
 	else:
 		m.ui_saved.text = "Saving…" if m.pending_rev > m.saved_rev else "Saved"
 		m.ui_saved.remove_theme_color_override("font_color")

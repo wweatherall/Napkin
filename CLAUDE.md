@@ -58,8 +58,8 @@ confirmed meshes, the worker link, typed values, drawing rules, viewport tests) 
 - `viewport/` (Godot 4.6) draws every action at once as a draft and sends the op list to the worker; FreeCAD
   catches up and the real mesh replaces the draft, with the confirmation wave (W01–W09).
 - `worker/` (inside `freecadcmd`, started by `replay.py`) keeps a live FreeCAD document per model and turns each
-  action into native features in one undo transaction (A22, A23). The .FCStd file is the model (A21); the journal
-  `<model>.napkin.json` sits beside it (A24). One worker serves every window (W13), one window per model.
+  action into native features in one undo transaction (A22, A23). The .FCStd file is the model (A21); its journal
+  lives inside it, in the document's Meta (A44). One worker serves every window (W13), one window per model.
 - `sync(ops)`: keep the common prefix, take back the rest with FreeCAD undo, apply new ops (A23).
 - Units: model space is Z-up millimetres; Godot is Y-up metres (`m2g` / `g2m`). Faces are referenced by geometry
   `{body, normal, point}`, never by face numbers (A03).

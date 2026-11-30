@@ -52,14 +52,12 @@ def worker_identity():
 
 
 def open_reply(s, seq):
-    """The open reply for a session. A recovery (A32) is reported once: a later open of the same session doesn't."""
+    """The open reply for a session."""
     resp = {"ok": True, "cmd": "open", "model": s.path, "rev": s.rev, "ops": [e["op"] for e in s.applied],
             "undo_floor": s.undo_floor, "external": s.external, "seq": seq,
             "reserved_ids": sorted(s.ids.reserved)}
     if s.units is not None:
         resp["units"] = s.units
-    if s.recovered:
-        resp["recovered"], s.recovered = s.recovered, None
     return resp
 
 
