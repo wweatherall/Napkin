@@ -6,6 +6,7 @@ Usage:
 """
 import ast
 import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -15,6 +16,11 @@ WORKER_DIR = Path(__file__).resolve().parent
 CONTRACTS_PATH = ROOT / "tests" / "op_contracts.json"
 
 _CONTRACTS = None
+MIN_DIRECTION_LENGTH = 1e-9
+# The viewport sends plane/face normals rounded to 0.001 per component.
+# Rounding a unit vector can change its length by up to sqrt(3) * 0.0005.
+UNIT_DIRECTION_TOLERANCE = 1e-3
+IN_PLANE_TOLERANCE = 1e-6
 
 
 def _get_contracts():
@@ -32,7 +38,7 @@ def _is_integer(val):
     return isinstance(val, int) and not isinstance(val, bool)
 
 
-def _check_kind(val, kind):
+def _check_basic_kind(val, kind):
     if kind == "number":
         return _is_number(val), "a number"
     if kind == "integer":
@@ -62,6 +68,91 @@ def _check_kind(val, kind):
     return isinstance(val, dict), "an object"
 
 
+def _check_object(val, path, required, optional=None):
+    if not isinstance(val, dict):
+        return f"{path} must be an object"
+    fields = {**required, **(optional or {})}
+    for key in val:
+        if key not in fields:
+            return f"{path} has unknown field {key}"
+    for key in required:
+        if key not in val:
+            return f"{path}.{key} is required"
+    for key, kind in fields.items():
+        if key in val:
+            problem = _check_kind(val[key], kind, f"{path}.{key}")
+            if problem:
+                return problem
+    return None
+
+
+def _check_vector(val, kind, path):
+    limit = sys.float_info.max
+    if (not isinstance(val, (list, tuple)) or len(val) != 3
+            or not all(_is_number(x) and -limit <= x <= limit for x in val)):
+        return f"{path} must be a list of three finite numbers"
+    if kind == "Point":
+        return None
+    length = math.hypot(*val)
+    if length <= MIN_DIRECTION_LENGTH:
+        return f"{path} must be a nonzero direction"
+    if kind == "UnitDirection" and not 1 - UNIT_DIRECTION_TOLERANCE <= length <= 1 + UNIT_DIRECTION_TOLERANCE:
+        return f"{path} must have length 1"
+    return None
+
+
+def _check_kind(val, kind, path):
+    if kind in ("Point", "Direction", "UnitDirection"):
+        return _check_vector(val, kind, path)
+    if kind == "nonempty string":
+        return None if isinstance(val, str) and val else f"{path} must be a nonempty string"
+    if kind == "FaceRef":
+        return _check_object(val, path, {"body": "nonempty string", "normal": "UnitDirection", "point": "Point"})
+    if kind == "Plane":
+        # Free planes have always accepted an axis of any length. Saved ops use this for oblique planes.
+        fields = {"on": "FaceRef"} if isinstance(val, dict) and "on" in val else {"normal": "Direction", "origin": "Point"}
+        return _check_object(val, path, fields, {"xdir": "Direction"})
+    if kind == "Target":
+        problem = _check_object(val, path, {}, {"rect": "nonempty string", "face": "FaceRef", "region": "Region"})
+        if problem:
+            return problem
+        if not val:
+            return f"{path} must specify rect, face or region"
+        if "rect" in val and "face" in val:
+            return f"{path} cannot combine rect and face"
+        return None
+    if kind == "Region":
+        return _check_object(val, path, {"outline": "[Point]", "normal": "UnitDirection"},
+                             {"holes": "[[Point]]", "lines": "[string]"})
+    if kind in ("[Point]", "[[Point]]"):
+        if not isinstance(val, list):
+            return f"{path} must be a list"
+        for index, item in enumerate(val):
+            problem = _check_kind(item, kind[1:-1], f"{path}[{index}]")
+            if problem:
+                return problem
+        return None
+    ok, label = _check_basic_kind(val, kind)
+    return None if ok else f"{path} must be {label}"
+
+
+def _normalized(vector):
+    scale = max(map(abs, vector))
+    scaled = [component / scale for component in vector]
+    length = math.hypot(*scaled)
+    return [component / length for component in scaled]
+
+
+def _check_rect_x(x, plane):
+    normal = plane["on"]["normal"] if "on" in plane else plane["normal"]
+    tolerance = IN_PLANE_TOLERANCE
+    if sum(c != 0 for c in normal) > 1 and all(abs(round(c, 3) - c) < 1e-12 for c in normal):
+        # The first edge is sent unrounded, so its dot with a rounded oblique normal need not vanish.
+        tolerance = UNIT_DIRECTION_TOLERANCE
+    dot = sum(a * b for a, b in zip(_normalized(x), _normalized(normal)))
+    return "x must lie in the plane" if abs(dot) >= tolerance else None
+
+
 def validate(op, contracts=None):
     """Return the first contract problem string for op, or None if valid or uncontracted."""
     if not isinstance(op, dict):
@@ -83,13 +174,18 @@ def validate(op, contracts=None):
         if not dict.__contains__(op, fname):
             continue
         val = dict.__getitem__(op, fname)
-        ok, label = _check_kind(val, spec["kind"])
-        if not ok:
-            return f"{op_type}: {fname} must be {label}"
+        kind = "Direction" if op_type == "rect" and fname == "x" else spec["kind"]
+        problem = _check_kind(val, kind, fname)
+        if problem:
+            return f"{op_type}: {problem}"
         if "min" in spec and val < spec["min"]:
             return f"{op_type}: {fname} must be at least {spec['min']}"
         if "max" in spec and val > spec["max"]:
             return f"{op_type}: {fname} must be at most {spec['max']}"
+    if op_type == "rect" and dict.__contains__(op, "x"):
+        problem = _check_rect_x(dict.__getitem__(op, "x"), dict.__getitem__(op, "plane"))
+        if problem:
+            return f"{op_type}: {problem}"
     return None
 
 
