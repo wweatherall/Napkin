@@ -2699,6 +2699,101 @@ with tempfile.TemporaryDirectory() as sdir:
               and job.read_state(job.state_path(sroot)).get("overrides", {}).get("H3") == {"agent": "claude", "model": "opus"},
               out_s)
 
+# P-new-1: on William's word, send a job out now (past the one-at-a-time pace) and save a settings edit
+with tempfile.TemporaryDirectory() as ndir:
+    nroot = os.path.join(ndir, "repo")
+    subprocess.run(["git", "init", "-q", "-b", "main", nroot], check=True)
+    subprocess.run(["git", "-C", nroot, "config", "user.email", "t@t"], check=True)
+    subprocess.run(["git", "-C", nroot, "config", "user.name", "t"], check=True)
+    os.makedirs(os.path.join(nroot, "docs", "handoff"), exist_ok=True)
+    os.makedirs(os.path.join(nroot, "tools"), exist_ok=True)
+    open(os.path.join(nroot, "BOARD.md"), "w").write("Order: H1, H2, H3, H4\nPace: one at a time\n")
+    for hid, status, touches in (("H1", "open", "tools/a.py."), ("H2", "open", "tools/b.py."),
+                                 ("H3", "open", "tools/a.py."), ("H4", "queued (after H1)", "tools/d.py.")):
+        open(os.path.join(nroot, "docs", "handoff", f"{hid}-job.md"), "w").write(entry(hid, "either", status, touches, f"T{hid[1:]}: job"))
+    settings_file = os.path.join(nroot, "tools", "hopper_settings.toml")
+    open(settings_file, "w").write("[quota_floor_weekly]\ngemini = 0.05\n")
+    subprocess.run(["git", "-C", nroot, "add", "."], check=True)
+    subprocess.run(["git", "-C", nroot, "commit", "-q", "-m", "init"], check=True)
+    json.dump({"holder": "int-s"}, open(_integrator.lock_path(nroot), "w"))
+    with job.locked(job.state_path(nroot)) as st_mut:
+        st_mut["jobs"]["H1"] = {"state": "in progress", "agent": "gemini", "session": "gem-a", "taken": NOW}
+    no_launch = lambda a, m=None: (_ for _ in ()).throw(AssertionError("launched"))
+    with patch.object(job, "_quota_left", lambda a, now, r=None: {}):
+        out_n = []
+        job.send_job(nroot, "H2", "gemini", "int-s", out=out_n.append)
+        act, _, _, _ = job.hopper_step(nroot, launcher=no_launch, out=lambda *_: None)
+        check("a plain send still waits for the running job (one at a time)", act == "wait", act)
+        out_n.clear()
+        check("send --now records the override as now and says when it launches",
+              job.send_job(nroot, "H2", "gemini", "int-s", out=out_n.append, start_now=True) == 0
+              and job.read_state(job.state_path(nroot))["overrides"]["H2"] == {"agent": "gemini", "now": True}
+              and not any("waits:" in l for l in out_n) and any("H2 launches when one starts" in l
+                                                                 or "H2 launches at the hopper's next poll" in l
+                                                                 for l in out_n), out_n)
+        out_n.clear()
+        job.status(nroot, out=out_n.append)
+        check("status marks an override sent out now", any("override: H2 -> gemini (now)" in l for l in out_n), out_n)
+        launched_n = []
+        act, _, _, _ = job.hopper_step(nroot, launcher=lambda a, m=None: (launched_n.append((a, m)) or 0),
+                                       out=lambda *_: None)
+        st_n = job.read_state(job.state_path(nroot))
+        check("the hopper launches a job sent out now beside the running job",
+              act == "launched" and launched_n == [("gemini", None)] and st_n["launched"]["H2"].get("now") is True
+              and "H2" not in st_n.get("overrides", {}), (act, launched_n, st_n.get("launched")))
+        out_n.clear()
+        check("send --now on a job sharing files with a running job says it waits, and why",
+              job.send_job(nroot, "H3", "claude", "int-s", out=out_n.append, start_now=True) == 0
+              and any("H3 waits: overlaps H1" in l for l in out_n), out_n)
+        out_n.clear()
+        check("send --now on a queued job says what it waits for",
+              job.send_job(nroot, "H4", "claude", "int-s", out=out_n.append, start_now=True) == 0
+              and any("H4 waits: queued after H1" in l for l in out_n), out_n)
+        with job.locked(job.state_path(nroot)) as st_mut:
+            st_mut.get("launched", {}).pop("H2", None)
+            st_mut["launched"]["H2"] = {"at": time.time(), "agent": "gemini", "now": True}
+        act, _, _, _ = job.hopper_step(nroot, launcher=no_launch, out=lambda *_: None)
+        check("the hopper doesn't launch a job sent out now that shares files with a running one", act == "wait", act)
+        rc_t, out_t = cli_take(nroot, ["--as", "gemini", "--session", "gem-b"], {})
+        check("the worker launched now takes its job past the one-at-a-time pace",
+              rc_t == 0 and job.read_state(job.state_path(nroot))["jobs"].get("H2", {}).get("state") == "in progress",
+              out_t[-300:])
+        r_wt = subprocess.run(["git", "-C", nroot, "worktree", "list", "--porcelain"], capture_output=True, text=True)
+        for line in r_wt.stdout.splitlines():
+            if line.startswith("worktree ") and os.path.realpath(line[9:]) != os.path.realpath(nroot):
+                subprocess.run(["git", "-C", nroot, "worktree", "remove", "--force", line[9:]], capture_output=True)
+
+    out_n = []
+    check("save-settings refuses a stranger",
+          job.save_settings(nroot, "stranger", "x", out=out_n.append) == 1 and "refused:" in out_n[-1], out_n)
+    out_n.clear()
+    check("save-settings with nothing changed says so",
+          job.save_settings(nroot, "int-s", "lower Gemini", out=out_n.append) == 0 and "nothing to save" in out_n[-1], out_n)
+    open(settings_file, "w").write("[quota_floor_weekly]\ngemini = 1.5\n")
+    out_n.clear()
+    head0 = subprocess.run(["git", "-C", nroot, "rev-parse", "HEAD"], capture_output=True, text=True).stdout
+    check("save-settings refuses an edit with a problem and commits nothing",
+          job.save_settings(nroot, "int-s", "Gemini floor", out=out_n.append) == 1
+          and any(l.startswith("problem:") for l in out_n)
+          and subprocess.run(["git", "-C", nroot, "rev-parse", "HEAD"], capture_output=True, text=True).stdout == head0,
+          out_n)
+    open(settings_file, "w").write("[quota_floor_weekly]\ngemini = 0.02   # William, 2026-11-30\n")
+    open(os.path.join(nroot, "BOARD.md"), "a").write("other change\n")
+    json.dump({"session": "watcher-live", "pid": os.getpid()}, open(job.watcher_path(nroot), "w"))
+    out_n.clear()
+    rc_s = job.save_settings(nroot, "watcher-live", "run Gemini to 2%", out=out_n.append,
+                             finder=lambda s: os.getpid() if s == "watcher-live" else None)
+    files = subprocess.run(["git", "-C", nroot, "show", "--name-only", "--format=%B", "HEAD"],
+                           capture_output=True, text=True).stdout
+    check("save-settings from the live watcher commits only the settings file, with William's words",
+          rc_s == 0 and "Hopper settings: run Gemini to 2%" in files and "tools/hopper_settings.toml" in files
+          and "BOARD.md" not in files.split("Architecture-Impact")[-1], (out_n, files))
+    open(settings_file, "w").write("[quota_floor_weekly]\ngemini = 0.03\n")
+    open(os.path.join(nroot, ".git", "MERGE_HEAD"), "w").write(head0)
+    out_n.clear()
+    check("save-settings waits while a merge is in progress",
+          job.save_settings(nroot, "int-s", "3%", out=out_n.append) == 1 and "middle of a merge" in out_n[-1], out_n)
+
 # --- H222: help from COMMANDS, GIT_CEILING_DIRECTORIES isolation, and hopper feedback counting (P82) ---
 help_out = job.help_text()
 check("every command in job.COMMANDS appears in -h help text",

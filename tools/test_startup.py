@@ -486,9 +486,14 @@ check("--role watcher prints every command it needs, its session in the stop com
           'give H0NN to <agent>',
           'python3 tools/STOP_THE_HOPPER.py hopper-watcher-x "William asked"',
           "python3 tools/RUN_THE_HOPPER.py --window", "outside the sandbox")))
+check("--role watcher can send a job out now and save a settings edit, with its session (P-new-1)",
+      all(c in r_w.stdout for c in (
+          "python3 tools/SEND_A_JOB.py H0NN <agent>[:<model>] hopper-watcher-x --now",
+          'python3 tools/SAVE_THE_HOPPER_SETTINGS.py hopper-watcher-x "<his words>"',
+          "edit only tools/hopper_settings.toml", "git checkout -- tools/hopper_settings.toml")))
 check("--role watcher gives the restart rule and the limits",
       all(c in r_w.stdout for c in ("who stopped it and why", "only if he then says so again", "act only on his word",
-                                    "never take the integrator lock, merge, answer workers, edit files or launch workers",
+                                    "never take the integrator lock, merge, answer workers, edit any other file, push, or launch workers",
                                     "goes to the integrator")))
 check("--role watcher is at most 25 lines, with no principles, logs or journals",
       len(w_lines) <= 25 and not any(h in r_w.stdout for h in ("Principles", "Log (", "Journal (", "Habits:")))
