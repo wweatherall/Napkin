@@ -82,3 +82,14 @@ Code files the brief's Touches missed (scenario files left out): H232 history.gd
 serve.py; H200 document.gd, presenter.gd, tool_context.gd; H212 tool_context.gd, push_tool.gd; H201
 property_panel.gd; H231, H210 keys.gd; H208, H204 RUN_ONE_TEST.sh. 26 of 34 briefs missed nothing; the misses
 cluster in jobs that add or change an op (document.gd, tool_context.gd, presenter.gd), which is T184's ground.
+
+## Findings become to-dos (William, 2026-11-29)
+Every 10 merges (and after a mutation run), `job_metrics.py findings` checks the rows and writes each new finding
+as a line in `docs/follow-ups.md`, which the to-do habit (tools/org_todos.py) already turns into a
+waiting_on_integrator to-do with wiki links. A finding is one of:
+- a code file a brief missed in 3 or more of the last 20 jobs ("hidden coupling: <file>, missed in H..., H..., H...")
+- a card number worse than the 20 jobs before by a set margin (tunable)
+- after a mutation run: a file whose catch rate is under 50%, or fell 10 points since the last run
+Each finding names its evidence (job IDs or the mutation run) and is written once; when the integrator turns it
+into a Work list item or dismisses it, the follow-up is closed and the to-do goes away. Findings that need
+William's call become Work list items marked "your call" (waiting_on_William).
