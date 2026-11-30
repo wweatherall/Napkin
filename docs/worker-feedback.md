@@ -169,3 +169,6 @@
 ### 2026-11-30 15:06 — H246 (claude, 7cdcafe8-d5d1-400f-b64d-3f94113fc734, first submit)
 - **How was working on this job in our code base?** Good: the brief's lessons from H243/H244 and H245's response saved me real time. The awkward part: saved mutation results go stale as modules change (1,266 of 2,958 entries here), so each composite job writes its own line-diff remap script, and the dense-lane rescore took 32 minutes.
 - **Any improvements you can think of?** Give mutate.py --score two things: remap stale targets by line diff (H245 and H246 each wrote this), and run the candidate once on clean code before scoring, refusing if it fails (H245 got a false 353 of 353 without it). A fresh full mutation run before more composite jobs would remove the stale entries.
+### 2026-11-30 15:00 — H247 (claude, e3673a7d-62f1-4ce4-b991-a644fb294974, first submit)
+- **How was working on this job in our code base?** Brief was clear and sized right; the suspects list saved time (move/push turned out to share nothing). Nothing blocked me.
+- **Any improvements you can think of?** job.py run -- job.py test is the obvious chain but BOARD.md only shows each half; one line with the combined command would help. The helper-search in a probe like this wants a ready list of app files, which find_duplicates.app_files() now gives.
