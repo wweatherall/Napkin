@@ -36,6 +36,11 @@ claude = 0.25
 gemini_fresh_minutes = 30
 
 
+[integrator]
+# Minutes of quiet before the hopper starts another integrator when work pauses (T187).
+integrator_quiet_minutes = 20
+
+
 [routes]
 # Who takes each kind of job, first choice first. The hopper skips anyone at their quota floor; if everyone in a
 # list is at their floor, the job waits. Each item is "agent" (it uses the model in [models]) or "agent:model".

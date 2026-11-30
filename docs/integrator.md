@@ -42,15 +42,19 @@ Architecture: lines, the response) and CLAUDE.md (commit trailers); this page sa
 - **The hopper** (routes by quota, P78; `Pace: one at a time` in `BOARD.md` under `Order:`): start and watch the hopper with one background command, `python3 02_Habits/WHEN_YOU_START_THE_HOPPER_WAIT_FOR_IT.py`
   (outside the sandbox): it opens the hopper's Terminal window if none is running (`RUN_THE_HOPPER.py --window`, which runs
   `--forever` in the animated workshop view, survives a context clear, and a pid file in `.git/` refuses a second one), then waits as
-  `WAIT_FOR_THE_HOPPER.py` does; run it again after each wake and after each start-up or clear. Never start the hopper
-  without the wait: a pause with no waiter launches a new integrator (P74), which on 2026-11-28 started a second
-  integrator beside a live one. The wait launches nothing and wakes you when all work is paused
+  `WAIT_FOR_THE_HOPPER.py` does; run it again after each wake and after each start-up or clear.
+  The wait wakes you when all work is paused
   (nothing `in progress`, no launch pending, and nothing takeable, with at least one job submitted or waiting on a
   question; stale jobs and launch failures still wake at once), with no need to restart the hopper after a clear.
   Questions don't hold the queue (P74): a waiting worker idles while the hopper launches the next takeable job, and
   stacks overlapping Ready jobs onto `done` branches (`base:`). A board with no Pace line runs one at a time (P75). Leave the integrator running or close it: either way,
   when all work pauses, the hopper wakes a running `WAIT_FOR_THE_HOPPER.py` or starts a new integrator with William's
-  standing permission (`launch.py integrator`, P74). A `--forever` hopper runs `caffeinate -i` from its start and stops it
+  standing permission (`launch.py integrator`, P74) after the quiet interval in `tools/hopper_settings.toml`
+  (`integrator_quiet_minutes`, initially 20). Merges, answers and returns refresh the holder's activity. A waiter's
+  wake counts for any pause during that interval, even as the jobs under review or the questions change. The wake
+  line shows how recently the integrator was active. If the integrator crashes just after a merge, the hopper may
+  wait the whole interval. A hopper-started integrator whose `--hopper` lock request reports a recent holder
+  stands down and leaves the lock with that holder. A `--forever` hopper runs `caffeinate -i` from its start and stops it
   when nothing is left anywhere (no job in progress, waiting, done or returned, no launch pending, nothing to launch),
   starting it again when work comes back (William, 2026-11-28). When the batch is submitted, merge all `done` jobs together with
   `python3 tools/MERGE_THE_BATCH.py [--push] [--yes]` (shows all review pauses together first, takes one `--continue`,

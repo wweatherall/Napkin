@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Checks tools/integrator.py (the integrator lock, P19). One summary line: LOCK TESTS: N passed, M failed."""
+import json
 import os
 import subprocess
 import sys
 import tempfile
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import integrator as g
@@ -43,17 +45,22 @@ check("parse_take_args rejects --push without --archive, missing ID, and unknown
       and g.parse_take_args(["--bogus"])[5] is not None)
 
 # H197: --hopper takes lock only when integrator_launched names the session, and logs by hopper (P74)
-import json
 h_dir = tempfile.mkdtemp(prefix="lock-hopper-")
 h_lock = os.path.join(h_dir, "napkin-integrator.lock")
 h_state = os.path.join(h_dir, "napkin-jobs.json")
-g.take(h_lock, "prev-integrator", out=quiet)
+g.take(h_lock, "prev-integrator", out=quiet, now=1000)
 check("take --hopper refuses when no hopper launch record exists",
       not g.take(h_lock, "integrator-h1", hopper=True, state_file=h_state, out=quiet)
       and g.read(h_lock)["holder"] == "prev-integrator")
 json.dump({"integrator_launched": {"session": "integrator-h1", "at": 1000}}, open(h_state, "w"))
 check("take --hopper refuses a different session name",
       not g.take(h_lock, "integrator-other", hopper=True, state_file=h_state, out=quiet))
+before = g.read(h_lock)
+said = []
+with patch.dict(os.environ, {"HOPPER_SETTINGS": ""}):
+    check("take --hopper stands down when another holder was seen 5 minutes ago",
+          not g.take(h_lock, "integrator-h1", hopper=True, state_file=h_state, now=1300, out=said.append)
+          and g.read(h_lock) == before and "active 5 min ago; standing down" in said[0])
 check("take --hopper takes the lock when the launch record names this session and logs by hopper (P74)",
       g.take(h_lock, "integrator-h1", hopper=True, state_file=h_state, out=quiet)
       and g.read(h_lock)["holder"] == "integrator-h1"

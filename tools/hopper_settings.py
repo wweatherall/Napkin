@@ -23,6 +23,7 @@ DEFAULTS = {
     "quota_floor_5h": {"gemini": 0.15, "codex": 0.15, "claude": 0.25},
     "quota_floor_weekly": {"gemini": 0.05, "codex": 0.15, "claude": 0.25},
     "quota": {"gemini_fresh_minutes": 30},
+    "integrator": {"integrator_quiet_minutes": 20},
     "metrics": {"review_every": 10, "finding_margin": 0.20},
     "routes": {"either": [("gemini", None), ("codex", None), ("claude", "sonnet")],
                "codex": [("codex", None), ("claude", "opus")],
@@ -79,6 +80,15 @@ def read(path=None):
         problems.append(f"[quota] gemini_fresh_minutes = {minutes!r}: should be a bare number of minutes, like 30")
     else:
         s["quota"]["gemini_fresh_minutes"] = minutes
+    integrator = raw.get("integrator", {})
+    if not isinstance(integrator, dict):
+        problems.append("[integrator]: should be a table")
+        integrator = {}
+    quiet = integrator.get("integrator_quiet_minutes", s["integrator"]["integrator_quiet_minutes"])
+    if type(quiet) not in (int, float) or not 0 < quiet < float("inf"):
+        problems.append(f"[integrator] integrator_quiet_minutes = {quiet!r}: should be a positive number of minutes, like 20")
+    else:
+        s["integrator"]["integrator_quiet_minutes"] = quiet
     metrics = raw.get("metrics", {})
     if not isinstance(metrics, dict):
         problems.append("[metrics]: should be a table")
@@ -130,6 +140,7 @@ def main():
     print("quota floors (5-hour / weekly): " + ", ".join(
         f"{a} {s['quota_floor_5h'][a]:.0%} / {s['quota_floor_weekly'][a]:.0%}" for a in AGENTS))
     print(f"a Gemini reading counts for {s['quota']['gemini_fresh_minutes']} min")
+    print(f"the hopper waits for {s['integrator']['integrator_quiet_minutes']} quiet min before launching an integrator")
     print(f"job metrics review every {s['metrics']['review_every']} merges, "
           f"scorecard findings at {s['metrics']['finding_margin']:.0%} relative worsening")
     for name, route in s["routes"].items():

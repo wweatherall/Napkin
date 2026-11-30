@@ -929,6 +929,7 @@ def wait(cwd, question, jid=None, now=None, out=print, *, scope=False, wait=None
 
 
 def answer(cwd, jid, text, source="integrator", now=None, out=print):
+    import integrator
     now = time.time() if now is None else now
     with locked(state_path(cwd)) as st:
         j = st["jobs"].get(jid)
@@ -945,6 +946,7 @@ def answer(cwd, jid, text, source="integrator", now=None, out=print):
         j.update(state="in progress", beat=now)
         bump_job_count(st, jid, "question_count", "answered")
         event(st, "answered", jid, text, now)
+        integrator.touch(integrator.lock_path(cwd), now=now)
     out(f"{jid}: answer from {who} recorded")
     record_journal(main_root(cwd), f"answered {jid} ({who}): {text[:100]}")
     return True
@@ -1506,7 +1508,8 @@ def stacked_on(st, branch):
 
 
 def return_job(cwd, jid, notes, now=None, out=print):
-    now = now or time.time()
+    import integrator
+    now = time.time() if now is None else now
     with locked(state_path(cwd)) as st:
         j = st["jobs"].get(jid)
         if not j:
@@ -1519,6 +1522,7 @@ def return_job(cwd, jid, notes, now=None, out=print):
         event(st, "returned", jid, notes, now)
         branch = j.get("branch")
         stacked = stacked_on(st, branch)
+        integrator.touch(integrator.lock_path(cwd), now=now)
     out(f"{jid} returned: the next {j['agent']} worker to take a job resumes {j['branch']}")
     if stacked:
         out(f"warning: {', '.join(stacked)} {'was' if len(stacked) == 1 else 'were'} built on {branch} "
@@ -2132,15 +2136,36 @@ def hopper_wait_pid_path(cwd=None):
 
 
 def hopper_woke_path(cwd=None):
-    """The pause a WAIT_FOR_THE_HOPPER last woke its integrator for: that pause needs no new integrator."""
+    """When WAIT_FOR_THE_HOPPER last woke its integrator for paused work."""
     return os.path.join(common_dir(cwd), "napkin-hopper-wait.woke")
 
 
-def _woke_for(root, key):
+def _woke_at(root):
     try:
-        return open(hopper_woke_path(root), encoding="utf-8").read().strip() == repr(key)
-    except OSError:
-        return False
+        with open(hopper_woke_path(root), encoding="utf-8") as f:
+            value = f.read().strip()
+            if value.startswith("('paused',"):   # older markers stored the pause key
+                return os.fstat(f.fileno()).st_mtime
+            return float(value)
+    except (OSError, ValueError):
+        return None
+
+
+def _integrator_pause_wait(root, launched, now):
+    """Why the hopper is deferring a launch, or None when it can launch."""
+    import integrator
+    quiet = _settings()["integrator"]["integrator_quiet_minutes"]
+    held = integrator.read(integrator.lock_path(root)) or {}
+    seen = integrator.seen_timestamp(held) if held.get("holder") else None
+    latest = None
+    for since, activity in ((seen, "active"), (_woke_at(root), "woken"), (launched.get("at"), "launched")):
+        age = integrator.recent_age(now, since, quiet)
+        if age is not None and (latest is None or age < latest[0]):
+            latest = age, activity
+    if latest is None:
+        return None
+    age, activity = latest
+    return f"integrator {activity} {int(age // 60)} min ago; launching after {quiet}"
 
 
 def _pid_alive(pid):
@@ -2481,18 +2506,21 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
         if not is_paused and not dry_run:
             st.pop("integrator_launched", None)
         for key, detail in conds.items():
-            if seen is None or key not in seen:
-                if dry_run and key[0] == "paused":
+            new_condition = seen is None or key not in seen
+            if key[0] == "paused":
+                if dry_run and new_condition:
                     out(detail)
                     return "dry", 0, None, None
-                if (key[0] == "paused" and launch_integrator and not dry_run
-                        and _running_pid(hopper_wait_pid_path(root)) is None
-                        and not _woke_for(root, key)
-                        and not st.get("integrator_launched")):
-                    int_session = _integrator_session_name(root)
-                    st["integrator_launched"] = {"session": int_session, "at": now}
-                    int_launch = (int_session, detail, key)
-                    break
+                if launch_integrator and not dry_run and _running_pid(hopper_wait_pid_path(root)) is None:
+                    # Recheck even after reporting this pause so a quiet holder can be replaced without a queue event.
+                    reason = _integrator_pause_wait(root, st.get("integrator_launched", {}), now)
+                    if reason is None:
+                        int_session = _integrator_session_name(root)
+                        st["integrator_launched"] = {"session": int_session, "at": now}
+                        int_launch = (int_session, detail, key)
+                        break
+                    detail = f"{detail}; {reason}"
+            if new_condition:
                 return "exit", 0, detail, key
         if int_launch is None:
             pacing = _pacing_jobs(st)
@@ -2775,7 +2803,7 @@ def hopper_wait(cwd, out=print, now=None, sleep=time.sleep, poll=None):
                 if key not in seen:
                     if key[0] == "paused":      # the integrator is told: the hopper mustn't start another for it
                         with open(hopper_woke_path(root), "w", encoding="utf-8") as f:
-                            f.write(repr(key) + "\n")
+                            f.write(f"{t}\n")
                     out(f"{hhmm(t)} {detail}")
                     sys.stdout.flush()
                     return 0

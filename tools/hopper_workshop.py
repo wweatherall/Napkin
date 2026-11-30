@@ -298,13 +298,7 @@ def _load_integrator(root):
     holder = _clean(lock.get('holder'))
     if not holder:
         return None
-    seen_ts = None
-    seen = lock.get('seen')
-    if isinstance(seen, str) and seen.strip():
-        try:
-            seen_ts = time.mktime(time.strptime(seen.strip(), '%Y-%m-%d %H:%M'))
-        except ValueError:
-            seen_ts = None
+    seen_ts = integrator.seen_timestamp(lock)
     try:
         merging = os.path.exists(os.path.join(os.path.dirname(lock_file), 'MERGE_HEAD'))
     except OSError:

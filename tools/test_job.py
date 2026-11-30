@@ -1992,6 +1992,85 @@ check("hopper --forever launches one integrator when no wait is running, not two
       and "integrator_launched" not in state(h196_root),
       (int_calls, state(h196_root).get("integrator_launched")))
 
+# H237: a waiter wakes, an answer changes the pause, then another question arrives during review.
+active_base, active_root = repo()
+active_path = job.state_path(active_root)
+active_lock = integrator.lock_path(active_root)
+wake_at = time.mktime(time.strptime("2026-11-29 22:45", "%Y-%m-%d %H:%M"))
+integrator.take(active_lock, "original", now=wake_at - 21 * 60, out=lambda *_: None)
+with job.locked(active_path) as st:
+    st["jobs"].update({
+        "H001": {"state": "done", "branch": "claude/h001-first-job", "agent": "claude"},
+        "H002": {"state": "done", "branch": "claude/h002-second-job"},
+        "H003": {"state": "waiting", "agent": "codex", "branch": "codex/h003-third-job",
+                 "question": "first?", "since": wake_at},
+        **{jid: {"state": "merged"} for jid in ("H004", "H005", "H006")},
+    })
+def expect_immediate_wake(_):
+    raise AssertionError("the fixture is already paused")
+
+
+woke_rc, woke_text = run(job.hopper_wait, active_root, now=wake_at, sleep=expect_immediate_wake, poll=0)
+active_launches = []
+active_seen = set()
+
+
+def active_poll(at):
+    action, _, detail, key = job.hopper_step(
+        active_root, now=at, launch_integrator=True, seen=active_seen, out=lambda *_: None,
+        integrator_launcher=lambda name, detail: active_launches.append((name, detail)) or 0,
+    )
+    if key is not None:
+        active_seen.add(key)
+    return action, detail
+
+
+# A submission changes the pause key before the holder has had a chance to touch the lock.
+with job.locked(active_path) as st:
+    st["jobs"]["H005"] = {"state": "done"}
+_, woke_detail = active_poll(wake_at + 30)
+answered, _ = run(job.answer, active_root, "H003", "first answer", now=wake_at + 60)
+answer_seen = integrator.seen_timestamp(integrator.read(active_lock))
+with job.locked(active_path) as st:
+    st["jobs"]["H003"]["state"] = "done"
+integrator.touch(active_lock, "original", now=wake_at + 60)
+_, review_detail = active_poll(wake_at + 120)
+with job.locked(active_path) as st:
+    st["jobs"]["H003"].update(state="waiting", question="another?", since=wake_at + 7 * 60)
+_, question_detail = active_poll(wake_at + 7 * 60)
+check("22:45–22:52 wake, answer, review and new question keep one integrator throughout",
+      woke_rc == 0 and "first?" in woke_text and "integrator woken 0 min ago" in woke_detail
+      and "integrator active 1 min ago; launching after 20" in review_detail
+      and "another?" in question_detail and not active_launches
+      and integrator.read(active_lock)["holder"] == "original"
+      and "integrator_launched" not in state(active_root),
+      (woke_text, woke_detail, review_detail, question_detail, active_launches))
+quiet_at = wake_at + 22 * 60
+active_poll(quiet_at)
+active_poll(quiet_at + 1)
+check("a 21-minute quiet lock launches once even if the pause was already reported",
+      len(active_launches) == 1 and "another?" in active_launches[0][1], active_launches)
+
+returned, _ = run(job.return_job, active_root, "H001", "needs revision", now=quiet_at + 2)
+check("answer and return refresh the existing lock holder's seen time",
+      answered and answer_seen == wake_at + 60 and returned
+      and integrator.seen_timestamp(integrator.read(active_lock)) == quiet_at + 2
+      and integrator.read(active_lock)["holder"] == "original")
+
+# Restore the paused queue and isolate the lock check for unusable timestamps.
+with job.locked(active_path) as st:
+    st["jobs"]["H001"]["state"] = "done"
+os.unlink(job.hopper_woke_path(active_root))
+for bad_seen in ("invalid", time.strftime(integrator.SEEN_FORMAT, time.localtime(quiet_at + 3600))):
+    with job.locked(active_path) as st:
+        st.pop("integrator_launched", None)
+    integrator.write(active_lock, {"holder": "original", "seen": bad_seen})
+    active_launches.clear()
+    active_poll(quiet_at + 3)
+    check("the hopper can launch with invalid or future lock seen time " + bad_seen,
+          len(active_launches) == 1, active_launches)
+shutil.rmtree(active_base)
+
 # H221 (P81): the hopper watcher
 if os.path.exists(job.watcher_path(h196_root)):
     os.remove(job.watcher_path(h196_root))
