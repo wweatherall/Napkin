@@ -62,6 +62,25 @@ Gaps (ops left out, for H193 + H194):
 - **`move`**, **`push_pull`**, **`property_edit`**, **`fit`**: ops with modes or conditional field sets (proposal: [op-contracts-with-modes.md](proposals/op-contracts-with-modes.md)).
 - Runtime validation against `CONTRACT` for contracted ops is enforced in `worker/op_contracts.py:validate` before `Model.apply` dispatches to the handler (H194). Uncontracted ops still run without upfront contract checks.
 
+### Geometry field kinds (H235)
+
+| Kind | Accepted values |
+|---|---|
+| `Point` | Three finite numbers in model-space millimetres. |
+| `Direction` | Three finite numbers with length greater than `1e-9`. |
+| `UnitDirection` | A direction whose length differs from 1 by at most `0.001`, allowing for the viewport's rounding to three decimal places. |
+| `FaceRef` | `{body, normal, point}`, with a nonempty body ID, a unit direction and a point. |
+| `Plane` | `{normal, origin}` or `{on: FaceRef}`. A free plane takes a direction of any valid length, which FreeCAD normalizes, and a point. Both forms accept the optional `xdir` direction. |
+| `Target` | A nonempty `rect` ID, a `face` reference, or a `region`. A region can also be paired with either source. |
+| `Region` | A point list `outline`, a unit `normal`, optional `holes` as lists of points and optional `lines` as a list of string IDs. Geometry and drawing references are checked by the handler. |
+| `FitSpec` | An object. The handler checks its contents. |
+
+Geometry objects reject unknown keys. Validation messages identify the op type and the field path, for example
+`resize_stock: target.face.normal must have length 1`. For rectangles, the optional `x` must be a direction
+in the plane. The contract compares the normalized dot product to `1e-6`, or `0.001` for oblique normals
+rounded to three decimal places because the viewport sends the first edge unrounded. On an attached plane
+the check uses the referenced face's normal.
+
 ## 5. What Move and Push/Pull contracts would need
 
 **Move (`worker/move.py:op_move`)**: `op_move` has three dispatch modes (`cut`, `selection`, and normal/copy move) with conditional field sets: when `cut` is set, `move_cut` reads `cut` (`{body, op}`) instead of `targets` (which `move_tool` sends as `[]`, currently exempted by `UNREAD_WHEN` in `worker/field_audit.py`); `copy`, `count`, `divide`, `detach`, `new_ids`, and `groups` (`{old: new | [new, ...]}`) are conditional on copying or arrays. A contract for `move` would need per-mode or conditional field rules (`when`/`unless`), list/dict-valued `creates` (`new_ids`, `groups` values) rather than single scalar keys, and conditional `refers_to` across `targets`, `cut.body`, `cut.op`, and `groups` keys.

@@ -74,7 +74,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H235 | either | **Done**: for review (codex) | T185: op contracts check what's inside planes, face references and directions | [H235](docs/handoff/H235-contract-kinds.md) |  |
 | H236 | either | In progress (codex since 22:44) | T186: every merged job records how hard it was; findings and reviews become to-dos | [H236](docs/handoff/H236-job-metrics.md) |  |
 
 <!-- end of job table -->

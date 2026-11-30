@@ -126,3 +126,6 @@
 ### 2026-11-29 22:28 — H234 (codex, 01a22aa0-ec4f-7422-9e77-61cb5406e188, first submit)
 - **How was working on this job in our code base?** The brief gave clear sync and undo cases. Moving ID ownership exposed two details worth preserving: typed amendments reuse an ID, and Push/Pull draws from the original geometry even when its test payload is forced to fail.
 - **Any improvements you can think of?** List the tool-context callers and test doubles when a brief changes a capability. The architecture guard previously printed refusals without propagating their exit status, so test commit hooks at their real entry point.
+### 2026-11-29 22:44 — H235 (codex, 01a22ab6-5319-7dd0-b185-835fb4111f7d, first submit)
+- **How was working on this job in our code base?** The scenario and wire captures showed which geometry shapes the worker already receives. The scenario runner exposed a Python tuple that JSON normalized. The named checks made it straightforward to verify precise refusals and preserve existing forms.
+- **Any improvements you can think of?** For contract-tightening jobs, capture in-memory Python inputs alongside viewport wire payloads so the measurement preserves their original types.

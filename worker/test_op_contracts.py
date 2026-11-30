@@ -136,6 +136,102 @@ def _resolve_path(op, dotted):
     return cur
 
 
+def _check_geometry_contracts(model):
+    rect = {"id": "contract_rect", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [700, 0, 0]},
+            "size": [100, 50]}
+    face = {"body": "bottom", "normal": [0, 0, 1], "point": [200, 100, 18]}
+    resize = {"id": "contract_resize", "type": "resize_stock", "distance": 5}
+    board = {"id": "contract_board", "type": "new_board", "distance": 18, "body": "board"}
+    region = {"outline": [[0, 0, 0], [10, 0, 0], [0, 10, 0]], "normal": [0, 0, 1]}
+
+    model_refusals = [
+        ("zero plane normal", dict(rect, plane=dict(rect["plane"], normal=[0, 0, 0])),
+         "rect: plane.normal must be a nonzero direction"),
+        ("misspelled plane normal", dict(rect, plane={"norml": [0, 0, 1], "origin": [700, 0, 0]}),
+         "rect: plane has unknown field norml"),
+        ("swapped face normal and point",
+         dict(resize, target={"face": dict(face, normal=face["point"], point=face["normal"])}),
+         "resize_stock: target.face.normal must have length 1"),
+        ("rect x parallel to the plane normal", dict(rect, x=[0, 0, 1]),
+         "rect: x must lie in the plane"),
+    ]
+    cases = model_refusals + [
+        ("missing plane fields", dict(rect, plane={}), "rect: plane.normal is required"),
+        ("mixed plane shapes", dict(rect, plane=dict(rect["plane"], on=face)),
+         "rect: plane has unknown field normal"),
+        ("nonfinite plane point", dict(rect, plane=dict(rect["plane"], origin=[float("inf"), 0, 0])),
+         "rect: plane.origin must be a list of three finite numbers"),
+        ("invalid legacy plane xdir", dict(rect, plane=dict(rect["plane"], xdir=[0, 0, 0])),
+         "rect: plane.xdir must be a nonzero direction"),
+        ("nested face requires a point", dict(rect, plane={"on": {"body": "bottom", "normal": [0, 0, 1]}}),
+         "rect: plane.on.point is required"),
+        ("nested face rejects extra fields", dict(rect, plane={"on": dict(face, index=3)}),
+         "rect: plane.on has unknown field index"),
+        ("nested face rejects an empty body", dict(rect, plane={"on": dict(face, body="")}),
+         "rect: plane.on.body must be a nonempty string"),
+        ("face normal outside rounding tolerance", dict(resize, target={"face": dict(face, normal=[0, 0, 1.0011])}),
+         "resize_stock: target.face.normal must have length 1"),
+        ("face point has exactly three components", dict(resize, target={"face": dict(face, point=[1, 2])}),
+         "resize_stock: target.face.point must be a list of three finite numbers"),
+        ("rect x too short", dict(rect, x=[1e-9, 0, 0]), "rect: x must be a nonzero direction"),
+        ("rect x treats bool as a different kind", dict(rect, x=[True, 0, 0]),
+         "rect: x must be a list of three finite numbers"),
+        ("rect x must be finite", dict(rect, x=[float("nan"), 0, 0]),
+         "rect: x must be a list of three finite numbers"),
+        ("rect x on a face uses that face's normal",
+         dict(rect, plane={"on": dict(face, normal=[1, 0, 0])}, x=[1, 0, 0]), "rect: x must lie in the plane"),
+        ("axis-aligned normal keeps angular threshold", dict(rect, x=[10, 0, 0.00002]),
+         "rect: x must lie in the plane"),
+        ("rounded oblique normal still rejects off-plane x",
+         dict(rect, plane=dict(rect["plane"], normal=[0.267, 0.535, 0.802]), x=[1, 0, 0]),
+         "rect: x must lie in the plane"),
+        ("target requires a variant", dict(board, target={}), "new_board: target must specify rect, face or region"),
+        ("target rejects extra fields", dict(board, target={"profile": "r"}), "new_board: target has unknown field profile"),
+        ("target cannot use two sources", dict(board, target={"rect": "r", "face": face, "region": region}),
+         "new_board: target cannot combine rect and face"),
+        ("target rect requires an ID", dict(board, target={"rect": 7}), "new_board: target.rect must be a nonempty string"),
+        ("region requires an outline", dict(board, target={"region": {"normal": [0, 0, 1]}}),
+         "new_board: target.region.outline is required"),
+        ("region hole point reports both indices",
+         dict(board, target={"region": dict(region, holes=[[[0, 0, float("-inf")]]])}),
+         "new_board: target.region.holes[0][0] must be a list of three finite numbers"),
+        ("region normal must be unit length", dict(board, target={"region": dict(region, normal=[0, 0, 2])}),
+         "new_board: target.region.normal must have length 1"),
+        ("region line IDs must be strings", dict(board, target={"region": dict(region, lines=[4])}),
+         "new_board: target.region.lines must be a list of strings"),
+    ]
+    for name, op, expected in cases:
+        problem = op_contracts.validate(op)
+        check(f"H235 {name}", problem == expected, f"got={problem!r}")
+    for name, op, expected in model_refusals:
+        before = [obj.Name for obj in model.doc.Objects]
+        actual = None
+        try:
+            model.apply(op)
+        except OpError as error:
+            actual = (str(error), error.about)
+        check(f"H235 Model.apply refuses {name} with op ID", actual == (expected, (op["id"],)), actual)
+        check(f"H235 Model.apply leaves no objects after {name}", [obj.Name for obj in model.doc.Objects] == before)
+
+    accepts = [
+        ("nonunit free-plane axis from the tilted circle scenario",
+         {"id": "tilted_circle", "type": "circle", "plane": {"origin": [800, 0, 0], "normal": (1, 1, 1)}, "radius": 8}),
+        ("documented plane xdir", dict(rect, plane=dict(rect["plane"], xdir=[1, 0, 0]))),
+        ("nonunit rect x perpendicular to an attached plane", dict(rect, plane={"on": face}, x=[0, 200, 0])),
+        ("Godot-rounded face normal", dict(resize, target={"face": dict(face, normal=[0.267, 0.535, 0.802])})),
+        ("face normal at the lower tolerance bound", dict(resize, target={"face": dict(face, normal=[0, 0, 0.999])})),
+        ("unrounded rect x in the original plane with a rounded normal",
+         dict(rect, plane=dict(rect["plane"], normal=[0.267, 0.535, 0.802]), x=[-2, 1, 0])),
+        ("stand-alone region target", dict(board, target={"region": region})),
+        ("profile region target", dict(board, target={"rect": "r", "region": region})),
+        ("face region target", dict(board, target={"face": face, "region": region})),
+        ("FitSpec keeps its object contract", dict(board, target={"rect": "r"}, fit={})),
+    ]
+    for name, op in accepts:
+        problem = op_contracts.validate(op)
+        check(f"H235 accepts {name}", problem is None, f"got={problem!r}")
+
+
 check("tests/op_contracts.json is up to date", op_contracts.check_contracts() == [], op_contracts.check_contracts())
 
 contracts = op_contracts.collect_contracts()
@@ -278,6 +374,8 @@ try:
     multi_bad3 = {"id": "c_order3", "type": "circle", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "radius": "x"}
     check("H194 validate order: kind before min",
           op_contracts.validate(multi_bad3) == "circle: radius must be a number")
+
+    _check_geometry_contracts(m)
 
     # Uncontracted op type is untouched by validate
     check("H194 uncontracted op untouched",
