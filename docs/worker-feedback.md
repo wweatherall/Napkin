@@ -129,3 +129,7 @@
 ### 2026-11-29 22:44 — H235 (codex, 01a22ab6-5319-7dd0-b185-835fb4111f7d, first submit)
 - **How was working on this job in our code base?** The scenario and wire captures showed which geometry shapes the worker already receives. The scenario runner exposed a Python tuple that JSON normalized. The named checks made it straightforward to verify precise refusals and preserve existing forms.
 - **Any improvements you can think of?** For contract-tightening jobs, capture in-memory Python inputs alongside viewport wire payloads so the measurement preserves their original types.
+
+### 2026-11-29 23:01 — H236 (codex, 01a22ac4-d7cc-71f2-80d0-74187f8406c0, first submit)
+- **How was working on this job in our code base?** The isolated Git fixtures made it possible to verify a failed recorder, a deleted job branch, and a rolled-back batch through the actual merge paths. The archive also exposed where old data could only support a blank.
+- **Any improvements you can think of?** Integration fixtures that inspect a merge should resolve the merge explicitly. That keeps them valid when the merge workflow adds a bookkeeping commit.
