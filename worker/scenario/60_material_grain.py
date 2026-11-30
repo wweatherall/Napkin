@@ -12,7 +12,7 @@ def run(ctx):
     step("paint the shelf copy walnut", FIX + [PAINT], lambda st, a, b: [
         ok(st, 1), only(a, b, {"shelf", "shelf2"}),
         ("both shelves walnut", b["boards"]["shelf"]["mat"] == b["boards"]["shelf2"]["mat"] == "black-walnut",
-         (b["boards"]["shelf"]["mat"], b["boards"]["shelf2"]["mat"]))])
+         (b["boards"]["shelf"]["mat"], b["boards"]["shelf2"]["mat"]))], affects={"shelf"})
 
     # 10. turn the bottom's grain
     GRAIN = {"id": "s10", "type": "turn_grain", "targets": ["bottom"]}

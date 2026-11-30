@@ -48,3 +48,5 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H239 (2026-11-30): define how a normal-only plane carries its in-plane axes through a turn, starting with `implicit_rect`.
 - H239 (2026-11-30): define how an explicitly oriented plane carries local offsets through a reflection, starting with `offset_polygon`.
 - H241 (2026-11-30): Verify the viewport drawing command end to end on a fresh model. It passes a legacy `.napkin.json` argument from `viewport/main.gd`, and the composer also expects `status.json`. A normal live sync does not write `status.json` (H172), and `viewport/history.gd` invokes the composer on the sync reply before the deferred save can generate `views.json`. The scenario runs the composer with the required inputs after the save.
+- H240 (2026-11-30): a refused op in an old format, once saved in the journal, makes the whole file refuse to open ("saved by an older Napkin"; session.py `_check_no_legacy_ops`). Today's viewport doesn't send such ops, so the risk looks low.
+- H240 (2026-11-30): cut level-1 invariant time (a cheaper `snap` volume/bounds read) if +3.6 s matters.

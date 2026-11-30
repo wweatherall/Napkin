@@ -64,8 +64,9 @@ class PaintActions:
     def board_axes(dfn):
         tip = getattr(dfn, "Tip", None)
         bb = tip.Shape.BoundBox if tip is not None else Part.getShape(dfn).BoundBox
+        # Rounded, so edges that tie but for round-off keep X, Y, Z order, live and reopened alike.
         axes = sorted([(bb.XLength, App.Vector(1, 0, 0)), (bb.YLength, App.Vector(0, 1, 0)), (bb.ZLength, App.Vector(0, 0, 1))],
-                      key=lambda a: -a[0])
+                      key=lambda a: -round(a[0], 6))
         return [a[1] for a in axes]
 
     def op_turn_grain(self, op):

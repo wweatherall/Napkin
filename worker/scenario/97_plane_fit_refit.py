@@ -29,7 +29,8 @@ def run(ctx):
             return getattr(self.doc, name)
 
     def tracked(model, board, tip, reference):
-        calls.append(board.BodyId)
+        if not ctx.unchecked:  # not the invariant checker's own rebuilds
+            calls.append(board.BodyId)
         return original(model, board, tip, reference)
 
     def board(bid, z):
@@ -52,6 +53,7 @@ def run(ctx):
         s.sync(ops)
         ctx.check('plane refit: operations accepted', all(e['status']=='ok' for e in s.status()), s.status()[-1])
 
+    legs = ['leg'+str(i) for i in range(10)]  # fitted to the target: they follow it
     try:
         ops = board('target', 300) + board('other', 600)
         for i in range(10):
@@ -79,14 +81,14 @@ def run(ctx):
         print('PLANE REFIT TIMING: unrelated move, 10 fits, median %.3f ms (15 samples)' % statistics.median(samples), flush=True)
         counter.count = 0
         s.model.doc = counter
-        sync(ops + [move('target', [0,0,10])])
+        with ctx.affects(*legs): sync(ops + [move('target', [0,0,10])])
         s.model.doc = s.doc
         ctx.check('plane refit: ten fits share one additional recompute', counter.count==2, counter.count)
         ctx.check('plane refit: moving target updates all its fits once', sorted(calls)==['leg'+str(i) for i in range(10)], calls)
         ctx.check('plane refit: no duplicate changed boards', len(s.status()[-1]['changed'])==11, s.status()[-1])
         ctx.check('plane refit: target movement changes fitted geometry',
                   abs(s.model.world_shape(s.model.body('leg0')).Volume-40*20*310)<0.01)
-        s.sync(ops)
+        with ctx.affects(*legs): s.sync(ops)
         sync(ops + [move('leg0', [0,0,10])])
         ctx.check('plane refit: source movement updates only that fit', calls==['leg0'], calls)
         s.sync(ops)
@@ -99,13 +101,13 @@ def run(ctx):
         expression = dict(id='expression', type='property_edit', body='target', object=name,
                           property='Placement.Base.z', value=other_name+'.Length + 300 mm', mode='expression')
         expr_ops = ops + [expression]
-        sync(expr_ops)
+        with ctx.affects(*legs): sync(expr_ops)
         edit = dict(id='dimension', type='property_edit', body='other', object=other_name,
                     property='Length', value='80 mm', mode='value')
-        sync(expr_ops + [edit])
+        with ctx.affects('target', *legs): sync(expr_ops + [edit])
         ctx.check('plane refit: indirect expression change updates target fits', len(calls)==10 and
                   abs(s.model.world_shape(s.model.body('leg0')).Volume-40*20*680)<0.01, calls)
-        s.sync(ops)
+        with ctx.affects(*legs): s.sync(ops)
         # T60: when a previously plain target becomes fitted, its dependents stay tied and match a fresh build.
         chain_ops = ops + [fit('target', 'other', z=600)]
         sync(chain_ops)
@@ -120,7 +122,7 @@ def run(ctx):
         fresh = None
         s.sync(ops)
         final_ops = ops + [move('target', [0,0,10])]
-        sync(final_ops)
+        with ctx.affects(*legs): sync(final_ops)
         expected = signature(s)
         fresh = Session(os.path.join(ctx.TESTDIR, 'plane-refit-fresh.FCStd'), fresh=True)
         fresh.sync(final_ops)
@@ -134,7 +136,7 @@ def run(ctx):
         ctx.check('plane refit: reopened unrelated operation updates no fits', calls==[], calls)
         s.sync(final_ops)
         ctx.check('plane refit: reopened undo retains geometry and text', signature(s)==expected)
-        s.sync(ops)
+        with ctx.affects(*legs): s.sync(ops)
         sync(ops + [dict(id='delete-target', type='delete', targets=['target'])])
         ctx.check('plane refit: deleted target detaches dependent fits', len(calls)==10 and
                   all(s.model.body('leg'+str(i)).Tip.SSTargetId=='' for i in range(10)), calls)

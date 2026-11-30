@@ -28,7 +28,7 @@ def run(ctx):
     # ---------- the cumulative story: steps one after another, as a person would ----------
     STORY = FIX + [FRONT, THICK] + BUMP + [PAINT, GRAIN] + ASM + POSTS + HOLE_L + [HIDE, UNHIDE]
     try:
-        S.sync(STORY)
+        with ctx.affects("right"): S.sync(STORY)
         bad = [(e["id"], e.get("message")) for e in S.status() if e["status"] != "ok"]
         check("story: every action accepted", not bad, bad)
         live = snap(S)
@@ -56,7 +56,7 @@ def run(ctx):
               vis.get(names["bottom"]) == "false" and all(vis.get(names[k]) == "true" for k in ("left", "shelf", "shelf2", "post")),
               {k: vis.get(n) for k, n in names.items()})
         check("story: no invalid FreeCAD objects", not [o.Name for o in S.doc.Objects if "Invalid" in o.State])
-        how, _ = S.sync(FIX)
+        with ctx.affects("right"): how, _ = S.sync(FIX)
         check("story: undo back to the fixture after reopening", snap(S) == S0, (how, diff(S0, snap(S))))
     except Exception:
         check("story: ran without an error", False, traceback.format_exc(limit=3))

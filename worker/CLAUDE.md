@@ -123,6 +123,13 @@ ARCHITECTURE.md the module map and protocol (update it in the same commit when y
   Declare `requires = ("NN_earlier.py",)` when consuming earlier ops; missing or out-of-order prerequisites fail
   before the fixture opens. The full scenario run discovers new files automatically. In FreeCAD, pass script
   flags after `--`: `--lane K/N` to run one lane, `--dense` to select the level-1 models and their requirements,
-  and `--update-cost` on a full single run to refresh `tests/scenario_cost.json`.
+  `--deep` to also save, reopen and rebuild after each step, and `--update-cost` on a full single level-1 run to
+  refresh `tests/scenario_cost.json`. The merge gate enables deep checks for the full feature suite.
+  Every `Session.sync` a model makes (in `step()` or directly, in any session) is a step, checked by
+  `Scenario.model` in `scenario/context.py`: valid solids, positive finite volume, materials, unit grain, op status,
+  group members, and unnamed boards keeping their IDs and snapshots. Passes are summarized by model; failures name
+  the step and invariant. A sync meant to change boards its ops don't name (mirror partners, linked or row copies,
+  fit followers) says which: `step(..., affects={"right"})` or `with ctx.affects("right"): s.sync(ops)`.
+  A model that counts calls ignores the checker's own rebuilds (`ctx.unchecked`).
 - Tests import names explicitly from their owning modules after putting this folder on `sys.path`;
   `import test_load` configures the FreeCAD test runtime without re-exporting worker names.

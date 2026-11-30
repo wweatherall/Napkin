@@ -19,6 +19,34 @@ from common import (
 
 CONTRACTS = [
     {
+        "type": "fit",
+        "fields": {
+            "body": {"kind": "nonempty string"},
+            "target_body": {"kind": "nonempty string"},
+            "axis": {"kind": "integer", "choices": [0, 1, 2]},
+            "face": {"kind": "FacePlane"},
+            "fit_mode": {"kind": "integer", "choices": [0, 1, 2]},
+            "reverse": {"required": False, "kind": "bool", "default": False},
+        },
+        "refers_to": ["body", "target_body"],
+        "creates": ["id"],
+        "tool": "viewport/property_panel.gd",
+    },
+    {
+        "type": "property_edit",
+        "fields": {
+            "body": {"kind": "nonempty string"},
+            "object": {"kind": "nonempty string"},
+            "property": {"kind": "nonempty string"},
+            "value": {"kind": "any"},
+            "mode": {"kind": "string", "choices": ["value", "expression"]},
+            "expected": {"required": False, "kind": "PropertySnapshot", "nullable": True},
+        },
+        "refers_to": ["body"],
+        "creates": ["id"],
+        "tool": "viewport/property_panel.gd",
+    },
+    {
         "type": "unfit",
         "fields": {
             "body": {"required": True, "kind": "string"},

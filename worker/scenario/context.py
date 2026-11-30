@@ -7,40 +7,61 @@ shelf, paint) is built once. Each step syncs fixture + its ops, checks its own a
 the fixture (FreeCAD undo, A23) and checks the model is exactly the fixture again, so one failing step can't spoil
 the next. A cumulative story at the end chains several steps and must equal a fresh build and survive a reopen.
 Exceptions are caught per step (freecadcmd reruns a script that raises)."""
+from collections import deque
+from contextlib import contextmanager
+from copy import copy
+from difflib import SequenceMatcher
 import json
+import math
 import os
 from pathlib import Path
 import sys
 import tempfile
 import time
 import traceback
+from typing import NamedTuple
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
-from export import material_of
-from session import Session
+import FreeCAD as App
+from export import PALETTE
+from materials import SPECIES
+from session import Session, canon
 
-def shown_in_freecad(m, obj):
+MATERIALS = SPECIES.keys() | PALETTE.keys()
+
+class BoardFacts(NamedTuple):
+    shape: object
+    volume: float
+    material: str | None
+    grain_length: float
+
+
+def shown_in_freecad(obj, dfn):
     """What FreeCAD's window would show of this board (T28, T29): the board itself, and its current solid alone
     among its steps (FreeCAD's undo doesn't take back Visibility, so the worker sets it after each sync)."""
-    dfn = m.definition(obj)
     steps = [o.Name for o in getattr(dfn, "Group", []) if o.isDerivedFrom("Part::Feature") and o.Visibility]
     tip = getattr(dfn, "Tip", None)
     return (bool(obj.Visibility), steps == ([tip.Name] if tip is not None else steps))
 
-def snap(sess):
+def snap(sess, *, facts=None):
     """Every board: volume, world box, material, grain (in its own frame); and every group's members."""
     m = sess.model
     out = {}
     for bid, obj in m.bodies().items():
         sh = m.world_shape(obj)
         bb = sh.BoundBox
-        g = m.grain_local(m.definition(obj))
-        out[bid] = {"vol": round(sh.Volume, 2),
+        dfn = m.definition(obj)
+        g = m.grain_local(dfn)
+        volume = 0.0 if sh.isNull() else sh.Volume
+        material = getattr(dfn, "SSMaterial", None)
+        if facts is not None:
+            facts[bid] = BoardFacts(sh, volume, material, g.Length)
+        out[bid] = {"vol": round(volume, 2),
                     "box": tuple(round(v, 3) for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)),
-                    "mat": material_of(m, obj), "grain": tuple(round(abs(v), 3) for v in (g.x, g.y, g.z)),
-                    "hidden": bool(getattr(obj, "SSHidden", False)), "shown": shown_in_freecad(m, obj)}
+                    "mat": material or "", "grain": tuple(round(abs(v), 3) for v in (g.x, g.y, g.z)),
+                    "hidden": bool(getattr(obj, "SSHidden", False)), "shown": shown_in_freecad(obj, dfn)}
     groups = {k: sorted(getattr(o, "BodyId", "") for o in g.Group) for k, g in m.assemblies().items()}
     return {"boards": out, "groups": groups}
 
@@ -65,10 +86,128 @@ def only(before, after, ids):
     others = {k: v for k, v in diff(before, after).items() if k not in ids}
     return ("nothing else changed", not others, others)
 
+
+def object_field(obj, name):
+    value = obj.get(name)
+    return value if isinstance(value, dict) else {}
+
+
+def named_boards(before_ops, after_ops):
+    """Read board IDs from added, removed or amended ops, including their profile references."""
+    before_keys = [canon(op) for op in before_ops]
+    after_keys = [canon(op) for op in after_ops]
+    ids = set()
+    for tag, i, j, k, end in SequenceMatcher(None, before_keys, after_keys, autojunk=False).get_opcodes():
+        if tag == "equal":
+            continue
+        for changed, ops in ((before_ops[i:j], before_ops), (after_ops[k:end], after_ops)):
+            by_id = {op.get("id"): op for op in ops}
+            for op in changed:
+                for field in ("targets", "new_ids"):
+                    values = op.get(field)
+                    if isinstance(values, (list, tuple)):
+                        ids.update(value for value in values if isinstance(value, str))
+                target = object_field(op, "target")
+                rect = target.get("rect")
+                profile = by_id.get(rect, {}) if isinstance(rect, str) else {}
+                for ref in (op, object_field(op, "cut"), object_field(target, "face"),
+                            object_field(object_field(op, "plane"), "on"),
+                            object_field(object_field(profile, "plane"), "on")):
+                    body = ref.get("body")
+                    if isinstance(body, str) and body:
+                        ids.add(body)
+    return ids
+
+
+class SolidValidity:
+    def __init__(self, deep):
+        self.deep = deep
+        self.checked = {}
+        self.breps = set()
+
+    def check(self, bid, shape):
+        try:
+            # World shapes of App::Part boards and links may wrap the solid in compounds.
+            while not shape.isNull() and shape.ShapeType == "Compound":
+                children = shape.childShapes()
+                if len(children) != 1:
+                    return False, f"compound has {len(children)} children"
+                shape = children[0]
+            if shape.isNull() or shape.ShapeType != "Solid":
+                return False, "expected one solid"
+            # Use the topology handle first, then compare exact BREP for rebuilt copies.
+            checked = self.checked.setdefault(bid, deque(maxlen=8))
+            if any(shape.isPartner(previous) for previous in checked):
+                return True, ""
+            placement = shape.Placement
+            try:
+                shape.Placement = App.Placement()
+                brep = shape.exportBrepToString()
+            finally:
+                shape.Placement = placement
+            if brep not in self.breps:
+                valid = shape.isValid()
+                if self.deep or not valid:
+                    shape.check()
+                if not valid:
+                    return False, "FreeCAD reported an invalid solid"
+                self.breps.add(brep)
+            checked.append(shape)
+            return True, ""
+        except Exception as error:
+            return False, str(error)
+
+
+def invariants(sess, ops, status, before, after, facts, allowed, validity):
+    expected = [(op.get("id"), op.get("type")) for op in ops]
+    actual = [(entry.get("id"), entry.get("type")) for entry in status]
+    yield "one status per op in order", actual == expected, (expected, actual)
+    refused = [entry for entry in status if entry.get("status") != "ok" and not (
+        entry.get("status") == "failed" and isinstance(entry.get("message"), str) and entry["message"].strip())]
+    yield "every op accepted or refused with a reason", not refused, refused
+    native_ids = [getattr(obj, "BodyId", "") for obj in sess.doc.Objects if getattr(obj, "SSRole", "") == "body"]
+    yield "board IDs are present and unique", len(native_ids) == len(facts), native_ids
+    yield only(before, after, allowed)
+    invalid_members = {group: sorted(set(members) - after["boards"].keys())
+                       for group, members in after["groups"].items() if set(members) - after["boards"].keys()}
+    yield "groups contain existing boards", not invalid_members, invalid_members
+    for bid, (shape, volume, material, grain_length) in facts.items():
+        valid, detail = validity.check(bid, shape)
+        yield f"{bid}: valid solid", valid, detail
+        yield f"{bid}: finite positive volume", math.isfinite(volume) and volume > 0, volume
+        yield f"{bid}: material", material in MATERIALS, material
+        yield f"{bid}: unit grain", math.isclose(grain_length, 1, abs_tol=1e-9), grain_length
+
+
+def reopened_snapshot(sess, directory):
+    """Save through Session while preserving the live session's path, journal and undo state."""
+    with tempfile.TemporaryDirectory(prefix="invariants-", dir=directory) as folder:
+        saving = copy(sess)
+        saving.path = os.path.join(folder, "model.FCStd")
+        saving.rev_ops = {}
+        meta, label = sess.doc.Meta, sess.doc.Label
+        try:
+            saving.save()
+        finally:
+            sess.doc.Meta, sess.doc.Label = meta, label
+        opened = Session(saving.path)
+        try:
+            return snap(opened), [e["key"] for e in opened.applied]
+        finally:
+            opened.close()
+
+
+def snapshot_difference(expected, actual):
+    detail = {"boards": diff(expected, actual)}
+    if expected["groups"] != actual["groups"]:
+        detail["groups"] = (expected["groups"], actual["groups"])
+    return detail
+
+
 class Scenario:
     """One fixture, live session, assertion totals and explicitly shared story actions."""
 
-    def __init__(self, count_fixture=True):
+    def __init__(self, count_fixture=True, deep=False):
         self.T0 = time.perf_counter()
         self.TESTDIR = os.environ.get("TESTDIR")
         if self.TESTDIR is None:
@@ -103,6 +242,12 @@ class Scenario:
 
         self.STEP_MS = []
         self.actions = {}
+        self.deep = deep
+        self.validity = SolidValidity(deep)
+        self.invariant_ms = [0.0, 0.0]
+        self.unchecked = False
+        self.affected = set()
+        self.step_name = None
 
     def check(self, name, cond, detail=""):
         if cond and not self.count_passes:
@@ -114,21 +259,125 @@ class Scenario:
         """The fixture with one of its own ops retyped (an amend, like typing a new count right after)."""
         return [dict(o, **changes) if o["id"] == op_id else o for o in self.FIX]
 
-    def step(self, name, ops, expect):
+    @contextmanager
+    def model(self, name):
+        """Check the invariants after every Session.sync a model makes, in any session, then summarise them."""
+        self.model_name = name
+        self.model_steps = 0
+        self.model_checks = [0, 0]
+        self.model_failed = [False, False]
+        sync = Session.sync
+
+        def checked(sess, ops, *args, **kwargs):
+            if self.unchecked:  # a restore, or the checker's own fresh build
+                return sync(sess, ops, *args, **kwargs)
+            t = time.perf_counter()
+            before_ops = [entry["op"] for entry in sess.applied]
+            before = snap(sess)
+            self.invariant_ms[0] += (time.perf_counter() - t) * 1000
+            result = sync(sess, ops, *args, **kwargs)
+            with self.not_checking():
+                self.check_step(sess, before_ops, ops, before)
+            return result
+
+        Session.sync = checked
+        try:
+            yield
+        finally:
+            Session.sync = sync
+        for level, prefix in enumerate(("invariants", "invariants deep")):
+            if (level and not self.deep) or not self.model_steps or self.model_failed[level]:
+                continue
+            message = ("reload and fresh build equal live at every step" if level
+                       else f"{self.model_steps} steps kept every invariant")
+            self.check(f"{prefix}: {name}: {message} ({self.model_checks[level]} checks)", True)
+
+    @contextmanager
+    def not_checking(self):
+        previous, self.unchecked = self.unchecked, True
+        try:
+            yield
+        finally:
+            self.unchecked = previous
+
+    @contextmanager
+    def affects(self, *ids):
+        """Boards the syncs in this block mean to change beyond the ones their ops name."""
+        previous, self.affected = self.affected, self.affected | set(ids)
+        try:
+            yield
+        finally:
+            self.affected = previous
+
+    def record_invariant(self, step_name, assertion, level=0):
+        name, passes, detail = assertion
+        self.model_checks[level] += 1
+        if not passes:
+            self.model_failed[level] = True
+            prefix = "invariants deep" if level else "invariants"
+            print(flush=True)  # Keep FreeCAD's carriage-return progress off the failure line.
+            self.check(f"{prefix}: {self.model_name}: {step_name}: {name}", False, detail)
+
+    def check_step(self, sess, before_ops, ops, before):
+        self.model_steps += 1
+        t = time.perf_counter()
+        last = ops[-1].get("id") if ops else "no ops"
+        step = self.step_name or f"sync {self.model_steps} (to {last})"
+        status = sess.status()
+        facts = {}
+        after = snap(sess, facts=facts)
+        allowed = named_boards(before_ops, ops) | self.affected
+        for assertion in invariants(sess, ops, status, before, after, facts, allowed, self.validity):
+            self.record_invariant(step, assertion)
+        self.invariant_ms[0] += (time.perf_counter() - t) * 1000
+        if self.deep:
+            t = time.perf_counter()
+            self.check_deep(sess, step, ops, status, after)
+            self.invariant_ms[1] += (time.perf_counter() - t) * 1000
+
+    def check_deep(self, sess, name, ops, status, live):
+        accepted = [e["key"] for e in sess.applied if e["status"] == "ok"]
+        try:
+            reopened, reopened_ops = reopened_snapshot(sess, self.TESTDIR)
+            detail = snapshot_difference(live, reopened) if live != reopened else (accepted, reopened_ops)
+            self.record_invariant(name, ("save/reload equals live", reopened == live and accepted == reopened_ops, detail), 1)
+        except Exception:
+            self.record_invariant(name, ("save/reload equals live", False, traceback.format_exc(limit=3)), 1)
+        try:
+            fresh = Session(None)
+            try:
+                fresh.sync(ops)
+                rebuilt = snap(fresh)
+                live_outcomes = [(e["id"], e["status"], e.get("message")) for e in status]
+                fresh_outcomes = [(e["id"], e["status"], e.get("message")) for e in fresh.status()]
+                detail = snapshot_difference(live, rebuilt) if live != rebuilt else (live_outcomes, fresh_outcomes)
+                self.record_invariant(name, ("fresh build equals live", rebuilt == live and fresh_outcomes == live_outcomes, detail), 1)
+            finally:
+                fresh.close()
+        except Exception:
+            self.record_invariant(name, ("fresh build equals live", False, traceback.format_exc(limit=3)), 1)
+        finally:
+            App.setActiveDocument(sess.doc.Name)
+
+    def step(self, name, ops, expect, *, affects=()):
         """Run fixture-relative ops, hand (statuses, before, after) to `expect`, which returns [(check, cond, detail)];
         then go back to the fixture and check nothing is left over."""
         t = time.perf_counter()
+        self.step_name = name
         try:
-            self.S.sync(ops)
+            with self.affects(*affects):
+                self.S.sync(ops)
             st = self.S.status()
             for sub, cond, detail in expect(st, self.S0, snap(self.S)):
                 self.check(f"{name}: {sub}", cond, detail)
         except Exception:
             self.check(f"{name}: ran without an error", False, traceback.format_exc(limit=3))
         try:
-            how, _ = self.S.sync(self.FIX)
+            with self.not_checking():
+                how, _ = self.S.sync(self.FIX)
             after = snap(self.S)
             self.check(f"{name}: back to the fixture by undo", after == self.S0 and how != "rebuilt", (how, diff(self.S0, after)))
         except Exception:
             self.check(f"{name}: back to the fixture", False, traceback.format_exc(limit=3))
+        self.step_name = None
         self.STEP_MS.append((name, round((time.perf_counter() - t) * 1000)))

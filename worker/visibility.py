@@ -36,7 +36,8 @@ class VisibilityActions:
     def add_hidden_props(self):
         """Boards from files saved before T28 get SSHidden. Call outside any transaction (on opening a file)."""
         for obj in self.bodies().values():
-            if not hasattr(obj, "SSHidden"):
+            # PropertiesList, not hasattr: an App::Link answers for its source's properties.
+            if "SSHidden" not in obj.PropertiesList:
                 add_props(obj, SSHidden=False)
 
     def show_as_hidden(self):

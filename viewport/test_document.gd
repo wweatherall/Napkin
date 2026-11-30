@@ -853,12 +853,20 @@ static func _build_op_from_contract(contract: Dictionary) -> Dictionary:
 			op[fname] = int(spec.get("min", 1))
 		elif kind == "bool":
 			op[fname] = not bool(spec.get("default", false))
-		elif kind == "string":
+		elif kind == "string" or kind == "nonempty string":
 			if fname == "body": op[fname] = "b_contract_1"
 			elif fname == "new_id": op[fname] = "a_contract_1"
 			else: op[fname] = "val_1"
 		elif kind == "[string]":
 			op[fname] = ["b_contract_1"]
+		elif kind == "CutRef":
+			op[fname] = {"body": "b_cut", "op": "op_cut"}
+		elif kind == "AssemblyCopyIds":
+			op[fname] = {"a_single": "a_new", "a_multiple": ["a_new_1", "a_new_2"]}
+		elif kind == "Target":
+			op[fname] = {"face": {"body": "b_contract_1", "normal": [0, 0, 1], "point": [0, 0, 0]}}
+			if op.type == "push_pull":
+				op[fname]["region"] = {"lines": ["line_1", "line_2"]}
 		elif kind == "[number, number]":
 			op[fname] = spec.get("default", [0, 0])
 		elif kind == "[number, number, number]":
@@ -871,6 +879,12 @@ static func _build_op_from_contract(contract: Dictionary) -> Dictionary:
 static func _read_dotted_path(d: Dictionary, dotted: String) -> Variant:
 	var cur: Variant = d
 	for part in dotted.split("."):
+		if part == "*" and cur is Dictionary:
+			var items := []
+			for value in cur.values():
+				if value is Array: items.append_array(value)
+				else: items.append(value)
+			return items
 		if cur is Dictionary and cur.has(part):
 			cur = cur[part]
 		else:

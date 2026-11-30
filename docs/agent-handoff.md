@@ -25,8 +25,6 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
-- [H240 — T190: every step of every scenario model keeps the invariants](handoff/H240-step-invariants.md) — status: open; for: either
-- [H242 — T192: a contract for every op type (move, mirror, push_pull, fit, property_edit)](handoff/H242-contracts-for-every-op.md) — status: open; for: either
 - [H243 — T193: mutate.py scores a candidate test against what a group of tests caught](handoff/H243-score-a-composite.md) — status: answered; for: either
 - [H244 — T194: one composite test for the worker link and saving](handoff/H244-composite-link-and-saving.md) — status: queued (after H243); for: either
 - [H245 — T195: the editing tests folded into dense scenario models](handoff/H245-composite-edits.md) — status: queued (after H243); for: either
@@ -38,6 +36,8 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 Full entries in [handoff-archive.md](handoff-archive.md).
 
+- H242 — T192: a contract for every op type (move, mirror, push_pull, fit, property_edit). Resolved: merged into main by the integrator, 2026-11-30.
+- H240 — T190: every step of every scenario model keeps the invariants. Resolved: merged into main by the integrator, 2026-11-30.
 - H241 — T191: a bookcase's cut list, drawing and export, checked against the model. Resolved: merged into main by the integrator, 2026-11-30.
 - H239 — T189: the same model, moved, turned and mirrored, gives the same answers. Resolved: merged into main by the integrator, 2026-11-30.
 - H238 — T188: the quick test runs the dense set, with the scenarios in lanes. Resolved: merged into main by the integrator, 2026-11-30.
@@ -46,10 +46,8 @@ Full entries in [handoff-archive.md](handoff-archive.md).
 - H235 — T185: op contracts check what's inside planes, face references and directions. Resolved: merged into main by the integrator, 2026-11-29.
 - H234 — T184: the document is the only thing that adds to the op list. Resolved: merged into main by the integrator, 2026-11-29.
 - H232 — A drawing on a board face stays attached through a move along that face. Resolved: merged into main by the integrator, 2026-11-29.
-- H233 — Push/Pull only on closed shapes, and it says why when a loop is broken. Resolved: merged into main by the integrator, 2026-11-29.
-- H231 — Move: pick up the selection on M, and show the copy and mirror keys under the button. Resolved: merged into main by the integrator, 2026-11-29.
 
-Older: docs/handoff-archive.md (238 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
+Older: docs/handoff-archive.md (240 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
 
 ## Entry template
 
