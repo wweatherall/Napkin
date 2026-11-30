@@ -25,7 +25,6 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
-- [H250 — T200: serve.py's ownership rules get named checks](handoff/H250-ownership-checks.md) — status: open; for: either
 - [H251 — T201: old-layout models go through the updater, not through open](handoff/H251-old-layouts-to-updater.md) — status: open; for: codex
 - [H252 — T202: main.gd's 22 test-mode flags become one suite name](handoff/H252-one-suite-name.md) — status: open; for: either
 
@@ -35,6 +34,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 Full entries in [handoff-archive.md](handoff-archive.md).
 
+- H250 — T200: serve.py's ownership rules get named checks. Resolved: merged into main by the integrator, 2026-11-30.
 - H249 — T199: File > Drawing works again, end to end. Resolved: merged into main by the integrator, 2026-11-30.
 - H248 — T198: a what-would-we-build-today review of the six most-changed app files. Resolved: merged into main by the integrator, 2026-11-30.
 - H247 — T197: a duplication scan of the app. Resolved: merged into main by the integrator, 2026-11-30.
@@ -44,9 +44,8 @@ Full entries in [handoff-archive.md](handoff-archive.md).
 - H243 — T193: mutate.py scores a candidate test against what a group of tests caught. Resolved: merged into main by the integrator, 2026-11-30.
 - H242 — T192: a contract for every op type (move, mirror, push_pull, fit, property_edit). Resolved: merged into main by the integrator, 2026-11-30.
 - H240 — T190: every step of every scenario model keeps the invariants. Resolved: merged into main by the integrator, 2026-11-30.
-- H241 — T191: a bookcase's cut list, drawing and export, checked against the model. Resolved: merged into main by the integrator, 2026-11-30.
 
-Older: docs/handoff-archive.md (247 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
+Older: docs/handoff-archive.md (248 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
 
 ## Entry template
 

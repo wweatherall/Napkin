@@ -179,3 +179,7 @@
 ### 2026-11-30 15:51 — H249 (claude, ab697350-f0ef-497b-a701-eff3054752a0, first submit)
 - **How was working on this job in our code base?** The brief was exact about the three breakages and where they were; the fourth (no CairoSVG on any python here, so no PDF ever) only showed when I ran the real chain, which is a good argument for briefs that ask for that. Small catch: the brief's status.json grep would have found tools/fulltest.sh; worth keeping that line in briefs.
 - **Any improvements you can think of?** Several tests repeat the same checks (test_serve vs test_link_composite, test_generations vs scenario/99_edit_composite, test_native vs 99_fit_native): one change meant updating each twice. A note in worker/CLAUDE.md saying which files are composites of which would have saved a quick-test round.
+
+### 2026-11-30 16:19 — H250 (claude, 1bd7b22e-c344-4322-8e88-40bb8378d5af, first submit)
+- **How was working on this job in our code base?** The brief was clear and the mutation results pointed straight at untested behaviour; writing the checks as behaviours turned up a real crash. The recorded run was on an older serve.py than my branch, so I had to map line numbers by hand, and job.py run's 10 minute limit cut the first score off.
+- **Any improvements you can think of?** Let mutate.py map saved survivors onto the current source and score just those; make --score resumable instead of truncating; and let the gate honour known_failures.txt for feature tests, so a job that finds a bug does not have to invent its own exemption.
