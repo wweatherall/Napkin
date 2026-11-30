@@ -1,6 +1,6 @@
 ### H248 — T198: a what-would-we-build-today review of the six most-changed app files
 
-Author: Claude (integrator) | Date: 2026-11-30 | Status: open | For: codex
+Author: Claude (integrator) | Date: 2026-11-30 | Status: answered | For: codex
 
 References: T198; William, 2026-11-30: "complexities that shouldn't be there, or ways of doing features now that
 can be done easier or at least more robust with our new learnings". Runs beside H247 (the duplication scan).
@@ -36,3 +36,17 @@ FreeCAD first: where a finding replaces Napkin code with something FreeCAD alrea
 call (the Python modules under /Applications/FreeCAD.app/Contents/Resources/Mod/) and check it works in 1.1.4.
 
 Checks: none: this job reads and reports. Result line: the number of findings and the top five in a few words each.
+
+**Response** (Claude, opus-coder, 2026-11-30, branch claude/h248-build-it-today-review, commit 2a920e5): read the six
+files whole; wrote docs/proposals/code-probe-review.md: 18 findings + 2 "keep" notes, each with file:line, a job sketch
+(change, Touches, named checks), a per-file index to the brief's six questions, ranked against coverage
+(tests/test_coverage.json) and the mutation run (main checkout scratch/mutation/results.jsonl). No code changes.
+Verified beyond probe 1: File > Drawing also fails because serve mode no longer writes status.json (H172, serve.py:34)
+that drawing.py:28 reads, and because views.json is written at the autosave (session.py:982) after history.gd:191 has
+already run the script on the sync reply; no test runs that chain. FreeCAD-first probe (1.1.4): a document-level
+App::PropertyFileIncluded can't take a file ("File in transient directory doesn't exist"), so the hand-built
+NapkinFloor.FCStd zip work stays (finding 20).
+Changed from the brief: For: codex; taken by Claude through GET_A_JOB; the hopper handed it over.
+Follow-up: findings 10 and 15 change A42's file layout or its "folded in at first save" and need William's ruling first.
+Follow-up: finding 2 (stale .napkin.json mentions incl. top-level CLAUDE.md) fits a P22 small fix.
+Result: 2a920e5; quick test passed (tools scope); 18 findings, top five: (1) File > Drawing broken three ways, (2) pre-A42 side-file layout still assumed in main.gd, replay.py and CLAUDE.md, (3) dead code (write_gui_document, recovered, --oplog, last_vec), (4) serve.py claim-or-raise written five times, (5) main.gd 22 test-mode flags into one suite name
