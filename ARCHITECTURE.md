@@ -30,7 +30,7 @@ flowchart LR
     DC --> C[worker_client.gd]
     C -->|newline JSON / localhost TCP| W[serve.py & session.py]
     W --> G[model.py + *Actions: FreeCAD features]
-    G --> F[.FCStd, journal inside]
+    G --> F[.FCStd]
     G --> E[bodies.json & meshes/*.bin]
     E --> M
     W -->|saved / save_failed| C
@@ -108,7 +108,7 @@ One-line index per module (`tools/architecture_map.py`). Per-file details, warni
 - `worker/replay.py` — Napkin worker: keeps a live FreeCAD document and edits it with native features
 - `worker/serve.py` — The connection loop: one worker serving every window (W13), and the one-off replay (main)
 - `worker/session.py` — Session: one live document bound to one .FCStd file; sync, undo, journal, saving (A23, A44)
-- `worker/update_old_files.py` — One-time updater for pre-H199/H204 saved files (.FCStd and .json) (T159, T139, A43, G09); folds pre-A42 side journals and floor copies into the model (A44) and owns `legacy_sidecars`; session.py reads its tables to refuse a file not yet updated
+- `worker/update_old_files.py` — One-time updater for pre-H199/H204 saved files (.FCStd and .json) (T159, T139, A43, G09); session.py reads its old-name tables to refuse a file not yet updated
 - `worker/visibility.py` — Hide and unhide (T28, I37): SketchUp-style hiding, kept as a board property so it is undoable and saved
 
 - `tools/architecture_map.py` — Generate and check the module map in ARCHITECTURE.md from each code file's own header line (T138)
@@ -162,7 +162,7 @@ Newline JSON over localhost TCP. `worker_process.gd` probes port 7878 (`hello`) 
 | Desired operation sequence & `redo_stack` | Godot `document.gd` | What client wants materialized; linear in-memory redo |
 | Selection, context, hidden set, relationships | Godot `selection.gd` | Click unit; hidden/deleted follow `ops` immediately |
 | Accepted geometry & relationships | Live FreeCAD document | Authoritative computed model |
-| Saved model & provenance | `.FCStd` (journal in its Meta, A44) | Durable native model, ops, revision, hash, undo floor |
+| Saved model & provenance | `.FCStd` (A44) | Durable native model, ops, revision, hash, undo floor |
 | Meshes, bounds, GLB, TechDraw views | Derived export files | Rebuildable presentation/export products |
 | Confirmed visible states (up to 40) | Godot `presenter.gd` | Fast undo/redo restoration; not durable history |
 | Last model / units / preferences | `user://settings.cfg`, `preferences.json` | App preferences |
