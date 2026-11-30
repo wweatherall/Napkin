@@ -9,6 +9,7 @@ from pathlib import Path
 import shlex
 import shutil
 import signal
+import subprocess
 import sys
 import time
 from tempfile import TemporaryDirectory
@@ -411,6 +412,21 @@ with patch.object(_mutate, "saved_results", return_value={row["id"]: row for row
 with patch.object(_mutate, "saved_results", side_effect=OSError("fixture denial")), redirect_stderr(StringIO()) as err:
     _mutate.report_metric_findings(directory, directory / "results.jsonl", {}, [])
     check("findings errors are reported without failing the mutation run", "fixture denial" in err.getvalue())
+
+with TemporaryDirectory() as lane:
+    lane = Path(lane)
+    run = lambda *a: subprocess.run(["git", *a], cwd=lane, capture_output=True, text=True, check=True)
+    run("init", "-q")
+    (lane / "drawing one.FCStd").write_text("original")
+    run("add", ".")
+    run("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "fixture")
+    check("a clean lane reports nothing", _mutate.ensure_clean(lane) == [])
+    (lane / "drawing one.FCStd").write_text("rewritten by a test")
+    (lane / "stray.txt").write_text("left behind")
+    left = _mutate.ensure_clean(lane)
+    check("a lane a test left changed is reset instead of stopping the run",
+          (lane / "drawing one.FCStd").read_text() == "original" and not (lane / "stray.txt").exists())
+    check("the reset lane names the files the test changed", sorted(left) == ["drawing one.FCStd", "stray.txt"])
 
 counts = Counter(RESULTS)
 print(f"MUTATE TESTS: {counts[True]} passed, {counts[False]} failed")
