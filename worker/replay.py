@@ -13,9 +13,9 @@ Entry point only: puts worker/ on sys.path and calls serve.main() (freecadcmd ru
   SERVE_PORT=0 SERVE_PORT_FILE=f freecadcmd replay.py   on a free port it picks itself, written to f (T47)
   OPLOG=ops.json OUTDIR=out freecadcmd replay.py  one-off: build out/model.FCStd from an op log
 
-Writes beside the model:
-  model.FCStd                the document (autosaved atomically after every change)
-  model.napkin.json      journal: the op list, statuses, revision, file hash
+Writes the model, and nothing beside it (A44):
+  model.FCStd    the document, autosaved atomically after a pause; its journal (ops, statuses, revision,
+                 undo floor) lives in its Meta, and FreeCAD's last edit as NapkinFloor.FCStd inside it
 and into the output folder:
   bodies.json  status.json (one-off replay, or SERVE_STATUS_FILE=1)  meshes/<board>-<key>.bin (one per board, rewritten only when it changes)
   model.glb at each autosave (views.json when a drawing is asked for)
