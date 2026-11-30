@@ -17,7 +17,7 @@ import FreeCAD as App
 from export import write_glb
 import materials as wood
 from scenario.context import face
-from session import Session, atomic_json
+from session import Session
 
 
 WORKER = Path(__file__).resolve().parents[1]
@@ -112,9 +112,9 @@ def check_cutlist(check, output, boards, library):
           == {SHORT[BOTTOM]}, row_ids)
 
 
-def compose_drawing(output, manifest):
+def compose_drawing(output, model_path):
     try:
-        result = subprocess.run(["python3", str(WORKER / "drawing.py"), str(output), str(manifest)],
+        result = subprocess.run(["python3", str(WORKER / "drawing.py"), str(output), str(model_path)],
                                 capture_output=True, text=True, timeout=15)
     except (OSError, subprocess.TimeoutExpired) as error:
         return False, getattr(error, "stderr", None) or str(error)
@@ -249,7 +249,7 @@ def check_bookcase(check, testdir, started):
         library = {material["key"]: material for material in wood.library()}
         session = Session(path, fresh=True)
         try:
-            sync_ms = build(session)
+            build(session)
             bad = [status for status in session.status() if status["status"] != "ok"]
             model = session.model
             check("model: every construction op is accepted and all seven boards exist",
@@ -275,20 +275,17 @@ def check_bookcase(check, testdir, started):
             print(f"timing: bookcase model {time.perf_counter() - started:.3f} s", flush=True)
 
             session.export(folder)
-            atomic_json(str(output / "status.json"), dict(ops=session.status(), oplog="bookcase", total_ms=round(sync_ms)))
-            manifest = output / "bookcase.json"
-            manifest.write_text(json.dumps({"name": "Bookcase"}))
-            session.drawing = True
+            session.write_views(folder)
             session.save(folder)
-            composed, error = compose_drawing(output, manifest)
+            composed, error = compose_drawing(output, path)
             check("drawing: composer exits successfully", composed, error)
             if composed:
                 check_cutlist(check, output, boards, library)
                 check_drawing(check, output, boards, box)
-            missing = output / "missing-manifest.json"
+            missing = output / "missing-model.FCStd"
             composed, error = compose_drawing(output, missing)
             check("drawing: subprocess failure returns its stderr",
-                  not composed and str(missing) in str(error), error)
+                  not composed and missing.name in str(error), error)
             check_views(check, output, boards, box, library)
             write_glb(model, str(output / "bookcase.glb"))
             check_glb(check, output, boards, library)

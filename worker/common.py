@@ -43,7 +43,6 @@ def material_card(key):
 V = App.Vector
 TOL = 1e-3          # mm, for face matching
 NORMAL_TOL = 0.999  # cosine
-JOURNAL_FORMAT = "napkin-journal/0.1"
 
 # FreeCAD keeps 20 undo steps per document. Only its GUI applies the MaxUndoSize preference, and there is no
 # Python call to change it, so in freecadcmd it stays 20 (checked on 1.1.3 and 1.1.4). Undoing further back

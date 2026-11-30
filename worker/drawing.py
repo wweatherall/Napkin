@@ -1,7 +1,7 @@
-"""Compose a shop drawing (A3, third-angle) from the worker's outputs.
+"""Compose a shop drawing (A3, third-angle) from the worker's outputs and the model's journal.
 
-usage: python3 drawing.py OUTDIR [oplog.json]
-reads  OUTDIR/views.json, bodies.json, status.json
+usage: python3 drawing.py OUTDIR MODEL.FCStd
+reads  OUTDIR/views.json, bodies.json; the ops, their statuses and the revision from MODEL.FCStd's journal (H249)
 writes OUTDIR/drawing.svg, drawing.pdf, drawing.png, cutlist.csv
 
 Uses a fixed A3 layout and scales (not arbitrary-page layout)."""
@@ -14,6 +14,7 @@ from collections import OrderedDict
 from textwrap import wrap
 from xml.sax.saxutils import escape
 
+from journal_file import read_journal
 from materials import library
 
 try:
@@ -21,11 +22,16 @@ try:
 except ImportError:
     cairosvg = None
 
-out = sys.argv[1]
-oplog = json.load(open(sys.argv[2])) if len(sys.argv) > 2 else {}
+if len(sys.argv) != 3:
+    sys.exit("usage: python3 drawing.py OUTDIR MODEL.FCStd")
+out, model_path = sys.argv[1], sys.argv[2]
+journal = read_journal(model_path)
+if journal is None:
+    sys.exit(f"no Napkin journal in {os.path.basename(model_path)}: save the model first")
 views = json.load(open(os.path.join(out, "views.json")))
 bodies = json.load(open(os.path.join(out, "bodies.json")))
-status = json.load(open(os.path.join(out, "status.json")))
+ops = [dict(st, id=op.get("id", "?")) for op, st in zip(journal["ops"], journal["status"])]
+model_name = os.path.splitext(os.path.basename(model_path))[0]
 
 def short_id(identity):
     """An ID as people read it: b3 for b3_<32 hex> (T67's random part is identity, never shown, H059)."""
@@ -67,7 +73,7 @@ def dim_h(x0, x1, y, text, ext_from=None):
         for x in (x0, x1):
             parts.append(f'<line x1="{x}" y1="{ext_from}" x2="{x}" y2="{y + (1.5 if y > ext_from else -1.5)}" class="ext"/>')
     parts.append(f'<line x1="{x0}" y1="{y}" x2="{x1}" y2="{y}" class="dim" marker-start="url(#a)" marker-end="url(#a)"/>')
-    parts.append(f'<text x="{(x0 + x1) / 2}" y="{y - 1.2}" class="dt" text-anchor="middle">{text}</text>')
+    parts.append(f'<text x="{(x0 + x1) / 2}" y="{y - 1.2}" class="dt" font-size="2.6" text-anchor="middle">{text}</text>')
     return "".join(parts)
 
 
@@ -78,7 +84,7 @@ def dim_v(y0, y1, x, text, ext_from=None):
             parts.append(f'<line x1="{ext_from}" y1="{y}" x2="{x + (1.5 if x > ext_from else -1.5)}" y2="{y}" class="ext"/>')
     parts.append(f'<line x1="{x}" y1="{y0}" x2="{x}" y2="{y1}" class="dim" marker-start="url(#a)" marker-end="url(#a)"/>')
     xm, ym = x - 1.2, (y0 + y1) / 2
-    parts.append(f'<text x="{xm}" y="{ym}" class="dt" text-anchor="middle" transform="rotate(-90 {xm} {ym})">{text}</text>')
+    parts.append(f'<text x="{xm}" y="{ym}" class="dt" font-size="2.6" text-anchor="middle" transform="rotate(-90 {xm} {ym})">{text}</text>')
     return "".join(parts)
 
 
@@ -121,8 +127,8 @@ if legs:
 
 labels = [("FRONT", front_c, fy1 + 25), ("TOP", top_c, ty0 - 4), ("RIGHT", right_c, ry1 + 17)]
 for name, (cx, _), y in labels:
-    g.append(f'<text x="{cx}" y="{y}" class="vl" text-anchor="middle">{name}</text>')
-g.append(f'<text x="{iso_c[0]}" y="{iso_c[1] + 42}" class="vl" text-anchor="middle">ISOMETRIC (NTS)</text>')
+    g.append(f'<text x="{cx}" y="{y}" class="vl" font-size="3.2" text-anchor="middle">{name}</text>')
+g.append(f'<text x="{iso_c[0]}" y="{iso_c[1] + 42}" class="vl" font-size="3.2" text-anchor="middle">ISOMETRIC (NTS)</text>')
 
 # cut list: group identical boards (component, size, material)
 groups = OrderedDict()
@@ -156,17 +162,17 @@ for r in rows:
             g.append(f'<text x="{tx}" y="{y}" class="td">{escape(ids)}</text>')
     y += 5
 
-# replay status box
-ops = status["ops"]
-ok = sum(1 for o in ops if o["status"] == "ok")
+# ops box: what the model's journal says each op did
+ok = sum(1 for o in ops if o.get("status") == "ok")
 sy = y + 6
-g.append(f'<text x="{tx}" y="{sy}" class="vl">REPLAY</text>')
-g.append(f'<text x="{tx}" y="{sy + 5}" class="td">{ok}/{len(ops)} ops ok, {status["total_ms"]} ms</text>')
-for i, o in enumerate([o for o in ops if o["status"] != "ok"][:3]):
-    g.append(f'<text x="{tx}" y="{sy + 10 + i * 4.5}" class="err">FAILED {short_id(o["id"])}: {o["message"][:70]}</text>')
+g.append(f'<text x="{tx}" y="{sy}" class="vl">OPS</text>')
+g.append(f'<text x="{tx}" y="{sy + 5}" class="td">{ok}/{len(ops)} ops ok, revision {journal.get("rev", "?")}</text>')
+for i, o in enumerate([o for o in ops if o.get("status") != "ok"][:3]):
+    msg = escape(str(o.get("message", ""))[:70])
+    g.append(f'<text x="{tx}" y="{sy + 10 + i * 4.5}" class="err">FAILED {short_id(o["id"])}: {msg}</text>')
 
 # title block
-title = oplog.get("name", "Untitled")
+title = escape(model_name)
 tb = f'''
 <rect x="262" y="252" width="148" height="35" class="thin"/>
 <line x1="262" y1="266" x2="410" y2="266" class="thin"/>
@@ -175,9 +181,9 @@ tb = f'''
 <text x="266" y="273" class="td">SCALE 1:10 (A3)</text>
 <text x="266" y="279" class="td">THIRD-ANGLE PROJECTION</text>
 <text x="266" y="285" class="td">UNITS: mm</text>
-<text x="340" y="273" class="td">SOURCE: {status["oplog"]}</text>
-<text x="340" y="279" class="td">GENERATED FROM OP LOG</text>
-<text x="340" y="285" class="td">FreeCAD headless replay</text>
+<text x="340" y="273" class="td">SOURCE: {escape(os.path.basename(model_path))}</text>
+<text x="340" y="279" class="td">REVISION {journal.get("rev", "?")}</text>
+<text x="340" y="285" class="td">FreeCAD TechDraw views</text>
 '''
 
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}mm" height="{H}mm" viewBox="0 0 {W} {H}">
@@ -203,9 +209,45 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}mm" height="{H}mm" v
 {tb}
 </svg>'''
 
-with open(os.path.join(out, "drawing.svg"), "w") as f:
+def write_with_qt(svg_path, pdf_path, png_path):
+    """PDF and PNG through Qt's SVG renderer: FreeCAD's own python has it, so the app needs nothing installed
+    (H249). False when Qt isn't there."""
+    try:
+        from PySide6 import QtCore, QtGui, QtSvg
+    except ImportError:
+        return False
+    app = QtGui.QGuiApplication.instance() or QtGui.QGuiApplication(["drawing", "-platform", "offscreen"])
+    renderer = QtSvg.QSvgRenderer(svg_path)
+    pdf = QtGui.QPdfWriter(pdf_path)
+    pdf.setPageSize(QtGui.QPageSize(QtCore.QSizeF(W, H), QtGui.QPageSize.Millimeter))
+    pdf.setPageMargins(QtCore.QMarginsF(0, 0, 0, 0))
+    pdf.setResolution(300)
+    painter = QtGui.QPainter(pdf)
+    renderer.render(painter)
+    painter.end()
+    image = QtGui.QImage(2400, round(2400 * H / W), QtGui.QImage.Format_RGB32)
+    image.fill(QtGui.QColor("white"))
+    painter = QtGui.QPainter(image)
+    renderer.render(painter)
+    painter.end()
+    image.save(png_path)
+    return True
+
+
+svg_path = os.path.join(out, "drawing.svg")
+pdf_path, png_path = os.path.join(out, "drawing.pdf"), os.path.join(out, "drawing.png")
+with open(svg_path, "w") as f:
     f.write(svg)
+for stale in (pdf_path, png_path):         # never leave an older drawing's PDF to be opened as this one
+    if os.path.exists(stale):
+        os.remove(stale)
 if cairosvg:
-    cairosvg.svg2pdf(bytestring=svg.encode(), write_to=os.path.join(out, "drawing.pdf"))
-    cairosvg.svg2png(bytestring=svg.encode(), write_to=os.path.join(out, "drawing.png"), output_width=2400)
-print("DRAWING: wrote drawing.svg/.pdf/.png and cutlist.csv")
+    cairosvg.svg2pdf(bytestring=svg.encode(), write_to=pdf_path)
+    cairosvg.svg2png(bytestring=svg.encode(), write_to=png_path, output_width=2400)
+    made = True
+else:
+    made = write_with_qt(svg_path, pdf_path, png_path)
+if made:
+    print("DRAWING: wrote drawing.pdf, drawing.png, drawing.svg and cutlist.csv")
+else:
+    print("DRAWING: wrote drawing.svg and cutlist.csv (no PDF: neither CairoSVG nor Qt is installed for this python)")

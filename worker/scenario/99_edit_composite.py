@@ -322,31 +322,29 @@ def _run_generations(ctx, root_dir):
         ctx.check("save after geometry/material edit rewrites model.glb", glb_calls[0] == 3)
         S.write_glb = real_write_glb
 
-        # Failed drawing export rolls back rev/Meta and keeps drawing=True, then retry succeeds
-        s.drawing = True
+        # The drawing's views no longer go through saving (H249): they're written while a save fails
         rev_before = s.rev
+        s.sync(dops + [{"id": "sm2", "type": "set_material", "targets": ["b1"], "material": "black-walnut"}])
         S.os.replace = lambda src, dst: (_ for _ in ()).throw(OSError("disk full")) if os.path.abspath(dst) == os.path.abspath(dp) else real_replace(src, dst)
         raised_draw = False
         try:
-            s.save(out_dir)
-        except OSError:
-            raised_draw = True
+            try:
+                s.save(out_dir)
+            except OSError:
+                raised_draw = True
+            s.write_views(out_dir)
         finally:
             S.os.replace = real_replace
         views_path = os.path.join(out_dir, "views.json")
-        if os.path.exists(views_path):
-            os.remove(views_path)
-        ctx.check("failed save during drawing export rolls back rev/Meta and keeps drawing=True",
-                  raised_draw and s.rev == rev_before and s.doc.Meta.get("NapkinRev") == str(rev_before) and s.drawing)
-        s.save(out_dir)
         with zipfile.ZipFile(dp) as z:
             xml_after = z.read("Document.xml").decode()
-        ctx.check("explicit drawing export writes views.json, embeds no TechDraw in model.FCStd, and resets drawing=False",
-                  os.path.exists(views_path) and "Front" in json.load(open(views_path))
-                  and "TechDraw" not in xml_after and not s.drawing and _doc_label(dp) == "m"
+        ctx.check("write_views writes views.json while saving fails, embeds no TechDraw in model.FCStd, and leaves the save pending",
+                  raised_draw and s.rev == rev_before and s.dirty
+                  and os.path.exists(views_path) and "Front" in json.load(open(views_path))
+                  and "TechDraw" not in xml_after and _doc_label(dp) == "m"
                   and _fcbak_files(draw_dir) == [] and not os.path.exists(saving_path(dp)))
-        ctx.check("retry after failed drawing export writes views.json and clears drawing=False",
-                  s.rev == rev_before + 1 and os.path.exists(views_path) and not s.drawing)
+        s.save(out_dir)
+        dops = dops + [{"id": "sm2", "type": "set_material", "targets": ["b1"], "material": "black-walnut"}]
         os.remove(views_path)
         s.sync(dops + _board(2))
         s.save(out_dir)
@@ -362,8 +360,8 @@ def _run_generations(ctx, root_dir):
         for n in _fcbak_files(draw_dir):
             os.remove(os.path.join(draw_dir, n))
         s = Session(dp)
-        ctx.check("reopening a .FCStd with a TechDraw page strips it and leaves drawing=False",
-                  not [o for o in s.doc.Objects if o.TypeId.startswith("TechDraw")] and not s.drawing)
+        ctx.check("reopening a .FCStd with a TechDraw page strips it",
+                  not [o for o in s.doc.Objects if o.TypeId.startswith("TechDraw")])
         s.sync(dops + _board(2) + _board(3))
         s.save(out_dir)
         ctx.check("autosave after reopening a TechDraw file writes no views.json and no .FCBak files",

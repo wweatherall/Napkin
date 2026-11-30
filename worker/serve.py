@@ -3,7 +3,8 @@
 Select-based multi-client loop executing geometry serially; single-window ownership by absolute path; `WATCH_S`
 (0.25 s, override `SERVE_WATCH_S`) outside-save stat watch; `save_pending` (0.25 s quiet, override
 `SERVE_IDLE_SAVE_S`, skips held or failed models); `SERVE_PORT=0` / `SERVE_PORT_FILE`; `SERVE_IDLE_EXIT`;
-`SERVE_STATUS_FILE`.
+`SERVE_STATUS_FILE=1` (status.json for the full test's suite comparison).
+A sync with `drawing` writes views.json and saves the model before its reply, so drawing.py reads both (H249).
 Entry points: handle, claim, let_go, release, save_pending, session_for."""
 import hashlib
 import json
@@ -22,16 +23,15 @@ def run_sync(session, req):
     ops = req["oplog"]["ops"] if "oplog" in req else req["ops"]
     if req.get("oplog", {}).get("units", "mm") != "mm":
         raise OpError("only mm supported")
-    if req.get("drawing"):
-        session.drawing = True
     how, ms = session.sync(ops, req.get("oplog", {}).get("reserved_ids", []))
     outdir = req.get("outdir") or os.path.dirname(session.path)
     export_ms = session.export(outdir)
-    status = session.status()
+    if req.get("drawing"):                  # drawing.py runs when the reply arrives: views.json first (H249)
+        session.write_views(outdir)
     result = {"oplog": req.get("name", "live"), "total_ms": ms, "export_ms": export_ms, "how": how,
-              "ops": status, "rev": session.rev + (1 if (session.dirty or session.drawing) else 0), "model": session.path,
+              "ops": session.status(), "rev": session.rev + (1 if session.dirty else 0), "model": session.path,
               "drawing_owners": session.model.drawing_owners()}
-    if not os.environ.get("SERVE_PORT") or os.environ.get("SERVE_STATUS_FILE") == "1":
+    if os.environ.get("SERVE_STATUS_FILE") == "1":     # tools/fulltest.sh compares it with tests/reference (H172)
         atomic_json(os.path.join(outdir, "status.json"), result)
     return result, outdir
 
@@ -312,9 +312,14 @@ def serve(port):
                     raise OpError(f"{os.path.basename(model)} is open in another window")
                 s = session_for(model)
                 res, outdir = run_sync(s, req)
+                if req.get("drawing") and s.dirty:     # drawing.py reads the ops from the file's journal (H249)
+                    to_save[s.path] = (s, outdir)
+                    failed.discard(s.path)
+                    save_pending([s.path], retry=False)
+                    res["rev"] = s.rev + (1 if s.dirty else 0)
                 resp = {"ok": True, "cmd": "sync", "result": res, "outdir": outdir,
                         "seq": seq, "wall_ms": round((time.perf_counter() - t0) * 1000, 1)}
-                if s.dirty or req.get("drawing"):
+                if s.dirty:
                     after = (s, outdir)
             else:
                 raise OpError(f"unknown cmd '{cmd}'")
