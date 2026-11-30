@@ -137,3 +137,7 @@
 ### 2026-11-30 00:39 — H237 (codex, 01a22b24-74ed-7390-bcf3-86be3cb99f81, first submit)
 - **How was working on this job in our code base?** The brief's timestamped incident made a good regression test. The historical fixture needed an explicit worker branch so the current main commit would not count as a worker beat.
 - **Any improvements you can think of?** Give wait-loop fixtures a failing sleep callback so a missing wake shows the setup error immediately.
+
+### 2026-11-30 07:05 — H239 (codex, 01a22c82-4299-7923-8085-f6515787d163, first submit)
+- **How was working on this job in our code base?** The draft gave clear named comparisons and both predicted frame findings reproduced quickly in FreeCAD. The generated contract and missing handler contracts needed a scope decision. The queued H242 brief gave the expansion a home.
+- **Any improvements you can think of?** List the contract source declarations beside the generated JSON on Touches. State which fixture steps need the next contract job and who enrolls the scenario in the dense manifest.
