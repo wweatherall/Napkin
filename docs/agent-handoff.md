@@ -27,7 +27,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
 - [H240 — T190: every step of every scenario model keeps the invariants](handoff/H240-step-invariants.md) — status: open; for: either
 - [H241 — T191: a bookcase's cut list, drawing and export, checked against the model](handoff/H241-shop-deliverables.md) — status: open; for: either
-- [H242 — T192: a contract for every op type (move, mirror, push_pull, fit, property_edit)](handoff/H242-contracts-for-every-op.md) — status: queued (after H239); for: either
+- [H242 — T192: a contract for every op type (move, mirror, push_pull, fit, property_edit)](handoff/H242-contracts-for-every-op.md) — status: open; for: either
 
 <!-- end of open list -->
 

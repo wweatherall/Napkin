@@ -1,6 +1,6 @@
 ### H242 — T192: a contract for every op type (move, mirror, push_pull, fit, property_edit)
 
-Author: Claude (integrator) | Date: 2026-11-30 | Status: queued (after H239) | For: either
+Author: Claude (integrator) | Date: 2026-11-30 | Status: open | For: either
 
 References: T192 (draft: docs/proposals/T192-contracts-for-every-op.md, read it first), T185, T189 (H239), I76,
 T84. William, 2026-11-30: "Should that be part of our contracts as well?"
