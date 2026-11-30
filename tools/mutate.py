@@ -633,9 +633,14 @@ def git(root, *args):
 
 
 def ensure_clean(tree):
+    """Reset a lane a mutant's tests left changed (a test writing a checked-in file); return what was changed."""
     status = git(tree, "status", "--porcelain", "--untracked-files=all")
     if status:
-        raise RuntimeError(f"mutation lane left changes in {tree}:\n{status}")
+        git(tree, "checkout", "--", ".")
+        git(tree, "clean", "-fdq")
+        if git(tree, "status", "--porcelain", "--untracked-files=all"):
+            raise RuntimeError(f"mutation lane left changes in {tree} that a reset didn't clear:\n{status}")
+    return [line[3:].strip('"') for line in status.splitlines()]
 
 
 @contextmanager
@@ -667,6 +672,7 @@ def run_mutant(tree, mutant, module, covering_tests, inventory, budget, *,
     results = list(saved["tests"]) if saved else []
     elapsed = saved["seconds"] if saved else 0
     parse_seconds = saved.get("parse_seconds") if saved else None
+    left = []
     if covering_tests or gd:
         started = time.monotonic()
         path = tree / mutant.file
@@ -693,12 +699,14 @@ def run_mutant(tree, mutant, module, covering_tests, inventory, budget, *,
             path.write_bytes(module.source)
             if not gd:
                 clear_bytecode(path)
-            ensure_clean(tree)
+            left = ensure_clean(tree)
         elapsed = round(elapsed + time.monotonic() - started, 3)
     row = {"id": mutant.id, "function": mutant.function, "operator": mutant.operator,
            "digest": module.digest, "status": mutation_status(results), "tests": results, "seconds": elapsed}
     if parse_seconds is not None:
         row["parse_seconds"] = parse_seconds
+    if left:
+        row["left_changes"] = left      # the lane was reset; a test under this mutant wrote these files
     return row
 
 
