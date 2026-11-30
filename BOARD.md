@@ -82,6 +82,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H255 | Codex | **Ready** | T205: undo past 20 steps rebuilds from the newest autosave | [H255](docs/handoff/H255-rebuild-from-autosave.md) |  |
 | H256 | either | **Ready** | T206: facts both sides need live in one file both read | [H256](docs/handoff/H256-shared-facts.md) |  |
 | H257 | Codex | **Ready** | T207: the sync reply carries the boards | [H257](docs/handoff/H257-boards-in-the-reply.md) |  |
+| H258 | Codex | **Ready** | T209: an architecture review by a second family | [H258](docs/handoff/H258-architecture-review.md) |  |
 
 <!-- end of job table -->
 
