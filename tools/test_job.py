@@ -2699,7 +2699,7 @@ with tempfile.TemporaryDirectory() as sdir:
               and job.read_state(job.state_path(sroot)).get("overrides", {}).get("H3") == {"agent": "claude", "model": "opus"},
               out_s)
 
-# P-new-1: on William's word, send a job out now (past the one-at-a-time pace) and save a settings edit
+# P88: on William's word, send a job out now (past the one-at-a-time pace) and save a settings edit
 with tempfile.TemporaryDirectory() as ndir:
     nroot = os.path.join(ndir, "repo")
     subprocess.run(["git", "init", "-q", "-b", "main", nroot], check=True)
