@@ -122,3 +122,7 @@
 ### 2026-11-29 11:33 — H232 (codex, 01a22852-8a24-7560-afd4-a0eda98bb637, first submit)
 - **How was working on this job in our code base?** The explicit edge and Push/Pull checks made the requested behavior testable. Reopen exposed that the journal by itself could not reconstruct the native ownership after later board edits.
 - **Any improvements you can think of?** For behavior that must survive reopen, name the saved native value and how the viewport receives it in the brief.
+
+### 2026-11-29 22:44 — H235 (codex, 01a22ab6-5319-7dd0-b185-835fb4111f7d, first submit)
+- **How was working on this job in our code base?** The scenario and wire captures showed which geometry shapes the worker already receives. The scenario runner exposed a Python tuple that JSON normalized. The named checks made it straightforward to verify precise refusals and preserve existing forms.
+- **Any improvements you can think of?** For contract-tightening jobs, capture in-memory Python inputs alongside viewport wire payloads so the measurement preserves their original types.
