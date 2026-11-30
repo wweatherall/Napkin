@@ -32,10 +32,10 @@ def run(ctx):
         check("delete row original: first surviving member promoted", arr.SSSource == "row2"
               and not a.model.body("row2").SSArray and bool(a.model.body("row3").SSArray), arr.SSSource)
         moved = removed + [{"id": "after_delete", "type": "move", "targets": ["row3"], "vector": [10, 0, 0]}]
-        a.sync(moved)
+        with ctx.affects("row2"): a.sync(moved)
         check("promoted row: moving survivor moves the row once", all(snap(a)["boards"][k]["box"][0] == after["boards"][k]["box"][0] + 10
               for k in ("row2", "row3")), a.status()[-1])
-        a.sync(removed)
+        with ctx.affects("row2"): a.sync(removed)
         a.export(os.path.join(TESTDIR, "selection-out"))
         entries = json.load(open(os.path.join(TESTDIR, "selection-out", "bodies.json")))
         check("promoted row: exported identity follows the new original", all(e["row"] == "row2" for e in entries if e["id"] in ("row2", "row3")), entries)
@@ -44,11 +44,11 @@ def run(ctx):
         plane = next(o for o in dfn.Group if o.TypeId == "Part::Plane")
         edited = removed + [{"id": "edit_survivor", "type": "property_edit", "body": "row2", "object": plane.Name,
                             "property": "Length", "value": "450mm", "mode": "value"}]
-        a.sync(edited)
+        with ctx.affects("shelf2", "row3"): a.sync(edited)
         check("promoted original: native dimensions still edit linked survivors", a.status()[-1]["status"] == "ok"
               and snap(a)["boards"]["row2"]["vol"] == snap(a)["boards"]["row3"]["vol"]
               and snap(a)["boards"]["row2"]["vol"] != after["boards"]["row2"]["vol"], a.status()[-1])
-        a.sync(removed)
+        with ctx.affects("shelf2", "row3"): a.sync(removed)
         a.save(); a.close(); a = Session(path)
         check("delete: saved/reopened model preserves survivors and promoted source", snap(a) == after
               and next(o for o in a.doc.Objects if getattr(o, "SSRole", "") == "array").SSSource == "row2")

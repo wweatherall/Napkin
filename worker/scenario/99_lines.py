@@ -34,7 +34,8 @@ def run(ctx):
             ("triangle alone changes volume", abs(b["boards"]["bottom"]["vol"] - a["boards"]["bottom"]["vol"] - 3000 * d) < 0.02, "")])
     vertical = lines([[18, 160, 200], [18, 200, 200], [18, 160, 240], [18, 160, 200]], "left", (1, 0, 0))
     ctx.step("closed lines on vertical mirrored face", ctx.FIX + vertical + [push(-5)], lambda st, a, b: [ok(st, 4),
-        ("source and mirror both lose triangular pocket", all(abs(a["boards"][k]["vol"] - b["boards"][k]["vol"] - 4000) < 0.02 for k in ("left", "right")), "")])
+        ("source and mirror both lose triangular pocket", all(abs(a["boards"][k]["vol"] - b["boards"][k]["vol"] - 4000) < 0.02 for k in ("left", "right")), "")],
+        affects={"right"})
     for end in ([800, 0, 0], [800, 0, 1]):
         ctx.step("invalid line endpoint rejected atomically %s" % end, ctx.FIX + [dict(id="badline", type="line", plane={"origin": [800, 0, 0], "normal": [0, 0, 1]}, end=end)], lambda st, a, b: [
             ("rejected", st[-1]["status"] == "failed", st[-1]), ("solids unchanged", a == b, ""),

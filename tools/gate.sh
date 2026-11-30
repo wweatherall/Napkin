@@ -111,7 +111,7 @@ GATE_HEAD=$(git rev-parse HEAD 2>/dev/null)
 GATE_CLEAN=0
 [ -z "$(git status --porcelain 2>/dev/null)" ] && GATE_CLEAN=1
 # Run the complete feature suite here so fulltest can reuse it after a clean quick run.
-run_stage "gate: quick test" run_logged "$OUT/quick.log" tools/quicktest.sh --full-features
+NAPKIN_SCENARIO_DEEP=1 run_stage "gate: quick test" run_logged "$OUT/quick.log" tools/quicktest.sh --full-features
 QRC=$?
 if [ "$QRC" -eq 0 ] && [ -n "$GATE_HEAD" ]; then
   python3 tools/job.py record-test --commit "$GATE_HEAD" --clean "$GATE_CLEAN" --scope "$TEST_SCOPE" >/dev/null 2>&1 || true

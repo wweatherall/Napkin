@@ -14,7 +14,8 @@ def run(ctx):
         ok(st, 2), only(a, b, {"shelf", "shelf2"}),
         ("shelf grew by the block", abs(b["boards"]["shelf"]["vol"] - a["boards"]["shelf"]["vol"] - 50 * 50 * 30) < 0.1,
          b["boards"]["shelf"]["vol"]),
-        ("its linked copy grew the same", b["boards"]["shelf2"]["vol"] == b["boards"]["shelf"]["vol"], b["boards"]["shelf2"])])
+        ("its linked copy grew the same", b["boards"]["shelf2"]["vol"] == b["boards"]["shelf"]["vol"], b["boards"]["shelf2"])],
+         affects={"shelf2"})
 
     # 4. make the copy unique first: the original stays as it was
     UNIQUE = {"id": "s4u", "type": "make_unique", "targets": ["shelf2"]}

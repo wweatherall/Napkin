@@ -51,4 +51,5 @@ def run(ctx):
         ok(st, 2),
         ("shared original moves once", b["boards"]["left"]["box"][0] == a["boards"]["left"]["box"][0] - 35
             and b["boards"]["right"]["box"][0] == a["boards"]["right"]["box"][0] + 35
-            and b["boards"]["right2"]["box"][0] == 800 - a["boards"]["left"]["box"][3] + 35, diff(a, b))])
+            and b["boards"]["right2"]["box"][0] == 800 - a["boards"]["left"]["box"][3] + 35, diff(a, b))],
+         affects={"left"})

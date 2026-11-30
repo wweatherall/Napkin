@@ -38,10 +38,12 @@ def run(ctx):
     # A mirrored board exercises world-to-definition placement conversion on a vertical face.
     side = [circle('side', [18, 200, 300], 8, normal=(1, 0, 0), on='left'), push('side_push', 'side', -18, through=True)]
     ctx.step('round hole on vertical mirrored stock', ctx.FIX + side, lambda st, a, b: [ok(st, 2),
-        ('left and mirror both lose a circular bore', all(abs(a['boards'][bid]['vol'] - b['boards'][bid]['vol'] - math.pi * 64 * 18) < 0.02 for bid in ('left', 'right')), b['boards']['left']['vol'])])
+        ('left and mirror both lose a circular bore', all(abs(a['boards'][bid]['vol'] - b['boards'][bid]['vol'] - math.pi * 64 * 18) < 0.02 for bid in ('left', 'right')), b['boards']['left']['vol'])],
+        affects={'right'})
     linked = [circle('linked_circle', [100, 100, 558], 8, on='shelf2'), push('linked_circle_push', 'linked_circle', 20)]
     ctx.step('round boss on translated linked shelf', ctx.FIX + linked, lambda st, a, b: [ok(st, 2), only(a, b, {'shelf', 'shelf2'}),
-        ('definition and copy both gain the exact boss', all(abs(b['boards'][bid]['vol'] - a['boards'][bid]['vol'] - math.pi * 64 * 20) < 0.02 for bid in ('shelf', 'shelf2')), '')])
+        ('definition and copy both gain the exact boss', all(abs(b['boards'][bid]['vol'] - a['boards'][bid]['vol'] - math.pi * 64 * 20) < 0.02 for bid in ('shelf', 'shelf2')), '')],
+        affects={'shelf'})
     tilted = [circle('tilted_circle', [800, 0, 0], 8, normal=(1, 1, 1)), push('tilted_push', 'tilted_circle', 50, body='tilted')]
     ctx.step('circle on arbitrary plane', ctx.FIX + tilted, lambda st, a, b: [ok(st, 2), only(a, b, {'tilted'}),
         ('exact tilted cylinder volume', abs(b['boards'].get('tilted', {}).get('vol', 0) - math.pi * 64 * 50) < 0.02, b['boards'].get('tilted'))])

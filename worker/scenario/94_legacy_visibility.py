@@ -23,6 +23,8 @@ def run(ctx):
         old.sync(FIX + [HIDE])
         check("old file: hiding works after reopening", old.status()[-1]["status"] == "ok" and old.model.body("bottom").SSHidden
               and not old.model.body("bottom").Visibility, old.status()[-1])
+        check("old file: hiding a board leaves its unnamed linked copy shown",
+              not old.model.body("shelf2").SSHidden and old.model.body("shelf2").Visibility)
         old.close()
     except Exception:
         check("old file: ran without an error", False, traceback.format_exc(limit=3))

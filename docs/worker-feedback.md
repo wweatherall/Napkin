@@ -147,3 +147,7 @@
 ### 2026-11-30 07:01 — H241 (codex, 01a22c83-8621-78c3-aa84-7488245461ab, first submit)
 - **How was working on this job in our code base?** The request gave a clear oracle. Comparing the finished files with the live FreeCAD solids caught two small display defects immediately.
 - **Any improvements you can think of?** List the composer test with its actual filename, and document which live-worker event guarantees that views.json is ready for drawing composition.
+
+### 2026-11-30 08:11 — H240 (claude, 450db7df-6d9b-4f45-a8a7-fe04a3c104dd, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** The inherited work and the integrator's note made a clean start; Codex's unanswered scope question was only visible in the BOARD row, so returned jobs could carry open questions in their notes.
+- **Any improvements you can think of?** RUN_ONE_TEST.sh could print its log path; finding it needed sourcing gate.sh, which also redirects TMPDIR.

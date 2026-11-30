@@ -36,7 +36,7 @@ def run(ctx):
             change = dict(id='ar-spacing', type='property_edit', body='bottom1', object=master.Name,
                           property='Span.y' if divide else 'Step.y', value='900 mm' if divide else '700 mm', mode='value')
             edited = ops + [change]
-            s.sync(edited)
+            with ctx.affects(*(bid for _, copies in pairs for bid in copies)): s.sync(edited)
             check(label + ': editing native spacing moves both boards together', s.status()[-1]['status'] == 'ok' and all(
                 snap(s)['boards'][bid]['box'][1] == baseline['boards'][source]['box'][1] + (300 if divide else 700) * (i + 1)
                 for source, copies in pairs for i, bid in enumerate(copies)), s.status()[-1])
@@ -53,12 +53,12 @@ def run(ctx):
             plane = next(o for o in s.model.definition(s.model.body('shelf2a')).Group if o.TypeId == 'Part::Plane')
             shape_edit = detached + [dict(id='ar-shape', type='property_edit', body='shelf2a', object=plane.Name,
                                           property='Length', value='500 mm', mode='value')]
-            s.sync(shape_edit)
+            with ctx.affects("shelf", "shelf1", "shelf2", "shelf3"): s.sync(shape_edit)
             shape = snap(s)
             check(label + ': editing a detached member updates every linked shape', s.status()[-1]['status'] == 'ok'
                   and all(shape['boards'][bid]['vol'] == shape['boards']['shelf']['vol'] for bid in pairs[1][1])
                   and shape['boards']['shelf']['vol'] != baseline['boards']['shelf']['vol'], s.status()[-1])
-            s.sync(edited)
+            with ctx.affects("shelf", "shelf1", "shelf2", "shelf3"): s.sync(edited)
             moved = edited + [dict(id='ar-move-row', type='move', selection=True,
                                   targets=['bottom', 'shelf'] + row['new_ids'], vector=[10, 0, 0])]
             before_move = snap(s)
@@ -94,7 +94,7 @@ def run(ctx):
         master = s.doc.getObject(s.model.body('ml1').SSArray)
         spacing = mirror_row + [dict(id='mir-spacing', type='property_edit', body='ml1', object=master.Name,
                                     property='Step.y', value='900 mm', mode='value')]
-        s.sync(spacing)
+        with ctx.affects("ml2", "ml3", "mr1", "mr2", "mr3"): s.sync(spacing)
         mirror_spaced = snap(s)
         check('assembly row with mirrored members: spacing edits move both sides', all(
             mirror_spaced['boards'][b]['box'][1] == mirror_state['boards'][b]['box'][1] + 100 * i
@@ -123,7 +123,7 @@ def run(ctx):
               and reshaped_state['boards']['left']['vol'] != mirror_state['boards']['left']['vol']
               and all(reshaped_state['boards'][b]['vol'] == reshaped_state['boards']['left']['vol']
                       for b in ['right', 'ml1', 'ml2', 'ml3', 'mr1', 'mr2', 'mr3']), s.status()[-1])
-        s.sync(spacing)
+        with ctx.affects("right", "ml1", "ml3", "mr1", "mr3"): s.sync(spacing)
         fresh = Session(None); fresh.sync(spacing)
         check('assembly row with mirrored members: fresh build matches', snap(fresh) == expected)
         fresh.close(); fresh = None

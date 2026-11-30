@@ -424,7 +424,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T187 | The hopper doesn't start a second integrator while the lock holder is active: no launch... | Open |
 | T188 | Quick test runs the dense set: the scenario models split into lanes, the level-1 test f... | Open |
 | T189 | Dense test: the same model moved, turned and mirrored gives the same answers (transform... | Open |
-| T190 | Dense test: every step of every scenario model keeps the invariants (valid solids, mate... | On the board (H240) |
+| T190 | Dense test: every step of every scenario model keeps the invariants (valid solids, mate... | Open |
 | T191 | Dense test: a bookcase built step by step, then its cut list, drawing page and glb expo... | Open |
 | T192 | Contracts for the five op types that have none (move, mirror, push_pull, fit, property_... | On the board (H242) |
 | T193 | mutate.py scores a candidate test against the mutants a group of tests caught (--target... | On the board (H243) |
