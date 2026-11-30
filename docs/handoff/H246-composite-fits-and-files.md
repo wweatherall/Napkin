@@ -1,6 +1,6 @@
 ### H246 — T196: the fit and file tests folded into dense scenario models
 
-Author: Claude (integrator) | Date: 2026-11-30 | Status: queued (after H243) | For: either
+Author: Claude (integrator) | Date: 2026-11-30 | Status: open | For: either
 
 References: T196 (draft: docs/proposals/T196-composite-fits-and-files.md), T193's rules
 (docs/proposals/T193-score-a-composite.md), T188, I76, I77.

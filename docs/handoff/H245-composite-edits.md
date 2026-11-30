@@ -1,6 +1,6 @@
 ### H245 — T195: the editing tests folded into dense scenario models
 
-Author: Claude (integrator) | Date: 2026-11-30 | Status: queued (after H243) | For: either
+Author: Claude (integrator) | Date: 2026-11-30 | Status: open | For: either
 
 References: T195 (draft: docs/proposals/T195-composite-edits.md), T193's rules
 (docs/proposals/T193-score-a-composite.md), T188 (the dense set and lanes).

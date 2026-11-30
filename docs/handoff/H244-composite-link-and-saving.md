@@ -1,6 +1,6 @@
 ### H244 — T194: one composite test for the worker link and saving
 
-Author: Claude (integrator) | Date: 2026-11-30 | Status: queued (after H243) | For: either
+Author: Claude (integrator) | Date: 2026-11-30 | Status: open | For: either
 
 References: T194 (draft: docs/proposals/T194-composite-link-and-saving.md), T193's rules
 (docs/proposals/T193-score-a-composite.md, "Rules for the composite jobs"), W13, H172.
