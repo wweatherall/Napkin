@@ -430,7 +430,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T192 | Contracts for the five op types that have none (move, mirror, push_pull, fit, property_... | Open |
 | T193 | mutate.py scores a candidate test against the mutants a group of tests caught (--target... | Open |
 | T194 | Composite test for the worker link and saving group (serve, model_units, outside_save, ... | Open |
-| T195 | Composite test for the editing group (combos, arrays, branch_ids, generations, cut_ties... | On the board (H245) |
+| T195 | Composite test for the editing group (combos, arrays, branch_ids, generations, cut_ties... | Open |
 | T196 | Composite test for the fits and files group (plane_fit, native, floor_copy, drawing_mov... | On the board (H246) |
 | T197 | A duplication scan of the app: a script lists near-identical code across worker/ and vi... | On the board (H247) |
 | T198 | A what-would-we-build-today review of the six most-changed app files: ranked findings, ... | On the board (H248) |
