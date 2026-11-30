@@ -79,6 +79,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 |---|---|---|---|---|---|
 | H245 | either | **Stale** (gemini, no beat since 10:24) | T195: the editing tests folded into dense scenario models | [H245](docs/handoff/H245-composite-edits.md) |  |
 | H246 | either | **Ready** | T196: the fit and file tests folded into dense scenario models | [H246](docs/handoff/H246-composite-fits-and-files.md) |  |
+| H247 | either | **Ready** | T197: a duplication scan of the app | [H247](docs/handoff/H247-duplication-scan.md) |  |
+| H248 | Codex | **Ready** | T198: a what-would-we-build-today review of the six most-changed app files | [H248](docs/handoff/H248-build-it-today-review.md) |  |
 
 <!-- end of job table -->
 
