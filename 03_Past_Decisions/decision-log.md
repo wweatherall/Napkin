@@ -436,6 +436,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T199 | File > Drawing works again, end to end: drawing.py reads the model's journal, views.jso... | Open |
 | T200 | serve.py's ownership rules get named checks: one per rule the mutation run shows untest... | Open |
 | T201 | Old-layout models go through the updater: a .napkin.json beside a model is refused at o... | Open |
+| T202 | main.gd: the 22 test-mode flags become one suite name, set in one argument loop; tests.... | Open |
 
 ## Tunables
 
