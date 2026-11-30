@@ -620,6 +620,14 @@ def _run_arrays(ctx, root_dir):
 def _run_combos(ctx, root_dir):
     cmb_dir = os.path.join(root_dir, "cmb")
     os.makedirs(cmb_dir, exist_ok=True)
+    s = Session(None)
+    try:
+        s.sync(_board(1))
+        new_dir = os.path.join(cmb_dir, "not-yet", "out")
+        s.export(new_dir)
+        ctx.check("export creates its output folder", os.path.exists(os.path.join(new_dir, "bodies.json")))
+    finally:
+        s.close()
     base = [_g_rect("r1", [0, 0, 0], [100, 100]),
             {"id": "p1", "type": "new_board", "target": {"rect": "r1"}, "distance": 18, "body": "b1"}]
     array_ops = base + [{"id": "array", "type": "move", "targets": ["b1"], "vector": [150, 0, 0],
