@@ -45,8 +45,8 @@ integrator_quiet_minutes = 20
 # Who takes each kind of job, first choice first. The hopper skips anyone at their quota floor; if everyone in a
 # list is at their floor, the job waits. Each item is "agent" (it uses the model in [models]) or "agent:model".
 # Agents: "gemini", "codex", "claude". The names on the left are a job's For: line.
-either = ["gemini", "claude:sonnet"]    # simpler jobs. Codex out of credits 2026-11-30: put "codex" back second when it has them
-codex = ["claude:opus"]                 # the complex jobs the integrator writes For: Codex (Codex out of credits 2026-11-30: put "codex" back first)
+either = ["gemini", "codex", "claude:sonnet"]    # simpler jobs
+codex = ["codex", "claude:opus"]                 # the complex jobs the integrator writes For: Codex
 gemini = ["gemini"]
 claude = ["claude"]
 
