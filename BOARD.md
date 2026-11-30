@@ -77,9 +77,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H246 | either | **Stale** (claude, no beat since 14:22) | T196: the fit and file tests folded into dense scenario models | [H246](docs/handoff/H246-composite-fits-and-files.md) |  |
-| H247 | either | **Ready** | T197: a duplication scan of the app | [H247](docs/handoff/H247-duplication-scan.md) |  |
-| H248 | Codex | **Ready** | T198: a what-would-we-build-today review of the six most-changed app files | [H248](docs/handoff/H248-build-it-today-review.md) |  |
+| H247 | either | **Done**: for review (claude) | T197: a duplication scan of the app | [H247](docs/handoff/H247-duplication-scan.md) |  |
+| H248 | Codex | **Done**: for review (claude) | T198: a what-would-we-build-today review of the six most-changed app files | [H248](docs/handoff/H248-build-it-today-review.md) |  |
 
 <!-- end of job table -->
 

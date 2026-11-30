@@ -25,7 +25,6 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
-- [H246 — T196: the fit and file tests folded into dense scenario models](handoff/H246-composite-fits-and-files.md) — status: open; for: either
 - [H247 — T197: a duplication scan of the app](handoff/H247-duplication-scan.md) — status: open; for: either
 - [H248 — T198: a what-would-we-build-today review of the six most-changed app files](handoff/H248-build-it-today-review.md) — status: open; for: codex
 
@@ -35,6 +34,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 Full entries in [handoff-archive.md](handoff-archive.md).
 
+- H246 — T196: the fit and file tests folded into dense scenario models. Resolved: merged into main by the integrator, 2026-11-30.
 - H245 — T195: the editing tests folded into dense scenario models. Resolved: merged into main by the integrator, 2026-11-30.
 - H244 — T194: one composite test for the worker link and saving. Resolved: merged into main by the integrator, 2026-11-30.
 - H243 — T193: mutate.py scores a candidate test against what a group of tests caught. Resolved: merged into main by the integrator, 2026-11-30.
@@ -44,9 +44,8 @@ Full entries in [handoff-archive.md](handoff-archive.md).
 - H239 — T189: the same model, moved, turned and mirrored, gives the same answers. Resolved: merged into main by the integrator, 2026-11-30.
 - H238 — T188: the quick test runs the dense set, with the scenarios in lanes. Resolved: merged into main by the integrator, 2026-11-30.
 - H237 — T187: the hopper doesn't start a second integrator while one is working. Resolved: merged into main by the integrator, 2026-11-30.
-- H236 — T186: every merged job records how hard it was; findings and reviews become to-dos. Resolved: merged into main by the integrator, 2026-11-29.
 
-Older: docs/handoff-archive.md (243 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
+Older: docs/handoff-archive.md (244 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
 
 ## Entry template
 
