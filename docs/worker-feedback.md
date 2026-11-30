@@ -190,3 +190,7 @@
 ### 2026-11-30 17:30 — H254 (claude, 2cfc2550-6db2-4d7f-8085-b3c42e97cc90, first submit)
 - **How was working on this job in our code base?** Clear brief; the reading path was exactly enough. The one gap: no saved --heavytest model, so the 200-board size had to be built.
 - **Any improvements you can think of?** A committed builder for N-board test models (the fixture unit repeated) would make size-dependent probes and perf checks repeatable without each worker writing one.
+
+### 2026-11-30 17:54 — H253 (codex, 01a22ed9-c428-7dc0-a96f-14ae94b19a8f, first submit)
+- **How was working on this job in our code base?** The reading path and fixture exception made the scope clear. The tracked floor snapshot does have a standalone legacy list.
+- **Any improvements you can think of?** The paired save of one live FreeCAD document isolates the format change from variation between independent saves.
