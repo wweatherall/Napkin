@@ -52,7 +52,7 @@ func current_name() -> String:
 
 func apply(targets: Array) -> void:
 	if targets.is_empty() or not wood_library.has(paint_material): return
-	_document.append({"id": _document.next_id("sm"), "type": "set_material",
+	_document.append({"type": "set_material",
 		"targets": targets, "material": paint_material})
 	_document.sync()
 	status.emit("%s: %s" % [", ".join(targets.map(func(b): return Document.board_name(b))), current_name()])
@@ -102,6 +102,6 @@ func set_paint_material(k: String) -> void:
 func turn_grain(bid: String) -> void:
 	if bid == "" or _body_material.get(bid, "") == "":
 		status.emit("Point at a painted board to turn its grain"); return
-	_document.append({"id": _document.next_id("tg"), "type": "turn_grain", "targets": [bid]})
+	_document.append({"type": "turn_grain", "targets": [bid]})
 	_document.sync()
 	status.emit("%s: grain turned 90°" % Document.board_name(bid))

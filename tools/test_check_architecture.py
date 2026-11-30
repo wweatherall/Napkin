@@ -8,6 +8,7 @@ import unittest
 from check_architecture import check
 
 SCRIPT = Path(__file__).with_name('check_architecture.py').resolve()
+HOOK = SCRIPT.parents[1] / '02_Habits/WHEN_WATCHED_CODE_IS_COMMITTED_CHECK_THE_MAP.py'
 
 class GuardTests(unittest.TestCase):
     def test_new_module_requires_map(self):
@@ -46,6 +47,61 @@ class GuardTests(unittest.TestCase):
             self.assertEqual(run('--staged'), 1)
             (root/'ARCHITECTURE.md').unlink(); git('add','ARCHITECTURE.md')
             self.assertEqual(run('--staged'), 1)
+
+
+    def test_op_list_writes_refuse_staged_commits_and_ranges_but_allow_tests(self):
+        with tempfile.TemporaryDirectory() as folder:
+            def git(*args):
+                return subprocess.run(['git', *args], cwd=folder, check=True, capture_output=True, text=True)
+
+            def run(script, *args):
+                return subprocess.run(['python3', str(script), *args], cwd=folder, capture_output=True, text=True)
+
+            root = Path(folder)
+            git('init', '-b', 'main')
+            git('config', 'user.email', 'test@example.invalid')
+            git('config', 'user.name', 'Guard test')
+            (root/'ARCHITECTURE.md').write_text('Baseline architecture\n')
+            git('add', '.')
+            git('commit', '-m', 'Baseline')
+            git('checkout', '-b', 'codex/test')
+            viewport = root/'viewport'
+            (viewport/'tests/quick').mkdir(parents=True)
+            (viewport/'document.gd').write_text('func add(): ops.append({})\n')
+            (viewport/'test_document.gd').write_text('func add(): doc.ops.append({})\n')
+            (viewport/'tests/quick/history.gd').write_text('func add(): m.ops = []\n')
+            (root/'ARCHITECTURE.md').write_text('Only the document writes the op list.\n')
+            git('add', '.')
+            feature = viewport/'selection.gd'
+            feature.write_text('''func add():
+    # doc.ops.append({})
+    var example = "doc.ops.clear()"
+    var details = """
+    doc.ops = []
+    """
+    if doc.ops == []: return
+''')
+            git('add', 'viewport/selection.gd')
+            self.assertEqual(run(HOOK, '--staged').returncode, 0)
+
+            with feature.open('a') as out:
+                out.write('    doc.ops.append({})\n    doc.ops.insert(0, {})\n'
+                          '    doc.ops.erase({})\n    doc.ops.remove_at(0)\n    doc.ops.clear()\n'
+                          '    doc.ops.append_array([])\n    doc.ops = []\n    ops.append({})\n')
+            self.assertEqual(run(HOOK, '--staged').returncode, 0, 'Unstaged writes must not affect the check')
+            git('add', 'viewport/selection.gd')
+            result = run(HOOK, '--staged')
+            self.assertEqual(result.returncode, 1, result.stdout)
+            self.assertIn('Only viewport/document.gd may write the op list', result.stdout)
+            for line in range(8, 16):
+                self.assertIn(f'viewport/selection.gd:{line}\n', result.stdout)
+
+            git('commit', '-m', 'Plant a direct write without the hook')
+            self.assertEqual(run(SCRIPT, '--range', 'main..HEAD').returncode, 1)
+            git('rm', 'viewport/selection.gd')
+            (root/'ARCHITECTURE.md').write_text('The offending module has been removed.\n')
+            git('add', 'ARCHITECTURE.md')
+            self.assertEqual(run(HOOK, '--staged').returncode, 0)
 
 class HandoffTests(unittest.TestCase):
     """P28: on a branch, the map changes may be given as Architecture: lines in the job's handoff entry."""

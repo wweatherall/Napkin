@@ -122,3 +122,7 @@
 ### 2026-11-29 11:33 — H232 (codex, 01a22852-8a24-7560-afd4-a0eda98bb637, first submit)
 - **How was working on this job in our code base?** The explicit edge and Push/Pull checks made the requested behavior testable. Reopen exposed that the journal by itself could not reconstruct the native ownership after later board edits.
 - **Any improvements you can think of?** For behavior that must survive reopen, name the saved native value and how the viewport receives it in the brief.
+
+### 2026-11-29 22:28 — H234 (codex, 01a22aa0-ec4f-7422-9e77-61cb5406e188, first submit)
+- **How was working on this job in our code base?** The brief gave clear sync and undo cases. Moving ID ownership exposed two details worth preserving: typed amendments reuse an ID, and Push/Pull draws from the original geometry even when its test payload is forced to fail.
+- **Any improvements you can think of?** List the tool-context callers and test doubles when a brief changes a capability. The architecture guard previously printed refusals without propagating their exit status, so test commit hooks at their real entry point.

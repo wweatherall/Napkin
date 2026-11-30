@@ -45,7 +45,7 @@ One-line index per module (`tools/architecture_map.py`). Per-file details, warni
 
 - `viewport/appearance.gd` — Wood library, board materials, and Paint and grain commands (T15, M03)
 - `viewport/camera_rig.gd` — Orbit, pan and zoom for mouse and trackpad (T113)
-- `viewport/document.gd` — The document controller (A31, T39): one model's action list and its sync with FreeCAD
+- `viewport/document.gd` — The document controller (A31, T39) owns the op list and records new actions through add_op (T184)
 - `viewport/history.gd` — History & worker replies: open, undo, redo, worker sync dispatch, and confirmed-board glue (`m.history`)
 - `viewport/inference.gd` — The one snapping and inference engine every tool uses (T4, Q16): what's under the cursor (pick), point snaps in SketchUp's order (endpoint > midpoint > on edge…
 - `viewport/keys.gd` — The keyboard (T75): tool keys (each tool declares its own, tool_registry.gd), shortcuts, Esc, Enter, Delete / Backspace, typed values, Tab / ⌥ for Push/Pull
@@ -170,7 +170,7 @@ Confirmed ≠ saved. Draft ≠ accepted solid. Mesh cache ≠ durable feature hi
 ## Lifecycle of an edit
 
 1. Tool receives input via `main.gd`/`tool_context.gd` and snaps via `inference.gd` (Z-up mm in model, Y-up m in Godot; `Frame`/`edit_frame()` map world ↔ definition coords).
-2. Tool renders a draft (`presenter.gd`) and appends an op to `document.gd:ops`.
+2. Tool records the op via `document.gd:add_op`, then drafts it (`presenter.gd`).
 3. `document.gd:sync()` bumps `seq` and sends ops when nothing is in flight; further edits coalesce.
 4. `Session.sync()` diffs against applied ops, undoes the tail, or rebuilds from empty or `<model>.floor.FCStd`.
 5. Each op runs in a FreeCAD transaction (`Model.HANDLERS`); failure aborts it.

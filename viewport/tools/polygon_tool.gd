@@ -129,17 +129,16 @@ func _finish() -> void:
 
 func commit_polygon(radius: float) -> void:
 	if not is_finite(radius) or radius < GEOMETRY_TOLERANCE_MM: return
-	var rid := ctx.document.next_id("r")
 	var plane := {}
 	if state["on"] != "":
 		plane = {"on": {"body": state["on"], "normal": Geo.arr3(state["n"]), "point": Geo.arr3(state["origin"])}}
 	else:
 		plane = {"origin": Geo.arr3(state["origin"]), "normal": Geo.arr3(state["n"])}
-	var op := {"id": rid, "type": "polygon", "plane": plane, "radius": radius, "sides": sides}
+	var op := {"type": "polygon", "plane": plane, "radius": radius, "sides": sides}
 	# Toward the first corner, unrounded: three decimals would move a snapped corner of a large polygon.
 	var x: Vector3 = state["x"]
 	if x != Vector3.ZERO: op["x"] = [x.x, x.y, x.z]
-	ctx.document.append(op)
+	op = ctx.document.append(op)
 	ctx.view.register_profile(op)
 	reset()
 	ctx.view.clear_preview()

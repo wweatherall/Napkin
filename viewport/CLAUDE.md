@@ -21,7 +21,7 @@ protocol (update it in the same commit when you change either). Tools have their
 - `measure_box.gd` (T75): the measurements box, `m.measure`: typed text (`vcb`), `typing`, the box itself, typed
   values (`apply`) and `length` requests FreeCAD works out. main forwards the old names (`m.vcb`, `m.apply_vcb()`,
   `m._update_vcb()`, ...).
-- `document.gd` (T39, A31, T113): the document controller, `m.doc`. Owns the op list, ID reservations and `next_id` (the only ID allocator, T67), `seq` / `in_flight` /
+- `document.gd` (T39, A31, T113): the document controller, `m.doc`. Owns the op list, `add_op`, ID reservations and `next_id` (the only ID allocator, T67), `seq` / `in_flight` /
   `dirty`, which reply counts, confirmed ids, undo floor, redo stack, open / reset, save revisions, and rejection
   bookkeeping (`reject`, `rejected_ids`, `REJECT_WINDOW_MS`, cleared on `reset`); reports by signals and knows
   nothing of meshes. main.gd forwards the property names (`m.ops`, `m.seq`, ...) to it (no longer `can_redo`,
@@ -76,7 +76,7 @@ protocol (update it in the same commit when you change either). Tools have their
   `line.gdshaderinc` (lines), `wood.gdshader` (painted boards).
 
 ## How it works
-- Every action is drawn at once as a draft (the tool builds the op, appends it to `ops`, draws, starts the wave,
+- Every action is drawn at once as a draft (the tool records the op through `ctx.document.append`, draws using the returned ID, starts the wave,
   calls `sync()`); FreeCAD catches up and the real mesh replaces the draft (W01–W09). Never block input on FreeCAD.
 - Confirmed boards: the worker writes `bodies.json` plus `meshes/<board>-<key>.bin` (triangles, normals, FreeCAD's
   exact edges and corners, as PackedVector3Array bytes); `presenter.gd` `apply_confirmed` builds only files it

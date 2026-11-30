@@ -41,9 +41,9 @@ The viewport guide (`../CLAUDE.md`) covers drafts, waves and the rules for drawi
   what was typed (units.gd, or FreeCAD for what it declines). Move also gets its count syntax raw (`3x`, `/3`).
 
 ## Making an action
-1. Build the op: an id from `ctx.document.next_id("pp")` (never a counter by hand: IDs carry 128 random bits so they never collide across history branches, T67), `type`, and targets by geometry (`{body, normal,
-   point}`, never face numbers, A03); a new board takes a new `b` id.
-2. `ctx.document.append(op)` (doesn't sync), draw the draft at once (`ctx.view.register_profile(op)`, or the
+1. Build the op with its `type` and geometry references (`{body, normal, point}`, A03). Allocate any new board
+   or assembly IDs with `ctx.document.next_id("b")` or `next_id("a")`. The document allocates the op ID.
+2. Use the op returned by `ctx.document.append(op)` to draw the draft at once (`ctx.view.register_profile(op)`, or the
    draft and its wave: `ctx.view.present_draft(op, pieces, wave)`), clear the tool's state and overlays, then
    `ctx.document.sync()`. FreeCAD confirms later; never wait for it.
 3. The worker needs a matching `op_<type>` (worker/CLAUDE.md). Add a quick-test step in `tests/quick/<section>.gd` (a new section file is picked up by itself; list it in `tests/quick_runner.gd` QUICK_LANES only to pin its lane).

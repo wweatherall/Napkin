@@ -25,7 +25,6 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
-- [H234 — T184: the document is the only thing that adds to the op list](handoff/H234-document-owns-ops.md) — status: open; for: either
 - [H235 — T185: op contracts check what's inside planes, face references and directions](handoff/H235-contract-kinds.md) — status: open; for: either
 - [H236 — T186: every merged job records how hard it was; findings and reviews become to-dos](handoff/H236-job-metrics.md) — status: open; for: either
 
@@ -35,6 +34,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 Full entries in [handoff-archive.md](handoff-archive.md).
 
+- H234 — T184: the document is the only thing that adds to the op list. Resolved: merged into main by the integrator, 2026-11-29.
 - H232 — A drawing on a board face stays attached through a move along that face. Resolved: merged into main by the integrator, 2026-11-29.
 - H233 — Push/Pull only on closed shapes, and it says why when a loop is broken. Resolved: merged into main by the integrator, 2026-11-29.
 - H231 — Move: pick up the selection on M, and show the copy and mirror keys under the button. Resolved: merged into main by the integrator, 2026-11-29.
@@ -44,9 +44,8 @@ Full entries in [handoff-archive.md](handoff-archive.md).
 - H227 — Record each job attempt: transcript ID, start and end. Resolved: merged into main by the integrator, 2026-11-28.
 - H226 — Small conveniences: --demo on the hopper picture, a "merge main" hint, two freecadcmd quirks written down. Resolved: merged into main by the integrator, 2026-11-28.
 - H225 — Queue fixes: claiming past an archived job, a question that survives a beat, and test passes reused at submit. Resolved: merged into main by the integrator, 2026-11-28.
-- H212 — Components and arrays the SketchUp way: one click takes the group, inside every copy is linked, the original is marked (I82). Resolved: merged into main by the integrator, 2026-11-28.
 
-Older: docs/handoff-archive.md (231 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
+Older: docs/handoff-archive.md (232 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
 
 ## Entry template
 

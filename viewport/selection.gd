@@ -270,7 +270,7 @@ func leave_context() -> void:
 # ---------------- actions (each one op) ----------------
 
 func _hide_op(targets: Array, hidden: bool) -> void:
-	doc.ops.append({"id": doc.next_id("hd"), "type": "hide", "targets": targets, "hidden": hidden})
+	doc.add_op("hide", {"targets": targets, "hidden": hidden}, false)
 	set_selection(selection.filter(func(b): return not hidden or not targets.has(b)))
 	hidden_changed.emit(true)
 	doc.sync()
@@ -324,8 +324,8 @@ func make_assembly() -> void:
 	if ids.is_empty():
 		say.emit("Select the boards first (Select tool, Shift-click to add)"); return
 	var aid: String = doc.next_id("a")
-	doc.ops.append({"id": doc.next_id("as"), "type": "make_assembly", "targets": ids,
-					"new_id": aid, "name": "Assembly %d" % doc.counters["a"]})
+	doc.add_op("make_assembly", {"targets": ids, "new_id": aid,
+		"name": "Assembly %d" % doc.counters["a"]}, false)
 	set_selection([])
 	doc.sync()
 	say.emit("Assembly of %d board%s: double-click it to edit inside" % [ids.size(), "" if ids.size() == 1 else "s"])
@@ -340,8 +340,7 @@ func linked_op(kind: String) -> void:
 		say.emit("%s isn't linked to anything" % doc.board_name(bid)); return
 	if kind == "detach" and body_array.get(bid, "") == "":
 		say.emit("%s isn't a copy in an array" % doc.board_name(bid)); return
-	var prefix := "mu" if kind == "make_unique" else "dt"
-	doc.ops.append({"id": doc.next_id(prefix), "type": kind, "targets": [bid]})
+	doc.add_op(kind, {"targets": [bid]}, false)
 	links_changed.emit()
 	doc.sync()
 	say.emit(("%s is its own board now" if kind == "make_unique" else "%s no longer follows its array") % doc.board_name(bid))
@@ -350,7 +349,7 @@ func linked_op(kind: String) -> void:
 func delete_selected() -> void:
 	var ids := selection.filter(func(b): return (has_board.call(b) or drawing_owner.call(b) != null) and in_context(b))
 	if ids.is_empty(): return
-	doc.ops.append({"id": doc.next_id("del"), "type": "delete", "targets": ids})
+	doc.add_op("delete", {"targets": ids}, false)
 	set_selection([])
 	refresh_hidden()
 	hidden_changed.emit(true)

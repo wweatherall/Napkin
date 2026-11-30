@@ -107,7 +107,52 @@ func op(id: String) -> Dictionary:
 	return {"id": id, "type": "rect", "plane": {}}
 
 
+func _test_add_op() -> void:
+	var t := make()
+	var d: Document = t[0]
+	var c: FakeClient = t[1]
+	var added := []
+	d.op_added.connect(func(o): added.append([o, d.ops.size(), c.syncs().size()]))
+	var fields := {"size": [10, 20]}
+	var first := d.add_op("rect", fields)
+	fields.size[0] = 99
+	check("add_op copies nested fields, emits once before sync and returns the recorded op",
+		first.id.begins_with("r1_") and first == {"type": "rect", "id": first.id, "size": [10, 20]}
+		and added == [[first, 1, 0]] and d.ops == [first] and c.syncs().size() == 1)
+	var first_seq := d.seq
+	var second := d.add_op("circle", {"radius": 10})
+	check("add_op during a sync marks dirty without a second send",
+		second.id.begins_with("r2_") and d.dirty and added == [[first, 1, 0], [second, 2, 1]] and c.syncs().size() == 1)
+	d.on_sync_reply(reply(d, [first.id], first_seq))
+	check("add_op queued while busy sends the latest list once after the original reply",
+		c.syncs().size() == 2 and c.last().oplog.ops == [first, second] and not d.dirty)
+	d.on_sync_reply(reply(d, [first.id], first_seq))
+	d.on_sync_reply(reply(d, [first.id, second.id], d.seq))
+	check("replies neither resend the queued add nor re-emit op_added", c.syncs().size() == 2 and added.size() == 2)
+
+	d.undo()
+	d.on_sync_reply(reply(d, [first.id], d.seq))
+	var before_cancel := d.seq
+	var draft := d.add_op("polygon", {}, false)
+	check("a deferred op emits once, shares the profile counter and sends nothing",
+		draft.id.begins_with("r3_") and added.size() == 3 and d.seq == before_cancel and not d.can_redo())
+	d.remove_op(draft.id, false)
+	check("cancelling an unsynced add restores the redo key without sending",
+		d.seq == before_cancel and d.can_redo() and d.ops == [first] and not d.dirty)
+	check("redo restores the original ID and doesn't emit op_added", d.take_redo() == second and added.size() == 3)
+	var next := d.add_op("line", {}, false)
+	check("cancelling an unsynced add keeps the counter and abandoned ID reservation",
+		next.id.begins_with("r4_") and d.counters.r == 4 and d.reserved_ids.has(draft.id))
+
+	d.remove_op(next.id, false)
+	var amended := d.add_op("line", {"id": next.id, "end": [0, 10, 0]}, false)
+	check("an amendment reuses the removed ID without allocating another serial",
+		amended.id == next.id and d.counters.r == 4 and d.seq == before_cancel)
+
+
 func _init() -> void:
+	_test_add_op()
+
 	# --- identities survive undo, abandoned futures and a journal round trip ---
 	var ids_doc = make()[0]
 	var allocated := {}
