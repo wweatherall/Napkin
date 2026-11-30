@@ -7,7 +7,7 @@
 set_test_tmpdir() {
   if [ -f .git ] && [ -f "$(git rev-parse --git-dir)/commondir" ]; then
     local scratch="$(pwd -P)/scratch" requested
-    mkdir -p "$scratch" || return 1
+    mkdir -p "$scratch" && touch "$scratch/.metadata_never_index" || return 1
     requested=$(cd "${TMPDIR:-/tmp}" 2>/dev/null && pwd -P)
     case "$requested/" in
       "$scratch/"*) export TMPDIR="$requested" ;;
@@ -18,6 +18,13 @@ set_test_tmpdir() {
   # gate historically uses /tmp and its children use Darwin's per-user temp folder.
   TEST_TMPDIR=${TMPDIR:-${1:-$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null || echo /tmp)}}
   [[ "$TEST_TMPDIR" = /* ]] || TEST_TMPDIR="$PWD/$TEST_TMPDIR"
+}
+
+make_test_output() {
+  local out
+  out=$(mktemp -d "${TEST_TMPDIR%/}/napkin-$1.XXXXXX") || return 1
+  touch "$out/.metadata_never_index" || return 1
+  printf '%s\n' "$out"
 }
 
 run_stage() {
@@ -84,7 +91,7 @@ cd "$(git rev-parse --show-toplevel 2>/dev/null || echo "$(dirname "$0")/..")" |
 python3 tools/job.py guard-checkout
 [ $? -eq 1 ] && exit 1
 set_test_tmpdir /tmp || exit 1
-OUT=$(mktemp -d "${TEST_TMPDIR%/}/napkin-gate.XXXXXX") || exit 1
+OUT=$(make_test_output gate) || exit 1
 KNOWN=tests/known_failures.txt
 START=$SECONDS
 # Keep the complete child log and forward its progress as each line arrives.
@@ -103,7 +110,8 @@ echo "$TEST_SCOPE_DESC"
 GATE_HEAD=$(git rev-parse HEAD 2>/dev/null)
 GATE_CLEAN=0
 [ -z "$(git status --porcelain 2>/dev/null)" ] && GATE_CLEAN=1
-run_stage "gate: quick test" run_logged "$OUT/quick.log" tools/quicktest.sh
+# Run the complete feature suite here so fulltest can reuse it after a clean quick run.
+run_stage "gate: quick test" run_logged "$OUT/quick.log" tools/quicktest.sh --full-features
 QRC=$?
 if [ "$QRC" -eq 0 ] && [ -n "$GATE_HEAD" ]; then
   python3 tools/job.py record-test --commit "$GATE_HEAD" --clean "$GATE_CLEAN" --scope "$TEST_SCOPE" >/dev/null 2>&1 || true

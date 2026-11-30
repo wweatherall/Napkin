@@ -8,8 +8,10 @@ autosave + reopen + undo past the session start, an edit made in FreeCAD showing
 Runs of cuts and merges (section H) are in test_runs.py, run beside this one (T49)."""
 import json
 import os
+from pathlib import Path
 import random
 import sys
+import tempfile
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -35,7 +37,12 @@ from test_native_common import (
     vol,
 )
 
-tmp = os.environ.get("TESTDIR", "/tmp/native_test")
+tmp = os.environ.get("TESTDIR")
+if tmp is None:
+    scratch = Path(__file__).resolve().parents[1] / "scratch"
+    scratch.mkdir(exist_ok=True)
+    tmp = tempfile.mkdtemp(prefix="napkin-native-", dir=scratch)
+    (Path(tmp) / ".metadata_never_index").touch()
 os.makedirs(tmp, exist_ok=True)
 model_path = os.path.join(tmp, "model.FCStd")
 if os.path.exists(model_path):

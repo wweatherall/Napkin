@@ -21,7 +21,7 @@ if [ $GATE_UI_ONLY -eq 0 ]; then
 fi
 if [ $GATE_UI_ONLY -eq 0 ]; then echo "TIMING parse: $((SECONDS - START)) s";
 else echo "TIMING parse/features: reused successful quick checks"; fi
-OUT=$(mktemp -d "${TEST_TMPDIR%/}/napkin-full.XXXXXX") || exit 1
+OUT=$(make_test_output full) || exit 1
 FAST=--fast
 for a in "$@"; do [ "$a" = "--full-pace" ] && FAST=""; done
 RECORDED="facetest movetest mirrortest infertest holetest zfighttest"

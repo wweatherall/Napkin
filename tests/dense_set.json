@@ -1,0 +1,37 @@
+{
+  "files": [
+    "worker/test_field_audit.py",
+    "worker/test_generations.py",
+    "worker/test_model_units.py",
+    "worker/test_native.py",
+    "worker/test_op_contracts.py",
+    "worker/test_properties.py",
+    "worker/test_update_old_files.py"
+  ],
+  "models": [
+    "10_selection.py",
+    "20_push.py",
+    "30_linked_edits.py",
+    "40_mirror_move.py",
+    "50_pin_rows.py",
+    "60_material_grain.py",
+    "70_assembly.py",
+    "80_new_boards.py",
+    "90_mirrored_hole.py",
+    "91_undo.py",
+    "92_visibility.py",
+    "94_legacy_visibility.py",
+    "95_source_promotion.py",
+    "96_native_deletion.py",
+    "97_plane_fit_refit.py",
+    "98_plane_fit_identity.py",
+    "98_small_distances.py",
+    "99_assembly_rows.py",
+    "99_cut_ties.py",
+    "99_mixed_loops.py",
+    "99_op_registry.py",
+    "99_plane_fit_flush.py",
+    "99_tangent_corner.py"
+  ],
+  "lanes": 2
+}

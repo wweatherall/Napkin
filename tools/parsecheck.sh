@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 . tools/gate.sh || exit 1
 set_test_tmpdir || exit 1
 GD=/Applications/Godot.app/Contents/MacOS/Godot
-OUT=$(mktemp -d "${TEST_TMPDIR%/}/napkin-parse.XXXXXX") || exit 1
+OUT=$(make_test_output parse) || exit 1
 # Keep engine logs in this run's output folder, away from the app's rotating log.
 mkdir "$OUT/engine" || exit 1
 i=0

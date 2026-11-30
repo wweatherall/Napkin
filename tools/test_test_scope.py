@@ -131,6 +131,13 @@ with tempfile.TemporaryDirectory(prefix="test-scope-", dir=os.environ.get("TESTD
     rc, scope, files = run_cli(main)
     check("main clean (no changed files) -> full", rc == 0 and scope == "full" and files == [], (rc, scope, files))
 
+    new_file = main / "worker" / "new model.py"
+    new_file.touch()
+    rc, scope, files = run_cli(main)
+    check("main untracked app file widens scope and keeps spaces in the path",
+          rc == 0 and scope == "full" and files == ["worker/new model.py"], (rc, scope, files))
+    new_file.unlink()
+
     # Main staged change to tools/job.py only -> tools
     (main / "tools" / "job.py").write_text("# v2\n")
     git(main, "add", "tools/job.py")

@@ -137,3 +137,7 @@
 ### 2026-11-30 00:39 — H237 (codex, 01a22b24-74ed-7390-bcf3-86be3cb99f81, first submit)
 - **How was working on this job in our code base?** The brief's timestamped incident made a good regression test. The historical fixture needed an explicit worker branch so the current main commit would not count as a worker beat.
 - **Any improvements you can think of?** Give wait-loop fixtures a failing sleep callback so a missing wake shows the setup error immediately.
+
+### 2026-11-30 06:51 — H238 (codex, 01a22c71-4b43-7ca3-ac9e-accaffee652b, first submit)
+- **How was working on this job in our code base?** The model timing prototype and mutation results made the expected dense coverage concrete. The failure cases named in the brief made it straightforward to verify fallback and crash reporting.
+- **Any improvements you can think of?** Name both test_inventory.json and test_coverage.json in coverage-scoping briefs. A scratch benchmark that needs the organizational checks should preserve the adjacent organization checkout.

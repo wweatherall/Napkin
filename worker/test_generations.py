@@ -5,8 +5,10 @@ and rename it over <model>.FCStd; nothing else is written beside the model. Open
   freecadcmd worker/test_generations.py        (TESTDIR=<folder> for its files)"""
 import json
 import os
+from pathlib import Path
 import shutil
 import sys
+import tempfile
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -20,7 +22,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
 LEGACY_FIXTURE = os.path.join(REPO_ROOT, "tests", "legacy_one_file")
 
-tmp = os.environ.get("TESTDIR", "/tmp/generations_test")
+tmp = os.environ.get("TESTDIR")
+if tmp is None:
+    scratch = Path(__file__).resolve().parents[1] / "scratch"
+    scratch.mkdir(exist_ok=True)
+    tmp = tempfile.mkdtemp(prefix="napkin-generations-", dir=scratch)
+    (Path(tmp) / ".metadata_never_index").touch()
 os.makedirs(tmp, exist_ok=True)
 R = [0, 0]
 

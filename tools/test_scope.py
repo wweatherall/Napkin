@@ -89,12 +89,14 @@ def changed_files(root):
         base = _git(root, "merge-base", "HEAD", "main")
         if base.returncode != 0 or not base.stdout.strip():
             return None
-        diff = _git(root, "diff", "--name-only", base.stdout.strip())
+        ref = base.stdout.strip()
     else:
-        diff = _git(root, "diff", "--name-only", "HEAD")
-    if diff.returncode != 0:
+        ref = "HEAD"
+    diff = _git(root, "diff", "--name-only", "--no-renames", "-z", ref)
+    untracked = _git(root, "ls-files", "--others", "--exclude-standard", "-z")
+    if diff.returncode != 0 or untracked.returncode != 0:
         return None
-    return [line.strip() for line in diff.stdout.splitlines() if line.strip()]
+    return sorted(set((diff.stdout + untracked.stdout).split("\0")) - {""})
 
 
 def classify(root):

@@ -74,10 +74,9 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H238 | either | **Done**: for review (codex) | T188: the quick test runs the dense set, with the scenarios in lanes | [H238](docs/handoff/H238-dense-quick-test.md) |  |
-| H239 | either | Waiting on the integrator (scope) (codex): H239: may I add movement kinds to the existing source CONTRACTs, add geometry-only CONTRACTs for move/mirror/push_pull, and update the contract generator and existing test consumers to handle them without changing which ops runtime validation accepts? Those three ops are required by the moved story and the JSON is generated. | T189: the same model, moved, turned and mirrored, gives the same answers | [H239](docs/handoff/H239-moved-model.md) |  |
-| H240 | either | Queued | T190: every step of every scenario model keeps the invariants | [H240](docs/handoff/H240-step-invariants.md) | H238 |
-| H241 | either | In progress (codex since 06:52) | T191: a bookcase's cut list, drawing and export, checked against the model | [H241](docs/handoff/H241-shop-deliverables.md) |  |
+| H239 | either | **Done**: for review (codex) | T189: the same model, moved, turned and mirrored, gives the same answers | [H239](docs/handoff/H239-moved-model.md) |  |
+| H240 | either | **Ready** | T190: every step of every scenario model keeps the invariants | [H240](docs/handoff/H240-step-invariants.md) |  |
+| H241 | either | **Done**: for review (codex) | T191: a bookcase's cut list, drawing and export, checked against the model | [H241](docs/handoff/H241-shop-deliverables.md) |  |
 | H242 | either | Queued | T192: a contract for every op type (move, mirror, push_pull, fit, property_edit) | [H242](docs/handoff/H242-contracts-for-every-op.md) | H239 |
 
 <!-- end of job table -->

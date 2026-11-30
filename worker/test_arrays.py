@@ -1,6 +1,8 @@
 """Hole arrays and hole moves (Move on a cut-out). Run: freecadcmd worker/test_arrays.py"""
 import os, json, time
+from pathlib import Path
 import sys
+import tempfile
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_load  # Configure the FreeCAD test runtime before loading worker modules.
@@ -15,12 +17,18 @@ base=[{"id":"r1","type":"rect","plane":{"normal":[0,0,1],"origin":[0,0,0]},"size
       {"id":"pp2","type":"push_pull","target":{"rect":"r2"},"distance":-18}]
 V0=600*300*18; H=20*20*18
 arr={"id":"mv1","type":"move","targets":[],"cut":{"body":"b1","op":"pp2"},"vector":[60,0,0],"copy":True,"count":5,"divide":False}
-os.makedirs(os.environ.get("TESTDIR", "/tmp/arrt") + "",exist_ok=True)
-s=Session(os.environ.get("TESTDIR", "/tmp/arrt") + "/model.FCStd",fresh=True); s.sync(base+[arr])
+tmp = os.environ.get("TESTDIR")
+if tmp is None:
+    scratch = Path(__file__).resolve().parents[1] / "scratch"
+    scratch.mkdir(exist_ok=True)
+    tmp = tempfile.mkdtemp(prefix="napkin-arrays-", dir=scratch)
+    (Path(tmp) / ".metadata_never_index").touch()
+os.makedirs(tmp, exist_ok=True)
+s=Session(tmp + "/model.FCStd",fresh=True); s.sync(base+[arr])
 st=s.status(); check("array op ok", st[-1]["status"]=="ok", st[-1])
 vol=s.model.world_shape(s.model.body("b1")).Volume
 check("6 holes cut (original + 5 copies)", abs(vol-(V0-6*H))<1e-3, vol)
-s.export(os.environ.get("TESTDIR", "/tmp/arrt") + ""); cuts=json.load(open(os.environ.get("TESTDIR", "/tmp/arrt") + "/bodies.json"))[0]["cuts"]
+s.export(tmp); cuts=json.load(open(tmp + "/bodies.json"))[0]["cuts"]
 check("bodies.json lists 6 cut-outs, all from pp2", len(cuts)==6 and {c["op"] for c in cuts}=={"pp2"}, cuts[:2])
 check("FreeCAD tree has a Draft array", any(getattr(getattr(o,"Proxy",None),"__class__",type(None)).__name__=="Array" for o in s.doc.Objects))
 # amend: 5x -> divide /4 across 240
@@ -31,18 +39,18 @@ how,_=s.sync(base); check("undo the array uses FreeCAD undo", how.startswith("un
 check("back to one hole", abs(s.model.world_shape(s.model.body("b1")).Volume-(V0-H))<1e-3)
 # move the single hole
 mv={"id":"mv2","type":"move","targets":[],"cut":{"body":"b1","op":"pp2"},"vector":[100,50,0],"copy":False}
-s.sync(base+[mv]); s.export(os.environ.get("TESTDIR", "/tmp/arrt") + ""); c1=json.load(open(os.environ.get("TESTDIR", "/tmp/arrt") + "/bodies.json"))[0]["cuts"]
+s.sync(base+[mv]); s.export(tmp); c1=json.load(open(tmp + "/bodies.json"))[0]["cuts"]
 check("moved hole now at x 130..150, y 80..100", s.status()[-1]["status"]=="ok" and [round(v) for v in c1[0]["lo"][:2]]==[130,80], c1)
 off={"id":"mv3","type":"move","targets":[],"cut":{"body":"b1","op":"pp2"},"vector":[5000,0,0],"copy":False}
 s.sync(base+[mv,off]); check("moving a hole off the board is rejected", s.status()[-1]["status"]=="failed", s.status()[-1])
 # array + save + FreeCAD edit of the count
-s.sync(base+[arr]); s.save(os.environ.get("TESTDIR", "/tmp/arrt") + ""); s.close()
-d=App.openDocument(os.environ.get("TESTDIR", "/tmp/arrt") + "/model.FCStd"); a=[o for o in d.Objects if o.Label.startswith("mv1 array")][0]; a.NumberX=9; d.recompute(); d.save(); App.closeDocument(d.Name)
-s=Session(os.environ.get("TESTDIR", "/tmp/arrt") + "/model.FCStd")
+s.sync(base+[arr]); s.save(tmp); s.close()
+d=App.openDocument(tmp + "/model.FCStd"); a=[o for o in d.Objects if o.Label.startswith("mv1 array")][0]; a.NumberX=9; d.recompute(); d.save(); App.closeDocument(d.Name)
+s=Session(tmp + "/model.FCStd")
 check("count changed in FreeCAD (9) shows on reopen", abs(s.model.world_shape(s.model.body("b1")).Volume-(V0-9*H))<1e-3)
 s.close()
 # Board array whose original and five instances share a FreeCAD definition (I82).
-path = os.path.join(os.environ.get("TESTDIR", "/tmp/arrt"), "component-row.FCStd")
+path = os.path.join(tmp, "component-row.FCStd")
 s = Session(path, fresh=True)
 row = base[:2] + [{"id": "row", "type": "move", "targets": ["b1"], "vector": [700, 0, 0],
                    "copy": True, "count": 5, "new_ids": ["b2", "b3", "b4", "b5", "b6"]}]

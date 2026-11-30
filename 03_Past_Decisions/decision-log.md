@@ -422,7 +422,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T185 | Op contracts check what's inside a Plane, FaceRef (body, normal, point), Direction and ... | Open |
 | T186 | The hopper records each job's numbers at merge (files and parts touched, lines, attempt... | Open |
 | T187 | The hopper doesn't start a second integrator while the lock holder is active: no launch... | Open |
-| T188 | Quick test runs the dense set: the scenario models split into lanes, the level-1 test f... | On the board (H238) |
+| T188 | Quick test runs the dense set: the scenario models split into lanes, the level-1 test f... | Open |
 | T189 | Dense test: the same model moved, turned and mirrored gives the same answers (transform... | On the board (H239) |
 | T190 | Dense test: every step of every scenario model keeps the invariants (valid solids, mate... | On the board (H240) |
 | T191 | Dense test: a bookcase built step by step, then its cut list, drawing page and glb expo... | On the board (H241) |
