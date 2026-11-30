@@ -186,3 +186,7 @@
 ### 2026-11-30 17:02 — H251 (claude, 87c4adb9-ca44-4d69-931c-80f59a063cb2, first submit)
 - **How was working on this job in our code base?** Clear brief; the finding-15 line numbers and reading path made the legacy branch quick to find. The fixture-in-DEFAULT_PATHS trap wasn't mentioned and would have eaten the test fixture.
 - **Any improvements you can think of?** mutate.py could take --function NAME to score one function's mutants directly; I wrote a 15-line targets builder in scratch to do it.
+
+### 2026-11-30 17:30 — H254 (claude, 2cfc2550-6db2-4d7f-8085-b3c42e97cc90, first submit)
+- **How was working on this job in our code base?** Clear brief; the reading path was exactly enough. The one gap: no saved --heavytest model, so the 200-board size had to be built.
+- **Any improvements you can think of?** A committed builder for N-board test models (the fixture unit repeated) would make size-dependent probes and perf checks repeatable without each worker writing one.
