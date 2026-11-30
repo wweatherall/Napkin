@@ -165,3 +165,7 @@
 ### 2026-11-30 14:19 — H245 (claude, 20e6cfea-bbbe-4d2f-bb35-35c0df137c84, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** Brief was clear. The surprise was the score tool: a candidate that crashes on clean code counts as a kill, and the all-dense-models command does, which gave a false 353 of 353. Saved results had gone stale for 1372 of 2321 targets; I mapped them by line diff.
 - **Any improvements you can think of?** mutate.py --score should run each candidate on clean code first and refuse one that fails; and remap stale targets by line diff instead of skipping them.
+
+### 2026-11-30 15:03 — H248 (claude, 14952716-3ea1-47c0-a2ed-961743850521, first submit)
+- **How was working on this job in our code base?** The brief was clear and probe 1 was a good lead: following it found two more breaks in the same chain. The mutation results were easy to slice by function.
+- **Any improvements you can think of?** A brief for a read-only review could name the mutation file's fields (id, function, status) so the reader doesn't have to look at a sample first; and a tools/ check that flags .napkin.json outside the updater would have caught finding 2 earlier.
