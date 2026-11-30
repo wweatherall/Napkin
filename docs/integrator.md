@@ -118,6 +118,9 @@ Architecture: lines, the response) and CLAUDE.md (commit trailers); this page sa
   read as a branch) is an additional omission detector, not a replacement for review.
 
 ## Writing jobs
+- **Queue an item with its draft in one step** (C13): `python3 tools/QUEUE_A_JOB.py "text" --covers "files" --slug name
+  [--after "..."] --trailer "..."` on main adds the Work list item, writes `docs/proposals/<ID>-<slug>.md` to fill in,
+  commits and pushes. The second time you type the same throwaway command, make it a script (William, 2026-11-29).
 - **Full briefs only on `BOARD.md`**: when taking a Work list item off `06_To-dos` to turn into jobs, run `python3 tools/PICK_UP_A_TO_DO.py T<n>` first. Every handoff entry on the board (whether `open` or `queued (after H0NN)`) must be a complete, ready-to-run brief (`Today`, `Reading path`, `Request`, `Touches`, `Checks`) so H146's auto-unblock works hands-free; write all of an item's jobs in one commit (the second as `queued (after H0NN)`), or if one merges before the next is written, it returns to `Open` with `"step merged (H0NN)"` in its result (a job's last step says `Completes: T<n>` to mark it `Done`; add `Item: T<n>` if the heading doesn't name it); partial ideas and unexpanded follow-ons stay in the Work list (`03_Past_Decisions/decision-log.md`) until ready for a full brief.
 - From worker feedback (William, 2026-11-28). A keyboard bug: the reproduction includes the physical modifier key events,
   and checks the active and the after-click paths apart (H210). A bug in William's model: name a known-good pick point
