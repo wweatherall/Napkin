@@ -223,6 +223,13 @@ check("--job: the scratch branch merges and the job is marked merged",
       rc == 0 and job.read_state(job.state_path(root))["jobs"]["H070"]["state"] == "merged", said)
 check("--job: the job's worktree and its own branch are removed, and the scratch branch",
       not os.path.isdir(wt) and "claude/h070-x" not in branches and "scratch/h070" not in branches, said + branches)
+sh(root, "git", "branch", "small-fixes")
+sf = root + "-small-fixes"
+sh(root, "git", "worktree", "add", "-q", sf, "small-fixes")
+job.merged(root, "small-fixes", out=lambda *a: None)
+check("after a merge, a standing branch (small-fixes) and its worktree are kept (P22)",
+      os.path.isdir(sf) and "small-fixes" in sh(root, "git", "branch").stdout)
+sh(root, "git", "worktree", "remove", "--force", sf)
 shutil.rmtree(root)
 
 # 6. A BOARD.md conflict (H073): main's Order line, job table and Notes stay; the branch's edits to the other

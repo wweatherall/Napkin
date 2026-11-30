@@ -67,10 +67,10 @@ Each states one idea; its file is `03_Past_Decisions/rulings/<ID>.md` (`python3 
 | G08 | Refer to geometry, never to FreeCAD's internal numbers. | Active |
 | G09 | Never lose work: always saved, atomically, and undo crosses sessions without hiding cha... | Active |
 | G10 | A rejected action says why and leaves nothing behind. | Active |
-| G11 | Nothing rests on memory: every decision is logged, every behaviour has a named test, an... | Active |
 | G12 | Work splits by files, and one integrator merges, numbers and keeps the records. | Active |
 | G13 | Show what an edit will change before it does. | Active |
 | G14 | The FreeCAD file reads like a person made it: human-readable, editable there, and built... | Active |
+| G15 | Nothing rests on memory: every decision is logged, every behaviour of the app has a nam... | Active |
 
 ## Decisions
 

@@ -80,6 +80,7 @@ for path in FULL_FILES:
     check(f"full file: {path}", not test_scope.is_tools_file(path), f"classified as tools: {path}")
 
 TOOLS_FILES = [
+    "tests/test_inventory.json",
     "tools/job.py",
     "tools/test_job.py",
     "tools/GET_A_JOB.py",
