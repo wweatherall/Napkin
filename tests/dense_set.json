@@ -27,8 +27,10 @@
     "98_plane_fit_identity.py",
     "98_small_distances.py",
     "99_assembly_rows.py",
+    "99_bookcase.py",
     "99_cut_ties.py",
     "99_mixed_loops.py",
+    "99_moved.py",
     "99_op_registry.py",
     "99_plane_fit_flush.py",
     "99_tangent_corner.py"
