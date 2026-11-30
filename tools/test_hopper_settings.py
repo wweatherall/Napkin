@@ -87,5 +87,12 @@ s, problems = hs.read(write('[models]\nwatcher = 5\nwatcher_effort = "tiny"\n'))
 check("a bad watcher model or effort falls back to haiku and low, each reported",
       (s["models"]["watcher"], s["models"]["watcher_effort"], len(problems)) == ("haiku", "low", 2), (s["models"], problems))
 
+s, problems = hs.read(write("[metrics]\nreview_every = 20\nfinding_margin = 0.25\n"))
+check("the review cadence and relative findings margin can be tuned independently",
+      s["metrics"] == {"review_every": 20, "finding_margin": 0.25} and not problems, (s, problems))
+s, problems = hs.read(write("[metrics]\nreview_every = true\nfinding_margin = 0\n"))
+check("invalid metrics settings independently fall back to their defaults",
+      s["metrics"] == hs.DEFAULTS["metrics"] and len(problems) == 2, (s, problems))
+
 print(f"HOPPER SETTINGS TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 sys.exit(0 if all(RESULTS) else 1)

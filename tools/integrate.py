@@ -22,7 +22,8 @@ Run in the main checkout, on main, clean, holding the integrator lock (tools/int
  6. commit ("Merge <branch>: <its subject>"; --impact adds an Architecture-Impact line), then --push pushes main
  7. the job queue (P24, tools/job.py): the job is marked merged, its worktree removed and its branch deleted;
     --job H0NN names the job a scratch branch delivers (main merged into the job's branch first, then that
-    scratch branch integrated), so that job, its worktree and its own branch go too
+    scratch branch integrated), so that job, its worktree and its own branch go too. Job metrics are recorded
+    in their own commit after the merge; a recording problem is printed and the merge stands.
  8. the Work list result (T91): each answered entry's newest "Result: <commit>; <tests>; <what changed>" line
     (docs/agent-handoff.md's rules) is appended to its item's row as "Result (<commit>, merged <merge>): ...", in
     its own commit; the item is the --status T<n> (or the one the entry's heading names). The commit is shown and,
@@ -58,6 +59,7 @@ import dependency_map
 import handoff
 import integrator
 import job
+import job_metrics
 import number_ids
 import sort_decision_log
 
@@ -514,7 +516,7 @@ def result_line(text):
 
 
 RESPONSE_FIELD = re.compile(
-    r"^[ \t]*[-*]?[ \t]*(Follow-up|For the integrator|Architecture|Changed from the brief|Result):[ \t]*(.*)"
+    r"^[ \t]*[-*]?[ \t]*(Follow-up|For the integrator|Architecture|Changed from the brief|From FreeCAD|Result):[ \t]*(.*)"
 )
 RESPONSE_HEADING = re.compile(r"(?m)^(?:#{1,6}[ \t]+Response\b|\*\*Response\b|Response (?:—|from\b))")
 FOLLOW_UPS = "docs/follow-ups.md"
@@ -925,9 +927,11 @@ def archive_entries(s):
     root, answered, statuses, say = s.root, s.answered, s.statuses, s.say
     status_tids = {t for t, _ in statuses}
     results, missing, later, now, maps, changed, completes = [], [], [], [], [], [], []
+    metrics_jobs = []
     for rel in answered:
         text = open(os.path.join(root, rel), encoding="utf-8").read()
         hid, got, tid = entry_id(text, rel), result_line(text), entry_item(text, [t for t, _ in statuses])
+        metrics_jobs.append(hid)
         for c_tid in header_items(text, "Completes"):
             if c_tid not in status_tids and c_tid not in completes:
                 completes.append(c_tid)
@@ -943,7 +947,8 @@ def archive_entries(s):
     added = add_follow_ups(root, later)
     if added:
         say(f"follow-ups: {len(added)} added to {FOLLOW_UPS}")
-    s.payload.update(results=results, missing=missing, now=now, maps=maps, changed=changed, completes=completes)
+    s.payload.update(results=results, missing=missing, now=now, maps=maps, changed=changed, completes=completes,
+                     metrics_jobs=metrics_jobs)
     return s
 
 
@@ -1186,6 +1191,7 @@ def load_continuation(s):
         say("the gate failed on this merge: fix it and run with --continue --regate --as " + name)
         return s.stop(1)
     if regate:
+        state["regates"] = state.get("regates", 0) + 1
         git("add", "-A", root=root)
         gate = os.path.join(root, "tools", "gate.sh") if os.path.exists(os.path.join(root, "tools", "gate.sh")) else os.path.join(HERE, "gate.sh")
         rc, output = job.stream_command([gate], root)
@@ -1232,6 +1238,7 @@ def commit_merge(s):
             "give --impact, then python3 tools/integrate.py --continue --as " + name + ")"); return s.stop(1)
     if os.path.isfile(state_file(root)):
         os.remove(state_file(root))
+    state["merge"] = git("rev-parse", "HEAD", root=root).stdout.strip()
     say("committed " + git("log", "--oneline", "-1", root=root).stdout.strip())
     return s
 
@@ -1247,9 +1254,16 @@ def clean_up_job(s):
         jid2 = job.merged(root, state["job_branch"], out=say)
         if jid2 and jid2 not in jids:
             jids.append(jid2)
+    state["metrics_jobs"] = list(dict.fromkeys([*state.get("metrics_jobs", []), *jids]))
     for merged_id in jids:
         job.record_usage(root, "merge", merged_id, quiet=False)
         job.record_journal(root, f"merged {merged_id} ({branch})")
+    return s
+
+
+def record_metrics(s):
+    ids = s.payload.get("metrics_jobs", [])
+    job_metrics.record_committed(s.root, [(jid, s.payload["merge"], s.payload.get("regates", 0)) for jid in ids], out=s.say)
     return s
 
 
@@ -1320,7 +1334,7 @@ def unblock_queued_jobs(s):
 def record_results(s):
     root, state, name, say = s.root, s.payload, s.name, s.say
     drafted = draft_results(root, [tuple(x) for x in state["results"]], name, say,
-                            completes=state.get("completes", []))
+                            completes=state.get("completes", []), merge_ref=state.get("merge", "HEAD"))
     if state["now"]:
         say("for you now:")
         for hid, what in state["now"]:
@@ -1345,12 +1359,12 @@ def push_main(s):
     return s
 
 
-def draft_results(root, results, name, say, completes=()):
+def draft_results(root, results, name, say, completes=(), merge_ref="HEAD"):
     """Step 8: append each Result line to its Work list row, mark Completes: items Done, and commit it on its own;
     show a short summary. True if made."""
     if not results and not completes:
         return False
-    merge = git("rev-parse", "--short", "HEAD", root=root).stdout.strip()
+    merge = git("rev-parse", "--short", merge_ref, root=root).stdout.strip()
     changed, items, summaries = set(), [], []
     completes_set = set(completes)
     for hid, tid, commit, rest in results:
@@ -1389,7 +1403,7 @@ def draft_results(root, results, name, say, completes=()):
 
 MERGE_STEPS = (check_start, prepare_log, merge_branch, settle_conflicts, check_touches, number_entries,
                archive_entries, update_statuses, rebuild_and_check, run_gate, check_structure, pause_for_map)
-FINISH_STEPS = (commit_merge, clean_up_job, unblock_queued_jobs, record_results, push_main)
+FINISH_STEPS = (commit_merge, clean_up_job, record_metrics, unblock_queued_jobs, record_results, push_main)
 
 BATCH_PREP_STEPS = (check_start, prepare_log, merge_branch, settle_conflicts, check_touches, number_entries,
                     archive_entries, update_statuses, rebuild_and_check)
@@ -1454,11 +1468,14 @@ def _run_batch_gate(root, pre_batch, jobs, name, argv, say):
 
 
 def _finish_batch(root, state, name, argv, say):
+    state["merge"] = git("rev-parse", "HEAD", root=root).stdout.strip()
     for item in state["jobs"]:
         jid = job.merged(root, item["branch"], out=say)
         if jid:
             job.record_usage(root, "merge", jid, quiet=False)
             job.record_journal(root, f"merged {jid} ({item['branch']})")
+    known = [item for item in state["jobs"] if "merge" in item]
+    job_metrics.record_committed(root, [(item["jid"], item["merge"], 0) for item in known], out=say)
     s = Integration(argv, root, name, None)
     unblock_queued_jobs(s)
     if s.exit_code is not None:
@@ -1573,7 +1590,8 @@ def batch_main(argv):
             git("reset", "--hard", pre_batch, root=root)
             say(f"commit failed for {jid}; reset main to {pre_batch[:7]}: {(r.stdout + r.stderr).strip()}")
             return 1
-        batch_jobs.append({"jid": jid, "branch": branch})
+        batch_jobs.append({"jid": jid, "branch": branch,
+                           "merge": git("rev-parse", "HEAD", check=True, root=root).stdout.strip()})
         all_now.extend(s.payload.get("now", []))
         all_maps.extend(s.payload.get("maps", []))
         all_changed.extend(s.payload.get("changed", []))

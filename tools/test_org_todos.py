@@ -93,5 +93,32 @@ check("what has no file stays plain text", "not T99 or docs/missing.md" in got, 
 body = list(org_todos.files_for("Proj", [("T11", "your call", "Choose")], "m", link).values())[0]
 check("a to-do links its own entry", "Source: [[08_Code_Bases/Proj/03_Past_Decisions/work/T11|T11]]" in body, body)
 
+review = ("- metrics-review-H090 (2026-11-29): Review of jobs H081 to H090. "
+          "Coder feedback: [[worker-feedback#2026-11-29 22:30 — H3 (codex, s, first submit)|H3 worker feedback]] "
+          "“tools/thing.md” ^metrics-review-H090\n")
+follow = os.path.join(root, "docs", "follow-ups.md")
+with open(follow, "a") as f:
+    f.write(review)
+run()
+review_names = [n for n in os.listdir(w) if n.startswith("Proj_metrics-review-H090_")]
+check("the metrics review goes to William only",
+      len(review_names) == 1 and not any("metrics-review-H090" in n for n in os.listdir(i)), review_names)
+if review_names:
+    path = os.path.join(w, review_names[0])
+    review_text = open(path).read()
+    check("the review keeps its evidence heading link and has a checkbox",
+          "- [ ] Review of jobs " in review_text
+          and "[[worker-feedback#2026-11-29 22:30 — H3 (codex, s, first submit)|H3 worker feedback]]" in review_text,
+          review_text)
+    open(path, "w").write(review_text.replace("- [ ] ", "- [x] "))
+    run()
+    run()
+    check("checking off a review removes it and the generator remembers it is closed", not os.path.exists(path))
+    with open(follow, "a") as f:
+        f.write(review.replace("H090", "H100").replace("H081", "H091"))
+    run()
+    check("a later review is generated even when the preceding review was checked off",
+          any("metrics-review-H100" in name for name in os.listdir(w)))
+
 print(f"ORG TODOS TESTS: {passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

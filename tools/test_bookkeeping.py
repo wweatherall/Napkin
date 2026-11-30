@@ -96,19 +96,21 @@ bare = tempfile.mkdtemp(prefix="bookkeeping-remote-"); sh(bare, "git", "init", "
 sh(root, "git", "remote", "add", "origin", bare); sh(root, "git", "push", "-q", "origin", "main")
 respond(root, "\nResponse (Claude, 2026-11-22): done.\n\nResult: 0123abc; tools/test_x.py 4/4, quick test passed; "
         "tools/x.py sets x | y to 2\n")
+before_push = sh(bare, "git", "rev-parse", "main").stdout.strip()
 rc, said = run(root, "--status", "T7=In progress", "--push")
-merge = sh(root, "git", "rev-parse", "--short", "HEAD~1").stdout.strip()
+merge = sh(root, "git", "log", "-1", "--merges", "--format=%h").stdout.strip()
 r = row(root, "T7")
 check("the row gets the result, with the merge commit", rc == 0 and r.endswith(
       f"From a review. Result (0123abc, merged {merge}, step merged (H060)): tools/test_x.py 4/4, quick test passed; tools/x.py sets x / y to 2. |"),
       r + "\n" + said)
 check("other rows are untouched", row(root, "T6") == "| T6 | other | Open | - | |")
-check("in its own commit on top of the merge", sh(root, "git", "log", "-1", "--format=%s").stdout.startswith("T7 (H060): Work list result")
-      and sh(root, "git", "log", "-1", "--format=%P").stdout.strip() == sh(root, "git", "rev-parse", "HEAD~1").stdout.strip()
-      and len(sh(root, "git", "log", "-1", "--format=%P", "HEAD~1").stdout.split()) == 2, said)
+check("the result is committed separately after the merge and metrics",
+      sh(root, "git", "log", "-1", "--format=%s").stdout.startswith("T7 (H060): Work list result")
+      and sh(root, "git", "log", "-1", "--format=%s", "HEAD^").stdout.startswith("Record job metrics:")
+      and len(sh(root, "git", "log", "-1", "--format=%P", merge).stdout.split()) == 2, said)
 check("the change is shown", f"T7 (H060): Result (0123abc, merged {merge}):" in said and "{+" not in said, said)
 check("--push without --yes stops before the push", "git push origin main" in said
-      and sh(bare, "git", "rev-parse", "main").stdout.strip() == sh(root, "git", "rev-parse", "HEAD~2").stdout.strip(), said)
+      and sh(bare, "git", "rev-parse", "main").stdout.strip() == before_push, said)
 
 # 3. Recorded already: not added twice.
 _, what = integrate.record_result(root, "T7", "0123abc", "again", "fffffff")
@@ -137,7 +139,9 @@ before = row(root, "T7")
 rc, said = run(root, "--push")
 check("no Result line: the row is left alone", rc == 0 and row(root, "T7") == before, said)
 check("and it says what's left", "left for you: the Work list result of H060 (no Result line" in said, said)
-check("the merge is the last commit, and it was pushed", sh(root, "git", "log", "-1", "--format=%s").stdout.startswith("Merge claude/h060-tool")
+check("with no result, the merge and the metrics commit are both pushed",
+      sh(root, "git", "log", "-1", "--merges", "--format=%s").stdout.startswith("Merge claude/h060-tool")
+      and sh(bare, "git", "log", "-1", "--format=%s", "main").stdout.startswith("Record job metrics:")
       and "pushed main" in said, said)
 shutil.rmtree(root); shutil.rmtree(bare)
 

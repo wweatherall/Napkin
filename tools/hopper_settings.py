@@ -23,6 +23,7 @@ DEFAULTS = {
     "quota_floor_5h": {"gemini": 0.15, "codex": 0.15, "claude": 0.25},
     "quota_floor_weekly": {"gemini": 0.05, "codex": 0.15, "claude": 0.25},
     "quota": {"gemini_fresh_minutes": 30},
+    "metrics": {"review_every": 10, "finding_margin": 0.20},
     "routes": {"either": [("gemini", None), ("codex", None), ("claude", "sonnet")],
                "codex": [("codex", None), ("claude", "opus")],
                "gemini": [("gemini", None)],
@@ -78,6 +79,20 @@ def read(path=None):
         problems.append(f"[quota] gemini_fresh_minutes = {minutes!r}: should be a bare number of minutes, like 30")
     else:
         s["quota"]["gemini_fresh_minutes"] = minutes
+    metrics = raw.get("metrics", {})
+    if not isinstance(metrics, dict):
+        problems.append("[metrics]: should be a table")
+        metrics = {}
+    every = metrics.get("review_every", s["metrics"]["review_every"])
+    if type(every) is not int or every < 1:
+        problems.append(f"[metrics] review_every = {every!r}: should be a positive whole number, like 10")
+    else:
+        s["metrics"]["review_every"] = every
+    margin = metrics.get("finding_margin", s["metrics"]["finding_margin"])
+    if type(margin) not in (int, float) or not 0 < margin <= 1:
+        problems.append(f"[metrics] finding_margin = {margin!r}: should be a fraction above 0 and at most 1, like 0.20")
+    else:
+        s["metrics"]["finding_margin"] = margin
     for name, items in raw.get("routes", {}).items():
         try:
             s["routes"][name] = _route(items)
@@ -115,6 +130,8 @@ def main():
     print("quota floors (5-hour / weekly): " + ", ".join(
         f"{a} {s['quota_floor_5h'][a]:.0%} / {s['quota_floor_weekly'][a]:.0%}" for a in AGENTS))
     print(f"a Gemini reading counts for {s['quota']['gemini_fresh_minutes']} min")
+    print(f"job metrics review every {s['metrics']['review_every']} merges, "
+          f"scorecard findings at {s['metrics']['finding_margin']:.0%} relative worsening")
     for name, route in s["routes"].items():
         print(f"For: {name}: " + " then ".join(a + (f" ({m})" if m else f" ({s['models'][a]})") for a, m in route))
     print("models: " + ", ".join(f"{a} {m}" for a, m in s["models"].items()))

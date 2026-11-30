@@ -399,6 +399,19 @@ except PermissionError:
 finally:
     os.killpg = _real_killpg
 
+from contextlib import redirect_stderr
+from types import SimpleNamespace
+
+series = [{"id": "first"}, {"id": "unselected"}]
+with patch.object(_mutate, "saved_results", return_value={row["id"]: row for row in series}), \
+     patch("job_metrics.after_mutation") as collect:
+    directory = ROOT / "scratch" / "mutation"
+    _mutate.report_metric_findings(directory, directory / "results.jsonl", {}, [SimpleNamespace(id="first")])
+    check("the mutation run sends the selected saved results to findings", collect.call_args.args == (ROOT, directory, series[:1]))
+with patch.object(_mutate, "saved_results", side_effect=OSError("fixture denial")), redirect_stderr(StringIO()) as err:
+    _mutate.report_metric_findings(directory, directory / "results.jsonl", {}, [])
+    check("findings errors are reported without failing the mutation run", "fixture denial" in err.getvalue())
+
 counts = Counter(RESULTS)
 print(f"MUTATE TESTS: {counts[True]} passed, {counts[False]} failed")
 sys.exit(bool(counts[False]))

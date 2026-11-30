@@ -127,6 +127,7 @@ One-line index per module (`tools/architecture_map.py`). Per-file details, warni
 - `tools/integrate.py` — Merge one agent branch into main (P20): the integrator's steps, in one command
 - `tools/integrator.py` — Who is the integrator (P19): one lock, shared by every worktree (it lives in git's common folder, untracked)
 - `tools/job.py` — The job queue (P24): a worker takes a job and says done; a dead man's switch flags one gone quiet
+- `tools/job_metrics.py` — Record merged job and brief metrics, show the scorecard, and turn findings into follow-ups (T186)
 - `tools/kill_matrix.py` — Analyze the worker mutation matrix and draft a hierarchy of test files
 - `tools/launch.py` — Start a worker session with its start-up brief already in its first message (T134), so it skips the start-up round and can't skip the brief
 - `tools/length_cases.py` — Writes tests/length_cases.json: what FreeCAD's length input (worker/length_input.py evaluate) gives for a fixed set of typed lengths, plus random expressions b…
