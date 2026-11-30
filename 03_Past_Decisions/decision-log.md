@@ -424,6 +424,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T187 | The hopper doesn't start a second integrator while the lock holder is active: no launch... | Open |
 | T188 | Quick test runs the dense set: the scenario models split into lanes, the level-1 test f... | Open |
 | T189 | Dense test: the same model moved, turned and mirrored gives the same answers (transform... | Open |
+| T190 | Dense test: every step of every scenario model keeps the invariants (valid solids, mate... | Open |
 
 ## Tunables
 
