@@ -477,14 +477,6 @@ class Session:
         # ours when the content hash and revision match; otherwise FreeCAD (or something else) wrote it
         self.external = not (j and content_ok and int(j.get("rev", -1)) == file_meta_rev)
         try:
-            raw_meta_ops = self.doc.Meta.get("NapkinOps")
-            if raw_meta_ops:
-                try:
-                    parsed_meta_ops = json.loads(raw_meta_ops)
-                except ValueError:
-                    parsed_meta_ops = None
-                if isinstance(parsed_meta_ops, list):
-                    _check_no_legacy_ops(parsed_meta_ops)
             if j:
                 upgraded_ops = list(j.get("ops", []))
                 _check_no_legacy_ops(upgraded_ops, j.get("dropped", []))
@@ -573,34 +565,16 @@ class Session:
         return out
 
     def _file_ops(self, path, frev):
-        """Read the ops from the file itself (NapkinOps, then NapkinJournal), then the session's history."""
+        """Read the file's journal for this revision, falling back to the session's history."""
         if frev is not None:
-            meta = {}
             try:
-                with zipfile.ZipFile(path) as archive:
-                    root = ET.fromstring(archive.read("Document.xml"))
-                meta = {item.get("key"): item.get("value")
-                        for item in root.findall("./Properties/Property[@name='Meta']/Map/Item")}
-                if int(meta["NapkinRev"]) == frev:
-                    ops = json.loads(meta["NapkinOps"])
-                    if isinstance(ops, list) and all(
-                            isinstance(op, dict) and isinstance(op.get("type"), str) and op["type"]
-                            and (op.get("id") is None or isinstance(op["id"], str)) for op in ops):
-                        _check_no_legacy_ops(ops)
-                        return [{"op": op, "key": canon(op), "id": op.get("id"), "type": op["type"], "status": "ok"}
-                                for op in ops]
-            except (OSError, zipfile.BadZipFile, ET.ParseError, KeyError, TypeError, ValueError,
-                    OverflowError, RecursionError):
-                pass  # Old or damaged metadata leaves the historical fallbacks available.
-            if meta.get("NapkinJournal"):
-                try:
-                    mj = _validate_journal_dict(json.loads(meta["NapkinJournal"]), require_sha=False)
-                    if mj and int(mj.get("rev", -1)) == frev:
-                        _check_no_legacy_ops(mj.get("ops", []), mj.get("dropped", []))
-                        return [{"op": o, "key": canon(o), "id": o.get("id"), "type": o.get("type"), **st}
-                                for o, st in zip(mj["ops"], mj["status"]) if st.get("status") == "ok"]
-                except (ValueError, TypeError, KeyError):
-                    pass
+                j = read_journal(os.fspath(path))
+                if j and int(j.get("rev", -1)) == frev:
+                    _check_no_legacy_ops(j["ops"], j.get("dropped", []))
+                    return [{"op": op, "key": canon(op), "id": op.get("id"), "type": op.get("type"), **st}
+                            for op, st in zip(j["ops"], j["status"]) if st.get("status") == "ok"]
+            except (AttributeError, KeyError, TypeError, ValueError, OverflowError, RecursionError):
+                pass  # A damaged journal leaves the historical fallback available.
         if frev in self.rev_ops:
             return list(self.rev_ops[frev])
         return []
@@ -852,7 +826,7 @@ class Session:
         saved_ops = [e for e in self.applied if e["status"] == "ok"]
         meta = self.doc.Meta
         prev_meta = dict(meta)
-        meta["NapkinOps"] = json.dumps([e["op"] for e in saved_ops], separators=(",", ":"))
+        meta.pop("NapkinOps", None)
         self.rev += 1
         meta["NapkinRev"] = str(self.rev)
         if self.units is not None:

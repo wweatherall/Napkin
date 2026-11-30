@@ -38,3 +38,9 @@ Checks: the files above, the full feature suite with the deep scenario lane (it 
 Say how many bytes a save of the scenario fixture model shrinks by.
 
 Result line: lines removed, bytes saved per save, checks changed.
+
+Response — Codex, 2026-11-30 (`codex/h253-one-op-list`)
+
+Architecture: `worker/session.py` saves the op list and its results in `NapkinJournal` only (A45). Opening ignores `NapkinOps`, and the next successful save removes it. Update the model format paragraph in `docs/protocol.md` and the Session entry in `ARCHITECTURE.md`.
+Architecture: `Session._file_ops` uses `worker/journal_file.py` to recover the successful ops and their results for a matching file revision. When the journal cannot supply that revision, it falls back to the recorded session revision, then to an empty list.
+Architecture: `worker/update_old_files.py` removes duplicate op lists when a readable embedded journal is present or a legacy side journal is folded in. It preserves a standalone list when no journal is available.

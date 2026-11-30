@@ -63,7 +63,9 @@ def run_fold(td_path):
     p = fold_dir / "model.FCStd"
     (fold_dir / "model.unmatched.FCStd").write_bytes(b"user-unmatched-bytes")
     old_j = json.loads((fold_dir / "model.napkin.json").read_text(encoding="utf-8"))
-    floor_file = (fold_dir / "model.floor.FCStd").read_bytes()
+    floor_path = fold_dir / "model.floor.FCStd"
+    floor_file = floor_path.read_bytes()
+    floor_meta, _ = _meta(floor_path)
     changed, _ = uof.update_paths([fold_dir], out=io.StringIO(), err=io.StringIO())
     meta, floor = _meta(p)
     j = json.loads(meta.get("NapkinJournal", "null") or "null") or {}
@@ -71,9 +73,10 @@ def run_fold(td_path):
     check("a .napkin.json model is folded into its .FCStd and the side files go",
           p in changed and sorted(os.listdir(fold_dir)) == ["model.FCStd", "model.unmatched.FCStd"]
           and meta.get("NapkinRev") == str(old_j["rev"] + 1) and j.get("rev") == old_j["rev"] + 1
-          and json.loads(meta["NapkinOps"]) == ok_ops == j.get("ops") and meta.get("NapkinUnits") == "in-frac:1/16"
+          and "NapkinOps" not in meta and ok_ops == j.get("ops") and meta.get("NapkinUnits") == "in-frac:1/16"
           and j.get("floor") == old_j["floor"] and j.get("dropped") == old_j["dropped"]
           and j.get("floor_copy") == old_j["floor_copy"] and "file_sha256" not in j
+          and "NapkinOps" in floor_meta and "NapkinJournal" not in floor_meta
           and floor == floor_file and sha256_bytes(floor) == j["floor_copy"]["sha256"]
           and meta.get("NapkinContentSha256") == content_sha256(str(p)),
           (changed, sorted(os.listdir(fold_dir)), meta.get("NapkinRev"), sorted(j)))
@@ -270,16 +273,15 @@ def run():
               st_data["ops"][1]["type"] == "new_board" and st_data["ops"][2]["type"] == "push_pull",
               st_data)
 
-        # Verify FCStd NapkinOps, NapkinRev, NapkinJournal, NapkinFloor.FCStd, and NapkinContentSha256
+        # Verify FCStd journal, revision, floor, and hash after removing the duplicate list
         with zipfile.ZipFile(fcstd) as z:
             root = ET.fromstring(z.read("Document.xml"))
             entries = {n: z.read(n) for n in z.namelist()}
         meta = {i.get("key"): i.get("value") for i in root.findall("./Properties/Property[@name='Meta']/Map/Item")}
         check("FCStd Napkin* Meta keys, NapkinFloor.FCStd, and ContentSha256 updated",
-              "ShopSketchOps" not in meta and "ShopSketchJournal" not in meta
+              "NapkinOps" not in meta and "ShopSketchOps" not in meta and "ShopSketchJournal" not in meta
               and "ShopSketchFloor.FCStd" not in entries and "NapkinFloor.FCStd" in entries
               and meta.get("NapkinRev") == "1"
-              and json.loads(meta["NapkinOps"])[1]["type"] == "new_board"
               and json.loads(meta["NapkinJournal"])["format"] == "napkin-journal/0.1"
               and json.loads(meta["NapkinJournal"])["ops"][1]["type"] == "new_board"
               and meta["NapkinContentSha256"] == uof._compute_content_sha256(entries),
@@ -300,7 +302,8 @@ def run():
         int_json.write_bytes(orig_json_bytes)
 
         int_fcstd = td_path / "interrupt.FCStd"
-        _make_fcstd(int_fcstd, {"ShopSketchOps": json.dumps([{"id": "pp1", "type": "push_pull", "target": {"rect": "r1"}, "distance": 18, "body": "b1"}])})
+        _make_fcstd(int_fcstd, {"NapkinOps": json.dumps(ops),
+                               "NapkinJournal": json.dumps({**journal, "format": "napkin-journal/0.1"})})
         orig_fcstd_bytes = int_fcstd.read_bytes()
 
         real_replace = os.replace

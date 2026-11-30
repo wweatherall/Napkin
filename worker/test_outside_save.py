@@ -516,6 +516,7 @@ try:
             w.drop()
             worker = worker.restart()
             w = Window(worker.port)
+        kept_status = journal(rev1)["status"]
         freecad_save(rev1)
         os.replace(rev1, m)
         if not restart:
@@ -534,15 +535,12 @@ try:
             check("XML quotes, ampersand, angle bracket and degree sign survive with the same canonical op keys",
                   r and r["ops"] == kept and unchanged and unchanged["ok"]
                   and unchanged["result"]["how"] == "nothing", (r, unchanged))
-            check("Meta entries publish the kept ops as ok in the reload journal",
-                  j["ops"] == kept and j["status"] == [{"status": "ok"}] * len(kept), j.get("status"))
+            check("the reload journal saves the kept ops and their results",
+                  j["ops"] == kept and j["status"] == kept_status, j.get("status"))
 
-    for case, (name, metadata, restart, keep) in enumerate((
-        ("missing NapkinOps falls back to NapkinJournal", {"NapkinOps": None}, True, True),
-        ("invalid NapkinOps JSON falls back to the live revision", {"NapkinOps": "["}, False, True),
-        ("a NapkinOps object falls back to the live revision", {"NapkinOps": "{}"}, False, True),
-        ("a NapkinOps list with a non-op falls back to the live revision", {"NapkinOps": "[{}]"}, False, True),
-        ("NapkinOps with no NapkinRev falls back to no ops", {"NapkinRev": None}, False, False),
+    for case, (name, metadata, keep) in enumerate((
+        ("an unreadable journal falls back to the live revision", {"NapkinJournal": "["}, True),
+        ("a journal with no file revision falls back to no ops", {"NapkinRev": None}, False),
     )):
         m = fresh_model(f"meta_fallback_{case}")
         opened(m)
@@ -556,11 +554,6 @@ try:
         freecad_save(rev1, **metadata)
         os.replace(rev1, m)
         wait_outside(m)
-        if restart:
-            worker.kill()
-            w.drop()
-            worker = worker.restart()
-            w = Window(worker.port)
         r = ask({"cmd": "reload", "model": m, "outdir": m + "-out"}, "reload")
         check(name, r and r["ok"] and r["ops"] == (kept if keep else []), r)
 
@@ -583,7 +576,7 @@ session.sync(ops)
 write = session._write
 def fail_write(g, outdir):
     meta = session.doc.Meta
-    assert meta["NapkinRev"] == "2" and json.loads(meta["NapkinOps"]) == ops
+    assert meta["NapkinRev"] == "2" and json.loads(meta["NapkinJournal"])["ops"] == ops
     raise OSError("injected save failure")
 
 session._write = fail_write
@@ -604,8 +597,8 @@ session.close()
                               META_MODEL=fresh_model("meta_failed_save"), META_OPS=json.dumps(board_ops(300) + second(200))),
                               capture_output=True, text=True, timeout=120)
     for marker, name in (
-        ("META REV MISMATCH", "NapkinOps with a different revision falls back to no ops"),
-        ("META SAVE ROLLBACK", "a failed save restores both Meta keys and a retry saves them together"),
+        ("META REV MISMATCH", "a journal whose revision isn't the file's falls back to no ops"),
+        ("META SAVE ROLLBACK", "a failed save restores Meta and a retry saves the new revision and journal"),
     ):
         check(name, meta_run.returncode == 0 and f"{marker}: True" in meta_run.stdout.splitlines(),
               meta_run.stdout + meta_run.stderr)
