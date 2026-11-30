@@ -25,7 +25,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
-- [H244 — T194: one composite test for the worker link and saving](handoff/H244-composite-link-and-saving.md) — status: open; for: either
+- [H244 — T194: one composite test for the worker link and saving](handoff/H244-composite-link-and-saving.md) — status: answered; for: either
 - [H245 — T195: the editing tests folded into dense scenario models](handoff/H245-composite-edits.md) — status: open; for: either
 - [H246 — T196: the fit and file tests folded into dense scenario models](handoff/H246-composite-fits-and-files.md) — status: open; for: either
 
