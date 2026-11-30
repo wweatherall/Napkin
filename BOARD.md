@@ -74,6 +74,10 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H238 | either | **Ready** | T188: the quick test runs the dense set, with the scenarios in lanes | [H238](docs/handoff/H238-dense-quick-test.md) |  |
+| H239 | either | **Ready** | T189: the same model, moved, turned and mirrored, gives the same answers | [H239](docs/handoff/H239-moved-model.md) |  |
+| H240 | either | Queued | T190: every step of every scenario model keeps the invariants | [H240](docs/handoff/H240-step-invariants.md) | H238 |
+| H241 | either | **Ready** | T191: a bookcase's cut list, drawing and export, checked against the model | [H241](docs/handoff/H241-shop-deliverables.md) |  |
 
 <!-- end of job table -->
 
