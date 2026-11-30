@@ -17,8 +17,8 @@ Writes the model, and nothing beside it (A44):
   model.FCStd    the document, autosaved atomically after a pause; its journal (ops, statuses, revision,
                  undo floor) lives in its Meta, and FreeCAD's last edit as NapkinFloor.FCStd inside it
 and into the output folder:
-  bodies.json  status.json (one-off replay, or SERVE_STATUS_FILE=1)  meshes/<board>-<key>.bin (one per board, rewritten only when it changes)
-  model.glb at each autosave (views.json when a drawing is asked for)
+  bodies.json  status.json (SERVE_STATUS_FILE=1, the full test)  meshes/<board>-<key>.bin (one per board, rewritten only when it changes)
+  model.glb at each autosave; views.json before the reply to a sync that asks for a drawing (H249)
 
 The code is split by job (T42): common.py (shared basics), model.py (the document and building blocks), one file
 per kind of action (push.py, move.py, ...: found by model.action_mixins), export.py (what the viewport reads),

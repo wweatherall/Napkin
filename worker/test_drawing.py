@@ -1,0 +1,81 @@
+# runner: python3 (it starts freecadcmd itself)
+"""File > Drawing end to end (T199, H249): a sync with drawing:true writes views.json and saves the model before
+its reply, then drawing.py runs on the outdir and the model the way main.gd runs it (FreeCAD's own python) and
+reads the ops from the file's journal.
+  python3 worker/test_drawing.py   (TESTDIR=<folder> for its files; FREECAD=<freecadcmd> to override)"""
+import csv
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+from test_link import FC, Checks, Window, board_ops, fresh_model, start_worker, sync
+from journal_file import read_journal
+
+tmp = os.path.abspath(os.environ.get("TESTDIR") or tempfile.mkdtemp(prefix="napkin-drawing-"))
+os.makedirs(tmp, exist_ok=True)
+checks = Checks("DRAWING")
+check = checks.check
+
+# main.gd runs drawing.py with the python beside freecadcmd when there is one, else python3
+PYTHON = os.path.join(os.path.dirname(FC), "python")
+if not os.path.exists(PYTHON):
+    PYTHON = "python3"
+
+worker = start_worker(os.path.join(tmp, "worker"))
+try:
+    model = fresh_model(tmp, "drawing_chain")
+    out = model + "-out"
+    w = Window(worker.port)
+    w.ask({"cmd": "open", "model": model, "fresh": True}, "open")
+    first = board_ops(300)
+    sync(w, model, first)
+    # The drawing sync brings a second board and an op that fails, with no pause to autosave in between: the
+    # journal drawing.py reads has to be this sync's, not the last autosave's.
+    bad = {"id": "pp9", "type": "new_board", "target": {"rect": "r9"}, "distance": 18, "body": "b9"}
+    ops = first + board_ops(400, "r2", "b2", origin=(0, 200, 0)) + [bad]
+    views = os.path.join(out, "views.json")
+    reply = w.ask({"cmd": "sync", "model": model, "outdir": out, "drawing": True,
+                   "oplog": {"format": "oplog/0.1", "units": "mm", "ops": ops}}, "sync")
+    views_at_reply = json.load(open(views)) if os.path.exists(views) else {}
+    journal = read_journal(model)
+    statuses = [o["status"] for o in (reply or {}).get("result", {}).get("ops", [])]
+    check("File > Drawing: a sync with drawing:true writes views.json before its reply",
+          reply and reply["ok"] and set(views_at_reply) == {"Front", "Top", "Right", "Iso"}
+          and all("<path" in v or "<g" in v for v in views_at_reply.values()),
+          (reply, sorted(views_at_reply)))
+    check("File > Drawing: the sync saves the model before its reply, so the file's journal has the sync's ops",
+          journal is not None and [o["id"] for o in journal["ops"]] == [o["id"] for o in ops]
+          and journal["rev"] == reply["result"]["rev"] and statuses == ["ok", "ok", "ok", "ok", "failed"],
+          (journal and journal.get("rev"), reply and reply["result"]["rev"], statuses))
+
+    t0 = time.perf_counter()
+    r = subprocess.run([PYTHON, os.path.join(HERE, "drawing.py"), out, model], capture_output=True, text=True, timeout=60)
+    drawing_ms = round((time.perf_counter() - t0) * 1000)
+    print(f"timing: drawing.py with {os.path.basename(PYTHON)} {drawing_ms} ms", flush=True)
+    pdf, cut = os.path.join(out, "drawing.pdf"), os.path.join(out, "cutlist.csv")
+    rows = list(csv.DictReader(open(cut))) if os.path.exists(cut) else []
+    check("File > Drawing: drawing.py on the outdir and the model writes drawing.pdf and cutlist.csv",
+          r.returncode == 0 and os.path.exists(pdf) and open(pdf, "rb").read(5) == b"%PDF-"
+          and sorted(x["part"] for x in rows) == ["b1", "b2"],
+          (r.returncode, r.stdout[-300:], r.stderr[-600:], rows))
+    svg = open(os.path.join(out, "drawing.svg")).read() if r.returncode == 0 else ""
+    check("File > Drawing: the drawing lists the model's ops and how many succeeded, from the file's journal",
+          f"4/5 ops ok, revision {journal and journal['rev']}" in svg and "FAILED pp9:" in svg
+          and ">drawing_chain</text>" in svg and "SOURCE: drawing_chain.FCStd" in svg,
+          svg[-900:])
+
+    missing = os.path.join(tmp, "never_saved.FCStd")
+    r = subprocess.run([PYTHON, os.path.join(HERE, "drawing.py"), out, missing], capture_output=True, text=True, timeout=60)
+    check("File > Drawing: drawing.py on a model with no journal says so and fails",
+          r.returncode != 0 and "no Napkin journal in never_saved.FCStd" in r.stderr, (r.returncode, r.stderr[-300:]))
+    w.ask({"cmd": "bye"}, "bye")
+    w.drop()
+finally:
+    worker.stop()
+sys.exit(checks.done())

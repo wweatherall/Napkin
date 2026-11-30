@@ -175,3 +175,7 @@
 ### 2026-11-30 15:03 — H248 (claude, 14952716-3ea1-47c0-a2ed-961743850521, first submit)
 - **How was working on this job in our code base?** The brief was clear and probe 1 was a good lead: following it found two more breaks in the same chain. The mutation results were easy to slice by function.
 - **Any improvements you can think of?** A brief for a read-only review could name the mutation file's fields (id, function, status) so the reader doesn't have to look at a sample first; and a tools/ check that flags .napkin.json outside the updater would have caught finding 2 earlier.
+
+### 2026-11-30 15:51 — H249 (claude, ab697350-f0ef-497b-a701-eff3054752a0, first submit)
+- **How was working on this job in our code base?** The brief was exact about the three breakages and where they were; the fourth (no CairoSVG on any python here, so no PDF ever) only showed when I ran the real chain, which is a good argument for briefs that ask for that. Small catch: the brief's status.json grep would have found tools/fulltest.sh; worth keeping that line in briefs.
+- **Any improvements you can think of?** Several tests repeat the same checks (test_serve vs test_link_composite, test_generations vs scenario/99_edit_composite, test_native vs 99_fit_native): one change meant updating each twice. A note in worker/CLAUDE.md saying which files are composites of which would have saved a quick-test round.

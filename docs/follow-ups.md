@@ -58,3 +58,5 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H247 (2026-11-30): the twelve shares in the report, if William wants them done.
 - H248 (2026-11-30): findings 10 and 15 change A42's file layout or its "folded in at first save" and need William's ruling first.
 - H248 (2026-11-30): finding 2 (stale .napkin.json mentions incl. top-level CLAUDE.md) fits a P22 small fix.
+- H249 (2026-11-30): worker/CLAUDE.md's module list could name journal_file.py, and "drawing.py: shop drawings (plain python3, not the worker)" could add "run with FreeCAD's python by the app, for Qt's PDF".
+- H249 (2026-11-30): scenario/99_bookcase.py still runs drawing.py with `python3`, so its PDF/PNG check still SKIPs here; it could use the python beside freecadcmd as test_drawing.py does.

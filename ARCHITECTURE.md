@@ -89,9 +89,10 @@ One-line index per module (`tools/architecture_map.py`). Per-file details, warni
 - `worker/circle.py` — Exact editable circle profiles (T81); only the viewport tessellates them (its 64-sided disk's facets never enter the native circle operation)
 - `worker/common.py` — Shared by every worker module: FreeCAD, units and tolerances, OpError, Frame, the wood cards
 - `worker/deletion.py` — T34, I46: Delete
-- `worker/drawing.py` — Compose a shop drawing (A3, third-angle) from the worker's outputs
+- `worker/drawing.py` — Compose a shop drawing (A3, third-angle) from the worker's outputs and the model's journal
 - `worker/export.py` — Outputs for the viewport and renders: bodies.json entries, mesh files, model.glb, the TechDraw page
 - `worker/field_audit.py` — Runtime audit of op fields sent to Model.apply vs actually read by handlers
+- `worker/journal_file.py` — Reading a model's journal without FreeCAD (A44, H249): plain python3 can import this (drawing.py does)
 - `worker/length_input.py` — Length-only evaluation using FreeCAD; no model-property references
 - `worker/line.py` — Saved, editable straight drawings and polygon profiles (T82)
 - `worker/materials.py` — Napkin's wood library (T15, M03): one table, written out as FreeCAD material cards (.FCMat) where FreeCAD looks for user materials, and as materials.json for t…

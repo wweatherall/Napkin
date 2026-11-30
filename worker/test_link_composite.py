@@ -355,24 +355,25 @@ try:
     check("helper Window.drop closes without bye while the worker keeps answering another window",
           worker.proc.poll() is None and h_other and h_other.get("ok"), h_other)
 
-    # T125: explicit drawing export via serve
+    # T125, H249: a drawing sync writes views.json before its reply even when the model can't be saved
     md = fresh_model("drawing_serve")
     md_dir, md_out = os.path.dirname(md), md + "-out"
     w.ask({"cmd": "open", "model": md, "fresh": True}, "open")
     sync(w, md, board_ops(300))
     w.ask({"cmd": "flush", "model": md}, "flush")
-    with read_only(md_dir):
-        w.ask({"cmd": "sync", "model": md, "oplog": {"units": "mm", "ops": board_ops(300)},
-               "outdir": md_out, "drawing": True}, "sync")
-        fl_draw_ro = w.ask({"cmd": "flush", "model": md}, "flush")
-    fl_draw_ok = w.ask({"cmd": "flush", "model": md}, "flush")
     views_file = os.path.join(md_out, "views.json")
+    with read_only(md_dir):
+        dr_ro = w.ask({"cmd": "sync", "model": md, "oplog": {"units": "mm", "ops": board_ops(320)},
+                       "outdir": md_out, "drawing": True}, "sync")
+        views_ro = os.path.exists(views_file)
+        failed_ro = w.wait("save_failed", timeout=10, model=md)
+    fl_draw_ok = w.ask({"cmd": "flush", "model": md}, "flush")
     has_td = "TechDraw" in zipfile.ZipFile(md).read("Document.xml").decode()
     baks = [n for n in os.listdir(md_dir) if ".FCBak" in n]
-    check("serve drawing export retries after read-only, writes views.json, leaves no TechDraw or .FCBak",
-          fl_draw_ro and not fl_draw_ro["ok"] and fl_draw_ok and fl_draw_ok["ok"]
-          and os.path.exists(views_file) and not has_td and not baks,
-          (fl_draw_ro, fl_draw_ok, os.path.exists(views_file), has_td, baks))
+    check("a drawing sync writes views.json even when the model can't be saved, and the save is retried after",
+          dr_ro and dr_ro["ok"] and views_ro and failed_ro is not None and fl_draw_ok and fl_draw_ok["ok"]
+          and not has_td and not baks,
+          (dr_ro, views_ro, failed_ro, fl_draw_ok, has_td, baks))
     os.remove(views_file)
     sync(w, md, board_ops(350))
     w.ask({"cmd": "flush", "model": md}, "flush")
@@ -978,7 +979,7 @@ try:
     check("NapkinOps with a different revision falls back to no ops", sm["mismatch"], sm)
     check("a failed save restores both Meta keys and a retry saves them together", sm["rollback"], sm)
 
-    # H172: SERVE_STATUS_FILE=1 and one-off replay status.json (launch replay.py in parallel with w_st)
+    # H172: SERVE_STATUS_FILE=1 writes status.json; H249: the one-off replay doesn't (launch replay.py in parallel with w_st)
     status_fields = {"oplog", "total_ms", "export_ms", "how", "ops", "rev", "model", "drawing_owners"}
     rp_dir = os.path.join(tmp, "replay_status")
     rp_out = os.path.join(rp_dir, "out")
@@ -1013,14 +1014,14 @@ try:
         w_st.stop()
 
     rp_out_txt, rp_err_txt = rp_proc.communicate(timeout=60)
-    rp_st_path = os.path.join(rp_out, "status.json")
-    rp_st = json.load(open(rp_st_path)) if os.path.exists(rp_st_path) else None
-    check("one-off replay writes status.json with expected fields (H172)",
-          rp_proc.returncode == 0 and rp_st is not None
-          and set(rp_st) == status_fields and rp_st["drawing_owners"] == {"r1": ""}
-          and rp_st["oplog"] == "ops.json" and len(rp_st["ops"]) == 2
-          and all(o["status"] == "ok" for o in rp_st["ops"]),
-          (rp_proc.returncode, rp_out_txt, rp_err_txt, rp_st))
+    from journal_file import read_journal
+    rp_j = read_journal(os.path.join(rp_out, "model.FCStd"))
+    check("one-off replay builds model.FCStd with its journal and views.json, and writes no status.json (H249)",
+          rp_proc.returncode == 0 and "REPLAY: 2/2 ops ok" in rp_out_txt and rp_j is not None
+          and [st["status"] for st in rp_j["status"]] == ["ok", "ok"]
+          and os.path.exists(os.path.join(rp_out, "views.json"))
+          and not os.path.exists(os.path.join(rp_out, "status.json")),
+          (rp_proc.returncode, rp_out_txt[-400:], rp_err_txt[-400:], rp_j))
 finally:
     if worker.proc.poll() is None:
         worker.kill()

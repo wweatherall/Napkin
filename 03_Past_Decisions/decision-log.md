@@ -433,7 +433,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T196 | Composite test for the fits and files group (plane_fit, native, floor_copy, drawing_mov... | Open |
 | T197 | A duplication scan of the app: a script lists near-identical code across worker/ and vi... | Open |
 | T198 | A what-would-we-build-today review of the six most-changed app files: ranked findings, ... | Open |
-| T199 | File > Drawing works again, end to end: drawing.py reads the model's journal, views.jso... | On the board (H249) |
+| T199 | File > Drawing works again, end to end: drawing.py reads the model's journal, views.jso... | Open |
 | T200 | serve.py's ownership rules get named checks: one per rule the mutation run shows untest... | On the board (H250) |
 | T201 | Old-layout models go through the updater: a .napkin.json beside a model is refused at o... | On the board (H251) |
 | T202 | main.gd: the 22 test-mode flags become one suite name, set in one argument loop; tests.... | On the board (H252) |

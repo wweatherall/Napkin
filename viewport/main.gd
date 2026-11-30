@@ -848,12 +848,35 @@ func export_drawing() -> void:
 
 
 func _run_drawing_script() -> void:
+	"""drawing.py OUTDIR MODEL.FCStd (H249), with FreeCAD's own python (it has Qt for the PDF; the system python3
+	has neither Qt nor CairoSVG). It takes ~1 s, so it runs beside the window (G01) and the status line says when
+	it's done."""
 	if drawing_script == "":
-		ui_sync.text = "drawing page saved in model.FCStd (no --drawing script given for PDF)"
+		ui_sync.text = "no drawing script to write the PDF (--drawing=<path to drawing.py>)"
 		return
-	var out := []
-	var code := OS.execute("python3", [drawing_script, out_dir, model_path.get_basename() + ".napkin.json"], out, true)
-	ui_sync.text = ("✓ drawing written to %s/drawing.pdf" % out_dir) if code == 0 else ("✗ drawing failed: %s" % str(out))
+	var python := "python3"
+	if worker.freecad_path != "" and FileAccess.file_exists(worker.freecad_path.get_base_dir().path_join("python")):
+		python = worker.freecad_path.get_base_dir().path_join("python")
+	var t0 := Time.get_ticks_msec()
+	var outdir := out_dir                   # this model's, even if the window switches model meanwhile
+	var proc := OS.execute_with_pipe(python, [drawing_script, outdir, model_path], false)
+	if proc.is_empty():
+		ui_sync.text = "✗ drawing failed: couldn't start %s" % python
+		return
+	ui_sync.text = "… making the drawing"
+	while OS.is_process_running(proc.pid):
+		await get_tree().create_timer(0.05).timeout
+	var code := OS.get_process_exit_code(proc.pid)
+	var said: String = proc.stdio.get_as_text().strip_edges()
+	var err: String = proc.stderr.get_as_text().strip_edges()
+	var ms := Time.get_ticks_msec() - t0
+	if code != 0:
+		var lines := err.split("\n") if err != "" else said.split("\n")
+		ui_sync.text = "✗ drawing failed: %s" % lines[lines.size() - 1]
+	elif FileAccess.file_exists(outdir.path_join("drawing.pdf")):
+		ui_sync.text = "✓ drawing written to %s/drawing.pdf (%d ms)" % [outdir, ms]
+	else:
+		ui_sync.text = "✓ %s (%d ms)" % [said.trim_prefix("DRAWING: "), ms]
 
 
 # ---------------- input ----------------

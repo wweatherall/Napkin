@@ -281,7 +281,7 @@ prefs = App.ParamGet("User parameter:BaseApp/Preferences/Document")
 had_pref = "CreateBackupFiles" in prefs.GetBools()
 orig_pref = prefs.GetBool("CreateBackupFiles", True)
 
-# 1. Explicit drawing export writes views.json, leaves no TechDraw in model.FCStd, clears s.drawing, clean Label & no .FCBak
+# 1. write_views (H249) writes views.json from a throwaway copy: no TechDraw in model.FCStd, no save, clean folder
 p = model("drawing-oneshot")
 folder = os.path.dirname(p)
 out = os.path.join(folder, "out")
@@ -293,17 +293,16 @@ s.sync(ops)
 s.save(out)
 check("ordinary autosave sets Document.xml Label to the real model stem and leaves zero .FCBak files",
       doc_label(p) == "m" and fcbak_files(folder) == [], (doc_label(p), fcbak_files(folder)))
-s.drawing = True
-s.save(out)
+before = (s.rev, sha256(p), sorted(os.listdir(folder)))
+s.write_views(out)
 views_path = os.path.join(out, "views.json")
 with zipfile.ZipFile(p) as z:
     xml_after_draw = z.read("Document.xml").decode()
-check("explicit drawing export writes views.json, embeds no TechDraw in model.FCStd, and resets drawing=False",
+check("write_views writes views.json, embeds no TechDraw in model.FCStd, and leaves the file, revision and folder as they were",
       os.path.exists(views_path) and "Front" in json.load(open(views_path))
-      and "TechDraw" not in xml_after_draw and not s.drawing
-      and doc_label(p) == "m" and fcbak_files(folder) == []
-      and not os.path.exists(saving_path(p)),
-      (os.path.exists(views_path), "TechDraw" in xml_after_draw, s.drawing, doc_label(p), fcbak_files(folder)))
+      and "TechDraw" not in xml_after_draw and (s.rev, sha256(p), sorted(os.listdir(folder))) == before
+      and not [o for o in s.doc.Objects if o.TypeId.startswith("TechDraw")],
+      (os.path.exists(views_path), "TechDraw" in xml_after_draw, before, s.rev, sorted(os.listdir(folder))))
 os.remove(views_path)
 ops += board(2)
 s.sync(ops)
@@ -312,7 +311,7 @@ check("subsequent ordinary autosave after drawing export does not re-run TechDra
       not os.path.exists(views_path) and fcbak_files(folder) == [], (os.path.exists(views_path), fcbak_files(folder)))
 s.close()
 
-# 2. Reopening a FreeCAD-created .FCStd containing TechDraw strips it, leaves s.drawing=False, no .FCBak on next save
+# 2. Reopening a FreeCAD-created .FCStd containing TechDraw strips it, no .FCBak on next save
 p = model("drawing-reopen")
 folder = os.path.dirname(p)
 out = os.path.join(folder, "out")
@@ -329,15 +328,15 @@ App.closeDocument(d.Name)
 for n in fcbak_files(folder):
     os.remove(os.path.join(folder, n))  # d.save() was FreeCAD's own save with backups on
 s = Session(p)
-check("reopening a .FCStd with a TechDraw page strips it and leaves drawing=False",
-      not [o for o in s.doc.Objects if o.TypeId.startswith("TechDraw")] and not s.drawing, s.drawing)
+check("reopening a .FCStd with a TechDraw page strips it",
+      not [o for o in s.doc.Objects if o.TypeId.startswith("TechDraw")])
 s.sync(ops + board(2))
 s.save(out)
 check("autosave after reopening a TechDraw file writes no views.json and no .FCBak files",
       not os.path.exists(os.path.join(out, "views.json")) and fcbak_files(folder) == [], fcbak_files(folder))
 s.close()
 
-# 3. Failed save during explicit drawing export rolls back rev/Meta and keeps drawing=True for retry
+# 3. A save that fails doesn't stop the drawing's views (H249: they no longer go through saving)
 p = model("drawing-retry")
 folder = os.path.dirname(p)
 out = os.path.join(folder, "out")
@@ -345,7 +344,6 @@ os.makedirs(out, exist_ok=True)
 s = Session(p, fresh=True)
 s.sync(board(1))
 s.save(out)
-s.drawing = True
 real = os.replace
 
 
@@ -357,22 +355,19 @@ def fail_replace(src, dst):
 
 S.os.replace = fail_replace
 try:
-    s.save(out)
-    raised = False
-except OSError:
-    raised = True
+    s.sync(board(1) + board(2))
+    try:
+        s.save(out)
+        raised = False
+    except OSError:
+        raised = True
+    s.write_views(out)
 finally:
     S.os.replace = real
 views_path = os.path.join(out, "views.json")
-if os.path.exists(views_path):
-    os.remove(views_path)
-check("failed save during drawing export rolls back rev/Meta and keeps drawing=True",
-      raised and s.rev == 1 and s.doc.Meta.get("NapkinRev") == "1" and s.drawing,
-      (raised, s.rev, s.doc.Meta.get("NapkinRev"), s.drawing))
-s.save(out)
-check("retry after failed drawing export writes views.json and clears drawing=False",
-      s.rev == 2 and os.path.exists(views_path) and not s.drawing,
-      (s.rev, os.path.exists(views_path), s.drawing))
+check("write_views works while saving fails: views.json is written and the failed save stays pending",
+      raised and s.rev == 1 and s.dirty and os.path.exists(views_path),
+      (raised, s.rev, s.dirty, os.path.exists(views_path)))
 s.close()
 
 # 4. GLB write skipping on pure set_units vs refresh on geometry/material edit or missing file

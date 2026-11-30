@@ -1,11 +1,11 @@
 """Session: one live document bound to one .FCStd file; sync, undo, journal, saving (A23, A42).
 
 Owns `IdRegistry` (`accept`, `seed_native` from BodyId/RectId/SSOp/AssemblyId/SSLineId), display units (`set_units`,
-`NapkinUnits` Meta), atomic single-file saves (`save()`: `glb_dirty`, disables `CreateBackupFiles`, `Session.drawing`
-one-shot flag never latched on open/reload, `<model>.saving.FCStd` -> atomic rename, `NapkinJournal` and
-`NapkinContentSha256` in Meta, `NapkinFloor.FCStd` inside the zip), and outside-save reload (`reload_outside()`
-with `validate_project` snapshot; `copy_outside_aside`, `aside_name`).
-Entry points: sync, _apply, _open_existing, export, save, reload_outside, copy_outside_aside."""
+`NapkinUnits` Meta), atomic single-file saves (`save()`: `glb_dirty`, disables `CreateBackupFiles`,
+`<model>.saving.FCStd` -> atomic rename, `NapkinJournal` and `NapkinContentSha256` in Meta, `NapkinFloor.FCStd`
+inside the zip), the drawing's views.json from a throwaway copy (`write_views`, H249), and outside-save reload
+(`reload_outside()` with `validate_project` snapshot; `copy_outside_aside`, `aside_name`).
+Entry points: sync, _apply, _open_existing, export, save, write_views, reload_outside, copy_outside_aside."""
 import FreeCAD as App
 from contextlib import contextmanager
 from copy import copy, deepcopy
@@ -19,7 +19,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 import time
 import materials as wood
-from common import JOURNAL_FORMAT, OpError, unit
+from common import OpError, unit
 from export import (
     add_drawing_page,
     board_mesh_file,
@@ -35,6 +35,7 @@ from common import _MATERIALS
 from export import _ENTRY_CACHE
 from model import Model
 from plane_fit import snapshot as stock_snapshot
+from journal_file import JOURNAL_FORMAT, read_journal, validate_journal as _validate_journal_dict  # noqa: F401 (read_journal: tests import it from here)
 
 
 def id_strings(value):
@@ -276,36 +277,6 @@ def _check_no_legacy_ops(ops, dropped=()):
         raise OpError(OLD_FILE_MSG)
 
 
-def _validate_journal_dict(j, require_sha=False):
-    if not isinstance(j, dict) or j.get("format") != JOURNAL_FORMAT:
-        return None
-    if require_sha and not j.get("file_sha256"):
-        return None
-    return j
-
-
-def read_journal(path):
-    """Read the journal from a .FCStd's NapkinJournal Meta, or from a legacy .napkin.json file."""
-    if path.lower().endswith(".fcstd"):
-        try:
-            with zipfile.ZipFile(path) as z:
-                root = ET.fromstring(z.read("Document.xml"))
-            meta = {item.get("key"): item.get("value")
-                    for item in root.findall("./Properties/Property[@name='Meta']/Map/Item")}
-            raw = meta.get("NapkinJournal")
-            if not raw:
-                return None
-            return _validate_journal_dict(json.loads(raw), require_sha=False)
-        except (OSError, KeyError, ValueError, zipfile.BadZipFile, ET.ParseError):
-            return None
-    try:
-        with open(path) as f:
-            j = json.load(f)
-    except (OSError, ValueError):
-        return None
-    return _validate_journal_dict(j, require_sha=True)
-
-
 def write_meta_journal(fcstd_path, j, update_sha=True):
     """Update NapkinJournal (and optionally NapkinContentSha256) in a .FCStd's Document.xml Meta."""
     floor_bytes = None
@@ -435,7 +406,6 @@ class Session:
         self.units = None          # saved display units (doc.Meta["NapkinUnits"], I57); kept across rebuilds
         self.dirty = False
         self.glb_dirty = True
-        self.drawing = False
         self.session_base = 0
         self.doc = None
         self.file_sig = None
@@ -916,8 +886,8 @@ class Session:
         return changed
 
     def save(self, outdir=None):
-        """Atomic autosave: write a copy beside the file, then swap it in. With a drawing wanted, generate
-        views.json from a throwaway in-memory copy without saving a TechDraw page into model.FCStd (I68)."""
+        """Atomic autosave: write a copy beside the file, then swap it in (A42). The drawing's views are not
+        part of saving: write_views makes them when a sync asks for a drawing (H249)."""
         if not self.path:
             return None
         t0 = time.perf_counter()
@@ -949,8 +919,6 @@ class Session:
                 pass
             raise
         self.dirty = False
-        if self.drawing and outdir:
-            self.drawing = False
         self.file_sig = self.disk_sig()
         self.rev_ops[self.rev] = saved_ops
         for old in sorted(self.rev_ops)[:-50]:        # the last 50 revisions are plenty for FreeCAD's open copy
@@ -967,23 +935,33 @@ class Session:
         self.doc.Label = self._doc_label()
         with no_backups():
             self.doc.saveCopy(tmp)
-        if self.drawing and outdir:
-            d2 = App.openDocument(tmp)
-            try:
-                objs = [o for o in d2.Objects if getattr(o, "SSRole", None) == "body"]
-                _, views = add_drawing_page(d2, objs)
-                import TechDraw
-                atomic_json(os.path.join(outdir, "views.json"),
-                            {name: TechDraw.viewPartAsSvg(v) for name, v in views.items()})
-            finally:
-                App.closeDocument(d2.Name)
-                if self.doc is not None:
-                    App.setActiveDocument(self.doc.Name)
         floor_bytes = self._floor_bytes if self.undo_floor > 0 else None
         finalize_fcstd(tmp, previous=self.path, floor_bytes=floor_bytes)
         os.replace(tmp, self.path)
         self.file_sha = sha256(self.path)
         _remove_legacy_sidecars(self.path)
+
+    def write_views(self, outdir):
+        """The drawing's views.json (H249): TechDraw on a throwaway copy of the live document, so no TechDraw
+        page reaches model.FCStd (I68) and the model's file, revision and dirty state are left alone."""
+        import TechDraw
+        folder = tempfile.mkdtemp(prefix="napkin-views-")
+        tmp = os.path.join(folder, "views.FCStd")
+        d2 = None
+        try:
+            with no_backups():
+                self.doc.saveCopy(tmp)
+            d2 = App.openDocument(tmp)
+            objs = [o for o in d2.Objects if getattr(o, "SSRole", None) == "body"]
+            _, views = add_drawing_page(d2, objs)
+            atomic_json(os.path.join(outdir, "views.json"),
+                        {name: TechDraw.viewPartAsSvg(v) for name, v in views.items()})
+        finally:
+            if d2 is not None:
+                App.closeDocument(d2.Name)
+            if self.doc is not None:
+                App.setActiveDocument(self.doc.Name)
+            shutil.rmtree(folder, ignore_errors=True)
 
     def close(self):
         if self.doc is not None:
