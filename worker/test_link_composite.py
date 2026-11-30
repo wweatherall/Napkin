@@ -835,6 +835,10 @@ try:
 
     m_live = fresh_model("meta_live")
     rev1_live, kept_live, dropped_live = saved_reload_fixture(m_live)
+    m_cold = fresh_model("meta_cold")
+    rev1_cold = m_cold + ".rev1.FCStd"
+    shutil.copy2(m_live, m_cold)
+    shutil.copy2(rev1_live, rev1_cold)
     freecad_save(rev1_live)
     os.replace(rev1_live, m_live)
     wait_outside(w, m_live)
@@ -891,11 +895,9 @@ try:
     wait_outside(w, m_cr)
     w = cycle_win(w, worker.port)
 
-    m_cold = fresh_model("meta_cold")
-    rev1_cold, _, _ = saved_reload_fixture(m_cold)
+    # m_cold was copied from m_live after 52 saves; now apply FreeCAD's rev 1 save to it.
     freecad_save(rev1_cold)
     os.replace(rev1_cold, m_cold)
-    w = cycle_win(w, worker.port)
 
     mf_0 = fresh_model("meta_fallback_0")
     w.ask({"cmd": "open", "model": mf_0, "fresh": True}, "open")
@@ -976,8 +978,18 @@ try:
     check("NapkinOps with a different revision falls back to no ops", sm["mismatch"], sm)
     check("a failed save restores both Meta keys and a retry saves them together", sm["rollback"], sm)
 
-    # H172: SERVE_STATUS_FILE=1 and one-off replay status.json
+    # H172: SERVE_STATUS_FILE=1 and one-off replay status.json (launch replay.py in parallel with w_st)
     status_fields = {"oplog", "total_ms", "export_ms", "how", "ops", "rev", "model", "drawing_owners"}
+    rp_dir = os.path.join(tmp, "replay_status")
+    rp_out = os.path.join(rp_dir, "out")
+    os.makedirs(rp_out, exist_ok=True)
+    rp_log = os.path.join(rp_dir, "ops.json")
+    json.dump({"units": "mm", "ops": board_ops(240)}, open(rp_log, "w"))
+    rp_env = {k: v for k, v in os.environ.items() if k not in ("SERVE_PORT", "SERVE_PORT_FILE", "SERVE_STATUS_FILE")}
+    rp_env.update({"OPLOG": rp_log, "OUTDIR": rp_out})
+    rp_proc = subprocess.Popen(freecad_command(tmp, os.path.join(HERE, "replay.py")),
+                               env=rp_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
     st_dir = os.path.join(tmp, "status_serve")
     w_st = start_worker(st_dir, SERVE_STATUS_FILE="1", **FAST_ENV)
     try:
@@ -1000,15 +1012,7 @@ try:
     finally:
         w_st.stop()
 
-    rp_dir = os.path.join(tmp, "replay_status")
-    rp_out = os.path.join(rp_dir, "out")
-    os.makedirs(rp_out, exist_ok=True)
-    rp_log = os.path.join(rp_dir, "ops.json")
-    json.dump({"units": "mm", "ops": board_ops(240)}, open(rp_log, "w"))
-    rp_env = {k: v for k, v in os.environ.items() if k not in ("SERVE_PORT", "SERVE_PORT_FILE", "SERVE_STATUS_FILE")}
-    rp_env.update({"OPLOG": rp_log, "OUTDIR": rp_out})
-    rp_proc = subprocess.run(freecad_command(tmp, os.path.join(HERE, "replay.py")),
-                             env=rp_env, capture_output=True, text=True, timeout=60)
+    rp_out_txt, rp_err_txt = rp_proc.communicate(timeout=60)
     rp_st_path = os.path.join(rp_out, "status.json")
     rp_st = json.load(open(rp_st_path)) if os.path.exists(rp_st_path) else None
     check("one-off replay writes status.json with expected fields (H172)",
@@ -1016,7 +1020,7 @@ try:
           and set(rp_st) == status_fields and rp_st["drawing_owners"] == {"r1": ""}
           and rp_st["oplog"] == "ops.json" and len(rp_st["ops"]) == 2
           and all(o["status"] == "ok" for o in rp_st["ops"]),
-          (rp_proc.returncode, rp_proc.stdout, rp_proc.stderr, rp_st))
+          (rp_proc.returncode, rp_out_txt, rp_err_txt, rp_st))
 finally:
     if worker.proc.poll() is None:
         worker.kill()
