@@ -1,8 +1,10 @@
 """T195: composite scenario model folding unique editing, array, cut-tie, branch-ID, and generation checks."""
+import importlib.util
 import json
 import os
 from pathlib import Path
 import shutil
+import tempfile
 import uuid
 import xml.etree.ElementTree as ET
 import zipfile
@@ -10,8 +12,6 @@ import zipfile
 import FreeCAD as App
 import session as S
 from common import OpError, board_label
-from export import PALETTE
-from materials import SPECIES
 from scenario.context import face, snap
 from session import IdRegistry, Session, content_sha256, creations, read_journal, saving_path
 
@@ -20,7 +20,6 @@ requires = ()
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LEGACY_FIXTURE = REPO_ROOT / "tests" / "legacy_one_file"
 OP_CREATIONS_PATH = REPO_ROOT / "tests" / "op_creations.json"
-MATERIALS = SPECIES.keys() | PALETTE.keys()
 
 
 def _g_rect(rid, origin, size):
@@ -57,22 +56,29 @@ def _prop_len(oid, body, obj_name, val):
             "property": "LengthFwd", "value": val, "mode": "value"}
 
 
+def _exported_bodies(sess):
+    with tempfile.TemporaryDirectory() as folder:
+        sess.export(folder)
+        with open(os.path.join(folder, "bodies.json")) as f:
+            return {b["id"]: b for b in json.load(f)}
+
+
 def _combo_snapshot(sess):
-    m = sess.model
-    out = {}
-    for bid, obj in sorted(m.bodies().items()):
-        sh = m.world_shape(obj)
-        bb = sh.BoundBox
-        dfn = m.definition(obj)
-        g = m.grain_local(dfn)
-        out[bid] = (
-            round(sh.Volume, 3),
-            tuple(round(v, 3) for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)),
-            getattr(dfn, "SSMaterial", None) if getattr(dfn, "SSMaterial", None) in MATERIALS else None,
-            tuple(round(abs(v), 3) for v in (g.x, g.y, g.z)),
-        )
-    groups = {k: sorted(getattr(o, "BodyId", "") for o in g.Group) for k, g in m.assemblies().items()}
-    return out, groups
+    """Everything the viewport is told about each board and group; families as sibling sets, not FreeCAD names."""
+    entries = _exported_bodies(sess)
+    boards = {}
+    for bid, obj in sess.model.bodies().items():
+        shape = sess.model.world_shape(obj)
+        bb = shape.BoundBox
+        e = entries[bid]
+        family = tuple(sorted(i for i, x in entries.items() if x["family"] == e["family"])) if e["family"] else ()
+        boards[bid] = {"volume": round(shape.Volume, 4),
+                       "box": tuple(round(v, 4) for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)),
+                       "family": family,
+                       **{k: e[k] for k in ("material", "grain", "across", "assembly", "array", "row", "mirror_plane")}}
+    groups = {k: (getattr(g, "SSKind", ""), tuple(sorted(getattr(o, "BodyId", "") for o in g.Group)))
+              for k, g in sess.model.assemblies().items()}
+    return boards, groups
 
 
 def _fresh_combo(ctx, ops):
@@ -85,10 +91,19 @@ def _fresh_combo(ctx, ops):
             s.close()
 
 
-def _exported_bodies(sess, folder):
-    sess.export(folder)
-    with open(os.path.join(folder, "bodies.json")) as f:
-        return {b["id"]: b for b in json.load(f)}
+def _persisted(ctx, name, path, ops):
+    """Build, compare with a fresh build, save and reopen; returns the reopened session."""
+    s = Session(path, fresh=True)
+    s.sync(ops)
+    ctx.check(f"{name} accepted", all(x["status"] == "ok" for x in s.status()), s.status())
+    expected = _fresh_combo(ctx, ops)
+    ctx.check(f"{name} fresh equality", _combo_snapshot(s) == expected)
+    s.save()
+    s.close()
+    s = Session(path)
+    ctx.check(f"{name} reopen equals fresh", _combo_snapshot(s) == expected)
+    ctx.check(f"{name} no invalid objects", not [o.Name for o in s.doc.Objects if "Invalid" in o.State])
+    return s
 
 
 def _whole_fcstd(p):
@@ -376,6 +391,11 @@ def _run_generations(ctx, root_dir):
         ctx.check("a save that fails still puts the preference back",
                   raised_ro and prefs.GetBool("CreateBackupFiles", False) is True)
         s.close()
+        # A second copy of the module, not a reload: other models keep the Session class they imported.
+        spec = importlib.util.spec_from_file_location("session_import_probe", S.__file__)
+        spec.loader.exec_module(importlib.util.module_from_spec(spec))
+        ctx.check("importing session no longer changes the preference",
+                  prefs.GetBool("CreateBackupFiles", False) is True)
     finally:
         S.write_glb = real_write_glb
         if had_pref:
@@ -622,33 +642,24 @@ def _run_combos(ctx, root_dir):
                 ctx.check(f"live undo/redo assembly equals fresh at {len(prefix)}", _combo_snapshot(s) == u_fresh[len(prefix)])
     finally:
         s.close()
-    up = os.path.join(cmb_dir, "undo_asm.FCStd")
-    s = Session(up, fresh=True)
     with ctx.affects("b1", "b2", "b3", "b4"):
-        s.sync(u_ops)
-    s.save()
-    s.close()
-    s = Session(up)
-    try:
-        ctx.check("undo_assembly reopen equals fresh", _combo_snapshot(s) == u_fresh[len(u_ops)])
-        with ctx.affects("b1", "b2", "b3", "b4"):
+        s = _persisted(ctx, "undo_assembly", os.path.join(cmb_dir, "undo_asm.FCStd"), u_ops)
+        try:
             for prefix in (u_ops[:4], u_ops[:3], u_ops[:2], u_ops):
                 s.sync(prefix)
                 ctx.check(f"undo/redo assembly equals fresh at {len(prefix)}", _combo_snapshot(s) == u_fresh[len(prefix)])
-    finally:
-        s.close()
+        finally:
+            s.close()
 
     # 2. Mirrored array + detach + unique + materials + mirror grain
     m_ops = array_ops + [mirror_g,
                          {"id": "move_group", "type": "move", "targets": ["g1"], "vector": [0, 0, 80]},
                          {"id": "detach_move", "type": "move", "targets": ["b2"], "vector": [0, 20, 0], "detach": True},
                          {"id": "unique", "type": "make_unique", "targets": ["b3"]}]
-    s = Session(os.path.join(cmb_dir, "mirrored_arr.FCStd"), fresh=True)
+    with ctx.affects("b1", "b2", "b3", "b4"):
+        s = _persisted(ctx, "mirrored_array", os.path.join(cmb_dir, "mirrored_arr.FCStd"), m_ops)
     try:
-        with ctx.affects("b1", "b2", "b3", "b4"):
-            s.sync(m_ops)
-        s.save()
-        e = _exported_bodies(s, cmb_dir)
+        e = _exported_bodies(s)
         ctx.check("detached member retains linked family", not e["b2"]["array"] and e["b2"]["family"] == e["b1"]["family"] != "")
         ctx.check("unique member retains array but leaves family", bool(e["b3"]["array"]) and not e["b3"]["family"])
         a = s.model.world_shape(s.model.body("b2")).BoundBox
@@ -662,18 +673,21 @@ def _run_combos(ctx, root_dir):
                            {"id": "unique", "type": "make_unique", "targets": ["b3"]},
                            {"id": "repaint", "type": "set_material", "targets": ["b3"], "material": "black-walnut"},
                            {"id": "grain_instance", "type": "turn_grain", "targets": ["b2"]}]
-    s = Session(os.path.join(cmb_dir, "materials.FCStd"), fresh=True)
+    with ctx.affects("b1", "b2", "b3", "b4"):
+        s = _persisted(ctx, "materials_instance", os.path.join(cmb_dir, "materials.FCStd"), mat_ops)
     try:
-        with ctx.affects("b1", "b2", "b3", "b4"):
-            s.sync(mat_ops)
-        e = _exported_bodies(s, cmb_dir)
+        e = _exported_bodies(s)
         ctx.check("paint unique leaves family oak",
                   all(e[k]["material"] == "white-oak" for k in ("b1", "b2", "b4")) and e["b3"]["material"] == "black-walnut")
         ctx.check("instance grain shared, unique independent",
                   e["b1"]["grain"] == e["b2"]["grain"] == e["b4"]["grain"] == [0, 1, 0] and e["b3"]["grain"] == [1, 0, 0])
-        with ctx.affects("b1", "b2", "b3", "b4"):
-            s.sync(mat_ops + [{"id": "grain_mirror", "type": "turn_grain", "targets": ["b4"]}])
-        e2 = _exported_bodies(s, cmb_dir)
+    finally:
+        s.close()
+    with ctx.affects("b1", "b2", "b3", "b4"):
+        s = _persisted(ctx, "materials_mirror", os.path.join(cmb_dir, "materials_mirror.FCStd"),
+                       mat_ops + [{"id": "grain_mirror", "type": "turn_grain", "targets": ["b4"]}])
+    try:
+        e2 = _exported_bodies(s)
         ctx.check("mirror grain reflected into world frame",
                   e2["b1"]["grain"] == e2["b2"]["grain"] == [1, 0, 0] and e2["b4"]["grain"] == [-1, 0, 0])
         ctx.check("across independent from grain",
@@ -730,6 +744,9 @@ def _run_combos(ctx, root_dir):
             ctx.check(f"after rejected ops pruned {group_mirror}", _combo_snapshot(s) == gbase_snap)
         finally:
             s.close()
+        with ctx.affects("b1", "b2", "b3", "b4"):
+            _persisted(ctx, f"rejection_{group_mirror}", os.path.join(cmb_dir, f"rejection_{group_mirror}.FCStd"),
+                       gbase).close()
 
 
 def _run_cut_ties(ctx):
