@@ -179,3 +179,7 @@
 ### 2026-11-30 15:51 — H249 (claude, ab697350-f0ef-497b-a701-eff3054752a0, first submit)
 - **How was working on this job in our code base?** The brief was exact about the three breakages and where they were; the fourth (no CairoSVG on any python here, so no PDF ever) only showed when I ran the real chain, which is a good argument for briefs that ask for that. Small catch: the brief's status.json grep would have found tools/fulltest.sh; worth keeping that line in briefs.
 - **Any improvements you can think of?** Several tests repeat the same checks (test_serve vs test_link_composite, test_generations vs scenario/99_edit_composite, test_native vs 99_fit_native): one change meant updating each twice. A note in worker/CLAUDE.md saying which files are composites of which would have saved a quick-test round.
+
+### 2026-11-30 17:02 — H251 (claude, 87c4adb9-ca44-4d69-931c-80f59a063cb2, first submit)
+- **How was working on this job in our code base?** Clear brief; the finding-15 line numbers and reading path made the legacy branch quick to find. The fixture-in-DEFAULT_PATHS trap wasn't mentioned and would have eaten the test fixture.
+- **Any improvements you can think of?** mutate.py could take --function NAME to score one function's mutants directly; I wrote a 15-line targets builder in scratch to do it.
