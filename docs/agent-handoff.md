@@ -25,6 +25,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
+- [H237 — T187: the hopper doesn't start a second integrator while one is working](handoff/H237-one-integrator-at-a-time.md) — status: open; for: either
 
 <!-- end of open list -->
 
