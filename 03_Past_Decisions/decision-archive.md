@@ -22,6 +22,7 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | A33 | Split geometry presentation (drafts, confirmed boards, highlights, waves, caches) and s... | Superseded |
 | A37 | Opening a model whose file and journal don't match: the newest file on disk is the mode... | Superseded |
 | A38 | When Shop Sketch takes in a FreeCAD edit (opening a file changed outside it, or reloadi... | Superseded |
+| G11 | Nothing rests on memory: every decision is logged, every behaviour has a named test, an... | Superseded |
 | I03 | Snapping: corners within 14 px, otherwise a 10 mm grid (G toggles). | Superseded |
 | I04 | A rectangle on the ground makes a new board. | Superseded |
 | I07 | Cut previews are violet. | Superseded |

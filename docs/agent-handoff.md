@@ -25,9 +25,10 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
-- [H244 — T194: one composite test for the worker link and saving](handoff/H244-composite-link-and-saving.md) — status: open; for: either
 - [H245 — T195: the editing tests folded into dense scenario models](handoff/H245-composite-edits.md) — status: open; for: either
 - [H246 — T196: the fit and file tests folded into dense scenario models](handoff/H246-composite-fits-and-files.md) — status: open; for: either
+- [H247 — T197: a duplication scan of the app](handoff/H247-duplication-scan.md) — status: open; for: either
+- [H248 — T198: a what-would-we-build-today review of the six most-changed app files](handoff/H248-build-it-today-review.md) — status: open; for: codex
 
 <!-- end of open list -->
 
@@ -35,6 +36,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 Full entries in [handoff-archive.md](handoff-archive.md).
 
+- H244 — T194: one composite test for the worker link and saving. Resolved: merged into main by the integrator, 2026-11-30.
 - H243 — T193: mutate.py scores a candidate test against what a group of tests caught. Resolved: merged into main by the integrator, 2026-11-30.
 - H242 — T192: a contract for every op type (move, mirror, push_pull, fit, property_edit). Resolved: merged into main by the integrator, 2026-11-30.
 - H240 — T190: every step of every scenario model keeps the invariants. Resolved: merged into main by the integrator, 2026-11-30.
@@ -44,9 +46,8 @@ Full entries in [handoff-archive.md](handoff-archive.md).
 - H237 — T187: the hopper doesn't start a second integrator while one is working. Resolved: merged into main by the integrator, 2026-11-30.
 - H236 — T186: every merged job records how hard it was; findings and reviews become to-dos. Resolved: merged into main by the integrator, 2026-11-29.
 - H235 — T185: op contracts check what's inside planes, face references and directions. Resolved: merged into main by the integrator, 2026-11-29.
-- H234 — T184: the document is the only thing that adds to the op list. Resolved: merged into main by the integrator, 2026-11-29.
 
-Older: docs/handoff-archive.md (241 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
+Older: docs/handoff-archive.md (242 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
 
 ## Entry template
 

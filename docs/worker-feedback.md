@@ -157,3 +157,7 @@
 ### 2026-11-30 08:14 — H242 (claude, 1d0ebcd1-82ee-4df4-a84d-5d8b790ec5f1, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** The return note was clear: it named the commit and the unfinished gate, so picking up took only reading the diff. Codex's work was careful. The gate's last logs did not end in a one-line verdict I could find, so I reran it (104 s).
 - **Any improvements you can think of?** Have gate.sh write its final GATE PASS/FAIL line and the commit it ran on into its log folder, so a resumed job can trust the previous run instead of repeating it.
+
+### 2026-11-30 10:12 — H244 (gemini, 30709876-8972-48a3-84b0-70dfe6ae78a0, first submit)
+- **How was working on this job in our code base?** The T194/T193 drafts and mutate.py --targets-from/--score worked smoothly; adding resume support to mutate.py --score (skipping IDs already in score-<name>.jsonl) would avoid needing manual batch splits when scoring >300 slow-test targets under the 10-minute job.py run limit.
+- **Any improvements you can think of?** worker/test_link_composite.py distills test_serve, test_model_units, test_outside_save, and test_length_protocol into 112 named checks in 8.01 s (vs ~40 s) with 666/666 active targets kept (0 lost, 714 stale skipped) and SERVE_IDLE_SAVE_S/SERVE_WATCH_S overrides in worker/serve.py.

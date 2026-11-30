@@ -49,7 +49,7 @@ One subject per decision; the Decisions column is generated.
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09 |
 | Materials | Wood cards, grain and painting. | A05, I33, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, I68, P06 |
-| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P09, P10, P14, P15, P16, P17, P18, P19, P20, P21, P22, P23, P24, P25, P26, P28, P29, P31, P32, P33, P34, P35, P36, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P50, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P67, P68, P69, P70, P71, P72, P73, P74, P75, P78, P79, P80, P81, P82, P84, P85, P86, P87 |
+| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P09, P10, P14, P15, P16, P17, P18, P19, P20, P21, P22, P23, P24, P25, P26, P28, P29, P31, P32, P33, P34, P35, P36, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P50, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P67, P68, P69, P70, P71, P72, P73, P74, P75, P78, P79, P80, P81, P82, P84, P85, P86, P87, P88 |
 
 ## Principles
 
@@ -67,10 +67,10 @@ Each states one idea; its file is `03_Past_Decisions/rulings/<ID>.md` (`python3 
 | G08 | Refer to geometry, never to FreeCAD's internal numbers. | Active |
 | G09 | Never lose work: always saved, atomically, and undo crosses sessions without hiding cha... | Active |
 | G10 | A rejected action says why and leaves nothing behind. | Active |
-| G11 | Nothing rests on memory: every decision is logged, every behaviour has a named test, an... | Active |
 | G12 | Work splits by files, and one integrator merges, numbers and keeps the records. | Active |
 | G13 | Show what an edit will change before it does. | Active |
 | G14 | The FreeCAD file reads like a person made it: human-readable, editable there, and built... | Active |
+| G15 | Nothing rests on memory: every decision is logged, every behaviour of the app has a nam... | Active |
 
 ## Decisions
 
@@ -344,6 +344,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | P85 | The hopper has two quota floors per agent, one for the 5-hour window and one for the we... | Active |
 | P86 | The hopper's animated picture has a colour for each agent: Claude orange; Codex (ChatGP... | Active |
 | P87 | The hopper's animated picture also shows the integrator at its desk, moving while a mer... | Active |
+| P88 | On William's word the hopper watcher (or the integrator) may send a job out now: SEND_A... | Active |
 
 ## Open questions
 
@@ -428,9 +429,11 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T191 | Dense test: a bookcase built step by step, then its cut list, drawing page and glb expo... | Open |
 | T192 | Contracts for the five op types that have none (move, mirror, push_pull, fit, property_... | Open |
 | T193 | mutate.py scores a candidate test against the mutants a group of tests caught (--target... | Open |
-| T194 | Composite test for the worker link and saving group (serve, model_units, outside_save, ... | On the board (H244) |
+| T194 | Composite test for the worker link and saving group (serve, model_units, outside_save, ... | Open |
 | T195 | Composite test for the editing group (combos, arrays, branch_ids, generations, cut_ties... | On the board (H245) |
 | T196 | Composite test for the fits and files group (plane_fit, native, floor_copy, drawing_mov... | On the board (H246) |
+| T197 | A duplication scan of the app: a script lists near-identical code across worker/ and vi... | On the board (H247) |
+| T198 | A what-would-we-build-today review of the six most-changed app files: ranked findings, ... | On the board (H248) |
 
 ## Tunables
 

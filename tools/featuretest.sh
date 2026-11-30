@@ -49,7 +49,7 @@ dense_plan() {
   PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools python3 - <<'PY'
 import json
 from pathlib import Path
-from test_scope import changed_files
+from test_scope import changed_files, is_tools_file
 
 
 def load(name):
@@ -76,11 +76,12 @@ try:
     changed = changed_files(".")
     if changed is None:
         raise ValueError("changed files could not be determined")
-    unknown = set(changed).difference(by_file)
+    # Workflow files need no app test (G15): only the mapped ones bring their tests along.
+    unknown = {path for path in set(changed).difference(by_file) if not is_tools_file(path)}
     if unknown:
         raise ValueError("no coverage mapping for " + ", ".join(sorted(unknown)))
     for source in changed:
-        files.update(by_file[source])
+        files.update(by_file.get(source, ()))
     if any(not Path(path).is_file() for path in files):
         raise ValueError("a selected feature test is missing")
     print(f"dense {lanes}")

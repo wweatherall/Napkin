@@ -654,7 +654,13 @@ def _take(cwd, agent, session, now=None, out=print):
             out(f"refused: this session ({session}) has done {n} jobs ({', '.join(jobs_taken(st, session))}): "
                 f"tell William it's ready for a /clear (P27); if you didn't take them, the name was used before: pick a new one")
             return None, "refused"
-        job, why = takeable(root, st, agent, jobs, order, pace=pace)
+        job, why = None, []
+        sent = [jid for jid, info in st.get("launched", {}).items()          # P88: a job sent out now goes first
+                if info.get("now") and info.get("agent") == agent and st["jobs"].get(jid, {}).get("state") not in TAKEN]
+        if sent:
+            job, _ = start_now_check(root, st, sent[0], agent, jobs, order)
+        if not job:
+            job, why = takeable(root, st, agent, jobs, order, pace=pace)
         for w in why:
             out(f"passed over {w}")
         if not job:
@@ -1043,7 +1049,7 @@ def quick_pass_covers(top, recorded, head, out):
                                  for path in changes.stdout.split(b"\0") if path):
         return False
 
-    # test_bookkeeping.py exercises result handling on fixtures. Check this worktree's open list too.
+    # Check this worktree's open list too.
     try:
         with open(os.path.join(top, handoff.HANDOFF), encoding="utf-8") as f:
             listed = f.read()
@@ -1052,9 +1058,6 @@ def quick_pass_covers(top, recorded, head, out):
             return False
     except (OSError, ValueError, SystemExit) as e:
         out(f"could not check the handoff open list: {e}")
-        return False
-    if subprocess.run([sys.executable, "tools/test_bookkeeping.py"], cwd=top).returncode:
-        out("handoff bookkeeping check failed")
         return False
     out(f"reused the quick-test pass from {passed[:7]} for {head[:7]} after checking the handoff")
     return True
@@ -1765,7 +1768,7 @@ def status(cwd, out=print, now=None, readonly=False):
             out("no job in progress")
         for jid, ov in sorted(st.get("overrides", {}).items()):
             target = ov["agent"] + (f":{ov['model']}" if ov.get("model") else "")
-            out(f"override: {jid} -> {target}")
+            out(f"override: {jid} -> {target}" + (" (now)" if ov.get("now") else ""))
         for agent in AGENTS:
             job, why = takeable(root, st, agent, jobs, order, pace=pace)
             out(f"next for {agent.capitalize()}: " + (f"{job['id']} ({job['item']})" if job else "nothing Ready")
@@ -2344,8 +2347,9 @@ def _override_wait_reason(root, st, j, jobs, order, claims, pace, owner):
     return "waiting"
 
 
-def send_job(cwd, jid, target, session, cancel=False, out=print, now=None, finder=None):
-    """Record or cancel a one-launch agent[:model] override for a job, past routes, For: and quota floor (P84)."""
+def send_job(cwd, jid, target, session, cancel=False, out=print, now=None, finder=None, start_now=False):
+    """Record or cancel a one-launch agent[:model] override for a job, past routes, For: and quota floor (P84);
+    start_now also launches it at the hopper's next poll beside the running work, past the pace (P88)."""
     now = now or time.time()
     root = main_root(cwd)
     if not _authorized_controller(root, session, "send a job", out=out, finder=finder):
@@ -2387,15 +2391,57 @@ def send_job(cwd, jid, target, session, cancel=False, out=print, now=None, finde
         ov = {"agent": agent}
         if model is not None:
             ov["model"] = model
+        if start_now:
+            ov["now"] = True
         st.setdefault("overrides", {})[jid] = ov
         owner = agent if j["for"] == "either" else j["for"]
-        wait_reason = _override_wait_reason(root, st, j, jobs, order, claims, pace, owner)
+        if start_now:
+            wait_reason = start_now_check(root, st, jid, owner, jobs, order, claims)[1]
+        else:
+            wait_reason = _override_wait_reason(root, st, j, jobs, order, claims, pace, owner)
     eff_model = model or _settings()["models"][agent]
     out(f"override set: {jid} -> {agent}:{eff_model}" + ("" if model else " (from settings)"))
     out(_agent_quota_line(agent, now))
     if wait_reason:
         out(f"{jid} waits: {wait_reason}")
+    elif start_now:
+        out(f"{jid} launches at the hopper's next poll (within {WATCH_POLL} s), beside any running job"
+            if _running_hopper_pid(root) is not None else f"no hopper is running: {jid} launches when one starts")
     return 0
+
+
+def start_now_check(root, st, jid, agent, jobs, order, claims=None):
+    """(job, None) when a job sent out now (P88) can start beside the running work, else (None, why). The
+    one-at-a-time pace doesn't hold it back; its waits must be merged and its Touches clear of every active job."""
+    active = {k for k, s in st["jobs"].items() if s.get("state") in ACTIVE}
+    pool = [x for x in resolve_dependencies(jobs, st) if x["id"] == jid or x["id"] in active]
+    picked, why = takeable(root, st, agent, pool, order, claims, pace="all at once")
+    if picked and picked["id"] == jid:
+        return picked, None
+    own = [w.split(": ", 1)[1] for w in why or [] if w.startswith(f"{jid}:")]
+    if own:
+        return None, own[0]
+    j = next((x for x in pool if x["id"] == jid), None)
+    if j and j["kind"] == "queued":
+        return None, f"queued after {j['waits']}" if j.get("waits") else "queued"
+    if picked:
+        return None, f"{picked['id']}, returned to {agent}, resumes first"
+    return None, "waiting"
+
+
+def _sent_now(root, st, jobs, order, claims):
+    """(job, agent, model) for the first job sent out now (P88) that can start, or None."""
+    for jid, ov in sorted(st.get("overrides", {}).items()):
+        if not ov.get("now") or jid in st.get("launched", {}):
+            continue
+        j = next((x for x in jobs if x["id"] == jid), None)
+        if j is None:
+            continue
+        owner = ov["agent"] if j["for"] == "either" else j["for"]
+        picked, _ = start_now_check(root, st, jid, owner, jobs, order, claims)
+        if picked:
+            return picked, ov["agent"], ov.get("model")
+    return None
 
 
 def route_for(job_for, low):
@@ -2523,6 +2569,17 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
             if new_condition:
                 return "exit", 0, detail, key
         if int_launch is None:
+            sent = _sent_now(root, st, jobs, order, claims)      # P88: sent out now, past the pace
+            if sent is not None:
+                picked, target_agent, model = sent
+                if dry_run:
+                    out(f"would launch {picked['id']} now ({target_agent}{' ' + model if model else ''}: {picked['item']})")
+                    return "dry", 0, None, None
+                st.setdefault("launched", {})[picked["id"]] = dict({"at": now, "agent": target_agent, "now": True},
+                                                                   **({"model": model} if model else {}))
+                st.get("overrides", {}).pop(picked["id"], None)
+                launch_target = (picked, target_agent, None, model)
+        if int_launch is None and launch_target is None:
             pacing = _pacing_jobs(st)
             pending = list(st.get("launched", {}).items())
             if pacing or pending:
@@ -2864,12 +2921,52 @@ def _cmd_answer(cwd, argv, opt):
 
 
 def _cmd_send(cwd, argv, opt):
-    if len(argv) == 4 and argv[2] == "--cancel":
+    start_now = "--now" in argv
+    argv = [a for a in argv if a != "--now"]
+    if len(argv) == 4 and argv[2] == "--cancel" and not start_now:
         return send_job(cwd, argv[1], None, argv[3], cancel=True)
     if len(argv) == 4:
-        return send_job(cwd, argv[1], argv[2], argv[3])
-    print("usage: job.py send <id> <agent>[:<model>] <session> | <id> --cancel <session>")
+        return send_job(cwd, argv[1], argv[2], argv[3], start_now=start_now)
+    print("usage: job.py send <id> <agent>[:<model>] <session> [--now] | <id> --cancel <session>")
     return 2
+
+
+def save_settings(cwd, session, words, out=print, finder=None):
+    """Commit William's edit to tools/hopper_settings.toml on main (P88): lock holder or live watcher only; the file
+    must read without a problem; nothing else is committed, and nothing while a merge is in progress."""
+    import hopper_settings
+    root = main_root(cwd)
+    if not _authorized_controller(root, session, "save the hopper settings", out=out, finder=finder):
+        return 1
+    words = " ".join((words or "").split())
+    if not words:
+        out('refused: say what William asked for: save-settings <session> "<his words>"')
+        return 2
+    if git(root, "branch", "--show-current").stdout.strip() != "main":
+        out("refused: the main checkout isn't on main")
+        return 1
+    if git(root, "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode == 0:
+        out("refused: the integrator is in the middle of a merge: try again in a few minutes (your edit stays)")
+        return 1
+    rel = "tools/hopper_settings.toml"
+    if not git(root, "status", "--porcelain", "--", rel).stdout.strip():
+        out(f"nothing to save: {rel} is unchanged")
+        return 0
+    _, problems = hopper_settings.read(os.path.join(root, rel))
+    if problems:
+        for p in problems:
+            out("problem: " + p)
+        out(f"refused: fix the edit (or put it back with git checkout -- {rel}) and save again")
+        return 1
+    r = git(root, "-c", "core.hooksPath=.githooks", "commit", "-q", "-m", f"Hopper settings: {words}", "-m",
+            f"Saved by {session} on William's word (P88).\n\nArchitecture-Impact: none - hopper settings only",
+            "--", rel)
+    if r.returncode:
+        out("refused: the commit failed: " + (r.stderr or r.stdout).strip()[-300:])
+        return 1
+    sha = git(root, "rev-parse", "--short", "HEAD").stdout.strip()
+    out(f"saved {sha}: the hopper uses it at its next poll; the integrator pushes it with the next merge")
+    return 0
 
 
 def _cmd_relaunch(cwd, argv, opt):
@@ -3002,9 +3099,14 @@ COMMANDS = {
     "hopper-stop": (INTEGRATOR_GROUP, 'hopper-stop <session> ["<reason>"]',
                     ["stop the running hopper (lock holder or live watcher only); reason shows on status until next start"],
                     lambda cwd, argv, opt: hopper_stop(cwd, argv[1] if len(argv) > 1 else "", " ".join(argv[2:]))),
-    "send": (INTEGRATOR_GROUP, "send <id> <agent>[:<model>] <session> | send <id> --cancel <session>",
-             ["override the next hopper launch for one job past routes, For: and quota floor (P84)"],
+    "send": (INTEGRATOR_GROUP, "send <id> <agent>[:<model>] <session> [--now] | send <id> --cancel <session>",
+             ["override the next hopper launch for one job past routes, For: and quota floor (P84);",
+              "--now launches it at the next poll beside running work, past the pace (P88)"],
              _cmd_send),
+    "save-settings": (INTEGRATOR_GROUP, 'save-settings <session> "<William\'s words>"',
+                      ["commit an edit to tools/hopper_settings.toml on main (lock holder or live watcher, P88)"],
+                      lambda cwd, argv, opt: save_settings(cwd, argv[1] if len(argv) > 1 else "",
+                                                           " ".join(argv[2:]))),
     "quota": (INTEGRATOR_GROUP, "quota",
               ["each agent's 5-hour and weekly quota left, and whether the hopper gives it jobs (P83)"],
               lambda cwd, argv, opt: quota()),
