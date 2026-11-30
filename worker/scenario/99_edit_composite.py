@@ -150,7 +150,7 @@ def _run_generations(ctx, root_dir):
 
     s = Session(p)
     ctx.check("reopening a whole single-file save: not external, rev=3, 6 ops",
-              not s.external and s.recovered is None and s.rev == 3 and len(s.applied) == 6)
+              not s.external and s.rev == 3 and len(s.applied) == 6)
     ctx.check("... and the open reply has no recovered field", "recovered" not in open_reply(s, 1))
     s.close()
 

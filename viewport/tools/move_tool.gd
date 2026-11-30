@@ -613,7 +613,6 @@ func commit_move(vec: Vector3, count := 1, divide := false, reuse_oid := "") -> 
 	if not pieces.is_empty():
 		ctx.view.present_draft(op, pieces, {"origin": dest, "tris": all, "is_new": copy, "bodies": wave_bodies, "attach": "drafts"})
 	last_oid = oid
-	state["last_vec"] = vec
 	_end_commit()
 
 
@@ -642,7 +641,6 @@ func _commit_cut_move(vec: Vector3, count: int, divide: bool, reuse_oid: String)
 	var wave_tris := ctx.model.triangles(body) if ctx.model.has_body(body) else src
 	ctx.view.present_draft(op, pieces, {"origin": dest, "tris": wave_tris, "is_new": false, "bodies": [body], "attach": "confirmed"})
 	last_oid = oid
-	state["last_vec"] = vec
 	_end_commit()
 
 
@@ -677,11 +675,11 @@ func _amend_last_move(txt: String) -> bool:
 	else:
 		return false
 	var body: String = op["cut"]["body"] if op.has("cut") else op["targets"][0]
+	var was: Dictionary = memo.get(op["id"], {})
+	if was.is_empty(): return false     # nothing to redo the move from: leave it as it is
 	var was_copy: bool = op["copy"]
 	ctx.document.remove(last_oid)
 	copy = was_copy
-	var memo: Dictionary = memo.get(op["id"], {})
-	if memo.is_empty(): return true
-	state = {"active": false, "body": body, "tris": memo["tris"], "ref": memo["ref"], "cut": memo.get("cut", {}), "unit": memo.get("unit", {"id": body, "kind": "board", "bodies": [body]})}
+	state = {"active": false, "body": body, "tris": was["tris"], "ref": was["ref"], "cut": was.get("cut", {}), "unit": was.get("unit", {"id": body, "kind": "board", "bodies": [body]})}
 	commit_move(vec, count, divide, op["id"])
 	return true

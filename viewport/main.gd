@@ -94,7 +94,6 @@ func _on_length(resp: Dictionary) -> void: measure.on_length(resp)
 func set_units(spec: String) -> bool:
 	return measure.set_units(spec, true)
 
-var oplog_path := ""
 var drawing_script := ""
 var test_mode := false
 var shots_dir := ""
@@ -224,8 +223,7 @@ func _ready() -> void:
 	appearance.wood_selected.connect(func(_key: String): set_tool("paint"))
 	_make_presenter()
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--oplog="): oplog_path = a.substr(8)
-		elif a.begins_with("--model="): model_path = a.substr(8)
+		if a.begins_with("--model="): model_path = a.substr(8)
 		elif a.begins_with("--out="): out_dir = a.substr(6)
 		elif a.begins_with("--drawing="): drawing_script = a.substr(10)
 		elif a.begins_with("--shots="): shots_dir = a.substr(8)
@@ -255,7 +253,6 @@ func _ready() -> void:
 		elif a == "--lifecycletest": test_mode = true; fx_test = true; worker.lifecycle_test = true
 		elif a == "--nobias": overlay_bias = 0.0
 		elif a.begins_with("--preload="): preload_path = a.substr(10)
-	if oplog_path == "": oplog_path = ProjectSettings.globalize_path("user://ops.json")
 	files.out_root = out_dir if out_dir != "" else ProjectSettings.globalize_path("user://out")
 	if model_path == "":
 		model_path = (files.out_root + "/model.FCStd") if test_mode else files._last_model()
@@ -832,7 +829,7 @@ func new_window() -> void:
 	var path := ""
 	for i in range(2, 1000):
 		path = docs.path_join("Untitled %d.FCStd" % i)
-		if not FileAccess.file_exists(path) and not FileAccess.file_exists(path.get_basename() + ".napkin.json"): break
+		if not FileAccess.file_exists(path): break
 	var args := OS.get_cmdline_args()             # the engine's own arguments (--path when run from source)
 	args.append("--")
 	for a in OS.get_cmdline_user_args():

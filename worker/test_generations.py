@@ -105,8 +105,8 @@ check("a normal save: only m.FCStd in its folder, whole, rev=3",
 s.close()
 s = Session(p)
 check("reopening a whole single-file save: not external, rev=3, 6 ops",
-      not s.external and s.recovered is None and s.rev == 3 and len(s.applied) == 6,
-      (s.external, s.recovered, s.rev, len(s.applied)))
+      not s.external and s.rev == 3 and len(s.applied) == 6,
+      (s.external, s.rev, len(s.applied)))
 check("... and the open reply has no recovered field", "recovered" not in open_reply(s, 1))
 s.close()
 
