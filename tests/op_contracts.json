@@ -6,10 +6,12 @@
     "fields": {
       "end": {
         "kind": "[number, number, number]",
+        "movement": "Point",
         "required": true
       },
       "mid": {
         "kind": "[number, number, number]",
+        "movement": "Point",
         "required": true
       },
       "plane": {
@@ -46,6 +48,7 @@
           0
         ],
         "kind": "[number, number]",
+        "movement": "PlaneLocal",
         "required": false
       },
       "plane": {
@@ -125,10 +128,12 @@
     "fields": {
       "end": {
         "kind": "[number, number, number]",
+        "movement": "Point",
         "required": true
       },
       "outline": {
         "kind": "[[number, number, number]]",
+        "movement": "[Point]",
         "required": false
       },
       "plane": {
@@ -263,6 +268,7 @@
           0
         ],
         "kind": "[number, number]",
+        "movement": "PlaneLocal",
         "required": false
       },
       "plane": {
@@ -282,6 +288,7 @@
       },
       "x": {
         "kind": "[number, number, number]",
+        "movement": "Direction",
         "required": false
       }
     },
@@ -302,6 +309,7 @@
           0
         ],
         "kind": "[number, number]",
+        "movement": "PlaneLocal",
         "required": false
       },
       "plane": {
@@ -310,10 +318,12 @@
       },
       "size": {
         "kind": "[number, number]",
+        "movement": "PlaneLocal",
         "required": true
       },
       "x": {
         "kind": "[number, number, number]",
+        "movement": "Direction",
         "required": false
       }
     },

@@ -14,9 +14,9 @@ CONTRACT = {
     "type": "rect",
     "fields": {
         "plane": {"required": True, "kind": "Plane"},
-        "size": {"required": True, "kind": "[number, number]"},
-        "corner": {"required": False, "kind": "[number, number]", "default": [0, 0]},
-        "x": {"required": False, "kind": "[number, number, number]"},
+        "size": {"required": True, "kind": "[number, number]", "movement": "PlaneLocal"},
+        "corner": {"required": False, "kind": "[number, number]", "movement": "PlaneLocal", "default": [0, 0]},
+        "x": {"required": False, "kind": "[number, number, number]", "movement": "Direction"},
     },
     "refers_to": ["plane.on.body"],
     "creates": ["id"],

@@ -25,7 +25,6 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
-- [H239 — T189: the same model, moved, turned and mirrored, gives the same answers](handoff/H239-moved-model.md) — status: open; for: either
 - [H240 — T190: every step of every scenario model keeps the invariants](handoff/H240-step-invariants.md) — status: open; for: either
 - [H241 — T191: a bookcase's cut list, drawing and export, checked against the model](handoff/H241-shop-deliverables.md) — status: open; for: either
 - [H242 — T192: a contract for every op type (move, mirror, push_pull, fit, property_edit)](handoff/H242-contracts-for-every-op.md) — status: queued (after H239); for: either
@@ -36,6 +35,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 Full entries in [handoff-archive.md](handoff-archive.md).
 
+- H239 — T189: the same model, moved, turned and mirrored, gives the same answers. Resolved: merged into main by the integrator, 2026-11-30.
 - H238 — T188: the quick test runs the dense set, with the scenarios in lanes. Resolved: merged into main by the integrator, 2026-11-30.
 - H237 — T187: the hopper doesn't start a second integrator while one is working. Resolved: merged into main by the integrator, 2026-11-30.
 - H236 — T186: every merged job records how hard it was; findings and reviews become to-dos. Resolved: merged into main by the integrator, 2026-11-29.
@@ -45,9 +45,8 @@ Full entries in [handoff-archive.md](handoff-archive.md).
 - H233 — Push/Pull only on closed shapes, and it says why when a loop is broken. Resolved: merged into main by the integrator, 2026-11-29.
 - H231 — Move: pick up the selection on M, and show the copy and mirror keys under the button. Resolved: merged into main by the integrator, 2026-11-29.
 - H230 — Properties panel: selecting a polygon board fails, and the native properties section misbehaves. Resolved: merged into main by the integrator, 2026-11-29.
-- H229 — Trial: can FreeCAD's point and path link arrays hold Napkin's arrays, with copies still working as boards?. Resolved: merged into main by the integrator, 2026-11-29.
 
-Older: docs/handoff-archive.md (236 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
+Older: docs/handoff-archive.md (237 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
 
 ## Entry template
 
