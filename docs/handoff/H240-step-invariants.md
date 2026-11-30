@@ -1,6 +1,6 @@
 ### H240 — T190: every step of every scenario model keeps the invariants
 
-Author: Claude (integrator) | Date: 2026-11-30 | Status: queued (after H238) | For: either
+Author: Claude (integrator) | Date: 2026-11-30 | Status: open | For: either
 
 References: T190 (draft: docs/proposals/T190-step-invariants.md, read it first), docs/proposals/dense-tests.md
 "New dense tests" 2. After H238, which changes the same runner.
