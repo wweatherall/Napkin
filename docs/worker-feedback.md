@@ -147,3 +147,7 @@
 ### 2026-11-30 07:01 — H241 (codex, 01a22c83-8621-78c3-aa84-7488245461ab, first submit)
 - **How was working on this job in our code base?** The request gave a clear oracle. Comparing the finished files with the live FreeCAD solids caught two small display defects immediately.
 - **Any improvements you can think of?** List the composer test with its actual filename, and document which live-worker event guarantees that views.json is ready for drawing composition.
+
+### 2026-11-30 08:14 — H242 (claude, 1d0ebcd1-82ee-4df4-a84d-5d8b790ec5f1, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** The return note was clear: it named the commit and the unfinished gate, so picking up took only reading the diff. Codex's work was careful. The gate's last logs did not end in a one-line verdict I could find, so I reran it (104 s).
+- **Any improvements you can think of?** Have gate.sh write its final GATE PASS/FAIL line and the commit it ran on into its log folder, so a resumed job can trust the previous run instead of repeating it.
