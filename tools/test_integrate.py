@@ -172,8 +172,8 @@ check("both bumped 2 -> 3: the branch's lands as 4, both constants and the doc",
 check("it says so", "renumbered" in said or "is 4 on main" in said, said)
 check("a file the job doesn't list is flagged, and only that one",
       "OUTSIDE ITS TOUCHES LIST: viewport/other.gd" in said and "new_op.py (" not in said.split("OUTSIDE")[-1], said)
-check("the merge went in, and its message records both", rc == 0 and "renumbered to 4" in sh(root, "git", "log", "-1", "--format=%B").stdout
-      and "viewport/other.gd" in sh(root, "git", "log", "-1", "--format=%B").stdout, said)
+check("the merge went in, and its message records both", rc == 0 and "renumbered to 4" in sh(root, "git", "log", "-1", "--merges", "--format=%B").stdout
+      and "viewport/other.gd" in sh(root, "git", "log", "-1", "--merges", "--format=%B").stdout, said)
 shutil.rmtree(root)
 
 # 5. --job: a scratch branch (main merged into the job's branch first) delivers the job: it is marked merged, and
@@ -335,7 +335,7 @@ shutil.rmtree(root)
 #    the documented order, independent of the production tuples. Wrappers still run each step's real work.
 MERGE_ORDER = ["check_start", "prepare_log", "merge_branch", "settle_conflicts", "check_touches", "number_entries",
                "archive_entries", "update_statuses", "rebuild_and_check", "run_gate", "check_structure", "pause_for_map"]
-FINISH_ORDER = ["commit_merge", "clean_up_job", "unblock_queued_jobs", "record_results", "push_main"]
+FINISH_ORDER = ["commit_merge", "clean_up_job", "record_metrics", "unblock_queued_jobs", "record_results", "push_main"]
 
 
 @contextlib.contextmanager
@@ -533,7 +533,7 @@ sh(root, "git", "add", "-A"); sh(root, "git", "commit", "-qm", "H081 + H082 resu
 sh(root, "git", "checkout", "-q", "main")
 integrator.take(integrator.lock_path(root), "tester", out=lambda *a: None)
 rc, said = run_integrate("agent/long-result", "--as", "tester", "--no-gate")
-merge_sha = sh(root, "git", "rev-parse", "--short", "HEAD~1").stdout.strip()
+merge_sha = sh(root, "git", "log", "-1", "--merges", "--format=%h").stdout.strip()
 result_oneline = sh(root, "git", "log", "--oneline", "-1").stdout.strip()
 expected_long_cut = (long_text + ".")[:159] + "…"
 expected_long_line = f"T1 (H081): Result (1111aaa, merged {merge_sha}): {expected_long_cut}"
@@ -730,7 +730,7 @@ rc, said = run_integrate("agent/p44", "--as", "tester", "--no-gate", "--impact",
 check("with --impact and brief changes, stops for P44 only (not P28)",
       rc == 0 and "(P44)" in said and "(P28)" not in said and "  H083: changed:" in said, said)
 rc, said = run_integrate("--continue", "--as", "tester")
-merge_body = sh(root, "git", "log", "-1", "--format=%B").stdout
+merge_body = sh(root, "git", "log", "-1", "--merges", "--format=%B").stdout
 check("--continue without repeating --impact commits with both the brief change and Architecture-Impact",
       rc == 0 and "Changed from the brief (H083): brief said X; did Y; Y serves the purpose" in merge_body
       and "Architecture-Impact: none - no architecture change needed" in merge_body, said + merge_body)
@@ -1403,6 +1403,9 @@ check("batch gate failure resets main to pre-batch commit, pushes nothing, and l
       and "MERGE_JOB.py gemini/h201-first" in fail2_s and "MERGE_JOB.py gemini/h202-second" in fail2_s,
       (rc_f1, rc_f2, sh(b_root, "git", "rev-parse", "HEAD").stdout.strip(), pre_fail_sha, fail2_s))
 
+check("a failed batch gate leaves no metrics rows",
+      not integrate.job_metrics.json_lines(integrate.Path(b_root) / integrate.job_metrics.JOBS))
+
 # 16c. Passing gate merges both, pauses once for review, then --continue runs gate once and pushes once
 write(b_root, "tools/gate.sh", "#!/bin/sh\necho 'gate: PASS'\nexit 0\n")
 write(b_root, "docs/notes.md", "Example: Q-new-9.\n")
@@ -1429,6 +1432,10 @@ check("batch merge with --continue runs gate once, marks H201/H202 merged, leave
       and st_after_batch["jobs"]["H203"]["state"] == "done"
       and sh(b_root, "git", "rev-parse", "HEAD").stdout.strip() == sh(b_root, "git", "rev-parse", "origin/main").stdout.strip(),
       (rc_ok1, rc_ok2, batch_out, buf_ok2.getvalue(), st_after_batch))
+batch_metrics = integrate.job_metrics.json_lines(integrate.Path(b_root) / integrate.job_metrics.JOBS)
+check("the gated batch records one row per job with distinct merge parents",
+      [row["job"] for row in batch_metrics] == ["H201", "H202"]
+      and len({row["merge"] for row in batch_metrics}) == 2, batch_metrics)
 check("two-job batch prints the unnumbered placeholder summary line once",
       len(not_num_lines) == 1
       and "not numbered: 1 placeholder in 1 file (python3 tools/NUMBER_A_NEW_ID.py --dry-run lists them)" in not_num_lines[0],

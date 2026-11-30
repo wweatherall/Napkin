@@ -880,6 +880,16 @@ def main(argv=None):
         return 1
 
 
+def report_metric_findings(directory, journal, modules, selected):
+    try:
+        import job_metrics
+
+        saved = saved_results(journal, modules)
+        job_metrics.after_mutation(ROOT, directory, [saved[m.id] for m in selected if m.id in saved])
+    except Exception as exc:
+        print(f"mutate: job metrics findings failed: {exc}", file=sys.stderr)
+
+
 def run_or_export(args, directory, budget):
     gd = args.gd_paths is not None
     modules = load_modules(ROOT, args.gd_paths, find_gd_mutants if gd else find_mutants)
@@ -936,6 +946,7 @@ def run_or_export(args, directory, budget):
     finally:
         for sig, handler in previous_handlers.items():
             signal.signal(sig, handler)
+        report_metric_findings(directory, journal, modules, selected)
     return 0
 
 

@@ -281,6 +281,15 @@ def hhmm(t):
     return time.strftime("%H:%M", time.localtime(t)) if t else "?"
 
 
+def bump_job_count(st, jid, key, kind):
+    """Keep counts past the queue event history, seeding jobs already in progress."""
+    entry = st["jobs"][jid]
+    previous = entry.get(key)
+    if type(previous) is not int:
+        previous = sum(event.get("kind") == kind and event.get("job") == jid for event in st["events"])
+    entry[key] = previous + 1
+
+
 def event(st, kind, jid, text, now):
     st["events"].append({"at": now, "kind": kind, "job": jid, "text": text})
 
@@ -691,10 +700,13 @@ def _take(cwd, agent, session, now=None, out=print):
         except Exception:
             default_space = f"{agent}-coder"
         space = os.environ.get("NAPKIN_SPACE") or default_space
-        entry = {**{k: prev[k] for k in ("notes", "returned", "base", "windows", "resume_cmd") if k in prev},
+        entry = {**{k: prev[k] for k in ("notes", "returned", "base", "windows", "resume_cmd",
+                   "return_count", "question_count") if k in prev},
                  "state": "in progress", "agent": agent, "session": session, "branch": branch,
                  "worktree": wt, "handoff": job["name"], "space": space, "taken": now, "beat": now,
                  "attempt": prev.get("attempt", 0) + 1}
+        if not prev:
+            entry.update(return_count=0, question_count=0)
         if base_ref != "main":
             entry["base"] = base_ref
         launched_info = st.get("launched", {}).pop(job["id"], None) or {}
@@ -931,6 +943,7 @@ def answer(cwd, jid, text, source="integrator", now=None, out=print):
         j.setdefault("answers", []).append({"from": who, "text": text})
         j.pop("question_pending", None)
         j.update(state="in progress", beat=now)
+        bump_job_count(st, jid, "question_count", "answered")
         event(st, "answered", jid, text, now)
     out(f"{jid}: answer from {who} recorded")
     record_journal(main_root(cwd), f"answered {jid} ({who}): {text[:100]}")
@@ -1502,6 +1515,7 @@ def return_job(cwd, jid, notes, now=None, out=print):
         clear_question(j)
         j.update(state="returned", notes=notes, returned=now, session=None)
         st.get("launched", {}).pop(jid, None)
+        bump_job_count(st, jid, "return_count", "returned")
         event(st, "returned", jid, notes, now)
         branch = j.get("branch")
         stacked = stacked_on(st, branch)

@@ -110,6 +110,30 @@ Architecture: lines, the response) and CLAUDE.md (commit trailers); this page sa
 - Small fixes (P22): merge and push the standing `small-fixes` (and `codex/small-fixes`) branch when the gate
   passes, without asking; list the fixes for William at the end of the session.
 
+## Job metrics (T186)
+
+Single and batch merges record their jobs in `docs/metrics/jobs.jsonl` before pushing. The recorder uses the merge
+commit’s parents for the job diff, the archived brief for predictions, and the queue and submit feedback for the job
+history. A failed recording prints its reason and leaves the merge in place. Use `python3 tools/job_metrics.py record H0NN`
+to recover a missed row and commit the result. Run `python3 tools/job_metrics.py backfill` once to seed historical rows,
+then commit the journal. Historical rows feed the scorecard without advancing the review schedule. Unavailable fields
+are blank.
+
+Run `python3 tools/job_metrics.py card` to see the last 20 jobs against the preceding 20. Named checks in
+`tests/test_inventory.json` supply the ruling evidence. P21 gives a named comparison count until predictions have
+explicit IDs. Mark those with `# P21 prediction: <id>` in the viewport and include `P21 <id>` and FreeCAD in the
+corresponding named comparison. Run the inventory after adding checks to include them in the scorecard.
+
+Findings turn into open follow-ups every 10 recorded merges. A mutation run also checks its saved results for weak
+files and compares them with the preceding run in the same lane. Commit any mutation findings in
+`docs/follow-ups.md` before the next merge. For an exported run, use
+`python3 tools/job_metrics.py findings --mutation <results> --previous-mutation <prior-results>` (the prior results
+are optional). The follow-up history keeps dismissed findings closed.
+
+The review generated every `review_every` recorded merges appears in William’s to-dos. Check off its checkbox and
+the next to-do sync removes it. The next review replaces the preceding one. William can adjust the cadence and
+the scorecard’s relative finding margin in `tools/hopper_settings.toml`.
+
 ## The map (P28)
 - `ARCHITECTURE.md` and `docs/protocol.md` are yours. A job with `Architecture:` lines stops at merge with the
   merge staged and prints them: write them in (the reviewer checks prose against code), then
@@ -143,7 +167,10 @@ Architecture: lines, the response) and CLAUDE.md (commit trailers); this page sa
 - The shared hot spots (the decision log's indexes, the handoff, viewport/main.gd, the map) stay small edits
   made once the work is done.
 - A job touching saving, reloading or the worker link gets a "What can fail" section in its brief (P42; the
-  entry template has it): you write it, from reading the code, since you aren't the builder.
+  entry template has it): you write it, from reading the code, since you aren't the builder. For a scored risk,
+  put the test’s exact name in backticks after `Check:` on that case. Record effort when writing the brief with
+  `Brief effort: files_read=4 questions=1 revisions=0 full=false` (`full=true` when the brief needed a spike), and
+  record its category on a `Kind:` line.
 - A follow-up a job takes on: clear its line from docs/follow-ups.md yourself when you write the job (the brief names
   it), so jobs don't all list that file and overlap (H148, H149). If a worker must clear one, it goes on Touches and in
   the code commit, before the quick test: `job.py done` reuses a pass only across commits that change the handoff (H091).

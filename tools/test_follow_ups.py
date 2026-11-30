@@ -153,9 +153,10 @@ shutil.rmtree(tmp)
 root = repo()
 rc, said = branch(root, "\nResponse: done.\n\nFollow-up: retire the old flag\n- Follow-up: say which key Paint takes\n"
                         "For the integrator: add the feature-test line to featuretest.sh\n")
-merge_files = sh(root, "git", "show", "--name-only", "--format=", "HEAD").stdout.split()
+merge = sh(root, "git", "log", "-1", "--merges", "--format=%H").stdout.strip()
+merge_files = sh(root, "git", "diff", "--name-only", merge + "^1", merge).stdout.split()
 check("the merge went in, with docs/follow-ups.md in the merge commit",
-      rc == 0 and FU in merge_files and sh(root, "git", "log", "-1", "--format=%s").stdout.startswith("Merge claude/h060"), said)
+      rc == 0 and FU in merge_files and sh(root, "git", "log", "-1", "--format=%s", merge).stdout.startswith("Merge claude/h060"), said)
 check("both follow-ups are in the file, under the entry's ID",
       [l.split(": ", 1)[1] for l in integrate.open_follow_ups(read(root, FU))] == ["retire the old flag", "say which key Paint takes"]
       and all(l.startswith("- H060 (") for l in integrate.open_follow_ups(read(root, FU))), read(root, FU))
