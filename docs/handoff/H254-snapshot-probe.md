@@ -1,6 +1,6 @@
 ### H254 — T204: probe the cost of a snapshot per op, measured in FreeCAD 1.1.4
 
-Author: Claude (integrator) | Date: 2026-11-30 | Status: open | For: codex
+Author: Claude (integrator) | Date: 2026-11-30 | Status: answered | For: codex
 
 References: T204; A23 (each action is one FreeCAD undo transaction); the code probe review,
 docs/proposals/code-probe-review.md findings 19 and 20; William, 2026-11-30, asking what "a snapshot per op" would
@@ -40,3 +40,15 @@ and a recommendation: keep today's design, keyframes, or a copy per op, with the
 way of copying is fast enough, say so plainly: that is a useful answer.
 
 Checks: none: this job measures and reports. Result line: the recommendation and the two or three numbers behind it.
+
+**Response (Claude, opus-coder, 2026-11-30)**: branch claude/h254-snapshot-probe, commit 5e85071.
+docs/proposals/snapshot-probe.md has the five tables (fixture, 50 and 200 boards, three runs each, load 2.8 to 4.2),
+fidelity checks, the session.py code by function, the risks and the recommendation. Verified: open-from-saveCopy
+restores every SS* property, expression, link, mirror, Tip, Visibility and material, and gives the same
+export; `restoreContent` loses every `through_all` expression and `copyObject` changes stock frames and cuts, so
+neither can be used. FreeCAD's `UndoRedoMemSize` reads 0 in freecadcmd, so FreeCAD's undo memory is unmeasured
+(process RSS is given instead). No IDs added; no open questions.
+Changed from the brief: it said measure with the --heavytest model if one exists; there is none saved (heavy.gd opens any --model), so the ~200 model is the fixture unit forty times; the brief allowed building it.
+Changed from the brief: probe scripts were to stay in scratch/; I also copied them and the raw results to comitatus/04_Personal_Space/opus-coder/Code_Experiments/h254-snapshot-probe/ so the report's numbers can be rerun after the worktree goes.
+Follow-up: a job to rebuild past 20 undo steps from the newest autosave's bytes (save() keeps the last few, tagged with their ops; the floor copy becomes keyframe 0): 5.4 s to about 0.3 s plus replay on 200 boards; no change within 20 steps.
+Result: 5e85071; quick test passed (tools scope); keep today's design: undo of one action on 200 boards is 10 ms today against 304 ms from a copy, a copy costs 160 ms per action while UndoMode 0 saves nothing, and 100 copies hold 124 MB without outliving the session; worth a follow-up: rebuild past 20 from the latest autosave (5.4 s today).
