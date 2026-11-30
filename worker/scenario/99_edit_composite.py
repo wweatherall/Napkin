@@ -622,10 +622,10 @@ def _run_combos(ctx, root_dir):
     os.makedirs(cmb_dir, exist_ok=True)
     s = Session(None)
     try:
-        s.sync(_board(1))
+        s.sync(_board(1)[:1])  # a rectangle only: no mesh write to make the folder for it
         new_dir = os.path.join(cmb_dir, "not-yet", "out")
         s.export(new_dir)
-        ctx.check("export creates its output folder", os.path.exists(os.path.join(new_dir, "bodies.json")))
+        ctx.check("export before the first board creates its output folder", os.path.exists(os.path.join(new_dir, "bodies.json")))
     finally:
         s.close()
     base = [_g_rect("r1", [0, 0, 0], [100, 100]),
