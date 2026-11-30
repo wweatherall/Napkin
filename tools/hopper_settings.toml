@@ -25,7 +25,7 @@ claude = 0.25        # higher, because the integrator is usually a Claude sessio
 
 [quota_floor_weekly]
 # Left of the week: can be lower, since a full 5-hour window may still fit inside what's left.
-gemini = 0.05
+gemini = 0.01        # William, 2026-11-30: run Gemini down to 1% of the week (Codex out of credits)
 codex = 0.15
 claude = 0.25
 
@@ -45,8 +45,8 @@ integrator_quiet_minutes = 20
 # Who takes each kind of job, first choice first. The hopper skips anyone at their quota floor; if everyone in a
 # list is at their floor, the job waits. Each item is "agent" (it uses the model in [models]) or "agent:model".
 # Agents: "gemini", "codex", "claude". The names on the left are a job's For: line.
-either = ["gemini", "codex", "claude:sonnet"]    # simpler jobs
-codex = ["codex", "claude:opus"]                 # the complex jobs the integrator writes For: Codex
+either = ["gemini", "claude:sonnet"]    # simpler jobs. Codex out of credits 2026-11-30: put "codex" back second when it has them
+codex = ["claude:opus"]                 # the complex jobs the integrator writes For: Codex (Codex out of credits 2026-11-30: put "codex" back first)
 gemini = ["gemini"]
 claude = ["claude"]
 
