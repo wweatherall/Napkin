@@ -429,6 +429,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T192 | Contracts for the five op types that have none (move, mirror, push_pull, fit, property_... | On the board (H242) |
 | T193 | mutate.py scores a candidate test against the mutants a group of tests caught (--target... | Open |
 | T194 | Composite test for the worker link and saving group (serve, model_units, outside_save, ... | Open |
+| T195 | Composite test for the editing group (combos, arrays, branch_ids, generations, cut_ties... | Open |
 
 ## Tunables
 
