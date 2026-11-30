@@ -19,4 +19,10 @@ FreeCAD first: not a FreeCAD feature; skip.
 Checks: kept N of M against the four files' targets, the lost list; time added; whether test_native can
 leave the dense set; the behaviours list.
 
+Learned from H243 and H244 (integrator, 2026-11-30): run `mutate.py --score` in the background, not under
+`job.py run` (its 10-minute watchdog kills a long run); don't edit a module you are scoring against (every
+target in an edited file goes stale and is skipped: H244 lost all of serve.py's score that way), and if you
+must, say so in the response; put the lost list (grouped by function) in the response itself, since the job's
+scratch folder is deleted at merge.
+
 What can fail: as H245.
