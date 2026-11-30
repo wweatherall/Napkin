@@ -1,0 +1,1032 @@
+# runner: python3 (it starts freecadcmd itself)
+"""Composite worker link, units, length protocol, and outside-save test (T194).
+
+Distills test_serve.py, test_model_units.py, test_outside_save.py, and test_length_protocol.py
+into one scripted session with settable worker timers (SERVE_IDLE_SAVE_S, SERVE_WATCH_S,
+SERVE_IDLE_EXIT) and one persistent FreeCAD helper process.
+  python3 worker/test_link_composite.py   (TESTDIR=<folder>; FREECAD=<freecadcmd>)"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+import zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+from test_link import (Checks, Window, board_ops, freecad_command, fresh_model as _fresh_model,
+                       missing, read_only, start_worker, sync, unreadable)
+
+tmp = os.path.abspath(os.environ.get("TESTDIR") or tempfile.mkdtemp(prefix="napkin-link-"))
+os.makedirs(tmp, exist_ok=True)
+checks = Checks("LINK COMPOSITE")
+check = checks.check
+
+FAST_ENV = {"SERVE_IDLE_SAVE_S": "0.02", "SERVE_WATCH_S": "0.02", "SERVE_IDLE_EXIT": "0.2"}
+
+# Persistent FreeCAD helper process for direct .FCStd edits, plain files, Meta edits, and Session checks.
+FC_HELPER = os.path.join(tmp, "freecad_helper.py")
+with open(FC_HELPER, "w") as f:
+    f.write('''import json, os, sys, FreeCAD as App
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.environ["SESSION_SRC"])
+print("HELPER_READY", flush=True)
+for line in sys.stdin:
+    line = line.strip()
+    if not line:
+        continue
+    req = json.loads(line)
+    cmd = req.get("cmd")
+    if cmd == "quit":
+        break
+    if cmd == "plain":
+        doc = App.newDocument("Old")
+        doc.saveAs(req["model"])
+        App.closeDocument(doc.Name)
+        print("HELPER_RESP:" + json.dumps({"ok": True}), flush=True)
+    elif cmd == "set_meta":
+        doc = App.openDocument(req["model"])
+        meta = doc.Meta
+        for k, v in (req.get("meta") or {}).items():
+            if v is None:
+                meta.pop(k, None)
+            else:
+                meta[k] = v
+        doc.Meta = meta
+        doc.save()
+        App.closeDocument(doc.Name)
+        print("HELPER_RESP:" + json.dumps({"ok": True}), flush=True)
+    elif cmd == "edit":
+        doc = App.openDocument(req["model"])
+        edits = req.get("meta") or {}
+        if edits:
+            meta = doc.Meta
+            for key, value in edits.items():
+                if value is None:
+                    meta.pop(key, None)
+                else:
+                    meta[key] = value
+            doc.Meta = meta
+        if req.get("label") is not None:
+            doc.Label = req["label"]
+        add = float(req.get("add", 12))
+        if add:
+            ex = [o for o in doc.Objects if o.TypeId == "Part::Extrusion"][0]
+            ex.LengthFwd = ex.LengthFwd.Value + add
+        doc.recompute()
+        doc.save()
+        App.closeDocument(doc.Name)
+        print("HELPER_RESP:" + json.dumps({"ok": True}), flush=True)
+    elif cmd == "read_label":
+        doc = App.openDocument(req["model"])
+        label = doc.Label
+        App.closeDocument(doc.Name)
+        print("HELPER_RESP:" + json.dumps({"ok": True, "label": label}), flush=True)
+    elif cmd == "session_meta":
+        from session import Session
+        session = Session(req["model"], fresh=True)
+        ops = req["ops"]
+        session.sync(ops[:2])
+        session.save()
+        old_meta = dict(session.doc.Meta)
+        mismatch = session._file_ops(session.path, session.rev + 1) == []
+        session.sync(ops)
+        write = session._write
+        def fail_write(g, outdir):
+            meta = session.doc.Meta
+            assert meta["NapkinRev"] == "2" and json.loads(meta["NapkinOps"]) == ops
+            raise OSError("injected save failure")
+        session._write = fail_write
+        try:
+            session.save()
+        except OSError:
+            restored = session.rev == 1 and dict(session.doc.Meta) == old_meta
+        else:
+            restored = False
+        session._write = write
+        session.save()
+        session.rev_ops.clear()
+        retried = [e["op"] for e in session._file_ops(session.path, 2)] == ops
+        session.close()
+        print("HELPER_RESP:" + json.dumps({
+            "ok": True, "mismatch": mismatch,
+            "rollback": restored and session.rev == 2 and retried,
+        }), flush=True)
+''')
+
+_fc_proc = subprocess.Popen(
+    freecad_command(tmp, FC_HELPER),
+    env=dict(os.environ, SESSION_SRC=HERE),
+    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+)
+# Start the first worker in parallel with the FreeCAD helper so their startups overlap.
+worker = start_worker(tmp, **FAST_ENV)
+
+while True:
+    _line = _fc_proc.stdout.readline()
+    if not _line or _line.strip() == "HELPER_READY":
+        break
+
+
+def _fc_call(req):
+    _fc_proc.stdin.write(json.dumps(req) + "\n")
+    _fc_proc.stdin.flush()
+    while True:
+        line = _fc_proc.stdout.readline()
+        if not line:
+            raise RuntimeError("freecad helper exited unexpectedly")
+        if line.startswith("HELPER_RESP:"):
+            return json.loads(line[len("HELPER_RESP:"):])
+
+
+def freecad_save(model, add=12, label=None, **meta):
+    _fc_call({"cmd": "edit", "model": model, "add": add, "label": label, "meta": meta})
+
+
+def sha(path):
+    return hashlib.sha256(open(path, "rb").read()).hexdigest()
+
+
+def journal(model):
+    with zipfile.ZipFile(model) as z:
+        root = ET.fromstring(z.read("Document.xml"))
+    meta = {i.get("key"): i.get("value") for i in root.findall("./Properties/Property[@name='Meta']/Map/Item")}
+    return json.loads(meta["NapkinJournal"])
+
+
+def meta_units(fcstd):
+    with zipfile.ZipFile(fcstd) as z:
+        xml = z.read("Document.xml").decode("utf-8", "replace")
+    m = re.search(r'<Item key="NapkinUnits" value="([^"]*)"', xml)
+    return m.group(1) if m else None
+
+
+def fresh_model(name):
+    return _fresh_model(tmp, name)
+
+
+def second(w):
+    return board_ops(w, rid="r2", bid="b2", origin=(0, 300, 0))
+
+
+def multi_boards(n):
+    ops = []
+    for i in range(1, n + 1):
+        ops.extend(board_ops(100, rid=f"r{i}", bid=f"b{i}", origin=(0, i * 120, 0), ppid=f"pp{i}"))
+    return ops
+
+
+def thickness(outdir, bid):
+    for b in json.load(open(os.path.join(outdir, "bodies.json"))):
+        if b["id"] == bid:
+            return round(b["world_bbox"][5] - b["world_bbox"][2], 3)
+    return None
+
+
+def wait_outside(win, model, timeout=10):
+    return win.wait("outside_save", timeout=timeout, model=model)
+
+
+def stray(win):
+    return [m for m in win.extra if m.get("cmd") == "outside_save"]
+
+
+def cycle_win(win, port):
+    """Say bye on `win` after opening its replacement so the worker never sees zero clients prematurely."""
+    nxt = Window(port)
+    win.ask({"cmd": "bye"}, "bye")
+    win.drop()
+    return nxt
+
+
+# 0. Socket framing: buffered events before a command reply.
+reader, writer = socket.socketpair()
+queued = Window.__new__(Window)
+queued.sock, queued.buf, queued.extra, queued.seq = reader, b"", [], 0
+try:
+    writer.sendall(b'{"cmd":"saved","model":"one"}\n{"cmd":"saved","model":"two"}\n'
+                   b'{"cmd":"focus"}\n{"cmd":"sync"}\n')
+    check("a command reply can follow unsolicited events", queued.wait("sync") == {"cmd": "sync"})
+    check("waiting retrieves saved and focus events already buffered before the reply",
+          queued.wait("saved", model="two") == {"cmd": "saved", "model": "two"}
+          and queued.wait("saved", model="one") == {"cmd": "saved", "model": "one"}
+          and queued.wait("focus") == {"cmd": "focus"}
+          and queued.extra == [])
+finally:
+    reader.close()
+    writer.close()
+
+check("a worker started on port 0 binds a free port itself and reports it in SERVE_PORT_FILE (T47)",
+      worker.port > 0 and f"listening on 127.0.0.1:{worker.port}" in open(worker.log).read(), worker.port)
+
+try:
+    # --- PART 1: Multi-window serve, ownership, save failures, T110 helpers, drawing export ---
+    m1, m2 = fresh_model("serve_one"), fresh_model("serve_two")
+    a, b = Window(worker.port), Window(worker.port)
+    ha, hb = a.ask({"cmd": "hello", "seq": 11}, "hello"), b.ask({"cmd": "hello", "seq": None}, "hello")
+    check("both windows reach the same worker, which says who it is",
+          ha and hb and ha["app"] == "napkin" and ha["pid"] == hb["pid"] and len(ha["worker"]) == 32, (ha, hb))
+    with open(os.path.join(HERE, "serve.py")) as f:
+        version = int(re.search(r"^PROTOCOL_VERSION = (\d+)$", f.read(), re.M).group(1))
+    with open(os.path.join(HERE, "..", "viewport", "main.gd")) as f:
+        window_version = int(re.search(r"^const PROTOCOL_VERSION := (\d+)$", f.read(), re.M).group(1))
+    check("hello carries the protocol version (serve.py PROTOCOL_VERSION), the same main.gd checks for",
+          ha.get("protocol") == version == window_version == 26 and isinstance(ha.get("protocol"), int),
+          (ha.get("protocol"), version, window_version))
+    rp_unknown = a.ask({"cmd": "replay", "model": m1, "seq": 10}, "replay")
+    check("replay command is rejected as an unknown command (H176)",
+          rp_unknown and not rp_unknown["ok"] and rp_unknown.get("cmd") == "replay"
+          and "unknown cmd 'replay'" in rp_unknown.get("error", ""), rp_unknown)
+    check("hello echoes its seq (T70)", ha and ha.get("seq") == 11 and "seq" in hb and hb["seq"] is None, (ha, hb))
+
+    oa = a.ask({"cmd": "open", "model": m1, "fresh": True, "seq": 12}, "open")
+    ob = b.ask({"cmd": "open", "model": m2, "fresh": True}, "open")
+    check("each window opens its own model", oa["ok"] and ob["ok"], (oa, ob))
+    check("an open reply echoes its seq and model, so a late one can be told apart (T70)",
+          oa.get("seq") == 12 and oa["model"] == os.path.abspath(m1), oa)
+    sa, sb = sync(a, m1, board_ops(300)), sync(b, m2, board_ops(500))
+    vols = [json.load(open(os.path.join(m + "-out", "bodies.json")))[0]["volume_mm3"] for m in (m1, m2)]
+    check("both get their own board, in their own document", sa["ok"] and sb["ok"] and vols == [300 * 100 * 18, 500 * 100 * 18],
+          (sa.get("error"), sb.get("error"), vols))
+    check("serve-mode sync without SERVE_STATUS_FILE writes no status.json (H172)",
+          not os.path.exists(os.path.join(m1 + "-out", "status.json"))
+          and not os.path.exists(os.path.join(m2 + "-out", "status.json")),
+          (os.listdir(m1 + "-out"), os.listdir(m2 + "-out")))
+    saved = a.wait("saved", timeout=10, model=m1)
+    check("the window that owns a model hears when it's saved", saved is not None and saved["model"] == m1, saved)
+    ob2 = b.ask({"cmd": "open", "model": m1, "seq": 13}, "open")
+    focus = a.wait("focus", timeout=5, model=m1)
+    check("opening a model another window has is refused (one window per model)",
+          ob2 and not ob2["ok"] and ob2["error"] == "already_open" and ob2.get("seq") == 13, ob2)
+    fl = b.ask({"cmd": "flush", "seq": 14}, "flush")
+    check("flush echoes its seq (T70)", fl and fl.get("seq") == 14, fl)
+    check("and the window that has it is asked to come forward", focus is not None and focus["model"] == m1, focus)
+    sb2 = sync(b, m1, board_ops(50))
+    check("a sync on another window's model is refused too", not sb2["ok"] and "another window" in sb2["error"], sb2)
+    bye = a.ask({"cmd": "bye", "seq": 15}, "bye")
+    check("a window leaving says bye (its model saved and let go)", bye is not None and bye["ok"] and bye.get("seq") == 15, bye)
+    a.close()
+    ob3 = b.ask({"cmd": "open", "model": m1}, "open")
+    check("then the other window can open it, with its work", ob3["ok"] and len(ob3["ops"]) == 2, ob3)
+
+    # T79: a save that fails stays pending, the window is told, timer does not retry, flush retries.
+    m3 = fresh_model("readonly_fail")
+    ro = os.path.dirname(m3)
+    b.ask({"cmd": "open", "model": m3, "fresh": True}, "open")
+    sync(b, m3, board_ops(200))
+    first = b.wait("saved", timeout=10, model=m3)
+    with read_only(ro):
+        sync(b, m3, board_ops(250))
+        bad = b.wait("save_failed", timeout=10, model=m3)
+        check("a save that fails tells the window that owns the model (save_failed: model, rev, error)",
+              bad is not None and bad["model"] == m3 and first and bad["rev"] == first["rev"] + 1
+              and bad.get("error") == f"PermissionError: the folder {os.path.basename(ro)} is read-only",
+              (first, bad))
+        time.sleep(0.08)                        # 4x SERVE_IDLE_SAVE_S=0.02: timer doesn't retry a failed save
+        fl2 = b.ask({"cmd": "flush", "seq": 17}, "flush")
+        tries = [m for m in b.extra if m.get("cmd") == "save_failed"]
+        check("the timer doesn't retry a failed save; flush does, and answers not ok with what failed",
+              len(tries) == 1 and fl2 and not fl2["ok"] and fl2.get("seq") == 17 and fl2["saved"] == []
+              and [f["rev"] for f in fl2["failed"]] == [bad["rev"]] and os.path.basename(m3) in fl2.get("error", ""),
+              (len(tries), fl2))
+    fl3 = b.ask({"cmd": "flush", "seq": 18}, "flush")
+    landed = next((m for m in reversed(b.extra) if m.get("cmd") == "saved"), None)
+    jr = journal(m3)
+    check("once the folder is writable again the retry saves the same revision, and flush answers ok",
+          fl3 and fl3["ok"] and fl3["saved"] == [{"model": m3, "rev": bad["rev"]}] and fl3["failed"] == []
+          and landed and landed["rev"] == bad["rev"] and jr["rev"] == bad["rev"] and len(jr["ops"]) == 2
+          and not os.path.exists(os.path.join(ro, "readonly_fail.napkin.json")),
+          (fl3, landed, jr.get("rev")))
+    fl4 = b.ask({"cmd": "flush", "seq": 19}, "flush")
+    check("a flush with nothing pending saves nothing and answers ok", fl4["ok"] and fl4["saved"] == [], fl4)
+    b.ask({"cmd": "bye"}, "bye")
+    b.drop()
+
+    # T110 helpers: read_only, unreadable, missing, Window.drop
+    w = Window(worker.port)
+    mh = fresh_model("helper_ro")
+    w.ask({"cmd": "open", "model": mh, "fresh": True}, "open")
+    sync(w, mh, board_ops(200))
+    w.ask({"cmd": "flush", "model": mh}, "flush")
+    w.extra.clear()
+    with read_only(os.path.dirname(mh)):
+        sync(w, mh, board_ops(260))
+        fl_ro = w.ask({"cmd": "flush", "model": mh}, "flush")
+        sf_ro = w.wait("save_failed", timeout=5, model=mh)
+    fl_ok = w.ask({"cmd": "flush", "model": mh}, "flush")
+    check("helper read_only fails a flush with the read-only message and restores writes after",
+          fl_ro and not fl_ro["ok"] and sf_ro and "read-only" in sf_ro.get("error", "")
+          and fl_ok and fl_ok["ok"] and len(fl_ok["saved"]) == 1, (fl_ro, sf_ro, fl_ok))
+    w = cycle_win(w, worker.port)
+
+    mf = fresh_model("helper_file")
+    w.ask({"cmd": "open", "model": mf, "fresh": True}, "open")
+    sync(w, mf, board_ops(300))
+    w.ask({"cmd": "flush", "model": mf}, "flush")
+    w = cycle_win(w, worker.port)
+    with unreadable(mf):
+        o_unr = w.ask({"cmd": "open", "model": mf}, "open")
+    o_unr_after = w.ask({"cmd": "open", "model": mf}, "open")
+    check("helper unreadable makes opening fail with an error reply and restores the file after",
+          o_unr and not o_unr["ok"] and o_unr_after and o_unr_after["ok"] and len(o_unr_after["ops"]) == 2,
+          (o_unr, o_unr_after))
+    w = cycle_win(w, worker.port)
+
+    with missing(mf):
+        r_miss = w.ask({"cmd": "reload", "model": mf, "outdir": mf + "-out"}, "reload")
+    o_miss_after = w.ask({"cmd": "open", "model": mf}, "open")
+    check("helper missing moves the file aside (reload fails) and restores it so open succeeds after",
+          r_miss and not r_miss["ok"] and o_miss_after and o_miss_after["ok"] and len(o_miss_after["ops"]) == 2,
+          (r_miss, o_miss_after))
+    w = cycle_win(w, worker.port)
+
+    w_drop = Window(worker.port)
+    w_drop.ask({"cmd": "hello"}, "hello")
+    w_drop.drop()
+    h_other = w.ask({"cmd": "hello"}, "hello")
+    check("helper Window.drop closes without bye while the worker keeps answering another window",
+          worker.proc.poll() is None and h_other and h_other.get("ok"), h_other)
+
+    # T125: explicit drawing export via serve
+    md = fresh_model("drawing_serve")
+    md_dir, md_out = os.path.dirname(md), md + "-out"
+    w.ask({"cmd": "open", "model": md, "fresh": True}, "open")
+    sync(w, md, board_ops(300))
+    w.ask({"cmd": "flush", "model": md}, "flush")
+    with read_only(md_dir):
+        w.ask({"cmd": "sync", "model": md, "oplog": {"units": "mm", "ops": board_ops(300)},
+               "outdir": md_out, "drawing": True}, "sync")
+        fl_draw_ro = w.ask({"cmd": "flush", "model": md}, "flush")
+    fl_draw_ok = w.ask({"cmd": "flush", "model": md}, "flush")
+    views_file = os.path.join(md_out, "views.json")
+    has_td = "TechDraw" in zipfile.ZipFile(md).read("Document.xml").decode()
+    baks = [n for n in os.listdir(md_dir) if ".FCBak" in n]
+    check("serve drawing export retries after read-only, writes views.json, leaves no TechDraw or .FCBak",
+          fl_draw_ro and not fl_draw_ro["ok"] and fl_draw_ok and fl_draw_ok["ok"]
+          and os.path.exists(views_file) and not has_td and not baks,
+          (fl_draw_ro, fl_draw_ok, os.path.exists(views_file), has_td, baks))
+    os.remove(views_file)
+    sync(w, md, board_ops(350))
+    w.ask({"cmd": "flush", "model": md}, "flush")
+    check("next ordinary edit+save after drawing export in serve does not re-generate views.json",
+          not os.path.exists(views_file) and not [n for n in os.listdir(md_dir) if ".FCBak" in n],
+          os.path.exists(views_file))
+    w = cycle_win(w, worker.port)
+
+    # --- PART 2: Length protocol & P21 round-trip ---
+    for ident, texts, expected in [(1, ["1in + 5mm", '3/4"'], [30.4, 19.05]),
+                                   (2, ['1-1/2"'], [12.7]),
+                                   (3, ["19"], [19.0])]:
+        lr = w.ask({"cmd": "length", "request_id": ident, "texts": texts}, "length")
+        check(f"length protocol request {ident} ({texts[0]})",
+              lr and lr["cmd"] == "length" and lr["request_id"] == ident and lr["ok"]
+              and all(abs(x - y) < 1e-8 for x, y in zip(lr["values"], expected)), lr)
+
+    rt_samples = [
+        ("8' 3 1/4\"", 2520.95, "in"), ("-8' 3 1/4\"", -2520.95, "in"), ("1' 0\"", 304.8, "in"),
+        ("1' 1/2\"", 317.5, "in"), ("-1' 1/2\"", -317.5, "in"), ("99 1/4\"", 2520.95, "in"),
+        ("-99 1/4\"", -2520.95, "in"), ("3/4\"", 19.05, "in"), ("-3/4\"", -19.05, "in"),
+        ("1/64\"", 25.4 / 64.0, "in"), ("0\"", 0.0, "in"), ("99.25\"", 2520.95, "in"),
+        ("0.125\"", 3.175, "in"), ("1.234 m", 1234.0, "m"), ("12.5 cm", 125.0, "cm"),
+        ("19.06 mm", 19.06, "mm"), ("-19.1 mm", -19.1, "mm"), ("12", 304.8, "in"),
+        ("3/4", 19.05, "in"), ("19mm", 19.0, "in"), ("2.5", 25.0, "cm"), ("1.5", 1500.0, "m"),
+    ]
+    rt_wrong = []
+    for idx, (text, want_mm, du) in enumerate(rt_samples, 10):
+        lr = w.ask({"cmd": "length", "request_id": idx, "texts": [text], "default_unit": du}, "length")
+        if not lr or not lr.get("ok") or abs(lr["values"][0] - want_mm) > 1e-6:
+            rt_wrong.append((text, du, want_mm, lr))
+    check("FreeCAD's length_input round-trips all formatted styles and bare-number default_units (P21)",
+          not rt_wrong, rt_wrong[:5])
+
+    # --- PART 3: Model units (before first worker quit) ---
+    mu1 = fresh_model("units_save_only")
+    o = w.ask({"cmd": "open", "model": mu1, "fresh": True}, "open")
+    check("new model open reply has no units field", o and o["ok"] and "units" not in o, o)
+    su = w.ask({"cmd": "set_units", "model": mu1, "units": "ft-in:1/32"}, "set_units")
+    check("set_units succeeds and advances anticipated rev", su and su["ok"] and su["units"] == "ft-in:1/32" and su["rev"] == 1, su)
+    bad_su = w.ask({"cmd": "set_units", "model": mu1, "units": "furlongs"}, "set_units")
+    check("set_units refuses an unknown units spec", bad_su and not bad_su["ok"], bad_su)
+    fl = w.ask({"cmd": "flush", "model": mu1}, "flush")
+    check("flush saves the units-only change", fl and fl["ok"] and len(fl["saved"]) == 1 and meta_units(mu1) == "ft-in:1/32",
+          (fl, meta_units(mu1)))
+    w = cycle_win(w, worker.port)
+
+    mu2 = fresh_model("units_rebuild")
+    w.ask({"cmd": "open", "model": mu2, "fresh": True}, "open")
+    w.ask({"cmd": "set_units", "model": mu2, "units": "in-frac:1/16"}, "set_units")
+    many = multi_boards(12)
+    s1 = sync(w, mu2, many)
+    check("24 actions synced", s1 and s1["ok"], s1)
+    s2 = sync(w, mu2, many[:2])
+    check("undoing past 20 actions triggers a rebuild", s2 and s2["ok"] and s2["result"]["how"] == "rebuilt", s2)
+    w.ask({"cmd": "flush", "model": mu2}, "flush")
+    w = cycle_win(w, worker.port)
+
+    mu3 = fresh_model("units_floor_rebuild")
+    w.ask({"cmd": "open", "model": mu3, "fresh": True}, "open")
+    sync(w, mu3, multi_boards(1))
+    w.ask({"cmd": "set_units", "model": mu3, "units": "mm:1"}, "set_units")
+    w.ask({"cmd": "flush", "model": mu3}, "flush")
+    freecad_save(mu3, add=10.0)
+    ev = wait_outside(w, mu3)
+    check("outside save noticed before floor-copy rebuild check", ev is not None, ev)
+    w.ask({"cmd": "reload", "model": mu3, "outdir": mu3 + "-out"}, "reload")
+    w.ask({"cmd": "set_units", "model": mu3, "units": "in-dec:0.01"}, "set_units")
+    more = multi_boards(13)
+    sync(w, mu3, more)
+    s_reb = sync(w, mu3, more[:4])
+    check("undoing past 20 steps above floor rebuilds from floor copy", s_reb and s_reb["ok"] and s_reb["result"]["how"] == "rebuilt", s_reb)
+    w.ask({"cmd": "flush", "model": mu3}, "flush")
+    w = cycle_win(w, worker.port)
+
+    mu4 = fresh_model("units_undo_keeps")
+    w.ask({"cmd": "open", "model": mu4, "fresh": True}, "open")
+    ops4 = multi_boards(2)
+    sync(w, mu4, ops4)
+    w.ask({"cmd": "set_units", "model": mu4, "units": "cm:0.1"}, "set_units")
+    sync(w, mu4, ops4[:2])
+    w.ask({"cmd": "flush", "model": mu4}, "flush")
+    check("undo after a units change leaves the units intact", meta_units(mu4) == "cm:0.1", meta_units(mu4))
+    w = cycle_win(w, worker.port)
+
+    mu5 = fresh_model("units_old_no_units")
+    _fc_call({"cmd": "plain", "model": mu5})
+    o5 = w.ask({"cmd": "open", "model": mu5}, "open")
+    check("pre-T66 file with no NapkinUnits opens with no units field", o5 and o5["ok"] and "units" not in o5, o5)
+    w.ask({"cmd": "set_units", "model": mu5, "units": "m:0.001"}, "set_units")
+    w.ask({"cmd": "flush", "model": mu5}, "flush")
+    check("and saving writes the chosen units into Meta", meta_units(mu5) == "m:0.001", meta_units(mu5))
+    w = cycle_win(w, worker.port)
+
+    mu6 = fresh_model("units_corrupt")
+    _fc_call({"cmd": "plain", "model": mu6})
+    _fc_call({"cmd": "set_meta", "model": mu6, "meta": {"NapkinUnits": "furlongs"}})
+    check("fixture genuinely has NapkinUnits='furlongs'", meta_units(mu6) == "furlongs", meta_units(mu6))
+    o6 = w.ask({"cmd": "open", "model": mu6}, "open")
+    check("unreadable NapkinUnits ('furlongs') never stops open and reads as unset", o6 and o6["ok"] and "units" not in o6, o6)
+    w.ask({"cmd": "set_units", "model": mu6, "units": "in-frac:1/32"}, "set_units")
+    w.ask({"cmd": "flush", "model": mu6}, "flush")
+    check("subsequent save replaces unreadable Meta with valid units", meta_units(mu6) == "in-frac:1/32", meta_units(mu6))
+    w = cycle_win(w, worker.port)
+
+    mu7 = fresh_model("units_outside_reload")
+    w.ask({"cmd": "open", "model": mu7, "fresh": True}, "open")
+    sync(w, mu7, multi_boards(1))
+    w.ask({"cmd": "set_units", "model": mu7, "units": "mm:0.1"}, "set_units")
+    w.ask({"cmd": "flush", "model": mu7}, "flush")
+    freecad_save(mu7, add=10.0, NapkinUnits="ft-in:1/16")
+    ev7 = wait_outside(w, mu7)
+    check("outside save detected for reload units check", ev7 is not None, ev7)
+    r7 = w.ask({"cmd": "reload", "model": mu7, "outdir": mu7 + "-out"}, "reload")
+    check("reload takes the units in FreeCAD's file", r7 and r7["ok"] and r7.get("units") == "ft-in:1/16", r7)
+    w = cycle_win(w, worker.port)
+
+    mu8 = fresh_model("units_outside_keep_mine")
+    w.ask({"cmd": "open", "model": mu8, "fresh": True}, "open")
+    sync(w, mu8, multi_boards(1))
+    w.ask({"cmd": "set_units", "model": mu8, "units": "mm:0.1"}, "set_units")
+    w.ask({"cmd": "flush", "model": mu8}, "flush")
+    freecad_save(mu8, add=10.0, NapkinUnits="ft-in:1/8")
+    ev8 = wait_outside(w, mu8)
+    check("outside save detected for keep_mine units check", ev8 is not None, ev8)
+    w.ask({"cmd": "set_units", "model": mu8, "units": "in-dec:0.001"}, "set_units")
+    k8 = w.ask({"cmd": "keep_mine", "model": mu8, "outdir": mu8 + "-out"}, "keep_mine")
+    aside8 = (k8 or {}).get("aside") or ""
+    check("Keep Napkin's saves the window's units and preserves FreeCAD's in the aside copy",
+          k8 and k8["ok"] and meta_units(mu8) == "in-dec:0.001" and aside8 and meta_units(aside8) == "ft-in:1/8",
+          (k8, meta_units(mu8), meta_units(aside8) if aside8 else None))
+    w = cycle_win(w, worker.port)
+
+    # --- PART 4: Outside saves (part A, before clean quit) ---
+    mo1 = fresh_model("quiet")
+    out1 = mo1 + "-out"
+    w.ask({"cmd": "open", "model": mo1, "fresh": True}, "open")
+    ops = board_ops(300)
+    sync(w, mo1, ops)
+    w.ask({"cmd": "flush", "model": mo1}, "flush")
+    freecad_save(mo1)
+    fc_sha = sha(mo1)
+    ev = wait_outside(w, mo1)
+    check("an outside save is noticed without a sync, and the window told", ev is not None and ev["model"] == mo1, ev)
+    check("with nothing unsaved it says so, and gives the file's revision", ev and ev["unsaved"] is False and ev["rev"] == 1, ev)
+    r = w.ask({"cmd": "reload", "model": mo1, "outdir": out1}, "reload")
+    check("reload answers with the model's ops and the board FreeCAD changed",
+          r and r["ok"] and r["changed"] == ["b1"] and len(r["ops"]) == 2 and r["dropped"] == [], r)
+    check("the reloaded board has FreeCAD's thickness (18 + 12)", thickness(out1, "b1") == 30.0, thickness(out1, "b1"))
+    check("undo stops at the FreeCAD change (undo_floor = 2)", r and r["undo_floor"] == 2, r and r["undo_floor"])
+    check("reloading leaves FreeCAD's file as it is and writes no sidecars",
+          sha(mo1) == fc_sha and not os.path.exists(os.path.splitext(mo1)[0] + ".napkin.json")
+          and not os.path.exists(os.path.splitext(mo1)[0] + ".floor.FCStd"))
+    bad = sync(w, mo1, ops[:1])
+    check("a sync taking back an op below the floor is refused", bad and not bad["ok"] and "FreeCAD" in bad["error"], bad)
+    sync(w, mo1, ops + second(200))
+    w.ask({"cmd": "flush", "model": mo1}, "flush")
+    label_read = _fc_call({"cmd": "read_label", "model": mo1})
+    expected_label = os.path.splitext(os.path.basename(mo1))[0]
+    with zipfile.ZipFile(mo1) as archive:
+        saved_label = ET.fromstring(archive.read("Document.xml")).find("./Properties/Property[@name='Label']/String").get("value")
+    check("FreeCAD reopens the saved reload with the model's file stem as its label",
+          label_read.get("label") == expected_label and saved_label == expected_label, f"saved label: {saved_label!r}")
+    j = journal(mo1)
+    check("a later save keeps the floor in the journal", j["floor"] == 2 and len(j["ops"]) == 4, (j.get("floor"), len(j["ops"])))
+    check("and no outside save is reported for our own save", wait_outside(w, mo1, 0.15) is None)
+    w = cycle_win(w, worker.port)
+
+    mo2 = fresh_model("busy")
+    out2 = mo2 + "-out"
+    w.ask({"cmd": "open", "model": mo2, "fresh": True}, "open")
+    sync(w, mo2, board_ops(300))
+    w.ask({"cmd": "flush", "model": mo2}, "flush")
+    edit = mo2 + ".edited.FCStd"
+    shutil.copy2(mo2, edit)
+    freecad_save(edit)
+    fc_sha = sha(edit)
+    os.kill(worker.proc.pid, signal.SIGSTOP)
+    _, stopped = os.waitpid(worker.proc.pid, os.WUNTRACED)
+    assert os.WIFSTOPPED(stopped), stopped
+    try:
+        os.makedirs(out2, exist_ok=True)
+        w.send({"cmd": "sync", "model": mo2, "outdir": out2,
+                "oplog": {"format": "oplog/0.1", "units": "mm", "ops": board_ops(300) + second(200)}})
+        os.replace(edit, mo2)
+    finally:
+        os.kill(worker.proc.pid, signal.SIGCONT)
+    landed = w.wait("sync")
+    check("the pending actions land before the outside-save notification", landed and landed["ok"], landed)
+    ev = wait_outside(w, mo2)
+    check("an outside save with actions unsaved says so", ev and ev["unsaved"] is True, ev)
+    time.sleep(0.08)                                     # 4x SERVE_IDLE_SAVE_S=0.02
+    check("no autosave writes over the outside save meanwhile", sha(mo2) == fc_sha)
+    r = w.ask({"cmd": "reload", "model": mo2, "outdir": out2}, "reload")
+    check("the reload takes the actions FreeCAD's save didn't have out of the list",
+          r and [o["id"] for o in r["ops"]] == ["r1", "pp1"] and [o["id"] for o in r["dropped"]] == ["r2", "pp2"], r)
+    check("b2 is gone from the boards and b1 changed", r["changed"] == ["b1"] and r["removed"] == ["b2"], r)
+    sync(w, mo2, board_ops(300) + second(200))
+    w.ask({"cmd": "flush", "model": mo2}, "flush")
+    j = journal(mo2)
+    check("they stay in the journal as dropped, with the revision they came after",
+          [d["op"]["id"] for d in j["dropped"]] == ["r2", "pp2"] and j["dropped"][0]["after_rev"] == 1, j.get("dropped"))
+    w = cycle_win(w, worker.port)
+
+    mo3 = fresh_model("mine")
+    out3 = mo3 + "-out"
+    w.ask({"cmd": "open", "model": mo3, "fresh": True}, "open")
+    sync(w, mo3, board_ops(300))
+    w.ask({"cmd": "flush", "model": mo3}, "flush")
+    freecad_save(mo3)
+    fc_sha = sha(mo3)
+    sync(w, mo3, board_ops(300) + second(200))
+    wait_outside(w, mo3)
+    k = w.ask({"cmd": "keep_mine", "model": mo3, "outdir": out3}, "keep_mine")
+    aside = (k or {}).get("aside") or ""
+    check("Keep Napkin's copies FreeCAD's file aside as <model>.freecad-<time>.FCStd",
+          k and k["ok"] and re.fullmatch(r"mine\.freecad-\d{8}-\d{6}\.FCStd", os.path.basename(aside)) is not None, k)
+    check("the copy is FreeCAD's save, byte for byte", os.path.exists(aside) and sha(aside) == fc_sha)
+    j = journal(mo3)
+    check("then Napkin's version is the model, with every action",
+          sha(mo3) != fc_sha and len(j["ops"]) == 4 and j.get("dropped") == [], len(j["ops"]))
+    sync(w, mo3, board_ops(300) + second(220))
+    w.ask({"cmd": "flush", "model": mo3}, "flush")
+    check("autosave carries on after the choice", journal(mo3)["ops"][2]["size"] == [220, 100])
+    check("one choice, one copy: no second outside save after ours", stray(w) == [] and
+          len([n for n in os.listdir(os.path.dirname(mo3)) if ".freecad-" in n]) == 1, stray(w))
+    w = cycle_win(w, worker.port)
+
+    mo4 = fresh_model("closing")
+    w.ask({"cmd": "open", "model": mo4, "fresh": True}, "open")
+    sync(w, mo4, board_ops(300))
+    w.ask({"cmd": "flush", "model": mo4}, "flush")
+    freecad_save(mo4)
+    fc_sha = sha(mo4)
+    sync(w, mo4, board_ops(300) + second(200))
+    wait_outside(w, mo4)
+    fl = w.ask({"cmd": "flush", "model": mo4}, "flush")
+    asides = [s.get("aside") for s in (fl or {}).get("saved", [])]
+    check("a flush of a held model copies FreeCAD's save aside before saving ours",
+          fl and fl["ok"] and asides and asides[0] and sha(asides[0]) == fc_sha and len(journal(mo4)["ops"]) == 4, fl)
+    w = cycle_win(w, worker.port)
+
+    # Closed model prop-only check prep + older rev prep before clean quit.
+    m_prop = fresh_model("prop_only")
+    w.ask({"cmd": "open", "model": m_prop, "fresh": True}, "open")
+    sync(w, m_prop, board_ops(300))
+    w.ask({"cmd": "flush", "model": m_prop}, "flush")
+    w = cycle_win(w, worker.port)
+
+    mo5 = fresh_model("older")
+    w.ask({"cmd": "open", "model": mo5, "fresh": True}, "open")
+    sync(w, mo5, board_ops(300))
+    w.ask({"cmd": "flush", "model": mo5}, "flush")
+    rev1_5 = mo5 + ".rev1"
+    shutil.copy2(mo5, rev1_5)
+    sync(w, mo5, board_ops(300) + second(200))
+    w.ask({"cmd": "flush", "model": mo5}, "flush")
+    freecad_save(rev1_5)
+    os.replace(rev1_5, mo5)
+    mo5_sha = sha(mo5)
+    ev5 = wait_outside(w, mo5)
+    check("an outside save of an older revision is noticed", ev5 and ev5["rev"] == 1, ev5)
+
+    q = w.ask({"cmd": "quit", "seq": 16}, "quit")
+    check("quit from the last window stops the worker",
+          q and q["stopped"] and q.get("seq") == 16 and worker.proc.wait(timeout=20) == 0, q)
+    w.drop()
+
+    # --- WORKER 2 (after clean quit): verify reopened units, external open, prop-only, outside_save part B ---
+    worker = worker.restart()
+    w = Window(worker.port)
+
+    check("reopening returns the saved units", w.ask({"cmd": "open", "model": mu1}, "open").get("units") == "ft-in:1/32")
+    w = cycle_win(w, worker.port)
+    check("units survive a rebuild past 20 undo steps", w.ask({"cmd": "open", "model": mu2}, "open").get("units") == "in-frac:1/16")
+    w = cycle_win(w, worker.port)
+    check("units survive a floor-copy rebuild without reverting to floor Meta",
+          w.ask({"cmd": "open", "model": mu3}, "open").get("units") == "in-dec:0.01")
+    w = cycle_win(w, worker.port)
+
+    o5_new = w.ask({"cmd": "open", "model": mo5}, "open")
+    check("a new worker opens it as FreeCAD's (external, nothing recovered), the file untouched",
+          o5_new and o5_new["external"] and "recovered" not in o5_new and sha(mo5) == mo5_sha
+          and not os.path.exists(os.path.splitext(mo5)[0] + ".unmatched.FCStd"), o5_new)
+    w = cycle_win(w, worker.port)
+
+    o_ours = w.ask({"cmd": "open", "model": m_prop}, "open")
+    check("a file saved by Napkin reopens non-external", o_ours and o_ours["ok"] and o_ours["external"] is False, o_ours)
+    w = cycle_win(w, worker.port)
+    freecad_save(m_prop, add=0, label="PropOnlyLabel")
+    o_prop = w.ask({"cmd": "open", "model": m_prop}, "open")
+    check("a FreeCAD save changing only a property (no geometry) while closed opens external",
+          o_prop and o_prop["ok"] and o_prop["external"] is True, o_prop)
+    w = cycle_win(w, worker.port)
+
+    # 6. Older-revision save in one worker
+    mo6 = fresh_model("older_live")
+    w.ask({"cmd": "open", "model": mo6, "fresh": True}, "open")
+    sync(w, mo6, board_ops(300))
+    w.ask({"cmd": "flush", "model": mo6}, "flush")
+    rev1_6 = mo6 + ".rev1"
+    shutil.copy2(mo6, rev1_6)
+    sync(w, mo6, board_ops(300) + second(200))
+    w.ask({"cmd": "flush", "model": mo6}, "flush")
+    freecad_save(rev1_6)
+    os.replace(rev1_6, mo6)
+    wait_outside(w, mo6)
+    r6 = w.ask({"cmd": "reload", "model": mo6, "outdir": mo6 + "-out"}, "reload")
+    check("the actions saved after the revision FreeCAD opened are dropped",
+          r6 and [o["id"] for o in r6["ops"]] == ["r1", "pp1"] and [o["id"] for o in r6["dropped"]] == ["r2", "pp2"], r6)
+    check("the reload's rev is the session's (2), not the older file's", r6 and r6["rev"] == 2, r6 and r6.get("rev"))
+    w = cycle_win(w, worker.port)
+
+    # 7. Undo since revision FreeCAD opened
+    mo7 = fresh_model("undone")
+    w.ask({"cmd": "open", "model": mo7, "fresh": True}, "open")
+    sync(w, mo7, board_ops(300) + second(200))
+    w.ask({"cmd": "flush", "model": mo7}, "flush")
+    rev1_7 = mo7 + ".rev1"
+    shutil.copy2(mo7, rev1_7)
+    third = board_ops(150, rid="r3", bid="b3", origin=(0, 600, 0))
+    sync(w, mo7, board_ops(300) + third)
+    w.ask({"cmd": "flush", "model": mo7}, "flush")
+    os.replace(rev1_7, mo7)
+    wait_outside(w, mo7)
+    r7_u = w.ask({"cmd": "reload", "model": mo7, "outdir": mo7 + "-out"}, "reload")
+    check("after an undo the reload keeps the revision's own ops and drops only the newer ones",
+          r7_u and [o["id"] for o in r7_u["ops"]] == ["r1", "pp1", "r2", "pp2"]
+          and [o["id"] for o in r7_u["dropped"]] == ["r3", "pp3"]
+          and r7_u["changed"] == ["b2"] and r7_u["removed"] == ["b3"], r7_u)
+    w = cycle_win(w, worker.port)
+
+    # 7b. Rejected action in saved revision
+    mo7b = fresh_model("rejected")
+    w.ask({"cmd": "open", "model": mo7b, "fresh": True}, "open")
+    sync(w, mo7b, board_ops(300) + [{"id": "bad1", "type": "push_pull", "target": {"rect": "r1"}, "distance": 0}])
+    w.ask({"cmd": "flush", "model": mo7b}, "flush")
+    freecad_save(mo7b)
+    wait_outside(w, mo7b)
+    r7b = w.ask({"cmd": "reload", "model": mo7b, "outdir": mo7b + "-out"}, "reload")
+    check("a reload of a revision with a rejected action keeps only the ops that worked",
+          r7b and [o["id"] for o in r7b["ops"]] == ["r1", "pp1"] and r7b["undo_floor"] == 2 and r7b["dropped"] == [], r7b)
+    w = cycle_win(w, worker.port)
+
+    # Unreadable outside save leaves live document and floor intact
+    broken = fresh_model("unreadable")
+    w.ask({"cmd": "open", "model": broken, "fresh": True}, "open")
+    ops_b = board_ops(300)
+    sync(w, broken, ops_b)
+    w.ask({"cmd": "flush", "model": broken}, "flush")
+    freecad_save(broken)
+    wait_outside(w, broken)
+    live_out = broken + "-out"
+    first_reload = w.ask({"cmd": "reload", "model": broken, "outdir": live_out}, "reload")
+    check("the previous outside edit sets a floor and changes the live board",
+          first_reload and first_reload["ok"] and first_reload["undo_floor"] == 2 and thickness(live_out, "b1") == 30.0,
+          first_reload)
+    freecad_save(broken)
+    held_event = wait_outside(w, broken)
+    ops_b += second(200)
+    sync(w, broken, ops_b)
+    with open(broken + ".invalid", "wb") as f:
+        f.write(b"invalid FCStd")
+    os.replace(broken + ".invalid", broken)
+    broken_sha = sha(broken)
+    rb = w.ask({"cmd": "reload", "model": broken, "outdir": live_out}, "reload")
+    check("an unreadable outside save fails reload while the model is held", held_event and rb and not rb["ok"], rb)
+    check("failed reload leaves the outside file intact", sha(broken) == broken_sha)
+    os.remove(os.path.join(live_out, "bodies.json"))
+    still_live = sync(w, broken, ops_b, outdir=live_out)
+    check("after failed reload the live document still exports both boards",
+          still_live and still_live["ok"] and thickness(live_out, "b1") == 30.0 and thickness(live_out, "b2") == 18.0,
+          still_live)
+    kb = w.ask({"cmd": "keep_mine", "model": broken, "outdir": live_out}, "keep_mine")
+    check("after failed reload Keep Napkin's copies the unreadable file aside and saves ours",
+          kb and kb["ok"] and sha(kb["aside"]) == broken_sha
+          and journal(broken)["ops"] == ops_b and journal(broken)["floor"] == 2, kb)
+    w = cycle_win(w, worker.port)
+
+    # H098 regressions 1-3
+    m_del = fresh_model("deleted_keep_mine")
+    out_del = m_del + "-out"
+    os.makedirs(out_del, exist_ok=True)
+    w.ask({"cmd": "open", "model": m_del, "fresh": True}, "open")
+    ops_del = board_ops(300)
+    sync(w, m_del, ops_del)
+    w.ask({"cmd": "flush", "model": m_del}, "flush")
+    freecad_save(m_del)
+    wait_outside(w, m_del)
+    ops_del += second(200)
+    sync(w, m_del, ops_del)
+    os.remove(m_del)
+    r_del = w.ask({"cmd": "reload", "model": m_del, "outdir": out_del}, "reload")
+    k_del = w.ask({"cmd": "keep_mine", "model": m_del, "outdir": out_del}, "keep_mine")
+    check("after a deleted outside save fails reload, Keep Napkin's still saves ours",
+          r_del and not r_del["ok"] and k_del and k_del["ok"] and os.path.exists(m_del)
+          and journal(m_del)["ops"] == ops_del, (r_del, k_del))
+    w = cycle_win(w, worker.port)
+
+    m_xml = fresh_model("corrupt_xml")
+    out_xml = m_xml + "-out"
+    os.makedirs(out_xml, exist_ok=True)
+    w.ask({"cmd": "open", "model": m_xml, "fresh": True}, "open")
+    sync(w, m_xml, board_ops(300))
+    w.ask({"cmd": "flush", "model": m_xml}, "flush")
+    bad_zip = m_xml + ".badxml"
+    with zipfile.ZipFile(bad_zip, "w") as z:
+        z.writestr("Document.xml", "<<<not xml>>>")
+    os.replace(bad_zip, m_xml)
+    wait_outside(w, m_xml)
+    r_xml = w.ask({"cmd": "reload", "model": m_xml, "outdir": out_xml}, "reload")
+    check("an outside save with corrupt Document.xml fails reload instead of wiping the model", r_xml and not r_xml["ok"], r_xml)
+    w = cycle_win(w, worker.port)
+
+    m_flr = fresh_model("floor_fail")
+    out_flr = m_flr + "-out"
+    w.ask({"cmd": "open", "model": m_flr, "fresh": True}, "open")
+    ops_flr = board_ops(300)
+    sync(w, m_flr, ops_flr, outdir=out_flr)
+    w.ask({"cmd": "flush", "model": m_flr}, "flush")
+    freecad_save(m_flr)
+    wait_outside(w, m_flr)
+    ops_flr += second(200)
+    sync(w, m_flr, ops_flr, outdir=out_flr)
+    bodies_flr = os.path.join(out_flr, "bodies.json")
+    live_bodies = open(bodies_flr, "rb").read()
+    blocked_outdir = os.path.join(out_flr, "blocked")
+    open(blocked_outdir, "w").close()
+    r_export = w.ask({"cmd": "reload", "model": m_flr, "outdir": blocked_outdir}, "reload")
+    check("a failed reload export keeps the last viewport export intact",
+          r_export and not r_export["ok"] and open(bodies_flr, "rb").read() == live_bodies, r_export)
+    k_flr = w.ask({"cmd": "keep_mine", "model": m_flr, "outdir": out_flr}, "keep_mine")
+    km_ops = journal(m_flr)["ops"] if k_flr and k_flr.get("ok") else []
+    s_flr = sync(w, m_flr, ops_flr, outdir=out_flr)
+    b1_t = thickness(out_flr, "b1") if os.path.exists(bodies_flr) else None
+    b2_t = thickness(out_flr, "b2") if os.path.exists(bodies_flr) else None
+    check("a reload failure while writing the floor copy leaves the live document intact",
+          r_export and not r_export["ok"] and k_flr and k_flr["ok"] and km_ops == ops_flr
+          and s_flr and s_flr["ok"] and b1_t == 18.0 and b2_t == 18.0,
+          (r_export, k_flr, len(km_ops), b1_t, b2_t))
+    w = cycle_win(w, worker.port)
+
+    # H094: 52 more saves + live reload, and fallback cases 1-4
+    def saved_reload_fixture(model):
+        w.ask({"cmd": "open", "model": model, "fresh": True}, "open")
+        kept = board_ops(300) + second(200) + [
+            {"id": "c1", "type": "make_component", "body": "b1", "name": '18 mm " & < 90°'}
+        ]
+        assert sync(w, model, kept)["ok"]
+        assert w.ask({"cmd": "flush", "model": model}, "flush")["ok"]
+        rev1 = model + ".rev1.FCStd"
+        shutil.copy2(model, rev1)
+        recent = list(kept)
+        for rev in range(2, 54):
+            recent.append({"id": f"r{rev + 1}", "type": "rect", "plane": kept[0]["plane"], "size": [rev, 100]})
+            assert sync(w, model, recent)["ok"]
+            assert w.ask({"cmd": "flush", "model": model}, "flush")["ok"]
+        assert journal(model)["rev"] >= 53
+        return rev1, kept, recent[len(kept):]
+
+    m_live = fresh_model("meta_live")
+    rev1_live, kept_live, dropped_live = saved_reload_fixture(m_live)
+    freecad_save(rev1_live)
+    os.replace(rev1_live, m_live)
+    wait_outside(w, m_live)
+    out_live = m_live + "-out"
+    r_live = w.ask({"cmd": "reload", "model": m_live, "outdir": out_live}, "reload")
+    check("FreeCAD's rev 1 save keeps both boards' ops and drops newer actions after 52 more saves",
+          r_live and r_live["ok"] and [o["id"] for o in r_live["ops"]] == ["r1", "pp1", "r2", "pp2", "c1"]
+          and r_live["dropped"] == dropped_live and r_live["undo_floor"] == 5
+          and thickness(out_live, "b1") == 30.0 and thickness(out_live, "b2") == 18.0, r_live)
+    unchanged = sync(w, m_live, kept_live)
+    w.ask({"cmd": "set_units", "model": m_live, "units": "mm:1"}, "set_units")
+    w.ask({"cmd": "flush", "model": m_live}, "flush")
+    j_live = journal(m_live)
+    check("XML quotes, ampersand, angle bracket and degree sign survive with the same canonical op keys",
+          r_live and r_live["ops"] == kept_live and unchanged and unchanged["ok"]
+          and unchanged["result"]["how"] == "nothing", (r_live, unchanged))
+    check("Meta entries publish the kept ops as ok in the reload journal",
+          j_live["ops"] == kept_live and j_live["status"] == [{"status": "ok"}] * len(kept_live), j_live.get("status"))
+    w = cycle_win(w, worker.port)
+
+    for case, (name, metadata, keep) in enumerate((
+        ("invalid NapkinOps JSON falls back to the live revision", {"NapkinOps": "["}, True),
+        ("a NapkinOps object falls back to the live revision", {"NapkinOps": "{}"}, True),
+        ("a NapkinOps list with a non-op falls back to the live revision", {"NapkinOps": "[{}]"}, True),
+        ("NapkinOps with no NapkinRev falls back to no ops", {"NapkinRev": None}, False),
+    ), 1):
+        mf_c = fresh_model(f"meta_fallback_{case}")
+        w.ask({"cmd": "open", "model": mf_c, "fresh": True}, "open")
+        kept_c = board_ops(300)
+        sync(w, mf_c, kept_c)
+        w.ask({"cmd": "flush", "model": mf_c}, "flush")
+        rev1_c = mf_c + ".rev1.FCStd"
+        shutil.copy2(mf_c, rev1_c)
+        sync(w, mf_c, kept_c + second(200))
+        w.ask({"cmd": "flush", "model": mf_c}, "flush")
+        freecad_save(rev1_c, **metadata)
+        os.replace(rev1_c, mf_c)
+        wait_outside(w, mf_c)
+        rc = w.ask({"cmd": "reload", "model": mf_c, "outdir": mf_c + "-out"}, "reload")
+        check(name, rc and rc["ok"] and rc["ops"] == (kept_c if keep else []), rc)
+        w = cycle_win(w, worker.port)
+
+    # Prep fixtures for after worker.kill(): crash_mid_reload, meta_cold, meta_fallback_0, and held-deleted
+    m_cr = fresh_model("crash_mid_reload")
+    w.ask({"cmd": "open", "model": m_cr, "fresh": True}, "open")
+    sync(w, m_cr, board_ops(300))
+    w.ask({"cmd": "flush", "model": m_cr}, "flush")
+    rev1_cr = m_cr + ".rev1"
+    shutil.copy2(m_cr, rev1_cr)
+    sync(w, m_cr, board_ops(300) + second(200))
+    w.ask({"cmd": "flush", "model": m_cr}, "flush")
+    freecad_save(rev1_cr)
+    os.replace(rev1_cr, m_cr)
+    wait_outside(w, m_cr)
+    w = cycle_win(w, worker.port)
+
+    m_cold = fresh_model("meta_cold")
+    rev1_cold, _, _ = saved_reload_fixture(m_cold)
+    freecad_save(rev1_cold)
+    os.replace(rev1_cold, m_cold)
+    w = cycle_win(w, worker.port)
+
+    mf_0 = fresh_model("meta_fallback_0")
+    w.ask({"cmd": "open", "model": mf_0, "fresh": True}, "open")
+    kept_0 = board_ops(300)
+    sync(w, mf_0, kept_0)
+    w.ask({"cmd": "flush", "model": mf_0}, "flush")
+    rev1_0 = mf_0 + ".rev1.FCStd"
+    shutil.copy2(mf_0, rev1_0)
+    sync(w, mf_0, kept_0 + second(200))
+    w.ask({"cmd": "flush", "model": mf_0}, "flush")
+    freecad_save(rev1_0, NapkinOps=None)
+    os.replace(rev1_0, mf_0)
+    wait_outside(w, mf_0)
+    w = cycle_win(w, worker.port)
+
+    # 8. Held model deleted + window dropped: worker keeps running and answers next window
+    mo8 = fresh_model("deleted")
+    w.ask({"cmd": "open", "model": mo8, "fresh": True}, "open")
+    sync(w, mo8, board_ops(300))
+    w.ask({"cmd": "flush", "model": mo8}, "flush")
+    freecad_save(mo8)
+    wait_outside(w, mo8)
+    sync(w, mo8, board_ops(300) + second(200))
+    os.remove(mo8)
+    w.drop()
+    time.sleep(0.05)
+    check("a held model's file deleted and its window closed: the worker keeps running", worker.proc.poll() is None,
+          worker.proc.poll())
+    w = Window(worker.port)
+    h_alive = w.ask({"cmd": "hello"}, "hello")
+    check("and still answers the next window", h_alive is not None and h_alive.get("ok"), h_alive)
+
+    # Worker.kill + Worker.restart
+    worker.kill()
+    gone = w.wait("hello", timeout=5)
+    w.drop()
+    worker = worker.restart()
+    w = Window(worker.port)
+    h_re = w.ask({"cmd": "hello"}, "hello")
+    check("helper Worker.kill ends the link (wait returns None) and restart gives a worker answering hello",
+          gone is None and h_re and h_re.get("ok") and h_re.get("app") == "napkin", (gone, h_re))
+
+    # --- WORKER 3 (after kill): crash_mid_reload, meta_cold, meta_fallback_0, then idle_exit ---
+    out_cr = m_cr + "-out"
+    os.makedirs(out_cr, exist_ok=True)
+    r_cr = w.ask({"cmd": "reload", "model": m_cr, "outdir": out_cr}, "reload")
+    check("a retried reload on a new worker after a crash drops post-rev ops and keeps the rev",
+          r_cr and r_cr["ok"] and [o["id"] for o in r_cr["ops"]] == ["r1", "pp1"]
+          and r_cr["undo_floor"] == 2 and r_cr["dropped"] == []
+          and r_cr["rev"] == 1 and r_cr["changed"] == ["b1"] and r_cr["removed"] == ["b2"]
+          and thickness(out_cr, "b1") == 30.0 and thickness(out_cr, "b2") is None, r_cr)
+    w = cycle_win(w, worker.port)
+
+    out_cold = m_cold + "-out"
+    r_cold = w.ask({"cmd": "reload", "model": m_cold, "outdir": out_cold}, "reload")
+    check("FreeCAD's rev 1 save keeps both boards' ops and drops newer actions after worker restart",
+          r_cold and r_cold["ok"] and [o["id"] for o in r_cold["ops"]] == ["r1", "pp1", "r2", "pp2", "c1"]
+          and r_cold["dropped"] == [] and r_cold["undo_floor"] == 5
+          and thickness(out_cold, "b1") == 30.0 and thickness(out_cold, "b2") == 18.0, r_cold)
+    w = cycle_win(w, worker.port)
+
+    rc0 = w.ask({"cmd": "reload", "model": mf_0, "outdir": mf_0 + "-out"}, "reload")
+    check("missing NapkinOps falls back to NapkinJournal", rc0 and rc0["ok"] and rc0["ops"] == kept_0, rc0)
+    w.ask({"cmd": "bye"}, "bye")
+    w.drop()
+
+    t_idle = time.monotonic()
+    try:
+        code = worker.proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        code = None
+    check("a worker stops by itself after the last window leaves (SERVE_IDLE_EXIT)",
+          code == 0 and time.monotonic() - t_idle < 5, (code, round(time.monotonic() - t_idle, 2)))
+
+    # Session-boundary Meta checks (via persistent FreeCAD helper)
+    sm = _fc_call({"cmd": "session_meta", "model": fresh_model("meta_failed_save"),
+                   "ops": board_ops(300) + second(200)})
+    check("NapkinOps with a different revision falls back to no ops", sm["mismatch"], sm)
+    check("a failed save restores both Meta keys and a retry saves them together", sm["rollback"], sm)
+
+    # H172: SERVE_STATUS_FILE=1 and one-off replay status.json
+    status_fields = {"oplog", "total_ms", "export_ms", "how", "ops", "rev", "model", "drawing_owners"}
+    st_dir = os.path.join(tmp, "status_serve")
+    w_st = start_worker(st_dir, SERVE_STATUS_FILE="1", **FAST_ENV)
+    try:
+        ms = fresh_model("status_serve_model")
+        ws = Window(w_st.port)
+        ws.ask({"cmd": "open", "model": ms, "fresh": True}, "open")
+        ss = sync(ws, ms, board_ops(220))
+        st_path = os.path.join(ms + "-out", "status.json")
+        st_data = json.load(open(st_path)) if os.path.exists(st_path) else None
+        check("serve-mode sync with SERVE_STATUS_FILE=1 writes status.json matching sync result (H172)",
+              ss["ok"] and st_data == ss["result"]
+              and set(st_data) == status_fields and st_data["drawing_owners"] == {"r1": ""},
+              (st_data, ss.get("result")))
+        ss_no_name = ws.ask({"cmd": "sync", "model": ms, "outdir": ms + "-out",
+                             "oplog": {"format": "oplog/0.1", "units": "mm", "ops": board_ops(230)}}, "sync")
+        check("sync without nested oplog.name works and defaults result.oplog to live (H176)",
+              ss_no_name and ss_no_name["ok"] and ss_no_name["result"]["oplog"] == "live", ss_no_name)
+        ws.ask({"cmd": "bye"}, "bye")
+        ws.drop()
+    finally:
+        w_st.stop()
+
+    rp_dir = os.path.join(tmp, "replay_status")
+    rp_out = os.path.join(rp_dir, "out")
+    os.makedirs(rp_out, exist_ok=True)
+    rp_log = os.path.join(rp_dir, "ops.json")
+    json.dump({"units": "mm", "ops": board_ops(240)}, open(rp_log, "w"))
+    rp_env = {k: v for k, v in os.environ.items() if k not in ("SERVE_PORT", "SERVE_PORT_FILE", "SERVE_STATUS_FILE")}
+    rp_env.update({"OPLOG": rp_log, "OUTDIR": rp_out})
+    rp_proc = subprocess.run(freecad_command(tmp, os.path.join(HERE, "replay.py")),
+                             env=rp_env, capture_output=True, text=True, timeout=60)
+    rp_st_path = os.path.join(rp_out, "status.json")
+    rp_st = json.load(open(rp_st_path)) if os.path.exists(rp_st_path) else None
+    check("one-off replay writes status.json with expected fields (H172)",
+          rp_proc.returncode == 0 and rp_st is not None
+          and set(rp_st) == status_fields and rp_st["drawing_owners"] == {"r1": ""}
+          and rp_st["oplog"] == "ops.json" and len(rp_st["ops"]) == 2
+          and all(o["status"] == "ok" for o in rp_st["ops"]),
+          (rp_proc.returncode, rp_proc.stdout, rp_proc.stderr, rp_st))
+finally:
+    if worker.proc.poll() is None:
+        worker.kill()
+    try:
+        if _fc_proc.poll() is None:
+            _fc_proc.stdin.write(json.dumps({"cmd": "quit"}) + "\n")
+            _fc_proc.stdin.flush()
+            _fc_proc.wait(timeout=10)
+    except Exception:
+        if _fc_proc.poll() is None:
+            _fc_proc.kill()
+
+sys.exit(checks.done())
