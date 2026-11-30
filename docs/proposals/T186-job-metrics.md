@@ -90,6 +90,9 @@ waiting_on_integrator to-do with wiki links. A finding is one of:
 - a code file a brief missed in 3 or more of the last 20 jobs ("hidden coupling: <file>, missed in H..., H..., H...")
 - a card number worse than the 20 jobs before by a set margin (tunable)
 - after a mutation run: a file whose catch rate is under 50%, or fell 10 points since the last run
-Each finding names its evidence (job IDs or the mutation run) and is written once; when the integrator turns it
+Each finding names its evidence (job IDs or the mutation run) and, for every job in it, links that job's
+worker-feedback entries (Obsidian heading links into docs/worker-feedback.md) and quotes the feedback lines that
+mention the finding's file, so the to-do carries the coders' own words beside the numbers. Mutation findings link
+the feedback of the last jobs that changed the weak file. It is written once; when the integrator turns it
 into a Work list item or dismisses it, the follow-up is closed and the to-do goes away. Findings that need
 William's call become Work list items marked "your call" (waiting_on_William).
