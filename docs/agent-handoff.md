@@ -26,7 +26,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
 - [H252 — T202: main.gd's 22 test-mode flags become one suite name](handoff/H252-one-suite-name.md) — status: open; for: either
-- [H253 — T203: the model file keeps one op list](handoff/H253-one-op-list.md) — status: open; for: either
+- [H253 — T203: the model file keeps one op list](handoff/H253-one-op-list.md) — status: answered; for: either
 - [H255 — T205: undo past 20 steps rebuilds from the newest autosave](handoff/H255-rebuild-from-autosave.md) — status: open; for: codex
 - [H256 — T206: facts both sides need live in one file both read](handoff/H256-shared-facts.md) — status: open; for: either
 - [H257 — T207: the sync reply carries the boards](handoff/H257-boards-in-the-reply.md) — status: open; for: codex
