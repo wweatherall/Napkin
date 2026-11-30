@@ -164,7 +164,7 @@ Newline JSON over localhost TCP. `worker_process.gd` probes port 7878 (`hello`) 
 | Meshes, bounds, GLB, TechDraw views | Derived export files | Rebuildable presentation/export products |
 | Confirmed visible states (up to 40) | Godot `presenter.gd` | Fast undo/redo restoration; not durable history |
 | Last model / units / preferences | `user://settings.cfg`, `preferences.json` | App preferences |
-| Job attempts | `job.py` | `reading_cost.py` |
+| Integrator lock | `integrator.py` | One merger (T187) |
 
 Confirmed ≠ saved. Draft ≠ accepted solid. Mesh cache ≠ durable feature history.
 

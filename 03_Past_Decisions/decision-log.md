@@ -421,7 +421,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T184 | The document is the only thing that adds to the op list: one doc.add_op() that makes th... | Open |
 | T185 | Op contracts check what's inside a Plane, FaceRef (body, normal, point), Direction and ... | Open |
 | T186 | The hopper records each job's numbers at merge (files and parts touched, lines, attempt... | Open |
-| T187 | The hopper doesn't start a second integrator while the lock holder is active: no launch... | On the board (H237) |
+| T187 | The hopper doesn't start a second integrator while the lock holder is active: no launch... | Open |
 
 ## Tunables
 
@@ -473,5 +473,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | QUOTA_FLOOR | gemini 0.10, codex 0.10, claude 0.25 | Fraction of an agent's 5-hour or weekly quota left at or under which the hopper gives it no new job (with the routes, models and Gemini freshness) | tools/hopper_settings.toml | P78 |
 | review_every | 10 | Merged jobs between reviews for William | tools/hopper_settings.toml | T186 |
 | finding_margin | 0.20 | Relative worsening that triggers a scorecard finding. Any increase from zero qualifies. | tools/hopper_settings.toml | T186 |
+| integrator_quiet_minutes | 20 | Minutes of quiet before the hopper can start a new integrator while work is paused. | tools/hopper_settings.toml | T187, P74 |
 
 ## Details

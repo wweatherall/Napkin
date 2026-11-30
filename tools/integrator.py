@@ -9,17 +9,21 @@
                                                    (after a context clear, a crash, or a hand-over); logged.
                                                    With --archive <ID>, also archive that pre-/clear note once
                                                    the lock is taken (--commit stages+commits; --push also pushes main)
-  python3 tools/integrator.py touch <name>         mark it still in use (tools/integrate.py does this)
+  python3 tools/integrator.py touch <name>         mark it still in use (merges, answers and returns do this)
   python3 tools/integrator.py release <name>       give it up
   python3 tools/integrator.py note "<line>"        append one line to the integrator's Log (personal space, T134)
 
 A session takes the lock only when William has told it, in that session, that it is the integrator. Holding the
 lock is what lets tools/integrate.py merge; a session that isn't the holder is a worker."""
+import contextlib
+import fcntl
 import json
 import os
 import subprocess
 import sys
 import time
+
+SEEN_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 
 def lock_path(cwd=None):
@@ -65,7 +69,9 @@ def log_note(text, root=None, out=print):
 
 def read(path):
     try:
-        return json.load(open(path, encoding="utf-8"))
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else None
     except (OSError, ValueError):
         return None
 
@@ -80,7 +86,39 @@ def stamp():
     return time.strftime("%Y-%m-%d %H:%M")
 
 
-def take(path, name, william=False, hopper=False, state_file=None, out=print):
+def seen_timestamp(held):
+    """Read the lock's last activity, including locks written with minute precision."""
+    seen = (held or {}).get("seen")
+    if isinstance(seen, str):
+        for fmt in (SEEN_FORMAT, "%Y-%m-%d %H:%M"):
+            try:
+                return time.mktime(time.strptime(seen.strip(), fmt))
+            except (ValueError, OverflowError, OSError):
+                continue
+    return None
+
+
+def recent_age(now, since, quiet_minutes):
+    if type(since) in (int, float) and 0 <= now - since < quiet_minutes * 60:
+        return now - since
+    return None
+
+
+@contextlib.contextmanager
+def _lock_update(path):
+    """Serialize holder checks and writes even though the JSON file is replaced."""
+    with open(path + ".guard", "w") as guard:
+        fcntl.flock(guard, fcntl.LOCK_EX)
+        yield
+
+
+def take(path, name, william=False, hopper=False, state_file=None, out=print, now=None):
+    with _lock_update(path):
+        return _take(path, name, william, hopper, state_file, out, now)
+
+
+def _take(path, name, william, hopper, state_file, out, now):
+    now = time.time() if now is None else now
     if hopper:
         sf = state_file or os.path.join(os.path.dirname(path), "napkin-jobs.json")
         launched = (read(sf) or {}).get("integrator_launched")
@@ -88,6 +126,13 @@ def take(path, name, william=False, hopper=False, state_file=None, out=print):
             out("refused: --hopper requires a session started by the hopper")
             return False
     held = read(path)
+    if hopper and held and held.get("holder") and held["holder"] != name:
+        import hopper_settings
+        quiet = hopper_settings.load()["integrator"]["integrator_quiet_minutes"]
+        age = recent_age(now, seen_timestamp(held), quiet)
+        if age is not None:
+            out(f"refused: {held['holder']} was active {int(age // 60)} min ago; standing down")
+            return False
     if held and held.get("holder") != name and not william and not hopper:
         out(f"refused: {held['holder']} is the integrator (since {held['since']}, last active {held['seen']}). "
             f"Only William can hand it over: ask him, then run take {name} --william.")
@@ -99,27 +144,33 @@ def take(path, name, william=False, hopper=False, state_file=None, out=print):
     elif held and held.get("holder") != name:
         log.append(f"{stamp()} William handed it from {held['holder']} to {name}")
     write(path, {"holder": name, "since": stamp() if not held or held.get("holder") != name else held["since"],
-                 "seen": stamp(), "log": log[-20:]})
+                 "seen": time.strftime(SEEN_FORMAT, time.localtime(now)), "log": log[-20:]})
     out(f"{name} is the integrator")
     return True
 
 
-def touch(path, name, out=print):
-    held = read(path)
-    if not held or held.get("holder") != name:
-        out(f"refused: {name} doesn't hold the integrator lock ({'free' if not held else held['holder'] + ' does'})")
-        return False
-    held["seen"] = stamp()
-    write(path, held)
-    return True
+def touch(path, name=None, out=print, now=None):
+    """Mark activity. Queue actions without a session name refresh the current holder, if any."""
+    with _lock_update(path):
+        held = read(path)
+        holder = (held or {}).get("holder")
+        if not holder or (name is not None and holder != name):
+            if name is not None:
+                out(f"refused: {name} doesn't hold the integrator lock ({holder + ' does' if holder else 'free'})")
+            return False
+        now = time.time() if now is None else now
+        held["seen"] = time.strftime(SEEN_FORMAT, time.localtime(now))
+        write(path, held)
+        return True
 
 
 def release(path, name, out=print):
-    held = read(path)
-    if not held or held.get("holder") != name:
-        out(f"refused: {name} doesn't hold the integrator lock")
-        return False
-    os.remove(path)
+    with _lock_update(path):
+        held = read(path)
+        if not held or held.get("holder") != name:
+            out(f"refused: {name} doesn't hold the integrator lock")
+            return False
+        os.remove(path)
     out(f"{name} released the integrator lock")
     return True
 

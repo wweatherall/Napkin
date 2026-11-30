@@ -94,5 +94,13 @@ s, problems = hs.read(write("[metrics]\nreview_every = true\nfinding_margin = 0\
 check("invalid metrics settings independently fall back to their defaults",
       s["metrics"] == hs.DEFAULTS["metrics"] and len(problems) == 2, (s, problems))
 
+s, problems = hs.read(write("[integrator]\nintegrator_quiet_minutes = 12.5\n"))
+check("the integrator quiet interval can be tuned",
+      s["integrator"]["integrator_quiet_minutes"] == 12.5 and not problems, (s, problems))
+for value in ('"20"', "true", "0", "-5", "nan", "inf"):
+    s, problems = hs.read(write(f"[integrator]\nintegrator_quiet_minutes = {value}\n"))
+    check(f"quiet interval {value} falls back to 20 minutes",
+          s["integrator"]["integrator_quiet_minutes"] == 20 and len(problems) == 1, (s, problems))
+
 print(f"HOPPER SETTINGS TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 sys.exit(0 if all(RESULTS) else 1)
