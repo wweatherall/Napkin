@@ -442,6 +442,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T204 | Probe: what would a snapshot per op (or a keyframe every N ops) cost, measured in FreeC... | Open |
 | T205 | Undo past 20 steps rebuilds from the newest autosave, not from empty (5.4 s -> ~0.5 s o... | Open |
 | T206 | Facts both sides need live in one shared file both read: unit formats and roundings, un... | Open |
+| T207 | The sync reply carries the boards (bodies.json's contents); mesh files stay files; one ... | Open |
 
 ## Tunables
 
