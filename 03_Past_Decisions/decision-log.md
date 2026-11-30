@@ -419,6 +419,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T182 | Blue means too many things: selection, a new rectangle, and the original in an array | Open |
 | T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Open |
 | T184 | The document is the only thing that adds to the op list: one doc.add_op() that makes th... | Open |
+| T185 | Op contracts check what's inside a Plane, FaceRef (body, normal, point), Direction and ... | Open |
 
 ## Tunables
 
