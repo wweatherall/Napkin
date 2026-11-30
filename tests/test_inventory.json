@@ -348,7 +348,7 @@
         "main runs every named step in documented order",
         "merged log is tidied with both rulings folders before gate.sh runs",
         "merging a branch that added a ruling file and one that edited an old row ends tidy",
-        "merging pre-move branch moves P-new-1 and P16 edit to comitatus only, keeping the edit",
+        "merging pre-move branch moves P88 and P16 edit to comitatus only, keeping the edit",
         "no feature-test summary at all fails the gate",
         "no structural change prints nothing about structure",
         "partial dep resolution rewrites H129 to queued (after H128) and keeps it Queued",
@@ -1167,7 +1167,7 @@
         "split: an inline copy that differs from its file is refused, the file kept",
         "split: each inline entry gets its own file, named from its subject",
         "split: the rest stays, the template is left, the list appears under Open exchanges",
-        "taken() counts comitatus's P71 so P-new-1 becomes P72",
+        "taken() counts comitatus's P71 so P88 becomes P72",
         "the entry's file is renamed and its heading numbered",
         "the log is sorted again after numbering",
         "the log's rows get the numbers",
@@ -11265,7 +11265,7 @@
       "file": "tools/test_integrate.py"
     },
     {
-      "name": "merging pre-move branch moves P-new-1 and P16 edit to comitatus only, keeping the edit",
+      "name": "merging pre-move branch moves P88 and P16 edit to comitatus only, keeping the edit",
       "file": "tools/test_integrate.py"
     },
     {
@@ -15445,7 +15445,7 @@
       "file": "tools/test_integrator.py"
     },
     {
-      "name": "taken() counts comitatus's P71 so P-new-1 becomes P72",
+      "name": "taken() counts comitatus's P71 so P88 becomes P72",
       "file": "tools/test_number_ids.py"
     },
     {

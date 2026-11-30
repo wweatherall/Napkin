@@ -14,7 +14,8 @@ Named scripts for every action a person or worker runs directly. Each script is 
 - `hopper_settings.toml` — the hopper's settings for William to edit (5-hour and weekly quota floors, who takes each kind of job, each agent's model;
   read every poll, P78); `python3 tools/hopper_settings.py` checks an edit and prints what's in use.
 - `STOP_THE_HOPPER.py` — the integrator's kill switch: `<session> ["<reason>"]` stops the running hopper at its next poll; only the lock holder or the live watcher may, and the reason shows on the board until a hopper starts again (`job.py hopper-stop`).
-- `SEND_A_JOB.py` — `H0NN <agent>[:<model>] <session>` gives one job's next launch to that agent, past its `For:` line, the routes and the quota floors; `H0NN --cancel <session>` takes it back; lock holder or live watcher only (`job.py send`, P84).
+- `SEND_A_JOB.py` — `H0NN <agent>[:<model>] <session>` gives one job's next launch to that agent, past its `For:` line, the routes and the quota floors; `H0NN --cancel <session>` takes it back; `--now` launches it at the hopper's next poll beside the running job, past the one-at-a-time pace (it still waits for its queued-after jobs and for running jobs sharing its files, P88); lock holder or live watcher only (`job.py send`, P84).
+- `SAVE_THE_HOPPER_SETTINGS.py` — `<session> "<William's words>"` commits an edit to `hopper_settings.toml` on main after checking it reads cleanly (nothing else, and not during a merge); the integrator pushes it with the next merge; lock holder or live watcher only (`job.py save-settings`, P88).
 - `job.py quota` — each agent's 5-hour and weekly quota left, and whether the hopper gives it jobs (P83).
 - `SHOW_THE_HOPPER.py` — draw the responsive Hopper workshop (`--watch` animates in a Terminal, `--plain` draws the original three-part ASCII picture).
 - `WAIT_FOR_THE_HOPPER.py` — wait for the next hopper wake condition without launching (`job.py hopper-wait`).
