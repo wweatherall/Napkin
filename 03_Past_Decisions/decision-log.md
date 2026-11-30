@@ -439,7 +439,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T201 | Old-layout models go through the updater: a .napkin.json beside a model is refused at o... | Open |
 | T202 | main.gd: the 22 test-mode flags become one suite name, set in one argument loop; tests.... | On the board (H252) |
 | T203 | The model file keeps one op list: Napkin stops writing NapkinOps and reads the journal ... | On the board (H253) |
-| T204 | Probe: what would a snapshot per op (or a keyframe every N ops) cost, measured in FreeC... | On the board (H254) |
+| T204 | Probe: what would a snapshot per op (or a keyframe every N ops) cost, measured in FreeC... | Open |
 
 ## Tunables
 
