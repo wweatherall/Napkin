@@ -363,43 +363,43 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 
 | # | Item | Status |
 |---|---|---|
-| T9 | Reserve: answer from plain shapes first, let FreeCAD's feature tree catch up when idle. | Open |
+| T9 | Reserve: answer from plain shapes first, let FreeCAD's feature tree catch up when idle. | Parked |
 | T14 | Face ties (I26b): pushes and cuts made up to a face stay tied to it (FreeCAD expression... | Split |
 | T17 | Stage 2 (Q19): watch the model file; reload FreeCAD's saves automatically with a wave; ... | Split |
-| T18 | Stage 3 (Q17): open FreeCAD files Shop Sketch didn't make, adopting each solid as a boa... | Open |
+| T18 | Stage 3 (Q17): open FreeCAD files Shop Sketch didn't make, adopting each solid as a boa... | Parked |
 | T21 | Exploded view for assembly diagrams (Q24): a separate action, not a model change. | Parked |
 | T22 | Drawing flow (Q21): a sheet per part; assembly overview; cut list + material totals; cu... | Parked |
 | T25 | Redo the interface in AppKit: real macOS toolbar, controls, measurements field and pane... | Parked |
 | T35 | Branch-safe IDs and action boundaries (U02): IDs that never collide across kept branche... | Split |
 | T36 | Branching undo history (U01): keep abandoned futures; history panel on the right (~20 s... | Split |
 | T37 | Merge branches (U03): explicit command, preview, independent edits first, conflicts fla... | Parked |
-| T38 | Push to another piece's surface with a choice of which piece is cut (I34, Codex S17). | Open |
-| T59 | Face ties for cuts and pocket floors: a cut or pocket made up to a face stays tied to i... | Open |
-| T63 | The colour cue for tied faces (from T14). | Open |
+| T38 | Push to another piece's surface with a choice of which piece is cut (I34, Codex S17). | Parked |
+| T59 | Face ties for cuts and pocket floors: a cut or pocket made up to a face stays tied to i... | Parked |
+| T63 | The colour cue for tied faces (from T14). | Parked |
 | T65 | When a FreeCAD save dropped Shop Sketch actions, ask: re-apply them on top, or keep Fre... | Parked |
-| T68 | One undo step per user action (from T35). | Open |
-| T69 | Typed corrections that don't rewrite kept versions (from T35). | Open |
-| T71 | History stage 2: keep abandoned futures in memory and show the history panel on the rig... | Open |
-| T72 | History stage 3: keep branches across restarts, with checkpoints for old states (from T... | Open |
-| T73 | History stage 4: naming branches, comparing them, navigation polish (from T36). | Open |
-| T84 | Polygons and rotated rectangles. | Open |
-| T99 | Choose the Paint Bucket's key (Q14): B is 'New board' today (I04b) but the Paint Bucket... | Open |
-| T108 | Fillet tool: round a board's edges with FreeCAD's own fillet (exact, editable), once ed... | Open |
-| T111 | Preferences: a window for the user's settings; first, the default units a new model (or... | Open |
-| T118 | 3-Point Circle: draw a circle from three points on its edge (like FreeCAD's 3-point cir... | Open |
+| T68 | One undo step per user action (from T35). | Parked |
+| T69 | Typed corrections that don't rewrite kept versions (from T35). | Parked |
+| T71 | History stage 2: keep abandoned futures in memory and show the history panel on the rig... | Parked |
+| T72 | History stage 3: keep branches across restarts, with checkpoints for old states (from T... | Parked |
+| T73 | History stage 4: naming branches, comparing them, navigation polish (from T36). | Parked |
+| T84 | Polygons and rotated rectangles. | Parked |
+| T99 | Choose the Paint Bucket's key (Q14): B is 'New board' today (I04b) but the Paint Bucket... | Parked |
+| T108 | Fillet tool: round a board's edges with FreeCAD's own fillet (exact, editable), once ed... | Parked |
+| T111 | Preferences: a window for the user's settings; first, the default units a new model (or... | Parked |
+| T118 | 3-Point Circle: draw a circle from three points on its edge (like FreeCAD's 3-point cir... | Parked |
 | T132 | Integrator startup friction: (1) startup.py brief prints a ready-to-run 'integrator.py ... | Open |
-| T133 | Polygon: scrolling the mouse wheel between the centre click and the radius click change... | Open |
-| T135 | Reorganize the organization and code-base folders (principles, habits, case law, person... | Open |
-| T137 | Decimal commas for European typing of measurements. | Open |
+| T133 | Polygon: scrolling the mouse wheel between the centre click and the radius click change... | Parked |
+| T135 | Reorganize the organization and code-base folders (principles, habits, case law, person... | Parked |
+| T137 | Decimal commas for European typing of measurements. | Parked |
 | T141 | William tries the Polygon tool by eye in a rebuilt app (tools/BUILD_THE_APP.sh). | Open |
-| T152 | Thin the tests without losing coverage: research how others do it (coverage-guided test... | Open |
-| T153 | Generated tests: inputs made fresh each run (a random seed, printed so a failure can be... | Open |
+| T152 | Thin the tests without losing coverage: research how others do it (coverage-guided test... | Parked |
+| T153 | Generated tests: inputs made fresh each run (a random seed, printed so a failure can be... | Parked |
 | T161 | Think through plane-fit face numbering: faces are 0-5 (Left..Top) on plain stock but 't... | Open |
 | T163 | Suspected bug (found by H179's T161 proposal): flipping a board (mirror with replace) t... | Open |
 | T164 | Find a home for (or delete) Napkin's three top-level reference docs: 'Codex's suggestio... | Open |
 | T165 | User test for William, one day after the fit rulings are built (I76, I77): try fits und... | Open |
-| T167 | William's notes from a session in Napkin (2026-11-28), as written: blue is select & 2D ... | Open |
-| T168 | Keep the array when one copy inside it is moved: a FreeCAD array that holds a per-copy ... | Open |
+| T167 | William's notes from a session in Napkin (2026-11-28), as written: blue is select & 2D ... | Parked |
+| T168 | Keep the array when one copy inside it is moved: a FreeCAD array that holds a per-copy ... | Parked |
 | T169 | Build I82 (components and arrays the SketchUp way): check each part against the app, fi... | Open |
 | T171 | Mutation testing: plant small bugs (flip a comparison, delete a line, change a constant... | Open |
 | T172 | Dense tests: a few front-line tests that fail for whatever would fail many others (a lo... | Open |
@@ -407,10 +407,10 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T174 | One quota reader: a 'quota left now' function in comitatus/09_Tools/MEASURE_TOKEN_USE.p... | Open |
 | T175 | Measure what agents read per job, from their saved transcripts (ChatGPT's review, 2026-... | Open |
 | T176 | Go through the start-up briefs (02_Habits/REMEMBER_WHO_YOU_ARE.py: the integrator's, th... | Open |
-| T177 | Path link arrays: let Napkin lay copies of a board along a drawn path, as a FreeCAD Dra... | Open |
-| T178 | Component history: a read-only list of the selected object's edits with a preview of ea... | Open |
+| T177 | Path link arrays: let Napkin lay copies of a board along a drawn path, as a FreeCAD Dra... | Parked |
+| T178 | Component history: a read-only list of the selected object's edits with a preview of ea... | Parked |
 | T179 | Human names in the FreeCAD file: William goes through the objects and properties Napkin... | Open |
-| T180 | Array properties: offset, span and number for a selected array, each calculated from th... | Open |
+| T180 | Array properties: offset, span and number for a selected array, each calculated from th... | Parked |
 | T181 | Seeing what you've selected: editable main values of the 2D shapes and pulls (also with... | Open |
 | T182 | Blue means too many things: selection, a new rectangle, and the original in an array | Open |
 | T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Open |
