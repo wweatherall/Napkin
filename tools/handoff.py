@@ -28,6 +28,7 @@ FOLDER = "docs/handoff"
 HANDOFF = "docs/agent-handoff.md"
 ARCHIVE = "docs/handoff-archive.md"
 ID = re.compile(r"^H(?:(\d+)|-new-(\d+))")
+OLD_LIST = re.compile(r"(?ms)^<!-- open list: .*?^<!-- end of open list -->\n\n?")   # committed before T218
 
 
 def order(name):
@@ -104,9 +105,11 @@ def slug(subject):
 
 
 def split(root):
-    """Move inline "### H..." entries (but not the template) into docs/handoff/. Returns the files written."""
+    """Move inline "### H..." entries (but not the template) into docs/handoff/, and drop an open list written back
+    by an older tool (a merge of the branch that stopped committing it). Returns the files written."""
     path = os.path.join(root, HANDOFF)
-    lines = open(path, encoding="utf-8").read().split("\n")
+    before = open(path, encoding="utf-8").read()
+    lines = OLD_LIST.sub("", before).split("\n")
     stop = next((i for i, l in enumerate(lines) if l in ("## Archived", "## Entry template")), len(lines))
     keep, written, k = [], [], 0
     while k < len(lines):
@@ -134,8 +137,11 @@ def split(root):
             continue
         keep.append(line)
         k += 1
+    text = "\n".join(keep)
     if written:
-        open(path, "w", encoding="utf-8").write(re.sub(r"\n{3,}", "\n\n", "\n".join(keep)))
+        text = re.sub(r"\n{3,}", "\n\n", text)
+    if text != before:
+        open(path, "w", encoding="utf-8").write(text)
     return written
 
 

@@ -425,7 +425,7 @@ def keep_board_ours(ours, merged):
 
 def _without_old_lists(text):
     """docs/agent-handoff.md without the generated lists it carried before T218."""
-    text = re.sub(r"(?ms)^<!-- open list: .*?^<!-- end of open list -->\n?", "", text)
+    text = handoff.OLD_LIST.sub("", text)
     text = re.sub(r"(?ms)^## Archived\n.*?(?=^## |\Z)", "", text)
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 

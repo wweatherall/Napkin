@@ -256,11 +256,13 @@ check("--dry-run lists each unnumbered placeholder individually",
       and any(s.startswith("not numbered: docs/handoff/H036-current.md:") and "B-new-2" in s for s in dry_said))
 shutil.rmtree(root)
 
-# the real docs
-real = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-text = read(real, handoff.HANDOFF)
-check("docs/agent-handoff.md carries no generated list of entries (T218)",
-      "<!-- open list" not in text and "\n## Archived" not in text)
+# T218: an open list an older tool wrote back goes at the next split
+bare = "# Agent handoff\n\n## Open exchanges\n\nRun the list command.\n"
+root = tree({"docs/agent-handoff.md": bare.replace("Run the", "<!-- open list: built from docs/handoff/ -->\n\n- one\n\n"
+                                                   "<!-- end of open list -->\n\nRun the")})
+check("split drops a committed open list left from before T218",
+      handoff.split(root) == [] and read(root, "docs/agent-handoff.md") == bare, read(root, "docs/agent-handoff.md"))
+shutil.rmtree(root)
 
 # P45 overlap check (handoff.touches / overlaps_in)
 A = entry("H041", "Circle", extra="Touches: viewport/tools/circle_tool.gd (new), viewport/main.gd (the tool list only),\n"
