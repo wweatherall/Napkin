@@ -77,12 +77,11 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H252 | either | In progress (claude since 17:40) | T202: main.gd's 22 test-mode flags become one suite name | [H252](docs/handoff/H252-one-suite-name.md) |  |
-| H253 | either | **Ready** | T203: the model file keeps one op list | [H253](docs/handoff/H253-one-op-list.md) |  |
-| H255 | Codex | **Ready** | T205: undo past 20 steps rebuilds from the newest autosave | [H255](docs/handoff/H255-rebuild-from-autosave.md) |  |
-| H256 | either | **Ready** | T206: facts both sides need live in one file both read | [H256](docs/handoff/H256-shared-facts.md) |  |
-| H257 | Codex | **Ready** | T207: the sync reply carries the boards | [H257](docs/handoff/H257-boards-in-the-reply.md) |  |
-| H258 | Codex | **Ready** | T209: an architecture review by a second family | [H258](docs/handoff/H258-architecture-review.md) |  |
+| H253 | either | **Done**: for review (codex) | T203: the model file keeps one op list | [H253](docs/handoff/H253-one-op-list.md) |  |
+| H255 | Codex | **Done**: for review (codex) | T205: undo past 20 steps rebuilds from the newest autosave | [H255](docs/handoff/H255-rebuild-from-autosave.md) |  |
+| H256 | either | **Done**: for review (codex) | T206: facts both sides need live in one file both read | [H256](docs/handoff/H256-shared-facts.md) |  |
+| H257 | Codex | **Done**: for review (codex) | T207: the sync reply carries the boards | [H257](docs/handoff/H257-boards-in-the-reply.md) |  |
+| H258 | Codex | **Done**: for review (claude) | T209: an architecture review by a second family | [H258](docs/handoff/H258-architecture-review.md) |  |
 
 <!-- end of job table -->
 

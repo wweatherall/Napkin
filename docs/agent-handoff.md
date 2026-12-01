@@ -25,7 +25,6 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
-- [H252 — T202: main.gd's 22 test-mode flags become one suite name](handoff/H252-one-suite-name.md) — status: open; for: either
 - [H253 — T203: the model file keeps one op list](handoff/H253-one-op-list.md) — status: open; for: either
 - [H255 — T205: undo past 20 steps rebuilds from the newest autosave](handoff/H255-rebuild-from-autosave.md) — status: open; for: codex
 - [H256 — T206: facts both sides need live in one file both read](handoff/H256-shared-facts.md) — status: open; for: either
@@ -38,6 +37,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 Full entries in [handoff-archive.md](handoff-archive.md).
 
+- H252 — T202: main.gd's 22 test-mode flags become one suite name. Resolved: merged into main by the integrator, 2026-11-30.
 - H254 — T204: probe the cost of a snapshot per op, measured in FreeCAD 1.1.4. Resolved: merged into main by the integrator, 2026-11-30.
 - H251 — T201: old-layout models go through the updater, not through open. Resolved: merged into main by the integrator, 2026-11-30.
 - H250 — T200: serve.py's ownership rules get named checks. Resolved: merged into main by the integrator, 2026-11-30.
@@ -47,9 +47,8 @@ Full entries in [handoff-archive.md](handoff-archive.md).
 - H246 — T196: the fit and file tests folded into dense scenario models. Resolved: merged into main by the integrator, 2026-11-30.
 - H245 — T195: the editing tests folded into dense scenario models. Resolved: merged into main by the integrator, 2026-11-30.
 - H244 — T194: one composite test for the worker link and saving. Resolved: merged into main by the integrator, 2026-11-30.
-- H243 — T193: mutate.py scores a candidate test against what a group of tests caught. Resolved: merged into main by the integrator, 2026-11-30.
 
-Older: docs/handoff-archive.md (250 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
+Older: docs/handoff-archive.md (251 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
 
 ## Entry template
 

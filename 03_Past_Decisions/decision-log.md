@@ -437,7 +437,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T199 | File > Drawing works again, end to end: drawing.py reads the model's journal, views.jso... | Open |
 | T200 | serve.py's ownership rules get named checks: one per rule the mutation run shows untest... | Open |
 | T201 | Old-layout models go through the updater: a .napkin.json beside a model is refused at o... | Open |
-| T202 | main.gd: the 22 test-mode flags become one suite name, set in one argument loop; tests.... | On the board (H252) |
+| T202 | main.gd: the 22 test-mode flags become one suite name, set in one argument loop; tests.... | Open |
 | T203 | The model file keeps one op list: Napkin stops writing NapkinOps and reads the journal ... | On the board (H253) |
 | T204 | Probe: what would a snapshot per op (or a keyframe every N ops) cost, measured in FreeC... | Open |
 | T205 | Undo past 20 steps rebuilds from the newest autosave, not from empty (5.4 s -> ~0.5 s o... | On the board (H255) |
