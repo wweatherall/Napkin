@@ -241,7 +241,7 @@ func _wait_properties() -> void:
 
 func _frames(n := 2) -> void:
 	for i in n:
-		if not (quick and m.quick_test): await get_tree().physics_frame   # --fast keeps it: picking a fresh draft needs one
+		if not (quick and m.suite == "quick"): await get_tree().physics_frame   # --fast keeps it: picking a fresh draft needs one
 		await get_tree().process_frame
 
 func _shot(name: String) -> void:

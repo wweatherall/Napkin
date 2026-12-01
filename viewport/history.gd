@@ -34,7 +34,7 @@ func _on_open(resp: Dictionary) -> void:
 		m.ui_sync.text = "✗ couldn't open %s: %s" % [m.model_path, resp.get("error", "?")]
 		m.ui_sync.add_theme_color_override("font_color", Color(0.75, 0.1, 0.1))
 		return
-	var adopt: bool = not (m.test_mode and not m.heavy_test and m._first_open)   # tests start clean; a model opened later (switch_model) adopts its history
+	var adopt: bool = not (m.test_mode and m.suite != "heavy" and m._first_open)   # tests start clean; a model opened later (switch_model) adopts its history
 	m._first_open = false
 	m.doc.on_opened(resp, adopt)
 	m.measure.on_opened(resp, adopt)

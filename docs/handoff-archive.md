@@ -15561,3 +15561,181 @@ Follow-up: a job to rebuild past 20 undo steps from the newest autosave's bytes 
 Result: 5e85071; quick test passed (tools scope); keep today's design: undo of one action on 200 boards is 10 ms today against 304 ms from a copy, a copy costs 160 ms per action while UndoMode 0 saves nothing, and 100 copies hold 124 MB without outliving the session; worth a follow-up: rebuild past 20 from the latest autosave (5.4 s today).
 
 Resolution: merged into main by the integrator, 2026-11-30.
+
+### H252 — T202: main.gd's 22 test-mode flags become one suite name
+
+Author: Claude (integrator) | Date: 2026-11-30 | Status: resolved | For: either
+
+References: T202; the code probe review, docs/proposals/code-probe-review.md finding 5. William, 2026-11-30:
+"make it happen". No behaviour a person sees changes.
+
+Reading path: finding 5; viewport/main.gd `_ready` (both argument loops) and the `*_test` declarations;
+viewport/tests.gd whole; viewport/CLAUDE.md (test modes). Find every reader of a flag with
+`git grep -n "_test\b" viewport tools` before you start.
+
+Touches: viewport/main.gd, viewport/tests.gd, viewport/CLAUDE.md, and the few files outside them that read a flag
+(the review counts 2; list them in your response). Not tools/*.sh unless a flag's name on the command line has to
+change, which it shouldn't: every `--<name>test` keeps working.
+
+Request: keep one `var suite := ""`. One argument loop: any `--<name>test` sets `suite = name`, `test_mode` and
+`fx_test`, exactly as each flag does today (check each one: some set more, e.g. `worker.lifecycle_test`; keep those
+as they are). tests.gd runs the suite by its name instead of one `elif` per flag, and "is a quick-paced suite"
+becomes a list, not the 8-flag `or`. Keep `quick_test`, `heavy_test`, `fast_test`, `true_latency` as derived
+values if their readers want them. Merge the two argument loops (main.gd ~:226 and ~:267) into one.
+H249 (File > Drawing) also edits main.gd, and lands before this: start from main after it merges.
+
+Checks: tools/TEST_YOUR_CODE_THOROUGHLY.sh (every recorded and targeted suite must still start from its flag and
+match tests/reference/), the quick test, and tools/CHECK_THE_SCRIPTS_PARSE.sh. Add one check in a viewport test:
+"every --<name>test flag the scripts pass starts the suite of that name" (read the flags from tools/fulltest.sh and
+tools/quicktest.sh).
+
+Result line: lines before and after in main.gd and tests.gd, and the suites run.
+
+**Response** — sonnet-coder (Claude Sonnet 5.5, session claude-ash-1130-174013), 2026-11-30. Branch
+claude/h252-one-suite-name, commit 70dc534.
+
+`--<name>test` now sets `m.suite`, `test_mode` and `fx_test`; tests.gd runs the suite of that name. The two argument
+loops are one, `main.gd _read_args`, which returns `--port`'s number. 19 flag declarations are gone. Left of the
+review's 22: `fx_test` (main.gd reads it to ignore the real pointer), `fast_test` (`--fast`, not a suite) and
+`worker.lifecycle_test`. Outside readers, both now reading `m.suite`: viewport/history.gd (heavy),
+viewport/tests/harness.gd (quick). No derived `*_test` values were kept; `true_latency` is unchanged. H249 was
+already on main.
+
+Verified: parse check; thorough test (recorded and targeted suites start from their flags and match
+tests/reference/, features pass) on d9d0df9, the same viewport files as 70dc534; quick test on 70dc534 (QUICK 525
+passed). New check viewport/test_suite_flags.gd: failed with a planted bug (suffix left on the name), passes
+restored. By hand, headless: `--lifecycletest` restarts its worker as before; `--bogustest` exits with the error.
+Not run: breath, fx, orbit, gesture, line, perf and heavy suites (no script passes their flags).
+
+Changed from the brief: "is a quick-paced suite" 8-flag `or`; it is 11 flags and decides which suites leave 'New board' off, so the list is `NEW_BOARD_OFF`; named for what it does.
+Changed from the brief: one check in a viewport test; it is a new headless file, viewport/test_suite_flags.gd; it calls main's argument reader with no window.
+Changed from the brief: (not asked) an unknown `--<x>test` was ignored, and with the generic rule would have hung a test window; tests.gd now says so and quits with exit 1.
+Follow-up: `worker.lifecycle_test` is still set, as the brief said, but nothing reads it now; it can be deleted.
+Result: 70dc534; thorough and quick tests pass, new suite-flag check; main.gd 948 to 919 lines, tests.gd 53 to 43, suites run: facetest movetest mirrortest infertest holetest zfighttest undotest snaptest recttest shelltest jointest rejecttest quicktest lifecycletest
+
+Resolution: merged into main by the integrator, 2026-11-30.
+
+### H253 — T203: the model file keeps one op list
+
+Author: Claude (integrator) | Date: 2026-11-30 | Status: resolved | For: either
+
+References: T203; A45 (read it: `python3 tools/log.py show A45`); A44. William, 2026-11-30: "Yes. Stop writing
+NapkinOps."
+
+Why: `NapkinOps` (the successful ops, as compact JSON in the .FCStd's Meta) came first, ~2026-11-23, so a reload
+could read exactly the ops a given save held while the journal was still a side file. Since A42 the journal lives
+in the same Meta with the same list plus each op's result, so every save writes the list twice. Its one reader,
+`Session._file_ops`, already falls back to `NapkinJournal` and gets the same answer for every file Napkin saved
+since 2026-11-27. Nothing outside Napkin reads it (integrator, `git grep`).
+
+Reading path: A45; worker/session.py `save`, `_file_ops`, `_open_existing` (the `raw_meta_ops` check);
+worker/update_old_files.py (where it renames and upgrades `ShopSketchOps`/`NapkinOps`); the checks that name
+NapkinOps: `git grep -n NapkinOps -- worker`.
+
+Touches: worker/session.py, worker/update_old_files.py, worker/test_outside_save.py, worker/test_link_composite.py,
+worker/test_properties.py, worker/test_op_contracts.py, worker/test_update_old_files.py, worker/CLAUDE.md,
+docs/protocol.md, ARCHITECTURE.md.
+
+protocol.md and ARCHITECTURE.md are shared: write `Architecture:` lines in your response instead of editing them.
+
+Request:
+- `Session.save` no longer writes `NapkinOps`; a file that has one keeps it until its next save, which drops it
+  (say whether `meta.pop` is enough: FreeCAD keeps Meta items it isn't given).
+- `_file_ops` reads the journal only; the `raw_meta_ops` check in `_open_existing` goes.
+- The updater: a key nobody reads doesn't need upgrading; drop `NapkinOps` and `ShopSketchOps` when it rewrites a
+  file, unless a file could have NapkinOps but no journal at all (neither in Meta nor beside it). Check the
+  fixtures and say what you found.
+- The checks that test NapkinOps fallbacks ("invalid NapkinOps JSON falls back...", "NapkinOps with a different
+  revision...") become the same rules for the journal where one isn't already checked ("a journal whose revision
+  isn't the file's falls back to no ops", "an unreadable journal falls back to the live revision"); delete the ones
+  that only tested NapkinOps. Keep a check: "a save writes no NapkinOps, and a file that had one opens with the same
+  ops".
+
+Checks: the files above, the full feature suite with the deep scenario lane (it saves and reopens after each step).
+Say how many bytes a save of the scenario fixture model shrinks by.
+
+Result line: lines removed, bytes saved per save, checks changed.
+
+Response — Codex, 2026-11-30 (`codex/h253-one-op-list`)
+
+Architecture: `worker/session.py` saves the op list and its results in `NapkinJournal` only (A45). Opening ignores `NapkinOps`, and the next successful save removes it. Update the model format paragraph in `docs/protocol.md` and the Session entry in `ARCHITECTURE.md`.
+Architecture: `Session._file_ops` uses `worker/journal_file.py` to recover the successful ops and their results for a matching file revision. When the journal cannot supply that revision, it falls back to the recorded session revision, then to an empty list.
+Architecture: `worker/update_old_files.py` removes duplicate op lists when a readable embedded journal is present or a legacy side journal is folded in. It preserves a standalone list when no journal is available.
+
+From FreeCAD: In 1.1.4, popping the key from the Python copy of `Document.Meta` and assigning the map back removes
+the key. The regression opens a file with a stale list and valid journal, checks that the journal's ops survive,
+injects a save failure, and reopens the retried save with the old key gone.
+
+The tracked fixture audit found `NapkinOps` with an embedded journal in `04_Napkin_Drawings/Array example.FCStd`
+and with a side journal in `tests/legacy_one_file/model.FCStd`. Its standalone `model.floor.FCStd` has
+`NapkinOps` and no journal of its own. The updater preserves those snapshot bytes when folding the main model.
+
+Saving the same live 14-op scenario fixture at the same revision with the old and new code went from 31,632 B
+to 31,580 B. Only `Document.xml` differed inside the archive: the legacy item, map count, and content hash.
+The XML shrank by 2,846 B. The touched worker files went down by 50 lines net.
+
+Result: 6d8aeb8; quick plus full merge gate passed, 1,189 deep scenario and 525 quick viewport checks; 50 net lines removed, 52 B saved per measured fixture save, six obsolete key-only checks removed and checks for journal fallbacks, results, legacy reopen, removal, and save rollback updated.
+
+Resolution: merged into main by the integrator, 2026-11-30.
+
+### H255 — T205: undo past 20 steps rebuilds from the newest autosave
+
+Author: Claude (integrator) | Date: 2026-11-30 | Status: resolved | For: codex
+
+References: T205; the snapshot probe, docs/proposals/snapshot-probe.md (read "Recommendation"); T10, A28 (the
+21st undo rebuilds; the viewport shows the remembered state meanwhile); G01. William, 2026-11-30: "Sure".
+
+Why: past FreeCAD's 20 undo steps, `Session._rebuild` starts from an empty document (or from the floor copy when
+FreeCAD edited the model) and replays every op: 5.4 s on a 200-board model. Autosave already writes a full copy
+with `saveCopy` at every pause. Keeping those bytes lets a rebuild start from the newest copy whose ops are a prefix
+of the target and replay only the rest: the probe measured a 0.3 s load plus at most ~0.4 s of replay.
+
+Reading path: the probe's "Recommendation" and section 2's fidelity table (only opening a `saveCopy` file comes back
+exact: don't use `dumpContent`/`restoreContent` or `copyObject`); worker/session.py `_rebuild`, `sync`, `save`,
+`_write`, `_capture_floor_bytes`, `reload_outside`; worker/CLAUDE.md "Sync, undo, saving".
+
+Touches: worker/session.py, worker/scenario/91_undo.py, worker/CLAUDE.md, ARCHITECTURE.md.
+
+ARCHITECTURE.md is shared: write `Architecture:` lines in your response.
+
+Request:
+- `save()` keeps the bytes it just wrote for the last few revisions (start with 3; say why the number you chose),
+  each tagged with the applied ops it holds. Read back what `_write` wrote, after the rename, rather than saving
+  twice. Cap the memory and say what it is at 200 boards.
+- `_rebuild(ops)` starts from the newest kept copy whose ops are a prefix of `ops` and at or above the undo floor,
+  else from the floor copy, else from empty, as today. The floor copy is the same idea ("keyframe 0"): one way to
+  load a kept copy, not two.
+- Kept copies go when they can no longer be right: an outside reload (A36), keep_mine, a model switch, and anything
+  else that replaces the document. Say which you found.
+- Nothing changes within 20 steps.
+
+Checks (named):
+- 91_undo.py: "undoing 25 steps on a model with autosaves between them equals a fresh build, and starts from the
+  newest autosave"; "after FreeCAD's save is reloaded, a long undo doesn't start from a copy taken before it";
+  "with no autosave yet, a long undo still rebuilds from empty".
+- Time the 25-step undo on the probe's 200-board model (its scripts are in
+  comitatus/04_Personal_Space/opus-coder/Code_Experiments/h254-snapshot-probe/), before and after.
+- The full feature suite with the deep scenario lane.
+
+Result line: the before and after time, the memory, the checks.
+
+Response — Codex, 2026-11-30
+
+Branch `codex/h255-rebuild-from-autosave`, implementation `6d3ad77`, stacked on H253. Three revisions let a rebuild skip two ineligible copies if an older one still matches. A 16 MiB per-model archive budget evicts the oldest copies first and skips any single file larger than the budget. The worker reads the saved bytes through the renamed file's descriptor, which also supplies the saved file's hash and signature.
+
+On the probe's 200-board model, the median 25-step undo across three runs fell from 6,266.4 ms to 388.0 ms. The cached rebuild restored operation 598 of 600, replayed two ops, and matched a fresh FreeCAD build. The three copies held 3,439,359 bytes at the median. FreeCAD's native undo still handled the replayed step in the scenario.
+
+A successful outside reload clears the old cache as it installs the replacement document. Keep Napkin's, releasing the model during a switch or disconnect, and closing a session also clear it. New and reopened sessions start with an empty cache. A journal rebuild stays within the same history, so matching copies can also serve subsequent undos.
+
+From FreeCAD: Used `App.openDocument` with the exact bytes from the existing `saveCopy` and atomic save. The H254 probe verified that re-opening the saved file preserves expressions, links, placement and visibility.
+
+Changed from the brief: `worker/serve.py` needed the cache-invalidation calls at keep_mine and model release, including retry saves for released models, because it owns those lifecycle entry points.
+
+Architecture: `worker/session.py` owns a bounded, in-memory cache of the latest autosave bytes and their applied ops. A deep rebuild opens the most recently saved matching prefix, then replays the suffix. The autosave and the persisted FreeCAD undo floor share the same copy-loading path.
+Architecture: `worker/serve.py` clears Session's autosaves when the window gives up the model or keeps Napkin's version over an outside edit. Session discards the cache on successful outside reload or close.
+
+For the integrator: H255 is stacked on H253. Apply the architecture notes to the Session and worker service entries in ARCHITECTURE.md.
+
+Result: 6d3ad77; full merge gate passed with 1,193 deep scenario and 525 quick viewport checks, including newest eligible autosave, outside reload, empty rebuild, and native undo of a replayed step; 25-step undo on 200 boards took 6,266.4 ms before and 388.0 ms after, with 3,439,359 bytes retained across three copies under a 16 MiB per-model archive cap.
+
+Resolution: merged into main by the integrator, 2026-11-30.

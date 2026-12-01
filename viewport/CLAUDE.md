@@ -72,7 +72,8 @@ protocol (update it in the same commit when you change either). Tools have their
   port of `worker/length_input.py`; what it declines goes to FreeCAD); `format_length` for showing lengths.
   Loads required `shared_facts.json` once via `_beside_project`: display formats and roundings, typed-length vocabulary,
   polygon limits and geometry tolerance. The build copies it into the app's Resources.
-- `worker_client.gd`: TCP framing, reconnect. `tests.gd`: small test-mode dispatcher; `tests/harness.gd`: shared input, timing and assertions;
+- `worker_client.gd`: TCP framing, reconnect. `tests.gd`: small test-mode dispatcher (main.gd's `_read_args` turns
+  `--<name>test` into `m.suite`; `suite_path` finds its script); `tests/harness.gd`: shared input, timing and assertions;
   `tests/suites/`: one script per UI suite; `tests/quick/`: one script per quick section (T51).
 - Shaders: `confirm_wave*.gdshader` (the wave), `overlay.gdshader` (highlights on faces), `line.gdshader` /
   `line.gdshaderinc` (lines), `wood.gdshader` (painted boards).
@@ -134,7 +135,8 @@ protocol (update it in the same commit when you change either). Tools have their
 - Headless tests: `tools/TEST_WITHOUT_THE_APP.sh` finds every `viewport/test_*.gd` and runs it with
   `Godot --headless --path viewport --script res://<file>`; each prints `<NAME> TESTS: N passed, M failed` and its
   first lines say what it covers (the document controller, selection, the tool registry, the tool interface, the
-  units parser against `tests/length_cases.json`). A new file needs no other edit. `test_document.gd` provides
+  units parser against `tests/length_cases.json`, and that the test scripts' `--<name>test` flags start their
+  suites). A new file needs no other edit. `test_document.gd` provides
   `FakeClient.last_of` / `drain` and request-matched reply/event builders (`reply`, `reload_reply`,
   `keep_mine_reply`, `open_reply`, `error_reply`, `outside_save`) for P42 document-controller failure-path checks.
   `test_tools.gd` also runs inside

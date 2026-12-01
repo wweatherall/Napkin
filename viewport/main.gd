@@ -150,29 +150,11 @@ func _make_presenter() -> void:
 
 var fx_points := {}           # op id -> model point where the operation ended (wave origin)
 var fx_test := false
-var breath_test := false
-var face_test := false
-var orbit_test := false
-var mirror_test := false
-var move_test := false
-var infer_test := false
+var suite := ""           # --<name>test: the test suite tests.gd runs ("quick", "face", ...)
 var true_latency := false   # recording: hold each FreeCAD reply until the video clock has run FreeCAD's real time
 var movie_clock := 0.0
 var sent_clock := {}
 var held_resp: Dictionary = {}
-var heavy_test := false
-var zfight_test := false
-var hole_test := false
-var line_test := false
-var undo_test := false
-var gesture_test := false
-var snap_test := false
-var rect_test := false
-var perf_test := false
-var shell_test := false
-var join_test := false
-var reject_test := false
-var quick_test := false
 var fast_test := false    # --fast: any suite at the quick test's pace (T48; not for recordings)
 const OVERLAY_BIAS := 0.001   # overlays sit 0.1% of the camera distance nearer the eye (invisible, beats z-fighting)
 var overlay_bias := OVERLAY_BIAS
@@ -217,6 +199,32 @@ static func n_g2m(n: Vector3) -> Vector3: return Geo.n_g2m(n)
 static func arr3(v: Vector3) -> Array: return Geo.arr3(v)
 static func plane_basis(n: Vector3) -> Array: return Geo.plane_basis(n)
 
+func _read_args(args: PackedStringArray) -> int:
+	"""Set what the command line asks for; returns --port's number (a worker already running there, tests), else -1."""
+	var port := -1
+	for a in args:
+		if a.begins_with("--model="): model_path = a.substr(8)
+		elif a.begins_with("--out="): out_dir = a.substr(6)
+		elif a.begins_with("--drawing="): drawing_script = a.substr(10)
+		elif a.begins_with("--shots="): shots_dir = a.substr(8)
+		elif a.begins_with("--port="): port = int(a.substr(7))
+		elif a.begins_with("--freecad="): worker.freecad_path = a.substr(10)
+		elif a.begins_with("--worker="): worker.worker_script = a.substr(9)
+		elif a.begins_with("--worker-log="): worker.worker_log = a.substr(13)
+		elif a.begins_with("--shared-port="): worker.SHARED_PORT = int(a.substr(14))
+		elif a.begins_with("--preload="): preload_path = a.substr(10)
+		elif a == "--test": test_mode = true
+		elif a == "--true-latency": true_latency = true
+		elif a == "--fast": fast_test = true
+		elif a == "--nobias": overlay_bias = 0.0
+		elif a.begins_with("--") and a.ends_with("test"):      # --<name>test runs tests.gd's suite <name>
+			suite = a.trim_prefix("--").trim_suffix("test")
+			test_mode = true
+			fx_test = true
+			if suite == "lifecycle": worker.lifecycle_test = true
+	return port
+
+
 # ---------------- setup ----------------
 func _ready() -> void:
 	var message := Units.shared_facts_error()
@@ -230,37 +238,7 @@ func _ready() -> void:
 	appearance.wood_selected.connect(menus.update_wood_checks)
 	appearance.wood_selected.connect(func(_key: String): set_tool("paint"))
 	_make_presenter()
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--model="): model_path = a.substr(8)
-		elif a.begins_with("--out="): out_dir = a.substr(6)
-		elif a.begins_with("--drawing="): drawing_script = a.substr(10)
-		elif a.begins_with("--shots="): shots_dir = a.substr(8)
-		elif a == "--test": test_mode = true
-		elif a == "--fxtest": test_mode = true; fx_test = true
-		elif a == "--breathtest": test_mode = true; fx_test = true; breath_test = true
-		elif a == "--facetest": test_mode = true; fx_test = true; face_test = true
-		elif a == "--orbittest": test_mode = true; fx_test = true; orbit_test = true
-		elif a == "--mirrortest": test_mode = true; fx_test = true; mirror_test = true
-		elif a == "--movetest": test_mode = true; fx_test = true; move_test = true
-		elif a == "--infertest": test_mode = true; fx_test = true; infer_test = true
-		elif a == "--heavytest": test_mode = true; fx_test = true; heavy_test = true
-		elif a == "--true-latency": true_latency = true
-		elif a == "--fast": fast_test = true
-		elif a == "--zfighttest": test_mode = true; fx_test = true; zfight_test = true
-		elif a == "--holetest": test_mode = true; fx_test = true; hole_test = true
-		elif a == "--linetest": test_mode = true; fx_test = true; line_test = true
-		elif a == "--undotest": test_mode = true; fx_test = true; undo_test = true
-		elif a == "--gesturetest": test_mode = true; fx_test = true; gesture_test = true
-		elif a == "--snaptest": test_mode = true; fx_test = true; snap_test = true
-		elif a == "--recttest": test_mode = true; fx_test = true; rect_test = true
-		elif a == "--perftest": test_mode = true; fx_test = true; perf_test = true
-		elif a == "--shelltest": test_mode = true; fx_test = true; shell_test = true
-		elif a == "--jointest": test_mode = true; fx_test = true; join_test = true
-		elif a == "--rejecttest": test_mode = true; fx_test = true; reject_test = true
-		elif a == "--quicktest": test_mode = true; fx_test = true; quick_test = true
-		elif a == "--lifecycletest": test_mode = true; fx_test = true; worker.lifecycle_test = true
-		elif a == "--nobias": overlay_bias = 0.0
-		elif a.begins_with("--preload="): preload_path = a.substr(10)
+	var port := _read_args(OS.get_cmdline_user_args())
 	files.out_root = out_dir if out_dir != "" else ProjectSettings.globalize_path("user://out")
 	if model_path == "":
 		model_path = (files.out_root + "/model.FCStd") if test_mode else files._last_model()
@@ -268,13 +246,6 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	if drawing_script == "" and not test_mode:
 		drawing_script = _beside_project("worker/drawing.py")
-	var port := -1                 # --port=N: use a worker that's already running there (tests); else start our own
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--port="): port = int(a.substr(7))
-		elif a.begins_with("--freecad="): worker.freecad_path = a.substr(10)
-		elif a.begins_with("--worker="): worker.worker_script = a.substr(9)
-		elif a.begins_with("--worker-log="): worker.worker_log = a.substr(13)
-		elif a.begins_with("--shared-port="): worker.SHARED_PORT = int(a.substr(14))
 	if port < 0:
 		port = worker.pick_worker()
 
@@ -294,7 +265,7 @@ func _ready() -> void:
 	add_child(client)
 	doc.name = "Document"
 	doc.client = client
-	doc.start_fresh = test_mode and not heavy_test
+	doc.start_fresh = test_mode and suite != "heavy"
 	add_child(doc)
 	doc.sync_started.connect(history._on_sync_started)
 	doc.sync_started.connect(func(): pres.profiles.apply_drawing_edits(ops, doc.consumed_rects()))
