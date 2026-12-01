@@ -148,12 +148,8 @@ the scorecard’s relative finding margin in `tools/hopper_settings.toml`.
 - **Full briefs only on `BOARD.md`**: when taking a Work list item off `06_To-dos` to turn into jobs, run `python3 tools/PICK_UP_A_TO_DO.py T<n>` first. Every handoff entry on the board (whether `open` or `queued (after H0NN)`) must be a complete, ready-to-run brief (`Today`, `Reading path`, `Request`, `Touches`, `Checks`) so H146's auto-unblock works hands-free; write all of an item's jobs in one commit (the second as `queued (after H0NN)`), or if one merges before the next is written, it returns to `Open` with `"step merged (H0NN)"` in its result (the last job written for an item always says `Completes: T<n>` (P92: the item goes `Done` at merge and never back to `Open`; a failure shows up again as a new item or follow-up); add `Item: T<n>` if the heading doesn't name it); partial ideas and unexpanded follow-ons stay in the Work list (`03_Past_Decisions/decision-log.md`) until ready for a full brief.
 - From worker feedback (William, 2026-11-28). A keyboard bug: the reproduction includes the physical modifier key events,
   and checks the active and the after-click paths apart (H210). A bug in William's model: name a known-good pick point
-  and the model's display units (H212). A new op prefix also needs a `viewport/document.gd` counters entry (H200). A new
-  `tools/` script named `test_*` that isn't a test says `# runner: none` (H214).
-- A job adding a tool or an op also lists the places that pin them (H130 asked for them one by one):
-  `viewport/keys.gd`, `main.gd` `redo`, `tool_context.gd` and `test_tool_context.gd`, `test_tools.gd`,
-  `tools/push_tool.gd`, `tools/CLAUDE.md`, `worker/scenario/99_op_registry.py`.
-- **Find callers before finalizing `Touches`**: when a brief changes a tool's hotkey, input mode, op schema, or function contract, run `python3 tools/dependency_map.py touches <file>:<function> [...]` (H174): it prints a ready Touches line from qualified calls, tests on their own, and lists calls it can't resolve for you to check by hand; `callers <file>:<function>` shows each call site. docs/dependency-map.md says which files use which.
+  and the model's display units (H212). A new `tools/` script named `test_*` that isn't a test says `# runner: none` (H214).
+- **Build `Touches` from the tools**: run `python3 tools/BUILD_THE_TOUCHES.py <file>[:<function>]... [--new-op] [--new-tool] [--protocol]` (H268) and trim by judgment.
 - Who builds it (P89, P95): a brief's `For:` is a size: `large` (several modules, a tricky reading path, FreeCAD
   geometry, a protocol or saving change), `medium`, or `small`; `tools/hopper_settings.toml` [routes] maps each size
   to agents by quota, and quota is William's and the watcher's, not yours. Add a brand (`For: medium, codex`) only

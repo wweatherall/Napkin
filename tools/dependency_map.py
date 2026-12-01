@@ -883,7 +883,10 @@ def cmd_callers(root: Path, spec: str) -> int:
     return 0
 
 
-def cmd_touches(root: Path, specs: list[str]) -> int:
+def collect_touches(
+    root: Path, specs: list[str]
+) -> tuple[dict[str, list[str]], dict[str, list[str]], dict[str, dict[str, list[int]]], list[str]]:
+    """Collect (code_funcs, test_funcs, unresolved_lines, notes) for <file>:<func> specs."""
     code_funcs: dict[str, list[str]] = {}
     test_funcs: dict[str, list[str]] = {}
     unres_lines: dict[str, dict[str, list[int]]] = {}
@@ -895,12 +898,8 @@ def cmd_touches(root: Path, specs: list[str]) -> int:
             items.append(func)
 
     for spec in specs:
-        try:
-            target_file, func_name = _parse_spec(spec)
-            defs_by_file, resolved, unresolved = find_callers(root, target_file, func_name)
-        except (ValueError, FileNotFoundError) as err:
-            print(f"error: {err}", file=sys.stderr)
-            return 1
+        target_file, func_name = _parse_spec(spec)
+        defs_by_file, resolved, unresolved = find_callers(root, target_file, func_name)
 
         note = _shared_def_note(target_file, func_name, defs_by_file)
         if note and note not in notes:
@@ -911,6 +910,16 @@ def cmd_touches(root: Path, specs: list[str]) -> int:
             add_func(test_funcs if is_test_file(rel) else code_funcs, rel, func_name)
         for rel, lineno, _line in unresolved:
             unres_lines.setdefault(rel, {}).setdefault(func_name, []).append(lineno)
+
+    return code_funcs, test_funcs, unres_lines, notes
+
+
+def cmd_touches(root: Path, specs: list[str]) -> int:
+    try:
+        code_funcs, test_funcs, unres_lines, notes = collect_touches(root, specs)
+    except (ValueError, FileNotFoundError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
 
     for note in notes:
         print(note)
