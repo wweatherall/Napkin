@@ -411,7 +411,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T180 | Array properties: offset, span and number for a selected array, each calculated from th... | Parked |
 | T181 | Seeing what you've selected: editable main values of the 2D shapes and pulls (also with... | Open |
 | T182 | Blue means too many things: selection, a new rectangle, and the original in an array | Open |
-| T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | On the board (H270) |
+| T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Open |
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
 | T221 | Briefs list their files from the tools: one command builds a brief's Touches from the f... | On the board (H268) |
 

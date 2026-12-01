@@ -71,8 +71,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H268 | medium | In progress (gemini since 00:29) | T221: briefs list their files from the tools | [H268](docs/handoff/H268-touches-from-the-tools.md) |  |
-| H270 | large | **Done**: for review (claude) | T183: trial: a board's Placement is where it is (A46), and every placement FreeCAD keeps on a board | [H270](docs/handoff/H270-placement-trial.md) |  |
+| H268 | medium | **Done**: for review (gemini) | T221: briefs list their files from the tools | [H268](docs/handoff/H268-touches-from-the-tools.md) |  |
 | H271 | medium | **Ready** | T173: by day the GUI tests are one short burst; the full suites and mutation run at night | [H271](docs/handoff/H271-day-burst-night-batch.md) |  |
 | H272 | small | **Ready** | Worker feedback digest: 42 entries | [H272](docs/handoff/H272-feedback-digest.md) |  |
 

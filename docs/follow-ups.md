@@ -59,3 +59,6 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H266 (2026-12-01): an outside reload still costs the worker about 3.5 s on 200 boards, 2 s of it re-tessellating boards that didn't change; skipping that needs a description of a shape that survives a reopen and costs less than tessellating (not tried).
 - H266 (2026-12-01): `session._ENTRY_CACHE` is keyed by `shape_key` without holding the shapes, so in theory a reused handle could serve a stale bbox, volume or cut list (read from the code, never seen).
 - H266 (2026-12-01): the new check is only in `test_serve.py`; if `test_serve.py` is retired for `test_link_composite.py`, it needs copying there.
+- H270 (2026-12-01): William's four questions at the end of the report (go ahead; a tilted board's whole pose on the board; a mirror's place is its plane; old files rebuilt from the journal, converted in place only with a floor copy or kept FreeCAD edits).
+- H270 (2026-12-01): a row whose first board is deleted or made unique needs a design before arrays can hold only the gap (5 failing checks; the report lists the choice).
+- H270 (2026-12-01): the scenario was run as the feature suite runs it, not with --deep; the deep run waits for the real build.
