@@ -280,6 +280,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T214 | Probe: what slows our jobs down, from the records: returns, conflicts, files that queue... | Done |
 | T215 | A board no longer vanishes after an undo or a rejected Move before FreeCAD answers: one... | Done |
 | T216 | Sync on a big model ~8x faster: stock frames cached with the board entry, the array ind... | Done |
+| T219 | The hopper routes by job size (P89): For: large / medium / small in briefs; hopper_sett... | Done |
 | T220 | ARCHITECTURE.md in levels: decide with William whether the map is useful and how to mak... | Done |
 
 ## Details

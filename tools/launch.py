@@ -65,7 +65,7 @@ def space_of(agent, model=None):
     if agent == "integrator":
         return "opus-integrator"
     if model:
-        m = model.lower()
+        m = model.lower().partition(":")[0]     # "opus:high": the thinking level isn't part of the name
         if agent == "claude":
             for fam in CLAUDE_FAMILIES:
                 if m == fam or f"-{fam}-" in m or m.endswith(f"-{fam}") or m.startswith(f"{fam}-"):
@@ -131,6 +131,7 @@ def start_where(agent, root):
 def agent_command(agent, root, prompt_file, name, model=None):
     """The shell command the Terminal window runs."""
     model = model or default_model(agent)
+    model, _, effort = model.partition(":")      # "opus:high": a route's thinking level (P89)
     space = space_of(agent, model)
     first = f'"$(cat {shlex.quote(prompt_file)})"'
     wt = shlex.quote(worktrees_dir(root))
@@ -138,10 +139,11 @@ def agent_command(agent, root, prompt_file, name, model=None):
         skip = " --dangerously-skip-permissions" if GEMINI_SKIP_PERMISSIONS else ""
         run = f"agy --model {shlex.quote(model)}{skip} -i {first}"
     elif agent in ("claude", "integrator"):
-        run = (f"claude --model {shlex.quote(model)} --effort medium --add-dir {wt} --remote-control "
+        run = (f"claude --model {shlex.quote(model)} --effort {shlex.quote(effort or 'medium')} --add-dir {wt} --remote-control "
                f"{shlex.quote(name)} {first}")
     else:
-        run = f"codex -C {shlex.quote(root)} --add-dir {wt}" + (f" -m {shlex.quote(model)}" if model else "") + f" {first}"
+        run = f"codex -C {shlex.quote(root)} --add-dir {wt}" + (f" -m {shlex.quote(model)}" if model else "") + \
+            (f" -c model_reasoning_effort={shlex.quote(effort)}" if effort else "") + f" {first}"
     start = comitatus_of(root) if agent in ("claude", "integrator") else root   # Claude starts in comitatus (William)
     return f"cd {shlex.quote(start)} && NAPKIN_SPACE={shlex.quote(space)} {run}"
 

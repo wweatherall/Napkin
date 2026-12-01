@@ -819,9 +819,9 @@ check("integrate --push unblocks H127 to Status: open on main and origin/main",
       rc_ub == 0 and "| Status: open |" in h127_main and "| Status: open |" in h127_origin
       and "unblocked H127 (after H126)" in said_ub, (rc_ub, h127_main, said_ub))
 check("integrate --push rebuilds BOARD.md with H127 Ready on main and origin/main",
-      "| H127 | either | **Ready** |" in board_main and "| H127 | either | **Ready** |" in board_origin, board_main)
+      "| H127 | medium | **Ready** |" in board_main and "| H127 | medium | **Ready** |" in board_origin, board_main)
 check("partial dep resolution rewrites H129 to queued (after H128) and keeps it Queued",
-      "| Status: queued (after H128) |" in h129_main and "| H129 | either | Queued |" in board_main,
+      "| Status: queued (after H128) |" in h129_main and "| H129 | medium | Queued |" in board_main,
       (h129_main, board_main))
 shutil.rmtree(ub_base)
 

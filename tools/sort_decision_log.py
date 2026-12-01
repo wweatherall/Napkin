@@ -1161,7 +1161,7 @@ def _handoff_item_jobs(root, queue_jobs=None):
                 continue
             text = open(os.path.join(handoff_dir, name), encoding="utf-8").read()
             fields = _entry_author_fields(text)
-            if fields.get("For", "").lower() not in ("claude", "codex", "gemini", "either"):
+            if not _is_job_for(fields.get("For", "")):
                 continue
             head_m = re.search(r"(?m)^###\s+([A-Z]+\d+[a-z]*|[A-Z]+-new-\d+[a-z]*)\b(.*)$", text)
             jid = head_m.group(1) if head_m else name.split("-")[0]
@@ -1182,12 +1182,19 @@ def _handoff_item_jobs(root, queue_jobs=None):
             if jid in active_jids:
                 continue
             fields = _entry_author_fields(chunk)
-            if fields.get("For", "").lower() not in ("claude", "codex", "gemini", "either"):
+            if not _is_job_for(fields.get("For", "")):
                 continue
             state = _archive_entry_state(chunk)
             for tid in _entry_items(chunk, head_m.group(0)):
                 out.setdefault(tid, {})[jid] = state
     return out
+
+
+
+def _is_job_for(text):
+    """Whether a handoff entry's For: line names a job: a size, a brand or an old tier (P89, P95)."""
+    return bool(re.fullmatch(r"(?:large|medium|small|claude|codex|gemini|either)(?:[\s,]+(?:claude|codex|gemini))?",
+                             text.strip().lower()))
 
 
 def board_statuses(root, queue_state=None):

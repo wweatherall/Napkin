@@ -18,6 +18,8 @@ except ImportError:          # Python before 3.11: defaults only
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATH = os.path.join(HERE, "hopper_settings.toml")
 AGENTS = ("gemini", "codex", "claude")
+SIZES = ("large", "medium", "small")          # a brief's For: line (P89), optionally with a brand (P95); job.py parse_for
+OLD_ROUTES = {"either": "medium", "codex": "large"}   # the route names before P89, still read
 FLOORS = ("quota_floor_5h", "quota_floor_weekly")
 DEFAULTS = {
     "quota_floor_5h": {"gemini": 0.15, "codex": 0.15, "claude": 0.25},
@@ -25,10 +27,9 @@ DEFAULTS = {
     "quota": {"gemini_fresh_minutes": 30},
     "integrator": {"integrator_quiet_minutes": 20},
     "metrics": {"review_every": 10, "finding_margin": 0.20},
-    "routes": {"either": [("gemini", None), ("codex", None), ("claude", "sonnet")],
-               "codex": [("codex", None), ("claude", "opus")],
-               "gemini": [("gemini", None)],
-               "claude": [("claude", None)]},
+    "routes": {"large": [("codex", None), ("claude", "opus")],
+               "medium": [("gemini", None), ("codex", None), ("claude", "sonnet")],
+               "small": [("gemini", None), ("claude", "sonnet")]},
     "models": {"gemini": "gemini-4-hydrogen-medium", "codex": "gpt-6.2-sol", "claude": "sonnet", "integrator": "opus",
                "watcher": "haiku", "watcher_effort": "low"},
 }
@@ -37,7 +38,8 @@ _reported = set()
 
 
 def _route(items):
-    """["gemini", "claude:opus"] -> [("gemini", None), ("claude", "opus")]; ValueError on anything else."""
+    """["gemini", "claude:opus:high"] -> [("gemini", None), ("claude", "opus:high")]; ValueError on anything else.
+    A third part is the thinking level, read by tools/launch.py (Claude and Codex; a Gemini model names its own)."""
     if not isinstance(items, list) or not items:
         raise ValueError("should be a list like [\"gemini\", \"claude:sonnet\"]")
     out = []
@@ -47,8 +49,12 @@ def _route(items):
         agent, _, model = item.partition(":")
         if agent not in AGENTS:
             raise ValueError(f"{agent!r} isn't an agent (use {', '.join(AGENTS)})")
+        effort = model.partition(":")[2]
+        if effort and effort not in EFFORTS:
+            raise ValueError(f"{effort!r} isn't a thinking level (use {', '.join(EFFORTS)})")
         out.append((agent, model or None))
     return out
+
 
 
 def read(path=None):
@@ -104,6 +110,12 @@ def read(path=None):
     else:
         s["metrics"]["finding_margin"] = margin
     for name, items in raw.get("routes", {}).items():
+        if name in OLD_ROUTES:
+            problems.append(f"[routes] {name}: now called {OLD_ROUTES[name]} (P89); read as that")
+            name = OLD_ROUTES[name]
+        elif name not in SIZES:
+            problems.append(f"[routes] {name}: not a size (use {', '.join(SIZES)}; a brand goes on the brief's For: line, P95)")
+            continue
         try:
             s["routes"][name] = _route(items)
         except ValueError as e:

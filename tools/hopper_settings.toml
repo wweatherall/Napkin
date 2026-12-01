@@ -42,13 +42,14 @@ integrator_quiet_minutes = 20
 
 
 [routes]
-# Who takes each kind of job, first choice first. The hopper skips anyone at their quota floor; if everyone in a
-# list is at their floor, the job waits. Each item is "agent" (it uses the model in [models]) or "agent:model".
-# Agents: "gemini", "codex", "claude". The names on the left are a job's For: line.
-either = ["gemini", "claude:sonnet"]    # simpler jobs. Codex out of usage until Fri 4 Dec 19:35: put "codex" back second then
-codex = ["claude:opus"]                 # the complex jobs the integrator writes For: Codex (Codex out of usage until Fri 4 Dec: put "codex" back first)
-gemini = ["gemini"]
-claude = ["claude"]
+# Who takes each size of job, first choice first (P89). A brief's For: line names a size (large, medium, small) and,
+# optionally, a brand ("For: medium, codex"): then only that brand takes it, and the job waits for it (P95). The
+# hopper skips anyone at their quota floor; if everyone in a list is at their floor, the job waits. Each item is
+# "agent" (it uses the model in [models]), "agent:model", or "agent:model:thinking" (low, medium, high, xhigh, max;
+# Claude and Codex). Agents: "gemini", "codex", "claude".
+large = ["claude:opus"]                 # Codex out of usage until Fri 4 Dec 19:35: put "codex" back first then
+medium = ["gemini", "claude:sonnet"]    # Codex out of usage until Fri 4 Dec 19:35: put "codex" back second then
+small = ["gemini", "claude:sonnet"]
 
 
 [models]

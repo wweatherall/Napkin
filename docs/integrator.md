@@ -149,9 +149,12 @@ the scorecard’s relative finding margin in `tools/hopper_settings.toml`.
   `viewport/keys.gd`, `main.gd` `redo`, `tool_context.gd` and `test_tool_context.gd`, `test_tools.gd`,
   `tools/push_tool.gd`, `tools/CLAUDE.md`, `worker/scenario/99_op_registry.py`.
 - **Find callers before finalizing `Touches`**: when a brief changes a tool's hotkey, input mode, op schema, or function contract, run `python3 tools/dependency_map.py touches <file>:<function> [...]` (H174): it prints a ready Touches line from qualified calls, tests on their own, and lists calls it can't resolve for you to check by hand; `callers <file>:<function>` shows each call site. docs/dependency-map.md says which files use which.
-- Who builds it (P78): write a higher-complexity job (several modules, a tricky reading path, FreeCAD geometry, a
-  protocol or saving change) `For: Codex`: the hopper gives it to Codex Sol, or Claude Opus when Codex is low; the rest
-  `For: either`: Gemini Hydrogen, then Codex Sol, then Claude Sonnet as each runs low (floors: `QUOTA_FLOOR`).
+- Who builds it (P89, P95): a brief's `For:` is a size: `large` (several modules, a tricky reading path, FreeCAD
+  geometry, a protocol or saving change), `medium`, or `small`; `tools/hopper_settings.toml` [routes] maps each size
+  to agents by quota, and quota is William's and the watcher's, not yours. Add a brand (`For: medium, codex`) only
+  when the job needs that family (a second family's view, its own earlier work): it binds, the job waits for that
+  brand, and only the watcher, on William's word, sends it elsewhere (`SEND_A_JOB.py`). Old lines still read:
+  either = medium, Codex = large.
 - Write the next jobs as handoff entries (a Status of open is Ready; "queued (after H0NN)" waits), each with its
   Touches list, and keep the board's Order line. Before marking one Ready, compare its Touches with every Ready or
   claimed job's: two whose lists overlap don't run at once (tell William before starting one that does). A

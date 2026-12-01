@@ -338,14 +338,32 @@ def fields(text):
     return out
 
 
+def parse_for(text):
+    """A brief's For: line -> (size, brand or None), or None when it names neither (P89, P95).
+    "medium" -> ("medium", None); "large, codex" -> ("large", "codex"). The old lines still read: either = medium,
+    Codex = large (the complex tier, any agent its route names), Claude or Gemini alone = medium for that brand."""
+    words = [w for w in re.split(r"[\s,]+", text.strip().lower()) if w]
+    size = next((w for w in words if w in ("large", "medium", "small")), None)
+    brand = next((w for w in words if w in AGENTS), None)
+    if size is None and len(words) == 1 and words[0] in ("either", "codex"):
+        return {"either": "medium", "codex": "large"}[words[0]], None
+    if size is None and brand in ("claude", "gemini") and len(words) == 1:
+        return "medium", brand
+    if size is None or len(words) != (2 if brand else 1):
+        return None
+    return size, brand
+
+
 def jobs_from(texts):
-    """[job dict] for every entry For Claude, Codex or either whose Status is open, queued or answered."""
+    """[job dict] for every entry with a size on its For: line (P89, P95) whose Status is open, queued or answered.
+    "for" is the size, "brand" the agent it is bound to or None, "for_text" the line as written."""
     out = []
     for name, text in texts.items():
         f = fields(text)
-        who = f.get("For", "").lower()
-        if who not in AGENTS + ("either",):
+        parsed = parse_for(f.get("For", ""))
+        if parsed is None:
             continue
+        size, brand = parsed
         raw = f.get("Status", "")
         s = raw.lower()
         kind = "ready" if s.startswith("open") else "queued" if s.startswith("queued") else \
@@ -355,7 +373,7 @@ def jobs_from(texts):
         head = next((l[4:].strip() for l in text.split("\n") if l.startswith("### ")), name)
         jid = head.split()[0]
         waits = re.search(r"after ([^)]*)", raw)
-        out.append({"id": jid, "name": name, "for": who, "kind": kind, "item": head.split("—", 1)[-1].strip(),
+        out.append({"id": jid, "name": name, "for": size, "brand": brand, "for_text": f.get("For", "").strip(), "kind": kind, "item": head.split("—", 1)[-1].strip(),
                     "waits": waits.group(1).strip() if waits else "", "touches": handoff.touches_named(text),
                     # Builds on: H0NN (a trial that merges that job's branch first, H098): its overlap is intended
                     "builds_on": re.findall(r"H\d+", f.get("Builds on", "")),
@@ -453,7 +471,7 @@ def takeable(root, st, agent, jobs, order, claims=None, pace="all at once"):
     jobs = resolve_dependencies(jobs, st)
     claims = branch_claims(root) if claims is None else claims
     launched_for = {jid for jid, info in st.get("launched", {}).items() if info.get("agent") == agent}
-    mine = lambda j: j["for"] in (agent, "either") or j["id"] in launched_for   # P78: routed to this agent
+    mine = lambda j: j["id"] in launched_for or may_take(j, agent)   # P78, P95: routed to this agent
     back = [j for j in ordered(jobs, order) if st["jobs"].get(j["id"], {}).get("state") == "returned"
             and st["jobs"][j["id"]].get("agent") == agent]
     if back:
@@ -1786,7 +1804,7 @@ def table(root, st, jobs, order, now):
             s = live_label(live, activity(root, live, now, procs=[]), now)
         elif j["id"] in claims and j["kind"] == "ready" and not live:
             s = f"Claimed: branch {claims[j['id']]}"
-        who = "either" if j["for"] == "either" else j["for"].capitalize()
+        who = j["for"] + (f", {j['brand'].capitalize()}" if j.get("brand") else "")
         item = j["item"].replace("|", "/")
         rows.append(f"| {j['id']} | {who} | {s} | {item} | [{j['id']}]({handoff.FOLDER}/{j['name']}) | {j['waits']} |")
     return "\n".join(rows)
@@ -2394,7 +2412,7 @@ def send_job(cwd, jid, target, session, cancel=False, out=print, now=None, finde
         if start_now:
             ov["now"] = True
         st.setdefault("overrides", {})[jid] = ov
-        owner = agent if j["for"] == "either" else j["for"]
+        owner = j.get("brand") or agent
         if start_now:
             wait_reason = start_now_check(root, st, jid, owner, jobs, order, claims)[1]
         else:
@@ -2437,19 +2455,31 @@ def _sent_now(root, st, jobs, order, claims):
         j = next((x for x in jobs if x["id"] == jid), None)
         if j is None:
             continue
-        owner = ov["agent"] if j["for"] == "either" else j["for"]
+        owner = j.get("brand") or ov["agent"]
         picked, _ = start_now_check(root, st, jid, owner, jobs, order, claims)
         if picked:
             return picked, ov["agent"], ov.get("model")
     return None
 
 
-def route_for(job_for, low):
-    """(agent, model) the hopper launches for a job's For: line given {agent: low}, or None when all are low."""
-    for agent, model in _settings()["routes"].get(job_for, [(job_for, None)]):
+def route_for(job, low):
+    """(agent, model) the hopper launches for a job given {agent: low}, or None when all are low (P89). A job bound to
+    a brand (P95) takes only that brand's entries in its size's route, or the brand at its default model."""
+    route = _settings()["routes"].get(job["for"], [])
+    if job.get("brand"):
+        route = [(a, m) for a, m in route if a == job["brand"]] or [(job["brand"], None)]
+    for agent, model in route:
         if not low.get(agent):
             return agent, model
     return None
+
+
+def may_take(job, agent):
+    """Whether an agent may take a job unlaunched (P95): its brand when it has one, else any agent its size's route
+    names."""
+    if job.get("brand"):
+        return job["brand"] == agent
+    return any(a == agent for a, _ in _settings()["routes"].get(job["for"], []))
 
 
 def _next_hopper_candidate(root, st, jobs, order, claims, pace, low=None):
@@ -2469,11 +2499,11 @@ def _next_hopper_candidate(root, st, jobs, order, claims, pace, low=None):
         if ov:
             agent, model = ov["agent"], ov.get("model")
         else:
-            route = route_for(j["for"], low)
+            route = route_for(j, low)
             if route is None:
                 continue
             agent, model = route
-        owner = agent if j["for"] == "either" else j["for"]
+        owner = j.get("brand") or agent
         picked, _ = takeable(root, st, owner, jobs, order, claims, pace=pace)
         if picked and picked["id"] == j["id"]:
             return picked, agent, model
