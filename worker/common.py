@@ -9,6 +9,7 @@ import sys
 
 import FreeCAD as App
 import Part
+from shared_facts import shared_fact
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -41,7 +42,7 @@ def material_card(key):
             return None
 
 V = App.Vector
-TOL = 1e-3          # mm, for face matching
+TOL = shared_fact("geometry_tolerance_mm")
 NORMAL_TOL = 0.999  # cosine
 
 # FreeCAD keeps 20 undo steps per document. Only its GUI applies the MaxUndoSize preference, and there is no

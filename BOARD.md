@@ -77,7 +77,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H256 | either | **Done**: for review (codex) | T206: facts both sides need live in one file both read | [H256](docs/handoff/H256-shared-facts.md) |  |
 | H257 | Codex | **Done**: for review (codex) | T207: the sync reply carries the boards | [H257](docs/handoff/H257-boards-in-the-reply.md) |  |
 | H258 | Codex | **Done**: for review (claude) | T209: an architecture review by a second family | [H258](docs/handoff/H258-architecture-review.md) |  |
 

@@ -1,13 +1,15 @@
 extends RefCounted
 ## FreeCAD worker process lifecycle (T6, W13): probes or starts the shared or private worker, watches and restarts it, and shuts it down on quit.
 ##
-## `--freecad=`, `--worker=`, `--worker-log=`, `--shared-port=` override its paths. `worker_identity` computes the MD5
-## of every worker .py except test_* (must match serve.py:worker_identity); `probe_worker` / `worker_of` share only if
+## `--freecad=`, `--worker=`, `--worker-log=`, `--shared-port=` override its paths. `worker_identity` hashes the
+## worker scripts and loaded shared facts (must match serve.py:worker_identity); `probe_worker` / `worker_of` share only if
 ## protocol and hash match (otherwise starts a private worker, at most WORKER_MAX_RESTARTS/min). `shutdown_worker` sends
 ## `bye` for shared, `quit` then kill for private. Every start passes `-u`/`-s` with Napkin's own FreeCAD config
 ## (`user://freecad/`, seeded once from the macOS FreeCAD profile and never written back; a test's out folder), so no
 ## freecadcmd Napkin runs can change William's FreeCAD settings (H208).
 ## Entry points: pick_worker, resolve_port, watch_worker, shutdown_worker, worker_identity, worker_of, log_worker, say_worker.
+
+const Units := preload("res://units.gd")
 
 # ---------------- the FreeCAD worker (T6) ----------------
 # Napkin starts its own worker (freecadcmd worker/replay.py) on a free port, watches it, and starts it
@@ -66,8 +68,7 @@ func _worker_files() -> void:
 
 
 func worker_identity() -> String:
-	"""The same hash the worker reports in hello (serve.py worker_identity): MD5 of every worker .py except the
-	tests, one after another in name order. A change to any worker module means a different worker."""
+	"""Match serve.py: hash the worker .py files in name order, excluding tests, then the loaded facts bytes."""
 	var folder := worker_script.get_base_dir()
 	var names: Array = Array(DirAccess.get_files_at(folder)).filter(
 		func(n: String) -> bool: return n.ends_with(".py") and not n.begins_with("test_"))
@@ -77,6 +78,7 @@ func worker_identity() -> String:
 	ctx.start(HashingContext.HASH_MD5)
 	for n in names:
 		ctx.update(FileAccess.get_file_as_bytes(folder.path_join(n)))
+	ctx.update(Units.shared_facts_bytes())
 	return ctx.finish().hex_encode()
 
 

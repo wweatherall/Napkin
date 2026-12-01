@@ -20,6 +20,7 @@ cp "$GD" "$C/MacOS/Napkin"              # Godot runs "<its name>.pck" from Resou
 for f in worker/*.py; do                       # every worker script but the tests (T42: replay.py is split in modules)
   case "$(basename "$f")" in test_*) ;; *) cp "$f" "$C/Resources/worker/" ;; esac
 done
+cp shared_facts.json "$C/Resources/"
 mkdir -p "$C/Resources/materials" && cp -R materials/textures "$C/Resources/materials/"     # wood (T15)
 
 echo "Icon..."

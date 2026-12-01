@@ -7,10 +7,17 @@ Entry points: evaluate, handle."""
 import math
 import re
 import FreeCAD as App
+from shared_facts import shared_fact
+
+DEFAULT_UNITS = shared_fact("length_units_mm").keys()
+UNIT_SYMBOLS = shared_fact("length_unit_symbols")
+ALLOWED_WORDS = DEFAULT_UNITS | set(shared_fact("length_functions")) | set(shared_fact("length_constants"))
+_UNIT_PATTERN = "|".join(re.escape(unit) for unit in sorted([*DEFAULT_UNITS, *UNIT_SYMBOLS], key=len, reverse=True))
+
 
 def evaluate(text, default_unit="mm"):
     text = text.strip()
-    if default_unit not in ("mm", "cm", "m", "in", "ft"):
+    if default_unit not in DEFAULT_UNITS:
         raise ValueError("Unknown default unit")
     if not text or len(text) > 512:
         raise ValueError("Enter a length (up to 512 characters)")
@@ -19,18 +26,17 @@ def evaluate(text, default_unit="mm"):
     if negative_compound:
         text = text[1:]
     # Mixed fractions and compound feet/inches become explicit arithmetic.
-    text = re.sub(r"(\d+) +(\d+\s*/\s*\d+)\s*(in|ft|mm|cm|m|['\"])", r"(\1 + \2) * 1 \3", text)
+    text = re.sub(rf"(\d+) +(\d+\s*/\s*\d+)\s*({_UNIT_PATTERN})", r"(\1 + \2) * 1 \3", text)
     text = re.sub(r"(?<=\d)\s*(['\"])\s*(?=[\d(])", r"\1 + ", text)
     text = re.sub(r"(ft|in)\s+(?=[\d(])", r"\1 + ", text)
     # A sole trailing unit applies to the scalar arithmetic before it:
     # 1-1/2" means (1-1/2) inches, never a mixed fraction.
-    scalar_unit = re.fullmatch(r"([0-9 .+*/()^-]+)\s*(mm|cm|m|in|ft|['\"])", text)
+    scalar_unit = re.fullmatch(rf"([0-9 .+*/()^-]+)\s*({_UNIT_PATTERN})", text)
     if scalar_unit:
         text = "(" + scalar_unit[1] + ") * 1 " + scalar_unit[2]
-    text = re.sub(r"(\d+\s*/\s*\d+)\s*(in|ft|mm|cm|m|['\"])", r"(\1) * 1 \2", text)
+    text = re.sub(rf"(\d+\s*/\s*\d+)\s*({_UNIT_PATTERN})", r"(\1) * 1 \2", text)
     # Permit numeric expressions and a fixed set of functions/units only.
-    allowed = {"mm", "cm", "m", "in", "ft", "sqrt", "abs", "sin", "cos", "tan", "pi", "e"}
-    if any(word not in allowed for word in re.findall(r"[A-Za-z_]+", text)) or re.search(r"[^0-9A-Za-z_ .+*/()^'\"-]", text):
+    if any(word not in ALLOWED_WORDS for word in re.findall(r"[A-Za-z_]+", text)) or re.search(r"[^0-9A-Za-z_ .+*/()^'\"-]", text):
         raise ValueError("Use a numeric length expression with mm, cm, m, in or ft")
     previous = App.ActiveDocument
     doc = App.newDocument("LengthInput")

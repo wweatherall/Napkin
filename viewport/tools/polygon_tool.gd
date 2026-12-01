@@ -3,13 +3,14 @@ extends "res://tools/tool.gd"
 ## Before a gesture the box is the side count: type 8 (Return optional; the centre click takes it) or 8s. During one,
 ## `8s` + Return sets the sides and a plain number is the radius (I73). No key yet (Q33).
 ##
-## Context-only: `Ns` sets 3 to 64 sides (kept while window is open); draft through `ctx.model.polygon_geometry`.
+## `Ns` sets the sides (kept while the window is open); draft through `ctx.model.polygon_geometry`.
 ## Entry points: TOOL, commit_polygon, set_sides, accepts_idle.
 
 const TOOL := {"id": "polygon", "label": "Polygon", "tip": "Polygon", "key": KEY_NONE, "order": 36, "show_links": true}
 const DEFAULT_SIDES := 6
-const MIN_SIDES := 3
-const MAX_SIDES := 64      # worker/polygon.py has the same range
+static var _side_limits: Dictionary = Units.shared_facts().get("polygon_sides", {})
+static var MIN_SIDES: int = _side_limits.get("min", 0)
+static var MAX_SIDES: int = _side_limits.get("max", 0)
 
 var sides := DEFAULT_SIDES      # kept when the gesture or the tool is left
 var state := {}

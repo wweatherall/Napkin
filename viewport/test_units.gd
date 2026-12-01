@@ -3,6 +3,8 @@ extends SceneTree
 ## link-drop / open-race / settings persistence checks (H052).
 ## Run: Godot --headless --path viewport --script res://test_units.gd
 const Units = preload("res://units.gd")
+const Tool = preload("res://tools/tool.gd")
+const Polygon = preload("res://tools/polygon_tool.gd")
 const MeasureBox = preload("res://measure_box.gd")
 const Document = preload("res://document.gd")
 var passed := 0
@@ -59,6 +61,35 @@ func _rounded_step_mm(spec: String) -> float:
 
 
 func _init() -> void:
+	var path := ProjectSettings.globalize_path("res://").path_join("../shared_facts.json").simplify_path()
+	var bytes := FileAccess.get_file_as_bytes(path)
+	var facts = JSON.parse_string(bytes.get_string_from_utf8())
+	if not facts is Dictionary:
+		check("viewport reads the required shared facts", false, path)
+		quit(1)
+		return
+	var expected_formats: Array = facts.display_formats.map(func(info): return info.id)
+	var formats_match := Units.FORMAT_ORDER == expected_formats
+	for info in facts.display_formats:
+		var format: Dictionary = Units.FORMATS.get(info.id, {})
+		formats_match = formats_match and format == info
+		for precision in info.precisions:
+			var spec := Units.parse_spec("%s:%s" % [info.id, precision])
+			formats_match = formats_match and spec.ok and spec.unit == info.unit
+	var lengths_match := true
+	for unit in facts.length_units_mm:
+		var converted := Units.evaluate_length("1", unit)
+		lengths_match = lengths_match and converted.ok and is_equal_approx(converted.mm, facts.length_units_mm[unit])
+	for symbol in facts.length_unit_symbols:
+		var converted := Units.evaluate_length("1" + symbol)
+		lengths_match = lengths_match and converted.ok and is_equal_approx(
+			converted.mm, facts.length_units_mm[facts.length_unit_symbols[symbol]])
+	check("viewport uses the shared facts for formats, length vocabulary, polygon bounds and geometry tolerance",
+		bytes == Units.shared_facts_bytes() and formats_match and lengths_match
+		and Units._FUNCS == facts.length_functions
+		and Units._WORDS == facts.length_units_mm.keys() + facts.length_functions + facts.length_constants
+		and Polygon.MIN_SIDES == int(facts.polygon_sides.min) and Polygon.MAX_SIDES == int(facts.polygon_sides.max)
+		and Tool.GEOMETRY_TOLERANCE_MM == facts.geometry_tolerance_mm)
 	# --- parsing ---
 	var cases := {"19": 19.0, "19mm": 19.0, "1.9cm": 19.0, "0.019m": 19.0,
 		"3/4\"": 19.05, "0.75in": 19.05, "1 1/2\"": 38.1,

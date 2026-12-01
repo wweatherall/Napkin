@@ -9,9 +9,10 @@ extends RefCounted
 
 const ToolContext := preload("res://tool_context.gd")
 const Geo := preload("res://tool_geometry.gd")
+const Units := preload("res://units.gd")
 # Independent policies (T33): pointer intent, native model resolution, and text only.
 const ACCIDENTAL_DRAG_MM := 0.5
-const GEOMETRY_TOLERANCE_MM := 0.001  # worker/common.py TOL; never the drag threshold
+static var GEOMETRY_TOLERANCE_MM: float = Units.shared_facts().get("geometry_tolerance_mm", NAN)
 const DISTANCE_DISPLAY_FORMAT := "%d"  # existing whole-mm display; never round an op with this
 const DIMENSIONS_DISPLAY_FORMAT := "%d, %d"
 
