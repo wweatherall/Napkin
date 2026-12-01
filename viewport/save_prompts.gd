@@ -200,17 +200,16 @@ func on_reloaded(resp: Dictionary) -> void:
 	"""FreeCAD's save is on screen, with the wave over the boards it changed."""
 	m.measure.on_reloaded(resp)
 	m.pres._states.clear(); m.pres._state_lru.clear()     # remembered states are of the file before FreeCAD's save
-	var data = JSON.parse_string(FileAccess.get_file_as_string(String(resp.get("outdir", m.out_dir)).path_join("bodies.json")))
+	var data: Array = m.doc.confirmed_boards
 	reload_waves = []
-	if typeof(data) == TYPE_ARRAY:
-		for b in data:
-			if not b["id"] in resp.get("changed", []): continue
-			var bb: Array = b["world_bbox"]
-			var lo := Vector3(bb[0], bb[1], bb[2]); var hi := Vector3(bb[3], bb[4], bb[5])
-			m.pres.begin_wave("reload:" + b["id"], (lo + hi) * 0.5, PackedVector3Array([lo, hi]), false, b["id"])
-			m.pres.op_waves["reload:" + b["id"]]["state"] = "ok"
-			reload_waves.append(b["id"])
-	m.pres.apply_confirmed(String(resp.get("outdir", m.out_dir)), m._ops_key(resp.get("ops", [])))
+	for b in data:
+		if not b["id"] in resp.get("changed", []): continue
+		var bb: Array = b["world_bbox"]
+		var lo := Vector3(bb[0], bb[1], bb[2]); var hi := Vector3(bb[3], bb[4], bb[5])
+		m.pres.begin_wave("reload:" + b["id"], (lo + hi) * 0.5, PackedVector3Array([lo, hi]), false, b["id"])
+		m.pres.op_waves["reload:" + b["id"]]["state"] = "ok"
+		reload_waves.append(b["id"])
+	m.pres.apply_confirmed(String(resp.get("outdir", m.out_dir)), m._ops_key(resp.get("ops", [])), data)
 	m._rebuild_rect_drafts()
 	m.pres.apply_context()
 	var n: int = resp.get("changed", []).size()

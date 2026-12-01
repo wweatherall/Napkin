@@ -1,7 +1,7 @@
 extends Node
 ## Selection and context (A33b, T41): what a click stands for and what's picked.
 ## It owns the selection, the context you've entered (an assembly or an array row), which board belongs to which
-## assembly / row / family / array / mirror pair (from FreeCAD's bodies.json), which boards are hidden (from the ops),
+## assembly / row / family / array / mirror pair (from FreeCAD's board list), which boards are hidden (from the ops),
 ## and the board under the cursor. Its actions (hide, unhide, make an assembly, make unique, detach) append ops to
 ## the document (document.gd) and sync. It draws nothing: main.gd (later the presenter) draws what the signals say.
 ##
@@ -43,7 +43,7 @@ var hover_body := ""                # the board under the cursor (Make unique / 
 # ---------------- what FreeCAD says each board belongs to ----------------
 
 func set_boards(data: Array) -> void:
-	"""bodies.json entries: each board's family, array, assembly, row and mirror plane."""
+	"""Each confirmed board's family, array, assembly, row and mirror plane."""
 	var previous := body_row.duplicate()
 	body_family = {}; body_array = {}; body_assembly = {}; body_row = {}
 	for b in data:

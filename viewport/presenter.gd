@@ -16,7 +16,7 @@ extends Node
 ## drawn_region, circle_geometry, present_draft, tri_mesh, line_mesh, lines, add_collision, face_highlight, begin_wave,
 ## step_waves, apply_context, show_selection, show_siblings, forget_siblings, reset.
 
-signal boards_read(data: Array, dir: String)   # bodies.json read, before building: main updates selection and wood
+signal boards_read(data: Array, dir: String)   # before building: history updates selection and wood
 signal wave_rejected_done(oid: String)        # a red wave has played out: main removes the op (and its dependents)
 
 const Geo := preload("res://tool_geometry.gd")
@@ -41,7 +41,7 @@ var body_verts := {}                # body id -> PackedVector3Array (unique corn
 var body_edges := {}                # body id -> feature edge segments (model mm)
 var body_cuts := {}                 # body id -> [{op, kind, lo, hi}] from FreeCAD: holes and added pieces
 var drafts := {}                    # op id -> Node3D
-var stock_frames := {}              # body id -> rectangular stock frame from bodies.json (plane fits, I40)
+var stock_frames := {}              # body id -> confirmed rectangular stock frame (plane fits, I40)
 
 
 var _selection_box: Panel
@@ -306,15 +306,13 @@ const M2G_BASIS := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)) 
 var _boards := {}             # mesh file -> {"node", "bid", "tris", "verts", "edges"}
 
 
-func show_confirmed(dir: String, key: String) -> void:
+func show_confirmed(dir: String, key: String, data: Array) -> void:
 	"""FreeCAD's state for these ops (key): on screen, unless it already is (an undo shown from the cache)."""
 	if key != shown_key or not _states.has(key):
-		apply_confirmed(dir, key)
+		apply_confirmed(dir, key, data)
 
 
-func apply_confirmed(dir: String, key: String) -> void:
-	var data = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("bodies.json")))
-	if typeof(data) != TYPE_ARRAY: return
+func apply_confirmed(dir: String, key: String, data: Array) -> void:
 	boards_read.emit(data, dir)
 	var files := {}
 	stock_frames = {}
@@ -324,7 +322,7 @@ func apply_confirmed(dir: String, key: String) -> void:
 		files[b["id"]] = vkey                        # a repaint or a turned grain is a new look for the same mesh
 		if not _boards.has(vkey):
 			_boards[vkey] = _build_board(dir, b)
-	_load_cuts(dir)
+	_load_cuts(data)
 	_show_boards(files)
 	_remember_state(key, files, data, dir)
 
@@ -398,7 +396,7 @@ func _show_boards(files: Dictionary) -> void:
 # so you can keep undoing while FreeCAD catches up, even when it has to rebuild the whole model (its
 # command-line program keeps only 20 undo steps). FreeCAD's answer then matches what's on screen: no reload.
 const STATE_CACHE_MAX := 40
-var _states := {}             # ops key -> {"files": board id -> mesh file, "cuts"}
+var _states := {}             # ops key -> mesh keys, cuts, stock frames, board list and output folder
 var _state_lru: Array = []    # keys, oldest first
 var shown_key := ""           # the confirmed state on screen
 var predicted_undo := false   # the model on screen is a remembered state; FreeCAD is still catching up
@@ -441,12 +439,8 @@ func show_state(key: String) -> bool:
 
 # ---------------- cuts: holes and added pieces, as FreeCAD reports them ----------------
 
-func _load_cuts(dir: String) -> void:
+func _load_cuts(data: Array) -> void:
 	body_cuts = {}
-	var path := dir.path_join("bodies.json")
-	if not FileAccess.file_exists(path): return
-	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if typeof(data) != TYPE_ARRAY: return
 	for b in data:
 		var lst := []
 		for c in b.get("cuts", []):

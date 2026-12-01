@@ -39,7 +39,7 @@ trap 'kill "${WORKERS[@]}" 2>/dev/null' EXIT
 lane() {   # lane <n> <suites...>: its own worker, then each suite in turn
   local n=$1; shift
   local lane_start=$SECONDS
-  SERVE_PORT=0 SERVE_PORT_FILE="$OUT/worker$n.port" SERVE_STATUS_FILE=1 SERVE_FIELD_AUDIT="$OUT/field_audit_$n.jsonl" \
+  SERVE_PORT=0 SERVE_PORT_FILE="$OUT/worker$n.port" SERVE_STATUS_FILE=1 SERVE_BOARDS_FILE=1 SERVE_FIELD_AUDIT="$OUT/field_audit_$n.jsonl" \
     "$FC" -u "$OUT/worker$n.user.cfg" -s "$OUT/worker$n.system.cfg" worker/replay.py > "$OUT/worker$n.log" 2>&1 &   # T47
   local w=$!
   for i in $(seq 1 300); do [ -s "$OUT/worker$n.port" ] && break; sleep 0.1; done

@@ -63,6 +63,7 @@ var sent_at := {}                   # seq -> msec
 var last_sync_ms := 0
 var undo_floor := 0                 # ops before this came from a file FreeCAD has since edited
 var confirmed_ids := {}             # op ids FreeCAD has already confirmed
+var confirmed_boards: Variant = null  # last accepted list, including across a worker restart
 var opened := false                 # the worker has answered our "open"
 var start_fresh := false            # tests: the first open starts the file empty
 var pending_rev := 0                # the model revision the last confirmed change will be saved as
@@ -155,6 +156,7 @@ func on_sync_reply(resp: Dictionary) -> void:
 			return
 	elif not dirty and (seq_of(resp) == seq or _outside_command == "keep_mine"):
 		var res: Dictionary = resp["result"]
+		confirmed_boards = res.get("boards", [])
 		for o in res["ops"]:
 			if o["status"] == "ok": confirmed_ids[o["id"]] = true
 		if res.get("how", "nothing") != "nothing":
@@ -293,7 +295,9 @@ func send_reload() -> void:
 	_outside_command = "reload"
 	in_flight = true                # syncs wait for the reload: sync() only marks dirty meanwhile
 	in_flight_seq = seq
-	client.send({"cmd": "reload", "model": model_path, "outdir": out_dir, "seq": seq})
+	var req := {"cmd": "reload", "model": model_path, "outdir": out_dir, "seq": seq}
+	if confirmed_boards != null: req["previous_boards"] = confirmed_boards
+	client.send(req)
 
 
 func send_keep_mine() -> void:
@@ -324,6 +328,7 @@ func on_reload_reply(resp: Dictionary) -> void:
 		outside_failed.emit(str(resp.get("error", "?")))
 		return
 	if not newer_save: outside = {}
+	confirmed_boards = resp.get("boards", [])
 	var later: Array = ops.slice(_ops_at_reload)
 	var keep := {}
 	for o in resp.get("ops", []): keep[o["id"]] = true
@@ -419,6 +424,7 @@ func reset() -> void:
 	_finish_outside_request()
 	_ops_at_reload = -1
 	dropped = []
+	confirmed_boards = null
 	confirmed_ids.clear()
 	reserved_ids.clear()
 	ops.clear()

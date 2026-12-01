@@ -1,4 +1,4 @@
-"""Outputs for the viewport and renders: bodies.json entries, mesh files, model.glb, the TechDraw page.
+"""Outputs for the viewport and renders: board entries, mesh files, model.glb, the TechDraw page.
 
 `board_mesh_file` writes `meshes/<board>-<key>.bin` (packed pos, normal, edges, corners; change with
 `presenter.gd:_build_board`). `write_glb` skips hidden boards and writes PBR base-colour materials plus custom

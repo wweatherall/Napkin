@@ -64,14 +64,14 @@ func make() -> Array:
 func reply(d, ok_ids: Array, seq_no: int, extra := {}) -> Dictionary:
 	var ops := []
 	for i in ok_ids: ops.append({"id": i, "status": "ok"})
-	var res := {"ops": ops, "how": "applied", "rev": 1}
+	var res := {"ops": ops, "how": "applied", "rev": 1, "boards": []}
 	res.merge(extra, true)
 	return {"ok": true, "seq": seq_no, "result": res, "outdir": d.out_dir}
 
 
 func reload_reply(req: Dictionary, ops: Array, extra := {}) -> Dictionary:
 	var r := {"ok": true, "cmd": "reload", "seq": req.get("seq"), "model": req.get("model", ""),
-		"rev": 1, "ops": ops, "undo_floor": ops.size(), "changed": [], "removed": [], "dropped": []}
+		"rev": 1, "ops": ops, "undo_floor": ops.size(), "changed": [], "removed": [], "dropped": [], "boards": []}
 	r.merge(extra, true)
 	return r
 
@@ -465,6 +465,9 @@ func _init() -> void:
 	var errors: Array = []
 	d.outside_failed.connect(func(error): errors.append(error))
 	d.on_opened({"ok": true, "rev": 2, "ops": [op("r1")]}, true)
+	d.sync()
+	var visible_boards := [{"id": "b1"}, {"id": "b2"}]
+	d.on_sync_reply(reply(d, ["r1"], d.seq, {"boards": visible_boards}))
 	d.on_outside_save(outside_save(d))
 	var original_reload: Dictionary = c.last_of("reload")
 	d.ops.append(op("r2")); d.sync()
@@ -472,6 +475,8 @@ func _init() -> void:
 	var retry: Dictionary = c.last_of("reload")
 	check("reconnecting with a reload out sends another reload with a fresh sequence",
 		retry["cmd"] == "reload" and retry["seq"] > original_reload["seq"] and d.in_flight)
+	check("a reload retry after reconnect carries the last accepted board snapshot",
+		retry.get("previous_boards") == visible_boards and original_reload.get("previous_boards") == visible_boards)
 	d.on_reload_reply(error_reply(original_reload, "stale reply"))
 	check("the lost reload's reply leaves the retry in flight", errors.is_empty() and d.outside_seq == retry["seq"])
 	c.drain()
@@ -487,7 +492,9 @@ func _init() -> void:
 	d.on_outside_save(outside_save(d))
 	d.ops.append(op("r2")); d.sync()
 	d.on_link_up()
-	d.on_reload_reply(reload_reply(c.last_of("reload"), [op("r1")], {"rev": 2}))
+	d.on_reload_reply(reload_reply(c.last_of("reload"), [op("r1")], {"rev": 2, "boards": [{"id": "b3"}]}))
+	check("a successful reload replaces the accepted board snapshot before the next sync",
+		d.confirmed_boards == [{"id": "b3"}])
 	check("a retried reload still syncs the actions drawn after the first request on top",
 		c.last()["cmd"] == "sync" and d.ops.map(func(o): return o["id"]) == ["r1", "r2"])
 

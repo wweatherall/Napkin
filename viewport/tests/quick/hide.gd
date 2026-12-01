@@ -22,7 +22,7 @@ func run() -> void:
 	harness._ok("H hides the selected board at once", m.sel.is_hidden(harness.id("b1")) and not node.call(harness.id("b1")).visible and node.call(harness.id("b2")).visible
 		and m.selection.is_empty(), [m.body_hidden, m.selection])
 	await harness._wait_wave()
-	harness._ok("FreeCAD has it hidden too (bodies.json)", hidden_json.call() == [harness.id("b1")], hidden_json.call())
+	harness._ok("FreeCAD has it hidden too (sync reply)", hidden_json.call() == [harness.id("b1")], hidden_json.call())
 	await harness._drag_to(Vector3(50, 25, 18), 4)
 	harness._ok("a hidden board can't be picked", m.pick(m.cursor2d.position).get("body", "") == "", m.pick(m.cursor2d.position))
 	var snapped: Dictionary = m.infer.point(m.cam.unproject_position(Main.m2g(Vector3(100, 50, 18))), "")

@@ -42,3 +42,8 @@ Checks: test_serve: "a sync reply carries every board, and no bodies.json is wri
 suites against tests/reference/ (tools/TEST_YOUR_CODE_THOROUGHLY.sh); `--undotest` (remembered states).
 
 Result line: reply size and round trip before and after, readers changed, the checks.
+
+Architecture: `docs/protocol.md` sync result gains `boards: Board[]` with the former bodies.json schema. `Session.export` builds the list and publishes any missing keyed meshes and the material library before the worker replies. Describe the board schema under the reply payload.
+Architecture: The reload reply carries top-level `boards` using the same schema. A reload request may carry `previous_boards` from the last accepted reply. A replacement worker uses that list to reconstruct the changed/removed diff when it has no live session. A worker with the live session still compares its native board marks.
+Architecture: `viewport/document.gd` owns the last accepted board list through reconnects and clears it on model switch. History and save prompts pass it to the presenter for sync and reload. The presenter uses one array for mesh lookup, stock frames, cuts, and its remembered states. The existing boards_read signal feeds selection and appearance before the presenter builds or restores a state.
+Architecture: Ordinary app sync and reload publish board metadata in replies and retain keyed mesh files. `SERVE_BOARDS_FILE=1` publishes bodies.json for the recorded-suite comparison and legacy worker-link tests. Drawing requests and one-off replay publish it for drawing.py. `SERVE_STATUS_FILE=1` preserves the existing status.json fields. Direct Session.export callers can still request the board file.

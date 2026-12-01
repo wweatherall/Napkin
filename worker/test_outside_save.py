@@ -119,7 +119,7 @@ def thickness(outdir, bid):
     return None
 
 
-worker = start_worker(tmp)
+worker = start_worker(tmp, SERVE_BOARDS_FILE="1")
 w = Window(worker.port)
 
 
@@ -472,7 +472,7 @@ try:
     ask({"cmd": "flush", "model": m_cr}, "flush")
     rev1_cr = m_cr + ".rev1"
     shutil.copy2(m_cr, rev1_cr)
-    sync(w, m_cr, board_ops(300) + second(200))
+    previous_boards = sync(w, m_cr, board_ops(300) + second(200))["result"]["boards"]
     ask({"cmd": "flush", "model": m_cr}, "flush")
     freecad_save(rev1_cr)
     os.replace(rev1_cr, m_cr)
@@ -481,7 +481,7 @@ try:
     w.drop()
     worker = worker.restart()
     w = Window(worker.port)
-    r_cr = ask({"cmd": "reload", "model": m_cr, "outdir": out_cr}, "reload")
+    r_cr = ask({"cmd": "reload", "model": m_cr, "outdir": out_cr, "previous_boards": previous_boards}, "reload")
     check(H098_CHECKS[3],
           r_cr and r_cr["ok"] and [o["id"] for o in r_cr["ops"]] == ["r1", "pp1"]
           and r_cr["undo_floor"] == 2 and r_cr["dropped"] == []

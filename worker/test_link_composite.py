@@ -147,7 +147,7 @@ _fc_proc = subprocess.Popen(
     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
 )
 # Start the first worker in parallel with the FreeCAD helper so their startups overlap.
-worker = start_worker(tmp, **FAST_ENV)
+worker = start_worker(tmp, SERVE_BOARDS_FILE="1", **FAST_ENV)
 
 while True:
     _line = _fc_proc.stdout.readline()
@@ -258,7 +258,7 @@ try:
     with open(os.path.join(HERE, "..", "viewport", "main.gd")) as f:
         window_version = int(re.search(r"^const PROTOCOL_VERSION := (\d+)$", f.read(), re.M).group(1))
     check("hello carries the protocol version (serve.py PROTOCOL_VERSION), the same main.gd checks for",
-          ha.get("protocol") == version == window_version == 26 and isinstance(ha.get("protocol"), int),
+          ha.get("protocol") == version == window_version and isinstance(ha.get("protocol"), int),
           (ha.get("protocol"), version, window_version))
     rp_unknown = a.ask({"cmd": "replay", "model": m1, "seq": 10}, "replay")
     check("replay command is rejected as an unknown command (H176)",
@@ -907,7 +907,7 @@ try:
     w.ask({"cmd": "flush", "model": m_cr}, "flush")
     rev1_cr = m_cr + ".rev1"
     shutil.copy2(m_cr, rev1_cr)
-    sync(w, m_cr, board_ops(300) + second(200))
+    previous_boards = sync(w, m_cr, board_ops(300) + second(200))["result"]["boards"]
     w.ask({"cmd": "flush", "model": m_cr}, "flush")
     freecad_save(rev1_cr)
     os.replace(rev1_cr, m_cr)
@@ -948,7 +948,7 @@ try:
     # --- WORKER 3 (after kill): crash_mid_reload, meta_cold, then idle_exit ---
     out_cr = m_cr + "-out"
     os.makedirs(out_cr, exist_ok=True)
-    r_cr = w.ask({"cmd": "reload", "model": m_cr, "outdir": out_cr}, "reload")
+    r_cr = w.ask({"cmd": "reload", "model": m_cr, "outdir": out_cr, "previous_boards": previous_boards}, "reload")
     check("a retried reload on a new worker after a crash drops post-rev ops and keeps the rev",
           r_cr and r_cr["ok"] and [o["id"] for o in r_cr["ops"]] == ["r1", "pp1"]
           and r_cr["undo_floor"] == 2 and r_cr["dropped"] == []
@@ -1003,8 +1003,8 @@ try:
         ss = sync(ws, ms, board_ops(220))
         st_path = os.path.join(ms + "-out", "status.json")
         st_data = json.load(open(st_path)) if os.path.exists(st_path) else None
-        check("serve-mode sync with SERVE_STATUS_FILE=1 writes status.json matching sync result (H172)",
-              ss["ok"] and st_data == ss["result"]
+        check("SERVE_STATUS_FILE=1 records sync status for suite comparison (H172)",
+              ss["ok"] and st_data == {key: value for key, value in ss["result"].items() if key != "boards"}
               and set(st_data) == status_fields and st_data["drawing_owners"] == {"r1": ""},
               (st_data, ss.get("result")))
         ss_no_name = ws.ask({"cmd": "sync", "model": ms, "outdir": ms + "-out",

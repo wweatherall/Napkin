@@ -8,7 +8,7 @@ extends Node3D
 ## while those preload Main, avoiding preload cycles; tool_context, tool_geometry, inference and appearance never
 ## reference Main. PROTOCOL_VERSION lives here (bumped with serve.py).
 ## Entry points: _ready, _make_tools, _make_tool_context, sync, _on_worker, _on_synced, _on_op_removed,
-## _apply_confirmed, switch_model, _request_properties, _on_properties, _edit_property.
+## switch_model, _request_properties, _on_properties, _edit_property.
 
 const WorkerClient := preload("res://worker_client.gd")
 const Geo := preload("res://tool_geometry.gd")
@@ -770,7 +770,7 @@ var _first_open := true
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 # The worker reports its own (worker/serve.py PROTOCOL_VERSION) in hello; a worker speaking another isn't shared.
-const PROTOCOL_VERSION := 26
+const PROTOCOL_VERSION := 27
 
 
 func _send_open() -> void:
