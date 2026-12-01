@@ -39,6 +39,11 @@ protocol (update it in the same commit when you change either). Tools have their
   `mirror_preview` (T88 step 6), and `present_draft` (a committed draft and its wave, Push/Pull's and Move's);
   `draft_tests` (was `push_tests`) is the test recorder of new boards' draft bounds and the rejection filter. main forwards the old
   names (`m.body_tris`, `m.drafts`, `m._begin_wave`, ...). main routes the document's signals to it.
+  `reconcile()` (H264) squares the screen with the confirmed boards plus the live drafts: a board a live draft
+  replaces (Move, Flip) is hidden, every other shown; picking data from the newest live draft of a board, else the
+  board; then `apply_context`. It runs when confirmed boards are shown, after ops are removed (undo, rejection) and in
+  `history._on_synced` (mark waves, show boards, drop confirmed drafts, remove rejected ops in one `remove_ops`,
+  reconcile, label, `confirmed`).
 - `profiles.gd` (H188): drawn profiles (rectangles, circles, polygons, lines and arcs), `pres.profiles`: owns `rects`
   and `loose_lines`, their drafts, closed ground-loop fills, and their prediction from Move and Delete ops. The presenter forwards `rects`,
   `loose_lines`, `CIRCLE_SEGMENTS`, `arc_points`, `polyline_segments`, `register_line`, `lines_on`, `drawn_region`,
@@ -135,7 +140,7 @@ protocol (update it in the same commit when you change either). Tools have their
 - Headless tests: `tools/TEST_WITHOUT_THE_APP.sh` finds every `viewport/test_*.gd` and runs it with
   `Godot --headless --path viewport --script res://<file>`; each prints `<NAME> TESTS: N passed, M failed` and its
   first lines say what it covers (the document controller, selection, the tool registry, the tool interface, the
-  units parser against `tests/length_cases.json`, and that the test scripts' `--<name>test` flags start their
+  units parser against `tests/length_cases.json`, `reconcile` on a headless Main with fake replies, and that the test scripts' `--<name>test` flags start their
   suites). A new file needs no other edit. `test_document.gd` provides
   `FakeClient.last_of` / `drain` and request-matched reply/event builders (`reply`, `reload_reply`,
   `keep_mine_reply`, `open_reply`, `error_reply`, `outside_save`) for P42 document-controller failure-path checks.

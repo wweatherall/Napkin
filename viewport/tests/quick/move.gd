@@ -38,6 +38,22 @@ func run() -> void:
 	await harness._press()
 	await harness._wait_wave()
 	harness._ok("a corner dragged onto another board's corner snaps to it", kind == "endpoint" and harness._bbox(harness.id("b2")).slice(0, 2) == [250.0, 50.0], [kind, harness._bbox(harness.id("b2"))])
+	# H264 (T215): a Move undone before FreeCAD answers leaves the board visible and pickable where it was
+	var undone := harness.id("b2")
+	var before_ops := m.ops.duplicate()
+	m.set_tool("move"); m.tools["move"].reset()
+	m.test_delay_ms = 400                                 # FreeCAD sits on the Move while we undo it
+	await harness._grab(Vector3(300, 75, 18))             # b2's middle: its corner touches b1's
+	await harness._drag_to(Vector3(300, 175, 18), 6)
+	await harness._press()
+	await harness._frames(1)
+	var hidden_while_drafted: bool = m.ops.size() == before_ops.size() + 1 and not _board_node(undone).visible
+	m.undo()
+	var shown_at_once: bool = _board_node(undone).visible and _min_y(undone) == 50.0
+	await harness._wait_wave()
+	harness._ok("a moved board undone before FreeCAD answers is visible where it was", hidden_while_drafted and shown_at_once
+		and m.ops == before_ops and _board_node(undone).visible and _min_y(undone) == 50.0,
+		[hidden_while_drafted, shown_at_once, _min_y(undone), m.ops.size()])
 
 	# Pre-click array preview (xN / /N) and post-click amend (T123 / I66)
 	await harness._fresh("move_array_preview", harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18)))
@@ -435,3 +451,15 @@ func _check_copies(name: String, divide: bool, distance: float, action_ok: bool)
 		expected.append(snappedf(i * step, 0.01))
 	harness._ok(name, action_ok and op.get("count") == 5 and op.get("divide") == divide and positions == expected,
 		[action_ok, op, positions, expected])
+
+
+func _board_node(bid: String) -> Node3D:
+	for c in m.bodies_root.get_children():
+		if String(c.name) == bid: return c
+	return null
+
+
+func _min_y(bid: String) -> float:
+	var lo := INF
+	for p in m.body_tris.get(bid, PackedVector3Array()): lo = minf(lo, p.y)
+	return lo
