@@ -1,6 +1,6 @@
 """Outputs for the viewport and renders: board entries, mesh files, model.glb, the TechDraw page.
 
-`board_mesh_file` writes `meshes/<board>-<key>.bin` (packed pos, normal, edges, corners; change with
+`board_mesh_file` writes `meshes/<board>-<key>.bin`, the key a hash of the contents (packed pos, normal, edges, corners; change with
 `presenter.gd:_build_board`). `write_glb` skips hidden boards and writes PBR base-colour materials plus custom
 material/node extras (`grain_zup`, `across_zup`) for a Blender consumer.
 Entry points: mesh_of, board_mesh_file, write_glb, cuts_of, add_drawing_page."""
@@ -119,7 +119,7 @@ def mesh_of(bid, obj, model):
 
 
 # ---------- per-board mesh files for the viewport (T3) ----------
-_MESH_FILES = {}    # (outdir, board id) -> the file currently describing it
+_MESH_FILES = {}    # (outdir, board id) -> (shape_key, the shape it was read from, the file's name)
 
 
 def _pv3(points):
@@ -132,42 +132,50 @@ def _pv3(points):
 
 
 def board_mesh_file(bid, obj, model, outdir):
-    """The board's file, written only when its shape changed: triangles and normals (model mm, Z-up; listed
-    clockwise from outside, as Godot draws front faces), then FreeCAD's own edges and corners for snapping."""
-    key = hashlib.sha1(repr(shape_key(obj)).encode()).hexdigest()[:16]
-    name = f"{bid}-{key}.bin"
+    """The board's file: triangles and normals (model mm, Z-up; listed clockwise from outside, as Godot draws front
+    faces), then FreeCAD's own edges and corners for snapping.
+
+    Named from its contents (H266), so a board keeps its name across a reopen or a rebuild and the viewport keeps it
+    on screen. `shape_key` only says whether to tessellate again: FreeCAD's handles are new after a reopen. The shape
+    is kept with the key so a freed handle can't come back as another shape's."""
+    from plane_fit import _held_shape
+    sig = shape_key(obj)
     folder = os.path.join(outdir, "meshes")
+    old = _MESH_FILES.get((outdir, bid))
+    if old and old[0] == sig and os.path.exists(os.path.join(folder, old[2])):
+        return old[2]
+    ws = model.world_shape(obj)
+    verts, tris = ws.tessellate(0.1)
+    pos, nor = [], []
+    for a, b, c in tris:
+        pa, pb, pc = verts[a], verts[b], verts[c]
+        n = (pb - pa).cross(pc - pa)
+        n = n.normalize() if n.Length > 1e-12 else V(0, 0, 1)
+        pos += (pa, pc, pb)
+        nor += (n, n, n)
+    edges = []
+    for e in ws.Edges:
+        if isinstance(e.Curve, Part.Line) and len(e.Vertexes) == 2:
+            pts = [e.Vertexes[0].Point, e.Vertexes[1].Point]
+        else:
+            pts = e.discretize(Deflection=0.1)
+        for i in range(len(pts) - 1):
+            edges += (pts[i], pts[i + 1])
+    corners = [v.Point for v in ws.Vertexes]
+    data = _pv3(pos) + _pv3(nor) + _pv3(edges) + _pv3(corners)
+    name = f"{bid}-{hashlib.sha1(data).hexdigest()[:16]}.bin"
     path = os.path.join(folder, name)
     if not os.path.exists(path):
-        ws = model.world_shape(obj)
-        verts, tris = ws.tessellate(0.1)
-        pos, nor = [], []
-        for a, b, c in tris:
-            pa, pb, pc = verts[a], verts[b], verts[c]
-            n = (pb - pa).cross(pc - pa)
-            n = n.normalize() if n.Length > 1e-12 else V(0, 0, 1)
-            pos += (pa, pc, pb)
-            nor += (n, n, n)
-        edges = []
-        for e in ws.Edges:
-            if isinstance(e.Curve, Part.Line) and len(e.Vertexes) == 2:
-                pts = [e.Vertexes[0].Point, e.Vertexes[1].Point]
-            else:
-                pts = e.discretize(Deflection=0.1)
-            for i in range(len(pts) - 1):
-                edges += (pts[i], pts[i + 1])
-        corners = [v.Point for v in ws.Vertexes]
         os.makedirs(folder, exist_ok=True)
         with open(path + ".tmp", "wb") as f:
-            f.write(_pv3(pos) + _pv3(nor) + _pv3(edges) + _pv3(corners))
+            f.write(data)
         os.replace(path + ".tmp", path)
-    old = _MESH_FILES.get((outdir, bid))
-    if old and old != name:
+    if old and old[2] != name:
         try:
-            os.remove(os.path.join(folder, old))
+            os.remove(os.path.join(folder, old[2]))
         except OSError:
             pass
-    _MESH_FILES[(outdir, bid)] = name
+    _MESH_FILES[(outdir, bid)] = (sig, _held_shape(obj), name)
     return name
 
 

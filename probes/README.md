@@ -20,3 +20,4 @@ Using one? Copy it into your worktree's scratch/ and run it there; if you improv
 | H261-frame-probe | the viewport's longest frame per stage (first Push/Pull, reload); timing patch for viewport/ | docs/proposals/big-answer-frame-time.md |
 | H262-sync-probe | where sync time goes, through the real serve loop (instrumented worker and client) | docs/proposals/sync-time-breakdown.md |
 | H265-export-probe | export time on a 200-board model (build200.py makes it) | T216's job result |
+| H266-mesh-names-warmup | whether mesh bytes survive a reopen; the worker's reload time; which shader stalls the first Push/Pull | its README |

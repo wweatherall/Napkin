@@ -413,7 +413,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T182 | Blue means too many things: selection, a new rectangle, and the original in an array | Open |
 | T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | On the board (H270) |
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
-| T217 | No stall on the first action or after a reload: warm the draft and wave shaders at star... | On the board (H266) |
+| T217 | No stall on the first action or after a reload: warm the draft and wave shaders at star... | Open |
 | T221 | Briefs list their files from the tools: one command builds a brief's Touches from the f... | On the board (H268) |
 | T222 | Worker feedback becomes a hopper job (P93): at 10 unread entries the hopper queues a di... | On the board (H269) |
 

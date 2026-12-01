@@ -327,7 +327,18 @@ func _warm_up_previews() -> void:
 	var lines := _lines(PackedVector3Array([ahead, ahead + Vector3(0.001, 0, 0)]), Color(0.6, 0.35, 0.0))
 	add_child(lines)
 	for i in 3: await get_tree().process_frame
-	holder.queue_free(); lines.queue_free()
+	holder.queue_free()
+	# The two confirmation wave shaders stalled the first Push/Pull's draft (H266: 200 ms, 13 with both ready). Each takes
+	# ~100 ms to prepare, so they go one a frame after the window's first draw, which would otherwise grow by both.
+	var face := ShaderMaterial.new(); face.shader = preload("res://confirm_wave.gdshader")
+	var speck := MeshInstance3D.new()
+	speck.mesh = pres.tri_mesh(PackedVector3Array([ahead, ahead + Vector3(0.001, 0, 0), ahead + Vector3(0, 0, 0.001)]), face)
+	add_child(speck)
+	await get_tree().process_frame
+	var edge := ShaderMaterial.new(); edge.shader = preload("res://confirm_wave_lines.gdshader")
+	lines.material_override = edge
+	for i in 3: await get_tree().process_frame
+	speck.queue_free(); lines.queue_free()
 
 
 func _overlay_mat(col: Color) -> ShaderMaterial:

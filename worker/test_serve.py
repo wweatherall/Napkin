@@ -444,6 +444,18 @@ try:
               noticed and noticed["unsaved"] and rl["ok"] and fl["ok"] and fl["saved"] == [] and raw(m) == theirs,
               (noticed, rl, fl))
 
+        m = saved_model(a, "reload_names")
+        before = sync(a, m, board_ops(300) + board_ops(200, "r2", "b2", origin=(0, 300, 0)))
+        a.ask({"cmd": "flush", "model": m}, "flush")
+        freecad_save(m, add=12)                             # thickens b1 only
+        noticed = a.wait("outside_save", timeout=10, model=m)
+        rl = a.ask({"cmd": "reload", "model": m, "outdir": m + "-out"}, "reload")
+        was = {e["id"]: e["mesh"] for e in before["result"]["boards"]}
+        now = {e["id"]: e["mesh"] for e in rl["boards"]}
+        check("after a reload, the mesh files of unchanged boards keep their names",
+              noticed and was.keys() == now.keys() == {"b1", "b2"} and now["b2"] == was["b2"] and now["b1"] != was["b1"]
+              and sorted(os.listdir(os.path.join(m + "-out", "meshes"))) == sorted(now.values()), (was, now))
+
         m = saved_model(a, "keep_idle")
         ours = width(m)
         theirs = raw(saved_model(Window(own.port), "other_file", 555))

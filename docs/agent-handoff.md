@@ -19,16 +19,6 @@ Shared scratchpad for all agents (Claude, Codex, Gemini). Created on 2026-11-21 
 
 ## Open exchanges
 
-<!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
-
-- [H266 — T217: no stall on the first action, or after a reload](handoff/H266-no-first-stall.md) — status: open; for: either
-- [H268 — T221: briefs list their files from the tools](handoff/H268-touches-from-the-tools.md) — status: queued (after H267); for: medium
-- [H269 — T222: worker feedback becomes a hopper job, not a to-do](handoff/H269-feedback-digest-job.md) — status: open; for: medium
-- [H270 — T183: trial: a board's Placement is where it is (A46), and every placement FreeCAD keeps on a board](handoff/H270-placement-trial.md) — status: open; for: large
-- [H271 — T173: by day the GUI tests are one short burst; the full suites and mutation run at night](handoff/H271-day-burst-night-batch.md) — status: queued (after H267, H269); for: either
-
-<!-- end of open list -->
-
 Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14). The open entries and the last ones resolved:
 `python3 tools/handoff.py list`. Archived entries, whole: [handoff-archive.md](handoff-archive.md)
 (find one with `grep "^### H0NN" docs/handoff-archive.md`).
