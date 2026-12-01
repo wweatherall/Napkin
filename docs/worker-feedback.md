@@ -236,3 +236,7 @@
 ### 2026-11-30 21:14 — H265 (claude, 51f6bb7a-bebc-4f54-a5ce-b55a4a2c99a8, first submit)
 - **How was working on this job in our code base?** Clear brief; the one gap was the 200-board model, which H261's worktree took with it, so I rebuilt it from H254's recipe. Touches named 99_moved.py but the check belonged in context.py and 99_fit_composite.py.
 - **Any improvements you can think of?** Keep probe models in the personal-space folder beside the scripts (I did for this one: h265-export-probe/source200.FCStd), so the next before/after timing doesn't need a rebuild.
+
+### 2026-11-30 23:52 — H269 (claude, 74796540-d957-415a-9c2b-a615b442fb52, first submit)
+- **How was working on this job in our code base?** Easy: the brief named the exact functions and the P88 precedent for committing on main. The one design gap was how the first, hand-written digest is known at merge; reading the keys from the brief itself covers both kinds.
+- **Any improvements you can think of?** When a job changes code the long-running hopper holds in memory, the brief or the merge could say to restart the hopper. Also, deleting a scratch folder the shell is still inside loses the next command.
