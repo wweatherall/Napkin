@@ -563,6 +563,19 @@ def run_logged(tree, command, timeout, budget, classify):
 
 
 def run_test(tree, file, seconds, budget, known_checks=()):
+    """One test file against the lane's code. A timeout gets one retry at twice the time, so a busy machine isn't
+    counted as a catch (William, 2026-11-30); a second timeout stands."""
+    first = _run_test_once(tree, file, seconds, budget, known_checks)
+    if first["outcome"] != "timeout":
+        return first
+    again = _run_test_once(tree, file, 2 * seconds, budget, known_checks)
+    again["seconds"] = round(first.get("seconds", 0) + again.get("seconds", 0), 3)
+    if again["outcome"] != "timeout":
+        again["reason"] = (again["reason"] + "; " if again["reason"] else "") + "after a timeout retry"
+    return again
+
+
+def _run_test_once(tree, file, seconds, budget, known_checks=()):
     gd = file.endswith(".gd")
     timeout = max(30, 3 * seconds) if gd else 3 * seconds
     return {"file": file, **run_logged(
@@ -785,11 +798,51 @@ def run_mutations(root, directory, modules, pending, journal, coverage, inventor
         for i in range(lane_count):
             budget.check()
             trees.append(stack.enter_context(lane_tree(root, directory / f"tree-{i + 1}", revision)))
+        if gd_tests is None:
+            needed = sorted({t for m in pending for t in coverage.get((m.file, m.line), ())})
+            bad = clean_baseline(directory, revision, trees, needed, inventory, budget)
+            if bad:
+                coverage = {key: [t for t in tests if t not in bad] for key, tests in coverage.items()}
         with ThreadPoolExecutor(max_workers=lane_count) as pool:
             futures = [pool.submit(run_lane, tree) for tree in trees]
             for future in futures:
                 future.result()
     return completed
+
+
+def clean_baseline(directory, revision, trees, files, inventory, budget):
+    """Run each covering test once on the unmutated revision; return the ones that fail there. A test that fails on
+    clean code would mark every mutant it reaches as caught, so it is left out of this run and named (William,
+    2026-11-30: no false positives). Saved per revision in baseline-<rev>.json and reused on a resumed run."""
+    path = directory / f"baseline-{revision[:12]}.json"
+    if path.is_file():
+        results = json.loads(path.read_text())
+    else:
+        print(f"Clean baseline: running {len(files)} covering tests on {revision[:8]}", flush=True)
+        queue, lock, results = iter(files), threading.Lock(), {}
+
+        def lane(tree):
+            while True:
+                with lock:
+                    file = next(queue, None)
+                if file is None:
+                    return
+                result = run_test(tree, file, inventory[file]["seconds"], budget, inventory[file]["checks"])
+                ensure_clean(tree)
+                with lock:
+                    results[file] = result
+        with ThreadPoolExecutor(max_workers=len(trees)) as pool:
+            for future in [pool.submit(lane, tree) for tree in trees]:
+                future.result()
+        path.write_text(json.dumps(results, indent=1, sort_keys=True) + "\n")
+    bad = sorted(file for file, result in results.items() if result["outcome"] != "survived")
+    for file in bad:
+        r = results[file]
+        print(f"Clean baseline: {file} fails without a mutant ({r['outcome']}: {r['reason']}; "
+              f"{', '.join(r['checks'][:3])}): left out of this run", flush=True)
+    if not bad:
+        print(f"Clean baseline: all {len(results)} covering tests pass", flush=True)
+    return set(bad)
 
 
 def matrix_row(result, test_indexes, check_indexes):
