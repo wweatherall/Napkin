@@ -36,7 +36,8 @@ worktree (T102).
    relies on: do what serves its purpose and say so in your response (step 6), don't stop (P44). Not for
    anything William would notice (behaviour, wording he sees, what is saved: ask, step 5), and never drop a
    "What can fail" case or a check, only change how one is met.
-4. Run tests and long commands in the background as `python3 tools/job.py run -- <command>`: past 10 minutes it
+4. Run tests and long commands in the background as `python3 tools/job.py run -- <command>` (e.g.
+   `python3 tools/job.py run -- python3 tools/job.py test`): past 10 minutes it
    stops them and prints HUNG, and the fix is yours (P40); `python3 tools/job.py check` lists your processes.
    Quick test (`tools/TEST_YOUR_CODE_FAST.sh` — don't invoke `godot` directly without a running worker) after every change;
    commit when it passes. Set no timer: after 30 minutes with no commit, test or job.py command, the integrator is told (P24).
