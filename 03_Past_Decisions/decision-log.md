@@ -451,6 +451,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T213 | Probe: where a sync's ~480 ms goes on a 200-board model (FreeCAD recompute, each op's h... | Open |
 | T214 | Probe: what slows our jobs down, from the records: returns, conflicts, files that queue... | Open |
 | T215 | A board no longer vanishes after an undo or a rejected Move before FreeCAD answers: one... | Open |
+| T216 | Sync on a big model ~8x faster: stock frames cached with the board entry, the array ind... | Open |
 
 ## Tunables
 
