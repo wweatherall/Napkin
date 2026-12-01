@@ -77,7 +77,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H259 | Codex | **Ready** | T210: Codex argues with the architecture review | [H259](docs/handoff/H259-codex-argues-the-plan.md) |  |
 
 <!-- end of job table -->
 

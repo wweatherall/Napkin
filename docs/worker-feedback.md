@@ -212,3 +212,7 @@
 ### 2026-11-30 18:29 — H258 (claude, be4003fb-6a9d-4051-a102-4fd1ad6462b8, first submit)
 - **How was working on this job in our code base?** Clear brief with a good reading path, and listing what was already decided saved real time. One mismatch: it asked for a second family but the board routed it to Claude; the report says so up front.
 - **Any improvements you can think of?** If a job's value depends on which family does it, make its For: line binding rather than a preference, so the hopper can't give it to the wrong family.
+
+### 2026-11-30 18:53 — H259 (codex, 01a22f14-47ff-7fe0-8638-9ae7460d9ddb, first submit)
+- **How was working on this job in our code base?** Following sync and reload after H257 made the main disagreement clear. The current cache already stores each board list along with its display data.
+- **Any improvements you can think of?** Pin reply ordering and cached undo versus external reload with focused checks before splitting the subscribers. Measure frame time while a large reply is applied.

@@ -445,7 +445,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T207 | The sync reply carries the boards (bodies.json's contents); mesh files stay files; one ... | Open |
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
 | T209 | Architecture review by a second family: how we'd build Napkin today from its principles... | Open |
-| T210 | Codex argues with the architecture review: a second family checks H258's diagnosis and ... | On the board (H259) |
+| T210 | Codex argues with the architecture review: a second family checks H258's diagnosis and ... | Open |
 
 ## Tunables
 
