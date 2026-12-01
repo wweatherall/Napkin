@@ -24,7 +24,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
-- [H266 — T217: no stall on the first action, or after a reload](handoff/H266-no-first-stall.md) — status: queued (after H265); for: either
+- [H266 — T217: no stall on the first action, or after a reload](handoff/H266-no-first-stall.md) — status: open; for: either
 - [H267 — T218: less merge friction](handoff/H267-less-merge-friction.md) — status: open; for: either
 - [H268 — T221: briefs list their files from the tools](handoff/H268-touches-from-the-tools.md) — status: queued (after H267); for: medium
 

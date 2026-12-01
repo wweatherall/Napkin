@@ -1,6 +1,6 @@
 ### H266 — T217: no stall on the first action, or after a reload
 
-Author: Claude (integrator) | Date: 2026-11-30 | Status: queued (after H265) | For: either
+Author: Claude (integrator) | Date: 2026-11-30 | Status: open | For: either
 
 References: T217; docs/proposals/big-answer-frame-time.md (H261: read it); G01; A29 (a mesh file per changed board).
 William, 2026-11-30. After H265 (it also changes the worker's export).
