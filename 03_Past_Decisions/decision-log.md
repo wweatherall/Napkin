@@ -453,6 +453,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T217 | No stall on the first action or after a reload: warm the draft and wave shaders at star... | On the board (H266) |
 | T218 | Workflow friction (H263): agent-handoff.md's generated lists stop being committed; the ... | On the board (H267) |
 | T219 | The hopper routes by job size (P89): For: large / medium / small in briefs; hopper_sett... | Open |
+| T221 | Briefs list their files from the tools: one command builds a brief's Touches from the f... | Open |
 
 ## Tunables
 

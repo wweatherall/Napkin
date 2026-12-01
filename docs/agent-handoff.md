@@ -28,6 +28,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 - [H265 — T216: sync on a big model about 8x faster](handoff/H265-faster-export.md) — status: open; for: codex
 - [H266 — T217: no stall on the first action, or after a reload](handoff/H266-no-first-stall.md) — status: queued (after H265); for: either
 - [H267 — T218: less merge friction](handoff/H267-less-merge-friction.md) — status: open; for: either
+- [H268 — T221: briefs list their files from the tools](handoff/H268-touches-from-the-tools.md) — status: queued (after H267); for: medium
 
 <!-- end of open list -->
 
