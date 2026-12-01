@@ -37,7 +37,8 @@ gemini_fresh_minutes = 30
 
 
 [integrator]
-# Minutes of quiet before the hopper starts another integrator when work pauses (T187).
+# A hopper-started integrator stands down if the lock's holder was active within these minutes (T187). The hopper
+# itself no longer waits on this: it starts an integrator only when no integrator window is open (William, 2026-12-01).
 integrator_quiet_minutes = 20
 
 

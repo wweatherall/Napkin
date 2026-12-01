@@ -152,7 +152,8 @@ def main():
     print("quota floors (5-hour / weekly): " + ", ".join(
         f"{a} {s['quota_floor_5h'][a]:.0%} / {s['quota_floor_weekly'][a]:.0%}" for a in AGENTS))
     print(f"a Gemini reading counts for {s['quota']['gemini_fresh_minutes']} min")
-    print(f"the hopper waits for {s['integrator']['integrator_quiet_minutes']} quiet min before launching an integrator")
+    print(f"a hopper-started integrator leaves the lock to a holder active in the last "
+          f"{s['integrator']['integrator_quiet_minutes']} min")
     print(f"job metrics review every {s['metrics']['review_every']} merges, "
           f"scorecard findings at {s['metrics']['finding_margin']:.0%} relative worsening")
     for name, route in s["routes"].items():

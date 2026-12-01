@@ -49,12 +49,13 @@ the response) and CLAUDE.md; this page says what the integrator does with them. 
   question; stale jobs and launch failures still wake at once), with no need to restart the hopper after a clear.
   Questions don't hold the queue (P74): a waiting worker idles while the hopper launches the next takeable job, and
   stacks overlapping Ready jobs onto `done` branches (`base:`). A board with no Pace line runs one at a time (P75). Leave the integrator running or close it: either way,
-  when all work pauses, the hopper wakes a running `WAIT_FOR_THE_HOPPER.py` or starts a new integrator with William's
-  standing permission (`launch.py integrator`, P74) after the quiet interval in `tools/hopper_settings.toml`
-  (`integrator_quiet_minutes`, initially 20). Merges, answers and returns refresh the holder's activity. A waiter's
-  wake counts for any pause during that interval, even as the jobs under review or the questions change. The wake
-  line shows how recently the integrator was active. If the integrator crashes just after a merge, the hopper may
-  wait the whole interval. A hopper-started integrator whose `--hopper` lock request reports a recent holder
+  when all work pauses, the hopper wakes a running `WAIT_FOR_THE_HOPPER.py`, or starts a new integrator with William's
+  standing permission (`launch.py integrator`, P74) only when no integrator is open (William, 2026-12-01: the quiet
+  interval kept starting extra integrators beside an idle one). Open means a `claude` process run with
+  `--remote-control integrator-...` or a Terminal window whose Claude title names an integrator (`job.py
+  live_integrators`); while one is open the hopper just reports the pause. The hopper watcher (or the lock holder)
+  opens a new one on William's word with `START_AN_INTEGRATOR.py <session> "<his words>"`, which takes the lock with
+  `--william`, refused while one is open unless `--anyway`. A hopper-started integrator whose `--hopper` lock request reports a recent holder
   stands down and leaves the lock with that holder. A `--forever` hopper runs `caffeinate -i` from its start and stops it
   when nothing is left anywhere (no job in progress, waiting, done or returned, no launch pending, nothing to launch),
   starting it again when work comes back (William, 2026-11-28). When the batch is submitted, merge all `done` jobs together with

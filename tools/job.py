@@ -2179,6 +2179,28 @@ def _authorized_controller(root, session, action, out=print, finder=None):
     return False
 
 
+def start_integrator(cwd, session, argv=(), out=print, launcher=None, live=None):
+    """Open a new integrator window on William's word (2026-12-01): the lock holder or the live hopper watcher runs
+    it. Refused while another integrator is open unless --anyway (William said to start one beside it)."""
+    root = main_root(cwd)
+    if not _authorized_controller(root, session, "start an integrator", out=out):
+        return 1
+    argv = list(argv)
+    anyway = "--anyway" in argv
+    reason = " ".join(a for a in argv if a != "--anyway").strip()
+    open_now = (live or live_integrators)()
+    if open_now and not anyway:
+        out(f"refused: an integrator is already open ({', '.join(open_now)}). Ask William; if he still wants a new "
+            f"one, run again with --anyway (or tell the open one what he wants instead).")
+        return 1
+    name = _integrator_session_name(root)
+    wake = f"William asked for a new integrator ({session}{': ' + reason if reason else ''}); check the queue"
+    import launch
+    rc = (launcher or launch.main)(["integrator", "--name", name, "--wake", wake, "--william"])
+    out(f"launched integrator {name}" if rc == 0 else "launch failed for integrator")
+    return 0 if rc == 0 else 1
+
+
 def hopper_stop(cwd, session, reason=None, out=print, now=None, finder=None):
     """Ask the running hopper to stop. Only the integrator holding the lock (P16, P19) or the live watcher (P81) may.
     The reason is kept in the queue state, so `status` shows it until a hopper starts again."""
@@ -2232,21 +2254,47 @@ def _woke_at(root):
         return None
 
 
-def _integrator_pause_wait(root, launched, now):
-    """Why the hopper is deferring a launch, or None when it can launch."""
-    import integrator
-    quiet = _settings()["integrator"]["integrator_quiet_minutes"]
-    held = integrator.read(integrator.lock_path(root)) or {}
-    seen = integrator.seen_timestamp(held) if held.get("holder") else None
-    latest = None
-    for since, activity in ((seen, "active"), (_woke_at(root), "woken"), (launched.get("at"), "launched")):
-        age = integrator.recent_age(now, since, quiet)
-        if age is not None and (latest is None or age < latest[0]):
-            latest = age, activity
-    if latest is None:
-        return None
-    age, activity = latest
-    return f"integrator {activity} {int(age // 60)} min ago; launching after {quiet}"
+_INTEGRATOR_ARG = re.compile(r"--remote-control (integrator-\S+)")
+_CLAUDE_TITLE = re.compile(r"^[\u2733\u2802-\u28ff*\u00b7]\s")   # Claude's title: a spinner or ✳, then its topic
+
+
+def live_integrators(ps_text=None, titles=None):
+    """The integrator sessions open now (William, 2026-12-01: look for integrator windows before launching one):
+    a claude process run with --remote-control integrator-<...> (every launched integrator, and any William named so),
+    and any Terminal window whose Claude title names an integrator (William's own sessions)."""
+    if ps_text is None:
+        ps_text = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, text=True).stdout
+    found = []
+    for line in ps_text.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) == 3 and os.path.basename(parts[1]) == "claude":
+            m = _INTEGRATOR_ARG.search(parts[2])
+            if m and m.group(1) not in found:
+                found.append(m.group(1))
+    if titles is None:
+        r = subprocess.run(["osascript", "-e", 'tell application "Terminal" to get name of every window'],
+                           capture_output=True, text=True)
+        titles = r.stdout.split(", ") if r.returncode == 0 else []
+    for title in titles:
+        for seg in title.split(" \u2014 "):
+            seg = seg.strip()
+            if _CLAUDE_TITLE.match(seg) and re.search(r"\bintegrator\b", seg, re.I):
+                found.append("window: " + seg[:60])
+                break
+    return found
+
+
+def _integrator_pause_wait(root, launched, now, finder=None):
+    """Why the hopper isn't launching an integrator, or None when it can: an integrator window is open, or one was
+    launched in the last few minutes and its window isn't up yet. Replaces the quiet-minutes wait (P74), which let
+    the hopper launch a second integrator while William's was open but idle."""
+    live = (finder or live_integrators)()
+    if live:
+        return f"integrator open ({', '.join(live)}); not launching another"
+    at = launched.get("at")
+    if at and now - at < 300:
+        return f"integrator launched {int((now - at) // 60)} min ago"
+    return None
 
 
 def _pid_alive(pid):
@@ -3186,6 +3234,10 @@ COMMANDS = {
     "hopper-wait": (INTEGRATOR_GROUP, "hopper-wait",
                     ["wait for the next hopper wake condition without launching"],
                     lambda cwd, argv, opt: hopper_wait(cwd)),
+    "start-integrator": (INTEGRATOR_GROUP, 'start-integrator <session> [--anyway] ["<reason>"]',
+                         ["open a new integrator window on William's word (lock holder or live watcher);",
+                          "refused while one is open unless --anyway"],
+                         lambda cwd, argv, opt: start_integrator(cwd, argv[1] if len(argv) > 1 else "", argv[2:])),
     "hopper-stop": (INTEGRATOR_GROUP, 'hopper-stop <session> ["<reason>"]',
                     ["stop the running hopper (lock holder or live watcher only); reason shows on status until next start"],
                     lambda cwd, argv, opt: hopper_stop(cwd, argv[1] if len(argv) > 1 else "", " ".join(argv[2:]))),

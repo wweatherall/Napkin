@@ -101,12 +101,15 @@ def prompt(agent, name, brief, model=None):
             f"Code_Experiments/ — where you can add files as you like.\n")
 
 
-def integrator_prompt(name, brief, wake_line=None):
-    """The integrator's first message when started by the hopper (P74, H197)."""
+def integrator_prompt(name, brief, wake_line=None, william=False):
+    """The integrator's first message when started by the hopper (P74, H197), or by the watcher on William's word
+    (william=True: it takes the lock as handed over by William, 2026-12-01)."""
     action = wake_line or "check the queue"
+    how = ("started by the hopper watcher on William's word: take the lock with python3 tools/HOLD_THE_INTEGRATOR_LOCK.py "
+           f"{name} --william" if william else
+           f"started by the hopper. Take the lock with python3 tools/HOLD_THE_INTEGRATOR_LOCK.py {name} --hopper")
     return (
-        f"You are the integrator: you have William's standing permission (P74), started by the hopper. "
-        f"Take the lock with python3 tools/HOLD_THE_INTEGRATOR_LOCK.py {name} --hopper, then: {action}. "
+        f"You are the integrator: you have William's standing permission (P74), {how}, then: {action}. "
         f"Answer the questions, review and merge what's submitted, then run python3 tools/WAIT_FOR_THE_HOPPER.py "
         f"in the background.\n\n"
         f"Your start-up brief is below: 02_Habits/REMEMBER_WHO_YOU_ARE.py --role integrator has already been "
@@ -343,12 +346,14 @@ def close_terminal(window_id, dry_run=False, out=print):
 def parse(argv):
     if not argv or argv[0] not in TARGETS:
         raise SystemExit(__doc__)
-    opts = {"agent": argv[0], "model": None, "name": None, "wake": None, "dry": False}
+    opts = {"agent": argv[0], "model": None, "name": None, "wake": None, "dry": False, "william": False}
     i = 1
     while i < len(argv):
         a = argv[i]
         if a == "--dry-run":
             opts["dry"] = True
+        elif a == "--william":
+            opts["william"] = True
         elif a in ("--model", "--name", "--wake") and i + 1 < len(argv):
             opts[a[2:]] = argv[i + 1]; i += 1
         else:
@@ -357,7 +362,7 @@ def parse(argv):
     return opts
 
 
-def launch_agent(agent, model=None, name=None, wake=None, dry_run=False, out=print):
+def launch_agent(agent, model=None, name=None, wake=None, dry_run=False, out=print, william=False):
     """Launch an agent or integrator in a new Terminal window -> (rc, window_info or None)."""
     root = main_root()
     folder = os.path.join(root, "scratch", "launch")
@@ -377,7 +382,7 @@ def launch_agent(agent, model=None, name=None, wake=None, dry_run=False, out=pri
     with open(path, "w", encoding="utf-8") as f:
         f.write(start_where(agent, root))
         if agent == "integrator":
-            f.write(integrator_prompt(name, r.stdout, wake_line=wake))
+            f.write(integrator_prompt(name, r.stdout, wake_line=wake, william=william))
         else:
             f.write(prompt(agent, name, r.stdout, model=model))
     command = agent_command(agent, root, path, name, model if model != default_model(agent) else None)
@@ -425,7 +430,8 @@ def main(argv=None):
         print(__doc__)
         return 0
     o = parse(argv)
-    rc, _ = launch_agent(o["agent"], model=o["model"], name=o["name"], wake=o["wake"], dry_run=o["dry"])
+    rc, _ = launch_agent(o["agent"], model=o["model"], name=o["name"], wake=o["wake"], dry_run=o["dry"],
+                           william=o["william"])
     return rc
 
 
