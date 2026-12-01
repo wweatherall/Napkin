@@ -119,7 +119,8 @@ def renumber_protocol(root, base, branch):
     return (t, new)
 
 
-IGNORED = ("docs/handoff/", "docs/agent-handoff.md", "docs/handoff-archive.md", LOG, ARCHIVE,
+IGNORED = ("probes/",   # each job's own probe folder, committed on its branch (probes/README.md): never a clash
+           "docs/handoff/", "docs/agent-handoff.md", "docs/handoff-archive.md", LOG, ARCHIVE,
            sort_decision_log.RULINGS_DIR + "/", sort_decision_log.WORK_DIR + "/", sort_decision_log.QUESTIONS_DIR + "/")
 
 

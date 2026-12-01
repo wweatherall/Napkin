@@ -95,6 +95,7 @@ TOOLS_FILES = [
     "GEMINI.md",
     "README.txt",
     "viewport/demos/fit_detach_demo.gd",
+    "probes/H262-sync-probe/client.py",
 ]
 
 for path in TOOLS_FILES:

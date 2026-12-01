@@ -1,0 +1,22 @@
+# Probes
+
+Measurements and trial scripts from earlier jobs, kept so the next job starts from them instead of rebuilding
+them (William, 2026-11-30). One folder per job: `probes/<job ID>-<what it measures>/`.
+
+Making a probe in your job? Put it here, not in scratch/ or your personal space, and commit it on your job branch:
+- a `README.md` first line saying what it measures and where its findings are (a proposal or the brief's Result),
+  then how to rerun it;
+- the scripts, and a script that builds any test model rather than the model itself (add a saved model only when no
+  builder can make it, and keep it small);
+- its results, if a later before/after timing would compare against them (not raw logs);
+- name the folder in your Result line, so the next brief can point at it.
+No file here is named `test_*`: nothing here is a test, and the test runners don't look here.
+
+Using one? Copy it into your worktree's scratch/ and run it there; if you improve it, commit the improvement here.
+
+| Folder | What it measures | Findings |
+|---|---|---|
+| H254-snapshot-probe | what a model snapshot costs at 1, 10 and 40 fixture units; builds N-board models | docs/proposals/snapshot-probe.md |
+| H261-frame-probe | the viewport's longest frame per stage (first Push/Pull, reload); timing patch for viewport/ | docs/proposals/big-answer-frame-time.md |
+| H262-sync-probe | where sync time goes, through the real serve loop (instrumented worker and client) | docs/proposals/sync-time-breakdown.md |
+| H265-export-probe | export time on a 200-board model (build200.py makes it) | T216's job result |

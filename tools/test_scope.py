@@ -35,6 +35,7 @@ TOOLS_DIRS = (
     "01_Principles/",
     "03_Past_Decisions/",
     "docs/",
+    "probes/",           # earlier jobs' measurements and trial scripts: nothing in the app or its tests reads them
     "viewport/demos/",   # stand-alone scenes nothing in the app loads; the parse check still covers their scripts (H202)
 )
 

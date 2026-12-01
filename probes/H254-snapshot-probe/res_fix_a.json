@@ -1,0 +1,419 @@
+{
+ "units": 1,
+ "load": [
+  2.83447265625,
+  6.662109375,
+  11.84423828125
+ ],
+ "ops": 15,
+ "build_undo_off_ms": 129.41,
+ "per_op_undo_off_ms": [
+  0.28,
+  0.9,
+  0.29,
+  0.95,
+  0.87,
+  8.86,
+  27.27,
+  8.21,
+  0.96,
+  10.09,
+  0.53,
+  1.32,
+  0.72,
+  8.32,
+  0.52
+ ],
+ "capture_savecopy_ms": [
+  0.62,
+  0.79,
+  0.8,
+  1.06,
+  1.41,
+  1.88,
+  2.73,
+  3.37,
+  3.3,
+  4.08,
+  4.16,
+  4.3,
+  4.36,
+  4.6,
+  4.37
+ ],
+ "capture_savecopy_bytes": [
+  2287,
+  5469,
+  6173,
+  8241,
+  8984,
+  14132,
+  19971,
+  24776,
+  25606,
+  30962,
+  31681,
+  34136,
+  35463,
+  35480,
+  35497
+ ],
+ "dump0_ms": [
+  0.09,
+  0.23,
+  0.25,
+  0.41,
+  0.48,
+  0.67,
+  1.05,
+  1.42,
+  1.44,
+  1.75,
+  1.78,
+  1.9,
+  1.95,
+  1.97,
+  1.97
+ ],
+ "dump0_bytes": [
+  11175,
+  38860,
+  44987,
+  72634,
+  78763,
+  106428,
+  144492,
+  174716,
+  180847,
+  210303,
+  216430,
+  244089,
+  257949,
+  257958,
+  257958
+ ],
+ "held_copies": 15,
+ "held_bytes": 318858,
+ "rss_mb_after_off_build_with_copies": 3.0,
+ "build_undo_on_ms": 69.05,
+ "per_op_undo_on_ms": [
+  0.27,
+  0.89,
+  0.26,
+  0.93,
+  0.78,
+  8.63,
+  26.85,
+  8.21,
+  0.88,
+  10.24,
+  0.49,
+  1.19,
+  0.67,
+  8.28,
+  0.49
+ ],
+ "undo_mem_bytes": 0,
+ "capture": {
+  "saveCopy (level 3, today)": [
+   [
+    4.58,
+    35500
+   ],
+   [
+    4.37,
+    35500
+   ],
+   [
+    4.42,
+    35500
+   ]
+  ],
+  "saveCopy (level 0)": [
+   [
+    4.15,
+    321109
+   ],
+   [
+    3.72,
+    321109
+   ],
+   [
+    3.61,
+    321109
+   ]
+  ],
+  "saveCopy (level 1)": [
+   [
+    4.17,
+    39106
+   ],
+   [
+    4.39,
+    39106
+   ],
+   [
+    4.29,
+    39106
+   ]
+  ],
+  "dumpContent(0)": [
+   [
+    1.99,
+    258024
+   ],
+   [
+    1.92,
+    258024
+   ],
+   [
+    1.96,
+    258024
+   ]
+  ],
+  "dumpContent(3)": [
+   [
+    3.17,
+    34234
+   ],
+   [
+    3.32,
+    34234
+   ],
+   [
+    3.17,
+    34234
+   ]
+  ],
+  "copyObject into another document (+recompute)": [
+   [
+    51.35,
+    48
+   ],
+   [
+    51.99,
+    48
+   ],
+   [
+    52.16,
+    48
+   ]
+  ]
+ },
+ "copyObject_fidelity": [
+  "board left: cuts,stock_frame",
+  "board right: stock_frame"
+ ],
+ "take_back": {
+  "openDocument, no recompute (saveCopy lvl 3)": [
+   {
+    "ms": 8.87,
+    "show_as_hidden_ms": 0.05
+   },
+   {
+    "ms": 8.71,
+    "show_as_hidden_ms": 0.04
+   },
+   {
+    "ms": 8.48,
+    "show_as_hidden_ms": 0.04
+   }
+  ],
+  "openDocument, no recompute (saveCopy lvl 0)": [
+   {
+    "ms": 7.96,
+    "show_as_hidden_ms": 0.04
+   },
+   {
+    "ms": 8.57,
+    "show_as_hidden_ms": 0.04
+   },
+   {
+    "ms": 8.68,
+    "show_as_hidden_ms": 0.04
+   }
+  ],
+  "openDocument + recompute (today's _open_document)": [
+   {
+    "ms": 8.61,
+    "show_as_hidden_ms": 0.04
+   },
+   {
+    "ms": 9.28,
+    "show_as_hidden_ms": 0.03
+   },
+   {
+    "ms": 8.64,
+    "show_as_hidden_ms": 0.03
+   }
+  ],
+  "newDocument + restoreContent(dump)": [
+   {
+    "ms": 5.69,
+    "show_as_hidden_ms": 0.04
+   },
+   {
+    "ms": 6.18,
+    "show_as_hidden_ms": 0.04
+   },
+   {
+    "ms": 5.85,
+    "show_as_hidden_ms": 0.04
+   }
+  ]
+ },
+ "fidelity": {
+  "openDocument, no recompute (saveCopy lvl 3)": {
+   "doc": [],
+   "model": []
+  },
+  "openDocument, no recompute (saveCopy lvl 0)": {
+   "doc": [],
+   "model": []
+  },
+  "openDocument + recompute (today's _open_document)": {
+   "doc": [],
+   "model": []
+  },
+  "newDocument + restoreContent(dump)": {
+   "doc": [
+    "Extrude003: expr=[('LengthFwd', '(Rect003.Shape.BoundBox.->[]",
+    "Origin002: label=Origin004->Origin006",
+    "Origin005: label=Origin006->Origin008"
+   ],
+   "model": []
+  }
+ },
+ "today": {
+  "undo 1": [
+   {
+    "undo_ms": 0.4,
+    "how": "undid 1, applied 0",
+    "reapply_ms": 0.5
+   },
+   {
+    "undo_ms": 0.2,
+    "how": "undid 1, applied 0",
+    "reapply_ms": 0.4
+   },
+   {
+    "undo_ms": 0.2,
+    "how": "undid 1, applied 0",
+    "reapply_ms": 0.4
+   }
+  ],
+  "undo 5": [
+   {
+    "undo_ms": 8.9,
+    "how": "undid 5, applied 0",
+    "reapply_ms": 11.0
+   },
+   {
+    "undo_ms": 8.1,
+    "how": "undid 5, applied 0",
+    "reapply_ms": 10.6
+   },
+   {
+    "undo_ms": 8.5,
+    "how": "undid 5, applied 0",
+    "reapply_ms": 10.8
+   }
+  ],
+  "undo 20": [
+   {
+    "undo_ms": 0.9,
+    "how": "undid 15, applied 0",
+    "reapply_ms": 68.1
+   },
+   {
+    "undo_ms": 1.0,
+    "how": "undid 15, applied 0",
+    "reapply_ms": 68.0
+   },
+   {
+    "undo_ms": 1.0,
+    "how": "undid 15, applied 0",
+    "reapply_ms": 68.0
+   }
+  ],
+  "undo 21 (rebuild)": [
+   {
+    "ms": 1.0,
+    "how": "undid 15, applied 0",
+    "reapply_21_ms": 68.2
+   }
+  ]
+ },
+ "keyframes": {
+  "K=1": [
+   {
+    "load_ms": 9.06,
+    "replay_ms": 0.0,
+    "replayed": 0,
+    "vis_ms": 0.04,
+    "total_ms": 9.1
+   },
+   {
+    "load_ms": 8.6,
+    "replay_ms": 0.0,
+    "replayed": 0,
+    "vis_ms": 0.04,
+    "total_ms": 8.64
+   },
+   {
+    "load_ms": 10.46,
+    "replay_ms": 0.0,
+    "replayed": 0,
+    "vis_ms": 0.04,
+    "total_ms": 10.5
+   }
+  ],
+  "K=5": [
+   {
+    "load_ms": 7.44,
+    "replay_ms": 11.04,
+    "replayed": 4,
+    "vis_ms": 0.03,
+    "total_ms": 18.51
+   },
+   {
+    "load_ms": 7.6,
+    "replay_ms": 11.12,
+    "replayed": 4,
+    "vis_ms": 0.03,
+    "total_ms": 18.75
+   },
+   {
+    "load_ms": 7.7,
+    "replay_ms": 11.45,
+    "replayed": 4,
+    "vis_ms": 0.03,
+    "total_ms": 19.18
+   }
+  ],
+  "K=10": [
+   {
+    "load_ms": 3.65,
+    "replay_ms": 67.68,
+    "replayed": 9,
+    "vis_ms": 0.03,
+    "total_ms": 71.36
+   },
+   {
+    "load_ms": 4.02,
+    "replay_ms": 68.58,
+    "replayed": 9,
+    "vis_ms": 0.03,
+    "total_ms": 72.63
+   },
+   {
+    "load_ms": 3.75,
+    "replay_ms": 66.36,
+    "replayed": 9,
+    "vis_ms": 0.03,
+    "total_ms": 70.14
+   }
+  ]
+ },
+ "rss_mb_end": 24.1
+}

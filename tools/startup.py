@@ -623,7 +623,7 @@ def role_summary(lock_holder, state_note_ids, ready_count, merge_info, in_job_id
     return ["Summary: " + " ".join(parts), tip]
 
 
-def role_brief(role):
+def role_brief(role, root=None):
     """Concise checklist lines for a known role."""
     if role == "integrator":
         return [
@@ -639,9 +639,20 @@ def role_brief(role):
             "  Guide: follow BOARD.md (and AGENTS.md / GEMINI.md for your agent); one job per session (P37).",
             "  Take: python3 tools/GET_A_JOB.py --as <claude|codex|gemini> (Gemini without --session: job.py reads its conversation id, GEMINI.md).",
             "  Scope: work only in ../.worktrees/<checkout>/<id> (P63) and only on Touches; mechanical consequences of the brief need no question (P73: name them in Changed from the brief:); ask other scope via job.py wait --scope.",
+            probes_line(root),
             "  Done: run tools/TEST_YOUR_CODE_FAST.sh, record response + Result:, set Status: answered, run python3 tools/SUBMIT_JOB.py --feedback \"<answer 1>\" --improvements \"<answer 2>\", tell William.",
         ]
     return []
+
+
+def probes_line(root):
+    """One line naming probes/ and its folders, so a worker measuring something starts from what's there and adds
+    to it, without the integrator having to remember to point at it (William, 2026-11-30)."""
+    folder = os.path.join(root or ".", "probes")
+    names = sorted(n for n in os.listdir(folder) if os.path.isdir(os.path.join(folder, n))) if os.path.isdir(folder) else []
+    have = ("; there now: " + ", ".join(names)) if names else ""
+    return (f"  Probes: measuring or trying something? Start from probes/ and put yours in probes/<job ID>-<what>/, "
+            f"committed on your branch (probes/README.md says how){have}.")
 
 
 def watcher_brief(session, root):
@@ -1132,7 +1143,7 @@ def main(argv):
             print(f"  {heading}  [{path}]")
             if touches:
                 print(f"  {touches}")
-        print("\n".join(role_brief("worker")))
+        print("\n".join(role_brief("worker", root)))
         if space:
             print("\n".join(space_lines(root, space)))
 
