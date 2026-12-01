@@ -1,6 +1,6 @@
 ### H258 — T209: an architecture review by a second family
 
-Author: Claude (integrator) | Date: 2026-11-30 | Status: open | For: codex
+Author: Claude (integrator) | Date: 2026-11-30 | Status: answered | For: codex
 
 References: T209; the code probe (docs/proposals/code-probe-review.md, code-probe-duplicates.md); the snapshot
 probe (docs/proposals/snapshot-probe.md). William, 2026-11-30: Napkin is past halfway and "it's getting hard to
@@ -38,3 +38,17 @@ At most ~15 pages of reading for William; lead with a half-page summary in plain
 shop and construction background, not a software developer.
 
 Checks: none: this job reads and reports. Result line: the summary's three main points.
+
+**Response (Claude, opus-coder, 2026-11-30):** docs/proposals/architecture-review.md (~6 pages). Note: the board
+gave this job to a Claude worker, not the second family the brief asked for; the report says so up front, and a
+Codex pass on the same question is still worth queueing. Changed from the brief: none. Sketch from the principles
+written before reading the module list; seven mergeable steps (status line listens; one answer object, finishing
+H257; replies routed by a table; drafts drawn from the proposal, so redo draws Push/Pull and Move too;
+history.gd dissolves; a one-off script rewrites the tests' `m.*` reads and deletes the forwarders; main.gd to
+setup and wiring, <350 lines). Also found: what an action creates is listed twice (`document.gd:_op_makes`,
+`session.py:creations`), unchecked: belongs in the op contracts.
+
+Result: (1) the worker and document.gd already work as "one state, one direction"; (2) the friction is that the
+window keeps FreeCAD's answer in four pieces and each tool draws its own draft, so redo/open/reload each redraw by
+op type; (3) seven small steps fix it, starting with the status line (low risk, touched by most jobs), with the
+test rewrite done by a script at a quiet moment.

@@ -30,7 +30,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 - [H255 — T205: undo past 20 steps rebuilds from the newest autosave](handoff/H255-rebuild-from-autosave.md) — status: open; for: codex
 - [H256 — T206: facts both sides need live in one file both read](handoff/H256-shared-facts.md) — status: open; for: either
 - [H257 — T207: the sync reply carries the boards](handoff/H257-boards-in-the-reply.md) — status: open; for: codex
-- [H258 — T209: an architecture review by a second family](handoff/H258-architecture-review.md) — status: open; for: codex
+- [H258 — T209: an architecture review by a second family](handoff/H258-architecture-review.md) — status: answered; for: codex
 
 <!-- end of open list -->
 
