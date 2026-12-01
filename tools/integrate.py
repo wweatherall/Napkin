@@ -8,8 +8,8 @@
 
 Run in the main checkout, on main, clean, holding the integrator lock (tools/integrator.py). In order:
  1. git merge --no-ff --no-commit <branch>
- 2. conflicts it knows how to settle: docs/agent-handoff.md (main's text kept; an entry the branch answered inline,
-    from before T77, moves into its docs/handoff/ file), the decision log's two files (main's text, plus every row
+ 2. conflicts it knows how to settle: docs/agent-handoff.md (main's kept when the branch only changed the lists it
+    carried before T218), the decision log's two files (main's text, plus every row
     and Details section the branch added or changed since it left main; a branch written before P23's layout is
     always settled this way, each new decision placed under its subject: from its Area when that names one
     subject, else from --subject, and when neither does it stops before merging and asks); any other conflict
@@ -17,7 +17,7 @@ Run in the main checkout, on main, clean, holding the integrator lock (tools/int
  3. tools/number_ids.py (placeholders get numbers, so an H-new-N entry is H0NN from here on: H060)
  4. the handoff entries the branch answered (each known by the ID its ### heading gives): Status resolved, a
     Resolution line, moved to the archive; --status sets a Work list item's status (Done moves it to
-    03_Past_Decisions/decision-archive.md); then number_ids.py again and the decision-log and handoff checks
+    03_Past_Decisions/decision-archive.md); then number_ids.py again and the decision-log checks
  5. tools/gate.sh (the quick and full tests, tests/known_failures.txt); a failing gate stops here, uncommitted
  6. commit ("Merge <branch>: <its subject>"), then --push pushes main
  7. the job queue (P24, tools/job.py): the job is marked merged, its worktree removed and its branch deleted;
@@ -423,45 +423,20 @@ def keep_board_ours(ours, merged):
     return text, changed
 
 
-def _handoff_handwritten(text):
-    """docs/agent-handoff.md with its generated sections (open list, ## Archived) and inline entries stripped."""
-    if handoff.START in text and handoff.END in text:
-        a = text.index(handoff.START) + len(handoff.START)
-        b = text.index(handoff.END)
-        text = text[:a] + "\n" + text[b:]
-    lines = text.split("\n")
-    if "## Archived" in lines:
-        a = lines.index("## Archived")
-        b = next((i for i in range(a + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
-        text = "\n".join(lines[:a] + ["## Archived", ""] + lines[b:])
-    stop = text.find("\n## Archived")
-    head, tail = (text[:stop], text[stop:]) if stop >= 0 else (text, "")
-    head = re.sub(r"(?ms)^### H\d+ .*?(?=^### |^## |\Z)", "", head)
-    return re.sub(r"\n{3,}", "\n\n", head + tail).strip() + "\n"
+def _without_old_lists(text):
+    """docs/agent-handoff.md without the generated lists it carried before T218."""
+    text = handoff.OLD_LIST.sub("", text)
+    text = re.sub(r"(?ms)^## Archived\n.*?(?=^## |\Z)", "", text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
-def settle_handoff(root, branch, base=None):
-    """Settle docs/agent-handoff.md three-way on its hand-written text, then split inline entries and tidy generated lists.
-    Returns True if settled, False if both main and the branch changed the hand-written text."""
-    base = base or git("merge-base", "HEAD", branch, root=root).stdout.strip()
-    ours = git("show", f"HEAD:{handoff.HANDOFF}", root=root).stdout
-    base_text = git("show", f"{base}:{handoff.HANDOFF}", root=root).stdout
-    theirs = git("show", f"{branch}:{handoff.HANDOFF}", root=root).stdout
-    hw_o, hw_b, hw_t = _handoff_handwritten(ours), _handoff_handwritten(base_text), _handoff_handwritten(theirs)
-    if hw_o == hw_b:
-        chosen = theirs
-    elif hw_t == hw_b or hw_t == hw_o:
-        chosen = ours
-        stop = theirs.find("\n## Archived")
-        inline = re.findall(r"(?ms)^### H\d+ .*?(?=^### |^## )", theirs[:stop if stop > 0 else len(theirs)])
-        if inline:
-            chosen = chosen.replace("\n## Archived", "\n" + "\n".join(x.rstrip() + "\n" for x in inline) + "\n## Archived", 1)
-    else:
+def settle_handoff(root, branch, base):
+    """A docs/agent-handoff.md conflict from a branch that only changed the lists main no longer carries (T218):
+    main's file is kept. False if the branch changed the hand-written text too."""
+    show = lambda ref: _without_old_lists(git("show", f"{ref}:{handoff.HANDOFF}", root=root).stdout)
+    if show(branch) != show(base):
         return False
-    open(os.path.join(root, handoff.HANDOFF), "w", encoding="utf-8").write(chosen)
-    handoff.split(root)
-    if handoff.START in open(os.path.join(root, handoff.HANDOFF), encoding="utf-8").read():
-        handoff.tidy(root)
+    git("checkout", "HEAD", "--", handoff.HANDOFF, root=root, check=True)
     return True
 
 
@@ -726,8 +701,10 @@ class Integration:
     payload: dict = field(default_factory=dict)
     drafted: bool = False
     exit_code: int | None = None
+    last_said: str = ""
 
     def say(self, text):
+        self.last_said = text
         print("integrate: " + text, flush=True)
 
     def stop(self, code):
@@ -822,16 +799,13 @@ def merge_branch(s):
 def settle_conflicts(s):
     root, branch, base, settled, conflicts, say = s.root, s.branch, s.base, s.settled, s.conflicts, s.say
     show = lambda ref, rel: git("show", f"{ref}:{rel}", root=root).stdout
-    if handoff.HANDOFF in conflicts or os.path.exists(os.path.join(root, handoff.HANDOFF)):
-        if handoff.HANDOFF in conflicts:
-            if not settle_handoff(root, branch, base):
-                say(f"{handoff.HANDOFF}: main and the branch both changed the hand-written text: settle it by hand "
-                    "(the merge is left in progress)"); return s.stop(1)
-            say("settled docs/agent-handoff.md (three-way on hand-written text, rebuilt generated lists)")
-        else:
-            handoff.split(root)
-            if handoff.START in open(os.path.join(root, handoff.HANDOFF), encoding="utf-8").read():
-                handoff.tidy(root)
+    if handoff.HANDOFF in conflicts:
+        if not settle_handoff(root, branch, base):
+            say(f"{handoff.HANDOFF}: main and the branch both changed the hand-written text: settle it by hand "
+                "(the merge is left in progress)"); return s.stop(1)
+        say(f"{handoff.HANDOFF}: kept main's (the branch had only changed the old generated lists)")
+    if os.path.isfile(os.path.join(root, handoff.HANDOFF)):
+        handoff.split(root)
     if settled and (LOG in conflicts or ARCHIVE in conflicts or old_layout(show(branch, LOG))):
         open(os.path.join(root, LOG), "w", encoding="utf-8").write(settled[0])
         open(os.path.join(root, ARCHIVE), "w", encoding="utf-8").write(settled[1])
@@ -972,9 +946,6 @@ def rebuild_and_check(s):
         work_dir=wdir if os.path.isdir(wdir) else None,
         questions_dir=qdir if os.path.isdir(qdir) else None,
     )
-    text = open(os.path.join(root, handoff.HANDOFF), encoding="utf-8").read()
-    if handoff.with_list(text, root) != text:
-        problems.append("the handoff's open list doesn't match docs/handoff/")
     if problems:
         say("fix these, then commit by hand:\n  " + "\n  ".join(problems)); return s.stop(1)
 
@@ -1148,7 +1119,7 @@ def _rewrite_handoff_status(text, new_status):
 
 def unblock_queued_jobs(s):
     """Flip queued handoff entries whose H0NN dependencies are all resolved to open (or trim resolved IDs),
-    rebuild BOARD.md and docs/agent-handoff.md, and commit on main before push_main()."""
+    rebuild BOARD.md, and commit on main before push_main()."""
     root, name, say = s.root, s.name, s.say
     texts = job.handoff_texts(root)
     if not texts:
@@ -1183,10 +1154,6 @@ def unblock_queued_jobs(s):
     if os.path.isfile(bpath) and job.START in open(bpath, encoding="utf-8").read():
         if job.board(root, out=say):
             changed_paths.append(job.BOARD)
-    hpath = os.path.join(root, handoff.HANDOFF)
-    if os.path.isfile(hpath) and handoff.START in open(hpath, encoding="utf-8").read():
-        if handoff.tidy(root):
-            changed_paths.append(handoff.HANDOFF)
     git("add", *changed_paths, root=root)
     msg = (f"Unblock {', '.join(summary_ids)}\n\n"
            f"Auto-unblocked by tools/integrate.py ({name}) after merging.\n\n"
@@ -1318,7 +1285,7 @@ def batch_plan(root, st, order):
     return planned, excluded
 
 
-def _run_batch_gate(root, pre_batch, jobs, name, argv, say):
+def _run_batch_gate(root, pre_batch, jobs, name, argv, say, skipped=()):
     if "--no-gate" in argv:
         return True
     gate = os.path.join(root, "tools", "gate.sh") if os.path.exists(os.path.join(root, "tools", "gate.sh")) else os.path.join(HERE, "gate.sh")
@@ -1333,8 +1300,32 @@ def _run_batch_gate(root, pre_batch, jobs, name, argv, say):
         say(f"gate failed — reset main to {pre_batch[:7]} (nothing pushed). Merge one by one:")
         for item in jobs:
             print(f"  python3 tools/MERGE_JOB.py {item['branch']} --as {name}")
+        _list_skipped(skipped, name, say)
         return False
     return True
+
+
+def _list_skipped(skipped, name, say):
+    """The jobs a batch left unmerged, each with why and its own merge command."""
+    if not skipped:
+        return
+    say(f"{len(skipped)} left unmerged:")
+    for item in skipped:
+        print(f"  {item['jid']} ({item['branch']}): {item['why']}")
+        print(f"    python3 tools/MERGE_JOB.py {item['branch']} --as {name}")
+
+
+def _drop_job(root, head, untracked_before):
+    """Undo one job's half-made batch merge: back to head, minus the files the attempt created."""
+    if git("rev-parse", "-q", "--verify", "MERGE_HEAD", root=root).returncode == 0:
+        git("merge", "--abort", root=root)
+    git("reset", "--hard", head, root=root)
+    for rel in _untracked(root) - untracked_before:
+        os.remove(os.path.join(root, rel))
+
+
+def _untracked(root):
+    return set(git("ls-files", "--others", "--exclude-standard", "-z", root=root).stdout.split("\0")) - {""}
 
 
 def _finish_batch(root, state, name, argv, say):
@@ -1357,11 +1348,13 @@ def _finish_batch(root, state, name, argv, say):
     push_main(s)
     if os.path.isfile(state_file(root)):
         os.remove(state_file(root))
+    _list_skipped(state.get("skipped", []), name, say)
     return s.exit_code or 0
 
 
 def batch_main(argv):
-    """Merge every done job in stacking order with one review pause and one gate at the end (H185)."""
+    """Merge every done job in stacking order with one review pause and one gate at the end (H185). A job that
+    doesn't merge cleanly (and any job built on it) is left out and listed; the rest go on (T218)."""
     if "-h" in argv or "--help" in argv:
         print("integrate.py --batch [--push] [--yes] [--dry-run] [--continue [--regate]] [--as <name>] [--no-gate]\n\n"
               + (batch_main.__doc__ or ""))
@@ -1399,7 +1392,7 @@ def batch_main(argv):
             say("paused merge is not a batch merge: use MERGE_JOB.py --continue")
             return 1
         pre_batch = state["pre_batch"]
-        if not _run_batch_gate(root, pre_batch, state["jobs"], name, argv, say):
+        if not _run_batch_gate(root, pre_batch, state["jobs"], name, argv, say, state.get("skipped", [])):
             return 1
         return _finish_batch(root, state, name, argv, say)
     if git("branch", "--show-current", root=root).stdout.strip() != "main":
@@ -1418,20 +1411,31 @@ def batch_main(argv):
         say("nothing to merge")
         return 0
     pre_batch = git("rev-parse", "HEAD", root=root).stdout.strip()
-    batch_jobs = []
+    batch_jobs, skipped = [], []
     seen_unnumbered = set()
     all_now, all_changed, all_results, all_missing, all_completes = [], [], [], [], []
     for jid, j in planned:
         branch = j["branch"]
+        under = next((x["jid"] for x in skipped if x["branch"] == j.get("base")), None)
+        if under:
+            skipped.append({"jid": jid, "branch": branch, "why": f"built on {under}, which didn't merge"})
+            continue
         say(f"merging {jid} ({branch})...")
         s = Integration(argv, root, name, branch, jid, seen_unnumbered=seen_unnumbered)
-        rc = run_steps(s, BATCH_PREP_STEPS)
-        if rc != 0:
-            if git("rev-parse", "-q", "--verify", "MERGE_HEAD", root=root).returncode == 0:
-                git("merge", "--abort", root=root)
+        if run_steps(s, BATCH_PREP_STEPS[:1]):       # the lock or the checkout, not this job: stop the batch
             git("reset", "--hard", pre_batch, root=root)
-            say(f"stopped at {jid} ({branch}); reset main to {pre_batch[:7]}. Merge one by one with MERGE_JOB.py.")
-            return rc
+            say(f"batch stopped; main is at {pre_batch[:7]} (nothing pushed)")
+            return s.exit_code
+        head, untracked = git("rev-parse", "HEAD", check=True, root=root).stdout.strip(), _untracked(root)
+        try:
+            rc = run_steps(s, BATCH_PREP_STEPS[1:])
+        except SystemExit as e:
+            rc, s.last_said = 1, str(e)
+        if rc != 0:
+            _drop_job(root, head, untracked)
+            skipped.append({"jid": jid, "branch": branch, "why": " ".join(s.last_said.split())})
+            say(f"left {jid} out of the batch; going on")
+            continue
         _build_merge_state(s)
         msg = s.payload["msg"] + "\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
         r = subprocess.run(["git", "commit", "-q", "--no-verify", "-F", "-"], input=msg, cwd=root,
@@ -1449,8 +1453,13 @@ def batch_main(argv):
         for c in s.payload.get("completes", []):
             if c not in all_completes:
                 all_completes.append(c)
+    if not batch_jobs:
+        _list_skipped(skipped, name, say)
+        say("nothing merged")
+        return 1
     batch_s = Integration(argv, root, name)
     batch_s.payload = {
+        "skipped": skipped,
         "batch": True,
         "pre_batch": pre_batch,
         "jobs": batch_jobs,
@@ -1471,9 +1480,10 @@ def batch_main(argv):
         cont = ("python3 tools/MERGE_THE_BATCH.py --continue --as " + name
                 + (" --push" if "--push" in argv else "") + (" --yes" if "--yes" in argv else "")
                 + (" --no-gate" if "--no-gate" in argv else ""))
+        _list_skipped(skipped, name, say)
         say("batch merged on main (not gated or pushed yet): review the changes from the brief above, then: " + cont)
         return 0
-    if not _run_batch_gate(root, pre_batch, batch_jobs, name, argv, say):
+    if not _run_batch_gate(root, pre_batch, batch_jobs, name, argv, say, skipped):
         return 1
     return _finish_batch(root, batch_s.payload, name, argv, say)
 

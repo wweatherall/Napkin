@@ -56,7 +56,7 @@ worktree (T102).
      open questions; then a line each: `Changed from the brief: <what it said>; <what you did>; <why>` per departure
      (P44); `Follow-up: <what>` per thing left; `For the integrator: <what>` per merge step
      (P26); last, `Result: <commit>; <tests>; <what changed>`, no `|` (T91)), set Status to `answered`, and in one
-     chained command run `python3 tools/handoff.py tidy && git add docs/agent-handoff.md docs/handoff/<file> && git -c core.hooksPath=.githooks commit -m "<ID>: record response and mark answered" && python3 tools/SUBMIT_JOB.py`.
+     chained command run `git add docs/handoff/<file> && git -c core.hooksPath=.githooks commit -m "<ID>: record response and mark answered" && python3 tools/SUBMIT_JOB.py`.
 7. Once `SUBMIT_JOB.py` succeeds (it checks the response, Status, quick-test pass and hung processes), tell William
    "ready for review: <ID>" and stop: one job a session (P37). Don't take the integrator lock.
 
@@ -71,12 +71,11 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H266 | medium | **Ready** | T217: no stall on the first action, or after a reload | [H266](docs/handoff/H266-no-first-stall.md) |  |
-| H267 | medium | **Ready** | T218: less merge friction | [H267](docs/handoff/H267-less-merge-friction.md) |  |
-| H268 | medium | Queued | T221: briefs list their files from the tools | [H268](docs/handoff/H268-touches-from-the-tools.md) | H267 |
-| H269 | medium | **Ready** | T222: worker feedback becomes a hopper job, not a to-do | [H269](docs/handoff/H269-feedback-digest-job.md) |  |
-| H270 | large | **Ready** | T183: trial: a board's Placement is where it is (A46), and every placement FreeCAD keeps on a board | [H270](docs/handoff/H270-placement-trial.md) |  |
-| H271 | medium | Queued | T173: by day the GUI tests are one short burst; the full suites and mutation run at night | [H271](docs/handoff/H271-day-burst-night-batch.md) | H267, H269 |
+| H266 | medium | **Done**: for review (claude) | T217: no stall on the first action, or after a reload | [H266](docs/handoff/H266-no-first-stall.md) |  |
+| H268 | medium | **Ready** | T221: briefs list their files from the tools | [H268](docs/handoff/H268-touches-from-the-tools.md) |  |
+| H269 | medium | **Done**: for review (claude) | T222: worker feedback becomes a hopper job, not a to-do | [H269](docs/handoff/H269-feedback-digest-job.md) |  |
+| H270 | large | **Done**: for review (claude) | T183: trial: a board's Placement is where it is (A46), and every placement FreeCAD keeps on a board | [H270](docs/handoff/H270-placement-trial.md) |  |
+| H271 | medium | Queued | T173: by day the GUI tests are one short burst; the full suites and mutation run at night | [H271](docs/handoff/H271-day-burst-night-batch.md) | H269 |
 
 <!-- end of job table -->
 

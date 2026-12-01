@@ -236,3 +236,7 @@
 ### 2026-11-30 21:14 — H265 (claude, 51f6bb7a-bebc-4f54-a5ce-b55a4a2c99a8, first submit)
 - **How was working on this job in our code base?** Clear brief; the one gap was the 200-board model, which H261's worktree took with it, so I rebuilt it from H254's recipe. Touches named 99_moved.py but the check belonged in context.py and 99_fit_composite.py.
 - **Any improvements you can think of?** Keep probe models in the personal-space folder beside the scripts (I did for this one: h265-export-probe/source200.FCStd), so the next before/after timing doesn't need a rebuild.
+
+### 2026-11-30 23:49 — H267 (claude, 0a5212ce-eddb-49ee-b035-1a091e710b78, first submit)
+- **How was working on this job in our code base?** Good: the brief named the four-way merge friction concretely and the existing integrate tests made the batch change quick to check. Hard: a job that changes the merge tool is merged by the old tool; only a throwaway-clone simulation showed the new check would have failed that merge. Touches missed five files that called the removed functions (friction 1 again).
+- **Any improvements you can think of?** BOARD.md or the brief could say: when a job changes integrate.py, handoff.py or gate.sh, replay its own merge with main's present tools in a clone before submitting. H268 (Touches from the tools) would have listed number_ids.py, job.py and the commit hook here.

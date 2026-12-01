@@ -1067,17 +1067,6 @@ def quick_pass_covers(top, recorded, head, out):
     if changes.returncode or any(path != index and not path.startswith(folder)
                                  for path in changes.stdout.split(b"\0") if path):
         return False
-
-    # Check this worktree's open list too.
-    try:
-        with open(os.path.join(top, handoff.HANDOFF), encoding="utf-8") as f:
-            listed = f.read()
-        if handoff.with_list(listed, top) != listed:
-            out("the handoff open list is out of date")
-            return False
-    except (OSError, ValueError, SystemExit) as e:
-        out(f"could not check the handoff open list: {e}")
-        return False
     out(f"reused the quick-test pass from {passed[:7]} for {head[:7]} after checking the handoff")
     return True
 

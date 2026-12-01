@@ -1017,52 +1017,38 @@ check("merging pre-move branch moves P-new-1 and P16 edit to comitatus only, kee
       (rc_m, os.listdir(m_proj_rdir), os.listdir(m_org_rdir)))
 shutil.rmtree(m_org)
 
-# H175 item 1: settle_handoff three-way on hand-written text, rebuilt generated lists, conflict stops when both change
+# T218: main no longer commits the handoff's generated lists. A branch taken before then, which only changed them,
+# merges with main's file kept; one that changed the hand-written text where main did too stops.
+OLD_HANDOFF = ("# Agent handoff\n\n## How to\n\nOriginal rule.\n\n## Open exchanges\n\n"
+               "<!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->\n\n(none open)\n\n"
+               "<!-- end of open list -->\n\n## Archived\n\n- H001 — Old. Resolved: ok\n")
+NEW_HANDOFF = "# Agent handoff\n\n## How to\n\nOriginal rule.\n\n## Open exchanges\n\nRun the list command.\n"
 h_root = repo()
-write(h_root, "docs/agent-handoff.md",
-      f"# Agent handoff\n\n## How to\n\nOriginal rule.\n\n## Open exchanges\n\n{integrate.handoff.START}\n\n(none open)\n\n{integrate.handoff.END}\n\n"
-      "## Archived\n\nFull entries in [handoff-archive.md](handoff-archive.md).\n\nOlder: docs/handoff-archive.md (0 entries; find one with grep \"^### H0NN\" docs/handoff-archive.md)\n")
-write(h_root, "docs/handoff-archive.md", "# Archive\n")
-write(h_root, "docs/handoff/H010-one.md", "### H010 — One\n\nAuthor: Gemini | Date: 2026-11-27 | Status: open | For: gemini\n")
+write(h_root, "docs/agent-handoff.md", OLD_HANDOFF)
 sh(h_root, "git", "add", "-A"); sh(h_root, "git", "commit", "-qm", "handoff base")
-
-sh(h_root, "git", "checkout", "-qb", "agent/handoff-rewrite")
-write(h_root, "docs/agent-handoff.md",
-      f"# Agent handoff\n\n## How to\n\nUpdated rule on branch.\n\n## Open exchanges\n\n{integrate.handoff.START}\n\n- old\n\n{integrate.handoff.END}\n\n"
-      "## Archived\n\nFull entries in [handoff-archive.md](handoff-archive.md).\n")
-write(h_root, "docs/handoff/H010-one.md",
-      "### H010 — One\n\nAuthor: Gemini | Date: 2026-11-27 | Status: answered | For: gemini\n\nResult: aaa1111; tests 1/1; ok\n")
-sh(h_root, "git", "add", "-A"); sh(h_root, "git", "commit", "-qm", "branch rewrites how-to")
-
+for h_branch, h_text in (("agent/old-lists", OLD_HANDOFF.replace("(none open)", "- H010 open").replace("H001", "H002")),
+                         ("agent/handoff-clash", OLD_HANDOFF.replace("Original rule.", "Branch clash edit."))):
+    sh(h_root, "git", "checkout", "-qb", h_branch, "main")
+    write(h_root, "docs/agent-handoff.md", h_text)
+    sh(h_root, "git", "add", "-A"); sh(h_root, "git", "commit", "-qm", h_branch)
 sh(h_root, "git", "checkout", "-q", "main")
-write(h_root, "docs/handoff/H011-two.md", "### H011 — Two\n\nAuthor: Gemini | Date: 2026-11-27 | Status: open | For: gemini\n")
-integrate.handoff.tidy(h_root)
-sh(h_root, "git", "add", "-A"); sh(h_root, "git", "commit", "-qm", "main adds H011")
+write(h_root, "docs/agent-handoff.md", NEW_HANDOFF)
+sh(h_root, "git", "add", "-A"); sh(h_root, "git", "commit", "-qm", "main drops the lists")
 integrate.integrator.take(integrate.integrator.lock_path(h_root), "tester")
 cwd = os.getcwd(); os.chdir(h_root)
+buf_hl, buf_hc = io.StringIO(), io.StringIO()
 try:
-    with contextlib.redirect_stdout(io.StringIO()):
-        rc_h1 = integrate.main(["agent/handoff-rewrite", "--as", "tester", "--no-gate"])
-finally:
-    os.chdir(cwd)
-h_after = open(os.path.join(h_root, "docs/agent-handoff.md"), encoding="utf-8").read()
-check("settle_handoff takes branch's hand-written text when main only changed generated lists, and tidies lists",
-      rc_h1 == 0 and "Updated rule on branch." in h_after and "H011" in h_after and "H010 — One. Resolved:" in h_after,
-      (rc_h1, h_after))
-
-sh(h_root, "git", "checkout", "-qb", "agent/handoff-clash")
-write(h_root, "docs/agent-handoff.md", h_after.replace("Updated rule on branch.", "Branch clash edit."))
-sh(h_root, "git", "add", "-A"); sh(h_root, "git", "commit", "-qm", "branch clash")
-sh(h_root, "git", "checkout", "-q", "main")
-write(h_root, "docs/agent-handoff.md", h_after.replace("Updated rule on branch.", "Main clash edit."))
-sh(h_root, "git", "add", "-A"); sh(h_root, "git", "commit", "-qm", "main clash")
-cwd = os.getcwd(); os.chdir(h_root)
-buf_hc = io.StringIO()
-try:
+    with contextlib.redirect_stdout(buf_hl):
+        rc_h1 = integrate.main(["agent/old-lists", "--as", "tester", "--no-gate"])
+    h_after = open("docs/agent-handoff.md", encoding="utf-8").read()
+    write(h_root, "docs/agent-handoff.md", NEW_HANDOFF.replace("Original rule.", "Main clash edit."))
+    sh(h_root, "git", "commit", "-qam", "main clash")
     with contextlib.redirect_stdout(buf_hc):
         rc_hc = integrate.main(["agent/handoff-clash", "--as", "tester", "--no-gate"])
 finally:
     os.chdir(cwd)
+check("a branch that only changed the old generated lists merges, and main's handoff file is kept",
+      rc_h1 == 0 and h_after == NEW_HANDOFF, (rc_h1, buf_hl.getvalue(), h_after))
 check("settle_handoff stops with a conflict when both main and branch changed hand-written text",
       rc_hc == 1 and "both changed" in buf_hc.getvalue(), (rc_hc, buf_hc.getvalue()))
 sh(h_root, "git", "merge", "--abort")
@@ -1129,7 +1115,7 @@ write(l_proj, "03_Past_Decisions/decision-log.md",
       "| P01 | Org. | Active | 2026-11-22 | Org. |\n\n## Work list\n\n| # | Item | Status |\n|---|---|---|\n")
 write(l_proj, "03_Past_Decisions/decision-archive.md", "# Archive\n\n## Superseded decisions\n\n| ID | Decision | Status | Date | Summary |\n|---|---|---|---|---|\n\n## Done work\n\n| # | Item | Status |\n|---|---|---|\n")
 write(l_proj, "docs/handoff-archive.md", "# Archive\n")
-write(l_proj, "docs/agent-handoff.md", f"# Handoff\n\n{integrate.handoff.START}\n\n{integrate.handoff.END}\n")
+write(l_proj, "docs/agent-handoff.md", "# Handoff\n")
 write(l_proj, "tools/gate.sh", "#!/bin/sh\ngrep -q '| P02 |' 03_Past_Decisions/decision-log.md && grep -q '| P01 |' 03_Past_Decisions/decision-log.md\n")
 os.chmod(os.path.join(l_proj, "tools/gate.sh"), 0o755)
 sh(l_proj, "git", "add", "-A"); sh(l_proj, "git", "commit", "-qm", "base")
@@ -1283,6 +1269,47 @@ check("two-job batch prints the unnumbered placeholder summary line once",
       and "not numbered: 1 placeholder in 1 file (python3 tools/NUMBER_A_NEW_ID.py --dry-run lists them)" in not_num_lines[0],
       not_num_lines)
 shutil.rmtree(b_base)
+
+# 17. T218: a batch job that conflicts is left out (with any job built on it) and listed; the others merge, gate once
+x_root = repo()
+write(x_root, "tools/gate.sh", "#!/bin/sh\necho run >> .git/gate-runs\necho 'gate: PASS'\n")
+os.chmod(os.path.join(x_root, "tools/gate.sh"), 0o755)
+write(x_root, "app.txt", "v0\n")
+for jid in ("H301", "H302", "H303", "H304"):
+    write(x_root, f"docs/handoff/{jid}-x.md", f"### {jid} — x\n\nAuthor: x | Date: 2026-11-27 | Status: open\n")
+sh(x_root, "git", "add", "-A"); sh(x_root, "git", "commit", "-qm", "base")
+x_jobs = (("H301", "claude/h301", "main", "app.txt", "one\n"), ("H302", "claude/h302", "main", "app.txt", "two\n"),
+          ("H303", "claude/h303", "claude/h302", "c.txt", "three\n"), ("H304", "claude/h304", "main", "d.txt", "four\n"))
+for jid, branch, start, rel, text in x_jobs:
+    sh(x_root, "git", "checkout", "-qb", branch, start)
+    write(x_root, rel, text)
+    write(x_root, f"docs/handoff/{jid}-x.md",
+          f"### {jid} — x\n\nAuthor: x | Date: 2026-11-27 | Status: answered\n\nResponse: done.\n")
+    sh(x_root, "git", "add", "-A"); sh(x_root, "git", "commit", "-qm", f"{jid} done")
+sh(x_root, "git", "checkout", "-q", "main")
+open(job.state_path(x_root), "w").write(json.dumps({"events": [], "jobs": {
+    jid: {"branch": branch, "state": "done", **({} if start == "main" else {"base": start})}
+    for jid, branch, start, _, _ in x_jobs}}))
+integrator.take(integrator.lock_path(x_root), "tester", out=lambda *a: None)
+cwd = os.getcwd(); os.chdir(x_root)
+buf_x = io.StringIO()
+try:
+    with contextlib.redirect_stdout(buf_x):
+        rc_x = integrate.main(["--batch"])
+finally:
+    os.chdir(cwd)
+x_out = buf_x.getvalue()
+x_states = {jid: j["state"] for jid, j in job.read_state(job.state_path(x_root))["jobs"].items()}
+check("batch merges the jobs that merge cleanly and gates once",
+      rc_x == 0 and x_states["H301"] == x_states["H304"] == "merged"
+      and open(os.path.join(x_root, "app.txt")).read() == "one\n" and os.path.exists(os.path.join(x_root, "d.txt"))
+      and open(os.path.join(x_root, ".git", "gate-runs")).read() == "run\n", (rc_x, x_states, x_out))
+check("batch leaves out the conflicting job and the one built on it, lists both, and leaves main clean",
+      x_states["H302"] == x_states["H303"] == "done" and not os.path.exists(os.path.join(x_root, "c.txt"))
+      and "2 left unmerged" in x_out and "H302 (claude/h302): conflicts to settle by hand: app.txt" in x_out
+      and "H303 (claude/h303): built on H302" in x_out
+      and not sh(x_root, "git", "status", "--porcelain", "--untracked-files=no").stdout.strip(), x_out)
+shutil.rmtree(x_root)
 
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary
