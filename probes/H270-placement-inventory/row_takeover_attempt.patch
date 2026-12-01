@@ -1,0 +1,48 @@
+diff --git a/worker/deletion.py b/worker/deletion.py
+index a3542c9..2c01073 100644
+--- a/worker/deletion.py
++++ b/worker/deletion.py
+@@ -40,6 +40,7 @@ class DeleteActions:
+                     self.op_detach({"targets": [heir.BodyId]})
+                     for arr in arrays:
+                         arr.SSSource = heir.BodyId
++                        self.array_start_from(arr, heir, int(heir.SSArrayIndex))   # A46 trial (H270)
+             dfn = self.definition(obj)
+             if dfn is not obj and getattr(dfn, "BodyId", "") == obj.BodyId:
+                 survivors = sorted((o for b, o in self.bodies().items()
+diff --git a/worker/move.py b/worker/move.py
+index 81a30ef..24fcea3 100644
+--- a/worker/move.py
++++ b/worker/move.py
+@@ -106,6 +106,13 @@ class MoveActions:
+         for c in "xyz":
+             obj.setExpression(f".Placement.Base.{c}", f"{arr.Name}.Origin.{c} + {arr.Name}.Step.{c} * {index}")
+ 
++    def array_start_from(self, arr, board, index=0):
++        """A46 trial (H270): the row starts where `board` is, less its own place in the row; the array keeps no
++        start of its own. Used when a row is made and when a survivor takes over a row (delete, make unique)."""
++        for c in "xyz":
++            tail = f" - Step.{c} * {index}" if index else ""
++            arr.setExpression(f"Origin.{c}", f"{board.Name}.Placement.Base.{c}{tail}")
++
+     def new_array(self, source, vec, count, divide, oid):
+         """The relationship behind Nx and /N copies: a small object FreeCAD can edit (Count, Step, Span). A /N array
+         keeps its span and re-spreads; an Nx array keeps its spacing."""
+@@ -117,8 +124,7 @@ class MoveActions:
+         if divide:
+             for c in "xyz":
+                 arr.setExpression(f"Step.{c}", f"Span.{c} / Count")
+-        for c in "xyz":     # A46 trial (H270): the row starts where its source is; the array holds only the gap
+-            arr.setExpression(f"Origin.{c}", f"{source.Name}.Placement.Base.{c}")
++        self.array_start_from(arr, source)    # A46 trial (H270): the array holds only the gap
+         return arr
+ 
+     def copy_body(self, obj, nid, step, arr=None, index=0):
+@@ -389,6 +395,7 @@ class MoveActions:
+                 self.op_detach({"targets": [heir.BodyId]})
+                 for arr in holders:
+                     arr.SSSource = heir.BodyId
++                    self.array_start_from(arr, heir, int(heir.SSArrayIndex))
+             copy = self.doc.copyObject(dfn, True)
+             for g in copy.InList:
+                 if g.TypeId == "App::DocumentObjectGroup":
