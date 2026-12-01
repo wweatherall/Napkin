@@ -253,3 +253,7 @@
 ### 2026-12-01 00:35 — H268 (gemini, bc25b22f-7afd-48e6-8bd4-c0aa44df19ef, first submit)
 - **How was working on this job in our code base?** Yes, the brief was clear and the replay result was honest and instructive: without :function specs in touches_predicted, code recall stays 0.721 while test misses drop 44->35.
 - **Any improvements you can think of?** Recording :function specs in touches_predicted (or storing them in jobs.jsonl) would let future replays measure dependency_map caller recall too.
+
+### 2026-12-01 01:27 — H272 (gemini, 061c59a1-e4ff-43e3-98b9-ff7843d615cf, first submit)
+- **How was working on this job in our code base?** Clear digest brief with exact entry keys and reading path; checking recent main commits showed 6 entries already wholly fixed and 9 partially fixed, and the P22 small-fix allowance let me land RUN_ONE_TEST.sh and BOARD.md fixes directly.
+- **Any improvements you can think of?** Consider adding line-diff remapping and --score resume to tools/mutate.py (flagged in 5 of the 42 entries) and setting core.hooksPath in new job worktrees (H252).
