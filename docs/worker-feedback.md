@@ -190,3 +190,7 @@
 ### 2026-11-30 17:30 — H254 (claude, 2cfc2550-6db2-4d7f-8085-b3c42e97cc90, first submit)
 - **How was working on this job in our code base?** Clear brief; the reading path was exactly enough. The one gap: no saved --heavytest model, so the 200-board size had to be built.
 - **Any improvements you can think of?** A committed builder for N-board test models (the fixture unit repeated) would make size-dependent probes and perf checks repeatable without each worker writing one.
+
+### 2026-11-30 18:29 — H258 (claude, be4003fb-6a9d-4051-a102-4fd1ad6462b8, first submit)
+- **How was working on this job in our code base?** Clear brief with a good reading path, and listing what was already decided saved real time. One mismatch: it asked for a second family but the board routed it to Claude; the report says so up front.
+- **Any improvements you can think of?** If a job's value depends on which family does it, make its For: line binding rather than a preference, so the hopper can't give it to the wrong family.
