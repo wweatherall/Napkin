@@ -17,7 +17,7 @@ EXTENSIONS = {".gd", ".py", ".sh"}
 WRAPPER_LINE = "`tools/<NAME>.py|.sh` — one named script per action, listed in tools/README.md (H154)"
 ALL_CAPS_STEM = re.compile(r"^[A-Z][A-Z0-9_]*$")
 MAX_SENTENCE_LEN = 160
-MAX_CORE_BYTES = 8 * 1024
+MAX_CORE_BYTES = 80 * 1024   # William, 2026-11-30: no merge refused for size; making the map usable is a separate question
 
 
 def core_bytes(text: str) -> int:
