@@ -633,10 +633,9 @@ check('T62 moving target updates cut board extrusion length live',
       abs(t62_session.model.body('b_cut').Shape.Volume - (80 * 60 * 250 - 20 * 20 * 10)) < 1.0)
 App.closeDocument(t62_session.doc.Name)
 
-# T162: property_edit refuses plane_fit/replace_fit; opening pre-protocol-17 files upgrades fits in journal,
-# dropped entries, and Meta NapkinOps, and first save writes the upgraded ops.
-import json, shutil, zipfile
-from session import finalize_fcstd, read_journal, write_meta_journal
+# T162: property_edit refuses plane_fit/replace_fit; the updater upgrades fits and dropped entries in the journal.
+import shutil
+from session import read_journal, write_meta_journal
 
 upg_dir = os.path.join(folder, 't162_upgrade')
 shutil.rmtree(upg_dir, ignore_errors=True)
@@ -664,7 +663,7 @@ fitted_vol = upg_s.model.world_shape(upg_s.model.body('b1')).Volume
 upg_s.save()
 upg_s.close()
 
-# Rewrite NapkinJournal + Meta NapkinOps to pre-17 format (with a dropped legacy fit too).
+# Rewrite NapkinJournal to pre-17 format (with a dropped legacy fit too).
 legacy_fit = {'id': 'ufit1', 'type': 'property_edit', 'mode': 'plane_fit', 'body': 'b1',
               'target_body': 'b2', 'axis': 2, 'face': 4, 'fit_mode': 0}
 legacy_dropped = {'op': {'id': 'ufit_drop', 'type': 'property_edit', 'mode': 'replace_fit',
@@ -673,19 +672,6 @@ legacy_dropped = {'op': {'id': 'ufit_drop', 'type': 'property_edit', 'mode': 're
 j_old = read_journal(upg_path)
 j_old['ops'] = upg_base + [legacy_fit]
 j_old['dropped'] = [legacy_dropped]
-# Also patch Document.xml Meta NapkinOps to legacy format and update NapkinContentSha256.
-tmp_zip = upg_path + '.legacy.tmp'
-with zipfile.ZipFile(upg_path, 'r') as zin, zipfile.ZipFile(tmp_zip, 'w') as zout:
-    for item in zin.infolist():
-        data = zin.read(item.filename)
-        if item.filename == 'Document.xml':
-            xml_str = data.decode('utf-8')
-            old_meta_ops = json.dumps(upg_base + [upg_fit], separators=(',', ':'))
-            new_meta_ops = json.dumps(upg_base + [legacy_fit], separators=(',', ':'))
-            xml_str = xml_str.replace(old_meta_ops, new_meta_ops)
-            data = xml_str.encode('utf-8')
-        zout.writestr(item, data)
-os.replace(tmp_zip, upg_path)
 write_meta_journal(upg_path, j_old, update_sha=True)
 
 # Un-updated file is rejected on open; after UPDATE_OLD_FILES.py, ops and dropped are upgraded.
@@ -707,9 +693,10 @@ check('T162 updated file keeps upgraded journal ops and dropped entries without 
 how_same, _ = reopened.sync([e['op'] for e in reopened.applied])
 check('T162 sync with upgraded ops after open does nothing (no undo or rebuild)',
       how_same == 'nothing')
-meta_ops = reopened._file_ops(upg_path, reopened.rev)
-check('T162 _file_ops reads upgraded Meta NapkinOps',
-      meta_ops[-1]['op'] == upg_fit)
+reopened.rev_ops.clear()
+file_ops = reopened._file_ops(upg_path, reopened.rev)
+check('T162 _file_ops reads the upgraded journal',
+      [entry['op'] for entry in file_ops] == upg_base + [upg_fit])
 # Undo across the fit and redo.
 reopened.sync(upg_base)
 check('T162 undo across upgraded fit restores plain stock',
@@ -721,14 +708,7 @@ reopened.save()
 reopened.close()
 
 saved_j = read_journal(upg_path)
-import xml.etree.ElementTree as ET
-with zipfile.ZipFile(upg_path, 'r') as z:
-    saved_root = ET.fromstring(z.read('Document.xml'))
-saved_meta = {i.get('key'): i.get('value')
-              for i in saved_root.findall("./Properties/Property[@name='Meta']/Map/Item")}
-saved_meta_ops = saved_meta.get('NapkinOps', '')
-check('T162 first save after open writes upgraded ops to journal and Meta NapkinOps',
-      saved_j['ops'][-1] == upg_fit and saved_j['dropped'][0]['op']['type'] == 'unfit'
-      and 'plane_fit' not in saved_meta_ops and 'replace_fit' not in saved_meta_ops)
+check('T162 first save after open writes upgraded ops to the journal',
+      saved_j['ops'][-1] == upg_fit and saved_j['dropped'][0]['op']['type'] == 'unfit')
 
 print('PROPERTY TESTS: %d passed, 0 failed' % passed)

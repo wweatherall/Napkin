@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
-from journal_file import JOURNAL_FORMAT
+from journal_file import JOURNAL_FORMAT, validate_journal
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_PATHS = ("examples", "tests/reference", "04_Napkin_Drawings", "models")   # not tests/legacy_one_file: a fixture
@@ -331,7 +331,7 @@ def _compute_content_sha256(entries):
 
 
 def update_fcstd(path, warnings):
-    """Update Napkin/ShopSketch Meta, ops, journal, and floor entry inside a .FCStd file. Returns True if changed."""
+    """Update Napkin/ShopSketch Meta, journal, and floor entry inside a .FCStd. Returns True if changed."""
     path = Path(path)
     try:
         with zipfile.ZipFile(path, "r") as zin:
@@ -351,7 +351,7 @@ def update_fcstd(path, warnings):
 
     changed = False
     old_content_sha = None
-    for item in list(meta_map.findall("Item")):
+    for item in meta_map.findall("Item"):
         key = item.get("key")
         if key in ("ShopSketchContentSha256", "NapkinContentSha256"):
             old_content_sha = item.get("value")
@@ -366,23 +366,14 @@ def update_fcstd(path, warnings):
         else:
             new_entries[name] = data
 
-    for item in list(meta_map.findall("Item")):
+    has_journal = False
+    for item in meta_map.findall("Item"):
         key = item.get("key")
         if key in META_KEY_RENAMES:
             key = META_KEY_RENAMES[key]
             item.set("key", key)
             changed = True
-        if key == "NapkinOps" and item.get("value"):
-            try:
-                ops = json.loads(item.get("value"))
-            except ValueError:
-                continue
-            if isinstance(ops, list):
-                new_ops, ops_changed = _upgrade_op_list(ops, str(path), warnings)
-                if ops_changed:
-                    item.set("value", json.dumps(new_ops, separators=(",", ":")))
-                    changed = True
-        elif key == "NapkinJournal" and item.get("value"):
+        if key == "NapkinJournal" and item.get("value"):
             try:
                 j = json.loads(item.get("value"))
             except ValueError:
@@ -391,10 +382,20 @@ def update_fcstd(path, warnings):
             if j_changed:
                 item.set("value", json.dumps(new_j, separators=(",", ":")))
                 changed = True
+            has_journal = bool(validate_journal(new_j) and isinstance(new_j.get("ops"), list)
+                               and isinstance(new_j.get("status"), list)
+                               and len(new_j["ops"]) == len(new_j["status"]))
+
+    # Old undo-floor snapshots can have only the op list. Preserve it when there is no journal.
+    if has_journal:
+        for item in meta_map.findall("Item[@key='NapkinOps']"):
+            meta_map.remove(item)
+            changed = True
 
     if not changed:
         return False
 
+    meta_map.set("count", str(len(meta_map.findall("Item"))))
     new_doc_bytes = ET.tostring(root, encoding="utf-8", xml_declaration=True)
     if old_sha_matched:
         new_entries["Document.xml"] = new_doc_bytes
@@ -443,7 +444,7 @@ def _folded_journal(j, ok_rev, file_ok):
 
 def fold_legacy_journal(path, warnings):
     """Fold a pre-A42 `<model>.napkin.json` (and its `.floor.FCStd`) into the model (A44), then remove the side
-    files. A journal that matches the file gives what a first save gives: the next revision, NapkinOps,
+    files. A journal that matches the file gives what a first save gives: the next revision,
     NapkinJournal, NapkinFloor.FCStd inside the zip and NapkinContentSha256. One that doesn't (FreeCAD saved the
     file since) is folded without a content hash, so the model opens as changed outside Napkin, as it did before;
     an unreadable one is only removed. Returns True if anything changed."""
@@ -478,10 +479,9 @@ def fold_legacy_journal(path, warnings):
                 floor_bytes = data
         values = {"NapkinJournal": json.dumps(new_j, separators=(",", ":"))}
         if file_ok:
-            values["NapkinOps"] = json.dumps(new_j["ops"], separators=(",", ":"))
             values["NapkinRev"] = str(rev)
         for item in list(meta_map.findall("Item")):
-            if item.get("key") in values or item.get("key") == "NapkinContentSha256":
+            if item.get("key") in values or item.get("key") in ("NapkinOps", "ShopSketchOps", "NapkinContentSha256"):
                 meta_map.remove(item)
         for k, v in values.items():
             ET.SubElement(meta_map, "Item", key=k, value=v)

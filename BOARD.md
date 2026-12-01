@@ -77,7 +77,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H253 | either | **Done**: for review (codex) | T203: the model file keeps one op list | [H253](docs/handoff/H253-one-op-list.md) |  |
 | H255 | Codex | **Done**: for review (codex) | T205: undo past 20 steps rebuilds from the newest autosave | [H255](docs/handoff/H255-rebuild-from-autosave.md) |  |
 | H256 | either | **Done**: for review (codex) | T206: facts both sides need live in one file both read | [H256](docs/handoff/H256-shared-facts.md) |  |
 | H257 | Codex | **Done**: for review (codex) | T207: the sync reply carries the boards | [H257](docs/handoff/H257-boards-in-the-reply.md) |  |

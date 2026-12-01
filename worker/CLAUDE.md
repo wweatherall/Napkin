@@ -71,9 +71,10 @@ ARCHITECTURE.md the module map and protocol (update it in the same commit when y
 - After each action: `bodies.json` plus `meshes/<board>-<key>.bin` for boards whose shape changed (A29).
 - Autosave is atomic, after 0.25 s idle, one file per model (A44: `<model>.saving.FCStd` renamed atomically over
   `<model>.FCStd`; nothing is written beside the model; a leftover `.saving.FCStd` is removed on open); model.glb at
-  autosave. The journal lives in `doc.Meta["NapkinJournal"]` alongside `NapkinRev`, `NapkinUnits`,
-  `NapkinOps`, and `NapkinContentSha256` (content hash excluding `GuiDocument.xml`, `NapkinFloor.FCStd`,
-  and itself). Each save adds FreeCAD's view part (`GuiDocument.xml`, `_build_gui_document`): without it FreeCAD
+  autosave. `doc.Meta["NapkinJournal"]` holds the one op list and its results (A45). The other Meta keys are
+  `NapkinRev`, `NapkinUnits`, and `NapkinContentSha256` (content hash excluding `GuiDocument.xml`,
+  `NapkinFloor.FCStd`, and itself). A save drops any old `NapkinOps` key. Each save adds FreeCAD's view part
+  (`GuiDocument.xml`, `_build_gui_document`): without it FreeCAD
   opens the model with everything hidden. A landed save sends `{"cmd": "saved", "rev"}` (Q22).
 - Opening a file adopts its embedded journal (A44). A model with an older layout beside it (`<model>.napkin.json`
   or any `legacy_sidecars`, or `.shopsketch.json`) is refused before anything is read or removed, saying to run

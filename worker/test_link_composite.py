@@ -91,18 +91,33 @@ for line in sys.stdin:
         App.closeDocument(doc.Name)
         print("HELPER_RESP:" + json.dumps({"ok": True, "label": label}), flush=True)
     elif cmd == "session_meta":
-        from session import Session
+        from session import Session, finalize_fcstd, no_backups
         session = Session(req["model"], fresh=True)
         ops = req["ops"]
         session.sync(ops[:2])
         session.save()
+        session.close()
+        doc = App.openDocument(req["model"])
+        fresh_without_old_key = "NapkinOps" not in doc.Meta
+        # Older files can carry a stale list alongside a valid journal.
+        old_ops = [ops[0], {**ops[1], "type": "push_pull"}]
+        doc.Meta = {**doc.Meta, "NapkinOps": json.dumps(old_ops)}
+        with no_backups():
+            doc.save()
+        App.closeDocument(doc.Name)
+        finalize_fcstd(req["model"])
+
+        session = Session(req["model"])
         old_meta = dict(session.doc.Meta)
+        legacy_opens = ("NapkinOps" in old_meta and not session.external
+                        and [e["op"] for e in session.applied] == ops[:2])
         mismatch = session._file_ops(session.path, session.rev + 1) == []
         session.sync(ops)
         write = session._write
         def fail_write(g, outdir):
             meta = session.doc.Meta
-            assert meta["NapkinRev"] == "2" and json.loads(meta["NapkinOps"]) == ops
+            assert meta["NapkinRev"] == "2" and json.loads(meta["NapkinJournal"])["ops"] == ops
+            assert "NapkinOps" not in meta
             raise OSError("injected save failure")
         session._write = fail_write
         try:
@@ -114,11 +129,15 @@ for line in sys.stdin:
         session._write = write
         session.save()
         session.rev_ops.clear()
-        retried = [e["op"] for e in session._file_ops(session.path, 2)] == ops
+        retried = session.rev == 2 and [e["op"] for e in session._file_ops(session.path, 2)] == ops
+        session.close()
+        session = Session(req["model"])
+        saved_without_old_key = ("NapkinOps" not in session.doc.Meta
+                                 and not session.external and [e["op"] for e in session.applied] == ops)
         session.close()
         print("HELPER_RESP:" + json.dumps({
-            "ok": True, "mismatch": mismatch,
-            "rollback": restored and session.rev == 2 and retried,
+            "ok": True, "mismatch": mismatch, "rollback": restored and retried,
+            "one_op_list": fresh_without_old_key and legacy_opens and saved_without_old_key,
         }), flush=True)
 ''')
 
@@ -816,7 +835,7 @@ try:
           (r_export, k_flr, len(km_ops), b1_t, b2_t))
     w = cycle_win(w, worker.port)
 
-    # H094: 52 more saves + live reload, and fallback cases 1-4
+    # H094: 52 more saves, live reload, and journal fallbacks
     def saved_reload_fixture(model):
         w.ask({"cmd": "open", "model": model, "fresh": True}, "open")
         kept = board_ops(300) + second(200) + [
@@ -840,6 +859,7 @@ try:
     rev1_cold = m_cold + ".rev1.FCStd"
     shutil.copy2(m_live, m_cold)
     shutil.copy2(rev1_live, rev1_cold)
+    status_live = journal(rev1_live)["status"]
     freecad_save(rev1_live)
     os.replace(rev1_live, m_live)
     wait_outside(w, m_live)
@@ -856,15 +876,13 @@ try:
     check("XML quotes, ampersand, angle bracket and degree sign survive with the same canonical op keys",
           r_live and r_live["ops"] == kept_live and unchanged and unchanged["ok"]
           and unchanged["result"]["how"] == "nothing", (r_live, unchanged))
-    check("Meta entries publish the kept ops as ok in the reload journal",
-          j_live["ops"] == kept_live and j_live["status"] == [{"status": "ok"}] * len(kept_live), j_live.get("status"))
+    check("the reload journal saves the kept ops and their results",
+          j_live["ops"] == kept_live and j_live["status"] == status_live, j_live.get("status"))
     w = cycle_win(w, worker.port)
 
     for case, (name, metadata, keep) in enumerate((
-        ("invalid NapkinOps JSON falls back to the live revision", {"NapkinOps": "["}, True),
-        ("a NapkinOps object falls back to the live revision", {"NapkinOps": "{}"}, True),
-        ("a NapkinOps list with a non-op falls back to the live revision", {"NapkinOps": "[{}]"}, True),
-        ("NapkinOps with no NapkinRev falls back to no ops", {"NapkinRev": None}, False),
+        ("an unreadable journal falls back to the live revision", {"NapkinJournal": "["}, True),
+        ("a journal with no file revision falls back to no ops", {"NapkinRev": None}, False),
     ), 1):
         mf_c = fresh_model(f"meta_fallback_{case}")
         w.ask({"cmd": "open", "model": mf_c, "fresh": True}, "open")
@@ -882,7 +900,7 @@ try:
         check(name, rc and rc["ok"] and rc["ops"] == (kept_c if keep else []), rc)
         w = cycle_win(w, worker.port)
 
-    # Prep fixtures for after worker.kill(): crash_mid_reload, meta_cold, meta_fallback_0, and held-deleted
+    # Prep fixtures for after worker.kill(): crash_mid_reload, meta_cold, and held-deleted
     m_cr = fresh_model("crash_mid_reload")
     w.ask({"cmd": "open", "model": m_cr, "fresh": True}, "open")
     sync(w, m_cr, board_ops(300))
@@ -899,20 +917,6 @@ try:
     # m_cold was copied from m_live after 52 saves; now apply FreeCAD's rev 1 save to it.
     freecad_save(rev1_cold)
     os.replace(rev1_cold, m_cold)
-
-    mf_0 = fresh_model("meta_fallback_0")
-    w.ask({"cmd": "open", "model": mf_0, "fresh": True}, "open")
-    kept_0 = board_ops(300)
-    sync(w, mf_0, kept_0)
-    w.ask({"cmd": "flush", "model": mf_0}, "flush")
-    rev1_0 = mf_0 + ".rev1.FCStd"
-    shutil.copy2(mf_0, rev1_0)
-    sync(w, mf_0, kept_0 + second(200))
-    w.ask({"cmd": "flush", "model": mf_0}, "flush")
-    freecad_save(rev1_0, NapkinOps=None)
-    os.replace(rev1_0, mf_0)
-    wait_outside(w, mf_0)
-    w = cycle_win(w, worker.port)
 
     # 8. Held model deleted + window dropped: worker keeps running and answers next window
     mo8 = fresh_model("deleted")
@@ -941,7 +945,7 @@ try:
     check("helper Worker.kill ends the link (wait returns None) and restart gives a worker answering hello",
           gone is None and h_re and h_re.get("ok") and h_re.get("app") == "napkin", (gone, h_re))
 
-    # --- WORKER 3 (after kill): crash_mid_reload, meta_cold, meta_fallback_0, then idle_exit ---
+    # --- WORKER 3 (after kill): crash_mid_reload, meta_cold, then idle_exit ---
     out_cr = m_cr + "-out"
     os.makedirs(out_cr, exist_ok=True)
     r_cr = w.ask({"cmd": "reload", "model": m_cr, "outdir": out_cr}, "reload")
@@ -960,8 +964,6 @@ try:
           and thickness(out_cold, "b1") == 30.0 and thickness(out_cold, "b2") == 18.0, r_cold)
     w = cycle_win(w, worker.port)
 
-    rc0 = w.ask({"cmd": "reload", "model": mf_0, "outdir": mf_0 + "-out"}, "reload")
-    check("missing NapkinOps falls back to NapkinJournal", rc0 and rc0["ok"] and rc0["ops"] == kept_0, rc0)
     w.ask({"cmd": "bye"}, "bye")
     w.drop()
 
@@ -976,8 +978,9 @@ try:
     # Session-boundary Meta checks (via persistent FreeCAD helper)
     sm = _fc_call({"cmd": "session_meta", "model": fresh_model("meta_failed_save"),
                    "ops": board_ops(300) + second(200)})
-    check("NapkinOps with a different revision falls back to no ops", sm["mismatch"], sm)
-    check("a failed save restores both Meta keys and a retry saves them together", sm["rollback"], sm)
+    check("a journal whose revision isn't the file's falls back to no ops", sm["mismatch"], sm)
+    check("a failed save restores Meta and a retry saves the new revision and journal", sm["rollback"], sm)
+    check("a save writes no NapkinOps, and a file that had one opens with the same ops", sm["one_op_list"], sm)
 
     # H172: SERVE_STATUS_FILE=1 writes status.json; H249: the one-off replay doesn't (launch replay.py in parallel with w_st)
     status_fields = {"oplog", "total_ms", "export_ms", "how", "ops", "rev", "model", "drawing_owners"}

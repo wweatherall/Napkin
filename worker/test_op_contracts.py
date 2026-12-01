@@ -560,18 +560,14 @@ try:
                     {"id": "nb_o", "type": "new_board", "target": {"rect": "r_o"}, "distance": 18, "body": "b_o"}])
         s_old.save()
         s_old.close()
-        # Inject an old push_pull+body into NapkinOps & NapkinJournal
+        # Inject an old push_pull+body into NapkinJournal
         import zipfile, xml.etree.ElementTree as ET
         with zipfile.ZipFile(old_p, "r") as zin:
             entries = {n: zin.read(n) for n in zin.namelist()}
         root = ET.fromstring(entries["Document.xml"])
         mmap = root.find("./Properties/Property[@name='Meta']/Map")
         for item in mmap.findall("Item"):
-            if item.get("key") == "NapkinOps":
-                ops_l = json.loads(item.get("value"))
-                ops_l[1]["type"] = "push_pull"
-                item.set("value", json.dumps(ops_l))
-            elif item.get("key") == "NapkinJournal":
+            if item.get("key") == "NapkinJournal":
                 j_d = json.loads(item.get("value"))
                 j_d["ops"][1]["type"] = "push_pull"
                 item.set("value", json.dumps(j_d))
