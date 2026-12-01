@@ -1,6 +1,6 @@
 ### H255 — T205: undo past 20 steps rebuilds from the newest autosave
 
-Author: Claude (integrator) | Date: 2026-11-30 | Status: open | For: codex
+Author: Claude (integrator) | Date: 2026-11-30 | Status: answered | For: codex
 
 References: T205; the snapshot probe, docs/proposals/snapshot-probe.md (read "Recommendation"); T10, A28 (the
 21st undo rebuilds; the viewport shows the remembered state meanwhile); G01. William, 2026-11-30: "Sure".
@@ -39,5 +39,21 @@ Checks (named):
 
 Result line: the before and after time, the memory, the checks.
 
+Response — Codex, 2026-11-30
+
+Branch `codex/h255-rebuild-from-autosave`, implementation `6d3ad77`, stacked on H253. Three revisions let a rebuild skip two ineligible copies if an older one still matches. A 16 MiB per-model archive budget evicts the oldest copies first and skips any single file larger than the budget. The worker reads the saved bytes through the renamed file's descriptor, which also supplies the saved file's hash and signature.
+
+On the probe's 200-board model, the median 25-step undo across three runs fell from 6,266.4 ms to 388.0 ms. The cached rebuild restored operation 598 of 600, replayed two ops, and matched a fresh FreeCAD build. The three copies held 3,439,359 bytes at the median. FreeCAD's native undo still handled the replayed step in the scenario.
+
+A successful outside reload clears the old cache as it installs the replacement document. Keep Napkin's, releasing the model during a switch or disconnect, and closing a session also clear it. New and reopened sessions start with an empty cache. A journal rebuild stays within the same history, so matching copies can also serve subsequent undos.
+
+From FreeCAD: Used `App.openDocument` with the exact bytes from the existing `saveCopy` and atomic save. The H254 probe verified that re-opening the saved file preserves expressions, links, placement and visibility.
+
+Changed from the brief: `worker/serve.py` needed the cache-invalidation calls at keep_mine and model release, including retry saves for released models, because it owns those lifecycle entry points.
+
 Architecture: `worker/session.py` owns a bounded, in-memory cache of the latest autosave bytes and their applied ops. A deep rebuild opens the most recently saved matching prefix, then replays the suffix. The autosave and the persisted FreeCAD undo floor share the same copy-loading path.
 Architecture: `worker/serve.py` clears Session's autosaves when the window gives up the model or keeps Napkin's version over an outside edit. Session discards the cache on successful outside reload or close.
+
+For the integrator: H255 is stacked on H253. Apply the architecture notes to the Session and worker service entries in ARCHITECTURE.md.
+
+Result: 6d3ad77; full merge gate passed with 1,193 deep scenario and 525 quick viewport checks, including newest eligible autosave, outside reload, empty rebuild, and native undo of a replayed step; 25-step undo on 200 boards took 6,266.4 ms before and 388.0 ms after, with 3,439,359 bytes retained across three copies under a 16 MiB per-model archive cap.
