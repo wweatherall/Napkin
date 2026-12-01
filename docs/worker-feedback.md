@@ -246,3 +246,7 @@
 ### 2026-11-30 23:52 — H269 (claude, 74796540-d957-415a-9c2b-a615b442fb52, first submit)
 - **How was working on this job in our code base?** Easy: the brief named the exact functions and the P88 precedent for committing on main. The one design gap was how the first, hand-written digest is known at merge; reading the keys from the brief itself covers both kinds.
 - **Any improvements you can think of?** When a job changes code the long-running hopper holds in memory, the brief or the merge could say to restart the hopper. Also, deleting a scratch folder the shell is still inside loses the next command.
+
+### 2026-12-01 00:35 — H268 (gemini, bc25b22f-7afd-48e6-8bd4-c0aa44df19ef, first submit)
+- **How was working on this job in our code base?** Yes, the brief was clear and the replay result was honest and instructive: without :function specs in touches_predicted, code recall stays 0.721 while test misses drop 44->35.
+- **Any improvements you can think of?** Recording :function specs in touches_predicted (or storing them in jobs.jsonl) would let future replays measure dependency_map caller recall too.
