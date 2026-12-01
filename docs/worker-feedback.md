@@ -223,3 +223,6 @@
 ### 2026-11-30 20:10 — H261 (claude, 95e7a307-6ee5-4aa3-9812-53dc2241ce36, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** Codex's model script and timing points were a good start and the integrator's note on what existed was accurate; the missing driver was most of the work. The brief's --heavytest suggestion can't run on a 200-board model.
 - **Any improvements you can think of?** A shared frame-timing hook in test mode (longest frame per stage) would save the next performance probe from patching a copy of viewport/.
+### 2026-11-30 20:24 — H262 (claude, 2414be48-2afa-4676-a814-a511f159ee73, first submit)
+- **How was working on this job in our code base?** Clear brief with a sharp question (22 vs 480 ms) and pointers to an existing fixture; that made it a 1-hour probe. Timing through the real serve loop with wrappers, plus a board-list hash to prove the fixes change nothing, worked well.
+- **Any improvements you can think of?** I made my scratch folder inside H261's worktree by running cd in the wrong directory; GET_A_JOB could print 'cd <worktree>' as the first line so the shell starts there. The load average stayed 5-6 from other open sessions; a 'quiet machine' check in job.py run for timing jobs would help.
