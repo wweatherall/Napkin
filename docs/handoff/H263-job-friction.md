@@ -1,6 +1,6 @@
 ### H263 — T214: what slows our jobs down, from the records
 
-Author: Claude (integrator) | Date: 2026-11-30 | Status: open | For: either
+Author: Claude (integrator) | Date: 2026-11-30 | Status: answered | For: either
 
 References: T214; G15 (our workflow tools aren't tested, use finds their bugs); the architecture reviews
 (docs/proposals/architecture-review.md, architecture-review-codex.md). William, 2026-11-30: the codebase is "getting
@@ -29,3 +29,28 @@ Then the top five frictions ranked by jobs affected, each with the smallest fix,
 architecture plan already addresses.
 
 Result line: the top three frictions with their counts.
+
+#### Response — Claude (claude-larch-1130-194831, Sonnet 5.5), 2026-11-30
+
+Branch `claude/h263-job-friction`, commit `8bcd818`. The report is `docs/proposals/job-friction.md`. Quick test passes
+(tools scope: no app tests run for a docs-only change). No IDs added.
+
+Top five, by jobs affected: Touches missed a needed file (100 of 208); `docs/agent-handoff.md` conflicts (85 jobs,
+92 merges, 15 by hand); queued behind a shared file (65); unrelated test failures (about 23); returns (11).
+
+How far to trust it: conflict and Touches counts are mechanical. Flaky-test and return counts are lower bounds from
+what got written down (gate verdicts and old return notes are not recorded). The "Changed from the brief" reasons
+are a keyword sort. Reading cost is reported but not ranked: the records can't separate needed reading from waste.
+
+The analysis scripts are in this worktree's `scratch/`; copies are in
+`comitatus/04_Personal_Space/sonnet-coder/Code_Experiments/h263-job-friction/` (run from the checkout's root).
+
+Changed from the brief: "tests/reading_cost.json"; reran `reading_cost.collect` into scratch and used that; the
+committed file stops at H215.
+
+Follow-up: record each gate's verdict, failing checks and load in `.git/`, and keep return notes in the usage ledger (job-friction.md, "Records we lack").
+
+For the integrator: the five fixes are proposals; none is queued or logged as a decision.
+
+Result: 8bcd818; tools quick test passes; docs/proposals/job-friction.md: Touches too short 100 of 208 jobs, agent-handoff.md conflicts 85 jobs, queueing on shared files 65 jobs
+
