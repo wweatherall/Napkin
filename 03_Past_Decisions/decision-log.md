@@ -453,6 +453,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T215 | A board no longer vanishes after an undo or a rejected Move before FreeCAD answers: one... | Open |
 | T216 | Sync on a big model ~8x faster: stock frames cached with the board entry, the array ind... | Open |
 | T217 | No stall on the first action or after a reload: warm the draft and wave shaders at star... | Open |
+| T218 | Workflow friction (H263): agent-handoff.md's generated lists stop being committed; the ... | Open |
 
 ## Tunables
 
