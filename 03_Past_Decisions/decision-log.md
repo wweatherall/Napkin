@@ -440,7 +440,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T202 | main.gd: the 22 test-mode flags become one suite name, set in one argument loop; tests.... | Open |
 | T203 | The model file keeps one op list: Napkin stops writing NapkinOps and reads the journal ... | Open |
 | T204 | Probe: what would a snapshot per op (or a keyframe every N ops) cost, measured in FreeC... | Open |
-| T205 | Undo past 20 steps rebuilds from the newest autosave, not from empty (5.4 s -> ~0.5 s o... | On the board (H255) |
+| T205 | Undo past 20 steps rebuilds from the newest autosave, not from empty (5.4 s -> ~0.5 s o... | Open |
 | T206 | Facts both sides need live in one shared file both read: unit formats and roundings, un... | On the board (H256) |
 | T207 | The sync reply carries the boards (bodies.json's contents); mesh files stay files; one ... | On the board (H257) |
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |

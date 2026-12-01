@@ -67,7 +67,11 @@ ARCHITECTURE.md the module map and protocol (update it in the same commit when y
 
 ## Sync, undo, saving
 - `sync(ops)`: keep the common prefix, take back the rest with FreeCAD undo, apply new ops (A23). FreeCAD's
-  command-line program keeps only 20 undo steps; further back, Session rebuilds from the journal (T10).
+  command-line program keeps only 20 undo steps; further back, Session rebuilds (T10). It opens the newest
+  in-memory autosave whose ops are a prefix of the target at or above the undo floor, then replays the suffix
+  (T205). Session keeps up to three copies and 16 MiB of saved bytes per model, read from the atomic save.
+  Outside reload, keeping Napkin's version, switching away from a model, and replacing or closing its session
+  discard the copies.
 - After each action: `bodies.json` plus `meshes/<board>-<key>.bin` for boards whose shape changed (A29).
 - Autosave is atomic, after 0.25 s idle, one file per model (A44: `<model>.saving.FCStd` renamed atomically over
   `<model>.FCStd`; nothing is written beside the model; a leftover `.saving.FCStd` is removed on open); model.glb at
@@ -81,8 +85,8 @@ ARCHITECTURE.md the module map and protocol (update it in the same commit when y
   `tools/UPDATE_OLD_FILES.py`, which folds it in as a first save would (`fold_legacy_journal`). The
   worker watches the open model's file; FreeCAD's save is reloaded with the wave, or kept beside ours (A36, T64); the
   journal keeps the undo floor and dropped actions. Setting the floor from FreeCAD's change also captures the floor
-  snapshot in memory and embeds it as `NapkinFloor.FCStd` inside the `.FCStd` zip on save (A38): a rebuild past
-  20 undo steps starts from it, not from empty.
+  snapshot in memory and embeds it as `NapkinFloor.FCStd` inside the `.FCStd` zip on save (A38). When no autosave
+  fits, a rebuild starts from the floor copy if there is an undo floor, or from an empty document otherwise.
 
 ## FreeCAD rules (learned the hard way)
 - New FreeCAD properties go on objects when they are created: adding them inside an undo transaction isn't

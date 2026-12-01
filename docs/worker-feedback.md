@@ -197,3 +197,7 @@
 ### 2026-11-30 17:54 — H253 (codex, 01a22ed9-c428-7dc0-a96f-14ae94b19a8f, first submit)
 - **How was working on this job in our code base?** The reading path and fixture exception made the scope clear. The tracked floor snapshot does have a standalone legacy list.
 - **Any improvements you can think of?** The paired save of one live FreeCAD document isolates the format change from variation between independent saves.
+
+### 2026-11-30 18:04 — H255 (codex, 01a22ee1-a9e5-76c1-9e7d-36dbc7be7ab7, first submit)
+- **How was working on this job in our code base?** The snapshot probe gave me a reproducible model and a clear way to check source selection. Reading the release path in serve.py showed why Session alone could not clear old copies when a window switched models.
+- **Any improvements you can think of?** A shared benchmark runner could record the selected revision, replay length, retained bytes and repeat timings for future undo changes.
