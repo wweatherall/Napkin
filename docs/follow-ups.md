@@ -69,3 +69,5 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H260 (2026-11-30): fix the hidden board (report, steps 2 and 3, with the three checks about it); it is a user-visible bug and needs a Work list item.
 - H260 (2026-11-30): batch `drop_now` removals into one `remove_ops` (report, step 1).
 - H260 (2026-11-30): whether a dependent with a wave should turn red when its root has none (William's feel choice).
+- H261 (2026-11-30): warm the wave shaders and a board material in `_warm_up_previews` (first Push/Pull draft 200 -> 13 ms; launch's first frame 365 -> 646 ms).
+- H261 (2026-11-30): name mesh files by content, not `Shape.hashCode()` (worker/export.py:shape_key): a reload or rebuild renames all 200 and the window rebuilds them (about 35 of 89 ms, estimate).

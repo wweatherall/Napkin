@@ -220,3 +220,6 @@
 ### 2026-11-30 19:48 — H260 (claude, 157233f0-d455-4315-a581-951abed73e5c, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** A clear exploratory brief; Codex's unrun probe was a real head start. The notes said it ran nothing, but its scratch/ held 13 KB of probe worth naming there.
 - **Any improvements you can think of?** When a job is returned for lack of usage, list what is in its worktree's scratch/ in the notes. The report's headline bug (a Move undone before the answer hides its board) wants its own Work list item soon.
+### 2026-11-30 20:10 — H261 (claude, 95e7a307-6ee5-4aa3-9812-53dc2241ce36, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** Codex's model script and timing points were a good start and the integrator's note on what existed was accurate; the missing driver was most of the work. The brief's --heavytest suggestion can't run on a 200-board model.
+- **Any improvements you can think of?** A shared frame-timing hook in test mode (longest frame per stage) would save the next performance probe from patching a copy of viewport/.

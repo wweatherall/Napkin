@@ -25,7 +25,6 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
-- [H261 — T212: does the window stutter while it takes in a large answer?](handoff/H261-big-answer-frame-time.md) — status: open; for: codex
 - [H262 — T213: where a sync's time goes on a big model](handoff/H262-sync-time-breakdown.md) — status: open; for: codex
 - [H263 — T214: what slows our jobs down, from the records](handoff/H263-job-friction.md) — status: open; for: either
 
@@ -35,6 +34,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 Full entries in [handoff-archive.md](handoff-archive.md).
 
+- H261 — T212: does the window stutter while it takes in a large answer?. Resolved: merged into main by the integrator, 2026-11-30.
 - H260 — T211: can the window apply FreeCAD's answer halfway?. Resolved: merged into main by the integrator, 2026-11-30.
 - H259 — T210: Codex argues with the architecture review. Resolved: merged into main by the integrator, 2026-11-30.
 - H258 — T209: an architecture review by a second family. Resolved: merged into main by the integrator, 2026-11-30.
@@ -44,9 +44,8 @@ Full entries in [handoff-archive.md](handoff-archive.md).
 - H253 — T203: the model file keeps one op list. Resolved: merged into main by the integrator, 2026-11-30.
 - H252 — T202: main.gd's 22 test-mode flags become one suite name. Resolved: merged into main by the integrator, 2026-11-30.
 - H254 — T204: probe the cost of a snapshot per op, measured in FreeCAD 1.1.4. Resolved: merged into main by the integrator, 2026-11-30.
-- H251 — T201: old-layout models go through the updater, not through open. Resolved: merged into main by the integrator, 2026-11-30.
 
-Older: docs/handoff-archive.md (258 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
+Older: docs/handoff-archive.md (259 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
 
 ## Entry template
 
