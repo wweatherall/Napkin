@@ -216,3 +216,7 @@
 ### 2026-11-30 18:53 — H259 (codex, 01a22f14-47ff-7fe0-8638-9ae7460d9ddb, first submit)
 - **How was working on this job in our code base?** Following sync and reload after H257 made the main disagreement clear. The current cache already stores each board list along with its display data.
 - **Any improvements you can think of?** Pin reply ordering and cached undo versus external reload with focused checks before splitting the subscribers. Measure frame time while a large reply is applied.
+
+### 2026-11-30 20:24 — H262 (claude, 2414be48-2afa-4676-a814-a511f159ee73, first submit)
+- **How was working on this job in our code base?** Clear brief with a sharp question (22 vs 480 ms) and pointers to an existing fixture; that made it a 1-hour probe. Timing through the real serve loop with wrappers, plus a board-list hash to prove the fixes change nothing, worked well.
+- **Any improvements you can think of?** I made my scratch folder inside H261's worktree by running cd in the wrong directory; GET_A_JOB could print 'cd <worktree>' as the first line so the shell starts there. The load average stayed 5-6 from other open sessions; a 'quiet machine' check in job.py run for timing jobs would help.
