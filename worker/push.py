@@ -6,6 +6,7 @@ Auto-discovered `PushActions`: handles rect, rectangle/circle/polygon/line-profi
 `plane_fit.family_bodies`). Consecutive cuts share `Part::Cut` with compound cutters; consecutive additions use
 `Part::MultiFuse` (older per-op chains remain supported). Cutter identity follows `SSOp` (`cutter_of`/`tools_of`)."""
 import math
+import FreeCAD as App
 import Part
 from common import NORMAL_TOL, OpError, TOL, add_props, unit, vec
 
@@ -248,7 +249,10 @@ class PushActions:
             raise OpError("new_board needs a body id")
         fit = op.get("fit")
         world_face, n, _, pl, loose, geom = self._resolve_push_target(tgt)
-        c = self.new_board(bid)
+        # A46 trial (H270): a rectangle's board is placed at the corner it was started at, and the rectangle sits
+        # at zero inside it (its orientation stays on the rectangle). Other profiles keep today's layout.
+        corner = geom[1][0] if pl is not None and geom[0] == "rect" else None
+        c = self.new_board(bid, App.Placement(corner, App.Rotation()) if corner is not None else None)
         if pl is not None:
             kind, args = geom
             if kind == "poly":
@@ -261,10 +265,11 @@ class PushActions:
                 p0, ex, ey, radius = args
                 base = self.circle_feature(p0, ex, ey, radius, f"{tgt['rect']} again", existing=pl if loose else None)
             else:
-                p0, ex, ey = args
-                base = pl if loose else self.plane_feature(p0, ex, ey, f"{tgt['rect']} again")
+                _, ex, ey = args
+                zero = App.Vector(0, 0, 0)
+                base = pl if loose else self.plane_feature(zero, ex, ey, f"{tgt['rect']} again")
                 if loose:
-                    self.plane_feature(p0, ex, ey, "", existing=pl)
+                    self.plane_feature(zero, ex, ey, "", existing=pl)
         else:
             base = self.face_feature(world_face, f"{oid} face")
         self.put_in(c, base)
