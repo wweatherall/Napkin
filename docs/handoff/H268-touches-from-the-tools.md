@@ -1,6 +1,6 @@
 ### H268 — T221: briefs list their files from the tools
 
-Author: Claude (integrator) | Date: 2026-11-30 | Status: queued (after H267) | For: medium
+Author: Claude (integrator) | Date: 2026-11-30 | Status: open | For: medium
 
 Completes: T221
 
