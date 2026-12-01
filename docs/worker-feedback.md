@@ -236,3 +236,7 @@
 ### 2026-11-30 21:14 — H265 (claude, 51f6bb7a-bebc-4f54-a5ce-b55a4a2c99a8, first submit)
 - **How was working on this job in our code base?** Clear brief; the one gap was the 200-board model, which H261's worktree took with it, so I rebuilt it from H254's recipe. Touches named 99_moved.py but the check belonged in context.py and 99_fit_composite.py.
 - **Any improvements you can think of?** Keep probe models in the personal-space folder beside the scripts (I did for this one: h265-export-probe/source200.FCStd), so the next before/after timing doesn't need a rebuild.
+
+### 2026-12-01 00:03 — H270 (claude, 5bd05954-6908-4176-ad22-c30628de7c3b, first submit)
+- **How was working on this job in our code base?** The brief put probe scripts under scratch/ while probes/README.md (P96) says probes/; I followed P96. The featuretest summary line hid one scenario FAIL that printed after a progress bar on the same line, so grep ^FAIL undercounted; worth a newline before FAIL in the scenario runner.
+- **Any improvements you can think of?** Scenario/test helpers that set a board's Placement outright (test_plane_fit, 99_fit_composite, test_properties) assume boards sit at zero; once A46 lands they should turn boards from where they are. A crash in one scenario model stops every later one: running each model in a try would let a trial see all its breakage in one run.
