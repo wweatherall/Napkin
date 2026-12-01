@@ -73,6 +73,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 |---|---|---|---|---|---|
 | H266 | either | **Ready** | T217: no stall on the first action, or after a reload | [H266](docs/handoff/H266-no-first-stall.md) |  |
 | H267 | either | **Ready** | T218: less merge friction | [H267](docs/handoff/H267-less-merge-friction.md) |  |
+| H271 | either | Queued | T173: by day the GUI tests are one short burst; the full suites and mutation run at night | [H271](docs/handoff/H271-day-burst-night-batch.md) | H267 |
 
 <!-- end of job table -->
 
