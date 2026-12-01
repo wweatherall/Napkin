@@ -77,7 +77,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H258 | Codex | **Done**: for review (claude) | T209: an architecture review by a second family | [H258](docs/handoff/H258-architecture-review.md) |  |
 
 <!-- end of job table -->
 

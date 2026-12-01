@@ -25,7 +25,6 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
-- [H258 — T209: an architecture review by a second family](handoff/H258-architecture-review.md) — status: open; for: codex
 
 <!-- end of open list -->
 
@@ -33,6 +32,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 Full entries in [handoff-archive.md](handoff-archive.md).
 
+- H258 — T209: an architecture review by a second family. Resolved: merged into main by the integrator, 2026-11-30.
 - H257 — T207: the sync reply carries the boards. Resolved: merged into main by the integrator, 2026-11-30.
 - H256 — T206: facts both sides need live in one file both read. Resolved: merged into main by the integrator, 2026-11-30.
 - H255 — T205: undo past 20 steps rebuilds from the newest autosave. Resolved: merged into main by the integrator, 2026-11-30.
@@ -42,9 +42,8 @@ Full entries in [handoff-archive.md](handoff-archive.md).
 - H251 — T201: old-layout models go through the updater, not through open. Resolved: merged into main by the integrator, 2026-11-30.
 - H250 — T200: serve.py's ownership rules get named checks. Resolved: merged into main by the integrator, 2026-11-30.
 - H249 — T199: File > Drawing works again, end to end. Resolved: merged into main by the integrator, 2026-11-30.
-- H248 — T198: a what-would-we-build-today review of the six most-changed app files. Resolved: merged into main by the integrator, 2026-11-30.
 
-Older: docs/handoff-archive.md (255 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
+Older: docs/handoff-archive.md (256 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
 
 ## Entry template
 

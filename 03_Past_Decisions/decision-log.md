@@ -444,7 +444,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T206 | Facts both sides need live in one shared file both read: unit formats and roundings, un... | Open |
 | T207 | The sync reply carries the boards (bodies.json's contents); mesh files stay files; one ... | Open |
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
-| T209 | Architecture review by a second family: how we'd build Napkin today from its principles... | On the board (H258) |
+| T209 | Architecture review by a second family: how we'd build Napkin today from its principles... | Open |
 
 ## Tunables
 

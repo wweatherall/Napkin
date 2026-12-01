@@ -209,3 +209,6 @@
 ### 2026-11-30 18:24 — H257 (codex, 01a22ef4-015f-77b1-84a4-04c8c045466e, first submit)
 - **How was working on this job in our code base?** The reading path made the normal confirmation easy to trace. The file-reader inventory surfaced two important paths early: outside-save recovery and drawing export.
 - **Any improvements you can think of?** For future moves off a shared file, name each production reader and preserve a compact before-and-after probe beside the worktree logs.
+### 2026-11-30 18:29 — H258 (claude, be4003fb-6a9d-4051-a102-4fd1ad6462b8, first submit)
+- **How was working on this job in our code base?** Clear brief with a good reading path, and listing what was already decided saved real time. One mismatch: it asked for a second family but the board routed it to Claude; the report says so up front.
+- **Any improvements you can think of?** If a job's value depends on which family does it, make its For: line binding rather than a preference, so the hopper can't give it to the wrong family.
