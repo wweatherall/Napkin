@@ -62,3 +62,13 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H270 (2026-12-01): William's four questions at the end of the report (go ahead; a tilted board's whole pose on the board; a mirror's place is its plane; old files rebuilt from the journal, converted in place only with a floor copy or kept FreeCAD edits).
 - H270 (2026-12-01): a row whose first board is deleted or made unique needs a design before arrays can hold only the gap (5 failing checks; the report lists the choice).
 - H270 (2026-12-01): the scenario was run as the feature suite runs it, not with --deep; the deep run waits for the real build.
+- H272 (2026-12-01): mutate.py: remap stale targets by line diff, resume `--score` (skip IDs already scored), add `--function NAME` and survivor-only scoring (H244–H251).
+- H272 (2026-12-01): run a fresh full mutation pass before queueing more composite-test jobs (H246, H250).
+- H272 (2026-12-01): job worktrees should get `core.hooksPath=.githooks` so a plain `git commit` runs the hooks (H252).
+- H272 (2026-12-01): `job.py return` should carry unanswered scope/William questions into the return notes, and return notes should reach `docs/metrics/jobs.jsonl` (H240, H263).
+- H272 (2026-12-01): `job.py run`: warn on high load for timing jobs; say in BOARD.md that its 10-minute watchdog is too short for a full `mutate.py --score` (H243, H262).
+- H272 (2026-12-01): viewport tests: one shared FakeClient (deep-copying sent payloads) instead of five; a shared frame-timing hook in test mode (H261, H264).
+- H272 (2026-12-01): a tools check for `.napkin.json` outside `worker/update_old_files.py`; a `.gitignore` in `tools/test_job.py` temp repos (H225, H248).
+- H272 (2026-12-01): `brief_touches.py --contract` pin; `tests/reading_cost.json` is stale past H215 (H239, H263).
+- H272 (2026-12-01): gate.sh: also write a one-line verdict+commit file into `$OUT` (H242); the feature runner forwards only FAIL lines (H226).
+- H272 (2026-12-01): brief-writing reminders from 19 entries (rollback in derived-draft briefs, saved value plus viewport delivery in reopen briefs, fixture traps, reply order...): see the H272 response in docs/handoff-archive.md when writing briefs in those areas.
