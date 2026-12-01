@@ -18,7 +18,7 @@ the check (~line 2542); how the hopper picks a Ready job (`hopper`, `next_job`) 
 (`docs/handoff/<ID>-<slug>.md`, `Status: open`); `tools/number_ids.py` (an H-new-N gets its number on main);
 `tools/startup.py` `unread_worker_feedback` and its brief line.
 
-Touches: tools/job.py, tools/startup.py, docs/handoff/ (the generated digest entries). docs/integrator.md is the
+Touches: tools/job.py, tools/startup.py, docs/handoff/ (the generated digest entries). The integrator's guide is the
 integrator's to update after the merge (H267 and H268 hold it): say in a `For the integrator:` line what it should say.
 
 Request:
