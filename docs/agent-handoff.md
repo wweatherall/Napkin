@@ -23,7 +23,6 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
-- [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
 - [H266 — T217: no stall on the first action, or after a reload](handoff/H266-no-first-stall.md) — status: open; for: either
 - [H267 — T218: less merge friction](handoff/H267-less-merge-friction.md) — status: open; for: either
 - [H268 — T221: briefs list their files from the tools](handoff/H268-touches-from-the-tools.md) — status: queued (after H267); for: medium
@@ -34,6 +33,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 Full entries in [handoff-archive.md](handoff-archive.md).
 
+- H067 — Agent roles: direction from William and request for a transition plan. Resolved: see the archive
 - H265 — T216: sync on a big model about 8x faster. Resolved: merged into main by the integrator, 2026-11-30.
 - H264 — T215: a board no longer vanishes after an undo or a rejected Move. Resolved: merged into main by the integrator, 2026-11-30.
 - H263 — T214: what slows our jobs down, from the records. Resolved: merged into main by the integrator, 2026-11-30.
@@ -43,9 +43,8 @@ Full entries in [handoff-archive.md](handoff-archive.md).
 - H259 — T210: Codex argues with the architecture review. Resolved: merged into main by the integrator, 2026-11-30.
 - H258 — T209: an architecture review by a second family. Resolved: merged into main by the integrator, 2026-11-30.
 - H257 — T207: the sync reply carries the boards. Resolved: merged into main by the integrator, 2026-11-30.
-- H256 — T206: facts both sides need live in one file both read. Resolved: merged into main by the integrator, 2026-11-30.
 
-Older: docs/handoff-archive.md (263 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
+Older: docs/handoff-archive.md (264 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
 
 ## Entry template
 

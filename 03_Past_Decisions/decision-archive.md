@@ -41,17 +41,27 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | I72 | A click that starts a Polygon gesture clears side-count digits typed before it and not ... | Superseded |
 | P05 | Interaction principles: immediate and predictable. | Superseded |
 | P08 | Small fixes (nothing you'd notice, no protocol / format / boundary / saving change, ~30... | Superseded |
+| P09 | The decision log is docs/decision-log.md in the repo, edited directly by whichever agen... | Superseded |
+| P10 | Give documentation distinct owners and link rather than repeat: architecture owns bound... | Superseded |
 | P11 | Agents work in parallel by files, not topics: each job lists the files it expects to to... | Superseded |
 | P12 | One Claude session is the integrator: it keeps the Work list, hands out jobs to other C... | Superseded |
 | P13 | One Claude session is the integrator: it keeps the Work list, hands out jobs to other C... | Superseded |
 | P27 | A worker session does at most 3 jobs in a row: after job.py done it takes the next Read... | Superseded |
 | P28 | ARCHITECTURE.md and docs/protocol.md are the integrator's: a worker doesn't edit them; ... | Superseded |
+| P29 | Target agent system separates worker, integrator, architect, dispatcher/time manager, i... | Superseded |
 | P30 | The target architect reasons about abstractions and owns the architecture map without r... | Superseded |
 | P31 | Workers must supply an abstract structural report explaining how their new code integra... | Superseded |
 | P32 | The integrator verifies worker structural reports against implementation as part of its... | Superseded |
+| P33 | The target dispatcher/time manager manages agent starting, pausing and waking, and dete... | Superseded |
+| P34 | The ideator is William’s partner for exploring ideas; the decision partner reasons thro... | Superseded |
+| P35 | The ideator and decision partner primarily consult the architect for technical structur... | Superseded |
+| P36 | The architect plans from the map without reading code: it reads ARCHITECTURE.md and the... | Superseded |
 | P48 | Trial, from 2026-11-23 for a couple of days: Gemini (neon) is the full integrator in pl... | Superseded |
+| P50 | Once T138 is built: each code file carries a one or two sentence description written by... | Superseded |
 | P55 | Paths use underscores, and the code base is named after the app: ~/Sites/Organization/0... | Superseded |
 | P59 | The first move takes decision-log.md and decision-archive.md into Napkin/02_Past_Decisi... | Superseded |
+| P67 | A Work list item goes Open -> On the board (H0NN, ...) when a job naming it is written,... | Superseded |
+| P68 | A Work list item is a to-do with a life story: Open -> Picked up (when the integrator t... | Superseded |
 | P72 | The structural report (designs P31/P32): at merge, integrate.py works out the structura... | Superseded |
 | P76 | While Gemini has 10% or less left of its 5-hour or weekly quota, the hopper gives it no... | Superseded |
 | P77 | While Gemini has 10% or less left of its 5-hour or weekly quota, the hopper gives it no... | Superseded |
@@ -266,6 +276,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T213 | Probe: where a sync's ~480 ms goes on a 200-board model (FreeCAD recompute, each op's h... | Done |
 | T214 | Probe: what slows our jobs down, from the records: returns, conflicts, files that queue... | Done |
 | T215 | A board no longer vanishes after an undo or a rejected Move before FreeCAD answers: one... | Done |
+| T216 | Sync on a big model ~8x faster: stock frames cached with the board entry, the array ind... | Done |
 | T220 | ARCHITECTURE.md in levels: decide with William whether the map is useful and how to mak... | Done |
 
 ## Details

@@ -2,6 +2,8 @@
 
 Author: Claude (integrator) | Date: 2026-11-30 | Status: open | For: either
 
+Completes: T217
+
 References: T217; docs/proposals/big-answer-frame-time.md (H261: read it); G01; A29 (a mesh file per changed board).
 William, 2026-11-30. After H265 (it also changes the worker's export).
 

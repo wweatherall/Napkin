@@ -2,6 +2,8 @@
 
 Author: Claude (integrator) | Date: 2026-11-30 | Status: open | For: either
 
+Completes: T218
+
 References: T218; docs/proposals/job-friction.md (H263: frictions 2 and 4); G15 (workflow tools get no tests: use
 finds their bugs). William, 2026-11-30. The integrator's own experience this session: a merge stops in four
 different ways (P44 review, an architecture refusal, "write the map first", ARCHITECTURE.md's size limit), each

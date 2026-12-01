@@ -2,6 +2,8 @@
 
 Author: Claude (integrator) | Date: 2026-11-30 | Status: queued (after H267) | For: medium
 
+Completes: T221
+
 References: T221; docs/proposals/job-friction.md (H263: section 6 and fix 1, read both); William, 2026-11-30
 ("absolutely make a job of it"). G15: our workflow tools get no tests, use finds their bugs.
 
