@@ -344,11 +344,11 @@ Example entry (board from the minimal ops above):
 [{"id":"b1","material":"","component":null,"grain":[1,0,0],"across":[0,1,0],"world_bbox":[0,0,0,400,300,18],"size":[18,300,400],"volume_mm3":2160000,"cuts":[],"stock_frame":{"label":"Board 1","origin":[0,0,0],"axes":[[1,0,0],[0,1,0],[0,0,1]],"sizes":[400,300,18],"plane":"Plane","extrusion":"Extrusion","fitted":false,"reverse":false,"linked_axis":-1,"result":""},"mesh":"b1-0123456789abcdef.bin","color":[0.82,0.8,0.76],"family":"","array":"","assembly":"","row":"","hidden":false,"mirror_plane":[]}]
 ```
 
-Labels/native object names and geometry-derived mesh keys are illustrative. `cuts` is not a full boolean feature history. Source: [worker/export.py](../worker/export.py):`cuts_of`, `component_of`, `material_of`, `material_color`.
+Labels/native object names and content-derived mesh keys are illustrative. `cuts` is not a full boolean feature history. Source: [worker/export.py](../worker/export.py):`cuts_of`, `component_of`, `material_of`, `material_color`.
 
 ### `meshes/<BodyId>-<key>.bin`
 
-`key` is first 16 SHA-1 hex characters of `repr(shape_key(obj))`, an in-process native geometry/placement identity, not a portable content hash. Files contain **four consecutive arrays**, with no file header, version marker or alignment padding between them:
+`key` is the first 16 SHA-1 hex characters of the file's own bytes, so a board whose geometry is unchanged keeps its name across a reopen, a rebuild or a worker restart (H266). `shape_key` (an in-process geometry/placement identity) only decides whether the worker tessellates again. Files contain **four consecutive arrays**, with no file header, version marker or alignment padding between them:
 
 | Order | Array data |
 |---|---|
@@ -359,7 +359,7 @@ Labels/native object names and geometry-derived mesh keys are illustrative. `cut
 
 Each array: little-endian `uint32 tag = 36` (PackedVector3Array), `uint32 count`, then `count × 3` little-endian float32 components. Byte length `8 + count * 12`. Positions are world Z-up **mm**; normals are dimensionless. Triangles tessellate at 0.1 mm deflection. For example, an array containing `[1,2,3]` begins with hex `24 00 00 00 01 00 00 00 00 00 80 3f 00 00 00 40 00 00 40 40`.
 
-The worker writes only absent geometry keys and removes the previous file tracked for that board/outdir when the name changes. The viewport caches built nodes, so old states need not reread removed files. There is no comprehensive orphan-file cleanup or validation of a supplied mesh's tags/lengths in the consumer. Sources: [worker/export.py](../worker/export.py):`shape_key`, `_pv3`, `board_mesh_file`; [viewport/presenter.gd](../viewport/presenter.gd):`_build_board` (`decode_u32` count and `bytes_to_var`), `_remember_state`.
+The worker writes only absent file names and removes the previous file tracked for that board/outdir when the name changes. The viewport caches built nodes, so old states need not reread removed files. There is no comprehensive orphan-file cleanup or validation of a supplied mesh's tags/lengths in the consumer. Sources: [worker/export.py](../worker/export.py):`shape_key`, `_pv3`, `board_mesh_file`; [viewport/presenter.gd](../viewport/presenter.gd):`_build_board` (`decode_u32` count and `bytes_to_var`), `_remember_state`.
 
 ### `materials.json`
 

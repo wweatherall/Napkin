@@ -1,5 +1,5 @@
 import json,glob,re
-for group in ["cold","hot","one"]:
+for group in ["cold","one"]:
     rows={}; loads=[]
     for n in (1,2,3):
         seen={}

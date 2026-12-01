@@ -62,6 +62,10 @@ func run() -> void:
 	await harness._type("5\n")
 	await _end()
 	print("FRAME PUSH %s at %s: ops %d -> %d, %s" % [best, at, before, m.ops.size(), m.ops.back()])
+	if OS.get_environment("FRAME_STOP") == "1":
+		print("FRAME done")
+		harness.get_tree().quit()
+		return
 	if OS.get_environment("FRAME_ONEPUSH") != "1":
 		# a second push: is the first draft's long frame only the first time?
 		var at2 := at + Vector3(0, 0, 5)
