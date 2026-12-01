@@ -71,8 +71,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H265 | Codex | In progress (claude since 20:56) | T216: sync on a big model about 8x faster | [H265](docs/handoff/H265-faster-export.md) |  |
-| H266 | either | Queued | T217: no stall on the first action, or after a reload | [H266](docs/handoff/H266-no-first-stall.md) | H265 |
+| H266 | either | **Ready** | T217: no stall on the first action, or after a reload | [H266](docs/handoff/H266-no-first-stall.md) |  |
 | H267 | either | **Ready** | T218: less merge friction | [H267](docs/handoff/H267-less-merge-friction.md) |  |
 
 <!-- end of job table -->

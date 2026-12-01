@@ -233,3 +233,6 @@
 ### 2026-11-30 20:56 — H264 (claude, 0b2892df-4266-4302-805c-05d05074f0a2, first submit)
 - **How was working on this job in our code base?** The brief and H260's report were exact: the cause, the order of _on_synced and the two-queued-moves case all held up; the only gap was that H260's probe wasn't committed, so building Main headless had to be worked out again (stand-in worker, stubbing test mode's suites node via child_entered_tree).
 - **Any improvements you can think of?** Commit probe scripts like H260's into the job branch's scratch-free tests or Code_Experiments so the next job can start from them; and a FakeClient that deep-copies what it sends belongs in one shared test helper (the live op list by reference hid a bug in my first run).
+### 2026-11-30 21:14 — H265 (claude, 51f6bb7a-bebc-4f54-a5ce-b55a4a2c99a8, first submit)
+- **How was working on this job in our code base?** Clear brief; the one gap was the 200-board model, which H261's worktree took with it, so I rebuilt it from H254's recipe. Touches named 99_moved.py but the check belonged in context.py and 99_fit_composite.py.
+- **Any improvements you can think of?** Keep probe models in the personal-space folder beside the scripts (I did for this one: h265-export-probe/source200.FCStd), so the next before/after timing doesn't need a rebuild.

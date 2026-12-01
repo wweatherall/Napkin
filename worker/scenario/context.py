@@ -27,6 +27,7 @@ sys.path.insert(0, HERE)
 import FreeCAD as App
 from export import PALETTE
 from materials import SPECIES
+from plane_fit import snapshot
 from session import Session, canon
 
 MATERIALS = SPECIES.keys() | PALETTE.keys()
@@ -177,6 +178,12 @@ def invariants(sess, ops, status, before, after, facts, allowed, validity):
         yield f"{bid}: finite positive volume", math.isfinite(volume) and volume > 0, volume
         yield f"{bid}: material", material in MATERIALS, material
         yield f"{bid}: unit grain", math.isclose(grain_length, 1, abs_tol=1e-9), grain_length
+    # export's stock_frame and row come from a cache and an index (H265): each must equal a fresh computation.
+    cached = sess.frames_and_rows()
+    for bid, obj in sess.model.bodies().items():
+        holders = sess.model.arrays_of(obj)
+        fresh = (snapshot(obj), holders[0].SSSource if holders else "")
+        yield f"{bid}: cached stock frame and row equal fresh ones", cached.get(bid) == fresh, (cached.get(bid), fresh)
 
 
 def reopened_snapshot(sess, directory):

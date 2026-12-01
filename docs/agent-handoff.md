@@ -24,7 +24,6 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
-- [H265 — T216: sync on a big model about 8x faster](handoff/H265-faster-export.md) — status: open; for: codex
 - [H266 — T217: no stall on the first action, or after a reload](handoff/H266-no-first-stall.md) — status: queued (after H265); for: either
 - [H267 — T218: less merge friction](handoff/H267-less-merge-friction.md) — status: open; for: either
 - [H268 — T221: briefs list their files from the tools](handoff/H268-touches-from-the-tools.md) — status: queued (after H267); for: medium
@@ -35,6 +34,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 Full entries in [handoff-archive.md](handoff-archive.md).
 
+- H265 — T216: sync on a big model about 8x faster. Resolved: merged into main by the integrator, 2026-11-30.
 - H264 — T215: a board no longer vanishes after an undo or a rejected Move. Resolved: merged into main by the integrator, 2026-11-30.
 - H263 — T214: what slows our jobs down, from the records. Resolved: merged into main by the integrator, 2026-11-30.
 - H262 — T213: where a sync's time goes on a big model. Resolved: merged into main by the integrator, 2026-11-30.
@@ -44,9 +44,8 @@ Full entries in [handoff-archive.md](handoff-archive.md).
 - H258 — T209: an architecture review by a second family. Resolved: merged into main by the integrator, 2026-11-30.
 - H257 — T207: the sync reply carries the boards. Resolved: merged into main by the integrator, 2026-11-30.
 - H256 — T206: facts both sides need live in one file both read. Resolved: merged into main by the integrator, 2026-11-30.
-- H255 — T205: undo past 20 steps rebuilds from the newest autosave. Resolved: merged into main by the integrator, 2026-11-30.
 
-Older: docs/handoff-archive.md (262 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
+Older: docs/handoff-archive.md (263 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
 
 ## Entry template
 

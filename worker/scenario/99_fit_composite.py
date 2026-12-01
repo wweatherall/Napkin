@@ -133,10 +133,12 @@ def _plane_fits(check, folder):
         # 45 deg: holds original face, live
         _refit(s, lambda: _rotate_around(panel, pivot, x_ax, 45))
         len_45 = shelf_len()
+        bj45 = _bodies_json(s, os.path.join(folder, "out_45"))  # H265: 89 deg's export must not reuse this frame
         check("I76 at 45 deg holds face and stays live",
               shelf.Tip.SSTargetId == "panel"
               and not getattr(shelf.Tip, "SSFitPaused", False)
-              and len_45 < 200.0,
+              and len_45 < 200.0
+              and bj45["shelf"]["stock_frame"].get("fit_state") == "live",
               (shelf.Tip.SSTargetId, getattr(shelf.Tip, "SSFitPaused", None), len_45))
 
         # 89 deg: within FIT_PAUSE_DEG (2 deg) of 90 -> paused, keeps length
@@ -155,6 +157,17 @@ def _plane_fits(check, folder):
               shelf.Tip.SSTargetId == "panel"
               and getattr(shelf.Tip, "SSFitPaused", False) is True
               and abs(shelf_len() - len_45) < 1e-6)
+
+        # H265: export caches stock_frame; fields snapshot reads that don't recompute the solid still refresh it.
+        _bodies_json(s, os.path.join(folder, "out_91"))
+        label = shelf.Label
+        shelf.Tip.SSFitPaused, shelf.Label = False, "shelf renamed"
+        bj_flip = _bodies_json(s, os.path.join(folder, "out_91_flip"))
+        shelf.Tip.SSFitPaused, shelf.Label = True, label
+        check("H265 stock_frame follows a fit field and a rename that keep the solid",
+              bj_flip["shelf"]["stock_frame"].get("fit_state") == "live"
+              and bj_flip["shelf"]["stock_frame"].get("label") == "shelf renamed",
+              bj_flip["shelf"]["stock_frame"])
 
         # 180 deg: past pause -> resumes on opposite face (back at z=200)
         _refit(s, lambda: _rotate_around(panel, pivot, x_ax, 180))

@@ -509,6 +509,49 @@ def snapshot(board):
     return out
 
 
+def _held_shape(obj):
+    """The shape whose hashCode shape_key reads for `obj` (a Link's is its definition's tip)."""
+    if getattr(obj, 'TypeId', '') == 'App::Link':
+        return _held_shape(obj.LinkedObject) if obj.LinkedObject is not None else None
+    if getattr(obj, 'TypeId', '') == 'App::Part':
+        return getattr(getattr(obj, 'Tip', None), 'Shape', None)
+    return getattr(obj, 'Shape', None)
+
+
+def snapshot_key(board):
+    """Everything `snapshot` reads, cheaply (~20 us): (key, shapes to keep alive).
+
+    Geometry: `shape_key` of the board (its solid's handle and placement; for a mirror the mirror's own shape) and
+    of the Part or Link a mirror unwraps to (whose extrusion and placement `source_frame` reads). Every input of
+    the extrusion, plane, sketch or cuts reaches the tip's solid, so a change to any of them recomputes it and
+    gives it a new handle. Not geometry: the board's Label, the tip's name, and the fit fields on the tip
+    (SSStock present, SSReverse, SSAxis, SSFitResult, SSTargetId, SSFitPaused, SSFitCorners). A handle is an
+    address, so the caller keeps the shapes alive with the cached answer: a freed solid's address can't come
+    back as a different solid's while its key is stored."""
+    from export import shape_key
+    src = _unwrap_mirror(board)
+    dfn, _ = _def(board)
+    tip = getattr(dfn, 'Tip', None)
+    fit = (hasattr(tip, 'SSStock'), getattr(tip, 'SSReverse', None), getattr(tip, 'SSAxis', None),
+           getattr(tip, 'SSFitResult', None), getattr(tip, 'SSTargetId', None), getattr(tip, 'SSFitPaused', None),
+           str(getattr(tip, 'SSFitCorners', None)))
+    key = (shape_key(board), shape_key(src) if src is not board and src is not None else None,
+           board.Label, getattr(tip, 'Name', None), fit)
+    return key, (_held_shape(board), _held_shape(src) if src is not board and src is not None else None)
+
+
+def cached_snapshot(board, cache):
+    """`snapshot(board)` from `cache` (board Name -> (key, shapes, answer)) when nothing it reads has changed.
+    Cut and mirrored boards' planar faces cost 1 to 3 ms each; the key ~20 us (H262, H265)."""
+    key, shapes = snapshot_key(board)
+    hit = cache.get(board.Name)
+    if hit is not None and hit[0] == key:
+        return hit[2]
+    out = snapshot(board)
+    cache[board.Name] = (key, shapes, out)
+    return out
+
+
 def geometry(source, target, axis, face, mode, reverse=False, target_plane=None, profile=None):
     _, origin, axes, sizes = source
     if target_plane is not None:

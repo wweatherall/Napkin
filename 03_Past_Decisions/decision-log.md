@@ -415,7 +415,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T182 | Blue means too many things: selection, a new rectangle, and the original in an array | Open |
 | T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Open |
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
-| T216 | Sync on a big model ~8x faster: stock frames cached with the board entry, the array ind... | On the board (H265) |
+| T216 | Sync on a big model ~8x faster: stock frames cached with the board entry, the array ind... | Open |
 | T217 | No stall on the first action or after a reload: warm the draft and wave shaders at star... | On the board (H266) |
 | T218 | Workflow friction (H263): agent-handoff.md's generated lists stop being committed; the ... | On the board (H267) |
 | T219 | The hopper routes by job size (P89): For: large / medium / small in briefs; hopper_sett... | Open |
