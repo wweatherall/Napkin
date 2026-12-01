@@ -25,7 +25,6 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
-- [H263 — T214: what slows our jobs down, from the records](handoff/H263-job-friction.md) — status: open; for: either
 
 <!-- end of open list -->
 
@@ -33,6 +32,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 Full entries in [handoff-archive.md](handoff-archive.md).
 
+- H263 — T214: what slows our jobs down, from the records. Resolved: merged into main by the integrator, 2026-11-30.
 - H262 — T213: where a sync's time goes on a big model. Resolved: merged into main by the integrator, 2026-11-30.
 - H261 — T212: does the window stutter while it takes in a large answer?. Resolved: merged into main by the integrator, 2026-11-30.
 - H260 — T211: can the window apply FreeCAD's answer halfway?. Resolved: merged into main by the integrator, 2026-11-30.
@@ -42,9 +42,8 @@ Full entries in [handoff-archive.md](handoff-archive.md).
 - H256 — T206: facts both sides need live in one file both read. Resolved: merged into main by the integrator, 2026-11-30.
 - H255 — T205: undo past 20 steps rebuilds from the newest autosave. Resolved: merged into main by the integrator, 2026-11-30.
 - H253 — T203: the model file keeps one op list. Resolved: merged into main by the integrator, 2026-11-30.
-- H252 — T202: main.gd's 22 test-mode flags become one suite name. Resolved: merged into main by the integrator, 2026-11-30.
 
-Older: docs/handoff-archive.md (260 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
+Older: docs/handoff-archive.md (261 entries; find one with grep "^### H0NN" docs/handoff-archive.md)
 
 ## Entry template
 

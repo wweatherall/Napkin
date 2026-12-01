@@ -226,3 +226,6 @@
 ### 2026-11-30 20:24 — H262 (claude, 2414be48-2afa-4676-a814-a511f159ee73, first submit)
 - **How was working on this job in our code base?** Clear brief with a sharp question (22 vs 480 ms) and pointers to an existing fixture; that made it a 1-hour probe. Timing through the real serve loop with wrappers, plus a board-list hash to prove the fixes change nothing, worked well.
 - **Any improvements you can think of?** I made my scratch folder inside H261's worktree by running cd in the wrong directory; GET_A_JOB could print 'cd <worktree>' as the first line so the shell starts there. The load average stayed 5-6 from other open sessions; a 'quiet machine' check in job.py run for timing jobs would help.
+### 2026-11-30 19:55 — H263 (claude, 1e3a45bb-2eb4-4c4c-ad1b-fbfd3d2983b5, first submit)
+- **How was working on this job in our code base?** Clear brief with named sources; the sources are in four different shapes, and gate verdicts and return notes are not recorded, so I dug them out of transcripts.
+- **Any improvements you can think of?** Record gate verdicts and keep return notes in the ledger; note in the brief that tests/reading_cost.json is stale past H215.

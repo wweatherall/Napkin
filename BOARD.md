@@ -77,7 +77,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H263 | either | **Done**: for review (claude) | T214: what slows our jobs down, from the records | [H263](docs/handoff/H263-job-friction.md) |  |
 
 <!-- end of job table -->
 

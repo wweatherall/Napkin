@@ -449,7 +449,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T211 | Probe: can the window apply FreeCAD's answer halfway (a sync sent while rejected action... | Open |
 | T212 | Probe: does the window stutter while it takes in a large answer? | Open |
 | T213 | Probe: where a sync's ~480 ms goes on a 200-board model (FreeCAD recompute, each op's h... | Open |
-| T214 | Probe: what slows our jobs down, from the records: returns, conflicts, files that queue... | On the board (H263) |
+| T214 | Probe: what slows our jobs down, from the records: returns, conflicts, files that queue... | Open |
 
 ## Tunables
 

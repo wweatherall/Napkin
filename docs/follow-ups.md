@@ -71,3 +71,4 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H260 (2026-11-30): whether a dependent with a wave should turn red when its root has none (William's feel choice).
 - H261 (2026-11-30): warm the wave shaders and a board material in `_warm_up_previews` (first Push/Pull draft 200 -> 13 ms; launch's first frame 365 -> 646 ms).
 - H261 (2026-11-30): name mesh files by content, not `Shape.hashCode()` (worker/export.py:shape_key): a reload or rebuild renames all 200 and the window rebuilds them (about 35 of 89 ms, estimate).
+- H263 (2026-11-30): record each gate's verdict, failing checks and load in `.git/`, and keep return notes in the usage ledger (job-friction.md, "Records we lack").
