@@ -27,6 +27,8 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
 - [H260 — T211: can the window apply FreeCAD's answer halfway?](handoff/H260-half-applied-answer.md) — status: open; for: codex
 - [H261 — T212: does the window stutter while it takes in a large answer?](handoff/H261-big-answer-frame-time.md) — status: open; for: codex
+- [H262 — T213: where a sync's time goes on a big model](handoff/H262-sync-time-breakdown.md) — status: open; for: codex
+- [H263 — T214: what slows our jobs down, from the records](handoff/H263-job-friction.md) — status: open; for: either
 
 <!-- end of open list -->
 
