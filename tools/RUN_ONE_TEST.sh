@@ -31,7 +31,7 @@ TESTDIR="$OUT/$TEST_NAME" run_test_command $TEST_CMD > "$OUT/$TEST_NAME.log" 2>&
 grep -E "^FAIL" "$OUT/$TEST_NAME.log" | sed "s/^/[$TEST_NAME] /"
 s=$(grep -E "$TAG" "$OUT/$TEST_NAME.log" | head -1)
 if [ -n "$s" ]; then
-  echo "$s"
+  echo "$s (log: $OUT/$TEST_NAME.log)"
 else
   echo "[$TEST_NAME] did not finish (log: $OUT/$TEST_NAME.log)"
 fi
