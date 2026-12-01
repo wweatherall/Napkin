@@ -55,6 +55,6 @@ Changed from the brief: For: was codex; Claude took it from the board (H261 was 
 The probe folder was created by mistake inside H261's worktree (`scratch/frame_probe/scratch/`) and moved out;
 that empty folder is still there (a safety check stopped the rmdir), so H261's owner or William can delete it.
 
-Result: 95% of a 200-board sync is export: `stock_frame` 246 ms (planar_faces on 120 cut and mirrored boards) and
+Result: 1e73ce2; quick test passed (tools-only); 95% of a 200-board sync is export: `stock_frame` 246 ms (planar_faces on 120 cut and mirrored boards) and
 `row` 184 ms (`arrays_of` scanning 1,845 objects per board); cache `stock_frame` in the board entry and index the
 arrays once per export: 486 → 55 ms on a no-change sync, ~500 → 60–95 ms per op, the same board lists.
