@@ -44,11 +44,13 @@ Named scripts for every action a person or worker runs directly. Each script is 
 - `reading_cost.py` — what each agent read before and while doing a job, from the saved transcripts (`<H0NN>` for one job, `--all` writes `tests/reading_cost.json`, `--report` prints it by kind and day; T175, H216).
 - `CHECK_TYPED_LENGTHS_AGAINST_FREECAD.py` — regenerate `tests/length_cases.json` with `freecadcmd` (`length_cases.py`).
 - `UPDATE_OLD_FILES.py` — one-time updater rewriting pre-H199 ops in `.FCStd` and `.json` files (`worker/update_old_files.py`).
-- `TEST_YOUR_CODE_FAST.sh` — run the quick test (`quicktest.sh`).
-- `TEST_YOUR_CODE_THOROUGHLY.sh` — run the full test (`fulltest.sh`).
-- `TEST_WITHOUT_THE_APP.sh` — run the headless feature tests (`featuretest.sh`).
+- `TEST_YOUR_CODE_FAST.sh` — run the quick test (`quicktest.sh`; 6 no-focus corner lanes side by side).
+- `TEST_YOUR_CODE_THOROUGHLY.sh` — run the full test (`fulltest.sh`; recorded suites + feature tests, run at night or when quick fails).
+- `TEST_WITHOUT_THE_APP.sh` — run the headless feature tests (`featuretest.sh`; background priority via `nice -n 10`, up to `FEATURE_JOBS` at once).
 - `RUN_ONE_TEST.sh` — run one feature test file the way `featuretest.sh` runs it and print its summary line.
-- `TEST_BEFORE_MERGING.sh` — run the merge gate (`gate.sh`).
+- `TEST_BEFORE_MERGING.sh` — run the merge gate (`gate.sh`; by day: parse check, complete feature suite, and quick viewport lanes; `GATE_FULL=1` adds the recorded suites).
+- `RUN_THE_NIGHT_TESTS.sh` — night batch: on a fresh worktree of `origin/main`, runs `GATE_FULL=1 tools/gate.sh` then `mutate.py` and `mutate.py --gd` for the rest of `NIGHT_BUDGET_MINUTES` (default 240), appending one JSON line to `.git/napkin-night.jsonl`.
+- `night_tests.plist` — `launchd` agent running `RUN_THE_NIGHT_TESTS.sh` at 01:30. Install: `cp tools/night_tests.plist ~/Library/LaunchAgents/com.napkin.night-tests.plist && launchctl load ~/Library/LaunchAgents/com.napkin.night-tests.plist`.
 - `CHECK_THE_SCRIPTS_PARSE.sh` — check all viewport GDScript files parse (`parsecheck.sh`).
 - `START_A_WORKER.sh` — open a Terminal window for a Claude worker (`start_worker.sh`).
 - `BUILD_THE_APP.sh` — build `dist/Napkin.app` (`build_app.sh`).

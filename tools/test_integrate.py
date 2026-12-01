@@ -88,7 +88,7 @@ shutil.rmtree(tmp)
 
 
 # 3. The gate: a known UI failure never excuses a feature-test failure.
-def gate(quick_out, quick_rc, known, full_rc=0, expected_full_args=""):
+def gate(quick_out, quick_rc, known, full_rc=0, expected_full_args="", gate_full="1"):
     root = tempfile.mkdtemp(prefix="gate-test-")
     sh(root, "git", "init", "-q")
     os.makedirs(os.path.join(root, "tools")); os.makedirs(os.path.join(root, "tests"))
@@ -99,9 +99,16 @@ def gate(quick_out, quick_rc, known, full_rc=0, expected_full_args=""):
     for f in ("quicktest.sh", "fulltest.sh"):
         os.chmod(os.path.join(root, "tools", f), 0o755)
     open(os.path.join(root, "tests", "known_failures.txt"), "w").write(known)
-    r = sh(root, "bash", "tools/gate.sh")
-    args = open(os.path.join(root, "full-args")).read()
-    check("gate full-test mode: " + (expected_full_args or "standalone"), args == expected_full_args, args)
+    env = dict(os.environ)
+    if gate_full is None:
+        env.pop("GATE_FULL", None)
+    else:
+        env["GATE_FULL"] = gate_full
+    r = subprocess.run(["bash", "tools/gate.sh"], cwd=root, env=env, capture_output=True, text=True)
+    full_ran = os.path.isfile(os.path.join(root, "full-args"))
+    args = open(os.path.join(root, "full-args")).read() if full_ran else None
+    check("gate full-test mode: " + (expected_full_args or ("skipped" if expected_full_args is None else "standalone")),
+          args == expected_full_args, args)
     shutil.rmtree(root)
     return r.returncode, r.stdout
 
@@ -121,6 +128,8 @@ check("no feature-test summary at all fails the gate", rc == 1 and "no feature-t
 ALL_OK = OK_FEAT.replace("QUICK 152 passed, 1 failed", "QUICK 153 passed, 0 failed")
 rc, out = gate(ALL_OK, 0, "", expected_full_args="--gate-ui-only")
 check("a successful quick run reuses its parse and feature checks", rc == 0 and "GATE PASS" in out, out)
+rc, out = gate(ALL_OK, 0, "", expected_full_args=None, gate_full=None)
+check("day gate skips fulltest.sh without GATE_FULL=1", rc == 0 and "GATE PASS: day gate passes" in out, out)
 rc, out = gate(ALL_OK, 0, "", full_rc=1, expected_full_args="--gate-ui-only")
 check("a full-test failure still fails the gate after reuse", rc == 1 and "full test FAILS" in out, out)
 rc, out = gate(HIDE + "\n" + OK_FEAT.replace("NATIVE TESTS: 83 passed, 0 failed", "native did not finish"), 1, KNOWN)

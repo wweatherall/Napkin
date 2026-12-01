@@ -11,6 +11,11 @@ var _q_mark := 0
 var _q_fresh_ms := 0
 
 
+func _ready() -> void:
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
+
+
 func _make_fake_cursor() -> void:
 	var layer := CanvasLayer.new(); layer.layer = 10; add_child(layer)
 	m.cursor2d = Node2D.new(); layer.add_child(m.cursor2d)

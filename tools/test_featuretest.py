@@ -119,6 +119,40 @@ try:
     rc, out = run(one, "tools/test_sample.py")
     check("RUN_ONE_TEST.sh runs a single tools test and prints its summary line",
           rc == 0 and "SAMPLE TESTS: 2 passed, 0 failed" in out, out)
+
+    # FEATURE_JOBS limits how many feature tests run at once.
+    conc_tmp = tempfile.mkdtemp(prefix="featurejobs-")
+    try:
+        for d in ("tools", "worker", "viewport"):
+            os.makedirs(os.path.join(conc_tmp, d))
+        shutil.copy(os.path.join(ROOT, "tools", "gate.sh"), os.path.join(conc_tmp, "tools"))
+        shutil.copy(SCRIPT, os.path.join(conc_tmp, "tools", "featuretest.sh"))
+        active_dir = os.path.join(conc_tmp, "active")
+        os.makedirs(active_dir)
+        for idx in range(4):
+            with open(os.path.join(conc_tmp, "tools", f"test_job{idx}.py"), "w") as f:
+                f.write(
+                    "import os, time\n"
+                    f"p = os.path.join({active_dir!r}, 'active_{idx}')\n"
+                    "open(p, 'w').close()\n"
+                    f"peak_file = os.path.join({active_dir!r}, 'peak')\n"
+                    "n = len([x for x in os.listdir(os.path.dirname(p)) if x.startswith('active_')])\n"
+                    "with open(peak_file, 'a') as pf: pf.write(f'{n}\\n')\n"
+                    "time.sleep(0.25)\n"
+                    "os.remove(p)\n"
+                    "print('CONC TESTS: 1 passed, 0 failed')\n"
+                )
+        conc_env = dict(os.environ, FEATURE_JOBS="2")
+        p_conc = subprocess.run(
+            ["bash", os.path.join(conc_tmp, "tools", "featuretest.sh"), os.path.join(conc_tmp, "out")],
+            capture_output=True, text=True, timeout=30, env=conc_env,
+        )
+        peaks = [int(x) for x in open(os.path.join(active_dir, "peak")).read().splitlines() if x.strip()]
+        check("FEATURE_JOBS=2 caps concurrent feature tests at 2",
+              p_conc.returncode == 0 and peaks and max(peaks) <= 2,
+              f"rc={p_conc.returncode}, peaks={peaks}, out={p_conc.stdout + p_conc.stderr}")
+    finally:
+        shutil.rmtree(conc_tmp, ignore_errors=True)
     rc, out = run(one, "worker/test_plain.py")
     check("RUN_ONE_TEST.sh obeys runner: python3 on a worker test",
           rc == 0 and "PLAIN TESTS: 1 passed, 0 failed" in out, out)
@@ -283,7 +317,7 @@ echo "$dir"
         progress, allocations = base / "progress", base / "allocations"
         allocations.write_text("")
         env = dict(os.environ, TMPDIR=str(tmpdir), PROGRESS=str(progress), ALLOCATIONS=str(allocations),
-                   PATH=str(checkout / "tools") + os.pathsep + os.environ["PATH"])
+                   GATE_FULL="1", PATH=str(checkout / "tools") + os.pathsep + os.environ["PATH"])
         with progress.open("w") as log:
             gate = subprocess.run(["tools/gate.sh"], cwd=checkout, env=env, stdout=log,
                                   stderr=subprocess.STDOUT, timeout=45)
@@ -299,9 +333,9 @@ echo "$dir"
         quick_last = (gate_dir / "quick.log").read_text().splitlines()[-1]
         full_last = (gate_dir / "full.log").read_text().splitlines()[-1]
         check(f"quick, full and gate keep their final summaries ({label})",
-              quick_last.startswith("features: SAMPLE TESTS: 2 passed, 0 failed | viewport: QUICK 3 passed, 0 failed")
+              quick_last.startswith("features: SAMPLE TESTS: 2 passed, 0 failed | viewport: QUICK 6 passed, 0 failed")
               and full_last.startswith("full check logs: ") and output.splitlines()[-1].startswith(
-                  "GATE PASS: full test passes; QUICK 3 passed, 0 failed"), output)
+                  "GATE PASS: full test passes; QUICK 6 passed, 0 failed"), output)
         standalone = subprocess.run(["tools/featuretest.sh"], cwd=checkout, env=env,
                                     capture_output=True, text=True, timeout=30)
         paths = list(map(Path, allocations.read_text().splitlines()))

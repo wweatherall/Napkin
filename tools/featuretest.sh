@@ -185,12 +185,36 @@ if [ "$OUT_PARENT" = "$TMP_REAL" ]; then
 else
   export GIT_CEILING_DIRECTORIES="$OUT_PARENT:$TMP_REAL"
 fi
+if [ -z "${FEATURE_JOBS:-}" ]; then
+  NCPUS=$(sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
+  FEATURE_JOBS=$((NCPUS > 2 ? NCPUS - 2 : 1))
+fi
+[ "$FEATURE_JOBS" -ge 1 ] 2>/dev/null || FEATURE_JOBS=1
+renice +10 $$ >/dev/null 2>&1 || true
+
 PIDS=()
+ACTIVE=()
+wait_for_slot() {
+  while [ "${#ACTIVE[@]}" -ge "$FEATURE_JOBS" ]; do
+    local next=() p
+    for p in "${ACTIVE[@]}"; do
+      if kill -0 "$p" 2>/dev/null; then
+        next+=("$p")
+      else
+        wait "$p" 2>/dev/null
+      fi
+    done
+    ACTIVE=("${next[@]}")
+    [ "${#ACTIVE[@]}" -ge "$FEATURE_JOBS" ] && sleep 0.05
+  done
+}
 for t in "${TESTS[@]}"; do
   IFS='|' read -r name cmd <<< "$t"
   mkdir -p "$OUT/$name" || exit 1
+  wait_for_slot
   run_feature_test "$name" "$OUT/$name" $cmd &
   PIDS+=($!)
+  ACTIVE+=($!)
 done
 wait "${PIDS[@]}"
 # Under the gate, a failed test runs once more by itself, after the others: it passes only if it passes alone (T218).

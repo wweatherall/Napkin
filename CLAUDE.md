@@ -80,15 +80,19 @@ confirmed meshes, the worker link, typed values, drawing rules, viewport tests) 
   `viewport/test_*.gd` itself, T95, `--list` shows them; the folder guides say how); UI tests drive the viewport.
   A new feature gets a numbered file in `worker/scenario/` first (run the feature tests while building it), then a
   quick-test step once its tool exists.
-- After every change: `tools/TEST_YOUR_CODE_FAST.sh` (~32 s measured with the hopper idle). It runs the dense worker
-  set (T188, ~6 s on its own) and the tests covering changed files. A change without a coverage mapping triggers
-  the full feature suite. Three Godot windows check each viewport feature once (`--quicktest --quick-lane=N`,
-  T49; `--one` for a single window). Each window starts its own worker on its own port.
-- Before a merge: `tools/TEST_BEFORE_MERGING.sh` (the quick test with the complete feature suite, then the full test,
-  one verdict; failures listed in
-  `tests/known_failures.txt` with their Work list item pass, nothing else, P18). When only tools, hooks, docs or
+- After every change: `tools/TEST_YOUR_CODE_FAST.sh`. It runs the dense worker
+  set (T188, ~6 s on its own) and the tests covering changed files (background priority via `nice -n 10`, capped
+  at `FEATURE_JOBS`, defaulting to cores − 2). A change without a coverage mapping triggers
+  the full feature suite. Six small, no-focus Godot windows in the corner check each viewport feature once
+  (`--quicktest --quick-lane=N`, T49; `--one` for a single window). Each window starts its own worker on its own port.
+- Before a merge: `tools/TEST_BEFORE_MERGING.sh` (by day, runs the parse check, the complete feature suite, and the
+  quick viewport lanes — no recorded suites; failures listed in
+  `tests/known_failures.txt` with their Work list item pass, nothing else, P94). When only tools, hooks, docs or
   top-level guides changed, quick and gate runs skip viewport, worker and full tests and run parse plus `tools-*`
-  feature tests (`--full` or `GATE_FULL=1` forces everything).
+  feature tests (`--full` or `GATE_FULL=1` forces everything including the recorded suites).
+- At night (01:30 via `tools/night_tests.plist`): `tools/RUN_THE_NIGHT_TESTS.sh` runs `GATE_FULL=1 tools/gate.sh`
+  (recorded suites included) on a fresh worktree of `origin/main`, then `mutate.py` and `mutate.py --gd` for the rest
+  of `NIGHT_BUDGET_MINUTES` (default 240), appending one JSON line to `.git/napkin-night.jsonl`.
 - When the quick test fails: `tools/TEST_YOUR_CODE_THOROUGHLY.sh` (~15 s): the six recorded suites compared
   with `tests/reference/` (`tools/COMPARE_TEST_SUITES.py`), the targeted suites, and the feature tests; the suites run in
   four lanes side by side, each with its own worker (T49). Suites run at the

@@ -993,6 +993,39 @@ def org_todos_lines(org):
     return out
 
 
+def last_night_line(root):
+    """One-line summary of the latest entry in .git/napkin-night.jsonl, or None."""
+    common = git("rev-parse", "--git-common-dir", cwd=root).strip()
+    if not common:
+        return None
+    if not os.path.isabs(common):
+        common = os.path.join(root, common)
+    path = os.path.join(common, "napkin-night.jsonl")
+    if not os.path.isfile(path):
+        return None
+    try:
+        lines = [l.strip() for l in open(path, encoding="utf-8", errors="replace") if l.strip()]
+    except OSError:
+        return None
+    if not lines:
+        return None
+    try:
+        row = json.loads(lines[-1])
+    except json.JSONDecodeError:
+        return None
+    date = row.get("date", "?")
+    commit = str(row.get("commit", "?"))[:7]
+    verdict = str(row.get("verdict", "?")).upper()
+    mutants = row.get("mutants_added", 0)
+    if verdict == "FAIL":
+        failing = row.get("failing_checks") or []
+        summary = ", ".join(failing[:3]) + (f" (+{len(failing) - 3} more)" if len(failing) > 3 else "")
+        commits = row.get("commits_since_pass") or []
+        since = f"; {len(commits)} commit(s) since pass" if commits else ""
+        return f"Last night ({date}, {commit}): FAIL ({summary or 'no detail'}), +{mutants} mutants{since}"
+    return f"Last night ({date}, {commit}): {verdict}, +{mutants} mutants"
+
+
 def main(argv):
     if "-h" in argv or "--help" in argv:
         print(__doc__)
@@ -1096,6 +1129,9 @@ def main(argv):
         print("\n".join(follow_up_lines(git("show", "main:docs/follow-ups.md", cwd=root), limit=5)))
         inotes = integrator_notes(texts)
         state_note_ids = [h.split()[0] for h, p in inotes if is_state_note(os.path.basename(p), texts.get(os.path.basename(p), ""))]
+        night = last_night_line(root)
+        if night:
+            print(night)
         if role == "integrator":
             member = space or INTEGRATOR_SPACE
             slines = space_lines(root, member)
