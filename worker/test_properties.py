@@ -229,11 +229,14 @@ check('undoing the push ties the end again', hasattr(re_session.model.body('b1')
 tilt = App.Placement(App.Vector(0,0,0), App.Rotation(App.Vector(0,1,0),20))
 slice_ops = re_ops[:4]
 re_session.sync(slice_ops)
-rail = re_session.model.body('b2'); rail.Placement = App.Placement(App.Vector(-50,-50,300), App.Rotation(App.Vector(0,1,0),20)).multiply(App.Placement(App.Vector(50,50,-300), App.Rotation()))
+rail = re_session.model.body('b2')
+# H270 trial: the rail's Placement already says where it is (A46): turn it about the pivot from there
+pivot_turn = App.Placement(App.Vector(-50,-50,300), App.Rotation(App.Vector(0,1,0),20)).multiply(App.Placement(App.Vector(50,50,-300), App.Rotation()))
+rail.Placement = pivot_turn.multiply(rail.Placement)
 re_session.doc.recompute()
 import math as _m20
 slice_face = {'normal': [-_m20.sin(_m20.radians(20)), 0, -_m20.cos(_m20.radians(20))],
-              'point': list(rail.Placement.multVec(App.Vector(-50, -50, 300)))}
+              'point': list(pivot_turn.multVec(App.Vector(-50, -50, 300)))}
 slice_fit = dict(re_ops[4], id='slicefit', face=slice_face, fit_mode=1)
 re_session.sync(slice_ops+[slice_fit])
 end = __import__('plane_fit').fitted_end(re_session.model.body('b1'))

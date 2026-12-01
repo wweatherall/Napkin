@@ -37,8 +37,13 @@ def _bodies_json(session, outdir):
         return {b["id"]: b for b in json.load(f)}
 
 
+_HOME = {}
+
+
 def _rotate_around(obj, pivot, axis_vec, deg, base_placement=None):
-    base = base_placement if base_placement is not None else App.Placement()
+    # H270 trial: a board's own Placement is where it is (A46), so turn it from where it started, not from zero
+    home = _HOME.setdefault((obj.Document.Name, obj.Name), App.Placement(obj.Placement))
+    base = base_placement if base_placement is not None else home
     rot = App.Placement(pivot, App.Rotation(axis_vec, deg)).multiply(App.Placement(-pivot, App.Rotation()))
     obj.Placement = rot.multiply(base)
 
