@@ -450,6 +450,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T212 | Probe: does the window stutter while it takes in a large answer? | Open |
 | T213 | Probe: where a sync's ~480 ms goes on a 200-board model (FreeCAD recompute, each op's h... | Open |
 | T214 | Probe: what slows our jobs down, from the records: returns, conflicts, files that queue... | Open |
+| T215 | A board no longer vanishes after an undo or a rejected Move before FreeCAD answers: one... | Open |
 
 ## Tunables
 
