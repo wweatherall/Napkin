@@ -211,6 +211,8 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T130 | Auto-unblock queued jobs immediately when their dependency job(s) merge and push. | Done |
 | T131 | Quiet-by-default `tools/test_*.py` suites: print only `FAIL` lines and summary by defau... | Done |
 | T134 | One start script per agent role that loads its onboarding context (identity, principles... | Done |
+| T136 | Self-generated architecture map: current and proposed, unbuilt work ghosted, job-board ... | Done |
+| T138 | Compress ARCHITECTURE.md heavily so the start-up brief can carry the map (about 80 KB t... | Done |
 | T139 | Rename the app to Napkin: what you see, the built app, folders, and the code and docs t... | Done |
 | T140 | Decide when and how William's new organization principles take effect, and how they sit... | Done |
 | T142 | A Work list item is marked Done automatically when the job (or last of its jobs) that c... | Done |
@@ -232,6 +234,38 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T160 | Check every field the window sends in an op is one the worker reads (today unknown fiel... | Done |
 | T162 | Fits become their own ops: plane_fit and replace_fit leave property_edit as fit and unf... | Done |
 | T166 | Integrator's doubts about H205, for William to look at once it has run for a few days: ... | Done |
+| T170 | Bring William's hopper workshop (an animated, width-aware hopper picture made with Chat... | Done |
+| T184 | The document is the only thing that adds to the op list: one doc.add_op() that makes th... | Done |
+| T185 | Op contracts check what's inside a Plane, FaceRef (body, normal, point), Direction and ... | Done |
+| T186 | The hopper records each job's numbers at merge (files and parts touched, lines, attempt... | Done |
+| T187 | The hopper doesn't start a second integrator while the lock holder is active: no launch... | Done |
+| T188 | Quick test runs the dense set: the scenario models split into lanes, the level-1 test f... | Done |
+| T189 | Dense test: the same model moved, turned and mirrored gives the same answers (transform... | Done |
+| T190 | Dense test: every step of every scenario model keeps the invariants (valid solids, mate... | Done |
+| T191 | Dense test: a bookcase built step by step, then its cut list, drawing page and glb expo... | Done |
+| T192 | Contracts for the five op types that have none (move, mirror, push_pull, fit, property_... | Done |
+| T193 | mutate.py scores a candidate test against the mutants a group of tests caught (--target... | Done |
+| T194 | Composite test for the worker link and saving group (serve, model_units, outside_save, ... | Done |
+| T195 | Composite test for the editing group (combos, arrays, branch_ids, generations, cut_ties... | Done |
+| T196 | Composite test for the fits and files group (plane_fit, native, floor_copy, drawing_mov... | Done |
+| T197 | A duplication scan of the app: a script lists near-identical code across worker/ and vi... | Done |
+| T198 | A what-would-we-build-today review of the six most-changed app files: ranked findings, ... | Done |
+| T199 | File > Drawing works again, end to end: drawing.py reads the model's journal, views.jso... | Done |
+| T200 | serve.py's ownership rules get named checks: one per rule the mutation run shows untest... | Done |
+| T201 | Old-layout models go through the updater: a .napkin.json beside a model is refused at o... | Done |
+| T202 | main.gd: the 22 test-mode flags become one suite name, set in one argument loop; tests.... | Done |
+| T203 | The model file keeps one op list: Napkin stops writing NapkinOps and reads the journal ... | Done |
+| T204 | Probe: what would a snapshot per op (or a keyframe every N ops) cost, measured in FreeC... | Done |
+| T205 | Undo past 20 steps rebuilds from the newest autosave, not from empty (5.4 s -> ~0.5 s o... | Done |
+| T206 | Facts both sides need live in one shared file both read: unit formats and roundings, un... | Done |
+| T207 | The sync reply carries the boards (bodies.json's contents); mesh files stay files; one ... | Done |
+| T209 | Architecture review by a second family: how we'd build Napkin today from its principles... | Done |
+| T210 | Codex argues with the architecture review: a second family checks H258's diagnosis and ... | Done |
+| T211 | Probe: can the window apply FreeCAD's answer halfway (a sync sent while rejected action... | Done |
+| T212 | Probe: does the window stutter while it takes in a large answer? | Done |
+| T213 | Probe: where a sync's ~480 ms goes on a 200-board model (FreeCAD recompute, each op's h... | Done |
+| T214 | Probe: what slows our jobs down, from the records: returns, conflicts, files that queue... | Done |
+| T215 | A board no longer vanishes after an undo or a rejected Move before FreeCAD answers: one... | Done |
 | T220 | ARCHITECTURE.md in levels: decide with William whether the map is useful and how to mak... | Done |
 
 ## Details

@@ -390,9 +390,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T132 | Integrator startup friction: (1) startup.py brief prints a ready-to-run 'integrator.py ... | Open |
 | T133 | Polygon: scrolling the mouse wheel between the centre click and the radius click change... | Open |
 | T135 | Reorganize the organization and code-base folders (principles, habits, case law, person... | Open |
-| T136 | Self-generated architecture map: current and proposed, unbuilt work ghosted, job-board ... | Open |
 | T137 | Decimal commas for European typing of measurements. | Open |
-| T138 | Compress ARCHITECTURE.md heavily so the start-up brief can carry the map (about 80 KB t... | Open |
 | T141 | William tries the Polygon tool by eye in a rebuilt app (tools/BUILD_THE_APP.sh). | Open |
 | T152 | Thin the tests without losing coverage: research how others do it (coverage-guided test... | Open |
 | T153 | Generated tests: inputs made fresh each run (a random seed, printed so a failure can be... | Open |
@@ -403,7 +401,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T167 | William's notes from a session in Napkin (2026-11-28), as written: blue is select & 2D ... | Open |
 | T168 | Keep the array when one copy inside it is moved: a FreeCAD array that holds a per-copy ... | Open |
 | T169 | Build I82 (components and arrays the SketchUp way): check each part against the app, fi... | Open |
-| T170 | Bring William's hopper workshop (an animated, width-aware hopper picture made with Chat... | Open |
 | T171 | Mutation testing: plant small bugs (flip a comparison, delete a line, change a constant... | Open |
 | T172 | Dense tests: a few front-line tests that fail for whatever would fail many others (a lo... | Open |
 | T173 | Reduce the merge gate: drop probes from the gate only where the kill matrix shows a den... | Open |
@@ -417,38 +414,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T181 | Seeing what you've selected: editable main values of the 2D shapes and pulls (also with... | Open |
 | T182 | Blue means too many things: selection, a new rectangle, and the original in an array | Open |
 | T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Open |
-| T184 | The document is the only thing that adds to the op list: one doc.add_op() that makes th... | Open |
-| T185 | Op contracts check what's inside a Plane, FaceRef (body, normal, point), Direction and ... | Open |
-| T186 | The hopper records each job's numbers at merge (files and parts touched, lines, attempt... | Open |
-| T187 | The hopper doesn't start a second integrator while the lock holder is active: no launch... | Open |
-| T188 | Quick test runs the dense set: the scenario models split into lanes, the level-1 test f... | Open |
-| T189 | Dense test: the same model moved, turned and mirrored gives the same answers (transform... | Open |
-| T190 | Dense test: every step of every scenario model keeps the invariants (valid solids, mate... | Open |
-| T191 | Dense test: a bookcase built step by step, then its cut list, drawing page and glb expo... | Open |
-| T192 | Contracts for the five op types that have none (move, mirror, push_pull, fit, property_... | Open |
-| T193 | mutate.py scores a candidate test against the mutants a group of tests caught (--target... | Open |
-| T194 | Composite test for the worker link and saving group (serve, model_units, outside_save, ... | Open |
-| T195 | Composite test for the editing group (combos, arrays, branch_ids, generations, cut_ties... | Open |
-| T196 | Composite test for the fits and files group (plane_fit, native, floor_copy, drawing_mov... | Open |
-| T197 | A duplication scan of the app: a script lists near-identical code across worker/ and vi... | Open |
-| T198 | A what-would-we-build-today review of the six most-changed app files: ranked findings, ... | Open |
-| T199 | File > Drawing works again, end to end: drawing.py reads the model's journal, views.jso... | Open |
-| T200 | serve.py's ownership rules get named checks: one per rule the mutation run shows untest... | Open |
-| T201 | Old-layout models go through the updater: a .napkin.json beside a model is refused at o... | Open |
-| T202 | main.gd: the 22 test-mode flags become one suite name, set in one argument loop; tests.... | Open |
-| T203 | The model file keeps one op list: Napkin stops writing NapkinOps and reads the journal ... | Open |
-| T204 | Probe: what would a snapshot per op (or a keyframe every N ops) cost, measured in FreeC... | Open |
-| T205 | Undo past 20 steps rebuilds from the newest autosave, not from empty (5.4 s -> ~0.5 s o... | Open |
-| T206 | Facts both sides need live in one shared file both read: unit formats and roundings, un... | Open |
-| T207 | The sync reply carries the boards (bodies.json's contents); mesh files stay files; one ... | Open |
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
-| T209 | Architecture review by a second family: how we'd build Napkin today from its principles... | Open |
-| T210 | Codex argues with the architecture review: a second family checks H258's diagnosis and ... | Open |
-| T211 | Probe: can the window apply FreeCAD's answer halfway (a sync sent while rejected action... | Open |
-| T212 | Probe: does the window stutter while it takes in a large answer? | Open |
-| T213 | Probe: where a sync's ~480 ms goes on a 200-board model (FreeCAD recompute, each op's h... | Open |
-| T214 | Probe: what slows our jobs down, from the records: returns, conflicts, files that queue... | Open |
-| T215 | A board no longer vanishes after an undo or a rejected Move before FreeCAD answers: one... | Open |
 | T216 | Sync on a big model ~8x faster: stock frames cached with the board entry, the array ind... | On the board (H265) |
 | T217 | No stall on the first action or after a reload: warm the draft and wave shaders at star... | On the board (H266) |
 | T218 | Workflow friction (H263): agent-handoff.md's generated lists stop being committed; the ... | On the board (H267) |
