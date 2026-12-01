@@ -53,7 +53,7 @@ the response) and CLAUDE.md; this page says what the integrator does with them. 
   standing permission (`launch.py integrator`, P74) only when no integrator is open (William, 2026-12-01: the quiet
   interval kept starting extra integrators beside an idle one). Open means a `claude` process run with
   `--remote-control integrator-...` or a Terminal window whose Claude title names an integrator (`job.py
-  live_integrators`); while one is open the hopper just reports the pause. The hopper watcher (or the lock holder)
+  live_integrators`); while one is open the hopper doesn't start another but wakes it in its window: it types a wake line into that Terminal tab (`wake_open_integrator`: the lock holder's window when it can tell, once per `integrator_quiet_minutes`, not while the holder was active within them), so an integrator waiting on William still gets the pause. The hopper watcher (or the lock holder)
   opens a new one on William's word with `START_AN_INTEGRATOR.py <session> "<his words>"`, which takes the lock with
   `--william`, refused while one is open unless `--anyway`. A hopper-started integrator whose `--hopper` lock request reports a recent holder
   stands down and leaves the lock with that holder. A `--forever` hopper runs `caffeinate -i` from its start and stops it
