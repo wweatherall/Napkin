@@ -79,7 +79,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 |---|---|---|---|---|---|
 | H264 | Codex | **Ready** | T215: a board no longer vanishes after an undo or a rejected Move | [H264](docs/handoff/H264-no-vanishing-boards.md) |  |
 | H265 | Codex | **Ready** | T216: sync on a big model about 8x faster | [H265](docs/handoff/H265-faster-export.md) |  |
-| H266 | either | **Ready** | T217: no stall on the first action, or after a reload | [H266](docs/handoff/H266-no-first-stall.md) |  |
+| H266 | either | Queued | T217: no stall on the first action, or after a reload | [H266](docs/handoff/H266-no-first-stall.md) | H265 |
 | H267 | either | **Ready** | T218: less merge friction | [H267](docs/handoff/H267-less-merge-friction.md) |  |
 
 <!-- end of job table -->
