@@ -17,7 +17,7 @@ func _init(main = null) -> void:
 
 # Napkin works on one FreeCAD file at a time. File > New / Open switch files without restarting; the last
 # file reopens next time.
-func _beside_project(rel: String) -> String:
+static func _beside_project(rel: String) -> String:
 	"""A file shipped next to the viewport: the repo when run from source, the app bundle's Resources otherwise."""
 	var src := ProjectSettings.globalize_path("res://")
 	if src != "" and FileAccess.file_exists(src.path_join("..").path_join(rel).simplify_path()):

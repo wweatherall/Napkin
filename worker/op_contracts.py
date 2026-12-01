@@ -10,6 +10,7 @@ import math
 import os
 import sys
 from pathlib import Path
+from shared_facts import FACTS_PATH, read_shared_facts, shared_fact
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKER_DIR = Path(__file__).resolve().parent
@@ -243,13 +244,26 @@ def _has_actions_class(tree):
     )
 
 
-def _extract_contracts(tree, filename):
+class _ResolveSharedFacts(ast.NodeTransformer):
+    """Inline only shared_fact() calls with literal paths, without importing handlers."""
+
+    def __init__(self, facts):
+        self.facts = facts
+
+    def visit_Call(self, node):
+        if isinstance(node.func, ast.Name) and node.func.id == "shared_fact" and not node.keywords:
+            keys = [ast.literal_eval(arg) for arg in node.args]
+            return ast.Constant(shared_fact(*keys, facts=self.facts))
+        return node
+
+
+def _extract_contracts(tree, facts):
     found = []
     for node in tree.body:
         if isinstance(node, ast.Assign):
             for target in node.targets:
                 if isinstance(target, ast.Name) and target.id in ("CONTRACT", "CONTRACTS"):
-                    val = ast.literal_eval(node.value)
+                    val = ast.literal_eval(_ResolveSharedFacts(facts).visit(node.value))
                     found.extend(val if isinstance(val, list) else [val])
     return found
 
@@ -259,6 +273,8 @@ def collect_contracts(worker_dir=WORKER_DIR):
     worker_dir = Path(worker_dir)
     if not worker_dir.is_dir():
         return {}
+    facts_path = worker_dir.resolve().parent / FACTS_PATH.name
+    _, facts = read_shared_facts(facts_path)
     contracts = {}
     for name in sorted(os.listdir(worker_dir)):
         if not name.endswith(".py") or name.startswith("test_"):
@@ -267,7 +283,7 @@ def collect_contracts(worker_dir=WORKER_DIR):
         tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
         if not (_has_actions_class(tree) or name == "model.py"):
             continue
-        for contract in _extract_contracts(tree, name):
+        for contract in _extract_contracts(tree, facts):
             op_type = contract.get("type")
             if not op_type:
                 raise ValueError(f"{name}: CONTRACT missing 'type'")

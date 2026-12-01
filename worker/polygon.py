@@ -9,15 +9,18 @@ from ProfileLib.RegularPolygon import makeRegularPolygon
 import Sketcher
 from common import OpError, TOL, V, add_props, rotation_from, unit, vec
 
-MIN_SIDES, MAX_SIDES = 3, 64      # viewport/tools/polygon_tool.gd has the same range
+from shared_facts import shared_fact
+
+MIN_SIDES, MAX_SIDES = shared_fact("polygon_sides", "min"), shared_fact("polygon_sides", "max")
 
 
 CONTRACT = {
     "type": "polygon",
     "fields": {
         "plane": {"required": True, "kind": "Plane"},
-        "radius": {"required": True, "kind": "number", "min": 0.001},
-        "sides": {"required": True, "kind": "integer", "min": 3, "max": 64},
+        "radius": {"required": True, "kind": "number", "min": shared_fact("geometry_tolerance_mm")},
+        "sides": {"required": True, "kind": "integer",
+                  "min": shared_fact("polygon_sides", "min"), "max": shared_fact("polygon_sides", "max")},
         "center": {"required": False, "kind": "[number, number]", "movement": "PlaneLocal", "default": [0, 0]},
         "x": {"required": False, "kind": "[number, number, number]", "movement": "Direction"},
     },
@@ -60,7 +63,7 @@ class PolygonActions:
             raise OpError(f"profile id '{rid}' already exists", about=[rid])
         radius = float(op["radius"])
         if not math.isfinite(radius) or radius < TOL:
-            raise OpError("polygon radius must be at least 0.001 mm")
+            raise OpError(f"polygon radius must be at least {TOL:g} mm")
         sides = op.get("sides")
         if isinstance(sides, float) and sides.is_integer():      # the viewport's JSON may write 6 as 6.0
             sides = int(sides)

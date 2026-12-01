@@ -17,6 +17,7 @@ const Presenter := preload("res://presenter.gd")
 const Preferences := preload("res://preferences.gd")
 const LivePreferences := preload("res://live_preferences.gd")
 const ModelFiles := preload("res://model_files.gd")
+const Units := preload("res://units.gd")
 const Tool := preload("res://tools/tool.gd")
 const GRID := Inference.GRID          # the grid and snap settings are inference's (T88); old names for consumers
 const SNAP_PX := Inference.SNAP_PX
@@ -218,6 +219,13 @@ static func plane_basis(n: Vector3) -> Array: return Geo.plane_basis(n)
 
 # ---------------- setup ----------------
 func _ready() -> void:
+	var message := Units.shared_facts_error()
+	if message != "":
+		printerr(message)
+		if DisplayServer.get_name() != "headless": OS.alert(message, "Napkin cannot start")
+		set_process(false)
+		get_tree().quit(1)
+		return
 	appearance.status.connect(_say_status)
 	appearance.wood_selected.connect(menus.update_wood_checks)
 	appearance.wood_selected.connect(func(_key: String): set_tool("paint"))
@@ -798,7 +806,7 @@ var files := ModelFiles.new(self)
 var _model_before: String:
 	get: return files._model_before
 	set(v): files._model_before = v
-func _beside_project(rel: String) -> String: return files._beside_project(rel)
+func _beside_project(rel: String) -> String: return ModelFiles._beside_project(rel)
 func switch_model(path: String, fresh := false) -> void: files.switch_model(path, fresh)
 func _reset_model_state() -> void: files._reset_model_state()
 

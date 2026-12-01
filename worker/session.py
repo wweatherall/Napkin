@@ -20,6 +20,7 @@ import xml.etree.ElementTree as ET
 import time
 import materials as wood
 from common import OpError, unit
+from shared_facts import shared_fact
 from export import (
     add_drawing_page,
     board_mesh_file,
@@ -300,12 +301,9 @@ def file_rev(path):
 # Display units saved in doc.Meta["NapkinUnits"] (I57, I62): canonical "<format>:<rounding>" strings.
 # Unrecognized or absent values read as None so opening never fails (I62).
 UNIT_SPECS = {
-    "ft-in:1/8", "ft-in:1/16", "ft-in:1/32", "ft-in:1/64",
-    "in-frac:1/8", "in-frac:1/16", "in-frac:1/32", "in-frac:1/64",
-    "in-dec:0.1", "in-dec:0.01", "in-dec:0.001",
-    "m:0.1", "m:0.01", "m:0.001",
-    "cm:1", "cm:0.1", "cm:0.01",
-    "mm:1", "mm:0.1", "mm:0.01",
+    f"{info['id']}:{precision}"
+    for info in shared_fact("display_formats")
+    for precision in info["precisions"]
 }
 
 

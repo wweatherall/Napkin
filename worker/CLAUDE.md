@@ -28,8 +28,11 @@ ARCHITECTURE.md the module map and protocol (update it in the same commit when y
 - `object_properties.py`: the Properties panel's native feature snapshot, compound bounds and `property_edit` (T46, I36).
 - `materials.py`: the wood library (T15, M03). `drawing.py`: shop drawings (plain python3, not the worker).
 - `hello` reports `PROTOCOL_VERSION` (serve.py; viewport/main.gd has the same constant): bump both when a message or
-  shared-file field changes (docs/protocol.md). The worker's hash (`hello`) is the MD5 of every .py here except `test_*`; main.gd `_worker_identity()` computes
-  the same. A new non-test .py is in the hash and the app bundle automatically.
+  shared-file field changes (docs/protocol.md). The worker's hash (`hello`) is the MD5 of each worker .py except
+  `test_*`, in name order, followed by the loaded `shared_facts.json` bytes. `viewport/worker_process.gd` computes the same.
+- `shared_facts.py` reads `../shared_facts.json` once at startup, including in the app bundle. It supplies the display
+  formats and roundings, typed-length vocabulary, polygon limits and geometry tolerance. Required on startup.
+  Contracts can use scalar `shared_fact(...)` references, resolved by `op_contracts.py` without importing FreeCAD.
 
 ## How a model is built
 - The .FCStd file is the model (A21). Each action becomes native features in one undo transaction (A22, A23):

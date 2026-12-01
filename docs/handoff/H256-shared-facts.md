@@ -39,3 +39,9 @@ the units test against tests/length_cases.json; the quick test; the app built wi
 once (the window opens, a typed length works).
 
 Result line: where the file lives, what moved, lines removed.
+
+#### Codex response — 2026-11-30
+
+Architecture: `shared_facts.json` owns the ordered unit display formats and roundings, typed-length vocabulary, polygon side limits and geometry tolerance. It is beside `viewport/` and `worker/` in source and in Resources next to the bundled `worker/`.
+Architecture: The viewport loads the facts in `units.gd` through `model_files.gd`'s path resolver. The worker loads them through `shared_facts.py`. The required file is parsed once on each side, and startup stops with a diagnostic if it cannot be read.
+Architecture: The window and worker append the bytes each loaded to the worker identity hash. Polygon's contract and its runtime bounds read the same limits. The contract collector resolves literal `shared_fact(...)` references without FreeCAD.

@@ -12,6 +12,7 @@ import os
 import signal
 import time
 from common import HERE, OpError
+from shared_facts import read_shared_facts
 from session import Session, atomic_json, file_rev
 import length_input
 
@@ -44,11 +45,12 @@ def worker_files(folder=HERE):
 
 def worker_identity():
     """What a window compares before sharing this worker: the scripts it runs (same contents = same worker).
-    MD5 of the worker_files() one after another; main.gd's _worker_identity() computes the same."""
+    MD5 of the worker_files() one after another, then the loaded shared facts bytes."""
     h = hashlib.md5()
     for name in worker_files():
         with open(os.path.join(HERE, name), "rb") as f:
             h.update(f.read())
+    h.update(read_shared_facts()[0])
     return h.hexdigest()
 
 

@@ -857,7 +857,11 @@ def _load_op_contracts(root: Path) -> dict[str, dict]:
     if spec is None or spec.loader is None:
         return {}
     mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    sys.path.insert(0, str(mod_path.parent))
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        sys.path.pop(0)
     return mod.collect_contracts(root / "worker")
 
 

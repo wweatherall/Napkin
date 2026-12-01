@@ -8,17 +8,95 @@ extends RefCounted
 ## `tests/length_cases.json`): the two must never disagree. Declines uncertain syntax (unit powers, units after
 ## brackets, `pi mm`) so the worker answers. Older `parse_length` / `parse_pair` remain but are not the input path.
 
+const ModelFiles := preload("res://model_files.gd")
+
+static var _shared := _read_shared_facts()
+static var _default_units: Dictionary = shared_facts().get("length_units_mm", {})
+static var _symbols: Dictionary = shared_facts().get("length_unit_symbols", {})
+static var _UNITS := _with_unit_symbols()
+static var _FUNCS: Array = shared_facts().get("length_functions", [])
+static var _WORDS: Array = _default_units.keys() + _FUNCS + shared_facts().get("length_constants", [])
+static var _unit_pattern := _length_unit_pattern()
+static var FORMATS := _display_formats()
+static var FORMAT_ORDER := FORMATS.keys()
+
+
+static func _read_shared_facts() -> Dictionary:
+	var path := ModelFiles._beside_project("shared_facts.json")
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return {"error": "Cannot read Napkin shared facts (shared_facts.json): %s (%s)" % [path, error_string(FileAccess.get_open_error())]}
+	var size := file.get_length()
+	var raw := file.get_buffer(size)
+	if raw.size() != size:
+		return {"error": "Cannot read all of Napkin shared facts at %s" % path}
+	var json := JSON.new()
+	if json.parse(raw.get_string_from_utf8()) != OK:
+		return {"error": "Cannot read Napkin shared facts at %s (line %d): %s" % [path, json.get_error_line(), json.get_error_message()]}
+	if not _valid_facts(json.data):
+		return {"error": "Cannot read Napkin shared facts at %s: invalid or missing values" % path}
+	return {"bytes": raw, "facts": json.data}
+
+
+static func _valid_facts(facts: Variant) -> bool:
+	if not facts is Dictionary:
+		return false
+	for key in ["length_units_mm", "length_unit_symbols", "polygon_sides"]:
+		if not facts.get(key) is Dictionary: return false
+	for key in ["display_formats", "length_functions", "length_constants"]:
+		if not facts.get(key) is Array: return false
+	var sides: Dictionary = facts["polygon_sides"]
+	for bound in ["min", "max"]:
+		var value = sides.get(bound)
+		if not (value is float or value is int) or floorf(value) != value: return false
+	for info in facts["display_formats"]:
+		if not info is Dictionary: return false
+		for key in ["id", "label", "unit", "default"]:
+			if not info.get(key) is String: return false
+		if not info.get("precisions") is Array: return false
+	var tolerance = facts.get("geometry_tolerance_mm")
+	return (tolerance is float or tolerance is int) and is_finite(tolerance) and tolerance > 0
+
+
+static func shared_facts() -> Dictionary:
+	return _shared.get("facts", {})
+
+
+static func shared_facts_bytes() -> PackedByteArray:
+	return _shared.get("bytes", PackedByteArray())
+
+
+static func shared_facts_error() -> String:
+	return _shared.get("error", "")
+
+
+static func _with_unit_symbols() -> Dictionary:
+	var units := _default_units.duplicate()
+	for symbol in _symbols:
+		if units.has(_symbols[symbol]):
+			units[symbol] = units[_symbols[symbol]]
+	return units
+
+
+static func _length_unit_pattern() -> String:
+	var words := _UNITS.keys()
+	words.sort_custom(func(a: String, b: String) -> bool: return a.length() > b.length())
+	return "|".join(words)
+
+
+static func _display_formats() -> Dictionary:
+	var formats := {}
+	for info in shared_facts().get("display_formats", []):
+		formats[info["id"]] = info
+	return formats
+
+
 static func _error(text: String) -> Dictionary:
 	return {"ok": false, "mm": 0.0, "error": "can't read '%s'" % text}
 
 static func _factor(unit: String) -> float:
-	match unit:
-		"mm": return 1.0
-		"cm": return 10.0
-		"m": return 1000.0
-		"in", "\"": return 25.4
-		"ft", "'": return 304.8
-	return 0.0
+	return _UNITS.get(unit, 0.0)
+
 
 static func _number(text: String) -> Dictionary:
 	var re := RegEx.new()
@@ -50,7 +128,7 @@ static func parse_length(text: String, default_unit := "mm") -> Dictionary:
 		remaining = remaining.substr(1).strip_edges()
 	var re := RegEx.new()
 	# Greedy mixed fractions before plain decimals; every character must be consumed.
-	re.compile("^((?:\\d+ +)?\\d+\\s*/\\s*\\d+|(?:\\d+(?:\\.\\d*)?|\\.\\d+))\\s*(mm|cm|ft|in|m|\"|')?")
+	re.compile("^((?:\\d+ +)?\\d+\\s*/\\s*\\d+|(?:\\d+(?:\\.\\d*)?|\\.\\d+))\\s*(%s)?" % _unit_pattern)
 	var total := 0.0
 	var units: Array[String] = []
 	while not remaining.is_empty():
@@ -92,9 +170,6 @@ static func parse_pair(text: String, default_unit := "mm") -> Dictionary:
 ## 2mm^2, a unit after a bracket, an unknown word) it declines ({ok: false, declined: true}) and the caller asks
 ## FreeCAD, which also gives the real error message. It must never answer differently from FreeCAD:
 ## tests/length_cases.json (made by FreeCAD, tools/length_cases.py) checks every answer it gives.
-const _UNITS := {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "\"": 25.4, "ft": 304.8, "'": 304.8}
-const _FUNCS := ["sqrt", "abs", "sin", "cos", "tan"]
-const _WORDS := ["mm", "cm", "m", "in", "ft", "sqrt", "abs", "sin", "cos", "tan", "pi", "e"]
 
 static func _declined() -> Dictionary:
 	return {"ok": false, "mm": 0.0, "declined": true, "error": ""}
@@ -106,17 +181,17 @@ static func _rx(pattern: String) -> RegEx:
 
 static func evaluate_length(text: String, default_unit := "mm") -> Dictionary:
 	var t := text.strip_edges()
-	if not default_unit in ["mm", "cm", "m", "in", "ft"] or t.is_empty() or t.length() > 512:
+	if not _default_units.has(default_unit) or t.is_empty() or t.length() > 512:
 		return _declined()
 	# The rewriting in length_input.py, in the same order.
 	var negative := t.begins_with("-") and _rx("(?:ft|')\\s*\\d").search(t) != null
 	if negative: t = t.substr(1)
-	t = _rx("(\\d+) +(\\d+\\s*/\\s*\\d+)\\s*(in|ft|mm|cm|m|['\"])").sub(t, "($1 + $2) * 1 $3", true)
+	t = _rx("(\\d+) +(\\d+\\s*/\\s*\\d+)\\s*(%s)" % _unit_pattern).sub(t, "($1 + $2) * 1 $3", true)
 	t = _rx("(?<=\\d)\\s*(['\"])\\s*(?=[\\d(])").sub(t, "$1 + ", true)
 	t = _rx("(ft|in)\\s+(?=[\\d(])").sub(t, "$1 + ", true)
-	var scalar := _rx("^([0-9 .+*/()^-]+)\\s*(mm|cm|m|in|ft|['\"])$").search(t)
+	var scalar := _rx("^([0-9 .+*/()^-]+)\\s*(%s)$" % _unit_pattern).search(t)
 	if scalar: t = "(" + scalar.get_string(1) + ") * 1 " + scalar.get_string(2)
-	t = _rx("(\\d+\\s*/\\s*\\d+)\\s*(in|ft|mm|cm|m|['\"])").sub(t, "($1) * 1 $2", true)
+	t = _rx("(\\d+\\s*/\\s*\\d+)\\s*(%s)" % _unit_pattern).sub(t, "($1) * 1 $2", true)
 	for w in _rx("[A-Za-z_]+").search_all(t):
 		if not w.get_string() in _WORDS: return _declined()
 	if _rx("[^0-9A-Za-z_ .+*/()^'\"-]").search(t) != null: return _declined()
@@ -161,7 +236,7 @@ static func _tokens(t: String) -> Array:
 			var name := w.get_string()
 			out.append(["u" if _UNITS.has(name) else "w", name])
 			i += w.get_end(); continue
-		if c in ["'", "\""]: out.append(["u", c]); i += 1; continue
+		if _symbols.has(c): out.append(["u", c]); i += 1; continue
 		if c in ["+", "-", "*", "/", "^", "(", ")"]: out.append(["o", c]); i += 1; continue
 		return []
 	return out
@@ -251,16 +326,6 @@ const DEFAULT_SPEC := "in-frac:1/16"
 const TEST_SPEC := "mm:0.1"
 const ROUND_TOL_MM := 0.0005  # absorbs float32 mesh/ray noise (~1e-4 mm) while catching any real >=0.001 mm rounding
 
-const FORMAT_ORDER := ["ft-in", "in-frac", "in-dec", "m", "cm", "mm"]
-const FORMATS := {
-	"ft-in": {"label": "Feet and inches (8' 3 1/4\")", "unit": "in", "default": "1/16", "precisions": ["1/8", "1/16", "1/32", "1/64"]},
-	"in-frac": {"label": "Inches as fractions (99 1/4\")", "unit": "in", "default": "1/16", "precisions": ["1/8", "1/16", "1/32", "1/64"]},
-	"in-dec": {"label": "Inches as decimals (99.25\")", "unit": "in", "default": "0.01", "precisions": ["0.1", "0.01", "0.001"]},
-	"m": {"label": "Metric — m", "unit": "m", "default": "0.001", "precisions": ["0.1", "0.01", "0.001"]},
-	"cm": {"label": "Metric — cm", "unit": "cm", "default": "0.1", "precisions": ["1", "0.1", "0.01"]},
-	"mm": {"label": "Metric — mm", "unit": "mm", "default": "0.1", "precisions": ["1", "0.1", "0.01"]},
-}
-
 
 static func parse_spec(spec: String) -> Dictionary:
 	"""Validate a canonical '<format>:<rounding>' string. Returns {ok, spec, format, precision, unit} or {ok: false}."""
@@ -286,7 +351,7 @@ static func detect_typed_spec(text: String) -> String:
 	var raw := text.strip_edges().to_lower()
 	if raw.is_empty(): return ""
 	if _rx("^(?:[0-9]+x|[x*][0-9]+|/[0-9]+)$").search(raw) != null: return ""
-	var unit_re := _rx("(?<![a-z_0-9.])((?:\\d+\\s+)?\\d+\\s*/\\s*\\d+|(?:\\d+\\.\\d*|\\.\\d+)|\\d+|\\))\\s*(mm|cm|ft|in|m|\"|')(?![a-z_])")
+	var unit_re := _rx("(?<![a-z_0-9.])((?:\\d+\\s+)?\\d+\\s*/\\s*\\d+|(?:\\d+\\.\\d*|\\.\\d+)|\\d+|\\))\\s*(%s)(?![a-z_])" % _unit_pattern)
 	for part in raw.split(",", true):
 		var matches := unit_re.search_all(part)
 		if matches.is_empty(): continue
@@ -349,9 +414,10 @@ static func _resolve_spec(system_or_spec: String, precision: int) -> Dictionary:
 
 
 static func _format_fraction_inches(mm: float, denom: int, with_feet: bool, down := false) -> String:
-	var exact_ticks := (absf(mm) + (ROUND_TOL_MM if down else 0.0)) / 25.4 * float(denom) + 1e-9   # down: noise within the tolerance stays the same size
+	var inch_mm := _factor("in")
+	var exact_ticks := (absf(mm) + (ROUND_TOL_MM if down else 0.0)) / inch_mm * float(denom) + 1e-9   # down: noise within the tolerance stays the same size
 	var ticks := floori(exact_ticks) if down else roundi(exact_ticks)
-	var rounded_mm := float(ticks) * 25.4 / float(denom)
+	var rounded_mm := float(ticks) * inch_mm / float(denom)
 	if mm < 0.0 and ticks > 0: rounded_mm = -rounded_mm
 	var approx := absf(mm - rounded_mm) > ROUND_TOL_MM
 	var feet := 0
@@ -406,8 +472,8 @@ static func format_length(mm: float, system_or_spec: String = DEFAULT_SPEC, prec
 	match fmt:
 		"ft-in": return _format_fraction_inches(mm, int(prec.substr(2)), true, down)
 		"in-frac": return _format_fraction_inches(mm, int(prec.substr(2)), false, down)
-		"in-dec": return _format_decimal(mm, 25.4, "\"", prec, down)
-		"m": return _format_decimal(mm, 1000.0, " m", prec, down)
-		"cm": return _format_decimal(mm, 10.0, " cm", prec, down)
-		"mm": return _format_decimal(mm, 1.0, " mm", prec, down)
+		"in-dec": return _format_decimal(mm, _factor(spec["unit"]), "\"", prec, down)
+		"m": return _format_decimal(mm, _factor(spec["unit"]), " m", prec, down)
+		"cm": return _format_decimal(mm, _factor(spec["unit"]), " cm", prec, down)
+		"mm": return _format_decimal(mm, _factor(spec["unit"]), " mm", prec, down)
 	return ""

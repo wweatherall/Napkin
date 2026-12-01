@@ -1,7 +1,33 @@
+import hashlib
+import json
 import os, sys
+from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from length_input import evaluate, handle
-passed = 0
+from length_input import ALLOWED_WORDS, DEFAULT_UNITS, UNIT_SYMBOLS, evaluate, handle
+from common import TOL
+from op_contracts import collect_contracts
+from polygon import CONTRACT, MAX_SIDES, MIN_SIDES
+from serve import worker_files, worker_identity
+from session import UNIT_SPECS, parse_units
+from shared_facts import read_shared_facts
+raw = (Path(__file__).resolve().parents[1] / "shared_facts.json").read_bytes()
+facts = json.loads(raw)
+assert read_shared_facts() == (raw, facts)
+assert TOL == facts["geometry_tolerance_mm"]
+limits = facts["polygon_sides"]
+assert (MIN_SIDES, MAX_SIDES) == (limits["min"], limits["max"])
+assert CONTRACT == collect_contracts()["polygon"]
+assert all(CONTRACT["fields"]["sides"][key] == value for key, value in limits.items())
+assert DEFAULT_UNITS == facts["length_units_mm"].keys()
+assert UNIT_SYMBOLS == facts["length_unit_symbols"]
+assert ALLOWED_WORDS == DEFAULT_UNITS | set(facts["length_functions"]) | set(facts["length_constants"])
+specs = {f"{info['id']}:{precision}" for info in facts["display_formats"] for precision in info["precisions"]}
+assert UNIT_SPECS == specs and all(parse_units(spec) == spec for spec in specs)
+worker_dir = Path(__file__).resolve().parent
+scripts = b"".join((worker_dir / name).read_bytes() for name in worker_files())
+assert worker_identity() == hashlib.md5(scripts + raw).hexdigest()
+print("PASS worker uses the shared facts for formats, length vocabulary, polygon bounds and geometry tolerance")
+passed = 1
 for text, expected in [('19',19), ('3/4"',19.05), ('1 1/2"',38.1), ('1\'6"',457.2), ('1in + 5mm',30.4), ('(24in - 2*19mm)/3',190.5333333333333), ('+5',5), ('2 * 19mm',38), ('-12',-12), ('-1ft 6in',-457.2), ('1-1/2\"',12.7), ("1'-6\"",152.4), ("1' 6 1/2\"",469.9), ('19-3',16), ('1in-5mm',20.4)]:
     print("CASE", text, flush=True)
     value = evaluate(text)
@@ -21,7 +47,6 @@ assert handle({'cmd': 'length', 'texts': ['10']})['request_id'] is None
 passed += 3
 # FreeCAD still gives the answers in tests/length_cases.json (the table viewport/test_units.gd holds the local
 # evaluator to). If this fails after a FreeCAD update, rerun tools/length_cases.py and check test_units.gd.
-import json
 table = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tests', 'length_cases.json')))
 changed = []
 for case in table['cases']:
