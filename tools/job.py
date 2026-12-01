@@ -747,6 +747,7 @@ def _take(cwd, agent, session, now=None, out=print):
             if job["id"] not in mine:          # a returned job resumed by the same session counts once
                 mine.append(job["id"])
             n = len(mine)
+    out(f"cd {shlex.quote(wt)}")   # first, so the shell starts where the job lives (H262 made its scratch elsewhere)
     out(f"took {job['id']} ({'resumed, returned' if prev.get('state') == 'returned' else 'new'}): branch {branch}, "
         f"worktree {wt}")
     if prev.get("notes"):
@@ -1537,6 +1538,7 @@ def return_job(cwd, jid, notes, now=None, out=print):
             out(f"{jid} isn't in the queue")
             return False
         clear_question(j)
+        notes += scratch_note(j.get("worktree"))
         j.update(state="returned", notes=notes, returned=now, session=None)
         st.get("launched", {}).pop(jid, None)
         bump_job_count(st, jid, "return_count", "returned")
@@ -1551,6 +1553,20 @@ def return_job(cwd, jid, notes, now=None, out=print):
     record_usage(main_root(cwd), "return", jid, quiet=True)
     record_journal(main_root(cwd), f"returned {jid} ({j['agent']}): {notes[:100]}")
     return True
+
+
+def scratch_note(worktree, limit=12):
+    """" Its scratch/ holds: a, b, ..." for a job handed back or on, so the next worker knows what's already there
+    (H260: a probe sat unnamed in scratch/); "" when there's nothing."""
+    folder = os.path.join(worktree or "", "scratch")
+    if not worktree or not os.path.isdir(folder):
+        return ""
+    names = sorted(n + ("/" if os.path.isdir(os.path.join(folder, n)) else "") for n in os.listdir(folder)
+                   if not n.startswith(".") and not n.startswith("napkin-"))
+    if not names:
+        return ""
+    more = f" and {len(names) - limit} more" if len(names) > limit else ""
+    return f" Its scratch/ holds: {', '.join(names[:limit])}{more} (in {folder})."
 
 
 REASSIGNABLE = ("returned", "in progress", "waiting")
@@ -1619,6 +1635,7 @@ def reassign_job(cwd, jid, to_agent, notes=None, now=None, out=print):
         if state in WORKING:
             record_attempt(queue_path, jid, j, now, "reassigned", out)
         clear_question(j)
+        note += scratch_note(wt or j.get("worktree"))
         j.update(state="returned", agent=agent, session=None, notes=note, returned=now, worktree=wt)
         event(st, "reassigned", jid, note, now)
         branch = j.get("branch")

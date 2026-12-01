@@ -120,6 +120,11 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   lanes from `tests/dense_set.json` beside the viewport lanes. The dense worker set takes ~6 s on its own.
   Changed files add covering tests from `tests/test_inventory.json` and `tests/test_coverage.json`. The full feature
   suite runs before merging, with `--full`, or when a changed file has no coverage mapping.
+- Composites repeat older files' checks under the same names (T194-T196), so a change to one of those checks is made
+  in both until the older file is retired: `test_link_composite.py` repeats `test_serve.py`, `test_model_units.py`,
+  `test_outside_save.py` and `test_length_protocol.py`; `scenario/99_edit_composite.py` repeats the editing, array,
+  cut-tie, branch-ID and generation checks (`test_generations.py` among them); `scenario/99_fit_composite.py` repeats
+  `test_plane_fit.py` and `test_drawing_moves.py`. Grep the check's name to find its twin (H249).
 - `test_link.py` (`runner: none`) holds the shared worker-link and P42 failure-path helpers for worker tests:
   `start_worker` / `Worker` (`kill`, `restart`, `stop`), `Window` (`send`, `ask`, `wait`, `drop`), `fresh_model`,
   `board_ops`, `sync`, `freecad_save`, `Checks`, and the restoring context managers `read_only`, `unreadable`, and
