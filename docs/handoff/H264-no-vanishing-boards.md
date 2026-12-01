@@ -49,7 +49,7 @@ Response — Claude (opus-coder), 2026-11-30
   rejection; it replaces the bare `apply_context`), and in `_on_synced`, whose order is now: mark waves, show boards,
   drop confirmed drafts, `remove_ops(drop_now)` once when not empty, reconcile, label, `confirmed`, drawing.
 - Checks: `viewport/test_reconcile.gd` builds the real Main headless (a stand-in worker, a fake link, test mode's
-  suites stubbed out) and drives it with fake replies: 16 checks, 9 of which fail on the old code. A quick-test step
+  suites stubbed out) and drives it with fake replies: 16 checks (9 of the first 13 fail on the old code; the 3 reload checks weren't run there). A quick-test step
   in move.gd: a Move undone while FreeCAD sits on it (delay 400 ms) shows b2 at once where it was; fails on the old
   code.
 - What else reconcile fixed: two queued Moves with the second undone keep the first's draft in charge; a Move and a
