@@ -131,6 +131,7 @@ def serve(port):
         aside = sess.copy_outside_aside() if sig is not None else None
         if sess.disk_sig() != sig:
             raise OpError("FreeCAD's file changed while it was being copied")
+        sess.clear_autosaves()
         held.pop(path, None)
         sess.file_sig = sig                         # seen: the save that follows writes over it, once
         if aside is not None:
@@ -155,6 +156,8 @@ def serve(port):
                         continue
                     aside = keep_both(path, sess)
                 save_ms = sess.save(od)
+                if path not in owners:
+                    sess.clear_autosaves()
             except Exception as e:
                 err = f"{type(e).__name__}: {e}"
                 print(f"WORKER save failed: {err}", flush=True)
@@ -192,6 +195,8 @@ def serve(port):
     def let_go(conn, paths):
         saves = save_pending(set(paths))            # whatever it changed is saved before anyone else can open it
         for p in paths:
+            if p in sessions:
+                sessions[p].clear_autosaves()
             held.pop(p, None)                       # nothing of ours unsaved: FreeCAD's file stays, opened as external
             clients[conn]["models"].discard(p)
             if owners.get(p) is conn:

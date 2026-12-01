@@ -148,12 +148,16 @@ def sha256_bytes(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def sha256(path):
+def sha256_stream(stream):
     h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
+    for chunk in iter(lambda: stream.read(1 << 20), b""):
+        h.update(chunk)
     return h.hexdigest()
+
+
+def sha256(path):
+    with open(path, "rb") as f:
+        return sha256_stream(f)
 
 
 def _strip_content_sha_from_xml(doc_xml_bytes):
@@ -365,6 +369,10 @@ def no_backups():
             prefs.RemBool("CreateBackupFiles")
 
 
+AUTOSAVE_COPIES = 3
+AUTOSAVE_BYTES = 16 * 1024 * 1024
+
+
 class Session:
     """One live document bound to one .FCStd file.
 
@@ -381,6 +389,7 @@ class Session:
         self.undo_floor = 0
         self.floor_copy = None     # {"sha256", "ops"} of NapkinFloor.FCStd when the floor came from FreeCAD (A38)
         self._floor_bytes = None   # bytes of the floor snapshot, embedded in .FCStd on save (A42)
+        self._autosaves = []       # (applied entries, FCStd bytes), oldest first
         self.external = False
         self.rev = 0
         self.units = None          # saved display units (doc.Meta["NapkinUnits"], I57); kept across rebuilds
@@ -423,7 +432,7 @@ class Session:
         self.glb_dirty = True
 
     def _load_file(self, path=None):
-        """Open the file as the live document (opening or rebuilding from the floor copy)."""
+        """Open the model file as the live document."""
         self.doc, self.model, _ = self._open_document(path or self.path)
         if self.path:
             self.doc.Label = self._doc_label()
@@ -629,6 +638,7 @@ class Session:
             staged.file_sha = digest
             staged.file_sig = sig
             staged.rev_ops = {file_meta_rev: list(kept)}
+            staged.clear_autosaves()
             doc.clearUndos()
             staged.model.show_as_hidden()
             after = staged.board_marks()
@@ -681,31 +691,34 @@ class Session:
         entry["ms"] = round((time.perf_counter() - t0) * 1000, 1)
         self.applied.append(entry)
 
-    def _rebuild(self, ops):
-        if self.undo_floor == 0:
+    def _rebuild(self, ops, keys):
+        for entries, data in reversed(self._autosaves):
+            if len(entries) >= self.undo_floor and [e["key"] for e in entries] == keys[:len(entries)]:
+                break
+        else:
+            entries = self.applied[:self.undo_floor]
+            data = None
+            if self.undo_floor:
+                fc = self.floor_copy
+                data = self._floor_bytes
+                if not (isinstance(fc, dict) and data is not None and fc.get("ops") == self.undo_floor
+                        and sha256_bytes(data) == fc.get("sha256")):
+                    raise OpError("can't undo past the FreeCAD edit: its copy is missing")
+        if data is None:
             self._new_doc()
-            self.applied = []
-            self.session_base = 0
-            self.undo_floor = 0
-            for op in ops:
-                self._apply(op)
-            return
-        fc = self.floor_copy
-        if not (isinstance(fc, dict) and self._floor_bytes is not None
-                and fc.get("ops") == self.undo_floor
-                and sha256_bytes(self._floor_bytes) == fc.get("sha256")):
-            raise OpError("can't undo past the FreeCAD edit: its copy is missing")
-        if self.doc is not None:
+        else:
+            with tempfile.NamedTemporaryFile(suffix=".FCStd") as tmp:
+                tmp.write(data)
+                tmp.flush()
+                doc, model, _ = self._open_document(tmp.name)
+            doc.Label = self._doc_label()
+            doc.Meta = self.doc.Meta        # the saved revision and display units belong to the live session
+            doc.clearUndos()
             App.closeDocument(self.doc.Name)
-            self.doc = None
-        with tempfile.NamedTemporaryFile(suffix=".FCStd") as tmp:
-            tmp.write(self._floor_bytes)
-            tmp.flush()
-            self._load_file(tmp.name)
-        self.doc.clearUndos()
-        self.applied = list(self.applied[:self.undo_floor])
-        self.session_base = self.undo_floor
-        for op in ops[self.undo_floor:]:
+            self.doc, self.model = doc, model
+        self.applied = list(entries)
+        self.session_base = len(entries)
+        for op in ops[self.session_base:]:
             self._apply(op)
 
     def sync(self, ops, reserved_ids=()):
@@ -727,7 +740,7 @@ class Session:
         n_undo = sum(1 for e in tail if e["status"] == "ok")
         how = "nothing"
         if tail and (k < self.session_base or n_undo > self.doc.UndoCount):
-            self._rebuild(ops)
+            self._rebuild(ops, keys)
             how = "rebuilt"
         else:
             for _ in range(n_undo):
@@ -836,7 +849,7 @@ class Session:
         self.doc.Meta = meta
         tmp = saving_path(self.path)
         try:
-            self._write(tmp, outdir)
+            data = self._write(tmp, outdir)
         except Exception:
             self.rev -= 1           # a failed save leaves the revision where it was: the retry saves this one (T79)
             self.doc.Meta = prev_meta
@@ -845,8 +858,13 @@ class Session:
             except OSError:
                 pass
             raise
+        if data is not None:
+            # Assign a new list so staging a save or reload with copy(self) leaves the live cache alone.
+            copies = (self._autosaves + [(list(self.applied), data)])[-AUTOSAVE_COPIES:]
+            while sum(len(saved) for _, saved in copies) > AUTOSAVE_BYTES:
+                copies.pop(0)
+            self._autosaves = copies
         self.dirty = False
-        self.file_sig = self.disk_sig()
         self.rev_ops[self.rev] = saved_ops
         for old in sorted(self.rev_ops)[:-50]:        # the last 50 revisions are plenty for FreeCAD's open copy
             del self.rev_ops[old]
@@ -854,7 +872,7 @@ class Session:
         return round((time.perf_counter() - t0) * 1000, 1)
 
     def _write(self, tmp, outdir):
-        """save()'s writing: one atomic step (<model>.saving.FCStd -> rename). Raises if any of it fails."""
+        """Write atomically, then return the saved bytes if they fit in the autosave cache."""
         folder = os.path.dirname(self.path)
         os.makedirs(folder, exist_ok=True)
         if not os.access(folder, os.W_OK):          # FreeCAD would only say "Failed to open file" (T79)
@@ -864,8 +882,14 @@ class Session:
             self.doc.saveCopy(tmp)
         floor_bytes = self._floor_bytes if self.undo_floor > 0 else None
         finalize_fcstd(tmp, previous=self.path, floor_bytes=floor_bytes)
-        os.replace(tmp, self.path)
-        self.file_sha = sha256(self.path)
+        # Read after the rename, through the descriptor for the exact file we wrote. FreeCAD can also save here.
+        with open(tmp, "rb") as saved:
+            os.replace(tmp, self.path)
+            stat = os.fstat(saved.fileno())
+            data = saved.read() if stat.st_size <= AUTOSAVE_BYTES else None
+            self.file_sha = sha256_bytes(data) if data is not None else sha256_stream(saved)
+            self.file_sig = (stat.st_mtime_ns, stat.st_size)
+        return data
 
     def write_views(self, outdir):
         """The drawing's views.json (H249): TechDraw on a throwaway copy of the live document, so no TechDraw
@@ -889,7 +913,12 @@ class Session:
                 App.setActiveDocument(self.doc.Name)
             shutil.rmtree(folder, ignore_errors=True)
 
+    def clear_autosaves(self):
+        """Discard saved rebuild starting points when a model is replaced or released."""
+        self._autosaves = []
+
     def close(self):
+        self.clear_autosaves()
         if self.doc is not None:
             App.closeDocument(self.doc.Name)
             self.doc = None

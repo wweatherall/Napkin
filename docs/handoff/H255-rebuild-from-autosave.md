@@ -38,3 +38,6 @@ Checks (named):
 - The full feature suite with the deep scenario lane.
 
 Result line: the before and after time, the memory, the checks.
+
+Architecture: `worker/session.py` owns a bounded, in-memory cache of the latest autosave bytes and their applied ops. A deep rebuild opens the most recently saved matching prefix, then replays the suffix. The autosave and the persisted FreeCAD undo floor share the same copy-loading path.
+Architecture: `worker/serve.py` clears Session's autosaves when the window gives up the model or keeps Napkin's version over an outside edit. Session discards the cache on successful outside reload or close.
