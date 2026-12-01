@@ -63,8 +63,8 @@ Response — Claude (opus-coder), 2026-11-30
   medians of 16: no change 480 -> **57 ms**; push 520 -> 94; push on a cut run 575 -> 148; move 495 -> 73; copy
   507 -> 77; array 521 -> 70; rect 488 -> 69; hole 521 -> 98; paint 496 -> 75; hide 507 -> 92 (undos 60-102 ms).
   Board lists (less mesh names) identical on all 380 syncs; no op failed. Load average high: 13-25 on the main
-  runs, ~12 on the branch runs (other apps busy), so the before numbers are if anything flattered by less, not
-  more, contention than H262's 4.8-6.7 — they match H262's within 2%. The model is rebuilt from H254's recipe
+  runs, ~12 on the branch runs (other apps busy), so the before runs had more contention; but they match H262's,
+  taken at 4.8-6.7, within 2%, so the load didn't inflate them much. The model is rebuilt from H254's recipe
   (fixture x 40, 600 ops, 1,842 objects; H262's had one more push), since H261's file was gone. Scripts, results
   and the model: comitatus/04_Personal_Space/opus-coder/Code_Experiments/h265-export-probe/.
 
