@@ -77,6 +77,7 @@ class MoveActions:
         link = self.doc.addObject("App::Link", "Instance")
         link.LinkedObject = dfn
         link.Placement = dfn.Placement
+        dfn.Placement = App.Placement()              # A46 trial (H270): the hidden definition sits at zero
         link.Label = board_label(bid)
         add_props(link, BodyId=bid, SSRole="body", SSHidden=bool(getattr(obj, "SSHidden", False)))
         if asm is not None:
