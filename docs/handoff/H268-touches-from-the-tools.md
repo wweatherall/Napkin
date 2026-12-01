@@ -1,6 +1,6 @@
 ### H268 — T221: briefs list their files from the tools
 
-Author: Claude (integrator) | Date: 2026-11-30 | Status: open | For: medium
+Author: Claude (integrator) | Date: 2026-11-30 | Status: answered | For: medium
 
 Completes: T221
 
@@ -47,3 +47,46 @@ Request:
 Checks: no tests (G15). The replay in step 2 is the check; put its table in your response.
 
 Result line: the replay's recall (tool vs hand) and the extra-files count, and what the command joins.
+
+Response: Implemented `tools/BUILD_THE_TOUCHES.py` and `tools/brief_touches.py` (extracting `collect_touches` in `tools/dependency_map.py`), updated `docs/integrator.md` ("Writing jobs") and `tools/README.md`, and replayed on the last 30 jobs in `docs/metrics/jobs.jsonl` with `touches_predicted` (H237–H267):
+
+- **Code recall** (`touches_recall` in `job_metrics.py`, 19 jobs with code files): **0.721** (tool) vs **0.721** (hand) — 33 missed code files each. It does **not** beat 0.71 by a clear margin on `touches_predicted` alone because: (1) `touches_predicted` only records file paths without `:<function>`, so `dependency_map.py` caller lookup never fires during replay; (2) `touches_recall` only counts `code` files, not `test` files; and (3) the missed code files were sibling op/feature modules (`worker/arc.py..push.py` in H239, `worker/journal_file.py` in H249/H251, `worker/export.py` + `replay.py` in H257), runner/hook scripts (`tools/fulltest.sh`, `tools/parsecheck.sh`, `tools/featuretest.sh`, `.githooks/pre-commit`), or protocol/contract siblings (`H255`, `H256`, `H267`).
+- **Missed test files**: **35** (tool) vs **44** (hand) across the 30 jobs.
+- **Extra (unused) files**: **166** (mean 5.53/job, tool) vs **13** (mean 0.43/job, hand) — whole-file queries on `tests/test_coverage.json` for shared worker modules (`worker/session.py`, `worker/common.py`, `worker/model.py`) pull in 14–18 test files, which is why `docs/integrator.md` directs the integrator to pass `<file>:<function>` when known and trim by judgment.
+
+| job | hand_rec | tool_rec | hand_miss(c/t) | tool_miss(c/t) | hand_extra | tool_extra | added |
+|---|---|---|---|---|---|---|---|
+| H237 | 0.80 | 0.80 | 1/0 | 1/0 | 0 | 1 | 1 |
+| H238 | 0.50 | 0.50 | 3/2 | 3/2 | 0 | 0 | 0 |
+| H239 | 0.00 | 0.00 | 5/0 | 5/0 | 0 | 0 | 0 |
+| H241 | 1.00 | 1.00 | 0/0 | 0/0 | 2 | 17 | 15 |
+| H240 | 0.33 | 0.33 | 2/14 | 2/14 | 0 | 0 | 0 |
+| H242 | 1.00 | 1.00 | 0/1 | 0/1 | 0 | 16 | 16 |
+| H243 | 1.00 | 1.00 | 0/1 | 0/1 | 0 | 0 | 0 |
+| H244 | 1.00 | 1.00 | 0/0 | 0/0 | 1 | 17 | 16 |
+| H245 | - | - | 0/0 | 0/0 | 0 | 0 | 0 |
+| H246 | - | - | 0/2 | 0/2 | 1 | 1 | 0 |
+| H247 | 1.00 | 1.00 | 0/0 | 0/0 | 0 | 0 | 0 |
+| H248 | - | - | 0/0 | 0/0 | 0 | 0 | 0 |
+| H249 | 0.71 | 0.71 | 2/7 | 2/4 | 1 | 14 | 16 |
+| H250 | - | - | 0/0 | 0/0 | 0 | 0 | 0 |
+| H251 | 0.67 | 0.67 | 1/1 | 1/1 | 1 | 15 | 14 |
+| H254 | - | - | 0/0 | 0/0 | 0 | 0 | 0 |
+| H252 | 0.67 | 0.67 | 1/2 | 1/2 | 0 | 0 | 0 |
+| H253 | 1.00 | 1.00 | 0/0 | 0/0 | 2 | 14 | 12 |
+| H255 | 0.50 | 0.50 | 1/0 | 1/0 | 1 | 16 | 15 |
+| H256 | 0.50 | 0.50 | 8/2 | 8/0 | 0 | 18 | 20 |
+| H257 | 0.58 | 0.58 | 5/8 | 5/6 | 0 | 15 | 17 |
+| H258 | - | - | 0/0 | 0/0 | 0 | 0 | 0 |
+| H259 | - | - | 0/0 | 0/0 | 0 | 0 | 0 |
+| H260 | - | - | 0/0 | 0/0 | 0 | 0 | 0 |
+| H261 | - | - | 0/0 | 0/0 | 0 | 0 | 0 |
+| H262 | - | - | 0/0 | 0/0 | 0 | 0 | 0 |
+| H263 | - | - | 0/0 | 0/0 | 0 | 0 | 0 |
+| H264 | 1.00 | 1.00 | 0/0 | 0/0 | 1 | 1 | 0 |
+| H265 | 1.00 | 1.00 | 0/2 | 0/2 | 1 | 18 | 17 |
+| H267 | 0.43 | 0.43 | 4/2 | 4/0 | 2 | 3 | 3 |
+
+Changed from the brief: regenerated `docs/dependency-map.md` with `python3 tools/dependency_map.py` (P73, generated map).
+
+Result: 30-job replay code recall 0.721 (tool) vs 0.721 (hand), missed tests 35 vs 44, extra unused files 166 vs 13; `tools/BUILD_THE_TOUCHES.py` joins named files, `dependency_map.py` callers + unresolved calls, `test_scope.py` + `tests/test_coverage.json` + `viewport/test_*.gd` test coverage, and `--new-op` / `--new-tool` / `--protocol` pin lists; `TEST_YOUR_CODE_FAST.sh` passed (tools scope, 9/9 suites, 55 s on ea457d8).
