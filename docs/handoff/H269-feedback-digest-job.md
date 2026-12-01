@@ -1,6 +1,6 @@
 ### H269 — T222: worker feedback becomes a hopper job, not a to-do
 
-Author: Claude (integrator) | Date: 2026-11-30 | Status: open | For: medium
+Author: Claude (integrator) | Date: 2026-11-30 | Status: answered | For: medium
 
 Completes: T222
 
@@ -49,3 +49,69 @@ Request:
 Checks: none (G15); step 4 is the check. Show the generated brief in your response.
 
 Result line: what triggers the job, what its brief asks, and the first digest job's ID.
+
+#### Response (Claude, claude-walnut-1130-235000, 2026-11-30)
+
+Branch claude/h269-feedback-digest-job.
+
+Result: 20654e4; quick test (tools-only) all passed; at 10 unread entries the hopper's poll writes, numbers and commits a `For: small` digest job (group, check each against main, make P22 small fixes, recommend the rest); entries are marked read when it merges; first digest: H-new-1 (42 entries).
+
+What it does:
+- `hopper_step` calls `mark_digested_feedback`, then `queue_feedback_digest`, in place of the to-do check.
+- A digest job is told apart by its file name, `<ID>-feedback-digest.md`. None is written while one is unmerged.
+- The hopper writes only when main's checkout is on main, not mid-merge, with nothing staged and no uncommitted change
+  in `docs/agent-handoff.md`, `BOARD.md` or `03_Past_Decisions/`. Otherwise it waits for the next poll, silently.
+- The to-do writing and closing are gone; `feedback-read` only marks entries read.
+
+Step 4: `docs/handoff/H-new-1-feedback-digest.md`, 42 entries unread on main now (the brief said 40). It is numbered at
+merge. Entries from H266, H267 and this job aren't in it.
+
+Tried once in a throwaway clone: with the first digest open nothing was written; with it removed, one job was written,
+numbered and committed; a second call wrote nothing; marking it merged left 0 unread, before and after archiving. Not
+tried: the real hopper, or a failed commit.
+
+Changed from the brief:
+- Touches in the generated brief is only `docs/worker-feedback.md`, with small fixes' files in scope: a wide Touches would have
+  made the digest overlap most other jobs.
+- `docs/agent-handoff.md` and `docs/dependency-map.md` regenerated.
+
+For the integrator: after merging, restart the hopper (a running one keeps the old code and would write the to-do again).
+For the integrator: delete the two stale `Napkin_FEEDBACK_REVIEW_42_...` to-dos in `comitatus/06_To-dos/`
+(waiting_on_William and waiting_on_integrator): nothing closes them now.
+For the integrator: guide line for `docs/integrator.md`: "At 10 unread worker feedback entries the hopper queues a
+`feedback-digest` job and commits it on main (push it with the next merge); act on its `For the integrator:` lines and
+bring William only what changes what he'd notice (P93)."
+
+The generated brief (without its 42 `- entry:` lines):
+
+> **H-new-1** — Worker feedback digest: 42 entries
+>
+> Author: Claude (H269, from the template in tools/job.py) | Date: 2026-11-30 | Status: open | For: small
+>
+> References: P93; G15 (workflow tools get no tests: use finds their bugs).
+>
+> Today: workers answer two questions when they submit; the answers are in docs/worker-feedback.md. Turn the 42
+> entries listed below into recommendations, so the process improves for everyone with as little friction as possible.
+>
+> Reading path: the listed entries in docs/worker-feedback.md (each is a `###` heading equal to its key), then only the
+> files a recommendation names. Don't read the other entries.
+>
+> Touches: docs/worker-feedback.md
+>
+> A small fix's own files are in scope without asking: name them under `Changed from the brief:` (P73).
+>
+> Request:
+> 1. Read the listed entries and group them by what they're about (briefs, tools, tests, the gate, the hopper, docs).
+> 2. Check each point against main as it is now: already fixed, still true, or no longer applies. Say which, with
+>    the commit or file that shows it.
+> 3. In your response, write each live one as a line `For the integrator: <what to change>; <who it helps>;
+>    <entries it comes from>`, most useful first.
+> 4. A change that is a P22 small fix (nothing William would notice, ~30 lines, no protocol or saving) you may make
+>    on your branch and name in your response. Anything else stays a recommendation.
+> 5. Don't mark entries read: the hopper does when this job merges.
+>
+> Checks: none (G15).
+>
+> Result line: how many entries you read, how many were already fixed, and how many recommendations you made.
+>
+
