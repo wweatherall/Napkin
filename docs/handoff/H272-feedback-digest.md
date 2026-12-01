@@ -1,6 +1,6 @@
 ### H272 — Worker feedback digest: 42 entries
 
-Author: Claude (H269, from the template in tools/job.py) | Date: 2026-11-30 | Status: open | For: small
+Author: Claude (H269, from the template in tools/job.py) | Date: 2026-11-30 | Status: answered | For: small
 
 References: P93; G15 (workflow tools get no tests: use finds their bugs).
 
@@ -71,3 +71,40 @@ Entries:
 - entry: 2026-11-30 19:55 — H263 (claude, 1e3a45bb-2eb4-4c4c-ad1b-fbfd3d2983b5, first submit)
 - entry: 2026-11-30 20:56 — H264 (claude, 0b2892df-4266-4302-805c-05d05074f0a2, first submit)
 - entry: 2026-11-30 21:14 — H265 (claude, 51f6bb7a-bebc-4f54-a5ce-b55a4a2c99a8, first submit)
+
+**Response (2026-12-01, gemini, session gemini-ash-1201-012421, branch `gemini/h272-feedback-digest`, commit `2707ded`):**
+
+Grouped the 42 entries in `docs/worker-feedback.md` and checked each point against `main`:
+
+- **Tools (`mutate.py`, `job.py`, `RUN_ONE_TEST.sh`, `brief_touches.py`):**
+  - Already fixed: clean-code baseline + timeout retry in `tools/mutate.py` (`b43ecbd`, H245, H246); `worker/test_scenario.py --models` (H243); `find_duplicates.app_files()` (H247); `GET_A_JOB.py` printing `cd <worktree>` first (`fbc7b66`, H262); `tools/job.py` `scratch_note()` listing `scratch/` in return notes (`fbc7b66`, H260); `worker/lifecycle_test` deleted (H252); `tools/brief_touches.py` / `BUILD_THE_TOUCHES.py` (`ea457d8`, H256, H265).
+  - Fixed in this job (P22): `tools/RUN_ONE_TEST.sh` now prints `(log: $OUT/$TEST_NAME.log)` on normal completion too (H240).
+  - Still true: `tools/mutate.py --score` still skips stale targets without line-diff remapping and has no `--score` resume, `--function NAME`, or survivor-only mode (H244, H245, H246, H250, H251); `tools/job.py` worktree creation does not set `core.hooksPath` (H252), `return_job` does not include unanswered scope/William questions in return notes (H240), `job.py run` has no load-average/quiet-machine check and its 10-min limit is undocumented for long `--score` runs (H243, H262); `tools/brief_touches.py` has no `--contract` pin (H239); no `tools/` check flags `.napkin.json` outside `worker/update_old_files.py` (H248).
+- **Tests (`viewport/`, `probes/`, `tools/test_job.py`):**
+  - Already fixed: `probes/` persistent folder (`ef1e352`, H254, H264, H265); `T215` Move-undone-before-answer bug (`1db5e94`, H260).
+  - Still true: `viewport/` still has 5 separate `class FakeClient` definitions without shared deep-copying (`viewport/test_{reconcile,document,selection,units,tool_context}.gd`, H264); no shared frame-timing hook in Godot test mode (H261); `tools/test_job.py` temp repos have no `.gitignore` helper (H225); fresh full mutation run still needed (`H271`, H246, H250).
+- **The gate (`tools/gate.sh`, ledger):**
+  - Already fixed: gate verdicts + commit + log path recorded in `.git/napkin-gate-verdicts.jsonl` (`a698cc8`, H242, H263).
+  - Still true: `tools/gate.sh` does not write a verdict+commit file inside `$OUT` itself (H242); return notes are not in the job-metrics ledger (`docs/metrics/jobs.jsonl`, H263); `gate.sh` intentionally does not honour `tests/known_failures.txt` for feature tests (line 183, H250).
+- **The hopper:**
+  - Already fixed: `For:` line is now a binding size + optional brand (`a632352` / `76adcaf`, P95/T219, H258).
+- **Docs (`BOARD.md`, `worker/CLAUDE.md`):**
+  - Already fixed: composite test relationships documented in `worker/CLAUDE.md` (`fbc7b66`, H249).
+  - Fixed in this job (P22): `BOARD.md` step 4 now shows `python3 tools/job.py run -- python3 tools/job.py test` (H247).
+- **Briefs (authoring checklists & domain reminders):**
+  - Still true: `tests/reading_cost.json` is stale past H215 (H263); feature runner only forwards `FAIL` lines (H226); domain-specific brief checklists from H227–H238, H241, H248, H251, H253, H255, H257, H259.
+
+For the integrator: Add line-diff remapping of stale mutation targets and --score resume (skipping IDs already in score-<name>.jsonl) plus --function NAME and survivor-only scoring to tools/mutate.py; workers running mutation-based composite/coverage jobs; H244, H245, H246, H250, H251
+For the integrator: Run a fresh full mutation pass (or finish H271) before queueing more composite-test jobs so stale target counts drop; workers scoring dense/composite tests; H246, H250
+For the integrator: Set core.hooksPath=.githooks (via extensions.worktreeConfig or worktree setup) when tools/job.py creates a job worktree so plain git commit runs the dependency-map and guard hooks; all workers; H252
+For the integrator: Carry any unanswered scope/William question in the return notes when tools/job.py return_job returns a job, and keep return notes in the job-metrics ledger; resuming workers and metrics jobs; H240, H263
+For the integrator: Add a load-average warning (or quiet-machine check) to tools/job.py run for timing jobs and document that jobs >10 min (like full mutate.py --score) exceed job.py run's 10-minute watchdog; workers running timing or scoring jobs; H243, H262
+For the integrator: Extract one shared FakeClient helper (deep-copying sent payloads) in viewport/ instead of 5 per-file FakeClient classes, and add a shared frame-timing hook in Godot test mode; viewport test authors and performance probes; H261, H264
+For the integrator: Add a tools/ check (or hook) flagging .napkin.json references outside worker/update_old_files.py, and add a .gitignore helper to tools/test_job.py temp repos so __pycache__/ and scratch/ don't dirty minimal fixtures; tools and worker maintainers; H225, H248
+For the integrator: Add a --contract pin (for op_contracts source declarations alongside generated JSON) to tools/brief_touches.py, and update/note stale tests/reading_cost.json past H215 in metrics briefs; brief authors and metrics workers; H239, H263
+For the integrator: Also write a one-line verdict+commit file into gate.sh's $OUT log folder (beyond .git/napkin-gate-verdicts.jsonl) and document in briefs when feature-runner diagnostics need to surface beyond FAIL lines; resuming workers and test authors; H226, H242
+For the integrator: Keep brief-authoring checklists for domain-specific jobs: rebuild+rollback for derived-draft briefs (H233), saved native value+viewport delivery for reopen briefs (H232), tool-context callers/doubles (H234), contract-tightening Python+wire capture (H235), shared STEP/fixed-camera/no-anim checks (H229), scroll-viewport click assertions (H230), shortcut-vs-click fixture splits (H231), crash-report offset+UUID matching and packaged smoke test (H228), sanitized per-agent transcript/queue fixtures (H227), explicit merge resolution and failing sleep callbacks in queue/integration fixtures (H236, H237), preserving adjacent org checkout and naming both test_inventory.json and test_coverage.json in coverage briefs (H238), live-worker views.json readiness event and actual composer test name (H241), mutation JSON fields and DEFAULT_PATHS fixture trap in review briefs (H248, H251), paired live-save and undo benchmark runner / reply-order checks (H253, H255, H259), and production-reader inventories (H257); brief authors and workers; H227, H228, H229, H230, H231, H232, H233, H234, H235, H236, H237, H238, H241, H248, H251, H253, H255, H257, H259
+
+Changed from the brief: `tools/RUN_ONE_TEST.sh` (P22 small fix: print log path on normal completion too, H240), `BOARD.md` (P22 small fix: show `python3 tools/job.py run -- python3 tools/job.py test` in step 4, H247); verified via `tools/RUN_ONE_TEST.sh tools/test_featuretest.py` (56/56) and `python3 tools/job.py test` on `2707ded` (tools scope, 9/9 feature suites, 320/320).
+
+Result: 42 entries read; 6 wholly fixed on main (H249, H254, H258, H260, H265, plus H247 with this job's BOARD.md fix) and 9 partially fixed (H242, H243, H245, H246, H252, H256, H262, H263, H264); 2 P22 small fixes made; 10 recommendations
