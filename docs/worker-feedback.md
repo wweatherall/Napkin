@@ -216,3 +216,7 @@
 ### 2026-11-30 18:53 — H259 (codex, 01a22f14-47ff-7fe0-8638-9ae7460d9ddb, first submit)
 - **How was working on this job in our code base?** Following sync and reload after H257 made the main disagreement clear. The current cache already stores each board list along with its display data.
 - **Any improvements you can think of?** Pin reply ordering and cached undo versus external reload with focused checks before splitting the subscribers. Measure frame time while a large reply is applied.
+
+### 2026-11-30 20:10 — H261 (claude, 95e7a307-6ee5-4aa3-9812-53dc2241ce36, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** Codex's model script and timing points were a good start and the integrator's note on what existed was accurate; the missing driver was most of the work. The brief's --heavytest suggestion can't run on a 200-board model.
+- **Any improvements you can think of?** A shared frame-timing hook in test mode (longest frame per stage) would save the next performance probe from patching a copy of viewport/.
