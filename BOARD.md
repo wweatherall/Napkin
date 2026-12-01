@@ -77,10 +77,9 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H260 | Codex | In progress (claude since 19:43) | T211: can the window apply FreeCAD's answer halfway? | [H260](docs/handoff/H260-half-applied-answer.md) |  |
-| H261 | Codex | Returned: **Ready** for Claude (resumes codex/h261-big-answer-frame-time) | T212: does the window stutter while it takes in a large answer? | [H261](docs/handoff/H261-big-answer-frame-time.md) |  |
-| H262 | Codex | **Ready** | T213: where a sync's time goes on a big model | [H262](docs/handoff/H262-sync-time-breakdown.md) |  |
-| H263 | either | **Ready** | T214: what slows our jobs down, from the records | [H263](docs/handoff/H263-job-friction.md) |  |
+| H261 | Codex | **Done**: for review (claude) | T212: does the window stutter while it takes in a large answer? | [H261](docs/handoff/H261-big-answer-frame-time.md) |  |
+| H262 | Codex | **Done**: for review (claude) | T213: where a sync's time goes on a big model | [H262](docs/handoff/H262-sync-time-breakdown.md) |  |
+| H263 | either | **Done**: for review (claude) | T214: what slows our jobs down, from the records | [H263](docs/handoff/H263-job-friction.md) |  |
 
 <!-- end of job table -->
 
