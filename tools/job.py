@@ -2959,7 +2959,7 @@ def save_settings(cwd, session, words, out=print, finder=None):
         out(f"refused: fix the edit (or put it back with git checkout -- {rel}) and save again")
         return 1
     r = git(root, "-c", "core.hooksPath=.githooks", "commit", "-q", "-m", f"Hopper settings: {words}", "-m",
-            f"Saved by {session} on William's word (P88).\n\nArchitecture-Impact: none - hopper settings only",
+            f"Saved by {session} on William's word (P88).",
             "--", rel)
     if r.returncode:
         out("refused: the commit failed: " + (r.stderr or r.stdout).strip()[-300:])

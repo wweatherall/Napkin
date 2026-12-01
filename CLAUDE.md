@@ -27,7 +27,7 @@ deleted). Ask William before countermanding an Active decision.
   lock, ID numbering, and what decides which app tests run.
 - Small fixes (P22): nothing he'd notice changes (or the code is made to do what a logged decision says), no
   protocol, file format, module boundary or saving is touched, ~30 lines or less. Commit on the `small-fixes`
-  branch after the quick test (`Architecture-Impact: none - <reason>`), no Work list row or handoff; the
+  branch after the quick test, no Work list row or handoff; the
   integrator merges and pushes it when the gate passes. List the fixes for him at the end of the session. Bigger
   becomes a Work list item.
 - FreeCAD 1.1.4 is installed: don't work around bugs it no longer has. The AppKit rebuild (T25) waits for a
@@ -40,21 +40,18 @@ deleted). Ask William before countermanding an Active decision.
 - The integrator is the one Claude session William named, holding the lock (P16, P19); only it merges and pushes,
   and its work is in `docs/integrator.md`. Every other session is a worker: "check the board" means follow
   `BOARD.md`. Codex reads `AGENTS.md` and Gemini `GEMINI.md` (AGENTS.md plus its differences); keep them in step.
-- Commit with `git -c core.hooksPath=.githooks commit`. Watched code (`tools/check_architecture.py` `watched`):
-  the .py, .gd, .godot and .tscn files under worker/ and viewport/, except tests (`test_*`, `tests.gd`,
-  `test_load.py`), plus `tools/build_app.sh`. A commit changing watched code says `Architecture-Impact:
-  in the handoff - H0NN` (that entry's `Architecture:` lines committed) or `Architecture-Impact: none - <specific
-  reason>`, which the reviewer checks.
+- Commit with `git -c core.hooksPath=.githooks commit`. There is no architecture map to keep (P90): William
+  asks the integrator, who answers from the code; `python3 tools/dependency_map.py callers <file:fn>` finds callers.
 - Scratch files and logs go in `scratch/` inside your worktree, never /private/tmp (P25).
 - Handoff entries: `docs/agent-handoff.md`. Don't read big shared documents whole: read a ruling with
   `python3 tools/log.py show I34` (or `03_Past_Decisions/rulings/I34.md`); read `Codex's suggestions.md`,
-  `FREECAD_FEATURE_MAP.md` and `ARCHITECTURE.md` by section.
+  `FREECAD_FEATURE_MAP.md` and `docs/protocol.md` by section.
 
 ## How it works
 Each part has its own guide, loaded when you work in that folder: `worker/CLAUDE.md` (the FreeCAD side: modules,
 how a model is built, sync and saving, FreeCAD's traps, worker tests), `viewport/CLAUDE.md` (Godot: drafts,
 confirmed meshes, the worker link, typed values, drawing rules, viewport tests) and `viewport/tools/CLAUDE.md`
-(the tool interface and how a tool makes an action). ARCHITECTURE.md is the full map and protocol.
+(the tool interface and how a tool makes an action). `docs/protocol.md` is the window-worker protocol.
 - `viewport/` (Godot 4.6) draws every action at once as a draft and sends the op list to the worker; FreeCAD
   catches up and the real mesh replaces the draft, with the confirmation wave (W01–W09).
 - `worker/` (inside `freecadcmd`, started by `replay.py`) keeps a live FreeCAD document per model and turns each

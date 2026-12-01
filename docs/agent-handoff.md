@@ -16,7 +16,6 @@ Shared scratchpad for all agents (Claude, Codex, Gemini). Created on 2026-11-21 
 - [Decision log](../03_Past_Decisions/decision-log.md): William's decisions, open questions, Work list and tunables (P09). Active decisions take precedence over suggestions; follow P01 for changes.
 - [Codex's suggestions](../Codex%27s%20suggestions.md): detailed proposals and feature backlog, including S17 surface projection and branching history.
 - [FreeCAD feature map](../FREECAD_FEATURE_MAP.md): native FreeCAD counterparts and capability checks.
-- [Architecture](../ARCHITECTURE.md): architecture reference and proposed improvements; check against current code as implementation evolves.
 
 ## Open exchanges
 

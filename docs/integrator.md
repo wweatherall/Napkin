@@ -2,7 +2,8 @@
 
 What only the integrator does. Workers (every other session, Claude or Codex) don't need this page: CLAUDE.md
 and BOARD.md are theirs. The shared rules are in BOARD.md's worker steps (Touches, placeholder IDs,
-Architecture: lines, the response) and CLAUDE.md (commit trailers); this page says what the integrator does with them.
+the response) and CLAUDE.md; this page says what the integrator does with them. There is no architecture map
+(P90): when William asks how something fits together, answer from the code.
 
 ## The role and the lock
 - One Claude session is the integrator (P16), and it holds the lock (`python3 tools/integrator.py status`, P19).
@@ -91,15 +92,12 @@ Architecture: lines, the response) and CLAUDE.md (commit trailers); this page sa
 - Review every done job (Codex's `codex/*` branches too). Read each `Changed from the brief:` line first (P44):
   accept it, or return the job; one that changes what William would notice goes to him (`integrate.py` also stops
   with the merge staged when any response has one, prints them under "for you now:", and records them in the merge
-  commit on `--continue`; `--yes` doesn't skip this stop). Check the response's `Architecture:` lines (`owns`,
-  `uses`, free text) against the code to confirm they're true (P32): `integrate.py` works out added/removed files,
-  changed headers, and added/removed dependencies from the maps after the gate passes, and stops if any added file
-  lacks an `owns` line or any added dependency lacks a `uses` line. For a brief with a "What can fail" section, check that each case
+  commit on `--continue`; `--yes` doesn't skip this stop). For a brief with a "What can fail" section, check that each case
   listed there has its named check, and that the check fails without the change where it can (P42). Merge what's good with
   `python3 tools/MERGE_JOB.py <branch> --as <name> --push --yes` (P20, P49). It runs the gate, `tools/TEST_BEFORE_MERGING.sh` (P18; when only tools, hooks, docs or top-level guides changed, it runs parse and `tools-*` feature tests and skips viewport, worker and full tests; `--full` or `GATE_FULL=1` forces everything); flags
   files the branch changed outside its job's Touches list; renumbers a PROTOCOL_VERSION bump on top if main moved
   on meanwhile (A35); removes the job's worktree and branch, marks it merged, records Results and pushes `main` without
-  stopping (drop `--yes` if you ever want to stop before pushing; `--yes` never skips P28/P44 pauses).
+  stopping (drop `--yes` if you ever want to stop before pushing; `--yes` never skips the P44 pause).
 - Put one that fails review or the gate back with `python3 tools/RETURN_JOB.py <id> "<notes>"`; hand a job to another agent (moving its worktree into `../.worktrees/<checkout>/` if needed, P63) with `python3 tools/job.py reassign <id> --to claude|codex|gemini ["<notes>"]`.
 - Placeholder IDs (T74): integrate.py runs `tools/number_ids.py` at merge, giving each I-new-N, T-new-N, H-new-N
   the next free number. It numbers only placeholders that are IDs (a log row, a handoff entry's file or heading, and
@@ -138,13 +136,6 @@ The review generated every `review_every` recorded merges appears in William’s
 the next to-do sync removes it. The next review replaces the preceding one. William can adjust the cadence and
 the scorecard’s relative finding margin in `tools/hopper_settings.toml`.
 
-## The map (P28)
-- `ARCHITECTURE.md` and `docs/protocol.md` are yours. A job with `Architecture:` lines stops at merge with the
-  merge staged and prints them: write them in (the reviewer checks prose against code), then
-  `MERGE_JOB.py --continue --as <name> --push --yes`.
-- On main the map changes in the same commit as the code. The PR check (`tools/check_architecture.py --range`,
-  read as a branch) is an additional omission detector, not a replacement for review.
-
 ## Writing jobs
 - **Queue an item with its draft in one step** (C13): `python3 tools/QUEUE_A_JOB.py "text" --covers "files" --slug name
   [--after "..."] --trailer "..."` on main adds the Work list item, writes `docs/proposals/<ID>-<slug>.md` to fill in,
@@ -168,7 +159,7 @@ the scorecard’s relative finding margin in `tools/hopper_settings.toml`.
   names meet (P45; the tools check it once T112 is built, until then compare by eye).
 - A job meant to share files with another (a trial that merges that job's branch first, like H098 on H093) says
   `| Builds on: H0NN` in its Author line: the queue then doesn't hold it back for that overlap.
-- The shared hot spots (the decision log's indexes, the handoff, viewport/main.gd, the map) stay small edits
+- The shared hot spots (the decision log's indexes, the handoff, viewport/main.gd) stay small edits
   made once the work is done.
 - A job touching saving, reloading or the worker link gets a "What can fail" section in its brief (P42; the
   entry template has it): you write it, from reading the code, since you aren't the builder. For a scored risk,
@@ -178,8 +169,6 @@ the scorecard’s relative finding margin in `tools/hopper_settings.toml`.
 - A follow-up a job takes on: clear its line from docs/follow-ups.md yourself when you write the job (the brief names
   it), so jobs don't all list that file and overlap (H148, H149). If a worker must clear one, it goes on Touches and in
   the code commit, before the quick test: `job.py done` reuses a pass only across commits that change the handoff (H091).
-- Workers' code commits often lack the `Architecture-Impact:` line (H149): integrate.py then stops; check it and give
-  `--impact "none - <reason>"` on `--continue`.
 - Every rule in a brief says what it's for, in a clause: the invariant it keeps or the case it prevents (P44).
   Before writing a rule that sets one value of a linked pair or group (two angles, a range, a count and its
   list), check the state it leaves the others in. The worker may depart from a rule whose letter defeats its
@@ -195,7 +184,7 @@ the scorecard’s relative finding margin in `tools/hopper_settings.toml`.
   whole lifetime of what the job moves, and who owns what (T107, dropped in favour of this; H083 is the model).
 
 ## Traps seen at merge
-- A paused merge (`--continue`) accepts changes only to ARCHITECTURE.md and docs/protocol.md. Folder-guide
+- A paused merge (`--continue`) accepts no changes since the gate (`--continue --regate` re-gates). Folder-guide
   updates a response asks for go in a commit of their own after the merge.
 - A branch started from an older main that touches files main changed since: merge main into it in a scratch
   worktree first and integrate that.

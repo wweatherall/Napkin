@@ -628,7 +628,7 @@ def role_brief(role):
     if role == "integrator":
         return [
             "Integrator checklist (docs/integrator.md):",
-            "  Guide: read docs/integrator.md only (skip CLAUDE.md and BOARD.md upfront; owns BOARD.md, ARCHITECTURE.md, docs/protocol.md; only you merge/push).",
+            "  Guide: read docs/integrator.md only (skip CLAUDE.md and BOARD.md upfront; owns BOARD.md; only you merge/push).",
             "  Lock: python3 tools/HOLD_THE_INTEGRATOR_LOCK.py <session> --william [--archive <ID> --push] (writes .git/, run outside sandbox / BypassSandbox: true; --role never grants authority).",
             "  Watch: run python3 tools/WAIT_FOR_THE_NEXT_JOB.py in the background (no timed check-ins, P39).",
             "  Notes: pre-/clear notes are printed inline above; archive with HOLD_THE_INTEGRATOR_LOCK.py --archive <ID> --push (or python3 tools/ARCHIVE_A_FINISHED_JOB.py <ID> --push).",

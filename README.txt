@@ -41,7 +41,6 @@ The default renderer is Compatibility; changing renderers is not needed to use t
 Documentation
 - CLAUDE.md: shared development workflow, build/test commands and project overview.
 - AGENTS.md: Codex-specific instructions.
-- ARCHITECTURE.md: system map, state ownership, communication and persistence.
 - worker/CLAUDE.md, viewport/CLAUDE.md, viewport/tools/CLAUDE.md: local rules and tests.
 - viewport/README.md: direct Godot launch and command-line overrides.
 - 03_Past_Decisions/decision-log.md: approved decisions, open questions and the Work list.

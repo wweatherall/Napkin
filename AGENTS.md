@@ -1,7 +1,6 @@
 # Codex instructions for Napkin
 
-[CLAUDE.md](CLAUDE.md) describes the project; its folder guides apply to you too. Other questions:
-[ARCHITECTURE.md#documentation-ownership](ARCHITECTURE.md#documentation-ownership).
+[CLAUDE.md](CLAUDE.md) describes the project; its folder guides apply to you too.
 
 - Start every session with `python3 02_Habits/REMEMBER_WHO_YOU_ARE.py --role worker` (or `--role integrator` if William named you
   integrator; add a Work list ID, e.g. `T54`, for its row). As integrator, start with `02_Habits/REMEMBER_WHO_YOU_ARE.py --role integrator`
@@ -25,8 +24,7 @@
   `python3 tools/job.py wait --scope "<question>"`. For behaviour, wording or what is saved, ask William in chat and run
   `python3 tools/job.py wait "<question>"`. Run either command in the background. After a timeout, run the
   same command again. Quote the queue's answer in the handoff response.
-- Commit with `git -c core.hooksPath=.githooks commit`; watched code needs `Architecture-Impact: in the handoff -
-  H0NN` or `Architecture-Impact: none - <specific reason>`.
+- Commit with `git -c core.hooksPath=.githooks commit`.
 - Scratch files and logs go in `scratch/` inside your worktree, never /private/tmp (P25).
 - Small fixes: CLAUDE.md's light path (P22), on `codex/small-fixes`.
 - Handoff entries: [docs/agent-handoff.md](docs/agent-handoff.md). Nothing notifies Claude: tell William what's

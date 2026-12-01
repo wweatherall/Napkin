@@ -45,10 +45,14 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | P12 | One Claude session is the integrator: it keeps the Work list, hands out jobs to other C... | Superseded |
 | P13 | One Claude session is the integrator: it keeps the Work list, hands out jobs to other C... | Superseded |
 | P27 | A worker session does at most 3 jobs in a row: after job.py done it takes the next Read... | Superseded |
+| P28 | ARCHITECTURE.md and docs/protocol.md are the integrator's: a worker doesn't edit them; ... | Superseded |
 | P30 | The target architect reasons about abstractions and owns the architecture map without r... | Superseded |
+| P31 | Workers must supply an abstract structural report explaining how their new code integra... | Superseded |
+| P32 | The integrator verifies worker structural reports against implementation as part of its... | Superseded |
 | P48 | Trial, from 2026-11-23 for a couple of days: Gemini (neon) is the full integrator in pl... | Superseded |
 | P55 | Paths use underscores, and the code base is named after the app: ~/Sites/Organization/0... | Superseded |
 | P59 | The first move takes decision-log.md and decision-archive.md into Napkin/02_Past_Decisi... | Superseded |
+| P72 | The structural report (designs P31/P32): at merge, integrate.py works out the structura... | Superseded |
 | P76 | While Gemini has 10% or less left of its 5-hour or weekly quota, the hopper gives it no... | Superseded |
 | P77 | While Gemini has 10% or less left of its 5-hour or weekly quota, the hopper gives it no... | Superseded |
 | P83 | The hopper gives Codex and Gemini no new job unless more than 15% of both their 5-hour ... | Superseded |
@@ -228,6 +232,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T160 | Check every field the window sends in an op is one the worker reads (today unknown fiel... | Done |
 | T162 | Fits become their own ops: plane_fit and replace_fit leave property_edit as fit and unf... | Done |
 | T166 | Integrator's doubts about H205, for William to look at once it has run for a few days: ... | Done |
+| T220 | ARCHITECTURE.md in levels: decide with William whether the map is useful and how to mak... | Done |
 
 ## Details
 

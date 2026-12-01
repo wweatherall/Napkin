@@ -2,8 +2,8 @@
 
 Godot 4.6, Compatibility renderer (on a Mac it draws through Metal; Forward+ hatches edges on thin faces, Q5).
 Everything you see and touch: tools, instant drafts, the confirmation wave, typed values, panels. FreeCAD is the
-evaluator; this side predicts. The top-level CLAUDE.md has the overview; ARCHITECTURE.md the module map and
-protocol (update it in the same commit when you change either). Tools have their own guide in `tools/CLAUDE.md`.
+evaluator; this side predicts. The top-level CLAUDE.md has the overview; docs/protocol.md the protocol
+(update it in the same commit when you change it). Tools have their own guide in `tools/CLAUDE.md`.
 
 ## Files
 - `main.gd` (~890 lines; split in T39 / T41 / T75 / T113 / H177 / H187): setup, materials (`_lines` still forwards to the presenter for callers that want a node),

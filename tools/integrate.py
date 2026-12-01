@@ -2,9 +2,9 @@
 """Merge one agent branch into main (P20): the integrator's steps, in one command.
 
   python3 tools/integrate.py <branch> --as <name> [--status T33=Done ...] [--subject I-new-N=Snapping ...]
-                             [--push [--yes]] [--no-gate] [--impact "<reason>"] [--job H0NN]
-  python3 tools/integrate.py --continue [--regate] --as <name> [--push [--yes]] [--impact "<reason>"]
-                             after a merge stopped for the map (P28), brief changes (P44), a gate failure, or a refused commit
+                             [--push [--yes]] [--no-gate] [--job H0NN]
+  python3 tools/integrate.py --continue [--regate] --as <name> [--push [--yes]]
+                             after a merge stopped for brief changes (P44), a gate failure, or a refused commit
 
 Run in the main checkout, on main, clean, holding the integrator lock (tools/integrator.py). In order:
  1. git merge --no-ff --no-commit <branch>
@@ -19,7 +19,7 @@ Run in the main checkout, on main, clean, holding the integrator lock (tools/int
     Resolution line, moved to the archive; --status sets a Work list item's status (Done moves it to
     03_Past_Decisions/decision-archive.md); then number_ids.py again and the decision-log and handoff checks
  5. tools/gate.sh (the quick and full tests, tests/known_failures.txt); a failing gate stops here, uncommitted
- 6. commit ("Merge <branch>: <its subject>"; --impact adds an Architecture-Impact line), then --push pushes main
+ 6. commit ("Merge <branch>: <its subject>"), then --push pushes main
  7. the job queue (P24, tools/job.py): the job is marked merged, its worktree removed and its branch deleted;
     --job H0NN names the job a scratch branch delivers (main merged into the job's branch first, then that
     scratch branch integrated), so that job, its worktree and its own branch go too. Job metrics are recorded
@@ -31,13 +31,11 @@ Run in the main checkout, on main, clean, holding the integrator lock (tools/int
 9. follow-ups (P26, T97): each answered entry's "Follow-up: <what>" lines are appended to docs/follow-ups.md as
    "- <H0NN> (<date>): <what>" in the merge commit (one already there isn't added twice); its "For the integrator:
    <what>" lines are printed after the merge, under "for you now:"
-10. the map (P28, T100) and brief changes (P44): workers don't edit ARCHITECTURE.md or docs/protocol.md; an answered
-   entry's "Architecture: <what>" lines say what the change does to them, and "Changed from the brief: <what>" lines
-   record departures from the brief. With any (for the map, when no --impact), it stops before step 6, the merge
-   staged, and prints them under "for you now:" marked "map:" / "changed:": write the map in (checked against the
-   code) and review each brief change, then `integrate.py --continue --as <name> [--push [--yes]]` does steps 6-9
-   (brief changes are recorded in the merge commit message; `--yes` doesn't skip the stop). A refused merge commit
-   (the architecture hook) is left the same way: stage the map or give --impact, then --continue
+10. brief changes (P44): an answered entry's "Changed from the brief: <what>" lines record departures from the
+   brief. With any, it stops before step 6, the merge staged, and prints them under "for you now:" marked
+   "changed:": review each, then `integrate.py --continue --as <name> [--push [--yes]]` does steps 6-9 (they are
+   recorded in the merge commit message; `--yes` doesn't skip the stop). A refused merge commit is left the same
+   way: fix it, then --continue. (No architecture map since P90.)
 BOARD.md's job table is generated (tools/job.py board): a conflict in it is settled by rebuilding it. In a BOARD.md
 conflict — or a clean BOARD.md merge where the branch changed BOARD.md (H091) — main's Order line, "## Jobs"
 section (the table) and "## Notes" (the integrator's) are kept; any other section the branch alone changed is the
@@ -54,7 +52,6 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import architecture_map
 import dependency_map
 import handoff
 import integrator
@@ -516,7 +513,7 @@ def result_line(text):
 
 
 RESPONSE_FIELD = re.compile(
-    r"^[ \t]*[-*]?[ \t]*(Follow-up|For the integrator|Architecture|Changed from the brief|From FreeCAD|Result):[ \t]*(.*)"
+    r"^[ \t]*[-*]?[ \t]*(Follow-up|For the integrator|Changed from the brief|From FreeCAD|Result):[ \t]*(.*)"
 )
 RESPONSE_HEADING = re.compile(r"(?m)^(?:#{1,6}[ \t]+Response\b|\*\*Response\b|Response (?:—|from\b))")
 FOLLOW_UPS = "docs/follow-ups.md"
@@ -561,11 +558,6 @@ def follow_ups(text):
 def for_integrator(text):
     """A response's "For the integrator: <what>" lines."""
     return response_values(_response_body(text, fallback_all=True), "For the integrator")
-
-
-def architecture(text):
-    """A response's "Architecture: <what>" lines (P28): what the change does to the map or the protocol."""
-    return response_values(_response_body(text, fallback_all=True), "Architecture")
 
 
 def _strip_fenced_blocks(text):
@@ -718,7 +710,6 @@ class Integration:
     argv: list
     root: str
     name: str
-    impact: str | None
     branch: str = ""
     jid: str | None = None
     delivers: str | None = None
@@ -755,9 +746,9 @@ def run_steps(s, steps):
 # - Preflight the log's subject questions before merging, so a question leaves main untouched.
 # - Settle and check all conflicts before staging: git add clears the unmerged mark even with markers left.
 # - Discover answered entries, then number before reading/archiving them: their paths and cited IDs can change.
-# - Capture Result/Follow-up/Architecture lines before archiving; apply statuses and rebuild lists afterwards.
-# - Keep the existing gate BEFORE the map pause: its saved tree is what --continue checks. The pause precedes
-#   the commit; continuation stages only map files and refuses other changes instead of repeating the gate.
+# - Capture Result/Follow-up/Changed lines before archiving; apply statuses and rebuild lists afterwards.
+# - Keep the existing gate BEFORE the brief-change pause: its saved tree is what --continue checks. The pause
+#   precedes the commit; continuation refuses any change since instead of repeating the gate.
 # - Commit before deleting jobs/worktrees; record results with that merge's ID, then show them before any push.
 def main(argv):
     if argv and argv[0] == "--batch":
@@ -769,9 +760,8 @@ def main(argv):
         return 2
     branch, name = argv[0], argv[argv.index("--as") + 1]
     jid = argv[argv.index("--job") + 1] if "--job" in argv and argv.index("--job") + 1 < len(argv) else None
-    impact = argv[argv.index("--impact") + 1] if "--impact" in argv else None
     root = git("rev-parse", "--show-toplevel").stdout.strip()
-    return run_steps(Integration(argv, root, name, impact, branch, jid), MERGE_STEPS + FINISH_STEPS)
+    return run_steps(Integration(argv, root, name, branch, jid), MERGE_STEPS + FINISH_STEPS)
 
 
 def check_start(s):
@@ -926,7 +916,7 @@ def number_entries(s):
 def archive_entries(s):
     root, answered, statuses, say = s.root, s.answered, s.statuses, s.say
     status_tids = {t for t, _ in statuses}
-    results, missing, later, now, maps, changed, completes = [], [], [], [], [], [], []
+    results, missing, later, now, changed, completes = [], [], [], [], [], []
     metrics_jobs = []
     for rel in answered:
         text = open(os.path.join(root, rel), encoding="utf-8").read()
@@ -937,7 +927,6 @@ def archive_entries(s):
                 completes.append(c_tid)
         later += [(hid, w) for w in follow_ups(text)]
         now += [(hid, w) for w in for_integrator(text)]
-        maps += [(hid, w) for w in architecture(text)]
         changed += [(hid, w) for w in changed_from_brief(text)]
         if got and tid:
             results.append((hid, tid) + got)
@@ -947,7 +936,7 @@ def archive_entries(s):
     added = add_follow_ups(root, later)
     if added:
         say(f"follow-ups: {len(added)} added to {FOLLOW_UPS}")
-    s.payload.update(results=results, missing=missing, now=now, maps=maps, changed=changed, completes=completes,
+    s.payload.update(results=results, missing=missing, now=now, changed=changed, completes=completes,
                      metrics_jobs=metrics_jobs)
     return s
 
@@ -999,7 +988,7 @@ def _build_merge_state(s):
         msg += "\nOutside its Touches list: " + ", ".join(s.extra) + "."
     for hid, what in s.payload.get("changed", []):
         msg += f"\nChanged from the brief ({hid}): {what}"
-    s.payload.update(branch=s.branch, job_branch=s.delivers if s.delivers != s.branch else None, msg=msg, impact=s.impact)
+    s.payload.update(branch=s.branch, job_branch=s.delivers if s.delivers != s.branch else None, msg=msg)
 
 
 def run_gate(s):
@@ -1020,134 +1009,32 @@ def run_gate(s):
     return s
 
 
-_ARCH_OWNS_RE = re.compile(r"^\s*`?([^\s:`]+)`?\s+owns\b", re.IGNORECASE)
-_ARCH_USES_RE = re.compile(r"^\s*`?([^\s:`]+)`?\s+uses\s+`?([^\s:`]+)`?(?:\s*:|\s|$)", re.IGNORECASE)
-
-
-def _structure_changes(root, base_ref="HEAD"):
-    arch_diff = {"added": [], "removed": [], "changed": []}
-    arch_rel = architecture_map.ARCHITECTURE
-    has_arch = (os.path.isfile(os.path.join(root, arch_rel))
-                or git("cat-file", "-e", f"{base_ref}:{arch_rel}", root=root).returncode == 0)
-    if has_arch:
-        old_arch_r = git("show", f"{base_ref}:{arch_rel}", root=root)
-        old_arch = old_arch_r.stdout if old_arch_r.returncode == 0 else ""
-        body, _ = architecture_map.build_map(Path(root))
-        arch_diff = architecture_map.diff(old_arch, body)
-
-    dep_diff = {"added": [], "removed": []}
-    dep_rel = dependency_map.OUTPUT
-    has_dep = (os.path.isfile(os.path.join(root, dep_rel))
-               or git("cat-file", "-e", f"{base_ref}:{dep_rel}", root=root).returncode == 0)
-    if has_dep:
-        old_dep_r = git("show", f"{base_ref}:{dep_rel}", root=root)
-        old_dep = old_dep_r.stdout if old_dep_r.returncode == 0 else ""
-        new_dep = dependency_map.render_map(Path(root))
-        dep_diff = dependency_map.diff(old_dep, new_dep)
-
-    return arch_diff, dep_diff
-
-
-def check_structure(s, base_ref="HEAD"):
-    """Compare main's and the merged tree's module and dependency maps; flag unexplained additions (P31)."""
-    root, say = s.root, s.say
-    arch_diff, dep_diff = _structure_changes(root, base_ref=base_ref)
-    if not any(arch_diff.values()) and not any(dep_diff.values()):
-        s.payload["unexplained_structure"] = []
-        return s
-
-    all_files = sorted(
-        set(dependency_map.code_files(Path(root)))
-        | set(arch_diff["added"]) | set(arch_diff["removed"])
-        | {p for p, _, _ in arch_diff["changed"]}
-        | {a for pair in dep_diff["added"] + dep_diff["removed"] for a in pair}
-    )
-    names = dependency_map.short_names(all_files)
-    short = lambda rel: names.get(rel, os.path.basename(rel))
-
-    say("structure:")
-    for rel in arch_diff["added"]:
-        print(f"  added file: {short(rel)}")
-    for rel in arch_diff["removed"]:
-        print(f"  removed file: {short(rel)}")
-    for rel, old_s, new_s in arch_diff["changed"]:
-        print(f"  changed header: {short(rel)}: {old_s} -> {new_s}")
-    for a, b in dep_diff["added"]:
-        print(f"  added dep: {short(a)} uses {short(b)}")
-    for a, b in dep_diff["removed"]:
-        print(f"  removed dep: {short(a)} uses {short(b)}")
-
-    owns_tokens = []
-    uses_pairs = []
-    for _hid, line in s.payload.get("maps", []):
-        m = _ARCH_OWNS_RE.match(line)
-        if m:
-            owns_tokens.append(m.group(1).strip("`").lstrip("./"))
-        m = _ARCH_USES_RE.match(line)
-        if m:
-            uses_pairs.append((m.group(1).strip("`").lstrip("./"), m.group(2).strip("`").lstrip("./")))
-
-    matches = lambda tok, rel: tok == rel or tok == short(rel)
-    unexplained = []
-    for rel in arch_diff["added"]:
-        if not any(matches(tok, rel) for tok in owns_tokens):
-            unexplained.append(f"{short(rel)} added, not explained")
-    for a, b in dep_diff["added"]:
-        if not any(matches(sa, a) and matches(sb, b) for sa, sb in uses_pairs):
-            unexplained.append(f"{short(a)} now uses {short(b)}, not explained")
-
-    s.payload["unexplained_structure"] = unexplained
-    return s
-
-
-def pause_for_map(s):
-    root, name, impact, argv, say = s.root, s.name, s.impact, s.argv, s.say
-    state = s.payload
-    now, maps, changed = state["now"], state["maps"], state.get("changed", [])
-    unexplained = state.get("unexplained_structure", [])
-    need_map = bool(maps and not impact and not map_staged(root))
-    need_brief = bool(changed)
-    need_structure = bool(unexplained)
-    if need_map or need_brief or need_structure:
-        save_state(root, state)         # P28 / P31 / P44: staged merge waits for map edit, structure review, and/or brief-change review
+def pause_for_brief(s):
+    name, argv, say = s.name, s.argv, s.say
+    now, changed = s.payload["now"], s.payload.get("changed", [])
+    if changed:
+        save_state(s.root, s.payload)         # P44: the staged merge waits for the brief-change review
         say("for you now:")
         for hid, what in now:
             print(f"  {hid}: {what}")
-        if need_map:
-            for hid, what in maps:
-                print(f"  {hid}: map: {what}")
-        if need_structure:
-            for msg in unexplained:
-                print(f"  structure: {msg}")
-        if need_brief:
-            for hid, what in changed:
-                print(f"  {hid}: changed: {what}")
+        for hid, what in changed:
+            print(f"  {hid}: changed: {what}")
         cont = ("python3 tools/MERGE_JOB.py --continue --as " + name
                 + (" --push" if "--push" in argv else "") + (" --yes" if "--yes" in argv else ""))
-        if need_map:
-            say("the merge is staged, not committed (P28): write these into ARCHITECTURE.md / docs/protocol.md, checked "
-                "against the code, `git add` them, then: " + cont)
-        if need_structure:
-            say("the merge is staged, not committed (P31): check the unexplained structure changes above; accept with "
-                + cont)
-        if need_brief:
-            ids = list(dict.fromkeys(hid for hid, _ in changed))
-            ret_id = s.jid or (ids[0] if len(ids) == 1 else "<id>")
-            say("the merge is staged, not committed (P44): check each change from the brief above; accept with "
-                + cont + f', or put the job back with python3 tools/RETURN_JOB.py {ret_id} "<notes>"')
+        ids = list(dict.fromkeys(hid for hid, _ in changed))
+        ret_id = s.jid or (ids[0] if len(ids) == 1 else "<id>")
+        say("the merge is staged, not committed (P44): check each change from the brief above; accept with "
+            + cont + f', or put the job back with python3 tools/RETURN_JOB.py {ret_id} "<notes>"')
         return s.stop(0)
     return s
 
 
-STATE = "napkin-integrate.json"     # a paused merge (P28 / P44), beside the job queue's state
+STATE = "napkin-integrate.json"     # a paused merge (P44), beside the job queue's state
 
 
 def state_file(root):
     common = git("rev-parse", "--git-common-dir", root=root).stdout.strip()
     return os.path.join(root, common, STATE) if not os.path.isabs(common) else os.path.join(common, STATE)
-
-
-MAP_FILES = ("ARCHITECTURE.md", "docs/protocol.md")
 
 
 def save_state(root, state):
@@ -1156,26 +1043,19 @@ def save_state(root, state):
         json.dump(state, f, indent=1)
 
 
-def map_staged(root):
-    """ARCHITECTURE.md or docs/protocol.md changed in the index (the merge in progress)."""
-    return bool(git("diff", "--cached", "--name-only", "HEAD", "--", "ARCHITECTURE.md", "docs/protocol.md",
-                    root=root).stdout.strip())
-
-
 def resume(argv):
-    """integrate.py --continue [--regate] --as <name> [--push [--yes]] [--impact "<reason>"]: commit a merge that stopped
-    for the map (P28), brief changes (P44), a gate failure, or a refused commit, then finish the rest."""
+    """integrate.py --continue [--regate] --as <name> [--push [--yes]]: commit a merge that stopped for brief
+    changes (P44), a gate failure, or a refused commit, then finish the rest."""
     if "--as" not in argv:
         print(__doc__)
         return 2
     name = argv[argv.index("--as") + 1]
-    impact = argv[argv.index("--impact") + 1] if "--impact" in argv else None
     root = git("rev-parse", "--show-toplevel").stdout.strip()
-    return run_steps(Integration(argv, root, name, impact), (load_continuation,) + FINISH_STEPS)
+    return run_steps(Integration(argv, root, name), (load_continuation,) + FINISH_STEPS)
 
 
 def load_continuation(s):
-    root, name, impact, say = s.root, s.name, s.impact, s.say
+    root, name, say = s.root, s.name, s.say
     if not integrator.touch(integrator.lock_path(root), name, out=say):
         return s.stop(1)
     path = state_file(root)
@@ -1185,7 +1065,6 @@ def load_continuation(s):
         os.remove(path)
         say("no merge in progress: removed stale merge state (nothing to continue)"); return s.stop(1)
     state = json.load(open(path, encoding="utf-8"))
-    impact = impact or state.get("impact")
     regate = "--regate" in s.argv
     if state.get("gate_failed") and not regate:
         say("the gate failed on this merge: fix it and run with --continue --regate --as " + name)
@@ -1206,36 +1085,26 @@ def load_continuation(s):
         state["tree"] = git("write-tree", root=root).stdout.strip()
         save_state(root, state)
     else:
-        git("add", "-u", "--", *MAP_FILES, root=root)     # only the map edits: nothing else joins the merge unseen
         moved = [p for p in git("diff", "--name-only", state.get("tree") or "HEAD", git("write-tree", root=root).stdout.strip(),
-                                root=root).stdout.split() if p not in MAP_FILES] if state.get("tree") else []
+                                root=root).stdout.split()] if state.get("tree") else []
         if moved:
-            say("refused: the merge changed outside the map since the gate passed (" + ", ".join(moved) + "): rerun "
+            say("refused: the merge changed since the gate passed (" + ", ".join(moved) + "): rerun "
                 "with --continue --regate --as " + name + ", or undo those changes")
             return s.stop(1)
-    if state.get("maps") and not impact and not map_staged(root):
-        say("ARCHITECTURE.md / docs/protocol.md aren't changed yet: write the Architecture lines in first (or give "
-            "--impact \"<why the map stays as it is>\")")
-        for hid, what in state["maps"]:
-            print(f"  {hid}: map: {what}")
-        return s.stop(1)
-    s.impact = impact
     s.payload = state
     return s
 
 
 def commit_merge(s):
-    root, state, name, impact, say = s.root, s.payload, s.name, s.impact, s.say
+    root, state, name, say = s.root, s.payload, s.name, s.say
     msg = state["msg"]
-    if impact:
-        msg += f"\n\nArchitecture-Impact: none - {impact}"
     msg += "\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
     r = subprocess.run(["git", "-c", "core.hooksPath=.githooks", "commit", "-q", "-F", "-"], input=msg, cwd=root,
                        capture_output=True, text=True)
     if r.returncode != 0:
         save_state(root, state)
-        say("commit refused:\n" + (r.stdout + r.stderr).strip() + "\n(the merge is left staged: stage the map, or "
-            "give --impact, then python3 tools/integrate.py --continue --as " + name + ")"); return s.stop(1)
+        say("commit refused:\n" + (r.stdout + r.stderr).strip() + "\n(the merge is left staged: fix it, then "
+            "python3 tools/integrate.py --continue --as " + name + ")"); return s.stop(1)
     if os.path.isfile(state_file(root)):
         os.remove(state_file(root))
     state["merge"] = git("rev-parse", "HEAD", root=root).stdout.strip()
@@ -1402,7 +1271,7 @@ def draft_results(root, results, name, say, completes=(), merge_ref="HEAD"):
 
 
 MERGE_STEPS = (check_start, prepare_log, merge_branch, settle_conflicts, check_touches, number_entries,
-               archive_entries, update_statuses, rebuild_and_check, run_gate, check_structure, pause_for_map)
+               archive_entries, update_statuses, rebuild_and_check, run_gate, pause_for_brief)
 FINISH_STEPS = (commit_merge, clean_up_job, record_metrics, unblock_queued_jobs, record_results, push_main)
 
 BATCH_PREP_STEPS = (check_start, prepare_log, merge_branch, settle_conflicts, check_touches, number_entries,
@@ -1493,7 +1362,7 @@ def _finish_batch(root, state, name, argv, say):
 def batch_main(argv):
     """Merge every done job in stacking order with one review pause and one gate at the end (H185)."""
     if "-h" in argv or "--help" in argv:
-        print("integrate.py --batch [--push] [--yes] [--dry-run] [--continue [--regate]] [--as <name>] [--impact <reason>] [--no-gate]\n\n"
+        print("integrate.py --batch [--push] [--yes] [--dry-run] [--continue [--regate]] [--as <name>] [--no-gate]\n\n"
               + (batch_main.__doc__ or ""))
         return 0
     say = lambda text: print("integrate: " + text, flush=True)
@@ -1502,7 +1371,6 @@ def batch_main(argv):
     if not name:
         held = integrator.read(integrator.lock_path(root))
         name = held.get("holder") if held else None
-    impact = argv[argv.index("--impact") + 1] if "--impact" in argv and argv.index("--impact") + 1 < len(argv) else None
     if "--dry-run" in argv:
         st = job.read_state(job.state_path(root))
         bpath = os.path.join(root, job.BOARD)
@@ -1530,25 +1398,6 @@ def batch_main(argv):
             say("paused merge is not a batch merge: use MERGE_JOB.py --continue")
             return 1
         pre_batch = state["pre_batch"]
-        impact = impact or state.get("impact")
-        map_dirty = bool(git("status", "--porcelain", "--", *MAP_FILES, root=root).stdout.strip())
-        if map_dirty:
-            git("add", "--", *MAP_FILES, root=root)
-            r = subprocess.run(
-                ["git", "commit", "-q", "--no-verify", "-m",
-                 "Batch map update\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"],
-                cwd=root, capture_output=True, text=True,
-            )
-            if r.returncode != 0:
-                say("map commit failed: " + (r.stdout + r.stderr).strip())
-                return 1
-        map_changed = bool(git("diff", "--name-only", pre_batch, "--", *MAP_FILES, root=root).stdout.strip())
-        if state.get("maps") and not impact and not map_changed:
-            say("ARCHITECTURE.md / docs/protocol.md aren't changed yet: write the Architecture lines in first (or give "
-                "--impact \"<why the map stays as it is>\")")
-            for hid, what in state["maps"]:
-                print(f"  {hid}: map: {what}")
-            return 1
         if not _run_batch_gate(root, pre_batch, state["jobs"], name, argv, say):
             return 1
         return _finish_batch(root, state, name, argv, say)
@@ -1570,11 +1419,11 @@ def batch_main(argv):
     pre_batch = git("rev-parse", "HEAD", root=root).stdout.strip()
     batch_jobs = []
     seen_unnumbered = set()
-    all_now, all_maps, all_changed, all_results, all_missing, all_completes = [], [], [], [], [], []
+    all_now, all_changed, all_results, all_missing, all_completes = [], [], [], [], []
     for jid, j in planned:
         branch = j["branch"]
         say(f"merging {jid} ({branch})...")
-        s = Integration(argv, root, name, impact, branch, jid, seen_unnumbered=seen_unnumbered)
+        s = Integration(argv, root, name, branch, jid, seen_unnumbered=seen_unnumbered)
         rc = run_steps(s, BATCH_PREP_STEPS)
         if rc != 0:
             if git("rev-parse", "-q", "--verify", "MERGE_HEAD", root=root).returncode == 0:
@@ -1593,52 +1442,35 @@ def batch_main(argv):
         batch_jobs.append({"jid": jid, "branch": branch,
                            "merge": git("rev-parse", "HEAD", check=True, root=root).stdout.strip()})
         all_now.extend(s.payload.get("now", []))
-        all_maps.extend(s.payload.get("maps", []))
         all_changed.extend(s.payload.get("changed", []))
         all_results.extend(s.payload.get("results", []))
         all_missing.extend(s.payload.get("missing", []))
         for c in s.payload.get("completes", []):
             if c not in all_completes:
                 all_completes.append(c)
-    batch_s = Integration(argv, root, name, impact)
+    batch_s = Integration(argv, root, name)
     batch_s.payload = {
         "batch": True,
         "pre_batch": pre_batch,
         "jobs": batch_jobs,
         "now": all_now,
-        "maps": all_maps,
         "changed": all_changed,
         "results": all_results,
         "missing": all_missing,
         "completes": all_completes,
-        "impact": impact,
     }
-    check_structure(batch_s, base_ref=pre_batch)
-    unexplained = batch_s.payload.get("unexplained_structure", [])
-    map_changed = bool(git("diff", "--name-only", pre_batch, "--", *MAP_FILES, root=root).stdout.strip())
-    need_map = bool(all_maps and not impact and not map_changed)
-    need_brief = bool(all_changed)
-    need_structure = bool(unexplained)
-    if need_map or need_brief or need_structure:
+    if all_changed:
         with open(state_file(root), "w", encoding="utf-8") as f:
             json.dump(batch_s.payload, f, indent=1)
         say("for you now:")
         for hid, what in all_now:
             print(f"  {hid}: {what}")
-        if need_map:
-            for hid, what in all_maps:
-                print(f"  {hid}: map: {what}")
-        if need_structure:
-            for msg in unexplained:
-                print(f"  structure: {msg}")
-        if need_brief:
-            for hid, what in all_changed:
-                print(f"  {hid}: changed: {what}")
+        for hid, what in all_changed:
+            print(f"  {hid}: changed: {what}")
         cont = ("python3 tools/MERGE_THE_BATCH.py --continue --as " + name
                 + (" --push" if "--push" in argv else "") + (" --yes" if "--yes" in argv else "")
                 + (" --no-gate" if "--no-gate" in argv else ""))
-        say("batch merged on main (not gated or pushed yet): review the above, update ARCHITECTURE.md / docs/protocol.md "
-            "if needed, then: " + cont)
+        say("batch merged on main (not gated or pushed yet): review the changes from the brief above, then: " + cont)
         return 0
     if not _run_batch_gate(root, pre_batch, batch_jobs, name, argv, say):
         return 1

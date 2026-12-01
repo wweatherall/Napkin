@@ -307,7 +307,7 @@ def archive_and_commit(root, hid, commit=False, push=False):
 
 
 PATH = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)+(?:[\w.*-]+)?|[\w-]+\.(?:md|py|gd|sh|json|cfg|gdshader))(?![\w/])")
-TOP = {"ARCHITECTURE.md", "CLAUDE.md", "AGENTS.md", "GEMINI.md", "BOARD.md", "README.txt", "FREECAD_FEATURE_MAP.md"}
+TOP = {"CLAUDE.md", "AGENTS.md", "GEMINI.md", "BOARD.md", "README.txt", "FREECAD_FEATURE_MAP.md"}
 SKIP = re.compile(r"^(not |read-only|if |nothing |no |(?:also )?in the [\w-]+ repo\b)", re.I)  # another repo's paths aren't ours
 NOT_ASIDE = re.compile(r"\((?:not|don't|do not|never)\b[^()]*\)", re.I)
 

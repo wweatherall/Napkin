@@ -3,7 +3,7 @@
 Runs inside FreeCAD's command-line program (`freecadcmd`): a long-running worker on 127.0.0.1 (newline JSON),
 one thread serving every connected window with `select` (W13). It keeps a live FreeCAD document per model, turns
 each action into native features, and writes what the viewport reads. The top-level CLAUDE.md has the overview;
-ARCHITECTURE.md the module map and protocol (update it in the same commit when you change either).
+docs/protocol.md the protocol (update it in the same commit when you change it).
 
 ## Modules (T42)
 - `replay.py` only starts the worker (`freecadcmd` runs it by name; it names the module `replay`, not `__main__`,

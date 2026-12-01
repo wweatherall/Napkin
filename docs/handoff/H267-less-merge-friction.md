@@ -20,13 +20,12 @@ Request:
 2. The gate: when a feature test fails, rerun that one test alone once; pass only if it passes alone, and say so in
    the verdict ("passed on rerun: <test>"). Append each verdict and failing check to a log the integrator can read
    (`.git/napkin-gate-verdicts.jsonl`), so flaky checks show up by count.
-3. `MERGE_JOB.py <branch> --impact "<why>"` takes the impact up front and goes from gate to push in one call when
-   nothing else needs the integrator; the P44 review stays a stop only when the job's response has "Changed from the
-   brief" lines.
+3. (Done by the integrator on main, P90: the architecture map, `--impact` and the map stop are gone, so a merge
+   already goes from gate to push in one call unless a response has "Changed from the brief" lines.)
 4. `MERGE_THE_BATCH.py`: merge the jobs that merge cleanly, gate once, and list the ones that conflicted, instead of
    resetting main and merging none.
 
 No tests for these (G15), except where integrate.py's existing tests (tools/test_integrate.py) cover the merge: keep
-them passing and add a case for 3 and 4 there, since the merge is one of the things G15 keeps tested.
+them passing and add a case for 4 there, since the merge is one of the things G15 keeps tested.
 
-Result line: what changed in each of the four, and the integrate tests.
+Result line: what changed in 1, 2 and 4, and the integrate tests.

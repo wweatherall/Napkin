@@ -1,8 +1,7 @@
 # Running the viewport directly
 
 See [README.txt](../README.txt) for setup, controls, model saving and user-visible feedback.
-For development rules and tests, read [CLAUDE.md](CLAUDE.md); for component boundaries,
-read [ARCHITECTURE.md](../ARCHITECTURE.md).
+For development rules and tests, read [CLAUDE.md](CLAUDE.md).
 
 Open this folder in Godot and press Play, or run from the repository root:
 
@@ -24,4 +23,4 @@ Arguments after `--` override paths when needed:
 
 Normal launch manages worker discovery/start/recovery automatically. Model data lives in the
 FCStd and adjacent journal; `user://settings.cfg` remembers the last model. For transport,
-identity and ownership rules, see [the architecture map](../ARCHITECTURE.md#protocol-at-a-glance).
+identity and ownership rules, see [the protocol](../docs/protocol.md).

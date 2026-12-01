@@ -93,7 +93,6 @@ TOOLS_FILES = [
     "CLAUDE.md",
     "AGENTS.md",
     "GEMINI.md",
-    "ARCHITECTURE.md",
     "README.txt",
     "viewport/demos/fit_detach_demo.gd",
 ]

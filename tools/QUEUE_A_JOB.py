@@ -5,7 +5,7 @@
         [--after "the 2026-11-29 mutation run"] [--trailer "Co-Authored-By: ..."]... [--no-push]
 
 Adds the Work list item (RECORD_A_DECISION.py), writes docs/proposals/<ID>-<slug>.md as a stub to fill in (kept if
-it exists), and commits both with `Architecture-Impact: none - docs and work list only`, then pushes."""
+it exists), and commits both, then pushes."""
 import argparse
 import os
 import re
@@ -29,8 +29,7 @@ def stub(tid, text, after):
 
 
 def message(tid, slug, trailers):
-    lines = [f"{tid}: queue {slug.replace('-', ' ')}, with its draft", "",
-             "Architecture-Impact: none - docs and work list only"]
+    lines = [f"{tid}: queue {slug.replace('-', ' ')}, with its draft"]
     return "\n".join(lines + ([""] + trailers if trailers else [])) + "\n"
 
 

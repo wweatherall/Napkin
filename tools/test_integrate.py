@@ -338,10 +338,10 @@ check("board clean merge: branch not touching BOARD.md leaves it untouched and s
       rc == 0 and open(os.path.join(root, "BOARD.md")).read() == board2 and "kept main's" not in said, said)
 shutil.rmtree(root)
 
-# 7. Trace the actual steps through main(), including the map pause and --continue. The names below are
+# 7. Trace the actual steps through main(), including the brief-change pause and --continue. The names below are
 #    the documented order, independent of the production tuples. Wrappers still run each step's real work.
 MERGE_ORDER = ["check_start", "prepare_log", "merge_branch", "settle_conflicts", "check_touches", "number_entries",
-               "archive_entries", "update_statuses", "rebuild_and_check", "run_gate", "check_structure", "pause_for_map"]
+               "archive_entries", "update_statuses", "rebuild_and_check", "run_gate", "pause_for_brief"]
 FINISH_ORDER = ["commit_merge", "clean_up_job", "record_metrics", "unblock_queued_jobs", "record_results", "push_main"]
 
 
@@ -365,18 +365,18 @@ def trace_steps():
         yield calls, states
 
 
-def ordered_repo(gate_rc=0):
+def ordered_repo(gate_rc=0, changed=False):
     root = repo()
-    write(root, "ARCHITECTURE.md", "# Map\n")
     # A real subprocess gate, with a visible verdict; no actual remote is needed for these merge checks.
     write(root, "tools/gate.sh", f"#!/bin/sh\necho GATE {'PASS' if not gate_rc else 'FAIL'}\nexit {gate_rc}\n")
     os.chmod(os.path.join(root, "tools/gate.sh"), 0o755)
-    sh(root, "git", "add", "-A"); sh(root, "git", "commit", "-qm", "map and gate")
+    sh(root, "git", "add", "-A"); sh(root, "git", "commit", "-qm", "gate")
     sh(root, "git", "checkout", "-qb", "agent/ordered")
     write(root, "notes.md", "ordered change\n")
     write(root, "docs/handoff/H080-ordered.md",
           "### H080 — T1: ordered merge\n\nAuthor: Codex | Status: answered\n\n"
-          "Architecture: update the map.\nResult: abc1234; fixture checks; ordered change\n")
+          + ("Response — Codex:\nChanged from the brief: did B instead of A\n" if changed else "")
+          + "Result: abc1234; fixture checks; ordered change\n")
     sh(root, "git", "add", "-A"); sh(root, "git", "commit", "-qm", "ordered branch")
     sh(root, "git", "checkout", "-q", "main")
     integrator.take(integrator.lock_path(root), "tester", out=lambda *a: None)
@@ -385,7 +385,7 @@ def ordered_repo(gate_rc=0):
 
 root = ordered_repo()
 with trace_steps() as (calls, states):
-    rc, said = run_integrate("agent/ordered", "--as", "tester", "--impact", "fixture")
+    rc, said = run_integrate("agent/ordered", "--as", "tester")
 check("main runs every named step in documented order", rc == 0 and calls == MERGE_ORDER + FINISH_ORDER, calls)
 check("each step takes and returns the same run state", len({id(s) for s in states}) == 1)
 check("the ordered run gates, commits, and records the merge result",
@@ -393,27 +393,20 @@ check("the ordered run gates, commits, and records the merge result",
       and not os.path.exists(integrate.state_file(root)), said)
 shutil.rmtree(root)
 
-root = ordered_repo()
+root = ordered_repo(changed=True)
 head0 = sh(root, "git", "rev-parse", "HEAD").stdout
 with trace_steps() as (calls, _):
     rc, said = run_integrate("agent/ordered", "--as", "tester")
-check("the map pause stops after the gate, before commit or cleanup",
+check("the brief-change pause stops after the gate, before commit or cleanup",
       rc == 0 and calls == MERGE_ORDER and "GATE PASS" in said and "staged, not committed" in said
       and sh(root, "git", "rev-parse", "HEAD").stdout == head0 and os.path.isfile(integrate.state_file(root)), said + str(calls))
-with trace_steps() as (calls, _):
-    rc, said = run_integrate("--continue", "--as", "tester")
-check("continue without a map edit stops at continuation validation",
-      rc == 1 and calls == ["load_continuation"] and "aren't changed yet" in said, said + str(calls))
-write(root, "ARCHITECTURE.md", "# Map\n\nUpdated after review.\n")
-sh(root, "git", "add", "ARCHITECTURE.md")
 with trace_steps() as (calls, states):
     rc, said = run_integrate("--continue", "--as", "tester")
 check("continue runs only validation and the shared steps after the pause",
       rc == 0 and calls == ["load_continuation"] + FINISH_ORDER and "GATE PASS" not in said
       and len({id(s) for s in states}) == 1 and not os.path.exists(integrate.state_file(root)), said + str(calls))
-check("continue includes the reviewed map and records the merge result",
-      "Updated after review." in sh(root, "git", "show", "HEAD:ARCHITECTURE.md").stdout
-      and "Result (abc1234, merged" in open(os.path.join(root, "03_Past_Decisions/decision-log.md")).read(), said)
+check("continue records the merge result",
+      "Result (abc1234, merged" in open(os.path.join(root, "03_Past_Decisions/decision-log.md")).read(), said)
 shutil.rmtree(root)
 
 root = ordered_repo(gate_rc=1)
@@ -464,7 +457,7 @@ echo "GATE PASS: stub passed"
 os.chmod(os.path.join(root, "tools/gate.sh"), 0o755)
 sh(root, "git", "add", "tools/gate.sh"); sh(root, "git", "commit", "-qm", "live gate stub")
 rc, lines, before_release, alive = run_integrate_live(
-    root, ["agent/ordered", "--as", "tester", "--impact", "fixture"], "quick: parse started", release)
+    root, ["agent/ordered", "--as", "tester"], "quick: parse started", release)
 expected_progress = [
     "gate: quick test started",
     "quick: parse started",
@@ -504,7 +497,7 @@ os.chmod(os.path.join(root, "tools/gate.sh"), 0o755)
 sh(root, "git", "add", "tools/gate.sh"); sh(root, "git", "commit", "-qm", "failing live gate stub")
 head0 = sh(root, "git", "rev-parse", "HEAD").stdout
 rc, lines, before_release, alive = run_integrate_live(
-    root, ["agent/ordered", "--as", "tester", "--impact", "fixture"], "quick: parse started", release)
+    root, ["agent/ordered", "--as", "tester"], "quick: parse started", release)
 verdict_idx = lines.index("integrate: GATE FAIL: stub failed") if "integrate: GATE FAIL: stub failed" in lines else -1
 tail_text = "\n".join(lines[verdict_idx + 1:]) if verdict_idx >= 0 else ""
 check("a failing gate streams progress live without leaking non-progress lines first",
@@ -591,8 +584,7 @@ wrapped_response = (
     "Changed from the brief: brief said A;\n"
     "  did B;\n"
     "  A broke C\n"
-    "- Architecture: the new owner is\n"
-    "  notes.md\n\n"
+    "\n"
     "Changed from the brief: kept on one line\n \t\n"
     "This prose is outside the field.\n\n"
     "Follow-up: revisit the\n"
@@ -601,10 +593,8 @@ wrapped_response = (
     "  on merge\n"
     "Result: abc1234; tests pass; checks added"
 )
-check("wrapped Changed stops at Architecture; single-line Changed stops at blank line",
+check("wrapped Changed stops at a blank line; single-line Changed stops at blank line",
       integrate.changed_from_brief(wrapped_response) == ["brief said A; did B; A broke C", "kept on one line"])
-check("wrapped Architecture is joined",
-      integrate.architecture(wrapped_response) == ["the new owner is notes.md"])
 check("wrapped Follow-up stops at For the integrator",
       integrate.follow_ups(wrapped_response) == ["revisit the remaining checks"])
 check("wrapped For the integrator stops at Result",
@@ -614,11 +604,8 @@ check("response headings accept ATX, bold, em dash and Response from",
           for heading in ("#### Response", "**Response**", "Response — Codex", "Response from Codex:")))
 
 
-def brief_repo(entry_text, branch_name="agent/p44", with_map=False, with_remote=False):
+def brief_repo(entry_text, branch_name="agent/p44", with_remote=False):
     root = repo()
-    if with_map:
-        write(root, "ARCHITECTURE.md", "# Map\n")
-        sh(root, "git", "add", "-A"); sh(root, "git", "commit", "-qm", "add map")
     bare = None
     if with_remote:
         bare = tempfile.mkdtemp(prefix="p44-remote-")
@@ -692,56 +679,6 @@ check("--continue after P44 stop with nothing else changed commits with the chan
       and not os.path.exists(integrate.state_file(root))
       and "agent/p44" not in sh(root, "git", "branch").stdout, said + merge_body)
 shutil.rmtree(root); shutil.rmtree(bare)
-
-# 10d. Both Architecture and Changed from the brief: one stop listing both; --continue after map edit commits both.
-root, _ = brief_repo(
-    "### H083 — T1: map and brief change\n\nAuthor: Claude | Status: answered\n\n"
-    "Request: do X.\n\nResponse — Gemini, 2026-11-23:\nDone.\n\n"
-    "Architecture: notes.md owns the note\n"
-    "Changed from the brief: brief said X; did Y; Y serves the purpose\n"
-    "Result: def5678; tests pass; map and departure\n",
-    with_map=True,
-)
-head0 = sh(root, "git", "rev-parse", "HEAD").stdout.strip()
-rc, said = run_integrate("agent/p44", "--as", "tester", "--no-gate")
-idx = said.find("for you now:")
-check("both map and brief changes produce one stop listing both under 'for you now:'",
-      rc == 0 and idx >= 0
-      and "  H083: map: notes.md owns the note" in said[idx:]
-      and "  H083: changed: brief said X; did Y; Y serves the purpose" in said[idx:]
-      and "(P28)" in said and "(P44)" in said
-      and sh(root, "git", "rev-parse", "HEAD").stdout.strip() == head0, said)
-rc, said = run_integrate("--continue", "--as", "tester")
-check("with both map and brief changes, --continue still requires the map edit",
-      rc == 1 and "aren't changed yet" in said, said)
-write(root, "ARCHITECTURE.md", "# Map\n\nnotes.md owns the note.\n")
-sh(root, "git", "add", "ARCHITECTURE.md")
-rc, said = run_integrate("--continue", "--as", "tester")
-merge_sha = sh(root, "git", "log", "-1", "--format=%H", "--merges").stdout.strip()
-merge_body = sh(root, "git", "log", "-1", "--format=%B", merge_sha).stdout
-check("after map edit, one --continue commits both the map and the Changed from the brief line",
-      rc == 0 and "notes.md owns the note." in sh(root, "git", "show", f"{merge_sha}:ARCHITECTURE.md").stdout
-      and "Changed from the brief (H083): brief said X; did Y; Y serves the purpose" in merge_body
-      and not os.path.exists(integrate.state_file(root)), said + merge_body)
-shutil.rmtree(root)
-
-# 10e. Architecture + Changed from the brief with --impact: stops once for P44 only, --continue keeps --impact.
-root, _ = brief_repo(
-    "### H083 — T1: impact plus brief change\n\nAuthor: Claude | Status: answered\n\n"
-    "Request: do X.\n\nResponse — Gemini, 2026-11-23:\nDone.\n\n"
-    "Architecture: notes.md owns the note\n"
-    "Changed from the brief: brief said X; did Y; Y serves the purpose\n",
-    with_map=True,
-)
-rc, said = run_integrate("agent/p44", "--as", "tester", "--no-gate", "--impact", "no architecture change needed")
-check("with --impact and brief changes, stops for P44 only (not P28)",
-      rc == 0 and "(P44)" in said and "(P28)" not in said and "  H083: changed:" in said, said)
-rc, said = run_integrate("--continue", "--as", "tester")
-merge_body = sh(root, "git", "log", "-1", "--merges", "--format=%B").stdout
-check("--continue without repeating --impact commits with both the brief change and Architecture-Impact",
-      rc == 0 and "Changed from the brief (H083): brief said X; did Y; Y serves the purpose" in merge_body
-      and "Architecture-Impact: none - no architecture change needed" in merge_body, said + merge_body)
-shutil.rmtree(root)
 
 # 11. Passive job-usage merge hook in clean_up_job (H124 / T117).
 usage_tmp = tempfile.mkdtemp(prefix="integrate-usage-")
@@ -1215,108 +1152,6 @@ finally:
         os.environ["NAPKIN_COMITATUS"] = old_env_l
 check("merged log is tidied with both rulings folders before gate.sh runs", rc_lt == 0, (rc_lt, buf_lt.getvalue()))
 shutil.rmtree(l_org)
-
-# 15. Structure step (H180 / P31): added files need `owns`, added deps need `uses`; header-only & no-change pass.
-def structure_repo(setup_branch):
-    r = repo()
-    os.makedirs(os.path.join(r, "worker"), exist_ok=True)
-    write(r, "worker/common.py", '"""Common helpers."""\n\ndef helper():\n    return 1\n')
-    write(r, "worker/app.py", '"""Main app."""\n\ndef run():\n    return 0\n')
-    body, _ = integrate.architecture_map.build_map(integrate.Path(r))
-    write(r, "ARCHITECTURE.md", f"# Arch\n\n{integrate.architecture_map.START}\n\n{body}\n\n{integrate.architecture_map.END}\n")
-    write(r, "docs/dependency-map.md", integrate.dependency_map.render_map(integrate.Path(r)))
-    sh(r, "git", "add", "-A"); sh(r, "git", "commit", "-qm", "base with maps")
-    sh(r, "git", "checkout", "-qb", "agent/struct")
-    setup_branch(r)
-    sh(r, "git", "add", "-A"); sh(r, "git", "commit", "-qm", "branch change")
-    sh(r, "git", "checkout", "-q", "main")
-    integrator.take(integrator.lock_path(r), "tester", out=lambda *a: None)
-    return r
-
-
-def run_struct(r, *extra_args):
-    buf = io.StringIO()
-    cwd = os.getcwd(); os.chdir(r)
-    try:
-        with contextlib.redirect_stdout(buf):
-            rc_s = integrate.main([*extra_args, "--as", "tester", "--no-gate"])
-    finally:
-        os.chdir(cwd)
-    return rc_s, buf.getvalue()
-
-
-# 15a. Added file without `owns` stops staged; --continue accepts it.
-r_s = structure_repo(lambda r: (
-    write(r, "worker/extra.py", '"""Extra module."""\n'),
-    write(r, "docs/handoff/H090-extra.md", "### H090 — T1: add extra\n\nAuthor: Gemini | Status: answered\n\nResult: aaa1111; tests pass; added extra\n"),
-))
-rc_s, out_s = run_struct(r_s, "agent/struct")
-check("added file without owns stops staged with structure explanation",
-      rc_s == 0 and "added file: extra.py" in out_s and "structure: extra.py added, not explained" in out_s
-      and sh(r_s, "git", "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode == 0, out_s)
-rc_c, out_c = run_struct(r_s, "--continue")
-check("--continue after unexplained structure accepts and commits",
-      rc_c == 0 and not os.path.exists(integrate.state_file(r_s)), out_c)
-shutil.rmtree(r_s)
-
-# 15b. Added file WITH `owns` (short name) and --impact merges without structure stop.
-r_s = structure_repo(lambda r: (
-    write(r, "worker/extra.py", '"""Extra module."""\n'),
-    write(r, "docs/handoff/H090-extra.md",
-          "### H090 — T1: add extra\n\nAuthor: Gemini | Status: answered\n\n"
-          "Architecture: extra.py owns extra state\n"
-          "Result: aaa1111; tests pass; added extra\n"),
-))
-rc_s, out_s = run_struct(r_s, "agent/struct", "--impact", "auto-generated map")
-check("added file with owns merges without structure stop",
-      rc_s == 0 and "added file: extra.py" in out_s and "not explained" not in out_s
-      and sh(r_s, "git", "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode != 0, out_s)
-shutil.rmtree(r_s)
-
-# 15c. Added dependency without `uses` stops staged; with `uses` (short names) merges cleanly.
-r_s = structure_repo(lambda r: (
-    write(r, "worker/app.py", '"""Main app."""\nimport common\n\ndef run():\n    return common.helper()\n'),
-    write(r, "docs/handoff/H090-dep.md", "### H090 — T1: use common\n\nAuthor: Gemini | Status: answered\n\nResult: bbb2222; tests pass; use common\n"),
-))
-rc_s, out_s = run_struct(r_s, "agent/struct")
-check("added dependency without uses stops staged",
-      rc_s == 0 and "added dep: app.py uses common.py" in out_s
-      and "structure: app.py now uses common.py, not explained" in out_s
-      and sh(r_s, "git", "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode == 0, out_s)
-shutil.rmtree(r_s)
-
-r_s = structure_repo(lambda r: (
-    write(r, "worker/app.py", '"""Main app."""\nimport common\n\ndef run():\n    return common.helper()\n'),
-    write(r, "docs/handoff/H090-dep.md",
-          "### H090 — T1: use common\n\nAuthor: Gemini | Status: answered\n\n"
-          "Architecture: app.py uses common.py: needs helper()\n"
-          "Result: bbb2222; tests pass; use common\n"),
-))
-rc_s, out_s = run_struct(r_s, "agent/struct", "--impact", "auto-generated map")
-check("added dependency with uses (short names) merges without stop",
-      rc_s == 0 and "added dep: app.py uses common.py" in out_s and "not explained" not in out_s
-      and sh(r_s, "git", "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode != 0, out_s)
-shutil.rmtree(r_s)
-
-# 15d. Header-only change prints change and merges without stopping.
-r_s = structure_repo(lambda r: (
-    write(r, "worker/app.py", '"""Updated main app."""\n\ndef run():\n    return 0\n'),
-    write(r, "docs/handoff/H090-hdr.md", "### H090 — T1: header only\n\nAuthor: Gemini | Status: answered\n\nResult: ccc3333; tests pass; header only\n"),
-))
-rc_s, out_s = run_struct(r_s, "agent/struct")
-check("header-only change prints change and merges without stopping",
-      rc_s == 0 and "changed header: app.py: Main app -> Updated main app" in out_s and "not explained" not in out_s, out_s)
-shutil.rmtree(r_s)
-
-# 15e. No structural change prints nothing about structure and merges cleanly.
-r_s = structure_repo(lambda r: (
-    write(r, "worker/app.py", '"""Main app."""\n\ndef run():\n    return 42\n'),
-    write(r, "docs/handoff/H090-none.md", "### H090 — T1: body only\n\nAuthor: Gemini | Status: answered\n\nResult: ddd4444; tests pass; body only\n"),
-))
-rc_s, out_s = run_struct(r_s, "agent/struct")
-check("no structural change prints nothing about structure",
-      rc_s == 0 and "structure:" not in out_s, out_s)
-shutil.rmtree(r_s)
 
 # 16. H185: MERGE_THE_BATCH.py / integrate.main(["--batch", ...])
 # 16a. Stacking order: job 2 based on job 1 listed FIRST in Order still merges job 1 first;
