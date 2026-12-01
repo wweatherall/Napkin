@@ -216,3 +216,7 @@
 ### 2026-11-30 18:53 — H259 (codex, 01a22f14-47ff-7fe0-8638-9ae7460d9ddb, first submit)
 - **How was working on this job in our code base?** Following sync and reload after H257 made the main disagreement clear. The current cache already stores each board list along with its display data.
 - **Any improvements you can think of?** Pin reply ordering and cached undo versus external reload with focused checks before splitting the subscribers. Measure frame time while a large reply is applied.
+
+### 2026-11-30 19:55 — H263 (claude, 1e3a45bb-2eb4-4c4c-ad1b-fbfd3d2983b5, first submit)
+- **How was working on this job in our code base?** Clear brief with named sources; the sources are in four different shapes, and gate verdicts and return notes are not recorded, so I dug them out of transcripts.
+- **Any improvements you can think of?** Record gate verdicts and keep return notes in the ledger; note in the brief that tests/reading_cost.json is stale past H215.
