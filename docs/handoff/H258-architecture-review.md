@@ -48,7 +48,7 @@ history.gd dissolves; a one-off script rewrites the tests' `m.*` reads and delet
 setup and wiring, <350 lines). Also found: what an action creates is listed twice (`document.gd:_op_makes`,
 `session.py:creations`), unchecked: belongs in the op contracts.
 
-Result: (1) the worker and document.gd already work as "one state, one direction"; (2) the friction is that the
+Result: 23fbdf6; quick test passes (tools-only); (1) the worker and document.gd already work as "one state, one direction"; (2) the friction is that the
 window keeps FreeCAD's answer in four pieces and each tool draws its own draft, so redo/open/reload each redraw by
 op type; (3) seven small steps fix it, starting with the status line (low risk, touched by most jobs), with the
 test rewrite done by a script at a quiet moment.
