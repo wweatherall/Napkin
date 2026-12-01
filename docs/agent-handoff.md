@@ -25,7 +25,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
-- [H260 — T211: can the window apply FreeCAD's answer halfway?](handoff/H260-half-applied-answer.md) — status: open; for: codex
+- [H260 — T211: can the window apply FreeCAD's answer halfway?](handoff/H260-half-applied-answer.md) — status: answered; for: codex
 - [H261 — T212: does the window stutter while it takes in a large answer?](handoff/H261-big-answer-frame-time.md) — status: open; for: codex
 
 <!-- end of open list -->
