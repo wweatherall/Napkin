@@ -133,6 +133,17 @@ class Model(*action_mixins()):
     def assemblies(self):
         return {o.AssemblyId: o for o in self.doc.Objects if getattr(o, "SSRole", None) == "assembly"}
 
+    def row_sources(self):
+        """The BodyIds that have rows copied from them: one pass over the document, for `row_of` (H265)."""
+        return {a.SSSource for a in self.doc.Objects if getattr(a, "SSRole", "") == "array"}
+
+    def row_of(self, obj, sources):
+        """The row a board belongs to (its source's BodyId), or "": `arrays_of(obj)[0].SSSource`, without
+        scanning the document per board (every holder `arrays_of` returns has that SSSource)."""
+        name = getattr(obj, "SSArray", "")
+        src = self.doc.getObject(name).SSSource if name else getattr(obj, "BodyId", None)
+        return src if src in sources else ""
+
     def assembly_of(self, obj):
         """The assembly a board is in (a FreeCAD group of boards, T20), or None."""
         for g in obj.InList:

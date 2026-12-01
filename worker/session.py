@@ -35,7 +35,7 @@ from export import (
 from common import _MATERIALS
 from export import _ENTRY_CACHE
 from model import Model
-from plane_fit import snapshot as stock_snapshot
+from plane_fit import cached_snapshot
 from journal_file import JOURNAL_FORMAT, read_journal, validate_journal as _validate_journal_dict  # noqa: F401 (read_journal: tests import it from here)
 
 
@@ -398,6 +398,7 @@ class Session:
         self.file_sig = None
         self.file_sha = None       # the sha256 of the file as we last read or wrote it: an outside save differs (A36)
         self.rev_ops = {}          # rev -> the applied entries that revision of the file holds (what a reload keeps)
+        self.frame_cache = {}      # board Name -> (key, shapes, stock_frame): plane_fit.cached_snapshot (H265)
         self.dropped = []          # actions an outside save didn't have, taken out by a reload (A36; T65 offers them)
         if self.path and not fresh and os.path.exists(self.path):
             from update_old_files import OLD_SIDECAR_SUFFIX, legacy_sidecars
@@ -704,6 +705,7 @@ class Session:
             doc.clearUndos()
             App.closeDocument(self.doc.Name)
             self.doc, self.model = doc, model
+            self.frame_cache = {}       # its shapes belong to the closed document
         self.applied = list(entries)
         self.session_base = len(entries)
         for op in ops[self.session_base:]:
@@ -759,12 +761,22 @@ class Session:
             out.append(s)
         return out
 
+    def frames_and_rows(self):
+        """{BodyId: (stock_frame, row)} for every board: the frame from `frame_cache` unless something
+        `plane_fit.snapshot` reads changed, the row from one pass over the document (H262: on 200 boards these
+        were 246 and 184 ms of a 486 ms sync that changed nothing)."""
+        m = self.model
+        sources = m.row_sources()
+        return {bid: (cached_snapshot(obj, self.frame_cache), m.row_of(obj, sources))
+                for bid, obj in m.bodies().items()}
+
     def export(self, outdir, *, write_boards=True):
         """Return the board list and export time; publish changed meshes and an optional tool/test board file."""
         os.makedirs(outdir, exist_ok=True)
         t0 = time.perf_counter()
         m = self.model
         bodies = []
+        frames_rows = self.frames_and_rows()
         for bid, obj in m.bodies().items():
             key = (shape_key(obj), material_of(m, obj), component_of(m, obj),
                    tuple(round(c, 6) for c in m.grain_world(obj)))
@@ -781,11 +793,11 @@ class Session:
                              "volume_mm3": round(ws.Volume, 1), "cuts": cuts_of(m, obj)})
                 _ENTRY_CACHE[bid] = hit
             mat = hit[1]["material"]
-            bodies.append(dict(hit[1], stock_frame=stock_snapshot(obj), mesh=board_mesh_file(bid, obj, m, outdir),
+            bodies.append(dict(hit[1], stock_frame=frames_rows[bid][0], mesh=board_mesh_file(bid, obj, m, outdir),
                                color=list(material_color(mat)), family=m.definition(obj).Name,
                                array=getattr(obj, "SSArray", "") or "",
                                assembly=getattr(m.assembly_of(obj), "AssemblyId", "") if m.assembly_of(obj) else "",
-                               row=(m.arrays_of(obj)[0].SSSource if m.arrays_of(obj) else ""),
+                               row=frames_rows[bid][1],
                                hidden=bool(getattr(obj, "SSHidden", False)),
                                mirror_plane=([list(obj.Base), list(unit(obj.Normal))] if m.is_mirror(obj) else [])))
         shared = {}
@@ -911,3 +923,4 @@ class Session:
         if self.doc is not None:
             App.closeDocument(self.doc.Name)
             self.doc = None
+        self.frame_cache = {}
