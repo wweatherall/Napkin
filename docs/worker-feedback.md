@@ -202,3 +202,7 @@
 ### 2026-11-30 18:14 — H256 (codex, 01a22eea-7fe5-7e71-857c-8a6cbaa5c937, first submit)
 - **How was working on this job in our code base?** The brief identified the four exact sets of facts and the packaging and hash checks. The contract reading path caught the plain-Python consumer early.
 - **Any improvements you can think of?** Name worker/serve.py, viewport/worker_process.gd and viewport/model_files.gd explicitly in Touches, and list the existing length test files as destinations for the requested checks.
+
+### 2026-11-30 18:24 — H257 (codex, 01a22ef4-015f-77b1-84a4-04c8c045466e, first submit)
+- **How was working on this job in our code base?** The reading path made the normal confirmation easy to trace. The file-reader inventory surfaced two important paths early: outside-save recovery and drawing export.
+- **Any improvements you can think of?** For future moves off a shared file, name each production reader and preserve a compact before-and-after probe beside the worktree logs.
