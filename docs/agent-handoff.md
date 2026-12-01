@@ -25,6 +25,10 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
 - [H067 — Agent roles: direction from William and request for a transition plan](handoff/H067-agent-role-system.md) — status: open; for: the integrator
+- [H264 — T215: a board no longer vanishes after an undo or a rejected Move](handoff/H264-no-vanishing-boards.md) — status: open; for: codex
+- [H265 — T216: sync on a big model about 8x faster](handoff/H265-faster-export.md) — status: open; for: codex
+- [H266 — T217: no stall on the first action, or after a reload](handoff/H266-no-first-stall.md) — status: open; for: either
+- [H267 — T218: less merge friction](handoff/H267-less-merge-friction.md) — status: open; for: either
 
 <!-- end of open list -->
 

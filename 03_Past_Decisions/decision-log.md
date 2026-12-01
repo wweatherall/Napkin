@@ -450,10 +450,10 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T212 | Probe: does the window stutter while it takes in a large answer? | Open |
 | T213 | Probe: where a sync's ~480 ms goes on a 200-board model (FreeCAD recompute, each op's h... | Open |
 | T214 | Probe: what slows our jobs down, from the records: returns, conflicts, files that queue... | Open |
-| T215 | A board no longer vanishes after an undo or a rejected Move before FreeCAD answers: one... | Open |
-| T216 | Sync on a big model ~8x faster: stock frames cached with the board entry, the array ind... | Open |
-| T217 | No stall on the first action or after a reload: warm the draft and wave shaders at star... | Open |
-| T218 | Workflow friction (H263): agent-handoff.md's generated lists stop being committed; the ... | Open |
+| T215 | A board no longer vanishes after an undo or a rejected Move before FreeCAD answers: one... | On the board (H264) |
+| T216 | Sync on a big model ~8x faster: stock frames cached with the board entry, the array ind... | On the board (H265) |
+| T217 | No stall on the first action or after a reload: warm the draft and wave shaders at star... | On the board (H266) |
+| T218 | Workflow friction (H263): agent-handoff.md's generated lists stop being committed; the ... | On the board (H267) |
 
 ## Tunables
 
