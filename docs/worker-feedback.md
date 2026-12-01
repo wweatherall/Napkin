@@ -236,3 +236,7 @@
 ### 2026-11-30 21:14 — H265 (claude, 51f6bb7a-bebc-4f54-a5ce-b55a4a2c99a8, first submit)
 - **How was working on this job in our code base?** Clear brief; the one gap was the 200-board model, which H261's worktree took with it, so I rebuilt it from H254's recipe. Touches named 99_moved.py but the check belonged in context.py and 99_fit_composite.py.
 - **Any improvements you can think of?** Keep probe models in the personal-space folder beside the scripts (I did for this one: h265-export-probe/source200.FCStd), so the next before/after timing doesn't need a rebuild.
+
+### 2026-11-30 23:37 — H266 (claude, 9bb86f0c-c300-412b-ab44-72777dfb788e, first submit)
+- **How was working on this job in our code base?** Went well: the H261 probe made before/after numbers cheap. Friction: its timing patch no longer applied (one hunk, history.gd), and job.py run's 10 min default stops a multi-run probe set unless you remember --limit.
+- **Any improvements you can think of?** Have the probe README say to pass job.py run --limit for repeated runs, and keep probe timing patches small (or timing hooks behind a flag in main) so they rebase less.
