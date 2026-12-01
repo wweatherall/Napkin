@@ -261,7 +261,7 @@ bare = "# Agent handoff\n\n## Open exchanges\n\nRun the list command.\n"
 root = tree({"docs/agent-handoff.md": bare.replace("Run the", "<!-- open list: built from docs/handoff/ -->\n\n- one\n\n"
                                                    "<!-- end of open list -->\n\nRun the")})
 check("split drops a committed open list left from before T218",
-      handoff.split(root) == [] and read(root, "docs/agent-handoff.md") == bare, read(root, "docs/agent-handoff.md"))
+      handoff.split(root) == [] and read(root, "docs/agent-handoff.md") == bare)
 shutil.rmtree(root)
 
 # P45 overlap check (handoff.touches / overlaps_in)
