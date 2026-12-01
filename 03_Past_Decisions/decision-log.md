@@ -49,7 +49,7 @@ One subject per decision; the Decisions column is generated.
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09 |
 | Materials | Wood cards, grain and painting. | A05, I33, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, I68, P06 |
-| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P09, P10, P14, P15, P16, P17, P18, P19, P20, P21, P22, P23, P24, P25, P26, P28, P29, P31, P32, P33, P34, P35, P36, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P50, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P67, P68, P69, P70, P71, P72, P73, P74, P75, P78, P79, P80, P81, P82, P84, P85, P86, P87, P88 |
+| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P09, P10, P14, P15, P16, P17, P18, P19, P20, P21, P22, P23, P24, P25, P26, P28, P29, P31, P32, P33, P34, P35, P36, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P50, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P67, P68, P69, P70, P71, P72, P73, P74, P75, P78, P79, P80, P81, P82, P84, P85, P86, P87, P88, P89 |
 
 ## Principles
 
@@ -345,6 +345,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | P86 | The hopper's animated picture has a colour for each agent: Claude orange; Codex (ChatGP... | Active |
 | P87 | The hopper's animated picture also shows the integrator at its desk, moving while a mer... | Active |
 | P88 | On William's word the hopper watcher (or the integrator) may send a job out now: SEND_A... | Active |
+| P89 | Jobs ask for a size, not an agent: the integrator writes each brief's For: as large, me... | Active |
 
 ## Open questions
 
@@ -454,6 +455,8 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T216 | Sync on a big model ~8x faster: stock frames cached with the board entry, the array ind... | On the board (H265) |
 | T217 | No stall on the first action or after a reload: warm the draft and wave shaders at star... | On the board (H266) |
 | T218 | Workflow friction (H263): agent-handoff.md's generated lists stop being committed; the ... | On the board (H267) |
+| T219 | The hopper routes by job size (P89): For: large / medium / small in briefs; hopper_sett... | Open |
+| T220 | ARCHITECTURE.md in levels: decide with William whether the map is useful and how to mak... | Open |
 
 ## Tunables
 
