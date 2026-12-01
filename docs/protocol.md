@@ -1,6 +1,6 @@
 # Window ↔ worker protocol
 
-The wire protocol's version is **26**: the worker reports it in `hello` (`protocol`), defined once per side (`worker/serve.py` `PROTOCOL_VERSION`, `viewport/main.gd` `PROTOCOL_VERSION`). **Rule: bump it on both sides when a message or a shared-file field changes** (added, removed, renamed or its meaning changed), and update this document. There is no negotiation: a window shares a worker only when the version matches. Existing embedded format identifiers are `oplog/0.1` and `napkin-journal/0.1`; binary meshes use Godot's Variant array encoding. Version history, job tags and the old producer/consumer findings: [protocol-archive.md](protocol-archive.md).
+The wire protocol's version is **27**: the worker reports it in `hello` (`protocol`), defined once per side (`worker/serve.py` `PROTOCOL_VERSION`, `viewport/main.gd` `PROTOCOL_VERSION`). **Rule: bump it on both sides when a message or a shared-file field changes** (added, removed, renamed or its meaning changed), and update this document. There is no negotiation: a window shares a worker only when the version matches. Existing embedded format identifiers are `oplog/0.1` and `napkin-journal/0.1`; binary meshes use Godot's Variant array encoding. Version history, job tags and the old producer/consumer findings: [protocol-archive.md](protocol-archive.md).
 
 ## Transport, identity and lifetime
 
@@ -40,7 +40,7 @@ Examples are illustrative JSON lines; timing values, paths, IDs and hashes vary.
 | `bye` | command | `seq?` | `ok`, `cmd`, `seq`, `**saves`, `**extra`, `error?` | `worker/serve.py:serve.handle` |
 | `flush` | command | `model`, `seq?` | `ok`, `cmd`, `seq`, `**saves`, `**extra`, `error?` | `worker/serve.py:serve.handle` |
 | `open` | command | `model`, `fresh?`, `seq?` | `ok`, `cmd`, `error`, `model`, `seq`, `rev`, `ops`, `undo_floor`, `external`, `reserved_ids`, `units?` | `worker/serve.py:serve.handle` |
-| `reload` | command | `model`, `outdir?`, `seq?` | `ok`, `cmd`, `model`, `rev`, `ops`, `undo_floor`, `external`, `seq`, `reserved_ids`, `units?`, `outdir`, `**info` | `worker/serve.py:serve.handle` |
+| `reload` | command | `model`, `outdir?`, `previous_boards?`, `seq?` | `ok`, `cmd`, `model`, `rev`, `ops`, `undo_floor`, `external`, `seq`, `reserved_ids`, `units?`, `outdir`, `**info` | `worker/serve.py:serve.handle` |
 | `keep_mine` | command | `model`, `outdir?`, `seq?` | `ok`, `cmd`, `model`, `aside`, `rev`, `seq` | `worker/serve.py:serve.handle` |
 | `set_units` | command | `model`, `units?`, `seq?` | `ok`, `cmd`, `model`, `units`, `rev`, `seq` | `worker/serve.py:serve.handle` |
 | `inspect_properties` | command | `model`, `request_id`, `body`, `group?`, `seq?` | `ok`, `cmd`, `seq`, `model`, `request_id`, `properties` | `worker/serve.py:serve.handle` |
@@ -54,11 +54,11 @@ Examples are illustrative JSON lines; timing values, paths, IDs and hashes vary.
 
 ### `hello`
 
-Request: `cmd: "hello"`, `seq?`. Success: `ok: true`, `cmd: "hello"`, `seq` (echo or null), `app: "napkin"`, `protocol: integer` (the protocol version, currently 26), `worker: string` (32 lowercase hex MD5), `pid: integer`. The window uses the worker only if `protocol` equals its own version and `worker` its own identity.
+Request: `cmd: "hello"`, `seq?`. Success: `ok: true`, `cmd: "hello"`, `seq` (echo or null), `app: "napkin"`, `protocol: integer` (the protocol version, currently 27), `worker: string` (32 lowercase hex MD5), `pid: integer`. The window uses the worker only if `protocol` equals its own version and `worker` its own identity.
 
 ```json
 {"cmd":"hello"}
-{"ok":true,"cmd":"hello","seq":null,"app":"napkin","protocol":26,"worker":"0123456789abcdef0123456789abcdef","pid":1234}
+{"ok":true,"cmd":"hello","seq":null,"app":"napkin","protocol":27,"worker":"0123456789abcdef0123456789abcdef","pid":1234}
 ```
 
 Producer/consumer: [worker/serve.py](../worker/serve.py):`serve.handle`, `worker_identity`; [viewport/worker_process.gd](../viewport/worker_process.gd):`probe_worker` (`hello`, `worker_of`). Probing uses a separate short-lived connection.
@@ -308,13 +308,13 @@ Other representative payloads:
 
 ### Publication and locations
 
-`run_sync` writes `bodies.json`, changed mesh files, and the material library (once per output folder per worker) into outdir before success; it writes `status.json` only when `SERVE_STATUS_FILE=1`, and `views.json` when the sync has `drawing` (`Session.write_views`, TechDraw on a throwaway copy). Save writes `model.glb` into the pending save's outdir and the actual model into its requested path (one file per model; nothing is written beside it). If several syncs coalesce before saving, the latest pending outdir for that model wins. Paths are not a remote transfer mechanism.
+`run_sync` puts the boards in the reply (`result.boards`, H257; a reload reply carries them as top-level `boards`, and a reload request may carry `previous_boards`, the last accepted list, for a replacement worker), and writes changed mesh files and the material library (once per output folder per worker) into outdir before success; it writes `status.json` only when `SERVE_STATUS_FILE=1`, and `views.json` when the sync has `drawing` (`Session.write_views`, TechDraw on a throwaway copy). Save writes `model.glb` into the pending save's outdir and the actual model into its requested path (one file per model; nothing is written beside it). If several syncs coalesce before saving, the latest pending outdir for that model wins. Paths are not a remote transfer mechanism.
 
 JSON outputs use `atomic_json` (`<path>.tmp`, then `os.replace`; `materials.json` the same way in `write_library`). Mesh and GLB also use temp + rename. These individual publications are atomic, not a transaction across all files. `.FCStd` uses `<model>.saving.FCStd` then atomic `os.replace`. Sources: [worker/serve.py](../worker/serve.py):`run_sync`, `serve.save_pending`; [worker/session.py](../worker/session.py):`atomic_json`, `Session.export`, `save`, `finalize_fcstd`; [worker/export.py](../worker/export.py):`board_mesh_file`, `write_glb`; [worker/materials.py](../worker/materials.py):`write_library`.
 
-### `bodies.json`
+### Boards (`result.boards`; `bodies.json` only for tests and drawings)
 
-JSON array, one entry per live board, including hidden boards and excluding deleted/source/definition objects. Source: [worker/session.py](../worker/session.py):`Session.export`; consumers [viewport/presenter.gd](../viewport/presenter.gd):`apply_confirmed`, `_build_board`, `_load_cuts`; [viewport/selection.gd](../viewport/selection.gd):`set_boards`; [viewport/history.gd](../viewport/history.gd):`_on_boards_read`.
+Since protocol 27 (H257) this list travels in the sync and reload replies, and `viewport/document.gd` keeps the last accepted one; the file `bodies.json` is written only with `SERVE_BOARDS_FILE=1` (recorded-suite comparison, older worker-link tests), for drawing requests and the one-off replay (drawing.py reads it). A JSON array, one entry per live board, including hidden boards and excluding deleted/source/definition objects. Source: [worker/session.py](../worker/session.py):`Session.export`; consumers [viewport/presenter.gd](../viewport/presenter.gd):`apply_confirmed`, `_build_board`, `_load_cuts`; [viewport/selection.gd](../viewport/selection.gd):`set_boards`; [viewport/history.gd](../viewport/history.gd):`_on_boards_read`.
 
 | Field | Type and meaning |
 |---|---|

@@ -31,7 +31,7 @@ func run() -> void:
 	await harness._shot("O2_push_started_then_orbited")
 	await harness._type("250\n")
 	await harness._wait_wave()
-	DirAccess.copy_absolute(m.out_dir.path_join("bodies.json"), m.shots_dir.path_join("orbit_bodies.json"))
+	harness._save_boards("orbit")
 	await harness._shot("O3_result")
 	print("ORBITTEST done, ops: ", m.ops.size(), " | ", m.ui_sync.text)
 	harness.get_tree().quit()

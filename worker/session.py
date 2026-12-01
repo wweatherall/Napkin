@@ -586,21 +586,11 @@ class Session:
             return list(self.rev_ops[frev])
         return []
 
-    @staticmethod
-    def _exported_boards(outdir):
-        """The last boards the window saw, for a retry after the worker holding them stopped."""
-        try:
-            with open(os.path.join(outdir, "bodies.json")) as f:
-                return {b["id"]: b for b in json.load(f)}
-        except (OSError, ValueError, TypeError, KeyError):
-            return None
-
-    def reload_outside(self, outdir=None, resumed=False):
+    def reload_outside(self, outdir=None, *, previous_boards=None, write_boards=False):
         """FreeCAD saved the file (A36): it becomes the live document. Actions the file doesn't hold (made since
         the revision FreeCAD opened) leave the list and are kept in the journal as dropped (T65); undo stops at the
-        FreeCAD change, in this session and the next (the journal's floor). Returns {changed, removed, dropped}."""
+        FreeCAD change, in this session and the next (the journal's floor). Returns the diff and replacement boards."""
         before = self.board_marks()
-        last_export = self._exported_boards(outdir) if resumed and outdir else None
         sig = self.disk_sig()
         folder = os.path.dirname(self.path)
         # FreeCAD returns the live document for the same path; load a sibling snapshot instead.
@@ -641,12 +631,12 @@ class Session:
             staged.model.show_as_hidden()
             after = staged.board_marks()
             staged._capture_floor_bytes()
+            boards = []
             if outdir:
-                staged.export(outdir)
-                if last_export is not None:
-                    current_export = self._exported_boards(outdir)
-                    if current_export is not None:
-                        before, after = last_export, current_export
+                boards, _ = staged.export(outdir, write_boards=write_boards)
+                if previous_boards is not None:
+                    before = {b["id"]: b for b in previous_boards}
+                    after = {b["id"]: b for b in boards}
         except Exception:
             App.closeDocument(doc.Name)
             if self.doc is not None:
@@ -657,7 +647,7 @@ class Session:
         self.__dict__.update(vars(staged))
         return {"changed": sorted(b for b in after if before.get(b) != after[b]),
                 "removed": sorted(b for b in before if b not in after),
-                "dropped": [d["op"] for d in gone]}     # no "rev": the reply's is the session's (open_reply)
+                "dropped": [d["op"] for d in gone], "boards": boards}
 
     def _journal(self, rev):
         j = {"format": JOURNAL_FORMAT, "rev": rev,
@@ -769,8 +759,8 @@ class Session:
             out.append(s)
         return out
 
-    def export(self, outdir):
-        """bodies.json plus a mesh file per board that changed (the viewport rebuilds only those, T3)."""
+    def export(self, outdir, *, write_boards=True):
+        """Return the board list and export time; publish changed meshes and an optional tool/test board file."""
         os.makedirs(outdir, exist_ok=True)
         t0 = time.perf_counter()
         m = self.model
@@ -804,11 +794,12 @@ class Session:
         for e in bodies:                         # boards that share a definition: the viewport tints them while editing
             if shared[e["family"]] < 2:
                 e["family"] = ""
-        atomic_json(os.path.join(outdir, "bodies.json"), bodies)
+        if write_boards:
+            atomic_json(os.path.join(outdir, "bodies.json"), bodies)
         if outdir not in _MATERIALS["outdirs"]:             # the paint list, once per output folder
             _MATERIALS["outdirs"].add(outdir)
             wood.write_library(os.path.join(outdir, "materials.json"))
-        return round((time.perf_counter() - t0) * 1000, 1)
+        return bodies, round((time.perf_counter() - t0) * 1000, 1)
 
     def set_units(self, units):
         """Set the model's display units (I57): not an op (undo leaves it), saved in Meta on the next save."""

@@ -64,7 +64,7 @@ try:
     with open(os.path.join(HERE, "..", "viewport", "main.gd")) as f:
         window_version = int(re.search(r"^const PROTOCOL_VERSION := (\d+)$", f.read(), re.M).group(1))
     check("hello carries the protocol version (serve.py PROTOCOL_VERSION), the same main.gd checks for",
-          ha.get("protocol") == version == window_version == 26 and isinstance(ha.get("protocol"), int),
+          ha.get("protocol") == version == window_version and isinstance(ha.get("protocol"), int),
           (ha.get("protocol"), version, window_version))
     rp_unknown = a.ask({"cmd": "replay", "model": m1, "seq": 10}, "replay")
     check("replay command is rejected as an unknown command (H176)",
@@ -76,13 +76,18 @@ try:
     check("each window opens its own model", oa["ok"] and ob["ok"], (oa, ob))
     check("an open reply echoes its seq and model, so a late one can be told apart (T70)",
           oa.get("seq") == 12 and oa["model"] == os.path.abspath(m1), oa)
-    sa, sb = sync(a, m1, board_ops(300)), sync(b, m2, board_ops(500))
-    vols = []
-    for m in (m1, m2):
-        bodies = json.load(open(os.path.join(m + "-out", "bodies.json")))
-        vols.append(bodies[0]["volume_mm3"] if bodies else 0)
+    ops_b = board_ops(500) + board_ops(200, "r2", "b2", (0, 150, 0))
+    ops_b.append({"id": "hd1", "type": "hide", "targets": ["b2"], "hidden": True})
+    sa, sb = sync(a, m1, board_ops(300)), sync(b, m2, ops_b)
+    boards_a, boards_b = [r.get("result", {}).get("boards", []) for r in (sa, sb)]
+    vols = [boards[0]["volume_mm3"] if boards else 0 for boards in (boards_a, boards_b)]
     check("both get their own board, in their own document", sa["ok"] and sb["ok"] and vols == [300 * 100 * 18, 500 * 100 * 18],
           (sa.get("error"), sb.get("error"), vols))
+    check("a sync reply carries every board, and no bodies.json is written",
+          {entry["id"]: entry["hidden"] for entry in boards_b} == {"b1": False, "b2": True}
+          and all(os.path.isfile(os.path.join(m2 + "-out", "meshes", entry["mesh"])) for entry in boards_b)
+          and not any(os.path.exists(os.path.join(m + "-out", "bodies.json")) for m in (m1, m2)),
+          boards_b)
     check("serve-mode sync without SERVE_STATUS_FILE writes no status.json (H172)",
           not os.path.exists(os.path.join(m1 + "-out", "status.json"))
           and not os.path.exists(os.path.join(m2 + "-out", "status.json")),
@@ -233,13 +238,15 @@ try:
         dr_ro = wd.ask({"cmd": "sync", "model": md, "oplog": {"units": "mm", "ops": board_ops(320)},
                         "outdir": md_out, "drawing": True}, "sync")
         views_ro = os.path.exists(views_file)
+        with open(os.path.join(md_out, "bodies.json")) as f:
+            drawing_boards = json.load(f)
         failed_ro = wd.wait("save_failed", timeout=10, model=md)
     fl_draw_ok = wd.ask({"cmd": "flush", "model": md}, "flush")
     has_td = "TechDraw" in zipfile.ZipFile(md).read("Document.xml").decode()
     baks = [n for n in os.listdir(md_dir) if ".FCBak" in n]
     check("a drawing sync writes views.json even when the model can't be saved, and the save is retried after",
           dr_ro and dr_ro["ok"] and views_ro and failed_ro is not None and fl_draw_ok and fl_draw_ok["ok"]
-          and not has_td and not baks,
+          and drawing_boards == dr_ro["result"]["boards"] and not has_td and not baks,
           (dr_ro, views_ro, failed_ro, fl_draw_ok, has_td, baks))
     os.remove(views_file)
     sync(wd, md, board_ops(350))
@@ -264,8 +271,8 @@ try:
         ss = sync(ws, ms, board_ops(220))
         st_path = os.path.join(ms + "-out", "status.json")
         st_data = json.load(open(st_path)) if os.path.exists(st_path) else None
-        check("serve-mode sync with SERVE_STATUS_FILE=1 writes status.json matching sync result (H172)",
-              ss["ok"] and st_data == ss["result"]
+        check("SERVE_STATUS_FILE=1 records sync status for suite comparison (H172)",
+              ss["ok"] and st_data == {key: value for key, value in ss["result"].items() if key != "boards"}
               and set(st_data) == status_fields and st_data["drawing_owners"] == {"r1": ""},
               (st_data, ss.get("result")))
         ss_no_name = ws.ask({"cmd": "sync", "model": ms, "outdir": ms + "-out",

@@ -3,8 +3,8 @@
 Select-based multi-client loop executing geometry serially; single-window ownership by absolute path; `WATCH_S`
 (0.25 s, override `SERVE_WATCH_S`) outside-save stat watch; `save_pending` (0.25 s quiet, override
 `SERVE_IDLE_SAVE_S`, skips held or failed models); `SERVE_PORT=0` / `SERVE_PORT_FILE`; `SERVE_IDLE_EXIT`;
-`SERVE_STATUS_FILE=1` (status.json for the full test's suite comparison).
-A sync with `drawing` writes views.json and saves the model before its reply, so drawing.py reads both (H249).
+`SERVE_STATUS_FILE=1` and `SERVE_BOARDS_FILE=1` (suite comparison).
+A sync with `drawing` also writes views.json and bodies.json for drawing.py and saves the model before its reply.
 Entry points: handle, claim, let_go, release, save_pending, session_for."""
 import hashlib
 import json
@@ -18,7 +18,7 @@ import length_input
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 # Reported in hello; a window whose PROTOCOL_VERSION (viewport/main.gd) differs starts its own worker.
-PROTOCOL_VERSION = 26
+PROTOCOL_VERSION = 27
 
 
 def run_sync(session, req):
@@ -27,14 +27,16 @@ def run_sync(session, req):
         raise OpError("only mm supported")
     how, ms = session.sync(ops, req.get("oplog", {}).get("reserved_ids", []))
     outdir = req.get("outdir") or os.path.dirname(session.path)
-    export_ms = session.export(outdir)
-    if req.get("drawing"):                  # drawing.py runs when the reply arrives: views.json first (H249)
+    drawing = req.get("drawing", False)
+    boards, export_ms = session.export(outdir, write_boards=drawing or os.environ.get("SERVE_BOARDS_FILE") == "1")
+    if drawing:                             # drawing.py runs when the reply arrives: views.json first (H249)
         session.write_views(outdir)
     result = {"oplog": req.get("name", "live"), "total_ms": ms, "export_ms": export_ms, "how": how,
               "ops": session.status(), "rev": session.rev + (1 if session.dirty else 0), "model": session.path,
               "drawing_owners": session.model.drawing_owners()}
     if os.environ.get("SERVE_STATUS_FILE") == "1":     # tools/fulltest.sh compares it with tests/reference (H172)
         atomic_json(os.path.join(outdir, "status.json"), result)
+    result["boards"] = boards
     return result, outdir
 
 
@@ -274,7 +276,8 @@ def serve(port):
                 resumed = path not in sessions
                 outdir = req.get("outdir") or os.path.dirname(path)
                 s = session_for(path, outside_reload=True)
-                info = s.reload_outside(outdir, resumed)
+                info = s.reload_outside(outdir, previous_boards=req.get("previous_boards") if resumed else None,
+                                        write_boards=os.environ.get("SERVE_BOARDS_FILE") == "1")
                 held.pop(path, None)
                 settling.pop(path, None)
                 to_save.pop(path, None)             # what wasn't saved is in the journal's dropped list now

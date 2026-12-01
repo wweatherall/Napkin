@@ -3,7 +3,7 @@ extends RefCounted
 ## `m.history`; main.gd forwards `undo`, `redo`, `sync`, `_rebuild_rect_drafts`, `_on_worker`, `_on_sync_failed`,
 ## and `_ops_key` so tools, menus, prompts and tests don't change.
 ## Entry points: _on_open, undo, redo, _on_op_removed, _on_removed, _rebuild_rect_drafts, oplog, sync,
-## _on_sync_started, _on_worker, _on_sync_failed, _on_synced, _apply_confirmed, _on_boards_read, _ops_key.
+## _on_sync_started, _on_worker, _on_sync_failed, _on_synced, _on_boards_read, _ops_key.
 
 const Document := preload("res://document.gd")
 
@@ -172,7 +172,7 @@ func _on_synced(resp: Dictionary) -> void:
 	for o in res["ops"]:
 		if o["status"] == "ok": ok_ids[o["id"]] = true
 	var key := _ops_key(m.ops.filter(func(op): return ok_ids.has(op["id"])))
-	m.pres.show_confirmed(resp["outdir"], key)          # unless already on screen (an undo shown from the cache)
+	m.pres.show_confirmed(resp["outdir"], key, m.doc.confirmed_boards)  # an undo may already be on screen
 	if res.has("drawing_owners"):
 		m.pres.profiles.apply_drawing_edits(m.ops, m.doc.consumed_rects(), false, res.drawing_owners)
 	m.pres.drop_confirmed_drafts(m.doc.consumed_rects())  # a rejected draft stays until its red wave is done
@@ -196,12 +196,8 @@ func _on_synced(resp: Dictionary) -> void:
 
 
 # ---------------- confirmed boards (presenter.gd) ----------------
-func _apply_confirmed(dir: String, key: String) -> void:
-	m.pres.apply_confirmed(dir, key)
-
-
 func _on_boards_read(data: Array, dir: String) -> void:
-	"""bodies.json, before the presenter builds from it: what each board belongs to, and its wood."""
+	"""Before the presenter builds: what each board belongs to, and its wood."""
 	m.sel.set_boards(data)
 	if m.appearance.wood_library.is_empty() and m.appearance.load_library(dir): m.menus.build_materials_menu()
 	m.appearance.set_boards(data)

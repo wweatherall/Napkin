@@ -9,8 +9,8 @@ const ToolContext := preload("res://tool_context.gd")
 const Document := preload("res://document.gd")
 const Geo := preload("res://tool_geometry.gd")
 
-# The worker writes materials.json (the library) beside bodies.json; each board's material, grain and across
-# directions come in bodies.json. Textures live in materials/textures beside the project (or in the app bundle).
+# The worker writes materials.json (the library) beside the meshes. Each board's material, grain and across
+# directions come in the confirmation. Textures live in materials/textures beside the project (or in the app bundle).
 const WOOD := preload("res://wood.gdshader")
 
 signal status(text: String)

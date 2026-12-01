@@ -108,8 +108,13 @@ func _push(at_m: Vector3, toward_m: Vector3, dist_txt: String) -> void:
 
 func _checkpoint(tag: String) -> void:
 	await _wait_wave()
-	DirAccess.copy_absolute(m.out_dir.path_join("bodies.json"), m.shots_dir.path_join(tag + "_bodies.json"))
+	_save_boards(tag)
 	await _shot(tag)
+
+
+func _save_boards(tag: String) -> void:
+	var file := FileAccess.open(m.shots_dir.path_join(tag + "_bodies.json"), FileAccess.WRITE)
+	if file != null: file.store_string(JSON.stringify(m.doc.confirmed_boards, " ", false, true))
 
 func _orbit_by(dyaw_deg: float, steps: int) -> void:
 	# real orbit input: right-button drag, so the tool sees exactly what a person's hand would send
@@ -176,7 +181,7 @@ func _board_ops(w: float, h: float) -> Array:
 		{"id": "pp1", "type": "new_board", "target": {"rect": "r1"}, "distance": h, "body": "b1"}]
 
 func _top() -> float:
-	for b in JSON.parse_string(FileAccess.get_file_as_string(m.out_dir.path_join("bodies.json"))):
+	for b in m.doc.confirmed_boards:
 		if b["id"] == "b1": return b["world_bbox"][5]
 	return -1.0
 
@@ -186,7 +191,7 @@ func _ok(name: String, cond: bool, detail = "") -> void:
 
 func _bodies() -> Dictionary:
 	var out := {}
-	for b in JSON.parse_string(FileAccess.get_file_as_string(m.out_dir.path_join("bodies.json"))):
+	for b in m.doc.confirmed_boards:
 		out[b["id"]] = b
 	return out
 
