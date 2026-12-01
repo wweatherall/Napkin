@@ -29,6 +29,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 - [H269 — T222: worker feedback becomes a hopper job, not a to-do](handoff/H269-feedback-digest-job.md) — status: open; for: medium
 - [H270 — T183: trial: a board's Placement is where it is (A46), and every placement FreeCAD keeps on a board](handoff/H270-placement-trial.md) — status: open; for: large
 - [H271 — T173: by day the GUI tests are one short burst; the full suites and mutation run at night](handoff/H271-day-burst-night-batch.md) — status: queued (after H267, H269); for: either
+- [H-new-1 — Worker feedback digest: 42 entries](handoff/H-new-1-feedback-digest.md) — status: open; for: small
 
 <!-- end of open list -->
 
