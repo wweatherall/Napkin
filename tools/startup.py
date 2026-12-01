@@ -1125,7 +1125,7 @@ def main(argv):
                 print("  (none)")
             fb_unread = unread_worker_feedback(root)
             if fb_unread:
-                print(f"worker feedback: {len(fb_unread)} unread; a review to-do is added at 10")
+                print(f"worker feedback: {len(fb_unread)} unread; the hopper queues a digest job at 10")
             print("Next actions (read-only briefing; does not take the lock):")
             import job as _job
             for act in integrator_next_actions(lock_holder, state_note_ids, merge_info, live, len(jobs),
