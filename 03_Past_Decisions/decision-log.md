@@ -448,6 +448,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T210 | Codex argues with the architecture review: a second family checks H258's diagnosis and ... | Open |
 | T211 | Probe: can the window apply FreeCAD's answer halfway (a sync sent while rejected action... | On the board (H260) |
 | T212 | Probe: does the window stutter while it takes in a large answer? | On the board (H261) |
+| T213 | Probe: where a sync's ~480 ms goes on a 200-board model (FreeCAD recompute, each op's h... | Open |
 
 ## Tunables
 
