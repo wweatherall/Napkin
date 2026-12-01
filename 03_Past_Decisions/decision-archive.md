@@ -284,6 +284,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T218 | Workflow friction (H263): agent-handoff.md's generated lists stop being committed; the ... | Done |
 | T219 | The hopper routes by job size (P89): For: large / medium / small in briefs; hopper_sett... | Done |
 | T220 | ARCHITECTURE.md in levels: decide with William whether the map is useful and how to mak... | Done |
+| T221 | Briefs list their files from the tools: one command builds a brief's Touches from the f... | Done |
 | T222 | Worker feedback becomes a hopper job (P93): at 10 unread entries the hopper queues a di... | Done |
 
 ## Details
