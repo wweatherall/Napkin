@@ -23,7 +23,7 @@ Which job is whose, and what's next: [BOARD.md](../BOARD.md) (P14).
 
 <!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->
 
-- [H266 — T217: no stall on the first action, or after a reload](handoff/H266-no-first-stall.md) — status: open; for: either
+- [H266 — T217: no stall on the first action, or after a reload](handoff/H266-no-first-stall.md) — status: answered; for: either
 - [H267 — T218: less merge friction](handoff/H267-less-merge-friction.md) — status: open; for: either
 - [H268 — T221: briefs list their files from the tools](handoff/H268-touches-from-the-tools.md) — status: queued (after H267); for: medium
 - [H269 — T222: worker feedback becomes a hopper job, not a to-do](handoff/H269-feedback-digest-job.md) — status: open; for: medium
