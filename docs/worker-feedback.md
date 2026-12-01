@@ -216,3 +216,7 @@
 ### 2026-11-30 18:53 — H259 (codex, 01a22f14-47ff-7fe0-8638-9ae7460d9ddb, first submit)
 - **How was working on this job in our code base?** Following sync and reload after H257 made the main disagreement clear. The current cache already stores each board list along with its display data.
 - **Any improvements you can think of?** Pin reply ordering and cached undo versus external reload with focused checks before splitting the subscribers. Measure frame time while a large reply is applied.
+
+### 2026-11-30 19:48 — H260 (claude, 157233f0-d455-4315-a581-951abed73e5c, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** A clear exploratory brief; Codex's unrun probe was a real head start. The notes said it ran nothing, but its scratch/ held 13 KB of probe worth naming there.
+- **Any improvements you can think of?** When a job is returned for lack of usage, list what is in its worktree's scratch/ in the notes. The report's headline bug (a Move undone before the answer hides its board) wants its own Work list item soon.
