@@ -229,3 +229,7 @@
 ### 2026-11-30 19:55 — H263 (claude, 1e3a45bb-2eb4-4c4c-ad1b-fbfd3d2983b5, first submit)
 - **How was working on this job in our code base?** Clear brief with named sources; the sources are in four different shapes, and gate verdicts and return notes are not recorded, so I dug them out of transcripts.
 - **Any improvements you can think of?** Record gate verdicts and keep return notes in the ledger; note in the brief that tests/reading_cost.json is stale past H215.
+
+### 2026-11-30 20:56 — H264 (claude, 0b2892df-4266-4302-805c-05d05074f0a2, first submit)
+- **How was working on this job in our code base?** The brief and H260's report were exact: the cause, the order of _on_synced and the two-queued-moves case all held up; the only gap was that H260's probe wasn't committed, so building Main headless had to be worked out again (stand-in worker, stubbing test mode's suites node via child_entered_tree).
+- **Any improvements you can think of?** Commit probe scripts like H260's into the job branch's scratch-free tests or Code_Experiments so the next job can start from them; and a FakeClient that deep-copies what it sends belongs in one shared test helper (the live op list by reference hid a bug in my first run).

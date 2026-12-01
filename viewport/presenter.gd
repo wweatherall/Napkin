@@ -12,7 +12,7 @@ extends Node
 ## present_draft, draft_tests (DraftTestRecorder, test mode only), and stock_frames. Reuses board nodes by mesh
 ## filename + material/grain key and caches up to 40 confirmed states (eviction must never become history deletion).
 ## `_build_board` reads meshes/<board>-<key>.bin (change together with worker/export.py:board_mesh_file).
-## Entry points: apply_confirmed, show_confirmed, show_state, forget_op, register_rect, register_line, lines_on,
+## Entry points: apply_confirmed, show_confirmed, show_state, reconcile, forget_op, register_rect, register_line, lines_on,
 ## drawn_region, circle_geometry, present_draft, tri_mesh, line_mesh, lines, add_collision, face_highlight, begin_wave,
 ## step_waves, apply_context, show_selection, show_siblings, forget_siblings, reset.
 
@@ -41,6 +41,8 @@ var body_verts := {}                # body id -> PackedVector3Array (unique corn
 var body_edges := {}                # body id -> feature edge segments (model mm)
 var body_cuts := {}                 # body id -> [{op, kind, lo, hi}] from FreeCAD: holes and added pieces
 var drafts := {}                    # op id -> Node3D
+var _draft_bodies := {}             # op id -> {body id -> {tris, verts, edges, replace}}, oldest draft first (reconcile)
+var _shown_files := {}              # board id -> mesh key of the confirmed boards on screen
 var stock_frames := {}              # body id -> confirmed rectangular stock frame (plane fits, I40)
 
 
@@ -148,6 +150,8 @@ func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 		body_tris[id] = tris
 		body_verts[id] = Geo.unique_verts(tris)
 		body_edges[id] = segments
+		if not _draft_bodies.has(op.id): _draft_bodies[op.id] = {}
+		_draft_bodies[op.id][id] = {"tris": tris, "verts": body_verts[id], "edges": segments, "replace": piece.replace}
 		if m.test_mode: draft_tests.record(id, tris)
 		if piece.replace:
 			for old in m.bodies_root.find_children(id, "MeshInstance3D", true, false):
@@ -295,6 +299,7 @@ func reset() -> void:
 	for c in m.bodies_root.get_children(): m.bodies_root.remove_child(c)
 	for f in _boards: _boards[f]["node"].queue_free()
 	_boards.clear(); _states.clear(); _state_lru.clear(); shown_key = ""
+	_draft_bodies.clear(); _shown_files.clear()
 	body_tris = {}; body_verts = {}; body_edges = {}; body_cuts = {}; stock_frames = {}
 
 
@@ -370,24 +375,46 @@ func _show_boards(files: Dictionary) -> void:
 	for bid in files: want[_boards[files[bid]]["node"]] = files[bid]
 	for c in root.get_children():
 		if not want.has(c): root.remove_child(c)
-	body_tris = {}; body_verts = {}; body_edges = {}
+	_shown_files = files.duplicate()
 	for node in want:
-		var e: Dictionary = _boards[want[node]]
-		var bid: String = e["bid"]
-		body_tris[bid] = e["tris"]; body_verts[bid] = e["verts"]; body_edges[bid] = e["edges"]
+		var bid: String = _boards[want[node]]["bid"]
 		if node.get_parent() == root: continue
 		root.add_child(node)
-		node.visible = true                          # a move hides the board's old spot until FreeCAD answers
 		node.material_override = null                # a wave that ran on it earlier is over
 		var edges: MeshInstance3D = node.get_meta("edges")
 		edges.material_override = null
 		for oid in waves.op_waves:                    # a wave running for this board carries onto it
 			if bid in waves.op_waves[oid]["bodies"]:
 				waves.attach_wave(oid, node, edges, base_of(node))
+	reconcile()
 	selection_view.show_selection()                  # the selected board may have a new shape
 	var t = m.tools.get(m.tool)
 	if t != null and not t.busy():                   # an idle tool's hover highlight is of the old shape
 		m.overlay.mesh = null; m.overlay_lines.mesh = null
+
+
+func reconcile() -> void:
+	"""Square the screen with the confirmed boards plus the live drafts (H264, T215). A board a live draft replaces
+	(a Move, a Flip) is hidden, every other one shown; picking data comes from the newest live draft of a board, else
+	from the board itself. Then Hide and Delete win (apply_context). Called after ops are removed (undo, rejection),
+	when confirmed boards are shown, and at the end of applying FreeCAD's answer."""
+	for oid in _draft_bodies.keys():
+		if not drafts.has(oid): _draft_bodies.erase(oid)
+	body_tris = {}; body_verts = {}; body_edges = {}
+	for bid in _shown_files:
+		var e: Dictionary = _boards.get(_shown_files[bid], {})
+		if e.is_empty(): continue
+		body_tris[bid] = e["tris"]; body_verts[bid] = e["verts"]; body_edges[bid] = e["edges"]
+	var replaced := {}
+	for oid in _draft_bodies:                        # oldest first: the newest draft of a board wins
+		for bid in _draft_bodies[oid]:
+			var piece: Dictionary = _draft_bodies[oid][bid]
+			body_tris[bid] = piece["tris"]; body_verts[bid] = piece["verts"]; body_edges[bid] = piece["edges"]
+			if piece["replace"]: replaced[bid] = true
+	for node in m.bodies_root.get_children():
+		if not node.has_meta("body_mesh"): continue
+		node.visible = not replaced.has(String(node.name))
+		node.set_meta("ss_hidden", false)            # apply_context decides Hide and Delete afresh
 	selection_view.apply_context()
 
 

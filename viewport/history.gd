@@ -83,7 +83,7 @@ func _on_removed() -> void:
 	var k := _ops_key(m.ops)
 	if k != m.shown_key and m._show_state(k):      # undo: the state before this op, remembered, on screen at once
 		m.predicted_undo = true
-	m._apply_context()                           # an undone hide shows its boards again at once (T28)
+	m.pres.reconcile()                           # a board an undone or rejected Move hid comes back; an undone hide too (T28)
 
 
 func _rebuild_rect_drafts() -> void:
@@ -176,6 +176,8 @@ func _on_synced(resp: Dictionary) -> void:
 	if res.has("drawing_owners"):
 		m.pres.profiles.apply_drawing_edits(m.ops, m.doc.consumed_rects(), false, res.drawing_owners)
 	m.pres.drop_confirmed_drafts(m.doc.consumed_rects())  # a rejected draft stays until its red wave is done
+	if not drop_now.is_empty(): m.doc.remove_ops(drop_now)  # rejected without a wave: all in one resync (H264)
+	m.pres.reconcile()                                     # boards the dropped drafts hid come back (H264)
 	if m.true_latency: m.doc.last_sync_ms = int((m.movie_clock - float(m.sent_clock.get(m.seq, m.movie_clock))) * 1000.0)
 	m.ui_sync.text = "✓ FreeCAD confirmed  (round trip %d ms)" % m.last_sync_ms
 	if res.get("how", "") == "rebuilt":
@@ -191,8 +193,6 @@ func _on_synced(resp: Dictionary) -> void:
 	if resp["result"].has("export_ms") and m.drawing_pending:
 		m.drawing_pending = false
 		m._run_drawing_script()
-	for oid in drop_now:
-		m.doc.remove_op(oid)
 
 
 # ---------------- confirmed boards (presenter.gd) ----------------
