@@ -446,8 +446,8 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
 | T209 | Architecture review by a second family: how we'd build Napkin today from its principles... | Open |
 | T210 | Codex argues with the architecture review: a second family checks H258's diagnosis and ... | Open |
-| T211 | Probe: can the window apply FreeCAD's answer halfway (a sync sent while rejected action... | Open |
-| T212 | Probe: does the window stutter while it takes in a large answer? | Open |
+| T211 | Probe: can the window apply FreeCAD's answer halfway (a sync sent while rejected action... | On the board (H260) |
+| T212 | Probe: does the window stutter while it takes in a large answer? | On the board (H261) |
 
 ## Tunables
 

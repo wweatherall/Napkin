@@ -77,6 +77,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H260 | Codex | **Ready** | T211: can the window apply FreeCAD's answer halfway? | [H260](docs/handoff/H260-half-applied-answer.md) |  |
+| H261 | Codex | **Ready** | T212: does the window stutter while it takes in a large answer? | [H261](docs/handoff/H261-big-answer-frame-time.md) |  |
 
 <!-- end of job table -->
 
