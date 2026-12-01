@@ -91,9 +91,25 @@ except (OSError, KeyError, TypeError, ValueError) as error:
 PY
 }
 
+# run_feature_test <name> <testdir> <command...>: one test, its log, exit status and time under $OUT
+run_feature_test() {
+  local name=$1 dir=$2 start=$SECONDS rc
+  shift 2
+  TESTDIR="$dir" run_test_command "$@" > "$OUT/$name.log" 2>&1; rc=$?
+  echo "TIMING feature $name: $((SECONDS - start)) s" > "$OUT/$name.time"
+  echo "$rc" > "$OUT/$name.rc"
+  return "$rc"
+}
+
+feature_passed() {   # a summary of 0 failed and exit status 0
+  grep -E "$TAG" "$OUT/$1.log" | head -1 | grep -q " 0 failed" && [ "$(cat "$OUT/$1.rc" 2>/dev/null)" = 0 ]
+}
+
 if [[ ${BASH_SOURCE[0]} != "$0" ]]; then return 0; fi
 
 cd "$(dirname "$0")/.."
+# Set by the gate; not passed on, so a test that runs this script on fixtures sees none of it.
+RERUN=${GATE_RERUN:-0}; unset GATE_RERUN
 
 TOOLS_ONLY=0
 DENSE=0
@@ -173,15 +189,27 @@ PIDS=()
 for t in "${TESTS[@]}"; do
   IFS='|' read -r name cmd <<< "$t"
   mkdir -p "$OUT/$name" || exit 1
-  ( TEST_START=$SECONDS
-    TESTDIR="$OUT/$name" run_test_command $cmd > "$OUT/$name.log" 2>&1; RC=$?
-    echo "TIMING feature $name: $((SECONDS - TEST_START)) s" > "$OUT/$name.time"
-    echo $RC > "$OUT/$name.rc"
-    exit $RC
-  ) &
+  run_feature_test "$name" "$OUT/$name" $cmd &
   PIDS+=($!)
 done
 wait "${PIDS[@]}"
+# Under the gate, a failed test runs once more by itself, after the others: it passes only if it passes alone (T218).
+# The first run's FAIL lines stay in the output, marked, for the gate's log of failing checks.
+if [ "$RERUN" = 1 ]; then
+  for t in "${TESTS[@]}"; do
+    IFS='|' read -r name cmd <<< "$t"
+    feature_passed "$name" && continue
+    if grep -qE "^FAIL" "$OUT/$name.log"; then
+      grep -E "^FAIL" "$OUT/$name.log" | sed "s/^/[$name] first run: /"
+    else
+      echo "[$name] first run: FAIL (no FAIL line; exit $(cat "$OUT/$name.rc" 2>/dev/null || echo "?"))"
+    fi
+    cp "$OUT/$name.log" "$OUT/$name.first.log"
+    mkdir -p "$OUT/$name.rerun" || exit 1
+    run_feature_test "$name" "$OUT/$name.rerun" $cmd
+    feature_passed "$name" && echo "RERUN PASS: $name"
+  done
+fi
 OK=1; LINE=""
 for t in "${TESTS[@]}"; do
   IFS='|' read -r name _ <<< "$t"

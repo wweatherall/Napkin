@@ -16379,3 +16379,265 @@ Result: this commit; quick test and full test passed; recorded agent-role direct
 
 Response — integrator (fretchup-73), 2026-11-22:
 Reviewed with William. Merged this note; P29 and P31–P35 marked Tentative (a direction, not yet live rules). William chose the architect as a planner from the map, not its owner: P36 replaces P30, P28 stays. The prototype on experiment/agent-role-system is kept unmerged as reference (its docs/agent-workflow.md is worth reading; its tooling was built ahead of William's choices). Next: decision partner and ideator as charter-only sessions; then the architect as planner; the dispatcher after measuring where the integrator's context goes, starting with F005 (how sessions can be started and woken on William's Mac), being worked through now.
+
+### H267 — T218: less merge friction
+
+Author: Claude (integrator) | Date: 2026-11-30 | Status: resolved | For: either
+
+Completes: T218
+
+References: T218; docs/proposals/job-friction.md (H263: frictions 2 and 4); G15 (workflow tools get no tests: use
+finds their bugs). William, 2026-11-30. The integrator's own experience this session: a merge stops in four
+different ways (P44 review, an architecture refusal, "write the map first", ARCHITECTURE.md's size limit), each
+continued by a different command, and MERGE_THE_BATCH resets main entirely when one job conflicts.
+
+Reading path: H263's sections 2 and 4; tools/integrate.py (the merge, `--continue`, `--impact`, `--batch`);
+tools/handoff.py (`tidy`, the generated lists); tools/gate.sh; docs/integrator.md.
+
+Touches: tools/integrate.py, tools/handoff.py, tools/gate.sh, tools/MERGE_JOB.py, docs/integrator.md,
+docs/agent-handoff.md, .gitignore.
+
+Request:
+1. `docs/agent-handoff.md`'s generated job lists (92 of 103 conflicting merges, 74 of them its only conflict) stop
+   being committed: generate them where they're read, or move them to an ignored file; keep the hand-written part.
+   Say what reads them today.
+2. The gate: when a feature test fails, rerun that one test alone once; pass only if it passes alone, and say so in
+   the verdict ("passed on rerun: <test>"). Append each verdict and failing check to a log the integrator can read
+   (`.git/napkin-gate-verdicts.jsonl`), so flaky checks show up by count.
+3. (Done by the integrator on main, P90: the architecture map, `--impact` and the map stop are gone, so a merge
+   already goes from gate to push in one call unless a response has "Changed from the brief" lines.)
+4. `MERGE_THE_BATCH.py`: merge the jobs that merge cleanly, gate once, and list the ones that conflicted, instead of
+   resetting main and merging none.
+
+No tests for these (G15), except where integrate.py's existing tests (tools/test_integrate.py) cover the merge: keep
+them passing and add a case for 4 there, since the merge is one of the things G15 keeps tested.
+
+Result line: what changed in 1, 2 and 4, and the integrate tests.
+
+## Response — Claude (Sonnet), 2026-11-30
+
+Branch claude/h267-less-merge-friction, code at dc5b330.
+
+1. `docs/agent-handoff.md` is now all hand-written. `python3 tools/handoff.py list` prints the open entries and the last
+   10 archived; `tidy` and `list --check` are gone. What read the lists: nothing parsed them. People and agents read
+   them in the file; number_ids, `archive`, integrate and the commit hook rewrote them; job.py checked the open list was
+   current before reusing a quick-test pass; test_number_ids checked the real file. A branch taken before this that only
+   changed the lists keeps main's file at merge; one that also changed the hand-written text stops, as before.
+2. Under the gate a failed feature test (each scenario lane counts as one) runs once more, alone, after the others. The
+   verdict ends "passed on rerun: <tests>". Each verdict and its failing checks (viewport ones too, which are not
+   rerun) go to `.git/napkin-gate-verdicts.jsonl`; docs/integrator.md has the one-line count. A plain quick test never reruns.
+4. The batch leaves out a job that doesn't merge cleanly (conflict, question, failed check) and any job built on it,
+   lists each with its reason and MERGE_JOB.py command, and gates the rest once. A lost lock or dirty checkout still
+   stops the whole batch, and a failed batch gate still resets it all.
+
+Verified: the real gate passed on dc5b330 (QUICK 526/0, 0 reruns) and wrote its log line. The rerun and log were tried
+on stand-in tests (one that fails once, one that dies once, one that always fails), not on a real flaky test. Integrate
+tests 95/0 (new: the batch with a conflict and a job stacked on it; the old-lists branch), ID tests 56/0, lock 18/0.
+In a throwaway clone, main's present integrate.py merged this branch, then the new one merged H266 up to its review
+stop with no conflict to settle by hand.
+
+Changed from the brief: Touches; the rerun is in `tools/featuretest.sh` (gate.sh only switches it on), because that is where each test is launched and where the summary the gate reads is built.
+Changed from the brief: Touches; `tools/number_ids.py`, `tools/job.py`, `.githooks/pre-commit` and step 6 of `BOARD.md` dropped their calls to the removed list functions; `tools/test_number_ids.py` and `tools/test_integrate.py` follow (the two old settle_handoff checks are rewritten for a file with no generated lists).
+Changed from the brief: Touches; `.gitignore` and `tools/MERGE_JOB.py` needed no change (the lists are printed, not written to an ignored file; the log lives in `.git/`).
+
+For the integrator: this merge is run by main's old integrate.py, which writes the open list back into docs/agent-handoff.md once more. Nothing to do: the next merge removes it.
+
+Result: dc5b330; gate PASS (QUICK 526/0), integrate 95/0, ID 56/0, lock 18/0; handoff lists printed not committed, gate reruns a failed feature test and logs verdicts, batch merges what merges
+
+Resolution: merged into main by the integrator, 2026-12-01.
+
+### H266 — T217: no stall on the first action, or after a reload
+
+Author: Claude (integrator) | Date: 2026-11-30 | Status: resolved | For: either
+
+Completes: T217
+
+References: T217; docs/proposals/big-answer-frame-time.md (H261: read it); G01; A29 (a mesh file per changed board).
+William, 2026-11-30. After H265 (it also changes the worker's export).
+
+The findings:
+1. The first Push/Pull of a launch takes 200 ms to show its draft (12 ms after that): one-time GPU setup. H261
+   warmed a board material and the two `confirm_wave*` shaders in `_warm_up_previews` and the first draft came in
+   13 ms; the launch's first frame grew 365 -> 646 ms, before the model arrives; time to the open model unchanged.
+   It warmed the three together, so which one matters isn't known.
+2. A reload after FreeCAD saves rebuilds all 200 boards though two changed: mesh files are named from
+   `Shape.hashCode()` (`worker/export.py:shape_key`), which changes for every shape after a reopen. Naming them by
+   content would keep unchanged boards on screen (H261 estimates ~35 ms off an 89 ms frame; untried).
+
+Reading path: H261's report; viewport/main.gd `_warm_up_previews`; worker/export.py `shape_key`, `board_mesh_file`;
+worker/session.py `_ENTRY_CACHE`; viewport/presenter.gd `_show_boards`; the probe's scripts in
+comitatus/04_Personal_Space/sonnet-coder/Code_Experiments/h261-frame-probe/.
+
+Touches: viewport/main.gd, worker/export.py, worker/session.py, worker/test_serve.py.
+
+Request:
+- Warm only what removes the stall (find which of the three), so the launch frame grows as little as possible.
+- Name mesh files from their content (a hash of the bytes written, or of a shape description that survives a
+  reopen); say what the worker pays per board and whether the H265 cache uses the same key.
+
+Checks: test_serve "after a reload, the mesh files of unchanged boards keep their names"; the H261 frame probe's
+numbers before and after for the first Push/Pull and the reload; the quick test.
+
+Result line: first draft and reload frame before and after.
+
+### Response (Claude, sonnet-coder, 2026-11-30)
+
+Branch `claude/h266-no-first-stall`, commit 2955969. Both stalls are gone on the 200-board probe (M1; the machine was
+busy, load average 8 to 87, so runs were interleaved and the figures are medians of three).
+
+**Warm-up.** The two confirmation wave shaders are the cause, about half each; the board material does nothing.
+First Push/Pull's first draft / the launch's first frame, ms: nothing 204 / 377; board material 208 / 464; wave face
+shader 107 / 475; wave edge shader 114 / 451; all three 13 / 662; both wave shaders 13 / 563; **both, one a frame after
+the first draw: 13 / 370** (what `_warm_up_previews` now does). Time to the open model didn't change (about 4.5 s).
+The price is two frames of roughly 100 ms (not timed on their own) just after the window appears, while it still waits
+for FreeCAD.
+
+**Mesh names.** The key is the first 16 hex of the SHA-1 of the file's bytes. After a reopen and after a fresh build,
+200 of 200 boards' bytes were identical (by `hashCode`, 0 of 200 names survived). On reload the window now reads 2
+mesh files instead of 200, and the frame that takes in the answer went 98 -> 58 ms.
+
+**What the worker pays.** Hashing: 0.5 ms for 200 boards (about 3 us a board). It still tessellates every board whose
+FreeCAD handle changed, as before, to know the bytes: after an outside reload that is all of them, about 10 ms a board
+(export 2.05 s of a 3.47 s `reload_outside`; 2.14 of 3.57 before, the saving being the writes and removals).
+
+**The H265 cache** (`plane_fit.snapshot_key`) and `session._ENTRY_CACHE` don't use this key. Both use `shape_key`
+(FreeCAD's handles) in memory, which is right for "did it change?" and misses on every board after a reopen.
+`board_mesh_file` now keeps `shape_key` the same way, only to decide whether to tessellate again, and holds the shape
+with it (as H265 does) so a freed handle can't be reused by a changed shape.
+
+Verified: new check in `worker/test_serve.py`, "after a reload, the mesh files of unchanged boards keep their names"
+(fails on the old `export.py`, passes now; 54 passed); quick test passed on 2955969. The warm-up has no named test: its
+effect is a time on a real GPU, which only the probe sees. I didn't watch the screen; "first draft" is the probe's
+first drawn frame after the draft is presented.
+
+`session.py` is on Touches but needed no change. Probes: `probes/H266-mesh-names-warmup/` (new) and
+`probes/H261-frame-probe/` (timing patch rebased on this branch, `FRAME_STOP=1` added, the warm-up trial removed).
+
+Changed from the brief: Touches; also edited `docs/protocol.md` (the `meshes/<BodyId>-<key>.bin` section) and `probes/`; the protocol doc described the old key, and probes are committed with the job (P96). No message or field changed, so no PROTOCOL_VERSION bump.
+
+Follow-up: an outside reload still costs the worker about 3.5 s on 200 boards, 2 s of it re-tessellating boards that didn't change; skipping that needs a description of a shape that survives a reopen and costs less than tessellating (not tried).
+Follow-up: `session._ENTRY_CACHE` is keyed by `shape_key` without holding the shapes, so in theory a reused handle could serve a stale bbox, volume or cut list (read from the code, never seen).
+Follow-up: the new check is only in `test_serve.py`; if `test_serve.py` is retired for `test_link_composite.py`, it needs copying there.
+
+Result: 2955969; quick test pass, test_serve 54 of 54; first Push/Pull draft 204 -> 13 ms and reload frame 98 -> 58 ms on 200 boards, launch frame unchanged
+
+Resolution: merged into main by the integrator, 2026-12-01.
+
+### H269 — T222: worker feedback becomes a hopper job, not a to-do
+
+Author: Claude (integrator) | Date: 2026-11-30 | Status: resolved | For: medium
+
+Completes: T222
+
+References: T222; P82 (today's batching), P93 (this change); William, 2026-11-30: "make it an automatic job to
+summarize the worker feedback and make a recommendation ... I just want to make sure we are improving our process for
+everyone, and to do so with as little friction as possible." G15: workflow tools get no tests, use finds their bugs.
+
+Today: `SUBMIT_JOB.py` appends each worker's two answers to `docs/worker-feedback.md`. When 10 or more entries are
+unread (`job.py` `_check_feedback_todo`, called from `done`), a to-do for William and the integrator is written to
+`comitatus/06_To-dos/` and committed there; `python3 tools/job.py feedback-read` marks every entry read (the queue
+state's `feedback_read`) and closes the to-do. Nobody got to them: 40 entries are unread now (H207 onward).
+
+Reading path: `tools/job.py` `_check_feedback_todo`, `_feedback_todo_files`, `feedback_read`, and where `done` calls
+the check (~line 2542); how the hopper picks a Ready job (`hopper`, `next_job`) and what makes a handoff entry Ready
+(`docs/handoff/<ID>-<slug>.md`, `Status: open`); `tools/number_ids.py` (an H-new-N gets its number on main);
+`tools/startup.py` `unread_worker_feedback` and its brief line.
+
+Touches: tools/job.py, tools/startup.py, docs/handoff/ (the generated digest entries). The integrator's guide is the
+integrator's to update after the merge (H267 and H268 hold it): say in a `For the integrator:` line what it should say.
+
+Request:
+1. At 10 unread entries (and no digest job already open, queued or in progress), instead of the to-do, write a
+   digest job: a handoff entry, `For: small`, `Status: open`. Write it from the hopper's poll, on main, numbered with
+   `number_ids.py` and committed there (only main's checkout may commit main: the hopper already does for
+   `save-settings`, P88), not from a worker's `done`, which runs in its worktree. Its brief, generated from a template in job.py,
+   lists the unread entries by their keys and asks the worker to:
+   - read them and group them by what they're about (briefs, tools, tests, the gate, the hopper, docs);
+   - check each against main as it is now: already fixed, still true, or no longer applies (say which, with the
+     commit or file that shows it);
+   - write each live one as a recommendation in its response: `For the integrator: <what to change>; <who it helps>;
+     <entries it comes from>`, most useful first. A change that is a P22 small fix (nothing William would notice,
+     ~30 lines, no protocol or saving) it may make on its own branch and name in its response; anything else stays a
+     recommendation;
+   - keep its own reading small: the entries and only the files a recommendation names.
+   The digest job's Result line says how many entries it read, how many were already fixed, and how many
+   recommendations it made.
+2. When a digest job merges, its entries are marked read (the keys its brief listed, not ones that arrived since):
+   the hopper's poll does it when it sees the job merged in the queue, so integrate.py (H267's) isn't touched.
+   `integrate.py` prints its `For the integrator:` lines under "for you now:" already: no change there.
+3. Remove the to-do path (`_feedback_todo_files`, the to-do writing) and change `startup.py`'s line to say how many
+   are unread and that a digest job is queued at 10. `feedback-read` stays for the integrator's own use.
+4. In your branch, write the first digest entry for the 40 entries unread now, with the same template (with an
+   `H-new-N` placeholder ID, numbered at merge), so it's on the board when this merges; say so in
+   your response. It's fine for that one to be large-ish: 40 entries.
+
+Checks: none (G15); step 4 is the check. Show the generated brief in your response.
+
+Result line: what triggers the job, what its brief asks, and the first digest job's ID.
+
+#### Response (Claude, claude-walnut-1130-235000, 2026-11-30)
+
+Branch claude/h269-feedback-digest-job.
+
+Result: 20654e4; quick test (tools-only) all passed; at 10 unread entries the hopper's poll writes, numbers and commits a `For: small` digest job (group, check each against main, make P22 small fixes, recommend the rest); entries are marked read when it merges; first digest: H272 (42 entries).
+
+What it does:
+- `hopper_step` calls `mark_digested_feedback`, then `queue_feedback_digest`, in place of the to-do check.
+- A digest job is told apart by its file name, `<ID>-feedback-digest.md`. None is written while one is unmerged.
+- The hopper writes only when main's checkout is on main, not mid-merge, with nothing staged and no uncommitted change
+  in `docs/agent-handoff.md`, `BOARD.md` or `03_Past_Decisions/`. Otherwise it waits for the next poll, silently.
+- The to-do writing and closing are gone; `feedback-read` only marks entries read.
+
+Step 4: `docs/handoff/H272-feedback-digest.md`, 42 entries unread on main now (the brief said 40). It is numbered at
+merge. Entries from H266, H267 and this job aren't in it.
+
+Tried once in a throwaway clone: with the first digest open nothing was written; with it removed, one job was written,
+numbered and committed; a second call wrote nothing; marking it merged left 0 unread, before and after archiving. Not
+tried: the real hopper, or a failed commit.
+
+Changed from the brief:
+- Touches in the generated brief is only `docs/worker-feedback.md`, with small fixes' files in scope: a wide Touches would have
+  made the digest overlap most other jobs.
+- `docs/agent-handoff.md` and `docs/dependency-map.md` regenerated.
+
+For the integrator: after merging, restart the hopper (a running one keeps the old code and would write the to-do again).
+For the integrator: delete the two stale `Napkin_FEEDBACK_REVIEW_42_...` to-dos in `comitatus/06_To-dos/`
+(waiting_on_William and waiting_on_integrator): nothing closes them now.
+For the integrator: guide line for `docs/integrator.md`: "At 10 unread worker feedback entries the hopper queues a
+`feedback-digest` job and commits it on main (push it with the next merge); act on its `For the integrator:` lines and
+bring William only what changes what he'd notice (P93)."
+
+The generated brief (without its 42 `- entry:` lines):
+
+> **H272** — Worker feedback digest: 42 entries
+>
+> Author: Claude (H269, from the template in tools/job.py) | Date: 2026-11-30 | Status: open | For: small
+>
+> References: P93; G15 (workflow tools get no tests: use finds their bugs).
+>
+> Today: workers answer two questions when they submit; the answers are in docs/worker-feedback.md. Turn the 42
+> entries listed below into recommendations, so the process improves for everyone with as little friction as possible.
+>
+> Reading path: the listed entries in docs/worker-feedback.md (each is a `###` heading equal to its key), then only the
+> files a recommendation names. Don't read the other entries.
+>
+> Touches: docs/worker-feedback.md
+>
+> A small fix's own files are in scope without asking: name them under `Changed from the brief:` (P73).
+>
+> Request:
+> 1. Read the listed entries and group them by what they're about (briefs, tools, tests, the gate, the hopper, docs).
+> 2. Check each point against main as it is now: already fixed, still true, or no longer applies. Say which, with
+>    the commit or file that shows it.
+> 3. In your response, write each live one as a line `For the integrator: <what to change>; <who it helps>;
+>    <entries it comes from>`, most useful first.
+> 4. A change that is a P22 small fix (nothing William would notice, ~30 lines, no protocol or saving) you may make
+>    on your branch and name in your response. Anything else stays a recommendation.
+> 5. Don't mark entries read: the hopper does when this job merges.
+>
+> Checks: none (G15).
+>
+> Result line: how many entries you read, how many were already fixed, and how many recommendations you made.
+>
+
+Resolution: merged into main by the integrator, 2026-12-01.

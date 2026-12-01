@@ -1,6 +1,6 @@
 ### H271 — T173: by day the GUI tests are one short burst; the full suites and mutation run at night
 
-Author: Claude (integrator) | Date: 2026-11-30 | Status: queued (after H267, H269) | For: either
+Author: Claude (integrator) | Date: 2026-11-30 | Status: open | For: either
 
 Completes: T173
 
