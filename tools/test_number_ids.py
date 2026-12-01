@@ -56,17 +56,7 @@ Rules: write placeholders like I-new-N.
 
 ## Open exchanges
 
-{handoff.START}
-
 (none open)
-
-{handoff.END}
-
-## Archived
-
-Full entries in [handoff-archive.md](handoff-archive.md).
-
-- H002 — Old. Resolved: done.
 """
 
 ARCHIVE = "# Agent handoff archive\n\n### H002 — Old\n\nAuthor: Claude | Date: 2026-11-21 | Status: resolved\n"
@@ -86,8 +76,6 @@ def tree(files):
             continue
         os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
         open(os.path.join(root, rel), "w", encoding="utf-8").write(text)
-    if handoff.START in base["docs/agent-handoff.md"]:
-        handoff.write_list(root)
     return root
 
 
@@ -152,7 +140,7 @@ shutil.rmtree(root)
 # a new handoff entry: file renamed, heading numbered, padded, open list rebuilt
 root = tree({"docs/handoff-archive.md": ARCHIVE + "\n### H040 — Later\n",
              "docs/handoff/H-new-1-new-job.md": entry("H-new-1", "New job", extra="See [H036](H036-current.md).\n")})
-check("the open list shows a placeholder entry before it's numbered", "handoff/H-new-1-new-job.md" in read(root, "docs/agent-handoff.md"))
+check("the open list shows a placeholder entry before it's numbered", "handoff/H-new-1-new-job.md" in handoff.listing(root))
 got, said = run(root, dry=True)
 check("dry run: reports the number and the rename, changes nothing",
       got == {"H-new-1": "H041"} and any("rename docs/handoff/H-new-1-new-job.md -> docs/handoff/H041-new-job.md" in s for s in said)
@@ -162,33 +150,32 @@ check("next free H counts the archive's headings and pads like H036", got == {"H
 check("the entry's file is renamed and its heading numbered",
       read(root, "docs/handoff/H041-new-job.md").startswith("### H041 — New job")
       and not os.path.exists(os.path.join(root, "docs/handoff/H-new-1-new-job.md")))
-listed = read(root, "docs/agent-handoff.md")
-check("the open list is rebuilt with the new name, in ID order",
+listed = handoff.listing(root)
+check("the open list has the new name, in ID order",
       "[H041 — New job](handoff/H041-new-job.md)" in listed and listed.index("H036-current") < listed.index("H041-new-job"))
 shutil.rmtree(root)
 
 # handoff.py: the list, archiving
 root = tree({"docs/handoff/H035-protocol.md": entry("H035", "Protocol", "answered").replace(
     "Status: answered", "Status: answered | For: Codex")})
-listed = read(root, "docs/agent-handoff.md")
+listed = handoff.listing(root)
 check("the open list has each entry's subject, status and who it's for",
       "- [H035 — Protocol](handoff/H035-protocol.md) — status: answered; for: Codex" in listed
       and "- [H036 — Current](handoff/H036-current.md) — status: open" in listed)
-check("rebuilding the list twice changes nothing", handoff.write_list(root) is False)
 body = entry("H035", "Protocol", "resolved", "Request: write it.\n\nResolution: merged abc123.\n")
 open(os.path.join(root, "docs/handoff/H035-protocol.md"), "w", encoding="utf-8").write(body)
 handoff.archive(root, "H035")
-arch, listed = read(root, "docs/handoff-archive.md"), read(root, "docs/agent-handoff.md")
+arch, listed = read(root, "docs/handoff-archive.md"), handoff.listing(root)
 check("archive: the entry goes to the archive's bottom word for word", arch.endswith(body.strip("\n") + "\n")
       and arch.index("### H002") < arch.index("### H035"))
 check("archive: its file is gone and it leaves the open list",
       not os.path.exists(os.path.join(root, "docs/handoff/H035-protocol.md")) and "H035-protocol" not in listed)
-check("archive: one line under Archived, newest first, outcome from its Resolution",
+check("archive: one line in the list, newest first, outcome from its Resolution",
       "- H035 — Protocol. Resolved: merged abc123.\n- H002 — Old." in listed)
 shutil.rmtree(root)
 
 # handoff.py split: entries written straight into the handoff move to their own files
-inline = HANDOFF.replace(f"{handoff.START}\n\n(none open)\n\n{handoff.END}\n",
+inline = HANDOFF.replace("(none open)\n",
                          "### H030 — Tools share one press rule\n\nAuthor: Claude | Date: 2026-11-21 | Status: open\n\n"
                          "Finding: (1) one.\n\n## Jobs\n\nRules: keep.\n\n"
                          "### H033 — T74 + T77: IDs at merge\n\nAuthor: Claude | Date: 2026-11-21 | Status: open | For: Claude\n\n"
@@ -203,10 +190,9 @@ check("split: an entry's text moves word for word, responses included",
       read(root, "docs/handoff/H033-t74-t77-ids-at-merge.md") ==
       "### H033 — T74 + T77: IDs at merge\n\nAuthor: Claude | Date: 2026-11-21 | Status: open | For: Claude\n\n"
       "Request: do it.\n\nResponse — Codex: done.\n")
-check("split: the rest stays, the template is left, the list appears under Open exchanges",
+check("split: the rest stays, the template is left, and no list is written into the file",
       "Rules: keep." in listed and "### H-new-N — Short subject" in listed and "### H03" not in listed
-      and listed.index("## Open exchanges") < listed.index(handoff.START) < listed.index("handoff/H030-")
-      < listed.index("handoff/H033-") < listed.index("## Jobs"))
+      and "(handoff/" not in listed)
 check("split: a second run moves nothing", handoff.split(root) == [] and read(root, "docs/agent-handoff.md") == listed)
 answered = listed.replace("## Jobs", "### H033 — T74 + T77: IDs at merge\n\nAuthor: Claude | Date: 2026-11-21 | Status: "
                           "open | For: Claude\n\nRequest: do it.\n\nResponse — Codex: done.\n\nResponse — Claude: merged.\n\n## Jobs")
@@ -273,8 +259,8 @@ shutil.rmtree(root)
 # the real docs
 real = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 text = read(real, handoff.HANDOFF)
-check("docs/agent-handoff.md: the open list matches docs/handoff/",
-      handoff.START in text and handoff.with_list(text, real) == text)
+check("docs/agent-handoff.md carries no generated list of entries (T218)",
+      "<!-- open list" not in text and "\n## Archived" not in text)
 
 # P45 overlap check (handoff.touches / overlaps_in)
 A = entry("H041", "Circle", extra="Touches: viewport/tools/circle_tool.gd (new), viewport/main.gd (the tool list only),\n"

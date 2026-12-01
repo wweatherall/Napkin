@@ -13,7 +13,7 @@ the response) and CLAUDE.md; this page says what the integrator does with them. 
   pre-/clear state note in one step) with
   `python3 tools/HOLD_THE_INTEGRATOR_LOCK.py <your session name> --william [--archive <ID> --push]` (drop `--william` if the
   lock is free; refused if another holds it without `--william`, P19; standalone archiving is
-  `python3 tools/ARCHIVE_A_FINISHED_JOB.py <ID> --push`, which also tidies `docs/agent-handoff.md`). Commands that write `.git/`, push, launch Terminal windows, or
+  `python3 tools/ARCHIVE_A_FINISHED_JOB.py <ID> --push`; `python3 tools/handoff.py list` prints the open entries and the last ones archived). Commands that write `.git/`, push, launch Terminal windows, or
   read transcripts outside the workspace (`HOLD_THE_INTEGRATOR_LOCK.py`, `ARCHIVE_A_FINISHED_JOB.py --push`, `MERGE_JOB.py`,
   `osascript` worker launches, and `../../09_Tools/MEASURE_TOKEN_USE.py`) require running outside the sandbox (`BypassSandbox: true`).
 - It keeps BOARD.md (nobody else edits it), assigns jobs, reviews, merges into main and pushes without asking once
@@ -59,7 +59,12 @@ the response) and CLAUDE.md; this page says what the integrator does with them. 
   when nothing is left anywhere (no job in progress, waiting, done or returned, no launch pending, nothing to launch),
   starting it again when work comes back (William, 2026-11-28). When the batch is submitted, merge all `done` jobs together with
   `python3 tools/MERGE_THE_BATCH.py [--push] [--yes]` (shows all review pauses together first, takes one `--continue`,
-  runs the gate once, and resets `main` if the gate fails).
+  runs the gate once, and resets `main` if the gate fails). A job that doesn't merge cleanly (a conflict, a question,
+  a failed check), and any job built on it, is left out and listed at the end with its `MERGE_JOB.py` command; the
+  others still merge (T218).
+- The gate reruns a failed feature test once, alone, and its verdict says `passed on rerun: <test>`. Every verdict and
+  failing check goes to `.git/napkin-gate-verdicts.jsonl` (T218). Flaky and recurring checks by count:
+  `jq -r '.failed[]' .git/napkin-gate-verdicts.jsonl | sort | uniq -c | sort -rn`.
 - **Kill switch** (William, 2026-11-28): `python3 tools/STOP_THE_HOPPER.py <your session name>` stops the running
   hopper at its next poll (outside the sandbox); only the lock holder or the hopper watcher (P81) may, and running workers carry on; add
   a reason as a second argument so nobody restarts a hopper stopped on purpose. Restart it with

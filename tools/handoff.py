@@ -1,22 +1,20 @@
 #!/usr/bin/env python3
 """The handoff's entries, one file each (T77): docs/handoff/H037-short-slug.md holds one entry, headed
-"### H037 — Subject" with the usual Author | Date | Status line. docs/agent-handoff.md keeps the how-to, the rules
-and an open list this script builds from the folder, between its two marker lines; don't edit the list by hand.
+"### H037 — Subject" with the usual Author | Date | Status line. docs/agent-handoff.md holds the how-to and the
+rules, all written by hand: the lists of open and archived entries are printed here when asked for, never committed
+(T218: committed, they conflicted in most conflicting merges).
 
-  python3 tools/handoff.py list            rebuild the open list (tools/number_ids.py does this at every merge)
-  python3 tools/handoff.py list --check    exit 1 if the list doesn't match the folder
-  python3 tools/handoff.py tidy            rebuild the open list, trim Archived to 10, check relative links
-  python3 tools/handoff.py tidy --check    exit 1 if anything would change or a relative link is broken
-  python3 tools/handoff.py split           move any entry written straight into docs/agent-handoff.md (a "### H..."
-                                           section before "## Archived") into its own file, then rebuild the list;
-                                           an entry that has a file and was answered inline (on a branch made
-                                           before T77) updates its file, if only responses were added
+  python3 tools/handoff.py list             print the open entries and the last 10 archived (also with no command)
+  python3 tools/handoff.py split            move any entry written straight into docs/agent-handoff.md (a "### H..."
+                                            section before "## Entry template") into its own file; an entry that has
+                                            a file and was answered inline (on a branch made before T77) updates its
+                                            file, if only responses were added
   python3 tools/handoff.py check [H037 ...]  validate Touches (all open and queued entries by default)
-  python3 tools/handoff.py overlaps         list files two open jobs both touch (P11; queued jobs don't count); exit 1 if any
+  python3 tools/handoff.py overlaps          list files two open jobs both touch (P11; queued jobs don't count); exit 1 if any
   python3 tools/handoff.py archive H037 [--commit | --push]
-                                           move the entry to the bottom of docs/handoff-archive.md, word for word,
-                                           and add its line under "Archived" (outcome: its Resolution line); --commit
-                                           stages and commits those three files with hooks; --push also pushes main
+                                            move the entry to the bottom of docs/handoff-archive.md, word for word;
+                                            --commit stages and commits that and the entry's removal, with hooks;
+                                            --push also pushes main
 
 A new entry on a branch is docs/handoff/H-new-N-slug.md with "### H-new-N — Subject" (N = 1, 2 ...); the
 number is given at merge (tools/number_ids.py)."""
@@ -25,13 +23,10 @@ import re
 import subprocess
 import sys
 from fnmatch import fnmatchcase
-from urllib.parse import unquote
 
 FOLDER = "docs/handoff"
 HANDOFF = "docs/agent-handoff.md"
 ARCHIVE = "docs/handoff-archive.md"
-START = "<!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->"
-END = "<!-- end of open list -->"
 ID = re.compile(r"^H(?:(\d+)|-new-(\d+))")
 
 
@@ -71,26 +66,6 @@ def list_text(root):
     return "\n".join(lines) if lines else "(none open)"
 
 
-def with_list(text, root):
-    if START not in text or END not in text:
-        raise SystemExit(f"{HANDOFF} has no open-list markers ({START} ... {END})")
-    a = text.index(START) + len(START)
-    b = text.index(END)
-    return text[:a] + "\n\n" + list_text(root) + "\n\n" + text[b:]
-
-
-def write_list(root):
-    path = os.path.join(root, HANDOFF)
-    text = open(path, encoding="utf-8").read()
-    new = with_list(text, root)
-    if new != text:
-        open(path, "w", encoding="utf-8").write(new)
-    return new != text
-
-
-LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
-
-
 def _archive_entries(root):
     """Return [(id, heading, outcome)] in archive order from docs/handoff-archive.md."""
     arch_path = os.path.join(root, ARCHIVE)
@@ -113,73 +88,14 @@ def _archive_entries(root):
     return out
 
 
-def with_archived(text, root):
-    """Rebuild "## Archived" with the last 10 archived entries (newest first) and an Older: summary line."""
-    lines = text.split("\n")
-    if "## Archived" not in lines:
-        return text
-    arch_entries = _archive_entries(root)
-    arch_ids = {hid for hid, _, _ in arch_entries}
-    a = lines.index("## Archived")
-    b = next((i for i in range(a + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
-    for line in lines[a + 1:b]:
-        if line.startswith("- "):
-            m = re.match(r"^- (H\d+)\b", line)
-            if m and m.group(1) not in arch_ids:
-                raise SystemExit(f"{HANDOFF}: archived entry {m.group(1)} is not in {ARCHIVE}; refusing to cut")
-    section = [
-        "## Archived",
-        "",
-        "Full entries in [handoff-archive.md](handoff-archive.md).",
-    ]
-    recent = [f"- {head}. Resolved: {outcome}" for _, head, outcome in reversed(arch_entries[-10:])]
-    if recent:
-        section.extend(["", *recent])
-    section.extend([
-        "",
-        f'Older: {ARCHIVE} ({len(arch_entries)} entries; find one with grep "^### H0NN" {ARCHIVE})',
-    ])
-    if b < len(lines):
-        section.append("")
-    after = lines[b:] if b < len(lines) else ([""] if text.endswith("\n") else [])
-    return "\n".join(lines[:a] + section + after)
+def recent_text(root):
+    """The last 10 archived entries, newest first, each with its Resolution line."""
+    recent = [f"- {head}. Resolved: {outcome}" for _, head, outcome in reversed(_archive_entries(root)[-10:])]
+    return "\n".join(recent) if recent else "(none yet)"
 
 
-def broken_links(text, root):
-    """Return [(line_number, target)] for relative markdown links in HANDOFF that do not resolve to an existing path."""
-    base_dir = os.path.dirname(os.path.join(root, HANDOFF))
-    broken = []
-    for lineno, line in enumerate(text.splitlines(), 1):
-        for match in LINK.finditer(line):
-            target = match.group(1).strip()
-            if not target or target.startswith(("http://", "https://", "mailto:", "#")):
-                continue
-            rel = unquote(target.split("#", 1)[0])
-            if rel and not os.path.exists(os.path.join(base_dir, rel)):
-                broken.append((lineno, target))
-    return broken
-
-
-def tidy_changes(text, root):
-    """Return (new_text, changes, broken) for docs/agent-handoff.md without writing."""
-    changes = []
-    after_list = with_list(text, root)
-    if after_list != text:
-        changes.append(f"{HANDOFF}: open list does not match {FOLDER}/")
-    after_arch = with_archived(after_list, root)
-    if after_arch != after_list:
-        changes.append(f"{HANDOFF}: Archived list does not match {ARCHIVE}")
-    return after_arch, changes, broken_links(after_arch, root)
-
-
-def tidy(root):
-    """Rebuild the open list and Archived summary in docs/agent-handoff.md; return True if the file changed."""
-    path = os.path.join(root, HANDOFF)
-    text = open(path, encoding="utf-8").read()
-    new, _, _ = tidy_changes(text, root)
-    if new != text:
-        open(path, "w", encoding="utf-8").write(new)
-    return new != text
+def listing(root):
+    return f"Open:\n{list_text(root)}\n\nLast archived ({ARCHIVE} has them whole):\n{recent_text(root)}"
 
 
 def slug(subject):
@@ -188,11 +104,10 @@ def slug(subject):
 
 
 def split(root):
-    """Move inline "### H..." entries above "## Archived" (but not the template below it) into docs/handoff/;
-    put the open-list markers under "## Open exchanges" if they're missing. Returns the files written."""
+    """Move inline "### H..." entries (but not the template) into docs/handoff/. Returns the files written."""
     path = os.path.join(root, HANDOFF)
     lines = open(path, encoding="utf-8").read().split("\n")
-    stop = lines.index("## Archived") if "## Archived" in lines else len(lines)
+    stop = next((i for i, l in enumerate(lines) if l in ("## Archived", "## Entry template")), len(lines))
     keep, written, k = [], [], 0
     while k < len(lines):
         line = lines[k]
@@ -219,13 +134,8 @@ def split(root):
             continue
         keep.append(line)
         k += 1
-    text = "\n".join(keep)
     if written:
-        text = re.sub(r"\n{3,}", "\n\n", text)
-    if START not in text and "## Open exchanges" in text:
-        text = text.replace("## Open exchanges\n", f"## Open exchanges\n\n{START}\n\n{END}\n", 1)
-    open(path, "w", encoding="utf-8").write(text)
-    write_list(root)
+        open(path, "w", encoding="utf-8").write(re.sub(r"\n{3,}", "\n\n", "\n".join(keep)))
     return written
 
 
@@ -248,7 +158,7 @@ def _preflight_commit(root, entry_name, push=False):
     staged = [l for l in _git(root, "diff", "--cached", "--name-only").stdout.splitlines() if l.strip()]
     if staged:
         raise SystemExit(f"refused --commit: staged changes already present ({', '.join(staged)})")
-    targets = [HANDOFF, ARCHIVE, f"{FOLDER}/{entry_name}"]
+    targets = [ARCHIVE, f"{FOLDER}/{entry_name}"]
     if branch == "main" and os.path.exists(os.path.join(root, "BOARD.md")):
         targets.append("BOARD.md")
     dirty = [l for l in _git(root, "status", "--porcelain", "--", *targets).stdout.splitlines() if l.strip()]
@@ -269,7 +179,7 @@ def _preflight_commit(root, entry_name, push=False):
 
 
 def archive(root, hid):
-    """Move entry hid (e.g. "H037") to the archive's bottom and tidy docs/agent-handoff.md."""
+    """Move entry hid (e.g. "H037") to the archive's bottom."""
     entry_name = _archive_entry_file(root, hid)
     path = os.path.join(root, FOLDER, entry_name)
     body = open(path, encoding="utf-8").read().strip("\n")
@@ -278,7 +188,6 @@ def archive(root, hid):
     text = open(arch, encoding="utf-8").read().rstrip("\n")
     open(arch, "w", encoding="utf-8").write(text + "\n\n" + body + "\n")
     os.remove(path)
-    tidy(root)
     return head
 
 
@@ -290,7 +199,7 @@ def archive_and_commit(root, hid, commit=False, push=False):
     head = archive(root, hid)
     if not (commit or push):
         return head, None, False
-    add = _git(root, "add", "--", HANDOFF, ARCHIVE, f"{FOLDER}/{entry_name}")
+    add = _git(root, "add", "--", ARCHIVE, f"{FOLDER}/{entry_name}")
     if add.returncode != 0:
         raise SystemExit(f"archived {head}, but git add failed: {(add.stderr or add.stdout).strip()}")
     commit_cmd = (["-c", "core.hooksPath=.githooks"] if os.path.isdir(os.path.join(root, ".githooks")) else [])
@@ -515,34 +424,11 @@ def main():
         print(__doc__)
         return
     if not args:
-        print(list_text(root))
-        print("commands: list, tidy, split, check, overlaps, archive (--help for the full text)")
+        print(listing(root))
+        print("commands: list, split, check, overlaps, archive (--help for the full text)")
         return
     if args[:1] == ["list"]:
-        if "--check" in args:
-            text = open(os.path.join(root, HANDOFF), encoding="utf-8").read()
-            if with_list(text, root) != text:
-                print(f"{HANDOFF}: the open list doesn't match {FOLDER}/: run python3 tools/handoff.py list")
-                sys.exit(1)
-        elif write_list(root):
-            print(f"rebuilt the open list in {HANDOFF}")
-    elif args[:1] == ["tidy"]:
-        path = os.path.join(root, HANDOFF)
-        text = open(path, encoding="utf-8").read()
-        new, changes, broken = tidy_changes(text, root)
-        if "--check" in args:
-            for msg in changes:
-                print(msg)
-            for lineno, target in broken:
-                print(f"{HANDOFF}:{lineno}: broken link: {target}")
-            if changes or broken:
-                sys.exit(1)
-        else:
-            if new != text:
-                open(path, "w", encoding="utf-8").write(new)
-                print(f"tidied {HANDOFF}")
-            for lineno, target in broken:
-                print(f"{HANDOFF}:{lineno}: broken link: {target}")
+        print(listing(root))
     elif args[:1] == ["check"]:
         staged = args[1:] == ["--staged"]
         problems = check_touches(root, () if staged else args[1:], staged=staged)

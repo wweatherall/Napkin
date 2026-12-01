@@ -9,7 +9,7 @@ reference to those. Any other placeholder (an example in prose) is left as writt
 "not numbered: <file>:<line>"; examples are best written with N instead of a digit all the same. The integrator merges with `git merge --no-ff --no-commit <branch>`, runs this, then commits:
 each placeholder becomes the next free number of its kind, the same number everywhere it is cited, in every
 tracked text file; a handoff file named after one is renamed (docs/handoff/H-new-N-slug.md -> H037-slug.md), the
-decision log is sorted again and the handoff's open list is rebuilt (tools/handoff.py). Run it after each merge,
+decision log is sorted again. Run it after each merge,
 before the next: two branches merged together would share their I-new-N.
 
   python3 tools/number_ids.py              number them; prints each placeholder, its number and the files
@@ -286,8 +286,6 @@ def apply(root, files=None, dry_run=False, out=print):
         if subprocess.run(["git", "mv", old, new], cwd=root, capture_output=True).returncode != 0:
             os.rename(os.path.join(root, old), os.path.join(root, new))
     tidy_log(root)
-    if os.path.isfile(os.path.join(root, handoff.HANDOFF)):
-        handoff.write_list(root)
     return {f"{k}-new-{n}": v for (k, n), v in numbers.items()}
 
 
