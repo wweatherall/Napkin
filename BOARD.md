@@ -72,7 +72,10 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H271 | medium | In progress (gemini since 00:36) | T173: by day the GUI tests are one short burst; the full suites and mutation run at night | [H271](docs/handoff/H271-day-burst-night-batch.md) |  |
+| H271 | medium | **Stale** (gemini, no beat since 07:26) | T173: by day the GUI tests are one short burst; the full suites and mutation run at night | [H271](docs/handoff/H271-day-burst-night-batch.md) |  |
+| H273 | large | **Ready** | A47 step 1: a board holds where it is and which way it faces; what's inside it sits at zero | [H273](docs/handoff/H273-boards-hold-their-place.md) |  |
+| H274 | large | Queued | A47 step 2: an array or an assembly holds its position; the first member sits at zero inside it | [H274](docs/handoff/H274-arrays-and-assemblies-hold-their-place.md) | H273 |
+| H275 | medium | Queued | A47 step 3: the one-time updater brings old files to the new layout | [H275](docs/handoff/H275-old-files-to-a47.md) | H274 |
 
 <!-- end of job table -->
 
