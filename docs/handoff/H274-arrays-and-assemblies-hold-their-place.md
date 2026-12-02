@@ -31,13 +31,17 @@ Request:
    gap changes or the row moves. Moved any other way it leaves the row: same name, still a copy sharing the original's
    shape until made unique; its slot stays empty and nothing else moves.
 4. An empty slot is drawn as a dashed outline only while you are inside the array; otherwise nothing shows.
-5. The Properties panel: a copy in its slot shows its position greyed (from the row) with its slot and nudge; the row
-   shows its position (its first board's), gap and count; a copy out of the row shows its own position.
+5. The Properties panel (William: "I would prefer the word offset to position"; "the item that is highest in the
+   hierarchy should hold the position"): only the top holder shows Position; anything inside a holder shows its
+   Offset from it. A row shows its Position, gap and count; the first board shows Offset 0,0,0; a copy in its slot
+   shows its Offset greyed (from the row) with its slot and nudge; a copy out of the row shows its own Offset from
+   whatever holds it (or Position if nothing does). The same for assembly members.
 6. An assembly holds its position; one member sits at zero in it: the first picked when it was made by shift/cmd-click,
    else (a box selection) the member in the corner closest to the origin; the others hold their place relative to it.
    If that member is deleted or leaves, the next takes over and nothing on screen moves. Mirrored members (whose hidden
    sources have no Placement of their own) move once with the assembly.
-7. Point arrays: Napkin has none yet; build none. A47 says each copy will read its place off its point.
+7. Point arrays: Napkin has none yet; build none. A47 says each copy will read its place off its point, and the points
+   stay hidden in Napkin (the copy stands for its point).
 
 Checks: the five checks the report lists as "a real gap" pass; a new scenario file covers row take-over (delete and
 make unique), a nudge kept across a gap change, a copy moved off the row (name, link, empty slot), and both ways an
