@@ -1,6 +1,6 @@
 ### H273 — A47 step 1: a board holds where it is and which way it faces; what's inside it sits at zero
 
-Author: Claude (integrator) | Date: 2026-12-02 | Status: open | For: large
+Author: Claude (integrator) | Date: 2026-12-02 | Status: queued (after H276) | For: large
 
 Covers: T183 (step 1 of 3: H274 arrays and assemblies, H275 old files)
 
@@ -20,7 +20,7 @@ regions), worker/drawing.py (drawn on a face, I80); worker/move.py `op_make_comp
 worker/plane_fit.py `resize_face`, `_restore`, `grain_world`; viewport/property_panel.gd (the Placement column).
 
 Touches: worker/push.py, worker/circle.py, worker/polygon.py, worker/line.py, worker/drawing.py, worker/move.py
-(op_make_component only), worker/mirror.py, worker/plane_fit.py, worker/test_native.py, worker/test_plane_fit.py,
+(op_make_component only), worker/mirror.py, worker/plane_fit.py, worker/test_native.py,
 worker/test_properties.py, worker/scenario/ (98_small_distances, 97_plane_fit_refit, 99_fit_composite, a new
 numbered file), tests/reference/ (only if a recorded suite's numbers change), probes/H270-placement-inventory/.
 
@@ -40,7 +40,8 @@ Request:
    (each a line or a few). The window needs no change: confirm the Properties panel's position fields now show where
    a board is.
 
-Checks: a new scenario file that draws each kind of board (rectangle, circle, polygon, line region, face pull, one
+Checks (H276 retires worker/test_plane_fit.py: a check the T183 report lists there is fixed in its twin in
+worker/scenario/99_fit_composite.py): a new scenario file that draws each kind of board (rectangle, circle, polygon, line region, face pull, one
 tilted on a wall) and asserts the board's Placement is where it is and faces the right way, the drawing inside is at
 zero, and every world box matches today's; the full feature suite and the full test pass; `inventory.py` output before
 and after in the probe folder.

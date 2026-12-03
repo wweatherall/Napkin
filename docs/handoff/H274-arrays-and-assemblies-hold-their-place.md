@@ -17,7 +17,10 @@ Reading path: worker/move.py `new_array`, `array_follow`, row and assembly moves
 (delete's take-over); worker/assembly.py; viewport/property_panel.gd (row rows); how the viewport draws a row's members
 and "inside" a group (search for the enter-group / isolate mode in viewport/).
 
-Touches: worker/move.py, worker/deletion.py, worker/assembly.py, worker/test_arrays.py, worker/scenario/
+(H276 retires worker/test_arrays.py: the T183 report's `test_arrays.py` check is fixed in its twin in
+worker/scenario/99_edit_composite.py.)
+
+Touches: worker/move.py, worker/deletion.py, worker/assembly.py, worker/scenario/
 (95_source_promotion, 96_native_deletion, 99_assembly_rows, a new numbered file), viewport/property_panel.gd, the
 viewport file that draws a row while inside it (one dashed outline per empty slot), viewport/tests/ (a quick-test step).
 
