@@ -1,6 +1,6 @@
 ### H283 — Checks for saving, reopening and taking in FreeCAD's save that the mutation run found unchecked
 
-Author: Claude (integrator) | Date: 2026-12-03 | Status: open | For: large
+Author: Claude (integrator) | Date: 2026-12-03 | Status: answered | For: large
 
 Completes: T230
 
@@ -52,3 +52,43 @@ dead lines found; any real bug found.
 
 Brief effort: files_read=4 questions=0 revisions=0 full=false
 Kind: feature
+
+Response — Codex, 2026-12-03 (branch `codex/h283-save-and-reopen-checks`, code `ea2c1dd`)
+
+Added 42 named checks in three scenario models. Each story starts with its own `fresh_model` and runs
+its outside edits through `freecad_save`. Quick passed on the clean code commit with 1,329 scenario checks,
+527 viewport checks, and the rest of the feature suite. The three focused models also passed all 58 checks
+in deep mode.
+
+| Function | Named checks added | Mutants caught before | Mutants caught after |
+|---|---:|---:|---:|
+| `Session.save` | 10 | 39/56 | 55/56 |
+| `Session._open_existing` | 15 | 61/84 | 76/84 |
+| `Session.reload_outside` | 17 | 40/67 | 66/67 |
+
+The after counts combine the archived catches with scores for all 67 surviving or uncovered targets.
+Removing the cache eviction at `session.py:868` hangs the test at the byte limit and was caught by timeout.
+
+Likely redundant code from the surviving mutations. In `_open_existing`, the invalid-journal assignment
+(`482`), floor-byte reset (`517`), and render-dirty assignment (`529`) repeat initialization. The undo
+clears on open and reload (`511`, `631`) act on newly loaded documents. The live content-hash removal in
+`save` (`851`) has no current reader and `finalize_fcstd` replaces the hash in the saved file. Four other
+reopen mutations still survive in the missing journal revision defaults and the guards for ordinary opens
+and legacy ID history (`486`, `498` twice, `504`).
+
+Changed from the brief: `--targets-from` takes test files and selects prior catches, so I built the target
+set from the archived survivors and uncovered rows. I verified that the three function bodies and their
+mutations match the archived revision before mapping their line numbers. `--score` ran the three new models.
+The final run rescored all 50 reopen and reload targets after tightening their fixtures. The save model
+and its target function were identical across the two test commits.
+
+Follow-up: Preserve FreeCAD geometry when the adopted undo floor contains zero Napkin operations.
+I opened a real FreeCAD save with no Napkin journal, added a second board in Napkin, saved, reopened, and
+undid the second board. The rebuild returned an empty model instead of keeping the first board. The
+native open captured the floor bytes, then `_write` skipped embedding them at floor zero and `_rebuild`
+skipped using a floor at zero. The reproduction is in `scratch/h283-zero-floor.py` in this worktree. The fix
+belongs in a saving and undo follow-up.
+
+For the integrator: H274 is the queue-assigned parent of this branch. Review H283 after H274 is merged.
+
+Result: ea2c1dd; clean quick passed (1,329 scenario and 527 viewport checks), focused deep 58/58; added 10 save, 15 reopen and 17 reload checks, mutation catches 39/56 → 55/56, 61/84 → 76/84 and 40/67 → 66/67 respectively, flagged six likely redundant statements and reproduced loss of FreeCAD geometry on undo at a zero-operation floor.
