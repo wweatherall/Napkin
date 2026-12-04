@@ -388,7 +388,13 @@ def board_order(board_text):
     return re.findall(r"\bH(?:\d+|-new-\d+)\b", line)
 
 
-VALID_PACES = ("all at once", "one at a time")
+VALID_PACES = ("all at once", "one at a time", "two at a time")
+PACE_LIMITS = {"one at a time": 1, "two at a time": 2}     # jobs in progress at once; "all at once" has no limit
+
+
+def pace_limit(pace):
+    """How many jobs may be in progress at once under this pace, or None for no limit (William, 2026-12-04: two)."""
+    return PACE_LIMITS.get(pace)
 
 
 def board_pace(board_text):
@@ -403,7 +409,7 @@ def board_pace(board_text):
     val = raw.lower()
     if val in VALID_PACES:
         return val, None
-    return "one at a time", f"warning: unknown Pace {raw!r} in {BOARD} (expected 'one at a time' or 'all at once'; treating as 'one at a time')"
+    return "one at a time", f"warning: unknown Pace {raw!r} in {BOARD} (expected 'one at a time', 'two at a time' or 'all at once'; treating as 'one at a time')"
 
 
 def main_pace(root):
@@ -465,10 +471,10 @@ def _pacing_jobs(st):
 
 def takeable(root, st, agent, jobs, order, claims=None, pace="all at once"):
     """(the job to take or None, [reasons others were passed over]). Returned jobs for the agent come first."""
-    if pace == "one at a time":
+    if pace_limit(pace):
         pacing = _pacing_jobs(st)
-        if pacing:
-            return None, [f"pace is one at a time ({', '.join(pacing)} active)"]
+        if len(pacing) >= pace_limit(pace):
+            return None, [f"pace is {pace} ({', '.join(pacing)} active)"]
     jobs = resolve_dependencies(jobs, st)
     claims = branch_claims(root) if claims is None else claims
     launched_for = {jid for jid, info in st.get("launched", {}).items() if info.get("agent") == agent}
@@ -481,7 +487,7 @@ def takeable(root, st, agent, jobs, order, claims=None, pace="all at once"):
     if back:
         return back[0], []
     active_ids = {jid for jid, s in st["jobs"].items() if s.get("state") in ACTIVE}
-    blocking_states = ("in progress", "waiting", "returned") if pace == "one at a time" else ACTIVE
+    blocking_states = ("in progress", "waiting", "returned") if pace_limit(pace) else ACTIVE
     busy = {jid: s for jid, s in st["jobs"].items() if s.get("state") in blocking_states}
     held = {j["id"]: j["touches"] for j in jobs if j["id"] in busy}
     why = []
@@ -699,7 +705,7 @@ def _take(cwd, agent, session, now=None, out=print):
                     out(f"refused: couldn't make the worktree: {r.stderr.strip()}")
                     return None, "refused"
         else:
-            if pace == "one at a time":
+            if pace_limit(pace):
                 touches_by_id = {jb["id"]: jb["touches"] for jb in jobs}
                 done_overlaps = [
                     (jid, s) for jid, s in st["jobs"].items()
@@ -2610,10 +2616,10 @@ def _override_wait_reason(root, st, j, jobs, order, claims, pace, owner):
     rj = next((x for x in resolved if x["id"] == j["id"]), j)
     if rj["kind"] == "queued":
         return f"queued after {rj['waits']}" if rj.get("waits") else "queued"
-    if pace == "one at a time":
+    if pace_limit(pace):
         pacing = _pacing_jobs(st)
-        if pacing:
-            return f"pace is one at a time ({', '.join(pacing)} active)"
+        if len(pacing) >= pace_limit(pace):
+            return f"pace is {pace} ({', '.join(pacing)} active)"
     picked, why = takeable(root, st, owner, jobs, order, claims, pace=pace)
     if picked and picked["id"] == j["id"]:
         return None
@@ -2872,7 +2878,9 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
         if int_launch is None and launch_target is None:
             pacing = _pacing_jobs(st)
             pending = list(st.get("launched", {}).items())
-            if pacing or pending:
+            # Launches go one at a time (a pending launch must be taken first, so two never pick the same job);
+            # under "two at a time" a second starts beside one in progress (William, 2026-12-04).
+            if pending or len(pacing) >= (pace_limit(pace) or 1):
                 if dry_run:
                     why = f"{', '.join(pacing)} active" if pacing else f"{pending[0][0]} launched, awaiting take"
                     out(f"waiting: {why}")
