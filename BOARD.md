@@ -72,7 +72,13 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H287 | small | **Ready** | Worker feedback digest: 10 entries | [H287](docs/handoff/H287-feedback-digest.md) |  |
+| H287 | small | In progress (gemini since 06:52) | Worker feedback digest: 10 entries | [H287](docs/handoff/H287-feedback-digest.md) |  |
+| H288 | large | **Ready** | A piece pulled off a linked board's face reaches every copy (A50) | [H288](docs/handoff/H288-linked-copies-gain-piece.md) |  |
+| H289 | large | **Ready** | Undo past a FreeCAD file adopted with no Napkin journal keeps FreeCAD's geometry | [H289](docs/handoff/H289-zero-floor-undo.md) |  |
+| H290 | small | **Ready** | The Properties panel fits its width for a board in an assembly | [H290](docs/handoff/H290-panel-fits-width.md) |  |
+| H291 | medium | **Ready** | A joined pull's draft keeps the board's sides and outline until FreeCAD answers | [H291](docs/handoff/H291-joined-pull-draft.md) |  |
+| H292 | large | **Ready** | An array's Number is editable in the Properties panel | [H292](docs/handoff/H292-editable-array-number.md) |  |
+| H293 | large | **Ready** | Ungroup: take a board out of an assembly | [H293](docs/handoff/H293-leave-assembly.md) |  |
 
 <!-- end of job table -->
 
