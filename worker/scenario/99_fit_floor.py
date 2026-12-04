@@ -1,5 +1,6 @@
 """T196: test_floor_copy.py's checks (A38, A42) under their own names: rebuilding past FreeCAD's undo steps keeps
 FreeCAD's edits. The invariant checker is off: FreeCAD's own objects appear beside the boards."""
+from contextlib import closing
 import os
 import shutil
 import tempfile
@@ -9,7 +10,8 @@ import FreeCAD as App
 
 import update_old_files as uof
 from common import OpError
-from session import OLD_FILE_MSG, Session, no_backups, read_journal, sha256_bytes, write_meta_journal
+from session import OLD_FILE_MSG, Session, finalize_fcstd, no_backups, read_journal, sha256_bytes, write_meta_journal
+from test_link import freecad_save
 
 requires = ()
 MISSING_MSG = "can't undo past the FreeCAD edit: its copy is missing"
@@ -68,10 +70,78 @@ def three_boards(path):
     return s, ops
 
 
+def zero_op_floor(ctx, tmp):
+    check = ctx.check
+    native = model(tmp, "zero-op-native")
+    with closing(Session(native)) as s:
+        s.sync(board(1))
+        s.save()
+    freecad_save(native, NapkinJournal=None, NapkinRev=None, NapkinContentSha256=None)
+    check("plain FreeCAD fixture has no Napkin journal", read_journal(native) is None)
+    volume = 200 * 100 * 30  # FreeCAD thickens the 18 mm board by 12 mm.
+
+    for reopen in (False, True):
+        mode = "after reopen" if reopen else "in the same session"
+        p = model(tmp, "zero-op-reopen" if reopen else "zero-op-live")
+        shutil.copyfile(native, p)
+        with closing(Session(p)) as s:
+            s.sync(board(2))
+            check(f"zero-op floor has both boards before undo {mode}",
+                  sorted(s.model.bodies()) == ["b1", "b2"], sorted(s.model.bodies()))
+            s.save()
+            if not reopen:
+                s.clear_autosaves()
+                s.doc.clearUndos()
+                how, _ = s.sync([])
+                marks = s.board_marks()
+                check("zero-op floor undo in the same session keeps the FreeCAD board and volume",
+                      how == "rebuilt" and set(marks) == {"b1"} and marks["b1"][1] == volume, (how, marks))
+        if reopen:
+            embedded = floor_entry(p)
+            check("zero-op floor is embedded and its hash matches the journal",
+                  embedded is not None and read_journal(p)["floor_copy"] == {"sha256": sha256_bytes(embedded), "ops": 0})
+            with closing(Session(p)) as s:
+                how, _ = s.sync([])
+                marks = s.board_marks()
+                check("zero-op floor undo after reopen keeps the FreeCAD board and volume",
+                      how == "rebuilt" and set(marks) == {"b1"} and marks["b1"][1] == volume, (how, marks))
+            finalize_fcstd(p, floor_bytes=(embedded or b"") + b"tampered")
+            with closing(Session(p)) as s:
+                before = s.board_marks()
+                err = None
+                try:
+                    s.sync([])
+                except OpError as e:
+                    err = str(e)
+                check("zero-op floor with mismatched embedded hash refuses undo and keeps both boards",
+                      not s.external and err == MISSING_MSG and len(before) == 2 and s.board_marks() == before,
+                      (s.external, err, s.board_marks()))
+
+    with closing(Session(native)) as s:
+        freecad_save(native, add=5)
+        s.reload_outside()
+        reloaded = s.board_marks()
+        s.sync(board(2))
+        s.doc.clearUndos()
+        how, _ = s.sync([])
+        check("zero-op floor rebuild after outside reload keeps the updated FreeCAD volume",
+              how == "rebuilt" and s.undo_floor == 0 and reloaded["b1"][1] == 200 * 100 * 35
+              and s.board_marks() == reloaded, (how, reloaded, s.board_marks()))
+        s.save()
+        s.sync(board(2))
+        s.doc.clearUndos()
+        s._floor_bytes = None
+        how, _ = s.sync([])
+        check("zero-op floor rebuild prefers a fitting autosave even when the floor copy is missing",
+              how == "rebuilt" and s.board_marks() == reloaded, (how, s.board_marks()))
+
+
 def run(ctx):
     check = ctx.check
     tmp = tempfile.mkdtemp(prefix="fit-floor-", dir=ctx.TESTDIR)
     with ctx.not_checking():
+        zero_op_floor(ctx, tmp)
+
         # ---------- 1. External edit -> reopen -> floor copy & journal -> 25 ops -> rebuild ----------
         p = model(tmp, "external-reopen")
         s, base_ops = three_boards(p)
@@ -247,6 +317,10 @@ def run(ctx):
         check("... saving still leaves no floor copy and no floor_copy field",
               floor_entry(p) is None and "floor_copy" not in read_journal(p))
         s.close()
+        with closing(Session(p)) as s:
+            how, _ = s.sync([])
+            check("undo to zero after reopening a Napkin-only model rebuilds an empty document",
+                  how == "rebuilt" and not s.model.bodies(), (how, sorted(s.model.bodies())))
 
         # ---------- 5. Legacy fit op in floor entries + floor_copy rebuild ----------
         p = model(tmp, "legacy-fit-floor")
