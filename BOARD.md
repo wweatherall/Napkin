@@ -72,7 +72,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H294 | medium | **Done**: for review (codex) | Load-aware tests: waits scale with the machine's load | [H294](docs/handoff/H294-load-aware-tests.md) |  |
 
 <!-- end of job table -->
 

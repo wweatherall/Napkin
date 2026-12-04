@@ -8,6 +8,8 @@ import tempfile
 import time
 import unittest
 
+from load_slack import Deadline, run_with_timeout
+
 ROOT = Path(__file__).resolve().parents[1]
 PROBE = '''extends SceneTree
 
@@ -44,7 +46,7 @@ class GodotLoggingTests(unittest.TestCase):
         self.script.write_text(PROBE)
 
     def run_tool(self, command, *args):
-        return subprocess.run(
+        return run_with_timeout(
             [f"tools/{command}.sh", *args], cwd=self.tree, env=self.env,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=20,
         )
@@ -103,15 +105,15 @@ static func mark_started() -> bool:
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
         ) as run:
             try:
-                deadline = time.monotonic() + 15
-                while not marker.exists() and run.poll() is None and time.monotonic() < deadline:
+                deadline = Deadline(15)
+                while not marker.exists() and run.poll() is None and deadline.remaining():
                     time.sleep(0.02)
                 self.assertTrue(marker.exists(), "Godot did not reach the blocking initializer")
                 self.assertIsNone(run.poll())
             finally:
                 if run.poll() is None:
                     os.killpg(run.pid, signal.SIGTERM)
-                run.wait(timeout=5)
+                Deadline(5).retry(run.wait)
         self.assert_logging_isolated()
 
 

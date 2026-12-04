@@ -3,8 +3,9 @@ import ast
 import os
 from pathlib import Path
 import re
-import subprocess
 import tempfile
+
+from load_slack import run_with_timeout
 
 ROOT = Path(__file__).resolve().parent.parent
 GODOT = "/Applications/Godot.app/Contents/MacOS/Godot"
@@ -107,7 +108,7 @@ with tempfile.TemporaryDirectory(prefix="freecad config's copy-", dir=os.environ
     fake_worker = folder / "fake worker"
     fake_worker.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$TESTDIR/worker-argv"\n')
     fake_worker.chmod(0o755)
-    result = subprocess.run([GODOT, "--headless", "--path", str(ROOT / "viewport"), "--script", str(driver)],
+    result = run_with_timeout([GODOT, "--headless", "--path", str(ROOT / "viewport"), "--script", str(driver)],
                             env=dict(os.environ, TESTDIR=directory), capture_output=True, text=True, timeout=20)
     output = result.stdout + result.stderr
     check("missing source leaves defaults and creates the empty config folder",

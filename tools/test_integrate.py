@@ -16,6 +16,7 @@ from unittest.mock import patch
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import integrate
+from load_slack import Deadline
 import integrator
 
 RESULTS = []
@@ -94,7 +95,8 @@ def gate(quick_out, quick_rc, known, full_rc=0, expected_full_args="", gate_full
     root = tempfile.mkdtemp(prefix="gate-test-")
     sh(root, "git", "init", "-q")
     os.makedirs(os.path.join(root, "tools")); os.makedirs(os.path.join(root, "tests"))
-    shutil.copy(os.path.join(HERE, "gate.sh"), os.path.join(root, "tools", "gate.sh"))
+    for name in ("gate.sh", "load_slack.py"):
+        shutil.copy(os.path.join(HERE, name), os.path.join(root, "tools", name))
     open(os.path.join(root, "tools", "quicktest.sh"), "w").write(f"#!/bin/bash\ncat <<'X'\n{quick_out}\nX\nexit {quick_rc}\n")
     open(os.path.join(root, "tools", "fulltest.sh"), "w").write(
         '#!/bin/bash\nprintf "%s" "$*" > full-args\n' + f"exit {full_rc}\n")
@@ -116,7 +118,7 @@ def gate(quick_out, quick_rc, known, full_rc=0, expected_full_args="", gate_full
 
 
 KNOWN = "[hide] View > Hidden geometry shows it ghosted  # T85\n"
-HIDE = "QUICK FAIL [hide] View > Hidden geometry shows it ghosted  <Object#null>"
+HIDE = "QUICK FAIL [hide] View > Hidden geometry shows it ghosted  <Object#null>  [load_1m=16.00 test_slack=2.000]"
 OK_FEAT = "features: NATIVE TESTS: 83 passed, 0 failed | SCENARIO TESTS: 170 passed, 0 failed | viewport: QUICK 152 passed, 1 failed in 11 s"
 BAD_FEAT = "features: NATIVE TESTS: 83 passed, 0 failed | SCENARIO TESTS: 169 passed, 1 failed | viewport: QUICK 152 passed, 1 failed in 11 s"
 rc, out = gate(HIDE + "\n" + OK_FEAT, 1, KNOWN)
@@ -159,7 +161,7 @@ try:
     os.makedirs(os.path.join(p98_main, "tools"))
     os.makedirs(os.path.join(p98_main, "tests"))
     os.makedirs(os.path.join(p98_main, "worker", "scenario"))
-    for name in ("gate.sh", "quicktest.sh", "featuretest.sh", "test_scope.py"):
+    for name in ("gate.sh", "quicktest.sh", "featuretest.sh", "test_scope.py", "load_slack.py"):
         src = open(os.path.join(HERE, name)).read()
         if name == "quicktest.sh":
             src = re.sub(r"^GD=/Applications/.*$", "GD=tools/fake-godot", src, flags=re.M)
@@ -559,7 +561,7 @@ def run_integrate_live(repo_root, args, release_on, release_path):
             alive = p.poll() is None
             before_release = list(lines)
             open(release_path, "w").close()
-    rc = p.wait(timeout=15)
+    rc = Deadline(15).retry(p.wait)
     return rc, lines, before_release, alive
 
 

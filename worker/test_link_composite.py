@@ -22,7 +22,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-from test_link import (Checks, Window, board_ops, freecad_command, fresh_model as _fresh_model,
+from test_link import (Checks, Deadline, Window, board_ops, freecad_command, fresh_model as _fresh_model,
                        missing, read_only, start_worker, sync, unreadable)
 
 tmp = os.path.abspath(os.environ.get("TESTDIR") or tempfile.mkdtemp(prefix="napkin-link-"))
@@ -210,8 +210,8 @@ def thickness(outdir, bid):
     return None
 
 
-def wait_outside(win, model, timeout=2):
-    return win.wait("outside_save", timeout=timeout, model=model)
+def wait_outside(win, model, timeout=2, *, fixed=False):
+    return win.wait("outside_save", timeout=timeout, model=model, fixed=fixed)
 
 
 def stray(win):
@@ -654,7 +654,8 @@ try:
 
     q = w.ask({"cmd": "quit", "seq": 16}, "quit")
     check("quit from the last window stops the worker",
-          q and q["stopped"] and q.get("seq") == 16 and worker.proc.wait(timeout=20) == 0, q)
+          q and q["stopped"] and q.get("seq") == 16
+          and Deadline(20).retry(worker.proc.wait) == 0, q)
     w.drop()
 
     # --- WORKER 2 (after clean quit): verify reopened units, external open, prop-only, outside_save part B ---
@@ -963,13 +964,13 @@ try:
     w.ask({"cmd": "bye"}, "bye")
     w.drop()
 
-    t_idle = time.monotonic()
+    idle_limit = Deadline(5)
     try:
-        code = worker.proc.wait(timeout=10)
+        code = idle_limit.retry(worker.proc.wait)
     except subprocess.TimeoutExpired:
         code = None
     check("a worker stops by itself after the last window leaves (SERVE_IDLE_EXIT)",
-          code == 0 and time.monotonic() - t_idle < 5, (code, round(time.monotonic() - t_idle, 2)))
+          code == 0 and time.monotonic() < idle_limit.expires, (code, round(time.monotonic() - idle_limit.started, 2)))
 
     # Session-boundary Meta checks (via persistent FreeCAD helper)
     sm = _fc_call({"cmd": "session_meta", "model": fresh_model("meta_failed_save"),
@@ -1051,9 +1052,11 @@ try:
         return m
 
     def hung_up(win):
-        win.sock.settimeout(2)
+        def recv(remaining):
+            win.sock.settimeout(remaining)
+            return win.sock.recv(65536)
         try:
-            return win.sock.recv(65536) == b""
+            return Deadline(2).retry(recv, socket.timeout) == b""
         except (socket.timeout, OSError):
             return not isinstance(sys.exc_info()[1], socket.timeout)
 
@@ -1088,8 +1091,8 @@ try:
         m = saved_model(a, "dropped")
         sync(a, m, board_ops(350))
         a.drop()
-        deadline = time.monotonic() + 3
-        while width(m) != 350 and time.monotonic() < deadline:
+        deadline = Deadline(3)
+        while width(m) != 350 and deadline.remaining():
             time.sleep(0.02)
         got = opens(b, m)
         check("a window that vanishes without bye has its model saved and freed for another window",
@@ -1212,7 +1215,7 @@ try:
         a.send({"cmd": "sync", "model": m, "outdir": m + "-out", "delay_ms": 450,
                 "oplog": {"units": "mm", "ops": board_ops(430)}})
         a.wait("sync")
-        early = a.wait("saved", timeout=0.3, model=m)
+        early = a.wait("saved", timeout=0.3, model=m, fixed=True)
         late = a.wait("saved", timeout=2, model=m)
         check("autosave waits for a quiet moment, counted from the last reply",
               busy == 300 and landed and landed["ok"] is True and early is None and late and width(m) == 430,
@@ -1235,7 +1238,7 @@ try:
         a = Window(wt.port)
         m = saved_model(a, "touched")
         os.utime(m, (time.time() + 5, time.time() + 5))
-        noticed = wait_outside(a, m, timeout=0.25)
+        noticed = wait_outside(a, m, timeout=0.25, fixed=True)
         sync(a, m, board_ops(460))
         landed = a.wait("saved", timeout=2, model=m)
         check("a file touched but unchanged is not a FreeCAD save, and Napkin goes on saving",
@@ -1248,7 +1251,7 @@ try:
         with read_only(os.path.dirname(m)):
             kept = a.ask({"cmd": "keep_mine", "model": m}, "keep_mine")
         sync(a, m, board_ops(400))
-        waiting = a.wait("saved", timeout=0.2, model=m)
+        waiting = a.wait("saved", timeout=0.2, model=m, fixed=True)
         check("a Keep Napkin's that can't save says why, and no autosave follows: the model goes on waiting",
               noticed and not kept["ok"] and "read-only" in kept["error"] and waiting is None
               and not os.path.exists(m), (noticed, kept, waiting))
@@ -1258,7 +1261,7 @@ try:
         early = None
         for n in range(10):
             put(m, versions[n % 2])
-            early = early or wait_outside(a, m, timeout=0.02)
+            early = early or wait_outside(a, m, timeout=0.02, fixed=True)
         noticed = wait_outside(a, m)
         check("a file still being written isn't reported until it holds still",
               early is None and noticed is not None, (early, noticed))
@@ -1296,14 +1299,14 @@ try:
             a.drop()
             time.sleep(0.1)
         still = width(m)
-        code = ex.proc.wait(timeout=5)
+        code = Deadline(5).retry(ex.proc.wait)
         check("a worker stopping with no windows left tries a failed save once more first",
               failed and still == 300 and code == 0 and width(m) == 470, (failed, still, code, width(m)))
     finally:
         if ex.proc.poll() is None:
             ex.kill()
 
-    rp_out_txt, rp_err_txt = rp_proc.communicate(timeout=60)
+    rp_out_txt, rp_err_txt = Deadline(60).retry(lambda remaining: rp_proc.communicate(timeout=remaining))
     from journal_file import read_journal
     rp_j = read_journal(os.path.join(rp_out, "model.FCStd"))
     check("one-off replay builds model.FCStd with its journal and views.json, and writes no status.json (H249)",
@@ -1319,7 +1322,7 @@ finally:
         if _fc_proc.poll() is None:
             _fc_proc.stdin.write(json.dumps({"cmd": "quit"}) + "\n")
             _fc_proc.stdin.flush()
-            _fc_proc.wait(timeout=10)
+            Deadline(10).retry(_fc_proc.wait)
     except Exception:
         if _fc_proc.poll() is None:
             _fc_proc.kill()

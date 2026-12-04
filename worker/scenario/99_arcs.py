@@ -2,10 +2,10 @@
 import json
 import math
 from pathlib import Path
-import subprocess
 
 from common import V
 from scenario.context import face, ok
+from test_link import run_with_timeout
 
 requires = ()
 
@@ -13,7 +13,7 @@ requires = ()
 def run(ctx):
     viewport = Path(__file__).resolve().parents[2] / "viewport"
     output = Path(ctx.TESTDIR).resolve() / "arc-prediction.json"
-    result = subprocess.run(
+    result = run_with_timeout(
         ["/Applications/Godot.app/Contents/MacOS/Godot", "--headless", "--path", str(viewport),
          "--script", "res://test_regions.gd", "--", "--arc-output=" + str(output)],
         capture_output=True, text=True, timeout=30,

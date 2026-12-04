@@ -13,6 +13,8 @@ import subprocess
 import sys
 import tempfile
 from types import SimpleNamespace
+
+from load_slack import run_with_timeout
 os.environ.pop("GATE_FULL", None)   # fixture gates pick their own scope, even under a forced full gate (H201)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -28,7 +30,7 @@ def check(name, ok, detail=""):
 
 
 def run(cwd_script, *args):
-    p = subprocess.run(["bash", cwd_script, *args], capture_output=True, text=True, timeout=60)
+    p = run_with_timeout(["bash", cwd_script, *args], capture_output=True, text=True, timeout=60)
     return p.returncode, p.stdout + p.stderr
 
 
@@ -142,7 +144,7 @@ try:
                     "print('CONC TESTS: 1 passed, 0 failed')\n"
                 )
         conc_env = dict(os.environ, FEATURE_JOBS="2")
-        p_conc = subprocess.run(
+        p_conc = run_with_timeout(
             ["bash", os.path.join(conc_tmp, "tools", "featuretest.sh"), os.path.join(conc_tmp, "out")],
             capture_output=True, text=True, timeout=30, env=conc_env,
         )
@@ -275,6 +277,7 @@ with tempfile.TemporaryDirectory(prefix="script-tests-", dir=os.environ.get("TES
         source = re.sub(r"^GD=/Applications/.*$", "GD=tools/fake-godot", source, flags=re.M)
         source = re.sub(r"^FC=/Applications/.*$", "FC=tools/fake-worker", source, flags=re.M)
         executable(scripts / (name + ".sh"), source)
+    shutil.copy(Path(ROOT) / "tools" / "load_slack.py", scripts)
     (scripts / "job.py").write_text("")
     (scripts / "compare_suites.py").write_text("")
     (scripts / "test_sample.py").write_text('print("SAMPLE TESTS: 2 passed, 0 failed")')
@@ -318,7 +321,7 @@ echo "$dir"
         env = dict(os.environ, TMPDIR=str(tmpdir), PROGRESS=str(progress), ALLOCATIONS=str(allocations),
                    GATE_FULL="1", PATH=str(checkout / "tools") + os.pathsep + os.environ["PATH"])
         with progress.open("w") as log:
-            gate = subprocess.run(["tools/gate.sh"], cwd=checkout, env=env, stdout=log,
+            gate = run_with_timeout(["tools/gate.sh"], cwd=checkout, env=env, stdout=log,
                                   stderr=subprocess.STDOUT, timeout=45)
         output = progress.read_text()
         label = f"{checkout.name}, TMPDIR={tmpdir.relative_to(base)}"
@@ -335,7 +338,7 @@ echo "$dir"
               quick_last.startswith("features: SAMPLE TESTS: 2 passed, 0 failed | viewport: QUICK 6 passed, 0 failed")
               and full_last.startswith("full check logs: ") and output.splitlines()[-1].startswith(
                   "GATE PASS: full test passes; QUICK 6 passed, 0 failed"), output)
-        standalone = subprocess.run(["tools/featuretest.sh"], cwd=checkout, env=env,
+        standalone = run_with_timeout(["tools/featuretest.sh"], cwd=checkout, env=env,
                                     capture_output=True, text=True, timeout=30)
         paths = list(map(Path, allocations.read_text().splitlines()))
         check(f"all five script folders use the expected parent ({label})",

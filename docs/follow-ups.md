@@ -90,3 +90,4 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H292 (2026-12-04): empty slots left by an earlier Delete inside the row stay empty; Number only adds or removes at the end (the brief's words). Number shows Count + 1, so it overstates the boards in a row with a gap (I87).
 - H293 (2026-12-04): the viewport knows a mirror group only by a member carrying a mirror plane (as `mirror_plane_of_context`); an ordinary assembly holding a mirrored board shows Ungroup disabled. bodies.json could carry the assembly's kind.
 - H293 (2026-12-04): a shared piece (A50 links with siblings, or a row) isn't re-based: its definition's other instances would carry the change. Copies of a whole face-pull component don't carry `SSPulledPiece`, so their pieces keep their start.
+- H294 (2026-12-04): measure viewport timings when the host starts at or below load 8. The helper checks verify the nominal factor of 1 and the unextended idle deadline.

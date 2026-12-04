@@ -339,3 +339,6 @@
 ### 2026-12-04 07:50 — H293 (claude, 3710ae5b-9bea-413d-8b52-20776dcbc312, first submit)
 - **How was working on this job in our code base?** The brief's reading path was right and enough; the one surprise was that a plain face pull never marks its piece, so A48's second half had nothing to key on.
 - **Any improvements you can think of?** A brief that relies on a mark (like SSPulledFrom) could say which ops set it; a grep would have saved me a failed run.
+### 2026-12-04 08:24 — H294 (codex, 01a24152-9496-73f3-a4f3-c26181e46145, first submit)
+- **How was working on this job in our code base?** The reading path and the existing timeout values made the intent clear. The archived midpoint result gave me a concrete place to check input delivery.
+- **Any improvements you can think of?** Give each loaded trial its own job.py run limit. Pair the viewport-only quick lanes with the full feature suite to avoid launching two copies of that suite per trial.
