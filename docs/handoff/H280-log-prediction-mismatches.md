@@ -1,6 +1,6 @@
 ### H280 — Log where the viewport's prediction and FreeCAD's answer disagree, for review with worker feedback
 
-Author: Claude (integrator) | Date: 2026-12-03 | Status: queued (after H279) | For: large
+Author: Claude (integrator) | Date: 2026-12-03 | Status: open | For: large
 
 Completes: T227
 

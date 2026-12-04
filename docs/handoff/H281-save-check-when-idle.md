@@ -1,6 +1,6 @@
 ### H281 — Self-checking saves: reopen and compare the saved file when the person has paused and the CPU is free
 
-Author: Claude (integrator) | Date: 2026-12-03 | Status: queued (after H279) | For: large
+Author: Claude (integrator) | Date: 2026-12-03 | Status: open | For: large
 
 Completes: T228
 
