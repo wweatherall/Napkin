@@ -271,3 +271,7 @@
 ### 2026-12-03 21:36 — H277 (gemini, 94c8bf05-5635-43f8-85f9-17276dc873af, first submit)
 - **How was working on this job in our code base?** Yes, clear brief and targets; mutate.py --targets-from and --score made it easy to verify every unique kill.
 - **Any improvements you can think of?** Allow mutate.py --targets-from / --score to read main's scratch/mutation/results.jsonl or take --results so worktrees don't need a manual symlink.
+
+### 2026-12-03 23:05 — H279 (codex, 01a23f42-71a1-7002-8293-fb9fc9b7b93a, first submit)
+- **How was working on this job in our code base?** The reading path located the handshake quickly. Requiring a real older worker and a packaged launch exposed issues that headless unit checks could miss.
+- **Any improvements you can think of?** When a shared file will be deleted, build Touches from every current reader, including headless fixtures, scenario helpers, and metrics.
