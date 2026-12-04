@@ -153,7 +153,10 @@ the scorecard’s relative finding margin in `tools/hopper_settings.toml`.
 - From worker feedback (William, 2026-11-28). A keyboard bug: the reproduction includes the physical modifier key events,
   and checks the active and the after-click paths apart (H210). A bug in William's model: name a known-good pick point
   and the model's display units (H212). A new `tools/` script named `test_*` that isn't a test says `# runner: none` (H214).
+  A brief changing a default lists the quick steps that test the old one (grep the op type) (H286); one whose design
+  shows a long panel names the window size the quick test runs at (H285).
 - **Build `Touches` from the tools**: run `python3 tools/BUILD_THE_TOUCHES.py <file>[:<function>]... [--new-op] [--new-tool] [--protocol]` (H268) and trim by judgment.
+  `job.py board` also prints what it would add to each untaken brief ("Touches may be missing"): fix the brief then.
 - Who builds it (P89, P95): a brief's `For:` is a size: `large` (several modules, a tricky reading path, FreeCAD
   geometry, a protocol or saving change), `medium`, or `small`; `tools/hopper_settings.toml` [routes] maps each size
   to agents by quota, and quota is William's and the watcher's, not yours. Add a brand (`For: medium, codex`) only

@@ -155,8 +155,17 @@ def main(argv):
         timings = {}
         for name in names:
             t = time.perf_counter()
-            with ctx.model(name):
-                modules[name].run(ctx)
+            try:
+                with ctx.model(name):
+                    modules[name].run(ctx)
+            except Exception:   # one model's crash fails it, not the rest of the lane (H270's feedback)
+                ctx.check(f"{name}: ran without an error", False, traceback.format_exc(limit=4))
+                try:
+                    with ctx.not_checking():
+                        ctx.S.sync(ctx.FIX)
+                except Exception:
+                    ctx.check(f"{name}: back to the fixture after its error", False, traceback.format_exc(limit=3))
+                    raise
             timings[name] = time.perf_counter() - t
         total = time.perf_counter() - ctx.T0
         slow = sorted(ctx.STEP_MS, key=lambda x: -x[1])[:3]

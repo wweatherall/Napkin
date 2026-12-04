@@ -768,6 +768,14 @@ def _take(cwd, agent, session, now=None, out=print):
         out(f"job {n} of {MAX_JOBS} for this session (P27)")
     brief_text = open(brief, encoding="utf-8").read()
     out(brief_text)
+    # Jobs the brief names that aren't on main yet, so nobody builds on a file that isn't there (H281's feedback).
+    with state_read(state_path(root), readonly=True) as now_st:
+        named = sorted(set(re.findall(r"\bH\d{3}\b", brief_text)) - {job["id"]})
+        pending = [(h, now_st["jobs"][h].get("state")) for h in named
+                   if now_st["jobs"].get(h, {}).get("state") not in (None, "merged")]
+    for h, state in pending:
+        out(f"note: {h}, named in this brief, isn't merged yet ({state}): what it adds isn't on main"
+            + (f"; your branch starts from {base_ref}" if base_ref != "main" else ""))
     if _is_digest(job["name"]):
         print_digest_mismatches(brief_text, out)
     print_answers(answers, out)
@@ -2017,7 +2025,46 @@ def board(cwd, now=None, out=print):
         for line in sort_decision_log.board_statuses(top, queue_state=st):
             out(line)
     write_org_jobs(top, new, out=out)
+    touches_gaps(top, st, out=out)
     return new != text
+
+
+def touches_gaps(top, st, out=print):
+    """For each brief not yet taken, the files BUILD_THE_TOUCHES would add that its Touches leaves out: callers and
+    pinned files (a new op's registry, the protocol constants), not tests that merely cover it. Shown to whoever
+    rebuilds the board, so a hand-written Touches gets checked without anyone remembering to (William, 2026-12-04;
+    recall was 44% over H277-H286). Fail-open: a problem here never stops the board."""
+    try:
+        from pathlib import Path
+        import brief_touches
+    except Exception:
+        return
+    folder = os.path.join(top, handoff.FOLDER)
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        jid = name.split("-")[0]
+        if not name.endswith(".md") or st.get("jobs", {}).get(jid, {}).get("state"):
+            continue
+        try:
+            text = open(os.path.join(folder, name), encoding="utf-8").read()
+            if not re.search(r"(?m)\| Status: open\b", text):
+                continue
+            m = re.search(r"(?ms)^Touches:(.*?)(?=\n\n)", text)
+            if not m:
+                continue
+            listed = m.group(1)
+            paths = sorted({p for p in re.findall(r"[\w./-]+\.(?:py|gd|sh|md|json)", listed)
+                            if os.path.isfile(os.path.join(top, p))})
+            flags = dict(new_op=bool(re.search(r"\bnew op\b", text)),
+                         protocol="PROTOCOL_VERSION" in listed or "docs/protocol.md" in listed,
+                         new_tool=bool(re.search(r"\bnew tool\b", text)))
+            found = brief_touches.build_touches(Path(top), paths, **flags)["entries"]
+        except Exception:
+            continue
+        missing = [f"{p} ({next(r for r in e['reasons'] if not r.startswith('test covering'))})"
+                   for p, e in sorted(found.items())
+                   if p not in listed and not all(r.startswith("test covering") for r in e["reasons"])]
+        if missing:
+            out(f"{jid} Touches may be missing: " + ", ".join(missing))
 
 
 def _default_launch(agent, model=None):
@@ -2072,6 +2119,13 @@ def _close_merged_windows(root, now=None, out=print, closer=None, alive_fn=None,
             for idx, w in enumerate(j.get("windows") or []):
                 if isinstance(w, dict) and w.get("id") is not None and not w.get("closed"):
                     targets.append((jid, idx, dict(w)))
+        if only is None:                    # launches that timed out before their worker took the job
+            for idx, w in enumerate(st.get("abandoned_windows") or []):
+                if st["jobs"].get(w.get("job"), {}).get("state") in TAKEN and \
+                        st["jobs"][w["job"]].get("agent") == w.get("agent", st["jobs"][w["job"]].get("agent")):
+                    continue                # a late take: that worker is at work in it now
+                if isinstance(w, dict) and w.get("id") is not None and not w.get("closed"):
+                    targets.append((None, idx, dict(w)))
     if not targets:
         return
     closed = []
@@ -2099,14 +2153,15 @@ def _close_merged_windows(root, now=None, out=print, closer=None, alive_fn=None,
         if any(alive_fn(p) for p in pids):
             continue  # process hasn't ended yet; wait for next poll instead of closing with live work
         if closer(w["id"]) == 0:
-            out(f"{hhmm(now)} closed window {w['id']} for {jid}")
+            out(f"{hhmm(now)} closed window {w['id']} for {jid or w.get('job', '?') + ' (launch timed out)'}")
             closed.append((jid, idx))
     if closed:
         with locked(state_path(root)) as st:
             for jid, idx in closed:
-                wins = st["jobs"].get(jid, {}).get("windows") or []
+                wins = (st.get("abandoned_windows") or []) if jid is None else (st["jobs"].get(jid, {}).get("windows") or [])
                 if idx < len(wins) and isinstance(wins[idx], dict):
                     wins[idx]["closed"] = now
+            st["abandoned_windows"] = [w for w in st.get("abandoned_windows") or [] if not w.get("closed")]
 
 
 def hopper_window_path(cwd=None):
@@ -2811,6 +2866,10 @@ def hopper_wake_conditions(root, st, jobs, order, now, claims=None, pace="all at
         elif now - info.get("at", 0) >= LAUNCH_TIMEOUT:
             if mutate:
                 launched.pop(jid, None)
+                # the worker never took its job (out of quota, stuck at a prompt): its window is closed with the
+                # merged ones', not left open (William, 2026-12-04: twelve idle Codex windows one night)
+                if isinstance(info.get("window"), dict):
+                    st.setdefault("abandoned_windows", []).append(dict(info["window"], job=jid, agent=info.get("agent")))
             mins = int((now - info.get("at", 0)) // 60)
             conds[("launch_timeout", jid, info.get("at"))] = (
                 f"launch timeout: {jid} ({info.get('agent')}) hasn't taken its job in {mins} min"
@@ -3078,10 +3137,29 @@ def hopper(cwd, dry_run=False, launcher=None, out=print, now=None, sleep=time.sl
                 ensure_watcher(root, watcher_launcher, out=emit, now=now)
             awake = KeepAwake(out=emit)
             awake.start()
+        code_seen = _hopper_code_fingerprint(root) if forever else None
+        code_changed = None
 
         while True:
             t = now or time.time()
             step_out = emit if forever else out
+            if forever:
+                # Its own code changed on main (a merge, a fix): start again on the new code, once the files have
+                # stayed put for a poll and import cleanly (William, 2026-12-04: nobody has to remember a restart).
+                fp = _hopper_code_fingerprint(root)
+                if fp == code_seen:
+                    code_changed = None
+                elif fp != code_changed:
+                    code_changed = fp                       # changed this poll: look again next poll
+                elif _hopper_code_ready(root):
+                    out(f"{hhmm(t)} the hopper's code changed on main: restarting on it")
+                    sys.stdout.flush()
+                    if awake is not None:
+                        awake.stop(why="the hopper restarts on new code")
+                        awake = None
+                    _release_hopper_pid(root)
+                    os.execv(sys.executable, [sys.executable, os.path.join(root, "tools", "RUN_THE_HOPPER.py"),
+                                              "--forever"])
             stopped = _stop_requested(root) if forever else None
             if stopped:
                 out(f"{hhmm(t)} hopper stopped by {stopped} (STOP_THE_HOPPER.py); running workers carry on")
@@ -3133,6 +3211,29 @@ def hopper(cwd, dry_run=False, launcher=None, out=print, now=None, sleep=time.sl
             awake.stop(why="the hopper stopped")
         if forever:
             _release_hopper_pid(root)
+
+
+def _hopper_code_fingerprint(root):
+    """Size and time of each tools/*.py file in main's checkout: what a running hopper has loaded, or may import."""
+    folder = os.path.join(root, "tools")
+    out = {}
+    for name in sorted(os.listdir(folder)):
+        if name.endswith(".py"):
+            try:
+                st = os.stat(os.path.join(folder, name))
+                out[name] = (st.st_size, st.st_mtime_ns)
+            except OSError:
+                pass
+    return out
+
+
+def _hopper_code_ready(root):
+    """Not mid-merge, and the new code imports: a half-written or broken file keeps the old hopper running."""
+    if git(root, "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode == 0:
+        return False
+    r = subprocess.run([sys.executable, "-c", "import job, launch, hopper_picture, hopper_workshop, hopper_settings"],
+                       cwd=os.path.join(root, "tools"), capture_output=True, timeout=60)
+    return r.returncode == 0
 
 
 def hopper_wait(cwd, out=print, now=None, sleep=time.sleep, poll=None):
