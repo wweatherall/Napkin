@@ -15,7 +15,7 @@ extends Node
 ## state. New asynchronous work must keep this discipline. A sync's confirmation is never proof of durability; only
 ## `saved` is. After an outside save, only a sync that succeeds triggers A39.
 ## `redo_stack` is linear and in-memory only; any other change ends it. `save_error` holds failed-save reasons until `saved`.
-## Entry points: sync, on_sync_reply, on_opened, on_saved, on_outside_save, on_link_up, reset, open, remove_op(s),
+## Entry points: sync, on_sync_reply, on_opened, on_saved, on_save_check, on_outside_save, on_link_up, reset, open, remove_op(s),
 ## undo, take_redo, add_op, next_id, reserve_values, restore_counters, reject, rejected_ids.
 
 signal sync_started                 # a new desired state is on its way to FreeCAD (sync())
@@ -69,6 +69,7 @@ var start_fresh := false            # tests: the first open starts the file empt
 var pending_rev := 0                # the model revision the last confirmed change will be saved as
 var saved_rev := 0                  # the revision the worker last said it saved
 var save_error := ""                # why the last save failed ("" once a save lands): the indicator says so (I54)
+var mismatch_path := "user://mismatches.jsonl"   # a save that didn't reopen the same is logged here (H280, H281)
 var closing := false                # begin_close(): waiting for the latest revision to be saved (I55)
 var close_seq := -1                 # the seq of closing's flush: only its answer counts
 var test_delay_ms := 0              # test hook (P02): ask the worker to sit on its next answer
@@ -188,6 +189,22 @@ func on_save_failed(resp: Dictionary) -> void:
 	if resp.get("model", "") != model_path.simplify_path(): return
 	save_error = short_reason(str(resp.get("error", "?")))
 	save_changed.emit()
+
+
+func on_save_check(resp: Dictionary) -> void:
+	"""The worker reopened a save in the background (H281). A pass shows nothing; a difference is shown like a failed
+	save (G09: losing work must be seen) until the next save lands, and logged with the prediction mismatches."""
+	if resp.get("ok", true) or resp.get("model", "") != model_path.simplify_path(): return
+	if int(resp.get("rev", 0)) < saved_rev: return      # a newer save is on disk: it gets its own check
+	var diffs: Array = resp.get("differences", [])
+	save_error = "the saved file didn't reopen the same (%s)" % (str(diffs[0]) if diffs else "?")
+	save_changed.emit()
+	var f := FileAccess.open(mismatch_path, FileAccess.READ_WRITE)
+	if f == null: f = FileAccess.open(mismatch_path, FileAccess.WRITE)
+	if f == null: return
+	f.seek_end()
+	f.store_line(JSON.stringify({"time": Time.get_unix_time_from_system(), "model": model_path,
+		"action": {"id": null, "kind": "save"}, "rev": int(resp.get("rev", 0)), "differences": diffs}))
 
 
 static func short_reason(error: String) -> String:

@@ -435,6 +435,30 @@ func _init() -> void:
 	d.reset()
 	check("switching models forgets the old model's failed save", d.save_error == "")
 
+	# --- self-checking saves (H281): a save that doesn't reopen the same shows like a failed save ---
+	t = make(); d = t[0]; c = t[1]
+	d.mismatch_path = "user://test-save-check-mismatches.jsonl"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(d.mismatch_path))
+	d.on_opened({"ok": true, "rev": 4}, false)
+	d.on_saved({"cmd": "saved", "model": d.model_path, "rev": 4})
+	d.on_save_check({"ok": true, "cmd": "save_check", "model": d.model_path, "rev": 4, "differences": []})
+	check("a save check that passes shows nothing and logs nothing", d.save_error == ""
+		and not FileAccess.file_exists(d.mismatch_path))
+	d.on_save_check({"ok": false, "cmd": "save_check", "model": "/tmp/other.FCStd", "rev": 4, "differences": ["x"]})
+	check("another model's save check is ignored", d.save_error == "")
+	d.on_save_check({"ok": false, "cmd": "save_check", "model": d.model_path, "rev": 4,
+		"differences": ["Body001's volume 180000 mm³ reopened as 90000 mm³"]})
+	var logged := FileAccess.get_file_as_string(d.mismatch_path)
+	check("a save check that differs shows in the save indicator, with the first difference",
+		d.save_error == "the saved file didn't reopen the same (Body001's volume 180000 mm³ reopened as 90000 mm³)"
+		and d.unsaved())
+	check("and is logged with the mismatches, kind save", logged.count("\n") == 1 and '"kind":"save"' in logged
+		and "Body001" in logged)
+	d.on_saved({"cmd": "saved", "model": d.model_path, "rev": 5})
+	d.on_save_check({"ok": false, "cmd": "save_check", "model": d.model_path, "rev": 4, "differences": ["x"]})
+	check("the next save clears it, and an older save's check doesn't bring it back", d.save_error == "")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(d.mismatch_path))
+
 	# --- outside saves (A36, T64): FreeCAD saved the model ---
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
 	var waits := [0]

@@ -1,6 +1,6 @@
 # Window ↔ worker protocol
 
-The wire protocol's version is **32** (32: H285, the panel's `summary.values`, `summary.shared` and the `Constraints.Radius` / `Placement.Spin` fields): the worker reports it in `hello` (`protocol`), defined once per side (`worker/serve.py` `PROTOCOL_VERSION`, `viewport/main.gd` `PROTOCOL_VERSION`). **Rule: bump it on both sides when a message or a shared-file field changes** (added, removed, renamed or its meaning changed), and update this document. There is no negotiation: a window shares a worker only when the version matches. Existing embedded format identifiers are `oplog/0.1` and `napkin-journal/0.1`; binary meshes use Godot's Variant array encoding. Version history, job tags and the old producer/consumer findings: [protocol-archive.md](protocol-archive.md).
+The wire protocol's version is **33** (33: H281, the `save_check` event; 32: H285, the panel's `summary.values`, `summary.shared` and the `Constraints.Radius` / `Placement.Spin` fields): the worker reports it in `hello` (`protocol`), defined once per side (`worker/serve.py` `PROTOCOL_VERSION`, `viewport/main.gd` `PROTOCOL_VERSION`). **Rule: bump it on both sides when a message or a shared-file field changes** (added, removed, renamed or its meaning changed), and update this document. There is no negotiation: a window shares a worker only when the version matches. Existing embedded format identifiers are `oplog/0.1` and `napkin-journal/0.1`; binary meshes use Godot's Variant array encoding. Version history, job tags and the old producer/consumer findings: [protocol-archive.md](protocol-archive.md).
 
 ## Transport, identity and lifetime
 
@@ -49,6 +49,7 @@ Examples are illustrative JSON lines; timing values, paths, IDs and hashes vary.
 | `outside_save` | event | — | `ok`, `cmd`, `model`, `rev`, `unsaved` | `worker/serve.py:serve.hold` |
 | `save_failed` | event | — | `model`, `rev`, `error`, `ok`, `cmd` | `worker/serve.py:serve.save_pending` |
 | `saved` | event | — | `ok`, `cmd`, `model`, `rev` | `worker/serve.py:serve.save_pending` |
+| `save_check` | event | — | `ok`, `cmd`, `model`, `rev`, `differences`, `ms` | `worker/serve.py:serve.finish_check` |
 
 <!-- end protocol map -->
 
@@ -58,7 +59,7 @@ Request: `cmd: "hello"`, `seq?`. Success: `ok: true`, `cmd: "hello"`, `seq` (ech
 
 ```json
 {"cmd":"hello"}
-{"ok":true,"cmd":"hello","seq":null,"app":"napkin","protocol":32,"worker":"0123456789abcdef0123456789abcdef","pid":1234,"facts":{"display_formats":[{"id":"mm","label":"Metric — mm","unit":"mm","default":"0.1","precisions":["1","0.1","0.01"]}],"length_units_mm":{"mm":1.0,"in":25.4},"length_unit_symbols":{"\"":"in"},"length_functions":["sqrt"],"length_constants":["pi"],"polygon_sides":{"min":3,"max":64},"geometry_tolerance_mm":0.001}}
+{"ok":true,"cmd":"hello","seq":null,"app":"napkin","protocol":33,"worker":"0123456789abcdef0123456789abcdef","pid":1234,"facts":{"display_formats":[{"id":"mm","label":"Metric — mm","unit":"mm","default":"0.1","precisions":["1","0.1","0.01"]}],"length_units_mm":{"mm":1.0,"in":25.4},"length_unit_symbols":{"\"":"in"},"length_functions":["sqrt"],"length_constants":["pi"],"polygon_sides":{"min":3,"max":64},"geometry_tolerance_mm":0.001}}
 ```
 
 Producer/consumer: [worker/serve.py](../worker/serve.py):`serve.handle`, `worker_identity`; [viewport/worker_process.gd](../viewport/worker_process.gd):`probe_worker` (`hello`, `worker_of`); [viewport/main.gd](../viewport/main.gd):`_on_worker`; [viewport/units.gd](../viewport/units.gd):`set_facts`. Probing uses a separate short-lived connection.
@@ -204,9 +205,9 @@ Each row is an independent request/reply example, not one stream after bye. Save
 
 Producer: [worker/serve.py](../worker/serve.py):`serve.handle`, `save_pending`, `let_go`, `release`. Consumer: closing a window (`save_prompts.gd:request_close`, `document.gd:begin_close`) waits for the sync in flight, sends `flush` with its `model`, and closes on an ok answer with the latest revision saved; otherwise it asks Retry / Close without saving / Cancel (I55; no answer in `CLOSE_WAIT_S` asks too). Then [viewport/worker_process.gd](../viewport/worker_process.gd):`shutdown_worker` sends bye for a shared worker (waits up to 4 s) or quit for a private worker (then kills if still running); `document.gd:on_flush_reply` takes flush's answers; [worker/test_serve.py](../worker/test_serve.py) uses flush and checks lifecycle behaviour. `main.gd:_on_worker` sends flush replies to `document.gd:on_flush_reply` and drops bye and quit (an error one is shown in the status line); none reach sync state.
 
-### `saved`, `save_failed`, `outside_save` and `focus` events
+### `saved`, `save_failed`, `save_check`, `outside_save` and `focus` events
 
-All four are unsolicited, worker → window only; there is no matching request or `seq`.
+All five are unsolicited, worker → window only; there is no matching request or `seq`.
 
 - `saved`: `ok: true`, `cmd: "saved"`, `model: absolute string`, `rev: integer`, sent only to the owner after successful pending save (drives the viewport's quiet 'Saved' indicator, Q22).
 
@@ -218,6 +219,12 @@ All four are unsolicited, worker → window only; there is no matching request o
 
 ```json
 {"ok":false,"cmd":"save_failed","model":"/tmp/chair.FCStd","rev":5,"error":"PermissionError: the folder tmp is read-only"}
+```
+
+- `save_check` (protocol 33, H281): `ok` (true when the file reopens the same), `cmd: "save_check"`, `model`, `rev` (the save checked), `differences` (strings: missing or extra objects, a volume or bounding box past `worker/save_check.py`'s tolerances, the file's sha256 not the one saved, or the file not reopening) and `ms` (the check's own time). The worker checks each model's newest save in a separate background freecadcmd (`worker/save_check.py`, `taskpolicy -b`) once nothing has come from any window for `SERVE_SAVE_CHECK_IDLE_S` (20 s), nothing is waiting to be saved and the 1-minute load average is below `SERVE_SAVE_CHECK_LOAD` (0.5) of the cores; any message from a window, or a newer save of that model, stops it until the next pause. Each save is checked once; a check of a model held for an outside save sends nothing. The window shows a difference in the save indicator ("Couldn't save: …" until the next `saved`) and appends it to `user://mismatches.jsonl` (kind `save`); a pass shows nothing.
+
+```json
+{"ok":false,"cmd":"save_check","model":"/tmp/chair.FCStd","rev":4,"differences":["Body001's volume 180000 mm³ reopened as 90000 mm³"],"ms":3869.3}
 ```
 
 - `outside_save`: `ok: true`, `cmd: "outside_save"`, `model`, `rev` (the file's NapkinRev), `unsaved: boolean` (actions not yet on disk). Every `WATCH_S` (0.25 s) the worker stats each open model's file; a change that holds still for one look and isn't our own bytes is FreeCAD's save (each save also looks just before writing, A36, T64). The worker holds the model (no autosave writes over the file) until the window sends `reload` or `keep_mine`.
@@ -232,7 +239,7 @@ All four are unsolicited, worker → window only; there is no matching request o
 {"ok":true,"cmd":"focus","model":"/tmp/chair.FCStd"}
 ```
 
-Producer/consumer: [worker/serve.py](../worker/serve.py):`save_pending`, `serve.hold`, `serve.handle`; [viewport/main.gd](../viewport/main.gd):`_on_worker`; [viewport/history.gd](../viewport/history.gd):`_on_open`; [viewport/document.gd](../viewport/document.gd):`on_saved` (matches normalized model path; monotonically advances saved revision; clears `save_error`), `on_save_failed` (sets `save_error`, the message without the exception's name), `on_outside_save`.
+Producer/consumer: [worker/serve.py](../worker/serve.py):`save_pending`, `serve.hold`, `serve.handle`; [viewport/main.gd](../viewport/main.gd):`_on_worker`; [viewport/history.gd](../viewport/history.gd):`_on_open`; [viewport/document.gd](../viewport/document.gd):`on_saved` (matches normalized model path; monotonically advances saved revision; clears `save_error`), `on_save_failed` (sets `save_error`, the message without the exception's name), `on_save_check` (a difference sets `save_error` and goes to the mismatch log), `on_outside_save`.
 
 ### Generic request errors
 

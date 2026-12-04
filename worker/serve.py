@@ -3,14 +3,21 @@
 Select-based multi-client loop executing geometry serially; single-window ownership by absolute path; `WATCH_S`
 (0.25 s, override `SERVE_WATCH_S`) outside-save stat watch; `save_pending` (0.25 s quiet, override
 `SERVE_IDLE_SAVE_S`, skips held or failed models); `SERVE_PORT=0` / `SERVE_PORT_FILE`; `SERVE_IDLE_EXIT`;
-`SERVE_STATUS_FILE=1` and `SERVE_BOARDS_FILE=1` (suite comparison).
+`SERVE_STATUS_FILE=1` and `SERVE_BOARDS_FILE=1` (suite comparison). Self-checking saves (H281): the newest save of
+each model is reopened by save_check.py in its own background process once the person has paused
+`SERVE_SAVE_CHECK_IDLE_S` (20 s) and the 1-minute load is below `SERVE_SAVE_CHECK_LOAD` (0.5) of the cores; any
+message from a window stops it until the next pause; the answer goes to the model's window as `save_check`.
 A sync with `drawing` also writes views.json and bodies.json for drawing.py and saves the model before its reply.
 Entry points: handle, claim, let_go, release, save_pending, session_for."""
 import hashlib
 import json
 import os
+import shutil
 import signal
+import subprocess
+import tempfile
 import time
+import save_check
 from common import HERE, OpError
 from shared_facts import FACTS
 from session import Session, atomic_json, file_rev
@@ -19,7 +26,7 @@ import length_input
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 # Reported in hello; a window whose PROTOCOL_VERSION (viewport/main.gd) differs starts its own worker.
-PROTOCOL_VERSION = 32
+PROTOCOL_VERSION = 33
 
 
 def run_sync(session, req):
@@ -87,6 +94,11 @@ def serve(port):
     idle_exit = float(os.environ.get("SERVE_IDLE_EXIT", "0") or 0)
     me = worker_identity()
     clock = {"active": time.monotonic(), "alone": None}
+    SAVE_CHECK_IDLE_S = float(os.environ.get("SERVE_SAVE_CHECK_IDLE_S", "20") or 20)   # tunable (H281)
+    SAVE_CHECK_LOAD = float(os.environ.get("SERVE_SAVE_CHECK_LOAD", "0.5") or 0.5)    # tunable: of the cores
+    SAVE_CHECK_MAX_S = 600.0    # a check still running after this is given up (it never holds up the next save)
+    unchecked = {}        # model path -> its newest save not yet checked: {"rev", "sha256"}
+    checking = {}         # the one running check: {"proc", "path", "rev", "sha256", "folder", "since"}
 
     def send(conn, obj):
         try:
@@ -175,10 +187,85 @@ def serve(port):
             print(f"WORKER saved rev {sess.rev} in {save_ms} ms", flush=True)
             to_save.pop(path, None)
             failed.discard(path)
+            if checking.get("path") == path:
+                stop_check("saved again")     # the newest save is the one to check
+            unchecked[path] = {"rev": sess.rev, "sha256": sess.file_sha}
             out["saved"].append(dict({"model": sess.path, "rev": sess.rev}, **({"aside": aside} if aside else {})))
             if owners.get(path) in clients:
                 send(owners[path], {"ok": True, "cmd": "saved", "model": sess.path, "rev": sess.rev})
         return out
+
+    def stop_check(why=""):
+        """Stop the running check, if any; its save stays unchecked and is checked at the next pause."""
+        if not checking:
+            return
+        proc = checking["proc"]
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+            if why:
+                print(f"WORKER save check of {os.path.basename(checking['path'])} stopped: {why}", flush=True)
+        shutil.rmtree(checking["folder"], ignore_errors=True)
+        checking.clear()
+
+    def start_check(now):
+        """After a pause, on a free machine, reopen one model's newest save in a background process (H281)."""
+        if checking or not unchecked or to_save or now - clock["active"] < SAVE_CHECK_IDLE_S:
+            return
+        if os.getloadavg()[0] >= SAVE_CHECK_LOAD * (os.cpu_count() or 1):
+            return
+        path, saved = next(iter(unchecked.items()))
+        sess = sessions.get(path)
+        if (sess is None or sess.doc is None or sess.dirty or path in held or sess.rev != saved["rev"]
+                or sess.file_sha != saved["sha256"]):
+            unchecked.pop(path)             # the document isn't the saved one any more: a newer save, or a reload
+            return
+        folder = tempfile.mkdtemp(prefix="napkin-save-check-")
+        try:
+            job = os.path.join(folder, "job.json")
+            # The document is exactly what was saved (same rev, nothing since): its summary is the saved one's.
+            # Taken here, not in every save: 190 ms on 200 boards would hold up each autosave (G01).
+            with open(job, "w") as f:
+                json.dump({"path": path, "rev": saved["rev"], "sha256": saved["sha256"],
+                           "objects": save_check.summarize(sess.doc)}, f)
+            env = dict(os.environ, SAVE_CHECK_JOB=job, SAVE_CHECK_OUT=os.path.join(folder, "result.json"))
+            env.pop("SAVE_CHECK_RAN", None)
+            proc = subprocess.Popen(save_check.command(folder), env=env, stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception as e:
+            shutil.rmtree(folder, ignore_errors=True)
+            unchecked.pop(path)
+            print(f"WORKER save check of {os.path.basename(path)} couldn't start: {type(e).__name__}: {e}", flush=True)
+            return
+        checking.update(proc=proc, path=path, folder=folder, since=now, **saved)
+        print(f"WORKER save check of {os.path.basename(path)} rev {saved['rev']} started", flush=True)
+
+    def finish_check(now):
+        """The running check's answer: a difference goes to the model's window (G09); a pass only to the log."""
+        if not checking:
+            return
+        path, rev = checking["path"], checking["rev"]
+        if checking["proc"].poll() is None:
+            if now - checking["since"] > SAVE_CHECK_MAX_S:
+                stop_check(f"still running after {SAVE_CHECK_MAX_S:g} s")
+                unchecked.pop(path, None)
+            return
+        try:
+            with open(os.path.join(checking["folder"], "result.json")) as f:
+                res = json.load(f)
+        except (OSError, ValueError) as e:
+            res = {"differences": [f"the check left no answer ({type(e).__name__})"]}
+        stop_check()
+        if unchecked.get(path, {}).get("rev") == rev:
+            unchecked.pop(path)
+        if path in held:                    # FreeCAD saved it meanwhile: that's the outside save's business (A36)
+            return
+        diffs = res.get("differences", [])
+        print(f"WORKER save check of {os.path.basename(path)} rev {rev}: "
+              f"{'; '.join(diffs) if diffs else 'reopens the same'} ({res.get('ms')} ms)", flush=True)
+        if owners.get(path) in clients:
+            send(owners[path], {"ok": not diffs, "cmd": "save_check", "model": path, "rev": rev,
+                                "differences": diffs, "ms": res.get("ms")})
 
     def answer(conn, cmd, seq, saves, **extra):
         """flush / bye / quit's reply: what was saved and what couldn't be (ok only when nothing failed)."""
@@ -374,8 +461,11 @@ def serve(port):
         if not readable:
             if to_save and now - clock["active"] >= IDLE_SAVE_S:
                 save_pending(retry=False)
+            finish_check(now)
+            start_check(now)
             if idle_exit and not clients and clock["alone"] is not None and now - clock["alone"] >= idle_exit:
                 save_pending()
+                stop_check("stopping")
                 print("WORKER no windows left: stopping", flush=True)
                 return
             continue
@@ -395,11 +485,13 @@ def serve(port):
                 release(sock)
                 continue
             clock["active"] = now
+            stop_check("the person acted")          # never while they work: again at the next pause
             st = clients[sock]
             st["buf"] += chunk
             while sock in clients and b"\n" in st["buf"]:
                 line, st["buf"] = st["buf"].split(b"\n", 1)
                 if line.strip() and handle(sock, line) == "stop":
+                    stop_check("stopping")
                     return
             clock["active"] = time.monotonic()     # the quiet before an autosave counts from the last reply
 

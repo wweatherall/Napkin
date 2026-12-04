@@ -472,5 +472,9 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | review_every | 10 | Merged jobs between reviews for William | tools/hopper_settings.toml | T186 |
 | finding_margin | 0.20 | Relative worsening that triggers a scorecard finding. Any increase from zero qualifies. | tools/hopper_settings.toml | T186 |
 | integrator_quiet_minutes | 20 | Minutes of quiet before the hopper can start a new integrator while work is paused. | tools/hopper_settings.toml | T187, P74 |
+| SERVE_SAVE_CHECK_IDLE_S | 20 s | how long nobody has sent anything before the newest save is reopened and checked | worker/serve.py | G09, T228 |
+| SERVE_SAVE_CHECK_LOAD | 0.5 | the 1-minute load average must be below this fraction of the cores for a save check to start | worker/serve.py | G09, T228 |
+| save_check.VOLUME_TOLERANCE | 1e-6 (relative) | a reopened object's volume differing by more than this counts as a change | worker/save_check.py | G09, T228 |
+| save_check.BOX_TOLERANCE_MM | 0.001 mm | a reopened object's bounding-box corner moving further than this counts as a change | worker/save_check.py | G09, T228 |
 
 ## Details
