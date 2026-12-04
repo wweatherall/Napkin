@@ -1,6 +1,6 @@
 ### H277 — Fold test_serve, test_outside_save and test_length_protocol into the link composite and retire them
 
-Author: Claude (integrator) | Date: 2026-12-03 | Status: queued (after H276) | For: medium
+Author: Claude (integrator) | Date: 2026-12-03 | Status: open | For: medium
 
 Completes: T224
 

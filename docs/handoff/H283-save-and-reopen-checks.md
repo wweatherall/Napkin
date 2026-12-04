@@ -1,6 +1,6 @@
 ### H283 — Checks for saving, reopening and taking in FreeCAD's save that the mutation run found unchecked
 
-Author: Claude (integrator) | Date: 2026-12-03 | Status: queued (after H276) | For: large
+Author: Claude (integrator) | Date: 2026-12-03 | Status: open | For: large
 
 Completes: T230
 

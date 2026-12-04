@@ -1,6 +1,6 @@
 ### H284 — Where you are, what it's called, how it was made: the level trail, described names, and the history line
 
-Author: Claude (integrator) | Date: 2026-12-03 | Status: queued (after H276) | For: large
+Author: Claude (integrator) | Date: 2026-12-03 | Status: open | For: large
 
 Covers: T181 (step 1 of 2: H285 is the panel's values)
 

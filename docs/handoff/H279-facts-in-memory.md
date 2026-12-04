@@ -1,6 +1,6 @@
 ### H279 — Shared facts live only in memory: the worker sends them in hello
 
-Author: Claude (integrator) | Date: 2026-12-03 | Status: queued (after H276) | For: large
+Author: Claude (integrator) | Date: 2026-12-03 | Status: open | For: large
 
 Completes: T226
 

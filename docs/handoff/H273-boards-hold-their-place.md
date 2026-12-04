@@ -1,6 +1,6 @@
 ### H273 — A47 step 1: a board holds where it is and which way it faces; what's inside it sits at zero
 
-Author: Claude (integrator) | Date: 2026-12-02 | Status: queued (after H276) | For: large
+Author: Claude (integrator) | Date: 2026-12-02 | Status: open | For: large
 
 Covers: T183 (step 1 of 3: H274 arrays and assemblies, H275 old files)
 
