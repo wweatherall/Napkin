@@ -2454,17 +2454,34 @@ def _quota_left(agent, now, resets=None):
             credits = limits.get("credits") or {}
             if not out and credits.get("has_credits") is False and not credits.get("unlimited"):
                 # Out of usage: Codex then writes no windows, only has_credits false. Read as 0 left until the
-                # newest earlier sample's 5-hour reset (an hour when none is known), not as unknown (fail open).
-                until = now + 3600
-                for f in files[1:4]:
-                    try:
-                        w = json.loads(_last_line(f, '"primary"'))["payload"]["rate_limits"].get("primary") or {}
-                    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-                        continue
-                    if w.get("resets_at", 0) > now:
-                        until = w["resets_at"]
+                # newest earlier sample's 5-hour reset, not as unknown (fail open). Idle launches write more
+                # window-less samples, so look past them; a reset already passed, or none found within 5 hours
+                # of going out, means Codex may have usage again: unknown.
+                went_out = os.path.getmtime(files[0])
+                until = None
+                for f in files[1:30]:
+                    if os.path.getmtime(f) < went_out - 5 * 3600:
                         break
-                out["codex-5h"], resets["codex-5h"] = 0.0, until
+                    try:
+                        with open(f, "rb") as fh:
+                            fh.seek(max(0, os.path.getsize(f) - 262144))
+                            tail = fh.read().decode("utf-8", "replace").splitlines()
+                    except OSError:
+                        continue
+                    for line in reversed(tail):
+                        if '"resets_at"' not in line:
+                            continue
+                        try:
+                            w = json.loads(line)["payload"]["rate_limits"].get("primary") or {}
+                        except (ValueError, KeyError, TypeError, AttributeError):
+                            continue
+                        if w.get("resets_at"):
+                            until = w["resets_at"]
+                            break
+                    if until:
+                        break
+                if until and until > now:
+                    out["codex-5h"], resets["codex-5h"] = 0.0, until
             return out
     except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
         return {}
