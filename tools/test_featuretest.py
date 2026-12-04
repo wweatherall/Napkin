@@ -35,7 +35,7 @@ def run(cwd_script, *args):
 # 1. The real list: every file featuretest.sh named by hand before T95, each run the same way.
 BEFORE = {
     "worker/test_native.py": "freecadcmd", "worker/test_runs.py": "freecadcmd",
-    "worker/test_arrays.py": "freecadcmd", "worker/test_combos.py": "freecadcmd",
+    "worker/test_combos.py": "freecadcmd",
     "worker/test_properties.py": "freecadcmd", "worker/test_scenario.py": "freecadcmd",
     "worker/test_length_input.py": "freecadcmd", "worker/test_length_protocol.py": "python3",
     "worker/test_serve.py": "python3", "viewport/test_units.gd": "Godot", "viewport/test_document.gd": "Godot",

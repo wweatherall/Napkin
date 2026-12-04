@@ -1,4 +1,5 @@
 """T195: composite scenario model folding unique editing, array, cut-tie, branch-ID, and generation checks."""
+import hashlib
 import importlib.util
 import json
 import os
@@ -262,6 +263,18 @@ def _run_generations(ctx, root_dir):
         s.save(out_dir)
         ctx.check("save after geometry/material edit rewrites model.glb", glb_calls[0] == 3)
         S.write_glb = real_write_glb
+
+        before_views = (s.rev, hashlib.sha256(Path(dp).read_bytes()).hexdigest(), sorted(os.listdir(draw_dir)))
+        s.write_views(out_dir)
+        views_path = os.path.join(out_dir, "views.json")
+        with zipfile.ZipFile(dp) as z:
+            xml_after_draw = z.read("Document.xml").decode()
+        ctx.check("write_views writes views.json, embeds no TechDraw in model.FCStd, and leaves the file, revision and folder as they were",
+                  os.path.exists(views_path) and "Front" in json.load(open(views_path))
+                  and "TechDraw" not in xml_after_draw
+                  and (s.rev, hashlib.sha256(Path(dp).read_bytes()).hexdigest(), sorted(os.listdir(draw_dir))) == before_views
+                  and not [o for o in s.doc.Objects if o.TypeId.startswith("TechDraw")])
+        os.remove(views_path)
 
         # The drawing's views no longer go through saving (H249): they're written while a save fails
         rev_before = s.rev

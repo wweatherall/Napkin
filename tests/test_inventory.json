@@ -4,7 +4,7 @@
       "file": "tools/test_featuretest.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 11.626,
+      "seconds": 18.509,
       "checks": [
         "--list leaves out worker/test_load.py (runner: none)",
         "--list leaves out worker/test_native_common.py (runner: none)",
@@ -16,7 +16,6 @@
         "--list runs viewport/test_tool_context.gd with Godot",
         "--list runs viewport/test_tools.gd with Godot",
         "--list runs viewport/test_units.gd with Godot",
-        "--list runs worker/test_arrays.py with freecadcmd",
         "--list runs worker/test_combos.py with freecadcmd",
         "--list runs worker/test_length_input.py with freecadcmd",
         "--list runs worker/test_length_protocol.py with python3",
@@ -25,6 +24,7 @@
         "--list runs worker/test_runs.py with freecadcmd",
         "--list runs worker/test_scenario.py with freecadcmd",
         "--list runs worker/test_serve.py with python3",
+        "FEATURE_JOBS=2 caps concurrent feature tests at 2",
         "RUN_ONE_TEST.sh fails when the single test reports a failure",
         "RUN_ONE_TEST.sh obeys runner: python3 on a worker test",
         "RUN_ONE_TEST.sh refuses a runner: none helper",
@@ -69,7 +69,7 @@
       "file": "tools/test_freecad_user_cfg.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 5.219,
+      "seconds": 4.501,
       "checks": [],
       "parsed": false
     },
@@ -77,7 +77,7 @@
       "file": "tools/test_godot_logging.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 8.91,
+      "seconds": 7.971,
       "checks": [],
       "parsed": false
     },
@@ -85,7 +85,7 @@
       "file": "tools/test_integrate.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 35.253,
+      "seconds": 41.546,
       "checks": [
         "--continue after P44 stop with nothing else changed commits with the changes in the merge commit message",
         "--job: a job not in the queue is refused, nothing merged",
@@ -94,6 +94,7 @@
         "--job: the scratch branch merges and the job is marked merged",
         "--status Done keeps the file and moves its index line",
         "Changed from the brief stops staged even with --yes, prints under 'for you now:' and gives P44 message",
+        "a branch that only changed the old generated lists merges, and main's handoff file is kept",
         "a conflict in another file stops the merge",
         "a failed batch gate leaves no metrics rows",
         "a failed gate stops before the map pause and every finishing step",
@@ -115,7 +116,9 @@
         "and nothing was committed",
         "batch --dry-run orders H201 before H202 (even with H202 first in Order) and leaves out H203",
         "batch gate failure resets main to pre-batch commit, pushes nothing, and lists MERGE_JOB.py commands",
+        "batch leaves out the conflicting job and the one built on it, lists both, and leaves main clean",
         "batch merge with --continue runs gate once, marks H201/H202 merged, leaves H203 done, and pushes",
+        "batch merges the jobs that merge cleanly and gates once",
         "board clean merge: branch changing Order and a worker step while main changes Notes keeps main's Order and Notes and the branch's step, naming only the Order line",
         "board clean merge: branch changing Order, job table and Notes keeps main's and names all three",
         "board clean merge: branch changing only Notes keeps main's Notes and names the Notes",
@@ -135,10 +138,12 @@
         "conflict markers are found",
         "continue records the merge result",
         "continue runs only validation and the shared steps after the pause",
+        "day gate skips fulltest.sh without GATE_FULL=1",
         "each step takes and returns the same run state",
         "gate failure saves state; --continue without --regate or with still-failing gate refuses; --continue --regate finishes on pass and removes state",
         "gate full-test mode: --gate-ui-only",
         "gate full-test mode: --gate-ui-only",
+        "gate full-test mode: skipped",
         "gate full-test mode: standalone",
         "gate full-test mode: standalone",
         "gate full-test mode: standalone",
@@ -164,7 +169,6 @@
         "run_gate relays the first progress line before the gate ends",
         "script errors fail the gate and keep full parsing enabled",
         "settle_handoff stops with a conflict when both main and branch changed hand-written text",
-        "settle_handoff takes branch's hand-written text when main only changed generated lists, and tidies lists",
         "the brief-change pause stops after the gate, before commit or cleanup",
         "the gated batch records one row per job with distinct merge parents",
         "the merge went in, and its message records both",
@@ -187,7 +191,7 @@
       "file": "tools/test_integrator.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 1.506,
+      "seconds": 1.449,
       "checks": [
         "William can hand it over",
         "a free lock can be taken",
@@ -214,7 +218,7 @@
       "file": "tools/test_number_ids.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 2.936,
+      "seconds": 2.599,
       "checks": [
         "--dry-run lists each unnumbered placeholder individually",
         "a branch's rulings/I-new-1.md is renamed to its number and its citations renumbered",
@@ -230,11 +234,10 @@
         "a whole-file touch overlaps a named function in the file",
         "an archived T90 makes the next Work list number T91",
         "archive: its file is gone and it leaves the open list",
-        "archive: one line under Archived, newest first, outcome from its Resolution",
+        "archive: one line in the list, newest first, outcome from its Resolution",
         "archive: the entry goes to the archive's bottom word for word",
         "backticked names in a nested parenthetical are read through the matching close",
         "both declarations of a file count, and a whole-file touch takes precedence",
-        "docs/agent-handoff.md: the open list matches docs/handoff/",
         "dry run: reports the number and the rename, changes nothing",
         "examples written with N are left alone",
         "history files and generated tests/*.json are quiet: no placeholders reported, nothing changed",
@@ -250,19 +253,19 @@
         "prose examples: history files are not reported; other files give one summary line; --dry-run lists them",
         "prose examples: real rows and entries still number (I, T, H)",
         "prose examples: the log rows, the entry and BOARD.md's mention of it are numbered",
-        "rebuilding the list twice changes nothing",
+        "split drops a committed open list left from before T218",
         "split: a second run moves nothing",
         "split: an entry answered inline on an old branch updates its file",
         "split: an entry's text moves word for word, responses included",
         "split: an inline copy that differs from its file is refused, the file kept",
         "split: each inline entry gets its own file, named from its subject",
-        "split: the rest stays, the template is left, the list appears under Open exchanges",
+        "split: the rest stays, the template is left, and no list is written into the file",
         "taken() counts comitatus's P71 so P-new-1 becomes P72",
         "the entry's file is renamed and its heading numbered",
         "the log is sorted again after numbering",
         "the log's rows get the numbers",
         "the open list has each entry's subject, status and who it's for",
-        "the open list is rebuilt with the new name, in ID order",
+        "the open list has the new name, in ID order",
         "the open list shows a placeholder entry before it's numbered",
         "the report names each placeholder, its number and its files",
         "the same function in main.gd overlaps and is named in the report",
@@ -280,7 +283,7 @@
       "file": "tools/test_start_worker.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 0.541,
+      "seconds": 0.521,
       "checks": [
         "a name can't run anything (it's quoted)",
         "it starts claude in the repository with Remote Control, named, told to check the board",
@@ -292,7 +295,7 @@
       "file": "tools/test_test_inventory.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 1.336,
+      "seconds": 1.246,
       "checks": [
         "--report prints saved JSON report and exits 0",
         "build_coverage omits raw lines and identifies uncovered worker functions + unique lines",
@@ -317,7 +320,7 @@
       "file": "tools/test_test_scope.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 3.923,
+      "seconds": 3.272,
       "checks": [
         "full file: Start Napkin.command",
         "full file: common.sh",
@@ -385,7 +388,7 @@
       "file": "viewport/test_document.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 2.53,
+      "seconds": 2.079,
       "checks": [
         "'Keep Napkin's' asks the worker to keep both",
         "'Use FreeCAD's version' reloads even with a sync out",
@@ -608,7 +611,7 @@
       "file": "viewport/test_preferences.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 3.255,
+      "seconds": 2.957,
       "checks": [
         "DRAG_PX above max (40.01) fails",
         "DRAG_PX below min (0.99) fails",
@@ -812,7 +815,7 @@
       "file": "viewport/test_reconcile.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 7.754,
+      "seconds": 6.291,
       "checks": [
         "...and both undone, the board is back where it was",
         "...and still after FreeCAD answers",
@@ -837,7 +840,7 @@
       "file": "viewport/test_regions.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 4.246,
+      "seconds": 3.734,
       "checks": [
         "T junction: area",
         "T junction: preview stays on plane and has the same area",
@@ -917,7 +920,7 @@
       "file": "viewport/test_selection.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 2.924,
+      "seconds": 2.692,
       "checks": [
         "Delete clears selection and predicts removal",
         "Delete is one action for the selected boards",
@@ -986,7 +989,7 @@
       "file": "viewport/test_suite_flags.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 5.231,
+      "seconds": 4.602,
       "checks": [
         "every --<name>test flag the scripts pass starts the suite of that name",
         "the scripts' flags were found (the quick suite, recorded and targeted ones)"
@@ -997,7 +1000,7 @@
       "file": "viewport/test_tool_context.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 7.368,
+      "seconds": 5.977,
       "checks": [
         "Circle at its own centre falls back to the grid (no zero circle)",
         "Circle commits one circle op through the document: next id, the exact radius, the plane",
@@ -1207,7 +1210,7 @@
       "file": "viewport/test_tools.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 5.24,
+      "seconds": 4.59,
       "checks": [
         "Arc declares order 38",
         "a repeated id and a repeated key are reported",
@@ -1231,7 +1234,7 @@
       "file": "viewport/test_units.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 6.225,
+      "seconds": 4.947,
       "checks": [
         "+5",
         "-1' 6\"",
@@ -1416,68 +1419,10 @@
       "parsed": true
     },
     {
-      "file": "worker/test_arrays.py",
-      "suite": "worker",
-      "runner": "freecadcmd",
-      "seconds": 8.103,
-      "checks": [
-        "6 holes cut (original + 5 copies)",
-        "FreeCAD tree has a Draft array",
-        "a row with a promoted source moves all six positions once",
-        "after reopening with a FreeCAD spacing edit, only array members follow the holder",
-        "array op ok",
-        "back to one hole",
-        "bodies.json lists 6 cut-outs, all from pp2",
-        "count changed in FreeCAD (9) shows on reopen",
-        "inside Move clears array placement expressions and keeps the same linked definition",
-        "making the original unique promotes the first linked copy and preserves all six positions",
-        "moved hole now at x 130..150, y 80..100",
-        "moving a hole off the board is rejected",
-        "one native undo restores the member's placement, holder and expressions",
-        "redo restores the detached position and array survivors",
-        "retyped as /4 over 240 mm: 5 holes",
-        "undo of original Make Unique restores the holder and family source",
-        "undo the array uses FreeCAD undo"
-      ],
-      "parsed": false
-    },
-    {
-      "file": "worker/test_branch_ids.py",
-      "suite": "worker",
-      "runner": "freecadcmd",
-      "seconds": 5.309,
-      "checks": [
-        "a claimed reservation cannot be reassigned to another op",
-        "an abandoned board ID cannot belong to another creation",
-        "an op ID cannot become a board ID",
-        "an op identity cannot change operation kind",
-        "an unowned reservation is claimed by the first op that creates it",
-        "another op type creating the claimed board ID is rejected with ID collision",
-        "another push creating the claimed board ID is rejected with ID collision",
-        "array members cannot exchange identities",
-        "creations matches tests/op_creations.json[0] (rect)",
-        "creations matches tests/op_creations.json[1] (new_board)",
-        "creations matches tests/op_creations.json[2] (push_pull)",
-        "creations matches tests/op_creations.json[3] (move)",
-        "creations matches tests/op_creations.json[4] (make_assembly)",
-        "creations matches tests/op_creations.json[5] (move)",
-        "creations matches tests/op_creations.json[6] (move)",
-        "duplicate op IDs in one path are refused before any reservation changes",
-        "first op creating an unowned reserved board ID succeeds and claims it",
-        "friendly Board names accept random IDs and preserve old names",
-        "random identifiers are never rewritten in reservations",
-        "syncing the same op list again succeeds",
-        "typed amendments keep the same logical profile, op and board",
-        "unowned reserved ID created twice in one op list is rejected with ID collision",
-        "unowned reserved board ID stays unowned after sync without its op"
-      ],
-      "parsed": true
-    },
-    {
       "file": "worker/test_combos.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 13.327,
+      "seconds": 11.503,
       "checks": [
         "across independent from grain",
         "after rejected ops pruned True",
@@ -1529,35 +1474,10 @@
       "parsed": false
     },
     {
-      "file": "worker/test_cut_ties.py",
-      "suite": "worker",
-      "runner": "freecadcmd",
-      "seconds": 13.488,
-      "checks": [
-        "+X vertical cut tie: tied and depth 6",
-        "+Z and +X ties follow deeper floor edits",
-        "SSThrough cutter is never tied to",
-        "arrayed pocket: A=9 takes circular pocket B to 9",
-        "boss start plane: A=10 -> B=16",
-        "boss start plane: A=4 (shallower) -> B=10",
-        "boss start plane: accepted and tied to A",
-        "boss start plane: expression drives depth (12 mm, ignoring op distance -3)",
-        "detach on mirrored copy clears C's tie",
-        "linked instance and mirror: A=10 updates B, C, and all three boards match",
-        "overlapping cutters tie to first in Group order (pa1)",
-        "push floor up detaches tie and keeps LengthFwd 12",
-        "reject to_face (on resize_stock)",
-        "reject to_face (positive distance)",
-        "reject to_face (with through=True)",
-        "undo push floor up restores tie"
-      ],
-      "parsed": false
-    },
-    {
       "file": "worker/test_drawing.py",
       "suite": "worker",
       "runner": "python3",
-      "seconds": 10.437,
+      "seconds": 9.157,
       "checks": [
         "File > Drawing: a sync with drawing:true writes views.json before its reply",
         "File > Drawing: drawing.py on a model with no journal says so and fails",
@@ -1571,7 +1491,7 @@
       "file": "worker/test_drawing_ids.py",
       "suite": "worker",
       "runner": "python3",
-      "seconds": 1.665,
+      "seconds": 1.133,
       "checks": [
         "a failed op on the drawing is named pp7",
         "drawing.py runs on the fixture",
@@ -1581,37 +1501,10 @@
       "parsed": true
     },
     {
-      "file": "worker/test_drawing_moves.py",
-      "suite": "worker",
-      "runner": "freecadcmd",
-      "seconds": 6.646,
-      "checks": [
-        "A diagonal in-plane move on a rotated face retains the polygon and allows a cut",
-        "A line along the face stays attached",
-        "A line crossing a hole detaches even though both endpoints remain on the face",
-        "A second move back to the original face does not reattach",
-        "An arc wholly inside the face stays attached",
-        "An arc with its endpoints inside but its curve beyond the edge detaches",
-        "An exactly edge-aligned drawing stays attached",
-        "In-plane move retains the original owner and updates native Placement",
-        "Moving a board with its drawing preserves their relative placement",
-        "Moving away from the plane detaches the drawing",
-        "Moving beyond the edge detaches the drawing",
-        "Moving onto the opposite face detaches the drawing",
-        "Moving partly over the edge detaches the drawing",
-        "Push/Pull can extrude the attached drawing after reopen",
-        "Push/Pull cuts the moved footprint on the original board",
-        "Reopen restores the moved drawing's saved native owner and placement",
-        "Undo restores a detached drawing's owner and original placement",
-        "Undo restores the moved drawing and its owner after a push"
-      ],
-      "parsed": false
-    },
-    {
       "file": "worker/test_field_audit.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 4.336,
+      "seconds": 4.142,
       "checks": [
         "AuditedDict is a dict",
         "[] returns value",
@@ -1647,67 +1540,10 @@
       "parsed": true
     },
     {
-      "file": "worker/test_floor_copy.py",
-      "suite": "worker",
-      "runner": "freecadcmd",
-      "seconds": 10.855,
-      "checks": [
-        "... FreeCAD's cube survives the rebuild and boards are b1..b4",
-        "... floor_copy matches the floor bytes' sha and undo_floor",
-        "... rebuild past 20 steps keeps NewerFreeCADCube",
-        "... rebuild without journal floor_copy raises OpError and leaves document unchanged",
-        "... saved NapkinJournal records floor_copy matching embedded NapkinFloor.FCStd",
-        "... saving still leaves no floor copy and no floor_copy field",
-        "25 new ops apply on top of FreeCAD's edit (15 boards + cube)",
-        "FreeCAD save on top of floor-carrying .FCStd opens external with newer floor",
-        "deleted floor copy: document and applied ops stay unchanged",
-        "deleted floor copy: rebuild raises OpError with the exact message",
-        "model never edited outside: no floor copy entry, no floor_copy in journal",
-        "rebuild across a restart (below session_base) keeps FreeCAD's cube and b1..b3",
-        "rebuild from floor copy keeps upgraded fit floor entry and FreeCAD cube",
-        "saving after a floor-copy rebuild preserves embedded floor copy",
-        "saving after reload_outside rebuild writes model path and embeds floor copy",
-        "sync back to the first 2 new ops rebuilds from the floor copy",
-        "tampered floor copy: document and applied ops stay unchanged",
-        "tampered floor copy: rebuild raises OpError with the exact message",
-        "updated fit in floor entries opens cleanly"
-      ],
-      "parsed": false
-    },
-    {
-      "file": "worker/test_generations.py",
-      "suite": "worker",
-      "runner": "freecadcmd",
-      "seconds": 10.001,
-      "checks": [
-        "... and the open reply has no recovered field",
-        "... and the retry saves it",
-        "... the current file is untouched",
-        "a normal save: only m.FCStd in its folder, whole, rev=3",
-        "a save leaves the backup preference as it found it (off)",
-        "a save leaves the backup preference as it found it (on)",
-        "a save that fails still puts the preference back",
-        "autosave after reopening a TechDraw file writes no views.json and no .FCBak files",
-        "importing session no longer changes the preference",
-        "opening a model with a .napkin.json beside it says to run the updater and changes nothing",
-        "ordinary autosave sets Document.xml Label to the real model stem and leaves zero .FCBak files",
-        "pure set_units save skips rewriting existing model.glb",
-        "reopening a .FCStd with a TechDraw page strips it",
-        "reopening a whole single-file save: not external, rev=3, 6 ops",
-        "reopening after crash removes .saving.FCStd and opens rev 3 whole",
-        "save after geometry/material edit rewrites model.glb",
-        "save rewrites model.glb when it is missing",
-        "subsequent ordinary autosave after drawing export does not re-run TechDraw",
-        "write_views works while saving fails: views.json is written and the failed save stays pending",
-        "write_views writes views.json, embeds no TechDraw in model.FCStd, and leaves the file, revision and folder as they were"
-      ],
-      "parsed": false
-    },
-    {
       "file": "worker/test_length_input.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 8.328,
+      "seconds": 7.24,
       "checks": [
         "worker uses the shared facts for formats, length vocabulary, polygon bounds and geometry tolerance"
       ],
@@ -1717,7 +1553,7 @@
       "file": "worker/test_length_protocol.py",
       "suite": "worker",
       "runner": "python3",
-      "seconds": 4.368,
+      "seconds": 3.92,
       "checks": [],
       "parsed": false
     },
@@ -1725,7 +1561,7 @@
       "file": "worker/test_link_composite.py",
       "suite": "worker",
       "runner": "python3",
-      "seconds": 19.348,
+      "seconds": 20.049,
       "checks": [
         "24 actions synced",
         "FreeCAD reopens the saved reload with the model's file stem as its label",
@@ -1841,41 +1677,10 @@
       "parsed": true
     },
     {
-      "file": "worker/test_model_units.py",
-      "suite": "worker",
-      "runner": "python3",
-      "seconds": 15.238,
-      "checks": [
-        "24 actions synced",
-        "FreeCAD's length_input round-trips all formatted styles and bare-number default_units (P21)",
-        "Keep Napkin's saves the window's units and preserves FreeCAD's in the aside copy",
-        "and saving writes the chosen units into Meta",
-        "fixture genuinely has NapkinUnits='furlongs'",
-        "flush saves the units-only change",
-        "new model open reply has no units field",
-        "outside save detected for keep_mine units check",
-        "outside save detected for reload units check",
-        "outside save noticed before floor-copy rebuild check",
-        "pre-T66 file with no NapkinUnits opens with no units field",
-        "reload takes the units in FreeCAD's file",
-        "reopening returns the saved units",
-        "set_units refuses an unknown units spec",
-        "set_units succeeds and advances anticipated rev",
-        "subsequent save replaces unreadable Meta with valid units",
-        "undo after a units change leaves the units intact",
-        "undoing past 20 actions triggers a rebuild",
-        "undoing past 20 steps above floor rebuilds from floor copy",
-        "units survive a floor-copy rebuild without reverting to floor Meta",
-        "units survive a rebuild past 20 undo steps",
-        "unreadable NapkinUnits ('furlongs') never stops open and reads as unset"
-      ],
-      "parsed": true
-    },
-    {
       "file": "worker/test_native.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 17.028,
+      "seconds": 17.567,
       "checks": [
         "...and at 12 mm thick, still through (the blind one, drawn at 18 mm, now only reaches 8..12 mm)",
         "25-step undo/amend walk always equals a fresh build",
@@ -1958,7 +1763,7 @@
       "file": "worker/test_op_contracts.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 12.575,
+      "seconds": 10.979,
       "checks": [
         "H194 Model.apply (below min) about",
         "H194 Model.apply (below min) message",
@@ -2189,7 +1994,7 @@
       "file": "worker/test_outside_save.py",
       "suite": "worker",
       "runner": "python3",
-      "seconds": 35.68,
+      "seconds": 35.878,
       "checks": [
         "FreeCAD reopens the saved reload with the model's file stem as its label",
         "FreeCAD's rev 1 save keeps both boards' ops and drops newer actions after 52 more saves",
@@ -2245,33 +2050,10 @@
       "parsed": true
     },
     {
-      "file": "worker/test_plane_fit.py",
-      "suite": "worker",
-      "runner": "freecadcmd",
-      "seconds": 7.968,
-      "checks": [
-        "G04 saved fit to a cut target follows its first resize after reopening",
-        "I75 integer face in fit op is rejected",
-        "I76 at 180 deg resumes on opposite face",
-        "I76 at 45 deg holds face and stays live",
-        "I76 at 91 deg stays paused and keeps length",
-        "I76 rotating past pause after reopen resumes fit",
-        "I76 save and reopen preserves paused state and length",
-        "I77 Undo of the cut brings the fit back",
-        "I77 deleting target detaches fit, keeps length, clears message, marks bodies.json",
-        "I77 initial fit reaches x=140",
-        "I77 pocket on rotated panel keeps fit on the face selected after rotation",
-        "I77 save and reopen preserves detached fit state and length",
-        "T163 flipped panel keeps fit live",
-        "T163 initial fit reaches panel bottom (z=200)"
-      ],
-      "parsed": false
-    },
-    {
       "file": "worker/test_properties.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 9.699,
+      "seconds": 8.464,
       "checks": [
         "3-board cycle rejected and leaves prior fits intact",
         "H199 un-updated file is rejected on open with OLD_FILE_MSG",
@@ -2365,7 +2147,7 @@
       "file": "worker/test_runs.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 17.218,
+      "seconds": 17.589,
       "checks": [
         "a cut after the merges starts a third run",
         "a detached bump in a merge run is rejected (I08)",
@@ -2382,14 +2164,16 @@
       "file": "worker/test_scenario.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 43.989,
+      "seconds": 47.228,
       "checks": [
         "+X vertical cut tie: tied and depth 6",
         "+Z and +X ties follow deeper floor edits",
+        "+Z cut tie: tied and depth 10 from z=-4 boss",
         "... FreeCAD's cube survives the rebuild and boards are b1..b4",
         "... and the open reply has no recovered field",
         "... and the retry saves it",
         "... floor_copy matches the floor bytes' sha and undo_floor",
+        "... rebuild past 20 steps keeps NewerFreeCADCube",
         "... rebuild without journal floor_copy raises OpError and leaves document unchanged",
         "... saved NapkinJournal records floor_copy matching embedded NapkinFloor.FCStd",
         "... saving still leaves no floor copy and no floor_copy field",
@@ -2401,40 +2185,39 @@
         "6-sided through cut: back to the fixture by undo",
         "6-sided through cut: exact volume removed",
         "6-sided through cut: nothing else changed",
-        "8-sided through cut: accepted",
+        "8-sided through cut: back to the fixture by undo",
         "8-sided through cut: exact volume removed",
         "8-sided through cut: nothing else changed",
         "A different board's coplanar face cannot keep the attachment",
         "A filled profile over a hole detaches even though its outline still lies on the face",
         "A line crossing a hole detaches even though both endpoints remain on the face",
-        "A second move back to the original face does not reattach",
         "An arc wholly inside the face stays attached",
         "An arc with its endpoints inside but its curve beyond the edge detaches",
         "An exactly edge-aligned drawing stays attached",
         "Cutting a moved circle on a linked copy changes both linked instances",
-        "Delete removes all five native drawing types in one op",
         "FreeCAD tree has a Draft array",
-        "G04 fit follows lengthened cut target and stays live",
+        "FreeCAD's own view settings (a line width, the camera) survive Napkin's next save",
+        "G04 fit follows a lengthened cut component with a nonzero placement",
         "G04 saved fit to a cut target follows its first resize after reopening",
         "H265 stock_frame follows a fit field and a rename that keep the solid",
         "I75 choosing a different face on the same cut target refits the board",
         "I75 integer face in fit op is rejected",
         "I76 at 180 deg resumes on opposite face",
-        "I76 at 45 deg holds face and stays live",
+        "I76 at 89 deg pauses and keeps length",
         "I76 at 91 deg stays paused and keeps length",
         "I76 rotating past pause after reopen resumes fit",
         "I76 save and reopen preserves paused state and length",
         "I77 Undo of the cut brings the fit back",
         "I77 cutting away fitted face detaches and keeps length",
-        "I77 deleting target detaches fit, keeps length, clears message, marks bodies.json",
         "I77 initial fit reaches x=140",
         "I77 pocket on rotated panel keeps fit on the face selected after rotation",
         "I77 save and reopen preserves detached fit state and length",
         "In-plane move retains the original owner and updates native Placement",
+        "Moving a board with its drawing preserves their relative placement",
         "Moving an edge removes the stale derived outline",
-        "Moving away from the plane detaches the drawing",
         "Moving beyond the edge detaches the drawing",
         "Moving onto a disconnected coplanar face of the same board detaches",
+        "Moving onto the opposite face detaches the drawing",
         "Moving partly over the edge detaches the drawing",
         "Push/Pull can extrude the attached drawing after reopen",
         "Push/Pull cuts the moved footprint on the original board",
@@ -2449,8 +2232,8 @@
         "T67 saving an old journal never rewrites its op IDs",
         "Undo restores a detached drawing's owner and original placement",
         "Undo restores each native drawing's original placement",
+        "Undo restores native drawings at their moved placements",
         "Undo restores the moved drawing and its owner after a push",
-        "Undo restores the outline along with its edge",
         "a board flipped in place stays in its group, and moves with it",
         "a bump drawn on it lands on the shared definition",
         "a chain through a fitted-then-cut board reaches the target's new position",
@@ -2466,6 +2249,7 @@
         "a hole in b1 rewrites b1's file only, and the old one is gone",
         "a mirror across a sloped plane (a face at 45 degrees) keeps the volume",
         "a mirror of that mirror lands across its plane",
+        "a mirrored copy and its original make a mirror group",
         "a polygon fully reaching a sloped face touches it at its far point",
         "a post and three copies spread over 300 (/3): accepted",
         "a post and three copies spread over 300 (/3): nothing else changed",
@@ -2481,7 +2265,6 @@
         "add a block on the linked shelf: its linked copy grew the same",
         "add a block on the linked shelf: nothing else changed",
         "add a block on the linked shelf: shelf grew by the block",
-        "after our save the file is ours again",
         "after rejected ops pruned False",
         "after rejected ops pruned True",
         "after reload_outside, rebuild past 20 undo steps keeps FreeCAD's cube and b1..b4",
@@ -2516,7 +2299,6 @@
         "arc splits a loose rectangle profile: only the exact cell is extruded",
         "arc: viewport region predictions passed",
         "arch redo restores exact state",
-        "arch story reopens with exact curved solid",
         "array members cannot exchange identities",
         "arrayed pocket: A=9 takes circular pocket B to 9",
         "assemble bottom and shelf, lift 10: accepted",
@@ -2614,7 +2396,6 @@
         "closed lines on face push -5: back to the fixture by undo",
         "closed lines on face push -5: nothing else changed",
         "closed lines on face push -5: triangle alone changes volume",
-        "closed lines on face push 10: accepted",
         "closed lines on face push 10: back to the fixture by undo",
         "closed lines on face push 10: nothing else changed",
         "closed lines on face push 10: triangle alone changes volume",
@@ -2726,18 +2507,18 @@
         "ground 3-line + 1-arc tombstone keeps exact arc: arch has cylindrical wall at r=50",
         "ground 3-line + 1-arc tombstone keeps exact arc: arch has exact Part.Circle edges at r=50",
         "ground 3-line + 1-arc tombstone keeps exact arc: arch volume matches exact area * 20",
-        "ground 3-line + 1-arc tombstone keeps exact arc: back to the fixture by undo",
         "ground 3-line + 1-arc tombstone keeps exact arc: nothing else changed",
         "ground loop rejects missing line id: back to the fixture by undo",
         "ground loop rejects missing line id: missing line rejected",
         "ground loop rejects unclosed drawings: back to the fixture by undo",
         "ground loop rejects unclosed drawings: unclosed loop rejected",
+        "ground loop with inner mixed-loop hole: accepted",
         "ground loop with inner mixed-loop hole: back to the fixture by undo",
         "ground loop with inner mixed-loop hole: holed board is valid with an inner hole wire",
         "ground loop with inner mixed-loop hole: holed board keeps exact Part.Circle edges at r=30",
         "ground loop with inner mixed-loop hole: holed board volume matches exact",
         "ground loop with inner mixed-loop hole: nothing else changed",
-        "hexagon and octagon sketches: accepted",
+        "hexagon and octagon sketches: back to the fixture by undo",
         "hexagon and octagon sketches: hex has 6 straight edges",
         "hexagon and octagon sketches: hex has a corner toward its x",
         "hexagon and octagon sketches: hex is a fully constrained sketch",
@@ -2768,7 +2549,6 @@
         "inside row move selected copies: back to the fixture by undo",
         "inside row move selected copies: selected copies move, original and other copy stay",
         "instance grain shared, unique independent",
-        "interleaved A prefix 1",
         "interleaved A prefix 2",
         "interleaved A prefix 3",
         "interleaved A prefix 4",
@@ -2818,6 +2598,7 @@
         "invariants: 99_lines.py: 13 steps kept every invariant (410 checks)",
         "invariants: 99_mixed_loops.py: 14 steps kept every invariant (470 checks)",
         "invariants: 99_moved.py: 10 steps kept every invariant (310 checks)",
+        "invariants: 99_op_registry.py: 11 steps kept every invariant (330 checks)",
         "invariants: 99_plane_fit_flush.py: 2 steps kept every invariant (35 checks)",
         "invariants: 99_polygon.py: 15 steps kept every invariant (485 checks)",
         "invariants: 99_regions.py: 38 steps kept every invariant (1345 checks)",
@@ -2825,7 +2606,6 @@
         "invariants: an unnamed board changed is caught",
         "invariants: planted change undoes back to the fixture",
         "it opens again (the page and its views are cleared from the live document)",
-        "line redo restores solid",
         "lines preserve drawings without solids: back to the fixture by undo",
         "lines preserve drawings without solids: closed outline has exact triangular area",
         "lines preserve drawings without solids: each line is an editable constrained sketch",
@@ -2844,17 +2624,16 @@
         "material set through a mirror reaches the component",
         "materials.json lists the 12 woods with face and end textures",
         "materials_instance accepted",
-        "materials_instance fresh equality",
         "materials_instance no invalid objects",
         "materials_instance reopen equals fresh",
         "materials_mirror no invalid objects",
         "materials_mirror reopen equals fresh",
         "mirror after detach reflects source",
         "mirror grain reflected into world frame",
+        "mirrored copy of a moved instance sits across the plane",
         "mirrored copy sits across the plane",
         "mirrored_array fresh equality",
         "mirrored_array no invalid objects",
-        "mirrored_array reopen equals fresh",
         "model.glb (for Blender) carries the wood's textures and each board's grain",
         "move the left side out 50: back to the fixture by undo",
         "move the left side out 50: left at x -50",
@@ -2917,6 +2696,7 @@
         "moved: turn y: volumes equal",
         "moved: turn z: boxes transformed",
         "moved: turn z: centers of mass transformed",
+        "moved: turn z: every op accepted",
         "moved: turn z: grain transformed",
         "moved: turn z: implicit_rect frame bounds",
         "moved: turn z: inverse restores ops",
@@ -2925,6 +2705,8 @@
         "moved: turn z: same ids",
         "moved: turn z: volumes equal",
         "moving a hole off the board is rejected",
+        "moving one copy moves its whole row, original included",
+        "moving the assembly moves both boards, not the third",
         "moving the copy moves the original the mirrored way (x reflected, y the same)",
         "moving the group moves both and its plane",
         "moving the group sideways keeps the pair mirrored",
@@ -2940,12 +2722,13 @@
         "multi-board move: each selected board moved once",
         "multi-board move: nothing else changed",
         "native feature tree",
-        "new ops after reopen apply as transactions",
+        "new work on top keeps FreeCAD's edit",
         "notch on instance + bump on mirrored copy land on the shared definition",
         "old file: hiding a board leaves its unnamed linked copy shown",
         "on-face mixed loop boss +10: back to the fixture by undo",
         "on-face mixed loop boss +10: on-face loop has exact cylindrical wall at r=30",
         "on-face mixed loop boss +10: on-face loop volume matches exact",
+        "on-face mixed loop pocket -10: accepted",
         "on-face mixed loop pocket -10: back to the fixture by undo",
         "on-face mixed loop pocket -10: on-face loop has exact cylindrical wall at r=30",
         "on-face mixed loop pocket -10: on-face loop volume matches exact",
@@ -2988,12 +2771,10 @@
         "plane refit: unrelated move needs only native recompute",
         "plane refit: unrelated move reports only its board",
         "plane refit: unrelated move updates no fits",
-        "polygon reused for a second board: back to the fixture by undo",
+        "polygon reused for a second board: accepted",
         "polygon reused for a second board: both prisms remain",
-        "polygon story: reopen equals fresh build",
         "polygon story: reopened sides and radius",
         "polygon story: replay equals original",
-        "polygon story: undo back to fixture",
         "polygon to prism: back to the fixture by undo",
         "polygon to prism: exact prism volume",
         "polygon to prism: nothing else changed",
@@ -3013,11 +2794,11 @@
         "push the bottom's holed top face up 6: the hole stays open through the new 6 mm",
         "random identifiers are never rewritten in reservations",
         "rebuild across a restart (below session_base) keeps FreeCAD's cube and b1..b3",
+        "rebuild from floor copy keeps upgraded fit floor entry and FreeCAD cube",
         "redo restores the detached position and array survivors",
-        "region New board leaves source unchanged: accepted",
+        "region New board leaves source unchanged: back to the fixture by undo",
         "region New board leaves source unchanged: separate region exact volume",
         "region New board leaves source unchanged: source stays whole",
-        "region edits only half the stock -5: accepted",
         "region edits only half the stock -5: back to the fixture by undo",
         "region edits only half the stock -5: half alone changes volume",
         "region edits only half the stock -5: other half still has its original top face",
@@ -3029,13 +2810,11 @@
         "region keeps exact circular boundary: nothing else changed",
         "region keeps exact circular boundary: preview area differs only by existing circle facets",
         "region prediction: T junction: accepted",
-        "region prediction: T junction: back to the fixture by undo",
         "region prediction: T junction: native extrusion matches predicted volume",
         "region prediction: T junction: native face area matches predicted preview",
         "region prediction: T junction: native face bounds match predicted preview",
         "region prediction: T junction: nothing else changed",
         "region prediction: closed island inside: accepted",
-        "region prediction: closed island inside: back to the fixture by undo",
         "region prediction: closed island inside: native extrusion matches predicted volume",
         "region prediction: closed island inside: native face area matches predicted preview",
         "region prediction: closed island inside: native face bounds match predicted preview",
@@ -3047,6 +2826,7 @@
         "region prediction: closed island outside has hole: native face bounds match predicted preview",
         "region prediction: closed island outside has hole: nothing else changed",
         "region prediction: concave outline: accepted",
+        "region prediction: concave outline: back to the fixture by undo",
         "region prediction: concave outline: native extrusion matches predicted volume",
         "region prediction: concave outline: native face area matches predicted preview",
         "region prediction: concave outline: native face bounds match predicted preview",
@@ -3057,6 +2837,7 @@
         "region prediction: crossing lines: native face bounds match predicted preview",
         "region prediction: crossing lines: nothing else changed",
         "region prediction: diagonal through corners: accepted",
+        "region prediction: diagonal through corners: back to the fixture by undo",
         "region prediction: diagonal through corners: native extrusion matches predicted volume",
         "region prediction: diagonal through corners: native face area matches predicted preview",
         "region prediction: diagonal through corners: native face bounds match predicted preview",
@@ -3067,22 +2848,24 @@
         "region prediction: endpoint outside tolerance stays dangling: native face area matches predicted preview",
         "region prediction: endpoint outside tolerance stays dangling: native face bounds match predicted preview",
         "region prediction: endpoint outside tolerance stays dangling: nothing else changed",
+        "region prediction: endpoint within tolerance: accepted",
         "region prediction: endpoint within tolerance: back to the fixture by undo",
         "region prediction: endpoint within tolerance: native extrusion matches predicted volume",
         "region prediction: endpoint within tolerance: native face area matches predicted preview",
         "region prediction: endpoint within tolerance: native face bounds match predicted preview",
         "region prediction: endpoint within tolerance: nothing else changed",
+        "region prediction: face with existing hole: accepted",
         "region prediction: face with existing hole: back to the fixture by undo",
         "region prediction: face with existing hole: native extrusion matches predicted volume",
         "region prediction: face with existing hole: native face area matches predicted preview",
         "region prediction: face with existing hole: native face bounds match predicted preview",
         "region prediction: face with existing hole: nothing else changed",
+        "region prediction: floating segment: accepted",
         "region prediction: floating segment: back to the fixture by undo",
         "region prediction: floating segment: native extrusion matches predicted volume",
         "region prediction: floating segment: native face area matches predicted preview",
         "region prediction: floating segment: native face bounds match predicted preview",
         "region prediction: floating segment: nothing else changed",
-        "region prediction: island with dangling bridge: accepted",
         "region prediction: island with dangling bridge: back to the fixture by undo",
         "region prediction: island with dangling bridge: native extrusion matches predicted volume",
         "region prediction: island with dangling bridge: native face area matches predicted preview",
@@ -3110,7 +2893,6 @@
         "region prediction: near overlapping within tolerance: native face area matches predicted preview",
         "region prediction: near overlapping within tolerance: native face bounds match predicted preview",
         "region prediction: near overlapping within tolerance: nothing else changed",
-        "region prediction: one crossing line left: accepted",
         "region prediction: one crossing line left: back to the fixture by undo",
         "region prediction: one crossing line left: native extrusion matches predicted volume",
         "region prediction: one crossing line left: native face area matches predicted preview",
@@ -3122,12 +2904,13 @@
         "region prediction: one crossing line right: native face area matches predicted preview",
         "region prediction: one crossing line right: native face bounds match predicted preview",
         "region prediction: one crossing line right: nothing else changed",
+        "region prediction: overlapping duplicate line: accepted",
         "region prediction: overlapping duplicate line: back to the fixture by undo",
         "region prediction: overlapping duplicate line: native extrusion matches predicted volume",
         "region prediction: overlapping duplicate line: native face area matches predicted preview",
         "region prediction: overlapping duplicate line: native face bounds match predicted preview",
         "region prediction: overlapping duplicate line: nothing else changed",
-        "region prediction: reversed duplicate: accepted",
+        "region prediction: reversed duplicate: back to the fixture by undo",
         "region prediction: reversed duplicate: native extrusion matches predicted volume",
         "region prediction: reversed duplicate: native face area matches predicted preview",
         "region prediction: reversed duplicate: native face bounds match predicted preview",
@@ -3172,6 +2955,8 @@
         "region prediction: unsplit face: native face area matches predicted preview",
         "region prediction: unsplit face: native face bounds match predicted preview",
         "region prediction: unsplit face: nothing else changed",
+        "region push on tied floor keeps B tied",
+        "region redo restores exact state",
         "region rejects missing drawing: back to the fixture by undo",
         "region rejects missing drawing: rejected atomically",
         "region rejects off source plane: back to the fixture by undo",
@@ -3221,11 +3006,13 @@
         "rejection statuses False",
         "rejection statuses True",
         "rejection_False accepted",
+        "rejection_False fresh equality",
         "rejection_False no invalid objects",
         "rejection_False reopen equals fresh",
         "rejection_True fresh equality",
         "rejection_True no invalid objects",
         "rejection_True reopen equals fresh",
+        "reopen adopts the journal (failed ops dropped)",
         "reopen after save: not external, keeps cube, b1..b4, undo_floor=6, floor_copy from .FCStd",
         "reopen notices the outside edit",
         "reopen: same revision, no outside edits",
@@ -3255,10 +3042,8 @@
         "round through hole: through expressions retained",
         "save after geometry/material edit rewrites model.glb",
         "save rewrites model.glb when it is missing",
-        "saved file has FreeCAD's view part: the board's solid shown, its steps and axes hidden",
         "saving after a floor-copy rebuild preserves embedded floor copy",
         "saving after reload_outside rebuild writes model path and embeds floor copy",
-        "saving doesn't touch the undo history",
         "select row original and copies: back to the fixture by undo",
         "select row original and copies: row members and unrelated board move once",
         "small move 0.001200 mm: back to the fixture by undo",
@@ -3295,6 +3080,7 @@
         "story: no invalid FreeCAD objects",
         "story: reopened file equals the live session",
         "story: the Blender export leaves out the hidden bottom",
+        "subsequent ordinary autosave after drawing export does not re-run TechDraw",
         "syncing the same op list again succeeds",
         "tampered floor copy: document and applied ops stay unchanged",
         "tampered floor copy: rebuild raises OpError with the exact message",
@@ -3304,12 +3090,10 @@
         "tangent corner through-cut: cylinder meets the side tangentially at Vector (850.0, 0.0, 10.0)",
         "tangent corner through-cut: display chords agree with the exact native region",
         "tangent corner through-cut: one cylindrical face of radius 50",
-        "the /3 array re-spreads when its span changes (I25)",
         "the copy sits across the plane",
         "the detached copy still receives the hole cut through another instance",
         "the file is four Godot vector arrays: triangles, normals, edges (pairs), corners",
         "the fixture file has a FreeCAD TechDraw page",
-        "the material moves on to the new solid after a cut",
         "the mirrored copy follows when its instance moves",
         "the model is right after every one of those undos",
         "the through-hole's outline stays inside the board",
@@ -3322,12 +3106,12 @@
         "turn the bottom's grain: back to the fixture by undo",
         "turn the bottom's grain: grain turned 90 degrees",
         "turn the bottom's grain: nothing else changed",
-        "two boards grouped into an assembly",
+        "turning the grain puts it across the board (its middle edge)",
         "typed amendments keep the same logical profile, op and board",
-        "undo back to before the assembly",
         "undo brings the mirrored copy back",
         "undo it all back to the first copy",
         "undo of original Make Unique restores the holder and family source",
+        "undo of this session's ops uses FreeCAD undo",
         "undo past the session start rebuilds from the journal",
         "undo push floor up restores tie",
         "undo the array uses FreeCAD undo",
@@ -3347,7 +3131,7 @@
         "updated fit in floor entries opens cleanly",
         "walk used FreeCAD undo, not rebuilds",
         "won't undo past an outside edit (no silent loss; merge is stage 2)",
-        "write_views writes views.json while saving fails, embeds no TechDraw in model.FCStd, and leaves the save pending",
+        "write_views writes views.json, embeds no TechDraw in model.FCStd, and leaves the file, revision and folder as they were",
         "wrong to_face normal makes plain untied cut"
       ],
       "parsed": false
@@ -3356,7 +3140,7 @@
       "file": "worker/test_serve.py",
       "suite": "worker",
       "runner": "python3",
-      "seconds": 42.086,
+      "seconds": 43.749,
       "checks": [
         "Keep Napkin's writes over FreeCAD's save even with nothing unsaved, and keeps FreeCAD's aside",
         "SERVE_STATUS_FILE=1 records sync status for suite comparison (H172)",
@@ -3380,6 +3164,7 @@
         "a worker stopping with no windows left tries a failed save once more first",
         "a worker stops by itself after the last window leaves (SERVE_IDLE_EXIT)",
         "after a failed save, the next change is saved by itself",
+        "after a reload, the mesh files of unchanged boards keep their names",
         "after taking FreeCAD's version, the actions Napkin hadn't saved are never written over it",
         "an open reply echoes its seq and model, so a late one can be told apart (T70)",
         "and the window that has it is asked to come forward",
@@ -3418,7 +3203,7 @@
       "file": "worker/test_update_old_files.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 9.1,
+      "seconds": 7.816,
       "checks": [
         "... and the model opens as changed outside Napkin, every op behind the undo floor",
         "FCStd Napkin* Meta keys, NapkinFloor.FCStd, and ContentSha256 updated",
@@ -3462,18 +3247,14 @@
     },
     {
       "name": "+X vertical cut tie: tied and depth 6",
-      "file": "worker/test_cut_ties.py"
-    },
-    {
-      "name": "+X vertical cut tie: tied and depth 6",
       "file": "worker/test_scenario.py"
     },
     {
       "name": "+Z and +X ties follow deeper floor edits",
-      "file": "worker/test_cut_ties.py"
+      "file": "worker/test_scenario.py"
     },
     {
-      "name": "+Z and +X ties follow deeper floor edits",
+      "name": "+Z cut tie: tied and depth 10 from z=-4 boss",
       "file": "worker/test_scenario.py"
     },
     {
@@ -3541,10 +3322,6 @@
       "file": "tools/test_featuretest.py"
     },
     {
-      "name": "--list runs worker/test_arrays.py with freecadcmd",
-      "file": "tools/test_featuretest.py"
-    },
-    {
       "name": "--list runs worker/test_combos.py with freecadcmd",
       "file": "tools/test_featuretest.py"
     },
@@ -3594,10 +3371,6 @@
     },
     {
       "name": "... FreeCAD's cube survives the rebuild and boards are b1..b4",
-      "file": "worker/test_floor_copy.py"
-    },
-    {
-      "name": "... FreeCAD's cube survives the rebuild and boards are b1..b4",
       "file": "worker/test_scenario.py"
     },
     {
@@ -3606,23 +3379,11 @@
     },
     {
       "name": "... and the open reply has no recovered field",
-      "file": "worker/test_generations.py"
-    },
-    {
-      "name": "... and the open reply has no recovered field",
       "file": "worker/test_scenario.py"
     },
     {
       "name": "... and the retry saves it",
-      "file": "worker/test_generations.py"
-    },
-    {
-      "name": "... and the retry saves it",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "... floor_copy matches the floor bytes' sha and undo_floor",
-      "file": "worker/test_floor_copy.py"
     },
     {
       "name": "... floor_copy matches the floor bytes' sha and undo_floor",
@@ -3630,11 +3391,7 @@
     },
     {
       "name": "... rebuild past 20 steps keeps NewerFreeCADCube",
-      "file": "worker/test_floor_copy.py"
-    },
-    {
-      "name": "... rebuild without journal floor_copy raises OpError and leaves document unchanged",
-      "file": "worker/test_floor_copy.py"
+      "file": "worker/test_scenario.py"
     },
     {
       "name": "... rebuild without journal floor_copy raises OpError and leaves document unchanged",
@@ -3642,23 +3399,11 @@
     },
     {
       "name": "... saved NapkinJournal records floor_copy matching embedded NapkinFloor.FCStd",
-      "file": "worker/test_floor_copy.py"
-    },
-    {
-      "name": "... saved NapkinJournal records floor_copy matching embedded NapkinFloor.FCStd",
       "file": "worker/test_scenario.py"
     },
     {
       "name": "... saving still leaves no floor copy and no floor_copy field",
-      "file": "worker/test_floor_copy.py"
-    },
-    {
-      "name": "... saving still leaves no floor copy and no floor_copy field",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "... the current file is untouched",
-      "file": "worker/test_generations.py"
     },
     {
       "name": "... the current file is untouched",
@@ -3757,14 +3502,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "24 actions synced",
-      "file": "worker/test_model_units.py"
-    },
-    {
-      "name": "25 new ops apply on top of FreeCAD's edit (15 boards + cube)",
-      "file": "worker/test_floor_copy.py"
-    },
-    {
       "name": "25 new ops apply on top of FreeCAD's edit (15 boards + cube)",
       "file": "worker/test_scenario.py"
     },
@@ -3794,10 +3531,6 @@
     },
     {
       "name": "6 holes cut (original + 5 copies)",
-      "file": "worker/test_arrays.py"
-    },
-    {
-      "name": "6 holes cut (original + 5 copies)",
       "file": "worker/test_scenario.py"
     },
     {
@@ -3813,7 +3546,7 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "8-sided through cut: accepted",
+      "name": "8-sided through cut: back to the fixture by undo",
       "file": "worker/test_scenario.py"
     },
     {
@@ -3825,10 +3558,6 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "A diagonal in-plane move on a rotated face retains the polygon and allows a cut",
-      "file": "worker/test_drawing_moves.py"
-    },
-    {
       "name": "A different board's coplanar face cannot keep the attachment",
       "file": "worker/test_scenario.py"
     },
@@ -3837,28 +3566,8 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "A line along the face stays attached",
-      "file": "worker/test_drawing_moves.py"
-    },
-    {
-      "name": "A line crossing a hole detaches even though both endpoints remain on the face",
-      "file": "worker/test_drawing_moves.py"
-    },
-    {
       "name": "A line crossing a hole detaches even though both endpoints remain on the face",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "A second move back to the original face does not reattach",
-      "file": "worker/test_drawing_moves.py"
-    },
-    {
-      "name": "A second move back to the original face does not reattach",
-      "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "An arc wholly inside the face stays attached",
-      "file": "worker/test_drawing_moves.py"
     },
     {
       "name": "An arc wholly inside the face stays attached",
@@ -3866,15 +3575,7 @@
     },
     {
       "name": "An arc with its endpoints inside but its curve beyond the edge detaches",
-      "file": "worker/test_drawing_moves.py"
-    },
-    {
-      "name": "An arc with its endpoints inside but its curve beyond the edge detaches",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "An exactly edge-aligned drawing stays attached",
-      "file": "worker/test_drawing_moves.py"
     },
     {
       "name": "An exactly edge-aligned drawing stays attached",
@@ -3961,10 +3662,6 @@
       "file": "viewport/test_selection.gd"
     },
     {
-      "name": "Delete removes all five native drawing types in one op",
-      "file": "worker/test_scenario.py"
-    },
-    {
       "name": "Delete respects entered context",
       "file": "viewport/test_selection.gd"
     },
@@ -4009,6 +3706,10 @@
       "file": "worker/test_update_old_files.py"
     },
     {
+      "name": "FEATURE_JOBS=2 caps concurrent feature tests at 2",
+      "file": "tools/test_featuretest.py"
+    },
+    {
       "name": "File > Drawing: a sync with drawing:true writes views.json before its reply",
       "file": "worker/test_drawing.py"
     },
@@ -4037,14 +3738,6 @@
       "file": "worker/test_outside_save.py"
     },
     {
-      "name": "FreeCAD save on top of floor-carrying .FCStd opens external with newer floor",
-      "file": "worker/test_floor_copy.py"
-    },
-    {
-      "name": "FreeCAD tree has a Draft array",
-      "file": "worker/test_arrays.py"
-    },
-    {
       "name": "FreeCAD tree has a Draft array",
       "file": "worker/test_scenario.py"
     },
@@ -4057,32 +3750,28 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "FreeCAD's length_input round-trips all formatted styles and bare-number default_units (P21)",
-      "file": "worker/test_model_units.py"
-    },
-    {
-      "name": "FreeCAD's rev 1 save keeps both boards' ops and drops newer actions after 52 more saves",
-      "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "FreeCAD's rev 1 save keeps both boards' ops and drops newer actions after 52 more saves",
-      "file": "worker/test_outside_save.py"
-    },
-    {
-      "name": "FreeCAD's rev 1 save keeps both boards' ops and drops newer actions after worker restart",
-      "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "FreeCAD's rev 1 save keeps both boards' ops and drops newer actions after worker restart",
-      "file": "worker/test_outside_save.py"
-    },
-    {
-      "name": "G04 fit follows lengthened cut target and stays live",
+      "name": "FreeCAD's own view settings (a line width, the camera) survive Napkin's next save",
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "G04 saved fit to a cut target follows its first resize after reopening",
-      "file": "worker/test_plane_fit.py"
+      "name": "FreeCAD's rev 1 save keeps both boards' ops and drops newer actions after 52 more saves",
+      "file": "worker/test_link_composite.py"
+    },
+    {
+      "name": "FreeCAD's rev 1 save keeps both boards' ops and drops newer actions after 52 more saves",
+      "file": "worker/test_outside_save.py"
+    },
+    {
+      "name": "FreeCAD's rev 1 save keeps both boards' ops and drops newer actions after worker restart",
+      "file": "worker/test_link_composite.py"
+    },
+    {
+      "name": "FreeCAD's rev 1 save keeps both boards' ops and drops newer actions after worker restart",
+      "file": "worker/test_outside_save.py"
+    },
+    {
+      "name": "G04 fit follows a lengthened cut component with a nonzero placement",
+      "file": "worker/test_scenario.py"
     },
     {
       "name": "G04 saved fit to a cut target follows its first resize after reopening",
@@ -4574,31 +4263,15 @@
     },
     {
       "name": "I75 integer face in fit op is rejected",
-      "file": "worker/test_plane_fit.py"
-    },
-    {
-      "name": "I75 integer face in fit op is rejected",
       "file": "worker/test_scenario.py"
     },
     {
       "name": "I76 at 180 deg resumes on opposite face",
-      "file": "worker/test_plane_fit.py"
-    },
-    {
-      "name": "I76 at 180 deg resumes on opposite face",
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "I76 at 45 deg holds face and stays live",
-      "file": "worker/test_plane_fit.py"
-    },
-    {
-      "name": "I76 at 45 deg holds face and stays live",
+      "name": "I76 at 89 deg pauses and keeps length",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "I76 at 91 deg stays paused and keeps length",
-      "file": "worker/test_plane_fit.py"
     },
     {
       "name": "I76 at 91 deg stays paused and keeps length",
@@ -4606,23 +4279,11 @@
     },
     {
       "name": "I76 rotating past pause after reopen resumes fit",
-      "file": "worker/test_plane_fit.py"
-    },
-    {
-      "name": "I76 rotating past pause after reopen resumes fit",
       "file": "worker/test_scenario.py"
     },
     {
       "name": "I76 save and reopen preserves paused state and length",
-      "file": "worker/test_plane_fit.py"
-    },
-    {
-      "name": "I76 save and reopen preserves paused state and length",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "I77 Undo of the cut brings the fit back",
-      "file": "worker/test_plane_fit.py"
     },
     {
       "name": "I77 Undo of the cut brings the fit back",
@@ -4633,32 +4294,12 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "I77 deleting target detaches fit, keeps length, clears message, marks bodies.json",
-      "file": "worker/test_plane_fit.py"
-    },
-    {
-      "name": "I77 deleting target detaches fit, keeps length, clears message, marks bodies.json",
-      "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "I77 initial fit reaches x=140",
-      "file": "worker/test_plane_fit.py"
-    },
-    {
       "name": "I77 initial fit reaches x=140",
       "file": "worker/test_scenario.py"
     },
     {
       "name": "I77 pocket on rotated panel keeps fit on the face selected after rotation",
-      "file": "worker/test_plane_fit.py"
-    },
-    {
-      "name": "I77 pocket on rotated panel keeps fit on the face selected after rotation",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "I77 save and reopen preserves detached fit state and length",
-      "file": "worker/test_plane_fit.py"
     },
     {
       "name": "I77 save and reopen preserves detached fit state and length",
@@ -4710,10 +4351,6 @@
     },
     {
       "name": "In-plane move retains the original owner and updates native Placement",
-      "file": "worker/test_drawing_moves.py"
-    },
-    {
-      "name": "In-plane move retains the original owner and updates native Placement",
       "file": "worker/test_scenario.py"
     },
     {
@@ -4727,10 +4364,6 @@
     {
       "name": "Keep Napkin's saves the window's units and preserves FreeCAD's in the aside copy",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "Keep Napkin's saves the window's units and preserves FreeCAD's in the aside copy",
-      "file": "worker/test_model_units.py"
     },
     {
       "name": "Keep Napkin's writes over FreeCAD's save even with nothing unsaved, and keeps FreeCAD's aside",
@@ -4758,23 +4391,11 @@
     },
     {
       "name": "Moving a board with its drawing preserves their relative placement",
-      "file": "worker/test_drawing_moves.py"
+      "file": "worker/test_scenario.py"
     },
     {
       "name": "Moving an edge removes the stale derived outline",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "Moving away from the plane detaches the drawing",
-      "file": "worker/test_drawing_moves.py"
-    },
-    {
-      "name": "Moving away from the plane detaches the drawing",
-      "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "Moving beyond the edge detaches the drawing",
-      "file": "worker/test_drawing_moves.py"
     },
     {
       "name": "Moving beyond the edge detaches the drawing",
@@ -4786,11 +4407,7 @@
     },
     {
       "name": "Moving onto the opposite face detaches the drawing",
-      "file": "worker/test_drawing_moves.py"
-    },
-    {
-      "name": "Moving partly over the edge detaches the drawing",
-      "file": "worker/test_drawing_moves.py"
+      "file": "worker/test_scenario.py"
     },
     {
       "name": "Moving partly over the edge detaches the drawing",
@@ -4806,15 +4423,7 @@
     },
     {
       "name": "Push/Pull can extrude the attached drawing after reopen",
-      "file": "worker/test_drawing_moves.py"
-    },
-    {
-      "name": "Push/Pull can extrude the attached drawing after reopen",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "Push/Pull cuts the moved footprint on the original board",
-      "file": "worker/test_drawing_moves.py"
     },
     {
       "name": "Push/Pull cuts the moved footprint on the original board",
@@ -4894,10 +4503,6 @@
     },
     {
       "name": "Reopen restores the moved drawing's saved native owner and placement",
-      "file": "worker/test_drawing_moves.py"
-    },
-    {
-      "name": "Reopen restores the moved drawing's saved native owner and placement",
       "file": "worker/test_scenario.py"
     },
     {
@@ -4927,10 +4532,6 @@
     {
       "name": "SNAP_PX min (2) passes",
       "file": "viewport/test_preferences.gd"
-    },
-    {
-      "name": "SSThrough cutter is never tied to",
-      "file": "worker/test_cut_ties.py"
     },
     {
       "name": "SSThrough cutter is never tied to",
@@ -5019,14 +4620,6 @@
     {
       "name": "T162 updated file keeps upgraded journal ops and dropped entries without changing IDs",
       "file": "worker/test_properties.py"
-    },
-    {
-      "name": "T163 flipped panel keeps fit live",
-      "file": "worker/test_plane_fit.py"
-    },
-    {
-      "name": "T163 initial fit reaches panel bottom (z=200)",
-      "file": "worker/test_plane_fit.py"
     },
     {
       "name": "T163 initial fit reaches panel bottom (z=200)",
@@ -5142,10 +4735,6 @@
     },
     {
       "name": "Undo restores a detached drawing's owner and original placement",
-      "file": "worker/test_drawing_moves.py"
-    },
-    {
-      "name": "Undo restores a detached drawing's owner and original placement",
       "file": "worker/test_scenario.py"
     },
     {
@@ -5157,15 +4746,11 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "Undo restores the moved drawing and its owner after a push",
-      "file": "worker/test_drawing_moves.py"
-    },
-    {
-      "name": "Undo restores the moved drawing and its owner after a push",
+      "name": "Undo restores native drawings at their moved placements",
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "Undo restores the outline along with its edge",
+      "name": "Undo restores the moved drawing and its owner after a push",
       "file": "worker/test_scenario.py"
     },
     {
@@ -5461,6 +5046,10 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "a branch that only changed the old generated lists merges, and main's handoff file is kept",
+      "file": "tools/test_integrate.py"
+    },
+    {
       "name": "a branch's rulings/I-new-1.md is renamed to its number and its citations renumbered",
       "file": "tools/test_number_ids.py"
     },
@@ -5487,10 +5076,6 @@
     {
       "name": "a circular fit through a cut board is refused",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "a claimed reservation cannot be reassigned to another op",
-      "file": "worker/test_branch_ids.py"
     },
     {
       "name": "a claimed reservation cannot be reassigned to another op",
@@ -5841,6 +5426,10 @@
       "file": "worker/test_native.py"
     },
     {
+      "name": "a mirrored copy and its original make a mirror group",
+      "file": "worker/test_scenario.py"
+    },
+    {
       "name": "a moved board undone before FreeCAD answers is visible where it was, at once",
       "file": "viewport/test_reconcile.gd"
     },
@@ -5863,10 +5452,6 @@
     {
       "name": "a new worker opens it as FreeCAD's (external, nothing recovered), the file untouched",
       "file": "worker/test_outside_save.py"
-    },
-    {
-      "name": "a normal save: only m.FCStd in its folder, whole, rev=3",
-      "file": "worker/test_generations.py"
     },
     {
       "name": "a number taken only in Superseded counts as taken",
@@ -5974,10 +5559,6 @@
     },
     {
       "name": "a row with a promoted source moves all six positions once",
-      "file": "worker/test_arrays.py"
-    },
-    {
-      "name": "a row with a promoted source moves all six positions once",
       "file": "worker/test_scenario.py"
     },
     {
@@ -5986,23 +5567,11 @@
     },
     {
       "name": "a save leaves the backup preference as it found it (off)",
-      "file": "worker/test_generations.py"
-    },
-    {
-      "name": "a save leaves the backup preference as it found it (off)",
       "file": "worker/test_scenario.py"
     },
     {
       "name": "a save leaves the backup preference as it found it (on)",
-      "file": "worker/test_generations.py"
-    },
-    {
-      "name": "a save leaves the backup preference as it found it (on)",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "a save that fails still puts the preference back",
-      "file": "worker/test_generations.py"
     },
     {
       "name": "a save that fails still puts the preference back",
@@ -6209,6 +5778,10 @@
       "file": "tools/test_integrate.py"
     },
     {
+      "name": "after a reload, the mesh files of unchanged boards keep their names",
+      "file": "worker/test_serve.py"
+    },
+    {
       "name": "after an undo the reload keeps the revision's own ops and drops only the newer ones",
       "file": "worker/test_link_composite.py"
     },
@@ -6261,10 +5834,6 @@
       "file": "worker/test_native.py"
     },
     {
-      "name": "after our save the file is ours again",
-      "file": "worker/test_scenario.py"
-    },
-    {
       "name": "after rejected ops pruned False",
       "file": "worker/test_scenario.py"
     },
@@ -6279,10 +5848,6 @@
     {
       "name": "after reload_outside, rebuild past 20 undo steps keeps FreeCAD's cube and b1..b4",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "after reopening with a FreeCAD spacing edit, only array members follow the holder",
-      "file": "worker/test_arrays.py"
     },
     {
       "name": "after taking FreeCAD's version, the actions Napkin hadn't saved are never written over it",
@@ -6370,10 +5935,6 @@
     },
     {
       "name": "an abandoned board ID cannot belong to another creation",
-      "file": "worker/test_branch_ids.py"
-    },
-    {
-      "name": "an abandoned board ID cannot belong to another creation",
       "file": "worker/test_scenario.py"
     },
     {
@@ -6418,15 +5979,7 @@
     },
     {
       "name": "an op ID cannot become a board ID",
-      "file": "worker/test_branch_ids.py"
-    },
-    {
-      "name": "an op ID cannot become a board ID",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "an op identity cannot change operation kind",
-      "file": "worker/test_branch_ids.py"
     },
     {
       "name": "an op identity cannot change operation kind",
@@ -6502,10 +6055,6 @@
     },
     {
       "name": "an unowned reservation is claimed by the first op that creates it",
-      "file": "worker/test_branch_ids.py"
-    },
-    {
-      "name": "an unowned reservation is claimed by the first op that creates it",
       "file": "worker/test_scenario.py"
     },
     {
@@ -6543,10 +6092,6 @@
     {
       "name": "and saving writes the chosen units into Meta",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "and saving writes the chosen units into Meta",
-      "file": "worker/test_model_units.py"
     },
     {
       "name": "and still answers the next window",
@@ -6590,15 +6135,7 @@
     },
     {
       "name": "another op type creating the claimed board ID is rejected with ID collision",
-      "file": "worker/test_branch_ids.py"
-    },
-    {
-      "name": "another op type creating the claimed board ID is rejected with ID collision",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "another push creating the claimed board ID is rejected with ID collision",
-      "file": "worker/test_branch_ids.py"
     },
     {
       "name": "another push creating the claimed board ID is rejected with ID collision",
@@ -6753,15 +6290,11 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "arch story reopens with exact curved solid",
-      "file": "worker/test_scenario.py"
-    },
-    {
       "name": "archive: its file is gone and it leaves the open list",
       "file": "tools/test_number_ids.py"
     },
     {
-      "name": "archive: one line under Archived, newest first, outcome from its Resolution",
+      "name": "archive: one line in the list, newest first, outcome from its Resolution",
       "file": "tools/test_number_ids.py"
     },
     {
@@ -6774,19 +6307,7 @@
     },
     {
       "name": "array members cannot exchange identities",
-      "file": "worker/test_branch_ids.py"
-    },
-    {
-      "name": "array members cannot exchange identities",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "array op ok",
-      "file": "worker/test_arrays.py"
-    },
-    {
-      "name": "arrayed pocket: A=9 takes circular pocket B to 9",
-      "file": "worker/test_cut_ties.py"
     },
     {
       "name": "arrayed pocket: A=9 takes circular pocket B to 9",
@@ -6914,10 +6435,6 @@
     },
     {
       "name": "autosave after reopening a TechDraw file writes no views.json and no .FCBak files",
-      "file": "worker/test_generations.py"
-    },
-    {
-      "name": "autosave after reopening a TechDraw file writes no views.json and no .FCBak files",
       "file": "worker/test_scenario.py"
     },
     {
@@ -6943,10 +6460,6 @@
     {
       "name": "b2 is gone from the boards and b1 changed",
       "file": "worker/test_outside_save.py"
-    },
-    {
-      "name": "back to one hole",
-      "file": "worker/test_arrays.py"
     },
     {
       "name": "back to one hole",
@@ -7069,7 +6582,15 @@
       "file": "tools/test_integrate.py"
     },
     {
+      "name": "batch leaves out the conflicting job and the one built on it, lists both, and leaves main clean",
+      "file": "tools/test_integrate.py"
+    },
+    {
       "name": "batch merge with --continue runs gate once, marks H201/H202 merged, leaves H203 done, and pushes",
+      "file": "tools/test_integrate.py"
+    },
+    {
+      "name": "batch merges the jobs that merge cleanly and gates once",
       "file": "tools/test_integrate.py"
     },
     {
@@ -7151,10 +6672,6 @@
     {
       "name": "bodies.json gives the copy's mirror plane",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "bodies.json lists 6 cut-outs, all from pp2",
-      "file": "worker/test_arrays.py"
     },
     {
       "name": "bodies.json lists 6 cut-outs, all from pp2",
@@ -7334,27 +6851,11 @@
     },
     {
       "name": "boss start plane: A=10 -> B=16",
-      "file": "worker/test_cut_ties.py"
-    },
-    {
-      "name": "boss start plane: A=10 -> B=16",
       "file": "worker/test_scenario.py"
     },
     {
       "name": "boss start plane: A=4 (shallower) -> B=10",
-      "file": "worker/test_cut_ties.py"
-    },
-    {
-      "name": "boss start plane: A=4 (shallower) -> B=10",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "boss start plane: accepted and tied to A",
-      "file": "worker/test_cut_ties.py"
-    },
-    {
-      "name": "boss start plane: expression drives depth (12 mm, ignoring op distance -3)",
-      "file": "worker/test_cut_ties.py"
     },
     {
       "name": "boss start plane: expression drives depth (12 mm, ignoring op distance -3)",
@@ -7609,10 +7110,6 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "closed lines on face push 10: accepted",
-      "file": "worker/test_scenario.py"
-    },
-    {
       "name": "closed lines on face push 10: back to the fixture by undo",
       "file": "worker/test_scenario.py"
     },
@@ -7777,10 +7274,6 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "count changed in FreeCAD (9) shows on reopen",
-      "file": "worker/test_arrays.py"
-    },
-    {
       "name": "counters continue from the file's ids",
       "file": "viewport/test_document.gd"
     },
@@ -7790,15 +7283,7 @@
     },
     {
       "name": "creations matches tests/op_creations.json[0] (rect)",
-      "file": "worker/test_branch_ids.py"
-    },
-    {
-      "name": "creations matches tests/op_creations.json[0] (rect)",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "creations matches tests/op_creations.json[1] (new_board)",
-      "file": "worker/test_branch_ids.py"
     },
     {
       "name": "creations matches tests/op_creations.json[1] (new_board)",
@@ -7806,15 +7291,7 @@
     },
     {
       "name": "creations matches tests/op_creations.json[2] (push_pull)",
-      "file": "worker/test_branch_ids.py"
-    },
-    {
-      "name": "creations matches tests/op_creations.json[2] (push_pull)",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "creations matches tests/op_creations.json[3] (move)",
-      "file": "worker/test_branch_ids.py"
     },
     {
       "name": "creations matches tests/op_creations.json[3] (move)",
@@ -7822,23 +7299,11 @@
     },
     {
       "name": "creations matches tests/op_creations.json[4] (make_assembly)",
-      "file": "worker/test_branch_ids.py"
-    },
-    {
-      "name": "creations matches tests/op_creations.json[4] (make_assembly)",
       "file": "worker/test_scenario.py"
     },
     {
       "name": "creations matches tests/op_creations.json[5] (move)",
-      "file": "worker/test_branch_ids.py"
-    },
-    {
-      "name": "creations matches tests/op_creations.json[5] (move)",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "creations matches tests/op_creations.json[6] (move)",
-      "file": "worker/test_branch_ids.py"
     },
     {
       "name": "creations matches tests/op_creations.json[6] (move)",
@@ -7959,6 +7424,10 @@
     {
       "name": "cycle rejected",
       "file": "worker/test_properties.py"
+    },
+    {
+      "name": "day gate skips fulltest.sh without GATE_FULL=1",
+      "file": "tools/test_integrate.py"
     },
     {
       "name": "declined length request carries the model's default_unit",
@@ -8166,15 +7635,7 @@
     },
     {
       "name": "deleted floor copy: document and applied ops stay unchanged",
-      "file": "worker/test_floor_copy.py"
-    },
-    {
-      "name": "deleted floor copy: document and applied ops stay unchanged",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "deleted floor copy: rebuild raises OpError with the exact message",
-      "file": "worker/test_floor_copy.py"
     },
     {
       "name": "deleted floor copy: rebuild raises OpError with the exact message",
@@ -8199,10 +7660,6 @@
     {
       "name": "dense set: every named file and model exists",
       "file": "tools/test_featuretest.py"
-    },
-    {
-      "name": "detach on mirrored copy clears C's tie",
-      "file": "worker/test_cut_ties.py"
     },
     {
       "name": "detach records the same fields and prefix, then syncs once",
@@ -8389,10 +7846,6 @@
       "file": "viewport/test_document.gd"
     },
     {
-      "name": "docs/agent-handoff.md: the open list matches docs/handoff/",
-      "file": "tools/test_number_ids.py"
-    },
-    {
       "name": "document.append allocates the shared profile ID and records a copy",
       "file": "viewport/test_tool_context.gd"
     },
@@ -8491,10 +7944,6 @@
     {
       "name": "dry run: reports the number and the rename, changes nothing",
       "file": "tools/test_number_ids.py"
-    },
-    {
-      "name": "duplicate op IDs in one path are refused before any reservation changes",
-      "file": "worker/test_branch_ids.py"
     },
     {
       "name": "duplicate op IDs in one path are refused before any reservation changes",
@@ -8698,10 +8147,6 @@
     },
     {
       "name": "first op creating an unowned reserved board ID succeeds and claims it",
-      "file": "worker/test_branch_ids.py"
-    },
-    {
-      "name": "first op creating an unowned reserved board ID succeeds and claims it",
       "file": "worker/test_scenario.py"
     },
     {
@@ -8797,10 +8242,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "fixture genuinely has NapkinUnits='furlongs'",
-      "file": "worker/test_model_units.py"
-    },
-    {
       "name": "fixture: bottom has its through-hole",
       "file": "worker/test_scenario.py"
     },
@@ -8877,10 +8318,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "flush saves the units-only change",
-      "file": "worker/test_model_units.py"
-    },
-    {
       "name": "folding again changes nothing",
       "file": "worker/test_update_old_files.py"
     },
@@ -8911,10 +8348,6 @@
     {
       "name": "fresh missing settings_path reports has_saved_default_units() == false (I70)",
       "file": "viewport/test_units.gd"
-    },
-    {
-      "name": "friendly Board names accept random IDs and preserve old names",
-      "file": "worker/test_branch_ids.py"
     },
     {
       "name": "friendly Board names accept random IDs and preserve old names",
@@ -9065,6 +8498,10 @@
       "file": "tools/test_integrate.py"
     },
     {
+      "name": "gate full-test mode: skipped",
+      "file": "tools/test_integrate.py"
+    },
+    {
       "name": "gate full-test mode: standalone",
       "file": "tools/test_integrate.py"
     },
@@ -9161,10 +8598,6 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "ground 3-line + 1-arc tombstone keeps exact arc: back to the fixture by undo",
-      "file": "worker/test_scenario.py"
-    },
-    {
       "name": "ground 3-line + 1-arc tombstone keeps exact arc: nothing else changed",
       "file": "worker/test_scenario.py"
     },
@@ -9182,6 +8615,10 @@
     },
     {
       "name": "ground loop rejects unclosed drawings: unclosed loop rejected",
+      "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "ground loop with inner mixed-loop hole: accepted",
       "file": "worker/test_scenario.py"
     },
     {
@@ -9281,7 +8718,7 @@
       "file": "viewport/test_document.gd"
     },
     {
-      "name": "hexagon and octagon sketches: accepted",
+      "name": "hexagon and octagon sketches: back to the fixture by undo",
       "file": "worker/test_scenario.py"
     },
     {
@@ -9434,10 +8871,6 @@
     },
     {
       "name": "importing session no longer changes the preference",
-      "file": "worker/test_generations.py"
-    },
-    {
-      "name": "importing session no longer changes the preference",
       "file": "worker/test_scenario.py"
     },
     {
@@ -9487,10 +8920,6 @@
     {
       "name": "initial save writes model.glb",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "inside Move clears array placement expressions and keeps the same linked definition",
-      "file": "worker/test_arrays.py"
     },
     {
       "name": "inside Move clears array placement expressions and keeps the same linked definition",
@@ -9563,10 +8992,6 @@
     {
       "name": "interleaved A prefix 1",
       "file": "worker/test_combos.py"
-    },
-    {
-      "name": "interleaved A prefix 1",
-      "file": "worker/test_scenario.py"
     },
     {
       "name": "interleaved A prefix 2",
@@ -9821,6 +9246,10 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "invariants: 99_op_registry.py: 11 steps kept every invariant (330 checks)",
+      "file": "worker/test_scenario.py"
+    },
+    {
       "name": "invariants: 99_plane_fit_flush.py: 2 steps kept every invariant (35 checks)",
       "file": "worker/test_scenario.py"
     },
@@ -9941,10 +9370,6 @@
       "file": "viewport/test_regions.gd"
     },
     {
-      "name": "line redo restores solid",
-      "file": "worker/test_scenario.py"
-    },
-    {
       "name": "line stops partway: area",
       "file": "viewport/test_regions.gd"
     },
@@ -10019,10 +9444,6 @@
     {
       "name": "linked expression succeeds",
       "file": "worker/test_properties.py"
-    },
-    {
-      "name": "linked instance and mirror: A=10 updates B, C, and all three boards match",
-      "file": "worker/test_cut_ties.py"
     },
     {
       "name": "linked instance and mirror: A=10 updates B, C, and all three boards match",
@@ -10214,10 +9635,6 @@
     },
     {
       "name": "making the original unique promotes the first linked copy and preserves all six positions",
-      "file": "worker/test_arrays.py"
-    },
-    {
-      "name": "making the original unique promotes the first linked copy and preserves all six positions",
       "file": "worker/test_scenario.py"
     },
     {
@@ -10247,10 +9664,6 @@
     {
       "name": "materials_instance fresh equality",
       "file": "worker/test_combos.py"
-    },
-    {
-      "name": "materials_instance fresh equality",
-      "file": "worker/test_scenario.py"
     },
     {
       "name": "materials_instance no invalid objects",
@@ -10381,6 +9794,10 @@
       "file": "worker/test_op_contracts.py"
     },
     {
+      "name": "mirrored copy of a moved instance sits across the plane",
+      "file": "worker/test_scenario.py"
+    },
+    {
       "name": "mirrored copy sits across the plane",
       "file": "worker/test_native.py"
     },
@@ -10409,10 +9826,6 @@
       "file": "worker/test_combos.py"
     },
     {
-      "name": "mirrored_array reopen equals fresh",
-      "file": "worker/test_scenario.py"
-    },
-    {
       "name": "mismatched summary count sets parsed=False",
       "file": "tools/test_test_inventory.py"
     },
@@ -10439,10 +9852,6 @@
     {
       "name": "mixed unit dimension succeeds",
       "file": "worker/test_properties.py"
-    },
-    {
-      "name": "model never edited outside: no floor copy entry, no floor_copy in journal",
-      "file": "worker/test_floor_copy.py"
     },
     {
       "name": "model.body_ids / has_body",
@@ -10638,10 +10047,6 @@
     },
     {
       "name": "moved hole now at x 130..150, y 80..100",
-      "file": "worker/test_arrays.py"
-    },
-    {
-      "name": "moved hole now at x 130..150, y 80..100",
       "file": "worker/test_scenario.py"
     },
     {
@@ -10809,6 +10214,10 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "moved: turn z: every op accepted",
+      "file": "worker/test_scenario.py"
+    },
+    {
       "name": "moved: turn z: grain transformed",
       "file": "worker/test_scenario.py"
     },
@@ -10846,10 +10255,6 @@
     },
     {
       "name": "moving a hole off the board is rejected",
-      "file": "worker/test_arrays.py"
-    },
-    {
-      "name": "moving a hole off the board is rejected",
       "file": "worker/test_scenario.py"
     },
     {
@@ -10857,8 +10262,16 @@
       "file": "worker/test_native.py"
     },
     {
+      "name": "moving one copy moves its whole row, original included",
+      "file": "worker/test_scenario.py"
+    },
+    {
       "name": "moving the assembly moves both boards, not the third",
       "file": "worker/test_native.py"
+    },
+    {
+      "name": "moving the assembly moves both boards, not the third",
+      "file": "worker/test_scenario.py"
     },
     {
       "name": "moving the copy moves the original the mirrored way (x reflected, y the same)",
@@ -11005,10 +10418,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "new model open reply has no units field",
-      "file": "worker/test_model_units.py"
-    },
-    {
       "name": "new model with no saved units stays unset and does not send set_units yet",
       "file": "viewport/test_units.gd"
     },
@@ -11017,7 +10426,7 @@
       "file": "worker/test_native.py"
     },
     {
-      "name": "new ops after reopen apply as transactions",
+      "name": "new work on top keeps FreeCAD's edit",
       "file": "worker/test_scenario.py"
     },
     {
@@ -11193,6 +10602,10 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "on-face mixed loop pocket -10: accepted",
+      "file": "worker/test_scenario.py"
+    },
+    {
       "name": "on-face mixed loop pocket -10: back to the fixture by undo",
       "file": "worker/test_scenario.py"
     },
@@ -11259,10 +10672,6 @@
     {
       "name": "one crossing line right: preview stays on plane and has the same area",
       "file": "viewport/test_regions.gd"
-    },
-    {
-      "name": "one native undo restores the member's placement, holder and expressions",
-      "file": "worker/test_arrays.py"
     },
     {
       "name": "one native undo restores the member's placement, holder and expressions",
@@ -11386,10 +10795,6 @@
     },
     {
       "name": "opening a model with a .napkin.json beside it says to run the updater and changes nothing",
-      "file": "worker/test_generations.py"
-    },
-    {
-      "name": "opening a model with a .napkin.json beside it says to run the updater and changes nothing",
       "file": "worker/test_scenario.py"
     },
     {
@@ -11399,10 +10804,6 @@
     {
       "name": "opening a waiting model again takes FreeCAD's file, and saving goes on with no copy aside",
       "file": "worker/test_serve.py"
-    },
-    {
-      "name": "ordinary autosave sets Document.xml Label to the real model stem and leaves zero .FCBak files",
-      "file": "worker/test_generations.py"
     },
     {
       "name": "ordinary autosave sets Document.xml Label to the real model stem and leaves zero .FCBak files",
@@ -11417,24 +10818,12 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "outside save detected for keep_mine units check",
-      "file": "worker/test_model_units.py"
-    },
-    {
       "name": "outside save detected for reload units check",
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "outside save detected for reload units check",
-      "file": "worker/test_model_units.py"
-    },
-    {
       "name": "outside save noticed before floor-copy rebuild check",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "outside save noticed before floor-copy rebuild check",
-      "file": "worker/test_model_units.py"
     },
     {
       "name": "outside, an array copy stands for its row",
@@ -11459,10 +10848,6 @@
     {
       "name": "overhanging merge on a copy adds the whole rectangle, on every copy",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "overlapping cutters tie to first in Group order (pa1)",
-      "file": "worker/test_cut_ties.py"
     },
     {
       "name": "overlapping cutters tie to first in Group order (pa1)",
@@ -11741,15 +11126,11 @@
       "file": "viewport/test_selection.gd"
     },
     {
-      "name": "polygon reused for a second board: back to the fixture by undo",
+      "name": "polygon reused for a second board: accepted",
       "file": "worker/test_scenario.py"
     },
     {
       "name": "polygon reused for a second board: both prisms remain",
-      "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "polygon story: reopen equals fresh build",
       "file": "worker/test_scenario.py"
     },
     {
@@ -11758,10 +11139,6 @@
     },
     {
       "name": "polygon story: replay equals original",
-      "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "polygon story: undo back to fixture",
       "file": "worker/test_scenario.py"
     },
     {
@@ -11835,10 +11212,6 @@
     {
       "name": "pre-T66 file with no NapkinUnits opens with no units field",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "pre-T66 file with no NapkinUnits opens with no units field",
-      "file": "worker/test_model_units.py"
     },
     {
       "name": "present_draft hides replaced meshes and attaches ordered pieces under one root",
@@ -11926,19 +11299,11 @@
     },
     {
       "name": "pure set_units save skips rewriting existing model.glb",
-      "file": "worker/test_generations.py"
-    },
-    {
-      "name": "pure set_units save skips rewriting existing model.glb",
       "file": "worker/test_scenario.py"
     },
     {
       "name": "push end condition 2 is stored",
       "file": "worker/test_properties.py"
-    },
-    {
-      "name": "push floor up detaches tie and keeps LengthFwd 12",
-      "file": "worker/test_cut_ties.py"
     },
     {
       "name": "push floor up detaches tie and keeps LengthFwd 12",
@@ -12078,10 +11443,6 @@
     },
     {
       "name": "random identifiers are never rewritten in reservations",
-      "file": "worker/test_branch_ids.py"
-    },
-    {
-      "name": "random identifiers are never rewritten in reservations",
       "file": "worker/test_scenario.py"
     },
     {
@@ -12102,19 +11463,11 @@
     },
     {
       "name": "rebuild across a restart (below session_base) keeps FreeCAD's cube and b1..b3",
-      "file": "worker/test_floor_copy.py"
-    },
-    {
-      "name": "rebuild across a restart (below session_base) keeps FreeCAD's cube and b1..b3",
       "file": "worker/test_scenario.py"
     },
     {
       "name": "rebuild from floor copy keeps upgraded fit floor entry and FreeCAD cube",
-      "file": "worker/test_floor_copy.py"
-    },
-    {
-      "name": "rebuilding the list twice changes nothing",
-      "file": "tools/test_number_ids.py"
+      "file": "worker/test_scenario.py"
     },
     {
       "name": "reconnect after lost set_units reply resends set_units",
@@ -12186,10 +11539,6 @@
     },
     {
       "name": "redo restores the detached position and array survivors",
-      "file": "worker/test_arrays.py"
-    },
-    {
-      "name": "redo restores the detached position and array survivors",
       "file": "worker/test_scenario.py"
     },
     {
@@ -12201,7 +11550,7 @@
       "file": "worker/test_properties.py"
     },
     {
-      "name": "region New board leaves source unchanged: accepted",
+      "name": "region New board leaves source unchanged: back to the fixture by undo",
       "file": "worker/test_scenario.py"
     },
     {
@@ -12210,10 +11559,6 @@
     },
     {
       "name": "region New board leaves source unchanged: source stays whole",
-      "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "region edits only half the stock -5: accepted",
       "file": "worker/test_scenario.py"
     },
     {
@@ -12261,10 +11606,6 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "region prediction: T junction: back to the fixture by undo",
-      "file": "worker/test_scenario.py"
-    },
-    {
       "name": "region prediction: T junction: native extrusion matches predicted volume",
       "file": "worker/test_scenario.py"
     },
@@ -12282,10 +11623,6 @@
     },
     {
       "name": "region prediction: closed island inside: accepted",
-      "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "region prediction: closed island inside: back to the fixture by undo",
       "file": "worker/test_scenario.py"
     },
     {
@@ -12333,6 +11670,10 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "region prediction: concave outline: back to the fixture by undo",
+      "file": "worker/test_scenario.py"
+    },
+    {
       "name": "region prediction: concave outline: native extrusion matches predicted volume",
       "file": "worker/test_scenario.py"
     },
@@ -12370,6 +11711,10 @@
     },
     {
       "name": "region prediction: diagonal through corners: accepted",
+      "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "region prediction: diagonal through corners: back to the fixture by undo",
       "file": "worker/test_scenario.py"
     },
     {
@@ -12413,6 +11758,10 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "region prediction: endpoint within tolerance: accepted",
+      "file": "worker/test_scenario.py"
+    },
+    {
       "name": "region prediction: endpoint within tolerance: back to the fixture by undo",
       "file": "worker/test_scenario.py"
     },
@@ -12430,6 +11779,10 @@
     },
     {
       "name": "region prediction: endpoint within tolerance: nothing else changed",
+      "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "region prediction: face with existing hole: accepted",
       "file": "worker/test_scenario.py"
     },
     {
@@ -12453,6 +11806,10 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "region prediction: floating segment: accepted",
+      "file": "worker/test_scenario.py"
+    },
+    {
       "name": "region prediction: floating segment: back to the fixture by undo",
       "file": "worker/test_scenario.py"
     },
@@ -12470,10 +11827,6 @@
     },
     {
       "name": "region prediction: floating segment: nothing else changed",
-      "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "region prediction: island with dangling bridge: accepted",
       "file": "worker/test_scenario.py"
     },
     {
@@ -12585,10 +11938,6 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "region prediction: one crossing line left: accepted",
-      "file": "worker/test_scenario.py"
-    },
-    {
       "name": "region prediction: one crossing line left: back to the fixture by undo",
       "file": "worker/test_scenario.py"
     },
@@ -12633,6 +11982,10 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "region prediction: overlapping duplicate line: accepted",
+      "file": "worker/test_scenario.py"
+    },
+    {
       "name": "region prediction: overlapping duplicate line: back to the fixture by undo",
       "file": "worker/test_scenario.py"
     },
@@ -12653,7 +12006,7 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "region prediction: reversed duplicate: accepted",
+      "name": "region prediction: reversed duplicate: back to the fixture by undo",
       "file": "worker/test_scenario.py"
     },
     {
@@ -12835,6 +12188,14 @@
     {
       "name": "region push leaves consumed_rects empty",
       "file": "viewport/test_document.gd"
+    },
+    {
+      "name": "region push on tied floor keeps B tied",
+      "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "region redo restores exact state",
+      "file": "worker/test_scenario.py"
     },
     {
       "name": "region rejects missing drawing: back to the fixture by undo",
@@ -13138,23 +12499,11 @@
     },
     {
       "name": "reject to_face (on resize_stock)",
-      "file": "worker/test_cut_ties.py"
-    },
-    {
-      "name": "reject to_face (on resize_stock)",
       "file": "worker/test_scenario.py"
     },
     {
       "name": "reject to_face (positive distance)",
-      "file": "worker/test_cut_ties.py"
-    },
-    {
-      "name": "reject to_face (positive distance)",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "reject to_face (with through=True)",
-      "file": "worker/test_cut_ties.py"
     },
     {
       "name": "reject to_face (with through=True)",
@@ -13285,6 +12634,10 @@
       "file": "worker/test_combos.py"
     },
     {
+      "name": "rejection_False fresh equality",
+      "file": "worker/test_scenario.py"
+    },
+    {
       "name": "rejection_False no invalid objects",
       "file": "worker/test_combos.py"
     },
@@ -13345,10 +12698,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "reload takes the units in FreeCAD's file",
-      "file": "worker/test_model_units.py"
-    },
-    {
       "name": "reloading leaves FreeCAD's file as it is and writes no sidecars",
       "file": "worker/test_link_composite.py"
     },
@@ -13367,6 +12716,10 @@
     {
       "name": "rendering constants are the presenter's",
       "file": "viewport/test_tool_context.gd"
+    },
+    {
+      "name": "reopen adopts the journal (failed ops dropped)",
+      "file": "worker/test_scenario.py"
     },
     {
       "name": "reopen after save: not external, keeps cube, b1..b4, undo_floor=6, floor_copy from .FCStd",
@@ -13406,10 +12759,6 @@
     },
     {
       "name": "reopening a .FCStd with a TechDraw page strips it",
-      "file": "worker/test_generations.py"
-    },
-    {
-      "name": "reopening a .FCStd with a TechDraw page strips it",
       "file": "worker/test_scenario.py"
     },
     {
@@ -13418,15 +12767,7 @@
     },
     {
       "name": "reopening a whole single-file save: not external, rev=3, 6 ops",
-      "file": "worker/test_generations.py"
-    },
-    {
-      "name": "reopening a whole single-file save: not external, rev=3, 6 ops",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "reopening after crash removes .saving.FCStd and opens rev 3 whole",
-      "file": "worker/test_generations.py"
     },
     {
       "name": "reopening reserves abandoned a identities and friendly numbers",
@@ -13505,10 +12846,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "reopening returns the saved units",
-      "file": "worker/test_model_units.py"
-    },
-    {
       "name": "reopening the same model: only the latest open counts",
       "file": "viewport/test_document.gd"
     },
@@ -13567,10 +12904,6 @@
     {
       "name": "retype the pin row as 8 copies: nine holes in the left side",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "retyped as /4 over 240 mm: 5 holes",
-      "file": "worker/test_arrays.py"
     },
     {
       "name": "retyped as /4 over 240 mm: 5 holes",
@@ -13710,15 +13043,7 @@
     },
     {
       "name": "save after geometry/material edit rewrites model.glb",
-      "file": "worker/test_generations.py"
-    },
-    {
-      "name": "save after geometry/material edit rewrites model.glb",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "save rewrites model.glb when it is missing",
-      "file": "worker/test_generations.py"
     },
     {
       "name": "save rewrites model.glb when it is missing",
@@ -13737,24 +13062,12 @@
       "file": "worker/test_native.py"
     },
     {
-      "name": "saved file has FreeCAD's view part: the board's solid shown, its steps and axes hidden",
-      "file": "worker/test_scenario.py"
-    },
-    {
       "name": "saved revision only moves forward",
       "file": "viewport/test_document.gd"
     },
     {
       "name": "saving after a floor-copy rebuild preserves embedded floor copy",
-      "file": "worker/test_floor_copy.py"
-    },
-    {
-      "name": "saving after a floor-copy rebuild preserves embedded floor copy",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "saving after reload_outside rebuild writes model path and embeds floor copy",
-      "file": "worker/test_floor_copy.py"
     },
     {
       "name": "saving after reload_outside rebuild writes model path and embeds floor copy",
@@ -13763,10 +13076,6 @@
     {
       "name": "saving doesn't touch the undo history",
       "file": "worker/test_native.py"
-    },
-    {
-      "name": "saving doesn't touch the undo history",
-      "file": "worker/test_scenario.py"
     },
     {
       "name": "scenario lanes: a process without a summary fails by lane name",
@@ -13909,10 +13218,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "set_units refuses an unknown units spec",
-      "file": "worker/test_model_units.py"
-    },
-    {
       "name": "set_units reply clears dirty and advances pending_rev for save indicator / close",
       "file": "viewport/test_units.gd"
     },
@@ -13921,19 +13226,11 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "set_units succeeds and advances anticipated rev",
-      "file": "worker/test_model_units.py"
-    },
-    {
       "name": "setdefault returns value",
       "file": "worker/test_field_audit.py"
     },
     {
       "name": "settle_handoff stops with a conflict when both main and branch changed hand-written text",
-      "file": "tools/test_integrate.py"
-    },
-    {
-      "name": "settle_handoff takes branch's hand-written text when main only changed generated lists, and tidies lists",
       "file": "tools/test_integrate.py"
     },
     {
@@ -14061,6 +13358,10 @@
       "file": "viewport/test_document.gd"
     },
     {
+      "name": "split drops a committed open list left from before T218",
+      "file": "tools/test_number_ids.py"
+    },
+    {
       "name": "split: a second run moves nothing",
       "file": "tools/test_number_ids.py"
     },
@@ -14081,7 +13382,7 @@
       "file": "tools/test_number_ids.py"
     },
     {
-      "name": "split: the rest stays, the template is left, the list appears under Open exchanges",
+      "name": "split: the rest stays, the template is left, and no list is written into the file",
       "file": "tools/test_number_ids.py"
     },
     {
@@ -14166,15 +13467,11 @@
     },
     {
       "name": "subsequent ordinary autosave after drawing export does not re-run TechDraw",
-      "file": "worker/test_generations.py"
+      "file": "worker/test_scenario.py"
     },
     {
       "name": "subsequent save replaces unreadable Meta with valid units",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "subsequent save replaces unreadable Meta with valid units",
-      "file": "worker/test_model_units.py"
     },
     {
       "name": "successful run with unread fields is flagged",
@@ -14201,10 +13498,6 @@
       "file": "viewport/test_document.gd"
     },
     {
-      "name": "sync back to the first 2 new ops rebuilds from the floor copy",
-      "file": "worker/test_floor_copy.py"
-    },
-    {
       "name": "sync sends the whole op list with its seq",
       "file": "viewport/test_document.gd"
     },
@@ -14215,10 +13508,6 @@
     {
       "name": "sync without nested oplog.name works and defaults result.oplog to live (H176)",
       "file": "worker/test_serve.py"
-    },
-    {
-      "name": "syncing the same op list again succeeds",
-      "file": "worker/test_branch_ids.py"
     },
     {
       "name": "syncing the same op list again succeeds",
@@ -14254,15 +13543,7 @@
     },
     {
       "name": "tampered floor copy: document and applied ops stay unchanged",
-      "file": "worker/test_floor_copy.py"
-    },
-    {
-      "name": "tampered floor copy: document and applied ops stay unchanged",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "tampered floor copy: rebuild raises OpError with the exact message",
-      "file": "worker/test_floor_copy.py"
     },
     {
       "name": "tampered floor copy: rebuild raises OpError with the exact message",
@@ -14315,10 +13596,6 @@
     {
       "name": "the /3 array re-spreads when its span changes (I25)",
       "file": "worker/test_native.py"
-    },
-    {
-      "name": "the /3 array re-spreads when its span changes (I25)",
-      "file": "worker/test_scenario.py"
     },
     {
       "name": "the actions saved after the revision FreeCAD opened are dropped",
@@ -14445,10 +13722,6 @@
       "file": "worker/test_native.py"
     },
     {
-      "name": "the material moves on to the new solid after a cut",
-      "file": "worker/test_scenario.py"
-    },
-    {
       "name": "the merge went in, and its message records both",
       "file": "tools/test_integrate.py"
     },
@@ -14477,7 +13750,7 @@
       "file": "tools/test_number_ids.py"
     },
     {
-      "name": "the open list is rebuilt with the new name, in ID order",
+      "name": "the open list has the new name, in ID order",
       "file": "tools/test_number_ids.py"
     },
     {
@@ -14845,12 +14118,12 @@
       "file": "worker/test_native.py"
     },
     {
-      "name": "two boards grouped into an assembly",
-      "file": "worker/test_native.py"
+      "name": "turning the grain puts it across the board (its middle edge)",
+      "file": "worker/test_scenario.py"
     },
     {
       "name": "two boards grouped into an assembly",
-      "file": "worker/test_scenario.py"
+      "file": "worker/test_native.py"
     },
     {
       "name": "two holes sharing a bridge ray: area",
@@ -14895,10 +14168,6 @@
     {
       "name": "two-job batch prints the unnumbered placeholder summary line once",
       "file": "tools/test_integrate.py"
-    },
-    {
-      "name": "typed amendments keep the same logical profile, op and board",
-      "file": "worker/test_branch_ids.py"
     },
     {
       "name": "typed amendments keep the same logical profile, op and board",
@@ -14973,20 +14242,12 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "undo after a units change leaves the units intact",
-      "file": "worker/test_model_units.py"
-    },
-    {
       "name": "undo all of it back to the 6 holes: FreeCAD undo",
       "file": "worker/test_runs.py"
     },
     {
       "name": "undo back to before the assembly",
       "file": "worker/test_native.py"
-    },
-    {
-      "name": "undo back to before the assembly",
-      "file": "worker/test_scenario.py"
     },
     {
       "name": "undo brings the mirrored copy back",
@@ -15082,10 +14343,10 @@
     },
     {
       "name": "undo of original Make Unique restores the holder and family source",
-      "file": "worker/test_arrays.py"
+      "file": "worker/test_scenario.py"
     },
     {
-      "name": "undo of original Make Unique restores the holder and family source",
+      "name": "undo of this session's ops uses FreeCAD undo",
       "file": "worker/test_scenario.py"
     },
     {
@@ -15095,10 +14356,6 @@
     {
       "name": "undo past the session start rebuilds from the journal",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "undo push floor up restores tie",
-      "file": "worker/test_cut_ties.py"
     },
     {
       "name": "undo push floor up restores tie",
@@ -15127,10 +14384,6 @@
     {
       "name": "undo stops at the FreeCAD change (undo_floor = 2)",
       "file": "worker/test_outside_save.py"
-    },
-    {
-      "name": "undo the array uses FreeCAD undo",
-      "file": "worker/test_arrays.py"
     },
     {
       "name": "undo the array uses FreeCAD undo",
@@ -15209,16 +14462,8 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "undoing past 20 actions triggers a rebuild",
-      "file": "worker/test_model_units.py"
-    },
-    {
       "name": "undoing past 20 steps above floor rebuilds from floor copy",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "undoing past 20 steps above floor rebuilds from floor copy",
-      "file": "worker/test_model_units.py"
     },
     {
       "name": "undoing the push ties the end again",
@@ -15333,16 +14578,8 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "units survive a floor-copy rebuild without reverting to floor Meta",
-      "file": "worker/test_model_units.py"
-    },
-    {
       "name": "units survive a rebuild past 20 undo steps",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "units survive a rebuild past 20 undo steps",
-      "file": "worker/test_model_units.py"
     },
     {
       "name": "unknown count is 2",
@@ -15374,15 +14611,7 @@
     },
     {
       "name": "unowned reserved ID created twice in one op list is rejected with ID collision",
-      "file": "worker/test_branch_ids.py"
-    },
-    {
-      "name": "unowned reserved ID created twice in one op list is rejected with ID collision",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "unowned reserved board ID stays unowned after sync without its op",
-      "file": "worker/test_branch_ids.py"
     },
     {
       "name": "unowned reserved board ID stays unowned after sync without its op",
@@ -15391,10 +14620,6 @@
     {
       "name": "unreadable NapkinUnits ('furlongs') never stops open and reads as unset",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "unreadable NapkinUnits ('furlongs') never stops open and reads as unset",
-      "file": "worker/test_model_units.py"
     },
     {
       "name": "unsaved units resent after crash",
@@ -15407,10 +14632,6 @@
     {
       "name": "unsplit face: preview stays on plane and has the same area",
       "file": "viewport/test_regions.gd"
-    },
-    {
-      "name": "updated fit in floor entries opens cleanly",
-      "file": "worker/test_floor_copy.py"
     },
     {
       "name": "updated fit in floor entries opens cleanly",
@@ -15689,16 +14910,8 @@
       "file": "viewport/test_preferences.gd"
     },
     {
-      "name": "write_views works while saving fails: views.json is written and the failed save stays pending",
-      "file": "worker/test_generations.py"
-    },
-    {
-      "name": "write_views writes views.json while saving fails, embeds no TechDraw in model.FCStd, and leaves the save pending",
-      "file": "worker/test_scenario.py"
-    },
-    {
       "name": "write_views writes views.json, embeds no TechDraw in model.FCStd, and leaves the file, revision and folder as they were",
-      "file": "worker/test_generations.py"
+      "file": "worker/test_scenario.py"
     },
     {
       "name": "wrong to_face normal makes plain untied cut",
