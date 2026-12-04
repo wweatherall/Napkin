@@ -1485,16 +1485,19 @@ def queue_feedback_digest(root, now=None, out=print):
             or git(root, "diff", "--cached", "--name-only").stdout.strip()
             or git(root, "status", "--porcelain", "--untracked-files=no", "--", *shared).stdout.strip()):
         return None
-    rel = f"{handoff.FOLDER}/H272-{FEEDBACK_DIGEST_SLUG}.md"
+    # Built, not written out: number_ids rewrites a literal placeholder in every tracked file, and once turned
+    # this one into H272 (every digest after came out as H272, a merged job's ID, and never ran).
+    placeholder = "H-" + "new-1"
+    rel = f"{handoff.FOLDER}/{placeholder}-{FEEDBACK_DIGEST_SLUG}.md"
     path = os.path.join(root, rel)
     if os.path.exists(path):
         return None
     import number_ids
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
-        f.write(digest_brief("H272", keys, time.strftime("%Y-%m-%d", time.localtime(now)), groups))
-    jid = number_ids.apply(root, files=[rel], out=lambda *_: None).get("H272")
-    new_rel = rel.replace("H272", jid) if jid else rel
+        f.write(digest_brief(placeholder, keys, time.strftime("%Y-%m-%d", time.localtime(now)), groups))
+    jid = number_ids.apply(root, files=[rel], out=lambda *_: None).get(placeholder)
+    new_rel = rel.replace(placeholder, jid) if jid else rel
     git(root, "add", new_rel, handoff.HANDOFF)
     r = git(root, "-c", "core.hooksPath=.githooks", "commit", "-q", "-m",
             f"{jid}: worker feedback digest job ({count} entries, P93)")
