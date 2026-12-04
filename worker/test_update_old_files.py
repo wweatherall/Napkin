@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import update_old_files as uof
 
 LEGACY_FIXTURE = Path(__file__).resolve().parents[1] / "tests" / "legacy_one_file"
+A47_FIXTURE = Path(__file__).resolve().parents[1] / "tests" / "legacy_a47"
 
 R = [0, 0]
 
@@ -75,9 +76,10 @@ def run_fold(td_path):
           and meta.get("NapkinRev") == str(old_j["rev"] + 1) and j.get("rev") == old_j["rev"] + 1
           and "NapkinOps" not in meta and ok_ops == j.get("ops") and meta.get("NapkinUnits") == "in-frac:1/16"
           and j.get("floor") == old_j["floor"] and j.get("dropped") == old_j["dropped"]
-          and j.get("floor_copy") == old_j["floor_copy"] and "file_sha256" not in j
+          and isinstance(j.get("floor_copy"), dict) and j["floor_copy"].get("ops") == old_j["floor_copy"]["ops"]
+          and "file_sha256" not in j
           and "NapkinOps" in floor_meta and "NapkinJournal" not in floor_meta
-          and floor == floor_file and sha256_bytes(floor) == j["floor_copy"]["sha256"]
+          and floor is not None and sha256_bytes(floor) == j["floor_copy"]["sha256"]
           and meta.get("NapkinContentSha256") == content_sha256(str(p)),
           (changed, sorted(os.listdir(fold_dir)), meta.get("NapkinRev"), sorted(j)))
     again, _ = uof.update_paths([fold_dir], out=io.StringIO(), err=io.StringIO())
@@ -154,6 +156,73 @@ def run_fold(td_path):
     after = {n: (int_dir / n).read_bytes() for n in sorted(os.listdir(int_dir))}
     check("an interrupted fold leaves the model and its side files as they were", crashed and after == before,
           (crashed, sorted(after)))
+
+
+def run_a47(td_path):
+    """A47 placement conversion (T183, H275): Way 1 rebuild from journal, Way 2 in-place with floor/FreeCAD edits,
+    and listing placement-reading expressions without guessing."""
+    import FreeCAD as App
+    from session import Session
+
+    a47_dir = td_path / "a47"
+    shutil.copytree(A47_FIXTURE, a47_dir)
+    names = ("journal_only.FCStd", "with_floor.FCStd", "with_expr.FCStd")
+
+    before_boxes = {}
+    for name in names:
+        s = Session(str(a47_dir / name))
+        before_boxes[name] = uof._world_boxes(s.model)
+        s.close()
+
+    out, err = io.StringIO(), io.StringIO()
+    changed, warnings = uof.update_paths([a47_dir], out=out, err=err)
+    out_text = out.getvalue()
+    check("A47 updates all 3 fixtures and reports which way each took",
+          len(changed) == 3
+          and "journal_only.FCStd (rebuilt from journal)" in out_text
+          and "with_floor.FCStd (converted in place)" in out_text
+          and "with_expr.FCStd (converted in place)" in out_text,
+          (changed, out_text))
+    check("placement-reading expression is listed in warnings and not guessed",
+          len(warnings) == 1 and "ExprBox.Placement.Base.z = Board.Placement.Base.z + 300 mm" in warnings[0],
+          warnings)
+
+    for name in names:
+        p = a47_dir / name
+        s = Session(str(p))
+        after = uof._world_boxes(s.model)
+        check(f"{name}: every board's world box matches before and after",
+              uof._boxes_match(before_boxes[name], after),
+              (before_boxes[name], after))
+        check(f"{name}: document satisfies A47 invariants",
+              not uof._doc_needs_a47(s.doc, s.model), name)
+        if name == "journal_only.FCStd":
+            check("journal_only.FCStd opens non-external with undo_floor=0",
+                  not s.external and s.undo_floor == 0 and len(s.applied) == 15,
+                  (s.external, s.undo_floor, len(s.applied)))
+        elif name == "with_floor.FCStd":
+            check("with_floor.FCStd keeps WorkshopCube, non-external, undo_floor=4",
+                  not s.external and s.undo_floor == 4 and s.doc.getObject("WorkshopCube") is not None,
+                  (s.external, s.undo_floor, s.doc.getObject("WorkshopCube") is not None))
+            how, _ = s.sync([e["op"] for e in s.applied[:4]])
+            check("with_floor.FCStd rebuilds from converted NapkinFloor.FCStd",
+                  how == "rebuilt" and s.doc.getObject("WorkshopCube") is not None and len(s.model.bodies()) == 4,
+                  (how, len(s.model.bodies())))
+        elif name == "with_expr.FCStd":
+            box = s.doc.getObject("ExprBox")
+            exprs = dict((k.lstrip("."), v) for k, v in getattr(box, "ExpressionEngine", []))
+            check("with_expr.FCStd stays external and leaves placement-reading expression as is",
+                  s.external and exprs.get("Placement.Base.z") == "Board.Placement.Base.z + 300 mm",
+                  (s.external, exprs))
+        s.close()
+
+    mtimes_before = {n: (a47_dir / n).stat().st_mtime_ns for n in names}
+    out2, err2 = io.StringIO(), io.StringIO()
+    changed2, warnings2 = uof.update_paths([a47_dir], out=out2, err=err2)
+    mtimes_after = {n: (a47_dir / n).stat().st_mtime_ns for n in names}
+    check("A47 second run is a no-op and preserves mtimes",
+          changed2 == [] and warnings2 == [] and out2.getvalue() == "" and mtimes_before == mtimes_after,
+          (changed2, warnings2, out2.getvalue()))
 
 
 def run():
@@ -327,6 +396,7 @@ def run():
             uof.os.replace = real_replace
 
         run_fold(td_path)
+        run_a47(td_path)
 
     print(f"UPDATE OLD FILES TESTS: {R[0]} passed, {R[1]} failed", flush=True)
     return 1 if R[1] else 0
