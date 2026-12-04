@@ -1,5 +1,5 @@
 #!/bin/bash
-# The merge gate (P18): quick then full, one verdict; successful quick checks are reused (T90). A failure passes only
+# The merge gate (P98): day gate runs dense + covering tests (GATE_FULL=1 runs everything); successful quick checks are reused (T90). A failure passes only
 # when tests/known_failures.txt lists it (each line: the check's name as the quick test prints it, then "# T<n>"
 # naming the Work list item that fixes it). The full test must pass outright.
 # A failed feature test runs once more by itself (tools/featuretest.sh): it passes only if it passes alone, and the
@@ -87,6 +87,66 @@ resolve_test_scope() {
   fi
 }
 
+resolve_gate_plan() {
+  GATE_DEEP=0
+  GATE_WHAT=""
+  if [ "${GATE_FULL:-0}" = "1" ]; then
+    GATE_DEEP=1
+    return 0
+  fi
+  [ "$TEST_SCOPE" = "tools" ] && return 0
+  local plan
+  plan=$(PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools python3 - <<'PY' 2>/dev/null
+import json
+from pathlib import Path
+from test_scope import changed_files, is_tools_file
+
+
+def load(name):
+    return json.loads(Path("tests", name + ".json").read_text())
+
+
+try:
+    dense = load("dense_set")
+    inventory = load("test_inventory")
+    coverage = load("test_coverage")
+    tests = {entry["file"] for entry in inventory["files"] if entry["suite"] != "viewport-quick"}
+    by_file = {path: {path} for path in tests}
+    for entry in coverage["files"]:
+        for function in entry["functions"]:
+            source, _, _ = function.partition(":")
+            by_file.setdefault(source, set()).add(entry["file"])
+    by_file["tests/scenario_fixture.json"] = {"worker/test_scenario.py"}
+    changed = changed_files(".")
+    if changed is None:
+        raise ValueError("git diff unavailable")
+    covering = set()
+    for source in changed:
+        covering.update(by_file.get(source, ()))
+    deep = "1" if "worker/test_scenario.py" in covering else "0"
+    unknown = sorted({path for path in set(changed).difference(by_file) if not is_tools_file(path)})
+    if unknown:
+        if len(unknown) == 1:
+            what = f"full: unmapped file {unknown[0]}"
+        else:
+            shown = ", ".join(unknown[:3])
+            more = ", ..." if len(unknown) > 3 else ""
+            what = f"full: {len(unknown)} unmapped files ({shown}{more})"
+    else:
+        what = f"dense + {len(covering)} covering"
+    print(f"{deep}\t{what}")
+except (OSError, KeyError, TypeError, ValueError) as error:
+    print(f"0\tfull: {error}")
+PY
+)
+  if [ -n "$plan" ]; then
+    GATE_DEEP=${plan%%$'\t'*}
+    GATE_WHAT=${plan#*$'\t'}
+  else
+    GATE_WHAT="full: plan unavailable"
+  fi
+}
+
 # finish_gate <exit status> <verdict>: name any rerun passes, log the verdict, print it last and exit.
 finish_gate() {
   python3 - "$OUT" "$1" "$2" "$TEST_SCOPE" "$GATE_HEAD" "$GATE_CLEAN" "$((SECONDS - START))" <<'PY' || echo "$2"
@@ -155,8 +215,10 @@ echo "$TEST_SCOPE_DESC"
 GATE_HEAD=$(git rev-parse HEAD 2>/dev/null)
 GATE_CLEAN=0
 [ -z "$(git status --porcelain 2>/dev/null)" ] && GATE_CLEAN=1
-# Run the complete feature suite here so fulltest can reuse it after a clean quick run.
-NAPKIN_SCENARIO_DEEP=1 run_stage "gate: quick test" run_logged "$OUT/quick.log" tools/quicktest.sh --full-features
+resolve_gate_plan
+QUICK_ARGS=()
+[ "${GATE_FULL:-0}" = "1" ] && QUICK_ARGS=(--full-features)
+NAPKIN_SCENARIO_DEEP="$GATE_DEEP" run_stage "gate: quick test" run_logged "$OUT/quick.log" tools/quicktest.sh "${QUICK_ARGS[@]}"
 QRC=$?
 if [ "$QRC" -eq 0 ] && [ -n "$GATE_HEAD" ]; then
   python3 tools/job.py record-test --commit "$GATE_HEAD" --clean "$GATE_CLEAN" --scope "$TEST_SCOPE" >/dev/null 2>&1 || true
@@ -199,6 +261,6 @@ if [ $NEW -eq 0 ] && [ $FRC -eq 0 ]; then
   if [ "${GATE_FULL:-0}" = "1" ]; then
     finish_gate 0 "GATE PASS: full test passes; ${Q:-quick test}; $KNOWN_SEEN known failure(s); $((SECONDS - START)) s total (logs: $OUT)"
   fi
-  finish_gate 0 "GATE PASS: day gate passes; ${Q:-quick test}; $KNOWN_SEEN known failure(s); $((SECONDS - START)) s total (logs: $OUT)"
+  finish_gate 0 "GATE PASS: day gate passes${GATE_WHAT:+ ($GATE_WHAT)}; ${Q:-quick test}; $KNOWN_SEEN known failure(s); $((SECONDS - START)) s total (logs: $OUT)"
 fi
-finish_gate 1 "GATE FAIL: $NEW new quick-test failure(s); full test $([ $FRC -eq 0 ] && echo passes || echo FAILS); $((SECONDS - START)) s total (logs: $OUT)"
+finish_gate 1 "GATE FAIL${GATE_WHAT:+ ($GATE_WHAT)}: $NEW new quick-test failure(s); full test $([ $FRC -eq 0 ] && echo passes || echo FAILS); $((SECONDS - START)) s total (logs: $OUT)"
