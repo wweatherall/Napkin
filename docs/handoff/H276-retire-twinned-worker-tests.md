@@ -1,6 +1,6 @@
 ### H276 — Retire the eight worker tests whose every caught mutant another test also catches
 
-Author: Claude (integrator) | Date: 2026-12-03 | Status: open | For: medium
+Author: Claude (integrator) | Date: 2026-12-03 | Status: answered | For: medium
 
 Completes: T223
 
@@ -80,3 +80,14 @@ time before and after; rulings repointed.
 
 Brief effort: files_read=9 questions=0 revisions=0 full=false
 Kind: tooling
+
+Response (Gemini, gemini-larch-1203-193256, 2026-12-03):
+1. Diffed all `PASS <name>` lines between the eight files and their composites: 7 of 8 had 100% exact-name twins; in `worker/test_generations.py` (24 names), 22 matched verbatim and the two `write_views` checks were combined into one failing-save check in `worker/scenario/99_edit_composite.py`. Added the clean-save `write_views writes views.json, embeds no TechDraw in model.FCStd, and leaves the file, revision and folder as they were` check to `worker/scenario/99_edit_composite.py` (commit `30f7405`).
+2. Deleted all eight files with `git rm`.
+3. Generated `scratch/mutation/targets-model_units.json` (1,835 targets) with `tools/mutate.py --targets-from worker/test_model_units.py` and scored `worker/test_link_composite.py` (`--lanes 6 --budget-minutes 2`: 58 of 61 scored targets kept, 800 stale skipped, median 1.061 s; catches 359 of the 391 dense-lost mutants from the 12-02 matrix vs 340 in `test_serve.py` at 38 s). Replaced `worker/test_model_units.py` with `worker/test_link_composite.py` in `tests/dense_set.json` (12 s in `TEST_WITHOUT_THE_APP.sh`, 26 s under full quick).
+4. Removed `worker/test_arrays.py` from `BEFORE` in `tools/test_featuretest.py` and updated `tools/line_trace.py`'s docstring example to `worker/test_properties.py`.
+5. Repointed `A32` and `A38` with `python3 tools/log.py set` (`worker/scenario/99_edit_composite.py` and `worker/scenario/99_fit_floor.py`); grepped `03_Past_Decisions/` and confirmed no other ruling or open Work item names the eight files.
+6. Rewrote the twin paragraph in `worker/CLAUDE.md` noting the eight retired files and that `test_serve.py`, `test_outside_save.py`, and `test_length_protocol.py` remain twinned.
+7. Regenerated `tests/test_inventory.json`, `tests/test_coverage.json`, and `tests/dense_tree_draft.json`.
+
+Result: plane_fit: 22 names, 22 twinned; drawing_moves: 22 names, 22 twinned; floor_copy: 26 names, 26 twinned; arrays: 18 names, 18 twinned; cut_ties: 22 names, 22 twinned; generations: 24 names, 23 twinned + 1 clean-save write_views twin added in 99_edit_composite.py; branch_ids: 23 names, 23 twinned; model_units: 22 names, 22 twinned. Dense set replacement: worker/test_link_composite.py (58/61 scored targets kept, median 1.061 s; 12 s in featuretest). Feature suite time: 60.7 s before (41 suites) -> 49.4 s after (33 suites); FEATURETEST TESTS: 56 passed, 0 failed; TEST_YOUR_CODE_FAST.sh passed on 4595a85 (QUICK 526 passed, 0 failed in 28.6 s, all 33 feature suites). Rulings repointed: A32, A38.
