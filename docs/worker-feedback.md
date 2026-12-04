@@ -286,3 +286,7 @@
 ### 2026-12-03 23:53 — H284 (codex, 01a23f8b-2ccf-70d2-836f-2b431a559357, first submit)
 - **How was working on this job in our code base?** The brief supplied the exact nesting and hexagon examples, so the scenario could use both directly. FreeCAD omits a native undo slot when the Label has the same value.
 - **Any improvements you can think of?** For new ops, name viewport/document.gd and worker/serve.py in Touches so the ID registry and protocol bump are visible up front. Keep the existing exact example and nested fixture in the brief.
+
+### 2026-12-04 00:06 — H275 (gemini, 76adafa6-c41c-4cda-9380-aff02d84e3a5, first submit)
+- **How was working on this job in our code base?** The H275 brief was clear and well-scoped; probes/H270-placement-inventory/old_file.py and T183-placements.md gave exact invariants. Generating pre-A47 fixtures from 57c3c3d caught a subtle double-transform bug on Part::Extrusion.Placement during in-place conversion.
+- **Any improvements you can think of?** Note: GET_A_JOB.py branched h275 from unmerged codex/h279-facts-in-memory instead of main (which had H274); resetting to main before starting avoided conflicts.
