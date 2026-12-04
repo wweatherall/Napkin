@@ -29,8 +29,12 @@ viewport/tests/quick/ (a new step).
 
 Request:
 1. The trail: in the view, top left, one line per level stacked top to bottom with Model at the top and the level
-   you're in last, highlighted. Clicking a level goes there; Up or Escape goes one level up. Levels: Model, an
-   assembly, an array (row), a component, the 2D drawing inside a board where one exists. Each level shows its name.
+   you're in last, highlighted. Clicking a level goes there; Up or Escape goes one level up. Levels nest to any depth
+   and in any order (William, 2026-12-03: "some patterns allow infinite composability model, array, component,
+   group, array, component, drawing"): the trail is the whole path from Model to where you are, one line per level,
+   whatever kinds they are (assembly/group, array, component, the 2D drawing inside a board). Build it by walking up
+   from the entered object, not from a fixed list of kinds; when it is taller than the view, keep Model and the last
+   levels and fold the middle behind "…" (click it to show all). Each level shows its name.
 2. Described names: a board's name says what made it, from the journal: the shape (rectangle, circle, hexagon...
    polygon by its sides), pulled → prism or board ("Hexagonal prism"), and what was cut or added ("with rectangular
    hole"). An array is "Array of 4 <member name>". Shown in full in the trail and the panel header.
@@ -42,7 +46,8 @@ Request:
    Read-only; clicking a step does nothing yet (T178).
 
 Checks: a scenario step that builds William's hexagon example (hexagon, pull, rectangle on the top face, cut through,
-array of 4) and checks the described names, the history, and that a rename is saved, reopened and undone; one quick
+array of 4) and checks the described names, the history, and that a rename is saved, reopened and undone; a scenario model nesting model > array > component > group > array > component > drawing
+checks the path the worker reports at each depth; one quick
 step that enters the array and the prism and checks the trail's levels and that Escape goes up one.
 `tools/TEST_YOUR_CODE_FAST.sh` passes.
 
