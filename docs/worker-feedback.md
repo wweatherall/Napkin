@@ -257,3 +257,7 @@
 ### 2026-12-01 01:27 — H272 (gemini, 061c59a1-e4ff-43e3-98b9-ff7843d615cf, first submit)
 - **How was working on this job in our code base?** Clear digest brief with exact entry keys and reading path; checking recent main commits showed 6 entries already wholly fixed and 9 partially fixed, and the P22 small-fix allowance let me land RUN_ONE_TEST.sh and BOARD.md fixes directly.
 - **Any improvements you can think of?** Consider adding line-diff remapping and --score resume to tools/mutate.py (flagged in 5 of the 42 entries) and setting core.hooksPath in new job worktrees (H252).
+
+### 2026-12-03 19:46 — H276 (gemini, 95dac4fe-a588-4d9a-9727-29e096675b01, first submit)
+- **How was working on this job in our code base?** Brief was clear and well-structured; step 1's name diff caught that test_generations.py's two write_views checks had been folded into one failing-save check in 99_edit_composite.py.
+- **Any improvements you can think of?** Note in mutate.py --targets-from / --score docs or error message that scratch/mutation/results.jsonl lives in the main checkout when running from a linked worktree.
