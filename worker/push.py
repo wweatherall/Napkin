@@ -6,8 +6,9 @@ Auto-discovered `PushActions`: handles rect, rectangle/circle/polygon/line-profi
 `plane_fit.family_bodies`). Consecutive cuts share `Part::Cut` with compound cutters; consecutive additions use
 `Part::MultiFuse` (older per-op chains remain supported). Cutter identity follows `SSOp` (`cutter_of`/`tools_of`)."""
 import math
+import FreeCAD as App
 import Part
-from common import NORMAL_TOL, OpError, TOL, add_props, unit, vec
+from common import NORMAL_TOL, Frame, OpError, TOL, V, add_props, rotation_from, unit, vec
 
 
 CONTRACTS = [
@@ -236,6 +237,25 @@ class PushActions:
             pl = None  # materialize this region, never extrude the whole source profile
         return world_face, n, on, pl, loose, geom
 
+    def _board_pose(self, world_face, n, pl, geom, tgt):
+        """Where a new board is and which way it faces (A47): a rectangle's start corner, a circle's or polygon's
+        centre, a line-drawn outline's first point, a face's lowest corner in its own axes; z along the drawing's
+        normal, x along the drawing's own x (a line drawing or a face: world X on a level plane, level otherwise)."""
+        if pl is not None and geom[0] != "poly":
+            p0, ex, ey = geom[1][0], geom[1][1], geom[1][2]
+            return App.Placement(p0, rotation_from(unit(ex), unit(ey), unit(ex.cross(ey))))
+        x = V(1, 0, 0) if abs(n.z) > 0.9 else unit(V(0, 0, 1).cross(n))
+        x = unit(x - n * x.dot(n))
+        y = n.cross(x)
+        if "region" in tgt:
+            start = vec(tgt["region"]["outline"][0])
+        elif pl is not None:
+            start = world_face.OuterWire.OrderedVertexes[0].Point
+        else:
+            pts = [v.Point for v in world_face.Vertexes] or [world_face.CenterOfMass]
+            start = x * min(p.dot(x) for p in pts) + y * min(p.dot(y) for p in pts) + n * pts[0].dot(n)
+        return App.Placement(start, rotation_from(x, y, n))
+
     def _new_board_op(self, op):
         """Create a new board from a profile or region, optionally fitted to another board (I74)."""
         d = float(op["distance"])
@@ -248,27 +268,31 @@ class PushActions:
             raise OpError("new_board needs a body id")
         fit = op.get("fit")
         world_face, n, _, pl, loose, geom = self._resolve_push_target(tgt)
-        c = self.new_board(bid)
-        if pl is not None:
+        # A47: the board holds its whole pose (where the drawing started, which way it faces); the drawing sits
+        # at zero inside it, so the extrusion runs along the board's own z.
+        pose = self._board_pose(world_face, n, pl, geom, tgt)
+        c = self.new_board(bid, pose)
+        fr = Frame()
+        fr.into(pose)
+        if pl is not None and geom[0] != "poly":
             kind, args = geom
-            if kind == "poly":
-                base = self.face_feature(world_face, f"{tgt['rect']} outline")
-            elif kind == "ngon":
-                p0, ex, ey, radius, sides = args
-                base = self.polygon_feature(p0, ex, ey, radius, sides, f"{tgt['rect']} again",
+            zero, ex, ey = V(0, 0, 0), fr.dir(args[1]), fr.dir(args[2])
+            if kind == "ngon":
+                base = self.polygon_feature(zero, ex, ey, args[3], args[4], f"{tgt['rect']} again",
                                             existing=pl if loose else None)
             elif kind == "circle":
-                p0, ex, ey, radius = args
-                base = self.circle_feature(p0, ex, ey, radius, f"{tgt['rect']} again", existing=pl if loose else None)
+                base = self.circle_feature(zero, ex, ey, args[3], f"{tgt['rect']} again", existing=pl if loose else None)
             else:
-                p0, ex, ey = args
-                base = pl if loose else self.plane_feature(p0, ex, ey, f"{tgt['rect']} again")
-                if loose:
-                    self.plane_feature(p0, ex, ey, "", existing=pl)
+                base = self.plane_feature(zero, ex, ey, "" if loose else f"{tgt['rect']} again",
+                                          existing=pl if loose else None)
         else:
-            base = self.face_feature(world_face, f"{oid} face")
+            label = f"{tgt['rect']} outline" if pl is not None else f"{oid} face"
+            local = world_face.copy()
+            where, local.Placement = local.Placement, App.Placement()   # a face read off a board carries its place
+            local.transformShape(pose.inverse().multiply(where).toMatrix(), True)   # baked in: the face sits at zero
+            base = self.face_feature(local, label)
         self.put_in(c, base)
-        ext = self.extrusion(base, n * d, d, f"{oid} push")
+        ext = self.extrusion(base, V(0, 0, d), d, f"{oid} push")     # the board faces along the drawing's normal
         add_props(ext, SSOp=oid)
         self.set_tip(c, ext)
         if op.get("assembly"):                   # drawn inside an entered assembly: it joins it (T20)

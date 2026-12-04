@@ -264,3 +264,7 @@
 ### 2026-12-03 20:03 — H278 (gemini, e57829d0-86e1-4a92-99c0-950d40f4ea9c, first submit)
 - **How was working on this job in our code base?** Clean, crisp job; test_scope.py and featuretest.sh --dense already had the worktree merge-base and coverage-mapping pieces ready.
 - **Any improvements you can think of?** None — the reading path and existing dense_plan() made the gate change straightforward.
+
+### 2026-12-03 20:16 — H273 (claude, 3dc37fbf-62d4-44bd-8cbb-ecc5465841fd, first submit)
+- **How was working on this job in our code base?** The brief was clear and the report's tables made the test fixes one-liners; the trial branch was a great starting point. Touches missed 99_regions.py (19 checks read a drawing's local bounds).
+- **Any improvements you can think of?** A helper that gives an object's world shape through its parents (Part.getShape doesn't add a parent App::Part's Placement) would save every test that reads a feature inside a board from making the same mistake I did twice.

@@ -106,7 +106,7 @@ def run(ctx):
                     property='Length', value='80 mm', mode='value')
         with ctx.affects('target', *legs): sync(expr_ops + [edit])
         ctx.check('plane refit: indirect expression change updates target fits', len(calls)==10 and
-                  abs(s.model.world_shape(s.model.body('leg0')).Volume-40*20*680)<0.01, calls)
+                  abs(s.model.world_shape(s.model.body('leg0')).Volume-40*20*380)<0.01, calls)   # the board's z is where it is (A47): 80 + 300
         with ctx.affects(*legs): s.sync(ops)
         # T60: when a previously plain target becomes fitted, its dependents stay tied and match a fresh build.
         chain_ops = ops + [fit('target', 'other', z=600)]

@@ -6,11 +6,12 @@ requires = ()
 
 def run(ctx):
     fix = ctx.FIX
+    x0 = ctx.S.model.body('bottom').Placement.Base.x     # where the board is: it holds its own place (A47)
     for distance in (0.2, 25.4 / 64, 0.0012):
         move = dict(id='small_move', type='move', targets=['bottom'], vector=[distance,0,0])
         ctx.step('small move %.6f mm' % distance, fix+[move], lambda st,a,b,d=distance: [
             ok(st,1), only(a,b,{'bottom'}),
-            ('exact translation', abs(ctx.S.model.body('bottom').Placement.Base.x-d)<1e-8,
+            ('exact translation', abs(ctx.S.model.body('bottom').Placement.Base.x-x0-d)<1e-8,
              list(ctx.S.model.body('bottom').Placement.Base))])
         push = dict(id='small_push', type='push_pull',
                     target={'face':face('bottom',[0,-1,0],[300,0,9])}, distance=distance)

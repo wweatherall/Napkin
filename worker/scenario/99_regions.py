@@ -26,7 +26,7 @@ def run(ctx):
         def compare(st, a, b, c=case):
             model = ctx.S.model
             board = model.body("region_board")
-            base = board.Tip.Base.Shape
+            base = board.Tip.Base.Shape.transformed(board.Placement.toMatrix())    # in the world: the board holds where it is (A47)
             box = base.BoundBox
             bounds = [box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax]
             expected = c["lo"] + c["hi"]

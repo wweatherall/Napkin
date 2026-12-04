@@ -559,7 +559,7 @@ NR = [{"id": "r1", "type": "rect", "plane": {"origin": [10, 20, 0], "normal": [0
 s = Session(None)
 s.sync(NR)
 r1_obj = s.model.rect_obj("r1")
-r1_verts = sorted((round(v.X, 3), round(v.Y, 3), round(v.Z, 3)) for v in r1_obj.Shape.Vertexes)
+r1_verts = sorted((round(v.X, 3), round(v.Y, 3), round(v.Z, 3)) for v in r1_obj.Shape.transformed(s.model.body("b1").Placement.toMatrix()).Vertexes)  # in the world (A47)
 expected_verts = sorted([(50.0, -10.0, 0.0), (110.0, 70.0, 0.0), (70.0, 100.0, 0.0), (10.0, 20.0, 0.0)])
 check("rotated rect creates Part::Plane at rotated corners",
       r1_obj.TypeId == "Part::Plane" and r1_verts == expected_verts, (r1_obj.TypeId, r1_verts))
