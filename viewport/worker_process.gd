@@ -44,15 +44,8 @@ func _message_mismatch(issue: String, message) -> void:
 		push_error("NAPKIN message mismatch: " + issue)
 		if m.is_inside_tree(): m.get_tree().quit(1)
 		return
-	var f := FileAccess.open(m.doc.mismatch_path, FileAccess.READ_WRITE)
-	if f == null: f = FileAccess.open(m.doc.mismatch_path, FileAccess.WRITE)
-	if f == null:
-		log_worker("couldn't write message mismatch: " + issue)
-		return
 	var model = message.get("model", m.model_path) if message is Dictionary else m.model_path
-	f.seek_end()
-	f.store_line(JSON.stringify({"time": Time.get_unix_time_from_system(), "model": str(model),
-		"action": {"id": null, "kind": "message"}, "source": "viewport", "differences": [issue]}))
+	m.history.mismatch_log.record_message(str(model), issue)
 
 
 func _free_port(from: int) -> int:

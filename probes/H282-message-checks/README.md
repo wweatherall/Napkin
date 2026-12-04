@@ -11,4 +11,5 @@ discards the first 20 round trips, and reports median and 95th percentile for ea
 | 4 | 6.69 ms | 6.88 ms | 7.65 ms | 7.88 ms |
 | 5 | 6.69 ms | 6.82 ms | 7.58 ms | 7.73 ms |
 
-Median of the five run medians went from 6.70 ms to 6.88 ms, a 0.18 ms difference. The median p95 went from 7.67 ms to 7.87 ms. The timer includes socket transfer and JSON on the probe client and FreeCAD worker.
+Median of the five run medians went from 6.70 ms to 6.88 ms, a 0.18 ms difference.
+The median p95 went from 7.67 ms to 7.87 ms. The timer includes socket transfer and JSON on the probe client and FreeCAD worker.
