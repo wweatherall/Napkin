@@ -1,4 +1,5 @@
 """The top-level JSON messages on the window-worker link (docs/protocol.md)."""
+import fcntl
 import json
 import os
 import time
@@ -127,7 +128,9 @@ class MessageCheck:
         row = {"time": time.time(), "model": model if isinstance(model, str) else "",
                "action": {"id": None, "kind": "message"}, "source": "worker", "differences": [issue]}
         try:
-            with open(self.log_path, "a", encoding="utf-8") as log:
+            # the same lock the window's appends take (viewport/mismatch_log.gd runs lockf on <log>.lock)
+            with open(self.log_path + ".lock", "a") as lock, open(self.log_path, "a", encoding="utf-8") as log:
+                fcntl.flock(lock, fcntl.LOCK_EX)
                 log.write(json.dumps(row) + "\n")
         except OSError as exc:
             print(f"WORKER couldn't write message mismatch: {exc}", flush=True)

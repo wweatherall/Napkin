@@ -69,7 +69,7 @@ var start_fresh := false            # tests: the first open starts the file empt
 var pending_rev := 0                # the model revision the last confirmed change will be saved as
 var saved_rev := 0                  # the revision the worker last said it saved
 var save_error := ""                # why the last save failed ("" once a save lands): the indicator says so (I54)
-var mismatch_path := "user://mismatches.jsonl"   # a save that didn't reopen the same is logged here (H280, H281)
+var mismatch_log = null            # MismatchLog (Main's): a save that didn't reopen the same is logged there (H281)
 var closing := false                # begin_close(): waiting for the latest revision to be saved (I55)
 var close_seq := -1                 # the seq of closing's flush: only its answer counts
 var test_delay_ms := 0              # test hook (P02): ask the worker to sit on its next answer
@@ -199,12 +199,8 @@ func on_save_check(resp: Dictionary) -> void:
 	var diffs: Array = resp.get("differences", [])
 	save_error = "the saved file didn't reopen the same (%s)" % (str(diffs[0]) if diffs else "?")
 	save_changed.emit()
-	var f := FileAccess.open(mismatch_path, FileAccess.READ_WRITE)
-	if f == null: f = FileAccess.open(mismatch_path, FileAccess.WRITE)
-	if f == null: return
-	f.seek_end()
-	f.store_line(JSON.stringify({"time": Time.get_unix_time_from_system(), "model": model_path,
-		"action": {"id": null, "kind": "save"}, "rev": int(resp.get("rev", 0)), "differences": diffs}))
+	if mismatch_log != null:
+		mismatch_log.record_save(model_path, int(resp.get("rev", 0)), diffs)
 
 
 static func short_reason(error: String) -> String:

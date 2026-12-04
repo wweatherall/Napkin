@@ -124,6 +124,11 @@ static func _numbers_differ(predicted: Array, actual: Array) -> bool:
 	return false
 
 
+func record_save(model: String, rev: int, differences: Array) -> void:
+	"""A save that didn't reopen the same (H281), through the same locked append as every other row."""
+	_record(model, null, "save", null, null, {"rev": rev, "differences": differences})
+
+
 func record_message(model: String, issue: String) -> void:
 	_record(model, null, "message", null, null, {"source": "viewport", "differences": [issue]})
 

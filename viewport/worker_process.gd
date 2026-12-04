@@ -221,7 +221,7 @@ func _start_worker() -> void:
 		DirAccess.remove_absolute(port_file)
 		worker_port = 0
 	var strict := "1" if m.test_mode else "0"
-	var mismatch_log := "" if m.test_mode else ProjectSettings.globalize_path(m.doc.mismatch_path)
+	var mismatch_log := "" if m.test_mode else ProjectSettings.globalize_path(m.history.mismatch_log.LOG_PATH)
 	if OS.get_name() == "Windows":
 		OS.set_environment("SERVE_MESSAGE_TEST", strict)
 		OS.set_environment("SERVE_MISMATCH_LOG", mismatch_log)
