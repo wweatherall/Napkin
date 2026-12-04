@@ -1,6 +1,6 @@
 ### H274 — A47 step 2: an array or an assembly holds its position; the first member sits at zero inside it
 
-Author: Claude (integrator) | Date: 2026-12-02 | Status: open | For: large
+Author: Claude (integrator) | Date: 2026-12-02 | Status: answered | For: large
 
 Covers: T183 (step 2 of 3)
 
@@ -55,3 +55,28 @@ Result line: what the row and assembly hold now; the take-over as built; the che
 
 Brief effort: files_read=6 questions=6 revisions=0 full=false
 Kind: feature
+
+Response — Codex, 2026-12-03: `codex/h274-arrays-and-assemblies-hold-their-place` at `f5ba05a`.
+A row owns its native Placement and gap. Its first board has zero offset. Deleting it or making it unique gives
+the row to copy 2 (or the next occupied slot), puts the row at that board, and renumbers the slots with the visible
+geometry in place. An along-row move stores a signed nudge in mm. An off-axis move keeps the copy's name and
+shared definition and leaves its slot vacant. Double-click the original to enter a plain row and see the dashed
+slot. Double-clicking a linked copy still isolates that copy.
+
+An assembly group links to one native placement. Click order or the nearest world-space bounding-box corner
+chooses its zero member. The other members preserve their offsets when it is deleted. A whole-assembly row
+holds its original assembly at zero. Mirrored members and their hidden sources follow the holder once.
+The Properties panel shows Position on top holders and Offset on members, with row gap/count and copy slot/nudge.
+
+From FreeCAD: Draft's native arrays describe spacing and placement separately. The probe in
+`probes/H274-holder-expressions/` verified that an expression to a member's own group is cyclic. A separate
+`App::Placement` linked from the group preserves the FreeCAD tree and lets member expressions recompute natively.
+
+Changed from the brief: `worker/object_properties.py` and `worker/session.py` supply placement summaries and vacant-slot offsets to the viewport.
+Changed from the brief: `viewport/selection.gd`, `viewport/tool_context.gd`, `viewport/tools/select_tool.gd` and `viewport/tools/move_tool.gd` carry box provenance, row entry and first-board Move previews through the existing tools.
+Changed from the brief: `worker/push.py` and `worker/mirror.py` bind boards and mirrors created inside assemblies to the holder.
+Changed from the brief: `worker/serve.py`, `viewport/main.gd` and `docs/protocol.md` carry protocol 28 for the new fields. The generated `tests/op_contracts.json` and `docs/dependency-map.md` follow those changes.
+Changed from the brief: `worker/scenario/99_edit_composite.py` now expects the former original to leave the row on Make Unique and the promoted row to move on its own.
+
+For the integrator: H275 can use Array.Placement, the assembly's SSPose/SSAnchor/SSParentArray, and members' SSArrayIndex/SSArrayNudge for the new native layout.
+Result: f5ba05a; full pre-merge gate passed (1,319 deep FreeCAD scenario checks, 527 quick viewport checks, all six recorded suites matched); native row and assembly positions, zero-member take-over, nudges and vacant slots, Properties offsets, and probes/H274-holder-expressions.
