@@ -319,3 +319,7 @@
 ### 2026-12-04 07:22 — H288 (codex, 01a2411f-f038-7930-a50f-876cc92bfed0, first submit)
 - **How was working on this job in our code base?** The design review caught the ambiguity between default and B pulls inside assemblies. The follow-on scope approval gave a clear path to keep saved journals compatible.
 - **Any improvements you can think of?** Run the recorded comparisons against fresh main when the stored references disagree, so a worker can separate a baseline mismatch from the job’s changes.
+
+### 2026-12-04 07:35 — H292 (claude, c1e33680-e26c-4233-b84c-2af4a9c2d93c, first submit)
+- **How was working on this job in our code base?** The brief's reading path was right and enough; the quick-step check was what found the real bug (selection not following the row).
+- **Any improvements you can think of?** A brief adding an op type could list the two tests that pin the op list (test_op_contracts sample, 99_op_registry) in Touches up front.
