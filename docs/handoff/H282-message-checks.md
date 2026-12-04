@@ -1,6 +1,6 @@
 ### H282 — Message checks: every message is checked against the protocol table as it is sent and received
 
-Author: Claude (integrator) | Date: 2026-12-03 | Status: queued (after H280) | For: large
+Author: Claude (integrator) | Date: 2026-12-03 | Status: open | For: large
 
 Completes: T229
 
