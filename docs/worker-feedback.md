@@ -342,3 +342,7 @@
 ### 2026-12-04 08:24 — H294 (codex, 01a24152-9496-73f3-a4f3-c26181e46145, first submit)
 - **How was working on this job in our code base?** The reading path and the existing timeout values made the intent clear. The archived midpoint result gave me a concrete place to check input delivery.
 - **Any improvements you can think of?** Give each loaded trial its own job.py run limit. Pair the viewport-only quick lanes with the full feature suite to avoid launching two copies of that suite per trial.
+
+### 2026-12-04 08:52 — H295 (gemini, b1b85733-1f9f-4247-998a-cd8c47ae5967, first submit)
+- **How was working on this job in our code base?** Clear digest brief; fdbb9fcd and 595cf24a had already landed 10 of the earlier items on main, and P22 small-fix scope let me land 3 doc/pin fixes directly.
+- **Any improvements you can think of?** Note that H277 was listed twice in the brief's Entries list (same as in docs/worker-feedback.md), so deduplicating on read in job.py will keep future digest lists exact.
