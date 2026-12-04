@@ -261,3 +261,7 @@
 ### 2026-12-03 19:46 — H276 (gemini, 95dac4fe-a588-4d9a-9727-29e096675b01, first submit)
 - **How was working on this job in our code base?** Brief was clear and well-structured; step 1's name diff caught that test_generations.py's two write_views checks had been folded into one failing-save check in 99_edit_composite.py.
 - **Any improvements you can think of?** Note in mutate.py --targets-from / --score docs or error message that scratch/mutation/results.jsonl lives in the main checkout when running from a linked worktree.
+
+### 2026-12-03 20:16 — H273 (claude, 3dc37fbf-62d4-44bd-8cbb-ecc5465841fd, first submit)
+- **How was working on this job in our code base?** The brief was clear and the report's tables made the test fixes one-liners; the trial branch was a great starting point. Touches missed 99_regions.py (19 checks read a drawing's local bounds).
+- **Any improvements you can think of?** A helper that gives an object's world shape through its parents (Part.getShape doesn't add a parent App::Part's Placement) would save every test that reads a feature inside a board from making the same mistake I did twice.
