@@ -1,6 +1,6 @@
 ### H297 — Mirror, flip and move take a board's pulled piece with it (A51)
 
-Author: Claude (integrator) | Date: 2026-12-04 | Status: open | For: large
+Author: Claude (integrator) | Date: 2026-12-04 | Status: answered | For: large
 
 Completes: T240
 
@@ -45,3 +45,35 @@ Result line: what picked the single solid before; the mirrortest board volumes a
 
 Brief effort: files_read=4 questions=1 revisions=0 full=false
 Kind: bug
+
+Response — Codex, 2026-12-04 (branch `codex/h297-piece-follows-board`, implementation `7e0c650c`).
+
+Move's pick already knew the assembly, but Mirror and Flip took only the clicked body unless it was explicitly
+multi-selected. The worker put its new mirror into that body's component. Now the first mirror creates an outer
+mirror group containing the original face-pull component and a separate reflected component. The two solids in
+each component move and flip together from outside it. Entering a component gives each solid its own pick.
+The quick UI check covers both levels and the four confirmed solids. The FreeCAD scenario also covers undo,
+reapplying each action, moving the outer group, deleting the original with live copies left, and ungrouping its
+component in place inside the outer group. The outer mirror group follows A11b's existing Ungroup restriction.
+
+From FreeCAD: an App::DocumentObjectGroup nests the components, and a separate Part::Mirroring feature for each
+solid keeps both source links live. Reflected motion follows the hidden inputs of a flip so the other copies
+still move as they did in the fused model.
+
+The integrator answered the scope question: “Yes. Keep it to one field per board in bodies.json, e.g. assembly_kind: "component" | "mirror" | "assembly", worked out from the native marks already in the file (SSKind, SSPulledPiece / SSPulledFrom), never from the op journal, so a reopened or adopted FreeCAD file gets the same answer. Bump the protocol (docs/protocol.md, both constants, protocol_spec.py if it lists bodies fields) and name session.py / export.py and main.gd under Changed from the brief.”
+
+Changed from the brief: `worker/session.py` exports one native `assembly_kind` field and reads the copy's mirror plane through hidden flips; `worker/serve.py`, `viewport/main.gd` and `docs/protocol.md` bump the protocol to 39 and document it.
+Changed from the brief: `viewport/tests/suites/mirror.gd` enters the original and mirrored components before editing a solid so the recording still makes the same edits.
+Changed from the brief: `worker/scenario/context.py` snapshots the leaf boards of a nested assembly so the existing invariant can check every member.
+
+I compared the saved run to the old fused operations in FreeCAD before updating `mirrortest`. The bounding
+boxes match the old reference and subtracting the fused and split solids in both directions leaves zero
+volume for all three pairs. Each pair consists of a 3.78 L board and a 0.18 L cleat. Only `mirrortest`'s
+reference was refreshed.
+
+No new decision IDs or open questions.
+
+The clean full gate passed. The quick run had 583 viewport checks, the deep FreeCAD run had 1,675 scenario
+checks, and all six recordings matched, including `mirrortest` with six solids and ten accepted operations.
+
+Result: 7e0c650c; full gate passed, 583 viewport and 1,675 deep scenario checks, all six recorded suites matched; Mirror used the clicked body alone before, and now each 3.78 L board and 0.18 L cleat pair is one component inside the mirror group.
