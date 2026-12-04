@@ -44,7 +44,18 @@ func run() -> void:
 	await harness._drag_to(Vector3(125, 75, 30), 10)
 	await harness._key(KEY_ALT)
 	var joined_tip: String = m.tools["push"].tip()
+	m.test_delay_ms = 400
 	await harness._type("20\n")
+	await harness._frames(2)
+	var b1_mesh := m.bodies_root.find_child(harness.id("b1"), true, false) as MeshInstance3D
+	var b1_edges := b1_mesh.get_meta("edges") as MeshInstance3D if b1_mesh != null else null
+	var b1_shader: String = (b1_mesh.material_override as ShaderMaterial).shader.resource_path if b1_mesh != null and b1_mesh.material_override is ShaderMaterial else ""
+	harness._ok("during a joined pull's draft, the board keeps its opaque mesh and visible outline while the wave plays",
+		b1_mesh != null and b1_mesh.visible and b1_edges != null and b1_edges.visible
+		and b1_shader.ends_with("confirm_wave_opaque.gdshader")
+		and b1_edges.material_override is ShaderMaterial,
+		[b1_mesh != null, b1_mesh.visible if b1_mesh != null else false, b1_edges != null and b1_edges.visible, b1_shader])
+	m.test_delay_ms = 0
 	await harness._wait_wave()
 	harness._ok("⌥ during the pull joins it into the board", joined_tip.ends_with("Join into one solid · ⌥ component")
 		and harness._shown_ids() == [harness.id("b1")] and m.ops.back().type == "push_pull", [joined_tip, harness._shown_ids(), m.ops.back()])

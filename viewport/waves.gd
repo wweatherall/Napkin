@@ -7,6 +7,7 @@ extends RefCounted
 
 const Geo := preload("res://tool_geometry.gd")
 const WAVE := preload("res://confirm_wave.gdshader")
+const WAVE_OPAQUE := preload("res://confirm_wave_opaque.gdshader")
 const WAVE_LINES := preload("res://confirm_wave_lines.gdshader")
 
 const HOLD := 0.6          # fraction of the forward wave that runs before FreeCAD must have answered
@@ -45,7 +46,7 @@ func begin_wave(oid: String, origin_m: Vector3, tris: PackedVector3Array, is_new
 func attach_wave(oid: String, mi: MeshInstance3D, edges: MeshInstance3D, base: Color) -> void:
 	var w: Dictionary = op_waves[oid]
 	var draft: StandardMaterial3D = pres.m.mat_draft
-	var sm := ShaderMaterial.new(); sm.shader = WAVE
+	var sm := ShaderMaterial.new(); sm.shader = WAVE if w["new"] else WAVE_OPAQUE
 	sm.set_shader_parameter("base_color", Color(base.r, base.g, base.b))
 	sm.set_shader_parameter("draft_color", Color(draft.albedo_color.r, draft.albedo_color.g, draft.albedo_color.b))
 	sm.set_shader_parameter("draft_alpha", draft.albedo_color.a)

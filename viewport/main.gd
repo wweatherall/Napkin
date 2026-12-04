@@ -67,7 +67,7 @@ var ui = load("res://ui.gd").new(self)
 var level_trail: ScrollContainer
 var tool := "rect"
 var grid_snap := true
-var new_board := false       # a rectangle on a face joins that board when pushed out (I04b); B for a separate board
+var new_board := false       # a shape pulled off a face makes a component (A49); ⌥ joins, B makes a separate board
 # The measurements box (typed values, `typing`, lengths FreeCAD is working out) lives in measure_box.gd (T75);
 # these names forward to it, so tools and tests keep writing m.vcb, m.apply_vcb().
 var measure = load("res://measure_box.gd").new()
@@ -332,12 +332,15 @@ func _warm_up_previews() -> void:
 	add_child(lines)
 	for i in 3: await get_tree().process_frame
 	holder.queue_free()
-	# The two confirmation wave shaders stalled the first Push/Pull's draft (H266: 200 ms, 13 with both ready). Each takes
-	# ~100 ms to prepare, so they go one a frame after the window's first draw, which would otherwise grow by both.
+	# The confirmation wave shaders stalled the first Push/Pull's draft (H266: 200 ms, 13 with both ready). Each takes
+	# ~100 ms to prepare, so they go one a frame after the window's first draw, which would otherwise grow by them.
 	var face := ShaderMaterial.new(); face.shader = preload("res://confirm_wave.gdshader")
 	var speck := MeshInstance3D.new()
 	speck.mesh = pres.tri_mesh(PackedVector3Array([ahead, ahead + Vector3(0.001, 0, 0), ahead + Vector3(0, 0, 0.001)]), face)
 	add_child(speck)
+	await get_tree().process_frame
+	var face_opaque := ShaderMaterial.new(); face_opaque.shader = preload("res://confirm_wave_opaque.gdshader")
+	speck.material_override = face_opaque
 	await get_tree().process_frame
 	var edge := ShaderMaterial.new(); edge.shader = preload("res://confirm_wave_lines.gdshader")
 	lines.material_override = edge
