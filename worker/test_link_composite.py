@@ -1158,6 +1158,7 @@ try:
 
         m = saved_model(a, "reload_drops")
         sync(a, m, board_ops(390))
+        time.sleep(0.05)
         freecad_save(m, add=12)
         noticed = wait_outside(a, m)
         theirs = raw(m)
@@ -1193,7 +1194,7 @@ try:
     finally:
         own.stop()
 
-    tw = start_worker(own_dir, SERVE_IDLE_SAVE_S="0.25", SERVE_WATCH_S="60")
+    tw = start_worker(own_dir, SERVE_IDLE_SAVE_S="0.3", SERVE_WATCH_S="60")
     try:
         a = Window(tw.port)
         m = saved_model(a, "just_before")
