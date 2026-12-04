@@ -67,7 +67,7 @@ class AssemblyActions:
 
     def bind_row_to_assembly(self, arr, assembly):
         pose = self.assembly_pose(assembly)
-        if pose is not None and not hasattr(arr, "Origin") and not self.follows_motion(pose, arr):
+        if pose is not None and not hasattr(arr, "Origin") and arr not in pose.OutListRecursive:
             self.follow_assembly(arr, "Placement.Base", pose)
 
     def bind_assembly_member(self, obj, assembly):
@@ -123,7 +123,7 @@ class AssemblyActions:
         slot = self.row_slot(anchor)
         if parent is not None:
             self.follow_assembly(pose, "Placement.Base", parent)
-        elif slot is not None:
+        elif slot is not None and self.assembly_of(self.body(slot.SSSource)) is not assembly:
             path = "Base" if self.is_mirror(anchor) else "Placement.Base"
             for c in "xyz":
                 value = f"{anchor.Name}.{path}.{c}"

@@ -40,11 +40,15 @@ func click(screen: Vector2) -> void:
 	anchor = screen; pressed = true; dragging = false
 	before = ctx.selection.ids()
 	additive = Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_META)
-	var unit := ctx.selection.unit_of(_picked_id(screen))
+	var bid := _picked_id(screen)
+	var unit := ctx.selection.unit_of(bid)
 	if unit.is_empty():
 		if not additive: ctx.selection.set_ids([])
 		return
-	var ids: Array = unit["bodies"]
+	var ids: Array = unit["bodies"].duplicate()
+	if ids.has(bid):
+		ids.erase(bid)
+		ids.push_front(bid)
 	var sel: Array = ctx.selection.ids()
 	if additive:
 		var all_in := ids.all(func(b): return sel.has(b))

@@ -104,5 +104,21 @@ def run(ctx):
                   group.SSAnchor == other and snap(s)["boards"][other] == surviving_board
                   and inspect(model, other)["summary"]["location"] == dict(label="Offset", value=[0, 0, 0]))
             s.sync(loose)
+
+        nested = plank("row-source", [500, 30, 0]) + [
+            dict(id="nested-row", type="move", targets=["row-source"], copy=True, count=2,
+                 vector=[-200, 0, 0], new_ids=["row-copy2", "row-copy3"])]
+        s.sync(nested)
+        before = snap(s)["boards"]
+        grouping = dict(id="nested-assembly", type="make_assembly", targets=list(before),
+                        new_id="nested", box=True)
+        s.sync(nested + [grouping])
+        group = model.assemblies().get("nested")
+        holder = model.row_slot(model.body("row-copy2"))
+        check("A47 an assembly can anchor to a copy in a row it contains",
+              group is not None and group.SSAnchor == "row-copy3"
+              and list(model.assembly_pose(group).Placement.Base) == [100, 30, 0]
+              and model.follows_motion(holder, model.assembly_pose(group))
+              and snap(s)["boards"] == before, s.status()[-1])
     finally:
         s.close()
