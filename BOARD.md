@@ -73,12 +73,13 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H287 | small | **Done**: for review (gemini) | Worker feedback digest: 10 entries | [H287](docs/handoff/H287-feedback-digest.md) |  |
-| H288 | large | Waiting on the integrator (scope) (codex): H288 design: use one native, editable definition for the pulled board, with an App::Link to it beside each instance of the parent board. Keep the parent board's existing definition so later cuts and face edits still reach its linked siblings. Give each pair the usual A49 assembly (reuse an existing assembly when applicable), with the piece placed by composing that board's placement with the A48-relative placement from the draw site. In Nx and /N rows the pair's assembly position follows the row through its board anchor, so the piece keeps its offset as the member moves or spacing changes. Whole-pair move, mirror and delete use existing assembly operations. Extend make-unique on the parent to deep-copy its linked pieces in the same op, and detach the assembly position with the row member, keeping its linked geometry. Generate stable IDs from the pull and instance IDs during the same FreeCAD transaction; keep the current wire format. May I build this design? | A piece pulled off a linked board's face reaches every copy (A50) | [H288](docs/handoff/H288-linked-copies-gain-piece.md) |  |
+| H288 | large | In progress (codex since 06:55) | A piece pulled off a linked board's face reaches every copy (A50) | [H288](docs/handoff/H288-linked-copies-gain-piece.md) |  |
 | H289 | large | **Done**: for review (codex) | Undo past a FreeCAD file adopted with no Napkin journal keeps FreeCAD's geometry | [H289](docs/handoff/H289-zero-floor-undo.md) |  |
-| H290 | small | In progress (gemini since 07:02) | The Properties panel fits its width for a board in an assembly | [H290](docs/handoff/H290-panel-fits-width.md) |  |
-| H291 | medium | **Ready** | A joined pull's draft keeps the board's sides and outline until FreeCAD answers | [H291](docs/handoff/H291-joined-pull-draft.md) |  |
+| H290 | small | **Done**: for review (gemini) | The Properties panel fits its width for a board in an assembly | [H290](docs/handoff/H290-panel-fits-width.md) |  |
+| H291 | medium | In progress (gemini since 07:19) | A joined pull's draft keeps the board's sides and outline until FreeCAD answers | [H291](docs/handoff/H291-joined-pull-draft.md) |  |
 | H292 | large | **Ready** | An array's Number is editable in the Properties panel | [H292](docs/handoff/H292-editable-array-number.md) |  |
 | H293 | large | **Ready** | Ungroup: take a board out of an assembly | [H293](docs/handoff/H293-leave-assembly.md) |  |
+| H294 | medium | **Ready** | Load-aware tests: waits scale with the machine's load | [H294](docs/handoff/H294-load-aware-tests.md) |  |
 
 <!-- end of job table -->
 
