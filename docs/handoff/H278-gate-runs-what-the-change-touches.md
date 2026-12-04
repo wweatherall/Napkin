@@ -1,6 +1,6 @@
 ### H278 — The merge gate runs the tests covering what the change touches (P98)
 
-Author: Claude (integrator) | Date: 2026-12-03 | Status: queued (after H271) | For: small
+Author: Claude (integrator) | Date: 2026-12-03 | Status: open | For: small
 
 Completes: T225
 
