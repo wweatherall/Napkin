@@ -422,6 +422,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T227 | Log mismatches between what the viewport predicted and what FreeCAD answered, during or... | On the board (H280) |
 | T228 | Self-checking saves: after an idle save, when the person has paused and the CPU is free... | On the board (H281) |
 | T229 | Message checks: each side checks every message it sends and receives against the protoc... | On the board (H282) |
+| T230 | Tests for saving and reopening that the mutation run found unchecked: Session.save, Ses... | On the board (H283) |
 
 ## Tunables
 

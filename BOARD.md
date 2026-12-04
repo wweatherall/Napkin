@@ -83,6 +83,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H280 | large | Queued | Log where the viewport's prediction and FreeCAD's answer disagree, for review with worker feedback | [H280](docs/handoff/H280-log-prediction-mismatches.md) | H279 |
 | H281 | large | Queued | Self-checking saves: reopen and compare the saved file when the person has paused and the CPU is free | [H281](docs/handoff/H281-save-check-when-idle.md) | H279 |
 | H282 | large | Queued | Message checks: every message is checked against the protocol table as it is sent and received | [H282](docs/handoff/H282-message-checks.md) | H280 |
+| H283 | large | Queued | Checks for saving, reopening and taking in FreeCAD's save that the mutation run found unchecked | [H283](docs/handoff/H283-save-and-reopen-checks.md) | H276 |
 
 <!-- end of job table -->
 
