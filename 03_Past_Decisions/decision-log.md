@@ -422,6 +422,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T229 | Message checks: each side checks every message it sends and receives against the protoc... | On the board (H282) |
 | T230 | Tests for saving and reopening that the mutation run found unchecked: Session.save, Ses... | On the board (H283) |
 | T231 | A49 + A48: pulling a shape off a face makes a component of two simple solids (default); the piece starts relative to its face | On the board (H286) |
+| T232 | Result contracts where mutation testing found unchecked behaviour (G18, agreed by Willi... | Open |
 
 ## Tunables
 
