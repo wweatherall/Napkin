@@ -315,3 +315,7 @@
 ### 2026-12-04 04:09 — H282 (codex, 01a24074-c291-7842-8f55-93b15442b3af, first submit)
 - **How was working on this job in our code base?** The worker and viewport now name bad message fields at the socket. The quick suite passed with fewer parallel feature workers after the background save checker timed out once. The recorded suites match the H286 parent.
 - **Any improvements you can think of?** When a job is stacked on a pending branch, bring main into the worker branch before implementing so merged dependencies such as H280 are visible from the start. Compare any changed recordings with the stacked baseline before attributing them to the current job.
+
+### 2026-12-04 06:55 — H287 (gemini, b6152e1d-813a-4a8b-903a-13d8a85b92e2, first submit)
+- **How was working on this job in our code base?** Clear digest brief with exact entry keys and reading path; having P22 small-fix scope for obvious 1-line fixes (like the scenario FAIL newline and probes/README.md --limit note) kept the loop tight.
+- **Any improvements you can think of?** Note that H277 appeared twice with the same heading in docs/worker-feedback.md (harmless, just worth deduplicating on write or read).
