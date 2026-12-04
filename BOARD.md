@@ -73,7 +73,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H272 | small | **Ready** | Worker feedback digest: 10 entries | [H272](docs/handoff/H272-feedback-digest.md) |  |
-| H281 | large | **Done**: for review (claude) | Self-checking saves: reopen and compare the saved file when the person has paused and the CPU is free | [H281](docs/handoff/H281-save-check-when-idle.md) |  |
 | H282 | large | **Ready** | Message checks: every message is checked against the protocol table as it is sent and received | [H282](docs/handoff/H282-message-checks.md) |  |
 | H286 | large | In progress (claude since 03:24) | Pulling a shape off a face makes a component of two simple solids; the piece starts relative to its face (A49, A48) | [H286](docs/handoff/H286-face-pull-start.md) |  |
 

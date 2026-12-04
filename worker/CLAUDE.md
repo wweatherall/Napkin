@@ -26,6 +26,12 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
 - `length_input.py`: typed lengths through FreeCAD's expressions (T32, I35). `viewport/units.gd`
   `evaluate_length` ports it: after changing it, run `python3 tools/CHECK_TYPED_LENGTHS_AGAINST_FREECAD.py` and the units test.
 - `object_properties.py`: the Properties panel's native feature snapshot, compound bounds and `property_edit` (T46, I36).
+- `save_check.py`: self-checking saves (H281). serve.py writes down each shaped object's volume and box for a
+  model's newest save (taken at the pause, while the document is still exactly the saved one: 190 ms on 200
+  boards is too long for every autosave) and runs this file in its own freecadcmd at background priority
+  (`taskpolicy -b`) after `SERVE_SAVE_CHECK_IDLE_S` (20 s) with no message from any window and the 1-minute load
+  below `SERVE_SAVE_CHECK_LOAD` (0.5) of the cores. Any message stops it until the next pause; a newer save
+  replaces it. A difference goes to the window as `save_check`. Tolerances: `VOLUME_TOLERANCE`, `BOX_TOLERANCE_MM`.
 - `materials.py`: the wood library (T15, M03). `drawing.py`: shop drawings (plain python3, not the worker).
 - `hello` reports `PROTOCOL_VERSION` (serve.py; viewport/main.gd has the same constant): bump both when a message or
   shared-file field changes (docs/protocol.md). The worker's hash (`hello`) is the MD5 of each worker .py except

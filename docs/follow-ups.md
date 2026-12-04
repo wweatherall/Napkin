@@ -82,3 +82,4 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H285 (2026-12-04): an editable Number (T180's third value) needs an op that adds or removes a row's copies.
 - H285 (2026-12-04): the main shape's position on its board is not listed (A47 keeps it at 0,0; the board holds it); the design's "X, Y on base 0, 0" can be added read-only if wanted.
 - H285 (2026-12-04): a 2D drawing's own level (the design's third panel) still shows today's drawing summary; values for loose drawings need `property_edit` to accept a drawing as its body.
+- H281 (2026-12-04): a difference is only shown; nothing re-saves. If a real one ever appears, the next action's save rewrites the file and is checked again.

@@ -131,6 +131,9 @@ func _on_worker(resp: Dictionary) -> void:
 	if resp.get("cmd", "") == "save_failed":         # T79: the indicator says why (I54)
 		m.doc.on_save_failed(resp)
 		return
+	if resp.get("cmd", "") == "save_check":          # H281: the saved file reopened in the background
+		m.doc.on_save_check(resp)
+		return
 	if resp.get("cmd", "") == "flush":               # what it saved and couldn't (T79); closing waits on it
 		m.doc.on_flush_reply(resp)
 		return
