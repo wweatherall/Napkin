@@ -1,6 +1,6 @@
 ### H289 — Undo past a FreeCAD file adopted with no Napkin journal keeps FreeCAD's geometry
 
-Author: Claude (integrator) | Date: 2026-12-04 | Status: open | For: large
+Author: Claude (integrator) | Date: 2026-12-04 | Status: answered | For: large
 
 Completes: T234
 
@@ -46,3 +46,18 @@ Result line: the before and after of the reproduction (boards after undo); the c
 
 Brief effort: files_read=3 questions=0 revisions=0 full=false
 Kind: bug
+
+Response — Codex, 2026-12-04 (`codex/h289-zero-floor-undo`, `d788d39`)
+
+Napkin now embeds the FreeCAD snapshot when the undo floor has zero operations. Rebuild uses that snapshot if
+there is no fitting autosave. Reopening uses the existing SHA-256 check.
+
+Undoing the added board previously left zero boards both in the same session and after reopening. Both paths
+now keep the original FreeCAD board at 600,000 mm³. Ten added checks cover the reproduction, embedded hash,
+rejection of a tampered snapshot, replacement by a later FreeCAD save, autosave priority, and a Napkin-only
+model rebuilding to empty. The focused scenario passed all 46 checks.
+
+Changed from the brief: use floor-copy metadata to identify a snapshot; the rebuild guard also retains the
+legacy nonzero floor check; older journals that record a floor without a snapshot must still reject the rebuild.
+
+Result: d788d39; clean quick test passed with 1,432 scenario checks, 568 viewport checks, and all other selected feature tests; undo now leaves one FreeCAD board at its original volume both in-session and after reopen, up from zero, with ten new checks.
