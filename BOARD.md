@@ -72,8 +72,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H296 | small | **Done**: for review (gemini) | Worker feedback digest: 20 entries | [H296](docs/handoff/H296-feedback-digest.md) |  |
-| H297 | large | **Ready** | Mirror, flip and move take a board's pulled piece with it (A51) | [H297](docs/handoff/H297-piece-follows-board.md) |  |
+| H297 | large | In progress (codex since 09:43) | Mirror, flip and move take a board's pulled piece with it (A51) | [H297](docs/handoff/H297-piece-follows-board.md) |  |
 
 <!-- end of job table -->
 
