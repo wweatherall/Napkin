@@ -60,6 +60,22 @@ class AssemblyActions:
     def assembly_members(assembly):
         return [o for o in assembly.Group if getattr(o, "SSRole", "") == "body"]
 
+    def assembly_leaf_members(self, assembly):
+        for obj in assembly.Group:
+            role = getattr(obj, "SSRole", "")
+            if role == "body":
+                yield obj
+            elif role == "assembly":
+                yield from self.assembly_leaf_members(obj)
+
+    def is_pulled_component(self, assembly):
+        if getattr(assembly, "SSKind", "") == "mirror":
+            return False
+        members = self.assembly_members(assembly)
+        ids = {o.BodyId for o in members}
+        return len(ids) > 1 and (getattr(assembly, "SSPulledPiece", "") in ids
+                                 or any(getattr(o, "SSPulledFrom", "") in ids for o in members))
+
     @staticmethod
     def follows_motion(obj, holder):
         return holder is not None and any(
@@ -224,11 +240,14 @@ class AssemblyActions:
             if len(members) - len(leaving) <= 1:
                 leaving = members
             pose = self.assembly_pose(g)
+            parent = self.assembly_of(g)
             pieces |= {o.BodyId for o in leaving
                        if getattr(o, "SSPulledFrom", "") or o.BodyId == getattr(g, "SSPulledPiece", "")}
             for obj in leaving:
                 self.release_from_assembly(obj, pose)
                 g.removeObject(obj)
+                if parent is not None:
+                    parent.addObject(obj)
             if leaving == members:
                 for other in self.doc.Objects:      # nothing else may keep following the pose that goes
                     if other is not pose and self.follows_motion(other, pose):
@@ -409,7 +428,7 @@ class AssemblyActions:
     def move_assembly(self, g, vecv):
         """Move everything in an assembly by vecv. Each real board moves once (a flipped board's hidden original
         moves by the reflected vector); each mirror's plane shifts by what keeps its image moving with the rest."""
-        return self.move_members(self.assembly_members(g), vecv)
+        return self.move_members(list(self.assembly_leaf_members(g)), vecv)
 
     def shift_group_member(self, obj, path, amount, pose):
         if self.follows_motion(obj, pose):
@@ -424,7 +443,9 @@ class AssemblyActions:
         poses = {g.Name: self.assembly_pose(g) for g in groups.values()}
         names = {o.Name for o in members}
         whole = {name for name, pose in poses.items() if pose is not None and not pose.ExpressionEngine
-                 and all(o.Name in names for o in self.assembly_members(groups[name]))}
+                 and all(o.Name in names for o in self.assembly_members(groups[name]))
+                 and not (self.assembly_of(groups[name]) is not None
+                          and any(getattr(o, "Replaced", False) for o in self.assembly_members(groups[name])))}
         moving_poses = [poses[name] for name in whole]
         motion_holders = {arr.Name: arr for o in members for arr in self.arrays_of(o)}
         holders = [*moving_poses, *motion_holders.values()]
@@ -449,17 +470,29 @@ class AssemblyActions:
         refl = lambda v, n: v - n * (2 * v.dot(n))
         moves = {o.Name: vecv for o in members}
         hidden = []
-        for o in mirrors:
+        def follow_source(o):
             src = self.mirror_source(o)
-            if (allow_external or getattr(o, "Replaced", False)) and src.Name not in moves:
+            if src.Name not in moves:
                 moves[src.Name] = refl(moves[o.Name], unit(o.Normal))
                 hidden.append(src)
                 if self.is_mirror(src):
                     mirrors.append(src)
+                    follow_source(src)
                 elif self.row_slot(src) is not None:
                     self.detach_array_member(src)
+
+        # A flip owns the motion of its hidden input. Other copies can still read
+        # that input, so resolve the flip before computing their plane shifts.
+        for o in mirrors[:]:
+            if getattr(o, "Replaced", False):
+                follow_source(o)
+        if allow_external:
+            for o in mirrors[:]:
+                follow_source(o)
         for o in mirrors:
             src = self.mirror_source(o)
+            if src.Name not in moves and follows_moving_holder(src):
+                moves[src.Name] = vecv
             if src.Name not in moves:
                 raise OpError(f"'{o.BodyId}' mirrors a board outside its assembly: move them separately", about=[o.BodyId])
             n = unit(o.Normal)

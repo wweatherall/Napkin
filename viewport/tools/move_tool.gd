@@ -258,7 +258,7 @@ func _preview_mirror_move() -> void:
 	var r := _mirror_axis_and_plane()
 	var ax: int = r[0]; var c: float = r[1]
 	state["mir_ax"] = ax; state["mir_c"] = c
-	var ghost := Geo.mirror_triangles(state["tris"], ax, c)
+	var ghost := Geo.mirror_triangles(state["mirror_tris"], ax, c)
 	var lo: Vector3 = state["lo"]; var hi: Vector3 = state["hi"]
 	for q in ghost: lo = lo.min(q); hi = hi.max(q)
 	var u := (ax + 1) % 3; var v := (ax + 2) % 3
@@ -277,7 +277,7 @@ func _preview_mirror_move() -> void:
 func _preview_mirror_plane(pp: Vector3, n: Vector3) -> void:
 	"""The ghost and plane for a plane at any angle (a snapped face)."""
 	state["mir_p"] = pp; state["mir_n"] = n
-	var ghost := Geo.reflect_tris(state["tris"], pp, n)
+	var ghost := Geo.reflect_tris(state["mirror_tris"], pp, n)
 	var lo: Vector3 = state["lo"]; var hi: Vector3 = state["hi"]
 	for q in ghost: lo = lo.min(q); hi = hi.max(q)
 	var bs := Geo.plane_basis(n)
@@ -298,17 +298,16 @@ func commit_mirror_move(ax: int, c: float) -> void:
 
 
 func commit_mirror(pp: Vector3, n: Vector3) -> void:
-	"""Mirror the grabbed board across the plane through pp with normal n (any angle)."""
+	"""Mirror the grabbed unit across the plane through pp with normal n (any angle)."""
 	ctx.ui.clear_rejection()
-	var body: String = state["body"]
-	var targets: Array = state["unit"]["bodies"].duplicate() if state.get("unit", {}).get("kind", "") == "selection" else [body]
+	var targets: Array = state["mirror_targets"]
 	var op := {"type": "mirror", "targets": targets, "plane": {"point": Geo.arr3(pp), "normal": Geo.arr3(n)}}
 	var made: Array = []
 	if copy:
 		for b in targets:
 			made.append(ctx.document.next_id("b"))
 		op["new_ids"] = made
-		if ctx.selection.context() == "" and targets.all(func(b): return ctx.selection.assembly_of(b) == ""):
+		if state["starts_mirror_group"]:
 			op["group"] = ctx.document.next_id("a")
 	else:
 		op["replace"] = true
@@ -409,11 +408,19 @@ func _begin_move(p: Dictionary) -> void:
 	last_oid = ""
 	var tris := ctx.model.triangles(p["body"])
 	var unit := ctx.selection.unit_of(p["body"], true)
+	var starts_mirror_group: bool = unit.get("starts_mirror_group", false)
+	var mirror_targets: Array = unit.get("mirror_component", [p["body"]])
 	var selected := ctx.selection.ids()
 	if selected.has(p["body"]) and selected.size() > 1:
+		mirror_targets = selected
+		if not starts_mirror_group:
+			starts_mirror_group = selected.any(func(b): return ctx.selection.unit_of(b, true).get("starts_mirror_group", false))
 		unit = {"id": p["body"], "kind": "selection", "bodies": selected}
 	elif unit.kind == "component":
 		unit.kind = "selection"                # a loose linked component moves through the group path (I82)
+		mirror_targets = unit.bodies
+	starts_mirror_group = starts_mirror_group or (ctx.selection.context() == ""
+		and mirror_targets.all(func(b): return ctx.selection.assembly_of(b) == ""))
 	var segments := PackedVector3Array()
 	var drawing_ids: Array = unit.bodies.filter(func(id): return not ctx.model.drawing(id).is_empty())
 	var cut := ctx.model.cut_at(p["body"], p["point"]) if unit["kind"] == "board" and not selected.has(p["body"]) else {}
@@ -440,7 +447,9 @@ func _begin_move(p: Dictionary) -> void:
 				  "vec": Vector3.ZERO, "lock": -1, "lock_mode": "free", "inferred": -1, "kind": "",
 				  "count": 1, "divide": false, "lo": lo, "hi": hi,
 				  "face_ax": fax, "face_c": snappedf(p["point"][fax], 0.01), "face_sign": signf(n[fax]),
-				  "cut": cut_ref, "unit": unit, "drawing_ids": drawing_ids, "segments": segments}
+				  "cut": cut_ref, "unit": unit, "drawing_ids": drawing_ids, "segments": segments,
+				  "mirror_targets": mirror_targets, "mirror_tris": ctx.model.unit_triangles({"bodies": mirror_targets}),
+				  "starts_mirror_group": starts_mirror_group}
 
 
 func _finish() -> void:

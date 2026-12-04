@@ -38,6 +38,33 @@ class MirrorActions:
         add_props(c, SSRole="mirror-input")
         return c
 
+    def new_mirror_group(self, aid, targets):
+        group = self.doc.addObject("App::DocumentObjectGroup", "MirrorGroup")
+        group.Label = f"Mirrored {', '.join(targets)}"
+        add_props(group, SSRole="assembly", AssemblyId=aid, SSKind="mirror")
+        return group
+
+    def mirror_component(self, source, copies, outer, op_id):
+        """A51: keep the board and its piece in their own component on each side of the mirror."""
+        aid = self.linked_pull_id("assembly", op_id, source.AssemblyId)
+        if aid in self.assemblies():
+            raise OpError(f"assembly '{aid}' already exists", about=list(copies))
+        component = self.doc.addObject("App::DocumentObjectGroup", "Assembly")
+        component.Label = source.Label
+        add_props(component, SSRole="assembly", AssemblyId=aid)
+        if piece := copies.get(getattr(source, "SSPulledPiece", "")):
+            add_props(component, SSPulledPiece=piece.BodyId)
+        for bid, mirror in copies.items():
+            parent = getattr(self.body(bid), "SSPulledFrom", "")
+            if parent in copies:
+                add_props(mirror, SSPulledFrom=copies[parent].BodyId)
+            component.addObject(mirror)
+        if self.assembly_of(source) is None:
+            outer.addObject(source)
+        outer.addObject(component)
+        anchor = copies.get(getattr(source, "SSAnchor", ""))
+        self.place_assembly(component, anchor.BodyId if anchor is not None else "")
+
     def op_mirror(self, op):
         """Mirrored copy across a plane, kept live: it follows every later edit of its source (FreeCAD Part Mirror)."""
         p = vec(op["plane"]["point"])
@@ -47,14 +74,24 @@ class MirrorActions:
         changed = []
         assemblies = set()
         group = None
-        if not replace and op.get("group"):
-            outer = [self.assembly_of(self.body(t)) for t in op["targets"]]
-            if all(g is None for g in outer):         # (boards already in an assembly: the mirror joins that one)
-                group = self.doc.addObject("App::DocumentObjectGroup", "MirrorGroup")
-                group.Label = f"Mirrored {', '.join(op['targets'])}"
-                add_props(group, SSRole="assembly", AssemblyId=op["group"], SSKind="mirror")
-        for t in op["targets"]:
-            src = self.body(t)
+        components = {}
+        sources = {bid: self.body(bid) for bid in op["targets"]}
+        if not replace:
+            homes = dict.fromkeys(self.assembly_of(src) for src in sources.values())
+            aid = op.get("group")
+            if aid and list(homes) == [None]:
+                group = self.new_mirror_group(aid, op["targets"])
+            for home in homes:
+                if home is None or not self.is_pulled_component(home):
+                    continue
+                parent = self.assembly_of(home)
+                if not all(member.BodyId in sources for member in self.assembly_members(home)):
+                    continue
+                if getattr(parent, "SSKind", "") == "mirror" or (parent is None and aid):
+                    components[home] = {}
+            if aid and any(self.assembly_of(home) is None for home in components):
+                group = self.new_mirror_group(aid, op["targets"])
+        for t, src in sources.items():
             nid = t if replace else (new_ids.pop(0) if new_ids else f"{t}_m")
             if nid in self.bodies() and not replace:
                 raise OpError(f"body id '{nid}' already exists", about=[nid])
@@ -70,21 +107,27 @@ class MirrorActions:
             set_label(m, label)
             add_props(m, BodyId=nid, SSRole="body", Replaced=replace,
                       SSHidden=bool(getattr(src, "SSHidden", False)) if replace else False)
+            home = self.assembly_of(src)
+            if replace and getattr(src, "SSPulledFrom", ""):
+                add_props(m, SSPulledFrom=src.SSPulledFrom)
             self.doc.recompute()
             if m.Shape.isNull() or not m.Shape.Solids:
                 raise OpError(f"could not mirror '{t}'", about=[t])
-            if group is not None:
+            if home in components:
+                components[home][t] = m
+            elif group is not None and home is None:
                 for other in src.InList:
                     if other.TypeId == "App::DocumentObjectGroup":
                         other.removeObject(src)
                 group.addObject(src); group.addObject(m)
                 assemblies.add(group)
-            elif self.assembly_of(src) is not None:
-                assembly = self.assembly_of(src)
-                assembly.addObject(m)    # a mirror (or a flipped board) stays in its assembly
-                if self.assembly_pose(assembly) is not None:
-                    assemblies.add(assembly)
+            elif home is not None:
+                home.addObject(m)    # a mirror (or a flipped board) stays in its assembly
+                if self.assembly_pose(home) is not None:
+                    assemblies.add(home)
             changed.append(nid)
+        for home, copies in components.items():
+            self.mirror_component(home, copies, self.assembly_of(home) or group, op["id"])
         for assembly in assemblies:
             self.place_assembly(assembly)
         return changed

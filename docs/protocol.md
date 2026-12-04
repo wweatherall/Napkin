@@ -1,6 +1,6 @@
 # Window ↔ worker protocol
 
-The wire protocol's version is **38** (38: H293, the `ungroup` op; 37: H292, the `array_number` op and the panel's Number edit; 36: H288, `new_board`’s `share_piece`; 35: H282, the message spec in hello; 34: H286, `new_board`'s `group`; 33: H281, the `save_check` event; 32: H285, the panel's `summary.values`, `summary.shared` and the `Constraints.Radius` / `Placement.Spin` fields): the worker reports it in `hello` (`protocol`), defined once per side (`worker/serve.py` `PROTOCOL_VERSION`, `viewport/main.gd` `PROTOCOL_VERSION`). **Rule: bump it on both sides when a message or a shared-file field changes** (added, removed, renamed or its meaning changed), and update this document. There is no negotiation: a window shares a worker only when the version matches. Existing embedded format identifiers are `oplog/0.1` and `napkin-journal/0.1`; binary meshes use Godot's Variant array encoding. Version history, job tags and the old producer/consumer findings: [protocol-archive.md](protocol-archive.md).
+The wire protocol's version is **39** (39: H297, native assembly kinds and nested mirror planes; 38: H293, the `ungroup` op; 37: H292, the `array_number` op and the panel's Number edit; 36: H288, `new_board`’s `share_piece`; 35: H282, the message spec in hello; 34: H286, `new_board`'s `group`; 33: H281, the `save_check` event; 32: H285, the panel's `summary.values`, `summary.shared` and the `Constraints.Radius` / `Placement.Spin` fields): the worker reports it in `hello` (`protocol`), defined once per side (`worker/serve.py` `PROTOCOL_VERSION`, `viewport/main.gd` `PROTOCOL_VERSION`). **Rule: bump it on both sides when a message or a shared-file field changes** (added, removed, renamed or its meaning changed), and update this document. There is no negotiation: a window shares a worker only when the version matches. Existing embedded format identifiers are `oplog/0.1` and `napkin-journal/0.1`; binary meshes use Godot's Variant array encoding. Version history, job tags and the old producer/consumer findings: [protocol-archive.md](protocol-archive.md).
 
 ## Transport, identity and lifetime
 
@@ -75,7 +75,7 @@ Request: `cmd: "hello"`, `seq?`. Success: `ok: true`, `cmd: "hello"`, `seq` (ech
 
 ```json
 {"cmd":"hello"}
-{"ok":true,"cmd":"hello","seq":null,"app":"napkin","protocol": 38,"worker":"0123456789abcdef0123456789abcdef","pid":1234,"facts":{"display_formats":[{"id":"mm","label":"Metric — mm","unit":"mm","default":"0.1","precisions":["1","0.1","0.01"]}],"length_units_mm":{"mm":1.0,"in":25.4},"length_unit_symbols":{"\"":"in"},"length_functions":["sqrt"],"length_constants":["pi"],"polygon_sides":{"min":3,"max":64},"geometry_tolerance_mm":0.001},"messages":{"requests":{"hello":{"cmd":"text","seq":"?number|null"}}}}
+{"ok":true,"cmd":"hello","seq":null,"app":"napkin","protocol": 39,"worker":"0123456789abcdef0123456789abcdef","pid":1234,"facts":{"display_formats":[{"id":"mm","label":"Metric — mm","unit":"mm","default":"0.1","precisions":["1","0.1","0.01"]}],"length_units_mm":{"mm":1.0,"in":25.4},"length_unit_symbols":{"\"":"in"},"length_functions":["sqrt"],"length_constants":["pi"],"polygon_sides":{"min":3,"max":64},"geometry_tolerance_mm":0.001},"messages":{"requests":{"hello":{"cmd":"text","seq":"?number|null"}}}}
 ```
 
 Producer/consumer: [worker/serve.py](../worker/serve.py):`serve.handle`, `worker_identity`; [viewport/worker_process.gd](../viewport/worker_process.gd):`probe_worker` (`hello`, `worker_of`); [viewport/main.gd](../viewport/main.gd):`_on_worker`; [viewport/units.gd](../viewport/units.gd):`set_facts`. Probing uses a separate short-lived connection.
@@ -366,14 +366,15 @@ Since protocol 27 (H257) this list travels in the sync and reload replies, and `
 | `row` | string row source BodyId or empty |
 | `empty_slots` | Vec3[] of translations in mm from this source board to its vacant array slots, empty for other boards |
 | `hidden` | boolean |
-| `mirror_plane` | `[]` or `[point: Vec3, normal: Vec3]` world mm/dimensionless |
+| `assembly_kind` | `""` for a loose board, `"component"` for a face-pull assembly, `"mirror"` for a mirror group, or `"assembly"` |
+| `mirror_plane` | `[]` or `[point: Vec3, normal: Vec3]` world mm/dimensionless. In a nested component, look through in-place flips to the copy's plane. |
 
 StockFrame, from [worker/plane_fit.py](../worker/plane_fit.py):`snapshot`: `label: string`, `origin: Vec3` world mm, `axes: [Vec3,Vec3,Vec3]` unit world directions, `sizes: [number,number,number]` local length/width/extrusion mm; `plane: string`, `extrusion: string` native names; `fitted: boolean`, `fit_state?: "live" | "paused" | "detached"` (present when `fitted` is true, I76, I77), `reverse: boolean`, `linked_axis: integer` (-1 when absent, otherwise 0..2), `result: string` display summary, and (protocol 13, when `fitted` is true and `fitted_end()` resolves) `fitted_end: {face: integer (0..5 on rectangular stock; on a non-rectangular board, its index in `planar_faces`), normal: Vec3, point: Vec3}` giving the fitted end's real world outward normal and point. Only supported direct rectangular stock produces this snapshot; unsupported/link/mirror shapes can yield null.
 
 Example entry (board from the minimal ops above):
 
 ```json
-[{"id":"b1","material":"","component":null,"grain":[1,0,0],"across":[0,1,0],"world_bbox":[0,0,0,400,300,18],"size":[18,300,400],"volume_mm3":2160000,"cuts":[],"stock_frame":{"label":"Board 1","origin":[0,0,0],"axes":[[1,0,0],[0,1,0],[0,0,1]],"sizes":[400,300,18],"plane":"Plane","extrusion":"Extrusion","fitted":false,"reverse":false,"linked_axis":-1,"result":""},"mesh":"b1-0123456789abcdef.bin","color":[0.82,0.8,0.76],"family":"","array":"","assembly":"","row":"","hidden":false,"mirror_plane":[]}]
+[{"id":"b1","material":"","component":null,"grain":[1,0,0],"across":[0,1,0],"world_bbox":[0,0,0,400,300,18],"size":[18,300,400],"volume_mm3":2160000,"cuts":[],"stock_frame":{"label":"Board 1","origin":[0,0,0],"axes":[[1,0,0],[0,1,0],[0,0,1]],"sizes":[400,300,18],"plane":"Plane","extrusion":"Extrusion","fitted":false,"reverse":false,"linked_axis":-1,"result":""},"mesh":"b1-0123456789abcdef.bin","color":[0.82,0.8,0.76],"family":"","array":"","assembly":"","assembly_kind":"","row":"","hidden":false,"mirror_plane":[]}]
 ```
 
 Labels/native object names and content-derived mesh keys are illustrative. `cuts` is not a full boolean feature history. Source: [worker/export.py](../worker/export.py):`cuts_of`, `component_of`, `material_of`, `material_color`.
