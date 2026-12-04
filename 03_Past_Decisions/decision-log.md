@@ -49,7 +49,7 @@ One subject per decision; the Decisions column is generated.
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09 |
 | Materials | Wood cards, grain and painting. | A05, I33, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, I68, P06 |
-| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P18, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P81, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P94, P95, P96, P97 |
+| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P81, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98 |
 
 ## Principles
 
@@ -69,7 +69,6 @@ Each states one idea; its file is `03_Past_Decisions/rulings/<ID>.md` (`python3 
 | G12 | Work splits by files, and one integrator merges, numbers and keeps the records. | Active |
 | G13 | Show what an edit will change before it does. | Active |
 | G14 | The FreeCAD file reads like a person made it: human-readable, editable there, and built... | Active |
-| G15 | Nothing rests on memory: every decision is logged, every behaviour of the app has a nam... | Active |
 | G16 | One meaning per colour: blue is selected, teal is linked, graphite is a 2D drawing, vio... | Active |
 | G17 | Log important decisions for future guidance: a ruling says what was decided and why, so... | Active |
 | G18 | Correct code comes from design first, tests second: contracts checked as the code runs,... | Active |
@@ -288,7 +287,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | P15 | The agent startup report is `python3 tools/startup.py [IDs]`: checkout and worktrees, r... | Active |
 | P16 | One Claude session is the integrator: it keeps the Work list and the board, hands out j... | Active |
 | P17 | Workers don't edit the Work list: a worker's result goes in its handoff response, and t... | Active |
-| P18 | The merge gate is tools/gate.sh: the quick test, then the full test, one verdict. | Active |
 | P19 | One integrator at a time, by lock: tools/integrator.py keeps the lock in git's common f... | Active |
 | P20 | The integrator merges with tools/integrate.py <branch> --as <name>: merge, settle hando... | Active |
 | P21 | Every place the viewport predicts what FreeCAD will compute (lengths today; circles, sp... | Active |
@@ -342,10 +340,10 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | P91 | Where the records live: the decision log is 03_Past_Decisions/ (one file per ruling, Wo... | Active |
 | P92 | A Work list item closes when its last job is written: that job's brief says Completes: ... | Active |
 | P93 | Worker feedback goes to a hopper job, not a to-do: at 10 unread entries the hopper queu... | Active |
-| P94 | During the day a merge runs only what is most useful, and its GUI tests are one short b... | Active |
 | P95 | A job's For: line is binding: a size (large, medium, small) and, optionally, a brand (c... | Active |
 | P96 | Probes persist: a job that measures or trials something commits its scripts (and builde... | Active |
 | P97 | The hopper starts an integrator only when no integrator is open: no claude process run ... | Active |
+| P98 | A merge runs the tests covering the files it changes, plus the dense quick set; a chang... | Active |
 
 ## Open questions
 

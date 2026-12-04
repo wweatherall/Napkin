@@ -27,6 +27,7 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | A46 | A board's Placement is where it is: the board (or its copy) holds its position in the m... | Superseded |
 | G07 | One meaning per colour: violet cuts, red rejects, amber is new; nothing else uses them ... | Superseded |
 | G11 | Nothing rests on memory: every decision is logged, every behaviour has a named test, an... | Superseded |
+| G15 | Nothing rests on memory: every decision is logged, every behaviour of the app has a nam... | Superseded |
 | I03 | Snapping: corners within 14 px, otherwise a 10 mm grid (G toggles). | Superseded |
 | I04 | A rectangle on the ground makes a new board. | Superseded |
 | I07 | Cut previews are violet. | Superseded |
@@ -48,6 +49,7 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | P11 | Agents work in parallel by files, not topics: each job lists the files it expects to to... | Superseded |
 | P12 | One Claude session is the integrator: it keeps the Work list, hands out jobs to other C... | Superseded |
 | P13 | One Claude session is the integrator: it keeps the Work list, hands out jobs to other C... | Superseded |
+| P18 | The merge gate is tools/gate.sh: the quick test, then the full test, one verdict. | Superseded |
 | P27 | A worker session does at most 3 jobs in a row: after job.py done it takes the next Read... | Superseded |
 | P28 | ARCHITECTURE.md and docs/protocol.md are the integrator's: a worker doesn't edit them; ... | Superseded |
 | P29 | Target agent system separates worker, integrator, architect, dispatcher/time manager, i... | Superseded |
@@ -69,6 +71,7 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | P77 | While Gemini has 10% or less left of its 5-hour or weekly quota, the hopper gives it no... | Superseded |
 | P82 | Worker feedback is batched: SUBMIT_JOB.py still records it in docs/worker-feedback.md, ... | Superseded |
 | P83 | The hopper gives Codex and Gemini no new job unless more than 15% of both their 5-hour ... | Superseded |
+| P94 | During the day a merge runs only what is most useful, and its GUI tests are one short b... | Superseded |
 | W03a | Hard cell-shaped pigment and per-cell flip timing. | Superseded |
 | W04a | Wave starts only after FreeCAD confirms. | Superseded |
 | W05a | Edits: pigment ripple only; while waiting, an extra amber ring pulses. | Superseded |
