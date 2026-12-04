@@ -20,7 +20,7 @@
 [quota_floor_5h]
 # Left of the 5-hour window: enough to finish a job without stalling partway.
 gemini = 0.15
-codex = 0.15
+codex = 0.31        # William, 2026-12-04: Codex 5-hour floor to 31%
 claude = 0.25        # higher, because the integrator is usually a Claude session
 
 [quota_floor_weekly]
