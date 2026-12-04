@@ -38,6 +38,7 @@ var native_scroll: ScrollContainer
 var format_length: Callable = func(mm: float) -> String: return "%.2f mm" % mm
 var evaluate_length: Callable = func(text: String) -> Dictionary: return Units.evaluate_length(text)
 var values_box: VBoxContainer
+var values_scroll: ScrollContainer
 var shared_note: Label
 const Units := preload("res://units.gd")
 const CALCULATED := Color(0.55, 0.55, 0.6)
@@ -117,10 +118,15 @@ func _ready() -> void:
 	history_scroll.add_child(piece_history)
 	summary = VBoxContainer.new()
 	column.add_child(summary)
+	values_scroll = ScrollContainer.new()          # a copy's panel is taller than a small window (H285)
+	values_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	values_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	values_scroll.visible = false
+	column.add_child(values_scroll)
 	values_box = VBoxContainer.new()
 	values_box.add_theme_constant_override("separation", 6)
-	values_box.visible = false
-	column.add_child(values_box)
+	values_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	values_scroll.add_child(values_box)
 	visibility_changed.connect(func():
 		if not visible:
 			cancel_pick()
@@ -168,7 +174,7 @@ func message(text: String) -> void:
 	cancel_pick()
 	piece_header.hide()
 	summary.hide()
-	values_box.hide()
+	values_scroll.hide()
 	native_toggle.hide()
 	native_section.hide()
 	status.visible = true
@@ -523,7 +529,8 @@ func _build_values() -> void:
 		if grid and section.get("main", false): continue
 		if section.key == "position" and _inline_position(): continue
 		_add_section(section, one_board)
-	values_box.visible = values_box.get_child_count() > 0
+	values_scroll.visible = values_box.get_child_count() > 0
+	values_scroll.scroll_vertical = 0
 
 
 func _fill(text: String, lengths: Array) -> String:
