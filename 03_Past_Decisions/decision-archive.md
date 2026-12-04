@@ -299,7 +299,9 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T226 | Shared facts live only in memory: the worker holds them as Python and sends them in hel... | Done |
 | T227 | Log mismatches between what the viewport predicted and what FreeCAD answered, during or... | Done |
 | T228 | Self-checking saves: after an idle save, when the person has paused and the CPU is free... | Done |
+| T229 | Message checks: each side checks every message it sends and receives against the protoc... | Done |
 | T230 | Tests for saving and reopening that the mutation run found unchecked: Session.save, Ses... | Done |
+| T231 | A48: a face pull's start is relative to the face it came from (corner nearest the compo... | Done |
 
 ## Details
 
