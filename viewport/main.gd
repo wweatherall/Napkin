@@ -675,6 +675,13 @@ func _edit_property(change: Dictionary) -> void:
 	elif kind in ["move", "detach"]:              # a copy's typed position or Take out of the row (H285)
 		if change.targets.any(func(b): return not selection.has(b)): return
 		change.erase("type")
+	elif kind == "array_number":                  # a row's Number (H292): each copy it adds gets a board ID, as ×N's do
+		if not selection.has(change.body): return
+		var made: Array = []
+		for i in int(change.adding): made.append(doc.next_id("b"))
+		change.erase("type")
+		change.erase("adding")
+		change["new_ids"] = made
 	elif sel.inspection_unit().is_empty() or change.body != selection[0]: return
 	doc.add_op(kind, change, false)
 	properties_panel.message("Applying property…")
@@ -798,7 +805,7 @@ var _first_open := true
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 # The worker reports its own (worker/serve.py PROTOCOL_VERSION) in hello; a worker speaking another isn't shared.
-const PROTOCOL_VERSION := 36
+const PROTOCOL_VERSION := 37
 
 
 func _send_open() -> void:

@@ -634,12 +634,20 @@ func _add_value(entry: Dictionary, parent: VBoxContainer) -> void:
 
 
 func submit_value(entry: Dictionary, text: String) -> void:
-	"""Every value goes back as one op: a property_edit (H285 step 5), or a copy's typed position as a move out of
-	its row (the design's 'Take out of the row')."""
+	"""Every value goes back as one op: a property_edit (H285 step 5), a copy's typed position as a move out of
+	its row (the design's 'Take out of the row'), or a row's Number as an array_number (H292)."""
 	if data.is_empty(): return
 	var change: Dictionary = entry.edit
 	var typed := text.strip_edges()
 	var length: Dictionary = evaluate_length.call(typed) if str(entry.get("unit", "mm")) == "mm" else {}
+	if str(change.get("type", "")) == "array_number":   # a row's Number: copies added or deleted at its end (H292)
+		if not typed.is_valid_int() or int(typed) < 1:
+			status.text = "Enter a whole number of boards, 1 or more"
+			status.visible = true
+			return
+		edit_requested.emit({"type": "array_number", "body": change.body, "row": change.row, "number": int(typed),
+			"adding": maxi(int(typed) - int(change.number), 0)})
+		return
 	if str(change.get("type", "")) == "move":
 		if not length.get("ok", false):
 			status.text = "Enter a length"

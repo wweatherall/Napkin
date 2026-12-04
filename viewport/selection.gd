@@ -73,6 +73,13 @@ func set_boards(data: Array) -> void:
 			_context_parent = ""
 			context = next
 			context_changed.emit()
+	# A whole row selected stays whole when its Number changes (H292): the copies it gains join the selection.
+	var whole_rows := {}
+	for r in previous.values():
+		if r != "" and not whole_rows.has(r):
+			whole_rows[r] = previous.keys().all(func(b): return previous[b] != r or selection.has(b))
+	for b in body_row:
+		if whole_rows.get(body_row[b], false) and not selection.has(b): selection.append(b)
 	selection = selection.filter(func(b): return body_family.has(b) or drawing_owner.call(b) != null)
 
 

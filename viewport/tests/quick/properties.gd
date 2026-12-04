@@ -544,4 +544,20 @@ func _panel_values() -> void:
 	await harness._wait_properties()
 	harness._ok("H285 Select the row selects the whole row again",
 		m.selection.size() == 4 and _input_of(panel, "number") != null, m.selection)
+	# H292 (T237): Number typed in the panel adds copies at the end of the row in one op, and undo takes them back.
+	var ops_before: int = m.ops.size()
+	panel.submit_value(_value(panel, "array/number"), "6")
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	var made: Array = m.ops.back().get("new_ids", [])
+	harness._ok("H292 typing Number 6 adds two copies at the end of the row in one op",
+		m.ops.size() == ops_before + 1 and m.ops.back().type == "array_number" and made.size() == 2
+		and harness._bodies().size() == 6
+		and is_equal_approx(harness._bbox(made[1])[0] - harness._bbox(harness.id("b1"))[0], 500.0)
+		and _input_of(panel, "number") != null and _input_of(panel, "number").text == "6",
+		[m.ops.back(), harness._bodies().keys()])
+	m.undo()
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	harness._ok("H292 undo takes the added copies back", harness._bodies().size() == 4, harness._bodies().keys())
 	panel.hide()

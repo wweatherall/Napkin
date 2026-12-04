@@ -332,8 +332,8 @@ def _face_word(n):
 class PanelValues:
     """Sections of values for the Properties panel. A field's `edit` names the native property a typed value is
     written to through `property_edit` (with `template` around the typed text when the value is worked out from
-    another one), or `{"type": "move"}` for a copy's position, which takes it out of its row (I32). A calculated
-    field says what it comes from (`source`, its `{N}` standing for `source_mm[N]` in display units)."""
+    another one), `{"type": "move"}` for a copy's position, which takes it out of its row (I32), or
+    `{"type": "array_number"}` for a row's Number (H292). A calculated field says what it comes from (`source`, its `{N}` standing for `source_mm[N]` in display units)."""
 
     def __init__(self, model):
         self.model = model
@@ -457,11 +457,17 @@ class PanelValues:
                              for i, c in enumerate('xyz')])]
 
     def array(self, arr, first):
-        """An array's Number (the boards in it, I87), Offset and Span (each worked out from the other, T180) and
-        its position (A47: the row holds it)."""
+        """An array's Number (the boards in it, I87; typed, it adds or deletes copies at the end of the row through
+        `array_number`, H292), Offset and Span (each worked out from the other, T180) and its position (A47: the row
+        holds it)."""
         count, step, distributed = int(arr.Count), arr.Step, bool(getattr(arr, 'Distributed', False))
         span = arr.Span if distributed else step * count
-        fields = [self.field('number', 'Number', count + 1, unit='')]
+        model = self.model
+        fixed = (any(path == 'Count' for path, _ in arr.ExpressionEngine) or model.is_mirror(first)
+                 or getattr(model.assembly_of(first), 'SSParentArray', '') == arr.Name)
+        number = None if fixed else dict(type='array_number', body=first.BodyId, row=getattr(arr, 'SSOp', ''),
+                                          number=count + 1)
+        fields = [self.field('number', 'Number', count + 1, unit='', edit=number)]
         axes = [i for i in range(3) if abs(step[i]) > TOL or abs(span[i]) > TOL] or [0]
         for i in axes:
             c = 'xyz'[i]
