@@ -564,6 +564,34 @@
     "tool": "viewport/tools/rect_tool.gd",
     "type": "rect"
   },
+  "rename": {
+    "creates": [
+      "id"
+    ],
+    "fields": {
+      "kind": {
+        "choices": [
+          "board",
+          "drawing",
+          "component",
+          "assembly",
+          "row"
+        ],
+        "kind": "string"
+      },
+      "label": {
+        "kind": "string"
+      },
+      "object_id": {
+        "kind": "nonempty string"
+      }
+    },
+    "refers_to": [
+      "object_id"
+    ],
+    "tool": "viewport/property_panel.gd",
+    "type": "rename"
+  },
   "resize_stock": {
     "creates": [
       "id"

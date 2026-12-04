@@ -5,6 +5,7 @@ hands `SSSourceBodyId` driving duty to a surviving sibling. Copying a plain boar
 component; array holders are `App::Placement` objects with expression-driven member placements."""
 import FreeCAD as App
 from common import OpError, TOL, V, add_props, board_label, unit, vec
+from naming import set_label
 
 CONTRACTS = [
     {
@@ -68,6 +69,7 @@ class MoveActions:
         if self.is_mirror(obj) or obj.TypeId != "App::Part":
             raise OpError(f"'{bid}' can't be made a component", about=[bid])
         dfn = obj
+        instance_label = dfn.Label
         mirrors = [o for o in dfn.InList if self.is_mirror(o) and o.Source == dfn]
         asm = self.assembly_of(obj)
         slot = self.row_slot(obj)
@@ -84,7 +86,7 @@ class MoveActions:
         dfn.Placement = App.Placement()              # A47: the hidden definition sits at zero
         for mirror in mirrors:
             mirror.Source = self.mirror_input(link, mirror.BodyId)
-        link.Label = board_label(bid)
+        set_label(link, instance_label)
         add_props(link, BodyId=bid, SSRole="body", SSArray=slot.Name if slot else "",
                   SSArrayIndex=index, SSArrayNudge=nudge, SSHidden=bool(getattr(obj, "SSHidden", False)))
         if asm is not None:
@@ -518,7 +520,7 @@ class MoveActions:
             for g in copy.InList:
                 if g.TypeId == "App::DocumentObjectGroup":
                     g.removeObject(copy)
-            copy.Label = board_label(t)
+            set_label(copy, link.Label)
             copy.SSRole = "body"
             copy.BodyId = t
             copy.ComponentName = ""

@@ -11,7 +11,7 @@ extends Node
 ## Hide (T28, I37) is an ordinary undoable op ("hide", saved as each board's SSHidden), so the hidden set follows
 ## from the ops at once: hide and its undo show at once.
 ##
-## Entered context covers assembly, array row, or linked component (`component:<bid>` with `_context_parent`).
+## The worker reports the ancestry and display name of every board and drawing.
 ## Predicts deleted IDs from desired `delete` ops so presenter suppresses confirmed nodes and draft collisions at once.
 ## Entry points: set_boards, unit_of, in_context, is_context_sibling, edit_blocked, enter_context_of, leave_context,
 ## set_selection, refresh_hidden, is_hidden, delete_selected, hide_selected, unhide, make_assembly, linked_op.
@@ -29,7 +29,10 @@ var has_board: Callable = func(_b): return true   # is this board in the model (
 var selection: Array = []
 var selection_from_box := false
 var context := ""                   # "" outside; "assembly:<id>", "row:<original>", or "component:<bid>" inside
-var _context_parent := ""           # parent context when entering a component from inside an assembly
+const MODEL_LEVEL := {"kind": "model", "id": "", "label": "Model"}
+var _level_paths := {}              # picked board or drawing -> levels from Model to that object
+var _paths_by_context := {}         # kind:id -> levels ending at that context
+var _context_parent := ""           # fallback for a board list without paths
 var body_assembly := {}             # board id -> assembly id, "" if none
 var body_row := {}                  # board id -> the original its array row was copied from, "" if none
 var body_family := {}               # board id -> its family (shared definition), "" if it isn't linked
@@ -57,7 +60,7 @@ func set_boards(data: Array) -> void:
 
 	if context.begins_with("row:"):
 		var source := context.substr(4)
-		if not body_row.values().has(source):
+		if previous.values().has(source) and not body_row.values().has(source):
 			var next := ""
 			for b in body_row:
 				if previous.get(b, "") == source and body_row[b] != "": next = "row:" + body_row[b]; break
@@ -65,12 +68,61 @@ func set_boards(data: Array) -> void:
 			context_changed.emit()
 	elif context.begins_with("component:"):
 		var entered := context.substr(10)
-		if not body_family.has(entered):
+		if not _paths_by_context.has(context) and not body_family.has(entered):
 			var next := _context_parent if (_context_parent != "" and body_assembly.values().has(_context_parent.substr(9))) else ""
 			_context_parent = ""
 			context = next
 			context_changed.emit()
 	selection = selection.filter(func(b): return body_family.has(b) or drawing_owner.call(b) != null)
+
+
+func _level_key(level: Dictionary) -> String:
+	return "" if level.kind == "model" else "%s:%s" % [level.kind, level.id]
+
+
+func update_level_paths(paths: Dictionary) -> void:
+	var previous := context_path()
+	var changed_inside := context != "" and _level_paths != paths
+	_level_paths = paths
+	_paths_by_context.clear()
+	for path: Array in paths.values():
+		for i in range(1, path.size()):
+			var key := _level_key(path[i])
+			if not _paths_by_context.has(key): _paths_by_context[key] = path.slice(0, i + 1)
+	var next := context
+	if not next.is_empty() and not _paths_by_context.has(next):
+		next = ""
+		for i in range(previous.size() - 2, 0, -1):
+			var ancestor := _level_key(previous[i])
+			if not _paths_by_context.has(ancestor): continue
+			next = ancestor
+			break
+	if context != next:
+		context = next
+		set_selection([])
+	if changed_inside or previous != context_path(): context_changed.emit()
+
+
+func reset_levels() -> void:
+	_level_paths.clear()
+	_paths_by_context.clear()
+	context = ""
+	_context_parent = ""
+	context_changed.emit()
+
+
+func context_path() -> Array:
+	return _paths_by_context.get(context, [MODEL_LEVEL])
+
+
+func go_to_level(index: int) -> void:
+	var path := context_path()
+	if index < 0 or index >= path.size(): return
+	var next := _level_key(path[index])
+	if next == context: return
+	context = next
+	set_selection([])
+	context_changed.emit()
 
 
 # ---------------- queries ----------------
@@ -143,6 +195,9 @@ func _assembly_row(bid: String) -> Dictionary:
 
 func in_context(bid: String) -> bool:
 	if context == "" or bid == "": return true
+	if _paths_by_context.has(context):
+		var path: Array = _level_paths.get(bid, [])
+		if not path.is_empty(): return path.any(func(level): return _level_key(level) == context)
 	var on = drawing_owner.call(bid)
 	if on != null: return on != "" and in_context(on)
 	if context.begins_with("assembly:"): return body_assembly.get(bid, "") == context.substr(9)
@@ -240,7 +295,20 @@ func set_selection(ids: Array, from_box := false) -> void:
 
 
 func enter_context_of(bid: String) -> void:
-	if bid == "" or context.begins_with("component:") or not in_context(bid): return
+	if bid == "" or not in_context(bid): return
+	var path: Array = _level_paths.get(bid, [])
+	if not path.is_empty():
+		var index := context_path().size()
+		if index >= path.size(): return
+		# A direct double-click on a linked copy isolates it (I69). Its row still appears in the trail.
+		if index == 1 and path.size() == 3 and path[1].kind == "row" and path[2].kind == "component" \
+				and path[1].id != bid and body_family.get(bid, "") != "":
+			index = 2
+		context = _level_key(path[index])
+		set_selection([])
+		context_changed.emit()
+		return
+	if context.begins_with("component:"): return
 	if context.begins_with("assembly:"):
 		if body_family.get(bid, "") == "" or body_assembly.get(bid, "") != context.substr(9): return
 		_context_parent = context
@@ -261,6 +329,9 @@ func enter_context_of(bid: String) -> void:
 
 
 func leave_context() -> void:
+	if _paths_by_context.has(context):
+		go_to_level(context_path().size() - 2)
+		return
 	var parent := ""
 	if context.begins_with("component:"):
 		parent = _context_parent

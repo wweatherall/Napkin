@@ -1,0 +1,390 @@
+"""Names, construction history, and edit levels from the live FreeCAD model and its journal."""
+from collections import defaultdict
+
+import FreeCAD as App
+
+from common import OpError, board_label
+
+CONTRACT = {
+    "type": "rename",
+    "fields": {
+        "kind": {"kind": "string", "choices": ["board", "drawing", "component", "assembly", "row"]},
+        "object_id": {"kind": "nonempty string"},
+        "label": {"kind": "string"},
+    },
+    "refers_to": ["object_id"],
+    "creates": ["id"],
+    "tool": "viewport/property_panel.gd",
+}
+
+POLYGONS = {
+    3: ("Triangle", "triangular"), 4: ("Quadrilateral", "quadrilateral"),
+    5: ("Pentagon", "pentagonal"), 6: ("Hexagon", "hexagonal"),
+    7: ("Heptagon", "heptagonal"), 8: ("Octagon", "octagonal"),
+    9: ("Nonagon", "nonagonal"), 10: ("Decagon", "decagonal"),
+    11: ("Hendecagon", "hendecagonal"), 12: ("Dodecagon", "dodecagonal"),
+}
+PROFILES = {"rect": ("Rectangle", "rectangular"), "circle": ("Circle", "circular"),
+            "line": ("Line", "linear"), "arc": ("Arc", "curved")}
+STEPS = {"resize_stock": "Pull", "fit": "Fit", "unfit": "Unfit", "mirror": "Mirror",
+         "make_assembly": "Group", "make_component": "Make Component", "make_unique": "Make Unique",
+         "detach": "Detach", "set_material": "Paint", "turn_grain": "Turn Grain"}
+# These groups organize the native feature tree but are not edit levels.
+COLLECTIONS = {"Boards", "ComponentDefinitions", "Rectangles", "Lines", "MirrorSources", "DeletedObjects"}
+
+
+def _profile(op, obj=None):
+    kind = op.get("type")
+    if not kind and obj is not None:
+        if obj.TypeId == "Part::Plane":
+            kind = "rect"
+        elif getattr(obj, "SSRole", "") == "polygon-profile":
+            kind = "polygon"
+        elif getattr(obj, "Geometry", []):
+            kind = {"Part::GeomLineSegment": "line", "Part::GeomArcOfCircle": "arc",
+                    "Part::GeomCircle": "circle"}.get(obj.Geometry[0].TypeId)
+    if kind == "polygon":
+        sides = int(op["sides"]) if "sides" in op else len(obj.Geometry) - 1
+        return POLYGONS.get(sides, (f"{sides}-sided polygon", f"{sides}-sided"))
+    return PROFILES.get(kind, ("Drawing", ""))
+
+
+def set_label(obj, label):
+    """Keep the entered text even when another object already uses the same label."""
+    preferences = App.ParamGet("User parameter:BaseApp/Preferences/Document")
+    if preferences.GetBool("DuplicateLabels", False):
+        obj.Label = label
+        return
+    had_preference = "DuplicateLabels" in preferences.GetBools()
+    preferences.SetBool("DuplicateLabels", True)
+    try:
+        obj.Label = label
+    finally:
+        if had_preference:
+            preferences.SetBool("DuplicateLabels", False)
+        else:
+            preferences.RemBool("DuplicateLabels")
+
+
+def _row_label(row):
+    return f"{row.SSOp} array"
+
+
+class NamingActions:
+    def op_rename(self, op):
+        kind, target = op["kind"], op["object_id"]
+        if kind in ("board", "component"):
+            obj = self.body(target)
+            if kind == "component":
+                obj = self.definition(obj)
+        elif kind == "assembly":
+            obj = self.assemblies().get(target)
+        elif kind == "row":
+            obj = next((r for r in self.doc.Objects if getattr(r, "SSRole", "") == "array"
+                        and getattr(r, "SSSource", "") == target), None)
+        else:
+            obj = self.drawing(target)
+        if obj is None:
+            raise OpError(f"'{target}' no longer exists", about=[target])
+        label = op["label"].strip()
+        if obj.Label == label:
+            # FreeCAD omits a transaction for a same-value Label assignment. Keep
+            # one native undo per accepted op without rewriting label expressions.
+            secondary = obj.Label2
+            obj.Label2 = secondary + " "
+            obj.Label2 = secondary
+        else:
+            set_label(obj, label)
+        if kind == "component" and getattr(obj, "SSRole", "") == "definition":
+            obj.ComponentName = label
+        return [bid for bid, body in self.bodies().items()
+                if body == obj or (kind == "component" and self.definition(body) == obj)]
+
+
+class ModelNames:
+    """One index per snapshot. Native parent links determine containment, journal entries explain construction."""
+    def __init__(self, model, applied=()):
+        self.model = model
+        self.bodies = model.bodies()
+        self.assemblies = model.assemblies()
+        self.drawings = {}
+        self.rows = defaultdict(list)
+        for obj in model.doc.Objects:
+            if line := getattr(obj, "SSLineId", ""):
+                self.drawings[line] = obj
+            elif profile := getattr(obj, "RectId", ""):
+                self.drawings.setdefault(profile, obj)
+            if getattr(obj, "SSRole", "") == "array" and (source := getattr(obj, "SSSource", "")):
+                self.rows[source].append(obj)
+        self.entries = [entry for entry in applied if entry["status"] == "ok"]
+        self.ops = {entry["op"]["id"]: entry["op"] for entry in self.entries}
+        self.order = {oid: pos for pos, oid in enumerate(self.ops)}
+        self.renamed = {(op["kind"], op["object_id"]): op["label"].strip()
+                        for op in self.ops.values() if op["type"] == "rename"}
+        self._geometry = {}
+        self._path_cache = {}
+
+    def _history_sources(self):
+        effects, copies, assembly_origins = defaultdict(list), {}, {}
+        for entry in self.entries:
+            op = entry["op"]
+            oid, kind = op["id"], op["type"]
+            if kind == "make_assembly":
+                assembly_origins[op["new_id"]] = (op["new_id"], oid)
+            if kind == "move" and op.get("copy"):
+                count = int(op.get("count", 1))
+                destinations = iter(op.get("new_ids", []))
+                for source in op.get("targets", []):
+                    for index in range(1, count + 1):
+                        copies[next(destinations, f"{source}_{index + 1}")] = (source, oid)
+                for source, groups in op.get("groups", {}).items():
+                    for dest in groups if isinstance(groups, list) else [groups]:
+                        assembly_origins[dest] = (source, oid)
+            elif kind == "mirror" and not op.get("replace"):
+                destinations = iter(op.get("new_ids", []))
+                for source in op["targets"]:
+                    copies[next(destinations, f"{source}_m")] = (source, oid)
+            for bid in entry.get("changed") or ():
+                effects[bid].append(oid)
+        return effects, copies, assembly_origins
+
+    def _profile_ids(self, op):
+        target = op.get("target", {})
+        if rid := target.get("rect"):
+            return [rid]
+        return target.get("region", {}).get("lines", [])
+
+    def _board_geometry(self, obj):
+        definition = self.model.definition(obj)
+        if definition.Name in self._geometry:
+            return self._geometry[definition.Name]
+        extrusions = {o.SSOp: o for o in getattr(definition, "Group", [])
+                      if o.TypeId == "Part::Extrusion" and getattr(o, "SSOp", "")}
+        steps, features = {}, []
+        base_name = "Board"
+        for oid, ext in sorted(extrusions.items(), key=lambda pair: self.order.get(pair[0], -1)):
+            op = self.ops.get(oid, {})
+            profile_ids = self._profile_ids(op)
+            if profile_ids:
+                for rid in profile_ids:
+                    steps[rid] = _profile(self.ops.get(rid, {}), self.drawings.get(rid))[0]
+            profile = self.ops.get(profile_ids[0], {}) if len(profile_ids) == 1 else {}
+            shape, adjective = _profile(profile, getattr(ext, "Base", None))
+            if not op or op["type"] == "new_board":
+                if base_name == "Board" and adjective:
+                    base_name = {"Rectangle": "Rectangular board", "Circle": "Cylinder"}.get(shape,
+                                                                                             adjective.capitalize() + " prism")
+                if op:
+                    steps[oid] = "Pull"
+            else:
+                cutting = op["distance"] < 0
+                steps[oid] = "Cut" if cutting else "Pull"
+                noun = ("hole" if op.get("through") else "recess") if cutting else "addition"
+                phrase = " ".join(filter(None, (adjective, noun)))
+                article = "an" if phrase[0].lower() in "aeiou" else "a"
+                features.append(f"{article} {phrase}")
+        description = base_name
+        if features:
+            description += " with " + " and ".join(features)
+        self._geometry[definition.Name] = (description, steps)
+        return description, steps
+
+    def _given(self, obj, address, *defaults):
+        label = obj.Label
+        if label and (label not in defaults or self.renamed.get(address) == label):
+            return label
+        return ""
+
+    def board_name(self, obj):
+        bid = obj.BodyId
+        if label := self._given(obj, ("board", bid), board_label(bid), bid):
+            return label
+        definition = self.model.definition(obj)
+        source = getattr(definition, "BodyId", "")
+        if definition != obj and (label := self._given(definition, ("component", bid), source, board_label(source))):
+            return label
+        return self._board_geometry(obj)[0]
+
+    def drawing_name(self, identity, obj):
+        return self._given(obj, ("drawing", identity), identity) or _profile(self.ops.get(identity, {}), obj)[0]
+
+    def assembly_name(self, obj):
+        aid = getattr(obj, "AssemblyId", "")
+        return self._given(obj, ("assembly", aid), aid) or "Assembly"
+
+    def _row_member(self, row):
+        source = self.bodies.get(getattr(row, "SSSource", ""))
+        assembly = self.model.assembly_of(source) if source is not None else None
+        if assembly is not None and getattr(assembly, "SSParentArray", "") == row.Name:
+            return assembly
+        return source
+
+    def row_name(self, row):
+        if not hasattr(row, "SSOp"):
+            return row.Label
+        if label := self._given(row, ("row", row.SSSource), _row_label(row)):
+            return label
+        member = self._row_member(row)
+        name = "Board" if member is None else (
+            self.assembly_name(member) if getattr(member, "SSRole", "") == "assembly" else self.board_name(member))
+        return f"Array of {row.Count + 1} {name}"
+
+    def row_for(self, source):
+        rows = self.rows.get(source)
+        return self._master_row(rows[0]) if rows else None
+
+    def _master_row(self, row):
+        source = self.bodies.get(row.SSSource)
+        assembly = self.model.assembly_of(source) if source is not None else None
+        master = getattr(assembly, "SSParentArray", "")
+        master = self.model.doc.getObject(master) if master else None
+        return master if master is not None and master.SSOp == row.SSOp else row
+
+    def _native_parent(self, obj):
+        parents = [parent for parent in obj.InList
+                   if parent.Name not in COLLECTIONS and obj in getattr(parent, "Group", ())]
+        # A Part can also list members of its subgroups. Prefer the innermost group.
+        return next((p for p in parents if not any(other in p.Group for other in parents)), None)
+
+    def _slot_row(self, obj):
+        slot = getattr(obj, "SSArray", "")
+        row = self.model.doc.getObject(slot) if slot else None
+        return self._master_row(row) if row is not None else None
+
+    def _row_of(self, obj):
+        return self.row_for(getattr(obj, "BodyId", "")) or self._slot_row(obj)
+
+    def _parent(self, obj):
+        native = self._native_parent(obj)
+        role = getattr(obj, "SSRole", "")
+        if role == "array" and hasattr(obj, "SSSource"):
+            member = self._row_member(obj)
+            if member is not None:
+                if (previous_row := self._slot_row(member)) is not None and previous_row != obj:
+                    return previous_row
+                return self._native_parent(member)
+        if role == "assembly":
+            if master := getattr(obj, "SSParentArray", ""):
+                return self.model.doc.getObject(master)
+            anchor = self.bodies.get(getattr(obj, "SSAnchor", ""))
+            row = self._row_of(anchor) if anchor is not None else None
+            if row is not None and getattr(self._row_member(row), "SSRole", "") == "assembly":
+                return row
+        if role == "body":
+            row = self._row_of(obj)
+            if native is not None and getattr(native, "SSRole", "") == "assembly":
+                if (master := getattr(native, "SSParentArray", "")) and (row is None or row.Name == master):
+                    return native
+                anchor = self.bodies.get(getattr(native, "SSAnchor", ""))
+                anchor_row = self._row_of(anchor) if anchor is not None else None
+                if (anchor_row is not None and row == anchor_row
+                        and getattr(self._row_member(anchor_row), "SSRole", "") == "assembly"):
+                    return native
+            if row is not None:
+                return row
+        if getattr(obj, "SSLineId", "") or getattr(obj, "RectId", ""):
+            owner = self.bodies.get(getattr(obj, "OnBody", ""))
+            if owner is not None:
+                return owner
+            if getattr(native, "SSRole", "") == "definition":
+                return self.bodies.get(getattr(native, "BodyId", ""))
+        return native
+
+    def _level(self, obj):
+        role = getattr(obj, "SSRole", "")
+        if role == "body":
+            return dict(kind="component", id=obj.BodyId, label=self.board_name(obj))
+        if role == "assembly":
+            return dict(kind="assembly", id=obj.AssemblyId, label=self.assembly_name(obj))
+        if role == "array":
+            return dict(kind="row", id=getattr(obj, "SSSource", obj.Name), label=self.row_name(obj))
+        if rid := getattr(obj, "SSLineId", "") or getattr(obj, "RectId", ""):
+            return dict(kind="drawing", id=rid, label=self.drawing_name(rid, obj))
+        kind = "component" if obj.TypeId in ("App::Part", "App::Link") else "group"
+        return dict(kind=kind, id=obj.Name, label=obj.Label)
+
+    def path(self, obj):
+        chain = []
+        seen = set()
+        path = [dict(kind="model", id="", label="Model")]
+        while obj is not None and obj.Name not in seen:
+            if obj.Name in self._path_cache:
+                path = self._path_cache[obj.Name]
+                break
+            seen.add(obj.Name)
+            chain.append(obj)
+            obj = self._parent(obj)
+        for member in reversed(chain):
+            path = [*path, self._level(member)]
+            self._path_cache[member.Name] = path
+        return path
+
+    def paths(self):
+        return {identity: self.path(obj) for identity, obj in (self.bodies | self.drawings).items()}
+
+    def _history(self, bids, *, row=None, assembly=None):
+        effects, copies, assembly_origins = self._history_sources()
+        steps = {}
+        for bid in bids:
+            if bid not in self.bodies:
+                continue
+            steps.update(self._board_geometry(self.bodies[bid])[1])
+            lineage = set()
+            before = len(self.order)
+            while bid not in lineage:
+                lineage.add(bid)
+                for oid in effects[bid]:
+                    if self.order[oid] >= before: continue
+                    op = self.ops[oid]
+                    if op["type"] in STEPS:
+                        steps[oid] = STEPS[op["type"]]
+                    elif op["type"] == "move" and not op.get("copy"):
+                        steps[oid] = "Move"
+                if bid not in copies:
+                    break
+                bid, oid = copies[bid]
+                before = self.order[oid]
+                op = self.ops[oid]
+                steps[oid] = "Mirror" if op["type"] == "mirror" else (
+                    "Array" if int(op.get("count", 1)) > 1 or op.get("divide") else "Copy")
+        while assembly in assembly_origins:
+            source, oid = assembly_origins[assembly]
+            steps[oid] = "Group" if source == assembly else "Array"
+            if source == assembly:
+                break
+            assembly = source
+        if row is not None and getattr(row, "SSOp", "") in self.ops:
+            steps[row.SSOp] = "Array"
+        return [steps[oid] for oid in sorted(steps, key=lambda oid: self.order.get(oid, -1))]
+
+    def board_details(self, body):
+        obj = self.bodies[body]
+        return dict(label=self.board_name(obj), history=self._history([body]), path=self.path(obj),
+                    rename=dict(kind="board", object_id=body))
+
+    def drawing_details(self, body, obj):
+        label = self.drawing_name(body, obj)
+        history = [_profile(self.ops[body], obj)[0]] if body in self.ops else []
+        return dict(label=label, history=history, path=self.path(obj), rename=dict(kind="drawing", object_id=body))
+
+    def group_details(self, body, group):
+        source, kind = group["source"], group["kind"]
+        if kind == "row":
+            row = self.row_for(source)
+            if row is None:
+                raise OpError(f"'{source}' no longer belongs to an array", about=[source])
+            member = self._row_member(row)
+            members = ([m.BodyId for m in self.model.assembly_members(member)]
+                       if getattr(member, "SSRole", "") == "assembly" else [row.SSSource])
+            return dict(label=self.row_name(row), history=self._history(members, row=row), path=self.path(row),
+                        rename=dict(kind=kind, object_id=row.SSSource))
+        if kind == "assembly":
+            obj = self.assemblies[source]
+            return dict(label=self.assembly_name(obj), history=self._history(group["members"], assembly=source),
+                        path=self.path(obj), rename=dict(kind=kind, object_id=source))
+        obj = self.bodies[body]
+        definition = self.model.definition(obj)
+        origin = getattr(definition, "BodyId", "")
+        label = self._given(definition, ("component", body), origin, board_label(origin)) or self.board_name(obj)
+        return dict(label=label, history=self._history([body]), path=self.path(obj),
+                    rename=dict(kind=kind, object_id=body))

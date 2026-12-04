@@ -73,6 +73,7 @@ func _reset_model_state() -> void:
 	m.properties_seq = -1
 	m.properties_request += 1
 	m.sel.set_selection([])
+	m.sel.reset_levels()
 	m.doc.reset()                     # a reply still on its way belongs to the old model: it's ignored
 	m.measure.reset_for_model()
 	m.pres.reset()

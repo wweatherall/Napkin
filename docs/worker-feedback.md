@@ -282,3 +282,7 @@
 ### 2026-12-03 23:33 — H283 (codex, 01a23f71-a7c9-7810-bb3f-ee97d074397a, first submit)
 - **How was working on this job in our code base?** The scenario runner and freecad_save made it possible to exercise real saves while isolating each model. The mutation run showed where GLB invalidation and the previous-board comparison needed stronger fixtures.
 - **Any improvements you can think of?** Let mutate.py select survivors and uncovered rows from an archived matrix by module and function. The target selector currently takes test files and selects earlier catches, so a gap-filling job needs a separate target assembly step.
+
+### 2026-12-03 23:53 — H284 (codex, 01a23f8b-2ccf-70d2-836f-2b431a559357, first submit)
+- **How was working on this job in our code base?** The brief supplied the exact nesting and hexagon examples, so the scenario could use both directly. FreeCAD omits a native undo slot when the Label has the same value.
+- **Any improvements you can think of?** For new ops, name viewport/document.gd and worker/serve.py in Touches so the ID registry and protocol bump are visible up front. Keep the existing exact example and nested fixture in the brief.

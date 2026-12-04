@@ -1,18 +1,18 @@
 """The op registry: Model's op types are its op_<type> methods, its mixins every top-level *Actions class
-(model.action_mixins). Pins today's nineteen types; a helper like move_cut is not an op."""
+(model.action_mixins). Pins the registered types; a helper like move_cut is not an op."""
 from model import Model, action_mixins
 from scenario.context import ok
 
 requires = ()
 
 TYPES = {"arc", "line", "circle", "polygon", "rect", "new_board", "push_pull", "resize_stock", "mirror", "make_component", "move", "set_material", "detach", "make_unique",
-         "make_assembly", "turn_grain", "property_edit", "fit", "unfit", "hide", "delete"}
+         "make_assembly", "turn_grain", "property_edit", "fit", "unfit", "hide", "delete", "rename"}
 MIXINS = {"ArcActions", "LineActions", "CircleActions", "PolygonActions", "AssemblyActions", "DeleteActions", "MirrorActions", "MoveActions", "PaintActions", "PushActions",
-          "VisibilityActions"}
+          "VisibilityActions", "NamingActions"}
 
 
 def run(ctx):
-    ctx.check("op registry: the op types are the twenty-one op_ methods", set(Model.HANDLERS) == TYPES,
+    ctx.check("op registry: the op types are the twenty-two op_ methods", set(Model.HANDLERS) == TYPES,
               sorted(set(Model.HANDLERS) ^ TYPES))
     ctx.check("op registry: every *Actions mixin joins Model", {c.__name__ for c in action_mixins()} == MIXINS
               and all(c in Model.__mro__ for c in action_mixins()), [c.__name__ for c in Model.__mro__])

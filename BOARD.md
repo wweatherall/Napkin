@@ -78,7 +78,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H280 | large | Queued | Log where the viewport's prediction and FreeCAD's answer disagree, for review with worker feedback | [H280](docs/handoff/H280-log-prediction-mismatches.md) | H279 |
 | H281 | large | Queued | Self-checking saves: reopen and compare the saved file when the person has paused and the CPU is free | [H281](docs/handoff/H281-save-check-when-idle.md) | H279 |
 | H282 | large | Queued | Message checks: every message is checked against the protocol table as it is sent and received | [H282](docs/handoff/H282-message-checks.md) | H280 |
-| H284 | large | **Done**: for review (codex) | Where you are, what it's called, how it was made: the level trail, described names, and the history line | [H284](docs/handoff/H284-trail-names-history.md) |  |
 | H285 | large | **Ready** | The panel's values: array, shape, pull and position, with calculated values greyed | [H285](docs/handoff/H285-panel-values.md) |  |
 | H286 | large | **Ready** | Pulling a shape off a face makes a component of two simple solids; the piece starts relative to its face (A49, A48) | [H286](docs/handoff/H286-face-pull-start.md) |  |
 
