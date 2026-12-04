@@ -149,7 +149,7 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   Declare `requires = ("NN_earlier.py",)` when consuming earlier ops; missing or out-of-order prerequisites fail
   before the fixture opens. The full scenario run discovers new files automatically. In FreeCAD, pass script
   flags after `--`: `--lane K/N` to run one lane, `--dense` to select the level-1 models and their requirements,
-  `--deep` to also save, reopen and rebuild after each step, and `--update-cost` on a full single level-1 run to
+  `--models LIST` to run comma-separated scenario model filenames, `--deep` to also save, reopen and rebuild after each step, and `--update-cost` on a full single level-1 run to
   refresh `tests/scenario_cost.json`. The merge gate enables deep checks for the full feature suite.
   Every `Session.sync` a model makes (in `step()` or directly, in any session) is a step, checked by
   `Scenario.model` in `scenario/context.py`: valid solids, positive finite volume, materials, unit grain, op status,
