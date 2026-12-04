@@ -207,6 +207,7 @@ func make_ui() -> void:
 	m.properties_panel.hide()
 	m.properties_panel.refresh_requested.connect(m._request_properties)
 	m.properties_panel.edit_requested.connect(m._edit_property)
+	m.properties_panel.select_requested.connect(m._select_from_panel)
 	var fit_outline := MeshInstance3D.new()          # the plane-fit preview (I40)
 	m.add_child(fit_outline)
 	m.properties_panel.preview_changed.connect(func(lines: PackedVector3Array):

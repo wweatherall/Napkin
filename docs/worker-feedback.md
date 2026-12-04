@@ -300,3 +300,6 @@
 ### 2026-12-04 03:01 — H280 (codex, 01a24036-b6c2-77e0-8a76-1eeaa12e7ac9, first submit)
 - **How was working on this job in our code base?** The separation between accepted sync replies and presentation made the board comparison easy to place. The standalone tool checks caught a mistaken assumption about which callers provide the live window.
 - **Any improvements you can think of?** Point briefs at the callback that currently owns the handover and say whether FreeCAD already returns the value being compared. The existing file and method names in this brief pointed one layer above where the drafts are replaced.
+### 2026-12-04 03:11 — H285 (claude, claude-teak-1204-024218, first submit)
+- **How was working on this job in our code base?** The brief was clear and both designs were easy to read side by side; the A47 note saved me from drawing the row panel under A46. The one gap: step 5 (everything through property_edit) and an editable Number can't both hold, and rotation lives per copy, so I made Number read-only and rotation the shape's own turn.
+- **Any improvements you can think of?** A brief whose design shows a long panel could name the window size the quick test runs at: the overflow only showed in the screenshot. And CHECK_THE_SCRIPTS_PARSE.sh printed nothing on a type-inference error that the quick test's parse caught; worth checking why.

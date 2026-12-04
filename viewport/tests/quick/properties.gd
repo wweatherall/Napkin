@@ -261,6 +261,7 @@ func run() -> void:
 
 	await _compound_properties()
 	await _polygon_properties()
+	await _panel_values()
 
 	# T62: Properties "Pick face…" can tie a board to a circular board's planar face and updates when target moves.
 	var cyl_scene := harness._plank(1, Vector3.ZERO, Vector3(40, 40, 20))
@@ -431,4 +432,116 @@ func _polygon_properties() -> void:
 	harness._ok("H230 selecting a long feature name keeps the panel width",
 		panel.native_section.is_visible_in_tree() and is_equal_approx(closed_width, panel.size.x),
 		[closed_width, panel.size.x])
+	panel.hide()
+
+
+func _value(panel, key: String) -> Dictionary:
+	for section in panel.data.get("summary", {}).get("values", []):
+		for entry in section.fields:
+			if "%s/%s" % [section.key, entry.key] == key: return entry
+	return {}
+
+
+func _input_of(panel, key: String) -> LineEdit:
+	var row = panel.values_box.find_child("value_" + key.replace(".", "_"), true, false)
+	return row.get_node("input") if row != null else null
+
+
+func _width(bid: String) -> float:
+	var box: Array = harness._bbox(harness.id(bid))
+	return box[3] - box[0] if box.size() == 6 else -1.0
+
+
+func _panel_values() -> void:
+	# H285 (T181): the whole array's values, a copy's and its prism's, each written back as one undoable op.
+	var scene := [
+		{"id": "r1", "type": "polygon", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "radius": 40, "sides": 6},
+		{"id": "pp1", "type": "new_board", "target": {"rect": "r1"}, "distance": 20, "body": "b1"},
+		{"id": "r2", "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [-5, -5, 20]}}, "size": [10, 10]},
+		{"id": "pp2", "type": "push_pull", "target": {"rect": "r2"}, "distance": -20, "through": true},
+		{"id": "mv1", "type": "move", "targets": ["b1"], "vector": [100, 0, 0], "copy": true, "count": 3,
+			"new_ids": ["b2", "b3", "b4"]},
+	]
+	await harness._fresh("panel_values", scene)
+	await harness._view(Vector3(150, 0, 20), 0, -80, 1.2)
+	m.set_tool("select")
+	var panel = m.properties_panel
+	panel.native_toggle.button_pressed = false
+	panel.show()
+	await harness._click_at(Vector3(100, 25, 20))
+	await harness._wait_properties()
+	var span := _input_of(panel, "span.x")
+	var feature = panel.values_box.find_child("section_feature1", true, false)
+	harness._ok("H285 the whole array shows Number, Offset and a greyed Span from the offset",
+		_input_of(panel, "number") != null and _input_of(panel, "number").text == "4"
+		and _input_of(panel, "offset.x").text == panel._format_mm(100.0)
+		and span != null and span.text == panel._format_mm(300.0) and span.get_node_or_null("dashed") != null
+		and "3 ×" in str(panel.values_box.find_child("source_span_x", true, false).text),
+		panel.data.get("summary", {}).get("values", []))
+	harness._ok("H285 the array lists the member's hexagon and pull, its hole folded behind its label",
+		_input_of(panel, "shape.radius").text == panel._format_mm(40.0)
+		and _input_of(panel, "pull.length").text == panel._format_mm(20.0)
+		and feature != null and not feature.get_node("fold").button_pressed and "Rectangle and cut" in feature.get_node("fold").text
+		and panel.shared_note.text == "Changes here change all 4", panel.shared_note.text)
+	await harness._shot("panel_values_array")
+	panel.submit_value(_value(panel, "shape/shape.radius"), "50")
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	harness._ok("H285 the member's radius, typed with the whole array selected, changes all four in one op",
+		m.ops.back().type == "property_edit" and ["b1", "b2", "b3", "b4"].all(func(b): return is_equal_approx(_width(b), 100.0)),
+		[_width("b1"), _width("b4"), m.ops.back()])
+	m.undo()
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	harness._ok("H285 undo puts the radius back on all four", ["b1", "b4"].all(func(b): return is_equal_approx(_width(b), 80.0)))
+	panel.submit_value(_value(panel, "array/span.x"), "600")
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	harness._ok("H285 typing the calculated span works out the offset",
+		_input_of(panel, "offset.x").text == panel._format_mm(200.0)
+		and is_equal_approx(harness._bbox(harness.id("b4"))[0] - harness._bbox(harness.id("b1"))[0], 600.0),
+		[_input_of(panel, "offset.x").text, harness._bbox(harness.id("b4"))])
+	m.undo()
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	var first: Node = panel.values_box.find_child("section_position", true, false)
+	var select_first: Button = null
+	for child in first.get_child(-1).get_children():
+		if child is Button: select_first = child
+	harness._ok("H285 the row's panel offers Select Board 1", select_first != null and select_first.text.begins_with("Select "))
+	if select_first != null: select_first.pressed.emit()
+	await harness._wait_properties()
+	feature = panel.values_box.find_child("section_feature1", true, false)
+	harness._ok("H285 Select Board 1 enters the row and shows the prism's values in full",
+		m.selection == [harness.id("b1")] and m.sel.context != "" and not panel.data.get("objects", []).is_empty()
+		and feature != null and feature.get_node("fold").button_pressed
+		and _input_of(panel, "feature1.x") != null and _input_of(panel, "feature1.depth").get_node_or_null("dashed") != null,
+		[m.selection, m.sel.context])
+	await harness._shot("panel_values_prism")
+	m.sel.set_selection([harness.id("b2")])
+	await harness._wait_properties()
+	var y := _input_of(panel, "position.y")
+	harness._ok("H285 a copy's position is greyed: it comes from the row",
+		y != null and y.editable and y.get_node_or_null("dashed") != null
+		and str(panel.values_box.find_child("source_position_y", true, false).text) == "from the row")
+	await harness._shot("panel_values_copy")
+	panel.submit_value(_value(panel, "position/position.y"), "250")
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	harness._ok("H285 typing a copy's position takes it out of the row in one move",
+		m.ops.back().type == "move" and m.ops.back().get("detach", false)
+		and is_equal_approx(harness._bbox(harness.id("b2"))[1], harness._bbox(harness.id("b1"))[1] + 250.0)
+		and not _input_of(panel, "position.y").has_node("dashed"), [m.ops.back(), harness._bbox(harness.id("b2"))])
+	m.undo()
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	var buttons := []
+	for child in panel.values_box.find_child("section_position", true, false).get_child(-1).get_children():
+		if child is Button: buttons.append(child)
+	harness._ok("H285 a copy offers Take out of the row and Select the row",
+		buttons.map(func(b): return b.text) == ["Take out of the row", "Select the row"], buttons.map(func(b): return b.text))
+	if buttons.size() == 2: buttons[1].pressed.emit()
+	await harness._wait_properties()
+	harness._ok("H285 Select the row selects the whole row again",
+		m.selection.size() == 4 and _input_of(panel, "number") != null, m.selection)
 	panel.hide()
