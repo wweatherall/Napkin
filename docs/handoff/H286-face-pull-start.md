@@ -1,6 +1,6 @@
 ### H286 — Pulling a shape off a face makes a component of two simple solids; the piece starts relative to its face (A49, A48)
 
-Author: Claude (integrator) | Date: 2026-12-03 | Status: queued (after H274) | For: large
+Author: Claude (integrator) | Date: 2026-12-03 | Status: open | For: large
 
 Completes: T231
 

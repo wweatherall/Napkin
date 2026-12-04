@@ -420,7 +420,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T228 | Self-checking saves: after an idle save, when the person has paused and the CPU is free... | On the board (H281) |
 | T229 | Message checks: each side checks every message it sends and receives against the protoc... | On the board (H282) |
 | T230 | Tests for saving and reopening that the mutation run found unchecked: Session.save, Ses... | Open |
-| T231 | A49 + A48: pulling a shape off a face makes a component of two simple solids (default); the piece starts relative to its face | On the board (H286) |
+| T231 | A48: a face pull's start is relative to the face it came from (corner nearest the compo... | On the board (H286) |
 | T232 | Result contracts where mutation testing found unchecked behaviour (G18, agreed by Willi... | Open |
 
 ## Tunables
