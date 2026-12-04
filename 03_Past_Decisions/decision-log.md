@@ -73,6 +73,7 @@ Each states one idea; its file is `03_Past_Decisions/rulings/<ID>.md` (`python3 
 | G16 | One meaning per colour: blue is selected, teal is linked, graphite is a 2D drawing, vio... | Active |
 | G17 | Log important decisions for future guidance: a ruling says what was decided and why, so... | Active |
 | G18 | Correct code comes from design first, tests second: contracts checked as the code runs,... | Active |
+| G19 | Use testing when building features: write a feature's checks while building it, and a c... | Active |
 
 ## Decisions
 
