@@ -73,7 +73,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H272 | small | **Ready** | Worker feedback digest: 10 entries | [H272](docs/handoff/H272-feedback-digest.md) |  |
-| H275 | medium | **Done**: for review (gemini) | A47 step 3: the one-time updater brings old files to the new layout | [H275](docs/handoff/H275-old-files-to-a47.md) |  |
 | H280 | large | **Ready** | Log where the viewport's prediction and FreeCAD's answer disagree, for review with worker feedback | [H280](docs/handoff/H280-log-prediction-mismatches.md) |  |
 | H281 | large | **Ready** | Self-checking saves: reopen and compare the saved file when the person has paused and the CPU is free | [H281](docs/handoff/H281-save-check-when-idle.md) |  |
 | H282 | large | Queued | Message checks: every message is checked against the protocol table as it is sent and received | [H282](docs/handoff/H282-message-checks.md) | H280 |

@@ -16,6 +16,9 @@ Pure Python (no FreeCAD import required). Writes atomically via temp file + os.r
 import hashlib
 import json
 import os
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
@@ -628,17 +631,525 @@ def update_paths(paths=None, out=None, err=None):
                 changed_files.append(f)
             print(f"folded {f}", file=out)
 
+    _update_a47_fcstds(fcstds, changed_files, warnings, out)
+
     for w in warnings:
         print(f"warning: {w}", file=err)
 
     return changed_files, warnings
 
 
+_FREECAD_BIN = "/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd"
+_SKIP_A47_TYPES = ("App::Origin", "App::Line", "App::Plane", "App::Point")
+_NON_SHAPE_TYPES = ("Part::Cut", "Part::MultiFuse", "Part::Compound")
+
+
+def _fcstd_has_napkin_objects(path):
+    """Fast pure-Python check: skip dummy/empty .FCStd files with no Napkin objects."""
+    try:
+        with zipfile.ZipFile(path, "r") as z:
+            if "Document.xml" not in z.namelist():
+                return False
+            xml_bytes = z.read("Document.xml")
+        return b"<Objects" in xml_bytes and (b"SSRole" in xml_bytes or b"BodyId" in xml_bytes)
+    except (OSError, zipfile.BadZipFile):
+        return False
+
+
+def _world_boxes(model):
+    out = {}
+    for bid, obj in model.bodies().items():
+        bb = model.world_shape(obj).BoundBox
+        out[bid] = tuple(round(v, 3) for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax))
+    return out
+
+
+def _boxes_match(before, after, tol=0.05):
+    if set(before) != set(after):
+        return False
+    return all(max(abs(a - b) for a, b in zip(before[k], after[k])) <= tol for k in before)
+
+
+def _is_napkin_placement_expr(obj, prop, expr, model):
+    """True for Napkin's own array/assembly placement expressions (not user-written ones)."""
+    prop = prop.lstrip(".")
+    if not prop.startswith(("Placement.Base.", "Base.")):
+        return False
+    arr_name = getattr(obj, "SSArray", "")
+    if arr_name and (expr.startswith(arr_name + ".Origin.") or expr.startswith(f"({arr_name}.Placement.Base.")):
+        return True
+    if getattr(obj, "SSRole", "") == "array" and (".Placement.Base." in expr or ".Origin." in expr or ".Base." in expr):
+        return True
+    if getattr(obj, "SSRole", "") == "assembly-placement" and (".Placement.Base." in expr or ".Base." in expr):
+        return True
+    asm = model.assembly_of(obj) if getattr(obj, "SSRole", "") in ("body", "array") else None
+    if asm is not None:
+        pose = getattr(asm, "SSPose", None)
+        if pose is not None and pose.Name + ".Placement.Base." in expr:
+            return True
+    return False
+
+
+def _find_placement_exprs(doc, model):
+    """Return [(obj_name, prop, expr), ...] for expressions reading Placement as a number."""
+    found = []
+    for o in doc.Objects:
+        for prop, expr in getattr(o, "ExpressionEngine", []):
+            if re.search(r"\bPlacement\b", expr) and not _is_napkin_placement_expr(o, prop, expr, model):
+                found.append((o.Name, prop.lstrip("."), expr))
+    return found
+
+
+def _base_extrusion_and_drawing(part):
+    """Walk from part.Tip down to the root Part::Extrusion and its base drawing."""
+    cur = getattr(part, "Tip", None)
+    seen = set()
+    while cur is not None and cur.Name not in seen:
+        seen.add(cur.Name)
+        if cur.TypeId == "Part::Extrusion":
+            return cur, getattr(cur, "Base", None)
+        if cur.TypeId == "Part::MultiFuse" and getattr(cur, "Shapes", None):
+            cur = cur.Shapes[0]
+        elif hasattr(cur, "SSStock") and cur.SSStock is not None:
+            cur = cur.SSStock
+        elif hasattr(cur, "Base") and cur.Base is not None:
+            cur = cur.Base
+        else:
+            break
+    return None, None
+
+
+def _face_base_pose(base, ext):
+    """Compute the A47 local pose of a Part::Feature base face/outline inside its board."""
+    import FreeCAD as App
+    from common import V, rotation_from, unit
+
+    shp = base.Shape
+    if shp is None or shp.isNull() or not shp.Faces:
+        return App.Placement()
+    face = shp.Faces[0]
+    n = unit(ext.Dir) if ext is not None and ext.Dir.Length > 1e-6 else None
+    if n is None:
+        u0, u1, v0, v1 = face.ParameterRange
+        n = unit(face.normalAt((u0 + u1) / 2, (v0 + v1) / 2))
+    # Already in the z=0 plane with extrusion along +-z and a corner/first vertex at origin
+    pts = [v.Point for v in shp.Vertexes] or [face.CenterOfMass]
+    x = V(1, 0, 0) if abs(n.z) > 0.9 else unit(V(0, 0, 1).cross(n))
+    x = unit(x - n * x.dot(n))
+    y = n.cross(x)
+    start = x * min(p.dot(x) for p in pts) + y * min(p.dot(y) for p in pts) + n * pts[0].dot(n)
+    if abs(abs(n.z) - 1.0) < 1e-5 and abs(pts[0].z) < 1e-4:
+        if pts[0].Length < 1e-4 or start.Length < 1e-4:
+            return App.Placement()
+    return App.Placement(start, rotation_from(x, y, n))
+
+
+def _part_delta(part):
+    """The local pose that moves `part`'s base drawing to zero under `part.Placement`."""
+    import FreeCAD as App
+
+    ext, base = _base_extrusion_and_drawing(part)
+    if base is None:
+        return App.Placement(), None, None
+    if base.TypeId == "Part::Feature":
+        if not base.Placement.isIdentity(1e-6):
+            return App.Placement(base.Placement), ext, base
+        return _face_base_pose(base, ext), ext, base
+    if hasattr(base, "Placement"):
+        return App.Placement(base.Placement), ext, base
+    return App.Placement(), ext, base
+
+
+def _doc_needs_a47(doc, model):
+    """True when `doc` has any pre-A47 board, definition, array, or assembly layout."""
+    for o in doc.Objects:
+        if getattr(o, "SSRole", "") == "array" and hasattr(o, "Origin"):
+            return True
+        if getattr(o, "SSRole", "") == "assembly":
+            if model.assembly_members(o) and not getattr(o, "SSPose", None):
+                return True
+    defs_grp = doc.getObject("ComponentDefinitions")
+    if defs_grp is not None:
+        for o in getattr(defs_grp, "Group", []):
+            if o.TypeId == "App::Part":
+                if not o.Placement.isIdentity(1e-6):
+                    return True
+                delta, _, _ = _part_delta(o)
+                if not delta.isIdentity(1e-6):
+                    return True
+    for o in model.bodies().values():
+        if o.TypeId == "App::Part":
+            delta, _, _ = _part_delta(o)
+            if not delta.isIdentity(1e-6):
+                return True
+    return False
+
+
+def _convert_doc_in_place(doc, model):
+    """Convert `doc` in place from pre-A47 to A47 layout (T183)."""
+    import FreeCAD as App
+    import plane_fit
+    from common import V, unit
+
+    # 1. Capture PlaneFit world corners and target planes before moving anything.
+    fit_records = []
+    bodies = model.bodies()
+    for o in doc.Objects:
+        if o.TypeId == "Part::Feature" and hasattr(o, "SSFitCorners") and hasattr(o, "SSTargetId"):
+            board = o.getParentGeoFeatureGroup()
+            if board is None:
+                continue
+            world_corners = [board.Placement.multVec(p) for p in o.SSFitCorners]
+            target = bodies.get(o.SSTargetId)
+            world_pt = world_n = None
+            if target is not None:
+                n_loc = getattr(o, "SSTargetNormal", None)
+                pt_loc = getattr(o, "SSTargetPoint", None)
+                if n_loc is not None and n_loc.Length > 1e-6 and pt_loc is not None:
+                    fr_old = plane_fit._target_frame(target)
+                    world_pt, world_n = plane_fit._frame_to_world(fr_old, pt_loc, n_loc)
+            fit_records.append((o, board, world_corners, target, world_pt, world_n))
+
+    # 2. Convert hidden definitions (at zero) and regular boards (drawing to zero under Placement).
+    defs_grp = doc.getObject("ComponentDefinitions")
+    def_parts = [o for o in getattr(defs_grp, "Group", []) if o.TypeId == "App::Part"] if defs_grp else []
+    body_parts = [o for o in bodies.values() if o.TypeId == "App::Part"]
+    seen_parts = set()
+
+    def _transform_part_internals(part, delta, base):
+        if delta.isIdentity(1e-6):
+            return
+        delta_inv = delta.inverse()
+        for feat in getattr(part, "Group", []):
+            if feat.TypeId in _SKIP_A47_TYPES:
+                continue
+            if feat.TypeId in _NON_SHAPE_TYPES:
+                feat.touch()
+            elif feat.TypeId == "Part::Extrusion":
+                feat.Dir = delta_inv.Rotation.multVec(feat.Dir)
+            elif feat.TypeId == "Part::Feature" and hasattr(feat, "SSFitCorners"):
+                shp = feat.Shape.copy()
+                shp.transformShape(delta_inv.toMatrix(), True)
+                feat.Shape = shp
+                feat.Placement = App.Placement()
+            elif feat is base and feat.TypeId == "Part::Feature":
+                where = feat.Placement
+                feat.Placement = App.Placement()
+                shp = feat.Shape.copy()
+                shp.transformShape(delta_inv.multiply(where).toMatrix(), True)
+                feat.Shape = shp
+            elif hasattr(feat, "Placement"):
+                feat.Placement = delta_inv.multiply(feat.Placement)
+
+    for dfn in def_parts:
+        seen_parts.add(dfn.Name)
+        delta, _, base = _part_delta(dfn)
+        _transform_part_internals(dfn, delta, base)
+        dfn.Placement = App.Placement()
+        if not delta.isIdentity(1e-6):
+            for o in doc.Objects:
+                if o.TypeId == "App::Link" and o.LinkedObject is dfn:
+                    o.Placement = o.Placement.multiply(delta)
+
+    for board in body_parts:
+        if board.Name in seen_parts:
+            continue
+        seen_parts.add(board.Name)
+        delta, _, base = _part_delta(board)
+        if not delta.isIdentity(1e-6):
+            _transform_part_internals(board, delta, base)
+            board.Placement = board.Placement.multiply(delta)
+
+    # 3. Rewrite PlaneFit corners and target points into the new frames.
+    for tip, board, world_corners, target, world_pt, world_n in fit_records:
+        inv = board.Placement.inverse()
+        tip.SSFitCorners = [inv.multVec(p) for p in world_corners]
+        if target is not None and world_pt is not None:
+            fr_new = plane_fit._target_frame(target)
+            tip.SSTargetPoint = fr_new.pt(world_pt)
+            tip.SSTargetNormal = fr_new.dir(world_n)
+
+    # 4. Move each array's start onto its position and drop Origin.
+    arrays = [o for o in doc.Objects if getattr(o, "SSRole", "") == "array"]
+    for arr in arrays:
+        if not hasattr(arr, "Origin"):
+            continue
+        source = bodies.get(getattr(arr, "SSSource", ""))
+        new_pos = model.board_position(source) if source is not None else arr.Origin
+        for c in "xyz":
+            arr.setExpression(f"Placement.Base.{c}", None)
+        arr.Placement = App.Placement(new_pos, arr.Placement.Rotation)
+        arr.removeProperty("Origin")
+        members = [o for o in bodies.values() if getattr(o, "SSArray", "") == arr.Name]
+        # Bind source at index 0 if it doesn't already follow another array.
+        if source is not None and not model.is_mirror(source) and not getattr(source, "SSArray", ""):
+            has_arr_expr = any(arr.Name + "." in expr for _, expr in getattr(source, "ExpressionEngine", []))
+            if not has_arr_expr:
+                model.array_follow(source, arr, 0)
+        step_dir = unit(arr.Step) if arr.Step.Length > 1e-12 else V()
+        for m in members:
+            idx = int(getattr(m, "SSArrayIndex", 0))
+            nudge = float(getattr(m, "SSArrayNudge", 0.0) or 0.0)
+            offsets = []
+            for target_obj, path in model.row_motion(m):
+                cur_val = model.motion_value(target_obj, path)
+                expected = new_pos + arr.Step * idx + (step_dir * nudge if idx and arr.Step.Length > 1e-12 else V())
+                off = cur_val - expected
+                offsets.append(V() if off.Length < 1e-6 else off)
+            model.array_follow(m, arr, idx, offsets=offsets, nudge=nudge)
+
+    # 5. Move assemblies onto their zero member.
+    for g in model.assemblies().values():
+        members = model.assembly_members(g)
+        if members and not getattr(g, "SSPose", None):
+            model.place_assembly(g)
+            # If every member has a matching array holder from the same op, tie them in a row.
+            member_arrays = [a for m in members for a in model.arrays_of(m) if a.SSSource == m.BodyId]
+            if len(member_arrays) == len(members):
+                ops = {getattr(a, "SSOp", "") for a in member_arrays}
+                if len(ops) == 1 and "" not in ops:
+                    model.place_assembly_in_row(g, member_arrays)
+
+
+def _save_converted_fcstd(doc, path, floor_bytes, gui_xml_bytes, had_valid_sha, new_journal_str=None):
+    """Save `doc` atomically to `path`, preserving GuiDocument.xml, NapkinFloor.FCStd, and sha validity."""
+    import FreeCAD as App
+    from session import no_backups
+
+    path = Path(path)
+    if new_journal_str is not None:
+        meta = dict(doc.Meta)
+        meta["NapkinJournal"] = new_journal_str
+        doc.Meta = meta
+    fd_save, tmp_save = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.save.", suffix=".FCStd")
+    os.close(fd_save)
+    try:
+        with no_backups():
+            doc.saveAs(tmp_save)
+        App.closeDocument(doc.Name)
+        with zipfile.ZipFile(tmp_save, "r") as zin:
+            entries = {item.filename: zin.read(item.filename) for item in zin.infolist()}
+        if floor_bytes is not None:
+            entries["NapkinFloor.FCStd"] = floor_bytes
+        if gui_xml_bytes is not None and "GuiDocument.xml" not in entries:
+            entries["GuiDocument.xml"] = gui_xml_bytes
+        root = ET.fromstring(entries["Document.xml"])
+        meta_map = root.find("./Properties/Property[@name='Meta']/Map")
+        if meta_map is not None:
+            for item in list(meta_map.findall("Item")):
+                if item.get("key") == "NapkinContentSha256":
+                    meta_map.remove(item)
+            if had_valid_sha:
+                meta_map.set("count", str(len(meta_map.findall("Item"))))
+                entries["Document.xml"] = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+                csha = _compute_content_sha256(entries)
+                ET.SubElement(meta_map, "Item", key="NapkinContentSha256", value=csha)
+            meta_map.set("count", str(len(meta_map.findall("Item"))))
+            entries["Document.xml"] = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+        fd_out, tmp_out = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp")
+        os.close(fd_out)
+        try:
+            with zipfile.ZipFile(tmp_out, "w", zipfile.ZIP_DEFLATED) as zout:
+                for name, data in entries.items():
+                    zout.writestr(name, data)
+            os.replace(tmp_out, path)
+        except BaseException:
+            try:
+                os.unlink(tmp_out)
+            except OSError:
+                pass
+            raise
+    finally:
+        try:
+            os.unlink(tmp_save)
+        except OSError:
+            pass
+
+
+def _convert_floor_bytes(floor_bytes, parent_dir):
+    """Convert embedded NapkinFloor.FCStd bytes to A47 if needed. Returns (bytes, changed)."""
+    import FreeCAD as App
+    from model import Model
+    from session import no_backups
+
+    fd, tmp_fl = tempfile.mkstemp(dir=str(parent_dir), prefix=".napkin-floor.", suffix=".FCStd")
+    os.close(fd)
+    try:
+        Path(tmp_fl).write_bytes(floor_bytes)
+        doc = App.openDocument(tmp_fl)
+        model = Model(doc)
+        if not _doc_needs_a47(doc, model):
+            App.closeDocument(doc.Name)
+            return floor_bytes, False
+        _convert_doc_in_place(doc, model)
+        doc.recompute()
+        with no_backups():
+            doc.saveAs(tmp_fl)
+        App.closeDocument(doc.Name)
+        return Path(tmp_fl).read_bytes(), True
+    finally:
+        try:
+            os.unlink(tmp_fl)
+        except OSError:
+            pass
+
+
+def update_a47_fcstd(path, warnings, out=None):
+    """Convert a .FCStd file to the A47 placement layout (T183, H275). Returns True if changed."""
+    import FreeCAD as App
+    from model import Model
+    from session import Session, content_sha256
+
+    out = sys.stdout if out is None else out
+    path = Path(path)
+    if not _fcstd_has_napkin_objects(path):
+        return False
+
+    with zipfile.ZipFile(path, "r") as zin:
+        names = zin.namelist()
+        floor_bytes = zin.read("NapkinFloor.FCStd") if "NapkinFloor.FCStd" in names else None
+        gui_xml_bytes = zin.read("GuiDocument.xml") if "GuiDocument.xml" in names else None
+        root = ET.fromstring(zin.read("Document.xml"))
+    meta_map = root.find("./Properties/Property[@name='Meta']/Map")
+    meta = {i.get("key"): i.get("value") for i in meta_map.findall("Item")} if meta_map is not None else {}
+    csha = meta.get("NapkinContentSha256")
+    had_valid_sha = bool(csha and csha == content_sha256(str(path)))
+    has_journal = bool(validate_journal(json.loads(meta["NapkinJournal"]))) if meta.get("NapkinJournal") else False
+
+    # Inspect the document with FreeCAD.
+    doc = App.openDocument(str(path))
+    model = Model(doc)
+    placement_exprs = _find_placement_exprs(doc, model)
+    needs_a47 = _doc_needs_a47(doc, model)
+    App.closeDocument(doc.Name)
+
+    floor_needs_a47 = False
+    new_floor_bytes = floor_bytes
+    if floor_bytes is not None:
+        new_floor_bytes, floor_needs_a47 = _convert_floor_bytes(floor_bytes, path.parent)
+
+    if not needs_a47 and not floor_needs_a47:
+        return False
+
+    for obj_name, prop, expr in placement_exprs:
+        warnings.append(f"{path}: {obj_name}.{prop} = {expr} (reads placement; left as is)")
+
+    # Way 1: Rebuild from the journal when it is the whole model (no floor copy, no kept FreeCAD edits, no extra exprs).
+    if has_journal and had_valid_sha and floor_bytes is None and not placement_exprs:
+        s_old = Session(str(path))
+        can_rebuild = not s_old.external and s_old.undo_floor == 0 and s_old._floor_bytes is None
+        if can_rebuild:
+            before_boxes = _world_boxes(s_old.model)
+            ops = [e["op"] for e in s_old.applied]
+            old_rev = s_old.rev
+            old_units = s_old.units
+            old_dropped = list(s_old.dropped)
+            old_reserved = sorted(s_old.ids.reserved)
+            old_owners = dict(s_old.ids.owners)
+            s_old.close()
+
+            s_new = Session(None)
+            s_new.units = old_units
+            s_new.sync(ops)
+            ok = all(st.get("status") == "ok" for st in s_new.status())
+            after_boxes = _world_boxes(s_new.model)
+            if ok and _boxes_match(before_boxes, after_boxes):
+                s_new.path = str(path)
+                s_new.rev = old_rev
+                s_new.dropped = old_dropped
+                s_new.ids.reserved.update(old_reserved)
+                s_new.ids.owners.update(old_owners)
+                s_new.save()
+                s_new.close()
+                print(f"updated {path} (rebuilt from journal)", file=out)
+                return True
+            s_new.close()
+        else:
+            s_old.close()
+
+    # Way 2: Convert in place (file has a floor copy, kept FreeCAD edits, or placement-reading expressions).
+    doc = App.openDocument(str(path))
+    model = Model(doc)
+    before_boxes = _world_boxes(model)
+    if needs_a47:
+        _convert_doc_in_place(doc, model)
+        doc.recompute()
+    after_boxes = _world_boxes(model)
+    if not _boxes_match(before_boxes, after_boxes) and not placement_exprs:
+        warnings.append(f"{path}: world boxes differed after in-place conversion")
+
+    new_journal_str = None
+    if floor_needs_a47 and meta.get("NapkinJournal"):
+        j = json.loads(meta["NapkinJournal"])
+        if isinstance(j.get("floor_copy"), dict):
+            j["floor_copy"]["sha256"] = hashlib.sha256(new_floor_bytes).hexdigest()
+            new_journal_str = json.dumps(j, separators=(",", ":"))
+
+    _save_converted_fcstd(doc, path, new_floor_bytes, gui_xml_bytes, had_valid_sha, new_journal_str)
+    print(f"updated {path} (converted in place)", file=out)
+    return True
+
+
+def _update_a47_fcstds(fcstds, changed_files, warnings, out):
+    candidates = [f for f in fcstds if _fcstd_has_napkin_objects(f)]
+    if not candidates:
+        return
+    worker_dir = str(Path(__file__).resolve().parent)
+    if worker_dir not in sys.path:
+        sys.path.insert(0, worker_dir)
+    if "FreeCAD" in sys.modules:
+        for f in candidates:
+            if update_a47_fcstd(f, warnings, out=out) and f not in changed_files:
+                changed_files.append(f)
+        return
+    try:
+        import FreeCAD  # noqa: F401
+        for f in candidates:
+            if update_a47_fcstd(f, warnings, out=out) and f not in changed_files:
+                changed_files.append(f)
+        return
+    except ImportError:
+        pass
+
+    fc_bin = _FREECAD_BIN if os.path.exists(_FREECAD_BIN) else shutil.which("freecadcmd")
+    if not fc_bin:
+        warnings.append("freecadcmd not found; skipped A47 layout conversion")
+        return
+    env = dict(os.environ, NAPKIN_A47_ONLY="1", NAPKIN_A47_FILES=json.dumps([str(f) for f in candidates]))
+    res = subprocess.run(
+        [fc_bin, str(Path(__file__).resolve())],
+        capture_output=True, text=True, env=env,
+    )
+    for line in res.stdout.splitlines():
+        if line.startswith("A47_CHANGED "):
+            p = Path(line[len("A47_CHANGED "):])
+            if p not in changed_files:
+                changed_files.append(p)
+        elif line.startswith("A47_WARN "):
+            warnings.append(line[len("A47_WARN "):])
+        elif line.startswith("updated "):
+            print(line, file=out)
+    if res.returncode != 0 and res.stderr:
+        warnings.append(f"A47 conversion failed: {res.stderr.strip().splitlines()[-1]}")
+
+
 def main(argv=None):
+    if os.environ.get("NAPKIN_A47_ONLY") == "1":
+        worker_dir = str(Path(__file__).resolve().parent)
+        if worker_dir not in sys.path:
+            sys.path.insert(0, worker_dir)
+        warnings = []
+        for raw in json.loads(os.environ.get("NAPKIN_A47_FILES", "[]")):
+            p = Path(raw)
+            if update_a47_fcstd(p, warnings, out=sys.stdout):
+                print(f"A47_CHANGED {p}", flush=True)
+        for w in warnings:
+            print(f"A47_WARN {w}", flush=True)
+        return 0
     args = list(sys.argv[1:] if argv is None else argv)
     update_paths(args or None)
     return 0
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" or os.environ.get("NAPKIN_A47_ONLY") == "1":
     raise SystemExit(main())
