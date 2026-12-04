@@ -1,6 +1,6 @@
 ### H278 — The merge gate runs the tests covering what the change touches (P98)
 
-Author: Claude (integrator) | Date: 2026-12-03 | Status: open | For: small
+Author: Claude (integrator) | Date: 2026-12-03 | Status: answered | For: small
 
 Completes: T225
 
@@ -39,3 +39,18 @@ Result line: the gate's time before and after for a one-file worker change; what
 
 Brief effort: files_read=4 questions=0 revisions=0 full=false
 Kind: tooling
+
+**Response (Gemini, `gemini/h278-gate-runs-what-the-change-touches`):**
+
+- `tools/gate.sh`: added `resolve_gate_plan` and dropped `--full-features` in day mode (only passed when `GATE_FULL=1` / `--full` is set). `NAPKIN_SCENARIO_DEEP=1` is now set only when `GATE_FULL=1` or `worker/test_scenario.py` covers a changed file (in `tests/test_coverage.json` or `tests/scenario_fixture.json`). Day-gate verdicts now include the selection summary: `dense + N covering`, `full: unmapped file <path>`, or `full: N unmapped files (...)`.
+- What `NAPKIN_SCENARIO_DEEP=1` adds (`worker/scenario/context.py`): `shape.check()` on every unique solid BREP even when `shape.isValid()` is True, plus `check_deep()` on every scenario step (`save/reload equals live` and `fresh build equals live`). Dropping it on dense scenario lane 1/2 (`--dense --lane 1/2`) cut runtime from `58.98 s` to `21.56 s` (saving `37.4 s` on lane 1/2 alone).
+- `tools/test_integrate.py`: added 4 checks (section 3b) verifying a mapped worker file (`dense + 1 covering`, no deep, no `fulltest.sh`), a `test_scenario.py`-covered file (`NAPKIN_SCENARIO_DEEP=1`), an unmapped file (`full: unmapped file worker/unmapped.py`, full feature suite without deep), and `GATE_FULL=1` (full feature suite + deep + `fulltest.sh --gate-ui-only`).
+- Updated `CLAUDE.md` (Tests section), `docs/integrator.md`, and `tools/README.md` for P98 (day gate runs dense + covering tests, night batch runs everything, night failure becomes the morning's first job).
+- Checks:
+  - `python3 tools/test_integrate.py`: `INTEGRATE TESTS: 101 passed, 0 failed`
+  - `python3 tools/test_featuretest.py`: `FEATURETEST TESTS: 57 passed, 0 failed`
+  - `python3 tools/test_test_scope.py`: `TEST SCOPE TESTS: 59 passed, 0 failed`
+  - H278 (`39db46d`): `GATE PASS: day gate passes (full: unmapped file tools/gate.sh); QUICK 526 passed, 0 failed in 29.1 s ; 0 known failure(s); 85 s total`
+  - H276 (`4595a85` with H278's `tools/gate.sh`): `GATE PASS: day gate passes (full: unmapped file tools/gate.sh); QUICK 526 passed, 0 failed in 29.4 s ; 0 known failure(s); 80 s total`
+
+Result: one-file worker change (`worker/field_audit.py`) 153 s before (`--full-features` + `NAPKIN_SCENARIO_DEEP=1`, feature tests 143 s) -> 41.2 s after (`dense + 2 covering` without `NAPKIN_SCENARIO_DEEP=1`, feature tests 31 s, viewport 30 s, parse 9 s); H278 gate 85 s (`full: unmapped file tools/gate.sh`, QUICK 526/526), H276 gate 80 s (`full: unmapped file tools/gate.sh`, QUICK 526/526); INTEGRATE 101/101.
