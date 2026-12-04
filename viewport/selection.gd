@@ -417,6 +417,46 @@ func make_assembly() -> void:
 	say.emit("Assembly of %d board%s: double-click it to edit inside" % [ids.size(), "" if ids.size() == 1 else "s"])
 
 
+func ungroup_targets() -> Array:
+	"""Edit > Ungroup's boards (T238): inside an entered assembly the selected members, else every member of each
+	selected assembly. Empty when nothing selected is in an assembly."""
+	var inside := context_assembly()
+	var ids := []
+	for b in selection:
+		var a: String = body_assembly.get(b, "")
+		if a == "" or (inside != "" and a != inside): continue
+		for member in ([b] if inside != "" else members_of(a)):
+			if not ids.has(member): ids.append(member)
+	return ids
+
+
+func is_mirror_group(assembly: String) -> bool:
+	"""A mirror group shows its plane (mirror_plane_of_context): a member carries one."""
+	return members_of(assembly).any(func(b): return body_mirror_plane.has(b))
+
+
+func can_ungroup() -> bool:
+	var ids := ungroup_targets()
+	return not ids.is_empty() and not ids.any(func(b): return is_mirror_group(body_assembly[b]))
+
+
+func ungroup() -> void:
+	"""Edit > Ungroup (⇧⌘G): the boards leave their assembly where they are; one left alone leaves too."""
+	var ids := ungroup_targets()
+	if ids.is_empty():
+		say.emit("Select an assembly first (or boards inside one)"); return
+	if ids.any(func(b): return is_mirror_group(body_assembly[b])):
+		say.emit("A mirror group stays together: delete the mirror instead"); return
+	var inside := context_assembly()
+	var whole := inside == "" or members_of(inside).size() - ids.size() <= 1
+	doc.add_op("ungroup", {"targets": ids}, false)
+	if inside != "" and whole: leave_context()
+	set_selection(ids)
+	doc.sync()
+	say.emit("%d board%s left the assembly" % [ids.size(), "" if ids.size() == 1 else "s"] if not whole
+			else "Ungrouped: %d loose board%s" % [ids.size(), "" if ids.size() == 1 else "s"])
+
+
 func linked_op(kind: String) -> void:
 	"""Edit > Make unique (U) / Detach from array, on the board under the cursor."""
 	var bid := hover_body

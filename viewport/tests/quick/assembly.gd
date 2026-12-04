@@ -63,3 +63,20 @@ func run() -> void:
 	var new_aid: String = m.body_assembly.get(made[0], "") if made.size() == 2 else ""
 	harness._ok("copying an assembly makes a new assembly of its boards", m.ops.size() == before + 1 and new_aid != "" and new_aid != old_aid
 		and m.body_assembly.get(made[1], "") == new_aid and m.sel.unit_of(harness.id("b1"))["bodies"].size() == 2, [m.ops.back(), m.body_assembly])
+	# Ungroup (T238): Shift+Cmd+G on an assembly takes its boards out where they are, and the assembly goes
+	m.set_tool("select")
+	var count_assemblies := func() -> int:
+		var ids := {}
+		for b in m.body_assembly: if m.body_assembly[b] != "": ids[m.body_assembly[b]] = true
+		return ids.size()
+	var before_assemblies: int = count_assemblies.call()
+	var b1_box: Array = harness._bbox(harness.id("b1"))
+	await harness._click_at(Vector3(50, 25, 118))
+	harness._ok("a click selects the whole assembly", m.selection.size() == 2, m.selection)
+	await harness._key_cmd_shift(KEY_G)
+	await harness._wait_wave()
+	harness._ok("Shift+Cmd+G ungroups it: one assembly fewer", count_assemblies.call() == before_assemblies - 1
+		and m.body_assembly.get(harness.id("b1"), "") == "" and m.body_assembly.get(harness.id("b2"), "") == ""
+		and m.ops.back()["type"] == "ungroup", [m.body_assembly, m.ops.back()])
+	harness._ok("its boards stay where they were", harness._bbox(harness.id("b1")) == b1_box, [b1_box, harness._bbox(harness.id("b1"))])
+	harness._ok("a board stands for itself again", m.sel.unit_of(harness.id("b1"))["bodies"].size() == 1, m.sel.unit_of(harness.id("b1")))

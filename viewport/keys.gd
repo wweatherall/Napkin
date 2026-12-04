@@ -26,6 +26,7 @@ func press(e: InputEventKey) -> void:
 	if cmd and e.keycode == KEY_Z: m.menus.run("undo"); return    # Cmd+Z on a Mac
 	if cmd and e.shift_pressed and e.keycode == KEY_N: m.menus.run("newwindow"); return
 	if cmd and e.keycode == KEY_N: m.menus.run("new"); return
+	if cmd and e.shift_pressed and e.keycode == KEY_G: m.menus.run("ungroup"); return    # Shift+Cmd+G
 	if cmd and e.keycode == KEY_G: m.menus.run("assemble"); return
 	if cmd and e.keycode == KEY_O: m.menus.run("open"); return
 	var box = m.measure

@@ -242,8 +242,8 @@ class PushActions:
     def corner_nearest(points, origin):
         """A48: of a board's corners, the one nearest `origin` (the first wins a tie). A piece pulled off a board's
         face starts at its drawing's corner nearest its component's origin (`_new_board_op`). Separated from its
-        component (ungroup / leave assembly, not built yet), it starts at its corner nearest the model's origin:
-        that action calls this with origin (0, 0, 0), keeping the board where it is in the world."""
+        component (op `ungroup`, H293), it starts at its corner nearest the model's origin: `rebase_at_corner`
+        calls this with origin (0, 0, 0), keeping the board where it is in the world."""
         best = None
         for p in points:
             if best is None or (p - origin).Length < (best - origin).Length - TOL:
@@ -335,6 +335,7 @@ class PushActions:
             changed = self.attach_linked_pull(source, c, siblings, group, self.pulled_assembly_name(group), assembly)
         elif group:                              # A49: the board it came off and the piece, one component
             self.op_make_assembly({"targets": [on, bid], "new_id": group, "name": self.pulled_assembly_name(group)})
+            add_props(self.assemblies()[group], SSPulledPiece=bid)   # ungroup re-bases it (A48, H293)
             changed.append(on)
         elif assembly:                           # drawn inside an entered assembly: it joins it (T20)
             asm = self.assemblies().get(assembly)
