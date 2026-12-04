@@ -1,6 +1,6 @@
 ### H285 — The panel's values: array, shape, pull and position, with calculated values greyed
 
-Author: Claude (integrator) | Date: 2026-12-03 | Status: open | For: large
+Author: Claude (integrator) | Date: 2026-12-03 | Status: answered | For: large
 
 Completes: T181
 
@@ -48,3 +48,41 @@ views beside the two designs.
 
 Brief effort: files_read=5 questions=0 revisions=0 full=false
 Kind: feature
+
+**Response** (Claude, opus-coder, 2026-12-04; branch `claude/h285-panel-values`, commits 9a49151, 13027cd)
+Fix found by the screenshots: a copy's panel ran off a small window (its buttons and the native toggle cut off); the values now scroll in their own area (13027cd).
+
+What the panel shows (worker `object_properties.PanelValues`, sent as `summary.values`, protocol 32; drawn by
+`property_panel.gd _build_values` in its own scroll area under the existing summary):
+- Whole array: **Array** (made with ×3 or /3): Number (boards in it, read-only), Offset and Span per axis it runs
+  along; **Position** (the row's holder, A47) with "Select Board 1"; then the member's **Hexagon** (Radius, Sides,
+  Rotation), **Pull** (Length), and each shape drawn on it folded as "▸ Rectangle and cut 10 mm × 10 mm" (Length,
+  Width, X/Y on face, Rotation, Depth). "Changes here change all 4" under the header.
+- Inside, on Board 1 (the prism): the same shape, pull and drawn-shape sections, open, and Position (held by the row).
+- Inside, on a copy: the same, with Position greyed "from the row" and "Take out of the row", "Select the row".
+- A plain rectangular board keeps today's sizes-and-fits grid; only the shapes drawn on it are added.
+
+Calculated (greyed, dashed outline, says what it comes from): a times array's Span ("= 3 × 100 mm"), a divided
+array's Offset ("= 300 mm / 3"), a copy's position ("from the row"), a through cut's Depth ("through the board"),
+and any native value an expression drives ("from the row", "from the assembly", or the expression). Typing into a
+calculated Span writes `(typed) / 3` to the Offset (and the reverse for a divided array); typing a copy's position
+sends one `move` with `detach: true`. Every other value is one `property_edit`.
+
+Verified: `worker/scenario/99_panel_values.py` (34 checks, deep 36): each value equals FreeCAD's (radius, sides,
+pull = board height, offset and span = the boards' spacing, row position = holder); radius, pull, hole place and
+rectangle turn each land on all four copies and undo; span ↔ offset for times and divide arrays; the row's
+position moves all four; a typed copy position leaves the row and undoes back into it. Quick test section
+`_panel_values` (11 checks) drives the panel itself: the array view, a radius edit (one op, all four, undo), a
+calculated span edit, Select Board 1, the prism view, a copy's greyed position, typing it out of the row, its
+buttons, Select the row. Screenshots: probes/H285-panel-shots/ (array beside mock-up panel 1 and the artifact's
+row panel; prism beside mock-up panel 2; copy beside the artifact's copy panel).
+
+Changed from the brief: Touches listed property_panel.gd, object_properties.py, protocol.md, scenario, quick test; I also changed viewport/main.gd (`_edit_property` accepts edits on a whole array and the copy's move/detach, `_select_from_panel`, `evaluate_length` for the panel), viewport/ui.gd (one signal connection) and worker/serve.py (protocol 31 → 32 for the new reply fields); mechanical consequences (P73).
+Changed from the brief: the array's Number is shown, not editable; changing it means adding or removing linked boards, which no `property_edit` can do in one op (step 5); Move's ×N still does it.
+Changed from the brief: "rotation" is the 2D shape's turn about its own normal (a new `Placement.Spin` field, turned about the shape's middle), shared by every copy; a board's own pose rotation stays read-only in native properties, since it lives on each copy separately and would need one op per copy.
+Changed from the brief: the radius is a sketch constraint, not a property, so `property_edit` gained a `Constraints.Radius` path (written with `setDatum`); both new fields also appear in the native list.
+Follow-up: an editable Number (T180's third value) needs an op that adds or removes a row's copies.
+Follow-up: the main shape's position on its board is not listed (A47 keeps it at 0,0; the board holds it); the design's "X, Y on base 0, 0" can be added read-only if wanted.
+Follow-up: a 2D drawing's own level (the design's third panel) still shows today's drawing summary; values for loose drawings need `property_edit` to accept a drawing as its body.
+For the integrator: protocol 32; H286 also touches properties.gd, scenario/ and protocol.md.
+Result: 13027cd; quick 562/0 viewport and every feature suite (scenario 1374/0, 99_panel_values 34/0, deep 36/0); the Properties panel shows an array's Number, Offset and Span (each worked out from the other), the row's position and the member's hexagon, pull and drawn shapes (one property_edit each, all copies), a copy's position greyed from the row (typing moves it out), Take out of the row, Select the row, Select Board 1, protocol 32
