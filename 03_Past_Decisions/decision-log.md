@@ -72,6 +72,7 @@ Each states one idea; its file is `03_Past_Decisions/rulings/<ID>.md` (`python3 
 | G15 | Nothing rests on memory: every decision is logged, every behaviour of the app has a nam... | Active |
 | G16 | One meaning per colour: blue is selected, teal is linked, graphite is a 2D drawing, vio... | Active |
 | G17 | Log important decisions for future guidance: a ruling says what was decided and why, so... | Active |
+| G18 | Correct code comes from design first, tests second: contracts checked as the code runs,... | Active |
 
 ## Decisions
 
