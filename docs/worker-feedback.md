@@ -296,3 +296,7 @@
 ### 2026-12-04 00:06 — H275 (gemini, 76adafa6-c41c-4cda-9380-aff02d84e3a5, first submit)
 - **How was working on this job in our code base?** The H275 brief was clear and well-scoped; probes/H270-placement-inventory/old_file.py and T183-placements.md gave exact invariants. Generating pre-A47 fixtures from 57c3c3d caught a subtle double-transform bug on Part::Extrusion.Placement during in-place conversion.
 - **Any improvements you can think of?** Note: GET_A_JOB.py branched h275 from unmerged codex/h279-facts-in-memory instead of main (which had H274); resetting to main before starting avoided conflicts.
+
+### 2026-12-04 03:01 — H280 (codex, 01a24036-b6c2-77e0-8a76-1eeaa12e7ac9, first submit)
+- **How was working on this job in our code base?** The separation between accepted sync replies and presentation made the board comparison easy to place. The standalone tool checks caught a mistaken assumption about which callers provide the live window.
+- **Any improvements you can think of?** Point briefs at the callback that currently owns the handover and say whether FreeCAD already returns the value being compared. The existing file and method names in this brief pointed one layer above where the drafts are replaced.
