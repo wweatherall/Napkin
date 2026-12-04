@@ -251,6 +251,7 @@ func _ready() -> void:
 	_make_keys()
 	ui.make_ui()
 	properties_panel.format_length = measure.format_length
+	properties_panel.evaluate_length = func(text: String) -> Dictionary: return Units.evaluate_length(text, measure.default_unit())
 	menus.make_menus()
 	files._set_title()
 	if not test_mode: files._remember_model(model_path)
@@ -668,10 +669,28 @@ func _edit_property(change: Dictionary) -> void:
 		if properties_panel.data.body != selection[0] or target.get("kind") != change.get("kind") \
 				or target.get("object_id") != change.get("object_id"): return
 		change.erase("type")
-	elif sel.inspection_unit().get("kind") != "board" or change.body != selection[0]: return
+	elif kind in ["move", "detach"]:              # a copy's typed position or Take out of the row (H285)
+		if change.targets.any(func(b): return not selection.has(b)): return
+		change.erase("type")
+	elif sel.inspection_unit().is_empty() or change.body != selection[0]: return
 	doc.add_op(kind, change, false)
 	properties_panel.message("Applying property…")
 	sync()
+
+func _select_from_panel(action: String, bid: String) -> void:
+	"""The Properties panel's Select the row (from a copy) and Select Board 1 (from a row), H285."""
+	if action == "select_row":
+		var path := sel.context_path()
+		var row_level := -1
+		for i in path.size():
+			if path[i].kind == "row": row_level = i
+		if row_level > 0: sel.go_to_level(row_level - 1)
+		elif sel.context.begins_with("row:"): sel.leave_context()
+		sel.set_selection(sel.unit_of(bid).get("bodies", [bid]))
+	elif action == "select_board":
+		if sel.unit_of(bid).get("kind", "board") != "board": sel.enter_context_of(bid)
+		sel.set_selection([bid])
+
 
 # ---------------- linked boards (T12: A22c, I28, Q28, Q29) ----------------
 # Copies share one definition: editing one edits all. While a tool is over a linked board its copies get a soft
@@ -776,7 +795,7 @@ var _first_open := true
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 # The worker reports its own (worker/serve.py PROTOCOL_VERSION) in hello; a worker speaking another isn't shared.
-const PROTOCOL_VERSION := 31
+const PROTOCOL_VERSION := 32
 
 
 func _send_open() -> void:

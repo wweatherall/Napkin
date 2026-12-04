@@ -4,9 +4,13 @@ extends PanelContainer
 ## Handles one selected piece (not bulk edits). Value mode clears existing formulas; Expression mode uses `setExpression`.
 ## `pick_reference` / `_preview` projects four corner rays onto the target face's plane for plane fits. Non-rectangular
 ## and cut boards (`rectangular: False`) keep read-only BoundBox summary dimensions. Coordinates are local to owner.
-## Entry points: display, message, format_length, refresh_requested, edit_requested.
+## The values (H285, T181): the worker's `summary.values` sections (an array's Number, Offset and Span; a board's 2D
+## shape, pull and the shapes drawn on it; its position) as text boxes; a calculated one is greyed with a dashed
+## outline and says what it comes from, and typing in it still writes the value it comes from (`edit.template`).
+## Entry points: display, message, format_length, evaluate_length, refresh_requested, edit_requested, select_requested.
 signal refresh_requested
 signal edit_requested(change: Dictionary)
+signal select_requested(action: String, body: String)
 var data := {}
 var object_picker: OptionButton
 var fields: VBoxContainer
@@ -32,6 +36,11 @@ var native_toggle: Button
 var native_section: VBoxContainer
 var native_scroll: ScrollContainer
 var format_length: Callable = func(mm: float) -> String: return "%.2f mm" % mm
+var evaluate_length: Callable = func(text: String) -> Dictionary: return Units.evaluate_length(text)
+var values_box: VBoxContainer
+var shared_note: Label
+const Units := preload("res://units.gd")
+const CALCULATED := Color(0.55, 0.55, 0.6)
 var result: Label
 var mode_picker: OptionButton
 var apply_fit: Button
@@ -94,6 +103,11 @@ func _ready() -> void:
 	piece_subtitle.add_theme_font_size_override("font_size", 11)
 	piece_subtitle.add_theme_color_override("font_color", Color(0.65, 0.65, 0.7))
 	piece_header.add_child(piece_subtitle)
+	shared_note = Label.new()
+	shared_note.add_theme_font_size_override("font_size", 11)
+	shared_note.add_theme_color_override("font_color", Color(0.85, 0.5, 0.1))
+	shared_note.visible = false
+	piece_header.add_child(shared_note)
 	history_scroll = ScrollContainer.new()
 	history_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	history_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -103,6 +117,10 @@ func _ready() -> void:
 	history_scroll.add_child(piece_history)
 	summary = VBoxContainer.new()
 	column.add_child(summary)
+	values_box = VBoxContainer.new()
+	values_box.add_theme_constant_override("separation", 6)
+	values_box.visible = false
+	column.add_child(values_box)
 	visibility_changed.connect(func():
 		if not visible:
 			cancel_pick()
@@ -150,6 +168,7 @@ func message(text: String) -> void:
 	cancel_pick()
 	piece_header.hide()
 	summary.hide()
+	values_box.hide()
 	native_toggle.hide()
 	native_section.hide()
 	status.visible = true
@@ -172,12 +191,15 @@ func display(snapshot: Dictionary) -> void:
 	piece_subtitle.text = str(sum.get("context", ""))
 	piece_subtitle.visible = piece_subtitle.text != ""
 	parametric_badge.visible = bool(sum.get("parametric", false))
+	shared_note.text = str(sum.get("shared", ""))
+	shared_note.visible = shared_note.text != ""
 	piece_header.show()
 	status.visible = false
 	status.text = piece_title.text
 	native_toggle.visible = ready_to_edit
 	native_section.visible = ready_to_edit and native_toggle.button_pressed
 	_build_summary()
+	_build_values()
 	object_picker.clear()
 	var selected := 0
 	for i in data.objects.size():
@@ -342,10 +364,11 @@ func _build_summary() -> void:
 		child.queue_free()
 	var board: Dictionary = data.boards.get(data.body, {})
 	var location: Dictionary = data.get("summary", {}).get("location", {})
-	var inline_position: bool = not board.is_empty() and board.get("rectangular", true) and location.get("label", "Position") == "Position" and data.objects[0].type != "Part::Mirroring"
-	if not inline_position and not location.is_empty(): _show_location(location)
+	var inline_position := _inline_position()
+	var has_values: bool = not data.get("summary", {}).get("values", []).is_empty()
+	if not inline_position and not location.is_empty() and not has_values: _show_location(location)
 	if board.is_empty() or not board.get("rectangular", true):
-		var dims: Array = data.get("summary", {}).get("dimensions", [])
+		var dims: Array = data.get("summary", {}).get("dimensions", []) if board.is_empty() or not has_values else []
 		summary.visible = not dims.is_empty() or not board.is_empty() or not location.is_empty()
 		if not dims.is_empty():
 			var ro_title := Label.new()
@@ -480,6 +503,156 @@ func _build_summary() -> void:
 		if absf(off) > 1e-6: header_txt += " (offset %s)" % _format_mm(off)
 		linked_label.text = "%s\nCurrent evaluated length: %s" % [header_txt, _format_mm(float(linked_dim.get("value_mm", board.sizes[board.linked_axis])))]
 		summary.add_child(linked_label)
+
+func _inline_position() -> bool:
+	"""A plain rectangular board shows its position beside its sizes."""
+	var board: Dictionary = data.get("boards", {}).get(data.get("body", ""), {})
+	var location: Dictionary = data.get("summary", {}).get("location", {})
+	return not board.is_empty() and board.get("rectangular", true) and location.get("label", "Position") == "Position" \
+		and not data.get("objects", []).is_empty() and data.objects[0].type != "Part::Mirroring"
+
+
+func _build_values() -> void:
+	for child in values_box.get_children():
+		values_box.remove_child(child)
+		child.queue_free()
+	var board: Dictionary = data.get("boards", {}).get(data.get("body", ""), {})
+	var grid: bool = not board.is_empty() and board.get("rectangular", true)   # sizes already shown beside the fits
+	var one_board: bool = not data.get("objects", []).is_empty()
+	for section in data.get("summary", {}).get("values", []):
+		if grid and section.get("main", false): continue
+		if section.key == "position" and _inline_position(): continue
+		_add_section(section, one_board)
+	values_box.visible = values_box.get_child_count() > 0
+
+
+func _fill(text: String, lengths: Array) -> String:
+	"""A worker's '= 3 × {0}' with its lengths in display units."""
+	for i in lengths.size(): text = text.replace("{%d}" % i, _format_mm(float(lengths[i])))
+	return text
+
+
+func _add_section(section: Dictionary, open: bool) -> void:
+	var box := VBoxContainer.new()
+	box.name = "section_" + str(section.key).replace(".", "_")
+	values_box.add_child(box)
+	var body := VBoxContainer.new()
+	var title := str(section.get("title", ""))
+	if section.get("fold", false):           # shapes drawn on the board fold behind their name in an array's panel
+		var toggle := Button.new()
+		toggle.name = "fold"
+		toggle.toggle_mode = true
+		toggle.flat = true
+		toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var brief := _fill(str(section.get("summary", "")), section.get("summary_mm", []))
+		var label_for := func(on: bool) -> String: return ("▾ " if on else "▸ ") + title + ("  " + brief if brief != "" else "")
+		toggle.button_pressed = open
+		toggle.text = label_for.call(open)
+		body.visible = open
+		toggle.toggled.connect(func(on: bool):
+			body.visible = on
+			toggle.text = label_for.call(on))
+		box.add_child(toggle)
+	else:
+		var heading := Label.new()
+		heading.text = title
+		heading.add_theme_font_size_override("font_size", 13)
+		box.add_child(heading)
+	if str(section.get("note", "")) != "":
+		var note := Label.new()
+		note.text = str(section.note)
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		note.add_theme_font_size_override("font_size", 11)
+		note.add_theme_color_override("font_color", CALCULATED)
+		(body if section.get("fold", false) else box).add_child(note)
+	box.add_child(body)
+	for entry in section.get("fields", []): _add_value(entry, body)
+	for action in section.get("buttons", []):
+		var button := Button.new()
+		button.text = str(action.label)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.pressed.connect(func(): _act(action))
+		body.add_child(button)
+
+
+func _value_text(entry: Dictionary) -> String:
+	match str(entry.get("unit", "mm")):
+		"mm": return _format_mm(float(entry.value))
+		"deg": return "%s°" % String.num(float(entry.value), 4)
+	return str(int(entry.value))
+
+
+func _add_value(entry: Dictionary, parent: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	row.name = "value_" + str(entry.key).replace(".", "_")
+	parent.add_child(row)
+	var label := Label.new()
+	label.text = str(entry.label)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	var input := LineEdit.new()
+	input.name = "input"
+	input.custom_minimum_size.x = 120
+	input.text = _value_text(entry)
+	var change = entry.get("edit")
+	input.editable = change != null
+	input.tooltip_text = "Enter to apply" if change != null else "Read-only"
+	row.add_child(input)
+	if entry.get("calculated", false):       # greyed with a dashed outline, and says what it comes from
+		input.add_theme_color_override("font_color", CALCULATED)
+		input.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+		input.add_theme_stylebox_override("read_only", StyleBoxEmpty.new())
+		var dash := Control.new()
+		dash.name = "dashed"
+		dash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dash.set_anchors_preset(Control.PRESET_FULL_RECT)
+		input.add_child(dash)
+		dash.draw.connect(func():
+			var r := Rect2(Vector2(0.5, 0.5), dash.size - Vector2.ONE)
+			for edge in [[r.position, Vector2(r.end.x, r.position.y)], [Vector2(r.end.x, r.position.y), r.end],
+					[r.end, Vector2(r.position.x, r.end.y)], [Vector2(r.position.x, r.end.y), r.position]]:
+				dash.draw_dashed_line(edge[0], edge[1], CALCULATED, 1.0, 3.0))
+		var source := Label.new()
+		source.name = "source_" + str(entry.key).replace(".", "_")
+		source.text = _fill(str(entry.get("source", "")), entry.get("source_mm", []))
+		source.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		source.add_theme_font_size_override("font_size", 11)
+		source.add_theme_color_override("font_color", CALCULATED)
+		parent.add_child(source)
+		if change != null:
+			input.tooltip_text = "Calculated %s · type to change %s" % [source.text,
+				"its row: it leaves the row" if str(change.get("type", "")) == "move" else "what it comes from"]
+	if change != null:
+		input.text_submitted.connect(func(text: String): submit_value(entry, text))
+
+
+func submit_value(entry: Dictionary, text: String) -> void:
+	"""Every value goes back as one op: a property_edit (H285 step 5), or a copy's typed position as a move out of
+	its row (the design's 'Take out of the row')."""
+	if data.is_empty(): return
+	var change: Dictionary = entry.edit
+	var typed := text.strip_edges()
+	var length: Dictionary = evaluate_length.call(typed) if str(entry.get("unit", "mm")) == "mm" else {}
+	if str(change.get("type", "")) == "move":
+		if not length.get("ok", false):
+			status.text = "Enter a length"
+			status.visible = true
+			return
+		var vector := [0.0, 0.0, 0.0]
+		vector[int(change.axis)] = float(length.mm) - float(entry.value)
+		edit_requested.emit({"type": "move", "targets": [change.body], "vector": vector, "detach": true})
+		return
+	if length.get("ok", false): typed = String.num(float(length.mm), 9) + " mm"   # a bare number in the model's units (G06)
+	edit_requested.emit({"body": data.body, "object": change.object, "property": change.property,
+		"value": str(change.template).replace("{}", typed), "mode": "value", "expected": change.expected})
+
+
+func _act(action: Dictionary) -> void:
+	if action.action == "detach":
+		edit_requested.emit({"type": "detach", "targets": [action.body]})
+	else:
+		select_requested.emit(str(action.action), str(action.body))
+
 
 func _vec(a: Array) -> Vector3:
 	return Vector3(a[0],a[1],a[2])

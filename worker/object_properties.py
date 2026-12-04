@@ -6,7 +6,8 @@ dependency chain, writability, and `expected` snapshot before mutating. Drawings
 Entry points: related, describe, inspect, apply."""
 import math
 import FreeCAD as App
-from naming import ModelNames
+from common import TOL, V, rotation_from, unit
+from naming import ModelNames, _profile
 
 SCALARS = {'App::PropertyLength', 'App::PropertyDistance', 'App::PropertyAngle',
            'App::PropertyFloat', 'App::PropertyFloatConstraint', 'App::PropertyInteger',
@@ -88,6 +89,56 @@ def _property_fields(obj, prop, exprs):
         yield field(prop, prop, value, 'read', False, exprs)
 
 
+# ---------- Napkin's own values of a native object (H285): a sketch's radius, a profile's turn on its face ----------
+
+def _radius_constraint(obj):
+    if obj.TypeId != 'Sketcher::SketchObject':
+        return None
+    return next((i for i, c in enumerate(obj.Constraints) if c.Type == 'Radius'), None)
+
+
+def _spin_frame(rotation):
+    """The profile's normal and the level reference axes its turn is read from (as a new board's pose, A47)."""
+    n = rotation.multVec(V(0, 0, 1))
+    x_ref = V(1, 0, 0) if abs(n.z) > 0.9 else unit(V(0, 0, 1).cross(n))
+    x_ref = unit(x_ref - n * x_ref.dot(n))
+    return n, x_ref, n.cross(x_ref)
+
+
+def spin_of(obj):
+    """How far the profile is turned about its own normal, in degrees."""
+    rotation = obj.Placement.Rotation
+    n, x_ref, y_ref = _spin_frame(rotation)
+    x = rotation.multVec(V(1, 0, 0))
+    angle = math.degrees(math.atan2(x.dot(y_ref), x.dot(x_ref)))
+    return 0.0 if abs(angle) < 1e-9 else angle
+
+
+def _set_spin(obj, degrees):
+    """Turn a profile to `degrees` about its normal, around its centre (a rectangle's middle, a circle's centre)."""
+    place = obj.Placement
+    n, x_ref, y_ref = _spin_frame(place.Rotation)
+    a = math.radians(degrees)
+    x = x_ref * math.cos(a) + y_ref * math.sin(a)
+    rotation = rotation_from(x, n.cross(x), n)
+    half = V(float(obj.Length) / 2, float(obj.Width) / 2, 0) if obj.TypeId == 'Part::Plane' else V()
+    centre = place.Base + place.Rotation.multVec(half)
+    obj.Placement = App.Placement(centre - rotation.multVec(half), rotation)
+
+
+def _is_profile(obj):
+    return obj.TypeId == 'Part::Plane' or _radius_constraint(obj) is not None
+
+
+def napkin_fields(obj):
+    rows = []
+    if (index := _radius_constraint(obj)) is not None:
+        rows.append(field('Radius', 'Constraints.Radius', '%.12g mm' % obj.Constraints[index].Value, 'length', True, {}))
+    if _is_profile(obj):
+        rows.append(field('Rotation on its face', 'Placement.Spin', '%.12g °' % spin_of(obj), 'angle', True, {}))
+    return rows
+
+
 def describe(obj):
     rows = []
     exprs = expressions(obj)
@@ -98,6 +149,7 @@ def describe(obj):
         except Exception:
             fields = [field(prop, prop, 'Unreadable', 'read', False, exprs or {})]
         rows.extend(fields)
+    rows.extend(napkin_fields(obj))
     priority = {'Label': 0, 'Length': 1, 'Width': 2, 'Height': 3, 'LengthFwd': 4, 'LengthRev': 5}
     rows.sort(key=lambda row: (priority.get(row['path'], 10 if row['path'].startswith('Placement.') else 20), row['path']))
     return dict(name=obj.Name, label=obj.Label, type=obj.TypeId, fields=rows)
@@ -253,7 +305,193 @@ def _inspect_group(model, body, group, names):
                    **names.group_details(body, group))
     if (location := _group_location(model, group, arrays)) is not None:
         summary["location"] = location
+    if kind == 'row' and arrays:
+        values = PanelValues(model)
+        master = next((a for a in arrays if a.SSSource == source.BodyId), arrays[0])
+        sections = values.array(master, model.body(master.SSSource))
+        if not any(assemblies):          # a row of boards: the member's own values follow, shared by all (H285)
+            sections += values.board(source)
+            summary['shared'] = _shared_note(model, source)
+        summary['values'] = sections
+    elif kind == 'component':
+        summary['values'] = PanelValues(model).board(members[0])
+        summary['shared'] = _shared_note(model, members[0])
     return dict(body=body, summary=summary, boards={}, objects=[], references=[])
+
+
+# ---------- The panel's values (H285, T181): what a person edits, each traced to the native property it writes ----------
+
+FACE_WORDS = {(0, -1): 'left', (0, 1): 'right', (1, -1): 'front', (1, 1): 'back', (2, -1): 'bottom', (2, 1): 'top'}
+
+
+def _face_word(n):
+    i = max(range(3), key=lambda k: abs(n[k]))
+    return FACE_WORDS[(i, 1 if n[i] > 0 else -1)] if abs(n[i]) > 0.999 else 'a sloping'
+
+
+class PanelValues:
+    """Sections of values for the Properties panel. A field's `edit` names the native property a typed value is
+    written to through `property_edit` (with `template` around the typed text when the value is worked out from
+    another one), or `{"type": "move"}` for a copy's position, which takes it out of its row (I32). A calculated
+    field says what it comes from (`source`, its `{N}` standing for `source_mm[N]` in display units)."""
+
+    def __init__(self, model):
+        self.model = model
+        self.rows = {}
+
+    def row(self, obj, path):
+        rows = self.rows.get(obj.Name)
+        if rows is None:
+            rows = self.rows[obj.Name] = {f['path']: f for f in describe(obj)['fields']}
+        return rows.get(path)
+
+    def source_of(self, expression):
+        import re
+        roles = {getattr(self.model.doc.getObject(name), 'SSRole', '') for name in re.findall(r'([A-Za-z_]\w*)\.', expression)
+                 if self.model.doc.getObject(name) is not None}
+        if 'array' in roles:
+            return 'from the row'
+        if 'assembly' in roles or 'SSPose' in expression:
+            return 'from the assembly'
+        return '= ' + expression
+
+    def edit(self, obj, path, template='{}'):
+        row = self.row(obj, path)
+        if row is None or not row['editable'] or row['expression']:
+            return None
+        return dict(object=obj.Name, property=path, template=template,
+                    expected=dict(value=row['value'], expression=row['expression']))
+
+    def field(self, key, label, value, obj=None, path=None, *, unit='mm', calculated=False, source='',
+              source_mm=(), edit=None):
+        if obj is not None and edit is None:
+            row = self.row(obj, path)
+            if row is not None and row['expression'] and not calculated:
+                calculated, source, source_mm = True, self.source_of(row['expression']), ()
+            elif not calculated:
+                edit = self.edit(obj, path)
+        return dict(key=key, label=label, value=value, unit=unit, calculated=calculated, source=source,
+                    source_mm=list(source_mm), edit=edit)
+
+    def shape(self, base, key):
+        """A 2D shape's own values: its sizes and its turn on its face."""
+        if base is None:
+            return 'Outline', [], '', []
+        kind = _profile({}, base)[0]
+        kind = 'Outline' if kind == 'Drawing' else kind
+        fields, summary, summary_mm = [], '', []
+        if base.TypeId == 'Part::Plane':
+            fields += [self.field(key + '.length', 'Length', float(base.Length), base, 'Length'),
+                       self.field(key + '.width', 'Width', float(base.Width), base, 'Width')]
+            summary, summary_mm = '{0} × {1}', [float(base.Length), float(base.Width)]
+        elif (index := _radius_constraint(base)) is not None:
+            radius = float(base.Constraints[index].Value)
+            fields.append(self.field(key + '.radius', 'Radius', radius, base, 'Constraints.Radius'))
+            summary, summary_mm = 'radius {0}', [radius]
+            if getattr(base, 'SSRole', '') == 'polygon-profile':
+                fields.append(self.field(key + '.sides', 'Sides', len(base.Geometry) - 1, unit=''))
+        return kind, fields, summary, summary_mm
+
+    def turn(self, base, key):
+        return [self.field(key + '.rotation', 'Rotation', spin_of(base), base, 'Placement.Spin', unit='deg')] \
+            if base is not None and _is_profile(base) else []
+
+    @staticmethod
+    def is_cut(ext):
+        return any(o.TypeId == 'Part::Cut' or getattr(o, 'SSRole', '') == 'cutters' for o in ext.InList)
+
+    def board(self, obj):
+        """The shape a board is made from: its 2D shape, its pull, then each shape drawn on it with its cut or pull."""
+        definition = self.model.definition(obj)
+        extrusions = [o for o in getattr(definition, 'Group', []) if o.TypeId == 'Part::Extrusion']
+        if not extrusions:
+            return []
+        main = extrusions[0]
+        kind, fields, _, _ = self.shape(main.Base, 'shape')
+        sections = [dict(key='shape', title=kind, main=True, fields=fields + self.turn(main.Base, 'shape')),
+                    dict(key='pull', title='Pull', main=True,
+                         fields=[self.field('pull.length', 'Length', float(main.LengthFwd), main, 'LengthFwd')])]
+        for number, ext in enumerate(extrusions[1:], 1):
+            key, base, cut = f'feature{number}', ext.Base, self.is_cut(ext)
+            kind, fields, summary, summary_mm = self.shape(base, key)
+            normal = unit(ext.Dir) * (-1 if cut else 1)
+            if base is not None and _is_profile(base):
+                at = base.Placement.Base
+                fields += [self.field(f'{key}.{c}', f'{c.upper()} on face', float(at[i]), base, f'Placement.Base.{c}')
+                           for i, c in enumerate('xyz') if abs(normal[i]) < 0.999]
+            fields += self.turn(base, key)
+            if getattr(ext, 'SSThrough', False):
+                fields.append(self.field(key + '.depth', 'Depth', float(ext.LengthFwd), calculated=True,
+                                         source='through the board'))
+            else:
+                fields.append(self.field(key + '.depth', 'Depth' if cut else 'Length', float(ext.LengthFwd),
+                                         ext, 'LengthFwd'))
+            sections.append(dict(key=key, title=f"{kind} and {'cut' if cut else 'pull'}",
+                                 note=f'on the {_face_word(normal)} face', fold=True, summary=summary,
+                                 summary_mm=summary_mm, fields=fields))
+        return sections
+
+    def holder_position(self, holder, key='position'):
+        return [self.field(f'{key}.{c}', c.upper(), float(holder.Placement.Base[i]), holder, f'Placement.Base.{c}')
+                for i, c in enumerate('xyz')]
+
+    def position(self, obj):
+        """A board's position (A47): a copy's comes from its row, Board 1's is the row's, a free board holds its own."""
+        model, bid = self.model, obj.BodyId
+        if model.is_mirror(obj):
+            return []
+        slot = model.row_slot(obj)
+        rows = [a for a in model.arrays_of(obj) if getattr(a, 'SSSource', '') == bid] if slot is None else []
+        at = obj.Placement.Base
+        if slot is not None:
+            fields = [self.field(f'position.{c}', c.upper(), float(at[i]), calculated=True, source='from the row',
+                                 edit=dict(type='move', body=bid, axis=i)) for i, c in enumerate('xyz')]
+            return [dict(key='position', title='Position', fields=fields,
+                         buttons=[dict(label='Take out of the row', action='detach', body=bid),
+                                  dict(label='Select the row', action='select_row', body=bid)])]
+        if rows and not hasattr(rows[0], 'Origin'):
+            return [dict(key='position', title='Position', note=f'held by the row: {obj.Label} sits at its start',
+                         fields=self.holder_position(rows[0]))]
+        return [dict(key='position', title='Position',
+                     fields=[self.field(f'position.{c}', c.upper(), float(at[i]), obj, f'Placement.Base.{c}')
+                             for i, c in enumerate('xyz')])]
+
+    def array(self, arr, first):
+        """An array's Number (the boards in it, I87), Offset and Span (each worked out from the other, T180) and
+        its position (A47: the row holds it)."""
+        count, step, distributed = int(arr.Count), arr.Step, bool(getattr(arr, 'Distributed', False))
+        span = arr.Span if distributed else step * count
+        fields = [self.field('number', 'Number', count + 1, unit='')]
+        axes = [i for i in range(3) if abs(step[i]) > TOL or abs(span[i]) > TOL] or [0]
+        for i in axes:
+            c = 'xyz'[i]
+            suffix = f' {c.upper()}' if len(axes) > 1 or i else ''
+            if count < 1:
+                fields.append(self.field(f'offset.{c}', 'Offset' + suffix, float(step[i]), arr, f'Step.{c}'))
+            elif distributed:
+                fields += [self.field(f'offset.{c}', 'Offset' + suffix, float(step[i]), calculated=True,
+                                      source=f'= {{0}} / {count}', source_mm=[float(span[i])],
+                                      edit=self.edit(arr, f'Span.{c}', f'({{}}) * {count}')),
+                           self.field(f'span.{c}', 'Span' + suffix, float(span[i]), arr, f'Span.{c}')]
+            else:
+                fields += [self.field(f'offset.{c}', 'Offset' + suffix, float(step[i]), arr, f'Step.{c}'),
+                           self.field(f'span.{c}', 'Span' + suffix, float(span[i]), calculated=True,
+                                      source=f'= {count} × {{0}}', source_mm=[float(step[i])],
+                                      edit=self.edit(arr, f'Step.{c}', f'({{}}) / {count}'))]
+        sections = [dict(key='array', title='Array', note=f"made with {'/' if distributed else '×'}{count}",
+                         fields=fields)]
+        if not hasattr(arr, 'Origin'):
+            sections.append(dict(key='position', title='Position', note=f'{first.Label} sits at its start',
+                                 fields=self.holder_position(arr),
+                                 buttons=[dict(label=f'Select {first.Label}', action='select_board',
+                                               body=first.BodyId)]))
+        return sections
+
+
+def _shared_note(model, obj):
+    definition = model.definition(obj)
+    count = sum(1 for o in model.bodies().values() if model.definition(o).Name == definition.Name)
+    return f'Changes here change all {count}' if count > 1 else ''
 
 
 def _shape_reference(obj):
@@ -287,6 +525,10 @@ def inspect(model, body, group=None, *, applied=()):
     objs = related(model, body)
     summary = _summary(model, body, boards, objs)
     summary.update(names.board_details(body))
+    root = model.body(body)
+    values = PanelValues(model)
+    summary['values'] = values.board(root) + values.position(root)
+    summary['shared'] = _shared_note(model, root)
     return dict(body=body, boards=boards, summary=summary,
                 objects=[describe(o) for o in objs],
                 references=[dict(name=o.Name, label=o.Label) for o in model.doc.Objects if _shape_reference(o)])
@@ -338,7 +580,12 @@ def apply(model, op):
         if row['expression']:
             obj.setExpression(path, None)
         parts = path.split('.')
-        if len(parts) == 1:
+        if path == 'Constraints.Radius':
+            if value < TOL: raise ValueError('Enter a radius above zero')
+            obj.setDatum(_radius_constraint(obj), App.Units.Quantity(f'{value} mm'))
+        elif path == 'Placement.Spin':
+            _set_spin(obj, value)
+        elif len(parts) == 1:
             setattr(obj, path, value)
         elif len(parts) == 3:  # placement translation; reassign the native Placement
             place = getattr(obj, parts[0])
