@@ -346,3 +346,7 @@
 ### 2026-12-04 08:52 — H295 (gemini, b1b85733-1f9f-4247-998a-cd8c47ae5967, first submit)
 - **How was working on this job in our code base?** Clear digest brief; fdbb9fcd and 595cf24a had already landed 10 of the earlier items on main, and P22 small-fix scope let me land 3 doc/pin fixes directly.
 - **Any improvements you can think of?** Note that H277 was listed twice in the brief's Entries list (same as in docs/worker-feedback.md), so deduplicating on read in job.py will keep future digest lists exact.
+
+### 2026-12-04 09:21 — H296 (gemini, 151f3e7d-a56a-43f5-ae36-9e0693fe1072, first submit)
+- **How was working on this job in our code base?** Clean digest brief with exact entry keys and reading path; H295 was already merged on main so its 3 P22 fixes were easy to verify.
+- **Any improvements you can think of?** Deduplicated unread_feedback keys on read in tools/job.py as a P22 fix; remaining live items are in the handoff recommendations.
