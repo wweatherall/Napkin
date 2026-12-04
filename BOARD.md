@@ -72,7 +72,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H292 | large | **Done**: for review (claude) | An array's Number is editable in the Properties panel | [H292](docs/handoff/H292-editable-array-number.md) |  |
 | H293 | large | **Done**: for review (claude) | Ungroup: take a board out of an assembly | [H293](docs/handoff/H293-leave-assembly.md) |  |
 | H294 | medium | **Done**: for review (codex) | Load-aware tests: waits scale with the machine's load | [H294](docs/handoff/H294-load-aware-tests.md) |  |
 

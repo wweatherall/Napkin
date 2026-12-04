@@ -331,3 +331,7 @@
 ### 2026-12-04 08:47 — H291 (gemini, ac76dd7c-f649-4c60-a27f-8c250a4dbfb5, first submit)
 - **How was working on this job in our code base?** H291's brief pointed straight at the symptom and H286's screenshot made the visual bug immediately clear. The integrator's --scope reply was quick and caught that the opaque wave shader affects every confirmed-board wave and asked for TEST_YOUR_CODE_THOROUGHLY.sh. One snag: my first Godot probe used a relative --out path (resolved under viewport/ where the directory didn't exist) and wasn't wrapped in job.py run --, so it hung until killed.
 - **Any improvements you can think of?** 1) Remind probes/README.md (and probe READMEs) that --out and --shots passed to Godot --path viewport must be absolute paths and should be run via python3 tools/job.py run -- ...; 2) Refresh tests/reference/facetest and tests/reference/mirrortest (and viewport/tests/suites/join.gd) for A49/H286 so TEST_YOUR_CODE_THOROUGHLY.sh passes cleanly.
+
+### 2026-12-04 07:35 — H292 (claude, c1e33680-e26c-4233-b84c-2af4a9c2d93c, first submit)
+- **How was working on this job in our code base?** The brief's reading path was right and enough; the quick-step check was what found the real bug (selection not following the row).
+- **Any improvements you can think of?** A brief adding an op type could list the two tests that pin the op list (test_op_contracts sample, 99_op_registry) in Touches up front.

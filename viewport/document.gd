@@ -44,7 +44,7 @@ const OP_PREFIXES := {
 	"property_edit": "pr", "rename": "rn", "fit": "ft", "unfit": "uf",
 	"rect": "r", "circle": "r", "polygon": "r", "line": "r", "arc": "r",
 	"new_board": "nb", "push_pull": "pp", "resize_stock": "rs",
-	"mirror": "m", "move": "mv", "make_unique": "mu", "detach": "dt", "make_assembly": "as",
+	"mirror": "m", "move": "mv", "make_unique": "mu", "detach": "dt", "make_assembly": "as", "array_number": "an",
 	"set_material": "sm", "turn_grain": "tg", "hide": "hd", "delete": "del",
 }
 
@@ -625,6 +625,7 @@ static func _op_refs(op: Dictionary) -> Array:
 	out.append_array(op.get("targets", []))
 	if op.has("cut"): out.append_array([op["cut"]["body"], op["cut"]["op"]])
 	if op["type"] in ["make_component", "property_edit", "unfit"]: out.append(op["body"])
+	if op["type"] == "array_number": out.append_array([op["body"], op["row"]])
 	if op["type"] == "rename": out.append(op["object_id"])
 	if op["type"] == "fit": out.append_array([op["body"], op["target_body"]])
 	if op["type"] == "new_board" and op.get("assembly", "") != "": out.append(op["assembly"])

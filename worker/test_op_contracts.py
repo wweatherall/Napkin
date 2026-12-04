@@ -104,6 +104,13 @@ def _prepare_op(m, op_id, contract, include_optional, shared):
         m.apply({"id": _next_tag("mv"), "type": "move", "targets": [src], "vector": [200, 0, 0],
                  "copy": True, "count": 2, "new_ids": [c1, c2]})
         op["targets"] = [c1]
+    elif op_type == "array_number":
+        src, row = _make_board(m, "row"), _next_tag("mv")
+        m.apply({"id": row, "type": "move", "targets": [src], "vector": [200, 0, 0],
+                 "copy": True, "count": 2, "new_ids": [_next_tag("row_c"), _next_tag("row_c")]})
+        op.update(body=src, row=row)
+        if include_optional:
+            op.update(number=4, new_ids=[_next_tag("row_c")])
     elif op_type == "make_unique":
         src = _make_board(m, "comp")
         c1 = _next_tag("comp_c")

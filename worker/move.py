@@ -28,6 +28,18 @@ CONTRACTS = [
         "tool": "viewport/tools/move_tool.gd",
     },
     {
+        "type": "array_number",
+        "fields": {
+            "body": {"required": True, "kind": "string", "description": "The row's first board (its source)."},
+            "row": {"required": True, "kind": "string", "description": "The id of the move that made the row."},
+            "number": {"required": True, "kind": "int-convertible", "description": "Boards in the row, at least 1."},
+            "new_ids": {"required": False, "kind": "[string]"},
+        },
+        "refers_to": ["body", "row"],
+        "creates": ["id", "new_ids"],
+        "tool": "viewport/property_panel.gd",
+    },
+    {
         "type": "make_component",
         "fields": {
             "body": {"required": True, "kind": "string"},
@@ -486,6 +498,49 @@ class MoveActions:
             for assembly, anchor, copies in made_groups.values():
                 self.finish_assembly_copy(assembly, anchor, copies)
         return list(dict.fromkeys(changed))
+
+    def op_array_number(self, op):
+        """An array's Number typed in the Properties panel (H292, T237): copies are added at the end of the row or the
+        last ones deleted (as Delete would, made unique or not), in one undo step. A row made with /N keeps its Span
+        and works its Offset out again; one made with Nx keeps its Offset and its Span grows or shrinks."""
+        source = self.body(op["body"])
+        arr = next((a for a in self.arrays_of(source)
+                    if a.SSSource == source.BodyId and getattr(a, "SSOp", "") == op["row"]), None)
+        if arr is None:
+            raise OpError(f"'{op['body']}' doesn't start a row made by '{op['row']}'", about=[op["body"]])
+        number = int(op["number"])
+        if number < 1:
+            raise OpError("an array keeps at least its first board: Number is 1 or more", about=[op["body"]])
+        if any(path == "Count" for path, _ in arr.ExpressionEngine):
+            raise OpError("this array's Number follows an expression", about=[op["body"]])
+        if getattr(self.assembly_of(source), "SSParentArray", "") == arr.Name or self.is_mirror(source):
+            raise OpError("a row of assemblies changes its Number with Move ×N", about=[op["body"]])
+        old, new = int(arr.Count), number - 1
+        changed = [m.BodyId for m in self.row_members(arr)]
+        doomed = [m.BodyId for m in self.row_members(arr) if m.SSArrayIndex > new]
+        if doomed:
+            self.op_delete({"targets": doomed})
+        if arr.Distributed:
+            if new < 1:                                  # no slots: Span / 0 has no Offset, so the Offset holds still
+                step = V(arr.Step)
+                for c in "xyz":
+                    arr.setExpression(f"Step.{c}", None)
+                arr.Step = step
+            elif not any(path.startswith("Step") for path, _ in arr.ExpressionEngine):
+                for c in "xyz":
+                    arr.setExpression(f"Step.{c}", f"Span.{c} / Count")
+        arr.Count = new
+        if not arr.Distributed and not any(path.startswith("Span") for path, _ in arr.ExpressionEngine):
+            arr.Span = arr.Step * new
+        new_ids = list(op.get("new_ids", []))
+        step = V(arr.Span) * (1.0 / new) if arr.Distributed and new else V(arr.Step)
+        for i in range(old + 1, new + 1):
+            nid = new_ids.pop(0) if new_ids else f"{source.BodyId}_{i + 1}"
+            if nid in self.bodies():
+                raise OpError(f"'{nid}' is already a board", about=[op["body"]])
+            self.copy_body(source, nid, step * i, arr, i)
+            changed.append(nid)
+        return list(dict.fromkeys([source.BodyId] + changed))
 
     def detach_array_member(self, obj):
         for target, path in self.row_motion(obj):
