@@ -129,6 +129,7 @@ with tempfile.TemporaryDirectory(prefix="test-scope-", dir=os.environ.get("TESTD
     git(main, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "init")
 
     # Batch merge: the merges are committed, so HEAD alone shows nothing; GATE_BASE names the commit before them.
+    saved_base = os.environ.pop("GATE_BASE", None)     # run inside a batch gate: start from no base
     first = subprocess.run(["git", "rev-parse", "HEAD"], cwd=main, capture_output=True, text=True).stdout.strip()
     (main / "worker" / "foo.py").write_text("# v2\n")
     git(main, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qam", "batch merge")
@@ -140,7 +141,15 @@ with tempfile.TemporaryDirectory(prefix="test-scope-", dir=os.environ.get("TESTD
     finally:
         os.environ.pop("GATE_BASE", None)
     check("batch merge committed, GATE_BASE -> its files", got == ["worker/foo.py"], got)
+    os.environ["GATE_BASE"] = "0" * 40      # a gate's base leaking into a test's own repo is ignored
+    try:
+        got = test_scope.changed_files(str(main))
+    finally:
+        os.environ.pop("GATE_BASE", None)
+    check("GATE_BASE not in this repo -> HEAD", got == [], got)
     git(main, "reset", "-q", "--hard", first)
+    if saved_base:
+        os.environ["GATE_BASE"] = saved_base
 
     # Clean main -> no changed files -> full
     rc, scope, files = run_cli(main)
