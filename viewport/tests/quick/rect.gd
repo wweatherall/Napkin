@@ -17,10 +17,10 @@ func run() -> void:
 	await harness._drag_to(Vector3(200, 100, 0), 9); await harness._button(false)
 	var r: Array = harness._last_rect()
 	harness._ok("press-drag-release draws a 200 x 100", r[0] == 1 and r[1] == [200.0, 100.0], r)
-	await harness._drag_to(Vector3(300, 0, 0), 4); await harness._button(true); await harness._button(false)
+	await harness._drag_to(Vector3(300, 0, 0), 4); await harness._press()
 	await harness._drag_to(Vector3(400, 150, 0), 9)
 	harness._ok("after one click and a move, nothing is made yet", harness._last_rect()[0] == 1, harness._last_rect())
-	await harness._button(true); await harness._button(false)
+	await harness._press()
 	r = harness._last_rect()
 	harness._ok("the second click finishes a 100 x 150", r[0] == 2 and r[1] == [100.0, 150.0], r)
 
@@ -28,8 +28,8 @@ func run() -> void:
 	await harness._fresh("rect_amend")
 	await harness._view(Vector3(300, 200, 0), -30, -50, 1.4)
 	m.set_tool("rect")
-	await harness._drag_to(Vector3(300, 100, 0), 4); await harness._button(true); await harness._button(false)
-	await harness._drag_to(Vector3(200, 250, 0), 9); await harness._button(true); await harness._button(false)
+	await harness._drag_to(Vector3(300, 100, 0), 4); await harness._press()
+	await harness._drag_to(Vector3(200, 250, 0), 9); await harness._press()
 	await harness._wait_confirm()
 	var orig: Dictionary = m.ops.back().duplicate(true)
 	var rid: String = orig["id"]
@@ -72,8 +72,8 @@ func run() -> void:
 		[switched_to_push, m.tool, m.ops.back()])
 
 	# Undo after amending reverts in one step, and typing after undo does not resurrect or alter an earlier op.
-	await harness._drag_to(Vector3(0, 0, 0), 4); await harness._button(true); await harness._button(false)
-	await harness._drag_to(Vector3(60, 40, 0), 9); await harness._button(true); await harness._button(false)
+	await harness._drag_to(Vector3(0, 0, 0), 4); await harness._press()
+	await harness._drag_to(Vector3(60, 40, 0), 9); await harness._press()
 	await harness._type("70, 50\n")
 	await harness._wait_confirm()
 	var count_before_undo := m.ops.size()
@@ -100,13 +100,13 @@ func run() -> void:
 		toggled_on and reset_on_switch, [toggled_on, reset_on_switch, m.tools["rect"].tip(), m.tools["rect"].hint()])
 
 	await harness._key(KEY_R)
-	await harness._drag_to(Vector3(0, 0, 0), 4); await harness._button(true); await harness._button(false)
+	await harness._drag_to(Vector3(0, 0, 0), 4); await harness._press()
 	await harness._drag_to(Vector3(80, 60, 0), 6)
 	var label_edge: String = m.tools["rect"].vcb_label()
-	await harness._button(true); await harness._button(false)
+	await harness._press()
 	await harness._drag_to(Vector3(-30, 40, 0), 6)
 	var label_width: String = m.tools["rect"].vcb_label()
-	await harness._button(true); await harness._button(false)
+	await harness._press()
 	await harness._wait_confirm()
 	var rot_op: Dictionary = m.ops.back().duplicate(true)
 	var rot_pts: PackedVector3Array = m.rects.get(rot_op.get("id", ""), {}).get("pts", PackedVector3Array())
@@ -128,7 +128,7 @@ func run() -> void:
 		[rot_op.get("x"), drawn_x])
 
 	# Typed first-edge length and perpendicular width, then after-the-fact length, width amend.
-	await harness._drag_to(Vector3(200, 0, 0), 4); await harness._button(true); await harness._button(false)
+	await harness._drag_to(Vector3(200, 0, 0), 4); await harness._press()
 	await harness._drag_to(Vector3(260, 80, 0), 6)
 	await harness._type("150\n")
 	await harness._drag_to(Vector3(120, 60, 0), 6)

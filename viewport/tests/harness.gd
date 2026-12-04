@@ -9,9 +9,12 @@ var _q_section := ""
 var _q_times := []
 var _q_mark := 0
 var _q_fresh_ms := 0
+var _test_slack := 1.0
 
 
 func _ready() -> void:
+	var inherited := OS.get_environment("TEST_SLACK").to_float()
+	_test_slack = inherited if inherited >= 1.0 and inherited <= 4.0 else _load_sample().y
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
 
@@ -31,8 +34,10 @@ func _drag_to(p_model: Vector3, frames: int) -> void:
 	for i in range(1, frames + 1):
 		var s := a.lerp(b, ease(float(i) / frames, -2.0))
 		var ev := InputEventMouseMotion.new(); ev.position = s; ev.global_position = s
-		Input.parse_input_event(ev)
 		m.cursor2d.position = s
+		Input.parse_input_event(ev)
+		# Deliver each quick motion while the fake cursor still matches it. The next click uses the final preview.
+		if quick and m.suite == "quick": Input.flush_buffered_events()
 		await _frames(1)
 
 func _press() -> void:
@@ -42,6 +47,8 @@ func _press() -> void:
 		ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = pressed
 		ev.position = s; ev.global_position = s
 		Input.parse_input_event(ev)
+	# Both edges are one test click, with no rendered frame between them.
+	if quick and m.suite == "quick": Input.flush_buffered_events()
 	await _frames(1)
 
 func _click_at(p_model: Vector3) -> void:
@@ -85,9 +92,9 @@ func _hold(frames: int) -> void:
 	await _frames(frames)
 
 func _wait_wave() -> void:
-	await _wait_confirm()
-	while not m.op_waves.is_empty() or m.dirty or m.in_flight:
-		await _frames(1)
+	if not await _wait_confirm(): return
+	if not await _wait_until(func(): return m.op_waves.is_empty() and not m.dirty and not m.in_flight,
+			90000, "confirmation wave finishes"): return
 	await _frames(2 if quick else 12)            # quick test: the checks read state, not pixels (T48)
 
 func _view(target_m: Vector3, yaw_deg: float, pitch_deg: float, d: float) -> void:
@@ -192,9 +199,40 @@ func _top() -> float:
 		if b["id"] == "b1": return b["world_bbox"][5]
 	return -1.0
 
-func _ok(name: String, cond: bool, detail = "") -> void:
+func _ok(name: String, cond: bool, detail = "", slack := 0.0) -> void:
 	_q[0 if cond else 1] += 1
-	if not cond: print("QUICK FAIL [%s] %s  %s" % [_q_section, name, str(detail)])
+	if not cond:
+		var load_now := _load_sample().x
+		print("QUICK FAIL [%s] %s  %s  [load_1m=%.2f test_slack=%.3f]" % [
+			_q_section, name, str(detail), load_now, slack if slack > 0.0 else _test_slack])
+
+func _load_sample() -> Vector2:
+	var output := []
+	var helper := m._beside_project("tools/load_slack.py")
+	if OS.execute("python3", PackedStringArray([helper]), output) == 0:
+		var values := str(output[0]).strip_edges().split(" ")
+		return Vector2(values[0].to_float(), values[1].to_float())
+	return Vector2(0.0, 1.0)
+
+func _wait_until(ready: Callable, base_ms: int, name: String, detail = "") -> bool:
+	var slack := _test_slack
+	var checked := false
+	var started := Time.get_ticks_msec()
+	var deadline := started + ceili(base_ms * slack)
+	while not ready.call():
+		if Time.get_ticks_msec() >= deadline:
+			if checked:
+				_ok(name, false, detail, slack)
+				return false
+			checked = true
+			slack = maxf(slack, _load_sample().y)
+			deadline = started + ceili(base_ms * slack)
+			continue
+		await get_tree().process_frame
+	return true
+
+func _wait_model() -> bool:
+	return await _wait_until(func(): return m.opened, 20000, "model opens", m.model_path)
 
 func _bodies() -> Dictionary:
 	var out := {}
@@ -216,8 +254,7 @@ func _fresh(name: String, ops := [], own_file := false) -> void:
 	var shared := m.out_dir.path_join("quick_shared.FCStd")
 	if own_file or m.model_path != shared:
 		m.switch_model(shared if not own_file else m.out_dir.path_join("quick_%s.FCStd" % name), true)
-		var t0 := Time.get_ticks_msec()
-		while not m.opened and Time.get_ticks_msec() - t0 < 20000: await _frames(1)
+		if not await _wait_model(): return
 	else:
 		m._reset_model_state()
 	m.new_board = false; m.ui.update_toggles(); m.grid_snap = true
@@ -246,10 +283,9 @@ func _plank(i: int, origin: Vector3, size: Vector3) -> Array:
 # any lane order works, except reject -> trackpad -> models -> worker, which carry on from each other.
 
 func _wait_properties() -> void:
-	var deadline := Time.get_ticks_msec() + 10000
-	while m.properties_seq != m.seq and Time.get_ticks_msec() < deadline:
-		await _frames(1)
-	_ok("properties reply arrives for the current state", m.properties_seq == m.seq)
+	var name := "properties reply arrives for the current state"
+	if await _wait_until(func(): return m.properties_seq == m.seq, 10000, name):
+		_ok(name, true)
 
 func _frames(n := 2) -> void:
 	for i in n:
@@ -290,11 +326,7 @@ func _type(txt: String) -> void:
 		Input.parse_input_event(up)
 	await _frames(1)
 
-	var deadline := Time.get_ticks_msec() + 10000
-	while not m.length_pending.is_empty() and Time.get_ticks_msec() < deadline:
-		await _frames(1)
-	if not m.length_pending.is_empty():
-		_ok("a typed length came back from FreeCAD within 10 s", false, txt)
+	await _wait_until(func(): return m.length_pending.is_empty(), 10000, "typed length reply arrives from FreeCAD", txt)
 
 func _key_shift(k: Key) -> void:
 	await _menu_settle()
@@ -320,12 +352,11 @@ func _key(k: Key) -> void:
 	Input.parse_input_event(up)
 	await _frames(1)
 
-func _wait_confirm() -> void:
-	var t0 := Time.get_ticks_msec()
-	while m.dirty or m.in_flight:
-		await get_tree().process_frame
-		if Time.get_ticks_msec() - t0 > 90000: print("TIMEOUT waiting for worker"); return
+func _wait_confirm() -> bool:
+	if not await _wait_until(func(): return not m.dirty and not m.in_flight, 90000, "worker confirms changes"):
+		return false
 	await _frames(3)
+	return true
 
 
 func id(alias: String) -> String:

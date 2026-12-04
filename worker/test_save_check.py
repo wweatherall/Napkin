@@ -16,7 +16,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-from test_link import Checks, Window, board_ops, fresh_model, start_worker, sync
+from test_link import Checks, Deadline, Window, board_ops, fresh_model, start_worker, sync
 import save_check
 
 tmp = os.path.abspath(os.environ.get("TESTDIR") or tempfile.mkdtemp(prefix="napkin-save-check-"))
@@ -58,8 +58,8 @@ def tamper(path):
 
 
 def log_has(worker, pattern, since=0, timeout=60):
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
+    deadline = Deadline(timeout)
+    while deadline.remaining():
         with open(worker.log, "rb") as f:
             text = f.read()[since:].decode(errors="replace")
         if re.search(pattern, text):
@@ -91,7 +91,7 @@ try:
           res and res["ok"] and res["differences"] == [] and res["rev"] == saved_msg["rev"], res)
     check("not before the person has been idle SERVE_SAVE_CHECK_IDLE_S", waited >= 2.5, waited)
     print(f"  the check took {res and res.get('ms')} ms in the background", flush=True)
-    check("a save already checked isn't checked again", w.wait("save_check", model=a, timeout=5) is None)
+    check("a save already checked isn't checked again", w.wait("save_check", model=a, timeout=5, fixed=True) is None)
 
     # --- a file changed on disk after its save is reported ---
     b = fresh_model(tmp, "changed")

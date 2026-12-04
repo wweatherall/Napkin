@@ -19,10 +19,16 @@ import shutil
 import socket
 import stat
 import subprocess
+import sys
 import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "tools"))
+from load_slack import Deadline, run_load, run_with_timeout
+
+# A test launched directly takes its start sample on import.
+run_load()
 FC = os.environ.get("FREECAD", "/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd")
 
 
@@ -59,7 +65,10 @@ class Window:
     and Window.drop() to test P42 window gone (disconnect without bye).
     """
     def __init__(self, port):
-        self.sock = socket.create_connection(("127.0.0.1", port), timeout=60)
+        self.sock = Deadline(60).retry(
+            lambda remaining: socket.create_connection(("127.0.0.1", port), timeout=remaining),
+            socket.timeout,
+        )
         self.buf = b""
         self.extra = []                     # unsolicited events (saved, focus, outside_save)
         self.seq = 0
@@ -81,33 +90,38 @@ class Window:
         self.send(req)
         return self.wait(want, timeout=timeout, model=model)
 
-    def wait(self, want, timeout=60, model=None):
-        """Wait for a message with cmd == want (and optional model). Other messages stay in self.extra."""
+    def wait(self, want, timeout=60, model=None, *, fixed=False):
+        """Wait for a matching message. fixed=True observes an exact interval for a timing check."""
         for i, msg in enumerate(self.extra):
             if msg.get("cmd") == want and (model is None or msg.get("model") == model):
                 return self.extra.pop(i)
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
+        deadline = Deadline(timeout, fixed=fixed)
+        while True:
             while b"\n" in self.buf:
                 line, self.buf = self.buf.split(b"\n", 1)
                 msg = json.loads(line)
                 if msg.get("cmd") == want and (model is None or msg.get("model") == model):
                     return msg
                 self.extra.append(msg)
+            remaining = deadline.remaining()
+            if not remaining:
+                return None
+            previous_timeout = self.sock.gettimeout()
             try:
-                self.sock.settimeout(max(0.001, deadline - time.monotonic()))
+                self.sock.settimeout(remaining)
                 chunk = self.sock.recv(65536)
-            except (socket.timeout, ConnectionResetError, BrokenPipeError, OSError):
+            except socket.timeout:
+                continue
+            except OSError:
                 return None
             finally:
                 try:
-                    self.sock.settimeout(60)
+                    self.sock.settimeout(previous_timeout)
                 except OSError:
                     pass
             if not chunk:
                 return None
             self.buf += chunk
-        return None
 
     def drop(self):
         """Close the socket at once without sending bye (P42: window gone)."""
@@ -136,7 +150,7 @@ class Worker:
         """SIGKILL the worker with no goodbye (P42: worker gone)."""
         if self.proc.poll() is None:
             self.proc.kill()
-        self.proc.wait(timeout=30)
+        Deadline(30).retry(self.proc.wait)
 
     def stop(self, timeout=20):
         """Ask the worker to quit cleanly, then wait; falls back to kill() if unreachable."""
@@ -148,7 +162,7 @@ class Worker:
                 win.ask({"cmd": "quit"}, "quit", timeout=5)
             finally:
                 win.drop()
-            return self.proc.wait(timeout=timeout)
+            return Deadline(timeout).retry(self.proc.wait)
         except Exception:
             self.kill()
             return self.proc.returncode
@@ -178,9 +192,9 @@ def start_worker(folder, _append_log=False, **env):
     with open(log_path, "a" if _append_log else "w") as log_fh:
         proc = subprocess.Popen(freecad_command(folder, os.path.join(HERE, "replay.py")),
                                 env=proc_env, stdout=log_fh, stderr=subprocess.STDOUT)
-    deadline = time.monotonic() + 60
+    deadline = Deadline(60)
     port = 0
-    while time.monotonic() < deadline:
+    while deadline.remaining():
         if os.path.exists(port_file):
             raw = open(port_file).read().strip()
             if raw:
@@ -246,7 +260,7 @@ def freecad_save(model, add=12, **meta):
     with open(script, "w") as f:
         f.write(_FREECAD_EDIT_SCRIPT)
     try:
-        subprocess.run(
+        run_with_timeout(
             freecad_command(os.path.dirname(os.path.abspath(model)), script),
             env=dict(os.environ, EDIT_MODEL=model, EDIT_ADD=str(add), EDIT_META=json.dumps(meta)),
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120, check=True,

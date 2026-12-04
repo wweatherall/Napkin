@@ -6,7 +6,7 @@ from subprocess import TimeoutExpired
 import sys
 import tempfile
 
-from test_link import Checks, Window, start_worker
+from test_link import Checks, Deadline, Window, start_worker
 
 checks = Checks("MESSAGE SPEC")
 
@@ -17,7 +17,7 @@ def strict_check(folder, req, issue):
     try:
         reply = win.ask(req, req["cmd"], timeout=4)
         try:
-            stopped = worker.proc.wait(timeout=2)
+            stopped = Deadline(2).retry(worker.proc.wait)
         except TimeoutExpired:
             stopped = None
         log = Path(worker.log).read_text()

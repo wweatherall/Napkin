@@ -8,6 +8,11 @@
 #   tools/gate.sh          exit 0 = GATE PASS
 # The other test entry points source these helpers before running their own checks.
 set_test_tmpdir() {
+  # All test entry points come through here. Children inherit the run's single start sample.
+  if { [ -z "${TEST_SLACK:-}" ] || [ -z "${TEST_LOAD:-}" ]; } && [ -f tools/load_slack.py ]; then
+    read -r TEST_LOAD TEST_SLACK < <(python3 tools/load_slack.py)
+    export TEST_LOAD TEST_SLACK
+  fi
   if [ -f .git ] && [ -f "$(git rev-parse --git-dir)/commondir" ]; then
     local scratch="$(pwd -P)/scratch" requested
     mkdir -p "$scratch" && touch "$scratch/.metadata_never_index" || return 1
@@ -152,6 +157,9 @@ finish_gate() {
   python3 - "$OUT" "$1" "$2" "$TEST_SCOPE" "$GATE_HEAD" "$GATE_CLEAN" "$((SECONDS - START))" <<'PY' || echo "$2"
 import json, os, re, subprocess, sys, time
 
+sys.path.insert(0, "tools")
+from load_slack import run_load, sample
+
 out, status, verdict, scope, head, clean, seconds = sys.argv[1:]
 failed, rerun = [], []
 for name in ("quick.log", "full.log"):
@@ -173,7 +181,11 @@ rerun = list(dict.fromkeys(rerun))
 if rerun:
     verdict += "; passed on rerun: " + ", ".join(rerun)
 git = lambda *a: subprocess.run(["git", *a], capture_output=True, text=True).stdout.strip()
+start_load, slack = run_load()
+load, _ = sample()
+verdict += f" (load_1m={load:.2f} test_slack={slack:.3f})"
 record = {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "verdict": "pass" if status == "0" else "fail",
+          "load_1m": load, "load_1m_at_start": start_load, "test_slack": slack,
           "line": verdict, "failed": list(dict.fromkeys(failed)), "passed_on_rerun": rerun, "scope": scope,
           "head": head, "merging": git("rev-parse", "-q", "--verify", "MERGE_HEAD"), "clean": clean == "1",
           "branch": git("branch", "--show-current"), "seconds": int(seconds), "logs": out}

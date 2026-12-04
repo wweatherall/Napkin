@@ -6,7 +6,6 @@ reads the ops from the file's journal.
 import csv
 import json
 import os
-import subprocess
 import sys
 import tempfile
 import time
@@ -14,7 +13,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-from test_link import FC, Checks, Window, board_ops, fresh_model, start_worker, sync
+from test_link import FC, Checks, Window, board_ops, fresh_model, run_with_timeout, start_worker, sync
 from journal_file import read_journal
 
 tmp = os.path.abspath(os.environ.get("TESTDIR") or tempfile.mkdtemp(prefix="napkin-drawing-"))
@@ -55,7 +54,7 @@ try:
           (journal and journal.get("rev"), reply and reply["result"]["rev"], statuses))
 
     t0 = time.perf_counter()
-    r = subprocess.run([PYTHON, os.path.join(HERE, "drawing.py"), out, model], capture_output=True, text=True, timeout=60)
+    r = run_with_timeout([PYTHON, os.path.join(HERE, "drawing.py"), out, model], capture_output=True, text=True, timeout=60)
     drawing_ms = round((time.perf_counter() - t0) * 1000)
     print(f"timing: drawing.py with {os.path.basename(PYTHON)} {drawing_ms} ms", flush=True)
     pdf, cut = os.path.join(out, "drawing.pdf"), os.path.join(out, "cutlist.csv")
@@ -71,7 +70,7 @@ try:
           svg[-900:])
 
     missing = os.path.join(tmp, "never_saved.FCStd")
-    r = subprocess.run([PYTHON, os.path.join(HERE, "drawing.py"), out, missing], capture_output=True, text=True, timeout=60)
+    r = run_with_timeout([PYTHON, os.path.join(HERE, "drawing.py"), out, missing], capture_output=True, text=True, timeout=60)
     check("File > Drawing: drawing.py on a model with no journal says so and fails",
           r.returncode != 0 and "no Napkin journal in never_saved.FCStd" in r.stderr, (r.returncode, r.stderr[-300:]))
     w.ask({"cmd": "bye"}, "bye")

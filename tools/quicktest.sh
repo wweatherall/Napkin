@@ -33,6 +33,7 @@ else
   resolve_test_scope "$@"
 fi
 echo "quick: $TEST_SCOPE_DESC"
+echo "quick: load_1m=$TEST_LOAD test_slack=$TEST_SLACK"
 QUICK_HEAD=$(git rev-parse HEAD 2>/dev/null)
 QUICK_CLEAN=0
 [ -z "$(git status --porcelain 2>/dev/null)" ] && QUICK_CLEAN=1
@@ -63,11 +64,8 @@ viewport_tests() {
       > "$D.log" 2>&1 &
     PIDS+=($!)
   done
-  # The watchdog's sleep is its own process: stop it with the watchdog, and give neither our stdout, or a captured
-  # run ($(tools/quicktest.sh), the gate) would wait out the 120 s after the result (T86).
-  ( sleep 120 & SLEEP=$!; trap 'kill $SLEEP 2>/dev/null; exit 0' TERM; wait $SLEEP
-    for p in "${PIDS[@]}"; do kill $p 2>/dev/null && echo "QUICK FAIL the viewport run took over 120 s: stopped it" >> "$OUT/stopped.log"; done
-  ) > /dev/null 2>&1 &
+  # A single watchdog process, with no output pipes to keep a captured quick run open (T86).
+  python3 tools/load_slack.py watch-viewport "$OUT/stopped.log" "${PIDS[@]}" > "$OUT/watchdog.log" 2>&1 &
   WATCH=$!
   VP=0
   for p in "${PIDS[@]}"; do wait $p || VP=1; done

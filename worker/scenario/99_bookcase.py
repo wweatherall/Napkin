@@ -19,6 +19,8 @@ import materials as wood
 from scenario.context import face
 from session import Session
 
+from test_link import run_with_timeout
+
 
 WORKER = Path(__file__).resolve().parents[1]
 NS = {"svg": "http://www.w3.org/2000/svg"}
@@ -114,7 +116,7 @@ def check_cutlist(check, output, boards, library):
 
 def compose_drawing(output, model_path):
     try:
-        result = subprocess.run(["python3", str(WORKER / "drawing.py"), str(output), str(model_path)],
+        result = run_with_timeout(["python3", str(WORKER / "drawing.py"), str(output), str(model_path)],
                                 capture_output=True, text=True, timeout=15)
     except (OSError, subprocess.TimeoutExpired) as error:
         return False, getattr(error, "stderr", None) or str(error)
@@ -135,7 +137,7 @@ def check_drawing(check, output, boards, box):
     drawn_ids = set(re.findall(r"\bb\d+\b", labels))
     check("drawing: every board has a short ID, even the hidden one",
           drawn_ids == set(SHORT.values()) and all(bid not in labels for bid in boards), drawn_ids)
-    cairo = subprocess.run(["python3", "-c", "import cairosvg"], capture_output=True, text=True, timeout=15)
+    cairo = run_with_timeout(["python3", "-c", "import cairosvg"], capture_output=True, text=True, timeout=15)
     if cairo.returncode == 0:
         pdf, png = output / "drawing.pdf", output / "drawing.png"
         check("drawing: PDF and PNG have the expected signatures",
