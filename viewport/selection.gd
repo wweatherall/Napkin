@@ -33,6 +33,9 @@ const MODEL_LEVEL := {"kind": "model", "id": "", "label": "Model"}
 var _level_paths := {}              # picked board or drawing -> levels from Model to that object
 var _paths_by_context := {}         # kind:id -> levels ending at that context
 var _context_parent := ""           # fallback for a board list without paths
+var assembly_kind := {}             # assembly id -> native kind
+var _assembly_members := {}         # assembly id -> board IDs, including descendants
+var _assembly_parents := {}         # nested assembly id -> its parent assembly
 var body_assembly := {}             # board id -> assembly id, "" if none
 var body_row := {}                  # board id -> the original its array row was copied from, "" if none
 var body_family := {}               # board id -> its family (shared definition), "" if it isn't linked
@@ -49,11 +52,12 @@ var hover_body := ""                # the board under the cursor (Make unique / 
 func set_boards(data: Array) -> void:
 	"""Each confirmed board's family, array, assembly, row and mirror plane."""
 	var previous := body_row.duplicate()
-	body_family = {}; body_array = {}; body_assembly = {}; body_row = {}
+	body_family = {}; body_array = {}; body_assembly = {}; body_row = {}; assembly_kind = {}
 	for b in data:
 		var bid: String = b["id"]
 		body_family[bid] = b.get("family", ""); body_array[bid] = b.get("array", "")
 		body_assembly[bid] = b.get("assembly", ""); body_row[bid] = b.get("row", "")
+		if b.has("assembly_kind"): assembly_kind[body_assembly[bid]] = b["assembly_kind"]
 		var mp: Array = b.get("mirror_plane", [])
 		if mp.size() == 2: body_mirror_plane[bid] = [Vector3(mp[0][0], mp[0][1], mp[0][2]), Vector3(mp[1][0], mp[1][1], mp[1][2])]
 		else: body_mirror_plane.erase(bid)
@@ -92,10 +96,18 @@ func update_level_paths(paths: Dictionary) -> void:
 	var changed_inside := context != "" and _level_paths != paths
 	_level_paths = paths
 	_paths_by_context.clear()
-	for path: Array in paths.values():
+	_assembly_members.clear()
+	_assembly_parents.clear()
+	for bid in paths:
+		var path: Array = paths[bid]
 		for i in range(1, path.size()):
-			var key := _level_key(path[i])
+			var level: Dictionary = path[i]
+			var key := _level_key(level)
 			if not _paths_by_context.has(key): _paths_by_context[key] = path.slice(0, i + 1)
+			if level.kind != "assembly" or not body_assembly.has(bid): continue
+			if not _assembly_members.has(level.id): _assembly_members[level.id] = []
+			_assembly_members[level.id].append(bid)
+			if path[i - 1].kind == "assembly": _assembly_parents[level.id] = path[i - 1].id
 	var next := context
 	if not next.is_empty() and not _paths_by_context.has(next):
 		next = ""
@@ -113,6 +125,8 @@ func update_level_paths(paths: Dictionary) -> void:
 func reset_levels() -> void:
 	_level_paths.clear()
 	_paths_by_context.clear()
+	_assembly_members.clear()
+	_assembly_parents.clear()
 	context = ""
 	_context_parent = ""
 	context_changed.emit()
@@ -139,15 +153,19 @@ func unit_of(bid: String, for_move := false) -> Dictionary:
 	if bid == "": return {}
 	if context == "":
 		var assembly_row := _assembly_row(bid)
-		if not assembly_row.is_empty(): return assembly_row
+		if not assembly_row.is_empty(): return _with_mirror_component(assembly_row, bid)
 	if for_move and context.begins_with("row:") and body_row.get(bid, "") == bid:
 		var whole_row := _assembly_row(bid)
-		if not whole_row.is_empty(): return whole_row
+		if not whole_row.is_empty(): return _with_mirror_component(whole_row, bid)
 		return {"id": bid, "kind": "row", "bodies": body_row.keys().filter(func(b): return body_row[b] == bid)}
+	var path: Array = _level_paths.get(bid, [])
+	var depth := context_path().size()
+	if body_assembly.has(bid) and path.size() > depth and path[depth].kind == "assembly":
+		return _with_mirror_component(_assembly_unit(path[depth].id), bid)
 	if context == "" or context.begins_with("row:"):
 		var a: String = body_assembly.get(bid, "")
 		if a != "":
-			return {"id": a, "kind": "assembly", "bodies": body_assembly.keys().filter(func(b): return body_assembly[b] == a)}
+			return _with_mirror_component(_assembly_unit(a), bid)
 		var r: String = body_row.get(bid, "")
 		if r != "" and context == "":
 			return {"id": r, "kind": "row", "bodies": body_row.keys().filter(func(b): return body_row[b] == r)}
@@ -241,14 +259,27 @@ func context_assembly() -> String:
 	return context.substr(9) if context.begins_with("assembly:") else ""
 
 
+func _assembly_unit(aid: String) -> Dictionary:
+	return {"id": aid, "kind": "assembly", "bodies": members_of(aid)}
+
+
+func _with_mirror_component(unit: Dictionary, bid: String) -> Dictionary:
+	var aid: String = body_assembly.get(bid, "")
+	if assembly_kind.get(aid) == "component" and aid != context_assembly():
+		unit["mirror_component"] = members_of(aid)
+		unit["starts_mirror_group"] = not _assembly_parents.has(aid)
+	return unit
+
+
 func members_of(assembly: String) -> Array:
+	if _assembly_members.has(assembly): return _assembly_members[assembly]
 	return body_assembly.keys().filter(func(b): return body_assembly[b] == assembly)
 
 
 func mirror_plane_of_context() -> Array:
 	"""Inside a mirror group: [point, normal] of its plane; else []."""
 	var a := context_assembly()
-	if a == "": return []
+	if a == "" or not is_mirror_group(a): return []
 	for b in members_of(a):
 		if body_mirror_plane.has(b): return body_mirror_plane[b]
 	return []
@@ -256,7 +287,9 @@ func mirror_plane_of_context() -> Array:
 
 func edit_blocked(bid: String) -> bool:
 	"""From outside, an assembly's boards are edited by entering it (SketchUp)."""
-	if not context.begins_with("assembly:") and not context.begins_with("component:") and body_assembly.get(bid, "") != "":
+	var aid: String = body_assembly.get(bid, "")
+	if aid != "" and (unit_of(bid).kind == "assembly"
+		or (not context.begins_with("assembly:") and not context.begins_with("component:"))):
 		say.emit("Double-click the assembly (Select tool) to edit inside it")
 		return true
 	return false
@@ -423,21 +456,37 @@ func ungroup_targets() -> Array:
 	var inside := context_assembly()
 	var ids := []
 	for b in selection:
-		var a: String = body_assembly.get(b, "")
-		if a == "" or (inside != "" and a != inside): continue
-		for member in ([b] if inside != "" else members_of(a)):
+		var unit := unit_of(b)
+		var members := []
+		if unit.kind == "assembly":
+			members = unit.bodies
+		elif inside != "" and body_assembly.get(b, "") == inside:
+			members = [b]
+		elif inside == "" and body_assembly.get(b, "") != "":
+			members = members_of(body_assembly[b])  # an assembly row
+		for member in members:
 			if not ids.has(member): ids.append(member)
 	return ids
 
 
 func is_mirror_group(assembly: String) -> bool:
-	"""A mirror group shows its plane (mirror_plane_of_context): a member carries one."""
+	"""A mirror group contains mirror copies directly or in nested face-pull components."""
+	if _assembly_parents.values().has(assembly): return true
+	if assembly_kind.has(assembly): return assembly_kind[assembly] == "mirror"
 	return members_of(assembly).any(func(b): return body_mirror_plane.has(b))
+
+
+func _ungroup_hits_mirror(ids: Array) -> bool:
+	for b in ids:
+		var unit := unit_of(b)
+		var aid: String = unit.id if unit.kind == "assembly" else body_assembly[b]
+		if is_mirror_group(aid): return true
+	return false
 
 
 func can_ungroup() -> bool:
 	var ids := ungroup_targets()
-	return not ids.is_empty() and not ids.any(func(b): return is_mirror_group(body_assembly[b]))
+	return not ids.is_empty() and not _ungroup_hits_mirror(ids)
 
 
 func ungroup() -> void:
@@ -445,12 +494,13 @@ func ungroup() -> void:
 	var ids := ungroup_targets()
 	if ids.is_empty():
 		say.emit("Select an assembly first (or boards inside one)"); return
-	if ids.any(func(b): return is_mirror_group(body_assembly[b])):
+	if _ungroup_hits_mirror(ids):
 		say.emit("A mirror group stays together: delete the mirror instead"); return
 	var inside := context_assembly()
-	var whole := inside == "" or members_of(inside).size() - ids.size() <= 1
+	var exits := inside != "" and ids.all(func(b): return body_assembly[b] == inside) and members_of(inside).size() - ids.size() <= 1
+	var whole := inside == "" or exits
 	doc.add_op("ungroup", {"targets": ids}, false)
-	if inside != "" and whole: leave_context()
+	if exits: leave_context()
 	set_selection(ids)
 	doc.sync()
 	say.emit("%d board%s left the assembly" % [ids.size(), "" if ids.size() == 1 else "s"] if not whole

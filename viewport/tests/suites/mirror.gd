@@ -15,7 +15,7 @@ func run() -> void:
 	await harness._push(Vector3(10, 150, 0), Vector3(10, 150, 250), "400")
 	await harness._wait_wave()
 	# a cleat on the +x side, so the board isn't symmetric
-	await harness._key(KEY_B)
+	await harness._key(KEY_B)                             # switch off separate-board mode for the face pull
 	await harness._view(Vector3(60, 150, 110), 50, 0, 1.3)
 	await harness._rect(Vector3(20, 3, 103), Vector3(20, 120, 115), "300,20")
 	await harness._push(Vector3(20, 150, 110), Vector3(60, 150, 110), "30")
@@ -32,14 +32,19 @@ func run() -> void:
 	await harness._checkpoint("M1_mirrored")
 	await harness._key(KEY_SPACE)                          # the pair is a mirror group now (A11b): enter it to edit
 	await harness._double_click_at(Vector3(20, 150, 300))
+	await harness._double_click_at(Vector3(20, 150, 300))    # enter the original board-and-cleat component
 	# edit the ORIGINAL: pull its -x face out 10
 	await harness._view(Vector3(0, 150, 250), -60, -15, 1.3)
 	await harness._push(Vector3(0, 150, 300), Vector3(-30, 150, 300), "10")
 	await harness._checkpoint("M2_edit_original")
+	await harness._key(KEY_ESCAPE)                         # up to the mirror group
 	# edit the COPY: pull its top up 20 (should flow back to the original)
 	await harness._view(Vector3(400, 150, 380), 35, -40, 2.2)
+	await harness._key(KEY_SPACE)
+	await harness._double_click_at(Vector3(635, 150, 400))
 	await harness._push(Vector3(635, 150, 400), Vector3(635, 150, 430), "20")
 	await harness._checkpoint("M3_edit_copy")
+	await harness._key(KEY_ESCAPE)                         # back to the mirror group to transform whole components
 	# arrow key: start parallel to the +x face, switch to the green (Y) axis with Left
 	await harness._view(Vector3(20, 450, 200), -25, -25, 2.8)
 	await harness._key(KEY_M)

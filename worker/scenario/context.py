@@ -63,7 +63,7 @@ def snap(sess, *, facts=None):
                     "box": tuple(round(v, 3) for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)),
                     "mat": material or "", "grain": tuple(round(abs(v), 3) for v in (g.x, g.y, g.z)),
                     "hidden": bool(getattr(obj, "SSHidden", False)), "shown": shown_in_freecad(obj, dfn)}
-    groups = {k: sorted(getattr(o, "BodyId", "") for o in g.Group) for k, g in m.assemblies().items()}
+    groups = {k: sorted(o.BodyId for o in m.assembly_leaf_members(g)) for k, g in m.assemblies().items()}
     return {"boards": out, "groups": groups}
 
 def face(body, normal, point):

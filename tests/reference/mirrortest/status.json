@@ -1,96 +1,293 @@
 {
  "oplog": "live",
- "total_ms": 3.4,
- "export_ms": 35.8,
+ "total_ms": 122.6,
+ "export_ms": 211.8,
  "how": "undid 0, applied 1",
  "ops": [
   {
-   "id": "r1_e223402703a19e959252dc8358fca40f",
+   "id": "r1_bd3abcbb87c636c39b77ea5d6ec7b98b",
    "type": "rect",
    "status": "ok",
    "changed": [],
-   "ms": 368.2
+   "ms": 1253.7
   },
   {
-   "id": "nb1_65cbb4b666fc99777087fd728b8665cf",
+   "id": "nb1_f3f2ae99d810085e48eeb0ac16ed15cd",
    "type": "new_board",
    "status": "ok",
    "changed": [
-    "b1_963ba9147b3c0e646f73c61272c23ee3"
+    "b1_66785e814b5a4ed1c7f3798bd5d2812b"
    ],
-   "ms": 9.8
+   "ms": 6.1
   },
   {
-   "id": "r2_f85689232a573fe01147c829feb1e2f5",
+   "id": "r2_85c2adeccc8d7d9bd1e7e35c5709ab86",
    "type": "rect",
    "status": "ok",
    "changed": [],
-   "ms": 2.6
+   "ms": 18.7
   },
   {
-   "id": "pp1_30e0bb7a4359d4582e0ab9f2a7bd24dc",
-   "type": "push_pull",
+   "id": "nb2_4df1fe0a83eab831693fdcd0bd987095",
+   "type": "new_board",
    "status": "ok",
    "changed": [
-    "b1_963ba9147b3c0e646f73c61272c23ee3"
+    "b2_aef851ac587fbb058149f3dfe103d944",
+    "b1_66785e814b5a4ed1c7f3798bd5d2812b"
    ],
-   "ms": 53.2
+   "ms": 4.8
   },
   {
-   "id": "m1_cff22cbae08cb3a49bb95c3276b13311",
+   "id": "m1_5ca7a0aa8f2c61e462b47c3676bb18c5",
    "type": "mirror",
    "status": "ok",
    "changed": [
-    "b2_d9a2f44a28333334815a1bfeef325f67"
+    "b3_d6d5d92c39c6f7eeb004aaa23aa2db62",
+    "b4_d619a603f814b666446b094738df4423"
    ],
-   "ms": 3.2
+   "ms": 8.6
   },
   {
-   "id": "pp2_24e0935d84d84ede4304727d1fd0d738",
+   "id": "rs1_4f944dbfdd230f6d41f4a6993736fc27",
+   "type": "resize_stock",
+   "status": "ok",
+   "changed": [
+    "b1_66785e814b5a4ed1c7f3798bd5d2812b"
+   ],
+   "ms": 59.9
+  },
+  {
+   "id": "pp1_79ef01b620bf60c35cbb325436c51b75",
    "type": "push_pull",
    "status": "ok",
    "changed": [
-    "b1_963ba9147b3c0e646f73c61272c23ee3"
+    "b3_d6d5d92c39c6f7eeb004aaa23aa2db62"
    ],
-   "ms": 17.8
+   "ms": 303.3
   },
   {
-   "id": "pp3_410cbb1b7fe8c610c4e5243f44a45eb6",
-   "type": "push_pull",
-   "status": "ok",
-   "changed": [
-    "b2_d9a2f44a28333334815a1bfeef325f67"
-   ],
-   "ms": 42.9
-  },
-  {
-   "id": "m2_dd950b9d607fedc3919560dd1012f132",
+   "id": "m2_def2a168f3e6d30e5e9ef2ef0c15f453",
    "type": "mirror",
    "status": "ok",
    "changed": [
-    "b3_d9feb79eb44cce4f35c9b916573fd419"
+    "b5_9eb99753990240afac5829cd04112e2d",
+    "b6_ed917403ad77d65ad4111a728c655750"
    ],
-   "ms": 2.8
+   "ms": 16.4
   },
   {
-   "id": "m3_82812e43919b9822c89e32156a66fd29",
+   "id": "m3_9767b85842324e2e5fb48835dceee89f",
    "type": "mirror",
    "status": "ok",
    "changed": [
-    "b1_963ba9147b3c0e646f73c61272c23ee3"
+    "b1_66785e814b5a4ed1c7f3798bd5d2812b",
+    "b2_aef851ac587fbb058149f3dfe103d944"
    ],
-   "ms": 7.9
+   "ms": 53.1
   },
   {
-   "id": "mv1_7ac5fe84013c92bfc54eefb2698b1a09",
+   "id": "mv1_7b2ed25e0580c5a24b792590565a0f36",
    "type": "move",
    "status": "ok",
    "changed": [
-    "b1_963ba9147b3c0e646f73c61272c23ee3"
+    "b1_66785e814b5a4ed1c7f3798bd5d2812b",
+    "b2_aef851ac587fbb058149f3dfe103d944"
    ],
-   "ms": 3.2
+   "ms": 121.8
   }
  ],
  "rev": 8,
- "model": "/Users/Will/Sites/comitatus/08_Code_Bases/.worktrees/Napkin/h199/scratch/napkin-full.8LjmTS/mirrortest/out/model.FCStd"
+ "model": "/Users/Will/Sites/comitatus/08_Code_Bases/.worktrees/Napkin/h297/scratch/napkin-full.kGrZS1/mirrortest/out/model.FCStd",
+ "drawing_owners": {
+  "r1_bd3abcbb87c636c39b77ea5d6ec7b98b": "",
+  "r2_85c2adeccc8d7d9bd1e7e35c5709ab86": "b1_66785e814b5a4ed1c7f3798bd5d2812b"
+ },
+ "level_paths": {
+  "b3_d6d5d92c39c6f7eeb004aaa23aa2db62": [
+   {
+    "kind": "model",
+    "id": "",
+    "label": "Model"
+   },
+   {
+    "kind": "assembly",
+    "id": "a2_e8e725cc9d2a3af5a342743569a21b57",
+    "label": "Mirrored b1_66785e814b5a4ed1c7f3798bd5d2812b, b2_aef851ac587fbb058149f3dfe103d944"
+   },
+   {
+    "kind": "assembly",
+    "id": "linked_assembly_6ad58cefd893aff7f2df8264ab26f06b",
+    "label": "Assembly 001"
+   },
+   {
+    "kind": "component",
+    "id": "b3_d6d5d92c39c6f7eeb004aaa23aa2db62",
+    "label": "b1_66785e814b5a4ed1c7f3798bd5d2812b (unflipped)"
+   }
+  ],
+  "b4_d619a603f814b666446b094738df4423": [
+   {
+    "kind": "model",
+    "id": "",
+    "label": "Model"
+   },
+   {
+    "kind": "assembly",
+    "id": "a2_e8e725cc9d2a3af5a342743569a21b57",
+    "label": "Mirrored b1_66785e814b5a4ed1c7f3798bd5d2812b, b2_aef851ac587fbb058149f3dfe103d944"
+   },
+   {
+    "kind": "assembly",
+    "id": "linked_assembly_6ad58cefd893aff7f2df8264ab26f06b",
+    "label": "Assembly 001"
+   },
+   {
+    "kind": "component",
+    "id": "b4_d619a603f814b666446b094738df4423",
+    "label": "b2_aef851ac587fbb058149f3dfe103d944 (unflipped)"
+   }
+  ],
+  "b5_9eb99753990240afac5829cd04112e2d": [
+   {
+    "kind": "model",
+    "id": "",
+    "label": "Model"
+   },
+   {
+    "kind": "assembly",
+    "id": "a2_e8e725cc9d2a3af5a342743569a21b57",
+    "label": "Mirrored b1_66785e814b5a4ed1c7f3798bd5d2812b, b2_aef851ac587fbb058149f3dfe103d944"
+   },
+   {
+    "kind": "assembly",
+    "id": "linked_assembly_4fdacf891bfbc96f621b2d2950bf176d",
+    "label": "Assembly 002"
+   },
+   {
+    "kind": "component",
+    "id": "b5_9eb99753990240afac5829cd04112e2d",
+    "label": "b1_66785e814b5a4ed1c7f3798bd5d2812b (unflipped)"
+   }
+  ],
+  "b6_ed917403ad77d65ad4111a728c655750": [
+   {
+    "kind": "model",
+    "id": "",
+    "label": "Model"
+   },
+   {
+    "kind": "assembly",
+    "id": "a2_e8e725cc9d2a3af5a342743569a21b57",
+    "label": "Mirrored b1_66785e814b5a4ed1c7f3798bd5d2812b, b2_aef851ac587fbb058149f3dfe103d944"
+   },
+   {
+    "kind": "assembly",
+    "id": "linked_assembly_4fdacf891bfbc96f621b2d2950bf176d",
+    "label": "Assembly 002"
+   },
+   {
+    "kind": "component",
+    "id": "b6_ed917403ad77d65ad4111a728c655750",
+    "label": "b2_aef851ac587fbb058149f3dfe103d944 (unflipped)"
+   }
+  ],
+  "b1_66785e814b5a4ed1c7f3798bd5d2812b": [
+   {
+    "kind": "model",
+    "id": "",
+    "label": "Model"
+   },
+   {
+    "kind": "assembly",
+    "id": "a2_e8e725cc9d2a3af5a342743569a21b57",
+    "label": "Mirrored b1_66785e814b5a4ed1c7f3798bd5d2812b, b2_aef851ac587fbb058149f3dfe103d944"
+   },
+   {
+    "kind": "assembly",
+    "id": "a1_d1a3336ce987774d1a4d747f2d5fe36e",
+    "label": "Assembly 1"
+   },
+   {
+    "kind": "component",
+    "id": "b1_66785e814b5a4ed1c7f3798bd5d2812b",
+    "label": "b1_66785e814b5a4ed1c7f3798bd5d2812b (unflipped)"
+   }
+  ],
+  "b2_aef851ac587fbb058149f3dfe103d944": [
+   {
+    "kind": "model",
+    "id": "",
+    "label": "Model"
+   },
+   {
+    "kind": "assembly",
+    "id": "a2_e8e725cc9d2a3af5a342743569a21b57",
+    "label": "Mirrored b1_66785e814b5a4ed1c7f3798bd5d2812b, b2_aef851ac587fbb058149f3dfe103d944"
+   },
+   {
+    "kind": "assembly",
+    "id": "a1_d1a3336ce987774d1a4d747f2d5fe36e",
+    "label": "Assembly 1"
+   },
+   {
+    "kind": "component",
+    "id": "b2_aef851ac587fbb058149f3dfe103d944",
+    "label": "b2_aef851ac587fbb058149f3dfe103d944 (unflipped)"
+   }
+  ],
+  "r1_bd3abcbb87c636c39b77ea5d6ec7b98b": [
+   {
+    "kind": "model",
+    "id": "",
+    "label": "Model"
+   },
+   {
+    "kind": "assembly",
+    "id": "a2_e8e725cc9d2a3af5a342743569a21b57",
+    "label": "Mirrored b1_66785e814b5a4ed1c7f3798bd5d2812b, b2_aef851ac587fbb058149f3dfe103d944"
+   },
+   {
+    "kind": "assembly",
+    "id": "a1_d1a3336ce987774d1a4d747f2d5fe36e",
+    "label": "Assembly 1"
+   },
+   {
+    "kind": "component",
+    "id": "Board",
+    "label": "b1_66785e814b5a4ed1c7f3798bd5d2812b (unflipped)"
+   },
+   {
+    "kind": "drawing",
+    "id": "r1_bd3abcbb87c636c39b77ea5d6ec7b98b",
+    "label": "Rectangle"
+   }
+  ],
+  "r2_85c2adeccc8d7d9bd1e7e35c5709ab86": [
+   {
+    "kind": "model",
+    "id": "",
+    "label": "Model"
+   },
+   {
+    "kind": "assembly",
+    "id": "a2_e8e725cc9d2a3af5a342743569a21b57",
+    "label": "Mirrored b1_66785e814b5a4ed1c7f3798bd5d2812b, b2_aef851ac587fbb058149f3dfe103d944"
+   },
+   {
+    "kind": "assembly",
+    "id": "a1_d1a3336ce987774d1a4d747f2d5fe36e",
+    "label": "Assembly 1"
+   },
+   {
+    "kind": "component",
+    "id": "b1_66785e814b5a4ed1c7f3798bd5d2812b",
+    "label": "b1_66785e814b5a4ed1c7f3798bd5d2812b (unflipped)"
+   },
+   {
+    "kind": "drawing",
+    "id": "r2_85c2adeccc8d7d9bd1e7e35c5709ab86",
+    "label": "Rectangle"
+   }
+  ]
+ }
 }

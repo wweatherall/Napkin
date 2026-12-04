@@ -779,7 +779,17 @@ class Session:
         bodies = []
         frames_rows = self.frames_and_rows()
         empty_slots = m.empty_row_slots()
+        assembly_kinds = {}
         for bid, obj in m.bodies().items():
+            assembly = m.assembly_of(obj)
+            aid = assembly.AssemblyId if assembly is not None else ""
+            if aid and aid not in assembly_kinds:
+                assembly_kinds[aid] = getattr(assembly, "SSKind", "") or (
+                    "component" if m.is_pulled_component(assembly) else "assembly")
+            mirror = obj
+            if assembly is not None and getattr(m.assembly_of(assembly), "SSKind", "") == "mirror":
+                while m.is_mirror(mirror) and getattr(mirror, "Replaced", False):
+                    mirror = m.mirror_source(mirror)
             key = (shape_key(obj), material_of(m, obj), component_of(m, obj),
                    tuple(round(c, 6) for c in m.grain_world(obj)))
             hit = _ENTRY_CACHE.get(bid)
@@ -798,11 +808,11 @@ class Session:
             bodies.append(dict(hit[1], stock_frame=frames_rows[bid][0], mesh=board_mesh_file(bid, obj, m, outdir),
                                color=list(material_color(mat)), family=m.definition(obj).Name,
                                array=getattr(obj, "SSArray", "") or "",
-                               assembly=getattr(m.assembly_of(obj), "AssemblyId", "") if m.assembly_of(obj) else "",
+                               assembly=aid, assembly_kind=assembly_kinds.get(aid, ""),
                                row=frames_rows[bid][1],
                                empty_slots=empty_slots.get(bid, []),
                                hidden=bool(getattr(obj, "SSHidden", False)),
-                               mirror_plane=([list(obj.Base), list(unit(obj.Normal))] if m.is_mirror(obj) else [])))
+                               mirror_plane=([list(mirror.Base), list(unit(mirror.Normal))] if m.is_mirror(mirror) else [])))
         shared = {}
         for e in bodies:
             shared[e["family"]] = shared.get(e["family"], 0) + 1
