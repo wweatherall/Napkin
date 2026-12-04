@@ -472,5 +472,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | review_every | 10 | Merged jobs between reviews for William | tools/hopper_settings.toml | T186 |
 | finding_margin | 0.20 | Relative worsening that triggers a scorecard finding. Any increase from zero qualifies. | tools/hopper_settings.toml | T186 |
 | integrator_quiet_minutes | 20 | Minutes of quiet before the hopper can start a new integrator while work is paused. | tools/hopper_settings.toml | T187, P74 |
+| MISMATCH_TOLERANCE_MM | 0.01 mm | Maximum difference in each board bounding box coordinate or typed length before the viewport records a mismatch. | viewport/mismatch_log.gd | T227 |
 
 ## Details

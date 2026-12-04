@@ -20,6 +20,7 @@ signal boards_read(data: Array, dir: String)   # before building: history update
 signal wave_rejected_done(oid: String)        # a red wave has played out: main removes the op (and its dependents)
 
 const Geo := preload("res://tool_geometry.gd")
+const MismatchLog := preload("res://mismatch_log.gd")
 const Profiles := preload("res://profiles.gd")
 const Waves := preload("res://waves.gd")
 const SelectionView := preload("res://selection_view.gd")
@@ -151,7 +152,12 @@ func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 		body_verts[id] = Geo.unique_verts(tris)
 		body_edges[id] = segments
 		if not _draft_bodies.has(op.id): _draft_bodies[op.id] = {}
-		_draft_bodies[op.id][id] = {"tris": tris, "verts": body_verts[id], "edges": segments, "replace": piece.replace}
+		var draft := {"tris": tris, "verts": body_verts[id], "edges": segments, "replace": piece.replace}
+		if not tris.is_empty() and m.history.mismatch_log.enabled(m.test_mode):
+			var prediction := {"bounds_mm": MismatchLog.model_bounds(surface.mesh.get_aabb())}
+			if piece.has("volume_mm3"): prediction["volume_mm3"] = piece.volume_mm3
+			draft["prediction"] = prediction
+		_draft_bodies[op.id][id] = draft
 		if m.test_mode: draft_tests.record(id, tris)
 		if piece.replace:
 			for old in m.bodies_root.find_children(id, "MeshInstance3D", true, false):
@@ -309,6 +315,12 @@ func reset() -> void:
 # board stays on screen untouched. Nodes are shared by the remembered states below.
 const M2G_BASIS := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))     # model Z-up -> Godot Y-up
 var _boards := {}             # mesh file -> {"node", "bid", "tris", "verts", "edges"}
+
+
+func check_confirmed_drafts(statuses: Array, data: Array) -> void:
+	var log = m.history.mismatch_log
+	if log.enabled(m.test_mode):
+		log.compare_boards(m.model_path, _draft_bodies, statuses, data)
 
 
 func show_confirmed(dir: String, key: String, data: Array) -> void:

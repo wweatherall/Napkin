@@ -6,6 +6,9 @@ extends RefCounted
 ## _on_sync_started, _on_worker, _on_sync_failed, _on_synced, _on_boards_read, _ops_key.
 
 const Document := preload("res://document.gd")
+const MismatchLog := preload("res://mismatch_log.gd")
+
+var mismatch_log := MismatchLog.new()
 
 var m                               # main.gd: doc, pres, measure, sel, appearance, menus, worker, ui_sync, ...
 
@@ -172,6 +175,7 @@ func _on_synced(resp: Dictionary) -> void:
 	for o in res["ops"]:
 		if o["status"] == "ok": ok_ids[o["id"]] = true
 	var key := _ops_key(m.ops.filter(func(op): return ok_ids.has(op["id"])))
+	m.pres.check_confirmed_drafts(res.ops, m.doc.confirmed_boards)
 	m.pres.show_confirmed(resp["outdir"], key, m.doc.confirmed_boards)  # an undo may already be on screen
 	if res.has("drawing_owners"):
 		m.pres.profiles.apply_drawing_edits(m.ops, m.doc.consumed_rects(), false, res.drawing_owners)

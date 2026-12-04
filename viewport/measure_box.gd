@@ -21,6 +21,7 @@ const Units := preload("res://units.gd")
 const FIRST_UNIT_PROMPT := "Include a unit on your first length (e.g. 4\" or 100mm); future lengths use that system (change in Preferences)."
 
 var m                               # main.gd: tools, tool, ui_sync, client, doc, model_path, seq, UI styling
+var mismatch_log                    # supplied by Main; standalone MeasureBox users have no diagnostics
 var vcb := ""                       # the text typed so far
 var typing := false                 # the measurements box has Delete/Backspace: since a click on it or a typed key, until a click in the view (I48)
 var length_id := 0
@@ -310,7 +311,17 @@ func apply() -> void:
 			if here.ok:
 				length_pending = {}
 				if _adopt_typed_units(txt):
+					var checking: bool = mismatch_log != null and mismatch_log.enabled(m.test_mode)
+					var previous = m.doc.ops.back() if checking and not m.doc.ops.is_empty() else null
 					active.typed("%.12f,%.12f" % [here.a_mm, here.b_mm] if pair_input else ("%.12f" % here.mm) + suffix)
+					if checking:
+						var last = m.doc.ops.back() if not m.doc.ops.is_empty() else null
+						# A staged length (e.g. a rotated rectangle's first edge) has no op yet.
+						var action := {"id": null, "kind": tool}
+						if last is Dictionary and not is_same(last, previous):
+							action = {"id": last.id, "kind": last.type}
+						var values := [here.a_mm, here.b_mm] if pair_input else [here.mm]
+						mismatch_log.verify_length.call_deferred(m.client, m.model_path, action, Array(texts), du, values)
 			elif texts.size() != (2 if pair_input else 1):
 				m.ui_sync.text = "Enter two lengths separated by a comma"
 			else:
@@ -335,6 +346,7 @@ func apply_waiting_for_facts() -> void:
 
 
 func on_length(resp: Dictionary) -> void:
+	if mismatch_log != null and mismatch_log.on_length(resp): return
 	if not length_pending.has("request_id") or resp.get("request_id") != length_pending.request_id: return
 	var pending := length_pending
 	length_pending = {}
