@@ -254,6 +254,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T170 | Bring William's hopper workshop (an animated, width-aware hopper picture made with Chat... | Done |
 | T171 | Mutation testing: plant small bugs (flip a comparison, delete a line, change a constant... | Done |
 | T173 | Reduce the merge gate: drop probes from the gate only where the kill matrix shows a den... | Done |
+| T181 | Seeing what you've selected: editable main values of the 2D shapes and pulls (also with... | Done |
 | T184 | The document is the only thing that adds to the op list: one doc.add_op() that makes th... | Done |
 | T185 | Op contracts check what's inside a Plane, FaceRef (body, normal, point), Direction and ... | Done |
 | T186 | The hopper records each job's numbers at merge (files and parts touched, lines, attempt... | Done |
@@ -296,6 +297,8 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T224 | Fold the unique checks of test_serve, test_outside_save and test_length_protocol into t... | Done |
 | T225 | The day gate follows P98: the dense set plus the tests covering changed files, not the ... | Done |
 | T226 | Shared facts live only in memory: the worker holds them as Python and sends them in hel... | Done |
+| T227 | Log mismatches between what the viewport predicted and what FreeCAD answered, during or... | Done |
+| T228 | Self-checking saves: after an idle save, when the person has paused and the CPU is free... | Done |
 | T230 | Tests for saving and reopening that the mutation run found unchecked: Session.save, Ses... | Done |
 
 ## Details
