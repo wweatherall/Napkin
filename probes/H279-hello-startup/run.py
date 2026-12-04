@@ -17,6 +17,7 @@ FREECAD = Path("/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd")
 OLD_REF = "1f0aaf1"
 HELLO = re.compile(r"NAPKIN hello received \((\d+) ms after launch\)")
 WORKER = re.compile(r"NAPKIN worker pid \d+ on port (\d+):")
+PROTOCOL = int(re.search(r"^PROTOCOL_VERSION = (\d+)", (ROOT / "worker/serve.py").read_text(), re.M)[1])
 
 
 def ask(port, cmd="hello"):
@@ -117,10 +118,10 @@ def check_fallback(source, old_port):
 
             lines = wait_for(window, received_hello)
             private_port = int(WORKER.search(lines)[1])
-            assert re.search(rf"the worker on port {old_port} speaks protocol 27(?:\.0)?, this window 28", lines), lines
+            assert re.search(rf"the worker on port {old_port} speaks protocol 27(?:\.0)?, this window {PROTOCOL}\b", lines), lines
             assert private_port != old_port
             reply = ask(private_port)
-            assert reply["protocol"] == 28 and reply["facts"]["display_formats"], reply
+            assert reply["protocol"] == PROTOCOL and reply["facts"]["display_formats"], reply
             assert (source / "profile/settings.cfg").is_file()
             print(f"Protocol 27 fallback: window received facts from its private worker after {HELLO.search(lines)[1]} ms",
                   flush=True)
