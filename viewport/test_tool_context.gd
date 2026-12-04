@@ -782,7 +782,9 @@ func _test_push() -> void:
 		profile.plane = {"on": {"body": board, "normal": [0, 0, 1], "point": [0, 0, 6.25]}}
 		t.doc.ops.append(profile); ctx.view.register_profile(profile)
 		infer.hit.rect = id
-		push.click(Vector2.ZERO); push.typed(str(distance))
+		push.click(Vector2.ZERO)
+		if distance > 0: push.state["join"] = true     # ⌥ during the pull: join, not a component (A49)
+		push.typed(str(distance))
 		var edit: Dictionary = t.doc.ops.back()
 		var patch: MeshInstance3D = pres.drafts[edit.id].get_child(0)
 		check("context-only %s edits the existing board and waves on its confirmed mesh" % id,

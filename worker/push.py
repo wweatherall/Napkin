@@ -6,6 +6,7 @@ Auto-discovered `PushActions`: handles rect, rectangle/circle/polygon/line-profi
 `plane_fit.family_bodies`). Consecutive cuts share `Part::Cut` with compound cutters; consecutive additions use
 `Part::MultiFuse` (older per-op chains remain supported). Cutter identity follows `SSOp` (`cutter_of`/`tools_of`)."""
 import math
+import re
 import FreeCAD as App
 import Part
 from common import NORMAL_TOL, Frame, OpError, TOL, V, add_props, rotation_from, unit, vec
@@ -237,17 +238,41 @@ class PushActions:
             pl = None  # materialize this region, never extrude the whole source profile
         return world_face, n, on, pl, loose, geom
 
-    def _board_pose(self, world_face, n, pl, geom, tgt):
+    @staticmethod
+    def corner_nearest(points, origin):
+        """A48: of a board's corners, the one nearest `origin` (the first wins a tie). A piece pulled off a board's
+        face starts at its drawing's corner nearest its component's origin (`_new_board_op`). Separated from its
+        component (ungroup / leave assembly, not built yet), it starts at its corner nearest the model's origin:
+        that action calls this with origin (0, 0, 0), keeping the board where it is in the world."""
+        best = None
+        for p in points:
+            if best is None or (p - origin).Length < (best - origin).Length - TOL:
+                best = p
+        return best
+
+    @classmethod
+    def _rect_from_corner(cls, geom, origin):
+        """The same rectangle drawn from its corner nearest `origin` (A48), its two sides kept in the same turn."""
+        p0, ex, ey = geom[1]
+        starts = [(p0, ex, ey), (p0 + ex, ey, ex * -1), (p0 + ex + ey, ex * -1, ey * -1), (p0 + ey, ey * -1, ex)]
+        corner = cls.corner_nearest([s[0] for s in starts], origin)
+        return ("rect", next(s for s in starts if (s[0] - corner).Length < TOL)) + geom[2:]
+
+    def _board_pose(self, world_face, n, pl, geom, tgt, near=None):
         """Where a new board is and which way it faces (A47): a rectangle's start corner, a circle's or polygon's
         centre, a line-drawn outline's first point, a face's lowest corner in its own axes; z along the drawing's
-        normal, x along the drawing's own x (a line drawing or a face: world X on a level plane, level otherwise)."""
+        normal, x along the drawing's own x (a line drawing or a face: world X on a level plane, level otherwise).
+        `near` (A48, a piece pulled into a component): an outline's start is its corner nearest that point instead
+        (a rectangle is re-drawn from that corner by `_rect_from_corner`; a circle or polygon keeps its centre)."""
         if pl is not None and geom[0] != "poly":
             p0, ex, ey = geom[1][0], geom[1][1], geom[1][2]
             return App.Placement(p0, rotation_from(unit(ex), unit(ey), unit(ex.cross(ey))))
         x = V(1, 0, 0) if abs(n.z) > 0.9 else unit(V(0, 0, 1).cross(n))
         x = unit(x - n * x.dot(n))
         y = n.cross(x)
-        if "region" in tgt:
+        if near is not None:
+            start = self.corner_nearest([v.Point for v in world_face.OuterWire.OrderedVertexes], near)
+        elif "region" in tgt:
             start = vec(tgt["region"]["outline"][0])
         elif pl is not None:
             start = world_face.OuterWire.OrderedVertexes[0].Point
@@ -267,10 +292,16 @@ class PushActions:
         if not bid:
             raise OpError("new_board needs a body id")
         fit = op.get("fit")
-        world_face, n, _, pl, loose, geom = self._resolve_push_target(tgt)
+        world_face, n, on, pl, loose, geom = self._resolve_push_target(tgt)
+        group = op.get("group", "")
+        if group and not on:
+            raise OpError("a new component needs the board the shape was drawn on")
+        near = self._component_origin(op, on) if on and (group or op.get("assembly")) else None
+        if near is not None and geom and geom[0] == "rect":
+            geom = self._rect_from_corner(geom, near)
         # A47: the board holds its whole pose (where the drawing started, which way it faces); the drawing sits
         # at zero inside it, so the extrusion runs along the board's own z.
-        pose = self._board_pose(world_face, n, pl, geom, tgt)
+        pose = self._board_pose(world_face, n, pl, geom, tgt, near)
         c = self.new_board(bid, pose)
         fr = Frame()
         fr.into(pose)
@@ -295,7 +326,11 @@ class PushActions:
         ext = self.extrusion(base, V(0, 0, d), d, f"{oid} push")     # the board faces along the drawing's normal
         add_props(ext, SSOp=oid)
         self.set_tip(c, ext)
-        if op.get("assembly"):                   # drawn inside an entered assembly: it joins it (T20)
+        if group:                                # A49: the board it came off and the piece, one component
+            number = re.fullmatch(r"a([0-9]+)(?:_[0-9a-f]{32})?", group)
+            self.op_make_assembly({"targets": [on, bid], "new_id": group,
+                                   "name": f"Assembly {number[1]}" if number else group})
+        elif op.get("assembly"):                   # drawn inside an entered assembly: it joins it (T20)
             asm = self.assemblies().get(op["assembly"])
             if asm is None:
                 raise OpError(f"unknown assembly '{op['assembly']}'", about=[op["assembly"]])
@@ -308,7 +343,22 @@ class PushActions:
             import plane_fit
             return plane_fit.apply(self, dict(body=bid, target_body=fit["target_body"], axis=2,
                                               face=fit["face"], fit_mode=fit.get("fit_mode", 0)))
-        return [bid]
+        return [bid, on] if group else [bid]
+
+    def _component_origin(self, op, on):
+        """Where the component a pulled piece goes into starts (A48): a new one's is the board it came off
+        (`group`, A49), an existing assembly's is its own position."""
+        board = self.body(on)
+        if op.get("group"):
+            if op.get("fit") or op.get("assembly"):
+                raise OpError("a pulled piece makes its own component: no fit or assembly with group")
+            if op["group"] in self.assemblies():
+                raise OpError(f"assembly '{op['group']}' already exists", about=[op["group"]])
+            if self.assembly_of(board) is not None:
+                raise OpError(f"'{on}' is already in an assembly: the piece joins that one", about=[on])
+            return self.board_position(board)
+        pose = self.assembly_pose(self.assemblies().get(op["assembly"])) if op["assembly"] in self.assemblies() else None
+        return pose.Placement.Base if pose is not None else self.board_position(board)
 
     def _resize_stock_op(self, op):
         """Resize an unfitted rectangular stock face directly, falling back to boolean pad/cut if resize_face refuses."""

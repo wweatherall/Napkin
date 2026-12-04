@@ -83,3 +83,8 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H285 (2026-12-04): the main shape's position on its board is not listed (A47 keeps it at 0,0; the board holds it); the design's "X, Y on base 0, 0" can be added read-only if wanted.
 - H285 (2026-12-04): a 2D drawing's own level (the design's third panel) still shows today's drawing summary; values for loose drawings need `property_edit` to accept a drawing as its body.
 - H281 (2026-12-04): a difference is only shown; nothing re-saves. If a real one ever appears, the next action's save rewrites the file and is checked again.
+- H286 (2026-12-04): ungroup / leave assembly: nothing separates a board from an assembly; when built it should re-base the board with `PushActions.corner_nearest(..., (0, 0, 0))` without moving it (A48's second half).
+- H286 (2026-12-04): a joined pull's draft (now ⌥) hides the board's sides and outline until FreeCAD answers (the wave on the confirmed board): probes/H286-face-pull-shots/before/plain_join_1_draft.png.
+- H286 (2026-12-04): the Properties panel overflows to the right for any board in an assembly (the position's expression line is too long): after/after_plain_component_5_piece_panel.png. Every default pull now makes one, so it shows often.
+- H286 (2026-12-04): should copies of a linked board gain the piece? Today they don't (see Copies); William's call.
+- H286 (2026-12-04): viewport/main.gd's comment on `new_board` still says pushing out joins by default (I04b); not in Touches.

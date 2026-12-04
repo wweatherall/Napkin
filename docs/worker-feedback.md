@@ -307,3 +307,7 @@
 ### 2026-12-04 03:23 — H281 (claude, claude-teak-1204-031217, first submit)
 - **How was working on this job in our code base?** The brief was clear and its measured numbers saved me a probe; the one surprise was that H280's mismatch log wasn't merged yet, so I wrote a minimal row myself.
 - **Any improvements you can think of?** A brief that names another job's file (user://mismatches.jsonl via H280) could say whether that job is merged, or queue after it.
+
+### 2026-12-04 03:48 — H286 (claude, 04a389ec-50ba-4b24-a327-3d678a9cff45, first submit)
+- **How was working on this job in our code base?** Clear brief; asking for the before-check first was worth it (it found the join draft issue). 'Component' was ambiguous between a linked definition and an assembly; the integrator's quick answer settled the separating question.
+- **Any improvements you can think of?** A brief changing a default could list the quick sections that test the old default (grep for the op type), so the churn is expected up front.
