@@ -289,3 +289,7 @@
 ### 2026-12-03 23:53 — H284 (codex, 01a23f8b-2ccf-70d2-836f-2b431a559357, first submit)
 - **How was working on this job in our code base?** The brief supplied the exact nesting and hexagon examples, so the scenario could use both directly. FreeCAD omits a native undo slot when the Label has the same value.
 - **Any improvements you can think of?** For new ops, name viewport/document.gd and worker/serve.py in Touches so the ID registry and protocol bump are visible up front. Keep the existing exact example and nested fixture in the brief.
+
+### 2026-12-04 00:34 — H279 (claude, 858a0417-4a7c-4394-a17f-1b2131222947, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** Pleasant: the return notes were exact, and no contracts had to move because the collector reads them from the handlers. Catches: the merge left two client.replied hookups (H279's and H284's) that would have handled every reply twice; the branch's probe hardcoded protocol 28; two idle codex resume sessions in the worktree blocked submit until the integrator said to kill them.
+- **Any improvements you can think of?** A reassigned job should close the earlier agent's sessions in its worktree. Probes should read version numbers from source. H284 left out two .uid files: a gate check for untracked .uid files after a run would catch that.
