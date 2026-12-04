@@ -252,6 +252,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T166 | Integrator's doubts about H205, for William to look at once it has run for a few days: ... | Done |
 | T170 | Bring William's hopper workshop (an animated, width-aware hopper picture made with Chat... | Done |
 | T171 | Mutation testing: plant small bugs (flip a comparison, delete a line, change a constant... | Done |
+| T173 | Reduce the merge gate: drop probes from the gate only where the kill matrix shows a den... | Done |
 | T184 | The document is the only thing that adds to the op list: one doc.add_op() that makes th... | Done |
 | T185 | Op contracts check what's inside a Plane, FaceRef (body, normal, point), Direction and ... | Done |
 | T186 | The hopper records each job's numbers at merge (files and parts touched, lines, attempt... | Done |

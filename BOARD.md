@@ -72,13 +72,12 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H271 | medium | **Stale** (gemini, no beat since 07:06) | T173: by day the GUI tests are one short burst; the full suites and mutation run at night | [H271](docs/handoff/H271-day-burst-night-batch.md) |  |
 | H273 | large | Queued | A47 step 1: a board holds where it is and which way it faces; what's inside it sits at zero | [H273](docs/handoff/H273-boards-hold-their-place.md) | H276 |
 | H274 | large | Queued | A47 step 2: an array or an assembly holds its position; the first member sits at zero inside it | [H274](docs/handoff/H274-arrays-and-assemblies-hold-their-place.md) | H273 |
 | H275 | medium | Queued | A47 step 3: the one-time updater brings old files to the new layout | [H275](docs/handoff/H275-old-files-to-a47.md) | H274 |
 | H276 | medium | **Ready** | Retire the eight worker tests whose every caught mutant another test also catches | [H276](docs/handoff/H276-retire-twinned-worker-tests.md) |  |
 | H277 | medium | Queued | Fold test_serve, test_outside_save and test_length_protocol into the link composite and retire them | [H277](docs/handoff/H277-fold-link-tests-into-composite.md) | H276 |
-| H278 | small | Queued | The merge gate runs the tests covering what the change touches (P98) | [H278](docs/handoff/H278-gate-runs-what-the-change-touches.md) | H271 |
+| H278 | small | **Ready** | The merge gate runs the tests covering what the change touches (P98) | [H278](docs/handoff/H278-gate-runs-what-the-change-touches.md) |  |
 | H279 | large | Queued | Shared facts live only in memory: the worker sends them in hello | [H279](docs/handoff/H279-facts-in-memory.md) | H276 |
 | H280 | large | Queued | Log where the viewport's prediction and FreeCAD's answer disagree, for review with worker feedback | [H280](docs/handoff/H280-log-prediction-mismatches.md) | H279 |
 | H281 | large | Queued | Self-checking saves: reopen and compare the saved file when the person has paused and the CPU is free | [H281](docs/handoff/H281-save-check-when-idle.md) | H279 |

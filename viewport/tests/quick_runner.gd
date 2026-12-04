@@ -14,9 +14,12 @@ var m: Main:
 # A section file in tests/quick/ that isn't listed joins the lane with the fewest sections, so a new section
 # needs no edit here; list it only to pin its lane or order. A listed name with no file is a failure.
 const QUICK_LANES := [
-	["hash", "rect", "push", "faces", "snap", "move", "hole", "selection"],
-	["linked", "assembly", "mirrorgroup", "faceplane", "wood", "hide", "press"],
-	["undo", "reject", "trackpad", "models", "worker", "properties"],
+	["push", "faces", "snap", "hash", "units"],
+	["move", "hole", "registry"],
+	["linked", "mirrorgroup", "faceplane", "protocol", "hide", "press", "selection"],
+	["undo", "outside_save", "small", "preferences"],
+	["reject", "trackpad", "models", "worker", "rect", "save_failure", "properties"],
+	["line", "assembly_row", "assembly", "arc", "circle", "polygon", "wood"],
 ]
 
 

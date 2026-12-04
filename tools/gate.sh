@@ -161,7 +161,7 @@ QRC=$?
 if [ "$QRC" -eq 0 ] && [ -n "$GATE_HEAD" ]; then
   python3 tools/job.py record-test --commit "$GATE_HEAD" --clean "$GATE_CLEAN" --scope "$TEST_SCOPE" >/dev/null 2>&1 || true
 fi
-if [ "$TEST_SCOPE" = "tools" ]; then
+if [ "$TEST_SCOPE" = "tools" ] || [ "${GATE_FULL:-0}" != "1" ]; then
   FRC=0
 else
   # A successful quick run already parsed every script and checked every feature. Reuse those checks.
@@ -196,6 +196,9 @@ if [ "$TEST_SCOPE" = "tools" ]; then
   finish_gate 1 "GATE FAIL (scope tools): $NEW new quick-test failure(s); $((SECONDS - START)) s total (logs: $OUT)"
 fi
 if [ $NEW -eq 0 ] && [ $FRC -eq 0 ]; then
-  finish_gate 0 "GATE PASS: full test passes; ${Q:-quick test}; $KNOWN_SEEN known failure(s); $((SECONDS - START)) s total (logs: $OUT)"
+  if [ "${GATE_FULL:-0}" = "1" ]; then
+    finish_gate 0 "GATE PASS: full test passes; ${Q:-quick test}; $KNOWN_SEEN known failure(s); $((SECONDS - START)) s total (logs: $OUT)"
+  fi
+  finish_gate 0 "GATE PASS: day gate passes; ${Q:-quick test}; $KNOWN_SEEN known failure(s); $((SECONDS - START)) s total (logs: $OUT)"
 fi
 finish_gate 1 "GATE FAIL: $NEW new quick-test failure(s); full test $([ $FRC -eq 0 ] && echo passes || echo FAILS); $((SECONDS - START)) s total (logs: $OUT)"
