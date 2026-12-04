@@ -471,6 +471,9 @@ def takeable(root, st, agent, jobs, order, claims=None, pace="all at once"):
     jobs = resolve_dependencies(jobs, st)
     claims = branch_claims(root) if claims is None else claims
     launched_for = {jid for jid, info in st.get("launched", {}).items() if info.get("agent") == agent}
+    # P84: a job given to this agent (SEND_A_JOB) is its own past the routes, so a job sent out now (P88) to an agent
+    # its size's route doesn't name can start; before, the check passed it over and only said "waiting".
+    launched_for |= {jid for jid, ov in st.get("overrides", {}).items() if ov.get("agent") == agent}
     mine = lambda j: j["id"] in launched_for or may_take(j, agent)   # P78, P95: routed to this agent
     back = [j for j in ordered(jobs, order) if st["jobs"].get(j["id"], {}).get("state") == "returned"
             and st["jobs"][j["id"]].get("agent") == agent]
