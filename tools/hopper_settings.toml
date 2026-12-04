@@ -48,8 +48,8 @@ integrator_quiet_minutes = 20
 # hopper skips anyone at their quota floor; if everyone in a list is at their floor, the job waits. Each item is
 # "agent" (it uses the model in [models]), "agent:model", or "agent:model:thinking" (low, medium, high, xhigh, max;
 # Claude and Codex). Agents: "gemini", "codex", "claude".
-large = ["claude:opus"]                 # Codex out of usage until Fri 4 Dec 19:35: put "codex" back first then
-medium = ["gemini", "claude:sonnet"]    # Codex out of usage until Fri 4 Dec 19:35: put "codex" back second then
+large = ["codex", "claude:opus"]        # William, 2026-12-03: Codex got a reset, put it back first
+medium = ["gemini", "codex", "claude:sonnet"]   # William, 2026-12-03: Codex got a reset, put it back second
 small = ["gemini", "claude:sonnet"]
 
 
