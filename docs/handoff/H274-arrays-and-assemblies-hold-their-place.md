@@ -1,6 +1,6 @@
 ### H274 — A47 step 2: an array or an assembly holds its position; the first member sits at zero inside it
 
-Author: Claude (integrator) | Date: 2026-12-02 | Status: queued (after H273) | For: large
+Author: Claude (integrator) | Date: 2026-12-02 | Status: open | For: large
 
 Covers: T183 (step 2 of 3)
 
