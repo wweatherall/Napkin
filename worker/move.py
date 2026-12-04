@@ -89,6 +89,8 @@ class MoveActions:
         set_label(link, instance_label)
         add_props(link, BodyId=bid, SSRole="body", SSArray=slot.Name if slot else "",
                   SSArrayIndex=index, SSArrayNudge=nudge, SSHidden=bool(getattr(obj, "SSHidden", False)))
+        if parent := getattr(dfn, "SSPulledFrom", ""):
+            add_props(link, SSPulledFrom=parent)
         if asm is not None:
             asm.addObject(link)
         if slot is not None:
@@ -105,6 +107,12 @@ class MoveActions:
         bid = obj.BodyId
         self.op_make_component({"body": bid, "name": bid})
         return self.body(bid)
+
+    def linked_instances(self, source):
+        if not self.is_instance(source):
+            return []
+        return [obj for obj in self.bodies().values()
+                if obj != source and self.is_instance(obj) and obj.LinkedObject == source.LinkedObject]
 
     def new_link(self, dfn, nid, placement, array="", index=0):
         link = self.doc.addObject("App::Link", "Instance")
@@ -217,12 +225,14 @@ class MoveActions:
                 self.detach_array_member(heir)
                 arr.SSSource = heir.BodyId
                 continue
+            old_home = self.assembly_of(source)
+            promote_assembly = getattr(old_home, "SSParentArray", "") == arr.Name and self.pulled_pieces(heir)
             position = self.board_position(heir)
             index, nudge, gap = heir.SSArrayIndex, heir.SSArrayNudge, arr.Step
             axis = gap * (1.0 / gap.Length) if gap.Length else V()
             for c in "xyz":
                 arr.setExpression(f"Placement.Base.{c}", None)
-            self.release_assembly_row(self.assembly_of(source), arr)
+            self.release_assembly_row(old_home, arr)
             self.set_row_position(arr, position)
             arr.SSSource = heir.BodyId
             if not any(path == "Count" for path, _ in arr.ExpressionEngine):
@@ -244,6 +254,8 @@ class MoveActions:
                 self.array_follow(member, arr, new_index, offsets, new_nudge)
             heir.SSArray = ""
             heir.SSArrayNudge = 0.0
+            if promote_assembly:
+                self.place_assembly_in_row(self.assembly_of(heir), [arr])
         return heirs
 
     def empty_row_slots(self):
@@ -448,7 +460,7 @@ class MoveActions:
                 changed += self.move_selection({**op, "targets": [t]})
                 continue
             if op.get("detach") and self.row_slot(obj) is not None:
-                self.detach_array_member(obj)
+                self.op_detach({"targets": [t]})
             home = getattr(self.assembly_of(obj), "AssemblyId", "")
             obj = self.as_component(obj)             # a plain board becomes a component first, once (A22c)
             arr = self.new_array(obj, vecv, count, divide, op["id"]) if (count > 1 or divide) and (not self.is_mirror(obj) or home in groups) else None
@@ -471,8 +483,8 @@ class MoveActions:
             self.doc.recompute()
             for home, arrays in assembly_arrays.items():
                 self.place_assembly_in_row(self.assemblies()[home], arrays)
-            for assembly, anchor in made_groups.values():
-                self.place_assembly(assembly, anchor)
+            for assembly, anchor, copies in made_groups.values():
+                self.finish_assembly_copy(assembly, anchor, copies)
         return list(dict.fromkeys(changed))
 
     def detach_array_member(self, obj):
@@ -489,32 +501,42 @@ class MoveActions:
     def op_detach(self, op):
         """Detach from array (Q29): the board keeps where it is and stops following the row."""
         anchors = set()
+        targets = dict.fromkeys(op["targets"])
         for t in op["targets"]:
             obj = self.body(t)
             if self.row_slot(obj) is None:
                 raise OpError(f"'{t}' isn't a copy in an array", about=[t])
+            for piece in self.pulled_pieces(obj):
+                if self.row_slot(piece) is not None:
+                    targets.setdefault(piece.BodyId)
+        for t in targets:
+            obj = self.body(t)
             self.detach_array_member(obj)
             group = self.assembly_of(obj)
             if getattr(group, "SSAnchor", "") == t:
                 anchors.add(group)
         for group in anchors:
             self.place_assembly(group)
-        return list(op["targets"])
+        return list(targets)
 
     def op_make_unique(self, op):
         """Make unique (I28): the board gets its own copy of the shared features, so editing it no longer changes
         its siblings. It keeps its place in an array (Q29)."""
         changed = []
+        targets = dict.fromkeys(op["targets"])
         for t in op["targets"]:
+            for piece in self.pulled_pieces(self.body(t)):
+                if self.is_instance(piece):
+                    targets.setdefault(piece.BodyId)
+        for t in targets:
             link = self.body(t)
             if not self.is_instance(link):
                 raise OpError(f"'{t}' isn't linked to anything", about=[t])
             dfn = link.LinkedObject
             assembly = self.assembly_of(link)
-            siblings = [obj for obj in self.bodies().values()
-                        if obj is not link and self.is_instance(obj) and obj.LinkedObject == dfn]
+            siblings = self.linked_instances(link)
             self.doc.recompute()
-            heirs = self.promote_row_sources(link, op["targets"])
+            heirs = self.promote_row_sources(link, targets)
             heir = heirs[0] if heirs else None
             copy = self.doc.copyObject(dfn, True)
             for g in copy.InList:
@@ -529,6 +551,11 @@ class MoveActions:
             if assembly is not None:
                 assembly.removeObject(link)
                 assembly.addObject(copy)
+            if parent := getattr(link, "SSPulledFrom", ""):
+                if "SSPulledFrom" in copy.PropertiesList:
+                    copy.SSPulledFrom = parent
+                else:
+                    add_props(copy, SSPulledFrom=parent)
             if hasattr(getattr(copy, "Tip", None), "SSStock"):
                 copy.Tip.SSTargetId = ""
                 copy.Tip.SSFitResult = "Detached · shape kept"
@@ -577,10 +604,17 @@ class MoveActions:
                 slot = self.row_slot(obj)
                 if slot is None or slot.SSSource in members:
                     continue
+                group = self.assembly_of(obj)
                 if self.separate_row_move(obj, delta):
                     nudged.append(bid)
                     del members[bid]
-                elif (group := self.assembly_of(obj)) is not None and getattr(group, "SSAnchor", "") == bid:
+                    pose = self.assembly_pose(group)
+                    if pose is not None and self.follows_motion(pose, obj):
+                        for piece in self.assembly_members(group):
+                            if piece.BodyId in members and self.follows_motion(piece, pose):
+                                nudged.append(piece.BodyId)
+                                del members[piece.BodyId]
+                elif getattr(group, "SSAnchor", "") == bid:
                     detached_anchors.add(group)
             for group in detached_anchors:
                 self.place_assembly(group)

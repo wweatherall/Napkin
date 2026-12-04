@@ -51,6 +51,17 @@ func run() -> void:
 
 	await _component_row()
 
+	var plank := harness._plank(1, Vector3.ZERO, Vector3(300, 200, 18))
+	await harness._fresh("linked_pull", plank + [{"id": "mv1", "type": "move", "targets": ["b1"],
+		"vector": [350, 0, 0], "copy": true, "count": 2, "new_ids": ["b2", "b3"]}])
+	await harness._view(Vector3(150, 100, 20), -30, -40, 1.0)
+	await harness._rect(Vector3(100, 50, 18), Vector3(150, 100, 18), "50,50")
+	await harness._push(Vector3(125, 75, 18), Vector3(125, 75, 30), "20")
+	await harness._wait_wave()
+	var pulled: Array = harness._bodies().values().filter(func(b): return is_equal_approx(b.volume_mm3, 50.0 * 50 * 20))
+	harness._ok("A50 pulling a piece from a linked board puts one on each row member",
+		m.ops.back().get("share_piece", false) and harness._shown_ids().size() == 6 and pulled.size() == 3, harness._bodies())
+
 
 func _component_row() -> void:
 	var plank := harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18))

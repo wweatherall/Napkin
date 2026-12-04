@@ -543,6 +543,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 			op = {"type": "new_board", "target": target, "distance": d, "body": new_id}
 			if ctx.selection.context_assembly() != "": op["assembly"] = ctx.selection.context_assembly()   # drawn inside: it joins (T20)
 			elif component: op["group"] = ctx.document.next_id("a")      # the board and the piece: a new component
+			if component: op["share_piece"] = true                      # A50: the other links get the same piece
 			if not edge_fit.is_empty(): op["fit"] = edge_fit.duplicate(true)
 		elif not state.has("region") and state.rect == "" and not ctx.model.stock_frame(on).get("fitted", true) and ctx.model.stock_frame(on).get("rectangular", true):
 			op = {"type": "resize_stock", "target": target, "distance": d}
