@@ -315,3 +315,7 @@
 ### 2026-12-04 04:09 — H282 (codex, 01a24074-c291-7842-8f55-93b15442b3af, first submit)
 - **How was working on this job in our code base?** The worker and viewport now name bad message fields at the socket. The quick suite passed with fewer parallel feature workers after the background save checker timed out once. The recorded suites match the H286 parent.
 - **Any improvements you can think of?** When a job is stacked on a pending branch, bring main into the worker branch before implementing so merged dependencies such as H280 are visible from the start. Compare any changed recordings with the stacked baseline before attributing them to the current job.
+
+### 2026-12-04 07:22 — H288 (codex, 01a2411f-f038-7930-a50f-876cc92bfed0, first submit)
+- **How was working on this job in our code base?** The design review caught the ambiguity between default and B pulls inside assemblies. The follow-on scope approval gave a clear path to keep saved journals compatible.
+- **Any improvements you can think of?** Run the recorded comparisons against fresh main when the stored references disagree, so a worker can separate a baseline mismatch from the job’s changes.
