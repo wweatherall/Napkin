@@ -82,6 +82,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H279 | large | Queued | Shared facts live only in memory: the worker sends them in hello | [H279](docs/handoff/H279-facts-in-memory.md) | H276 |
 | H280 | large | Queued | Log where the viewport's prediction and FreeCAD's answer disagree, for review with worker feedback | [H280](docs/handoff/H280-log-prediction-mismatches.md) | H279 |
 | H281 | large | Queued | Self-checking saves: reopen and compare the saved file when the person has paused and the CPU is free | [H281](docs/handoff/H281-save-check-when-idle.md) | H279 |
+| H282 | large | Queued | Message checks: every message is checked against the protocol table as it is sent and received | [H282](docs/handoff/H282-message-checks.md) | H280 |
 
 <!-- end of job table -->
 
