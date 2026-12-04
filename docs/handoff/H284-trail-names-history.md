@@ -1,6 +1,6 @@
 ### H284 — Where you are, what it's called, how it was made: the level trail, described names, and the history line
 
-Author: Claude (integrator) | Date: 2026-12-03 | Status: open | For: large
+Author: Claude (integrator) | Date: 2026-12-03 | Status: answered | For: large
 
 Covers: T181 (step 1 of 2: H285 is the panel's values)
 
@@ -55,3 +55,19 @@ Result line: the levels shown; three example names; the history line for the hex
 
 Brief effort: files_read=6 questions=0 revisions=0 full=false
 Kind: feature
+
+Response — Codex, 2026-12-03 (branch `codex/h284-trail-names-history`, code `192f348`)
+
+The worker walks the live model's containment and array relationships. The trail shows Model → Array → Component → Group → Array → Component → Drawing in the nested fixture. Click an ancestor, or use Up or Escape to move up one level. When the path fills the viewport, the middle folds behind an ellipsis.
+
+The hexagon example shows “Hexagonal prism”, “Hexagonal prism with a rectangular hole”, and “Array of 4 Hexagonal prism with a rectangular hole”. The array's history is Hexagon → Pull → Rectangle → Cut → Array. The `rename` op writes the FreeCAD Label and keeps one native undo transaction, including when the entered name is identical. The scenario verified clearing, duplicate labels, saving, reopening and undo. The viewport checks cover drawing entry, back navigation, expanding the fold, displaying a wrapped name, and cancelling a rename.
+
+From FreeCAD: The native Group links supply ancestry, with the innermost group winning when a Part also lists a descendant. FreeCAD allows a blank Label, normally appends digits to duplicate names, and skips a transaction for a same-value assignment. The worker preserves the given text and restores the user's duplicate-label preference.
+
+Changed from the brief: Updated `worker/serve.py` and `viewport/document.gd` to send and register the protocol fields and the rename operation. Updated `viewport/keys.gd`, `viewport/tools/select_tool.gd` and `viewport/model_files.gd` to route keys and picks to the trail and reset it on a model change.
+Changed from the brief: Updated `worker/move.py` and `worker/mirror.py` to carry the Label across native object replacements for the same board.
+Changed from the brief: Updated `worker/scenario/99_op_registry.py`, `worker/test_op_contracts.py`, `worker/test_link_composite.py`, `worker/test_properties.py`, `viewport/tests/quick/linked.gd` and `viewport/tests/quick/properties.gd` for the new op, status field, described titles and one-level Escape. Regenerated `tests/op_contracts.json` and `docs/dependency-map.md`.
+
+For the integrator: H284 is stacked on H283 and H274. H279 independently changes hello and bumps the protocol. When combining them, preserve both wire changes and keep the version in worker/serve.py, viewport/main.gd and docs/protocol.md in step.
+
+Result: 192f348; full gate passed with 541 quick viewport checks, 1,389 deep FreeCAD scenario checks, and all recorded comparisons; Model → Array → Component → Group → Array → Component → Drawing, Hexagonal prism, Hexagonal prism with a rectangular hole, Array of 4 Hexagonal prism with a rectangular hole, Hexagon → Pull → Rectangle → Cut → Array, rename op, protocol 29.
