@@ -1,6 +1,6 @@
 ### H280 — Log where the viewport's prediction and FreeCAD's answer disagree, for review with worker feedback
 
-Author: Claude (integrator) | Date: 2026-12-03 | Status: open | For: large
+Author: Claude (integrator) | Date: 2026-12-03 | Status: answered | For: large
 
 Completes: T227
 
@@ -39,3 +39,40 @@ Result line: what is compared, the tolerance, where the log lives, how the diges
 
 Brief effort: files_read=5 questions=0 revisions=0 full=false
 Kind: feature
+
+Response — Codex, 2026-12-04
+
+Branch `codex/h280-log-prediction-mismatches`, implementation `d12ac4b`. At the accepted sync handover,
+compare each board's latest applicable draft bounds to FreeCAD's world bounds using `MISMATCH_TOLERANCE_MM`
+(0.01 mm). The volume comparison accepts a draft's optional `volume_mm3` and allows 0.05 mm³ for the
+reply's rounding. Current drafts supply bounds. Typed length checks use the same 0.01 mm tolerance.
+A staged length can have a tool kind before it has an op ID. Each difference appends a JSON line with
+the time, model, action, values and app commit. The signed app reads its build commit from Info.plist.
+A source run reads the checkout's current HEAD when it appends.
+
+The hopper counts mismatches with worker feedback toward 10 unread entries. It prints the listed rows
+grouped by action kind when the digest is claimed and marks only that snapshot read when it merges.
+The log is `~/Library/Application Support/Godot/app_userdata/Napkin/mismatches.jsonl`.
+`python3 tools/job.py mismatches` prints unread JSON lines.
+
+Verified the full gate on a clean `d12ac4b` (541 quick viewport checks, 1,389 deep FreeCAD scenario checks,
+all recorded suite comparisons). The handover checks passed for a forced mismatch and agreement, and the
+digest smoke check covered the mixed threshold, grouped claim input and later arrivals. The signed
+package wrote its own build commit to the test log. A save-and-close timing check that failed with
+overlapping runs passed in the final gate. No new decision IDs or open technical questions.
+
+Changed from the brief: the actual sync handover is in `viewport/history.gd` and `viewport/presenter.gd`;
+used those call sites and wired the logger from `viewport/main.gd` instead of changing document state.
+Changed from the brief: locally accepted lengths have no worker answer on hand; `viewport/measure_box.gd`
+defers one existing `length` request after applying the local value, with its reply handled as diagnostics.
+Changed from the brief: added the requested viewport checks to `viewport/test_reconcile.gd`.
+Changed from the brief: recorded the requested tolerance with the decision tool and included the generated
+dependency map and Godot script UID.
+
+The scope poll received no answer. The handover and testing changes follow the brief's required call
+sites under P44/P73. The length check uses the existing protocol to obtain the FreeCAD answer the brief asks for.
+
+For the integrator: H282 should preserve negative numeric correlation IDs for asynchronous diagnostic
+`length` requests under the existing request contract.
+
+Result: d12ac4b; full gate passed, 541 quick viewport checks and 1,389 deep FreeCAD scenario checks; compare draft board bounds and typed lengths at 0.01 mm, plus supplied draft volume, log to user://mismatches.jsonl, and count unread lines in the grouped feedback digest.
