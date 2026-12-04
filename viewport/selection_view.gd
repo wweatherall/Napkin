@@ -12,6 +12,7 @@ var plane_node: MeshInstance3D      # the mirror plane, shown inside an entered 
 var _sel_overlay: MeshInstance3D
 var _sel_edges: MeshInstance3D
 var _source_outline: MeshInstance3D
+var empty_slots_node: MeshInstance3D
 var _sibling_overlay: MeshInstance3D
 var _sibling_key := ""              # the siblings now tinted ("-": out of date, draw again)
 var mat_ghost: StandardMaterial3D
@@ -82,6 +83,7 @@ func apply_context() -> void:
 		var line: Node3D = pres.drafts.get("line:" + id)
 		if line != null: line.visible = not pres.sel.is_hidden(id) and pres.sel.in_context(id)
 	show_source()
+	show_empty_slots()
 	show_mirror_plane()
 
 
@@ -98,6 +100,31 @@ func show_source() -> void:
 	var color: Color = pres.m.mat_selected.get_shader_parameter("color")
 	color.a = 0.55
 	_source_outline.mesh = pres.line_mesh(segments, color, 2.0)
+
+
+func show_empty_slots() -> void:
+	if empty_slots_node != null: empty_slots_node.mesh = null
+	if not pres.sel.context.begins_with("row:") or pres.m.doc.confirmed_boards == null: return
+	var segments := PackedVector3Array()
+	for board: Dictionary in pres.m.doc.confirmed_boards:
+		var bid: String = board.id
+		var offsets: Array = board.get("empty_slots", [])
+		if offsets.is_empty() or not pres.sel.in_context(bid): continue
+		var edges: PackedVector3Array = pres.body_edges.get(bid, PackedVector3Array())
+		for offset: Array in offsets:
+			var delta := Vector3(offset[0], offset[1], offset[2])
+			for i in range(0, edges.size(), 2):
+				var start := edges[i] + delta
+				var edge := edges[i + 1] - edges[i]
+				var dashes := clampi(ceili(edge.length() / 20.0), 2, 30)
+				for dash in dashes:
+					segments.append(start + edge * (float(dash) / dashes))
+					segments.append(start + edge * ((dash + 0.6) / dashes))
+	if segments.is_empty(): return
+	if empty_slots_node == null:
+		empty_slots_node = _overlay_node()
+		empty_slots_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	empty_slots_node.mesh = pres.line_mesh(segments, Color(0.42, 0.44, 0.48), 1.5)
 
 
 func linked_push_geometry(body: String, tris: PackedVector3Array) -> Array[PackedVector3Array]:

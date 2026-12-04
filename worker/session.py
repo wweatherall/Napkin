@@ -777,6 +777,7 @@ class Session:
         m = self.model
         bodies = []
         frames_rows = self.frames_and_rows()
+        empty_slots = m.empty_row_slots()
         for bid, obj in m.bodies().items():
             key = (shape_key(obj), material_of(m, obj), component_of(m, obj),
                    tuple(round(c, 6) for c in m.grain_world(obj)))
@@ -798,6 +799,7 @@ class Session:
                                array=getattr(obj, "SSArray", "") or "",
                                assembly=getattr(m.assembly_of(obj), "AssemblyId", "") if m.assembly_of(obj) else "",
                                row=frames_rows[bid][1],
+                               empty_slots=empty_slots.get(bid, []),
                                hidden=bool(getattr(obj, "SSHidden", False)),
                                mirror_plane=([list(obj.Base), list(unit(obj.Normal))] if m.is_mirror(obj) else [])))
         shared = {}

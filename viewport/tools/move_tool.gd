@@ -408,7 +408,7 @@ func _move_click(screen: Vector2) -> void:
 func _begin_move(p: Dictionary) -> void:
 	last_oid = ""
 	var tris := ctx.model.triangles(p["body"])
-	var unit := ctx.selection.unit_of(p["body"])
+	var unit := ctx.selection.unit_of(p["body"], true)
 	var selected := ctx.selection.ids()
 	if selected.has(p["body"]) and selected.size() > 1:
 		unit = {"id": p["body"], "kind": "selection", "bodies": selected}

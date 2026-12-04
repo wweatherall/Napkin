@@ -248,14 +248,46 @@ func _parse_mm(text: String) -> float:
 	return float(s)
 
 
+func _location_row(title: String, value: String, calculated := false) -> void:
+	var row := HBoxContainer.new()
+	summary.add_child(row)
+	var label := Label.new()
+	label.text = title
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	var field := Label.new()
+	field.text = value
+	if calculated: field.modulate = Color(0.65, 0.65, 0.7)
+	row.add_child(field)
+
+
+func _format_vector(values: Array) -> String:
+	var lengths := PackedStringArray()
+	for value in values: lengths.append(_format_mm(float(value)))
+	return ", ".join(lengths)
+
+
+func _show_location(location: Dictionary) -> void:
+	_location_row(location.label, _format_vector(location.value), location.has("slot"))
+	if location.has("gap"):
+		_location_row("Gap", _format_vector(location.gap))
+		_location_row("Count", str(int(location.count)))
+	if location.has("slot"):
+		_location_row("Slot", str(int(location.slot)))
+		_location_row("Nudge", _format_mm(float(location.nudge)))
+
+
 func _build_summary() -> void:
 	for child in summary.get_children():
 		summary.remove_child(child)
 		child.queue_free()
 	var board: Dictionary = data.boards.get(data.body, {})
+	var location: Dictionary = data.get("summary", {}).get("location", {})
+	var inline_position: bool = not board.is_empty() and board.get("rectangular", true) and location.get("label", "Position") == "Position" and data.objects[0].type != "Part::Mirroring"
+	if not inline_position and not location.is_empty(): _show_location(location)
 	if board.is_empty() or not board.get("rectangular", true):
 		var dims: Array = data.get("summary", {}).get("dimensions", [])
-		summary.visible = not dims.is_empty() or not board.is_empty()
+		summary.visible = not dims.is_empty() or not board.is_empty() or not location.is_empty()
 		if not dims.is_empty():
 			var ro_title := Label.new()
 			ro_title.text = "Dimensions (read-only)"
@@ -300,7 +332,7 @@ func _build_summary() -> void:
 		return
 	summary.visible = true
 	var title := Label.new()
-	title.text = "Axis     Dimensions             Placement"
+	title.text = "Axis     Dimensions             Position" if inline_position else "Axis     Dimensions"
 	summary.add_child(title)
 	var sum_dims: Array = data.get("summary", {}).get("dimensions", [])
 	var linked_dim: Dictionary = {}
@@ -328,14 +360,14 @@ func _build_summary() -> void:
 					result.text = "Type a length or click a face, edge or corner to link.")
 		var root: Dictionary = data.objects[0]
 		var path := "Placement.Base." + "xyz"[i]
-		for entry in root.fields:
+		for entry in root.fields if inline_position else []:
 			if entry.path != path: continue
 			var position_input := LineEdit.new()
 			position_input.text = _format_mm(_parse_mm(str(entry.value)))
 			position_input.custom_minimum_size.x = 60
 			position_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			position_input.editable = entry.editable and entry.expression == ""
-			position_input.tooltip_text = "Position in the parent frame · Enter to apply"
+			position_input.tooltip_text = "Position in the model · Enter to apply"
 			row.add_child(position_input)
 			position_input.focus_entered.connect(cancel_pick)
 			position_input.text_submitted.connect(func(value):

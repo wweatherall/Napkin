@@ -208,6 +208,11 @@
       "new_id"
     ],
     "fields": {
+      "box": {
+        "default": false,
+        "kind": "bool",
+        "required": false
+      },
       "name": {
         "kind": "string",
         "required": false

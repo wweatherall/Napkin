@@ -1,6 +1,6 @@
 # Window ↔ worker protocol
 
-The wire protocol's version is **27**: the worker reports it in `hello` (`protocol`), defined once per side (`worker/serve.py` `PROTOCOL_VERSION`, `viewport/main.gd` `PROTOCOL_VERSION`). **Rule: bump it on both sides when a message or a shared-file field changes** (added, removed, renamed or its meaning changed), and update this document. There is no negotiation: a window shares a worker only when the version matches. Existing embedded format identifiers are `oplog/0.1` and `napkin-journal/0.1`; binary meshes use Godot's Variant array encoding. Version history, job tags and the old producer/consumer findings: [protocol-archive.md](protocol-archive.md).
+The wire protocol's version is **28**: the worker reports it in `hello` (`protocol`), defined once per side (`worker/serve.py` `PROTOCOL_VERSION`, `viewport/main.gd` `PROTOCOL_VERSION`). **Rule: bump it on both sides when a message or a shared-file field changes** (added, removed, renamed or its meaning changed), and update this document. There is no negotiation: a window shares a worker only when the version matches. Existing embedded format identifiers are `oplog/0.1` and `napkin-journal/0.1`; binary meshes use Godot's Variant array encoding. Version history, job tags and the old producer/consumer findings: [protocol-archive.md](protocol-archive.md).
 
 ## Transport, identity and lifetime
 
@@ -58,7 +58,7 @@ Request: `cmd: "hello"`, `seq?`. Success: `ok: true`, `cmd: "hello"`, `seq` (ech
 
 ```json
 {"cmd":"hello"}
-{"ok":true,"cmd":"hello","seq":null,"app":"napkin","protocol":27,"worker":"0123456789abcdef0123456789abcdef","pid":1234}
+{"ok":true,"cmd":"hello","seq":null,"app":"napkin","protocol":28,"worker":"0123456789abcdef0123456789abcdef","pid":1234}
 ```
 
 Producer/consumer: [worker/serve.py](../worker/serve.py):`serve.handle`, `worker_identity`; [viewport/worker_process.gd](../viewport/worker_process.gd):`probe_worker` (`hello`, `worker_of`). Probing uses a separate short-lived connection.
@@ -142,6 +142,7 @@ A whole compound adds `group: {kind, members, source}`. `kind` is `"assembly"`, 
 The illustrative empty arrays above stand for the native data. Snapshot fields:
 
 - `body: string`; `boards: {BodyId: StockFrame}` for every supported rectangular board (StockFrame below).
+- `summary.location?`: `{label: "Position" | "Offset", value: Vec3, gap?: Vec3, count?: integer, slot?: integer, nudge?: number}`. Lengths are in mm. Slots are one-based and count includes the original.
 - `objects: ObjectDescription[]`: dependency traversal from selected body, excluding origin/axis/plane helper types. Each object: `name: string` (native key), `label: string`, `type: string` (FreeCAD TypeId), `fields: Field[]`.
 - Field: `name: string` (display label), `path: string` (native property/subproperty), `value: string` (display value), `kind: "length" | "angle" | "number" | "text" | "bool" | "enum" | "link" | "read"`, `editable: boolean`, `expression: string` (empty if none), `choices?: string[]` (included for scalar properties; meaningful for enum). Placement translations are local mm; angles follow FreeCAD's degree display; vectors Origin/Step/Span are mm; other numeric/vector fields retain their native meaning. Links/shapes/read fields are display-only strings.
 - `references: {name: string, label: string}[]`: all document objects with a Shape, for expression references.
@@ -262,7 +263,7 @@ FaceRef = `{body: string, normal: Vec3, point: Vec3}`: world face identified geo
 | `make_component` | `body: string`, `name: string` | [move.py](../worker/move.py):`MoveActions.op_make_component` |
 | `detach` | `targets: string[]`; detach clears array membership | [move.py](../worker/move.py):`MoveActions.op_detach` |
 | `make_unique` | `targets: string[]`; deep-copies shared definition | [move.py](../worker/move.py):`MoveActions.op_make_unique` |
-| `make_assembly` | `targets: string[]`, `new_id: string`, `name?: string = new_id` | [assembly.py](../worker/assembly.py):`AssemblyActions.op_make_assembly` |
+| `make_assembly` | `targets: string[]`, `new_id: string`, `name?: string = new_id`, `box?: boolean = false` (choose the member with the corner closest to the origin; otherwise use the first target) | [assembly.py](../worker/assembly.py):`AssemblyActions.op_make_assembly` |
 | `set_material` | `targets: string[]`, `material: string` library key (empty clears); linked definitions share material | [paint.py](../worker/paint.py):`PaintActions.op_set_material` |
 | `turn_grain` | `targets: string[]`; toggles definition's longest/middle axis, including linked siblings | [paint.py](../worker/paint.py):`PaintActions.op_turn_grain` |
 | `hide` | `targets: string[]`, `hidden?: boolean = true` | [visibility.py](../worker/visibility.py):`VisibilityActions.op_hide` |
@@ -333,6 +334,7 @@ Since protocol 27 (H257) this list travels in the sync and reload replies, and `
 | `array` | string native array holder name or empty |
 | `assembly` | string AssemblyId or empty |
 | `row` | string row source BodyId or empty |
+| `empty_slots` | Vec3[] of translations in mm from this source board to its vacant array slots, empty for other boards |
 | `hidden` | boolean |
 | `mirror_plane` | `[]` or `[point: Vec3, normal: Vec3]` world mm/dimensionless |
 

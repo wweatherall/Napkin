@@ -300,6 +300,7 @@ class PushActions:
             if asm is None:
                 raise OpError(f"unknown assembly '{op['assembly']}'", about=[op["assembly"]])
             asm.addObject(c)
+            self.bind_assembly_member(c, asm)
         self.doc.recompute()
         if not Part.getShape(c).Solids:
             raise OpError("the push didn't make a solid")

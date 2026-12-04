@@ -39,7 +39,7 @@ func _picked_id(screen: Vector2) -> String:
 func click(screen: Vector2) -> void:
 	anchor = screen; pressed = true; dragging = false
 	before = ctx.selection.ids()
-	additive = Input.is_key_pressed(KEY_SHIFT)
+	additive = Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_META)
 	var unit := ctx.selection.unit_of(_picked_id(screen))
 	if unit.is_empty():
 		if not additive: ctx.selection.set_ids([])
@@ -91,7 +91,7 @@ func release(screen: Vector2) -> void:
 		if additive:
 			for b in before:
 				if not ids.has(b): ids.append(b)
-		ctx.selection.set_ids(ids)
+		ctx.selection.set_ids(ids, true)
 	pressed = false; dragging = false
 	ctx.view.clear_selection_box()
 

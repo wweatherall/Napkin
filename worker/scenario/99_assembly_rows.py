@@ -33,6 +33,12 @@ def run(ctx):
                 s.model.definition(s.model.body(source)) is s.model.definition(s.model.body(bid))
                 for source, copies in pairs for bid in copies))
             master = s.doc.getObject(s.model.body('bottom1').SSArray)
+            origin_group = s.model.assemblies()["ar0"]
+            master_pos = master.Placement.Base
+            check(label + ': the row holds the assembly origin and the first assembly has zero offset',
+                  origin_group.SSParentArray == master.Name and
+                  s.model.assembly_pose(origin_group).Placement.Base == master_pos and
+                  not s.model.follows_motion(master, s.model.assembly_pose(origin_group)))
             change = dict(id='ar-spacing', type='property_edit', body='bottom1', object=master.Name,
                           property='Span.y' if divide else 'Step.y', value='900 mm' if divide else '700 mm', mode='value')
             edited = ops + [change]
@@ -112,7 +118,9 @@ def run(ctx):
         check('assembly row with mirrored members: moving the row moves each side once', s.status()[-1]['status'] == 'ok' and all(
             snap(s)['boards'][b]['box'][0] == expected['boards'][b]['box'][0] + 10
             and snap(s)['boards'][b]['box'][1] == expected['boards'][b]['box'][1] + 25
-            for b in ['left', 'right', 'ml1', 'ml2', 'ml3', 'mr1', 'mr2', 'mr3']), s.status()[-1])
+            for b in ['left', 'right', 'ml1', 'ml2', 'ml3', 'mr1', 'mr2', 'mr3']),
+            {b: (expected['boards'][b]['box'][:3], snap(s)['boards'][b]['box'][:3])
+             for b in ['left', 'right', 'ml1', 'ml2', 'ml3', 'mr1', 'mr2', 'mr3']})
         plane = next(o for o in s.model.definition(s.model.body('left')).Group if o.TypeId == 'Part::Plane')
         reshaped = detached + [dict(id='mir-shape', type='property_edit', body='left', object=plane.Name,
                                    property='Length', value='30 mm', mode='value')]
