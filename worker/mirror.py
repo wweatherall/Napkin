@@ -44,6 +44,7 @@ class MirrorActions:
         replace = bool(op.get("replace", False))      # flip the board itself instead of making a copy
         new_ids = list(op.get("new_ids", []))
         changed = []
+        assemblies = set()
         group = None
         if not replace and op.get("group"):
             outer = [self.assembly_of(self.body(t)) for t in op["targets"]]
@@ -75,7 +76,13 @@ class MirrorActions:
                     if other.TypeId == "App::DocumentObjectGroup":
                         other.removeObject(src)
                 group.addObject(src); group.addObject(m)
+                assemblies.add(group)
             elif self.assembly_of(src) is not None:
-                self.assembly_of(src).addObject(m)    # a mirror (or a flipped board) stays in its assembly
+                assembly = self.assembly_of(src)
+                assembly.addObject(m)    # a mirror (or a flipped board) stays in its assembly
+                if self.assembly_pose(assembly) is not None:
+                    assemblies.add(assembly)
             changed.append(nid)
+        for assembly in assemblies:
+            self.place_assembly(assembly)
         return changed

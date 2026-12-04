@@ -187,8 +187,8 @@ class SelectionCapability extends _Capability:
 	func members_of(assembly: String) -> Array:
 		return _sel.members_of(assembly).duplicate()
 
-	func unit_of(body: String) -> Dictionary:
-		return _sel.unit_of(body).duplicate(true)
+	func unit_of(body: String, for_move := false) -> Dictionary:
+		return _sel.unit_of(body, for_move).duplicate(true)
 
 	func in_context(body: String) -> bool:
 		return _sel.in_context(body)
@@ -203,9 +203,9 @@ class SelectionCapability extends _Capability:
 		"""True (and selection says why in the status bar) when this board can't be edited from here."""
 		return _sel.edit_blocked(body)
 
-	func set_ids(ids: Array) -> void:
+	func set_ids(ids: Array, from_box := false) -> void:
 		"""Make these boards the selection (the spec's `set`: Object.set can't be overridden)."""
-		_sel.set_selection(ids.duplicate())
+		_sel.set_selection(ids.duplicate(), from_box)
 
 	func enter(body: String) -> void:
 		"""Enter the assembly or array this board is in (Select's double-click)."""

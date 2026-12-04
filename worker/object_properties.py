@@ -105,6 +105,50 @@ FACE_NAMES = ['Left', 'Right', 'Front', 'Back', 'Bottom', 'Top']
 AXIS_LABELS = ['Length', 'Width', 'Thickness']
 
 
+def _board_location(model, obj):
+    position = model.board_position(obj)
+    slot = model.row_slot(obj)
+    if slot is not None:
+        return dict(label="Offset", value=list(position - model.row_position(slot)),
+                    slot=obj.SSArrayIndex + 1, nudge=getattr(obj, "SSArrayNudge", 0.0))
+    if model.arrays_of(obj):
+        return dict(label="Offset", value=[0.0, 0.0, 0.0])
+    pose = model.assembly_pose(model.assembly_of(obj))
+    if pose is not None:
+        return dict(label="Offset", value=list(position - pose.Placement.Base))
+    return dict(label="Position", value=list(position))
+
+
+def _group_location(model, group, arrays=()):
+    if group["kind"] == "assembly":
+        assembly = model.assemblies()[group["source"]]
+        pose = model.assembly_pose(assembly)
+        if pose is None:
+            return None
+        anchor = model.body(assembly.SSAnchor)
+        row = model.row_slot(anchor)
+        position = pose.Placement.Base
+        parent = model.doc.getObject(assembly.SSParentArray) if assembly.SSParentArray else None
+        if row is not None:
+            return dict(label="Offset", value=list(position - model.row_position(row)),
+                        slot=anchor.SSArrayIndex + 1, nudge=getattr(anchor, "SSArrayNudge", 0.0))
+        if parent is not None:
+            return dict(label="Offset", value=list(position - model.row_position(parent)))
+        return dict(label="Position", value=list(position))
+    if arrays:
+        source_assembly = model.assembly_of(model.body(group["source"]))
+        master = getattr(source_assembly, "SSParentArray", "")
+        arr = model.doc.getObject(master) if master else arrays[0]
+        pose = model.assembly_pose(source_assembly)
+        position = model.row_position(arr)
+        nested = pose is not None and all(model.assembly_of(model.body(b)) is source_assembly
+                                          for b in group["members"])
+        return dict(label="Offset" if nested else "Position",
+                    value=list(position - pose.Placement.Base if nested else position),
+                    gap=list(arr.Step), count=arr.Count + 1)
+    return None
+
+
 def _summary(model, body, boards, objs):
     root = model.body(body)
     all_bodies = model.bodies()
@@ -169,6 +213,7 @@ def _summary(model, body, boards, objs):
         'context': context,
         'parametric': parametric,
         'dimensions': dimensions,
+        'location': _board_location(model, root),
     }
 
 
@@ -186,6 +231,7 @@ def _inspect_group(model, body, group):
     members = [model.body(b) for b in group['members']]
     count = len(members)
     kind = group['kind']
+    arrays = []
     if kind == 'assembly':
         label = model.assemblies()[group['source']].Label
         context = f'Assembly of {count}'
@@ -213,6 +259,8 @@ def _inspect_group(model, body, group):
         bounds.add(model.world_shape(member).BoundBox)
     parametric = any((snapshot(member) or {}).get('fitted', False) for member in members)
     summary = dict(label=label, context=context, parametric=parametric, dimensions=_overall_dimensions(bounds))
+    if (location := _group_location(model, group, arrays)) is not None:
+        summary["location"] = location
     return dict(body=body, summary=summary, boards={}, objects=[], references=[])
 
 

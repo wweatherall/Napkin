@@ -27,6 +27,7 @@ var drawing_owner: Callable = func(_id): return null
 var has_board: Callable = func(_b): return true   # is this board in the model (confirmed or drafted)
 
 var selection: Array = []
+var selection_from_box := false
 var context := ""                   # "" outside; "assembly:<id>", "row:<original>", or "component:<bid>" inside
 var _context_parent := ""           # parent context when entering a component from inside an assembly
 var body_assembly := {}             # board id -> assembly id, "" if none
@@ -74,12 +75,16 @@ func set_boards(data: Array) -> void:
 
 # ---------------- queries ----------------
 
-func unit_of(bid: String) -> Dictionary:
+func unit_of(bid: String, for_move := false) -> Dictionary:
 	"""What a tool acts on when you point at this board from where you are."""
 	if bid == "": return {}
 	if context == "":
 		var assembly_row := _assembly_row(bid)
 		if not assembly_row.is_empty(): return assembly_row
+	if for_move and context.begins_with("row:") and body_row.get(bid, "") == bid:
+		var whole_row := _assembly_row(bid)
+		if not whole_row.is_empty(): return whole_row
+		return {"id": bid, "kind": "row", "bodies": body_row.keys().filter(func(b): return body_row[b] == bid)}
 	if context == "" or context.begins_with("row:"):
 		var a: String = body_assembly.get(bid, "")
 		if a != "":
@@ -228,8 +233,9 @@ func is_hidden(bid: String) -> bool:
 
 # ---------------- selection and context ----------------
 
-func set_selection(ids: Array) -> void:
+func set_selection(ids: Array, from_box := false) -> void:
 	selection = ids
+	selection_from_box = from_box
 	selection_changed.emit()
 
 
@@ -245,6 +251,7 @@ func enter_context_of(bid: String) -> void:
 	var row := _assembly_row(bid)
 	if context == "" and not row.is_empty(): context = "row:" + row["source"]
 	elif body_assembly.get(bid, "") != "": context = "assembly:" + body_assembly[bid]
+	elif context == "" and body_row.get(bid, "") == bid: context = "row:" + bid
 	elif body_family.get(bid, "") != "": context = "component:" + bid
 	elif context == "" and body_row.get(bid, "") != "": context = "row:" + body_row[bid]
 	else: return
@@ -324,8 +331,9 @@ func make_assembly() -> void:
 	if ids.is_empty():
 		say.emit("Select the boards first (Select tool, Shift-click to add)"); return
 	var aid: String = doc.next_id("a")
-	doc.add_op("make_assembly", {"targets": ids, "new_id": aid,
-		"name": "Assembly %d" % doc.counters["a"]}, false)
+	var op := {"targets": ids, "new_id": aid, "name": "Assembly %d" % doc.counters["a"]}
+	if selection_from_box: op["box"] = true
+	doc.add_op("make_assembly", op, false)
 	set_selection([])
 	doc.sync()
 	say.emit("Assembly of %d board%s: double-click it to edit inside" % [ids.size(), "" if ids.size() == 1 else "s"])
