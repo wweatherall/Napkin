@@ -36,6 +36,7 @@ const AXIS_COLORS := [Color(0.85, 0.15, 0.15, 0.16), Color(0.15, 0.65, 0.2, 0.16
 
 var m                               # main.gd
 var sel                             # selection.gd: what to highlight, ghost and hide
+var mismatch_log: MismatchLog       # supplied by Main for a live document
 
 var body_tris := {}                 # body id -> PackedVector3Array (model mm, 3 per tri)
 var body_verts := {}                # body id -> PackedVector3Array (unique corners)
@@ -153,7 +154,7 @@ func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 		body_edges[id] = segments
 		if not _draft_bodies.has(op.id): _draft_bodies[op.id] = {}
 		var draft := {"tris": tris, "verts": body_verts[id], "edges": segments, "replace": piece.replace}
-		if not tris.is_empty() and m.history.mismatch_log.enabled(m.test_mode):
+		if not tris.is_empty() and mismatch_log != null and mismatch_log.enabled(m.test_mode):
 			var prediction := {"bounds_mm": MismatchLog.model_bounds(surface.mesh.get_aabb())}
 			if piece.has("volume_mm3"): prediction["volume_mm3"] = piece.volume_mm3
 			draft["prediction"] = prediction
@@ -318,9 +319,8 @@ var _boards := {}             # mesh file -> {"node", "bid", "tris", "verts", "e
 
 
 func check_confirmed_drafts(statuses: Array, data: Array) -> void:
-	var log = m.history.mismatch_log
-	if log.enabled(m.test_mode):
-		log.compare_boards(m.model_path, _draft_bodies, statuses, data)
+	if mismatch_log != null and mismatch_log.enabled(m.test_mode):
+		mismatch_log.compare_boards(m.model_path, _draft_bodies, statuses, data)
 
 
 func show_confirmed(dir: String, key: String, data: Array) -> void:
