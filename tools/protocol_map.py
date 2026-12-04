@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate and check the protocol message table and references in docs/protocol.md (H169).
+"""Generate the protocol table from the runtime spec and check it against the worker (H282).
 
   python3 tools/protocol_map.py          rebuild the marked section in docs/protocol.md
   python3 tools/protocol_map.py --check  exit 1 if stale, out of sync with code, or examples/refs fail
@@ -19,14 +19,13 @@ END = "<!-- end protocol map -->"
 
 
 @dataclass
-class MessageSpec:
+class ObservedMessage:
     name: str
     kind: str  # "command" or "event"
     req_fields: list[str] = field(default_factory=list)
     reply_keys: list[str] = field(default_factory=list)
     spreads: dict[str, set[str]] = field(default_factory=dict)
     handler: str = ""
-    reply_builder: str = ""
     accepts_delay: bool = False
 
 
@@ -474,7 +473,7 @@ def _known_spreads(root: Path, fn_map: dict[str, ast.AST], mod_fns: dict[str, tu
     return spreads
 
 
-def extract_protocol(root: Path) -> tuple[int | None, list[MessageSpec], set[str]]:
+def extract_protocol(root: Path) -> tuple[int | None, list[ObservedMessage], set[str]]:
     """Extract (protocol_version, message_specs, generic_error_keys) from worker/serve.py."""
     serve_path = root / SERVE_PY
     text = serve_path.read_text(encoding="utf-8")
@@ -499,9 +498,9 @@ def extract_protocol(root: Path) -> tuple[int | None, list[MessageSpec], set[str
     if handle_fn is None:
         raise SystemExit(f"{SERVE_PY}: could not find serve.handle")
 
-    specs: list[MessageSpec] = []
-    events: dict[str, MessageSpec] = {}
-    generic_err_keys: set[str] = {"ok", "cmd", "error", "seq"}
+    specs: list[ObservedMessage] = []
+    events: dict[str, ObservedMessage] = {}
+    generic_err_keys: set[str] = set()
 
     # Walk handle's try body
     try_node = next((s for s in getattr(handle_fn, "body", []) if isinstance(s, ast.Try)), None)
@@ -538,20 +537,16 @@ def extract_protocol(root: Path) -> tuple[int | None, list[MessageSpec], set[str
             reply_keys: list[str] = []
             seen_rk: set[str] = set()
             spreads: dict[str, set[str]] = {}
-            builder = ""
 
             # Track resp = ... anywhere in branch (including nested if/else)
             def scan_resp(block: list[ast.stmt]) -> None:
-                nonlocal builder
                 for st in block:
                     if isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name):
                         if st.targets[0].id == "resp":
-                            dk, ds, db = _extract_dict_from_expr(st.value, env, local_map, mod_fns, set())
+                            dk, ds, _ = _extract_dict_from_expr(st.value, env, local_map, mod_fns, set())
                             for k in dk:
                                 _merge_key(reply_keys, seen_rk, k)
                             spreads.update(ds)
-                            if db and not dk:
-                                builder = db
                     elif isinstance(st, ast.If):
                         scan_resp(st.body)
                         scan_resp(st.orelse)
@@ -565,10 +560,10 @@ def extract_protocol(root: Path) -> tuple[int | None, list[MessageSpec], set[str
             scan_resp(if_stmt.body)
 
             # Check direct send / answer calls in branch
-            for sk, ss, sb, lit_cmd in _extract_sends(if_stmt.body, env, local_map, mod_fns):
+            for sk, ss, _, lit_cmd in _extract_sends(if_stmt.body, env, local_map, mod_fns):
                 if lit_cmd is not None and lit_cmd not in cmds and not (lit_cmd == "sync" and "replay" in cmds):
                     # Unprompted event sent from inside another command's branch (e.g., focus)
-                    events[lit_cmd] = MessageSpec(
+                    events[lit_cmd] = ObservedMessage(
                         name=lit_cmd,
                         kind="event",
                         reply_keys=sk,
@@ -579,8 +574,6 @@ def extract_protocol(root: Path) -> tuple[int | None, list[MessageSpec], set[str
                     for k in sk:
                         _merge_key(reply_keys, seen_rk, k)
                     spreads.update(ss)
-                    if sb and not sk:
-                        builder = sb
 
             # Determine handler location
             handler = f"{SERVE_PY}:serve.handle"
@@ -605,14 +598,13 @@ def extract_protocol(root: Path) -> tuple[int | None, list[MessageSpec], set[str
 
             for c in cmds:
                 specs.append(
-                    MessageSpec(
+                    ObservedMessage(
                         name=c,
                         kind="command",
                         req_fields=list(req_fields),
                         reply_keys=list(reply_keys),
                         spreads=dict(spreads),
                         handler=handler,
-                        reply_builder=builder,
                         accepts_delay=seen_delay,
                     )
                 )
@@ -644,7 +636,7 @@ def extract_protocol(root: Path) -> tuple[int | None, list[MessageSpec], set[str
             continue
         for sk, ss, _, lit_cmd in _extract_sends(getattr(fn, "body", []), {}, local_map, mod_fns):
             if lit_cmd and lit_cmd not in events:
-                events[lit_cmd] = MessageSpec(
+                events[lit_cmd] = ObservedMessage(
                     name=lit_cmd,
                     kind="event",
                     reply_keys=sk,
@@ -658,21 +650,78 @@ def extract_protocol(root: Path) -> tuple[int | None, list[MessageSpec], set[str
     return proto_ver, specs, generic_err_keys
 
 
-def build_map(specs: list[MessageSpec]) -> str:
+def load_message_spec(root: Path):
+    path = root / "worker/protocol_spec.py"
+    loader = importlib.util.spec_from_file_location("protocol_spec", path)
+    module = importlib.util.module_from_spec(loader)
+    loader.loader.exec_module(module)
+    return module
+
+
+def _format_fields(fields: dict) -> str:
+    parts = []
+    for name, rule in fields.items():
+        optional = "?" if rule.startswith("?") else ""
+        expected = rule.lstrip("?").replace("|", " or ")
+        parts.append(f"`{name}{optional}: {expected}`")
+    return ", ".join(parts) or "—"
+
+
+def build_map(spec: dict) -> str:
     lines = [
-        "| Message | Kind | Request fields | Reply / payload keys | Handler |",
-        "|---|---|---|---|---|",
+        "| Message | Request fields | Reply / event fields |",
+        "|---|---|---|",
     ]
-    for sp in specs:
-        req_str = ", ".join(f"`{f}`" for f in sp.req_fields) if sp.req_fields else "—"
-        if sp.reply_keys:
-            rep_str = ", ".join(f"`{k}`" for k in sp.reply_keys)
-        elif sp.reply_builder:
-            rep_str = f"reply: built by `{sp.reply_builder}`"
-        else:
-            rep_str = "—"
-        lines.append(f"| `{sp.name}` | {sp.kind} | {req_str} | {rep_str} | `{sp.handler}` |")
+    for name, fields in spec["replies"].items():
+        lines.append(f"| `{name}` | {_format_fields(spec['requests'][name])} | {_format_fields(fields)} |")
+    for name, fields in spec["events"].items():
+        lines.append(f"| `{name}` (event) | — | {_format_fields(fields)} |")
+    lines += ["", "| Failure | Reply fields |", "|---|---|"]
+    for name, fields in spec["failures"].items():
+        lines.append(f"| `{name}` | {_format_fields(fields)} |")
+    for name, cases in spec["failure_codes"].items():
+        for code, fields in cases.items():
+            lines.append(f"| `{name}` with `{code}` | {_format_fields(fields)} |")
+    lines.append(f"| Generic request errors | {_format_fields(spec['error'])} |")
     return "\n".join(lines)
+
+
+def _check_worker_fields(observed: list[ObservedMessage], generic: set[str], spec: dict) -> list[str]:
+    """Compare names with the AST. The running checks also see types, optional keys and reply variants."""
+    problems = []
+
+    def compare(label, code, declared):
+        missing = sorted(code - declared)
+        extra = sorted(declared - code)
+        if missing or extra:
+            problems.append(f"{label} differs from {SERVE_PY}: missing from spec {missing}, extra in spec {extra}")
+
+    commands = {sp.name for sp in observed if sp.kind == "command"}
+    events = {sp.name for sp in observed if sp.kind == "event"}
+    compare("request commands", commands, set(spec["requests"]))
+    compare("reply commands", commands, set(spec["replies"]))
+    compare("events", events, set(spec["events"]))
+    errors = set(spec["error"])
+    compare("generic error fields", generic, errors | {"request_id"})
+    for sp in observed:
+        if sp.kind == "command":
+            request = {key.rstrip("?") for key in sp.req_fields} | {"cmd", "seq"}
+            if sp.accepts_delay:
+                request.add("delay_ms")
+            compare(f"`{sp.name}` request fields", request, set(spec["requests"].get(sp.name, {})))
+            declared = set(spec["replies"].get(sp.name, {}))
+            # Generic errors are extracted separately. Inspect adds its correlation field to them.
+            declared.update(spec["failures"].get(sp.name, {}))
+            for fields in spec["failure_codes"].get(sp.name, {}).values():
+                declared.update(fields)
+            if sp.name == "inspect_properties":
+                declared.discard("error")
+        else:
+            declared = set(spec["events"].get(sp.name, {}))
+        reply = {key.rstrip("?") for key in sp.reply_keys if not key.startswith("**")}
+        reply.update(k for keys in sp.spreads.values() for k in keys)
+        compare(f"`{sp.name}` {sp.kind} reply fields", reply, declared)
+    return problems
 
 
 def with_map(text: str, body: str) -> str:
@@ -692,7 +741,7 @@ def _commands_and_events_section(text: str) -> str:
     return rest[:nxt.start()] if nxt else rest
 
 
-def _check_sections(section_text: str, specs: list[MessageSpec]) -> list[str]:
+def _check_sections(section_text: str, specs: list[ObservedMessage]) -> list[str]:
     problems: list[str] = []
     headings = re.findall(r"^### (.+)$", section_text, re.M)
     doc_names: list[str] = []
@@ -774,9 +823,8 @@ def _check_references(root: Path, text: str) -> list[str]:
     return problems
 
 
-def _check_examples(section_text: str, proto_ver: int | None, specs: list[MessageSpec], generic_err: set[str]) -> list[str]:
+def _check_examples(section_text: str, proto_ver: int | None, schema) -> list[str]:
     problems: list[str] = []
-    by_name = {sp.name: sp for sp in specs}
 
     # Split into ### subsections
     parts = re.split(r"(?m)^### ", section_text)
@@ -806,46 +854,14 @@ def _check_examples(section_text: str, proto_ver: int | None, specs: list[Messag
             cmd = obj["cmd"]
             is_reply = "ok" in obj
 
-            if is_generic_err:
-                allowed = (generic_err | {"request_id"}) if is_reply else {"cmd", "seq", "delay_ms"}
-                extra = set(obj.keys()) - allowed
-                if extra:
-                    problems.append(f"{PROTOCOL_DOC} ({heading}): unexpected keys {sorted(extra)} in generic error example")
-                continue
-
-            if cmd not in by_name:
-                problems.append(f"{PROTOCOL_DOC} ({heading}): example references unknown cmd `{cmd}`")
-                continue
-
-            sp = by_name[cmd]
-            if is_reply:
-                allowed = {k.rstrip("?") for k in sp.reply_keys if not k.startswith("**")}
-                for spread_keys in sp.spreads.values():
-                    allowed.update(spread_keys)
-                if obj.get("ok") is False:
-                    allowed.update(generic_err)
-                    if cmd == "inspect_properties":
-                        allowed.add("request_id")
-                if sp.reply_keys or not sp.reply_builder:
-                    extra = set(obj.keys()) - allowed
-                    if extra:
-                        problems.append(
-                            f"{PROTOCOL_DOC} ({heading}): reply example for `{cmd}` has keys {sorted(extra)} not in code ({sorted(allowed)})"
-                        )
-                if cmd == "hello" and obj.get("ok") is True and "protocol" in obj and proto_ver is not None:
-                    if obj["protocol"] != proto_ver:
-                        problems.append(
-                            f"{PROTOCOL_DOC} ({heading}): `hello` example has protocol={obj['protocol']}, expected {proto_ver}"
-                        )
-            else:
-                allowed = {"cmd"} | {f.rstrip("?") for f in sp.req_fields}
-                if sp.accepts_delay:
-                    allowed.add("delay_ms")
-                extra = set(obj.keys()) - allowed
-                if extra:
-                    problems.append(
-                        f"{PROTOCOL_DOC} ({heading}): request example for `{cmd}` has keys {sorted(extra)} not in code ({sorted(allowed)})"
-                    )
+            if not (is_generic_err and not is_reply):
+                issue = schema.problem(obj, "reply" if is_reply else "request")
+                if issue:
+                    problems.append(f"{PROTOCOL_DOC} ({heading}): {issue}")
+            if cmd == "hello" and obj.get("ok") is True and obj.get("protocol") != proto_ver:
+                problems.append(
+                    f"{PROTOCOL_DOC} ({heading}): `hello` example has protocol={obj.get('protocol')}, expected {proto_ver}"
+                )
     return problems
 
 
@@ -919,8 +935,9 @@ def check_doc(root: Path) -> list[str]:
     proto_ver, specs, generic_err = extract_protocol(root)
     doc_path = root / PROTOCOL_DOC
     text = doc_path.read_text(encoding="utf-8")
-    body = build_map(specs)
-    problems: list[str] = []
+    schema = load_message_spec(root)
+    body = build_map(schema.MESSAGES)
+    problems = _check_worker_fields(specs, generic_err, schema.MESSAGES)
 
     if START not in text or END not in text:
         problems.append(f"{PROTOCOL_DOC} has no protocol map markers ({START} ... {END})")
@@ -932,7 +949,7 @@ def check_doc(root: Path) -> list[str]:
         problems.append(f"{PROTOCOL_DOC} is missing `## Commands and events`")
     else:
         problems.extend(_check_sections(section, specs))
-        problems.extend(_check_examples(section, proto_ver, specs, generic_err))
+        problems.extend(_check_examples(section, proto_ver, schema))
 
     problems.extend(_check_references(root, text))
     problems.extend(_check_op_contracts(root, text))
@@ -956,8 +973,7 @@ def main(argv=None) -> int:
             return 1
         return 0
 
-    _, specs, _ = extract_protocol(root)
-    body = build_map(specs)
+    body = build_map(load_message_spec(root).MESSAGES)
     doc_path = root / PROTOCOL_DOC
     text = doc_path.read_text(encoding="utf-8")
     new_text = with_map(text, body)

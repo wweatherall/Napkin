@@ -23,10 +23,11 @@ from shared_facts import FACTS
 from session import Session, atomic_json, file_rev
 from naming import ModelNames
 import length_input
+from protocol_spec import MESSAGES, MessageCheck
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 # Reported in hello; a window whose PROTOCOL_VERSION (viewport/main.gd) differs starts its own worker.
-PROTOCOL_VERSION = 34
+PROTOCOL_VERSION = 35
 
 
 def run_sync(session, req):
@@ -100,7 +101,10 @@ def serve(port):
     unchecked = {}        # model path -> its newest save not yet checked: {"rev", "sha256"}
     checking = {}         # the one running check: {"proc", "path", "rev", "sha256", "folder", "since"}
 
+    message_check = MessageCheck()
+
     def send(conn, obj):
+        message_check.check(obj, "reply")
         try:
             conn.sendall((json.dumps(obj) + "\n").encode())
         except OSError:
@@ -321,7 +325,12 @@ def serve(port):
         after = None
         seq = cmd = None
         try:
-            req = json.loads(line)
+            try:
+                req = json.loads(line)
+            except ValueError:
+                message_check.check(None, "request")
+                raise
+            message_check.check(req, "request")
             cmd = req.get("cmd")
             seq = req.get("seq")
             if cmd == "length":                     # typed lengths with arithmetic, evaluated by FreeCAD (T32, I35)
@@ -329,7 +338,7 @@ def serve(port):
                 return None
             if cmd == "hello":
                 send(conn, {"ok": True, "cmd": "hello", "seq": seq, "app": "napkin", "protocol": PROTOCOL_VERSION,
-                            "worker": me, "pid": os.getpid(), "facts": FACTS})
+                            "worker": me, "pid": os.getpid(), "facts": FACTS, "messages": MESSAGES})
                 return None
             if cmd == "quit":
                 if len(clients) > 1:                # other windows still use this worker: only this one leaves

@@ -1,10 +1,10 @@
 # Window ↔ worker protocol
 
-The wire protocol's version is **34** (34: H286, `new_board`'s `group`; 33: H281, the `save_check` event; 32: H285, the panel's `summary.values`, `summary.shared` and the `Constraints.Radius` / `Placement.Spin` fields): the worker reports it in `hello` (`protocol`), defined once per side (`worker/serve.py` `PROTOCOL_VERSION`, `viewport/main.gd` `PROTOCOL_VERSION`). **Rule: bump it on both sides when a message or a shared-file field changes** (added, removed, renamed or its meaning changed), and update this document. There is no negotiation: a window shares a worker only when the version matches. Existing embedded format identifiers are `oplog/0.1` and `napkin-journal/0.1`; binary meshes use Godot's Variant array encoding. Version history, job tags and the old producer/consumer findings: [protocol-archive.md](protocol-archive.md).
+The wire protocol's version is **35** (35: H282, the message spec in hello; 34: H286, `new_board`'s `group`; 33: H281, the `save_check` event; 32: H285, the panel's `summary.values`, `summary.shared` and the `Constraints.Radius` / `Placement.Spin` fields): the worker reports it in `hello` (`protocol`), defined once per side (`worker/serve.py` `PROTOCOL_VERSION`, `viewport/main.gd` `PROTOCOL_VERSION`). **Rule: bump it on both sides when a message or a shared-file field changes** (added, removed, renamed or its meaning changed), and update this document. There is no negotiation: a window shares a worker only when the version matches. Existing embedded format identifiers are `oplog/0.1` and `napkin-journal/0.1`; binary meshes use Godot's Variant array encoding. Version history, job tags and the old producer/consumer findings: [protocol-archive.md](protocol-archive.md).
 
 ## Transport, identity and lifetime
 
-Each TCP stream carries UTF-8 JSON objects, one per LF-terminated line, on `127.0.0.1`. A packet may contain partial or multiple lines; both ends buffer until LF. The worker ignores blank lines. The client emits replies only for parsed JSON dictionaries; the worker catches malformed requests and replies with an error. There is no authentication, request-size limit or per-request cancellation. Geometry travels through shared local files, not TCP. Paths must be accessible to both processes.
+Each TCP stream carries UTF-8 JSON objects, one per LF-terminated line, on `127.0.0.1`. A packet may contain partial or multiple lines; both ends buffer until LF. The worker ignores blank lines. The client emits replies only for parsed JSON dictionaries; the worker catches malformed requests and replies with an error. There is no authentication, request-size limit or per-request cancellation. Mesh buffers travel through shared local files. The sync and reload replies carry board metadata. Paths must be accessible to both processes.
 
 Sources: [worker/serve.py](../worker/serve.py):`serve`, nested `handle`/`send`; [viewport/worker_client.gd](../viewport/worker_client.gd):`send`, `_process`, `_drain`.
 
@@ -28,38 +28,54 @@ On reconnect the TCP client retries every 0.5 s and drains queued lines; the doc
 
 ## Commands and events
 
-Examples are illustrative JSON lines; timing values, paths, IDs and hashes vary. Fields shown as optional below may be absent; explicit JSON `null` is not generally interchangeable with omission. Every command is dispatched by [worker/serve.py](../worker/serve.py):`serve.handle` (a nested function), except the length evaluator's reply, built by `length_input.handle`.
+The table comes from `worker/protocol_spec.py`. Worker and viewport check top-level fields before dispatch.
+The viewport learns the spec from `hello` and immediately checks the pipelined startup requests against it.
+A mismatch fails a test. In the app it goes to `user://mismatches.jsonl` with action kind `message` and the
+end that reported it, and dispatch continues. The viewport supplies the worker with the path through
+`SERVE_MISMATCH_LOG`. `SERVE_MESSAGE_TEST=1` enables strict checking in worker tests.
+
+Examples are illustrative JSON lines. Timing values, paths, IDs and hashes vary. Fields shown as optional below may be absent; explicit JSON `null` is not generally interchangeable with omission. Every command is dispatched by [worker/serve.py](../worker/serve.py):`serve.handle` (a nested function), except the length evaluator's reply, built by `length_input.handle`.
 
 <!-- protocol map: built by tools/protocol_map.py; don't edit by hand -->
 
-| Message | Kind | Request fields | Reply / payload keys | Handler |
-|---|---|---|---|---|
-| `length` | command | `request_id?`, `default_unit?`, `texts` | `cmd`, `request_id`, `ok`, `values`, `error` | `worker/length_input.py:handle` |
-| `hello` | command | `seq?` | `ok`, `cmd`, `seq`, `app`, `protocol`, `worker`, `pid`, `facts` | `worker/serve.py:serve.handle` |
-| `quit` | command | `seq?` | `ok`, `cmd`, `seq`, `**saves`, `**extra`, `error?`, `stopped` | `worker/serve.py:serve.handle` |
-| `bye` | command | `seq?` | `ok`, `cmd`, `seq`, `**saves`, `**extra`, `error?` | `worker/serve.py:serve.handle` |
-| `flush` | command | `model`, `seq?` | `ok`, `cmd`, `seq`, `**saves`, `**extra`, `error?` | `worker/serve.py:serve.handle` |
-| `open` | command | `model`, `fresh?`, `seq?` | `ok`, `cmd`, `error`, `model`, `seq`, `rev`, `ops`, `undo_floor`, `external`, `reserved_ids`, `units?` | `worker/serve.py:serve.handle` |
-| `reload` | command | `model`, `outdir?`, `previous_boards?`, `seq?` | `ok`, `cmd`, `model`, `rev`, `ops`, `undo_floor`, `external`, `seq`, `reserved_ids`, `units?`, `outdir`, `level_paths`, `**info` | `worker/serve.py:serve.handle` |
-| `keep_mine` | command | `model`, `outdir?`, `seq?` | `ok`, `cmd`, `model`, `aside`, `rev`, `seq` | `worker/serve.py:serve.handle` |
-| `set_units` | command | `model`, `units?`, `seq?` | `ok`, `cmd`, `model`, `units`, `rev`, `seq` | `worker/serve.py:serve.handle` |
-| `inspect_properties` | command | `model`, `request_id`, `body`, `group?`, `seq?` | `ok`, `cmd`, `seq`, `model`, `request_id`, `properties` | `worker/serve.py:serve.handle` |
-| `sync` | command | `model?`, `outdir`, `ops`, `oplog`, `drawing?`, `name?`, `seq?` | `ok`, `cmd`, `result`, `outdir`, `seq`, `wall_ms` | `worker/serve.py:serve.handle` |
-| `focus` | event | — | `ok`, `cmd`, `model` | `worker/serve.py:serve.handle` |
-| `outside_save` | event | — | `ok`, `cmd`, `model`, `rev`, `unsaved` | `worker/serve.py:serve.hold` |
-| `save_failed` | event | — | `model`, `rev`, `error`, `ok`, `cmd` | `worker/serve.py:serve.save_pending` |
-| `saved` | event | — | `ok`, `cmd`, `model`, `rev` | `worker/serve.py:serve.save_pending` |
-| `save_check` | event | — | `ok`, `cmd`, `model`, `rev`, `differences`, `ms` | `worker/serve.py:serve.finish_check` |
+| Message | Request fields | Reply / event fields |
+|---|---|---|
+| `hello` | `cmd: text`, `seq?: number or null` | `cmd: text`, `ok: bool`, `seq: number or null`, `app: text`, `protocol: number`, `worker: text`, `pid: number`, `facts: object`, `messages: object` |
+| `open` | `cmd: text`, `seq?: number or null`, `delay_ms?: number`, `model: text`, `fresh?: bool` | `cmd: text`, `ok: bool`, `seq: number or null`, `model: text`, `rev: number`, `ops: list`, `undo_floor: number`, `external: bool`, `reserved_ids: list`, `units?: text` |
+| `sync` | `cmd: text`, `seq?: number or null`, `delay_ms?: number`, `model?: text`, `outdir?: text`, `ops?: list`, `oplog?: object`, `drawing?: bool`, `name?: text` | `cmd: text`, `ok: bool`, `seq: number or null`, `result: object`, `outdir: text`, `wall_ms: number` |
+| `length` | `cmd: text`, `seq?: number or null`, `texts: list`, `request_id?: number or text or null`, `default_unit?: text` | `cmd: text`, `ok: bool`, `request_id: number or text or null`, `values: list` |
+| `inspect_properties` | `cmd: text`, `seq?: number or null`, `delay_ms?: number`, `model: text`, `body: text`, `request_id: number or text or null`, `group?: object` | `cmd: text`, `ok: bool`, `seq: number or null`, `model: text`, `request_id: number or text or null`, `properties: object` |
+| `reload` | `cmd: text`, `seq?: number or null`, `delay_ms?: number`, `model: text`, `outdir?: text`, `previous_boards?: list` | `cmd: text`, `ok: bool`, `seq: number or null`, `model: text`, `rev: number`, `ops: list`, `undo_floor: number`, `external: bool`, `reserved_ids: list`, `units?: text`, `outdir: text`, `level_paths: object`, `changed: list`, `removed: list`, `dropped: list`, `boards: list` |
+| `keep_mine` | `cmd: text`, `seq?: number or null`, `delay_ms?: number`, `model: text`, `outdir?: text` | `cmd: text`, `ok: bool`, `seq: number or null`, `model: text`, `aside: text or null`, `rev: number` |
+| `set_units` | `cmd: text`, `seq?: number or null`, `delay_ms?: number`, `model: text`, `units: text` | `cmd: text`, `ok: bool`, `seq: number or null`, `model: text`, `units: text`, `rev: number` |
+| `flush` | `cmd: text`, `seq?: number or null`, `model?: text` | `cmd: text`, `ok: bool`, `seq: number or null`, `saved: list`, `failed: list` |
+| `bye` | `cmd: text`, `seq?: number or null` | `cmd: text`, `ok: bool`, `seq: number or null`, `saved: list`, `failed: list` |
+| `quit` | `cmd: text`, `seq?: number or null` | `cmd: text`, `ok: bool`, `seq: number or null`, `saved: list`, `failed: list`, `stopped: bool` |
+| `focus` (event) | — | `cmd: text`, `ok: bool`, `model: text` |
+| `outside_save` (event) | — | `cmd: text`, `ok: bool`, `model: text`, `rev: number or null`, `unsaved: bool` |
+| `saved` (event) | — | `cmd: text`, `ok: bool`, `model: text`, `rev: number` |
+| `save_failed` (event) | — | `cmd: text`, `ok: bool`, `model: text`, `rev: number`, `error: text` |
+| `save_check` (event) | — | `cmd: text`, `ok: bool`, `model: text`, `rev: number`, `differences: list`, `ms: number or null` |
+
+| Failure | Reply fields |
+|---|---|
+| `length` | `cmd: text`, `ok: bool`, `request_id: number or text or null`, `error: text` |
+| `inspect_properties` | `cmd: text or null`, `ok: bool`, `seq: number or null`, `error: text`, `request_id: number or text or null` |
+| `flush` | `cmd: text`, `ok: bool`, `seq: number or null`, `saved: list`, `failed: list`, `error: text` |
+| `bye` | `cmd: text`, `ok: bool`, `seq: number or null`, `saved: list`, `failed: list`, `error: text` |
+| `quit` | `cmd: text`, `ok: bool`, `seq: number or null`, `saved: list`, `failed: list`, `stopped: bool`, `error: text` |
+| `open` with `already_open` | `cmd: text or null`, `ok: bool`, `seq: number or null`, `error: text`, `model: text` |
+| Generic request errors | `cmd: text or null`, `ok: bool`, `seq: number or null`, `error: text` |
 
 <!-- end protocol map -->
 
 ### `hello`
 
-Request: `cmd: "hello"`, `seq?`. Success: `ok: true`, `cmd: "hello"`, `seq` (echo or null), `app: "napkin"`, `protocol: integer` (the protocol version), `worker: string` (32 lowercase hex MD5), `pid: integer`, `facts: object` (since protocol 28). Facts come from `worker/shared_facts.py` and contain the ordered `display_formats` list (entries have `id`, `label`, `unit`, `default`, and `precisions`), `length_units_mm` (unit to factor), `length_unit_symbols` (symbol to unit), `length_functions` and `length_constants` (lists of strings), `polygon_sides` (`min` and `max`), and `geometry_tolerance_mm` (number). The shared-port probe checks the protocol and script hash. The window requests hello on its own connection before opening the model and keeps those facts in memory.
+Request: `cmd: "hello"`, `seq?`. Success: `ok: true`, `cmd: "hello"`, `seq` (echo or null), `app: "napkin"`, `protocol: integer` (the protocol version), `worker: string` (32 lowercase hex MD5), `pid: integer`, `facts: object` (since protocol 28), `messages: object` (since protocol 35, abridged below). Facts come from `worker/shared_facts.py` and contain the ordered `display_formats` list (entries have `id`, `label`, `unit`, `default`, and `precisions`), `length_units_mm` (unit to factor), `length_unit_symbols` (symbol to unit), `length_functions` and `length_constants` (lists of strings), `polygon_sides` (`min` and `max`), and `geometry_tolerance_mm` (number). The shared-port probe checks the protocol and script hash. The window requests hello on its own connection before opening the model and keeps those facts in memory.
 
 ```json
 {"cmd":"hello"}
-{"ok":true,"cmd":"hello","seq":null,"app":"napkin","protocol": 34,"worker":"0123456789abcdef0123456789abcdef","pid":1234,"facts":{"display_formats":[{"id":"mm","label":"Metric — mm","unit":"mm","default":"0.1","precisions":["1","0.1","0.01"]}],"length_units_mm":{"mm":1.0,"in":25.4},"length_unit_symbols":{"\"":"in"},"length_functions":["sqrt"],"length_constants":["pi"],"polygon_sides":{"min":3,"max":64},"geometry_tolerance_mm":0.001}}
+{"ok":true,"cmd":"hello","seq":null,"app":"napkin","protocol": 35,"worker":"0123456789abcdef0123456789abcdef","pid":1234,"facts":{"display_formats":[{"id":"mm","label":"Metric — mm","unit":"mm","default":"0.1","precisions":["1","0.1","0.01"]}],"length_units_mm":{"mm":1.0,"in":25.4},"length_unit_symbols":{"\"":"in"},"length_functions":["sqrt"],"length_constants":["pi"],"polygon_sides":{"min":3,"max":64},"geometry_tolerance_mm":0.001},"messages":{"requests":{"hello":{"cmd":"text","seq":"?number|null"}}}}
 ```
 
 Producer/consumer: [worker/serve.py](../worker/serve.py):`serve.handle`, `worker_identity`; [viewport/worker_process.gd](../viewport/worker_process.gd):`probe_worker` (`hello`, `worker_of`); [viewport/main.gd](../viewport/main.gd):`_on_worker`; [viewport/units.gd](../viewport/units.gd):`set_facts`. Probing uses a separate short-lived connection.
@@ -70,7 +86,7 @@ Request: `cmd: "open"`, `model: string`, `fresh?: boolean = false`, `seq?: integ
 
 ```json
 {"cmd":"open","model":"/tmp/chair.FCStd","fresh":false,"seq":7}
-{"ok":true,"cmd":"open","model":"/tmp/chair.FCStd","rev":3,"ops":[],"undo_floor":0,"external":false,"seq":7}
+{"ok":true,"cmd":"open","model":"/tmp/chair.FCStd","rev":3,"ops":[],"undo_floor":0,"external":false,"seq":7,"reserved_ids":[]}
 {"ok":false,"cmd":"open","error":"already_open","model":"/tmp/chair.FCStd","seq":7}
 ```
 
@@ -120,7 +136,7 @@ Producer/consumer: [worker/serve.py](../worker/serve.py):`run_sync`, `serve.hand
 
 ### `length`
 
-Request: `cmd: "length"`, `request_id?: correlation value`, `texts: string[]`, `default_unit?: "mm" | "cm" | "m" | "in" | "ft" = "mm"`. Texts are numeric length expressions, each stripped length 1–512 characters. Scalars inherit the default unit; explicit units override it. Success: `cmd: "length"`, `request_id` (echo, default `null`), `ok: true`, `values: number[]` in mm. Any evaluation failure returns `ok: false`, `error: string`, no partial `values`. It does not claim a model, export, save or echo `seq`.
+Request: `cmd: "length"`, `request_id?: correlation value`, `texts: string[]`, `default_unit?: "mm" | "cm" | "m" | "in" | "ft" = "mm"`. Texts are numeric length expressions, each stripped length 1–512 characters. Scalars inherit the default unit; explicit units override it. Success: `cmd: "length"`, `request_id` (echo, default `null`), `ok: true`, `values: number[]` in mm. Any evaluation failure returns `ok: false`, `error: string`, no partial `values`. It accepts a request `seq` without echoing it. It does not claim a model, export or save.
 
 ```json
 {"cmd":"length","request_id":7,"texts":["2in","1 + 2"],"default_unit":"mm"}
@@ -132,7 +148,7 @@ Producer/consumer: [worker/length_input.py](../worker/length_input.py):`handle`,
 
 ### `inspect_properties`
 
-Request: `cmd: "inspect_properties"`, `model: string`, `body: string` (board or drawing ID), `request_id: integer` (required on success), `seq?: integer`. Claims the model, so inspecting a different available model releases this connection's previous model. Refuses an already-owned model with the generic error. Success: `ok: true`, `cmd`, `seq` (or `null`), `model: absolute string`, `request_id`, `properties: PropertiesSnapshot`.
+Request: `cmd: "inspect_properties"`, `model: string`, `body: string` (board or drawing ID), `request_id: number | text | null` (required), `seq?: integer`. Claims the model, so inspecting a different available model releases this connection's previous model. Refuses an already-owned model with the generic error. Success: `ok: true`, `cmd`, `seq` (or `null`), `model: absolute string`, `request_id`, `properties: PropertiesSnapshot`.
 
 ```json
 {"cmd":"inspect_properties","model":"/tmp/chair.FCStd","body":"b1","seq":4,"request_id":9}
@@ -158,11 +174,11 @@ Producer/consumer: [worker/serve.py](../worker/serve.py):`serve.handle`; [worker
 
 ### `reload` and `keep_mine`
 
-After an `outside_save` event (below), the window answers with one of these. `reload`: request `cmd: "reload"`, `model`, `outdir`, `seq`; reply: the `open` reply's fields with `cmd: "reload"`, plus `changed` / `removed` (BodyIds whose box, volume, area, wood or hiding differ; BodyIds gone), `dropped` (ops the file's revision didn't hold: they leave the op list and stay in the journal as `dropped`, T65) and `outdir` (bodies.json written there). `keep_mine`: request `cmd: "keep_mine"`, `model`, `outdir?`, `seq`; reply `ok`, `cmd: "keep_mine"`, `model`, `aside` (FreeCAD's file, copied to `<model>.freecad-<YYYYmmdd-HHMMSS>.FCStd`, `-2`... if taken), `rev` (ours, saved over it), `seq`. A held model that has to be saved anyway (`flush`, `bye`, `quit`, or a window disconnecting) keeps both the same way; its `saved` entries carry `aside`. The reload reply also carries `level_paths` and the `units` in FreeCAD's file (units are absent if none); `keep_mine` keeps the window's.
+After an `outside_save` event (below), the window answers with one of these. `reload`: request `cmd: "reload"`, `model`, `outdir`, `seq`; reply: the `open` reply's fields with `cmd: "reload"`, plus `changed` / `removed` (BodyIds whose box, volume, area, wood or hiding differ; BodyIds gone), `dropped` (ops the file's revision didn't hold: they leave the op list and stay in the journal as `dropped`, T65) and `outdir` (bodies.json written there). `keep_mine`: request `cmd: "keep_mine"`, `model`, `outdir?`, `seq`; reply `ok`, `cmd: "keep_mine"`, `model`, `aside` (null if the file disappeared, otherwise FreeCAD's file copied to `<model>.freecad-<YYYYmmdd-HHMMSS>.FCStd`, `-2`... if taken), `rev` (ours, saved over it), `seq`. A held model that has to be saved anyway (`flush`, `bye`, `quit`, or a window disconnecting) keeps both the same way; its `saved` entries carry `aside`. The reload reply also carries `level_paths` and the `units` in FreeCAD's file (units are absent if none); `keep_mine` keeps the window's.
 
 ```json
 {"cmd":"reload","model":"/tmp/chair.FCStd","outdir":"/tmp/chair-out","seq":10}
-{"ok":true,"cmd":"reload","model":"/tmp/chair.FCStd","rev":4,"ops":[],"undo_floor":0,"external":false,"seq":10,"reserved_ids":[],"outdir":"/tmp/chair-out","changed":[],"removed":[],"dropped":[],"level_paths":{}}
+{"ok":true,"cmd":"reload","model":"/tmp/chair.FCStd","rev":4,"ops":[],"undo_floor":0,"external":false,"seq":10,"reserved_ids":[],"outdir":"/tmp/chair-out","changed":[],"removed":[],"dropped":[],"level_paths":{},"boards":[]}
 {"cmd":"keep_mine","model":"/tmp/chair.FCStd","seq":11}
 {"ok":true,"cmd":"keep_mine","model":"/tmp/chair.FCStd","aside":"/tmp/chair.freecad-20261127-075000.FCStd","rev":5,"seq":11}
 ```
@@ -221,13 +237,13 @@ All five are unsolicited, worker → window only; there is no matching request o
 {"ok":false,"cmd":"save_failed","model":"/tmp/chair.FCStd","rev":5,"error":"PermissionError: the folder tmp is read-only"}
 ```
 
-- `save_check` (protocol 33, H281): `ok` (true when the file reopens the same), `cmd: "save_check"`, `model`, `rev` (the save checked), `differences` (strings: missing or extra objects, a volume or bounding box past `worker/save_check.py`'s tolerances, the file's sha256 not the one saved, or the file not reopening) and `ms` (the check's own time). The worker checks each model's newest save in a separate background freecadcmd (`worker/save_check.py`, `taskpolicy -b`) once nothing has come from any window for `SERVE_SAVE_CHECK_IDLE_S` (20 s), nothing is waiting to be saved and the 1-minute load average is below `SERVE_SAVE_CHECK_LOAD` (0.5) of the cores; any message from a window, or a newer save of that model, stops it until the next pause. Each save is checked once; a check of a model held for an outside save sends nothing. The window shows a difference in the save indicator ("Couldn't save: …" until the next `saved`) and appends it to `user://mismatches.jsonl` (kind `save`); a pass shows nothing.
+- `save_check` (protocol 33, H281): `ok` (true when the file reopens the same), `cmd: "save_check"`, `model`, `rev` (the save checked), `differences` (strings: missing or extra objects, a volume or bounding box past `worker/save_check.py`'s tolerances, the file's sha256 not the one saved, or the file not reopening) and `ms` (the check's own time or null if unavailable). The worker checks each model's newest save in a separate background freecadcmd (`worker/save_check.py`, `taskpolicy -b`) once nothing has come from any window for `SERVE_SAVE_CHECK_IDLE_S` (20 s), nothing is waiting to be saved and the 1-minute load average is below `SERVE_SAVE_CHECK_LOAD` (0.5) of the cores; any message from a window, or a newer save of that model, stops it until the next pause. Each save is checked once; a check of a model held for an outside save sends nothing. The window shows a difference in the save indicator ("Couldn't save: …" until the next `saved`) and appends it to `user://mismatches.jsonl` (kind `save`); a pass shows nothing.
 
 ```json
 {"ok":false,"cmd":"save_check","model":"/tmp/chair.FCStd","rev":4,"differences":["Body001's volume 180000 mm³ reopened as 90000 mm³"],"ms":3869.3}
 ```
 
-- `outside_save`: `ok: true`, `cmd: "outside_save"`, `model`, `rev` (the file's NapkinRev), `unsaved: boolean` (actions not yet on disk). Every `WATCH_S` (0.25 s) the worker stats each open model's file; a change that holds still for one look and isn't our own bytes is FreeCAD's save (each save also looks just before writing, A36, T64). The worker holds the model (no autosave writes over the file) until the window sends `reload` or `keep_mine`.
+- `outside_save`: `ok: true`, `cmd: "outside_save"`, `model`, `rev` (the file's NapkinRev or null), `unsaved: boolean` (actions not yet on disk). Every `WATCH_S` (0.25 s) the worker stats each open model's file; a change that holds still for one look and isn't our own bytes is FreeCAD's save (each save also looks just before writing, A36, T64). The worker holds the model (no autosave writes over the file) until the window sends `reload` or `keep_mine`.
 
 ```json
 {"ok":true,"cmd":"outside_save","model":"/tmp/chair.FCStd","rev":4,"unsaved":true}

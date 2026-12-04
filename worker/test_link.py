@@ -171,7 +171,8 @@ def start_worker(folder, _append_log=False, **env):
     log_path = os.path.join(folder, "worker.log")
     if os.path.exists(port_file):
         os.remove(port_file)
-    proc_env = dict(os.environ, SERVE_PORT="0", SERVE_PORT_FILE=port_file, SERVE_IDLE_EXIT="2")
+    proc_env = dict(os.environ, SERVE_PORT="0", SERVE_PORT_FILE=port_file, SERVE_IDLE_EXIT="2",
+                    SERVE_MESSAGE_TEST="1")
     for k, v in env.items():
         proc_env[k] = str(v)
     with open(log_path, "a" if _append_log else "w") as log_fh:

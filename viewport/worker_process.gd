@@ -15,6 +15,7 @@ extends RefCounted
 const FREECAD_CANDIDATES := ["/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd",
 	"/Applications/FreeCAD.app/Contents/Resources/bin/FreeCADCmd", "/Applications/FreeCAD.app/Contents/MacOS/freecadcmd",
 	"/Applications/FreeCAD.app/Contents/MacOS/FreeCADCmd", "/usr/bin/freecadcmd", "/usr/local/bin/freecadcmd"]
+const MessageCheck := preload("res://message_check.gd")
 const WORKER_MAX_RESTARTS := 5      # in a minute; after that, say so and stop trying
 var freecad_path := ""
 var worker_script := ""
@@ -32,6 +33,26 @@ var m: Node
 
 func _init(window: Node) -> void:
 	m = window
+
+
+func new_message_check() -> MessageCheck:
+	return MessageCheck.new(m.test_mode, _message_mismatch)
+
+
+func _message_mismatch(issue: String, message) -> void:
+	if m.test_mode:
+		push_error("NAPKIN message mismatch: " + issue)
+		if m.is_inside_tree(): m.get_tree().quit(1)
+		return
+	var f := FileAccess.open(m.doc.mismatch_path, FileAccess.READ_WRITE)
+	if f == null: f = FileAccess.open(m.doc.mismatch_path, FileAccess.WRITE)
+	if f == null:
+		log_worker("couldn't write message mismatch: " + issue)
+		return
+	var model = message.get("model", m.model_path) if message is Dictionary else m.model_path
+	f.seek_end()
+	f.store_line(JSON.stringify({"time": Time.get_unix_time_from_system(), "model": str(model),
+		"action": {"id": null, "kind": "message"}, "source": "viewport", "differences": [issue]}))
 
 
 func _free_port(from: int) -> int:
@@ -89,7 +110,7 @@ func _port_free(p: int) -> bool:
 func probe_worker(p: int) -> String:
 	"""Ask whatever listens on port p who it is: the worker's script hash, or "" if it isn't a Napkin worker
 	this window can use (worker_of)."""
-	return worker_of(hello(p), p)
+	return worker_of(hello(p, m.PROTOCOL_VERSION), p)
 
 
 func worker_of(r, p: int) -> String:
@@ -102,20 +123,21 @@ func worker_of(r, p: int) -> String:
 	return String(r.get("worker", ""))
 
 
-func hello(p: int):
+func hello(p: int, expected_protocol := -1):
 	"""The hello reply from whatever listens on port p (a separate short-lived connection), or null."""
 	var peer := StreamPeerTCP.new()
 	if peer.connect_to_host("127.0.0.1", p) != OK: return null
 	var t0 := Time.get_ticks_msec()
 	var buf := PackedByteArray()
 	var sent := false
+	var request := {"cmd": "hello"}
 	while Time.get_ticks_msec() - t0 < 3000:
 		peer.poll()
 		var st := peer.get_status()
 		if st == StreamPeerTCP.STATUS_ERROR or st == StreamPeerTCP.STATUS_NONE: return null
 		if st == StreamPeerTCP.STATUS_CONNECTED:
 			if not sent:
-				peer.put_data((JSON.stringify({"cmd": "hello"}) + "\n").to_utf8_buffer()); sent = true
+				peer.put_data((JSON.stringify(request) + "\n").to_utf8_buffer()); sent = true
 			var n := peer.get_available_bytes()
 			if n > 0:
 				buf.append_array(peer.get_data(n)[1])
@@ -123,6 +145,11 @@ func hello(p: int):
 				if end >= 0:
 					var r = JSON.parse_string(buf.slice(0, end).get_string_from_utf8())
 					peer.disconnect_from_host()
+					if r is Dictionary and r.get("app") == "napkin" \
+							and (expected_protocol == -1 or r.get("protocol") == expected_protocol):
+						var checker := new_message_check()
+						checker.request(request)
+						if not checker.reply(r): return null
 					return r
 		OS.delay_msec(10)
 	peer.disconnect_from_host()
@@ -200,13 +227,18 @@ func _start_worker() -> void:
 		port_file = OS.get_temp_dir().path_join("napkin-worker-%d.port" % OS.get_process_id())
 		DirAccess.remove_absolute(port_file)
 		worker_port = 0
+	var strict := "1" if m.test_mode else "0"
+	var mismatch_log := "" if m.test_mode else ProjectSettings.globalize_path(m.doc.mismatch_path)
 	if OS.get_name() == "Windows":
+		OS.set_environment("SERVE_MESSAGE_TEST", strict)
+		OS.set_environment("SERVE_MISMATCH_LOG", mismatch_log)
 		OS.set_environment("SERVE_PORT", str(worker_port))
 		OS.set_environment("SERVE_PORT_FILE", port_file)
 		worker_pid = OS.create_process(freecad_path, args)
 	else:
-		var command := "SERVE_PORT=%d SERVE_PORT_FILE=%s SERVE_IDLE_EXIT=%d exec \"$@\" >> %s 2>&1" % [
-			worker_port, _sh(port_file), SHARED_IDLE_EXIT, _sh(worker_log)]
+		var command := ("SERVE_PORT=%d SERVE_PORT_FILE=%s SERVE_IDLE_EXIT=%d"
+			+ " SERVE_MESSAGE_TEST=%s SERVE_MISMATCH_LOG=%s exec \"$@\" >> %s 2>&1") % [
+			worker_port, _sh(port_file), SHARED_IDLE_EXIT, strict, _sh(mismatch_log), _sh(worker_log)]
 		var shell_args := PackedStringArray(["-c", command, "napkin-worker", freecad_path])
 		shell_args.append_array(args)
 		worker_pid = OS.create_process("/bin/sh", shell_args)   # never outlives its windows
@@ -288,8 +320,8 @@ func shutdown_worker() -> void:
 			var t0 := Time.get_ticks_msec()
 			while m.client.connected and Time.get_ticks_msec() - t0 < 4000:
 				m.client.peer.poll()
+				if m.client.read_replies(false, "bye"): break
 				if m.client.peer.get_status() != StreamPeerTCP.STATUS_CONNECTED: break
-				if m.client.peer.get_available_bytes() > 0 and m.client.peer.get_utf8_string(m.client.peer.get_available_bytes()).contains("bye"): break
 				OS.delay_msec(20)
 		return
 	if worker_pid <= 0 or not OS.is_process_running(worker_pid): return
@@ -297,7 +329,9 @@ func shutdown_worker() -> void:
 	var t0 := Time.get_ticks_msec()
 	while OS.is_process_running(worker_pid) and Time.get_ticks_msec() - t0 < 4000:
 		m.client.peer.poll()
+		m.client.read_replies(false)
 		OS.delay_msec(50)
+	m.client.read_replies(false)
 	if OS.is_process_running(worker_pid):
 		OS.kill(worker_pid)
 	worker_pid = -1
