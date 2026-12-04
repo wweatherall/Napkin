@@ -73,7 +73,8 @@ def log_size(worker):
 
 
 worker = start_worker(os.path.join(tmp, "worker"), SERVE_SAVE_CHECK_IDLE_S="3", SERVE_SAVE_CHECK_LOAD="1000",
-                      SERVE_WATCH_S="3600", SERVE_IDLE_EXIT="0")
+                      SERVE_WATCH_S="3600", SERVE_IDLE_EXIT="0",
+                      SAVE_CHECK_BACKGROUND="0")  # normal priority: a loaded gate starved the background check
 try:
     w = Window(worker.port)
 

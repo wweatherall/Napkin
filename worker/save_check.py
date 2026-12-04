@@ -62,12 +62,15 @@ def sha256_file(path):
 
 def command(folder):
     """The check's command line: the worker's own freecadcmd (sys.argv[0] inside freecadcmd) with its own config
-    files in `folder`, at background priority (taskpolicy -b: efficiency cores on Apple Silicon)."""
+    files in `folder`, at background priority (taskpolicy -b: efficiency cores on Apple Silicon).
+    SAVE_CHECK_BACKGROUND=0 runs it at normal priority: tests check what it answers, not how the machine schedules
+    it (on a loaded machine a background reopen took over two minutes and the test gave up waiting)."""
     exe = sys.argv[0] if os.path.basename(sys.argv[0]).lower().startswith("freecad") else \
         "/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd"
     cmd = [exe, "-u", os.path.join(folder, "user.cfg"), "-s", os.path.join(folder, "system.cfg"),
            os.path.join(os.path.dirname(os.path.abspath(__file__)), "save_check.py")]
-    return (["/usr/sbin/taskpolicy", "-b"] if os.path.exists("/usr/sbin/taskpolicy") else []) + cmd
+    background = os.environ.get("SAVE_CHECK_BACKGROUND", "1") != "0" and os.path.exists("/usr/sbin/taskpolicy")
+    return (["/usr/sbin/taskpolicy", "-b"] if background else []) + cmd
 
 
 def check(job):
