@@ -41,7 +41,7 @@ var model_path := ""                # the FreeCAD file: the model itself (A21)
 var out_dir := ""                   # where the worker writes this model's meshes and exports
 
 const OP_PREFIXES := {
-	"property_edit": "pr", "fit": "ft", "unfit": "uf",
+	"property_edit": "pr", "rename": "rn", "fit": "ft", "unfit": "uf",
 	"rect": "r", "circle": "r", "polygon": "r", "line": "r", "arc": "r",
 	"new_board": "nb", "push_pull": "pp", "resize_stock": "rs",
 	"mirror": "m", "move": "mv", "make_unique": "mu", "detach": "dt", "make_assembly": "as",
@@ -608,6 +608,7 @@ static func _op_refs(op: Dictionary) -> Array:
 	out.append_array(op.get("targets", []))
 	if op.has("cut"): out.append_array([op["cut"]["body"], op["cut"]["op"]])
 	if op["type"] in ["make_component", "property_edit", "unfit"]: out.append(op["body"])
+	if op["type"] == "rename": out.append(op["object_id"])
 	if op["type"] == "fit": out.append_array([op["body"], op["target_body"]])
 	if op["type"] == "new_board" and op.get("assembly", "") != "": out.append(op["assembly"])
 	return out

@@ -275,3 +275,17 @@
 ### 2026-12-03 23:05 — H279 (codex, 01a23f42-71a1-7002-8293-fb9fc9b7b93a, first submit)
 - **How was working on this job in our code base?** The reading path located the handshake quickly. Requiring a real older worker and a packaged launch exposed issues that headless unit checks could miss.
 - **Any improvements you can think of?** When a shared file will be deleted, build Touches from every current reader, including headless fixtures, scenario helpers, and metrics.
+### 2026-12-03 22:13 — H274 (codex, 01a23f21-2fdd-7171-aecb-46726aea3ba8, first submit)
+- **How was working on this job in our code base?** The placement inventory and named FreeCAD checks made it possible to trace a row move through native expressions and see which mirror moved twice or stood still.
+- **Any improvements you can think of?** For future placement briefs, include the dependency direction between a holder and its members, with one nested row example. The native group reference cycle was easier to catch in a small probe than in the full scenario.
+### 2026-12-03 21:36 — H277 (gemini, 94c8bf05-5635-43f8-85f9-17276dc873af, first submit)
+- **How was working on this job in our code base?** Yes, clear brief and targets; mutate.py --targets-from and --score made it easy to verify every unique kill.
+- **Any improvements you can think of?** Allow mutate.py --targets-from / --score to read main's scratch/mutation/results.jsonl or take --results so worktrees don't need a manual symlink.
+
+### 2026-12-03 23:33 — H283 (codex, 01a23f71-a7c9-7810-bb3f-ee97d074397a, first submit)
+- **How was working on this job in our code base?** The scenario runner and freecad_save made it possible to exercise real saves while isolating each model. The mutation run showed where GLB invalidation and the previous-board comparison needed stronger fixtures.
+- **Any improvements you can think of?** Let mutate.py select survivors and uncovered rows from an archived matrix by module and function. The target selector currently takes test files and selects earlier catches, so a gap-filling job needs a separate target assembly step.
+
+### 2026-12-03 23:53 — H284 (codex, 01a23f8b-2ccf-70d2-836f-2b431a559357, first submit)
+- **How was working on this job in our code base?** The brief supplied the exact nesting and hexagon examples, so the scenario could use both directly. FreeCAD omits a native undo slot when the Label has the same value.
+- **Any improvements you can think of?** For new ops, name viewport/document.gd and worker/serve.py in Touches so the ID registry and protocol bump are visible up front. Keep the existing exact example and nested fixture in the brief.

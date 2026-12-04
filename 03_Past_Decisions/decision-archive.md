@@ -295,6 +295,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T223 | Retire the eight worker tests whose every caught mutant another test also catches (12-0... | Done |
 | T224 | Fold the unique checks of test_serve, test_outside_save and test_length_protocol into t... | Done |
 | T225 | The day gate follows P98: the dense set plus the tests covering changed files, not the ... | Done |
+| T230 | Tests for saving and reopening that the mutation run found unchecked: Session.save, Ses... | Done |
 
 ## Details
 

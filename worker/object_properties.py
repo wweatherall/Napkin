@@ -6,6 +6,7 @@ dependency chain, writability, and `expected` snapshot before mutating. Drawings
 Entry points: related, describe, inspect, apply."""
 import math
 import FreeCAD as App
+from naming import ModelNames
 
 SCALARS = {'App::PropertyLength', 'App::PropertyDistance', 'App::PropertyAngle',
            'App::PropertyFloat', 'App::PropertyFloatConstraint', 'App::PropertyInteger',
@@ -105,6 +106,50 @@ FACE_NAMES = ['Left', 'Right', 'Front', 'Back', 'Bottom', 'Top']
 AXIS_LABELS = ['Length', 'Width', 'Thickness']
 
 
+def _board_location(model, obj):
+    position = model.board_position(obj)
+    slot = model.row_slot(obj)
+    if slot is not None:
+        return dict(label="Offset", value=list(position - model.row_position(slot)),
+                    slot=obj.SSArrayIndex + 1, nudge=getattr(obj, "SSArrayNudge", 0.0))
+    if model.arrays_of(obj):
+        return dict(label="Offset", value=[0.0, 0.0, 0.0])
+    pose = model.assembly_pose(model.assembly_of(obj))
+    if pose is not None:
+        return dict(label="Offset", value=list(position - pose.Placement.Base))
+    return dict(label="Position", value=list(position))
+
+
+def _group_location(model, group, arrays=()):
+    if group["kind"] == "assembly":
+        assembly = model.assemblies()[group["source"]]
+        pose = model.assembly_pose(assembly)
+        if pose is None:
+            return None
+        anchor = model.body(assembly.SSAnchor)
+        row = model.row_slot(anchor)
+        position = pose.Placement.Base
+        parent = model.doc.getObject(assembly.SSParentArray) if assembly.SSParentArray else None
+        if row is not None:
+            return dict(label="Offset", value=list(position - model.row_position(row)),
+                        slot=anchor.SSArrayIndex + 1, nudge=getattr(anchor, "SSArrayNudge", 0.0))
+        if parent is not None:
+            return dict(label="Offset", value=list(position - model.row_position(parent)))
+        return dict(label="Position", value=list(position))
+    if arrays:
+        source_assembly = model.assembly_of(model.body(group["source"]))
+        master = getattr(source_assembly, "SSParentArray", "")
+        arr = model.doc.getObject(master) if master else arrays[0]
+        pose = model.assembly_pose(source_assembly)
+        position = model.row_position(arr)
+        nested = pose is not None and all(model.assembly_of(model.body(b)) is source_assembly
+                                          for b in group["members"])
+        return dict(label="Offset" if nested else "Position",
+                    value=list(position - pose.Placement.Base if nested else position),
+                    gap=list(arr.Step), count=arr.Count + 1)
+    return None
+
+
 def _summary(model, body, boards, objs):
     root = model.body(body)
     all_bodies = model.bodies()
@@ -165,10 +210,10 @@ def _summary(model, body, boards, objs):
             })
 
     return {
-        'label': root.Label,
         'context': context,
         'parametric': parametric,
         'dimensions': dimensions,
+        'location': _board_location(model, root),
     }
 
 
@@ -181,30 +226,22 @@ def _overall_dimensions(bounds):
     ]
 
 
-def _inspect_group(model, body, group):
+def _inspect_group(model, body, group, names):
     from plane_fit import snapshot
     members = [model.body(b) for b in group['members']]
     count = len(members)
     kind = group['kind']
+    arrays = []
     if kind == 'assembly':
-        label = model.assemblies()[group['source']].Label
         context = f'Assembly of {count}'
     elif kind == 'row':
         source = model.body(group['source'])
-        assembly = model.assembly_of(source)
-        label = assembly.Label if assembly is not None else source.Label
         arrays = model.arrays_of(source)
-        if len(arrays) == 1 and arrays[0].Label != f'{arrays[0].SSOp} array':
-            label = arrays[0].Label
         assemblies = [model.assembly_of(member) for member in members]
         if all(assemblies):
             count = len({a.Name for a in assemblies})
         context = f'Array of {count}'
     elif kind == 'component':
-        source = model.body(body)
-        definition = model.definition(source)
-        name = definition.Label
-        label = name if name and name != getattr(definition, 'BodyId', '') else source.Label
         context = f'Linked component ({count} instances)'
     else:
         raise ValueError('Unknown compound selection')
@@ -212,7 +249,10 @@ def _inspect_group(model, body, group):
     for member in members[1:]:
         bounds.add(model.world_shape(member).BoundBox)
     parametric = any((snapshot(member) or {}).get('fitted', False) for member in members)
-    summary = dict(label=label, context=context, parametric=parametric, dimensions=_overall_dimensions(bounds))
+    summary = dict(context=context, parametric=parametric, dimensions=_overall_dimensions(bounds),
+                   **names.group_details(body, group))
+    if (location := _group_location(model, group, arrays)) is not None:
+        summary["location"] = location
     return dict(body=body, summary=summary, boards={}, objects=[], references=[])
 
 
@@ -226,10 +266,11 @@ def _shape_reference(obj):
         return False
 
 
-def inspect(model, body, group=None):
+def inspect(model, body, group=None, *, applied=()):
+    names = ModelNames(model, applied)
     if group is not None:
-        return _inspect_group(model, body, group)
-    if body not in model.bodies() and (drawing := model.drawing(body)) is not None:
+        return _inspect_group(model, body, group, names)
+    if body not in names.bodies and (drawing := names.drawings.get(body)) is not None:
         if drawing.TypeId == 'Part::Plane':
             kind = 'Rectangle'
         elif getattr(drawing, 'SSRole', '') == 'polygon-profile':
@@ -238,13 +279,15 @@ def inspect(model, body, group=None):
             geometry = drawing.Geometry[0].TypeId if getattr(drawing, 'Geometry', []) else ''
             kind = {'Part::GeomLineSegment': 'Line', 'Part::GeomArcOfCircle': 'Arc',
                     'Part::GeomCircle': 'Circle'}.get(geometry, 'Drawing')
-        summary = dict(label=drawing.Label, context=kind, parametric=False,
-                       dimensions=_overall_dimensions(model.world_shape(drawing).BoundBox))
+        summary = dict(context=kind, parametric=False, dimensions=_overall_dimensions(model.world_shape(drawing).BoundBox),
+                       **names.drawing_details(body, drawing))
         return dict(body=body, summary=summary, boards={}, objects=[], references=[])
     from plane_fit import snapshot
-    boards = {key: info for key, obj in model.bodies().items() if (info := snapshot(obj))}
+    boards = {key: info for key, obj in names.bodies.items() if (info := snapshot(obj))}
     objs = related(model, body)
-    return dict(body=body, boards=boards, summary=_summary(model, body, boards, objs),
+    summary = _summary(model, body, boards, objs)
+    summary.update(names.board_details(body))
+    return dict(body=body, boards=boards, summary=summary,
                 objects=[describe(o) for o in objs],
                 references=[dict(name=o.Name, label=o.Label) for o in model.doc.Objects if _shape_reference(o)])
 

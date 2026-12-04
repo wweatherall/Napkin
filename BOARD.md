@@ -73,16 +73,13 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H272 | small | **Ready** | Worker feedback digest: 10 entries | [H272](docs/handoff/H272-feedback-digest.md) |  |
-| H274 | large | **Done**: for review (codex) | A47 step 2: an array or an assembly holds its position; the first member sits at zero inside it | [H274](docs/handoff/H274-arrays-and-assemblies-hold-their-place.md) |  |
-| H275 | medium | Queued | A47 step 3: the one-time updater brings old files to the new layout | [H275](docs/handoff/H275-old-files-to-a47.md) | H274 |
-| H279 | large | In progress (codex since 22:14) | Shared facts live only in memory: the worker sends them in hello | [H279](docs/handoff/H279-facts-in-memory.md) |  |
+| H275 | medium | In progress (gemini since 23:54) | A47 step 3: the one-time updater brings old files to the new layout | [H275](docs/handoff/H275-old-files-to-a47.md) |  |
+| H279 | large | **Done**: for review (codex) | Shared facts live only in memory: the worker sends them in hello | [H279](docs/handoff/H279-facts-in-memory.md) |  |
 | H280 | large | Queued | Log where the viewport's prediction and FreeCAD's answer disagree, for review with worker feedback | [H280](docs/handoff/H280-log-prediction-mismatches.md) | H279 |
 | H281 | large | Queued | Self-checking saves: reopen and compare the saved file when the person has paused and the CPU is free | [H281](docs/handoff/H281-save-check-when-idle.md) | H279 |
 | H282 | large | Queued | Message checks: every message is checked against the protocol table as it is sent and received | [H282](docs/handoff/H282-message-checks.md) | H280 |
-| H283 | large | **Ready** | Checks for saving, reopening and taking in FreeCAD's save that the mutation run found unchecked | [H283](docs/handoff/H283-save-and-reopen-checks.md) |  |
-| H284 | large | **Ready** | Where you are, what it's called, how it was made: the level trail, described names, and the history line | [H284](docs/handoff/H284-trail-names-history.md) |  |
-| H285 | large | Queued | The panel's values: array, shape, pull and position, with calculated values greyed | [H285](docs/handoff/H285-panel-values.md) | H274 |
-| H286 | large | Queued | Pulling a shape off a face makes a component of two simple solids; the piece starts relative to its face (A49, A48) | [H286](docs/handoff/H286-face-pull-start.md) | H274 |
+| H285 | large | **Ready** | The panel's values: array, shape, pull and position, with calculated values greyed | [H285](docs/handoff/H285-panel-values.md) |  |
+| H286 | large | **Ready** | Pulling a shape off a face makes a component of two simple solids; the piece starts relative to its face (A49, A48) | [H286](docs/handoff/H286-face-pull-start.md) |  |
 
 <!-- end of job table -->
 

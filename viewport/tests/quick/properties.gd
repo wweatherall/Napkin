@@ -350,9 +350,9 @@ func _compound_properties() -> void:
 	var panel = m.properties_panel
 	panel.show()
 	for example in [
-		[Vector3(50, 125, 18), "Array of 6", "Board 1", 550.0],
+		[Vector3(50, 125, 18), "Array of 6", "Array of 6 Rectangular board", 550.0],
 		[Vector3(340, 25, 18), "Assembly of 2", "Frame", 50.0],
-		[Vector3(695, 25, 18), "Linked component (2 instances)", "Board 4", 150.0],
+		[Vector3(695, 25, 18), "Linked component (2 instances)", "Rectangular board", 150.0],
 	]:
 		await harness._click_at(example[0])
 		await harness._wait_properties()

@@ -1,6 +1,6 @@
 ### H275 — A47 step 3: the one-time updater brings old files to the new layout
 
-Author: Claude (integrator) | Date: 2026-12-02 | Status: queued (after H274) | For: medium
+Author: Claude (integrator) | Date: 2026-12-02 | Status: open | For: medium
 
 Covers: T183 (step 3 of 3, completes it)
 

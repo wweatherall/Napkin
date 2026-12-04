@@ -1,6 +1,6 @@
 # Window ↔ worker protocol
 
-The wire protocol's version is **28**: the worker reports it in `hello` (`protocol`), defined once per side (`worker/serve.py` `PROTOCOL_VERSION`, `viewport/main.gd` `PROTOCOL_VERSION`). **Rule: bump it on both sides when a message or a shared-file field changes** (added, removed, renamed or its meaning changed), and update this document. There is no negotiation: a window shares a worker only when the version matches. Existing embedded format identifiers are `oplog/0.1` and `napkin-journal/0.1`; binary meshes use Godot's Variant array encoding. Version history, job tags and the old producer/consumer findings: [protocol-archive.md](protocol-archive.md).
+The wire protocol's version is **31**: the worker reports it in `hello` (`protocol`), defined once per side (`worker/serve.py` `PROTOCOL_VERSION`, `viewport/main.gd` `PROTOCOL_VERSION`). **Rule: bump it on both sides when a message or a shared-file field changes** (added, removed, renamed or its meaning changed), and update this document. There is no negotiation: a window shares a worker only when the version matches. Existing embedded format identifiers are `oplog/0.1` and `napkin-journal/0.1`; binary meshes use Godot's Variant array encoding. Version history, job tags and the old producer/consumer findings: [protocol-archive.md](protocol-archive.md).
 
 ## Transport, identity and lifetime
 
@@ -40,7 +40,7 @@ Examples are illustrative JSON lines; timing values, paths, IDs and hashes vary.
 | `bye` | command | `seq?` | `ok`, `cmd`, `seq`, `**saves`, `**extra`, `error?` | `worker/serve.py:serve.handle` |
 | `flush` | command | `model`, `seq?` | `ok`, `cmd`, `seq`, `**saves`, `**extra`, `error?` | `worker/serve.py:serve.handle` |
 | `open` | command | `model`, `fresh?`, `seq?` | `ok`, `cmd`, `error`, `model`, `seq`, `rev`, `ops`, `undo_floor`, `external`, `reserved_ids`, `units?` | `worker/serve.py:serve.handle` |
-| `reload` | command | `model`, `outdir?`, `previous_boards?`, `seq?` | `ok`, `cmd`, `model`, `rev`, `ops`, `undo_floor`, `external`, `seq`, `reserved_ids`, `units?`, `outdir`, `**info` | `worker/serve.py:serve.handle` |
+| `reload` | command | `model`, `outdir?`, `previous_boards?`, `seq?` | `ok`, `cmd`, `model`, `rev`, `ops`, `undo_floor`, `external`, `seq`, `reserved_ids`, `units?`, `outdir`, `level_paths`, `**info` | `worker/serve.py:serve.handle` |
 | `keep_mine` | command | `model`, `outdir?`, `seq?` | `ok`, `cmd`, `model`, `aside`, `rev`, `seq` | `worker/serve.py:serve.handle` |
 | `set_units` | command | `model`, `units?`, `seq?` | `ok`, `cmd`, `model`, `units`, `rev`, `seq` | `worker/serve.py:serve.handle` |
 | `inspect_properties` | command | `model`, `request_id`, `body`, `group?`, `seq?` | `ok`, `cmd`, `seq`, `model`, `request_id`, `properties` | `worker/serve.py:serve.handle` |
@@ -54,11 +54,11 @@ Examples are illustrative JSON lines; timing values, paths, IDs and hashes vary.
 
 ### `hello`
 
-Request: `cmd: "hello"`, `seq?`. Success: `ok: true`, `cmd: "hello"`, `seq` (echo or null), `app: "napkin"`, `protocol: integer` (the protocol version, currently 28), `worker: string` (32 lowercase hex MD5), `pid: integer`, `facts: object` (since protocol 28). Facts come from `worker/shared_facts.py` and contain the ordered `display_formats` list (entries have `id`, `label`, `unit`, `default`, and `precisions`), `length_units_mm` (unit to factor), `length_unit_symbols` (symbol to unit), `length_functions` and `length_constants` (lists of strings), `polygon_sides` (`min` and `max`), and `geometry_tolerance_mm` (number). The shared-port probe checks the protocol and script hash. The window requests hello on its own connection before opening the model and keeps those facts in memory.
+Request: `cmd: "hello"`, `seq?`. Success: `ok: true`, `cmd: "hello"`, `seq` (echo or null), `app: "napkin"`, `protocol: integer` (the protocol version), `worker: string` (32 lowercase hex MD5), `pid: integer`, `facts: object` (since protocol 28). Facts come from `worker/shared_facts.py` and contain the ordered `display_formats` list (entries have `id`, `label`, `unit`, `default`, and `precisions`), `length_units_mm` (unit to factor), `length_unit_symbols` (symbol to unit), `length_functions` and `length_constants` (lists of strings), `polygon_sides` (`min` and `max`), and `geometry_tolerance_mm` (number). The shared-port probe checks the protocol and script hash. The window requests hello on its own connection before opening the model and keeps those facts in memory.
 
 ```json
 {"cmd":"hello"}
-{"ok":true,"cmd":"hello","seq":null,"app":"napkin","protocol":28,"worker":"0123456789abcdef0123456789abcdef","pid":1234,"facts":{"display_formats":[{"id":"mm","label":"Metric — mm","unit":"mm","default":"0.1","precisions":["1","0.1","0.01"]}],"length_units_mm":{"mm":1.0,"in":25.4},"length_unit_symbols":{"\"":"in"},"length_functions":["sqrt"],"length_constants":["pi"],"polygon_sides":{"min":3,"max":64},"geometry_tolerance_mm":0.001}}
+{"ok":true,"cmd":"hello","seq":null,"app":"napkin","protocol":31,"worker":"0123456789abcdef0123456789abcdef","pid":1234,"facts":{"display_formats":[{"id":"mm","label":"Metric — mm","unit":"mm","default":"0.1","precisions":["1","0.1","0.01"]}],"length_units_mm":{"mm":1.0,"in":25.4},"length_unit_symbols":{"\"":"in"},"length_functions":["sqrt"],"length_constants":["pi"],"polygon_sides":{"min":3,"max":64},"geometry_tolerance_mm":0.001}}
 ```
 
 Producer/consumer: [worker/serve.py](../worker/serve.py):`serve.handle`, `worker_identity`; [viewport/worker_process.gd](../viewport/worker_process.gd):`probe_worker` (`hello`, `worker_of`); [viewport/main.gd](../viewport/main.gd):`_on_worker`; [viewport/units.gd](../viewport/units.gd):`set_facts`. Probing uses a separate short-lived connection.
@@ -95,7 +95,7 @@ A non-`mm` `oplog.units` is refused. The normal window supplies `oplog.format = 
 
 ```json
 {"cmd":"sync","model":"/tmp/chair.FCStd","outdir":"/tmp/chair-out","seq":4,"drawing":false,"oplog":{"format":"oplog/0.1","units":"mm","ops":[]}}
-{"ok":true,"cmd":"sync","seq":4,"wall_ms":1.2,"outdir":"/tmp/chair-out","result":{"oplog":"live","total_ms":0.1,"export_ms":0.8,"how":"nothing","ops":[],"rev":3,"model":"/tmp/chair.FCStd","drawing_owners":{}}}
+{"ok":true,"cmd":"sync","seq":4,"wall_ms":1.2,"outdir":"/tmp/chair-out","result":{"oplog":"live","total_ms":0.1,"export_ms":0.8,"how":"nothing","ops":[],"rev":3,"model":"/tmp/chair.FCStd","drawing_owners":{},"level_paths":{}}}
 ```
 
 Success has `ok: true`, `cmd`, `seq`, `wall_ms: number`, `outdir: string`, `result: StatusResult`. `wall_ms` includes request handling/export but excludes deferred save. `outdir` is returned as supplied/defaulted, not forcibly made absolute.
@@ -109,6 +109,7 @@ Success has `ok: true`, `cmd`, `seq`, `wall_ms: number`, `outdir: string`, `resu
 | `rev` | integer, current saved rev + 1 if dirty (anticipated next save) |
 | `model` | absolute model path |
 | `drawing_owners` | object mapping native drawing IDs to the owning board ID or the empty string for a loose drawing |
+| `level_paths` | board or drawing ID to its EditLevel array, from Model through the object |
 
 OpStatus: `id: string`, `type: string`, `status: "ok" | "failed"`, `ms: number`; success normally includes `changed: string[]` (may be `null` if a handler returns no list); failure includes `message: string` and, when the error named specific ids, `about: string[]`. `changed` is a handler report, not an exhaustive geometry diff. Failed operations abort their transaction; later operations are still attempted. Thus request `ok: true` does **not** mean every operation succeeded. Example status: `{"id":"pp1","type":"push_pull","status":"failed","message":"unknown rect 'missing'","about":["missing"],"ms":0.2}`.
 
@@ -130,11 +131,11 @@ Producer/consumer: [worker/length_input.py](../worker/length_input.py):`handle`,
 
 ### `inspect_properties`
 
-Request: `cmd: "inspect_properties"`, `model: string`, `body: string` (BodyId), `request_id: integer` (required on success), `seq?: integer`. Claims the model, so inspecting a different available model releases this connection's previous model. Refuses an already-owned model with the generic error. Success: `ok: true`, `cmd`, `seq` (or `null`), `model: absolute string`, `request_id`, `properties: PropertiesSnapshot`.
+Request: `cmd: "inspect_properties"`, `model: string`, `body: string` (board or drawing ID), `request_id: integer` (required on success), `seq?: integer`. Claims the model, so inspecting a different available model releases this connection's previous model. Refuses an already-owned model with the generic error. Success: `ok: true`, `cmd`, `seq` (or `null`), `model: absolute string`, `request_id`, `properties: PropertiesSnapshot`.
 
 ```json
 {"cmd":"inspect_properties","model":"/tmp/chair.FCStd","body":"b1","seq":4,"request_id":9}
-{"ok":true,"cmd":"inspect_properties","model":"/tmp/chair.FCStd","seq":4,"request_id":9,"properties":{"body":"b1","boards":{},"summary":{"label":"Board 1","context":"Board","parametric":false,"dimensions":[]},"objects":[],"references":[]}}
+{"ok":true,"cmd":"inspect_properties","model":"/tmp/chair.FCStd","seq":4,"request_id":9,"properties":{"body":"b1","boards":{},"summary":{"label":"Rectangular board","context":"Board","parametric":false,"dimensions":[],"history":["Rectangle","Pull"],"path":[{"kind":"model","id":"","label":"Model"},{"kind":"component","id":"b1","label":"Rectangular board"}],"rename":{"kind":"board","object_id":"b1"}},"objects":[],"references":[]}}
 ```
 
 A whole compound adds `group: {kind, members, source}`. `kind` is `"assembly"`, `"row"` or `"component"`, `members` contains the member BodyIds, and `source` identifies the assembly, row source or component instance. The reply carries the title, kind and world-axis bounds in `summary`, with empty `boards`, `objects` and `references` because individual members are edited inside their context.
@@ -142,6 +143,9 @@ A whole compound adds `group: {kind, members, source}`. `kind` is `"assembly"`, 
 The illustrative empty arrays above stand for the native data. Snapshot fields:
 
 - `body: string`; `boards: {BodyId: StockFrame}` for every supported rectangular board (StockFrame below).
+- `summary.label: string` is the given name or the construction description. `summary.history: string[]` lists the relevant journal steps in order. `summary.path: EditLevel[]` leads from Model to the inspected object. `summary.rename: {kind, object_id}` is the address to use with the `rename` op.
+- EditLevel is `{kind: "model" | "row" | "assembly" | "component" | "group" | "drawing", id: string, label: string}`. The pair of kind and id identifies a level. The id is empty for Model.
+- `summary.location?`: `{label: "Position" | "Offset", value: Vec3, gap?: Vec3, count?: integer, slot?: integer, nudge?: number}`. Lengths are in mm. Slots are one-based and count includes the original.
 - `objects: ObjectDescription[]`: dependency traversal from selected body, excluding origin/axis/plane helper types. Each object: `name: string` (native key), `label: string`, `type: string` (FreeCAD TypeId), `fields: Field[]`.
 - Field: `name: string` (display label), `path: string` (native property/subproperty), `value: string` (display value), `kind: "length" | "angle" | "number" | "text" | "bool" | "enum" | "link" | "read"`, `editable: boolean`, `expression: string` (empty if none), `choices?: string[]` (included for scalar properties; meaningful for enum). Placement translations are local mm; angles follow FreeCAD's degree display; vectors Origin/Step/Span are mm; other numeric/vector fields retain their native meaning. Links/shapes/read fields are display-only strings.
 - `references: {name: string, label: string}[]`: all document objects with a Shape, for expression references.
@@ -152,11 +156,11 @@ Producer/consumer: [worker/serve.py](../worker/serve.py):`serve.handle`; [worker
 
 ### `reload` and `keep_mine`
 
-After an `outside_save` event (below), the window answers with one of these. `reload`: request `cmd: "reload"`, `model`, `outdir`, `seq`; reply: the `open` reply's fields with `cmd: "reload"`, plus `changed` / `removed` (BodyIds whose box, volume, area, wood or hiding differ; BodyIds gone), `dropped` (ops the file's revision didn't hold: they leave the op list and stay in the journal as `dropped`, T65) and `outdir` (bodies.json written there). `keep_mine`: request `cmd: "keep_mine"`, `model`, `outdir?`, `seq`; reply `ok`, `cmd: "keep_mine"`, `model`, `aside` (FreeCAD's file, copied to `<model>.freecad-<YYYYmmdd-HHMMSS>.FCStd`, `-2`... if taken), `rev` (ours, saved over it), `seq`. A held model that has to be saved anyway (`flush`, `bye`, `quit`, or a window disconnecting) keeps both the same way; its `saved` entries carry `aside`. The reload reply carries the `units` in FreeCAD's file (absent if none); `keep_mine` keeps the window's.
+After an `outside_save` event (below), the window answers with one of these. `reload`: request `cmd: "reload"`, `model`, `outdir`, `seq`; reply: the `open` reply's fields with `cmd: "reload"`, plus `changed` / `removed` (BodyIds whose box, volume, area, wood or hiding differ; BodyIds gone), `dropped` (ops the file's revision didn't hold: they leave the op list and stay in the journal as `dropped`, T65) and `outdir` (bodies.json written there). `keep_mine`: request `cmd: "keep_mine"`, `model`, `outdir?`, `seq`; reply `ok`, `cmd: "keep_mine"`, `model`, `aside` (FreeCAD's file, copied to `<model>.freecad-<YYYYmmdd-HHMMSS>.FCStd`, `-2`... if taken), `rev` (ours, saved over it), `seq`. A held model that has to be saved anyway (`flush`, `bye`, `quit`, or a window disconnecting) keeps both the same way; its `saved` entries carry `aside`. The reload reply also carries `level_paths` and the `units` in FreeCAD's file (units are absent if none); `keep_mine` keeps the window's.
 
 ```json
 {"cmd":"reload","model":"/tmp/chair.FCStd","outdir":"/tmp/chair-out","seq":10}
-{"ok":true,"cmd":"reload","model":"/tmp/chair.FCStd","rev":4,"ops":[],"undo_floor":0,"external":false,"seq":10,"reserved_ids":[],"outdir":"/tmp/chair-out","changed":[],"removed":[],"dropped":[]}
+{"ok":true,"cmd":"reload","model":"/tmp/chair.FCStd","rev":4,"ops":[],"undo_floor":0,"external":false,"seq":10,"reserved_ids":[],"outdir":"/tmp/chair-out","changed":[],"removed":[],"dropped":[],"level_paths":{}}
 {"cmd":"keep_mine","model":"/tmp/chair.FCStd","seq":11}
 {"ok":true,"cmd":"keep_mine","model":"/tmp/chair.FCStd","aside":"/tmp/chair.freecad-20261127-075000.FCStd","rev":5,"seq":11}
 ```
@@ -262,11 +266,12 @@ FaceRef = `{body: string, normal: Vec3, point: Vec3}`: world face identified geo
 | `make_component` | `body: string`, `name: string` | [move.py](../worker/move.py):`MoveActions.op_make_component` |
 | `detach` | `targets: string[]`; detach clears array membership | [move.py](../worker/move.py):`MoveActions.op_detach` |
 | `make_unique` | `targets: string[]`; deep-copies shared definition | [move.py](../worker/move.py):`MoveActions.op_make_unique` |
-| `make_assembly` | `targets: string[]`, `new_id: string`, `name?: string = new_id` | [assembly.py](../worker/assembly.py):`AssemblyActions.op_make_assembly` |
+| `make_assembly` | `targets: string[]`, `new_id: string`, `name?: string = new_id`, `box?: boolean = false` (choose the member with the corner closest to the origin; otherwise use the first target) | [assembly.py](../worker/assembly.py):`AssemblyActions.op_make_assembly` |
 | `set_material` | `targets: string[]`, `material: string` library key (empty clears); linked definitions share material | [paint.py](../worker/paint.py):`PaintActions.op_set_material` |
 | `turn_grain` | `targets: string[]`; toggles definition's longest/middle axis, including linked siblings | [paint.py](../worker/paint.py):`PaintActions.op_turn_grain` |
 | `hide` | `targets: string[]`, `hidden?: boolean = true` | [visibility.py](../worker/visibility.py):`VisibilityActions.op_hide` |
 | `delete` | `targets: string[]`, deduplicated; invalid target aborts whole action; preserves definitions still needed by survivors | [deletion.py](../worker/deletion.py):`DeleteActions.op_delete` |
+| `rename` | `kind: "board" or "drawing" or "component" or "assembly" or "row"`, `object_id: string` (the corresponding ID from inspection), `label: string`. Saves the given name on the native Label. Clearing the field restores the description. | [naming.py](../worker/naming.py):`NamingActions.op_rename` |
 | `property_edit` | `body: string`, `object: string` native name, `property: string` native path, `value: any` (converted to text), `mode: "value"` or `"expression"`; `expected?: {value: string, expression: string}` guards stale forms | [object_properties.py](../worker/object_properties.py):`apply`; [model.py](../worker/model.py):`Model.op_property_edit` |
 | `fit` | `body: string`, `target_body: string`, `axis: integer 0..2`, `face: {normal: Vec3, point: Vec3}` (world mm, resolved against the target's `planar_faces` by `apply`, I75; the worker keeps it by geometry), `fit_mode: integer 0..2`, `reverse?: boolean = false` (sent by the Properties panel and, since protocol 20, by Push/Pull when fitting a face to another board's edge) | [plane_fit.py](../worker/plane_fit.py):`apply`; [model.py](../worker/model.py):`Model.op_fit` |
 | `unfit` | `body: string`, `axis: integer` matching existing fit, `value: string` positive length; restores plain stock and detaches fit | [plane_fit.py](../worker/plane_fit.py):`replace`, `_restore`; [model.py](../worker/model.py):`Model.op_unfit` |
@@ -333,6 +338,7 @@ Since protocol 27 (H257) this list travels in the sync and reload replies, and `
 | `array` | string native array holder name or empty |
 | `assembly` | string AssemblyId or empty |
 | `row` | string row source BodyId or empty |
+| `empty_slots` | Vec3[] of translations in mm from this source board to its vacant array slots, empty for other boards |
 | `hidden` | boolean |
 | `mirror_plane` | `[]` or `[point: Vec3, normal: Vec3]` world mm/dimensionless |
 

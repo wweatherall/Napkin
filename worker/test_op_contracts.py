@@ -129,6 +129,8 @@ def _prepare_op(m, op_id, contract, include_optional, shared):
             origin, normal, point = 200, [-1, 0, 0], [200, 0, 0]
         op.update(body=_make_board(m, "fit_src"), target_body=_make_board(m, "fit_dst", origin_x=origin),
                   axis=0, face={"normal": normal, "point": point}, fit_mode=0)
+    elif op_type == "rename":
+        op.update(kind="board", object_id=_make_board(m, "named"))
     elif op_type == "property_edit":
         bid = _make_board(m, "property")
         obj = m.body(bid)

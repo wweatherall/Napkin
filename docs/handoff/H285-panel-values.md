@@ -1,6 +1,6 @@
 ### H285 — The panel's values: array, shape, pull and position, with calculated values greyed
 
-Author: Claude (integrator) | Date: 2026-12-03 | Status: queued (after H274) | For: large
+Author: Claude (integrator) | Date: 2026-12-03 | Status: open | For: large
 
 Completes: T181
 

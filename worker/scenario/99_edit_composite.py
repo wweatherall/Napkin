@@ -556,10 +556,11 @@ def _run_arrays(ctx, root_dir):
             h = s.model.arrays_of(src)[0]
             ctx.check("making the original unique promotes the first linked copy and preserves all six positions",
                       h.SSSource == src.BodyId and src.LinkedObject.BodyId == src.BodyId
-                      and s.model.body("b1").SSArray == h.Name and placements(s) == originals)
+                      and not s.model.body("b1").SSArray and placements(s) == originals)
             s.sync(unique + [{"id": "move_promoted_row", "type": "move", "targets": ["b3"], "vector": [0, 40, 0]}])
-            ctx.check("a row with a promoted source moves all six positions once",
-                      all(at[1] == originals[b][1] + 40 and at[0] == originals[b][0] for b, at in placements(s).items())
+            ctx.check("a row with a promoted source moves its five positions once",
+                      all(at[1] == originals[b][1] + (0 if b == "b1" else 40)
+                          and at[0] == originals[b][0] for b, at in placements(s).items())
                       and len(placements(s)) == 6)
             s.sync(row)
             ctx.check("undo of original Make Unique restores the holder and family source",

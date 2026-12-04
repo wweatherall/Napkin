@@ -14,11 +14,12 @@ import time
 from common import HERE, OpError
 from shared_facts import FACTS
 from session import Session, atomic_json, file_rev
+from naming import ModelNames
 import length_input
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 # Reported in hello; a window whose PROTOCOL_VERSION (viewport/main.gd) differs starts its own worker.
-PROTOCOL_VERSION = 28
+PROTOCOL_VERSION = 31
 
 
 def run_sync(session, req):
@@ -34,6 +35,7 @@ def run_sync(session, req):
     result = {"oplog": req.get("name", "live"), "total_ms": ms, "export_ms": export_ms, "how": how,
               "ops": session.status(), "rev": session.rev + (1 if session.dirty else 0), "model": session.path,
               "drawing_owners": session.model.drawing_owners()}
+    result["level_paths"] = ModelNames(session.model, session.applied).paths()
     if os.environ.get("SERVE_STATUS_FILE") == "1":     # tools/fulltest.sh compares it with tests/reference (H172)
         atomic_json(os.path.join(outdir, "status.json"), result)
     result["boards"] = boards
@@ -281,7 +283,8 @@ def serve(port):
                 settling.pop(path, None)
                 to_save.pop(path, None)             # what wasn't saved is in the journal's dropped list now
                 failed.discard(path)
-                resp = dict(open_reply(s, seq), cmd="reload", outdir=outdir, **info)
+                resp = dict(open_reply(s, seq), cmd="reload", outdir=outdir,
+                            level_paths=ModelNames(s.model, s.applied).paths(), **info)
                 print(f"WORKER reloaded {os.path.basename(path)}: changed {info['changed']}, removed "
                       f"{info['removed']}, dropped {len(info['dropped'])} actions", flush=True)
             elif cmd == "keep_mine":                # keep Napkin's version over FreeCAD's save (A36)
@@ -318,7 +321,7 @@ def serve(port):
                 s = session_for(model)
                 from object_properties import inspect
                 resp = {"ok": True, "cmd": cmd, "seq": seq, "model": model,
-                        "request_id": req["request_id"], "properties": inspect(s.model, req["body"], req.get("group"))}
+                        "request_id": req["request_id"], "properties": inspect(s.model, req["body"], req.get("group"), applied=s.applied)}
             elif cmd == "sync":
                 model = os.path.abspath(req.get("model") or os.path.join(req["outdir"], "model.FCStd"))
                 if claim(conn, model) is not None:

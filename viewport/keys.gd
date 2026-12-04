@@ -30,12 +30,16 @@ func press(e: InputEventKey) -> void:
 	if cmd and e.keycode == KEY_O: m.menus.run("open"); return
 	var box = m.measure
 	match e.keycode:
-		KEY_ESCAPE:                        # the gesture first, then the selection, then the assembly you're in (T31)
+		KEY_ESCAPE:                        # cancel active input first, then go up from the current level
 			if m.tools[m.tool].in_gesture() or box.vcb != "": m.set_tool(m.tool)
-			elif not m.selection.is_empty(): m.sel.set_selection([])
 			elif m.context != "": m.sel.leave_context()
+			elif not m.selection.is_empty(): m.sel.set_selection([])
 			else: m.set_tool(m.tool)
 			return
+		KEY_UP:
+			if m.context != "" and box.vcb == "" and not m.tools[m.tool].in_gesture():
+				m.sel.leave_context()
+				return
 		KEY_ENTER, KEY_KP_ENTER: box.apply(); return
 		KEY_DELETE, KEY_BACKSPACE:              # in the measurements box they edit it; otherwise they delete (I48)
 			if box.vcb != "": box.backspace()

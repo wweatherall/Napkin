@@ -135,7 +135,7 @@ func _component_row() -> void:
 	await harness._key(KEY_U)
 	await harness._wait_wave()
 	harness._ok("I82(f) making the original unique promotes a remaining link",
-		m.body_row[original] == member and m.body_row[third] == member
+		m.body_row[original] == "" and m.body_row[third] == member
 		and m.body_family[original] == "" and m.body_family[member] == m.body_family[third], m.body_row)
 	await harness._double_click_at(Vector3(375, 32, 18))
 	harness._ok("I82(f) entering a survivor marks the new original",
@@ -144,7 +144,25 @@ func _component_row() -> void:
 	await harness._wait_wave()
 	harness._ok("I82(f) Undo restores the original outline inside the component", _outline_on(original))
 	await harness._key(KEY_ESCAPE)
-	harness._ok("I82 original outline clears on leaving", m.pres.selection_view._source_outline.mesh == null)
+	harness._ok("Esc from the survivor's component returns to its array", m.context == "row:" + original)
+	await harness._key(KEY_ESCAPE)
+	harness._ok("I82 original outline clears on leaving the array", m.pres.selection_view._source_outline.mesh == null)
+
+
+	# Leave the vacated slot in the model, then enter and leave its row.
+	m.sel.enter_context_of(member)
+	m.doc.add_op("move", {"targets": [member], "vector": [0, 100, 0], "detach": true})
+	await harness._wait_wave()
+	m.sel.leave_context()
+	var outline: MeshInstance3D = m.pres.selection_view.empty_slots_node
+	var outside := outline == null or outline.mesh == null
+	await harness._view(Vector3(175, 25, 18), 0, -80, 1.4)
+	await harness._double_click_at(Vector3(75, 32, 18))
+	outline = m.pres.selection_view.empty_slots_node
+	var shown := m.context == "row:" + original and outline != null and outline.mesh != null
+	await harness._key(KEY_ESCAPE)
+	harness._ok("A47 a vacant slot has a dashed outline only inside its array",
+		outside and shown and outline.mesh == null, m.context)
 
 
 func _move_on_axis(point: Vector3, direction: Vector3, axis: Key, value: String) -> void:

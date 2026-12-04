@@ -1,6 +1,6 @@
 extends "res://tools/tool.gd"
 ## Select (Space): click a drawing or a board (from outside, its whole assembly or array row) to select it; Shift-click adds or
-## removes; click empty space to clear. Double-click enters an assembly or an array (T20); Esc leaves.
+## removes; click empty space to clear. Double-click enters an edit level; Esc goes up.
 ##
 ## Context-only: left-to-right box requires all projected triangles contained; right-to-left tests intersection.
 ## Entry points: Tool event methods, box_ids.
@@ -39,12 +39,16 @@ func _picked_id(screen: Vector2) -> String:
 func click(screen: Vector2) -> void:
 	anchor = screen; pressed = true; dragging = false
 	before = ctx.selection.ids()
-	additive = Input.is_key_pressed(KEY_SHIFT)
-	var unit := ctx.selection.unit_of(_picked_id(screen))
+	additive = Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_META)
+	var bid := _picked_id(screen)
+	var unit := ctx.selection.unit_of(bid)
 	if unit.is_empty():
 		if not additive: ctx.selection.set_ids([])
 		return
-	var ids: Array = unit["bodies"]
+	var ids: Array = unit["bodies"].duplicate()
+	if ids.has(bid):
+		ids.erase(bid)
+		ids.push_front(bid)
 	var sel: Array = ctx.selection.ids()
 	if additive:
 		var all_in := ids.all(func(b): return sel.has(b))
@@ -58,8 +62,7 @@ func click(screen: Vector2) -> void:
 
 func double_click(screen: Vector2) -> void:
 	reset()
-	var p := ctx.pick.hit_board(screen)
-	if p.get("hit", false): ctx.selection.enter(p.get("body", ""))
+	ctx.selection.enter(_picked_id(screen))
 
 
 var anchor := Vector2.ZERO
@@ -91,7 +94,7 @@ func release(screen: Vector2) -> void:
 		if additive:
 			for b in before:
 				if not ids.has(b): ids.append(b)
-		ctx.selection.set_ids(ids)
+		ctx.selection.set_ids(ids, true)
 	pressed = false; dragging = false
 	ctx.view.clear_selection_box()
 
