@@ -25,8 +25,7 @@ def edited_older_save(ctx):
     path = fresh_model(ctx.TESTDIR, "take-freecad-save")
     folder = Path(path).parent
     older = folder / "freecad-start.FCStd"
-    glb = folder / "model.glb"
-    unsaved = {"id": "unsaved-paint", "type": "set_material", "targets": ["b2"], "material": "black-walnut"}
+    unsaved = {"id": "p2_" + "2" * 32, "type": "set_material", "targets": ["b2"], "material": "black-walnut"}
     rejected = {"id": "hide-missing", "type": "hide", "targets": ["missing-board"]}
     displaced = EXTRA + [unsaved]
     with closing(Session(path)) as s:
@@ -39,7 +38,6 @@ def edited_older_save(ctx):
         with ctx.affects("b1"):
             s.sync(kept + EXTRA)
         s.save(folder)
-        old_glb = glb.read_bytes()
         s.sync(kept + displaced + [rejected])
         old_doc = s.doc.Name
         freecad_save(str(older), NapkinUnits="in-frac:1/16")
@@ -80,13 +78,20 @@ def edited_older_save(ctx):
                            if "NapkinFloor.FCStd" in model_file.namelist() else None)
         ctx.check("the next save embeds the floor snapshot of FreeCAD's edit",
                   floor_bytes is not None and s.floor_copy == {"sha256": sha256_bytes(floor_bytes), "ops": len(kept)})
-        ctx.check("the next save refreshes the render to reflect FreeCAD's edit", glb.read_bytes() != old_glb)
         dropped = read_journal(path)["dropped"]
         ctx.check("actions missing from FreeCAD's save are journaled with the source revision and reload time",
                   result["dropped"] == displaced and [entry["op"] for entry in dropped] == displaced
                   and all(entry["after_rev"] == 1
                           and first_second <= datetime.fromisoformat(entry["at"]) <= last_second for entry in dropped),
                   dropped)
+
+        # The user reapplies the displaced actions with their original IDs.
+        with ctx.not_checking():
+            s.sync(kept + displaced)
+        s.save()
+    with closing(Session(path)) as s:
+        ctx.check("reopening keeps the same action ID in the applied and displaced histories when it was reapplied",
+                  [e["op"] for e in s.applied] == kept + displaced and s.dropped == dropped)
 
 
 def reload_new_native_ids(ctx):
@@ -97,8 +102,12 @@ def reload_new_native_ids(ctx):
         s.save()
         other.sync(BASE + EXTRA)
         other.save()
-    freecad_save(edited, NapkinJournal=None, NapkinRev="2")
+    freecad_save(edited, NapkinJournal=None, NapkinRev="3")
     with closing(Session(path)) as s:
+        folder = Path(path).parent
+        s.save(folder)
+        glb = folder / "model.glb"
+        old_glb = glb.read_bytes()
         s.set_units("mm:1")
         old_doc = s.doc.Name
         docs = set(App.listDocuments())
@@ -121,8 +130,10 @@ def reload_new_native_ids(ctx):
         ctx.check("reload reserves IDs found in the native file even without its Napkin journal",
                   {"r2", "b2"} <= s.ids.reserved and set(s.model.bodies()) == {"b1", "b2"})
         ctx.check("reload adopts a newer FreeCAD revision and records the file as already read",
-                  s.rev == 2 and not s.dirty and not s.external and s.outside_sig() is None
+                  s.rev == 3 and not s.dirty and not s.external and s.outside_sig() is None
                   and s.same_bytes(s.disk_sig()))
+        s.save(folder)
+        ctx.check("the next save refreshes the render to reflect FreeCAD's edit", glb.read_bytes() != old_glb)
 
 
 def run(ctx):

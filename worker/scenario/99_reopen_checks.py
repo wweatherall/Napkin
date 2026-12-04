@@ -2,16 +2,14 @@
 
 from contextlib import closing
 import json
-import os
 from pathlib import Path
-import shutil
 import zipfile
 
 import FreeCAD as App
 
 from common import OpError
 from scenario.context import snap
-from session import Session, read_journal
+from session import Session, read_journal, write_meta_journal
 from test_link import board_ops, freecad_save, fresh_model, unreadable
 
 
@@ -30,6 +28,10 @@ def saved_journal(ctx):
         s.sync(BASE + [failed])
         failed_before_save = s.status()[-1]["status"] == "failed"
         s.save()
+    # Older Napkin journals need not carry a floor before the first outside edit.
+    journal = read_journal(path)
+    del journal["floor"]
+    write_meta_journal(path, journal)
     glb = Path(path).with_name("model.glb")
     glb.write_bytes(b"stale render")
     with closing(Session(path)) as s:
@@ -39,7 +41,7 @@ def saved_journal(ctx):
         ctx.check("reopening restores the saved revision and display units",
                   s.rev == 1 and s.units == "in-frac:1/16" and not s.external)
         ctx.check("reopening sets the boundary for undo across sessions",
-                  s.session_base == len(BASE) and s.sync([])[0] == "rebuilt" and not s.model.bodies())
+                  s.undo_floor == 0 and s.session_base == len(BASE) and s.sync([])[0] == "rebuilt" and not s.model.bodies())
         s.sync(BASE)
         collision = False
         try:
@@ -77,31 +79,33 @@ def reopened_floor(ctx):
 
 def resume_with_newer_journal(ctx):
     path = fresh_model(ctx.TESTDIR, "reopen-newer-journal")
-    older = Path(path).with_name("older.FCStd")
+    journal_source = fresh_model(ctx.TESTDIR, "reopen-newer-journal-source")
+    unchanged = board_ops(220, rid="r3", bid="b3", origin=(700, 0, 0))
+    older = BASE + unchanged
+    latest = older + EXTRA
     with closing(Session(path)) as s:
-        s.sync(BASE)
+        s.sync(older)
         s.save()
-        shutil.copyfile(path, older)
-        s.sync(BASE + EXTRA)
+    with closing(Session(journal_source)) as s:
+        s.sync(latest)
         s.save()
         previous, _ = s.export(Path(path).parent / "before-reload", write_boards=False)
-    journal = read_journal(path)
-    # FreeCAD opened the older geometry. Store newer Napkin metadata through FreeCAD's own save.
-    freecad_save(str(older), NapkinJournal=json.dumps(journal))
-    os.replace(older, path)
+    journal = read_journal(journal_source)
+    # FreeCAD has the older geometry and no revision number. Its journal is newer than that geometry.
+    freecad_save(path, NapkinRev="", NapkinJournal=json.dumps(journal))
     with closing(Session(path, outside_reload=True)) as s:
         ctx.check("resuming an outside reload does not treat newer journal actions as applied to older geometry",
-                  s.rev == 2 and not s.applied and set(s.model.bodies()) == {"b1"})
+                  s.rev == 1 and not s.applied and set(s.model.bodies()) == {"b1", "b3"})
         info = s.reload_outside(Path(path).parent / "reloaded", previous_boards=previous)
         ctx.check("resuming an outside reload keeps the newer revision and recovers its displaced actions",
-                  s.rev == 2 and info["dropped"] == BASE + EXTRA and not s.applied)
-        ctx.check("a resumed reload reports the changes from the window's last board list",
+                  s.rev == 1 and info["dropped"] == latest and not s.applied and set(s.rev_ops) == {0})
+        ctx.check("a resumed reload reports only the changed and removed boards from the window's last list",
                   info["changed"] == ["b1"] and info["removed"] == ["b2"], info)
         s.save()
         dropped = read_journal(path)["dropped"]
     with closing(Session(path)) as s:
         ctx.check("reopening restores the list of actions displaced by FreeCAD",
-                  [d["op"] for d in dropped] == BASE + EXTRA and s.dropped == dropped)
+                  [d["op"] for d in dropped] == latest and s.dropped == dropped)
 
 
 def open_then_reload(ctx):
