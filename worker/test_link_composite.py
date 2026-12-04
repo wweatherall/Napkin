@@ -1194,7 +1194,7 @@ try:
     finally:
         own.stop()
 
-    tw = start_worker(own_dir, SERVE_IDLE_SAVE_S="0.3", SERVE_WATCH_S="60")
+    tw = start_worker(own_dir, SERVE_IDLE_SAVE_S="0.4", SERVE_WATCH_S="60")
     try:
         a = Window(tw.port)
         m = saved_model(a, "just_before")
@@ -1216,7 +1216,7 @@ try:
         a.send({"cmd": "sync", "model": m, "outdir": m + "-out", "delay_ms": 450,
                 "oplog": {"units": "mm", "ops": board_ops(430)}})
         a.wait("sync")
-        early = a.wait("saved", timeout=0.12, model=m)
+        early = a.wait("saved", timeout=0.3, model=m)
         late = a.wait("saved", timeout=2, model=m)
         check("autosave waits for a quiet moment, counted from the last reply",
               busy == 300 and landed and landed["ok"] is True and early is None and late and width(m) == 430,
