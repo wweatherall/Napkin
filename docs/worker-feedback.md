@@ -264,3 +264,7 @@
 ### 2026-12-03 20:03 — H278 (gemini, e57829d0-86e1-4a92-99c0-950d40f4ea9c, first submit)
 - **How was working on this job in our code base?** Clean, crisp job; test_scope.py and featuretest.sh --dense already had the worktree merge-base and coverage-mapping pieces ready.
 - **Any improvements you can think of?** None — the reading path and existing dense_plan() made the gate change straightforward.
+
+### 2026-12-03 21:36 — H277 (gemini, 94c8bf05-5635-43f8-85f9-17276dc873af, first submit)
+- **How was working on this job in our code base?** Yes, clear brief and targets; mutate.py --targets-from and --score made it easy to verify every unique kill.
+- **Any improvements you can think of?** Allow mutate.py --targets-from / --score to read main's scratch/mutation/results.jsonl or take --results so worktrees don't need a manual symlink.
