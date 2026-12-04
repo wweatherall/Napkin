@@ -260,7 +260,7 @@ class Scenario:
         if cond and not self.count_passes:
             return
         self.R[0 if cond else 1] += 1
-        print(("PASS " if cond else "FAIL ") + name + ("" if cond else f"  {detail}"), flush=True)
+        print(("PASS " if cond else "\nFAIL ") + name + ("" if cond else f"  {detail}"), flush=True)
 
     def fix_with(self, op_id, **changes):
         """The fixture with one of its own ops retyped (an amend, like typing a new count right after)."""

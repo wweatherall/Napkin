@@ -12,7 +12,7 @@ Making a probe in your job? Put it here, not in scratch/ or your personal space,
 - name the folder in your Result line, so the next brief can point at it.
 No file here is named `test_*`: nothing here is a test, and the test runners don't look here.
 
-Using one? Copy it into your worktree's scratch/ and run it there; if you improve it, commit the improvement here.
+Using one? Copy it into your worktree's scratch/ and run it there (pass `python3 tools/job.py run --limit <seconds> -- ...` for multi-run probes that exceed the 10-minute default); if you improve it, commit the improvement here.
 
 | Folder | What it measures | Findings |
 |---|---|---|
