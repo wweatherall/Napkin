@@ -105,6 +105,7 @@ func _ready() -> void:
 	piece_subtitle.add_theme_color_override("font_color", Color(0.65, 0.65, 0.7))
 	piece_header.add_child(piece_subtitle)
 	shared_note = Label.new()
+	shared_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	shared_note.add_theme_font_size_override("font_size", 11)
 	shared_note.add_theme_color_override("font_color", Color(0.85, 0.5, 0.1))
 	shared_note.visible = false
@@ -622,6 +623,7 @@ func _add_value(entry: Dictionary, parent: VBoxContainer) -> void:
 		var source := Label.new()
 		source.name = "source_" + str(entry.key).replace(".", "_")
 		source.text = _fill(str(entry.get("source", "")), entry.get("source_mm", []))
+		source.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 		source.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		source.add_theme_font_size_override("font_size", 11)
 		source.add_theme_color_override("font_color", CALCULATED)

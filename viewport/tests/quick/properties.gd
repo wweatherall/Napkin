@@ -362,11 +362,39 @@ func _compound_properties() -> void:
 			panel.piece_title.text == example[2] and panel.piece_subtitle.text == example[1]
 			and panel.summary.visible and not panel.native_toggle.visible and not panel.ready_to_edit
 			and dims.size() == 3 and is_equal_approx(float(dims[1].value_mm), example[3]), panel.data)
+	await harness._double_click_at(Vector3(340, 25, 18))
+	await harness._click_at(Vector3(340, 25, 18))
+	await harness._wait_properties()
+	await harness._frames(2)
+	var overflow := _panel_overflow(panel)
+	harness._ok("H290 board in an assembly fits the Properties panel width", overflow.is_empty(), overflow)
+	await harness._shot("properties_assembly_board")
+	await harness._key(KEY_ESCAPE)
 	await harness._double_click_at(Vector3(695, 25, 18))
 	await harness._click_at(Vector3(695, 25, 18))
 	await harness._wait_properties()
 	harness._ok("entering a component shows its member fields", panel.native_toggle.visible and panel.ready_to_edit)
 	panel.hide()
+
+
+func _panel_overflow(panel: Control) -> Array:
+	var panel_rect := panel.get_global_rect()
+	var view_rect := panel.get_viewport_rect()
+	var overflow := []
+	if panel_rect.end.x > view_rect.end.x + 0.5:
+		overflow.append(["panel", panel_rect.end.x, view_rect.end.x])
+	var stack: Array[Node] = [panel]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node is ScrollContainer and node.horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
+			continue
+		for child in node.get_children():
+			if child is Control and child.is_visible_in_tree():
+				var r: Rect2 = child.get_global_rect()
+				if r.end.x > panel_rect.end.x + 0.5:
+					overflow.append([child.name, r.end.x, panel_rect.end.x])
+			stack.append(child)
+	return overflow
 
 
 func _polygon_properties() -> void:

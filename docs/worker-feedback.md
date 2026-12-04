@@ -325,3 +325,6 @@
 ### 2026-12-04 07:02 — H289 (codex, 01a24120-e18e-7111-976a-6798b0ac8a0f, first submit)
 - **How was working on this job in our code base?** The brief pointed directly to the two guards, and the floor composite already had useful fixtures for older journals and outside reloads. The focused FreeCAD run reproduced the empty result before the fix.
 - **Any improvements you can think of?** Include the one-model scenario command using --models in the worker test guide alongside the lane flags.
+### 2026-12-04 07:09 — H290 (gemini, 7f28ca68-9ac5-4b82-a2c0-3a4f1640f044, first submit)
+- **How was working on this job in our code base?** Nothing blocked the job; the only small friction was Godot's RotatedFileLogger segfaulting when --log-file is given a relative path while taking the standalone 800x500 screenshot.
+- **Any improvements you can think of?** A --resolution flag or helper note for taking 800x500 quick-lane screenshots would make layout-fit checks even faster.
