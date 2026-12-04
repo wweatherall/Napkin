@@ -72,10 +72,10 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H274 | large | **Ready** | A47 step 2: an array or an assembly holds its position; the first member sits at zero inside it | [H274](docs/handoff/H274-arrays-and-assemblies-hold-their-place.md) |  |
+| H272 | small | **Ready** | Worker feedback digest: 10 entries | [H272](docs/handoff/H272-feedback-digest.md) |  |
+| H274 | large | **Done**: for review (codex) | A47 step 2: an array or an assembly holds its position; the first member sits at zero inside it | [H274](docs/handoff/H274-arrays-and-assemblies-hold-their-place.md) |  |
 | H275 | medium | Queued | A47 step 3: the one-time updater brings old files to the new layout | [H275](docs/handoff/H275-old-files-to-a47.md) | H274 |
-| H277 | medium | **Stale** (gemini, no beat since 20:29) | Fold test_serve, test_outside_save and test_length_protocol into the link composite and retire them | [H277](docs/handoff/H277-fold-link-tests-into-composite.md) |  |
-| H279 | large | **Ready** | Shared facts live only in memory: the worker sends them in hello | [H279](docs/handoff/H279-facts-in-memory.md) |  |
+| H279 | large | In progress (codex since 22:14) | Shared facts live only in memory: the worker sends them in hello | [H279](docs/handoff/H279-facts-in-memory.md) |  |
 | H280 | large | Queued | Log where the viewport's prediction and FreeCAD's answer disagree, for review with worker feedback | [H280](docs/handoff/H280-log-prediction-mismatches.md) | H279 |
 | H281 | large | Queued | Self-checking saves: reopen and compare the saved file when the person has paused and the CPU is free | [H281](docs/handoff/H281-save-check-when-idle.md) | H279 |
 | H282 | large | Queued | Message checks: every message is checked against the protocol table as it is sent and received | [H282](docs/handoff/H282-message-checks.md) | H280 |
