@@ -30,6 +30,7 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | G15 | Nothing rests on memory: every decision is logged, every behaviour of the app has a nam... | Superseded |
 | I03 | Snapping: corners within 14 px, otherwise a 10 mm grid (G toggles). | Superseded |
 | I04 | A rectangle on the ground makes a new board. | Superseded |
+| I04b | A profile drawn on an existing part's surface joins that part by default when extruded. | Superseded |
 | I07 | Cut previews are violet. | Superseded |
 | I07a | Cut previews shown in red. | Superseded |
 | I12 | Mirror tool (M), after FreeCAD's Part Mirror: click a board; the plane starts parallel ... | Superseded |

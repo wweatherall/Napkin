@@ -82,7 +82,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H283 | large | **Ready** | Checks for saving, reopening and taking in FreeCAD's save that the mutation run found unchecked | [H283](docs/handoff/H283-save-and-reopen-checks.md) |  |
 | H284 | large | **Ready** | Where you are, what it's called, how it was made: the level trail, described names, and the history line | [H284](docs/handoff/H284-trail-names-history.md) |  |
 | H285 | large | Queued | The panel's values: array, shape, pull and position, with calculated values greyed | [H285](docs/handoff/H285-panel-values.md) | H274 |
-| H286 | medium | Queued | A board pulled from a face starts at that face's corner nearest its component's origin (A48) | [H286](docs/handoff/H286-face-pull-start.md) | H274 |
+| H286 | large | Queued | Pulling a shape off a face makes a component of two simple solids; the piece starts relative to its face (A49, A48) | [H286](docs/handoff/H286-face-pull-start.md) | H274 |
 
 <!-- end of job table -->
 
