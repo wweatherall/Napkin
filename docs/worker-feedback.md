@@ -296,3 +296,7 @@
 ### 2026-12-04 00:06 — H275 (gemini, 76adafa6-c41c-4cda-9380-aff02d84e3a5, first submit)
 - **How was working on this job in our code base?** The H275 brief was clear and well-scoped; probes/H270-placement-inventory/old_file.py and T183-placements.md gave exact invariants. Generating pre-A47 fixtures from 57c3c3d caught a subtle double-transform bug on Part::Extrusion.Placement during in-place conversion.
 - **Any improvements you can think of?** Note: GET_A_JOB.py branched h275 from unmerged codex/h279-facts-in-memory instead of main (which had H274); resetting to main before starting avoided conflicts.
+
+### 2026-12-04 03:11 — H285 (claude, claude-teak-1204-024218, first submit)
+- **How was working on this job in our code base?** The brief was clear and both designs were easy to read side by side; the A47 note saved me from drawing the row panel under A46. The one gap: step 5 (everything through property_edit) and an editable Number can't both hold, and rotation lives per copy, so I made Number read-only and rotation the shape's own turn.
+- **Any improvements you can think of?** A brief whose design shows a long panel could name the window size the quick test runs at: the overflow only showed in the screenshot. And CHECK_THE_SCRIPTS_PARSE.sh printed nothing on a type-inference error that the quick test's parse caught; worth checking why.
