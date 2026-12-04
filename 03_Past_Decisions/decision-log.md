@@ -415,7 +415,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T182 | Blue means too many things: selection, a new rectangle, and the original in an array | Open |
 | T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Open |
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
-| T226 | Shared facts live only in memory: the worker holds them as Python and sends them in hel... | On the board (H279) |
+| T226 | Shared facts live only in memory: the worker holds them as Python and sends them in hel... | Open |
 | T227 | Log mismatches between what the viewport predicted and what FreeCAD answered, during or... | On the board (H280) |
 | T228 | Self-checking saves: after an idle save, when the person has paused and the CPU is free... | On the board (H281) |
 | T229 | Message checks: each side checks every message it sends and receives against the protoc... | On the board (H282) |

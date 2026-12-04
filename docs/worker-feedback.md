@@ -272,6 +272,9 @@
 - **How was working on this job in our code base?** Yes, clear brief and targets; mutate.py --targets-from and --score made it easy to verify every unique kill.
 - **Any improvements you can think of?** Allow mutate.py --targets-from / --score to read main's scratch/mutation/results.jsonl or take --results so worktrees don't need a manual symlink.
 
+### 2026-12-03 23:05 — H279 (codex, 01a23f42-71a1-7002-8293-fb9fc9b7b93a, first submit)
+- **How was working on this job in our code base?** The reading path located the handshake quickly. Requiring a real older worker and a packaged launch exposed issues that headless unit checks could miss.
+- **Any improvements you can think of?** When a shared file will be deleted, build Touches from every current reader, including headless fixtures, scenario helpers, and metrics.
 ### 2026-12-03 22:13 — H274 (codex, 01a23f21-2fdd-7171-aecb-46726aea3ba8, first submit)
 - **How was working on this job in our code base?** The placement inventory and named FreeCAD checks made it possible to trace a row move through native expressions and see which mirror moved twice or stood still.
 - **Any improvements you can think of?** For future placement briefs, include the dependency direction between a holder and its members, with one nested row example. The native group reference cycle was easier to catch in a small probe than in the full scenario.
@@ -286,3 +289,7 @@
 ### 2026-12-03 23:53 — H284 (codex, 01a23f8b-2ccf-70d2-836f-2b431a559357, first submit)
 - **How was working on this job in our code base?** The brief supplied the exact nesting and hexagon examples, so the scenario could use both directly. FreeCAD omits a native undo slot when the Label has the same value.
 - **Any improvements you can think of?** For new ops, name viewport/document.gd and worker/serve.py in Touches so the ID registry and protocol bump are visible up front. Keep the existing exact example and nested fixture in the brief.
+
+### 2026-12-04 00:34 — H279 (claude, 858a0417-4a7c-4394-a17f-1b2131222947, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** Pleasant: the return notes were exact, and no contracts had to move because the collector reads them from the handlers. Catches: the merge left two client.replied hookups (H279's and H284's) that would have handled every reply twice; the branch's probe hardcoded protocol 28; two idle codex resume sessions in the worktree blocked submit until the integrator said to kill them.
+- **Any improvements you can think of?** A reassigned job should close the earlier agent's sessions in its worktree. Probes should read version numbers from source. H284 left out two .uid files: a gate check for untracked .uid files after a run would catch that.

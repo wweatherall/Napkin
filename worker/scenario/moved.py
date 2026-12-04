@@ -1,11 +1,10 @@
 """Transform scenario ops by their declared geometry kinds using a FreeCAD matrix."""
 from copy import deepcopy
 from functools import lru_cache
-import json
 
 import FreeCAD as App
 
-from op_contracts import CONTRACTS_PATH
+from op_contracts import collect_contracts
 
 OBJECT_FIELDS = {
     "Plane": {"on": "FaceRef", "origin": "Point", "normal": "Direction", "xdir": "Direction"},
@@ -19,7 +18,7 @@ OBJECT_FIELDS = {
 
 @lru_cache(maxsize=1)
 def load_contracts():
-    return json.loads(CONTRACTS_PATH.read_text(encoding="utf-8"))
+    return collect_contracts()
 
 
 def transform_point(T, xyz):

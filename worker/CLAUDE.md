@@ -29,9 +29,9 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
 - `materials.py`: the wood library (T15, M03). `drawing.py`: shop drawings (plain python3, not the worker).
 - `hello` reports `PROTOCOL_VERSION` (serve.py; viewport/main.gd has the same constant): bump both when a message or
   shared-file field changes (docs/protocol.md). The worker's hash (`hello`) is the MD5 of each worker .py except
-  `test_*`, in name order, followed by the loaded `shared_facts.json` bytes. `viewport/worker_process.gd` computes the same.
-- `shared_facts.py` reads `../shared_facts.json` once at startup, including in the app bundle. It supplies the display
-  formats and roundings, typed-length vocabulary, polygon limits and geometry tolerance. Required on startup.
+  `test_*`, in name order. `viewport/worker_process.gd` computes the same.
+- `shared_facts.py` defines and validates the display formats and roundings, typed-length vocabulary, polygon
+  limits and geometry tolerance at import. The worker sends them in `hello` so the viewport can use the same values.
   Contracts can use scalar `shared_fact(...)` references, resolved by `op_contracts.py` without importing FreeCAD.
 
 ## How a model is built

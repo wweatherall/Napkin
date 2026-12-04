@@ -3,6 +3,7 @@ extends SceneTree
 ## records what it sends, and the tests answer for the worker. Checks the sequencing that keeps a stale reply
 ## from ever reaching the screen: rapid edits, delayed and out-of-date answers, reconnects, model switches, undo.
 ## Run: Godot --headless --path viewport --script res://test_document.gd
+const WorkerData := preload("res://tests/worker_data.gd")
 const Document = preload("res://document.gd")
 var passed := 0
 var failed := 0
@@ -802,12 +803,10 @@ func _init() -> void:
 		and in_asm["note"] == "as1: bad assembly (and 1 action that built on it)"
 		and d.rejected_ids("as1") == ["as1", "pp2"])
 
-	# --- H189: _op_makes and _op_refs agree with tests/op_contracts.json ---
-	var contracts_path := ProjectSettings.globalize_path("res://").path_join("../tests/op_contracts.json")
-	var contracts_raw := FileAccess.get_file_as_string(contracts_path)
-	var contracts = JSON.parse_string(contracts_raw)
-	check("tests/op_contracts.json parses as a non-empty dictionary", contracts is Dictionary and not contracts.is_empty())
-	if contracts is Dictionary:
+	# --- H189: _op_makes and _op_refs agree with the worker's contracts ---
+	var contracts := WorkerData.contracts()
+	check("the worker collects op contracts for document checks", not contracts.is_empty())
+	if not contracts.is_empty():
 		t = make(); d = t[0]
 		for op_type in contracts:
 			var contract: Dictionary = contracts[op_type]

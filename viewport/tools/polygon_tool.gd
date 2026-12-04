@@ -8,10 +8,12 @@ extends "res://tools/tool.gd"
 
 const TOOL := {"id": "polygon", "label": "Polygon", "tip": "Polygon", "key": KEY_NONE, "order": 36, "show_links": true}
 const DEFAULT_SIDES := 6
-static var _side_limits: Dictionary = Units.shared_facts().get("polygon_sides", {})
-static var MIN_SIDES: int = _side_limits.get("min", 0)
-static var MAX_SIDES: int = _side_limits.get("max", 0)
+static var MIN_SIDES: int:
+	get: return Units.shared_facts().get("polygon_sides", {}).get("min", 0)
+static var MAX_SIDES: int:
+	get: return Units.shared_facts().get("polygon_sides", {}).get("max", 0)
 
+var _pending_sides := ""
 var sides := DEFAULT_SIDES      # kept when the gesture or the tool is left
 var state := {}
 
@@ -77,12 +79,21 @@ func typed(txt: String) -> void:
 
 func set_sides(txt: String) -> void:
 	if not txt.is_valid_int(): return
+	if not Units.has_facts():
+		_pending_sides = txt
+		return
 	var n := int(txt)
 	if n < MIN_SIDES or n > MAX_SIDES: return
 	sides = n
 	if busy() and state["radius"] > 0.0: _preview()
 	ctx.ui.refresh_hint()
 	ctx.ui.refresh_measurements()
+
+
+func apply_waiting_for_sides() -> void:
+	if _pending_sides == "": return
+	set_sides(_pending_sides)
+	_pending_sides = ""
 
 
 func vcb_label() -> String:

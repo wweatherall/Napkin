@@ -1,20 +1,12 @@
-"""Per-op contracts (H189-H194): collect CONTRACT dicts from worker handler modules into tests/op_contracts.json, and validate(op), which Model.apply runs before a contracted op's handler.
-
-Usage:
-  python3 worker/op_contracts.py          write tests/op_contracts.json
-  python3 worker/op_contracts.py --check  exit 1 if tests/op_contracts.json is missing or stale
-"""
+"""Collect and validate the per-op CONTRACT dictionaries declared by the worker handlers (H189–H194)."""
 import ast
-import json
 import math
 import os
 import sys
 from pathlib import Path
-from shared_facts import FACTS_PATH, read_shared_facts, shared_fact
+from shared_facts import shared_fact
 
-ROOT = Path(__file__).resolve().parent.parent
 WORKER_DIR = Path(__file__).resolve().parent
-CONTRACTS_PATH = ROOT / "tests" / "op_contracts.json"
 
 _CONTRACTS = None
 MIN_DIRECTION_LENGTH = 1e-9
@@ -247,23 +239,20 @@ def _has_actions_class(tree):
 class _ResolveSharedFacts(ast.NodeTransformer):
     """Inline only shared_fact() calls with literal paths, without importing handlers."""
 
-    def __init__(self, facts):
-        self.facts = facts
-
     def visit_Call(self, node):
         if isinstance(node.func, ast.Name) and node.func.id == "shared_fact" and not node.keywords:
             keys = [ast.literal_eval(arg) for arg in node.args]
-            return ast.Constant(shared_fact(*keys, facts=self.facts))
+            return ast.Constant(shared_fact(*keys))
         return node
 
 
-def _extract_contracts(tree, facts):
+def _extract_contracts(tree):
     found = []
     for node in tree.body:
         if isinstance(node, ast.Assign):
             for target in node.targets:
                 if isinstance(target, ast.Name) and target.id in ("CONTRACT", "CONTRACTS"):
-                    val = ast.literal_eval(_ResolveSharedFacts(facts).visit(node.value))
+                    val = ast.literal_eval(_ResolveSharedFacts().visit(node.value))
                     found.extend(val if isinstance(val, list) else [val])
     return found
 
@@ -273,8 +262,6 @@ def collect_contracts(worker_dir=WORKER_DIR):
     worker_dir = Path(worker_dir)
     if not worker_dir.is_dir():
         return {}
-    facts_path = worker_dir.resolve().parent / FACTS_PATH.name
-    _, facts = read_shared_facts(facts_path)
     contracts = {}
     for name in sorted(os.listdir(worker_dir)):
         if not name.endswith(".py") or name.startswith("test_"):
@@ -283,7 +270,7 @@ def collect_contracts(worker_dir=WORKER_DIR):
         tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
         if not (_has_actions_class(tree) or name == "model.py"):
             continue
-        for contract in _extract_contracts(tree, facts):
+        for contract in _extract_contracts(tree):
             op_type = contract.get("type")
             if not op_type:
                 raise ValueError(f"{name}: CONTRACT missing 'type'")
@@ -291,40 +278,3 @@ def collect_contracts(worker_dir=WORKER_DIR):
                 raise ValueError(f"{name}: duplicate CONTRACT for op type '{op_type}'")
             contracts[op_type] = contract
     return contracts
-
-
-def render_contracts(contracts):
-    return json.dumps(contracts, indent=2, sort_keys=True) + "\n"
-
-
-def check_contracts(worker_dir=WORKER_DIR, out_path=CONTRACTS_PATH):
-    """Return a list of error strings if out_path is missing or out of sync with worker_dir."""
-    contracts = collect_contracts(worker_dir)
-    expected = render_contracts(contracts)
-    out_path = Path(out_path)
-    if not out_path.is_file():
-        return [f"{out_path} is missing; run: python3 worker/op_contracts.py"]
-    actual = out_path.read_text(encoding="utf-8")
-    if actual != expected:
-        return [f"{out_path} is out of date; run: python3 worker/op_contracts.py"]
-    return []
-
-
-def main(argv=None):
-    args = list(sys.argv[1:] if argv is None else argv)
-    check_only = "--check" in args
-    unknown = [a for a in args if a != "--check"]
-    if unknown:
-        print("usage: python3 worker/op_contracts.py [--check]", file=sys.stderr)
-        return 2
-    if check_only:
-        problems = check_contracts()
-        for p in problems:
-            print(p, file=sys.stderr)
-        return 1 if problems else 0
-    CONTRACTS_PATH.write_text(render_contracts(collect_contracts()), encoding="utf-8")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

@@ -1,6 +1,6 @@
 # Window ↔ worker protocol
 
-The wire protocol's version is **30**: the worker reports it in `hello` (`protocol`), defined once per side (`worker/serve.py` `PROTOCOL_VERSION`, `viewport/main.gd` `PROTOCOL_VERSION`). **Rule: bump it on both sides when a message or a shared-file field changes** (added, removed, renamed or its meaning changed), and update this document. There is no negotiation: a window shares a worker only when the version matches. Existing embedded format identifiers are `oplog/0.1` and `napkin-journal/0.1`; binary meshes use Godot's Variant array encoding. Version history, job tags and the old producer/consumer findings: [protocol-archive.md](protocol-archive.md).
+The wire protocol's version is **31**: the worker reports it in `hello` (`protocol`), defined once per side (`worker/serve.py` `PROTOCOL_VERSION`, `viewport/main.gd` `PROTOCOL_VERSION`). **Rule: bump it on both sides when a message or a shared-file field changes** (added, removed, renamed or its meaning changed), and update this document. There is no negotiation: a window shares a worker only when the version matches. Existing embedded format identifiers are `oplog/0.1` and `napkin-journal/0.1`; binary meshes use Godot's Variant array encoding. Version history, job tags and the old producer/consumer findings: [protocol-archive.md](protocol-archive.md).
 
 ## Transport, identity and lifetime
 
@@ -35,7 +35,7 @@ Examples are illustrative JSON lines; timing values, paths, IDs and hashes vary.
 | Message | Kind | Request fields | Reply / payload keys | Handler |
 |---|---|---|---|---|
 | `length` | command | `request_id?`, `default_unit?`, `texts` | `cmd`, `request_id`, `ok`, `values`, `error` | `worker/length_input.py:handle` |
-| `hello` | command | `seq?` | `ok`, `cmd`, `seq`, `app`, `protocol`, `worker`, `pid` | `worker/serve.py:serve.handle` |
+| `hello` | command | `seq?` | `ok`, `cmd`, `seq`, `app`, `protocol`, `worker`, `pid`, `facts` | `worker/serve.py:serve.handle` |
 | `quit` | command | `seq?` | `ok`, `cmd`, `seq`, `**saves`, `**extra`, `error?`, `stopped` | `worker/serve.py:serve.handle` |
 | `bye` | command | `seq?` | `ok`, `cmd`, `seq`, `**saves`, `**extra`, `error?` | `worker/serve.py:serve.handle` |
 | `flush` | command | `model`, `seq?` | `ok`, `cmd`, `seq`, `**saves`, `**extra`, `error?` | `worker/serve.py:serve.handle` |
@@ -54,14 +54,14 @@ Examples are illustrative JSON lines; timing values, paths, IDs and hashes vary.
 
 ### `hello`
 
-Request: `cmd: "hello"`, `seq?`. Success: `ok: true`, `cmd: "hello"`, `seq` (echo or null), `app: "napkin"`, `protocol: integer` (the protocol version, currently 27), `worker: string` (32 lowercase hex MD5), `pid: integer`. The window uses the worker only if `protocol` equals its own version and `worker` its own identity.
+Request: `cmd: "hello"`, `seq?`. Success: `ok: true`, `cmd: "hello"`, `seq` (echo or null), `app: "napkin"`, `protocol: integer` (the protocol version), `worker: string` (32 lowercase hex MD5), `pid: integer`, `facts: object` (since protocol 28). Facts come from `worker/shared_facts.py` and contain the ordered `display_formats` list (entries have `id`, `label`, `unit`, `default`, and `precisions`), `length_units_mm` (unit to factor), `length_unit_symbols` (symbol to unit), `length_functions` and `length_constants` (lists of strings), `polygon_sides` (`min` and `max`), and `geometry_tolerance_mm` (number). The shared-port probe checks the protocol and script hash. The window requests hello on its own connection before opening the model and keeps those facts in memory.
 
 ```json
 {"cmd":"hello"}
-{"ok":true,"cmd":"hello","seq":null,"app":"napkin","protocol":29,"worker":"0123456789abcdef0123456789abcdef","pid":1234}
+{"ok":true,"cmd":"hello","seq":null,"app":"napkin","protocol":31,"worker":"0123456789abcdef0123456789abcdef","pid":1234,"facts":{"display_formats":[{"id":"mm","label":"Metric — mm","unit":"mm","default":"0.1","precisions":["1","0.1","0.01"]}],"length_units_mm":{"mm":1.0,"in":25.4},"length_unit_symbols":{"\"":"in"},"length_functions":["sqrt"],"length_constants":["pi"],"polygon_sides":{"min":3,"max":64},"geometry_tolerance_mm":0.001}}
 ```
 
-Producer/consumer: [worker/serve.py](../worker/serve.py):`serve.handle`, `worker_identity`; [viewport/worker_process.gd](../viewport/worker_process.gd):`probe_worker` (`hello`, `worker_of`). Probing uses a separate short-lived connection.
+Producer/consumer: [worker/serve.py](../worker/serve.py):`serve.handle`, `worker_identity`; [viewport/worker_process.gd](../viewport/worker_process.gd):`probe_worker` (`hello`, `worker_of`); [viewport/main.gd](../viewport/main.gd):`_on_worker`; [viewport/units.gd](../viewport/units.gd):`set_facts`. Probing uses a separate short-lived connection.
 
 ### `open`
 
@@ -246,7 +246,7 @@ Producer/consumer: [worker/serve.py](../worker/serve.py):`serve.handle`; [worker
 
 ## Operation payloads (`oplog/0.1`)
 
-All Ops have `id: string` and `type: string`; IDs are journal identities and should be stable/unique within the sequence. New IDs are `<prefix><serial>_<32 lowercase hex>` (128 random bits), e.g. `b3_0123…cdef`; the worker refuses a sync whose new-style ID is created twice or changes owner (`ID collision`); an ID reserved with no owner yet (an undone action that never reached the worker) is claimed by the first op that creates it, and old serial IDs (`b3`, `pp7`) are accepted as they always were. Displays show the serial part only (`Board 3`, `pp7`). The worker canonicalizes numbers to 9 decimal places for prefix comparison (18 equals 18.0). Every accepted op creates one native transaction. Ops with a contract (`tests/op_contracts.json`) are checked against it first (`<type>: missing <field>`, `<type>: unknown field <field>`, `<type>: <field> must be <kind>`, `<type>: <field> must be at least <min>`); ops without a contract run as before and ignore unknown fields. Source dispatch: [worker/model.py](../worker/model.py):`Model.HANDLERS`, `apply`.
+All Ops have `id: string` and `type: string`; IDs are journal identities and should be stable/unique within the sequence. New IDs are `<prefix><serial>_<32 lowercase hex>` (128 random bits), e.g. `b3_0123…cdef`; the worker refuses a sync whose new-style ID is created twice or changes owner (`ID collision`); an ID reserved with no owner yet (an undone action that never reached the worker) is claimed by the first op that creates it, and old serial IDs (`b3`, `pp7`) are accepted as they always were. Displays show the serial part only (`Board 3`, `pp7`). The worker canonicalizes numbers to 9 decimal places for prefix comparison (18 equals 18.0). Every accepted op creates one native transaction. Ops with a contract (collected from the worker handlers by `worker/op_contracts.py`) are checked against it first (`<type>: missing <field>`, `<type>: unknown field <field>`, `<type>: <field> must be <kind>`, `<type>: <field> must be at least <min>`); ops without a contract run as before and ignore unknown fields. Source dispatch: [worker/model.py](../worker/model.py):`Model.HANDLERS`, `apply`.
 
 FaceRef = `{body: string, normal: Vec3, point: Vec3}`: world face identified geometrically, never FreeCAD face number. Plane = `{normal: Vec3, origin: Vec3, xdir?: Vec3}` or `{on: FaceRef, xdir?: Vec3}`. Normal/direction inputs are normalized; plane xdir is projected into its plane. Without xdir, horizontal planes use world X, others use world Z cross normal; y = normal cross x. Source: [worker/model.py](../worker/model.py):`resolve_face`, `plane_from`.
 
@@ -400,10 +400,6 @@ Optional fields (a journal without them opens as before):
 ```
 
 On reopen, `NapkinContentSha256` and `NapkinRev == rev` establish that the file is ours (FreeCAD's own save changes `Document.xml`, so `content_sha256` mismatches). Only successful ops are adopted. Missing/wrong-format journal or a mismatched rev/hash marks external; the surviving history becomes an undo floor. Any leftover `<model>.saving.FCStd` from an interrupted save is removed on open. A model with a pre-A42 `<stem>.napkin.json` (or `.floor.FCStd`, `.prev.FCStd`, `.napkin.prev.json`, `.napkin.saving.json`) or a `.shopsketch.json` beside it is refused before anything is read or removed, with the message to run `tools/UPDATE_OLD_FILES.py`, which folds the journal and floor copy into the `.FCStd` as a first save would and removes the side files (A44). Sources: [worker/journal_file.py](../worker/journal_file.py):`JOURNAL_FORMAT`, `read_journal`; [worker/session.py](../worker/session.py):`content_sha256`, `finalize_fcstd`, `Session.save`, `_open_existing`, `_build_gui_document`.
-
-### `shared_facts.json`
-
-Facts both sides need, read once at start by the window (`units.gd`, through `_beside_project`) and the worker (`worker/shared_facts.py`): the unit display formats and roundings, the typed-length vocabulary, polygon side limits and the geometry tolerance (H256). Behaviour stays in code. It sits at the repository root and in the app's Resources beside `worker/`; either side stops with a clear message if it can't read it. Its bytes are part of the worker identity hash, so a window and a worker that read different facts don't share. Sources: [worker/shared_facts.py](../worker/shared_facts.py); [viewport/units.gd](../viewport/units.gd).
 
 ### `status.json`, `views.json`, startup port file
 

@@ -67,6 +67,7 @@ func _build_units_menu() -> void:
 func update_units_menu() -> void:
 	if not units_menu_rid.is_valid(): return
 	NativeMenu.clear(units_menu_rid)
+	if not Units.has_facts(): return
 	var cur := Units.parse_spec(m.measure.units)
 	var fmt: String = cur["format"] if cur.ok else "in-frac"
 	var prec: String = cur["precision"] if cur.ok else "1/16"

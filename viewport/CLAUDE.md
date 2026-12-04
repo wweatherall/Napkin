@@ -75,8 +75,8 @@ evaluator; this side predicts. The top-level CLAUDE.md has the overview; docs/pr
   which stay the built-in defaults. A test that changes them puts the defaults back (`_apply_preferences(DEFAULTS)`).
 - `units.gd`: lengths. `evaluate_length` / `evaluate_pair` give FreeCAD's answer for a typed length at once (a
   port of `worker/length_input.py`; what it declines goes to FreeCAD); `format_length` for showing lengths.
-  Loads required `shared_facts.json` once via `_beside_project`: display formats and roundings, typed-length vocabulary,
-  polygon limits and geometry tolerance. The build copies it into the app's Resources.
+  Keeps the formats, typed-length vocabulary, polygon limits and geometry tolerance from the worker's `hello` reply
+  in memory. Submitted lengths wait in the measurements box during startup and use the opened model's units.
 - `worker_client.gd`: TCP framing, reconnect. `tests.gd`: small test-mode dispatcher (main.gd's `_read_args` turns
   `--<name>test` into `m.suite`; `suite_path` finds its script); `tests/harness.gd`: shared input, timing and assertions;
   `tests/suites/`: one script per UI suite; `tests/quick/`: one script per quick section (T51).
@@ -93,7 +93,7 @@ evaluator; this side predicts. The top-level CLAUDE.md has the overview; docs/pr
   while `ops` still has that key, so any new action, amend or rejection ends redo (linear until U01). Esc cancels
   the tool's gesture (`in_gesture()`) first, then the selection, then the assembly you're in.
 - Worker (W13): a window uses the worker on port 7878 if `hello` reports the same protocol version (`PROTOCOL_VERSION`,
-  docs/protocol.md; `m.worker.worker_of`, worker_process.gd) and the same hash (`worker_identity()`: every worker .py except tests, then the loaded shared facts bytes),
+  docs/protocol.md; `m.worker.worker_of`, worker_process.gd) and the same hash (`worker_identity()`: every worker .py except tests),
   else starts one there (a different version gets a private worker on a free port). Each
   window has its own FreeCAD document; a model is open in one window at a time (`already_open`, the owner gets
   `focus`; a window launched on a taken model closes itself). Closing a window sends `bye`. If the worker dies,
