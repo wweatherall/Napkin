@@ -417,7 +417,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
 | T232 | Result contracts where mutation testing found unchecked behaviour (G18, agreed by Willi... | Open |
 | T233 | A50: a piece pulled off a linked board's face reaches every copy of that board (H286 le... | Open |
-| T234 | Undo past a FreeCAD file adopted with no Napkin journal keeps FreeCAD's geometry (H283:... | On the board (H289) |
+| T234 | Undo past a FreeCAD file adopted with no Napkin journal keeps FreeCAD's geometry (H283:... | Open |
 | T235 | The Properties panel fits its width for a board in an assembly (H286: the position's ex... | On the board (H290) |
 | T236 | A joined pull's draft (⌥) keeps the board's sides and outline until FreeCAD answers (H286) | On the board (H291) |
 | T237 | An array's Number is editable in the Properties panel: an op adds or removes a row's co... | On the board (H292) |

@@ -322,3 +322,6 @@
 ### 2026-12-04 07:22 — H288 (codex, 01a2411f-f038-7930-a50f-876cc92bfed0, first submit)
 - **How was working on this job in our code base?** The design review caught the ambiguity between default and B pulls inside assemblies. The follow-on scope approval gave a clear path to keep saved journals compatible.
 - **Any improvements you can think of?** Run the recorded comparisons against fresh main when the stored references disagree, so a worker can separate a baseline mismatch from the job’s changes.
+### 2026-12-04 07:02 — H289 (codex, 01a24120-e18e-7111-976a-6798b0ac8a0f, first submit)
+- **How was working on this job in our code base?** The brief pointed directly to the two guards, and the floor composite already had useful fixtures for older journals and outside reloads. The focused FreeCAD run reproduced the empty result before the fix.
+- **Any improvements you can think of?** Include the one-model scenario command using --models in the worker test guide alongside the lane flags.

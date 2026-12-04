@@ -687,7 +687,8 @@ class Session:
         else:
             entries = self.applied[:self.undo_floor]
             data = None
-            if self.undo_floor:
+            # Older journals can record a floor without its snapshot.
+            if self.floor_copy is not None or self.undo_floor:
                 fc = self.floor_copy
                 data = self._floor_bytes
                 if not (isinstance(fc, dict) and data is not None and fc.get("ops") == self.undo_floor
@@ -883,7 +884,7 @@ class Session:
         self.doc.Label = self._doc_label()
         with no_backups():
             self.doc.saveCopy(tmp)
-        floor_bytes = self._floor_bytes if self.undo_floor > 0 else None
+        floor_bytes = self._floor_bytes if self.floor_copy is not None else None
         finalize_fcstd(tmp, previous=self.path, floor_bytes=floor_bytes)
         # Read after the rename, through the descriptor for the exact file we wrote. FreeCAD can also save here.
         with open(tmp, "rb") as saved:
