@@ -5,6 +5,7 @@ extends SceneTree
 ## the id sequences, appending without syncing, remove's signals, the camera ray and projection against the
 ## camera's own answers on a tilted view, and that the context, geometry and inference scripts never reach main.gd.
 ## Run: Godot --headless --path viewport --script res://test_tool_context.gd
+const WorkerData := preload("res://tests/worker_data.gd")
 const ToolContext = preload("res://tool_context.gd")
 const Geo = preload("res://tool_geometry.gd")
 const Inference = preload("res://inference.gd")
@@ -179,6 +180,7 @@ func make() -> Dictionary:
 
 
 func _initialize() -> void:
+	check("the test receives facts from the worker", WorkerData.load_facts())
 	var t := make()
 	var ctx = t["ctx"]
 
@@ -898,10 +900,9 @@ func _test_move() -> void:
 
 
 func _test_profile_contracts() -> void:
-	var contracts_path := ProjectSettings.globalize_path("res://").path_join("../tests/op_contracts.json")
-	var contracts = JSON.parse_string(FileAccess.get_file_as_string(contracts_path))
-	check("H191: tests/op_contracts.json loads for tool and draft checks", contracts is Dictionary and not contracts.is_empty())
-	if not (contracts is Dictionary): return
+	var contracts := WorkerData.contracts()
+	check("H191: the worker collects op contracts for tool and draft checks", not contracts.is_empty())
+	if contracts.is_empty(): return
 
 	var t := make()
 	var pres: Presenter = t.pres

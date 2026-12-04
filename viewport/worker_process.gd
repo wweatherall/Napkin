@@ -2,14 +2,12 @@ extends RefCounted
 ## FreeCAD worker process lifecycle (T6, W13): probes or starts the shared or private worker, watches and restarts it, and shuts it down on quit.
 ##
 ## `--freecad=`, `--worker=`, `--worker-log=`, `--shared-port=` override its paths. `worker_identity` hashes the
-## worker scripts and loaded shared facts (must match serve.py:worker_identity); `probe_worker` / `worker_of` share only if
+## worker scripts (must match serve.py:worker_identity); `probe_worker` / `worker_of` share only if
 ## protocol and hash match (otherwise starts a private worker, at most WORKER_MAX_RESTARTS/min). `shutdown_worker` sends
 ## `bye` for shared, `quit` then kill for private. Every start passes `-u`/`-s` with Napkin's own FreeCAD config
 ## (`user://freecad/`, seeded once from the macOS FreeCAD profile and never written back; a test's out folder), so no
 ## freecadcmd Napkin runs can change William's FreeCAD settings (H208).
 ## Entry points: pick_worker, resolve_port, watch_worker, shutdown_worker, worker_identity, worker_of, log_worker, say_worker.
-
-const Units := preload("res://units.gd")
 
 # ---------------- the FreeCAD worker (T6) ----------------
 # Napkin starts its own worker (freecadcmd worker/replay.py) on a free port, watches it, and starts it
@@ -68,7 +66,7 @@ func _worker_files() -> void:
 
 
 func worker_identity() -> String:
-	"""Match serve.py: hash the worker .py files in name order, excluding tests, then the loaded facts bytes."""
+	"""Match serve.py: hash the worker .py files in name order, excluding tests."""
 	var folder := worker_script.get_base_dir()
 	var names: Array = Array(DirAccess.get_files_at(folder)).filter(
 		func(n: String) -> bool: return n.ends_with(".py") and not n.begins_with("test_"))
@@ -78,7 +76,6 @@ func worker_identity() -> String:
 	ctx.start(HashingContext.HASH_MD5)
 	for n in names:
 		ctx.update(FileAccess.get_file_as_bytes(folder.path_join(n)))
-	ctx.update(Units.shared_facts_bytes())
 	return ctx.finish().hex_encode()
 
 
@@ -110,7 +107,7 @@ func hello(p: int):
 	var peer := StreamPeerTCP.new()
 	if peer.connect_to_host("127.0.0.1", p) != OK: return null
 	var t0 := Time.get_ticks_msec()
-	var buf := ""
+	var buf := PackedByteArray()
 	var sent := false
 	while Time.get_ticks_msec() - t0 < 3000:
 		peer.poll()
@@ -121,9 +118,10 @@ func hello(p: int):
 				peer.put_data((JSON.stringify({"cmd": "hello"}) + "\n").to_utf8_buffer()); sent = true
 			var n := peer.get_available_bytes()
 			if n > 0:
-				buf += peer.get_utf8_string(n)
-				if buf.contains("\n"):
-					var r = JSON.parse_string(buf.get_slice("\n", 0))
+				buf.append_array(peer.get_data(n)[1])
+				var end := buf.find(10)
+				if end >= 0:
+					var r = JSON.parse_string(buf.slice(0, end).get_string_from_utf8())
 					peer.disconnect_from_host()
 					return r
 		OS.delay_msec(10)
@@ -192,7 +190,9 @@ func _start_worker() -> void:
 	if args.is_empty():
 		worker_pid = -1
 		return
-	args.append(worker_script)
+	# The bundled macro runs directly, so FreeCAD cannot cache the entry point inside the signed app.
+	var macro := worker_script.get_basename() + ".FCMacro"
+	args.append(macro if FileAccess.file_exists(macro) else worker_script)
 	# a test's worker binds port 0 and writes the port the system gave it to a file: two test runs at once can't
 	# pick the same port before either binds it (T47). The app's workers keep their known ports (W13).
 	var port_file := ""

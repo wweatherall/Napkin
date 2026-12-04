@@ -1,21 +1,47 @@
-"""Load the required facts shared with the viewport, with no FreeCAD dependency.
+"""Facts shared with the viewport in hello, with no FreeCAD dependency.
 
-Entry points: read_shared_facts, shared_fact."""
-from functools import cache
-import json
+Entry points: FACTS, shared_fact."""
 from math import isfinite
-from pathlib import Path
 
-FILENAME = "shared_facts.json"
-FACTS_PATH = Path(__file__).resolve().parents[1] / FILENAME
+# Behaviour stays in code.
+FACTS = {
+    "display_formats": [
+        {
+            "id": "ft-in", "label": "Feet and inches (8' 3 1/4\")",
+            "unit": "in", "default": "1/16", "precisions": ["1/8", "1/16", "1/32", "1/64"],
+        },
+        {
+            "id": "in-frac", "label": "Inches as fractions (99 1/4\")",
+            "unit": "in", "default": "1/16", "precisions": ["1/8", "1/16", "1/32", "1/64"],
+        },
+        {
+            "id": "in-dec", "label": "Inches as decimals (99.25\")",
+            "unit": "in", "default": "0.01", "precisions": ["0.1", "0.01", "0.001"],
+        },
+        {
+            "id": "m", "label": "Metric — m",
+            "unit": "m", "default": "0.001", "precisions": ["0.1", "0.01", "0.001"],
+        },
+        {
+            "id": "cm", "label": "Metric — cm",
+            "unit": "cm", "default": "0.1", "precisions": ["1", "0.1", "0.01"],
+        },
+        {
+            "id": "mm", "label": "Metric — mm",
+            "unit": "mm", "default": "0.1", "precisions": ["1", "0.1", "0.01"],
+        },
+    ],
+    "length_units_mm": {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "ft": 304.8},
+    "length_unit_symbols": {"\"": "in", "'": "ft"},
+    "length_functions": ["sqrt", "abs", "sin", "cos", "tan"],
+    "length_constants": ["pi", "e"],
+    "polygon_sides": {"min": 3, "max": 64},
+    "geometry_tolerance_mm": 0.001,
+}
 
 
-@cache
-def read_shared_facts(path=FACTS_PATH):
-    """Keep the bytes for worker identity alongside the values parsed from them."""
+def _validate(facts):
     try:
-        raw = path.read_bytes()
-        facts = json.loads(raw)
         for name, kind in (
             ("display_formats", list), ("length_units_mm", dict), ("length_unit_symbols", dict),
             ("length_functions", list), ("length_constants", list), ("polygon_sides", dict),
@@ -33,14 +59,16 @@ def read_shared_facts(path=FACTS_PATH):
         for bound in ("min", "max"):
             if type(facts["polygon_sides"][bound]) is not int:
                 raise ValueError(f"invalid polygon_sides.{bound}")
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise RuntimeError(f"Cannot read Napkin shared facts at {path}: {exc}") from exc
-    return raw, facts
+    except (ValueError, KeyError, TypeError) as exc:
+        raise RuntimeError(f"Invalid Napkin shared facts: {exc}") from exc
 
 
-def shared_fact(*keys, facts=None):
+_validate(FACTS)
+
+
+def shared_fact(*keys):
     """Resolve a data path also usable in a statically extracted CONTRACT."""
-    value = read_shared_facts()[1] if facts is None else facts
+    value = FACTS
     for key in keys:
         value = value[key]
     return value

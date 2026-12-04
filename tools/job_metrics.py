@@ -18,6 +18,7 @@ from tempfile import NamedTemporaryFile
 import handoff
 import hopper_settings
 import job
+from protocol_map import _load_op_contracts
 import sort_decision_log
 
 JOBS = "docs/metrics/jobs.jsonl"
@@ -328,7 +329,7 @@ def rigour(root):
     vocabulary = r"\b[A-Z]\d+[a-z]?\b"
     covered = {ident for check in checks for ident in re.findall(vocabulary, check["name"])}
     fields = [spec["kind"]
-              for contract in json_file(root / "tests/op_contracts.json", {}).values()
+              for contract in _load_op_contracts(root).values()
               for spec in contract["fields"].values()]
     known = contract_kinds(read(root / "worker/op_contracts.py"))
     comparisons = {check["name"] for check in checks

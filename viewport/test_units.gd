@@ -3,6 +3,7 @@ extends SceneTree
 ## link-drop / open-race / settings persistence checks (H052).
 ## Run: Godot --headless --path viewport --script res://test_units.gd
 const Units = preload("res://units.gd")
+const WorkerData := preload("res://tests/worker_data.gd")
 const Tool = preload("res://tools/tool.gd")
 const Polygon = preload("res://tools/polygon_tool.gd")
 const MeasureBox = preload("res://measure_box.gd")
@@ -61,13 +62,33 @@ func _rounded_step_mm(spec: String) -> float:
 
 
 func _init() -> void:
-	var path := ProjectSettings.globalize_path("res://").path_join("../shared_facts.json").simplify_path()
-	var bytes := FileAccess.get_file_as_bytes(path)
-	var facts = JSON.parse_string(bytes.get_string_from_utf8())
-	if not facts is Dictionary:
-		check("viewport reads the required shared facts", false, path)
+	var doc := Document.new(); made.append(doc)
+	var client := FakeClient.new()
+	var fm := FakeMain.new()
+	var ft := FakeTool.new()
+	fm.doc = doc
+	fm.client = client
+	fm.tools = {"push": ft}
+	var mb := MeasureBox.new(); made.append(mb)
+	mb.m = fm
+	mb.init_units("", Units.TEST_SPEC)
+	mb.waiting_for_startup_units = true
+	mb.vcb = "2"
+	mb.apply()
+	check("Return before hello keeps the typed length and sends nothing",
+		not Units.has_facts() and mb.vcb == "2" and ft.last_typed == "" and client.sent.is_empty())
+
+	var reply := WorkerData.hello()
+	if not Units.set_facts(reply.get("facts")):
+		check("the viewport receives facts from the worker's hello", false, reply)
 		quit(1)
 		return
+	mb.on_opened({"units": "cm:0.1"})
+	mb.apply_waiting_for_facts()
+	check("the typed length entered before hello reaches the active tool in the opened model's units",
+		mb.vcb == "" and absf(float(ft.last_typed) - 20.0) < 1e-6 and mb.length_pending.is_empty())
+
+	var facts: Dictionary = reply["facts"]
 	var expected_formats: Array = facts.display_formats.map(func(info): return info.id)
 	var formats_match := Units.FORMAT_ORDER == expected_formats
 	for info in facts.display_formats:
@@ -85,7 +106,7 @@ func _init() -> void:
 		lengths_match = lengths_match and converted.ok and is_equal_approx(
 			converted.mm, facts.length_units_mm[facts.length_unit_symbols[symbol]])
 	check("viewport uses the shared facts for formats, length vocabulary, polygon bounds and geometry tolerance",
-		bytes == Units.shared_facts_bytes() and formats_match and lengths_match
+		formats_match and lengths_match
 		and Units._FUNCS == facts.length_functions
 		and Units._WORDS == facts.length_units_mm.keys() + facts.length_functions + facts.length_constants
 		and Polygon.MIN_SIDES == int(facts.polygon_sides.min) and Polygon.MAX_SIDES == int(facts.polygon_sides.max)

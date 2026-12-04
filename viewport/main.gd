@@ -227,13 +227,6 @@ func _read_args(args: PackedStringArray) -> int:
 
 # ---------------- setup ----------------
 func _ready() -> void:
-	var message := Units.shared_facts_error()
-	if message != "":
-		printerr(message)
-		if DisplayServer.get_name() != "headless": OS.alert(message, "Napkin cannot start")
-		set_process(false)
-		get_tree().quit(1)
-		return
 	appearance.status.connect(_say_status)
 	appearance.wood_selected.connect(menus.update_wood_checks)
 	appearance.wood_selected.connect(func(_key: String): set_tool("paint"))
@@ -257,7 +250,6 @@ func _ready() -> void:
 	_make_keys()
 	ui.make_ui()
 	properties_panel.format_length = measure.format_length
-	_init_preferences()
 	menus.make_menus()
 	files._set_title()
 	if not test_mode: files._remember_model(model_path)
@@ -288,7 +280,7 @@ func _ready() -> void:
 	doc.reloaded.connect(prompts.on_reloaded)
 	doc.kept_mine.connect(prompts.on_kept_mine)
 	_make_selection()
-	client.replied.connect(history._on_worker)
+	client.replied.connect(_on_worker)
 	client.link_up.connect(_on_link_up)
 	client.link_down.connect(_on_link_down)
 	client.start(worker.resolve_port(port))
@@ -297,6 +289,8 @@ func _ready() -> void:
 	_warm_up_previews()
 	set_tool("rect")
 	# open the model file; the worker answers with its history, which we adopt (tests start clean)
+	measure.waiting_for_startup_units = true
+	client.send({"cmd": "hello"})
 	_send_open()
 	if test_mode:                     # scripted tests live in tests.gd (T4)
 		var t: Node = load("res://tests.gd").new()
@@ -710,7 +704,24 @@ func undo() -> void: history.undo()
 func redo() -> void: history.redo()
 func _rebuild_rect_drafts() -> void: history._rebuild_rect_drafts()
 func sync() -> void: history.sync()
-func _on_worker(resp: Dictionary) -> void: history._on_worker(resp)
+func _on_worker(resp: Dictionary) -> void:
+	if resp.get("cmd") == "hello":
+		if not resp.get("ok", false) or worker.worker_of(resp, client.port) == "" or not Units.set_facts(resp.get("facts")):
+			worker.say_worker("✗ couldn't load shared facts from the FreeCAD worker")
+			return
+		_init_preferences()
+		if not opened and not measure.units_user_set:
+			measure.units = measure.default_units()
+		tools["polygon"].apply_waiting_for_sides()
+		menus.update_units_menu()
+		_update_vcb()
+		print("NAPKIN hello received (%d ms after launch)" % Time.get_ticks_msec())
+		return
+	if not Units.has_facts(): return
+	history._on_worker(resp)
+	if resp.get("cmd") == "open" and opened and measure.waiting_for_startup_units:
+		measure.apply_waiting_for_facts()
+
 func _on_sync_failed(error: String) -> void: history._on_sync_failed(error)
 static func _ops_key(list: Array) -> String: return Document.ops_key(list)
 
@@ -752,7 +763,7 @@ var _first_open := true
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 # The worker reports its own (worker/serve.py PROTOCOL_VERSION) in hello; a worker speaking another isn't shared.
-const PROTOCOL_VERSION := 27
+const PROTOCOL_VERSION := 28
 
 
 func _send_open() -> void:
@@ -766,6 +777,7 @@ func _on_link_down() -> void:
 
 func _on_link_up(first: bool) -> void:
 	if first: return
+	if not Units.has_facts(): client.send({"cmd": "hello"})
 	doc.on_link_up()
 	measure.on_link_up()
 

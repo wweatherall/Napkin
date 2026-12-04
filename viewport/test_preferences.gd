@@ -2,6 +2,7 @@ extends SceneTree
 ## Headless tests for viewport/preferences.gd (I63, T111 step 1): defaults, validation, ranges,
 ## partial recovery on bad edits, deletion while running, deep copy, changed_on_disk and write_defaults.
 ## Run: Godot --headless --path viewport --script res://test_preferences.gd
+const WorkerData := preload("res://tests/worker_data.gd")
 const Preferences = preload("res://preferences.gd")
 const MeasureBox = preload("res://measure_box.gd")
 const Units = preload("res://units.gd")
@@ -52,6 +53,7 @@ func cleanup_dir(dir_path: String) -> void:
 
 
 func _init() -> void:
+	check("the test receives facts from the worker", WorkerData.load_facts())
 	var env_dir := OS.get_environment("TESTDIR")
 	if not env_dir.is_empty():
 		tmp_dir = env_dir

@@ -1,4 +1,4 @@
-"""H189: verify every handler CONTRACT against op_contracts.json, handler reads/rejections, and session.creations."""
+"""H189: check each collected CONTRACT against handler reads, rejections, and session.creations."""
 import json
 import os
 import sys
@@ -356,7 +356,6 @@ def _check_rotation_kind():
               (moved, actual))
 
 
-check("tests/op_contracts.json is up to date", op_contracts.check_contracts() == [], op_contracts.check_contracts())
 
 contracts = op_contracts.collect_contracts()
 check("op contracts: every handler in Model.HANDLERS has a contract",

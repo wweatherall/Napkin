@@ -9,10 +9,7 @@ from op_contracts import collect_contracts
 from polygon import CONTRACT, MAX_SIDES, MIN_SIDES
 from serve import worker_files, worker_identity
 from session import UNIT_SPECS, parse_units
-from shared_facts import read_shared_facts
-raw = (Path(__file__).resolve().parents[1] / "shared_facts.json").read_bytes()
-facts = json.loads(raw)
-assert read_shared_facts() == (raw, facts)
+from shared_facts import FACTS as facts
 assert TOL == facts["geometry_tolerance_mm"]
 limits = facts["polygon_sides"]
 assert (MIN_SIDES, MAX_SIDES) == (limits["min"], limits["max"])
@@ -25,7 +22,7 @@ specs = {f"{info['id']}:{precision}" for info in facts["display_formats"] for pr
 assert UNIT_SPECS == specs and all(parse_units(spec) == spec for spec in specs)
 worker_dir = Path(__file__).resolve().parent
 scripts = b"".join((worker_dir / name).read_bytes() for name in worker_files())
-assert worker_identity() == hashlib.md5(scripts + raw).hexdigest()
+assert worker_identity() == hashlib.md5(scripts).hexdigest()
 print("PASS worker uses the shared facts for formats, length vocabulary, polygon bounds and geometry tolerance")
 passed = 1
 for text, expected in [('19',19), ('3/4"',19.05), ('1 1/2"',38.1), ('1\'6"',457.2), ('1in + 5mm',30.4), ('(24in - 2*19mm)/3',190.5333333333333), ('+5',5), ('2 * 19mm',38), ('-12',-12), ('-1ft 6in',-457.2), ('1-1/2\"',12.7), ("1'-6\"",152.4), ("1' 6 1/2\"",469.9), ('19-3',16), ('1in-5mm',20.4)]:

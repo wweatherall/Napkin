@@ -12,7 +12,8 @@ const Geo := preload("res://tool_geometry.gd")
 const Units := preload("res://units.gd")
 # Independent policies (T33): pointer intent, native model resolution, and text only.
 const ACCIDENTAL_DRAG_MM := 0.5
-static var GEOMETRY_TOLERANCE_MM: float = Units.shared_facts().get("geometry_tolerance_mm", NAN)
+static var GEOMETRY_TOLERANCE_MM: float:
+	get: return Units.shared_facts().get("geometry_tolerance_mm", NAN)
 const DISTANCE_DISPLAY_FORMAT := "%d"  # existing whole-mm display; never round an op with this
 const DIMENSIONS_DISPLAY_FORMAT := "%d, %d"
 

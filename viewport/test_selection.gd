@@ -4,6 +4,7 @@ extends SceneTree
 ## and leaving, the hidden set following the ops (hide, unhide, undo), View > Hidden geometry, siblings, and the ops
 ## that hide, assemble, make unique and detach add.
 ## Run: Godot --headless --path viewport --script res://test_selection.gd
+const WorkerData := preload("res://tests/worker_data.gd")
 const Selection = preload("res://selection.gd")
 const Document = preload("res://document.gd")
 var passed := 0
@@ -58,6 +59,7 @@ func sorted(a: Array) -> Array:
 
 
 func _init() -> void:
+	check("the test receives facts from the worker", WorkerData.load_facts())
 	# --- what a board stands for ---
 	var r := make(); var s = r[0]; var d = r[1]; var seen = r[2]
 	var u: Dictionary = s.unit_of("b1")
@@ -214,10 +216,9 @@ func _init() -> void:
 	check("if entered component disappears, context falls back to parent assembly", s.context == "assembly:a2")
 
 	# --- H192: selection builders match op contracts ---
-	var contracts_path := ProjectSettings.globalize_path("res://").path_join("../tests/op_contracts.json")
-	var contracts = JSON.parse_string(FileAccess.get_file_as_string(contracts_path))
-	check("H192: tests/op_contracts.json loads for selection tool checks", contracts is Dictionary and not contracts.is_empty())
-	if contracts is Dictionary:
+	var contracts := WorkerData.contracts()
+	check("H192: the worker collects op contracts for selection tool checks", not contracts.is_empty())
+	if not contracts.is_empty():
 		r = make(); s = r[0]; d = r[1]
 		s.set_selection(["b6"])
 		s.hide_selected()

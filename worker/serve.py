@@ -12,13 +12,13 @@ import os
 import signal
 import time
 from common import HERE, OpError
-from shared_facts import read_shared_facts
+from shared_facts import FACTS
 from session import Session, atomic_json, file_rev
 import length_input
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 # Reported in hello; a window whose PROTOCOL_VERSION (viewport/main.gd) differs starts its own worker.
-PROTOCOL_VERSION = 27
+PROTOCOL_VERSION = 28
 
 
 def run_sync(session, req):
@@ -47,12 +47,11 @@ def worker_files(folder=HERE):
 
 def worker_identity():
     """What a window compares before sharing this worker: the scripts it runs (same contents = same worker).
-    MD5 of the worker_files() one after another, then the loaded shared facts bytes."""
+    MD5 of the worker_files() one after another."""
     h = hashlib.md5()
     for name in worker_files():
         with open(os.path.join(HERE, name), "rb") as f:
             h.update(f.read())
-    h.update(read_shared_facts()[0])
     return h.hexdigest()
 
 
@@ -241,7 +240,7 @@ def serve(port):
                 return None
             if cmd == "hello":
                 send(conn, {"ok": True, "cmd": "hello", "seq": seq, "app": "napkin", "protocol": PROTOCOL_VERSION,
-                            "worker": me, "pid": os.getpid()})
+                            "worker": me, "pid": os.getpid(), "facts": FACTS})
                 return None
             if cmd == "quit":
                 if len(clients) > 1:                # other windows still use this worker: only this one leaves

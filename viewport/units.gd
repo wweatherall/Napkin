@@ -8,34 +8,33 @@ extends RefCounted
 ## `tests/length_cases.json`): the two must never disagree. Declines uncertain syntax (unit powers, units after
 ## brackets, `pi mm`) so the worker answers. Older `parse_length` / `parse_pair` remain but are not the input path.
 
-const ModelFiles := preload("res://model_files.gd")
-
-static var _shared := _read_shared_facts()
-static var _default_units: Dictionary = shared_facts().get("length_units_mm", {})
-static var _symbols: Dictionary = shared_facts().get("length_unit_symbols", {})
-static var _UNITS := _with_unit_symbols()
-static var _FUNCS: Array = shared_facts().get("length_functions", [])
-static var _WORDS: Array = _default_units.keys() + _FUNCS + shared_facts().get("length_constants", [])
-static var _unit_pattern := _length_unit_pattern()
-static var FORMATS := _display_formats()
-static var FORMAT_ORDER := FORMATS.keys()
+static var _facts: Dictionary = {}
+static var _default_units: Dictionary = {}
+static var _symbols: Dictionary = {}
+static var _UNITS: Dictionary = {}
+static var _FUNCS: Array = []
+static var _WORDS: Array = []
+static var _unit_pattern := ""
+static var FORMATS: Dictionary = {}
+static var FORMAT_ORDER: Array = []
 
 
-static func _read_shared_facts() -> Dictionary:
-	var path := ModelFiles._beside_project("shared_facts.json")
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return {"error": "Cannot read Napkin shared facts (shared_facts.json): %s (%s)" % [path, error_string(FileAccess.get_open_error())]}
-	var size := file.get_length()
-	var raw := file.get_buffer(size)
-	if raw.size() != size:
-		return {"error": "Cannot read all of Napkin shared facts at %s" % path}
-	var json := JSON.new()
-	if json.parse(raw.get_string_from_utf8()) != OK:
-		return {"error": "Cannot read Napkin shared facts at %s (line %d): %s" % [path, json.get_error_line(), json.get_error_message()]}
-	if not _valid_facts(json.data):
-		return {"error": "Cannot read Napkin shared facts at %s: invalid or missing values" % path}
-	return {"bytes": raw, "facts": json.data}
+static func set_facts(facts: Variant) -> bool:
+	if not _valid_facts(facts): return false
+	_facts = facts
+	_default_units = facts["length_units_mm"]
+	_symbols = facts["length_unit_symbols"]
+	_UNITS = _with_unit_symbols()
+	_FUNCS = facts["length_functions"]
+	_WORDS = _default_units.keys() + _FUNCS + facts["length_constants"]
+	_unit_pattern = _length_unit_pattern()
+	FORMATS = _display_formats()
+	FORMAT_ORDER = FORMATS.keys()
+	return true
+
+
+static func has_facts() -> bool:
+	return not _facts.is_empty()
 
 
 static func _valid_facts(facts: Variant) -> bool:
@@ -59,15 +58,7 @@ static func _valid_facts(facts: Variant) -> bool:
 
 
 static func shared_facts() -> Dictionary:
-	return _shared.get("facts", {})
-
-
-static func shared_facts_bytes() -> PackedByteArray:
-	return _shared.get("bytes", PackedByteArray())
-
-
-static func shared_facts_error() -> String:
-	return _shared.get("error", "")
+	return _facts
 
 
 static func _with_unit_symbols() -> Dictionary:
@@ -342,14 +333,15 @@ static func parse_spec(spec: String) -> Dictionary:
 static func default_unit_of(spec: String) -> String:
 	"""The unit a bare typed number takes for this display spec (I59)."""
 	var parsed := parse_spec(spec)
-	return parsed["unit"] if parsed.ok else FORMATS[parse_spec(DEFAULT_SPEC)["format"]]["unit"]
+	if parsed.ok: return parsed["unit"]
+	return parse_spec(DEFAULT_SPEC).get("unit", "")
 
 
 static func detect_typed_spec(text: String) -> String:
 	"""Infer a canonical display unit spec from the first explicit unit in a typed length or pair (T124, I67).
 	Returns '' for bare numbers, array counts (3x, /3), or strings without a recognized unit suffix."""
 	var raw := text.strip_edges().to_lower()
-	if raw.is_empty(): return ""
+	if not has_facts() or raw.is_empty(): return ""
 	if _rx("^(?:[0-9]+x|[x*][0-9]+|/[0-9]+)$").search(raw) != null: return ""
 	var unit_re := _rx("(?<![a-z_0-9.])((?:\\d+\\s+)?\\d+\\s*/\\s*\\d+|(?:\\d+\\.\\d*|\\.\\d+)|\\d+|\\))\\s*(%s)(?![a-z_])" % _unit_pattern)
 	for part in raw.split(",", true):
@@ -395,6 +387,7 @@ static func with_precision(spec: String, new_prec: String) -> String:
 	"""Switch rounding within the current format."""
 	var cur := parse_spec(spec)
 	if not cur.ok: cur = parse_spec(DEFAULT_SPEC)
+	if not cur.ok: return DEFAULT_SPEC
 	var fmt: String = cur["format"]
 	if new_prec not in FORMATS[fmt]["precisions"]: return cur["spec"]
 	return fmt + ":" + new_prec

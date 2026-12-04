@@ -24,7 +24,8 @@ var m                               # main.gd: tools, tool, ui_sync, client, doc
 var vcb := ""                       # the text typed so far
 var typing := false                 # the measurements box has Delete/Backspace: since a click on it or a typed key, until a click in the view (I48)
 var length_id := 0
-var length_pending := {}            # a length FreeCAD is working out: {request_id, tool, model, seq, state}
+var length_pending := {}            # a length waiting for startup facts or a FreeCAD reply
+var waiting_for_startup_units := false
 
 # Display units (I57, I59, I62): shown immediately, saved in the model's .FCStd Meta via set_units.
 var units := Units.DEFAULT_SPEC     # canonical '<format>:<rounding>'
@@ -273,13 +274,21 @@ func apply() -> void:
 	var tool: String = m.tool
 	var active = m.tools[tool]
 	var txt := vcb.strip_edges()
-	vcb = ""
 	if txt != "":
 		var raw: bool = active.has_method("typed_raw") and active.typed_raw()
 		# Polygon's side count: 8s at any time, or a plain whole number before a gesture, where the box says Sides (I73)
 		var side_count: bool = tool == "polygon" and ((txt.to_lower().ends_with("s") and txt.left(-1).strip_edges().is_valid_int())
 			or (not active.busy() and txt.is_valid_int()))
-		if raw or side_count or (tool == "move" and not active.parse_array_count(txt).is_empty()):
+		var count: bool = tool == "move" and not active.parse_array_count(txt).is_empty()
+		var uses_facts: bool = not raw and not count and (side_count or tool in ["rect", "circle", "line", "arc", "push", "move"]
+			or (tool == "polygon" and active.busy()))
+		# A startup entry stays in the box until the worker provides the facts and the model's units.
+		if uses_facts and (waiting_for_startup_units or not Units.has_facts()):
+			length_pending = {"waiting_for_facts": true, "tool": tool, "model": m.model_path,
+				"state": active.state.duplicate(true), "text": vcb}
+			return
+		vcb = ""
+		if raw or side_count or count:
 			length_pending = {}
 			active.typed(txt)
 		elif tool == "polygon" and not active.busy():
@@ -310,11 +319,23 @@ func apply() -> void:
 					"state": active.state.duplicate(true), "suffix": suffix, "raw_txt": txt}
 				m.client.send({"cmd": "length", "request_id": length_id, "texts": Array(texts), "default_unit": du})
 				m.ui_sync.text = "Evaluating length…"
+	else:
+		vcb = ""
 	update()
 
 
+func apply_waiting_for_facts() -> void:
+	waiting_for_startup_units = false
+	if not length_pending.get("waiting_for_facts", false): return
+	var pending := length_pending
+	length_pending = {}
+	if m.tool == pending.tool and m.model_path == pending.model and vcb == pending.text \
+			and m.tools[m.tool].state == pending.state:
+		apply()
+
+
 func on_length(resp: Dictionary) -> void:
-	if length_pending.is_empty() or resp.get("request_id") != length_pending.request_id: return
+	if not length_pending.has("request_id") or resp.get("request_id") != length_pending.request_id: return
 	var pending := length_pending
 	length_pending = {}
 	var tool: String = m.tool
