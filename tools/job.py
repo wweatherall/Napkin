@@ -1339,9 +1339,13 @@ def _read_feedback_text(root):
 
 
 def unread_feedback(root, read_keys):
-    """[(key, lines)] of the feedback entries not yet marked read."""
-    seen = set(read_keys)
-    return [(k, lines) for k, lines in parse_feedback_entries(_read_feedback_text(root)) if k not in seen]
+    """[(key, lines)] of the feedback entries not yet marked read, deduplicated by key."""
+    seen, out = set(read_keys), []
+    for k, lines in parse_feedback_entries(_read_feedback_text(root)):
+        if k not in seen:
+            seen.add(k)
+            out.append((k, lines))
+    return out
 
 
 def read_mismatches():
