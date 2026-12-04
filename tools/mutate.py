@@ -29,6 +29,7 @@ from pathlib import Path
 import random
 import re
 import shlex
+import shutil
 import signal
 import statistics
 import subprocess
@@ -1246,6 +1247,19 @@ def run_or_export(args, directory, budget):
     modules = load_modules(ROOT, args.gd_paths, find_gd_mutants if gd else find_mutants)
     modules_filter = resolve_modules(modules, args.modules) if args.modules else None
     journal = directory / "results.jsonl"
+    if not journal.exists():
+        # A job's worktree has no results of its own: start from a copy of main's (the night run's), so
+        # --targets-from and --score work without a hand-made link, and this run's results stay in the worktree
+        # (H276, H277; William, 2026-12-04).
+        try:
+            main = Path(subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT,
+                                       capture_output=True, text=True).stdout.strip()).parent
+            source = main / directory.relative_to(ROOT) / "results.jsonl"
+            if main != ROOT and source.is_file():
+                shutil.copyfile(source, journal)
+                print(f"mutate: copied main's results ({source}) into this worktree", flush=True)
+        except (OSError, ValueError):
+            pass
     if args.targets_from:
         test_files = [item.strip() for item in args.targets_from.split(",") if item.strip()]
         if not test_files:

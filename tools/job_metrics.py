@@ -121,6 +121,61 @@ def score_touches(brief, paths):
             "touches_recall": recall}
 
 
+def _function_spans(path, text):
+    """{name: (first line, last line)} of each function in a .py or .gd file's text (methods by their own name)."""
+    spans = {}
+    if path.endswith(".py"):
+        import ast
+        try:
+            tree = ast.parse(text)
+        except SyntaxError:
+            return spans
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                spans.setdefault(node.name, (node.lineno, node.end_lineno or node.lineno))
+    elif path.endswith(".gd"):
+        lines = text.split("\n")
+        starts = [(i + 1, m[1]) for i, l in enumerate(lines) if (m := re.match(r"(?:static\s+)?func\s+(\w+)", l))]
+        for k, (line, name) in enumerate(starts):
+            spans.setdefault(name, (line, (starts[k + 1][0] - 1) if k + 1 < len(starts) else len(lines)))
+    return spans
+
+
+def _changed_lines(root, merge, path):
+    """Line numbers on the merge's side that the job's branch added or changed in one file."""
+    out = set()
+    for m in re.finditer(r"(?m)^@@ -\S+ \+(\d+)(?:,(\d+))? @@",
+                         git(root, "diff", "-U0", "--no-renames", f"{merge}^1...{merge}^2", "--", path)):
+        first, count = int(m[1]), int(m[2]) if m[2] is not None else 1
+        out.update(range(first, first + max(count, 1)))
+    return out
+
+
+def score_touch_functions(root, merge, brief, paths):
+    """How well a brief's named functions (`main.gd (redo)`) predicted what the job changed in those files, for
+    judging BUILD_THE_TOUCHES (William, 2026-12-04). Only files the brief names functions in are scored: per file,
+    the functions it named and the functions the job changed; recall = named and changed / changed."""
+    named = {p: sorted(f) for p, f in handoff.touches_named(brief).items() if f and p in paths}
+    detail, hit, changed_total = {}, 0, 0
+    for path, funcs in named.items():
+        try:
+            spans = _function_spans(path, at(root, f"{merge}^2", path))
+            lines = _changed_lines(root, merge, path)
+        except Exception:
+            continue
+        # a class and its method both contain a changed line: count the innermost (shortest span) only
+        changed = set()
+        for line in lines:
+            inside = [(b - a, n) for n, (a, b) in spans.items() if a <= line <= b]
+            if inside:
+                changed.add(min(inside)[1])
+        changed_total += len(changed)
+        hit += len(changed & set(funcs))
+        detail[path] = {"named": funcs, "changed": sorted(changed)}
+    return {"touches_functions": detail or None,
+            "touches_function_recall": hit / changed_total if changed_total else None}
+
+
 def fail_cases(brief, names):
     """Credit cases with a Check reference to a name in the test inventory."""
     match = re.search(r"(?m)^What can fail(?: \([^\n]*\))?:[ \t]*([^\n]*(?:\n(?!\s*$)[^\n]+)*)", brief)
@@ -222,6 +277,10 @@ def merge_row(root, jid, merge, regates, attempts, queue, names, *, historical=F
         row["returns"] = max(row["returns"] or 0, resubmits)
     row.update(score_touches(original, paths) if re.search(r"(?m)^Touches:", original) else
                dict.fromkeys(("touches_predicted", "touches_missed", "touches_unused", "touches_recall")))
+    try:
+        row.update(score_touch_functions(root, merge, original, paths))
+    except Exception:
+        row.update(touches_functions=None, touches_function_recall=None)
     if historical:
         row["backfilled"] = True
     return row
