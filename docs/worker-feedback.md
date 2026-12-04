@@ -315,3 +315,7 @@
 ### 2026-12-04 04:09 — H282 (codex, 01a24074-c291-7842-8f55-93b15442b3af, first submit)
 - **How was working on this job in our code base?** The worker and viewport now name bad message fields at the socket. The quick suite passed with fewer parallel feature workers after the background save checker timed out once. The recorded suites match the H286 parent.
 - **Any improvements you can think of?** When a job is stacked on a pending branch, bring main into the worker branch before implementing so merged dependencies such as H280 are visible from the start. Compare any changed recordings with the stacked baseline before attributing them to the current job.
+
+### 2026-12-04 08:24 — H294 (codex, 01a24152-9496-73f3-a4f3-c26181e46145, first submit)
+- **How was working on this job in our code base?** The reading path and the existing timeout values made the intent clear. The archived midpoint result gave me a concrete place to check input delivery.
+- **Any improvements you can think of?** Give each loaded trial its own job.py run limit. Pair the viewport-only quick lanes with the full feature suite to avoid launching two copies of that suite per trial.
