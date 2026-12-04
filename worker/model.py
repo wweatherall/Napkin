@@ -64,10 +64,11 @@ CONTRACTS = [
             "distance": {"required": True, "kind": "number"},
             "body": {"required": True, "kind": "string"},
             "assembly": {"required": False, "kind": "string"},
+            "group": {"required": False, "kind": "string"},
             "fit": {"required": False, "kind": "FitSpec"},
         },
         "refers_to": ["target.rect", "target.face.body", "target.region.lines[]", "assembly", "fit.target_body"],
-        "creates": ["id", "body"],
+        "creates": ["id", "body", "group"],
         "tool": "viewport/tools/push_tool.gd",
     },
     {

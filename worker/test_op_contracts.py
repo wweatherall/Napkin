@@ -162,6 +162,7 @@ def _prepare_op(m, op_id, contract, include_optional, shared):
         op["body"] = _next_tag("nb_b")
         op["assembly"] = aid
         op["fit"] = {"target_body": tb, "face": {"normal": [0.0, 0.0, -1.0], "point": [0.0, 0.0, 200.0]}, "fit_mode": 0}
+        op.pop("group", None)             # A49's group goes with neither: its own full op below (H286)
     elif op_type == "resize_stock":
         bid = _make_board(m, "rs")
         op["target"] = {"face": {"body": bid, "normal": [0.0, 0.0, 1.0], "point": [50.0, 25.0, 18.0]}}
@@ -414,6 +415,20 @@ try:
         full_read = set(full_op.read_keys()) - {"id", "type"}
         check(f"{op_type}: full op reads exact contract fields", full_read == handler_fields,
               f"read={sorted(full_read)} expected={sorted(handler_fields)}")
+        if op_type == "new_board":        # a shape pulled off a board's face into a new component (A49, H286)
+            under = _make_board(m, "nb_under")
+            rid = _next_tag("nb_on")
+            m.apply({"id": rid, "type": "rect", "size": [20.0, 10.0],
+                     "plane": {"on": {"body": under, "normal": [0, 0, 1], "point": [10.0, 10.0, 18.0]}}})
+            grouped = AuditedDict({"id": _next_tag("nb_group"), "type": "new_board", "target": {"rect": rid},
+                                   "distance": 5.0, "body": _next_tag("nb_piece"), "group": _next_tag("nb_g")})
+            try:
+                m.apply(grouped)
+                grouped_err = ""
+            except Exception as e:
+                grouped_err = repr(e)
+            check("new_board: full op with group succeeds and reads it",
+                  not grouped_err and "group" in grouped.read_keys(), grouped_err)
 
         # 3. Missing each required field is rejected
         for req_name in sorted(required):
