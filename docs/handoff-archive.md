@@ -17730,3 +17730,281 @@ Response:
 Result: `tests/legacy_a47/journal_only.FCStd` and a copy of `04_Napkin_Drawings/Array example.FCStd` took `rebuilt from journal`; `tests/legacy_a47/with_floor.FCStd` and `tests/legacy_a47/with_expr.FCStd` took `converted in place`; every board's world bounding box matched before and after across all fixtures (`UPDATE OLD FILES TESTS: 37 passed, 0 failed`), and `old_file.py` on the updated copy of `Array example.FCStd` gave `REOPEN SAME: True  REPLAY SAME: True  FRESH BUILD SAME: True`; the expression list showed `ExprBox.Placement.Base.z = Board.Placement.Base.z + 300 mm (reads placement; left as is)`; `tools/TEST_YOUR_CODE_FAST.sh` passed (parse 9 s, all 30 feature suites 79 s, `QUICK 541 passed, 0 failed` in 35.4 s).
 
 Resolution: merged into main by the integrator, 2026-12-04.
+
+### H280 — Log where the viewport's prediction and FreeCAD's answer disagree, for review with worker feedback
+
+Author: Claude (integrator) | Date: 2026-12-03 | Status: resolved | For: large
+
+Completes: T227
+
+References: William, 2026-12-03: "Yes let's log mismatches and add them to the log to review with worker feedback."
+G18 (the app checks its predictions against FreeCAD as it works), G01 (the draft appears at once; FreeCAD catches
+up and the wave confirms it), P21 (prediction tests; this makes use check them too).
+
+Today (2026-12-03): every action is drawn at once as a draft; FreeCAD's mesh replaces it when the sync reply lands
+(viewport/document.gd, the confirmation wave W01-W09). Typed lengths are predicted by the viewport and computed by the
+worker (`length`). Nothing compares the two answers outside tests (tests/length_cases.json, the scenario models).
+Worker feedback lives in docs/worker-feedback.md; at 10 unread entries the hopper queues a digest job
+(tools/job.py `unread_feedback`, `mark_digested_feedback`).
+
+Reading path: viewport/document.gd (where a sync reply's meshes replace drafts); viewport/main.gd `on_sync_reply`;
+the length request/reply path; tools/job.py lines ~1074-1400 (feedback parsing and the digest trigger).
+
+Touches: viewport/document.gd (the draft-to-confirmed handover only), viewport/main.gd (`on_sync_reply` only), a new
+viewport/mismatch_log.gd, tools/job.py (the feedback digest only), docs/integrator.md (one line).
+
+Request:
+1. When FreeCAD's answer replaces a draft, compare them: each board's bounding box (and volume if the draft has one)
+   within a tolerance (a named tunable, start at 0.01 mm), and each typed length's predicted value against the
+   worker's. A difference is a mismatch; agreement costs nothing visible (one comparison of numbers already on hand,
+   no extra message, no wait).
+2. Append each mismatch as one JSON line to `user://mismatches.jsonl`: time, model, the action (op id and kind),
+   predicted, FreeCAD's answer, and the app's commit. Never interrupt the person; never block input.
+3. The feedback digest reads the mismatch log beside docs/worker-feedback.md: new lines count toward the digest
+   trigger and appear in the digest job's input, grouped by action kind, so each kind becomes a bug or a fixed
+   prediction. Say where the digest finds the file (the app's user data folder on this Mac).
+4. A way to see it by hand: `python3 tools/job.py mismatches` prints the unread lines.
+
+Checks: one viewport check that a forced difference (a test hook, P02) writes one line, and that agreement writes
+none. `tools/TEST_YOUR_CODE_FAST.sh` passes.
+
+Result line: what is compared, the tolerance, where the log lives, how the digest picks it up.
+
+Brief effort: files_read=5 questions=0 revisions=0 full=false
+Kind: feature
+
+Response — Codex, 2026-12-04
+
+Branch `codex/h280-log-prediction-mismatches`, implementation `d12ac4b`. At the accepted sync handover,
+compare each board's latest applicable draft bounds to FreeCAD's world bounds using `MISMATCH_TOLERANCE_MM`
+(0.01 mm). The volume comparison accepts a draft's optional `volume_mm3` and allows 0.05 mm³ for the
+reply's rounding. Current drafts supply bounds. Typed length checks use the same 0.01 mm tolerance.
+A staged length can have a tool kind before it has an op ID. Each difference appends a JSON line with
+the time, model, action, values and app commit. The signed app reads its build commit from Info.plist.
+A source run reads the checkout's current HEAD when it appends.
+
+The hopper counts mismatches with worker feedback toward 10 unread entries. It prints the listed rows
+grouped by action kind when the digest is claimed and marks only that snapshot read when it merges.
+The log is `~/Library/Application Support/Godot/app_userdata/Napkin/mismatches.jsonl`.
+`python3 tools/job.py mismatches` prints unread JSON lines.
+
+Verified the full gate on a clean `d12ac4b` (541 quick viewport checks, 1,389 deep FreeCAD scenario checks,
+all recorded suite comparisons). The handover checks passed for a forced mismatch and agreement, and the
+digest smoke check covered the mixed threshold, grouped claim input and later arrivals. The signed
+package wrote its own build commit to the test log. A save-and-close timing check that failed with
+overlapping runs passed in the final gate. No new decision IDs or open technical questions.
+
+Changed from the brief: the actual sync handover is in `viewport/history.gd` and `viewport/presenter.gd`;
+used those call sites and wired the logger from `viewport/main.gd` instead of changing document state.
+Changed from the brief: locally accepted lengths have no worker answer on hand; `viewport/measure_box.gd`
+defers one existing `length` request after applying the local value, with its reply handled as diagnostics.
+Changed from the brief: added the requested viewport checks to `viewport/test_reconcile.gd`.
+Changed from the brief: recorded the requested tolerance with the decision tool and included the generated
+dependency map and Godot script UID.
+
+The scope poll received no answer. The handover and testing changes follow the brief's required call
+sites under P44/P73. The length check uses the existing protocol to obtain the FreeCAD answer the brief asks for.
+
+For the integrator: H282 should preserve negative numeric correlation IDs for asynchronous diagnostic
+`length` requests under the existing request contract.
+
+Result: d12ac4b; full gate passed, 541 quick viewport checks and 1,389 deep FreeCAD scenario checks; compare draft board bounds and typed lengths at 0.01 mm, plus supplied draft volume, log to user://mismatches.jsonl, and count unread lines in the grouped feedback digest.
+
+Resolution: merged into main by the integrator, 2026-12-04.
+
+### H285 — The panel's values: array, shape, pull and position, with calculated values greyed
+
+Author: Claude (integrator) | Date: 2026-12-03 | Status: resolved | For: large
+
+Completes: T181
+
+References: I87, A47 (whatever holds an object holds its position; the main object inside sits at 0,0,0), T180
+(an array's offset, span and number, each calculated from the others), G13, G14. William, 2026-11-29: "the main
+properties of the base shapes as editable text boxes, even when the whole array is selected ... the primary 2D shape,
+its length properties, such as radius, side length, its location, its rotation ... the pull ... the secondary shapes,
+same thing, listed if there's space or behind a label if not." The two designs: docs/proposals/T181-mockup.svg
+(levels and values) and the artifact "Array placement options" (https://claude.ai/artifact/T5vhFtGKpFtG6LukboyFMY:
+the copy panel greys a position the row supplies, with "Take out of the row" and "Select the row"; the row panel
+holds gap and count, with "Select Board 1"). Those panels were drawn under A46: read their numbers through A47 (the
+row holds its own position; Board 1 sits at zero inside it).
+
+Today (2026-12-03, after H273 and H274 merge): every container holds its object's position under A47, so a
+board's, a row's and an assembly's Position mean "where it is". viewport/property_panel.gd builds the summary
+(`_build_summary`) and fields (`_add_field`) from worker/object_properties.py `inspect`; native FreeCAD properties
+sit behind "All FreeCAD properties". H284 gives the header, trail and history.
+
+Reading path: viewport/property_panel.gd (all); worker/object_properties.py `inspect`, `_summary`,
+`_inspect_group`, `apply`; the A47 placement layout after H273/H274 (worker/push.py, worker/move.py); both designs.
+
+Touches: viewport/property_panel.gd, worker/object_properties.py, docs/protocol.md (the inspect reply's fields),
+worker/scenario/ (a new numbered file), viewport/tests/quick/properties.gd.
+
+Request:
+1. Whole array selected: Array (Number = the boards in it, I87; Offset; Span), then the member's main values: its 2D
+   shape (radius, side, length and width as it has them; position; rotation), Pull (length), and each secondary shape
+   and cut folded behind its own label when space is short. Editing a member value changes all of them (say so under
+   the header: "Changes here change all 4").
+2. Calculated values are greyed with a dashed outline and say what they come from ("= 3 × 150"; a copy's position
+   "from the row"); typing in one still works and works out the others (T180: offset and span from each other),
+   except a copy's position, where typing takes it out of the row (the design's "Take out of the row").
+3. Inside a level (H284's trail): that level's values in full (a prism: hexagon, pull, rectangle on the top face with
+   its place on the face, cut depth).
+4. Buttons from the design: on a copy, "Take out of the row" and "Select the row"; on a row, "Select Board 1"
+   (the first member).
+5. Every value written back goes through the existing `property_edit` path, so it is one undoable op.
+
+Checks: a scenario step on the hexagon example: each value read matches FreeCAD's, each edit lands on all copies
+and undoes; offset and span work each other out. Extend viewport/tests/quick/properties.gd with the array and inside
+views. `tools/TEST_YOUR_CODE_FAST.sh` passes.
+
+Result line: what the panel shows at each level; which values are calculated; screenshots of the array and prism
+views beside the two designs.
+
+Brief effort: files_read=5 questions=0 revisions=0 full=false
+Kind: feature
+
+**Response** (Claude, opus-coder, 2026-12-04; branch `claude/h285-panel-values`, commits 9a49151, 13027cd)
+Fix found by the screenshots: a copy's panel ran off a small window (its buttons and the native toggle cut off); the values now scroll in their own area (13027cd).
+
+What the panel shows (worker `object_properties.PanelValues`, sent as `summary.values`, protocol 32; drawn by
+`property_panel.gd _build_values` in its own scroll area under the existing summary):
+- Whole array: **Array** (made with ×3 or /3): Number (boards in it, read-only), Offset and Span per axis it runs
+  along; **Position** (the row's holder, A47) with "Select Board 1"; then the member's **Hexagon** (Radius, Sides,
+  Rotation), **Pull** (Length), and each shape drawn on it folded as "▸ Rectangle and cut 10 mm × 10 mm" (Length,
+  Width, X/Y on face, Rotation, Depth). "Changes here change all 4" under the header.
+- Inside, on Board 1 (the prism): the same shape, pull and drawn-shape sections, open, and Position (held by the row).
+- Inside, on a copy: the same, with Position greyed "from the row" and "Take out of the row", "Select the row".
+- A plain rectangular board keeps today's sizes-and-fits grid; only the shapes drawn on it are added.
+
+Calculated (greyed, dashed outline, says what it comes from): a times array's Span ("= 3 × 100 mm"), a divided
+array's Offset ("= 300 mm / 3"), a copy's position ("from the row"), a through cut's Depth ("through the board"),
+and any native value an expression drives ("from the row", "from the assembly", or the expression). Typing into a
+calculated Span writes `(typed) / 3` to the Offset (and the reverse for a divided array); typing a copy's position
+sends one `move` with `detach: true`. Every other value is one `property_edit`.
+
+Verified: `worker/scenario/99_panel_values.py` (34 checks, deep 36): each value equals FreeCAD's (radius, sides,
+pull = board height, offset and span = the boards' spacing, row position = holder); radius, pull, hole place and
+rectangle turn each land on all four copies and undo; span ↔ offset for times and divide arrays; the row's
+position moves all four; a typed copy position leaves the row and undoes back into it. Quick test section
+`_panel_values` (11 checks) drives the panel itself: the array view, a radius edit (one op, all four, undo), a
+calculated span edit, Select Board 1, the prism view, a copy's greyed position, typing it out of the row, its
+buttons, Select the row. Screenshots: probes/H285-panel-shots/ (array beside mock-up panel 1 and the artifact's
+row panel; prism beside mock-up panel 2; copy beside the artifact's copy panel).
+
+Changed from the brief: Touches listed property_panel.gd, object_properties.py, protocol.md, scenario, quick test; I also changed viewport/main.gd (`_edit_property` accepts edits on a whole array and the copy's move/detach, `_select_from_panel`, `evaluate_length` for the panel), viewport/ui.gd (one signal connection) and worker/serve.py (protocol 31 → 32 for the new reply fields); mechanical consequences (P73).
+Changed from the brief: the array's Number is shown, not editable; changing it means adding or removing linked boards, which no `property_edit` can do in one op (step 5); Move's ×N still does it.
+Changed from the brief: "rotation" is the 2D shape's turn about its own normal (a new `Placement.Spin` field, turned about the shape's middle), shared by every copy; a board's own pose rotation stays read-only in native properties, since it lives on each copy separately and would need one op per copy.
+Changed from the brief: the radius is a sketch constraint, not a property, so `property_edit` gained a `Constraints.Radius` path (written with `setDatum`); both new fields also appear in the native list.
+Follow-up: an editable Number (T180's third value) needs an op that adds or removes a row's copies.
+Follow-up: the main shape's position on its board is not listed (A47 keeps it at 0,0; the board holds it); the design's "X, Y on base 0, 0" can be added read-only if wanted.
+Follow-up: a 2D drawing's own level (the design's third panel) still shows today's drawing summary; values for loose drawings need `property_edit` to accept a drawing as its body.
+For the integrator: protocol 32; H286 also touches properties.gd, scenario/ and protocol.md.
+Result: 13027cd; quick 562/0 viewport and every feature suite (scenario 1374/0, 99_panel_values 34/0, deep 36/0); the Properties panel shows an array's Number, Offset and Span (each worked out from the other), the row's position and the member's hexagon, pull and drawn shapes (one property_edit each, all copies), a copy's position greyed from the row (typing moves it out), Take out of the row, Select the row, Select Board 1, protocol 32
+
+Resolution: merged into main by the integrator, 2026-12-04.
+
+### H281 — Self-checking saves: reopen and compare the saved file when the person has paused and the CPU is free
+
+Author: Claude (integrator) | Date: 2026-12-03 | Status: resolved | For: large
+
+Completes: T228
+
+References: William, 2026-12-03: "make it so the save check waits for free cpu time ... so that we're not slamming
+it on large models ... a person would work in bursts so that there will be idle time to run this check." G09 (never
+lose work), G18, G01 (input never waits on FreeCAD). Measured 2026-12-03 on `Array example from freecad.FCStd` (14
+objects): open without a window 296 ms, compare every solid's volume 8 ms, save 6 ms.
+
+Today (2026-12-03): worker/serve.py saves a model once it has been quiet `IDLE_SAVE_S` (0.25 s; `save_pending`, the
+select loop around line 367); worker/session.py `_write` writes the pair atomically (A32). Nothing checks the file
+after it is written.
+
+Reading path: worker/serve.py the select loop, `save_pending`, `clock["active"]`; worker/session.py `_write`;
+viewport's save indicator (search `recovered_note` in viewport/document.gd).
+
+Touches: worker/serve.py (the select loop and `save_pending` only), worker/session.py (`_write`: the summary only),
+a new worker/save_check.py, viewport/document.gd (the save indicator only), docs/protocol.md (a `save_check` event),
+worker/CLAUDE.md.
+
+Request:
+1. At save, the worker writes down a summary of the model it just saved: each object's name, volume and bounding box
+   (8 ms on the measured model). Keep it in memory with the saved file's path and sha256.
+2. The check runs in its own process, never in the worker (an open blocks the worker's loop for its whole length):
+   worker/save_check.py, run by freecadcmd at background priority (`taskpolicy -b`: efficiency cores on Apple
+   Silicon, so it can't slow the person's work; slowness here is fine). It opens the saved file without a window
+   and compares it with the summary.
+3. When it runs: only after the person has been idle `SAVE_CHECK_IDLE_S` (a tunable, start at 20 s) and the machine
+   is free (1-minute load average below half the cores, a tunable). If the person acts or saves again before it
+   finishes, stop it and wait for the next pause (the newest save is the one to check). One check at a time; a save
+   already checked isn't checked again.
+4. A difference is shown in the save indicator (G09: losing work is the one thing that must be seen) and logged to
+   the mismatch log H280 adds (`user://mismatches.jsonl`, kind `save`); a pass shows nothing.
+
+Checks: one worker check that a file changed on disk after its save (a test hook, P02) is reported, and one that a
+new action stops a running check. `tools/TEST_YOUR_CODE_FAST.sh` passes. Say the check's time on the measured model
+and on the largest model you can find.
+
+What can fail (P42):
+- The check runs while the person works and slows them: request 3's idle and load conditions, and background
+  priority. Check: the action-stops-the-check test.
+- The check reads a file mid-write: it checks only the path and sha256 the summary names, after `_write` has renamed
+  it in.
+- A false alarm from FreeCAD's own rounding: compare volumes and boxes within a tolerance; name it as a tunable.
+
+Result line: when the check runs, its cost on the measured and largest model, what it reports.
+
+Brief effort: files_read=4 questions=1 revisions=0 full=false
+Kind: feature
+
+Response (Claude, opus-coder, 2026-12-04):
+
+When it runs (worker/serve.py): each landed save puts the model's newest `{rev, sha256}` in `unchecked`. When no
+message has come from any window for `SERVE_SAVE_CHECK_IDLE_S` (20 s), nothing waits to be saved and the 1-minute
+load is below `SERVE_SAVE_CHECK_LOAD` (0.5) × cores, the worker checks the session is still exactly that save (same
+rev and sha256, not dirty, not held for an outside save), writes the summary (`save_check.summarize`: each shaped
+object's volume and bounding box) and the job to a temp folder, and starts `taskpolicy -b freecadcmd` (its own
+config files) on worker/save_check.py. Any message from a window kills it (log: "stopped: the person acted"); a
+newer save of the model replaces it; at the next pause the newest save is checked. One at a time; a checked save
+isn't checked again; a check still running after 10 min is given up.
+
+What it reports: save_check.py hashes the file (not the sha256 saved: "the file on disk isn't the one Napkin
+saved"), opens it without a window, and names missing or extra objects and volumes or boxes past
+`VOLUME_TOLERANCE` (1e-6 relative) / `BOX_TOLERANCE_MM` (0.001 mm), or that it couldn't reopen. The worker sends
+`save_check` (`ok`, `model`, `rev`, `differences`, `ms`; protocol 33) to the owner. A difference sets
+`document.gd save_error`, so the indicator reads "Couldn't save: the saved file didn't reopen the same (<first
+difference>)" in red until the next `saved`, and appends a row (kind `save`) to `user://mismatches.jsonl`; a pass
+shows nothing. The four values are in the Tunables table.
+
+Cost (load average 25-80 on 8 cores from the other agents, so these are slow-side numbers; background priority):
+- Array example from freecad.FCStd (6 shaped objects): summary in the worker 6 ms; the check 3.9 s (open 3.8 s,
+  compare 83 ms), 4.6 s wall with freecadcmd's start. In the test's two-board models: 1.4 s.
+- source200.FCStd (200 boards, 640 shaped objects, the largest Napkin model I have): summary in the worker 188 ms;
+  the check 10.9 s (open 8.8 s, compare 1.9 s), 11.7 s wall.
+
+Verified: worker/test_save_check.py (15 checks): tolerance (rounding is no difference; volume, box, extra, missing
+named); a pass comes after the pause and only once; a file changed on disk after its save (the test rotates the
+shapes inside the zip and keeps its size and times, with the outside-save watch off, so only the check can see it)
+is reported with the sha and the shapes; a new action stops the running check and the newest save is checked at
+the next pause, the stopped one sending nothing. viewport/test_document.gd (+5): pass shows nothing, other model
+ignored, a difference shows and is logged once with kind save, the next save clears it.
+
+Changed from the brief: the summary is taken when the check starts, not at every save: on 200 boards it costs
+188 ms, which would hold up every autosave (G01). It's the same thing: the check only starts while the document is
+still exactly the saved one (same rev and sha256, nothing unsaved), so session.py is untouched.
+Changed from the brief: H280 isn't merged, so document.gd appends its own one-line row to `user://mismatches.jsonl`
+(`time`, `model`, `action: {id: null, kind: "save"}`, `rev`, `differences`) instead of going through
+mismatch_log.gd; once H280 is in, routing it through `_record` would add the app commit (P73).
+Changed from the brief: mechanical consequences (P73): viewport/history.gd routes the new event (3 lines),
+viewport/main.gd's PROTOCOL_VERSION 32 → 33, viewport/test_document.gd gets the indicator checks, and the decision
+log's Tunables table gets four rows.
+Follow-up: a difference is only shown; nothing re-saves. If a real one ever appears, the next action's save
+rewrites the file and is checked again.
+For the integrator: protocol 33 (H285 took 32). On this machine the load is usually above 4, so the check
+rarely runs while agents are working; when William works alone it will.
+
+Result: cc5d41f; worker/test_save_check.py 15/0, test_document 223/0, quick 562/0 viewport and every feature
+suite (one LINK COMPOSITE outside-save timing failure at load 50, no save check ran in it; 130/0 twice alone). The
+newest save is reopened by a background freecadcmd after 20 s idle on a free machine: 3.9 s on the measured model,
+10.9 s on 200 boards (188 ms of summary in the worker); a difference shows in red in the save indicator and goes
+to the mismatch log; a pass shows nothing.
+
+Resolution: merged into main by the integrator, 2026-12-04.

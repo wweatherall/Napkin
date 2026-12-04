@@ -32,6 +32,7 @@ class FakeWorker:
 
 
 class FakeClient:
+	var connected := true
 	var sent: Array = []
 	func send(d: Dictionary) -> void: sent.append(d.duplicate(true))   # as sent: the real link writes it out at once
 	func syncs() -> Array: return sent.filter(func(d): return d.get("cmd", "") == "sync")
@@ -87,6 +88,7 @@ func _run() -> void:
 	_move_there_and_back()
 	_pending_drafts_through_a_reload()
 	_no_wave_rejections()
+	await _prediction_mismatches()
 	print("RECONCILE TESTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
 
@@ -103,7 +105,7 @@ func _write_mesh(name: String, lo: Vector3, hi: Vector3) -> void:
 
 
 func _boards() -> Array:
-	return [{"id": "b1", "mesh": "b1-a.bin", "color": [0.8, 0.7, 0.6]}]
+	return [{"id": "b1", "mesh": "b1-a.bin", "color": [0.8, 0.7, 0.6], "world_bbox": [0, 0, 0, 100, 50, 18]}]
 
 
 func answer(rejected := {}) -> void:
@@ -113,7 +115,7 @@ func answer(rejected := {}) -> void:
 		var ops := []
 		for op in link.last_sync().oplog.ops:
 			var oid: String = op.id
-			ops.append({"id": oid, "status": "error", "message": rejected[oid]} if rejected.has(oid) else {"id": oid, "status": "ok"})
+			ops.append({"id": oid, "status": "error", "message": rejected[oid]} if rejected.has(oid) else {"id": oid, "type": op.type, "status": "ok"})
 		m.doc.on_sync_reply({"ok": true, "seq": m.doc.in_flight_seq, "outdir": dir,
 			"result": {"ops": ops, "how": "applied", "rev": 1, "boards": _boards()}})
 
@@ -228,3 +230,50 @@ func _pending_drafts_through_a_reload() -> void:
 	m.undo(); m.undo()
 	answer()
 	check("...and both undone, the board is back where it was", node("b1").visible and ymin("b1") == 0.0 and not m.pres.body_tris.has("b9"))
+
+
+func _prediction_mismatches() -> void:
+	var log = m.history.mismatch_log
+	var path := OS.get_environment("TMPDIR").path_join("napkin-mismatch-%d.jsonl" % OS.get_process_id())
+	log.test_path = path
+	move("mv8", 0, 0)
+	answer()
+	await process_frame
+	check("an agreeing confirmed board writes nothing", not FileAccess.file_exists(path))
+	log.force_next = true
+	move("mv9", 0, 0)
+	answer()
+	var row = await _one_mismatch(path)
+	check("a forced draft mismatch writes one JSON line for the confirmed action",
+		row is Dictionary and row.model == m.model_path and row.action == {"id": "mv9", "kind": "move"}
+		and row.board == "b1" and row.predicted.bounds_mm[0] != row.freecad.bounds_mm[0]
+		and row.app_commit != "unknown" and not row.app_commit.is_empty())
+	DirAccess.remove_absolute(path)
+
+	var action := {"id": "mv9", "kind": "move"}
+	log.verify_length(link, m.model_path, action, ["1 in"], "mm", [25.4])
+	var request: Dictionary = link.sent.back()
+	m._on_length({"cmd": "length", "request_id": request.request_id, "ok": true, "values": [25.405]})
+	await process_frame
+	check("a typed length within tolerance writes nothing", not FileAccess.file_exists(path))
+	log.verify_length(link, m.model_path, action, ["1 in"], "mm", [25.4])
+	request = link.sent.back()
+	m._on_length({"cmd": "length", "request_id": request.request_id, "ok": true, "values": [26.0]})
+	row = await _one_mismatch(path)
+	check("the diagnostic length reply logs the parser difference for its action",
+		request.cmd == "length" and request.request_id < 0 and row is Dictionary and row.action == action
+		and row.predicted == [25.4] and row.freecad == [26.0] and row.texts == ["1 in"])
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(path + ".lock")
+	log.test_path = ""
+
+
+func _one_mismatch(path: String):
+	for i in 100:
+		await create_timer(0.01).timeout
+		if not FileAccess.file_exists(path): continue
+		var contents := FileAccess.get_file_as_string(path)
+		if not contents.ends_with("\n"): continue
+		var lines := contents.split("\n", false)
+		return JSON.parse_string(lines[0]) if lines.size() == 1 else null
+	return null

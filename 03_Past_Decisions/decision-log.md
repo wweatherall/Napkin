@@ -411,12 +411,9 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T178 | Component history: a read-only list of the selected object's edits with a preview of ea... | Parked |
 | T179 | Human names in the FreeCAD file: William goes through the objects and properties Napkin... | Open |
 | T180 | Array properties: offset, span and number for a selected array, each calculated from th... | Parked |
-| T181 | Seeing what you've selected: editable main values of the 2D shapes and pulls (also with... | On the board (H285) |
 | T182 | Blue means too many things: selection, a new rectangle, and the original in an array | Open |
 | T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Open |
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
-| T227 | Log mismatches between what the viewport predicted and what FreeCAD answered, during or... | On the board (H280) |
-| T228 | Self-checking saves: after an idle save, when the person has paused and the CPU is free... | On the board (H281) |
 | T229 | Message checks: each side checks every message it sends and receives against the protoc... | On the board (H282) |
 | T231 | A48: a face pull's start is relative to the face it came from (corner nearest the compo... | On the board (H286) |
 | T232 | Result contracts where mutation testing found unchecked behaviour (G18, agreed by Willi... | Open |
@@ -472,6 +469,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | review_every | 10 | Merged jobs between reviews for William | tools/hopper_settings.toml | T186 |
 | finding_margin | 0.20 | Relative worsening that triggers a scorecard finding. Any increase from zero qualifies. | tools/hopper_settings.toml | T186 |
 | integrator_quiet_minutes | 20 | Minutes of quiet before the hopper can start a new integrator while work is paused. | tools/hopper_settings.toml | T187, P74 |
+| MISMATCH_TOLERANCE_MM | 0.01 mm | Maximum difference in each board bounding box coordinate or typed length before the viewport records a mismatch. | viewport/mismatch_log.gd | T227 |
 | SERVE_SAVE_CHECK_IDLE_S | 20 s | how long nobody has sent anything before the newest save is reopened and checked | worker/serve.py | G09, T228 |
 | SERVE_SAVE_CHECK_LOAD | 0.5 | the 1-minute load average must be below this fraction of the cores for a save check to start | worker/serve.py | G09, T228 |
 | save_check.VOLUME_TOLERANCE | 1e-6 (relative) | a reopened object's volume differing by more than this counts as a change | worker/save_check.py | G09, T228 |

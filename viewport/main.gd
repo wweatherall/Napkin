@@ -144,6 +144,7 @@ func _make_presenter() -> void:
 	pres.name = "Presenter"
 	pres.m = self
 	pres.sel = sel
+	pres.mismatch_log = history.mismatch_log
 	add_child(pres)
 	pres.boards_read.connect(history._on_boards_read)
 	pres.wave_rejected_done.connect(rejections._on_wave_rejected_done)
@@ -266,6 +267,7 @@ func _ready() -> void:
 	doc.sync_started.connect(func(): pres.profiles.apply_drawing_edits(ops, doc.consumed_rects()))
 	doc.sent.connect(func(n: int): sent_clock[n] = movie_clock)
 	doc.synced.connect(history._on_synced)
+	measure.mismatch_log = history.mismatch_log
 	doc.sync_failed.connect(history._on_sync_failed)
 	doc.save_changed.connect(ui.update_saved)
 	prompts.name = "SavePrompts"

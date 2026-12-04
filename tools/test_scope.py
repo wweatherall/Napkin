@@ -94,7 +94,12 @@ def changed_files(root):
             return None
         ref = base.stdout.strip()
     else:
-        ref = "HEAD"
+        # A batch merge commits each job before its one gate, so HEAD shows nothing changed: it names the
+        # commit it started from in GATE_BASE.
+        # A test's own temporary repo doesn't hold that commit: there GATE_BASE is ignored.
+        ref = os.environ.get("GATE_BASE") or "HEAD"
+        if ref != "HEAD" and _git(root, "cat-file", "-e", ref + "^{commit}").returncode != 0:
+            ref = "HEAD"
     diff = _git(root, "diff", "--name-only", "--no-renames", "-z", ref)
     untracked = _git(root, "ls-files", "--others", "--exclude-standard", "-z")
     if diff.returncode != 0 or untracked.returncode != 0:

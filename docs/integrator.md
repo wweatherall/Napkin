@@ -66,8 +66,9 @@ the response) and CLAUDE.md; this page says what the integrator does with them. 
 - The gate reruns a failed feature test once, alone, and its verdict says `passed on rerun: <test>`. Every verdict and
   failing check goes to `.git/napkin-gate-verdicts.jsonl` (T218). Flaky and recurring checks by count:
   `jq -r '.failed[]' .git/napkin-gate-verdicts.jsonl | sort | uniq -c | sort -rn`.
-- At 10 unread worker feedback entries the hopper queues a `feedback-digest` job and commits it on main (push it with
+- When unread worker feedback and prediction mismatches total 10, the hopper queues a `feedback-digest` job and commits it on main (push it with
   the next merge); act on its `For the integrator:` lines and bring William only what changes what he'd notice (P93).
+  The hopper reads `~/Library/Application Support/Godot/app_userdata/Napkin/mismatches.jsonl`, the app's user data log on this Mac.
 - **Kill switch** (William, 2026-11-28): `python3 tools/STOP_THE_HOPPER.py <your session name>` stops the running
   hopper at its next poll (outside the sandbox); only the lock holder or the hopper watcher (P81) may, and running workers carry on; add
   a reason as a second argument so nobody restarts a hopper stopped on purpose. Restart it with
