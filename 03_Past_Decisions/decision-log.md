@@ -418,6 +418,9 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T223 | Retire the eight worker tests whose every caught mutant another test also catches (12-0... | On the board (H276) |
 | T224 | Fold the unique checks of test_serve, test_outside_save and test_length_protocol into t... | On the board (H277) |
 | T225 | The day gate follows P98: the dense set plus the tests covering changed files, not the ... | On the board (H278) |
+| T226 | Shared facts live only in memory: the worker holds them as Python and sends them in hel... | On the board (H279) |
+| T227 | Log mismatches between what the viewport predicted and what FreeCAD answered, during or... | On the board (H280) |
+| T228 | Self-checking saves: after an idle save, when the person has paused and the CPU is free... | On the board (H281) |
 
 ## Tunables
 
