@@ -23,6 +23,10 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
 - `serve.py`: the connection loop (`hello`, `open`, `sync`, `length`, `inspect_properties`, `bye`, `quit`; `saved`
   and `focus` events), ownership (one window per model), delayed saves, idle exit (`SERVE_IDLE_EXIT`).
   `SERVE_PORT=0` binds a free port and writes it to `SERVE_PORT_FILE` (T47): tests start workers this way.
+- `protocol_spec.py` defines the top-level fields and types for the socket (H282). Update it with a wire change
+  and regenerate the table with `python3 tools/protocol_map.py`. Serve checks incoming and outgoing messages.
+  With `SERVE_MESSAGE_TEST=1` a mismatch stops the worker. In the app it goes to the file named by
+  `SERVE_MISMATCH_LOG` and the worker continues handling messages.
 - `length_input.py`: typed lengths through FreeCAD's expressions (T32, I35). `viewport/units.gd`
   `evaluate_length` ports it: after changing it, run `python3 tools/CHECK_TYPED_LENGTHS_AGAINST_FREECAD.py` and the units test.
 - `object_properties.py`: the Properties panel's native feature snapshot, compound bounds and `property_edit` (T46, I36).

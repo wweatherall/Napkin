@@ -73,7 +73,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H272 | small | **Ready** | Worker feedback digest: 10 entries | [H272](docs/handoff/H272-feedback-digest.md) |  |
-| H282 | large | **Done**: for review (codex) | Message checks: every message is checked against the protocol table as it is sent and received | [H282](docs/handoff/H282-message-checks.md) |  |
 
 <!-- end of job table -->
 

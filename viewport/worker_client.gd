@@ -3,7 +3,9 @@ extends Node
 ## Reconnects on its own; queues lines until connected. Tells the app when the link goes down and comes back,
 ## so a request lost with a stopped worker can be sent again.
 ##
-## Entry points: send, _process, _drain.
+## Entry points: send, _process, read_replies.
+
+const MessageCheck := preload("res://message_check.gd")
 
 signal replied(resp: Dictionary)
 signal link_up(first: bool)       # connected; first = the first time since start
@@ -14,6 +16,7 @@ var port := 7878
 var peer := StreamPeerTCP.new()
 var buf := PackedByteArray()
 var pending: Array[String] = []
+var message_check: MessageCheck
 var _retry := 0.0
 var connected := false
 var _ever := false
@@ -25,6 +28,7 @@ func start(p_port: int) -> void:
 
 
 func send(obj: Dictionary) -> void:
+	if message_check != null and not message_check.request(obj): return
 	var line := JSON.stringify(obj, "", false, true) + "\n"
 	if connected and peer.put_data(line.to_utf8_buffer()) == OK:
 		return
@@ -42,12 +46,7 @@ func _process(delta: float) -> void:
 			pending.clear()
 			link_up.emit(not _ever)
 			_ever = true
-		var n := peer.get_available_bytes()
-		if n > 0:
-			var r := peer.get_partial_data(n)
-			if r[0] == OK:
-				buf.append_array(r[1])
-				_drain()
+		read_replies()
 	elif st == StreamPeerTCP.STATUS_ERROR or st == StreamPeerTCP.STATUS_NONE:
 		if connected:
 			connected = false
@@ -60,13 +59,27 @@ func _process(delta: float) -> void:
 			peer.connect_to_host(host, port)
 
 
-func _drain() -> void:
+func read_replies(dispatch := true, wait_for := "") -> bool:
+	var count := peer.get_available_bytes()
+	if count > 0:
+		var data := peer.get_partial_data(count)
+		if data[0] == OK:
+			buf.append_array(data[1])
+	return _drain(dispatch, wait_for)
+
+
+func _drain(dispatch := true, wait_for := "") -> bool:
+	var found := false
 	while true:
 		var i := buf.find(10)  # '\n'
 		if i < 0:
-			return
+			return found
 		var line := buf.slice(0, i).get_string_from_utf8()
 		buf = buf.slice(i + 1)
 		var parsed = JSON.parse_string(line)
-		if typeof(parsed) == TYPE_DICTIONARY:
-			replied.emit(parsed)
+		if message_check != null and not message_check.reply(parsed):
+			return found
+		if parsed is Dictionary:
+			if dispatch: replied.emit(parsed)
+			if wait_for != "" and parsed.get("cmd") == wait_for: found = true
+	return found

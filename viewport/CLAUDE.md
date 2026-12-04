@@ -77,7 +77,10 @@ evaluator; this side predicts. The top-level CLAUDE.md has the overview; docs/pr
   port of `worker/length_input.py`; what it declines goes to FreeCAD); `format_length` for showing lengths.
   Keeps the formats, typed-length vocabulary, polygon limits and geometry tolerance from the worker's `hello` reply
   in memory. Submitted lengths wait in the measurements box during startup and use the opened model's units.
-- `worker_client.gd`: TCP framing, reconnect. `tests.gd`: small test-mode dispatcher (main.gd's `_read_args` turns
+- `worker_client.gd`: TCP framing, reconnect, and protocol checks at the socket (H282). `message_check.gd`
+  uses the in-memory spec from `hello` and checks the pipelined startup requests when it arrives. A mismatch
+  fails a test and goes to `user://mismatches.jsonl` in the app, where the message still goes through.
+- `tests.gd`: small test-mode dispatcher (main.gd's `_read_args` turns
   `--<name>test` into `m.suite`; `suite_path` finds its script); `tests/harness.gd`: shared input, timing and assertions;
   `tests/suites/`: one script per UI suite; `tests/quick/`: one script per quick section (T51).
 - Shaders: `confirm_wave*.gdshader` (the wave), `overlay.gdshader` (highlights on faces), `line.gdshader` /

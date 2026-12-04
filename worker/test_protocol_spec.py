@@ -1,0 +1,58 @@
+# runner: python3
+"""Exercise protocol diagnostics on the real worker socket in strict and app modes."""
+import json
+from pathlib import Path
+from subprocess import TimeoutExpired
+import sys
+import tempfile
+
+from test_link import Checks, Window, start_worker
+
+checks = Checks("MESSAGE SPEC")
+
+
+def strict_check(folder, req, issue):
+    worker = start_worker(folder)
+    win = Window(worker.port)
+    try:
+        reply = win.ask(req, req["cmd"], timeout=4)
+        try:
+            stopped = worker.proc.wait(timeout=2)
+        except TimeoutExpired:
+            stopped = None
+        log = Path(worker.log).read_text()
+        checks.check(issue, reply is None and stopped not in (None, 0) and issue in log, (stopped, log))
+    finally:
+        win.drop()
+        worker.stop()
+
+
+with tempfile.TemporaryDirectory(prefix="napkin-messages-") as tmp:
+    root = Path(tmp)
+    strict_check(root / "required", {"cmd": "open"},
+                 "request 'open': model expected text (missing)")
+    strict_check(root / "wrong-type", {"cmd": "hello", "seq": True},
+                 "request 'hello': seq expected number or null (got bool)")
+
+    mismatch_path = root / "mismatches.jsonl"
+    worker = start_worker(root / "app", SERVE_MESSAGE_TEST="0", SERVE_MISMATCH_LOG=mismatch_path)
+    win = Window(worker.port)
+    try:
+        reply = win.ask({"cmd": "hello", "seq": True}, "hello")
+        rows = [json.loads(line) for line in mismatch_path.read_text().splitlines()]
+        checks.check("the app worker checks both ways, logs the field and sends the reply anyway",
+                     reply["ok"] and reply["seq"] is True
+                     and [row["differences"] for row in rows] == [
+                         ["request 'hello': seq expected number or null (got bool)"],
+                         ["reply 'hello': seq expected number or null (got bool)"]]
+                     and all(row["action"]["kind"] == "message" for row in rows), rows)
+
+        unknown = win.ask({"cmd": "replay", "model": str(root / "model.FCStd"), "seq": 10}, "replay")
+        checks.check("replay command is rejected as an unknown command (H176)",
+                     unknown and not unknown["ok"] and unknown["cmd"] == "replay"
+                     and "unknown cmd 'replay'" in unknown["error"], unknown)
+    finally:
+        win.drop()
+        worker.stop()
+
+sys.exit(checks.done())

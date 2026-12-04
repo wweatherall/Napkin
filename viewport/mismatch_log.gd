@@ -1,6 +1,6 @@
 extends RefCounted
 ## Checks draft bounds against the sync result and locally parsed lengths against FreeCAD's length reply.
-## Only a mismatch schedules a write to the app's local log.
+## Also records mismatches from the socket checker. Only a mismatch schedules a write to the app's local log.
 
 const Geo := preload("res://tool_geometry.gd")
 const MISMATCH_TOLERANCE_MM := 0.01
@@ -122,6 +122,10 @@ static func _numbers_differ(predicted: Array, actual: Array) -> bool:
 		if absf(float(predicted[i]) - float(actual[i])) > MISMATCH_TOLERANCE_MM:
 			return true
 	return false
+
+
+func record_message(model: String, issue: String) -> void:
+	_record(model, null, "message", null, null, {"source": "viewport", "differences": [issue]})
 
 
 func _record(model: String, op_id: Variant, kind: String, predicted, actual, details: Dictionary) -> void:

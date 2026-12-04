@@ -23,6 +23,8 @@ class FakeWorker:
 	var SHARED_PORT := 0
 	var lifecycle_test := false
 	func pick_worker() -> int: return 0
+	# This test injects document replies directly and has no worker socket.
+	func new_message_check(): return null
 	func resolve_port(_p: int) -> int: return 1
 	func watch_worker(_d: float) -> void: pass
 	func say_worker(_s: String) -> void: pass

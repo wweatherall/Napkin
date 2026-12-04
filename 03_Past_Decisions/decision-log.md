@@ -414,7 +414,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T182 | Blue means too many things: selection, a new rectangle, and the original in an array | Open |
 | T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Open |
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
-| T229 | Message checks: each side checks every message it sends and receives against the protoc... | On the board (H282) |
+| T229 | Message checks: each side checks every message it sends and receives against the protoc... | Open |
 | T231 | A48: a face pull's start is relative to the face it came from (corner nearest the compo... | Open |
 | T232 | Result contracts where mutation testing found unchecked behaviour (G18, agreed by Willi... | Open |
 
