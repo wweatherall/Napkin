@@ -1251,6 +1251,7 @@ def batch_plan(root, st, order):
     Returns (planned [(jid, job_dict)], excluded [(jid, branch, base, reason)])."""
     done_jobs = {jid: j for jid, j in st.get("jobs", {}).items() if j.get("state") == "done" and j.get("branch")}
     included = dict(done_jobs)
+    merged_branches = {j["branch"] for j in st.get("jobs", {}).values() if j.get("state") == "merged" and j.get("branch")}
     excluded = []
     while True:
         inc_branches = {j["branch"] for j in included.values()}
@@ -1260,6 +1261,8 @@ def batch_plan(root, st, order):
             if not base or base == "main" or base in inc_branches:
                 continue
             if git("merge-base", "--is-ancestor", base, "HEAD", root=root).returncode == 0:
+                continue
+            if base in merged_branches:     # its job merged and the merge deleted the branch, so git can't check it
                 continue
             dropped.append((jid, j["branch"], base, f"built on {base}, which isn't in the batch"))
         if not dropped:

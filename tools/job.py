@@ -2442,7 +2442,8 @@ def _quota_left(agent, now, resets=None):
             files = glob.glob(os.path.join(base, "*", "*", "*", "rollout-*.jsonl"))
             if not files:
                 return {}
-            row = json.loads(_last_line(max(files, key=os.path.getmtime), '"rate_limits"'))
+            files.sort(key=os.path.getmtime, reverse=True)
+            row = json.loads(_last_line(files[0], '"rate_limits"'))
             limits = row["payload"]["rate_limits"]
             out = {}
             for slot, key in (("primary", "codex-5h"), ("secondary", "codex-weekly")):
@@ -2450,6 +2451,20 @@ def _quota_left(agent, now, resets=None):
                 if isinstance(w.get("used_percent"), (int, float)) and now < w.get("resets_at", 0):
                     out[key] = 1 - w["used_percent"] / 100.0
                     resets[key] = w["resets_at"]
+            credits = limits.get("credits") or {}
+            if not out and credits.get("has_credits") is False and not credits.get("unlimited"):
+                # Out of usage: Codex then writes no windows, only has_credits false. Read as 0 left until the
+                # newest earlier sample's 5-hour reset (an hour when none is known), not as unknown (fail open).
+                until = now + 3600
+                for f in files[1:4]:
+                    try:
+                        w = json.loads(_last_line(f, '"primary"'))["payload"]["rate_limits"].get("primary") or {}
+                    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                        continue
+                    if w.get("resets_at", 0) > now:
+                        until = w["resets_at"]
+                        break
+                out["codex-5h"], resets["codex-5h"] = 0.0, until
             return out
     except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
         return {}
