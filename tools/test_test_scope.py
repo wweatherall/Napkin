@@ -128,6 +128,20 @@ with tempfile.TemporaryDirectory(prefix="test-scope-", dir=os.environ.get("TESTD
     git(main, "add", ".")
     git(main, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "init")
 
+    # Batch merge: the merges are committed, so HEAD alone shows nothing; GATE_BASE names the commit before them.
+    first = subprocess.run(["git", "rev-parse", "HEAD"], cwd=main, capture_output=True, text=True).stdout.strip()
+    (main / "worker" / "foo.py").write_text("# v2\n")
+    git(main, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qam", "batch merge")
+    check("batch merge committed, no GATE_BASE -> nothing changed", test_scope.changed_files(str(main)) == [],
+          test_scope.changed_files(str(main)))
+    os.environ["GATE_BASE"] = first
+    try:
+        got = test_scope.changed_files(str(main))
+    finally:
+        os.environ.pop("GATE_BASE", None)
+    check("batch merge committed, GATE_BASE -> its files", got == ["worker/foo.py"], got)
+    git(main, "reset", "-q", "--hard", first)
+
     # Clean main -> no changed files -> full
     rc, scope, files = run_cli(main)
     check("main clean (no changed files) -> full", rc == 0 and scope == "full" and files == [], (rc, scope, files))

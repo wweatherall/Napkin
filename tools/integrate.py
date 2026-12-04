@@ -1292,7 +1292,11 @@ def _run_batch_gate(root, pre_batch, jobs, name, argv, say, skipped=()):
     if "--no-gate" in argv:
         return True
     gate = os.path.join(root, "tools", "gate.sh") if os.path.exists(os.path.join(root, "tools", "gate.sh")) else os.path.join(HERE, "gate.sh")
-    rc, output = job.stream_command([gate], root)
+    os.environ["GATE_BASE"] = pre_batch     # the merges are committed: the gate's scope is everything since the batch began
+    try:
+        rc, output = job.stream_command([gate], root)
+    finally:
+        os.environ.pop("GATE_BASE", None)
     verdict = (output.strip().split("\n") or [""])[-1]
     say(verdict)
     if rc != 0:
