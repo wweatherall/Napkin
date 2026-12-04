@@ -3,6 +3,7 @@
 Auto-discovered `MirrorActions`: linked sources need a compound wrapper to preserve placement; always use
 `mirror_source()` rather than assuming `.Source` is the board. Moving the mirror plane itself is not implemented."""
 from common import OpError, add_props, board_label, unit, vec
+from naming import set_label
 
 
 CONTRACT = {
@@ -57,6 +58,7 @@ class MirrorActions:
             nid = t if replace else (new_ids.pop(0) if new_ids else f"{t}_m")
             if nid in self.bodies() and not replace:
                 raise OpError(f"body id '{nid}' already exists", about=[nid])
+            label = src.Label if replace else board_label(nid)
             if replace:
                 src.SSRole = "source"
                 src.Label = f"{t} (unflipped)"
@@ -65,7 +67,7 @@ class MirrorActions:
             m.Source = self.mirror_input(src, nid)
             m.Base = p
             m.Normal = n
-            m.Label = board_label(nid)
+            set_label(m, label)
             add_props(m, BodyId=nid, SSRole="body", Replaced=replace,
                       SSHidden=bool(getattr(src, "SSHidden", False)) if replace else False)
             self.doc.recompute()

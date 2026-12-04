@@ -64,6 +64,7 @@ var test_delay_ms: int:       # test hook: ask the worker to sit on its answer
 	set(v): doc.test_delay_ms = v
 var menus = load("res://menus.gd").new(self)
 var ui = load("res://ui.gd").new(self)
+var level_trail: ScrollContainer
 var tool := "rect"
 var grid_snap := true
 var new_board := false       # a rectangle on a face joins that board when pushed out (I04b); B for a separate board
@@ -288,6 +289,11 @@ func _ready() -> void:
 	doc.reloaded.connect(prompts.on_reloaded)
 	doc.kept_mine.connect(prompts.on_kept_mine)
 	_make_selection()
+	level_trail = preload("res://level_trail.gd").new()
+	properties_panel.get_parent().add_child(level_trail)
+	level_trail.level_pressed.connect(sel.go_to_level)
+	doc.synced.connect(func(resp: Dictionary): sel.update_level_paths(resp.result.get("level_paths", {})))
+	doc.reloaded.connect(func(resp: Dictionary): sel.update_level_paths(resp.get("level_paths", {})))
 	client.replied.connect(history._on_worker)
 	client.link_up.connect(_on_link_up)
 	client.link_down.connect(_on_link_down)
@@ -604,8 +610,9 @@ func _make_selection() -> void:
 
 func _on_context_changed() -> void:
 	_apply_context()
+	level_trail.display(sel.context_path())
 	if context == "": ui_hint.text = tools[tool].hint()
-	else: ui_hint.text = "Inside %s. Esc to leave" % ("the assembly" if context.begins_with("assembly:") else ("the component" if context.begins_with("component:") else "the array"))
+	else: ui_hint.text = "Up or Esc goes up one level"
 
 
 func _on_hidden_changed(by_op: bool) -> void:
@@ -660,8 +667,14 @@ func _edit_property(change: Dictionary) -> void:
 	if properties_seq != seq or dirty or in_flight:
 		_request_properties()
 		return
-	if sel.inspection_unit().get("kind") != "board" or change.body != selection[0]: return
+	if selection.is_empty(): return
 	var kind := str(change.get("type", "property_edit"))
+	if kind == "rename":
+		var target: Dictionary = properties_panel.data.get("summary", {}).get("rename", {})
+		if properties_panel.data.body != selection[0] or target.get("kind") != change.get("kind") \
+				or target.get("object_id") != change.get("object_id"): return
+		change.erase("type")
+	elif sel.inspection_unit().get("kind") != "board" or change.body != selection[0]: return
 	doc.add_op(kind, change, false)
 	properties_panel.message("Applying property…")
 	sync()
@@ -752,7 +765,7 @@ var _first_open := true
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 # The worker reports its own (worker/serve.py PROTOCOL_VERSION) in hello; a worker speaking another isn't shared.
-const PROTOCOL_VERSION := 28
+const PROTOCOL_VERSION := 29
 
 
 func _send_open() -> void:

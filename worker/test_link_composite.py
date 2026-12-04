@@ -983,7 +983,7 @@ try:
     check("a save writes no NapkinOps, and a file that had one opens with the same ops", sm["one_op_list"], sm)
 
     # H172: SERVE_STATUS_FILE=1 writes status.json; H249: the one-off replay doesn't (launch replay.py in parallel with w_st)
-    status_fields = {"oplog", "total_ms", "export_ms", "how", "ops", "rev", "model", "drawing_owners"}
+    status_fields = {"oplog", "total_ms", "export_ms", "how", "ops", "rev", "model", "drawing_owners", "level_paths"}
     rp_dir = os.path.join(tmp, "replay_status")
     rp_out = os.path.join(rp_dir, "out")
     os.makedirs(rp_out, exist_ok=True)

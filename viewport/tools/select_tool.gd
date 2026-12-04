@@ -1,6 +1,6 @@
 extends "res://tools/tool.gd"
 ## Select (Space): click a drawing or a board (from outside, its whole assembly or array row) to select it; Shift-click adds or
-## removes; click empty space to clear. Double-click enters an assembly or an array (T20); Esc leaves.
+## removes; click empty space to clear. Double-click enters an edit level; Esc goes up.
 ##
 ## Context-only: left-to-right box requires all projected triangles contained; right-to-left tests intersection.
 ## Entry points: Tool event methods, box_ids.
@@ -62,8 +62,7 @@ func click(screen: Vector2) -> void:
 
 func double_click(screen: Vector2) -> void:
 	reset()
-	var p := ctx.pick.hit_board(screen)
-	if p.get("hit", false): ctx.selection.enter(p.get("body", ""))
+	ctx.selection.enter(_picked_id(screen))
 
 
 var anchor := Vector2.ZERO

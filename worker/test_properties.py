@@ -519,7 +519,7 @@ sum_ops = [
 sum_session.sync(sum_ops)
 s_plain = inspect(sum_session.model, 'b1')['summary']
 check('plain board summary has label, Board context, non-parametric, 3 editable dims',
-      s_plain['label'] == sum_session.model.body('b1').Label
+      s_plain['label'] == 'Rectangular board'
       and s_plain['context'] == 'Board'
       and s_plain['parametric'] is False
       and len(s_plain['dimensions']) == 3

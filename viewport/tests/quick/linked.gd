@@ -144,7 +144,9 @@ func _component_row() -> void:
 	await harness._wait_wave()
 	harness._ok("I82(f) Undo restores the original outline inside the component", _outline_on(original))
 	await harness._key(KEY_ESCAPE)
-	harness._ok("I82 original outline clears on leaving", m.pres.selection_view._source_outline.mesh == null)
+	harness._ok("Esc from the survivor's component returns to its array", m.context == "row:" + original)
+	await harness._key(KEY_ESCAPE)
+	harness._ok("I82 original outline clears on leaving the array", m.pres.selection_view._source_outline.mesh == null)
 
 
 	# Leave the vacated slot in the model, then enter and leave its row.
