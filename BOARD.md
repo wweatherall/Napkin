@@ -72,6 +72,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H296 | small | **Ready** | Worker feedback digest: 20 entries | [H296](docs/handoff/H296-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
