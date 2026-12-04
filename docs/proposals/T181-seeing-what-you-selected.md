@@ -22,3 +22,8 @@ example. Colours follow [[T182-colours]]. Mark up as you like: `~~remove~~`, `==
 2. Is "Number" the copies you typed (3) or the boards you see (4)? I'd show what you typed.
 3. Names: "Hexagonal prism with rectangular hole" is long. Short name with the detail underneath?
 4. What can be shown and edited for an array depends on the trial (H229) of how arrays are stored.
+
+## Later reference
+
+William's newer panel design (2026-12-02), drawn under A46 (read its numbers through A47): the artifact "Array placement
+options", https://claude.ai/artifact/T5vhFtGKpFtG6LukboyFMY (boards A and "Selecting the row itself"). Jobs: H284, H285.

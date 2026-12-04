@@ -410,7 +410,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T178 | Component history: a read-only list of the selected object's edits with a preview of ea... | Parked |
 | T179 | Human names in the FreeCAD file: William goes through the objects and properties Napkin... | Open |
 | T180 | Array properties: offset, span and number for a selected array, each calculated from th... | Parked |
-| T181 | Seeing what you've selected: editable main values of the 2D shapes and pulls (also with... | Open |
+| T181 | Seeing what you've selected: editable main values of the 2D shapes and pulls (also with... | On the board (H285) |
 | T182 | Blue means too many things: selection, a new rectangle, and the original in an array | Open |
 | T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Open |
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
