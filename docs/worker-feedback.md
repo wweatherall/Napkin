@@ -268,3 +268,6 @@
 ### 2026-12-03 20:16 — H273 (claude, 3dc37fbf-62d4-44bd-8cbb-ecc5465841fd, first submit)
 - **How was working on this job in our code base?** The brief was clear and the report's tables made the test fixes one-liners; the trial branch was a great starting point. Touches missed 99_regions.py (19 checks read a drawing's local bounds).
 - **Any improvements you can think of?** A helper that gives an object's world shape through its parents (Part.getShape doesn't add a parent App::Part's Placement) would save every test that reads a feature inside a board from making the same mistake I did twice.
+### 2026-12-03 21:36 — H277 (gemini, 94c8bf05-5635-43f8-85f9-17276dc873af, first submit)
+- **How was working on this job in our code base?** Yes, clear brief and targets; mutate.py --targets-from and --score made it easy to verify every unique kill.
+- **Any improvements you can think of?** Allow mutate.py --targets-from / --score to read main's scratch/mutation/results.jsonl or take --results so worktrees don't need a manual symlink.

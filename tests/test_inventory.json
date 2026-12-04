@@ -4,7 +4,7 @@
       "file": "tools/test_featuretest.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 18.509,
+      "seconds": 28.823,
       "checks": [
         "--list leaves out worker/test_load.py (runner: none)",
         "--list leaves out worker/test_native_common.py (runner: none)",
@@ -18,12 +18,10 @@
         "--list runs viewport/test_units.gd with Godot",
         "--list runs worker/test_combos.py with freecadcmd",
         "--list runs worker/test_length_input.py with freecadcmd",
-        "--list runs worker/test_length_protocol.py with python3",
         "--list runs worker/test_native.py with freecadcmd",
         "--list runs worker/test_properties.py with freecadcmd",
         "--list runs worker/test_runs.py with freecadcmd",
         "--list runs worker/test_scenario.py with freecadcmd",
-        "--list runs worker/test_serve.py with python3",
         "FEATURE_JOBS=2 caps concurrent feature tests at 2",
         "RUN_ONE_TEST.sh fails when the single test reports a failure",
         "RUN_ONE_TEST.sh obeys runner: python3 on a worker test",
@@ -69,7 +67,7 @@
       "file": "tools/test_freecad_user_cfg.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 4.501,
+      "seconds": 3.622,
       "checks": [],
       "parsed": false
     },
@@ -77,7 +75,7 @@
       "file": "tools/test_godot_logging.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 7.971,
+      "seconds": 7.781,
       "checks": [],
       "parsed": false
     },
@@ -85,7 +83,7 @@
       "file": "tools/test_integrate.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 41.546,
+      "seconds": 65.413,
       "checks": [
         "--continue after P44 stop with nothing else changed commits with the changes in the merge commit message",
         "--job: a job not in the queue is refused, nothing merged",
@@ -94,6 +92,10 @@
         "--job: the scratch branch merges and the job is marked merged",
         "--status Done keeps the file and moves its index line",
         "Changed from the brief stops staged even with --yes, prints under 'for you now:' and gives P44 message",
+        "GATE_FULL=1 runs everything including deep scenario and fulltest",
+        "P98 day gate on deep-covered file sets NAPKIN_SCENARIO_DEEP=1",
+        "P98 day gate on mapped worker file runs dense + covering without deep or fulltest",
+        "P98 day gate on unmapped file runs full feature suite without deep and names file",
         "a branch that only changed the old generated lists merges, and main's handoff file is kept",
         "a conflict in another file stops the merge",
         "a failed batch gate leaves no metrics rows",
@@ -191,7 +193,7 @@
       "file": "tools/test_integrator.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 1.449,
+      "seconds": 1.577,
       "checks": [
         "William can hand it over",
         "a free lock can be taken",
@@ -218,7 +220,7 @@
       "file": "tools/test_number_ids.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 2.599,
+      "seconds": 2.405,
       "checks": [
         "--dry-run lists each unnumbered placeholder individually",
         "a branch's rulings/I-new-1.md is renamed to its number and its citations renumbered",
@@ -283,7 +285,7 @@
       "file": "tools/test_start_worker.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 0.521,
+      "seconds": 0.721,
       "checks": [
         "a name can't run anything (it's quoted)",
         "it starts claude in the repository with Remote Control, named, told to check the board",
@@ -295,7 +297,7 @@
       "file": "tools/test_test_inventory.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 1.246,
+      "seconds": 1.465,
       "checks": [
         "--report prints saved JSON report and exits 0",
         "build_coverage omits raw lines and identifies uncovered worker functions + unique lines",
@@ -320,7 +322,7 @@
       "file": "tools/test_test_scope.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 3.272,
+      "seconds": 3.02,
       "checks": [
         "full file: Start Napkin.command",
         "full file: common.sh",
@@ -388,7 +390,7 @@
       "file": "viewport/test_document.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 2.079,
+      "seconds": 2.668,
       "checks": [
         "'Keep Napkin's' asks the worker to keep both",
         "'Use FreeCAD's version' reloads even with a sync out",
@@ -611,7 +613,7 @@
       "file": "viewport/test_preferences.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 2.957,
+      "seconds": 2.866,
       "checks": [
         "DRAG_PX above max (40.01) fails",
         "DRAG_PX below min (0.99) fails",
@@ -815,7 +817,7 @@
       "file": "viewport/test_reconcile.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 6.291,
+      "seconds": 5.699,
       "checks": [
         "...and both undone, the board is back where it was",
         "...and still after FreeCAD answers",
@@ -840,7 +842,7 @@
       "file": "viewport/test_regions.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 3.734,
+      "seconds": 3.217,
       "checks": [
         "T junction: area",
         "T junction: preview stays on plane and has the same area",
@@ -920,7 +922,7 @@
       "file": "viewport/test_selection.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 2.692,
+      "seconds": 2.32,
       "checks": [
         "Delete clears selection and predicts removal",
         "Delete is one action for the selected boards",
@@ -989,7 +991,7 @@
       "file": "viewport/test_suite_flags.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 4.602,
+      "seconds": 4.44,
       "checks": [
         "every --<name>test flag the scripts pass starts the suite of that name",
         "the scripts' flags were found (the quick suite, recorded and targeted ones)"
@@ -1000,7 +1002,7 @@
       "file": "viewport/test_tool_context.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 5.977,
+      "seconds": 5.635,
       "checks": [
         "Circle at its own centre falls back to the grid (no zero circle)",
         "Circle commits one circle op through the document: next id, the exact radius, the plane",
@@ -1210,7 +1212,7 @@
       "file": "viewport/test_tools.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 4.59,
+      "seconds": 4.282,
       "checks": [
         "Arc declares order 38",
         "a repeated id and a repeated key are reported",
@@ -1234,7 +1236,7 @@
       "file": "viewport/test_units.gd",
       "suite": "viewport",
       "runner": "godot",
-      "seconds": 4.947,
+      "seconds": 5.205,
       "checks": [
         "+5",
         "-1' 6\"",
@@ -1422,7 +1424,7 @@
       "file": "worker/test_combos.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 11.503,
+      "seconds": 10.991,
       "checks": [
         "across independent from grain",
         "after rejected ops pruned True",
@@ -1477,7 +1479,7 @@
       "file": "worker/test_drawing.py",
       "suite": "worker",
       "runner": "python3",
-      "seconds": 9.157,
+      "seconds": 8.937,
       "checks": [
         "File > Drawing: a sync with drawing:true writes views.json before its reply",
         "File > Drawing: drawing.py on a model with no journal says so and fails",
@@ -1491,7 +1493,7 @@
       "file": "worker/test_drawing_ids.py",
       "suite": "worker",
       "runner": "python3",
-      "seconds": 1.133,
+      "seconds": 1.419,
       "checks": [
         "a failed op on the drawing is named pp7",
         "drawing.py runs on the fixture",
@@ -1504,7 +1506,7 @@
       "file": "worker/test_field_audit.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 4.142,
+      "seconds": 3.844,
       "checks": [
         "AuditedDict is a dict",
         "[] returns value",
@@ -1543,25 +1545,17 @@
       "file": "worker/test_length_input.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 7.24,
+      "seconds": 7.758,
       "checks": [
         "worker uses the shared facts for formats, length vocabulary, polygon bounds and geometry tolerance"
       ],
       "parsed": false
     },
     {
-      "file": "worker/test_length_protocol.py",
-      "suite": "worker",
-      "runner": "python3",
-      "seconds": 3.92,
-      "checks": [],
-      "parsed": false
-    },
-    {
       "file": "worker/test_link_composite.py",
       "suite": "worker",
       "runner": "python3",
-      "seconds": 20.049,
+      "seconds": 45.39,
       "checks": [
         "24 actions synced",
         "FreeCAD reopens the saved reload with the model's file stem as its label",
@@ -1570,14 +1564,19 @@
         "FreeCAD's rev 1 save keeps both boards' ops and drops newer actions after worker restart",
         "Keep Napkin's copies FreeCAD's file aside as <model>.freecad-<time>.FCStd",
         "Keep Napkin's saves the window's units and preserves FreeCAD's in the aside copy",
+        "Keep Napkin's writes over FreeCAD's save even with nothing unsaved, and keeps FreeCAD's aside",
         "SERVE_STATUS_FILE=1 records sync status for suite comparison (H172)",
         "XML quotes, ampersand, angle bracket and degree sign survive with the same canonical op keys",
         "a FreeCAD save changing only a property (no geometry) while closed opens external",
+        "a FreeCAD save that lands just before Napkin's autosave is not written over",
+        "a Keep Napkin's that can't save says why, and no autosave follows: the model goes on waiting",
         "a command reply can follow unsolicited events",
         "a drawing sync writes views.json even when the model can't be saved, and the save is retried after",
         "a failed reload export keeps the last viewport export intact",
         "a failed save restores Meta and a retry saves the new revision and journal",
         "a file saved by Napkin reopens non-external",
+        "a file still being written isn't reported until it holds still",
+        "a file touched but unchanged is not a FreeCAD save, and Napkin goes on saving",
         "a flush of a held model copies FreeCAD's save aside before saving ours",
         "a flush with nothing pending saves nothing and answers ok",
         "a held model's file deleted and its window closed: the worker keeps running",
@@ -1591,14 +1590,24 @@
         "a save that fails tells the window that owns the model (save_failed: model, rev, error)",
         "a save writes no NapkinOps, and a file that had one opens with the same ops",
         "a sync on another window's model is refused too",
+        "a sync reply carries every board, and no bodies.json is written",
         "a sync taking back an op below the floor is refused",
         "a window leaving says bye (its model saved and let go)",
+        "a window that dies mid-request doesn't take the worker, or another window's unsaved work, with it",
+        "a window that moves to another model saves the one it left and frees it",
+        "a window that quits while another stays saves only its own models, and the worker stays",
+        "a window that vanishes without bye has its model saved and freed for another window",
+        "a window's leaving doesn't save a model it left earlier, now another window's",
         "a worker started on port 0 binds a free port itself and reports it in SERVE_PORT_FILE (T47)",
+        "a worker stopping with no windows left tries a failed save once more first",
         "a worker stops by itself after the last window leaves (SERVE_IDLE_EXIT)",
         "after a deleted outside save fails reload, Keep Napkin's still saves ours",
+        "after a failed save, the next change is saved by itself",
+        "after a reload, the mesh files of unchanged boards keep their names",
         "after an undo the reload keeps the revision's own ops and drops only the newer ones",
         "after failed reload Keep Napkin's copies the unreadable file aside and saves ours",
         "after failed reload the live document still exports both boards",
+        "after taking FreeCAD's version, the actions Napkin hadn't saved are never written over it",
         "an open reply echoes its seq and model, so a late one can be told apart (T70)",
         "an outside save is noticed without a sync, and the window told",
         "an outside save of an older revision is noticed",
@@ -1611,10 +1620,13 @@
         "and still answers the next window",
         "and the window that has it is asked to come forward",
         "autosave carries on after the choice",
+        "autosave waits for a quiet moment, counted from the last reply",
         "b2 is gone from the boards and b1 changed",
         "both get their own board, in their own document",
         "both windows reach the same worker, which says who it is",
+        "bye on an unsaved model saves it before another window can open it, and the worker hangs up",
         "each window opens its own model",
+        "every request for a model another window has is refused and changes nothing, inspect included",
         "failed reload leaves the outside file intact",
         "fixture genuinely has NapkinUnits='furlongs'",
         "flush echoes its seq (T70)",
@@ -1626,6 +1638,7 @@
         "helper missing moves the file aside (reload fails) and restores it so open succeeds after",
         "helper read_only fails a flush with the read-only message and restores writes after",
         "helper unreadable makes opening fail with an error reply and restores the file after",
+        "inspecting a free model answers with its properties and takes the model for that window",
         "length protocol request 1 (1in + 5mm)",
         "length protocol request 2 (1-1/2\")",
         "length protocol request 3 (19)",
@@ -1636,6 +1649,7 @@
         "one choice, one copy: no second outside save after ours",
         "one-off replay builds model.FCStd with its journal and views.json, and writes no status.json (H249)",
         "opening a model another window has is refused (one window per model)",
+        "opening a waiting model again takes FreeCAD's file, and saving goes on with no copy aside",
         "outside save detected for keep_mine units check",
         "outside save detected for reload units check",
         "outside save noticed before floor-copy rebuild check",
@@ -1680,7 +1694,7 @@
       "file": "worker/test_native.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 17.567,
+      "seconds": 28.067,
       "checks": [
         "...and at 12 mm thick, still through (the blind one, drawn at 18 mm, now only reaches 8..12 mm)",
         "25-step undo/amend walk always equals a fresh build",
@@ -1763,7 +1777,7 @@
       "file": "worker/test_op_contracts.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 10.979,
+      "seconds": 10.872,
       "checks": [
         "H194 Model.apply (below min) about",
         "H194 Model.apply (below min) message",
@@ -1991,69 +2005,10 @@
       "parsed": false
     },
     {
-      "file": "worker/test_outside_save.py",
-      "suite": "worker",
-      "runner": "python3",
-      "seconds": 35.878,
-      "checks": [
-        "FreeCAD reopens the saved reload with the model's file stem as its label",
-        "FreeCAD's rev 1 save keeps both boards' ops and drops newer actions after 52 more saves",
-        "FreeCAD's rev 1 save keeps both boards' ops and drops newer actions after worker restart",
-        "Keep Napkin's copies FreeCAD's file aside as <model>.freecad-<time>.FCStd",
-        "XML quotes, ampersand, angle bracket and degree sign survive with the same canonical op keys",
-        "a FreeCAD save changing only a property (no geometry) while closed opens external",
-        "a failed reload export keeps the last viewport export intact",
-        "a failed save restores Meta and a retry saves the new revision and journal",
-        "a file saved by Napkin reopens non-external",
-        "a flush of a held model copies FreeCAD's save aside before saving ours",
-        "a held model's file deleted and its window closed: the worker keeps running",
-        "a journal whose revision isn't the file's falls back to no ops",
-        "a journal with no file revision falls back to no ops",
-        "a later save keeps the floor in the journal",
-        "a new worker opens it as FreeCAD's (external, nothing recovered), the file untouched",
-        "a reload failure while writing the floor copy leaves the live document intact",
-        "a reload of a revision with a rejected action keeps only the ops that worked",
-        "a retried reload on a new worker after a crash drops post-rev ops and keeps the rev",
-        "a sync taking back an op below the floor is refused",
-        "after a deleted outside save fails reload, Keep Napkin's still saves ours",
-        "after an undo the reload keeps the revision's own ops and drops only the newer ones",
-        "after failed reload Keep Napkin's copies the unreadable file aside and saves ours",
-        "after failed reload the live document still exports both boards",
-        "an outside save is noticed without a sync, and the window told",
-        "an outside save of an older revision is noticed",
-        "an outside save with actions unsaved says so",
-        "an outside save with corrupt Document.xml fails reload instead of wiping the model",
-        "an unreadable journal falls back to the live revision",
-        "an unreadable outside save fails reload while the model is held",
-        "and no outside save is reported for our own save",
-        "and still answers the next window",
-        "autosave carries on after the choice",
-        "b2 is gone from the boards and b1 changed",
-        "failed reload leaves the outside file intact",
-        "no autosave writes over the outside save meanwhile",
-        "one choice, one copy: no second outside save after ours",
-        "reload answers with the model's ops and the board FreeCAD changed",
-        "reloading leaves FreeCAD's file as it is and writes no sidecars",
-        "the actions saved after the revision FreeCAD opened are dropped",
-        "the copy is FreeCAD's save, byte for byte",
-        "the pending actions land before the outside-save notification",
-        "the previous outside edit sets a floor and changes the live board",
-        "the reload journal saves the kept ops and their results",
-        "the reload takes the actions FreeCAD's save didn't have out of the list",
-        "the reload's rev is the session's (2), not the older file's",
-        "the reloaded board has FreeCAD's thickness (18 + 12)",
-        "then Napkin's version is the model, with every action",
-        "they stay in the journal as dropped, with the revision they came after",
-        "undo stops at the FreeCAD change (undo_floor = 2)",
-        "with nothing unsaved it says so, and gives the file's revision"
-      ],
-      "parsed": true
-    },
-    {
       "file": "worker/test_properties.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 8.464,
+      "seconds": 8.437,
       "checks": [
         "3-board cycle rejected and leaves prior fits intact",
         "H199 un-updated file is rejected on open with OLD_FILE_MSG",
@@ -2147,7 +2102,7 @@
       "file": "worker/test_runs.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 17.589,
+      "seconds": 28.63,
       "checks": [
         "a cut after the merges starts a third run",
         "a detached bump in a merge run is rejected (I08)",
@@ -2164,7 +2119,7 @@
       "file": "worker/test_scenario.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 47.228,
+      "seconds": 72.173,
       "checks": [
         "+X vertical cut tie: tied and depth 6",
         "+Z and +X ties follow deeper floor edits",
@@ -3137,73 +3092,10 @@
       "parsed": false
     },
     {
-      "file": "worker/test_serve.py",
-      "suite": "worker",
-      "runner": "python3",
-      "seconds": 43.749,
-      "checks": [
-        "Keep Napkin's writes over FreeCAD's save even with nothing unsaved, and keeps FreeCAD's aside",
-        "SERVE_STATUS_FILE=1 records sync status for suite comparison (H172)",
-        "a FreeCAD save that lands just before Napkin's autosave is not written over",
-        "a Keep Napkin's that can't save says why, and no autosave follows: the model goes on waiting",
-        "a command reply can follow unsolicited events",
-        "a drawing sync writes views.json even when the model can't be saved, and the save is retried after",
-        "a file still being written isn't reported until it holds still",
-        "a file touched but unchanged is not a FreeCAD save, and Napkin goes on saving",
-        "a flush with nothing pending saves nothing and answers ok",
-        "a save that fails tells the window that owns the model (save_failed: model, rev, error)",
-        "a sync on another window's model is refused too",
-        "a sync reply carries every board, and no bodies.json is written",
-        "a window leaving says bye (its model saved and let go)",
-        "a window that dies mid-request doesn't take the worker, or another window's unsaved work, with it",
-        "a window that moves to another model saves the one it left and frees it",
-        "a window that quits while another stays saves only its own models, and the worker stays",
-        "a window that vanishes without bye has its model saved and freed for another window",
-        "a window's leaving doesn't save a model it left earlier, now another window's",
-        "a worker started on port 0 binds a free port itself and reports it in SERVE_PORT_FILE (T47)",
-        "a worker stopping with no windows left tries a failed save once more first",
-        "a worker stops by itself after the last window leaves (SERVE_IDLE_EXIT)",
-        "after a failed save, the next change is saved by itself",
-        "after a reload, the mesh files of unchanged boards keep their names",
-        "after taking FreeCAD's version, the actions Napkin hadn't saved are never written over it",
-        "an open reply echoes its seq and model, so a late one can be told apart (T70)",
-        "and the window that has it is asked to come forward",
-        "autosave waits for a quiet moment, counted from the last reply",
-        "both get their own board, in their own document",
-        "both windows reach the same worker, which says who it is",
-        "bye on an unsaved model saves it before another window can open it, and the worker hangs up",
-        "each window opens its own model",
-        "every request for a model another window has is refused and changes nothing, inspect included",
-        "flush echoes its seq (T70)",
-        "hello carries the protocol version (serve.py PROTOCOL_VERSION), the same main.gd checks for",
-        "hello echoes its seq (T70)",
-        "helper Window.drop closes without bye while the worker keeps answering another window",
-        "helper Worker.kill ends the link (wait returns None) and restart gives a worker answering hello",
-        "helper missing moves the file aside (reload fails) and restores it so open succeeds after",
-        "helper read_only fails a flush with the read-only message and restores writes after",
-        "helper unreadable makes opening fail with an error reply and restores the file after",
-        "inspecting a free model answers with its properties and takes the model for that window",
-        "next ordinary edit+save after drawing export in serve does not re-generate views.json",
-        "once the folder is writable again the retry saves the same revision, and flush answers ok",
-        "one-off replay builds model.FCStd with its journal and views.json, and writes no status.json (H249)",
-        "opening a model another window has is refused (one window per model)",
-        "opening a waiting model again takes FreeCAD's file, and saving goes on with no copy aside",
-        "quit from the last window stops the worker",
-        "replay command is rejected as an unknown command (H176)",
-        "serve-mode sync without SERVE_STATUS_FILE writes no status.json (H172)",
-        "sync without nested oplog.name works and defaults result.oplog to live (H176)",
-        "the timer doesn't retry a failed save; flush does, and answers not ok with what failed",
-        "the window that owns a model hears when it's saved",
-        "then the other window can open it, with its work",
-        "waiting retrieves saved and focus events already buffered before the reply"
-      ],
-      "parsed": true
-    },
-    {
       "file": "worker/test_update_old_files.py",
       "suite": "worker",
       "runner": "freecadcmd",
-      "seconds": 7.816,
+      "seconds": 7.366,
       "checks": [
         "... and the model opens as changed outside Napkin, every op behind the undo floor",
         "FCStd Napkin* Meta keys, NapkinFloor.FCStd, and ContentSha256 updated",
@@ -3330,10 +3222,6 @@
       "file": "tools/test_featuretest.py"
     },
     {
-      "name": "--list runs worker/test_length_protocol.py with python3",
-      "file": "tools/test_featuretest.py"
-    },
-    {
       "name": "--list runs worker/test_native.py with freecadcmd",
       "file": "tools/test_featuretest.py"
     },
@@ -3347,10 +3235,6 @@
     },
     {
       "name": "--list runs worker/test_scenario.py with freecadcmd",
-      "file": "tools/test_featuretest.py"
-    },
-    {
-      "name": "--list runs worker/test_serve.py with python3",
       "file": "tools/test_featuretest.py"
     },
     {
@@ -3734,10 +3618,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "FreeCAD reopens the saved reload with the model's file stem as its label",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "FreeCAD tree has a Draft array",
       "file": "worker/test_scenario.py"
     },
@@ -3758,16 +3638,8 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "FreeCAD's rev 1 save keeps both boards' ops and drops newer actions after 52 more saves",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "FreeCAD's rev 1 save keeps both boards' ops and drops newer actions after worker restart",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "FreeCAD's rev 1 save keeps both boards' ops and drops newer actions after worker restart",
-      "file": "worker/test_outside_save.py"
     },
     {
       "name": "G04 fit follows a lengthened cut component with a nonzero placement",
@@ -3776,6 +3648,10 @@
     {
       "name": "G04 saved fit to a cut target follows its first resize after reopening",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "GATE_FULL=1 runs everything including deep scenario and fulltest",
+      "file": "tools/test_integrate.py"
     },
     {
       "name": "GRID above max (1000.01) fails",
@@ -4358,16 +4234,12 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "Keep Napkin's copies FreeCAD's file aside as <model>.freecad-<time>.FCStd",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "Keep Napkin's saves the window's units and preserves FreeCAD's in the aside copy",
       "file": "worker/test_link_composite.py"
     },
     {
       "name": "Keep Napkin's writes over FreeCAD's save even with nothing unsaved, and keeps FreeCAD's aside",
-      "file": "worker/test_serve.py"
+      "file": "worker/test_link_composite.py"
     },
     {
       "name": "Main's wrappers forward to tool_geometry.gd",
@@ -4412,6 +4284,18 @@
     {
       "name": "Moving partly over the edge detaches the drawing",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "P98 day gate on deep-covered file sets NAPKIN_SCENARIO_DEEP=1",
+      "file": "tools/test_integrate.py"
+    },
+    {
+      "name": "P98 day gate on mapped worker file runs dense + covering without deep or fulltest",
+      "file": "tools/test_integrate.py"
+    },
+    {
+      "name": "P98 day gate on unmapped file runs full feature suite without deep and names file",
+      "file": "tools/test_integrate.py"
     },
     {
       "name": "Paint clears hover and ignores a click off the model",
@@ -4512,10 +4396,6 @@
     {
       "name": "SERVE_STATUS_FILE=1 records sync status for suite comparison (H172)",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "SERVE_STATUS_FILE=1 records sync status for suite comparison (H172)",
-      "file": "worker/test_serve.py"
     },
     {
       "name": "SNAP_PX above max (60.01) fails",
@@ -4778,10 +4658,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "XML quotes, ampersand, angle bracket and degree sign survive with the same canonical op keys",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "ZOOM_STEP above max (0.991) fails",
       "file": "viewport/test_preferences.gd"
     },
@@ -5010,16 +4886,12 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "a FreeCAD save changing only a property (no geometry) while closed opens external",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "a FreeCAD save that lands just before Napkin's autosave is not written over",
-      "file": "worker/test_serve.py"
+      "file": "worker/test_link_composite.py"
     },
     {
       "name": "a Keep Napkin's that can't save says why, and no autosave follows: the model goes on waiting",
-      "file": "worker/test_serve.py"
+      "file": "worker/test_link_composite.py"
     },
     {
       "name": "a Move and a Move straight back, both undone before an answer, leave the board visible",
@@ -5086,10 +4958,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "a command reply can follow unsolicited events",
-      "file": "worker/test_serve.py"
-    },
-    {
       "name": "a conflict in another file stops the merge",
       "file": "tools/test_integrate.py"
     },
@@ -5138,10 +5006,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "a drawing sync writes views.json even when the model can't be saved, and the save is retried after",
-      "file": "worker/test_serve.py"
-    },
-    {
       "name": "a face push leaves the profile rejection armed",
       "file": "viewport/test_tool_context.gd"
     },
@@ -5166,10 +5030,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "a failed reload export keeps the last viewport export intact",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "a failed reload keeps the save pending and emits its error without sending anything",
       "file": "viewport/test_document.gd"
     },
@@ -5184,10 +5044,6 @@
     {
       "name": "a failed save restores Meta and a retry saves the new revision and journal",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "a failed save restores Meta and a retry saves the new revision and journal",
-      "file": "worker/test_outside_save.py"
     },
     {
       "name": "a failed sync while waiting on an outside save does not auto-reload or close the question",
@@ -5206,12 +5062,8 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "a file saved by Napkin reopens non-external",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "a file still being written isn't reported until it holds still",
-      "file": "worker/test_serve.py"
+      "file": "worker/test_link_composite.py"
     },
     {
       "name": "a file that prints no summary line fails, by name",
@@ -5223,7 +5075,7 @@
     },
     {
       "name": "a file touched but unchanged is not a FreeCAD save, and Napkin goes on saving",
-      "file": "worker/test_serve.py"
+      "file": "worker/test_link_composite.py"
     },
     {
       "name": "a fit stays on its face when the target is cut",
@@ -5234,20 +5086,12 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "a flush of a held model copies FreeCAD's save aside before saving ours",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "a flush that couldn't save blocks closing, with the reason",
       "file": "viewport/test_document.gd"
     },
     {
       "name": "a flush with nothing pending saves nothing and answers ok",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "a flush with nothing pending saves nothing and answers ok",
-      "file": "worker/test_serve.py"
     },
     {
       "name": "a folded journal that doesn't match its file leaves no side files",
@@ -5294,10 +5138,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "a held model's file deleted and its window closed: the worker keeps running",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "a hole drawn inside the moved assembly lands on its board",
       "file": "worker/test_native.py"
     },
@@ -5334,16 +5174,8 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "a journal whose revision isn't the file's falls back to no ops",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "a journal with no file revision falls back to no ops",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "a journal with no file revision falls back to no ops",
-      "file": "worker/test_outside_save.py"
     },
     {
       "name": "a late reload reply after keep_mine cannot hijack the pending keep_mine",
@@ -5360,10 +5192,6 @@
     {
       "name": "a later save keeps the floor in the journal",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "a later save keeps the floor in the journal",
-      "file": "worker/test_outside_save.py"
     },
     {
       "name": "a lettered placeholder keeps its letter",
@@ -5450,10 +5278,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "a new worker opens it as FreeCAD's (external, nothing recovered), the file untouched",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "a number taken only in Superseded counts as taken",
       "file": "tools/test_number_ids.py"
     },
@@ -5518,16 +5342,8 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "a reload failure while writing the floor copy leaves the live document intact",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "a reload of a revision with a rejected action keeps only the ops that worked",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "a reload of a revision with a rejected action keeps only the ops that worked",
-      "file": "worker/test_outside_save.py"
     },
     {
       "name": "a reload retry after reconnect carries the last accepted board snapshot",
@@ -5548,10 +5364,6 @@
     {
       "name": "a retried reload on a new worker after a crash drops post-rev ops and keeps the rev",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "a retried reload on a new worker after a crash drops post-rev ops and keeps the rev",
-      "file": "worker/test_outside_save.py"
     },
     {
       "name": "a retried reload still syncs the actions drawn after the first request on top",
@@ -5580,10 +5392,6 @@
     {
       "name": "a save that fails tells the window that owns the model (save_failed: model, rev, error)",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "a save that fails tells the window that owns the model (save_failed: model, rev, error)",
-      "file": "worker/test_serve.py"
     },
     {
       "name": "a save writes no NapkinOps, and a file that had one opens with the same ops",
@@ -5630,20 +5438,12 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "a sync on another window's model is refused too",
-      "file": "worker/test_serve.py"
-    },
-    {
       "name": "a sync reply carries every board, and no bodies.json is written",
-      "file": "worker/test_serve.py"
-    },
-    {
-      "name": "a sync taking back an op below the floor is refused",
       "file": "worker/test_link_composite.py"
     },
     {
       "name": "a sync taking back an op below the floor is refused",
-      "file": "worker/test_outside_save.py"
+      "file": "worker/test_link_composite.py"
     },
     {
       "name": "a test's first open doesn't adopt the history",
@@ -5662,28 +5462,24 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "a window leaving says bye (its model saved and let go)",
-      "file": "worker/test_serve.py"
-    },
-    {
       "name": "a window that dies mid-request doesn't take the worker, or another window's unsaved work, with it",
-      "file": "worker/test_serve.py"
+      "file": "worker/test_link_composite.py"
     },
     {
       "name": "a window that moves to another model saves the one it left and frees it",
-      "file": "worker/test_serve.py"
+      "file": "worker/test_link_composite.py"
     },
     {
       "name": "a window that quits while another stays saves only its own models, and the worker stays",
-      "file": "worker/test_serve.py"
+      "file": "worker/test_link_composite.py"
     },
     {
       "name": "a window that vanishes without bye has its model saved and freed for another window",
-      "file": "worker/test_serve.py"
+      "file": "worker/test_link_composite.py"
     },
     {
       "name": "a window's leaving doesn't save a model it left earlier, now another window's",
-      "file": "worker/test_serve.py"
+      "file": "worker/test_link_composite.py"
     },
     {
       "name": "a worker error is reported, nothing confirmed",
@@ -5694,20 +5490,12 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "a worker started on port 0 binds a free port itself and reports it in SERVE_PORT_FILE (T47)",
-      "file": "worker/test_serve.py"
-    },
-    {
       "name": "a worker stopping with no windows left tries a failed save once more first",
-      "file": "worker/test_serve.py"
-    },
-    {
-      "name": "a worker stops by itself after the last window leaves (SERVE_IDLE_EXIT)",
       "file": "worker/test_link_composite.py"
     },
     {
       "name": "a worker stops by itself after the last window leaves (SERVE_IDLE_EXIT)",
-      "file": "worker/test_serve.py"
+      "file": "worker/test_link_composite.py"
     },
     {
       "name": "accepted FreeCAD length adopts ft-in:1/16 and locks units",
@@ -5766,12 +5554,8 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "after a deleted outside save fails reload, Keep Napkin's still saves ours",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "after a failed save, the next change is saved by itself",
-      "file": "worker/test_serve.py"
+      "file": "worker/test_link_composite.py"
     },
     {
       "name": "after a merge, a standing branch (small-fixes) and its worktree are kept (P22)",
@@ -5779,15 +5563,11 @@
     },
     {
       "name": "after a reload, the mesh files of unchanged boards keep their names",
-      "file": "worker/test_serve.py"
-    },
-    {
-      "name": "after an undo the reload keeps the revision's own ops and drops only the newer ones",
       "file": "worker/test_link_composite.py"
     },
     {
       "name": "after an undo the reload keeps the revision's own ops and drops only the newer ones",
-      "file": "worker/test_outside_save.py"
+      "file": "worker/test_link_composite.py"
     },
     {
       "name": "after delete: changed is empty",
@@ -5814,16 +5594,8 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "after failed reload Keep Napkin's copies the unreadable file aside and saves ours",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "after failed reload the live document still exports both boards",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "after failed reload the live document still exports both boards",
-      "file": "worker/test_outside_save.py"
     },
     {
       "name": "after loading missing: changed_on_disk false",
@@ -5851,7 +5623,7 @@
     },
     {
       "name": "after taking FreeCAD's version, the actions Napkin hadn't saved are never written over it",
-      "file": "worker/test_serve.py"
+      "file": "worker/test_link_composite.py"
     },
     {
       "name": "all 20 format/rounding specs round-trip cleanly through parse_length & evaluate_length",
@@ -6002,10 +5774,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "an open reply echoes its seq and model, so a late one can be told apart (T70)",
-      "file": "worker/test_serve.py"
-    },
-    {
       "name": "an ordinary ======= line isn't a marker",
       "file": "tools/test_integrate.py"
     },
@@ -6014,32 +5782,16 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "an outside save is noticed without a sync, and the window told",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "an outside save of an older revision is noticed",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "an outside save of an older revision is noticed",
-      "file": "worker/test_outside_save.py"
     },
     {
       "name": "an outside save with actions unsaved says so",
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "an outside save with actions unsaved says so",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "an outside save with corrupt Document.xml fails reload instead of wiping the model",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "an outside save with corrupt Document.xml fails reload instead of wiping the model",
-      "file": "worker/test_outside_save.py"
     },
     {
       "name": "an unexplained quick exit still fails the gate",
@@ -6062,24 +5814,12 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "an unreadable journal falls back to the live revision",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "an unreadable outside save fails reload while the model is held",
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "an unreadable outside save fails reload while the model is held",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "and no outside save is reported for our own save",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "and no outside save is reported for our own save",
-      "file": "worker/test_outside_save.py"
     },
     {
       "name": "and nothing was committed",
@@ -6098,10 +5838,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "and still answers the next window",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "and that one is shown",
       "file": "viewport/test_document.gd"
     },
@@ -6116,10 +5852,6 @@
     {
       "name": "and the window that has it is asked to come forward",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "and the window that has it is asked to come forward",
-      "file": "worker/test_serve.py"
     },
     {
       "name": "another model's failed save is ignored",
@@ -6442,12 +6174,8 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "autosave carries on after the choice",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "autosave waits for a quiet moment, counted from the last reply",
-      "file": "worker/test_serve.py"
+      "file": "worker/test_link_composite.py"
     },
     {
       "name": "axis guide draws its 200 dashes",
@@ -6456,10 +6184,6 @@
     {
       "name": "b2 is gone from the boards and b1 changed",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "b2 is gone from the boards and b1 changed",
-      "file": "worker/test_outside_save.py"
     },
     {
       "name": "back to one hole",
@@ -6878,16 +6602,8 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "both get their own board, in their own document",
-      "file": "worker/test_serve.py"
-    },
-    {
       "name": "both windows reach the same worker, which says who it is",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "both windows reach the same worker, which says who it is",
-      "file": "worker/test_serve.py"
     },
     {
       "name": "branch with no Changed from the brief line merges with no stop",
@@ -6911,7 +6627,7 @@
     },
     {
       "name": "bye on an unsaved model saves it before another window can open it, and the worker hangs up",
-      "file": "worker/test_serve.py"
+      "file": "worker/test_link_composite.py"
     },
     {
       "name": "can't enter another from inside",
@@ -7966,10 +7682,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "each window opens its own model",
-      "file": "worker/test_serve.py"
-    },
-    {
       "name": "edge push follows raised rail",
       "file": "worker/test_properties.py"
     },
@@ -8031,7 +7743,7 @@
     },
     {
       "name": "every request for a model another window has is refused and changes nothing, inspect included",
-      "file": "worker/test_serve.py"
+      "file": "worker/test_link_composite.py"
     },
     {
       "name": "every tool is made with a ToolContext",
@@ -8092,10 +7804,6 @@
     {
       "name": "failed reload leaves the outside file intact",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "failed reload leaves the outside file intact",
-      "file": "worker/test_outside_save.py"
     },
     {
       "name": "failed run with unread fields passes",
@@ -8308,10 +8016,6 @@
     {
       "name": "flush echoes its seq (T70)",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "flush echoes its seq (T70)",
-      "file": "worker/test_serve.py"
     },
     {
       "name": "flush saves the units-only change",
@@ -8662,56 +8366,28 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "hello carries the protocol version (serve.py PROTOCOL_VERSION), the same main.gd checks for",
-      "file": "worker/test_serve.py"
-    },
-    {
       "name": "hello echoes its seq (T70)",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "hello echoes its seq (T70)",
-      "file": "worker/test_serve.py"
     },
     {
       "name": "helper Window.drop closes without bye while the worker keeps answering another window",
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "helper Window.drop closes without bye while the worker keeps answering another window",
-      "file": "worker/test_serve.py"
-    },
-    {
       "name": "helper Worker.kill ends the link (wait returns None) and restart gives a worker answering hello",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "helper Worker.kill ends the link (wait returns None) and restart gives a worker answering hello",
-      "file": "worker/test_serve.py"
     },
     {
       "name": "helper missing moves the file aside (reload fails) and restores it so open succeeds after",
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "helper missing moves the file aside (reload fails) and restores it so open succeeds after",
-      "file": "worker/test_serve.py"
-    },
-    {
       "name": "helper read_only fails a flush with the read-only message and restores writes after",
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "helper read_only fails a flush with the read-only message and restores writes after",
-      "file": "worker/test_serve.py"
-    },
-    {
       "name": "helper unreadable makes opening fail with an error reply and restores the file after",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "helper unreadable makes opening fail with an error reply and restores the file after",
-      "file": "worker/test_serve.py"
     },
     {
       "name": "helpers reload_reply and error_reply built from last_of(\"reload\") match seq and recover on retry",
@@ -8963,7 +8639,7 @@
     },
     {
       "name": "inspecting a free model answers with its properties and takes the model for that window",
-      "file": "worker/test_serve.py"
+      "file": "worker/test_link_composite.py"
     },
     {
       "name": "instance dimension edit succeeds",
@@ -10458,16 +10134,8 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "next ordinary edit+save after drawing export in serve does not re-generate views.json",
-      "file": "worker/test_serve.py"
-    },
-    {
       "name": "no autosave writes over the outside save meanwhile",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "no autosave writes over the outside save meanwhile",
-      "file": "worker/test_outside_save.py"
     },
     {
       "name": "no board, no unit",
@@ -10638,10 +10306,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "once the folder is writable again the retry saves the same revision, and flush answers ok",
-      "file": "worker/test_serve.py"
-    },
-    {
       "name": "one FreeCAD undo step per ok op",
       "file": "worker/test_native.py"
     },
@@ -10652,10 +10316,6 @@
     {
       "name": "one choice, one copy: no second outside save after ours",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "one choice, one copy: no second outside save after ours",
-      "file": "worker/test_outside_save.py"
     },
     {
       "name": "one crossing line left: area",
@@ -10688,10 +10348,6 @@
     {
       "name": "one-off replay builds model.FCStd with its journal and views.json, and writes no status.json (H249)",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "one-off replay builds model.FCStd with its journal and views.json, and writes no status.json (H249)",
-      "file": "worker/test_serve.py"
     },
     {
       "name": "only explicitly snapped arc ends bridge the source boundary",
@@ -10790,10 +10446,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "opening a model another window has is refused (one window per model)",
-      "file": "worker/test_serve.py"
-    },
-    {
       "name": "opening a model with a .napkin.json beside it says to run the updater and changes nothing",
       "file": "worker/test_scenario.py"
     },
@@ -10803,7 +10455,7 @@
     },
     {
       "name": "opening a waiting model again takes FreeCAD's file, and saving goes on with no copy aside",
-      "file": "worker/test_serve.py"
+      "file": "worker/test_link_composite.py"
     },
     {
       "name": "ordinary autosave sets Document.xml Label to the real model stem and leaves zero .FCBak files",
@@ -11432,10 +11084,6 @@
     {
       "name": "quit from the last window stops the worker",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "quit from the last window stops the worker",
-      "file": "worker/test_serve.py"
     },
     {
       "name": "random board IDs keep readable tree and status names",
@@ -12690,20 +12338,12 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "reload answers with the model's ops and the board FreeCAD changed",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "reload takes the units in FreeCAD's file",
       "file": "worker/test_link_composite.py"
     },
     {
       "name": "reloading leaves FreeCAD's file as it is and writes no sidecars",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "reloading leaves FreeCAD's file as it is and writes no sidecars",
-      "file": "worker/test_outside_save.py"
     },
     {
       "name": "removing an unknown op does nothing",
@@ -12852,10 +12492,6 @@
     {
       "name": "replay command is rejected as an unknown command (H176)",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "replay command is rejected as an unknown command (H176)",
-      "file": "worker/test_serve.py"
     },
     {
       "name": "replies neither resend the queued add nor re-emit op_added",
@@ -13176,10 +12812,6 @@
     {
       "name": "serve-mode sync without SERVE_STATUS_FILE writes no status.json (H172)",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "serve-mode sync without SERVE_STATUS_FILE writes no status.json (H172)",
-      "file": "worker/test_serve.py"
     },
     {
       "name": "set_material: creations matches contract.creates",
@@ -13506,10 +13138,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "sync without nested oplog.name works and defaults result.oplog to live (H176)",
-      "file": "worker/test_serve.py"
-    },
-    {
       "name": "syncing the same op list again succeeds",
       "file": "worker/test_scenario.py"
     },
@@ -13602,10 +13230,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "the actions saved after the revision FreeCAD opened are dropped",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "the answer for the current state is passed on",
       "file": "viewport/test_document.gd"
     },
@@ -13632,10 +13256,6 @@
     {
       "name": "the copy is FreeCAD's save, byte for byte",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "the copy is FreeCAD's save, byte for byte",
-      "file": "worker/test_outside_save.py"
     },
     {
       "name": "the copy sits across the plane",
@@ -13770,16 +13390,8 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "the pending actions land before the outside-save notification",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "the previous outside edit sets a floor and changes the live board",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "the previous outside edit sets a floor and changes the live board",
-      "file": "worker/test_outside_save.py"
     },
     {
       "name": "the real known-failures list holds only failures with an open Work list item",
@@ -13794,16 +13406,8 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "the reload journal saves the kept ops and their results",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "the reload takes the actions FreeCAD's save didn't have out of the list",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "the reload takes the actions FreeCAD's save didn't have out of the list",
-      "file": "worker/test_outside_save.py"
     },
     {
       "name": "the reload's ops are the list, with the action drawn meanwhile on top",
@@ -13814,16 +13418,8 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "the reload's rev is the session's (2), not the older file's",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "the reloaded board has FreeCAD's thickness (18 + 12)",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "the reloaded board has FreeCAD's thickness (18 + 12)",
-      "file": "worker/test_outside_save.py"
     },
     {
       "name": "the report names each placeholder, its number and its files",
@@ -13866,10 +13462,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "the timer doesn't retry a failed save; flush does, and answers not ok with what failed",
-      "file": "worker/test_serve.py"
-    },
-    {
       "name": "the viewport's predicted fit length matches FreeCAD's",
       "file": "worker/test_scenario.py"
     },
@@ -13878,16 +13470,8 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "the window that owns a model hears when it's saved",
-      "file": "worker/test_serve.py"
-    },
-    {
       "name": "then Napkin's version is the model, with every action",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "then Napkin's version is the model, with every action",
-      "file": "worker/test_outside_save.py"
     },
     {
       "name": "then it asks the worker to save this model",
@@ -13906,16 +13490,8 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "then the other window can open it, with its work",
-      "file": "worker/test_serve.py"
-    },
-    {
       "name": "they stay in the journal as dropped, with the revision they came after",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "they stay in the journal as dropped, with the revision they came after",
-      "file": "worker/test_outside_save.py"
     },
     {
       "name": "tilted fit mode 1",
@@ -14382,10 +13958,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "undo stops at the FreeCAD change (undo_floor = 2)",
-      "file": "worker/test_outside_save.py"
-    },
-    {
       "name": "undo the array uses FreeCAD undo",
       "file": "worker/test_scenario.py"
     },
@@ -14722,10 +14294,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "waiting retrieves saved and focus events already buffered before the reply",
-      "file": "worker/test_serve.py"
-    },
-    {
       "name": "walk used FreeCAD undo, not rebuilds",
       "file": "worker/test_native.py"
     },
@@ -14792,10 +14360,6 @@
     {
       "name": "with nothing unsaved it says so, and gives the file's revision",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "with nothing unsaved it says so, and gives the file's revision",
-      "file": "worker/test_outside_save.py"
     },
     {
       "name": "with_format keeps compatible rounding and resets incompatible",
