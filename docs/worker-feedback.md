@@ -315,3 +315,7 @@
 ### 2026-12-04 04:09 — H282 (codex, 01a24074-c291-7842-8f55-93b15442b3af, first submit)
 - **How was working on this job in our code base?** The worker and viewport now name bad message fields at the socket. The quick suite passed with fewer parallel feature workers after the background save checker timed out once. The recorded suites match the H286 parent.
 - **Any improvements you can think of?** When a job is stacked on a pending branch, bring main into the worker branch before implementing so merged dependencies such as H280 are visible from the start. Compare any changed recordings with the stacked baseline before attributing them to the current job.
+
+### 2026-12-04 07:09 — H290 (gemini, 7f28ca68-9ac5-4b82-a2c0-3a4f1640f044, first submit)
+- **How was working on this job in our code base?** Nothing blocked the job; the only small friction was Godot's RotatedFileLogger segfaulting when --log-file is given a relative path while taking the standalone 800x500 screenshot.
+- **Any improvements you can think of?** A --resolution flag or helper note for taking 800x500 quick-lane screenshots would make layout-fit checks even faster.
