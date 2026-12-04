@@ -31,6 +31,7 @@ func make_menus() -> void:
 				  ["Open…", "open", KEY_MASK_META | KEY_O], [],
 				  ["Show in Finder", "reveal", 0], [], ["Drawing and cut list (D)", "drawing", 0]]],
 		["Edit", [["Undo", "undo", KEY_MASK_META | KEY_Z], ["Redo", "redo", KEY_MASK_META | KEY_MASK_SHIFT | KEY_Z], [], ["Make assembly", "assemble", KEY_MASK_META | KEY_G],
+				  ["Ungroup", "ungroup", KEY_MASK_META | KEY_MASK_SHIFT | KEY_G],
 				  ["Delete (⌫)", "delete", 0], ["Make unique (U)", "unique", 0], ["Detach from array", "detach", 0], [],
 				  ["Hide (H)", "hide", 0], ["Unhide selected", "unhide_selected", 0], ["Unhide last", "unhide_last", 0],
 				  ["Unhide all (Shift+H)", "unhide_all", 0]]],
@@ -50,6 +51,15 @@ func make_menus() -> void:
 		NativeMenu.add_submenu_item(main_menu, group[0], rid)
 	update_menu_checks()
 	_build_units_menu()
+	NativeMenu.set_popup_open_callback(menus["Edit"], update_ungroup_item)   # the board list changes without a signal
+	update_ungroup_item()
+
+
+func update_ungroup_item() -> void:
+	"""Edit > Ungroup is off without an assembly to take apart, and for a mirror group (T238)."""
+	if not menus.has("Edit"): return
+	var i := NativeMenu.find_item_index_with_tag(menus["Edit"], "ungroup")
+	if i >= 0: NativeMenu.set_item_disabled(menus["Edit"], i, not m.sel.can_ungroup())
 
 
 var units_menu_rid := RID()
@@ -111,6 +121,7 @@ func run(tag) -> void:
 		"undo": m.undo()
 		"redo": m.redo()
 		"assemble": m.sel.make_assembly()
+		"ungroup": m.sel.ungroup()
 		"unique": m.sel.linked_op("make_unique")
 		"detach": m.sel.linked_op("detach")
 		"delete": m.tools[m.tool].reset(); m.sel.delete_selected()

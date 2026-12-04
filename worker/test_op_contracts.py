@@ -98,6 +98,10 @@ def _prepare_op(m, op_id, contract, include_optional, shared):
     elif op_type == "make_assembly":
         op["targets"] = [_make_board(m, "asm")]
         op["new_id"] = _next_tag("asm")
+    elif op_type == "ungroup":
+        pair = [_make_board(m, "ug"), _make_board(m, "ug")]
+        m.apply({"id": _next_tag("as"), "type": "make_assembly", "targets": pair, "new_id": _next_tag("ug_asm")})
+        op["targets"] = pair[:1]
     elif op_type == "detach":
         src = _make_board(m, "arr")
         c1, c2 = _next_tag("arr_c"), _next_tag("arr_c")

@@ -9,18 +9,33 @@ import FreeCAD as App
 from common import OpError, V, add_props, unit
 from naming import set_label
 
-CONTRACT = {
-    "type": "make_assembly",
-    "fields": {
-        "targets": {"required": True, "kind": "[string]"},
-        "new_id": {"required": True, "kind": "string"},
-        "name": {"required": False, "kind": "string"},
-        "box": {"required": False, "kind": "bool", "default": False},
+CONTRACTS = [
+    {
+        "type": "make_assembly",
+        "fields": {
+            "targets": {"required": True, "kind": "[string]"},
+            "new_id": {"required": True, "kind": "string"},
+            "name": {"required": False, "kind": "string"},
+            "box": {"required": False, "kind": "bool", "default": False},
+        },
+        "refers_to": ["targets"],
+        "creates": ["id", "new_id"],
+        "tool": "viewport/selection.gd",
     },
-    "refers_to": ["targets"],
-    "creates": ["id", "new_id"],
-    "tool": "viewport/selection.gd",
-}
+    {
+        "type": "ungroup",
+        "fields": {
+            "targets": {"required": True, "kind": "[string]",
+                        "description": "Boards that leave their assembly; a board's row leaves with it."},
+        },
+        "refers_to": ["targets"],
+        "creates": ["id"],
+        "tool": "viewport/selection.gd",
+    },
+]
+MIRROR_STAYS = "a mirror group stays together: delete the mirror instead"
+_FIXED_TYPES = ("App::Origin", "App::Line", "App::Plane", "App::Point")
+_DERIVED_TYPES = ("Part::Cut", "Part::MultiFuse", "Part::Compound", "Part::Extrusion")
 
 
 class AssemblyActions:
@@ -185,6 +200,133 @@ class AssemblyActions:
             anchor = min(members, key=nearest_corner) if op.get("box") else members[0]
             self.place_assembly(g, anchor.BodyId)
         return list(op["targets"])
+
+    def op_ungroup(self, op):
+        """T238: the target boards leave their assembly without moving; a row leaves whole (its holder stops following
+        the assembly), an assembly left with one member or none goes, and a pulled piece that leaves starts at its
+        corner nearest the model's origin (A48)."""
+        self.doc.recompute()
+        groups = {}
+        for bid in dict.fromkeys(op["targets"]):
+            obj = self.body(bid)
+            g = self.assembly_of(obj)
+            if g is None:
+                raise OpError(f"'{bid}' isn't in an assembly", about=[bid])
+            if getattr(g, "SSKind", "") == "mirror":
+                raise OpError(MIRROR_STAYS, about=[bid])
+            groups.setdefault(g.Name, (g, []))[1].append(obj)
+        sources = self.row_sources()
+        changed, kept, pieces = [], [], set()
+        for g, chosen in groups.values():
+            members = self.assembly_members(g)
+            rows = {self.row_of(o, sources) for o in chosen} - {""}
+            leaving = [o for o in members if o in chosen or self.row_of(o, sources) in rows]
+            if len(members) - len(leaving) <= 1:
+                leaving = members
+            pose = self.assembly_pose(g)
+            pieces |= {o.BodyId for o in leaving
+                       if getattr(o, "SSPulledFrom", "") or o.BodyId == getattr(g, "SSPulledPiece", "")}
+            for obj in leaving:
+                self.release_from_assembly(obj, pose)
+                g.removeObject(obj)
+            if leaving == members:
+                for other in self.doc.Objects:      # nothing else may keep following the pose that goes
+                    if other is not pose and self.follows_motion(other, pose):
+                        self.clear_motion(other, "Base" if self.is_mirror(other) else "Placement.Base", pose)
+                if pose is not None:
+                    self.doc.removeObject(pose.Name)
+                self.doc.removeObject(g.Name)
+            else:
+                kept.append(g)
+            changed += [o.BodyId for o in leaving]
+        self.doc.recompute()
+        for g in kept:                              # a departed anchor hands the frame to a member that stays
+            self.place_assembly(g)
+        for bid in sorted(pieces):
+            obj = self.body(bid)
+            if getattr(obj, "SSPulledFrom", ""):
+                obj.SSPulledFrom = ""
+            self.rebase_at_corner(obj, V(0, 0, 0))
+        return changed
+
+    def release_from_assembly(self, obj, pose):
+        """Stop `obj` (and its rows and hidden mirror inputs) following the assembly's position, where it is now."""
+        if pose is None:
+            return
+        followers = [obj, *(a for a in self.arrays_of(obj) if a.SSSource == obj.BodyId)]
+        src = obj
+        while self.is_mirror(src):
+            src = self.mirror_source(src)
+            if getattr(src, "SSRole", "") in ("source", "deleted"):
+                followers.append(src)
+        for o in followers:
+            self.clear_motion(o, "Base" if self.is_mirror(o) else "Placement.Base", pose)
+
+    @staticmethod
+    def _base_drawing(part):
+        """The drawing a board's first extrusion pulled (through cuts, merges and fits), or None."""
+        cur, seen = getattr(part, "Tip", None), set()
+        while cur is not None and cur.Name not in seen:
+            seen.add(cur.Name)
+            if cur.TypeId == "Part::Extrusion":
+                return cur.Base
+            if cur.TypeId == "Part::MultiFuse" and getattr(cur, "Shapes", None):
+                cur = cur.Shapes[0]
+            else:
+                cur = getattr(cur, "SSStock", None) or getattr(cur, "Base", None)
+        return None
+
+    def rebase_at_corner(self, obj, origin):
+        """A48: put a board's start at its drawing's corner nearest `origin`, without moving it in the world.
+        A rectangle is redrawn from that corner (its sides turned so the normal stays, as `_rect_from_corner`), a
+        face keeps its axes; circles and polygons keep their centre. A shared definition isn't re-based (its other
+        instances or row would carry the change). Returns whether the board's start changed."""
+        if obj.TypeId == "App::Part":
+            part, frame = obj, obj.Placement
+        elif self.is_instance(obj) and not self.linked_instances(obj) and not self.arrays_of(obj):
+            part, frame = obj.LinkedObject, obj.Placement.multiply(obj.LinkedObject.Placement)
+        else:
+            return False
+        drawing = self._base_drawing(part)
+        if drawing is None or drawing.TypeId not in ("Part::Plane", "Part::Feature") or drawing not in part.Group:
+            return False
+        if drawing.TypeId == "Part::Plane":
+            p0, rot = drawing.Placement.Base, drawing.Placement.Rotation
+            ex, ey = rot.multVec(V(drawing.Length.Value, 0, 0)), rot.multVec(V(0, drawing.Width.Value, 0))
+            starts = [(p0, ex, ey), (p0 + ex, ey, ex * -1), (p0 + ex + ey, ex * -1, ey * -1), (p0 + ey, ey * -1, ex)]
+            corner = self.corner_nearest([frame.multVec(s[0]) for s in starts], origin)
+            start, sx, sy = next(s for s in starts if (frame.multVec(s[0]) - corner).Length < 1e-6)
+            delta = App.Placement(start, App.Rotation(unit(sx), unit(sy), unit(sx.cross(sy)), "ZXY"))
+        else:
+            face = drawing.Shape.Faces[0] if drawing.Shape.Faces else drawing.Shape
+            wire = face.OuterWire.OrderedVertexes if hasattr(face, "OuterWire") else face.Vertexes
+            corner = self.corner_nearest([frame.multVec(v.Point) for v in wire], origin)
+            delta = App.Placement(frame.inverse().multVec(corner), App.Rotation())
+        if delta.isIdentity(1e-9):
+            return False
+        inv = delta.inverse()
+        for feat in part.Group:
+            if feat.TypeId in _FIXED_TYPES:
+                continue
+            if feat is drawing and feat.TypeId == "Part::Plane":
+                feat.Placement, feat.Length, feat.Width = App.Placement(), sx.Length, sy.Length
+            elif feat.TypeId == "Part::Extrusion":
+                feat.Dir = inv.Rotation.multVec(feat.Dir)
+            elif feat.TypeId in _DERIVED_TYPES:
+                feat.touch()
+            elif feat.TypeId == "Part::Feature":
+                if hasattr(feat, "SSFitCorners"):
+                    feat.SSFitCorners = [inv.multVec(p) for p in feat.SSFitCorners]
+                where = feat.Placement
+                feat.Placement = App.Placement()
+                shape = feat.Shape.copy()
+                shape.transformShape(inv.multiply(where).toMatrix(), True)
+                feat.Shape = shape
+            elif hasattr(feat, "Placement"):
+                feat.Placement = inv.multiply(feat.Placement)
+        obj.Placement = obj.Placement.multiply(delta)
+        self.doc.recompute()
+        return True
 
     @staticmethod
     def linked_pull_id(kind, piece, anchor):

@@ -421,7 +421,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T235 | The Properties panel fits its width for a board in an assembly (H286: the position's ex... | Open |
 | T236 | A joined pull's draft (⌥) keeps the board's sides and outline until FreeCAD answers (H286) | Open |
 | T237 | An array's Number is editable in the Properties panel: an op adds or removes a row's co... | Open |
-| T238 | Ungroup / leave assembly: a board can be taken out of an assembly, re-based at its corn... | On the board (H293) |
+| T238 | Ungroup / leave assembly: a board can be taken out of an assembly, re-based at its corn... | Open |
 | T239 | Load-aware tests: every test wait scales with the machine's load, so a busy machine doe... | On the board (H294) |
 
 ## Tunables

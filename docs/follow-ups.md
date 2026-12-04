@@ -88,3 +88,5 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H291 (2026-12-04): `tests/reference/facetest` and `tests/reference/mirrortest` (and `viewport/tests/suites/join.gd`) still expect pre-A49 join-by-default behaviour and need refreshing for H286/A49.
 - H292 (2026-12-04): no draft appears for a Number edit until FreeCAD answers (same as other panel edits today); G01 would want the new copies drawn at once.
 - H292 (2026-12-04): empty slots left by an earlier Delete inside the row stay empty; Number only adds or removes at the end (the brief's words). Number shows Count + 1, so it overstates the boards in a row with a gap (I87).
+- H293 (2026-12-04): the viewport knows a mirror group only by a member carrying a mirror plane (as `mirror_plane_of_context`); an ordinary assembly holding a mirrored board shows Ungroup disabled. bodies.json could carry the assembly's kind.
+- H293 (2026-12-04): a shared piece (A50 links with siblings, or a row) isn't re-based: its definition's other instances would carry the change. Copies of a whole face-pull component don't carry `SSPulledPiece`, so their pieces keep their start.

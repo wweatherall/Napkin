@@ -335,3 +335,7 @@
 ### 2026-12-04 07:35 — H292 (claude, c1e33680-e26c-4233-b84c-2af4a9c2d93c, first submit)
 - **How was working on this job in our code base?** The brief's reading path was right and enough; the quick-step check was what found the real bug (selection not following the row).
 - **Any improvements you can think of?** A brief adding an op type could list the two tests that pin the op list (test_op_contracts sample, 99_op_registry) in Touches up front.
+
+### 2026-12-04 07:50 — H293 (claude, 3710ae5b-9bea-413d-8b52-20776dcbc312, first submit)
+- **How was working on this job in our code base?** The brief's reading path was right and enough; the one surprise was that a plain face pull never marks its piece, so A48's second half had nothing to key on.
+- **Any improvements you can think of?** A brief that relies on a mark (like SSPulledFrom) could say which ops set it; a grep would have saved me a failed run.
