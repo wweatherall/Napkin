@@ -29,7 +29,7 @@ PINS = {
     "protocol": [
         ("worker/serve.py", "PROTOCOL_VERSION", "PROTOCOL_VERSION"),
         ("viewport/main.gd", "PROTOCOL_VERSION", "PROTOCOL_VERSION"),
-        ("worker/test_serve.py", None, "pins PROTOCOL_VERSION"),
+        ("worker/test_link_composite.py", None, "pins PROTOCOL_VERSION"),
     ],
 }
 
@@ -203,7 +203,7 @@ def main(argv=None) -> int:
     parser.add_argument("specs", nargs="*", metavar="<file>[:<function>]", help="Files or file:function specs to include")
     parser.add_argument("--new-op", action="store_true", help="Include places that pin a new op")
     parser.add_argument("--new-tool", action="store_true", help="Include places that pin a new tool")
-    parser.add_argument("--protocol", action="store_true", help="Include PROTOCOL_VERSION sites and worker/test_serve.py")
+    parser.add_argument("--protocol", action="store_true", help="Include PROTOCOL_VERSION sites and worker/test_link_composite.py")
     args = parser.parse_args(argv)
 
     if not args.specs and not (args.new_op or args.new_tool or args.protocol):
