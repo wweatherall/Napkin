@@ -268,3 +268,7 @@
 ### 2026-12-03 20:16 — H273 (claude, 3dc37fbf-62d4-44bd-8cbb-ecc5465841fd, first submit)
 - **How was working on this job in our code base?** The brief was clear and the report's tables made the test fixes one-liners; the trial branch was a great starting point. Touches missed 99_regions.py (19 checks read a drawing's local bounds).
 - **Any improvements you can think of?** A helper that gives an object's world shape through its parents (Part.getShape doesn't add a parent App::Part's Placement) would save every test that reads a feature inside a board from making the same mistake I did twice.
+
+### 2026-12-03 22:13 — H274 (codex, 01a23f21-2fdd-7171-aecb-46726aea3ba8, first submit)
+- **How was working on this job in our code base?** The placement inventory and named FreeCAD checks made it possible to trace a row move through native expressions and see which mirror moved twice or stood still.
+- **Any improvements you can think of?** For future placement briefs, include the dependency direction between a holder and its members, with one nested row example. The native group reference cycle was easier to catch in a small probe than in the full scenario.
