@@ -350,3 +350,7 @@
 ### 2026-12-04 09:21 — H296 (gemini, 151f3e7d-a56a-43f5-ae36-9e0693fe1072, first submit)
 - **How was working on this job in our code base?** Clean digest brief with exact entry keys and reading path; H295 was already merged on main so its 3 P22 fixes were easy to verify.
 - **Any improvements you can think of?** Deduplicated unread_feedback keys on read in tools/job.py as a P22 fix; remaining live items are in the handoff recommendations.
+
+### 2026-12-04 10:00 — H297 (codex, 01a241b9-1d93-7ad0-b0d6-82a8f4d45233, first submit)
+- **How was working on this job in our code base?** The reading path exposed the target-selection bug quickly. The move of the already-flipped component was the hardest part to verify, because the other mirrors still read its hidden inputs. The full recording made that regression visible.
+- **Any improvements you can think of?** For recorded suites that split or fuse solids, provide a way to compare fused geometry by component before a reference is refreshed. It would make the exact FreeCAD comparison repeatable without a one-off scratch script.
