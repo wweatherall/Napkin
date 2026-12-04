@@ -24,8 +24,10 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | A37 | Opening a model whose file and journal don't match: the newest file on disk is the mode... | Superseded |
 | A38 | When Shop Sketch takes in a FreeCAD edit (opening a file changed outside it, or reloadi... | Superseded |
 | A42 | One file per model: everything Napkin keeps about a model (its edit history and results... | Superseded |
+| A46 | A board's Placement is where it is: the board (or its copy) holds its position in the m... | Superseded |
 | G07 | One meaning per colour: violet cuts, red rejects, amber is new; nothing else uses them ... | Superseded |
 | G11 | Nothing rests on memory: every decision is logged, every behaviour has a named test, an... | Superseded |
+| G15 | Nothing rests on memory: every decision is logged, every behaviour of the app has a nam... | Superseded |
 | I03 | Snapping: corners within 14 px, otherwise a 10 mm grid (G toggles). | Superseded |
 | I04 | A rectangle on the ground makes a new board. | Superseded |
 | I07 | Cut previews are violet. | Superseded |
@@ -47,6 +49,7 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | P11 | Agents work in parallel by files, not topics: each job lists the files it expects to to... | Superseded |
 | P12 | One Claude session is the integrator: it keeps the Work list, hands out jobs to other C... | Superseded |
 | P13 | One Claude session is the integrator: it keeps the Work list, hands out jobs to other C... | Superseded |
+| P18 | The merge gate is tools/gate.sh: the quick test, then the full test, one verdict. | Superseded |
 | P27 | A worker session does at most 3 jobs in a row: after job.py done it takes the next Read... | Superseded |
 | P28 | ARCHITECTURE.md and docs/protocol.md are the integrator's: a worker doesn't edit them; ... | Superseded |
 | P29 | Target agent system separates worker, integrator, architect, dispatcher/time manager, i... | Superseded |
@@ -68,6 +71,7 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | P77 | While Gemini has 10% or less left of its 5-hour or weekly quota, the hopper gives it no... | Superseded |
 | P82 | Worker feedback is batched: SUBMIT_JOB.py still records it in docs/worker-feedback.md, ... | Superseded |
 | P83 | The hopper gives Codex and Gemini no new job unless more than 15% of both their 5-hour ... | Superseded |
+| P94 | During the day a merge runs only what is most useful, and its GUI tests are one short b... | Superseded |
 | W03a | Hard cell-shaped pigment and per-cell flip timing. | Superseded |
 | W04a | Wave starts only after FreeCAD confirms. | Superseded |
 | W05a | Edits: pigment ripple only; while waiting, an extra amber ring pulses. | Superseded |
@@ -280,9 +284,12 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T214 | Probe: what slows our jobs down, from the records: returns, conflicts, files that queue... | Done |
 | T215 | A board no longer vanishes after an undo or a rejected Move before FreeCAD answers: one... | Done |
 | T216 | Sync on a big model ~8x faster: stock frames cached with the board entry, the array ind... | Done |
+| T217 | No stall on the first action or after a reload: warm the draft and wave shaders at star... | Done |
 | T218 | Workflow friction (H263): agent-handoff.md's generated lists stop being committed; the ... | Done |
 | T219 | The hopper routes by job size (P89): For: large / medium / small in briefs; hopper_sett... | Done |
 | T220 | ARCHITECTURE.md in levels: decide with William whether the map is useful and how to mak... | Done |
+| T221 | Briefs list their files from the tools: one command builds a brief's Touches from the f... | Done |
+| T222 | Worker feedback becomes a hopper job (P93): at 10 unread entries the hopper queues a di... | Done |
 
 ## Details
 

@@ -36,7 +36,8 @@ worktree (T102).
    relies on: do what serves its purpose and say so in your response (step 6), don't stop (P44). Not for
    anything William would notice (behaviour, wording he sees, what is saved: ask, step 5), and never drop a
    "What can fail" case or a check, only change how one is met.
-4. Run tests and long commands in the background as `python3 tools/job.py run -- <command>`: past 10 minutes it
+4. Run tests and long commands in the background as `python3 tools/job.py run -- <command>` (e.g.
+   `python3 tools/job.py run -- python3 tools/job.py test`): past 10 minutes it
    stops them and prints HUNG, and the fix is yours (P40); `python3 tools/job.py check` lists your processes.
    Quick test (`tools/TEST_YOUR_CODE_FAST.sh` — don't invoke `godot` directly without a running worker) after every change;
    commit when it passes. Set no timer: after 30 minutes with no commit, test or job.py command, the integrator is told (P24).
@@ -71,10 +72,18 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H268 | medium | **Ready** | T221: briefs list their files from the tools | [H268](docs/handoff/H268-touches-from-the-tools.md) |  |
-| H270 | large | **Done**: for review (claude) | T183: trial: a board's Placement is where it is (A46), and every placement FreeCAD keeps on a board | [H270](docs/handoff/H270-placement-trial.md) |  |
-| H271 | medium | **Ready** | T173: by day the GUI tests are one short burst; the full suites and mutation run at night | [H271](docs/handoff/H271-day-burst-night-batch.md) |  |
-| H272 | small | **Ready** | Worker feedback digest: 42 entries | [H272](docs/handoff/H272-feedback-digest.md) |  |
+| H271 | medium | **Stale** (gemini, no beat since 07:06) | T173: by day the GUI tests are one short burst; the full suites and mutation run at night | [H271](docs/handoff/H271-day-burst-night-batch.md) |  |
+| H273 | large | Queued | A47 step 1: a board holds where it is and which way it faces; what's inside it sits at zero | [H273](docs/handoff/H273-boards-hold-their-place.md) | H276 |
+| H274 | large | Queued | A47 step 2: an array or an assembly holds its position; the first member sits at zero inside it | [H274](docs/handoff/H274-arrays-and-assemblies-hold-their-place.md) | H273 |
+| H275 | medium | Queued | A47 step 3: the one-time updater brings old files to the new layout | [H275](docs/handoff/H275-old-files-to-a47.md) | H274 |
+| H276 | medium | **Ready** | Retire the eight worker tests whose every caught mutant another test also catches | [H276](docs/handoff/H276-retire-twinned-worker-tests.md) |  |
+| H277 | medium | Queued | Fold test_serve, test_outside_save and test_length_protocol into the link composite and retire them | [H277](docs/handoff/H277-fold-link-tests-into-composite.md) | H276 |
+| H278 | small | Queued | The merge gate runs the tests covering what the change touches (P98) | [H278](docs/handoff/H278-gate-runs-what-the-change-touches.md) | H271 |
+| H279 | large | Queued | Shared facts live only in memory: the worker sends them in hello | [H279](docs/handoff/H279-facts-in-memory.md) | H276 |
+| H280 | large | Queued | Log where the viewport's prediction and FreeCAD's answer disagree, for review with worker feedback | [H280](docs/handoff/H280-log-prediction-mismatches.md) | H279 |
+| H281 | large | Queued | Self-checking saves: reopen and compare the saved file when the person has paused and the CPU is free | [H281](docs/handoff/H281-save-check-when-idle.md) | H279 |
+| H282 | large | Queued | Message checks: every message is checked against the protocol table as it is sent and received | [H282](docs/handoff/H282-message-checks.md) | H280 |
+| H283 | large | Queued | Checks for saving, reopening and taking in FreeCAD's save that the mutation run found unchecked | [H283](docs/handoff/H283-save-and-reopen-checks.md) | H276 |
 
 <!-- end of job table -->
 

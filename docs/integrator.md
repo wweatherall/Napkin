@@ -49,12 +49,13 @@ the response) and CLAUDE.md; this page says what the integrator does with them. 
   question; stale jobs and launch failures still wake at once), with no need to restart the hopper after a clear.
   Questions don't hold the queue (P74): a waiting worker idles while the hopper launches the next takeable job, and
   stacks overlapping Ready jobs onto `done` branches (`base:`). A board with no Pace line runs one at a time (P75). Leave the integrator running or close it: either way,
-  when all work pauses, the hopper wakes a running `WAIT_FOR_THE_HOPPER.py` or starts a new integrator with William's
-  standing permission (`launch.py integrator`, P74) after the quiet interval in `tools/hopper_settings.toml`
-  (`integrator_quiet_minutes`, initially 20). Merges, answers and returns refresh the holder's activity. A waiter's
-  wake counts for any pause during that interval, even as the jobs under review or the questions change. The wake
-  line shows how recently the integrator was active. If the integrator crashes just after a merge, the hopper may
-  wait the whole interval. A hopper-started integrator whose `--hopper` lock request reports a recent holder
+  when all work pauses, the hopper wakes a running `WAIT_FOR_THE_HOPPER.py`, or starts a new integrator with William's
+  standing permission (`launch.py integrator`, P74) only when no integrator is open (William, 2026-12-01: the quiet
+  interval kept starting extra integrators beside an idle one). Open means a `claude` process run with
+  `--remote-control integrator-...` or a Terminal window whose Claude title names an integrator (`job.py
+  live_integrators`); while one is open the hopper doesn't start another but wakes it in its window: it types a wake line into that Terminal tab (`wake_open_integrator`: the lock holder's window when it can tell, once per `integrator_quiet_minutes`, not while the holder was active within them), so an integrator waiting on William still gets the pause. The hopper watcher (or the lock holder)
+  opens a new one on William's word with `START_AN_INTEGRATOR.py <session> "<his words>"`, which takes the lock with
+  `--william`, refused while one is open unless `--anyway`. A hopper-started integrator whose `--hopper` lock request reports a recent holder
   stands down and leaves the lock with that holder. A `--forever` hopper runs `caffeinate -i` from its start and stops it
   when nothing is left anywhere (no job in progress, waiting, done or returned, no launch pending, nothing to launch),
   starting it again when work comes back (William, 2026-11-28). When the batch is submitted, merge all `done` jobs together with
@@ -65,6 +66,8 @@ the response) and CLAUDE.md; this page says what the integrator does with them. 
 - The gate reruns a failed feature test once, alone, and its verdict says `passed on rerun: <test>`. Every verdict and
   failing check goes to `.git/napkin-gate-verdicts.jsonl` (T218). Flaky and recurring checks by count:
   `jq -r '.failed[]' .git/napkin-gate-verdicts.jsonl | sort | uniq -c | sort -rn`.
+- At 10 unread worker feedback entries the hopper queues a `feedback-digest` job and commits it on main (push it with
+  the next merge); act on its `For the integrator:` lines and bring William only what changes what he'd notice (P93).
 - **Kill switch** (William, 2026-11-28): `python3 tools/STOP_THE_HOPPER.py <your session name>` stops the running
   hopper at its next poll (outside the sandbox); only the lock holder or the hopper watcher (P81) may, and running workers carry on; add
   a reason as a second argument so nobody restarts a hopper stopped on purpose. Restart it with

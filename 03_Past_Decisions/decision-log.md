@@ -39,7 +39,7 @@ One subject per decision; the Decisions column is generated.
 |---|---|---|
 | Product | What Shop Sketch is for and the feel it aims at. | I01, P04, P51 |
 | Architecture | The processes, the worker link, the app and the code's main boundaries. | A02, A03, A06, A08, A09, A27, A29, A30, A31, A33b, A34, A35, A40, W13 |
-| Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A46, I38, I42, I54, I55, I78, U01, U02, U03, U04 |
+| Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A47, I38, I42, I54, I55, I78, U01, U02, U03, U04 |
 | Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | I02, I04b, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81 |
 | Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77 |
 | Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A22c, A26, I10, I12c, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84 |
@@ -49,7 +49,7 @@ One subject per decision; the Decisions column is generated.
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09 |
 | Materials | Wood cards, grain and painting. | A05, I33, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, I68, P06 |
-| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P18, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P81, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P94, P95, P96 |
+| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P81, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98 |
 
 ## Principles
 
@@ -69,8 +69,10 @@ Each states one idea; its file is `03_Past_Decisions/rulings/<ID>.md` (`python3 
 | G12 | Work splits by files, and one integrator merges, numbers and keeps the records. | Active |
 | G13 | Show what an edit will change before it does. | Active |
 | G14 | The FreeCAD file reads like a person made it: human-readable, editable there, and built... | Active |
-| G15 | Nothing rests on memory: every decision is logged, every behaviour of the app has a nam... | Active |
 | G16 | One meaning per colour: blue is selected, teal is linked, graphite is a 2D drawing, vio... | Active |
+| G17 | Log important decisions for future guidance. | Active |
+| G18 | Correct code comes from design first, tests second. | Active |
+| G19 | Use testing when building features. | Active |
 
 ## Decisions
 
@@ -117,7 +119,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | A43 | Until William says otherwise, a change to the op format may break old files: instead of... | Active |
 | A44 | One file per model, saved atomically: Napkin writes a copy and swaps it in after a quar... | Active |
 | A45 | The model file keeps one op list: its journal (NapkinJournal, ops with their results). | Active |
-| A46 | A board's Placement is where it is: the board (or its copy) holds its position in the m... | Active |
+| A47 | Whatever holds an object holds its position; the main object inside sits at 0,0,0. | Active |
 | I38 | Redo: Edit > Redo, ⇧⌘Z or the toolbar button; linear until U01 (a new action ends it). | Active |
 | I42 | A board's name in FreeCAD's tree is 'Board 3' for b3 (copies, mirrors and made-unique b... | Active |
 | I54 | When a save fails, the save indicator says "Couldn't save: <reason>" (in Saved's place,... | Active |
@@ -285,7 +287,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | P15 | The agent startup report is `python3 tools/startup.py [IDs]`: checkout and worktrees, r... | Active |
 | P16 | One Claude session is the integrator: it keeps the Work list and the board, hands out j... | Active |
 | P17 | Workers don't edit the Work list: a worker's result goes in its handoff response, and t... | Active |
-| P18 | The merge gate is tools/gate.sh: the quick test, then the full test, one verdict. | Active |
 | P19 | One integrator at a time, by lock: tools/integrator.py keeps the lock in git's common f... | Active |
 | P20 | The integrator merges with tools/integrate.py <branch> --as <name>: merge, settle hando... | Active |
 | P21 | Every place the viewport predicts what FreeCAD will compute (lengths today; circles, sp... | Active |
@@ -339,9 +340,10 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | P91 | Where the records live: the decision log is 03_Past_Decisions/ (one file per ruling, Wo... | Active |
 | P92 | A Work list item closes when its last job is written: that job's brief says Completes: ... | Active |
 | P93 | Worker feedback goes to a hopper job, not a to-do: at 10 unread entries the hopper queu... | Active |
-| P94 | During the day a merge runs only what is most useful, and its GUI tests are one short b... | Active |
 | P95 | A job's For: line is binding: a size (large, medium, small) and, optionally, a brand (c... | Active |
 | P96 | Probes persist: a job that measures or trials something commits its scripts (and builde... | Active |
+| P97 | The hopper starts an integrator only when no integrator is open: no claude process run ... | Active |
+| P98 | A merge runs the tests covering the files it changes, plus the dense quick set; a chang... | Active |
 
 ## Open questions
 
@@ -411,11 +413,16 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T180 | Array properties: offset, span and number for a selected array, each calculated from th... | Parked |
 | T181 | Seeing what you've selected: editable main values of the 2D shapes and pulls (also with... | Open |
 | T182 | Blue means too many things: selection, a new rectangle, and the original in an array | Open |
-| T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | On the board (H270) |
+| T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Open |
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
-| T217 | No stall on the first action or after a reload: warm the draft and wave shaders at star... | Open |
-| T221 | Briefs list their files from the tools: one command builds a brief's Touches from the f... | On the board (H268) |
-| T222 | Worker feedback becomes a hopper job (P93): at 10 unread entries the hopper queues a di... | Open |
+| T223 | Retire the eight worker tests whose every caught mutant another test also catches (12-0... | On the board (H276) |
+| T224 | Fold the unique checks of test_serve, test_outside_save and test_length_protocol into t... | On the board (H277) |
+| T225 | The day gate follows P98: the dense set plus the tests covering changed files, not the ... | On the board (H278) |
+| T226 | Shared facts live only in memory: the worker holds them as Python and sends them in hel... | On the board (H279) |
+| T227 | Log mismatches between what the viewport predicted and what FreeCAD answered, during or... | On the board (H280) |
+| T228 | Self-checking saves: after an idle save, when the person has paused and the CPU is free... | On the board (H281) |
+| T229 | Message checks: each side checks every message it sends and receives against the protoc... | On the board (H282) |
+| T230 | Tests for saving and reopening that the mutation run found unchecked: Session.save, Ses... | On the board (H283) |
 
 ## Tunables
 

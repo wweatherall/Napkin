@@ -22,9 +22,10 @@ deleted). Ask William before countermanding an Active decision.
 - He wants a partner through the Work list one item at a time: say which item you're on, and finish it before the
   next. The files carry the state, not the chat.
 - Behaviour choices are his: ask, one question at a time, with a recommendation, and log the answer (P01).
-- Tests are the project's memory: every behaviour of the app gets a named check. Our own workflow tools (queue,
-  hopper, briefs, logs, metrics) get none: use finds their bugs (G15). Still tested: the merge, the integrator
-  lock, ID numbering, and what decides which app tests run.
+- Log important decisions for future guidance (G17). Correct code comes from design first, tests second (G18).
+  Use testing when building features (G19). A merge runs the tests covering what it changes; the rest run at night
+  (P98). Our own workflow tools (queue, hopper, briefs, logs, metrics) get no tests: use finds their bugs. Still
+  tested: the merge, the integrator lock, ID numbering, and what decides which app tests run.
 - Small fixes (P22): nothing he'd notice changes (or the code is made to do what a logged decision says), no
   protocol, file format, module boundary or saving is touched, ~30 lines or less. Commit on the `small-fixes`
   branch after the quick test, no Work list row or handoff; the

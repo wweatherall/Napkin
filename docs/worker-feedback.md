@@ -237,6 +237,9 @@
 - **How was working on this job in our code base?** Clear brief; the one gap was the 200-board model, which H261's worktree took with it, so I rebuilt it from H254's recipe. Touches named 99_moved.py but the check belonged in context.py and 99_fit_composite.py.
 - **Any improvements you can think of?** Keep probe models in the personal-space folder beside the scripts (I did for this one: h265-export-probe/source200.FCStd), so the next before/after timing doesn't need a rebuild.
 
+### 2026-12-01 00:03 — H270 (claude, 5bd05954-6908-4176-ad22-c30628de7c3b, first submit)
+- **How was working on this job in our code base?** The brief put probe scripts under scratch/ while probes/README.md (P96) says probes/; I followed P96. The featuretest summary line hid one scenario FAIL that printed after a progress bar on the same line, so grep ^FAIL undercounted; worth a newline before FAIL in the scenario runner.
+- **Any improvements you can think of?** Scenario/test helpers that set a board's Placement outright (test_plane_fit, 99_fit_composite, test_properties) assume boards sit at zero; once A46 lands they should turn boards from where they are. A crash in one scenario model stops every later one: running each model in a try would let a trial see all its breakage in one run.
 ### 2026-11-30 23:49 — H267 (claude, 0a5212ce-eddb-49ee-b035-1a091e710b78, first submit)
 - **How was working on this job in our code base?** Good: the brief named the four-way merge friction concretely and the existing integrate tests made the batch change quick to check. Hard: a job that changes the merge tool is merged by the old tool; only a throwaway-clone simulation showed the new check would have failed that merge. Touches missed five files that called the removed functions (friction 1 again).
 - **Any improvements you can think of?** BOARD.md or the brief could say: when a job changes integrate.py, handoff.py or gate.sh, replay its own merge with main's present tools in a clone before submitting. H268 (Touches from the tools) would have listed number_ids.py, job.py and the commit hook here.
@@ -250,3 +253,7 @@
 ### 2026-12-01 00:35 — H268 (gemini, bc25b22f-7afd-48e6-8bd4-c0aa44df19ef, first submit)
 - **How was working on this job in our code base?** Yes, the brief was clear and the replay result was honest and instructive: without :function specs in touches_predicted, code recall stays 0.721 while test misses drop 44->35.
 - **Any improvements you can think of?** Recording :function specs in touches_predicted (or storing them in jobs.jsonl) would let future replays measure dependency_map caller recall too.
+
+### 2026-12-01 01:27 — H272 (gemini, 061c59a1-e4ff-43e3-98b9-ff7843d615cf, first submit)
+- **How was working on this job in our code base?** Clear digest brief with exact entry keys and reading path; checking recent main commits showed 6 entries already wholly fixed and 9 partially fixed, and the P22 small-fix allowance let me land RUN_ONE_TEST.sh and BOARD.md fixes directly.
+- **Any improvements you can think of?** Consider adding line-diff remapping and --score resume to tools/mutate.py (flagged in 5 of the 42 entries) and setting core.hooksPath in new job worktrees (H252).

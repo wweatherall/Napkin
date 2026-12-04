@@ -678,8 +678,10 @@ def watcher_brief(session, root):
         '  "start the hopper":             first python3 tools/CHECK_THE_JOB_BOARD.py. If it says "hopper stopped by',
         "    ...\" with a reason, tell William who stopped it and why, and start it only if he then says so again.",
         "    Then: python3 tools/RUN_THE_HOPPER.py --window",
+        f'  "start an integrator":          python3 tools/START_AN_INTEGRATOR.py {session} "<his words>"  (if it says one',
+        "    is already open, tell him which; only if he still wants another, run it again with --anyway)",
         "Limits: never take the integrator lock, merge, answer workers, edit any other file, push, or launch workers",
-        "yourself: the hopper launches what you send.",
+        "yourself: the hopper launches what you send. An integrator you start only on William's word.",
         "Anything else goes to the integrator: tell William that.",
     ]
 

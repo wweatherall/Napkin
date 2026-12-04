@@ -1,0 +1,271 @@
+=== rect: 2 ops
+  Rect [Part::Plane] label='r1' in=Board role=''
+      Placement = (1000, 1000, 0)   [panel: shown]
+      AttachmentOffset = (0, 0, 0)   [panel: Hidden]
+  Rectangles [App::DocumentObjectGroup] label='Rectangles' in=- role=''
+  Board [App::Part] label='Board 1' in=- role='body'
+      Placement = (0, 0, 0)   [panel: shown]
+      Origin = Origin   [panel: Hidden]
+      SSGrain = (0, 0, 0)   [Napkin's own]
+  Extrude [Part::Extrusion] label='p1 push' in=Board role=''
+      Placement = (0, 0, 0)   [panel: shown]
+      Dir = (0, 0, 1)   [panel: shown]
+      DirMode = 'Custom'   [panel: shown]
+      LengthFwd = 18   [panel: shown]
+      LengthRev = 0   [panel: shown]
+  board b1: Board world box min (1000, 1000, 0) max (1300, 1200, 18)
+=== circle: 2 ops
+  Circle [Sketcher::SketchObject] label='c1' in=Board role=''
+      Placement = (1000, 1000, 0)   [panel: shown]
+      AttachmentOffset = (0, 0, 0)   [panel: Hidden]
+  Rectangles [App::DocumentObjectGroup] label='Rectangles' in=- role=''
+  Board [App::Part] label='Board 1' in=- role='body'
+      Placement = (0, 0, 0)   [panel: shown]
+      Origin = Origin   [panel: Hidden]
+      SSGrain = (0, 0, 0)   [Napkin's own]
+  Extrude [Part::Extrusion] label='p1 push' in=Board role=''
+      Placement = (0, 0, 0)   [panel: shown]
+      Dir = (0, 0, 1)   [panel: shown]
+      DirMode = 'Custom'   [panel: shown]
+      LengthFwd = 18   [panel: shown]
+      LengthRev = 0   [panel: shown]
+  board b1: Board world box min (900, 900, 0) max (1100, 1100, 18)
+=== polygon: 2 ops
+  Polygon [Sketcher::SketchObject] label='g1' in=Board role='polygon-profile'
+      Placement = (1000, 1000, 0)   [panel: shown]
+      AttachmentOffset = (0, 0, 0)   [panel: Hidden]
+  Rectangles [App::DocumentObjectGroup] label='Rectangles' in=- role=''
+  Board [App::Part] label='Board 1' in=- role='body'
+      Placement = (0, 0, 0)   [panel: shown]
+      Origin = Origin   [panel: Hidden]
+      SSGrain = (0, 0, 0)   [Napkin's own]
+  Extrude [Part::Extrusion] label='p1 push' in=Board role=''
+      Placement = (0, 0, 0)   [panel: shown]
+      Dir = (0, 0, 1)   [panel: shown]
+      DirMode = 'Custom'   [panel: shown]
+      LengthFwd = 18   [panel: shown]
+      LengthRev = 0   [panel: shown]
+  board b1: Board world box min (900, 913.397, 0) max (1100, 1086.6, 18)
+=== on_face: 6 ops
+  Rect [Part::Plane] label='r1' in=Board role=''
+      Placement = (1000, 1000, 0)   [panel: shown]
+      AttachmentOffset = (0, 0, 0)   [panel: Hidden]
+  Rectangles [App::DocumentObjectGroup] label='Rectangles' in=- role=''
+  Board [App::Part] label='Board 1' in=- role='body'
+      Placement = (0, 0, 0)   [panel: shown]
+      Origin = Origin   [panel: Hidden]
+      SSGrain = (0, 0, 0)   [Napkin's own]
+  Extrude [Part::Extrusion] label='p1 push' in=Board role=''
+      Placement = (0, 0, 0)   [panel: shown]
+      Dir = (0, 0, 1)   [panel: shown]
+      DirMode = 'Custom'   [panel: shown]
+      LengthFwd = 18   [panel: shown]
+      LengthRev = 0   [panel: shown]
+  Rect001 [Part::Plane] label='r2' in=Board001 role=''
+      Placement = (1050, 1050, 18)   [panel: shown]
+      AttachmentOffset = (0, 0, 0)   [panel: Hidden]
+  Board001 [App::Part] label='Board 2' in=- role='body'
+      Placement = (0, 0, 0)   [panel: shown]
+      Origin = Origin002   [panel: Hidden]
+      SSGrain = (0, 0, 0)   [Napkin's own]
+  Extrude001 [Part::Extrusion] label='p2 push' in=Board001 role=''
+      Placement = (0, 0, 0)   [panel: shown]
+      Dir = (0, 0, 1)   [panel: shown]
+      DirMode = 'Custom'   [panel: shown]
+      LengthFwd = 30   [panel: shown]
+      LengthRev = 0   [panel: shown]
+  Rect002 [Part::Plane] label='r3' in=Board role=''
+      Placement = (1200, 1100, 18)   [panel: shown]
+      AttachmentOffset = (0, 0, 0)   [panel: Hidden]
+  Extrude002 [Part::Extrusion] label='p3 push' in=Board role=''
+      Placement = (0, 0, 0)   [panel: shown]
+      Dir = (-0, -0, -1)   [panel: shown]
+      DirMode = 'Custom'   [panel: shown]
+      LengthFwd = 10   [panel: shown]
+      LengthRev = 0   [panel: shown]
+  Cutters [Part::Compound] label='p3 cutters' in=Board role='cutters'
+      Placement = (0, 0, 0)   [panel: shown]
+  Cut [Part::Cut] label='p3 cuts' in=Board role=''
+      Placement = (0, 0, 0)   [panel: shown]
+  board b1: Board world box min (1000, 1000, 0) max (1300, 1200, 18)
+  board b2: Board001 world box min (1050, 1050, 18) max (1150, 1100, 48)
+=== move: 3 ops
+  Rect [Part::Plane] label='r1' in=Board role=''
+      Placement = (1000, 1000, 0)   [panel: shown]
+      AttachmentOffset = (0, 0, 0)   [panel: Hidden]
+  Rectangles [App::DocumentObjectGroup] label='Rectangles' in=- role=''
+  Board [App::Part] label='Board 1' in=- role='body'
+      Placement = (-1180, 0, 0)   [panel: shown]
+      Origin = Origin   [panel: Hidden]
+      SSGrain = (0, 0, 0)   [Napkin's own]
+  Extrude [Part::Extrusion] label='p1 push' in=Board role=''
+      Placement = (0, 0, 0)   [panel: shown]
+      Dir = (0, 0, 1)   [panel: shown]
+      DirMode = 'Custom'   [panel: shown]
+      LengthFwd = 18   [panel: shown]
+      LengthRev = 0   [panel: shown]
+  board b1: Board world box min (-180, 1000, 0) max (120, 1200, 18)
+=== copy: 4 ops
+  Rect [Part::Plane] label='r1' in=Board role=''
+      Placement = (1000, 1000, 0)   [panel: shown]
+      AttachmentOffset = (0, 0, 0)   [panel: Hidden]
+  Rectangles [App::DocumentObjectGroup] label='Rectangles' in=- role=''
+  Board [App::Part] label='b1' in=['ComponentDefinitions'] role='definition'
+      Placement = (-1180, 0, 0)   [panel: shown]
+      Origin = Origin   [panel: Hidden]
+      SSGrain = (0, 0, 0)   [Napkin's own]
+  Extrude [Part::Extrusion] label='p1 push' in=Board role=''
+      Placement = (0, 0, 0)   [panel: shown]
+      Dir = (0, 0, 1)   [panel: shown]
+      DirMode = 'Custom'   [panel: shown]
+      LengthFwd = 18   [panel: shown]
+      LengthRev = 0   [panel: shown]
+  ComponentDefinitions [App::DocumentObjectGroup] label='Component definitions' in=- role=''
+  Instance [App::Link] label='Board 1' in=- role='body'
+      Placement = (-1180, 0, 0)   [panel: shown]
+      LinkPlacement = (-1180, 0, 0)   [panel: Hidden]
+      LinkTransform = False   [panel: shown]
+  Instance001 [App::Link] label='Board 2' in=- role='body'
+      Placement = (-1180, 500, 0)   [panel: shown]
+      LinkPlacement = (-1180, 500, 0)   [panel: Hidden]
+      LinkTransform = False   [panel: shown]
+  board b1: Instance world box min (-180, 1000, 0) max (120, 1200, 18)
+  board b2: Instance001 world box min (-180, 1500, 0) max (120, 1700, 18)
+=== array3: 4 ops
+  Rect [Part::Plane] label='r1' in=Board role=''
+      Placement = (1000, 1000, 0)   [panel: shown]
+      AttachmentOffset = (0, 0, 0)   [panel: Hidden]
+  Rectangles [App::DocumentObjectGroup] label='Rectangles' in=- role=''
+  Board [App::Part] label='b1' in=['ComponentDefinitions'] role='definition'
+      Placement = (-1180, 0, 0)   [panel: shown]
+      Origin = Origin   [panel: Hidden]
+      SSGrain = (0, 0, 0)   [Napkin's own]
+  Extrude [Part::Extrusion] label='p1 push' in=Board role=''
+      Placement = (0, 0, 0)   [panel: shown]
+      Dir = (0, 0, 1)   [panel: shown]
+      DirMode = 'Custom'   [panel: shown]
+      LengthFwd = 18   [panel: shown]
+      LengthRev = 0   [panel: shown]
+  ComponentDefinitions [App::DocumentObjectGroup] label='Component definitions' in=- role=''
+  Instance [App::Link] label='Board 1' in=- role='body'
+      Placement = (-1180, 0, 0)   [panel: shown]
+      LinkPlacement = (-1180, 0, 0)   [panel: Hidden]
+      LinkTransform = False   [panel: shown]
+  Array [App::Placement] label='ar1 array' in=- role='array'
+      Placement = (0, 0, 0)   [panel: shown]
+      Origin = (-1180, 0, 0)   [panel: shown]
+      Step = (400, 0, 0)   [panel: shown]
+      Span = (1200, 0, 0)   [panel: shown]
+      Count = 3   [panel: shown]
+  Instance001 [App::Link] label='Board 2' in=- role='body'
+      Placement = (-780, 0, 0)   [panel: shown]
+      LinkPlacement = (-780, 0, 0)   [panel: Hidden]
+      LinkTransform = False   [panel: shown]
+      expr Placement.Base.x = Array.Origin.x + Array.Step.x * 1
+      expr Placement.Base.y = Array.Origin.y + Array.Step.y * 1
+      expr Placement.Base.z = Array.Origin.z + Array.Step.z * 1
+  Instance002 [App::Link] label='Board 3' in=- role='body'
+      Placement = (-380, 0, 0)   [panel: shown]
+      LinkPlacement = (-380, 0, 0)   [panel: Hidden]
+      LinkTransform = False   [panel: shown]
+      expr Placement.Base.x = Array.Origin.x + Array.Step.x * 2
+      expr Placement.Base.y = Array.Origin.y + Array.Step.y * 2
+      expr Placement.Base.z = Array.Origin.z + Array.Step.z * 2
+  Instance003 [App::Link] label='Board 4' in=- role='body'
+      Placement = (20, 0, 0)   [panel: shown]
+      LinkPlacement = (20, 0, 0)   [panel: Hidden]
+      LinkTransform = False   [panel: shown]
+      expr Placement.Base.x = Array.Origin.x + Array.Step.x * 3
+      expr Placement.Base.y = Array.Origin.y + Array.Step.y * 3
+      expr Placement.Base.z = Array.Origin.z + Array.Step.z * 3
+  board b1: Instance world box min (-180, 1000, 0) max (120, 1200, 18)
+  board b2: Instance001 world box min (220, 1000, 0) max (520, 1200, 18)
+  board b3: Instance002 world box min (620, 1000, 0) max (920, 1200, 18)
+  board b4: Instance003 world box min (1020, 1000, 0) max (1320, 1200, 18)
+=== mirror: 4 ops
+  Rect [Part::Plane] label='r1' in=Board role=''
+      Placement = (1000, 1000, 0)   [panel: shown]
+      AttachmentOffset = (0, 0, 0)   [panel: Hidden]
+  Rectangles [App::DocumentObjectGroup] label='Rectangles' in=- role=''
+  Board [App::Part] label='Board 1' in=['MirrorGroup'] role='body'
+      Placement = (-1180, 0, 0)   [panel: shown]
+      Origin = Origin   [panel: Hidden]
+      SSGrain = (0, 0, 0)   [Napkin's own]
+  Extrude [Part::Extrusion] label='p1 push' in=Board role=''
+      Placement = (0, 0, 0)   [panel: shown]
+      Dir = (0, 0, 1)   [panel: shown]
+      DirMode = 'Custom'   [panel: shown]
+      LengthFwd = 18   [panel: shown]
+      LengthRev = 0   [panel: shown]
+  MirrorGroup [App::DocumentObjectGroup] label='Mirrored b1' in=- role='assembly'
+  Mirror [Part::Mirroring] label='Board 2' in=['MirrorGroup'] role='body'
+      Placement = (0, 0, 0)   [panel: shown]
+      Base = (0, 0, 0)   [panel: shown]
+      Normal = (1, 0, 0)   [panel: shown]
+  board b1: Board world box min (-180, 1000, 0) max (120, 1200, 18)
+  board b2: Mirror world box min (-120, 1000, 0) max (180, 1200, 18)
+=== fit: 6 ops
+  Rect [Part::Plane] label='r1' in=Board role=''
+      Placement = (1000, 1000, 0)   [panel: shown]
+      AttachmentOffset = (0, 0, 0)   [panel: Hidden]
+  Rectangles [App::DocumentObjectGroup] label='Rectangles' in=- role=''
+  Board [App::Part] label='Board 1' in=- role='body'
+      Placement = (-1180, 0, 0)   [panel: shown]
+      Origin = Origin   [panel: Hidden]
+      SSGrain = (0, 0, 0)   [Napkin's own]
+  Extrude [Part::Extrusion] label='p1 push' in=Board role=''
+      Placement = (0, 0, 0)   [panel: shown]
+      Dir = (0, 0, 1)   [panel: shown]
+      DirMode = 'Custom'   [panel: shown]
+      LengthFwd = 18   [panel: shown]
+      LengthRev = 0   [panel: shown]
+  Rect001 [Part::Plane] label='r9' in=Board001 role=''
+      Placement = (-150, 1000, 200)   [panel: shown]
+      AttachmentOffset = (0, 0, 0)   [panel: Hidden]
+  Board001 [App::Part] label='top' in=- role='body'
+      Placement = (0, 0, 0)   [panel: shown]
+      Origin = Origin002   [panel: Hidden]
+      SSGrain = (0, 0, 0)   [Napkin's own]
+  Extrude001 [Part::Extrusion] label='p9 push' in=Board001 role=''
+      Placement = (0, 0, 0)   [panel: shown]
+      Dir = (0, 0, 1)   [panel: shown]
+      DirMode = 'Custom'   [panel: shown]
+      LengthFwd = 18   [panel: shown]
+      LengthRev = 0   [panel: shown]
+  PlaneFit [Part::Feature] label='Fit to plane' in=Board role=''
+      Placement = (0, 0, 0)   [panel: shown]
+      SSTargetNormal = (-0, -0, -1)   [Napkin's own]
+      SSTargetPoint = (-150, 1000, 200)   [Napkin's own]
+  board b1: Board world box min (-180, 1000, 0) max (120, 1200, 200)
+  board top: Board001 world box min (-150, 1000, 200) max (150, 1200, 218)
+=== assembly: 7 ops
+  Rect [Part::Plane] label='r1' in=Board role=''
+      Placement = (1000, 1000, 0)   [panel: shown]
+      AttachmentOffset = (0, 0, 0)   [panel: Hidden]
+  Rectangles [App::DocumentObjectGroup] label='Rectangles' in=- role=''
+  Board [App::Part] label='Board 1' in=['Assembly'] role='body'
+      Placement = (-1180, 0, 100)   [panel: shown]
+      Origin = Origin   [panel: Hidden]
+      SSGrain = (0, 0, 0)   [Napkin's own]
+  Extrude [Part::Extrusion] label='p1 push' in=Board role=''
+      Placement = (0, 0, 0)   [panel: shown]
+      Dir = (0, 0, 1)   [panel: shown]
+      DirMode = 'Custom'   [panel: shown]
+      LengthFwd = 18   [panel: shown]
+      LengthRev = 0   [panel: shown]
+  Rect001 [Part::Plane] label='r8' in=Board001 role=''
+      Placement = (1000, 1400, 0)   [panel: shown]
+      AttachmentOffset = (0, 0, 0)   [panel: Hidden]
+  Board001 [App::Part] label='Board 8' in=['Assembly'] role='body'
+      Placement = (0, 0, 100)   [panel: shown]
+      Origin = Origin002   [panel: Hidden]
+      SSGrain = (0, 0, 0)   [Napkin's own]
+  Extrude001 [Part::Extrusion] label='p8 push' in=Board001 role=''
+      Placement = (0, 0, 0)   [panel: shown]
+      Dir = (0, 0, 1)   [panel: shown]
+      DirMode = 'Custom'   [panel: shown]
+      LengthFwd = 18   [panel: shown]
+      LengthRev = 0   [panel: shown]
+  Assembly [App::DocumentObjectGroup] label='a1' in=- role='assembly'
+  board b1: Board world box min (-180, 1000, 100) max (120, 1200, 118)
+  board b8: Board001 world box min (1000, 1400, 100) max (1300, 1600, 118)
