@@ -10,7 +10,7 @@ into the parent trace.
 
 Usage:
   python3 tools/line_trace.py --out trace.json worker/test_drawing_ids.py
-  freecadcmd -u user.cfg -s system.cfg tools/line_trace.py --pass --out trace.json worker/test_arrays.py
+  freecadcmd -u user.cfg -s system.cfg tools/line_trace.py --pass --out trace.json worker/test_properties.py
 """
 from __future__ import annotations
 
