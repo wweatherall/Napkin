@@ -416,6 +416,8 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Open |
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
 | T223 | Retire the eight worker tests whose every caught mutant another test also catches (12-0... | On the board (H276) |
+| T224 | Fold the unique checks of test_serve, test_outside_save and test_length_protocol into t... | On the board (H277) |
+| T225 | The day gate follows P98: the dense set plus the tests covering changed files, not the ... | On the board (H278) |
 
 ## Tunables
 

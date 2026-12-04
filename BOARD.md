@@ -77,6 +77,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H274 | large | Queued | A47 step 2: an array or an assembly holds its position; the first member sits at zero inside it | [H274](docs/handoff/H274-arrays-and-assemblies-hold-their-place.md) | H273 |
 | H275 | medium | Queued | A47 step 3: the one-time updater brings old files to the new layout | [H275](docs/handoff/H275-old-files-to-a47.md) | H274 |
 | H276 | medium | **Ready** | Retire the eight worker tests whose every caught mutant another test also catches | [H276](docs/handoff/H276-retire-twinned-worker-tests.md) |  |
+| H277 | medium | Queued | Fold test_serve, test_outside_save and test_length_protocol into the link composite and retire them | [H277](docs/handoff/H277-fold-link-tests-into-composite.md) | H276 |
+| H278 | small | Queued | The merge gate runs the tests covering what the change touches (P98) | [H278](docs/handoff/H278-gate-runs-what-the-change-touches.md) | H271 |
 
 <!-- end of job table -->
 
