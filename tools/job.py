@@ -1482,6 +1482,9 @@ def queue_feedback_digest(root, now=None, out=print):
     commit it (P93). Only main's checkout does this, and not over a merge or the integrator's uncommitted work:
     it tries again at the next poll. Returns the job ID, or None."""
     now = now or time.time()
+    # a digest merged since the last poll marks its entries read first: counting before that queued H296 with
+    # 19 of H295's 20 entries again
+    mark_digested_feedback(root, out=lambda *_: None)
     with state_read(state_path(root), readonly=True) as st:
         read_keys = list(st.get("feedback_read", []))
         merged_ids = {jid for jid, j in st["jobs"].items() if j.get("state") == "merged"}
