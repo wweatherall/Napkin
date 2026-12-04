@@ -319,3 +319,6 @@
 ### 2026-12-04 06:55 — H287 (gemini, b6152e1d-813a-4a8b-903a-13d8a85b92e2, first submit)
 - **How was working on this job in our code base?** Clear digest brief with exact entry keys and reading path; having P22 small-fix scope for obvious 1-line fixes (like the scenario FAIL newline and probes/README.md --limit note) kept the loop tight.
 - **Any improvements you can think of?** Note that H277 appeared twice with the same heading in docs/worker-feedback.md (harmless, just worth deduplicating on write or read).
+### 2026-12-04 07:22 — H288 (codex, 01a2411f-f038-7930-a50f-876cc92bfed0, first submit)
+- **How was working on this job in our code base?** The design review caught the ambiguity between default and B pulls inside assemblies. The follow-on scope approval gave a clear path to keep saved journals compatible.
+- **Any improvements you can think of?** Run the recorded comparisons against fresh main when the stored references disagree, so a worker can separate a baseline mismatch from the job’s changes.

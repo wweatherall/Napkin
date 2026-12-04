@@ -4,8 +4,10 @@ The document group owns the placement object and lists the members. A separate
 placement avoids a group-to-member expression cycle and App::Part's link scope.
 In a row of assemblies, the anchor's array holds the top-level position and gap.
 """
+from hashlib import sha256
 import FreeCAD as App
 from common import OpError, V, add_props, unit
+from naming import set_label
 
 CONTRACT = {
     "type": "make_assembly",
@@ -142,8 +144,13 @@ class AssemblyActions:
                 for c in "xyz":
                     arr.setExpression(f"{prop}.{c}", f"{master.Name}.{prop}.{c}")
         pose = self.assembly_pose(assembly)
-        if pose is None or assembly.SSParentArray or pose.ExpressionEngine:
+        if pose is None or assembly.SSParentArray:
             return
+        if pose.ExpressionEngine:
+            source = self.body(master.SSSource)
+            if master not in pose.OutListRecursive or not self.follows_motion(pose, source):
+                return
+            self.clear_motion(pose, "Placement.Base", source)
         self.clear_motion(master, "Placement.Base", pose)
         assembly.SSParentArray = master.Name
         self.follow_assembly(pose, "Placement.Base", master)
@@ -179,9 +186,60 @@ class AssemblyActions:
             self.place_assembly(g, anchor.BodyId)
         return list(op["targets"])
 
+    @staticmethod
+    def linked_pull_id(kind, piece, anchor):
+        """Derive replay-stable IDs without depending on discovery order or internal FreeCAD names."""
+        digest = sha256(f"{len(piece)}:{piece}{anchor}".encode()).hexdigest()[:32]
+        return f"linked_{kind}_{digest}"
+
+    def pulled_pieces(self, board):
+        group = self.assembly_of(board)
+        if group is None:
+            return []
+        return [piece for piece in self.assembly_members(group)
+                if getattr(piece, "SSPulledFrom", "") == board.BodyId]
+
+    def attach_linked_pull(self, source, piece, siblings, group, name, assembly_id):
+        """A50: share the new piece's features and place one link in each board's own frame."""
+        if assembly_id and assembly_id not in self.assemblies():
+            raise OpError(f"unknown assembly '{assembly_id}'", about=[assembly_id])
+        relative = source.Placement.inverse().multiply(piece.Placement)
+        primary = self.as_component(piece)
+        changed = []
+        for anchor in [source, *siblings]:
+            original = anchor == source
+            if original:
+                link = primary
+                aid = group or assembly_id
+                assembly = self.assemblies().get(assembly_id)
+            else:
+                bid = self.linked_pull_id("piece", primary.BodyId, anchor.BodyId)
+                if bid in self.bodies():
+                    raise OpError(f"body id '{bid}' already exists", about=[bid])
+                link = self.new_link(primary.LinkedObject, bid, anchor.Placement.multiply(relative))
+                set_label(link, primary.Label)
+                aid = self.linked_pull_id("assembly", primary.BodyId, anchor.BodyId)
+                assembly = self.assembly_of(anchor)
+            add_props(link, SSPulledFrom=anchor.BodyId)
+            if assembly is None:
+                self.op_make_assembly({"targets": [anchor.BodyId, link.BodyId], "new_id": aid, "name": name or aid})
+                assembly = self.assembly_of(anchor)
+            else:
+                assembly.addObject(link)
+                self.bind_assembly_member(link, assembly)
+            # The original's assembly goes under the row in FreeCAD's Napkin level paths.
+            # Each slot assembly follows its own anchor, including its individual nudge.
+            if getattr(assembly, "SSAnchor", "") == anchor.BodyId and not assembly.SSParentArray:
+                master = next((row for row in self.arrays_of(anchor)
+                               if row.SSSource == anchor.BodyId and not hasattr(row, "Origin")), None)
+                if master is not None:
+                    self.place_assembly_in_row(assembly, [master])
+            changed.extend((anchor.BodyId, link.BodyId))
+        return changed
+
     def copy_into_assembly(self, bid, aid, made, home, source):
         """A copy of a board in a wholly copied assembly goes into that copy's new assembly (I47), not the old one."""
-        g, anchor = made.get(aid, (None, ""))
+        g, anchor, copies = made.get(aid, (None, "", {}))
         if g is None:
             if aid in self.assemblies():
                 raise OpError(f"assembly '{aid}' already exists", about=[aid])
@@ -190,13 +248,21 @@ class AssemblyActions:
             add_props(g, SSRole="assembly", AssemblyId=aid)
         obj = self.body(bid)
         original = self.assemblies()[home]
-        made[aid] = (g, bid if getattr(original, "SSAnchor", "") == source else anchor)
+        copies[source] = obj
+        made[aid] = (g, bid if getattr(original, "SSAnchor", "") == source else anchor, copies)
         old = self.assembly_pose(original)
         self.clear_motion(obj, "Base" if self.is_mirror(obj) else "Placement.Base", old)
         for other in obj.InList:
             if other.TypeId == "App::DocumentObjectGroup" and getattr(other, "SSRole", "") == "assembly":
                 other.removeObject(obj)
         g.addObject(obj)
+
+    def finish_assembly_copy(self, assembly, anchor, copies):
+        for source, link in copies.items():
+            parent = getattr(self.body(source), "SSPulledFrom", "")
+            if parent in copies:
+                add_props(link, SSPulledFrom=copies[parent].BodyId)
+        self.place_assembly(assembly, anchor)
 
     def move_assembly(self, g, vecv):
         """Move everything in an assembly by vecv. Each real board moves once (a flipped board's hidden original
@@ -221,7 +287,7 @@ class AssemblyActions:
         motion_holders = {arr.Name: arr for o in members for arr in self.arrays_of(o)}
         holders = [*moving_poses, *motion_holders.values()]
         holders += [pose for pose in poses.values() if pose is not None and
-                    any(self.follows_motion(pose, holder) for holder in holders)]
+                    any(holder in pose.OutListRecursive for holder in holders)]
 
         def follows_moving_holder(obj):
             return any(self.follows_motion(obj, holder) for holder in holders if holder is not obj)

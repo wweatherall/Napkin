@@ -326,14 +326,20 @@ class PushActions:
         ext = self.extrusion(base, V(0, 0, d), d, f"{oid} push")     # the board faces along the drawing's normal
         add_props(ext, SSOp=oid)
         self.set_tip(c, ext)
-        if group:                                # A49: the board it came off and the piece, one component
-            number = re.fullmatch(r"a([0-9]+)(?:_[0-9a-f]{32})?", group)
-            self.op_make_assembly({"targets": [on, bid], "new_id": group,
-                                   "name": f"Assembly {number[1]}" if number else group})
-        elif op.get("assembly"):                   # drawn inside an entered assembly: it joins it (T20)
-            asm = self.assemblies().get(op["assembly"])
+        assembly = op.get("assembly")
+        share_piece = op.get("share_piece", False)
+        source = self.body(on) if share_piece and on and (group or assembly) else None
+        siblings = self.linked_instances(source) if source is not None else []
+        changed = [bid]
+        if siblings:                             # A50: both boards keep their own shared definitions
+            changed = self.attach_linked_pull(source, c, siblings, group, self.pulled_assembly_name(group), assembly)
+        elif group:                              # A49: the board it came off and the piece, one component
+            self.op_make_assembly({"targets": [on, bid], "new_id": group, "name": self.pulled_assembly_name(group)})
+            changed.append(on)
+        elif assembly:                           # drawn inside an entered assembly: it joins it (T20)
+            asm = self.assemblies().get(assembly)
             if asm is None:
-                raise OpError(f"unknown assembly '{op['assembly']}'", about=[op["assembly"]])
+                raise OpError(f"unknown assembly '{assembly}'", about=[assembly])
             asm.addObject(c)
             self.bind_assembly_member(c, asm)
         self.doc.recompute()
@@ -341,9 +347,15 @@ class PushActions:
             raise OpError("the push didn't make a solid")
         if fit:
             import plane_fit
-            return plane_fit.apply(self, dict(body=bid, target_body=fit["target_body"], axis=2,
-                                              face=fit["face"], fit_mode=fit.get("fit_mode", 0)))
-        return [bid, on] if group else [bid]
+            fitted = plane_fit.apply(self, dict(body=bid, target_body=fit["target_body"], axis=2,
+                                                face=fit["face"], fit_mode=fit.get("fit_mode", 0)))
+            return list(dict.fromkeys(changed + fitted))
+        return changed
+
+    @staticmethod
+    def pulled_assembly_name(group):
+        number = re.fullmatch(r"a([0-9]+)(?:_[0-9a-f]{32})?", group)
+        return f"Assembly {number[1]}" if number else group
 
     def _component_origin(self, op, on):
         """Where the component a pulled piece goes into starts (A48): a new one's is the board it came off

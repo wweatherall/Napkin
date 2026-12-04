@@ -65,6 +65,7 @@ CONTRACTS = [
             "body": {"required": True, "kind": "string"},
             "assembly": {"required": False, "kind": "string"},
             "group": {"required": False, "kind": "string"},
+            "share_piece": {"required": False, "kind": "bool", "default": False},
             "fit": {"required": False, "kind": "FitSpec"},
         },
         "refers_to": ["target.rect", "target.face.body", "target.region.lines[]", "assembly", "fit.target_body"],
