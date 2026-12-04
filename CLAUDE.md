@@ -86,14 +86,17 @@ confirmed meshes, the worker link, typed values, drawing rules, viewport tests) 
   at `FEATURE_JOBS`, defaulting to cores − 2). A change without a coverage mapping triggers
   the full feature suite. Six small, no-focus Godot windows in the corner check each viewport feature once
   (`--quicktest --quick-lane=N`, T49; `--one` for a single window). Each window starts its own worker on its own port.
-- Before a merge: `tools/TEST_BEFORE_MERGING.sh` (by day, runs the parse check, the complete feature suite, and the
-  quick viewport lanes — no recorded suites; failures listed in
-  `tests/known_failures.txt` with their Work list item pass, nothing else, P94). When only tools, hooks, docs or
-  top-level guides changed, quick and gate runs skip viewport, worker and full tests and run parse plus `tools-*`
-  feature tests (`--full` or `GATE_FULL=1` forces everything including the recorded suites).
+- Before a merge: `tools/TEST_BEFORE_MERGING.sh` (P98: by day, runs the parse check, the dense worker set plus
+  the feature tests covering what the change touches — or the full feature suite when an unmapped file changes —
+  and the quick viewport lanes, with `NAPKIN_SCENARIO_DEEP=1` only when `worker/test_scenario.py` covers a changed
+  file; failures listed in `tests/known_failures.txt` with their Work list item pass, nothing else). When only
+  tools, hooks, docs or top-level guides changed, quick and gate runs skip viewport, worker and full tests and run
+  parse plus `tools-*` feature tests (`--full` or `GATE_FULL=1` forces everything including deep scenario and the
+  recorded suites).
 - At night (01:30 via `tools/night_tests.plist`): `tools/RUN_THE_NIGHT_TESTS.sh` runs `GATE_FULL=1 tools/gate.sh`
-  (recorded suites included) on a fresh worktree of `origin/main`, then `mutate.py` and `mutate.py --gd` for the rest
-  of `NIGHT_BUDGET_MINUTES` (default 240), appending one JSON line to `.git/napkin-night.jsonl`.
+  (everything, recorded suites and deep scenario included; a night failure becomes the morning's first job) on a
+  fresh worktree of `origin/main`, then `mutate.py` and `mutate.py --gd` for the rest of `NIGHT_BUDGET_MINUTES`
+  (default 240), appending one JSON line to `.git/napkin-night.jsonl`.
 - When the quick test fails: `tools/TEST_YOUR_CODE_THOROUGHLY.sh` (~15 s): the six recorded suites compared
   with `tests/reference/` (`tools/COMPARE_TEST_SUITES.py`), the targeted suites, and the feature tests; the suites run in
   four lanes side by side, each with its own worker (T49). Suites run at the

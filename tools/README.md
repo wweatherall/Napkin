@@ -48,7 +48,7 @@ Named scripts for every action a person or worker runs directly. Each script is 
 - `TEST_YOUR_CODE_THOROUGHLY.sh` — run the full test (`fulltest.sh`; recorded suites + feature tests, run at night or when quick fails).
 - `TEST_WITHOUT_THE_APP.sh` — run the headless feature tests (`featuretest.sh`; background priority via `nice -n 10`, up to `FEATURE_JOBS` at once).
 - `RUN_ONE_TEST.sh` — run one feature test file the way `featuretest.sh` runs it and print its summary line.
-- `TEST_BEFORE_MERGING.sh` — run the merge gate (`gate.sh`; by day: parse check, complete feature suite, and quick viewport lanes; `GATE_FULL=1` adds the recorded suites).
+- `TEST_BEFORE_MERGING.sh` — run the merge gate (`gate.sh`; by day: parse check, dense set plus tests covering changed files, and quick viewport lanes; `GATE_FULL=1` runs everything including deep scenario and recorded suites).
 - `RUN_THE_NIGHT_TESTS.sh` — night batch: on a fresh worktree of `origin/main`, runs `GATE_FULL=1 tools/gate.sh` then `mutate.py` and `mutate.py --gd` for the rest of `NIGHT_BUDGET_MINUTES` (default 240), appending one JSON line to `.git/napkin-night.jsonl`.
 - `night_tests.plist` — `launchd` agent running `RUN_THE_NIGHT_TESTS.sh` at 01:30. Install: `cp tools/night_tests.plist ~/Library/LaunchAgents/com.napkin.night-tests.plist && launchctl load ~/Library/LaunchAgents/com.napkin.night-tests.plist`.
 - `CHECK_THE_SCRIPTS_PARSE.sh` — check all viewport GDScript files parse (`parsecheck.sh`).

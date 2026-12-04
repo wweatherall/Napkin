@@ -292,6 +292,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T221 | Briefs list their files from the tools: one command builds a brief's Touches from the f... | Done |
 | T222 | Worker feedback becomes a hopper job (P93): at 10 unread entries the hopper queues a di... | Done |
 | T223 | Retire the eight worker tests whose every caught mutant another test also catches (12-0... | Done |
+| T225 | The day gate follows P98: the dense set plus the tests covering changed files, not the ... | Done |
 
 ## Details
 

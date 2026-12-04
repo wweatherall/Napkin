@@ -261,3 +261,6 @@
 ### 2026-12-03 19:46 — H276 (gemini, 95dac4fe-a588-4d9a-9727-29e096675b01, first submit)
 - **How was working on this job in our code base?** Brief was clear and well-structured; step 1's name diff caught that test_generations.py's two write_views checks had been folded into one failing-save check in 99_edit_composite.py.
 - **Any improvements you can think of?** Note in mutate.py --targets-from / --score docs or error message that scratch/mutation/results.jsonl lives in the main checkout when running from a linked worktree.
+### 2026-12-03 20:03 — H278 (gemini, e57829d0-86e1-4a92-99c0-950d40f4ea9c, first submit)
+- **How was working on this job in our code base?** Clean, crisp job; test_scope.py and featuretest.sh --dense already had the worktree merge-base and coverage-mapping pieces ready.
+- **Any improvements you can think of?** None — the reading path and existing dense_plan() made the gate change straightforward.

@@ -4,7 +4,9 @@ INTEGRATE TESTS: N passed, M failed."""
 import atexit
 import contextlib
 import io
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -140,6 +142,121 @@ rc, out = gate(ALL_OK, 1, "")
 check("an unexplained quick exit still fails the gate", rc == 1 and "without a QUICK FAIL" in out, out)
 check("the real known-failures list holds only failures with an open Work list item",
       all("# T" in l for l in open(os.path.join(HERE, "..", "tests", "known_failures.txt")) if l.strip() and not l.startswith("#")))
+
+
+# 3b. P98 day gate: mapped worker file runs dense + covering without deep; deep-covered file enables deep;
+#     unmapped file falls back to full features; GATE_FULL=1 runs everything.
+def write_exec(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, "w").write(text)
+    os.chmod(path, 0o755)
+
+
+p98_base = tempfile.mkdtemp(prefix="p98-gate-")
+try:
+    p98_main = os.path.join(p98_base, "main")
+    p98_wt = os.path.join(p98_base, "wt")
+    os.makedirs(os.path.join(p98_main, "tools"))
+    os.makedirs(os.path.join(p98_main, "tests"))
+    os.makedirs(os.path.join(p98_main, "worker", "scenario"))
+    for name in ("gate.sh", "quicktest.sh", "featuretest.sh", "test_scope.py"):
+        src = open(os.path.join(HERE, name)).read()
+        if name == "quicktest.sh":
+            src = re.sub(r"^GD=/Applications/.*$", "GD=tools/fake-godot", src, flags=re.M)
+        open(os.path.join(p98_main, "tools", name), "w").write(src)
+        os.chmod(os.path.join(p98_main, "tools", name), 0o755)
+    write_exec(os.path.join(p98_main, "tools", "parsecheck.sh"), "#!/bin/bash\nexit 0\n")
+    write_exec(os.path.join(p98_main, "tools", "fulltest.sh"), '#!/bin/bash\nprintf "%s" "$*" > full-args\nexit 0\n')
+    write_exec(os.path.join(p98_main, "tools", "fake-godot"), '#!/bin/bash\necho "QUICK 1 passed, 0 failed in 0.1 s"\n')
+    open(os.path.join(p98_main, "tools", "job.py"), "w").write("import sys\nsys.exit(0)\n")
+    open(os.path.join(p98_main, "tests", "known_failures.txt"), "w").write("")
+    open(os.path.join(p98_main, "tests", "dense_set.json"), "w").write(json.dumps({
+        "files": ["worker/test_dense.py"], "models": ["10_sample.py"], "lanes": 1,
+    }))
+    open(os.path.join(p98_main, "tests", "test_inventory.json"), "w").write(json.dumps({"files": [
+        {"file": "worker/test_dense.py", "suite": "worker"},
+        {"file": "worker/test_mapped.py", "suite": "worker"},
+        {"file": "worker/test_other.py", "suite": "worker"},
+        {"file": "worker/test_scenario.py", "suite": "worker"},
+    ]}))
+    open(os.path.join(p98_main, "tests", "test_coverage.json"), "w").write(json.dumps({"files": [
+        {"file": "worker/test_mapped.py", "functions": ["worker/mapped.py:fn"]},
+        {"file": "worker/test_scenario.py", "functions": ["worker/deep_target.py:fn"]},
+    ]}))
+    open(os.path.join(p98_main, "worker", "scenario", "10_sample.py"), "w").write("# sample\n")
+    open(os.path.join(p98_main, "worker", "mapped.py"), "w").write("x = 1\n")
+    open(os.path.join(p98_main, "worker", "deep_target.py"), "w").write("y = 1\n")
+    for tname, label in (("dense", "DENSE"), ("mapped", "MAPPED"), ("other", "OTHER")):
+        open(os.path.join(p98_main, "worker", f"test_{tname}.py"), "w").write(
+            f'# runner: python3\nimport os\nopen("ran.log", "a").write("{tname}\\n")\n'
+            f'print("{label} TESTS: 1 passed, 0 failed")\n'
+        )
+    open(os.path.join(p98_main, "worker", "test_scenario.py"), "w").write(
+        '# runner: python3\nimport os, sys\n'
+        'open("ran.log", "a").write(f"scenario:{os.environ.get(\'NAPKIN_SCENARIO_DEEP\', \'\')}:{\' \'.join(sys.argv[1:])}\\n")\n'
+        'print("SCENARIO TESTS: 1 passed, 0 failed")\n'
+    )
+    open(os.path.join(p98_main, ".gitignore"), "w").write("ran.log\nfull-args\nscratch/\n")
+    sh(p98_main, "git", "init", "-q", "-b", "main")
+    sh(p98_main, "git", "add", "-A")
+    sh(p98_main, "git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "base")
+
+    def run_p98_gate(branch, gate_full=None):
+        for p in (os.path.join(p98_wt, "ran.log"), os.path.join(p98_wt, "full-args")):
+            if os.path.exists(p):
+                os.unlink(p)
+        env = dict(os.environ)
+        env.pop("NAPKIN_SCENARIO_DEEP", None)
+        if gate_full is None:
+            env.pop("GATE_FULL", None)
+        else:
+            env["GATE_FULL"] = gate_full
+        r = subprocess.run(["bash", "tools/gate.sh"], cwd=p98_wt, env=env, capture_output=True, text=True)
+        ran = open(os.path.join(p98_wt, "ran.log")).read().splitlines() if os.path.exists(os.path.join(p98_wt, "ran.log")) else []
+        full_args = open(os.path.join(p98_wt, "full-args")).read() if os.path.exists(os.path.join(p98_wt, "full-args")) else None
+        return r.returncode, r.stdout, ran, full_args
+
+    sh(p98_main, "git", "worktree", "add", "-q", "-b", "agent/mapped", p98_wt, "main")
+    open(os.path.join(p98_wt, "worker", "mapped.py"), "w").write("x = 2\n")
+    sh(p98_wt, "git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qam", "edit mapped")
+    rc1, out1, ran1, full1 = run_p98_gate("agent/mapped")
+    check("P98 day gate on mapped worker file runs dense + covering without deep or fulltest",
+          rc1 == 0 and "GATE PASS: day gate passes (dense + 1 covering)" in out1
+          and "dense" in ran1 and "mapped" in ran1 and "other" not in ran1
+          and any(l.startswith("scenario:0:") and "--dense" in l for l in ran1)
+          and full1 is None,
+          (rc1, out1, ran1, full1))
+
+    sh(p98_wt, "git", "checkout", "-q", "-b", "agent/deep", "main")
+    open(os.path.join(p98_wt, "worker", "deep_target.py"), "w").write("y = 2\n")
+    sh(p98_wt, "git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qam", "edit deep_target")
+    rc2, out2, ran2, full2 = run_p98_gate("agent/deep")
+    check("P98 day gate on deep-covered file sets NAPKIN_SCENARIO_DEEP=1",
+          rc2 == 0 and "GATE PASS: day gate passes (dense + 1 covering)" in out2
+          and any(l.startswith("scenario:1:") for l in ran2) and "other" not in ran2 and full2 is None,
+          (rc2, out2, ran2, full2))
+
+    sh(p98_wt, "git", "checkout", "-q", "-b", "agent/unmapped", "main")
+    open(os.path.join(p98_wt, "worker", "unmapped.py"), "w").write("z = 1\n")
+    sh(p98_wt, "git", "add", "worker/unmapped.py")
+    sh(p98_wt, "git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "add unmapped")
+    rc3, out3, ran3, full3 = run_p98_gate("agent/unmapped")
+    check("P98 day gate on unmapped file runs full feature suite without deep and names file",
+          rc3 == 0 and "GATE PASS: day gate passes (full: unmapped file worker/unmapped.py)" in out3
+          and {"dense", "mapped", "other"}.issubset(set(ran3))
+          and any(l.startswith("scenario:0:") and "--dense" not in l for l in ran3)
+          and full3 is None,
+          (rc3, out3, ran3, full3))
+
+    rc4, out4, ran4, full4 = run_p98_gate("agent/mapped", gate_full="1")
+    check("GATE_FULL=1 runs everything including deep scenario and fulltest",
+          rc4 == 0 and "GATE PASS: full test passes" in out4
+          and {"dense", "mapped", "other"}.issubset(set(ran4))
+          and any(l.startswith("scenario:1:") and "--dense" not in l for l in ran4)
+          and full4 == "--gate-ui-only",
+          (rc4, out4, ran4, full4))
+finally:
+    shutil.rmtree(p98_base, ignore_errors=True)
 
 
 # 4. The protocol version: a branch's bump goes on top of main's (A35), and files outside the Touches list are flagged.
