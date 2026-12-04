@@ -2750,11 +2750,15 @@ def may_take(job, agent):
 
 def _next_hopper_candidate(root, st, jobs, order, claims, pace, low=None):
     """(job, agent, model): a returned job first, resumed by its own agent (H196); else the first entry in Order
-    that is takeable, launched for whoever route_for picks. (None, None, None) when nothing can launch."""
-    low = low or {}
+    that is takeable, launched for whoever route_for picks. (None, None, None) when nothing can launch.
+    One job per agent at a time (William, 2026-12-04: so each job's share of that agent's budget can be measured):
+    an agent with a job in progress, waiting, or launched and not yet taken is passed over as if at its floor."""
+    busy = {s.get("agent") for s in st["jobs"].values() if s.get("state") in ("in progress", "waiting")}
+    busy |= {info.get("agent") for info in st.get("launched", {}).values()}
+    low = dict(low or {}, **{a: True for a in busy if a})
     for j in ordered(jobs, order):
         s = st["jobs"].get(j["id"], {})
-        if s.get("state") == "returned":
+        if s.get("state") == "returned" and s.get("agent") not in busy:
             picked, _ = takeable(root, st, s.get("agent"), jobs, order, claims, pace=pace)
             if picked and picked["id"] == j["id"]:
                 return picked, s.get("agent"), None
