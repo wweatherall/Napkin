@@ -62,7 +62,9 @@ the response) and CLAUDE.md; this page says what the integrator does with them. 
   `python3 tools/MERGE_THE_BATCH.py [--push] [--yes]` (shows all review pauses together first, takes one `--continue`,
   runs the gate once, and resets `main` if the gate fails). A job that doesn't merge cleanly (a conflict, a question,
   a failed check), and any job built on it, is left out and listed at the end with its `MERGE_JOB.py` command; the
-  others still merge (T218).
+  others still merge (T218). To let William watch a merge, run it with `python3 tools/run_in_window.py
+  scratch/<name>.log -- python3 tools/MERGE_THE_BATCH.py ...` (outside the sandbox): it opens a Terminal window,
+  waits, prints the log, and closes the window when the command has ended (a bare `do script` left 23 open).
 - The gate reruns a failed feature test once, alone, and its verdict says `passed on rerun: <test>`. Every verdict and
   failing check goes to `.git/napkin-gate-verdicts.jsonl` (T218). Flaky and recurring checks by count:
   `jq -r '.failed[]' .git/napkin-gate-verdicts.jsonl | sort | uniq -c | sort -rn`.

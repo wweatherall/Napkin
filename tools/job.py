@@ -2161,6 +2161,11 @@ def _default_launch_integrator(session, wake_line):
 CLOSE_AFTER_DONE = 120   # seconds after SUBMIT_JOB before the hopper closes a worker's window (its last words printed)
 
 
+def _is_shell(pid):
+    r = subprocess.run(["ps", "-p", str(pid), "-o", "comm="], capture_output=True, text=True)
+    return os.path.basename(r.stdout.strip()) in {"login", "zsh", "-zsh", "bash", "-bash", "sh", "-sh"}
+
+
 def _close_merged_windows(root, now=None, out=print, closer=None, alive_fn=None, kill_fn=None,
                           tty_pids_fn=None, sleep=time.sleep, window_tty_fn=None, only=None):
     """End recorded agent processes and close recorded Terminal windows once a job is submitted (CLOSE_AFTER_DONE
@@ -2202,8 +2207,8 @@ def _close_merged_windows(root, now=None, out=print, closer=None, alive_fn=None,
             closed.append((jid, idx))      # gone, or its tty belongs to another window now: end nothing
             continue
         pids = []
-        if isinstance(w.get("pid"), int) and w["pid"] > 1 and w["pid"] != os.getpid():
-            pids.append(w["pid"])
+        if isinstance(w.get("pid"), int) and w["pid"] > 1 and w["pid"] != os.getpid() and not _is_shell(w["pid"]):
+            pids.append(w["pid"])   # a recorded pid that is the window's own shell now never ends on SIGTERM (H294)
         for p, _ in tty_pids_fn(w.get("tty")):
             if p > 1 and p != os.getpid() and p not in pids:
                 pids.append(p)
