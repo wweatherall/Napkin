@@ -1,4 +1,4 @@
-### H-new-1 — The window reads op contracts instead of keeping its own copy
+### H298 — The window reads op contracts instead of keeping its own copy
 
 Author: Claude (integrator) | Date: 2026-12-04 | Status: open | For: medium
 
