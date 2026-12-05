@@ -494,6 +494,9 @@ def takeable(root, st, agent, jobs, order, claims=None, pace="all at once"):
     for j in ordered(jobs, order):
         if j["kind"] != "ready" or not mine(j) or j["id"] in active_ids:
             continue
+        if "-new-" in j["id"]:   # not numbered yet: launched as H-new-1, then renamed H298 under it (2026-12-04)
+            why.append(f"{j['id']}: waits for its number (NUMBER_A_NEW_ID.py)")
+            continue
         if j["id"] in claims and j["id"] not in st["jobs"]:
             why.append(f"{j['id']}: claimed by branch {claims[j['id']]}")
             continue
