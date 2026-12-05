@@ -3,6 +3,7 @@ import ast
 import math
 import os
 import sys
+from importlib import import_module
 from pathlib import Path
 from shared_facts import shared_fact
 
@@ -290,3 +291,10 @@ def contract_paths(worker_dir=WORKER_DIR):
         }
         for op_type, contract in contracts.items()
     }
+
+
+def result_checks(op_type):
+    """Resolve the declared test checks only when a scenario needs them."""
+    for reference in _get_contracts().get(op_type, {}).get("ensures", ()):
+        module, name = reference.rsplit(".", 1)
+        yield name.removeprefix("check_").replace("_", " "), getattr(import_module(module), name)

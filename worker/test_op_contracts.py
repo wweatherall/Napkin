@@ -4,11 +4,13 @@ import os
 import sys
 
 import FreeCAD as App
+import Part
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import OpError
 from field_audit import AuditedDict
 from model import Model
+from plane_fit import MODES
 from scenario.moved import _transform
 import op_contracts
 from session import OLD_FILE_MSG, Session, creations
@@ -190,6 +192,59 @@ def _resolve_path(op, dotted):
             return None
         cur = cur[part]
     return cur
+
+
+def _check_result_contracts():
+    def box(height, x=0, z=0):
+        return Part.makeBox(20, 10, height, App.Vector(x, 0, z))
+
+    def check_result(op, before, valid, broken, name, case=""):
+        evaluate = dict(op_contracts.result_checks(op["type"]))[name]
+        label = f"{op['type']}: {name}" + (f": {case}" if case else "")
+        passed, detail = evaluate(op, before, valid)
+        check(f"{label}: accepts correct solid", passed, detail)
+        passed, detail = evaluate(op, before, broken)
+        check(f"{label}: catches planted error", not passed, detail)
+
+    before = {"shapes": {"source": box(20)}, "groups": {}, "fit_anchors": {},
+              "links": {"source"}, "pulled_from": {}, "rows": {}, "mirrors": {}}
+    moved = {"shapes": {"source": box(20, x=30)}, "fit_anchors": {}}
+    moved_too_far = dict(moved, shapes={"source": box(20, x=31)})
+    move = dict(type="move", targets=["source"], vector=[30, 0, 0])
+    check_result(move, before, moved, moved_too_far, "board translation")
+
+    copy = dict(move, copy=True, count=2, divide=True, new_ids=["one", "two"])
+    copies = {"shapes": dict(before["shapes"], one=box(20, x=15), two=box(20, x=30))}
+    short_copy = {"shapes": dict(copies["shapes"], two=box(20, x=15))}
+    check_result(copy, before, copies, short_copy, "copy translation")
+    passed, detail = dict(op_contracts.result_checks("move"))["copy translation"](
+        copy, before, {"shapes": dict(copies["shapes"], source=box(20, x=1))})
+    check("move: copy translation: catches source movement", not passed, detail)
+
+    unique = dict(type="make_unique", targets=["source"])
+    same = {"shapes": before["shapes"], "links": set()}
+    check_result(unique, before, same, dict(same, links={"source"}), "unique shape and link")
+    # Move a hole with the same volume and outer bounds. This must fail as a solid comparison.
+    def drill(x):
+        return Part.makeCylinder(2, 20, App.Vector(x, 5, 0))
+
+    with_hole = dict(before, shapes={"source": box(20).cut(drill(5))})
+    preserved = dict(same, shapes=with_hole["shapes"])
+    shifted_hole = dict(same, shapes={"source": box(20).cut(drill(7))})
+    check_result(unique, with_hole, preserved, shifted_hole, "unique shape and link", "hole")
+
+    before_fit = {"shapes": {"source": box(20), "target": box(20, z=100)},
+                  "fit_axis": App.Vector(0, 0, 1)}
+    fit = dict(type="fit", body="source", target_body="target",
+               face={"point": [0, 0, 100], "normal": [0, 0, -1]})
+    fitted = {"shapes": {"source": box(100)}}
+    off_plane = {"shapes": {"source": box(99.5)}}
+    for mode, label in enumerate(MODES):
+        check_result(dict(fit, fit_mode=mode), before_fit, fitted, off_plane, "fitted end", label)
+    butt = dict(fit, fit_mode=MODES.index("Butt to plane"))
+    passed, detail = dict(op_contracts.result_checks("fit"))["fitted end"](
+        butt, before_fit, {"shapes": {"source": box(100.5)}})
+    check("fit: Butt to plane: catches penetration past the plane", not passed, detail)
 
 
 def _check_geometry_contracts(model):
@@ -546,6 +601,7 @@ try:
 
     _check_new_contracts(m)
     _check_rotation_kind()
+    _check_result_contracts()
 
     # Legacy saved op upgraded first, then passes validate and Model.apply
     ba_leg = _make_board(m, "leg_a", origin_x=0.0)
