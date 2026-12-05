@@ -358,3 +358,7 @@
 ### 2026-12-04 19:28 — H298 (gemini, f194ce62-1f57-4fb2-922c-5f7923bddfeb, first submit)
 - **How was working on this job in our code base?** Brief was accurate and clear; protocol_spec.py also needed op_contracts added to the hello reply schema (handled via protocol_map.py).
 - **Any improvements you can think of?** Add tests/op_creations.json to Touches when changing _op_makes/_op_refs contracts, or align tests/op_creations.json[5] with mirror so op_creations.json matches CONTRACT.
+
+### 2026-12-05 12:09 — H299 (codex, 01a2471d-271c-7ca2-b898-695530313e1d, first submit)
+- **How was working on this job in our code base?** The scenario wrapper made it possible to check an operation before a later operation could change its result. The fit decision gave me a precise answer for Fully reach on a slope.
+- **Any improvements you can think of?** Let --modules restrict ordinary mutation runs, let scoring resume a journal, and keep timed-out trials separate from killed mutations in its summary.
