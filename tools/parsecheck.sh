@@ -38,7 +38,7 @@ GD
   fi
   awk '
     /^NAPKIN_PARSE_FILE / { file = substr($0, length("NAPKIN_PARSE_FILE ") + 1); errors = 0; next }
-    /SCRIPT ERROR|Parse Error/ && file != "" && errors < 3 {
+    /ERROR|Parse Error|Compile Error/ && file != "" && errors < 3 {
       if (errors++ == 0) printf "PARSE viewport/%s:\n", file
       print
     }
@@ -50,7 +50,11 @@ if [ "${1:-}" = "--batched" ]; then
   i=$((i + 1))
 else
   for f in "${SCRIPTS[@]}"; do
-    ( ERR=$("$GD" --headless --path viewport --log-file "$OUT/engine/$i.log" --check-only --script "res://${f#viewport/}" 2>&1 | grep -E "SCRIPT ERROR|Parse Error" | head -3)
+    # Any ERROR line counts, not only "SCRIPT ERROR|Parse Error": a clean check prints none, and H285 lost a
+    # compile error that had other wording. A nonzero exit counts too.
+    ( LOG=$("$GD" --headless --path viewport --log-file "$OUT/engine/$i.log" --check-only --script "res://${f#viewport/}" 2>&1); CODE=$?
+      ERR=$(printf '%s\n' "$LOG" | grep -E "ERROR|Parse Error|Compile Error" | head -3)
+      [ -z "$ERR" ] && [ "$CODE" -ne 0 ] && ERR="Godot exited $CODE: $(printf '%s\n' "$LOG" | tail -3)"
       [ -n "$ERR" ] && printf 'PARSE %s:\n%s\n' "$f" "$ERR" > "$OUT/$i" ) &
     i=$((i + 1))
   done

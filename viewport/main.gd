@@ -202,18 +202,25 @@ static func n_g2m(n: Vector3) -> Vector3: return Geo.n_g2m(n)
 static func arr3(v: Vector3) -> Array: return Geo.arr3(v)
 static func plane_basis(n: Vector3) -> Array: return Geo.plane_basis(n)
 
+func _from_launch_dir(path: String) -> String:
+	"""A relative output path is relative to where the command ran, not to viewport/ (Godot's folder after --path):
+	H290 and H291 found their shots under viewport/."""
+	var launch_dir := OS.get_environment("PWD")
+	return launch_dir.path_join(path) if path.is_relative_path() and launch_dir != "" else path
+
+
 func _read_args(args: PackedStringArray) -> int:
 	"""Set what the command line asks for; returns --port's number (a worker already running there, tests), else -1."""
 	var port := -1
 	for a in args:
 		if a.begins_with("--model="): model_path = a.substr(8)
-		elif a.begins_with("--out="): out_dir = a.substr(6)
+		elif a.begins_with("--out="): out_dir = _from_launch_dir(a.substr(6))
 		elif a.begins_with("--drawing="): drawing_script = a.substr(10)
-		elif a.begins_with("--shots="): shots_dir = a.substr(8)
+		elif a.begins_with("--shots="): shots_dir = _from_launch_dir(a.substr(8))
 		elif a.begins_with("--port="): port = int(a.substr(7))
 		elif a.begins_with("--freecad="): worker.freecad_path = a.substr(10)
 		elif a.begins_with("--worker="): worker.worker_script = a.substr(9)
-		elif a.begins_with("--worker-log="): worker.worker_log = a.substr(13)
+		elif a.begins_with("--worker-log="): worker.worker_log = _from_launch_dir(a.substr(13))
 		elif a.begins_with("--shared-port="): worker.SHARED_PORT = int(a.substr(14))
 		elif a.begins_with("--preload="): preload_path = a.substr(10)
 		elif a == "--test": test_mode = true

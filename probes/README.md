@@ -12,7 +12,7 @@ Making a probe in your job? Put it here, not in scratch/ or your personal space,
 - name the folder in your Result line, so the next brief can point at it.
 No file here is named `test_*`: nothing here is a test, and the test runners don't look here.
 
-Using one? Copy it into your worktree's scratch/ and run it there (pass `python3 tools/job.py run --limit <seconds> -- ...` for multi-run probes that exceed the 10-minute default); if you improve it, commit the improvement here. When running Godot with `--path viewport`, pass absolute paths for `--out`, `--shots`, and `--log-file` (relative paths resolve under `viewport/` and can hang or segfault `RotatedFileLogger`) and wrap the command in `python3 tools/job.py run -- ...`.
+Using one? Copy it into your worktree's scratch/ and run it there (pass `python3 tools/job.py run --limit <seconds> -- ...` for multi-run probes that exceed the 10-minute default); if you improve it, commit the improvement here. When running Godot with `--path viewport`, `--out`, `--shots` and `--worker-log` may be relative to where you run it; `--log-file` must be absolute (Godot's own logger segfaults on a relative one). A window size: Godot's own `--resolution 800x500`. Read version numbers such as `PROTOCOL_VERSION` from the source, never a copy and wrap the command in `python3 tools/job.py run -- ...`.
 
 | Folder | What it measures | Findings |
 |---|---|---|

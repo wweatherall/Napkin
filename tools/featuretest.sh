@@ -39,7 +39,20 @@ run_test_command() {
     # Godot resolves relative log paths after changing directory for --path.
     local log_dir
     log_dir=$(cd "$TESTDIR" && pwd -P) || return 1
-    "$GD" --log-file "$log_dir/engine.log" "$@"
+    # Headless Godot never exits after a runtime script error, so a test that hangs is stopped: 120 s (the slowest
+    # takes ~16 s) times the load slack, which gate.sh sets from the machine's load (H294).
+    local limit pid watch rc
+    limit=${GODOT_TEST_LIMIT:-$(awk -v s="${TEST_SLACK:-1}" 'BEGIN { printf "%d", 120 * (s < 1 ? 1 : s) }')}
+    "$GD" --log-file "$log_dir/engine.log" "$@" &
+    pid=$!
+    # polls each second, so it ends with Godot and leaves no sleep holding the output open
+    ( for ((n = 0; n < limit; n++)); do sleep 1; kill -0 "$pid" 2>/dev/null || exit 0; done
+      echo "FAIL stopped after $limit s (load slack ${TEST_SLACK:-1}): Godot never finished; look for SCRIPT ERROR above"
+      kill "$pid" 2>/dev/null; sleep 2; kill -9 "$pid" 2>/dev/null ) &
+    watch=$!
+    wait "$pid"; rc=$?
+    wait "$watch" 2>/dev/null
+    return "$rc"
   else
     "$@"
   fi

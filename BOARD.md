@@ -72,6 +72,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H-new-1 | medium | **Ready** | The window reads op contracts instead of keeping its own copy | [H-new-1](docs/handoff/H-new-1-window-reads-op-contracts.md) |  |
 
 <!-- end of job table -->
 

@@ -721,6 +721,13 @@ def _take(cwd, agent, session, now=None, out=print):
             if r.returncode:
                 out(f"refused: couldn't make the worktree: {r.stderr.strip()}")
                 return None, "refused"
+        if base_ref != "main" and prev.get("state") != "returned":
+            # Stacked on a done branch that may predate main's newest merges (H275, H282): bring main in now, so the
+            # worker starts from both. On a conflict, start from the done branch alone and say so.
+            m = git(wt, "-c", "core.hooksPath=.githooks", "merge", "-q", "--no-edit", "main")
+            if m.returncode:
+                git(wt, "merge", "--abort")
+                out(f"note: built on {base_ref}, which conflicts with main; main's newer merges arrive when it does")
         wt = os.path.realpath(wt)
         os.makedirs(os.path.join(wt, "scratch"), exist_ok=True)     # where the job's logs go (P25); git ignores it
         brief = os.path.join(wt, handoff.FOLDER, job["name"])
@@ -1549,6 +1556,29 @@ def feedback_read(cwd, out=print):
     return True
 
 
+GODOT = "/Applications/Godot.app/Contents/MacOS/Godot"
+
+
+def commit_missing_uids(top, out=print):
+    """Godot writes a .uid beside a new script only when it imports, often after the job's last commit (H284 left
+    two out; every later run made them again). Make any missing ones and commit them, so no worker has to."""
+    tracked = set(git(top, "ls-files", "viewport").stdout.split())
+    missing = [f + ".uid" for f in tracked if f.endswith((".gd", ".gdshader")) and f + ".uid" not in tracked]
+    if not missing:
+        return
+    if any(not os.path.exists(os.path.join(top, f)) for f in missing) and os.path.exists(GODOT):
+        try:
+            subprocess.run([GODOT, "--headless", "--path", os.path.join(top, "viewport"), "--import"],
+                           capture_output=True, timeout=300)
+        except subprocess.TimeoutExpired:
+            pass
+    made = sorted(f for f in missing if os.path.exists(os.path.join(top, f)))
+    if made and git(top, "add", "--", *made).returncode == 0 and git(
+            top, "-c", "core.hooksPath=.githooks", "commit", "-q", "-m", "Godot .uid files for new scripts",
+            "--", *made).returncode == 0:
+        out("committed Godot's .uid files for new scripts: " + ", ".join(made))
+
+
 def done(cwd, jid=None, now=None, out=print, feedback=None, improvements=None):
     top = toplevel(cwd)
     queue_path = state_path(cwd)
@@ -1572,6 +1602,7 @@ def done(cwd, jid=None, now=None, out=print, feedback=None, improvements=None):
                         "anything open)")
     if not re.search(r"\| Status: answered\b", text):
         problems.append(f"{handoff.FOLDER}/{j['handoff']}: set its Status to answered")
+    commit_missing_uids(top, out)
     if git(top, "status", "--porcelain").stdout.strip():
         problems.append("uncommitted changes: commit them (the quick test must pass on the latest commit)")
     for pid, age, cmd in processes(top):
@@ -1599,6 +1630,7 @@ def done(cwd, jid=None, now=None, out=print, feedback=None, improvements=None):
         if not test(cwd, k, out):
             out("refused: the quick test failed on the latest commit")
             return False
+    commit_missing_uids(top, out)   # the quick test's Godot runs can be what makes them
     now = now or time.time()
     if not record_feedback(top, k, j.get("agent"), j.get("session"), resubmit, feedback, improvements, now=now):
         out("refused: could not commit docs/worker-feedback.md")
