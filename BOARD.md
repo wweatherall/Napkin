@@ -72,7 +72,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H-new-1 | large | **Ready** | Result contracts: what move, copy, make-unique and fits must leave behind | [H-new-1](docs/handoff/H-new-1-result-contracts.md) |  |
+| H299 | large | **Ready** | Result contracts: what move, copy, make-unique and fits must leave behind | [H299](docs/handoff/H299-result-contracts.md) |  |
 
 <!-- end of job table -->
 

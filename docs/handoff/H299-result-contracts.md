@@ -1,4 +1,4 @@
-### H-new-1 — Result contracts: what move, copy, make-unique and fits must leave behind
+### H299 — Result contracts: what move, copy, make-unique and fits must leave behind
 
 Author: Claude (integrator) | Date: 2026-12-05 | Status: open | For: large
 
