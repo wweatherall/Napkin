@@ -786,6 +786,7 @@ def _take(cwd, agent, session, now=None, out=print):
     for h, state in pending:
         out(f"note: {h}, named in this brief, isn't merged yet ({state}): what it adds isn't on main"
             + (f"; your branch starts from {base_ref}" if base_ref != "main" else ""))
+    print_reach_throughs(wt, job.get("touches") or {}, out)
     if _is_digest(job["name"]):
         print_digest_mismatches(brief_text, out)
     print_answers(answers, out)
@@ -2069,6 +2070,31 @@ def board(cwd, now=None, out=print):
     write_org_jobs(top, new, out=out)
     touches_gaps(top, st, out=out)
     return new != text
+
+
+REACH_THROUGH = re.compile(r"\bm\.[a-z_]\w*\.[a-z_]\w*")
+
+
+def print_reach_throughs(wt, touches, out=print):
+    """A viewport file the job touches that reaches through main (`m.history.mismatch_log`) gets a note, so the
+    worker hands the module what it needs where it changes such a line (architecture review point 4, William
+    2026-12-04; e.g. main.gd `_make_presenter` gives Document its mismatch log). Fail-open."""
+    try:
+        paths = sorted(p for p in (touches if isinstance(touches, (list, set, tuple)) else touches.keys())
+                       if str(p).startswith("viewport/") and str(p).endswith(".gd"))
+        found = []
+        for p in paths:
+            full = os.path.join(wt, p)
+            if os.path.isfile(full):
+                hits = REACH_THROUGH.findall(open(full, encoding="utf-8").read())
+                if hits:
+                    found.append(f"{p} ({len(hits)}, e.g. {', '.join(sorted(set(hits))[:3])})")
+        if found:
+            out("note: these files reach through main (`m.x.y`): where you change such a line, give the module the "
+                "thing itself instead (main.gd `_make_presenter` hands Document its mismatch log that way), and "
+                "remove the reach-through; leave lines you don't otherwise change: " + "; ".join(found))
+    except Exception:
+        pass
 
 
 def touches_gaps(top, st, out=print):

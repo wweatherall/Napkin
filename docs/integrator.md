@@ -155,6 +155,9 @@ the scorecard’s relative finding margin in `tools/hopper_settings.toml`.
   and the model's display units (H212). A new `tools/` script named `test_*` that isn't a test says `# runner: none` (H214).
   A brief changing a default lists the quick steps that test the old one (grep the op type) (H286); one whose design
   shows a long panel names the window size the quick test runs at (H285).
+  A brief whose job changes a viewport module that reaches through main (`m.history.x`, `m.worker.y`) asks it to
+  give that module what it needs directly where it changes such a line (as `_make_presenter` hands Document its
+  mismatch log); `job.py take` names those files for the worker too.
 - **Build `Touches` from the tools**: run `python3 tools/BUILD_THE_TOUCHES.py <file>[:<function>]... [--new-op] [--new-tool] [--protocol]` (H268) and trim by judgment.
   `job.py board` also prints what it would add to each untaken brief ("Touches may be missing"): fix the brief then.
 - Who builds it (P89, P95): a brief's `For:` is a size: `large` (several modules, a tricky reading path, FreeCAD
