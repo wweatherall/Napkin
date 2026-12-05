@@ -999,3 +999,63 @@ def _restore(model, board, length):
     model.doc.removeObject(tip.Name)
     obj.setExpression(prop, None)
     setattr(obj, prop, length)
+
+
+def _planar_shape_faces(shape):
+    """Read oriented planes from the world solid rather than from the fit properties."""
+    for face in shape.Faces:
+        if getattr(face.Surface, "TypeId", "") == "Part::GeomPlane":
+            u0, u1, v0, v1 = face.ParameterRange
+            yield face, face.normalAt((u0 + u1) / 2, (v0 + v1) / 2)
+
+
+def _projected_bounds(shape, point, normal):
+    rotation = App.Rotation(normal, V(0, 0, 1))
+    projected = shape.copy()
+    projected.transformShape(App.Placement(rotation.multVec(-point), rotation).toMatrix())
+    return projected.optimalBoundingBox()
+
+
+def check_fitted_end(op, before, after):
+    """Check the fitted solid against the actual plane picked before the operation."""
+    spec = op.get("fit", op)
+    bid, target = op["body"], spec["target_body"]
+    mode = MODES[spec.get("fit_mode", 0)]
+    picked = spec["face"]
+    requested_normal = V(picked["normal"]).normalize()
+    requested_point = V(picked["point"])
+    target_shape = before["shapes"][target]
+    planes = [(face, n) for face, n in _planar_shape_faces(target_shape) if n.dot(requested_normal) > 0.9999]
+    if not planes:
+        return False, f"{target}: picked face has no matching world plane"
+    face, normal = min(planes, key=lambda item: abs((item[0].CenterOfMass - requested_point).dot(item[1])))
+    point = face.CenterOfMass
+    direction = before["fit_axis"] if op["type"] == "fit" else after["fit_axis"]
+    if direction is None or bid not in after["shapes"]:
+        return False, f"{bid}: missing fitted solid or stock axis"
+    if spec.get("reverse"):
+        direction = -direction
+    # Orient the target plane toward the stock, even when fitting to its back face.
+    if normal.dot(direction) > 0:
+        normal = -normal
+
+    fitted = after["shapes"][bid]
+    if mode == "Slice at plane":
+        caps = (_projected_bounds(face, point, normal) for face, n in _planar_shape_faces(fitted)
+                if n.dot(-normal) > 1 - 1e-7)
+        error = min((max(abs(cap.ZMin), abs(cap.ZMax)) for cap in caps), default=math.inf)
+        return error <= TOL, f"{mode}: fitted face is {error:.6g} mm from the plane"
+
+    caps = [face for face, n in _planar_shape_faces(fitted) if n.dot(direction) > 1 - 1e-7]
+    if not caps:
+        return False, f"{mode}: missing square end"
+    end = max(caps, key=lambda face: face.CenterOfMass.dot(direction))
+    bounds = _projected_bounds(end, point, normal)
+    if mode == "Butt to plane":
+        clearance = _projected_bounds(fitted, point, normal).ZMin
+        if clearance < -TOL:
+            return False, f"{mode}: solid crosses the plane by {-clearance:.6g} mm"
+        error = bounds.ZMin
+    else:
+        error = bounds.ZMax
+    return abs(error) <= TOL, f"{mode}: end support is {error:.6g} mm from the plane"

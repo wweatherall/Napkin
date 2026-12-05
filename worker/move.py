@@ -26,6 +26,7 @@ CONTRACTS = [
         "refers_to": ["targets", "cut.body", "cut.op"],
         "creates": ["id", "new_ids", "groups.*"],
         "tool": "viewport/tools/move_tool.gd",
+        "ensures": ["move.check_board_translation", "move.check_copy_translation"],
     },
     {
         "type": "array_number",
@@ -60,6 +61,7 @@ CONTRACTS = [
     },
     {
         "type": "make_unique",
+        "ensures": ["move.check_unique_shape_and_link"],
         "fields": {
             "targets": {"required": True, "kind": "[string]"},
         },
@@ -678,3 +680,98 @@ class MoveActions:
                 members[arr.SSSource] = self.body(arr.SSSource)
                 members.update({o.BodyId: o for o in self.row_members(arr)})
         return nudged + self.move_members(list(members.values()), delta, allow_external=True)
+
+
+def _same_world_solid(expected, actual):
+    """Compare occupied solid, independently of the feature tree and face order."""
+    if actual is None or actual.isNull():
+        return False, "missing solid"
+    if expected.isSame(actual):
+        return True, ""
+    a, b = expected.BoundBox, actual.BoundBox
+    extent_error = max(abs(getattr(a, key) - getattr(b, key))
+                       for key in ("XMin", "YMin", "ZMin", "XMax", "YMax", "ZMax"))
+    if extent_error > TOL:
+        return False, f"bounds differ by {extent_error:.6g} mm"
+    va, vb = expected.Volume, actual.Volume
+    tolerance = max(0.001, 1e-8 * max(va, vb))
+    if abs(va - vb) > tolerance:
+        return False, f"volume differs by {abs(va - vb):.6g} mm³"
+    common = expected.common(actual).Volume
+    difference = max(va, vb) - common
+    return difference <= tolerance, f"{difference:.6g} mm³ outside the shared solid"
+
+
+def _check_translated_solid(source, actual, offset):
+    expected = source.copy()
+    expected.translate(offset)
+    return _same_world_solid(expected, actual)
+
+
+def check_board_translation(op, before, after):
+    if op.get("cut") or op.get("copy"):
+        return True, ""
+    offset = vec(op["vector"])
+    shapes = before["shapes"]
+    failures = {}
+    targets = {bid: offset for target in op["targets"]
+               for bid in before["groups"].get(target, [target]) if bid in shapes}
+    if not op.get("detach"):
+        for bid in list(targets):
+            for companion in before["rows"].get(bid, ()):
+                if companion in shapes:
+                    targets.setdefault(companion, offset)
+    # Moving a selected mirror can move its visible original in the reflected direction.
+    # Assembly moves name their leaf members directly, so their explicit offsets take precedence.
+    for bid in list(targets):
+        if bid in before["mirrors"]:
+            original, normal = before["mirrors"][bid]
+            if original in shapes and bid not in before["rows"]:
+                normal = unit(normal)
+                targets.setdefault(original, offset - normal * (2 * offset.dot(normal)))
+    for bid, delta in targets.items():
+        if bid in before["fit_anchors"] and bid in after["fit_anchors"]:
+            # A live fit can reshape its end as it moves. The fixed end still translates.
+            error = (after["fit_anchors"][bid] - before["fit_anchors"][bid] - delta).Length
+            passed, detail = error <= TOL, f"fixed end differs by {error:.6g} mm"
+        else:
+            passed, detail = _check_translated_solid(shapes[bid], after["shapes"].get(bid), delta)
+        if not passed:
+            failures[bid] = detail
+    return not failures, failures
+
+
+def check_copy_translation(op, before, after):
+    if op.get("cut") or not op.get("copy"):
+        return True, ""
+    offset = vec(op["vector"])
+    count = int(op.get("count", 1))
+    ids = iter(op.get("new_ids", ()))
+    failures = {}
+    for bid in op["targets"]:
+        source = before["shapes"][bid]
+        passed, detail = _same_world_solid(source, after["shapes"].get(bid))
+        if not passed:
+            failures[bid] = detail
+        for i in range(1, count + 1):
+            dest = next(ids, f"{bid}_{i + 1}")
+            fraction = i / count if op.get("divide") else i
+            passed, detail = _check_translated_solid(source, after["shapes"].get(dest), offset * fraction)
+            if dest in before["shapes"]:
+                failures[dest] = "copy ID already existed"
+            elif not passed:
+                failures[dest] = detail
+    return not failures, failures
+
+
+def check_unique_shape_and_link(op, before, after):
+    selected = set(op["targets"])
+    targets = selected | {bid for bid in before["links"] if before["pulled_from"].get(bid) in selected}
+    failures = {}
+    for bid in sorted(targets):
+        passed, detail = _same_world_solid(before["shapes"][bid], after["shapes"].get(bid))
+        if not passed:
+            failures[bid] = detail
+        elif bid in after["links"]:
+            failures[bid] = "still linked to a component definition"
+    return not failures, failures

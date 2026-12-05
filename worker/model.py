@@ -20,6 +20,7 @@ from common import (
 CONTRACTS = [
     {
         "type": "fit",
+        "ensures": ["plane_fit.check_fitted_end"],
         "fields": {
             "body": {"kind": "nonempty string"},
             "target_body": {"kind": "nonempty string"},
@@ -59,6 +60,7 @@ CONTRACTS = [
     },
     {
         "type": "new_board",
+        "ensures": ["plane_fit.check_fitted_end"],
         "fields": {
             "target": {"required": True, "kind": "Target"},
             "distance": {"required": True, "kind": "number"},

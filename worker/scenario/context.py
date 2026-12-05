@@ -27,7 +27,8 @@ sys.path.insert(0, HERE)
 import FreeCAD as App
 from export import PALETTE
 from materials import SPECIES
-from plane_fit import snapshot
+from op_contracts import result_checks
+from plane_fit import _frame_to_world, _underlying_plane_fit, snapshot, source_frame
 from session import Session, canon
 
 MATERIALS = SPECIES.keys() | PALETTE.keys()
@@ -46,10 +47,14 @@ def shown_in_freecad(obj, dfn):
     tip = getattr(dfn, "Tip", None)
     return (bool(obj.Visibility), steps == ([tip.Name] if tip is not None else steps))
 
-def snap(sess, *, facts=None):
+def snap(sess, *, facts=None, result_op=None):
     """Every board: volume, world box, material, grain (in its own frame); and every group's members."""
     m = sess.model
     out = {}
+    kind = result_op["type"] if result_op is not None else None
+    translating = kind == "move" and not (result_op.get("copy") or result_op.get("cut"))
+    result = {"shapes": {}, "links": set(), "pulled_from": {}, "fit_anchors": {}, "fit_axis": None,
+              "rows": {}, "mirrors": {}}
     for bid, obj in m.bodies().items():
         sh = m.world_shape(obj)
         bb = sh.BoundBox
@@ -59,12 +64,37 @@ def snap(sess, *, facts=None):
         material = getattr(dfn, "SSMaterial", None)
         if facts is not None:
             facts[bid] = BoardFacts(sh, volume, material, g.Length)
+        if result_op is not None:
+            result["shapes"][bid] = sh
+            if translating:
+                rows = m.arrays_of(obj)
+                if rows:
+                    result["rows"][bid] = {row.SSSource for row in rows} | {
+                        member.BodyId for row in rows for member in m.row_members(row)}
+                if m.is_mirror(obj):
+                    result["mirrors"][bid] = (getattr(m.mirror_source(obj), "BodyId", ""), App.Vector(obj.Normal))
+                tip = _underlying_plane_fit(getattr(dfn, "Tip", None))
+                corners = getattr(tip, "SSFitCorners", ())
+                if len(corners) == 8 and getattr(tip, "SSTargetId", ""):
+                    _, frame = m.edit_frame(obj)
+                    result["fit_anchors"][bid] = _frame_to_world(frame, corners[0], App.Vector())[0]
+            if kind == "make_unique" and m.is_instance(obj):
+                result["links"].add(bid)
+                result["pulled_from"][bid] = getattr(obj, "SSPulledFrom", "")
+            if kind in ("fit", "new_board") and bid == result_op["body"]:
+                tip = _underlying_plane_fit(getattr(dfn, "Tip", None))
+                stock = source_frame(obj, tip)
+                if stock is not None:
+                    result["fit_axis"] = stock[2][result_op.get("axis", 2)]
         out[bid] = {"vol": round(volume, 2),
                     "box": tuple(round(v, 3) for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)),
                     "mat": material or "", "grain": tuple(round(abs(v), 3) for v in (g.x, g.y, g.z)),
                     "hidden": bool(getattr(obj, "SSHidden", False)), "shown": shown_in_freecad(obj, dfn)}
     groups = {k: sorted(o.BodyId for o in m.assembly_leaf_members(g)) for k, g in m.assemblies().items()}
-    return {"boards": out, "groups": groups}
+    state = {"boards": out, "groups": groups}
+    if result_op is not None:
+        state.update(result)
+    return state
 
 def face(body, normal, point):
     return {"body": body, "normal": list(normal), "point": list(point)}
@@ -274,6 +304,24 @@ class Scenario:
         self.model_checks = [0, 0]
         self.model_failed = [False, False]
         sync = Session.sync
+        apply = Session._apply
+        assertions = []
+
+        def checked_apply(sess, op):
+            checks = () if self.unchecked else tuple(result_checks(op.get("type")))
+            # Ordinary new boards have no plane fit to check.
+            if not checks or (op["type"] == "new_board" and not op.get("fit")):
+                return apply(sess, op)
+            before = snap(sess, result_op=op)
+            apply(sess, op)
+            if sess.applied[-1]["status"] == "ok":
+                after = snap(sess, result_op=op)
+                for name, check in checks:
+                    try:
+                        passed, detail = check(op, before, after)
+                    except Exception:
+                        passed, detail = False, traceback.format_exc(limit=3)
+                    assertions.append((f'{op["type"]}: {name}', passed, (op.get("id"), detail)))
 
         def checked(sess, ops, *args, **kwargs):
             if self.unchecked:  # a restore, or the checker's own fresh build
@@ -282,16 +330,21 @@ class Scenario:
             before_ops = [entry["op"] for entry in sess.applied]
             before = snap(sess)
             self.invariant_ms[0] += (time.perf_counter() - t) * 1000
-            result = sync(sess, ops, *args, **kwargs)
-            with self.not_checking():
-                self.check_step(sess, before_ops, ops, before)
-            return result
+            try:
+                result = sync(sess, ops, *args, **kwargs)
+                with self.not_checking():
+                    self.check_step(sess, before_ops, ops, before, assertions)
+                return result
+            finally:
+                assertions.clear()
 
         Session.sync = checked
+        Session._apply = checked_apply
         try:
             yield
         finally:
             Session.sync = sync
+            Session._apply = apply
         for level, prefix in enumerate(("invariants", "invariants deep")):
             if (level and not self.deep) or not self.model_steps or self.model_failed[level]:
                 continue
@@ -325,7 +378,7 @@ class Scenario:
             print(flush=True)  # Keep FreeCAD's carriage-return progress off the failure line.
             self.check(f"{prefix}: {self.model_name}: {step_name}: {name}", False, detail)
 
-    def check_step(self, sess, before_ops, ops, before):
+    def check_step(self, sess, before_ops, ops, before, result_assertions):
         self.model_steps += 1
         t = time.perf_counter()
         last = ops[-1].get("id") if ops else "no ops"
@@ -335,6 +388,8 @@ class Scenario:
         after = snap(sess, facts=facts)
         allowed = named_boards(before_ops, ops) | self.affected
         for assertion in invariants(sess, ops, status, before, after, facts, allowed, self.validity):
+            self.record_invariant(step, assertion)
+        for assertion in result_assertions:
             self.record_invariant(step, assertion)
         self.invariant_ms[0] += (time.perf_counter() - t) * 1000
         if self.deep:
