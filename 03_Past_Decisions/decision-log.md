@@ -417,7 +417,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Open |
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
 | T232 | Result contracts where mutation testing found unchecked behaviour (G18, agreed by Willi... | Open |
-| T241 | The window reads which ids an op makes and refers to from the worker's op contracts (se... | Open |
 
 ## Tunables
 

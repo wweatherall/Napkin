@@ -310,6 +310,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T238 | Ungroup / leave assembly: a board can be taken out of an assembly, re-based at its corn... | Done |
 | T239 | Load-aware tests: every test wait scales with the machine's load, so a busy machine doe... | Done |
 | T240 | A51: mirror, flip and move of a board with a pulled piece take the piece too (mirrortes... | Done |
+| T241 | The window reads which ids an op makes and refers to from the worker's op contracts (se... | Done |
 
 ## Details
 
