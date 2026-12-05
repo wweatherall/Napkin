@@ -1,6 +1,6 @@
 ### H299 — Result contracts: what move, copy, make-unique and fits must leave behind
 
-Author: Claude (integrator) | Date: 2026-12-05 | Status: open | For: large
+Author: Claude (integrator) | Date: 2026-12-05 | Status: answered | For: large
 
 Completes: T232
 
@@ -50,3 +50,36 @@ Result line: survivors before → after for each file; which checks exist; anyth
 
 Brief effort: files_read=8 questions=0 revisions=0 full=false
 Kind: test
+
+Response — Codex, 2026-12-05: `codex/h299-result-contracts`, implementation `1597ce15`. Move checks the actual
+world solid of selected boards, assembly leaves, row companions and the visible source of a selected mirror.
+A live fit can reshape a moved board's end, so its fixed end is checked for the requested translation. Copy
+checks each ordered destination at its ×N or /N offset and checks the source's original solid. Make-unique
+checks the shape and volume of each selected board and its linked pulled pieces and checks that the link is gone.
+Fit checks the real FreeCAD end face for Slice, first contact and clearance for Butt, and last contact for
+Fully reach. The same check runs for a new board created with a fit. The scenario checker sees each accepted op
+at its own transaction boundary, including batched and replayed operations. Hello still exports paths only.
+
+FreeCAD reported the four planted result errors at their named scenario checks. Move was 1 mm too far, the copy
+was one step short, make-unique shifted the board by 1 mm, and Slice ended 0.5 mm off its plane. The clean day
+gate passed 583 viewport checks, 1,675 deep scenario checks and all covering feature tests including 323 op
+contract checks. No decision IDs were added.
+
+Changed from the brief: Fully reach keeps its square end at the last contact with the plane (I41). On a sloped
+target it can extend into the target, so the check measures last contact rather than requiring zero common
+volume. Butt verifies first contact and clearance against the picked plane, including a fit to the plane beyond
+the finite face.
+
+Changed from the brief: Move's contract takes a translation vector. The rigid-transform scenarios exercise
+rotated and mirrored boards. There is no Rotate variant of the Move op to check separately.
+
+Changed from the brief: The initial broad mutation run hit the test watchdog under heavy machine load. The
+completed comparison uses 20 identical mutations across ten functions and the same five scenario models on
+both revisions. Timed-out trials were repeated after the gate and excluded from the survivor figures.
+
+The sampled survivors involve cutter copies, array setup and mirror-copy bookkeeping, pulled-piece metadata,
+frame and profile branches, invalid fit inputs, and fit pause, orientation and display properties. Those
+behaviours have no additional promise in this brief. The sample also leaves other mutations in the two files
+unmeasured.
+
+Result: 1597ce15; day gate passed with 583 viewport and 1,675 deep scenario checks, 323 contract checks and four planted errors caught; paired survivors worker/move.py 4 → 4 (op_move 0 → 0, op_make_unique 1 → 1, move_cut 1 → 1, op_make_component 1 → 1, copy_assembly_mirror 1 → 1) and worker/plane_fit.py 15 → 15 (update 3 → 3, _source_frame_and_profile 3 → 3, _frame_to_world 3 → 3, apply 3 → 3, geometry 3 → 3); geometry contracts cover move, copy, make-unique and all three plane-fit modes, with the remaining cases described above.
