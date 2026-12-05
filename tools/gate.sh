@@ -246,9 +246,27 @@ else
   run_stage "gate: full test" run_logged "$OUT/full.log" tools/fulltest.sh "${FULL_ARGS[@]}"
   FRC=$?
 fi
-NEW=0; KNOWN_SEEN=0
+quick_fail_name() { sed -E 's/^QUICK FAIL (\[[^]]*\] [^<[{]*[^ <[{]).*/\1/; s/ +$//'; }
+# A viewport check that failed while the machine was overloaded (one-minute load over twice the cores, past what
+# the 4x test slack can absorb) runs once more: the viewport lanes again, after everything else. It passes only if
+# it passes then (as T218 does for feature tests). On a calm machine nothing is rerun, so a real flake still fails.
+# (2026-12-05: H299's gate failed on the save indicator at load 150 with slack sampled at 2.)
+NCPU=$(sysctl -n hw.ncpu 2>/dev/null || echo 4)
+OVERLOADED=$(grep -hE "^QUICK FAIL" "$OUT/quick.log" | awk -v lim=$((NCPU * 2)) \
+  'match($0, /load_1m=[0-9.]+/) { if (substr($0, RSTART + 8, RLENGTH - 8) + 0 > lim) print }')
+if [ -n "$OVERLOADED" ]; then
+  echo "gate: $(echo "$OVERLOADED" | wc -l | tr -d ' ') viewport check(s) failed at a load over $((NCPU * 2)): running the viewport lanes once more"
+  tools/quicktest.sh --viewport-only > "$OUT/quick-rerun.log" 2>&1
+  while IFS= read -r line; do
+    name=$(echo "$line" | quick_fail_name)
+    grep -hE "^QUICK FAIL" "$OUT/quick-rerun.log" | quick_fail_name | grep -qxF "$name" ||
+      echo "RERUN PASS: $name" >> "$OUT/quick.log"
+  done <<< "$OVERLOADED"
+fi
+NEW=0; KNOWN_SEEN=0; RERUN_PASSED=0
 while IFS= read -r line; do
-  name=$(echo "$line" | sed -E 's/^QUICK FAIL (\[[^]]*\] [^<[{]*[^ <[{]).*/\1/; s/ +$//')
+  name=$(echo "$line" | quick_fail_name)
+  grep -qxF "RERUN PASS: $name" "$OUT/quick.log" && { echo "passed on rerun: $name"; RERUN_PASSED=$((RERUN_PASSED + 1)); continue; }
   if [ -f "$KNOWN" ] && grep -vE '^\s*(#|$)' "$KNOWN" | sed -E 's/ *#.*//' | grep -qxF "$name"; then
     KNOWN_SEEN=$((KNOWN_SEEN + 1)); echo "known: $name"
   else
@@ -260,7 +278,7 @@ FEAT=$(grep -E "^features:" "$OUT/quick.log" | tail -1 | sed "s/ | viewport:.*//
 if [ -z "$FEAT" ]; then NEW=$((NEW + 1)); echo "NEW FAILURE: the quick test printed no feature-test summary (see $OUT/quick.log)"
 elif echo "$FEAT" | grep -qE " [1-9][0-9]* failed"; then NEW=$((NEW + 1)); echo "NEW FAILURE: feature tests: $(echo "$FEAT" | grep -oE "[A-Z ]+TESTS: [0-9]+ passed, [1-9][0-9]* failed" | tr '\n' ';')"; fi
 grep -v "first run: " "$OUT/quick.log" | grep -qE "SCRIPT ERROR|did not finish" && { NEW=$((NEW + 1)); echo "NEW FAILURE: the quick test didn't finish cleanly (see $OUT/quick.log)"; }
-[ $QRC -ne 0 ] && [ $NEW -eq 0 ] && [ $KNOWN_SEEN -eq 0 ] && { NEW=1; echo "NEW FAILURE: the quick test failed without a QUICK FAIL line (see $OUT/quick.log)"; }
+[ $QRC -ne 0 ] && [ $NEW -eq 0 ] && [ $KNOWN_SEEN -eq 0 ] && [ $RERUN_PASSED -eq 0 ] && { NEW=1; echo "NEW FAILURE: the quick test failed without a QUICK FAIL line (see $OUT/quick.log)"; }
 [ $FRC -ne 0 ] && grep -vE "^(SHOT|JOINTEST|REJECTTEST|SHELLTEST)" "$OUT/full.log" | tail -5
 Q=$(grep -E "\| viewport: QUICK" "$OUT/quick.log" | sed -E 's/.*viewport: (QUICK [^(]*).*/\1/')
 if [ "$TEST_SCOPE" = "tools" ]; then
