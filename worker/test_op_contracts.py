@@ -646,6 +646,12 @@ try:
               s_reopen.rev == 1 and not s_reopen.external and any(getattr(o, "BodyId", None) == "b_h" for o in s_reopen.doc.Objects),
               (s_reopen.rev, s_reopen.external))
         s_reopen.close()
+
+    paths = op_contracts.contract_paths()
+    check("H298 contract_paths exposes creates and refers_to only for every op",
+          set(paths) == set(contracts)
+          and all(set(v) == {"creates", "refers_to"} for v in paths.values()),
+          paths.get("rect"))
 finally:
     App.closeDocument(doc.Name)
 

@@ -9,6 +9,7 @@ const MismatchLogScript := preload("res://mismatch_log.gd")
 var passed := 0
 var failed := 0
 var made: Array = []
+var hello_contracts: Dictionary = {}
 
 
 # Stand-in client for document.gd tests (T110, P42):
@@ -49,6 +50,7 @@ func make() -> Array:
 	d.client = c
 	d.model_path = "/tmp/doc-test.FCStd"
 	d.out_dir = "/tmp/doc-test"
+	d.op_contracts = hello_contracts
 	var seen := {"synced": [], "failed": [], "idle": 0, "started": 0, "saves": 0, "removed_ops": [], "removed": 0}
 	d.synced.connect(func(r): seen["synced"].append(r))
 	d.sync_failed.connect(func(e): seen["failed"].append(e))
@@ -153,6 +155,7 @@ func _test_add_op() -> void:
 
 
 func _init() -> void:
+	hello_contracts = WorkerData.hello().get("op_contracts", {})
 	_test_add_op()
 
 	# --- identities survive undo, abandoned futures and a journal round trip ---
@@ -828,6 +831,30 @@ func _init() -> void:
 		and d.rejected_ids("as1") == ["as1", "pp2"])
 
 	# --- H189: _op_makes and _op_refs agree with the worker's contracts ---
+	var real_contracts := hello_contracts
+	check("hello carries op_contracts with creates and refers_to only",
+		not real_contracts.is_empty() and real_contracts.has("rect")
+		and real_contracts["rect"].has("creates") and real_contracts["rect"].has("refers_to")
+		and not real_contracts["rect"].has("fields"))
+	t = make(); d = t[0]
+	d.ops = [
+		{"id": "r1", "type": "rect", "plane": {}},
+		{"id": "pp1", "type": "new_board", "target": {"rect": "r1"}, "body": "b1"},
+		{"id": "l1", "type": "line", "plane": {"on": {"body": "b1"}}},
+	]
+	var board_root: Dictionary = d.reject("pp1", "bad push", 1000)
+	var line_dep: Dictionary = d.reject("l1", "missing body", 2000)
+	check("a rejection takes a board and a line drawn on it using contracts from a real hello",
+		board_root["root"] == "pp1" and not board_root["joined"]
+		and line_dep["root"] == "pp1" and line_dep["joined"]
+		and d.rejected_ids("pp1") == ["pp1", "l1"])
+	check("an op type with no contract makes its own id and refers to nothing",
+		d._op_makes({"id": "x1", "type": "unknown_op", "body": "b1"}) == ["x1"]
+		and d._op_refs({"id": "x1", "type": "unknown_op", "body": "b1"}) == [])
+	check("empty strings and missing fields are skipped in op_contracts reader",
+		d._op_makes({"id": "pp1", "type": "new_board", "body": "", "group": ""}) == ["pp1"]
+		and d._op_refs({"id": "pp1", "type": "new_board", "assembly": "", "target": {}}) == [])
+
 	var contracts := WorkerData.contracts()
 	check("the worker collects op contracts for document checks", not contracts.is_empty())
 	if not contracts.is_empty():
@@ -837,18 +864,18 @@ func _init() -> void:
 			var built_op := _build_op_from_contract(contract)
 			var expected_makes := []
 			for p in contract.get("creates", []):
-				var v = _read_dotted_path(built_op, p)
+				var v = Document._read_dotted_path(built_op, p)
 				if v is Array: expected_makes.append_array(v)
 				elif v != null: expected_makes.append(v)
 			check("_op_makes matches contract.creates for %s" % op_type,
 				d._op_makes(built_op) == expected_makes)
 			var expected_refs := []
 			for p in contract.get("refers_to", []):
-				var v = _read_dotted_path(built_op, p)
+				var v = Document._read_dotted_path(built_op, p)
 				if v is Array: expected_refs.append_array(v)
 				elif v != null: expected_refs.append(v)
 			check("_op_refs matches contract.refers_to for %s" % op_type,
-				Document._op_refs(built_op) == expected_refs)
+				d._op_refs(built_op) == expected_refs)
 
 	for n in made: n.free()
 	print("DOCUMENT TESTS: %d passed, %d failed" % [passed, failed])
@@ -890,19 +917,3 @@ static func _build_op_from_contract(contract: Dictionary) -> Dictionary:
 		elif kind == "[[number, number, number]]":
 			op[fname] = [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [10.0, 10.0, 0.0]]
 	return op
-
-
-static func _read_dotted_path(d: Dictionary, dotted: String) -> Variant:
-	var cur: Variant = d
-	for part in dotted.split("."):
-		if part == "*" and cur is Dictionary:
-			var items := []
-			for value in cur.values():
-				if value is Array: items.append_array(value)
-				else: items.append(value)
-			return items
-		if cur is Dictionary and cur.has(part):
-			cur = cur[part]
-		else:
-			return null
-	return cur

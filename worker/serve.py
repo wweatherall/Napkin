@@ -19,6 +19,7 @@ import tempfile
 import time
 import save_check
 from common import HERE, OpError
+from op_contracts import contract_paths
 from shared_facts import FACTS
 from session import Session, atomic_json, file_rev
 from naming import ModelNames
@@ -27,7 +28,8 @@ from protocol_spec import MESSAGES, MessageCheck
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 # Reported in hello; a window whose PROTOCOL_VERSION (viewport/main.gd) differs starts its own worker.
-PROTOCOL_VERSION = 39
+PROTOCOL_VERSION = 40
+OP_CONTRACTS = contract_paths()
 
 
 def run_sync(session, req):
@@ -338,7 +340,8 @@ def serve(port):
                 return None
             if cmd == "hello":
                 send(conn, {"ok": True, "cmd": "hello", "seq": seq, "app": "napkin", "protocol": PROTOCOL_VERSION,
-                            "worker": me, "pid": os.getpid(), "facts": FACTS, "messages": MESSAGES})
+                            "worker": me, "pid": os.getpid(), "facts": FACTS, "messages": MESSAGES,
+                            "op_contracts": OP_CONTRACTS})
                 return None
             if cmd == "quit":
                 if len(clients) > 1:                # other windows still use this worker: only this one leaves

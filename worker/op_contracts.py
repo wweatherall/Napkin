@@ -278,3 +278,15 @@ def collect_contracts(worker_dir=WORKER_DIR):
                 raise ValueError(f"{name}: duplicate CONTRACT for op type '{op_type}'")
             contracts[op_type] = contract
     return contracts
+
+
+def contract_paths(worker_dir=WORKER_DIR):
+    """Return {op_type: {"creates": [...], "refers_to": [...]}} for hello."""
+    contracts = _get_contracts() if worker_dir == WORKER_DIR else collect_contracts(worker_dir)
+    return {
+        op_type: {
+            "creates": list(contract.get("creates", [])),
+            "refers_to": list(contract.get("refers_to", [])),
+        }
+        for op_type, contract in contracts.items()
+    }
