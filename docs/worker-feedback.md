@@ -354,3 +354,7 @@
 ### 2026-12-04 10:00 — H297 (codex, 01a241b9-1d93-7ad0-b0d6-82a8f4d45233, first submit)
 - **How was working on this job in our code base?** The reading path exposed the target-selection bug quickly. The move of the already-flipped component was the hardest part to verify, because the other mirrors still read its hidden inputs. The full recording made that regression visible.
 - **Any improvements you can think of?** For recorded suites that split or fuse solids, provide a way to compare fused geometry by component before a reference is refreshed. It would make the exact FreeCAD comparison repeatable without a one-off scratch script.
+
+### 2026-12-04 19:28 — H298 (gemini, f194ce62-1f57-4fb2-922c-5f7923bddfeb, first submit)
+- **How was working on this job in our code base?** Brief was accurate and clear; protocol_spec.py also needed op_contracts added to the hello reply schema (handled via protocol_map.py).
+- **Any improvements you can think of?** Add tests/op_creations.json to Touches when changing _op_makes/_op_refs contracts, or align tests/op_creations.json[5] with mirror so op_creations.json matches CONTRACT.

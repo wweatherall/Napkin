@@ -70,6 +70,7 @@ var pending_rev := 0                # the model revision the last confirmed chan
 var saved_rev := 0                  # the revision the worker last said it saved
 var save_error := ""                # why the last save failed ("" once a save lands): the indicator says so (I54)
 var mismatch_log = null            # MismatchLog (Main's): a save that didn't reopen the same is logged there (H281)
+var op_contracts: Dictionary = {}   # op_type -> {"creates", "refers_to"} from hello (H298)
 var closing := false                # begin_close(): waiting for the latest revision to be saved (I55)
 var close_seq := -1                 # the seq of closing's flush: only its answer counts
 var test_delay_ms := 0              # test hook (P02): ask the worker to sit on its next answer
@@ -608,36 +609,49 @@ const REJECT_WINDOW_MS := 15000     # a rejection collects its dependents for th
 var _rejected := {}                 # root op id -> {"ids", "bodies", "deps", "at", "note"}
 
 
-static func _op_refs(op: Dictionary) -> Array:
-	"""Ids an op refers to: the board or rectangle it acts on."""
-	var out := []
-	var pl: Dictionary = op.get("plane", {})
-	if pl.has("on"): out.append(pl["on"]["body"])
-	var tg: Dictionary = op.get("target", {})
-	if op["type"] == "new_board" and op.has("fit"): out.append(op["fit"]["target_body"])
-	if tg.has("region"): out.append_array(tg.region.get("lines", []))
-	if tg.has("rect"): out.append(tg["rect"])
-	if tg.has("face"): out.append(tg["face"]["body"])
-	out.append_array(op.get("targets", []))
-	if op.has("cut"): out.append_array([op["cut"]["body"], op["cut"]["op"]])
-	if op["type"] in ["make_component", "property_edit", "unfit"]: out.append(op["body"])
-	if op["type"] == "array_number": out.append_array([op["body"], op["row"]])
-	if op["type"] == "rename": out.append(op["object_id"])
-	if op["type"] == "fit": out.append_array([op["body"], op["target_body"]])
-	if op["type"] == "new_board" and op.get("assembly", "") != "": out.append(op["assembly"])
+static func _read_dotted_path(d: Dictionary, dotted: String) -> Variant:
+	var cur: Variant = d
+	for part in dotted.split("."):
+		if part.ends_with("[]"):
+			part = part.substr(0, part.length() - 2)
+		if part == "*" and cur is Dictionary:
+			var items := []
+			for value in cur.values():
+				if value is Array: items.append_array(value)
+				else: items.append(value)
+			return items
+		if cur is Dictionary and cur.has(part):
+			cur = cur[part]
+		else:
+			return null
+	return cur
+
+
+func _read_contract_paths(op: Dictionary, field: String, fallback: Array = []) -> Array:
+	var op_type: String = op.get("type", "")
+	if not op_contracts.has(op_type):
+		return fallback
+	var out: Array = []
+	for p in op_contracts[op_type].get(field, []):
+		var v = _read_dotted_path(op, str(p))
+		if v is Array:
+			for item in v:
+				if item != null and str(item) != "":
+					out.append(item)
+		elif v != null and str(v) != "":
+			out.append(v)
 	return out
+
+
+func _op_refs(op: Dictionary) -> Array:
+	"""Ids an op refers to, from the worker's op_contracts."""
+	return _read_contract_paths(op, "refers_to")
 
 
 func _op_makes(op: Dictionary) -> Array:
-	var out: Array = [op["id"]]
-	if op["type"] == "new_board" and op.get("body", "") != "": out.append(op["body"])
-	out.append_array(op.get("new_ids", []))
-	if op["type"] == "make_assembly" and op.get("new_id", "") != "": out.append(op["new_id"])
-	if op.get("group", "") != "": out.append(op["group"])
-	for groups in op.get("groups", {}).values():
-		if groups is Array: out.append_array(groups)
-		else: out.append(groups)
-	return out
+	"""Ids an op creates, from the worker's op_contracts (or its own id when unknown)."""
+	var fallback := [op["id"]] if op.get("id", "") != "" else []
+	return _read_contract_paths(op, "creates", fallback)
 
 
 func _op_touches(op: Dictionary) -> Array:

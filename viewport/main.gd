@@ -762,6 +762,10 @@ func _on_worker(resp: Dictionary) -> void:
 		if not resp.get("ok", false) or worker.worker_of(resp, client.port) == "" or not Units.set_facts(resp.get("facts")):
 			worker.say_worker("✗ couldn't load shared facts from the FreeCAD worker")
 			return
+		var contracts = resp.get("op_contracts")
+		if contracts is Dictionary:
+			op_contracts = contracts
+			doc.op_contracts = op_contracts
 		_init_preferences()
 		if not opened and not measure.units_user_set:
 			measure.units = measure.default_units()
@@ -815,8 +819,9 @@ var worker = load("res://worker_process.gd").new(self)
 var _first_open := true
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
+var op_contracts: Dictionary = {}   # op_type -> {"creates", "refers_to"} from hello (H298)
 # The worker reports its own (worker/serve.py PROTOCOL_VERSION) in hello; a worker speaking another isn't shared.
-const PROTOCOL_VERSION := 39
+const PROTOCOL_VERSION := 40
 
 
 func _send_open() -> void:
