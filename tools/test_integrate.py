@@ -95,7 +95,7 @@ def gate(quick_out, quick_rc, known, full_rc=0, expected_full_args="", gate_full
     root = tempfile.mkdtemp(prefix="gate-test-")
     sh(root, "git", "init", "-q")
     os.makedirs(os.path.join(root, "tools")); os.makedirs(os.path.join(root, "tests"))
-    for name in ("gate.sh", "load_slack.py"):
+    for name in ("gate.sh", "load_slack.py", "lanes.sh", "lanes.py"):
         shutil.copy(os.path.join(HERE, name), os.path.join(root, "tools", name))
     open(os.path.join(root, "tools", "quicktest.sh"), "w").write(f"#!/bin/bash\ncat <<'X'\n{quick_out}\nX\nexit {quick_rc}\n")
     open(os.path.join(root, "tools", "fulltest.sh"), "w").write(
@@ -161,7 +161,7 @@ try:
     os.makedirs(os.path.join(p98_main, "tools"))
     os.makedirs(os.path.join(p98_main, "tests"))
     os.makedirs(os.path.join(p98_main, "worker", "scenario"))
-    for name in ("gate.sh", "quicktest.sh", "featuretest.sh", "test_scope.py", "load_slack.py"):
+    for name in ("gate.sh", "quicktest.sh", "featuretest.sh", "test_scope.py", "load_slack.py", "lanes.sh", "lanes.py"):
         src = open(os.path.join(HERE, name)).read()
         if name == "quicktest.sh":
             src = re.sub(r"^GD=/Applications/.*$", "GD=tools/fake-godot", src, flags=re.M)
@@ -1466,6 +1466,29 @@ check("a brief main only re-statused takes the branch's copy", c == ["docs/hando
       (c, d, t))
 c, d, t, _ = _status_conflict(lambda h: h.format("open").replace("do x", "do y"))
 check("a brief whose text main changed too is left for a person", c and d == [] and "<<<<<<<" in t, (c, d, t))
+
+def _drawings():
+    root = repo()
+    write(root, "04_Napkin_Drawings/Old one.FCStd", "v1"); write(root, "notes.txt", "n")
+    sh(root, "git", "add", "-A"); sh(root, "git", "commit", "-qm", "base")
+    write(root, "04_Napkin_Drawings/Old one.FCStd", "v2"); write(root, "04_Napkin_Drawings/New one.FCStd", "n1")
+    write(root, "04_Napkin_Drawings/New one.FCBak", "b")
+    done = integrate.commit_drawings(root, say=lambda *_: None)
+    clean = sh(root, "git", "status", "--porcelain", "--untracked-files=no").stdout
+    subject = sh(root, "git", "log", "-1", "--format=%s").stdout.strip()
+    write(root, "notes.txt", "changed")
+    again = integrate.commit_drawings(root, say=lambda *_: None)
+    left = sh(root, "git", "status", "--porcelain", "--untracked-files=no").stdout.strip()
+    shutil.rmtree(root)
+    return done, clean, subject, again, left
+
+
+d, clean, subject, again, left = _drawings()
+check("William's saved and new drawings are committed before a merge; a backup isn't",
+      sorted(d) == ["04_Napkin_Drawings/New one.FCStd", "04_Napkin_Drawings/Old one.FCStd"] and clean == ""
+      and subject.startswith("William's drawings: "), (d, clean, subject))
+check("other uncommitted changes are left, so the merge still stops on them", again == [] and left == "M notes.txt",
+      (again, left))
 
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary

@@ -1042,7 +1042,7 @@ def layout_problems(live, archive, rulings_dir=None, work_dir=None, questions_di
                         out.append(f"{ident}: no principle named (write {NONE} if none fits yet)")
                     for p in re.findall(CITE, pcell):
                         if p not in principles_set:
-                            out.append(f"{ident} names principle {p}, which isn't an Active/Tentative principle")
+                            out.append(f"{ident} names principle {p}, which isn't an Active/Tentative principle (superseding it with log.py set --rel \"Replaced by G<n> ...\" moves its rulings over)")
             elif st == "Superseded":
                 if ident not in arch_idx:
                     out.append(f"{ident}: Superseded ruling file exists without an index line in {ARCHIVE}")

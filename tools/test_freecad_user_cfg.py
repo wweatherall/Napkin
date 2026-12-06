@@ -25,7 +25,7 @@ def check(name, ok, detail=""):
 # so a new launch can fail this check without having to be added to a list of lines.
 for name in ("common.sh", "tools/featuretest.sh", "tools/fulltest.sh", "tools/RUN_ONE_TEST.sh"):
     commands = re.findall(
-        r'(?mi)(?:^[ \t]*|(?<=\$\())(?:"?\$\{?FC\}?"?|"?[^\s"=]*\bfreecadcmd"?)[ \t]+([^\n]+)',
+        r'(?mi)(?:^[ \t]*(?:in_lane(?:[ \t]+--started[ \t]+\S+)?[ \t]+--[ \t]+)?|(?<=\$\())(?:"?\$\{?FC\}?"?|"?[^\s"=]*\bfreecadcmd"?)[ \t]+([^\n]+)',
         (ROOT / name).read_text(),
     )
     # common.sh's list of executable candidates also spans several lines.

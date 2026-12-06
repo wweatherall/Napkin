@@ -7,6 +7,9 @@
 # .git/napkin-gate-verdicts.jsonl, so flaky checks show up by count (T218).
 #   tools/gate.sh          exit 0 = GATE PASS
 # The other test entry points source these helpers before running their own checks.
+# in_lane: the machine's shared test lanes (tools/lanes.sh)
+if [ -f "$(dirname "${BASH_SOURCE[0]}")/lanes.sh" ]; then . "$(dirname "${BASH_SOURCE[0]}")/lanes.sh"
+else in_lane() { if [ "$1" = --started ]; then touch "$2"; shift 2; fi; [ "$1" = -- ] && shift; "$@"; }; fi   # a copy without lanes
 set_test_tmpdir() {
   # All test entry points come through here. Children inherit the run's single start sample.
   if { [ -z "${TEST_SLACK:-}" ] || [ -z "${TEST_LOAD:-}" ]; } && [ -f tools/load_slack.py ]; then

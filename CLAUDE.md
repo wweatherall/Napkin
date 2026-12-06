@@ -81,6 +81,9 @@ confirmed meshes, the worker link, typed values, drawing rules, viewport tests) 
   `viewport/test_*.gd` itself, T95, `--list` shows them; the folder guides say how); UI tests drive the viewport.
   A new feature gets a numbered file in `worker/scenario/` first (run the feature tests while building it), then a
   quick-test step once its tool exists.
+- Every test run on the machine shares 6 test lanes (P99, tunable `TEST_LANES`): each viewport window, feature test
+  and full-suite Godot run waits for a clear lane, and its time limit starts once it has one. A slow run may just
+  be queued: `python3 tools/lanes.py status` shows who holds the lanes.
 - After every change: `tools/TEST_YOUR_CODE_FAST.sh`. It runs the dense worker
   set (T188, ~6 s on its own) and the tests covering changed files (background priority via `nice -n 10`, capped
   at `FEATURE_JOBS`, defaulting to cores − 2). A change without a coverage mapping triggers

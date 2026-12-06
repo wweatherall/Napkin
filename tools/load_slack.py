@@ -85,28 +85,51 @@ def run_with_timeout(args, *, timeout, capture_output=False, check=False, **kwar
         return result
 
 
-def watch_viewport(path, pids):
-    deadline = Deadline(120)
-    while remaining := deadline.remaining():
-        time.sleep(remaining)
-    load, _ = sample()
-    for pid in pids:
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            continue
-        # Flush the failure before the parent can reap the terminated window and stop the watchdog.
-        with path.open("a", encoding="utf-8") as log:
-            print(f"QUICK FAIL the viewport run took over {120 * deadline.factor:g} s: stopped it"
-                  f"  [load_1m={load:.2f} test_slack={deadline.factor:.3f}]", file=log)
-        try:
-            os.kill(pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
+def _running(pid):
+    """Still running: not gone, and not a finished window the quick test hasn't reaped yet (a zombie)."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    stat = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    return bool(stat) and not stat.startswith("Z")
+
+
+def watch_viewport(path, watched):
+    """watched: "<pid>=<file>" per window. Each window's 120 s limit starts when it has its test lane (the file
+    appears, tools/lanes.sh), so a window waiting for a lane is never stopped for it."""
+    windows = {}
+    for w in watched:
+        pid, _, started = w.partition("=")
+        windows[int(pid)] = [started or None, None]
+    while windows:
+        for pid, entry in list(windows.items()):
+            started, deadline = entry
+            if deadline is None:
+                if not started or os.path.exists(started):
+                    entry[1] = Deadline(120)
+                elif not _running(pid):
+                    del windows[pid]
+                continue
+            if deadline.remaining():
+                continue
+            del windows[pid]
+            if not _running(pid):
+                continue
+            load, _ = sample()
+            # Flush the failure before the parent can reap the terminated window and stop the watchdog.
+            with path.open("a", encoding="utf-8") as log:
+                print(f"QUICK FAIL the viewport run took over {120 * deadline.factor:g} s: stopped it"
+                      f"  [load_1m={load:.2f} test_slack={deadline.factor:.3f}]", file=log)
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+        time.sleep(0.5)
 
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "watch-viewport":
-        watch_viewport(Path(sys.argv[2]), map(int, sys.argv[3:]))
+        watch_viewport(Path(sys.argv[2]), sys.argv[3:])
     else:
         print(*sample())

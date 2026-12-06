@@ -11,6 +11,8 @@
 FC=/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd
 GD=/Applications/Godot.app/Contents/MacOS/Godot
 TAG='^[A-Z][A-Z -]* TESTS: [0-9]+ passed, [0-9]+ failed'
+if [ -f "$(dirname "${BASH_SOURCE[0]}")/lanes.sh" ]; then . "$(dirname "${BASH_SOURCE[0]}")/lanes.sh"
+else in_lane() { if [ "$1" = --started ]; then touch "$2"; shift 2; fi; [ "$1" = -- ] && shift; "$@"; }; fi   # a copy without lanes
 
 test_runner_for() {
   local f=$1 runner dir base
@@ -33,7 +35,7 @@ test_runner_for() {
 run_test_command() {
   if [ "$1" = "$FC" ]; then
     shift
-    "$FC" -u "$TESTDIR/user.cfg" -s "$TESTDIR/system.cfg" "$@"
+    in_lane -- "$FC" -u "$TESTDIR/user.cfg" -s "$TESTDIR/system.cfg" "$@"
   elif [ "$1" = "$GD" ]; then
     shift
     # Godot resolves relative log paths after changing directory for --path.
@@ -43,10 +45,13 @@ run_test_command() {
     # takes ~16 s) times the load slack, which gate.sh sets from the machine's load (H294).
     local limit pid watch rc
     limit=${GODOT_TEST_LIMIT:-$(awk -v s="${TEST_SLACK:-1}" 'BEGIN { printf "%d", 120 * (s < 1 ? 1 : s) }')}
-    "$GD" --log-file "$log_dir/engine.log" "$@" &
+    rm -f "$log_dir/lane.started"
+    in_lane --started "$log_dir/lane.started" -- "$GD" --log-file "$log_dir/engine.log" "$@" &
     pid=$!
-    # polls each second, so it ends with Godot and leaves no sleep holding the output open
-    ( for ((n = 0; n < limit; n++)); do sleep 1; kill -0 "$pid" 2>/dev/null || exit 0; done
+    # polls each second, so it ends with Godot and leaves no sleep holding the output open; the limit counts from
+    # when the test has its lane (tools/lanes.sh)
+    ( until [ -e "$log_dir/lane.started" ]; do kill -0 "$pid" 2>/dev/null || exit 0; sleep 1; done
+      for ((n = 0; n < limit; n++)); do sleep 1; kill -0 "$pid" 2>/dev/null || exit 0; done
       echo "FAIL stopped after $limit s (load slack ${TEST_SLACK:-1}): Godot never finished; look for SCRIPT ERROR above"
       kill "$pid" 2>/dev/null; sleep 2; kill -9 "$pid" 2>/dev/null ) &
     watch=$!
@@ -54,7 +59,7 @@ run_test_command() {
     wait "$watch" 2>/dev/null
     return "$rc"
   else
-    "$@"
+    in_lane -- "$@"
   fi
 }
 

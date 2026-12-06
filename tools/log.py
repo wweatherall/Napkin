@@ -340,6 +340,7 @@ def set_ruling(root, ident, opts):
             import comitatus_commit
             org, _ = s.comitatus_root(root)
             comitatus_commit.commit(org, [os.path.join(cdir, f"{ident}.md")], f"{ident}: update", push=True)
+    moved = repoint_principle(rdir, ident, content)
     live, archive = read(root, LIVE), read(root, ARCHIVE)
     if live is not None and archive is not None:
         new_live, new_arch = s.tidy(live, archive, rulings_dir=s.ruling_dirs(root), work_dir=wdir, questions_dir=qdir)
@@ -347,7 +348,36 @@ def set_ruling(root, ident, opts):
             write(root, LIVE, new_live)
         if new_arch != archive:
             write(root, ARCHIVE, new_arch)
-    return "\n".join(content.splitlines()[:3])
+    head = "\n".join(content.splitlines()[:3])
+    return head + (f"\nnow under {moved[0]}: {', '.join(moved[1])}" if moved else "")
+
+
+def repoint_principle(rdir, ident, content):
+    """A principle superseded with "Replaced by G<n>": the Active and Tentative rulings naming it name G<n> instead,
+    so the commit hook (no Active ruling may name a Superseded principle) has nothing to refuse (2026-12-06)."""
+    if not re.fullmatch(r"G\d+", ident) or not re.search(r"^Status: Superseded\b", content, re.M):
+        return None
+    successor = re.search(r"Replaced by (G\d+)", content)
+    if not successor or not os.path.isdir(rdir):
+        return None
+    new, changed = successor[1], []
+    for name in sorted(os.listdir(rdir)):
+        path = os.path.join(rdir, name)
+        if not name.endswith(".md") or name == f"{ident}.md":
+            continue
+        text = open(path, encoding="utf-8").read()
+        line = re.search(r"^Status: (Active|Tentative) \|.*$", text, re.M)
+        field = line and re.search(r"Principles: ([^|]*)", line[0])
+        if not field:
+            continue
+        ids = [x.strip() for x in field[1].split(",") if x.strip()]
+        if ident not in ids:
+            continue
+        ids = list(dict.fromkeys(new if x == ident else x for x in ids))
+        fixed = line[0].replace(field[0], f"Principles: {', '.join(ids)}" + (" " if field[1].endswith(" ") else ""))
+        open(path, "w", encoding="utf-8").write(text.replace(line[0], fixed, 1))
+        changed.append(name[:-3])
+    return (new, changed) if changed else None
 
 
 def pick(root, ident, who="integrator", today=None):

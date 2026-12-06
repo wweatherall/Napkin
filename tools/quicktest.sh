@@ -56,16 +56,17 @@ if [ "$VIEWPORT_ONLY" -eq 0 ]; then
   FEATURES=$!
 fi
 viewport_tests() {
-  PIDS=()
+  PIDS=(); WATCHED=()
   if [ $LANES -eq 0 ]; then RUNS=(""); else RUNS=(); for i in $(seq 1 $LANES); do RUNS+=("--quick-lane=$i"); done; fi
   for i in "${!RUNS[@]}"; do
     D="$OUT/vp$((i + 1))"; mkdir -p "$D/out" "$D/shots"
-    "$GD" --path viewport --position 1000,600 --log-file "$D/engine.log" -- --quicktest ${RUNS[$i]} --out="$D/out" --shots="$D/shots" --worker-log="$D/worker.log" \
+    rm -f "$D/lane.started"
+    in_lane --started "$D/lane.started" -- "$GD" --path viewport --position 1000,600 --log-file "$D/engine.log" -- --quicktest ${RUNS[$i]} --out="$D/out" --shots="$D/shots" --worker-log="$D/worker.log" \
       > "$D.log" 2>&1 &
-    PIDS+=($!)
+    PIDS+=($!); WATCHED+=("$!=$D/lane.started")
   done
   # A single watchdog process, with no output pipes to keep a captured quick run open (T86).
-  python3 tools/load_slack.py watch-viewport "$OUT/stopped.log" "${PIDS[@]}" > "$OUT/watchdog.log" 2>&1 &
+  python3 tools/load_slack.py watch-viewport "$OUT/stopped.log" "${WATCHED[@]}" > "$OUT/watchdog.log" 2>&1 &
   WATCH=$!
   VP=0
   for p in "${PIDS[@]}"; do wait $p || VP=1; done

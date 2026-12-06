@@ -742,12 +742,33 @@ def main(argv):
     return run_steps(Integration(argv, root, name, branch, jid), MERGE_STEPS + FINISH_STEPS)
 
 
+DRAWINGS = "04_Napkin_Drawings"
+
+
+def commit_drawings(root, say=print):
+    """William's drawings saved on main (new or changed .FCStd under 04_Napkin_Drawings) are committed as they are,
+    so they never stop a merge (William, 2026-12-06). Anything else uncommitted still does."""
+    out = git("status", "--porcelain", "-z", "--untracked-files=all", "--", DRAWINGS, root=root).stdout
+    names = [e[3:] for e in out.split("\0") if len(e) > 3 and "D" not in e[:2] and e.endswith(".FCStd")]
+    if not names:
+        return []
+    git("add", "--", *names, root=root)
+    label = ", ".join(os.path.splitext(os.path.basename(n))[0] for n in names)
+    message = f"William's drawing{'s' if len(names) > 1 else ''}: {label} (saved {time.strftime('%m-%d')})"
+    if git("-c", "core.hooksPath=.githooks", "commit", "-q", "-m", message, "--", *names, root=root).returncode:
+        say(f"couldn't commit William's drawings ({label}): commit them by hand")
+        return []
+    say(f"committed {message}")
+    return names
+
+
 def check_start(s):
     root, name, branch, jid, say = s.root, s.name, s.branch, s.jid, s.say
     if not integrator.touch(integrator.lock_path(root), name, out=say):
         return s.stop(1)
     if git("branch", "--show-current", root=root).stdout.strip() != "main":
         say("run this in the checkout that has main"); return s.stop(1)
+    commit_drawings(root, say)
     if git("status", "--porcelain", "--untracked-files=no", root=root).stdout.strip():
         say("main has uncommitted changes: commit or put them away first"); return s.stop(1)
     if git("rev-parse", "-q", "--verify", "MERGE_HEAD", root=root).returncode != 0 and os.path.isfile(state_file(root)):
@@ -1429,6 +1450,7 @@ def batch_main(argv):
     if git("branch", "--show-current", root=root).stdout.strip() != "main":
         say("run this in the checkout that has main")
         return 1
+    commit_drawings(root, say)
     if git("status", "--porcelain", "--untracked-files=no", root=root).stdout.strip():
         say("main has uncommitted changes: commit or put them away first")
         return 1
