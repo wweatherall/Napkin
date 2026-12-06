@@ -399,3 +399,7 @@
 ### 2026-12-06 15:21 — H316 (gemini, 2fe3bb03-481d-4d91-afa4-b11590c78da1, first submit)
 - **How was working on this job in our code base?** Brief and H314 spike docs were clear and directly usable; switching new_board to PartDesign::Body mechanically required updating call sites in move.py, plane_fit.py, export.py, naming.py, assembly.py, and property_panel.gd.
 - **Any improvements you can think of?** Note in H316-style briefs when switching a core container type that sibling worker modules checking obj.TypeId == 'App::Part' will need mechanical updates, and keep test_link.py / test_link_composite.py helpers feature-type agnostic.
+
+### 2026-12-06 15:46 — H319 (gemini, d5541ccb-94a7-4cd6-a104-104893cfa6dc, first submit)
+- **How was working on this job in our code base?** Clear brief and references. Reproducing H306's Part.getShape undo bug required a rejected op right before save() without a prior world_shape call; tools/gate.sh was updated as a P73 call-site consequence of tools/test_scope.py.
+- **Any improvements you can think of?** List tools/gate.sh in Touches when a brief changes how tools/test_scope.py drives resolve_gate_plan.
