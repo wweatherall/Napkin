@@ -40,7 +40,7 @@ One subject per decision; the Decisions column is generated.
 | Product | What Shop Sketch is for and the feel it aims at. | I01, P04, P51 |
 | Architecture | The processes, the worker link, the app and the code's main boundaries. | A02, A03, A06, A08, A09, A27, A29, A30, A31, A33b, A34, A35, A40, W13 |
 | Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A47, A48, I38, I42, I54, I55, I78, U01, U02, U03, U04 |
-| Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A49, A50, A51, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90 |
+| Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A49, A50, A51, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92 |
 | Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77 |
 | Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A22c, A26, I10, I12c, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84 |
 | Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19 |
@@ -69,7 +69,6 @@ Each states one idea; its file is `03_Past_Decisions/rulings/<ID>.md` (`python3 
 | G12 | Work splits by files, and one integrator merges, numbers and keeps the records. | Active |
 | G13 | Show what an edit will change before it does. | Active |
 | G14 | The FreeCAD file reads like a person made it: human-readable, editable there, and built... | Active |
-| G16 | One meaning per colour: blue is selected, teal is linked, graphite is a 2D drawing, vio... | Active |
 | G17 | Log important decisions for future guidance. | Active |
 | G18 | Correct code comes from design first, tests second. | Active |
 | G19 | Use testing when building features. | Active |
@@ -158,6 +157,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I88 | Corner arcs tug harder and repeat: the tangent end and the tangent bulge of an arc on a... | Active |
 | I89 | Corner-arc guide lines: while drawing a 2-Point arc on a face that has a corner arc alr... | Active |
 | I90 | Guide lines (construction lines, as SketchUp's Tape Measure makes): grey dashed like dr... | Active |
+| I92 | Corner-arc guide lines (I89) show only while the cursor is on the same face as a corner... | Active |
 
 ### Push/Pull
 
