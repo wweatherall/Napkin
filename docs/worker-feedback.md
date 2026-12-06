@@ -422,3 +422,7 @@
 ### 2026-12-06 15:23 — H321 (claude, 83bb0f27-2fa9-4615-b0c5-50aae1fa314e, first submit)
 - **How was working on this job in our code base?** The brief was clear. The untaken worker has no transcript to watch, so I used the tty's CPU time; say if you would rather have a transcript check.
 - **Any improvements you can think of?** A gate verdict that names the test file would make triage exact; today it matches check names against test_inventory.json.
+
+### 2026-12-06 16:05 — H322 (gemini, 344d9c56-bc1c-4c73-97e8-f4a3ef454f9b, first submit)
+- **How was working on this job in our code base?** Clean digest brief; GET_A_JOB.py branched h322 from origin/main before local main had H322-feedback-digest.md so merging local main into the worktree restored the brief.
+- **Any improvements you can think of?** Have GET_A_JOB.py branch from local main (or fall back to main when main is ahead of origin/main) so newly generated digest briefs exist immediately on checkout.
