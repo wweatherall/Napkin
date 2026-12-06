@@ -205,6 +205,13 @@ the scorecard’s relative finding margin in `tools/hopper_settings.toml`.
   to integrate.py's, and the worker had to choose between "no change in behaviour" and the brief.
 - A brief whose job has a tricky part gets a `Reading path:` line: the functions to read, in order, to see the
   whole lifetime of what the job moves, and who owns what (T107, dropped in favour of this; H083 is the model).
+  Workers asked for these in the reading path or Touches (H322, H324): a brief that changes a core container or
+  feature type lists the sibling worker modules that check `obj.TypeId` (H316 found six); one that changes what a
+  click selects names the quick fixtures that set up by clicking (Move, Properties, level trail: H309); a brief
+  relying on a mark (like `SSPulledFrom`) says which ops set it; a tool keeping per-model state touches
+  `viewport/model_files.gd`; an op contract change touches `tests/op_creations.json`; a change to the gate plan in
+  `tools/test_scope.py` touches `tools/gate.sh`; a native-array brief names saved occurrence counts and STEP
+  world placement (H314); a mock-up brief says which non-tool buttons are in scope and welcomes a builder script.
 
 ## Traps seen at merge
 - A paused merge (`--continue`) accepts no changes since the gate (`--continue --regate` re-gates). Folder-guide
