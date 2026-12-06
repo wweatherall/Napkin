@@ -25,11 +25,13 @@ Touches: docs/spikes/t254/README.md (new), docs/spikes/t254/build.py (new, the b
 
 William's lean (2026-12-06): "I prefer part design on its surface. I think it is lower burden intellectually on
 the user (but let's try to think through some problems in advance)." So weigh B fully, and answer the problems below.
+If you find no real blocker for B, say so plainly: William has said the build may then go ahead without him.
 Breaking changes are fine now: old files can be converted once by a Python script or rebuilt from their journals.
 
 Problems to answer for B (each with a fixture where it can be shown):
-- One solid per Body: a board with a piece glued on (A49, separate wood) stays two Bodies; a ⌥ join is a Pad in the
-  same Body. How do a component of several Bodies and an array of that component look?
+- One solid per Body: a shape pulled off a board's face is a Pad in that board's Body by default (A53, William
+  2026-12-06, replacing A49); ⌥ makes it a separate piece, its own Body in a component with the board. How do a
+  component of several Bodies and an array of that component look?
 - Cuts that cross boards: one Napkin push-cut through two boards becomes a Pocket in each Body. Do they share one
   sketch (a ShapeBinder or SubShapeBinder) or get a copy each, and what does FreeCAD show?
 - Sketch attachment: attach every sketch by placement (or to the Body's origin planes with an offset), never to a

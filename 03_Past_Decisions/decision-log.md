@@ -40,7 +40,7 @@ One subject per decision; the Decisions column is generated.
 | Product | What Shop Sketch is for and the feel it aims at. | I01, P04, P51 |
 | Architecture | The processes, the worker link, the app and the code's main boundaries. | A02, A03, A06, A08, A09, A27, A29, A30, A31, A33b, A34, A35, A40, W13 |
 | Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A47, A48, I38, I42, I54, I55, I78, U01, U02, U03, U04 |
-| Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A49, A51, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95 |
+| Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A53, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95 |
 | Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77 |
 | Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A22c, A26, A52, I10, I12c, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84 |
 | Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19 |
@@ -135,8 +135,8 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 
 | ID | Decision | Status |
 |---|---|---|
-| A49 | Pulling a shape drawn on a board's face out of it makes, by default, a component holdin... | Active |
 | A51 | A board and the piece pulled off its face act as one unit from outside: mirror, flip an... | Active |
+| A53 | Pulling a shape drawn on a board's face out of it adds to that board's own solid by def... | Active |
 | I02 | Core loop is Rectangle → Push/Pull. | Active |
 | I09 | A rectangle drawn on a face may overhang the face's edges; the whole rectangle is extru... | Active |
 | I11 | Tools act on what you can see when you start. | Active |

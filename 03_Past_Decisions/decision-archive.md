@@ -25,6 +25,7 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | A38 | When Shop Sketch takes in a FreeCAD edit (opening a file changed outside it, or reloadi... | Superseded |
 | A42 | One file per model: everything Napkin keeps about a model (its edit history and results... | Superseded |
 | A46 | A board's Placement is where it is: the board (or its copy) holds its position in the m... | Superseded |
+| A49 | Pulling a shape drawn on a board's face out of it makes, by default, a component holdin... | Superseded |
 | A50 | When a shape is pulled off the face of a linked board, every copy of that board gains t... | Superseded |
 | G07 | One meaning per colour: violet cuts, red rejects, amber is new; nothing else uses them ... | Superseded |
 | G11 | Nothing rests on memory: every decision is logged, every behaviour has a named test, an... | Superseded |
