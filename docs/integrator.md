@@ -65,6 +65,13 @@ the response) and CLAUDE.md; this page says what the integrator does with them. 
   others still merge (T218). To let William watch a merge, run it with `python3 tools/run_in_window.py
   scratch/<name>.log -- python3 tools/MERGE_THE_BATCH.py ...` (outside the sandbox): it opens a Terminal window,
   waits, prints the log, and closes the window when the command has ended (a bare `do script` left 23 open).
+- Each heartbeat is one command: `python3 tools/INTEGRATOR_TICK.py --as <session>` lists the jobs that need you (done,
+  waiting, stalled, launch timed out) each with the command to run, who gets jobs by quota (the earliest reset when nobody
+  does), and whether the hopper and a hopper-wait run (H321). `CHECK_THE_JOB_BOARD.py --all` adds the pending overrides.
+- The hopper relaunches a launched worker that hasn't taken its job when its Terminal session has used no CPU for 5
+  minutes, naming it (`idle: H0NN`), instead of waiting for the 10-minute launch timeout.
+- A failed batch gate reruns each newly failing check's test file on main and on every job's branch before main is reset
+  and prints `triage: <file> fails on <job> by itself` (or already fails on main, or only fails together) (H321).
 - The gate reruns a failed feature test once, alone, and its verdict says `passed on rerun: <test>`. Every verdict and
   failing check goes to `.git/napkin-gate-verdicts.jsonl` (T218). Flaky and recurring checks by count:
   `jq -r '.failed[]' .git/napkin-gate-verdicts.jsonl | sort | uniq -c | sort -rn`.

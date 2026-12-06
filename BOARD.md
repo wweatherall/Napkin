@@ -84,7 +84,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H317 | large | Queued | Native rows: Draft link arrays of Bodies and components (step 2) | [H317](docs/handoff/H317-pd-arrays.md) | H316 |
 | H318 | large | Queued | Native linked cuts, fits and mirrors on Bodies (step 4) | [H318](docs/handoff/H318-pd-cuts-fits-mirrors.md) | H308 |
 | H319 | medium | In progress (gemini since 15:21) | Read-only worker paths leave FreeCAD's undo history alone, checked fast | [H319](docs/handoff/H319-undo-untouched.md) |  |
-| H321 | medium | **Done**: for review (claude) | The integrator's loop in one command: tick, idle launches, gate triage, quieter output | [H321](docs/handoff/H321-integrator-tick.md) |  |
 
 <!-- end of job table -->
 
