@@ -133,8 +133,10 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   `runner: none` (helpers: `test_load.py`, `test_native_common.py`, `test_link.py`). Each prints `<NAME> TESTS: N passed, M failed`;
   one that prints none fails. A new test file needs no other edit; its docstring says what it covers.
   `tools/TEST_WITHOUT_THE_APP.sh --list` shows what's found. Use `TESTDIR=<dir>` to choose where outputs go.
-- Level 1 (`tools/TEST_YOUR_CODE_FAST.sh`, ~32 s with the hopper idle) runs the seven worker files and two scenario
-  lanes from `tests/dense_set.json` beside the viewport lanes. The dense worker set takes ~6 s on its own.
+- Level 1 (`tools/TEST_YOUR_CODE_FAST.sh`, ~32 s with the hopper idle) runs the dense worker files and two scenario
+  lanes from `tests/dense_set.json` beside the viewport lanes (including `test_undo_untouched.py`, which checks that
+  save, export, `_build_gui_document`, `write_views`, and `object_properties.inspect` leave FreeCAD's undo history and
+  object state untouched). The dense worker set takes ~6 s on its own.
   Changed files add covering tests from `tests/test_inventory.json` and `tests/test_coverage.json`. The full feature
   suite runs before merging, with `--full`, or when a changed file has no coverage mapping.
 - Composites distill older files' checks under the same names (T194-T196). All eleven older files (`test_serve.py`,
@@ -157,7 +159,9 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   before the fixture opens. The full scenario run discovers new files automatically. In FreeCAD, pass script
   flags after `--`: `--lane K/N` to run one lane, `--dense` to select the level-1 models and their requirements,
   `--models LIST` to run comma-separated scenario model filenames, `--deep` to also save, reopen and rebuild after each step, and `--update-cost` on a full single level-1 run to
-  refresh `tests/scenario_cost.json`. The merge gate enables deep checks for the full feature suite.
+  refresh `tests/scenario_cost.json`. The merge gate enables deep checks (`NAPKIN_SCENARIO_DEEP=1`) for the full feature
+  suite, when `worker/test_scenario.py` covers a changed file, and whenever a save/undo path file (`DEEP_SCENARIO_FILES`
+  in `tools/test_scope.py`) changes.
   Every `Session.sync` a model makes (in `step()` or directly, in any session) is a step, checked by
   `Scenario.model` in `scenario/context.py`: valid solids, positive finite volume, materials, unit grain, op status,
   group members, and unnamed boards keeping their IDs and snapshots. Passes are summarized by model; failures name

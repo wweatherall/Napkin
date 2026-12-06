@@ -224,6 +224,14 @@ with tempfile.TemporaryDirectory(prefix="test-scope-", dir=os.environ.get("TESTD
     rc, scope, files = run_cli(wt)
     check("worktree missing main base -> full", rc == 0 and scope == "full" and files == [], (rc, scope, files))
 
+# 3. Save/undo path files force NAPKIN_SCENARIO_DEEP=1 in the gate.
+for path in ("worker/session.py", "worker/export.py", "worker/journal_file.py", "worker/save_check.py", "worker/serve.py"):
+    check(f"deep scenario required for {path}", test_scope.needs_deep_scenario([path]), path)
+    check(f"deep scenario required with ./ prefix for {path}", test_scope.needs_deep_scenario(["./" + path]), path)
+check("deep scenario not forced for unrelated worker file",
+      not test_scope.needs_deep_scenario(["worker/paint.py", "viewport/main.gd"]))
+check("deep scenario not forced for empty list", not test_scope.needs_deep_scenario([]))
+
 
 print(f"TEST SCOPE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)

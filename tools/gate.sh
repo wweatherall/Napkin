@@ -107,7 +107,7 @@ resolve_gate_plan() {
   plan=$(PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools python3 - <<'PY' 2>/dev/null
 import json
 from pathlib import Path
-from test_scope import changed_files, is_tools_file
+from test_scope import changed_files, is_tools_file, needs_deep_scenario
 
 
 def load(name):
@@ -131,7 +131,7 @@ try:
     covering = set()
     for source in changed:
         covering.update(by_file.get(source, ()))
-    deep = "1" if "worker/test_scenario.py" in covering else "0"
+    deep = "1" if ("worker/test_scenario.py" in covering or needs_deep_scenario(changed)) else "0"
     unknown = sorted({path for path in set(changed).difference(by_file) if not is_tools_file(path)})
     if unknown:
         if len(unknown) == 1:

@@ -4,6 +4,7 @@
     "worker/test_link_composite.py",
     "worker/test_op_contracts.py",
     "worker/test_properties.py",
+    "worker/test_undo_untouched.py",
     "worker/test_update_old_files.py"
   ],
   "models": [
