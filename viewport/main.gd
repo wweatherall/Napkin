@@ -492,7 +492,7 @@ func _make_tool_context():
 		"refresh_tip": _update_tip, "clear_rejection": func(): reject_note = "", "show_rejection": _say_rejection,
 		"refresh_hint": func(): ui_hint.text = tools[tool].hint(),
 		"show_status": _say_status, "tool_active": func(id: String) -> bool: return tool == id,
-		"new_board": func() -> bool: return new_board,
+		"new_board": func() -> bool: return new_board, "pick_list": func(rows, hover, remove): ui.show_pick_list(rows, hover, remove),
 		"appearance": appearance,
 	})
 
@@ -816,7 +816,7 @@ var _first_open := true
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 var op_contracts: Dictionary = {}   # op_type -> {"creates", "refers_to"} from hello (H298)
 # The worker reports its own (worker/serve.py PROTOCOL_VERSION) in hello; a worker speaking another isn't shared.
-const PROTOCOL_VERSION := 41
+const PROTOCOL_VERSION := 42
 
 
 func _send_open() -> void:

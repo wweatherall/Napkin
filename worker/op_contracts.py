@@ -150,7 +150,9 @@ def _check_kind(val, kind, path):
     if kind == "Region":
         return _check_object(val, path, {"outline": "[Point]", "normal": "UnitDirection"},
                              {"holes": "[[Point]]", "lines": "[string]"})
-    if kind in ("[Point]", "[[Point]]"):
+    if kind == "EdgeRef":
+        return _check_object(val, path, {"body": "nonempty string", "a": "Point", "b": "Point"})
+    if kind in ("[Point]", "[[Point]]", "[EdgeRef]"):
         if not isinstance(val, list):
             return f"{path} must be a list"
         for index, item in enumerate(val):

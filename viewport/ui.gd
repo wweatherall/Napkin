@@ -17,6 +17,8 @@ var _bar: PanelContainer
 var _status: PanelContainer
 var _toolbar_note: PanelContainer
 var _toolbar_note_text: Label
+var _pick_list: PanelContainer      # a tool's list of picks at the top of the view (Fillet's, I94)
+var _pick_rows: VBoxContainer
 
 
 func _init(main) -> void:
@@ -70,7 +72,7 @@ func _make_theme() -> Theme:
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	# segments: flat inside a grey track; the selected one is a raised white tile
 	t.set_type_variation("Segment", "Button")
-	var segment_pad := Vector2(8, 3)  # room for all tool labels at the minimum toolbar width
+	var segment_pad := Vector2(6, 3)  # room for all tool labels at the minimum toolbar width (6: Fillet joined, H310)
 	var flat := box(Color(0, 0, 0, 0), 5, Color(0, 0, 0, 0), 0, segment_pad)
 	var hov := box(c(Color(0, 0, 0, 0.05), Color(1, 1, 1, 0.06)), 5, Color(0, 0, 0, 0), 0, segment_pad)
 	var sel := box(c(Color(1, 1, 1), Color(0.43, 0.43, 0.46)), 5, Color(0, 0, 0, 0), 0, segment_pad)
@@ -109,7 +111,79 @@ func _segments(items: Array, toggles: bool) -> PanelContainer:
 func is_over_view(screen: Vector2) -> bool:
 	return m.get_viewport().get_visible_rect().has_point(screen) \
 		and not _bar.get_global_rect().has_point(screen) and not _status.get_global_rect().has_point(screen) \
-		and (not m.properties_panel.visible or not m.properties_panel.get_global_rect().has_point(screen))
+		and (not m.properties_panel.visible or not m.properties_panel.get_global_rect().has_point(screen)) \
+		and (_pick_list == null or not _pick_list.visible or not _pick_list.get_global_rect().has_point(screen))
+
+
+func show_pick_list(rows: Array, on_hover: Callable, on_remove: Callable) -> void:
+	"""The list at the top of the view (I94): one row per pick, its label and a remove button. Hovering a row
+	calls on_hover(index), leaving it on_hover(-1); the button calls on_remove(index). No rows: hidden."""
+	if _pick_list == null: return
+	for child in _pick_rows.get_children():
+		_pick_rows.remove_child(child)
+		child.queue_free()
+	if rows.is_empty():
+		_pick_list.hide()
+		return
+	for i in rows.size():
+		var row := PanelContainer.new()
+		row.name = "PickRow%d" % i
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_theme_stylebox_override("panel", box(Color(0, 0, 0, 0), 4, Color(0, 0, 0, 0), 0, Vector2(6, 1)))
+		var line := HBoxContainer.new()
+		line.mouse_filter = Control.MOUSE_FILTER_PASS
+		line.add_theme_constant_override("separation", 10)
+		row.add_child(line)
+		var label := Label.new()
+		label.text = str(rows[i])
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.mouse_filter = Control.MOUSE_FILTER_PASS
+		line.add_child(label)
+		var remove := Button.new()
+		remove.name = "Remove"
+		remove.text = "×"
+		remove.flat = true
+		remove.focus_mode = Control.FOCUS_NONE
+		remove.tooltip_text = "Leave this out"
+		if on_remove.is_valid(): remove.pressed.connect(on_remove.bind(i))
+		line.add_child(remove)
+		var hover_style := box(c(Color(1.0, 0.93, 0.8), Color(0.35, 0.27, 0.12)), 4, Color(0, 0, 0, 0), 0, Vector2(6, 1))
+		var plain_style: StyleBox = row.get_theme_stylebox("panel")
+		row.mouse_entered.connect(func():
+			row.add_theme_stylebox_override("panel", hover_style)
+			if on_hover.is_valid(): on_hover.call(i))
+		row.mouse_exited.connect(func():
+			if row.get_global_rect().has_point(row.get_global_mouse_position()): return   # into its own button
+			row.add_theme_stylebox_override("panel", plain_style)
+			if on_hover.is_valid(): on_hover.call(-1))
+		_pick_rows.add_child(row)
+	_pick_list.reset_size()
+	_pick_list.show()
+
+
+func pick_list_rows() -> Array:
+	"""The labels the list shows now (tests)."""
+	if _pick_list == null or not _pick_list.visible: return []
+	return _pick_rows.get_children().filter(func(r): return not r.is_queued_for_deletion()) \
+		.map(func(r): return r.get_child(0).get_child(0).text)
+
+
+func _make_pick_list(root: Control) -> void:
+	_pick_list = PanelContainer.new()
+	_pick_list.name = "PickList"
+	_pick_list.add_theme_stylebox_override("panel", box(c(Color(0.97, 0.97, 0.98, 0.96), Color(0.17, 0.17, 0.18, 0.96)), 8,
+		c(Color(0.75, 0.75, 0.77), Color(0.3, 0.3, 0.32)), 1, Vector2(8, 6)))
+	_pick_rows = VBoxContainer.new()
+	_pick_rows.add_theme_constant_override("separation", 1)
+	_pick_list.add_child(_pick_rows)
+	root.add_child(_pick_list)
+	_pick_list.hide()
+	var place := func():        # top centre, under the toolbar note and clear of the level trail on the left
+		_pick_list.position = Vector2(roundf((root.size.x - _pick_list.size.x) * 0.5), _bar.get_global_rect().end.y + 30)
+	_bar.item_rect_changed.connect(place)
+	_pick_list.resized.connect(place)
+	root.resized.connect(place)
+	place.call()
 
 
 func update_toolbar_hint(text: String) -> void:
@@ -197,6 +271,7 @@ func make_ui() -> void:
 		if m.properties_panel.visible: m._request_properties())
 	row.add_child(properties_button)
 	_make_toolbar_hint(root, bar_style.bg_color)
+	_make_pick_list(root)
 	m.properties_panel = load("res://property_panel.gd").new()
 	root.add_child(m.properties_panel)
 	m.properties_panel.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)

@@ -13,7 +13,7 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
 - `model.py`: `Model` (reads the document; building blocks: boards, planes, extrusions, booleans, `Tip`; `apply`;
   `HANDLERS` is worked out from the `op_<type>` methods; `action_mixins()` finds the mixins). Each kind of action is a mixin in its own file: `push.py` (rect, push/pull, through-cuts),
   `move.py` (move, copies, links, arrays, detach, make unique), `mirror.py`, `assembly.py`, `paint.py` (paint,
-  grain), `visibility.py` (hide/unhide, T28), `deletion.py` (dependency-preserving delete and original promotion, T34/I46). A new op: an `op_<type>` method in the right mixin; that is all (it is in `HANDLERS` by
+  grain), `visibility.py` (hide/unhide, T28), `fillet.py` (PartDesign::Fillet on edges found by geometry, H310), `deletion.py` (dependency-preserving delete and original promotion, T34/I46). A new op: an `op_<type>` method in the right mixin; that is all (it is in `HANDLERS` by
   its name, so name helpers anything but `op_`). A new kind of action: a new `worker/<name>.py` with a top-level
   class `<Name>Actions` (its `op_*` methods); `action_mixins()` finds it by reading the sources (ast) and joins it
   to `Model`, and the hash and app bundle take every non-test .py, so no other file changes. A method name two
@@ -82,7 +82,8 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   `~/Library/Application Support/FreeCAD/v1-1/Material/Napkin/` on first use and puts the card on the board's
   current solid (`ShapeMaterial`; `set_tip` carries it to each new solid). `SSGrain` (board frame, zero = longest
   edge) and the across-the-width direction go out in bodies.json; `materials.json` is the paint list.
-- Faces are referenced by geometry `{body, normal, point}`, never by face numbers (A03). Model space is Z-up mm.
+- Faces are referenced by geometry `{body, normal, point}`, never by face numbers (A03); edges by two points on them
+  `{body, a, b}` (`fillet.py fillet_edges`, found again in the board's current solid at every apply). Model space is Z-up mm.
 
 ## Sync, undo, saving
 - `sync(ops)`: keep the common prefix, take back the rest with FreeCAD undo, apply new ops (A23). FreeCAD's
