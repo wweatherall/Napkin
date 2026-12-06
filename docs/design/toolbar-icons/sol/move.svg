@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <style>
+    svg { --ink: #282421; --accent: #795647; }
+    @media (prefers-color-scheme: dark) {
+      svg { --ink: #f4ede5; --accent: #c6a292; }
+    }
+    .accent { stroke: var(--accent); }
+    .node { fill: var(--accent); stroke: var(--accent); stroke-width: 1; }
+  </style>
+  <g fill="none" stroke="var(--ink)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+  <path d="m4 14 5-2.5 5 2.5-5 2.5Zm0 0v4l5 2.5 5-2.5v-4m-5 2.5v4"/>
+  <path class="accent" d="M6 7h14m-3.5-3.5L20 7l-3.5 3.5"/>
+  </g>
+</svg>
