@@ -10,7 +10,7 @@ need no question), C05 (can it just be a Python script?).
 Reading path: H322's response in docs/handoff-archive.md; each tool named below.
 
 Touches: tools/gate.sh, tools/RUN_THE_NIGHT_TESTS.sh, tools/mutate.py, tools/brief_touches.py,
-tools/compare_suites.py, tools/freecad_probe.py (new), tools/README.md, tools/test_test_scope.py.
+tools/compare_suites.py, tools/job.py, tools/freecad_probe.py (new), tools/README.md, tools/test_test_scope.py.
 
 Request:
 1. gate.sh's verdict names the failing test file(s), not only the suite summary line (H321's triage then finds them).
@@ -23,6 +23,8 @@ Request:
 5. brief_touches.py adds tests/op_creations.json for op contract changes, viewport/model_files.gd for tools that
    keep per-model state, and tools/gate.sh when tools/test_scope.py's gate plan changes.
 6. compare_suites.py: an option comparing fused geometry per component, for split/fuse suites.
+7. The hopper wrote a new feedback digest job (H324, 14 entries) while H322's was done but not merged, so the two
+   read much of the same feedback. Don't write a digest job while another is open, in progress or done.
 
 Checks: tools/test_test_scope.py and the tools quick test; try 2 and 4 by hand and show their output.
 
