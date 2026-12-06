@@ -1,5 +1,7 @@
 """Load slack, fixed observation windows, and bounded extensions."""
 from subprocess import TimeoutExpired
+from pathlib import Path
+import re
 import unittest
 from unittest.mock import Mock, patch
 
@@ -38,6 +40,15 @@ class LoadSlackTests(unittest.TestCase):
                   patch("load_slack.sample", return_value=current),
                   patch("load_slack.time.monotonic", side_effect=[0, 10])):
                 self.assertEqual(Deadline(10, fixed=fixed).remaining(), 0)
+
+
+    def test_quick_checks_wait_through_the_harness(self):
+        """A fixed millisecond wait in a quick check ignores the load slack: use harness.until (2026-12-06)."""
+        quick = Path(__file__).resolve().parent.parent / "viewport" / "tests" / "quick"
+        fixed = re.compile(r"get_ticks_msec\(\) - \w+ < ")
+        offenders = [f"{path.name}:{n}" for path in sorted(quick.glob("*.gd"))
+                     for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1) if fixed.search(line)]
+        self.assertEqual(offenders, [], "wait with `await harness.until(cond, ms)` instead")
 
 
 if __name__ == "__main__":

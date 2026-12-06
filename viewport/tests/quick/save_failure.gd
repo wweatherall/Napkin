@@ -9,9 +9,7 @@ var m: Main:
 
 
 func _until(cond: Callable, ms := 10000) -> bool:
-	var t0 := Time.get_ticks_msec()
-	while not cond.call() and Time.get_ticks_msec() - t0 < ms: await harness._frames(1)
-	return cond.call()
+	return await harness.until(cond, ms)
 
 
 func run() -> void:
@@ -59,7 +57,7 @@ func run() -> void:
 	m.prompts.close_choice("retry")
 	await _until(func(): return m.prompts.close_done)
 	harness._ok("Retry once the folder is writable saves the latest revision and closes",
-		m.prompts.close_done and m.saved_rev == m.pending_rev and m.ui_saved.text == "Saved", [m.prompts.close_done, m.saved_rev, m.pending_rev, m.ui_saved.text])
+		m.prompts.close_done and m.saved_rev == m.pending_rev and m.ui_saved.text == "Saved", [m.prompts.close_done, m.saved_rev, m.pending_rev, m.ui_saved.text, m.prompts.close_asked])
 	m.prompts.close_done = false
 	m.prompts.close_choice("discard")
 	harness._ok("Close without saving closes", m.prompts.close_done)

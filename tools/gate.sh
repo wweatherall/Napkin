@@ -182,8 +182,9 @@ if rerun:
     verdict += "; passed on rerun: " + ", ".join(rerun)
 git = lambda *a: subprocess.run(["git", *a], capture_output=True, text=True).stdout.strip()
 start_load, slack = run_load()
-load, _ = sample()
-verdict += f" (load_1m={load:.2f} test_slack={slack:.3f})"
+load, slack_now = sample()
+# Waits start from the run's start sample and stretch to the current load at expiry: show both when they differ.
+verdict += f" (load_1m={load:.2f} test_slack={slack:.3f}" + (f", {slack_now:.3f} now)" if slack_now != slack else ")")
 record = {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "verdict": "pass" if status == "0" else "fail",
           "load_1m": load, "load_1m_at_start": start_load, "test_slack": slack,
           "line": verdict, "failed": list(dict.fromkeys(failed)), "passed_on_rerun": rerun, "scope": scope,

@@ -214,6 +214,21 @@ func _load_sample() -> Vector2:
 		return Vector2(values[0].to_float(), values[1].to_float())
 	return Vector2(0.0, 1.0)
 
+## Wait for cond up to base_ms times the load slack; at expiry re-sample the load once and stretch if it rose.
+## Quick checks wait through this so a busy machine gets the same allowance as _wait_until (2026-12-06).
+func until(cond: Callable, base_ms := 10000) -> bool:
+	var slack := _test_slack
+	var checked := false
+	var started := Time.get_ticks_msec()
+	while not cond.call():
+		if Time.get_ticks_msec() >= started + ceili(base_ms * slack):
+			if checked: return false
+			checked = true
+			slack = maxf(slack, _load_sample().y)
+			continue
+		await get_tree().process_frame
+	return true
+
 func _wait_until(ready: Callable, base_ms: int, name: String, detail = "") -> bool:
 	var slack := _test_slack
 	var checked := false

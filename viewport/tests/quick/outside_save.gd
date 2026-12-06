@@ -9,9 +9,7 @@ var m: Main:
 
 
 func _until(cond: Callable, ms := 10000) -> bool:
-	var t0 := Time.get_ticks_msec()
-	while not cond.call() and Time.get_ticks_msec() - t0 < ms: await harness._frames(1)
-	return cond.call()
+	return await harness.until(cond, ms)
 
 
 func _ids() -> Array:

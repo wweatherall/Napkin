@@ -30,7 +30,9 @@ func request_close() -> void:
 	m.worker.say_worker("saving %s before closing…" % m.model_path.get_file())
 	_close_try += 1
 	var try_then := _close_try
-	get_tree().create_timer(CLOSE_WAIT_S).timeout.connect(func() -> void:
+	# Tests allow the most load slack (4x): on an overloaded machine FreeCAD's save outlasts 10 s, the question
+	# cancels the close and a check waiting for it to close fails (gate, 2026-12-06, load 160).
+	get_tree().create_timer(CLOSE_WAIT_S * (4.0 if m.test_mode else 1.0)).timeout.connect(func() -> void:
 		if m.doc.closing and not _close_asking and _close_try == try_then:
 			m.doc.cancel_close()
 			ask_close("FreeCAD hasn't answered"))

@@ -21,8 +21,7 @@ func run() -> void:
 	await harness._push(Vector3(450, 50, 50), Vector3(450, 50, 70), "20")
 	await harness._rect(Vector3(0, 300, 0), Vector3(100, 400, 0), "100,100")
 	await harness._push(Vector3(50, 350, 0), Vector3(50, 350, 30), "30")
-	var t0 := Time.get_ticks_msec()
-	while m.last_reject_note == "" and Time.get_ticks_msec() - t0 < 5000: await harness._frames(1)   # until the red wave's message (T48)
+	await harness.until(func(): return m.last_reject_note != "", 5000)   # until the red wave's message (T48)
 	await harness._wait_wave()
 	var note: String = m.last_reject_note
 	var ids: Array = m.ops.map(func(o): return o["id"])

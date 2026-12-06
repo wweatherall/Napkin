@@ -31,8 +31,7 @@ func run() -> void:
 	harness._ok("each keeps its own solid: 300 x 200 x 18 and 50 x 50 x 20",
 		is_equal_approx(harness._bodies()[harness.id("b1")]["volume_mm3"], 300.0 * 200 * 18)
 		and is_equal_approx(harness._bodies().get(piece, {}).get("volume_mm3", 0.0), 50.0 * 50 * 20), harness._bodies())
-	var t0 := Time.get_ticks_msec()
-	while m.ui_saved.text != "Saved" and Time.get_ticks_msec() - t0 < 3000: await harness._frames(1)
+	await harness.until(func(): return m.ui_saved.text == "Saved", 3000)
 	harness._ok("the save indicator says Saving..., then Saved (T45: however quickly the save lands)",
 		m.ui_saved.text == "Saved" and m.saved_shown.slice(-2) == ["Saving…", "Saved"], [m.ui_saved.text, m.saved_shown])
 	m.undo()
