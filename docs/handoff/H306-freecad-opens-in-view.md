@@ -45,3 +45,19 @@ Result: FreeCAD wrote `<Camera settings="OrthographicCamera {\n viewportMapping 
 Open: NOT checked in FreeCAD's window. FreeCAD started and opened the file but screencapture from this session shows only the menu bar, so no screenshot. William: open any new saved model once.
 
 Return fix: Napkin's camera element carries napkin="1"; a previous camera with it is refitted on the next save, one without it (set in FreeCAD) is kept. Check: save, move 50 m, save again: the camera frames the new place (test_native.py).
+
+## Return response (Codex, 2026-12-06)
+
+On `claude/h306-freecad-opens-in-view`, `76f3963c` reads visible board bounds from evaluated tip and mirror shapes.
+For a link it places a detached shape value at the instance's placement. The archive writer receives only the
+bounds. The returned branch reproduced the leftover `shelf2` on undo and duplicate board IDs on later steps.
+The focused native check now verifies the frame includes a displaced link, excludes a hidden board and leaves
+the link's undo intact. The full deep scenario and the day merge gate both passed.
+
+FreeCAD 1.1.4 opened the saved example with both visible boards in its isometric view without invoking Fit All.
+The opening view is in `scratch/h306-gui/opened-framed.png` in the job worktree. FreeCAD resaved the
+same Inventor `OrthographicCamera` format, including `ADJUST_CAMERA` and the isometric axis-angle.
+
+Changed from the brief: The original patch adjusted `worker/scenario/99_fit_native.py` so its FreeCAD-camera fixture replaces the generated camera before checking preservation.
+
+Result: 76f3963c; 92 native, 1,687 deep scenario and 636 quick viewport checks passed, plus GUI reopening in FreeCAD 1.1.4; FreeCAD and Napkin wrote Inventor OrthographicCamera settings in GuiDocument.xml, and Napkin tagged its camera for refitting from visible board bounds without changing undo.
