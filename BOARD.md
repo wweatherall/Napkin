@@ -78,7 +78,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H311 | large | Queued | Solid tools: Union, Subtract, Intersect, Trim | [H311](docs/handoff/H311-solid-tools.md) | H318 |
 | H317 | large | **Ready** | Native rows: Draft link arrays of Bodies and components (step 2) | [H317](docs/handoff/H317-pd-arrays.md) |  |
 | H318 | large | Queued | Native linked cuts, fits and mirrors on Bodies (step 4) | [H318](docs/handoff/H318-pd-cuts-fits-mirrors.md) | H308 |
-| H322 | small | In progress (gemini since 16:01) | Worker feedback digest: 21 entries | [H322](docs/handoff/H322-feedback-digest.md) |  |
+| H322 | small | **Done**: for review (gemini) | Worker feedback digest: 21 entries | [H322](docs/handoff/H322-feedback-digest.md) |  |
+| H323 | medium | **Ready** | Toolbar icons: William's picks in the toolbar, with dark-mode contrast and a real tape measure | [H323](docs/handoff/H323-toolbar-icons.md) |  |
 
 <!-- end of job table -->
 
