@@ -81,6 +81,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H311 | large | Queued | Solid tools: Union, Subtract, Intersect, Trim | [H311](docs/handoff/H311-solid-tools.md) | H308 |
 | H312 | medium, Claude | Queued | Toolbar icons: an original icon set by Claude (Opus, medium), as a mock-up for William | [H312](docs/handoff/H312-toolbar-icons-opus.md) | H310, H311 |
 | H313 | medium, Codex | Queued | Toolbar icons: an original icon set by Codex (Sol, medium), as a mock-up for William | [H313](docs/handoff/H313-toolbar-icons-sol.md) | H310, H311 |
+| H315 | small | **Ready** | Worker feedback digest: 11 entries | [H315](docs/handoff/H315-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
