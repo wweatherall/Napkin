@@ -72,6 +72,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H-new-1 | medium | **Ready** | Corner arcs tug harder, and the next corner offers the same size | [H-new-1](docs/handoff/H-new-1-corner-arcs-tug.md) |  |
 
 <!-- end of job table -->
 
