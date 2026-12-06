@@ -72,7 +72,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H302 | large | **Ready** | The Guide tool (T): grey dashed guides you snap to, saved with the model | [H302](docs/handoff/H302-guide-tool.md) |  |
+| H302 | large | In progress (codex since 00:32) | The Guide tool (T): grey dashed guides you snap to, saved with the model | [H302](docs/handoff/H302-guide-tool.md) |  |
 
 <!-- end of job table -->
 

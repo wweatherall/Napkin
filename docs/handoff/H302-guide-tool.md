@@ -1,6 +1,6 @@
 ### H302 — The Guide tool (T): grey dashed guides you snap to, saved with the model
 
-Author: Claude (integrator) | Date: 2026-12-05 | Status: queued (after H301) | For: large
+Author: Claude (integrator) | Date: 2026-12-05 | Status: open | For: large
 
 Completes: T244
 
