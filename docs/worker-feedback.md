@@ -432,3 +432,6 @@
 ### 2026-12-06 16:00 — H313 (codex, 01a24d59-f4b1-7863-a2f7-387beea31906, first submit)
 - **How was working on this job in our code base?** The registry constants and toolbar builder provided enough information to render an independent mock and verify its order and shortcuts offline. The docs-only quick gate kept the check focused.
 - **Any improvements you can think of?** The claim printed an older brief even though main had corrected its Touches line. Fast-forwarding fixed it here. Prefer showing the brief from the actual selected worktree base and flagging a newer version on main when they differ.
+### 2026-12-06 16:05 — H322 (gemini, 344d9c56-bc1c-4c73-97e8-f4a3ef454f9b, first submit)
+- **How was working on this job in our code base?** Clean digest brief; GET_A_JOB.py branched h322 from origin/main before local main had H322-feedback-digest.md so merging local main into the worktree restored the brief.
+- **Any improvements you can think of?** Have GET_A_JOB.py branch from local main (or fall back to main when main is ahead of origin/main) so newly generated digest briefs exist immediately on checkout.
