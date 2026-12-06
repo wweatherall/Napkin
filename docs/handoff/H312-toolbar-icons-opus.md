@@ -15,7 +15,7 @@ Reading path: viewport/tool_registry.gd and the tools' `TOOL` constants (every t
 viewport/ui.gd's toolbar (segments and toggles: grid, new board); tools/napkin_icon.svg (the app icon's style);
 docs/design/ if it exists.
 
-Touches: docs/design/toolbar-icons/opus/ (new: one SVG per tool and toggle, and index.html). Put any follow-ups in your response, not docs/follow-ups.md (H307 holds it; all three run at once).
+Touches: docs/design/toolbar-icons/opus/ (new: one SVG per tool and toggle, and index.html). Put any follow-ups in your response, not the follow-ups file (H307 holds it; all three run at once).
 
 Request:
 0. Three models each draw their own set, independently (William, 2026-12-06: "each different AI model make
