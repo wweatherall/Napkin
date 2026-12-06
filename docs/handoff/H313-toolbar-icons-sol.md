@@ -1,6 +1,6 @@
 ### H313 — Toolbar icons: an original icon set by Codex (Sol, medium), as a mock-up for William
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: medium, codex
+Author: Claude (integrator) | Date: 2026-12-06 | Status: answered | For: medium, codex
 
 Completes: T251
 
@@ -34,3 +34,13 @@ errors; each SVG is valid and under 4 KB.
 Result line: the model you ran as, the icon list, and any tool whose icon was hard to make clear.
 
 Kind: design
+
+Response — Codex, 2026-12-06
+
+On `codex/h313-toolbar-icons-sol`, commit `c1430583`, I drew the icons with neutral outlines and a muted wood-brown accent. The [offline mock-up](../design/toolbar-icons/sol/index.html) shows light and dark specimens at 20 and 40 px, names and shortcuts, and full icon and text strips in the current toolbar order. In Chrome the icon strip measured 536 px and the text strip 1,351 px, about 60% narrower in this mock-up.
+
+Offline Chrome decoded all 16 local 24 × 24 SVGs with zero page errors or remote requests. I checked the manifest against the registry and UI definitions, reviewed the rendered strips in both appearances, and checked horizontal scrolling at 375 px. All SVGs validated with xmllint and were at most 675 bytes. Guide took the most iteration at 20 px. I reduced it to two dashed lines and a diamond so it reads separately from the solid Grid snap pattern. New board uses two separated faces to suggest a board pulled free of its source.
+
+For the integrator: Publish the mock-up with its sibling SVGs so William can compare the sets.
+
+Result: c1430583; Napkin quick gate (356 checks), offline Chrome, SVG validation passed; GPT-6.2 Sol (medium) drew Select, Paint, Rectangle, Circle, Polygon, Line, Arc, Push/Pull, Guide, Move, Undo, Redo, Drawing, Grid snap, New board and Properties. Guide was hardest to distinguish from Grid snap at 20 px.
