@@ -211,6 +211,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T105 | job.py done accepts the last quick-test pass when every commit after it changes only th... | Done |
 | T106 | The test scripts report progress and keep their output in the job: gate.sh, quicktest.s... | Done |
 | T107 | A briefing for each job: job.py take prints, after the job's entry, only the rules that... | Done |
+| T108 | Fillet tool: round a board's edges with FreeCAD's own fillet (exact, editable), once ed... | Done |
 | T109 | Loops of lines and arcs: drawings that meet end to end and close (lines and arcs mixed,... | Done |
 | T110 | Test helpers for failure paths: hold a worker reply back, drop and restore the worker l... | Done |
 | T112 | Overlap by function (P45, job H115 for Codex): handoff.touches() reads backticked names... | Done |
