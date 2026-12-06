@@ -71,7 +71,9 @@ ELAPSED_S=$(( $(date +%s) - START_EPOCH ))
 ELAPSED_MIN=$(( (ELAPSED_S + 59) / 60 ))
 REMAINING_MIN=$(( NIGHT_BUDGET_MINUTES - ELAPSED_MIN ))
 
-if [ "$REMAINING_MIN" -ge 1 ]; then
+if [ "${NIGHT_SKIP_MUTATION:-0}" = "1" ]; then
+  echo "night: skipping mutation (NIGHT_SKIP_MUTATION=1)"
+elif [ "$REMAINING_MIN" -ge 1 ]; then
   if [ "$REMAINING_MIN" -ge 2 ]; then
     WORKER_MIN=$(( REMAINING_MIN / 2 ))
     GD_MIN=$(( REMAINING_MIN - WORKER_MIN ))
@@ -108,7 +110,7 @@ elif screen_locked == "1":
     verdict = "pass (windowed suites skipped: screen locked)"
 else:
     verdict = "pass"
-night_path = os.path.join(common_dir, "napkin-night.jsonl")
+night_path = os.environ.get("NIGHT_RECORD_PATH") or os.path.join(common_dir, "napkin-night.jsonl")
 
 failing = []
 if verdict == "fail":

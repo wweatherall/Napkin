@@ -79,8 +79,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H317 | large | **Ready** | Native rows: Draft link arrays of Bodies and components (step 2) | [H317](docs/handoff/H317-pd-arrays.md) |  |
 | H318 | large | Queued | Native linked cuts, fits and mirrors on Bodies (step 4) | [H318](docs/handoff/H318-pd-cuts-fits-mirrors.md) | H308 |
 | H323 | medium | **Ready** | Toolbar icons: William's picks in the toolbar, with dark-mode contrast and a real tape measure | [H323](docs/handoff/H323-toolbar-icons.md) |  |
-| H324 | small | In progress (gemini since 16:21) | Worker feedback digest: 14 entries | [H324](docs/handoff/H324-feedback-digest.md) |  |
-| H325 | medium | **Ready** | Why a save's self-check saw a board move: "Extrude001's bounding box moved" | [H325](docs/handoff/H325-save-mismatch.md) |  |
+| H325 | medium | In progress (gemini since 16:25) | Why a save's self-check saw a board move: "Extrude001's bounding box moved" | [H325](docs/handoff/H325-save-mismatch.md) |  |
 | H326 | medium | **Ready** | The tool fixes workers asked for in H322's digest | [H326](docs/handoff/H326-worker-tool-asks.md) |  |
 
 <!-- end of job table -->

@@ -435,3 +435,7 @@
 ### 2026-12-06 16:05 — H322 (gemini, 344d9c56-bc1c-4c73-97e8-f4a3ef454f9b, first submit)
 - **How was working on this job in our code base?** Clean digest brief; GET_A_JOB.py branched h322 from origin/main before local main had H322-feedback-digest.md so merging local main into the worktree restored the brief.
 - **Any improvements you can think of?** Have GET_A_JOB.py branch from local main (or fall back to main when main is ahead of origin/main) so newly generated digest briefs exist immediately on checkout.
+
+### 2026-12-06 16:25 — H324 (gemini, 97660490-af9a-4840-b909-5428fd0e5358, first submit)
+- **How was working on this job in our code base?** Clean digest brief; merging local main into the h324 worktree restored H324-feedback-digest.md after GET_A_JOB branched from origin/main.
+- **Any improvements you can think of?** Same as H322/H313: have GET_A_JOB.py fall back to or flag local main when main has a newly generated or amended brief.
