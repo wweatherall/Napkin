@@ -422,3 +422,7 @@
 ### 2026-12-06 15:23 — H321 (claude, 83bb0f27-2fa9-4615-b0c5-50aae1fa314e, first submit)
 - **How was working on this job in our code base?** The brief was clear. The untaken worker has no transcript to watch, so I used the tty's CPU time; say if you would rather have a transcript check.
 - **Any improvements you can think of?** A gate verdict that names the test file would make triage exact; today it matches check names against test_inventory.json.
+
+### 2026-12-06 15:55 — H307 (gemini, fe7a9e16-cab7-4666-bb6f-8a1d3fc98f8c, first submit)
+- **How was working on this job in our code base?** Very clear, enjoyable design brief with crisp constraints (U05, G20, 24x24 SVG under 4 KB, offline index.html).
+- **Any improvements you can think of?** Could note explicitly whether the 4 non-tool toolbar buttons (Undo, Redo, Drawing, Properties) should also get icons — I included them so the full toolbar strip can be compared cleanly.

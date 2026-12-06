@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Napkin Toolbar Icons — Gemini (Neon, medium)</title>
+<style>
+  :root {
+    --page-bg: #f4f4f6;
+    --page-fg: #1c1c1e;
+    --muted: #636366;
+    --card-bg: #ffffff;
+    --card-border: #d8d8dc;
+    --bar-bg: #ededf0;
+    --bar-border: #ccccd1;
+    --track-bg: #dbdbe0;
+    --seg-sel-bg: #ffffff;
+    --seg-hov-bg: rgba(0, 0, 0, 0.05);
+    --btn-bg: #ffffff;
+    --btn-border: #c4c4c9;
+    --btn-hov-bg: #f7f7fa;
+    --kbd-bg: #ececf0;
+    --kbd-border: #d0d0d6;
+    --tip-bg: rgba(255, 255, 255, 0.97);
+    --tip-border: #c7c7cc;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+  }
+
+  .theme-dark {
+    --bar-bg: #2b2b2e;
+    --bar-border: #121214;
+    --track-bg: #3d3d42;
+    --seg-sel-bg: #6e6e75;
+    --seg-hov-bg: rgba(255, 255, 255, 0.06);
+    --btn-bg: #5c5c61;
+    --btn-border: #5c5c61;
+    --btn-hov-bg: #66666b;
+    --bar-fg: #ebebee;
+  }
+
+  .theme-light {
+    --bar-fg: #1c1c1f;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 28px 32px 56px;
+    background: var(--page-bg);
+    color: var(--page-fg);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 24px;
+    border-bottom: 1px solid var(--card-border);
+    padding-bottom: 14px;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .subtitle {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .badge {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #e9e4d9;
+    color: #4b3d2c;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  h2 {
+    margin: 28px 0 10px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .section-note {
+    margin: 0 0 14px;
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+
+  .panel {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin-bottom: 18px;
+  }
+
+  .strip-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 14px 0 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .strip-label:first-child { margin-top: 0; }
+  .width-tag {
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  .toolbar-scroll {
+    overflow-x: auto;
+    border-radius: 7px;
+    border: 1px solid var(--card-border);
+  }
+
+  .napkin-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    background: var(--bar-bg);
+    color: var(--bar-fg);
+    border-bottom: 1px solid var(--bar-border);
+    min-width: max-content;
+    user-select: none;
+  }
+
+  .napkin-bar.icon-bar {
+    width: 100%;
+  }
+
+  .track {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 7px;
+    background: var(--track-bg);
+  }
+
+  .seg, .push {
+    appearance: none;
+    border: 0;
+    margin: 0;
+    font: inherit;
+    font-size: 12px;
+    color: var(--bar-fg);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  .seg {
+    padding: 3px 8px;
+    border-radius: 5px;
+    background: transparent;
+    min-height: 26px;
+  }
+
+  .seg:hover { background: var(--seg-hov-bg); }
+  .seg[aria-pressed="true"] {
+    background: var(--seg-sel-bg);
+    box-shadow: var(--shadow);
+  }
+
+  .push {
+    padding: 3px 11px;
+    border-radius: 6px;
+    background: var(--btn-bg);
+    border: 1px solid var(--btn-border);
+    min-height: 26px;
+  }
+
+  .push:hover { background: var(--btn-hov-bg); }
+
+  .icon-btn {
+    padding: 3px 6px;
+    width: 30px;
+    height: 28px;
+  }
+
+  .icon-btn img {
+    width: 20px;
+    height: 20px;
+    display: block;
+    pointer-events: none;
+  }
+
+  .spacer {
+    flex: 1 1 16px;
+    min-width: 16px;
+  }
+
+  .toolbar-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+
+  .mode-pill {
+    display: inline-flex;
+    background: #e2e2e7;
+    padding: 2px;
+    border-radius: 7px;
+    gap: 2px;
+  }
+
+  .mode-pill button {
+    border: 0;
+    background: transparent;
+    padding: 4px 10px;
+    border-radius: 5px;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    color: #3a3a3c;
+  }
+
+  .mode-pill button.active {
+    background: #ffffff;
+    color: #1c1c1e;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+    font-weight: 500;
+  }
+
+  .density-summary {
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+    gap: 12px;
+  }
+
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 9px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .card-title {
+    font-weight: 600;
+    font-size: 13.5px;
+  }
+
+  .card-kind {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+
+  kbd {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--kbd-bg);
+    border: 1px solid var(--kbd-border);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    color: #333;
+  }
+
+  .swatches {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .swatch {
+    border-radius: 7px;
+    padding: 10px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    gap: 8px;
+  }
+
+  .swatch.light {
+    background: #dbdbe0;
+    border: 1px solid #c9c9cf;
+  }
+
+  .swatch.dark {
+    background: #3d3d42;
+    border: 1px solid #2b2b2e;
+  }
+
+  .tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 5px;
+    padding: 3px;
+  }
+
+  .swatch.light .tile.sel {
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+  }
+
+  .swatch.dark .tile.sel {
+    background: #6e6e75;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  }
+
+  .img-1x { width: 20px; height: 20px; display: block; }
+  .img-2x { width: 40px; height: 40px; display: block; }
+
+  .card-tip {
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+
+  .palette-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 18px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .dot-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    border: 1px solid rgba(0, 0, 0, 0.25);
+    display: inline-block;
+  }
+
+  .hover-tip {
+    position: fixed;
+    pointer-events: none;
+    z-index: 100;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--tip-bg);
+    border: 1px solid var(--tip-border);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+    font-size: 11px;
+    color: #1c1c1e;
+    opacity: 0;
+    transition: opacity 0.08s ease;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Napkin Toolbar Icons — Mock-up</h1>
+    <p class="subtitle">Original 24&times;24 SVG icon set for U05 (icons instead of words; tooltips show name and key). Works offline.</p>
+  </div>
+  <span class="badge">Gemini (Neon, medium) &middot; H307</span>
+</header>
+
+<h2>Toolbar Density Comparison</h2>
+<p class="section-note">Click tools or toggles to test active/selected states; hover any icon to see its tooltip. Toggle Light / Dark to inspect contrast on Napkin's exact toolbar colours from <code>viewport/ui.gd</code>.</p>
+
+<div class="panel">
+  <div class="toolbar-controls">
+    <div class="mode-pill" role="group" aria-label="Toolbar appearance">
+      <button type="button" id="btn-light" class="active">Light mode</button>
+      <button type="button" id="btn-dark">Dark mode</button>
+    </div>
+    <span class="density-summary" id="density-summary">Measuring toolbar widths&hellip;</span>
+  </div>
+
+  <div class="strip-label">
+    <span>Proposed Icon Toolbar (20 px icons)</span>
+    <span class="width-tag" id="icon-width"></span>
+  </div>
+  <div class="toolbar-scroll">
+    <div id="icon-toolbar" class="napkin-bar icon-bar theme-light"></div>
+  </div>
+
+  <div class="strip-label">
+    <span>Today's Text Toolbar (current <code>viewport/ui.gd</code>)</span>
+    <span class="width-tag" id="text-width"></span>
+  </div>
+  <div class="toolbar-scroll">
+    <div id="text-toolbar" class="napkin-bar theme-light"></div>
+  </div>
+</div>
+
+<h2>All 16 Icons at 1&times; (20 px) and 2&times; (40 px)</h2>
+<p class="section-note">Each card shows the icon on Light and Dark toolbar tracks (1&times; raised-selected on left, 2&times; unselected on right).</p>
+<div id="icon-grid" class="grid"></div>
+
+<h2>Palette &amp; G20 Colour Discipline</h2>
+<div class="panel">
+  <div class="palette-row">
+    <span class="dot-item"><span class="dot" style="background:#f7f3ea"></span>Drafting paper (#f7f3ea)</span>
+    <span class="dot-item"><span class="dot" style="background:#2d3037"></span>Graphite ink (#2d3037, G20 2D)</span>
+    <span class="dot-item"><span class="dot" style="background:#ecc88e"></span>Maple (#ecc88e)</span>
+    <span class="dot-item"><span class="dot" style="background:#cc9355"></span>Oak (#cc9355)</span>
+    <span class="dot-item"><span class="dot" style="background:#945e2f"></span>Walnut (#945e2f)</span>
+    <span class="dot-item"><span class="dot" style="background:#64a660"></span>Shop sage (#64a660, motion)</span>
+    <span class="dot-item"><span class="dot" style="background:#2e7be6"></span>G20 Blue (#2e7be6, Select only)</span>
+    <span class="dot-item"><span class="dot" style="background:#e69a28"></span>G20 Amber (#e69a28, New board only)</span>
+  </div>
+</div>
+
+<div id="hover-tip" class="hover-tip" role="tooltip"></div>
+
+<script>
+(function () {
+  var TOOLS = [
+    { id: "select",  name: "Select",    key: "Space", tip: "Select (Space)",                              kind: "Tool" },
+    { id: "paint",   name: "Paint",     key: "",      tip: "Paint (pick the wood in the Wood menu)",      kind: "Tool" },
+    { id: "rect",    name: "Rectangle", key: "R",     tip: "Rectangle (R)",                               kind: "Tool" },
+    { id: "circle",  name: "Circle",    key: "C",     tip: "Circle (C)",                                  kind: "Tool" },
+    { id: "polygon", name: "Polygon",   key: "",      tip: "Polygon",                                     kind: "Tool" },
+    { id: "line",    name: "Line",      key: "L",     tip: "Line (L)",                                    kind: "Tool" },
+    { id: "arc",     name: "Arc",       key: "A",     tip: "Arc (A)",                                     kind: "Tool" },
+    { id: "push",    name: "Push/Pull", key: "P",     tip: "Push/Pull (P)",                               kind: "Tool" },
+    { id: "guide",   name: "Guide",     key: "T",     tip: "Guide (T)",                                   kind: "Tool" },
+    { id: "move",    name: "Move",      key: "M",     tip: "Move (M)",                                    kind: "Tool" }
+  ];
+
+  var ACTIONS = [
+    { id: "undo",    name: "Undo",      key: "\u2318Z",       tip: "Undo (\u2318Z)",                      kind: "Action" },
+    { id: "redo",    name: "Redo",      key: "\u21e7\u2318Z", tip: "Redo (\u21e7\u2318Z)",                kind: "Action" },
+    { id: "drawing", name: "Drawing",   key: "D",             tip: "Drawing and cut list (D)",            kind: "Action" }
+  ];
+
+  var TOGGLES = [
+    { id: "grid",     name: "Grid snap", key: "G", tip: "Snap to a 10 mm grid (G)",                                          kind: "Toggle" },
+    { id: "newboard", name: "New board", key: "B", tip: "Pushing a profile drawn on a face makes a separate board (B)",      kind: "Toggle" }
+  ];
+
+  var PANELS = [
+    { id: "properties", name: "Properties", key: "", tip: "Properties", kind: "Panel" }
+  ];
+
+  var ALL = TOOLS.concat(ACTIONS, TOGGLES, PANELS);
+
+  var activeTool = "push";
+  var toggleState = { grid: true, newboard: false };
+
+  var hoverTip = document.getElementById("hover-tip");
+  function bindTip(el, text) {
+    el.title = text;
+    el.addEventListener("mouseenter", function () {
+      hoverTip.textContent = text;
+      hoverTip.style.opacity = "1";
+    });
+    el.addEventListener("mousemove", function (e) {
+      hoverTip.style.left = Math.min(window.innerWidth - hoverTip.offsetWidth - 10, e.clientX + 12) + "px";
+      hoverTip.style.top = (e.clientY + 18) + "px";
+    });
+    el.addEventListener("mouseleave", function () {
+      hoverTip.style.opacity = "0";
+    });
+  }
+
+  function makeLabel(item) {
+    return item.key ? item.name + " (" + item.key + ")" : item.name;
+  }
+
+  function renderToolbars() {
+    var iconBar = document.getElementById("icon-toolbar");
+    var textBar = document.getElementById("text-toolbar");
+    iconBar.innerHTML = "";
+    textBar.innerHTML = "";
+
+    function populate(bar, asIcons) {
+      var toolTrack = document.createElement("div");
+      toolTrack.className = "track";
+      TOOLS.forEach(function (t) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = asIcons ? "seg icon-btn" : "seg";
+        b.setAttribute("aria-pressed", String(activeTool === t.id));
+        b.setAttribute("aria-label", t.tip);
+        if (asIcons) {
+          var img = document.createElement("img");
+          img.src = t.id + ".svg";
+          img.alt = t.name;
+          b.appendChild(img);
+        } else {
+          b.textContent = makeLabel(t);
+        }
+        bindTip(b, t.tip);
+        b.addEventListener("click", function () {
+          activeTool = t.id;
+          renderToolbars();
+        });
+        toolTrack.appendChild(b);
+      });
+      bar.appendChild(toolTrack);
+
+      ACTIONS.forEach(function (a) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = asIcons ? "push icon-btn" : "push";
+        b.setAttribute("aria-label", a.tip);
+        if (asIcons) {
+          var img = document.createElement("img");
+          img.src = a.id + ".svg";
+          img.alt = a.name;
+          b.appendChild(img);
+        } else {
+          b.textContent = makeLabel(a);
+        }
+        bindTip(b, a.tip);
+        bar.appendChild(b);
+      });
+
+      var spacer = document.createElement("div");
+      spacer.className = "spacer";
+      bar.appendChild(spacer);
+
+      var togTrack = document.createElement("div");
+      togTrack.className = "track";
+      TOGGLES.forEach(function (tg) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = asIcons ? "seg icon-btn" : "seg";
+        b.setAttribute("aria-pressed", String(Boolean(toggleState[tg.id])));
+        b.setAttribute("aria-label", tg.tip);
+        if (asIcons) {
+          var img = document.createElement("img");
+          img.src = tg.id + ".svg";
+          img.alt = tg.name;
+          b.appendChild(img);
+        } else {
+          b.textContent = makeLabel(tg);
+        }
+        bindTip(b, tg.tip);
+        b.addEventListener("click", function () {
+          toggleState[tg.id] = !toggleState[tg.id];
+          renderToolbars();
+        });
+        togTrack.appendChild(b);
+      });
+      bar.appendChild(togTrack);
+
+      PANELS.forEach(function (p) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = asIcons ? "push icon-btn" : "push";
+        b.setAttribute("aria-label", p.tip);
+        if (asIcons) {
+          var img = document.createElement("img");
+          img.src = p.id + ".svg";
+          img.alt = p.name;
+          b.appendChild(img);
+        } else {
+          b.textContent = p.name;
+        }
+        bindTip(b, p.tip);
+        bar.appendChild(b);
+      });
+    }
+
+    populate(iconBar, true);
+    populate(textBar, false);
+    measureWidths();
+  }
+
+  function contentWidth(bar) {
+    var children = bar.children;
+    var total = 20; // left+right padding
+    for (var i = 0; i < children.length; i++) {
+      if (children[i].classList.contains("spacer")) {
+        total += 16;
+      } else {
+        total += children[i].getBoundingClientRect().width;
+      }
+      if (i > 0) total += 8;
+    }
+    return Math.round(total);
+  }
+
+  function measureWidths() {
+    var iconW = contentWidth(document.getElementById("icon-toolbar"));
+    var textW = contentWidth(document.getElementById("text-toolbar"));
+    var pct = textW > 0 ? Math.round((1 - iconW / textW) * 100) : 0;
+    document.getElementById("icon-width").textContent = "min width ~" + iconW + " px";
+    document.getElementById("text-width").textContent = "min width ~" + textW + " px";
+    document.getElementById("density-summary").textContent =
+      "Icon toolbar is ~" + pct + "% narrower (" + iconW + " px vs " + textW + " px)";
+  }
+
+  function renderGrid() {
+    var grid = document.getElementById("icon-grid");
+    grid.innerHTML = "";
+    ALL.forEach(function (item) {
+      var card = document.createElement("div");
+      card.className = "card";
+
+      var head = document.createElement("div");
+      head.className = "card-head";
+      var left = document.createElement("div");
+      var title = document.createElement("div");
+      title.className = "card-title";
+      title.textContent = item.name;
+      var kind = document.createElement("div");
+      kind.className = "card-kind";
+      kind.textContent = item.kind + " \u00b7 " + item.id + ".svg";
+      left.appendChild(title);
+      left.appendChild(kind);
+      head.appendChild(left);
+
+      if (item.key) {
+        var kbd = document.createElement("kbd");
+        kbd.textContent = item.key;
+        head.appendChild(kbd);
+      }
+      card.appendChild(head);
+
+      var swatches = document.createElement("div");
+      swatches.className = "swatches";
+      ["light", "dark"].forEach(function (mode) {
+        var sw = document.createElement("div");
+        sw.className = "swatch " + mode;
+
+        var t1 = document.createElement("span");
+        t1.className = "tile sel";
+        t1.title = "1\u00d7 (20 px) selected";
+        var i1 = document.createElement("img");
+        i1.className = "img-1x";
+        i1.src = item.id + ".svg";
+        i1.alt = item.name + " 1x";
+        t1.appendChild(i1);
+
+        var t2 = document.createElement("span");
+        t2.className = "tile";
+        t2.title = "2\u00d7 (40 px)";
+        var i2 = document.createElement("img");
+        i2.className = "img-2x";
+        i2.src = item.id + ".svg";
+        i2.alt = item.name + " 2x";
+        t2.appendChild(i2);
+
+        sw.appendChild(t1);
+        sw.appendChild(t2);
+        swatches.appendChild(sw);
+      });
+      card.appendChild(swatches);
+
+      var tip = document.createElement("div");
+      tip.className = "card-tip";
+      tip.textContent = "Tooltip: " + item.tip;
+      card.appendChild(tip);
+
+      grid.appendChild(card);
+    });
+  }
+
+  var btnLight = document.getElementById("btn-light");
+  var btnDark = document.getElementById("btn-dark");
+  function setMode(dark) {
+    btnLight.classList.toggle("active", !dark);
+    btnDark.classList.toggle("active", dark);
+    ["icon-toolbar", "text-toolbar"].forEach(function (id) {
+      var el = document.getElementById(id);
+      el.classList.toggle("theme-dark", dark);
+      el.classList.toggle("theme-light", !dark);
+    });
+  }
+  btnLight.addEventListener("click", function () { setMode(false); });
+  btnDark.addEventListener("click", function () { setMode(true); });
+
+  renderToolbars();
+  renderGrid();
+  window.addEventListener("resize", measureWidths);
+})();
+</script>
+</body>
+</html>
