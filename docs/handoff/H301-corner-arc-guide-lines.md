@@ -1,6 +1,6 @@
 ### H301 — Corner-arc guide lines: dotted lines across the face from a corner arc's tangent points
 
-Author: Claude (integrator) | Date: 2026-12-05 | Status: queued (after H300) | For: medium
+Author: Claude (integrator) | Date: 2026-12-05 | Status: open | For: medium
 
 Item: T244 | Builds on: H300
 
