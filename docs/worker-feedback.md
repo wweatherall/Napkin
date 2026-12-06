@@ -439,3 +439,7 @@
 ### 2026-12-06 16:25 — H324 (gemini, 97660490-af9a-4840-b909-5428fd0e5358, first submit)
 - **How was working on this job in our code base?** Clean digest brief; merging local main into the h324 worktree restored H324-feedback-digest.md after GET_A_JOB branched from origin/main.
 - **Any improvements you can think of?** Same as H322/H313: have GET_A_JOB.py fall back to or flag local main when main has a newly generated or amended brief.
+
+### 2026-12-06 17:37 — H326 (gemini, d4d951a2-4e52-4773-87ea-237bc6e8c598, first submit)
+- **How was working on this job in our code base?** No surprises; H322's recommendations and reading path matched main cleanly, and H324 had already landed item 2.
+- **Any improvements you can think of?** Running RUN_THE_NIGHT_TESTS.sh with NIGHT_FORCE_LOCKED=1 still runs NAPKIN_SCENARIO_DEEP=1 across all 33 feature suites (~11m25s), which exceeds job.py run's 10m default unless --limit 1200 is passed; a --fast-dry-run or --limit note in RUN_THE_NIGHT_TESTS.sh would help.
