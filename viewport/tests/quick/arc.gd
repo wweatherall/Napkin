@@ -131,11 +131,22 @@ func _rounded_corner() -> void:
 	await harness._drag_to(Vector3(50, 50, 20), 4)
 	harness._ok("leaving the tangent bulge restores the free arc",
 		m.ui_tip.text == "2-Point Arc" and not m.tools.arc.state.get("tangent", true), m.tools.arc.state)
-	await harness._click_at(tangent_mid)
+	await harness._key(KEY_ESCAPE)
+	await harness._click_at(Vector3(50, 0.25, 20))
+	await _move_by(Vector3(0, 50, 20), Vector2(20, 0))
+	await harness._press()
+	harness._ok("second point 20 px from tangent end lands on it",
+		m.tools.arc.state.get("second", Vector3.ZERO).distance_to(Vector3(0, 50, 20)) < 0.001, m.tools.arc.state)
+	await _move_by(tangent_mid, Vector2(20, 0))
+	harness._ok("bulge 20 px from tangent midpoint is tangent",
+		m.tools.arc.state.get("tangent", false) and m.ui_tip.text == "Tangent at corner", m.tools.arc.state)
+	await harness._press()
 	var arc: Dictionary = m.ops.back()
 	harness._ok("clicking the tangent arc saves both edge snaps and the tangent midpoint", arc.type == "arc"
 		and arc.snap_start and arc.snap_end and _xyz(arc.mid).distance_to(tangent_mid) < 0.001, arc)
 	await harness._wait_confirm()
+	await _same_as_last_corner()
+	await harness._view(Vector3(55, 55, 20), -30, -50, 0.65)
 	await harness._key(KEY_P)
 	var corner_hit := Vector3(5, 5, 20)
 	await harness._drag_to(corner_hit, 4)
@@ -202,6 +213,7 @@ func _angled_corner() -> void:
 		arc.type == "arc" and _xyz(arc.plane.origin).distance_to(Vector3(180, 0, 0)) < 0.001
 		and _xyz(arc.end).distance_to(Vector3(108, 144, 0)) < 0.001, [arc, m.ui_sync.text])
 	await harness._wait_confirm()
+	await _typed_radius_same_as_last()
 
 
 func _ground_mixed_loop() -> void:
@@ -237,6 +249,66 @@ func _ground_mixed_loop() -> void:
 		m.ops.back().target.has("region") and not body.is_empty()
 		and absf(float(bbox[5]) - float(bbox[2]) - 25.0) < 0.05
 		and absf(float(body.get("volume_mm3", 0.0)) - expected_area * 25.0) < 0.5, body)
+
+
+func _same_as_last_corner() -> void:
+	await harness._view(Vector3(550, 50, 20), -30, -50, 0.65)
+	var s_start := m.cam.unproject_position(Main.m2g(Vector3(550, 0, 20)))
+	var s_along := m.cam.unproject_position(Main.m2g(Vector3(500, 0, 20)))
+	var edge_dir := (s_along - s_start).normalized()
+	await _move_screen(s_start + edge_dir * 20.0)
+	harness._ok("hovering opposite corner edge 20 px from same-as-last point shows Same as last arc (50 mm)",
+		m.ui_tip.text == "Same as last arc (50 mm)" and m.marker.visible, [m.ui_tip.text, m.marker.visible])
+	await harness._press()
+	await _move_by(Vector3(600, 50, 20), Vector2(-20, 0))
+	await harness._press()
+	var middle := 50.0 * (1.0 - sqrt(0.5))
+	var opp_mid := Vector3(600.0 - middle, middle, 20)
+	await _move_by(opp_mid, Vector2(-20, 0))
+	await harness._press()
+	var opp: Dictionary = m.ops.back()
+	var origin := _xyz(opp.plane.on.point if opp.plane.has("on") else opp.plane.origin)
+	var chord := _xyz(opp.end) - origin
+	var h := (_xyz(opp.mid) - (origin + chord * 0.5)).length()
+	var half := chord.length() * 0.5
+	var radius := (half * half + h * h) / (2.0 * h) if h > 0.0 else 0.0
+	harness._ok("three clicks near marked points match the first corner radius within 0.001 mm",
+		opp.type == "arc" and absf(radius - 50.0) < 0.001, [radius, opp])
+	await harness._wait_confirm()
+
+
+func _typed_radius_same_as_last() -> void:
+	await harness._fresh("arc_typed_same_as_last", harness._plank(1, Vector3.ZERO, Vector3(600, 400, 20)))
+	await harness._view(Vector3(55, 55, 20), -30, -50, 0.65)
+	await harness._key(KEY_A)
+	await harness._click_at(Vector3(50, 0.25, 20))
+	await harness._click_at(Vector3(0, 60, 20))
+	await harness._type("30r\n")
+	await harness._wait_confirm()
+	await harness._view(Vector3(570, 50, 20), -30, -50, 0.65)
+	var s_start := m.cam.unproject_position(Main.m2g(Vector3(570, 0, 20)))
+	var s_along := m.cam.unproject_position(Main.m2g(Vector3(520, 0, 20)))
+	await _move_screen(s_start + (s_along - s_start).normalized() * 20.0)
+	harness._ok("typed 30r fillet sets next same-as-last radius to 30 mm",
+		m.ui_tip.text == "Same as last arc (30 mm)", m.ui_tip.text)
+	await harness._fresh("arc_switch_clears_last", harness._plank(1, Vector3.ZERO, Vector3(200, 200, 20)), true)
+	await harness._view(Vector3(170, 30, 20), -30, -50, 0.65)
+	await harness._key(KEY_A)
+	await harness._drag_to(Vector3(170, 0.25, 20), 4)
+	harness._ok("model switch clears remembered corner arc radius",
+		m.ui_tip.text == "2-Point Arc", m.ui_tip.text)
+
+
+func _move_by(p_model: Vector3, px_offset: Vector2) -> void:
+	await _move_screen(m.cam.unproject_position(Main.m2g(p_model)) + px_offset)
+
+
+func _move_screen(s: Vector2) -> void:
+	var ev := InputEventMouseMotion.new(); ev.position = s; ev.global_position = s
+	m.cursor2d.position = s
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+	await harness._frames(1)
 
 
 func _check_mode(kind: String) -> void:

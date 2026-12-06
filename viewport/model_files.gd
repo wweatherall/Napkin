@@ -79,5 +79,6 @@ func _reset_model_state() -> void:
 	m.pres.reset()
 	m.reject_note = ""
 	m.tools["move"].last_oid = ""; m.tools["move"].memo.clear()
+	m.tools["arc"].last_corner_radius = 0.0
 	m.set_tool(m.tool)
 	m.marker.visible = false

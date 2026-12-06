@@ -42,6 +42,7 @@ func run() -> void:
 		and is_equal_approx(Inference.release_deg, Inference.RELEASE_DEG)
 		and is_equal_approx(Tool.drag_px, Tool.DRAG_PX)
 		and Tool.hold_ms == Tool.HOLD_MS
+		and is_equal_approx(Tool.arc_tangent_px, Tool.ARC_TANGENT_PX)
 		and is_equal_approx(m.camera_rig.trackpad_px, CameraRig.TRACKPAD_PX)
 		and is_equal_approx(m.camera_rig.zoom_step, CameraRig.ZOOM_STEP)
 		and is_equal_approx(m.tool_ctx.pick.grid_step(), Inference.GRID)
@@ -68,6 +69,7 @@ func run() -> void:
 			"RELEASE_DEG": 16.0,
 			"DRAG_PX": 9.0,
 			"HOLD_MS": 450,
+			"ARC_TANGENT_PX": 34.0,
 			"TRACKPAD_PX": 66.0,
 			"ZOOM_STEP": 0.90,
 			"GRID": 25.0,
@@ -80,6 +82,7 @@ func run() -> void:
 		and is_equal_approx(Inference.release_deg, 16.0)
 		and is_equal_approx(Tool.drag_px, 9.0)
 		and Tool.hold_ms == 450
+		and is_equal_approx(Tool.arc_tangent_px, 34.0)
 		and is_equal_approx(m.camera_rig.trackpad_px, 66.0)
 		and is_equal_approx(m.camera_rig.zoom_step, 0.90)
 		and is_equal_approx(Inference.grid, 25.0)
