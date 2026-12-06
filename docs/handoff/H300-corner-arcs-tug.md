@@ -1,6 +1,6 @@
 ### H300 — Corner arcs tug harder, and the next corner offers the same size
 
-Author: Claude (integrator) | Date: 2026-12-05 | Status: open | For: medium
+Author: Claude (integrator) | Date: 2026-12-05 | Status: answered | For: medium
 
 Completes: T242
 
@@ -60,3 +60,11 @@ Result line: the reach that felt right if you tried others; anything that compet
 
 Brief effort: files_read=5 questions=1 revisions=0 full=false
 Kind: feature
+
+Response (Gemini, 2026-12-06, branch `gemini/h300-corner-arcs-tug`, commit `793899f6`):
+- Added `ARC_TANGENT_PX = 28.0` (range 2–80) and `arc_tangent_px` in `viewport/tools/tool.gd`, `viewport/preferences.gd` (`DEFAULTS` after `HOLD_MS`, `RANGES`), and `viewport/live_preferences.gd` (`_apply_preferences`, `_live_tuning`).
+- Updated `viewport/tools/arc_tool.gd`: `_snap_corner` drops `_point_snapped(p)` and uses `arc_tangent_px` (with endpoint snaps nearer the cursor still winning, and fallback `state.corner` preserved for `<n>r`); `_follow` uses `arc_tangent_px` for `state.tangent`; `_commit_fillet` records `last_corner_radius` from both clicked and typed `r` fillets; `_idle_snap` offers `Same as last arc (<radius>)` within `arc_tangent_px` on outline edges with fitting corners (endpoint snaps nearer the cursor still win).
+- Updated `viewport/tools/CLAUDE.md`, `viewport/test_preferences.gd`, `viewport/tests/quick/preferences.gd`, and `viewport/tests/quick/arc.gd` (with `(50, 50, 20)` confirmed outside 28 px, plus 20 px tangent end/bulge, `Same as last arc (50 mm)` opposite-corner match within 0.001 mm, typed `30r` update, and model-switch reset checks).
+- Changed from the brief: `viewport/model_files.gd` (`_reset_model_state` clears `m.tools["arc"].last_corner_radius = 0.0` on model switch, matching `m.tools["move"]` there; P73).
+- Tests: `TEST_YOUR_CODE_FAST.sh` passed on `793899f6` (parse 10 s, QUICK 589/589 in 185.1 s, all 33 feature suites including `test_preferences.gd` 201/201 and `test_tools.gd` 15/15); `TEST_BEFORE_MERGING.sh` passed (`GATE PASS`, 473 s; 1 load-spike flake in `[push] the save indicator says Saving..., then Saved` passed on rerun).
+- Result: 28 px worked cleanly with no competing targets; endpoint snaps nearer the cursor still win at real vertices.
