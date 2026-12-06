@@ -1,4 +1,4 @@
-### H-new-1 — Corner-arc guide lines: dotted lines across the face from a corner arc's tangent points
+### H301 — Corner-arc guide lines: dotted lines across the face from a corner arc's tangent points
 
 Author: Claude (integrator) | Date: 2026-12-05 | Status: queued (after H300) | For: medium
 

@@ -73,9 +73,9 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H300 | medium | In progress (gemini since 23:39) | Corner arcs tug harder, and the next corner offers the same size | [H300](docs/handoff/H300-corner-arcs-tug.md) |  |
-| H-new-1 | medium | Queued | Corner-arc guide lines: dotted lines across the face from a corner arc's tangent points | [H-new-1](docs/handoff/H-new-1-corner-arc-guide-lines.md) | H300 |
-| H-new-2 | large | Queued | The Guide tool (T): grey dashed guides you snap to, saved with the model | [H-new-2](docs/handoff/H-new-2-guide-tool.md) | H-new-1 |
-| H-new-3 | medium | **Ready** | Research: how FreeCAD could hold Napkin's guide lines | [H-new-3](docs/handoff/H-new-3-guides-in-freecad.md) |  |
+| H301 | medium | Queued | Corner-arc guide lines: dotted lines across the face from a corner arc's tangent points | [H301](docs/handoff/H301-corner-arc-guide-lines.md) | H300 |
+| H302 | large | Queued | The Guide tool (T): grey dashed guides you snap to, saved with the model | [H302](docs/handoff/H302-guide-tool.md) | H301 |
+| H303 | medium | **Ready** | Research: how FreeCAD could hold Napkin's guide lines | [H303](docs/handoff/H303-guides-in-freecad.md) |  |
 
 <!-- end of job table -->
 

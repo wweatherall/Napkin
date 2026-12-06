@@ -1,4 +1,4 @@
-### H-new-3 — Research: how FreeCAD could hold Napkin's guide lines
+### H303 — Research: how FreeCAD could hold Napkin's guide lines
 
 Author: Claude (integrator) | Date: 2026-12-05 | Status: open | For: medium
 
@@ -6,10 +6,10 @@ Completes: T243
 
 References: T243 and I90 (William, 2026-12-05: guides are Napkin's own for now; research how they could live in
 FreeCAD as a few sketches, maybe one per plane guides are drawn on, about six, each with dozens of construction
-lines, so they work like external geometry for FreeCAD's own sketches); H-new-2 (the `guide` op: a point and an
+lines, so they work like external geometry for FreeCAD's own sketches); H302 (the `guide` op: a point and an
 optional direction); A21 (the .FCStd file is the model); Q18 (booleans and recompute cost).
 
-Today: guides will exist only as Napkin ops in the journal (H-new-2); FreeCAD sees nothing. Boards are PartDesign
+Today: guides will exist only as Napkin ops in the journal (H302); FreeCAD sees nothing. Boards are PartDesign
 Bodies built from sketches (worker/push.py, worker/line.py, worker/arc.py for how Napkin makes sketches today).
 
 Reading path: worker/line.py and worker/arc.py (how a sketch is placed and constrained); worker/session.py `_apply`
