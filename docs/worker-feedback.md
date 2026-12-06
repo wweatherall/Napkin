@@ -445,3 +445,7 @@
 ### 2026-12-06 16:58 — H325 (gemini, 0764af92-e2e4-4db6-8a23-36ac17fa8157, first submit)
 - **How was working on this job in our code base?** None: repro and fix were straightforward once export() was included in the replay.
 - **Any improvements you can think of?** worker/save_check.py and worker/test_save_check.py were unmapped in tests/test_coverage.json, so quicktest/gate fell back to scope full (12 min under load); running test_inventory.py --coverage would map them to save_check only.
+
+### 2026-12-06 17:37 — H326 (gemini, d4d951a2-4e52-4773-87ea-237bc6e8c598, first submit)
+- **How was working on this job in our code base?** No surprises; H322's recommendations and reading path matched main cleanly, and H324 had already landed item 2.
+- **Any improvements you can think of?** Running RUN_THE_NIGHT_TESTS.sh with NIGHT_FORCE_LOCKED=1 still runs NAPKIN_SCENARIO_DEEP=1 across all 33 feature suites (~11m25s), which exceeds job.py run's 10m default unless --limit 1200 is passed; a --fast-dry-run or --limit note in RUN_THE_NIGHT_TESTS.sh would help.

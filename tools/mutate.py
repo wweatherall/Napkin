@@ -1034,23 +1034,30 @@ def run_score_mutant(tree, mutant, module, candidates, inventory, budget):
 
 def print_score_report(targets_by_id, scored_rows, stale):
     total_targets = len(targets_by_id)
-    kept_rows = [row for row in scored_rows if row["status"] != "survived"]
+    killed_rows = [row for row in scored_rows if any(t["outcome"] == "killed" for t in row["tests"])]
+    timeout_rows = [row for row in scored_rows
+                    if not any(t["outcome"] == "killed" for t in row["tests"])
+                    and any(t["outcome"] == "timeout" for t in row["tests"])]
     lost_rows = [row for row in scored_rows if row["status"] == "survived"]
     times = [row["seconds"] for row in scored_rows]
     median_s = statistics.median(times) if times else 0.0
     total_s = sum(times)
+    timeout_note = f", {len(timeout_rows)} timed out" if timeout_rows else ""
     stale_note = f" ({len(stale)} stale skipped)" if stale else ""
-    print(f"kept {len(kept_rows)} of {total_targets}{stale_note}; "
+    print(f"kept {len(killed_rows)} of {total_targets}{timeout_note}{stale_note}; "
           f"median {median_s:.3f} s, total {total_s:.2f} s", flush=True)
-    by_module = defaultdict(lambda: [0, 0])
+    by_module = defaultdict(lambda: [0, 0, 0])
     for row in scored_rows:
         file = row["id"].split(":", 1)[0]
-        by_module[file][1] += 1
-        if row["status"] != "survived":
+        by_module[file][2] += 1
+        if any(t["outcome"] == "killed" for t in row["tests"]):
             by_module[file][0] += 1
+        elif any(t["outcome"] == "timeout" for t in row["tests"]):
+            by_module[file][1] += 1
     for file in sorted(by_module):
-        kept, count = by_module[file]
-        print(f"  {file}: kept {kept} of {count}", flush=True)
+        kept, timeouts, count = by_module[file]
+        t_note = f" ({timeouts} timed out)" if timeouts else ""
+        print(f"  {file}: kept {kept} of {count}{t_note}", flush=True)
     if stale:
         stale_by_file = Counter_map = defaultdict(int)
         for target in stale:
@@ -1092,8 +1099,16 @@ def run_score(root, directory, modules, targets_path, candidates, inventory, lan
     targets_by_id = {target["id"]: target for target in active}
     score_path = directory / f"score-{score_name}.jsonl"
     if not active:
-        score_path.write_text("")
+        if not score_path.exists():
+            score_path.write_text("")
         print_score_report(targets_by_id, [], stale)
+        return 0
+    saved = saved_results(score_path, modules)
+    scored = [saved[target["id"]] for target in active if target["id"] in saved]
+    pending = [target for target in active if target["id"] not in saved]
+    print(f"{len(active)} active targets, {len(scored)} already scored, {len(pending)} pending", flush=True)
+    if not pending:
+        print_score_report(targets_by_id, scored, stale)
         return 0
     revision = git(root, "rev-parse", "HEAD").strip()
     inputs = ("worker", "tools/featuretest.sh", "tools/test_*.py", "tests", ":(exclude)tests/kill_matrix.json",
@@ -1102,8 +1117,7 @@ def run_score(root, directory, modules, targets_path, candidates, inventory, lan
     if required:
         raise RuntimeError(f"commit the mutation inputs before running:\n{required}")
     lock = threading.Lock()
-    jobs = iter(active)
-    scored = []
+    jobs = iter(pending)
     completed = 0
 
     def run_lane(tree):
@@ -1122,15 +1136,15 @@ def run_score(root, directory, modules, targets_path, candidates, inventory, lan
                     scored.append(result)
                     completed += 1
                     if completed % 20 == 0:
-                        print(f"Scored {completed}/{len(active)} targets", flush=True)
+                        print(f"Scored {completed}/{len(pending)} targets", flush=True)
         except StopRun:
             return
         except BaseException:
             budget.stopped.set()
             raise
 
-    lane_count = min(lanes, len(active))
-    with score_path.open("w") as journal_stream:
+    lane_count = min(lanes, len(pending))
+    with score_path.open("a") as journal_stream:
         with ExitStack() as stack:
             trees = []
             for i in range(lane_count):
@@ -1170,7 +1184,7 @@ def main(argv=None):
                        help="score candidate test file(s) or command(s) against --targets")
     parser.add_argument("--targets", metavar="FILE", help="target set JSON file for --score")
     parser.add_argument("--modules", metavar="FILES",
-                        help="comma-separated module files to include in --targets-from or --score")
+                        help="comma-separated module files to include")
     parser.add_argument("--name", metavar="NAME",
                         help="name suffix for targets-<name>.json or score-<name>.jsonl")
     parser.add_argument("--gd", nargs="?", const="", metavar="viewport/file.gd",
@@ -1186,8 +1200,6 @@ def main(argv=None):
         parser.error("--score requires --targets")
     if args.targets and not args.score:
         parser.error("--targets requires --score")
-    if args.modules and not (args.targets_from or args.score):
-        parser.error("--modules requires --targets-from or --score")
     if args.gd is not None and (args.targets_from or args.score):
         parser.error("--gd cannot be used with --targets-from or --score")
     args.gd_paths = None
@@ -1290,7 +1302,9 @@ def run_or_export(args, directory, budget):
             for sig, handler in previous_handlers.items():
                 signal.signal(sig, handler)
 
-    selected = [mutant for module in modules.values()
+    selected_modules = [module for name, module in modules.items()
+                        if modules_filter is None or name in modules_filter]
+    selected = [mutant for module in selected_modules
                 for mutant in sample_mutants(module.mutants, args.sample)]
     saved = saved_results(journal, modules)
     gd_tests = None

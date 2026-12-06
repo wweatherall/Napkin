@@ -1524,13 +1524,20 @@ def queue_feedback_digest(root, now=None, out=print):
     with state_read(state_path(root), readonly=True) as st:
         read_keys = list(st.get("feedback_read", []))
         merged_ids = {jid for jid, j in st["jobs"].items() if j.get("state") == "merged"}
+        unmerged_digest = any(
+            j.get("state") != "merged" and _is_digest(j.get("handoff"))
+            for j in st["jobs"].values()
+        )
+    if unmerged_digest:
+        return None
     keys = [k for k, _ in unread_feedback(root, read_keys)]
     seen = set(read_keys)
     groups = group_mismatches(entry for entry in read_mismatches() if entry[0] not in seen)
     count = len(keys) + sum(len(rows) for _, rows in groups)
     if count < FEEDBACK_DIGEST_AT:
         return None
-    if any(_is_digest(n) and n.split("-")[0] not in merged_ids for n in handoff_texts(root, "main")):
+    if any(_is_digest(n) and n.split("-")[0] not in merged_ids
+           for texts in (handoff_texts(root, "main"), handoff_texts(root)) for n in texts):
         return None
     shared = (handoff.HANDOFF, BOARD, "03_Past_Decisions")     # what numbering and the commit hook rewrite
     if (git(root, "branch", "--show-current").stdout.strip() != "main"
