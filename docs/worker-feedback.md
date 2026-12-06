@@ -373,3 +373,7 @@
 ### 2026-12-06 00:24 — H301 (gemini, 181a19b8-e1a6-4e5b-b8b5-981084d28de5, first submit)
 - **How was working on this job in our code base?** Brief was accurate and complete; H300 was already merged on main, and the reading path and checks in quick/arc.gd lined up cleanly.
 - **Any improvements you can think of?** Nothing blocked; note that test_tool_context.gd checks pres.get_children().filter(MeshInstance3D).size() == 1 before guides, so lazy-initializing dashed_lines in presenter.gd keeps that check green.
+
+### 2026-12-06 01:33 — H302 (codex, codex-alder-1206-002906, first submit)
+- **How was working on this job in our code base?** The tool context made the new gesture straightforward. The focused viewport run caught the separate typed-length dispatcher and the existing 1280 px toolbar check. The deep FreeCAD test confirmed that journal-only undo preserves an earlier cut.
+- **Any improvements you can think of?** Include the typed-length dispatcher and toolbar fit in the reading path for a tool that takes typed dimensions. Give quicktest.sh a lane selector so workers can rerun one viewport lane through the standard runner under heavy load.
