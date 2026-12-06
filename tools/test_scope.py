@@ -39,6 +39,23 @@ TOOLS_DIRS = (
     "viewport/demos/",   # stand-alone scenes nothing in the app loads; the parse check still covers their scripts (H202)
 )
 
+DEEP_SCENARIO_FILES = frozenset({
+    "worker/session.py",
+    "worker/export.py",
+    "worker/journal_file.py",
+    "worker/save_check.py",
+    "worker/serve.py",
+})
+
+
+def needs_deep_scenario(files):
+    """Return True if any changed file is on the save/undo path and requires NAPKIN_SCENARIO_DEEP=1."""
+    for path in files or ():
+        p = path.replace("\\", "/").removeprefix("./")
+        if p in DEEP_SCENARIO_FILES:
+            return True
+    return False
+
 
 def is_tools_file(path):
     """Return True only if path is strictly in the tools/docs allowlist."""
