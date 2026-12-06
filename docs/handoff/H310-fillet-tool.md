@@ -27,7 +27,8 @@ Request:
 1. A `fillet` op: {targets: [edge refs], radius}, one Part::Fillet on the board (edges found from their geometric
    references at rebuild), one undo transaction. A face or a board in the targets expands to its edges when the op
    is built, so the op lists edges.
-2. The Fillet tool (key: say which you chose and why; the toolbar order next to Push/Pull): with a selection, it
+2. The Fillet tool (key F, free today; E if F is taken by then: William, 2026-12-06; the toolbar order next to
+   Push/Pull): with a selection, it
    takes it at once; without, clicks add edges, faces or boards to the list. Each row is labelled ("Edge of Board 3",
    "Top face of Board 3", "Board 3 (12 edges)"); hovering a row highlights its edges amber, drawn see-through so
    they show from the current view; each row has a remove button.

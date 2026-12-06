@@ -23,6 +23,23 @@ links), worker/session.py (save); both FCStd files above, read only (journals an
 
 Touches: docs/spikes/t254/README.md (new), docs/spikes/t254/build.py (new, the build scripts and fixtures beside it), docs/follow-ups.md.
 
+William's lean (2026-12-06): "I prefer part design on its surface. I think it is lower burden intellectually on
+the user (but let's try to think through some problems in advance)." So weigh B fully, and answer the problems below.
+Breaking changes are fine now: old files can be converted once by a Python script or rebuilt from their journals.
+
+Problems to answer for B (each with a fixture where it can be shown):
+- One solid per Body: a board with a piece glued on (A49, separate wood) stays two Bodies; a ⌥ join is a Pad in the
+  same Body. How do a component of several Bodies and an array of that component look?
+- Cuts that cross boards: one Napkin push-cut through two boards becomes a Pocket in each Body. Do they share one
+  sketch (a ShapeBinder or SubShapeBinder) or get a copy each, and what does FreeCAD show?
+- Sketch attachment: attach every sketch by placement (or to the Body's origin planes with an offset), never to a
+  generated face, so FreeCAD's topological naming can't break it (A03 keeps Napkin's own references geometric).
+- Mirrors of a whole board, plane fits (resize_stock, fit), cut depth tied to another board's face (to_face, T59):
+  what replaces each, natively.
+- Hole runs (A22b, Q18): one Pocket from a sketch of many circles: time it for 48 holes against today.
+- Solid tools (I95, H311): PartDesign::Boolean with other Bodies, or Part booleans of Bodies; which stays editable.
+- Recompute time for a long chain (20 features on one Body) against today's App::Part chain.
+
 Request:
 1. Change no product code. Build in docs/spikes/t254/ with FreeCAD 1.1.4 (freecadcmd, and the GUI once to look).
 2. Structure A, today's App::Part boards tidied: one Draft link array (Ortho; Point once a copy moves, per H229) for

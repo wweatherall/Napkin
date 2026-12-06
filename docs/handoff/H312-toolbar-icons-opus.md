@@ -1,6 +1,6 @@
 ### H312 — Toolbar icons: an original icon set by Claude (Opus, medium), as a mock-up for William
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: medium, claude
+Author: Claude (integrator) | Date: 2026-12-06 | Status: queued (after H310, H311) | For: medium, claude
 
 Completes: T251
 

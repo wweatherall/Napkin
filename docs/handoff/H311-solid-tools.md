@@ -29,8 +29,8 @@ Request:
 2. Menu commands (a Solid Tools submenu); with fewer than two boards selected they're greyed out. Keys only if you
    find free, sensible ones; say which.
 3. On a linked board or array copy, from outside: it stacks on the array (A52); from inside: on the component.
-4. A result that isn't a single valid solid (Union of boards that don't touch is fine: say whether it stays one
-   board), or an empty Intersect, is refused, saying why, and nothing changes.
+4. A Union of boards that don't touch makes them a component instead (William, 2026-12-06). An empty Intersect,
+   or a result that isn't a valid solid, is refused, saying why, and nothing changes.
 5. The draft shows at once where it can (the union's outline, the carved board without the cutter's volume as a
    preview); FreeCAD's result replaces it.
 
