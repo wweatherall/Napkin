@@ -320,6 +320,8 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T243 | Research: how FreeCAD could hold Napkin's guide lines (I90): a few sketches, one per pl... | Done |
 | T244 | Guide tool (I90, I91): T makes grey dashed guides as SketchUp's Tape Measure does (drag... | Done |
 | T245 | Guides pulled off an axis or a drawn line make parallel guide lines (William's 'morror ... | Done |
+| T246 | Axis extension lines: the axes run on past the origin as dotted lines in their colours,... | Done |
+| T254 | Native structure trial: rebuild 'morror array holes' through Napkin's worker two ways (... | Done |
 
 ## Details
 
