@@ -314,6 +314,8 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T239 | Load-aware tests: every test wait scales with the machine's load, so a busy machine doe... | Done |
 | T240 | A51: mirror, flip and move of a board with a pulled piece take the piece too (mirrortes... | Done |
 | T241 | The window reads which ids an op makes and refers to from the worker's op contracts (se... | Done |
+| T242 | Corner arcs tug harder and repeat (I88): ARC_TANGENT_PX reach for the tangent end and b... | Done |
+| T243 | Research: how FreeCAD could hold Napkin's guide lines (I90): a few sketches, one per pl... | Done |
 
 ## Details
 
