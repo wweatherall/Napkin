@@ -377,3 +377,7 @@
 ### 2026-12-06 01:33 — H302 (codex, codex-alder-1206-002906, first submit)
 - **How was working on this job in our code base?** The tool context made the new gesture straightforward. The focused viewport run caught the separate typed-length dispatcher and the existing 1280 px toolbar check. The deep FreeCAD test confirmed that journal-only undo preserves an earlier cut.
 - **Any improvements you can think of?** Include the typed-length dispatcher and toolbar fit in the reading path for a tool that takes typed dimensions. Give quicktest.sh a lane selector so workers can rerun one viewport lane through the standard runner under heavy load.
+
+### 2026-12-06 12:55 — H306 (claude, cc5a7597-519d-460d-8687-bfc2f03e0a4c, first submit)
+- **How was working on this job in our code base?** H306 done; see handoff Result. Visual check in FreeCAD window not possible from this session (blank screenshots).
+- **Any improvements you can think of?** Screenshots of app windows come back blank from a worker session; a way to see FreeCAD's window would let jobs like this verify themselves.
