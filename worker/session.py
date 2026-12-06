@@ -125,26 +125,32 @@ def fit_all_camera(box):
         *pos, *_ISO_AXIS, _ISO_ANGLE, dist - radius * 1.1, dist + radius * 1.1, dist, radius * 2.2)
 
 
-def visible_box(doc, names):
-    """Joint bounding box of the named objects' shapes, already computed (None if none)."""
-    lo, hi = None, None
-    for name in names:
-        obj = doc.getObject(name)
-        if obj is None or (obj.getParentGeoFeatureGroup() is not None and obj.getParentGeoFeatureGroup().Name in names):
-            continue                                                # its board's container already counts it, placed
-        shape = Part.getShape(obj)
+def visible_box(model):
+    """World bounds of shown boards, using their already evaluated native features."""
+    box = App.BoundBox()
+    for obj in model.bodies().values():
+        if not obj.Visibility:
+            continue
+        source = obj.LinkedObject if model.is_instance(obj) else obj
+        if source is None:
+            continue
+        is_container = source.TypeId == "App::Part"
+        feature = source.Tip if is_container else source
+        shape = getattr(feature, "Shape", None)
         if shape is None or shape.isNull():
             continue
-        bb = shape.BoundBox
-        if not bb.isValid():
-            continue
-        a, b = (bb.XMin, bb.YMin, bb.ZMin), (bb.XMax, bb.YMax, bb.ZMax)
-        lo = a if lo is None else tuple(map(min, lo, a))
-        hi = b if hi is None else tuple(map(max, hi, b))
-    return None if lo is None else lo + hi
+        if is_container:
+            # The tip's immutable Shape is local to the part. Place a detached wrapper around it.
+            shape = Part.Shape(shape)
+            shape.Placement = obj.Placement.multiply(shape.Placement)
+        bounds = shape.BoundBox
+        if bounds.isValid():
+            box.add(bounds)
+    if box.isValid():
+        return (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)
 
 
-def _build_gui_document(doc_xml_bytes, previous=None, live_doc=None):
+def _build_gui_document(doc_xml_bytes, previous=None, box=None):
     """Build GuiDocument.xml bytes so FreeCAD's window shows each object as the model says (T29)."""
     doc = ET.fromstring(doc_xml_bytes)
     kinds = {o.get("name"): o.get("type") for o in doc.find("Objects").findall("Object")}
@@ -164,7 +170,6 @@ def _build_gui_document(doc_xml_bytes, previous=None, live_doc=None):
                         camera = None       # our own fitted camera goes stale when the model moves; only FreeCAD's is kept
         except (zipfile.BadZipFile, ET.ParseError, OSError):
             pass
-    shown_names = []
     out = ET.Element("Document", SchemaVersion="1", HasExpansion="1")
     ET.SubElement(out, "Expand")
     data = ET.SubElement(out, "ViewProviderData", Count=str(len(kinds)))
@@ -183,15 +188,11 @@ def _build_gui_document(doc_xml_bytes, previous=None, live_doc=None):
             props.set("Count", str(len(props.findall("Property"))))
         on = shown.get(name, False) and kind not in _HIDDEN_IN_FREECAD
         prop.find("Bool").set("value", "true" if on else "false")
-        if on:
-            shown_names.append(name)
         data.append(vp)
     if camera is not None:
         out.append(camera)
-    elif live_doc is not None and shown_names:
-        box = visible_box(live_doc, shown_names)
-        if box is not None:
-            ET.SubElement(out, "Camera", settings=fit_all_camera(box), napkin="1")
+    elif box is not None:
+        ET.SubElement(out, "Camera", settings=fit_all_camera(box), napkin="1")
     return b"<?xml version='1.0' encoding='utf-8'?>\n" + ET.tostring(out)
 
 
@@ -236,7 +237,7 @@ def content_sha256(fcstd_path):
     return h.hexdigest()
 
 
-def finalize_fcstd(fcstd_path, previous=None, floor_bytes=None, doc=None):
+def finalize_fcstd(fcstd_path, previous=None, floor_bytes=None, box=None):
     """Inject NapkinContentSha256, GuiDocument.xml, and optional NapkinFloor.FCStd into a saved .FCStd."""
     csha = content_sha256(fcstd_path)
     tmp_zip = fcstd_path + ".zip"
@@ -259,7 +260,7 @@ def finalize_fcstd(fcstd_path, previous=None, floor_bytes=None, doc=None):
                     continue
                 zout.writestr(item, zin.read(item.filename))
             if "GuiDocument.xml" not in names:
-                zout.writestr("GuiDocument.xml", _build_gui_document(new_doc_bytes, previous, doc))
+                zout.writestr("GuiDocument.xml", _build_gui_document(new_doc_bytes, previous, box))
             if floor_bytes is not None:
                 zout.writestr("NapkinFloor.FCStd", floor_bytes)
         os.replace(tmp_zip, fcstd_path)
@@ -950,11 +951,12 @@ class Session:
         os.makedirs(folder, exist_ok=True)
         if not os.access(folder, os.W_OK):          # FreeCAD would only say "Failed to open file" (T79)
             raise PermissionError(f"the folder {os.path.basename(folder) or folder} is read-only")
+        box = visible_box(self.model)
         self.doc.Label = self._doc_label()
         with no_backups():
             self.doc.saveCopy(tmp)
         floor_bytes = self._floor_bytes if self.floor_copy is not None else None
-        finalize_fcstd(tmp, previous=self.path, floor_bytes=floor_bytes, doc=self.doc)
+        finalize_fcstd(tmp, previous=self.path, floor_bytes=floor_bytes, box=box)
         # Read after the rename, through the descriptor for the exact file we wrote. FreeCAD can also save here.
         with open(tmp, "rb") as saved:
             os.replace(tmp, self.path)
