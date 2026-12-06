@@ -720,7 +720,10 @@ def _take(cwd, agent, session, now=None, out=print):
                     base_ref = newest_s["branch"]
             branch, wt = f"{agent}/{job['id'].lower()}-{job['slug']}", worktree_for(root, job["id"])
             os.makedirs(os.path.dirname(wt), exist_ok=True)
-            r = git(root, "worktree", "add", wt, "-b", branch, base_ref)
+            start = base_ref
+            if base_ref == "main" and not git(root, "rev-parse", "--verify", "-q", "origin/main").returncode:
+                start = "origin/main"   # the last pushed (gated) main: a batch sitting on local main may still fail (H306, 2026-12-06)
+            r = git(root, "worktree", "add", "--no-track", wt, "-b", branch, start)
             if r.returncode:
                 out(f"refused: couldn't make the worktree: {r.stderr.strip()}")
                 return None, "refused"
