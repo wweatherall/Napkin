@@ -377,3 +377,7 @@
 ### 2026-12-06 01:33 — H302 (codex, codex-alder-1206-002906, first submit)
 - **How was working on this job in our code base?** The tool context made the new gesture straightforward. The focused viewport run caught the separate typed-length dispatcher and the existing 1280 px toolbar check. The deep FreeCAD test confirmed that journal-only undo preserves an earlier cut.
 - **Any improvements you can think of?** Include the typed-length dispatcher and toolbar fit in the reading path for a tool that takes typed dimensions. Give quicktest.sh a lane selector so workers can rerun one viewport lane through the standard runner under heavy load.
+
+### 2026-12-06 12:47 — H304 (gemini, fc64cb33-da82-431e-86ea-a527b3d671f8, first submit)
+- **How was working on this job in our code base?** Brief was clear and well-scoped; note that saved straight lines (pres.loose_lines) already populated edges and edge_direction in inference.gd:point() when on the picked plane, while the model axes and origin were missing.
+- **Any improvements you can think of?** None for this job; running quicktest and gate via job.py run worked smoothly.
