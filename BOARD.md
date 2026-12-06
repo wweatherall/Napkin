@@ -81,6 +81,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H313 | medium, Codex | **Ready** | Toolbar icons: an original icon set by Codex (Sol, medium), as a mock-up for William | [H313](docs/handoff/H313-toolbar-icons-sol.md) |  |
 | H317 | large | **Ready** | Native rows: Draft link arrays of Bodies and components (step 2) | [H317](docs/handoff/H317-pd-arrays.md) |  |
 | H318 | large | Queued | Native linked cuts, fits and mirrors on Bodies (step 4) | [H318](docs/handoff/H318-pd-cuts-fits-mirrors.md) | H308 |
+| H322 | small | **Ready** | Worker feedback digest: 21 entries | [H322](docs/handoff/H322-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
