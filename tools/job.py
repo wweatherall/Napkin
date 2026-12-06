@@ -862,8 +862,21 @@ def beat(cwd, jid=None, now=None, out=print):
     return with_job(cwd, jid, out, go)
 
 
+def absolute_log_file(cwd, cmd):
+    """Godot's --log-file made absolute: Godot segfaults at start on a relative one (RotatedFileLogger, after --path
+    changes its folder) and leaves a crash dialog open (H290, 2026-12-04)."""
+    cmd = list(cmd)
+    for i, a in enumerate(cmd):
+        if a == "--log-file" and i + 1 < len(cmd) and not os.path.isabs(cmd[i + 1]):
+            cmd[i + 1] = os.path.abspath(os.path.join(cwd, cmd[i + 1]))
+        elif a.startswith("--log-file=") and not os.path.isabs(a[11:]):
+            cmd[i] = "--log-file=" + os.path.abspath(os.path.join(cwd, a[11:]))
+    return cmd
+
+
 def run(cwd, cmd, limit=None, out=print):
     """Run cmd in its own process group; past limit (HUNG_AFTER) stop the group: the worker is woken either way."""
+    cmd = absolute_log_file(cwd, cmd)
     limit = limit or HUNG_AFTER
     quiet = lambda s: None
     beat(cwd, None, out=quiet)
