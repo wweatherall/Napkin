@@ -1,6 +1,6 @@
 ### H311 — Solid tools: Union, Subtract, Intersect, Trim
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: queued (after H308) | For: large
+Author: Claude (integrator) | Date: 2026-12-06 | Status: queued (after H318) | For: large
 
 Completes: T250 | Builds on: H308
 
@@ -24,8 +24,9 @@ viewport/CLAUDE.md, worker/CLAUDE.md, viewport/main.gd (PROTOCOL_VERSION), worke
 Request:
 1. One op per tool: `solid` with {kind: union|subtract|intersect|trim, targets: [board ids in pick order]}. Union
    and Intersect make one board from the targets (the first's id lives on, with its material and grain); Subtract
-   carves the others with the first and removes it; Trim carves and keeps it. Each is one native Part boolean
-   (MultiFuse, Cut, Common), editable in FreeCAD, one undo transaction.
+   carves the others with the first and removes it; Trim carves and keeps it. Each is one native boolean, editable in FreeCAD, one undo transaction: a PartDesign::Boolean when the result
+   is one Body and one solid, Part booleans (MultiFuse, Cut, Common) for rows, components and Trim's kept cutter
+   (A54; docs/spikes/t254/README.md "Solid tools").
 2. Menu commands (a Solid Tools submenu); with fewer than two boards selected they're greyed out. Keys only if you
    find free, sensible ones; say which.
 3. On a linked board or array copy, from outside: it stacks on the array (A52); from inside: on the component.

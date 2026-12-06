@@ -18,6 +18,7 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | A11 | Editing a mirrored copy edits its original (mirrored back), so both stay identical, lik... | Superseded |
 | A22 | A board is an App::Part container holding its feature chain: Part::Plane (the rectangle... | Superseded |
 | A22b | A board is an App::Part container: Part::Plane (the rectangle) → Part::Extrusion (the p... | Superseded |
+| A22c | As A22b, but copies of boards are linked: a Move-copy or array is a linked instance, so... | Superseded |
 | A24 | Autosave is atomic (write a copy, then swap it in) and waits for a ¼-second pause in yo... | Superseded |
 | A32 | Saving the model and its journal as one generation: the previous complete pair is kept ... | Superseded |
 | A33 | Split geometry presentation (drafts, confirmed boards, highlights, waves, caches) and s... | Superseded |
