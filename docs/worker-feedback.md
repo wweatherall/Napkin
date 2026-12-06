@@ -426,3 +426,6 @@
 ### 2026-12-06 15:55 — H307 (gemini, fe7a9e16-cab7-4666-bb6f-8a1d3fc98f8c, first submit)
 - **How was working on this job in our code base?** Very clear, enjoyable design brief with crisp constraints (U05, G20, 24x24 SVG under 4 KB, offline index.html).
 - **Any improvements you can think of?** Could note explicitly whether the 4 non-tool toolbar buttons (Undo, Redo, Drawing, Properties) should also get icons — I included them so the full toolbar strip can be compared cleanly.
+### 2026-12-06 15:59 — H312 (claude, f430dace-6cc9-4665-8c59-0c78be1ab109, first submit)
+- **How was working on this job in our code base?** Clear brief; the colour list from G20 made choosing the palette quick.
+- **Any improvements you can think of?** A design job could say up front that a builder script for index.html is welcome, since file:// pages can't load the SVGs and an <img> can't take the page's ink colour.

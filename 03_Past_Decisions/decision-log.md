@@ -428,7 +428,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
 | T248 | Operations stack on an array from outside and on its component from inside (A52) | On the board (H308) |
 | T250 | Solid tools: Union, Subtract, Intersect, Trim (I95) | On the board (H311) |
-| T251 | Toolbar icons: an original icon set as a mock-up for William, then in the app (U05) | On the board (H312, H313) |
+| T251 | Toolbar icons: an original icon set as a mock-up for William, then in the app (U05) | On the board (H313) |
 | T252 | Follow Me: sweep a profile along a path, a later option after Fillet (William, 2026-12-06) | Parked |
 | T253 | Shift-click selects everything between two picks (the shortest connected path of edges)... | Parked |
 | T255 | PartDesign structure (A54): boards as Bodies (step 1), native rows (step 2), then H308 ... | On the board (H317, H318) |
