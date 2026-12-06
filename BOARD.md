@@ -79,7 +79,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H311 | large | Queued | Solid tools: Union, Subtract, Intersect, Trim | [H311](docs/handoff/H311-solid-tools.md) | H318 |
 | H312 | medium, Claude | **Ready** | Toolbar icons: an original icon set by Claude (Opus, medium), as a mock-up for William | [H312](docs/handoff/H312-toolbar-icons-opus.md) |  |
 | H313 | medium, Codex | **Ready** | Toolbar icons: an original icon set by Codex (Sol, medium), as a mock-up for William | [H313](docs/handoff/H313-toolbar-icons-sol.md) |  |
-| H315 | small | **Done**: for review (gemini) | Worker feedback digest: 11 entries | [H315](docs/handoff/H315-feedback-digest.md) |  |
 | H316 | large | **Done**: for review (gemini) | PartDesign boards: each board a Body (step 1 of the native structure) | [H316](docs/handoff/H316-pd-bodies.md) |  |
 | H317 | large | Queued | Native rows: Draft link arrays of Bodies and components (step 2) | [H317](docs/handoff/H317-pd-arrays.md) | H316 |
 | H318 | large | Queued | Native linked cuts, fits and mirrors on Bodies (step 4) | [H318](docs/handoff/H318-pd-cuts-fits-mirrors.md) | H308 |

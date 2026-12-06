@@ -5,6 +5,7 @@
 # so it never touches a running Napkin. Each step checks its own answer.
 #   tools/quicktest.sh            the lanes side by side
 #   tools/quicktest.sh --one      every section in one window, one after another (as before T49)
+#   tools/quicktest.sh --lane N   run only viewport lane N (1..6)
 #   tools/quicktest.sh --full     all feature tests and the viewport lanes
 #   tools/quicktest.sh --viewport-only  run the viewport lanes after the caller has checked parsing
 # If anything fails, run tools/fulltest.sh. Exit status 0 = all passed.
@@ -17,15 +18,24 @@ START=$SECONDS
 set_test_tmpdir || exit 1
 GD=/Applications/Godot.app/Contents/MacOS/Godot
 LANES=6
+LANE=0
 VIEWPORT_ONLY=0
 FEATURE_ARGS=(--dense)
-for arg in "$@"; do
-  case "$arg" in
+while [ $# -gt 0 ]; do
+  case "$1" in
     --one) LANES=0 ;;
+    --lane=*) LANE="${1#--lane=}" ;;
+    --lane) shift; LANE="${1:-0}" ;;
     --viewport-only) VIEWPORT_ONLY=1 ;;
     --full|--full-features) FEATURE_ARGS=() ;;
   esac
+  shift
 done
+if [ "$LANE" -gt 0 ] 2>/dev/null; then
+  [ "$LANE" -le "$LANES" ] || { echo "quicktest: --lane must be 1..$LANES (got $LANE)"; exit 1; }
+elif [ "$LANE" != "0" ]; then
+  echo "quicktest: --lane must be 1..$LANES (got $LANE)"; exit 1
+fi
 [ "${GATE_FULL:-0}" = 1 ] && FEATURE_ARGS=()
 if [ "$VIEWPORT_ONLY" -eq 1 ]; then
   resolve_test_scope --full
@@ -57,7 +67,7 @@ if [ "$VIEWPORT_ONLY" -eq 0 ]; then
 fi
 viewport_tests() {
   PIDS=(); WATCHED=()
-  if [ $LANES -eq 0 ]; then RUNS=(""); else RUNS=(); for i in $(seq 1 $LANES); do RUNS+=("--quick-lane=$i"); done; fi
+  if [ "$LANE" -gt 0 ]; then RUNS=("--quick-lane=$LANE"); elif [ $LANES -eq 0 ]; then RUNS=(""); else RUNS=(); for i in $(seq 1 $LANES); do RUNS+=("--quick-lane=$i"); done; fi
   for i in "${!RUNS[@]}"; do
     D="$OUT/vp$((i + 1))"; mkdir -p "$D/out" "$D/shots"
     rm -f "$D/lane.started"
@@ -92,7 +102,7 @@ fi
 wait "$FEATURES"; FT=$?
 grep -vE "^features:" "$OUT/feature.log"
 echo "$(grep -E "^features:" "$OUT/feature.log" | sed 's/  (logs:.*//') | viewport: $Q  (logs: $OUT)"
-if [ $VP -eq 0 ] && [ $FT -eq 0 ] && [ -n "$QUICK_HEAD" ]; then
+if [ $VP -eq 0 ] && [ $FT -eq 0 ] && [ "$LANE" -eq 0 ] && [ -n "$QUICK_HEAD" ]; then
   python3 tools/job.py record-test --commit "$QUICK_HEAD" --clean "$QUICK_CLEAN" --scope "$TEST_SCOPE" >/dev/null 2>&1 || true
 fi
 [ $VP -eq 0 ] && [ $FT -eq 0 ]
