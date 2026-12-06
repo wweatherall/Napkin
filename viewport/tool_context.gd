@@ -55,10 +55,12 @@ class _Capability extends RefCounted:
 # ---------------------------------------------------------------- picking and snapping (inference.gd)
 class PickCapability extends _Capability:
 	var _infer
+	var _pres
 	var _cursor
 
 	func _init(parts: Dictionary) -> void:
 		_infer = parts.get("infer")
+		_pres = parts.get("pres")
 		_cursor = parts.get("cursor")
 
 	func hit(screen: Vector2) -> Dictionary:
@@ -67,6 +69,32 @@ class PickCapability extends _Capability:
 
 	func hit_board(screen: Vector2) -> Dictionary:
 		return _infer.pick_board(screen) if _infer.has_method("pick_board") else hit(screen)
+
+	func board_edge(screen: Vector2, body: String) -> Dictionary:
+		"""Closest visible feature segment of this board within the live on-edge snap radius."""
+		var segments: PackedVector3Array = _pres.body_edges.get(body, PackedVector3Array())
+		var distance := Inference.edge_px
+		var best := {}
+		for i in range(0, segments.size(), 2):
+			var a := segments[i]
+			var b := segments[i + 1]
+			var start := project(a)
+			var finish := project(b)
+			if start.behind or finish.behind: continue
+			var closest := Geometry2D.get_closest_point_to_segment(screen, start.screen, finish.screen)
+			var gap := screen.distance_to(closest)
+			if gap >= distance: continue
+			var pointer := ray(closest)
+			var near := Inference.closest_on_segment_to_ray(a, b, pointer.origin, pointer.direction)
+			if not _infer._visible(near): continue
+			distance = gap
+			# Order the endpoints consistently even if FreeCAD exports the segment reversed.
+			if b < a:
+				var swap := a
+				a = b
+				b = swap
+			best = {"body": body, "a": a, "b": b}
+		return best
 
 	func drawing_hit(screen: Vector2, hit: Dictionary) -> Dictionary:
 		return _infer.drawing_hit(screen, hit) if _infer.has_method("drawing_hit") else {}
@@ -131,6 +159,14 @@ class ModelCapability extends _Capability:
 	func triangles(id: String) -> PackedVector3Array:
 		return PackedVector3Array(_pres.body_tris.get(id, PackedVector3Array()))
 
+	func face_at(body: String, normal: Vector3, point: Vector3) -> Dictionary:
+		"""Resolve a surface hit to a geometric face reference with an interior anchor."""
+		return _pres.selection_view.face_at(body, normal, point)
+
+	func adjacent_faces(part: Dictionary) -> Array:
+		"""References to the faces touching an edge or sharing an edge with a face."""
+		return _pres.selection_view.adjacent_faces(part)
+
 	func profile(id: String) -> Dictionary:
 		"""A drawn rectangle, circle or polygon: {tris, n, on, pts, kind}; {} if there's none (a missing kind: a rectangle)."""
 		return _pres.rects.get(id, {}).duplicate(true)
@@ -177,6 +213,18 @@ class SelectionCapability extends _Capability:
 
 	func ids() -> Array:
 		return _sel.selection.duplicate()
+
+	func edges() -> Array:
+		return _sel.edges.duplicate(true)
+
+	func faces() -> Array:
+		return _sel.faces.duplicate(true)
+
+	func set_parts(edges: Array, faces: Array) -> void:
+		_sel.set_parts(edges.duplicate(true), faces.duplicate(true))
+
+	func entered_board() -> String:
+		return _sel.entered_board()
 
 	func context() -> String:
 		return _sel.context

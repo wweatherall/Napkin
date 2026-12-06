@@ -121,11 +121,11 @@ func check(label: String, condition: bool, detail = "") -> void:
 # The spec's surface (docs/specs/T88-tool-interface.md, "Proposed surface"). `selection.set` is `set_ids`
 # (Object.set can't be overridden).
 const ALLOW := {
-	"pick": ["hit", "hit_board", "drawing_hit", "snap", "on_grid", "point", "axis", "axis_dest", "plane_dest", "ray", "project", "cursor",
+	"pick": ["hit", "hit_board", "board_edge", "drawing_hit", "snap", "on_grid", "point", "axis", "axis_dest", "plane_dest", "ray", "project", "cursor",
 			 "grid_enabled", "grid_step", "snap_radius"],
-	"model": ["body_ids", "drawing_ids", "drawing", "has_body", "triangles", "profile", "stock_frame", "unit_triangles", "cut_at",
+	"model": ["body_ids", "drawing_ids", "drawing", "has_body", "triangles", "face_at", "adjacent_faces", "profile", "stock_frame", "unit_triangles", "cut_at",
 			  "cut_triangles", "circle_geometry", "polygon_geometry", "lines_on", "drawn_region"],
-	"selection": ["ids", "context", "assembly_of", "members_of", "unit_of", "in_context", "is_hidden",
+	"selection": ["ids", "edges", "faces", "set_parts", "entered_board", "context", "assembly_of", "members_of", "unit_of", "in_context", "is_hidden",
 				  "context_assembly", "edit_blocked", "set_ids", "enter"],
 	"document": ["next_id", "op", "is_last", "append", "remove", "sync"],
 	"view": ["preview", "mirror_preview", "clear_preview", "marker", "hide_marker", "guides", "clear_guides",
@@ -261,6 +261,35 @@ func _initialize() -> void:
 	ctx.selection.set_ids(chosen)
 	chosen.append("b3")
 	check("selection.set_ids sets the selection, from a copy", sel.selection == ["b2"], sel.selection)
+	var edges := [{"body": "b2", "a": Vector3.ZERO, "b": Vector3.RIGHT}]
+	var faces := [{"body": "b2", "normal": Vector3.BACK, "point": Vector3.ONE}]
+	ctx.selection.set_parts(edges, faces)
+	edges[0].body = "b1"
+	faces[0].point = Vector3.ZERO
+	ctx.selection.edges()[0].b = Vector3.ZERO
+	ctx.selection.faces()[0].normal = Vector3.ZERO
+	check("selection edges and faces are independent snapshots and replace whole-board IDs",
+		ctx.selection.ids().is_empty()
+		and ctx.selection.edges() == [{"body": "b2", "a": Vector3.ZERO, "b": Vector3.RIGHT}]
+		and ctx.selection.faces() == [{"body": "b2", "normal": Vector3.BACK, "point": Vector3.ONE}])
+	ctx.selection.set_ids(["b2"])
+	check("selection.set_ids replaces geometric parts", ctx.selection.edges().is_empty() and ctx.selection.faces().is_empty())
+
+	# The same face can be tessellated with the other diagonal after FreeCAD recomputes.
+	var a := Vector3(0, 0, 18)
+	var b := Vector3(0, 400, 18)
+	var c := Vector3(600, 400, 18)
+	var d := Vector3(600, 0, 18)
+	pres.body_tris["patch"] = PackedVector3Array([a, b, c, a, c, d])
+	var old_face: Dictionary = ctx.model.face_at("patch", Vector3.BACK, Vector3(480, 220, 18))
+	pres.body_tris["patch"] = PackedVector3Array([a, b, d, d, b, c])
+	var new_face: Dictionary = ctx.model.face_at("patch", Vector3.BACK, Vector3(480, 220, 18))
+	check("a face reference resolves after its triangulation changes",
+		not old_face.is_empty() and not new_face.is_empty() and old_face != new_face
+		and ctx.model.face_at("patch", old_face.normal, old_face.point) == new_face, [old_face, new_face])
+	pres.body_tris.erase("patch")
+
+
 
 	# --- the document: ids, append, snapshots, sync, remove ---
 	var client = t["client"]

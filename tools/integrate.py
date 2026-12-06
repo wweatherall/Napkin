@@ -46,8 +46,10 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1333,6 +1335,65 @@ def batch_plan(root, st, order):
     return planned, excluded
 
 
+def failing_test_files(root, output):
+    """{test file: [failing check names]} from the gate's "NEW FAILURE:" lines, found by matching each line against the
+    check names in tests/test_inventory.json (H321). Lines naming no known check come back under None."""
+    try:
+        with open(os.path.join(root, "tests", "test_inventory.json"), encoding="utf-8") as f:
+            checks = json.load(f)["checks"]
+    except (OSError, ValueError, KeyError):
+        checks = []
+    found = {}
+    for line in output.splitlines():
+        if not line.startswith("NEW FAILURE:"):
+            continue
+        hits = [c for c in checks if c.get("name") and len(c["name"]) > 8 and c["name"] in line]
+        for c in hits:
+            found.setdefault(c["file"], []).append(c["name"])
+        if not hits:
+            found.setdefault(None, []).append(line[len("NEW FAILURE:"):].strip()[:120])
+    return found
+
+
+def triage_gate_failure(root, pre_batch, jobs, output, say, runner=None, limit=6):
+    """H321: before main is reset, rerun each newly failing check's test file on main (the batch's start) and on each
+    job's own branch, and say which job brings it in. Returns {test file: [jobs that bring it in]}."""
+    files = failing_test_files(root, output)
+    unknown = files.pop(None, [])
+    for line in unknown:
+        say(f"triage: no known test for \"{line}\": run it by hand")
+    files = dict(list(files.items())[:limit])
+    runner = runner or _run_test_in_worktree
+    verdict = {}
+    for rel in files:
+        on_main = not runner(root, pre_batch, rel)
+        brought = [] if on_main else [item.get("jid") or item["branch"]
+                                      for item in jobs if not runner(root, item["branch"], rel)]
+        verdict[rel] = brought
+        if on_main:
+            say(f"triage: {rel} already fails on main before the batch: not the batch's doing")
+        elif brought:
+            say(f"triage: {rel} fails on {', '.join(brought)} by itself: that job brings it in")
+        else:
+            say(f"triage: {rel} passes on main and on every branch alone: the jobs break it only together")
+    return verdict
+
+
+def _run_test_in_worktree(root, ref, rel):
+    """True if test file `rel` passes with tools/RUN_ONE_TEST.sh in a throwaway worktree of `ref`."""
+    wt = tempfile.mkdtemp(prefix="napkin-triage-")
+    try:
+        if git("worktree", "add", "--detach", wt, ref, root=root).returncode != 0:
+            return True
+        script = os.path.join(wt, "tools", "RUN_ONE_TEST.sh")
+        if not os.path.isfile(script):
+            return True
+        return subprocess.run([script, rel], cwd=wt, capture_output=True, text=True).returncode == 0
+    finally:
+        git("worktree", "remove", "--force", wt, root=root)
+        shutil.rmtree(wt, ignore_errors=True)
+
+
 def _run_batch_gate(root, pre_batch, jobs, name, argv, say, skipped=()):
     if "--no-gate" in argv:
         return True
@@ -1345,6 +1406,7 @@ def _run_batch_gate(root, pre_batch, jobs, name, argv, say, skipped=()):
     verdict = (output.strip().split("\n") or [""])[-1]
     say(verdict)
     if rc != 0:
+        triage_gate_failure(root, pre_batch, jobs, output, say)
         git("reset", "--hard", pre_batch, root=root)
         if os.path.isfile(state_file(root)):
             os.remove(state_file(root))

@@ -142,6 +142,7 @@ func run() -> void:
 	m.sel.leave_context(); m.sel.set_selection([])
 
 	await _select_drawings()
+	await _select_board_geometry()
 
 
 func _select_drawings() -> void:
@@ -210,3 +211,72 @@ func _select_drawings() -> void:
 	m.undo()
 	await harness._wait_wave()
 	harness._ok("Undo restores the drawing placement", is_zero_approx(m.rects[rectangle].pts[0].x))
+
+
+func _select_board_geometry() -> void:
+	await harness._fresh("board_geometry_selection", harness._plank(1, Vector3.ZERO, Vector3(600, 400, 18)))
+	await harness._view(Vector3(300, 200, 0), -20, -45, 1.65)
+	m.set_tool("select")
+	var board := harness.id("b1")
+	var top := Vector3(300, 200, 18)
+	var front := Vector3(300, 0, 18)
+	var side := Vector3(0, 200, 18)
+	var select = m.tools["select"]
+	var selection = select.ctx.selection
+	await harness._click_at(top)
+	harness._ok("I93 outside a click still selects the whole board",
+		selection.ids() == [board] and selection.edges().is_empty())
+	await harness._double_click_at(top)
+	harness._ok("I93 double-click enters the plank and clears the whole-board hover",
+		selection.entered_board() == board and m.overlay.mesh == null, m.context)
+	await harness._click_at(front - Vector3(0, 5, 0))
+	var edges: Array = selection.edges()
+	harness._ok("I93 inside the plank, the top front edge has two geometric endpoints",
+		edges.size() == 1 and edges[0].body == board and edges[0].a.is_equal_approx(Vector3(0, 0, 18))
+		and edges[0].b.is_equal_approx(Vector3(600, 0, 18)) and selection.ids().is_empty(), edges)
+	var line: MeshInstance3D = m.pres.selection_view._sel_edges
+	harness._ok("I93 selected edge draws as a thick blue line", line.mesh != null
+		and line.mesh.surface_get_material(0).get_shader_parameter("width_px") == 3.0 * m.line_scale
+		and line.mesh.surface_get_material(0).get_shader_parameter("color").b == 1.0)
+	await harness._double_click_at(front)
+	var normals: Array = selection.faces().map(func(ref): return ref.normal)
+	harness._ok("I93 a second edge click grows to the two incident faces",
+		normals.size() == 2 and normals.has(Vector3.BACK) and normals.has(Vector3.DOWN)
+		and selection.edges().is_empty() and line.mesh == null and m.pres._sel_overlay.mesh != null, normals)
+	await harness._press()
+	harness._ok("I93 a third edge click grows to the whole board",
+		selection.ids() == [board] and selection.faces().is_empty(), selection.ids())
+	await harness._key(KEY_ESCAPE)
+	await harness._double_click_at(top)
+	await harness._click_at(front)
+	await harness._key_state(KEY_META, true)
+	await harness._click_at(side)
+	harness._ok("I93 Cmd-click adds a second edge", selection.edges().size() == 2, selection.edges())
+	await harness._click_at(side)
+	await harness._key_state(KEY_META, false)
+	harness._ok("I93 Cmd-click toggles that edge off", selection.edges() == edges, selection.edges())
+	var n_ops := m.ops.size()
+	await harness._key(KEY_DELETE)
+	harness._ok("I93 Delete leaves the edge and board alone", m.ops.size() == n_ops and selection.edges() == edges)
+	await harness._key(KEY_ESCAPE)
+	harness._ok("I93 Escape clears the edge and stays inside the board",
+		selection.edges().is_empty() and selection.entered_board() == board and line.mesh == null)
+
+	await harness._click_at(top)
+	var selected_face: Array = selection.faces()
+	harness._ok("I93 a face click tints just that face blue",
+		selected_face.size() == 1 and selected_face[0].body == board and selected_face[0].normal == Vector3.BACK
+		and is_equal_approx(selected_face[0].point.z, 18.0)
+		and m.pres._sel_overlay.mesh != null and m.pres._sel_overlay.mesh.surface_get_array_len(0) == 6, selected_face)
+	await harness._shot("selection_face")
+	await harness._double_click_at(Vector3(310, 205, 18))
+	normals = selection.faces().map(func(ref): return ref.normal)
+	harness._ok("I93 a second face click grows to the four faces that share an edge",
+		normals.size() == 4 and [Vector3.LEFT, Vector3.RIGHT, Vector3.UP, Vector3.DOWN].all(func(n): return normals.has(n))
+		and m.pres._sel_overlay.mesh != null and m.pres._sel_overlay.mesh.surface_get_array_len(0) == 24, normals)
+	await harness._press()
+	harness._ok("I93 a third face click grows to the whole board", selection.ids() == [board])
+	await harness._key(KEY_ESCAPE)
+	await harness._click_at(top)
+	harness._ok("I93 after leaving, a click selects the board again",
+		selection.entered_board() == "" and selection.ids() == [board] and selection.faces().is_empty())

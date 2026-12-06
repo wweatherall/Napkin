@@ -1,6 +1,6 @@
 ### H310 — The Fillet tool
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: queued (after H309, H316) | For: large
+Author: Claude (integrator) | Date: 2026-12-06 | Status: queued (after H316) | For: large
 
 Completes: T108 | Builds on: H309
 

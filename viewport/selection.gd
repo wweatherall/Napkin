@@ -16,7 +16,7 @@ extends Node
 ## Entry points: set_boards, unit_of, in_context, is_context_sibling, edit_blocked, enter_context_of, leave_context,
 ## set_selection, refresh_hidden, is_hidden, delete_selected, hide_selected, unhide, make_assembly, linked_op.
 
-signal selection_changed            # `selection` was set
+signal selection_changed            # board IDs or geometric parts were set
 signal context_changed              # entered or left an assembly / array
 signal hidden_changed(by_op: bool)  # the hidden set or View > Hidden geometry changed (by_op: a hide / unhide op)
 signal links_changed                # a board left its family or array (the sibling highlight is out of date)
@@ -27,6 +27,8 @@ var drawing_owner: Callable = func(_id): return null
 var has_board: Callable = func(_b): return true   # is this board in the model (confirmed or drafted)
 
 var selection: Array = []
+var edges: Array = []               # {body, a, b}: endpoints in model mm
+var faces: Array = []               # {body, normal, point}: outward normal and interior point in model mm
 var selection_from_box := false
 var context := ""                   # "" outside; "assembly:<id>", "row:<original>", or "component:<bid>" inside
 const MODEL_LEVEL := {"kind": "model", "id": "", "label": "Model"}
@@ -76,6 +78,7 @@ func set_boards(data: Array) -> void:
 			var next := _context_parent if (_context_parent != "" and body_assembly.values().has(_context_parent.substr(9))) else ""
 			_context_parent = ""
 			context = next
+			if not edges.is_empty() or not faces.is_empty(): set_parts([], [])
 			context_changed.emit()
 	# A whole row selected stays whole when its Number changes (H292): the copies it gains join the selection.
 	var whole_rows := {}
@@ -123,6 +126,7 @@ func update_level_paths(paths: Dictionary) -> void:
 
 
 func reset_levels() -> void:
+	if not edges.is_empty() or not faces.is_empty(): set_parts([], [])
 	_level_paths.clear()
 	_paths_by_context.clear()
 	_assembly_members.clear()
@@ -330,8 +334,24 @@ func is_hidden(bid: String) -> bool:
 
 func set_selection(ids: Array, from_box := false) -> void:
 	selection = ids
+	edges = []
+	faces = []
 	selection_from_box = from_box
 	selection_changed.emit()
+
+
+func set_parts(edge_refs: Array, face_refs: Array) -> void:
+	selection = []
+	selection_from_box = false
+	edges = edge_refs
+	faces = face_refs
+	selection_changed.emit()
+
+
+func entered_board() -> String:
+	"""A board's component level, including a linked instance isolated from its row."""
+	if not context.begins_with("component:"): return ""
+	return context.substr(10)
 
 
 func enter_context_of(bid: String) -> void:
@@ -382,6 +402,7 @@ func leave_context() -> void:
 			var row := _assembly_row(members[0])
 			if not row.is_empty(): parent = "row:" + row["source"]
 	context = parent
+	if not edges.is_empty() or not faces.is_empty(): set_parts([], [])
 	context_changed.emit()
 
 

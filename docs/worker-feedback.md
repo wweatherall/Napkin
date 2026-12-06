@@ -403,9 +403,15 @@
 ### 2026-12-06 15:21 — H316 (gemini, 2fe3bb03-481d-4d91-afa4-b11590c78da1, first submit)
 - **How was working on this job in our code base?** Brief and H314 spike docs were clear and directly usable; switching new_board to PartDesign::Body mechanically required updating call sites in move.py, plane_fit.py, export.py, naming.py, assembly.py, and property_panel.gd.
 - **Any improvements you can think of?** Note in H316-style briefs when switching a core container type that sibling worker modules checking obj.TypeId == 'App::Part' will need mechanical updates, and keep test_link.py / test_link_composite.py helpers feature-type agnostic.
+### 2026-12-06 14:12 — H309 (codex, 01a24ce4-0c8d-7881-8a1c-8fe76ac8b7a1, first submit)
+- **How was working on this job in our code base?** The reference formats and plank checks were clear. The old whole-board clicks in the Move and Properties fixtures exposed exactly which callers needed the new three-click setup.
+- **Any improvements you can think of?** Call out the existing entered-board fixtures in the reading path when a brief changes what a click selects. The dedicated ToolContext run separated interface verification from time spent waiting for shared test lanes.
 ### 2026-12-06 15:00 — H306 (codex, 01a24d19-6285-70a1-8c98-c1ec31c531f6, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** The return notes gave me a failing command, a named undo case and a likely cause. Making the deep scenario run on camera and save changes up front would have caught the regression before review.
 - **Any improvements you can think of?** For FreeCAD GUI review on macOS, capture the opened viewport through activeView().saveImage from an isolated macro. It verifies the opening camera directly and does not depend on a desktop screenshot.
 ### 2026-12-06 15:15 — H320 (claude, 5d62abc4-8193-4063-be5a-a92b5b065534, first submit)
 - **How was working on this job in our code base?** Brief was clear; forcing the lock via env var made the check easy. The by-hand run took 8 minutes because the budget check only happens after the gate.
 - **Any improvements you can think of?** A NIGHT_SKIP_MUTATION / dry-run knob and a way to point the record at a scratch file would avoid touching the real napkin-night.jsonl when testing.
+### 2026-12-06 15:23 — H321 (claude, 83bb0f27-2fa9-4615-b0c5-50aae1fa314e, first submit)
+- **How was working on this job in our code base?** The brief was clear. The untaken worker has no transcript to watch, so I used the tty's CPU time; say if you would rather have a transcript check.
+- **Any improvements you can think of?** A gate verdict that names the test file would make triage exact; today it matches check names against test_inventory.json.
