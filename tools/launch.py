@@ -16,6 +16,7 @@ Models: Gemini `gemini-4-hydrogen-medium` (default; `gemini-4-neon-medium` when 
 (default), Codex `gpt-6.2-sol` (William, 2026-11-27; 2026-11-28: cheaper for coding than Terra); set in
 tools/hopper_settings.toml [models]. One job per session (P37): launch one window per Ready job."""
 import datetime
+import json
 import os
 import random
 import shlex
@@ -242,9 +243,30 @@ def resume_command(agent, resume_cmd, worktree, prompt_file, space=None, root=No
     elif agent == "claude" and root:
         wt = shlex.quote(worktrees_dir(root))
         run = f"{resume_cmd} --add-dir {wt} {first}"
+        # Claude files a session under the folder it started in (workers start in comitatus): resumed anywhere
+        # else, `claude --resume` can't find it and sits idle, the prompt unrun (H306, 2026-12-06).
+        home = claude_session_cwd(resume_cmd.split()[-1])
+        if home:
+            return f"cd {shlex.quote(home)} && NAPKIN_SPACE={shlex.quote(space)} {run}"
     else:
         run = f"{resume_cmd} {first}"
     return f"cd {shlex.quote(worktree)} && NAPKIN_SPACE={shlex.quote(space)} {run}"
+
+
+def claude_session_cwd(sid, claude_dir=None):
+    """The folder a Claude session started in, from its transcript's first `cwd` (None if not found)."""
+    import glob
+    claude_dir = claude_dir or os.path.expanduser("~/.claude/projects")
+    for path in glob.glob(os.path.join(claude_dir, "*", f"{sid}.jsonl")):
+        try:
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    cwd = json.loads(line).get("cwd")
+                    if cwd and os.path.isdir(cwd):
+                        return cwd
+        except (OSError, ValueError):
+            continue
+    return None
 
 
 def applescript(command):

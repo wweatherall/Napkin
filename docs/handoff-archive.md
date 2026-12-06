@@ -19411,3 +19411,189 @@ Branch: `gemini/h301-corner-arc-guide-lines` | Commit: `b25b8595`
 Result: b25b8595; QUICK 595/595, 33/33 feature suites, GATE PASS (285 s); found corner arcs from ctx.model.lines_on by matching adjoining _plane_outline edges at equal setback and _fillet tangent midpoint, and drew amber dashed guide lines across the face via ctx.view.dashed; no clutter observed on a single- or multi-corner face because each arc draws only two short-dashed inward rays across its own face.
 
 Resolution: merged into main by the integrator, 2026-12-06.
+
+### H304 — Guides pulled off an axis or a drawn line are parallel guide lines
+
+Author: Claude (integrator) | Date: 2026-12-06 | Status: resolved | For: small
+
+Completes: T245 | Builds on: H302
+
+References: I90 (the Guide tool: drag from an edge for a parallel guide, from a point for a guide point); William,
+2026-12-06, in his notes: "Guide lines should make lines that are parallel to the line it was pulled off of (it makes a dot
+if you pull along it)". His model 04_Napkin_Drawings/morror array holes.FCStd shows it: its first five ops are
+guides drawn before any board existed, pulled off the red and green axes, and all five are points (no
+`direction`). Read that file's journal, don't edit it.
+
+Today: guide_tool.gd `click` takes its direction from the snap's `edge_direction`. A board's outline edge gives
+one; the model axes and drawn lines (line and arc ops, ctx.model's saved lines) don't, so the guide falls back to a
+point. A drag along the edge it started on projects to zero offset (`_drag` removes the along-edge part).
+
+Reading path: viewport/tools/guide_tool.gd; viewport/inference.gd where `edge_direction` is set (around lines 107
+and 293) and how the axes and saved lines are snapped to; viewport/tests/quick/ (the guide section H302 added).
+
+Touches: viewport/tools/guide_tool.gd, viewport/inference.gd, viewport/tests/quick/ (the guide section),
+viewport/tools/CLAUDE.md.
+
+Request:
+1. Starting on a model axis (away from the origin) or on a saved straight line, the guide is a parallel guide line,
+   offset in the plane the cursor moves in (the ground for the red and green axes), as from a board edge. The
+   axes and saved straight lines give `edge_direction` through inference, so every tool's snapping stays one engine
+   (I03b).
+2. Starting on an edge's end or midpoint, or on the origin, stays a guide point, as I90 says.
+3. A drag mostly along the edge it started on makes a guide point at that distance along the edge (SketchUp's
+   tape measure), instead of nothing: decide "along" by the angle between the drag and the edge (say within 15°,
+   a named constant), and say what you chose.
+
+Checks: quick guide step: a guide pulled off the red axis at (500, 0, 0) to (500, 300, 0) is a guide with a
+`direction` of ±(1, 0, 0) through y = 300; one pulled off a saved line likewise; a drag along a board edge from its
+middle makes a guide point on that edge. Quick test and gate pass.
+
+Result line: how axes and saved lines now give a direction; the along-edge angle chosen.
+
+Kind: fix
+
+---
+
+Response (Gemini, 2026-12-06):
+Branch: `gemini/h304-guides-off-axes-and-lines` | Commit: `43a6366b`
+
+Result: Model axes (`Vector3.ZERO` to `Geo.axis_vector(ax) * AXIS_LENGTH` with `AXIS_LENGTH = 2000.0`) are checked in `viewport/inference.gd:point()` as `"on edge"` candidates after board/profile/saved-line edges (so saved straight lines in `pres.loose_lines` and model axes both return `edge_direction`, while `Vector3.ZERO` is added as an `"endpoint"` candidate when not already present so starting on the origin stays a guide point); along-edge drags in `viewport/tools/guide_tool.gd` use `ALONG_EDGE_DEG = 15.0` (`_is_along_edge`).
+
+Checks:
+- `tools/TEST_YOUR_CODE_FAST.sh`: passed (`QUICK 623 passed, 0 failed in 48.5 s`, all 33 feature suites passed).
+- `tools/TEST_BEFORE_MERGING.sh`: `GATE PASS` (`QUICK 623 passed, 0 failed in 67.8 s`, 0 known failures, 504 s total).
+
+Resolution: merged into main by the integrator, 2026-12-06.
+
+### H305 — Axis extension lines: the axes go on past the origin, dotted
+
+Author: Claude (integrator) | Date: 2026-12-06 | Status: resolved | For: small
+
+Completes: T246
+
+References: William, 2026-12-06: "can we add the dotted axis extension lines?" with a SketchUp picture: each axis is solid
+in its positive direction and dotted, in the same colour, in its negative direction, and both run far out.
+W12 (lines are anti-aliased strips of a fixed width on screen; axes 1.75 px), T11.
+
+Today: presenter.gd (around line 435-448) draws the three axes from the origin 2000 mm in the positive direction only;
+the grid's lines along the axes stop at the origin so the axes draw over that half.
+
+Reading path: viewport/presenter.gd's grid and axes setup and `_lines`; selection_view.gd's dashes (how a dashed
+line is made from segments); W12.
+
+Touches: viewport/presenter.gd, viewport/tests/quick/ (a view or grid section), viewport/CLAUDE.md if it describes
+the axes.
+
+Request:
+1. Draw each axis's negative half as a dotted line in its axis colour, the same width (W12), from the origin outward.
+2. Both halves run far enough that they don't visibly end at normal zoom (match what the grid reaches, or further;
+   say what you chose). The grid line under the negative half stays hidden as under the positive one, so the dotted
+   axis isn't drawn over a grid line.
+3. Nothing snaps to the dotted half that didn't already snap to the axis line.
+
+Checks: quick: the scene has the three dotted negative halves, in red, green and blue, ending where you said. A
+screenshot from the default view in the Result shows them. Quick test and gate pass.
+
+Result line: how far the axes run; how the dots look against the grid.
+
+Kind: feature
+
+Response (Gemini, session gemini-spruce-1206-124723):
+- Moved the ground grid and axis construction from `viewport/main.gd` into `Presenter.build_grid_and_axes(parent)` in `viewport/presenter.gd` (called from `viewport/main.gd` as `grid_mat = pres.build_grid_and_axes(self)`).
+- Each axis now runs `10000.0` mm (`AXIS_EXTENT`, matching `GUIDE_EXTENT`) in both directions: solid in `+X/+Y/+Z` and dotted in `-X/-Y/-Z` using `_dash_segments` from `-dir * 8.0` to `-dir * AXIS_EXTENT` in the same axis colour and `AXIS_LINE_PX = 1.75` width (W12).
+- Skipped `i == 0` in the ground grid loop so both positive and negative grid lines along X=0 and Y=0 stay hidden.
+- Left `viewport/inference.gd` untouched (`AXIS_LENGTH = 2000.0` positive-only), so nothing snaps to the dotted negative halves.
+- Added `viewport/tests/quick/axes.gd` (checks hidden axis grid lines, positive/negative axis colours, widths, 10000 mm extents, and no snap on `-X`, plus default-view screenshot `probes/H305-axis-extension-lines/axes_default.png`).
+- `TEST_YOUR_CODE_FAST.sh` (all 33 feature suites + QUICK 636/636 in 45.7 s) and `TEST_BEFORE_MERGING.sh` (`GATE PASS`, QUICK 636/636 in 78.2 s, 365 s total) passed on `4571a2f7`.
+
+Changed from the brief: `viewport/main.gd` (lines 435-448, which the brief described as `presenter.gd`, actually lived in `main.gd`; moved the builder into `viewport/presenter.gd` and replaced the inline block in `main.gd` with `grid_mat = pres.build_grid_and_axes(self)`).
+
+Result: Axes run 10000 mm (10 m) each way from the origin—well past the 2000 mm grid so they don't visibly end at normal zoom—with 12 mm dashes / 8 mm gaps (5 dashes per 100 mm grid square, starting 8 mm from the origin) against a clean background with both X and Y axis grid lines hidden; see `probes/H305-axis-extension-lines/axes_default.png`.
+
+Resolution: merged into main by the integrator, 2026-12-06.
+
+### H314 — Native structure trial: Napkin's file two ways, against William's FreeCAD-made one
+
+Author: Claude (integrator) | Date: 2026-12-06 | Status: resolved | For: large
+
+Completes: T254 | Builds on: H229
+
+References: William, 2026-12-06: he made the same model twice, in Napkin (04_Napkin_Drawings/morror array holes.FCStd, 58
+objects) and by hand in FreeCAD (04_Napkin_Drawings/array example from free cadi.FCStd, 14: one PartDesign Body,
+Sketch → Pad, Sketch001 on the Pad → Pad001, one LinearPattern of both), and asked to move Napkin's files toward the
+native structure. He chose a trial of two structures before deciding; the array-stacking job H308 waits for it.
+Where Napkin's 58 come from: each board an App::Part with its own App::Origin (8 objects each); the array as 7
+separate App::Links plus an App::Placement holding its settings; the piece pulled off one copy (A50) as a second
+board, 7 links to it and 7 assembly groups each with an App::Placement; each drawn line its own sketch plus a Face;
+labels that are Napkin's IDs (b1_22e0…, nb1_… push). Rulings: A22c (boards are App::Part chains; copies are
+links), A49 (a piece pulled off a face is its own board, in a component with it), A52 (operations stack on an array
+from outside, on its component from inside), I42 (tree names), T168 and docs/spikes/t168/README.md (H229's link-array
+trial: Ortho Link Array for a row, Point Link Array once a copy moves), T177, T178 (a readable tree), Q18 (chained
+booleans slow down), G02 (the file stays a real, editable FreeCAD model).
+
+Reading path: docs/spikes/t168/README.md and its rows.py and trial.py (how H229 built and checked candidates; reuse
+its harness); worker/CLAUDE.md; worker/push.py (`_new_board_op`, `attach_linked_pull`), worker/move.py (arrays and
+links), worker/session.py (save); both FCStd files above, read only (journals and Document.xml).
+
+Touches: docs/spikes/t254/README.md (new), docs/spikes/t254/build.py (new, the build scripts and fixtures beside it), docs/follow-ups.md.
+
+William's lean (2026-12-06): "I prefer part design on its surface. I think it is lower burden intellectually on
+the user (but let's try to think through some problems in advance)." So weigh B fully, and answer the problems below.
+If you find no real blocker for B, say so plainly: William has said the build may then go ahead without him.
+Breaking changes are fine now: old files can be converted once by a Python script or rebuilt from their journals.
+
+Problems to answer for B (each with a fixture where it can be shown):
+- One solid per Body: a shape pulled off a board's face is a Pad in that board's Body by default (A53, William
+  2026-12-06, replacing A49); ⌥ makes it a separate piece, its own Body in a component with the board. How do a
+  component of several Bodies and an array of that component look?
+- Cuts that cross boards: one Napkin push-cut through two boards becomes a Pocket in each Body. Do they share one
+  sketch (a ShapeBinder or SubShapeBinder) or get a copy each, and what does FreeCAD show?
+- Sketch attachment: attach every sketch by placement (or to the Body's origin planes with an offset), never to a
+  generated face, so FreeCAD's topological naming can't break it (A03 keeps Napkin's own references geometric).
+- Mirrors of a whole board, plane fits (resize_stock, fit), cut depth tied to another board's face (to_face, T59):
+  what replaces each, natively.
+- Hole runs (A22b, Q18): one Pocket from a sketch of many circles: time it for 48 holes against today.
+- Solid tools (I95, H311): PartDesign::Boolean with other Bodies, or Part booleans of Bodies; which stays editable.
+- Recompute time for a long chain (20 features on one Body) against today's App::Part chain.
+
+Request:
+1. Change no product code. Build in docs/spikes/t254/ with FreeCAD 1.1.4 (freecadcmd, and the GUI once to look).
+2. Structure A, today's App::Part boards tidied: one Draft link array (Ortho; Point once a copy moves, per H229) for
+   the row; the piece added from inside the component (A52) as a feature in the component's own definition, so the
+   array repeats it with no per-copy assemblies; the three drawn lines in one sketch on their plane; readable labels
+   ("Board 1", "Circle", "Push", "Board 1 row").
+3. Structure B, PartDesign: each board a PartDesign Body (Sketch → Pad, cuts as Pocket); the piece as a Pad in the
+   board's Body, or as its own Body when it's a separate piece of wood; the row as a link array of the Body (not a
+   LinearPattern, which would fuse the boards into one solid: say if you think otherwise); lines as in A.
+4. Rebuild 'morror array holes' both ways from its journal. For each, and for William's FreeCAD file: object count;
+   the tree as FreeCAD shows it (a screenshot); whether each of these works by hand in FreeCAD's window and rebuilds:
+   change the big circle's radius, change the row's count, move one copy, change the small piece's height, add a
+   hole through one copy from outside (A52) and one through the component from inside; recompute time for 8 and 40
+   copies; TechDraw and STEP export of the row.
+5. What each structure costs Napkin: which op handlers change, how old files (journals) still open, what A49 (pieces
+   as separate boards, in components) and A52 need in each, and anything that gets harder (face references by
+   geometry, A03; plane fits; mirrors).
+6. Recommend one, with the case for it, and list the build jobs it needs in order (H308 among them), each a line.
+
+Checks: the scripts run from the worktree root and rebuild every fixture; the README's tables come from their
+output; William's two files are unchanged.
+
+Result line: the object counts (FreeCAD-made, today, A, B) and the recommendation.
+
+Kind: trial
+
+Response — Codex, 2026-12-06: `codex/h314-native-structure-trial`, trial `1fe712cf`.
+
+Recommend B. A PartDesign Body keeps the profiles, Pads and Pockets editable in one board definition. A Draft Link Array repeats a Body or an App Part containing multiple Bodies. The trial found a native path for each PartDesign capability and the build can proceed under William’s standing go-ahead. H308 should follow the Body and row prerequisites listed in the [trial report](../spikes/t254/README.md). No decision IDs were added.
+
+FreeCAD 1.1.4 rebuilt the journal and matched the historical solid occupancy in both directions. The GUI macro checked the radius, height, count and applicable station moves and reopened the inside and outside cut fixtures. All five models generated TechDraw and round-tripped STEP solid counts and world bounds with the documented export route. Both source hashes matched before and after. A rebuilt the row faster than B. B’s 48-hole run used 13 objects instead of 109, with the timing winner varying across runs.
+
+Changed from the brief: The saved Napkin journal has seven stations and William’s PartDesign pattern has six. The trial rebuilds the actual counts and uses separate eight- and forty-station variants for timing. William’s Allow Compound setting keeps the LinearPattern occurrences as separate solids.
+
+Follow-up: Direct assembly STEP dropped the world translation of a compact Draft row in both structures. Gate the native arrays on the verified evaluated-world STEP export and on GUI restore and picking from a worker-authored save.
+
+For the integrator: Re-brief H308 after the native Body and row jobs. Keep historical `group` and `share_piece` pulls as separate linked pieces when converting so the A53 default applies to new pulls.
+
+Result: 1fe712cf; FreeCAD 1.1.4 headless and GUI trials passed, Napkin quick passed 336 tools checks; saved objects William 14, Today 58, A 15, B 15. Recommend PartDesign Bodies with Draft Link Arrays. The separate-piece B variant uses 33 objects.
+
+Resolution: merged into main by the integrator, 2026-12-06.

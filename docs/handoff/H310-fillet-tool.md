@@ -1,6 +1,6 @@
 ### H310 — The Fillet tool
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: queued (after H309) | For: large
+Author: Claude (integrator) | Date: 2026-12-06 | Status: queued (after H309, H316) | For: large
 
 Completes: T108 | Builds on: H309
 
@@ -24,10 +24,11 @@ worker tests and a worker/scenario/ file, viewport/tests/quick/fillet.gd (new), 
 viewport/tests/quick/registry.gd (expected tool lists), docs/protocol.md, viewport/tools/CLAUDE.md, worker/CLAUDE.md, viewport/main.gd (PROTOCOL_VERSION), worker/serve.py (PROTOCOL_VERSION), worker/test_link_composite.py (pins it).
 
 Request:
-1. A `fillet` op: {targets: [edge refs], radius}, one Part::Fillet on the board (edges found from their geometric
+1. A `fillet` op: {targets: [edge refs], radius}, one PartDesign::Fillet in the board's Body (A54, H316) (edges found from their geometric
    references at rebuild), one undo transaction. A face or a board in the targets expands to its edges when the op
    is built, so the op lists edges.
-2. The Fillet tool (key: say which you chose and why; the toolbar order next to Push/Pull): with a selection, it
+2. The Fillet tool (key F, free today; E if F is taken by then: William, 2026-12-06; the toolbar order next to
+   Push/Pull): with a selection, it
    takes it at once; without, clicks add edges, faces or boards to the list. Each row is labelled ("Edge of Board 3",
    "Top face of Board 3", "Board 3 (12 edges)"); hovering a row highlights its edges amber, drawn see-through so
    they show from the current view; each row has a remove button.

@@ -167,7 +167,7 @@ def linkify(text, link):
 def files_for(base, items, mark, link=None):
     files, seen = {}, {}
     for ident, kind, text in items:
-        name = f"{base}_{ident}_{slug(text)}.md"
+        name = f"{base}_{re.sub(r'[^A-Za-z0-9._-]+', '_', ident)}_{slug(text)}.md"   # a follow-up labelled "A/B" is no folder
         seen[name] = seen.get(name, 0) + 1
         if seen[name] > 1:
             name = name[:-3] + f"_{seen[name]}.md"

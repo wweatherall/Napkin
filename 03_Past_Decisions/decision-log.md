@@ -38,11 +38,11 @@ One subject per decision; the Decisions column is generated.
 | Subject | Covers | Decisions |
 |---|---|---|
 | Product | What Shop Sketch is for and the feel it aims at. | I01, P04, P51 |
-| Architecture | The processes, the worker link, the app and the code's main boundaries. | A02, A03, A06, A08, A09, A27, A29, A30, A31, A33b, A34, A35, A40, W13 |
+| Architecture | The processes, the worker link, the app and the code's main boundaries. | A02, A03, A06, A08, A09, A27, A29, A30, A31, A33b, A34, A35, A40, A54, W13 |
 | Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A47, A48, I38, I42, I54, I55, I78, U01, U02, U03, U04 |
-| Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A49, A51, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95 |
+| Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A53, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95 |
 | Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77 |
-| Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A22c, A26, A52, I10, I12c, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84 |
+| Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, I10, I12c, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84 |
 | Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19 |
 | Measurements | Typed values, units and the measurements box. | I35, I48, I57, I59, I62, I67, I70 |
 | View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, U05, W10, W11, W12, W14 |
@@ -103,6 +103,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | A34 | Tools and worker actions register themselves: each viewport/tools/*_tool.gd declares a ... | Active |
 | A35 | A protocol version: hello carries protocol (an integer, 1 now), defined once on each si... | Active |
 | A40 | All tools receive only ToolContext at setup. | Active |
+| A54 | Each board is a PartDesign Body (sketches placed by Placement, never attached to genera... | Active |
 | W13 | One FreeCAD worker serves every window, each on its own document. | Active |
 
 ### Files, saving and undo
@@ -135,8 +136,8 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 
 | ID | Decision | Status |
 |---|---|---|
-| A49 | Pulling a shape drawn on a board's face out of it makes, by default, a component holdin... | Active |
 | A51 | A board and the piece pulled off its face act as one unit from outside: mirror, flip an... | Active |
+| A53 | Pulling a shape drawn on a board's face out of it adds to that board's own solid by def... | Active |
 | I02 | Core loop is Rectangle → Push/Pull. | Active |
 | I09 | A rectangle drawn on a face may overhang the face's edges; the whole rectangle is extru... | Active |
 | I11 | Tools act on what you can see when you start. | Active |
@@ -185,7 +186,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 |---|---|---|
 | A10 | Mirrored copies are live FreeCAD Part Mirror features: they follow every later edit of ... | Active |
 | A11b | A mirrored copy and its original form a mirror group you enter by double-clicking (like... | Active |
-| A22c | As A22b, but copies of boards are linked: a Move-copy or array is a linked instance, so... | Active |
 | A26 | A component instance is mirrored through a Part::Compound wrapper between the instance ... | Active |
 | A52 | Operations stack like FreeCAD's feature tree: from outside an array or component, a pie... | Active |
 | I10 | Copies are moved, not mirrored (SketchUp's default). | Active |
@@ -426,15 +426,14 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T182 | Blue means too many things: selection, a new rectangle, and the original in an array | Open |
 | T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Open |
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
-| T245 | Guides pulled off an axis or a drawn line make parallel guide lines (William's 'morror ... | On the board (H304) |
-| T246 | Axis extension lines: the axes run on past the origin as dotted lines in their colours,... | On the board (H305) |
 | T247 | Models open in view in FreeCAD: the saved camera fits the model, so Fit All isn't needed | On the board (H306) |
 | T248 | Operations stack on an array from outside and on its component from inside (A52) | On the board (H308) |
 | T249 | Select edges and faces inside a board: click, click again to grow, Cmd-click adds (I93) | On the board (H309) |
 | T250 | Solid tools: Union, Subtract, Intersect, Trim (I95) | On the board (H311) |
-| T251 | Toolbar icons: an original icon set as a mock-up for William, then in the app (U05) | On the board (H307) |
+| T251 | Toolbar icons: an original icon set as a mock-up for William, then in the app (U05) | On the board (H307, H312, H313) |
 | T252 | Follow Me: sweep a profile along a path, a later option after Fillet (William, 2026-12-06) | Parked |
 | T253 | Shift-click selects everything between two picks (the shortest connected path of edges)... | Parked |
+| T255 | PartDesign structure (A54): boards as Bodies (step 1), native rows (step 2), then H308 ... | On the board (H316, H317, H318) |
 
 ## Tunables
 

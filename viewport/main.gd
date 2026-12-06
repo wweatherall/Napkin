@@ -242,6 +242,9 @@ func _ready() -> void:
 	appearance.wood_selected.connect(func(_key: String): set_tool("paint"))
 	_make_presenter()
 	var port := _read_args(OS.get_cmdline_user_args())
+	# The app redraws only when something on screen changes (project.godot, William 2026-12-06: idle Napkin used half a
+	# core). Tests keep drawing every frame, as their timing and shots were tuned for.
+	if test_mode: OS.low_processor_usage_mode = false
 	files.out_root = out_dir if out_dir != "" else ProjectSettings.globalize_path("user://out")
 	if model_path == "":
 		model_path = (files.out_root + "/model.FCStd") if test_mode else files._last_model()
@@ -430,25 +433,11 @@ func _make_world() -> void:
 	marker.visible = false
 	add_child(marker)
 	# ground grid + axes (model X red, Y green, Z blue, like SketchUp)
-	var segs := PackedVector3Array()
-	for i in range(-20, 21):
-		var s := float(i) * 100.0
-		var end := 0.0 if i == 0 else 2000.0           # the positive axes draw over that half themselves
-		segs.append_array([Vector3(s, -2000, 0), Vector3(s, end, 0), Vector3(-2000, s, 0), Vector3(end, s, 0)])
-	var grid := _lines(segs, Color(0.62, 0.66, 0.7), GRID_LINE_PX, 0.0)
-	grid_mat = grid.mesh.surface_get_material(0).duplicate()      # its own copy: the fade follows the camera
-	grid_mat.render_priority = -10      # drawn first, so axes and edges are never painted over where grid lines cross
-	grid.mesh.surface_set_material(0, grid_mat)
-	add_child(grid)
-	add_child(_lines(PackedVector3Array([Vector3.ZERO, Vector3(2000, 0, 0)]), Color(0.85, 0.1, 0.1), AXIS_LINE_PX))
-	add_child(_lines(PackedVector3Array([Vector3.ZERO, Vector3(0, 2000, 0)]), Color(0.1, 0.65, 0.1), AXIS_LINE_PX))
-	add_child(_lines(PackedVector3Array([Vector3.ZERO, Vector3(0, 0, 2000)]), Color(0.1, 0.25, 0.9), AXIS_LINE_PX))
+	grid_mat = pres.build_grid_and_axes(self)
 
 
 # ---------------- mesh helpers ----------------
 const LINE_PX := Presenter.LINE_PX          # width of edges and outlines, in points (doubled on a Retina screen)
-const GRID_LINE_PX := 1.0
-const AXIS_LINE_PX := 1.75
 var line_scale := 1.0         # physical pixels per point
 
 
@@ -535,7 +524,8 @@ func set_tool(t: String, from_shortcut := false) -> void:
 	marker.visible = false
 	overlay.mesh = null; overlay_lines.mesh = null
 	ui_hint.text = tools[t].hint()
-	if ui.tool_buttons.has(t): ui.tool_buttons[t].set_pressed_no_signal(true)
+	# set_pressed_no_signal skips the button group, so set every tool's button: only this one stays lit
+	for k in ui.tool_buttons: ui.tool_buttons[k].set_pressed_no_signal(k == t)
 	if from_shortcut:
 		var screen := _cursor_pos()
 		tools[t].shortcut_started(screen, ui.is_over_view(screen))

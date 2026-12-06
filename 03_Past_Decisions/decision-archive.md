@@ -18,6 +18,7 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | A11 | Editing a mirrored copy edits its original (mirrored back), so both stay identical, lik... | Superseded |
 | A22 | A board is an App::Part container holding its feature chain: Part::Plane (the rectangle... | Superseded |
 | A22b | A board is an App::Part container: Part::Plane (the rectangle) → Part::Extrusion (the p... | Superseded |
+| A22c | As A22b, but copies of boards are linked: a Move-copy or array is a linked instance, so... | Superseded |
 | A24 | Autosave is atomic (write a copy, then swap it in) and waits for a ¼-second pause in yo... | Superseded |
 | A32 | Saving the model and its journal as one generation: the previous complete pair is kept ... | Superseded |
 | A33 | Split geometry presentation (drafts, confirmed boards, highlights, waves, caches) and s... | Superseded |
@@ -25,6 +26,7 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | A38 | When Shop Sketch takes in a FreeCAD edit (opening a file changed outside it, or reloadi... | Superseded |
 | A42 | One file per model: everything Napkin keeps about a model (its edit history and results... | Superseded |
 | A46 | A board's Placement is where it is: the board (or its copy) holds its position in the m... | Superseded |
+| A49 | Pulling a shape drawn on a board's face out of it makes, by default, a component holdin... | Superseded |
 | A50 | When a shape is pulled off the face of a linked board, every copy of that board gains t... | Superseded |
 | G07 | One meaning per colour: violet cuts, red rejects, amber is new; nothing else uses them ... | Superseded |
 | G11 | Nothing rests on memory: every decision is logged, every behaviour has a named test, an... | Superseded |
@@ -318,6 +320,9 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T242 | Corner arcs tug harder and repeat (I88): ARC_TANGENT_PX reach for the tangent end and b... | Done |
 | T243 | Research: how FreeCAD could hold Napkin's guide lines (I90): a few sketches, one per pl... | Done |
 | T244 | Guide tool (I90, I91): T makes grey dashed guides as SketchUp's Tape Measure does (drag... | Done |
+| T245 | Guides pulled off an axis or a drawn line make parallel guide lines (William's 'morror ... | Done |
+| T246 | Axis extension lines: the axes run on past the origin as dotted lines in their colours,... | Done |
+| T254 | Native structure trial: rebuild 'morror array holes' through Napkin's worker two ways (... | Done |
 
 ## Details
 

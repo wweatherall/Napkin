@@ -21,6 +21,7 @@ const INFER_DEG := 8.0          # drag within this angle of an axis's on-screen 
 const RELEASE_DEG := 12.0       # ...and lets go beyond this (hysteresis)
 const CROSSING_TOL := 0.002     # mm: only intersecting geometry, with room for mesh/ray roundoff
 const PLANE_TOL := 0.5          # mm: how far off a plane a point may sit and still count as on it
+const AXIS_LENGTH := 2000.0     # mm, drawn length of the positive model axes in main.gd
 static var grid := GRID         # live values (I63, preferences.gd); constants above stay the built-in defaults
 static var snap_px := SNAP_PX
 static var edge_px := EDGE_PX
@@ -174,6 +175,8 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 			if keep.call(v): cands.append([v, bid])
 	for guide in pres.saved_guides:
 		if guide.direction == Vector3.ZERO and guide_keep.call(guide.point): cands.append([guide.point, ""])
+	if keep.call(Vector3.ZERO) and not _has_candidate(cands, Vector3.ZERO):
+		cands.append([Vector3.ZERO, ""])
 	var best := _nearest_visible(cands, screen, snap_px, "endpoint")
 	if not best.is_empty(): return best
 	# Midpoints belong to whole arcs, so skip their internal display facets here.
@@ -225,7 +228,25 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 			cands.append([g, bid, q, (segs[i + 1] - segs[i]).normalized()])
 	best = _nearest_visible(cands, screen, edge_px, "on edge")
 	if not best.is_empty(): return best
+	cands = []
+	for ax in 3:
+		var dir := Geo.axis_vector(ax)
+		var b := dir * AXIS_LENGTH
+		if not (_on_plane(Vector3.ZERO, plane) and _on_plane(b, plane)): continue
+		var q := closest_on_segment_to_ray(Vector3.ZERO, b, o, d)
+		var g := _grid_along(q, Vector3.ZERO, b)
+		if _on_other(q, not_on) or _on_other(g, not_on): continue
+		cands.append([g, "", q, dir])
+	best = _nearest_visible(cands, screen, edge_px, "on edge")
+	if not best.is_empty(): return best
 	return _nearest_visible(guide_hits, screen, edge_px, "on guide")
+
+
+static func _has_candidate(cands: Array, pt: Vector3) -> bool:
+	for c in cands:
+		if c[0].distance_squared_to(pt) < 1e-6:
+			return true
+	return false
 
 
 static func _perimeter(points: PackedVector3Array) -> PackedVector3Array:

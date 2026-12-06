@@ -385,3 +385,13 @@
 ### 2026-12-06 13:45 — H306 (claude, ?, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** H306 return fixed: our camera is marked napkin=1 and refitted each save; FreeCAD's kept. Check added (move 50 m, save again). Still not seen in FreeCAD's window.
 - **Any improvements you can think of?** none new
+### 2026-12-06 12:47 — H304 (gemini, fc64cb33-da82-431e-86ea-a527b3d671f8, first submit)
+- **How was working on this job in our code base?** Brief was clear and well-scoped; note that saved straight lines (pres.loose_lines) already populated edges and edge_direction in inference.gd:point() when on the picked plane, while the model axes and origin were missing.
+- **Any improvements you can think of?** None for this job; running quicktest and gate via job.py run worked smoothly.
+
+### 2026-12-06 13:18 — H305 (gemini, c77e2df5-1be5-4756-a34d-0f8e5f8c5407, first submit)
+- **How was working on this job in our code base?** The brief noted presenter.gd around line 435-448, though that block actually lived in viewport/main.gd; moving the builder into presenter.gd and calling it from main.gd kept the implementation clean.
+- **Any improvements you can think of?** Unlisted quick sections join the lane with fewest sections alphabetically, which is helpful to remember when running a single --quick-lane.
+### 2026-12-06 13:18 — H314 (codex, 01a24cb6-1632-7c10-ab6c-135007ad168f, first submit)
+- **How was working on this job in our code base?** William’s two original files and H229’s helpers made the trial concrete. Testing STEP solid bounds exposed a placement error that the solid count alone missed.
+- **Any improvements you can think of?** Read the saved occurrence and copy counts into the brief, and include a translated row in the STEP check. Use separate fixtures for eight- and forty-station timings.

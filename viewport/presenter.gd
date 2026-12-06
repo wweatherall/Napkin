@@ -36,6 +36,11 @@ const SNAP_COLORS := {"endpoint": Color(0.1, 0.65, 0.1), "midpoint": Color(0.1, 
 	"on guide": GUIDE_COLOR, "guide crossing": Color(0.1, 0.65, 0.1),
 					  "on face": Color(0.2, 0.35, 0.95), "back face": Color(0.2, 0.35, 0.95), "face behind": Color(0.2, 0.35, 0.95)}
 const AXIS_COLORS := [Color(0.85, 0.15, 0.15, 0.16), Color(0.15, 0.65, 0.2, 0.16), Color(0.2, 0.35, 0.95, 0.16)]
+const GRID_LINE_PX := 1.0
+const AXIS_LINE_PX := 1.75
+const GRID_EXTENT := 2000.0   # mm: ground grid runs -2000..2000 on X and Y
+const AXIS_EXTENT := 10000.0  # mm: axes run 10 m each way so they don't visibly end at normal zoom
+const AXIS_LINE_COLORS := [Color(0.85, 0.1, 0.1), Color(0.1, 0.65, 0.1), Color(0.1, 0.25, 0.9)]
 
 var m                               # main.gd
 var sel                             # selection.gd: what to highlight, ghost and hide
@@ -295,6 +300,34 @@ func line_mesh(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bi
 		Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	mesh.surface_set_material(0, _line_mat(color, width_pt, m.overlay_bias if bias < 0.0 else bias))
 	return mesh
+
+
+## Build the ground grid and model axes (solid positive, dotted negative) under `parent`, returning the grid's material.
+func build_grid_and_axes(parent: Node3D) -> ShaderMaterial:
+	var segs := PackedVector3Array()
+	for i in range(-20, 21):
+		if i == 0: continue                             # positive (solid) and negative (dotted) axes draw along X=0 and Y=0
+		var s := float(i) * 100.0
+		segs.append_array([Vector3(s, -GRID_EXTENT, 0), Vector3(s, GRID_EXTENT, 0), Vector3(-GRID_EXTENT, s, 0), Vector3(GRID_EXTENT, s, 0)])
+	var grid := lines(segs, Color(0.62, 0.66, 0.7), GRID_LINE_PX, 0.0)
+	grid.name = "Grid"
+	var grid_mat: ShaderMaterial = grid.mesh.surface_get_material(0).duplicate()  # its own copy: the fade follows the camera
+	grid_mat.render_priority = -10  # drawn first, so axes and edges are never painted over where grid lines cross
+	grid.mesh.surface_set_material(0, grid_mat)
+	parent.add_child(grid)
+	var axis_names := ["X", "Y", "Z"]
+	var neg_dashes := int(AXIS_EXTENT / 20.0)
+	for ax in 3:
+		var dir := Geo.axis_vector(ax)
+		var color: Color = AXIS_LINE_COLORS[ax]
+		var pos := lines(PackedVector3Array([Vector3.ZERO, dir * AXIS_EXTENT]), color, AXIS_LINE_PX)
+		pos.name = "AxisPos" + axis_names[ax]
+		parent.add_child(pos)
+		var neg_segs := _dash_segments(PackedVector3Array([-dir * 8.0, -dir * AXIS_EXTENT]), neg_dashes)
+		var neg := lines(neg_segs, color, AXIS_LINE_PX)
+		neg.name = "AxisNeg" + axis_names[ax]
+		parent.add_child(neg)
+	return grid_mat
 
 
 func tri_mesh(tris_m: PackedVector3Array, mat: Material) -> ArrayMesh:
