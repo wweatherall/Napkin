@@ -381,3 +381,7 @@
 ### 2026-12-06 12:47 — H304 (gemini, fc64cb33-da82-431e-86ea-a527b3d671f8, first submit)
 - **How was working on this job in our code base?** Brief was clear and well-scoped; note that saved straight lines (pres.loose_lines) already populated edges and edge_direction in inference.gd:point() when on the picked plane, while the model axes and origin were missing.
 - **Any improvements you can think of?** None for this job; running quicktest and gate via job.py run worked smoothly.
+
+### 2026-12-06 13:18 — H314 (codex, 01a24cb6-1632-7c10-ab6c-135007ad168f, first submit)
+- **How was working on this job in our code base?** William’s two original files and H229’s helpers made the trial concrete. Testing STEP solid bounds exposed a placement error that the solid count alone missed.
+- **Any improvements you can think of?** Read the saved occurrence and copy counts into the brief, and include a translated row in the STEP check. Use separate fixtures for eight- and forty-station timings.
