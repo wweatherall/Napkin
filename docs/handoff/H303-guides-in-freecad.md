@@ -1,6 +1,6 @@
 ### H303 — Research: how FreeCAD could hold Napkin's guide lines
 
-Author: Claude (integrator) | Date: 2026-12-05 | Status: open | For: medium
+Author: Claude (integrator) | Date: 2026-12-05 | Status: answered | For: medium
 
 Completes: T243
 
@@ -37,3 +37,23 @@ Result line: the recommendation in one sentence and the cost per guide.
 
 Brief effort: files_read=4 questions=1 revisions=0 full=false
 Kind: research
+
+Response — Codex, 2026-12-06 (`codex/h303-guides-in-freecad`, `8045564a`)
+
+The [proposal](../proposals/T243-guides-in-freecad.md) and [probe](../../probes/H303-guides-in-freecad/README.md)
+cover timing, undo, reopen, drawing/export, and native references. FreeCAD 1.1.4 retained all 144 construction
+lines across reopen and restored the existing sketch in 93 add/undo cycles. The six sketches added 5,287 bytes
+to the 40-board fixture. The last two full-recompute comparisons were 16.48 → 17.20 ms and 16.33 → 16.00 ms.
+The TechDraw views, cut list, board list and GLB matched, with only revision labels differing in the shop SVG.
+
+From FreeCAD: a construction segment supplies no shape edge for projection. A defining edge moved both a Part
+Extrusion and a PartDesign Pad from Y = 20 to 35 mm. The Pad used a SubShapeBinder. When the edge was deleted,
+both boards remained valid at their old position with empty live reference lists, even after reopening.
+Undoing the deletion restored both links, including after a fresh save and reopen.
+
+Changed from the brief: the 40-board benchmark uses the App::Part / Part::Extrusion features that Napkin
+actually writes. A separate PartDesign Body and Pad check covers the native sketch workflow in the brief.
+
+Result: 8045564a; FreeCAD 1.1.4 probe rerun and clean job quick test (331 checks); keep guides Napkin-only because grouped
+construction lines expose no referenceable edges, and adding a native fixed guide to a sketch with 0, 12, or
+48 lines took median 1.26, 1.44, or 1.74 ms in probes/H303-guides-in-freecad.
