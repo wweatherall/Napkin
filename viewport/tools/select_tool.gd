@@ -1,11 +1,20 @@
 extends "res://tools/tool.gd"
 ## Select (Space): click a drawing or a board (from outside, its whole assembly or array row) to select it; Shift-click adds or
-## removes; click empty space to clear. Double-click enters an edit level; Esc goes up.
+## removes; click empty space to clear. Inside a board, pick geometry and grow the pick with repeated clicks.
+## Double-click enters an edit level; Esc clears geometric picks before leaving.
 ##
 ## Context-only: left-to-right box requires all projected triangles contained; right-to-left tests intersection.
 ## Entry points: Tool event methods, box_ids.
 
 const TOOL := {"id": "select", "label": "Select", "tip": "Select (Space)", "key": KEY_SPACE, "order": 10}   # the toolbar, the Tools menu and the key (tool_registry.gd)
+
+
+const GROWTH := ["part", "neighbors", "board"]
+const GROW_MS := 500
+
+var _last_part := {}
+var _last_press := 0
+var _growth_step := 0
 
 
 func hint() -> String:
@@ -19,7 +28,7 @@ func mouse_moved(screen: Vector2) -> void:
 		return
 	var bid := _picked_id(screen)
 	ctx.view.clear_preview()
-	if bid == "": return
+	if bid == "" or bid == ctx.selection.entered_board(): return
 	var drawing := ctx.model.drawing(bid)
 	if drawing.is_empty():
 		ctx.view.preview(ctx.model.unit_triangles(ctx.selection.unit_of(bid)), "hover")
@@ -36,11 +45,74 @@ func _picked_id(screen: Vector2) -> String:
 	return body if ctx.selection.in_context(body) and not ctx.selection.is_hidden(body) else ""
 
 
+func _part_at(screen: Vector2, bid: String) -> Dictionary:
+	var body := ctx.selection.entered_board()
+	if body == "" or ctx.selection.is_hidden(body) or (bid != "" and bid != body): return {}
+	var edge := ctx.pick.board_edge(screen, body)
+	if not edge.is_empty(): return edge
+	if bid == "": return {}
+	var hit := ctx.pick.hit_board(screen)
+	return ctx.model.face_at(body, hit.normal, hit.point) if hit.get("body", "") == body else {}
+
+
+func _same_part(pick: Dictionary, other: Dictionary) -> bool:
+	if pick == other: return true
+	if pick.body != other.get("body") or pick.has("a") != other.has("a"): return false
+	if pick.has("a"):
+		return Geo.edge_key(pick.a, pick.b) == Geo.edge_key(other.a, other.b)
+	# A new triangulation can move the canonical interior point of the same face.
+	return pick == ctx.model.face_at(other.body, other.normal, other.point)
+
+
+func _select_part(part: Dictionary, cmd: bool, native_double: bool) -> void:
+	if cmd:
+		_last_part = {}
+		var edges := ctx.selection.edges()
+		var faces := ctx.selection.faces()
+		var parts := edges if part.has("a") else faces
+		var match_index := parts.find_custom(func(other): return _same_part(part, other))
+		if match_index == -1: parts.append(part)
+		else: parts.remove_at(match_index)
+		ctx.selection.set_parts(edges, faces)
+		return
+	var now := Time.get_ticks_msec()
+	var within_time := now - _last_press <= GROW_MS or (native_double and _growth_step == 0)
+	var has_selection := not (ctx.selection.edges().is_empty() and ctx.selection.faces().is_empty() and ctx.selection.ids().is_empty())
+	_growth_step = mini(_growth_step + 1, GROWTH.size() - 1) if within_time and has_selection and _same_part(part, _last_part) else 0
+	_last_part = part
+	_last_press = now
+	match GROWTH[_growth_step]:
+		"part":
+			if part.has("a"): ctx.selection.set_parts([part], [])
+			else: ctx.selection.set_parts([], [part])
+		"neighbors":
+			ctx.selection.set_parts([], ctx.model.adjacent_faces(part))
+		"board":
+			ctx.selection.set_ids([part.body])
+
+
 func click(screen: Vector2) -> void:
+	_click(screen, false)
+
+
+func _click(screen: Vector2, native_double: bool) -> void:
 	anchor = screen; pressed = true; dragging = false
 	before = ctx.selection.ids()
-	additive = Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_META)
+	before_edges = ctx.selection.edges()
+	before_faces = ctx.selection.faces()
+	var cmd := Input.is_key_pressed(KEY_META)
+	additive = Input.is_key_pressed(KEY_SHIFT) or cmd
 	var bid := _picked_id(screen)
+	var part := _part_at(screen, bid)
+	if not part.is_empty():
+		_select_part(part, cmd, native_double)
+		return
+	_last_part = {}
+	if native_double:
+		reset()
+		ctx.selection.enter(bid)
+		if ctx.selection.entered_board() != "": ctx.view.clear_preview()
+		return
 	var unit := ctx.selection.unit_of(bid)
 	if unit.is_empty():
 		if not additive: ctx.selection.set_ids([])
@@ -61,8 +133,8 @@ func click(screen: Vector2) -> void:
 
 
 func double_click(screen: Vector2) -> void:
-	reset()
-	ctx.selection.enter(_picked_id(screen))
+	if dragging: reset()
+	_click(screen, true)
 
 
 var anchor := Vector2.ZERO
@@ -70,6 +142,8 @@ var pressed := false
 var dragging := false
 var additive := false
 var before: Array = []
+var before_edges: Array = []
+var before_faces: Array = []
 
 
 func in_gesture() -> bool:
@@ -77,7 +151,10 @@ func in_gesture() -> bool:
 
 
 func reset() -> void:
-	if dragging: ctx.selection.set_ids(before)
+	if dragging:
+		if before_edges.is_empty() and before_faces.is_empty(): ctx.selection.set_ids(before)
+		else: ctx.selection.set_parts(before_edges, before_faces)
+	_last_part = {}
 	pressed = false; dragging = false
 	ctx.view.clear_selection_box()
 
@@ -90,6 +167,7 @@ func release(screen: Vector2) -> void:
 	if not pressed: return
 	if screen.distance_to(anchor) > 6.0: dragging = true
 	if dragging:
+		_last_part = {}
 		var ids := box_ids(anchor, screen)
 		if additive:
 			for b in before:

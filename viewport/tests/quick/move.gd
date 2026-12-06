@@ -390,6 +390,8 @@ func _shortcut_entered_copy() -> void:
 	var on_copy := Vector3(230, 34, 18)
 	await harness._double_click_at(on_copy)
 	await harness._click_at(on_copy)
+	await harness._double_click_at(on_copy)
+	await harness._press()
 	await harness._key(KEY_M)
 	var member := harness.id("b2")
 	var isolated: bool = m.context == "component:" + member and m.move_state.get("body") == member
