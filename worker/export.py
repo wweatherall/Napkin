@@ -27,7 +27,71 @@ def cuts_of(model, obj):
     """Each cut-out / added piece on a board, one entry per solid (an array gives one per copy)."""
     dfn = model.definition(obj)
     out = []
+    board_bb = None
+    patterns = {}
     for f in getattr(dfn, "Group", []):
+        if f.TypeId == "PartDesign::LinearPattern":
+            for orig in getattr(f, "Originals", []):
+                patterns[orig.Name] = f
+    for f in getattr(dfn, "Group", []):
+        if f.TypeId == "PartDesign::Pocket" and getattr(f, "SSOp", ""):
+            prof = getattr(f, "Profile", None)
+            sk = prof[0] if prof else None
+            if sk is None or getattr(sk, "SSRole", "") not in ("rect-profile", "run-profile"):
+                continue
+            if sk.Shape is None or sk.Shape.isNull():
+                continue
+            if board_bb is None:
+                board_bb = model.world_shape(obj).BoundBox
+            sz = sk.Placement.Rotation.multVec(V(0, 0, 1))
+            cut_dir = sz if f.Reversed else sz * -1
+            depth = f.Length.Value if getattr(f, "Type", "") != "ThroughAll" else max(board_bb.DiagonalLength, 100.0)
+            lp = patterns.get(f.Name)
+            offsets = [V()]
+            if lp is not None and int(getattr(lp, "Occurrences", 1)) > 1:
+                step = getattr(lp, "SSCutStep", V())
+                offsets = [step * k for k in range(int(lp.Occurrences))]
+            ranges = json.loads(sk.SSOpRanges) if getattr(sk, "SSOpRanges", "") else {}
+            if ranges:
+                for key, span in ranges.items():
+                    if key.endswith(":copies"):
+                        op_id = key[:-len(":copies")]
+                        spans = span
+                    else:
+                        op_id = key
+                        spans = [span]
+                    for s0, s1 in spans:
+                        edges = [sk.Geometry[i].toShape() for i in range(s0, s1) if i < len(sk.Geometry) and not sk.getConstruction(i)]
+                        if not edges:
+                            continue
+                        try:
+                            face = Part.Face(Part.Wire(Part.__sortEdges__(edges)))
+                            face.Placement = sk.Placement
+                            ext_shape = face.extrude(cut_dir * depth)
+                        except Exception:
+                            continue
+                        bb = to_world(model, obj, ext_shape).BoundBox
+                        if bb.intersect(board_bb):
+                            bb = bb.intersected(board_bb)
+                        out.append({"op": op_id, "kind": "cut",
+                                    "lo": [bb.XMin, bb.YMin, bb.ZMin], "hi": [bb.XMax, bb.YMax, bb.ZMax]})
+                continue
+            for w in sk.Shape.Wires:
+                if not w.isClosed():
+                    continue
+                try:
+                    face = Part.Face(w)
+                    ext_shape = face.extrude(cut_dir * depth)
+                except Exception:
+                    continue
+                for off in offsets:
+                    shifted = ext_shape.translated(off) if off.Length > 0 else ext_shape
+                    bb = to_world(model, obj, shifted).BoundBox
+                    if bb.intersect(board_bb):
+                        bb = bb.intersected(board_bb)
+                    out.append({"op": f.SSOp, "kind": "cut",
+                                "lo": [bb.XMin, bb.YMin, bb.ZMin], "hi": [bb.XMax, bb.YMax, bb.ZMax]})
+            continue
         # only cut-outs made from a drawn rectangle (holes, pockets, dados) can be grabbed and moved:
         # a whole face pushed in or out, or an added piece, is the board itself as far as Move is concerned
         if f.TypeId != "Part::Cut" or not getattr(f, "SSOp", ""):
@@ -38,7 +102,8 @@ def cuts_of(model, obj):
             cutter = tool.Base if model.is_array(tool) else tool
             if getattr(getattr(cutter, "Base", None), "TypeId", "") != "Part::Plane":
                 continue
-            board_bb = model.world_shape(obj).BoundBox
+            if board_bb is None:
+                board_bb = model.world_shape(obj).BoundBox
             for sol in to_world(model, obj, tool.Shape).Solids:
                 bb = sol.BoundBox
                 if bb.intersect(board_bb):
@@ -83,10 +148,12 @@ def shape_key(obj):
     if t == "App::Link":
         lo = obj.LinkedObject
         return ("L", shape_key(lo)[1:] if lo is not None else None, str(obj.Placement))
-    if t == "App::Part":
+    if t in ("App::Part", "PartDesign::Body"):
         tip = getattr(obj, "Tip", None)
+        grp = obj.getParentGeoFeatureGroup() if hasattr(obj, "getParentGeoFeatureGroup") else None
+        p_pl = str(grp.Placement) if grp is not None else ""
         return ("P", obj.Name, tip.Name if tip is not None else None,
-                tip.Shape.hashCode() if tip is not None else 0, str(obj.Placement))
+                tip.Shape.hashCode() if tip is not None else 0, str(obj.Placement), p_pl)
     shp = getattr(obj, "Shape", None)
     return ("S", obj.Name, shp.hashCode() if shp is not None else 0, str(getattr(obj, "Placement", "")))
 

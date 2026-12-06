@@ -431,7 +431,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T251 | Toolbar icons: an original icon set as a mock-up for William, then in the app (U05) | On the board (H307, H312, H313) |
 | T252 | Follow Me: sweep a profile along a path, a later option after Fillet (William, 2026-12-06) | Parked |
 | T253 | Shift-click selects everything between two picks (the shortest connected path of edges)... | Parked |
-| T255 | PartDesign structure (A54): boards as Bodies (step 1), native rows (step 2), then H308 ... | On the board (H316, H317, H318) |
+| T255 | PartDesign structure (A54): boards as Bodies (step 1), native rows (step 2), then H308 ... | On the board (H317, H318) |
 | T256 | Integrator's feedback of 2026-12-06 (William: 'fix them yourself or spin up jobs'): rea... | On the board (H319) |
 
 ## Tunables

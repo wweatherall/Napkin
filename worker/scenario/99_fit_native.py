@@ -52,8 +52,8 @@ def run(ctx):
               b["b4"][0] == b["b6"][0] == 75000 - 1000 + 30 * 30 * 12, (b["b4"][0], b["b6"][0]))
         check("overhanging merge on a copy adds the whole rectangle, on every copy", round(b["b5"][0]) == 75000 - 1000 + 30 * 30 * 12, b["b5"][0])
         types = {o.TypeId for o in s.doc.Objects}
-        check("native feature tree", {"App::Part", "Part::Plane", "Part::Extrusion", "Part::MultiFuse", "Part::Cut", "Part::Compound",
-                                      "App::Link", "Part::Mirroring", "App::Placement"} <= types and "Part::Feature" not in types, types)   # copies are links (A22c)
+        check("native feature tree", {"PartDesign::Body", "Sketcher::SketchObject", "PartDesign::Pad", "PartDesign::Pocket",
+                                      "App::Link", "Part::Mirroring", "App::Placement"} <= types and "Part::Feature" not in types, types)
         check("one FreeCAD undo step per ok op", s.doc.UndoCount == sum(1 for _, v in ref_status if v == "ok"),
               (s.doc.UndoCount, len(ref_status)))
 
@@ -129,8 +129,11 @@ def run(ctx):
 
         # ---------- E. an edit made in FreeCAD ----------
         d = App.openDocument(model_path)
-        ext = [o for o in d.Objects if o.Label == "p1 push"][0]
-        ext.LengthFwd = 40                   # the shelf is now 40 thick, edited in FreeCAD
+        ext = [o for o in d.Objects if getattr(o, "SSOp", "") == "p1" and o.TypeId in ("PartDesign::Pad", "Part::Extrusion")][0]
+        if ext.TypeId == "PartDesign::Pad":
+            ext.Length = 40                  # the shelf is now 40 thick, edited in FreeCAD
+        else:
+            ext.LengthFwd = 40
         d.recompute()
         d.save()
         App.closeDocument(d.Name)
@@ -250,7 +253,11 @@ def run(ctx):
 
         def set_thickness(t):
             d = App.openDocument(jpath)
-            [o for o in d.Objects if o.TypeId == "Part::Extrusion" and getattr(o, "SSOp", "") == "p1"][0].LengthFwd = t
+            feat = [o for o in d.Objects if o.TypeId in ("PartDesign::Pad", "Part::Extrusion") and getattr(o, "SSOp", "") == "p1"][0]
+            if feat.TypeId == "PartDesign::Pad":
+                feat.Length = t
+            else:
+                feat.LengthFwd = t
             d.recompute()
             d.save()
             App.closeDocument(d.Name)
@@ -317,8 +324,8 @@ def run(ctx):
 
 
         vis, _ = gui_visibility(lpath)
-        tips = [n for n, t in names.items() if t == "Part::Cut"]
-        steps = [n for n, t in names.items() if t in ("Part::Extrusion", "Part::Compound")]
+        tips = [n for n, t in names.items() if t in ("PartDesign::Pocket", "Part::Cut")]
+        steps = [n for n, t in names.items() if t in ("PartDesign::Pad", "Sketcher::SketchObject", "Part::Extrusion", "Part::Compound")]
         origins = [n for n, t in names.items() if t in ("App::Origin", "App::Line", "App::Plane")]
         check("saved file has FreeCAD's view part: the board's solid shown, its steps and axes hidden",
               set(vis) == set(names) and all(vis[n] for n in tips) and not any(vis[n] for n in steps + origins), (tips, steps, vis))
@@ -547,7 +554,7 @@ def run(ctx):
         r1_verts = sorted((round(v.X, 3), round(v.Y, 3), round(v.Z, 3)) for v in r1_obj.Shape.transformed(s.model.body("b1").Placement.toMatrix()).Vertexes)  # in the world (A47)
         expected_verts = sorted([(50.0, -10.0, 0.0), (110.0, 70.0, 0.0), (70.0, 100.0, 0.0), (10.0, 20.0, 0.0)])
         check("rotated rect creates Part::Plane at rotated corners",
-              r1_obj.TypeId == "Part::Plane" and r1_verts == expected_verts, (r1_obj.TypeId, r1_verts))
+              r1_obj.TypeId in ("Part::Plane", "Sketcher::SketchObject") and r1_verts == expected_verts, (r1_obj.TypeId, r1_verts))
         rf = plane_fit.stock(s.model.body("b1"))
         check("extruded rotated rect produces rectangular stock",
               rf is not None and sorted(round(d, 3) for d in rf[3]) == [19.0, 50.0, 100.0], rf)

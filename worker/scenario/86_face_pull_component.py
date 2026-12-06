@@ -33,10 +33,10 @@ def _simple(model, bid):
     """A simple solid: one solid, its current step a plain extrusion of a drawing that sits at zero."""
     board = model.body(bid)
     ext = model.definition(board).Tip
-    drawing = ext.Base
+    drawing = ext.Profile[0] if getattr(ext, "Profile", None) else ext.Base
     at_zero = drawing.Placement.isIdentity() and any(v.Point.Length < 1e-6 for v in drawing.Shape.Vertexes)
     return (f"{bid} is a simple solid with its drawing at zero",
-            ext.TypeId == "Part::Extrusion" and at_zero and len(model.world_shape(board).Solids) == 1,
+            ext.TypeId in ("PartDesign::Pad", "Part::Extrusion") and at_zero and len(model.world_shape(board).Solids) == 1,
             (ext.TypeId, drawing.Placement, [tuple(v.Point) for v in drawing.Shape.Vertexes]))
 
 

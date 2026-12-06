@@ -28,7 +28,10 @@ def run(ctx):
     bore = [circle('bore', [100, 200, 18], 10, on='bottom'), push('bore_push', 'bore', -18, through=True)]
     ctx.step('round through hole', ctx.FIX + bore, lambda st, a, b: [ok(st, 2), only(a, b, {'bottom'}),
         ('exact round volume removed', abs(a['boards']['bottom']['vol'] - b['boards']['bottom']['vol'] - math.pi * 100 * 18) < 0.02, b['boards']['bottom']['vol']),
-        ('through expressions retained', bool(ctx.S.model.body('bottom').Tip.Tool.Links[0].ExpressionEngine), '')])
+        ('through expressions retained',
+         (ctx.S.model.body('bottom').Tip.Type == 'ThroughAll'
+          if ctx.S.model.body('bottom').Tip.TypeId == 'PartDesign::Pocket'
+          else bool(ctx.S.model.body('bottom').Tip.Tool.Links[0].ExpressionEngine)), '')])
     boss = [circle('boss', [180, 200, 18], 12, on='bottom'), push('boss_push', 'boss', 20)]
     ctx.step('round boss', ctx.FIX + boss, lambda st, a, b: [ok(st, 2), only(a, b, {'bottom'}),
         ('exact round volume added', abs(b['boards']['bottom']['vol'] - a['boards']['bottom']['vol'] - math.pi * 144 * 20) < 0.02, b['boards']['bottom']['vol'])])

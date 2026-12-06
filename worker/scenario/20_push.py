@@ -24,8 +24,10 @@ def run(ctx):
          b["boards"]["bottom"]["vol"])])
 
     # 2b. the board made thicker by its own FreeCAD value (the Properties panel, T46): the through-hole follows (I24)
-    BOTTOM_EXT = next(o.Name for o in S.doc.Objects if getattr(o, "SSOp", "") == "p_bottom" and o.TypeId == "Part::Extrusion")
-    THICK_PROP = {"id": "s2b", "type": "property_edit", "body": "bottom", "object": BOTTOM_EXT, "property": "LengthFwd",
+    BOTTOM_FEAT = next(o for o in S.doc.Objects if getattr(o, "SSOp", "") == "p_bottom"
+                       and o.TypeId in ("PartDesign::Pad", "Part::Extrusion"))
+    THICK_PROP = {"id": "s2b", "type": "property_edit", "body": "bottom", "object": BOTTOM_FEAT.Name,
+                  "property": "Length" if BOTTOM_FEAT.TypeId == "PartDesign::Pad" else "LengthFwd",
                   "value": "24mm", "mode": "value"}
     step("make the bottom 24 thick in its FreeCAD value", FIX + [THICK_PROP], lambda st, a, b: [
         ok(st, 1), only(a, b, {"bottom"}),

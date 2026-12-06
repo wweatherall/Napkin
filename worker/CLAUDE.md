@@ -45,13 +45,19 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   Contracts can use scalar `shared_fact(...)` references, resolved by `op_contracts.py` without importing FreeCAD.
 
 ## How a model is built
-- The .FCStd file is the model (A21). Each action becomes native features in one undo transaction (A22, A23):
-  board = App::Part with Part::Plane → Part::Extrusion, then booleans, and a `Tip` link.
-- Back-to-back cuts share one Part::Cut whose tool is a Part::Compound of cutters (`SSRole` = `cutters`);
-  back-to-back merges share one Part::MultiFuse (`SSRole` = `merge-run`) (A22b, Q20). Find a hole by its
-  cutter's `SSOp` (`cutter_of`, `tools_of`), not by its boolean. Older files keep one boolean per op; both work.
-- A cut pushed to the opposite face (op `"through": true`, cutter `SSThrough`) has expression-driven
-  LengthFwd/LengthRev that follow the board's extent (`through_all`, I24): it stays through when the board changes.
+- The .FCStd file is the model (A21). Each action becomes native features in one undo transaction (A22, A23, A54):
+  each new board is a `PartDesign::Body` (`AllowCompound = False`) with a placed `Sketcher::SketchObject` (no
+  generated-face attachment, A03) and a `PartDesign::Pad`, then `PartDesign::Pad` / `PartDesign::Pocket` features
+  with readable labels (`Board N`, `Board N sketch`, `Push`, `Cut`, `Hole run`, T178/I42). Legacy `App::Part` +
+  `Part::Plane` / `Part::Extrusion` / `Part::Cut` / `Part::MultiFuse` boards remain readable until converted with
+  `tools/UPDATE_OLD_FILES.py --partdesign`.
+- Back-to-back coplanar same-depth non-overlapping cuts on a `PartDesign::Body` share one `PartDesign::Pocket` and
+  sketch (`Hole run`, A22b/Q18); legacy boards share one `Part::Cut` (`SSRole` = `cutters`) or `Part::MultiFuse`
+  (`SSRole` = `merge-run`). A53: default pull off a face adds a `PartDesign::Pad` in the board's Body; ⌥ makes a
+  separate `PartDesign::Body` and places both in one `App::Part` component.
+- A cut pushed to the opposite face (op `"through": true`, `SSThrough`) uses native `PartDesign::Pocket`
+  `Type = ThroughAll` with `SideType = Symmetric` (or expression-driven `LengthFwd`/`LengthRev` on legacy boards,
+  `through_all`, I24): it stays through when the board changes.
 - components = App::Link; mirrors = Part::Mirroring; copied holes = Draft OrthoArray of the cutter.
 - Copies are linked (A22c, T12): copying a plain board first makes it a component (`as_component`); copies are
   App::Links to the shared definition. Nx and /N copies get an array holder (App::Placement, `SSRole` = `array`:

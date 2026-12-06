@@ -201,14 +201,24 @@ func _pocket_floor_tie() -> void:
 	m.sel.set_selection([body])
 	await harness._wait_properties()
 	var cutter_name := ""
+	var depth_prop := "LengthFwd"
 	for feature in m.properties_panel.data.get("objects", []):
-		if feature.type == "Part::Extrusion" and feature.label == pocket_a + " push":
+		if feature.type == "PartDesign::Pocket":
+			for entry in feature.get("fields", []):
+				if entry.get("path", "") == "SSOp" and entry.get("value", "") == pocket_a:
+					cutter_name = feature.name
+					depth_prop = "Length"
+					break
+			if cutter_name != "":
+				break
+		elif feature.type == "Part::Extrusion" and feature.label == pocket_a + " push":
 			cutter_name = feature.name
+			depth_prop = "LengthFwd"
 			break
 	var pocket_area := 100.0 * 60 + 100.0 * 40 - 40.0 * 40
 	var shallow_volume := 300.0 * 200 * 18 - pocket_area * 6
 	var deep_volume := 300.0 * 200 * 18 - pocket_area * 10
-	m._edit_property({"body": body, "object": cutter_name, "property": "LengthFwd", "value": "10mm", "mode": "value"})
+	m._edit_property({"body": body, "object": cutter_name, "property": depth_prop, "value": "10mm", "mode": "value"})
 	await harness._wait_confirm()
 	m.properties_panel.hide()
 	var volume: float = harness._bodies().get(body, {}).get("volume_mm3", 0)

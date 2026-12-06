@@ -403,6 +403,9 @@
 ### 2026-12-06 14:08 — H315 (gemini, a1ead002-e827-4fe3-b389-59ae809a35be, first submit)
 - **How was working on this job in our code base?** Clean digest brief; the 11 entries were easy to extract by heading and verify against main.
 - **Any improvements you can think of?** Added --lane N to tools/quicktest.sh as a P22 small fix from H302; remaining 7 live recommendations are in the handoff response.
+### 2026-12-06 15:21 — H316 (gemini, 2fe3bb03-481d-4d91-afa4-b11590c78da1, first submit)
+- **How was working on this job in our code base?** Brief and H314 spike docs were clear and directly usable; switching new_board to PartDesign::Body mechanically required updating call sites in move.py, plane_fit.py, export.py, naming.py, assembly.py, and property_panel.gd.
+- **Any improvements you can think of?** Note in H316-style briefs when switching a core container type that sibling worker modules checking obj.TypeId == 'App::Part' will need mechanical updates, and keep test_link.py / test_link_composite.py helpers feature-type agnostic.
 ### 2026-12-06 14:12 — H309 (codex, 01a24ce4-0c8d-7881-8a1c-8fe76ac8b7a1, first submit)
 - **How was working on this job in our code base?** The reference formats and plank checks were clear. The old whole-board clicks in the Move and Properties fixtures exposed exactly which callers needed the new three-click setup.
 - **Any improvements you can think of?** Call out the existing entered-board fixtures in the reading path when a brief changes what a click selects. The dedicated ToolContext run separated interface verification from time spent waiting for shared test lanes.

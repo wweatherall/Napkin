@@ -6,16 +6,26 @@ requires = ()
 
 
 def _cutter(doc, oid):
-    return next((o for o in doc.Objects if getattr(o, "SSOp", "") == oid and o.TypeId == "Part::Extrusion"), None)
+    return next((o for o in doc.Objects if getattr(o, "SSOp", "") == oid
+                 and o.TypeId in ("PartDesign::Pocket", "Part::Extrusion")), None)
+
+
+def _depth_prop(feat):
+    return "Length" if feat is not None and feat.TypeId == "PartDesign::Pocket" else "LengthFwd"
+
+
+def _depth_val(feat):
+    return getattr(feat, _depth_prop(feat)).Value
 
 
 def _length_expr(ext):
-    return next((expr for path, expr in getattr(ext, "ExpressionEngine", []) if path.lstrip(".") == "LengthFwd"), "")
+    prop = _depth_prop(ext)
+    return next((expr for path, expr in getattr(ext, "ExpressionEngine", []) if path.lstrip(".") == prop), "")
 
 
-def _prop_depth(oid, ext_name, value):
+def _prop_depth(oid, ext_name, value, prop="Length"):
     return {"id": oid, "type": "property_edit", "body": "bottom", "object": ext_name,
-            "property": "LengthFwd", "value": value, "mode": "value"}
+            "property": prop, "value": value, "mode": "value"}
 
 
 def run(ctx):
@@ -54,11 +64,11 @@ def run(ctx):
     ext_a = _cutter(ctx.S.doc, "p_tie_a")
     ext_b = _cutter(ctx.S.doc, "p_tie_b")
     a_name = ext_a.Name
-    deep_a = _prop_depth("e_tie_a10", a_name, "10mm")
+    deep_a = _prop_depth("e_tie_a10", a_name, "10mm", _depth_prop(ext_a))
     ctx.S.sync(ops_ab + [deep_a])
     vol_10 = snap(ctx.S)["boards"]["bottom"]["vol"]
     ctx.check("cut tie follow: property_edit accepted", ctx.S.status()[-1]["status"] == "ok", ctx.S.status()[-1])
-    ctx.check("cut tie follow: B LengthFwd becomes 10", abs(ext_b.LengthFwd.Value - 10.0) < 1e-4, ext_b.LengthFwd.Value)
+    ctx.check("cut tie follow: B LengthFwd becomes 10", abs(_depth_val(ext_b) - 10.0) < 1e-4, _depth_val(ext_b))
     ctx.check("cut tie follow: volume reflects both pockets at 10 mm",
               abs(vol_10 - (V0 - AREA_AB * 10)) < 0.1, (vol_10, V0 - AREA_AB * 10))
 
@@ -71,7 +81,7 @@ def run(ctx):
     ctx.check("cut tie detach: push floor accepted", ctx.S.status()[-1]["status"] == "ok", ctx.S.status()[-1])
     ctx.check("cut tie detach: B has no LengthFwd expression", not _length_expr(ext_b), ext_b.ExpressionEngine)
     ctx.check("cut tie detach: B SSTiedTo is empty", getattr(ext_b, "SSTiedTo", None) == "", getattr(ext_b, "SSTiedTo", None))
-    ctx.check("cut tie detach: B keeps LengthFwd 6", abs(ext_b.LengthFwd.Value - 6.0) < 1e-4, ext_b.LengthFwd.Value)
+    ctx.check("cut tie detach: B keeps LengthFwd 6", abs(_depth_val(ext_b) - 6.0) < 1e-4, _depth_val(ext_b))
     ctx.check("cut tie detach: refined floor is 2 mm deeper",
               abs(vol_det - (V0 - AREA_AB * 8)) < 0.1, (vol_det, V0 - AREA_AB * 8))
 
@@ -84,8 +94,8 @@ def run(ctx):
     ctx.S.sync(ops_ab + [deep_a])
     vol_10_again = snap(ctx.S)["boards"]["bottom"]["vol"]
     ctx.check("cut tie detach undo: A=10 takes B again",
-              abs(ext_b.LengthFwd.Value - 10.0) < 1e-4 and abs(vol_10_again - (V0 - AREA_AB * 10)) < 0.1,
-              (ext_b.LengthFwd.Value, vol_10_again))
+              abs(_depth_val(ext_b) - 10.0) < 1e-4 and abs(vol_10_again - (V0 - AREA_AB * 10)) < 0.1,
+              (_depth_val(ext_b), vol_10_again))
 
     # 3. Chain: C tied to B's floor -> A=10 takes B and C
     ops_abc = ops_ab + PC
@@ -96,9 +106,9 @@ def run(ctx):
     ctx.S.sync(ops_abc + [deep_a])
     vol_abc_10 = snap(ctx.S)["boards"]["bottom"]["vol"]
     ctx.check("cut tie chain: A=10 takes B and C",
-              abs(ext_b.LengthFwd.Value - 10.0) < 1e-4 and abs(ext_c.LengthFwd.Value - 10.0) < 1e-4
+              abs(_depth_val(ext_b) - 10.0) < 1e-4 and abs(_depth_val(ext_c) - 10.0) < 1e-4
               and abs(vol_abc_10 - (V0 - AREA_ABC * 10)) < 0.1,
-              (ext_b.LengthFwd.Value, ext_c.LengthFwd.Value, vol_abc_10))
+              (_depth_val(ext_b), _depth_val(ext_c), vol_abc_10))
 
     # Save and reopen: ties persist and A=10 still takes B and C
     ctx.S.sync(ops_abc)
@@ -115,12 +125,12 @@ def run(ctx):
     ctx.check("cut tie reopen: C expression and SSTiedTo survive",
               re_c is not None and bool(_length_expr(re_c)) and getattr(re_c, "SSTiedTo", "") == "p_tie_b",
               (getattr(re_c, "ExpressionEngine", None), getattr(re_c, "SSTiedTo", None)))
-    ctx.S.sync(ops_abc + [_prop_depth("e_tie_a10_re", re_a.Name, "10mm")])
+    ctx.S.sync(ops_abc + [_prop_depth("e_tie_a10_re", re_a.Name, "10mm", _depth_prop(re_a))])
     vol_re_10 = snap(ctx.S)["boards"]["bottom"]["vol"]
     ctx.check("cut tie reopen: A=10 still takes B and C",
-              abs(re_b.LengthFwd.Value - 10.0) < 1e-4 and abs(re_c.LengthFwd.Value - 10.0) < 1e-4
+              abs(_depth_val(re_b) - 10.0) < 1e-4 and abs(_depth_val(re_c) - 10.0) < 1e-4
               and abs(vol_re_10 - (V0 - AREA_ABC * 10)) < 0.1,
-              (re_b.LengthFwd.Value, re_c.LengthFwd.Value, vol_re_10))
+              (_depth_val(re_b), _depth_val(re_c), vol_re_10))
 
     ctx.S.sync(ctx.FIX)
     ctx.check("cut tie story: undo back to fixture", snap(ctx.S) == ctx.S0)
@@ -136,9 +146,9 @@ def run(ctx):
             ok(st, 2), only(a, b, {"bottom"}),
             ("plain untied cut", ext is not None and not _length_expr(ext) and getattr(ext, "SSTiedTo", None) == "",
              (getattr(ext, "ExpressionEngine", None), getattr(ext, "SSTiedTo", None))),
-            ("depth is 6 mm", ext is not None and abs(ext.LengthFwd.Value - 6.0) < 1e-4
+            ("depth is 6 mm", ext is not None and abs(_depth_val(ext) - 6.0) < 1e-4
              and abs(b["boards"]["bottom"]["vol"] - (V0 - 40 * 40 * 6)) < 0.1,
-             (getattr(ext, "LengthFwd", None), b["boards"]["bottom"]["vol"])),
+             (getattr(ext, _depth_prop(ext), None), b["boards"]["bottom"]["vol"])),
         ]
 
     ctx.step("to_face on open point makes plain untied cut", ctx.FIX + open_cut, check_open)
