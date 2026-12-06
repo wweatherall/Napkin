@@ -1,6 +1,6 @@
 ### H301 — Corner-arc guide lines: dotted lines across the face from a corner arc's tangent points
 
-Author: Claude (integrator) | Date: 2026-12-05 | Status: queued (after H300) | For: medium
+Author: Claude (integrator) | Date: 2026-12-05 | Status: answered | For: medium
 
 Item: T244 | Builds on: H300
 
@@ -48,3 +48,15 @@ Result line: how corner arcs were found on a face; anything that looked cluttere
 
 Brief effort: files_read=5 questions=1 revisions=0 full=false
 Kind: feature
+
+### Response (2026-12-06, Gemini)
+Branch: `gemini/h301-corner-arc-guide-lines` | Commit: `b25b8595`
+
+- Implemented `dashed(segments, color)` and `clear_dashed()` on `ToolContext.ViewCapability` (`viewport/tool_context.gd`) backed by `draw_dashed` / `clear_dashed` and a lazy `dashed_lines: MeshInstance3D` in `viewport/presenter.gd` (dashing each segment with `selection_view.gd`'s formula `clampi(ceili(length / 20.0), 2, 30)`).
+- Added `dashed` and `clear_dashed` to `ALLOW["view"]` and unit checks in `viewport/test_tool_context.gd`.
+- Implemented corner-arc detection and guide rendering in `viewport/tools/arc_tool.gd`: `_corner_arc_guides` reads saved arcs from `ctx.model.lines_on(on, normal, point)` (filtering `line.has("mid")`), matches ends on adjoining `_plane_outline` edges at equal setback with `mid` within `GEOMETRY_TOLERANCE_MM` of `_fillet`'s tangent midpoint, casts rays square to each edge across the face (`_ray_outline_hit` + `_point_in_face`), and draws them in `Color(0.95, 0.72, 0.30)` while 2-Point mode is active (idle or mid-gesture) and clears them when leaving the face, switching to Centre, or resetting/switching tools.
+- Added 6 quick-test checks in `viewport/tests/quick/arc.gd` (`_corner_arc_guides_check`) and updated `viewport/tools/CLAUDE.md`.
+- Verified: `CHECK_THE_SCRIPTS_PARSE.sh` passed; `TEST_YOUR_CODE_FAST.sh` passed (`QUICK 595 passed, 0 failed` in 169.1 s, all 33 feature suites including `TOOL CONTEXT TESTS: 204 passed, 0 failed`); `TEST_BEFORE_MERGING.sh` passed on `b25b8595` (`GATE PASS`, `QUICK 595 passed, 0 failed` in 174.4 s, 285 s total).
+- IDs added: none. Open questions: none.
+
+Result: b25b8595; QUICK 595/595, 33/33 feature suites, GATE PASS (285 s); found corner arcs from ctx.model.lines_on by matching adjoining _plane_outline edges at equal setback and _fillet tangent midpoint, and drew amber dashed guide lines across the face via ctx.view.dashed; no clutter observed on a single- or multi-corner face because each arc draws only two short-dashed inward rays across its own face.
