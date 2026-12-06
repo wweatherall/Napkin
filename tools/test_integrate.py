@@ -1439,5 +1439,33 @@ check("batch leaves out the conflicting job and the one built on it, lists both,
       and not sh(x_root, "git", "status", "--porcelain", "--untracked-files=no").stdout.strip(), x_out)
 shutil.rmtree(x_root)
 
+# A brief main only re-statused (queued -> open on unblocking) while the job was taken settles to the branch's copy;
+# one whose text main changed too stays for a person.
+def _status_conflict(main_body):
+    root = repo()
+    brief = "docs/handoff/H9-x.md"
+    head = "### H9 - x\n\nAuthor: c | Status: {} | For: small\n\nRequest: do x.\n"
+    write(root, brief, head.format("queued (after H8)"))
+    sh(root, "git", "add", "-A"); sh(root, "git", "commit", "-qm", "brief")
+    base = sh(root, "git", "rev-parse", "HEAD").stdout.strip()
+    sh(root, "git", "checkout", "-qb", "agent/h9")
+    theirs = head.format("answered") + "\nResponse: done.\n"
+    write(root, brief, theirs); sh(root, "git", "commit", "-qam", "answer")
+    sh(root, "git", "checkout", "-q", "main")
+    write(root, brief, main_body(head)); sh(root, "git", "commit", "-qam", "unblock")
+    sh(root, "git", "merge", "--no-ff", "--no-commit", "agent/h9")
+    conflicts = sh(root, "git", "diff", "--name-only", "--diff-filter=U").stdout.split()
+    done = integrate.settle_status_only_briefs(root, base, "agent/h9", conflicts)
+    text = open(os.path.join(root, brief)).read()
+    shutil.rmtree(root)
+    return conflicts, done, text, theirs
+
+
+c, d, t, theirs = _status_conflict(lambda h: h.format("open"))
+check("a brief main only re-statused takes the branch's copy", c == ["docs/handoff/H9-x.md"] and d == c and t == theirs,
+      (c, d, t))
+c, d, t, _ = _status_conflict(lambda h: h.format("open").replace("do x", "do y"))
+check("a brief whose text main changed too is left for a person", c and d == [] and "<<<<<<<" in t, (c, d, t))
+
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary

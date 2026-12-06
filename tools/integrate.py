@@ -788,6 +788,27 @@ def prepare_log(s):
     return s
 
 
+def settle_status_only_briefs(root, base, branch, conflicts):
+    """A brief in docs/handoff/ that conflicts only because main changed its Author/Status line since the branch
+    left (queued -> open on unblocking, while the job had already been taken) takes the branch's copy, which carries
+    the job's own status and response. Returns the files written."""
+    done = []
+    for f in conflicts:
+        if not (f.startswith("docs/handoff/") and f.endswith(".md")):
+            continue
+        ours, old = (git("show", f"{ref}:{f}", root=root) for ref in ("HEAD", base))
+        theirs = git("show", f"{branch}:{f}", root=root)
+        if ours.returncode or old.returncode or theirs.returncode:
+            continue
+        a, b = ours.stdout.splitlines(), old.stdout.splitlines()
+        if len(a) != len(b) or any(x != y and not (x.startswith("Author:") and y.startswith("Author:"))
+                                   for x, y in zip(a, b)):
+            continue
+        open(os.path.join(root, f), "w", encoding="utf-8").write(theirs.stdout)
+        done.append(f)
+    return done
+
+
 def merge_branch(s):
     root, branch = s.root, s.branch
     git("merge", "--no-ff", "--no-commit", branch, root=root)
@@ -835,8 +856,11 @@ def settle_conflicts(s):
             if text != merged:
                 open(bpath, "w", encoding="utf-8").write(text)
                 say(f"kept main's Order line, job table and Notes in BOARD.md (the branch had changed {', '.join(changed)})")
+    briefs = settle_status_only_briefs(root, base, branch, conflicts)
+    for f in briefs:
+        say(f"{f}: took the branch's (main had only changed its Status line, e.g. on unblocking it)")
     moved_rulings = {sort_decision_log.RULINGS_DIR + "/" + ident + ".md"
-                     for ident in sort_decision_log.move_process_rulings(root, out=say)}
+                     for ident in sort_decision_log.move_process_rulings(root, out=say)} | set(briefs)
     # Before staging anything: staging clears git's "unmerged" mark even with conflict markers still in a file.
     left = [f for f in conflicts if f not in (handoff.HANDOFF, LOG, ARCHIVE, job.BOARD) and f not in moved_rulings]
     if left:
