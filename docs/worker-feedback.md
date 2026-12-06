@@ -388,3 +388,7 @@
 ### 2026-12-06 13:18 — H314 (codex, 01a24cb6-1632-7c10-ab6c-135007ad168f, first submit)
 - **How was working on this job in our code base?** William’s two original files and H229’s helpers made the trial concrete. Testing STEP solid bounds exposed a placement error that the solid count alone missed.
 - **Any improvements you can think of?** Read the saved occurrence and copy counts into the brief, and include a translated row in the STEP check. Use separate fixtures for eight- and forty-station timings.
+
+### 2026-12-06 15:15 — H320 (claude, 5d62abc4-8193-4063-be5a-a92b5b065534, first submit)
+- **How was working on this job in our code base?** Brief was clear; forcing the lock via env var made the check easy. The by-hand run took 8 minutes because the budget check only happens after the gate.
+- **Any improvements you can think of?** A NIGHT_SKIP_MUTATION / dry-run knob and a way to point the record at a scratch file would avoid touching the real napkin-night.jsonl when testing.
