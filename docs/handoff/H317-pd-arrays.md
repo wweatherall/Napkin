@@ -1,6 +1,6 @@
 ### H317 — Native rows: Draft link arrays of Bodies and components (step 2)
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: queued (after H316) | For: large
+Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: large
 
 Item: T255 | Builds on: H316
 

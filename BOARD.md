@@ -73,15 +73,15 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H302 | large | Answered: for review | The Guide tool (T): grey dashed guides you snap to, saved with the model | [H302](docs/handoff/H302-guide-tool.md) |  |
-| H307 | medium, Gemini | In progress (gemini since 15:46) | Toolbar icons: an original icon set by Gemini (Neon, medium), as a mock-up for William | [H307](docs/handoff/H307-toolbar-icons-neon.md) |  |
+| H307 | medium, Gemini | **Done**: for review (gemini) | Toolbar icons: an original icon set by Gemini (Neon, medium), as a mock-up for William | [H307](docs/handoff/H307-toolbar-icons-neon.md) |  |
 | H308 | large | Queued | Operations stack on an array from outside, on its component from inside | [H308](docs/handoff/H308-array-stacking.md) | H317 |
 | H310 | large | In progress (claude since 15:51) | The Fillet tool | [H310](docs/handoff/H310-fillet-tool.md) |  |
 | H311 | large | Queued | Solid tools: Union, Subtract, Intersect, Trim | [H311](docs/handoff/H311-solid-tools.md) | H318 |
-| H312 | medium, Claude | **Ready** | Toolbar icons: an original icon set by Claude (Opus, medium), as a mock-up for William | [H312](docs/handoff/H312-toolbar-icons-opus.md) |  |
-| H313 | medium, Codex | **Ready** | Toolbar icons: an original icon set by Codex (Sol, medium), as a mock-up for William | [H313](docs/handoff/H313-toolbar-icons-sol.md) |  |
+| H312 | medium, Claude | **Done**: for review (claude) | Toolbar icons: an original icon set by Claude (Opus, medium), as a mock-up for William | [H312](docs/handoff/H312-toolbar-icons-opus.md) |  |
+| H313 | medium, Codex | **Done**: for review (codex) | Toolbar icons: an original icon set by Codex (Sol, medium), as a mock-up for William | [H313](docs/handoff/H313-toolbar-icons-sol.md) |  |
 | H317 | large | **Ready** | Native rows: Draft link arrays of Bodies and components (step 2) | [H317](docs/handoff/H317-pd-arrays.md) |  |
 | H318 | large | Queued | Native linked cuts, fits and mirrors on Bodies (step 4) | [H318](docs/handoff/H318-pd-cuts-fits-mirrors.md) | H308 |
-| H322 | small | **Ready** | Worker feedback digest: 21 entries | [H322](docs/handoff/H322-feedback-digest.md) |  |
+| H322 | small | In progress (gemini since 16:01) | Worker feedback digest: 21 entries | [H322](docs/handoff/H322-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
