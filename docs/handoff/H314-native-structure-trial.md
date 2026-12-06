@@ -1,6 +1,6 @@
 ### H314 — Native structure trial: Napkin's file two ways, against William's FreeCAD-made one
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: large
+Author: Claude (integrator) | Date: 2026-12-06 | Status: answered | For: large
 
 Completes: T254 | Builds on: H229
 
@@ -67,3 +67,17 @@ output; William's two files are unchanged.
 Result line: the object counts (FreeCAD-made, today, A, B) and the recommendation.
 
 Kind: trial
+
+Response — Codex, 2026-12-06: `codex/h314-native-structure-trial`, trial `1fe712cf`.
+
+Recommend B. A PartDesign Body keeps the profiles, Pads and Pockets editable in one board definition. A Draft Link Array repeats a Body or an App Part containing multiple Bodies. The trial found a native path for each PartDesign capability and the build can proceed under William’s standing go-ahead. H308 should follow the Body and row prerequisites listed in the [trial report](../spikes/t254/README.md). No decision IDs were added.
+
+FreeCAD 1.1.4 rebuilt the journal and matched the historical solid occupancy in both directions. The GUI macro checked the radius, height, count and applicable station moves and reopened the inside and outside cut fixtures. All five models generated TechDraw and round-tripped STEP solid counts and world bounds with the documented export route. Both source hashes matched before and after. A rebuilt the row faster than B. B’s 48-hole run used 13 objects instead of 109, with the timing winner varying across runs.
+
+Changed from the brief: The saved Napkin journal has seven stations and William’s PartDesign pattern has six. The trial rebuilds the actual counts and uses separate eight- and forty-station variants for timing. William’s Allow Compound setting keeps the LinearPattern occurrences as separate solids.
+
+Follow-up: Direct assembly STEP dropped the world translation of a compact Draft row in both structures. Gate the native arrays on the verified evaluated-world STEP export and on GUI restore and picking from a worker-authored save.
+
+For the integrator: Re-brief H308 after the native Body and row jobs. Keep historical `group` and `share_piece` pulls as separate linked pieces when converting so the A53 default applies to new pulls.
+
+Result: 1fe712cf; FreeCAD 1.1.4 headless and GUI trials passed, Napkin quick passed 336 tools checks; saved objects William 14, Today 58, A 15, B 15. Recommend PartDesign Bodies with Draft Link Arrays. The separate-piece B variant uses 33 objects.
