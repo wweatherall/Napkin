@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <!-- Undo (⌘Z): chunky counter-clockwise return arrow -->
+  <path d="M9.6 5.2 L3.4 10.2 L9.6 15.2 L9.6 12 L14.2 12 C16.4 12 17.6 13.2 17.6 15 C17.6 16.5 16.5 17.6 14.6 17.8 L12.2 17.8 L12.2 20.6 L15 20.6 C18.5 20.4 20.8 18 20.8 14.8 C20.8 11.2 18.2 8.6 14.2 8.6 L9.6 8.6 Z"
+        fill="#f7f3ea" stroke="#2d3037" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>
