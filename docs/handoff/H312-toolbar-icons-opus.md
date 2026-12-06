@@ -1,6 +1,6 @@
 ### H312 — Toolbar icons: an original icon set by Claude (Opus, medium), as a mock-up for William
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: medium, claude
+Author: Claude (integrator) | Date: 2026-12-06 | Status: answered | For: medium, claude
 
 Completes: T251
 
@@ -34,3 +34,25 @@ errors; each SVG is valid and under 4 KB.
 Result line: the model you ran as, the icon list, and any tool whose icon was hard to make clear.
 
 Kind: design
+
+**Response** (Claude, Opus 5.5 at medium, 2026-12-06; branch claude/h312, commit a99f1f2):
+docs/design/toolbar-icons/opus/ holds 16 SVGs (24 × 24, 1.5 px round strokes): select, paint, rect, circle, polygon,
+line, arc, push, guide, move (the 10 tools in viewport/tools/), undo, redo, drawing (the command buttons), grid,
+newboard (the toggles) and properties. The line work is currentColor, so it takes the toolbar's ink in light and dark.
+The only colours are two wood tones (#a8743f solid for boards, #d4a66c at 50% for faces) and white at 45% (pointer,
+sheet, knobs). The fills are translucent so dark-mode ink stays visible over them. No blue, teal, violet, amber or red
+is used (G20). index.html (built by build.py, SVGs inline, no scripts, no network) shows today's text toolbar and the
+icon toolbar side by side, light and dark, with Push/Pull and Grid snap pressed and a tooltip (name and key) on each
+icon, then the whole set at 24 px and 48 px with names and keys. Measured in Chrome at 1400 px, the tool segment
+shrinks from about 690 px of words to about 310 px of icons.
+Verified: build.py checks that every tool in viewport/tools/ has an icon and that every SVG parses and is under 4 KB
+(largest 663 bytes); xmllint is clean; I checked headless-Chrome screenshots of both themes, including the strip
+enlarged 3×.
+Changed from the brief: it asked for the tools and toggles; I also drew Undo, Redo, Drawing and Properties; they are
+toolbar items too, and William can see the whole strip at once.
+Changed from the brief: it named only SVGs and index.html; I added build.py to inline the SVGs into index.html
+(file:// pages can't fetch them, and an <img> can't take the page's ink colour); rerun it after editing an SVG.
+Follow-up: Paint has no key; its icon shows a brush loaded with wood over a plank. It was the hardest icon to make
+clear (the first version read as a blob at 20 px).
+Result: a99f1f2; quick test passed (tools scope, app tests skipped: no app files changed), build.py checks 16/16;
+Opus icon set: select, paint, rect, circle, polygon, line, arc, push, guide, move, undo, redo, drawing, grid, newboard, properties; hardest: Paint, then Guide (ruler and dashed line, not a tape measure)
