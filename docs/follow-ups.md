@@ -98,3 +98,4 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - (H304, 2026-12-06) Guide snapping to the model axes uses the positive 2000 mm only (`AXIS_LENGTH` in
   inference.gd). After H305 lengthens the axes and draws their negative halves, make the axis snap follow the drawn
   length, both directions, from one shared constant.
+- H314 (2026-12-06): Direct assembly STEP dropped the world translation of a compact Draft row in both structures. Gate the native arrays on the verified evaluated-world STEP export and on GUI restore and picking from a worker-authored save.

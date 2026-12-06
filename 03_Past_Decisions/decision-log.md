@@ -434,7 +434,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T251 | Toolbar icons: an original icon set as a mock-up for William, then in the app (U05) | On the board (H307, H312, H313) |
 | T252 | Follow Me: sweep a profile along a path, a later option after Fillet (William, 2026-12-06) | Parked |
 | T253 | Shift-click selects everything between two picks (the shortest connected path of edges)... | Parked |
-| T254 | Native structure trial: rebuild 'morror array holes' through Napkin's worker two ways (... | On the board (H314) |
+| T254 | Native structure trial: rebuild 'morror array holes' through Napkin's worker two ways (... | Open |
 
 ## Tunables
 
