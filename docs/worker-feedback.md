@@ -362,3 +362,7 @@
 ### 2026-12-05 12:09 — H299 (codex, 01a2471d-271c-7ca2-b898-695530313e1d, first submit)
 - **How was working on this job in our code base?** The scenario wrapper made it possible to check an operation before a later operation could change its result. The fit decision gave me a precise answer for Fully reach on a slope.
 - **Any improvements you can think of?** Let --modules restrict ordinary mutation runs, let scoring resume a journal, and keep timed-out trials separate from killed mutations in its summary.
+
+### 2026-12-06 00:08 — H303 (codex, 01a249e8-ebaa-7261-83a5-e6f981d2811e, first submit)
+- **How was working on this job in our code base?** The Session API made it possible to measure real Napkin boards and exercise the existing drawing and export paths in the same native FreeCAD run.
+- **Any improvements you can think of?** A reusable FreeCAD probe launcher that isolates configuration and surfaces the first Python traceback would save setup and debugging time on research jobs.
