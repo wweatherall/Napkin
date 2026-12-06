@@ -1,6 +1,6 @@
 ### H302 — The Guide tool (T): grey dashed guides you snap to, saved with the model
 
-Author: Claude (integrator) | Date: 2026-12-05 | Status: open | For: large
+Author: Claude (integrator) | Date: 2026-12-05 | Status: answered | For: large
 
 Completes: T244
 
@@ -81,3 +81,22 @@ Result line: the snap order chosen if it differed; anything about the gesture th
 
 Brief effort: files_read=9 questions=3 revisions=0 full=false
 Kind: feature
+
+Response — Codex, 2026-12-06: `codex/h302-guide-tool`, implementation `9d9f558d`. Implements I90 and I91 using protocol 41. Napkin saves guide lines, guide points and Delete Guides in the model journal. The presenter rebuilds the active guides on document sync so undo and redo show immediately. Snapping follows endpoint, midpoint, guide crossing, on edge, then on guide. Guide crossings include board and profile edges.
+
+Napkin chooses a line or point from the starting snap. It supports I43 drag-release and extends an edge on double-click. SketchUp documents separate line and point modes. [SketchUp guide gestures](https://help.sketchup.com/en/using-guides)
+
+From FreeCAD: The deep guide scenario confirmed that guide actions leave the native object and board lists and cut volumes intact. Removing a guide suffix, including after reopen, took zero FreeCAD undo steps and preserved the cut without rebuilding. Saving another guide preserved the existing GLB file.
+
+Changed from the brief: `viewport/document.gd` registers the two journal op IDs and `viewport/measure_box.gd` routes Guide through the existing typed-length evaluator.
+Changed from the brief: `worker/model.py` skips recompute and fit work for journal-only handlers, so a guide makes no FreeCAD changes.
+Changed from the brief: `viewport/ui.gd` reduces horizontal segment padding to keep all tool labels visible at the existing 1280 px toolbar width.
+Changed from the brief: `worker/scenario/99_op_registry.py` includes the two new ops and their mixin in the registry check.
+Changed from the brief: `viewport/main.gd` wires the presenter to the document's sync signal and the Edit menu to the document's op entry point. It shows the guide snap in the tooltip.
+Changed from the brief: The commit hook regenerated `docs/dependency-map.md` for the new files.
+Follow-up: Select and delete an individual guide.
+Follow-up: Hide and show guides.
+
+The parallel gate hit the job runner limit under heavy load. The passing rerun batched script parsing and ran one viewport window at a time with the same checks.
+
+Result: 9d9f558d; full gate passed with 618 viewport, 1,687 deep FreeCAD scenario and 339 op contract checks, all six recorded suites matched; T makes saved grey guides and points, Shift+T turns grain, and Delete Guides undoes immediately. Follow-ups are selecting and deleting one guide and hiding guides.
