@@ -17,6 +17,10 @@ var _sibling_overlay: MeshInstance3D
 var _sibling_key := ""              # the siblings now tinted ("-": out of date, draw again)
 var mat_ghost: StandardMaterial3D
 var mat_hidden_ghost: StandardMaterial3D
+var _face_body := ""
+var _face_mesh := PackedVector3Array()
+var _face_edges := PackedVector3Array()
+var _face_regions: FaceRegions
 
 
 func _init(p) -> void:
@@ -184,10 +188,145 @@ func show_selection() -> void:
 		if not drawing.is_empty():
 			t.append_array(drawing.tris)
 			segments.append_array(drawing.segments)
+	for edge in pres.sel.edges:
+		if not pres.sel.is_hidden(edge.body) and _has_edge(edge):
+			segments.append_array([edge.a, edge.b])
+	for face in pres.sel.faces:
+		if pres.sel.is_hidden(face.body): continue
+		var regions := _regions(face.body)
+		var index := regions.find(face.normal, face.point)
+		if index >= 0: t.append_array(regions.faces[index].tris)
 	_sel_overlay.mesh = pres.tri_mesh(t, pres.m.mat_selected) if not t.is_empty() else null
 	var line_color: Color = pres.m.mat_selected.get_shader_parameter("color")
 	line_color.a = 0.95
 	_sel_edges.mesh = pres.line_mesh(segments, line_color, 3.0) if not segments.is_empty() else null
+
+
+func _has_edge(edge: Dictionary) -> bool:
+	var segments: PackedVector3Array = pres.body_edges.get(edge.body, PackedVector3Array())
+	var key := Geo.edge_key(edge.a, edge.b)
+	for i in range(0, segments.size(), 2):
+		if Geo.edge_key(segments[i], segments[i + 1]) == key: return true
+	return false
+
+
+func _regions(body: String) -> FaceRegions:
+	var tris: PackedVector3Array = pres.body_tris.get(body, PackedVector3Array())
+	var edges: PackedVector3Array = pres.body_edges.get(body, PackedVector3Array())
+	if _face_regions == null or body != _face_body or tris != _face_mesh or edges != _face_edges:
+		_face_body = body
+		_face_mesh = tris
+		_face_edges = edges
+		_face_regions = FaceRegions.new(tris, edges)
+	return _face_regions
+
+
+func face_at(body: String, normal: Vector3, point: Vector3) -> Dictionary:
+	var regions := _regions(body)
+	var index := regions.find(normal, point)
+	if index == -1: return {}
+	return regions.face_ref(body, index, normal)
+
+
+func adjacent_faces(part: Dictionary) -> Array:
+	var regions := _regions(part.body)
+	var neighbors := {}
+	if part.has("a"):
+		for key in regions.segments:
+			var segment: Array = regions.segments[key]
+			if not segment.all(func(p): return p.distance_to(Geometry3D.get_closest_point_to_segment(p, part.a, part.b)) < FaceRegions.TOL):
+				continue
+			for index in regions.by_edge[key]:
+				neighbors[index] = true
+	else:
+		var face := regions.find(part.normal, part.point)
+		if face == -1: return []
+		for key in regions.faces[face].edges:
+			for index in regions.by_edge[key]:
+				if index != face: neighbors[index] = true
+	return neighbors.keys().map(func(index): return regions.face_ref(part.body, index))
+
+
+class FaceRegions:
+	## Join neighboring coplanar triangles across tessellation diagonals. A feature edge remains a boundary.
+	## All indices here are temporary mesh lookups. References handed to tools contain only model geometry.
+	const TOL := 0.001
+	const COPLANAR_ANGLE_SQ := 1e-8
+	var faces: Array[Dictionary] = []
+	var segments := {}                 # undirected mesh edge key -> endpoints
+	var by_edge := {}                  # undirected mesh edge key -> incident faces
+
+	func _init(tris: PackedVector3Array, feature_edges: PackedVector3Array) -> void:
+		var features := {}
+		for i in range(0, feature_edges.size(), 2):
+			features[Geo.edge_key(feature_edges[i], feature_edges[i + 1])] = true
+		var mesh_edges := {}
+		var triangle_edges := []
+		var normals := PackedVector3Array()
+		for i in range(0, tris.size(), 3):
+			var a := tris[i]
+			var b := tris[i + 1]
+			var c := tris[i + 2]
+			var keys := []
+			for pair in [[a, b], [b, c], [c, a]]:
+				var key := Geo.edge_key(pair[0], pair[1])
+				if not mesh_edges.has(key): mesh_edges[key] = []
+				mesh_edges[key].append(normals.size())
+				segments[key] = pair
+				keys.append(key)
+			triangle_edges.append(keys)
+			normals.append((c - a).cross(b - a).normalized())       # clockwise from outside
+		var assigned := {}
+		for seed in normals.size():
+			if assigned.has(seed): continue
+			var normal := normals[seed]
+			var stack := [seed]
+			var region := PackedVector3Array()
+			var boundary := {}
+			var point := Vector3.ZERO
+			var largest := 0.0
+			assigned[seed] = true
+			while not stack.is_empty():
+				var i: int = stack.pop_back()
+				var a := tris[i * 3]
+				var b := tris[i * 3 + 1]
+				var c := tris[i * 3 + 2]
+				region.append_array([a, b, c])
+				var area := (b - a).cross(c - a).length_squared()
+				if area > largest:
+					largest = area
+					point = (a + b + c) / 3.0
+				for key in triangle_edges[i]:
+					if not boundary.erase(key): boundary[key] = true
+					if features.has(key): continue
+					for j in mesh_edges[key]:
+						if assigned.has(j) or normals[j].cross(normal).length_squared() > COPLANAR_ANGLE_SQ: continue
+						assigned[j] = true
+						stack.append(j)
+			for key in boundary:
+				if not by_edge.has(key): by_edge[key] = []
+				by_edge[key].append(faces.size())
+			faces.append({"normal": normal, "point": point, "tris": region, "edges": boundary})
+		# Diagonals are useful during the flood fill only.
+		for key in segments.keys():
+			if not by_edge.has(key): segments.erase(key)
+
+	func find(normal: Vector3, point: Vector3) -> int:
+		for i in faces.size():
+			var face := faces[i]
+			if absf(normal.dot(face.normal)) < 0.999 or absf((point - face.point).dot(face.normal)) > TOL:
+				continue
+			var tris: PackedVector3Array = face.tris
+			for j in range(0, tris.size(), 3):
+				var hit: Variant = Geometry3D.ray_intersects_triangle(point + normal, -normal, tris[j], tris[j + 1], tris[j + 2])
+				if hit != null: return i
+		return -1
+
+	func face_ref(body: String, index: int, facing := Vector3.ZERO) -> Dictionary:
+		var face := faces[index]
+		var normal: Vector3 = face.normal
+		if normal.dot(facing) < 0.0: normal = -normal
+		return {"body": body, "normal": normal, "point": face.point}
 
 
 func show_siblings(sib: Array) -> void:
