@@ -381,3 +381,7 @@
 ### 2026-12-06 12:47 — H304 (gemini, fc64cb33-da82-431e-86ea-a527b3d671f8, first submit)
 - **How was working on this job in our code base?** Brief was clear and well-scoped; note that saved straight lines (pres.loose_lines) already populated edges and edge_direction in inference.gd:point() when on the picked plane, while the model axes and origin were missing.
 - **Any improvements you can think of?** None for this job; running quicktest and gate via job.py run worked smoothly.
+
+### 2026-12-06 13:18 — H305 (gemini, c77e2df5-1be5-4756-a34d-0f8e5f8c5407, first submit)
+- **How was working on this job in our code base?** The brief noted presenter.gd around line 435-448, though that block actually lived in viewport/main.gd; moving the builder into presenter.gd and calling it from main.gd kept the implementation clean.
+- **Any improvements you can think of?** Unlisted quick sections join the lane with fewest sections alphabetically, which is helpful to remember when running a single --quick-lane.
