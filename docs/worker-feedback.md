@@ -422,3 +422,7 @@
 ### 2026-12-06 15:23 — H321 (claude, 83bb0f27-2fa9-4615-b0c5-50aae1fa314e, first submit)
 - **How was working on this job in our code base?** The brief was clear. The untaken worker has no transcript to watch, so I used the tty's CPU time; say if you would rather have a transcript check.
 - **Any improvements you can think of?** A gate verdict that names the test file would make triage exact; today it matches check names against test_inventory.json.
+
+### 2026-12-06 17:18 — H310 (claude, 6f90468e-62f4-49e2-92a3-058a22ef875c, first submit)
+- **How was working on this job in our code base?** The brief's reading path was right and enough; H302's response told me the three mechanical edits (op prefix, measure box, segment padding) that a new tool needs but no guide listed, so I added them to tools/CLAUDE.md step 3. Two quiet failures cost the most: document.add_op refusing an unknown op type with only push_error, and quick-test _shot needing an await.
+- **Any improvements you can think of?** 1) Let measure_box ask the tool (a takes_length() method) instead of a hardcoded list of tool ids, and derive OP_PREFIXES from hello's op_contracts, so a new op or tool touches one file. 2) Probe Godot's concave ray picking the bottom face through the top on some views (details in H310's response): Select's face pick shares it.
