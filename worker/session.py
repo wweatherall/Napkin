@@ -143,6 +143,10 @@ def visible_box(model):
             # The tip's immutable Shape is local to the part. Place a detached wrapper around it.
             shape = Part.Shape(shape)
             shape.Placement = obj.Placement.multiply(shape.Placement)
+        elif obj is not source:
+            # A Body's Shape carries the Body's own placement; a link to it stands at the link's (A54, H316).
+            shape = Part.Shape(shape)
+            shape.Placement = obj.Placement.multiply(source.Placement.inverse()).multiply(shape.Placement)
         bounds = shape.BoundBox
         if bounds.isValid():
             box.add(bounds)
