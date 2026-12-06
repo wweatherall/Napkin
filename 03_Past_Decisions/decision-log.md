@@ -420,8 +420,8 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Open |
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
 | T242 | Corner arcs tug harder and repeat (I88): ARC_TANGENT_PX reach for the tangent end and b... | On the board (H300) |
-| T243 | Research: how FreeCAD could hold Napkin's guide lines (I90): a few sketches, one per pl... | Open |
-| T244 | Guide tool (I90, I91): T makes grey dashed guides as SketchUp's Tape Measure does (drag... | Open |
+| T243 | Research: how FreeCAD could hold Napkin's guide lines (I90): a few sketches, one per pl... | On the board (H-new-3) |
+| T244 | Guide tool (I90, I91): T makes grey dashed guides as SketchUp's Tape Measure does (drag... | On the board (H-new-1, H-new-2) |
 
 ## Tunables
 
