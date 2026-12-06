@@ -124,6 +124,20 @@ try:
     check("the newest save is the one checked, at the next pause",
           res and res["ok"] and res["rev"] == second["rev"] and second["rev"] > first["rev"], (res, first, second))
     check("the stopped check sent nothing", not any(m.get("cmd") == "save_check" for m in w.extra), w.extra)
+    # --- a curved board exported before save still reopens with the same box (H325) ---
+    d = fresh_model(tmp, "curved")
+    w.ask({"cmd": "open", "model": d, "fresh": True}, "open")
+    r = sync(w, d, [
+        {"type": "circle", "plane": {"origin": [0.0, 0.0, 0.0], "normal": [0.0, 0.0, 1.0]},
+         "radius": 130.0, "id": "c1"},
+        {"type": "new_board", "target": {"rect": "c1"}, "distance": 310.0, "body": "b1", "id": "nb1"},
+    ])
+    check("the curved model syncs", r and r.get("ok"), r)
+    w.wait("saved", model=d)
+    res = w.wait("save_check", model=d, timeout=120)
+    check("export tessellation doesn't shift the saved bounding box (H325)",
+          res and res["ok"] and res["differences"] == [], res)
+
     w.ask({"cmd": "bye"}, "bye")
 finally:
     worker.stop()

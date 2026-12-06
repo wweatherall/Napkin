@@ -26,7 +26,10 @@ def summarize(doc):
             sh = o.Shape
             if sh.isNull():
                 continue
-            b = sh.BoundBox
+            # Clear cached triangulation on a copy so export()'s tessellate(0.1) doesn't shrink curved BoundBoxes (H325).
+            clean = sh.copy()
+            clean.cleaned()
+            b = clean.BoundBox
             out[o.Name] = {"volume": sh.Volume, "box": [b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax]}
         except Exception:               # a shape FreeCAD can't measure: say so rather than skip it
             out[o.Name] = {"volume": None, "box": None}
