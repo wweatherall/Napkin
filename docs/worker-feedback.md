@@ -388,3 +388,10 @@
 ### 2026-12-06 13:18 — H314 (codex, 01a24cb6-1632-7c10-ab6c-135007ad168f, first submit)
 - **How was working on this job in our code base?** William’s two original files and H229’s helpers made the trial concrete. Testing STEP solid bounds exposed a placement error that the solid count alone missed.
 - **Any improvements you can think of?** Read the saved occurrence and copy counts into the brief, and include a translated row in the STEP check. Use separate fixtures for eight- and forty-station timings.
+### 2026-12-06 12:55 — H306 (claude, cc5a7597-519d-460d-8687-bfc2f03e0a4c, first submit)
+- **How was working on this job in our code base?** H306 done; see handoff Result. Visual check in FreeCAD window not possible from this session (blank screenshots).
+- **Any improvements you can think of?** Screenshots of app windows come back blank from a worker session; a way to see FreeCAD's window would let jobs like this verify themselves.
+
+### 2026-12-06 13:45 — H306 (claude, ?, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** H306 return fixed: our camera is marked napkin=1 and refitted each save; FreeCAD's kept. Check added (move 50 m, save again). Still not seen in FreeCAD's window.
+- **Any improvements you can think of?** none new

@@ -73,7 +73,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H302 | large | Answered: for review | The Guide tool (T): grey dashed guides you snap to, saved with the model | [H302](docs/handoff/H302-guide-tool.md) |  |
-| H306 | small | Returned: **Ready** for Claude (resumes claude/h306-freecad-opens-in-view) | Models open in view in FreeCAD | [H306](docs/handoff/H306-freecad-opens-in-view.md) |  |
 | H307 | medium, Gemini | Queued | Toolbar icons: an original icon set by Gemini (Neon, medium), as a mock-up for William | [H307](docs/handoff/H307-toolbar-icons-neon.md) | H310, H311, H318 |
 | H308 | large | Queued | Operations stack on an array from outside, on its component from inside | [H308](docs/handoff/H308-array-stacking.md) | H317 |
 | H309 | large | **Ready** | Select edges and faces inside a board | [H309](docs/handoff/H309-select-edges-and-faces.md) |  |

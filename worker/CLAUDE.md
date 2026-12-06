@@ -92,7 +92,8 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   `NapkinRev`, `NapkinUnits`, and `NapkinContentSha256` (content hash excluding `GuiDocument.xml`,
   `NapkinFloor.FCStd`, and itself). A save drops any old `NapkinOps` key. Each save adds FreeCAD's view part
   (`GuiDocument.xml`, `_build_gui_document`): without it FreeCAD
-  opens the model with everything hidden. A landed save sends `{"cmd": "saved", "rev"}` (Q22).
+  opens the model with everything hidden. A model with no camera of its own gets an isometric orthographic one framing
+  the shown boards (`fit_all_camera`, `visible_box`, H306); a camera FreeCAD saved is kept (ours carries `napkin="1"` and is refitted on every save). A landed save sends `{"cmd": "saved", "rev"}` (Q22).
 - Opening a file adopts its embedded journal (A44). A model with an older layout beside it (`<model>.napkin.json`
   or any `legacy_sidecars`, or `.shopsketch.json`) is refused before anything is read or removed, saying to run
   `tools/UPDATE_OLD_FILES.py`, which folds it in as a first save would (`fold_legacy_journal`). The
