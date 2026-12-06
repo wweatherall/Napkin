@@ -435,3 +435,7 @@
 ### 2026-12-06 16:05 — H322 (gemini, 344d9c56-bc1c-4c73-97e8-f4a3ef454f9b, first submit)
 - **How was working on this job in our code base?** Clean digest brief; GET_A_JOB.py branched h322 from origin/main before local main had H322-feedback-digest.md so merging local main into the worktree restored the brief.
 - **Any improvements you can think of?** Have GET_A_JOB.py branch from local main (or fall back to main when main is ahead of origin/main) so newly generated digest briefs exist immediately on checkout.
+
+### 2026-12-06 16:58 — H325 (gemini, 0764af92-e2e4-4db6-8a23-36ac17fa8157, first submit)
+- **How was working on this job in our code base?** None: repro and fix were straightforward once export() was included in the replay.
+- **Any improvements you can think of?** worker/save_check.py and worker/test_save_check.py were unmapped in tests/test_coverage.json, so quicktest/gate fell back to scope full (12 min under load); running test_inventory.py --coverage would map them to save_check only.
