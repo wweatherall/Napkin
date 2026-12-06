@@ -1,6 +1,6 @@
 ### H308 — Operations stack on an array from outside, on its component from inside
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: large
+Author: Claude (integrator) | Date: 2026-12-06 | Status: queued (after H314) | For: large
 
 Completes: T248
 
@@ -26,6 +26,8 @@ worker/scenario/ file, viewport/tests/quick/ (the linked or array section), docs
 viewport/tools/CLAUDE.md, worker/CLAUDE.md, viewport/main.gd (PROTOCOL_VERSION), worker/serve.py (PROTOCOL_VERSION), worker/test_link_composite.py (pins it).
 
 Request:
+0. Build on the structure William picks after H314 (the native structure trial): its README's
+   recommendation and his choice decide how outside and inside features are stored. Recheck items 1-5 against it.
 1. Design first, in the Response before code: how an outside feature is stored in FreeCAD so it sits on top of the
    array (one cut of the whole array, or one board grouped with the array), how it keeps its place in the array's
    frame when the array moves, and how it re-applies after the component changes. Native FreeCAD features, exact,

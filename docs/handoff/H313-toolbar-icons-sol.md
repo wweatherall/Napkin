@@ -1,6 +1,6 @@
-### H307 — Toolbar icons: an original icon set, as a mock-up for William
+### H313 — Toolbar icons: an original icon set by Codex (Sol, medium), as a mock-up for William
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: medium
+Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: medium, codex
 
 Completes: T251
 
@@ -15,9 +15,12 @@ Reading path: viewport/tool_registry.gd and the tools' `TOOL` constants (every t
 viewport/ui.gd's toolbar (segments and toggles: grid, new board); tools/napkin_icon.svg (the app icon's style);
 docs/design/ if it exists.
 
-Touches: docs/design/toolbar-icons/ (new: one SVG per tool and toggle, and index.html), docs/follow-ups.md.
+Touches: docs/design/toolbar-icons/sol/ (new: one SVG per tool and toggle, and index.html), docs/follow-ups.md.
 
 Request:
+0. Three models each draw their own set, independently (William, 2026-12-06: "each different AI model make
+   some on their medium skill level"): this one is Codex (Sol, medium)'s. Work only in docs/design/toolbar-icons/sol/;
+   don't open the other folders there. William will compare the three.
 1. Draw one icon per toolbar item (every tool in the registry, and the toggles), 24 × 24 SVG, original drawings:
    simple, two or three colours, readable at 20 px in light and dark. Don't trace or copy SketchUp's or anyone's
    icons.
@@ -28,6 +31,6 @@ Request:
 Checks: every tool in the registry and every toggle has an icon; index.html opens with no network access and no
 errors; each SVG is valid and under 4 KB.
 
-Result line: the icon list, and any tool whose icon was hard to make clear.
+Result line: the model you ran as, the icon list, and any tool whose icon was hard to make clear.
 
 Kind: design

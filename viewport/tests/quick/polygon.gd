@@ -20,6 +20,10 @@ func run() -> void:
 	await harness._view(Vector3(200, 100, 0), -30, -50, 1.2)
 	m.ui.tool_buttons["polygon"].pressed.emit()
 	var tool = m.tools["polygon"]
+	m.set_tool("line")
+	var lit: Array = m.ui.tool_buttons.keys().filter(func(k): return m.ui.tool_buttons[k].button_pressed)
+	harness._ok("a tool picked by its key lights only its own button (not the one clicked before)", lit == ["line"], lit)
+	m.set_tool("polygon")      # (a second button press within 150 ms is taken for the menu and key both firing)
 	harness._ok("the toolbar button picks Polygon, which has no key and starts at 6 sides", m.tool == "polygon"
 		and tool.TOOL.key == KEY_NONE and tool.sides == 6 and tool.vcb_label() == "Sides" and m.ui_vcb.text == "6", [m.tool, tool.sides, m.ui_vcb.text])
 	await harness._drag_to(Vector3.ZERO, 4)

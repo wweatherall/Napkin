@@ -242,6 +242,9 @@ func _ready() -> void:
 	appearance.wood_selected.connect(func(_key: String): set_tool("paint"))
 	_make_presenter()
 	var port := _read_args(OS.get_cmdline_user_args())
+	# The app redraws only when something on screen changes (project.godot, William 2026-12-06: idle Napkin used half a
+	# core). Tests keep drawing every frame, as their timing and shots were tuned for.
+	if test_mode: OS.low_processor_usage_mode = false
 	files.out_root = out_dir if out_dir != "" else ProjectSettings.globalize_path("user://out")
 	if model_path == "":
 		model_path = (files.out_root + "/model.FCStd") if test_mode else files._last_model()
@@ -535,7 +538,8 @@ func set_tool(t: String, from_shortcut := false) -> void:
 	marker.visible = false
 	overlay.mesh = null; overlay_lines.mesh = null
 	ui_hint.text = tools[t].hint()
-	if ui.tool_buttons.has(t): ui.tool_buttons[t].set_pressed_no_signal(true)
+	# set_pressed_no_signal skips the button group, so set every tool's button: only this one stays lit
+	for k in ui.tool_buttons: ui.tool_buttons[k].set_pressed_no_signal(k == t)
 	if from_shortcut:
 		var screen := _cursor_pos()
 		tools[t].shortcut_started(screen, ui.is_over_view(screen))
