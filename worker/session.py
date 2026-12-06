@@ -7,10 +7,12 @@ inside the zip), the drawing's views.json from a throwaway copy (`write_views`, 
 (`reload_outside()` with `validate_project` snapshot; `copy_outside_aside`, `aside_name`).
 Entry points: sync, _apply, _open_existing, export, save, write_views, reload_outside, copy_outside_aside."""
 import FreeCAD as App
+import Part
 from contextlib import contextmanager
 from copy import copy, deepcopy
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -104,7 +106,45 @@ class IdRegistry:
 _HIDDEN_IN_FREECAD = {"App::Origin", "App::Line", "App::Plane", "App::Point", "TechDraw::DrawPage"}
 
 
-def _build_gui_document(doc_xml_bytes, previous=None):
+_ISO_AXIS = (0.74290603, 0.30772206, 0.59447277)    # FreeCAD 1.1.4's isometric view, as it writes it (H306)
+_ISO_ANGLE = 1.2171158
+
+
+def fit_all_camera(box):
+    """An Inventor orthographic camera string framing `box` (xmin, ymin, zmin, xmax, ymax, zmax) from the isometric side."""
+    cx, cy, cz = [(box[i] + box[i + 3]) / 2 for i in range(3)]
+    radius = max(1.0, 0.5 * math.dist(box[:3], box[3:]))
+    ax, ay, az = _ISO_AXIS
+    c, sn = math.cos(_ISO_ANGLE), math.sin(_ISO_ANGLE)
+    back = (ax * az * (1 - c) + ay * sn, ay * az * (1 - c) - ax * sn, c + az * az * (1 - c))   # the rotated +Z
+    dist = radius * 2
+    pos = (cx + back[0] * dist, cy + back[1] * dist, cz + back[2] * dist)
+    return ("OrthographicCamera {\n  viewportMapping ADJUST_CAMERA\n  position %.6g %.6g %.6g\n"
+            "  orientation %s %s %s  %s\n  nearDistance %.6g\n  farDistance %.6g\n  aspectRatio 1\n"
+            "  focalDistance %.6g\n  height %.6g\n\n}\n") % (
+        *pos, *_ISO_AXIS, _ISO_ANGLE, dist - radius * 1.1, dist + radius * 1.1, dist, radius * 2.2)
+
+
+def visible_box(doc, names):
+    """Joint bounding box of the named objects' shapes, already computed (None if none)."""
+    lo, hi = None, None
+    for name in names:
+        obj = doc.getObject(name)
+        if obj is None or (obj.getParentGeoFeatureGroup() is not None and obj.getParentGeoFeatureGroup().Name in names):
+            continue                                                # its board's container already counts it, placed
+        shape = Part.getShape(obj)
+        if shape is None or shape.isNull():
+            continue
+        bb = shape.BoundBox
+        if not bb.isValid():
+            continue
+        a, b = (bb.XMin, bb.YMin, bb.ZMin), (bb.XMax, bb.YMax, bb.ZMax)
+        lo = a if lo is None else tuple(map(min, lo, a))
+        hi = b if hi is None else tuple(map(max, hi, b))
+    return None if lo is None else lo + hi
+
+
+def _build_gui_document(doc_xml_bytes, previous=None, live_doc=None):
     """Build GuiDocument.xml bytes so FreeCAD's window shows each object as the model says (T29)."""
     doc = ET.fromstring(doc_xml_bytes)
     kinds = {o.get("name"): o.get("type") for o in doc.find("Objects").findall("Object")}
@@ -122,6 +162,7 @@ def _build_gui_document(doc_xml_bytes, previous=None):
                     camera = g.find("Camera")
         except (zipfile.BadZipFile, ET.ParseError, OSError):
             pass
+    shown_names = []
     out = ET.Element("Document", SchemaVersion="1", HasExpansion="1")
     ET.SubElement(out, "Expand")
     data = ET.SubElement(out, "ViewProviderData", Count=str(len(kinds)))
@@ -140,9 +181,15 @@ def _build_gui_document(doc_xml_bytes, previous=None):
             props.set("Count", str(len(props.findall("Property"))))
         on = shown.get(name, False) and kind not in _HIDDEN_IN_FREECAD
         prop.find("Bool").set("value", "true" if on else "false")
+        if on:
+            shown_names.append(name)
         data.append(vp)
     if camera is not None:
         out.append(camera)
+    elif live_doc is not None and shown_names:
+        box = visible_box(live_doc, shown_names)
+        if box is not None:
+            ET.SubElement(out, "Camera", settings=fit_all_camera(box))
     return b"<?xml version='1.0' encoding='utf-8'?>\n" + ET.tostring(out)
 
 
@@ -187,7 +234,7 @@ def content_sha256(fcstd_path):
     return h.hexdigest()
 
 
-def finalize_fcstd(fcstd_path, previous=None, floor_bytes=None):
+def finalize_fcstd(fcstd_path, previous=None, floor_bytes=None, doc=None):
     """Inject NapkinContentSha256, GuiDocument.xml, and optional NapkinFloor.FCStd into a saved .FCStd."""
     csha = content_sha256(fcstd_path)
     tmp_zip = fcstd_path + ".zip"
@@ -210,7 +257,7 @@ def finalize_fcstd(fcstd_path, previous=None, floor_bytes=None):
                     continue
                 zout.writestr(item, zin.read(item.filename))
             if "GuiDocument.xml" not in names:
-                zout.writestr("GuiDocument.xml", _build_gui_document(new_doc_bytes, previous))
+                zout.writestr("GuiDocument.xml", _build_gui_document(new_doc_bytes, previous, doc))
             if floor_bytes is not None:
                 zout.writestr("NapkinFloor.FCStd", floor_bytes)
         os.replace(tmp_zip, fcstd_path)
@@ -905,7 +952,7 @@ class Session:
         with no_backups():
             self.doc.saveCopy(tmp)
         floor_bytes = self._floor_bytes if self.floor_copy is not None else None
-        finalize_fcstd(tmp, previous=self.path, floor_bytes=floor_bytes)
+        finalize_fcstd(tmp, previous=self.path, floor_bytes=floor_bytes, doc=self.doc)
         # Read after the rename, through the descriptor for the exact file we wrote. FreeCAD can also save here.
         with open(tmp, "rb") as saved:
             os.replace(tmp, self.path)

@@ -309,6 +309,7 @@ check("the file is four Godot vector arrays: triangles, normals, edges (pairs), 
 s.close()
 
 # ---------- L. the saved file shows the right things when opened in FreeCAD (T29) ----------
+import math
 import zipfile
 import xml.etree.ElementTree as ET
 lpath = os.path.join(tmp, "shown.FCStd")
@@ -342,6 +343,8 @@ check("saved file has FreeCAD's view part: the board's solid shown, its steps an
 with zipfile.ZipFile(lpath) as z:
     entries = {n: z.read(n) for n in z.namelist()}
 g = ET.fromstring(entries["GuiDocument.xml"])
+for old_cam in g.findall("Camera"):
+    g.remove(old_cam)
 for vp in g.iter("ViewProvider"):
     if vp.get("name") == tips[0]:
         props = vp.find("Properties")
@@ -360,6 +363,40 @@ vis2, g2 = gui_visibility(lpath)
 kept = [p for vp in g2.iter("ViewProvider") if vp.get("name") == tips[0] for p in vp.iter("Property") if p.get("name") == "LineWidth"]
 check("FreeCAD's own view settings (a line width, the camera) survive Napkin's next save",
       bool(kept) and g2.find("Camera") is not None and "123" in g2.find("Camera").get("settings") and vis2.get(tips[0]), (kept, vis2.get(tips[0])))
+
+# the camera: a model with no camera of its own opens framed on its visible boards, isometric (H306)
+cpath = os.path.join(tmp, "framed.FCStd")
+if os.path.exists(cpath):
+    os.remove(cpath)
+s = Session(cpath, fresh=True)
+s.sync([ground_rect("r1", [5000, 4000, 0], [100, 50]), push("p1", "r1", 20, "b1"),
+        ground_rect("r2", [7000, 6000, 0], [100, 50]), push("p2", "r2", 20, "b2")])
+s.save(tmp)
+s.close()
+_, gc = gui_visibility(cpath)
+cam = gc.find("Camera")
+txt = cam.get("settings") if cam is not None else ""
+import re as _re
+def _nums(key, n):
+    m = _re.search(key + r"\s+" + r"\s+".join([r"(-?[\d.e+-]+)"] * n), txt)
+    return [float(v) for v in m.groups()] if m else []
+pos, focal, height, ori = _nums("position", 3), _nums("focalDistance", 1), _nums("height", 1), _nums("orientation", 4)
+ok = bool(pos and focal and height and ori)
+if ok:
+    ax = ori[:3]; c, sn = math.cos(ori[3]), math.sin(ori[3])
+    back = (ax[0] * ax[2] * (1 - c) + ax[1] * sn, ax[1] * ax[2] * (1 - c) - ax[0] * sn, c + ax[2] ** 2 * (1 - c))   # the camera's +Z
+    looked_at = [p - b * focal[0] for p, b in zip(pos, back)]
+    ok = all(lo <= v <= hi for v, lo, hi in zip(looked_at, (5000, 4000, 0), (7100, 6050, 20)))
+    ok = ok and height[0] >= math.dist((5000, 4000, 0), (7100, 6050, 20))      # the box's diagonal fits the view
+check("a new model's camera looks into the box of two far-off boards and takes in all of it",
+      "OrthographicCamera" in txt and ok, txt)
+epath = os.path.join(tmp, "unframed.FCStd")
+if os.path.exists(epath):
+    os.remove(epath)
+s = Session(epath, fresh=True)
+s.save(tmp)
+s.close()
+check("an empty model gets no camera (FreeCAD's default)", gui_visibility(epath)[1].find("Camera") is None)
 
 # ---------- M. linked copies, arrays, Make unique, Detach from array (T12: A22c, I25, I28, Q29) ----------
 def bx(sess, bid):

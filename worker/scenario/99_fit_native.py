@@ -331,6 +331,8 @@ def run(ctx):
                 props = vp.find("Properties")
                 c = ET.SubElement(props, "Property", name="LineWidth", type="App::PropertyFloat", status="1")
                 ET.SubElement(c, "Float", value="4.0")
+        for old_cam in g.findall("Camera"):
+            g.remove(old_cam)
         ET.SubElement(g, "Camera", settings="OrthographicCamera { height 123 }")
         entries["GuiDocument.xml"] = ET.tostring(g)
         with zipfile.ZipFile(lpath, "w", zipfile.ZIP_DEFLATED) as z:
