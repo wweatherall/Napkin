@@ -1,0 +1,121 @@
+"""Open, edit and capture the real FreeCAD tree in one GUI session."""
+import os
+import shutil
+import sys
+import traceback
+
+import FreeCADGui as Gui
+from PySide import QtCore, QtGui, QtWidgets
+
+sys.path.insert(0, os.environ["NAPKIN_STRUCTURE_SOURCE"])
+from structures import App, Model, ORIGINALS, OUT, Replay, build_native
+from edits import cut_both, move_member, parameters
+
+
+def fresh(name, spec):
+    if name in ORIGINALS:
+        path = OUT / (name + "-GUI.FCStd")
+        shutil.copyfile(ORIGINALS[name], path)
+        doc = App.openDocument(str(path))
+        if name == "Today":
+            return doc, list(Model(doc).bodies().values())
+        return doc, [doc.Body]
+    doc, row = build_native(name[0], spec, separate=name == "B separate")
+    return doc, [row]
+
+
+def show_tree(doc):
+    window = Gui.getMainWindow()
+    window.resize(1240, 820)
+    gui_doc = Gui.getDocument(doc.Name)
+    view = gui_doc.activeView()
+    view.viewAxonometric()
+    view.fitAll()
+    Gui.updateGui()
+
+    def expand(item, depth=0):
+        label = item.text(0)
+        collapsed = label.startswith(("Origin", "Linked element", "Assembly 00"))
+        item.setExpanded(not collapsed and depth < 5)
+        if item.isExpanded():
+            for i in range(item.childCount()):
+                expand(item.child(i), depth + 1)
+
+    trees = window.findChildren(QtWidgets.QTreeWidget)
+    for tree in trees:
+        if not tree.isVisible() or not tree.topLevelItemCount():
+            continue
+        for i in range(tree.topLevelItemCount()):
+            expand(tree.topLevelItem(i))
+        tree.setMinimumHeight(470)
+        tree.scrollToTop()
+        parent = tree.parentWidget()
+        while parent is not None and not isinstance(parent, QtWidgets.QDockWidget):
+            parent = parent.parentWidget()
+        if parent is not None:
+            window.resizeDocks([parent], [340], QtCore.Qt.Horizontal)
+    view.fitAll()
+    Gui.updateGui()
+
+
+def capture(name, spec):
+    doc, objects = fresh(name, spec)
+    if name not in ORIGINALS:
+        path = OUT / (name + "-GUI.FCStd")
+        row_name = objects[0].Name
+        doc.saveAs(str(path))
+        App.closeDocument(doc.Name)
+        doc = App.openDocument(str(path))
+        row = doc.getObject(row_name)
+        assert type(row.ViewObject.Proxy).__name__ == "ViewProviderDraftLink"
+        assert row.Visibility and not row.Base.Visibility
+    show_tree(doc)
+    window = Gui.getMainWindow()
+    # QWidget.grab captures the tree but omits FreeCAD's OpenGL-backed viewport on macOS.
+    # Put the active view's own rendered pixels in that rectangle.
+    view = Gui.getDocument(doc.Name).activeView()
+    mdi = window.findChild(QtWidgets.QMdiArea)
+    screen = mdi.activeSubWindow() or mdi.subWindowList()[-1]
+    rect = screen.widget().rect()
+    corner = screen.widget().mapTo(window, rect.topLeft())
+    width, height = rect.width(), rect.height()
+    model_image = OUT / "viewport.png"
+    view.saveImage(str(model_image), width, height, "Current")
+    rendered = QtGui.QImage(str(model_image))
+    assert not rendered.isNull()
+    shot = window.grab()
+    painter = QtGui.QPainter(shot)
+    painter.drawImage(QtCore.QRect(corner.x(), corner.y(), width, height), rendered)
+    painter.end()
+    assert shot.save(str(OUT / (name + "-tree.png")))
+    App.closeDocument(doc.Name)
+
+
+def run():
+    try:
+        Gui.activateWorkbench("PartWorkbench")
+        App.ParamGet("User parameter:BaseApp/Preferences/Document").SetUnsigned("CountBackupFiles", 0)
+        spec = Replay.read()
+        for name in ("William", "Today", "A", "B", "B separate"):
+            capture(name, spec)
+        rows = ["| Model | FreeCAD parameter edits | Move one member | Inside / outside cuts |",
+                "| --- | --- | --- | --- |"]
+        for name in ("William", "Today", "A", "B"):
+            results = []
+            for operation in (parameters, move_member, cut_both):
+                doc, objects = fresh(name, spec)
+                args = () if operation is parameters else (spec,)
+                results.append(operation(doc, name, objects, *args))
+                print(name, operation.__name__, results[-1], flush=True)
+            rows.append("| " + " | ".join((name, *results)) + " |")
+        (OUT / "gui-results.md").write_text("\n".join(rows) + "\n")
+        print("STRUCTURE GUI PASSED", flush=True)
+    except Exception:
+        traceback.print_exc()
+    finally:
+        for name in tuple(App.listDocuments()):
+            App.closeDocument(name)
+        QtWidgets.QApplication.quit()
+
+
+QtCore.QTimer.singleShot(700, run)
