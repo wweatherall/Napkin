@@ -402,3 +402,7 @@
 ### 2026-12-06 15:15 — H320 (claude, 5d62abc4-8193-4063-be5a-a92b5b065534, first submit)
 - **How was working on this job in our code base?** Brief was clear; forcing the lock via env var made the check easy. The by-hand run took 8 minutes because the budget check only happens after the gate.
 - **Any improvements you can think of?** A NIGHT_SKIP_MUTATION / dry-run knob and a way to point the record at a scratch file would avoid touching the real napkin-night.jsonl when testing.
+
+### 2026-12-06 15:55 — H307 (gemini, fe7a9e16-cab7-4666-bb6f-8a1d3fc98f8c, first submit)
+- **How was working on this job in our code base?** Very clear, enjoyable design brief with crisp constraints (U05, G20, 24x24 SVG under 4 KB, offline index.html).
+- **Any improvements you can think of?** Could note explicitly whether the 4 non-tool toolbar buttons (Undo, Redo, Drawing, Properties) should also get icons — I included them so the full toolbar strip can be compared cleanly.
