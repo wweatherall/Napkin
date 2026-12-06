@@ -9,13 +9,13 @@ need no question), C05 (can it just be a Python script?).
 
 Reading path: H322's response in docs/handoff-archive.md; each tool named below.
 
-Touches: tools/gate.sh, tools/RUN_THE_NIGHT_TESTS.sh, tools/mutate.py, tools/brief_touches.py,
+Touches: tools/gate.sh, tools/mutate.py, tools/brief_touches.py,
 tools/compare_suites.py, tools/job.py, tools/freecad_probe.py (new), tools/README.md, tools/test_test_scope.py.
 
 Request:
-1. gate.sh's verdict names the failing test file(s), not only the suite summary line (H321's triage then finds them).
-2. RUN_THE_NIGHT_TESTS.sh: NIGHT_SKIP_MUTATION=1 skips the mutants, and NIGHT_RECORD=<path> writes the JSON line
-   there instead of .git/napkin-night.jsonl (testing only, P02).
+1. gate.sh's verdict, and its record in .git/napkin-gate-verdicts.jsonl, name the failing test file(s), not only
+   the suite summary line (H321's triage then finds them; H324).
+2. (Done by H324: NIGHT_SKIP_MUTATION and NIGHT_RECORD_PATH.)
 3. mutate.py: --modules on ordinary runs; --score journals resume instead of truncating; timeouts counted apart
    from kills in the summary.
 4. tools/freecad_probe.py: run a probe script in freecadcmd with isolated -u/-s config, print the first Python

@@ -722,8 +722,12 @@ def _take(cwd, agent, session, now=None, out=print):
             branch, wt = f"{agent}/{job['id'].lower()}-{job['slug']}", worktree_for(root, job["id"])
             os.makedirs(os.path.dirname(wt), exist_ok=True)
             start = base_ref
-            if base_ref == "main" and not git(root, "rev-parse", "--verify", "-q", "origin/main").returncode:
-                start = "origin/main"   # the last pushed (gated) main: a batch sitting on local main may still fail (H306, 2026-12-06)
+            # While a merge sits on local main ungated (integrate.py's paused state exists), start from the last pushed
+            # main: the batch may still fail (H306, 2026-12-06). Otherwise local main: briefs the integrator or the
+            # hopper just committed may not be pushed yet (H313, H324).
+            if (base_ref == "main" and os.path.exists(os.path.join(common_dir(root), "napkin-integrate.json"))
+                    and not git(root, "rev-parse", "--verify", "-q", "origin/main").returncode):
+                start = "origin/main"
             r = git(root, "worktree", "add", "--no-track", wt, "-b", branch, start)
             if r.returncode:
                 out(f"refused: couldn't make the worktree: {r.stderr.strip()}")
