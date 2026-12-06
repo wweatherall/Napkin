@@ -366,3 +366,6 @@
 ### 2026-12-06 00:08 — H300 (gemini, 968d7e10-6905-4c4d-ae95-8aa165b50214, first submit)
 - **How was working on this job in our code base?** Yes, the H300 brief was clear and accurate; the reading path pointed straight to every piece needed, and noting that model_files.gd _reset_model_state clears tool state on model switch helped land that cleanly.
 - **Any improvements you can think of?** Nothing blocked me; in the brief, listing viewport/model_files.gd in Touches when a tool needs model-switch reset would match move_tool.gd's existing pattern there.
+### 2026-12-06 00:08 — H303 (codex, 01a249e8-ebaa-7261-83a5-e6f981d2811e, first submit)
+- **How was working on this job in our code base?** The Session API made it possible to measure real Napkin boards and exercise the existing drawing and export paths in the same native FreeCAD run.
+- **Any improvements you can think of?** A reusable FreeCAD probe launcher that isolates configuration and surfaces the first Python traceback would save setup and debugging time on research jobs.

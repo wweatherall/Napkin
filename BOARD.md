@@ -74,7 +74,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 |---|---|---|---|---|---|
 | H301 | medium | **Ready** | Corner-arc guide lines: dotted lines across the face from a corner arc's tangent points | [H301](docs/handoff/H301-corner-arc-guide-lines.md) |  |
 | H302 | large | Queued | The Guide tool (T): grey dashed guides you snap to, saved with the model | [H302](docs/handoff/H302-guide-tool.md) | H301 |
-| H303 | medium | **Done**: for review (codex) | Research: how FreeCAD could hold Napkin's guide lines | [H303](docs/handoff/H303-guides-in-freecad.md) |  |
 
 <!-- end of job table -->
 
