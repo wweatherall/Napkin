@@ -433,25 +433,11 @@ func _make_world() -> void:
 	marker.visible = false
 	add_child(marker)
 	# ground grid + axes (model X red, Y green, Z blue, like SketchUp)
-	var segs := PackedVector3Array()
-	for i in range(-20, 21):
-		var s := float(i) * 100.0
-		var end := 0.0 if i == 0 else 2000.0           # the positive axes draw over that half themselves
-		segs.append_array([Vector3(s, -2000, 0), Vector3(s, end, 0), Vector3(-2000, s, 0), Vector3(end, s, 0)])
-	var grid := _lines(segs, Color(0.62, 0.66, 0.7), GRID_LINE_PX, 0.0)
-	grid_mat = grid.mesh.surface_get_material(0).duplicate()      # its own copy: the fade follows the camera
-	grid_mat.render_priority = -10      # drawn first, so axes and edges are never painted over where grid lines cross
-	grid.mesh.surface_set_material(0, grid_mat)
-	add_child(grid)
-	add_child(_lines(PackedVector3Array([Vector3.ZERO, Vector3(2000, 0, 0)]), Color(0.85, 0.1, 0.1), AXIS_LINE_PX))
-	add_child(_lines(PackedVector3Array([Vector3.ZERO, Vector3(0, 2000, 0)]), Color(0.1, 0.65, 0.1), AXIS_LINE_PX))
-	add_child(_lines(PackedVector3Array([Vector3.ZERO, Vector3(0, 0, 2000)]), Color(0.1, 0.25, 0.9), AXIS_LINE_PX))
+	grid_mat = pres.build_grid_and_axes(self)
 
 
 # ---------------- mesh helpers ----------------
 const LINE_PX := Presenter.LINE_PX          # width of edges and outlines, in points (doubled on a Retina screen)
-const GRID_LINE_PX := 1.0
-const AXIS_LINE_PX := 1.75
 var line_scale := 1.0         # physical pixels per point
 
 

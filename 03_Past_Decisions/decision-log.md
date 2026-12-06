@@ -426,7 +426,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T182 | Blue means too many things: selection, a new rectangle, and the original in an array | Open |
 | T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Open |
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
-| T246 | Axis extension lines: the axes run on past the origin as dotted lines in their colours,... | On the board (H305) |
+| T246 | Axis extension lines: the axes run on past the origin as dotted lines in their colours,... | Open |
 | T247 | Models open in view in FreeCAD: the saved camera fits the model, so Fit All isn't needed | On the board (H306) |
 | T248 | Operations stack on an array from outside and on its component from inside (A52) | On the board (H308) |
 | T249 | Select edges and faces inside a board: click, click again to grow, Cmd-click adds (I93) | On the board (H309) |
