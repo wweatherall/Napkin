@@ -15,7 +15,7 @@ rebuilds differently from what William saw.
 Reading path: worker/CLAUDE.md "Sync, undo, saving" and save_check.py; worker/save_check.py; worker/serve.py (when
 the snapshot is taken); the model's journal (doc.Meta NapkinJournal) in a COPY of William's file.
 
-Touches: worker/save_check.py, worker/test_save_check.py (new), probes/H325-save-mismatch/ (new), and the
+Touches: worker/save_check.py, worker/test_save_check.py, probes/H325-save-mismatch/ (new), and the
 worker file holding the cause if you find one (name it in your response; P73).
 
 Request:
