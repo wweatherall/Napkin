@@ -1,6 +1,6 @@
 ### H308 — Operations stack on an array from outside, on its component from inside
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: queued (after H314) | For: large
+Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: large
 
 Completes: T248
 
