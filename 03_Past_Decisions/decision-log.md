@@ -426,14 +426,13 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T182 | Blue means too many things: selection, a new rectangle, and the original in an array | Open |
 | T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Open |
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
-| T247 | Models open in view in FreeCAD: the saved camera fits the model, so Fit All isn't needed | Open |
 | T248 | Operations stack on an array from outside and on its component from inside (A52) | On the board (H308) |
-| T249 | Select edges and faces inside a board: click, click again to grow, Cmd-click adds (I93) | On the board (H309) |
 | T250 | Solid tools: Union, Subtract, Intersect, Trim (I95) | On the board (H311) |
 | T251 | Toolbar icons: an original icon set as a mock-up for William, then in the app (U05) | On the board (H307, H312, H313) |
 | T252 | Follow Me: sweep a profile along a path, a later option after Fillet (William, 2026-12-06) | Parked |
 | T253 | Shift-click selects everything between two picks (the shortest connected path of edges)... | Parked |
 | T255 | PartDesign structure (A54): boards as Bodies (step 1), native rows (step 2), then H308 ... | On the board (H316, H317, H318) |
+| T256 | Integrator's feedback of 2026-12-06 (William: 'fix them yourself or spin up jobs'): rea... | On the board (H319) |
 
 ## Tunables
 

@@ -48,15 +48,16 @@ MUT_GD_LOG="$LOG_DIR/mutate-gd.log"
 : > "$MUT_GD_LOG"
 
 SCREEN_LOCKED=0
-if ioreg -n Root -d1 2>/dev/null | grep -q '"CGSSessionScreenIsLocked"=Yes'; then
+# NIGHT_FORCE_LOCKED=1 pretends the screen is locked (for testing this script only).
+if [ "${NIGHT_FORCE_LOCKED:-0}" = 1 ] || ioreg -n Root -d1 2>/dev/null | grep -q '"CGSSessionScreenIsLocked"=Yes'; then
   SCREEN_LOCKED=1
 fi
 
 echo "night: running full gate on $TARGET_REF (${TARGET_COMMIT:0:7})"
 if [ "$SCREEN_LOCKED" -eq 1 ]; then
-  echo "night: macOS screen is locked; skipping windowed Godot suites and running parse + feature tests only"
+  echo "night: macOS screen is locked; skipping windowed Godot suites; running parse + all feature tests with NAPKIN_SCENARIO_DEEP=1"
   (
-    cd "$WT" && tools/parsecheck.sh && tools/featuretest.sh
+    cd "$WT" && tools/parsecheck.sh && NAPKIN_SCENARIO_DEEP=1 tools/featuretest.sh
   ) 2>&1 | tee "$GATE_LOG"
   GATE_RC=${PIPESTATUS[0]}
 else
@@ -104,13 +105,15 @@ main_root, common_dir, commit, gate_rc, gate_log, w_log, gd_log, screen_locked =
 if gate_rc != "0":
     verdict = "fail"
 elif screen_locked == "1":
-    verdict = "skipped (screen locked)"
+    verdict = "pass (windowed suites skipped: screen locked)"
 else:
     verdict = "pass"
 night_path = os.path.join(common_dir, "napkin-night.jsonl")
 
 failing = []
 if verdict == "fail":
+    if screen_locked == "1":
+        failing.append("(windowed suites skipped: screen locked)")
     try:
         for line in open(gate_log, encoding="utf-8", errors="replace"):
             line = line.rstrip("\n")
@@ -122,8 +125,6 @@ if verdict == "fail":
         pass
     if not failing:
         failing.append(f"gate exited {gate_rc}")
-elif screen_locked == "1":
-    failing.append("windowed suites skipped: macOS screen locked")
 failing = list(dict.fromkeys(failing))
 
 mutants_added = 0
@@ -179,5 +180,10 @@ with open(night_path, "a", encoding="utf-8") as f:
     f.write(line + "\n")
 print(line)
 PY
+
+# Tell William how to install the launchd agent if it isn't what ran this.
+if [ "${XPC_SERVICE_NAME:-}" != "com.napkin.night-tests" ] || [ ! -f "$HOME/Library/LaunchAgents/com.napkin.night-tests.plist" ]; then
+  echo "night: launchd isn't running this; to install: cp tools/night_tests.plist ~/Library/LaunchAgents/com.napkin.night-tests.plist && launchctl load ~/Library/LaunchAgents/com.napkin.night-tests.plist"
+fi
 
 exit "$GATE_RC"

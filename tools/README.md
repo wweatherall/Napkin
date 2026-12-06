@@ -8,7 +8,8 @@ Named scripts for every action a person or worker runs directly. Each script is 
 - `RELAUNCH_A_STALLED_JOB.py` — relaunch a stalled job's session with full permissions, lock holder only (`job.py relaunch`, P79).
 - `SHOW_THE_DIGEST.py` — what the integrator did on William's standing permissions (`job.py digest`; `add "<line>"`, `--clear`; P79, P80).
 - `RETURN_JOB.py` — return a job to the board with review notes (`job.py return`).
-- `CHECK_THE_JOB_BOARD.py` — show the live job queue status (`job.py status`).
+- `CHECK_THE_JOB_BOARD.py` — show the live job queue status (`job.py status`; `--all` adds the pending overrides).
+- `INTEGRATOR_TICK.py` — the integrator's heartbeat on one screen: jobs needing you each with the command to run, quota and who gets jobs, hopper and hopper-wait (`job.py tick [--as <session>]`; H321).
 - `WAIT_FOR_THE_NEXT_JOB.py` — wait for the next worker or queue event (`job.py watch --next`).
 - `RUN_THE_HOPPER.py` — run the hopper: launch one worker at a time (`--window` opens a Terminal running `--forever`, closing the previous hopper's idle window, `job.py hopper`); draws the animated workshop in a Terminal (plain picture when redirected); a `--forever` hopper also launches a hopper watcher unless one is running (a small Claude session that shows you the hopper and stops or starts it on your word, P81) and keeps the Mac awake with `caffeinate -i` while any work is left and lets it sleep when none is.
 - `hopper_settings.toml` — the hopper's settings for William to edit (5-hour and weekly quota floors, who takes each kind of job, each agent's model;

@@ -1,6 +1,6 @@
 ### H313 — Toolbar icons: an original icon set by Codex (Sol, medium), as a mock-up for William
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: queued (after H310, H311, H318) | For: medium, codex
+Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: medium, codex
 
 Completes: T251
 

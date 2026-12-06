@@ -1490,5 +1490,52 @@ check("William's saved and new drawings are committed before a merge; a backup i
 check("other uncommitted changes are left, so the merge still stops on them", again == [] and left == "M notes.txt",
       (again, left))
 
+# H321: a failed batch gate says which job brings the failing check in (before main is reset)
+import job
+
+
+def _triage(passes):
+    tmp = tempfile.mkdtemp()
+    os.makedirs(os.path.join(tmp, "tests"))
+    with open(os.path.join(tmp, "tests", "test_inventory.json"), "w", encoding="utf-8") as f:
+        json.dump({"checks": [{"name": "region rejects outside source", "file": "worker/test_region.py"},
+                              {"name": "other check name here", "file": "worker/test_other.py"}]}, f)
+    said = []
+    out = ("NEW FAILURE: [worker-scenario] FAIL region rejects outside source\n"
+           "NEW FAILURE: something nobody named\n")
+    jobs = [{"jid": "H1", "branch": "claude/h1"}, {"jid": "H2", "branch": "codex/h2"}]
+    got = integrate.triage_gate_failure(tmp, "base", jobs, out, said.append,
+                                        runner=lambda r, ref, rel: passes(ref, rel))
+    shutil.rmtree(tmp)
+    return got, said
+
+
+got, said = _triage(lambda ref, rel: ref != "codex/h2")
+check("triage names the job whose branch fails the check by itself",
+      got == {"worker/test_region.py": ["H2"]} and any("H2 by itself" in x for x in said), (got, said))
+check("triage says a check with no known test file is for a person to run",
+      any("nobody named" in x and "by hand" in x for x in said), said)
+got, said = _triage(lambda ref, rel: ref != "base")
+check("triage says a check that already fails on main isn't the batch's doing",
+      got == {"worker/test_region.py": []} and any("already fails on main" in x for x in said), (got, said))
+got, said = _triage(lambda ref, rel: True)
+check("triage says when the jobs break the check only together",
+      any("only together" in x for x in said), said)
+
+# H321: a launched worker whose session stays quiet is relaunched, named, and its window left to close
+_st = {"jobs": {"H9": {"state": "returned"}},
+       "launched": {"H9": {"at": 0, "agent": "claude", "window": {"id": 5, "tty": "/dev/ttys009"}}}}
+_said = []
+job.relaunch_idle(_st, 1000, out=_said.append, cpu_fn=lambda t: "0:01.00")
+check("an idle check starts timing at the first look", "H9" in _st["launched"] and not _said)
+job.relaunch_idle(_st, 1000 + 120, out=_said.append, cpu_fn=lambda t: "0:02.00")
+check("a session that used CPU restarts the idle timer", "H9" in _st["launched"] and _st["launched"]["H9"]["pulse"]["at"] == 1120)
+job.relaunch_idle(_st, 1120 + job.IDLE_LAUNCH - 1, out=_said.append, cpu_fn=lambda t: "0:02.00")
+check("a session quiet for under five minutes is left", "H9" in _st["launched"])
+gone = job.relaunch_idle(_st, 1120 + job.IDLE_LAUNCH, out=_said.append, cpu_fn=lambda t: "0:02.00")
+check("a session quiet for five minutes is named, dropped from the launches and its window queued to close",
+      gone == ["H9"] and "H9" not in _st["launched"] and _st["abandoned_windows"][0]["id"] == 5
+      and "idle: H9" in _said[0], (gone, _said))
+
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary

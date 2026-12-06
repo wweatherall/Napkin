@@ -36,6 +36,7 @@ func press(e: InputEventKey) -> void:
 	match e.keycode:
 		KEY_ESCAPE:                        # cancel active input first, then go up from the current level
 			if m.tools[m.tool].in_gesture() or box.vcb != "": m.set_tool(m.tool)
+			elif not m.sel.edges.is_empty() or not m.sel.faces.is_empty(): m.sel.set_selection([])
 			elif m.context != "": m.sel.leave_context()
 			elif not m.selection.is_empty(): m.sel.set_selection([])
 			else: m.set_tool(m.tool)

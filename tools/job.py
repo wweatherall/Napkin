@@ -87,6 +87,7 @@ import handoff
 
 DEADLINE = 30 * 60          # seconds with no beat before a job in progress is stale (P24, tunable)
 HUNG_AFTER = 10 * 60        # a process from the worktree older than this looks hung (tunable)
+IDLE_LAUNCH = 5 * 60       # seconds a launched, untaken worker's process may sit without using any CPU before it is relaunched (H321)
 LAUNCH_TIMEOUT = 10 * 60    # seconds a launched worker has to take its job before the hopper wakes (H185)
 WATCH_POLL = 20             # seconds between watch, take --wait and wait polls (tunable)
 MAX_JOBS = 1                # jobs one session takes before it asks William for a /clear (P37, was 3 under P27; tunable)
@@ -720,7 +721,10 @@ def _take(cwd, agent, session, now=None, out=print):
                     base_ref = newest_s["branch"]
             branch, wt = f"{agent}/{job['id'].lower()}-{job['slug']}", worktree_for(root, job["id"])
             os.makedirs(os.path.dirname(wt), exist_ok=True)
-            r = git(root, "worktree", "add", wt, "-b", branch, base_ref)
+            start = base_ref
+            if base_ref == "main" and not git(root, "rev-parse", "--verify", "-q", "origin/main").returncode:
+                start = "origin/main"   # the last pushed (gated) main: a batch sitting on local main may still fail (H306, 2026-12-06)
+            r = git(root, "worktree", "add", "--no-track", wt, "-b", branch, start)
             if r.returncode:
                 out(f"refused: couldn't make the worktree: {r.stderr.strip()}")
                 return None, "refused"
@@ -1970,7 +1974,55 @@ def watch(cwd, once=False, out=print, now=None, until_new=False):
         time.sleep(WATCH_POLL)
 
 
-def status(cwd, out=print, now=None, readonly=False):
+def tick(cwd, out=print, now=None, session="<your session>"):
+    """H321: the integrator's heartbeat on one screen: the jobs that need the integrator, each with the command to
+    run; quota and whether anyone gets jobs (the earliest reset when nobody does); the hopper and a hopper-wait."""
+    now = now or time.time()
+    root = main_root(cwd)
+    jobs, order = main_view(root)
+    with state_read(state_path(cwd), readonly=True) as st:
+        cur = conditions(root, st, jobs, order, now)
+        cur.update({k: v for k, v in hopper_wake_conditions(root, st, jobs, order, now).items()
+                    if k[0] == "launch_timeout"})
+        stopped = st.get("hopper_stopped")
+    todo = []
+    for key, line in sorted(cur.items(), key=lambda kv: str(kv[0])):
+        kind, jid = key[0], key[1] if len(key) > 1 else ""
+        if kind == "done":
+            todo.append((line, f"python3 tools/MERGE_JOB.py {jid_branch(st, jid)} --as {session}   (or MERGE_THE_BATCH.py)"))
+        elif kind == "waiting":
+            todo.append((line, f'python3 tools/ANSWER_A_WORKERS_QUESTION.py {jid} "<answer>"'))
+        elif kind == "stale":
+            todo.append((line, f"python3 tools/RELAUNCH_A_STALLED_JOB.py {jid} {session}"))
+        elif kind == "launch_timeout":
+            todo.append((line, f"python3 tools/SEND_A_JOB.py {jid} <agent> {session}   (or let the hopper launch it again)"))
+    out("needs the integrator:" if todo else "needs the integrator: nothing")
+    for line, cmd in todo:
+        out(f"  {line}\n    -> {cmd}")
+    low = quota_low(now)
+    giving = [a for a in AGENTS if not low[a]]
+    out("quota: " + ("; ".join(f"{a.capitalize()} gets jobs" if not low[a] else f"{a.capitalize()} below a floor"
+                              for a in AGENTS)))
+    if not giving:
+        resets = []
+        for a in AGENTS:
+            r = {}
+            _quota_left(a, now, r)
+            resets += [t for t in r.values() if t > now]
+        out("nobody gets jobs; earliest reset " + (datetime.datetime.fromtimestamp(min(resets)).strftime("%H:%M")
+                                                   if resets else "unknown"))
+    hp = _running_pid(hopper_pid_path(root))
+    hw = _running_pid(hopper_wait_pid_path(root))
+    out("hopper: " + (f"stopped by {stopped}" if stopped else "running" if hp else "NOT running")
+        + "; hopper-wait: " + ("running" if hw else "not running"))
+    return todo
+
+
+def jid_branch(st, jid):
+    return st["jobs"].get(jid, {}).get("branch", jid)
+
+
+def status(cwd, out=print, now=None, readonly=False, show_all=False):
     now = now or time.time()
     root = main_root(cwd)
     jobs, order = main_view(root)
@@ -1991,7 +2043,7 @@ def status(cwd, out=print, now=None, readonly=False):
             out(f"{label}; {j.get('branch')}; last sign of life {hhmm(act)}{extra}{resume}")
         if not live:
             out("no job in progress")
-        for jid, ov in sorted(st.get("overrides", {}).items()):
+        for jid, ov in sorted(st.get("overrides", {}).items()) if show_all else ():
             target = ov["agent"] + (f":{ov['model']}" if ov.get("model") else "")
             out(f"override: {jid} -> {target}" + (" (now)" if ov.get("now") else ""))
         for agent in AGENTS:
@@ -2974,8 +3026,39 @@ def hopper_wake_conditions(root, st, jobs, order, now, claims=None, pace="all at
     return conds
 
 
+def _tty_cpu(tty):
+    """The CPU times of every process on a Terminal tty, as one string (changes whenever the agent works)."""
+    r = subprocess.run(["ps", "-t", str(tty).replace("/dev/", ""), "-o", "time="], capture_output=True, text=True)
+    return " ".join(r.stdout.split())
+
+
+def relaunch_idle(st, now, out=print, cpu_fn=None):
+    """H321: a launched worker that hasn't taken its job and whose process has used no CPU for IDLE_LAUNCH seconds is
+    idle (a resumed Claude session sat waiting four times on H306). Say so by name, close its window with the
+    abandoned ones and drop the launch, so the next poll launches it fresh (with the return notes if it was returned).
+    Returns the job ids dropped."""
+    cpu_fn = cpu_fn or _tty_cpu
+    dropped = []
+    for jid, info in list(st.get("launched", {}).items()):
+        win = info.get("window")
+        if st["jobs"].get(jid, {}).get("state") in TAKEN or not isinstance(win, dict) or not win.get("tty"):
+            continue
+        fp = cpu_fn(win["tty"])
+        pulse = info.get("pulse")
+        if not pulse or pulse.get("fp") != fp:
+            info["pulse"] = {"fp": fp, "at": now}
+        elif fp and now - pulse["at"] >= IDLE_LAUNCH:
+            out(f"{hhmm(now)} idle: {jid} ({info.get('agent')}) hasn't taken its job and its session has been "
+                f"quiet for {int((now - pulse['at']) // 60)} min: launching it fresh")
+            st.setdefault("abandoned_windows", []).append(dict(win, job=jid, agent=info.get("agent")))
+            st["launched"].pop(jid, None)
+            dropped.append(jid)
+    return dropped
+
+
 def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=None, procs=None,
-                launch_integrator=False, integrator_launcher=None, resume_launcher=None, window_closer=None):
+                launch_integrator=False, integrator_launcher=None, resume_launcher=None, window_closer=None,
+                idle_cpu_fn=None):
     """One poll of the hopper (H185, H197, H207). Returns (action, exit_code, detail, seen_key):
     action is 'exit', 'launched', 'dry', or 'wait'."""
     now = now or time.time()
@@ -2991,6 +3074,8 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
     launch_target = None
     int_launch = None
     with state_read(state_path(root), readonly=dry_run) as st:
+        if not dry_run:
+            relaunch_idle(st, now, out=out, cpu_fn=idle_cpu_fn)
         conds = hopper_wake_conditions(root, st, jobs, order, now, claims=claims, pace=pace,
                                        procs=procs, mutate=not dry_run)
         is_paused = any(k[0] == "paused" for k in conds)
@@ -3549,9 +3634,12 @@ COMMANDS = {
     "done": (WORKER_GROUP, 'done [--job <id>] [--feedback "<text>"] [--improvements "<text>"]',
              ["verify response, Status answered, clean tree and quick test, then mark the job done and tell the integrator"],
              lambda cwd, argv, opt: 0 if done(cwd, opt("--job"), feedback=opt("--feedback"), improvements=opt("--improvements")) else 1),
-    "status": (INTEGRATOR_GROUP, "status",
-               ["the queue as text: jobs in progress, waiting, done, returned; what's Ready"],
-               lambda cwd, argv, opt: (status(cwd), 0)[1]),
+    "status": (INTEGRATOR_GROUP, "status [--all]",
+               ["the queue as text: jobs in progress, waiting, done, returned; what's Ready; --all adds the pending overrides"],
+               lambda cwd, argv, opt: (status(cwd, show_all="--all" in argv), 0)[1]),
+    "tick": (INTEGRATOR_GROUP, "tick [--as <session>]",
+             ["the integrator's heartbeat on one screen: what needs you (with the command), quota, hopper and hopper-wait"],
+             lambda cwd, argv, opt: (tick(cwd, session=opt("--as") or "<your session>"), 0)[1]),
     "board": (INTEGRATOR_GROUP, "board",
               ["rewrite BOARD.md's job table from docs/handoff/ and the live state (also updates 05_Jobs/<name>.md, P57)"],
               lambda cwd, argv, opt: (board(cwd), 0)[1]),
