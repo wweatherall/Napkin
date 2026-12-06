@@ -395,3 +395,7 @@
 ### 2026-12-06 13:45 — H306 (claude, ?, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** H306 return fixed: our camera is marked napkin=1 and refitted each save; FreeCAD's kept. Check added (move 50 m, save again). Still not seen in FreeCAD's window.
 - **Any improvements you can think of?** none new
+
+### 2026-12-06 14:08 — H315 (gemini, a1ead002-e827-4fe3-b389-59ae809a35be, first submit)
+- **How was working on this job in our code base?** Clean digest brief; the 11 entries were easy to extract by heading and verify against main.
+- **Any improvements you can think of?** Added --lane N to tools/quicktest.sh as a P22 small fix from H302; remaining 7 live recommendations are in the handoff response.
