@@ -8,12 +8,13 @@ extends RefCounted
 ## `ui.format_length(mm)`; `document.is_last(id)` guards in-place amendments; `view.register_line` deep-copies.
 ## Entry points: pick.*, model.*, selection.*, document.*, view.*, ui.*, paint.*.
 ##   pick       inference.gd: what's under the cursor, snaps, axis and plane moves, camera rays and projection
-##   model      presenter.gd: boards' triangles, profiles (rectangles, circles, polygons), stock frames, cuts
+##   model      presenter.gd: boards' triangles, feature edges and names, faces' triangles and edges, profiles
+##              (rectangles, circles, polygons), stock frames, cuts
 ##   selection  selection.gd: the selection, context, assemblies, what a board stands for
 ##   document   document.gd: new ids, op snapshots, is_last, append, remove, sync
 ##   view       presenter / main.gd: previews, the snap marker, guides, the selection box, face highlight,
-##              registering profiles, presenting committed draft pieces and their wave
-##   ui         the measurements box, the active tool, hint, tooltip, status, and the New board option
+##              see-through lines, registering profiles, presenting committed draft pieces and their wave
+##   ui         the measurements box, the active tool, hint, tooltip, status, the New board option, the pick list
 ##   paint      the wood the Paint tool puts on, and painting
 ## No adapter gives out Main, a controller, a scene node, a shared material or a live cache map (test_tool_context.gd
 ## checks each adapter's public members against an allowlist). Owners are passed in once, in `_init`; a part left
@@ -30,8 +31,8 @@ var paint: PaintCapability
 
 func _init(parts := {}) -> void:
 	"""parts: infer, pres, sel, doc, measure (owner objects); cursor, show_marker, hide_marker,
-	tri_mesh, line_mesh, refresh_tip, clear_rejection, show_rejection, refresh_hint, show_status, tool_active, new_board
-	(Callables); appearance (wood/paint owner);
+	tri_mesh, line_mesh, refresh_tip, clear_rejection, show_rejection, refresh_hint, show_status, tool_active, new_board,
+	pick_list (Callables); appearance (wood/paint owner);
 	overlay, overlay_lines (nodes); materials (style -> Material). Anything missing is null / a no-op."""
 	pick = PickCapability.new(parts)
 	model = ModelCapability.new(parts)
@@ -44,6 +45,8 @@ func _init(parts := {}) -> void:
 
 const Inference := preload("res://inference.gd")
 const Units := preload("res://units.gd")
+const Document := preload("res://document.gd")
+const SelectionView := preload("res://selection_view.gd")
 
 
 class _Capability extends RefCounted:
@@ -166,6 +169,44 @@ class ModelCapability extends _Capability:
 	func adjacent_faces(part: Dictionary) -> Array:
 		"""References to the faces touching an edge or sharing an edge with a face."""
 		return _pres.selection_view.adjacent_faces(part)
+
+	func board_name(id: String) -> String:
+		"""A board's readable name ("Board 3")."""
+		return Document.board_name(id)
+
+	func edges(id: String) -> PackedVector3Array:
+		"""A board's exact feature edges (FreeCAD's, as pairs of model-mm endpoints; a curve comes in pieces)."""
+		return PackedVector3Array(_pres.body_edges.get(id, PackedVector3Array()))
+
+	func face_triangles(face: Dictionary) -> PackedVector3Array:
+		"""The triangles of the planar face a {body, normal, point} reference names (empty if it isn't there)."""
+		var regions = _regions(face.body)
+		var index: int = regions.find(face.normal, face.point)
+		return PackedVector3Array() if index == -1 else PackedVector3Array(regions.faces[index].tris)
+
+	func face_edges(face: Dictionary) -> PackedVector3Array:
+		"""The feature edges bounding a face (pairs of endpoints, holes included)."""
+		var regions = _regions(face.body)
+		var index: int = regions.find(face.normal, face.point)
+		var out := PackedVector3Array()
+		if index == -1: return out
+		var bounds: Array = regions.faces[index].edges.keys().map(func(key): return regions.segments[key])
+		var segments: PackedVector3Array = _pres.body_edges.get(face.body, PackedVector3Array())
+		for i in range(0, segments.size(), 2):
+			var mid := (segments[i] + segments[i + 1]) * 0.5
+			for b in bounds:
+				if mid.distance_to(Geometry3D.get_closest_point_to_segment(mid, b[0], b[1])) < 0.01:
+					out.append_array([segments[i], segments[i + 1]])
+					break
+		return out
+
+	var _regions_of := ["", PackedVector3Array(), null]      # body, its triangles, their face regions
+
+	func _regions(body: String):
+		var tris: PackedVector3Array = _pres.body_tris.get(body, PackedVector3Array())
+		if _regions_of[0] != body or _regions_of[1] != tris:
+			_regions_of = [body, tris, SelectionView.FaceRegions.new(tris, _pres.body_edges.get(body, PackedVector3Array()))]
+		return _regions_of[2]
 
 	func profile(id: String) -> Dictionary:
 		"""A drawn rectangle, circle or polygon: {tris, n, on, pts, kind}; {} if there's none (a missing kind: a rectangle)."""
@@ -389,6 +430,39 @@ class ViewCapability extends _Capability:
 		"""Preserve a loose segment and its optional closed outline in the presenter."""
 		_pres.register_line(o.duplicate(true))
 
+	var _see_through: MeshInstance3D
+
+	func see_through(segments: PackedVector3Array, color: Color) -> void:
+		"""Lines drawn over everything, seen through whatever is in front (Fillet's hovered row, I94): the line
+		shader with its depth test off. Each call replaces the last; empty clears."""
+		if _pres == null: return
+		if _see_through == null or not is_instance_valid(_see_through):
+			_see_through = MeshInstance3D.new()
+			_see_through.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_pres.add_child(_see_through)
+		if segments.size() < 2:
+			_see_through.mesh = null
+			return
+		var mesh: ArrayMesh = _call(_line_mesh, [segments, color, 3.0])
+		var drawn: ShaderMaterial = mesh.surface_get_material(0)
+		var xray := ShaderMaterial.new()
+		xray.shader = _xray_shader(drawn.shader)
+		for name in ["color", "width_px", "bias"]: xray.set_shader_parameter(name, drawn.get_shader_parameter(name))
+		xray.render_priority = Material.RENDER_PRIORITY_MAX
+		mesh.surface_set_material(0, xray)
+		_see_through.mesh = mesh
+
+	func clear_see_through() -> void:
+		see_through(PackedVector3Array(), Color.BLACK)
+
+	static var _xray: Shader
+
+	static func _xray_shader(line: Shader) -> Shader:
+		if _xray == null:
+			_xray = Shader.new()
+			_xray.code = line.code.replace("depth_draw_never,", "depth_draw_never, depth_test_disabled,")
+		return _xray
+
 
 # ---------------------------------------------------------------- measurements, tooltip, options
 class UiCapability extends _Capability:
@@ -400,8 +474,10 @@ class UiCapability extends _Capability:
 	var _show_status
 	var _tool_active
 	var _new_board
+	var _pick_list
 
 	func _init(parts: Dictionary) -> void:
+		_pick_list = parts.get("pick_list")
 		_measure = parts.get("measure")
 		_refresh_tip = parts.get("refresh_tip"); _clear_rejection = parts.get("clear_rejection")
 		_show_rejection = parts.get("show_rejection")
@@ -450,6 +526,11 @@ class UiCapability extends _Capability:
 	func new_board() -> bool:
 		"""The window's New board option (B, I04b)."""
 		return _call(_new_board) == true
+
+	func pick_list(rows: Array, on_hover := Callable(), on_remove := Callable()) -> void:
+		"""The list at the top of the view (Fillet's picks, I94): one labelled row each, with a remove button.
+		on_hover(index) as the pointer enters a row (-1 as it leaves); on_remove(index). Empty rows hide it."""
+		_call(_pick_list, [rows.duplicate(), on_hover, on_remove])
 
 
 # ---------------------------------------------------------------- paint

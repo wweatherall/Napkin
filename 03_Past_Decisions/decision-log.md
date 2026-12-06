@@ -399,7 +399,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T73 | History stage 4: naming branches, comparing them, navigation polish (from T36). | Parked |
 | T84 | Polygons and rotated rectangles. | Parked |
 | T99 | Choose the Paint Bucket's key (Q14): B is 'New board' today (I04b) but the Paint Bucket... | Parked |
-| T108 | Fillet tool: round a board's edges with FreeCAD's own fillet (exact, editable), once ed... | On the board (H310) |
+| T108 | Fillet tool: round a board's edges with FreeCAD's own fillet (exact, editable), once ed... | Open |
 | T111 | Preferences: a window for the user's settings; first, the default units a new model (or... | Parked |
 | T118 | 3-Point Circle: draw a circle from three points on its edge (like FreeCAD's 3-point cir... | Parked |
 | T132 | Integrator startup friction: (1) startup.py brief prints a ready-to-run 'integrator.py ... | Open |

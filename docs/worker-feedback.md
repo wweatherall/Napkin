@@ -439,3 +439,6 @@
 ### 2026-12-06 16:25 — H324 (gemini, 97660490-af9a-4840-b909-5428fd0e5358, first submit)
 - **How was working on this job in our code base?** Clean digest brief; merging local main into the h324 worktree restored H324-feedback-digest.md after GET_A_JOB branched from origin/main.
 - **Any improvements you can think of?** Same as H322/H313: have GET_A_JOB.py fall back to or flag local main when main has a newly generated or amended brief.
+### 2026-12-06 17:18 — H310 (claude, 6f90468e-62f4-49e2-92a3-058a22ef875c, first submit)
+- **How was working on this job in our code base?** The brief's reading path was right and enough; H302's response told me the three mechanical edits (op prefix, measure box, segment padding) that a new tool needs but no guide listed, so I added them to tools/CLAUDE.md step 3. Two quiet failures cost the most: document.add_op refusing an unknown op type with only push_error, and quick-test _shot needing an await.
+- **Any improvements you can think of?** 1) Let measure_box ask the tool (a takes_length() method) instead of a hardcoded list of tool ids, and derive OP_PREFIXES from hello's op_contracts, so a new op or tool touches one file. 2) Probe Godot's concave ray picking the bottom face through the top on some views (details in H310's response): Select's face pick shares it.

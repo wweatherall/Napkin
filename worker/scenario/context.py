@@ -138,6 +138,8 @@ def named_boards(before_ops, after_ops):
                     values = op.get(field)
                     if isinstance(values, (list, tuple)):
                         ids.update(value for value in values if isinstance(value, str))
+                        ids.update(value["body"] for value in values
+                                   if isinstance(value, dict) and isinstance(value.get("body"), str))
                 target = object_field(op, "target")
                 rect = target.get("rect")
                 profile = by_id.get(rect, {}) if isinstance(rect, str) else {}

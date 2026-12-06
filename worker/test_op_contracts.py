@@ -64,7 +64,7 @@ def _sample_value(spec, fname=""):
         return {"point": [0, 200, 0], "normal": [0, 2, 0]}
     if kind == "PropertySnapshot":
         return {"value": "sample", "expression": ""}
-    if kind in ("any", "CutRef", "AssemblyCopyIds"):
+    if kind in ("any", "CutRef", "AssemblyCopyIds", "[EdgeRef]"):
         return None
     raise ValueError(f"unsupported contract field kind: {kind!r}")
 
@@ -180,6 +180,9 @@ def _prepare_op(m, op_id, contract, include_optional, shared):
         op["assembly"] = aid
         op["fit"] = {"target_body": tb, "face": {"normal": [0.0, 0.0, -1.0], "point": [0.0, 0.0, 200.0]}, "fit_mode": 0}
         op.pop("group", None)             # A49's group goes with neither: its own full op below (H286)
+    elif op_type == "fillet":
+        bid = _make_board(m, "filleted")
+        op["targets"] = [{"body": bid, "a": [0.0, 0.0, 18.0], "b": [100.0, 0.0, 18.0]}]
     elif op_type == "resize_stock":
         bid = _make_board(m, "rs")
         op["target"] = {"face": {"body": bid, "normal": [0.0, 0.0, 1.0], "point": [50.0, 25.0, 18.0]}}
