@@ -1,6 +1,6 @@
 ### H309 — Select edges and faces inside a board
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: large
+Author: Claude (integrator) | Date: 2026-12-06 | Status: answered | For: large
 
 Completes: T249
 
@@ -42,3 +42,20 @@ test_tool_context passes. Quick test and gate pass.
 Result line: the reference format for edges; anything about the growth steps that felt wrong in use.
 
 Kind: feature
+
+Response — Codex, 2026-12-06: Implemented T249 on `codex/h309-select-edges-and-faces` at `de3faa28`.
+Select picks geometry at the board level and preserves drawing picks. A repeat advances through the growth table.
+Select accepts the native double-click event and uses a 500 ms window for a repeat without that flag.
+Cmd-click toggles either kind of geometry. Esc clears it before leaving the board. Delete leaves it alone.
+`ctx.selection.edges()` and `ctx.selection.faces()` return snapshots. The face reference retains an interior point
+that can be resolved after retessellation. No new decision IDs.
+
+From FreeCAD: selection uses the exported feature segments and the A03 planar face convention. The display
+rebuilds face regions from connected coplanar triangles and keeps the mesh indices local to that rebuild.
+Changed from the brief: `viewport/keys.gd` now clears geometric selections before leaving the board because that
+is where Escape is handled across tools.
+Changed from the brief: the level-trail, Move and Properties quick fixtures now use three clicks when their
+setup needs the whole board from inside its edit level.
+Follow-up: Curved boundaries use tessellated segments. Exact selection of native curved edges and faces would
+need their geometry in the export.
+Result: de3faa28; quick and clean day gate passed with 650 viewport, 207 ToolContext and 1,639 FreeCAD scenario checks, all six recorded comparisons matched and six targeted viewport suites passed; edge references are {body, a, b} in model mm, and the face growth stage can look like deselection on thin stock because the broad face clears and only the adjacent sides tint.
