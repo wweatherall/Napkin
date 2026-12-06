@@ -72,6 +72,7 @@ class DraftTestRecorder:
 
 
 var guides: MeshInstance3D
+var dashed_lines: MeshInstance3D
 
 
 func draw_guides(ref: Vector3, axis: int, plane_axis: int) -> void:
@@ -99,6 +100,29 @@ func draw_guides(ref: Vector3, axis: int, plane_axis: int) -> void:
 
 func clear_guides() -> void:
 	if guides: guides.mesh = null
+
+
+func draw_dashed(segments: PackedVector3Array, color: Color) -> void:
+	if dashed_lines == null:
+		dashed_lines = MeshInstance3D.new()
+		dashed_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(dashed_lines)
+	dashed_lines.mesh = null
+	var segs := PackedVector3Array()
+	for i in range(0, segments.size() - 1, 2):
+		var start := segments[i]
+		var edge := segments[i + 1] - start
+		if edge.length() < 1e-6: continue
+		var dashes := clampi(ceili(edge.length() / 20.0), 2, 30)
+		for dash in dashes:
+			segs.append(start + edge * (float(dash) / dashes))
+			segs.append(start + edge * ((dash + 0.6) / dashes))
+	if not segs.is_empty():
+		dashed_lines.mesh = line_mesh(segs, color)
+
+
+func clear_dashed() -> void:
+	if dashed_lines: dashed_lines.mesh = null
 
 
 func mirror_preview(tris: PackedVector3Array, corners: PackedVector3Array, axis := -1) -> void:
