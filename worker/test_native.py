@@ -390,6 +390,15 @@ if ok:
     ok = ok and height[0] >= math.dist((5000, 4000, 0), (7100, 6050, 20))      # the box's diagonal fits the view
 check("a new model's camera looks into the box of two far-off boards and takes in all of it",
       "OrthographicCamera" in txt and ok, txt)
+# saved again after the boards moved far away: Napkin's own camera is refitted, not kept (H306 return)
+s = Session(cpath)
+s.sync([e["op"] for e in s.applied] + [{"id": "mvf", "type": "move", "targets": ["b1", "b2"], "vector": [50000, 0, 0]}])
+s.save(tmp)
+s.close()
+txt2 = gui_visibility(cpath)[1].find("Camera").get("settings")
+m2 = _re.search(r"position\s+(-?[\d.e+-]+)", txt2)
+check("after the model moves 50 m, the next save's camera frames the new place",
+      m2 is not None and float(m2.group(1)) > 40000, txt2)
 epath = os.path.join(tmp, "unframed.FCStd")
 if os.path.exists(epath):
     os.remove(epath)

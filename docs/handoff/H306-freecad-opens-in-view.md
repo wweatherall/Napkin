@@ -43,3 +43,5 @@ camera Napkin now wrote before planting FreeCAD's. Fast test passes.
 
 Result: FreeCAD wrote `<Camera settings="OrthographicCamera {\n viewportMapping ADJUST_CAMERA\n position x y z\n orientation 0.74290603 0.30772206 0.59447277 1.2171158\n nearDistance ..\n farDistance ..\n aspectRatio 1\n focalDistance ..\n height ..\n}\n"/>` (isometric). Napkin writes the same text: that orientation, position = box centre + 2r back along the view, near/far = 2r -/+ 1.1r, focalDistance 2r, height 2.2r (r = half the box diagonal).
 Open: NOT checked in FreeCAD's window. FreeCAD started and opened the file but screencapture from this session shows only the menu bar, so no screenshot. William: open any new saved model once.
+
+Return fix: Napkin's camera element carries napkin="1"; a previous camera with it is refitted on the next save, one without it (set in FreeCAD) is kept. Check: save, move 50 m, save again: the camera frames the new place (test_native.py).

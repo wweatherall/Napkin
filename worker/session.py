@@ -160,6 +160,8 @@ def _build_gui_document(doc_xml_bytes, previous=None, live_doc=None):
                     g = ET.fromstring(z.read("GuiDocument.xml"))
                     old = {vp.get("name"): vp for vp in g.iter("ViewProvider")}
                     camera = g.find("Camera")
+                    if camera is not None and camera.get("napkin"):
+                        camera = None       # our own fitted camera goes stale when the model moves; only FreeCAD's is kept
         except (zipfile.BadZipFile, ET.ParseError, OSError):
             pass
     shown_names = []
@@ -189,7 +191,7 @@ def _build_gui_document(doc_xml_bytes, previous=None, live_doc=None):
     elif live_doc is not None and shown_names:
         box = visible_box(live_doc, shown_names)
         if box is not None:
-            ET.SubElement(out, "Camera", settings=fit_all_camera(box))
+            ET.SubElement(out, "Camera", settings=fit_all_camera(box), napkin="1")
     return b"<?xml version='1.0' encoding='utf-8'?>\n" + ET.tostring(out)
 
 
