@@ -1,6 +1,6 @@
 ### H326 — The tool fixes workers asked for in H322's digest
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: medium
+Author: Claude (integrator) | Date: 2026-12-06 | Status: answered | For: medium
 
 Item: T257
 
@@ -31,3 +31,28 @@ Checks: tools/test_test_scope.py and the tools quick test; try 2 and 4 by hand a
 Result line: one line per item: done, or why not.
 
 Kind: tools
+
+#### Response (2026-12-06 — gemini, gemini-teak-1206-165915)
+
+Branch: `gemini/h326-worker-tool-asks`.
+Verified:
+- `python3 tools/test_test_scope.py`: `TEST SCOPE TESTS: 74 passed, 0 failed`.
+- `tools/featuretest.sh --tools-only`: all 10 suites, 356 passed, 0 failed.
+- `tools/TEST_YOUR_CODE_FAST.sh`: parse passed (19 s); all 35 feature suites passed (0 failed); viewport quick `QUICK 650 passed, 0 failed in 52.0 s`.
+- Hand-check item 2 (`NIGHT_FORCE_LOCKED=1 NIGHT_SKIP_MUTATION=1 NIGHT_RECORD_PATH="$PWD/scratch/night-record.jsonl" tools/RUN_THE_NIGHT_TESTS.sh`):
+  `night: skipping mutation (NIGHT_SKIP_MUTATION=1)`
+  `{"date": "2026-12-06", "commit": "890ab63506292a31ba991d34382e6abfe0a4e549", "verdict": "pass (windowed suites skipped: screen locked)", "failing_checks": [], "mutants_added": 0}`
+- Hand-check item 4 (`tools/freecad_probe.py`):
+  - Headless pass: `PROBE_OK 999.9999999999998`, `ok_rc=0`.
+  - Headless fail: printed `Traceback (most recent call last): ... ValueError: probe boom` to stderr, `fail_rc=1`.
+  - `--gui scratch/probe_gui2.png scratch/p_ok.py`: `PROBE_OK 999.9999999999998`, exited 0, saved `scratch/probe_gui2.png` (5.3K).
+- Open questions: none. Changed from the brief: none.
+
+Result:
+1. Done — `tools/gate.sh` (`finish_gate`) maps failing suite names and `QUICK FAIL [section]` entries to their test file paths, records `failed_files` in `.git/napkin-gate-verdicts.jsonl`, and appends `; failed: <files>` to the verdict on failure.
+2. Done (already landed by H324) — verified `NIGHT_SKIP_MUTATION=1` and `NIGHT_RECORD_PATH` by hand.
+3. Done — `tools/mutate.py` allows `--modules` on ordinary runs, resumes `--score` journals via `saved_results` + `"a"` mode instead of truncating, and counts timeouts apart from kills in `print_score_report`.
+4. Done — added `tools/freecad_probe.py` (isolated `-u`/`-s` config, first Python traceback extraction, `--gui <image.png>` capture via `activeView().saveImage`) and documented it in `tools/README.md`.
+5. Done — `tools/brief_touches.py` adds `tests/op_creations.json` for `new_op` and `worker/op_contracts.py`, `viewport/model_files.gd` for `new_tool` and tools with `m.tools["<name>"]` state in `model_files.gd`, and `tools/gate.sh` (`resolve_gate_plan`) when `tools/test_scope.py` gate-plan helpers change.
+6. Done — `tools/compare_suites.py` adds `--fused` to compare summed volume, union `world_bbox`, and sorted cuts per component.
+7. Done — `tools/job.py` (`queue_feedback_digest`) refuses to write a new digest job if any job in `st["jobs"]` with `state != "merged"` or any unmerged file in `docs/handoff/` (`main` or working tree) is a digest job.
