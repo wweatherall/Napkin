@@ -1,6 +1,6 @@
 ### H304 — Guides pulled off an axis or a drawn line are parallel guide lines
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: small
+Author: Claude (integrator) | Date: 2026-12-06 | Status: answered | For: small
 
 Completes: T245 | Builds on: H302
 
@@ -37,3 +37,14 @@ middle makes a guide point on that edge. Quick test and gate pass.
 Result line: how axes and saved lines now give a direction; the along-edge angle chosen.
 
 Kind: fix
+
+---
+
+Response (Gemini, 2026-12-06):
+Branch: `gemini/h304-guides-off-axes-and-lines` | Commit: `43a6366b`
+
+Result: Model axes (`Vector3.ZERO` to `Geo.axis_vector(ax) * AXIS_LENGTH` with `AXIS_LENGTH = 2000.0`) are checked in `viewport/inference.gd:point()` as `"on edge"` candidates after board/profile/saved-line edges (so saved straight lines in `pres.loose_lines` and model axes both return `edge_direction`, while `Vector3.ZERO` is added as an `"endpoint"` candidate when not already present so starting on the origin stays a guide point); along-edge drags in `viewport/tools/guide_tool.gd` use `ALONG_EDGE_DEG = 15.0` (`_is_along_edge`).
+
+Checks:
+- `tools/TEST_YOUR_CODE_FAST.sh`: passed (`QUICK 623 passed, 0 failed in 48.5 s`, all 33 feature suites passed).
+- `tools/TEST_BEFORE_MERGING.sh`: `GATE PASS` (`QUICK 623 passed, 0 failed in 67.8 s`, 0 known failures, 504 s total).
