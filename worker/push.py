@@ -5,11 +5,13 @@ Auto-discovered `PushActions`: handles rect, rectangle/circle/polygon/line-profi
 `tie_to_floor`, `SSTiedTo`, `_detach_floor_cuts`), `edge_fit`, and `resize_stock` (returning sibling `BodyId`s via
 `plane_fit.family_bodies`). Consecutive cuts share `Part::Cut` with compound cutters; consecutive additions use
 `Part::MultiFuse` (older per-op chains remain supported). Cutter identity follows `SSOp` (`cutter_of`/`tools_of`)."""
+import json
 import math
 import re
 import FreeCAD as App
 import Part
 from common import NORMAL_TOL, Frame, OpError, TOL, V, add_props, rotation_from, unit, vec
+from naming import set_label
 
 
 CONTRACTS = [
@@ -102,8 +104,59 @@ class PushActions:
             fwd = f"({FB}.Shape.BoundBox.{A}Max - {NB}.Shape.BoundBox.{A}Max) * 1mm + {FE}.LengthFwd"
         ext.setExpression("LengthFwd", fwd)
 
+    @staticmethod
+    def tie_pd_pocket_to_floor(pock, sk, floor_feat, direction):
+        """A PartDesign::Pocket made up to another pocket's floor (T59, I26b): its Length follows the floor pocket's depth."""
+        u = unit(direction)
+        axis = PushActions._axis_of(u)
+        if axis is None:
+            return
+        A = "XYZ"[axis]
+        a = "xyz"[axis]
+        if floor_feat.TypeId == "PartDesign::Pocket":
+            fsk = floor_feat.Profile[0]
+            if u[axis] < 0:
+                expr = f"({sk.Name}.Placement.Base.{a} - {fsk.Name}.Placement.Base.{a}) + {floor_feat.Name}.Length"
+            else:
+                expr = f"({fsk.Name}.Placement.Base.{a} - {sk.Name}.Placement.Base.{a}) + {floor_feat.Name}.Length"
+        else:
+            FB, FE = floor_feat.Base.Name, floor_feat.Name
+            if u[axis] < 0:
+                expr = f"({sk.Name}.Placement.Base.{a} - {FB}.Shape.BoundBox.{A}Min * 1mm) + {FE}.LengthFwd"
+            else:
+                expr = f"({FB}.Shape.BoundBox.{A}Max * 1mm - {sk.Name}.Placement.Base.{a}) + {FE}.LengthFwd"
+        pock.setExpression("Length", expr)
+
+    @staticmethod
+    def _pd_pocket_dir(pock):
+        prof = getattr(pock, "Profile", None)
+        if not prof or prof[0] is None:
+            return None, None
+        sk = prof[0]
+        sz = unit(sk.Placement.Rotation.multVec(V(0, 0, 1)))
+        return sk, (sz if pock.Reversed else sz * -1)
+
+    @staticmethod
+    def _pd_point_in_pocket_profile(sk, point):
+        """Check whether `point` (in body-local coords) projects inside `sk`'s closed profile wires."""
+        if sk.Shape is None or sk.Shape.isNull():
+            return False
+        sz = unit(sk.Placement.Rotation.multVec(V(0, 0, 1)))
+        p_proj = point - sz * (point - sk.Placement.Base).dot(sz)
+        vtx = Part.Vertex(p_proj)
+        for w in sk.Shape.Wires:
+            if not w.isClosed():
+                continue
+            try:
+                f = Part.Face(w)
+                if f.distToShape(vtx)[0] <= TOL:
+                    return True
+            except Exception:
+                continue
+        return False
+
     def _find_floor_cutter(self, container, direction, face_normal, point):
-        """Find the first Part::Extrusion cutter in container whose far end is the floor at (point, face_normal)."""
+        """Find the first Part::Extrusion or PartDesign::Pocket cutter in container whose far end is the floor at (point, face_normal)."""
         u = unit(direction)
         axis = self._axis_of(u)
         if axis is None:
@@ -111,7 +164,28 @@ class PushActions:
         if unit(face_normal).dot(u) > -NORMAL_TOL:
             return None
         sign = 1.0 if u[axis] > 0 else -1.0
+        patterns = {}
+        for o in container.Group:
+            if o.TypeId == "PartDesign::LinearPattern":
+                for orig in getattr(o, "Originals", []):
+                    patterns[orig.Name] = o
         for b in container.Group:
+            if b.TypeId == "PartDesign::Pocket":
+                if getattr(b, "SSThrough", False) or getattr(b, "Type", "") == "ThroughAll" or self._has_expr(b, "Length2"):
+                    continue
+                sk, sd = self._pd_pocket_dir(b)
+                if sk is None or self._axis_of(sd) != axis or (sd - u).Length > 1e-6:
+                    continue
+                far = sk.Placement.Base[axis] + sign * b.Length.Value
+                if abs(far - point[axis]) <= TOL:
+                    if self._pd_point_in_pocket_profile(sk, point):
+                        return b
+                    lp = patterns.get(b.Name)
+                    if lp is not None and int(getattr(lp, "Occurrences", 1)) > 1:
+                        step = getattr(lp, "SSCutStep", V())
+                        if any(self._pd_point_in_pocket_profile(sk, point - step * k) for k in range(1, int(lp.Occurrences))):
+                            return b
+                continue
             if b.TypeId != "Part::Cut":
                 continue
             for t in self.tools_of(b):
@@ -135,6 +209,21 @@ class PushActions:
         p = fr.pt(point)
         fn = unit(fr.dir(face_normal))
         for b in c.Group:
+            if b.TypeId == "PartDesign::Pocket" and getattr(b, "SSTiedTo", ""):
+                sk, sd = self._pd_pocket_dir(b)
+                if sk is None:
+                    continue
+                axis = self._axis_of(sd)
+                if axis is None or fn.dot(sd) > -NORMAL_TOL:
+                    continue
+                sign = 1.0 if sd[axis] > 0 else -1.0
+                far = sk.Placement.Base[axis] + sign * b.Length.Value
+                if abs(far - p[axis]) <= TOL and self._pd_point_in_pocket_profile(sk, p):
+                    val = b.Length.Value
+                    b.setExpression("Length", None)
+                    b.Length = val
+                    b.SSTiedTo = ""
+                continue
             if b.TypeId != "Part::Cut":
                 continue
             for t in self.tools_of(b):
@@ -185,7 +274,8 @@ class PushActions:
                 raise OpError(f"unknown rect '{tgt['rect']}'", about=[tgt["rect"]])
             polygonal = getattr(pl, "SSRole", "") == "line-profile"
             ngon = getattr(pl, "SSRole", "") == "polygon-profile"
-            circular = pl.TypeId == "Sketcher::SketchObject" and not ngon
+            rect_sketch = getattr(pl, "SSRole", "") == "rect-profile"
+            circular = pl.TypeId == "Sketcher::SketchObject" and not ngon and not rect_sketch
             if polygonal:
                 world_face = pl.Shape.Faces[0]
                 n = world_face.normalAt(0, 0)
@@ -305,27 +395,30 @@ class PushActions:
         c = self.new_board(bid, pose)
         fr = Frame()
         fr.into(pose)
+        sk_label = f"{c.Label} sketch"
         if pl is not None and geom[0] != "poly":
             kind, args = geom
             zero, ex, ey = V(0, 0, 0), fr.dir(args[1]), fr.dir(args[2])
+            sk_pose = App.Placement(zero, rotation_from(unit(ex), unit(ey), unit(ex.cross(ey))))
             if kind == "ngon":
-                base = self.polygon_feature(zero, ex, ey, args[3], args[4], f"{tgt['rect']} again",
-                                            existing=pl if loose else None)
+                sk = pl if loose else self.polygon_feature(zero, ex, ey, args[3], args[4], sk_label)
+                base = self.pd_adopt_sketch(c, sk, sk_pose, sk_label)
             elif kind == "circle":
-                base = self.circle_feature(zero, ex, ey, args[3], f"{tgt['rect']} again", existing=pl if loose else None)
+                sk = pl if loose else self.circle_feature(zero, ex, ey, args[3], sk_label)
+                base = self.pd_adopt_sketch(c, sk, sk_pose, sk_label)
             else:
-                base = self.plane_feature(zero, ex, ey, "" if loose else f"{tgt['rect']} again",
-                                          existing=pl if loose else None)
+                base = self.pd_rect_sketch(
+                    c, zero, ex, ey, sk_label,
+                    rect_id=tgt["rect"] if loose else "", on_body=on if loose else "",
+                )
+                if loose:
+                    self._remove_loose_drawing(pl)
         else:
-            label = f"{tgt['rect']} outline" if pl is not None else f"{oid} face"
             local = world_face.copy()
             where, local.Placement = local.Placement, App.Placement()   # a face read off a board carries its place
             local.transformShape(pose.inverse().multiply(where).toMatrix(), True)   # baked in: the face sits at zero
-            base = self.face_feature(local, label)
-        self.put_in(c, base)
-        ext = self.extrusion(base, V(0, 0, d), d, f"{oid} push")     # the board faces along the drawing's normal
-        add_props(ext, SSOp=oid)
-        self.set_tip(c, ext)
+            base = self.pd_profile_sketch(c, local, sk_label, pose=App.Placement())
+        self.pd_pad(c, base, abs(d), "Push", reversed_dir=(d < 0), oid=oid)
         assembly = op.get("assembly")
         share_piece = op.get("share_piece", False)
         source = self.body(on) if share_piece and on and (group or assembly) else None
@@ -333,9 +426,18 @@ class PushActions:
         changed = [bid]
         if siblings:                             # A50: both boards keep their own shared definitions
             changed = self.attach_linked_pull(source, c, siblings, group, self.pulled_assembly_name(group), assembly)
-        elif group:                              # A49: the board it came off and the piece, one component
-            self.op_make_assembly({"targets": [on, bid], "new_id": group, "name": self.pulled_assembly_name(group)})
-            add_props(self.assemblies()[group], SSPulledPiece=bid)   # ungroup re-bases it (A48, H293)
+        elif group:                              # A53 (⌥): separate Body, both in one App::Part component
+            on_obj = self.body(on)
+            if not self.is_mirror(on_obj) and self.is_pd_body(c):
+                comp = self.doc.addObject("App::Part", "Component")
+                set_label(comp, self.pulled_assembly_name(group))
+                add_props(comp, AssemblyId=group, SSRole="assembly", SSKind="component", SSPulledPiece=bid)
+                comp.addObject(on_obj)
+                comp.addObject(c)
+                self.place_assembly(comp, anchor_id=on)
+            else:
+                self.op_make_assembly({"targets": [on, bid], "new_id": group, "name": self.pulled_assembly_name(group)})
+                add_props(self.assemblies()[group], SSPulledPiece=bid)   # ungroup re-bases it (A48, H293)
             changed.append(on)
         elif assembly:                           # drawn inside an entered assembly: it joins it (T20)
             asm = self.assemblies().get(assembly)
@@ -344,7 +446,7 @@ class PushActions:
             asm.addObject(c)
             self.bind_assembly_member(c, asm)
         self.doc.recompute()
-        if not Part.getShape(c).Solids:
+        if not self.world_shape(c).Solids:
             raise OpError("the push didn't make a solid")
         if fit:
             import plane_fit
@@ -414,6 +516,142 @@ class PushActions:
             self._detach_floor_cuts(board, vec(tgt["face"]["normal"]), vec(tgt["face"]["point"]))
         return self._push_boolean(op)
 
+    def _remove_loose_drawing(self, pl):
+        for g in list(pl.InList):
+            if g.TypeId == "App::DocumentObjectGroup":
+                g.removeObject(pl)
+        self.doc.removeObject(pl.Name)
+
+    def _try_join_pd_run(self, c, world_face, fr, pl, loose, geom, d, oid, through, tied_to, local_n, cut_dir):
+        """Combine consecutive same-plane, same-depth, non-overlapping Pockets (or non-base Pads) into one sketch (A22b)."""
+        tip = c.Tip
+        if d < 0:
+            if tip.TypeId != "PartDesign::Pocket":
+                return None
+        else:
+            if tip.TypeId != "PartDesign::Pad":
+                return None
+            # Never merge an added Pad into the board's base stock Pad.
+            pd_feats = [o for o in c.Group if o.TypeId in ("PartDesign::Pad", "PartDesign::Pocket")]
+            if not pd_feats or tip is pd_feats[0]:
+                return None
+        prof = getattr(tip, "Profile", None)
+        run_sk = prof[0] if prof else None
+        if run_sk is None or run_sk.TypeId != "Sketcher::SketchObject":
+            return None
+        sk_z = unit(run_sk.Placement.Rotation.multVec(V(0, 0, 1)))
+        sk_p = run_sk.Placement.Base
+        local_pt = fr.pt(world_face.CenterOfMass)
+        if abs(local_n.dot(sk_z)) < NORMAL_TOL or abs((local_pt - sk_p).dot(sk_z)) > TOL:
+            return None
+        if d < 0:
+            if tip.Reversed != (cut_dir.dot(sk_z) > 0):
+                return None
+            if through:
+                if not (getattr(tip, "SSThrough", False) or getattr(tip, "Type", "") == "ThroughAll"):
+                    return None
+            else:
+                if (getattr(tip, "SSThrough", False) or getattr(tip, "Type", "") == "ThroughAll"
+                        or abs(tip.Length.Value - abs(d)) > TOL or tied_to or getattr(tip, "SSTiedTo", "")
+                        or self._has_expr(tip, "Length")):
+                    return None
+        else:
+            if tip.Reversed != (cut_dir.dot(sk_z) < 0):
+                return None
+            if abs(tip.Length.Value - abs(d)) > TOL or self._has_expr(tip, "Length"):
+                return None
+        # Check that the new profile does not overlap existing profiles in run_sk (both in body-local coords).
+        local_face = fr.shape(world_face)
+        inv = run_sk.Placement.inverse()
+        if run_sk.Shape is not None and not run_sk.Shape.isNull():
+            if run_sk.Shape.distToShape(local_face)[0] < TOL:
+                return None
+            for w in run_sk.Shape.Wires:
+                if w.isClosed():
+                    try:
+                        if Part.Face(w).common(local_face).Area > 1e-4:
+                            return None
+                    except Exception:
+                        return None
+        # Append geometry into run_sk, recording per-op geometry ranges for move/copy/cuts_of.
+        prev_count = len(run_sk.Geometry)
+        if not hasattr(run_sk, "SSOpRanges"):
+            add_props(run_sk, SSOpRanges=json.dumps({getattr(tip, "SSOp", ""): [0, prev_count]}))
+        ranges = json.loads(run_sk.SSOpRanges) if getattr(run_sk, "SSOpRanges", "") else {}
+        if pl is not None and geom and geom[0] == "circle":
+            lp0 = fr.pt(geom[1][0])
+            c_loc = inv.multVec(lp0)
+            run_sk.addGeometry(Part.Circle(V(c_loc.x, c_loc.y, 0.0), V(0, 0, 1), geom[1][3]), False)
+        else:
+            self._add_face_wires_to_sketch(run_sk, local_face)
+        ranges[oid] = [prev_count, len(run_sk.Geometry)]
+        run_sk.SSOpRanges = json.dumps(ranges)
+        if getattr(run_sk, "SSRole", "") == "rect-profile":
+            run_sk.SSRole = "run-profile"
+        if loose and pl is not None:
+            self._remove_loose_drawing(pl)
+        if hasattr(tip, "SSOps"):
+            tip.SSOps = (tip.SSOps + "," + oid).strip(",")
+        if d < 0:
+            set_label(tip, "Hole run")
+            set_label(run_sk, "Hole run sketch")
+        return tip
+
+    def _push_partdesign(self, op, target, c, fr, world_face, n, on, pl, loose, geom):
+        d = float(op["distance"])
+        tgt = op["target"]
+        oid = op["id"]
+        to_face = op.get("to_face")
+        through = bool(op.get("through")) and d < 0
+        before = c.Tip.Shape.copy()
+        local_n = unit(fr.dir(n))
+        cut_dir = unit(fr.dir(n * d))
+        floor_feat = None
+        if to_face is not None:
+            floor_feat = self._find_floor_cutter(
+                c, cut_dir, fr.dir(vec(to_face["normal"])), fr.pt(vec(to_face["point"])))
+        tied_to = (getattr(floor_feat, "SSOp", "") or floor_feat.Name) if floor_feat is not None else ""
+        feat = self._try_join_pd_run(c, world_face, fr, pl, loose, geom, d, oid, through, tied_to, local_n, cut_dir)
+        if feat is None:
+            sk_label = "Cut sketch" if d < 0 else "Push sketch"
+            if pl is not None and geom[0] != "poly":
+                kind, args = geom
+                lp0, lex, ley = fr.pt(args[0]), fr.dir(args[1]), fr.dir(args[2])
+                sz = unit(lex.cross(ley))
+                sk_pose = App.Placement(lp0, rotation_from(unit(lex), unit(ley), sz))
+                if kind == "ngon":
+                    sk = pl if loose else self.polygon_feature(lp0, lex, ley, args[3], args[4], sk_label)
+                    sk = self.pd_adopt_sketch(c, sk, sk_pose, sk_label)
+                elif kind == "circle":
+                    sk = pl if loose else self.circle_feature(lp0, lex, ley, args[3], sk_label)
+                    sk = self.pd_adopt_sketch(c, sk, sk_pose, sk_label)
+                else:
+                    sk = self.pd_rect_sketch(
+                        c, lp0, lex, ley, sk_label,
+                        rect_id=tgt["rect"] if loose else "", on_body=on if loose else "",
+                    )
+                    if loose:
+                        self._remove_loose_drawing(pl)
+            else:
+                local_face = fr.shape(world_face)
+                sk = self.pd_profile_sketch(c, local_face, sk_label)
+                sz = unit(sk.Placement.Rotation.multVec(V(0, 0, 1)))
+            if d < 0:
+                rev = cut_dir.dot(sz) > 0
+                feat = self.pd_pocket(c, sk, abs(d), "Cut", through=through, reversed_dir=rev, oid=oid, tied_to=tied_to)
+                if floor_feat is not None:
+                    self.tie_pd_pocket_to_floor(feat, sk, floor_feat, cut_dir)
+            else:
+                rev = cut_dir.dot(sz) < 0
+                feat = self.pd_pad(c, sk, abs(d), "Push", reversed_dir=rev, oid=oid)
+        self.doc.recompute()
+        if d > 0 and (c.Tip.Shape.isNull() or not c.Tip.Shape.Solids):
+            status = getattr(c.Tip, "getStatusString", lambda: "")()
+            if "multiple solids" in status.lower():
+                raise OpError("the new piece doesn't touch the board it was drawn on")
+        self.check_result(before, c.Tip.Shape, d)
+        return [on]
+
     def _push_boolean(self, op):
         d = float(op["distance"])
         tgt = op["target"]
@@ -423,11 +661,13 @@ class PushActions:
         if not on:
             raise OpError("use new_board to create a board")
 
-        # draw-on-face edit: the extrusion lands in the target board's own frame
+        # draw-on-face edit: the feature lands in the target board's own frame
         target = self.body(on)
         c, fr = self.edit_frame(target)
         if c.Tip is None:
             raise OpError(f"'{on}' has no solid yet", about=[on])
+        if self.is_pd_body(c):
+            return self._push_partdesign(op, target, c, fr, world_face, n, on, pl, loose, geom)
         if pl is not None:
             kind, args = geom
             if kind == "poly":

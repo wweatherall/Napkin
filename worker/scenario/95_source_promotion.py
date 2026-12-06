@@ -41,9 +41,10 @@ def run(ctx):
         check("promoted row: exported identity follows the new original", all(e["row"] == "row2" for e in entries if e["id"] in ("row2", "row3")), entries)
         # The deleted linked instance is absent from scene/render outputs, its definition still editable.
         dfn = a.model.definition(a.model.body("row2"))
-        plane = next(o for o in dfn.Group if o.TypeId == "Part::Plane")
+        plane = next(o for o in dfn.Group if o.TypeId == "Part::Plane" or getattr(o, "SSRole", "") == "rect-profile")
+        prop = "Constraints.Length" if plane.TypeId == "Sketcher::SketchObject" else "Length"
         edited = removed + [{"id": "edit_survivor", "type": "property_edit", "body": "row2", "object": plane.Name,
-                            "property": "Length", "value": "450mm", "mode": "value"}]
+                            "property": prop, "value": "450mm", "mode": "value"}]
         with ctx.affects("shelf2", "row3"): a.sync(edited)
         check("promoted original: native dimensions still edit linked survivors", a.status()[-1]["status"] == "ok"
               and snap(a)["boards"]["row2"]["vol"] == snap(a)["boards"]["row3"]["vol"]

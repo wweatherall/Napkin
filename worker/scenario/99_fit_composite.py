@@ -324,12 +324,15 @@ def _plane_fits(check, folder):
         s.sync(ops_len)
         rect_obj = next(
             ob for ob in inspect(s.model, "t3")["objects"]
-            if any(f["path"] == "Length" and f["editable"] for f in ob["fields"])
+            if (ob["type"] == "Sketcher::SketchObject" and not ob["label"].startswith("Cut")
+                and any(f["path"] == "Constraints.Length" and f["editable"] for f in ob["fields"]))
+            or (ob["type"] == "Part::Plane" and any(f["path"] == "Length" and f["editable"] for f in ob["fields"]))
         )
-        len_field = next(f for f in rect_obj["fields"] if f["path"] == "Length")
+        len_path = "Constraints.Length" if rect_obj["type"] == "Sketcher::SketchObject" else "Length"
+        len_field = next(f for f in rect_obj["fields"] if f["path"] == len_path)
         lengthen = {
             "id": "pe_len", "type": "property_edit", "body": "t3", "object": rect_obj["name"],
-            "property": "Length", "value": "60mm", "mode": "value",
+            "property": len_path, "value": "60mm", "mode": "value",
             "expected": {"value": len_field["value"], "expression": len_field["expression"]},
         }
         s.sync(ops_len + [lengthen])
@@ -450,7 +453,7 @@ def _drawing_moves(ctx, check):
           apply(s, base + hole + [line, move((0, 40, 0))]) and owner(s) == "", s.status())
     check("A line along the face stays attached",
           apply(s, base + hole + [line, move((0, 20, 0))]) and owner(s) == "board", s.status())
-    slot = [dict(hole[0], plane=face(point=(45, 0, 20)), size=[10, 100]), hole[1]]
+    slot = [dict(hole[0], plane=face(point=(45, 0, 20)), size=[10, 100]), dict(hole[1], distance=-10)]
     check("Moving onto a disconnected coplanar face of the same board detaches",
           apply(s, base + slot + [rect, move((65, 0, 0))]) and owner(s) == "", s.status())
     arc = dict(id="profile", type="arc", plane=face(point=(20, 20, 20)), mid=[50, 40, 20], end=[80, 20, 20])

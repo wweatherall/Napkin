@@ -255,7 +255,7 @@ func _show_feature() -> void:
 	fields.add_child(identity)
 	var details := VBoxContainer.new()
 	for entry in obj.fields:
-		if entry.path in ["Label", "Length", "Width", "Height", "LengthFwd", "LengthRev", "Radius", "Angle", "Count"] or entry.path.begins_with("Placement."):
+		if entry.path in ["Label", "Length", "Width", "Height", "LengthFwd", "LengthRev", "Radius", "Angle", "Count"] or entry.path.begins_with("Placement.") or entry.path.begins_with("Constraints."):
 			_add_field(obj, entry, fields)
 		else:
 			_add_field(obj, entry, details)

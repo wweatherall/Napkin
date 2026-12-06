@@ -3,7 +3,9 @@
 Auto-discovered `MoveActions`: `op_make_unique` detaches inherited `PlaneFit` ties while preserving geometry and
 hands `SSSourceBodyId` driving duty to a surviving sibling. Copying a plain board converts it to an `App::Link`
 component; array holders are `App::Placement` objects with expression-driven member placements."""
+import json
 import FreeCAD as App
+import Part
 from common import OpError, TOL, V, add_props, board_label, unit, vec
 from naming import set_label
 
@@ -80,7 +82,7 @@ class MoveActions:
         obj = self.body(bid)
         if self.is_instance(obj):
             raise OpError(f"'{bid}' is already a component instance", about=[bid])
-        if self.is_mirror(obj) or obj.TypeId != "App::Part":
+        if self.is_mirror(obj) or obj.TypeId not in ("App::Part", "PartDesign::Body"):
             raise OpError(f"'{bid}' can't be made a component", about=[bid])
         dfn = obj
         instance_label = dfn.Label
@@ -116,7 +118,7 @@ class MoveActions:
     def as_component(self, obj):
         """A plain board about to be copied becomes a component (A22c): its features move into a hidden definition
         and the board itself becomes a link to it, like its copies. One undo step with the copy."""
-        if obj.TypeId != "App::Part" or getattr(obj, "SSRole", "") != "body":
+        if obj.TypeId not in ("App::Part", "PartDesign::Body") or getattr(obj, "SSRole", "") != "body":
             return obj
         bid = obj.BodyId
         self.op_make_component({"body": bid, "name": bid})
@@ -306,7 +308,7 @@ class MoveActions:
         return False
 
     def copy_body(self, obj, nid, step, arr=None, index=0):
-        if self.is_instance(obj) or (obj.TypeId == "App::Part" and getattr(obj, "SSRole", "") == "body"):
+        if self.is_instance(obj) or (obj.TypeId in ("App::Part", "PartDesign::Body") and getattr(obj, "SSRole", "") == "body"):
             obj = self.as_component(obj)
             link = self.new_link(obj.LinkedObject, nid, App.Placement(obj.Placement.Base + step, obj.Placement.Rotation),
                                  arr.Name if arr else "", index)
@@ -325,7 +327,10 @@ class MoveActions:
         else:
             c = self.new_board(nid, App.Placement(obj.Placement.Base + step, obj.Placement.Rotation))
             s = obj.Tip.Shape.copy()
-        snap = self.doc.addObject("Part::Feature", "Copy")
+        if self.is_pd_body(c):
+            snap = c.newObject("PartDesign::FeaturePython", "Copy")
+        else:
+            snap = self.doc.addObject("Part::Feature", "Copy")
         snap.Shape = s
         snap.Label = f"{nid} (copy)"
         self.set_tip(c, snap)
@@ -364,8 +369,12 @@ class MoveActions:
         return result
 
     def cutter_of(self, container, oid):
-        """The Cut that holds the hole made by push/pull `oid`, and the tool that makes it there."""
+        """The Cut or Pocket that holds the hole made by push/pull `oid`, and the tool that makes it there."""
         for o in container.Group:
+            if o.TypeId == "PartDesign::Pocket":
+                ops = set((getattr(o, "SSOps", "") or getattr(o, "SSOp", "")).split(","))
+                if oid in ops:
+                    return o, o
             if o.TypeId != "Part::Cut":
                 continue
             for t in self.tools_of(o):
@@ -378,6 +387,112 @@ class MoveActions:
     def shift(obj, v):
         obj.Placement = App.Placement(obj.Placement.Base + v, obj.Placement.Rotation)
 
+    def _move_pd_cut(self, op, ref, c, pock, lv):
+        sk = pock.Profile[0]
+        oid = ref["op"]
+        before = c.Tip.Shape.Volume
+        base_shape = pock.BaseFeature.Shape if getattr(pock, "BaseFeature", None) is not None else None
+        existing_lp = next((o for o in c.Group if o.TypeId == "PartDesign::LinearPattern"
+                            and pock in getattr(o, "Originals", [])), None)
+        ranges = json.loads(sk.SSOpRanges) if getattr(sk, "SSOpRanges", "") else {}
+        if len(ranges) > 1 and oid in ranges:
+            # Moving or copying one hole out of a multi-hole run sketch: transform only that op's geometry slice.
+            start, end = ranges[oid]
+            local_v = sk.Placement.Rotation.inverted().multVec(lv)
+            if not op.get("copy", False):
+                # Replace geometry in [start, end) with shifted copies; remove constraints referencing them if any.
+                to_del = [i for i in range(len(sk.Constraints) - 1, -1, -1)
+                          if start <= sk.Constraints[i].First < end or start <= sk.Constraints[i].Second < end]
+                for i in to_del:
+                    sk.delConstraint(i)
+                for idx in range(start, end):
+                    g = sk.Geometry[idx].copy()
+                    g.translate(V(local_v.x, local_v.y, 0.0))
+                    sk.Geometry = list(sk.Geometry[:idx]) + [g] + list(sk.Geometry[idx + 1:])
+                self.doc.recompute()
+                # Verify the moved hole still removes material from the board.
+                hole_edges = [sk.Geometry[i].toShape() for i in range(start, end)]
+                hole_wire = Part.Wire(Part.__sortEdges__(hole_edges))
+                hole_face = Part.Face(hole_wire)
+                hole_face.Placement = sk.Placement
+                sz = sk.Placement.Rotation.multVec(V(0, 0, 1))
+                cut_dir = sz if pock.Reversed else sz * -1
+                depth = pock.Length.Value if getattr(pock, "Type", "") != "ThroughAll" else 1000.0
+                tool_solid = hole_face.extrude(cut_dir * depth)
+                if base_shape is not None and base_shape.common(tool_solid).Volume < 1e-3:
+                    raise OpError("moved there, it no longer touches the board")
+                return [ref["body"]]
+            count = int(op.get("count", 1))
+            step = lv * (1.0 / count) if op.get("divide", False) else lv
+            local_step = sk.Placement.Rotation.inverted().multVec(step)
+            orig_geo = [sk.Geometry[i] for i in range(start, end) if not sk.getConstruction(i)]
+            extra_ranges = list(ranges.get(oid + ":copies", []))
+            for k in range(1, count + 1):
+                offset = local_step * k
+                s0 = len(sk.Geometry)
+                for g in orig_geo:
+                    cg = g.copy()
+                    cg.translate(V(offset.x, offset.y, 0.0))
+                    sk.addGeometry(cg, False)
+                extra_ranges.append([s0, len(sk.Geometry)])
+            ranges[oid + ":copies"] = extra_ranges
+            sk.SSOpRanges = json.dumps(ranges)
+            self.doc.recompute()
+            if abs(c.Tip.Shape.Volume - before) < 1e-3:
+                raise OpError("the copies don't reach the board")
+            return [ref["body"]]
+        if not op.get("copy", False):
+            self.shift(sk, lv)
+            self.doc.recompute()
+            if base_shape is not None and abs(base_shape.Volume - pock.Shape.Volume) < 1e-3:
+                raise OpError("moved there, it no longer touches the board")
+            return [ref["body"]]
+        if existing_lp is not None or getattr(pock, "SSCutArray", False):
+            raise OpError("this hole is already an array: retype the count right after making it")
+        count = int(op.get("count", 1))
+        step = lv * (1.0 / count) if op.get("divide", False) else lv
+        u = unit(step)
+        axis = next((i for i in range(3) if abs(abs(u[i]) - 1.0) < 1e-6), None)
+        if axis is not None and getattr(c, "Origin", None) is not None:
+            role = ("X_Axis", "Y_Axis", "Z_Axis")[axis]
+            ax_obj = next((f for f in c.Origin.OriginFeatures if f.Role == role), None)
+            if ax_obj is not None:
+                lp = c.newObject("PartDesign::LinearPattern", "HoleArray")
+                lp.Label = f"{op['id']} array of {ref['op']}"
+                lp.Originals = [pock]
+                lp.Direction = (ax_obj, [""])
+                lp.Reversed = bool(u[axis] < 0)
+                if hasattr(lp, "Mode") and hasattr(lp, "Offset"):
+                    lp.Mode = 1  # Offset / spacing mode
+                    lp.Offset = step.Length
+                else:
+                    lp.Length = step.Length * count
+                lp.Occurrences = count + 1
+                add_props(lp, SSOp=op["id"], SSCutStep=step)
+                self.set_tip(c, lp)
+                self.doc.recompute()
+                if abs(c.Tip.Shape.Volume - before) < 1e-3:
+                    raise OpError("the copies don't reach the board")
+                return [ref["body"]]
+        local_step = sk.Placement.Rotation.inverted().multVec(step)
+        orig_geo = [(idx, g) for idx, g in enumerate(sk.Geometry) if not sk.getConstruction(idx)]
+        for k in range(1, count + 1):
+            offset = local_step * k
+            for _, g in orig_geo:
+                cg = g.copy()
+                cg.translate(V(offset.x, offset.y, 0.0))
+                sk.addGeometry(cg, False)
+        if getattr(sk, "SSRole", "") == "rect-profile":
+            sk.SSRole = "run-profile"
+        if not hasattr(pock, "SSCutArray"):
+            add_props(pock, SSCutArray=True)
+        else:
+            pock.SSCutArray = True
+        self.doc.recompute()
+        if abs(pock.Shape.Volume - before) < 1e-3:
+            raise OpError("the copies don't reach the board")
+        return [ref["body"]]
+
     def move_cut(self, op):
         """Move a hole (or a bump) on its board, or copy it: copies become a Draft OrthoArray of the
         cutter, so FreeCAD makes all the holes in one cut and you can change the count there."""
@@ -388,6 +503,8 @@ class MoveActions:
         lv = fr.dir(vec(op["vector"]))
         if lv.Length < TOL:
             raise OpError("distance is zero")
+        if b.TypeId == "PartDesign::Pocket":
+            return self._move_pd_cut(op, ref, c, b, lv)
         before = b.Shape.Volume
         is_array = self.is_array(tool)
         if not op.get("copy", False):

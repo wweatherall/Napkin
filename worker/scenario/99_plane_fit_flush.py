@@ -77,7 +77,8 @@ def run(ctx):
                                   50.0 * math.sin(2 * math.pi * i / 360), 0.0)) / denom
             for i in range(360)
         )
-        worker_len = plane_fit.source_frame(s.model.body('cyl'))[0].LengthFwd.Value
+        cyl_feat = plane_fit.source_frame(s.model.body('cyl'))[0]
+        worker_len = cyl_feat.Length.Value if cyl_feat.TypeId == 'PartDesign::Pad' else cyl_feat.LengthFwd.Value
         ctx.check("the viewport's predicted fit length matches FreeCAD's",
                   abs(vp_depth - worker_len) < 0.01,
                   (vp_depth, worker_len))

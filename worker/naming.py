@@ -36,7 +36,7 @@ COLLECTIONS = {"Boards", "ComponentDefinitions", "Rectangles", "Lines", "MirrorS
 def _profile(op, obj=None):
     kind = op.get("type")
     if not kind and obj is not None:
-        if obj.TypeId == "Part::Plane":
+        if obj.TypeId == "Part::Plane" or getattr(obj, "SSRole", "") == "rect-profile":
             kind = "rect"
         elif getattr(obj, "SSRole", "") == "polygon-profile":
             kind = "polygon"
@@ -159,7 +159,7 @@ class ModelNames:
         if definition.Name in self._geometry:
             return self._geometry[definition.Name]
         extrusions = {o.SSOp: o for o in getattr(definition, "Group", [])
-                      if o.TypeId == "Part::Extrusion" and getattr(o, "SSOp", "")}
+                      if o.TypeId in ("Part::Extrusion", "PartDesign::Pad", "PartDesign::Pocket") and getattr(o, "SSOp", "")}
         steps, features = {}, []
         base_name = "Board"
         for oid, ext in sorted(extrusions.items(), key=lambda pair: self.order.get(pair[0], -1)):
@@ -169,7 +169,8 @@ class ModelNames:
                 for rid in profile_ids:
                     steps[rid] = _profile(self.ops.get(rid, {}), self.drawings.get(rid))[0]
             profile = self.ops.get(profile_ids[0], {}) if len(profile_ids) == 1 else {}
-            shape, adjective = _profile(profile, getattr(ext, "Base", None))
+            base_obj = ext.Profile[0] if getattr(ext, "Profile", None) else getattr(ext, "Base", None)
+            shape, adjective = _profile(profile, base_obj)
             if not op or op["type"] == "new_board":
                 if base_name == "Board" and adjective:
                     base_name = {"Rectangle": "Rectangular board", "Circle": "Cylinder"}.get(shape,
@@ -300,7 +301,7 @@ class ModelNames:
             return dict(kind="row", id=getattr(obj, "SSSource", obj.Name), label=self.row_name(obj))
         if rid := getattr(obj, "SSLineId", "") or getattr(obj, "RectId", ""):
             return dict(kind="drawing", id=rid, label=self.drawing_name(rid, obj))
-        kind = "component" if obj.TypeId in ("App::Part", "App::Link") else "group"
+        kind = "component" if obj.TypeId in ("App::Part", "PartDesign::Body", "App::Link") else "group"
         return dict(kind=kind, id=obj.Name, label=obj.Label)
 
     def path(self, obj):

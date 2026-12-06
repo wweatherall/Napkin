@@ -53,7 +53,8 @@ def run(ctx):
     def whole_then_undo(st, a, b):
         model = m()
         piece = model.body("ug_piece")
-        drawing = model.definition(piece).Tip.Base
+        tip = model.definition(piece).Tip
+        drawing = tip.Profile[0] if getattr(tip, "Profile", None) else tip.Base
         checks = [
             ok(st, len(whole)), only(a, b, {"ug_base", "ug_piece"}),
             ("the assembly is gone", "ug_asm" not in b["groups"] and "ug_asm" not in model.assemblies(), b["groups"]),

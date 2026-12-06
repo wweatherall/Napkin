@@ -27,16 +27,30 @@ def _unwrap_mirror(board):
     return cur
 
 
+def _parent_placement(obj):
+    grp = obj.getParentGeoFeatureGroup() if hasattr(obj, 'getParentGeoFeatureGroup') else None
+    if grp is None:
+        return App.Placement()
+    chain = []
+    while grp is not None:
+        chain.append(grp.Placement)
+        grp = grp.getParentGeoFeatureGroup() if hasattr(grp, 'getParentGeoFeatureGroup') else None
+    pl = App.Placement()
+    for p in reversed(chain):
+        pl = pl.multiply(p)
+    return pl
+
+
 def _def(board):
-    """Return (definition App::Part, world placement) for a plain board, component instance, or mirror, else (None, None)."""
+    """Return (definition PartDesign::Body or App::Part, world placement) for a plain board, component instance, or mirror, else (None, None)."""
     cur = _unwrap_mirror(board)
     t = getattr(cur, 'TypeId', '')
-    if t == 'App::Part':
-        return cur, cur.Placement
+    if t in ('App::Part', 'PartDesign::Body'):
+        return cur, _parent_placement(cur).multiply(cur.Placement)
     if t == 'App::Link':
         dfn = getattr(cur, 'LinkedObject', None)
-        if getattr(dfn, 'TypeId', '') == 'App::Part':
-            return dfn, cur.Placement
+        if getattr(dfn, 'TypeId', '') in ('App::Part', 'PartDesign::Body'):
+            return dfn, _parent_placement(cur).multiply(cur.Placement)
     return None, None
 
 
@@ -50,7 +64,10 @@ def _target_frame(board):
         if getattr(s, 'SSRole', '') == 'mirror-input' and getattr(s, 'Links', None):
             s = s.Links[0]
         cur = s
-    if getattr(cur, 'TypeId', '') in ('App::Link', 'App::Part'):
+    if getattr(cur, 'TypeId', '') in ('App::Link', 'App::Part', 'PartDesign::Body'):
+        parent_pl = _parent_placement(cur)
+        if not parent_pl.isIdentity(1e-9):
+            fr.into(parent_pl)
         fr.into(cur.Placement)  # A component instance supplies the placement of its definition.
     return fr
 
@@ -154,17 +171,40 @@ def _active_tips(model, bodies, promote=False):
     return out
 
 
+def _sketch_rect_dims(sk):
+    if sk is None or getattr(sk, 'TypeId', '') != 'Sketcher::SketchObject':
+        return None
+    by_name = {c.Name: c.Value for c in getattr(sk, 'Constraints', []) if c.Name in ('Length', 'Width')}
+    if 'Length' in by_name and 'Width' in by_name:
+        return float(by_name['Length']), float(by_name['Width'])
+    return None
+
+
+def _is_straight_pad(pad):
+    return (getattr(pad, 'TypeId', '') == 'PartDesign::Pad'
+            and getattr(pad, 'Type', '') == 'Length'
+            and not getattr(pad, 'Midplane', False)
+            and not getattr(pad, 'TaperAngle', 0.0)
+            and bool(getattr(pad, 'Profile', None))
+            and pad.Profile[0] is not None)
+
+
 def _underlying_extrusion(obj):
-    """Walk down Base/Shapes from a tip or boolean feature to its underlying Part::Extrusion, or None."""
+    """Walk down Base/Shapes/BaseFeature from a tip or boolean feature to its underlying Part::Extrusion or base PartDesign::Pad, or None."""
     seen = set()
     cur = obj
     while cur is not None and cur.Name not in seen:
         seen.add(cur.Name)
-        if getattr(cur, 'TypeId', '') == 'Part::Extrusion':
+        t = getattr(cur, 'TypeId', '')
+        if t == 'Part::Extrusion':
             return cur
-        if hasattr(cur, 'Base'):
+        if t == 'PartDesign::Pad' and getattr(cur, 'BaseFeature', None) is None:
+            return cur
+        if t.startswith('PartDesign::') and getattr(cur, 'BaseFeature', None) is not None:
+            cur = cur.BaseFeature
+        elif hasattr(cur, 'Base'):
             cur = cur.Base
-        elif getattr(cur, 'TypeId', '') == 'Part::MultiFuse' and getattr(cur, 'Shapes', None):
+        elif t == 'Part::MultiFuse' and getattr(cur, 'Shapes', None):
             cur = cur.Shapes[0]
         else:
             break
@@ -172,18 +212,21 @@ def _underlying_extrusion(obj):
 
 
 def _underlying_plane_fit(obj):
-    """Walk down Base/Shapes from a tip or boolean feature to its underlying PlaneFit, or None."""
+    """Walk down Base/Shapes/BaseFeature from a tip or boolean feature to its underlying PlaneFit, or None."""
     seen = set()
     cur = obj
     while cur is not None and cur.Name not in seen:
         seen.add(cur.Name)
         if hasattr(cur, 'SSStock'):
             return cur
-        if getattr(cur, 'TypeId', '') == 'Part::Mirroring' and getattr(cur, 'Source', None) is not None:
+        t = getattr(cur, 'TypeId', '')
+        if t == 'Part::Mirroring' and getattr(cur, 'Source', None) is not None:
             cur = getattr(cur.Source, 'Tip', None)
+        elif t.startswith('PartDesign::') and getattr(cur, 'BaseFeature', None) is not None:
+            cur = cur.BaseFeature
         elif hasattr(cur, 'Base'):
             cur = cur.Base
-        elif getattr(cur, 'TypeId', '') == 'Part::MultiFuse' and getattr(cur, 'Shapes', None):
+        elif t == 'Part::MultiFuse' and getattr(cur, 'Shapes', None):
             cur = cur.Shapes[0]
         else:
             break
@@ -214,6 +257,16 @@ def stock(board, feature=None):
         return
     tip = feature or getattr(dfn, 'Tip', None)
     ext = getattr(tip, 'SSStock', tip)
+    if _is_straight_pad(ext):
+        sk = ext.Profile[0]
+        dims = _sketch_rect_dims(sk)
+        if dims is None:
+            return
+        pose = placement.multiply(sk.Placement)
+        axes = [pose.Rotation.multVec(v) for v in (V(1, 0, 0), V(0, 1, 0), V(0, 0, 1))]
+        if ext.Reversed:
+            axes[2] = axes[2] * -1
+        return ext, pose.Base, axes, [dims[0], dims[1], ext.Length.Value]
     if not _is_straight_extrusion(ext) or ext.Base.TypeId != 'Part::Plane':
         return
     base = ext.Base
@@ -228,7 +281,7 @@ def stock(board, feature=None):
 
 
 def _source_frame_and_profile(board, feature=None):
-    """Return ((ext, origin, axes, sizes), profile) for plain rectangular stock OR any board with a reachable Part::Extrusion."""
+    """Return ((ext, origin, axes, sizes), profile) for plain rectangular stock OR any board with a reachable Part::Extrusion or PartDesign::Pad."""
     rect = stock(board, feature)
     if rect is not None:
         return rect, None
@@ -238,6 +291,34 @@ def _source_frame_and_profile(board, feature=None):
     tip = feature or getattr(dfn, 'Tip', None)
     base_tip = getattr(tip, 'SSStock', tip)
     ext = _underlying_extrusion(base_tip)
+    if _is_straight_pad(ext):
+        base = ext.Profile[0]
+        pose = placement.multiply(base.Placement)
+        u_ax = pose.Rotation.multVec(V(1, 0, 0))
+        v_ax = pose.Rotation.multVec(V(0, 1, 0))
+        direction = pose.Rotation.multVec(V(0, 0, 1)) * (-1 if ext.Reversed else 1)
+        dims = _sketch_rect_dims(base)
+        if dims is not None:
+            return (ext, pose.Base, [u_ax, v_ax, direction], [dims[0], dims[1], ext.Length.Value]), None
+        if len(getattr(base, 'Geometry', [])) == 1 and base.Geometry[0].TypeId == 'Part::GeomCircle':
+            g = base.Geometry[0]
+            r = g.Radius
+            center = pose.multVec(g.Center)
+            origin = center - u_ax * r - v_ax * r
+            frame = (ext, origin, [u_ax, v_ax, direction], [2 * r, 2 * r, ext.Length.Value])
+            return frame, ('circle', center, u_ax, v_ax, r)
+        shape = getattr(base, 'Shape', None)
+        if shape is None or shape.isNull() or not shape.Edges:
+            return None, None
+        pts = [placement.multVec(p) for edge in shape.Edges for p in edge.discretize(Deflection=0.25)]
+        if not pts:
+            return None, None
+        us = [p.dot(u_ax) for p in pts]
+        vs = [p.dot(v_ax) for p in pts]
+        ws = [p.dot(direction) for p in pts]
+        origin = u_ax * min(us) + v_ax * min(vs) + direction * min(ws)
+        sizes = [max(max(us) - min(us), 1e-3), max(max(vs) - min(vs), 1e-3), ext.Length.Value]
+        return (ext, origin, [u_ax, v_ax, direction], sizes), ('points', pts)
     if not _is_straight_extrusion(ext):
         return None, None
     ext_pose = placement.multiply(ext.Placement)
@@ -467,7 +548,7 @@ def snapshot(board):
     if frame:
         ext, origin, axes, sizes = frame
         out = dict(label=board.Label, origin=list(origin), axes=[list(v) for v in axes], sizes=sizes,
-                   plane=ext.Base.Name, extrusion=ext.Name, fitted=hasattr(tip,'SSStock'),
+                   plane=(ext.Profile[0].Name if getattr(ext, 'Profile', None) else ext.Base.Name), extrusion=ext.Name, fitted=hasattr(tip,'SSStock'),
                    reverse=getattr(tip,'SSReverse',False), linked_axis=getattr(tip,'SSAxis',-1),
                    result=getattr(tip,'SSFitResult',''), rectangular=True)
     else:
@@ -513,7 +594,7 @@ def _held_shape(obj):
     """The shape whose hashCode shape_key reads for `obj` (a Link's is its definition's tip)."""
     if getattr(obj, 'TypeId', '') == 'App::Link':
         return _held_shape(obj.LinkedObject) if obj.LinkedObject is not None else None
-    if getattr(obj, 'TypeId', '') == 'App::Part':
+    if getattr(obj, 'TypeId', '') in ('App::Part', 'PartDesign::Body'):
         return getattr(getattr(obj, 'Tip', None), 'Shape', None)
     return getattr(obj, 'Shape', None)
 
@@ -666,7 +747,9 @@ def _recompute_chain(target, recomputed):
         if getattr(cur, 'TypeId', '') == 'Part::Mirroring' and getattr(cur, 'Source', None) is not None:
             _recompute_chain(cur.Source, recomputed)
             break
-        if hasattr(cur, 'Base'):
+        if getattr(cur, 'TypeId', '').startswith('PartDesign::') and getattr(cur, 'BaseFeature', None) is not None:
+            cur = cur.BaseFeature
+        elif hasattr(cur, 'Base'):
             cur = cur.Base
         elif getattr(cur, 'TypeId', '') == 'Part::MultiFuse' and getattr(cur, 'Shapes', None):
             cur = cur.Shapes[0]
@@ -785,12 +868,21 @@ def update(model, board, tip, reference=None):
             base_tip = tip.SSStock
             ext = _underlying_extrusion(base_tip)
             target_len = min(depths) if tip.SSMode == 0 else max(depths)
-            if getattr(tip, 'SSReverse', False):
-                shift_world = src[2][2] * (src[3][2] - target_len)
-                pose = ext.Placement
-                pose.Base = pose.Base + board.Placement.Rotation.inverted().multVec(shift_world)
-                ext.Placement = pose
-            ext.LengthFwd = target_len
+            if ext.TypeId == 'PartDesign::Pad':
+                if getattr(tip, 'SSReverse', False):
+                    shift_world = src[2][2] * (src[3][2] - target_len)
+                    sk = ext.Profile[0]
+                    pose = sk.Placement
+                    pose.Base = pose.Base + board.Placement.Rotation.inverted().multVec(shift_world)
+                    sk.Placement = pose
+                ext.Length = target_len
+            else:
+                if getattr(tip, 'SSReverse', False):
+                    shift_world = src[2][2] * (src[3][2] - target_len)
+                    pose = ext.Placement
+                    pose.Base = pose.Base + board.Placement.Rotation.inverted().multVec(shift_world)
+                    ext.Placement = pose
+                ext.LengthFwd = target_len
             ext.recompute()
             if base_tip != ext:
                 base_tip.recompute()
@@ -863,15 +955,25 @@ def apply(model, op):
         next_id = getattr(cur_tip, 'SSTargetId', '') if cur_tip is not None else ''
         cur = bodies.get(next_id) if next_id else None
     geometry(src, stock(target), axis, face_idx, mode, op.get("reverse", False), target_plane=t_plane, profile=profile)
-    tip = board_dfn.Tip
+    old_tip = board_dfn.Tip
+    tip = old_tip
     if not hasattr(tip,'SSStock'):
-        tip = model.doc.addObject('Part::Feature','PlaneFit')
+        if board_dfn.TypeId == 'PartDesign::Body':
+            tip = board_dfn.newObject('PartDesign::FeaturePython', 'PlaneFit')
+        else:
+            tip = model.doc.addObject('Part::Feature','PlaneFit')
         tip.Label = 'Fit to plane'
         tip.addProperty('App::PropertyLink','SSStock')
-        tip.SSStock = board_dfn.Tip
+        tip.SSStock = old_tip
         for name,typ in [('SSTargetId','String'),('SSAxis','Integer'),('SSFace','Integer'),('SSMode','Integer'),('SSFitResult','String'),('SSFitCorners','VectorList'),('SSSourceBodyId','String'),('SSTargetNormal','Vector'),('SSTargetPoint','Vector')]:
             tip.addProperty('App::Property'+typ,name)
-        model.set_tip(board_dfn,tip)
+        if board_dfn.TypeId == 'PartDesign::Body':
+            if old_tip is not None and old_tip != tip:
+                old_tip.Visibility = False
+            tip.Visibility = True
+            board_dfn.Tip = tip
+        else:
+            model.set_tip(board_dfn,tip)
     if "SSReverse" not in tip.PropertiesList:
         tip.addProperty("App::PropertyBool","SSReverse")
     if "SSSourceBodyId" not in tip.PropertiesList:
@@ -912,6 +1014,26 @@ def resize_face(model, board, normal, distance):
     length = sizes[axis] + distance
     if length <= 1e-6:
         raise ValueError('The board dimension must stay positive')
+    if ext.TypeId == 'PartDesign::Pad':
+        sk = ext.Profile[0]
+        if axis == 2:
+            if any(path.lstrip('.') == 'Length' for path, _ in ext.ExpressionEngine):
+                return False
+            if axes[axis].dot(normal) < 0:
+                pose = sk.Placement
+                pose.Base = pose.Base + placement.Rotation.inverted().multVec(normal * distance)
+                sk.Placement = pose
+            ext.Length = length
+            return True
+        cname = 'Length' if axis == 0 else 'Width'
+        if any(path.lstrip('.') in (f'Constraints.{cname}', cname) for path, _ in sk.ExpressionEngine):
+            return False
+        if axes[axis].dot(normal) < 0:
+            pose = sk.Placement
+            pose.Base = pose.Base + placement.Rotation.inverted().multVec(normal * distance)
+            sk.Placement = pose
+        sk.setDatum(cname, App.Units.Quantity(f'{length} mm'))
+        return True
     obj, prop = [(ext.Base,'Length'), (ext.Base,'Width'), (ext,'LengthFwd')][axis]
     # Keep an existing expression in the feature tree when adding material to driven stock.
     if any(path.lstrip('.') == prop for path,_ in obj.ExpressionEngine):
@@ -987,6 +1109,25 @@ def _restore(model, board, length):
     axis = tip.SSAxis
     base_tip = tip.SSStock
     ext = _underlying_extrusion(base_tip)
+    if ext.TypeId == 'PartDesign::Pad':
+        sk = ext.Profile[0]
+        if getattr(tip, 'SSReverse', False):
+            _, _, axes, sizes = source_frame(board)
+            shift_world = axes[axis] * (sizes[axis] - length)
+            pose = sk.Placement
+            pose.Base = pose.Base + placement.Rotation.inverted().multVec(shift_world)
+            sk.Placement = pose
+        dfn.Tip = base_tip
+        base_tip.Visibility = True
+        model.doc.removeObject(tip.Name)
+        if axis == 2:
+            ext.setExpression('Length', None)
+            ext.Length = length
+        else:
+            cname = 'Length' if axis == 0 else 'Width'
+            sk.setExpression(f'Constraints.{cname}', None)
+            sk.setDatum(cname, App.Units.Quantity(f'{length} mm'))
+        return
     obj, prop = [(ext.Base,'Length'), (ext.Base,'Width'), (ext,'LengthFwd')][axis]
     if getattr(tip, 'SSReverse', False):
         _, _, axes, sizes = source_frame(board)

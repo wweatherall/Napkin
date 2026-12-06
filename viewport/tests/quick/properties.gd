@@ -20,7 +20,15 @@ func run() -> void:
 	var plane: Dictionary = {}
 	var width: Dictionary = {}
 	for feature in snapshot.get("objects", []):
-		if feature.type == "Part::Plane":
+		if feature.type == "Sketcher::SketchObject":
+			for entry in feature.fields:
+				if entry.path == "Constraints.Length":
+					plane = feature
+					width = entry
+					break
+			if not width.is_empty():
+				break
+		elif feature.type == "Part::Plane":
 			plane = feature
 			for entry in feature.fields:
 				if entry.path == "Length": width = entry

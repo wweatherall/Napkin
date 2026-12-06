@@ -45,53 +45,61 @@ def edit(obj, prop, text, mode='value', expected=None):
     ops.append(op); s.sync(ops)
     return s.status()[-1]
 
-check('native dimension is editable', row(plane_name,'Length')['editable'])
+len_prop = 'Constraints.Length' if plane.TypeId == 'Sketcher::SketchObject' else 'Length'
+
+def get_len(name):
+    o = s.doc.getObject(name)
+    if o.TypeId == 'Sketcher::SketchObject':
+        return o.getDatum('Length').Value
+    return o.Length.Value
+
+check('native dimension is editable', row(plane_name, len_prop)['editable'])
 check('metadata is read-only', not row(root_name,'BodyId')['editable'])
 check('label edit succeeds',edit(root_name,'Label','Side rail')['status']=='ok')
 check('label lives on native object', s.doc.getObject(root_name).Label=='Side rail')
-check('mixed unit dimension succeeds',edit(plane_name,'Length','5in + 23mm')['status']=='ok')
+check('mixed unit dimension succeeds',edit(plane_name,len_prop,'5in + 23mm')['status']=='ok')
 check('geometry recomputes', abs(s.model.world_shape(s.model.body('b1')).Volume-150*50*20)<1e-6)
 check('placement edit succeeds', edit(root_name,'Placement.Base.x','1in')['status']=='ok')
 check('placement has exact value',abs(s.model.body('b1').Placement.Base.x-25.4)<1e-8)
-check('linked expression succeeds',edit(plane_name,'Length',other_name+'.Length * 2','expression')['status']=='ok')
-check('expression result and formula exposed',row(plane_name,'Length')['expression']!='' and abs(s.doc.getObject(plane_name).Length.Value-160)<1e-8)
+check('linked expression succeeds',edit(plane_name,len_prop,other_name+'.'+len_prop+' * 2','expression')['status']=='ok')
+check('expression result and formula exposed',row(plane_name,len_prop)['expression']!='' and abs(get_len(plane_name)-160)<1e-8)
 # Editing referenced board through a native property op must update the first board.
-ops.append(dict(id='ref1',type='property_edit',body='b2',object=other_name,property='Length',value='90mm',mode='value'))
+ops.append(dict(id='ref1',type='property_edit',body='b2',object=other_name,property=len_prop,value='90mm',mode='value'))
 s.sync(ops)
-check('linked measurement follows source',abs(s.doc.getObject(plane_name).Length.Value-180)<1e-8)
+check('linked measurement follows source',abs(get_len(plane_name)-180)<1e-8)
 s.save()
 path=s.path;App.closeDocument(s.doc.Name)
 s=Session(path)
-check('saved expressions survive reopen',row(plane_name,'Length')['expression']!='' and abs(s.doc.getObject(plane_name).Length.Value-180)<1e-8)
+check('saved expressions survive reopen',row(plane_name,len_prop)['expression']!='' and abs(get_len(plane_name)-180)<1e-8)
 prior=len(ops)
-check('explicit value replaces expression',edit(plane_name,'Length','200mm')['status']=='ok')
-check('formula cleared only by explicit value mode',row(plane_name,'Length')['expression']=='')
+check('explicit value replaces expression',edit(plane_name,len_prop,'200mm')['status']=='ok')
+check('formula cleared only by explicit value mode',row(plane_name,len_prop)['expression']=='')
 s.sync(ops[:prior])
-check('undo restores expression',row(plane_name,'Length')['expression']!='')
+check('undo restores expression',row(plane_name,len_prop)['expression']!='')
 s.sync(ops)
-check('redo restores value',abs(s.doc.getObject(plane_name).Length.Value-200)<1e-8)
-check('stale edit rejected',edit(plane_name,'Length','300mm',expected={'value':'obsolete','expression':''})['status']=='failed')
+check('redo restores value',abs(get_len(plane_name)-200)<1e-8)
+check('stale edit rejected',edit(plane_name,len_prop,'300mm',expected={'value':'obsolete','expression':''})['status']=='failed')
 ops.pop();s.sync(ops)
-check('wrong units rejected',edit(plane_name,'Length','3kg')['status']=='failed')
+check('wrong units rejected',edit(plane_name,len_prop,'3kg')['status']=='failed')
 ops.pop();s.sync(ops)
 check('metadata edit rejected',edit(root_name,'BodyId','bad')['status']=='failed')
 ops.pop();s.sync(ops)
-check('cycle rejected',edit(plane_name,'Length',plane_name+'.Length * 2','expression')['status']=='failed')
+check('cycle rejected',edit(plane_name,len_prop,plane_name+'.'+len_prop+' * 2','expression')['status']=='failed')
 ops.pop();s.sync(ops)
-check('failed expression leaves value intact',abs(s.doc.getObject(plane_name).Length.Value-200)<1e-8 and row(plane_name,'Length')['expression']=='')
+check('failed expression leaves value intact',abs(get_len(plane_name)-200)<1e-8 and row(plane_name,len_prop)['expression']=='')
 s.save()
 path=s.path;App.closeDocument(s.doc.Name)
 s=Session(path)
-check('reopen retains label and geometry',s.doc.getObject(root_name).Label=='Side rail' and abs(s.doc.getObject(plane_name).Length.Value-200)<1e-8)
+check('reopen retains label and geometry',s.doc.getObject(root_name).Label=='Side rail' and abs(get_len(plane_name)-200)<1e-8)
 s.sync(ops[:prior])
-check('reopened undo rebuild restores expression',row(plane_name,'Length')['expression']!='')
+check('reopened undo rebuild restores expression',row(plane_name,len_prop)['expression']!='')
 # A component instance exposes its shared definition and dimension edits affect its family.
 s.sync(ops[:prior])
 family_ops=ops[:prior]+[dict(id='copy1',type='move',targets=['b1'],vector=[0,200,0],copy=True,new_ids=['b3'])]
 s.sync(family_ops)
 instance=inspect(s.model,'b3')
 check('instance exposes shared definition',plane_name in [o['name'] for o in instance['objects']])
-family_ops.append(dict(id='prop_family',type='property_edit',body='b3',object=plane_name,property='Length',value='210mm',mode='value'))
+family_ops.append(dict(id='prop_family',type='property_edit',body='b3',object=plane_name,property=len_prop,value='210mm',mode='value'))
 s.sync(family_ops)
 check('instance dimension edit succeeds',s.status()[-1]['status']=='ok')
 check('shared dimension updates both copies', all(abs(s.model.world_shape(s.model.body(b)).Volume-210000)<1e-6 for b in ['b1','b3']))
@@ -157,7 +165,7 @@ check('reopened fit retains target and result',fit_session.model.body('b1').Tip.
       'Bottom face' in fit_session.model.body('b1').Tip.SSFitResult)
 detach = dict(type='unfit',id='replace',body='b1',axis=2,value='2 cm')
 fit_session.sync([item["op"] for item in fit_session.applied] + [detach])
-check('explicit length detaches fit',fit_session.model.body('b1').Tip.TypeId=='Part::Extrusion' and
+check('explicit length detaches fit',fit_session.model.body('b1').Tip.TypeId in ('PartDesign::Pad','Part::Extrusion') and
       abs(fit_session.model.world_shape(fit_session.model.body('b1')).Volume-100000)<0.01)
 # A new extruded rectangle and its edge-inferred face tie share one journal entry.
 edge_session = Session(os.path.join(folder,'edge.FCStd'), fresh=True)
@@ -220,7 +228,7 @@ re_ops = [
 re_session.sync(re_ops)
 leg = lambda: re_session.model.world_shape(re_session.model.body('b1')).BoundBox
 check('pushing the tied end again detaches it', re_session.status()[-1]['status']=='ok' and abs(leg().ZMax-350)<0.01
-      and re_session.model.body('b1').Tip.TypeId=='Part::Extrusion' and inspect(re_session.model,'b1')['boards']['b1']['sizes'][2]==350)
+      and re_session.model.body('b1').Tip.TypeId in ('PartDesign::Pad','Part::Extrusion') and inspect(re_session.model,'b1')['boards']['b1']['sizes'][2]==350)
 re_session.sync(re_ops+[dict(type='move',id='mv',targets=['b2'],vector=[0,0,100])])
 check('a detached end stays put when the rail moves', abs(leg().ZMax-350)<0.01)
 re_session.sync(re_ops[:-1])
@@ -472,7 +480,7 @@ lc_session.sync(lc_three + [dict(type='make_unique', id='lc_uniq_b2', targets=['
                             dict(type='move', id='lc_mv_after_u2', targets=['t1'], vector=[0, 0, 25])])
 check('T61 make unique on non-driving b2 detaches b2 while b1 and b3 follow t1',
       lc_session.status()[-1]['status'] == 'ok'
-      and lc_session.model.body('b2').TypeId == 'App::Part'
+      and lc_session.model.body('b2').TypeId in ('PartDesign::Body', 'App::Part')
       and lc_session.model.body('b2').Tip.SSTargetId == ''
       and lc_session.model.body('b2').Tip.SSFitResult == 'Detached · shape kept'
       and abs(lvol('b2') - 40 * 20 * 200) < 0.01
@@ -482,7 +490,7 @@ lc_session.sync(lc_three + [dict(type='make_unique', id='lc_uniq_b1', targets=['
                             dict(type='move', id='lc_mv_after_u1', targets=['t1'], vector=[0, 0, 25])])
 check('T61 make unique on driving b1 hands driving duty to surviving sibling so b2 and b3 follow t1',
       lc_session.status()[-1]['status'] == 'ok'
-      and lc_session.model.body('b1').TypeId == 'App::Part'
+      and lc_session.model.body('b1').TypeId in ('PartDesign::Body', 'App::Part')
       and lc_session.model.body('b1').Tip.SSTargetId == ''
       and lc_session.model.body('b2').LinkedObject.Tip.SSSourceBodyId in ('b2', 'b3')
       and abs(lvol('b1') - 40 * 20 * 200) < 0.01
@@ -495,7 +503,7 @@ lc_push_end = {'id':'lc_push_end','type':'push_pull','distance':30,
 lc_session.sync(lc_ops + [lc_push_end])
 check('T61 pushing linked copy tied end detaches and updates all siblings',
       lc_session.status()[-1]['status'] == 'ok'
-      and lc_session.model.body('b1').LinkedObject.Tip.TypeId == 'Part::Extrusion'
+      and lc_session.model.body('b1').LinkedObject.Tip.TypeId in ('PartDesign::Pad', 'Part::Extrusion')
       and abs(lvol('b1') - 40 * 20 * 230) < 0.01 and abs(lvol('b2') - 40 * 20 * 230) < 0.01)
 lc_session.sync(lc_ops + [lc_push_end, dict(type='move', id='lc_mv_detached', targets=['t1'], vector=[0, 0, 50])])
 check('T61 detached linked siblings stay put when former target moves',
@@ -504,7 +512,7 @@ lc_replace = dict(type='unfit', id='lc_replace', body='b2', axis=2, value='120 m
 lc_session.sync(lc_ops + [lc_replace])
 check('T61 replace_fit on linked copy detaches and updates all siblings',
       lc_session.status()[-1]['status'] == 'ok'
-      and lc_session.model.body('b1').LinkedObject.Tip.TypeId == 'Part::Extrusion'
+      and lc_session.model.body('b1').LinkedObject.Tip.TypeId in ('PartDesign::Pad', 'Part::Extrusion')
       and abs(lvol('b1') - 40 * 20 * 120) < 0.01 and abs(lvol('b2') - 40 * 20 * 120) < 0.01)
 App.closeDocument(lc_session.doc.Name)
 
@@ -621,7 +629,7 @@ push_cyl_end = {'id': 'p_cend', 'type': 'push_pull',
 t62_session.sync(t62_ops + [fit_cyl_src, push_cyl_end])
 check('T62 pushing tied circular end detaches cleanly and resizes',
       t62_session.status()[-1]['status'] == 'ok'
-      and t62_session.model.body('b_cyl').Tip.TypeId == 'Part::Extrusion'
+      and t62_session.model.body('b_cyl').Tip.TypeId in ('PartDesign::Pad', 'Part::Extrusion')
       and abs(t62_session.model.body('b_cyl').Shape.Volume - cyl_area * 115) < 1.0)
 
 # 4. Cut board as source tied along its extrusion axis to b_top (z=220), moves live.

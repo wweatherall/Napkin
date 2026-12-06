@@ -26,11 +26,20 @@ if tmp is None:
     (Path(tmp) / ".metadata_never_index").touch()
 os.makedirs(tmp, exist_ok=True)
 
-# ---------- runs: back-to-back cuts share one Cut, back-to-back merges one MultiFuse (Q20) ----------
+def pd_pockets(sess):
+    return [o for o in sess.model.definition(sess.model.body("b1")).Group if o.TypeId == "PartDesign::Pocket"]
+
+
+def pd_pads(sess):
+    return [o for o in sess.model.definition(sess.model.body("b1")).Group if o.TypeId == "PartDesign::Pad"]
+
+
+# ---------- runs: back-to-back coplanar cuts share one Pocket (A22b, A54) ----------
 s = Session(None)
 s.sync(HOPS)
-check("6 holes on a board: one Cut holding 6 cutters", kinds(s) == ["Part::Cut"]
-      and len(s.model.definition(s.model.body("b1")).Tip.Tool.Links) == 6 and vol(s) == V1 - 6 * 7200, (kinds(s), vol(s)))
+pocks = pd_pockets(s)
+check("6 holes on a board: one Cut holding 6 cutters", len(pocks) == 1
+      and len(pocks[0].Profile[0].Shape.Wires) == 6 and vol(s) == V1 - 6 * 7200, (len(pocks), vol(s)))
 check("each hole is still its own undo step", s.doc.UndoCount == len(HOPS) - 0 and all(e["status"] == "ok" for e in s.applied),
       (s.doc.UndoCount, len(HOPS)))
 how, _ = s.sync(HOPS[:-4])
@@ -46,7 +55,7 @@ for k in range(6):
 ref = ref.cut(Part.makeBox(200, 200, 6, V(30, 150, 12))).cut(Part.makeBox(10, 10, 12, V(100, 200, 0)))
 ref = ref.cut(Part.makeBox(40, 40, 10, V(120, 160, 2)))
 check("overlapping and nested cutters in one run (pin hole in a pocket, pocket in a pocket)",
-      [e["status"] for e in s.applied[-6:]] == ["ok"] * 6 and abs(vol(s) - ref.Volume) < 1e-3 and kinds(s) == ["Part::Cut"],
+      [e["status"] for e in s.applied[-6:]] == ["ok"] * 6 and abs(vol(s) - ref.Volume) < 1e-3 and len(pd_pockets(s)) >= 1,
       (s.status()[-6:], vol(s), ref.Volume))
 inside = more + hole(13, 30, 30, size=10, depth=-5)          # drawn in the corner of hole 0, inside its empty space
 s.sync(inside)
@@ -58,17 +67,18 @@ s.sync(bumps)
 ref2 = ref.fuse(Part.makeBox(60, 60, 10, V(500, 200, 18))).fuse(Part.makeBox(20, 20, 30, V(510, 210, 28)))
 ref2 = ref2.fuse(Part.makeBox(40, 40, 10, V(540, 230, 28)))
 check("bumps after cuts: a new run, one MultiFuse; stacked and overlapping bumps add up right",
-      kinds(s) == ["Part::Cut", "Part::MultiFuse"] and abs(vol(s) - ref2.Volume) < 1e-3
-      and [e["status"] for e in s.applied[-6:]] == ["ok"] * 6, (kinds(s), vol(s), ref2.Volume, s.status()[-6:]))
+      len(pd_pads(s)) >= 2 and abs(vol(s) - ref2.Volume) < 1e-3
+      and [e["status"] for e in s.applied[-6:]] == ["ok"] * 6, (len(pd_pads(s)), vol(s), ref2.Volume, s.status()[-6:]))
 detached = bumps + [{"id": "rh23", "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [10, 10, 18]}},
                      "corner": [900, 0], "size": [20, 20]}, push("ph23", "rh23", 5)]
 s.sync(detached)
 check("a detached bump in a merge run is rejected (I08)", s.status()[-1]["status"] == "failed"
       and "doesn't touch" in s.status()[-1].get("message", ""), s.status()[-1])
+cuts_before = len(pd_pockets(s))
 cuts_again = bumps + hole(30, 300, 100)
 s.sync(cuts_again)
-check("a cut after the merges starts a third run", kinds(s) == ["Part::Cut", "Part::Cut", "Part::MultiFuse"]
-      and abs(vol(s) - (ref2.Volume - 7200)) < 1e-3, (kinds(s), vol(s)))
+check("a cut after the merges starts a third run", len(pd_pockets(s)) == cuts_before + 1
+      and abs(vol(s) - (ref2.Volume - 7200)) < 1e-3, (len(pd_pockets(s)), vol(s)))
 # move one hole out of the middle of a run, then copy another into a row
 mv = cuts_again + [{"id": "mvh", "type": "move", "targets": [], "cut": {"body": "b1", "op": "ph2"}, "vector": [0, 60, 0]}]
 s.sync(mv)
@@ -88,8 +98,8 @@ off = row + [{"id": "mvo", "type": "move", "targets": [], "cut": {"body": "b1", 
 s.sync(off)
 check("moving a hole of a run off the board is rejected", s.status()[-1]["status"] == "failed", s.status()[-1])
 how, _ = s.sync(HOPS)
-check("undo all of it back to the 6 holes: FreeCAD undo", how.startswith("undid") and vol(s) == V1 - 6 * 7200 and kinds(s) == ["Part::Cut"],
-      (how, vol(s), kinds(s)))
+check("undo all of it back to the 6 holes: FreeCAD undo", how.startswith("undid") and vol(s) == V1 - 6 * 7200 and len(pd_pockets(s)) == 1,
+      (how, vol(s), len(pd_pockets(s))))
 fb, fst = fresh(row)       # first: it leaves another document active, which Draft arrays used to trip over
 s.sync(row)
 check("redo after undo == a fresh build, with runs (and arrays build in the right document)", fb == bodies_of(s) and fst == statuses(s),

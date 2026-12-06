@@ -26,7 +26,12 @@ def run(ctx):
         def compare(st, a, b, c=case):
             model = ctx.S.model
             board = model.body("region_board")
-            base = board.Tip.Base.Shape.transformed(board.Placement.toMatrix())    # in the world: the board holds where it is (A47)
+            if getattr(board.Tip, "Profile", None):
+                import Part
+                sk_shape = board.Tip.Profile[0].Shape.transformed(board.Placement.toMatrix())
+                base = Part.makeFace(sk_shape.Wires, "Part::FaceMakerBullseye")
+            else:
+                base = board.Tip.Base.Shape.transformed(board.Placement.toMatrix())    # in the world: the board holds where it is (A47)
             box = base.BoundBox
             bounds = [box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax]
             expected = c["lo"] + c["hi"]

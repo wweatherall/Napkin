@@ -246,8 +246,12 @@ if edits:
         else:
             meta[key] = value
     doc.Meta = meta
-ex = [o for o in doc.Objects if o.TypeId == "Part::Extrusion"][0]
-ex.LengthFwd = ex.LengthFwd.Value + float(os.environ.get("EDIT_ADD", "12"))
+pads = [o for o in doc.Objects if o.TypeId == "PartDesign::Pad"]
+if pads:
+    pads[0].Length = pads[0].Length.Value + float(os.environ.get("EDIT_ADD", "12"))
+else:
+    ex = [o for o in doc.Objects if o.TypeId == "Part::Extrusion"][0]
+    ex.LengthFwd = ex.LengthFwd.Value + float(os.environ.get("EDIT_ADD", "12"))
 doc.recompute()
 doc.save()
 App.closeDocument(doc.Name)

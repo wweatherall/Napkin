@@ -47,6 +47,8 @@ class PaintActions:
             if not hasattr(dfn, "SSMaterial"):
                 raise OpError(f"'{t}' has no material field", about=[t])
             dfn.SSMaterial = key
+            if card is not None and hasattr(dfn, "ShapeMaterial"):
+                dfn.ShapeMaterial = card
             tip = getattr(dfn, "Tip", None)
             if card is not None and tip is not None and hasattr(tip, "ShapeMaterial"):
                 tip.ShapeMaterial = card

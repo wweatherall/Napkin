@@ -72,12 +72,18 @@ def _pose_checks(model, bid, start, normal, xaxis, box, centred):
     board = model.body(bid)
     pl = board.Placement
     ext = board.Tip
-    drawing = ext.Base
+    drawing = ext.Profile[0] if getattr(ext, "Profile", None) else ext.Base
     local = drawing.Shape.BoundBox
     corner = centred or any(v.Point.Length < 1e-6 for v in drawing.Shape.Vertexes)
     bb = model.world_shape(board).BoundBox
     world = tuple(round(v, 3) for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax))
     grain = model.grain_world(board)
+    if ext.TypeId == "PartDesign::Pad":
+        extrude_ok = not ext.Reversed
+        extrude_detail = (ext.TypeId, ext.Reversed)
+    else:
+        extrude_ok = ext.Placement.isIdentity() and _close(ext.Dir, (0, 0, 1))
+        extrude_detail = (ext.Placement, tuple(ext.Dir))
     return [
         ("the board is where its drawing started", _close(pl.Base, start), tuple(pl.Base)),
         ("the board faces along the drawing's normal", _close(pl.Rotation.multVec(V(0, 0, 1)), normal),
@@ -87,8 +93,7 @@ def _pose_checks(model, bid, start, normal, xaxis, box, centred):
         ("the drawing inside sits at zero", drawing.Placement.isIdentity() and corner and
          (not centred or _close((local.Center.x, local.Center.y, local.Center.z), (0, 0, 0))),
          (drawing.Placement, local)),
-        ("the extrusion runs along the board's own z", ext.Placement.isIdentity() and _close(ext.Dir, (0, 0, 1)),
-         (ext.Placement, tuple(ext.Dir))),
+        ("the extrusion runs along the board's own z", extrude_ok, extrude_detail),
         ("the world box is the one before A47", _close(world, box, 2e-3), world),
         ("the grain lies in the board's face", abs(grain.dot(V(*normal))) < 1e-6 and abs(grain.Length - 1) < 1e-6,
          tuple(grain)),

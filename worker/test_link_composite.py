@@ -79,8 +79,12 @@ for line in sys.stdin:
             doc.Label = req["label"]
         add = float(req.get("add", 12))
         if add:
-            ex = [o for o in doc.Objects if o.TypeId == "Part::Extrusion"][0]
-            ex.LengthFwd = ex.LengthFwd.Value + add
+            pads = [o for o in doc.Objects if o.TypeId == "PartDesign::Pad"]
+            if pads:
+                pads[0].Length = pads[0].Length.Value + add
+            else:
+                ex = [o for o in doc.Objects if o.TypeId == "Part::Extrusion"][0]
+                ex.LengthFwd = ex.LengthFwd.Value + add
         doc.recompute()
         doc.save()
         App.closeDocument(doc.Name)

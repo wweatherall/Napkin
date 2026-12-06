@@ -97,6 +97,17 @@ def _radius_constraint(obj):
     return next((i for i, c in enumerate(obj.Constraints) if c.Type == 'Radius'), None)
 
 
+def _named_constraint(obj, name):
+    if obj.TypeId != 'Sketcher::SketchObject':
+        return None
+    return next((i for i, c in enumerate(obj.Constraints) if c.Name == name), None)
+
+
+def _is_rect_sketch(obj):
+    return (_named_constraint(obj, 'Length') is not None
+            and _named_constraint(obj, 'Width') is not None)
+
+
 def _spin_frame(rotation):
     """The profile's normal and the level reference axes its turn is read from (as a new board's pose, A47)."""
     n = rotation.multVec(V(0, 0, 1))
@@ -121,19 +132,40 @@ def _set_spin(obj, degrees):
     a = math.radians(degrees)
     x = x_ref * math.cos(a) + y_ref * math.sin(a)
     rotation = rotation_from(x, n.cross(x), n)
-    half = V(float(obj.Length) / 2, float(obj.Width) / 2, 0) if obj.TypeId == 'Part::Plane' else V()
+    if obj.TypeId == 'Part::Plane':
+        half = V(float(obj.Length) / 2, float(obj.Width) / 2, 0)
+    elif _is_rect_sketch(obj):
+        li, wi = _named_constraint(obj, 'Length'), _named_constraint(obj, 'Width')
+        half = V(float(obj.Constraints[li].Value) / 2, float(obj.Constraints[wi].Value) / 2, 0)
+    else:
+        half = V()
     centre = place.Base + place.Rotation.multVec(half)
     obj.Placement = App.Placement(centre - rotation.multVec(half), rotation)
 
 
 def _is_profile(obj):
-    return obj.TypeId == 'Part::Plane' or _radius_constraint(obj) is not None
+    return obj.TypeId == 'Part::Plane' or _radius_constraint(obj) is not None or _is_rect_sketch(obj)
 
 
-def napkin_fields(obj):
+def _constraint_expr(exprs, index, name=''):
+    if not exprs:
+        return ''
+    if name and f'Constraints.{name}' in exprs:
+        return exprs[f'Constraints.{name}']
+    return exprs.get(f'Constraints[{index}]', '')
+
+
+def napkin_fields(obj, exprs=None):
     rows = []
+    if _is_rect_sketch(obj):
+        li, wi = _named_constraint(obj, 'Length'), _named_constraint(obj, 'Width')
+        e_len = {'Constraints.Length': _constraint_expr(exprs, li, 'Length')}
+        e_wid = {'Constraints.Width': _constraint_expr(exprs, wi, 'Width')}
+        rows.append(field('Length', 'Constraints.Length', '%.12g mm' % obj.Constraints[li].Value, 'length', True, e_len))
+        rows.append(field('Width', 'Constraints.Width', '%.12g mm' % obj.Constraints[wi].Value, 'length', True, e_wid))
     if (index := _radius_constraint(obj)) is not None:
-        rows.append(field('Radius', 'Constraints.Radius', '%.12g mm' % obj.Constraints[index].Value, 'length', True, {}))
+        e_rad = {'Constraints.Radius': _constraint_expr(exprs, index)}
+        rows.append(field('Radius', 'Constraints.Radius', '%.12g mm' % obj.Constraints[index].Value, 'length', True, e_rad))
     if _is_profile(obj):
         rows.append(field('Rotation on its face', 'Placement.Spin', '%.12g °' % spin_of(obj), 'angle', True, {}))
     return rows
@@ -149,7 +181,7 @@ def describe(obj):
         except Exception:
             fields = [field(prop, prop, 'Unreadable', 'read', False, exprs or {})]
         rows.extend(fields)
-    rows.extend(napkin_fields(obj))
+    rows.extend(napkin_fields(obj, exprs))
     priority = {'Label': 0, 'Length': 1, 'Width': 2, 'Height': 3, 'LengthFwd': 4, 'LengthRev': 5}
     rows.sort(key=lambda row: (priority.get(row['path'], 10 if row['path'].startswith('Placement.') else 20), row['path']))
     return dict(name=obj.Name, label=obj.Label, type=obj.TypeId, fields=rows)
@@ -384,6 +416,13 @@ class PanelValues:
             fields += [self.field(key + '.length', 'Length', float(base.Length), base, 'Length'),
                        self.field(key + '.width', 'Width', float(base.Width), base, 'Width')]
             summary, summary_mm = '{0} × {1}', [float(base.Length), float(base.Width)]
+        elif _is_rect_sketch(base):
+            kind = 'Rectangle'
+            li, wi = _named_constraint(base, 'Length'), _named_constraint(base, 'Width')
+            length, width = float(base.Constraints[li].Value), float(base.Constraints[wi].Value)
+            fields += [self.field(key + '.length', 'Length', length, base, 'Constraints.Length'),
+                       self.field(key + '.width', 'Width', width, base, 'Constraints.Width')]
+            summary, summary_mm = '{0} × {1}', [length, width]
         elif (index := _radius_constraint(base)) is not None:
             radius = float(base.Constraints[index].Value)
             fields.append(self.field(key + '.radius', 'Radius', radius, base, 'Constraints.Radius'))
@@ -403,6 +442,39 @@ class PanelValues:
     def board(self, obj):
         """The shape a board is made from: its 2D shape, its pull, then each shape drawn on it with its cut or pull."""
         definition = self.model.definition(obj)
+        pd_features = [o for o in getattr(definition, 'Group', []) if o.TypeId in ('PartDesign::Pad', 'PartDesign::Pocket')]
+        if pd_features:
+            main = pd_features[0]
+            base = main.Profile[0] if getattr(main, 'Profile', None) else None
+            kind, fields, _, _ = self.shape(base, 'shape')
+            sections = [dict(key='shape', title=kind, main=True, fields=fields + self.turn(base, 'shape')),
+                        dict(key='pull', title='Pull', main=True,
+                             fields=[self.field('pull.length', 'Length', float(main.Length), main, 'Length')])]
+            for number, feat in enumerate(pd_features[1:], 1):
+                key = f'feature{number}'
+                base = feat.Profile[0] if getattr(feat, 'Profile', None) else None
+                cut = feat.TypeId == 'PartDesign::Pocket'
+                kind, fields, summary, summary_mm = self.shape(base, key)
+                if base is not None:
+                    sk_n = unit(base.Placement.Rotation.multVec(V(0, 0, 1)))
+                    normal = sk_n * (-1 if feat.Reversed else 1)
+                else:
+                    normal = V(0, 0, 1)
+                if base is not None and _is_profile(base):
+                    at = base.Placement.Base
+                    fields += [self.field(f'{key}.{c}', f'{c.upper()} on face', float(at[i]), base, f'Placement.Base.{c}')
+                               for i, c in enumerate('xyz') if abs(normal[i]) < 0.999]
+                fields += self.turn(base, key)
+                if getattr(feat, 'SSThrough', False) or getattr(feat, 'Type', '') == 'ThroughAll':
+                    fields.append(self.field(key + '.depth', 'Depth', float(feat.Length), calculated=True,
+                                             source='through the board'))
+                else:
+                    fields.append(self.field(key + '.depth', 'Depth' if cut else 'Length', float(feat.Length),
+                                             feat, 'Length'))
+                sections.append(dict(key=key, title=f"{kind} and {'cut' if cut else 'pull'}",
+                                     note=f'on the {_face_word(normal)} face', fold=True, summary=summary,
+                                     summary_mm=summary_mm, fields=fields))
+            return sections
         extrusions = [o for o in getattr(definition, 'Group', []) if o.TypeId == 'Part::Extrusion']
         if not extrusions:
             return []
@@ -584,11 +656,22 @@ def apply(model, op):
                 if value != int(value): raise ValueError('Enter a whole number')
                 value = int(value)
         if row['expression']:
-            obj.setExpression(path, None)
+            if path in ('Constraints.Length', 'Constraints.Width', 'Constraints.Radius'):
+                idx = (_radius_constraint(obj) if path == 'Constraints.Radius'
+                       else _named_constraint(obj, path.split('.', 1)[1]))
+                obj.setExpression(path, None)
+                if idx is not None:
+                    obj.setExpression(f'Constraints[{idx}]', None)
+            else:
+                obj.setExpression(path, None)
         parts = path.split('.')
         if path == 'Constraints.Radius':
             if value < TOL: raise ValueError('Enter a radius above zero')
             obj.setDatum(_radius_constraint(obj), App.Units.Quantity(f'{value} mm'))
+        elif path in ('Constraints.Length', 'Constraints.Width'):
+            if value < TOL: raise ValueError('Enter a length above zero')
+            cname = path.split('.', 1)[1]
+            obj.setDatum(_named_constraint(obj, cname), App.Units.Quantity(f'{value} mm'))
         elif path == 'Placement.Spin':
             _set_spin(obj, value)
         elif len(parts) == 1:

@@ -35,7 +35,8 @@ CONTRACTS = [
 ]
 MIRROR_STAYS = "a mirror group stays together: delete the mirror instead"
 _FIXED_TYPES = ("App::Origin", "App::Line", "App::Plane", "App::Point")
-_DERIVED_TYPES = ("Part::Cut", "Part::MultiFuse", "Part::Compound", "Part::Extrusion")
+_DERIVED_TYPES = ("Part::Cut", "Part::MultiFuse", "Part::Compound", "Part::Extrusion",
+                  "PartDesign::Pad", "PartDesign::Pocket", "PartDesign::FeaturePython")
 
 
 class AssemblyActions:
@@ -283,12 +284,17 @@ class AssemblyActions:
 
     @staticmethod
     def _base_drawing(part):
-        """The drawing a board's first extrusion pulled (through cuts, merges and fits), or None."""
+        """The drawing a board's first extrusion or Pad pulled (through cuts, merges and fits), or None."""
         cur, seen = getattr(part, "Tip", None), set()
         while cur is not None and cur.Name not in seen:
             seen.add(cur.Name)
             if cur.TypeId == "Part::Extrusion":
                 return cur.Base
+            if cur.TypeId == "PartDesign::Pad" and getattr(cur, "BaseFeature", None) is None:
+                return cur.Profile[0] if getattr(cur, "Profile", None) else None
+            if cur.TypeId in ("PartDesign::Pad", "PartDesign::Pocket") and getattr(cur, "BaseFeature", None) is not None:
+                cur = cur.BaseFeature
+                continue
             if cur.TypeId == "Part::MultiFuse" and getattr(cur, "Shapes", None):
                 cur = cur.Shapes[0]
             else:
@@ -300,18 +306,20 @@ class AssemblyActions:
         A rectangle is redrawn from that corner (its sides turned so the normal stays, as `_rect_from_corner`), a
         face keeps its axes; circles and polygons keep their centre. A shared definition isn't re-based (its other
         instances or row would carry the change). Returns whether the board's start changed."""
-        if obj.TypeId == "App::Part":
+        if obj.TypeId in ("App::Part", "PartDesign::Body"):
             part, frame = obj, obj.Placement
         elif self.is_instance(obj) and not self.linked_instances(obj) and not self.arrays_of(obj):
             part, frame = obj.LinkedObject, obj.Placement.multiply(obj.LinkedObject.Placement)
         else:
             return False
         drawing = self._base_drawing(part)
-        if drawing is None or drawing.TypeId not in ("Part::Plane", "Part::Feature") or drawing not in part.Group:
+        dims = self._sketch_rect_dims(drawing) if drawing is not None else None
+        if drawing is None or (drawing.TypeId not in ("Part::Plane", "Part::Feature") and dims is None) or drawing not in part.Group:
             return False
-        if drawing.TypeId == "Part::Plane":
+        if drawing.TypeId == "Part::Plane" or dims is not None:
             p0, rot = drawing.Placement.Base, drawing.Placement.Rotation
-            ex, ey = rot.multVec(V(drawing.Length.Value, 0, 0)), rot.multVec(V(0, drawing.Width.Value, 0))
+            d_len, d_wid = dims if dims is not None else (drawing.Length.Value, drawing.Width.Value)
+            ex, ey = rot.multVec(V(d_len, 0, 0)), rot.multVec(V(0, d_wid, 0))
             starts = [(p0, ex, ey), (p0 + ex, ey, ex * -1), (p0 + ex + ey, ex * -1, ey * -1), (p0 + ey, ey * -1, ex)]
             corner = self.corner_nearest([frame.multVec(s[0]) for s in starts], origin)
             start, sx, sy = next(s for s in starts if (frame.multVec(s[0]) - corner).Length < 1e-6)
@@ -329,6 +337,10 @@ class AssemblyActions:
                 continue
             if feat is drawing and feat.TypeId == "Part::Plane":
                 feat.Placement, feat.Length, feat.Width = App.Placement(), sx.Length, sy.Length
+            elif feat is drawing and dims is not None:
+                feat.Placement = App.Placement()
+                feat.setDatum("Length", App.Units.Quantity(f"{sx.Length} mm"))
+                feat.setDatum("Width", App.Units.Quantity(f"{sy.Length} mm"))
             elif feat.TypeId == "Part::Extrusion":
                 feat.Dir = inv.Rotation.multVec(feat.Dir)
             elif feat.TypeId in _DERIVED_TYPES:

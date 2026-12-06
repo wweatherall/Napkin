@@ -45,16 +45,28 @@ def _board(n, w=200):
 
 
 def _cutter(doc, oid):
-    return next((o for o in doc.Objects if getattr(o, "SSOp", "") == oid and o.TypeId == "Part::Extrusion"), None)
+    return next((o for o in doc.Objects if getattr(o, "SSOp", "") == oid
+                 and o.TypeId in ("PartDesign::Pocket", "Part::Extrusion")), None)
+
+
+def _len_prop(ext):
+    return "Length" if ext is not None and ext.TypeId == "PartDesign::Pocket" else "LengthFwd"
+
+
+def _len_val(ext):
+    return getattr(ext, _len_prop(ext)).Value
 
 
 def _expr_of(ext):
-    return [e for e in getattr(ext, "ExpressionEngine", []) if e[0].lstrip(".") == "LengthFwd"]
+    prop = _len_prop(ext)
+    return [e for e in getattr(ext, "ExpressionEngine", []) if e[0].lstrip(".") == prop]
 
 
-def _prop_len(oid, body, obj_name, val):
-    return {"id": oid, "type": "property_edit", "body": body, "object": obj_name,
-            "property": "LengthFwd", "value": val, "mode": "value"}
+def _prop_len(oid, body, obj, val):
+    name = obj.Name if hasattr(obj, "Name") else obj
+    prop = _len_prop(obj) if hasattr(obj, "TypeId") else "Length"
+    return {"id": oid, "type": "property_edit", "body": body, "object": name,
+            "property": prop, "value": val, "mode": "value"}
 
 
 def _exported_bodies(sess):
@@ -468,7 +480,9 @@ def _run_arrays(ctx, root_dir):
     cuts = json.load(open(os.path.join(arr_dir, "bodies.json")))[0]["cuts"]
     ctx.check("bodies.json lists 6 cut-outs, all from pp2", len(cuts) == 6 and {c["op"] for c in cuts} == {"pp2"})
     ctx.check("FreeCAD tree has a Draft array",
-              any(getattr(getattr(o, "Proxy", None), "__class__", type(None)).__name__ == "Array" for o in s.doc.Objects))
+              any(o.TypeId == "PartDesign::LinearPattern"
+                  or getattr(getattr(o, "Proxy", None), "__class__", type(None)).__name__ == "Array"
+                  for o in s.doc.Objects))
 
     s.sync(base + [dict(arr, count=4, divide=True, vector=[240, 0, 0])])
     ctx.check("retyped as /4 over 240 mm: 5 holes", abs(s.model.world_shape(s.model.body("b1")).Volume - (V0 - 5 * H)) < 1e-3)
@@ -491,7 +505,10 @@ def _run_arrays(ctx, root_dir):
     s.close()
     d = App.openDocument(p)
     a = [o for o in d.Objects if o.Label.startswith("mv1 array")][0]
-    a.NumberX = 9
+    if a.TypeId == "PartDesign::LinearPattern":
+        a.Occurrences = 9
+    else:
+        a.NumberX = 9
     d.recompute()
     d.save()
     App.closeDocument(d.Name)
@@ -726,16 +743,16 @@ def _run_cut_ties(ctx):
         ea, eb = _cutter(s.doc, "pa"), _cutter(s.doc, "pb")
         ctx.check("boss start plane: accepted and tied to A",
                   all(e["status"] == "ok" for e in s.status()) and eb is not None and eb.SSTiedTo == "pa" and bool(_expr_of(eb)))
-        ctx.check("boss start plane: expression drives depth (12 mm, ignoring op distance -3)", abs(eb.LengthFwd.Value - 12.0) < 1e-4)
-        s.sync(ops + [_prop_len("ea10", "b1", ea.Name, "10mm")])
-        ctx.check("boss start plane: A=10 -> B=16", abs(eb.LengthFwd.Value - 16.0) < 1e-4)
-        s.sync(ops + [_prop_len("ea4", "b1", ea.Name, "4mm")])
-        ctx.check("boss start plane: A=4 (shallower) -> B=10", abs(eb.LengthFwd.Value - 10.0) < 1e-4)
+        ctx.check("boss start plane: expression drives depth (12 mm, ignoring op distance -3)", abs(_len_val(eb) - 12.0) < 1e-4)
+        s.sync(ops + [_prop_len("ea10", "b1", ea, "10mm")])
+        ctx.check("boss start plane: A=10 -> B=16", abs(_len_val(eb) - 16.0) < 1e-4)
+        s.sync(ops + [_prop_len("ea4", "b1", ea, "4mm")])
+        ctx.check("boss start plane: A=4 (shallower) -> B=10", abs(_len_val(eb) - 10.0) < 1e-4)
         s.sync(ops)
         s.sync(ops + [{"id": "pup", "type": "push_pull",
                        "target": {"face": face("b1", [0, 0, 1], [150, 70, 14])}, "distance": 2}])
         ctx.check("push floor up detaches tie and keeps LengthFwd 12",
-                  s.status()[-1]["status"] == "ok" and not _expr_of(eb) and eb.SSTiedTo == "" and abs(eb.LengthFwd.Value - 12.0) < 1e-4)
+                  s.status()[-1]["status"] == "ok" and not _expr_of(eb) and eb.SSTiedTo == "" and abs(_len_val(eb) - 12.0) < 1e-4)
         s.sync(ops)
         ctx.check("undo push floor up restores tie", bool(_expr_of(eb)) and eb.SSTiedTo == "pa")
     finally:
@@ -759,12 +776,12 @@ def _run_cut_ties(ctx):
         eza, ezb = _cutter(s.doc, "pza"), _cutter(s.doc, "pzb")
         exa, exb = _cutter(s.doc, "pxa"), _cutter(s.doc, "pxb")
         ctx.check("+Z cut tie: tied and depth 10 from z=-4 boss",
-                  all(e["status"] == "ok" for e in s.status()) and ezb is not None and ezb.SSTiedTo == "pza" and abs(ezb.LengthFwd.Value - 10.0) < 1e-4)
+                  all(e["status"] == "ok" for e in s.status()) and ezb is not None and ezb.SSTiedTo == "pza" and abs(_len_val(ezb) - 10.0) < 1e-4)
         ctx.check("+X vertical cut tie: tied and depth 6",
-                  exb is not None and exb.SSTiedTo == "pxa" and abs(exb.LengthFwd.Value - 6.0) < 1e-4)
-        s.sync(ops + [_prop_len("eza9", "b1", eza.Name, "9mm"), _prop_len("exa11", "b1", exa.Name, "11mm")])
+                  exb is not None and exb.SSTiedTo == "pxa" and abs(_len_val(exb) - 6.0) < 1e-4)
+        s.sync(ops + [_prop_len("eza9", "b1", eza, "9mm"), _prop_len("exa11", "b1", exa, "11mm")])
         ctx.check("+Z and +X ties follow deeper floor edits",
-                  abs(ezb.LengthFwd.Value - 13.0) < 1e-4 and abs(exb.LengthFwd.Value - 11.0) < 1e-4)
+                  abs(_len_val(ezb) - 13.0) < 1e-4 and abs(_len_val(exb) - 11.0) < 1e-4)
         s.sync(ops + [_f_rect("rbadn", "b1", [20, 180, 0], [30, 30], normal=(0, 0, -1)),
                       _push("pbadn", "rbadn", -6, to_face={"normal": [0, 0, 1], "point": [50, 50, 6]})])
         ebadn = _cutter(s.doc, "pbadn")
@@ -794,10 +811,10 @@ def _run_cut_ties(ctx):
             ctx.check("linked instance and mirror: B tied to A, C tied to B",
                       all(e["status"] == "ok" for e in s.status()) and eb is not None and ec is not None
                       and eb.SSTiedTo == "pa" and ec.SSTiedTo == "pb")
-            s.sync(ops + [_prop_len("ea10", "b1", ea.Name, "10mm")])
+            s.sync(ops + [_prop_len("ea10", "b1", ea, "10mm")])
             vols = {bid: s.model.world_shape(s.model.body(bid)).Volume for bid in ("b1", "b2", "b3")}
             ctx.check("linked instance and mirror: A=10 updates B, C, and all three boards match",
-                      abs(eb.LengthFwd.Value - 10.0) < 1e-4 and abs(ec.LengthFwd.Value - 10.0) < 1e-4
+                      abs(_len_val(eb) - 10.0) < 1e-4 and abs(_len_val(ec) - 10.0) < 1e-4
                       and abs(vols["b1"] - vols["b2"]) < 0.1 and abs(vols["b1"] - vols["b3"]) < 0.1)
             s.sync(ops)
             s.sync(ops + [{"id": "det_c", "type": "push_pull",
@@ -830,16 +847,19 @@ def _run_cut_ties(ctx):
         ea, eb, ent, eovl = _cutter(s.doc, "pa"), _cutter(s.doc, "pb"), _cutter(s.doc, "pnt"), _cutter(s.doc, "povl")
         ctx.check("arrayed pocket + circular tied pocket: tied to array's Base extrusion",
                   all(e["status"] == "ok" for e in s.status()) and eb is not None and eb.SSTiedTo == "pa" and bool(_expr_of(eb)))
-        s.sync(ops + [_prop_len("ea9", "b1", ea.Name, "9mm")])
-        ctx.check("arrayed pocket: A=9 takes circular pocket B to 9", abs(eb.LengthFwd.Value - 9.0) < 1e-4)
+        s.sync(ops + [_prop_len("ea9", "b1", ea, "9mm")])
+        ctx.check("arrayed pocket: A=9 takes circular pocket B to 9", abs(_len_val(eb) - 9.0) < 1e-4)
         ctx.check("SSThrough cutter is never tied to", ent is not None and ent.SSTiedTo == "" and not _expr_of(ent))
         ctx.check("overlapping cutters tie to first in Group order (pa1)", eovl is not None and eovl.SSTiedTo == "pa1")
 
         s.sync(ops)
         ea1 = _cutter(s.doc, "pa1")
         s.sync(ops + [
-            {"id": "lrev", "type": "property_edit", "body": "b1", "object": ea1.Name,
-             "property": "LengthRev", "value": "1mm", "mode": "expression"},
+            ({"id": "lrev", "type": "property_edit", "body": "b1", "object": ea1.Name,
+              "property": "Type", "value": "ThroughAll", "mode": "value"}
+             if ea1.TypeId == "PartDesign::Pocket" else
+             {"id": "lrev", "type": "property_edit", "body": "b1", "object": ea1.Name,
+              "property": "LengthRev", "value": "1mm", "mode": "expression"}),
             _f_rect("rovl2", "b1", [130, 140, 20], [80, 20], corner=[-70, -10]),
             _push("povl2", "rovl2", -6, to_face={"normal": [0, 0, 1], "point": [65, 140, 14]}),
         ])

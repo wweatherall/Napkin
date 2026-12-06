@@ -56,9 +56,11 @@ def run(ctx):
             check(label + ': detached member stays linked in shape', all(
                 s.model.definition(s.model.body(source)) is s.model.definition(s.model.body(bid))
                 for source, bid in [('bottom', 'bottom2'), ('shelf', 'shelf2a')]))
-            plane = next(o for o in s.model.definition(s.model.body('shelf2a')).Group if o.TypeId == 'Part::Plane')
+            plane = next(o for o in s.model.definition(s.model.body('shelf2a')).Group
+                         if o.TypeId == 'Part::Plane' or getattr(o, 'SSRole', '') == 'rect-profile')
+            prop = 'Constraints.Length' if plane.TypeId == 'Sketcher::SketchObject' else 'Length'
             shape_edit = detached + [dict(id='ar-shape', type='property_edit', body='shelf2a', object=plane.Name,
-                                          property='Length', value='500 mm', mode='value')]
+                                          property=prop, value='500 mm', mode='value')]
             with ctx.affects("shelf", "shelf1", "shelf2", "shelf3"): s.sync(shape_edit)
             shape = snap(s)
             check(label + ': editing a detached member updates every linked shape', s.status()[-1]['status'] == 'ok'
@@ -121,9 +123,11 @@ def run(ctx):
             for b in ['left', 'right', 'ml1', 'ml2', 'ml3', 'mr1', 'mr2', 'mr3']),
             {b: (expected['boards'][b]['box'][:3], snap(s)['boards'][b]['box'][:3])
              for b in ['left', 'right', 'ml1', 'ml2', 'ml3', 'mr1', 'mr2', 'mr3']})
-        plane = next(o for o in s.model.definition(s.model.body('left')).Group if o.TypeId == 'Part::Plane')
+        plane = next(o for o in s.model.definition(s.model.body('left')).Group
+                     if o.TypeId == 'Part::Plane' or getattr(o, 'SSRole', '') == 'rect-profile')
+        prop = 'Constraints.Length' if plane.TypeId == 'Sketcher::SketchObject' else 'Length'
         reshaped = detached + [dict(id='mir-shape', type='property_edit', body='left', object=plane.Name,
-                                   property='Length', value='30 mm', mode='value')]
+                                   property=prop, value='30 mm', mode='value')]
         s.sync(reshaped)
         reshaped_state = snap(s)
         check('assembly row with mirrored members: edits update every linked shape after detachment',

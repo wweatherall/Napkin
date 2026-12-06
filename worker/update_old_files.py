@@ -598,7 +598,7 @@ def iter_target_files(paths):
     return fcstds + jsons
 
 
-def update_paths(paths=None, out=None, err=None):
+def update_paths(paths=None, out=None, err=None, *, partdesign=False):
     """Update all .FCStd and .json files in paths. Returns (changed_files, warnings)."""
     out = sys.stdout if out is None else out
     err = sys.stderr if err is None else err
@@ -631,7 +631,7 @@ def update_paths(paths=None, out=None, err=None):
                 changed_files.append(f)
             print(f"folded {f}", file=out)
 
-    _update_a47_fcstds(fcstds, changed_files, warnings, out)
+    _update_a47_fcstds(fcstds, changed_files, warnings, out, partdesign=partdesign)
 
     for w in warnings:
         print(f"warning: {w}", file=err)
@@ -1090,7 +1090,138 @@ def update_a47_fcstd(path, warnings, out=None):
     return True
 
 
-def _update_a47_fcstds(fcstds, changed_files, warnings, out):
+def _doc_needs_partdesign(doc, model):
+    """True when `doc` has any legacy App::Part board or definition (pre-A54)."""
+    for o in model.bodies().values():
+        if o.TypeId == "App::Part":
+            return True
+    for o in doc.Objects:
+        if getattr(o, "SSRole", "") == "definition" and o.TypeId == "App::Part":
+            return True
+    return False
+
+
+def _shapes_equivalent(old_shape, new_shape, tol=1e-2):
+    """Compare world-space solid occupancy in both directions."""
+    if new_shape is None or new_shape.isNull() or not new_shape.Solids or not new_shape.isValid():
+        return False, "invalid or empty solid"
+    scale_tol = max(tol, old_shape.Volume * 1e-4)
+    if abs(old_shape.Volume - new_shape.Volume) > scale_tol:
+        return False, f"volume {old_shape.Volume:.2f} -> {new_shape.Volume:.2f}"
+    residual = max(old_shape.cut(new_shape).Volume, new_shape.cut(old_shape).Volume)
+    if residual > scale_tol:
+        return False, f"occupancy residual {residual:.4f} mm^3"
+    return True, ""
+
+
+def convert_to_partdesign(path, warnings, out=None):
+    """Replay a legacy App::Part .FCStd file's journal into a sibling temp file as PartDesign Bodies (A54),
+    compare solid occupancy and board IDs after save/reopen, and replace atomically only when they match.
+    Files with no journal or an outside-edit floor are left as they are, saying so."""
+    import FreeCAD as App
+    from model import Model
+    from session import Session, content_sha256
+
+    out = sys.stdout if out is None else out
+    path = Path(path)
+    if not _fcstd_has_napkin_objects(path):
+        return False
+
+    with zipfile.ZipFile(path, "r") as zin:
+        names = zin.namelist()
+        has_floor_file = "NapkinFloor.FCStd" in names
+        root = ET.fromstring(zin.read("Document.xml"))
+    meta_map = root.find("./Properties/Property[@name='Meta']/Map")
+    meta = {i.get("key"): i.get("value") for i in meta_map.findall("Item")} if meta_map is not None else {}
+
+    doc = App.openDocument(str(path))
+    model = Model(doc)
+    needs_pd = _doc_needs_partdesign(doc, model)
+    App.closeDocument(doc.Name)
+    if not needs_pd:
+        return False
+
+    raw_j = meta.get("NapkinJournal")
+    j = None
+    if raw_j:
+        try:
+            j = validate_journal(json.loads(raw_j))
+        except ValueError:
+            j = None
+    if not j or not j.get("ops"):
+        warnings.append(f"{path}: no Napkin journal; left as is")
+        return False
+
+    csha = meta.get("NapkinContentSha256")
+    meta_rev = int(meta.get("NapkinRev", "0") or 0)
+    content_ok = bool(csha and csha == content_sha256(str(path)))
+    is_external = not (content_ok and int(j.get("rev", -1)) == meta_rev)
+    floor = int(j.get("floor", 0) or 0)
+    if floor > 0 or has_floor_file or is_external:
+        warnings.append(f"{path}: has an outside-edit floor or external FreeCAD edits; left as is")
+        return False
+
+    s_old = Session(str(path))
+    try:
+        old_ids = set(s_old.model.bodies().keys())
+        old_shapes = {bid: s_old.model.world_shape(obj).copy() for bid, obj in s_old.model.bodies().items()}
+        ops = [e["op"] for e in s_old.applied]
+        old_rev = s_old.rev
+        old_units = s_old.units
+        old_dropped = list(s_old.dropped)
+        old_reserved = sorted(s_old.ids.reserved)
+        old_owners = dict(s_old.ids.owners)
+    finally:
+        s_old.close()
+
+    fd, sibling_tmp = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.stem}.pd-", suffix=".FCStd")
+    os.close(fd)
+    os.unlink(sibling_tmp)
+    try:
+        s_new = Session(sibling_tmp, fresh=True)
+        try:
+            s_new.units = old_units
+            s_new.rev = old_rev
+            s_new.dropped = old_dropped
+            s_new.ids.reserved.update(old_reserved)
+            s_new.ids.owners.update(old_owners)
+            s_new.sync(ops, reserved_ids=old_reserved)
+            failed = [st for st in s_new.status() if st.get("status") != "ok"]
+            if failed:
+                warnings.append(f"{path}: replay failed on {failed[0].get('id')}: {failed[0].get('message')}; left as is")
+                return False
+            s_new.save()
+        finally:
+            s_new.close()
+
+        # Reopen the sibling file to verify save/reopen round-trip and compare solid occupancy and IDs.
+        s_check = Session(sibling_tmp)
+        try:
+            new_bodies = s_check.model.bodies()
+            new_ids = set(new_bodies.keys())
+            if new_ids != old_ids:
+                warnings.append(f"{path}: body IDs differed after replay ({sorted(old_ids)} vs {sorted(new_ids)}); left as is")
+                return False
+            for bid in sorted(old_ids):
+                ok_shape, reason = _shapes_equivalent(old_shapes[bid], s_check.model.world_shape(new_bodies[bid]))
+                if not ok_shape:
+                    warnings.append(f"{path}: board '{bid}' differed after replay ({reason}); left as is")
+                    return False
+        finally:
+            s_check.close()
+
+        os.replace(sibling_tmp, path)
+        print(f"updated {path} (converted to PartDesign)", file=out)
+        return True
+    finally:
+        if os.path.exists(sibling_tmp):
+            try:
+                os.unlink(sibling_tmp)
+            except OSError:
+                pass
+
+
+def _update_a47_fcstds(fcstds, changed_files, warnings, out, *, partdesign=False):
     candidates = [f for f in fcstds if _fcstd_has_napkin_objects(f)]
     if not candidates:
         return
@@ -1099,13 +1230,19 @@ def _update_a47_fcstds(fcstds, changed_files, warnings, out):
         sys.path.insert(0, worker_dir)
     if "FreeCAD" in sys.modules:
         for f in candidates:
-            if update_a47_fcstd(f, warnings, out=out) and f not in changed_files:
+            if partdesign and convert_to_partdesign(f, warnings, out=out):
+                if f not in changed_files:
+                    changed_files.append(f)
+            elif not partdesign and update_a47_fcstd(f, warnings, out=out) and f not in changed_files:
                 changed_files.append(f)
         return
     try:
         import FreeCAD  # noqa: F401
         for f in candidates:
-            if update_a47_fcstd(f, warnings, out=out) and f not in changed_files:
+            if partdesign and convert_to_partdesign(f, warnings, out=out):
+                if f not in changed_files:
+                    changed_files.append(f)
+            elif not partdesign and update_a47_fcstd(f, warnings, out=out) and f not in changed_files:
                 changed_files.append(f)
         return
     except ImportError:
@@ -1113,9 +1250,10 @@ def _update_a47_fcstds(fcstds, changed_files, warnings, out):
 
     fc_bin = _FREECAD_BIN if os.path.exists(_FREECAD_BIN) else shutil.which("freecadcmd")
     if not fc_bin:
-        warnings.append("freecadcmd not found; skipped A47 layout conversion")
+        warnings.append("freecadcmd not found; skipped A47/PartDesign conversion")
         return
-    env = dict(os.environ, NAPKIN_A47_ONLY="1", NAPKIN_A47_FILES=json.dumps([str(f) for f in candidates]))
+    env = dict(os.environ, NAPKIN_A47_ONLY="1", NAPKIN_PD_ONLY="1" if partdesign else "0",
+               NAPKIN_A47_FILES=json.dumps([str(f) for f in candidates]))
     res = subprocess.run(
         [fc_bin, str(Path(__file__).resolve())],
         capture_output=True, text=True, env=env,
@@ -1130,7 +1268,7 @@ def _update_a47_fcstds(fcstds, changed_files, warnings, out):
         elif line.startswith("updated "):
             print(line, file=out)
     if res.returncode != 0 and res.stderr:
-        warnings.append(f"A47 conversion failed: {res.stderr.strip().splitlines()[-1]}")
+        warnings.append(f"A47/PartDesign conversion failed: {res.stderr.strip().splitlines()[-1]}")
 
 
 def main(argv=None):
@@ -1139,15 +1277,21 @@ def main(argv=None):
         if worker_dir not in sys.path:
             sys.path.insert(0, worker_dir)
         warnings = []
+        pd_only = os.environ.get("NAPKIN_PD_ONLY") == "1"
         for raw in json.loads(os.environ.get("NAPKIN_A47_FILES", "[]")):
             p = Path(raw)
-            if update_a47_fcstd(p, warnings, out=sys.stdout):
+            changed = convert_to_partdesign(p, warnings, out=sys.stdout) if pd_only else update_a47_fcstd(p, warnings, out=sys.stdout)
+            if changed:
                 print(f"A47_CHANGED {p}", flush=True)
         for w in warnings:
             print(f"A47_WARN {w}", flush=True)
         return 0
     args = list(sys.argv[1:] if argv is None else argv)
-    update_paths(args or None)
+    partdesign = False
+    if "--partdesign" in args:
+        partdesign = True
+        args = [a for a in args if a != "--partdesign"]
+    update_paths(args or None, partdesign=partdesign)
     return 0
 
 

@@ -96,14 +96,16 @@ def run(ctx):
         rename = dict(id='rename', type='property_edit', body='target', object=name, property='Label', value='Top rail', mode='value')
         sync(ops + [rename])
         ctx.check('plane refit: renamed target updates fit text', len(calls)==10 and 'Top rail' in s.model.body('leg0').Tip.SSFitResult, calls)
-        other_name = s.model.rect_obj('otherr').Name
+        other_obj = s.model.rect_obj('otherr')
+        other_name = other_obj.Name
+        len_prop = 'Constraints.Length' if other_obj.TypeId == 'Sketcher::SketchObject' else 'Length'
         # A third board drives a fit target dimension through a native expression.
         expression = dict(id='expression', type='property_edit', body='target', object=name,
-                          property='Placement.Base.z', value=other_name+'.Length + 300 mm', mode='expression')
+                          property='Placement.Base.z', value=other_name + '.' + len_prop + ' + 300 mm', mode='expression')
         expr_ops = ops + [expression]
         with ctx.affects(*legs): sync(expr_ops)
         edit = dict(id='dimension', type='property_edit', body='other', object=other_name,
-                    property='Length', value='80 mm', mode='value')
+                    property=len_prop, value='80 mm', mode='value')
         with ctx.affects('target', *legs): sync(expr_ops + [edit])
         ctx.check('plane refit: indirect expression change updates target fits', len(calls)==10 and
                   abs(s.model.world_shape(s.model.body('leg0')).Volume-40*20*380)<0.01, calls)   # the board's z is where it is (A47): 80 + 300

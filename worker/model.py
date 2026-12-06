@@ -9,13 +9,16 @@ definition coordinates: new tools must not assume world and local frames coincid
 Entry points: apply, HANDLERS, action_mixins, resolve_face, drawing_face_offset, drawing_owners, edit_frame, boolean."""
 import ast
 import importlib
+import math
 import os
 
 import FreeCAD as App
 import Part
+import Sketcher
 from common import (
     Frame, NORMAL_TOL, OpError, TOL, V, add_props, board_label, rotation_from, unit, vec,
 )
+from naming import set_label
 
 CONTRACTS = [
     {
@@ -258,8 +261,36 @@ class Model(*action_mixins()):
         return s
 
     @staticmethod
-    def world_shape(obj):
-        return Part.getShape(obj)
+    def is_pd_body(obj):
+        return obj is not None and obj.TypeId == "PartDesign::Body"
+
+    @staticmethod
+    def is_board_container(obj):
+        return obj is not None and obj.TypeId in ("PartDesign::Body", "App::Part") and hasattr(obj, "Tip")
+
+    @staticmethod
+    def _parent_placement(obj):
+        """Accumulated placement of any enclosing App::Part containers (identity when at document root)."""
+        grp = obj.getParentGeoFeatureGroup() if hasattr(obj, "getParentGeoFeatureGroup") else None
+        if grp is None:
+            return App.Placement()
+        chain = []
+        while grp is not None:
+            chain.append(grp.Placement)
+            grp = grp.getParentGeoFeatureGroup() if hasattr(grp, "getParentGeoFeatureGroup") else None
+        pl = App.Placement()
+        for p in reversed(chain):
+            pl = pl.multiply(p)
+        return pl
+
+    @classmethod
+    def world_shape(cls, obj):
+        shape = Part.getShape(obj)
+        parent_pl = cls._parent_placement(obj)
+        if not parent_pl.isIdentity(1e-9) and shape is not None and not shape.isNull():
+            shape = shape.copy()
+            shape.transformShape(parent_pl.toMatrix(), True)
+        return shape
 
     def definition(self, obj):
         """The board container whose features an edit really changes."""
@@ -275,12 +306,15 @@ class Model(*action_mixins()):
         while self.is_mirror(obj):
             fr.mirror(obj.Base, obj.Normal)
             obj = self.mirror_source(obj)
+        parent_pl = self._parent_placement(obj)
+        if not parent_pl.isIdentity(1e-9):
+            fr.into(parent_pl)
         if self.is_instance(obj):
             fr.into(obj.Placement)
             obj = obj.LinkedObject
         else:
             fr.into(obj.Placement)
-        if obj.TypeId != "App::Part" or not hasattr(obj, "Tip"):
+        if not self.is_board_container(obj):
             raise OpError(f"'{obj.Label}' is not a Napkin board")
         return obj, fr
 
@@ -339,9 +373,10 @@ class Model(*action_mixins()):
     def new_board(self, bid, placement=None):
         if bid in self.bodies():
             raise OpError(f"body id '{bid}' already exists", about=[bid])
-        c = self.doc.addObject("App::Part", "Board")
-        c.Label = board_label(bid)
-        add_props(c, BodyId=bid, SSRole="body", SSMaterial="", ComponentName="", Tip=None, SSGrain=App.Vector(0, 0, 0),
+        c = self.doc.addObject("PartDesign::Body", "Board")
+        set_label(c, board_label(bid))
+        c.AllowCompound = False
+        add_props(c, BodyId=bid, SSRole="body", SSMaterial="", ComponentName="", SSGrain=App.Vector(0, 0, 0),
                   SSHidden=False)
         if placement is not None:
             c.Placement = placement
@@ -349,13 +384,162 @@ class Model(*action_mixins()):
 
     def set_tip(self, container, feat):
         old = container.Tip
-        container.addObject(feat)
-        if old is not None:
+        if feat not in getattr(container, "Group", ()):
+            container.addObject(feat)
+        if old is not None and old != feat:
             old.Visibility = False
             if hasattr(old, "ShapeMaterial") and hasattr(feat, "ShapeMaterial") and getattr(container, "SSMaterial", ""):
                 feat.ShapeMaterial = old.ShapeMaterial     # FreeCAD sees the material on the board's current solid
         feat.Visibility = True
         container.Tip = feat
+
+    @staticmethod
+    def _sketch_rect_dims(sk):
+        """Return (length, width) from named Length/Width constraints on a rect-profile sketch, or None."""
+        if sk is None or sk.TypeId != "Sketcher::SketchObject":
+            return None
+        by_name = {c.Name: c.Value for c in getattr(sk, "Constraints", []) if c.Name in ("Length", "Width")}
+        if "Length" in by_name and "Width" in by_name:
+            return float(by_name["Length"]), float(by_name["Width"])
+        return None
+
+    def pd_rect_sketch(self, body, p0, ex, ey, label, *, rect_id="", on_body=""):
+        """A placed, constrained rectangular Sketcher::SketchObject inside a PartDesign::Body (A54)."""
+        z = unit(ex.cross(ey))
+        x = unit(ex)
+        y = z.cross(x)
+        w, h = ex.Length, ey.Length
+        sk = body.newObject("Sketcher::SketchObject", "Sketch")
+        set_label(sk, label)
+        sk.Placement = App.Placement(p0, rotation_from(x, y, z))
+        corners = [V(0, 0, 0), V(w, 0, 0), V(w, h, 0), V(0, h, 0)]
+        for a, b in zip(corners, corners[1:] + corners[:1]):
+            sk.addGeometry(Part.LineSegment(a, b), False)
+        sk.addConstraint(Sketcher.Constraint("Coincident", 0, 2, 1, 1))
+        sk.addConstraint(Sketcher.Constraint("Coincident", 1, 2, 2, 1))
+        sk.addConstraint(Sketcher.Constraint("Coincident", 2, 2, 3, 1))
+        sk.addConstraint(Sketcher.Constraint("Coincident", 3, 2, 0, 1))
+        sk.addConstraint(Sketcher.Constraint("Coincident", 0, 1, -1, 1))
+        sk.addConstraint(Sketcher.Constraint("Horizontal", 0))
+        sk.addConstraint(Sketcher.Constraint("Horizontal", 2))
+        sk.addConstraint(Sketcher.Constraint("Vertical", 1))
+        sk.addConstraint(Sketcher.Constraint("Vertical", 3))
+        c_len = sk.addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, w))
+        sk.renameConstraint(c_len, "Length")
+        c_wid = sk.addConstraint(Sketcher.Constraint("DistanceY", 1, 1, 1, 2, h))
+        sk.renameConstraint(c_wid, "Width")
+        props = {"SSRole": "rect-profile"}
+        if rect_id:
+            props["RectId"] = rect_id
+            props["OnBody"] = on_body
+        add_props(sk, **props)
+        sk.Visibility = False
+        return sk
+
+    @staticmethod
+    def _add_face_wires_to_sketch(sk, local_face):
+        """Project a planar face's wires (in body-local coords) into `sk`'s XY plane and add as sketch geometry."""
+        inv = sk.Placement.inverse()
+        plane_face = local_face.copy()
+        where, plane_face.Placement = plane_face.Placement, App.Placement()
+        plane_face.transformShape(inv.multiply(where).toMatrix(), True)
+        for wire in plane_face.Wires:
+            for edge in wire.Edges:
+                curve = edge.Curve
+                if isinstance(curve, Part.Line):
+                    p0, p1 = edge.valueAt(edge.FirstParameter), edge.valueAt(edge.LastParameter)
+                    p0, p1 = V(p0.x, p0.y, 0.0), V(p1.x, p1.y, 0.0)
+                    if (p1 - p0).Length > 1e-7:
+                        sk.addGeometry(Part.LineSegment(p0, p1), False)
+                elif isinstance(curve, Part.Circle):
+                    c = V(curve.Center.x, curve.Center.y, 0.0)
+                    r = curve.Radius
+                    if edge.isClosed():
+                        sk.addGeometry(Part.Circle(c, V(0, 0, 1), r), False)
+                    else:
+                        u0, u1 = edge.FirstParameter, edge.LastParameter
+                        p0 = edge.valueAt(u0)
+                        pm = edge.valueAt(0.5 * (u0 + u1))
+                        p1 = edge.valueAt(u1)
+                        p0, pm, p1 = V(p0.x, p0.y, 0.0), V(pm.x, pm.y, 0.0), V(p1.x, p1.y, 0.0)
+                        # Build a +Z-oriented arc passing through (p0, pm, p1).
+                        a0 = math.atan2(p0.y - c.y, p0.x - c.x)
+                        am = math.atan2(pm.y - c.y, pm.x - c.x)
+                        a1 = math.atan2(p1.y - c.y, p1.x - c.x)
+                        ccw = ((am - a0) % (2 * math.pi)) < ((a1 - a0) % (2 * math.pi))
+                        start_a, end_a = (a0, a1) if ccw else (a1, a0)
+                        if end_a <= start_a:
+                            end_a += 2 * math.pi
+                        sk.addGeometry(Part.ArcOfCircle(Part.Circle(c, V(0, 0, 1), r), start_a, end_a), False)
+                else:
+                    pts = edge.discretize(Deflection=0.1)
+                    for a, b in zip(pts, pts[1:]):
+                        pa, pb = V(a.x, a.y, 0.0), V(b.x, b.y, 0.0)
+                        if (pb - pa).Length > 1e-7:
+                            sk.addGeometry(Part.LineSegment(pa, pb), False)
+
+    def pd_profile_sketch(self, body, local_face, label, *, pose=None):
+        """Convert a planar face (in body-local coords) into a placed Sketcher::SketchObject inside `body`."""
+        if pose is None:
+            srf = local_face.Surface
+            u0, u1, v0, v1 = local_face.ParameterRange
+            n = unit(local_face.normalAt((u0 + u1) / 2, (v0 + v1) / 2))
+            x = V(1, 0, 0) if abs(n.z) > 0.9 else unit(V(0, 0, 1).cross(n))
+            x = unit(x - n * x.dot(n))
+            y = n.cross(x)
+            origin = srf.Position if hasattr(srf, "Position") else local_face.CenterOfMass
+            pose = App.Placement(origin, rotation_from(x, y, n))
+        sk = body.newObject("Sketcher::SketchObject", "Sketch")
+        set_label(sk, label)
+        sk.Placement = pose
+        self._add_face_wires_to_sketch(sk, local_face)
+        sk.Visibility = False
+        return sk
+
+    def pd_adopt_sketch(self, body, sk, pose, label):
+        """Move an existing loose Sketcher::SketchObject into `body` with the given local Placement."""
+        for g in list(sk.InList):
+            if g.TypeId == "App::DocumentObjectGroup":
+                g.removeObject(sk)
+        if sk not in body.Group:
+            body.addObject(sk)
+        sk.Placement = pose
+        set_label(sk, label)
+        sk.Visibility = False
+        return sk
+
+    def pd_pad(self, body, profile, length, label, *, reversed_dir=False, oid=""):
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        set_label(pad, label)
+        pad.Profile = profile
+        pad.Length = abs(length)
+        pad.Reversed = bool(reversed_dir)
+        pad.Refine = True
+        profile.Visibility = False
+        if oid:
+            add_props(pad, SSOp=oid, SSOps=oid)
+        self.set_tip(body, pad)
+        return pad
+
+    def pd_pocket(self, body, profile, length, label, *, through=False, reversed_dir=False, oid="", tied_to=""):
+        pock = body.newObject("PartDesign::Pocket", "Pocket")
+        set_label(pock, label)
+        pock.Profile = profile
+        if through:
+            pock.Type = 1  # ThroughAll
+            if hasattr(pock, "SideType"):
+                pock.SideType = "Symmetric"
+            else:
+                pock.Midplane = True
+        else:
+            pock.Type = 0  # Length
+            pock.Length = abs(length)
+        pock.Reversed = bool(reversed_dir)
+        pock.Refine = True
+        profile.Visibility = False
+        add_props(pock, SSOp=oid, SSOps=oid, SSTiedTo=tied_to, **({"SSThrough": True} if through else {}))
+        self.set_tip(body, pock)
+        return pock
 
     def put_in(self, container, *objs):
         for o in objs:
@@ -402,8 +586,13 @@ class Model(*action_mixins()):
             grp = grp.getParentGeoFeatureGroup()
         r = gp.Rotation
         p0 = gp.Base
-        ex = r.multVec(V(1, 0, 0)) * pl.Length.Value
-        ey = r.multVec(V(0, 1, 0)) * pl.Width.Value
+        dims = self._sketch_rect_dims(pl)
+        if dims is not None:
+            length, width = dims
+        else:
+            length, width = pl.Length.Value, pl.Width.Value
+        ex = r.multVec(V(1, 0, 0)) * length
+        ey = r.multVec(V(0, 1, 0)) * width
         n = unit(r.multVec(V(0, 0, 1)))
         return p0, ex, ey, n
 
