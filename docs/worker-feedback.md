@@ -378,6 +378,13 @@
 - **How was working on this job in our code base?** The tool context made the new gesture straightforward. The focused viewport run caught the separate typed-length dispatcher and the existing 1280 px toolbar check. The deep FreeCAD test confirmed that journal-only undo preserves an earlier cut.
 - **Any improvements you can think of?** Include the typed-length dispatcher and toolbar fit in the reading path for a tool that takes typed dimensions. Give quicktest.sh a lane selector so workers can rerun one viewport lane through the standard runner under heavy load.
 
+### 2026-12-06 12:55 — H306 (claude, cc5a7597-519d-460d-8687-bfc2f03e0a4c, first submit)
+- **How was working on this job in our code base?** H306 done; see handoff Result. Visual check in FreeCAD window not possible from this session (blank screenshots).
+- **Any improvements you can think of?** Screenshots of app windows come back blank from a worker session; a way to see FreeCAD's window would let jobs like this verify themselves.
+
+### 2026-12-06 13:45 — H306 (claude, ?, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** H306 return fixed: our camera is marked napkin=1 and refitted each save; FreeCAD's kept. Check added (move 50 m, save again). Still not seen in FreeCAD's window.
+- **Any improvements you can think of?** none new
 ### 2026-12-06 12:47 — H304 (gemini, fc64cb33-da82-431e-86ea-a527b3d671f8, first submit)
 - **How was working on this job in our code base?** Brief was clear and well-scoped; note that saved straight lines (pres.loose_lines) already populated edges and edge_direction in inference.gd:point() when on the picked plane, while the model axes and origin were missing.
 - **Any improvements you can think of?** None for this job; running quicktest and gate via job.py run worked smoothly.
@@ -388,9 +395,6 @@
 ### 2026-12-06 13:18 — H314 (codex, 01a24cb6-1632-7c10-ab6c-135007ad168f, first submit)
 - **How was working on this job in our code base?** William’s two original files and H229’s helpers made the trial concrete. Testing STEP solid bounds exposed a placement error that the solid count alone missed.
 - **Any improvements you can think of?** Read the saved occurrence and copy counts into the brief, and include a translated row in the STEP check. Use separate fixtures for eight- and forty-station timings.
-### 2026-12-06 12:55 — H306 (claude, cc5a7597-519d-460d-8687-bfc2f03e0a4c, first submit)
-- **How was working on this job in our code base?** H306 done; see handoff Result. Visual check in FreeCAD window not possible from this session (blank screenshots).
-- **Any improvements you can think of?** Screenshots of app windows come back blank from a worker session; a way to see FreeCAD's window would let jobs like this verify themselves.
 
 ### 2026-12-06 13:45 — H306 (claude, ?, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** H306 return fixed: our camera is marked napkin=1 and refitted each save; FreeCAD's kept. Check added (move 50 m, save again). Still not seen in FreeCAD's window.
@@ -399,3 +403,9 @@
 ### 2026-12-06 15:21 — H316 (gemini, 2fe3bb03-481d-4d91-afa4-b11590c78da1, first submit)
 - **How was working on this job in our code base?** Brief and H314 spike docs were clear and directly usable; switching new_board to PartDesign::Body mechanically required updating call sites in move.py, plane_fit.py, export.py, naming.py, assembly.py, and property_panel.gd.
 - **Any improvements you can think of?** Note in H316-style briefs when switching a core container type that sibling worker modules checking obj.TypeId == 'App::Part' will need mechanical updates, and keep test_link.py / test_link_composite.py helpers feature-type agnostic.
+### 2026-12-06 15:00 — H306 (codex, 01a24d19-6285-70a1-8c98-c1ec31c531f6, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** The return notes gave me a failing command, a named undo case and a likely cause. Making the deep scenario run on camera and save changes up front would have caught the regression before review.
+- **Any improvements you can think of?** For FreeCAD GUI review on macOS, capture the opened viewport through activeView().saveImage from an isolated macro. It verifies the opening camera directly and does not depend on a desktop screenshot.
+### 2026-12-06 15:15 — H320 (claude, 5d62abc4-8193-4063-be5a-a92b5b065534, first submit)
+- **How was working on this job in our code base?** Brief was clear; forcing the lock via env var made the check easy. The by-hand run took 8 minutes because the budget check only happens after the gate.
+- **Any improvements you can think of?** A NIGHT_SKIP_MUTATION / dry-run knob and a way to point the record at a scratch file would avoid touching the real napkin-night.jsonl when testing.
