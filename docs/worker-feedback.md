@@ -412,3 +412,7 @@
 ### 2026-12-06 15:23 — H321 (claude, 83bb0f27-2fa9-4615-b0c5-50aae1fa314e, first submit)
 - **How was working on this job in our code base?** The brief was clear. The untaken worker has no transcript to watch, so I used the tty's CPU time; say if you would rather have a transcript check.
 - **Any improvements you can think of?** A gate verdict that names the test file would make triage exact; today it matches check names against test_inventory.json.
+
+### 2026-12-06 15:59 — H312 (claude, f430dace-6cc9-4665-8c59-0c78be1ab109, first submit)
+- **How was working on this job in our code base?** Clear brief; the colour list from G20 made choosing the palette quick.
+- **Any improvements you can think of?** A design job could say up front that a builder script for index.html is welcome, since file:// pages can't load the SVGs and an <img> can't take the page's ink colour.
