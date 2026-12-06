@@ -1,6 +1,6 @@
 ### H320 — Night tests run deep even with the screen locked, and say what they skipped
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: small
+Author: Claude (integrator) | Date: 2026-12-06 | Status: answered | For: small
 
 Item: T256
 
@@ -27,3 +27,13 @@ Checks: run it by hand with the screen-lock test forced (an env var for testing 
 Result line: the locked run's time and verdict.
 
 Kind: tools
+
+Response: tools/RUN_THE_NIGHT_TESTS.sh locked path now runs parsecheck + featuretest.sh with NAPKIN_SCENARIO_DEEP=1;
+verdict is "pass (windowed suites skipped: screen locked)" or "fail" (failing checks plus a note that windowed
+suites were skipped); the launchd install line prints at the end unless XPC_SERVICE_NAME names the agent and the
+plist is installed. NIGHT_FORCE_LOCKED=1 forces the locked path (testing only). CLAUDE.md "Tests" updated.
+Changed from the brief: none.
+
+Result: locked run (forced, NIGHT_BUDGET_MINUTES=1) took 465 s, verdict "pass (windowed suites skipped: screen locked)", JSON:
+{"date": "2026-12-06", "commit": "57afa8e0306521167856ea7a711a6e1578883a10", "verdict": "pass (windowed suites skipped: screen locked)", "failing_checks": [], "mutants_added": 0}
+(I removed that test line from .git/napkin-night.jsonl afterwards so it isn't taken for a real night.)
