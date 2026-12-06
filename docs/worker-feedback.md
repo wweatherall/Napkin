@@ -395,3 +395,7 @@
 ### 2026-12-06 13:45 — H306 (claude, ?, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** H306 return fixed: our camera is marked napkin=1 and refitted each save; FreeCAD's kept. Check added (move 50 m, save again). Still not seen in FreeCAD's window.
 - **Any improvements you can think of?** none new
+
+### 2026-12-06 14:12 — H309 (codex, 01a24ce4-0c8d-7881-8a1c-8fe76ac8b7a1, first submit)
+- **How was working on this job in our code base?** The reference formats and plank checks were clear. The old whole-board clicks in the Move and Properties fixtures exposed exactly which callers needed the new three-click setup.
+- **Any improvements you can think of?** Call out the existing entered-board fixtures in the reading path when a brief changes what a click selects. The dedicated ToolContext run separated interface verification from time spent waiting for shared test lanes.
