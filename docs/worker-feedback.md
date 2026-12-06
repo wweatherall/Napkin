@@ -422,3 +422,7 @@
 ### 2026-12-06 15:23 — H321 (claude, 83bb0f27-2fa9-4615-b0c5-50aae1fa314e, first submit)
 - **How was working on this job in our code base?** The brief was clear. The untaken worker has no transcript to watch, so I used the tty's CPU time; say if you would rather have a transcript check.
 - **Any improvements you can think of?** A gate verdict that names the test file would make triage exact; today it matches check names against test_inventory.json.
+
+### 2026-12-06 16:00 — H313 (codex, 01a24d59-f4b1-7863-a2f7-387beea31906, first submit)
+- **How was working on this job in our code base?** The registry constants and toolbar builder provided enough information to render an independent mock and verify its order and shortcuts offline. The docs-only quick gate kept the check focused.
+- **Any improvements you can think of?** The claim printed an older brief even though main had corrected its Touches line. Fast-forwarding fixed it here. Prefer showing the brief from the actual selected worktree base and flagging a newer version on main when they differ.
