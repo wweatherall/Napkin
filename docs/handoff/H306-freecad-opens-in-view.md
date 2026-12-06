@@ -1,6 +1,6 @@
 ### H306 — Models open in view in FreeCAD
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: small
+Author: Claude (integrator) | Date: 2026-12-06 | Status: answered | For: small
 
 Completes: T247
 
@@ -31,3 +31,15 @@ FreeCAD's window once and say in the Result that it opened framed (with a screen
 Result line: the camera format FreeCAD wrote and the one you write.
 
 Kind: feature
+
+
+## Response (Claude, branch claude/h306-freecad-opens-in-view)
+Done in worker/session.py: `fit_all_camera(box)` and `visible_box(doc, names)`; `_build_gui_document` adds a `<Camera>` only
+when the file has none (a camera FreeCAD saved is kept), from the boards shown in Document.xml, using `Part.getShape` of
+their containers (shapes already computed; a board's inner extrusion is local to its Part, so children of a shown container are skipped).
+Empty model: no camera. Docs: worker/CLAUDE.md. Tests: worker/test_native.py (two far boards: the looked-at point is inside their
+box and height takes in the diagonal; empty model has no camera); worker/scenario/99_fit_native.py's camera check removes the
+camera Napkin now wrote before planting FreeCAD's. Fast test passes.
+
+Result: FreeCAD wrote `<Camera settings="OrthographicCamera {\n viewportMapping ADJUST_CAMERA\n position x y z\n orientation 0.74290603 0.30772206 0.59447277 1.2171158\n nearDistance ..\n farDistance ..\n aspectRatio 1\n focalDistance ..\n height ..\n}\n"/>` (isometric). Napkin writes the same text: that orientation, position = box centre + 2r back along the view, near/far = 2r -/+ 1.1r, focalDistance 2r, height 2.2r (r = half the box diagonal).
+Open: NOT checked in FreeCAD's window. FreeCAD started and opened the file but screencapture from this session shows only the menu bar, so no screenshot. William: open any new saved model once.
