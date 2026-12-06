@@ -5,10 +5,13 @@ extends Node
 ## out; Esc while Properties picks a face cancels the pick). The mouse stays in main.gd.
 ##
 ## Holds no state. Typed characters before a gesture go to the measurements box only for a tool with
-## `accepts_idle(ch, typed_so_far)` (Polygon alone). T passes the hovered board to appearance.gd.
+## `accepts_idle(ch, typed_so_far)` (Polygon alone). Shift+T passes the hovered board to appearance.gd.
 ## Entry points: before_gui, press.
 
 var m                               # main.gd: tools, tool, measure, sel, set_tool, _menu, ...
+
+
+var appearance   # appearance.gd: turn_grain
 
 
 func before_gui(e: InputEvent) -> bool:
@@ -60,6 +63,9 @@ func press(e: InputEventKey) -> void:
 	# Only a tool with accepts_idle takes characters before a gesture (Polygon's `8s`).
 	if not t.busy() and not cmd and ch != "" and t.has_method("accepts_idle") and t.accepts_idle(ch, box.vcb):
 		box.type_char(ch); return
+	if e.keycode == KEY_T and e.shift_pressed and not cmd and not e.alt_pressed:
+		appearance.turn_grain(m.hover_body)
+		return
 	if m.tool_keys.has(e.keycode): m.set_tool(m.tool_keys[e.keycode], true); return   # each tool's own key (its TOOL)
 	match e.keycode:
 		KEY_G: m.menus.run("grid")
@@ -67,4 +73,3 @@ func press(e: InputEventKey) -> void:
 		KEY_D: m.export_drawing()
 		KEY_U: m.menus.run("unique")
 		KEY_H: m.menus.run("unhide_all" if e.shift_pressed else "hide")
-		KEY_T: m.appearance.turn_grain(m.hover_body)

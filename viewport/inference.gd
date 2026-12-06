@@ -1,6 +1,6 @@
 extends RefCounted
 ## The one snapping and inference engine every tool uses (T4, Q16): what's under the cursor (pick), point snaps
-## in SketchUp's order (endpoint > midpoint > on edge), axis inference with hysteresis, and moves along an axis
+## (endpoint > midpoint > guide crossing > on edge > on guide), axis inference with hysteresis, and moves along an axis
 ## or across a plane. Model space (Z-up mm) in and out.
 ##
 ## Never references Main; inputs (camera, physics world, read-only presenter caches, selection `is_hidden`, grid toggle)
@@ -19,6 +19,7 @@ const SNAP_PX := 14.0           # endpoint and midpoint snap radius on screen, p
 const EDGE_PX := 8.0            # on-edge snap radius, pixels
 const INFER_DEG := 8.0          # drag within this angle of an axis's on-screen direction -> sticks to it
 const RELEASE_DEG := 12.0       # ...and lets go beyond this (hysteresis)
+const CROSSING_TOL := 0.002     # mm: only intersecting geometry, with room for mesh/ray roundoff
 const PLANE_TOL := 0.5          # mm: how far off a plane a point may sit and still count as on it
 static var grid := GRID         # live values (I63, preferences.gd); constants above stay the built-in defaults
 static var snap_px := SNAP_PX
@@ -93,16 +94,19 @@ func drawing_hit(screen: Vector2, hit: Dictionary) -> Dictionary:
 
 
 func snap(p: Dictionary, screen: Vector2) -> Dictionary:
-	"""A point picked on a plane (a face or the ground), snapped like Move snaps (Q16): endpoint > midpoint >
-	on edge, on any board or rectangle but staying on that plane; else the grid."""
-	if not p.get("hit", false):
-		return p
-	var n: Vector3 = p["normal"]
-	var hit := point(screen, "", {"n": n, "p": p["point"]}, true)
+	"""Snap on the picked face or drawing plane. Visible guides can also be picked against open space."""
+	var picked: bool = p.get("hit", false)
+	if not picked and pres.saved_guides.is_empty(): return p
+	var plane := {"n": p.normal, "p": p.point} if picked else {}
+	var hit := point(screen, "", plane, true, {}, p.get("ground", not picked))
 	if not hit.is_empty():
+		if not picked:
+			if hit.body != "": return p
+			p = {"hit": true, "normal": Vector3.BACK, "body": "", "rect": ""}
 		p["point"] = hit["point"]; p["snap"] = hit["kind"]
+		if hit.has("edge_direction"): p["edge_direction"] = hit.edge_direction
 		return p
-	return on_grid(p)
+	return on_grid(p) if picked else p
 
 
 func on_grid(p: Dictionary) -> Dictionary:
@@ -131,12 +135,13 @@ func _screen_d(v: Vector3, screen: Vector2) -> float:
 	return cam.unproject_position(gv).distance_to(screen)
 
 
-func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, not_on := {}) -> Dictionary:
-	"""Point snaps in SketchUp's priority: endpoint > midpoint > on edge, nearest first, and only points you can
+func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, not_on := {}, free_guides := false) -> Dictionary:
+	"""Point snaps in priority order, nearest first within each kind, and only points you can
 	see (one hidden behind a board doesn't count). Empty if none.
 	exclude: a board to ignore (the one being moved). plane: {"n", "p"}: only points on that plane.
 	with_rects: rectangles' corners and sides count too (drawing on a face).
-	not_on: {"n", "p"}: ignore points on this plane (Push/Pull: the face being pushed)."""
+	not_on: {"n", "p"}: ignore points on this plane (Push/Pull: the face being pushed).
+	free_guides: the ground is just a fallback here, so permit guides at any elevation."""
 	var verts := {}
 	var edges := {}
 	var arc_midpoints := {}
@@ -148,10 +153,7 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 		for rid in pres.rects:
 			var pts: PackedVector3Array = PackedVector3Array(pres.rects[rid]["pts"])
 			verts["rect " + rid] = pts
-			var perimeter := PackedVector3Array()
-			for i in pts.size():
-				perimeter.append_array(PackedVector3Array([pts[i], pts[(i + 1) % pts.size()]]))
-			edges["rect " + rid] = perimeter
+			edges["rect " + rid] = _perimeter(pts)
 	for lid in pres.loose_lines:
 		var line: Dictionary = pres.loose_lines[lid]
 		if "line " + lid == exclude or lid == exclude or sel.is_hidden(lid): continue
@@ -163,11 +165,15 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 		else:
 			edges[drawing_id] = PackedVector3Array([line.a, line.b])
 	var keep := func(v: Vector3) -> bool: return _on_plane(v, plane) and not _on_other(v, not_on)
+	var guide_plane: Dictionary = {} if free_guides else plane
+	var guide_keep := func(v: Vector3) -> bool: return _on_plane(v, guide_plane) and not _on_other(v, not_on)
 	# endpoints
 	var cands := []
 	for bid in verts:
 		for v in verts[bid]:
 			if keep.call(v): cands.append([v, bid])
+	for guide in pres.saved_guides:
+		if guide.direction == Vector3.ZERO and guide_keep.call(guide.point): cands.append([guide.point, ""])
 	var best := _nearest_visible(cands, screen, snap_px, "endpoint")
 	if not best.is_empty(): return best
 	# Midpoints belong to whole arcs, so skip their internal display facets here.
@@ -183,9 +189,32 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 			if keep.call(mid): cands.append([mid, bid])
 	best = _nearest_visible(cands, screen, snap_px, "midpoint")
 	if not best.is_empty(): return best
+	var pointer := ray(screen)
+	var o: Vector3 = pointer.origin
+	var d: Vector3 = pointer.direction
+	var guide_lines: Array[Dictionary] = []
+	var guide_hits := []
+	for guide in pres.saved_guides:
+		if guide.direction == Vector3.ZERO: continue
+		var near := _nearest_on_guide(guide, o, d)
+		if _screen_d(near, screen) >= maxf(snap_px, edge_px): continue
+		guide_lines.append(guide)
+		if not guide_plane.is_empty():
+			var slope: float = guide.direction.dot(guide_plane.n)
+			if absf(slope) > 1e-6:
+				near = guide.point + guide.direction * ((guide_plane.p - guide.point).dot(guide_plane.n) / slope)
+		if guide_keep.call(near): guide_hits.append([near, ""])
+	if not guide_lines.is_empty():
+		var crossing_edges := edges.values()
+		if not with_rects:
+			# Even tools that pick boards only can snap where a guide meets a profile.
+			for rid in pres.rects:
+				if rid != exclude and not sel.is_hidden(rid):
+					crossing_edges.append(_perimeter(PackedVector3Array(pres.rects[rid].pts)))
+		best = _guide_crossing(guide_lines, crossing_edges, screen, guide_keep)
+		if not best.is_empty(): return best
 	# on an edge
 	cands = []
-	var o := Geo.g2m(cam.project_ray_origin(screen)); var d := Geo.n_g2m(cam.project_ray_normal(screen))
 	for bid in edges:
 		var segs: PackedVector3Array = edges[bid]
 		for i in range(0, segs.size(), 2):
@@ -193,8 +222,59 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 			var q := closest_on_segment_to_ray(segs[i], segs[i + 1], o, d)
 			var g := q if arc_midpoints.has(bid) else _grid_along(q, segs[i], segs[i + 1])
 			if _on_other(q, not_on) or _on_other(g, not_on): continue
-			cands.append([g, bid, q])
-	return _nearest_visible(cands, screen, edge_px, "on edge")
+			cands.append([g, bid, q, (segs[i + 1] - segs[i]).normalized()])
+	best = _nearest_visible(cands, screen, edge_px, "on edge")
+	if not best.is_empty(): return best
+	return _nearest_visible(guide_hits, screen, edge_px, "on guide")
+
+
+static func _perimeter(points: PackedVector3Array) -> PackedVector3Array:
+	var segments := PackedVector3Array()
+	for i in points.size():
+		segments.append(points[i])
+		segments.append(points[(i + 1) % points.size()])
+	return segments
+
+
+func _guide_crossing(line_guides: Array[Dictionary], edges: Array, screen: Vector2, keep: Callable) -> Dictionary:
+	var candidates := []
+	for i in line_guides.size():
+		var line := line_guides[i]
+		for j in i:
+			var other := line_guides[j]
+			var crossing: Variant = _line_crossing(line, other.point, other.direction)
+			if crossing != null and keep.call(crossing): candidates.append([crossing, ""])
+		for segs: PackedVector3Array in edges:
+			for k in range(0, segs.size(), 2):
+				var edge := segs[k + 1] - segs[k]
+				var length := edge.length()
+				if length <= CROSSING_TOL: continue
+				var crossing: Variant = _line_crossing(line, segs[k], edge / length, length)
+				if crossing != null and keep.call(crossing): candidates.append([crossing, ""])
+	return _nearest_visible(candidates, screen, snap_px, "guide crossing")
+
+
+static func _line_crossing(guide: Dictionary, origin: Vector3, direction: Vector3, length := INF) -> Variant:
+	# Lines must meet in 3D. A board or profile edge is bounded by its endpoints.
+	var a: Vector3 = guide.direction
+	var cross := a.cross(direction)
+	var den := cross.length_squared()
+	if den < 1e-12: return null
+	var delta: Vector3 = origin - guide.point
+	var gap := absf(delta.dot(cross)) / sqrt(den)
+	if gap > CROSSING_TOL: return null
+	var t := delta.cross(a).dot(cross) / den
+	if length != INF and (t < -CROSSING_TOL or t > length + CROSSING_TOL): return null
+	return origin + direction * t
+
+
+static func _nearest_on_guide(guide: Dictionary, o: Vector3, d: Vector3) -> Vector3:
+	var a: Vector3 = guide.direction
+	var offset: Vector3 = guide.point - o
+	var along_ray := a.dot(d)
+	var den := 1.0 - along_ray * along_ray
+	var t := (along_ray * d.dot(offset) - a.dot(offset)) / den if den > 1e-8 else 0.0
+	return guide.point + a * t
 
 
 func _nearest_visible(cands: Array, screen: Vector2, radius: float, kind: String) -> Dictionary:
@@ -208,7 +288,9 @@ func _nearest_visible(cands: Array, screen: Vector2, radius: float, kind: String
 		var c: Array = n[1]
 		if _visible(c[2] if c.size() > 2 else c[0]):
 			var point_hit := {"point": c[0], "kind": kind, "body": c[1]}
-			if c.size() > 2: point_hit["edge_point"] = c[2]
+			if c.size() > 2:
+				point_hit["edge_point"] = c[2]
+				point_hit["edge_direction"] = c[3]
 			return point_hit
 	return {}
 

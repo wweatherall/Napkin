@@ -70,9 +70,10 @@ func _make_theme() -> Theme:
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	# segments: flat inside a grey track; the selected one is a raised white tile
 	t.set_type_variation("Segment", "Button")
-	var flat := box(Color(0, 0, 0, 0), 5, Color(0, 0, 0, 0), 0, Vector2(11, 3))
-	var hov := box(c(Color(0, 0, 0, 0.05), Color(1, 1, 1, 0.06)), 5, Color(0, 0, 0, 0), 0, Vector2(11, 3))
-	var sel := box(c(Color(1, 1, 1), Color(0.43, 0.43, 0.46)), 5, Color(0, 0, 0, 0), 0, Vector2(11, 3))
+	var segment_pad := Vector2(8, 3)  # room for all tool labels at the minimum toolbar width
+	var flat := box(Color(0, 0, 0, 0), 5, Color(0, 0, 0, 0), 0, segment_pad)
+	var hov := box(c(Color(0, 0, 0, 0.05), Color(1, 1, 1, 0.06)), 5, Color(0, 0, 0, 0), 0, segment_pad)
+	var sel := box(c(Color(1, 1, 1), Color(0.43, 0.43, 0.46)), 5, Color(0, 0, 0, 0), 0, segment_pad)
 	sel.shadow_color = Color(0, 0, 0, 0.18); sel.shadow_size = 2; sel.shadow_offset = Vector2(0, 1)
 	t.set_stylebox("normal", "Segment", flat)
 	t.set_stylebox("hover", "Segment", hov)

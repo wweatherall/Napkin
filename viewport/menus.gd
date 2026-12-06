@@ -10,8 +10,12 @@ const Units := preload("res://units.gd")
 var m                                     # main.gd: tool registry, window and model commands
 
 
-func _init(main) -> void:
+var _add_op: Callable
+
+
+func _init(main, add_op: Callable) -> void:
 	m = main
+	_add_op = add_op
 
 
 # menus: tag -> action. Menu shortcuts and the same keys in the window may both arrive: act once.
@@ -32,7 +36,7 @@ func make_menus() -> void:
 				  ["Show in Finder", "reveal", 0], [], ["Drawing and cut list (D)", "drawing", 0]]],
 		["Edit", [["Undo", "undo", KEY_MASK_META | KEY_Z], ["Redo", "redo", KEY_MASK_META | KEY_MASK_SHIFT | KEY_Z], [], ["Make assembly", "assemble", KEY_MASK_META | KEY_G],
 				  ["Ungroup", "ungroup", KEY_MASK_META | KEY_MASK_SHIFT | KEY_G],
-				  ["Delete (⌫)", "delete", 0], ["Make unique (U)", "unique", 0], ["Detach from array", "detach", 0], [],
+				  ["Delete (⌫)", "delete", 0], ["Delete Guides", "delete_guides", 0], ["Make unique (U)", "unique", 0], ["Detach from array", "detach", 0], [],
 				  ["Hide (H)", "hide", 0], ["Unhide selected", "unhide_selected", 0], ["Unhide last", "unhide_last", 0],
 				  ["Unhide all (Shift+H)", "unhide_all", 0]]],
 		["Tools", m.tool_list.map(func(t): return [load("res://tool_registry.gd").menu_label(t), t["id"], 0])],
@@ -125,6 +129,7 @@ func run(tag) -> void:
 		"unique": m.sel.linked_op("make_unique")
 		"detach": m.sel.linked_op("detach")
 		"delete": m.tools[m.tool].reset(); m.sel.delete_selected()
+		"delete_guides": _add_op.call("delete_guides", {})
 		"hide": m.sel.hide_selected()
 		"unhide_selected": m.sel.unhide("selected")
 		"unhide_last": m.sel.unhide("last")
@@ -143,7 +148,7 @@ func build_materials_menu() -> void:
 		var i := NativeMenu.add_radio_check_item(_wood_menu_rid, m.appearance.wood_library[k]["name"], _on_wood_menu, Callable(), k)
 		NativeMenu.set_item_checked(_wood_menu_rid, i, k == m.appearance.paint_material)
 	NativeMenu.add_separator(_wood_menu_rid)
-	NativeMenu.add_item(_wood_menu_rid, "Turn grain 90° (T)", _on_wood_menu, Callable(), "turn")
+	NativeMenu.add_item(_wood_menu_rid, "Turn grain 90° (⇧T)", _on_wood_menu, Callable(), "turn")
 	NativeMenu.add_submenu_item(bar, "Wood", _wood_menu_rid)
 
 

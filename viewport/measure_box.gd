@@ -281,8 +281,8 @@ func apply() -> void:
 		var side_count: bool = tool == "polygon" and ((txt.to_lower().ends_with("s") and txt.left(-1).strip_edges().is_valid_int())
 			or (not active.busy() and txt.is_valid_int()))
 		var count: bool = tool == "move" and not active.parse_array_count(txt).is_empty()
-		var uses_facts: bool = not raw and not count and (side_count or tool in ["rect", "circle", "line", "arc", "push", "move"]
-			or (tool == "polygon" and active.busy()))
+		var takes_length: bool = tool in ["rect", "circle", "line", "arc", "push", "move", "guide"] or (tool == "polygon" and active.busy())
+		var uses_facts: bool = not raw and not count and (side_count or takes_length)
 		# A startup entry stays in the box until the worker provides the facts and the model's units.
 		if uses_facts and (waiting_for_startup_units or not Units.has_facts()):
 			length_pending = {"waiting_for_facts": true, "tool": tool, "model": m.model_path,
@@ -294,7 +294,7 @@ func apply() -> void:
 			active.typed(txt)
 		elif tool == "polygon" and not active.busy():
 			pass      # before a gesture only a whole side count means anything: a length here mustn't set the units
-		elif tool in ["rect", "circle", "polygon", "line", "arc", "push", "move"]:
+		elif takes_length:
 			var suffix := ""
 			if tool == "arc" and active.radius_input() and txt.to_lower().ends_with("r"):
 				suffix = "r"

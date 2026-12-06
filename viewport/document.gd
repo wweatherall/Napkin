@@ -41,6 +41,7 @@ var model_path := ""                # the FreeCAD file: the model itself (A21)
 var out_dir := ""                   # where the worker writes this model's meshes and exports
 
 const OP_PREFIXES := {
+	"guide": "g", "delete_guides": "dg",
 	"property_edit": "pr", "rename": "rn", "fit": "ft", "unfit": "uf",
 	"rect": "r", "circle": "r", "polygon": "r", "line": "r", "arc": "r",
 	"new_board": "nb", "push_pull": "pp", "resize_stock": "rs",

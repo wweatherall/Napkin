@@ -17,6 +17,7 @@ var pres                            # presenter.gd
 var rects := {}                     # profile id (rectangle, circle or polygon) -> {"tris","n","on","pts"}
 var _drawing_edits := {}
 var _move_owners := {}              # drawing move history key -> predicted or confirmed owner
+var saved_guides: Array[Dictionary] = []   # newest first, up to the last Delete Guides action
 var loose_lines := {}               # line id -> {a, b, n, on}; rebuilt from journal
 
 
@@ -269,6 +270,21 @@ func drop_draft(oid: String) -> void:
 		node.get_parent().remove_child(node)
 		node.queue_free()
 		pres.drafts.erase(oid)
+
+
+func rebuild_guides(ops: Array) -> bool:
+	var next: Array[Dictionary] = []
+	for i in range(ops.size() - 1, -1, -1):
+		var op: Dictionary = ops[i]
+		if op.type == "delete_guides": break
+		if op.type == "guide":
+			var point: Array = op.point
+			var direction: Array = op.get("direction", [0, 0, 0])
+			next.append({"point": Vector3(point[0], point[1], point[2]),
+				"direction": Vector3(direction[0], direction[1], direction[2]).normalized()})
+	if next == saved_guides: return false
+	saved_guides = next
+	return true
 
 
 func rebuild_rect_drafts(ops: Array, used: Dictionary) -> void:

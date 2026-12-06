@@ -62,7 +62,7 @@ var redo_stack: Array:
 var test_delay_ms: int:       # test hook: ask the worker to sit on its answer
 	get: return doc.test_delay_ms
 	set(v): doc.test_delay_ms = v
-var menus = load("res://menus.gd").new(self)
+var menus = load("res://menus.gd").new(self, doc.add_op)
 var ui = load("res://ui.gd").new(self)
 var level_trail: ScrollContainer
 var tool := "rect"
@@ -272,6 +272,7 @@ func _ready() -> void:
 	doc.start_fresh = test_mode and suite != "heavy"
 	add_child(doc)
 	doc.sync_started.connect(history._on_sync_started)
+	doc.sync_started.connect(func(): pres.rebuild_guides(ops))
 	doc.sync_started.connect(func(): pres.profiles.apply_drawing_edits(ops, doc.consumed_rects()))
 	doc.sent.connect(func(n: int): sent_clock[n] = movie_clock)
 	doc.synced.connect(history._on_synced)
@@ -563,6 +564,10 @@ func _update_tip(screen: Vector2) -> void:
 	if ui_tip == null: return
 	ui.update_toolbar_hint(tools[tool].toolbar_hint())
 	var txt: String = tools[tool].tip()
+	if marker.visible and pres.marker_snap in ["on guide", "guide crossing"]:
+		if not txt.ends_with(pres.marker_snap):
+			if txt != "": txt += "\n"
+			txt += pres.marker_snap
 	var n := sel.siblings_of(hover_body).size()
 	if n > 0:
 		txt = ((txt + "\n") if txt != "" else "") + "changes %d linked board%s" % [n + 1, "" if n == 0 else "s"]
@@ -821,7 +826,7 @@ var _first_open := true
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 var op_contracts: Dictionary = {}   # op_type -> {"creates", "refers_to"} from hello (H298)
 # The worker reports its own (worker/serve.py PROTOCOL_VERSION) in hello; a worker speaking another isn't shared.
-const PROTOCOL_VERSION := 40
+const PROTOCOL_VERSION := 41
 
 
 func _send_open() -> void:
@@ -947,6 +952,7 @@ var keys = load("res://keys.gd").new()
 func _make_keys() -> void:
 	keys.name = "Keys"
 	keys.m = self
+	keys.appearance = appearance
 	add_child(keys)
 
 

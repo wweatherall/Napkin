@@ -9,7 +9,7 @@ var m: Main:
 
 
 func run() -> void:
-	# 5f. Wood (T15): pick a wood, paint a board, the board shows it; T turns its grain
+	# 5f. Wood (T15): pick a wood, paint a board, the board shows it; Shift+T turns its grain
 	await harness._fresh("wood", harness._plank(1, Vector3.ZERO, Vector3(600, 90, 19)))
 	await harness._view(Vector3(560, 45, 10), -50, -25, 0.5)
 	m.appearance.set_paint_material("black-walnut")
@@ -29,9 +29,11 @@ func run() -> void:
 	await harness._shot("wood_walnut_end")
 	await harness._view(Vector3(560, 45, 10), -50, -25, 0.5)
 	await harness._drag_to(Vector3(500, 45, 19), 3)
-	await harness._key(KEY_T)
+	await harness._key_state(KEY_SHIFT, true)
+	await harness._key_shift(KEY_T)
+	await harness._key_state(KEY_SHIFT, false)
 	await harness._wait_wave()
-	harness._ok("T turns the grain across the board", harness._bodies()[harness.id("b1")].get("grain", []) == [0.0, 1.0, 0.0], harness._bodies()[harness.id("b1")].get("grain", []))
+	harness._ok("Shift+T turns the grain across the board", harness._bodies()[harness.id("b1")].get("grain", []) == [0.0, 1.0, 0.0] and m.tool == "paint", harness._bodies()[harness.id("b1")].get("grain", []))
 	await harness._drag_to(Vector3(700, 300, 0), 2)
 	await harness._frames(20)
 	await harness._shot("wood_walnut_turned")

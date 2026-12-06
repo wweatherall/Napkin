@@ -511,7 +511,9 @@ class Model(*action_mixins()):
             raise OpError(f"unknown op type '{op['type']}'")
         import op_contracts
         import plane_fit
-        fit_inputs = plane_fit.refit_inputs(self)
+        from guide import JOURNAL_ONLY_OPS
+        native = op["type"] not in JOURNAL_ONLY_OPS
+        fit_inputs = plane_fit.refit_inputs(self) if native else None
         audit_path = os.environ.get("SERVE_FIELD_AUDIT")
         if audit_path:
             from field_audit import AuditedDict, append_record
@@ -531,6 +533,8 @@ class Model(*action_mixins()):
             if problem:
                 raise OpError(problem, about=[op["id"]] if "id" in op else ())
             changed = getattr(self, "op_" + op["type"])(op)
+        if not native:
+            return changed
         self.doc.recompute()  # Resolve native features and expressions before reading fit frames.
         fitted = plane_fit.refit_changed(self, fit_inputs)
         if fitted:

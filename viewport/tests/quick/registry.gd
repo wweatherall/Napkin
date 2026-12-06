@@ -1,6 +1,6 @@
 extends RefCounted
 ## The tool registry (tool_registry.gd): the toolbar, the Tools menu and the tool keys come from each tool's TOOL.
-## Pins what William sees: these nine tools, in this order, with these tooltips and keys.
+## Pins what William sees: these tools, in this order, with these tooltips and keys.
 
 const Main := preload("res://main.gd")
 const Harness := preload("res://tests/harness.gd")
@@ -17,12 +17,14 @@ const WANT := [
 	["line", "Line (L)", "Line (L)", KEY_L],
 	["arc", "Arc (A)", "Arc (A)", KEY_A],
 	["push", "Push/Pull (P)", "Push/Pull (P)", KEY_P],
+	["guide", "Guide (T)", "Guide (T)", KEY_T],
 	["move", "Move (M)", "Move (M)", KEY_M],
 ]
 
 
 func run() -> void:
 	await harness._fresh("registry")
+	var menus = m.menus
 	# the toolbar's segments, left to right: [id, label, tooltip]
 	var bar: Array = []
 	var row: Node = m.ui.tool_buttons.values()[0].get_parent() if not m.ui.tool_buttons.is_empty() else null
@@ -31,7 +33,7 @@ func run() -> void:
 			for id in m.ui.tool_buttons:
 				if m.ui.tool_buttons[id] == b: bar.append([id, b.text, b.tooltip_text])
 	var want_bar: Array = WANT.map(func(w): return [w[0], w[1], w[2]])
-	harness._ok("the toolbar is Select, Paint, Rectangle, Circle, Polygon, Line, Arc, Push/Pull, Move with their tooltips", bar == want_bar, bar)
+	harness._ok("the toolbar is Select, Paint, Rectangle, Circle, Polygon, Line, Arc, Push/Pull, Guide, Move with their tooltips", bar == want_bar, bar)
 	var registry := preload("res://tool_registry.gd")
 	var labels: Array = m.tool_list.map(func(t): return [t["id"], registry.menu_label(t)])
 	harness._ok("every toolbar tool button shows its registry menu label", bar.map(func(b): return [b[0], b[1]]) == labels, bar)
@@ -45,7 +47,7 @@ func run() -> void:
 	harness._ok("the whole toolbar fits at 1280 pixels", toolbar_width <= 1280, toolbar_width)
 	var menu: Array = []
 	if NativeMenu.has_feature(NativeMenu.FEATURE_GLOBAL_MENU):
-		var tools_menu: RID = m.menus.menus["Tools"]
+		var tools_menu: RID = menus.menus["Tools"]
 		for i in NativeMenu.get_item_count(tools_menu):
 			menu.append([NativeMenu.get_item_tag(tools_menu, i), NativeMenu.get_item_text(tools_menu, i)])
 	else:
@@ -59,12 +61,12 @@ func run() -> void:
 		m.set_tool("paint")
 		await harness._key(w[3])
 		picked.append([OS.get_keycode_string(w[3]), m.tool])
-	harness._ok("Space, R, C, L, A, P and M pick Select, Rectangle, Circle, Line, Arc, Push/Pull and Move", picked == [["Space", "select"], ["R", "rect"], ["C", "circle"], ["L", "line"], ["A", "arc"], ["P", "push"], ["M", "move"]], picked)
-	harness._ok("the keys map only those seven", m.tool_keys == {KEY_SPACE: "select", KEY_R: "rect", KEY_C: "circle", KEY_L: "line", KEY_A: "arc", KEY_P: "push", KEY_M: "move"}, m.tool_keys)
+	harness._ok("Space, R, C, L, A, P, T and M pick Select, Rectangle, Circle, Line, Arc, Push/Pull, Guide and Move", picked == [["Space", "select"], ["R", "rect"], ["C", "circle"], ["L", "line"], ["A", "arc"], ["P", "push"], ["T", "guide"], ["M", "move"]], picked)
+	harness._ok("the keys map only those eight", m.tool_keys == {KEY_SPACE: "select", KEY_R: "rect", KEY_C: "circle", KEY_L: "line", KEY_A: "arc", KEY_P: "push", KEY_T: "guide", KEY_M: "move"}, m.tool_keys)
 	# a toolbar segment and a Tools menu item pick their tool (the menu's tag is the tool's id)
 	m.ui.tool_buttons["move"].pressed.emit()
 	var by_button := m.tool
-	m.menus.menu_last.clear()
-	m.menus.run("push")
+	menus.menu_last.clear()
+	menus.run("push")
 	harness._ok("the toolbar and the Tools menu pick tools by id", [by_button, m.tool] == ["move", "push"] and m.ui.tool_buttons["push"].button_pressed, [by_button, m.tool])
 	m.set_tool("rect")

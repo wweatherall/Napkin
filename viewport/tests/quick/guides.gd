@@ -1,0 +1,124 @@
+extends RefCounted
+## I90/I91: construction guides through the real input, history, and save paths.
+
+const Main := preload("res://main.gd")
+const Harness := preload("res://tests/harness.gd")
+var harness: Harness
+var m: Main:
+	get: return harness.m
+
+
+func run() -> void:
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(600, 300, 20))
+	var profile := {"id": "r2", "type": "rect", "size": [140, 140],
+		"plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [360, 10, 20]}}}
+	ops.append(profile)
+	await harness._fresh("guides", ops, true)
+	m.pres.register_rect(profile)
+	m.set_units("mm:0.1")
+	var model := m.model_path
+	await harness._view(Vector3(240, 125, 20), 0, -75, 0.8)
+	await harness._key(KEY_T)
+	harness._ok("T opens Guide with its Distance measurement", m.tool == "guide"
+		and m.tools["guide"].vcb_label() == "Distance", m.tool)
+	await harness._click_at(Vector3(150, 2, 20))
+	await harness._drag_to(Vector3(150, 75, 20), 3)
+	harness._ok("parallel guide previews before committing", m.pres.dashed_lines != null
+		and m.pres.dashed_lines.mesh != null and m.pres.saved_guides.is_empty())
+	await harness._type("50\n")
+	var guide_ops := _guide_ops()
+	var parallel: Dictionary = guide_ops.back() if not guide_ops.is_empty() else {}
+	var saved_point: Vector3 = _point(parallel)
+	var direction: Array = parallel.get("direction", [])
+	harness._ok("typed 50 offsets a guide in the top face", absf(saved_point.y - 50) < 0.01
+		and absf(saved_point.z - 20) < 0.01 and direction.size() == 3 and absf(direction[0]) > 0.999, parallel)
+
+	await harness._drag_to(Vector3(2, 100, 20), 3)
+	await harness._button(true)
+	await harness._drag_to(Vector3(140, 100, 20), 3)
+	await harness._button(false)
+	harness._ok("press-drag-release places a second parallel guide", _guide_ops().size() == 2
+		and absf(_point(_guide_ops().back()).x - 140) < 0.01, _guide_ops())
+
+	await harness._click_at(Vector3(2, 2, 20))
+	await harness._drag_to(Vector3(80, 120, 20), 3)
+	await harness._press()
+	guide_ops = _guide_ops()
+	var point: Dictionary = guide_ops.back() if not guide_ops.is_empty() else {}
+	harness._ok("clicking from an endpoint places a guide point", guide_ops.size() == 3
+		and not point.has("direction") and _point(point).distance_to(Vector3(80, 120, 20)) < 0.01, point)
+	harness._ok("guide points snap as endpoints", _snap(Vector3(80, 120, 20)).get("snap") == "endpoint")
+
+	await harness._click_at(Vector3(240, 2, 20))
+	await harness._double_click_at(Vector3(240, 2, 20))
+	guide_ops = _guide_ops()
+	harness._ok("double-click extends the edge itself", guide_ops.size() == 4
+		and absf(_point(guide_ops.back()).y) < 0.01, guide_ops)
+	harness._ok("a midpoint wins over a guide crossing", _snap(Vector3(300, 0, 20)).get("snap") == "midpoint")
+	harness._ok("an edge wins over a coincident guide", _snap(Vector3(240, 2, 20)).get("snap") == "on edge")
+	harness._ok("a guide can snap to an edge crossing", _snap(Vector3(600, 50, 20)).get("snap") == "guide crossing",
+		_snap(Vector3(600, 50, 20)))
+	var profile_crossing: Dictionary = m.infer.point(harness._screen_of(Vector3(360, 50, 20), Vector2.ZERO), "")
+	harness._ok("board tools snap where a guide crosses a profile edge",
+		profile_crossing.get("kind") == "guide crossing", profile_crossing)
+	harness._ok("a line snaps beyond the board", _snap(Vector3(140, -70, 20)).get("snap") == "on guide",
+		_snap(Vector3(140, -70, 20)))
+
+	await harness._click_at(Vector3(150, 100, 20))
+	await harness._drag_to(Vector3(190, 170, 20), 3)
+	await harness._key(KEY_ESCAPE)
+	harness._ok("Esc cancels a guide gesture", not m.tools["guide"].busy()
+		and (m.pres.dashed_lines == null or m.pres.dashed_lines.mesh == null) and _guide_ops().size() == 4)
+
+	await harness._key(KEY_R)
+	await harness._drag_to(Vector3(140, 50, 20), 3)
+	harness._ok("Rectangle shows the guide crossing in its tip", m.ui_tip.text.contains("guide crossing"), m.ui_tip.text)
+	await harness._press()
+	var origin: Vector3 = m.tools["rect"].state.get("origin", Vector3.ZERO)
+	harness._ok("the rectangle corner lands at the exact crossing", origin.distance_to(Vector3(140, 50, 20)) < 0.01, origin)
+	await harness._key(KEY_ESCAPE)
+
+	m.undo()
+	harness._ok("undo removes the last guide on the same frame", m.pres.saved_guides.size() == 3)
+	m.redo()
+	harness._ok("redo restores the guide on the same frame", m.pres.saved_guides.size() == 4)
+	if not await harness._wait_confirm(): return
+	if not await harness._wait_until(func(): return m.doc.saved_rev == m.doc.pending_rev and FileAccess.file_exists(model),
+			20000, "the guide model saves"): return
+	m.switch_model(m.out_dir.path_join("guides_blank.FCStd"), true)
+	if not await harness._wait_model(): return
+	harness._ok("another model clears the guide mesh", m.pres.saved_guides.is_empty()
+		and (m.pres.saved_guide_lines == null or m.pres.saved_guide_lines.mesh == null))
+	m.switch_model(model, false)
+	if not await harness._wait_model() or not await harness._wait_confirm(): return
+	await harness._view(Vector3(240, 125, 20), 0, -75, 0.8)
+	harness._ok("reopening the guide model redraws and snaps to the saved guides",
+		m.pres.saved_guides.size() == 4 and m.pres.saved_guide_lines.mesh != null
+		and _snap(Vector3(140, 50, 20)).get("snap") == "guide crossing", m.pres.saved_guides)
+
+	await harness._menu("delete_guides")
+	harness._ok("Delete Guides appends one action and removes all guide geometry",
+		m.ops.back().type == "delete_guides" and m.pres.saved_guides.is_empty() and m.pres.saved_guide_lines.mesh == null)
+	m.undo()
+	harness._ok("undo of Delete Guides restores every guide immediately", m.pres.saved_guides.size() == 4)
+	m.redo()
+	harness._ok("redo of Delete Guides clears every guide immediately", m.pres.saved_guides.is_empty())
+	if not await harness._wait_confirm(): return
+	m.doc.add_op("guide", {"point": [80, 120, 20], "direction": [2, 0, 0]})
+	if not await harness._wait_confirm(): return
+	harness._ok("a rejected guide leaves no geometry in the viewport or journal",
+		m.pres.saved_guides.is_empty() and m.ops.back().type == "delete_guides")
+
+
+func _guide_ops() -> Array:
+	return m.ops.filter(func(op): return op.type == "guide")
+
+
+func _snap(point: Vector3) -> Dictionary:
+	var screen := harness._screen_of(point, Vector2.ZERO)
+	return m.snap(m.pick(screen), screen)
+
+
+static func _point(op: Dictionary) -> Vector3:
+	var p: Array = op.get("point", [INF, INF, INF])
+	return Vector3(p[0], p[1], p[2])

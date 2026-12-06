@@ -5,7 +5,7 @@ One object per tool (T4). Each owns its state; `main.gd` hands it the cursor, cl
 ## Adding a tool: one new file
 `tools/<name>_tool.gd`, extending `res://tools/tool.gd`, with a `TOOL` constant:
 `const TOOL := {"id": "circle", "label": "Circle", "tip": "Circle (C)", "key": KEY_C, "order": 60}`
-(`key`: `KEY_NONE` for none; `order`: its place left to right, the five today are 10–50; `"show_links": true` to
+(`key`: `KEY_NONE` for none; `order`: its place left to right; `"show_links": true` to
 tint a linked board's copies while over it). `tool_registry.gd` finds it (from source and in the built app) and
 main.gd makes the tool, its toolbar segment, its Tools menu item (`label (key)`) and its key; nothing shared
 lists tools. A repeated id or key is reported (`push_error`, and `test_tools.gd`). Then extend the expected lists
@@ -85,6 +85,9 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   joins that board, B for a new board (I04b). A pointer cut of a rectangle, circle or region snapped to a face behind
   sends `to_face` (T59, H121): FreeCAD ties its depth to that pocket's floor; a typed depth stays a measured number (I40). Circle profiles use point/back-face depth snaps;
   rectangular-stock plane-fit end conditions remain limited to rectangular profiles.
+- `guide_tool.gd` (T, I90): drag from a face edge for a parallel construction line, or from a point for a guide point.
+  Use a second click, a drag release or a typed Distance to finish. Double-click an edge to extend it as a guide.
+  The tool previews through `ctx.view.preview_guide` and appends one journal op through `ctx.document`.
 - `move_tool.gd` (M), SketchUp style: grabbing a selected board transforms the whole selection (T34; move/copy/mirror
   are each one op); otherwise grab a point on a board (or a hole's wall: the hole), move, click or type a distance,
   or press-and-drag (I43). Ctrl/Option toggles copy; Shift toggles mirror (I12c); arrows cycle axis lock → plane

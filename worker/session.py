@@ -35,6 +35,7 @@ from export import (
 from common import _MATERIALS
 from export import _ENTRY_CACHE
 from model import Model
+from guide import JOURNAL_ONLY_OPS
 from plane_fit import cached_snapshot
 from journal_file import JOURNAL_FORMAT, read_journal, validate_journal as _validate_journal_dict  # noqa: F401 (read_journal: tests import it from here)
 
@@ -664,14 +665,18 @@ class Session:
     def _apply(self, op):
         t0 = time.perf_counter()
         entry = {"op": op, "key": canon(op), "id": op.get("id"), "type": op.get("type")}
-        self.doc.openTransaction(str(op.get("id", "op")))
+        native = entry["type"] not in JOURNAL_ONLY_OPS
+        if native:
+            self.doc.openTransaction(str(op.get("id", "op")))
         try:
             changed = self.model.apply(op)
-            self.doc.commitTransaction()
+            if native:
+                self.doc.commitTransaction()
             entry.update(status="ok", changed=changed)
         except Exception as e:
-            self.doc.abortTransaction()
-            self.doc.recompute()
+            if native:
+                self.doc.abortTransaction()
+                self.doc.recompute()
             msg = str(e) if isinstance(e, OpError) else f"{type(e).__name__}: {e}"
             entry.update(status="failed", message=msg)
             if isinstance(e, OpError) and e.about:
@@ -728,9 +733,12 @@ class Session:
             raise OpError(f"can't take back ops before {self.undo_floor}: the file was changed in FreeCAD "
                           f"after they were made (watch & merge is stage 2)")
         tail = self.applied[k:]
-        n_undo = sum(1 for e in tail if e["status"] == "ok")
+        native_tail = [i for i, e in enumerate(tail, k)
+                       if e["status"] == "ok" and e["type"] not in JOURNAL_ONLY_OPS]
+        n_undo = len(native_tail)
+        added = ops[k:]
         how = "nothing"
-        if tail and (k < self.session_base or n_undo > self.doc.UndoCount):
+        if n_undo and (native_tail[0] < self.session_base or n_undo > self.doc.UndoCount):
             self._rebuild(ops, keys)
             how = "rebuilt"
         else:
@@ -739,7 +747,9 @@ class Session:
             if n_undo:
                 self.doc.recompute()
             del self.applied[k:]
-            for op in ops[k:]:
+            # A journal-only suffix can be removed even if it is already in the saved file.
+            self.session_base = min(k, self.session_base)
+            for op in added:
                 self._apply(op)
             if tail or len(ops) > k:
                 how = f"undid {n_undo}, applied {len(ops) - k}"
@@ -747,9 +757,9 @@ class Session:
             how = "reserved IDs"
         if how != "nothing":
             self.dirty = True
-            if how != "reserved IDs":
+            if n_undo or any(op["type"] not in JOURNAL_ONLY_OPS for op in added):
                 self.glb_dirty = True
-            self.model.show_as_hidden()         # FreeCAD's undo doesn't take Visibility back (T28)
+                self.model.show_as_hidden()     # FreeCAD's undo doesn't take Visibility back (T28)
         return how, round((time.perf_counter() - t0) * 1000, 1)
 
     # ----- outputs -----

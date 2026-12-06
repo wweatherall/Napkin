@@ -1,0 +1,106 @@
+extends "res://tools/tool.gd"
+## I90: measure from a point, or offset a line parallel to a picked edge in its face plane.
+
+const TOOL := {"id": "guide", "label": "Guide", "tip": "Guide (T)", "key": KEY_T, "order": 45}
+
+var state := {}
+
+
+func reset() -> void:
+	state = {}
+	press_reset()
+	if ctx != null: ctx.view.clear_dashed()
+
+
+func hint() -> String:
+	return "Guide: drag from an edge for a parallel guide, or from a point for a guide point; type a distance"
+
+
+func busy() -> bool:
+	return not state.is_empty()
+
+
+func vcb_value() -> String:
+	return ctx.ui.format_length(state.start.distance_to(state.point)) if busy() else ""
+
+
+func mouse_moved(screen: Vector2) -> void:
+	press_moved(screen)
+	if busy():
+		_drag(screen)
+	else:
+		ctx.view.marker(ctx.pick.snap(ctx.pick.hit(screen), screen))
+
+
+func click(screen: Vector2) -> void:
+	if busy():
+		_drag(screen)
+		_finish()
+		return
+	var hit := ctx.pick.snap(ctx.pick.hit(screen), screen)
+	if not hit.get("hit", false): return
+	var direction: Vector3 = hit.get("edge_direction", Vector3.ZERO)
+	var normal: Vector3 = hit.normal
+	direction = direction.slide(normal).normalized()
+	state = {"start": hit.point, "point": hit.point, "normal": normal, "direction": direction,
+		"toward": Vector3.ZERO, "snapped": false}
+	press_started(screen)
+
+
+func double_click(screen: Vector2) -> void:
+	if not busy(): click(screen)
+	if busy() and state.direction != Vector3.ZERO:
+		_commit(state.start)
+
+
+func release(screen: Vector2) -> void:
+	if not press_released().get("drag", false) or not busy(): return
+	_drag(screen)
+	_finish()
+
+
+func typed(txt: String) -> void:
+	if not busy(): return
+	var along: Vector3 = state.point - state.start
+	if along.length() < GEOMETRY_TOLERANCE_MM: along = state.toward
+	var distance := float(txt)
+	if not is_finite(distance) or absf(distance) < GEOMETRY_TOLERANCE_MM or along.length() < GEOMETRY_TOLERANCE_MM:
+		return
+	_commit(state.start + along.normalized() * distance)
+
+
+func _drag(screen: Vector2) -> void:
+	var start: Vector3 = state.start
+	var normal: Vector3 = state.normal
+	var direction: Vector3 = state.direction
+	var ray := ctx.pick.ray(screen)
+	var den: float = ray.direction.dot(normal)
+	if absf(den) < 1e-6: return
+	var q: Vector3 = ray.origin + ray.direction * ((start - ray.origin).dot(normal) / den)
+	var hit := ctx.pick.snap({"hit": true, "point": q, "normal": normal, "body": "", "rect": ""}, screen)
+	var offset: Vector3 = (hit.point - start).slide(normal)
+	var raw_offset := (q - start).slide(normal)
+	state.toward = raw_offset - direction * raw_offset.dot(direction)
+	state.point = start + offset - direction * offset.dot(direction)
+	state.snapped = hit.get("snap", "") not in ["", "grid"]
+	ctx.view.marker(hit)
+	ctx.view.preview_guide(start, state.point, direction)
+	ctx.ui.refresh_measurements()
+
+
+func _finish() -> void:
+	var distance: float = state.start.distance_to(state.point)
+	if distance >= GEOMETRY_TOLERANCE_MM and pointer_distance_ok(distance, state.snapped):
+		_commit(state.point)
+
+
+func _commit(point: Vector3) -> void:
+	var op := {"type": "guide", "point": [point.x, point.y, point.z]}
+	var direction: Vector3 = state.direction
+	if direction != Vector3.ZERO:
+		op.direction = [direction.x, direction.y, direction.z]
+	ctx.ui.clear_rejection()
+	ctx.document.append(op)
+	reset()
+	ctx.ui.clear_typed()
+	ctx.document.sync()

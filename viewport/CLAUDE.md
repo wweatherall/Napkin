@@ -118,6 +118,11 @@ evaluator; this side predicts. The top-level CLAUDE.md has the overview; docs/pr
 - Tools and tests `preload("res://main.gd")` for typing; main.gd `load()`s them at runtime (no preload cycle).
   No `class_name`: Godot run from the command line doesn't register new global class names.
 
+Construction guides (I90): the presenter draws the active `guide` entries after the latest `delete_guides`
+on every document sync, including open, undo, redo and rejection. The saved lines extend 10 m to either side.
+Inference gives guide points endpoint priority and checks guide crossings after midpoints and before edges.
+An ordinary on-edge snap wins over an on-guide snap. Guides stay in the model journal for Napkin to draw.
+
 ## Rules
 - Overlays lying on faces use `overlay.gdshader` (depth bias in the shader). Never offset node transforms: that
   broke rectangle picking. Lines get the same bias in `line.gdshaderinc`; the grid has none and draws first.

@@ -30,7 +30,10 @@ const CIRCLE_SEGMENTS := Profiles.CIRCLE_SEGMENTS
 const WOOD := preload("res://wood.gdshader")
 # Rendering constants (T88: moved from main.gd, which keeps the old names)
 const DEFAULT_BASE := Color(0.82, 0.80, 0.76)   # a board's colour before FreeCAD says (tools start waves with it)
+const GUIDE_COLOR := Color(0.4, 0.4, 0.4)
+const GUIDE_EXTENT := 10000.0  # each side of the saved point, in model mm
 const SNAP_COLORS := {"endpoint": Color(0.1, 0.65, 0.1), "midpoint": Color(0.1, 0.7, 0.8), "on edge": Color(0.85, 0.15, 0.15),
+	"on guide": GUIDE_COLOR, "guide crossing": Color(0.1, 0.65, 0.1),
 					  "on face": Color(0.2, 0.35, 0.95), "back face": Color(0.2, 0.35, 0.95), "face behind": Color(0.2, 0.35, 0.95)}
 const AXIS_COLORS := [Color(0.85, 0.15, 0.15, 0.16), Color(0.15, 0.65, 0.2, 0.16), Color(0.2, 0.35, 0.95, 0.16)]
 
@@ -73,6 +76,8 @@ class DraftTestRecorder:
 
 var guides: MeshInstance3D
 var dashed_lines: MeshInstance3D
+var saved_guide_lines: MeshInstance3D
+var marker_snap := ""
 
 
 func draw_guides(ref: Vector3, axis: int, plane_axis: int) -> void:
@@ -103,26 +108,64 @@ func clear_guides() -> void:
 
 
 func draw_dashed(segments: PackedVector3Array, color: Color) -> void:
+	_set_dashed_preview(_dash_segments(segments), color)
+
+
+func _set_dashed_preview(segments: PackedVector3Array, color: Color) -> void:
 	if dashed_lines == null:
 		dashed_lines = MeshInstance3D.new()
 		dashed_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(dashed_lines)
-	dashed_lines.mesh = null
+	dashed_lines.mesh = null if segments.is_empty() else line_mesh(segments, color)
+
+
+static func _dash_segments(segments: PackedVector3Array, max_dashes := 30) -> PackedVector3Array:
 	var segs := PackedVector3Array()
 	for i in range(0, segments.size() - 1, 2):
 		var start := segments[i]
 		var edge := segments[i + 1] - start
 		if edge.length() < 1e-6: continue
-		var dashes := clampi(ceili(edge.length() / 20.0), 2, 30)
+		var dashes := clampi(ceili(edge.length() / 20.0), 2, max_dashes)
 		for dash in dashes:
 			segs.append(start + edge * (float(dash) / dashes))
 			segs.append(start + edge * ((dash + 0.6) / dashes))
-	if not segs.is_empty():
-		dashed_lines.mesh = line_mesh(segs, color)
+	return segs
+
+
+static func _guide_dashes(point: Vector3, direction: Vector3) -> PackedVector3Array:
+	# Start the pattern at the guide point and repeat the same selection-style dashes along the full line.
+	var extent := direction * GUIDE_EXTENT
+	return _dash_segments(PackedVector3Array([point - extent, point + extent]), int(GUIDE_EXTENT / 10.0))
+
+
+func preview_guide(start: Vector3, point: Vector3, direction: Vector3) -> void:
+	var segments := _dash_segments(PackedVector3Array([start, point]))
+	if direction != Vector3.ZERO:
+		segments.append_array(_guide_dashes(point, direction))
+	_set_dashed_preview(segments, GUIDE_COLOR)
 
 
 func clear_dashed() -> void:
 	if dashed_lines: dashed_lines.mesh = null
+
+
+func rebuild_guides(ops: Array) -> void:
+	if not profiles.rebuild_guides(ops): return
+	var segments := PackedVector3Array()
+	for guide in saved_guides:
+		var point: Vector3 = guide.point
+		if guide.direction == Vector3.ZERO:
+			for axis in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
+				segments.append(point - axis * 3.0)
+				segments.append(point + axis * 3.0)
+		else:
+			segments.append_array(_guide_dashes(point, guide.direction))
+	if saved_guide_lines == null:
+		saved_guide_lines = MeshInstance3D.new()
+		saved_guide_lines.name = "ConstructionGuides"
+		saved_guide_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(saved_guide_lines)
+	saved_guide_lines.mesh = null if segments.is_empty() else line_mesh(segments, GUIDE_COLOR)
 
 
 func mirror_preview(tris: PackedVector3Array, corners: PackedVector3Array, axis := -1) -> void:
@@ -287,6 +330,7 @@ func add_collision(mi: MeshInstance3D, meta_key: String, meta_val: String) -> vo
 
 
 func show_marker(p: Dictionary) -> void:
+	marker_snap = p.get("snap", "")
 	m.marker.visible = p.get("hit", false)
 	if m.marker.visible:
 		m.marker.position = Geo.m2g(p["point"])
@@ -327,6 +371,7 @@ func reset() -> void:
 	for k in drafts: drafts[k].queue_free()
 	drafts.clear(); rects.clear(); loose_lines.clear()
 	profiles.reset_drawing_edits()
+	rebuild_guides([])
 	for c in m.bodies_root.get_children(): m.bodies_root.remove_child(c)
 	for f in _boards: _boards[f]["node"].queue_free()
 	_boards.clear(); _states.clear(); _state_lru.clear(); shown_key = ""
@@ -551,6 +596,8 @@ func base_of(mi: MeshInstance3D) -> Color:
 
 # ---------------- drawn profiles (profiles.gd), operation wave (waves.gd) & selection/context (selection_view.gd) ----------------
 var profiles: Profiles = Profiles.new(self)
+var saved_guides: Array[Dictionary]:
+	get: return profiles.saved_guides
 var rects: Dictionary:
 	get: return profiles.rects
 var loose_lines: Dictionary:

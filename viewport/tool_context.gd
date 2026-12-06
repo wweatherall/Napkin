@@ -72,7 +72,7 @@ class PickCapability extends _Capability:
 		return _infer.drawing_hit(screen, hit) if _infer.has_method("drawing_hit") else {}
 
 	func snap(p: Dictionary, screen: Vector2) -> Dictionary:
-		"""A point on a plane snapped (endpoint > midpoint > on edge, else the grid). Returns the answer; the
+		"""A point snapped by inference on the picked plane. Returns the answer; the
 		dictionary passed in is left as it was."""
 		return _infer.snap(p.duplicate(true), screen)
 
@@ -302,6 +302,9 @@ class ViewCapability extends _Capability:
 	func dashed(segments: PackedVector3Array, color: Color) -> void:
 		"""Dashed lines in model space (pairs of endpoints), e.g. corner-arc guides."""
 		if _pres != null: _pres.draw_dashed(segments, color)
+
+	func preview_guide(start: Vector3, point: Vector3, direction: Vector3) -> void:
+		if _pres != null: _pres.preview_guide(start, point, direction)
 
 	func clear_dashed() -> void:
 		if _pres != null: _pres.clear_dashed()

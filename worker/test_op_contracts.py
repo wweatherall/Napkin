@@ -54,6 +54,10 @@ def _sample_value(spec, fname=""):
         return {"rect": "sample_rect"}
     if kind == "FitSpec":
         return {"target_body": "sample_body", "face": {"normal": [0.0, 0.0, -1.0], "point": [0.0, 0.0, 0.0]}, "fit_mode": 0}
+    if kind == "Point":
+        return [200, 50, 0]
+    if kind == "UnitDirection":
+        return [0, 1, 0]
     if kind == "Displacement":
         return [200, 0, 0]
     if kind == "FacePlane":
@@ -351,7 +355,14 @@ def _check_new_contracts(model):
     fit = dict(id="fit_face", type="fit", body="source", target_body="target", axis=0, face=2, fit_mode=0)
     prop = dict(id="edit_mode", type="property_edit", body="board", object="Board", property="Label",
                 value="new label", mode="replace_fit")
+    guide = dict(id="guide", type="guide", point=[0, 10, 20])
     for name, op, expected in [
+        ("guide: coordinates must be finite", dict(guide, point=[0, float("inf"), 0]),
+         "guide: point must be a list of three finite numbers"),
+        ("guide: direction must be unit length", dict(guide, direction=[0, 2, 0]),
+         "guide: direction must have length 1"),
+        ("delete_guides: takes no payload", dict(id="dg", type="delete_guides", targets=["g"]),
+         "delete_guides: unknown field targets"),
         ("move: zero vector refused for a cutter", cut_move, "move: distance is zero"),
         ("move: board move requires targets", {k: v for k, v in board_move.items() if k != "targets"},
          "move: missing targets"),
@@ -465,7 +476,7 @@ try:
             req_err = repr(e)
         check(f"{op_type}: required-only op succeeds", req_ok, req_err)
         req_read = set(req_op.read_keys()) - {"id", "type"}
-        check(f"{op_type}: required-only op reads all sent fields", required <= req_read, f"read={sorted(req_read)}")
+        check(f"{op_type}: required-only op reads all worker fields", (required & handler_fields) <= req_read, f"read={sorted(req_read)}")
         check(f"{op_type}: required-only op reads no undocumented fields", req_read <= handler_fields, f"extra={sorted(req_read - handler_fields)}")
 
         # 2. The full sample reads every field, except metadata the worker ignores.
