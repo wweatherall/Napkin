@@ -109,6 +109,60 @@ func run() -> void:
 	harness._ok("a rejected guide leaves no geometry in the viewport or journal",
 		m.pres.saved_guides.is_empty() and m.ops.back().type == "delete_guides")
 
+	await _axes_lines_and_along_edge()
+
+
+func _axes_lines_and_along_edge() -> void:
+	await harness._key(KEY_T)
+	await harness._click_at(Vector3(300, 0, 20))
+	await harness._drag_to(Vector3(420, 0, 20), 3)
+	await harness._press()
+	var mid_along: Dictionary = _guide_ops().back() if not _guide_ops().is_empty() else {}
+	harness._ok("a drag along a board edge from its middle makes a guide point on that edge",
+		not mid_along.has("direction") and _point(mid_along).distance_to(Vector3(420, 0, 20)) < 0.01, mid_along)
+
+	await harness._click_at(Vector3(200, 2, 20))
+	await harness._drag_to(Vector3(120, 0, 20), 3)
+	await harness._press()
+	var edge_along: Dictionary = _guide_ops().back() if not _guide_ops().is_empty() else {}
+	harness._ok("a drag along a board edge from on-edge makes a guide point on that edge",
+		not edge_along.has("direction") and _point(edge_along).distance_to(Vector3(120, 0, 20)) < 0.01, edge_along)
+
+	await harness._fresh("guides_axes", [], true)
+	m.set_units("mm:0.1")
+	await harness._view(Vector3(280, 40, 0), 0, -75, 0.7)
+	await harness._key(KEY_L)
+	await harness._click_at(Vector3(100, -200, 0))
+	await harness._click_at(Vector3(500, -200, 0))
+	await harness._key(KEY_ESCAPE)
+	await harness._wait_confirm()
+	await harness._key(KEY_T)
+
+	await harness._click_at(Vector3(500, 0, 0))
+	await harness._drag_to(Vector3(500, 300, 0), 3)
+	await harness._press()
+	var axis_guide: Dictionary = _guide_ops().back() if not _guide_ops().is_empty() else {}
+	var axis_dir: Array = axis_guide.get("direction", [])
+	harness._ok("pulling off the red axis at (500, 0, 0) to (500, 300, 0) makes a parallel guide through y = 300",
+		axis_dir.size() == 3 and absf(axis_dir[0]) > 0.999 and absf(axis_dir[1]) < 0.01
+		and absf(_point(axis_guide).y - 300) < 0.01, axis_guide)
+
+	await harness._click_at(Vector3(200, -200, 0))
+	await harness._drag_to(Vector3(200, -50, 0), 3)
+	await harness._press()
+	var line_guide: Dictionary = _guide_ops().back() if not _guide_ops().is_empty() else {}
+	var line_dir: Array = line_guide.get("direction", [])
+	harness._ok("pulling off a saved straight line makes a parallel guide",
+		line_dir.size() == 3 and absf(line_dir[0]) > 0.999 and absf(line_dir[1]) < 0.01
+		and absf(_point(line_guide).y + 50) < 0.01, line_guide)
+
+	await harness._click_at(Vector3.ZERO)
+	await harness._drag_to(Vector3(100, 100, 0), 3)
+	await harness._press()
+	var origin_guide: Dictionary = _guide_ops().back() if not _guide_ops().is_empty() else {}
+	harness._ok("starting on the origin makes a guide point",
+		not origin_guide.has("direction") and _point(origin_guide).distance_to(Vector3(100, 100, 0)) < 0.01, origin_guide)
+
 
 func _guide_ops() -> Array:
 	return m.ops.filter(func(op): return op.type == "guide")
