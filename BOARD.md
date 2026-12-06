@@ -73,9 +73,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H302 | large | Answered: for review | The Guide tool (T): grey dashed guides you snap to, saved with the model | [H302](docs/handoff/H302-guide-tool.md) |  |
-| H304 | small | **Done**: for review (gemini) | Guides pulled off an axis or a drawn line are parallel guide lines | [H304](docs/handoff/H304-guides-off-axes-and-lines.md) |  |
 | H305 | small | In progress (gemini since 12:47) | Axis extension lines: the axes go on past the origin, dotted | [H305](docs/handoff/H305-axis-extension-lines.md) |  |
-| H306 | small | In progress (claude since 12:22) | Models open in view in FreeCAD | [H306](docs/handoff/H306-freecad-opens-in-view.md) |  |
+| H306 | small | Returned: **Ready** for Claude (resumes claude/h306-freecad-opens-in-view) | Models open in view in FreeCAD | [H306](docs/handoff/H306-freecad-opens-in-view.md) |  |
 | H307 | medium, Gemini | Queued | Toolbar icons: an original icon set by Gemini (Neon, medium), as a mock-up for William | [H307](docs/handoff/H307-toolbar-icons-neon.md) | H310, H311 |
 | H308 | large | Queued | Operations stack on an array from outside, on its component from inside | [H308](docs/handoff/H308-array-stacking.md) | H314 |
 | H309 | large | **Ready** | Select edges and faces inside a board | [H309](docs/handoff/H309-select-edges-and-faces.md) |  |
@@ -83,7 +82,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H311 | large | Queued | Solid tools: Union, Subtract, Intersect, Trim | [H311](docs/handoff/H311-solid-tools.md) | H308 |
 | H312 | medium, Claude | Queued | Toolbar icons: an original icon set by Claude (Opus, medium), as a mock-up for William | [H312](docs/handoff/H312-toolbar-icons-opus.md) | H310, H311 |
 | H313 | medium, Codex | Queued | Toolbar icons: an original icon set by Codex (Sol, medium), as a mock-up for William | [H313](docs/handoff/H313-toolbar-icons-sol.md) | H310, H311 |
-| H314 | large | **Ready** | Native structure trial: Napkin's file two ways, against William's FreeCAD-made one | [H314](docs/handoff/H314-native-structure-trial.md) |  |
+| H314 | large | In progress (codex since 12:55) | Native structure trial: Napkin's file two ways, against William's FreeCAD-made one | [H314](docs/handoff/H314-native-structure-trial.md) |  |
 
 <!-- end of job table -->
 

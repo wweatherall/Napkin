@@ -2,6 +2,7 @@ extends "res://tools/tool.gd"
 ## I90: measure from a point, or offset a line parallel to a picked edge in its face plane.
 
 const TOOL := {"id": "guide", "label": "Guide", "tip": "Guide (T)", "key": KEY_T, "order": 45}
+const ALONG_EDGE_DEG := 15.0    # drag within this angle of the picked edge -> guide point along it
 
 var state := {}
 
@@ -39,10 +40,11 @@ func click(screen: Vector2) -> void:
 		return
 	var hit := ctx.pick.snap(ctx.pick.hit(screen), screen)
 	if not hit.get("hit", false): return
-	var direction: Vector3 = hit.get("edge_direction", Vector3.ZERO)
+	var edge_direction: Vector3 = hit.get("edge_direction", Vector3.ZERO)
 	var normal: Vector3 = hit.normal
-	direction = direction.slide(normal).normalized()
-	state = {"start": hit.point, "point": hit.point, "normal": normal, "direction": direction,
+	edge_direction = edge_direction.slide(normal).normalized()
+	state = {"start": hit.point, "point": hit.point, "normal": normal,
+		"edge_direction": edge_direction, "direction": edge_direction,
 		"toward": Vector3.ZERO, "snapped": false}
 	press_started(screen)
 
@@ -72,7 +74,7 @@ func typed(txt: String) -> void:
 func _drag(screen: Vector2) -> void:
 	var start: Vector3 = state.start
 	var normal: Vector3 = state.normal
-	var direction: Vector3 = state.direction
+	var edge_direction: Vector3 = state.edge_direction
 	var ray := ctx.pick.ray(screen)
 	var den: float = ray.direction.dot(normal)
 	if absf(den) < 1e-6: return
@@ -80,12 +82,25 @@ func _drag(screen: Vector2) -> void:
 	var hit := ctx.pick.snap({"hit": true, "point": q, "normal": normal, "body": "", "rect": ""}, screen)
 	var offset: Vector3 = (hit.point - start).slide(normal)
 	var raw_offset := (q - start).slide(normal)
-	state.toward = raw_offset - direction * raw_offset.dot(direction)
-	state.point = start + offset - direction * offset.dot(direction)
+	var along_edge := _is_along_edge(raw_offset, edge_direction)
+	var direction := Vector3.ZERO if along_edge else edge_direction
+	state.direction = direction
+	if along_edge:
+		state.toward = edge_direction * raw_offset.dot(edge_direction)
+		state.point = start + edge_direction * offset.dot(edge_direction)
+	else:
+		state.toward = raw_offset - direction * raw_offset.dot(direction)
+		state.point = start + offset - direction * offset.dot(direction)
 	state.snapped = hit.get("snap", "") not in ["", "grid"]
 	ctx.view.marker(hit)
 	ctx.view.preview_guide(start, state.point, direction)
 	ctx.ui.refresh_measurements()
+
+
+static func _is_along_edge(raw_offset: Vector3, edge_direction: Vector3) -> bool:
+	if edge_direction == Vector3.ZERO or raw_offset.length() < GEOMETRY_TOLERANCE_MM:
+		return false
+	return absf(raw_offset.normalized().dot(edge_direction)) >= cos(deg_to_rad(ALONG_EDGE_DEG))
 
 
 func _finish() -> void:

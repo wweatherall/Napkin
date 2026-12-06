@@ -85,7 +85,8 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   joins that board, B for a new board (I04b). A pointer cut of a rectangle, circle or region snapped to a face behind
   sends `to_face` (T59, H121): FreeCAD ties its depth to that pocket's floor; a typed depth stays a measured number (I40). Circle profiles use point/back-face depth snaps;
   rectangular-stock plane-fit end conditions remain limited to rectangular profiles.
-- `guide_tool.gd` (T, I90): drag from a face edge for a parallel construction line, or from a point for a guide point.
+- `guide_tool.gd` (T, I90): drag from a face edge, model axis or saved straight line for a parallel construction line,
+  or from a point (including the origin) or along the picked edge (within `ALONG_EDGE_DEG` = 15°) for a guide point.
   Use a second click, a drag release or a typed Distance to finish. Double-click an edge to extend it as a guide.
   The tool previews through `ctx.view.preview_guide` and appends one journal op through `ctx.document`.
 - `move_tool.gd` (M), SketchUp style: grabbing a selected board transforms the whole selection (T34; move/copy/mirror
