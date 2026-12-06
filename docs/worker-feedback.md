@@ -388,3 +388,7 @@
 ### 2026-12-06 13:18 — H314 (codex, 01a24cb6-1632-7c10-ab6c-135007ad168f, first submit)
 - **How was working on this job in our code base?** William’s two original files and H229’s helpers made the trial concrete. Testing STEP solid bounds exposed a placement error that the solid count alone missed.
 - **Any improvements you can think of?** Read the saved occurrence and copy counts into the brief, and include a translated row in the STEP check. Use separate fixtures for eight- and forty-station timings.
+
+### 2026-12-06 15:23 — H321 (claude, 83bb0f27-2fa9-4615-b0c5-50aae1fa314e, first submit)
+- **How was working on this job in our code base?** The brief was clear. The untaken worker has no transcript to watch, so I used the tty's CPU time; say if you would rather have a transcript check.
+- **Any improvements you can think of?** A gate verdict that names the test file would make triage exact; today it matches check names against test_inventory.json.
