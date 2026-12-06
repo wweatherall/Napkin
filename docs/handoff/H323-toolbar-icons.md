@@ -23,6 +23,10 @@ tools/check_icon_contrast.py (new), probes/H323-toolbar-icons/ (new: light and d
 Request:
 1. Copy the 16 picked SVGs into viewport/icons/<id>.svg. Make them read as one set: same 24 px grid, same outline
    weight and corner style where the sets differ (Opus's is the base), without changing what each depicts.
+   Colour (William, 2026-12-06: "I really like the color of Neon's"): the whole set uses Neon's palette (its wood
+   tones, graphite and sage; see neon/index.html). The Opus and Sol picks keep their shapes but take Neon's
+   colours, and where they draw hollow outline circles or points (Line's ends, Move's, Select's), fill them with
+   Neon's colours instead.
 2. Contrast, dark mode especially (William): every icon must read on Napkin's light toolbar and on its dark one
    (bar, track and selected-segment colours from ui.gd). Give each icon a light and a dark variant where its
    strokes would vanish (dark outlines on the dark bar), chosen from the theme. Write tools/check_icon_contrast.py:
