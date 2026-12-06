@@ -1,4 +1,4 @@
-### H-new-1 — Corner arcs tug harder, and the next corner offers the same size
+### H300 — Corner arcs tug harder, and the next corner offers the same size
 
 Author: Claude (integrator) | Date: 2026-12-05 | Status: open | For: medium
 
