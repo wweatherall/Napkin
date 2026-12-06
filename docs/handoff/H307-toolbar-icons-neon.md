@@ -1,6 +1,6 @@
 ### H307 — Toolbar icons: an original icon set by Gemini (Neon, medium), as a mock-up for William
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: queued (after H310, H311, H318) | For: medium, gemini
+Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: medium, gemini
 
 Completes: T251
 
