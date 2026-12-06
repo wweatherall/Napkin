@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Napkin Toolbar · Codex Sol</title>
+  <style>
+    :root {
+      font: 15px/1.5 system-ui, sans-serif;
+      color: #282421;
+      background: #f4f1ec;
+      --quiet: #635a53;
+      --rule: #d9d0c5;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(1400px, calc(100% - 40px)); margin: 0 auto; padding: 48px 0 56px; }
+    header { border-top: 3px solid #332a25; padding: 22px 0 29px; }
+    .byline, .measurement { color: var(--quiet); font-size: 0.8rem; }
+    .byline { margin: 0; font-weight: 650; }
+    h1, h2, p { margin: 0; }
+    h1, h2 { font-family: Georgia, serif; font-weight: 400; letter-spacing: -0.035em; }
+    h1 { font-size: clamp(2.55rem, 7vw, 4.65rem); line-height: 1.08; margin-top: 6px; }
+    h2 { font-size: 1.9rem; line-height: 1.13; }
+    .section-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end;
+      column-gap: 20px; row-gap: 10px; margin-bottom: 14px;
+    }
+    fieldset { display: flex; gap: 12px; padding: 0; margin: 0; border: 0; font-size: .84rem; }
+    fieldset label { cursor: pointer; }
+    input { accent-color: #795647; }
+    .comparison { border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
+    .comparison article + article { border-top: 1px solid var(--rule); }
+    .strip-heading {
+      margin: 0; padding: 10px 14px; background: #faf8f4; font-size: .87rem;
+      font-weight: 650; display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    }
+    .measurement { font-variant-numeric: tabular-nums; font-weight: 400; }
+    .strip-shell {
+      color-scheme: light;
+      --bar: #ededf0; --track: #dbdbe0; --ink: #1c1c1f;
+      --button: #fff; --button-border: #c4c4c9; --chosen: #fff;
+      background: var(--bar); color: var(--ink); overflow-x: auto;
+    }
+    #comparison[data-theme="dark"] .strip-shell {
+      color-scheme: dark;
+      --bar: #2b2b2e; --track: #3d3d42; --ink: #ebebed;
+      --button: #5c5c61; --button-border: #626269; --chosen: #6e6e75;
+    }
+    .strip {
+      display: flex; align-items: center; gap: 8px; width: max-content;
+      padding: 7px 10px; font: 12px/16px system-ui, sans-serif; white-space: nowrap;
+    }
+    .track { display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 7px; background: var(--track); }
+    .control {
+      display: grid; place-items: center; min-height: 26px; padding: 3px 8px;
+      border-radius: 5px; outline-offset: -2px;
+    }
+    .command { padding-inline: 12px; border: 1px solid var(--button-border); background: var(--button); }
+    .control.selected { background: var(--chosen); box-shadow: 0 1px 3px #0003; }
+    .icon-strip .control { width: 28px; padding-inline: 0; }
+    .control img { display: block; width: 20px; height: 20px; }
+    #catalog { margin-top: 37px; }
+    .legend { color: var(--quiet); font-size: .88rem; }
+    .catalog {
+      list-style: none; padding: 0; margin: 0; display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+    }
+    .icon-card { border: 1px solid var(--rule); background: #faf8f4; border-radius: 10px; overflow: hidden; }
+    .card-label {
+      display: flex; align-items: baseline; justify-content: space-between;
+      padding: 9px 10px 10px; gap: 6px; font-size: .88rem;
+    }
+    kbd {
+      font: 0.75rem/1.15 system-ui, sans-serif; border: 1px solid #d9d0c5;
+      border-radius: 4px; padding: 2px 4px; white-space: nowrap;
+    }
+    .no-key { font-size: .75rem; color: var(--quiet); white-space: nowrap; }
+    .samples { display: grid; grid-template-columns: 1fr 1fr; }
+    .swatch {
+      display: flex; justify-content: space-evenly; align-items: center;
+      height: 66px; background: #e8e3dd; color-scheme: light;
+    }
+    .swatch.dark { color-scheme: dark; background: #302b28; }
+    .sample-small { width: 20px; height: 20px; }
+    .sample-large { width: 40px; height: 40px; }
+    @media (max-width: 760px) {
+      .catalog { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 550px) {
+      main { width: calc(100% - 24px); padding-top: 25px; }
+      .catalog { grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="byline">Napkin · Codex Sol</p>
+      <h1>Toolbar icons</h1>
+    </header>
+
+    <section aria-labelledby="toolbar-heading">
+      <div class="section-head">
+        <h2 id="toolbar-heading">Toolbar comparison</h2>
+        <fieldset aria-label="Toolbar appearance">
+          <label><input type="radio" name="appearance" value="light" checked> Light</label>
+          <label><input type="radio" name="appearance" value="dark"> Dark</label>
+        </fieldset>
+      </div>
+      <div class="comparison" id="comparison" data-theme="light"></div>
+    </section>
+
+    <section id="catalog" aria-labelledby="catalog-heading">
+      <div class="section-head">
+        <h2 id="catalog-heading">Icon set</h2>
+        <p class="legend">Light and dark · 1× at 20 px, 2× at 40 px</p>
+      </div>
+      <ul class="catalog" id="icon-set"></ul>
+    </section>
+
+    <noscript><p>Enable JavaScript to view the toolbar comparison and icon set.</p></noscript>
+  </main>
+
+  <script>
+    const tools = [
+      ["select", "Select", "Space"],
+      ["paint", "Paint", ""],
+      ["rect", "Rectangle", "R"],
+      ["circle", "Circle", "C"],
+      ["polygon", "Polygon", ""],
+      ["line", "Line", "L"],
+      ["arc", "Arc", "A"],
+      ["push", "Push/Pull", "P"],
+      ["guide", "Guide", "T"],
+      ["move", "Move", "M"],
+    ];
+    const commands = [
+      ["undo", "Undo", "⌘Z"],
+      ["redo", "Redo", "⇧⌘Z"],
+      ["drawing", "Drawing", "D"],
+    ];
+    const toggles = [
+      ["grid", "Grid snap", "G"],
+      ["newboard", "New board", "B"],
+    ];
+    const properties = ["properties", "Properties", ""];
+    const comparison = document.querySelector("#comparison");
+
+    function element(tag, className, text) {
+      const item = document.createElement(tag);
+      if (className) item.className = className;
+      if (text) item.textContent = text;
+      return item;
+    }
+
+    function icon(id, className) {
+      const image = element("img", className);
+      image.src = id + ".svg";
+      image.alt = "";
+      return image;
+    }
+
+    function control([id, label, key], useIcon, isCommand = false) {
+      const description = key ? label + " (" + key + ")" : label;
+      const item = element("span", isCommand ? "control command" : "control");
+      item.title = key ? description : label + " (no shortcut)";
+      if (id === "select" || id === "grid") {
+        item.classList.add("selected");
+        item.title += id === "select" ? " · active tool" : " · on";
+      }
+      if (useIcon) {
+        item.role = "img";
+        item.setAttribute("aria-label", item.title);
+        item.tabIndex = 0;
+        item.append(icon(id));
+      } else {
+        item.textContent = description;
+      }
+      return item;
+    }
+
+    function track(items, useIcon) {
+      const group = element("div", "track");
+      group.append(...items.map(item => control(item, useIcon)));
+      return group;
+    }
+
+    function toolbar(title, useIcon) {
+      const article = element("article");
+      const heading = element("h3", "strip-heading", title);
+      const measure = element("span", "measurement");
+      heading.append(measure);
+      const shell = element("div", "strip-shell");
+      shell.tabIndex = 0;
+      shell.setAttribute("role", "region");
+      shell.setAttribute("aria-label", title);
+      const strip = element("div", useIcon ? "strip icon-strip" : "strip");
+      strip.append(
+        track(tools, useIcon),
+        ...commands.map(item => control(item, useIcon, true)),
+        track(toggles, useIcon),
+        control(properties, useIcon, true),
+      );
+      shell.append(strip);
+      article.append(heading, shell);
+      comparison.append(article);
+      function showWidth() {
+        measure.textContent = Math.round(strip.getBoundingClientRect().width) + " px wide in this preview";
+      }
+      showWidth();
+      new ResizeObserver(showWidth).observe(strip);
+    }
+
+    function swatch(id, theme) {
+      const sample = element("div", "swatch " + theme);
+      sample.setAttribute("aria-hidden", "true");
+      sample.append(icon(id, "sample-small"), icon(id, "sample-large"));
+      return sample;
+    }
+
+    function specimen([id, label, key]) {
+      const card = element("li", "icon-card");
+      const heading = element("div", "card-label");
+      heading.append(
+        element("strong", "", label),
+        key ? element("kbd", "", key) : element("span", "no-key", "No shortcut"),
+      );
+      const samples = element("div", "samples");
+      samples.append(swatch(id, "light"), swatch(id, "dark"));
+      card.append(heading, samples);
+      return card;
+    }
+
+    toolbar("Proposed icons", true);
+    toolbar("Current text labels", false);
+    document.querySelector("#icon-set").append(
+      ...[...tools, ...commands, ...toggles, properties].map(specimen),
+    );
+    for (const radio of document.querySelectorAll('input[name="appearance"]')) {
+      radio.addEventListener("change", () => { comparison.dataset.theme = radio.value; });
+    }
+  </script>
+</body>
+</html>

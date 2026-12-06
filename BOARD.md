@@ -76,7 +76,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H308 | large | Queued | Operations stack on an array from outside, on its component from inside | [H308](docs/handoff/H308-array-stacking.md) | H317 |
 | H310 | large | In progress (claude since 15:51) | The Fillet tool | [H310](docs/handoff/H310-fillet-tool.md) |  |
 | H311 | large | Queued | Solid tools: Union, Subtract, Intersect, Trim | [H311](docs/handoff/H311-solid-tools.md) | H318 |
-| H313 | medium, Codex | **Done**: for review (codex) | Toolbar icons: an original icon set by Codex (Sol, medium), as a mock-up for William | [H313](docs/handoff/H313-toolbar-icons-sol.md) |  |
 | H317 | large | **Ready** | Native rows: Draft link arrays of Bodies and components (step 2) | [H317](docs/handoff/H317-pd-arrays.md) |  |
 | H318 | large | Queued | Native linked cuts, fits and mirrors on Bodies (step 4) | [H318](docs/handoff/H318-pd-cuts-fits-mirrors.md) | H308 |
 | H322 | small | In progress (gemini since 16:01) | Worker feedback digest: 21 entries | [H322](docs/handoff/H322-feedback-digest.md) |  |

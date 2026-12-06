@@ -429,3 +429,6 @@
 ### 2026-12-06 15:59 — H312 (claude, f430dace-6cc9-4665-8c59-0c78be1ab109, first submit)
 - **How was working on this job in our code base?** Clear brief; the colour list from G20 made choosing the palette quick.
 - **Any improvements you can think of?** A design job could say up front that a builder script for index.html is welcome, since file:// pages can't load the SVGs and an <img> can't take the page's ink colour.
+### 2026-12-06 16:00 — H313 (codex, 01a24d59-f4b1-7863-a2f7-387beea31906, first submit)
+- **How was working on this job in our code base?** The registry constants and toolbar builder provided enough information to render an independent mock and verify its order and shortcuts offline. The docs-only quick gate kept the check focused.
+- **Any improvements you can think of?** The claim printed an older brief even though main had corrected its Touches line. Fast-forwarding fixed it here. Prefer showing the brief from the actual selected worktree base and flagging a newer version on main when they differ.
