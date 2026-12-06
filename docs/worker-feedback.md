@@ -399,3 +399,6 @@
 ### 2026-12-06 15:00 — H306 (codex, 01a24d19-6285-70a1-8c98-c1ec31c531f6, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** The return notes gave me a failing command, a named undo case and a likely cause. Making the deep scenario run on camera and save changes up front would have caught the regression before review.
 - **Any improvements you can think of?** For FreeCAD GUI review on macOS, capture the opened viewport through activeView().saveImage from an isolated macro. It verifies the opening camera directly and does not depend on a desktop screenshot.
+### 2026-12-06 15:15 — H320 (claude, 5d62abc4-8193-4063-be5a-a92b5b065534, first submit)
+- **How was working on this job in our code base?** Brief was clear; forcing the lock via env var made the check easy. The by-hand run took 8 minutes because the budget check only happens after the gate.
+- **Any improvements you can think of?** A NIGHT_SKIP_MUTATION / dry-run knob and a way to point the record at a scratch file would avoid touching the real napkin-night.jsonl when testing.

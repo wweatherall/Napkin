@@ -434,7 +434,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T252 | Follow Me: sweep a profile along a path, a later option after Fillet (William, 2026-12-06) | Parked |
 | T253 | Shift-click selects everything between two picks (the shortest connected path of edges)... | Parked |
 | T255 | PartDesign structure (A54): boards as Bodies (step 1), native rows (step 2), then H308 ... | On the board (H316, H317, H318) |
-| T256 | Integrator's feedback of 2026-12-06 (William: 'fix them yourself or spin up jobs'): rea... | On the board (H319, H320, H321) |
+| T256 | Integrator's feedback of 2026-12-06 (William: 'fix them yourself or spin up jobs'): rea... | On the board (H319, H321) |
 
 ## Tunables
 

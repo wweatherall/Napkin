@@ -85,7 +85,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H317 | large | Queued | Native rows: Draft link arrays of Bodies and components (step 2) | [H317](docs/handoff/H317-pd-arrays.md) | H316 |
 | H318 | large | Queued | Native linked cuts, fits and mirrors on Bodies (step 4) | [H318](docs/handoff/H318-pd-cuts-fits-mirrors.md) | H308 |
 | H319 | medium | **Ready** | Read-only worker paths leave FreeCAD's undo history alone, checked fast | [H319](docs/handoff/H319-undo-untouched.md) |  |
-| H320 | small | **Done**: for review (claude) | Night tests run deep even with the screen locked, and say what they skipped | [H320](docs/handoff/H320-night-tests-locked.md) |  |
 | H321 | medium | In progress (claude since 15:15) | The integrator's loop in one command: tick, idle launches, gate triage, quieter output | [H321](docs/handoff/H321-integrator-tick.md) |  |
 
 <!-- end of job table -->

@@ -99,7 +99,9 @@ confirmed meshes, the worker link, typed values, drawing rules, viewport tests) 
 - At night (01:30 via `tools/night_tests.plist`): `tools/RUN_THE_NIGHT_TESTS.sh` runs `GATE_FULL=1 tools/gate.sh`
   (everything, recorded suites and deep scenario included; a night failure becomes the morning's first job) on a
   fresh worktree of `origin/main`, then `mutate.py` and `mutate.py --gd` for the rest of `NIGHT_BUDGET_MINUTES`
-  (default 240), appending one JSON line to `.git/napkin-night.jsonl`.
+  (default 240), appending one JSON line to `.git/napkin-night.jsonl`. With the screen locked it runs parse plus all
+  feature tests with `NAPKIN_SCENARIO_DEEP=1` instead and records "pass (windowed suites skipped: screen locked)" or
+  "fail"; `NIGHT_FORCE_LOCKED=1` forces that path for testing. It prints the install line if launchd didn't run it.
 - When the quick test fails: `tools/TEST_YOUR_CODE_THOROUGHLY.sh` (~15 s): the six recorded suites compared
   with `tests/reference/` (`tools/COMPARE_TEST_SUITES.py`), the targeted suites, and the feature tests; the suites run in
   four lanes side by side, each with its own worker (T49). Suites run at the
