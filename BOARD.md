@@ -72,7 +72,15 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H302 | large | In progress (codex since 00:32) | The Guide tool (T): grey dashed guides you snap to, saved with the model | [H302](docs/handoff/H302-guide-tool.md) |  |
+| H302 | large | Answered: for review | The Guide tool (T): grey dashed guides you snap to, saved with the model | [H302](docs/handoff/H302-guide-tool.md) |  |
+| H304 | small | **Ready** | Guides pulled off an axis or a drawn line are parallel guide lines | [H304](docs/handoff/H304-guides-off-axes-and-lines.md) |  |
+| H305 | small | **Ready** | Axis extension lines: the axes go on past the origin, dotted | [H305](docs/handoff/H305-axis-extension-lines.md) |  |
+| H306 | small | **Ready** | Models open in view in FreeCAD | [H306](docs/handoff/H306-freecad-opens-in-view.md) |  |
+| H307 | medium | **Ready** | Toolbar icons: an original icon set, as a mock-up for William | [H307](docs/handoff/H307-toolbar-icon-mockup.md) |  |
+| H308 | large | **Ready** | Operations stack on an array from outside, on its component from inside | [H308](docs/handoff/H308-array-stacking.md) |  |
+| H309 | large | **Ready** | Select edges and faces inside a board | [H309](docs/handoff/H309-select-edges-and-faces.md) |  |
+| H310 | large | Queued | The Fillet tool | [H310](docs/handoff/H310-fillet-tool.md) | H309 |
+| H311 | large | Queued | Solid tools: Union, Subtract, Intersect, Trim | [H311](docs/handoff/H311-solid-tools.md) | H308 |
 
 <!-- end of job table -->
 

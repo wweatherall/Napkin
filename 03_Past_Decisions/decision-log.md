@@ -40,12 +40,12 @@ One subject per decision; the Decisions column is generated.
 | Product | What Shop Sketch is for and the feel it aims at. | I01, P04, P51 |
 | Architecture | The processes, the worker link, the app and the code's main boundaries. | A02, A03, A06, A08, A09, A27, A29, A30, A31, A33b, A34, A35, A40, W13 |
 | Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A47, A48, I38, I42, I54, I55, I78, U01, U02, U03, U04 |
-| Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A49, A50, A51, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92 |
+| Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A49, A51, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95 |
 | Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77 |
-| Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A22c, A26, I10, I12c, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84 |
+| Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A22c, A26, A52, I10, I12c, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84 |
 | Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19 |
 | Measurements | Typed values, units and the measurements box. | I35, I48, I57, I59, I62, I67, I70 |
-| View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, W10, W11, W12, W14 |
+| View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, U05, W10, W11, W12, W14 |
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09 |
 | Materials | Wood cards, grain and painting. | A05, I91, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, I68, P06 |
@@ -136,7 +136,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | ID | Decision | Status |
 |---|---|---|
 | A49 | Pulling a shape drawn on a board's face out of it makes, by default, a component holdin... | Active |
-| A50 | When a shape is pulled off the face of a linked board, every copy of that board gains t... | Active |
 | A51 | A board and the piece pulled off its face act as one unit from outside: mirror, flip an... | Active |
 | I02 | Core loop is Rectangle → Push/Pull. | Active |
 | I09 | A rectangle drawn on a face may overhang the face's edges; the whole rectangle is extru... | Active |
@@ -158,6 +157,9 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I89 | Corner-arc guide lines: while drawing a 2-Point arc on a face that has a corner arc alr... | Active |
 | I90 | Guide lines (construction lines, as SketchUp's Tape Measure makes): grey dashed like dr... | Active |
 | I92 | Corner-arc guide lines (I89) show only while the cursor is on the same face as a corner... | Active |
+| I93 | Selecting edges and faces, like SketchUp groups: from outside, a click picks the board ... | Active |
+| I94 | Fillet (T108): FreeCAD's own fillet, exact and editable. | Active |
+| I95 | Solid tools, SketchUp style: with two or more boards selected, Union joins them into on... | Active |
 
 ### Push/Pull
 
@@ -185,6 +187,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | A11b | A mirrored copy and its original form a mirror group you enter by double-clicking (like... | Active |
 | A22c | As A22b, but copies of boards are linked: a Move-copy or array is a linked instance, so... | Active |
 | A26 | A component instance is mirrored through a Part::Compound wrapper between the instance ... | Active |
+| A52 | Operations stack like FreeCAD's feature tree: from outside an array or component, a pie... | Active |
 | I10 | Copies are moved, not mirrored (SketchUp's default). | Active |
 | I12c | No separate Mirror tool: in Move, tap Shift to toggle mirror (as Option toggles copy). | Active |
 | I13b | A typed mirror distance runs from the face you clicked to the plane. | Active |
@@ -240,6 +243,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I85 | Colours have one meaning each: blue is selected (a selected board or drawing, what's un... | Active |
 | I86 | Ties show as a chain: when faces are tied (a fit, a push or cut made up to a face), a s... | Active |
 | I87 | Seeing what you've selected (T181's mock-up): the trail of where you are (Model, then e... | Active |
+| U05 | The toolbar shows icons, not words, for density; each tooltip gives the tool's name and... | Active |
 | W10 | Lighting toned down (filmic tone mapping, lower sun and ambient). | Active |
 | W11 | Highlights and drafts that lie on a face are drawn with a small depth bias in their sha... | Active |
 | W12 | Lines are anti-aliased strips a fixed width on screen (edges 1.5 pt, grid 1 pt, axes 1.... | Active |
@@ -394,7 +398,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T73 | History stage 4: naming branches, comparing them, navigation polish (from T36). | Parked |
 | T84 | Polygons and rotated rectangles. | Parked |
 | T99 | Choose the Paint Bucket's key (Q14): B is 'New board' today (I04b) but the Paint Bucket... | Parked |
-| T108 | Fillet tool: round a board's edges with FreeCAD's own fillet (exact, editable), once ed... | Parked |
+| T108 | Fillet tool: round a board's edges with FreeCAD's own fillet (exact, editable), once ed... | On the board (H310) |
 | T111 | Preferences: a window for the user's settings; first, the default units a new model (or... | Parked |
 | T118 | 3-Point Circle: draw a circle from three points on its edge (like FreeCAD's 3-point cir... | Parked |
 | T132 | Integrator startup friction: (1) startup.py brief prints a ready-to-run 'integrator.py ... | Open |
@@ -422,6 +426,15 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T182 | Blue means too many things: selection, a new rectangle, and the original in an array | Open |
 | T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Open |
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
+| T245 | Guides pulled off an axis or a drawn line make parallel guide lines (William's 'morror ... | On the board (H304) |
+| T246 | Axis extension lines: the axes run on past the origin as dotted lines in their colours,... | On the board (H305) |
+| T247 | Models open in view in FreeCAD: the saved camera fits the model, so Fit All isn't needed | On the board (H306) |
+| T248 | Operations stack on an array from outside and on its component from inside (A52) | On the board (H308) |
+| T249 | Select edges and faces inside a board: click, click again to grow, Cmd-click adds (I93) | On the board (H309) |
+| T250 | Solid tools: Union, Subtract, Intersect, Trim (I95) | On the board (H311) |
+| T251 | Toolbar icons: an original icon set as a mock-up for William, then in the app (U05) | On the board (H307) |
+| T252 | Follow Me: sweep a profile along a path, a later option after Fillet (William, 2026-12-06) | Parked |
+| T253 | Shift-click selects everything between two picks (the shortest connected path of edges)... | Parked |
 
 ## Tunables
 
