@@ -70,6 +70,7 @@ func _apply_preferences(values: Dictionary) -> void:
 	if t.has("RELEASE_DEG"): Inference.release_deg = float(t["RELEASE_DEG"])
 	if t.has("DRAG_PX"): Tool.drag_px = float(t["DRAG_PX"])
 	if t.has("HOLD_MS"): Tool.hold_ms = int(t["HOLD_MS"])
+	if t.has("ARC_TANGENT_PX"): Tool.arc_tangent_px = float(t["ARC_TANGENT_PX"])
 	if t.has("TRACKPAD_PX"): m.camera_rig.trackpad_px = float(t["TRACKPAD_PX"])
 	if t.has("ZOOM_STEP"): m.camera_rig.zoom_step = float(t["ZOOM_STEP"])
 	if typeof(values.get("units")) == TYPE_DICTIONARY:
@@ -107,6 +108,7 @@ func _live_tuning(key: String) -> float:
 		"RELEASE_DEG": return Inference.release_deg
 		"DRAG_PX": return Tool.drag_px
 		"HOLD_MS": return float(Tool.hold_ms)
+		"ARC_TANGENT_PX": return Tool.arc_tangent_px
 		"TRACKPAD_PX": return m.camera_rig.trackpad_px
 		"ZOOM_STEP": return m.camera_rig.zoom_step
 	return 0.0

@@ -362,3 +362,7 @@
 ### 2026-12-05 12:09 — H299 (codex, 01a2471d-271c-7ca2-b898-695530313e1d, first submit)
 - **How was working on this job in our code base?** The scenario wrapper made it possible to check an operation before a later operation could change its result. The fit decision gave me a precise answer for Fully reach on a slope.
 - **Any improvements you can think of?** Let --modules restrict ordinary mutation runs, let scoring resume a journal, and keep timed-out trials separate from killed mutations in its summary.
+
+### 2026-12-06 00:08 — H300 (gemini, 968d7e10-6905-4c4d-ae95-8aa165b50214, first submit)
+- **How was working on this job in our code base?** Yes, the H300 brief was clear and accurate; the reading path pointed straight to every piece needed, and noting that model_files.gd _reset_model_state clears tool state on model switch helped land that cleanly.
+- **Any improvements you can think of?** Nothing blocked me; in the brief, listing viewport/model_files.gd in Touches when a tool needs model-switch reset would match move_tool.gd's existing pattern there.

@@ -122,8 +122,10 @@ func tip() -> String:
 # else was a click, and the next click ends it. Rectangle, Push/Pull and Move share this rule.
 const DRAG_PX := 6.0          # the cursor moved this far with the button down: it's a drag
 const HOLD_MS := 300          # ...or the button stayed down this long
+const ARC_TANGENT_PX := 28.0  # reach for corner-arc tangent end, bulge, and same-as-last start
 static var drag_px := DRAG_PX # live values (I63, preferences.gd); constants above stay the built-in defaults
 static var hold_ms := HOLD_MS
+static var arc_tangent_px := ARC_TANGENT_PX
 var _press := {}              # while the button that started a gesture is down: {"at", "t0", "moved"}
 
 

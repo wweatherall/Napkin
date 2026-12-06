@@ -120,6 +120,7 @@ func _test_all_keys_good() -> void:
 			"GRID": 12.5,
 			"ZOOM_STEP": 0.92,
 			"TRACKPAD_PX": 40.0,
+			"ARC_TANGENT_PX": 32.0,
 			"HOLD_MS": 450,
 			"DRAG_PX": 9.0,
 			"RELEASE_DEG": 18.0,
@@ -138,10 +139,11 @@ func _test_all_keys_good() -> void:
 	check("all good: RELEASE_DEG", is_equal_approx(t["RELEASE_DEG"], 18.0))
 	check("all good: DRAG_PX", is_equal_approx(t["DRAG_PX"], 9.0))
 	check("all good: HOLD_MS is int 450", typeof(t["HOLD_MS"]) == TYPE_INT and t["HOLD_MS"] == 450)
+	check("all good: ARC_TANGENT_PX", is_equal_approx(t["ARC_TANGENT_PX"], 32.0))
 	check("all good: TRACKPAD_PX", is_equal_approx(t["TRACKPAD_PX"], 40.0))
 	check("all good: ZOOM_STEP", is_equal_approx(t["ZOOM_STEP"], 0.92))
 	check("all good: GRID", is_equal_approx(t["GRID"], 12.5))
-	var want_order := ["units.default", "SNAP_PX", "EDGE_PX", "INFER_DEG", "RELEASE_DEG", "DRAG_PX", "HOLD_MS", "TRACKPAD_PX", "ZOOM_STEP", "GRID"]
+	var want_order := ["units.default", "SNAP_PX", "EDGE_PX", "INFER_DEG", "RELEASE_DEG", "DRAG_PX", "HOLD_MS", "ARC_TANGENT_PX", "TRACKPAD_PX", "ZOOM_STEP", "GRID"]
 	check("all good: changed in DEFAULTS order", r["changed"] == want_order)
 
 
@@ -317,6 +319,7 @@ func _test_range_boundaries() -> void:
 		["RELEASE_DEG", 1, 45, 0.99, 45.01, {"INFER_DEG": 1}],
 		["DRAG_PX", 1, 40, 0.99, 40.01, {}],
 		["HOLD_MS", 50, 2000, 49, 2001, {}],
+		["ARC_TANGENT_PX", 2, 80, 1.99, 80.01, {}],
 		["TRACKPAD_PX", 5, 200, 4.99, 200.01, {}],
 		["ZOOM_STEP", 0.5, 0.99, 0.49, 0.991, {}],
 		["GRID", 0.1, 1000, 0.09, 1000.01, {}],
@@ -430,7 +433,7 @@ func _test_write_defaults() -> void:
 	check("write_defaults on missing (and missing folder) returns OK", err == OK)
 	var text := read_text(p)
 	check("write_defaults writes units default as null", "\"units\":" in text and "\"default\": null" in text)
-	var keys := ["SNAP_PX", "EDGE_PX", "INFER_DEG", "RELEASE_DEG", "DRAG_PX", "HOLD_MS", "TRACKPAD_PX", "ZOOM_STEP", "GRID"]
+	var keys := ["SNAP_PX", "EDGE_PX", "INFER_DEG", "RELEASE_DEG", "DRAG_PX", "HOLD_MS", "ARC_TANGENT_PX", "TRACKPAD_PX", "ZOOM_STEP", "GRID"]
 	var last_pos := -1
 	var in_order := true
 	for k in keys:

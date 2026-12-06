@@ -16,6 +16,8 @@ enum Stage { FIRST_POINT, SECOND_POINT, SHAPE }
 var state := {}
 var centre := false
 var stage := Stage.FIRST_POINT
+var last_corner_radius := 0.0
+var _idle_same_as_last := false
 
 
 func reset() -> void:
@@ -26,6 +28,7 @@ func reset() -> void:
 func _clear_gesture() -> void:
 	state = {}
 	stage = Stage.FIRST_POINT
+	_idle_same_as_last = false
 	press_reset()
 	if ctx != null: ctx.view.clear_preview()
 
@@ -36,6 +39,8 @@ func busy() -> bool:
 
 func tip() -> String:
 	if state.get("tangent", false): return "Tangent at corner"
+	if not busy() and not centre and _idle_same_as_last:
+		return "Same as last arc (%s)" % ctx.ui.format_length(last_corner_radius)
 	return "Centre Arc" if centre else "2-Point Arc"
 
 
@@ -81,7 +86,7 @@ func radius_input() -> bool:
 func mouse_moved(screen: Vector2) -> void:
 	press_moved(screen)
 	if busy(): _follow(screen)
-	else: ctx.view.marker(ctx.pick.snap(ctx.pick.hit(screen), screen))
+	else: ctx.view.marker(_idle_snap(screen).p)
 
 
 func click(screen: Vector2) -> void:
@@ -105,12 +110,13 @@ func release(screen: Vector2) -> void:
 		_place_second()
 
 
-func _start(screen: Vector2) -> void:
+func _idle_snap(screen: Vector2) -> Dictionary:
+	_idle_same_as_last = false
 	var p := ctx.pick.snap(ctx.pick.hit(screen), screen)
-	if not p.get("hit", false): return
+	if not p.get("hit", false): return {"p": p}
 	var profile := ctx.model.profile(p.rect) if p.rect != "" else {}
 	var on: String = profile.get("on", p.body)
-	if ctx.selection.edit_blocked(on): return
+	if ctx.selection.edit_blocked(on): return {"p": p, "blocked": true}
 	var source: PackedVector3Array = profile.tris if not profile.is_empty() else ctx.model.triangles(on)
 	var normal: Vector3 = p.normal
 	# Reuse Line's plane correction for Float32 physics hits on exact faces and profiles.
@@ -120,9 +126,29 @@ func _start(screen: Vector2) -> void:
 		if absf(n.dot(normal)) > 0.999 and absf(gap) < GEOMETRY_TOLERANCE_MM:
 			p.point -= normal * gap
 			break
+	if not centre and last_corner_radius > 0.0 and _point_snapped(p) and profile.get("kind", "") != "circle":
+		var corners := _corners_at(source, p.point, normal, on, not profile.is_empty())
+		var target := _same_as_last_point(p, corners, screen)
+		if target.is_finite():
+			p.point = target
+			p.snap = "on edge"
+			_idle_same_as_last = true
+	return {"p": p, "source": source, "profile": profile, "on": on}
+
+
+func _start(screen: Vector2) -> void:
+	var snapped := _idle_snap(screen)
+	if snapped.get("blocked", false): return
+	var p: Dictionary = snapped.p
+	if not p.get("hit", false): return
+	var profile: Dictionary = snapped.profile
+	var on: String = snapped.on
+	var source: PackedVector3Array = snapped.source
+	var normal: Vector3 = p.normal
+	_idle_same_as_last = false
 	state = {"first": p.point, "second": p.point, "n": normal, "on": on, "first_snap": _point_snapped(p)}
 	if not centre and state.first_snap and profile.get("kind", "") != "circle":
-		state.corners = _corners(source, not profile.is_empty())
+		state.corners = _corners_at(source, p.point, normal, on, not profile.is_empty())
 	stage = Stage.SECOND_POINT
 	if not centre: press_started(screen)
 	ctx.ui.refresh_measurements()
@@ -147,7 +173,7 @@ func _follow(screen: Vector2) -> void:
 	else:
 		state.height = (q - _chord_mid()).dot(_bulge_axis())
 		var fillet: PackedVector3Array = state.fillet
-		state.tangent = not fillet.is_empty() and _screen_distance(fillet[1], screen) < ctx.pick.snap_radius()
+		state.tangent = not fillet.is_empty() and _screen_distance(fillet[1], screen) < arc_tangent_px
 		if state.tangent:
 			state.height = (fillet[1] - _chord_mid()).dot(_bulge_axis())
 			_preview(fillet[0], fillet[1], fillet[2], TANGENT_COLOR)
@@ -167,16 +193,15 @@ func _point_snapped(p: Dictionary) -> bool:
 	return p.get("snap", "") in POINT_SNAPS
 
 
-func _corners(source: PackedVector3Array, is_profile: bool) -> Array:
-	var first: Vector3 = state.first
-	var outline := _plane_outline(source, first, state.n)
+func _corners_at(source: PackedVector3Array, first: Vector3, normal: Vector3, on: String, is_profile: bool) -> Array:
+	var outline := _plane_outline(source, first, normal)
 	var corners := []
 	for edge in outline:
 		if not _on_segment(first, edge[0], edge[1]): continue
 		for i in 2:
 			var vertex: Vector3 = edge[i]
 			if first.distance_to(vertex) < GEOMETRY_TOLERANCE_MM: continue
-			if not is_profile and not _is_board_vertex(vertex): continue
+			if not is_profile and not _is_board_vertex(vertex, normal, on): continue
 			var from: Vector3 = edge[1 - i] - vertex
 			for adjacent in outline:
 				if adjacent == edge: continue
@@ -192,6 +217,24 @@ func _corners(source: PackedVector3Array, is_profile: bool) -> Array:
 				corners.append({"vertex": vertex, "from": from, "to": to,
 					"half_angle": acos(cosine) * 0.5})
 	return corners
+
+
+func _same_as_last_point(p: Dictionary, corners: Array, screen: Vector2) -> Vector3:
+	var nearest := arc_tangent_px
+	if p.get("snap", "") == "endpoint":
+		nearest = minf(nearest, _screen_distance(p.point, screen))
+	var best := Vector3(INF, INF, INF)
+	for corner in corners:
+		var setback: float = last_corner_radius / tan(corner.half_angle)
+		var longest: float = minf(corner.from.length(), corner.to.length())
+		if not is_finite(setback) or setback < GEOMETRY_TOLERANCE_MM or setback > longest + GEOMETRY_TOLERANCE_MM:
+			continue
+		var candidate: Vector3 = corner.vertex + corner.from.normalized() * minf(setback, longest)
+		var distance := _screen_distance(candidate, screen)
+		if distance >= nearest: continue
+		nearest = distance
+		best = candidate
+	return best
 
 
 static func _plane_outline(source: PackedVector3Array, point: Vector3, normal: Vector3) -> Array:
@@ -210,12 +253,12 @@ static func _plane_outline(source: PackedVector3Array, point: Vector3, normal: V
 	return boundary.values()
 
 
-func _is_board_vertex(vertex: Vector3) -> bool:
+func _is_board_vertex(vertex: Vector3, normal: Vector3, on: String) -> bool:
 	# A curved boundary also has display facets. Only native endpoints can be corners.
 	var projection := ctx.pick.project(vertex)
 	if projection.behind: return false
-	var hit := ctx.pick.point(projection.screen, "", {"n": state.n, "p": vertex})
-	return hit.get("kind", "") == "endpoint" and hit.body == state.on \
+	var hit := ctx.pick.point(projection.screen, "", {"n": normal, "p": vertex})
+	return hit.get("kind", "") == "endpoint" and hit.body == on \
 		and vertex.distance_to(hit.point) < GEOMETRY_TOLERANCE_MM
 
 
@@ -231,22 +274,27 @@ func _screen_distance(point: Vector3, screen: Vector2) -> float:
 func _snap_corner(p: Dictionary, screen: Vector2) -> Dictionary:
 	state.corner = {}
 	state.fillet = PackedVector3Array()
-	if not _point_snapped(p): return p
-	var nearest := ctx.pick.snap_radius()
+	var nearest := arc_tangent_px
+	if p.get("snap", "") == "endpoint":
+		nearest = minf(nearest, _screen_distance(p.point, screen))
+	var fallback_corner := {}
 	for corner in state.get("corners", []):
 		var vertex: Vector3 = corner.vertex
-		if vertex.distance_to(p.point) < GEOMETRY_TOLERANCE_MM \
-			or not _on_segment(p.point, vertex, vertex + corner.to): continue
-		state.corner = corner
+		if fallback_corner.is_empty() and vertex.distance_to(p.point) >= GEOMETRY_TOLERANCE_MM \
+				and _on_segment(p.point, vertex, vertex + corner.to):
+			fallback_corner = corner
 		var fillet := _fillet(corner, vertex.distance_to(state.first))
 		if fillet.is_empty(): continue
 		var distance := _screen_distance(fillet[2], screen)
 		if distance >= nearest: continue
 		nearest = distance
+		state.corner = corner
 		state.fillet = fillet
 	if not state.fillet.is_empty():
 		p.point = state.fillet[2]
 		p.snap = "on edge"
+	else:
+		state.corner = fallback_corner
 	return p
 
 
@@ -355,7 +403,10 @@ func _preview(a: Vector3, mid: Vector3, b: Vector3, color := LINE_COLOR) -> void
 
 func _commit_fillet(points: PackedVector3Array) -> void:
 	if points.is_empty(): return
-	_commit(points[0], points[1], points[2], true, true, true)
+	var corner: Dictionary = state.get("corner", {})
+	var radius := points[0].distance_to(corner.vertex) * tan(corner.half_angle) if not corner.is_empty() else 0.0
+	if _commit(points[0], points[1], points[2], true, true, true) and radius > 0.0:
+		last_corner_radius = radius
 
 
 func _commit_bulge(height: float) -> void:
@@ -372,12 +423,12 @@ func _commit_sweep(sweep: float, end_snap := false) -> void:
 		centre_point + radial.rotated(n, sweep), state.get("second_snap", false), end_snap)
 
 
-func _commit(a: Vector3, mid: Vector3, b: Vector3, snap_start: bool, snap_end: bool, tangent := false) -> void:
+func _commit(a: Vector3, mid: Vector3, b: Vector3, snap_start: bool, snap_end: bool, tangent := false) -> bool:
 	var chord := b - a
-	if not (a.is_finite() and mid.is_finite() and b.is_finite()): return
+	if not (a.is_finite() and mid.is_finite() and b.is_finite()): return false
 	var minimum := minf(chord.length(), minf(a.distance_to(mid), b.distance_to(mid)))
-	if minimum < GEOMETRY_TOLERANCE_MM: return
-	if absf((mid - a).cross(chord.normalized()).dot(state.n)) < GEOMETRY_TOLERANCE_MM: return
+	if minimum < GEOMETRY_TOLERANCE_MM: return false
+	if absf((mid - a).cross(chord.normalized()).dot(state.n)) < GEOMETRY_TOLERANCE_MM: return false
 	# Rounding the midpoint to 0.001 mm changes the radius and the tangent directions.
 	var coordinates := func(p: Vector3) -> Array: return [p.x, p.y, p.z] if tangent else Geo.arr3(p)
 	var plane := {"origin": coordinates.call(a), "normal": Geo.arr3(state.n)}
@@ -392,3 +443,4 @@ func _commit(a: Vector3, mid: Vector3, b: Vector3, snap_start: bool, snap_end: b
 	ctx.ui.refresh_tip(ctx.pick.cursor())
 	ctx.ui.refresh_measurements()
 	ctx.document.sync()
+	return true
