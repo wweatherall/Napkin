@@ -9,6 +9,7 @@ const Presenter := preload("res://presenter.gd")
 const TOOL := {"id": "arc", "label": "Arc", "tip": "Arc (A)", "key": KEY_A, "order": 38, "show_links": true}
 const LINE_COLOR := Color(0.1, 0.2, 0.6)
 const TANGENT_COLOR := Color.MAGENTA
+const GUIDE_COLOR := Color(0.95, 0.72, 0.30)
 const POINT_SNAPS := ["endpoint", "midpoint", "on edge"]
 
 enum Stage { FIRST_POINT, SECOND_POINT, SHAPE }
@@ -30,7 +31,9 @@ func _clear_gesture() -> void:
 	stage = Stage.FIRST_POINT
 	_idle_same_as_last = false
 	press_reset()
-	if ctx != null: ctx.view.clear_preview()
+	if ctx != null:
+		ctx.view.clear_preview()
+		ctx.view.clear_dashed()
 
 
 func busy() -> bool:
@@ -85,8 +88,13 @@ func radius_input() -> bool:
 
 func mouse_moved(screen: Vector2) -> void:
 	press_moved(screen)
-	if busy(): _follow(screen)
-	else: ctx.view.marker(_idle_snap(screen).p)
+	if busy():
+		_follow(screen)
+		_update_corner_guides_at(screen)
+	else:
+		var snapped := _idle_snap(screen)
+		ctx.view.marker(snapped.p)
+		_update_corner_guides(snapped)
 
 
 func click(screen: Vector2) -> void:
@@ -442,5 +450,135 @@ func _commit(a: Vector3, mid: Vector3, b: Vector3, snap_start: bool, snap_end: b
 	ctx.view.hide_marker()
 	ctx.ui.refresh_tip(ctx.pick.cursor())
 	ctx.ui.refresh_measurements()
+	if not centre: _update_corner_guides_at(ctx.pick.cursor())
 	ctx.document.sync()
 	return true
+
+
+func _update_corner_guides_at(screen: Vector2) -> void:
+	if centre:
+		ctx.view.clear_dashed()
+		return
+	var p := ctx.pick.hit(screen)
+	if not p.get("hit", false):
+		ctx.view.clear_dashed()
+		return
+	var profile := ctx.model.profile(p.rect) if p.rect != "" else {}
+	var on: String = profile.get("on", p.body)
+	if ctx.selection.edit_blocked(on):
+		ctx.view.clear_dashed()
+		return
+	var source: PackedVector3Array = profile.tris if not profile.is_empty() else ctx.model.triangles(on)
+	_update_corner_guides({"p": p, "source": source, "profile": profile, "on": on})
+
+
+func _update_corner_guides(snapped: Dictionary) -> void:
+	if centre or snapped.get("blocked", false):
+		ctx.view.clear_dashed()
+		return
+	var p: Dictionary = snapped.get("p", {})
+	var profile: Dictionary = snapped.get("profile", {})
+	var source: PackedVector3Array = snapped.get("source", PackedVector3Array())
+	if not p.get("hit", false) or profile.get("kind", "") == "circle" or source.is_empty():
+		ctx.view.clear_dashed()
+		return
+	var segs := _corner_arc_guides(source, p.point, p.normal, snapped.get("on", ""))
+	if segs.is_empty(): ctx.view.clear_dashed()
+	else: ctx.view.dashed(segs, GUIDE_COLOR)
+
+
+func _corner_arc_guides(source: PackedVector3Array, point: Vector3, normal: Vector3, on: String) -> PackedVector3Array:
+	var arcs := []
+	for line in ctx.model.lines_on(on, normal, point):
+		if line.has("mid"): arcs.append(line)
+	if arcs.is_empty(): return PackedVector3Array()
+	var outline := _plane_outline(source, point, normal)
+	if outline.size() < 2: return PackedVector3Array()
+	var segs := PackedVector3Array()
+	for arc in arcs:
+		var corner := _matched_corner(arc, outline)
+		if corner.is_empty(): continue
+		for pair in [[arc.a, corner.u, corner.w], [arc.b, corner.w, corner.u]]:
+			var pt: Vector3 = pair[0]
+			var edge_dir: Vector3 = pair[1]
+			var other_dir: Vector3 = pair[2]
+			var dir := normal.cross(edge_dir).normalized()
+			if dir.dot(other_dir) < 0.0: dir = -dir
+			var hit := _ray_outline_hit(pt, dir, normal, outline)
+			if not hit.is_finite(): continue
+			var sample := pt.lerp(hit, minf(0.5, 1.0 / maxf(pt.distance_to(hit), 1.0)))
+			if _point_in_face(sample, source, point, normal):
+				segs.append(pt)
+				segs.append(hit)
+	return segs
+
+
+static func _matched_corner(arc: Dictionary, outline: Array) -> Dictionary:
+	var a: Vector3 = arc.a
+	var b: Vector3 = arc.b
+	var mid: Vector3 = arc.mid
+	for ea in outline:
+		if not _on_segment(a, ea[0], ea[1]): continue
+		for eb in outline:
+			if eb == ea or not _on_segment(b, eb[0], eb[1]): continue
+			var shared := _shared_corner(ea, eb)
+			if shared.is_empty(): continue
+			var vertex: Vector3 = shared.vertex
+			var da := a.distance_to(vertex)
+			var db := b.distance_to(vertex)
+			if da < GEOMETRY_TOLERANCE_MM or db < GEOMETRY_TOLERANCE_MM: continue
+			if absf(da - db) >= GEOMETRY_TOLERANCE_MM: continue
+			var u: Vector3 = shared.u
+			var w: Vector3 = shared.w
+			var cosine := clampf(u.dot(w), -1.0, 1.0)
+			if absf(cosine) >= 1.0 - 1e-6: continue
+			var half_angle := acos(cosine) * 0.5
+			var setback := (da + db) * 0.5
+			var expected_mid := vertex + (u + w).normalized() * (setback * cos(half_angle) / (1.0 + sin(half_angle)))
+			if mid.distance_to(expected_mid) < GEOMETRY_TOLERANCE_MM:
+				return {"u": u, "w": w}
+	return {}
+
+
+static func _shared_corner(ea: Array, eb: Array) -> Dictionary:
+	for ia in 2:
+		for ib in 2:
+			if ea[ia].distance_to(eb[ib]) < GEOMETRY_TOLERANCE_MM:
+				return {"vertex": ea[ia], "u": (ea[1 - ia] - ea[ia]).normalized(),
+					"w": (eb[1 - ib] - eb[ib]).normalized()}
+	return {}
+
+
+static func _ray_outline_hit(origin: Vector3, dir: Vector3, normal: Vector3, outline: Array) -> Vector3:
+	var side := normal.cross(dir).normalized()
+	var best_t := INF
+	var best_hit := Vector3(INF, INF, INF)
+	for edge in outline:
+		var p0: Vector3 = edge[0]
+		var p1: Vector3 = edge[1]
+		var y0 := (p0 - origin).dot(side)
+		var y1 := (p1 - origin).dot(side)
+		if y0 * y1 > 1e-12: continue
+		var dy := y1 - y0
+		if absf(dy) < 1e-9: continue
+		var s := -y0 / dy
+		if s < -1e-6 or s > 1.0 + 1e-6: continue
+		var t := (p0 - origin).dot(dir) + s * (p1 - p0).dot(dir)
+		if t > GEOMETRY_TOLERANCE_MM and t < best_t:
+			best_t = t
+			best_hit = p0.lerp(p1, clampf(s, 0.0, 1.0))
+	return best_hit
+
+
+static func _point_in_face(pt: Vector3, source: PackedVector3Array, point: Vector3, normal: Vector3) -> bool:
+	for i in range(0, source.size(), 3):
+		var a := source[i]
+		var b := source[i + 1]
+		var c := source[i + 2]
+		if maxf(absf((a - point).dot(normal)), maxf(absf((b - point).dot(normal)),
+			absf((c - point).dot(normal)))) >= GEOMETRY_TOLERANCE_MM: continue
+		var n := (b - a).cross(c - a).normalized()
+		if ((b - a).cross(pt - a)).dot(n) >= -1e-6 and ((c - b).cross(pt - b)).dot(n) >= -1e-6 \
+				and ((a - c).cross(pt - c)).dot(n) >= -1e-6:
+			return true
+	return false

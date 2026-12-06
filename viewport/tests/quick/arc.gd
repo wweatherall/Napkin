@@ -114,7 +114,8 @@ func run() -> void:
 
 
 func _rounded_corner() -> void:
-	await harness._fresh("arc_corner", harness._plank(1, Vector3.ZERO, Vector3(600, 400, 20)))
+	await harness._fresh("arc_corner", harness._plank(1, Vector3.ZERO, Vector3(600, 400, 20))
+		+ harness._plank(2, Vector3(0, 450, 0), Vector3(100, 100, 20)))
 	await harness._view(Vector3(55, 55, 20), -30, -50, 0.65)
 	await harness._key(KEY_A)
 	await harness._click_at(Vector3(50, 0.25, 20))
@@ -145,6 +146,7 @@ func _rounded_corner() -> void:
 	harness._ok("clicking the tangent arc saves both edge snaps and the tangent midpoint", arc.type == "arc"
 		and arc.snap_start and arc.snap_end and _xyz(arc.mid).distance_to(tangent_mid) < 0.001, arc)
 	await harness._wait_confirm()
+	await _corner_arc_guides_check()
 	await _same_as_last_corner()
 	await harness._view(Vector3(55, 55, 20), -30, -50, 0.65)
 	await harness._key(KEY_P)
@@ -249,6 +251,40 @@ func _ground_mixed_loop() -> void:
 		m.ops.back().target.has("region") and not body.is_empty()
 		and absf(float(bbox[5]) - float(bbox[2]) - 25.0) < 0.05
 		and absf(float(body.get("volume_mm3", 0.0)) - expected_area * 25.0) < 0.5, body)
+
+
+func _corner_arc_guides_check() -> void:
+	await harness._drag_to(Vector3(100, 100, 20), 4)
+	var mesh: Mesh = m.pres.dashed_lines.mesh if m.pres.dashed_lines != null else null
+	var mat: ShaderMaterial = mesh.surface_get_material(0) if mesh != null else null
+	var segs: PackedVector3Array = m.tools.arc._corner_arc_guides(
+		m.body_tris.get(harness.id("b1"), PackedVector3Array()), Vector3(100, 100, 20), Vector3(0, 0, 1), harness.id("b1"))
+	var ends := [segs[1], segs[3]] if segs.size() == 4 else []
+	var has_600 := ends.any(func(p: Vector3) -> bool: return p.distance_to(Vector3(600, 50, 20)) < 0.001)
+	var has_400 := ends.any(func(p: Vector3) -> bool: return p.distance_to(Vector3(50, 400, 20)) < 0.001)
+	harness._ok("idle over corner-arc face shows two amber dashed guide lines across to (600,50,20) and (50,400,20)",
+		mesh != null and mesh.surface_get_array_len(0) > 8 and mat != null
+		and mat.get_shader_parameter("color").is_equal_approx(Color(0.95, 0.72, 0.30))
+		and has_600 and has_400, [segs, mat.get_shader_parameter("color") if mat != null else null])
+	await harness._key(KEY_A)
+	await harness._drag_to(Vector3(110, 100, 20), 2)
+	harness._ok("Centre mode hides corner-arc guide lines", m.pres.dashed_lines.mesh == null)
+	await harness._key(KEY_A)
+	await harness._drag_to(Vector3(100, 100, 20), 2)
+	harness._ok("returning to 2-Point mode restores corner-arc guide lines", m.pres.dashed_lines.mesh != null)
+	await harness._drag_to(Vector3(50, 0, 10), 4)
+	harness._ok("side face (y = 0) of the same board hides corner-arc guide lines", m.pres.dashed_lines.mesh == null)
+	await harness._view(Vector3(50, 500, 20), -30, -50, 0.65)
+	await harness._drag_to(Vector3(50, 500, 20), 4)
+	harness._ok("another board's top hides corner-arc guide lines", m.pres.dashed_lines.mesh == null)
+	await harness._view(Vector3(55, 55, 20), -30, -50, 0.65)
+	m.undo()
+	await harness._frames(2)
+	await harness._drag_to(Vector3(100, 100, 20), 2)
+	harness._ok("after undo of the corner arc there are no corner-arc guide lines", m.pres.dashed_lines.mesh == null)
+	m.redo()
+	await harness._frames(2)
+	await harness._wait_confirm()
 
 
 func _same_as_last_corner() -> void:

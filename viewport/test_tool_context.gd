@@ -128,9 +128,9 @@ const ALLOW := {
 	"selection": ["ids", "context", "assembly_of", "members_of", "unit_of", "in_context", "is_hidden",
 				  "context_assembly", "edit_blocked", "set_ids", "enter"],
 	"document": ["next_id", "op", "is_last", "append", "remove", "sync"],
-	"view": ["preview", "mirror_preview", "clear_preview", "marker", "hide_marker", "guides", "clear_guides", "selection_box",
-			 "clear_selection_box", "face_highlight", "clear_face_highlight", "register_profile", "register_line",
-			 "present_draft", "linked_push_geometry"],
+	"view": ["preview", "mirror_preview", "clear_preview", "marker", "hide_marker", "guides", "clear_guides",
+			 "dashed", "clear_dashed", "selection_box", "clear_selection_box", "face_highlight",
+			 "clear_face_highlight", "register_profile", "register_line", "present_draft", "linked_push_geometry"],
 	"ui": ["typed_text", "clear_typed", "format_length", "refresh_measurements", "refresh_tip", "clear_rejection", "show_rejection", "refresh_hint", "show_status", "tool_active", "new_board"],
 	"paint": ["current_name", "apply"],
 }
@@ -855,6 +855,11 @@ func _test_move() -> void:
 	check("plane guide draws its grid", pres.guides.mesh.surface_get_array_len(0) == 104)
 	ctx.view.clear_guides()
 	check("clearing guides removes the guide mesh", pres.guides.mesh == null)
+	ctx.view.dashed(PackedVector3Array([Vector3.ZERO, Vector3(100, 0, 0)]), Color(0.95, 0.72, 0.30))
+	check("dashed draws segments on presenter's dashed_lines node",
+		pres.dashed_lines.mesh != null and pres.dashed_lines.mesh.surface_get_array_len(0) == 20)
+	ctx.view.clear_dashed()
+	check("clearing dashed removes the dashed mesh", pres.dashed_lines.mesh == null)
 
 	var confirmed := MeshInstance3D.new()
 	confirmed.name = "board"

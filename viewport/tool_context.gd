@@ -299,6 +299,13 @@ class ViewCapability extends _Capability:
 	func clear_guides() -> void:
 		_pres.clear_guides()
 
+	func dashed(segments: PackedVector3Array, color: Color) -> void:
+		"""Dashed lines in model space (pairs of endpoints), e.g. corner-arc guides."""
+		if _pres != null: _pres.draw_dashed(segments, color)
+
+	func clear_dashed() -> void:
+		if _pres != null: _pres.clear_dashed()
+
 	func mirror_preview(tris: PackedVector3Array, corners: PackedVector3Array, axis := -1) -> void:
 		_pres.mirror_preview(tris.duplicate(), corners.duplicate(), axis)
 

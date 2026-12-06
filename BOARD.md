@@ -72,8 +72,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H301 | medium | In progress (gemini since 00:10) | Corner-arc guide lines: dotted lines across the face from a corner arc's tangent points | [H301](docs/handoff/H301-corner-arc-guide-lines.md) |  |
-| H302 | large | Queued | The Guide tool (T): grey dashed guides you snap to, saved with the model | [H302](docs/handoff/H302-guide-tool.md) | H301 |
+| H302 | large | **Ready** | The Guide tool (T): grey dashed guides you snap to, saved with the model | [H302](docs/handoff/H302-guide-tool.md) |  |
 
 <!-- end of job table -->
 

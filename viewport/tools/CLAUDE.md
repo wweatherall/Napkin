@@ -67,11 +67,12 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   sweep). Typed: chord, then bulge; a radius with `r`; Centre's sweep in degrees (`typed_raw`). One `arc` op (start
   as the plane's point, `mid`, `end`, snap flags), registered like a line (`ctx.view.register_line`), so it splits
   faces for Push/Pull; FreeCAD keeps an exact Block-constrained sketch arc (worker/arc.py).
-  On a corner (I61, H086, I88, H300): a 2-Point arc from one outline edge to the adjoining one, snaps its equal-setback
+  On a corner (I61, H086, I88, H300, H301): a 2-Point arc from one outline edge to the adjoining one, snaps its equal-setback
   end and tangent bulge within 28 px (`ARC_TANGENT_PX`, live in `preferences.json`; magenta, "Tangent at corner");
   `50r` there places a 50 mm fillet, moving both ends along their edges. After a corner arc, hovering an edge with a
   corner offers the same radius (`Same as last arc (<radius>)`) within 28 px until the model switches. A tangent arc's
-  points go into the op unrounded.
+  points go into the op unrounded. While 2-Point mode is on a face with saved corner arcs, amber dashed lines
+  (`ctx.view.dashed`) cross that face from each corner arc's tangent points, square to its edges, to the opposite outline.
 - `circle_tool.gd` (C, T81): click a face or the ground for the centre, then click or type a radius (or
   press-and-drag, I43). Uses Rectangle's snapping and distance policies; the measurements box accepts the same
   length syntax. Makes a `circle` op with an exact radius. Loose profiles share the existing `rects` presentation,

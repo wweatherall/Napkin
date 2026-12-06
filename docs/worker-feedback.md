@@ -369,3 +369,7 @@
 ### 2026-12-06 00:08 — H303 (codex, 01a249e8-ebaa-7261-83a5-e6f981d2811e, first submit)
 - **How was working on this job in our code base?** The Session API made it possible to measure real Napkin boards and exercise the existing drawing and export paths in the same native FreeCAD run.
 - **Any improvements you can think of?** A reusable FreeCAD probe launcher that isolates configuration and surfaces the first Python traceback would save setup and debugging time on research jobs.
+
+### 2026-12-06 00:24 — H301 (gemini, 181a19b8-e1a6-4e5b-b8b5-981084d28de5, first submit)
+- **How was working on this job in our code base?** Brief was accurate and complete; H300 was already merged on main, and the reading path and checks in quick/arc.gd lined up cleanly.
+- **Any improvements you can think of?** Nothing blocked; note that test_tool_context.gd checks pres.get_children().filter(MeshInstance3D).size() == 1 before guides, so lazy-initializing dashed_lines in presenter.gd keeps that check green.
