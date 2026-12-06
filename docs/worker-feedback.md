@@ -395,3 +395,7 @@
 ### 2026-12-06 13:18 — H314 (codex, 01a24cb6-1632-7c10-ab6c-135007ad168f, first submit)
 - **How was working on this job in our code base?** William’s two original files and H229’s helpers made the trial concrete. Testing STEP solid bounds exposed a placement error that the solid count alone missed.
 - **Any improvements you can think of?** Read the saved occurrence and copy counts into the brief, and include a translated row in the STEP check. Use separate fixtures for eight- and forty-station timings.
+
+### 2026-12-06 15:00 — H306 (codex, 01a24d19-6285-70a1-8c98-c1ec31c531f6, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** The return notes gave me a failing command, a named undo case and a likely cause. Making the deep scenario run on camera and save changes up front would have caught the regression before review.
+- **Any improvements you can think of?** For FreeCAD GUI review on macOS, capture the opened viewport through activeView().saveImage from an isolated macro. It verifies the opening camera directly and does not depend on a desktop screenshot.
