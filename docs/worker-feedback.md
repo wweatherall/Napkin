@@ -381,3 +381,7 @@
 ### 2026-12-06 12:55 — H306 (claude, cc5a7597-519d-460d-8687-bfc2f03e0a4c, first submit)
 - **How was working on this job in our code base?** H306 done; see handoff Result. Visual check in FreeCAD window not possible from this session (blank screenshots).
 - **Any improvements you can think of?** Screenshots of app windows come back blank from a worker session; a way to see FreeCAD's window would let jobs like this verify themselves.
+
+### 2026-12-06 13:45 — H306 (claude, ?, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** H306 return fixed: our camera is marked napkin=1 and refitted each save; FreeCAD's kept. Check added (move 50 m, save again). Still not seen in FreeCAD's window.
+- **Any improvements you can think of?** none new
