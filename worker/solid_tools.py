@@ -41,15 +41,16 @@ class SolidActions:
         if kind == "union" and self._solid_disjoint(shapes):
             return self._solid_component(op, boards)
 
+        refs = [self.board(board) for board in boards]
         if op.get("inside"):
-            if any(self.is_array_member(board) for board in boards):
+            if any(ref.is_station for ref in refs):
                 return self._solid_in_row(op, boards, cut)
-            if all(board.TypeId == "App::Link" for board in boards):
+            if all(ref.is_link for ref in refs):
                 return self._solid_in_links(op, boards, cut)
 
-        outside = not op.get("inside") and any(self.outside_scope(board) is not None for board in boards)
+        outside = not op.get("inside") and any(ref.outside_scope is not None for ref in refs)
         if not outside and kind != "trim" and len(receivers) == 1 and all(
-                self.is_pd_body(board) and board.getParentGeoFeatureGroup() is None for board in boards):
+                ref.is_body and ref.obj.getParentGeoFeatureGroup() is None for ref in refs):
             self._solid_pd(op, receivers[0], [cutter] if cut else boards[1:])
         else:
             self._solid_part(op, boards, cut, outside)
@@ -62,17 +63,17 @@ class SolidActions:
         nodes = {}
         for board in boards:
             node = board
-            if self.is_array_member(board):
+            if self.board(board).is_station:
                 row = board.arr
                 if all(member.BodyId in selected for member in self.draft_row_members(row)):
                     node = self._outside_frame(row)
-            if not self.is_array_member(node) and not op.get("inside"):
+            if not self.board(node).is_station and not op.get("inside"):
                 while (home := self.assembly_of(node)) is not None and all(
                         member.BodyId in selected for member in self.assembly_leaf_members(home)):
                     node = home
             nodes[node.Name] = node
         nodes = list(nodes.values())
-        if any(self.is_array_member(node) for node in nodes) or not _same_parent(nodes):
+        if any(self.board(node).is_station for node in nodes) or not _same_parent(nodes):
             return self.op_make_assembly({"targets": ids, "new_id": op["id"], "name": "Component"})
 
         owner = nodes[0].getParentGeoFeatureGroup()
@@ -84,7 +85,7 @@ class SolidActions:
         for node in nodes:
             home = self.assembly_of(node)
             if home is not None and home.TypeId == "App::DocumentObjectGroup":
-                self.clear_motion(node, "Base" if self.is_mirror(node) else "Placement.Base", self.assembly_pose(home))
+                self.clear_motion(node, self.board(node).motion_path, self.assembly_pose(home))
                 home.removeObject(node)
             component.addObject(node)
         self.place_assembly(component, ids[0])
@@ -179,7 +180,7 @@ class SolidActions:
             raise OpError(f"{kind.title()} would not leave a valid solid", about=op["targets"])
 
     def _solid_consume(self, obj):
-        if self.is_array_member(obj):
+        if self.board(obj).is_station:
             self._update_draft_member_field(obj.arr, obj.BodyId, "solid_consumed", True)
         else:
             obj.SSRole = "deleted"
@@ -200,9 +201,10 @@ class SolidActions:
 
     def _solid_station(self, member, owner):
         """Reference the board in its row's evaluated frame, with no indexed subelements."""
+        mref = self.board(member)
         row = member.arr
-        host = self._outside_frame(row)
-        native = row.BaseFeature if self.is_linear_row(row) else member.LinkedObject
+        host = mref.outside_frame
+        native = mref.native_source_object
         stencil = self.doc.addObject("App::Link", "StationStock")
         home = host.getParentGeoFeatureGroup()
         if home is not None:
@@ -216,9 +218,7 @@ class SolidActions:
         add_props(stencil, SSRole="solid-support")
         stencil.Visibility = False
         stencil = self._solid_native_link(stencil, owner)
-        tip = self.outside_tip(row)
-        if tip is None and self.is_linear_row(row) and host.Tip != row:
-            tip = host
+        tip = mref.outside_tip
         return self._solid_filter(self._solid_native_link(tip, owner), stencil, owner) if tip is not None else stencil
 
     def _solid_filter(self, source, stencil, owner):
@@ -300,7 +300,7 @@ class SolidActions:
         c.AllowCompound = False
         c.BaseFeature = upstream
         set_label(c, original.Label)
-        source_parent = self._parent_placement(original) if not self.is_array_member(original) else App.Placement()
+        source_parent = self.board(original).parent_placement
         grain = self._parent_placement(c).Rotation.inverted().multVec(source_parent.Rotation.multVec(grain))
         add_props(c, BodyId=bid, SSRole="component-part" if component_part else "body",
                   SSMaterial=material.SSMaterial, SSGrain=grain,
@@ -331,7 +331,7 @@ class SolidActions:
         # A LinearPattern cannot hide one occurrence independently. Keep the
         # underlying stock and spacing live in a Point row if only part is used.
         removed = {board.BodyId for board in consumed}
-        rows = {board.arr for board in consumed if self.is_array_member(board) and self.is_linear_row(board.arr)}
+        rows = {board.arr for board in consumed if self.board(board).is_linear_station}
         for row in rows:
             if any(board.BodyId not in removed for board in self.draft_row_members(row)):
                 self.convert_linear_to_point(row)
@@ -342,9 +342,9 @@ class SolidActions:
             self._solid_outside_cut(op, boards, scope)
             self._solid_promote_rows(consumed)
             return
-        native = [board for board in boards if not self.is_array_member(board)]
+        native = [board for board in boards if not self.board(board).is_station]
         owner = native[0].getParentGeoFeatureGroup() if native and _same_parent(native) and not outside else None
-        inputs = [self._solid_station(board, owner) if self.is_array_member(board)
+        inputs = [self._solid_station(board, owner) if self.board(board).is_station
                   else self._solid_native_link(board, owner) for board in boards]
         outputs = self._solid_part_results(op, inputs, owner)
         receivers = boards[1:] if cut else boards[:1]
@@ -359,7 +359,7 @@ class SolidActions:
         self._solid_promote_rows(consumed)
 
     def _solid_promote_rows(self, consumed):
-        for row in {board.arr for board in consumed if self.is_array_member(board)}:
+        for row in {board.arr for board in consumed if self.board(board).is_station}:
             if (remaining := list(self.draft_row_members(row))) and not any(
                     member.BodyId == row.SSSource for member in remaining):
                 row.SSSource = remaining[0].BodyId
@@ -368,7 +368,7 @@ class SolidActions:
         frame = self._outside_frame(scope)
         owner = frame.getParentGeoFeatureGroup()
         cutter = boards[0]
-        tool = self._solid_station(cutter, owner) if self.is_array_member(cutter) else self._solid_native_link(cutter, owner)
+        tool = self._solid_station(cutter, owner) if self.board(cutter).is_station else self._solid_native_link(cutter, owner)
         base = self._outside_input(scope, frame)
         placed_tool = self.doc.addObject("App::Link", "OutsideSolidCutter")
         placed_tool.LinkedObject = tool
@@ -391,8 +391,8 @@ class SolidActions:
 
     def _solid_in_row(self, op, boards, cut):
         station = boards[0]
-        if (not self.is_array_member(station) or station._part is None or
-                not all(self.is_array_member(b) and b.arr == station.arr and b.slot_idx == station.slot_idx
+        if (not self.board(station).is_station or station._part is None or
+                not all(self.board(b).is_station and b.arr == station.arr and b.slot_idx == station.slot_idx
                         for b in boards)):
             raise OpError("enter one component to use Solid Tools on its definition", about=op["targets"])
         definitions = [self.definition(board) for board in boards]
@@ -434,8 +434,8 @@ class SolidActions:
             raise OpError("enter a component to edit different board definitions", about=op["targets"])
         families = {}
         for obj in self.bodies().values():
-            if obj.TypeId == "App::Link" and self.definition(obj) in old:
-                families.setdefault(self.definition(obj).Name, []).append(obj)
+            if (oref := self.board(obj)).is_link and oref.definition in old:
+                families.setdefault(oref.definition.Name, []).append(obj)
         inputs = [self._solid_placed_link(dfn, None, pose) for dfn, pose in zip(old, relative)]
         outputs = self._solid_part_results(op, inputs, None)
         keep = list(range(1, len(boards))) if cut else [0]
