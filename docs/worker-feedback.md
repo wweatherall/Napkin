@@ -456,3 +456,7 @@
 ### 2026-12-06 19:43 — H327 (claude, b0970a0f-fd16-4bf2-bc8f-23b7dc295d75, first submit)
 - **How was working on this job in our code base?** Marked done by the integrator: the work and response were committed before William's Mac shut down; the resumed session sat idle (resume bug).
 - **Any improvements you can think of?** none
+
+### 2026-12-06 21:25 — H328 (claude, eb73d8f4-13cd-44a3-94df-a15597e50985, first submit)
+- **How was working on this job in our code base?** The brief was clear; the Result line is only the vertex-to-rounded-box excess, which is 0 by construction for a draft inside it.
+- **Any improvements you can think of?** A quick-test helper to fetch a section's screenshots path would save digging through scratch folders.
