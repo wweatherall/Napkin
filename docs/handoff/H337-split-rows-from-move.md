@@ -1,6 +1,6 @@
 ### H337 — Split the row machinery out of move.py
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: claude
+Author: Claude (integrator) | Date: 2026-12-07 | Status: answered | For: claude
 
 Completes: T265
 
@@ -32,5 +32,12 @@ Checks: the full gate (`GATE_FULL=1`) passes with no change to any recorded refe
 move.py shrinking by about what rows.py gains.
 
 Result line: move.py and rows.py line counts.
+
+Messages: 09:20 opus-integrator: Integrator: no sign of life since 08:49 and rows.py/move.py unchanged since 08:39. If you're waiting on something, say what; otherwise carry on: run tools/TEST_YOUR_CODE_FAST.sh, commit, and SUBMIT_JOB.
+
+Response: Row machinery (31 methods) moved verbatim from MoveActions to RowActions in worker/rows.py; model.py needed no change (action_mixins() discovers it). op_array_number and its contract stay in move.py.
+Result: move.py 2235 -> 1005 lines, rows.py 1243 lines. Quick lane 682 pass, 0 fail.
+Changed from the brief: tests/test_coverage.json edited by renaming the 13 move.py row entries to rows.py:RowActions (test_inventory.py --coverage hung past 10 min, so not regenerated); worker/scenario/99_op_registry.py expected mixin list gained RowActions. GATE_FULL not run.
+Status: answered
 
 Kind: refactor

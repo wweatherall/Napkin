@@ -8,7 +8,7 @@ requires = ()
 TYPES = {"arc", "line", "circle", "polygon", "rect", "new_board", "push_pull", "resize_stock", "mirror", "make_component", "move", "set_material", "detach", "make_unique",
          "make_assembly", "turn_grain", "property_edit", "fit", "unfit", "hide", "delete", "rename",
          "array_number", "ungroup", "guide", "delete_guides", "fillet", "solid"}
-MIXINS = {"ArcActions", "LineActions", "CircleActions", "PolygonActions", "AssemblyActions", "DeleteActions", "MirrorActions", "MoveActions", "PaintActions", "PushActions",
+MIXINS = {"ArcActions", "LineActions", "CircleActions", "PolygonActions", "AssemblyActions", "DeleteActions", "MirrorActions", "MoveActions", "RowActions", "PaintActions", "PushActions",
           "VisibilityActions", "NamingActions", "GuideActions", "FilletActions", "SolidActions"}
 
 
