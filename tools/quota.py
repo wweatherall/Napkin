@@ -91,13 +91,14 @@ def quota_left(agent, now, resets=None):
             credits = limits.get("credits") or {}
             if not out and credits.get("has_credits") is False and not credits.get("unlimited"):
                 # Out of usage: Codex then writes no windows, only has_credits false. Read as 0 left until the
-                # newest earlier sample's 5-hour reset, not as unknown (fail open). Idle launches write more
-                # window-less samples, so look past them; a reset already passed, or none found within 5 hours
-                # of going out, means Codex may have usage again: unknown.
-                went_out = os.path.getmtime(files[0])
-                until = None
-                for f in files[1:30]:
-                    if os.path.getmtime(f) < went_out - 5 * 3600:
+                # window that ran out resets, from the newest earlier sample that has windows, not as unknown
+                # (fail open: the hopper would launch Codex into "usage limit" every few hours). Failed launches
+                # write more window-less samples, so look past them, back up to a week (the weekly window). The
+                # weekly window ran out if it was nearly used (>= 90%) and resets later; else the 5-hour one.
+                # A reset already passed, or no sample with windows, means Codex may have usage again: unknown.
+                windows = None
+                for f in files[1:200]:
+                    if os.path.getmtime(f) < now - 7 * 86400:
                         break
                     try:
                         with open(f, "rb") as fh:
@@ -109,16 +110,20 @@ def quota_left(agent, now, resets=None):
                         if '"resets_at"' not in line:
                             continue
                         try:
-                            w = json.loads(line)["payload"]["rate_limits"].get("primary") or {}
+                            lim = json.loads(line)["payload"]["rate_limits"]
                         except (ValueError, KeyError, TypeError, AttributeError):
                             continue
-                        if w.get("resets_at"):
-                            until = w["resets_at"]
+                        if (lim.get("primary") or {}).get("resets_at") or (lim.get("secondary") or {}).get("resets_at"):
+                            windows = lim
                             break
-                    if until:
+                    if windows:
                         break
-                if until and until > now:
-                    out["codex-5h"], resets["codex-5h"] = 0.0, until
+                if windows:
+                    weekly, five = windows.get("secondary") or {}, windows.get("primary") or {}
+                    if weekly.get("resets_at", 0) > now and (weekly.get("used_percent") or 0) >= 90:
+                        out["codex-weekly"], resets["codex-weekly"] = 0.0, weekly["resets_at"]
+                    elif five.get("resets_at", 0) > now:
+                        out["codex-5h"], resets["codex-5h"] = 0.0, five["resets_at"]
             return out
     except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
         return {}
