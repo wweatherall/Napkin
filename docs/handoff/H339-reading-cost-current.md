@@ -1,6 +1,6 @@
 ### H339 — Keep the reading cost data current
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: small
+Author: Claude (integrator) | Date: 2026-12-07 | Status: answered | For: small
 
 Completes: T268
 
@@ -25,3 +25,7 @@ Checks: describe one merge whose metrics commit also updated reading_cost.json; 
 Result line: jobs measured after the change, and how many are still missing and why.
 
 Kind: tooling
+
+Result: 200 of 333 jobs measured (was 172); 133 missing: about 95 are H001-H061-era jobs with no ledger entry, queue session or transcript claim, and 38 (H062-H064, H083, H122, H195-H233 etc.) have a recorded session whose transcript is gone. Cause of H332-H334 (and many others): Claude transcripts hold `api-request-blob` rows with no timestamp that repeat tool results and blanked each claim's finish time, so the claim never matched; and attempts recorded transcript_id null. Fixed in read_claude (skip non-user/assistant rows) and find_attempts (a Claude attempt's real session ID names its transcript); H332-H334 now measured (each its own session; attempts split by their start/end times). New: job_metrics.measure_reading, called in record_committed before the commit, so the one 'Record job metrics' commit also carries the row (fail open: an error is printed). Check: measure_reading on H332-H334 filled their rows and an unknown job (H999) printed 'failed' and carried on; no live merge run.
+
+Changed from the brief: tests/reading_cost.json added to record_committed's paths (needed to land in the same commit); the H272 line removed as asked.
