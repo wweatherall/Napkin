@@ -26,3 +26,9 @@ conflict, and after committing a resolution a second MERGE_JOB.py run merges.
 Result line: what a conflict leaves where now.
 
 Kind: bug
+
+Response: On a conflict integrate.py can't settle (files left, BOARD.md or handoff clashes, leftover markers) it now aborts the merge on main and resets main to HEAD, merges main into the branch in its worktree, and says which files hold markers and where. A branch with no worktree, or a dirty one, gets main left clean plus a message saying what to do by hand. Batch skips it as before. Test added in tools/test_integrate.py (conflict, then resolved, then second run merges); old "left in progress" checks updated. docs/integrator.md updated.
+
+Result: A conflict now leaves main clean (no MERGE_HEAD) and the conflict markers in the branch's worktree, listed in the message; rerun MERGE_JOB.py after committing the settled files.
+
+Status: answered
