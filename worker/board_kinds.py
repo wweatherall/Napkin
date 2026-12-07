@@ -1,0 +1,591 @@
+"""One board-kind layer for the worker (T267, H340).
+
+Every board in a Napkin document is one of six kinds:
+  - "body": plain PartDesign::Body (standalone or inside an App::Part component)
+  - "link": App::Link to a shared definition Body
+  - "linear_station": one station (ArrayMember) of a PartDesign::LinearPattern row
+  - "ortho_station": one station (ArrayMember) of a Draft Ortho Link Array
+  - "point_station": one station (ArrayMember) of a Draft Point Link Array
+  - "mirror": Part::Mirroring
+
+`BoardRef` is constructed per call from the live object and holds no cached shape or
+placement across calls (A23: undo and recompute replace FreeCAD objects)."""
+import FreeCAD as App
+import Part
+from common import Frame, OpError, board_label
+
+
+class ArrayMember:
+    """Adapter presenting one station's board in a native row as a Napkin body (H317)."""
+
+    TypeId = "Napkin::ArrayMember"
+    SSRole = "body"
+    ExpressionEngine = ()
+
+    def __init__(self, model, arr, slot_idx, entry, part=None):
+        self._model = model
+        self.arr = arr
+        self.slot_idx = slot_idx
+        self._entry = entry
+        self._part = part
+        info = part if part is not None else entry
+        self.BodyId = info["id"]
+        self._label = info.get("label") or board_label(self.BodyId)
+        self.SSArrayIndex = int(entry.get("index", slot_idx))
+        self.SSArrayNudge = float(entry.get("nudge", 0.0))
+        self.SSPulledFrom = info.get("pulled_from", "")
+        self.Name = f"{arr.Name}#{self.BodyId}"
+        self.Document = arr.Document
+
+    @property
+    def SSArray(self):
+        return "" if self.BodyId == getattr(self.arr, "SSSource", "") else self.arr.Name
+
+    @property
+    def Label(self):
+        return self._label
+
+    @Label.setter
+    def Label(self, value):
+        self._label = value
+        self._model._update_draft_member_field(self.arr, self.BodyId, "label", value)
+
+    @property
+    def SSHidden(self):
+        info = self._part if self._part is not None else self._entry
+        return bool(info.get("hidden", False))
+
+    @SSHidden.setter
+    def SSHidden(self, value):
+        self._model._update_draft_member_field(self.arr, self.BodyId, "hidden", bool(value))
+
+    @property
+    def Visibility(self):
+        return not self.SSHidden
+
+    @property
+    def LinkedObject(self):
+        if row_kind(self.arr) == "linear":
+            return linear_host_body(self.arr)
+        if self._part is not None:
+            sub = self.arr.Document.getObject(self._part["body_name"])
+            if sub is not None:
+                return sub
+        return self.arr.Base
+
+    @property
+    def Placement(self):
+        local_pl = self._model.draft_slot_local_placement(self.arr, self.slot_idx, self._entry)
+        if row_kind(self.arr) == "linear":
+            body = linear_host_body(self.arr)
+            return body.Placement.multiply(local_pl) if body is not None else local_pl
+        world_pl = self.arr.Placement.multiply(local_pl)
+        if self._part is not None:
+            sub = self.LinkedObject
+            if sub is not None:
+                world_pl = world_pl.multiply(sub.Placement)
+        return world_pl
+
+    @property
+    def Shape(self):
+        return BoardRef(self._model, self).world_shape()
+
+    @property
+    def InList(self):
+        return []
+
+    @property
+    def OutList(self):
+        return [self.LinkedObject] if self.LinkedObject is not None else []
+
+    @property
+    def PropertiesList(self):
+        return ["BodyId", "SSRole", "SSArray", "SSArrayIndex", "SSArrayNudge", "SSHidden", "Placement", "Label"]
+
+    def __eq__(self, other):
+        return isinstance(other, ArrayMember) and self.arr.Name == other.arr.Name and self.BodyId == other.BodyId
+
+    def __hash__(self):
+        return hash((self.arr.Name, self.BodyId))
+
+    def __repr__(self):
+        return f"<ArrayMember {self.BodyId} in {self.arr.Name}[{self.slot_idx}]>"
+
+
+class ArrayAssembly:
+    """Adapter presenting one station's multi-Body App::Part component in a Draft Link Array as an assembly."""
+
+    TypeId = "Napkin::ArrayAssembly"
+    SSRole = "assembly"
+    SSKind = "component"
+    SSPose = None
+    InList = ()
+
+    def __init__(self, model, arr, slot_idx, entry, members):
+        self._model = model
+        self.arr = arr
+        self.slot_idx = slot_idx
+        self._entry = entry
+        self.AssemblyId = entry["assembly_id"]
+        self.Label = entry.get("assembly_label") or self.AssemblyId
+        self.Name = f"{arr.Name}#asm#{self.AssemblyId}"
+        self.Group = list(members)
+        self.SSAnchor = members[0].BodyId if members else ""
+        self.SSParentArray = arr.Name if entry.get("index", slot_idx) == 0 else ""
+        self.SSPulledPiece = next((m.BodyId for m in members if getattr(m, "SSPulledFrom", "")), "")
+
+    def __eq__(self, other):
+        return isinstance(other, ArrayAssembly) and self.arr.Name == other.arr.Name and self.AssemblyId == other.AssemblyId
+
+    def __hash__(self):
+        return hash((self.arr.Name, self.AssemblyId))
+
+
+# ---------- Row-level helpers ----------
+
+def row_kind(obj):
+    """Canonical row kind: 'linear', 'ortho', 'point', 'legacy', or None."""
+    if obj is None or getattr(obj, "SSRole", "") != "array":
+        return None
+    ak = getattr(obj, "SSArrayKind", "")
+    if ak in ("linear", "ortho", "point"):
+        return ak
+    return "legacy"
+
+
+def is_native_row(obj):
+    return row_kind(obj) in ("linear", "ortho", "point")
+
+
+def linear_host_body(arr):
+    """The PartDesign::Body owning a PartDesign::LinearPattern row."""
+    return arr.getParentGeoFeatureGroup() if arr is not None and hasattr(arr, "getParentGeoFeatureGroup") else None
+
+
+def row_host(arr):
+    """Object carrying a row's placement (host Body for LinearPattern, else the row object itself)."""
+    return linear_host_body(arr) if row_kind(arr) == "linear" else arr
+
+
+def linear_row_of(body):
+    """The PartDesign::LinearPattern inside a host Body, or None."""
+    for feature in getattr(body, "Group", ()):
+        if row_kind(feature) == "linear":
+            return feature
+    return None
+
+
+def is_board_container(obj):
+    return obj is not None and obj.TypeId == "PartDesign::Body" and hasattr(obj, "Tip")
+
+
+def is_array_assembly(obj):
+    return isinstance(obj, ArrayAssembly)
+
+
+# ---------- Placement, outside-stack & shape helpers ----------
+
+def parent_placement(obj):
+    """Accumulated placement of any enclosing App::Part containers (identity when at document root)."""
+    grp = obj.getParentGeoFeatureGroup() if hasattr(obj, "getParentGeoFeatureGroup") else None
+    if grp is None:
+        return App.Placement()
+    chain = []
+    while grp is not None:
+        chain.append(grp.Placement)
+        grp = grp.getParentGeoFeatureGroup() if hasattr(grp, "getParentGeoFeatureGroup") else None
+    pl = App.Placement()
+    for p in reversed(chain):
+        pl = pl.multiply(p)
+    return pl
+
+
+def outside_dependents(scope):
+    return [obj for obj in scope.InList if getattr(obj, "SSOutsideScope", None) == scope]
+
+
+def outside_features(scope):
+    return [obj for obj in outside_dependents(scope) if obj.SSRole == "outside-feature"]
+
+
+def outside_base(feature):
+    if feature.TypeId == "Part::Compound":
+        return next(iter(feature.Links), None)
+    return feature.Base
+
+
+def outside_tip(scope):
+    features = outside_features(scope)
+    bases = {base.Name for feature in features if (base := outside_base(feature)) is not None}
+    return next((feature for feature in features if feature.Name not in bases), None)
+
+
+def outside_scope_of(obj):
+    if isinstance(obj, ArrayMember):
+        return obj.arr
+    if (scope := getattr(obj, "SSOutsideScope", None)) is not None and obj.SSRole == "body":
+        return scope
+    owner = obj.getParentGeoFeatureGroup() if hasattr(obj, "getParentGeoFeatureGroup") else None
+    if getattr(owner, "SSRole", "") == "assembly" and getattr(owner, "SSKind", "") == "component":
+        return owner
+    return obj if obj.TypeId == "App::Link" else None
+
+
+def single_board_tip(obj):
+    """Tip feature representing a single unpatterned board for a Body definition."""
+    lp = linear_row_of(obj)
+    if lp is not None and getattr(lp, "BaseFeature", None) is not None:
+        return lp.BaseFeature
+    return getattr(obj, "Tip", None)
+
+
+def mirror_source_of(mirror):
+    """The body a mirror reflects, stepping over mirror-input / mirror-placed-source wrappers."""
+    s = mirror.Source
+    if getattr(s, "SSRole", None) == "mirror-input":
+        s = s.Links[0]
+    return s.LinkedObject if getattr(s, "SSRole", "") == "mirror-placed-source" else s
+
+
+def mirror_plane_of(mirror):
+    pl = parent_placement(mirror)
+    return pl.multVec(mirror.Base), pl.Rotation.multVec(mirror.Normal)
+
+
+def native_world_shape(obj):
+    lo = getattr(obj, "LinkedObject", None) if getattr(obj, "TypeId", "") == "App::Link" else None
+    if lo is not None and (lp := linear_row_of(lo)) is not None and getattr(lp, "BaseFeature", None) is not None:
+        base = lp.BaseFeature.Shape
+        if base is None or base.isNull():
+            return Part.Shape()
+        shape = base.copy()
+        shape.transformShape(obj.Placement.toMatrix(), True)
+    else:
+        shape = Part.getShape(obj)
+    parent_pl = parent_placement(obj)
+    if not parent_pl.isIdentity(1e-9) and shape is not None and not shape.isNull():
+        shape = shape.copy()
+        shape.transformShape(parent_pl.toMatrix(), True)
+    return shape
+
+
+def outside_member_shape(shape, tip):
+    if shape.isNull():
+        return shape
+    # Station identities come from overlap with the placed upstream definitions.
+    # FreeCAD can reorder its solids after a recompute or split one board into several.
+    bounds = shape.BoundBox
+    solids = [solid for solid in BoardRef(None, tip).world_shape().Solids
+              if bounds.intersect(solid.BoundBox) and solid.common(shape).Volume > 1e-3]
+    if not solids:
+        return Part.Shape()
+    return solids[0] if len(solids) == 1 else Part.makeCompound(solids)
+
+
+_outside_member_shape = outside_member_shape
+
+
+def board_kind(obj):
+    """Canonical kind string for any Napkin board object."""
+    if isinstance(obj, ArrayMember):
+        rk = row_kind(obj.arr)
+        if rk == "linear":
+            return "linear_station"
+        if rk == "ortho":
+            return "ortho_station"
+        return "point_station"
+    t = getattr(obj, "TypeId", "")
+    if t == "App::Link":
+        return "link"
+    if t == "Part::Mirroring":
+        return "mirror"
+    return "body"
+
+
+# ---------- BoardRef ----------
+
+class BoardRef:
+    """Stateless view of one board reference in a Napkin document (H340)."""
+
+    __slots__ = ("_model", "obj")
+
+    def __init__(self, model, obj):
+        self._model = model
+        self.obj = obj
+
+    @property
+    def id(self):
+        return getattr(self.obj, "BodyId", "")
+
+    @property
+    def kind(self):
+        return board_kind(self.obj)
+
+    @property
+    def is_body(self):
+        return self.kind == "body"
+
+    @property
+    def is_link(self):
+        return self.kind == "link"
+
+    @property
+    def is_station(self):
+        return isinstance(self.obj, ArrayMember)
+
+    @property
+    def is_linear_station(self):
+        return self.kind == "linear_station"
+
+    @property
+    def is_instance(self):
+        return self.is_link or self.is_station
+
+    @property
+    def is_mirror(self):
+        return self.kind == "mirror"
+
+    @property
+    def motion_path(self):
+        return "Base" if self.is_mirror else "Placement.Base"
+
+    @property
+    def label_target(self):
+        return self.obj.arr if self.is_station else self.obj
+
+    @property
+    def mirror_source(self):
+        return mirror_source_of(self.obj) if self.is_mirror else None
+
+    @property
+    def mirror_root(self):
+        cur = self.obj
+        while getattr(cur, "TypeId", "") == "Part::Mirroring":
+            cur = mirror_source_of(cur)
+        return BoardRef(self._model, cur)
+
+    @property
+    def mirror_plane(self):
+        return mirror_plane_of(self.obj) if self.is_mirror else None
+
+    @property
+    def definition(self):
+        """The PartDesign::Body whose features an edit changes."""
+        obj = self.mirror_root.obj
+        dfn = obj.LinkedObject if (isinstance(obj, ArrayMember) or getattr(obj, "TypeId", "") == "App::Link") else obj
+        if dfn is not None and not is_board_container(dfn) and hasattr(dfn, "getParentGeoFeatureGroup"):
+            parent = dfn.getParentGeoFeatureGroup()
+            if is_board_container(parent):
+                return parent
+        return dfn
+
+    @property
+    def placement(self):
+        return self.obj.Placement
+
+    @property
+    def parent_placement(self):
+        return App.Placement() if self.is_station else parent_placement(self.obj)
+
+    @property
+    def world_placement(self):
+        if self.is_station:
+            return self.obj.Placement
+        ppl = parent_placement(self.obj)
+        return self.obj.Placement if ppl.isIdentity(1e-9) else ppl.multiply(self.obj.Placement)
+
+    @property
+    def can_fit_native_bound(self):
+        return self.is_body and parent_placement(self.obj).isIdentity(1e-9)
+
+    @property
+    def native_source_object(self):
+        if self.is_linear_station:
+            return self.obj.arr.BaseFeature
+        if self.is_station:
+            return self.obj.LinkedObject
+        return self.obj
+
+    @property
+    def row(self):
+        if self.is_station:
+            return self.obj.arr
+        return self._model.row_slot(self.obj) if self._model is not None else None
+
+    @property
+    def row_kind(self):
+        return row_kind(self.row)
+
+    @property
+    def row_host(self):
+        r = self.row
+        return row_host(r) if r is not None else None
+
+    @property
+    def outside_scope(self):
+        return outside_scope_of(self.obj)
+
+    @property
+    def outside_frame(self):
+        scope = self.outside_scope
+        return row_host(scope) if scope is not None else None
+
+    @property
+    def outside_tip(self):
+        if self.is_station:
+            tip = outside_tip(self.obj.arr)
+            if tip is not None:
+                return tip
+            if self.is_linear_station:
+                host = linear_host_body(self.obj.arr)
+                if host is not None and host.Tip is not self.obj.arr:
+                    return host
+            return None
+        scope = self.outside_scope if getattr(self.obj, "SSRole", "") == "body" else None
+        return outside_tip(scope) if scope is not None else None
+
+    @property
+    def outside_mode(self):
+        if self.is_linear_station:
+            return "after_pattern"
+        sep = getattr(self.obj, "SSOutsideScope", None)
+        if row_kind(sep) == "linear":
+            return "after_pattern"
+        return "stack" if self.outside_scope is not None else None
+
+    def upstream_shape(self):
+        """Evaluated world shape of this single board/station beneath any outside stack."""
+        obj = self.obj
+        if isinstance(obj, ArrayMember):
+            dfn = obj.LinkedObject
+            tip = obj.arr.BaseFeature if row_kind(obj.arr) == "linear" else single_board_tip(dfn)
+            base = tip.Shape if tip is not None and not tip.Shape.isNull() else Part.getShape(dfn)
+            if base is None or base.isNull():
+                return Part.Shape()
+            shape = base.copy()
+            shape.transformShape(obj.Placement.toMatrix(), True)
+            return shape
+        return native_world_shape(obj)
+
+    def world_shape(self):
+        """Evaluated world shape of this single board/station, including any outside stack."""
+        obj = self.obj
+        if isinstance(obj, ArrayMember):
+            shape = self.upstream_shape()
+            outside = outside_tip(obj.arr)
+            if outside is not None:
+                return _outside_member_shape(shape, outside)
+            if row_kind(obj.arr) == "linear":
+                lp = obj.arr
+                body = linear_host_body(lp)
+                if body is not None and body.Tip is not lp and not body.Shape.isNull():
+                    return _outside_member_shape(shape, body)
+            return shape
+        shape = native_world_shape(obj)
+        scope = outside_scope_of(obj) if getattr(obj, "SSRole", "") == "body" else None
+        if scope is not None and (tip := outside_tip(scope)) is not None:
+            return _outside_member_shape(shape, tip)
+        return shape
+
+    def visible_bounds(self):
+        """World BoundBox from already-evaluated native .Shape without calling Part.getShape on links."""
+        obj = self.obj
+        if not obj.Visibility:
+            return None
+        if isinstance(obj, ArrayMember):
+            tip = obj.arr.BaseFeature if row_kind(obj.arr) == "linear" else single_board_tip(obj.LinkedObject)
+            shape = getattr(tip, "Shape", None)
+            if shape is None or shape.isNull():
+                return None
+            placed = Part.Shape(shape)
+            placed.Placement = obj.Placement.multiply(placed.Placement)
+            return placed.BoundBox if placed.BoundBox.isValid() else None
+        source = obj.LinkedObject if self.is_link else obj
+        if source is None:
+            return None
+        is_container = source.TypeId == "App::Part"
+        feature = source.Tip if is_container else source
+        shape = getattr(feature, "Shape", None)
+        if shape is None or shape.isNull():
+            return None
+        if is_container:
+            shape = Part.Shape(shape)
+            shape.Placement = obj.Placement.multiply(shape.Placement)
+        elif obj is not source:
+            shape = Part.Shape(shape)
+            shape.Placement = obj.Placement.multiply(source.Placement.inverse()).multiply(shape.Placement)
+        else:
+            ppl = parent_placement(obj)
+            if not ppl.isIdentity(1e-9):
+                shape = Part.Shape(shape)
+                shape.Placement = ppl.multiply(shape.Placement)
+        return shape.BoundBox if shape.BoundBox.isValid() else None
+
+    def shape_key(self):
+        """Fast geometry cache key from FreeCAD's shape handles (~10 us)."""
+        obj = self.obj
+        scope = outside_scope_of(obj) if getattr(obj, "SSRole", "") == "body" else None
+        if scope is not None and (tip := outside_tip(scope)) is not None:
+            return ("outside", obj.Name, tip.Shape.hashCode(), str(parent_placement(tip)))
+        t = obj.TypeId
+        if t == "Napkin::ArrayMember":
+            if row_kind(obj.arr) == "linear":
+                lp = obj.arr
+                body = linear_host_body(lp)
+                bf = getattr(lp, "BaseFeature", None)
+                tip = getattr(body, "Tip", None)
+                return ("LM", lp.Name, obj.slot_idx, bf.Shape.hashCode() if bf is not None else 0,
+                        tip.Shape.hashCode() if tip is not None else 0, str(obj.Placement))
+            lo = obj.LinkedObject
+            return ("AM", obj.arr.Name, obj.slot_idx,
+                    BoardRef(self._model, lo).shape_key()[1:] if lo is not None else None, str(obj.Placement))
+        if t == "App::Link":
+            return ("L", obj.Name, BoardRef(self._model, obj.LinkedObject).shape_key()[1:],
+                    str(obj.Placement), str(parent_placement(obj)))
+        if t == "PartDesign::Body":
+            tip = getattr(obj, "Tip", None)
+            h = tip.Shape.hashCode() if tip is not None and not tip.Shape.isNull() else obj.Shape.hashCode()
+            return ("B", obj.Name, h, str(obj.Placement), str(parent_placement(obj)))
+        return ("S", obj.Name, obj.Shape.hashCode(), str(obj.Placement), str(parent_placement(obj)))
+
+    def held_shape(self):
+        """The shape handle whose hashCode shape_key reads for this board."""
+        obj = self.obj
+        scope = outside_scope_of(obj) if getattr(obj, "SSRole", "") == "body" else None
+        if scope is not None and (tip := outside_tip(scope)) is not None:
+            return tip.Shape
+        if self.is_instance:
+            lo = obj.LinkedObject
+            return BoardRef(self._model, lo).held_shape() if lo is not None else None
+        if self.is_body:
+            return getattr(getattr(obj, "Tip", None), "Shape", None)
+        return getattr(obj, "Shape", None)
+
+    def edit_frame(self):
+        """Container that an inside edit lands in, and the world -> container Frame."""
+        fr = Frame()
+        obj = self.obj
+        while getattr(obj, "TypeId", "") == "Part::Mirroring":
+            fr.mirror(*mirror_plane_of(obj))
+            obj = mirror_source_of(obj)
+        if isinstance(obj, ArrayMember):
+            fr.into(obj.Placement)
+            obj = obj.LinkedObject
+        else:
+            ppl = parent_placement(obj)
+            if not ppl.isIdentity(1e-9):
+                fr.into(ppl)
+            if getattr(obj, "TypeId", "") == "App::Link":
+                fr.into(obj.Placement)
+                obj = obj.LinkedObject
+            else:
+                fr.into(obj.Placement)
+        if not is_board_container(obj):
+            raise OpError(f"'{obj.Label}' is not a Napkin board")
+        return obj, fr
+
+    def inside_target(self):
+        """Where an inside feature goes: (definition_body, Frame, linear_pattern_or_None)."""
+        body, fr = self.edit_frame()
+        pattern = self.obj.arr if self.is_linear_station else None
+        return body, fr, pattern
