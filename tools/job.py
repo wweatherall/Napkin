@@ -2618,6 +2618,7 @@ HOLDER_ACTIVE_MIN = 30
 def _active_lock_holder(root, now):
     """The integrator lock's holder if it was active in the last HOLDER_ACTIVE_MIN minutes, else None."""
     try:
+        import integrator
         held = integrator.read(integrator.lock_path(root))
         seen = datetime.datetime.strptime(held["seen"], "%Y-%m-%d %H:%M:%S").timestamp()
     except (OSError, ValueError, KeyError, TypeError):
