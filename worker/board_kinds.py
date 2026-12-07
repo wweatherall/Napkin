@@ -540,13 +540,17 @@ class BoardRef:
             return ("AM", obj.arr.Name, obj.slot_idx,
                     BoardRef(self._model, lo).shape_key()[1:] if lo is not None else None, str(obj.Placement))
         if t == "App::Link":
-            return ("L", obj.Name, BoardRef(self._model, obj.LinkedObject).shape_key()[1:],
+            lo = obj.LinkedObject
+            return ("L", obj.Name, BoardRef(self._model, lo).shape_key()[1:] if lo is not None else None,
                     str(obj.Placement), str(parent_placement(obj)))
         if t == "PartDesign::Body":
             tip = getattr(obj, "Tip", None)
-            h = tip.Shape.hashCode() if tip is not None and not tip.Shape.isNull() else obj.Shape.hashCode()
+            h = tip.Shape.hashCode() if tip is not None and not tip.Shape.isNull() else (
+                obj.Shape.hashCode() if getattr(obj, "Shape", None) is not None else 0)
             return ("B", obj.Name, h, str(obj.Placement), str(parent_placement(obj)))
-        return ("S", obj.Name, obj.Shape.hashCode(), str(obj.Placement), str(parent_placement(obj)))
+        shp = getattr(obj, "Shape", None)
+        return ("S", obj.Name, shp.hashCode() if shp is not None else 0,
+                str(getattr(obj, "Placement", "")), str(parent_placement(obj)))
 
     def held_shape(self):
         """The shape handle whose hashCode shape_key reads for this board."""
