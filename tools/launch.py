@@ -242,7 +242,9 @@ def resume_command(agent, resume_cmd, worktree, prompt_file, space=None, root=No
         run = f"codex resume -C {shlex.quote(worktree)} {resume_cmd[len('codex resume '):]} {first}"
     elif agent == "claude" and root:
         wt = shlex.quote(worktrees_dir(root))
-        run = f"{resume_cmd} --add-dir {wt} {first}"
+        # The prompt goes BEFORE --add-dir: that option takes a list, so a prompt after it is read as one more folder
+        # and the session opens with nothing to do (H332: H327's resume sat idle, its prompt never reached it).
+        run = f"{resume_cmd} {first} --add-dir {wt}"
         # Claude files a session under the folder it started in (workers start in comitatus): resumed anywhere
         # else, `claude --resume` can't find it and sits idle, the prompt unrun (H306, 2026-12-06).
         home = claude_session_cwd(resume_cmd.split()[-1])

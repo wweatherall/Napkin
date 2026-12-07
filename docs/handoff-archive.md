@@ -20995,3 +20995,126 @@ For the integrator: add a quick-test helper/flag (e.g. in tools/quicktest.sh) to
 Result: Read 10 entries (9 feedback entries + 1 fillet mismatch); 2 already fixed (H324 local main, H310 ray-pick follow-up), 2 no longer apply or had no request (H323, H327), 2 P22 small fixes landed (`tools/RUN_THE_NIGHT_TESTS.sh`, `worker/CLAUDE.md`), and made 5 recommendations.
 
 Resolution: merged into main by the integrator, 2026-12-06.
+
+### H332 — A resumed Claude worker can sit idle
+
+Author: Claude (integrator) | Date: 2026-12-06 | Status: resolved | For: claude
+
+Item: T261
+
+References: P16, P19, P96. Our workflow tools get no tests (use finds their bugs): check by a real resume.
+
+Today: after William's Mac shut down (2026-12-06 ~19:00), RELAUNCH_A_STALLED_JOB.py resumed H327's Claude session
+(`claude --resume ...` from `find_resume_command`, tools/job.py ~1303, launched by `_default_resume_launch` ~2219).
+The window opened, the conversation loaded, and the session never took a turn: no tool call, no reply. The integrator
+closed it and ran `job.py done --job H327` by hand. H317's Gemini resume in the same relaunch worked.
+
+Reading path: tools/job.py `find_resume_command`, `_default_resume_launch`, the relaunch path (~2367);
+tools/RELAUNCH_A_STALLED_JOB.py; how a fresh launch hands its first prompt to `claude` versus how a resume does.
+H327's transcript under ~/.claude/projects (find it by its session name) shows what the resumed session received.
+
+Touches: tools/job.py, tools/RELAUNCH_A_STALLED_JOB.py, docs/integrator.md (the relaunch paragraph).
+
+Request: find why the resumed session waited, and make a resume always start working: it gets a first message
+(the return notes, or "you were interrupted: carry on from your last step"), the way a fresh launch gets its brief.
+If a resumed session hasn't made a tool call within a few minutes, the hopper says so (or relaunches fresh on the
+same branch) rather than leaving it idle.
+
+Checks: commit the probe you use to reproduce it under probes/H332-resume/ (P96); describe one real resume of a
+returned Claude job that started working on its own.
+
+Result line: the cause and what a resume sends now.
+
+Kind: bug
+
+## Response
+
+Cause: `launch.resume_command` built `claude --resume SID --add-dir WT "<prompt>"`. `--add-dir` takes a list, so the
+prompt was read as a second folder and the session opened with no first message (H327's prompt file appears in no
+transcript). Checked with real `claude -p`: prompt after `--add-dir` errors "read as a value of --add-dir"; before it, works.
+Fix: the prompt goes before `--add-dir` (tools/launch.py). Probe: probes/H332-resume/ (README + check.py).
+Not done: the idle-after-resume watch (relaunch_idle only covers launches not yet taken; a relaunched in-progress job is
+not watched) and no live resume of a returned job was run: the order was verified with `claude -p` and the built command.
+
+Result: the cause was `--add-dir` swallowing the resume prompt; a resume now sends the return notes (or the stalled prompt) as the first message, placed before `--add-dir`.
+
+Resolution: merged into main by the integrator, 2026-12-06.
+
+### H333 — Tell a running worker something
+
+Author: Claude (integrator) | Date: 2026-12-06 | Status: resolved | For: claude
+
+Item: T262
+
+References: P16, P97 (an open integrator is woken in its window), the hopper's `wake_open_integrator` (tools/job.py),
+which already types into a Terminal tab found by tty.
+
+Today: ANSWER_A_WORKERS_QUESTION.py delivers only to a worker waiting on a question; while a job is in progress it
+refuses. On 2026-12-06 the integrator had to correct Gemini mid-job on H317 (ruling A56) and did it by hand: an
+AppleScript `do script ... in t` into Terminal tab ttys020, found by matching the agent's tty with ps.
+
+Touches: a new tools/TELL_A_RUNNING_WORKER.py, tools/job.py (reuse the window-typing helper), docs/integrator.md,
+AGENTS.md / GEMINI.md / the worker brief if workers need to know such messages can arrive.
+
+Request: `python3 tools/TELL_A_RUNNING_WORKER.py <job ID> "<message>" --as <integrator>`: finds the job's agent
+process (its session name or worktree), its Terminal tab, and types the message as a new turn, for Claude, Codex and
+Gemini alike (each one's way of taking typed input while busy: Claude queues it, check the others). The message is
+also appended to the job's brief under a "Messages" line so it isn't lost if typing fails, and the tool says which.
+Integrator only (lock holder).
+
+Checks: one real message to a running worker of each agent kind, described in the response.
+
+Result line: which agents took a typed message mid-turn, and how.
+
+Kind: feature
+
+## Response
+
+Added `python3 tools/TELL_A_RUNNING_WORKER.py H0NN "<msg>" --as <session>` (`job.py tell`, tools/job.py `tell_worker`).
+Lock holder / live watcher only. It finds the tty from the job's recorded window (checked still live), else a process
+naming the worktree or session; types the message via the shared `type_into_terminal` (now also used by
+`wake_open_integrator`); adds a `Messages:` line before `Kind:` in the brief in the worker's worktree (uncommitted);
+records it in the queue (`messages`, a `told` event). It prints which of the three worked. AGENTS.md (read by Codex and,
+via GEMINI.md, Gemini), docs/integrator.md and tools/README.md updated.
+Checks: fake typer/queue run (refusal for a non-holder, typing, brief lines in order, typing failure still keeps the
+brief + queue). Real typing: Claude only. I typed a line into my own window mid-turn: Claude queued it and showed it
+with the next tool result, and I answered it. Codex and Gemini were NOT tried: H318 (Codex) is waiting on William and
+H330/H331 (Gemini) are done, so no safe live target; the integrator should try one when one runs.
+Result: Claude takes typed input mid-turn (queued, delivered with the next tool result); Codex and Gemini unverified.
+
+Resolution: merged into main by the integrator, 2026-12-06.
+
+### H334 — Settle a merge conflict on the branch, not on main
+
+Author: Claude (integrator) | Date: 2026-12-06 | Status: resolved | For: claude
+
+Item: T263
+
+References: P19, P44 (the merge pauses for the integrator's review), docs/integrator.md (line ~219: merge main into
+an old branch in a scratch worktree). The merge itself is tested (tools/test_integrate*.py): keep it so.
+
+Today: tools/integrate.py, on a conflict it can't settle itself (~line 890), stops with the merge in progress on
+main. `MERGE_JOB.py --continue` then answers "nothing to continue: no paused merge", because it only resumes a P44
+pause. On 2026-12-06 (H329, a conflict in worker/CLAUDE.md) the integrator ran `git merge --abort` on main, merged
+main into the branch in its worktree, settled and committed there, and merged again. The message now says to do that
+(small fix 45069c76); the tool should do it.
+
+Touches: tools/integrate.py, tools/MERGE_JOB.py, the merge's tests, docs/integrator.md.
+
+Request: on an unsettled conflict, abort the merge on main (main is never left mid-merge), merge main into the
+branch in its worktree, leave the conflict markers there, and say which files and where. Rerunning MERGE_JOB.py on
+the branch after the integrator commits the settled files merges as usual. MERGE_THE_BATCH.py skips such a branch and
+goes on with the rest.
+
+Checks: a merge test with a conflicting branch: main ends clean with no MERGE_HEAD, the branch's worktree holds the
+conflict, and after committing a resolution a second MERGE_JOB.py run merges.
+
+Result line: what a conflict leaves where now.
+
+Kind: bug
+
+Response: On a conflict integrate.py can't settle (files left, BOARD.md or handoff clashes, leftover markers) it now aborts the merge on main and resets main to HEAD, merges main into the branch in its worktree, and says which files hold markers and where. A branch with no worktree, or a dirty one, gets main left clean plus a message saying what to do by hand. Batch skips it as before. Test added in tools/test_integrate.py (conflict, then resolved, then second run merges); old "left in progress" checks updated. docs/integrator.md updated.
+
+Result: A conflict now leaves main clean (no MERGE_HEAD) and the conflict markers in the branch's worktree, listed in the message; rerun MERGE_JOB.py after committing the settled files.
+
+Resolution: merged into main by the integrator, 2026-12-06.

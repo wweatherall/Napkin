@@ -76,8 +76,9 @@ try:
 finally:
     os.chdir(cwd)
 check("a conflict in another file stops the merge", rc == 1 and "notes.md" in out.getvalue(), out.getvalue())
-check("it is still unmerged afterwards (nothing staged over it)",
-      "notes.md" in sh(root, "git", "diff", "--name-only", "--diff-filter=U").stdout)
+check("main is left clean afterwards: no merge in progress, nothing staged (H334)",
+      sh(root, "git", "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode != 0
+      and not sh(root, "git", "status", "--porcelain", "--untracked-files=no").stdout.strip())
 check("and nothing was committed", sh(root, "git", "log", "--oneline", "-1").stdout.split()[1:3] == ["main", "edit"])
 shutil.rmtree(root)
 
@@ -400,9 +401,9 @@ sh(root, "git", "checkout", "-q", "main")
 head0 = sh(root, "git", "rev-parse", "HEAD").stdout
 rc, said = run_integrate("agent/c", "--as", "tester", "--no-gate")
 check("board merge: both editing the same section stops it, nothing committed",
-      rc == 1 and "both changed" in said and "If you're not the integrator" in said
-      and sh(root, "git", "rev-parse", "HEAD").stdout == head0, said)
-sh(root, "git", "merge", "--abort")
+      rc == 1 and "BOARD.md" in said and "Main is clean" in said
+      and sh(root, "git", "rev-parse", "HEAD").stdout == head0
+      and sh(root, "git", "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode != 0, said)
 shutil.rmtree(root)
 
 # 6b. A clean BOARD.md merge (H091): main's Order line, job table and Notes still stay when git merges without conflict.
@@ -1178,8 +1179,8 @@ finally:
 check("a branch that only changed the old generated lists merges, and main's handoff file is kept",
       rc_h1 == 0 and h_after == NEW_HANDOFF, (rc_h1, buf_hl.getvalue(), h_after))
 check("settle_handoff stops with a conflict when both main and branch changed hand-written text",
-      rc_hc == 1 and "both changed" in buf_hc.getvalue(), (rc_hc, buf_hc.getvalue()))
-sh(h_root, "git", "merge", "--abort")
+      rc_hc == 1 and "agent-handoff.md" in buf_hc.getvalue() and "Main is clean" in buf_hc.getvalue(),
+      (rc_hc, buf_hc.getvalue()))
 shutil.rmtree(h_root)
 
 # H175 item 3: --continue --regate after gate failure (fails if gate still fails, finishes on pass, removes state file)
@@ -1438,6 +1439,41 @@ check("batch leaves out the conflicting job and the one built on it, lists both,
       and "H303 (claude/h303): built on H302" in x_out
       and not sh(x_root, "git", "status", "--porcelain", "--untracked-files=no").stdout.strip(), x_out)
 shutil.rmtree(x_root)
+
+# H334: a conflict nobody settles leaves main clean; the branch's worktree holds it; after a resolution the merge runs.
+c_root = repo()
+write(c_root, "app.txt", "v0\n")
+sh(c_root, "git", "add", "-A"); sh(c_root, "git", "commit", "-qm", "base")
+c_wt = os.path.realpath(c_root) + "-wt"
+sh(c_root, "git", "worktree", "add", "-q", "-b", "claude/h334c", c_wt, "main")
+write(c_wt, "app.txt", "branch\n"); sh(c_wt, "git", "commit", "-qam", "branch edit")
+write(c_root, "app.txt", "main\n"); sh(c_root, "git", "commit", "-qam", "main edit")
+integrator.take(integrator.lock_path(c_root), "tester", out=lambda *a: None)
+cwd = os.getcwd(); os.chdir(c_root); c_buf = io.StringIO()
+try:
+    with contextlib.redirect_stdout(c_buf):
+        c_rc = integrate.main(["claude/h334c", "--as", "tester", "--no-gate"])
+finally:
+    os.chdir(cwd)
+c_out = c_buf.getvalue()
+check("an unsettled conflict leaves main clean (no MERGE_HEAD) and names the files and the branch's worktree",
+      c_rc == 1 and sh(c_root, "git", "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode != 0
+      and not sh(c_root, "git", "status", "--porcelain", "--untracked-files=no").stdout.strip()
+      and "app.txt" in c_out and c_wt in c_out, c_out)
+check("the conflict markers are in the branch's worktree, mid-merge",
+      "<<<<<<<" in open(os.path.join(c_wt, "app.txt")).read()
+      and sh(c_wt, "git", "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode == 0)
+write(c_wt, "app.txt", "settled\n"); sh(c_wt, "git", "add", "-A"); sh(c_wt, "git", "commit", "-qm", "settle")
+os.chdir(c_root); c_buf = io.StringIO()
+try:
+    with contextlib.redirect_stdout(c_buf):
+        c_rc = integrate.main(["claude/h334c", "--as", "tester", "--no-gate"])
+finally:
+    os.chdir(cwd)
+check("after the resolution is committed, a second run merges", c_rc == 0
+      and open(os.path.join(c_root, "app.txt")).read() == "settled\n", c_buf.getvalue())
+sh(c_root, "git", "worktree", "remove", "--force", c_wt)
+shutil.rmtree(c_root)
 
 # A brief main only re-statused (queued -> open on unblocking) while the job was taken settles to the branch's copy;
 # one whose text main changed too stays for a person.
