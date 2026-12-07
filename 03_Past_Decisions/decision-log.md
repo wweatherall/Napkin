@@ -442,7 +442,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T264 | Retire the old board layout: convert the last four old-layout files, then remove the Ap... | On the board (H336) |
 | T265 | Split worker/move.py: the row machinery (LinearPattern and Draft rows, spacing, nudges,... | On the board (H337) |
 | T266 | One protocol version: the window takes it from the worker's hello (keeping a minimum it... | On the board (H338) |
-| T267 | One board-kind layer in the worker: every module asks one adapter for a board's shape, ... | Open |
+| T267 | One board-kind layer in the worker: every module asks one adapter for a board's shape, ... | On the board (H340) |
 | T268 | Keep the reading cost data current: tests/reading_cost.json was last refreshed 2026-11-... | On the board (H339) |
 
 ## Tunables
