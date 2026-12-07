@@ -1,6 +1,6 @@
 ### H330 — Row copies report the whole row's volume
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: small
+Author: Claude (integrator) | Date: 2026-12-06 | Status: answered | For: small
 
 Item: T259
 
@@ -28,3 +28,12 @@ board's volume and box, and that after an outside cut only the cut station's vol
 Result line: the movetest volumes for b8-b10 after the fix.
 
 Kind: bug
+
+Response (Gemini, 2026-12-06):
+- Added `Model._linear_row_of_body` and `Model._single_board_tip` in `worker/model.py` to unwrap a `PartDesign::LinearPattern` inside a `pattern-host` Body back to its `BaseFeature` (even when outside features follow the pattern).
+- Updated `Model._array_member_shape` and `Model._native_world_shape` (`App::Link` case) in `worker/model.py` to use the single-board `BaseFeature` when the linked Body contains a `LinearPattern` (fixing `App::Link` row copies such as `movetest` b8-b10 and any Draft Ortho/Point `ArrayMember` referencing a `pattern-host` Body).
+- Updated `Session.export` in `worker/session.py` to use `m._single_board_tip(dfn)` for `size`.
+- Added `_row_station_exports` in `worker/scenario/88_array_stacking.py` checking `/3` row station `volume_mm3`, `world_bbox`, and `size` before and after an outside cut on one station, including copies of a `pattern-host` Body and conversion to Draft Point.
+- Verified `tools/TEST_YOUR_CODE_THOROUGHLY.sh --gate-ui-only` (`movetest same | 9 boards, 7 ops`) and `tools/TEST_YOUR_CODE_FAST.sh` (QUICK 673/673, 35/35 feature suites, `SCENARIO TESTS: 1720 passed, 0 failed`).
+
+Result: movetest volumes for b8-b10 are 2400000.0, 2400000.0, 2400000.0 mm3 (world_bbox [200.0, 200.0, 80.0, 220.0, 500.0, 480.0], [200.0, 400.0, 80.0, 220.0, 700.0, 480.0], [200.0, 600.0, 80.0, 220.0, 900.0, 480.0]).
