@@ -91,3 +91,30 @@ The face reference includes the outside panel hole that A52 now permits and the 
 Follow-up: the recorded Move suite reports three /3 copies at 12,000,000 mm³ each instead of 2,400,000 mm³.
 The pre-H308 branch produces the same positions, volumes, cuts and operation statuses in that suite.
 Result: 6832071f; day gate passed 673 viewport, 1,761 deep scenario and 349 contract checks, five recorded suites match and Move reproduces its pre-H308 difference; editable Part Cut, Fuse and Compound stack over the row or component in its own frame.
+
+Response to A57 review — Codex, 2026-12-06
+
+Merged main at `810813d4`. A single-board row keeps its outside Pads and Pockets after the LinearPattern in the
+same Body. Inside sketches and features insert before the pattern, even with an outside feature already present.
+Option keeps a separate Body that follows the row. Draft rows and standalone components keep the native Part stack.
+An off-axis conversion to a Draft Point array retains the outside sketches and their fixed row coordinates. Make
+Unique preserves the picked station's geometry without retaining a reference to the original pattern. The scope
+rules and old-journal replay still work. The new scenario checks the single Body's Pad → LinearPattern → Pocket
+sequence, an inline row where the through-Pocket reaches only one station, and Make Unique on the cut station.
+
+Changed from the brief: A57 supersedes the earlier Part stack for LinearPattern rows. `worker/assembly.py` carries
+the native profiles through shared-piece conversion, `worker/visibility.py` keeps the independent Option Body visible,
+and `worker/export.py` keeps post-pattern tools out of repeated per-board cut metadata.
+
+Move reproduced on main at `810813d4`. The recorded `movetest` reports `b8`, `b9` and `b10` at 12,000,000 mm³
+each. The reference expects 2,400,000 mm³ each. Operation statuses match. The subsequent main commit
+`2488b564` changes three workflow documents and leaves the running code and Move recording identical.
+The reproduction ran from this worktree:
+
+```sh
+mkdir -p scratch/h308-a57-main scratch/h308-a57-baseline
+git archive 810813d4 | tar -xf - -C scratch/h308-a57-main
+python3 tools/job.py run -- zsh -c 'export TMPDIR="$PWD/scratch/h308-a57-baseline"; cd scratch/h308-a57-main && tools/TEST_YOUR_CODE_THOROUGHLY.sh --gate-ui-only'
+```
+
+Result: 044fd0db; quick suite passed 673 viewport, 1,717 scenario and 349 contract checks; A57 puts outside Pocket and Pad in the LinearPattern Body, with the Part stack retained for Draft rows and standalone components. Move mismatch reproduced on main 810813d4.
