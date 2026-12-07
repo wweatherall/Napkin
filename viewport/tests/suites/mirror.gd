@@ -18,7 +18,7 @@ func run() -> void:
 	await harness._key(KEY_B)                             # switch off separate-board mode for the face pull
 	await harness._view(Vector3(60, 150, 110), 50, 0, 1.3)
 	await harness._rect(Vector3(20, 3, 103), Vector3(20, 120, 115), "300,20")
-	await harness._push(Vector3(20, 150, 110), Vector3(60, 150, 110), "30")
+	await harness._push(Vector3(20, 150, 110), Vector3(60, 150, 110), "30", true)
 	await harness._wait_wave()
 	# MIRROR across an X plane: click the +x face, slide the plane, type 300 past the board
 	await harness._view(Vector3(350, 150, 200), 40, -22, 2.3)

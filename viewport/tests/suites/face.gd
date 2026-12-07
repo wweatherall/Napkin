@@ -20,12 +20,12 @@ func run() -> void:
 	await harness._rect(Vector3(20, 3, 203), Vector3(20, 120, 215), "300,20")
 	await harness._push(Vector3(20, 150, 210), Vector3(120, 150, 210), "250")
 	await harness._checkpoint("S2_side_face_new_board")
-	# S3: same face, New board OFF -> merges into the panel
+	# S3: Option makes the cleat a separate piece in the panel component.
 	await harness._key(KEY_B)
 	await harness._view(Vector3(60, 150, 110), 50, 0, 1.3)     # level camera: the shelf above no longer hides this spot
 	await harness._rect(Vector3(20, 3, 103), Vector3(20, 120, 115), "300,20")
-	await harness._push(Vector3(20, 150, 110), Vector3(60, 150, 110), "30")
-	await harness._checkpoint("S3_side_face_merge")
+	await harness._push(Vector3(20, 150, 110), Vector3(60, 150, 110), "30", true)
+	await harness._checkpoint("S3_side_face_component")
 	# S4: pocket in the top face of the shelf (cut 10 deep)
 	await harness._view(Vector3(150, 150, 220), 30, -50, 1.4)
 	await harness._rect(Vector3(100, 100, 220), Vector3(130, 120, 220), "60,40")
@@ -36,7 +36,7 @@ func run() -> void:
 	await harness._rect(Vector3(0, 147, 303), Vector3(0, 120, 315), "100,40")
 	await harness._push(Vector3(0, 100, 320), Vector3(-30, 100, 320), "-20")
 	await harness._checkpoint("S5_through_hole_side_face")
-	# S6: rectangle that overhangs the shelf's end face, merged (New board still OFF)
+	# S6: the default pull joins a profile that overhangs the end of the shelf.
 	await harness._view(Vector3(270, 150, 210), 60, -18, 1.3)
 	await harness._rect(Vector3(270, 3, 203), Vector3(270, 100, 215), "300,40")
 	await harness._push(Vector3(270, 150, 210), Vector3(300, 150, 210), "20")
@@ -46,9 +46,9 @@ func run() -> void:
 	await harness._view(Vector3(420, 20, 160), -38, -24, 1.5)
 	await harness._rect(Vector3(400, 0, 0), Vector3(420, 20, 0), "40,40")
 	await harness._push(Vector3(420, 20, 0), Vector3(420, 20, 200), "300")
-	await harness._key(KEY_B)   # OFF: merge the cap into the (still draft) post
+	await harness._key(KEY_B)   # OFF: Option groups the cap with the post.
 	await harness._rect(Vector3(403, 3, 300), Vector3(430, 30, 300), "40,40")
-	await harness._push(Vector3(420, 20, 300), Vector3(420, 20, 310), "20")
+	await harness._push(Vector3(420, 20, 300), Vector3(420, 20, 310), "20", true)
 	await harness._checkpoint("S7_chain_on_draft")
 	await harness._view(Vector3(220, 150, 180), 35, -28, 1.9)
 	await harness._shot("S8_overview")
