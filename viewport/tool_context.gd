@@ -288,6 +288,9 @@ class SelectionCapability extends _Capability:
 	func context_assembly() -> String:
 		return _sel.context_assembly()
 
+	func outside_push_scope(body: String) -> bool:
+		return _sel.outside_push_scope(body)
+
 	func edit_blocked(body: String) -> bool:
 		"""True (and selection says why in the status bar) when this board can't be edited from here."""
 		return _sel.edit_blocked(body)

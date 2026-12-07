@@ -1,6 +1,6 @@
 [
  {
-  "id": "b1_54dfa0098a298750dbe58476c40c5a99",
+  "id": "b1_c98b0467b3fc03daa989ace2dd7e35d4",
   "material": "",
   "component": null,
   "grain": [
@@ -26,7 +26,7 @@
    300.0,
    400.0
   ],
-  "volume_mm3": 2400000.0,
+  "volume_mm3": 2320000.0,
   "cuts": [],
   "stock_frame": {
    "label": "Board 1",
@@ -57,15 +57,15 @@
     300.0,
     400.0
    ],
-   "plane": "Rect",
-   "extrusion": "Extrude",
+   "plane": "Sketch",
+   "extrusion": "Pad",
    "fitted": false,
    "reverse": false,
    "linked_axis": -1,
    "result": "",
    "rectangular": true
   },
-  "mesh": "b1_54dfa0098a298750dbe58476c40c5a99-fed9fb876097fbde.bin",
+  "mesh": "b1_c98b0467b3fc03daa989ace2dd7e35d4-9ead8390b776750f.bin",
   "color": [
    0.82,
    0.8,
@@ -73,14 +73,15 @@
   ],
   "family": "",
   "array": "",
-  "assembly": "a1_2f094535276f07a1ffd80685961c0a7c",
+  "assembly": "a1_f533dd4589fe17b586df4c2777e8f414",
+  "assembly_kind": "component",
   "row": "",
   "empty_slots": [],
   "hidden": false,
   "mirror_plane": []
  },
  {
-  "id": "b2_b356cb61c66149faad6f9ee01e0778c0",
+  "id": "b2_cf001b2d85841bbdf8b1ba175da41d51",
   "material": "",
   "component": null,
   "grain": [
@@ -97,19 +98,19 @@
    20.0,
    0.0,
    200.0,
-   270.0,
+   290.0,
    300.0,
-   220.0
+   240.0
   ],
   "size": [
-   20.0,
-   250.0,
+   40.0,
+   270.0,
    300.0
   ],
-  "volume_mm3": 1476000.0,
+  "volume_mm3": 1716000.0,
   "cuts": [
    {
-    "op": "pp1_88bfce4c7840813de3c1f9160165d3a5",
+    "op": "pp1_a37eef8d0f4cbb1a2ff491499a52a014",
     "kind": "cut",
     "lo": [
      100.0,
@@ -125,148 +126,8 @@
   ],
   "stock_frame": {
    "label": "Board 2",
-   "rectangular": false,
-   "planar_faces": [
-    {
-     "point": [
-      130.0,
-      140.0,
-      215.0
-     ],
-     "normal": [
-      0.0,
-      -1.0,
-      0.0
-     ]
-    },
-    {
-     "point": [
-      145.0,
-      0.0,
-      210.0
-     ],
-     "normal": [
-      0.0,
-      -1.0,
-      0.0
-     ]
-    },
-    {
-     "point": [
-      145.0,
-      150.0,
-      200.0
-     ],
-     "normal": [
-      0.0,
-      0.0,
-      -1.0
-     ]
-    },
-    {
-     "point": [
-      160.0,
-      120.0,
-      215.0
-     ],
-     "normal": [
-      -1.0,
-      -0.0,
-      -0.0
-     ]
-    },
-    {
-     "point": [
-      20.0,
-      150.0,
-      210.0
-     ],
-     "normal": [
-      -1.0,
-      -0.0,
-      -0.0
-     ]
-    },
-    {
-     "point": [
-      100.0,
-      120.0,
-      215.0
-     ],
-     "normal": [
-      1.0,
-      0.0,
-      0.0
-     ]
-    },
-    {
-     "point": [
-      270.0,
-      150.0,
-      210.0
-     ],
-     "normal": [
-      1.0,
-      0.0,
-      0.0
-     ]
-    },
-    {
-     "point": [
-      130.0,
-      120.0,
-      210.0
-     ],
-     "normal": [
-      0.0,
-      0.0,
-      1.0
-     ]
-    },
-    {
-     "point": [
-      145.0,
-      150.0,
-      220.0
-     ],
-     "normal": [
-      0.0,
-      0.0,
-      1.0
-     ]
-    },
-    {
-     "point": [
-      130.0,
-      100.0,
-      215.0
-     ],
-     "normal": [
-      0.0,
-      1.0,
-      0.0
-     ]
-    },
-    {
-     "point": [
-      145.0,
-      300.0,
-      210.0
-     ],
-     "normal": [
-      0.0,
-      1.0,
-      0.0
-     ]
-    }
-   ],
-   "fitted": false,
-   "reverse": false,
-   "linked_axis": -1,
-   "result": "",
-   "extrusion": "Extrude001",
    "origin": [
-    20.0,
+    270.0,
     0.0,
     200.0
    ],
@@ -289,11 +150,18 @@
    ],
    "sizes": [
     300.0,
-    20.0,
-    250.0
-   ]
+    40.0,
+    20.0
+   ],
+   "plane": "Sketch004",
+   "extrusion": "Pad003",
+   "fitted": false,
+   "reverse": false,
+   "linked_axis": -1,
+   "result": "",
+   "rectangular": true
   },
-  "mesh": "b2_b356cb61c66149faad6f9ee01e0778c0-9f3726f67556b29c.bin",
+  "mesh": "b2_cf001b2d85841bbdf8b1ba175da41d51-754df6af5d5ed714.bin",
   "color": [
    0.82,
    0.8,
@@ -301,14 +169,15 @@
   ],
   "family": "",
   "array": "",
-  "assembly": "a2_23a2096ac71904cde25a8dd7bfdc912b",
+  "assembly": "",
+  "assembly_kind": "",
   "row": "",
   "empty_slots": [],
   "hidden": false,
   "mirror_plane": []
  },
  {
-  "id": "b3_3ea59a667864a4eb2de0c8671f80cbae",
+  "id": "b3_566b775ceea405fdaf0b7e6e174215b3",
   "material": "",
   "component": null,
   "grain": [
@@ -365,15 +234,15 @@
     20.0,
     30.0
    ],
-   "plane": "Rect002",
-   "extrusion": "Extrude002",
+   "plane": "Sketch002",
+   "extrusion": "Pad002",
    "fitted": false,
    "reverse": false,
    "linked_axis": -1,
    "result": "",
    "rectangular": true
   },
-  "mesh": "b3_3ea59a667864a4eb2de0c8671f80cbae-1453acf72b86802c.bin",
+  "mesh": "b3_566b775ceea405fdaf0b7e6e174215b3-a366df782b4a284b.bin",
   "color": [
    0.82,
    0.8,
@@ -381,94 +250,15 @@
   ],
   "family": "",
   "array": "",
-  "assembly": "a1_2f094535276f07a1ffd80685961c0a7c",
+  "assembly": "a1_f533dd4589fe17b586df4c2777e8f414",
+  "assembly_kind": "component",
   "row": "",
   "empty_slots": [],
   "hidden": false,
   "mirror_plane": []
  },
  {
-  "id": "b4_8ea04f17642ffb4bc1d60721c8daf21c",
-  "material": "",
-  "component": null,
-  "grain": [
-   0.0,
-   1.0,
-   0.0
-  ],
-  "across": [
-   0.0,
-   0.0,
-   1.0
-  ],
-  "world_bbox": [
-   270.0,
-   0.0,
-   200.0,
-   290.0,
-   300.0,
-   240.0
-  ],
-  "size": [
-   20.0,
-   40.0,
-   300.0
-  ],
-  "volume_mm3": 240000.0,
-  "cuts": [],
-  "stock_frame": {
-   "label": "Board 4",
-   "origin": [
-    270.0,
-    0.0,
-    200.0
-   ],
-   "axes": [
-    [
-     0.0,
-     1.0,
-     0.0
-    ],
-    [
-     0.0,
-     0.0,
-     1.0
-    ],
-    [
-     1.0,
-     0.0,
-     0.0
-    ]
-   ],
-   "sizes": [
-    300.0,
-    40.0,
-    20.0
-   ],
-   "plane": "Rect004",
-   "extrusion": "Extrude004",
-   "fitted": false,
-   "reverse": false,
-   "linked_axis": -1,
-   "result": "",
-   "rectangular": true
-  },
-  "mesh": "b4_8ea04f17642ffb4bc1d60721c8daf21c-4144328ad32b37fa.bin",
-  "color": [
-   0.82,
-   0.8,
-   0.76
-  ],
-  "family": "",
-  "array": "",
-  "assembly": "a2_23a2096ac71904cde25a8dd7bfdc912b",
-  "row": "",
-  "empty_slots": [],
-  "hidden": false,
-  "mirror_plane": []
- },
- {
-  "id": "b5_ef40b9fbc2552ecd8ab9b7f2cb38a010",
+  "id": "b4_31f292c0c6477da4be3dbd4682c89e3e",
   "material": "",
   "component": null,
   "grain": [
@@ -497,7 +287,7 @@
   "volume_mm3": 480000.0,
   "cuts": [],
   "stock_frame": {
-   "label": "Board 5",
+   "label": "Board 4",
    "origin": [
     400.0,
     0.0,
@@ -525,15 +315,15 @@
     40.0,
     300.0
    ],
-   "plane": "Rect005",
-   "extrusion": "Extrude005",
+   "plane": "Sketch005",
+   "extrusion": "Pad004",
    "fitted": false,
    "reverse": false,
    "linked_axis": -1,
    "result": "",
    "rectangular": true
   },
-  "mesh": "b5_ef40b9fbc2552ecd8ab9b7f2cb38a010-e53f8ed6fd405bf3.bin",
+  "mesh": "b4_31f292c0c6477da4be3dbd4682c89e3e-3b5e5a977f56282e.bin",
   "color": [
    0.82,
    0.8,
@@ -541,14 +331,15 @@
   ],
   "family": "",
   "array": "",
-  "assembly": "a3_e9f5b9052bf49b3ddbdf81da4eba0991",
+  "assembly": "a2_54359cacf32cf14045f2f41210ba60a0",
+  "assembly_kind": "component",
   "row": "",
   "empty_slots": [],
   "hidden": false,
   "mirror_plane": []
  },
  {
-  "id": "b6_a60ce0c10e1c1d43d904c7e1becc819c",
+  "id": "b5_2f155b5fca1c782ff037ed4bbe76e9b1",
   "material": "",
   "component": null,
   "grain": [
@@ -577,7 +368,7 @@
   "volume_mm3": 32000.0,
   "cuts": [],
   "stock_frame": {
-   "label": "Board 6",
+   "label": "Board 5",
    "origin": [
     400.0,
     0.0,
@@ -605,15 +396,15 @@
     40.0,
     20.0
    ],
-   "plane": "Rect006",
-   "extrusion": "Extrude006",
+   "plane": "Sketch006",
+   "extrusion": "Pad005",
    "fitted": false,
    "reverse": false,
    "linked_axis": -1,
    "result": "",
    "rectangular": true
   },
-  "mesh": "b6_a60ce0c10e1c1d43d904c7e1becc819c-10f0e49544bcaa16.bin",
+  "mesh": "b5_2f155b5fca1c782ff037ed4bbe76e9b1-64ebc20d2cb690c5.bin",
   "color": [
    0.82,
    0.8,
@@ -621,7 +412,8 @@
   ],
   "family": "",
   "array": "",
-  "assembly": "a3_e9f5b9052bf49b3ddbdf81da4eba0991",
+  "assembly": "a2_54359cacf32cf14045f2f41210ba60a0",
+  "assembly_kind": "component",
   "row": "",
   "empty_slots": [],
   "hidden": false,

@@ -134,7 +134,9 @@ func show_empty_slots() -> void:
 func linked_push_geometry(body: String, tris: PackedVector3Array) -> Array[PackedVector3Array]:
 	"""Place the shared Push/Pull prism in each visible sibling's stock frame."""
 	var previews: Array[PackedVector3Array] = []
-	if not (pres.sel.context.begins_with("component:") or pres.sel.context.begins_with("row:")):
+	var assembly: String = pres.sel.context_assembly()
+	if not (pres.sel.context.begins_with("component:") or pres.sel.context.begins_with("row:")
+			or pres.sel.assembly_kind.get(assembly, "") == "component"):
 		return previews
 	var source: Dictionary = pres.stock_frames.get(body, {})
 	if not source.has("axes"): return previews

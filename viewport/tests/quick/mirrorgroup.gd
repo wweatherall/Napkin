@@ -42,7 +42,7 @@ func run() -> void:
 	await harness._fresh("mirrorpiece", harness._plank(1, Vector3.ZERO, Vector3(100, 80, 18)))
 	await harness._view(Vector3(135, 40, 15), -25, -50, 1.3)
 	await harness._rect(Vector3(20, 20, 18), Vector3(50, 45, 18), "30,25")
-	await harness._push(Vector3(35, 30, 18), Vector3(35, 30, 50), "25")
+	await harness._push(Vector3(35, 30, 18), Vector3(35, 30, 50), "25", true)
 	await harness._wait_wave()
 	var base: String = harness.id("b1")
 	var piece: String = harness.id("b2")

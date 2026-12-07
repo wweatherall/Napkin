@@ -159,7 +159,7 @@ def _prepare_op(m, op_id, contract, include_optional, shared):
         op.update(target={"face": {"body": bid, "normal": [0, 0, 1], "point": [50, 25, 18]}},
                   distance=-5 if include_optional else "5")
         if include_optional:
-            op.update(through=False, to_face={"normal": [0, 0, 2], "point": [50, 25, 13]})
+            op.update(outside=False, through=False, to_face={"normal": [0, 0, 2], "point": [50, 25, 13]})
     elif op_type == "unfit":
         ba = _make_board(m, "fit_a", origin_x=0.0)
         bb = _make_board(m, "fit_b", origin_x=200.0)
@@ -179,7 +179,9 @@ def _prepare_op(m, op_id, contract, include_optional, shared):
         op["body"] = _next_tag("nb_b")
         op["assembly"] = aid
         op["fit"] = {"target_body": tb, "face": {"normal": [0.0, 0.0, -1.0], "point": [0.0, 0.0, 200.0]}, "fit_mode": 0}
-        op.pop("group", None)             # A49's group goes with neither: its own full op below (H286)
+        op.pop("group", None)             # The Option group has its own sample below.
+        if include_optional:
+            op["outside"] = False         # Assembly and fit are exercised on the ordinary new-board path.
     elif op_type == "fillet":
         bid = _make_board(m, "filleted")
         op["targets"] = [{"body": bid, "a": [0.0, 0.0, 18.0], "b": [100.0, 0.0, 18.0]}]

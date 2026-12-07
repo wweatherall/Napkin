@@ -126,7 +126,7 @@ const ALLOW := {
 	"model": ["body_ids", "drawing_ids", "drawing", "has_body", "triangles", "face_at", "adjacent_faces", "profile", "stock_frame", "unit_triangles", "cut_at",
 			  "cut_triangles", "circle_geometry", "polygon_geometry", "lines_on", "drawn_region", "board_name", "edges", "face_triangles", "face_edges"],
 	"selection": ["ids", "edges", "faces", "set_parts", "entered_board", "context", "assembly_of", "members_of", "unit_of", "in_context", "is_hidden",
-				  "context_assembly", "edit_blocked", "set_ids", "enter"],
+				  "context_assembly", "outside_push_scope", "edit_blocked", "set_ids", "enter"],
 	"document": ["next_id", "op", "is_last", "append", "remove", "sync"],
 	"view": ["preview", "mirror_preview", "clear_preview", "marker", "hide_marker", "guides", "clear_guides",
 			 "dashed", "clear_dashed", "preview_guide", "selection_box", "clear_selection_box", "face_highlight",
@@ -812,7 +812,6 @@ func _test_push() -> void:
 		t.doc.ops.append(profile); ctx.view.register_profile(profile)
 		infer.hit.rect = id
 		push.click(Vector2.ZERO)
-		if distance > 0: push.state["join"] = true     # ⌥ during the pull: join, not a component (A49)
 		push.typed(str(distance))
 		var edit: Dictionary = t.doc.ops.back()
 		var patch: MeshInstance3D = pres.drafts[edit.id].get_child(0)

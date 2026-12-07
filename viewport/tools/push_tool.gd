@@ -4,9 +4,8 @@ extends "res://tools/tool.gd"
 ## Context-only: hands predicted pieces and wave to `view.present_draft`. `_edge_inference` ranks reachable planes
 ## (Tab cycles, Option cycles end condition). `_finish_push` sends `to_face` only on a pointer cut whose snap is
 ## "face behind" (never on a typed distance, nor with `through`, `new_board`, `fit`, or `resize_stock`).
-## A shape pulled out of a board's face (A49): by default the board and the new piece make a component (`new_board`
-## with `group`, or `assembly` inside one); ⌥ Option during the pull joins it into one solid instead (`push_pull`);
-## B (New board) makes a separate board.
+## A53: a profile pulled off a face joins the solid. Option makes a separate piece in its component or row.
+## B (New board) makes a free board. A52: from outside a row or component, cuts and pulls stack once.
 ## Entry points: commit_push.
 
 const TOOL := {"id": "push", "label": "Push/Pull", "tip": "Push/Pull (P)", "key": KEY_P, "order": 40, "show_links": true}   # the toolbar, the Tools menu and the key (tool_registry.gd)
@@ -16,7 +15,7 @@ const OPEN_LOOP := "region drawings do not form a closed loop"
 
 var state := {}
 const FIT_MODES := ["Butt to plane", "Slice at plane", "Fully reach plane"]   # I41: ⌥ Option cycles them
-const PULL_MODES := ["Component", "Join into one solid"]   # A49: ⌥ Option switches a pull off a face (B: a separate board)
+const PULL_MODES := ["Join into one solid", "Separate piece"]
 var hover := {}          # the face, rectangle or circle under the cursor
 var _hover_cache := {}   # cached hover region for the current face/plane/model snapshot
 var _hover_recomputes := 0
@@ -96,12 +95,12 @@ func tip() -> String:
 				" · Tab face" if state.options.size() > 1 else ""]
 	var snap: String = "to " + state["snap"] if state.get("active", false) and state.get("snap", "") != "" else ""
 	if not _pulling_off_face(): return snap
-	var mode: String = PULL_MODES[1 if state.get("join", false) else 0] + " · ⌥ " + PULL_MODES[0 if state.get("join", false) else 1].to_lower()
+	var mode: String = PULL_MODES[1 if state.get("separate", false) else 0] + " · ⌥ " + PULL_MODES[0 if state.get("separate", false) else 1].to_lower()
 	return mode if snap == "" else snap + " · " + mode
 
 
 func _pulling_off_face() -> bool:
-	"""A shape drawn on a board's face, being pulled out of it, with New board (B) off (A49)."""
+	"""A shape drawn on a board's face, being pulled out of it, with New board (B) off (A53)."""
 	if not state.get("active", false) or state.get("dist", 0.0) <= 0 or ctx.ui.new_board(): return false
 	if state.get("rect", "") != "": return ctx.model.profile(state.rect).get("on", "") != ""
 	return state.has("region") and state.get("body", "") != ""
@@ -419,9 +418,9 @@ func _choose_face(index: int) -> void:
 
 func key(e: InputEventKey) -> bool:
 	"""Pushing into a face (I40, I41): Tab switches the face, ⌥ Option the end condition (it holds for this push).
-	Pulling a shape off a face (A49): ⌥ Option switches between a component and joining (it holds for this pull)."""
+	Pulling a shape off a face (A53): ⌥ Option switches between joining and a separate piece for this pull."""
 	if e.keycode == KEY_ALT and not state.has("edge_fit") and _pulling_off_face():
-		state["join"] = not state.get("join", false)
+		state["separate"] = not state.get("separate", false)
 		state.erase("_preview_key")
 		_preview_push(state.dist)
 		ctx.ui.refresh_tip(ctx.pick.cursor())
@@ -463,8 +462,9 @@ func _preview_push(d: float) -> void:
 	var lines := Geo.feature_edges(pr)
 	var rect: String = state.get("rect", "")
 	var profile := rect != "" or state.has("region")
-	if ef.is_empty() and not (profile and d > 0 and (ctx.ui.new_board() or _pulling_off_face() and not state.get("join", false))):
-		var on: String = ctx.model.profile(rect).on if rect != "" else state.get("body", "")
+	var on: String = ctx.model.profile(rect).on if rect != "" else state.get("body", "")
+	if ef.is_empty() and not ctx.selection.outside_push_scope(on) \
+			and not (profile and d > 0 and ctx.ui.new_board()):
 		for sibling in ctx.view.linked_push_geometry(on, pr):
 			pr.append_array(sibling)
 			lines.append_array(Geo.feature_edges(sibling))
@@ -533,22 +533,27 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 				"holes": r.holes.map(func(h): return Array(h).map(array3)), "lines": r.lines,
 				"normal": array3.call(state.n)}
 			if on == "": target.erase("face")
-		# a rectangle or region becomes its own board (free, or on a face with "new board" on); pulled out of a
-		# face it makes a component with that board (A49) unless ⌥ joined it; pushing a body's own face always
-		# edits that body, like SketchUp
 		var profile_pull: bool = state["rect"] != "" or state.has("region")
-		var component: bool = profile_pull and on != "" and d > 0 and not ctx.ui.new_board() and not state.get("join", false)
-		if profile_pull and (on == "" or (d > 0 and ctx.ui.new_board()) or component):
+		var outside := ctx.selection.outside_push_scope(on)
+		var free_board := profile_pull and d > 0 and ctx.ui.new_board()
+		var separate: bool = profile_pull and on != "" and d > 0 and not free_board and state.get("separate", false)
+		if profile_pull and (on == "" or free_board or separate):
 			new_id = ctx.document.next_id("b")
 			op = {"type": "new_board", "target": target, "distance": d, "body": new_id}
-			if ctx.selection.context_assembly() != "": op["assembly"] = ctx.selection.context_assembly()   # drawn inside: it joins (T20)
-			elif component: op["group"] = ctx.document.next_id("a")      # the board and the piece: a new component
-			if component: op["share_piece"] = true                      # A50: the other links get the same piece
+			if outside and separate:
+				op["outside"] = true
+			elif not free_board or on == "":
+				if ctx.selection.context_assembly() != "":
+					op["assembly"] = ctx.selection.context_assembly()
+				elif separate:
+					op["group"] = ctx.document.next_id("a")
+				if separate: op["share_piece"] = true
 			if not edge_fit.is_empty(): op["fit"] = edge_fit.duplicate(true)
-		elif not state.has("region") and state.rect == "" and not ctx.model.stock_frame(on).get("fitted", true) and ctx.model.stock_frame(on).get("rectangular", true):
+		elif not outside and not state.has("region") and state.rect == "" and not ctx.model.stock_frame(on).get("fitted", true) and ctx.model.stock_frame(on).get("rectangular", true):
 			op = {"type": "resize_stock", "target": target, "distance": d}
 		else:
 			op = {"type": "push_pull", "target": target, "distance": d}
+			if outside: op["outside"] = true
 			var depths: Array = state.get("depths", [])
 			if d < 0 and not depths.is_empty() and absf(d - float(depths.back())) < 0.01:
 				op["through"] = true        # to the opposite face: FreeCAD keeps it through if the board changes (I24)
@@ -563,10 +568,11 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 	var wave := {"origin": state.anchor + state.n * d, "tris": pr if is_new or not ctx.model.has_body(on) else ctx.model.triangles(on),
 		"is_new": is_new, "bodies": [new_id if is_new else on], "attach": "drafts" if is_new else "confirmed"}
 	var pieces := [piece]
-	if not is_new and edge_fit.is_empty():
+	if (not is_new or op.get("share_piece", false)) and edge_fit.is_empty() and not op.get("outside", false):
 		for sibling in ctx.view.linked_push_geometry(on, pr):
 			var preview := piece.duplicate()
 			preview.tris = sibling
+			preview.body_id = ""
 			pieces.append(preview)
 	ctx.view.present_draft(op, pieces, wave)
 	reset()

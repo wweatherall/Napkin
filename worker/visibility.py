@@ -68,15 +68,22 @@ class VisibilityActions:
             role = getattr(obj, "SSRole", "")
             if role in ("body", "deleted"):
                 want = role == "body" and not bool(getattr(obj, "SSHidden", False))
-                if obj.Visibility != want:
-                    obj.Visibility = want
+                tip = self.outside_tip(obj) if obj.TypeId == "App::Link" else None
+                scope = getattr(obj, "SSOutsideScope", None)
+                self.show_outside_result(obj, tip, want and (scope is None or self.is_linear_row(scope)))
+            elif role == "assembly" and getattr(obj, "SSKind", "") == "component":
+                tip = self.outside_tip(obj)
+                if tip is not None:
+                    self.show_outside_result(obj, tip, any(
+                        not o.SSHidden for o in self.assembly_members(obj)))
+                elif obj.getParentGeoFeatureGroup() is None:
+                    obj.Visibility = True
             elif role == "pattern-host":
                 lp = next((f for f in getattr(obj, "Group", ()) if self.is_linear_row(f)), None)
                 if lp is not None:
                     any_vis = any(not e.get("hidden") and not e.get("deleted") and not e.get("external")
                                   for _, e in self.draft_active_slots(lp))
-                    if obj.Visibility != any_vis:
-                        obj.Visibility = any_vis
+                    self.show_outside_result(obj, self.outside_tip(lp), any_vis)
             elif role == "array" and self.is_draft_row(obj) and not self.is_linear_row(obj):
                 base = getattr(obj, "Base", None)
                 if base is not None and base.Visibility:
@@ -88,5 +95,14 @@ class VisibilityActions:
                           if "parts" in e else not e.get("hidden")))
                     for _, e in slots
                 )
-                if obj.Visibility != any_vis:
-                    obj.Visibility = any_vis
+                self.show_outside_result(obj, self.outside_tip(obj), any_vis)
+
+    def show_outside_result(self, source, tip, visible):
+        want = visible and tip is None
+        if source.Visibility != want:
+            source.Visibility = want
+        while tip is not None and getattr(tip, "SSRole", "") == "outside-feature":
+            if tip.Visibility != visible:
+                tip.Visibility = visible
+            visible = False
+            tip = self.outside_base(tip)

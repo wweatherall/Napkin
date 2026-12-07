@@ -9,7 +9,7 @@ var m: Main:
 
 
 func run() -> void:
-	# 5b. Linked copies (T12): a row of linked copies, the tint while editing, a hole on one shows on all, U, Detach
+	# 5b. Linked copies (T12): a row of linked copies, the tint while editing, outside and shared holes, U, Detach
 	await harness._fresh("linked", harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18)))
 	await harness._view(Vector3(250, 25, 0), -25, -50, 1.6)
 	await harness._grab(Vector3(0, 25, 18))
@@ -27,16 +27,18 @@ func run() -> void:
 	var copy_b: String = row[2]
 	m.set_tool("push")
 	await harness._drag_to(Vector3(325, 25, 18), 4)
-	harness._ok("hovering a copy tints its 3 siblings and the tooltip counts 4", m.sel.siblings_of(copy_b).size() == 3 and m.ui_tip.text.contains("changes 4 linked boards"),
+	harness._ok("hovering a copy from outside omits the shared-edit hint",
+		m.sel.siblings_of(copy_b).size() == 3 and not m.ui_tip.text.contains("changes 4 linked boards"),
 		[m.hover_body, m.sel.siblings_of(copy_b), m.ui_tip.text])
 	await harness._view(Vector3(350, 25, 18), -25, -50, 0.8)          # close enough that the start isn't within snapping range
 	await harness._rect(Vector3(338, 18, 18), Vector3(358, 38, 18), "20,20")
 	await harness._push(Vector3(348, 28, 18), Vector3(348, 28, 8), "-18")
 	await harness._view(Vector3(250, 25, 0), -25, -50, 1.6)
 	await harness._wait_wave()
-	var vols := {}
-	for b in row: vols[snappedf(harness._bodies()[b]["volume_mm3"], 0.1)] = true
-	harness._ok("a hole cut in one copy is in all four", vols.keys() == [100.0 * 50 * 18 - 20 * 20 * 18], vols.keys())
+	var outside_cut := harness._bodies()
+	harness._ok("the outside hole cuts only the picked third station",
+		m.ops.back().get("outside", false) and row.all(func(b):
+			return is_equal_approx(outside_cut[b].volume_mm3, (100.0 * 50 - (400 if b == copy_b else 0)) * 18)), outside_cut)
 	m.set_tool("push")
 	await harness._drag_to(Vector3(475, 25, 18), 4)
 	await harness._key(KEY_U)
@@ -51,16 +53,48 @@ func run() -> void:
 
 	await _component_row()
 
-	var plank := harness._plank(1, Vector3.ZERO, Vector3(300, 200, 18))
-	await harness._fresh("linked_pull", plank + [{"id": "mv1", "type": "move", "targets": ["b1"],
-		"vector": [350, 0, 0], "copy": true, "count": 2, "new_ids": ["b2", "b3"]}])
-	await harness._view(Vector3(150, 100, 20), -30, -40, 1.0)
-	await harness._rect(Vector3(100, 50, 18), Vector3(150, 100, 18), "50,50")
-	await harness._push(Vector3(125, 75, 18), Vector3(125, 75, 30), "20")
+	await _outside_stack()
+
+
+func _outside_stack() -> void:
+	var plank := harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18))
+	await harness._fresh("outside_stack", plank + [{"id": "mv1", "type": "move", "targets": ["b1"],
+		"vector": [150, 0, 0], "copy": true, "count": 3, "new_ids": ["b2", "b3", "b4"]}])
+	var first := harness.id("b1")
+	var third := harness.id("b3")
+	await harness._view(Vector3(200, 25, 18), -25, -55, 0.7)
+	await harness._rect(Vector3(172, 12, 18), Vector3(192, 32, 18), "20,20")
+	await harness._push(Vector3(182, 22, 18), Vector3(182, 22, 30), "12", true)
 	await harness._wait_wave()
-	var pulled: Array = harness._bodies().values().filter(func(b): return is_equal_approx(b.volume_mm3, 50.0 * 50 * 20))
-	harness._ok("A50 pulling a piece from a linked board puts one on each row member",
-		m.ops.back().get("share_piece", false) and harness._shown_ids().size() == 6 and pulled.size() == 3, harness._bodies())
+	var piece: String = m.ops.back().get("body", "")
+	harness._ok("A52 Option adds one separate piece at the picked second station",
+		harness._shown_ids().size() == 5 and harness._bodies().get(piece, {}).get("volume_mm3", 0.0) == 4800.0
+		and m.body_row.get(piece, "") == first and m.ops.back().get("outside", false), m.ops.back())
+	await harness._view(Vector3(350, 25, 18), -25, -55, 0.7)
+	await harness._rect(Vector3(322, 12, 18), Vector3(342, 32, 18), "20,20")
+	await harness._push(Vector3(332, 22, 18), Vector3(332, 22, 0), "-18")
+	await harness._wait_wave()
+	var before := harness._bodies()
+	harness._ok("A52 only the third station has the outside hole",
+		before[third].volume_mm3 == 82800.0 and before[first].volume_mm3 == 90000.0, before)
+	await _move_on_axis(Vector3(370, 32, 18), Vector3.RIGHT, KEY_RIGHT, "10mm")
+	await harness._wait_wave()
+	var moved := harness._bodies()
+	harness._ok("A52 moving the row carries its piece and cut",
+		moved[piece].world_bbox[0] == before[piece].world_bbox[0] + 10
+		and moved[third].world_bbox[0] == before[third].world_bbox[0] + 10
+		and moved[third].volume_mm3 == 82800.0, moved)
+	await harness._view(Vector3(60, 25, 18), -25, -55, 0.7)
+	m.set_tool("select")
+	await harness._double_click_at(Vector3(85, 30, 18))
+	await harness._rect(Vector3(65, 12, 18), Vector3(85, 32, 18), "20,20")
+	await harness._push(Vector3(75, 22, 18), Vector3(75, 22, 0), "-18")
+	await harness._wait_wave()
+	var after := harness._bodies()
+	harness._ok("A52 the inside cut reaches all four boards and the outside hole stays",
+		not m.ops.back().get("outside", false) and [first, harness.id("b2"), third, harness.id("b4")].all(func(b):
+			return after[b].volume_mm3 == moved[b].volume_mm3 - 7200.0)
+		and after[piece].world_bbox == moved[piece].world_bbox, after)
 
 
 func _component_row() -> void:

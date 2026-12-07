@@ -354,6 +354,33 @@ class MoveActions:
                 break
         self._set_draft_entries(lp, entries)
 
+    @staticmethod
+    def rebind_outside_through(dependents, pattern_name, body):
+        """Point row conversion leaves the stock and its outside through expressions live."""
+        prefix = f"{pattern_name}.BaseFeature."
+        for feature in dependents:
+            if feature.TypeId == "Part::Cut":
+                for prop, expression in feature.Tool.ExpressionEngine:
+                    if prefix in expression:
+                        feature.Tool.setExpression(prop, expression.replace(prefix, f"{body.Name}.Tip."))
+
+    def rebind_outside_row(self, dependents, old_frame, row):
+        """Keep the stack and its row coordinates when a native row changes representation."""
+        for obj in dependents:
+            obj.SSOutsideScope = row
+            if obj.SSRole == "body":
+                placed = obj
+            elif obj.TypeId == "Part::Compound":
+                placed = None
+                if self.outside_base(obj) == old_frame:
+                    obj.Links = [row, *obj.Links[1:]]
+            else:
+                placed = obj.Tool.Base
+                if obj.Base == old_frame:
+                    obj.Base = row
+            if placed is not None:
+                placed.setExpression("Placement", f"{row.Name}.Placement * SSLocalPlacement")
+
     def convert_linear_to_point(self, lp):
         """A56: convert a PartDesign::LinearPattern row to a Draft Point Link Array of the Body
         (Body hidden, Base=Body, Draft Points in Stations compound, X/Y/Z driven by upstream VarSet IntervalX)."""
@@ -369,6 +396,9 @@ class MoveActions:
         active = self.draft_active_slots(lp)
         entries = self.draft_entries(lp)
         lp_name = lp.Name
+        outside = self.outside_dependents(lp)
+        post_pattern = self.take_post_pattern_pushes(body, lp)
+        self.rebind_outside_through(outside, lp_name, body)
         lp_op = lp.SSOp
         lp_source = lp.SSSource
         lp_dist = bool(getattr(lp, "Distributed", False))
@@ -451,6 +481,8 @@ class MoveActions:
                 key_id = getattr(o, "SSMirrorOf", "") or getattr(o, "BodyId", "")
                 st = station_by_id.get(key_id, "")
                 self._bind_external_to_draft_row(o, pa, int(getattr(o, "SSArrayIndex", 0)), st)
+        self.restore_post_pattern_pushes(pa, post_pattern, outside)
+        self.rebind_outside_row(outside, body, pa)
         return pa
 
     def _make_draft_ortho_row(self, obj, vecv, count, divide, oid, new_ids):
@@ -715,6 +747,7 @@ class MoveActions:
                 key_id = getattr(o, "SSMirrorOf", "") or getattr(o, "BodyId", "")
                 st = station_by_id.get(key_id, "")
                 self._bind_external_to_draft_row(o, pa, int(getattr(o, "SSArrayIndex", 0)), st)
+        self.rebind_outside_row(self.outside_dependents(arr), arr, pa)
         self.doc.removeObject(arr.Name)
         return pa
 
@@ -1881,12 +1914,22 @@ class MoveActions:
                     member_nudge = link.SSArrayNudge
                     member_pulled = link.SSPulledFrom
                     slot_idx = link.slot_idx
+                    affected = set()
+                    stock = self._array_member_shape(link)
+                    volume = stock.Volume
+                    for feature in self.post_pattern_pushes(body, arr):
+                        shape = self._outside_member_shape(stock, feature)
+                        new_volume = 0.0 if shape.isNull() else shape.Volume
+                        if abs(new_volume - volume) > 1e-3:
+                            affected.add(feature.SSOp)
+                        volume = new_volume
                     # Clone Body, strip the cloned LinearPattern & RowAxis so the unique Body is a single solid.
                     copy = self.doc.copyObject(body, True)
                     for g in list(copy.InList):
                         if g.TypeId == "App::DocumentObjectGroup":
                             g.removeObject(copy)
                     cloned_lp = next((o for o in copy.Group if getattr(o, "SSRole", "") == "array"), None)
+                    pushes = self.take_post_pattern_pushes(copy, cloned_lp) if cloned_lp is not None else ()
                     if cloned_lp is not None:
                         base_f = cloned_lp.BaseFeature
                         cloned_ax = cloned_lp.Direction[0] if (cloned_lp.Direction and cloned_lp.Direction[0] is not None
@@ -1906,6 +1949,7 @@ class MoveActions:
                     copy.ComponentName = ""
                     copy.Visibility = True
                     copy.Placement = member_placement
+                    self.restore_unique_pushes(copy, self._parent_placement(body).multiply(member_placement), pushes, affected)
                     if assembly is not None and not self.is_array_assembly(assembly):
                         assembly.addObject(copy)
                     if member_pulled:
@@ -2120,7 +2164,11 @@ class MoveActions:
             for arr in self.arrays_of(obj):
                 members[arr.SSSource] = self.body(arr.SSSource)
                 members.update({o.BodyId: o for o in self.row_members(arr)})
-        return nudged + self.move_members(list(members.values()), delta, allow_external=True)
+        attached = [bid for bid, obj in members.items() if getattr(obj, "SSOutsideScope", None) is not None]
+        for bid in attached:
+            del members[bid]
+        changed = self.move_members(list(members.values()), delta, allow_external=True)
+        return nudged + changed + attached
 
 
 def _same_world_solid(expected, actual):

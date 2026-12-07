@@ -460,9 +460,17 @@
 - **How was working on this job in our code base?** Marked done by the integrator: the work and response were committed before William's Mac shut down; the resumed session sat idle (resume bug).
 - **Any improvements you can think of?** none
 
-### 2026-12-06 21:14 — H317 (gemini, gemini-birch-1206-1950-89fae8a6, resubmit)
-- **How was the review round: were the return notes clear, and what would have avoided the return?** William's three reference FreeCAD files (Standard array, nudged array, dislocated array) made A56's exact FreeCAD 1.1.4 representation unambiguous; PartDesign::LinearPattern with Spacings + upstream VarSet IntervalX for PointArray stations worked cleanly with 1-step undo and 13 objects for a row of 40.
-- **Any improvements you can think of?** Document in worker/CLAUDE.md that Draft.make_point_array(use_link=True) requires a Shape-bearing container (Part::Compound, not App::DocumentObjectGroup) and that putting IntervalX on an upstream App::VarSet avoids a cyclic DAG with station point expressions.
 ### 2026-12-06 21:25 — H328 (claude, eb73d8f4-13cd-44a3-94df-a15597e50985, first submit)
 - **How was working on this job in our code base?** The brief was clear; the Result line is only the vertex-to-rounded-box excess, which is 0 by construction for a draft inside it.
 - **Any improvements you can think of?** A quick-test helper to fetch a section's screenshots path would save digging through scratch folders.
+### 2026-12-06 21:14 — H317 (gemini, gemini-birch-1206-1950-89fae8a6, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** William's three reference FreeCAD files (Standard array, nudged array, dislocated array) made A56's exact FreeCAD 1.1.4 representation unambiguous; PartDesign::LinearPattern with Spacings + upstream VarSet IntervalX for PointArray stations worked cleanly with 1-step undo and 13 objects for a row of 40.
+- **Any improvements you can think of?** Document in worker/CLAUDE.md that Draft.make_point_array(use_link=True) requires a Shape-bearing container (Part::Compound, not App::DocumentObjectGroup) and that putting IntervalX on an upstream App::VarSet avoids a cyclic DAG with station point expressions.
+
+### 2026-12-06 21:55 — H308 (codex, 01a24e89-acf7-73a2-85c8-547d58b96dcd, first submit)
+- **How was working on this job in our code base?** The native structure and acceptance sequence were clear. The supplied seven-station journal and the pre-existing Move recording mismatch needed separate verification.
+- **Any improvements you can think of?** Count the stations from the saved journal when citing a fixture. Run recorded suites on the parent when a change follows a native representation migration.
+
+### 2026-12-06 22:07 — H308 (codex, ?, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** A57 gave a precise native feature-tree target. The H317 worker test was a useful reference for insertion after the pattern.
+- **Any improvements you can think of?** Check Make Unique and off-axis conversion whenever a job adds native features after a LinearPattern. Capture a main recording before changing any recorded fixtures.
