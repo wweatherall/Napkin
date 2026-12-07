@@ -721,6 +721,36 @@ try:
               (s_reopen.rev, s_reopen.external))
         s_reopen.close()
 
+        # H345: a refused (failed) old-format op saved in a journal opens the file and marks just that op failed
+        refused_p = os.path.join(td, "refused_legacy.FCStd")
+        s_ref = Session(refused_p, fresh=True)
+        s_ref.sync([
+            {"id": "r_ref", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [100, 50]},
+            {"id": "nb_ref", "type": "new_board", "target": {"rect": "r_ref"}, "distance": 18, "body": "b_ref"},
+            {"id": "pp_ref", "type": "push_pull", "target": {"rect": "r_ref"}, "distance": 10, "body": "b_bad"},
+        ])
+        s_ref.save()
+        s_ref.close()
+        s_ref_open = Session(refused_p)
+        try:
+            st_ref = s_ref_open.status()
+            check("H345 file with refused old-format op opens with its valid body and marks only that op failed",
+                  any(getattr(o, "BodyId", None) == "b_ref" for o in s_ref_open.doc.Objects)
+                  and len(st_ref) == 3
+                  and st_ref[0]["status"] == "ok" and st_ref[1]["status"] == "ok"
+                  and st_ref[2]["id"] == "pp_ref" and st_ref[2]["status"] == "failed"
+                  and "tools/UPDATE_OLD_FILES.py" in st_ref[2].get("message", ""),
+                  st_ref)
+            s_ref_open.sync([
+                {"id": "r_ref", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [100, 50]},
+                {"id": "nb_ref", "type": "new_board", "target": {"rect": "r_ref"}, "distance": 18, "body": "b_ref"},
+            ])
+            check("H345 dropping the refused old-format op via sync leaves the valid body intact",
+                  len(s_ref_open.status()) == 2 and any(getattr(o, "BodyId", None) == "b_ref" for o in s_ref_open.doc.Objects),
+                  s_ref_open.status())
+        finally:
+            s_ref_open.close()
+
     paths = op_contracts.contract_paths()
     check("H298 contract_paths exposes creates and refers_to only for every op",
           set(paths) == set(contracts)

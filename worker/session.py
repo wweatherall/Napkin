@@ -332,8 +332,15 @@ def _dropped_op(entry):
     return entry["op"] if isinstance(entry, dict) and isinstance(entry.get("op"), dict) else entry
 
 
-def _check_no_legacy_ops(ops, dropped=()):
-    if any(is_legacy_op(op) for op in ops) or any(is_legacy_op(_dropped_op(d)) for d in dropped):
+def _check_no_legacy_ops(ops, dropped=(), statuses=None):
+    if statuses is None:
+        bad = any(is_legacy_op(op) for op in ops)
+    else:
+        bad = any(
+            is_legacy_op(op) and (i >= len(statuses) or statuses[i].get("status") == "ok")
+            for i, op in enumerate(ops)
+        )
+    if bad or any(is_legacy_op(_dropped_op(d)) for d in dropped):
         raise OpError(OLD_FILE_MSG)
 
 
@@ -562,7 +569,7 @@ class Session:
         try:
             if j:
                 upgraded_ops = list(j.get("ops", []))
-                _check_no_legacy_ops(upgraded_ops, j.get("dropped", []))
+                _check_no_legacy_ops(upgraded_ops, j.get("dropped", []), statuses=j.get("status", []))
         except OpError:
             self.close()
             raise
@@ -570,6 +577,11 @@ class Session:
             for op, st in zip(upgraded_ops, j.get("status", [])):
                 if st.get("status") == "ok":           # failed ops left nothing in the file
                     self.applied.append({"op": op, "key": canon(op), "id": op.get("id"), "type": op.get("type"), **st})
+                elif is_legacy_op(op):
+                    self.applied.append({
+                        "op": op, "key": canon(op), "id": op.get("id"), "type": op.get("type"),
+                        **st, "status": "failed", "message": OLD_FILE_MSG,
+                    })
             if outside_reload and int(j.get("rev", -1)) > file_meta_rev:
                 self.rev = int(j["rev"])
                 self.rev_ops[self.rev] = self.applied
@@ -653,7 +665,7 @@ class Session:
             try:
                 j = read_journal(os.fspath(path))
                 if j and int(j.get("rev", -1)) == frev:
-                    _check_no_legacy_ops(j["ops"], j.get("dropped", []))
+                    _check_no_legacy_ops(j["ops"], j.get("dropped", []), statuses=j.get("status", []))
                     return [{"op": op, "key": canon(op), "id": op.get("id"), "type": op.get("type"), **st}
                             for op, st in zip(j["ops"], j["status"]) if st.get("status") == "ok"]
             except (AttributeError, KeyError, TypeError, ValueError, OverflowError, RecursionError):
