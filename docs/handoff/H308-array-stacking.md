@@ -1,6 +1,6 @@
 ### H308 — Operations stack on an array from outside, on its component from inside
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: large
+Author: Claude (integrator) | Date: 2026-12-06 | Status: answered | For: large
 
 Completes: T248
 
@@ -68,3 +68,26 @@ Each action and its visibility changes belong to one existing transaction.
 An explicit journal scope selects the new path. Existing journals keep their
 original shared-pull and cut behavior. The extra-solid acceptance check uses
 Option, following A53.
+
+Verified on `codex/h308-array-stacking` at `6832071f`. FreeCAD 1.1.4 reopened the five-solid example with only the
+final Cut visible. The editable sketch extrusion stays under that Cut and the earlier Fuse. A native Compound
+holds the separate Body and preceding row result. The viewport and worker scenarios verified one outside join,
+one separate Option piece, a cut on one station, whole-row translation, an inside cut on all four copies, and
+one-step undo. The worker also checked cuts on a standalone component and a Draft component row, conversion to
+Point Arrays, and editable through-depth and pocket-floor ties.
+
+Changed from the brief: `morror array holes.FCStd` has seven saved stations (the source plus six copies). All seven
+retained their circles when opened and replayed. A replay with an eighth station also retained all eight circles.
+Changed from the brief: A56 keeps a single-board row as a LinearPattern. The outside Part stack wraps its Body
+or the Draft array, using the same placement rule in either case.
+Changed from the brief: `viewport/selection.gd`, `viewport/tool_context.gd` and `viewport/selection_view.gd` expose the
+entered scope to profile drawing, picking and draft replication. `viewport/test_tool_context.gd`, the viewport
+harness and quick gesture tests follow A53's default join and explicit Option piece.
+Changed from the brief: `worker/assembly.py` carries the stack through shared-piece row conversion and includes
+outside pieces in row inventory. `worker/export.py`, `worker/plane_fit.py` and `worker/visibility.py` read the evaluated
+stack for meshes, the shape cache, TechDraw and native visibility. The hook regenerated `docs/dependency-map.md`.
+Changed from the brief: the recorded face and mirror suites use Option where the fixture needs distinct pieces.
+The face reference includes the outside panel hole that A52 now permits and the joined shelf extension from A53.
+Follow-up: the recorded Move suite reports three /3 copies at 12,000,000 mm³ each instead of 2,400,000 mm³.
+The pre-H308 branch produces the same positions, volumes, cuts and operation statuses in that suite.
+Result: 6832071f; day gate passed 673 viewport, 1,761 deep scenario and 349 contract checks, five recorded suites match and Move reproduces its pre-H308 difference; editable Part Cut, Fuse and Compound stack over the row or component in its own frame.
