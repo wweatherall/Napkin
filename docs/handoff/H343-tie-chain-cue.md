@@ -1,6 +1,6 @@
 ### H343 — Tied faces show a teal chain; a broken tie crumbles in red
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: queued (after H342, H338) | For: large
+Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: large
 
 Completes: T63
 
