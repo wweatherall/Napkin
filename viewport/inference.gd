@@ -14,6 +14,7 @@ extends RefCounted
 ## no reference to main.gd. The grid and snap settings are its own constants (main.gd keeps the old names).
 
 const Geo := preload("res://tool_geometry.gd")
+const Presenter := preload("res://presenter.gd")
 const GRID := 10.0              # mm, grid snap step
 const SNAP_PX := 14.0           # endpoint and midpoint snap radius on screen, pixels
 const EDGE_PX := 8.0            # on-edge snap radius, pixels
@@ -21,7 +22,6 @@ const INFER_DEG := 8.0          # drag within this angle of an axis's on-screen 
 const RELEASE_DEG := 12.0       # ...and lets go beyond this (hysteresis)
 const CROSSING_TOL := 0.002     # mm: only intersecting geometry, with room for mesh/ray roundoff
 const PLANE_TOL := 0.5          # mm: how far off a plane a point may sit and still count as on it
-const AXIS_LENGTH := 2000.0     # mm, drawn length of the positive model axes in main.gd
 static var grid := GRID         # live values (I63, preferences.gd); constants above stay the built-in defaults
 static var snap_px := SNAP_PX
 static var edge_px := EDGE_PX
@@ -231,10 +231,11 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 	cands = []
 	for ax in 3:
 		var dir := Geo.axis_vector(ax)
-		var b := dir * AXIS_LENGTH
-		if not (_on_plane(Vector3.ZERO, plane) and _on_plane(b, plane)): continue
-		var q := closest_on_segment_to_ray(Vector3.ZERO, b, o, d)
-		var g := _grid_along(q, Vector3.ZERO, b)
+		var a := -dir * Presenter.AXIS_EXTENT
+		var b := dir * Presenter.AXIS_EXTENT
+		if not (_on_plane(a, plane) and _on_plane(b, plane)): continue
+		var q := closest_on_segment_to_ray(a, b, o, d)
+		var g := _grid_along(q, a, b)
 		if _on_other(q, not_on) or _on_other(g, not_on): continue
 		cands.append([g, "", q, dir])
 	best = _nearest_visible(cands, screen, edge_px, "on edge")
