@@ -17,13 +17,11 @@ import FreeCAD as App
 import Part
 import Sketcher
 from board_kinds import (
-    ArrayAssembly, ArrayMember, BoardRef, is_array_assembly as _is_array_assembly,
-    is_board_container as _is_board_container, is_native_row, linear_host_body as _linear_host_body,
-    linear_row_of, mirror_plane_of, mirror_source_of, native_world_shape,
+    ArrayAssembly, ArrayMember, BoardRef, is_native_row, linear_host_body as _linear_host_body,
+    mirror_plane_of, mirror_source_of, native_world_shape,
     outside_base as _outside_base, outside_dependents as _outside_dependents,
-    outside_features as _outside_features, outside_member_shape as _bk_outside_member_shape,
-    outside_scope_of, outside_tip as _outside_tip,
-    parent_placement as _bk_parent_placement, row_host, row_kind, single_board_tip,
+    outside_features as _outside_features, outside_scope_of, outside_tip as _outside_tip,
+    parent_placement as _bk_parent_placement, row_host, row_kind,
 )
 from common import (
     Frame, NORMAL_TOL, OpError, PICK_TOL, TOL, V, add_props, board_label, rotation_from, unit, vec,
@@ -201,10 +199,6 @@ class Model(*action_mixins()):
     @staticmethod
     def is_array_member(obj):
         return isinstance(obj, ArrayMember)
-
-    @staticmethod
-    def is_array_assembly(obj):
-        return _is_array_assembly(obj)
 
     @staticmethod
     def draft_entries(arr):
@@ -563,14 +557,6 @@ class Model(*action_mixins()):
         return mirror_plane_of(mirror)
 
     @staticmethod
-    def is_pd_body(obj):
-        return obj is not None and BoardRef(None, obj).is_body
-
-    @staticmethod
-    def is_board_container(obj):
-        return _is_board_container(obj)
-
-    @staticmethod
     def _parent_placement(obj):
         return _bk_parent_placement(obj)
 
@@ -593,22 +579,6 @@ class Model(*action_mixins()):
     @classmethod
     def outside_scope(cls, obj):
         return outside_scope_of(obj)
-
-    @classmethod
-    def _linear_row_of_body(cls, obj):
-        return linear_row_of(obj)
-
-    @classmethod
-    def _single_board_tip(cls, obj):
-        return single_board_tip(obj)
-
-    @classmethod
-    def _array_member_shape(cls, obj):
-        return BoardRef(None, obj).upstream_shape()
-
-    @classmethod
-    def _outside_member_shape(cls, shape, tip):
-        return _bk_outside_member_shape(shape, tip)
 
     @classmethod
     def world_shape(cls, obj):

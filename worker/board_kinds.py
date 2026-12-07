@@ -380,10 +380,6 @@ class BoardRef:
         return dfn
 
     @property
-    def placement(self):
-        return self.obj.Placement
-
-    @property
     def parent_placement(self):
         return App.Placement() if self.is_station else parent_placement(self.obj)
 
@@ -411,10 +407,6 @@ class BoardRef:
         if self.is_station:
             return self.obj.arr
         return self._model.row_slot(self.obj) if self._model is not None else None
-
-    @property
-    def row_kind(self):
-        return row_kind(self.row)
 
     @property
     def row_host(self):
