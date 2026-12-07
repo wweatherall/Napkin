@@ -478,3 +478,7 @@
 ### 2026-12-06 22:07 — H308 (codex, ?, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** A57 gave a precise native feature-tree target. The H317 worker test was a useful reference for insertion after the pattern.
 - **Any improvements you can think of?** Check Make Unique and off-axis conversion whenever a job adds native features after a LinearPattern. Capture a main recording before changing any recorded fixtures.
+
+### 2026-12-06 22:27 — H330 (gemini, b8fd8816-3f74-4bd2-ba6b-9390d4c7ddc9, first submit)
+- **How was working on this job in our code base?** The brief's diagnosis pointed at ArrayMember, while inspecting movetest's saved model.FCStd with freecad_probe.py showed b8-b10 were App::Link instances under App::Placement pointing at the pattern-host Body; everything else in the brief was accurate and clear.
+- **Any improvements you can think of?** Nothing needed: freecad_probe.py made inspecting model.FCStd immediate, and TEST_YOUR_CODE_THOROUGHLY.sh --gate-ui-only reproduced movetest in 16s.
