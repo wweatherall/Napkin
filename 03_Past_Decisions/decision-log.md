@@ -417,25 +417,18 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T165 | User test for William, one day after the fit rulings are built (I76, I77): try fits und... | Open |
 | T167 | William's notes from a session in Napkin (2026-11-28), as written: blue is select & 2D ... | Parked |
 | T168 | Keep the array when one copy inside it is moved: a FreeCAD array that holds a per-copy ... | Parked |
-| T174 | One quota reader: a 'quota left now' function in comitatus/09_Tools/MEASURE_TOKEN_USE.p... | Open |
 | T176 | Go through the start-up briefs (02_Habits/REMEMBER_WHO_YOU_ARE.py: the integrator's, th... | Open |
 | T177 | Path link arrays: let Napkin lay copies of a board along a drawn path, as a FreeCAD Dra... | Parked |
 | T178 | Component history: a read-only list of the selected object's edits with a preview of ea... | Parked |
 | T179 | Human names in the FreeCAD file: William goes through the objects and properties Napkin... | Open |
 | T180 | Array properties: offset, span and number for a selected array, each calculated from th... | Parked |
-| T182 | Blue means too many things: selection, a new rectangle, and the original in an array | Open |
-| T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
 | T252 | Follow Me: sweep a profile along a path, a later option after Fillet (William, 2026-12-06) | Parked |
 | T253 | Shift-click selects everything between two picks (the shortest connected path of edges)... | Parked |
-| T265 | Split worker/move.py: the row machinery (LinearPattern and Draft rows, spacing, nudges,... | Open |
-| T266 | One protocol version: the window takes it from the worker's hello (keeping a minimum it... | Open |
 | T267 | One board-kind layer in the worker: every module asks one adapter for a board's shape, ... | On the board (H340) |
-| T269 | Picking: Godot's ray against a board's trimesh collider can return the bottom face thro... | Open |
 | T271 | Saving edge case: after a crash during an outside-save wait, Keep Napkin's on the new w... | Open |
 | T272 | A fit's stored target point (SSTargetPoint) is set only when the fit is made, not after... | On the board (H346) |
 | T273 | Plane orientation through turns and reflections: define how a normal-only plane carries... | Open |
 | T274 | Shop drawings end to end: verify the drawing command on a fresh model (it still passes ... | Open |
-| T275 | Geometry checks on sloped and oblique faces: check Circle's radius on a sloped face; a ... | Open |
 | T276 | Performance leftovers: rebuild past 20 undo steps from the newest autosave (5.4 s to ~0... | On the board (H351) |
 | T277 | Test hygiene: the second-click quick checks ([rect], [circle]) flake under load (five s... | Open |
 | T278 | Mutation catch rates: low in worker/drawing.py (14.5%), worker/materials.py (25%), work... | Open |
