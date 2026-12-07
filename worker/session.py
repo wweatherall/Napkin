@@ -45,15 +45,94 @@ from plane_fit import cached_snapshot
 from journal_file import JOURNAL_FORMAT, read_journal, validate_journal as _validate_journal_dict  # noqa: F401 (read_journal: tests import it from here)
 
 
+_OP_ID_SCALARS = ("id", "body", "target_body", "new_id", "group", "assembly", "row", "object_id")
+_OP_ID_LISTS = ("targets", "new_ids")
+
+
+def _op_id_strings(op, out):
+    if not isinstance(op, dict):
+        return
+    if "op" in op and isinstance(op["op"], dict):
+        op = op["op"]
+    for k in _OP_ID_SCALARS:
+        v = op.get(k)
+        if isinstance(v, str) and v:
+            out.add(v)
+    for k in _OP_ID_LISTS:
+        v = op.get(k)
+        if isinstance(v, (list, tuple)):
+            for item in v:
+                if isinstance(item, str) and item:
+                    out.add(item)
+    groups = op.get("groups")
+    if isinstance(groups, dict):
+        for k, v in groups.items():
+            if isinstance(k, str) and k:
+                out.add(k)
+            if isinstance(v, str) and v:
+                out.add(v)
+            elif isinstance(v, (list, tuple)):
+                for item in v:
+                    if isinstance(item, str) and item:
+                        out.add(item)
+    target = op.get("target")
+    if isinstance(target, dict):
+        rect = target.get("rect")
+        if isinstance(rect, str) and rect:
+            out.add(rect)
+        face = target.get("face")
+        if isinstance(face, dict):
+            b = face.get("body")
+            if isinstance(b, str) and b:
+                out.add(b)
+        region = target.get("region")
+        if isinstance(region, dict):
+            lines = region.get("lines")
+            if isinstance(lines, (list, tuple)):
+                for item in lines:
+                    if isinstance(item, str) and item:
+                        out.add(item)
+    plane = op.get("plane")
+    if isinstance(plane, dict):
+        on = plane.get("on")
+        if isinstance(on, dict):
+            b = on.get("body")
+            if isinstance(b, str) and b:
+                out.add(b)
+    fit = op.get("fit")
+    if isinstance(fit, dict):
+        tb = fit.get("target_body")
+        if isinstance(tb, str) and tb:
+            out.add(tb)
+    cut = op.get("cut")
+    if isinstance(cut, dict):
+        for k in ("body", "op"):
+            v = cut.get(k)
+            if isinstance(v, str) and v:
+                out.add(v)
+    to_face = op.get("to_face")
+    if isinstance(to_face, dict):
+        b = to_face.get("body")
+        if isinstance(b, str) and b:
+            out.add(b)
+
+
 def id_strings(value):
-    """Conservative migration: legacy identifiers can be arbitrary strings, including map keys."""
+    """Extract only identifier fields from ops / dropped entries (never op types, keys, or material names; H351)."""
+    out = set()
     if isinstance(value, str):
-        return {value} if value else set()
-    if isinstance(value, dict):
-        return set().union(set(value), *(id_strings(v) for v in value.values()))
-    if isinstance(value, (list, tuple)):
-        return set().union(*(id_strings(v) for v in value))
-    return set()
+        if value:
+            out.add(value)
+    elif isinstance(value, dict):
+        _op_id_strings(value, out)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            if isinstance(item, str):
+                if item:
+                    out.add(item)
+            elif isinstance(item, dict):
+                _op_id_strings(item, out)
+    return out
 
 
 def creations(op):
