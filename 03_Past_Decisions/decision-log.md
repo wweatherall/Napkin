@@ -444,7 +444,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T280 | Arrays in the window: a Number edit draws no draft until FreeCAD answers (G01); Number ... | Open |
 | T281 | Properties panel extras: show the main shape's position on its board read-only; a loose... | Open |
 | T282 | Exact selection of native curved edges and faces: curved boundaries select by tessellat... | Open |
-| T283 | Axis snap follows the drawn axes: inference.gd AXIS_LENGTH (2000 mm, positive only) vs ... | Open |
 | T284 | Hardware feel test (Q4) check: macOS menu accelerator for Cmd+, may not open preference... | Open |
 | T285 | Three small feel choices from finished jobs: (1) should a dependent board's wave turn r... | Open |
 
