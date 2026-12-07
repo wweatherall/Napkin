@@ -221,8 +221,10 @@ the scorecard’s relative finding margin in `tools/hopper_settings.toml`.
 ## Traps seen at merge
 - A paused merge (`--continue`) accepts no changes since the gate (`--continue --regate` re-gates). Folder-guide
   updates a response asks for go in a commit of their own after the merge.
-- A branch started from an older main that touches files main changed since: merge main into it in a scratch
-  worktree first and integrate that.
+- A branch started from an older main that touches files main changed since: if the conflict isn't one integrate.py
+  settles itself, it aborts the merge (main is never left mid-merge), merges main into the branch in its worktree and
+  leaves the conflict markers there (H334). Settle and commit them there, then run `MERGE_JOB.py` on the branch again.
+  `MERGE_THE_BATCH.py` lists such a branch as unmerged and goes on with the rest.
 - Two jobs that each bump PROTOCOL_VERSION to the same number merge silently: bump the later one by one (A35).
 - A merge that brings a new version of a tool integrate.py imports (number_ids, job) runs the old one for that
   merge: check its effect.

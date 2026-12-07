@@ -13,7 +13,7 @@ Run in the main checkout, on main, clean, holding the integrator lock (tools/int
     and Details section the branch added or changed since it left main; a branch written before P23's layout is
     always settled this way, each new decision placed under its subject: from its Area when that names one
     subject, else from --subject, and when neither does it stops before merging and asks); any other conflict
-    stops here, the merge left as it is
+    stops here: main's merge is aborted and main is merged into the branch in its worktree, markers left there (H334)
  3. tools/number_ids.py (placeholders get numbers, so an H-new-N entry is H0NN from here on: H060)
  4. the handoff entries the branch answered (each known by the ID its ### heading gives): Status resolved, a
     Resolution line, moved to the archive; --status sets a Work list item's status (Done moves it to
@@ -840,13 +840,46 @@ def merge_branch(s):
     return s
 
 
+def branch_worktree(root, branch):
+    """The path of the worktree that has `branch` checked out, or None."""
+    path = None
+    for line in git("worktree", "list", "--porcelain", root=root).stdout.splitlines():
+        if line.startswith("worktree "):
+            path = line[9:]
+        elif line == f"branch refs/heads/{branch}":
+            return path
+    return None
+
+
+def move_conflict_to_branch(s, left):
+    """A conflict nobody here can settle (H334): main is never left mid-merge. Abort the merge on main, merge main into
+    the branch in its worktree and leave the conflict markers there for the integrator to settle and commit."""
+    root, branch, say = s.root, s.branch, s.say
+    git("merge", "--abort", root=root)
+    git("reset", "--hard", "HEAD", root=root)    # main was clean at the start; drop what settling steps rewrote
+    wt = branch_worktree(root, branch)
+    again = f"commit the settled files, then run MERGE_JOB.py {branch} --as {s.name} again"
+    if not wt:
+        say(f"conflicts to settle by hand: {', '.join(left)}. Main is clean (merge aborted); {branch} has no worktree: "
+            f"check it out, git merge main there, settle, and {again}")
+        return False
+    if git("status", "--porcelain", "--untracked-files=no", root=wt).stdout.strip():
+        say(f"conflicts to settle by hand: {', '.join(left)}. Main is clean (merge aborted); {wt} has uncommitted changes, "
+            f"so main was not merged into it: commit them, git merge main there, settle, and {again}")
+        return False
+    git("merge", "--no-edit", "main", root=wt)
+    there = git("diff", "--name-only", "--diff-filter=U", root=wt).stdout.split()
+    say(f"conflicts to settle by hand: {', '.join(left)}. Main is clean (merge aborted). main is merged into {branch} in "
+        f"{wt}, with conflict markers in: {', '.join(there) or '(none left: commit the merge there)'}; settle them and {again}")
+    return False
+
+
 def settle_conflicts(s):
     root, branch, base, settled, conflicts, say = s.root, s.branch, s.base, s.settled, s.conflicts, s.say
     show = lambda ref, rel: git("show", f"{ref}:{rel}", root=root).stdout
     if handoff.HANDOFF in conflicts:
         if not settle_handoff(root, branch, base):
-            say(f"{handoff.HANDOFF}: main and the branch both changed the hand-written text: settle it by hand "
-                "(the merge is left in progress)"); return s.stop(1)
+            move_conflict_to_branch(s, [handoff.HANDOFF]); return s.stop(1)
         say(f"{handoff.HANDOFF}: kept main's (the branch had only changed the old generated lists)")
     if os.path.isfile(os.path.join(root, handoff.HANDOFF)):
         handoff.split(root)
@@ -866,8 +899,7 @@ def settle_conflicts(s):
                                      git("show", f"{base}:{job.BOARD}", root=root).stdout,
                                      git("show", f"{branch}:{job.BOARD}", root=root).stdout)
         if clashes:
-            say(f"BOARD.md: main and the branch both changed {', '.join(repr(c) for c in clashes)}: settle it by hand "
-                "(the merge is left in progress)"); return s.stop(1)
+            move_conflict_to_branch(s, [job.BOARD]); return s.stop(1)
         open(os.path.join(root, job.BOARD), "w", encoding="utf-8").write(text)
         say("settled BOARD.md (main's Order line, job table and Notes, the branch's other sections; the table is rebuilt below)")
     elif git("diff", "--quiet", base, branch, "--", job.BOARD, root=root).returncode != 0:
@@ -887,11 +919,10 @@ def settle_conflicts(s):
     # Before staging anything: staging clears git's "unmerged" mark even with conflict markers still in a file.
     left = [f for f in conflicts if f not in (handoff.HANDOFF, LOG, ARCHIVE, job.BOARD) and f not in moved_rulings]
     if left:
-        say(f"conflicts to settle by hand: {', '.join(left)}. --continue can't pick this up: run git merge --abort here, "
-            f"then in the branch's worktree git merge main, settle and commit, and run MERGE_JOB.py on the branch again"); return s.stop(1)
+        move_conflict_to_branch(s, left); return s.stop(1)
     marked = [f for f in conflicts if has_markers(os.path.join(root, f))]
     if marked:
-        say(f"conflict markers still in: {', '.join(marked)} (the merge is left in progress)"); return s.stop(1)
+        move_conflict_to_branch(s, marked); return s.stop(1)
     git("add", "-A", root=root)
 
     return s
