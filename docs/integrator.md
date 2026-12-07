@@ -109,7 +109,7 @@ the response) and CLAUDE.md; this page says what the integrator does with them. 
   `viz` (`--solo --sort burn`, `--job <H0NN>`), `report --only-measured`, `overhead`, `compare`, or
   `holes <H0NN>` (Claude & AGY/Gemini transcripts).
   Every usage view (`report`, `overhead`, `compare`, `orient`, `bench`, `export`, `viz`, and `log`) covers Claude,
-  Gemini, and Codex, whose tokens and quota come from `~/.codex/sessions`.
+  Gemini, and Codex, whose tokens come from `~/.codex/sessions`. Quota has one reader, `tools/quota.py` (`quota_left(agent, now, resets)`; H348): the three monitors' history.jsonl, Codex from codex-usage when fresh, else its rollouts.
 
 ## Review and merge
 - Review every done job (Codex's `codex/*` branches too). Read each `Changed from the brief:` line first (P44):

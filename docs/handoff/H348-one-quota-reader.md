@@ -1,6 +1,6 @@
 ### H348 — One quota reader, with live Codex quota
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: claude
+Author: Claude (integrator) | Date: 2026-12-07 | Status: answered | For: claude
 
 Completes: T174
 
@@ -30,3 +30,11 @@ freshness limit, Codex falls back to rollouts.
 Result line: quota output before and after.
 
 Kind: tooling
+
+Response: tools/quota.py holds `quota_left(agent, now, resets=None) -> {bucket: fraction}` (resets filled in, a dict
+rather than a tuple, as job.py's callers already use it) and `last_line`; job.py's `_quota_left` is a thin wrapper.
+Codex reads codex-usage's history.jsonl when its newest line is within gemini_fresh_minutes, else the rollouts as before.
+Changed from the brief: signature keeps the `resets` out-dict (mechanical, avoids rewriting the callers).
+Result: before: "Codex: 5-hour unknown, weekly unknown". After, with a fresh codex-usage line (CODEX_USAGE_DIR):
+"Codex: 5-hour 80% left (resets 11:09), weekly 30% left (resets Tue 08 Dec 10:09)". The real codex-usage history was
+15 h old (monitor not running), so it fell back to rollouts: still unknown, as expected. Quick test passed.
