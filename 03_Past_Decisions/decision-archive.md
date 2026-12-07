@@ -233,6 +233,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T129 | Improve tools/usage.py holes diagnostics: strip AGY quoted targets, flag only overlappi... | Done |
 | T130 | Auto-unblock queued jobs immediately when their dependency job(s) merge and push. | Done |
 | T131 | Quiet-by-default `tools/test_*.py` suites: print only `FAIL` lines and summary by defau... | Done |
+| T132 | Integrator startup friction: (1) startup.py brief prints a ready-to-run 'integrator.py ... | Done |
 | T134 | One start script per agent role that loads its onboarding context (identity, principles... | Done |
 | T136 | Self-generated architecture map: current and proposed, unbuilt work ghosted, job-board ... | Done |
 | T138 | Compress ARCHITECTURE.md heavily so the start-up brief can carry the map (about 80 KB t... | Done |
