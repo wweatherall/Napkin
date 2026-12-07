@@ -553,3 +553,7 @@
 ### 2026-12-07 11:19 — H350 (claude, d49472e4-762d-4ece-985f-b936e17f9ed6, first submit)
 - **How was working on this job in our code base?** Brief was clear; the Touches guess (push.py, circle_tool.gd) was wrong, the bug was in the grid snap and face match. Quick lane numbering (circle is lane 6) cost me two runs.
 - **Any improvements you can think of?** quicktest.sh --lane=N could print which lane holds a named section; a --section=name option would save lane lookups.
+
+### 2026-12-07 14:03 — H340 (gemini, aaf8f734-5ae8-415c-be54-b3af29946463, first submit)
+- **How was working on this job in our code base?** The G18 design-first gate with the integrator's five concise conditions kept BoardRef genuinely lean and prevented speculative properties from accumulating, and the per-module quick-test loop caught a latent rows.py deletion bug immediately.
+- **Any improvements you can think of?** Adding a coverage entry (or fallback scope) for new worker modules like board_kinds.py would let per-module commits run the dense ~30s test instead of full ~2m features on every step; also a tiny 200-board micro-benchmark script in tools/ or probes/ would make checking big-model overhead (condition 3) effortless.
