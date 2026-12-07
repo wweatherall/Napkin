@@ -509,3 +509,7 @@
 ### 2026-12-07 00:22 — H311 (codex, 01a24f10-8a3b-7bf0-ad47-c2083fe56d8e, first submit)
 - **How was working on this job in our code base?** The brief pinned the operation semantics and cube volumes. The scope answer let the Solid Tools drafts use the same confirmation and replacement lifecycle as the other tools.
 - **Any improvements you can think of?** Include overlapping receivers, a single linked copy, and a Draft component row in future Boolean briefs so the native storage and scope cases are exercised together.
+
+### 2026-12-07 08:38 — H336 (gemini, 146cbcb3-0fcd-45ab-b170-67e09c1a24f1, first submit)
+- **How was working on this job in our code base?** The brief's reading path, explicit Keep list, and verify-first conversion step made retiring the old layout surgical and safe.
+- **Any improvements you can think of?** Note in future briefs when a listed model file (like models/model.FCStd) is gitignored and only in the main checkout, and fix tools/freecad_probe.py's bytes/str endswith bug on timeout.
