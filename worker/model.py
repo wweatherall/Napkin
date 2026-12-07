@@ -726,12 +726,27 @@ class Model(*action_mixins()):
         return obj if obj.TypeId == "App::Link" else None
 
     @classmethod
+    def _linear_row_of_body(cls, obj):
+        for feature in getattr(obj, "Group", ()):
+            if cls.is_linear_row(feature):
+                return feature
+        return None
+
+    @classmethod
+    def _single_board_tip(cls, obj):
+        """Tip feature representing a single unpatterned board for a Body definition."""
+        lp = cls._linear_row_of_body(obj)
+        if lp is not None and getattr(lp, "BaseFeature", None) is not None:
+            return lp.BaseFeature
+        return getattr(obj, "Tip", None)
+
+    @classmethod
     def _array_member_shape(cls, obj):
         dfn = obj.LinkedObject
         if cls.is_linear_row(obj.arr):
             tip = obj.arr.BaseFeature
         else:
-            tip = getattr(dfn, "Tip", None)
+            tip = cls._single_board_tip(dfn)
         base = tip.Shape if tip is not None and not tip.Shape.isNull() else Part.getShape(dfn)
         if base is None or base.isNull():
             return Part.Shape()
@@ -773,7 +788,15 @@ class Model(*action_mixins()):
 
     @classmethod
     def _native_world_shape(cls, obj):
-        shape = Part.getShape(obj)
+        lo = getattr(obj, "LinkedObject", None) if getattr(obj, "TypeId", "") == "App::Link" else None
+        if lo is not None and (lp := cls._linear_row_of_body(lo)) is not None and getattr(lp, "BaseFeature", None) is not None:
+            base = lp.BaseFeature.Shape
+            if base is None or base.isNull():
+                return Part.Shape()
+            shape = base.copy()
+            shape.transformShape(obj.Placement.toMatrix(), True)
+        else:
+            shape = Part.getShape(obj)
         parent_pl = cls._parent_placement(obj)
         if not parent_pl.isIdentity(1e-9) and shape is not None and not shape.isNull():
             shape = shape.copy()

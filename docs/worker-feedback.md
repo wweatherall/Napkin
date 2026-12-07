@@ -490,3 +490,6 @@
 ### 2026-12-06 22:48 — H334 (claude, e326df6c-41d7-4d48-9b49-b7245162e925, first submit)
 - **How was working on this job in our code base?** Brief was clear; main staying dirty after the abort was found by a debug print.
 - **Any improvements you can think of?** Say whether handoff/BOARD clashes count as unsettled (I included them).
+### 2026-12-06 22:27 — H330 (gemini, b8fd8816-3f74-4bd2-ba6b-9390d4c7ddc9, first submit)
+- **How was working on this job in our code base?** The brief's diagnosis pointed at ArrayMember, while inspecting movetest's saved model.FCStd with freecad_probe.py showed b8-b10 were App::Link instances under App::Placement pointing at the pattern-host Body; everything else in the brief was accurate and clear.
+- **Any improvements you can think of?** Nothing needed: freecad_probe.py made inspecting model.FCStd immediate, and TEST_YOUR_CODE_THOROUGHLY.sh --gate-ui-only reproduced movetest in 16s.
