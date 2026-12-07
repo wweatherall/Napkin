@@ -437,6 +437,9 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T257 | H322's feedback digest: the save self-check mismatch on William's drawing (Extrude001's... | Open |
 | T259 | Row copies report the whole row's volume: the recorded Move suite's three /3 copies rea... | On the board (H330) |
 | T260 | A filleted board's world_bbox is ~7.4 mm too big: OCCT's untessellated BoundBox bloats ... | On the board (H331) |
+| T261 | A resumed Claude worker can sit idle: H327's resumed session (after the 2026-12-06 shut... | On the board (H332) |
+| T262 | Tell a running worker something: ANSWER_A_WORKERS_QUESTION.py refuses unless the worker... | On the board (H333) |
+| T263 | A merge conflict leaves main mid-merge and MERGE_JOB.py --continue can't resume it: set... | On the board (H334) |
 
 ## Tunables
 
