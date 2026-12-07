@@ -21636,3 +21636,91 @@ For the integrator: `models/model.FCStd` in the main checkout is gitignored and 
 Result: 1935eb87; GATE_FULL=1 passed (quick 682/0, full features + deep scenario + recorded suites + compare suites + field audit); 3 tracked files converted with 0.0000 mm^3 / 0.0000 mm diff (models/model.FCStd gitignored + floor=32, replay matches 0.0000), probe in probes/H336-convert/; removed 711 lines (+240, net -471) across 16 worker files (App::Part boards, cutters/merge-run runs, through_all/tie_to_floor, side-file folding) and refused old-layout/sidecar files naming tools/UPDATE_OLD_FILES.py --partdesign; kept A57/A58/H311/H318 Part features (outside stack, solid tools, sketch extrusion tools), old fit feature, App::Placement array holders, share_piece, and the --partdesign converter.
 
 Resolution: merged into main by the integrator, 2026-12-07.
+
+### H339 — Keep the reading cost data current
+
+Author: Claude (integrator) | Date: 2026-12-07 | Status: resolved | For: small
+
+Completes: T268
+
+References: H216 and H227 (built tools/reading_cost.py), T175, T214, follow-up H272 ("tests/reading_cost.json is
+stale"), G15 (workflow tools get no tests).
+
+Today: `python3 tools/reading_cost.py --all` writes tests/reading_cost.json, but nothing runs it: it was last
+written 2026-11-28 (H216) until the integrator refreshed it by hand on 2026-12-07 (333 jobs, 172 measured). Job
+metrics are recorded at each merge by tools/job_metrics.py (~640, the "Record job metrics" commit). Jobs done by one
+session that took several jobs in a row (H332, H333 and H334 on one Claude branch) come out "missing transcript".
+
+Touches: tools/job_metrics.py, tools/reading_cost.py, docs/integrator.md (where reading cost is described), remove
+the H272 line from docs/follow-ups.md.
+
+Request: when job metrics are recorded for a merged job, also measure that job (`reading_cost.py <job>`) and update
+its row in tests/reading_cost.json in the same commit; fail open (a measuring error is printed, the merge goes on).
+Match a transcript to each job when one session took several jobs (split by the time each job was taken and done).
+
+Checks: describe one merge whose metrics commit also updated reading_cost.json; H332-H334 measured after a rerun of
+`--all`.
+
+Result line: jobs measured after the change, and how many are still missing and why.
+
+Kind: tooling
+
+Result: 200 of 333 jobs measured (was 172); 133 missing: about 95 are H001-H061-era jobs with no ledger entry, queue session or transcript claim, and 38 (H062-H064, H083, H122, H195-H233 etc.) have a recorded session whose transcript is gone. Cause of H332-H334 (and many others): Claude transcripts hold `api-request-blob` rows with no timestamp that repeat tool results and blanked each claim's finish time, so the claim never matched; and attempts recorded transcript_id null. Fixed in read_claude (skip non-user/assistant rows) and find_attempts (a Claude attempt's real session ID names its transcript); H332-H334 now measured (each its own session; attempts split by their start/end times). New: job_metrics.measure_reading, called in record_committed before the commit, so the one 'Record job metrics' commit also carries the row (fail open: an error is printed). Check: measure_reading on H332-H334 filled their rows and an unknown job (H999) printed 'failed' and carried on; no live merge run.
+
+Changed from the brief: tests/reading_cost.json added to record_committed's paths (needed to land in the same commit); the H272 line removed as asked.
+
+Response — Claude, 2026-12-07: Done on branch claude/h339-reading-cost-current (commits 58595f5e + result). Quick test passes (682 viewport, all feature tests). Reading cost is now measured in the metrics commit (job_metrics.measure_reading, fail open) and Claude attempt matching is fixed; see Result. Open: no live merge was run; ~95 early jobs have no transcript to find.
+
+Resolution: merged into main by the integrator, 2026-12-07.
+
+### H341 — Coupling findings without integrator overhead
+
+Author: Claude (integrator) | Date: 2026-12-07 | Status: resolved | For: claude
+
+Completes: T286
+
+References: P24 (the queue), P26 (follow-ups), G15 (workflow tools get no tests). William, 2026-12-07: "explore if
+the coupling files can be automated somewhat so you don't have more overhead on startup."
+
+Today: tools/job_metrics.py `findings_from_rows` (~496) yields a "Hidden coupling in `<file>`, missed in H.., H.., H.."
+finding when a code file is changed without being in the brief's Touches in 3+ of the recent jobs; it lands in
+docs/follow-ups.md as a `metrics-coupling-<hash>` line, which org_todos.py turns into a to-do and startup lists, and
+only the integrator deleting the line retires it (12 such lines on 2026-12-07). The board check
+(tools/job.py ~2183-2211) already prints "Touches may be missing" from tools/brief_touches.py.
+The integrator's simulation on 284 merged jobs (docs/metrics/jobs.jsonl: touches_predicted, touches_missed,
+changed_files): suggesting files that changed together with a listed file in ≥3 earlier jobs and ≥50% of the time
+would have caught 25% of misses with 1.8 unneeded suggestions per job; Touches also drive which jobs may run side by
+side, so suggestions are advice, never added to a brief automatically.
+
+Touches: tools/job_metrics.py, tools/brief_touches.py, tools/job.py, tools/org_todos.py, tools/startup.py,
+docs/follow-ups.md, docs/metrics/coupling.json (new, generated), docs/integrator.md.
+
+Request:
+1. job_metrics writes coupling to docs/metrics/coupling.json (generated, in the same metrics commit): per file, the
+   jobs that missed it and the listed files it was most often changed with. An entry drops out by itself when the
+   file hasn't been missed in the recent window. No more `metrics-coupling-` lines in docs/follow-ups.md; remove
+   the twelve there now. Other metrics findings (mutation, trend, review) are unchanged.
+2. The board check, after "Touches may be missing", prints per listed file "often changes with: <file> (missed in
+   H.., H..)" from coupling.json plus the co-change rule above (≥3 earlier jobs and ≥50%), at most 5 lines per
+   brief. Nothing is written into the brief.
+3. startup.py and org_todos.py show no coupling items; docs/integrator.md says where coupling now appears.
+
+Checks: on the current jobs.jsonl, coupling.json lists today's twelve files; putting a test brief that lists
+worker/assembly.py on the board prints its companions; startup shows no coupling lines.
+
+Result line: entries in coupling.json and the lines a sample brief got.
+
+Kind: tooling
+
+## Response
+
+Done. Result: coupling.json has 3 entries (tools/integrate.py, tools/launch.py, worker/visibility.py); a brief listing
+worker/assembly.py and tools/job.py got 5 lines: tools/job.py often changes with tools/integrate.py and tools/launch.py
+(missed in H332, H333, H331/H334), worker/assembly.py with worker/move.py (18 of 20 jobs), worker/push.py (17 of 20),
+worker/model.py (15 of 20). Startup/to-dos show no coupling items (lines removed; org_todos.py/startup.py needed no change).
+
+Changed from the brief: coupling.json has 3 entries, not today's twelve. The twelve accumulated across earlier windows
+(the 20-job window gives 3; 60 jobs would give 24, mostly noise), and the brief also says entries drop out with the window,
+so I kept the 20-job window. No new tests (G15, workflow tools); brief_touches.py unchanged.
+
+Resolution: merged into main by the integrator, 2026-12-07.
