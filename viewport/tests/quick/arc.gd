@@ -103,7 +103,7 @@ func run() -> void:
 	var area := 5000.0 + 72.5 ** 2 * (4.0 * atan2(20.0, 50.0) - sin(4.0 * atan2(20.0, 50.0))) * 0.5
 	harness._ok("the Push/Pull draft traces just the selected arc-bounded side", hover.has("region")
 		and absf(hover.get("region", {}).get("area", 0.0) - area) < 10.0, hover.get("region", {}))
-	await harness._push(Vector3(30, 45, 20), Vector3(30, 45, 35), "10", true)
+	await harness._push(Vector3(30, 45, 20), Vector3(30, 45, 35), "10")
 	await harness._wait_wave()
 	var body: Dictionary = harness._bodies().get(harness.id("b1"), {})
 	harness._ok("FreeCAD joins just the exact curved region", m.ops.back().target.has("region")

@@ -9,7 +9,7 @@ var m: Main:
 
 
 func run() -> void:
-	# 2. Push/Pull: pulled off a face, a component of the board and the piece (A49), ⌥ joins it, B a separate board;
+	# 2. Push/Pull: join by default, Option makes a separate piece in the component, B makes a free board.
 	# the saved indicator (Q22)
 	await harness._fresh("push", harness._plank(1, Vector3.ZERO, Vector3(300, 200, 18)))
 	await harness._view(Vector3(150, 100, 20), -30, -40, 1.0)
@@ -18,14 +18,16 @@ func run() -> void:
 	await harness._key(KEY_P)
 	await harness._drag_to(Vector3(125, 75, 18), 10); await harness._press()
 	await harness._drag_to(Vector3(125, 75, 30), 10)
-	harness._ok("pulling off a face, the tip says it makes a component and ⌥ joins",
-		m.tools["push"].tip().ends_with("Component · ⌥ join into one solid"), m.tools["push"].tip())
+	harness._ok("the default pull joins, and the tip offers a separate piece with Option",
+		m.tools["push"].tip().ends_with("Join into one solid · ⌥ separate piece"), m.tools["push"].tip())
+	await harness._key(KEY_ALT)
+	harness._ok("the Option pull tip shows separate piece", m.tools["push"].tip().begins_with("Separate piece"))
 	await harness._type("20\n")
 	await harness._wait_wave()
 	var piece: String = m.ops.back().get("body", "")
 	var pair: Array = harness._bodies().keys()
 	pair.sort()
-	harness._ok("by default the board and the piece make a component (A49)", m.ops.back().type == "new_board"
+	harness._ok("Option makes a component of the board and its separate piece (A53)", m.ops.back().type == "new_board"
 		and m.ops.back().has("group") and pair.size() == 2 and m.body_assembly.get(harness.id("b1"), "") != ""
 		and m.body_assembly.get(harness.id("b1"), "") == m.body_assembly.get(piece, "-"), [m.ops.back(), m.body_assembly])
 	harness._ok("each keeps its own solid: 300 x 200 x 18 and 50 x 50 x 20",
@@ -41,7 +43,6 @@ func run() -> void:
 	await harness._key(KEY_P)
 	await harness._drag_to(Vector3(125, 75, 18), 10); await harness._press()
 	await harness._drag_to(Vector3(125, 75, 30), 10)
-	await harness._key(KEY_ALT)
 	var joined_tip: String = m.tools["push"].tip()
 	m.test_delay_ms = 400
 	await harness._type("20\n")
@@ -56,7 +57,7 @@ func run() -> void:
 		[b1_mesh != null, b1_mesh.visible if b1_mesh != null else false, b1_edges != null and b1_edges.visible, b1_shader])
 	m.test_delay_ms = 0
 	await harness._wait_wave()
-	harness._ok("⌥ during the pull joins it into the board", joined_tip.ends_with("Join into one solid · ⌥ component")
+	harness._ok("the default pull joins it into the board", joined_tip.ends_with("Join into one solid · ⌥ separate piece")
 		and harness._shown_ids() == [harness.id("b1")] and m.ops.back().type == "push_pull", [joined_tip, harness._shown_ids(), m.ops.back()])
 	harness._ok("the joined bump adds 50 x 50 x 20", is_equal_approx(harness._bodies()[harness.id("b1")]["volume_mm3"], 300.0 * 200 * 18 + 50 * 50 * 20), harness._bodies()[harness.id("b1")]["volume_mm3"])
 	await harness._key(KEY_B)

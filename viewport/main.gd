@@ -559,7 +559,7 @@ func _update_tip(screen: Vector2) -> void:
 			if txt != "": txt += "\n"
 			txt += pres.marker_snap
 	var n := sel.siblings_of(hover_body).size()
-	if n > 0:
+	if n > 0 and (tool != "push" or not sel.outside_push_scope(hover_body)):
 		txt = ((txt + "\n") if txt != "" else "") + "changes %d linked board%s" % [n + 1, "" if n == 0 else "s"]
 	ui_tip.visible = txt != ""
 	ui_tip.text = doc.readable_ids(txt)
@@ -816,7 +816,7 @@ var _first_open := true
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 var op_contracts: Dictionary = {}   # op_type -> {"creates", "refers_to"} from hello (H298)
 # The worker reports its own (worker/serve.py PROTOCOL_VERSION) in hello; a worker speaking another isn't shared.
-const PROTOCOL_VERSION := 42
+const PROTOCOL_VERSION := 43
 
 
 func _send_open() -> void:

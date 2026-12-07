@@ -20,6 +20,7 @@ CONTRACTS = [
         "fields": {
             "target": {"kind": "Target"},
             "distance": {"kind": "float-convertible", "min_abs": 0.001},
+            "outside": {"required": False, "kind": "bool", "default": False},
             "through": {"required": False, "kind": "bool", "default": False},
             "to_face": {"required": False, "kind": "FacePlane", "nullable": True},
             # The handler reads these only to reject obsolete modes when truthy.
@@ -384,6 +385,9 @@ class PushActions:
         fit = op.get("fit")
         world_face, n, on, pl, loose, geom = self._resolve_push_target(tgt)
         group = op.get("group", "")
+        outside = self._push_outside_scope(on) if op.get("outside") else None
+        if outside is not None and (group or op.get("assembly") or op.get("share_piece") or fit):
+            raise OpError("an outside piece belongs to the row or instance it was pulled from")
         if group and not on:
             raise OpError("a new component needs the board the shape was drawn on")
         near = self._component_origin(op, on) if on and (group or op.get("assembly")) else None
@@ -424,7 +428,12 @@ class PushActions:
         source = self.body(on) if share_piece and on and (group or assembly) else None
         siblings = self.linked_instances(source) if source is not None else []
         changed = [bid]
-        if siblings:                             # A50: both boards keep their own shared definitions
+        if outside is not None:
+            frame = self._outside_frame(outside)
+            self._bind_outside_placement(c, frame, pose)
+            self._tag_outside_scope(c, outside)
+            self._stack_outside_piece(c, outside, frame, oid)
+        elif siblings:                           # A50: both boards keep their own shared definitions
             changed = self.attach_linked_pull(source, c, siblings, group, self.pulled_assembly_name(group), assembly)
         elif group:                              # A53 (⌥): separate Body, both in one App::Part component
             on_obj = self.body(on)
@@ -518,7 +527,7 @@ class PushActions:
         to_face = op.get("to_face")
         if to_face is not None and (d >= 0 or op.get("through")):
             raise OpError("to_face is only for a cut into a board")
-        if "face" in tgt and "region" not in tgt:
+        if not op.get("outside") and "face" in tgt and "region" not in tgt:
             import plane_fit
             board = self.body(tgt["face"]["body"])
             if plane_fit.fitted_end(board) is not None:      # pushing a tied end again detaches it (I26b, I40)
@@ -665,6 +674,149 @@ class PushActions:
         self.check_result(before, c.Tip.Shape, d)
         return [on]
 
+    def _push_outside_scope(self, bid):
+        scope = self.outside_scope(self.body(bid)) if bid else None
+        if scope is None:
+            raise OpError("an outside push needs a row member or linked instance", about=[bid] if bid else [])
+        return scope
+
+    def _outside_frame(self, scope):
+        return self.linear_host_body(scope) if self.is_linear_row(scope) else scope
+
+    @staticmethod
+    def _tag_outside_scope(obj, scope):
+        obj.addProperty("App::PropertyLink", "SSOutsideScope", "Napkin")
+        obj.SSOutsideScope = scope
+
+    def _bind_outside_placement(self, obj, frame, world_pose):
+        owner = frame.getParentGeoFeatureGroup()
+        if owner is not None:
+            owner.addObject(obj)
+        frame_world = self._parent_placement(frame).multiply(frame.Placement)
+        expression = f"{frame.Name}.Placement"
+        if frame.TypeId == "App::Part" and (pose := self.assembly_pose(frame)) is not None:
+            frame_world = frame_world.multiply(pose.Placement)
+            expression += f" * {pose.Name}.Placement"
+        obj.addProperty("App::PropertyPlacement", "SSLocalPlacement", "Napkin")
+        obj.SSLocalPlacement = frame_world.inverse().multiply(world_pose)
+        obj.setExpression("Placement", expression + " * SSLocalPlacement")
+
+    def _outside_input(self, scope, frame):
+        tip = self.outside_tip(scope)
+        if tip is not None:
+            return tip
+        if frame.TypeId != "App::Part":
+            return frame
+        # A Part boolean can use a placed link to a GeoFeatureGroup. Linking
+        # the App::Part directly makes FreeCAD claim the tool into that group.
+        link = self.doc.addObject("App::Link", "OutsideInput")
+        link.LinkedObject = frame
+        link.LinkTransform = True
+        set_label(link, f"{frame.Label} input")
+        add_props(link, SSRole="outside-input")
+        owner = frame.getParentGeoFeatureGroup()
+        if owner is not None:
+            owner.addObject(link)
+        link.Visibility = False
+        return link
+
+    def _stack_outside_piece(self, piece, scope, frame, oid):
+        base = self._outside_input(scope, frame)
+        result = self.doc.addObject("Part::Compound", "OutsidePiece")
+        owner = frame.getParentGeoFeatureGroup()
+        if owner is not None:
+            owner.addObject(result)
+        set_label(result, "Row and separate piece" if self.is_draft_row(scope) else "Component and separate piece")
+        result.Links = [base, piece]
+        add_props(result, SSRole="outside-feature", SSOp=oid)
+        self._tag_outside_scope(result, scope)
+        base.Visibility = piece.Visibility = False
+        result.Visibility = True
+
+    def _outside_through(self, tool, target, direction, depth):
+        """Grow the cutter with the picked board's upstream stock in its own axes."""
+        _, frame = self.edit_frame(target)
+        local = unit(frame.dir(direction))
+        axis = self._axis_of(local)
+        if axis is None:
+            return
+        if self.is_array_member(target) and self.is_linear_row(target.arr):
+            upstream = target.arr.BaseFeature
+            reference = f"{target.arr.Name}.BaseFeature"
+        else:
+            definition = self.definition(target)
+            upstream = definition.Tip
+            reference = f"{definition.Name}.Tip"
+        coordinate = "XYZ"[axis]
+        far, near = ("Max", "Min") if local[axis] > 0 else ("Min", "Max")
+        sign = 1 if local[axis] > 0 else -1
+        for prop, side, initial, sense in (("LengthFwd", far, depth, sign), ("LengthRev", near, 0, -sign)):
+            edge = coordinate + side
+            offset = initial - sense * getattr(upstream.Shape.BoundBox, edge)
+            extent = f"{reference}.Shape.BoundBox.{edge}"
+            tool.setExpression(prop, f"max(0; {offset!r} + ({sense}) * {extent}) * 1 mm")
+        add_props(tool, SSThrough=True)
+
+    def _tie_outside_to_floor(self, tool, scope, direction, ref, depth):
+        point = vec(ref["point"])
+        if vec(ref["normal"]).dot(direction) > -NORMAL_TOL:
+            return
+        for feature in reversed(self.outside_features(scope)):
+            if feature.TypeId != "Part::Cut":
+                continue
+            previous = feature.Tool
+            if getattr(previous, "SSThrough", False):
+                continue
+            shape = self._native_world_shape(previous)
+            for face in shape.Faces:
+                if face.Surface.__class__.__name__ != "Plane" or face.normalAt(0, 0).dot(direction) < NORMAL_TOL:
+                    continue
+                if face.distToShape(Part.Vertex(point))[0] <= TOL:
+                    offset = depth - previous.LengthFwd.Value
+                    tool.setExpression("LengthFwd", f"{previous.Name}.LengthFwd + ({offset!r}) * 1 mm")
+                    return
+
+    def _push_outside(self, op, target, world_face, normal, profile, loose):
+        scope = self._push_outside_scope(target.BodyId)
+        frame = self._outside_frame(scope)
+        base = self._outside_input(scope, frame)
+        self.doc.recompute()
+        before = self._native_world_shape(base)
+        distance = float(op["distance"])
+        direction = normal if distance > 0 else -normal
+        pose = self._board_pose(world_face, direction, None, None, {})
+        sketch = self.doc.addObject("Sketcher::SketchObject", "OutsideProfile")
+        set_label(sketch, "Row cut sketch" if distance < 0 else "Row pull sketch")
+        sketch.Placement = pose
+        self._add_face_wires_to_sketch(sketch, world_face)
+        self._bind_outside_placement(sketch, frame, pose)
+        tool = self.extrusion(sketch, direction, distance, "Row cut tool" if distance < 0 else "Row pull tool")
+        tool.DirMode = "Normal"
+        owner = frame.getParentGeoFeatureGroup()
+        if owner is not None:
+            owner.addObject(tool)
+        if op.get("through") and distance < 0:
+            self._outside_through(tool, target, direction, abs(distance))
+        elif op.get("to_face") is not None:
+            self._tie_outside_to_floor(tool, scope, direction, op["to_face"], abs(distance))
+        result = self.doc.addObject("Part::Cut" if distance < 0 else "Part::Fuse", "OutsideFeature")
+        if owner is not None:
+            owner.addObject(result)
+        set_label(result, "Outside cut" if distance < 0 else "Outside pull")
+        result.Base, result.Tool = base, tool
+        result.Refine = True
+        add_props(result, SSRole="outside-feature", SSOp=op["id"])
+        self._tag_outside_scope(result, scope)
+        if loose and profile is not None:
+            self._remove_loose_drawing(profile)
+        base.Visibility = tool.Visibility = sketch.Visibility = False
+        result.Visibility = True
+        self.doc.recompute()
+        self.check_result(before, self.world_shape(result), distance)
+        if self.world_shape(target).isNull():
+            raise OpError("operation removed the whole body", about=[target.BodyId])
+        return [target.BodyId]
+
     def _push_boolean(self, op):
         d = float(op["distance"])
         tgt = op["target"]
@@ -676,6 +828,8 @@ class PushActions:
 
         # draw-on-face edit: the feature lands in the target board's own frame
         target = self.body(on)
+        if op.get("outside"):
+            return self._push_outside(op, target, world_face, n, pl, loose)
         c, fr = self.edit_frame(target)
         if c.Tip is None:
             raise OpError(f"'{on}' has no solid yet", about=[on])

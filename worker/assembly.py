@@ -45,6 +45,9 @@ class AssemblyActions:
 
     def arrays_of(self, obj):
         """The arrays that move with a board: its own (a copy in a row), or every row copied from it (the original)."""
+        outside = getattr(obj, "SSOutsideScope", None)
+        if self.is_draft_row(outside):
+            return [outside]
         name = getattr(obj, "SSArray", "")
         if name:
             arr = self.doc.getObject(name)
@@ -445,6 +448,8 @@ class AssemblyActions:
                 occ = int(lp.Occurrences)
                 entries = self.draft_entries(lp)
                 lp_op, lp_source = lp.SSOp, lp.SSSource
+                outside = self.outside_dependents(lp)
+                self.rebind_outside_through(outside, lp.Name, body)
                 lp_dist, lp_span = bool(getattr(lp, "Distributed", False)), V(getattr(lp, "Span", V()))
                 base_feat = lp.BaseFeature
                 row_axis = lp.Direction[0] if (lp.Direction and lp.Direction[0] is not None
@@ -477,6 +482,7 @@ class AssemblyActions:
                 if lp_dist and occ > 1:
                     for c in "xyz":
                         arr_o.setExpression(f"IntervalX.{c}", f"Span.{c} * 1 mm / (NumberX - 1)")
+                self.rebind_outside_row(outside, body, arr_o)
                 source = self.body(source.BodyId)
                 siblings = [self.body(s.BodyId) for s in siblings if s.BodyId in self.bodies()]
                 break
@@ -521,15 +527,16 @@ class AssemblyActions:
                 for e in entries:
                     ne = dict(e)
                     bid = ne["id"]
-                    is_src = (bid == source.BodyId)
-                    pid = piece.BodyId if is_src else self.linked_pull_id("piece", piece.BodyId, bid)
+                    part = next((p for p in ne.get("parts", ()) if p["body_name"] == dfn.Name), None)
+                    anchor = part["id"] if part is not None else bid
+                    pid = piece.BodyId if anchor == source.BodyId else self.linked_pull_id("piece", piece.BodyId, bid)
                     if already_comp and "parts" in ne:
                         ne["parts"] = list(ne["parts"]) + [
                             {"id": pid, "body_name": piece.Name, "label": piece.Label,
-                             "hidden": False, "pulled_from": bid},
+                             "hidden": False, "pulled_from": anchor},
                         ]
                     else:
-                        aid = (group or assembly_id) if is_src else self.linked_pull_id("assembly", piece.BodyId, bid)
+                        aid = (group or assembly_id) if anchor == source.BodyId else self.linked_pull_id("assembly", piece.BodyId, bid)
                         ne["assembly_id"] = aid
                         ne["assembly_label"] = name or aid
                         ne["parts"] = [

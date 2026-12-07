@@ -66,7 +66,10 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   `LinearPattern.Spacings` directly (zero extra objects); deleting a middle copy decrements `Occurrences` and merges
   the two adjacent gaps in `Spacings`; Make Unique performs the same spacing merge and places a cloned standalone
   `PartDesign::Body` at the vacated location; cuts inside the entered array insert before `LinearPattern` (patterned
-  across all copies) while outside cuts land after it (on one copy). On the first off-axis move (along one of the
+  across all copies). A52 outside edits wrap the row in a native Part Cut or Fuse with a placed sketch extrusion,
+  or a Compound holding the preceding result and one separate Body (Option). Placement expressions keep tools and
+  pieces in the row frame. The viewport identifies the evaluated station solids by overlap with their placed stock;
+  old `share_piece` ops retain their separate repeated Bodies. On the first off-axis move (along one of the
   other two axes), the row converts to a **Draft Point Link Array** (`SSArrayKind = "point"`, `Base` = hidden Body,
   Draft Points in a `Stations` compound, unmoved/nudged points driven by an upstream `App::VarSet` `SSSpacing`
   property `IntervalX`, dislocated point keeping plain `X/Y/Z` and leaving a dashed ghost in `empty_slots`, A47/A55).

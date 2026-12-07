@@ -289,10 +289,16 @@ func mirror_plane_of_context() -> Array:
 	return []
 
 
+func outside_push_scope(bid: String) -> bool:
+	if bid == "" or context != "": return false
+	return unit_of(bid).get("kind", "") in ["row", "component"] \
+		or assembly_kind.get(body_assembly.get(bid, ""), "") == "component"
+
+
 func edit_blocked(bid: String) -> bool:
 	"""From outside, an assembly's boards are edited by entering it (SketchUp)."""
 	var aid: String = body_assembly.get(bid, "")
-	if aid != "" and (unit_of(bid).kind == "assembly"
+	if aid != "" and not outside_push_scope(bid) and (unit_of(bid).kind == "assembly"
 		or (not context.begins_with("assembly:") and not context.begins_with("component:"))):
 		say.emit("Double-click the assembly (Select tool) to edit inside it")
 		return true

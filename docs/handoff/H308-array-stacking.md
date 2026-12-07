@@ -52,3 +52,19 @@ with the circle on all eight. Gate passes.
 Result line: how the outside feature is stored; anything A52 doesn't settle.
 
 Kind: feature
+
+Response — Codex, 2026-12-06 (design)
+
+Keep the row as the upstream native feature. A single-board row keeps its
+PartDesign LinearPattern (A56), and a multi-board or irregular row keeps its
+Draft link array. An outside cut uses Part Cut, and an outside joined pull
+uses Part Fuse. Each links to the preceding result and to an editable profile
+extrusion placed in the row frame. Option creates one independent
+PartDesign Body in that same frame. A move carries the profiles and separate
+pieces with the row. An inside Pad or Pocket updates the shared definition
+upstream, so the outside feature recomputes at its fixed row coordinates.
+Napkin keeps station IDs and reads their geometry from the evaluated result.
+Each action and its visibility changes belong to one existing transaction.
+An explicit journal scope selects the new path. Existing journals keep their
+original shared-pull and cut behavior. The extra-solid acceptance check uses
+Option, following A53.

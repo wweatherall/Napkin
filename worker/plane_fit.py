@@ -598,6 +598,10 @@ def snapshot(board):
 
 def _held_shape(obj):
     """The shape whose hashCode shape_key reads for `obj` (a Link's is its definition's tip)."""
+    from model import Model
+    scope = Model.outside_scope(obj) if getattr(obj, "SSRole", "") == "body" else None
+    if scope is not None and (tip := Model.outside_tip(scope)) is not None:
+        return tip.Shape
     if getattr(obj, 'TypeId', '') in ('App::Link', 'Napkin::ArrayMember'):
         return _held_shape(obj.LinkedObject) if obj.LinkedObject is not None else None
     if getattr(obj, 'TypeId', '') in ('App::Part', 'PartDesign::Body'):
