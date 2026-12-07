@@ -1,6 +1,6 @@
 ### H311 — Solid tools: Union, Subtract, Intersect, Trim
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: large
+Author: Claude (integrator) | Date: 2026-12-06 | Status: answered | For: large
 
 Completes: T250 | Builds on: H308
 
@@ -18,7 +18,8 @@ H308's stacking code; viewport/menus.gd (where an Edit or Tools menu command liv
 worker/CLAUDE.md; docs/protocol.md.
 
 Touches: worker/solid_tools.py (new) and its registration, worker/model.py, worker tests and a worker/scenario/ file,
-viewport/menus.gd, viewport/keys.gd if they get keys, viewport/tests/quick/ (a section), docs/protocol.md,
+viewport/menus.gd, viewport/presenter.gd, viewport/keys.gd if they get keys, viewport/tests/quick/solid_tools.gd,
+viewport/tests/quick/registry.gd, docs/protocol.md,
 viewport/CLAUDE.md, worker/CLAUDE.md, viewport/main.gd (PROTOCOL_VERSION), worker/serve.py (PROTOCOL_VERSION), worker/test_link_composite.py (pins it).
 
 Request:
@@ -43,3 +44,40 @@ passes.
 Result line: how the result is stored natively; how slow a union of 10 boards is.
 
 Kind: feature
+
+Response — Codex, 2026-12-07 (branch `codex/h311-solid-tools`, code `7f5e33d2`)
+
+Tools > Solid Tools has Union, Subtract, Intersect and Trim. The submenu requires two selected boards, and the
+operation uses their pick order. Union and Intersect preserve the first board’s ID, material and grain.
+Subtract consumes the first board and Trim keeps it. Each receiving board keeps its ID. Disjoint Union
+groups the inputs in a Component and preserves existing complete components as children.
+
+From FreeCAD: direct single-Body results use PartDesign Boolean with live, destination-frame tool links.
+Trim and scoped or cross-definition actions use Part Cut, MultiFuse or MultiCommon. Multi-board Cut places
+the tool and each receiving board in distinct regions of one native Cut, with FreeCAD Compound Filters
+and links restoring the individual results. These filters match geometry without relying on solid indices.
+An outside cut over a row has a cutter placed in the row’s frame. An inside edit changes the shared
+definition, including when Move made just one linked component copy.
+
+The queue returned this scope answer.
+
+> Yes: touch viewport/presenter.gd for the Union outline and carved-board previews and for hiding the consumed cutter until the worker confirms (G01: drafts appear at once). Keep it small and reuse what's there: present_draft, the waves' begin/attach/end and reconcile() (a board a live draft replaces is hidden, H264) rather than a new lifecycle; if reconcile can hide the consumed cutter by treating the result as a replacing draft, prefer that over a new hidden set. Add viewport/presenter.gd (and any quick test you change) to the brief's Touches with a Changed from the brief: line.
+
+Changed from the brief: `viewport/presenter.gd` uses `present_draft`, the existing wave and draft replacement state for outlines and subtracting drafts, as the integrator directed. The new quick section drives the submenu, and the registry check continues to compare tool entries after the addition of a submenu.
+
+Changed from the brief: `viewport/document.gd` registers the op ID and includes the affected boards in rejection tracking. `viewport/main.gd` passes the selection and presenter directly to the menu. The op includes an optional `inside` flag so replay can use the same scope as the original command.
+
+Changed from the brief: `worker/visibility.py` accounts for consumed stations, and `worker/move.py` carries the new placed cutter through the existing LinearPattern-to-Point conversion. The commit hook regenerated `docs/dependency-map.md`.
+
+Union draws the exact outside edges for two axis-aligned boxes and input outlines for other solids. Subtract
+and Trim preview the carved portion for two axis-aligned boxes. The commands use the menu. Protocol version
+44 advertises the new journal operation.
+
+The final day gate passed 682 viewport and 1,830 deep FreeCAD scenario checks with zero known failures.
+The full gate on the preceding commit also matched all six recorded suites. Targeted tests checked native
+save/reopen and stock edits, row-frame movement and conversion, disjoint nesting and undo, and carve volumes.
+A ten-board Union took 125–141 ms in the worker across the targeted scenario and final day gate.
+
+Follow-up: Grouping only a subset of boards inside a repeated component needs nested component identities at each station.
+
+Result: 7f5e33d2; day gate passes (682 viewport, 1,830 deep scenario checks), all six recorded suites match on 33e1a613; native PartDesign Boolean for single-Body results and native Part Cut, MultiFuse or MultiCommon for row, component and Trim results. Ten overlapping 100 mm cubes united in 125 ms by worker apply on this Mac.
