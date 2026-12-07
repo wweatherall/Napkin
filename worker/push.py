@@ -689,8 +689,9 @@ class PushActions:
                 changed.extend(plane_fit.family_bodies(self, source))
         return changed
 
-    def _push_partdesign(self, op, target, c, fr, world_face, n, on, pl, loose, geom, *, after_pattern=False):
-        d = float(op["distance"])
+    def _push_partdesign(self, op, target, c, fr, world_face, n, on, pl, loose, geom, *,
+                         after_pattern=False, distance=None):
+        d = float(op["distance"]) if distance is None else distance
         tgt = op["target"]
         oid = op["id"]
         to_face = op.get("to_face")
@@ -881,6 +882,31 @@ class PushActions:
                     tool.setExpression("LengthFwd", f"{previous.Name}.LengthFwd + ({offset!r}) * 1 mm")
                     return
 
+    def _row_cut_depth(self, row, target, face, direction, depth):
+        """Keep an outside row cut within the picked station's component."""
+        from plane_fit import _projected_bounds
+
+        component = self._cut_component_boards(target)
+        selected = {board.BodyId for board in component}
+        row_boards = self.draft_row_members(row)
+        others = [board for board in row_boards if board.BodyId not in selected]
+        others.extend(obj for obj in self.outside_dependents(row) if obj.SSRole == "body" and obj.BodyId not in selected)
+        if not others:
+            return depth
+        origin = face.CenterOfMass
+        limits = [_projected_bounds(shape, origin, direction).ZMax
+                  for board in component if not (shape := self.world_shape(board)).isNull()]
+        if not limits or max(limits) <= TOL:
+            return depth  # The existing Pocket or Cut reports that the sweep removed nothing.
+        depth = min(depth, max(limits))
+        sweep = face.extrude(direction * depth)
+        bounds = sweep.BoundBox
+        for board in others:
+            shape = self.world_shape(board)
+            if not shape.isNull() and bounds.intersect(shape.BoundBox) and sweep.common(shape).Volume > 1e-3:
+                raise OpError("the cut overlaps another component in the row", about=[target.BodyId, board.BodyId])
+        return depth
+
     def _push_outside(self, op, target, world_face, normal, profile, loose):
         scope = self._push_outside_scope(target.BodyId)
         frame = self._outside_frame(scope)
@@ -889,6 +915,8 @@ class PushActions:
         before = self._native_world_shape(base)
         distance = float(op["distance"])
         direction = normal if distance > 0 else -normal
+        if distance < 0 and self.is_draft_row(scope):
+            distance = -self._row_cut_depth(scope, target, world_face, direction, -distance)
         pose = self._board_pose(world_face, direction, None, None, {})
         sketch = self.doc.addObject("Sketcher::SketchObject", "OutsideProfile")
         set_label(sketch, "Row cut sketch" if distance < 0 else "Row pull sketch")
@@ -1001,23 +1029,30 @@ class PushActions:
                     feature.TypeId == "Part::Compound" and piece in feature.Links for feature in companions):
                 self._stack_outside_piece(piece, row, row, piece.Tip.SSOp)
 
-    def _component_cut_members(self, target, face, direction):
-        """A58: a finite sweep can reach other boards only within the picked component."""
+    def _cut_component_boards(self, target):
         component = self.assembly_of(target)
-        if getattr(component, "SSKind", "") != "component" and (component is None or not self.is_pulled_component(component)):
-            return []
-        members = self.assembly_members(component)
+        if component is not None and (getattr(component, "SSKind", "") == "component"
+                                      or self.is_pulled_component(component)):
+            return [target, *(board for board in self.assembly_members(component) if board.BodyId != target.BodyId)]
+        return [target]
+
+    def _component_cut_members(self, target, face, direction, *, upstream=True):
+        """A58: a finite sweep can reach other boards only within the picked component."""
+        members = self._cut_component_boards(target)
+        if len(members) == 1:
+            return members
         if not all(not self.is_mirror(member) and self.is_pd_body(self.definition(member)) for member in members):
             return []  # The legacy reader and mirrored components retain their existing feature path.
         participants = [target]
         sweep = face.extrude(direction)
         bounds = sweep.BoundBox
-        for member in members:
-            if member.BodyId == target.BodyId:
-                continue
+        for member in members[1:]:
             # Inside edits run beneath the outside stack, even at a station with an outside cut already there.
-            shape = (self._array_member_shape(member) if self.is_array_member(member)
-                     else self._native_world_shape(member))
+            if upstream:
+                shape = (self._array_member_shape(member) if self.is_array_member(member)
+                         else self._native_world_shape(member))
+            else:
+                shape = self.world_shape(member)
             if not shape.isNull() and bounds.intersect(shape.BoundBox) and sweep.common(shape).Volume > 1e-3:
                 participants.append(member)
         return participants
@@ -1103,13 +1138,22 @@ class PushActions:
                 if len(definitions) == len(targets):
                     return self._push_shared_cut(op, world_face, n, pl, loose, geom, targets)
         if outside and pattern is None and not self.is_linear_row(separate):
+            if d < 0 and target.TypeId == "App::Link":
+                targets = self._component_cut_members(target, world_face, n * d, upstream=False)
+                if len(targets) > 1 and all(self.outside_scope(member) == member for member in targets):
+                    changed = []
+                    for member in targets:
+                        changed.extend(self._push_outside(op, member, world_face, n, pl, loose and member == target))
+                    return changed
             return self._push_outside(op, target, world_face, n, pl, loose)
         c, fr = self.edit_frame(target)
         if pattern is not None and outside:
             fr = Frame()
             fr.into(self._parent_placement(c).multiply(c.Placement))
+            if d < 0:
+                d = -self._row_cut_depth(pattern, target, world_face, -n, -d)
             return self._push_partdesign(op, target, c, fr, world_face, n, on, pl, loose, geom,
-                                         after_pattern=True)
+                                         after_pattern=True, distance=d)
         if pattern is not None and c.Tip != pattern:
             outside_tip = c.Tip
             # FreeCAD inserts new features immediately after the current Body Tip.

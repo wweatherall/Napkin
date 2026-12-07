@@ -61,7 +61,9 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
 - A58: a cut inside a component reaches only the member boards intersecting the finite push. Each affected
   PartDesign Body uses one whole-profile SubShapeBinder from a shared sketch and one Pocket in the same undo
   transaction. An ordinary assembly keeps a cut on its picked board. Outside edits still use A52's feature stack,
-  so a cut on a repeated component from outside happens once and stays in the row frame.
+  so a cut on a repeated component from outside happens once and stays in the row frame. An outside cut that
+  extends along a row stops at the picked station. If a single cutter would also remove material from an
+  overlapping station within that depth, the op is rejected.
 - Blind Pockets tied to another pocket's floor derive their Length from the two profile planes and the earlier
   Pocket's Length (T59). A positive-depth stop on independently placed rectangular stock can use a native Length
   expression with the picked plane's geometry. The worker checks cycle and detach rules when the model changes.

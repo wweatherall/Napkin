@@ -625,6 +625,11 @@ class AssemblyActions:
         g.addObject(obj)
 
     def finish_assembly_copy(self, assembly, anchor, copies):
+        original = self.assembly_of(self.body(next(iter(copies)))) if copies else None
+        if getattr(original, "SSKind", "") == "component":
+            add_props(assembly, SSKind="component")
+            if piece := copies.get(getattr(original, "SSPulledPiece", "")):
+                add_props(assembly, SSPulledPiece=piece.BodyId)
         for source, link in copies.items():
             parent = getattr(self.body(source), "SSPulledFrom", "")
             if parent in copies:
