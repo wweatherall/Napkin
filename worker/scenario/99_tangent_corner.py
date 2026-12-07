@@ -59,3 +59,45 @@ def run(ctx):
         return checks
 
     ctx.step("tangent corner through-cut", ctx.FIX + ops, checked)
+    run_inch_corner(ctx)
+
+
+def _f32(p):
+    """A point as the window sends it: Godot's single-precision floats."""
+    import struct
+    return [struct.unpack("f", struct.pack("f", c))[0] for c in p]
+
+
+def run_inch_corner(ctx):
+    """William, 2026-12-06: a 1 ft x 2 ft x 1 ft board, a 90 mm arc across a top corner, the corner cut through.
+    The window's arc and outline arrive in single precision (304.79998779 for 304.8): the outline sits a hair off
+    the top face, so no slice of it overlapped ("region no longer matches the native curved face")."""
+    board, r, w, d, h = "inch_stock", 90.0, 304.8, 609.6, 304.8
+    x, y = 2600.0, 0.0
+    normal = (0, 0, 1)
+    start, end = _f32([x + w, y + r, h]), _f32([x + w - r, y, h])
+    inset = r * (1 - math.sqrt(0.5))
+    arc = dict(id="inch_arc", type="arc", plane={"on": face(board, normal, start)},
+               mid=_f32([x + w - inset, y + inset, h]), end=end, snap_start=True, snap_end=True)
+    outline = [start]
+    for i in range(1, 16):
+        a = math.pi * i / 32
+        outline.append(_f32([x + w - r * (1 - math.cos(a)), y + r * (1 - math.sin(a)), h]))
+    outline += [end, _f32([x + w, y, h])]
+    ops = [
+        dict(id="inch_base", type="rect", plane={"origin": [x, y, 0], "normal": normal}, size=[w, d]),
+        dict(id="inch_board", type="new_board", target={"rect": "inch_base"}, distance=h, body=board),
+        arc,
+        dict(id="inch_cut", type="push_pull", distance=-h, through=True, target={
+            "face": face(board, normal, _f32([x + w - 5, y + 5, h])),
+            "region": {"outline": outline, "holes": [], "lines": [arc["id"]], "normal": normal},
+        }),
+    ]
+
+    def checked(statuses, _before, _after):
+        shape = ctx.S.model.world_shape(ctx.S.model.body(board))
+        cut_area = (w * d * h - shape.Volume) / h
+        return [ok(statuses, 1), ("the corner outside the arc is gone", abs(cut_area - r * r * (1 - math.pi / 4)) < 1,
+                                  round(cut_area, 2))]
+
+    ctx.step("a single-precision corner region cuts through an inch board", ctx.FIX + ops, checked)
