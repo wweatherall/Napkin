@@ -74,8 +74,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 |---|---|---|---|---|---|
 | H302 | large | Answered: for review | The Guide tool (T): grey dashed guides you snap to, saved with the model | [H302](docs/handoff/H302-guide-tool.md) |  |
 | H311 | large | Queued | Solid tools: Union, Subtract, Intersect, Trim | [H311](docs/handoff/H311-solid-tools.md) | H318 |
-| H318 | large | **Stale** (codex, no beat since 22:41) | Native linked cuts, fits and mirrors on Bodies (step 4) | [H318](docs/handoff/H318-pd-cuts-fits-mirrors.md) |  |
-| H335 | small | **Ready** | Worker feedback digest: 14 entries | [H335](docs/handoff/H335-feedback-digest.md) |  |
+| H318 | large | In progress (codex since 22:15) | Native linked cuts, fits and mirrors on Bodies (step 4) | [H318](docs/handoff/H318-pd-cuts-fits-mirrors.md) |  |
 
 <!-- end of job table -->
 

@@ -497,3 +497,7 @@
 ### 2026-12-06 22:37 — H331 (gemini, 7021302a-6230-4073-9ad0-9219e7c1901a, first submit)
 - **How was working on this job in our code base?** Clean, well-scoped brief; freecad_probe.py made comparing BoundBox, optimalBoundingBox(), and tessellate(0.1) on both 200 boards and the scenario fixture fast and direct.
 - **Any improvements you can think of?** None — optimalBoundingBox() with 6-decimal rounding and void-shape fallback solved it cleanly.
+
+### 2026-12-06 23:22 — H335 (gemini, 62a31391-b4ad-47f7-9816-60f6b8b0509b, first submit)
+- **How was working on this job in our code base?** Clean digest brief; H332 and H333 were clearly flagged as unmerged, and all 6 move mismatches matched H331's already-merged fix.
+- **Any improvements you can think of?** none
