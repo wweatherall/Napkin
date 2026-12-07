@@ -564,3 +564,7 @@
 ### 2026-12-07 14:53 — H343 (gemini, 838bf931-02fc-4b98-bfb4-c9cdbb4f8749, first submit)
 - **How was working on this job in our code base?** The brief and integrator scope answer were crisp and clear; the only small surprise was that Request 3 (preference tunables) and the protocol bump weren't in the initial Touches list, which the integrator resolved in 20 seconds.
 - **Any improvements you can think of?** Briefs that add bodies.json fields or preference tunables could auto-include worker/serve.py, viewport/preferences.gd, and viewport/live_preferences.gd in BUILD_THE_TOUCHES.py.
+
+### 2026-12-07 15:19 — H346 (claude, cf3909af-a5ed-4a35-937d-11f359d66244, first submit)
+- **How was working on this job in our code base?** The brief's failure did not reproduce: update() already rewrites the stored plane every refit; I spent several runs on cut shapes (rects can't be drawn past a face, so use a face push_pull).
+- **Any improvements you can think of?** Briefs for 'could pick the wrong face' bugs should say whether it was seen failing; a scenario run takes ~2 min so a one-test runner for a single scenario file would help.

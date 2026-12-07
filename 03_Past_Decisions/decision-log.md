@@ -425,7 +425,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T252 | Follow Me: sweep a profile along a path, a later option after Fillet (William, 2026-12-06) | Parked |
 | T253 | Shift-click selects everything between two picks (the shortest connected path of edges)... | Parked |
 | T271 | Saving edge case: after a crash during an outside-save wait, Keep Napkin's on the new w... | Open |
-| T272 | A fit's stored target point (SSTargetPoint) is set only when the fit is made, not after... | On the board (H346) |
+| T272 | A fit's stored target point (SSTargetPoint) is set only when the fit is made, not after... | Open |
 | T273 | Plane orientation through turns and reflections: define how a normal-only plane carries... | Open |
 | T274 | Shop drawings end to end: verify the drawing command on a fresh model (it still passes ... | Open |
 | T276 | Performance leftovers: rebuild past 20 undo steps from the newest autosave (5.4 s to ~0... | On the board (H351) |
