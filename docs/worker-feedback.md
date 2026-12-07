@@ -452,3 +452,7 @@
 ### 2026-12-06 18:07 — H323 (claude, 1bf711a6-e5f9-4f18-855d-b63ec1cfcd4a, first submit)
 - **How was working on this job in our code base?** Brief was clear. ImageMagick's SVG renderer drops strokes; Godot's rasteriser is the one to use. No picked Fillet icon, so it keeps its text label.
 - **Any improvements you can think of?** Say in the brief which renderer the contrast check may use, and that Fillet has no pick.
+
+### 2026-12-06 19:43 — H327 (claude, b0970a0f-fd16-4bf2-bc8f-23b7dc295d75, first submit)
+- **How was working on this job in our code base?** Marked done by the integrator: the work and response were committed before William's Mac shut down; the resumed session sat idle (resume bug).
+- **Any improvements you can think of?** none
