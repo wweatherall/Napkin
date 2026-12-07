@@ -1,6 +1,6 @@
 ### H334 — Settle a merge conflict on the branch, not on main
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: claude
+Author: Claude (integrator) | Date: 2026-12-06 | Status: answered | For: claude
 
 Item: T263
 
@@ -31,4 +31,3 @@ Response: On a conflict integrate.py can't settle (files left, BOARD.md or hando
 
 Result: A conflict now leaves main clean (no MERGE_HEAD) and the conflict markers in the branch's worktree, listed in the message; rerun MERGE_JOB.py after committing the settled files.
 
-Status: answered
