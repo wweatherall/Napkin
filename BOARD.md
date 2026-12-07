@@ -76,6 +76,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H343 | large | **Ready** | Tied faces show a teal chain; a broken tie crumbles in red | [H343](docs/handoff/H343-tie-chain-cue.md) |  |
 | H346 | medium, Claude | Queued | A fit keeps track of its target face after a refit | [H346](docs/handoff/H346-fit-target-refresh.md) | H340 |
 | H351 | large | Queued | Performance leftovers on 200 boards | [H351](docs/handoff/H351-performance-leftovers.md) | H340 |
+| H352 | small | **Ready** | Worker feedback digest: 15 entries | [H352](docs/handoff/H352-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
