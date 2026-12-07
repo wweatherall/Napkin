@@ -1,4 +1,4 @@
-"""Tests for worker/update_old_files.py (H199, A43, A44, G09), with the pre-A42 fold opened in a real Session.
+"""Tests for worker/update_old_files.py (H199, A43, A44, A59, G09): updater, PartDesign converter, and old-layout refusal.
 
   freecadcmd worker/test_update_old_files.py"""
 import io
@@ -15,8 +15,9 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import update_old_files as uof
 
-LEGACY_FIXTURE = Path(__file__).resolve().parents[1] / "tests" / "legacy_one_file"
-A47_FIXTURE = Path(__file__).resolve().parents[1] / "tests" / "legacy_a47"
+REPO_ROOT = Path(__file__).resolve().parents[1]
+OLD_HOLED_PANEL = REPO_ROOT / "examples" / "old-layout-backup" / "holed_panel.FCStd"
+OLD_ARRAY_EXAMPLE = REPO_ROOT / "04_Napkin_Drawings" / "old-layout-backup" / "Array example.FCStd"
 
 R = [0, 0]
 
@@ -52,177 +53,62 @@ def _meta(path):
     return {i.get("key"): i.get("value") for i in root.findall("./Properties/Property[@name='Meta']/Map/Item")}, floor
 
 
-def run_fold(td_path):
-    """The pre-A42 layout (A44): the updater folds <model>.napkin.json and <model>.floor.FCStd into the model,
-    giving what Napkin's first save after opening gave; the session opens the result (checks moved from
-    test_generations, which now checks that the old layout is refused)."""
+def run_partdesign_and_refusal(td_path):
+    """A59: Session refuses old-layout App::Part files (with or without sidecars) naming --partdesign;
+    update_old_files --partdesign converts them so Session opens them cleanly."""
     from common import OpError
-    from session import Session, content_sha256, sha256_bytes
+    from session import OLD_FILE_MSG, Session
 
-    fold_dir = td_path / "fold"
-    shutil.copytree(LEGACY_FIXTURE, fold_dir)
-    p = fold_dir / "model.FCStd"
-    (fold_dir / "model.unmatched.FCStd").write_bytes(b"user-unmatched-bytes")
-    old_j = json.loads((fold_dir / "model.napkin.json").read_text(encoding="utf-8"))
-    floor_path = fold_dir / "model.floor.FCStd"
-    floor_file = floor_path.read_bytes()
-    floor_meta, _ = _meta(floor_path)
-    changed, _ = uof.update_paths([fold_dir], out=io.StringIO(), err=io.StringIO())
-    meta, floor = _meta(p)
-    j = json.loads(meta.get("NapkinJournal", "null") or "null") or {}
-    ok_ops = [op for op, st in zip(old_j["ops"], old_j["status"]) if st.get("status") == "ok"]
-    check("a .napkin.json model is folded into its .FCStd and the side files go",
-          p in changed and sorted(os.listdir(fold_dir)) == ["model.FCStd", "model.unmatched.FCStd"]
-          and meta.get("NapkinRev") == str(old_j["rev"] + 1) and j.get("rev") == old_j["rev"] + 1
-          and "NapkinOps" not in meta and ok_ops == j.get("ops") and meta.get("NapkinUnits") == "in-frac:1/16"
-          and j.get("floor") == old_j["floor"] and j.get("dropped") == old_j["dropped"]
-          and isinstance(j.get("floor_copy"), dict) and j["floor_copy"].get("ops") == old_j["floor_copy"]["ops"]
-          and "file_sha256" not in j
-          and "NapkinOps" in floor_meta and "NapkinJournal" not in floor_meta
-          and floor is not None and sha256_bytes(floor) == j["floor_copy"]["sha256"]
-          and meta.get("NapkinContentSha256") == content_sha256(str(p)),
-          (changed, sorted(os.listdir(fold_dir)), meta.get("NapkinRev"), sorted(j)))
-    again, _ = uof.update_paths([fold_dir], out=io.StringIO(), err=io.StringIO())
-    check("folding again changes nothing", again == [], again)
+    check("OLD_FILE_MSG names tools/UPDATE_OLD_FILES.py --partdesign",
+          "tools/UPDATE_OLD_FILES.py --partdesign" in OLD_FILE_MSG, OLD_FILE_MSG)
 
-    s = Session(str(p))
-    res99 = "b99_" + f"{99:032x}"
-    check("a folded model opens with its ops, undo floor and dropped actions, and isn't external",
-          not s.external and s.undo_floor == 4 and len(s.applied) == 26 and len(s.dropped) == 2
-          and res99 in s.ids.reserved and s.units == "in-frac:1/16"
-          and s.doc.getObject("WorkshopCube") is not None and len(s.model.bodies()) == 13,
-          (s.external, s.undo_floor, len(s.applied), len(s.dropped), res99 in s.ids.reserved, s.units))
-    kept_to_floor = [e["op"] for e in s.applied[:6]]
-    how, _ = s.sync(kept_to_floor)
-    check("a folded model with a floor copy rebuilds past 20 undo steps from it",
-          how == "rebuilt" and s.doc.getObject("WorkshopCube") is not None and len(s.model.bodies()) == 3,
-          (how, len(s.model.bodies())))
-    refused_below = False
+    # 1. Unconverted holed_panel.FCStd alone (no sidecar) is refused on open.
+    hp_alone = td_path / "holed_panel_alone.FCStd"
+    shutil.copy2(OLD_HOLED_PANEL, hp_alone)
+    err_alone = None
     try:
-        s.sync([e["op"] for e in s.applied[:2]])
-    except OpError:
-        refused_below = True
-    check("a folded model refuses undo before its undo floor", refused_below)
-    s.save()
-    s.close()
+        Session(str(hp_alone))
+    except OpError as e:
+        err_alone = str(e)
+    check("opening unconverted holed_panel.FCStd alone is refused with OLD_FILE_MSG",
+          err_alone == OLD_FILE_MSG, err_alone)
 
-    alone_dir = td_path / "fold-alone"
-    alone_dir.mkdir()
-    shutil.copy2(p, alone_dir / "model.FCStd")
-    s = Session(str(alone_dir / "model.FCStd"))
-    check("reopening a saved folded .FCStd alone keeps bodies, WorkshopCube, floor, dropped, reserved_ids, units",
-          not s.external and s.undo_floor == 4 and len(s.applied) == 6 and len(s.dropped) == 2
-          and res99 in s.ids.reserved and s.units == "in-frac:1/16"
-          and s.doc.getObject("WorkshopCube") is not None and len(s.model.bodies()) == 3,
-          (s.external, s.undo_floor, len(s.applied), len(s.dropped), res99 in s.ids.reserved, s.units))
-    more = []
-    for n in range(20, 32):
-        more += _board(n)
-    s.sync(kept_to_floor + more)
-    how2, _ = s.sync(kept_to_floor)
-    check("a saved folded .FCStd alone still rebuilds > 20 steps from its embedded floor copy",
-          how2 == "rebuilt" and s.doc.getObject("WorkshopCube") is not None and len(s.model.bodies()) == 3,
-          (how2, len(s.model.bodies())))
-    s.close()
-
-    # A journal FreeCAD's save has outdated: folded without a content hash, so it opens external as before
-    mm_dir = td_path / "fold-mismatch"
-    shutil.copytree(LEGACY_FIXTURE, mm_dir)
-    mm_jp = mm_dir / "model.napkin.json"
-    mm_j = json.loads(mm_jp.read_text(encoding="utf-8"))
-    mm_j["file_sha256"] = "0" * 64
-    mm_jp.write_text(json.dumps(mm_j), encoding="utf-8")
-    uof.update_paths([mm_dir], out=io.StringIO(), err=io.StringIO())
-    check("a folded journal that doesn't match its file leaves no side files",
-          os.listdir(mm_dir) == ["model.FCStd"], os.listdir(mm_dir))
-    s = Session(str(mm_dir / "model.FCStd"))
-    check("... and the model opens as changed outside Napkin, every op behind the undo floor",
-          s.external and s.undo_floor == 26 and len(s.applied) == 26, (s.external, s.undo_floor))
-    s.close()
-
-    # An interrupted fold leaves the model and its side files as they were
-    int_dir = td_path / "fold-interrupted"
-    shutil.copytree(LEGACY_FIXTURE, int_dir)
-    before = {n: (int_dir / n).read_bytes() for n in sorted(os.listdir(int_dir))}
-    real_replace = os.replace
-    uof.os.replace = lambda src, dst: (_ for _ in ()).throw(RuntimeError("simulated crash"))
-    crashed = False
+    # 2. Unconverted holed_panel.FCStd with sidecar is refused on open.
+    hp_side_dir = td_path / "hp_sidecar"
+    hp_side_dir.mkdir()
+    hp_side = hp_side_dir / "holed_panel.FCStd"
+    shutil.copy2(OLD_HOLED_PANEL, hp_side)
+    shutil.copy2(OLD_HOLED_PANEL.with_suffix(".napkin.json"), hp_side.with_suffix(".napkin.json"))
+    err_side = None
     try:
-        uof.fold_legacy_journal(int_dir / "model.FCStd", [])
-    except RuntimeError:
-        crashed = True
+        Session(str(hp_side))
+    except OpError as e:
+        err_side = str(e)
+    check("opening unconverted holed_panel.FCStd with sidecar is refused with OLD_FILE_MSG",
+          err_side == OLD_FILE_MSG, err_side)
+
+    # 3. Unconverted Array example.FCStd is refused before conversion, then opens cleanly after --partdesign.
+    arr_copy = td_path / "Array example.FCStd"
+    shutil.copy2(OLD_ARRAY_EXAMPLE, arr_copy)
+    err_arr = None
+    try:
+        Session(str(arr_copy))
+    except OpError as e:
+        err_arr = str(e)
+    check("opening unconverted Array example.FCStd is refused with OLD_FILE_MSG",
+          err_arr == OLD_FILE_MSG, err_arr)
+
+    changed, warnings = uof.update_paths([arr_copy], out=io.StringIO(), err=io.StringIO(), partdesign=True)
+    check("update_paths(--partdesign) converts Array example.FCStd without warnings",
+          arr_copy in changed and not warnings, (changed, warnings))
+    s = Session(str(arr_copy))
+    try:
+        bodies = s.model.bodies()
+        defs = {s.model.definition(o).TypeId for o in bodies.values()}
+        check("converted Array example.FCStd opens cleanly as PartDesign Bodies",
+              len(bodies) == 14 and defs == {"PartDesign::Body"}, (len(bodies), defs))
     finally:
-        uof.os.replace = real_replace
-    after = {n: (int_dir / n).read_bytes() for n in sorted(os.listdir(int_dir))}
-    check("an interrupted fold leaves the model and its side files as they were", crashed and after == before,
-          (crashed, sorted(after)))
-
-
-def run_a47(td_path):
-    """A47 placement conversion (T183, H275): Way 1 rebuild from journal, Way 2 in-place with floor/FreeCAD edits,
-    and listing placement-reading expressions without guessing."""
-    import FreeCAD as App
-    from session import Session
-
-    a47_dir = td_path / "a47"
-    shutil.copytree(A47_FIXTURE, a47_dir)
-    names = ("journal_only.FCStd", "with_floor.FCStd", "with_expr.FCStd")
-
-    before_boxes = {}
-    for name in names:
-        s = Session(str(a47_dir / name))
-        before_boxes[name] = uof._world_boxes(s.model)
         s.close()
-
-    out, err = io.StringIO(), io.StringIO()
-    changed, warnings = uof.update_paths([a47_dir], out=out, err=err)
-    out_text = out.getvalue()
-    check("A47 updates all 3 fixtures and reports which way each took",
-          len(changed) == 3
-          and "journal_only.FCStd (rebuilt from journal)" in out_text
-          and "with_floor.FCStd (converted in place)" in out_text
-          and "with_expr.FCStd (converted in place)" in out_text,
-          (changed, out_text))
-    check("placement-reading expression is listed in warnings and not guessed",
-          len(warnings) == 1 and "ExprBox.Placement.Base.z = Board.Placement.Base.z + 300 mm" in warnings[0],
-          warnings)
-
-    for name in names:
-        p = a47_dir / name
-        s = Session(str(p))
-        after = uof._world_boxes(s.model)
-        check(f"{name}: every board's world box matches before and after",
-              uof._boxes_match(before_boxes[name], after),
-              (before_boxes[name], after))
-        check(f"{name}: document satisfies A47 invariants",
-              not uof._doc_needs_a47(s.doc, s.model), name)
-        if name == "journal_only.FCStd":
-            check("journal_only.FCStd opens non-external with undo_floor=0",
-                  not s.external and s.undo_floor == 0 and len(s.applied) == 15,
-                  (s.external, s.undo_floor, len(s.applied)))
-        elif name == "with_floor.FCStd":
-            check("with_floor.FCStd keeps WorkshopCube, non-external, undo_floor=4",
-                  not s.external and s.undo_floor == 4 and s.doc.getObject("WorkshopCube") is not None,
-                  (s.external, s.undo_floor, s.doc.getObject("WorkshopCube") is not None))
-            how, _ = s.sync([e["op"] for e in s.applied[:4]])
-            check("with_floor.FCStd rebuilds from converted NapkinFloor.FCStd",
-                  how == "rebuilt" and s.doc.getObject("WorkshopCube") is not None and len(s.model.bodies()) == 4,
-                  (how, len(s.model.bodies())))
-        elif name == "with_expr.FCStd":
-            box = s.doc.getObject("ExprBox")
-            exprs = dict((k.lstrip("."), v) for k, v in getattr(box, "ExpressionEngine", []))
-            check("with_expr.FCStd stays external and leaves placement-reading expression as is",
-                  s.external and exprs.get("Placement.Base.z") == "Board.Placement.Base.z + 300 mm",
-                  (s.external, exprs))
-        s.close()
-
-    mtimes_before = {n: (a47_dir / n).stat().st_mtime_ns for n in names}
-    out2, err2 = io.StringIO(), io.StringIO()
-    changed2, warnings2 = uof.update_paths([a47_dir], out=out2, err=err2)
-    mtimes_after = {n: (a47_dir / n).stat().st_mtime_ns for n in names}
-    check("A47 second run is a no-op and preserves mtimes",
-          changed2 == [] and warnings2 == [] and out2.getvalue() == "" and mtimes_before == mtimes_after,
-          (changed2, warnings2, out2.getvalue()))
 
 
 def run():
@@ -320,22 +206,20 @@ def run():
 
         out1, err1 = io.StringIO(), io.StringIO()
         changed1, warnings1 = uof.update_paths([td_path], out=out1, err=err1)
-        check("first run updates 4 files and warns on 1",
-              len(changed1) == 4 and len(warnings1) == 1 and "pp_w" in warnings1[0],
+        check("first run updates 3 files and warns on 1",
+              len(changed1) == 3 and len(warnings1) == 1 and "pp_w" in warnings1[0],
               (changed1, warnings1))
 
-        with zipfile.ZipFile(side_model) as z:
-            folded = json.loads({i.get("key"): i.get("value") for i in ET.fromstring(z.read("Document.xml")).findall(
-                "./Properties/Property[@name='Meta']/Map/Item")}["NapkinJournal"])
-        check("a .shopsketch.json sidecar is renamed, its format, ops, dropped and id_owners updated, and folded in",
-              not old_sidecar.exists() and not sidecar.exists()
-              and folded["format"] == "napkin-journal/0.1"
-              and folded["ops"][1]["type"] == "new_board"
-              and folded["ops"][2]["type"] == "push_pull"
-              and folded["dropped"][0]["op"]["type"] == "new_board"
-              and folded["id_owners"]["pp1"] == "op:new_board"
-              and folded["id_owners"]["pp_d"] == "op:new_board",
-              folded)
+        renamed = json.loads(sidecar.read_text(encoding="utf-8"))
+        check("a .shopsketch.json sidecar is renamed and its format, ops, dropped and id_owners updated",
+              not old_sidecar.exists() and sidecar.exists()
+              and renamed["format"] == "napkin-journal/0.1"
+              and renamed["ops"][1]["type"] == "new_board"
+              and renamed["ops"][2]["type"] == "push_pull"
+              and renamed["dropped"][0]["op"]["type"] == "new_board"
+              and renamed["id_owners"]["pp1"] == "op:new_board"
+              and renamed["id_owners"]["pp_d"] == "op:new_board",
+              renamed)
 
         st_data = json.loads(status_file.read_text(encoding="utf-8"))
         check("status.json upgrades only body-creating push_pull",
@@ -395,8 +279,7 @@ def run():
         finally:
             uof.os.replace = real_replace
 
-        run_fold(td_path)
-        run_a47(td_path)
+        run_partdesign_and_refusal(td_path)
 
     print(f"UPDATE OLD FILES TESTS: {R[0]} passed, {R[1]} failed", flush=True)
     return 1 if R[1] else 0

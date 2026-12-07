@@ -83,7 +83,7 @@ def run(ctx):
             ("Case", "component", "Case", "App::Part"),
             ("Fittings", "group", "Fittings", "App::DocumentObjectGroup"),
             ("InnerRow", "array", "Inner array", "App::DocumentObjectGroup"),
-            ("Prism", "body", "Prism", "App::Part"),
+            ("Prism", "body", "Prism", "PartDesign::Body"),
             ("Outline", "drawing", "Outline", "Part::Plane"),
         ]
         parent = None

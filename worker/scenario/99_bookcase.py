@@ -267,16 +267,11 @@ def check_bookcase(check, testdir, started):
                   and model.body(SHELF).LinkedObject.SSGrain.Length > 0
                   and model.body(BACK).SSGrain.Length > 0)
             cut = model.body(LEFT).Tip
-            if cut.TypeId == "PartDesign::LinearPattern":
-                base_vol = cut.Originals[0].BaseFeature.Shape.Volume
-                hole_vol = 5 * math.pi * (3.0 ** 2) * 12.0
-                check("model: five round shelf-pin holes are cut by the native array",
-                      cut.Occurrences == 5 and math.isclose(base_vol - cut.Shape.Volume, hole_vol, rel_tol=1e-4))
-            else:
-                tools = model.tools_of(cut)
-                check("model: five round shelf-pin holes are cut by the native array",
-                      len(tools) == 1 and model.is_array(tools[0]) and len(tools[0].Shape.Solids) == 5
-                      and math.isclose(cut.Base.Shape.Volume - cut.Shape.Volume, tools[0].Shape.Volume, rel_tol=1e-6))
+            base_vol = cut.Originals[0].BaseFeature.Shape.Volume
+            hole_vol = 5 * math.pi * (3.0 ** 2) * 12.0
+            check("model: five round shelf-pin holes are cut by the native array",
+                  cut.TypeId == "PartDesign::LinearPattern" and cut.Occurrences == 5
+                  and math.isclose(base_vol - cut.Shape.Volume, hole_vol, rel_tol=1e-4))
             box = App.BoundBox()
             for obj in model.bodies().values():
                 box.add(model.world_shape(obj).BoundBox)

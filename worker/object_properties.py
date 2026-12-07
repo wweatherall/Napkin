@@ -448,69 +448,39 @@ class PanelValues:
         return [self.field(key + '.rotation', 'Rotation', spin_of(base), base, 'Placement.Spin', unit='deg')] \
             if base is not None and _is_profile(base) else []
 
-    @staticmethod
-    def is_cut(ext):
-        return any(o.TypeId == 'Part::Cut' or getattr(o, 'SSRole', '') == 'cutters' for o in ext.InList)
-
     def board(self, obj):
         """The shape a board is made from: its 2D shape, its pull, then each shape drawn on it with its cut or pull."""
         definition = self.model.definition(obj)
         pd_features = [o for o in getattr(definition, 'Group', []) if o.TypeId in ('PartDesign::Pad', 'PartDesign::Pocket') and not hasattr(o, 'SSStock')]
-        if pd_features:
-            main = pd_features[0]
-            base = main.Profile[0] if getattr(main, 'Profile', None) else None
-            kind, fields, _, _ = self.shape(base, 'shape')
-            sections = [dict(key='shape', title=kind, main=True, fields=fields + self.turn(base, 'shape')),
-                        dict(key='pull', title='Pull', main=True,
-                             fields=[self.field('pull.length', 'Length', float(main.Length), main, 'Length')])]
-            for number, feat in enumerate(pd_features[1:], 1):
-                key = f'feature{number}'
-                base = feat.Profile[0] if getattr(feat, 'Profile', None) else None
-                cut = feat.TypeId == 'PartDesign::Pocket'
-                kind, fields, summary, summary_mm = self.shape(base, key)
-                if base is not None:
-                    sk_n = unit(base.Placement.Rotation.multVec(V(0, 0, 1)))
-                    normal = sk_n * (-1 if feat.Reversed else 1)
-                else:
-                    normal = V(0, 0, 1)
-                if base is not None and _is_profile(base):
-                    at = base.Placement.Base
-                    fields += [self.field(f'{key}.{c}', f'{c.upper()} on face', float(at[i]), base, f'Placement.Base.{c}')
-                               for i, c in enumerate('xyz') if abs(normal[i]) < 0.999]
-                fields += self.turn(base, key)
-                if getattr(feat, 'SSThrough', False) or getattr(feat, 'Type', '') == 'ThroughAll':
-                    fields.append(self.field(key + '.depth', 'Depth', float(feat.Length), calculated=True,
-                                             source='through the board'))
-                else:
-                    fields.append(self.field(key + '.depth', 'Depth' if cut else 'Length', float(feat.Length),
-                                             feat, 'Length'))
-                sections.append(dict(key=key, title=f"{kind} and {'cut' if cut else 'pull'}",
-                                     note=f'on the {_face_word(normal)} face', fold=True, summary=summary,
-                                     summary_mm=summary_mm, fields=fields))
-            return sections
-        extrusions = [o for o in getattr(definition, 'Group', []) if o.TypeId == 'Part::Extrusion']
-        if not extrusions:
+        if not pd_features:
             return []
-        main = extrusions[0]
-        kind, fields, _, _ = self.shape(main.Base, 'shape')
-        sections = [dict(key='shape', title=kind, main=True, fields=fields + self.turn(main.Base, 'shape')),
+        main = pd_features[0]
+        base = main.Profile[0] if getattr(main, 'Profile', None) else None
+        kind, fields, _, _ = self.shape(base, 'shape')
+        sections = [dict(key='shape', title=kind, main=True, fields=fields + self.turn(base, 'shape')),
                     dict(key='pull', title='Pull', main=True,
-                         fields=[self.field('pull.length', 'Length', float(main.LengthFwd), main, 'LengthFwd')])]
-        for number, ext in enumerate(extrusions[1:], 1):
-            key, base, cut = f'feature{number}', ext.Base, self.is_cut(ext)
+                         fields=[self.field('pull.length', 'Length', float(main.Length), main, 'Length')])]
+        for number, feat in enumerate(pd_features[1:], 1):
+            key = f'feature{number}'
+            base = feat.Profile[0] if getattr(feat, 'Profile', None) else None
+            cut = feat.TypeId == 'PartDesign::Pocket'
             kind, fields, summary, summary_mm = self.shape(base, key)
-            normal = unit(ext.Dir) * (-1 if cut else 1)
+            if base is not None:
+                sk_n = unit(base.Placement.Rotation.multVec(V(0, 0, 1)))
+                normal = sk_n * (-1 if feat.Reversed else 1)
+            else:
+                normal = V(0, 0, 1)
             if base is not None and _is_profile(base):
                 at = base.Placement.Base
                 fields += [self.field(f'{key}.{c}', f'{c.upper()} on face', float(at[i]), base, f'Placement.Base.{c}')
                            for i, c in enumerate('xyz') if abs(normal[i]) < 0.999]
             fields += self.turn(base, key)
-            if getattr(ext, 'SSThrough', False):
-                fields.append(self.field(key + '.depth', 'Depth', float(ext.LengthFwd), calculated=True,
+            if getattr(feat, 'SSThrough', False) or getattr(feat, 'Type', '') == 'ThroughAll':
+                fields.append(self.field(key + '.depth', 'Depth', float(feat.Length), calculated=True,
                                          source='through the board'))
             else:
-                fields.append(self.field(key + '.depth', 'Depth' if cut else 'Length', float(ext.LengthFwd),
-                                         ext, 'LengthFwd'))
+                fields.append(self.field(key + '.depth', 'Depth' if cut else 'Length', float(feat.Length),
+                                         feat, 'Length'))
             sections.append(dict(key=key, title=f"{kind} and {'cut' if cut else 'pull'}",
                                  note=f'on the {_face_word(normal)} face', fold=True, summary=summary,
                                  summary_mm=summary_mm, fields=fields))
