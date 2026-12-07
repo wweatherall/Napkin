@@ -459,3 +459,7 @@
 ### 2026-12-06 19:43 — H327 (claude, b0970a0f-fd16-4bf2-bc8f-23b7dc295d75, first submit)
 - **How was working on this job in our code base?** Marked done by the integrator: the work and response were committed before William's Mac shut down; the resumed session sat idle (resume bug).
 - **Any improvements you can think of?** none
+
+### 2026-12-06 21:14 — H317 (gemini, gemini-birch-1206-1950-89fae8a6, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** William's three reference FreeCAD files (Standard array, nudged array, dislocated array) made A56's exact FreeCAD 1.1.4 representation unambiguous; PartDesign::LinearPattern with Spacings + upstream VarSet IntervalX for PointArray stations worked cleanly with 1-step undo and 13 objects for a row of 40.
+- **Any improvements you can think of?** Document in worker/CLAUDE.md that Draft.make_point_array(use_link=True) requires a Shape-bearing container (Part::Compound, not App::DocumentObjectGroup) and that putting IntervalX on an upstream App::VarSet avoids a cyclic DAG with station point expressions.
