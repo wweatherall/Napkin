@@ -326,6 +326,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T247 | Models open in view in FreeCAD: the saved camera fits the model, so Fit All isn't needed | Done |
 | T248 | Operations stack on an array from outside and on its component from inside (A52) | Done |
 | T249 | Select edges and faces inside a board: click, click again to grow, Cmd-click adds (I93) | Done |
+| T250 | Solid tools: Union, Subtract, Intersect, Trim (I95) | Done |
 | T251 | Toolbar icons: an original icon set as a mock-up for William, then in the app (U05) | Done |
 | T254 | Native structure trial: rebuild 'morror array holes' through Napkin's worker two ways (... | Done |
 | T258 | Fillet draft at corners: where two or three rounded edges meet, each edge's end caps st... | Done |
