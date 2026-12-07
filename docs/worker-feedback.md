@@ -531,3 +531,7 @@
 ### 2026-12-07 09:11 — H345 (gemini, bc6d2538-900a-4e94-92fc-88bbf30da1a6, first submit)
 - **How was working on this job in our code base?** Smooth job; note that freecadcmd sets sys.executable to freecadcmd itself, so spawning Python CLI tools from a freecadcmd test needs shutil.which('python3').
 - **Any improvements you can think of?** None; RUN_ONE_TEST.sh and TEST_YOUR_CODE_FAST.sh gave fast, clear feedback.
+
+### 2026-12-07 09:44 — H338 (claude, 9a101d55-0b1a-4039-8f25-10dba4a1bf98, first submit)
+- **How was working on this job in our code base?** The brief fit; reading path was accurate. Slow part was the 5 min quick run.
+- **Any improvements you can think of?** Brief could say sharing already needs an equal script hash, which makes the op-coverage option moot.
