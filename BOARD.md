@@ -77,6 +77,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H311 | large | Queued | Solid tools: Union, Subtract, Intersect, Trim | [H311](docs/handoff/H311-solid-tools.md) | H318 |
 | H317 | large | In progress (gemini since 17:37) | Native rows: Draft link arrays of Bodies and components (step 2) | [H317](docs/handoff/H317-pd-arrays.md) |  |
 | H318 | large | Queued | Native linked cuts, fits and mirrors on Bodies (step 4) | [H318](docs/handoff/H318-pd-cuts-fits-mirrors.md) | H308 |
+| H327 | small | **Ready** | Bigger toolbar icons (a live tunable) and a Fillet icon in the set | [H327](docs/handoff/H327-fillet-icon.md) |  |
 
 <!-- end of job table -->
 
