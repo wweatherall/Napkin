@@ -75,7 +75,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H302 | large | Answered: for review | The Guide tool (T): grey dashed guides you snap to, saved with the model | [H302](docs/handoff/H302-guide-tool.md) |  |
 | H311 | large | Queued | Solid tools: Union, Subtract, Intersect, Trim | [H311](docs/handoff/H311-solid-tools.md) | H318 |
 | H318 | large | Waiting on William (codex): How should Push/Pull choose which boards a cross-board cut affects? I recommend keeping existing cuts local and giving cross-board cuts an explicit list of target boards. | Native linked cuts, fits and mirrors on Bodies (step 4) | [H318](docs/handoff/H318-pd-cuts-fits-mirrors.md) |  |
-| H330 | small | **Ready** | Row copies report the whole row's volume | [H330](docs/handoff/H330-row-copy-volume.md) |  |
+| H330 | small | In progress (gemini since 22:19) | Row copies report the whole row's volume | [H330](docs/handoff/H330-row-copy-volume.md) |  |
 | H331 | small | **Ready** | A filleted board's box is about 7 mm too big | [H331](docs/handoff/H331-fillet-world-bbox.md) |  |
 
 <!-- end of job table -->
