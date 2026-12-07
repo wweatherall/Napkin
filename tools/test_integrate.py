@@ -270,12 +270,10 @@ def write(root, rel, text):
 
 root = repo()
 write(root, "worker/serve.py", "PROTOCOL_VERSION = 2\n")
-write(root, "viewport/main.gd", "const PROTOCOL_VERSION := 2\n")
 write(root, "docs/protocol.md", "The wire protocol's own version is **2** (currently 2).\n")
 sh(root, "git", "add", "-A"); sh(root, "git", "commit", "-qm", "v2")
 sh(root, "git", "checkout", "-qb", "agent/y")
 write(root, "worker/serve.py", "PROTOCOL_VERSION = 3\n")
-write(root, "viewport/main.gd", "const PROTOCOL_VERSION := 3\n")
 write(root, "docs/protocol.md", "The wire protocol's own version is **3** (currently 3).\n")
 write(root, "worker/new_op.py", "x = 1\n")
 write(root, "viewport/other.gd", "# not in the job\n")
@@ -283,8 +281,7 @@ write(root, "docs/handoff/H050-y.md", "### H050 — y\n\nAuthor: Claude | Date: 
       "Touches: worker/serve.py, viewport/main.gd, worker/new_op.py, docs/protocol.md.\n")
 sh(root, "git", "add", "-A"); sh(root, "git", "commit", "-qm", "branch bumps to 3")
 sh(root, "git", "checkout", "-q", "main")
-write(root, "worker/serve.py", "PROTOCOL_VERSION = 3\n"); write(root, "viewport/main.gd", "const PROTOCOL_VERSION := 3\n")
-write(root, "docs/protocol.md", "The wire protocol's own version is **3** (currently 3).\n")
+write(root, "worker/serve.py", "PROTOCOL_VERSION = 3\n"); write(root, "docs/protocol.md", "The wire protocol's own version is **3** (currently 3).\n")
 sh(root, "git", "commit", "-qam", "main bumps to 3")
 integrator.take(integrator.lock_path(root), "tester", out=lambda *a: None)
 out = io.StringIO(); cwd = os.getcwd(); os.chdir(root)
@@ -294,9 +291,8 @@ try:
 finally:
     os.chdir(cwd)
 said = out.getvalue()
-check("both bumped 2 -> 3: the branch's lands as 4, both constants and the doc",
+check("both bumped 2 -> 3: the branch's lands as 4, the constant and the doc",
       open(os.path.join(root, "worker/serve.py")).read() == "PROTOCOL_VERSION = 4\n"
-      and open(os.path.join(root, "viewport/main.gd")).read() == "const PROTOCOL_VERSION := 4\n"
       and "**4**" in open(os.path.join(root, "docs/protocol.md")).read() and "currently 4" in open(os.path.join(root, "docs/protocol.md")).read(), said)
 check("it says so", "renumbered" in said or "is 4 on main" in said, said)
 check("a file the job doesn't list is flagged, and only that one",
@@ -1572,6 +1568,14 @@ gone = job.relaunch_idle(_st, 1120 + job.IDLE_LAUNCH, out=_said.append, cpu_fn=l
 check("a session quiet for five minutes is named, dropped from the launches and its window queued to close",
       gone == ["H9"] and "H9" not in _st["launched"] and _st["abandoned_windows"][0]["id"] == 5
       and "idle: H9" in _said[0], (gone, _said))
+
+# A plain "Result: <text>" (no commit) still reaches the Work list, with the branch tip as its commit; a hashed one keeps its own
+check("a plain Result line counts, with the branch tip's commit",
+      integrate.result_line("Response: x\nResult: before 1; after 2.\n", "abcdef1234") == ("abcdef1", "before 1; after 2."))
+check("a hashed Result line keeps its own commit",
+      integrate.result_line("Result: 1234567; tests; done\n", "ffffff1") == ("1234567", "tests; done"))
+check("a brief's 'Result line:' isn't a Result, and none without a commit to give it",
+      integrate.result_line("Result line: the thing\n", "abc1234") is None and integrate.result_line("Result: x\n") is None)
 
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary

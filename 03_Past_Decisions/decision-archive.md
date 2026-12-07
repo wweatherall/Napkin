@@ -175,6 +175,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T60 | Chains of face ties: a board tied to a board that is itself tied follows the whole chai... | Done |
 | T61 | Face ties on linked copies: ties on a component's definition and its instances (from T14). | Done |
 | T62 | Face ties on shapes other than plain rectangular boards (from T14). | Done |
+| T63 | The colour cue for tied faces (from T14). | Done |
 | T64 | Watch the model file and reload FreeCAD's saves automatically, with a wave (from T17). | Done |
 | T66 | Lengths shown in the measurements box in your units, display rounding separate from sto... | Done |
 | T67 | IDs that never collide across kept history branches (from T35). | Done |
@@ -264,8 +265,10 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T171 | Mutation testing: plant small bugs (flip a comparison, delete a line, change a constant... | Done |
 | T172 | Dense tests: a few front-line tests that fail for whatever would fail many others (a lo... | Done |
 | T173 | Reduce the merge gate: drop probes from the gate only where the kill matrix shows a den... | Done |
+| T174 | One quota reader: a 'quota left now' function in comitatus/09_Tools/MEASURE_TOKEN_USE.p... | Done |
 | T175 | Measure what agents read per job, from their saved transcripts (ChatGPT's review, 2026-... | Done |
 | T181 | Seeing what you've selected: editable main values of the 2D shapes and pulls (also with... | Done |
+| T182 | Blue means too many things: selection, a new rectangle, and the original in an array | Done |
 | T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Done |
 | T184 | The document is the only thing that adds to the op list: one doc.add_op() that makes th... | Done |
 | T185 | Op contracts check what's inside a Plane, FaceRef (body, normal, point), Direction and ... | Done |
@@ -291,6 +294,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T205 | Undo past 20 steps rebuilds from the newest autosave, not from empty (5.4 s -> ~0.5 s o... | Done |
 | T206 | Facts both sides need live in one shared file both read: unit formats and roundings, un... | Done |
 | T207 | The sync reply carries the boards (bodies.json's contents); mesh files stay files; one ... | Done |
+| T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Done |
 | T209 | Architecture review by a second family: how we'd build Napkin today from its principles... | Done |
 | T210 | Codex argues with the architecture review: a second family checks H258's diagnosis and ... | Done |
 | T211 | Probe: can the window apply FreeCAD's answer halfway (a sync sent while rejected action... | Done |
@@ -345,8 +349,15 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T262 | Tell a running worker something: ANSWER_A_WORKERS_QUESTION.py refuses unless the worker... | Done |
 | T263 | A merge conflict leaves main mid-merge and MERGE_JOB.py --continue can't resume it: set... | Done |
 | T264 | Retire the old board layout: convert the last four old-layout files, then remove the Ap... | Done |
+| T265 | Split worker/move.py: the row machinery (LinearPattern and Draft rows, spacing, nudges,... | Done |
+| T266 | One protocol version: the window takes it from the worker's hello (keeping a minimum it... | Done |
+| T267 | One board-kind layer in the worker: every module asks one adapter for a board's shape, ... | Done |
 | T268 | Keep the reading cost data current: tests/reading_cost.json was last refreshed 2026-11-... | Done |
+| T269 | Picking: Godot's ray against a board's trimesh collider can return the bottom face thro... | Done |
 | T270 | Old-file updater safety: update_old_files.py DEFAULT_PATHS includes William's 04_Napkin... | Done |
+| T272 | A fit's stored target point (SSTargetPoint) is set only when the fit is made, not after... | Done |
+| T275 | Geometry checks on sloped and oblique faces: check Circle's radius on a sloped face; a ... | Done |
+| T276 | Performance leftovers: rebuild past 20 undo steps from the newest autosave (5.4 s to ~0... | Done |
 | T283 | Axis snap follows the drawn axes: inference.gd AXIS_LENGTH (2000 mm, positive only) vs ... | Done |
 | T286 | Coupling findings without integrator overhead: job_metrics writes them to a generated t... | Done |
 

@@ -1,4 +1,5 @@
 extends "res://tools/tool.gd"
+const Palette := preload("res://palette.gd")
 ## Circle (C): centre, then radius; the same click/drag gesture as Rectangle (I43).
 ##
 ## Context-only: faceted preview through `ctx.model` and exact `circle` op through `ctx.document`.
@@ -82,7 +83,7 @@ func _radius_drag(screen: Vector2) -> void:
 	state["point_snap"] = p.get("snap", "") in ["endpoint", "midpoint", "on edge"]
 	state["radius"] = v.length()
 	var shape := ctx.model.circle_geometry(state["origin"], n, state["radius"])
-	ctx.view.preview(shape.tris, "profile", shape.lines, Color(0.1, 0.2, 0.6))
+	ctx.view.preview(shape.tris, "profile", shape.lines, Palette.DRAWING_LINE)
 	ctx.ui.refresh_measurements()
 
 

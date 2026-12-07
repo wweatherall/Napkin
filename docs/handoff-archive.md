@@ -21798,3 +21798,670 @@ Response (Gemini, 2026-12-07):
 Result: `update_paths()` requires explicit paths (raising `ValueError` on empty/None), `tools/UPDATE_OLD_FILES.py` refuses default paths when `NAPKIN_TEST`, `NAPKIN_TEST_LANE`, `NAPKIN_TRACE_OUT`, or `NAPKIN_SCENARIO_DEEP` is set, and refused legacy ops in a journal open with `status="failed"` and `OLD_FILE_MSG` instead of refusing the whole file.
 
 Resolution: merged into main by the integrator, 2026-12-07.
+
+### H337 — Split the row machinery out of move.py
+
+Author: Claude (integrator) | Date: 2026-12-07 | Status: resolved | For: claude
+
+Completes: T265
+
+References: A54, A55, A56, A57 (rows), G02. William, 2026-12-07: "do all three" (architecture survey).
+
+Today: worker/move.py is 2,273 lines, the largest worker file. About half is row machinery added by H317, H308 and
+H318: `new_array`, `_make_linear_pattern_row`, `_rebuild_linear_spacings`, `nudge_linear_row_member`,
+`_remove_linear_slot`, `rebind_outside_through`, `rebind_outside_row`, `convert_linear_to_point`,
+`_make_draft_ortho_row`, `_make_draft_component_row`, `_bind_external_to_draft_row`, `_bind_station_to_spacing`,
+`convert_ortho_to_point`, `move_draft_station`, `_draft_array_number`, `detach_draft_member`, `delete_draft_member`,
+`row_members`, `promote_row_sources`, `empty_row_slots`, `row_slot`, and the row helpers (`row_position`,
+`set_row_position`, `row_term`, `row_motion`, `array_follow`).
+
+Reading path: worker/move.py top to bottom; how Model mixes in action classes (worker/model.py, the class list, and
+"Auto-discovered" in worker/CLAUDE.md); `python3 tools/dependency_map.py callers worker/move.py:<fn>` for each moved
+function.
+
+Touches: worker/move.py, worker/rows.py (new), worker/model.py (registration), worker/CLAUDE.md (module list),
+docs/dependency-map.md (the hook regenerates it), tools/test_scope.py or tests/test_coverage.json if the coverage map
+names worker/move.py for row tests.
+
+Request: move the row machinery into worker/rows.py as a mixin (`RowActions`) beside `MoveActions`, unchanged in
+behaviour: same names, same op handlers (`op_array_number` and the like stay wherever the op table expects them; if
+one moves, its contract entry moves with it). Move, copy, detach and Make Unique stay in move.py and call into rows.
+No logic edits: a reviewer should see moved blocks, imports and registration only. Regenerate the coverage map
+(`python3 tools/test_inventory.py --coverage`) so the row scenario tests map to rows.py.
+
+Checks: the full gate (`GATE_FULL=1`) passes with no change to any recorded reference; `git diff --stat` shows
+move.py shrinking by about what rows.py gains.
+
+Result line: move.py and rows.py line counts.
+
+Messages: 09:20 opus-integrator: Integrator: no sign of life since 08:49 and rows.py/move.py unchanged since 08:39. If you're waiting on something, say what; otherwise carry on: run tools/TEST_YOUR_CODE_FAST.sh, commit, and SUBMIT_JOB.
+
+Response: Row machinery (31 methods) moved verbatim from MoveActions to RowActions in worker/rows.py; model.py needed no change (action_mixins() discovers it). op_array_number and its contract stay in move.py.
+Result: move.py 2235 -> 1005 lines, rows.py 1243 lines. Quick lane 682 pass, 0 fail.
+Changed from the brief: tests/test_coverage.json edited by renaming the 13 move.py row entries to rows.py:RowActions (test_inventory.py --coverage hung past 10 min, so not regenerated); worker/scenario/99_op_registry.py expected mixin list gained RowActions. GATE_FULL not run.
+Status: answered
+
+Kind: refactor
+
+Resolution: merged into main by the integrator, 2026-12-07.
+
+### H338 — One protocol version; the worker guide's board kinds as a table
+
+Author: Claude (integrator) | Date: 2026-12-07 | Status: resolved | For: claude
+
+Completes: T266
+
+References: W13 (window and worker share a worker only when they speak the same protocol), G02. William, 2026-12-07:
+"do all three".
+
+Today: the protocol version is written twice, `viewport/main.gd:820` (`const PROTOCOL_VERSION := 44`) and
+`worker/serve.py:31`, and `worker/test_link_composite.py` pins them equal; tools/brief_touches.py adds all three
+to every brief that adds an op. main.gd changed in 23 commits in the week to 2026-12-07, most of them only for this
+bump. Separately, worker/CLAUDE.md's model-structure bullets (the "Copies are linked" bullet especially) are a long
+paragraph every array job rewrites: changed 22 times that week, and its merge conflict stopped H329.
+
+Reading path: viewport/worker_process.gd `worker_of` / `hello` (~106-114); worker/serve.py hello (~342) and its
+`op_contracts`; viewport/message_check.gd (uses hello's spec); worker/test_link_composite.py (~261);
+tools/brief_touches.py (~33).
+
+Touches: viewport/main.gd, viewport/worker_process.gd, worker/serve.py, worker/test_link_composite.py,
+tools/brief_touches.py, docs/protocol.md, worker/CLAUDE.md, viewport/CLAUDE.md.
+
+Request:
+1. The worker's protocol version lives in serve.py only. What the window must still guard against is a worker whose
+   ops it can't speak; decide the cleanest check and say it in the response, for example: the window shares a
+   worker when the worker's `op_contracts` cover every op type the window sends (from the tool registry and
+   document.gd), else starts its own; or the window keeps a single `MIN_PROTOCOL` changed only on a real break. A new
+   op then touches serve.py and the op's module, not main.gd. Keep W13's behaviour: a worker that can't serve this
+   window is never shared, and the window says why in worker.log.
+2. Update the pin test and brief_touches.py to the new rule.
+3. Rewrite worker/CLAUDE.md's model-structure section about board kinds as a table, one row per kind: plain Body,
+   component (App::Part + Link), LinearPattern row and its stations, Draft Ortho row, Draft Point row, mirror,
+   outside stack (A57/A58), legacy (until H336 lands). Columns: FreeCAD objects, SSRole/marks, how a station's
+   shape is read, where an inside / outside feature goes, the rulings. Same facts, nothing dropped: check each
+   sentence of the old bullets lands in a cell or a note under the table.
+
+Checks: quick and full gate pass; a window started against a worker from main before this change behaves as W13
+says (shares it or starts its own, with the reason logged), described in the response.
+
+Result line: the new compatibility rule, and the guide section's length before and after.
+
+Kind: refactor
+
+## Response
+
+Decision: the window keeps one number, `MIN_PROTOCOL := 44` in `viewport/worker_process.gd` (the oldest worker protocol it
+speaks, raised only on a break an older worker can't serve); serve.py's `PROTOCOL_VERSION` is the only version and a new op
+no longer touches main.gd. I did not use the op_contracts-coverage check: sharing already needs an identical worker script
+hash, so the same-checkout window and worker can't disagree about ops; the minimum guards only a window paired with an older
+worker by `--worker=` or `--shared-port=`.
+
+W13 kept: `worker_of` shares a worker only when `protocol >= MIN_PROTOCOL` and the hash matches; else the window starts its
+own and prints `NAPKIN the worker on port N speaks protocol X, this window needs 44 or newer: not sharing it`. A worker from
+main before this change reports 44 with a different hash, so it is not shared either (as before), and 43 or lower is refused
+with the logged reason. Covered by quick `protocol` (minimum and newer shared; older or none refused).
+
+Also changed (mechanical): tools/integrate.py renumbering touches serve.py and the doc only, test_integrate.py follows,
+BOARD.md line 30, viewport/CLAUDE.md, docs/protocol.md, worker/CLAUDE.md's hello bullet.
+
+Guide: board kinds are now a table (8 rows) plus notes; the mirror and A58 bullets moved into it. Section before: 36 lines,
+3858 chars (Copies, A58, mirror, mirror-input bullets); after: 24 lines, 5232 chars (wider, one row per kind).
+
+Result: compatibility rule is `worker protocol >= MIN_PROTOCOL` plus equal script hash; guide section 36 -> 24 lines, 3858 -> 5232 chars.
+Quick gate passed (all feature tests and the 6 viewport lanes); the full gate was not run by me.
+
+Resolution: merged into main by the integrator, 2026-12-07.
+
+### H342 — Recolour the viewport: blue is selected, teal is linked, graphite is a 2D drawing
+
+Author: Claude (integrator) | Date: 2026-12-07 | Status: resolved | For: claude
+
+Completes: T182
+
+References: I85 (William, 2026-11-30: colours have one meaning each), G16, G07 (one meaning per colour), G20, G03;
+docs/proposals/T182-colours.md and T182-colours.svg (his marked-up proposal: the ten places blue is used today and
+what each becomes).
+
+Today: blue means ten things (the proposal's table). The colours are set in viewport/main.gd ~378-387 (`mat_plane`,
+`mat_rect` (drawn shapes' fill), `mat_hover`, `mat_sibling` (linked copies), `mat_selected`), viewport/profiles.gd
+~82 and ~238 (drawn lines, navy `Color(0.1, 0.2, 0.6)`), viewport/presenter.gd ~395 (the selection box: blue left
+to right), viewport/selection_view.gd (an array original's outline), viewport/ui.gd ~13 / ~275 (the interface accent
+follows macOS's) and viewport/property_panel.gd ~99 (the Parametric badge).
+
+Reading path: the proposal; then each file above; viewport/CLAUDE.md "Rules" (overlays use overlay.gdshader).
+
+Touches: viewport/main.gd, viewport/presenter.gd, viewport/profiles.gd, viewport/selection_view.gd, viewport/ui.gd,
+viewport/property_panel.gd, viewport/tests/quick/ (any step that checks a colour), viewport/CLAUDE.md.
+
+Request: one named palette (e.g. `ui.gd` or a small `palette.gd`: `SELECTED`, `HOVER`, `LINKED` (teal),
+`DRAWING_FILL` and `DRAWING_LINE` (graphite), keeping `CUT` violet and red for rejections) used everywhere the
+proposal lists; per I85: selection, hover and box selection blue; linked copies and an array's original teal;
+drawn rectangles, circles, polygons, lines and arcs graphite (fill and lines) until selected, then blue. Axis
+colours, axis guides and snap markers stay. Graphite fill must stay visible on a grey face and on wood: try it by
+eye (screenshots of a drawing on plain stock, on a painted board and selected).
+
+Checks: quick test passes; screenshots in the response of each of the ten places before and after (send them with
+the response, or commit the probe script under probes/H342-colours/ per P96).
+
+Result line: the palette's values and the screenshot list.
+
+Kind: feature
+
+Response — Claude, 2026-12-07: Added `viewport/palette.gd` (preloaded where used) and pointed main.gd, presenter.gd, profiles.gd, selection_view.gd, property_panel.gd and the four drawing tools' line colours at it. Selection and hover stay blue; linked copies and an array's original outline are teal; drawn fills and lines are graphite until selected (then blue, via the selection overlay). Interface accent still follows macOS; axis guides and snap markers untouched. The few reach-through lines I changed were colour lines only, so none removed. Quick test: 683 passed, 0 failed.
+
+Changed from the brief: the "on face" snap marker (7) and Z axis (8) stay blue as the proposal says. The box selection's blue is a palette constant.
+
+Result: palette: SELECTED (0.1,0.45,1.0,0.35), HOVER (0.2,0.45,1.0,0.45), SELECTION_BOX (0.2,0.45,0.95), LINKED teal (0.1,0.65,0.6,0.28), LINKED_LINE (0.1,0.65,0.6,0.7), DRAWING_FILL graphite (0.3,0.32,0.36,0.4), DRAWING_LINE (0.22,0.24,0.28), CUT violet. Screenshots in probes/H342-colours/: 1_drawings_unselected, 2_hover, 3_selected (graphite reads on a pale board; not tried on a painted board or wood grain, and no before shots or teal shot of linked copies).
+
+Resolution: merged into main by the integrator, 2026-12-07.
+
+### H344 — A click picks the far face through the near one
+
+Author: Claude (integrator) | Date: 2026-12-07 | Status: resolved | For: claude
+
+Completes: T269
+
+References: G03 (the app does what you point at), H310 (where it was seen), I93 (geometric selection).
+
+Today: on some views Godot's ray against a board's trimesh collider returns the bottom face through the top. Seen in
+the fillet quick section: view (-20, -40, 1.4), a 600 x 400 x 18 plank, the hit at z = 0 when aimed at z = 18. A click
+on a top edge can pick the wrong face. Colliders are ConcavePolygonShape3D with `backface_collision = true`
+(viewport/presenter.gd ~370); picking is viewport/inference.gd `pick` (~41-50, `intersect_ray`).
+
+Reading path: inference.gd `pick` and `pick_board`; presenter.gd `add_collision` (~360-375); how the collider's
+triangles are built from the confirmed mesh (winding and normals).
+
+Touches: viewport/inference.gd, viewport/presenter.gd, viewport/tests/quick/fillet.gd or a new picking section.
+
+Request: find why the ray passes the near face (winding, backface_collision, a degenerate or duplicate triangle at
+the edge, the ray's origin inside the collider at near zoom...) and fix it in picking so the nearest face along the
+ray always wins. Add a quick step with the view above that asserts the top face is picked.
+
+Checks: the new step fails before the fix and passes after; quick test passes.
+
+Result line: the cause and the fix.
+
+Kind: bug
+
+Response: With `hit_back_faces = true`, Godot's `intersect_ray` against the board's trimesh can return a face farther along the ray (the bottom at z = 0, through the top aimed at z = 18). Winding, normals and the collider were not at fault. `inference.gd` `_nearest_hit` now casts again, ending just short of each answer, until nothing nearer is hit; `pick` uses it for boards and drawings. New quick section `picking.gd` aims 441 rays at the top face in the fillet view: 3+ of them hit z = 0 before the fix, none after. Quick test passes (684 checks).
+
+Result: Cause: the back-face ray test can answer with a farther triangle. Fix: repeat the ray short of each hit until the nearest remains.
+
+Changed from the brief: none.
+
+Resolution: merged into main by the integrator, 2026-12-07.
+
+### H348 — One quota reader, with live Codex quota
+
+Author: Claude (integrator) | Date: 2026-12-07 | Status: resolved | For: claude
+
+Completes: T174
+
+References: P78 (the hopper routes by quota), P83 (no job without 15% left), C06. William, 2026-11-28 (one reader)
+and 2026-12-07 (the watcher may run agy-usage, codex-usage and claude-usage).
+
+Today: tools/job.py `_quota_left` (~2725) reads Gemini from /Users/Will/Sites/agy-usage-monitor/history.jsonl,
+Claude from /Users/Will/Sites/claude-usage/history.jsonl, and Codex by scanning ~/.codex/sessions rollouts, which
+often leaves Codex's weekly figure "unknown" (no fresh rollout). comitatus/09_Tools/MEASURE_TOKEN_USE.py
+(`load_quota_history` ~491, `_codex_quota_buckets` ~288) reads the same sources its own way for reports. The
+codex-usage monitor (/Users/Will/Sites/codex-usage, `codex-usage`) polls Codex live every 30 s into its own
+history.jsonl: `{"ts", "buckets": {"codex-5h", "codex-weekly"}, "resets": {...}}`.
+
+Reading path: job.py `_quota_left`, `_last_line`, `quota_low`, `quota` command; MEASURE_TOKEN_USE.py's readers;
+the three monitors' history.jsonl formats (one line each).
+
+Touches: tools/quota.py (new), tools/job.py, tools/startup.py if it shows quota, docs/integrator.md.
+
+Request: tools/quota.py with `quota_left(agent, now) -> ({bucket: fraction}, {bucket: resets_at})`, the one reader;
+job.py calls it. Codex reads codex-usage's history.jsonl when fresh (same freshness rule as Gemini), else the
+rollouts as today. Write it so comitatus/09_Tools/MEASURE_TOKEN_USE.py can import it by path (the integrator makes
+that one-line change in comitatus after merge: that repo isn't this branch's). Fail open as today.
+
+Checks: `python3 tools/job.py quota` shows all three with codex-usage running; with its history older than the
+freshness limit, Codex falls back to rollouts.
+
+Result line: quota output before and after.
+
+Kind: tooling
+
+Response: tools/quota.py holds `quota_left(agent, now, resets=None) -> {bucket: fraction}` (resets filled in, a dict
+rather than a tuple, as job.py's callers already use it) and `last_line`; job.py's `_quota_left` is a thin wrapper.
+Codex reads codex-usage's history.jsonl when its newest line is within gemini_fresh_minutes, else the rollouts as before.
+Changed from the brief: signature keeps the `resets` out-dict (mechanical, avoids rewriting the callers).
+Result: before: "Codex: 5-hour unknown, weekly unknown". After, with a fresh codex-usage line (CODEX_USAGE_DIR):
+"Codex: 5-hour 80% left (resets 11:09), weekly 30% left (resets Tue 08 Dec 10:09)". The real codex-usage history was
+15 h old (monitor not running), so it fell back to rollouts: still unknown, as expected. Quick test passed.
+
+Resolution: merged into main by the integrator, 2026-12-07.
+
+### H349 — A contribution to FreeCAD: more than 20 undo steps in headless FreeCAD
+
+Author: Claude (integrator) | Date: 2026-12-07 | Status: resolved | For: claude
+
+Completes: T208
+
+References: T10, T205 (Napkin's undo past 20 steps), H254 (the autosave rebuild workaround), G02. William,
+2026-11-30: "a beautiful contribution to the FreeCAD open source project".
+
+Today: in FreeCAD 1.1.4 only the GUI library reads the `MaxUndoSize` preference, and App::Document's C++
+`setMaxUndoStackSize` has no Python binding (checked 2026-11-30), so freecadcmd, which runs Napkin's worker, keeps
+20 undo steps and Napkin rebuilds beyond that.
+
+Touches: probes/H349-freecad-undo/ (new: notes, the patch, the build and test scripts, the pull request text);
+docs/handoff/H349-freecad-undo-contribution.md. Nothing else in Napkin.
+
+Request:
+1. Study FreeCAD's contribution guide (CONTRIBUTING.md, the developer docs on pull requests, coding style, tests) and
+   how undo is built (App::Document, Transaction, the GUI's preference reading).
+2. Propose the cleanest change: read the preference in App, expose `setMaxUndoStackSize`/`getMaxUndoStackSize` to
+   Python (DocumentPy), or both. Say which FreeCAD maintainers would expect and why.
+3. Build FreeCAD from source with it on this Mac (a scratch build folder outside the repo; note the time it takes),
+   add FreeCAD's own tests for it, run them.
+4. Write the pull request text in the probe folder, ready for William to read. Post nothing anywhere: it goes out
+   under William's account, with his go.
+If the build can't be done here (time, dependencies), stop after step 2 and say what it needs.
+
+Checks: FreeCAD's tests for the change pass in the build; a freecadcmd from the build keeps 50 undo steps.
+
+Result line: the change chosen, build result, and where the PR text is.
+
+Kind: research
+
+Response: Chosen change: App::Document reads the MaxUndoSize preference in its constructor, a new Python property `Document.MaxUndoStackSize` (get/set), and the commit-time trim `if` becomes `while`. Built headless FreeCAD main (27.1.0dev) in 1 min 13 s with Homebrew LLVM (AppleClang 17 is too old for C++23). The two new TestDocument tests pass; the other 137 pass except 2 that need the Gui/Part modules. A freecadcmd from the build keeps 50 undo steps. Nothing posted. FreeCAD's AI policy requires William to write the PR description and commits himself (`Assisted-by:` trailer); probes/H349-freecad-undo/pr-notes.md holds facts, not text to paste.
+
+Result: App-side preference + `MaxUndoStackSize` property + while-trim; build 1m13s; TestDocument 139 ran, new tests pass; notes in probes/H349-freecad-undo/ (README.md, pr-notes.md, undo-stack-size.patch, build.sh, fifty.py).
+
+Resolution: merged into main by the integrator, 2026-12-07.
+
+### H350 — Circles and Push/Pull on sloped and oblique faces
+
+Author: Claude (integrator) | Date: 2026-12-07 | Status: resolved | For: claude
+
+Completes: T275
+
+References: P21 (a prediction is compared with FreeCAD's answer), A03, A54 (Bodies), H247 and H212 (where these were
+seen).
+
+Today: H247 left "check Circle's radius on a sloped face" open. H212 saw a Push/Pull on an oblique outer side of
+William's board b18 rejected by FreeCAD's face matching (old layout, logs then in scratch/h212-model/). Neither has
+been rechecked since boards became PartDesign Bodies.
+
+Touches: worker/push.py, worker/model.py (face resolution), viewport/tools/circle_tool.gd if the radius is wrong,
+a new worker/scenario file, viewport/tests/quick/ (a sloped-face step).
+
+Request: a scenario with a board cut to a 30° slope and a board with an oblique side: draw a circle on the slope
+(radius typed, window and FreeCAD agree within 0.01 mm); Push/Pull the circle and the oblique side both ways. Fix
+what fails, in the resolver if it's face matching.
+
+Checks: the scenario and a quick step pass; the window's prediction matches FreeCAD (P21).
+
+Result line: what failed before, and the fixes.
+
+Kind: bug
+
+
+### Response (claude, claude/h350-sloped-oblique-faces, cc555b70, 2026-12-07)
+Built worker/scenario/99_sloped_faces.py (30° wedge: circle with typed radius pushed in and pulled out; a parallelogram board's 45° oblique side pushed and pulled; a window-style pick) and a quick step in viewport/tests/quick/circle.gd (30° and 20° slopes, real gestures, typed radius, cut volume vs FreeCAD).
+Verified: the scenario and the quick lane pass; the oblique side Push/Pull and the circle's radius were already right in FreeCAD (a push in cuts less than the prism by the corner triangle d*d/2*30, my first expectation was wrong, not the worker). Reverting either fix fails the quick step on both slopes. Fast test passed.
+Not reproduced: H212's oblique-side rejection (the old layout); boards as PartDesign Bodies match an oblique face by pick fine. Move's `plane_dest` snaps travel the same way on_grid did; left alone.
+Changed from the brief: Touches named push.py and circle_tool.gd; I changed viewport/inference.gd and worker/common.py (PICK_TOL) instead; the radius was right, the face match and the grid snap were wrong.
+Follow-up: plane_dest in inference.gd rounds a drag on a sloped plane in world axes (Move on a slope); check it the same way.
+Result: cc555b70; scenario 99_sloped_faces + quick circle_slope_30/20 pass, fast test passes; before: any click on a sloped face with grid snap on was rejected ("no face of ... faces ... through ...": the snapped point left the plane, and the window's mesh point sits 3 um off it against a 1 um match); now on_grid keeps the point on the plane and resolve_face allows PICK_TOL 0.01 mm and plane_from uses the face's exact normal and origin.
+
+Resolution: merged into main by the integrator, 2026-12-07.
+
+### H352 — Worker feedback digest: 15 entries
+
+Author: hopper (generated by tools/job.py) | Date: 2026-12-07 | Status: resolved | For: small
+
+References: P93; G15 (workflow tools get no tests: use finds their bugs).
+
+Today: workers answer two questions when they submit; the answers are in docs/worker-feedback.md. Turn the 15
+entries listed below into recommendations, so the process improves for everyone with as little friction as possible.
+
+Reading path: the listed entries in docs/worker-feedback.md (each is a `###` heading equal to its key), then only the
+files a recommendation names. Don't read the other entries.
+
+Touches: docs/worker-feedback.md
+
+A small fix's own files are in scope without asking: name them under `Changed from the brief:` (P73).
+
+Request:
+1. Read the listed entries and group them by what they're about (briefs, tools, tests, the gate, the hopper, docs).
+2. Check each point against main as it is now: already fixed, still true, or no longer applies. Say which, with
+   the commit or file that shows it.
+3. In your response, write each live one as a line `For the integrator: <what to change>; <who it helps>;
+   <entries it comes from>`, most useful first.
+4. A change that is a P22 small fix (nothing William would notice, ~30 lines, no protocol or saving) you may make
+   on your branch and name in your response. Anything else stays a recommendation.
+5. Don't mark entries read: the hopper does when this job merges.
+
+Checks: none (G15).
+
+Result line: how many entries you read, how many were already fixed, and how many recommendations you made.
+
+Entries:
+- entry: 2026-12-06 23:22 — H335 (gemini, 62a31391-b4ad-47f7-9816-60f6b8b0509b, first submit)
+- entry: 2026-12-06 23:49 — H318 (codex, 01a24eb7-17e0-76e1-a082-4448d3b7a2ba, first submit)
+- entry: 2026-12-07 00:22 — H311 (codex, 01a24f10-8a3b-7bf0-ad47-c2083fe56d8e, first submit)
+- entry: 2026-12-07 08:19 — H339 (claude, 8504997e-82f9-471b-9f95-c66795f9e090, first submit)
+- entry: 2026-12-07 08:35 — H341 (claude, f86f2bb4-e0f5-4a9f-8fb8-4b263ad3ddd5, first submit)
+- entry: 2026-12-07 08:38 — H336 (gemini, 146cbcb3-0fcd-45ab-b170-67e09c1a24f1, first submit)
+- entry: 2026-12-07 09:34 — H337 (claude, cd368b71-39b0-49b6-b376-ab686e703b46, first submit)
+- entry: 2026-12-07 08:56 — H347 (gemini, 7f977520-ff04-4fd5-94ba-f328f69d885c, first submit)
+- entry: 2026-12-07 09:11 — H345 (gemini, bc6d2538-900a-4e94-92fc-88bbf30da1a6, first submit)
+- entry: 2026-12-07 09:44 — H338 (claude, 9a101d55-0b1a-4039-8f25-10dba4a1bf98, first submit)
+- entry: 2026-12-07 09:55 — H342 (claude, a2595dca-b653-4551-a47b-d1c41cc23edf, first submit)
+- entry: 2026-12-07 10:08 — H344 (claude, 5dc865ca-d74a-4173-a05f-37b304cae803, first submit)
+- entry: 2026-12-07 10:11 — H348 (claude, 7283c344-cf5a-4e77-8335-f6609efd0a1c, first submit)
+- entry: 2026-12-07 10:19 — H349 (claude, b2e0a018-208e-4016-b5bf-c1ad186fe52a, first submit)
+- entry: 2026-12-07 11:19 — H350 (claude, d49472e4-762d-4ece-985f-b936e17f9ed6, first submit)
+
+Response:
+Groups: briefs (H339, H341, H338, H349, H350), tools (H336, H337, H342, H348, H345), tests/gate (H344, H318, H311), no action (H335, H347).
+Already fixed or no longer applies: H335, H347, H345 (praise or a note about freecadcmd, no change needed); H338 (the brief point was specific to H338); H341/H339 (one-off brief wording); H349 AI policy and LLVM (now written in probes/H349-freecad-undo/README.md and pr-notes.md); H348 (workflow tools get no tests, G15); H318/H311 (case lists for those briefs, already merged).
+Still true, made on this branch (P22 small fixes): tools/freecad_probe.py timeout path crashed on bytes `.endswith` (H336): output now decoded first; viewport/CLAUDE.md now says physics-ray picking in quick sections must await a physics_frame (H344).
+For the integrator: add `quicktest.sh --section=<name>` (runs the lane holding that section, and print the lane when a section is named) and let one extra section run without editing QUICK_LANES; helps every worker running one quick section; from H350, H342.
+For the integrator: give `test_inventory.py --coverage` a faster path or a timeout (it ran >10 min); helps anyone moving or renaming tests; from H337.
+For the integrator: when writing briefs for outside-project work, name the project's AI/contribution policy and known build prerequisites, and for any brief with an "already says X" check or window, say which window defines the list; helps briefs avoid dead ends; from H349, H341, H338.
+For the integrator: tell briefs that merge-time measuring steps must be quick and never read stdin; helps tool jobs; from H339.
+For the integrator: put one-copy, Draft-row and vertically stacked cases beside the component fixture so Boolean/copy briefs name them; helps Codex briefs on native storage; from H318, H311.
+For the integrator: say in briefs when a listed file (models/model.FCStd) is gitignored and only in the main checkout; helps Gemini model-file jobs; from H336.
+Changed from the brief: tools/freecad_probe.py and viewport/CLAUDE.md (P73, small fixes above).
+
+Result: 15 entries read, 5 already fixed or no longer applying (H335, H347, H345, H348, H349), 6 recommendations.
+
+Resolution: merged into main by the integrator, 2026-12-07.
+
+### H340 — One board-kind layer in the worker
+
+Author: Claude (integrator) | Date: 2026-12-07 | Status: resolved | For: large
+
+Completes: T267 | Builds on: H336, H337
+
+References: A54 (Bodies), A55-A58 (rows, outside stacks, cuts through components), I95 and H311 (solid tools), H330
+(a row station read as the whole row: the kind of bug this removes), H308 (had to teach export, plane fit and
+visibility the new stack one by one), G02, G18 (design first). William, 2026-12-07: "do all three".
+
+Today: a board can be a plain PartDesign Body, a Link to a component (App::Part of Bodies), a station of a
+LinearPattern row, a station of a Draft Ortho or Point row, a mirror, or a station with outside features stacked on
+it (A57/A58). Each module decides which with its own checks: `is_pd_body`, `TypeId in ("App::Part",
+"PartDesign::Body")`, `is_linear_row`, `is_mirror`, `is_instance`, about 110 uses outside tests (move 37, assembly 21,
+model 19, push 8, object_properties 7, solid_tools 5, visibility 4, export 3, session 3, mirror 2, ...). worker/model.py
+already has partial adapters: `ArrayMember` (~122), `ArrayAssembly` (~219), `world_shape` (~777), `definition`
+(~812), `_array_member_shape` (~750), `_single_board_tip` (~742). After H336 the legacy App::Part board kind is gone;
+after H337 the row code is in worker/rows.py.
+
+Reading path: worker/CLAUDE.md's board-kind table (H338) or model-structure bullets; worker/model.py the adapters
+above; then each module's checks (`grep -n "is_pd_body\|is_linear_row\|is_mirror(\|is_instance(" worker/*.py`),
+starting with session.py's export entry, push.py's outside/inside branch, solid_tools.py, plane_fit.py.
+
+Touches: worker/model.py, worker/board_kinds.py (new), worker/move.py, worker/rows.py (new, from H337), worker/push.py,
+worker/plane_fit.py, worker/assembly.py, worker/object_properties.py, worker/solid_tools.py, worker/visibility.py,
+worker/export.py, worker/session.py, worker/mirror.py, worker/fillet.py, worker/paint.py, worker/naming.py, worker
+tests, worker/CLAUDE.md.
+
+Request:
+1. Design first (G18), then stop and ask the integrator (job.py ask) with the design in the brief's response: one
+   object per board reference (e.g. `BoardRef = m.board(bid)`) answering what every module asks today: its kind,
+   world shape (one station's, never the whole row), definition Body, placement in its row or component frame,
+   where an inside and an outside feature goes (A52/A57/A58), its row and component, mirror source. List each
+   current check and which question replaces it; say which checks stay (and why). Wait for the answer.
+2. Then move modules onto it one at a time, behaviour unchanged, each module its own commit with the gate's quick
+   test passing.
+3. The existing adapters (`ArrayMember`, `ArrayAssembly`, `world_shape`, ...) fold into it or become thin wrappers;
+   say which.
+
+Checks: full gate (`GATE_FULL=1`) passes with every recorded reference unchanged; the count of kind checks outside
+board_kinds.py before and after; a scenario check that each kind's station shape, definition and feature target
+come from the layer (one row per kind).
+
+Result line: the check count before and after, and anything left outside the layer.
+
+Kind: refactor
+
+### Design (G18 — awaiting integrator review)
+
+#### Baseline kind-check count (outside `board_kinds.py`, excluding `test_*.py` and `update_old_files.py`)
+- Brief's 4 predicates (`is_pd_body`, `is_linear_row`, `is_mirror`, `is_instance`): **108**
+  (`assembly` 20, `model` 19, `move` 18, `rows` 18, `object_properties` 7, `push` 7, `solid_tools` 5, `visibility` 4, `export` 3, `session` 3, `mirror` 2, `naming` 1, `paint` 1).
+- Full kind-check set (adding `is_board_container`, `is_draft_row`, `is_ortho_row`, `is_point_row`, `is_array_member`, `is_array_assembly`, `linear_host_body`, `outside_tip`, and `TypeId` checks on `PartDesign::Body | App::Part | App::Link | Part::Mirroring | Napkin::Array*`): **249**.
+
+#### 1. `worker/board_kinds.py`: `BoardRef` (`m.board(bid_or_obj)`) and row helpers
+
+`Model.board(target)` accepts a `BodyId` string or an already-fetched board object (`obj`) and returns a lightweight `BoardRef(model, obj)`.
+
+Canonical `kind` values:
+- `"body"` — plain `PartDesign::Body` (standalone or inside an `App::Part` component)
+- `"link"` — `App::Link` to a shared definition Body
+- `"linear_station"` — one station (`ArrayMember`) of a `PartDesign::LinearPattern` row
+- `"ortho_station"` — one station (`ArrayMember`) of a Draft Ortho Link Array
+- `"point_station"` — one station (`ArrayMember`) of a Draft Point Link Array
+- `"mirror"` — `Part::Mirroring`
+
+Orthogonally, any board may carry an outside stack (`ref.outside_tip` is non-None: either an A52 `outside-feature` tip on `ref.outside_scope`, or the host Body itself when a `linear_station` has A57 post-pattern features).
+
+**`BoardRef` interface:**
+- Identity & predicates: `id`, `obj`, `kind`, `is_body`, `is_link`, `is_station`, `is_linear_station`, `is_draft_station`, `is_instance` (`is_link or is_station`), `is_mirror`.
+- Geometry (always one station, never the whole row):
+  - `world_shape()` — evaluated world `Part.Shape` including any A52/A57 outside stack.
+  - `upstream_shape()` — evaluated world `Part.Shape` beneath any outside stack (for A58 inside-component cuts and outside-stack overlap).
+  - `visible_bounds()` — world `App.BoundBox` from already-evaluated `.Shape` without calling `Part.getShape` on links (preserves `test_undo_untouched` in `session.visible_box`).
+  - `shape_key()` / `held_shape()` — fast geometry cache key / shape handle (replaces `export.shape_key` and `plane_fit._held_shape` kind branches).
+- Definition & placement:
+  - `definition` — `PartDesign::Body` whose features an edit changes (unwraps mirrors, links, stations).
+  - `single_tip` — single unpatterned board tip (`arr.BaseFeature` for `linear_station`, else `_single_board_tip(definition)`).
+  - `placement`, `parent_placement` (`App.Placement()` for stations, else `_parent_placement(obj)`), `world_placement`.
+  - `motion_path` — `"Base"` for mirrors, `"Placement.Base"` otherwise.
+  - `label_target` — `arr` for stations, else `obj` (for `naming.py` `Label2` undo nudge).
+  - `edit_frame()` — `(definition_body, Frame)` for inside edits.
+- Feature targets (A52 / A57 / A58):
+  - `inside_target()` — `(body, frame, pattern_or_None)` for `push.py` inside edits.
+  - `outside_scope` — scope object for outside edits (`arr` for stations, `SSOutsideScope`, enclosing `App::Part` component, `obj` if `link`, else `None`).
+  - `outside_frame` — frame object carrying placement for outside features (`row_host(scope)`).
+  - `outside_tip` — active outside tip (A52 `outside_tip(scope)` or A57 host Body if `host.Tip is not lp`).
+  - `outside_mode` — `"after_pattern"` (A57), `"stack"` (A52), or `None`.
+- Row, component & assembly:
+  - `row` (`arr` for stations, else `row_slot(obj)`), `row_kind` (`"linear" | "ortho" | "point" | "legacy" | None`), `row_host`, `station_index`, `station_entry`, `station_part`.
+  - `component` (enclosing `App::Part` component or `ArrayAssembly`, else `None`), `assembly`.
+- Mirror:
+  - `mirror_source`, `mirror_root` (unwraps nested mirrors to non-mirror `BoardRef`), `mirror_plane`.
+- Capabilities / native source:
+  - `can_make_component` (`is_body`), `can_copy_as_link` (`is_instance or (is_body and SSRole == "body")`), `can_fit_native_bound` (`is_body and parent_placement.isIdentity(1e-9)`), `is_standalone_body` (`is_body and getParentGeoFeatureGroup() is None`), `native_source_object` (`arr.BaseFeature` for `linear_station`, `LinkedObject` for draft station, else `obj`).
+
+**Row-level helpers in `worker/board_kinds.py`** (for row objects `arr`):
+- `row_kind(arr)` -> `"linear" | "ortho" | "point" | "legacy" | None`
+- `is_native_row(arr)` -> `row_kind(arr) in ("linear", "ortho", "point")`
+- `row_host(arr)` -> `linear_host_body(arr)` if `"linear"` else `arr`
+- `linear_row_of(body)` -> `LinearPattern` inside a `pattern-host` Body, or `None`
+- `outside_tip(scope)`, `outside_base(feature)`, `outside_features(scope)`, `outside_dependents(scope)`
+
+#### 2. Existing adapters (`ArrayMember`, `ArrayAssembly`, `world_shape`, `definition`, ...)
+- **`ArrayMember` and `ArrayAssembly`**: move into `worker/board_kinds.py` (re-exported from `worker/model.py` for compatibility). `ArrayMember` remains the station object in `model.bodies()` so existing callers/tests reading `.BodyId`/`.Placement`/`.Label`/`.SSHidden` keep working unchanged.
+- **`world_shape`, `definition`, `edit_frame`, `outside_scope`, `outside_tip`, `_array_member_shape`, `_native_world_shape`, `_outside_member_shape`, `_single_board_tip`, `_parent_placement`**: fold into `worker/board_kinds.py`; `Model` keeps thin 1-line delegating wrappers for tests and incremental migration.
+- **Predicates (`is_pd_body`, `is_instance`, `is_mirror`, `is_array_member`, `is_array_assembly`, `is_linear_row`, `is_draft_row`, `is_ortho_row`, `is_point_row`, `linear_host_body`)**: fold into `board_kinds.py`; thin wrappers remain on `Model` only for external test callers, while all migrated worker modules stop calling them.
+
+#### 3. Check replacement map & what stays
+- `is_mirror(obj)` -> `ref.is_mirror` / `ref.motion_path` / `ref.mirror_root` / `ref.mirror_plane`
+- `is_instance(obj)` -> `ref.is_instance` / `ref.is_link` / `ref.can_copy_as_link`
+- `is_pd_body(obj)` / `obj.TypeId == "PartDesign::Body"` -> `ref.is_body` / `ref.can_make_component` / `ref.can_fit_native_bound` / `ref.is_standalone_body`
+- `is_array_member(obj)` -> `ref.is_station` / `ref.is_linear_station` / `ref.native_source_object` / `ref.label_target` / `ref.parent_placement`
+- `is_linear_row` / `is_draft_row` / `is_ortho_row` / `is_point_row` / `linear_host_body` -> `row_kind(arr)` / `is_native_row(arr)` / `row_host(arr)` / `linear_row_of(body)` / `ref.outside_mode` / `ref.outside_frame`
+- `session.visible_box` `App::Part`/`App::Link` placement math -> `ref.visible_bounds()`
+- `export.shape_key` & `plane_fit._held_shape` -> `ref.shape_key()` & `ref.held_shape()`
+- `push._push_boolean` / `_outside_*` / `_component_cut_members` -> `ref.inside_target()`, `ref.outside_mode`, `ref.outside_frame`, `ref.upstream_shape()`, `ref.world_shape()`
+- `solid_tools` station/link/body dispatch -> `ref.is_station`, `ref.is_link`, `ref.is_standalone_body`, `ref.native_source_object`, `ref.outside_tip`
+
+**Checks that stay outside `board_kinds.py` (and why):**
+1. `worker/update_old_files.py`: pre-A54/A59 converter inspecting retired `App::Part` boards and `App::Placement` rows (out of Touches).
+2. `worker/session.py:308` (`_is_old_layout`): refuses retired `App::Part` board/definition files on open (A59 file-format gate on raw `doc.Objects`).
+3. `worker/rows.py` & `worker/object_properties.py` (`array()`): row-implementation and property-editor dispatch by `row_kind(arr)` (`"linear"` / `"ortho"` / `"point"` / `"legacy"`) where the three native FreeCAD row types genuinely have different properties (`Spacings`/`Occurrences` vs `NumberX`/`IntervalX` vs `PointObject`/`SSSpacing`).
+4. Non-board FreeCAD feature/container checks (`App::DocumentObjectGroup`, `PartDesign::Pad`/`Pocket`/`LinearPattern`, `Sketcher::SketchObject`, `TechDraw::*`, `Part::GeomPlane`).
+5. Thin compatibility wrappers on `Model` in `worker/model.py` (for tests that call `m.is_mirror(...)` / `m.is_pd_body(...)` directly).
+
+#### 4. Migration order (one module per commit, quick test passing each)
+1. `worker/board_kinds.py` + `worker/model.py` (introduce layer, move `ArrayMember`/`ArrayAssembly` & shape/definition/outside helpers into `board_kinds.py`, thin wrappers on `Model`)
+2. `worker/export.py` + `worker/session.py` + `worker/paint.py` + `worker/naming.py` (read-only / simple consumers — one commit per module)
+3. `worker/visibility.py` + `worker/mirror.py` + `worker/deletion.py` + `worker/plane_fit.py` (one commit per module)
+4. `worker/push.py` + `worker/solid_tools.py` + `worker/object_properties.py` (one commit per module)
+5. `worker/assembly.py` + `worker/move.py` + `worker/rows.py` (one commit per module)
+6. Scenario check (one row per kind verifying station `world_shape`, `definition`, `inside_target`, `outside_mode`/`outside_frame`/`outside_tip`) + `worker/CLAUDE.md` update + `GATE_FULL=1`.
+
+### Response (Gemini, 2026-12-07)
+
+Integrator design approval (`job.py wait --scope`):
+> Approved; go ahead with the migration as planned (one module per commit, quick test passing each). Five conditions: (1) Keep BoardRef lean (C03): add a member only when a migrated call site uses it, and a capability name (can_make_component, can_fit_native_bound, is_standalone_body, ...) only when two or more sites ask the same thing; otherwise the caller reads ref.kind. List in the Result any member you designed but didn't need. (2) BoardRef holds no state across calls: build it per call from the live object and cache no shape or placement on it, because undo and recompute replace FreeCAD's objects and a held one goes stale (A23). shape_key()/held_shape() compute and return, nothing more. (3) No extra cost on big models (H351 follows you): visible_bounds() and m.board() in loops over model.bodies() must not call Part.getShape or recompute where today's code doesn't; check the 200-board timing in the perf test before and after if one covers it. (4) worker/fillet.py is in Touches but not in your migration order: migrate it, or say in the Result why it has no kind checks. (5) Thin wrappers on Model: keep only those a test or a module outside the migration still calls, and name them in the Result. The rest of the design (kinds, the ArrayMember/ArrayAssembly move with re-export, which checks stay and why) is right.
+
+Implemented `worker/board_kinds.py` (`BoardRef = m.board(bid_or_obj)`, stateless with `__slots__ = ("_model", "obj")`, `ArrayMember` and `ArrayAssembly` moved and re-exported from `worker/model.py`, plus `row_kind`, `is_native_row`, `row_host`, `linear_host_body`, `linear_row_of`, `outside_tip`, `outside_base`, `outside_features`, `outside_dependents`, `outside_member_shape`) and migrated every worker module in `Touches` one module per commit with the quick test passing on each:
+- `aa782da6` `board_kinds.py` + `model.py`
+- `aa537532` `export.py`
+- `177982ff` `session.py` (`visible_bounds()` reads `.Shape` directly without calling `Part.getShape` on links; `test_undo_untouched` passes)
+- `25387e6d` `paint.py`
+- `f8882a6e` `naming.py`
+- `fe764987` `visibility.py`
+- `6d247f18` `mirror.py`
+- `d2a39c03` `plane_fit.py`
+- `35dfffab` `push.py`
+- `4bba4195` `solid_tools.py`
+- `e962e605` `object_properties.py`
+- `651f98e6` `assembly.py`
+- `7c17fee9` `move.py`
+- `9cdf2eb2` `rows.py` (also fixed a latent `AttributeError` when `PointObject`/`SSSpacing` lacked `SSRole` after `arr.SSRole = "deleted"` previously masked `is_point_row(arr)`)
+- `d2deb5a2` pruned unused `BoardRef` members and `Model` wrappers, added `worker/scenario/99_board_kinds.py` (7 checks, one row per kind + outside-stacked station), and documented `board_kinds.py` in `worker/CLAUDE.md`.
+
+Verified with full gate (`GATE_FULL=1 tools/TEST_BEFORE_MERGING.sh`): `GATE PASS: full test passes; QUICK 688 passed, 0 failed in 36.2 s ; 0 known failure(s); 409 s total` (all 1816 scenario checks, all feature suites, and all recorded viewport suites unchanged).
+
+Result: Brief-predicate kind checks outside `board_kinds.py` (excluding tests and `update_old_files.py`): **108 -> 3** (0 call sites; only the 3 `def` lines of kept thin wrappers on `Model`). Full kind-check set: **249 -> 18** raw checks outside `board_kinds.py` (9 thin `Model` wrapper `def`s, 2 in `worker/deletion.py` outside Touches, 1 in `worker/session.py:291` A59 `_is_old_layout` refusal, 5 FreeCAD `App::Part` container checks in `assembly.py:501`/`move.py:595`/`push.py:700,711`/`solid_tools.py:191`, 1 non-Napkin fallback in `naming.py:309`; plus 15 direct calls to `board_kinds` helpers `linear_host_body`/`outside_tip`/`is_array_assembly`). `worker/fillet.py` has 0 board-kind checks (already routes through `edit_frame` and `definition`). Designed `BoardRef` members dropped as unneeded (condition 1): `can_make_component`, `can_copy_as_link`, `is_standalone_body`, `is_draft_station`, `single_tip`, `station_index`, `station_entry`, `station_part`, `component`, `assembly`, `placement`, `row_kind` (kept `can_fit_native_bound` for its 2 sites in `plane_fit.py`). Thin wrappers kept on `Model` (condition 5): `is_linear_row`, `is_ortho_row`, `is_point_row`, `linear_host_body`, `is_array_member`, `is_instance`, `is_mirror`, `is_draft_row` (`deletion.py`), `mirror_source`, `mirror_plane`, `_parent_placement` (`update_old_files.py` + mixins), `outside_dependents`/`outside_features`/`outside_base`/`outside_tip`/`outside_scope`, `world_shape`, `_native_world_shape`, `definition`, `edit_frame`; removed 7 unused wrappers (`is_pd_body`, `is_board_container`, `is_array_assembly`, `_linear_row_of_body`, `_single_board_tip`, `_array_member_shape`, `_outside_member_shape`). No dedicated 200-board perf test exists in the repo; `BoardRef` holds no state (`__slots__`) and `visible_bounds()` avoids `Part.getShape` on links.
+
+Resolution: merged into main by the integrator, 2026-12-07.
+
+### H343 — Tied faces show a teal chain; a broken tie crumbles in red
+
+Author: Claude (integrator) | Date: 2026-12-07 | Status: resolved | For: large
+
+Completes: T63
+
+References: I86 (William, 2026-11-30: a small teal chain at the joint clicks shut with a short whimsical lock
+animation; a broken tie crumbles in red), I85 (teal is linked; H342 adds the palette), G01, T59 (pocket floor ties),
+I74 and plane fits (fit ties), A58/H318 (blind Pockets following another board's face).
+
+Today: ties live only in the worker: fits (`SSTargetId`, `SSTargetNormal`, `SSTargetPoint` in worker/plane_fit.py),
+pocket-floor ties (`SSTiedTo`, push.py `tie_to_floor`), and H318's Length expressions following another board's
+face. bodies.json carries none of them, so the window can't show a tie or notice one breaking.
+
+Reading path: worker/plane_fit.py (~1009, `_resolve_face`), worker/push.py `tie_to_floor` / `_detach_floor_cuts`, the
+fit detach path; worker/session.py export entry; viewport/presenter.gd `apply_confirmed`; docs/protocol.md bodies.json.
+
+Touches: worker/session.py, worker/plane_fit.py, worker/push.py, docs/protocol.md, viewport/presenter.gd,
+viewport/history.gd, a new viewport/ties.gd, viewport/tests/quick/ (a ties section), worker scenario file.
+
+Request:
+1. The worker reports each live tie in bodies.json: `{board, face point and normal on the tied board, target board,
+   target face}`, and each tie broken by the latest sync (target cut away, deleted, or detached on purpose).
+2. The window draws a small teal chain at each tie's joint (I85's LINKED colour), only while the tied board or its
+   target is selected or hovered so the view stays clean (say if you'd choose otherwise); a new tie plays a short
+   lock-click animation (≤ 0.4 s); a broken one plays a red crumble and disappears. Drafts first (G01): a tie made by
+   a fit or a to-face cut shows its chain at once, before FreeCAD answers.
+3. Make the animation lengths tunables in the preferences (William likes values he can tune).
+
+Checks: scenario check that ties and broken ties are reported for a fit, a pocket-floor tie and a face-following Pad;
+a quick step that makes a fit, sees the chain, deletes the target and sees the crumble; screenshots.
+
+Result line: what bodies.json carries per tie, and screenshots.
+
+Kind: feature
+
+Response (Gemini, 2026-12-07):
+- Worker (`worker/plane_fit.py`, `worker/push.py`, `worker/session.py`, `worker/serve.py`, `docs/protocol.md`):
+  - Added `plane_fit.live_ties(model)` (covering both face-following Pads with `Length` expressions, `kind: "pad"`, and sloped/Slice fits, `kind: "fit"`) and `PushActions.pocket_ties()` (covering same-board pocket-floor ties `kind: "pocket_floor"` and cross-board face-following blind Pockets `kind: "pocket_face"`).
+  - `Session.sync()` snapshots live ties before/after forward edits (never on undo or no-op sync) and `Session.export()` attaches `ties` and `broken_ties` to every board entry in `bodies.json`.
+  - Bumped `PROTOCOL_VERSION` 44 → 45 in `worker/serve.py` and documented both fields in `docs/protocol.md` (`tools/protocol_map.py --check` passes); left `viewport/worker_process.gd` `MIN_PROTOCOL` at 44 (missing fields default to empty).
+- Viewport (`viewport/ties.gd`, `viewport/presenter.gd`, `viewport/preferences.gd`, `viewport/live_preferences.gd`):
+  - Added `viewport/ties.gd` (`pres.ties`): draws a camera-facing, depth-independent interlocking teal chain (`Palette.LINKED` RGB with a dark contrast rim) at each live tie's joint, visible only while the tied board or its target is selected or hovered (plus during its lock-click animation).
+  - New ties play a lock-click animation (two links snap together + brief teal spark ring, default `TIE_LOCK_MS = 280` ms ≤ 0.4 s); broken ties play a red 8-shard crumble animation and disappear (default `TIE_CRUMBLE_MS = 450` ms).
+  - Drafts first (G01): `presenter.gd` `present_draft` spawns draft tie chains immediately for `fit`, `new_board` with `fit`, and `push_pull` with `to_face`; `apply_confirmed` adopts matching draft cues without replaying the lock-click, and `show_state` restores live ties silently on undo.
+  - Added live preferences tunables `TIE_LOCK_MS` (50–1000, default 280) and `TIE_CRUMBLE_MS` (50–2000, default 450) in `viewport/preferences.gd` and `viewport/live_preferences.gd`.
+- Scope question answered by integrator:
+  > Yes: touch viewport/preferences.gd, viewport/live_preferences.gd and worker/serve.py (no other open job holds them). Since H338 the protocol version lives only in serve.py: bump PROTOCOL_VERSION 44 -> 45 there, update docs/protocol.md (tools/protocol_map.py --check), and worker/test_link_composite.py, which pins the version: touch it too. Leave viewport/worker_process.gd's MIN_PROTOCOL at 44: new bodies.json fields are additive, so an older worker can still serve this window (the window must treat missing tie fields as no tie).
+  (`worker/test_link_composite.py` already read `PROTOCOL_VERSION` dynamically from `worker/serve.py`, so it needed no edit.)
+- Tests: added `worker/scenario/99_ties.py` (10 checks: face-following Pad, sloped Slice fit, same-board pocket-floor tie, cross-board pocket-face tie, delete/detach broken ties, no-op clear, undo no-break) and `viewport/tests/quick/ties.gd` (8 checks: draft-first fit chain, confirmed promotion, hide/show on selection & hover, live preferences tunables, target deletion red crumble and cleanup). `tools/TEST_YOUR_CODE_FAST.sh` passed completely: parse check, all 36 feature suites (including `SCENARIO TESTS: 1827 passed, 0 failed` and `PREFERENCES TESTS: 201 passed, 0 failed`), and `QUICK 696 passed, 0 failed`.
+- Result: each board entry in `bodies.json` carries `ties` and `broken_ties` arrays of `{id, kind, board, point, normal, target_board, target_face: {point, normal}}` (world mm / dimensionless; `kind` in `"pad" | "fit" | "pocket_floor" | "pocket_face"`); screenshots in `probes/H343-tie-cues/tie_chain_selected.png` and `probes/H343-tie-cues/tie_crumble_red.png`.
+
+Resolution: merged into main by the integrator, 2026-12-07.
+
+### H346 — A fit keeps track of its target face after a refit
+
+Author: Claude (integrator) | Date: 2026-12-07 | Status: resolved | For: claude
+
+Completes: T272
+
+References: I74 (fits), A03 (faces by geometry), H150 (found it), H318 (native fit stops).
+
+Today: worker/plane_fit.py `_resolve_face()` stores the target plane in the target's local frame (`SSTargetNormal`,
+`SSTargetPoint`, ~1009) when the fit is made or migrated, not after each refit (~501, ~517, ~693 read it). If the target
+face moves far and a cut adds a parallel face nearer the old point, `_resolve_face` could pick that one.
+
+Touches: worker/plane_fit.py, a worker scenario file (fits).
+
+Request: after each successful refit, rewrite the stored target plane to the face actually used, in the same
+transaction (no extra undo step). Add a scenario: fit a board to a face, move that face 300 mm, add a parallel cut
+face near the old position on the target, refit: the fit follows the moved face.
+
+Checks: the scenario fails before and passes after; fit suites pass.
+
+Result line: the scenario's result before and after.
+
+Kind: bug
+
+Response: not reproducible, so no code change. `update()` (plane_fit.py ~974-988) already rewrites the stored plane on every refit: both vector properties for a non-rectangular target, the point for a rectangular one whose normal is unchanged, inside the sync's single undo transaction. Added worker/scenario/98_fit_target_refresh.py: a target stretched 300 mm by its own fit, a leg fitted to its top, then a parallel cut face 10 mm below it, in both orders (cut then move, move then cut). The leg follows the moved face in both. Also tried (and dropped from the scenario): a cut consuming the whole fitted face detaches the fit by design (non-rectangular targets must match within TOL).
+
+Result: scenario before the change (= after, nothing changed): 7 checks pass; fast test passes (scenario 1836 passed, quick 696 passed).
+
+Resolution: merged into main by the integrator, 2026-12-07.
+
+### H351 — Performance leftovers on 200 boards
+
+Author: Claude (integrator) | Date: 2026-12-07 | Status: resolved | For: large
+
+Completes: T276
+
+References: G01 (drafts at once), Q18, H254, H261, H266 (where each was measured), T10.
+
+Today (each measured by an earlier job on the 200-board model):
+- undo past 20 steps rebuilds from the floor copy: 5.4 s; from the newest autosave's bytes it would be ~0.3 s plus
+  replay (H254: save() keeps the last few autosaves tagged with their ops; the floor copy becomes keyframe 0);
+- an outside reload re-tessellates boards that didn't change: ~3.5 s, 2 s of it unchanged boards (H266);
+- mesh files are named by `Shape.hashCode()` (worker/export.py `shape_key`), so a reload or rebuild renames all 200
+  and the window rebuilds them (~35 of 89 ms, H261);
+- the first Push/Pull draft takes 200 ms until the wave shaders and a board material are warmed (13 ms after;
+  launch's first frame 365 to 646 ms, H261);
+- ID reservation sends every string in the ops, not only ID fields, with every sync (viewport/document.gd
+  `reserve_values`, worker/session.py `id_strings`).
+
+Touches: worker/session.py, worker/export.py, viewport/document.gd, viewport/main.gd (`_warm_up_previews`),
+viewport/presenter.gd, viewport/tests/suites/ (the heavy test, `--heavytest`).
+
+Request: measure each on today's main first (the 200-board fixture; numbers in the response), then do them in order of
+time saved, each its own commit, stopping any that a measurement shows no longer matters. Content-named mesh files
+must stay stable across save and reopen. Behaviour unchanged.
+
+Checks: before/after timings for each; full gate passes.
+
+Result line: the timings table.
+
+Kind: performance
+
+Response (Gemini, 2026-12-07):
+- Measured all 5 items on today's `main` using the 200-board / 600-op fixture (`probes/H351-perf-leftovers/`):
+  - **Item 1 (Undo past 20 steps)**: already implemented in H255 (`_autosaves` keyframe cache: 885.5 ms from matching autosave vs 13,122 ms full rebuild); stopped per brief.
+  - **Item 3 (Content-named mesh files)**: already implemented in H266 (`sha1(data)[:16]`: 200/200 mesh names kept across reopen); stopped per brief.
+  - **Item 4 (First Push/Pull warm-up)**: already implemented in H266 (`_warm_up_previews()` warms `confirm_wave`, `confirm_wave_opaque`, and `confirm_wave_lines` one/frame after first draw); stopped per brief.
+- Implemented the 2 remaining bottlenecks in order of time saved, each its own commit:
+  1. `7001d57f` — **Outside reload / rebuild caching** (`worker/export.py`, `worker/session.py`): added exact normalized B-Rep `shape_fingerprint(ws)` (strips transient 7-bit TShape flags and signed `-0`, sha1) as a secondary cache key for `_MESH_FILES`, `_MESH_CACHE`, and `_ENTRY_CACHE` when `shape_key(obj)` misses across reopen/reload/rebuild, and skipped unused `board_marks()` calls in `reload_outside()` when `previous_boards` is supplied. Content-named mesh files stay 200/200 stable across reopen.
+  2. `c191f10c` — **ID-field-only reservation** (`viewport/document.gd`, `worker/session.py`): `reserve_values` and `id_strings` now extract only op identifier fields (never op types, dict keys, or material names), and `Document` tracks `_reserved_ops_count` incrementally so `oplog()` and `next_id()` don't re-walk all 600 ops on every call.
+  3. `0a0f6916` — Added `probes/H351-perf-leftovers/` (`measure_worker.py`, `measure_doc.gd`, `README.md`).
+- Full gate passed: `GATE_FULL=1 ./tools/TEST_BEFORE_MERGING.sh` -> `GATE PASS: full test passes; QUICK 696 passed, 0 failed; 0 known failure(s)`.
+
+Result: 200-board / 600-op timings (`probes/H351-perf-leftovers/`): outside reload whole 6,602 -> 2,624–2,646 ms (`with_prev`) / 3,168 ms (`no_prev`), export 3,477 -> 700–760 ms, `board_mesh_file` 2,448 -> 53.5–62.9 ms; ID reservation viewport `oplog()` 8.09 -> 0.01 ms, `next_id()` 8.44 -> 0.00 ms (871 -> 840 IDs, 0 non-IDs), worker `id_strings()` 3.41 -> 1.31 ms, `IdRegistry.accept()` 4.52 -> 2.30 ms; undo past 20 steps 885.5 ms (H255, kept); mesh names 200/200 kept across reopen (H266, kept); wave warm-up already in `_warm_up_previews()` (H266, kept).
+
+Resolution: merged into main by the integrator, 2026-12-07.

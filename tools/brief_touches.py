@@ -31,7 +31,6 @@ PINS = {
     ],
     "protocol": [
         ("worker/serve.py", "PROTOCOL_VERSION", "PROTOCOL_VERSION"),
-        ("viewport/main.gd", "PROTOCOL_VERSION", "PROTOCOL_VERSION"),
         ("worker/test_link_composite.py", None, "pins PROTOCOL_VERSION"),
     ],
 }

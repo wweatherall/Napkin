@@ -10,14 +10,16 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   and doesn't put this folder on `sys.path`, so replay.py does). One-off: `OPLOG=ops.json OUTDIR=out`.
 - `common.py`: shared basics (FreeCAD imports, `TOL`, `OpError`, `vec`/`unit`, `add_props`, `Frame`, wood cards);
   modules import only the shared names they use, explicitly (T50).
+- `board_kinds.py`: the one board-kind layer (`BoardRef = model.board(bid_or_obj)`, `ArrayMember`, `ArrayAssembly`, `row_kind`, `row_host`, `is_native_row`, `outside_tip`; T267, H340). Stateless per-call view answering a board's canonical `kind` (`body`, `link`, `linear_station`, `ortho_station`, `point_station`, `mirror`), single-station `world_shape()`/`upstream_shape()`/`visible_bounds()`, `definition`, `inside_target()`, and `outside_mode`/`outside_frame`/`outside_tip`.
 - `model.py`: `Model` (reads the document; building blocks: boards, planes, extrusions, booleans, `Tip`; `apply`;
   `HANDLERS` is worked out from the `op_<type>` methods; `action_mixins()` finds the mixins). Each kind of action is a mixin in its own file: `push.py` (rect, push/pull, through-cuts),
-  `move.py` (move, copies, links, arrays, detach, make unique), `mirror.py`, `assembly.py`, `paint.py` (paint,
+  `move.py` (move, copies, links, detach, make unique), `rows.py` (array and linear-pattern rows: members, spacing, conversion, deletion; H337), `mirror.py`, `assembly.py`, `paint.py` (paint,
   grain), `solid_tools.py` (I95: one native Boolean, with input shapes retained for editing), `visibility.py` (hide/unhide, T28), `fillet.py` (PartDesign::Fillet on edges found by geometry, H310), `deletion.py` (dependency-preserving delete and original promotion, T34/I46). A new op: an `op_<type>` method in the right mixin; that is all (it is in `HANDLERS` by
   its name, so name helpers anything but `op_`). A new kind of action: a new `worker/<name>.py` with a top-level
   class `<Name>Actions` (its `op_*` methods); `action_mixins()` finds it by reading the sources (ast) and joins it
   to `Model`, and the hash and app bundle take every non-test .py, so no other file changes. A method name two
   mixins both define stops the worker at import. Add its scenario step (`scenario/NN_feature.py`).
+- Face references (`{body, normal, point}`) match within `PICK_TOL` (0.01 mm): the window's point comes from its mesh and sits micrometres off a sloped face's exact plane. `plane_from` takes the face's own normal and puts the origin exactly on it (H350).
 - `export.py`: bodies.json entries, per-board mesh files and their caches, model.glb, the TechDraw page.
 - `session.py`: `Session`, one live document per .FCStd: `sync`, undo, rebuild, journal, saves.
 - `serve.py`: the connection loop (`hello`, `open`, `sync`, `length`, `inspect_properties`, `bye`, `quit`; `saved`
@@ -37,7 +39,7 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   below `SERVE_SAVE_CHECK_LOAD` (0.5) of the cores. Any message stops it until the next pause; a newer save
   replaces it. A difference goes to the window as `save_check`. Tolerances: `VOLUME_TOLERANCE`, `BOX_TOLERANCE_MM`.
 - `materials.py`: the wood library (T15, M03). `drawing.py`: shop drawings (not the worker: the app runs it with the python beside freecadcmd, for Qt's PDF). `journal_file.py`: reads a model's journal without FreeCAD (A44), for plain python3 and drawing.py.
-- `hello` reports `PROTOCOL_VERSION` (serve.py; viewport/main.gd has the same constant): bump both when a message or
+- `hello` reports `PROTOCOL_VERSION` (serve.py, the only copy; the window keeps `MIN_PROTOCOL` in worker_process.gd): bump it when a message or
   shared-file field changes (docs/protocol.md). The worker's hash (`hello`) is the MD5 of each worker .py except
   `test_*`, in name order. `viewport/worker_process.gd` computes the same.
 - `shared_facts.py` defines and validates the display formats and roundings, typed-length vocabulary, polygon
@@ -56,12 +58,6 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   separate `PartDesign::Body` and places both in one `App::Part` component.
 - A cut pushed to the opposite face (op `"through": true`, `SSThrough`) uses native `PartDesign::Pocket`
   `Type = ThroughAll` with `SideType = Symmetric` (I24): it stays through when the board changes.
-- A58: a cut inside a component reaches only the member boards intersecting the finite push. Each affected
-  PartDesign Body uses one whole-profile SubShapeBinder from a shared sketch and one Pocket in the same undo
-  transaction. An ordinary assembly keeps a cut on its picked board. Outside edits still use A52's feature stack,
-  so a cut on a repeated component from outside happens once and stays in the row frame. An outside cut that
-  extends along a row stops at the picked station. If a single cutter would also remove material from an
-  overlapping station within that depth, the op is rejected.
 - Blind Pockets tied to another pocket's floor derive their Length from the two profile planes and the earlier
   Pocket's Length (T59). A positive-depth stop on independently placed rectangular stock can use a native Length
   expression with the picked plane's geometry. The worker checks cycle and detach rules when the model changes.
@@ -70,40 +66,32 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   with a placed datum in the fitted Body. Butt and Fully reach still make square ends. The fit resolver retains
   geometrically selected planes, resolves dependency order, and handles pauses and detaches. Legacy fits and fits
   on already modified stock still use the existing fit feature.
-- Copies are linked (A22c, T12, A54, A55, A56, H317): single copies are `App::Link`s to the shared definition.
-  A Move-copy row of a single `PartDesign::Body` is a native **`PartDesign::LinearPattern`** inside that Body
-  (`AllowCompound = True`, `TransformMode = "Whole shape"`, `Mode = Spacing` for `Nx` or `Mode = Extent` for `/N`,
-  `SSRole = "array"`, `SSArrayKind = "linear"`, host Body `SSRole = "pattern-host"`). Along-axis bumps update
-  `LinearPattern.Spacings` directly (zero extra objects); deleting a middle copy decrements `Occurrences` and merges
-  the two adjacent gaps in `Spacings`; Make Unique performs the same spacing merge and places a cloned standalone
-  `PartDesign::Body` at the vacated location; cuts inside the entered array insert before `LinearPattern` (patterned
-  across all copies). A57 outside edits add a Pocket or Pad after the LinearPattern in the same Body. Option keeps
-  its own Body in the row frame. Draft rows and standalone components use an outside Part Cut or Fuse with a placed
-  sketch extrusion, or a Compound with one separate Body (Option). Placement expressions keep the tools and pieces
-  in the row frame. The viewport identifies station solids by overlap with their placed stock. Old `share_piece` ops
-  retain their separate repeated Bodies. On the first off-axis move (along one of the
-  other two axes), the row converts to a **Draft Point Link Array** (`SSArrayKind = "point"`, `Base` = hidden Body,
-  Draft Points in a `Stations` `Part::Compound` (not `App::DocumentObjectGroup`: `Draft.make_point_array(use_link=True)` requires a Shape-bearing container), unmoved/nudged points driven by an upstream `App::VarSet` `SSSpacing`
-  property `IntervalX` (avoids a cyclic DAG with station point expressions), dislocated point keeping plain `X/Y/Z` and leaving a dashed ghost in `empty_slots`, A47/A55).
-  Conversion retains the outside sketches and uses them in Part features over the Draft row.
-  Multi-Body `App::Part` component rows (and rows of already-linked component instances) use **Draft Ortho Link Arrays**
-  (`ExpandArray = False`, `AlwaysSyncPlacement = True`), converting to Draft Point Link Arrays on an off-axis move.
-  `ArrayMember` / `ArrayAssembly` adapters (`model.py`) expose stable `BodyId`s from `SSMembers` through pick, move,
-  detach, Make Unique, hide, delete and original promotion. Legacy `App::Placement` array holders remain readable (and
-  used for `App::DocumentObjectGroup` assembly rows with mirrors); `update_old_files.py --partdesign` replays old
-  journals into PartDesign Bodies + native rows. `export.write_step()` exports evaluated world-space solids so STEP
-  keeps every array member at its world bounds (H314).
+- Board kinds (A22c, T12, A54, A55, A56, H317): single copies are `App::Link`s to the shared definition. One row per kind;
+  `Station` means one copy in a row. Notes under the table.
+
+| Kind | FreeCAD objects | SSRole / marks | How a station's shape is read | Where a feature goes: inside (entered row) / outside | Rulings, notes |
+|---|---|---|---|---|---|
+| Plain Body | One `PartDesign::Body` (Pad, Pocket features); a single copy is an `App::Link` to the shared definition | `BodyId`, `SSRole`, `RectId`, `SSMaterial`, `SSOp`, `SSGrain`, `SSHidden` | Its own solid | Features go into its Body | A22c, A54 |
+| Component | `App::Part` holding member Bodies; instances are `App::Link`s; a standalone component's outside edit is a Part Cut or Fuse with a placed sketch extrusion, or a Compound with one separate Body (Option) | `SSMembers` on the holder | Member Bodies' solids | Inside: a cut reaches only the member boards intersecting the finite push (A58). Outside: a Part feature in the row frame | A53, A58 |
+| LinearPattern row | A native `PartDesign::LinearPattern` inside the single source Body: `AllowCompound = True`, `TransformMode = "Whole shape"`, `Mode = Spacing` for `Nx` or `Mode = Extent` for `/N` | `SSRole = "array"`, `SSArrayKind = "linear"`; host Body `SSRole = "pattern-host"` | The viewport identifies station solids by overlap with their placed stock | Inside: cuts in the entered array insert before the LinearPattern (patterned across all copies). Outside: A57 adds a Pocket or Pad after the LinearPattern in the same Body; Option keeps its own Body in the row frame | A22c, A54, A55, A57. Along-axis bumps update `LinearPattern.Spacings` directly (zero extra objects); deleting a middle copy decrements `Occurrences` and merges the two adjacent gaps in `Spacings`; Make Unique does the same merge and places a cloned standalone `PartDesign::Body` at the vacated location |
+| Draft Ortho row | **Draft Ortho Link Array** of a multi-Body `App::Part` component (or of already-linked component instances): `ExpandArray = False`, `AlwaysSyncPlacement = True` | `SSMembers`; adapters `ArrayMember` / `ArrayAssembly` (`model.py`) | Placed member solids; adapters expose stable `BodyId`s | Outside sketches stay and drive Part features over the Draft row; placement expressions keep tools and pieces in the row frame | Converts to a Draft Point row on an off-axis move |
+| Draft Point row | **Draft Point Link Array**: `Base` = hidden Body; Draft Points in a `Stations` `Part::Compound` (not `App::DocumentObjectGroup`: `Draft.make_point_array(use_link=True)` requires a Shape-bearing container); unmoved/nudged points are driven by an upstream `App::VarSet` `SSSpacing` property `IntervalX` (avoids a cyclic DAG with the station points' expressions); a dislocated point keeps plain `X/Y/Z` and leaves a dashed ghost in `empty_slots` | `SSArrayKind = "point"` | Station points, placed as above | Conversion retains the outside sketches and uses them in Part features over the Draft row | A47, A55. Made on the first off-axis move (along either of the other two axes) of a linear row |
+| Mirror | A whole placed Body is the input to Part Mirroring; component instances and Bodies mirrored across a placed App Part boundary use a Part Compound wrapper with the world-placed link (A26) | A mirrored copy and its original form a mirror group: an assembly with `SSKind = "mirror"`, op `"group"` (T26, A11b); `mirror_plane` goes out in bodies.json | `mirror_source()` is the original board, `mirror_plane()` the world plane | `move_assembly` moves each real board once and shifts each mirror's Base to keep it with the rest | A11b, A26, T26 |
+| Outside stack | PartDesign features added after a LinearPattern (A57) or a feature stack beside the row (A52) | | | An outside cut on a repeated component happens once and stays in the row frame; one that extends along a row stops at the picked station; if a single cutter would also remove material from an overlapping station within that depth, the op is rejected | A52, A57, A58 |
+| Legacy | `App::Placement` array holders (still readable; used for `App::DocumentObjectGroup` assembly rows with mirrors); old `share_piece` ops keep their separate repeated Bodies | | | | `update_old_files.py --partdesign` replays old journals into PartDesign Bodies + native rows (until H336 lands) |
+
+Notes under the table:
+- A58: a cut inside a component reaches only the member boards intersecting the finite push. Each affected PartDesign Body
+  uses one whole-profile SubShapeBinder from a shared sketch and one Pocket in the same undo transaction. An ordinary
+  assembly keeps a cut on its picked board. Outside edits still use A52's feature stack, so a cut on a repeated
+  component from outside happens once and stays in the row frame (the Outside stack row).
+- `ArrayMember` / `ArrayAssembly` adapters (`model.py`) expose stable `BodyId`s from `SSMembers` through pick, move,
+  detach, Make Unique, hide, delete and original promotion.
+- `export.write_step()` exports evaluated world-space solids so STEP keeps every array member at its world bounds (H314).
+- All Napkin state lives on those objects (`BodyId`, `SSRole`, `RectId`, `SSMaterial`, `SSOp`, `SSGrain`, `SSHidden`).
 - Assemblies (T20) are App::DocumentObjectGroup (`SSRole` = `assembly`, `AssemblyId`), not App::Part: a group
   doesn't move its members' frames, so mirrors and links that reach in or out keep working (an App::Part
   container breaks them: "out of the allowed scope"). Moving an assembly moves each member (and its arrays).
-- A mirrored copy and its original form a mirror group (T26, A11b: an assembly with `SSKind` = `mirror`, op
-  `"group"`); `mirror_plane` goes out in bodies.json. `move_assembly` moves each real board once and shifts each
-  mirror's Base to keep it with the rest.
-- A whole placed Body is the input to Part Mirroring. Component instances and Bodies mirrored across a placed
-  App Part boundary use a Part Compound wrapper with the world-placed link (A26). Use `mirror_source()` for the
-  original board and `mirror_plane()` for the world plane.
-- All Napkin state lives on those objects (`BodyId`, `SSRole`, `RectId`, `SSMaterial`, `SSOp`, `SSGrain`,
-  `SSHidden`).
 - Hidden boards (T28, I37): op `hide` sets `SSHidden`. FreeCAD's undo doesn't take `Visibility` back (it isn't in
   FreeCAD's transactions), so no op sets a board's Visibility: `show_as_hidden()` works it out after every sync.
 - Delete (T34/I46): one `delete` op for all selected BodyIds. A deleted board leaves the document with every object only it used (`remove_unneeded`: features, an unused definition, a mirror's placed input, an emptied array); one a surviving link, mirror or array still builds from stays as an invisible `SSRole=deleted` object (excluded by `bodies()`) until that goes too. Shared definitions keep editable native features; their BodyId follows a survivor. Deleting an array source promotes a surviving member, updating holders' SSSource without moving or redistributing the others. Selection moves use `move_members` to resolve shared array/mirror sources once per transaction; selected copies detach first inside an entered row.

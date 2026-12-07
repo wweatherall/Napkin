@@ -3,11 +3,16 @@ extends RefCounted
 ##
 ## `--freecad=`, `--worker=`, `--worker-log=`, `--shared-port=` override its paths. `worker_identity` hashes the
 ## worker scripts (must match serve.py:worker_identity); `probe_worker` / `worker_of` share only if
-## protocol and hash match (otherwise starts a private worker, at most WORKER_MAX_RESTARTS/min). `shutdown_worker` sends
+## the worker's protocol is at least MIN_PROTOCOL and its hash matches (otherwise starts a private worker, at most WORKER_MAX_RESTARTS/min). `shutdown_worker` sends
 ## `bye` for shared, `quit` then kill for private. Every start passes `-u`/`-s` with Napkin's own FreeCAD config
 ## (`user://freecad/`, seeded once from the macOS FreeCAD profile and never written back; a test's out folder), so no
 ## freecadcmd Napkin runs can change William's FreeCAD settings (H208).
 ## Entry points: pick_worker, resolve_port, watch_worker, shutdown_worker, worker_identity, worker_of, log_worker, say_worker.
+
+# The oldest worker protocol this window speaks (docs/protocol.md). The worker's PROTOCOL_VERSION (serve.py) is the
+# only version number: it goes up with every message change and this stays put. Raise it only on a break an older
+# worker can't serve (a message or field this window needs removed or changed in meaning).
+const MIN_PROTOCOL := 44
 
 # ---------------- the FreeCAD worker (T6) ----------------
 # Napkin starts its own worker (freecadcmd worker/replay.py) on a free port, watches it, and starts it
@@ -103,20 +108,20 @@ func _port_free(p: int) -> bool:
 func probe_worker(p: int) -> String:
 	"""Ask whatever listens on port p who it is: the worker's script hash, or "" if it isn't a Napkin worker
 	this window can use (worker_of)."""
-	return worker_of(hello(p, m.PROTOCOL_VERSION), p)
+	return worker_of(hello(p, MIN_PROTOCOL), p)
 
 
 func worker_of(r, p: int) -> String:
-	"""A hello reply's worker hash, or "": not a Napkin worker, or one speaking another protocol version
+	"""A hello reply's worker hash, or "": not a Napkin worker, or one older than MIN_PROTOCOL
 	(then it's treated like a different worker: this window starts its own, and says why)."""
 	if typeof(r) != TYPE_DICTIONARY or r.get("app", "") != "napkin": return ""
-	if int(r.get("protocol", 0)) != m.PROTOCOL_VERSION:
-		print("NAPKIN the worker on port %d speaks protocol %s, this window %d: not sharing it" % [p, str(r.get("protocol", "none")), m.PROTOCOL_VERSION])
+	if int(r.get("protocol", 0)) < MIN_PROTOCOL:
+		print("NAPKIN the worker on port %d speaks protocol %s, this window needs %d or newer: not sharing it" % [p, str(r.get("protocol", "none")), MIN_PROTOCOL])
 		return ""
 	return String(r.get("worker", ""))
 
 
-func hello(p: int, expected_protocol := -1):
+func hello(p: int, min_protocol := 0):
 	"""The hello reply from whatever listens on port p (a separate short-lived connection), or null."""
 	var peer := StreamPeerTCP.new()
 	if peer.connect_to_host("127.0.0.1", p) != OK: return null
@@ -139,7 +144,7 @@ func hello(p: int, expected_protocol := -1):
 					var r = JSON.parse_string(buf.slice(0, end).get_string_from_utf8())
 					peer.disconnect_from_host()
 					if r is Dictionary and r.get("app") == "napkin" \
-							and (expected_protocol == -1 or r.get("protocol") == expected_protocol):
+							and int(r.get("protocol", 0)) >= min_protocol:
 						var checker := new_message_check()
 						checker.request(request)
 						if not checker.reply(r): return null

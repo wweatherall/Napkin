@@ -1,4 +1,5 @@
 extends "res://tools/tool.gd"
+const Palette := preload("res://palette.gd")
 ## I58: click-click chain or a single press-drag-release segment. Model mm throughout.
 ##
 ## Context-only: one saved `line` op per segment; the closing segment carries the loop's `outline`.
@@ -55,7 +56,7 @@ func _drag(screen: Vector2) -> void:
 	state.b = p.point
 	state.snapped = p.get("snap", "") in ["endpoint", "midpoint", "on edge"]
 	ctx.view.marker(p)
-	ctx.view.preview(PackedVector3Array(), "profile", PackedVector3Array([state.a, state.b]), Color(0.1, 0.2, 0.6))
+	ctx.view.preview(PackedVector3Array(), "profile", PackedVector3Array([state.a, state.b]), Palette.DRAWING_LINE)
 	ctx.ui.refresh_measurements()
 
 func typed(txt: String) -> void:

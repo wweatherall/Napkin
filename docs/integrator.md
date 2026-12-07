@@ -109,7 +109,7 @@ the response) and CLAUDE.md; this page says what the integrator does with them. 
   `viz` (`--solo --sort burn`, `--job <H0NN>`), `report --only-measured`, `overhead`, `compare`, or
   `holes <H0NN>` (Claude & AGY/Gemini transcripts).
   Every usage view (`report`, `overhead`, `compare`, `orient`, `bench`, `export`, `viz`, and `log`) covers Claude,
-  Gemini, and Codex, whose tokens and quota come from `~/.codex/sessions`.
+  Gemini, and Codex, whose tokens come from `~/.codex/sessions`. Quota has one reader, `tools/quota.py` (`quota_left(agent, now, resets)`; H348): the three monitors' history.jsonl, Codex from codex-usage when fresh, else its rollouts.
 
 ## Review and merge
 - Review every done job (Codex's `codex/*` branches too). Read each `Changed from the brief:` line first (P44):
@@ -233,6 +233,12 @@ the scorecard’s relative finding margin in `tools/hopper_settings.toml`.
   `tests/reference/` asks for main's run of the same suite first, so a difference already on main isn't taken for
   the job's (H308 nearly took H330's Move volumes for its own). A brief about merge conflicts says whether clashes
   in `BOARD.md` and handoff briefs count as unsettled (integrate.py settles those itself).
+- From the H352 digest: a brief for work outside the project (a FreeCAD contribution) names that project's
+  contribution and AI policy and its known build needs (H349: FreeCAD wants the PR written by William; AppleClang
+  was too old). A brief that checks a list "already says X" says which window or file defines the list (H341). A
+  merge-time measuring step is quick and never reads stdin (H339). A brief naming `models/model.FCStd` or another
+  gitignored file says it exists only in the main checkout (H336). Boolean and copy briefs name the one-copy,
+  Draft-row and stacked-row cases beside the component fixture (H311, H318).
 
 ## Traps seen at merge
 - A paused merge (`--continue`) accepts no changes since the gate (`--continue --regate` re-gates). Folder-guide

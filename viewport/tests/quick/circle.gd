@@ -81,7 +81,39 @@ func run() -> void:
 	bodies = harness._bodies()
 	harness._ok("B makes a separate exact round board", bodies.has(harness.id("b2")) and absf(bodies.get(harness.id("b2"), {}).get("volume_mm3", 0.0) - PI * 225 * 30) < 0.1, bodies)
 	await harness._shot("circle_hole_boss_board")
+	await _sloped_face(30.0)
+	await _sloped_face(20.0)
 	await _check_predictions()
+
+
+func _sloped_face(degrees: float) -> void:
+	# H350: a wedge whose top is cut to a slope; a typed radius on the slope is the radius FreeCAD cuts.
+	var t := tan(deg_to_rad(degrees))
+	var rise := 300.0 * t
+	var pts := [[0, 0, 0], [300, 0, 0], [300, 0, 50], [0, 0, 50 + rise], [0, 0, 0]]
+	var ops := []
+	for i in 4:
+		ops.append({"id": "r%d" % (i + 1), "type": "line", "plane": {"origin": pts[i], "normal": [0, 1, 0]}, "end": pts[i + 1]})
+	ops[3]["outline"] = pts.slice(0, 4)
+	ops.append({"id": "pp1", "type": "new_board", "target": {"rect": "r4"}, "distance": 100, "body": "b1"})
+	await harness._fresh("circle_slope_%d" % int(degrees), ops)
+	await harness._view(Vector3(150, 50, 100), -30, -50, 1.2)
+	await harness._wait_wave()
+	await m.get_tree().physics_frame
+	await m.get_tree().physics_frame
+	var wedge: float = harness._bodies().get(harness.id("b1"), {}).get("volume_mm3", 0.0)
+	var at := Vector3(153, 53, 50 + rise - 153.0 * t)     # off the grid, so the snap has to move it
+	await _circle(at, at + Vector3(10, 0, -10.0 * t), "12")
+	var op: Dictionary = m.ops.back()
+	var n: Array = op.get("plane", {}).get("on", {}).get("normal", [])
+	var want := Vector3(sin(deg_to_rad(degrees)), 0, cos(deg_to_rad(degrees)))
+	harness._ok("a circle on the %d degree slope sits on that face, radius as typed" % degrees,
+		op.get("type", "") == "circle" and n.size() == 3 and Vector3(n[0], n[1], n[2]).distance_to(want) < 0.01 and is_equal_approx(op.get("radius", 0.0), 12.0), op)
+	await harness._push(at, at + Vector3(-10, 0, 10), "-30")
+	await harness._wait_wave()
+	var cut: float = harness._bodies().get(harness.id("b1"), {}).get("volume_mm3", 0.0)
+	harness._ok("FreeCAD cuts the typed radius into the %d degree slope along its normal (P21)" % degrees, absf((wedge - cut) - PI * 144 * 30) < 1.0, [wedge, cut, m.rejections.last_reject_note])
+	await harness._shot("circle_slope_%d" % int(degrees))
 
 
 func _check_predictions() -> void:

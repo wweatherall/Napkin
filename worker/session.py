@@ -21,6 +21,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 import time
 import materials as wood
+from board_kinds import single_board_tip
 from common import OpError, unit
 from shared_facts import shared_fact
 from export import (
@@ -32,6 +33,7 @@ from export import (
     material_color,
     material_of,
     remove_drawing_pages,
+    shape_fingerprint,
     shape_key,
     write_glb,
 )
@@ -43,15 +45,94 @@ from plane_fit import cached_snapshot
 from journal_file import JOURNAL_FORMAT, read_journal, validate_journal as _validate_journal_dict  # noqa: F401 (read_journal: tests import it from here)
 
 
+_OP_ID_SCALARS = ("id", "body", "target_body", "new_id", "group", "assembly", "row", "object_id")
+_OP_ID_LISTS = ("targets", "new_ids")
+
+
+def _op_id_strings(op, out):
+    if not isinstance(op, dict):
+        return
+    if "op" in op and isinstance(op["op"], dict):
+        op = op["op"]
+    for k in _OP_ID_SCALARS:
+        v = op.get(k)
+        if isinstance(v, str) and v:
+            out.add(v)
+    for k in _OP_ID_LISTS:
+        v = op.get(k)
+        if isinstance(v, (list, tuple)):
+            for item in v:
+                if isinstance(item, str) and item:
+                    out.add(item)
+    groups = op.get("groups")
+    if isinstance(groups, dict):
+        for k, v in groups.items():
+            if isinstance(k, str) and k:
+                out.add(k)
+            if isinstance(v, str) and v:
+                out.add(v)
+            elif isinstance(v, (list, tuple)):
+                for item in v:
+                    if isinstance(item, str) and item:
+                        out.add(item)
+    target = op.get("target")
+    if isinstance(target, dict):
+        rect = target.get("rect")
+        if isinstance(rect, str) and rect:
+            out.add(rect)
+        face = target.get("face")
+        if isinstance(face, dict):
+            b = face.get("body")
+            if isinstance(b, str) and b:
+                out.add(b)
+        region = target.get("region")
+        if isinstance(region, dict):
+            lines = region.get("lines")
+            if isinstance(lines, (list, tuple)):
+                for item in lines:
+                    if isinstance(item, str) and item:
+                        out.add(item)
+    plane = op.get("plane")
+    if isinstance(plane, dict):
+        on = plane.get("on")
+        if isinstance(on, dict):
+            b = on.get("body")
+            if isinstance(b, str) and b:
+                out.add(b)
+    fit = op.get("fit")
+    if isinstance(fit, dict):
+        tb = fit.get("target_body")
+        if isinstance(tb, str) and tb:
+            out.add(tb)
+    cut = op.get("cut")
+    if isinstance(cut, dict):
+        for k in ("body", "op"):
+            v = cut.get(k)
+            if isinstance(v, str) and v:
+                out.add(v)
+    to_face = op.get("to_face")
+    if isinstance(to_face, dict):
+        b = to_face.get("body")
+        if isinstance(b, str) and b:
+            out.add(b)
+
+
 def id_strings(value):
-    """Conservative migration: legacy identifiers can be arbitrary strings, including map keys."""
+    """Extract only identifier fields from ops / dropped entries (never op types, keys, or material names; H351)."""
+    out = set()
     if isinstance(value, str):
-        return {value} if value else set()
-    if isinstance(value, dict):
-        return set().union(set(value), *(id_strings(v) for v in value.values()))
-    if isinstance(value, (list, tuple)):
-        return set().union(*(id_strings(v) for v in value))
-    return set()
+        if value:
+            out.add(value)
+    elif isinstance(value, dict):
+        _op_id_strings(value, out)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            if isinstance(item, str):
+                if item:
+                    out.add(item)
+            elif isinstance(item, dict):
+                _op_id_strings(item, out)
+    return out
 
 
 def creations(op):
@@ -138,26 +219,8 @@ def visible_box(model):
     """World bounds of shown boards, using their already evaluated native features."""
     box = App.BoundBox()
     for obj in model.bodies().values():
-        if not obj.Visibility:
-            continue
-        source = obj.LinkedObject if model.is_instance(obj) else obj
-        if source is None:
-            continue
-        is_container = source.TypeId == "App::Part"
-        feature = source.Tip if is_container else source
-        shape = getattr(feature, "Shape", None)
-        if shape is None or shape.isNull():
-            continue
-        if is_container:
-            # The tip's immutable Shape is local to the part. Place a detached wrapper around it.
-            shape = Part.Shape(shape)
-            shape.Placement = obj.Placement.multiply(shape.Placement)
-        elif obj is not source:
-            # A Body's Shape carries the Body's own placement; a link to it stands at the link's (A54, H316).
-            shape = Part.Shape(shape)
-            shape.Placement = obj.Placement.multiply(source.Placement.inverse()).multiply(shape.Placement)
-        bounds = shape.BoundBox
-        if bounds.isValid():
+        bounds = model.board(obj).visible_bounds()
+        if bounds is not None:
             box.add(bounds)
     if box.isValid():
         return (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)
@@ -482,6 +545,8 @@ class Session:
         self.rev_ops = {}          # rev -> the applied entries that revision of the file holds (what a reload keeps)
         self.frame_cache = {}      # board Name -> (key, shapes, stock_frame): plane_fit.cached_snapshot (H265)
         self.dropped = []          # actions an outside save didn't have, taken out by a reload (A36; T65 offers them)
+        self._live_ties = None     # BodyId -> [tie dict, ...]: live ties from the last sync/open (H343)
+        self._broken_ties = {}     # BodyId -> [tie dict, ...]: ties broken by the latest sync (H343)
         if self.path and not fresh and os.path.exists(self.path):
             from update_old_files import OLD_SIDECAR_SUFFIX, legacy_sidecars
             old = [*legacy_sidecars(self.path).values(), os.path.splitext(self.path)[0] + OLD_SIDECAR_SUFFIX]
@@ -678,7 +743,8 @@ class Session:
         """FreeCAD saved the file (A36): it becomes the live document. Actions the file doesn't hold (made since
         the revision FreeCAD opened) leave the list and are kept in the journal as dropped (T65); undo stops at the
         FreeCAD change, in this session and the next (the journal's floor). Returns the diff and replacement boards."""
-        before = self.board_marks()
+        need_marks = not (outdir and previous_boards is not None)
+        before = self.board_marks() if need_marks else None
         sig = self.disk_sig()
         folder = os.path.dirname(self.path)
         # FreeCAD returns the live document for the same path; load a sibling snapshot instead.
@@ -717,7 +783,9 @@ class Session:
             staged.clear_autosaves()
             doc.clearUndos()
             staged.model.show_as_hidden()
-            after = staged.board_marks()
+            staged._live_ties = staged._collect_ties()
+            staged._broken_ties = {}
+            after = staged.board_marks() if need_marks else None
             staged._capture_floor_bytes()
             boards = []
             if outdir:
@@ -803,10 +871,19 @@ class Session:
         for op in ops[self.session_base:]:
             self._apply(op)
 
+    def _collect_ties(self):
+        """All live ties keyed by tied board BodyId (H343, T63)."""
+        import plane_fit
+        by_board = {}
+        for tie in (*plane_fit.live_ties(self.model), *self.model.pocket_ties()):
+            by_board.setdefault(tie["board"], []).append(tie)
+        return by_board
+
     def sync(self, ops, reserved_ids=()):
         """Make the document match `ops`: keep the common prefix, take back the rest with FreeCAD's
         undo, apply the new ops as transactions. Returns how it got there."""
         t0 = time.perf_counter()
+        before_ties = self._collect_ties() if self._live_ties is None else self._live_ties
         old_reserved = len(self.ids.reserved)
         self.ids.accept(ops, reserved_ids)
         if len(self.ids.reserved) != old_reserved:
@@ -846,6 +923,19 @@ class Session:
             if n_undo or any(op["type"] not in JOURNAL_ONLY_OPS for op in added):
                 self.glb_dirty = True
                 self.model.show_as_hidden()     # FreeCAD's undo doesn't take Visibility back (T28)
+        after_ties = self._collect_ties()
+        broken = {}
+        if how != "nothing" and not n_undo and added:
+            live_bodies = self.model.bodies()
+            for bid, prev_list in before_ties.items():
+                if bid not in live_bodies:
+                    continue
+                after_ids = {t["id"] for t in after_ties.get(bid, [])}
+                gone = [t for t in prev_list if t["id"] not in after_ids]
+                if gone:
+                    broken[bid] = gone
+        self._live_ties = after_ties
+        self._broken_ties = broken
         return how, round((time.perf_counter() - t0) * 1000, 1)
 
     # ----- outputs -----
@@ -875,6 +965,8 @@ class Session:
         bodies = []
         frames_rows = self.frames_and_rows()
         empty_slots = m.empty_row_slots()
+        live_ties = self._collect_ties()
+        self._live_ties = live_ties
         assembly_kinds = {}
         for bid, obj in m.bodies().items():
             assembly = m.assembly_of(obj)
@@ -882,34 +974,55 @@ class Session:
             if aid and aid not in assembly_kinds:
                 assembly_kinds[aid] = getattr(assembly, "SSKind", "") or (
                     "component" if m.is_pulled_component(assembly) else "assembly")
-            mirror = obj
+            ref = m.board(obj)
+            mirror_ref = ref
             if assembly is not None and getattr(m.assembly_of(assembly), "SSKind", "") == "mirror":
-                while m.is_mirror(mirror) and getattr(mirror, "Replaced", False):
-                    mirror = m.mirror_source(mirror)
+                while mirror_ref.is_mirror and getattr(mirror_ref.obj, "Replaced", False):
+                    mirror_ref = m.board(mirror_ref.mirror_source)
             key = (shape_key(obj), material_of(m, obj), component_of(m, obj),
                    tuple(round(c, 6) for c in m.grain_world(obj)))
             hit = _ENTRY_CACHE.get(bid)
+            ws = fp = None
             if not hit or hit[0] != key:
-                ws = m.world_shape(obj)
-                bb = _tight_bbox(ws)
-                dfn = m.definition(obj)
-                tip = m._single_board_tip(dfn)
-                lb = _tight_bbox(tip.Shape) if tip is not None else bb
-                hit = (key, {"id": bid, "material": key[1], "component": key[2], "grain": list(key[3]),
-                             "across": [round(c, 6) for c in m.grain_world(obj, "across")],
-                             "world_bbox": [round(v, 6) + 0.0 for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)],
-                             "size": sorted([round(lb.XLength, 2), round(lb.YLength, 2), round(lb.ZLength, 2)]),
-                             "volume_mm3": round(ws.Volume, 1), "cuts": cuts_of(m, obj)})
-                _ENTRY_CACHE[bid] = hit
+                ws = ref.world_shape()
+                fp = shape_fingerprint(ws)
+                dfn = ref.definition
+                pl = getattr(obj, "Placement", None)
+                pl_key = tuple(round(v, 4) for v in (*pl.Base, *pl.Rotation.Q)) if pl is not None else ()
+                cuts_sig = tuple(
+                    (f.Name, getattr(f, "SSOp", ""), getattr(f, "SSOutsideTarget", ""))
+                    for f in getattr(dfn, "Group", [])
+                    if f.TypeId == "PartDesign::Pocket"
+                )
+                sec_key = (fp, key[1], key[2], key[3],
+                           tuple(round(c, 6) for c in m.grain_world(obj, "across")),
+                           pl_key, cuts_sig)
+                if hit and len(hit) == 3 and fp is not None and hit[2] == sec_key:
+                    hit = (key, hit[1], sec_key)
+                    _ENTRY_CACHE[bid] = hit
+                else:
+                    bb = _tight_bbox(ws)
+                    tip = single_board_tip(dfn)
+                    lb = _tight_bbox(tip.Shape) if tip is not None else bb
+                    hit = (key, {"id": bid, "material": key[1], "component": key[2], "grain": list(key[3]),
+                                 "across": [round(c, 6) for c in m.grain_world(obj, "across")],
+                                 "world_bbox": [round(v, 6) + 0.0 for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)],
+                                 "size": sorted([round(lb.XLength, 2), round(lb.YLength, 2), round(lb.ZLength, 2)]),
+                                 "volume_mm3": round(ws.Volume, 1), "cuts": cuts_of(m, obj)},
+                           sec_key)
+                    _ENTRY_CACHE[bid] = hit
             mat = hit[1]["material"]
-            bodies.append(dict(hit[1], stock_frame=frames_rows[bid][0], mesh=board_mesh_file(bid, obj, m, outdir),
-                               color=list(material_color(mat)), family=m.definition(obj).Name,
+            bodies.append(dict(hit[1], stock_frame=frames_rows[bid][0],
+                               mesh=board_mesh_file(bid, obj, m, outdir, ws=ws, fp=fp),
+                               color=list(material_color(mat)), family=ref.definition.Name,
                                array=getattr(obj, "SSArray", "") or "",
                                assembly=aid, assembly_kind=assembly_kinds.get(aid, ""),
                                row=frames_rows[bid][1],
                                empty_slots=empty_slots.get(bid, []),
                                hidden=bool(getattr(obj, "SSHidden", False)),
-                               mirror_plane=([list(v) for v in m.mirror_plane(mirror)] if m.is_mirror(mirror) else [])))
+                               mirror_plane=([list(v) for v in mirror_ref.mirror_plane] if mirror_ref.is_mirror else []),
+                               ties=live_ties.get(bid, []),
+                               broken_ties=self._broken_ties.get(bid, [])))
         shared = {}
         for e in bodies:
             shared[e["family"]] = shared.get(e["family"], 0) + 1

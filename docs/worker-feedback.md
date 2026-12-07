@@ -520,6 +520,10 @@
 ### 2026-12-07 08:38 — H336 (gemini, 146cbcb3-0fcd-45ab-b170-67e09c1a24f1, first submit)
 - **How was working on this job in our code base?** The brief's reading path, explicit Keep list, and verify-first conversion step made retiring the old layout surgical and safe.
 - **Any improvements you can think of?** Note in future briefs when a listed model file (like models/model.FCStd) is gitignored and only in the main checkout, and fix tools/freecad_probe.py's bytes/str endswith bug on timeout.
+
+### 2026-12-07 09:34 — H337 (claude, cd368b71-39b0-49b6-b376-ab686e703b46, first submit)
+- **How was working on this job in our code base?** Brief clear. The --coverage run hung >10 min, so I renamed the coverage entries by script.
+- **Any improvements you can think of?** BSD sed -i swallows the next arg; test_inventory --coverage needs a faster path.
 ### 2026-12-07 08:56 — H347 (gemini, 7f977520-ff04-4fd5-94ba-f328f69d885c, first submit)
 - **How was working on this job in our code base?** The brief was clear and focused; Presenter.AXIS_EXTENT was already shared with axes.gd.
 - **Any improvements you can think of?** None — the Touches, Checks, and Result line matched the codebase cleanly.
@@ -527,3 +531,43 @@
 ### 2026-12-07 09:11 — H345 (gemini, bc6d2538-900a-4e94-92fc-88bbf30da1a6, first submit)
 - **How was working on this job in our code base?** Smooth job; note that freecadcmd sets sys.executable to freecadcmd itself, so spawning Python CLI tools from a freecadcmd test needs shutil.which('python3').
 - **Any improvements you can think of?** None; RUN_ONE_TEST.sh and TEST_YOUR_CODE_FAST.sh gave fast, clear feedback.
+
+### 2026-12-07 09:44 — H338 (claude, 9a101d55-0b1a-4039-8f25-10dba4a1bf98, first submit)
+- **How was working on this job in our code base?** The brief fit; reading path was accurate. Slow part was the 5 min quick run.
+- **Any improvements you can think of?** Brief could say sharing already needs an equal script hash, which makes the op-coverage option moot.
+
+### 2026-12-07 09:55 — H342 (claude, a2595dca-b653-4551-a47b-d1c41cc23edf, first submit)
+- **How was working on this job in our code base?** Brief was clear; the palette-by-preload (no class_name) wasn't stated and cost one parse-error round.
+- **Any improvements you can think of?** A probe helper to run one extra section in a lane without editing QUICK_LANES, and a shots dir that is created for you.
+
+### 2026-12-07 10:08 — H344 (claude, 5dc865ca-d74a-4173-a05f-37b304cae803, first submit)
+- **How was working on this job in our code base?** Brief was clear; reading path pointed at the right files. Quick mode skips the physics tick, so my first test passed without the bug until I awaited physics frames.
+- **Any improvements you can think of?** A note in viewport/CLAUDE.md that physics-based picking in quick sections needs physics_frame awaits would save the first false pass.
+### 2026-12-07 10:11 — H348 (claude, 7283c344-cf5a-4e77-8335-f6609efd0a1c, first submit)
+- **How was working on this job in our code base?** Brief was clear; the monitor's history was stale so the live path was checked with a fake history file.
+- **Any improvements you can think of?** A CODEX_USAGE_DIR-style fixture in a test would keep the live path covered; workflow tools get no tests so none added.
+### 2026-12-07 10:19 — H349 (claude, b2e0a018-208e-4016-b5bf-c1ad186fe52a, first submit)
+- **How was working on this job in our code base?** Brief was clear. Gap: it didn't say FreeCAD's AI_POLICY.md bars AI-written PR text, so 'PR text ready for William' became facts-to-write-from. Build needed Homebrew LLVM (AppleClang 17 can't do main's C++23); cmake errors were quick to follow.
+- **Any improvements you can think of?** Briefs for outside-project contributions could name the project's AI/contribution policy up front, and list build prerequisites already known on this Mac.
+
+### 2026-12-07 11:19 — H350 (claude, d49472e4-762d-4ece-985f-b936e17f9ed6, first submit)
+- **How was working on this job in our code base?** Brief was clear; the Touches guess (push.py, circle_tool.gd) was wrong, the bug was in the grid snap and face match. Quick lane numbering (circle is lane 6) cost me two runs.
+- **Any improvements you can think of?** quicktest.sh --lane=N could print which lane holds a named section; a --section=name option would save lane lookups.
+
+### 2026-12-07 12:07 — H352 (claude, 1a607ade-67d5-42e3-841f-cc2949a8c18e, first submit)
+- **How was working on this job in our code base?** Clear digest brief; reading only the listed entries kept it cheap. Checking against main was quick with grep.
+- **Any improvements you can think of?** none
+### 2026-12-07 14:03 — H340 (gemini, aaf8f734-5ae8-415c-be54-b3af29946463, first submit)
+- **How was working on this job in our code base?** The G18 design-first gate with the integrator's five concise conditions kept BoardRef genuinely lean and prevented speculative properties from accumulating, and the per-module quick-test loop caught a latent rows.py deletion bug immediately.
+- **Any improvements you can think of?** Adding a coverage entry (or fallback scope) for new worker modules like board_kinds.py would let per-module commits run the dense ~30s test instead of full ~2m features on every step; also a tiny 200-board micro-benchmark script in tools/ or probes/ would make checking big-model overhead (condition 3) effortless.
+
+### 2026-12-07 14:53 — H343 (gemini, 838bf931-02fc-4b98-bfb4-c9cdbb4f8749, first submit)
+- **How was working on this job in our code base?** The brief and integrator scope answer were crisp and clear; the only small surprise was that Request 3 (preference tunables) and the protocol bump weren't in the initial Touches list, which the integrator resolved in 20 seconds.
+- **Any improvements you can think of?** Briefs that add bodies.json fields or preference tunables could auto-include worker/serve.py, viewport/preferences.gd, and viewport/live_preferences.gd in BUILD_THE_TOUCHES.py.
+
+### 2026-12-07 15:19 — H346 (claude, cf3909af-a5ed-4a35-937d-11f359d66244, first submit)
+- **How was working on this job in our code base?** The brief's failure did not reproduce: update() already rewrites the stored plane every refit; I spent several runs on cut shapes (rects can't be drawn past a face, so use a face push_pull).
+- **Any improvements you can think of?** Briefs for 'could pick the wrong face' bugs should say whether it was seen failing; a scenario run takes ~2 min so a one-test runner for a single scenario file would help.
+### 2026-12-07 15:21 — H351 (gemini, 5fc75e0c-fe26-43f8-aac9-160770bdd2ea, first submit)
+- **How was working on this job in our code base?** Measuring all 5 items upfront on the 200-board fixture was super clear and immediately caught that 3 of 5 (H255 autosaves, H266 content-named meshes, H266 wave warm-up) were already done on main; benchmarking candidate shape fingerprints before coding caught that Face.Area/CenterOfMass took 1.8 s while exportBrepToString()+sha1 took 69 ms and is exact.
+- **Any improvements you can think of?** Note in H351-style backlog briefs which prior jobs (H255, H266) already landed parts of the work, or keep the measure-first instruction (which worked great here). Also a helper flag on freecad_probe.py to suppress FreeCAD's Recompute percentage spam would make timing logs much cleaner to read.

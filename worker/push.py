@@ -9,6 +9,7 @@ import math
 import re
 import FreeCAD as App
 import Part
+from board_kinds import is_array_assembly, is_native_row, linear_row_of, outside_tip, row_host, row_kind
 from common import NORMAL_TOL, Frame, OpError, TOL, V, add_props, rotation_from, unit, vec
 from naming import set_label
 
@@ -147,6 +148,92 @@ class PushActions:
                 b.SSTiedTo = ""
                 if hasattr(b, "SSTiedBoard"):
                     b.SSTiedBoard = ""
+
+    @staticmethod
+    def _pd_pocket_floor_center(sk, sd, depth):
+        """Floor center of a PartDesign::Pocket in body-local coordinates."""
+        if sk.Shape is not None and not sk.Shape.isNull():
+            center = sk.Shape.BoundBox.Center
+            sz = unit(sk.Placement.Rotation.multVec(V(0, 0, 1)))
+            base = center - sz * (center - sk.Placement.Base).dot(sz)
+        else:
+            base = sk.Placement.Base
+        return base + sd * depth
+
+    def pocket_ties(self):
+        """All live pocket-floor and face-following blind-pocket ties in world coordinates (H343, T63)."""
+        import plane_fit
+        bodies = self.bodies()
+        out = []
+        r3 = lambda v: [round(float(v.x), 6) + 0.0, round(float(v.y), 6) + 0.0, round(float(v.z), 6) + 0.0]
+        for bid, obj in bodies.items():
+            dfn, placement = plane_fit._def(obj)
+            if dfn is None or placement is None or getattr(dfn, "TypeId", "") != "PartDesign::Body":
+                continue
+            for pock in dfn.Group:
+                if pock.TypeId != "PartDesign::Pocket" or not self._has_expr(pock, "Length"):
+                    continue
+                tied_board = getattr(pock, "SSTiedBoard", "") or ""
+                tied_to = getattr(pock, "SSTiedTo", "") or ""
+                if not tied_board and not tied_to:
+                    continue
+                sk, sd = self._pd_pocket_dir(pock)
+                if sk is None:
+                    continue
+                floor_local = self._pd_pocket_floor_center(sk, sd, pock.Length.Value)
+                world_pt = placement.multVec(floor_local)
+                world_n = unit(placement.Rotation.multVec(-sd))
+                tie_key = getattr(pock, "SSOp", "") or pock.Name
+                if tied_board:
+                    source_id = getattr(pock, "SSTieSource", "") or ""
+                    if source_id and source_id != bid:
+                        continue
+                    target = bodies.get(tied_board)
+                    if target is None:
+                        continue
+                    _, wanted = plane_fit._frame_to_world(plane_fit._target_frame(target), V(), pock.SSTieNormal)
+                    t_plane = next(
+                        ((pt, n) for pt, n in plane_fit.planar_faces(target) if n.dot(wanted) >= NORMAL_TOL),
+                        None,
+                    )
+                    if t_plane is None:
+                        continue
+                    t_pt, t_n = t_plane
+                    t_pt = world_pt - t_n * (world_pt - t_pt).dot(t_n)
+                    out.append({
+                        "id": f"pocket:{bid}:{tie_key}",
+                        "kind": "pocket_face",
+                        "board": bid,
+                        "point": r3(world_pt),
+                        "normal": r3(world_n),
+                        "target_board": tied_board,
+                        "target_face": {"point": r3(t_pt), "normal": r3(t_n)},
+                    })
+                else:
+                    floor = next(
+                        (o for o in dfn.Group
+                         if o.TypeId == "PartDesign::Pocket"
+                         and (getattr(o, "SSOp", "") == tied_to or o.Name == tied_to)),
+                        None,
+                    )
+                    if floor is None:
+                        continue
+                    fsk, fsd = self._pd_pocket_dir(floor)
+                    if fsk is None:
+                        continue
+                    t_local = self._pd_pocket_floor_center(fsk, fsd, floor.Length.Value)
+                    t_pt = placement.multVec(t_local)
+                    t_n = unit(placement.Rotation.multVec(-fsd))
+                    out.append({
+                        "id": f"pocket:{bid}:{tie_key}",
+                        "kind": "pocket_floor",
+                        "board": bid,
+                        "point": r3(world_pt),
+                        "normal": r3(world_n),
+                        "target_board": bid,
+                        "target_face": {"point": r3(t_pt), "normal": r3(t_n)},
+                    })
+        return out
 
     def op_rect(self, op):
         rid = op["id"]
@@ -334,13 +421,13 @@ class PushActions:
             frame = self._outside_frame(outside)
             self._bind_outside_placement(c, frame, pose)
             self._tag_outside_scope(c, outside)
-            if not self.is_linear_row(outside):
+            if row_kind(outside) != "linear":
                 self._stack_outside_piece(c, outside, frame, oid)
         elif siblings:                           # A50: both boards keep their own shared definitions
             changed = self.attach_linked_pull(source, c, siblings, group, self.pulled_assembly_name(group), assembly)
         elif group:                              # A53 (⌥): separate Body, both in one App::Part component
             on_obj = self.body(on)
-            if not self.is_mirror(on_obj) and self.is_pd_body(c):
+            if not self.board(on_obj).is_mirror and self.board(c).is_body:
                 comp = self.doc.addObject("App::Part", "Component")
                 set_label(comp, self.pulled_assembly_name(group))
                 add_props(comp, AssemblyId=group, SSRole="assembly", SSKind="component", SSPulledPiece=bid)
@@ -355,7 +442,7 @@ class PushActions:
             asm = self.assemblies().get(assembly)
             if asm is None:
                 raise OpError(f"unknown assembly '{assembly}'", about=[assembly])
-            if self.is_array_assembly(asm):
+            if is_array_assembly(asm):
                 arr = asm.arr
                 entries = self.draft_entries(arr)
                 for e in entries:
@@ -683,7 +770,7 @@ class PushActions:
         return scope
 
     def _outside_frame(self, scope):
-        return self.linear_host_body(scope) if self.is_linear_row(scope) else scope
+        return row_host(scope)
 
     @staticmethod
     def _tag_outside_scope(obj, scope):
@@ -704,7 +791,7 @@ class PushActions:
         obj.setExpression("Placement", expression + " * SSLocalPlacement")
 
     def _outside_input(self, scope, frame):
-        tip = self.outside_tip(scope)
+        tip = outside_tip(scope)
         if tip is not None:
             return tip
         if frame.TypeId != "App::Part":
@@ -728,7 +815,7 @@ class PushActions:
         owner = frame.getParentGeoFeatureGroup()
         if owner is not None:
             owner.addObject(result)
-        set_label(result, "Row and separate piece" if self.is_draft_row(scope) else "Component and separate piece")
+        set_label(result, "Row and separate piece" if is_native_row(scope) else "Component and separate piece")
         result.Links = [base, piece]
         add_props(result, SSRole="outside-feature", SSOp=oid)
         self._tag_outside_scope(result, scope)
@@ -742,11 +829,12 @@ class PushActions:
         axis = self._axis_of(local)
         if axis is None:
             return
-        if self.is_array_member(target) and self.is_linear_row(target.arr):
+        ref = self.board(target)
+        if ref.is_linear_station:
             upstream = target.arr.BaseFeature
             reference = f"{target.arr.Name}.BaseFeature"
         else:
-            definition = self.definition(target)
+            definition = ref.definition
             upstream = definition.Tip
             reference = f"{definition.Name}.Tip"
         coordinate = "XYZ"[axis]
@@ -819,7 +907,7 @@ class PushActions:
         before = self._native_world_shape(base)
         distance = float(op["distance"])
         direction = normal if distance > 0 else -normal
-        if distance < 0 and self.is_draft_row(scope):
+        if distance < 0 and is_native_row(scope):
             distance = -self._row_cut_depth(scope, target, world_face, direction, -distance)
         pose = self._board_pose(world_face, direction, None, None, {})
         sketch = self.doc.addObject("Sketcher::SketchObject", "OutsideProfile")
@@ -945,18 +1033,15 @@ class PushActions:
         members = self._cut_component_boards(target)
         if len(members) == 1:
             return members
-        if not all(not self.is_mirror(member) and self.is_pd_body(self.definition(member)) for member in members):
+        if not all(not (mref := self.board(member)).is_mirror and self.board(mref.definition).is_body for member in members):
             return []  # The legacy reader and mirrored components retain their existing feature path.
         participants = [target]
         sweep = face.extrude(direction)
         bounds = sweep.BoundBox
         for member in members[1:]:
             # Inside edits run beneath the outside stack, even at a station with an outside cut already there.
-            if upstream:
-                shape = (self._array_member_shape(member) if self.is_array_member(member)
-                         else self._native_world_shape(member))
-            else:
-                shape = self.world_shape(member)
+            mref = self.board(member)
+            shape = mref.upstream_shape() if upstream else mref.world_shape()
             if not shape.isNull() and bounds.intersect(shape.BoundBox) and sweep.common(shape).Volume > 1e-3:
                 participants.append(member)
         return participants
@@ -991,13 +1076,12 @@ class PushActions:
         master = self._shared_cut_sketch(op, world_face, geom, drawing, loose, targets[0].BodyId)
         pockets = []
         for target in targets:
-            body, frame = self.edit_frame(target)
-            if body.Tip is None or self._linear_row_of_body(body) is not None:
+            tref = self.board(target)
+            body, frame = tref.edit_frame()
+            if body.Tip is None or linear_row_of(body) is not None:
                 raise OpError("a shared cut needs a solid PartDesign board", about=[target.BodyId])
             before = body.Tip.Shape.copy()
-            placement = target.Placement
-            if not self.is_array_member(target):
-                placement = self._parent_placement(target).multiply(placement)
+            placement = tref.world_placement
             binder = body.newObject("PartDesign::SubShapeBinder", "CutProfile")
             binder.Label = "Shared cut profile"
             binder.Relative = False
@@ -1031,26 +1115,25 @@ class PushActions:
             raise OpError("use new_board to create a board")
 
         # draw-on-face edit: the feature lands in the target board's own frame
-        target = self.body(on)
-        pattern = target.arr if self.is_array_member(target) and self.is_linear_row(target.arr) else None
+        target_ref = self.board(on)
+        target = target_ref.obj
         outside = bool(op.get("outside"))
-        separate = getattr(target, "SSOutsideScope", None)
-        if d < 0 and op["type"] == "push_pull" and pattern is None and not outside:
+        if d < 0 and op["type"] == "push_pull" and not target_ref.is_linear_station and not outside:
             targets = self._component_cut_members(target, world_face, n * d)
             if len(targets) > 1:
-                definitions = {self.definition(member).Name for member in targets}
+                definitions = {self.board(member).definition.Name for member in targets}
                 if len(definitions) == len(targets):
                     return self._push_shared_cut(op, world_face, n, pl, loose, geom, targets)
-        if outside and pattern is None and not self.is_linear_row(separate):
-            if d < 0 and target.TypeId == "App::Link":
+        if outside and target_ref.outside_mode != "after_pattern":
+            if d < 0 and target_ref.is_link:
                 targets = self._component_cut_members(target, world_face, n * d, upstream=False)
-                if len(targets) > 1 and all(self.outside_scope(member) == member for member in targets):
+                if len(targets) > 1 and all(self.board(member).outside_scope == member for member in targets):
                     changed = []
                     for member in targets:
                         changed.extend(self._push_outside(op, member, world_face, n, pl, loose and member == target))
                     return changed
             return self._push_outside(op, target, world_face, n, pl, loose)
-        c, fr = self.edit_frame(target)
+        c, fr, pattern = target_ref.inside_target()
         if pattern is not None and outside:
             fr = Frame()
             fr.into(self._parent_placement(c).multiply(c.Placement))

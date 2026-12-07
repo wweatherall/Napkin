@@ -6,10 +6,11 @@ extends Node3D
 ## camera_rig.gd, tool picking, model switching, rejection wave/status glue, and legacy m.* forwarders (_lines,
 ## _begin_wave, draft_bboxes, force_reject_next, selection property forwarders). Runtime-loads tools and tests
 ## while those preload Main, avoiding preload cycles; tool_context, tool_geometry, inference and appearance never
-## reference Main. PROTOCOL_VERSION lives here (bumped with serve.py).
+## reference Main.
 ## Entry points: _ready, _make_tools, _make_tool_context, sync, _on_worker, _on_synced, _on_op_removed,
 ## switch_model, _request_properties, _on_properties, _edit_property.
 
+const Palette := preload("res://palette.gd")
 const WorkerClient := preload("res://worker_client.gd")
 const Geo := preload("res://tool_geometry.gd")
 const Inference := preload("res://inference.gd")
@@ -375,16 +376,16 @@ func _make_materials() -> void:
 	mat_draft.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat_draft.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat_cut = mat_draft.duplicate()
-	mat_cut.albedo_color = Color(0.5, 0.3, 0.85, 0.45)    # violet: red is kept for rejections
+	mat_cut.albedo_color = Palette.CUT    # violet: red is kept for rejections
 	mat_plane = mat_draft.duplicate()
 	mat_plane.albedo_color = Color(0.35, 0.55, 0.95, 0.35)
 	mat_plane.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat_rect = _overlay_mat(Color(0.35, 0.55, 0.95, 0.35))
-	mat_hover = _overlay_mat(Color(0.2, 0.45, 1.0, 0.45))
+	mat_rect = _overlay_mat(Palette.DRAWING_FILL)
+	mat_hover = _overlay_mat(Palette.HOVER)
 	mat_hover.render_priority = 2
 	mat_cut_hl = _overlay_mat(Color(0.5, 0.3, 0.85, 0.5))
-	mat_sibling = _overlay_mat(Color(0.25, 0.55, 1.0, 0.22))      # linked copies, while you edit one
-	mat_selected = _overlay_mat(Color(0.1, 0.45, 1.0, 0.35))      # what the Select tool picked
+	mat_sibling = _overlay_mat(Palette.LINKED)      # linked copies, while you edit one
+	mat_selected = _overlay_mat(Palette.SELECTED)      # what the Select tool picked
 	mat_cut_hl.render_priority = 2
 	mat_edge = StandardMaterial3D.new()
 	mat_edge.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -816,8 +817,6 @@ var _first_open := true
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 var op_contracts: Dictionary = {}   # op_type -> {"creates", "refers_to"} from hello (H298)
-# The worker reports its own (worker/serve.py PROTOCOL_VERSION) in hello; a worker speaking another isn't shared.
-const PROTOCOL_VERSION := 44
 
 
 func _send_open() -> void:

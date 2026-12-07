@@ -40,6 +40,7 @@ var evaluate_length: Callable = func(text: String) -> Dictionary: return Units.e
 var values_box: VBoxContainer
 var values_scroll: ScrollContainer
 var shared_note: Label
+const Palette := preload("res://palette.gd")
 const Units := preload("res://units.gd")
 const CALCULATED := Color(0.55, 0.55, 0.6)
 var result: Label
@@ -96,7 +97,7 @@ func _ready() -> void:
 	parametric_badge = Label.new()
 	parametric_badge.text = "Parametric"
 	parametric_badge.add_theme_font_size_override("font_size", 11)
-	parametric_badge.add_theme_color_override("font_color", Color(0.18, 0.55, 0.85))
+	parametric_badge.add_theme_color_override("font_color", Color(Palette.SELECTED, 1.0))
 	parametric_badge.visible = false
 	title_row.add_child(parametric_badge)
 	piece_subtitle = Label.new()
