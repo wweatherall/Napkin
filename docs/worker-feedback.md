@@ -543,3 +543,7 @@
 ### 2026-12-07 10:08 — H344 (claude, 5dc865ca-d74a-4173-a05f-37b304cae803, first submit)
 - **How was working on this job in our code base?** Brief was clear; reading path pointed at the right files. Quick mode skips the physics tick, so my first test passed without the bug until I awaited physics frames.
 - **Any improvements you can think of?** A note in viewport/CLAUDE.md that physics-based picking in quick sections needs physics_frame awaits would save the first false pass.
+
+### 2026-12-07 11:19 — H350 (claude, d49472e4-762d-4ece-985f-b936e17f9ed6, first submit)
+- **How was working on this job in our code base?** Brief was clear; the Touches guess (push.py, circle_tool.gd) was wrong, the bug was in the grid snap and face match. Quick lane numbering (circle is lane 6) cost me two runs.
+- **Any improvements you can think of?** quicktest.sh --lane=N could print which lane holds a named section; a --section=name option would save lane lookups.
