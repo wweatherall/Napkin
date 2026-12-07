@@ -470,3 +470,7 @@
 ### 2026-12-06 21:55 — H308 (codex, 01a24e89-acf7-73a2-85c8-547d58b96dcd, first submit)
 - **How was working on this job in our code base?** The native structure and acceptance sequence were clear. The supplied seven-station journal and the pre-existing Move recording mismatch needed separate verification.
 - **Any improvements you can think of?** Count the stations from the saved journal when citing a fixture. Run recorded suites on the parent when a change follows a native representation migration.
+
+### 2026-12-06 22:07 — H308 (codex, ?, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** A57 gave a precise native feature-tree target. The H317 worker test was a useful reference for insertion after the pattern.
+- **Any improvements you can think of?** Check Make Unique and off-axis conversion whenever a job adds native features after a LinearPattern. Capture a main recording before changing any recorded fixtures.
