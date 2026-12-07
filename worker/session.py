@@ -465,6 +465,8 @@ class Session:
         self.rev_ops = {}          # rev -> the applied entries that revision of the file holds (what a reload keeps)
         self.frame_cache = {}      # board Name -> (key, shapes, stock_frame): plane_fit.cached_snapshot (H265)
         self.dropped = []          # actions an outside save didn't have, taken out by a reload (A36; T65 offers them)
+        self._live_ties = None     # BodyId -> [tie dict, ...]: live ties from the last sync/open (H343)
+        self._broken_ties = {}     # BodyId -> [tie dict, ...]: ties broken by the latest sync (H343)
         if self.path and not fresh and os.path.exists(self.path):
             from update_old_files import OLD_SIDECAR_SUFFIX, legacy_sidecars
             old = [*legacy_sidecars(self.path).values(), os.path.splitext(self.path)[0] + OLD_SIDECAR_SUFFIX]
@@ -700,6 +702,8 @@ class Session:
             staged.clear_autosaves()
             doc.clearUndos()
             staged.model.show_as_hidden()
+            staged._live_ties = staged._collect_ties()
+            staged._broken_ties = {}
             after = staged.board_marks()
             staged._capture_floor_bytes()
             boards = []
@@ -786,10 +790,19 @@ class Session:
         for op in ops[self.session_base:]:
             self._apply(op)
 
+    def _collect_ties(self):
+        """All live ties keyed by tied board BodyId (H343, T63)."""
+        import plane_fit
+        by_board = {}
+        for tie in (*plane_fit.live_ties(self.model), *self.model.pocket_ties()):
+            by_board.setdefault(tie["board"], []).append(tie)
+        return by_board
+
     def sync(self, ops, reserved_ids=()):
         """Make the document match `ops`: keep the common prefix, take back the rest with FreeCAD's
         undo, apply the new ops as transactions. Returns how it got there."""
         t0 = time.perf_counter()
+        before_ties = self._collect_ties() if self._live_ties is None else self._live_ties
         old_reserved = len(self.ids.reserved)
         self.ids.accept(ops, reserved_ids)
         if len(self.ids.reserved) != old_reserved:
@@ -829,6 +842,19 @@ class Session:
             if n_undo or any(op["type"] not in JOURNAL_ONLY_OPS for op in added):
                 self.glb_dirty = True
                 self.model.show_as_hidden()     # FreeCAD's undo doesn't take Visibility back (T28)
+        after_ties = self._collect_ties()
+        broken = {}
+        if how != "nothing" and not n_undo and added:
+            live_bodies = self.model.bodies()
+            for bid, prev_list in before_ties.items():
+                if bid not in live_bodies:
+                    continue
+                after_ids = {t["id"] for t in after_ties.get(bid, [])}
+                gone = [t for t in prev_list if t["id"] not in after_ids]
+                if gone:
+                    broken[bid] = gone
+        self._live_ties = after_ties
+        self._broken_ties = broken
         return how, round((time.perf_counter() - t0) * 1000, 1)
 
     # ----- outputs -----
@@ -858,6 +884,8 @@ class Session:
         bodies = []
         frames_rows = self.frames_and_rows()
         empty_slots = m.empty_row_slots()
+        live_ties = self._collect_ties()
+        self._live_ties = live_ties
         assembly_kinds = {}
         for bid, obj in m.bodies().items():
             assembly = m.assembly_of(obj)
@@ -893,7 +921,9 @@ class Session:
                                row=frames_rows[bid][1],
                                empty_slots=empty_slots.get(bid, []),
                                hidden=bool(getattr(obj, "SSHidden", False)),
-                               mirror_plane=([list(v) for v in mirror_ref.mirror_plane] if mirror_ref.is_mirror else [])))
+                               mirror_plane=([list(v) for v in mirror_ref.mirror_plane] if mirror_ref.is_mirror else []),
+                               ties=live_ties.get(bid, []),
+                               broken_ties=self._broken_ties.get(bid, [])))
         shared = {}
         for e in bodies:
             shared[e["family"]] = shared.get(e["family"], 0) + 1

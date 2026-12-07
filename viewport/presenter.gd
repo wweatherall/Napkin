@@ -25,6 +25,7 @@ const MismatchLog := preload("res://mismatch_log.gd")
 const Profiles := preload("res://profiles.gd")
 const Waves := preload("res://waves.gd")
 const SelectionView := preload("res://selection_view.gd")
+const Ties := preload("res://ties.gd")
 const LINE_SHADER := preload("res://line.gdshader")
 const LINE_PX := 1.5
 const CIRCLE_SEGMENTS := Profiles.CIRCLE_SEGMENTS
@@ -255,6 +256,47 @@ func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 		for id in wave.bodies:
 			for surface in m.bodies_root.find_children(id, "MeshInstance3D", true, false):
 				waves.attach_wave(op.id, surface, surface.get_meta("edges"), base_of(surface))
+	_present_draft_tie(op, wave)
+
+
+func _present_draft_tie(op: Dictionary, wave: Dictionary) -> void:
+	var oid := String(op.get("id", ""))
+	if oid.is_empty():
+		return
+	var otype := String(op.get("type", ""))
+	if otype == "fit":
+		var board := String(op.get("body", ""))
+		var target_board := String(op.get("target_body", ""))
+		var axis := int(op.get("axis", -1))
+		var rev := 1 if op.get("reverse", false) else 0
+		ties.add_draft_tie(oid, {
+			"id": "fit:%s:%d:%d" % [board, axis, rev],
+			"kind": "fit",
+			"board": board,
+			"target_board": target_board,
+			"point": Geo.arr3(wave.get("origin", Vector3.ZERO)),
+		})
+	elif otype == "new_board" and typeof(op.get("fit")) == TYPE_DICTIONARY and not (op["fit"] as Dictionary).is_empty():
+		var board := String(op.get("body", ""))
+		var target_board := String((op["fit"] as Dictionary).get("target_body", ""))
+		ties.add_draft_tie(oid, {
+			"id": "draft:" + oid,
+			"kind": "fit",
+			"board": board,
+			"target_board": target_board,
+			"point": Geo.arr3(wave.get("origin", Vector3.ZERO)),
+		})
+	elif otype == "push_pull" and typeof(op.get("to_face")) == TYPE_DICTIONARY:
+		var wb: Array = wave.get("bodies", [])
+		var board := String(wb[0]) if not wb.is_empty() else ""
+		var to_face: Dictionary = op["to_face"]
+		ties.add_draft_tie(oid, {
+			"id": "pocket:%s:%s" % [board, oid],
+			"kind": "pocket_floor",
+			"board": board,
+			"target_board": board,
+			"point": to_face.get("point", Geo.arr3(wave.get("origin", Vector3.ZERO))),
+		})
 
 
 var _line_mats := {}          # [color, width, bias] -> ShaderMaterial, shared
@@ -410,6 +452,7 @@ func clear_selection_box() -> void:
 func reset() -> void:
 	"""Another model: nothing of the old one stays on screen or in the caches."""
 	clear_face_highlight()
+	ties.reset()
 	for oid in waves.op_waves.keys(): waves.end_wave(oid)
 	for k in drafts: drafts[k].queue_free()
 	drafts.clear(); rects.clear(); loose_lines.clear()
@@ -431,6 +474,9 @@ var _boards := {}             # mesh file -> {"node", "bid", "tris", "verts", "e
 
 
 func check_confirmed_drafts(statuses: Array, data: Array) -> void:
+	for st in statuses:
+		if typeof(st) == TYPE_DICTIONARY and String(st.get("status", "")) != "ok":
+			ties.forget_draft(String(st.get("id", "")))
 	if mismatch_log != null and mismatch_log.enabled(m.test_mode):
 		mismatch_log.compare_boards(m.model_path, _draft_bodies, statuses, data)
 
@@ -453,6 +499,7 @@ func apply_confirmed(dir: String, key: String, data: Array) -> void:
 			_boards[vkey] = _build_board(dir, b)
 	_load_cuts(data)
 	_show_boards(files)
+	ties.apply_confirmed(data, true)
 	_remember_state(key, files, data, dir)
 
 
@@ -586,6 +633,7 @@ func show_state(key: String) -> bool:
 	body_cuts = st["cuts"].duplicate()
 	stock_frames = st["stock_frames"].duplicate()
 	_show_boards(st["files"])
+	ties.apply_confirmed(st["boards"], false)
 	shown_key = key
 	_state_lru.erase(key); _state_lru.append(key)
 	return true
@@ -687,6 +735,7 @@ func rebuild_rect_drafts(ops: Array, used: Dictionary) -> void:
 
 
 func forget_op(op: Dictionary, ops: Array, used: Dictionary) -> void:
+	ties.forget_draft(String(op.get("id", "")))
 	profiles.forget_op(op, ops, used)
 
 
@@ -710,6 +759,10 @@ func begin_wave(oid: String, origin_m: Vector3, tris: PackedVector3Array, is_new
 
 func step_waves(delta: float) -> void:
 	waves.step_waves(delta)
+	ties.step(delta)
+
+
+var ties: Ties = Ties.new(self)
 
 
 var selection_view: SelectionView = SelectionView.new(self)
@@ -735,10 +788,12 @@ func apply_context() -> void:
 
 func show_selection() -> void:
 	selection_view.show_selection()
+	ties.refresh_visibility()
 
 
 func show_siblings(sib: Array) -> void:
 	selection_view.show_siblings(sib)
+	ties.refresh_visibility()
 
 
 func forget_siblings() -> void:
