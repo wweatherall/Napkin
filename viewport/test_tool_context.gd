@@ -5,6 +5,7 @@ extends SceneTree
 ## the id sequences, appending without syncing, remove's signals, the camera ray and projection against the
 ## camera's own answers on a tilted view, and that the context, geometry and inference scripts never reach main.gd.
 ## Run: Godot --headless --path viewport --script res://test_tool_context.gd
+const Palette := preload("res://palette.gd")
 const WorkerData := preload("res://tests/worker_data.gd")
 const ToolContext = preload("res://tool_context.gd")
 const Geo = preload("res://tool_geometry.gd")
@@ -387,9 +388,9 @@ func _initialize() -> void:
 		"new_board": func() -> bool: return true,
 		"appearance": FakeAppearance.new(calls)})
 	var v = ToolContext.new(vparts)
-	v.view.preview(tri, "profile", PackedVector3Array([Vector3.ZERO, Vector3.ONE]), Color(0.1, 0.2, 0.6))
+	v.view.preview(tri, "profile", PackedVector3Array([Vector3.ZERO, Vector3.ONE]), Palette.DRAWING_LINE)
 	check("view.preview draws tris in the style's material and the outline", overlay.mesh != null and overlay_lines.mesh != null
-		and calls[0] == ["tri", 3, mats["profile"]] and calls[1] == ["lines", 2, Color(0.1, 0.2, 0.6)], calls)
+		and calls[0] == ["tri", 3, mats["profile"]] and calls[1] == ["lines", 2, Palette.DRAWING_LINE], calls)
 	v.view.preview(tri, "hover")
 	check("view.preview with no lines clears the outline", overlay.mesh != null and overlay_lines.mesh == null)
 	v.view.clear_preview()
@@ -548,7 +549,7 @@ func _initialize() -> void:
 	check("Circle's radius comes from the ray on the centre's plane", circle.busy() and absf(circle.state["radius"] - 30.25) < 1e-4
 		and circle.vcb_value() == "~30 mm" and cmeasure.updates == 1, [circle.state, circle.vcb_value()])
 	check("Circle previews its disc in the profile style with a 64-segment outline", overlay.mesh != null and overlay_lines.mesh != null
-		and calls.any(func(c): return c == ["tri", 62 * 3, mats["profile"]]) and calls.any(func(c): return c == ["lines", 128, Color(0.1, 0.2, 0.6)]))
+		and calls.any(func(c): return c == ["tri", 62 * 3, mats["profile"]]) and calls.any(func(c): return c == ["lines", 128, Palette.DRAWING_LINE]))
 	var c_count: int = doc.ops.size(); var c_seq: int = doc.seq
 	circle.click(Vector2(50, 0))
 	var cop: Dictionary = doc.ops.back()
@@ -598,7 +599,7 @@ func _initialize() -> void:
 		overlay.mesh != null and overlay_lines.mesh != null and rmeasure.updates == 1
 		and rect.vcb_label() == "Dimensions" and rect.vcb_value() == "~30 mm, ~40 mm"
 		and calls.any(func(c): return c == ["tri", 6, mats["profile"]])
-		and calls.any(func(c): return c == ["lines", 8, Color(0.1, 0.2, 0.6)]))
+		and calls.any(func(c): return c == ["lines", 8, Palette.DRAWING_LINE]))
 	var r_seq: int = doc.seq
 	rect.click(Vector2(50, 50))
 	var rop: Dictionary = doc.ops.back()

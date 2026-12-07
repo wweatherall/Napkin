@@ -8,6 +8,7 @@ extends RefCounted
 ## Entry points: register_line, lines_on, drawn_region, register_rect, circle_geometry, polygon_geometry,
 ## rebuild_rect_drafts, apply_drawing_edits, reset_drawing_edits, forget_op, drop_confirmed_drafts.
 
+const Palette := preload("res://palette.gd")
 const Regions := preload("res://regions.gd")
 const Geo := preload("res://tool_geometry.gd")
 # A viewport approximation only. The op contains the radius; FreeCAD keeps an exact sketch circle.
@@ -79,7 +80,7 @@ func register_line(op: Dictionary, refresh := true) -> void:
 		loose_lines[op.id]["pts"] = points
 		loose_lines[op.id]["mid"] = mid
 		segments = polyline_segments(points)
-	var node: MeshInstance3D = pres.lines(segments, Color(0.1, 0.2, 0.6))
+	var node: MeshInstance3D = pres.lines(segments, Palette.DRAWING_LINE)
 	pres.m.drafts_root.add_child(node)
 	pres.drafts["line:" + op.id] = node
 	if refresh:
@@ -235,7 +236,7 @@ func register_rect(op: Dictionary) -> void:
 	rects[op["id"]] = {"tris": tris, "n": n, "on": src.get("body", "") if pl.has("on") else "", "pts": pts, "kind": op["type"]}
 	var mi := MeshInstance3D.new()
 	mi.mesh = pres.tri_mesh(tris, pres.m.mat_rect)
-	mi.add_child(pres.lines(lines, Color(0.1, 0.2, 0.6)))
+	mi.add_child(pres.lines(lines, Palette.DRAWING_LINE))
 	pres.m.drafts_root.add_child(mi)
 	pres.add_collision(mi, "rect_id", op["id"])
 	pres.drafts[op["id"]] = mi

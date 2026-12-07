@@ -19,6 +19,7 @@ extends Node
 signal boards_read(data: Array, dir: String)   # before building: history updates selection and wood
 signal wave_rejected_done(oid: String)        # a red wave has played out: main removes the op (and its dependents)
 
+const Palette := preload("res://palette.gd")
 const Geo := preload("res://tool_geometry.gd")
 const MismatchLog := preload("res://mismatch_log.gd")
 const Profiles := preload("res://profiles.gd")
@@ -392,7 +393,7 @@ func selection_box(start: Vector2, finish: Vector2) -> void:
 		_selection_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_selection_box)
 	var style := StyleBoxFlat.new()
-	var color := Color(0.2, 0.45, 0.95) if finish.x >= start.x else Color(0.1, 0.65, 0.4)
+	var color := Palette.SELECTION_BOX if finish.x >= start.x else Color(0.1, 0.65, 0.4)
 	style.bg_color = Color(color, 0.12)
 	style.border_color = color
 	style.set_border_width_all(1)

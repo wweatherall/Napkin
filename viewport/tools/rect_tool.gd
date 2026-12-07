@@ -1,4 +1,5 @@
 extends "res://tools/tool.gd"
+const Palette := preload("res://palette.gd")
 ## Rectangle (R): click a face or the ground, then click or type  width, height  + Return.
 ## Pressing R again toggles Rotated Rectangle (3-point: start, first edge, width; I64).
 ## Started with a click, it ends with a click; started with a press-and-drag (or a press held down), it ends
@@ -9,7 +10,7 @@ extends "res://tools/tool.gd"
 ## Entry points: commit_rect, _amend_last_rect, expects_pair, accepts_pair.
 
 const TOOL := {"id": "rect", "label": "Rectangle", "tip": "Rectangle (R)", "key": KEY_R, "order": 30, "show_links": true}   # the toolbar, the Tools menu and the key (tool_registry.gd)
-const LINE_COLOR := Color(0.1, 0.2, 0.6)
+const LINE_COLOR := Palette.DRAWING_LINE
 
 enum Stage { IDLE, EDGE, WIDTH }
 
