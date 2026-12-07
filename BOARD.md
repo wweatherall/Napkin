@@ -78,7 +78,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H338 | medium, Claude | **Ready** | One protocol version; the worker guide's board kinds as a table | [H338](docs/handoff/H338-one-protocol-version.md) |  |
 | H339 | small | **Done**: for review (claude) | Keep the reading cost data current | [H339](docs/handoff/H339-reading-cost-current.md) |  |
 | H340 | large | Queued | One board-kind layer in the worker | [H340](docs/handoff/H340-board-kind-layer.md) | H336, H337 |
-| H341 | medium, Claude | **Ready** | Coupling findings without integrator overhead | [H341](docs/handoff/H341-coupling-without-overhead.md) |  |
+| H341 | medium, Claude | In progress (claude since 08:20) | Coupling findings without integrator overhead | [H341](docs/handoff/H341-coupling-without-overhead.md) |  |
 
 <!-- end of job table -->
 
