@@ -538,9 +538,9 @@ def _run_arrays(ctx, root_dir):
               and b2.LinkedObject == s.model.body("b1").LinkedObject
               and after["b2"] == (700, 60, 0) and all(after[b] == at for b, at in originals.items() if b != "b2"))
     how, _ = s.sync(row)
-    ctx.check("one native undo restores the Ortho link array and original placements",
+    ctx.check("one native undo restores the LinearPattern row and original placements",
               how.startswith("undid 1") and placements(s) == originals
-              and s.model.is_ortho_row(s.model.row_slot(s.model.body("b2"))))
+              and s.model.is_linear_row(s.model.row_slot(s.model.body("b2"))))
     s.sync(moved)
     ctx.check("redo restores the Point link array and moved station",
               placements(s) == after and s.model.is_point_row(s.model.row_slot(s.model.body("b2")))

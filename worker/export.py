@@ -146,6 +146,13 @@ def shape_key(obj):
     when a feature recomputes or a placement moves (about 10 us, versus ms for any geometric check)."""
     t = obj.TypeId
     if t == "Napkin::ArrayMember":
+        if getattr(obj.arr, "SSArrayKind", "") == "linear":
+            lp = obj.arr
+            body = lp.getParentGeoFeatureGroup() if hasattr(lp, "getParentGeoFeatureGroup") else None
+            bf = getattr(lp, "BaseFeature", None)
+            tip = getattr(body, "Tip", None)
+            return ("LM", lp.Name, obj.slot_idx, bf.Shape.hashCode() if bf is not None else 0,
+                    tip.Shape.hashCode() if tip is not None else 0, str(obj.Placement))
         lo = obj.LinkedObject
         return ("AM", obj.arr.Name, obj.slot_idx, shape_key(lo)[1:] if lo is not None else None, str(obj.Placement))
     if t == "App::Link":
@@ -344,11 +351,13 @@ def write_step(model, path):
 
 # ---------- TechDraw page ----------
 def drawing_sources(doc):
-    """Visible document objects to project on a TechDraw page (standalone bodies + Draft Link Arrays)."""
+    """Visible document objects to project on a TechDraw page (standalone bodies + LinearPattern hosts + Draft Link Arrays)."""
     out = []
     for o in doc.Objects:
         role = getattr(o, "SSRole", None)
         if role == "body" and not getattr(o, "SSHidden", False):
+            out.append(o)
+        elif role == "pattern-host" and getattr(o, "Visibility", True):
             out.append(o)
         elif role == "array" and getattr(o, "SSArrayKind", "") in ("ortho", "point") and getattr(o, "Visibility", True):
             out.append(o)

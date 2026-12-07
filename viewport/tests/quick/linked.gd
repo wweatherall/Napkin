@@ -164,7 +164,7 @@ func _component_row() -> void:
 	m.sel.enter_context_of(member)
 	m.doc.add_op("move", {"targets": [member], "vector": [0, 100, 0], "detach": true})
 	await harness._wait_wave()
-	m.sel.leave_context()
+	m.sel.go_to_level(0)
 	var outline: MeshInstance3D = m.pres.selection_view.empty_slots_node
 	var outside := outline == null or outline.mesh == null
 	await harness._view(Vector3(175, 25, 18), 0, -80, 1.4)

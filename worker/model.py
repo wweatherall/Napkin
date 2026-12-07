@@ -168,6 +168,8 @@ class ArrayMember:
 
     @property
     def LinkedObject(self):
+        if self._model.is_linear_row(self.arr):
+            return self._model.linear_host_body(self.arr)
         if self._part is not None:
             sub = self.arr.Document.getObject(self._part["body_name"])
             if sub is not None:
@@ -177,6 +179,9 @@ class ArrayMember:
     @property
     def Placement(self):
         local_pl = self._model.draft_slot_local_placement(self.arr, self.slot_idx, self._entry)
+        if self._model.is_linear_row(self.arr):
+            body = self._model.linear_host_body(self.arr)
+            return body.Placement.multiply(local_pl) if body is not None else local_pl
         world_pl = self.arr.Placement.multiply(local_pl)
         if self._part is not None:
             sub = self.LinkedObject
@@ -245,11 +250,15 @@ class Model(*action_mixins()):
     def __init__(self, doc):
         self.doc = doc
 
-    # ---------- Draft link array helpers (H317) ----------
+    # ---------- Native row helpers (A56 LinearPattern + Draft Ortho/Point Link Arrays) ----------
+    @staticmethod
+    def is_linear_row(obj):
+        return obj is not None and getattr(obj, "SSRole", "") == "array" and getattr(obj, "SSArrayKind", "") == "linear"
+
     @staticmethod
     def is_draft_row(obj):
         return (obj is not None and getattr(obj, "SSRole", "") == "array"
-                and getattr(obj, "SSArrayKind", "") in ("ortho", "point"))
+                and getattr(obj, "SSArrayKind", "") in ("linear", "ortho", "point"))
 
     @staticmethod
     def is_ortho_row(obj):
@@ -258,6 +267,49 @@ class Model(*action_mixins()):
     @staticmethod
     def is_point_row(obj):
         return obj is not None and getattr(obj, "SSRole", "") == "array" and getattr(obj, "SSArrayKind", "") == "point"
+
+    @staticmethod
+    def linear_host_body(arr):
+        """The PartDesign::Body owning a PartDesign::LinearPattern row."""
+        return arr.getParentGeoFeatureGroup() if arr is not None and hasattr(arr, "getParentGeoFeatureGroup") else None
+
+    @staticmethod
+    def linear_row_axis_local(arr):
+        """Unit direction vector of a PartDesign::LinearPattern in its Body's local frame."""
+        direction = getattr(arr, "Direction", None)
+        u = None
+        if direction and direction[0] is not None:
+            d_obj = direction[0]
+            role = getattr(d_obj, "Role", "")
+            if role == "X_Axis":
+                u = V(1, 0, 0)
+            elif role == "Y_Axis":
+                u = V(0, 1, 0)
+            elif role == "Z_Axis":
+                u = V(0, 0, 1)
+            elif d_obj.TypeId == "PartDesign::Line":
+                u = unit(d_obj.Placement.Rotation.multVec(V(0, 0, 1)))
+        if u is None:
+            step = V(getattr(arr, "SSStep", V(1, 0, 0)))
+            u = unit(step) if step.Length > 1e-12 else V(1, 0, 0)
+        return u * -1.0 if getattr(arr, "Reversed", False) else u
+
+    @staticmethod
+    def linear_row_default_gap(arr):
+        """Default per-gap spacing in mm for a PartDesign::LinearPattern (Offset for Spacing, Length/(n-1) for Extent)."""
+        occ = max(int(getattr(arr, "Occurrences", 1)), 1)
+        mode = str(getattr(arr, "Mode", "Spacing"))
+        if mode == "Extent" or mode == "0":
+            return float(arr.Length.Value) / (occ - 1) if occ > 1 else float(arr.Offset.Value)
+        return float(arr.Offset.Value)
+
+    @classmethod
+    def linear_row_gaps(cls, arr):
+        """Per-gap distances in mm for slots 0..Occurrences-1 of a PartDesign::LinearPattern."""
+        occ = max(int(getattr(arr, "Occurrences", 1)), 1)
+        g_def = cls.linear_row_default_gap(arr)
+        sp = list(getattr(arr, "Spacings", ()))
+        return [float(sp[k]) if (k < len(sp) and sp[k] >= 0.0) else g_def for k in range(occ - 1)]
 
     @staticmethod
     def is_array_member(obj):
@@ -297,10 +349,24 @@ class Model(*action_mixins()):
             self._set_draft_entries(arr, entries)
 
     def draft_active_slots(self, arr):
-        """Return list of (slot_idx, entry) for active slots in a Draft Ortho or Point Link Array.
-        Tolerates native FreeCAD edits to NumberX or PointObject.Links."""
+        """Return list of (slot_idx, entry) for active slots in a LinearPattern, Ortho, or Point row.
+        Tolerates native FreeCAD edits to Occurrences, NumberX, or PointObject.Links."""
         entries = self.draft_entries(arr)
         kind = getattr(arr, "SSArrayKind", "")
+        if kind == "linear":
+            n = max(int(getattr(arr, "Occurrences", 0)), 0)
+            live = [e for e in entries if not e.get("deleted") and not e.get("external")]
+            out = []
+            for i in range(n):
+                if i < len(live):
+                    entry = live[i]
+                else:
+                    src = getattr(arr, "SSSource", arr.Name)
+                    nid = f"{src}_{i + 1}"
+                    entry = {"id": nid, "index": i, "label": board_label(nid),
+                             "hidden": False, "nudge": 0.0, "external": False, "deleted": False}
+                out.append((i, entry))
+            return out
         if kind == "ortho":
             n = max(int(getattr(arr, "NumberX", 0)), 0)
             out = []
@@ -332,8 +398,13 @@ class Model(*action_mixins()):
 
     def draft_slot_local_placement(self, arr, slot_idx, entry):
         """Slot placement in `arr`'s local frame (before `arr.Placement`)."""
-        base_pl = getattr(getattr(arr, "Base", None), "Placement", None) or App.Placement()
         kind = getattr(arr, "SSArrayKind", "")
+        if kind == "linear":
+            gaps = self.linear_row_gaps(arr)
+            dist = sum(gaps[:slot_idx])
+            u = self.linear_row_axis_local(arr)
+            return App.Placement(u * dist, App.Rotation())
+        base_pl = getattr(getattr(arr, "Base", None), "Placement", None) or App.Placement()
         if kind == "point":
             st_name = entry.get("station", "")
             v = arr.Document.getObject(st_name) if st_name else None
@@ -376,6 +447,10 @@ class Model(*action_mixins()):
 
     def row_total_count(self, arr):
         """Total number of boards/stations in a row (including original and any external unique members)."""
+        if self.is_linear_row(arr):
+            ext = sum(1 for o in self.doc.Objects
+                      if getattr(o, "SSRole", "") == "body" and getattr(o, "SSArray", "") == arr.Name)
+            return max(int(getattr(arr, "Occurrences", 1)), 1) + ext
         if self.is_ortho_row(arr):
             return max(int(getattr(arr, "NumberX", 1)), 1)
         if self.is_point_row(arr):
@@ -392,7 +467,7 @@ class Model(*action_mixins()):
         return int(getattr(arr, "Count", 0)) + 1
 
     def row_spacing_obj(self, arr):
-        """Object carrying editable IntervalX for a Draft row (arr itself for Ortho, SSSpacing VarSet for Point)."""
+        """Object carrying editable IntervalX/Offset for a native row."""
         if self.is_point_row(arr):
             sp = getattr(arr, "SSSpacing", None)
             if sp is not None:
@@ -401,6 +476,12 @@ class Model(*action_mixins()):
 
     def row_step(self, arr):
         """World-space step vector between regular slots of `arr`."""
+        if self.is_linear_row(arr):
+            body = self.linear_host_body(arr)
+            u = self.linear_row_axis_local(arr)
+            g = self.linear_row_default_gap(arr)
+            local = u * g
+            return body.Placement.Rotation.multVec(local) if body is not None else local
         if self.is_ortho_row(arr):
             return arr.Placement.Rotation.multVec(V(arr.IntervalX))
         if self.is_point_row(arr):
@@ -411,6 +492,15 @@ class Model(*action_mixins()):
 
     def row_span(self, arr):
         """World-space span vector of `arr`."""
+        if self.is_linear_row(arr):
+            body = self.linear_host_body(arr)
+            u = self.linear_row_axis_local(arr)
+            mode = str(getattr(arr, "Mode", "Spacing"))
+            if mode == "Extent" or mode == "0":
+                local = u * float(arr.Length.Value)
+            else:
+                local = u * (float(arr.Offset.Value) * max(int(arr.Occurrences) - 1, 0))
+            return body.Placement.Rotation.multVec(local) if body is not None else local
         if self.is_draft_row(arr):
             if getattr(arr, "Distributed", False):
                 return arr.Placement.Rotation.multVec(V(getattr(arr, "Span", V())))
@@ -461,6 +551,9 @@ class Model(*action_mixins()):
     def assembly_of(self, obj):
         """The assembly a board is in (a FreeCAD group of boards, T20), or None."""
         if self.is_array_member(obj):
+            if self.is_linear_row(obj.arr):
+                body = self.linear_host_body(obj.arr)
+                return self.assembly_of(body) if body is not None else None
             if obj._part is not None and obj._entry.get("assembly_id"):
                 return self.assemblies().get(obj._entry["assembly_id"])
             return self.assembly_of(obj.arr)
@@ -597,6 +690,27 @@ class Model(*action_mixins()):
     @classmethod
     def world_shape(cls, obj):
         if isinstance(obj, ArrayMember):
+            if cls.is_linear_row(obj.arr):
+                lp = obj.arr
+                body = cls.linear_host_body(lp)
+                base_feat = getattr(lp, "BaseFeature", None)
+                base_shape = base_feat.Shape if base_feat is not None and not base_feat.Shape.isNull() else Part.Shape()
+                if base_shape.isNull():
+                    return Part.Shape()
+                s = base_shape.copy()
+                s.transformShape(obj.Placement.toMatrix(), True)
+                # If a cut was made outside the array (after LinearPattern), return that copy's cut solid.
+                if body is not None and getattr(body, "Tip", None) is not lp and not body.Shape.isNull():
+                    body_ws = Part.getShape(body)
+                    best, best_vol = None, 0.0
+                    for sol in body_ws.Solids:
+                        if sol.BoundBox.intersect(s.BoundBox):
+                            ov = sol.common(s).Volume
+                            if ov > best_vol:
+                                best, best_vol = sol, ov
+                    if best is not None and best_vol > 1e-3:
+                        return best
+                return s
             dfn = obj.LinkedObject
             tip = getattr(dfn, "Tip", None)
             base_shape = tip.Shape if tip is not None and not tip.Shape.isNull() else Part.getShape(dfn)
@@ -616,7 +730,12 @@ class Model(*action_mixins()):
         """The board container whose features an edit really changes."""
         while self.is_mirror(obj):
             obj = self.mirror_source(obj)
-        return obj.LinkedObject if self.is_instance(obj) else obj
+        dfn = obj.LinkedObject if self.is_instance(obj) else obj
+        if dfn is not None and not self.is_board_container(dfn) and hasattr(dfn, "getParentGeoFeatureGroup"):
+            parent = dfn.getParentGeoFeatureGroup()
+            if self.is_board_container(parent):
+                return parent
+        return dfn
 
     def edit_frame(self, obj):
         """Container that an edit on `obj` lands in, and the world -> container frame.
@@ -832,7 +951,10 @@ class Model(*action_mixins()):
         sk.Visibility = False
         return sk
 
-    def pd_pad(self, body, profile, length, label, *, reversed_dir=False, oid=""):
+    def pd_pad(self, body, profile, length, label, *, reversed_dir=False, oid="", after_pattern=False):
+        lp = body.Tip if (not after_pattern and self.is_linear_row(getattr(body, "Tip", None))) else None
+        if lp is not None:
+            body.Tip = lp.BaseFeature
         pad = body.newObject("PartDesign::Pad", "Pad")
         set_label(pad, label)
         pad.Profile = profile
@@ -842,10 +964,21 @@ class Model(*action_mixins()):
         profile.Visibility = False
         if oid:
             add_props(pad, SSOp=oid, SSOps=oid)
-        self.set_tip(body, pad)
+        if lp is not None:
+            if lp.BaseFeature is not None:
+                lp.BaseFeature.Visibility = False
+            lp.BaseFeature = pad
+            pad.Visibility = False
+            body.Tip = lp
+            lp.Visibility = True
+        else:
+            self.set_tip(body, pad)
         return pad
 
-    def pd_pocket(self, body, profile, length, label, *, through=False, reversed_dir=False, oid="", tied_to=""):
+    def pd_pocket(self, body, profile, length, label, *, through=False, reversed_dir=False, oid="", tied_to="", after_pattern=False):
+        lp = body.Tip if (not after_pattern and self.is_linear_row(getattr(body, "Tip", None))) else None
+        if lp is not None:
+            body.Tip = lp.BaseFeature
         pock = body.newObject("PartDesign::Pocket", "Pocket")
         set_label(pock, label)
         pock.Profile = profile
@@ -862,7 +995,15 @@ class Model(*action_mixins()):
         pock.Refine = True
         profile.Visibility = False
         add_props(pock, SSOp=oid, SSOps=oid, SSTiedTo=tied_to, **({"SSThrough": True} if through else {}))
-        self.set_tip(body, pock)
+        if lp is not None:
+            if lp.BaseFeature is not None:
+                lp.BaseFeature.Visibility = False
+            lp.BaseFeature = pock
+            pock.Visibility = False
+            body.Tip = lp
+            lp.Visibility = True
+        else:
+            self.set_tip(body, pock)
         return pock
 
     def put_in(self, container, *objs):

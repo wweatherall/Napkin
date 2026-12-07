@@ -45,7 +45,7 @@ class VisibilityActions:
     def sync_draft_visibility(self):
         """Sync each Draft Link Array's VisibilityList from SSMembers inside the current transaction (H317)."""
         for obj in self.doc.Objects:
-            if not self.is_draft_row(obj):
+            if not self.is_draft_row(obj) or self.is_linear_row(obj):
                 continue
             slots = self.draft_active_slots(obj)
             old_vis = list(getattr(obj, "VisibilityList", ()))
@@ -70,7 +70,14 @@ class VisibilityActions:
                 want = role == "body" and not bool(getattr(obj, "SSHidden", False))
                 if obj.Visibility != want:
                     obj.Visibility = want
-            elif role == "array" and self.is_draft_row(obj):
+            elif role == "pattern-host":
+                lp = next((f for f in getattr(obj, "Group", ()) if self.is_linear_row(f)), None)
+                if lp is not None:
+                    any_vis = any(not e.get("hidden") and not e.get("deleted") and not e.get("external")
+                                  for _, e in self.draft_active_slots(lp))
+                    if obj.Visibility != any_vis:
+                        obj.Visibility = any_vis
+            elif role == "array" and self.is_draft_row(obj) and not self.is_linear_row(obj):
                 base = getattr(obj, "Base", None)
                 if base is not None and base.Visibility:
                     base.Visibility = False

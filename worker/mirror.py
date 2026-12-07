@@ -30,7 +30,8 @@ class MirrorActions:
         and it doesn't follow when the instance moves. A Part::Compound of the instance carries the placement,
         so instances are mirrored through one. Boards and mirrors are read directly."""
         if self.is_array_member(src):
-            link = self.new_link(src.LinkedObject, "", src.Placement, array=src.arr.Name, index=src.SSArrayIndex)
+            lo = src.arr.BaseFeature if self.is_linear_row(src.arr) else src.LinkedObject
+            link = self.new_link(lo, "", src.Placement, array=src.arr.Name, index=src.SSArrayIndex)
             link.SSRole = "source"
             link.Visibility = False
             add_props(link, SSMirrorOf=src.BodyId)

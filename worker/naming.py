@@ -224,7 +224,8 @@ class ModelNames:
     def row_name(self, row):
         if not hasattr(row, "SSOp"):
             return row.Label
-        base_label = getattr(getattr(row, "Base", None), "Label", "")
+        base_label = (getattr(self.model.linear_host_body(row), "Label", "") if self.model.is_linear_row(row)
+                      else getattr(getattr(row, "Base", None), "Label", ""))
         defaults = (_row_label(row), f"{base_label} row") if base_label else (_row_label(row),)
         if label := self._given(row, ("row", row.SSSource), *defaults):
             return label

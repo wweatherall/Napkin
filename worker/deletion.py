@@ -104,10 +104,10 @@ class DeleteActions:
 
     @staticmethod
     def _removable(o):
-        """Living boards, assemblies, Draft Link Arrays and document folders are never removed with something else."""
+        """Living boards, assemblies, native rows and document folders are never removed with something else."""
         return (o.TypeId != "App::DocumentObjectGroup"
-                and getattr(o, "SSRole", "") not in ("body", "assembly")
-                and not (getattr(o, "SSRole", "") == "array" and getattr(o, "SSArrayKind", "") in ("ortho", "point")))
+                and getattr(o, "SSRole", "") not in ("body", "assembly", "pattern-host")
+                and not (getattr(o, "SSRole", "") == "array" and getattr(o, "SSArrayKind", "") in ("linear", "ortho", "point")))
 
     @staticmethod
     def _free(o, doomed):

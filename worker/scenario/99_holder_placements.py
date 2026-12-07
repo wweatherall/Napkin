@@ -25,7 +25,7 @@ def run(ctx):
         holder = model.row_slot(model.body("copy2"))
         before = snap(s)["boards"]
         check("A47 row holds a native position, with its original at zero",
-              not hasattr(holder, "Origin") and list(holder.Placement.Base) == [120, 30, 0]
+              not hasattr(holder, "Origin") and list(model.row_position(holder)) == [120, 30, 0]
               and inspect(model, "source")["summary"]["location"] == {"label": "Offset", "value": [0, 0, 0]})
         group = dict(kind="row", source="source", members=list(before))
         check("A47 row properties show position, gap and count",
@@ -36,7 +36,7 @@ def run(ctx):
             heir = model.body("copy2")
             after = snap(s)["boards"]
             check(f"A47 {op_type}: copy 2 takes over at zero and remaining slots renumber",
-                  holder.SSSource == "copy2" and model.row_total_count(holder) == 3 and list(holder.Placement.Base) == [320, 30, 0]
+                  holder.SSSource == "copy2" and model.row_total_count(holder) == 3 and list(model.row_position(holder)) == [320, 30, 0]
                   and not heir.SSArray and heir.SSArrayIndex == 0 and model.body("copy3").SSArrayIndex == 1
                   and model.body("copy4").SSArrayIndex == 2)
             check(f"A47 {op_type}: take-over leaves every visible board in place",
@@ -44,25 +44,25 @@ def run(ctx):
             s.sync(row)
             holder = model.row_slot(model.body("copy2"))
 
-        # A55: axial move keeps the row a native Ortho link array (Option A: masked slot + nudged link)
+        # A56: axial move keeps the row a native PartDesign::LinearPattern using per-gap Spacings
         nudge = row + [dict(id="nudge", type="move", targets=["copy2"], detach=True, vector=[35, 0, 0])]
         s.sync(nudge)
         holder = model.row_slot(model.body("copy2"))
         slot_properties = inspect(model, "copy2")["summary"]["location"]
         check("A47 axial move keeps its slot and reports one signed nudge",
-              model.is_ortho_row(holder)
+              model.is_linear_row(holder)
               and slot_properties == dict(label="Offset", value=[235, 0, 0], slot=2, nudge=35)
               and model.body("copy2").SSArray == holder.Name)
         promoted = nudge + [dict(id="take-over", type="delete", targets=["source"])]
         nudged_positions = snap(s)["boards"]
         s.sync(promoted)
         check("A47 a nudged heir still takes over without moving the other boards",
-              list(holder.Placement.Base) == [355, 30, 0]
+              list(model.row_position(holder)) == [355, 30, 0]
               and all(snap(s)["boards"][bid] == nudged_positions[bid] for bid in ("copy2", "copy3", "copy4")))
         s.sync(nudge)
         holder = model.row_slot(model.body("copy2"))
         spaced = nudge + [dict(id="widen", type="property_edit", body="copy2", object=holder.Name,
-                               property="IntervalX.x", mode="value", value="250 mm")]
+                               property="Offset", mode="value", value="250 mm")]
         with ctx.affects("copy3", "copy4"):
             s.sync(spaced)
         check("A47 changing the gap retains the nudge in millimetres",
@@ -85,7 +85,7 @@ def run(ctx):
         with ctx.affects("copy2", "copy3", "copy4"):
             s.sync(moved)
         check("A55 moving the original moves the Point array and all stations once",
-              list(holder.Placement.Base) == [120, 30, 25]
+              list(model.row_position(holder)) == [120, 30, 25]
               and snap(s)["boards"]["copy2"]["box"][:3] == (405, 30, 25)
               and snap(s)["boards"]["copy3"]["box"][:3] == (620, 90, 25))
     finally:
@@ -122,10 +122,11 @@ def run(ctx):
         s.sync(nested + [grouping])
         group = model.assemblies().get("nested")
         holder = model.row_slot(model.body("row-copy2"))
+        pos_holder = model.linear_host_body(holder) if model.is_linear_row(holder) else holder
         check("A47 an assembly can anchor to a copy in a row it contains",
               group is not None and group.SSAnchor == "row-copy3"
               and list(model.assembly_pose(group).Placement.Base) == [100, 30, 0]
-              and model.follows_motion(holder, model.assembly_pose(group))
+              and model.follows_motion(pos_holder, model.assembly_pose(group))
               and snap(s)["boards"] == before, s.status()[-1])
     finally:
         s.close()

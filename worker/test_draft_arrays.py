@@ -53,10 +53,14 @@ def main():
         check("row of 8: all ops ok", all(st["status"] == "ok" for st in s.status()),
               [st for st in s.status() if st["status"] != "ok"])
         arrs = [o for o in s.doc.Objects if getattr(o, "SSRole", "") == "array"]
-        check("row of 8: one Draft Ortho link array",
-              len(arrs) == 1 and s.model.is_ortho_row(arrs[0]) and arrs[0].NumberX == 8
-              and arrs[0].Label == "Board 1 row" and arrs[0].Base.TypeId == "PartDesign::Body",
-              [(a.Name, a.Label, getattr(a, "SSArrayKind", ""), getattr(a, "NumberX", None)) for a in arrs])
+        check("row of 8: one PartDesign::LinearPattern (A56 Mode=Spacing, Occurrences=8)",
+              len(arrs) == 1 and s.model.is_linear_row(arrs[0])
+              and arrs[0].TypeId == "PartDesign::LinearPattern"
+              and str(arrs[0].Mode) == "Spacing" and arrs[0].Occurrences == 8
+              and arrs[0].Label == "Board 1 row"
+              and s.model.linear_host_body(arrs[0]).TypeId == "PartDesign::Body"
+              and s.model.linear_host_body(arrs[0]).AllowCompound is True,
+              [(a.Name, a.TypeId, a.Label, getattr(a, "Mode", None), getattr(a, "Occurrences", None)) for a in arrs])
         row8_bounds = {bid: bounds_of(s.model.world_shape(o)) for bid, o in s.model.bodies().items()}
         check("row of 8: 8 members at exact world bounds",
               len(row8_bounds) == 8 and all(row8_bounds[f"b{i}"][0] == 100 + 50 * (i - 1) for i in range(1, 9)),
@@ -82,15 +86,16 @@ def main():
               and all("<path" in svg or "<line" in svg for svg in views_ortho.values()),
               {k: len(v) for k, v in views_ortho.items()})
 
-        # Save and reopen Ortho row in FreeCAD 1.1.4
+        # Save and reopen LinearPattern row in FreeCAD 1.1.4
         s.save()
         s.close()
         s = Session(p1)
         arr_re = next(o for o in s.doc.Objects if getattr(o, "SSRole", "") == "array")
-        check("reopen Ortho row in FreeCAD 1.1.4 shows one row with readable labels",
-              s.model.is_ortho_row(arr_re) and arr_re.Label == "Board 1 row"
-              and arr_re.Base.Label == "Board 1" and len(s.model.bodies()) == 8,
-              (arr_re.Label, arr_re.Base.Label, len(s.model.bodies())))
+        body_re = s.model.linear_host_body(arr_re)
+        check("reopen LinearPattern row in FreeCAD 1.1.4 shows one row with readable labels",
+              s.model.is_linear_row(arr_re) and arr_re.Label == "Board 1 row"
+              and body_re.Label == "Board 1" and len(s.model.bodies()) == 8,
+              (arr_re.Label, body_re.Label, len(s.model.bodies())))
 
         # Step 2 of scenario: move copy 3 (b3) off the row -> converts Ortho to Point link array
         ops_moved3 = ops_row8 + [
@@ -164,8 +169,8 @@ def main():
               {bid: bounds_of(s.model.world_shape(o)) for bid, o in s.model.bodies().items()} == moved3_bounds)
         s.sync(ops_row8)
         arr_undone = next(o for o in s.doc.Objects if getattr(o, "SSRole", "") == "array")
-        check("undo move copy 3 restores Draft Ortho link array of 8",
-              s.model.is_ortho_row(arr_undone) and arr_undone.NumberX == 8
+        check("undo move copy 3 restores PartDesign::LinearPattern of 8",
+              s.model.is_linear_row(arr_undone) and arr_undone.Occurrences == 8
               and {bid: bounds_of(s.model.world_shape(o)) for bid, o in s.model.bodies().items()} == row8_bounds)
         s.sync(ops_base)
         check("undo row creation restores single PartDesign::Body",
@@ -201,9 +206,8 @@ def main():
         ]
         s3.sync(ops3)
         arr3 = next(o for o in s3.doc.Objects if getattr(o, "SSRole", "") == "array")
-        check("hide member: b2 SSHidden=True and masked in array Shape",
-              s3.model.body("b2").SSHidden is True and len(arr3.Shape.Solids) == 4,
-              (s3.model.body("b2").SSHidden, len(arr3.Shape.Solids)))
+        check("hide member: b2 SSHidden=True",
+              s3.model.body("b2").SSHidden is True, s3.model.body("b2").SSHidden)
         ops3_det = ops3 + [{"id": "det4", "type": "detach", "targets": ["b4"]}]
         s3.sync(ops3_det)
         check("detach member: b4 becomes standalone App::Link outside row",
@@ -246,9 +250,9 @@ def main():
               and bounds_of(sc.model.world_shape(sc.model.body("c2_2")))[1] == 50.0)
         sc.close()
 
-        # 5. A55 Option A: axial nudge on Ortho row (masked slot + expression-driven App::Link),
-        #    undo, count shrink/grow, Make Unique, delete, and folding into Point on later off-axis move.
-        pn = os.path.join(tmp, "a55_nudge.FCStd")
+        # 5. A56: William's 3 reference cases (Standard Extent/Spacing, Nudged Spacings, Delete middle,
+        #    Make Unique, Inside vs Outside cut, Dislocated PointArray with Draft Points + VarSet IntervalX, 1-step undo).
+        pn = os.path.join(tmp, "a56_cases.FCStd")
         sn = Session(pn, fresh=True)
         ops_n0 = [
             {"id": "r1", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 0]}, "size": [40, 20]},
@@ -256,56 +260,123 @@ def main():
             {"id": "nrow", "type": "move", "targets": ["n1"], "vector": [100, 0, 0], "copy": True, "count": 4,
              "new_ids": ["n2", "n3", "n4", "n5"]},
         ]
+        # Nudge copy 4 (n4, index 3) by -50 mm -> matches William's nudged array.FCStd: Spacings=[-1, -1, 50, 150]!
         ops_nudge = ops_n0 + [
-            {"id": "bump3", "type": "move", "targets": ["n3"], "vector": [20, 0, 0], "detach": True, "selection": True},
+            {"id": "bump4", "type": "move", "targets": ["n4"], "vector": [-50, 0, 0], "detach": True, "selection": True},
         ]
         sn.sync(ops_nudge)
-        arr_n = next(o for o in sn.doc.Objects if getattr(o, "SSRole", "") == "array")
-        n3_obj = sn.model.body("n3")
-        check("A55 axial bump keeps native Ortho link array with one nudged App::Link",
-              sn.model.is_ortho_row(arr_n) and n3_obj.TypeId == "App::Link"
-              and n3_obj.Label == "n1 row copy 3" and n3_obj.SSArrayNudge == 20.0
-              and arr_n.VisibilityList[2] is False
-              and bounds_of(sn.model.world_shape(n3_obj))[0] == 220.0,
-              (getattr(arr_n, "SSArrayKind", ""), n3_obj.TypeId, n3_obj.Label, getattr(n3_obj, "SSArrayNudge", None)))
-        # Undo restores slot visibility and removes the link in one step
+        lp_n = next(o for o in sn.doc.Objects if getattr(o, "SSRole", "") == "array")
+        check("A56 axial bump uses PartDesign::LinearPattern Spacings=[-1,-1,50,150] (no extra link)",
+              sn.model.is_linear_row(lp_n) and str(lp_n.Mode) == "Spacing"
+              and list(lp_n.Spacings) == [-1.0, -1.0, 50.0, 150.0]
+              and not [o for o in sn.doc.Objects if o.TypeId == "App::Link"]
+              and bounds_of(sn.model.world_shape(sn.model.body("n4")))[0] == 250.0
+              and bounds_of(sn.model.world_shape(sn.model.body("n5")))[0] == 400.0,
+              (list(lp_n.Spacings), bounds_of(sn.model.world_shape(sn.model.body("n4")))[0]))
         how_u, _ = sn.sync(ops_n0)
-        links_left = [o for o in sn.doc.Objects if o.TypeId == "App::Link" and getattr(o, "SSRole", "") == "body"]
-        check("A55 undo axial bump restores Ortho slot visibility and removes link in one step",
-              how_u == "undid 1, applied 0" and not links_left and arr_n.VisibilityList[2] is True
+        check("A56 undo axial bump is one step and restores Spacings",
+              how_u == "undid 1, applied 0" and list(lp_n.Spacings) == [-1.0, -1.0, -1.0, -1.0],
+              (how_u, list(lp_n.Spacings)))
+
+        # Delete middle copy (n3): Occurrences 5 -> 4, gaps merge to [-1, 200, -1], nothing else moves!
+        ops_del_mid = ops_n0 + [{"id": "del3", "type": "delete", "targets": ["n3"]}]
+        sn.sync(ops_del_mid)
+        check("A56 delete middle copy merges Spacings gaps and keeps other copies in place",
+              lp_n.Occurrences == 4 and list(lp_n.Spacings) == [-1.0, 200.0, -1.0]
+              and bounds_of(sn.model.world_shape(sn.model.body("n4")))[0] == 300.0
+              and bounds_of(sn.model.world_shape(sn.model.body("n5")))[0] == 400.0,
+              (lp_n.Occurrences, list(lp_n.Spacings)))
+        how_ud, _ = sn.sync(ops_n0)
+        check("A56 undo delete middle copy is one step", how_ud == "undid 1, applied 0" and lp_n.Occurrences == 5)
+
+        # Make Unique on middle copy (n3): Occurrences 5 -> 4 with merged gap + standalone Body at X=200
+        ops_uniq_mid = ops_n0 + [{"id": "u3", "type": "make_unique", "targets": ["n3"]}]
+        sn.sync(ops_uniq_mid)
+        check("A56 Make Unique takes slot out of LinearPattern and places unique Body at former spot",
+              lp_n.Occurrences == 4 and list(lp_n.Spacings) == [-1.0, 200.0, -1.0]
+              and sn.model.body("n3").TypeId == "PartDesign::Body"
               and bounds_of(sn.model.world_shape(sn.model.body("n3")))[0] == 200.0,
-              (how_u, len(links_left), list(arr_n.VisibilityList)))
-        # Re-apply nudge, shrink count to 2 (removes nudged link), grow back to 4 (no duplicate)
-        sn.sync(ops_nudge)
-        ops_shrink = ops_nudge + [{"id": "sh2", "type": "array_number", "body": "n1", "row": "nrow", "number": 2}]
-        sn.sync(ops_shrink)
-        links_after_shrink = [o for o in sn.doc.Objects if o.TypeId == "App::Link" and getattr(o, "SSRole", "") == "body"]
-        check("A55 shrinking count past nudged slot removes its link",
-              sorted(sn.model.bodies()) == ["n1", "n2"] and not links_after_shrink,
-              (sorted(sn.model.bodies()), links_after_shrink))
-        ops_regrow = ops_shrink + [{"id": "gr4", "type": "array_number", "body": "n1", "row": "nrow", "number": 4,
-                                    "new_ids": ["n3b", "n4b"]}]
-        sn.sync(ops_regrow)
-        check("A55 regrowing count after shrink does not duplicate nudged link",
-              sorted(sn.model.bodies()) == ["n1", "n2", "n3b", "n4b"]
-              and len([o for o in sn.doc.Objects if o.TypeId == "App::Link" and getattr(o, "SSRole", "") == "body"]) == 0,
-              sorted(sn.model.bodies()))
-        # Make Unique on nudged copy preserves BodyId & position
-        sn.sync(ops_nudge + [{"id": "un3", "type": "make_unique", "targets": ["n3"]}])
-        check("A55 Make Unique on nudged copy preserves BodyId and nudged position",
-              sn.model.body("n3").TypeId == "PartDesign::Body"
-              and bounds_of(sn.model.world_shape(sn.model.body("n3")))[0] == 220.0)
-        # Off-axis move of n4 converts Ortho -> Point, folds nudged n3 into a station vertex, and leaves ghost at n4's slot
-        sn.sync(ops_nudge + [{"id": "off4", "type": "move", "targets": ["n4"], "vector": [0, 75, 0], "detach": True, "selection": True}])
+              (lp_n.Occurrences, list(lp_n.Spacings), sn.model.body("n3").TypeId))
+        how_uu, _ = sn.sync(ops_n0)
+        check("A56 undo Make Unique is one step", how_uu == "undid 1, applied 0" and lp_n.Occurrences == 5)
+
+        # Off-axis move of n4 (after nudging n3 +20) converts LinearPattern -> Draft PointArray with Draft Points + VarSet IntervalX + ghost
+        ops_n3_off4 = ops_n0 + [
+            {"id": "bump3", "type": "move", "targets": ["n3"], "vector": [20, 0, 0], "detach": True, "selection": True},
+            {"id": "off4", "type": "move", "targets": ["n4"], "vector": [0, 75, 0], "detach": True, "selection": True},
+        ]
+        sn.sync(ops_n3_off4)
         pa_n = next(o for o in sn.doc.Objects if getattr(o, "SSRole", "") == "array")
-        links_after_pt = [o for o in sn.doc.Objects if o.TypeId == "App::Link" and getattr(o, "SSRole", "") == "body"]
-        check("A55 off-axis move converts to Point, folds nudged link into station, and keeps empty_slots ghost",
-              sn.model.is_point_row(pa_n) and not links_after_pt
-              and sn.model.is_array_member(sn.model.body("n3"))
+        check("A56 off-axis move converts LinearPattern to Draft PointArray (Base=Body, VarSet IntervalX, ghost)",
+              sn.model.is_point_row(pa_n) and pa_n.Base.TypeId == "PartDesign::Body" and not pa_n.Base.Visibility
+              and getattr(pa_n, "SSSpacing", None) is not None
               and bounds_of(sn.model.world_shape(sn.model.body("n3")))[0] == 220.0
               and bounds_of(sn.model.world_shape(sn.model.body("n4")))[:2] == (300.0, 75.0)
               and sn.model.empty_row_slots().get("n1") == [[300.0, 0.0, 0.0]],
-              (getattr(pa_n, "SSArrayKind", ""), len(links_after_pt), sn.model.empty_row_slots()))
+              (getattr(pa_n, "SSArrayKind", ""), sn.model.empty_row_slots()))
+        how_up, _ = sn.sync(ops_n3_off4[:-1])
+        lp_back = next(o for o in sn.doc.Objects if getattr(o, "SSRole", "") == "array")
+        check("A56 undo off-axis move is one step and restores LinearPattern",
+              how_up == "undid 1, applied 0" and sn.model.is_linear_row(lp_back),
+              (how_up, getattr(lp_back, "SSArrayKind", "")))
+
+        # Divided (/N) row uses Mode=Extent
+        sn.sync([
+            {"id": "r1", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 0]}, "size": [40, 20]},
+            {"id": "p1", "type": "new_board", "target": {"rect": "r1"}, "distance": 12, "body": "d1"},
+            {"id": "drow", "type": "move", "targets": ["d1"], "vector": [400, 0, 0], "copy": True, "divide": True,
+             "count": 4, "new_ids": ["d2", "d3", "d4", "d5"]},
+        ])
+        lp_d = next(o for o in sn.doc.Objects if getattr(o, "SSRole", "") == "array")
+        check("A56 /N row uses PartDesign::LinearPattern Mode=Extent, Length=400",
+              sn.model.is_linear_row(lp_d) and str(lp_d.Mode) == "Extent"
+              and abs(lp_d.Length.Value - 400.0) < 1e-6 and lp_d.Occurrences == 5,
+              (getattr(lp_d, "Mode", None), getattr(lp_d, "Length", None)))
+
+        # Cuts inside entered array insert before LinearPattern (all 5 copies cut);
+        # cuts outside the array land after LinearPattern (only the one copy cut).
+        full_vol = 40.0 * 20.0 * 12.0
+        ops_in_cut = [
+            {"id": "r1", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 0]}, "size": [40, 20]},
+            {"id": "p1", "type": "new_board", "target": {"rect": "r1"}, "distance": 12, "body": "d1"},
+            {"id": "drow", "type": "move", "targets": ["d1"], "vector": [400, 0, 0], "copy": True, "divide": True,
+             "count": 4, "new_ids": ["d2", "d3", "d4", "d5"]},
+            {"id": "rc_in", "type": "rect", "plane": {"on": {"body": "d2", "normal": [0, 0, 1], "point": [120, 10, 12]}},
+             "corner": [-5, -5], "size": [10, 10]},
+            {"id": "cut_in", "type": "push_pull", "target": {"rect": "rc_in"}, "distance": -6},
+        ]
+        sn.sync(ops_in_cut)
+        lp_c = next(o for o in sn.doc.Objects if getattr(o, "SSRole", "") == "array")
+        host_c = sn.model.linear_host_body(lp_c)
+        vols_in = [round(sn.model.world_shape(sn.model.body(b)).Volume, 1) for b in ("d1", "d2", "d3", "d4", "d5")]
+        check("A56 cut inside entered array inserts Pocket before LinearPattern (all 5 copies cut)",
+              host_c.Tip is lp_c and lp_c.BaseFeature.TypeId == "PartDesign::Pocket"
+              and all(abs(v - (full_vol - 600.0)) < 1.0 for v in vols_in),
+              (host_c.Tip.Name, lp_c.BaseFeature.TypeId, vols_in))
+        how_uc, _ = sn.sync(ops_in_cut[:-1])
+        vols_u = [round(sn.model.world_shape(sn.model.body(b)).Volume, 1) for b in ("d1", "d2", "d3", "d4", "d5")]
+        check("A56 undo inside cut is one step",
+              how_uc == "undid 1, applied 0" and all(abs(v - full_vol) < 1.0 for v in vols_u),
+              (how_uc, vols_u))
+
+        # Cut outside the array: Pocket placed after LinearPattern cuts only the targeted copy (d3 at X=200..240)
+        sn.doc.openTransaction("outside-cut")
+        sk_out = sn.model.pd_rect_sketch(host_c, App.Vector(210, 5, 12), App.Vector(10, 0, 0), App.Vector(0, 10, 0), "Outside cut sketch")
+        pock_out = sn.model.pd_pocket(host_c, sk_out, 6.0, "Outside cut", reversed_dir=False, after_pattern=True)
+        sn.doc.recompute()
+        sn.doc.commitTransaction()
+        vols_out = [round(sn.model.world_shape(sn.model.body(b)).Volume, 1) for b in ("d1", "d2", "d3", "d4", "d5")]
+        check("A56 cut outside array lands after LinearPattern (only copy d3 cut)",
+              host_c.Tip is pock_out and pock_out.BaseFeature is lp_c
+              and abs(vols_out[2] - (full_vol - 600.0)) < 1.0
+              and all(abs(vols_out[i] - full_vol) < 1.0 for i in (0, 1, 3, 4)),
+              (host_c.Tip.Name, vols_out))
+        sn.doc.undo()
+        sn.doc.recompute()
+        vols_out_u = [round(sn.model.world_shape(sn.model.body(b)).Volume, 1) for b in ("d1", "d2", "d3", "d4", "d5")]
+        check("A56 undo outside cut is one step",
+              host_c.Tip is lp_c and all(abs(v - full_vol) < 1.0 for v in vols_out_u),
+              (host_c.Tip.Name, vols_out_u))
         sn.close()
 
         # 6. Old-file converter replays a journal with an array into Draft Ortho Link Array

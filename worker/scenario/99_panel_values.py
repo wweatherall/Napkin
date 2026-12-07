@@ -58,9 +58,10 @@ def run(ctx):
             ctx.check("panel values: a times array's span is calculated from the offset",
                       row["array/span.x"]["calculated"] and row["array/span.x"]["source"] == "= 3 × {0}"
                       and not row["array/offset.x"]["calculated"], row["array/span.x"])
+            pos_holder = s.model.linear_host_body(holder) if s.model.is_linear_row(holder) else holder
             ctx.check("panel values: the row holds the position, Board 1 sits at its start (A47)",
-                      [row[f"position/position.{c}"]["value"] for c in "xyz"] == list(holder.Placement.Base)
-                      and row["position/position.x"]["edit"]["object"] == holder.Name, row)
+                      [row[f"position/position.{c}"]["value"] for c in "xyz"] == list(pos_holder.Placement.Base)
+                      and row["position/position.x"]["edit"]["object"] == pos_holder.Name, row)
             sketch = s.model.doc.getObject(row["shape/shape.radius"]["edit"]["object"])
             _, _, _, _, radius, sides = s.model.polygon_world(sketch)
             ctx.check("panel values: the member's hexagon, pull and hole read FreeCAD's values",
@@ -129,8 +130,8 @@ def run(ctx):
                       and near(box("prism3").YMin, sizes[2].YMin + 250)
                       and near(box("prism4").XMin, sizes[3].XMin), values("prism3")[0]["position/position.y"])
             s.sync(shape)
-            ctx.check("panel values: undo puts the copy back in its Ortho row",
-                      s.model.is_ortho_row(s.model.row_slot(s.model.body("prism3"))))
+            ctx.check("panel values: undo puts the copy back in its LinearPattern row",
+                      s.model.is_linear_row(s.model.row_slot(s.model.body("prism3"))))
 
             divided = dict(copy, id="split", divide=True)
             s.sync([hexagon, prism, rectangle, cut, divided])

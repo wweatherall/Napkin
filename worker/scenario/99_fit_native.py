@@ -53,7 +53,7 @@ def run(ctx):
         check("overhanging merge on a copy adds the whole rectangle, on every copy", round(b["b5"][0]) == 75000 - 1000 + 30 * 30 * 12, b["b5"][0])
         types = {o.TypeId for o in s.doc.Objects}
         check("native feature tree", {"PartDesign::Body", "Sketcher::SketchObject", "PartDesign::Pad", "PartDesign::Pocket",
-                                      "App::Link", "Part::Mirroring", "Part::FeaturePython"} <= types and "Part::Feature" not in types, types)
+                                      "App::Link", "Part::Mirroring", "PartDesign::LinearPattern"} <= types and "Part::Feature" not in types, types)
         check("one FreeCAD undo step per ok op", s.doc.UndoCount == sum(1 for _, v in ref_status if v == "ok"),
               (s.doc.UndoCount, len(ref_status)))
 

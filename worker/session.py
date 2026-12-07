@@ -862,7 +862,10 @@ class Session:
                 ws = m.world_shape(obj)
                 bb = ws.BoundBox
                 dfn = m.definition(obj)
-                lb = (dfn.Tip.Shape if getattr(dfn, "Tip", None) is not None else ws).BoundBox
+                tip = getattr(dfn, "Tip", None)
+                if m.is_linear_row(tip) and getattr(tip, "BaseFeature", None) is not None:
+                    tip = tip.BaseFeature
+                lb = (tip.Shape if tip is not None else ws).BoundBox
                 hit = (key, {"id": bid, "material": key[1], "component": key[2], "grain": list(key[3]),
                              "across": [round(c, 6) for c in m.grain_world(obj, "across")],
                              "world_bbox": [bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax],

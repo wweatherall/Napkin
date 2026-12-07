@@ -535,8 +535,9 @@ class PanelValues:
                          buttons=[dict(label='Take out of the row', action='detach', body=bid),
                                   dict(label='Select the row', action='select_row', body=bid)])]
         if rows and not hasattr(rows[0], 'Origin'):
+            pos_holder = model.linear_host_body(rows[0]) if model.is_linear_row(rows[0]) else rows[0]
             return [dict(key='position', title='Position', note=f'held by the row: {obj.Label} sits at its start',
-                         fields=self.holder_position(rows[0]))]
+                         fields=self.holder_position(pos_holder))]
         return [dict(key='position', title='Position',
                      fields=[self.field(f'position.{c}', c.upper(), float(at[i]), obj, f'Placement.Base.{c}')
                              for i, c in enumerate('xyz')])]
@@ -546,6 +547,42 @@ class PanelValues:
         `array_number`, H292), Offset and Span (each worked out from the other, T180) and its position (A47: the row
         holds it)."""
         model = self.model
+        if model.is_linear_row(arr):
+            total = model.row_total_count(arr)
+            count = max(total - 1, 0)
+            distributed = (str(getattr(arr, 'Mode', 'Spacing')) == 'Extent' or bool(getattr(arr, 'Distributed', False)))
+            step_vec = model.row_step(arr)
+            span_vec = model.row_span(arr)
+            step_len = model.linear_row_default_gap(arr)
+            span_len = float(arr.Length.Value) if distributed else step_len * count
+            fixed = (model.is_mirror(first)
+                     or getattr(model.assembly_of(first), 'SSParentArray', '') == arr.Name)
+            number = None if fixed else dict(type='array_number', body=first.BodyId, row=getattr(arr, 'SSOp', ''),
+                                              number=total)
+            fields = [self.field('number', 'Number', total, unit='', edit=number)]
+            axes = [i for i in range(3) if abs(step_vec[i]) > TOL or abs(span_vec[i]) > TOL] or [0]
+            c = 'xyz'[axes[0]]
+            suffix = '' if len(axes) == 1 and axes[0] == 0 else f' {c.upper()}'
+            if count < 1:
+                fields.append(self.field(f'offset.{c}', 'Offset' + suffix, step_len, arr, 'Offset'))
+            elif distributed:
+                fields += [self.field(f'offset.{c}', 'Offset' + suffix, step_len, calculated=True,
+                                      source=f'= {{0}} / {count}', source_mm=[span_len],
+                                      edit=self.edit(arr, 'Length', f'({{}}) * {count}')),
+                           self.field(f'span.{c}', 'Span' + suffix, span_len, arr, 'Length')]
+            else:
+                fields += [self.field(f'offset.{c}', 'Offset' + suffix, step_len, arr, 'Offset'),
+                           self.field(f'span.{c}', 'Span' + suffix, span_len, calculated=True,
+                                      source=f'= {count} × {{0}}', source_mm=[step_len],
+                                      edit=self.edit(arr, 'Offset', f'({{}}) / {count}'))]
+            host = model.linear_host_body(arr) or arr
+            return [dict(key='array', title='Array',
+                         note=f"made with {'/' if distributed else '×'}{count}",
+                         fields=fields),
+                    dict(key='position', title='Position', note=f'{first.Label} sits at its start',
+                         fields=self.holder_position(host),
+                         buttons=[dict(label=f'Select {first.Label}', action='select_board',
+                                       body=first.BodyId)])]
         if model.is_draft_row(arr):
             total = model.row_total_count(arr)
             count = max(total - 1, 0)
@@ -727,6 +764,8 @@ def apply(model, op):
             _set_spin(obj, value)
         elif len(parts) == 1:
             setattr(obj, path, value)
+            if model.is_linear_row(obj) and path in ('Offset', 'Length'):
+                model._rebuild_linear_spacings(obj)
         elif len(parts) == 3:  # placement translation; reassign the native Placement
             place = getattr(obj, parts[0])
             vector = place.Base
