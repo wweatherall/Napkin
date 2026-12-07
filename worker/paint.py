@@ -91,9 +91,10 @@ class PaintActions:
 
     def grain_world(self, obj, which="grain"):
         """The grain (or across-the-width) direction as the board appears, through instances and mirrors."""
-        if self.is_mirror(obj):
-            g = self.grain_world(self.mirror_source(obj), which)
+        ref = self.board(obj)
+        if ref.is_mirror:
+            g = self.grain_world(ref.mirror_source, which)
             n = unit(obj.Normal)
             return g - n * (2 * g.dot(n))
-        dfn = self.definition(obj)
+        dfn = ref.definition
         return obj.Placement.Rotation.multVec(self.grain_local(dfn) if which == "grain" else self.across_local(dfn))
