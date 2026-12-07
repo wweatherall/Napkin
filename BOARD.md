@@ -74,6 +74,9 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 |---|---|---|---|---|---|
 | H302 | large | Answered: for review | The Guide tool (T): grey dashed guides you snap to, saved with the model | [H302](docs/handoff/H302-guide-tool.md) |  |
 | H336 | large | **Ready** | Retire the old board layout | [H336](docs/handoff/H336-retire-old-board-layout.md) |  |
+| H337 | medium, Claude | **Ready** | Split the row machinery out of move.py | [H337](docs/handoff/H337-split-rows-from-move.md) |  |
+| H338 | medium, Claude | **Ready** | One protocol version; the worker guide's board kinds as a table | [H338](docs/handoff/H338-one-protocol-version.md) |  |
+| H339 | small | **Ready** | Keep the reading cost data current | [H339](docs/handoff/H339-reading-cost-current.md) |  |
 
 <!-- end of job table -->
 
