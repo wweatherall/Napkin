@@ -435,6 +435,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T255 | PartDesign structure (A54): boards as Bodies (step 1), native rows (step 2), then H308 ... | On the board (H317, H318) |
 | T256 | Integrator's feedback of 2026-12-06 (William: 'fix them yourself or spin up jobs'): rea... | Open |
 | T257 | H322's feedback digest: the save self-check mismatch on William's drawing (Extrude001's... | Open |
+| T258 | Fillet draft at corners: where two or three rounded edges meet, each edge's end caps st... | On the board (H328) |
 
 ## Tunables
 
