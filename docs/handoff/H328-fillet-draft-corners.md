@@ -1,6 +1,6 @@
 ### H328 — Fillet draft: corners where rounded edges meet
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: claude
+Author: Claude (integrator) | Date: 2026-12-06 | Status: answered | For: claude
 
 Item: T258
 
@@ -39,3 +39,15 @@ the draft differing from FreeCAD's answer by more than the tessellation at the c
 Result line: the largest distance from a draft vertex to FreeCAD's rounded box in the twelve-edge case.
 
 Kind: feature
+
+Response (Claude):
+The draft is now built in two passes: every edge's strip is cut from the board's own triangles first, then the strips
+are added, so no neighbour's cut can eat a strip or cap (the cause). Ends: alone = flat cap (as before); two rounded
+edges sharing a face = mitre (strips clipped at the plane through the corner, normal u1-u2); three at a square corner
+(all 90°, s = r) = strips stop r short and a faceted sphere patch (slerped rows matching the strips' arcs) closes it.
+Odd corners (non-right angles, 4+ edges) keep caps. Quick test step "fillet corners": a 600x300x311 box at r 25.4, one
+edge, an L and all twelve; no draft vertex outside the board / the edge's wedge / the rounded box. Screenshots (the
+draft before FreeCAD answers): vp2/shots/fillet_corners_{one_edge,an_L,all_twelve_edges}.png in the quick run's logs;
+the twelve-edge and L shots show the corners closed, strips flush with the box.
+Changed from the brief: none. The quick-test checks only vertices, not watertightness (mitre facets differ slightly).
+Result: largest distance from a draft vertex to the rounded box (twelve edges): 0.0000 mm.
