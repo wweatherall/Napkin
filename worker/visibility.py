@@ -3,6 +3,7 @@
 Auto-discovered `VisibilityActions`: FreeCAD's undo restores `SSHidden` but not `Visibility`, so ops never set a
 board's `Visibility` directly; `Session.sync` calls `show_as_hidden()` after every change. Older files get `SSHidden`
 on open via `add_hidden_props` (outside any transaction)."""
+from board_kinds import linear_row_of, outside_base, outside_tip, row_kind
 from common import OpError, add_props
 
 CONTRACT = {
@@ -36,7 +37,7 @@ class VisibilityActions:
     def add_hidden_props(self):
         """Boards from files saved before T28 get SSHidden. Call outside any transaction (on opening a file)."""
         for obj in self.bodies().values():
-            if self.is_array_member(obj):
+            if self.board(obj).is_station:
                 continue
             # PropertiesList, not hasattr: an App::Link answers for its source's properties.
             if "SSHidden" not in obj.PropertiesList:
@@ -45,7 +46,7 @@ class VisibilityActions:
     def sync_draft_visibility(self):
         """Sync each Draft Link Array's VisibilityList from SSMembers inside the current transaction (H317)."""
         for obj in self.doc.Objects:
-            if not self.is_draft_row(obj) or self.is_linear_row(obj):
+            if row_kind(obj) not in ("ortho", "point"):
                 continue
             slots = self.draft_active_slots(obj)
             old_vis = list(getattr(obj, "VisibilityList", ()))
@@ -68,23 +69,23 @@ class VisibilityActions:
             role = getattr(obj, "SSRole", "")
             if role in ("body", "deleted"):
                 want = role == "body" and not bool(getattr(obj, "SSHidden", False))
-                tip = self.outside_tip(obj) if obj.TypeId == "App::Link" else None
+                tip = outside_tip(obj) if self.board(obj).is_link else None
                 scope = getattr(obj, "SSOutsideScope", None)
-                self.show_outside_result(obj, tip, want and (scope is None or self.is_linear_row(scope)))
+                self.show_outside_result(obj, tip, want and (scope is None or row_kind(scope) == "linear"))
             elif role == "assembly" and getattr(obj, "SSKind", "") == "component":
-                tip = self.outside_tip(obj)
+                tip = outside_tip(obj)
                 if tip is not None:
                     self.show_outside_result(obj, tip, any(
                         not o.SSHidden for o in self.assembly_members(obj)))
                 elif obj.getParentGeoFeatureGroup() is None:
                     obj.Visibility = True
             elif role == "pattern-host":
-                lp = next((f for f in getattr(obj, "Group", ()) if self.is_linear_row(f)), None)
+                lp = linear_row_of(obj)
                 if lp is not None:
                     any_vis = any(not e.get("hidden") and not e.get("deleted") and not e.get("solid_consumed") and not e.get("external")
                                   for _, e in self.draft_active_slots(lp))
-                    self.show_outside_result(obj, self.outside_tip(lp), any_vis)
-            elif role == "array" and self.is_draft_row(obj) and not self.is_linear_row(obj):
+                    self.show_outside_result(obj, outside_tip(lp), any_vis)
+            elif row_kind(obj) in ("ortho", "point"):
                 base = getattr(obj, "Base", None)
                 if base is not None and base.Visibility:
                     base.Visibility = False
@@ -95,7 +96,7 @@ class VisibilityActions:
                           if "parts" in e else not e.get("hidden")))
                     for _, e in slots
                 )
-                self.show_outside_result(obj, self.outside_tip(obj), any_vis)
+                self.show_outside_result(obj, outside_tip(obj), any_vis)
 
     def show_outside_result(self, source, tip, visible):
         want = visible and tip is None
@@ -105,4 +106,4 @@ class VisibilityActions:
             if tip.Visibility != visible:
                 tip.Visibility = visible
             visible = False
-            tip = self.outside_base(tip)
+            tip = outside_base(tip)
