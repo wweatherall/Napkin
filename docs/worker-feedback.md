@@ -523,3 +523,7 @@
 ### 2026-12-07 08:56 — H347 (gemini, 7f977520-ff04-4fd5-94ba-f328f69d885c, first submit)
 - **How was working on this job in our code base?** The brief was clear and focused; Presenter.AXIS_EXTENT was already shared with axes.gd.
 - **Any improvements you can think of?** None — the Touches, Checks, and Result line matched the codebase cleanly.
+
+### 2026-12-07 09:11 — H345 (gemini, bc6d2538-900a-4e94-92fc-88bbf30da1a6, first submit)
+- **How was working on this job in our code base?** Smooth job; note that freecadcmd sets sys.executable to freecadcmd itself, so spawning Python CLI tools from a freecadcmd test needs shutil.which('python3').
+- **Any improvements you can think of?** None; RUN_ONE_TEST.sh and TEST_YOUR_CODE_FAST.sh gave fast, clear feedback.
