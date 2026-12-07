@@ -34,6 +34,27 @@ vec4 line_position(vec3 here, vec3 there, vec2 uv, mat4 modelview, mat4 projecti
 	return c;
 }
 
+// Pixels along the line on screen from end A to this vertex (its strip's end cap included), for dashes measured
+// on screen whatever the zoom. Ends found as line_position finds them.
+float line_screen_dist(vec3 here, vec3 there, vec2 uv, mat4 modelview, mat4 projection, vec2 viewport, float bias,
+		float half_px) {
+	vec4 va = modelview * vec4(uv.x < 0.5 ? here : there, 1.0);
+	vec4 vb = modelview * vec4(uv.x < 0.5 ? there : here, 1.0);
+	if (va.z > -LINE_NEAR && vb.z <= -LINE_NEAR) va = mix(va, vb, (va.z + LINE_NEAR) / (va.z - vb.z));
+	if (vb.z > -LINE_NEAR && va.z <= -LINE_NEAR) vb = mix(vb, va, (vb.z + LINE_NEAR) / (vb.z - va.z));
+	vec4 ca = projection * vec4(va.xyz * (1.0 - bias), 1.0);
+	vec4 cb = projection * vec4(vb.xyz * (1.0 - bias), 1.0);
+	float len = length((cb.xy / cb.w - ca.xy / ca.w) * viewport * 0.5);
+	return uv.x < 0.5 ? -half_px * 0.5 : len + half_px * 0.5;
+}
+
+// coverage along a dashed line: dash_px on, gap_px off, soft over a pixel at each dash end
+float dash_coverage(float d, float dash_px, float gap_px) {
+	if (dash_px <= 0.0) return 1.0;
+	float m = mod(d, dash_px + gap_px);
+	return clamp(min(m, dash_px - m) + 0.5, 0.0, 1.0);
+}
+
 // coverage across the strip: 1 in the middle, soft over LINE_AA_PX at the edge
 float line_coverage(float side, float half_px, float width_px) {
 	float d = abs(side) * half_px;

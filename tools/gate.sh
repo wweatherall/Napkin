@@ -158,13 +158,35 @@ PY
 # finish_gate <exit status> <verdict>: name any rerun passes, log the verdict, print it last and exit.
 finish_gate() {
   python3 - "$OUT" "$1" "$2" "$TEST_SCOPE" "$GATE_HEAD" "$GATE_CLEAN" "$((SECONDS - START))" <<'PY' || echo "$2"
-import json, os, re, subprocess, sys, time
+import glob, json, os, re, subprocess, sys, time
 
 sys.path.insert(0, "tools")
 from load_slack import run_load, sample
 
 out, status, verdict, scope, head, clean, seconds = sys.argv[1:]
-failed, rerun = [], []
+suite_files = {}
+for path in glob.glob("worker/test_*.py") + glob.glob("tools/test_*.py") + glob.glob("viewport/test_*.gd"):
+    folder, _, rest = path.partition("/")
+    stem = os.path.splitext(os.path.basename(rest))[0]
+    if stem.startswith("test_"):
+        stem = stem[len("test_"):]
+    suite_files[f"{folder}-{stem}"] = path
+
+def file_for_suite(suite):
+    if suite in suite_files:
+        return suite_files[suite]
+    base = re.sub(r"-\d+$", "", suite)
+    return suite_files.get(base)
+
+def file_for_quick_section(section):
+    candidate = f"viewport/tests/quick/{section}.gd"
+    if os.path.isfile(candidate):
+        return candidate
+    if os.path.isfile("viewport/test_quick.gd"):
+        return "viewport/test_quick.gd"
+    return None
+
+failed, failed_files, rerun = [], [], []
 for name in ("quick.log", "full.log"):
     try:
         lines = open(os.path.join(out, name), encoding="utf-8", errors="replace").read().splitlines()
@@ -176,13 +198,32 @@ for name in ("quick.log", "full.log"):
             rerun.append(line[len("RERUN PASS: "):])
         elif check:
             failed.append((check[1] or check[2] + check[3])[:300])
+            if check[1]:
+                sec = re.match(r"\[([^]]+)\]", check[1])
+                if sec:
+                    fpath = file_for_quick_section(sec[1])
+                    if fpath:
+                        failed_files.append(fpath)
+            elif check[2]:
+                suite = check[2].strip()[1:-1]
+                fpath = file_for_suite(suite)
+                if fpath:
+                    failed_files.append(fpath)
         else:
             other = re.match(r"QUICK FAIL.*|lane \d.*|\w+test exited .*|full: [\w ]+ failed(?= in )", line)
             if other:
                 failed.append(other[0][:300])
+            if line.startswith("features: "):
+                for dnf in re.finditer(r"([\w-]+) did not finish", line):
+                    fpath = file_for_suite(dnf[1])
+                    if fpath:
+                        failed_files.append(fpath)
 rerun = list(dict.fromkeys(rerun))
+failed_files = list(dict.fromkeys(failed_files))
 if rerun:
     verdict += "; passed on rerun: " + ", ".join(rerun)
+if status != "0" and failed_files:
+    verdict += "; failed: " + ", ".join(failed_files)
 git = lambda *a: subprocess.run(["git", *a], capture_output=True, text=True).stdout.strip()
 start_load, slack = run_load()
 load, slack_now = sample()
@@ -190,7 +231,8 @@ load, slack_now = sample()
 verdict += f" (load_1m={load:.2f} test_slack={slack:.3f}" + (f", {slack_now:.3f} now)" if slack_now != slack else ")")
 record = {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "verdict": "pass" if status == "0" else "fail",
           "load_1m": load, "load_1m_at_start": start_load, "test_slack": slack,
-          "line": verdict, "failed": list(dict.fromkeys(failed)), "passed_on_rerun": rerun, "scope": scope,
+          "line": verdict, "failed": list(dict.fromkeys(failed)), "failed_files": failed_files,
+          "passed_on_rerun": rerun, "scope": scope,
           "head": head, "merging": git("rev-parse", "-q", "--verify", "MERGE_HEAD"), "clean": clean == "1",
           "branch": git("branch", "--show-current"), "seconds": int(seconds), "logs": out}
 try:        # a sandbox may leave .git read-only: the verdict still stands

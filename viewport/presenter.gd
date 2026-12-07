@@ -38,6 +38,8 @@ const SNAP_COLORS := {"endpoint": Color(0.1, 0.65, 0.1), "midpoint": Color(0.1, 
 const AXIS_COLORS := [Color(0.85, 0.15, 0.15, 0.16), Color(0.15, 0.65, 0.2, 0.16), Color(0.2, 0.35, 0.95, 0.16)]
 const GRID_LINE_PX := 1.0
 const AXIS_LINE_PX := 1.75
+const DASH_PT := 8.0     # dashed lines (negative axes, construction guides, dashed previews): dash and gap measured on
+const GAP_PT := 12.0     # screen, so they read as dashed at any zoom (William, 2026-12-06)
 const GRID_EXTENT := 2000.0   # mm: ground grid runs -2000..2000 on X and Y
 const AXIS_EXTENT := 10000.0  # mm: axes run 10 m each way so they don't visibly end at normal zoom
 const AXIS_LINE_COLORS := [Color(0.85, 0.1, 0.1), Color(0.1, 0.65, 0.1), Color(0.1, 0.25, 0.9)]
@@ -113,7 +115,7 @@ func clear_guides() -> void:
 
 
 func draw_dashed(segments: PackedVector3Array, color: Color) -> void:
-	_set_dashed_preview(_dash_segments(segments), color)
+	_set_dashed_preview(segments, color)
 
 
 func _set_dashed_preview(segments: PackedVector3Array, color: Color) -> void:
@@ -121,30 +123,17 @@ func _set_dashed_preview(segments: PackedVector3Array, color: Color) -> void:
 		dashed_lines = MeshInstance3D.new()
 		dashed_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(dashed_lines)
-	dashed_lines.mesh = null if segments.is_empty() else line_mesh(segments, color)
-
-
-static func _dash_segments(segments: PackedVector3Array, max_dashes := 30) -> PackedVector3Array:
-	var segs := PackedVector3Array()
-	for i in range(0, segments.size() - 1, 2):
-		var start := segments[i]
-		var edge := segments[i + 1] - start
-		if edge.length() < 1e-6: continue
-		var dashes := clampi(ceili(edge.length() / 20.0), 2, max_dashes)
-		for dash in dashes:
-			segs.append(start + edge * (float(dash) / dashes))
-			segs.append(start + edge * ((dash + 0.6) / dashes))
-	return segs
+	dashed_lines.mesh = null if segments.is_empty() else line_mesh(segments, color, LINE_PX, -1.0, true)
 
 
 static func _guide_dashes(point: Vector3, direction: Vector3) -> PackedVector3Array:
-	# Start the pattern at the guide point and repeat the same selection-style dashes along the full line.
+	# Two halves from the guide point outward, so the dash pattern starts at the point both ways.
 	var extent := direction * GUIDE_EXTENT
-	return _dash_segments(PackedVector3Array([point - extent, point + extent]), int(GUIDE_EXTENT / 10.0))
+	return PackedVector3Array([point, point + extent, point, point - extent])
 
 
 func preview_guide(start: Vector3, point: Vector3, direction: Vector3) -> void:
-	var segments := _dash_segments(PackedVector3Array([start, point]))
+	var segments := PackedVector3Array([start, point])
 	if direction != Vector3.ZERO:
 		segments.append_array(_guide_dashes(point, direction))
 	_set_dashed_preview(segments, GUIDE_COLOR)
@@ -156,13 +145,14 @@ func clear_dashed() -> void:
 
 func rebuild_guides(ops: Array) -> void:
 	if not profiles.rebuild_guides(ops): return
-	var segments := PackedVector3Array()
+	var segments := PackedVector3Array()      # guide lines, dashed
+	var crosses := PackedVector3Array()       # guide points, solid
 	for guide in saved_guides:
 		var point: Vector3 = guide.point
 		if guide.direction == Vector3.ZERO:
 			for axis in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
-				segments.append(point - axis * 3.0)
-				segments.append(point + axis * 3.0)
+				crosses.append(point - axis * 3.0)
+				crosses.append(point + axis * 3.0)
 		else:
 			segments.append_array(_guide_dashes(point, guide.direction))
 	if saved_guide_lines == null:
@@ -170,7 +160,17 @@ func rebuild_guides(ops: Array) -> void:
 		saved_guide_lines.name = "ConstructionGuides"
 		saved_guide_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(saved_guide_lines)
-	saved_guide_lines.mesh = null if segments.is_empty() else line_mesh(segments, GUIDE_COLOR)
+	var mesh: ArrayMesh = null
+	for part_segs in [segments, crosses]:
+		if part_segs.is_empty(): continue
+		var part := line_mesh(part_segs, GUIDE_COLOR, LINE_PX, -1.0, part_segs == segments)
+		if mesh == null:
+			mesh = part
+			continue
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part.surface_get_arrays(0), [], {},
+			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, part.surface_get_material(0))
+	saved_guide_lines.mesh = mesh
 
 
 func mirror_preview(tris: PackedVector3Array, corners: PackedVector3Array, axis := -1) -> void:
@@ -251,29 +251,32 @@ func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 var _line_mats := {}          # [color, width, bias] -> ShaderMaterial, shared
 
 
-func _line_mat(color: Color, width_pt: float, bias: float) -> ShaderMaterial:
-	var key := [color, width_pt, bias]
+func _line_mat(color: Color, width_pt: float, bias: float, dashed := false) -> ShaderMaterial:
+	var key := [color, width_pt, bias, dashed]
 	if not _line_mats.has(key):
 		var material := ShaderMaterial.new()
 		material.shader = LINE_SHADER
 		material.set_shader_parameter("color", color)
 		material.set_shader_parameter("width_px", width_pt * m.line_scale)
 		material.set_shader_parameter("bias", bias)
+		if dashed:
+			material.set_shader_parameter("dash_px", DASH_PT * m.line_scale)
+			material.set_shader_parameter("gap_px", GAP_PT * m.line_scale)
 		_line_mats[key] = material
 	return _line_mats[key]
 
 
 ## Line segments (pairs of model-space points) as anti-aliased strips a fixed width on screen (line.gdshader).
-func lines(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bias := -1.0) -> MeshInstance3D:
+func lines(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bias := -1.0, dashed := false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	if segs_m.size() < 2:
 		return mi
-	mi.mesh = line_mesh(segs_m, color, width_pt, bias)
+	mi.mesh = line_mesh(segs_m, color, width_pt, bias, dashed)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.extra_cull_margin = 0.05      # the strip is a little wider than its segment on screen
 	return mi
 
-func line_mesh(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bias := -1.0) -> ArrayMesh:
+func line_mesh(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bias := -1.0, dashed := false) -> ArrayMesh:
 	var n := segs_m.size() / 2
 	var verts := PackedVector3Array(); verts.resize(n * 4)
 	var other := PackedFloat32Array(); other.resize(n * 16)
@@ -298,7 +301,7 @@ func line_mesh(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bi
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {},
 		Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-	mesh.surface_set_material(0, _line_mat(color, width_pt, m.overlay_bias if bias < 0.0 else bias))
+	mesh.surface_set_material(0, _line_mat(color, width_pt, m.overlay_bias if bias < 0.0 else bias, dashed))
 	return mesh
 
 
@@ -316,15 +319,13 @@ func build_grid_and_axes(parent: Node3D) -> ShaderMaterial:
 	grid.mesh.surface_set_material(0, grid_mat)
 	parent.add_child(grid)
 	var axis_names := ["X", "Y", "Z"]
-	var neg_dashes := int(AXIS_EXTENT / 20.0)
 	for ax in 3:
 		var dir := Geo.axis_vector(ax)
 		var color: Color = AXIS_LINE_COLORS[ax]
 		var pos := lines(PackedVector3Array([Vector3.ZERO, dir * AXIS_EXTENT]), color, AXIS_LINE_PX)
 		pos.name = "AxisPos" + axis_names[ax]
 		parent.add_child(pos)
-		var neg_segs := _dash_segments(PackedVector3Array([-dir * 8.0, -dir * AXIS_EXTENT]), neg_dashes)
-		var neg := lines(neg_segs, color, AXIS_LINE_PX)
+		var neg := lines(PackedVector3Array([Vector3.ZERO, -dir * AXIS_EXTENT]), color, AXIS_LINE_PX, -1.0, true)
 		neg.name = "AxisNeg" + axis_names[ax]
 		parent.add_child(neg)
 	return grid_mat

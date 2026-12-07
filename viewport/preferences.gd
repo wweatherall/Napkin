@@ -22,6 +22,7 @@ const DEFAULTS := {
 		"TRACKPAD_PX": 33.0,
 		"ZOOM_STEP": 0.88,
 		"GRID": 10.0,
+		"TOOLBAR_ICON_PX": 30,
 	},
 }
 
@@ -36,6 +37,7 @@ const RANGES := {
 	"TRACKPAD_PX": {"min": 5, "max": 200, "int": false},
 	"ZOOM_STEP": {"min": 0.5, "max": 0.99, "int": false},
 	"GRID": {"min": 0.1, "max": 1000, "int": false},
+	"TOOLBAR_ICON_PX": {"min": 16, "max": 48, "int": true},
 }
 
 var _values: Dictionary = DEFAULTS.duplicate(true)

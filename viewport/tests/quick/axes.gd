@@ -58,7 +58,8 @@ func run() -> void:
 		harness._ok("axis %s extends solid positive and dotted negative to %.0f mm" % [names[ax], Presenter.AXIS_EXTENT],
 			pverts.size() == 4 and pverts[0].is_equal_approx(Vector3.ZERO)
 			and pverts[2].is_equal_approx(want_pos_end)
-			and nverts.size() > 4
+			and nverts.size() == 4 and float(nmat.get_shader_parameter("dash_px")) > 0.0
+			and float(nmat.get_shader_parameter("gap_px")) > 0.0
 			and neg_end.normalized().is_equal_approx(want_neg_dir)
 			and neg_end.length() >= (Presenter.AXIS_EXTENT - 30.0) * 0.001,
 			[pverts.size(), nverts.size(), neg_end])

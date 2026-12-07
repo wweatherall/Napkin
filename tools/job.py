@@ -1524,13 +1524,20 @@ def queue_feedback_digest(root, now=None, out=print):
     with state_read(state_path(root), readonly=True) as st:
         read_keys = list(st.get("feedback_read", []))
         merged_ids = {jid for jid, j in st["jobs"].items() if j.get("state") == "merged"}
+        unmerged_digest = any(
+            j.get("state") != "merged" and _is_digest(j.get("handoff"))
+            for j in st["jobs"].values()
+        )
+    if unmerged_digest:
+        return None
     keys = [k for k, _ in unread_feedback(root, read_keys)]
     seen = set(read_keys)
     groups = group_mismatches(entry for entry in read_mismatches() if entry[0] not in seen)
     count = len(keys) + sum(len(rows) for _, rows in groups)
     if count < FEEDBACK_DIGEST_AT:
         return None
-    if any(_is_digest(n) and n.split("-")[0] not in merged_ids for n in handoff_texts(root, "main")):
+    if any(_is_digest(n) and n.split("-")[0] not in merged_ids
+           for texts in (handoff_texts(root, "main"), handoff_texts(root)) for n in texts):
         return None
     shared = (handoff.HANDOFF, BOARD, "03_Past_Decisions")     # what numbering and the commit hook rewrite
     if (git(root, "branch", "--show-current").stdout.strip() != "main"
@@ -2728,6 +2735,8 @@ def _quota_left(agent, now, resets=None):
                 if isinstance(w.get("used_percent"), (int, float)) and now < w.get("resets_at", 0):
                     out[key] = 1 - w["used_percent"] / 100.0
                     resets[key] = w["resets_at"]
+                elif w.get("resets_at") and now >= w["resets_at"]:
+                    out[key] = 1.0      # the newest sample's window has passed: Codex is fresh until it writes again
             credits = limits.get("credits") or {}
             if not out and credits.get("has_credits") is False and not credits.get("unlimited"):
                 # Out of usage: Codex then writes no windows, only has_credits false. Read as 0 left until the

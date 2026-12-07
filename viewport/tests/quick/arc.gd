@@ -263,7 +263,8 @@ func _corner_arc_guides_check() -> void:
 	var has_600 := ends.any(func(p: Vector3) -> bool: return p.distance_to(Vector3(600, 50, 20)) < 0.001)
 	var has_400 := ends.any(func(p: Vector3) -> bool: return p.distance_to(Vector3(50, 400, 20)) < 0.001)
 	harness._ok("idle over corner-arc face shows two amber dashed guide lines across to (600,50,20) and (50,400,20)",
-		mesh != null and mesh.surface_get_array_len(0) > 8 and mat != null
+		mesh != null and mesh.surface_get_array_len(0) == 8 and mat != null
+		and float(mat.get_shader_parameter("dash_px")) > 0.0
 		and mat.get_shader_parameter("color").is_equal_approx(Color(0.95, 0.72, 0.30))
 		and has_600 and has_400, [segs, mat.get_shader_parameter("color") if mat != null else null])
 	await harness._key(KEY_A)

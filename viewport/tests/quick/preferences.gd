@@ -126,6 +126,18 @@ func run() -> void:
 		and m.ui_sync.text == "Preferences: SNAP_PX 18, ZOOM_STEP 0.9",
 		[Inference.snap_px, m.camera_rig.zoom_step, m.ui_sync.text])
 
+	# TOOLBAR_ICON_PX (H327): a live edit redraws the icons at the new size; out of range is refused
+	_write(pref_path, "{\"tuning\": {\"TOOLBAR_ICON_PX\": 40}}\n")
+	await _until(func(): return m.ui.icon_px == 40)
+	var tb: Button = m.ui.tool_buttons["select"]
+	harness._ok("live TOOLBAR_ICON_PX 40 redraws the toolbar icons at 80 px (Retina)",
+		m.ui.icon_px == 40 and tb.icon.get_width() == 80, [m.ui.icon_px, tb.icon.get_width()])
+	_write(pref_path, "{\"tuning\": {\"TOOLBAR_ICON_PX\": 99}}\n")
+	await _until(func(): return m.ui_sync.text.contains("TOOLBAR_ICON_PX"))
+	harness._ok("TOOLBAR_ICON_PX out of range keeps 40", m.ui.icon_px == 40, m.ui_sync.text)
+	_write(pref_path, "{\"tuning\": {\"SNAP_PX\": 18, \"ZOOM_STEP\": 0.9}}\n")
+	await _until(func(): return m.ui.icon_px == 30)
+
 	# 6. Bad edit after a good one: last good values stay (not built-ins), status line says problem.
 	_write(pref_path, "{broken json")
 	await _until(func(): return m.ui_sync.text.begins_with("preferences.json isn't readable ("))

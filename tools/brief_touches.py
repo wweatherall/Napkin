@@ -13,6 +13,7 @@ GENERATED_MAPS = {"docs/dependency-map.md", "docs/protocol.md", "BOARD.md"}
 
 PINS = {
     "new_op": [
+        ("tests/op_creations.json", None, "op contract creations"),
         ("viewport/document.gd", None, "op prefix counters entry"),
         ("viewport/main.gd", "redo", "pins op redo dispatch"),
         ("worker/scenario/99_op_registry.py", None, "pins the op registry"),
@@ -21,6 +22,7 @@ PINS = {
     "new_tool": [
         ("viewport/keys.gd", None, "pins tool hotkeys"),
         ("viewport/main.gd", "redo", "pins tool dispatch and redo"),
+        ("viewport/model_files.gd", None, "clears per-model tool state on model switch"),
         ("viewport/tool_context.gd", None, "pins tool context"),
         ("viewport/test_tool_context.gd", None, "pins tool context"),
         ("viewport/test_tools.gd", None, "pins tools"),
@@ -149,6 +151,18 @@ def build_touches(
 
         for test_file in _covering_tests(root, cov_files, target_file, func_name):
             add_entry(test_file, None, f"test covering {spec_label}")
+
+        if target_file == "worker/op_contracts.py":
+            add_entry("tests/op_creations.json", None, "op contract creations")
+        elif target_file == "tools/test_scope.py" and func_name in (
+            None, "needs_deep_scenario", "is_tools_file", "changed_files"
+        ):
+            add_entry("tools/gate.sh", "resolve_gate_plan", "calls test_scope for gate plan")
+        elif target_file.startswith("viewport/tools/") and target_file.endswith("_tool.gd"):
+            tool_key = Path(target_file).stem.removesuffix("_tool")
+            model_files = root / "viewport/model_files.gd"
+            if model_files.is_file() and f'm.tools["{tool_key}"]' in model_files.read_text(encoding="utf-8"):
+                add_entry("viewport/model_files.gd", None, "clears per-model tool state on model switch")
 
     for flag, key in ((new_op, "new_op"), (new_tool, "new_tool"), (protocol, "protocol")):
         if not flag:

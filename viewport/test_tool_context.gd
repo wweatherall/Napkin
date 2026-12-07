@@ -886,7 +886,8 @@ func _test_move() -> void:
 	check("clearing guides removes the guide mesh", pres.guides.mesh == null)
 	ctx.view.dashed(PackedVector3Array([Vector3.ZERO, Vector3(100, 0, 0)]), Color(0.95, 0.72, 0.30))
 	check("dashed draws segments on presenter's dashed_lines node",
-		pres.dashed_lines.mesh != null and pres.dashed_lines.mesh.surface_get_array_len(0) == 20)
+		pres.dashed_lines.mesh != null and pres.dashed_lines.mesh.surface_get_array_len(0) == 4
+		and float(pres.dashed_lines.mesh.surface_get_material(0).get_shader_parameter("dash_px")) > 0.0)
 	ctx.view.clear_dashed()
 	check("clearing dashed removes the dashed mesh", pres.dashed_lines.mesh == null)
 

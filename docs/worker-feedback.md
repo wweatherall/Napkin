@@ -449,3 +449,13 @@
 ### 2026-12-06 19:13 — H317 (gemini, 89fae8a6-71dd-411f-af0a-ea74c0824b81, first submit)
 - **How was working on this job in our code base?** The H314 and H229 spike docs gave exact FreeCAD 1.1.4 evidence (setElementVisible, AlwaysSyncPlacement, ExpandArray=False, world-shape STEP fallback) that prevented hours of trial and error; the ArrayMember/ArrayAssembly adapter cleanly unified single-Body and App::Part component rows while keeping a row of 40 to 13 objects.
 - **Any improvements you can think of?** List worker/deletion.py, worker/visibility.py, worker/object_properties.py, worker/naming.py, worker/plane_fit.py, worker/session.py, worker/update_old_files.py, and viewport/tests/quick/{linked,properties}.gd in Touches when a job changes core row representation or detach-on-move semantics.
+### 2026-12-06 17:37 — H326 (gemini, d4d951a2-4e52-4773-87ea-237bc6e8c598, first submit)
+- **How was working on this job in our code base?** No surprises; H322's recommendations and reading path matched main cleanly, and H324 had already landed item 2.
+- **Any improvements you can think of?** Running RUN_THE_NIGHT_TESTS.sh with NIGHT_FORCE_LOCKED=1 still runs NAPKIN_SCENARIO_DEEP=1 across all 33 feature suites (~11m25s), which exceeds job.py run's 10m default unless --limit 1200 is passed; a --fast-dry-run or --limit note in RUN_THE_NIGHT_TESTS.sh would help.
+### 2026-12-06 18:07 — H323 (claude, 1bf711a6-e5f9-4f18-855d-b63ec1cfcd4a, first submit)
+- **How was working on this job in our code base?** Brief was clear. ImageMagick's SVG renderer drops strokes; Godot's rasteriser is the one to use. No picked Fillet icon, so it keeps its text label.
+- **Any improvements you can think of?** Say in the brief which renderer the contrast check may use, and that Fillet has no pick.
+
+### 2026-12-06 19:43 — H327 (claude, b0970a0f-fd16-4bf2-bc8f-23b7dc295d75, first submit)
+- **How was working on this job in our code base?** Marked done by the integrator: the work and response were committed before William's Mac shut down; the resumed session sat idle (resume bug).
+- **Any improvements you can think of?** none
