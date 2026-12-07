@@ -344,6 +344,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T261 | A resumed Claude worker can sit idle: H327's resumed session (after the 2026-12-06 shut... | Done |
 | T262 | Tell a running worker something: ANSWER_A_WORKERS_QUESTION.py refuses unless the worker... | Done |
 | T263 | A merge conflict leaves main mid-merge and MERGE_JOB.py --continue can't resume it: set... | Done |
+| T264 | Retire the old board layout: convert the last four old-layout files, then remove the Ap... | Done |
 
 ## Details
 
