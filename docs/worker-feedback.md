@@ -501,3 +501,7 @@
 ### 2026-12-06 23:22 — H335 (gemini, 62a31391-b4ad-47f7-9816-60f6b8b0509b, first submit)
 - **How was working on this job in our code base?** Clean digest brief; H332 and H333 were clearly flagged as unmerged, and all 6 move mismatches matched H331's already-merged fix.
 - **Any improvements you can think of?** none
+
+### 2026-12-06 23:49 — H318 (codex, 01a24eb7-17e0-76e1-a082-4448d3b7a2ba, first submit)
+- **How was working on this job in our code base?** A58 resolved the cut scope. H314's native fixtures and H330's per-station shape helpers made the implementation and its checks concrete.
+- **Any improvements you can think of?** Put the one-copy, Draft-row, and vertically stacked LinearPattern cases beside the component fixture early. They exposed outside-scope issues that horizontal copies could not show.
