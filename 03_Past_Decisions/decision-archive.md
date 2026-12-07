@@ -345,6 +345,8 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T262 | Tell a running worker something: ANSWER_A_WORKERS_QUESTION.py refuses unless the worker... | Done |
 | T263 | A merge conflict leaves main mid-merge and MERGE_JOB.py --continue can't resume it: set... | Done |
 | T264 | Retire the old board layout: convert the last four old-layout files, then remove the Ap... | Done |
+| T268 | Keep the reading cost data current: tests/reading_cost.json was last refreshed 2026-11-... | Done |
+| T286 | Coupling findings without integrator overhead: job_metrics writes them to a generated t... | Done |
 
 ## Details
 
