@@ -48,7 +48,7 @@ MUT_GD_LOG="$LOG_DIR/mutate-gd.log"
 : > "$MUT_GD_LOG"
 
 SCREEN_LOCKED=0
-# NIGHT_FORCE_LOCKED=1 pretends the screen is locked (for testing this script only).
+# NIGHT_FORCE_LOCKED=1 pretends the screen is locked (for testing this script only; pass --limit 1200 under job.py run since all deep feature suites take ~11m25s).
 if [ "${NIGHT_FORCE_LOCKED:-0}" = 1 ] || ioreg -n Root -d1 2>/dev/null | grep -q '"CGSSessionScreenIsLocked"=Yes'; then
   SCREEN_LOCKED=1
 fi
