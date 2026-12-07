@@ -36,15 +36,50 @@ class VisibilityActions:
     def add_hidden_props(self):
         """Boards from files saved before T28 get SSHidden. Call outside any transaction (on opening a file)."""
         for obj in self.bodies().values():
+            if self.is_array_member(obj):
+                continue
             # PropertiesList, not hasattr: an App::Link answers for its source's properties.
             if "SSHidden" not in obj.PropertiesList:
                 add_props(obj, SSHidden=False)
 
-    def show_as_hidden(self):
-        """Each board's Visibility from SSHidden (a board without it is shown)."""
+    def sync_draft_visibility(self):
+        """Sync each Draft Link Array's VisibilityList from SSMembers inside the current transaction (H317)."""
         for obj in self.doc.Objects:
-            if getattr(obj, "SSRole", "") not in ("body", "deleted"):
+            if not self.is_draft_row(obj):
                 continue
-            want = obj.SSRole == "body" and not bool(getattr(obj, "SSHidden", False))
-            if obj.Visibility != want:
-                obj.Visibility = want
+            slots = self.draft_active_slots(obj)
+            old_vis = list(getattr(obj, "VisibilityList", ()))
+            for slot_idx, entry in slots:
+                if "parts" in entry:
+                    vis = (not entry.get("external") and not entry.get("deleted")
+                           and any(not p.get("hidden") and not p.get("deleted") for p in entry["parts"]))
+                else:
+                    vis = not entry.get("hidden") and not entry.get("external") and not entry.get("deleted")
+                prev = old_vis[slot_idx] if slot_idx < len(old_vis) else True
+                if prev != vis:
+                    try:
+                        obj.setElementVisible(str(slot_idx), vis)
+                    except Exception:
+                        pass
+
+    def show_as_hidden(self):
+        """Each board's Visibility from SSHidden (a board without it is shown). Never mutates transactional properties."""
+        for obj in self.doc.Objects:
+            role = getattr(obj, "SSRole", "")
+            if role in ("body", "deleted"):
+                want = role == "body" and not bool(getattr(obj, "SSHidden", False))
+                if obj.Visibility != want:
+                    obj.Visibility = want
+            elif role == "array" and self.is_draft_row(obj):
+                base = getattr(obj, "Base", None)
+                if base is not None and base.Visibility:
+                    base.Visibility = False
+                slots = self.draft_active_slots(obj)
+                any_vis = any(
+                    (not e.get("external") and not e.get("deleted")
+                     and (any(not p.get("hidden") and not p.get("deleted") for p in e["parts"])
+                          if "parts" in e else not e.get("hidden")))
+                    for _, e in slots
+                )
+                if obj.Visibility != any_vis:
+                    obj.Visibility = any_vis

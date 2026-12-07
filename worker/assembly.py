@@ -57,17 +57,37 @@ class AssemblyActions:
     def assembly_pose(self, assembly):
         return getattr(assembly, "SSPose", None)
 
-    @staticmethod
-    def assembly_members(assembly):
-        return [o for o in assembly.Group if getattr(o, "SSRole", "") == "body"]
+    def assembly_members(self, assembly):
+        out = []
+        for o in assembly.Group:
+            role = getattr(o, "SSRole", "")
+            if role == "body":
+                out.append(o)
+            elif role == "array" and self.is_draft_row(o):
+                out.extend(self.draft_row_members(o))
+        extra = getattr(assembly, "SSExtraMembers", "")
+        if extra:
+            boards = self.bodies()
+            for bid in extra.split(","):
+                if bid and bid in boards:
+                    out.append(boards[bid])
+        return out
 
     def assembly_leaf_members(self, assembly):
         for obj in assembly.Group:
             role = getattr(obj, "SSRole", "")
             if role == "body":
                 yield obj
+            elif role == "array" and self.is_draft_row(obj):
+                yield from self.draft_row_members(obj)
             elif role == "assembly":
                 yield from self.assembly_leaf_members(obj)
+        extra = getattr(assembly, "SSExtraMembers", "")
+        if extra:
+            boards = self.bodies()
+            for bid in extra.split(","):
+                if bid and bid in boards:
+                    yield boards[bid]
 
     def is_pulled_component(self, assembly):
         if getattr(assembly, "SSKind", "") == "mirror":
@@ -107,6 +127,9 @@ class AssemblyActions:
     def bind_assembly_member(self, obj, assembly):
         pose = self.assembly_pose(assembly)
         if pose is None or self.row_slot(obj) is not None:
+            return
+        if self.is_array_member(obj):
+            self.bind_row_to_assembly(obj.arr, assembly)
             return
         if pose.ExpressionEngine and getattr(assembly, "SSAnchor", "") == obj.BodyId:
             return  # the pose still follows this member until its anchor is rebound
@@ -204,7 +227,17 @@ class AssemblyActions:
         g = self.doc.addObject("App::DocumentObjectGroup", "Assembly")
         g.Label = op.get("name", aid)
         add_props(g, SSRole="assembly", AssemblyId=aid)
+        added_arrays = set()
         for obj in members:
+            if self.is_array_member(obj):
+                arr = obj.arr
+                if arr.Name not in added_arrays:
+                    added_arrays.add(arr.Name)
+                    for other in arr.InList:
+                        if other.TypeId == "App::DocumentObjectGroup":
+                            other.removeObject(arr)
+                    g.addObject(arr)
+                continue
             for other in obj.InList:
                 if other.TypeId == "App::DocumentObjectGroup":
                     other.removeObject(obj)
@@ -244,7 +277,18 @@ class AssemblyActions:
             parent = self.assembly_of(g)
             pieces |= {o.BodyId for o in leaving
                        if getattr(o, "SSPulledFrom", "") or o.BodyId == getattr(g, "SSPulledPiece", "")}
+            released_arrays = set()
             for obj in leaving:
+                if self.is_array_member(obj):
+                    arr = obj.arr
+                    if arr.Name not in released_arrays:
+                        released_arrays.add(arr.Name)
+                        self.clear_motion(arr, "Placement.Base", pose)
+                        if arr in g.Group:
+                            g.removeObject(arr)
+                        if parent is not None and arr not in parent.Group:
+                            parent.addObject(arr)
+                    continue
                 self.release_from_assembly(obj, pose)
                 g.removeObject(obj)
                 if parent is not None:
@@ -377,6 +421,85 @@ class AssemblyActions:
         if assembly_id and assembly_id not in self.assemblies():
             raise OpError(f"unknown assembly '{assembly_id}'", about=[assembly_id])
         relative = source.Placement.inverse().multiply(piece.Placement)
+        # If source (or any sibling) lives in a Draft Link Array, upgrade that array's Base to an App::Part
+        # component holding both the board Body and the pulled piece Body (H314/H317 "B separate").
+        draft_arrs = {}
+        for cand in [source, *siblings]:
+            if self.is_array_member(cand):
+                draft_arrs[cand.arr.Name] = cand.arr
+        if draft_arrs:
+            dfn = source.LinkedObject
+            first_arr = next(iter(draft_arrs.values()))
+            already_comp = (getattr(first_arr.Base, "SSRole", "") == "component-definition"
+                            and first_arr.Base.TypeId == "App::Part")
+            if already_comp:
+                comp = first_arr.Base
+                piece.SSRole = "component-part"
+                piece.Placement = dfn.Placement.multiply(relative)
+                comp.addObject(piece)
+                comp.Visibility = False
+            else:
+                comp = self.doc.addObject("App::Part", "Component")
+                set_label(comp, name or group or f"{dfn.Label} component")
+                add_props(comp, SSRole="component-definition", SSKind="component")
+                for g in list(dfn.InList):
+                    if g.TypeId == "App::DocumentObjectGroup":
+                        g.removeObject(dfn)
+                comp.addObject(dfn)
+                dfn.SSRole = "component-part"
+                dfn.Placement = App.Placement()
+                piece.SSRole = "component-part"
+                piece.Placement = relative
+                comp.addObject(piece)
+                comp.Visibility = False
+            changed = []
+            for arr in draft_arrs.values():
+                if not already_comp:
+                    arr.Base = comp
+                comp.Visibility = False
+                entries = self.draft_entries(arr)
+                new_entries = []
+                for e in entries:
+                    ne = dict(e)
+                    bid = ne["id"]
+                    is_src = (bid == source.BodyId)
+                    pid = piece.BodyId if is_src else self.linked_pull_id("piece", piece.BodyId, bid)
+                    if already_comp and "parts" in ne:
+                        ne["parts"] = list(ne["parts"]) + [
+                            {"id": pid, "body_name": piece.Name, "label": piece.Label,
+                             "hidden": False, "pulled_from": bid},
+                        ]
+                    else:
+                        aid = (group or assembly_id) if is_src else self.linked_pull_id("assembly", piece.BodyId, bid)
+                        ne["assembly_id"] = aid
+                        ne["assembly_label"] = name or aid
+                        ne["parts"] = [
+                            {"id": bid, "body_name": dfn.Name, "label": ne.get("label") or dfn.Label,
+                             "hidden": bool(ne.get("hidden", False)), "pulled_from": ""},
+                            {"id": pid, "body_name": piece.Name, "label": piece.Label,
+                             "hidden": False, "pulled_from": bid},
+                        ]
+                    new_entries.append(ne)
+                    if not ne.get("deleted") and not ne.get("external"):
+                        changed.extend((bid, pid))
+                self._set_draft_entries(arr, new_entries)
+            # Any non-array standalone App::Link siblings still get their own linked piece.
+            extra_siblings = [s for s in siblings if not self.is_array_member(s)]
+            if extra_siblings:
+                for anchor in extra_siblings:
+                    bid = self.linked_pull_id("piece", piece.BodyId, anchor.BodyId)
+                    link = self.new_link(piece, bid, anchor.Placement.multiply(relative))
+                    set_label(link, piece.Label)
+                    add_props(link, SSPulledFrom=anchor.BodyId)
+                    aid = self.linked_pull_id("assembly", piece.BodyId, anchor.BodyId)
+                    assembly = self.assembly_of(anchor)
+                    if assembly is None:
+                        self.op_make_assembly({"targets": [anchor.BodyId, link.BodyId], "new_id": aid, "name": name or aid})
+                    else:
+                        assembly.addObject(link)
+                        self.bind_assembly_member(link, assembly)
+                    changed.extend((anchor.BodyId, link.BodyId))
+            return list(dict.fromkeys(changed))
         primary = self.as_component(piece)
         changed = []
         for anchor in [source, *siblings]:
@@ -514,7 +637,7 @@ class AssemblyActions:
                 raise OpError(f"'{o.BodyId}' can't move with the rest: its original moves another way", about=[o.BodyId])
             self.shift_group_member(o, "Base", n * (along / 2), self.assembly_pose(self.assembly_of(o)))
         for o in members + hidden:
-            if self.is_mirror(o) or o in members and (self.row_slot(o) is not None or follows_moving_holder(o)):
+            if self.is_array_member(o) or self.is_mirror(o) or o in members and (self.row_slot(o) is not None or follows_moving_holder(o)):
                 continue
             self.shift_group_member(o, "Placement.Base", moves[o.Name], self.assembly_pose(self.assembly_of(o)))
         for pose in moving_poses:

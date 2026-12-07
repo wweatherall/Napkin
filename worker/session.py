@@ -28,6 +28,7 @@ from export import (
     board_mesh_file,
     component_of,
     cuts_of,
+    drawing_sources,
     material_color,
     material_of,
     remove_drawing_pages,
@@ -981,7 +982,7 @@ class Session:
             with no_backups():
                 self.doc.saveCopy(tmp)
             d2 = App.openDocument(tmp)
-            objs = [o for o in d2.Objects if getattr(o, "SSRole", None) == "body"]
+            objs = drawing_sources(d2)
             _, views = add_drawing_page(d2, objs)
             atomic_json(os.path.join(outdir, "views.json"),
                         {name: TechDraw.viewPartAsSvg(v) for name, v in views.items()})

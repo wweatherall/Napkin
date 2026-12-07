@@ -59,11 +59,17 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   `Type = ThroughAll` with `SideType = Symmetric` (or expression-driven `LengthFwd`/`LengthRev` on legacy boards,
   `through_all`, I24): it stays through when the board changes.
 - components = App::Link; mirrors = Part::Mirroring; copied holes = Draft OrthoArray of the cutter.
-- Copies are linked (A22c, T12): copying a plain board first makes it a component (`as_component`); copies are
-  App::Links to the shared definition. Nx and /N copies get an array holder (App::Placement, `SSRole` = `array`:
-  Origin, Step, Count, Span, Distributed; /N's Step = Span / Count) and each copy's position is an expression on it
-  (`array_follow`; `SSArray`, `SSArrayIndex` on the copy). Moving any member moves its row; `detach` clears the
-  expressions; `make_unique` deep-copies the definition into a board of its own (it stays in its row).
+- Copies are linked (A22c, T12, A54, H317): single copies are `App::Link`s to the shared definition. Move-copy rows
+  of a `PartDesign::Body` (or of a multi-Body `App::Part` component) are native **Draft Ortho Link Arrays**
+  (`SSRole = "array"`, `SSArrayKind = "ortho"`, `ExpandArray = False`, `AlwaysSyncPlacement = True`, native
+  `NumberX` and `IntervalX`; `/N` drives `IntervalX` from `Span / (NumberX - 1)`). On the first irregular move of one
+  copy (`move` with `detach=True`), the row converts to a **Draft Point Link Array** (`SSArrayKind = "point"`,
+  `Part::Compound` of editable `Part::Vertex` stations) and moves that station. `ArrayMember` / `ArrayAssembly`
+  adapters (`model.py`) expose stable `BodyId`s from `SSMembers` through pick, move, detach, Make Unique, hide
+  (`VisibilityList` synced in `show_as_hidden()`), delete and original promotion. Legacy `App::Placement` array
+  holders remain readable (and used for `App::DocumentObjectGroup` assembly rows with mirrors); `update_old_files.py
+  --partdesign` replays old journals into PartDesign Bodies + Draft Link Arrays. `export.write_step()` exports
+  evaluated world-space solids so STEP keeps every array member at its world bounds (H314).
 - Assemblies (T20) are App::DocumentObjectGroup (`SSRole` = `assembly`, `AssemblyId`), not App::Part: a group
   doesn't move its members' frames, so mirrors and links that reach in or out keep working (an App::Part
   container breaks them: "out of the allowed scope"). Moving an assembly moves each member (and its arrays).

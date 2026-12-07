@@ -62,7 +62,7 @@ def run(ctx):
             check("array number: Number 6 is accepted on both rows", *ok(s.status(), 2)[1:])
             check("array number: ×3 made 6 keeps its Offset 100 and its Span grows to 500",
                   row_x("t") == {f"t{i}": 100.0 * (i - 1) for i in range(1, 7)}
-                  and holder("t").Count == 5 and list(holder("t").Step) == [100, 0, 0], row_x("t"))
+                  and s.model.row_total_count(holder("t")) == 6 and list(s.model.row_step(holder("t"))) == [100, 0, 0], row_x("t"))
             check("array number: /3 made 6 keeps its Span 300 and its Offset is worked out again (60)",
                   row_x("d") == {f"d{i}": 60.0 * (i - 1) for i in range(1, 7)}
                   and list(holder("d").Span) == [300, 0, 0], row_x("d"))
@@ -91,7 +91,7 @@ def run(ctx):
                 s.sync(two)
             check("array number: Number 2 is accepted on both rows", *ok(s.status(), 2)[1:])
             check("array number: Number 2 leaves the first two boards; the made-unique copy goes all the same",
-                  row_x("t") == {"t1": 0.0, "t2": 100.0} and holder("t").Count == 1, row_x("t"))
+                  row_x("t") == {"t1": 0.0, "t2": 100.0} and s.model.row_total_count(holder("t")) == 2, row_x("t"))
             check("array number: /N made 2 keeps its Span 300 as one Offset",
                   row_x("d") == {"d1": 0.0, "d2": 300.0}, row_x("d"))
             with ctx.affects(*gone):

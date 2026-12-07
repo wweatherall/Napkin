@@ -124,12 +124,13 @@ def run(ctx):
 
             out = dict(id="out", type="move", targets=["prism3"], vector=[0, 250, 0], detach=True)
             s.sync(shape + [out])
-            ctx.check("panel values: a copy's typed position takes it out of the row",
-                      s.model.row_slot(s.model.body("prism3")) is None and near(box("prism3").YMin, sizes[2].YMin + 250)
+            ctx.check("panel values: a copy's typed position moves its station in a Point link array",
+                      s.model.is_point_row(s.model.row_slot(s.model.body("prism3")))
+                      and near(box("prism3").YMin, sizes[2].YMin + 250)
                       and near(box("prism4").XMin, sizes[3].XMin), values("prism3")[0]["position/position.y"])
             s.sync(shape)
-            ctx.check("panel values: undo puts the copy back in its row",
-                      s.model.row_slot(s.model.body("prism3")) is not None)
+            ctx.check("panel values: undo puts the copy back in its Ortho row",
+                      s.model.is_ortho_row(s.model.row_slot(s.model.body("prism3"))))
 
             divided = dict(copy, id="split", divide=True)
             s.sync([hexagon, prism, rectangle, cut, divided])

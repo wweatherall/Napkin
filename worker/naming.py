@@ -90,9 +90,10 @@ class NamingActions:
         if obj.Label == label:
             # FreeCAD omits a transaction for a same-value Label assignment. Keep
             # one native undo per accepted op without rewriting label expressions.
-            secondary = obj.Label2
-            obj.Label2 = secondary + " "
-            obj.Label2 = secondary
+            target_obj = obj.arr if self.is_array_member(obj) else obj
+            secondary = target_obj.Label2
+            target_obj.Label2 = secondary + " "
+            target_obj.Label2 = secondary
         else:
             set_label(obj, label)
         if kind == "component" and getattr(obj, "SSRole", "") == "definition":
@@ -223,12 +224,14 @@ class ModelNames:
     def row_name(self, row):
         if not hasattr(row, "SSOp"):
             return row.Label
-        if label := self._given(row, ("row", row.SSSource), _row_label(row)):
+        base_label = getattr(getattr(row, "Base", None), "Label", "")
+        defaults = (_row_label(row), f"{base_label} row") if base_label else (_row_label(row),)
+        if label := self._given(row, ("row", row.SSSource), *defaults):
             return label
         member = self._row_member(row)
         name = "Board" if member is None else (
             self.assembly_name(member) if getattr(member, "SSRole", "") == "assembly" else self.board_name(member))
-        return f"Array of {row.Count + 1} {name}"
+        return f"Array of {self.model.row_total_count(row)} {name}"
 
     def row_for(self, source):
         rows = self.rows.get(source)

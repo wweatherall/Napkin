@@ -1091,12 +1091,14 @@ def update_a47_fcstd(path, warnings, out=None):
 
 
 def _doc_needs_partdesign(doc, model):
-    """True when `doc` has any legacy App::Part board or definition (pre-A54)."""
+    """True when `doc` has any legacy App::Part board/definition (pre-A54) or legacy App::Placement array (pre-H317)."""
     for o in model.bodies().values():
         if o.TypeId == "App::Part":
             return True
     for o in doc.Objects:
         if getattr(o, "SSRole", "") == "definition" and o.TypeId == "App::Part":
+            return True
+        if getattr(o, "SSRole", "") == "array" and o.TypeId == "App::Placement":
             return True
     return False
 

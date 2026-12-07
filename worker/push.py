@@ -443,8 +443,21 @@ class PushActions:
             asm = self.assemblies().get(assembly)
             if asm is None:
                 raise OpError(f"unknown assembly '{assembly}'", about=[assembly])
-            asm.addObject(c)
-            self.bind_assembly_member(c, asm)
+            if self.is_array_assembly(asm):
+                arr = asm.arr
+                entries = self.draft_entries(arr)
+                for e in entries:
+                    if e.get("assembly_id") == assembly:
+                        e.setdefault("extra_bodies", []).append(c.BodyId)
+                        local_pl = self.draft_slot_local_placement(arr, asm.slot_idx, e)
+                        station_pl = arr.Placement.multiply(local_pl)
+                        self._bind_external_to_draft_row(c, arr, asm.slot_idx, e.get("station", ""),
+                                                         extra_offset=c.Placement.Base - station_pl.Base)
+                        break
+                self._set_draft_entries(arr, entries)
+            else:
+                asm.addObject(c)
+                self.bind_assembly_member(c, asm)
         self.doc.recompute()
         if not self.world_shape(c).Solids:
             raise OpError("the push didn't make a solid")

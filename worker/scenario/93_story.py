@@ -46,7 +46,7 @@ def run(ctx):
         import xml.etree.ElementTree as ET
         gui = ET.fromstring(zipfile.ZipFile(path).read("GuiDocument.xml"))
         vis = {vp.get("name"): vp.find(".//Property[@name='Visibility']/Bool").get("value") for vp in gui.iter("ViewProvider")}
-        names = {bid: o.Name for bid, o in S.model.bodies().items()}
+        names = {bid: (o.arr.Name if S.model.is_array_member(o) else o.Name) for bid, o in S.model.bodies().items()}
         glb = os.path.join(TESTDIR, "story.glb")
         write_glb(S.model, glb)
         gjs = json.loads(open(glb, "rb").read()[20:20 + int.from_bytes(open(glb, "rb").read()[12:16], "little")])

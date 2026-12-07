@@ -97,7 +97,7 @@ def mirrored_array():
     s=persisted('mirrored_array',ops)
     try:
         e=exported(s)
-        check('detached member retains linked family',not e['b2']['array'] and e['b2']['family']==e['b1']['family']!='',e)
+        check('moved station retains linked family in Point link array',bool(e['b2']['array']) and e['b2']['family']==e['b1']['family']!='',e)
         check('unique member retains array but leaves family',bool(e['b3']['array']) and not e['b3']['family'],e['b3'])
         # Mirror source is b2: its reflected displacement must still agree after detaching.
         a=s.model.world_shape(s.model.body('b2')).BoundBox

@@ -218,6 +218,564 @@ class MoveActions:
                 arr.setExpression(f"Placement.Base.{c}", f"({self.row_term(previous, c)}) * 1 mm")
         return arr
 
+    def _make_draft_ortho_row(self, obj, vecv, count, divide, oid, new_ids):
+        """Create a native Draft Ortho Link Array for a Move-copy row of a Body or component link (H317)."""
+        import Draft
+        App.setActiveDocument(self.doc.Name)
+        bid = obj.BodyId
+        source_placement = obj.Placement
+        source_label = obj.Label
+        hidden = bool(getattr(obj, "SSHidden", False))
+        asm = self.assembly_of(obj)
+        pulled_from = getattr(obj, "SSPulledFrom", "")
+        old_link = None
+        if obj.TypeId == "App::Link":
+            dfn = obj.LinkedObject
+            old_link = obj
+            if asm is not None:
+                asm.removeObject(obj)
+            mirrors = [o for o in obj.InList if self.is_mirror(o) and o.Source == obj]
+            wrappers = [w for w in obj.InList if getattr(w, "SSRole", "") == "mirror-input"]
+        else:
+            dfn = obj
+            mirrors = [o for o in dfn.InList if self.is_mirror(o) and o.Source == dfn]
+            wrappers = []
+            if asm is not None:
+                asm.removeObject(dfn)
+            self.clear_motion(dfn, "Placement.Base", self.assembly_pose(asm))
+            dfn.SSRole = "definition"
+            dfn.ComponentName = bid
+            set_label(dfn, source_label)
+            dfn.Placement = App.Placement()
+            dfn.Visibility = False
+        step_world = vecv * (1.0 / count) if divide else vecv
+        rot_inv = source_placement.Rotation.inverted()
+        local_step = rot_inv.multVec(step_world)
+        local_span = rot_inv.multVec(vecv if divide else vecv * count)
+        existing_ids = set(self.bodies().keys())
+        members = [{"id": bid, "index": 0, "label": source_label, "hidden": hidden,
+                    "station": "", "external": False, "deleted": False,
+                    **({"pulled_from": pulled_from} if pulled_from else {})}]
+        created = []
+        for i in range(1, count + 1):
+            nid = new_ids.pop(0) if new_ids else f"{bid}_{i + 1}"
+            if nid in existing_ids or nid in created:
+                raise OpError(f"body id '{nid}' already exists", about=[nid])
+            created.append(nid)
+            members.append({"id": nid, "index": i, "label": board_label(nid), "hidden": False,
+                            "station": "", "external": False, "deleted": False})
+        arr = Draft.make_ortho_array(dfn, v_x=local_step, v_y=V(0, 1, 0), v_z=V(0, 0, 1),
+                                     n_x=count + 1, n_y=1, n_z=1, use_link=True)
+        arr.Label = f"{source_label} row"
+        arr.Placement = source_placement
+        arr.AlwaysSyncPlacement = True
+        arr.ExpandArray = False
+        dfn.Visibility = False
+        add_props(arr, SSRole="array", SSArrayKind="ortho", SSOp=oid, SSSource=bid,
+                  Distributed=bool(divide), Span=local_span, SSStep=local_step,
+                  SSMembers=json.dumps(members, separators=(",", ":")))
+        if divide and count >= 1:
+            for c in "xyz":
+                arr.setExpression(f"IntervalX.{c}", f"Span.{c} * 1 mm / (NumberX - 1)")
+        if asm is not None:
+            asm.addObject(arr)
+            self.bind_row_to_assembly(arr, asm)
+        if mirrors or wrappers:
+            # Keep a hidden placed link for any pre-existing mirror referencing the original board.
+            if old_link is not None:
+                old_link.SSRole = "source"
+                old_link.BodyId = ""
+                old_link.Visibility = False
+                self._bind_external_to_draft_row(old_link, arr, 0)
+            else:
+                src_link = self.new_link(dfn, "", source_placement)
+                src_link.SSRole = "source"
+                src_link.Visibility = False
+                self._bind_external_to_draft_row(src_link, arr, 0)
+                for m in mirrors:
+                    m.Source = self.mirror_input(src_link, m.BodyId)
+        elif old_link is not None:
+            old_link.BodyId = ""
+            old_link.SSRole = "replaced-by-array"
+            self.doc.removeObject(old_link.Name)
+        return arr, [bid] + created
+
+    def _make_draft_component_row(self, comp, targets, vecv, count, divide, oid, new_ids, group_ids):
+        """Create a native Draft Ortho Link Array of a multi-Body App::Part component (H317)."""
+        import Draft
+        App.setActiveDocument(self.doc.Name)
+        comp_aid = comp.AssemblyId
+        comp_label = comp.Label
+        comp_placement = comp.Placement
+        pose = self.assembly_pose(comp)
+        sub_bodies = [self.body(t) for t in targets]
+        # Preserve each sub-body's placement relative to comp.
+        for b in sub_bodies:
+            if pose is not None:
+                self.clear_motion(b, "Placement.Base", pose)
+        if pose is not None:
+            comp.SSPose = None
+            self.doc.removeObject(pose.Name)
+        comp.SSRole = "component-definition"
+        comp.Visibility = False
+        comp.Placement = App.Placement()
+        for b in sub_bodies:
+            b.SSRole = "component-part"
+        step_world = vecv * (1.0 / count) if divide else vecv
+        rot_inv = comp_placement.Rotation.inverted()
+        local_step = rot_inv.multVec(step_world)
+        local_span = rot_inv.multVec(vecv if divide else vecv * count)
+        existing_ids = set(self.bodies().keys())
+        # Station 0 uses the original BodyIds; stations 1..count consume new_ids per target in target order.
+        per_target_ids = {t: [t] for t in targets}
+        created = []
+        for t in targets:
+            for i in range(1, count + 1):
+                nid = new_ids.pop(0) if new_ids else f"{t}_{i + 1}"
+                if nid in existing_ids or nid in created:
+                    raise OpError(f"body id '{nid}' already exists", about=[nid])
+                per_target_ids[t].append(nid)
+                created.append(nid)
+        members = []
+        for i in range(count + 1):
+            aid = comp_aid if i == 0 else group_ids[i - 1]
+            parts = []
+            id_map = {t: per_target_ids[t][i] for t in targets}
+            for b, t in zip(sub_bodies, targets):
+                pf = getattr(b, "SSPulledFrom", "")
+                parts.append({
+                    "id": id_map[t],
+                    "body_name": b.Name,
+                    "label": b.Label if i == 0 else board_label(id_map[t]),
+                    "hidden": bool(getattr(b, "SSHidden", False)) if i == 0 else False,
+                    "pulled_from": id_map.get(pf, "") if pf else "",
+                })
+            members.append({
+                "id": parts[0]["id"],
+                "index": i,
+                "assembly_id": aid,
+                "assembly_label": comp_label if i == 0 else aid,
+                "station": "",
+                "external": False,
+                "deleted": False,
+                "parts": parts,
+            })
+        arr = Draft.make_ortho_array(comp, v_x=local_step, v_y=V(0, 1, 0), v_z=V(0, 0, 1),
+                                     n_x=count + 1, n_y=1, n_z=1, use_link=True)
+        arr.Label = f"{comp_label} row"
+        arr.Placement = comp_placement
+        arr.AlwaysSyncPlacement = True
+        arr.ExpandArray = False
+        comp.Visibility = False
+        add_props(arr, SSRole="array", SSArrayKind="ortho", SSOp=oid, SSSource=targets[0],
+                  Distributed=bool(divide), Span=local_span, SSStep=local_step,
+                  SSMembers=json.dumps(members, separators=(",", ":")))
+        if divide and count >= 1:
+            for c in "xyz":
+                arr.setExpression(f"IntervalX.{c}", f"Span.{c} * 1 mm / (NumberX - 1)")
+        return arr, list(targets) + created
+
+    def _bind_external_to_draft_row(self, obj, arr, index, station_name="", extra_offset=None):
+        """Bind a standalone body (e.g. Made Unique copy) to follow a Draft Link Array."""
+        rot_id = arr.Placement.Rotation.isIdentity(1e-9)
+        extra = V(extra_offset) if extra_offset is not None else V()
+        if self.is_point_row(arr) and station_name and rot_id:
+            for c, C in zip("xyz", "XYZ"):
+                ec = getattr(extra, c)
+                suffix = f" + ({ec:.17g}) * 1 mm" if abs(ec) > 1e-12 else ""
+                obj.setExpression(f"Placement.Base.{c}", f"{arr.Name}.Placement.Base.{c} + {station_name}.{C}{suffix}")
+        elif self.is_ortho_row(arr) and rot_id:
+            for c in "xyz":
+                ec = getattr(extra, c)
+                suffix = f" + ({ec:.17g}) * 1 mm" if abs(ec) > 1e-12 else ""
+                obj.setExpression(f"Placement.Base.{c}", f"{arr.Name}.Placement.Base.{c} + {arr.Name}.IntervalX.{c} * {index}{suffix}")
+        else:
+            offset = obj.Placement.Base - arr.Placement.Base
+            for c in "xyz":
+                obj.setExpression(f"Placement.Base.{c}", f"{arr.Name}.Placement.Base.{c} + ({getattr(offset, c):.17g}) * 1 mm")
+
+    def convert_ortho_to_point(self, arr):
+        """Convert a Draft Ortho Link Array to a Draft Point Link Array, preserving IDs, placement and labels."""
+        import Draft
+        App.setActiveDocument(self.doc.Name)
+        stations = self.doc.addObject("Part::Compound", "Stations")
+        stations.Label = f"{arr.Label} stations"
+        stations.Visibility = False
+        step = V(arr.IntervalX)
+        station_links = []
+        new_entries = []
+        station_by_id = {}
+        for slot_idx, entry in self.draft_active_slots(arr):
+            e = dict(entry)
+            if e.get("deleted"):
+                continue
+            v = self.doc.addObject("Part::Vertex", "Station")
+            v.Label = f"Station {e.get('index', slot_idx) + 1}"
+            p = step * slot_idx
+            v.X, v.Y, v.Z = p.x, p.y, p.z
+            v.Visibility = False
+            e["station"] = v.Name
+            station_by_id[e["id"]] = v.Name
+            for part in e.get("parts", ()):
+                station_by_id[part["id"]] = v.Name
+            if not e.get("external"):
+                station_links.append(v)
+            new_entries.append(e)
+        stations.Links = station_links
+        self.doc.recompute()
+        pa = Draft.make_point_array(arr.Base, stations, use_link=True)
+        pa.Label = arr.Label
+        pa.Placement = arr.Placement
+        pa.AlwaysSyncPlacement = True
+        pa.ExpandArray = False
+        pa.Base.Visibility = False
+        add_props(pa, SSRole="array", SSArrayKind="point", SSOp=arr.SSOp, SSSource=arr.SSSource,
+                  Distributed=bool(getattr(arr, "Distributed", False)),
+                  Span=V(getattr(arr, "Span", V())), SSStep=step,
+                  SSMembers=json.dumps(new_entries, separators=(",", ":")))
+        asm = self.assembly_of(arr)
+        if asm is not None:
+            asm.removeObject(arr)
+            asm.addObject(pa)
+            self.bind_row_to_assembly(pa, asm)
+        for o in list(self.doc.Objects):
+            if getattr(o, "SSArray", "") == arr.Name:
+                o.SSArray = pa.Name
+                key_id = getattr(o, "SSMirrorOf", "") or getattr(o, "BodyId", "")
+                st = station_by_id.get(key_id, "")
+                self._bind_external_to_draft_row(o, pa, int(getattr(o, "SSArrayIndex", 0)), st)
+        self.doc.removeObject(arr.Name)
+        return pa
+
+    def move_draft_station(self, member, delta):
+        """Move one member of a Draft Link Array independently; converts Ortho -> Point on the first irregular move."""
+        arr = member.arr
+        if self.is_ortho_row(arr):
+            arr = self.convert_ortho_to_point(arr)
+        entries = self.draft_entries(arr)
+        st_name = ""
+        for e in entries:
+            if "parts" in e:
+                if any(p["id"] == member.BodyId for p in e["parts"]):
+                    st_name = e.get("station", "")
+                    break
+            elif e.get("id") == member.BodyId:
+                st_name = e.get("station", "")
+                break
+        v = self.doc.getObject(st_name) if st_name else None
+        if v is None:
+            raise OpError(f"station for '{member.BodyId}' not found", about=[member.BodyId])
+        local_delta = arr.Placement.Rotation.inverted().multVec(delta)
+        v.X = v.X.Value + local_delta.x
+        v.Y = v.Y.Value + local_delta.y
+        v.Z = v.Z.Value + local_delta.z
+        return arr, st_name
+
+    def _draft_array_number(self, arr, source, number, new_ids):
+        """Change the board count of a Draft Ortho or Point Link Array (H292 + H317)."""
+        changed = [m.BodyId for m in self.row_members(arr)]
+        entries = self.draft_entries(arr)
+        if self.is_ortho_row(arr):
+            old_n = int(arr.NumberX)
+            if number < old_n:
+                doomed_ext = [o.BodyId for o in self.doc.Objects
+                              if getattr(o, "SSRole", "") == "body" and getattr(o, "SSArray", "") == arr.Name
+                              and int(getattr(o, "SSArrayIndex", 0)) >= number]
+                if doomed_ext:
+                    self.op_delete({"targets": doomed_ext})
+                entries = [e for i, e in enumerate(entries) if i < number]
+                self._set_draft_entries(arr, entries)
+                if getattr(arr, "Distributed", False):
+                    if number == 1:
+                        step = V(arr.IntervalX)
+                        for c in "xyz":
+                            arr.setExpression(f"IntervalX.{c}", None)
+                        arr.IntervalX = step
+                    elif not any(p.startswith("IntervalX") for p, _ in arr.ExpressionEngine):
+                        for c in "xyz":
+                            arr.setExpression(f"IntervalX.{c}", f"Span.{c} * 1 mm / (NumberX - 1)")
+                arr.NumberX = number
+                if not getattr(arr, "Distributed", False):
+                    arr.Span = V(arr.IntervalX) * (number - 1)
+            elif number > old_n:
+                if getattr(arr, "Distributed", False) and not any(p.startswith("IntervalX") for p, _ in arr.ExpressionEngine):
+                    for c in "xyz":
+                        arr.setExpression(f"IntervalX.{c}", f"Span.{c} * 1 mm / (NumberX - 1)")
+                existing = set(self.bodies().keys())
+                for i in range(old_n, number):
+                    nid = new_ids.pop(0) if new_ids else f"{source.BodyId}_{i + 1}"
+                    if nid in existing:
+                        raise OpError(f"'{nid}' is already a board", about=[source.BodyId])
+                    existing.add(nid)
+                    entries.append({"id": nid, "index": i, "label": board_label(nid),
+                                    "hidden": False, "station": "", "external": False, "deleted": False})
+                    changed.append(nid)
+                self._set_draft_entries(arr, entries)
+                arr.NumberX = number
+                if not getattr(arr, "Distributed", False):
+                    arr.Span = V(arr.IntervalX) * (number - 1)
+            return list(dict.fromkeys([source.BodyId] + changed))
+        # Point Link Array: shrink or grow the station list while keeping surviving moved stations intact.
+        stations = arr.PointObject
+        live = [e for e in entries if not e.get("deleted")]
+        old_n = len(live)
+        if number < old_n:
+            keep = live[:number]
+            drop = live[number:]
+            doomed_ext = [e["id"] for e in drop if e.get("external") and e["id"] in self.bodies()]
+            if doomed_ext:
+                self.op_delete({"targets": doomed_ext})
+            drop_stations = {e.get("station", "") for e in drop if e.get("station")}
+            stations.Links = [v for v in stations.Links if v.Name not in drop_stations]
+            for st_name in drop_stations:
+                if self.doc.getObject(st_name) is not None:
+                    self.doc.removeObject(st_name)
+            self._set_draft_entries(arr, keep)
+        elif number > old_n:
+            step = V(arr.Span) * (1.0 / (number - 1)) if (getattr(arr, "Distributed", False) and number > 1) else V(arr.SSStep)
+            links = list(stations.Links)
+            existing = set(self.bodies().keys())
+            next_idx = (max(int(e.get("index", 0)) for e in live) + 1) if live else 0
+            for k in range(old_n, number):
+                idx = next_idx + (k - old_n)
+                nid = new_ids.pop(0) if new_ids else f"{source.BodyId}_{idx + 1}"
+                if nid in existing:
+                    raise OpError(f"'{nid}' is already a board", about=[source.BodyId])
+                existing.add(nid)
+                v = self.doc.addObject("Part::Vertex", "Station")
+                set_label(v, f"Station {idx + 1}")
+                p = step * idx
+                v.X, v.Y, v.Z = p.x, p.y, p.z
+                v.Visibility = False
+                links.append(v)
+                live.append({"id": nid, "index": idx, "label": board_label(nid),
+                             "hidden": False, "station": v.Name, "external": False, "deleted": False})
+                changed.append(nid)
+            stations.Links = links
+            self._set_draft_entries(arr, live)
+        return list(dict.fromkeys([source.BodyId] + changed))
+
+    def detach_draft_member(self, member):
+        """Materialize standalone App::Link(s) for a Draft Link Array member (or component station) and remove its slot."""
+        arr = member.arr
+        asm = self.assembly_of(arr)
+        entries = self.draft_entries(arr)
+        if member._part is not None:
+            # Multi-Body component station: materialize links for every part in this station and keep their assembly.
+            entry = member._entry
+            aid = entry.get("assembly_id", "")
+            aid_label = entry.get("assembly_label", "") or aid
+            local_pl = self.draft_slot_local_placement(arr, member.slot_idx, entry)
+            station_pl = arr.Placement.multiply(local_pl)
+            links = []
+            for p in entry.get("parts", ()):
+                sub = self.doc.getObject(p["body_name"])
+                if sub is None:
+                    continue
+                pl = station_pl.multiply(sub.Placement)
+                link = self.new_link(sub, p["id"], pl, array="", index=0)
+                set_label(link, p.get("label") or board_label(p["id"]))
+                link.SSHidden = bool(p.get("hidden", False))
+                if p.get("pulled_from"):
+                    add_props(link, SSPulledFrom=p["pulled_from"])
+                links.append(link)
+            if self.is_point_row(arr):
+                stations = arr.PointObject
+                st_name = entry.get("station", "")
+                kept = [e for e in entries if e.get("assembly_id") != aid]
+                if st_name:
+                    stations.Links = [v for v in stations.Links if v.Name != st_name]
+                    if self.doc.getObject(st_name) is not None:
+                        self.doc.removeObject(st_name)
+                self._set_draft_entries(arr, kept)
+            else:
+                for e in entries:
+                    if e.get("assembly_id") == aid:
+                        e["deleted"] = True
+                        break
+                self._set_draft_entries(arr, entries)
+            if aid and len(links) >= 2:
+                self.op_make_assembly({"targets": [l.BodyId for l in links], "new_id": aid, "name": aid_label})
+            return links[0] if links else None
+        link = self.new_link(member.LinkedObject, member.BodyId, member.Placement, array="", index=0)
+        set_label(link, member.Label)
+        link.SSHidden = member.SSHidden
+        if member.SSPulledFrom:
+            add_props(link, SSPulledFrom=member.SSPulledFrom)
+        if asm is not None:
+            asm.addObject(link)
+            self.bind_assembly_member(link, asm)
+        if self.is_point_row(arr):
+            stations = arr.PointObject
+            st_name = ""
+            kept = []
+            for e in entries:
+                if e.get("id") == member.BodyId:
+                    st_name = e.get("station", "")
+                else:
+                    kept.append(e)
+            if st_name:
+                stations.Links = [v for v in stations.Links if v.Name != st_name]
+                if self.doc.getObject(st_name) is not None:
+                    self.doc.removeObject(st_name)
+            self._set_draft_entries(arr, kept)
+        else:
+            for e in entries:
+                if e.get("id") == member.BodyId:
+                    e["deleted"] = True
+                    break
+            self._set_draft_entries(arr, entries)
+        return link
+
+    def delete_draft_member(self, member, excluding):
+        """Delete one member from a Draft Link Array, promoting the first survivor if it was the source."""
+        arr = member.arr
+        bid = member.BodyId
+        is_source = (arr.SSSource == bid)
+        entries = self.draft_entries(arr)
+        if member._part is not None:
+            # Multi-Body component station: mark the part deleted, and promote if deleting the source station.
+            if is_source:
+                survivors = [m for m in self.row_members(arr, excluding)
+                             if m.slot_idx != member.slot_idx and not getattr(m, "SSPulledFrom", "")]
+                if not survivors:
+                    survivors = [m for m in self.row_members(arr, excluding) if m.slot_idx != member.slot_idx]
+                if not survivors:
+                    arr.SSRole = "deleted"
+                    if self.is_point_row(arr) and getattr(arr, "PointObject", None) is not None:
+                        arr.PointObject.SSRole = "deleted"
+                    return []
+                heir = survivors[0]
+                if self.is_ortho_row(arr):
+                    shift_slots = heir.slot_idx
+                    arr.Placement = arr.Placement.multiply(self.draft_slot_local_placement(arr, shift_slots, heir._entry))
+                    arr.SSSource = heir.BodyId
+                    remaining = []
+                    for i, e in enumerate(entries):
+                        if i < shift_slots:
+                            continue
+                        ne = dict(e)
+                        ne["index"] = int(ne.get("index", i)) - shift_slots
+                        remaining.append(ne)
+                    self._set_draft_entries(arr, remaining)
+                    new_n = max(int(arr.NumberX) - shift_slots, 1)
+                    if getattr(arr, "Distributed", False):
+                        step = V(arr.IntervalX)
+                        if new_n > 1:
+                            arr.Span = step * (new_n - 1)
+                        else:
+                            for c in "xyz":
+                                arr.setExpression(f"IntervalX.{c}", None)
+                            arr.IntervalX = step
+                    arr.NumberX = new_n
+                else:
+                    stations = arr.PointObject
+                    drop_st = member._entry.get("station", "")
+                    kept = [e for e in entries if e.get("station") != drop_st]
+                    if drop_st:
+                        stations.Links = [v for v in stations.Links if v.Name != drop_st]
+                        if self.doc.getObject(drop_st) is not None:
+                            self.doc.removeObject(drop_st)
+                    arr.SSSource = heir.BodyId
+                    self._set_draft_entries(arr, kept)
+                return [heir]
+            for e in entries:
+                if "parts" in e:
+                    for p in e["parts"]:
+                        if p["id"] == bid:
+                            p["deleted"] = True
+                            if all(pp.get("deleted") for pp in e["parts"]):
+                                e["deleted"] = True
+                            break
+            if self.is_point_row(arr):
+                stations = arr.PointObject
+                kept = []
+                for e in entries:
+                    if e.get("deleted"):
+                        st_name = e.get("station", "")
+                        if st_name:
+                            stations.Links = [v for v in stations.Links if v.Name != st_name]
+                            if self.doc.getObject(st_name) is not None:
+                                self.doc.removeObject(st_name)
+                    else:
+                        kept.append(e)
+                entries = kept
+            self._set_draft_entries(arr, entries)
+            return []
+        if is_source:
+            survivors = [m for m in self.row_members(arr, excluding)]
+            if not survivors:
+                # Whole array is gone: mark array (and stations) deleted for remove_unneeded().
+                arr.SSRole = "deleted"
+                if self.is_point_row(arr) and getattr(arr, "PointObject", None) is not None:
+                    arr.PointObject.SSRole = "deleted"
+                return []
+            heir = survivors[0]
+            if self.is_ortho_row(arr):
+                shift_slots = heir.slot_idx
+                arr.Placement = heir.Placement
+                arr.SSSource = heir.BodyId
+                remaining = []
+                for i, e in enumerate(entries):
+                    if i < shift_slots:
+                        continue
+                    ne = dict(e)
+                    ne["index"] = int(ne.get("index", i)) - shift_slots
+                    remaining.append(ne)
+                self._set_draft_entries(arr, remaining)
+                new_n = max(int(arr.NumberX) - shift_slots, 1)
+                if getattr(arr, "Distributed", False):
+                    step = V(arr.IntervalX)
+                    if new_n > 1:
+                        arr.Span = step * (new_n - 1)
+                    else:
+                        for c in "xyz":
+                            arr.setExpression(f"IntervalX.{c}", None)
+                        arr.IntervalX = step
+                arr.NumberX = new_n
+                for o in self.doc.Objects:
+                    if getattr(o, "SSRole", "") == "body" and getattr(o, "SSArray", "") == arr.Name:
+                        o.SSArrayIndex = max(int(o.SSArrayIndex) - shift_slots, 0)
+                        self._bind_external_to_draft_row(o, arr, o.SSArrayIndex)
+            else:
+                stations = arr.PointObject
+                drop_st = ""
+                kept = []
+                for e in entries:
+                    if e.get("id") == bid:
+                        drop_st = e.get("station", "")
+                    else:
+                        kept.append(e)
+                if drop_st:
+                    stations.Links = [v for v in stations.Links if v.Name != drop_st]
+                    if self.doc.getObject(drop_st) is not None:
+                        self.doc.removeObject(drop_st)
+                arr.SSSource = heir.BodyId
+                self._set_draft_entries(arr, kept)
+            return [heir]
+        # Deleting a non-source member
+        if self.is_point_row(arr):
+            stations = arr.PointObject
+            drop_st = ""
+            kept = []
+            for e in entries:
+                if e.get("id") == bid:
+                    drop_st = e.get("station", "")
+                else:
+                    kept.append(e)
+            if drop_st:
+                stations.Links = [v for v in stations.Links if v.Name != drop_st]
+                if self.doc.getObject(drop_st) is not None:
+                    self.doc.removeObject(drop_st)
+            self._set_draft_entries(arr, kept)
+        else:
+            for e in entries:
+                if e.get("id") == bid:
+                    e["deleted"] = True
+                    break
+            self._set_draft_entries(arr, entries)
+        return []
+
     def row_members(self, arr, excluding=()):
         return sorted((o for b, o in self.bodies().items()
                        if b not in excluding and getattr(o, "SSArray", "") == arr.Name),
@@ -283,6 +841,13 @@ class MoveActions:
         offsets = {}
         for arr in self.doc.Objects:
             if getattr(arr, "SSRole", "") != "array" or hasattr(arr, "Origin"):
+                continue
+            if self.is_draft_row(arr):
+                if self.is_ortho_row(arr):
+                    step = self.row_step(arr)
+                    for slot in range(1, int(arr.NumberX)):
+                        if slot not in occupied.get(arr.Name, ()):
+                            offsets.setdefault(arr.SSSource, []).append(list(step * slot))
                 continue
             for slot in range(1, arr.Count + 1):
                 if slot not in occupied.get(arr.Name, ()):
@@ -563,7 +1128,7 @@ class MoveActions:
                     if on_face is None:
                         obj.OnBody = ""
             return list(dict.fromkeys(drawings)) + changed
-        if op.get("selection") and not op.get("copy", False):
+        if (op.get("selection") or not any(t in self.assemblies() for t in op["targets"])) and not op.get("copy", False):
             return self.move_selection(op)
         vecv = vec(op["vector"])
         copy = op.get("copy", False)
@@ -582,7 +1147,23 @@ class MoveActions:
                 raise OpError("each copied assembly needs its own assembly id")
             destinations.update(ids)
         assembly_arrays = {}
+        # Check for whole App::Part component Move-copy row (H317)
+        handled_targets = set()
+        if copy and (count > 1 or divide) and groups:
+            for home_aid, g_ids in groups.items():
+                comp = self.assemblies().get(home_aid)
+                if (comp is not None and getattr(comp, "TypeId", "") == "App::Part"
+                        and getattr(comp, "SSKind", "") == "component"):
+                    comp_members = [o.BodyId for o in self.assembly_members(comp)]
+                    if comp_members and all(m in op["targets"] for m in comp_members) and not any(self.is_mirror(self.body(m)) for m in comp_members):
+                        comp_targets = [t for t in op["targets"] if t in comp_members]
+                        ids_list = g_ids if isinstance(g_ids, list) else [g_ids]
+                        _, comp_changed = self._make_draft_component_row(comp, comp_targets, vecv, count, divide, op["id"], new_ids, ids_list)
+                        changed += comp_changed
+                        handled_targets.update(comp_targets)
         for t in op["targets"]:
+            if t in handled_targets:
+                continue
             if t in self.assemblies() and not copy:
                 changed += self.move_assembly(self.assemblies()[t], vecv)
                 continue
@@ -592,7 +1173,16 @@ class MoveActions:
                 continue
             if op.get("detach") and self.row_slot(obj) is not None:
                 self.op_detach({"targets": [t]})
+                obj = self.body(t)
             home = getattr(self.assembly_of(obj), "AssemblyId", "")
+            # Native Draft Ortho Link Array for single-board Move-copy rows (H317).
+            if ((count > 1 or divide) and home not in groups and not self.is_mirror(obj)
+                    and not self.is_array_member(obj) and self.row_slot(obj) is None
+                    and not self.arrays_of(obj)
+                    and obj.TypeId in ("PartDesign::Body", "App::Part", "App::Link")):
+                _, row_changed = self._make_draft_ortho_row(obj, vecv, count, divide, op["id"], new_ids)
+                changed += row_changed
+                continue
             obj = self.as_component(obj)             # a plain board becomes a component first, once (A22c)
             arr = self.new_array(obj, vecv, count, divide, op["id"]) if (count > 1 or divide) and (not self.is_mirror(obj) or home in groups) else None
             if arr is not None and home in groups:
@@ -634,6 +1224,8 @@ class MoveActions:
             raise OpError("this array's Number follows an expression", about=[op["body"]])
         if getattr(self.assembly_of(source), "SSParentArray", "") == arr.Name or self.is_mirror(source):
             raise OpError("a row of assemblies changes its Number with Move ×N", about=[op["body"]])
+        if self.is_draft_row(arr):
+            return self._draft_array_number(arr, source, number, list(op.get("new_ids", [])))
         old, new = int(arr.Count), number - 1
         changed = [m.BodyId for m in self.row_members(arr)]
         doomed = [m.BodyId for m in self.row_members(arr) if m.SSArrayIndex > new]
@@ -684,9 +1276,14 @@ class MoveActions:
                 if self.row_slot(piece) is not None:
                     targets.setdefault(piece.BodyId)
         for t in targets:
-            obj = self.body(t)
-            self.detach_array_member(obj)
-            group = self.assembly_of(obj)
+            obj = self.bodies().get(t)
+            if obj is None or self.row_slot(obj) is None:
+                continue
+            if self.is_array_member(obj):
+                self.detach_draft_member(obj)
+            else:
+                self.detach_array_member(obj)
+            group = self.assembly_of(self.body(t))
             if getattr(group, "SSAnchor", "") == t:
                 anchors.add(group)
         for group in anchors:
@@ -702,7 +1299,10 @@ class MoveActions:
             for piece in self.pulled_pieces(self.body(t)):
                 if self.is_instance(piece):
                     targets.setdefault(piece.BodyId)
+        already_made = set()
         for t in targets:
+            if t in already_made:
+                continue
             link = self.body(t)
             if not self.is_instance(link):
                 raise OpError(f"'{t}' isn't linked to anything", about=[t])
@@ -710,6 +1310,144 @@ class MoveActions:
             assembly = self.assembly_of(link)
             siblings = self.linked_instances(link)
             self.doc.recompute()
+            if self.is_array_member(link):
+                arr = link.arr
+                is_source = (arr.SSSource == t)
+                if link._part is not None:
+                    # Multi-Body component station: materialize every part in this station (cloned if in targets, linked if not).
+                    entry = link._entry
+                    aid = entry.get("assembly_id", "")
+                    aid_label = entry.get("assembly_label", "") or aid
+                    local_pl = self.draft_slot_local_placement(arr, link.slot_idx, entry)
+                    station_pl = arr.Placement.multiply(local_pl)
+                    station_index = link.SSArrayIndex
+                    st_name = entry.get("station", "")
+                    heirs = self.delete_draft_member(link, targets) if is_source else []
+                    made_objs = []
+                    for p in entry.get("parts", ()):
+                        if p.get("deleted"):
+                            continue
+                        sub = self.doc.getObject(p["body_name"])
+                        if sub is None:
+                            continue
+                        pl = station_pl.multiply(sub.Placement)
+                        pid = p["id"]
+                        if pid in targets:
+                            obj_p = self.doc.copyObject(sub, True)
+                            for g in list(obj_p.InList):
+                                if g.TypeId in ("App::DocumentObjectGroup", "App::Part"):
+                                    g.removeObject(obj_p)
+                            set_label(obj_p, p.get("label") or board_label(pid))
+                            obj_p.SSRole = "body"
+                            obj_p.BodyId = pid
+                            obj_p.ComponentName = ""
+                            obj_p.Visibility = True
+                            obj_p.Placement = pl
+                            if hasattr(getattr(obj_p, "Tip", None), "SSStock"):
+                                obj_p.Tip.SSTargetId = ""
+                                obj_p.Tip.SSFitResult = "Detached · shape kept"
+                                if hasattr(obj_p.Tip, "SSSourceBodyId"):
+                                    obj_p.Tip.SSSourceBodyId = ""
+                        else:
+                            obj_p = self.new_link(sub, pid, pl, array="" if is_source else arr.Name,
+                                                  index=0 if is_source else station_index)
+                            set_label(obj_p, p.get("label") or board_label(pid))
+                        for nm, val in dict(SSArray="" if is_source else arr.Name,
+                                            SSArrayIndex=0 if is_source else station_index,
+                                            SSArrayNudge=0.0).items():
+                            if hasattr(obj_p, nm):
+                                setattr(obj_p, nm, val)
+                            else:
+                                add_props(obj_p, **{nm: val})
+                        if not hasattr(obj_p, "SSHidden"):
+                            add_props(obj_p, SSHidden=False)
+                        obj_p.SSHidden = bool(p.get("hidden", False))
+                        if p.get("pulled_from"):
+                            if "SSPulledFrom" in obj_p.PropertiesList:
+                                obj_p.SSPulledFrom = p["pulled_from"]
+                            else:
+                                add_props(obj_p, SSPulledFrom=p["pulled_from"])
+                        if not is_source:
+                            self._bind_external_to_draft_row(obj_p, arr, station_index, st_name, extra_offset=sub.Placement.Base)
+                        made_objs.append(obj_p)
+                        if pid in targets:
+                            already_made.add(pid)
+                            changed.append(pid)
+                    if not is_source:
+                        entries = self.draft_entries(arr)
+                        for e in entries:
+                            if e.get("assembly_id") == aid:
+                                e["external"] = True
+                                break
+                        self._set_draft_entries(arr, entries)
+                        if self.is_point_row(arr) and st_name:
+                            stations = arr.PointObject
+                            stations.Links = [v for v in stations.Links if v.Name != st_name]
+                    if aid and len(made_objs) >= 2:
+                        self.op_make_assembly({"targets": [o.BodyId for o in made_objs], "new_id": aid, "name": aid_label})
+                    continue
+                member_placement = link.Placement
+                member_label = link.Label
+                member_hidden = link.SSHidden
+                member_index = link.SSArrayIndex
+                member_pulled = link.SSPulledFrom
+                heirs = self.delete_draft_member(link, targets) if is_source else []
+                heir = heirs[0] if heirs else None
+                copy = self.doc.copyObject(dfn, True)
+                for g in copy.InList:
+                    if g.TypeId == "App::DocumentObjectGroup":
+                        g.removeObject(copy)
+                set_label(copy, member_label)
+                copy.SSRole = "body"
+                copy.BodyId = t
+                copy.ComponentName = ""
+                copy.Visibility = True
+                copy.Placement = member_placement
+                if assembly is not None and not self.is_array_assembly(assembly):
+                    assembly.addObject(copy)
+                if member_pulled:
+                    if "SSPulledFrom" in copy.PropertiesList:
+                        copy.SSPulledFrom = member_pulled
+                    else:
+                        add_props(copy, SSPulledFrom=member_pulled)
+                if hasattr(getattr(copy, "Tip", None), "SSStock"):
+                    copy.Tip.SSTargetId = ""
+                    copy.Tip.SSFitResult = "Detached · shape kept"
+                    if hasattr(copy.Tip, "SSSourceBodyId"):
+                        copy.Tip.SSSourceBodyId = ""
+                array_name = "" if is_source else arr.Name
+                for name, value in dict(SSArray=array_name, SSArrayIndex=0 if is_source else member_index, SSArrayNudge=0.0).items():
+                    if hasattr(copy, name):
+                        setattr(copy, name, value)
+                    else:
+                        add_props(copy, **{name: value})
+                if not hasattr(copy, "SSHidden"):
+                    add_props(copy, SSHidden=False)
+                copy.SSHidden = member_hidden
+                if not is_source:
+                    entries = self.draft_entries(arr)
+                    st_name = ""
+                    for e in entries:
+                        if e.get("id") == t:
+                            e["external"] = True
+                            st_name = e.get("station", "")
+                            break
+                    self._set_draft_entries(arr, entries)
+                    if self.is_point_row(arr) and st_name:
+                        stations = arr.PointObject
+                        stations.Links = [v for v in stations.Links if v.Name != st_name]
+                    self._bind_external_to_draft_row(copy, arr, member_index, st_name)
+                elif assembly is not None and not self.is_array_assembly(assembly):
+                    self.bind_assembly_member(copy, assembly)
+                successor = heir if heir is not None else (siblings[0] if siblings else None)
+                if successor is not None and dfn.BodyId == t:
+                    dfn.BodyId = successor.BodyId
+                if hasattr(getattr(dfn, "Tip", None), "SSStock") and getattr(dfn.Tip, "SSSourceBodyId", "") == t:
+                    dfn.Tip.SSSourceBodyId = successor.BodyId if successor is not None else ""
+                    if successor is None:
+                        dfn.Tip.SSTargetId = ""
+                changed.append(t)
+                continue
             heirs = self.promote_row_sources(link, targets)
             heir = heirs[0] if heirs else None
             copy = self.doc.copyObject(dfn, True)
@@ -774,9 +1512,22 @@ class MoveActions:
         nudged = []
         if op.get("detach"):
             detached_anchors = set()
-            for bid, obj in list(members.items()):
+            moved_stations = set()
+            for bid in list(members):
+                obj = self.bodies().get(bid)
+                if obj is None:
+                    continue
+                members[bid] = obj
                 slot = self.row_slot(obj)
                 if slot is None or slot.SSSource in members:
+                    continue
+                if self.is_array_member(obj) and self.is_draft_row(slot):
+                    key = (obj.arr.Name, obj._entry.get("station", "") or obj.slot_idx)
+                    if key not in moved_stations:
+                        new_arr, st_name = self.move_draft_station(obj, delta)
+                        moved_stations.add((new_arr.Name, st_name))
+                    nudged.append(bid)
+                    del members[bid]
                     continue
                 group = self.assembly_of(obj)
                 if self.separate_row_move(obj, delta):

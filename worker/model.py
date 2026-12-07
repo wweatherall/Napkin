@@ -9,6 +9,7 @@ definition coordinates: new tools must not assume world and local frames coincid
 Entry points: apply, HANDLERS, action_mixins, resolve_face, drawing_face_offset, drawing_owners, edit_frame, boolean."""
 import ast
 import importlib
+import json
 import math
 import os
 
@@ -117,18 +118,308 @@ def action_mixins():
     return found
 
 
+class ArrayMember:
+    """Adapter presenting one station's board in a Draft Ortho/Point Link Array as a Napkin body (H317)."""
+
+    TypeId = "Napkin::ArrayMember"
+    SSRole = "body"
+    ExpressionEngine = ()
+
+    def __init__(self, model, arr, slot_idx, entry, part=None):
+        self._model = model
+        self.arr = arr
+        self.slot_idx = slot_idx
+        self._entry = entry
+        self._part = part
+        info = part if part is not None else entry
+        self.BodyId = info["id"]
+        self._label = info.get("label") or board_label(self.BodyId)
+        self.SSArrayIndex = int(entry.get("index", slot_idx))
+        self.SSArrayNudge = float(entry.get("nudge", 0.0))
+        self.SSPulledFrom = info.get("pulled_from", "")
+        self.Name = f"{arr.Name}#{self.BodyId}"
+        self.Document = arr.Document
+
+    @property
+    def SSArray(self):
+        return "" if self.BodyId == getattr(self.arr, "SSSource", "") else self.arr.Name
+
+    @property
+    def Label(self):
+        return self._label
+
+    @Label.setter
+    def Label(self, value):
+        self._label = value
+        self._model._update_draft_member_field(self.arr, self.BodyId, "label", value)
+
+    @property
+    def SSHidden(self):
+        info = self._part if self._part is not None else self._entry
+        return bool(info.get("hidden", False))
+
+    @SSHidden.setter
+    def SSHidden(self, value):
+        self._model._update_draft_member_field(self.arr, self.BodyId, "hidden", bool(value))
+
+    @property
+    def Visibility(self):
+        return not self.SSHidden
+
+    @property
+    def LinkedObject(self):
+        if self._part is not None:
+            sub = self.arr.Document.getObject(self._part["body_name"])
+            if sub is not None:
+                return sub
+        return self.arr.Base
+
+    @property
+    def Placement(self):
+        local_pl = self._model.draft_slot_local_placement(self.arr, self.slot_idx, self._entry)
+        world_pl = self.arr.Placement.multiply(local_pl)
+        if self._part is not None:
+            sub = self.LinkedObject
+            if sub is not None:
+                world_pl = world_pl.multiply(sub.Placement)
+        return world_pl
+
+    @property
+    def Shape(self):
+        return self._model.world_shape(self)
+
+    @property
+    def InList(self):
+        return []
+
+    @property
+    def OutList(self):
+        return [self.LinkedObject] if self.LinkedObject is not None else []
+
+    @property
+    def PropertiesList(self):
+        return ["BodyId", "SSRole", "SSArray", "SSArrayIndex", "SSArrayNudge", "SSHidden", "Placement", "Label"]
+
+    def __eq__(self, other):
+        return isinstance(other, ArrayMember) and self.arr.Name == other.arr.Name and self.BodyId == other.BodyId
+
+    def __hash__(self):
+        return hash((self.arr.Name, self.BodyId))
+
+    def __repr__(self):
+        return f"<ArrayMember {self.BodyId} in {self.arr.Name}[{self.slot_idx}]>"
+
+
+class ArrayAssembly:
+    """Adapter presenting one station's multi-Body App::Part component in a Draft Link Array as an assembly."""
+
+    TypeId = "Napkin::ArrayAssembly"
+    SSRole = "assembly"
+    SSKind = "component"
+    SSPose = None
+    InList = ()
+
+    def __init__(self, model, arr, slot_idx, entry, members):
+        self._model = model
+        self.arr = arr
+        self.slot_idx = slot_idx
+        self._entry = entry
+        self.AssemblyId = entry["assembly_id"]
+        self.Label = entry.get("assembly_label") or self.AssemblyId
+        self.Name = f"{arr.Name}#asm#{self.AssemblyId}"
+        self.Group = list(members)
+        self.SSAnchor = members[0].BodyId if members else ""
+        self.SSParentArray = arr.Name if entry.get("index", slot_idx) == 0 else ""
+        self.SSPulledPiece = next((m.BodyId for m in members if getattr(m, "SSPulledFrom", "")), "")
+
+    def __eq__(self, other):
+        return isinstance(other, ArrayAssembly) and self.arr.Name == other.arr.Name and self.AssemblyId == other.AssemblyId
+
+    def __hash__(self):
+        return hash((self.arr.Name, self.AssemblyId))
+
+
 class Model(*action_mixins()):
     """Napkin operations on a FreeCAD document. Holds no state of its own."""
 
     def __init__(self, doc):
         self.doc = doc
 
+    # ---------- Draft link array helpers (H317) ----------
+    @staticmethod
+    def is_draft_row(obj):
+        return (obj is not None and getattr(obj, "SSRole", "") == "array"
+                and getattr(obj, "SSArrayKind", "") in ("ortho", "point"))
+
+    @staticmethod
+    def is_ortho_row(obj):
+        return obj is not None and getattr(obj, "SSRole", "") == "array" and getattr(obj, "SSArrayKind", "") == "ortho"
+
+    @staticmethod
+    def is_point_row(obj):
+        return obj is not None and getattr(obj, "SSRole", "") == "array" and getattr(obj, "SSArrayKind", "") == "point"
+
+    @staticmethod
+    def is_array_member(obj):
+        return isinstance(obj, ArrayMember)
+
+    @staticmethod
+    def is_array_assembly(obj):
+        return isinstance(obj, ArrayAssembly)
+
+    @staticmethod
+    def draft_entries(arr):
+        raw = getattr(arr, "SSMembers", "") or "[]"
+        try:
+            return json.loads(raw)
+        except Exception:
+            return []
+
+    @staticmethod
+    def _set_draft_entries(arr, entries):
+        arr.SSMembers = json.dumps(entries, separators=(",", ":"))
+
+    def _update_draft_member_field(self, arr, bid, key, value):
+        entries = self.draft_entries(arr)
+        changed = False
+        for entry in entries:
+            if "parts" in entry:
+                for p in entry["parts"]:
+                    if p["id"] == bid:
+                        p[key] = value
+                        changed = True
+                        break
+            elif entry.get("id") == bid:
+                entry[key] = value
+                changed = True
+                break
+        if changed:
+            self._set_draft_entries(arr, entries)
+
+    def draft_active_slots(self, arr):
+        """Return list of (slot_idx, entry) for active slots in a Draft Ortho or Point Link Array.
+        Tolerates native FreeCAD edits to NumberX or PointObject.Links."""
+        entries = self.draft_entries(arr)
+        kind = getattr(arr, "SSArrayKind", "")
+        if kind == "ortho":
+            n = max(int(getattr(arr, "NumberX", 0)), 0)
+            out = []
+            by_slot = entries[:n]
+            for i in range(n):
+                if i < len(by_slot):
+                    entry = by_slot[i]
+                else:
+                    src = getattr(arr, "SSSource", arr.Name)
+                    entry = {"id": f"{src}_{i + 1}", "index": i, "label": board_label(f"{src}_{i + 1}"),
+                             "hidden": False, "station": "", "external": False, "deleted": False}
+                out.append((i, entry))
+            return out
+        if kind == "point":
+            pt_obj = getattr(arr, "PointObject", None)
+            links = list(getattr(pt_obj, "Links", ())) if pt_obj is not None else []
+            by_station = {e.get("station"): e for e in entries if e.get("station") and not e.get("external") and not e.get("deleted")}
+            out = []
+            for i, vertex in enumerate(links):
+                entry = by_station.get(vertex.Name)
+                if entry is None:
+                    src = getattr(arr, "SSSource", arr.Name)
+                    nid = f"{src}_{i + 1}"
+                    entry = {"id": nid, "index": i, "label": board_label(nid),
+                             "hidden": False, "station": vertex.Name, "external": False, "deleted": False}
+                out.append((i, entry))
+            return out
+        return []
+
+    def draft_slot_local_placement(self, arr, slot_idx, entry):
+        """Slot placement in `arr`'s local frame (before `arr.Placement`)."""
+        base_pl = getattr(getattr(arr, "Base", None), "Placement", None) or App.Placement()
+        kind = getattr(arr, "SSArrayKind", "")
+        if kind == "point":
+            st_name = entry.get("station", "")
+            v = arr.Document.getObject(st_name) if st_name else None
+            if v is None:
+                pt_obj = getattr(arr, "PointObject", None)
+                links = list(getattr(pt_obj, "Links", ())) if pt_obj is not None else []
+                v = links[slot_idx] if slot_idx < len(links) else None
+            pos = V(v.X.Value, v.Y.Value, v.Z.Value) if v is not None else V()
+            pl = App.Placement(pos, App.Rotation())
+        else:
+            step = V(getattr(arr, "IntervalX", V()))
+            pl = App.Placement(step * slot_idx, App.Rotation())
+        return pl.multiply(base_pl) if not base_pl.isIdentity(1e-9) else pl
+
+    def draft_row_members(self, arr):
+        """Yield ArrayMember objects for all live, non-external, non-deleted members of a Draft Link Array."""
+        for slot_idx, entry in self.draft_active_slots(arr):
+            if entry.get("external") or entry.get("deleted"):
+                continue
+            if "parts" in entry:
+                for p in entry["parts"]:
+                    if not p.get("deleted") and not p.get("external"):
+                        yield ArrayMember(self, arr, slot_idx, entry, part=p)
+            else:
+                yield ArrayMember(self, arr, slot_idx, entry)
+
+    def draft_row_assemblies(self, arr):
+        """Yield ArrayAssembly objects for a multi-Body App::Part component Draft Link Array."""
+        for slot_idx, entry in self.draft_active_slots(arr):
+            if entry.get("external") or entry.get("deleted") or not entry.get("assembly_id"):
+                continue
+            members = [ArrayMember(self, arr, slot_idx, entry, part=p)
+                       for p in entry.get("parts", ()) if not p.get("deleted") and not p.get("external")]
+            for bid in entry.get("extra_bodies", ()):
+                extra = next((o for o in self.doc.Objects if getattr(o, "SSRole", "") == "body" and getattr(o, "BodyId", "") == bid), None)
+                if extra is not None:
+                    members.append(extra)
+            if members:
+                yield ArrayAssembly(self, arr, slot_idx, entry, members)
+
+    def row_total_count(self, arr):
+        """Total number of boards/stations in a row (including original and any external unique members)."""
+        if self.is_ortho_row(arr):
+            return max(int(getattr(arr, "NumberX", 1)), 1)
+        if self.is_point_row(arr):
+            entries = self.draft_entries(arr)
+            pt_obj = getattr(arr, "PointObject", None)
+            live_stations = {v.Name for v in getattr(pt_obj, "Links", ())} if pt_obj is not None else set()
+            count = 0
+            for e in entries:
+                if e.get("deleted"):
+                    continue
+                if e.get("external") or e.get("station") in live_stations:
+                    count += 1
+            return max(count, len(live_stations))
+        return int(getattr(arr, "Count", 0)) + 1
+
+    def row_step(self, arr):
+        """World-space step vector between regular slots of `arr`."""
+        if self.is_ortho_row(arr):
+            return arr.Placement.Rotation.multVec(V(arr.IntervalX))
+        if self.is_point_row(arr):
+            return arr.Placement.Rotation.multVec(V(getattr(arr, "SSStep", V())))
+        return V(getattr(arr, "Step", V()))
+
+    def row_span(self, arr):
+        """World-space span vector of `arr`."""
+        if self.is_draft_row(arr):
+            if getattr(arr, "Distributed", False):
+                return arr.Placement.Rotation.multVec(V(getattr(arr, "Span", V())))
+            return self.row_step(arr) * max(self.row_total_count(arr) - 1, 0)
+        if getattr(arr, "Distributed", False):
+            return V(getattr(arr, "Span", V()))
+        return V(getattr(arr, "Step", V())) * int(getattr(arr, "Count", 0))
+
     # ---------- reading the document ----------
     def bodies(self):
         out = {}
         for o in self.doc.Objects:
-            if getattr(o, "SSRole", None) == "body" and o.BodyId:
+            role = getattr(o, "SSRole", None)
+            if role == "body" and o.BodyId:
                 out[o.BodyId] = o
+            elif role == "array" and self.is_draft_row(o):
+                for member in self.draft_row_members(o):
+                    if member.BodyId not in out:
+                        out[member.BodyId] = member
         return out
 
     def body(self, bid):
@@ -138,7 +429,13 @@ class Model(*action_mixins()):
         return obj
 
     def assemblies(self):
-        return {o.AssemblyId: o for o in self.doc.Objects if getattr(o, "SSRole", None) == "assembly"}
+        out = {o.AssemblyId: o for o in self.doc.Objects if getattr(o, "SSRole", None) == "assembly"}
+        for o in self.doc.Objects:
+            if self.is_draft_row(o):
+                for asm in self.draft_row_assemblies(o):
+                    if asm.AssemblyId not in out:
+                        out[asm.AssemblyId] = asm
+        return out
 
     def row_sources(self):
         """The BodyIds that have rows copied from them: one pass over the document, for `row_of` (H265)."""
@@ -153,6 +450,10 @@ class Model(*action_mixins()):
 
     def assembly_of(self, obj):
         """The assembly a board is in (a FreeCAD group of boards, T20), or None."""
+        if self.is_array_member(obj):
+            if obj._part is not None and obj._entry.get("assembly_id"):
+                return self.assemblies().get(obj._entry["assembly_id"])
+            return self.assembly_of(obj.arr)
         for g in obj.InList:
             if getattr(g, "SSRole", None) == "assembly":
                 return g
@@ -246,7 +547,7 @@ class Model(*action_mixins()):
 
     @staticmethod
     def is_instance(obj):
-        return obj.TypeId == "App::Link"
+        return obj.TypeId in ("App::Link", "Napkin::ArrayMember")
 
     @staticmethod
     def is_mirror(obj):
@@ -285,6 +586,15 @@ class Model(*action_mixins()):
 
     @classmethod
     def world_shape(cls, obj):
+        if isinstance(obj, ArrayMember):
+            dfn = obj.LinkedObject
+            tip = getattr(dfn, "Tip", None)
+            base_shape = tip.Shape if tip is not None and not tip.Shape.isNull() else Part.getShape(dfn)
+            if base_shape is None or base_shape.isNull():
+                return Part.Shape()
+            s = base_shape.copy()
+            s.transformShape(obj.Placement.toMatrix(), True)
+            return s
         shape = Part.getShape(obj)
         parent_pl = cls._parent_placement(obj)
         if not parent_pl.isIdentity(1e-9) and shape is not None and not shape.isNull():
@@ -306,14 +616,18 @@ class Model(*action_mixins()):
         while self.is_mirror(obj):
             fr.mirror(obj.Base, obj.Normal)
             obj = self.mirror_source(obj)
-        parent_pl = self._parent_placement(obj)
-        if not parent_pl.isIdentity(1e-9):
-            fr.into(parent_pl)
-        if self.is_instance(obj):
+        if self.is_array_member(obj):
             fr.into(obj.Placement)
             obj = obj.LinkedObject
         else:
-            fr.into(obj.Placement)
+            parent_pl = self._parent_placement(obj)
+            if not parent_pl.isIdentity(1e-9):
+                fr.into(parent_pl)
+            if self.is_instance(obj):
+                fr.into(obj.Placement)
+                obj = obj.LinkedObject
+            else:
+                fr.into(obj.Placement)
         if not self.is_board_container(obj):
             raise OpError(f"'{obj.Label}' is not a Napkin board")
         return obj, fr
@@ -724,6 +1038,7 @@ class Model(*action_mixins()):
             changed = getattr(self, "op_" + op["type"])(op)
         if not native:
             return changed
+        self.sync_draft_visibility()
         self.doc.recompute()  # Resolve native features and expressions before reading fit frames.
         fitted = plane_fit.refit_changed(self, fit_inputs)
         if fitted:

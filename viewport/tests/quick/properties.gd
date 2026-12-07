@@ -567,10 +567,10 @@ func _panel_values() -> void:
 	panel.submit_value(_value(panel, "position/position.y"), "250")
 	await harness._wait_confirm()
 	await harness._wait_properties()
-	harness._ok("H285 typing a copy's position takes it out of the row in one move",
+	harness._ok("H285 typing a copy's position moves its station in one move",
 		m.ops.back().type == "move" and m.ops.back().get("detach", false)
-		and is_equal_approx(harness._bbox(harness.id("b2"))[1], harness._bbox(harness.id("b1"))[1] + 250.0)
-		and not _input_of(panel, "position.y").has_node("dashed"), [m.ops.back(), harness._bbox(harness.id("b2"))])
+		and is_equal_approx(harness._bbox(harness.id("b2"))[1], harness._bbox(harness.id("b1"))[1] + 250.0),
+		[m.ops.back(), harness._bbox(harness.id("b2"))])
 	m.undo()
 	await harness._wait_confirm()
 	await harness._wait_properties()

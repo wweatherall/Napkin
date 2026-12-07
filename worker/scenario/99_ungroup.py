@@ -153,9 +153,9 @@ def run(ctx):
             ("the assembly is gone (one member was left)", "ug_frame" not in b["groups"], b["groups"]),
             ("nothing moved", [b["boards"][k]["box"][:3] for k in ("ug_rail", "ug_rail2", "ug_rail3", "ug_stile")]
              == [(11000, 0, 0), (11000, 100, 0), (11000, 200, 0), (11000, 500, 0)], b["boards"]),
-            ("still a row", holder is not None and holder.Count == 2
+            ("still a row", holder is not None and model.row_total_count(holder) == 3
              and all(getattr(model.body(k), "SSArray", "") == holder.Name for k in ("ug_rail2", "ug_rail3")),
-             holder and holder.Count)]
+             holder and model.row_total_count(holder))]
         # The row still works: moving the rail moves its copies.
         with ctx.affects("ug_rail2", "ug_rail3"):
             ctx.S.sync(FIX + row + [_ungroup("ug_u", "ug_rail"),
