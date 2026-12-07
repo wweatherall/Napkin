@@ -466,3 +466,7 @@
 ### 2026-12-06 21:25 — H328 (claude, eb73d8f4-13cd-44a3-94df-a15597e50985, first submit)
 - **How was working on this job in our code base?** The brief was clear; the Result line is only the vertex-to-rounded-box excess, which is 0 by construction for a draft inside it.
 - **Any improvements you can think of?** A quick-test helper to fetch a section's screenshots path would save digging through scratch folders.
+
+### 2026-12-06 22:11 — H329 (gemini, bc2cadb7-20c4-4c47-b67d-d1c81df6ce75, first submit)
+- **How was working on this job in our code base?** Clean digest brief; tools/freecad_probe.py made checking Untitled.FCStd's Fillet BoundBox before vs after tessellate(0.1) take seconds.
+- **Any improvements you can think of?** none
