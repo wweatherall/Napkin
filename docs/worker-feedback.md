@@ -505,3 +505,7 @@
 ### 2026-12-06 23:49 — H318 (codex, 01a24eb7-17e0-76e1-a082-4448d3b7a2ba, first submit)
 - **How was working on this job in our code base?** A58 resolved the cut scope. H314's native fixtures and H330's per-station shape helpers made the implementation and its checks concrete.
 - **Any improvements you can think of?** Put the one-copy, Draft-row, and vertically stacked LinearPattern cases beside the component fixture early. They exposed outside-scope issues that horizontal copies could not show.
+
+### 2026-12-07 00:22 — H311 (codex, 01a24f10-8a3b-7bf0-ad47-c2083fe56d8e, first submit)
+- **How was working on this job in our code base?** The brief pinned the operation semantics and cube volumes. The scope answer let the Solid Tools drafts use the same confirmation and replacement lifecycle as the other tools.
+- **Any improvements you can think of?** Include overlapping receivers, a single linked copy, and a Draft component row in future Boolean briefs so the native storage and scope cases are exercised together.

@@ -264,6 +264,9 @@ try:
     check("hello carries the protocol version (serve.py PROTOCOL_VERSION), the same main.gd checks for",
           ha.get("protocol") == version == window_version,
           (ha.get("protocol"), version, window_version))
+    solid = ha.get("op_contracts", {}).get("solid")
+    check("hello advertises both sides of the Solid Tools journal contract",
+          solid == {"creates": ["id"], "refers_to": ["targets"]}, solid)
     check("hello echoes its seq (T70)", ha and ha.get("seq") == 11 and hb["seq"] is None, (ha, hb))
 
     oa = a.ask({"cmd": "open", "model": m1, "fresh": True, "seq": 12}, "open")

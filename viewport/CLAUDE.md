@@ -123,6 +123,10 @@ evaluator; this side predicts. The top-level CLAUDE.md has the overview; docs/pr
 - Tools and tests `preload("res://main.gd")` for typing; main.gd `load()`s them at runtime (no preload cycle).
   No `class_name`: Godot run from the command line doesn't register new global class names.
 
+Tools > Solid Tools (I95) enables Union, Subtract, Intersect and Trim with at least two boards selected.
+Pick order sets the cutter or the surviving ID. Union outlines the result for two axis-aligned boxes and outlines the inputs for other shapes. Subtract and Trim
+preview the remaining stock when both meshes are axis-aligned boxes. FreeCAD confirms the geometry.
+
 Construction guides (I90): the presenter draws the active `guide` entries after the latest `delete_guides`
 on every document sync, including open, undo, redo and rejection. The saved lines extend 10 m to either side.
 Inference gives guide points endpoint priority and checks guide crossings after midpoints and before edges.

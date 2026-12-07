@@ -6,6 +6,19 @@ extends RefCounted
 ## Entry points: make_menus, run, update_menu_checks, update_units_menu, build_materials_menu, update_wood_checks.
 
 const Units := preload("res://units.gd")
+const Geo := preload("res://tool_geometry.gd")
+const SOLID_TOOLS := ["Union", "Subtract", "Intersect", "Trim"]
+
+var _solid_menu := RID()
+var _selection
+var _presenter
+var _sync_solid: Callable
+
+
+func bind_solids(selection, presenter, sync: Callable) -> void:
+	_selection = selection
+	_presenter = presenter
+	_sync_solid = sync
 
 var m                                     # main.gd: tool registry, window and model commands
 
@@ -53,10 +66,125 @@ func make_menus() -> void:
 			else:
 				NativeMenu.add_item(rid, it[0], run, Callable(), it[1], it[2])
 		NativeMenu.add_submenu_item(main_menu, group[0], rid)
+	_build_solid_menu()
 	update_menu_checks()
 	_build_units_menu()
 	NativeMenu.set_popup_open_callback(menus["Edit"], update_ungroup_item)   # the board list changes without a signal
 	update_ungroup_item()
+
+
+func _build_solid_menu() -> void:
+	_solid_menu = NativeMenu.create_menu()
+	for label in SOLID_TOOLS:
+		NativeMenu.add_item(_solid_menu, label, run, Callable(), "solid:" + label.to_lower())
+	NativeMenu.add_submenu_item(menus["Tools"], "Solid Tools", _solid_menu)
+	NativeMenu.set_popup_open_callback(menus["Tools"], _update_solid_menu)
+	NativeMenu.set_popup_open_callback(_solid_menu, _update_solid_menu)
+	_update_solid_menu()
+
+
+func _solid_targets() -> Array:
+	return _selection.selection.filter(func(id):
+		return _presenter.body_tris.has(id) and not _selection.is_hidden(id))
+
+
+func _update_solid_menu() -> void:
+	var disabled := _solid_targets().size() < 2
+	for i in NativeMenu.get_item_count(_solid_menu):
+		NativeMenu.set_item_disabled(_solid_menu, i, disabled)
+
+
+func _run_solid(kind: String) -> void:
+	var ids := _solid_targets()
+	if ids.size() < 2: return
+	var op: Dictionary = _add_op.call("solid", {"kind": kind, "targets": ids,
+		"inside": not _selection.context.is_empty() and not _selection.context.begins_with("row:")}, false)
+	_selection.set_selection([])
+	_preview_solid(op, kind, ids)
+	_sync_solid.call()
+
+
+func _preview_solid(op: Dictionary, kind: String, ids: Array) -> void:
+	var first := _box_bounds(_presenter.body_tris[ids[0]])
+	var second := _box_bounds(_presenter.body_tris[ids[1]])
+	var two_boxes := ids.size() == 2 and first.has_volume() and second.has_volume()
+	if kind == "union":
+		var combined := PackedVector3Array()
+		var outline := PackedVector3Array()
+		if two_boxes:
+			combined = _box_result(first, second, false)
+			outline = Geo.feature_edges(combined)
+		else:
+			for id in ids:
+				combined.append_array(_presenter.body_tris[id])
+				outline.append_array(_presenter.body_edges.get(id, PackedVector3Array()))
+		_presenter.present_draft(op, [{"outline": outline, "line_color": Color(0.92, 0.63, 0.24)}],
+			{"bodies": ids, "origin": combined[0], "tris": combined, "is_new": false, "attach": "confirmed"})
+		return
+	if kind not in ["subtract", "trim"] or not two_boxes: return
+	var overlap := second.intersection(first)
+	if not overlap.has_volume() or overlap == second: return
+	var carved := _box_result(second, overlap, true)
+	var pieces := [{"tris": carved, "style": "cut", "line_color": Color(0.58, 0.36, 0.84),
+		"body_id": ids[1], "replace": true, "volume_mm3": second.get_volume() - overlap.get_volume()}]
+	if kind == "subtract": pieces.append({"body_id": ids[0], "remove": true})
+	_presenter.present_draft(op, pieces, {"bodies": [ids[1]], "origin": overlap.get_center(),
+		"tris": carved, "is_new": false, "attach": "drafts", "oriented": true})
+
+
+static func _box_bounds(tris: PackedVector3Array) -> AABB:
+	# A cuboid has two triangles per face, with each triangle on a bounding plane.
+	if tris.size() != 36: return AABB()
+	var box := AABB(tris[0], Vector3.ZERO)
+	for p in tris: box = box.expand(p)
+	for i in range(0, tris.size(), 3):
+		var on_side := false
+		for axis in 3:
+			var x := tris[i][axis]
+			if (is_equal_approx(x, box.position[axis]) or is_equal_approx(x, box.end[axis])) \
+					and is_equal_approx(x, tris[i + 1][axis]) and is_equal_approx(x, tris[i + 2][axis]):
+				on_side = true
+		if not on_side: return AABB()
+	return box
+
+
+static func _box_result(first: AABB, second: AABB, cut: bool) -> PackedVector3Array:
+	# Trace exposed faces of the grid made by the two boxes' planes.
+	var axes := []
+	for axis in 3:
+		var cuts := [first.position[axis], first.end[axis], second.position[axis], second.end[axis]]
+		cuts.sort()
+		var distinct := []
+		for x in cuts:
+			if distinct.is_empty() or x > distinct.back(): distinct.append(x)
+		axes.append(distinct)
+	var cells := {}
+	for x in axes[0].size() - 1:
+		for y in axes[1].size() - 1:
+			for z in axes[2].size() - 1:
+				var lo := Vector3(axes[0][x], axes[1][y], axes[2][z])
+				var hi := Vector3(axes[0][x + 1], axes[1][y + 1], axes[2][z + 1])
+				var center := (lo + hi) * 0.5
+				var kept := first.has_point(center)
+				kept = (kept and not second.has_point(center)) if cut else (kept or second.has_point(center))
+				if kept: cells[Vector3i(x, y, z)] = AABB(lo, hi - lo)
+	var tris := PackedVector3Array()
+	for key: Vector3i in cells:
+		var cell: AABB = cells[key]
+		for axis in 3:
+			var step := Vector3i.ZERO
+			step[axis] = 1
+			var u := Vector3.ZERO
+			var v := Vector3.ZERO
+			u[(axis + 1) % 3] = cell.size[(axis + 1) % 3]
+			v[(axis + 2) % 3] = cell.size[(axis + 2) % 3]
+			if not cells.has(key - step):
+				var p := cell.position
+				tris.append_array([p, p + u, p + u + v, p, p + u + v, p + v])
+			if not cells.has(key + step):
+				var p := cell.end - u - v
+				tris.append_array([p, p + u + v, p + u, p, p + v, p + u + v])
+	return tris
 
 
 func update_ungroup_item() -> void:
@@ -114,6 +242,9 @@ func run(tag) -> void:
 	var now := Time.get_ticks_msec()
 	if now - int(menu_last.get(tag, -1000)) < 150: return        # the menu and the key both fired
 	menu_last[tag] = now
+	if String(tag).begins_with("solid:"):
+		_run_solid(String(tag).substr(6))
+		return
 	if m.tools.has(tag): m.set_tool(tag); return      # a tool's id (tool_registry.gd)
 	match tag:
 		"preferences": m._open_preferences()

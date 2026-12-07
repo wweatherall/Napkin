@@ -212,9 +212,16 @@ func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 	m.drafts_root.add_child(root)
 	drafts[op.id] = root
 	for piece in pieces:
+		if piece.has("outline"):
+			root.add_child(lines(piece.outline, piece.line_color))
+			continue
+		if piece.get("remove", false):
+			if not _draft_bodies.has(op.id): _draft_bodies[op.id] = {}
+			_draft_bodies[op.id][piece.body_id] = {"remove": true, "replace": true}
+			continue
 		var tris: PackedVector3Array = piece.tris
 		var surface := MeshInstance3D.new()
-		surface.mesh = tri_mesh(tris, m.mat_cut if piece.style == "cut" else m.mat_draft)
+		surface.mesh = tri_mesh(tris, m.mat_cut if piece.style == "cut" else m.mat_draft, wave.get("oriented", false))
 		var segments := Geo.feature_edges(tris)
 		surface.add_child(lines(segments, piece.line_color))
 		root.add_child(surface)
@@ -236,6 +243,7 @@ func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 			for old in m.bodies_root.find_children(id, "MeshInstance3D", true, false):
 				old.visible = false
 
+	if op.type == "solid": reconcile()
 	if op.type in ["push_pull", "new_board"] and not op.target.has("region"): profiles.drop_draft(op.target.get("rect", ""))
 	var bodies: Array = wave.bodies
 	waves.begin_wave(op.id, wave.origin, wave.tris, wave.is_new, bodies[0] if op.type in ["push_pull", "new_board", "resize_stock"] or op.has("cut") else bodies)
@@ -331,7 +339,7 @@ func build_grid_and_axes(parent: Node3D) -> ShaderMaterial:
 	return grid_mat
 
 
-func tri_mesh(tris_m: PackedVector3Array, mat: Material) -> ArrayMesh:
+func tri_mesh(tris_m: PackedVector3Array, mat: Material, oriented := false) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var c := Vector3.ZERO
@@ -342,7 +350,7 @@ func tri_mesh(tris_m: PackedVector3Array, mat: Material) -> ArrayMesh:
 		var a := Geo.m2g(tris_m[i]); var b := Geo.m2g(tris_m[i + 1]); var d := Geo.m2g(tris_m[i + 2])
 		var n := (b - a).cross(d - a).normalized()
 		var mid := (a + b + d) / 3.0
-		if n.dot(mid - Geo.m2g(c)) < 0: n = -n
+		if oriented or n.dot(mid - Geo.m2g(c)) < 0: n = -n
 		if (b - a).cross(d - a).dot(n) > 0:   # Godot front faces are clockwise
 			var t := b; b = d; d = t
 		for p in [a, b, d]:
@@ -524,13 +532,16 @@ func reconcile() -> void:
 	for oid in _draft_bodies:                        # oldest first: the newest draft of a board wins
 		for bid in _draft_bodies[oid]:
 			var piece: Dictionary = _draft_bodies[oid][bid]
-			body_tris[bid] = piece["tris"]; body_verts[bid] = piece["verts"]; body_edges[bid] = piece["edges"]
 			if piece["replace"]: replaced[bid] = true
+			if piece.get("remove", false):
+				body_tris.erase(bid); body_verts.erase(bid); body_edges.erase(bid)
+			else:
+				body_tris[bid] = piece["tris"]; body_verts[bid] = piece["verts"]; body_edges[bid] = piece["edges"]
 	for node in m.bodies_root.get_children():
 		if not node.has_meta("body_mesh"): continue
 		node.visible = not replaced.has(String(node.name))
 		node.set_meta("ss_hidden", false)            # apply_context decides Hide and Delete afresh
-	selection_view.apply_context()
+	apply_context()
 
 
 # ---------------- confirmed states (T10) ----------------
@@ -713,6 +724,12 @@ var mat_hidden_ghost: StandardMaterial3D:
 
 func apply_context() -> void:
 	selection_view.apply_context()
+	for oid in _draft_bodies:
+		for bid in _draft_bodies[oid]:
+			if not _draft_bodies[oid][bid].get("remove", false): continue
+			for old in m.bodies_root.find_children(bid, "MeshInstance3D", true, false):
+				for child in old.get_children():
+					if child is StaticBody3D: child.collision_layer = 0
 
 
 func show_selection() -> void:

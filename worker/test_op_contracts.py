@@ -182,6 +182,8 @@ def _prepare_op(m, op_id, contract, include_optional, shared):
         op.pop("group", None)             # The Option group has its own sample below.
         if include_optional:
             op["outside"] = False         # Assembly and fit are exercised on the ordinary new-board path.
+    elif op_type == "solid":
+        op.update(kind="union", targets=[_make_board(m, "solid_a"), _make_board(m, "solid_b", origin_x=50)])
     elif op_type == "fillet":
         bid = _make_board(m, "filleted")
         op["targets"] = [{"body": bid, "a": [0.0, 0.0, 18.0], "b": [100.0, 0.0, 18.0]}]
