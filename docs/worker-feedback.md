@@ -527,3 +527,7 @@
 ### 2026-12-07 09:11 — H345 (gemini, bc6d2538-900a-4e94-92fc-88bbf30da1a6, first submit)
 - **How was working on this job in our code base?** Smooth job; note that freecadcmd sets sys.executable to freecadcmd itself, so spawning Python CLI tools from a freecadcmd test needs shutil.which('python3').
 - **Any improvements you can think of?** None; RUN_ONE_TEST.sh and TEST_YOUR_CODE_FAST.sh gave fast, clear feedback.
+
+### 2026-12-07 10:11 — H348 (claude, 7283c344-cf5a-4e77-8335-f6609efd0a1c, first submit)
+- **How was working on this job in our code base?** Brief was clear; the monitor's history was stale so the live path was checked with a fake history file.
+- **Any improvements you can think of?** A CODEX_USAGE_DIR-style fixture in a test would keep the live path covered; workflow tools get no tests so none added.
