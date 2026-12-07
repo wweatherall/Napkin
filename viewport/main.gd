@@ -6,7 +6,7 @@ extends Node3D
 ## camera_rig.gd, tool picking, model switching, rejection wave/status glue, and legacy m.* forwarders (_lines,
 ## _begin_wave, draft_bboxes, force_reject_next, selection property forwarders). Runtime-loads tools and tests
 ## while those preload Main, avoiding preload cycles; tool_context, tool_geometry, inference and appearance never
-## reference Main. PROTOCOL_VERSION lives here (bumped with serve.py).
+## reference Main.
 ## Entry points: _ready, _make_tools, _make_tool_context, sync, _on_worker, _on_synced, _on_op_removed,
 ## switch_model, _request_properties, _on_properties, _edit_property.
 
@@ -816,8 +816,6 @@ var _first_open := true
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 var op_contracts: Dictionary = {}   # op_type -> {"creates", "refers_to"} from hello (H298)
-# The worker reports its own (worker/serve.py PROTOCOL_VERSION) in hello; a worker speaking another isn't shared.
-const PROTOCOL_VERSION := 44
 
 
 func _send_open() -> void:

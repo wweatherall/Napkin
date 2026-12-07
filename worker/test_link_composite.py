@@ -259,11 +259,11 @@ try:
           ha and hb and ha["app"] == "napkin" and ha["pid"] == hb["pid"] and len(ha["worker"]) == 32, (ha, hb))
     with open(os.path.join(HERE, "serve.py")) as f:
         version = int(re.search(r"^PROTOCOL_VERSION = (\d+)$", f.read(), re.M).group(1))
-    with open(os.path.join(HERE, "..", "viewport", "main.gd")) as f:
-        window_version = int(re.search(r"^const PROTOCOL_VERSION := (\d+)$", f.read(), re.M).group(1))
-    check("hello carries the protocol version (serve.py PROTOCOL_VERSION), the same main.gd checks for",
-          ha.get("protocol") == version == window_version,
-          (ha.get("protocol"), version, window_version))
+    with open(os.path.join(HERE, "..", "viewport", "worker_process.gd")) as f:
+        window_minimum = int(re.search(r"^const MIN_PROTOCOL := (\d+)$", f.read(), re.M).group(1))
+    check("hello carries the protocol version (serve.py PROTOCOL_VERSION), at least the minimum the window speaks (worker_process.gd MIN_PROTOCOL)",
+          ha.get("protocol") == version >= window_minimum,
+          (ha.get("protocol"), version, window_minimum))
     solid = ha.get("op_contracts", {}).get("solid")
     check("hello advertises both sides of the Solid Tools journal contract",
           solid == {"creates": ["id"], "refers_to": ["targets"]}, solid)
