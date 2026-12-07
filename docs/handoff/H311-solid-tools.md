@@ -1,6 +1,6 @@
 ### H311 — Solid tools: Union, Subtract, Intersect, Trim
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: queued (after H318) | For: large
+Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: large
 
 Completes: T250 | Builds on: H308
 
