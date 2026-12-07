@@ -449,6 +449,7 @@ class AssemblyActions:
                 entries = self.draft_entries(lp)
                 lp_op, lp_source = lp.SSOp, lp.SSSource
                 outside = self.outside_dependents(lp)
+                post_pattern = self.take_post_pattern_pushes(body, lp)
                 self.rebind_outside_through(outside, lp.Name, body)
                 lp_dist, lp_span = bool(getattr(lp, "Distributed", False)), V(getattr(lp, "Span", V()))
                 base_feat = lp.BaseFeature
@@ -482,6 +483,7 @@ class AssemblyActions:
                 if lp_dist and occ > 1:
                     for c in "xyz":
                         arr_o.setExpression(f"IntervalX.{c}", f"Span.{c} * 1 mm / (NumberX - 1)")
+                self.restore_post_pattern_pushes(arr_o, post_pattern, outside)
                 self.rebind_outside_row(outside, body, arr_o)
                 source = self.body(source.BodyId)
                 siblings = [self.body(s.BodyId) for s in siblings if s.BodyId in self.bodies()]

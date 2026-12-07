@@ -156,7 +156,7 @@ class PushActions:
                 continue
         return False
 
-    def _find_floor_cutter(self, container, direction, face_normal, point):
+    def _find_floor_cutter(self, container, direction, face_normal, point, *, include_outside=False):
         """Find the first Part::Extrusion or PartDesign::Pocket cutter in container whose far end is the floor at (point, face_normal)."""
         u = unit(direction)
         axis = self._axis_of(u)
@@ -172,6 +172,8 @@ class PushActions:
                     patterns[orig.Name] = o
         for b in container.Group:
             if b.TypeId == "PartDesign::Pocket":
+                if getattr(b, "SSOutsideTarget", "") and not include_outside:
+                    continue
                 if getattr(b, "SSThrough", False) or getattr(b, "Type", "") == "ThroughAll" or self._has_expr(b, "Length2"):
                     continue
                 sk, sd = self._pd_pocket_dir(b)
@@ -432,7 +434,8 @@ class PushActions:
             frame = self._outside_frame(outside)
             self._bind_outside_placement(c, frame, pose)
             self._tag_outside_scope(c, outside)
-            self._stack_outside_piece(c, outside, frame, oid)
+            if not self.is_linear_row(outside):
+                self._stack_outside_piece(c, outside, frame, oid)
         elif siblings:                           # A50: both boards keep their own shared definitions
             changed = self.attach_linked_pull(source, c, siblings, group, self.pulled_assembly_name(group), assembly)
         elif group:                              # A53 (⌥): separate Body, both in one App::Part component
@@ -619,7 +622,7 @@ class PushActions:
             set_label(run_sk, "Hole run sketch")
         return tip
 
-    def _push_partdesign(self, op, target, c, fr, world_face, n, on, pl, loose, geom):
+    def _push_partdesign(self, op, target, c, fr, world_face, n, on, pl, loose, geom, *, after_pattern=False):
         d = float(op["distance"])
         tgt = op["target"]
         oid = op["id"]
@@ -631,9 +634,11 @@ class PushActions:
         floor_feat = None
         if to_face is not None:
             floor_feat = self._find_floor_cutter(
-                c, cut_dir, fr.dir(vec(to_face["normal"])), fr.pt(vec(to_face["point"])))
+                c, cut_dir, fr.dir(vec(to_face["normal"])), fr.pt(vec(to_face["point"])), include_outside=after_pattern)
         tied_to = (getattr(floor_feat, "SSOp", "") or floor_feat.Name) if floor_feat is not None else ""
-        feat = self._try_join_pd_run(c, world_face, fr, pl, loose, geom, d, oid, through, tied_to, local_n, cut_dir)
+        feat = None
+        if not after_pattern:
+            feat = self._try_join_pd_run(c, world_face, fr, pl, loose, geom, d, oid, through, tied_to, local_n, cut_dir)
         if feat is None:
             sk_label = "Cut sketch" if d < 0 else "Push sketch"
             if pl is not None and geom[0] != "poly":
@@ -660,18 +665,30 @@ class PushActions:
                 sz = unit(sk.Placement.Rotation.multVec(V(0, 0, 1)))
             if d < 0:
                 rev = cut_dir.dot(sz) > 0
-                feat = self.pd_pocket(c, sk, abs(d), "Cut", through=through, reversed_dir=rev, oid=oid, tied_to=tied_to)
+                feat = self.pd_pocket(c, sk, abs(d), "Cut", through=through and not after_pattern,
+                                      reversed_dir=rev, oid=oid, tied_to=tied_to, after_pattern=after_pattern)
+                if through and after_pattern:
+                    add_props(feat, SSThrough=True)
+                    limits = self._outside_limits(target, n * -1, abs(d))
+                    if limits:
+                        feat.SideType = "Two sides"
+                        feat.setExpression("Length", limits[0])
+                        feat.setExpression("Length2", limits[1])
                 if floor_feat is not None:
                     self.tie_pd_pocket_to_floor(feat, sk, floor_feat, cut_dir)
             else:
                 rev = cut_dir.dot(sz) < 0
-                feat = self.pd_pad(c, sk, abs(d), "Push", reversed_dir=rev, oid=oid)
+                feat = self.pd_pad(c, sk, abs(d), "Push", reversed_dir=rev, oid=oid, after_pattern=after_pattern)
+        if after_pattern:
+            add_props(feat, SSOutsideTarget=on)
         self.doc.recompute()
         if d > 0 and (c.Tip.Shape.isNull() or not c.Tip.Shape.Solids):
             status = getattr(c.Tip, "getStatusString", lambda: "")()
             if "multiple solids" in status.lower():
                 raise OpError("the new piece doesn't touch the board it was drawn on")
         self.check_result(before, c.Tip.Shape, d)
+        if after_pattern and self.world_shape(target).isNull():
+            raise OpError("operation removed the whole body", about=[on])
         return [on]
 
     def _push_outside_scope(self, bid):
@@ -733,7 +750,7 @@ class PushActions:
         base.Visibility = piece.Visibility = False
         result.Visibility = True
 
-    def _outside_through(self, tool, target, direction, depth):
+    def _outside_limits(self, target, direction, depth, reverse=0):
         """Grow the cutter with the picked board's upstream stock in its own axes."""
         _, frame = self.edit_frame(target)
         local = unit(frame.dir(direction))
@@ -750,11 +767,19 @@ class PushActions:
         coordinate = "XYZ"[axis]
         far, near = ("Max", "Min") if local[axis] > 0 else ("Min", "Max")
         sign = 1 if local[axis] > 0 else -1
-        for prop, side, initial, sense in (("LengthFwd", far, depth, sign), ("LengthRev", near, 0, -sign)):
+        limits = []
+        for side, initial, sense in ((far, depth, sign), (near, reverse, -sign)):
             edge = coordinate + side
             offset = initial - sense * getattr(upstream.Shape.BoundBox, edge)
             extent = f"{reference}.Shape.BoundBox.{edge}"
-            tool.setExpression(prop, f"max(0; {offset!r} + ({sense}) * {extent}) * 1 mm")
+            limits.append(f"max(0; {offset!r} + ({sense}) * {extent}) * 1 mm")
+        return limits
+
+    def _outside_through(self, tool, target, direction, depth, reverse=0):
+        limits = self._outside_limits(target, direction, depth, reverse)
+        if limits:
+            tool.setExpression("LengthFwd", limits[0])
+            tool.setExpression("LengthRev", limits[1])
         add_props(tool, SSThrough=True)
 
     def _tie_outside_to_floor(self, tool, scope, direction, ref, depth):
@@ -792,30 +817,109 @@ class PushActions:
         self._bind_outside_placement(sketch, frame, pose)
         tool = self.extrusion(sketch, direction, distance, "Row cut tool" if distance < 0 else "Row pull tool")
         tool.DirMode = "Normal"
-        owner = frame.getParentGeoFeatureGroup()
-        if owner is not None:
-            owner.addObject(tool)
         if op.get("through") and distance < 0:
             self._outside_through(tool, target, direction, abs(distance))
         elif op.get("to_face") is not None:
             self._tie_outside_to_floor(tool, scope, direction, op["to_face"], abs(distance))
-        result = self.doc.addObject("Part::Cut" if distance < 0 else "Part::Fuse", "OutsideFeature")
-        if owner is not None:
-            owner.addObject(result)
-        set_label(result, "Outside cut" if distance < 0 else "Outside pull")
-        result.Base, result.Tool = base, tool
-        result.Refine = True
-        add_props(result, SSRole="outside-feature", SSOp=op["id"])
-        self._tag_outside_scope(result, scope)
+        result = self._stack_outside_tool(scope, frame, base, tool, distance < 0, op["id"])
         if loose and profile is not None:
             self._remove_loose_drawing(profile)
-        base.Visibility = tool.Visibility = sketch.Visibility = False
-        result.Visibility = True
         self.doc.recompute()
         self.check_result(before, self.world_shape(result), distance)
         if self.world_shape(target).isNull():
             raise OpError("operation removed the whole body", about=[target.BodyId])
         return [target.BodyId]
+
+    def _stack_outside_tool(self, scope, frame, base, tool, cut, oid):
+        owner = frame.getParentGeoFeatureGroup()
+        if owner is not None:
+            owner.addObject(tool)
+        result = self.doc.addObject("Part::Cut" if cut else "Part::Fuse", "OutsideFeature")
+        if owner is not None:
+            owner.addObject(result)
+        set_label(result, "Outside cut" if cut else "Outside pull")
+        result.Base, result.Tool = base, tool
+        result.Refine = True
+        add_props(result, SSRole="outside-feature", SSOp=oid)
+        self._tag_outside_scope(result, scope)
+        base.Visibility = tool.Visibility = tool.Base.Visibility = False
+        result.Visibility = True
+        return result
+
+    @staticmethod
+    def post_pattern_pushes(body, pattern):
+        return [feature for feature in body.Group if getattr(feature, "SSOutsideTarget", "")
+                and pattern in feature.OutListRecursive]
+
+    def take_post_pattern_pushes(self, body, pattern):
+        """Detach editable sketches before removing the LinearPattern."""
+        features = self.post_pattern_pushes(body, pattern)
+        pushes = []
+        for feature in features:
+            sketch = feature.Profile[0]
+            cut = feature.TypeId == "PartDesign::Pocket"
+            pushes.append(dict(sketch=sketch, pose=sketch.getGlobalPlacement(), cut=cut,
+                               reversed_dir=bool(feature.Reversed) != cut, depth=feature.Length.Value,
+                               reverse=feature.Length2.Value if str(feature.SideType) == "Two sides" else 0,
+                               through=getattr(feature, "SSThrough", False), oid=feature.SSOp,
+                               floor=getattr(feature, "SSTiedTo", "")))
+        if features:
+            body.Tip = pattern
+        for feature, push in reversed(list(zip(features, pushes))):
+            name = feature.Name
+            body.removeObject(feature)
+            self.doc.removeObject(name)
+            body.removeObject(push["sketch"])
+        return pushes
+
+    def restore_unique_pushes(self, body, placement, pushes, affected):
+        """Restore only the post-pattern edits that changed the copy being made unique."""
+        restored = {}
+        for push in pushes:
+            sketch = push["sketch"]
+            if push["oid"] not in affected:
+                self.doc.removeObject(sketch.Name)
+                continue
+            body.addObject(sketch)
+            sketch.Placement = placement.inverse().multiply(push["pose"])
+            if push["cut"]:
+                feature = self.pd_pocket(body, sketch, push["depth"], "Outside cut", through=push["through"],
+                                         reversed_dir=not push["reversed_dir"], oid=push["oid"], tied_to=push["floor"])
+                if (floor := restored.get(push["floor"])) is not None:
+                    direction = sketch.Placement.Rotation.multVec(V(0, 0, -1 if push["reversed_dir"] else 1))
+                    self.tie_pd_pocket_to_floor(feature, sketch, floor, direction)
+            else:
+                feature = self.pd_pad(body, sketch, push["depth"], "Outside pull",
+                                      reversed_dir=push["reversed_dir"], oid=push["oid"])
+            restored[push["oid"]] = feature
+
+    def restore_post_pattern_pushes(self, row, pushes, companions):
+        """On a Draft row, reuse the post-pattern profiles in editable Part booleans."""
+        if not pushes and not companions:
+            return
+        self.doc.recompute()
+        tools = {}
+        for push in pushes:
+            sketch = push["sketch"]
+            self._bind_outside_placement(sketch, row, push["pose"])
+            direction = push["pose"].Rotation.multVec(V(0, 0, -1 if push["reversed_dir"] else 1))
+            tool = self.extrusion(sketch, direction, push["depth"], "Outside tool")
+            tool.DirMode = "Normal"
+            tool.Reversed = push["reversed_dir"]
+            tool.LengthRev = push["reverse"]
+            if push["through"]:
+                self._outside_through(tool, self.body(row.SSSource), direction, push["depth"], push["reverse"])
+            elif (floor := tools.get(push["floor"])) is not None:
+                offset = push["depth"] - floor.LengthFwd.Value
+                tool.setExpression("LengthFwd", f"{floor.Name}.LengthFwd + ({offset!r}) * 1 mm")
+            tools[push["oid"]] = tool
+            self._stack_outside_tool(row, row, self._outside_input(row, row), tool, push["cut"], push["oid"])
+            self.doc.recompute()
+        # Independent Option Bodies were outside the patterned Body, even if cut profiles crossed them.
+        for piece in companions:
+            if piece.SSRole == "body" and not any(
+                    feature.TypeId == "Part::Compound" and piece in feature.Links for feature in companions):
+                self._stack_outside_piece(piece, row, row, piece.Tip.SSOp)
 
     def _push_boolean(self, op):
         d = float(op["distance"])
@@ -828,9 +932,25 @@ class PushActions:
 
         # draw-on-face edit: the feature lands in the target board's own frame
         target = self.body(on)
-        if op.get("outside"):
+        pattern = target.arr if self.is_array_member(target) and self.is_linear_row(target.arr) else None
+        outside = bool(op.get("outside"))
+        separate = getattr(target, "SSOutsideScope", None)
+        if outside and pattern is None and not self.is_linear_row(separate):
             return self._push_outside(op, target, world_face, n, pl, loose)
         c, fr = self.edit_frame(target)
+        if pattern is not None and outside:
+            fr = Frame()
+            fr.into(self._parent_placement(c).multiply(c.Placement))
+            return self._push_partdesign(op, target, c, fr, world_face, n, on, pl, loose, geom,
+                                         after_pattern=True)
+        if pattern is not None and c.Tip != pattern:
+            outside_tip = c.Tip
+            # FreeCAD inserts new features immediately after the current Body Tip.
+            c.Tip = pattern.BaseFeature
+            changed = self._push_partdesign(op, target, c, fr, world_face, n, on, pl, loose, geom)
+            pattern.BaseFeature = c.Tip
+            self.set_tip(c, outside_tip)
+            return changed
         if c.Tip is None:
             raise OpError(f"'{on}' has no solid yet", about=[on])
         if self.is_pd_body(c):

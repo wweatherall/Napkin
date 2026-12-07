@@ -1,4 +1,4 @@
-"""A52/A53/A56: outside features stack over a native row, inside features edit its definition."""
+"""A52/A53/A56/A57: outside features stack over a native row, inside features edit its definition."""
 from contextlib import closing
 from pathlib import Path
 from shutil import copyfile
@@ -61,10 +61,12 @@ def _linear(ctx):
                   and all(fused[b]["vol"] == flat[b]["vol"] for b in ("b1", "b3", "b4")), fused)
         cut = apply(s, outside)
         row = s.model.body("b3").arr
-        tip = s.model.outside_tip(row)
-        ctx.check("native Cut follows the native Fuse above the LinearPattern host",
-                  tip.TypeId == "Part::Cut" and tip.Base.TypeId == "Part::Fuse"
-                  and tip.Base.Base.Links[0] == s.model.linear_host_body(row) and len(tip.Shape.Solids) == 5, tip.Name)
+        host = s.model.linear_host_body(row)
+        tip = host.Tip
+        ctx.check("outside Pocket and Pad follow the LinearPattern in its Body",
+                  tip.TypeId == "PartDesign::Pocket" and tip.BaseFeature.TypeId == "PartDesign::Pad"
+                  and tip.BaseFeature.BaseFeature == row and len(tip.Shape.Solids) == 4
+                  and s.model.outside_tip(row) is None, tip.Name)
         ctx.check("outside hole removes material only from the third station",
                   cut["b3"]["vol"] == fused["b3"]["vol"] - 7200
                   and all(cut[b]["vol"] == fused[b]["vol"] for b in ("b1", "b2", "b4")), cut)
@@ -72,12 +74,12 @@ def _linear(ctx):
             translated = apply(s, moved)
         ctx.check("moving the row translates the outside piece and cut profile",
                   translated["piece"]["box"] == (460, 70, 28, 480, 90, 40)
-                  and tip.Tool.Shape.BoundBox.XMin == 860, translated)
+                  and s.model._native_world_shape(tip.Profile[0]).BoundBox.XMin == 860, translated)
         with ctx.affects("b2", "b3", "b4"):
             both = apply(s, inside)
         ctx.check("inside hole applies to every station below the unchanged outside hole",
                   all(both[b]["vol"] == translated[b]["vol"] - 1800 for b in ("b1", "b2", "b3", "b4"))
-                  and tip.Tool.Shape.BoundBox.XMin == 860, both)
+                  and s.model._native_world_shape(tip.Profile[0]).BoundBox.XMin == 860, both)
         s.save()
 
     with closing(Session(str(path))) as s:
@@ -87,7 +89,7 @@ def _linear(ctx):
         undone = apply(s, outside[:-1])
         ctx.check("undo of the outside hole restores the joined row in one action",
                   undone["b3"]["vol"] == fused["b3"]["vol"]
-                  and s.model.outside_tip(s.model.body("b3").arr).TypeId == "Part::Fuse", undone)
+                  and s.model.linear_host_body(s.model.body("b3").arr).Tip.TypeId == "PartDesign::Pad", undone)
         apply(s, separate)
         undone = apply(s, separate[:-1])
         ctx.check("undo of the separate outside pull removes its one Body", "piece" not in undone)
@@ -97,6 +99,12 @@ def _linear(ctx):
     with closing(Session(str(path.with_name("array-stacking-growing.FCStd")), fresh=True)) as s:
         isolated = original + outside[-2:]
         apply(s, isolated)
+        host = s.model.linear_host_body(s.model.body("b3").arr)
+        feature_types = [obj.TypeId for obj in host.Group if obj.TypeId.startswith("PartDesign::")]
+        ctx.check("A57 leaves one Body with Pad, LinearPattern, Pocket after the outside cut",
+                  sum(obj.TypeId == "PartDesign::Body" for obj in s.doc.Objects) == 1
+                  and feature_types == ["PartDesign::Pad", "PartDesign::LinearPattern", "PartDesign::Pocket"],
+                  feature_types)
         moved_station = isolated + [
             dict(id="offset_station", type="move", targets=["b4"], detach=True, vector=[0, 150, 0]),
         ]
@@ -118,11 +126,34 @@ def _linear(ctx):
             dict(id="tie", type="push_pull", target={"rect": "tie_profile"}, distance=-6, outside=True,
                  to_face={"normal": [0, 0, 1], "point": [872, 30, 12]}),
         ])
-        tip = s.model.outside_tip(s.model.body("b3").arr)
-        tip.Base.Tool.LengthFwd = 8
+        tip = s.model.linear_host_body(s.model.body("b3").arr).Tip
+        tip.BaseFeature.Length = 8
         s.doc.recompute()
-        ctx.check("an outside cut snapped to an outside pocket floor follows its depth",
-                  tip.Tool.LengthFwd.Value == 8, tip.Tool.LengthFwd.Value)
+        ctx.check("an outside Pocket snapped to another outside Pocket follows its depth",
+                  tip.Length.Value == 8, tip.Length.Value)
+
+    with closing(Session(str(path.with_name("array-stacking-unique.FCStd")), fresh=True)) as s:
+        cut = apply(s, original + outside[-2:])
+        unique = apply(s, original + outside[-2:] + [
+            dict(id="unique_cut_copy", type="make_unique", targets=["b3"]),
+        ])
+        body = s.model.body("b3")
+        ctx.check("Make Unique preserves the picked station's outside cut in its own Body",
+                  body.TypeId == "PartDesign::Body" and body.Tip.TypeId == "PartDesign::Pocket"
+                  and unique["b3"]["vol"] == cut["b3"]["vol"] and unique["b3"]["box"] == cut["b3"]["box"],
+                  unique["b3"])
+
+    with closing(Session(str(path.with_name("array-stacking-inline.FCStd")), fresh=True)) as s:
+        inline = board_ops(100) + [
+            dict(id="up", type="move", targets=["b1"], copy=True, count=3,
+                 vector=[0, 0, 50], new_ids=["b2", "b3", "b4"]),
+            on_rect("inline_profile", "b3", [0, 0, 1], [40, 40, 118], [20, 20]),
+            dict(id="inline", type="push_pull", target={"rect": "inline_profile"},
+                 distance=-18, through=True, outside=True),
+        ]
+        volumes = {bid: board["vol"] for bid, board in apply(s, inline).items()}
+        ctx.check("outside native through Pocket stops at the picked station in an inline row",
+                  volumes == dict(b1=180000, b2=180000, b3=172800, b4=180000), volumes)
 
 
 def _component_row(ctx):

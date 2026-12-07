@@ -69,7 +69,8 @@ class VisibilityActions:
             if role in ("body", "deleted"):
                 want = role == "body" and not bool(getattr(obj, "SSHidden", False))
                 tip = self.outside_tip(obj) if obj.TypeId == "App::Link" else None
-                self.show_outside_result(obj, tip, want and not getattr(obj, "SSOutsideScope", None))
+                scope = getattr(obj, "SSOutsideScope", None)
+                self.show_outside_result(obj, tip, want and (scope is None or self.is_linear_row(scope)))
             elif role == "assembly" and getattr(obj, "SSKind", "") == "component":
                 tip = self.outside_tip(obj)
                 if tip is not None:

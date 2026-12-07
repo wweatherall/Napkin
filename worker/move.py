@@ -397,6 +397,7 @@ class MoveActions:
         entries = self.draft_entries(lp)
         lp_name = lp.Name
         outside = self.outside_dependents(lp)
+        post_pattern = self.take_post_pattern_pushes(body, lp)
         self.rebind_outside_through(outside, lp_name, body)
         lp_op = lp.SSOp
         lp_source = lp.SSSource
@@ -480,6 +481,7 @@ class MoveActions:
                 key_id = getattr(o, "SSMirrorOf", "") or getattr(o, "BodyId", "")
                 st = station_by_id.get(key_id, "")
                 self._bind_external_to_draft_row(o, pa, int(getattr(o, "SSArrayIndex", 0)), st)
+        self.restore_post_pattern_pushes(pa, post_pattern, outside)
         self.rebind_outside_row(outside, body, pa)
         return pa
 
@@ -1912,12 +1914,22 @@ class MoveActions:
                     member_nudge = link.SSArrayNudge
                     member_pulled = link.SSPulledFrom
                     slot_idx = link.slot_idx
+                    affected = set()
+                    stock = self._array_member_shape(link)
+                    volume = stock.Volume
+                    for feature in self.post_pattern_pushes(body, arr):
+                        shape = self._outside_member_shape(stock, feature)
+                        new_volume = 0.0 if shape.isNull() else shape.Volume
+                        if abs(new_volume - volume) > 1e-3:
+                            affected.add(feature.SSOp)
+                        volume = new_volume
                     # Clone Body, strip the cloned LinearPattern & RowAxis so the unique Body is a single solid.
                     copy = self.doc.copyObject(body, True)
                     for g in list(copy.InList):
                         if g.TypeId == "App::DocumentObjectGroup":
                             g.removeObject(copy)
                     cloned_lp = next((o for o in copy.Group if getattr(o, "SSRole", "") == "array"), None)
+                    pushes = self.take_post_pattern_pushes(copy, cloned_lp) if cloned_lp is not None else ()
                     if cloned_lp is not None:
                         base_f = cloned_lp.BaseFeature
                         cloned_ax = cloned_lp.Direction[0] if (cloned_lp.Direction and cloned_lp.Direction[0] is not None
@@ -1937,6 +1949,7 @@ class MoveActions:
                     copy.ComponentName = ""
                     copy.Visibility = True
                     copy.Placement = member_placement
+                    self.restore_unique_pushes(copy, self._parent_placement(body).multiply(member_placement), pushes, affected)
                     if assembly is not None and not self.is_array_assembly(assembly):
                         assembly.addObject(copy)
                     if member_pulled:

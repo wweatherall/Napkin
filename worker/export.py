@@ -35,6 +35,8 @@ def cuts_of(model, obj):
                 patterns[orig.Name] = f
     for f in getattr(dfn, "Group", []):
         if f.TypeId == "PartDesign::Pocket" and getattr(f, "SSOp", ""):
+            if getattr(f, "SSOutsideTarget", ""):
+                continue  # The outside pocket belongs to the row, not to the repeated board definition.
             prof = getattr(f, "Profile", None)
             sk = prof[0] if prof else None
             if sk is None or getattr(sk, "SSRole", "") not in ("rect-profile", "run-profile"):

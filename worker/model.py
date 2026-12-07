@@ -762,16 +762,8 @@ class Model(*action_mixins()):
             if cls.is_linear_row(obj.arr):
                 lp = obj.arr
                 body = cls.linear_host_body(lp)
-                # Older native files may have a post-pattern feature inside the host.
                 if body is not None and body.Tip is not lp and not body.Shape.isNull():
-                    best, best_vol = None, 0.0
-                    for solid in Part.getShape(body).Solids:
-                        if solid.BoundBox.intersect(shape.BoundBox):
-                            overlap = solid.common(shape).Volume
-                            if overlap > best_vol:
-                                best, best_vol = solid, overlap
-                    if best is not None and best_vol > 1e-3:
-                        return best
+                    return cls._outside_member_shape(shape, body)
             return shape
         shape = cls._native_world_shape(obj)
         scope = cls.outside_scope(obj) if getattr(obj, "SSRole", "") == "body" else None
