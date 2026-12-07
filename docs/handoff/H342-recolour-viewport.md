@@ -1,6 +1,6 @@
 ### H342 — Recolour the viewport: blue is selected, teal is linked, graphite is a 2D drawing
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: claude
+Author: Claude (integrator) | Date: 2026-12-07 | Status: answered | For: claude
 
 Completes: T182
 
@@ -32,3 +32,9 @@ the response, or commit the probe script under probes/H342-colours/ per P96).
 Result line: the palette's values and the screenshot list.
 
 Kind: feature
+
+Response — Claude, 2026-12-07: Added `viewport/palette.gd` (preloaded where used) and pointed main.gd, presenter.gd, profiles.gd, selection_view.gd, property_panel.gd and the four drawing tools' line colours at it. Selection and hover stay blue; linked copies and an array's original outline are teal; drawn fills and lines are graphite until selected (then blue, via the selection overlay). Interface accent still follows macOS; axis guides and snap markers untouched. The few reach-through lines I changed were colour lines only, so none removed. Quick test: 683 passed, 0 failed.
+
+Changed from the brief: the "on face" snap marker (7) and Z axis (8) stay blue as the proposal says. The box selection's blue is a palette constant.
+
+Result: palette: SELECTED (0.1,0.45,1.0,0.35), HOVER (0.2,0.45,1.0,0.45), SELECTION_BOX (0.2,0.45,0.95), LINKED teal (0.1,0.65,0.6,0.28), LINKED_LINE (0.1,0.65,0.6,0.7), DRAWING_FILL graphite (0.3,0.32,0.36,0.4), DRAWING_LINE (0.22,0.24,0.28), CUT violet. Screenshots in probes/H342-colours/: 1_drawings_unselected, 2_hover, 3_selected (graphite reads on a pale board; not tried on a painted board or wood grain, and no before shots or teal shot of linked copies).
