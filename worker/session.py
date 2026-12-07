@@ -71,6 +71,14 @@ def creations(op):
             yield aid, f"group:{oid}:{source}:{i}"
 
 
+def _tight_bbox(shape):
+    """Exact bounding box without OCCT's untessellated control-polygon bloat on curved fillet faces (H331)."""
+    try:
+        return shape.optimalBoundingBox()
+    except RuntimeError:
+        return shape.BoundBox
+
+
 class IdRegistry:
     """Document-wide reservations, independent of the selected op path and FreeCAD's undo stack."""
     def __init__(self):
@@ -622,7 +630,7 @@ class Session:
         out = {}
         for bid, obj in m.bodies().items():
             ws = m.world_shape(obj)
-            bb = ws.BoundBox
+            bb = _tight_bbox(ws)
             out[bid] = (tuple(round(v, 3) for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)),
                         round(ws.Volume, 1), round(ws.Area, 1), material_of(m, obj),
                         bool(getattr(obj, "SSHidden", False)))
@@ -860,15 +868,13 @@ class Session:
             hit = _ENTRY_CACHE.get(bid)
             if not hit or hit[0] != key:
                 ws = m.world_shape(obj)
-                bb = ws.BoundBox
+                bb = _tight_bbox(ws)
                 dfn = m.definition(obj)
-                tip = getattr(dfn, "Tip", None)
-                if m.is_linear_row(tip) and getattr(tip, "BaseFeature", None) is not None:
-                    tip = tip.BaseFeature
-                lb = (tip.Shape if tip is not None else ws).BoundBox
+                tip = m._single_board_tip(dfn)
+                lb = _tight_bbox(tip.Shape) if tip is not None else bb
                 hit = (key, {"id": bid, "material": key[1], "component": key[2], "grain": list(key[3]),
                              "across": [round(c, 6) for c in m.grain_world(obj, "across")],
-                             "world_bbox": [bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax],
+                             "world_bbox": [round(v, 6) + 0.0 for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)],
                              "size": sorted([round(lb.XLength, 2), round(lb.YLength, 2), round(lb.ZLength, 2)]),
                              "volume_mm3": round(ws.Volume, 1), "cuts": cuts_of(m, obj)})
                 _ENTRY_CACHE[bid] = hit

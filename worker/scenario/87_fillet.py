@@ -92,8 +92,13 @@ def run(ctx):
             err = None
         except Exception as e:  # noqa: BLE001
             entries, err = [], repr(e)
-        mesh = next((e.get("mesh") for e in entries if e.get("id") == "fil"), None)
-        return [ok(st, 3), ("the window's export reads the corners' edges", err is None and bool(mesh), err or mesh)]
+        entry = next((e for e in entries if e.get("id") == "fil"), None)
+        mesh = entry.get("mesh") if entry else None
+        wb = entry.get("world_bbox") if entry else None
+        want_wb = [X, Y, 0.0, X + 600, Y + 400, 18.0]
+        return [ok(st, 3), ("the window's export reads the corners' edges", err is None and bool(mesh), err or mesh),
+                ("the world box matches the plank within 0.01 mm",
+                 bool(wb) and all(abs(a - b) <= 0.01 for a, b in zip(wb, want_wb)), wb)]
     ctx.step("fillet: all twelve edges at 5 mm export for the window", FIX + PLANK + [fillet("fil_f", [edge("fil", a, b) for a, b in box], 5)],
              all_edges)
 
@@ -140,11 +145,17 @@ def run(ctx):
                  (X + R * math.cos(t1), Y - 500 + R * math.sin(t1), 18))
 
     def disc(st, a, b):
+        import os
         # Pappus: the corner's cross-section r^2(1 - pi/4) swept round at its centroid, (10 - 3pi) / (12 - 3pi) r in
         centroid = R - (10 - 3 * math.pi) / (12 - 3 * math.pi) * r
         want = math.pi * R * R * 18 - 2 * math.pi * centroid * drop(r, 1)
+        entries, _ = ctx.S.export(os.path.join(ctx.TESTDIR, "fillet-disc"))
+        wb = next((e.get("world_bbox") for e in entries if e.get("id") == "fil_disc"), None)
+        want_wb = [X - R, Y - 500 - R, 0.0, X + R, Y - 500 + R, 18.0]
         return [ok(st, 3), ("the whole circle rounds (Pappus)", abs(b["boards"]["fil_disc"]["vol"] - want) < 1,
-                            (b["boards"]["fil_disc"]["vol"], round(want, 2)))]
+                            (b["boards"]["fil_disc"]["vol"], round(want, 2))),
+                ("the circle's world box has no control-polygon bloat",
+                 bool(wb) and all(abs(a - b) <= 0.01 for a, b in zip(wb, want_wb)), wb)]
     ctx.step("fillet: a circle board's top edge from one short piece of it", FIX + circle + [
         fillet("fil_f", [piece], r)], disc)
 

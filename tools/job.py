@@ -2577,6 +2577,18 @@ def live_integrators(ps_text=None, windows=None):
     return found
 
 
+def type_into_terminal(tty, line):
+    """Type `line` into the Terminal tab on `tty` as a new turn: the line, then an empty write as Enter (Claude's
+    prompt takes the first as a paste). Claude queues it while busy; Codex and Gemini: see TELL_A_RUNNING_WORKER.
+    -> True if a tab with that tty took it."""
+    line = " ".join(line.split()).replace("\\", "/").replace('"', "'")
+    script = ('tell application "Terminal"\n repeat with w in windows\n  repeat with t in tabs of w\n'
+              f'   if tty of t is "{tty}" then\n    do script "{line}" in t\n    delay 1\n'
+              '    do script "" in t\n    return "ok"\n   end if\n'
+              '  end repeat\n end repeat\nend tell')
+    return subprocess.run(["osascript", "-e", script], capture_output=True, text=True).stdout.strip() == "ok"
+
+
 def wake_open_integrator(root, live, detail, now, out=print, typer=None):
     """Wake an open integrator that isn't running WAIT_FOR_THE_HOPPER.py (P97): type a wake line into its Terminal
     window (the line, then an empty write as Enter: Claude's prompt takes the first as a paste), once per quiet interval, unless the lock's holder was active within it. Prefers the lock holder's window;
@@ -2597,12 +2609,7 @@ def wake_open_integrator(root, live, detail, now, out=print, typer=None):
     line = " ".join(line.split()).replace("\\", "/").replace('"', "'")
     typed = False
     for t in targets:
-        script = ('tell application "Terminal"\n repeat with w in windows\n  repeat with t in tabs of w\n'
-                  f'   if tty of t is "{t["tty"]}" then\n    do script "{line}" in t\n    delay 1\n'
-                  '    do script "" in t\n    return "ok"\n   end if\n'
-                  '  end repeat\n end repeat\nend tell')
-        ok = typer(t, line) if typer else subprocess.run(["osascript", "-e", script], capture_output=True,
-                                                          text=True).stdout.strip() == "ok"
+        ok = typer(t, line) if typer else type_into_terminal(t["tty"], line)
         if ok:
             typed = True
             out(f"{hhmm(now)} woke the open integrator {t['name']}")
@@ -3518,6 +3525,83 @@ def _cmd_wait(cwd, argv, opt):
     return 0 if wait(cwd, args[0], args[2] if len(args) == 3 else None, scope=scope) else 1
 
 
+def _worker_tty(root, info, ps_text=None, window_tty_fn=None):
+    """The Terminal tty of a job's agent: its recorded window if that window still has that tty, else the tty of a
+    process whose command names the job's worktree or session. -> tty or None."""
+    import launch
+    window_tty_fn = window_tty_fn or launch.window_tty
+    for w in reversed(info.get("windows") or []):
+        if isinstance(w, dict) and w.get("tty") and window_tty_fn(w.get("id")) == w["tty"]:
+            return w["tty"]
+    if ps_text is None:
+        ps_text = subprocess.run(["ps", "-axww", "-o", "pid=,tty=,command="], capture_output=True, text=True).stdout
+    keys = [k for k in (info.get("worktree"), info.get("session")) if k]
+    for line in ps_text.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) == 3 and parts[1] not in ("?", "??") and any(k in parts[2] for k in keys) \
+                and os.path.basename(parts[2].split()[0]) in ("claude", "codex", "agy", "gemini", "node"):
+            return "/dev/" + parts[1]
+    return None
+
+
+def _append_message(info, text, who, now):
+    """Write the message into the job's brief in its worktree, as a Messages line before Kind: -> path or None."""
+    path = os.path.join(info.get("worktree") or "", "docs", "handoff", (info.get("handoff") or "") + "")
+    if not info.get("handoff") or not os.path.isfile(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        brief = f.read()
+    line = f"Messages: {hhmm(now)} {who}: {' '.join(text.split())}\n"
+    m = re.search(r"^Messages: .*\n", brief, re.M)
+    if m:                                  # keep them together, in order
+        last = list(re.finditer(r"^Messages: .*\n", brief, re.M))[-1]
+        brief = brief[:last.end()] + line + brief[last.end():]
+    elif re.search(r"^Kind: ", brief, re.M):
+        brief = re.sub(r"^(Kind: )", lambda k: line + "\n" + k.group(1), brief, count=1, flags=re.M)
+    else:
+        brief = brief.rstrip("\n") + "\n\n" + line
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(brief)
+    return path
+
+
+def tell_worker(cwd, jid, text, session, now=None, out=print, typer=None, finder=None, tty_fn=None):
+    """Tell a running worker something (H333): type `text` into its Terminal tab as a new turn, and record it in the
+    queue (event, job's `messages`) and in the job's brief so it survives a failed typing. Integrator (lock holder) only."""
+    now = time.time() if now is None else now
+    root = main_root(cwd)
+    if not _authorized_controller(root, session, "tell a running worker", out=out, finder=finder):
+        return False
+    jid = jid.upper()
+    with locked(state_path(root)) as st:
+        info = st["jobs"].get(jid)
+        if info is None or info.get("state") not in WORKING:
+            out(f"refused: {jid} isn't running ({(info or {}).get('state', 'not in the queue')})")
+            return False
+        info = dict(info)
+    who = f"integrator {session}"
+    msg = f"[from {who}] {' '.join(text.split())}"
+    brief = _append_message(info, text, session, now)
+    with locked(state_path(root)) as st:
+        j = st["jobs"][jid]
+        j.setdefault("messages", []).append({"at": now, "from": session, "text": text})
+        event(st, "told", jid, text, now)
+    tty = (tty_fn or _worker_tty)(root, info)
+    typed = bool(tty) and (typer or type_into_terminal)(tty, msg)
+    out(f"{jid} ({info.get('agent')}): " + (f"typed into {tty}" if typed else
+        "NOT typed (no Terminal tab found" + (" / typing failed" if tty else "") + ")")
+        + "; " + (f"added to its brief ({os.path.relpath(brief, info['worktree'])}, uncommitted in its worktree)"
+                  if brief else "no brief file found to add it to") + "; recorded in the queue")
+    return typed
+
+
+def _cmd_tell(cwd, argv, opt):
+    if len(argv) < 3 or not opt("--as"):
+        print('usage: job.py tell <id> "<message>" --as <integrator session>')
+        return 2
+    return 0 if tell_worker(cwd, argv[1], argv[2], opt("--as")) else 1
+
+
 def _cmd_answer(cwd, argv, opt):
     source = argv[4] if len(argv) == 5 and argv[3] == "--from" else "integrator" if len(argv) == 3 else None
     if source not in ("integrator", "william"):
@@ -3681,6 +3765,9 @@ COMMANDS = {
     "answer": (INTEGRATOR_GROUP, 'answer <id> "<text>" [--from integrator|william]',
                ["deliver an answer through the queue and resume the worker's deadline"],
                _cmd_answer),
+    "tell": (INTEGRATOR_GROUP, 'tell <id> "<message>" --as <session>',
+             ["type a message into a running worker's Terminal tab as a new turn, and keep it in its brief (lock holder only)"],
+             _cmd_tell),
     "return": (INTEGRATOR_GROUP, 'return <id> "<notes>"',
                ["put a reviewed job back on the queue; the next worker continues its branch"],
                _cmd_return),

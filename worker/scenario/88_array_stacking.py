@@ -20,6 +20,7 @@ def apply(session, ops):
 
 def run(ctx):
     _linear(ctx)
+    _row_station_exports(ctx)
     _component_row(ctx)
     _historical(ctx)
 
@@ -236,3 +237,47 @@ def _historical(ctx):
         copies = repeated_pieces(s)
         ctx.check("the historic pull repeats its circle across an eight-station row",
                   len(copies) == 8 and {volume for _, volume in copies} == {opened[0][1]}, copies)
+
+
+def _row_station_exports(ctx):
+    """H330: each station of a /3 row reports one board's volume, box, and size, before and after an outside cut."""
+    path = Path(ctx.TESTDIR) / "array-station-exports.FCStd"
+    outdir = Path(ctx.TESTDIR) / "array-station-out"
+
+    def exported(session):
+        bodies, _ = session.export(str(outdir), write_boards=False)
+        return {b["id"]: b for b in bodies}
+
+    row_ops = board_ops(100) + [
+        dict(id="row_x", type="move", targets=["b1"], copy=True, divide=True, count=3,
+             vector=[600, 0, 0], new_ids=["b2", "b3", "b4"]),
+        dict(id="row_y", type="move", targets=["b1"], copy=True, divide=True, count=3,
+             vector=[0, 600, 0], new_ids=["y2", "y3", "y4"]),
+    ]
+    cut_ops = row_ops + [
+        on_rect("cut_profile", "b3", [0, 0, 1], [440, 40, 18], [20, 20]),
+        dict(id="cut_b3", type="push_pull", target={"rect": "cut_profile"}, distance=-18, through=True, outside=True),
+    ]
+    with closing(Session(str(path), fresh=True)) as s:
+        apply(s, row_ops)
+        ex = exported(s)
+        ctx.check("a /3 row's stations each report one board's volume, box, and size (including copies of pattern-host)",
+                  all(ex[b]["volume_mm3"] == 180000.0 and ex[b]["size"] == [18.0, 100.0, 100.0]
+                      for b in ("b1", "b2", "b3", "b4", "y2", "y3", "y4"))
+                  and [ex[b]["world_bbox"] for b in ("b1", "b2", "b3", "b4")]
+                  == [[200.0 * i, 0.0, 0.0, 200.0 * i + 100.0, 100.0, 18.0] for i in range(4)]
+                  and [ex[b]["world_bbox"] for b in ("y2", "y3", "y4")]
+                  == [[0.0, 200.0 * i, 0.0, 100.0, 200.0 * i + 100.0, 18.0] for i in range(1, 4)], ex)
+        apply(s, cut_ops)
+        ex_cut = exported(s)
+        ctx.check("after an outside cut only the cut station's volume drops and all stations keep one board's box/size",
+                  ex_cut["b3"]["volume_mm3"] == 172800.0
+                  and all(ex_cut[b]["volume_mm3"] == 180000.0 for b in ("b1", "b2", "b4", "y2", "y3", "y4"))
+                  and all(ex_cut[b]["size"] == [18.0, 100.0, 100.0]
+                          for b in ("b1", "b2", "b3", "b4", "y2", "y3", "y4")), ex_cut)
+        apply(s, cut_ops + [dict(id="detach_b4", type="move", targets=["b4"], detach=True, vector=[0, 50, 0])])
+        ex_pt = exported(s)
+        ctx.check("after LinearPattern converts to Draft Point each station still reports its own volume and box",
+                  ex_pt["b3"]["volume_mm3"] == 172800.0
+                  and all(ex_pt[b]["volume_mm3"] == 180000.0 for b in ("b1", "b2", "b4"))
+                  and ex_pt["b4"]["world_bbox"] == [600.0, 50.0, 0.0, 700.0, 150.0, 18.0], ex_pt)

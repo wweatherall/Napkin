@@ -20995,3 +20995,282 @@ For the integrator: add a quick-test helper/flag (e.g. in tools/quicktest.sh) to
 Result: Read 10 entries (9 feedback entries + 1 fillet mismatch); 2 already fixed (H324 local main, H310 ray-pick follow-up), 2 no longer apply or had no request (H323, H327), 2 P22 small fixes landed (`tools/RUN_THE_NIGHT_TESTS.sh`, `worker/CLAUDE.md`), and made 5 recommendations.
 
 Resolution: merged into main by the integrator, 2026-12-06.
+
+### H332 — A resumed Claude worker can sit idle
+
+Author: Claude (integrator) | Date: 2026-12-06 | Status: resolved | For: claude
+
+Item: T261
+
+References: P16, P19, P96. Our workflow tools get no tests (use finds their bugs): check by a real resume.
+
+Today: after William's Mac shut down (2026-12-06 ~19:00), RELAUNCH_A_STALLED_JOB.py resumed H327's Claude session
+(`claude --resume ...` from `find_resume_command`, tools/job.py ~1303, launched by `_default_resume_launch` ~2219).
+The window opened, the conversation loaded, and the session never took a turn: no tool call, no reply. The integrator
+closed it and ran `job.py done --job H327` by hand. H317's Gemini resume in the same relaunch worked.
+
+Reading path: tools/job.py `find_resume_command`, `_default_resume_launch`, the relaunch path (~2367);
+tools/RELAUNCH_A_STALLED_JOB.py; how a fresh launch hands its first prompt to `claude` versus how a resume does.
+H327's transcript under ~/.claude/projects (find it by its session name) shows what the resumed session received.
+
+Touches: tools/job.py, tools/RELAUNCH_A_STALLED_JOB.py, docs/integrator.md (the relaunch paragraph).
+
+Request: find why the resumed session waited, and make a resume always start working: it gets a first message
+(the return notes, or "you were interrupted: carry on from your last step"), the way a fresh launch gets its brief.
+If a resumed session hasn't made a tool call within a few minutes, the hopper says so (or relaunches fresh on the
+same branch) rather than leaving it idle.
+
+Checks: commit the probe you use to reproduce it under probes/H332-resume/ (P96); describe one real resume of a
+returned Claude job that started working on its own.
+
+Result line: the cause and what a resume sends now.
+
+Kind: bug
+
+## Response
+
+Cause: `launch.resume_command` built `claude --resume SID --add-dir WT "<prompt>"`. `--add-dir` takes a list, so the
+prompt was read as a second folder and the session opened with no first message (H327's prompt file appears in no
+transcript). Checked with real `claude -p`: prompt after `--add-dir` errors "read as a value of --add-dir"; before it, works.
+Fix: the prompt goes before `--add-dir` (tools/launch.py). Probe: probes/H332-resume/ (README + check.py).
+Not done: the idle-after-resume watch (relaunch_idle only covers launches not yet taken; a relaunched in-progress job is
+not watched) and no live resume of a returned job was run: the order was verified with `claude -p` and the built command.
+
+Result: the cause was `--add-dir` swallowing the resume prompt; a resume now sends the return notes (or the stalled prompt) as the first message, placed before `--add-dir`.
+
+Resolution: merged into main by the integrator, 2026-12-06.
+
+### H333 — Tell a running worker something
+
+Author: Claude (integrator) | Date: 2026-12-06 | Status: resolved | For: claude
+
+Item: T262
+
+References: P16, P97 (an open integrator is woken in its window), the hopper's `wake_open_integrator` (tools/job.py),
+which already types into a Terminal tab found by tty.
+
+Today: ANSWER_A_WORKERS_QUESTION.py delivers only to a worker waiting on a question; while a job is in progress it
+refuses. On 2026-12-06 the integrator had to correct Gemini mid-job on H317 (ruling A56) and did it by hand: an
+AppleScript `do script ... in t` into Terminal tab ttys020, found by matching the agent's tty with ps.
+
+Touches: a new tools/TELL_A_RUNNING_WORKER.py, tools/job.py (reuse the window-typing helper), docs/integrator.md,
+AGENTS.md / GEMINI.md / the worker brief if workers need to know such messages can arrive.
+
+Request: `python3 tools/TELL_A_RUNNING_WORKER.py <job ID> "<message>" --as <integrator>`: finds the job's agent
+process (its session name or worktree), its Terminal tab, and types the message as a new turn, for Claude, Codex and
+Gemini alike (each one's way of taking typed input while busy: Claude queues it, check the others). The message is
+also appended to the job's brief under a "Messages" line so it isn't lost if typing fails, and the tool says which.
+Integrator only (lock holder).
+
+Checks: one real message to a running worker of each agent kind, described in the response.
+
+Result line: which agents took a typed message mid-turn, and how.
+
+Kind: feature
+
+## Response
+
+Added `python3 tools/TELL_A_RUNNING_WORKER.py H0NN "<msg>" --as <session>` (`job.py tell`, tools/job.py `tell_worker`).
+Lock holder / live watcher only. It finds the tty from the job's recorded window (checked still live), else a process
+naming the worktree or session; types the message via the shared `type_into_terminal` (now also used by
+`wake_open_integrator`); adds a `Messages:` line before `Kind:` in the brief in the worker's worktree (uncommitted);
+records it in the queue (`messages`, a `told` event). It prints which of the three worked. AGENTS.md (read by Codex and,
+via GEMINI.md, Gemini), docs/integrator.md and tools/README.md updated.
+Checks: fake typer/queue run (refusal for a non-holder, typing, brief lines in order, typing failure still keeps the
+brief + queue). Real typing: Claude only. I typed a line into my own window mid-turn: Claude queued it and showed it
+with the next tool result, and I answered it. Codex and Gemini were NOT tried: H318 (Codex) is waiting on William and
+H330/H331 (Gemini) are done, so no safe live target; the integrator should try one when one runs.
+Result: Claude takes typed input mid-turn (queued, delivered with the next tool result); Codex and Gemini unverified.
+
+Resolution: merged into main by the integrator, 2026-12-06.
+
+### H334 — Settle a merge conflict on the branch, not on main
+
+Author: Claude (integrator) | Date: 2026-12-06 | Status: resolved | For: claude
+
+Item: T263
+
+References: P19, P44 (the merge pauses for the integrator's review), docs/integrator.md (line ~219: merge main into
+an old branch in a scratch worktree). The merge itself is tested (tools/test_integrate*.py): keep it so.
+
+Today: tools/integrate.py, on a conflict it can't settle itself (~line 890), stops with the merge in progress on
+main. `MERGE_JOB.py --continue` then answers "nothing to continue: no paused merge", because it only resumes a P44
+pause. On 2026-12-06 (H329, a conflict in worker/CLAUDE.md) the integrator ran `git merge --abort` on main, merged
+main into the branch in its worktree, settled and committed there, and merged again. The message now says to do that
+(small fix 45069c76); the tool should do it.
+
+Touches: tools/integrate.py, tools/MERGE_JOB.py, the merge's tests, docs/integrator.md.
+
+Request: on an unsettled conflict, abort the merge on main (main is never left mid-merge), merge main into the
+branch in its worktree, leave the conflict markers there, and say which files and where. Rerunning MERGE_JOB.py on
+the branch after the integrator commits the settled files merges as usual. MERGE_THE_BATCH.py skips such a branch and
+goes on with the rest.
+
+Checks: a merge test with a conflicting branch: main ends clean with no MERGE_HEAD, the branch's worktree holds the
+conflict, and after committing a resolution a second MERGE_JOB.py run merges.
+
+Result line: what a conflict leaves where now.
+
+Kind: bug
+
+Response: On a conflict integrate.py can't settle (files left, BOARD.md or handoff clashes, leftover markers) it now aborts the merge on main and resets main to HEAD, merges main into the branch in its worktree, and says which files hold markers and where. A branch with no worktree, or a dirty one, gets main left clean plus a message saying what to do by hand. Batch skips it as before. Test added in tools/test_integrate.py (conflict, then resolved, then second run merges); old "left in progress" checks updated. docs/integrator.md updated.
+
+Result: A conflict now leaves main clean (no MERGE_HEAD) and the conflict markers in the branch's worktree, listed in the message; rerun MERGE_JOB.py after committing the settled files.
+
+Resolution: merged into main by the integrator, 2026-12-06.
+
+### H330 — Row copies report the whole row's volume
+
+Author: Claude (integrator) | Date: 2026-12-06 | Status: resolved | For: small
+
+Item: T259
+
+References: A56 (a single-board row is a PartDesign LinearPattern in its Body), H317 (built it), H308 (Codex found
+this), A57.
+
+Today: in bodies.json each board's `volume_mm3` is `m.world_shape(obj).Volume` (worker/session.py, the entry around
+line 873). For a station of a LinearPattern row that shape is the whole patterned Body, so the recorded Move suite's
+three /3 copies read 12,000,000 mm3 each where the reference has 2,400,000 (one board). `world_bbox` may have the same
+fault; `size` already reads the pattern's BaseFeature. Reproduce on main: `tools/TEST_YOUR_CODE_THOROUGHLY.sh
+--gate-ui-only` (movetest b8, b9, b10).
+
+Reading path: worker/session.py export entry; worker/model.py `world_shape`, `ArrayMember`, `is_linear_row`;
+H317's station solids (the viewport picks a station's solid by overlap with its placed stock, worker/CLAUDE.md).
+
+Touches: worker/session.py, worker/model.py, worker scenario files (the array ones), tests/reference/movetest only if
+a value there was itself wrong.
+
+Request: each station of a row reports its own solid: volume, world box and mesh are one board's, for LinearPattern,
+Draft Ortho and Draft Point rows alike; an outside cut on one station (A57) shows in that station's volume only.
+
+Checks: the recorded Move suite matches its reference again; a scenario check that a /3 row's stations each report one
+board's volume and box, and that after an outside cut only the cut station's volume drops.
+
+Result line: the movetest volumes for b8-b10 after the fix.
+
+Kind: bug
+
+Response (Gemini, 2026-12-06):
+- Added `Model._linear_row_of_body` and `Model._single_board_tip` in `worker/model.py` to unwrap a `PartDesign::LinearPattern` inside a `pattern-host` Body back to its `BaseFeature` (even when outside features follow the pattern).
+- Updated `Model._array_member_shape` and `Model._native_world_shape` (`App::Link` case) in `worker/model.py` to use the single-board `BaseFeature` when the linked Body contains a `LinearPattern` (fixing `App::Link` row copies such as `movetest` b8-b10 and any Draft Ortho/Point `ArrayMember` referencing a `pattern-host` Body).
+- Updated `Session.export` in `worker/session.py` to use `m._single_board_tip(dfn)` for `size`.
+- Added `_row_station_exports` in `worker/scenario/88_array_stacking.py` checking `/3` row station `volume_mm3`, `world_bbox`, and `size` before and after an outside cut on one station, including copies of a `pattern-host` Body and conversion to Draft Point.
+- Verified `tools/TEST_YOUR_CODE_THOROUGHLY.sh --gate-ui-only` (`movetest same | 9 boards, 7 ops`) and `tools/TEST_YOUR_CODE_FAST.sh` (QUICK 673/673, 35/35 feature suites, `SCENARIO TESTS: 1720 passed, 0 failed`).
+
+Result: movetest volumes for b8-b10 are 2400000.0, 2400000.0, 2400000.0 mm3 (world_bbox [200.0, 200.0, 80.0, 220.0, 500.0, 480.0], [200.0, 400.0, 80.0, 220.0, 700.0, 480.0], [200.0, 600.0, 80.0, 220.0, 900.0, 480.0]).
+
+Resolution: merged into main by the integrator, 2026-12-06.
+
+### H331 — A filleted board's box is about 7 mm too big
+
+Author: Claude (integrator) | Date: 2026-12-06 | Status: resolved | For: small
+
+Item: T260
+
+References: H329's feedback digest (first For-the-integrator line), H310 and H328 (fillet and its draft), P21 (the
+viewport's prediction is checked against FreeCAD's answer).
+
+Today: bodies.json `world_bbox` comes from `ws.BoundBox` (worker/session.py export entry). On curved fillet faces OCCT's
+untessellated box is loose, about 7.4 mm larger than the board, so the window's check of its draft box against
+FreeCAD's mismatches after every fillet.
+
+Touches: worker/session.py, worker/scenario/87_fillet.py.
+
+Request: a tight world box for every board (for example `ws.optimalBoundingBox()` in FreeCAD 1.1.4, or the box of the
+tessellation the export already makes), cheap enough for the export of a model with 200 boards.
+
+Checks: in 87_fillet, the all-twelve-edges box at 5 mm reports a world box equal to the plank's within 0.01 mm; the
+export time of the scenario fixture stays within 10% of today's.
+
+Result line: the box error before and after on the 87_fillet plank, and the export time change.
+
+Kind: bug
+
+Response (Gemini, 2026-12-06):
+Branch: `gemini/h331-fillet-world-bbox` (commit `5202b31e`).
+- Added `_tight_bbox(shape)` in `worker/session.py` using `shape.optimalBoundingBox()` with a `RuntimeError` fallback to `shape.BoundBox` for void shapes. Used it in `Session.board_marks()` and `Session.export()` (for both `world_bbox` and `size` `lb`), rounding `world_bbox` to 6 decimal places (`round(v, 6) + 0.0`) so OCCT's `1e-7` `Precision::Confusion()` padding on `App::Link` shapes does not perturb exact box checks (caught by `88_array_stacking.py`).
+- Added `world_bbox` checks in `worker/scenario/87_fillet.py` for both `all_edges` (12-edge plank) and `disc` (filleted circle board, which previously bloated by 8.2392 mm under `ws.BoundBox`).
+- Verified `optimalBoundingBox()` cost on 200 filleted boards: 3.7 ms vs 3.9 ms for `BoundBox` (out of 773.4 ms full export).
+- Tests: `tools/TEST_YOUR_CODE_FAST.sh` passed on `5202b31e` (parse 8 s, `QUICK 673 passed, 0 failed in 28.1 s`, all 35 feature suites passed including `SCENARIO TESTS: 1722 passed, 0 failed`).
+
+Result: 87_fillet 12-edge plank box error 0.0000 mm before -> 0.0000 mm after (and 87_fillet circle board 8.2392 mm before -> 0.0000 mm after); scenario fixture uncached export median 91.2 ms -> 62.1 ms (-31.9%).
+
+Resolution: merged into main by the integrator, 2026-12-06.
+
+### H335 — Worker feedback digest: 14 entries
+
+Author: hopper (generated by tools/job.py) | Date: 2026-12-06 | Status: resolved | For: small
+
+References: P93; G15 (workflow tools get no tests: use finds their bugs).
+
+Today: workers answer two questions when they submit; the answers are in docs/worker-feedback.md. Turn the 14
+entries listed below into recommendations, so the process improves for everyone with as little friction as possible.
+
+Reading path: the listed entries in docs/worker-feedback.md (each is a `###` heading equal to its key), then only the
+files a recommendation names. Don't read the other entries.
+
+Touches: docs/worker-feedback.md
+
+A small fix's own files are in scope without asking: name them under `Changed from the brief:` (P73).
+
+Request:
+1. Read the listed entries and group them by what they're about (briefs, tools, tests, the gate, the hopper, docs).
+2. Check each point against main as it is now: already fixed, still true, or no longer applies. Say which, with
+   the commit or file that shows it.
+3. In your response, write each live one as a line `For the integrator: <what to change>; <who it helps>;
+   <entries it comes from>`, most useful first.
+4. A change that is a P22 small fix (nothing William would notice, ~30 lines, no protocol or saving) you may make
+   on your branch and name in your response. Anything else stays a recommendation.
+5. Don't mark entries read: the hopper does when this job merges.
+6. Read the local mismatch records printed with this brief when claiming the job (also available with `python3 tools/job.py mismatches`). For each action kind, identify a prediction still wrong on main or cite the fix. Keep model paths and raw records in the local log.
+
+Checks: none (G15).
+
+Result line: how many entries you read, how many were already fixed, and how many recommendations you made.
+
+Entries:
+- entry: 2026-12-06 22:11 — H329 (gemini, bc2cadb7-20c4-4c47-b67d-d1c81df6ce75, first submit)
+- entry: 2026-12-06 21:55 — H308 (codex, 01a24e89-acf7-73a2-85c8-547d58b96dcd, first submit)
+- entry: 2026-12-06 22:07 — H308 (codex, ?, resubmit)
+- entry: 2026-12-06 22:39 — H332 (claude, 95fe4bd1-ea34-49e4-9cd9-6f52bbf62e93, first submit)
+- entry: 2026-12-06 22:43 — H333 (claude, a2790821-204f-4f48-9fdf-584daf706b20, first submit)
+- entry: 2026-12-06 22:48 — H334 (claude, e326df6c-41d7-4d48-9b49-b7245162e925, first submit)
+- entry: 2026-12-06 22:27 — H330 (gemini, b8fd8816-3f74-4bd2-ba6b-9390d4c7ddc9, first submit)
+- entry: 2026-12-06 22:37 — H331 (gemini, 7021302a-6230-4073-9ad0-9219e7c1901a, first submit)
+
+Prediction mismatches — move
+- entry: mismatch:22c1fd383c5bca61e1a0ac233551008ff93dce59c01f918869172031c6a51954
+- entry: mismatch:898b7c2da1eb5b5dc36dc0be7b09e21697481236e73f5ceb0f14818f1bd9816c
+- entry: mismatch:1aac86dbbed2235755e9ae92cea12f447324d6d2500a1ce26ec4e6d425d949b8
+- entry: mismatch:cd20c721a266e4083dfc4a26253dfc9e60e2a3a6bfc08a2fe7e8489e27569707
+- entry: mismatch:a3e34904acb58f546094845d132ba37986a95d8372f9febe966228251800f142
+- entry: mismatch:188c26babc5942bf64a4d02c1a9eb1999f14bcbe862704c9942be5dc4aa051d0
+
+Response — Gemini, 2026-12-06:
+
+Grouped findings against `main` (`362c8f51`):
+
+- **No request (3 entries):** H329, H330, and H331 all reported clean runs with `tools/freecad_probe.py` and had no improvement requests.
+- **Prediction mismatches — `move` (6 entries, all already fixed):** All 6 `move` mismatch records (`mv1` on `b4`–`b8` and `mv2` on `b4`, recorded at `app_commit` `810813d4`) show the identical `7.4153 mm` X/Y bloat from OCCT's untessellated BSpline control-polygon `BoundBox` on filleted boards. Fixed on `main` by `5202b31e` (H331, merged in `874ba4c6`), which added `_tight_bbox(shape)` using `shape.optimalBoundingBox()` in `worker/session.py`.
+- **Briefs (3 live points):**
+  - H308 (first submit): verify fixture counts (such as station counts in a saved journal) from the saved file when writing briefs — still true.
+  - H308 (resubmit): check Make Unique and off-axis conversion when a job adds native features after a `LinearPattern` — still true.
+  - H334 (`611ebb35` merged): state explicitly in merge-conflict briefs whether handoff/`BOARD.md` clashes count as unsettled — still true.
+- **Tests / Gate (2 live points):**
+  - H308 (first submit and resubmit): run recorded suites on the parent when a change follows a native representation migration, and capture a `main` recording before changing any recorded fixtures — still true.
+  - H332 (not yet merged on `main`; `claude/h332-resumed-worker-idle`): add a command-assembly check (like `tools/test_start_worker.py`) for `tools/launch.py` verifying each agent's launch/resume prompt is positional rather than swallowed by a list option (or keep as a probe under G15) — still true.
+- **Tools (1 live point):**
+  - H333 (not yet merged on `main`; `claude/h333-tell-a-running-worker`): provide a dummy agent window helper per kind (Claude, Codex, Gemini) for safe real typing checks — still true.
+
+Recommendations:
+
+- For the integrator: in `docs/integrator.md` (or `tools/compare_suites.py`), document/automate capturing a parent/`main` recorded-suite baseline before refreshing `tests/reference/` and running recorded suites on the parent after a native representation migration; workers touching native geometry or recorded suites; H308 (first submit, resubmit).
+- For the integrator: when writing briefs that add native features after a `LinearPattern`, include Make Unique and off-axis conversion in the acceptance checks; workers touching `LinearPattern`/native features; H308 (resubmit).
+- For the integrator: when writing briefs that cite a fixture (such as station counts in a saved journal), verify the count from the saved file rather than memory; brief authors and workers; H308 (first submit).
+- For the integrator: when writing briefs about merge conflicts or git state, state explicitly whether handoff/`BOARD.md` clashes count as unsettled; brief authors and workers; H334.
+- For the integrator: after H332 merges, consider adding a dry-run command-assembly check (like `tools/test_start_worker.py`) for `tools/launch.py` to verify each agent's launch/resume prompt is positional and not swallowed by a list option (or keep as a probe under G15); workflow tool maintainers; H332.
+- For the integrator: add a dummy agent window helper per kind (Claude, Codex, Gemini) for safe real typing checks in tools like `TELL_A_RUNNING_WORKER.py`; workflow tool maintainers; H333.
+
+Result: 362c8f51; read 14 entries (8 worker-feedback entries, 6 `move` prediction mismatches); 6 mismatches already fixed on main (`5202b31e`, H331), 3 entries had no request (H329, H330, H331), 6 recommendations made.
+
+Resolution: merged into main by the integrator, 2026-12-06.

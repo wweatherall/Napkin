@@ -478,3 +478,26 @@
 ### 2026-12-06 22:07 — H308 (codex, ?, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** A57 gave a precise native feature-tree target. The H317 worker test was a useful reference for insertion after the pattern.
 - **Any improvements you can think of?** Check Make Unique and off-axis conversion whenever a job adds native features after a LinearPattern. Capture a main recording before changing any recorded fixtures.
+
+### 2026-12-06 22:39 — H332 (claude, 95fe4bd1-ea34-49e4-9cd9-6f52bbf62e93, first submit)
+- **How was working on this job in our code base?** The resume cause was findable only by noticing the prompt appears in no transcript; the brief's reading path pointed elsewhere but was a fair start.
+- **Any improvements you can think of?** A test that builds each agent's launch/resume command and checks the prompt is positional (not after a list option) would catch this class; workflow tools get no tests, so a probe stands in.
+
+### 2026-12-06 22:43 — H333 (claude, a2790821-204f-4f48-9fdf-584daf706b20, first submit)
+- **How was working on this job in our code base?** Brief was clear. Codex/Gemini real checks had no safe live target.
+- **Any improvements you can think of?** A dummy agent window per kind would allow safe real typing checks.
+
+### 2026-12-06 22:48 — H334 (claude, e326df6c-41d7-4d48-9b49-b7245162e925, first submit)
+- **How was working on this job in our code base?** Brief was clear; main staying dirty after the abort was found by a debug print.
+- **Any improvements you can think of?** Say whether handoff/BOARD clashes count as unsettled (I included them).
+### 2026-12-06 22:27 — H330 (gemini, b8fd8816-3f74-4bd2-ba6b-9390d4c7ddc9, first submit)
+- **How was working on this job in our code base?** The brief's diagnosis pointed at ArrayMember, while inspecting movetest's saved model.FCStd with freecad_probe.py showed b8-b10 were App::Link instances under App::Placement pointing at the pattern-host Body; everything else in the brief was accurate and clear.
+- **Any improvements you can think of?** Nothing needed: freecad_probe.py made inspecting model.FCStd immediate, and TEST_YOUR_CODE_THOROUGHLY.sh --gate-ui-only reproduced movetest in 16s.
+
+### 2026-12-06 22:37 — H331 (gemini, 7021302a-6230-4073-9ad0-9219e7c1901a, first submit)
+- **How was working on this job in our code base?** Clean, well-scoped brief; freecad_probe.py made comparing BoundBox, optimalBoundingBox(), and tessellate(0.1) on both 200 boards and the scenario fixture fast and direct.
+- **Any improvements you can think of?** None — optimalBoundingBox() with 6-decimal rounding and void-shape fallback solved it cleanly.
+
+### 2026-12-06 23:22 — H335 (gemini, 62a31391-b4ad-47f7-9816-60f6b8b0509b, first submit)
+- **How was working on this job in our code base?** Clean digest brief; H332 and H333 were clearly flagged as unmerged, and all 6 move mismatches matched H331's already-merged fix.
+- **Any improvements you can think of?** none

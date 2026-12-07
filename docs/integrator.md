@@ -29,7 +29,7 @@ the response) and CLAUDE.md; this page says what the integrator does with them. 
   it again after each. After a context clear, re-arm it.
 - Stalled jobs and William's questions while he's away (William, 2026-11-28): a stale job (no sign of life past
   its deadline, most likely a permission prompt) is relaunched with full permissions, `python3
-  tools/RELAUNCH_A_STALLED_JOB.py H0NN <your session>` (outside the sandbox; P79); a worker's question for William
+  tools/RELAUNCH_A_STALLED_JOB.py H0NN <your session>` (outside the sandbox; P79; the resumed session is sent its first message, the prompt placed before `--add-dir`, which would swallow it as a folder, H332); a worker's question for William
   that he isn't there to answer gets your best answer, `ANSWER_A_WORKERS_QUESTION.py H0NN "<answer>" --from integrator`,
   logged as your call where a ruling is needed (unless it would countermand an Active ruling: that waits, P01; P80).
   Both go in the digest, `python3 tools/SHOW_THE_DIGEST.py add "<line>"` (the relaunch adds its own line); give
@@ -38,6 +38,11 @@ the response) and CLAUDE.md; this page says what the integrator does with them. 
   William: <q>`. Answer a scope question with `python3 tools/ANSWER_A_WORKERS_QUESTION.py H0NN "<text>"`; relay William's answer
   with `--from william` (he can run it himself). The worker's background `wait` prints it; answers sent before
   it reads them arrive together, in recorded order (P47).
+- To correct or tell a worker that is mid-job (not waiting), `python3 tools/TELL_A_RUNNING_WORKER.py H0NN "<message>" --as
+  <your session>` (lock holder only; H333): it types the message into the worker's Terminal tab as a new turn (found
+  by the job's recorded window, else a process naming its worktree), adds a `Messages:` line to the brief in the
+  job's worktree (uncommitted) and records it in the queue, and says which of those worked. Claude queues typed input
+  while busy and takes it with its next tool result. Workers treat a `[from integrator ...]` line as your word.
 - `python3 tools/CHECK_THE_JOB_BOARD.py` shows the queue; `python3 tools/REBUILD_THE_JOB_BOARD.py` rebuilds the board's job table (the
   commit hook does it on main).
 - **The hopper** (routes by quota, P78; `Pace: one at a time` in `BOARD.md` under `Order:`): start and watch the hopper with one background command, `python3 02_Habits/WHEN_YOU_START_THE_HOPPER_WAIT_FOR_IT.py`
@@ -216,8 +221,10 @@ the scorecard’s relative finding margin in `tools/hopper_settings.toml`.
 ## Traps seen at merge
 - A paused merge (`--continue`) accepts no changes since the gate (`--continue --regate` re-gates). Folder-guide
   updates a response asks for go in a commit of their own after the merge.
-- A branch started from an older main that touches files main changed since: merge main into it in a scratch
-  worktree first and integrate that.
+- A branch started from an older main that touches files main changed since: if the conflict isn't one integrate.py
+  settles itself, it aborts the merge (main is never left mid-merge), merges main into the branch in its worktree and
+  leaves the conflict markers there (H334). Settle and commit them there, then run `MERGE_JOB.py` on the branch again.
+  `MERGE_THE_BATCH.py` lists such a branch as unmerged and goes on with the rest.
 - Two jobs that each bump PROTOCOL_VERSION to the same number merge silently: bump the later one by one (A35).
 - A merge that brings a new version of a tool integrate.py imports (number_ids, job) runs the old one for that
   merge: check its effect.
