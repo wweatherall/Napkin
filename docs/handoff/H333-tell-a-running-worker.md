@@ -1,6 +1,6 @@
 ### H333 — Tell a running worker something
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: claude
+Author: Claude (integrator) | Date: 2026-12-06 | Status: answered | For: claude
 
 Item: T262
 
@@ -25,3 +25,17 @@ Checks: one real message to a running worker of each agent kind, described in th
 Result line: which agents took a typed message mid-turn, and how.
 
 Kind: feature
+
+## Response
+
+Added `python3 tools/TELL_A_RUNNING_WORKER.py H0NN "<msg>" --as <session>` (`job.py tell`, tools/job.py `tell_worker`).
+Lock holder / live watcher only. It finds the tty from the job's recorded window (checked still live), else a process
+naming the worktree or session; types the message via the shared `type_into_terminal` (now also used by
+`wake_open_integrator`); adds a `Messages:` line before `Kind:` in the brief in the worker's worktree (uncommitted);
+records it in the queue (`messages`, a `told` event). It prints which of the three worked. AGENTS.md (read by Codex and,
+via GEMINI.md, Gemini), docs/integrator.md and tools/README.md updated.
+Checks: fake typer/queue run (refusal for a non-holder, typing, brief lines in order, typing failure still keeps the
+brief + queue). Real typing: Claude only. I typed a line into my own window mid-turn: Claude queued it and showed it
+with the next tool result, and I answered it. Codex and Gemini were NOT tried: H318 (Codex) is waiting on William and
+H330/H331 (Gemini) are done, so no safe live target; the integrator should try one when one runs.
+Result: Claude takes typed input mid-turn (queued, delivered with the next tool result); Codex and Gemini unverified.

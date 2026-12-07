@@ -38,6 +38,11 @@ the response) and CLAUDE.md; this page says what the integrator does with them. 
   William: <q>`. Answer a scope question with `python3 tools/ANSWER_A_WORKERS_QUESTION.py H0NN "<text>"`; relay William's answer
   with `--from william` (he can run it himself). The worker's background `wait` prints it; answers sent before
   it reads them arrive together, in recorded order (P47).
+- To correct or tell a worker that is mid-job (not waiting), `python3 tools/TELL_A_RUNNING_WORKER.py H0NN "<message>" --as
+  <your session>` (lock holder only; H333): it types the message into the worker's Terminal tab as a new turn (found
+  by the job's recorded window, else a process naming its worktree), adds a `Messages:` line to the brief in the
+  job's worktree (uncommitted) and records it in the queue, and says which of those worked. Claude queues typed input
+  while busy and takes it with its next tool result. Workers treat a `[from integrator ...]` line as your word.
 - `python3 tools/CHECK_THE_JOB_BOARD.py` shows the queue; `python3 tools/REBUILD_THE_JOB_BOARD.py` rebuilds the board's job table (the
   commit hook does it on main).
 - **The hopper** (routes by quota, P78; `Pace: one at a time` in `BOARD.md` under `Order:`): start and watch the hopper with one background command, `python3 02_Habits/WHEN_YOU_START_THE_HOPPER_WAIT_FOR_IT.py`

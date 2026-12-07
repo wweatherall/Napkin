@@ -15,6 +15,7 @@
   pushes (docs/integrator.md, P49).
 - A brief's rule that, followed to the letter, would defeat its purpose: do what serves it and add a
   `Changed from the brief:` line to your response (BOARD.md step 3, P44); not for behaviour, which is William's (next line).
+- A line starting `[from integrator ...]` that appears mid-job is the integrator's word (also kept as `Messages:` in your brief): follow it and say so in your response.
 - Behaviour choices are William's: ask, one question at a time, with a recommendation. Log each answer (names,
   keys, defaults and wording too) as its own row, `python3 tools/RECORD_A_DECISION.py` (P01, P09). Active decisions govern.
 - A change outside Touches that follows mechanically from your brief needs no question (P73): a test or check
