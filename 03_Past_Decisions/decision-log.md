@@ -430,7 +430,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T265 | Split worker/move.py: the row machinery (LinearPattern and Draft rows, spacing, nudges,... | Open |
 | T266 | One protocol version: the window takes it from the worker's hello (keeping a minimum it... | Open |
 | T267 | One board-kind layer in the worker: every module asks one adapter for a board's shape, ... | On the board (H340) |
-| T269 | Picking: Godot's ray against a board's trimesh collider can return the bottom face thro... | On the board (H344) |
+| T269 | Picking: Godot's ray against a board's trimesh collider can return the bottom face thro... | Open |
 | T271 | Saving edge case: after a crash during an outside-save wait, Keep Napkin's on the new w... | Open |
 | T272 | A fit's stored target point (SSTargetPoint) is set only when the fit is made, not after... | On the board (H346) |
 | T273 | Plane orientation through turns and reflections: define how a normal-only plane carries... | Open |

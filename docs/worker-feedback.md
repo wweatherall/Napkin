@@ -539,3 +539,7 @@
 ### 2026-12-07 09:55 — H342 (claude, a2595dca-b653-4551-a47b-d1c41cc23edf, first submit)
 - **How was working on this job in our code base?** Brief was clear; the palette-by-preload (no class_name) wasn't stated and cost one parse-error round.
 - **Any improvements you can think of?** A probe helper to run one extra section in a lane without editing QUICK_LANES, and a shots dir that is created for you.
+
+### 2026-12-07 10:08 — H344 (claude, 5dc865ca-d74a-4173-a05f-37b304cae803, first submit)
+- **How was working on this job in our code base?** Brief was clear; reading path pointed at the right files. Quick mode skips the physics tick, so my first test passed without the bug until I awaited physics frames.
+- **Any improvements you can think of?** A note in viewport/CLAUDE.md that physics-based picking in quick sections needs physics_frame awaits would save the first false pass.

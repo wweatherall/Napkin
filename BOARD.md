@@ -74,7 +74,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 |---|---|---|---|---|---|
 | H340 | large | **Ready** | One board-kind layer in the worker | [H340](docs/handoff/H340-board-kind-layer.md) |  |
 | H343 | large | **Ready** | Tied faces show a teal chain; a broken tie crumbles in red | [H343](docs/handoff/H343-tie-chain-cue.md) |  |
-| H344 | medium, Claude | **Done**: for review (claude) | A click picks the far face through the near one | [H344](docs/handoff/H344-picking-near-face.md) |  |
 | H346 | medium, Claude | Queued | A fit keeps track of its target face after a refit | [H346](docs/handoff/H346-fit-target-refresh.md) | H340 |
 | H348 | medium, Claude | **Done**: for review (claude) | One quota reader, with live Codex quota | [H348](docs/handoff/H348-one-quota-reader.md) |  |
 | H349 | medium, Claude | **Done**: for review (claude) | A contribution to FreeCAD: more than 20 undo steps in headless FreeCAD | [H349](docs/handoff/H349-freecad-undo-contribution.md) |  |

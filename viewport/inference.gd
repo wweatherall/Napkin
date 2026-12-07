@@ -42,12 +42,8 @@ func pick(screen: Vector2, with_profiles := true) -> Dictionary:
 	var o := cam.project_ray_origin(screen)
 	var d := cam.project_ray_normal(screen)
 	var space := world.direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(o, o + d * 100.0, 1)
-	q.hit_back_faces = true
-	var r := space.intersect_ray(q)
-	var q2 := PhysicsRayQueryParameters3D.create(o, o + d * 100.0, 2)
-	q2.hit_back_faces = true
-	var r2 := space.intersect_ray(q2) if with_profiles else {}
+	var r := _nearest_hit(space, o, d, 1)
+	var r2 := _nearest_hit(space, o, d, 2) if with_profiles else {}
 	if not r2.is_empty() and (r.is_empty() or o.distance_to(r2["position"]) <= o.distance_to(r["position"]) + 0.002):
 		r = r2   # a rectangle drawn on a face wins over the face itself
 	if not r.is_empty():
@@ -64,6 +60,22 @@ func pick(screen: Vector2, with_profiles := true) -> Dictionary:
 		if t > 0:
 			return {"hit": true, "point": Geo.g2m(o + d * t), "normal": Vector3(0, 0, 1), "body": "", "rect": "", "ground": true}
 	return {"hit": false}
+
+
+func _nearest_hit(space: PhysicsDirectSpaceState3D, o: Vector3, d: Vector3, mask: int) -> Dictionary:
+	"""The nearest hit along the ray. With back faces on, a trimesh's ray can answer with a face farther
+	along (the bottom through the top, H344): cast again, ending just short of each answer, until nothing nearer."""
+	var best := {}
+	var reach := 100.0
+	for i in 8:
+		var q := PhysicsRayQueryParameters3D.create(o, o + d * reach, mask)
+		q.hit_back_faces = true
+		var r := space.intersect_ray(q)
+		if r.is_empty(): break
+		best = r
+		reach = o.distance_to(r["position"]) - 1e-5
+		if reach <= 0.0: break
+	return best
 
 
 func drawing_hit(screen: Vector2, hit: Dictionary) -> Dictionary:
