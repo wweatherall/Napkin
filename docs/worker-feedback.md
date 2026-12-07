@@ -486,3 +486,7 @@
 ### 2026-12-06 22:43 — H333 (claude, a2790821-204f-4f48-9fdf-584daf706b20, first submit)
 - **How was working on this job in our code base?** Brief was clear. Codex/Gemini real checks had no safe live target.
 - **Any improvements you can think of?** A dummy agent window per kind would allow safe real typing checks.
+
+### 2026-12-06 22:48 — H334 (claude, e326df6c-41d7-4d48-9b49-b7245162e925, first submit)
+- **How was working on this job in our code base?** Brief was clear; main staying dirty after the abort was found by a debug print.
+- **Any improvements you can think of?** Say whether handoff/BOARD clashes count as unsettled (I included them).
