@@ -56,24 +56,39 @@ class SolidActions:
         return ids
 
     def _solid_component(self, op, boards):
-        """A disjoint Union creates a component without flattening the inputs."""
+        """A disjoint Union groups the inputs, including any complete assemblies or rows."""
         ids = op["targets"]
-        if all(self.is_pd_body(board) for board in boards) and _same_parent(boards):
-            owner = boards[0].getParentGeoFeatureGroup()
-            component = self.doc.addObject("App::Part", "Component")
-            if owner is not None:
-                owner.addObject(component)
-            set_label(component, "Component")
-            add_props(component, SSRole="assembly", SSKind="component", AssemblyId=op["id"])
-            for board in boards:
-                home = self.assembly_of(board)
-                if home is not None and home.TypeId == "App::DocumentObjectGroup":
-                    self.clear_motion(board, "Placement.Base", self.assembly_pose(home))
-                    home.removeObject(board)
-                component.addObject(board)
-            self.place_assembly(component, ids[0])
-            return ids
-        return self.op_make_assembly({"targets": ids, "new_id": op["id"], "name": "Component"})
+        selected = set(ids)
+        nodes = {}
+        for board in boards:
+            node = board
+            if self.is_array_member(board):
+                row = board.arr
+                if all(member.BodyId in selected for member in self.draft_row_members(row)):
+                    node = self._outside_frame(row)
+            if not self.is_array_member(node) and not op.get("inside"):
+                while (home := self.assembly_of(node)) is not None and all(
+                        member.BodyId in selected for member in self.assembly_leaf_members(home)):
+                    node = home
+            nodes[node.Name] = node
+        nodes = list(nodes.values())
+        if any(self.is_array_member(node) for node in nodes) or not _same_parent(nodes):
+            return self.op_make_assembly({"targets": ids, "new_id": op["id"], "name": "Component"})
+
+        owner = nodes[0].getParentGeoFeatureGroup()
+        component = self.doc.addObject("App::Part", "Component")
+        if owner is not None:
+            owner.addObject(component)
+        set_label(component, "Component")
+        add_props(component, SSRole="assembly", SSKind="component", AssemblyId=op["id"])
+        for node in nodes:
+            home = self.assembly_of(node)
+            if home is not None and home.TypeId == "App::DocumentObjectGroup":
+                self.clear_motion(node, "Base" if self.is_mirror(node) else "Placement.Base", self.assembly_pose(home))
+                home.removeObject(node)
+            component.addObject(node)
+        self.place_assembly(component, ids[0])
+        return ids
 
     @staticmethod
     def _solid_disjoint(shapes):
@@ -389,14 +404,17 @@ class SolidActions:
                         for dfn, upstream in zip(keep, outputs)}
         entries = self.draft_entries(station.arr)
         removed_names = {dfn.Name for dfn in remove}
+        changed = []
         for entry in entries:
             parts = entry.get("parts", ())
             for part in parts:
                 name = part["body_name"]
                 if name in replacements:
                     part["body_name"] = replacements[name]
+                    changed.append(part["id"])
                 elif name in removed_names:
                     part["solid_consumed"] = True
+                    changed.append(part["id"])
             active = [part["id"] for part in parts if not part.get("solid_consumed") and not part.get("deleted")]
             if active and entry["id"] not in active:
                 if entry["id"] == station.arr.SSSource:
@@ -405,7 +423,7 @@ class SolidActions:
         self._set_draft_entries(station.arr, entries)
         for dfn in remove:
             self._solid_consume(dfn)
-        return list(op["targets"])
+        return changed
 
     def _solid_in_links(self, op, boards, cut):
         """A single copied component uses separate placed links to each shared definition."""

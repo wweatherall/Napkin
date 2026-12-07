@@ -55,6 +55,20 @@ def run(ctx):
                   ctx.S.model.assembly_of(ctx.S.model.body(a)) == ctx.S.model.assembly_of(ctx.S.model.body(b))
                   and ctx.S.model.assembly_of(ctx.S.model.body(a)).TypeId == "App::Part", after["boards"].get(a)),
              ])
+    nested = apart + cube(c, 3600) + [
+        dict(solid("union", a, b), id="solid_inner"),
+        solid("union", a, b, c),
+    ]
+
+    def grouped(st, before, after):
+        assemblies = ctx.S.model.assemblies()
+        outer, inner = assemblies.get("solid_feature"), assemblies.get("solid_inner")
+        return [ok(st, 8), (
+            "the outer component contains the original component and the loose board",
+            outer is not None and inner in outer.Group and ctx.S.model.body(c) in outer.Group, st[-1]
+        )]
+
+    ctx.step("solid tools: disjoint groups nest without flattening the existing component", ctx.FIX + nested, grouped)
     ctx.step("solid tools: empty Intersect is refused", ctx.FIX + apart + [solid("intersect", a, b)],
              lambda st, before, after: [
                  ("refusal says why", st[-1]["status"] == "failed" and "no solid overlap" in st[-1]["message"], st[-1]),
