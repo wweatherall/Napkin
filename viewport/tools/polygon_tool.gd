@@ -1,4 +1,5 @@
 extends "res://tools/tool.gd"
+const Palette := preload("res://palette.gd")
 ## Polygon (T84, I64): centre, then circumradius; Circle's click/drag gesture (I43). A corner follows the cursor.
 ## Before a gesture the box is the side count: type 8 (Return optional; the centre click takes it) or 8s. During one,
 ## `8s` + Return sets the sides and a plain number is the radius (I73). No key yet (Q33).
@@ -131,7 +132,7 @@ func _radius_drag(screen: Vector2) -> void:
 
 func _preview() -> void:
 	var shape := ctx.model.polygon_geometry(state["origin"], state["n"], state["radius"], sides, state["x"])
-	ctx.view.preview(shape.tris, "profile", shape.lines, Color(0.1, 0.2, 0.6))
+	ctx.view.preview(shape.tris, "profile", shape.lines, Palette.DRAWING_LINE)
 
 
 func _finish() -> void:

@@ -133,6 +133,7 @@ Inference gives guide points endpoint priority and checks guide crossings after 
 An ordinary on-edge snap wins over an on-guide snap. Guides stay in the model journal for Napkin to draw.
 
 ## Rules
+- Colours come from `palette.gd` (one meaning each, G07): blue selected/hover/box, teal linked, graphite drawings, violet cuts.
 - Overlays lying on faces use `overlay.gdshader` (depth bias in the shader). Never offset node transforms: that
   broke rectangle picking. Lines get the same bias in `line.gdshaderinc`; the grid has none and draws first.
 - Never draw with PRIMITIVE_LINES: 1-pixel GL lines get no anti-aliasing and vanish. Use the presenter's `lines()` (`_lines()` in main, `ctx.view.preview` in a tool) (W12).

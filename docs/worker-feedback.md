@@ -535,3 +535,7 @@
 ### 2026-12-07 09:44 — H338 (claude, 9a101d55-0b1a-4039-8f25-10dba4a1bf98, first submit)
 - **How was working on this job in our code base?** The brief fit; reading path was accurate. Slow part was the 5 min quick run.
 - **Any improvements you can think of?** Brief could say sharing already needs an equal script hash, which makes the op-coverage option moot.
+
+### 2026-12-07 09:55 — H342 (claude, a2595dca-b653-4551-a47b-d1c41cc23edf, first submit)
+- **How was working on this job in our code base?** Brief was clear; the palette-by-preload (no class_name) wasn't stated and cost one parse-error round.
+- **Any improvements you can think of?** A probe helper to run one extra section in a lane without editing QUICK_LANES, and a shots dir that is created for you.

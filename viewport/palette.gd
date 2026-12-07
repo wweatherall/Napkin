@@ -1,0 +1,12 @@
+extends RefCounted
+# One meaning per colour (G07, I85): blue is selected, teal is linked, graphite is a 2D drawing,
+# violet cuts, red rejects, amber is new. Axis guides and snap markers keep their own colours (presenter.gd).
+
+const SELECTED := Color(0.1, 0.45, 1.0, 0.35)       # what the Select tool picked, and box selection
+const HOVER := Color(0.2, 0.45, 1.0, 0.45)          # about to be picked
+const SELECTION_BOX := Color(0.2, 0.45, 0.95)       # box dragged left to right (right to left stays green)
+const LINKED := Color(0.1, 0.65, 0.6, 0.28)         # teal: copies while you edit one, an array's original
+const LINKED_LINE := Color(0.1, 0.65, 0.6, 0.7)
+const DRAWING_FILL := Color(0.3, 0.32, 0.36, 0.4)   # graphite: drawn rectangles, circles, polygons
+const DRAWING_LINE := Color(0.22, 0.24, 0.28)       # graphite: drawn lines and arcs, and outlines
+const CUT := Color(0.5, 0.3, 0.85, 0.45)            # violet

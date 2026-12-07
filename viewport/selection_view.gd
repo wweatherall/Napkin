@@ -5,6 +5,7 @@ extends RefCounted
 ## (`plane_node`, `mat_ghost`, `mat_hidden_ghost`, `_sel_overlay`, `apply_context`, `show_selection`, `show_siblings`, `forget_siblings`).
 ## Entry points: apply_context, show_selection, show_siblings, forget_siblings.
 
+const Palette := preload("res://palette.gd")
 const Geo := preload("res://tool_geometry.gd")
 
 var pres                            # presenter.gd
@@ -101,9 +102,7 @@ func show_source() -> void:
 		_source_outline = _overlay_node()
 		_source_outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_source_outline.extra_cull_margin = 0.05
-	var color: Color = pres.m.mat_selected.get_shader_parameter("color")
-	color.a = 0.55
-	_source_outline.mesh = pres.line_mesh(segments, color, 2.0)
+	_source_outline.mesh = pres.line_mesh(segments, Palette.LINKED_LINE, 2.0)
 
 
 func show_empty_slots() -> void:

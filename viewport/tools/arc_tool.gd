@@ -5,9 +5,10 @@ extends "res://tools/tool.gd"
 ## points unrounded in the `arc` op because rounding to 0.001 mm would bend it off tangent.
 ## Entry points: TOOL, commit.
 
+const Palette := preload("res://palette.gd")
 const Presenter := preload("res://presenter.gd")
 const TOOL := {"id": "arc", "label": "Arc", "tip": "Arc (A)", "key": KEY_A, "order": 38, "show_links": true}
-const LINE_COLOR := Color(0.1, 0.2, 0.6)
+const LINE_COLOR := Palette.DRAWING_LINE
 const TANGENT_COLOR := Color.MAGENTA
 const GUIDE_COLOR := Color(0.95, 0.72, 0.30)
 const POINT_SNAPS := ["endpoint", "midpoint", "on edge"]
