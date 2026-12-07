@@ -72,7 +72,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H351 | large | **Done**: for review (gemini) | Performance leftovers on 200 boards | [H351](docs/handoff/H351-performance-leftovers.md) |  |
 
 <!-- end of job table -->
 

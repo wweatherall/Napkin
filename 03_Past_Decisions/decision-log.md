@@ -428,7 +428,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T272 | A fit's stored target point (SSTargetPoint) is set only when the fit is made, not after... | Open |
 | T273 | Plane orientation through turns and reflections: define how a normal-only plane carries... | Open |
 | T274 | Shop drawings end to end: verify the drawing command on a fresh model (it still passes ... | Open |
-| T276 | Performance leftovers: rebuild past 20 undo steps from the newest autosave (5.4 s to ~0... | On the board (H351) |
+| T276 | Performance leftovers: rebuild past 20 undo steps from the newest autosave (5.4 s to ~0... | Open |
 | T277 | Test hygiene: the second-click quick checks ([rect], [circle]) flake under load (five s... | Open |
 | T278 | Mutation catch rates: low in worker/drawing.py (14.5%), worker/materials.py (25%), work... | Open |
 | T279 | Workflow tool nits (G15: no tests, use finds bugs): Codex session counting needs CODEX_... | Open |

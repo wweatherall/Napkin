@@ -53,6 +53,7 @@ var ops: Array = []
 var counters := {"a": 0, "b": 0}    # assembly and board IDs; op counters come from OP_PREFIXES
 # Reservations outlive undo, rejected actions and abandoned futures; only reset() changes documents.
 var reserved_ids := {}
+var _reserved_ops_count := 0
 var _crypto := Crypto.new()
 var seq := 0                        # numbers each desired state; a reply counts only for the latest
 var in_flight := false
@@ -105,7 +106,7 @@ static func ops_key(list: Array) -> String:
 
 
 func oplog() -> Dictionary:
-	reserve_values(ops)
+	_ensure_ops_reserved()
 	return {"format": "oplog/0.1", "units": "mm", "ops": ops,
 		"reserved_ids": reserved_ids.keys()}
 
@@ -353,6 +354,7 @@ func on_reload_reply(resp: Dictionary) -> void:
 			op_removed.emit(o)
 	reserve_values(resp.get("reserved_ids", []))
 	ops = resp.get("ops", []).duplicate(true)
+	_reserved_ops_count = 0
 	_ops_at_reload = ops.size() if newer_save else -1
 	ops.append_array(later)
 	undo_floor = int(resp.get("undo_floor", 0))
@@ -423,6 +425,7 @@ func on_opened(resp: Dictionary, adopt: bool) -> void:
 	if not adopt: return
 	reserve_values(resp.get("reserved_ids", []))
 	ops = resp.get("ops", [])
+	_reserved_ops_count = 0
 	undo_floor = int(resp.get("undo_floor", 0))
 	restore_counters()
 	for op in ops: confirmed_ids[op["id"]] = true     # already in the file: no wave
@@ -442,6 +445,7 @@ func reset() -> void:
 	confirmed_boards = null
 	confirmed_ids.clear()
 	reserved_ids.clear()
+	_reserved_ops_count = 0
 	ops.clear()
 	redo_stack.clear()
 	_rejected.clear()
@@ -472,6 +476,9 @@ func add_op(type: String, fields: Dictionary, sync_now := true) -> Dictionary:
 	op["id"] = id
 	op["type"] = type
 	ops.append(op)
+	_reserve_op(op)
+	if _reserved_ops_count == ops.size() - 1:
+		_reserved_ops_count = ops.size()
 	op_added.emit(op)
 	if sync_now: sync()
 	return op
@@ -480,6 +487,7 @@ func add_op(type: String, fields: Dictionary, sync_now := true) -> Dictionary:
 func replace_ops(loaded: Array) -> void:
 	"""Install a loaded list (also used by the viewport test harness)."""
 	ops = loaded
+	_reserved_ops_count = 0
 
 
 func remove_op(oid: String, resync := true) -> void:
@@ -490,6 +498,7 @@ func remove_op(oid: String, resync := true) -> void:
 	if idx < 0: return
 	var op: Dictionary = ops[idx]
 	ops.remove_at(idx)
+	_reserved_ops_count = mini(_reserved_ops_count, ops.size())
 	confirmed_ids.erase(oid)
 	op_removed.emit(op)
 	if resync: _after_removal()
@@ -533,23 +542,80 @@ func take_redo() -> Dictionary:
 
 
 # ---------------- what the ops say ----------------
+const _OP_ID_SCALARS := ["id", "body", "target_body", "new_id", "group", "assembly", "row", "object_id"]
+const _OP_ID_LISTS := ["targets", "new_ids"]
+
+
+func _reserve_str(value) -> void:
+	if value is String and value != "":
+		reserved_ids[value] = true
+
+
+func _reserve_op(raw: Dictionary) -> void:
+	var op: Dictionary = raw["op"] if raw.has("op") and raw["op"] is Dictionary else raw
+	for k in _OP_ID_SCALARS:
+		if op.has(k): _reserve_str(op[k])
+	for k in _OP_ID_LISTS:
+		if op.has(k) and op[k] is Array:
+			for item in op[k]: _reserve_str(item)
+	if op.has("groups") and op["groups"] is Dictionary:
+		var groups: Dictionary = op["groups"]
+		for k in groups:
+			_reserve_str(k)
+			var v = groups[k]
+			if v is Array:
+				for item in v: _reserve_str(item)
+			else:
+				_reserve_str(v)
+	if op.has("target") and op["target"] is Dictionary:
+		var target: Dictionary = op["target"]
+		if target.has("rect"): _reserve_str(target["rect"])
+		if target.has("face") and target["face"] is Dictionary and target["face"].has("body"):
+			_reserve_str(target["face"]["body"])
+		if target.has("region") and target["region"] is Dictionary and target["region"].has("lines") and target["region"]["lines"] is Array:
+			for item in target["region"]["lines"]: _reserve_str(item)
+	if op.has("plane") and op["plane"] is Dictionary:
+		var pl: Dictionary = op["plane"]
+		if pl.has("on") and pl["on"] is Dictionary and pl["on"].has("body"):
+			_reserve_str(pl["on"]["body"])
+	if op.has("fit") and op["fit"] is Dictionary and op["fit"].has("target_body"):
+		_reserve_str(op["fit"]["target_body"])
+	if op.has("cut") and op["cut"] is Dictionary:
+		var cut: Dictionary = op["cut"]
+		if cut.has("body"): _reserve_str(cut["body"])
+		if cut.has("op"): _reserve_str(cut["op"])
+	if op.has("to_face") and op["to_face"] is Dictionary and op["to_face"].has("body"):
+		_reserve_str(op["to_face"]["body"])
+
+
+func _ensure_ops_reserved() -> void:
+	if _reserved_ops_count > ops.size():
+		_reserved_ops_count = ops.size()
+	while _reserved_ops_count < ops.size():
+		var item = ops[_reserved_ops_count]
+		if item is Dictionary: _reserve_op(item)
+		_reserved_ops_count += 1
+
+
 func reserve_values(value) -> void:
-	# Conservatively reserve strings from old ops too: legacy IDs have no required spelling.
+	# Reserve only identifier fields from ops/dropped entries (H351), plus explicit ID lists.
 	if value is String:
 		if value != "": reserved_ids[value] = true
-	elif value is Array:
-		for item in value: reserve_values(item)
 	elif value is Dictionary:
-		for key in value:
-			reserve_values(key)
-			reserve_values(value[key])
+		_reserve_op(value)
+	elif value is Array:
+		for item in value:
+			if item is String:
+				if item != "": reserved_ids[item] = true
+			elif item is Dictionary:
+				_reserve_op(item)
 
 
 func next_id(prefix: String) -> String:
 	if not counters.has(prefix):
 		push_error("Document.next_id: unknown prefix \"%s\"" % prefix)
 		return ""
-	reserve_values(ops)
+	_ensure_ops_reserved()
 	counters[prefix] += 1             # friendly number only; random bytes provide identity
 	while true:
 		var bytes := _crypto.generate_random_bytes(16)
@@ -576,7 +642,8 @@ static func readable_ids(text: String) -> String:
 
 
 func restore_counters() -> void:
-	reserve_values(ops)
+	_reserved_ops_count = 0
+	_ensure_ops_reserved()
 	reserve_values(dropped)
 	# These numbers label boards and assemblies; they are never the source of identity.
 	var pattern := RegEx.create_from_string("^([a-z]+)([0-9]+)(?:_[0-9a-f]{32})?$")
