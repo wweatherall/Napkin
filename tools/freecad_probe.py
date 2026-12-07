@@ -157,7 +157,10 @@ def run_probe(script, script_args=(), gui_image=None, width=1280, height=800, ti
         try:
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
         except subprocess.TimeoutExpired as exc:
-            out = (exc.stdout or "") + (exc.stderr or "")
+            out = "".join(
+                x.decode("utf-8", "replace") if isinstance(x, bytes) else (x or "")
+                for x in (exc.stdout, exc.stderr)
+            )
             if out:
                 print(out, end="" if out.endswith("\n") else "\n")
             print(f"freecad_probe: timed out after {timeout} s", file=sys.stderr)
