@@ -949,11 +949,19 @@ class Model(*action_mixins()):
         where, plane_face.Placement = plane_face.Placement, App.Placement()
         plane_face.transformShape(inv.multiply(where).toMatrix(), True)
         for wire in plane_face.Wires:
+            # A drawn arc can end a hair short of the board's edge (the window's single precision): the face joins
+            # them within tolerance, the sketch wouldn't close. Straight sides snap onto the arcs' ends.
+            ends = [V(p.x, p.y, 0.0) for e in wire.Edges if isinstance(e.Curve, Part.Circle) and not e.isClosed()
+                    for p in (e.valueAt(e.FirstParameter), e.valueAt(e.LastParameter))]
+
+            def snapped(p):
+                near = min(ends, key=lambda q: (q - p).Length, default=None)
+                return near if near is not None and (near - p).Length <= TOL else p
             for edge in wire.Edges:
                 curve = edge.Curve
                 if isinstance(curve, Part.Line):
                     p0, p1 = edge.valueAt(edge.FirstParameter), edge.valueAt(edge.LastParameter)
-                    p0, p1 = V(p0.x, p0.y, 0.0), V(p1.x, p1.y, 0.0)
+                    p0, p1 = snapped(V(p0.x, p0.y, 0.0)), snapped(V(p1.x, p1.y, 0.0))
                     if (p1 - p0).Length > 1e-7:
                         sk.addGeometry(Part.LineSegment(p0, p1), False)
                 elif isinstance(curve, Part.Circle):

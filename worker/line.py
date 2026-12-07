@@ -98,6 +98,13 @@ class LineActions:
                     for edge in Part.getShape(obj).Edges]
         if not drawings or all(isinstance(e.Curve, Part.Line) for e in [*source.Edges, *drawings]):
             return predicted
+        # The window's outline comes in single precision (304.79998779 for 304.8): a hair off the face, its
+        # common with every slice is empty. Within the geometry tolerance, put it on the face.
+        n = unit(vec(spec["normal"]))
+        off = (predicted.Vertexes[0].Point - source.Vertexes[0].Point).dot(n)
+        if 0 < abs(off) <= TOL:
+            predicted = predicted.copy()
+            predicted.translate(n * -off)
         from BOPTools.SplitAPI import slice
         tools = []
         span = source.BoundBox.DiagonalLength * 2 + 1
