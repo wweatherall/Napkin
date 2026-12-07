@@ -23228,6 +23228,114 @@
       "unresolved_read_paths": 1
     },
     {
+      "job": "H340",
+      "merge_date": "2026-12-07",
+      "merge_commit": "0eeb57794974f3c0b7129785f8505dc808a54f55",
+      "agent": "gemini",
+      "model": "gemini-4-neon-medium",
+      "kind": "worker op",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T267.md": 4,
+        "BOARD.md": 5,
+        "docs/dependency-map.md": 25,
+        "docs/handoff-archive.md": 162,
+        "docs/handoff/H340-board-kind-layer.md": 46,
+        "docs/worker-feedback.md": 3,
+        "worker/CLAUDE.md": 1,
+        "worker/assembly.py": 89,
+        "worker/board_kinds.py": 587,
+        "worker/export.py": 46,
+        "worker/mirror.py": 9,
+        "worker/model.py": 358,
+        "worker/move.py": 94,
+        "worker/naming.py": 5,
+        "worker/object_properties.py": 30,
+        "worker/paint.py": 7,
+        "worker/plane_fit.py": 38,
+        "worker/push.py": 55,
+        "worker/rows.py": 146,
+        "worker/scenario/99_board_kinds.py": 152,
+        "worker/session.py": 40,
+        "worker/solid_tools.py": 48,
+        "worker/visibility.py": 21
+      },
+      "changed_file_count": 24,
+      "lines_changed": 1973,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "aaf8f734-5ae8-415c-be54-b3af29946463",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796664705.2331011,
+          "ended": 1796673780.4588668
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "worker/CLAUDE.md",
+        "worker/assembly.py",
+        "worker/deletion.py",
+        "worker/export.py",
+        "worker/fillet.py",
+        "worker/mirror.py",
+        "worker/model.py",
+        "worker/move.py",
+        "worker/naming.py",
+        "worker/object_properties.py",
+        "worker/paint.py",
+        "worker/plane_fit.py",
+        "worker/push.py",
+        "worker/rows.py",
+        "worker/scenario/88_array_stacking.py",
+        "worker/session.py",
+        "worker/solid_tools.py",
+        "worker/visibility.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 16,
+          "unique": 4539,
+          "repeated": 30
+        },
+        "tests": {
+          "files": 1,
+          "unique": 35,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 1,
+          "unique": 194,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 329,
+      "searches_with_unattributed_output": 3,
+      "tokens_before_first_edit": 995667,
+      "tokens_total": 16933804,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 57,
+        "search": 8,
+        "edit": 27,
+        "other": 77
+      },
+      "models": [
+        "gemini-4-neon-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
       "job": "H341",
       "merge_date": "2026-12-07",
       "merge_commit": "ba986e826d1b5366965f1815baac142a6571469d",

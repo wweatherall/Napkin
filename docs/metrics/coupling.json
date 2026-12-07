@@ -1,14 +1,13 @@
 {
  "tools/integrate.py": {
   "changed_with": {
-   "AGENTS.md": 1,
-   "docs/integrator.md": 1,
-   "tools/TELL_A_RUNNING_WORKER.py": 1,
-   "tools/job.py": 1,
-   "worker/CLAUDE.md": 2
+   "tests/test_coverage.json": 1,
+   "worker/CLAUDE.md": 2,
+   "worker/move.py": 1,
+   "worker/scenario/87_fillet.py": 1,
+   "worker/session.py": 1
   },
   "missed_in": [
-   "H333",
    "H331",
    "H337",
    "H338"
