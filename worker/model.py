@@ -391,12 +391,22 @@ class Model(*action_mixins()):
             return max(count, len(live_stations))
         return int(getattr(arr, "Count", 0)) + 1
 
+    def row_spacing_obj(self, arr):
+        """Object carrying editable IntervalX for a Draft row (arr itself for Ortho, SSSpacing VarSet for Point)."""
+        if self.is_point_row(arr):
+            sp = getattr(arr, "SSSpacing", None)
+            if sp is not None:
+                return sp
+        return arr
+
     def row_step(self, arr):
         """World-space step vector between regular slots of `arr`."""
         if self.is_ortho_row(arr):
             return arr.Placement.Rotation.multVec(V(arr.IntervalX))
         if self.is_point_row(arr):
-            return arr.Placement.Rotation.multVec(V(getattr(arr, "SSStep", V())))
+            sp = getattr(arr, "SSSpacing", None)
+            raw = V(sp.IntervalX) if sp is not None and hasattr(sp, "IntervalX") else V(getattr(arr, "SSStep", V()))
+            return arr.Placement.Rotation.multVec(raw)
         return V(getattr(arr, "Step", V()))
 
     def row_span(self, arr):

@@ -551,19 +551,20 @@ def _run_arrays(ctx, root_dir):
         ctx.check("the moved station still receives the hole cut through another instance",
                   all(abs(s.model.world_shape(obj).Volume - (V0 - H)) < 1e-3 for obj in s.model.bodies().values()))
         s.sync(moved)
-    s.sync(row)
     s.save()
     s.close()
 
     doc = App.openDocument(row_p)
     holder = next(obj for obj in doc.Objects if getattr(obj, "SSRole", "") == "array")
-    holder.IntervalX = App.Vector(800, 0, 0)
+    spacing = getattr(holder, "SSSpacing", None) or holder
+    spacing.IntervalX = App.Vector(800, 0, 0)
     doc.recompute()
     doc.save()
     App.closeDocument(doc.Name)
     s = Session(row_p)
-    ctx.check("after reopening with a FreeCAD IntervalX edit, array members follow the native pitch",
-              placements(s)["b2"] == (800, 0, 0) and placements(s)["b3"] == (1600, 0, 0))
+    ctx.check("after reopening with a FreeCAD IntervalX edit on a Point row, the moved station keeps its place and regular stations follow",
+              placements(s)["b2"] == (700, 60, 0) and placements(s)["b3"] == (1600, 0, 0)
+              and bool(s.model.body("b2").SSArray) and bool(s.model.body("b3").SSArray))
     s.close()
 
     s = Session(None)

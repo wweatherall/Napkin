@@ -112,7 +112,7 @@ func _component_row() -> void:
 	await _move_on_axis(Vector3(228, 32, 18), Vector3(0, 1, 0), KEY_LEFT, "80mm")
 	await harness._wait_wave()
 	var moved := harness._bodies()
-	harness._ok("I82(d) inside Move moves station in Point link array and leaves the shape linked",
+	harness._ok("A55 inside off-axis Move converts to Point link array and leaves the shape linked",
 		moved[member].row == original and moved[member].array != "" and moved[member].family == moved[original].family
 		and is_equal_approx(moved[member].world_bbox[1] - after[member].world_bbox[1], 80)
 		and row.all(func(b): return b == member or moved[b].world_bbox == after[b].world_bbox), m.ops.back())
@@ -160,9 +160,9 @@ func _component_row() -> void:
 	harness._ok("I82 original outline clears on leaving the array", m.pres.selection_view._source_outline.mesh == null)
 
 
-	# Leave the vacated slot in the model, then enter and leave its row.
+	# Leave the vacated slot in the model via a real off-axis move (A55), then enter and leave its row.
 	m.sel.enter_context_of(member)
-	m.doc.add_op("detach", {"targets": [member]})
+	m.doc.add_op("move", {"targets": [member], "vector": [0, 100, 0], "detach": true})
 	await harness._wait_wave()
 	m.sel.leave_context()
 	var outline: MeshInstance3D = m.pres.selection_view.empty_slots_node

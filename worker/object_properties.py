@@ -28,12 +28,17 @@ def related(model, body):
             visit(child)
     if model.is_array_member(root):
         visit(root.arr)
+        visit(model.row_spacing_obj(root.arr))
         visit(root.LinkedObject)
         st = root._entry.get("station", "")
         if st:
             visit(model.doc.getObject(st))
     else:
         visit(root)
+        slot = model.row_slot(root)
+        if model.is_draft_row(slot):
+            visit(slot)
+            visit(model.row_spacing_obj(slot))
     return [o for o in found.values() if not o.TypeId.startswith(('App::Origin', 'App::Line', 'App::Plane', 'App::Point'))]
 
 def expressions(obj):
@@ -545,30 +550,31 @@ class PanelValues:
             total = model.row_total_count(arr)
             count = max(total - 1, 0)
             distributed = bool(getattr(arr, 'Distributed', False))
-            step = V(arr.IntervalX) if model.is_ortho_row(arr) else V(getattr(arr, 'SSStep', V()))
+            spacing = model.row_spacing_obj(arr)
+            step = V(spacing.IntervalX) if hasattr(spacing, 'IntervalX') else V(getattr(arr, 'SSStep', V()))
             span = V(getattr(arr, 'Span', V())) if distributed else step * count
             fixed = (model.is_mirror(first)
                      or getattr(model.assembly_of(first), 'SSParentArray', '') == arr.Name)
             number = None if fixed else dict(type='array_number', body=first.BodyId, row=getattr(arr, 'SSOp', ''),
                                               number=total)
             fields = [self.field('number', 'Number', total, unit='', edit=number)]
-            if model.is_ortho_row(arr):
+            if hasattr(spacing, 'IntervalX'):
                 axes = [i for i in range(3) if abs(step[i]) > TOL or abs(span[i]) > TOL] or [0]
                 for i in axes:
                     c = 'xyz'[i]
                     suffix = f' {c.upper()}' if len(axes) > 1 or i else ''
                     if count < 1:
-                        fields.append(self.field(f'offset.{c}', 'Offset' + suffix, float(step[i]), arr, f'IntervalX.{c}'))
-                    elif distributed:
+                        fields.append(self.field(f'offset.{c}', 'Offset' + suffix, float(step[i]), spacing, f'IntervalX.{c}'))
+                    elif distributed and model.is_ortho_row(arr):
                         fields += [self.field(f'offset.{c}', 'Offset' + suffix, float(step[i]), calculated=True,
                                               source=f'= {{0}} / {count}', source_mm=[float(span[i])],
                                               edit=self.edit(arr, f'Span.{c}', f'({{}}) * {count}')),
                                    self.field(f'span.{c}', 'Span' + suffix, float(span[i]), arr, f'Span.{c}')]
                     else:
-                        fields += [self.field(f'offset.{c}', 'Offset' + suffix, float(step[i]), arr, f'IntervalX.{c}'),
+                        fields += [self.field(f'offset.{c}', 'Offset' + suffix, float(step[i]), spacing, f'IntervalX.{c}'),
                                    self.field(f'span.{c}', 'Span' + suffix, float(span[i]), calculated=True,
                                               source=f'= {count} × {{0}}', source_mm=[float(step[i])],
-                                              edit=self.edit(arr, f'IntervalX.{c}', f'({{}}) / {count}'))]
+                                              edit=self.edit(spacing, f'IntervalX.{c}', f'({{}}) / {count}'))]
             sections = [dict(key='array', title='Array',
                              note=(f"made with {'/' if distributed else '×'}{count}" if model.is_ortho_row(arr) else "irregular stations"),
                              fields=fields),

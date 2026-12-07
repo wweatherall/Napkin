@@ -375,45 +375,123 @@ class MoveActions:
                 arr.setExpression(f"IntervalX.{c}", f"Span.{c} * 1 mm / (NumberX - 1)")
         return arr, list(targets) + created
 
-    def _bind_external_to_draft_row(self, obj, arr, index, station_name="", extra_offset=None):
-        """Bind a standalone body (e.g. Made Unique copy) to follow a Draft Link Array."""
+    def _bind_external_to_draft_row(self, obj, arr, index, station_name="", extra_offset=None, nudge=0.0):
+        """Bind a standalone body or nudged link to follow a Draft Link Array."""
         rot_id = arr.Placement.Rotation.isIdentity(1e-9)
         extra = V(extra_offset) if extra_offset is not None else V()
+        if not hasattr(obj, "SSArrayNudge"):
+            add_props(obj, SSArrayNudge=0.0)
+        obj.SSArrayNudge = float(nudge)
         if self.is_point_row(arr) and station_name and rot_id:
             for c, C in zip("xyz", "XYZ"):
                 ec = getattr(extra, c)
                 suffix = f" + ({ec:.17g}) * 1 mm" if abs(ec) > 1e-12 else ""
                 obj.setExpression(f"Placement.Base.{c}", f"{arr.Name}.Placement.Base.{c} + {station_name}.{C}{suffix}")
         elif self.is_ortho_row(arr) and rot_id:
+            norm = "sqrt(" + " + ".join(f"({arr.Name}.IntervalX.{a} / 1 mm) ^ 2" for a in "xyz") + ")"
+            scale = f"{index} + SSArrayNudge / max({norm}; 1e-12)" if index or abs(nudge) > 1e-12 else "0"
             for c in "xyz":
                 ec = getattr(extra, c)
                 suffix = f" + ({ec:.17g}) * 1 mm" if abs(ec) > 1e-12 else ""
-                obj.setExpression(f"Placement.Base.{c}", f"{arr.Name}.Placement.Base.{c} + {arr.Name}.IntervalX.{c} * {index}{suffix}")
+                obj.setExpression(f"Placement.Base.{c}", f"{arr.Name}.Placement.Base.{c} + {arr.Name}.IntervalX.{c} * ({scale}){suffix}")
         else:
             offset = obj.Placement.Base - arr.Placement.Base
             for c in "xyz":
                 obj.setExpression(f"Placement.Base.{c}", f"{arr.Name}.Placement.Base.{c} + ({getattr(offset, c):.17g}) * 1 mm")
 
+    @staticmethod
+    def _bind_station_to_spacing(vertex, spacing, index, nudge=0.0):
+        """Drive a Point Link Array station Part::Vertex from the row's upstream IntervalX VarSet."""
+        if abs(nudge) > 1e-12 or hasattr(vertex, "SSArrayNudge"):
+            if not hasattr(vertex, "SSArrayNudge"):
+                add_props(vertex, SSArrayNudge=0.0)
+            vertex.SSArrayNudge = float(nudge)
+            norm = "sqrt(" + " + ".join(f"({spacing.Name}.IntervalX.{a} / 1 mm) ^ 2" for a in "xyz") + ")"
+            scale = f"{index} + SSArrayNudge / max({norm}; 1e-12)"
+        else:
+            scale = str(index)
+        for c, C in zip("xyz", "XYZ"):
+            vertex.setExpression(C, f"{spacing.Name}.IntervalX.{c} * ({scale})")
+
+    def nudge_draft_ortho_member(self, obj, nudge):
+        """A55 Option A: keep the row a native Draft Ortho Link Array; mask the nudged slot and
+        place one expression-driven App::Link beside the array carrying SSArrayNudge."""
+        if not self.is_array_member(obj):
+            arr = self.row_slot(obj)
+            obj.SSArrayNudge = float(getattr(obj, "SSArrayNudge", 0.0)) + float(nudge)
+            entries = self.draft_entries(arr)
+            for e in entries:
+                if e.get("id") == obj.BodyId:
+                    e["nudge"] = float(obj.SSArrayNudge)
+                    break
+            self._set_draft_entries(arr, entries)
+            return arr
+        arr = obj.arr
+        bid = obj.BodyId
+        idx = obj.SSArrayIndex
+        entries = self.draft_entries(arr)
+        for e in entries:
+            if e.get("id") == bid:
+                e["external"] = True
+                e["nudged"] = True
+                e["nudge"] = float(nudge)
+                break
+        self._set_draft_entries(arr, entries)
+        gap = self.row_step(arr)
+        axis = unit(gap) if gap.Length >= TOL else V(1, 0, 0)
+        new_pl = App.Placement(obj.Placement.Base + axis * nudge, obj.Placement.Rotation)
+        link = self.new_link(obj.LinkedObject, bid, new_pl, array=arr.Name, index=idx)
+        link.Label = f"{arr.Label} copy {idx + 1}"
+        link.SSHidden = obj.SSHidden
+        if obj.SSPulledFrom:
+            add_props(link, SSPulledFrom=obj.SSPulledFrom)
+        asm = self.assembly_of(arr)
+        if asm is not None:
+            asm.addObject(link)
+        self._bind_external_to_draft_row(link, arr, idx, nudge=nudge)
+        return arr
+
     def convert_ortho_to_point(self, arr):
-        """Convert a Draft Ortho Link Array to a Draft Point Link Array, preserving IDs, placement and labels."""
+        """Convert a Draft Ortho Link Array to a Draft Point Link Array, preserving IDs, placement,
+        labels, and folding any nudged Ortho links into expression-driven stations (A55)."""
         import Draft
         App.setActiveDocument(self.doc.Name)
+        step = V(arr.IntervalX)
+        # Upstream VarSet holds editable IntervalX so FreeCAD recomputes regular/nudged stations with no DAG cycle.
+        spacing = self.doc.addObject("App::VarSet", "RowSpacing")
+        spacing.Label = f"{arr.Label} spacing"
+        spacing.addProperty("App::PropertyVectorDistance", "IntervalX", "Draft")
+        spacing.IntervalX = step
         stations = self.doc.addObject("Part::Compound", "Stations")
         stations.Label = f"{arr.Label} stations"
         stations.Visibility = False
-        step = V(arr.IntervalX)
         station_links = []
         new_entries = []
         station_by_id = {}
+        nudged_links_to_remove = []
+        ext_bodies_by_id = {o.BodyId: o for o in self.doc.Objects
+                            if getattr(o, "SSRole", "") == "body" and getattr(o, "SSArray", "") == arr.Name}
         for slot_idx, entry in self.draft_active_slots(arr):
             e = dict(entry)
             if e.get("deleted"):
                 continue
+            idx = int(e.get("index", slot_idx))
             v = self.doc.addObject("Part::Vertex", "Station")
-            v.Label = f"Station {e.get('index', slot_idx) + 1}"
-            p = step * slot_idx
+            v.Label = f"Station {idx + 1}"
+            nudge = float(e.get("nudge", 0.0) or 0.0)
+            if e.get("nudged") and e["id"] in ext_bodies_by_id:
+                ext_link = ext_bodies_by_id[e["id"]]
+                nudge = float(getattr(ext_link, "SSArrayNudge", nudge))
+                e["nudge"] = nudge
+                e["external"] = False
+                e["nudged"] = False
+                e["hidden"] = bool(getattr(ext_link, "SSHidden", e.get("hidden", False)))
+                nudged_links_to_remove.append(ext_link)
+            axis = unit(step) if step.Length >= TOL else V()
+            p = step * idx + axis * nudge
             v.X, v.Y, v.Z = p.x, p.y, p.z
             v.Visibility = False
+            self._bind_station_to_spacing(v, spacing, idx, nudge=nudge)
             e["station"] = v.Name
             station_by_id[e["id"]] = v.Name
             for part in e.get("parts", ()):
@@ -433,11 +511,24 @@ class MoveActions:
                   Distributed=bool(getattr(arr, "Distributed", False)),
                   Span=V(getattr(arr, "Span", V())), SSStep=step,
                   SSMembers=json.dumps(new_entries, separators=(",", ":")))
+        pa.addProperty("App::PropertyLink", "SSSpacing", "Napkin")
+        pa.SSSpacing = spacing
         asm = self.assembly_of(arr)
         if asm is not None:
             asm.removeObject(arr)
             asm.addObject(pa)
             self.bind_row_to_assembly(pa, asm)
+        for nl in nudged_links_to_remove:
+            if asm is not None and nl in asm.Group:
+                asm.removeObject(nl)
+            for wrapper in list(nl.InList):
+                if getattr(wrapper, "SSRole", "") == "mirror-input":
+                    wrapper.Links = [pa]
+            for c in "xyz":
+                nl.setExpression(f"Placement.Base.{c}", None)
+            nl.BodyId = ""
+            nl.SSRole = "folded-into-point"
+            self.doc.removeObject(nl.Name)
         for o in list(self.doc.Objects):
             if getattr(o, "SSArray", "") == arr.Name:
                 o.SSArray = pa.Name
@@ -447,28 +538,54 @@ class MoveActions:
         self.doc.removeObject(arr.Name)
         return pa
 
-    def move_draft_station(self, member, delta):
-        """Move one member of a Draft Link Array independently; converts Ortho -> Point on the first irregular move."""
-        arr = member.arr
+    def move_draft_station(self, obj, delta):
+        """A55: along-axis move on an Ortho row nudges that copy without converting;
+        off-axis move converts Ortho -> Point and moves the station (leaving a ghost at its old slot)."""
+        arr = obj.arr if self.is_array_member(obj) else self.row_slot(obj)
+        bid = obj.BodyId
+        gap = self.row_step(arr)
+        is_axial = False
+        nudge = 0.0
+        if gap.Length >= TOL:
+            axis = unit(gap)
+            nudge = delta.dot(axis)
+            is_axial = (delta - axis * nudge).Length <= TOL
         if self.is_ortho_row(arr):
+            if is_axial and (not self.is_array_member(obj) or obj._part is None):
+                return self.nudge_draft_ortho_member(obj, nudge), ""
             arr = self.convert_ortho_to_point(arr)
         entries = self.draft_entries(arr)
         st_name = ""
+        target_entry = None
         for e in entries:
             if "parts" in e:
-                if any(p["id"] == member.BodyId for p in e["parts"]):
+                if any(p["id"] == bid for p in e["parts"]):
                     st_name = e.get("station", "")
+                    target_entry = e
                     break
-            elif e.get("id") == member.BodyId:
+            elif e.get("id") == bid:
                 st_name = e.get("station", "")
+                target_entry = e
                 break
         v = self.doc.getObject(st_name) if st_name else None
         if v is None:
-            raise OpError(f"station for '{member.BodyId}' not found", about=[member.BodyId])
+            raise OpError(f"station for '{bid}' not found", about=[bid])
+        spacing = getattr(arr, "SSSpacing", None)
+        if is_axial and not target_entry.get("off_axis") and spacing is not None:
+            new_nudge = float(target_entry.get("nudge", 0.0) or 0.0) + nudge
+            target_entry["nudge"] = new_nudge
+            self._bind_station_to_spacing(v, spacing, int(target_entry.get("index", 0)), nudge=new_nudge)
+            self._set_draft_entries(arr, entries)
+            return arr, st_name
+        # Off-axis move (or already off-axis): detach vertex from spacing expressions and record off_axis for ghost.
+        cur_pos = V(v.X.Value, v.Y.Value, v.Z.Value)
+        for C in "XYZ":
+            v.setExpression(C, None)
         local_delta = arr.Placement.Rotation.inverted().multVec(delta)
-        v.X = v.X.Value + local_delta.x
-        v.Y = v.Y.Value + local_delta.y
-        v.Z = v.Z.Value + local_delta.z
+        new_pos = cur_pos + local_delta
+        v.X, v.Y, v.Z = new_pos.x, new_pos.y, new_pos.z
+        target_entry["off_axis"] = True
+        self._set_draft_entries(arr, entries)
         return arr, st_name
 
     def _draft_array_number(self, arr, source, number, new_ids):
@@ -543,10 +660,13 @@ class MoveActions:
                     raise OpError(f"'{nid}' is already a board", about=[source.BodyId])
                 existing.add(nid)
                 v = self.doc.addObject("Part::Vertex", "Station")
-                set_label(v, f"Station {idx + 1}")
+                v.Label = f"Station {idx + 1}"
                 p = step * idx
                 v.X, v.Y, v.Z = p.x, p.y, p.z
                 v.Visibility = False
+                spacing = getattr(arr, "SSSpacing", None)
+                if spacing is not None:
+                    self._bind_station_to_spacing(v, spacing, idx, nudge=0.0)
                 links.append(v)
                 live.append({"id": nid, "index": idx, "label": board_label(nid),
                              "hidden": False, "station": v.Name, "external": False, "deleted": False})
@@ -705,22 +825,42 @@ class MoveActions:
         if is_source:
             survivors = [m for m in self.row_members(arr, excluding)]
             if not survivors:
-                # Whole array is gone: mark array (and stations) deleted for remove_unneeded().
+                # Whole array is gone: mark array (and stations/spacing) deleted for remove_unneeded().
                 arr.SSRole = "deleted"
-                if self.is_point_row(arr) and getattr(arr, "PointObject", None) is not None:
-                    arr.PointObject.SSRole = "deleted"
+                if self.is_point_row(arr):
+                    if getattr(arr, "PointObject", None) is not None:
+                        arr.PointObject.SSRole = "deleted"
+                    if getattr(arr, "SSSpacing", None) is not None:
+                        arr.SSSpacing.SSRole = "deleted"
                 return []
             heir = survivors[0]
+            heir_bid = heir.BodyId
             if self.is_ortho_row(arr):
-                shift_slots = heir.slot_idx
-                arr.Placement = heir.Placement
-                arr.SSSource = heir.BodyId
+                shift_slots = int(heir.SSArrayIndex)
+                heir_nudge = float(getattr(heir, "SSArrayNudge", 0.0) or 0.0)
+                heir_pl = heir.Placement
+                arr.Placement = heir_pl
+                arr.SSSource = heir_bid
+                # If heir was a nudged App::Link, fold it back into slot 0 of arr.
+                if not self.is_array_member(heir) and self.is_instance(heir):
+                    asm = self.assembly_of(heir)
+                    if asm is not None and heir in asm.Group:
+                        asm.removeObject(heir)
+                    for c in "xyz":
+                        heir.setExpression(f"Placement.Base.{c}", None)
+                    heir.BodyId = ""
+                    heir.SSRole = "promoted-into-array"
+                    self.doc.removeObject(heir.Name)
                 remaining = []
                 for i, e in enumerate(entries):
                     if i < shift_slots:
                         continue
                     ne = dict(e)
                     ne["index"] = int(ne.get("index", i)) - shift_slots
+                    if ne["id"] == heir_bid:
+                        ne["external"] = False
+                        ne["nudged"] = False
+                        ne["nudge"] = 0.0
                     remaining.append(ne)
                 self._set_draft_entries(arr, remaining)
                 new_n = max(int(arr.NumberX) - shift_slots, 1)
@@ -733,10 +873,17 @@ class MoveActions:
                             arr.setExpression(f"IntervalX.{c}", None)
                         arr.IntervalX = step
                 arr.NumberX = new_n
-                for o in self.doc.Objects:
+                for o in list(self.doc.Objects):
                     if getattr(o, "SSRole", "") == "body" and getattr(o, "SSArray", "") == arr.Name:
                         o.SSArrayIndex = max(int(o.SSArrayIndex) - shift_slots, 0)
-                        self._bind_external_to_draft_row(o, arr, o.SSArrayIndex)
+                        new_nudge = float(getattr(o, "SSArrayNudge", 0.0) or 0.0) - heir_nudge
+                        self._bind_external_to_draft_row(o, arr, o.SSArrayIndex, nudge=new_nudge)
+                # If the promoted heir had a non-zero nudge, shift remaining unnudged ArrayMembers by -heir_nudge
+                # so every surviving board keeps its exact world position (A47).
+                if abs(heir_nudge) > 1e-9:
+                    for m in list(self.draft_row_members(arr)):
+                        if m.BodyId != heir_bid:
+                            self.nudge_draft_ortho_member(m, -heir_nudge)
             else:
                 stations = arr.PointObject
                 drop_st = ""
@@ -843,11 +990,17 @@ class MoveActions:
             if getattr(arr, "SSRole", "") != "array" or hasattr(arr, "Origin"):
                 continue
             if self.is_draft_row(arr):
+                step = self.row_step(arr)
                 if self.is_ortho_row(arr):
-                    step = self.row_step(arr)
                     for slot in range(1, int(arr.NumberX)):
                         if slot not in occupied.get(arr.Name, ()):
                             offsets.setdefault(arr.SSSource, []).append(list(step * slot))
+                else:
+                    # A55: on a Point link array, any copy moved off the row's axis leaves a dashed ghost at its old slot.
+                    for e in self.draft_entries(arr):
+                        idx = int(e.get("index", 0))
+                        if idx > 0 and (e.get("off_axis") or e.get("deleted")):
+                            offsets.setdefault(arr.SSSource, []).append(list(step * idx))
                 continue
             for slot in range(1, arr.Count + 1):
                 if slot not in occupied.get(arr.Name, ()):
@@ -1485,7 +1638,20 @@ class MoveActions:
                 add_props(copy, SSHidden=False)
             copy.SSHidden = bool(getattr(link, "SSHidden", False))
             if array:
-                self.array_follow(copy, self.doc.getObject(array), index, nudge=nudge)
+                arr_obj = self.doc.getObject(array)
+                if self.is_draft_row(arr_obj):
+                    entries = self.draft_entries(arr_obj)
+                    st_name = ""
+                    for e in entries:
+                        if e.get("id") == t:
+                            e["external"] = True
+                            e["nudged"] = False
+                            st_name = e.get("station", "")
+                            break
+                    self._set_draft_entries(arr_obj, entries)
+                    self._bind_external_to_draft_row(copy, arr_obj, index, st_name, nudge=nudge)
+                else:
+                    self.array_follow(copy, arr_obj, index, nudge=nudge)
             else:
                 self.bind_assembly_member(copy, assembly)
             for wrapper in link.InList:
@@ -1521,11 +1687,14 @@ class MoveActions:
                 slot = self.row_slot(obj)
                 if slot is None or slot.SSSource in members:
                     continue
-                if self.is_array_member(obj) and self.is_draft_row(slot):
-                    key = (obj.arr.Name, obj._entry.get("station", "") or obj.slot_idx)
+                if self.is_draft_row(slot) and (self.is_array_member(obj) or self.is_instance(obj)):
+                    key = (slot.Name, (obj._entry.get("station", "") or obj.slot_idx) if self.is_array_member(obj) else obj.BodyId)
                     if key not in moved_stations:
                         new_arr, st_name = self.move_draft_station(obj, delta)
-                        moved_stations.add((new_arr.Name, st_name))
+                        if st_name:
+                            moved_stations.add((new_arr.Name, st_name))
+                        else:
+                            moved_stations.add(key)
                     nudged.append(bid)
                     del members[bid]
                     continue

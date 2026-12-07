@@ -505,7 +505,7 @@ check("a hole drawn inside the moved assembly lands on its board", bodies_of(s)[
 NO += [{"id": "mvc", "type": "move", "targets": ["b1"], "vector": [500, 0, 0], "copy": True, "count": 2, "new_ids": ["b4", "b5"]},
        {"id": "mvd", "type": "move", "targets": ["b5"], "vector": [0, 300, 0], "detach": True}]
 s.sync(NO)
-check("inside an entered array, a copy moves alone via Point link array (H317)",
+check("A55 inside an entered array, an off-axis move converts to Point link array",
       bx(s, "b5")[:2] == (1000, 300) and bx(s, "b4")[:2] == (500, 0)
       and s.model.is_point_row(s.model.row_slot(s.model.body("b5"))), [bx(s, b) for b in ("b4", "b5")])
 s.export(os.path.join(tmp, "n_out"))

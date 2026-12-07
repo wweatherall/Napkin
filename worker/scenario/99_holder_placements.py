@@ -44,39 +44,50 @@ def run(ctx):
             s.sync(row)
             holder = model.row_slot(model.body("copy2"))
 
-        # Irregular move converts Ortho -> Point link array and moves copy2's station
+        # A55: axial move keeps the row a native Ortho link array (Option A: masked slot + nudged link)
         nudge = row + [dict(id="nudge", type="move", targets=["copy2"], detach=True, vector=[35, 0, 0])]
         s.sync(nudge)
         holder = model.row_slot(model.body("copy2"))
-        check("H317 irregular axial move converts to Point link array and keeps copy2 in row",
-              model.is_point_row(holder) and snap(s)["boards"]["copy2"]["box"][0] == 355
+        slot_properties = inspect(model, "copy2")["summary"]["location"]
+        check("A47 axial move keeps its slot and reports one signed nudge",
+              model.is_ortho_row(holder)
+              and slot_properties == dict(label="Offset", value=[235, 0, 0], slot=2, nudge=35)
               and model.body("copy2").SSArray == holder.Name)
         promoted = nudge + [dict(id="take-over", type="delete", targets=["source"])]
         nudged_positions = snap(s)["boards"]
         s.sync(promoted)
-        check("H317 deleting original on Point array promotes copy2 without moving other boards",
-              holder.SSSource == "copy2"
+        check("A47 a nudged heir still takes over without moving the other boards",
+              list(holder.Placement.Base) == [355, 30, 0]
               and all(snap(s)["boards"][bid] == nudged_positions[bid] for bid in ("copy2", "copy3", "copy4")))
         s.sync(nudge)
         holder = model.row_slot(model.body("copy2"))
-        off = nudge + [dict(id="off-row", type="move", targets=["copy3"], detach=True, vector=[0, 60, 0])]
+        spaced = nudge + [dict(id="widen", type="property_edit", body="copy2", object=holder.Name,
+                               property="IntervalX.x", mode="value", value="250 mm")]
+        with ctx.affects("copy3", "copy4"):
+            s.sync(spaced)
+        check("A47 changing the gap retains the nudge in millimetres",
+              snap(s)["boards"]["copy2"]["box"][0] == 405 and model.body("copy2").SSArrayNudge == 35)
+        off = spaced + [dict(id="off-row", type="move", targets=["copy3"], detach=True, vector=[0, 60, 0])]
         name = model.body("copy3").Label
         adjacent = snap(s)["boards"]
         s.sync(off)
         moved_c3 = model.body("copy3")
+        holder = model.row_slot(moved_c3)
         shown = snap(s)["boards"]
-        check("H317 off-axis move keeps copy3 in Point array, retaining its name and shared definition",
-              moved_c3.Label == name and moved_c3.SSArray == holder.Name
+        entries, _ = s.export(str(Path(ctx.TESTDIR, "a47-slots")))
+        source = next(b for b in entries if b["id"] == "source")
+        check("A55 off-axis move converts to Point link array, keeps copy3 linked, and leaves the ghost slot",
+              model.is_point_row(holder) and moved_c3.Label == name and moved_c3.SSArray == holder.Name
               and model.definition(moved_c3) is model.definition(model.body("source"))
-              and shown["copy3"]["box"][1] == 90
+              and source["empty_slots"] == [[500, 0, 0]] and shown["copy3"]["box"][1] == 90
               and all(shown[bid] == adjacent[bid] for bid in ("source", "copy2", "copy4")))
         moved = off + [dict(id="row-shift", type="move", targets=["source"], vector=[0, 0, 25])]
         with ctx.affects("copy2", "copy3", "copy4"):
             s.sync(moved)
-        check("H317 moving the original moves the Point array and all stations once",
+        check("A55 moving the original moves the Point array and all stations once",
               list(holder.Placement.Base) == [120, 30, 25]
-              and snap(s)["boards"]["copy2"]["box"][:3] == (355, 30, 25)
-              and snap(s)["boards"]["copy3"]["box"][:3] == (520, 90, 25))
+              and snap(s)["boards"]["copy2"]["box"][:3] == (405, 30, 25)
+              and snap(s)["boards"]["copy3"]["box"][:3] == (620, 90, 25))
     finally:
         s.close()
 

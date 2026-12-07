@@ -246,7 +246,69 @@ def main():
               and bounds_of(sc.model.world_shape(sc.model.body("c2_2")))[1] == 50.0)
         sc.close()
 
-        # 5. Old-file converter replays a journal with an array into Draft Ortho Link Array
+        # 5. A55 Option A: axial nudge on Ortho row (masked slot + expression-driven App::Link),
+        #    undo, count shrink/grow, Make Unique, delete, and folding into Point on later off-axis move.
+        pn = os.path.join(tmp, "a55_nudge.FCStd")
+        sn = Session(pn, fresh=True)
+        ops_n0 = [
+            {"id": "r1", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 0]}, "size": [40, 20]},
+            {"id": "p1", "type": "new_board", "target": {"rect": "r1"}, "distance": 12, "body": "n1"},
+            {"id": "nrow", "type": "move", "targets": ["n1"], "vector": [100, 0, 0], "copy": True, "count": 4,
+             "new_ids": ["n2", "n3", "n4", "n5"]},
+        ]
+        ops_nudge = ops_n0 + [
+            {"id": "bump3", "type": "move", "targets": ["n3"], "vector": [20, 0, 0], "detach": True, "selection": True},
+        ]
+        sn.sync(ops_nudge)
+        arr_n = next(o for o in sn.doc.Objects if getattr(o, "SSRole", "") == "array")
+        n3_obj = sn.model.body("n3")
+        check("A55 axial bump keeps native Ortho link array with one nudged App::Link",
+              sn.model.is_ortho_row(arr_n) and n3_obj.TypeId == "App::Link"
+              and n3_obj.Label == "n1 row copy 3" and n3_obj.SSArrayNudge == 20.0
+              and arr_n.VisibilityList[2] is False
+              and bounds_of(sn.model.world_shape(n3_obj))[0] == 220.0,
+              (getattr(arr_n, "SSArrayKind", ""), n3_obj.TypeId, n3_obj.Label, getattr(n3_obj, "SSArrayNudge", None)))
+        # Undo restores slot visibility and removes the link in one step
+        how_u, _ = sn.sync(ops_n0)
+        links_left = [o for o in sn.doc.Objects if o.TypeId == "App::Link" and getattr(o, "SSRole", "") == "body"]
+        check("A55 undo axial bump restores Ortho slot visibility and removes link in one step",
+              how_u == "undid 1, applied 0" and not links_left and arr_n.VisibilityList[2] is True
+              and bounds_of(sn.model.world_shape(sn.model.body("n3")))[0] == 200.0,
+              (how_u, len(links_left), list(arr_n.VisibilityList)))
+        # Re-apply nudge, shrink count to 2 (removes nudged link), grow back to 4 (no duplicate)
+        sn.sync(ops_nudge)
+        ops_shrink = ops_nudge + [{"id": "sh2", "type": "array_number", "body": "n1", "row": "nrow", "number": 2}]
+        sn.sync(ops_shrink)
+        links_after_shrink = [o for o in sn.doc.Objects if o.TypeId == "App::Link" and getattr(o, "SSRole", "") == "body"]
+        check("A55 shrinking count past nudged slot removes its link",
+              sorted(sn.model.bodies()) == ["n1", "n2"] and not links_after_shrink,
+              (sorted(sn.model.bodies()), links_after_shrink))
+        ops_regrow = ops_shrink + [{"id": "gr4", "type": "array_number", "body": "n1", "row": "nrow", "number": 4,
+                                    "new_ids": ["n3b", "n4b"]}]
+        sn.sync(ops_regrow)
+        check("A55 regrowing count after shrink does not duplicate nudged link",
+              sorted(sn.model.bodies()) == ["n1", "n2", "n3b", "n4b"]
+              and len([o for o in sn.doc.Objects if o.TypeId == "App::Link" and getattr(o, "SSRole", "") == "body"]) == 0,
+              sorted(sn.model.bodies()))
+        # Make Unique on nudged copy preserves BodyId & position
+        sn.sync(ops_nudge + [{"id": "un3", "type": "make_unique", "targets": ["n3"]}])
+        check("A55 Make Unique on nudged copy preserves BodyId and nudged position",
+              sn.model.body("n3").TypeId == "PartDesign::Body"
+              and bounds_of(sn.model.world_shape(sn.model.body("n3")))[0] == 220.0)
+        # Off-axis move of n4 converts Ortho -> Point, folds nudged n3 into a station vertex, and leaves ghost at n4's slot
+        sn.sync(ops_nudge + [{"id": "off4", "type": "move", "targets": ["n4"], "vector": [0, 75, 0], "detach": True, "selection": True}])
+        pa_n = next(o for o in sn.doc.Objects if getattr(o, "SSRole", "") == "array")
+        links_after_pt = [o for o in sn.doc.Objects if o.TypeId == "App::Link" and getattr(o, "SSRole", "") == "body"]
+        check("A55 off-axis move converts to Point, folds nudged link into station, and keeps empty_slots ghost",
+              sn.model.is_point_row(pa_n) and not links_after_pt
+              and sn.model.is_array_member(sn.model.body("n3"))
+              and bounds_of(sn.model.world_shape(sn.model.body("n3")))[0] == 220.0
+              and bounds_of(sn.model.world_shape(sn.model.body("n4")))[:2] == (300.0, 75.0)
+              and sn.model.empty_row_slots().get("n1") == [[300.0, 0.0, 0.0]],
+              (getattr(pa_n, "SSArrayKind", ""), len(links_after_pt), sn.model.empty_row_slots()))
+        sn.close()
+
+        # 6. Old-file converter replays a journal with an array into Draft Ortho Link Array
         src_old = ROOT / "04_Napkin_Drawings" / "morror array holes.FCStd"
         if src_old.exists():
             dst_old = os.path.join(tmp, "morror_copy.FCStd")

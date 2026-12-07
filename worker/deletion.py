@@ -58,6 +58,16 @@ class DeleteActions:
                 if getattr(group, "SSRole", "") == "assembly":
                     affected_groups[group.Name] = group
                     group.removeObject(obj)
+            slot = self.row_slot(obj)
+            if self.is_draft_row(slot):
+                entries = self.draft_entries(slot)
+                for e in entries:
+                    if e.get("id") == obj.BodyId:
+                        e["deleted"] = True
+                        e["external"] = False
+                        e["nudged"] = False
+                        break
+                self._set_draft_entries(slot, entries)
             obj.SSRole = "deleted"
         self.doc.recompute()
         for group in affected_groups.values():
