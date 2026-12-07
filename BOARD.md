@@ -78,9 +78,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H342 | medium, Claude | **Ready** | Recolour the viewport: blue is selected, teal is linked, graphite is a 2D drawing | [H342](docs/handoff/H342-recolour-viewport.md) |  |
 | H343 | large | Queued | Tied faces show a teal chain; a broken tie crumbles in red | [H343](docs/handoff/H343-tie-chain-cue.md) | H342, H338 |
 | H344 | medium, Claude | **Ready** | A click picks the far face through the near one | [H344](docs/handoff/H344-picking-near-face.md) |  |
-| H345 | small | In progress (gemini since 08:57) | The old-file updater never touches William's real files from a test | [H345](docs/handoff/H345-updater-safety.md) |  |
+| H345 | small | **Done**: for review (gemini) | The old-file updater never touches William's real files from a test | [H345](docs/handoff/H345-updater-safety.md) |  |
 | H346 | medium, Claude | Queued | A fit keeps track of its target face after a refit | [H346](docs/handoff/H346-fit-target-refresh.md) | H340 |
-| H347 | small | **Done**: for review (gemini) | Axis snapping follows the drawn axes, both directions | [H347](docs/handoff/H347-axis-snap-length.md) |  |
 | H348 | medium, Claude | **Ready** | One quota reader, with live Codex quota | [H348](docs/handoff/H348-one-quota-reader.md) |  |
 | H349 | medium, Claude | **Ready** | A contribution to FreeCAD: more than 20 undo steps in headless FreeCAD | [H349](docs/handoff/H349-freecad-undo-contribution.md) |  |
 | H350 | medium, Claude | **Ready** | Circles and Push/Pull on sloped and oblique faces | [H350](docs/handoff/H350-sloped-oblique-faces.md) |  |

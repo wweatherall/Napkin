@@ -520,3 +520,6 @@
 ### 2026-12-07 08:38 — H336 (gemini, 146cbcb3-0fcd-45ab-b170-67e09c1a24f1, first submit)
 - **How was working on this job in our code base?** The brief's reading path, explicit Keep list, and verify-first conversion step made retiring the old layout surgical and safe.
 - **Any improvements you can think of?** Note in future briefs when a listed model file (like models/model.FCStd) is gitignored and only in the main checkout, and fix tools/freecad_probe.py's bytes/str endswith bug on timeout.
+### 2026-12-07 08:56 — H347 (gemini, 7f977520-ff04-4fd5-94ba-f328f69d885c, first submit)
+- **How was working on this job in our code base?** The brief was clear and focused; Presenter.AXIS_EXTENT was already shared with axes.gd.
+- **Any improvements you can think of?** None — the Touches, Checks, and Result line matched the codebase cleanly.
