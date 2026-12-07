@@ -72,7 +72,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H302 | large | Answered: for review | The Guide tool (T): grey dashed guides you snap to, saved with the model | [H302](docs/handoff/H302-guide-tool.md) |  |
 | H336 | large | In progress (gemini since 07:55) | Retire the old board layout | [H336](docs/handoff/H336-retire-old-board-layout.md) |  |
 | H337 | medium, Claude | **Ready** | Split the row machinery out of move.py | [H337](docs/handoff/H337-split-rows-from-move.md) |  |
 | H338 | medium, Claude | **Ready** | One protocol version; the worker guide's board kinds as a table | [H338](docs/handoff/H338-one-protocol-version.md) |  |
