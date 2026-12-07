@@ -546,3 +546,6 @@
 ### 2026-12-07 10:11 — H348 (claude, 7283c344-cf5a-4e77-8335-f6609efd0a1c, first submit)
 - **How was working on this job in our code base?** Brief was clear; the monitor's history was stale so the live path was checked with a fake history file.
 - **Any improvements you can think of?** A CODEX_USAGE_DIR-style fixture in a test would keep the live path covered; workflow tools get no tests so none added.
+### 2026-12-07 10:19 — H349 (claude, b2e0a018-208e-4016-b5bf-c1ad186fe52a, first submit)
+- **How was working on this job in our code base?** Brief was clear. Gap: it didn't say FreeCAD's AI_POLICY.md bars AI-written PR text, so 'PR text ready for William' became facts-to-write-from. Build needed Homebrew LLVM (AppleClang 17 can't do main's C++23); cmake errors were quick to follow.
+- **Any improvements you can think of?** Briefs for outside-project contributions could name the project's AI/contribution policy up front, and list build prerequisites already known on this Mac.

@@ -424,7 +424,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T179 | Human names in the FreeCAD file: William goes through the objects and properties Napkin... | Open |
 | T180 | Array properties: offset, span and number for a selected array, each calculated from th... | Parked |
 | T182 | Blue means too many things: selection, a new rectangle, and the original in an array | Open |
-| T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | On the board (H349) |
+| T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
 | T252 | Follow Me: sweep a profile along a path, a later option after Fillet (William, 2026-12-06) | Parked |
 | T253 | Shift-click selects everything between two picks (the shortest connected path of edges)... | Parked |
 | T265 | Split worker/move.py: the row machinery (LinearPattern and Draft rows, spacing, nudges,... | Open |

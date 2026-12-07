@@ -1,0 +1,114 @@
+diff --git a/src/App/Document.cpp b/src/App/Document.cpp
+index 617f22d..e075faa 100644
+--- a/src/App/Document.cpp
++++ b/src/App/Document.cpp
+@@ -614,7 +614,7 @@ bool Document::_commitTransaction(const bool notify)
+             d->activeUndoTransaction = nullptr;
+ 
+             // check the stack for the limits
+-            if (mUndoTransactions.size() > d->UndoMaxStackSize) {
++            while (mUndoTransactions.size() > d->UndoMaxStackSize) {
+                 mUndoMap.erase(mUndoTransactions.front()->getID());
+                 delete mUndoTransactions.front();
+                 mUndoTransactions.pop_front();
+@@ -967,6 +967,9 @@ Document::Document(const char* documentName)
+         GetApplication()
+             .GetParameterGroupByPath("User parameter:BaseApp/Preferences/Document")
+             ->GetASCII("prefCompany", "");
++    d->UndoMaxStackSize = GetApplication()
++                              .GetParameterGroupByPath("User parameter:BaseApp/Preferences/Document")
++                              ->GetInt("MaxUndoSize", 20);
+     ADD_PROPERTY_TYPE(Label, ("Unnamed"), 0, Prop_ReadOnly, "The name of the document");
+     ADD_PROPERTY_TYPE(FileName,
+                       (""),
+diff --git a/src/App/Document.pyi b/src/App/Document.pyi
+index f99d939..28988f0 100644
+--- a/src/App/Document.pyi
++++ b/src/App/Document.pyi
+@@ -37,6 +37,9 @@ class Document(PropertyContainer):
+     UndoRedoMemSize: Final[int] = 0
+     """The size of the Undo stack in byte"""
+ 
++    MaxUndoStackSize: int = 20
++    """The maximum number of undo steps kept (default 20, preference MaxUndoSize)"""
++
+     UndoCount: Final[int] = 0
+     """Number of possible Undos"""
+ 
+diff --git a/src/App/DocumentPyImp.cpp b/src/App/DocumentPyImp.cpp
+index 689eb38..9eb6e28 100644
+--- a/src/App/DocumentPyImp.cpp
++++ b/src/App/DocumentPyImp.cpp
+@@ -988,6 +988,20 @@ Py::Long DocumentPy::getUndoRedoMemSize() const
+     return Py::Long((long)getDocumentPtr()->getUndoMemSize());
+ }
+ 
++Py::Long DocumentPy::getMaxUndoStackSize() const
++{
++    return Py::Long(static_cast<unsigned long>(getDocumentPtr()->getMaxUndoStackSize()));
++}
++
++void DocumentPy::setMaxUndoStackSize(Py::Long arg)
++{
++    long size = arg;
++    if (size < 0) {
++        throw Py::ValueError("MaxUndoStackSize must not be negative");
++    }
++    getDocumentPtr()->setMaxUndoStackSize(static_cast<unsigned int>(size));
++}
++
+ Py::Long DocumentPy::getUndoCount() const
+ {
+     return Py::Long((long)getDocumentPtr()->getAvailableUndos());
+diff --git a/src/Gui/Document.cpp b/src/Gui/Document.cpp
+index 9a9746c..86afdd5 100644
+--- a/src/Gui/Document.cpp
++++ b/src/Gui/Document.cpp
+@@ -569,7 +569,6 @@ Document::Document(App::Document* pcDocument, Application* app)
+         "User parameter:BaseApp/Preferences/Document"
+     );
+ 
+-    d->_pcDocument->setMaxUndoStackSize(hGrp->GetInt("MaxUndoSize", 20));
+     d->_changeViewTouchDocument = hGrp->GetBool("ChangeViewProviderTouchDocument", true);
+ }
+ 
+diff --git a/src/Mod/Test/TestDocument.py b/src/Mod/Test/TestDocument.py
+index c2150e0..fc4aba0 100644
+--- a/src/Mod/Test/TestDocument.py
++++ b/src/Mod/Test/TestDocument.py
+@@ -1279,6 +1279,35 @@ class UndoRedoCases(unittest.TestCase):
+         self.Doc.getObject("test1").Float = 2.0
+         self.Doc.getObject("test1").Bool = 0
+ 
++    def testMaxUndoStackSize(self):
++        self.assertEqual(self.Doc.MaxUndoStackSize, 20)
++        self.Doc.MaxUndoStackSize = 50
++        self.assertEqual(self.Doc.MaxUndoStackSize, 50)
++        for i in range(60):
++            self.Doc.openTransaction("T" + str(i))
++            self.Doc.getObject("Base").Integer = i
++            self.Doc.commitTransaction()
++        self.assertEqual(self.Doc.UndoCount, 50)
++        self.assertEqual(self.Doc.UndoNames[0], "T59")
++        self.Doc.MaxUndoStackSize = 5
++        self.Doc.openTransaction("Extra")
++        self.Doc.getObject("Base").Integer = 99
++        self.Doc.commitTransaction()
++        self.assertEqual(self.Doc.UndoCount, 5)
++        with self.assertRaises(ValueError):
++            self.Doc.MaxUndoStackSize = -1
++
++    def testMaxUndoStackSizePreference(self):
++        grp = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
++        old = grp.GetInt("MaxUndoSize", 20)
++        try:
++            grp.SetInt("MaxUndoSize", 35)
++            doc = FreeCAD.newDocument("UndoPref")
++            self.assertEqual(doc.MaxUndoStackSize, 35)
++            FreeCAD.closeDocument(doc.Name)
++        finally:
++            grp.SetInt("MaxUndoSize", old)
++
+     def testUndoClear(self):
+         # switch on the Undo
+         self.assertEqual(self.Doc.UndoNames, [])
