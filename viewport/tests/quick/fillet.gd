@@ -78,4 +78,58 @@ func run() -> void:
 		m.ops.size() == before and m.last_reject_note.contains("18") and m.last_reject_note.contains("won't fit"), m.last_reject_note)
 	await harness._key(KEY_ESCAPE)
 	harness._ok("Esc clears the list", _rows().is_empty() and tool.rows.is_empty(), _rows())
+
+	# H328: where rounded edges meet, the draft's strips meet too (William's 600 x 300 x 311 box, 1 inch)
+	var W := 600.0; var D := 300.0; var H := 311.0; var rad := 25.4
+	await harness._fresh("fillet corners", harness._plank(1, Vector3.ZERO, Vector3(W, D, H)))
+	await harness._view(Vector3(300, 150, 150), -30, -30, 1.65)
+	b1 = harness.id("b1")
+	# one edge alone, an L (two edges meeting), then all twelve
+	var e_front := {"a": Vector3(0, 0, H), "b": Vector3(W, 0, H)}
+	var e_left := {"a": Vector3(0, 0, H), "b": Vector3(0, D, H)}
+	var cases := [["one edge", [e_front]], ["an L", [e_front, e_left]], ["all twelve edges", []]]
+	var worst := 0.0
+	for c in cases:
+		m.set_tool("select")
+		if c[1].is_empty(): m.sel.set_selection([b1])
+		else: m.sel.set_parts(c[1].map(func(e): return {"body": b1, "a": e.a, "b": e.b}), [])
+		await harness._key(KEY_F)
+		m.test_delay_ms = 3000
+		before = m.ops.size()
+		await harness._type("25.4\n")
+		await harness._frames(2)
+		var draft: PackedVector3Array = m.body_tris[b1]
+		var over := 0.0                # how far a draft vertex lies outside what FreeCAD will make
+		for p in draft:
+			over = maxf(over, _outside(p, c[0], W, D, H, rad))
+		await harness._shot("fillet_corners_" + c[0].replace(" ", "_"))
+		harness._ok("%s: no draft vertex stands outside the rounded box (most: %.3f mm)" % [c[0], over],
+			m.ops.size() == before + 1 and draft.size() > 0 and over < 0.01, [m.ops.size() - before, draft.size(), over])
+		if c[0] == "all twelve edges": worst = over
+		await harness._wait_wave()
+		m.undo(); await harness._wait_wave()
+	print("H328 largest distance from a draft vertex to the rounded box (twelve edges): %.4f mm" % worst)
 	m.set_tool("select")
+
+
+func _outside(p: Vector3, which: String, W: float, D: float, H: float, r: float) -> float:
+	"""How far p lies outside the box the draft should fit in: the board, with the rounded edges' wedges taken off
+	(each edge: within r of its rounding's axis, inside its strip). Twelve edges: the box rounded all over."""
+	var out := maxf(0.0, maxf(maxf(-p.x, p.x - W), maxf(maxf(-p.y, p.y - D), maxf(-p.z, p.z - H))))
+	if which == "all twelve edges":
+		var inner := Vector3(clampf(p.x, r, W - r), clampf(p.y, r, D - r), clampf(p.z, r, H - r))
+		return maxf(out, p.distance_to(inner) - r)
+	var edges := [[Vector3(0, 0, H), Vector3.RIGHT]]
+	if which == "an L": edges.append([Vector3(0, 0, H), Vector3(0, 1, 0)])
+	for e in edges:
+		var along: Vector3 = e[1]
+		var corner: Vector3 = e[0]
+		var q := p - corner
+		var across1 := q - along * q.dot(along)           # in the end plane: x or y offset and z drop
+		var inward := Vector3(0, 1, 0) if along == Vector3.RIGHT else Vector3(1, 0, 0)
+		var d_in := q.dot(inward)
+		var d_down := -q.z
+		if d_in < r and d_down < r:                         # inside the strip: within r of the axis
+			var axis := Vector3(0, 0, -r) + inward * r
+			out = maxf(out, (across1 - axis).length() - r)
+	return out

@@ -101,8 +101,10 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   depth test off). A typed radius + Return sends one `fillet` op listing edges (faces and boards expanded with
   `ctx.model.face_edges` / `edges`; a curved edge's pieces all name it); edges the radius won't fit (the narrower face
   beside them, halved when the edge across that face is listed too) are left out with a status note, and if none fits
-  nothing is made, with a rejection note. The draft (G01) cuts each straight convex edge's corner strip out of the
-  board's triangles and adds the rounded strip and its end caps (`rounded`), as a replacing draft piece.
+  nothing is made, with a rejection note. The draft (G01, H328) cuts every straight convex edge's corner strip out of the
+  board's own triangles first, then adds each rounded strip (`rounded`), as a replacing draft piece: a lone edge ends in
+  flat caps, two rounded edges meeting mitre (plane through the corner), three at a square corner stop short and a
+  sphere patch closes it; odd corners keep caps.
 - `guide_tool.gd` (T, I90): drag from a face edge, model axis or saved straight line for a parallel construction line,
   or from a point (including the origin) or along the picked edge (within `ALONG_EDGE_DEG` = 15°) for a guide point.
   Use a second click, a drag release or a typed Distance to finish. Double-click an edge to extend it as a guide.
