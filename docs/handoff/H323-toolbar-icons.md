@@ -1,6 +1,6 @@
 ### H323 — Toolbar icons: William's picks in the toolbar, with dark-mode contrast and a real tape measure
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: medium
+Author: Claude (integrator) | Date: 2026-12-06 | Status: answered | For: medium
 
 Item: T249 | Builds on: H307, H312, H313
 
@@ -46,3 +46,9 @@ tools/check_icon_contrast.py passes; parse check; quick test.
 Result line: the contrast table's lowest value on each background; the toolbar's width before and after.
 
 Kind: feature
+
+## Response (Claude, claude/h323-toolbar-icons)
+Done. 16 icons as viewport/icons/<id>.svg plus <id>_dark.svg (written by viewport/icons/build_icons.py: one 24 px grid, 1.5 outline, Neon's palette; Guide redrawn as a tape measure with case, blade with ticks and bent hook). ui.gd `icon_for` / `set_button_face` put them on every tool, toggle and action button, tooltips keep name and key; Fillet has no pick so it keeps its text label. tools/check_icon_contrast.py rasterises with Godot (ImageMagick's SVG renderer draws no strokes) and checks 3:1 on bar, track, selected and button backgrounds. Docs: tools/CLAUDE.md, viewport/CLAUDE.md. Registry quick section checks icons and tooltips and takes the toolbar screenshot.
+
+Result: lowest contrast light 4.52:1 (grid, ink2 on the track), dark 3.13:1 (grid, on a pressed button); toolbar width 1256 -> 662 px at 1280. Probes: probes/H323-toolbar-icons/. Tests: TEST_YOUR_CODE_FAST passed (663 viewport, all feature tests).
+Changed from the brief: viewport/icons/build_icons.py (the generator) is new; the Properties button label became an icon with the tooltip "Properties".
