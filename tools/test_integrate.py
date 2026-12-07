@@ -1569,5 +1569,13 @@ check("a session quiet for five minutes is named, dropped from the launches and 
       gone == ["H9"] and "H9" not in _st["launched"] and _st["abandoned_windows"][0]["id"] == 5
       and "idle: H9" in _said[0], (gone, _said))
 
+# A plain "Result: <text>" (no commit) still reaches the Work list, with the branch tip as its commit; a hashed one keeps its own
+check("a plain Result line counts, with the branch tip's commit",
+      integrate.result_line("Response: x\nResult: before 1; after 2.\n", "abcdef1234") == ("abcdef1", "before 1; after 2."))
+check("a hashed Result line keeps its own commit",
+      integrate.result_line("Result: 1234567; tests; done\n", "ffffff1") == ("1234567", "tests; done"))
+check("a brief's 'Result line:' isn't a Result, and none without a commit to give it",
+      integrate.result_line("Result line: the thing\n", "abc1234") is None and integrate.result_line("Result: x\n") is None)
+
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary

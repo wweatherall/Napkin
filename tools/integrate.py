@@ -482,12 +482,24 @@ def job_branch(root, jid):
 
 
 RESULT = re.compile(r"(?m)^[-*]?\s*Result:\s*([0-9a-f]{7,40})\s*;\s*(.+?)\s*$")
+PLAIN_RESULT = re.compile(r"(?m)^[-*]?\s*Result:\s*(\S.*?)\s*$")
 
 
-def result_line(text):
-    """The newest "Result: <commit>; <tests>; <what changed>" line in a handoff entry: (commit, rest) or None."""
+def result_line(text, commit=None):
+    """The newest "Result: <commit>; <tests>; <what changed>" line in a handoff entry: (commit, rest) or None.
+    Workers mostly write "Result: <text>" with no commit: that counts too, with commit (the branch tip) given
+    by the caller, so their Result reaches the Work list instead of being left for the integrator."""
     found = RESULT.findall(text or "")
-    return (found[-1][0][:7], found[-1][1]) if found else None
+    if found:
+        return (found[-1][0][:7], found[-1][1])
+    plain = PLAIN_RESULT.findall(text or "")
+    return (commit[:7], plain[-1]) if plain and commit else None
+
+
+def branch_tip(root, branch):
+    """branch's commit, short, or None (it may be gone already)."""
+    out = git("rev-parse", "--short=7", branch, root=root) if branch else None
+    return out.stdout.strip() if out is not None and out.returncode == 0 and out.stdout.strip() else None
 
 
 RESPONSE_FIELD = re.compile(
@@ -972,9 +984,10 @@ def archive_entries(s):
     status_tids = {t for t, _ in statuses}
     results, missing, later, now, changed, completes = [], [], [], [], [], []
     metrics_jobs = []
+    tip = branch_tip(root, getattr(s, "branch", None))
     for rel in answered:
         text = open(os.path.join(root, rel), encoding="utf-8").read()
-        hid, got, tid = entry_id(text, rel), result_line(text), entry_item(text, [t for t, _ in statuses])
+        hid, got, tid = entry_id(text, rel), result_line(text, tip), entry_item(text, [t for t, _ in statuses])
         metrics_jobs.append(hid)
         for c_tid in header_items(text, "Completes"):
             if c_tid not in status_tids and c_tid not in completes:
