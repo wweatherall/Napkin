@@ -513,3 +513,7 @@
 ### 2026-12-07 08:19 — H339 (claude, 8504997e-82f9-471b-9f95-c66795f9e090, first submit)
 - **How was working on this job in our code base?** Clear brief. The real cause (api-request-blob rows blanking the claim's finish time) was not the several-jobs-in-one-session case the brief assumed; H332-H334 each had their own session. A print of the claim's finish time found it.
 - **Any improvements you can think of?** Say in the brief that a merge-time measuring step should be quick; a stray cat waiting on stdin cost me a 12-minute hang of my own making.
+
+### 2026-12-07 08:35 — H341 (claude, f86f2bb4-e0f5-4a9f-8fb8-4b263ad3ddd5, first submit)
+- **How was working on this job in our code base?** Brief was clear; its check 'lists today's twelve files' can't hold with a 20-job window that also drops entries (3 now).
+- **Any improvements you can think of?** Briefs could say which window defines the list when also asking for self-dropping entries.
