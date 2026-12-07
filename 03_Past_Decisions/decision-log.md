@@ -441,6 +441,23 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T266 | One protocol version: the window takes it from the worker's hello (keeping a minimum it... | On the board (H338) |
 | T267 | One board-kind layer in the worker: every module asks one adapter for a board's shape, ... | On the board (H340) |
 | T268 | Keep the reading cost data current: tests/reading_cost.json was last refreshed 2026-11-... | On the board (H339) |
+| T269 | Picking: Godot's ray against a board's trimesh collider can return the bottom face thro... | Open |
+| T270 | Old-file updater safety: update_old_files.py DEFAULT_PATHS includes William's 04_Napkin... | Open |
+| T271 | Saving edge case: after a crash during an outside-save wait, Keep Napkin's on the new w... | Open |
+| T272 | A fit's stored target point (SSTargetPoint) is set only when the fit is made, not after... | Open |
+| T273 | Plane orientation through turns and reflections: define how a normal-only plane carries... | Open |
+| T274 | Shop drawings end to end: verify the drawing command on a fresh model (it still passes ... | Open |
+| T275 | Geometry checks on sloped and oblique faces: check Circle's radius on a sloped face; a ... | Open |
+| T276 | Performance leftovers: rebuild past 20 undo steps from the newest autosave (5.4 s to ~0... | Open |
+| T277 | Test hygiene: the second-click quick checks ([rect], [circle]) flake under load (five s... | Open |
+| T278 | Mutation catch rates: low in worker/drawing.py (14.5%), worker/materials.py (25%), work... | Open |
+| T279 | Workflow tool nits (G15: no tests, use finds bugs): Codex session counting needs CODEX_... | Open |
+| T280 | Arrays in the window: a Number edit draws no draft until FreeCAD answers (G01); Number ... | Open |
+| T281 | Properties panel extras: show the main shape's position on its board read-only; a loose... | Open |
+| T282 | Exact selection of native curved edges and faces: curved boundaries select by tessellat... | Open |
+| T283 | Axis snap follows the drawn axes: inference.gd AXIS_LENGTH (2000 mm, positive only) vs ... | Open |
+| T284 | Hardware feel test (Q4) check: macOS menu accelerator for Cmd+, may not open preference... | Open |
+| T285 | Three small feel choices from finished jobs: (1) should a dependent board's wave turn r... | Open |
 
 ## Tunables
 
