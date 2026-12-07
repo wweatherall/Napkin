@@ -1,6 +1,6 @@
 ### H350 — Circles and Push/Pull on sloped and oblique faces
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: queued (after H336) | For: claude
+Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: claude
 
 Completes: T275
 

@@ -1,6 +1,6 @@
 ### H345 — The old-file updater never touches William's real files from a test
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: queued (after H336) | For: small
+Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: small
 
 Completes: T270
 

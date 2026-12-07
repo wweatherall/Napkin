@@ -1,6 +1,6 @@
 ### H340 — One board-kind layer in the worker
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: queued (after H336, H337) | For: large
+Author: Claude (integrator) | Date: 2026-12-07 | Status: queued (after H337) | For: large
 
 Completes: T267 | Builds on: H336, H337
 
