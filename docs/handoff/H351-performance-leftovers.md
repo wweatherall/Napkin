@@ -1,6 +1,6 @@
 ### H351 — Performance leftovers on 200 boards
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: queued (after H340) | For: large
+Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: large
 
 Completes: T276
 

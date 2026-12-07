@@ -1,6 +1,6 @@
 ### H346 — A fit keeps track of its target face after a refit
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: queued (after H340) | For: claude
+Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: claude
 
 Completes: T272
 
