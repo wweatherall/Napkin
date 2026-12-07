@@ -4,6 +4,7 @@ Auto-discovered `RowActions`, split from move.py (H337): move, copy, detach and 
 and call into these. Behaviour unchanged."""
 import json
 import FreeCAD as App
+from board_kinds import is_native_row, linear_host_body, outside_dependents, row_host, row_kind
 from common import OpError, TOL, V, add_props, board_label, unit
 from naming import set_label
 
@@ -13,15 +14,15 @@ class RowActions:
 
     @classmethod
     def row_position(cls, arr):
-        if cls.is_linear_row(arr):
-            body = cls.linear_host_body(arr)
+        if row_kind(arr) == "linear":
+            body = linear_host_body(arr)
             return body.Placement.Base if body is not None else V()
         return arr.Origin if hasattr(arr, "Origin") else arr.Placement.Base
 
     @classmethod
     def set_row_position(cls, arr, position):
-        if cls.is_linear_row(arr):
-            body = cls.linear_host_body(arr)
+        if row_kind(arr) == "linear":
+            body = linear_host_body(arr)
             if body is not None:
                 body.Placement = App.Placement(position, body.Placement.Rotation)
         elif hasattr(arr, "Origin"):  # files awaiting the A47 updater
@@ -31,8 +32,8 @@ class RowActions:
 
     @classmethod
     def row_term(cls, arr, axis):
-        if cls.is_linear_row(arr):
-            body = cls.linear_host_body(arr)
+        if row_kind(arr) == "linear":
+            body = linear_host_body(arr)
             return f"{body.Name}.Placement.Base.{axis} / 1 mm" if body is not None else "0"
         return f"{arr.Name}.Origin.{axis}" if hasattr(arr, "Origin") else f"{arr.Name}.Placement.Base.{axis} / 1 mm"
 
@@ -52,9 +53,9 @@ class RowActions:
         return V(obj.Placement.Base if path == "Placement.Base" else getattr(obj, path))
 
     def row_motion(self, obj):
-        while self.is_mirror(obj):
+        while (ref := self.board(obj)).is_mirror:
             yield obj, "Base"
-            obj = self.mirror_source(obj)
+            obj = ref.mirror_source
         yield obj, "Placement.Base"
 
     def array_follow(self, obj, arr, index, offsets=None, nudge=0.0):
@@ -86,15 +87,16 @@ class RowActions:
             for c in "xyz":
                 arr.setExpression(f"Step.{c}", f"Span.{c} / Count")
         previous = next((a for a in self.arrays_of(source) if a is not arr), None)
+        sref = self.board(source)
         slot = self.row_slot(source)
         if slot is not None:
-            path = "Base" if self.is_mirror(source) else "Placement.Base"
+            path = sref.motion_path
             for c in "xyz":
                 value = f"{source.Name}.{path}.{c}"
                 arr.setExpression(f"Placement.Base.{c}", f"{value} * 1 mm" if path == "Base" else value)
         elif previous is None:
             self.bind_row_to_assembly(arr, self.assembly_of(source))
-            if not self.is_mirror(source):
+            if not sref.is_mirror:
                 self.array_follow(source, arr, 0)
         else:
             for c in "xyz":
@@ -260,7 +262,7 @@ class RowActions:
         (Body hidden, Base=Body, Draft Points in Stations compound, X/Y/Z driven by upstream VarSet IntervalX)."""
         import Draft
         App.setActiveDocument(self.doc.Name)
-        body = self.linear_host_body(lp)
+        body = linear_host_body(lp)
         row_placement = body.Placement
         row_label = lp.Label
         u = self.linear_row_axis_local(lp)
@@ -270,7 +272,7 @@ class RowActions:
         active = self.draft_active_slots(lp)
         entries = self.draft_entries(lp)
         lp_name = lp.Name
-        outside = self.outside_dependents(lp)
+        outside = outside_dependents(lp)
         post_pattern = self.take_post_pattern_pushes(body, lp)
         self.rebind_outside_through(outside, lp_name, body)
         lp_op = lp.SSOp
@@ -370,16 +372,16 @@ class RowActions:
         asm = self.assembly_of(obj)
         pulled_from = getattr(obj, "SSPulledFrom", "")
         old_link = None
-        if obj.TypeId == "App::Link":
+        if self.board(obj).is_link:
             dfn = obj.LinkedObject
             old_link = obj
             if asm is not None:
                 asm.removeObject(obj)
-            mirrors = [o for o in obj.InList if self.is_mirror(o) and o.Source == obj]
+            mirrors = [o for o in obj.InList if self.board(o).is_mirror and o.Source == obj]
             wrappers = [w for w in obj.InList if getattr(w, "SSRole", "") == "mirror-input"]
         else:
             dfn = obj
-            mirrors = [o for o in dfn.InList if self.is_mirror(o) and o.Source == dfn]
+            mirrors = [o for o in dfn.InList if self.board(o).is_mirror and o.Source == dfn]
             wrappers = []
             if asm is not None:
                 asm.removeObject(dfn)
@@ -518,24 +520,25 @@ class RowActions:
 
     def _bind_external_to_draft_row(self, obj, arr, index, station_name="", extra_offset=None, nudge=0.0):
         """Bind a standalone body (e.g. Made Unique copy) to follow a native row."""
-        host = self.linear_host_body(arr) if self.is_linear_row(arr) else arr
+        host = row_host(arr)
+        rk = row_kind(arr)
         rot_id = host.Placement.Rotation.isIdentity(1e-9)
         extra = V(extra_offset) if extra_offset is not None else V()
         if not hasattr(obj, "SSArrayNudge"):
             add_props(obj, SSArrayNudge=0.0)
         obj.SSArrayNudge = float(nudge)
-        if self.is_linear_row(arr) and rot_id:
+        if rk == "linear" and rot_id:
             u = self.linear_row_axis_local(arr)
             offset = obj.Placement.Base - host.Placement.Base
             for c in "xyz":
                 oc = getattr(offset, c)
                 obj.setExpression(f"Placement.Base.{c}", f"{host.Name}.Placement.Base.{c} + ({oc:.17g}) * 1 mm")
-        elif self.is_point_row(arr) and station_name and rot_id:
+        elif rk == "point" and station_name and rot_id:
             for c, C in zip("xyz", "XYZ"):
                 ec = getattr(extra, c)
                 suffix = f" + ({ec:.17g}) * 1 mm" if abs(ec) > 1e-12 else ""
                 obj.setExpression(f"Placement.Base.{c}", f"{arr.Name}.Placement.Base.{c} + {station_name}.{C}{suffix}")
-        elif self.is_ortho_row(arr) and rot_id:
+        elif rk == "ortho" and rot_id:
             norm = "sqrt(" + " + ".join(f"({arr.Name}.IntervalX.{a} / 1 mm) ^ 2" for a in "xyz") + ")"
             scale = f"{index} + SSArrayNudge / max({norm}; 1e-12)" if index or abs(nudge) > 1e-12 else "0"
             for c in "xyz":
@@ -621,14 +624,15 @@ class RowActions:
                 key_id = getattr(o, "SSMirrorOf", "") or getattr(o, "BodyId", "")
                 st = station_by_id.get(key_id, "")
                 self._bind_external_to_draft_row(o, pa, int(getattr(o, "SSArrayIndex", 0)), st)
-        self.rebind_outside_row(self.outside_dependents(arr), arr, pa)
+        self.rebind_outside_row(outside_dependents(arr), arr, pa)
         self.doc.removeObject(arr.Name)
         return pa
 
     def move_draft_station(self, obj, delta):
         """A56: along-axis bump on LinearPattern updates Spacings directly; off-axis move converts to
         Draft Point Link Array (leaving a dashed ghost at its old slot, A55)."""
-        arr = obj.arr if self.is_array_member(obj) else self.row_slot(obj)
+        oref = self.board(obj)
+        arr = oref.row
         bid = obj.BodyId
         gap = self.row_step(arr)
         is_axial = False
@@ -637,13 +641,14 @@ class RowActions:
             axis = unit(gap)
             nudge = delta.dot(axis)
             is_axial = (delta - axis * nudge).Length <= TOL
-        if self.is_linear_row(arr):
-            if is_axial and self.is_array_member(obj):
+        rk = row_kind(arr)
+        if rk == "linear":
+            if is_axial and oref.is_station:
                 res = self.nudge_linear_row_member(obj, nudge)
                 if res is not None:
                     return res, ""
             arr = self.convert_linear_to_point(arr)
-        elif self.is_ortho_row(arr):
+        elif rk == "ortho":
             arr = self.convert_ortho_to_point(arr)
         entries = self.draft_entries(arr)
         st_name = ""
@@ -682,7 +687,8 @@ class RowActions:
         """Change the board count of a LinearPattern, Ortho, or Point row (H292 + A56)."""
         changed = [m.BodyId for m in self.row_members(arr)]
         entries = self.draft_entries(arr)
-        if self.is_linear_row(arr):
+        rk = row_kind(arr)
+        if rk == "linear":
             live = [e for e in entries if not e.get("deleted")]
             old_n = len(live)
             if number < old_n:
@@ -716,7 +722,7 @@ class RowActions:
                 if not getattr(arr, "Distributed", False):
                     arr.Length = arr.Offset.Value * max(arr.Occurrences - 1, 0)
             return list(dict.fromkeys([source.BodyId] + changed))
-        if self.is_ortho_row(arr):
+        if rk == "ortho":
             old_n = int(arr.NumberX)
             if number < old_n:
                 doomed_ext = [o.BodyId for o in self.doc.Objects
@@ -802,7 +808,7 @@ class RowActions:
     def detach_draft_member(self, member):
         """Materialize standalone App::Link(s) for a native row member (or component station) and remove its slot."""
         arr = member.arr
-        if self.is_linear_row(arr):
+        if row_kind(arr) == "linear":
             # Convert LinearPattern -> Point Link Array first so Body becomes a clean single-solid definition,
             # then detach this member as an App::Link to that shared Body definition.
             bid = member.BodyId
@@ -830,7 +836,7 @@ class RowActions:
                 if p.get("pulled_from"):
                     add_props(link, SSPulledFrom=p["pulled_from"])
                 links.append(link)
-            if self.is_point_row(arr):
+            if row_kind(arr) == "point":
                 stations = arr.PointObject
                 st_name = entry.get("station", "")
                 kept = [e for e in entries if e.get("assembly_id") != aid]
@@ -856,7 +862,7 @@ class RowActions:
         if asm is not None:
             asm.addObject(link)
             self.bind_assembly_member(link, asm)
-        if self.is_point_row(arr):
+        if row_kind(arr) == "point":
             stations = arr.PointObject
             st_name = ""
             kept = []
@@ -884,8 +890,9 @@ class RowActions:
         bid = member.BodyId
         is_source = (arr.SSSource == bid)
         entries = self.draft_entries(arr)
-        if self.is_linear_row(arr):
-            body = self.linear_host_body(arr)
+        rk = row_kind(arr)
+        if rk == "linear":
+            body = linear_host_body(arr)
             if is_source:
                 survivors = [m for m in self.row_members(arr, excluding)]
                 if not survivors:
@@ -905,7 +912,7 @@ class RowActions:
                 sp = list(arr.Spacings)
                 while len(sp) < occ - 1:
                     sp.append(-1.0)
-                drop_slots = heir.slot_idx if self.is_array_member(heir) else 1
+                drop_slots = heir.slot_idx if self.board(heir).is_station else 1
                 new_occ = max(occ - drop_slots, 1)
                 new_sp = sp[drop_slots:]
                 arr.Occurrences = new_occ
@@ -939,11 +946,11 @@ class RowActions:
                     survivors = [m for m in self.row_members(arr, excluding) if m.slot_idx != member.slot_idx]
                 if not survivors:
                     arr.SSRole = "deleted"
-                    if self.is_point_row(arr) and getattr(arr, "PointObject", None) is not None:
+                    if rk == "point" and hasattr(getattr(arr, "PointObject", None), "SSRole"):
                         arr.PointObject.SSRole = "deleted"
                     return []
                 heir = survivors[0]
-                if self.is_ortho_row(arr):
+                if rk == "ortho":
                     shift_slots = heir.slot_idx
                     arr.Placement = arr.Placement.multiply(self.draft_slot_local_placement(arr, shift_slots, heir._entry))
                     arr.SSSource = heir.BodyId
@@ -984,7 +991,7 @@ class RowActions:
                             if all(pp.get("deleted") for pp in e["parts"]):
                                 e["deleted"] = True
                             break
-            if self.is_point_row(arr):
+            if rk == "point":
                 stations = arr.PointObject
                 kept = []
                 for e in entries:
@@ -999,75 +1006,27 @@ class RowActions:
                 entries = kept
             self._set_draft_entries(arr, entries)
             return []
-        if self.is_linear_row(arr):
-            body = self.linear_host_body(arr)
-            if is_source:
-                survivors = [m for m in self.row_members(arr, excluding)]
-                if not survivors:
-                    arr.SSRole = "deleted"
-                    if body is not None:
-                        body.SSRole = "deleted"
-                    return []
-                heir = survivors[0]
-                heir_bid = heir.BodyId
-                heir_pl = heir.Placement
-                heir_idx = int(heir.SSArrayIndex)
-                heir_nudge = float(getattr(heir, "SSArrayNudge", 0.0) or 0.0)
-                if body is not None:
-                    body.Placement = heir_pl
-                arr.SSSource = heir_bid
-                # Drop slots ahead of heir in LinearPattern.Spacings and re-index remaining entries.
-                occ = int(arr.Occurrences)
-                sp = list(arr.Spacings)
-                while len(sp) < occ - 1:
-                    sp.append(-1.0)
-                drop_slots = heir.slot_idx if self.is_array_member(heir) else 1
-                new_occ = max(occ - drop_slots, 1)
-                new_sp = sp[drop_slots:]
-                arr.Occurrences = new_occ
-                arr.Spacings = new_sp[:max(new_occ - 1, 0)]
-                if str(getattr(arr, "Mode", "")) == "Extent" and new_occ > 1:
-                    g_def = self.linear_row_default_gap(arr)
-                    arr.Length = sum(float(x) if x >= 0.0 else g_def for x in arr.Spacings)
-                remaining = []
-                for e in entries:
-                    idx = int(e.get("index", 0))
-                    if idx < heir_idx or e.get("id") == bid:
-                        continue
-                    ne = dict(e)
-                    ne["index"] = idx - heir_idx
-                    ne["nudge"] = float(ne.get("nudge", 0.0) or 0.0) - heir_nudge
-                    remaining.append(ne)
-                self._set_draft_entries(arr, remaining)
-                for o in list(self.doc.Objects):
-                    if getattr(o, "SSRole", "") == "body" and getattr(o, "SSArray", "") == arr.Name:
-                        o.SSArrayIndex = max(int(o.SSArrayIndex) - heir_idx, 0)
-                        self._bind_external_to_draft_row(o, arr, o.SSArrayIndex, nudge=float(getattr(o, "SSArrayNudge", 0.0)) - heir_nudge)
-                return [heir]
-            # Deleting a middle or tail copy: decrement Occurrences and merge adjacent gaps in Spacings (A56).
-            self._remove_linear_slot(arr, member.slot_idx, bid, mark_key="deleted")
-            return []
         if is_source:
             survivors = [m for m in self.row_members(arr, excluding)]
             if not survivors:
                 # Whole array is gone: mark array (and stations/spacing) deleted for remove_unneeded().
                 arr.SSRole = "deleted"
-                if self.is_point_row(arr):
-                    if getattr(arr, "PointObject", None) is not None:
+                if rk == "point":
+                    if hasattr(getattr(arr, "PointObject", None), "SSRole"):
                         arr.PointObject.SSRole = "deleted"
-                    if getattr(arr, "SSSpacing", None) is not None:
+                    if hasattr(getattr(arr, "SSSpacing", None), "SSRole"):
                         arr.SSSpacing.SSRole = "deleted"
                 return []
             heir = survivors[0]
             heir_bid = heir.BodyId
-            if self.is_ortho_row(arr):
+            if rk == "ortho":
                 shift_slots = int(heir.SSArrayIndex)
                 heir_nudge = float(getattr(heir, "SSArrayNudge", 0.0) or 0.0)
                 heir_pl = heir.Placement
                 arr.Placement = heir_pl
                 arr.SSSource = heir_bid
                 # If heir was a nudged App::Link, fold it back into slot 0 of arr.
-                if not self.is_array_member(heir) and self.is_instance(heir):
+                if self.board(heir).is_link:
                     asm = self.assembly_of(heir)
                     if asm is not None and heir in asm.Group:
                         asm.removeObject(heir)
@@ -1126,7 +1085,7 @@ class RowActions:
                 self._set_draft_entries(arr, kept)
             return [heir]
         # Deleting a non-source member
-        if self.is_point_row(arr):
+        if rk == "point":
             stations = arr.PointObject
             drop_st = ""
             kept = []
@@ -1158,7 +1117,7 @@ class RowActions:
         heirs = []
         arrays = [a for a in self.arrays_of(source) if a.SSSource == source.BodyId]
         for arr in arrays:
-            if self.row_members(arr, excluding) and not self.is_mirror(source):
+            if self.row_members(arr, excluding) and not self.board(source).is_mirror:
                 self.clear_motion(source, "Placement.Base", arr)
         for arr in arrays:
             members = self.row_members(arr, excluding)
@@ -1214,14 +1173,15 @@ class RowActions:
         for arr in self.doc.Objects:
             if getattr(arr, "SSRole", "") != "array" or hasattr(arr, "Origin"):
                 continue
-            if self.is_draft_row(arr):
+            if is_native_row(arr):
                 step = self.row_step(arr)
-                if self.is_linear_row(arr):
+                rk = row_kind(arr)
+                if rk == "linear":
                     for e in self.draft_entries(arr):
                         idx = int(e.get("index", 0))
                         if idx > 0 and e.get("deleted"):
                             offsets.setdefault(arr.SSSource, []).append(list(step * idx))
-                elif self.is_ortho_row(arr):
+                elif rk == "ortho":
                     for slot in range(1, int(arr.NumberX)):
                         if slot not in occupied.get(arr.Name, ()):
                             offsets.setdefault(arr.SSSource, []).append(list(step * slot))
