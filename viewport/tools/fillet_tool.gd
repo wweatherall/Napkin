@@ -377,10 +377,12 @@ func _present(op: Dictionary, edges: Array, r: float) -> void:
 	var origin := Vector3.ZERO
 	for body in by_body:
 		var tris := ctx.model.triangles(body)
+		var items := []
 		for e in by_body[body]:
 			var info := _edge_info(e)
 			if info.is_empty() or not _convex(info): continue
-			tris = rounded(tris, e.a, info, _setback(info, r), r)
+			items.append({"a": Vector3(e.a), "info": info, "s": _setback(info, r)})
+		tris = rounded(tris, items, r)
 		pieces.append({"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": body, "replace": true})
 		all.append_array(tris)
 	var first: Dictionary = edges[0]
@@ -388,43 +390,174 @@ func _present(op: Dictionary, edges: Array, r: float) -> void:
 	ctx.view.present_draft(op, pieces, {"origin": origin, "tris": all, "is_new": false, "bodies": by_body.keys(), "attach": "drafts"})
 
 
-static func rounded(tris: PackedVector3Array, a: Vector3, info: Dictionary, s: float, r: float) -> PackedVector3Array:
-	"""The board's triangles with one straight convex edge rounded: the corner strip within `s` of the edge cut
-	away from every triangle, then the rounded strip and its two end caps added. Exact for a square edge."""
+static func rounded(tris: PackedVector3Array, items: Array, r: float) -> PackedVector3Array:
+	"""The board's triangles with straight convex edges rounded (H328). items: {a, info (from _edge_info), s}. Every
+	edge's corner strip is cut out of the board's own triangles first, so no strip is ever clipped by a neighbour's cut;
+	then each edge's rounded strip is added, its ends finished by what meets there: alone, a flat cap; two rounded
+	edges, a mitre where the strips meet; three at right angles, the strips stop short and a sphere patch closes the corner."""
+	var out := tris
+	for it in items: out = _cut(out, it)
+	var ends := _ends(items, r)
+	var patched := {}
+	for i in items.size():
+		out.append_array(_strip(items[i], r, ends[i]))
+		for e in ends[i]:
+			if e.kind != "sphere": continue
+			var key := str(e.c.snapped(Vector3.ONE * 0.01))
+			if patched.has(key): continue
+			patched[key] = true
+			out.append_array(_patch(e.c, e.n, r))
+	return out
+
+
+static func _end_point(it: Dictionary, k: int) -> Vector3:
+	var a: Vector3 = it.a
+	return a if k == 0 else a + it.info.along * it.info.length
+
+
+static func _centre_offset(it: Dictionary, r: float) -> Vector3:
+	"""From a point on the edge to the matching point on the rounding's axis."""
+	return it.info.faces[0].into * it.s - it.info.faces[0].normal * r
+
+
+static func _ends(items: Array, r: float) -> Array:
+	"""How each edge's two ends finish: [{kind: "cap"}] | [{kind: "mitre", v, m}] (the strip keeps the side of the plane
+	through v that m points to) | [{kind: "sphere", trim, c, n}] (stops `trim` short; a sphere patch of radius r about c,
+	its three outward normals n, fills the corner)."""
+	var out := []
+	for it in items: out.append([{"kind": "cap"}, {"kind": "cap"}])
+	for i in items.size():
+		var it: Dictionary = items[i]
+		for k in 2:
+			var v := _end_point(it, k)
+			var u: Vector3 = it.info.along * (1.0 if k == 0 else -1.0)          # from v, along the edge
+			var near := []
+			for j in items.size():
+				if j == i: continue
+				for kj in 2:
+					if _end_point(items[j], kj).distance_to(v) < 0.01:
+						near.append({"it": items[j], "u": items[j].info.along * (1.0 if kj == 0 else -1.0)})
+			if near.size() == 1:
+				var o: Dictionary = near[0]
+				if u.dot(o.u) > 0.99 or not _share_face(it, o.it): continue
+				out[i][k] = {"kind": "mitre", "v": v, "m": (u - o.u).normalized()}
+			elif near.size() == 2:
+				var sp := _corner_sphere(it, u, near, v, r)
+				if not sp.is_empty(): out[i][k] = sp
+	return out
+
+
+static func _share_face(a: Dictionary, b: Dictionary) -> bool:
+	for fa in a.info.faces:
+		for fb in b.info.faces:
+			if Vector3(fa.normal).dot(fb.normal) > 0.99: return true
+	return false
+
+
+static func _corner_sphere(it: Dictionary, u: Vector3, near: Array, v: Vector3, r: float) -> Dictionary:
+	"""Three rounded edges meeting at right angles on a square corner (every dihedral 90°): {kind: "sphere", ...}; else {}."""
+	var us := [u, near[0].u, near[1].u]
+	var all := [it, near[0].it, near[1].it]
+	for x in 3:
+		if absf(all[x].s - r) > 1e-3: return {}
+		for y in range(x + 1, 3):
+			if absf(Vector3(us[x]).dot(us[y])) > 0.01: return {}
+	var ns := []
+	for e in all:
+		for f in e.info.faces:
+			var known := false
+			for n in ns:
+				if Vector3(n).dot(f.normal) > 0.99: known = true
+			if not known: ns.append(Vector3(f.normal))
+	if ns.size() != 3: return {}
+	for x in 3:
+		for y in range(x + 1, 3):
+			if absf(Vector3(ns[x]).dot(ns[y])) > 0.01: return {}
+	var c: Vector3 = v - r * (ns[0] + ns[1] + ns[2])
+	var trim: float = (c - (v + _centre_offset(it, r))).dot(u)
+	if trim < 0.0: return {}
+	return {"kind": "sphere", "trim": trim, "c": c, "n": ns}
+
+
+static func _cut(tris: PackedVector3Array, it: Dictionary) -> PackedVector3Array:
+	"""The triangles with the edge's corner strip (within s of the edge along both faces, the edge's whole length) cut away."""
+	var a: Vector3 = it.a
+	var info: Dictionary = it.info
+	var s: float = it.s
+	var f0: Dictionary = info.faces[0]
+	var f1: Dictionary = info.faces[1]
+	var eps := 1e-4
+	var planes := [[f0.into, f0.into.dot(a) + s], [f1.into, f1.into.dot(a) + s],
+		[-info.along, -info.along.dot(a) + eps], [info.along, info.along.dot(a) + info.length + eps]]
+	var out := PackedVector3Array()
+	for i in range(0, tris.size(), 3):
+		var inside: Array = [tris[i], tris[i + 1], tris[i + 2]]
+		for k in planes.size():
+			_fan(_clip(inside, -planes[k][0], -planes[k][1]), out)
+			inside = _clip(inside, planes[k][0], planes[k][1])
+			if inside.size() < 3: break
+	return out
+
+
+static func _strip(it: Dictionary, r: float, ends: Array) -> PackedVector3Array:
+	"""The edge's rounded strip, its ends finished as `ends` says."""
+	var a: Vector3 = it.a
+	var info: Dictionary = it.info
 	var along: Vector3 = info.along
 	var length: float = info.length
 	var f0: Dictionary = info.faces[0]
 	var f1: Dictionary = info.faces[1]
-	var eps := 1e-4
-	# the corner strip: inside all four (n · p <= c)
-	var planes := [[f0.into, f0.into.dot(a) + s], [f1.into, f1.into.dot(a) + s],
-		[-along, -along.dot(a) + eps], [along, along.dot(a) + length + eps]]
+	var off := _centre_offset(it, r)
+	var t0: float = ends[0].trim if ends[0].kind == "sphere" else 0.0
+	var t1: float = length - ends[1].trim if ends[1].kind == "sphere" else length
 	var out := PackedVector3Array()
-	for i in range(0, tris.size(), 3):
-		var tri := [tris[i], tris[i + 1], tris[i + 2]]
-		var inside := tri
-		for k in planes.size():
-			var outside := _clip(inside, -planes[k][0], -planes[k][1])
-			_fan(outside, out)
-			inside = _clip(inside, planes[k][0], planes[k][1])
-			if inside.size() < 3: break
-	var centre_offset: Vector3 = f0.into * s - f0.normal * r
-	for t in [0.0, length]:
-		var e: Vector3 = a + along * t
-		var centre: Vector3 = e + centre_offset
+	var span: Vector3 = along * (t1 - t0)
+	for k in ARC_STEPS:
+		var d0: Vector3 = Vector3(f0.normal).slerp(f1.normal, float(k) / ARC_STEPS)
+		var d1: Vector3 = Vector3(f0.normal).slerp(f1.normal, float(k + 1) / ARC_STEPS)
+		var p0: Vector3 = a + off + d0 * r + along * t0
+		var p1: Vector3 = a + off + d1 * r + along * t0
+		var poly_a: Array = [p0, p1, p1 + span]
+		var poly_b: Array = [p0, p1 + span, p0 + span]
+		for half in [poly_a, poly_b]:
+			var poly: Array = half
+			for e in 2:
+				if ends[e].kind == "mitre": poly = _clip(poly, -ends[e].m, -Vector3(ends[e].m).dot(ends[e].v))
+			_fan(poly, out)
+	for e in 2:                                                   # a lone end: the flat cap
+		if ends[e].kind != "cap": continue
+		var centre: Vector3 = a + along * (0.0 if e == 0 else length) + off
 		var prev := Vector3.ZERO
 		for k in ARC_STEPS + 1:
 			var d: Vector3 = Vector3(f0.normal).slerp(f1.normal, float(k) / ARC_STEPS)
 			var p: Vector3 = centre + d * r
-			if k > 0: out.append_array([centre, prev, p])          # the end cap
+			if k > 0: out.append_array([centre, prev, p])
 			prev = p
-	for k in ARC_STEPS:                                             # the rounded strip
-		var d0: Vector3 = Vector3(f0.normal).slerp(f1.normal, float(k) / ARC_STEPS)
-		var d1: Vector3 = Vector3(f0.normal).slerp(f1.normal, float(k + 1) / ARC_STEPS)
-		var p0 := a + centre_offset + d0 * r
-		var p1 := a + centre_offset + d1 * r
-		out.append_array([p0, p1, p1 + along * length, p0, p1 + along * length, p0 + along * length])
 	return out
+
+
+static func _patch(c: Vector3, n: Array, r: float) -> PackedVector3Array:
+	"""The sphere's octant about c between the three outward normals n, in rows whose edges match the strips' arcs."""
+	var N := ARC_STEPS
+	var rows := []
+	for i in N + 1:
+		var row := []
+		var si: Vector3 = Vector3(n[0]).slerp(n[1], float(i) / N)
+		var ti: Vector3 = Vector3(n[0]).slerp(n[2], float(i) / N)
+		for j in i + 1:
+			row.append(c + (si if i == 0 else si.slerp(ti, float(j) / i)) * r)
+		rows.append(row)
+	var out := PackedVector3Array()
+	for i in N:
+		for j in i + 1:
+			_outward(out, c, rows[i][j], rows[i + 1][j], rows[i + 1][j + 1])
+			if j < i: _outward(out, c, rows[i][j], rows[i + 1][j + 1], rows[i][j + 1])
+	return out
+
+
+static func _outward(out: PackedVector3Array, c: Vector3, p: Vector3, q: Vector3, w: Vector3) -> void:
+	if (q - p).cross(w - p).dot((p + q + w) / 3.0 - c) < 0.0: out.append_array([p, w, q])
+	else: out.append_array([p, q, w])
 
 
 static func _clip(poly: Array, n: Vector3, c: float) -> Array:
