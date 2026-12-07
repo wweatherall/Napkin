@@ -26,7 +26,27 @@ class DeleteActions:
         for drawing in drawings:
             self.doc.removeObject(drawing.Name)
         affected_groups = {}
-        for obj in [boards[t] for t in targets if t in boards]:
+        for t in targets:
+            if t not in boards:
+                continue
+            obj = self.bodies().get(t)
+            if obj is None:
+                continue
+            if self.is_array_member(obj):
+                arr = obj.arr
+                dfn = obj.LinkedObject
+                heirs = self.delete_draft_member(obj, targets)
+                if dfn is not None and getattr(dfn, "BodyId", "") == t:
+                    survivors = sorted((o for b, o in self.bodies().items()
+                                        if b not in targets and self.definition(o) is dfn), key=lambda o: o.BodyId)
+                    if survivors:
+                        dfn.BodyId = (heirs[0] if heirs else survivors[0]).BodyId
+                if getattr(arr, "SSRole", "") == "deleted":
+                    for group in list(arr.InList):
+                        if getattr(group, "SSRole", "") == "assembly":
+                            affected_groups[group.Name] = group
+                            group.removeObject(arr)
+                continue
             heirs = self.promote_row_sources(obj, targets)
             dfn = self.definition(obj)
             if dfn is not obj and getattr(dfn, "BodyId", "") == obj.BodyId:
@@ -38,6 +58,16 @@ class DeleteActions:
                 if getattr(group, "SSRole", "") == "assembly":
                     affected_groups[group.Name] = group
                     group.removeObject(obj)
+            slot = self.row_slot(obj)
+            if self.is_draft_row(slot):
+                entries = self.draft_entries(slot)
+                for e in entries:
+                    if e.get("id") == obj.BodyId:
+                        e["deleted"] = True
+                        e["external"] = False
+                        e["nudged"] = False
+                        break
+                self._set_draft_entries(slot, entries)
             obj.SSRole = "deleted"
         self.doc.recompute()
         for group in affected_groups.values():
@@ -74,8 +104,10 @@ class DeleteActions:
 
     @staticmethod
     def _removable(o):
-        """Living boards and assemblies (and the document's folders) are never removed with something else."""
-        return o.TypeId != "App::DocumentObjectGroup" and getattr(o, "SSRole", "") not in ("body", "assembly")
+        """Living boards, assemblies, native rows and document folders are never removed with something else."""
+        return (o.TypeId != "App::DocumentObjectGroup"
+                and getattr(o, "SSRole", "") not in ("body", "assembly", "pattern-host")
+                and not (getattr(o, "SSRole", "") == "array" and getattr(o, "SSArrayKind", "") in ("linear", "ortho", "point")))
 
     @staticmethod
     def _free(o, doomed):

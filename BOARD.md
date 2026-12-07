@@ -73,11 +73,10 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H302 | large | Answered: for review | The Guide tool (T): grey dashed guides you snap to, saved with the model | [H302](docs/handoff/H302-guide-tool.md) |  |
-| H308 | large | Queued | Operations stack on an array from outside, on its component from inside | [H308](docs/handoff/H308-array-stacking.md) | H317 |
+| H308 | large | **Ready** | Operations stack on an array from outside, on its component from inside | [H308](docs/handoff/H308-array-stacking.md) |  |
 | H311 | large | Queued | Solid tools: Union, Subtract, Intersect, Trim | [H311](docs/handoff/H311-solid-tools.md) | H318 |
-| H317 | large | **Done**: for review (gemini) | Native rows: Draft link arrays of Bodies and components (step 2) | [H317](docs/handoff/H317-pd-arrays.md) |  |
 | H318 | large | Queued | Native linked cuts, fits and mirrors on Bodies (step 4) | [H318](docs/handoff/H318-pd-cuts-fits-mirrors.md) | H308 |
-| H328 | medium, Claude | **Ready** | Fillet draft: corners where rounded edges meet | [H328](docs/handoff/H328-fillet-draft-corners.md) |  |
+| H328 | medium, Claude | In progress (claude since 21:16) | Fillet draft: corners where rounded edges meet | [H328](docs/handoff/H328-fillet-draft-corners.md) |  |
 
 <!-- end of job table -->
 

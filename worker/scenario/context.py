@@ -198,8 +198,8 @@ def invariants(sess, ops, status, before, after, facts, allowed, validity):
     refused = [entry for entry in status if entry.get("status") != "ok" and not (
         entry.get("status") == "failed" and isinstance(entry.get("message"), str) and entry["message"].strip())]
     yield "every op accepted or refused with a reason", not refused, refused
-    native_ids = [getattr(obj, "BodyId", "") for obj in sess.doc.Objects if getattr(obj, "SSRole", "") == "body"]
-    yield "board IDs are present and unique", len(native_ids) == len(facts), native_ids
+    native_ids = list(sess.model.bodies().keys())
+    yield "board IDs are present and unique", len(native_ids) == len(facts) and len(set(native_ids)) == len(native_ids), native_ids
     yield only(before, after, allowed)
     invalid_members = {group: sorted(set(members) - after["boards"].keys())
                        for group, members in after["groups"].items() if set(members) - after["boards"].keys()}

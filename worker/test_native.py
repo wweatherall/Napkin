@@ -65,7 +65,7 @@ check("copies of a board are linked (A22c): a cut on b4 shows on its copy b6",
 check("overhanging merge on a copy adds the whole rectangle, on every copy", round(b["b5"][0]) == 75000 - 1000 + 30 * 30 * 12, b["b5"][0])
 types = {o.TypeId for o in s.doc.Objects}
 check("native feature tree", {"PartDesign::Body", "Sketcher::SketchObject", "PartDesign::Pad", "PartDesign::Pocket",
-                              "App::Link", "Part::Mirroring", "App::Placement"} <= types and "Part::Feature" not in types, types)
+                              "App::Link", "Part::Mirroring", "PartDesign::LinearPattern"} <= types and "Part::Feature" not in types, types)
 check("one FreeCAD undo step per ok op", s.doc.UndoCount == sum(1 for _, v in ref_status if v == "ok"),
       (s.doc.UndoCount, len(ref_status)))
 
@@ -505,8 +505,9 @@ check("a hole drawn inside the moved assembly lands on its board", bodies_of(s)[
 NO += [{"id": "mvc", "type": "move", "targets": ["b1"], "vector": [500, 0, 0], "copy": True, "count": 2, "new_ids": ["b4", "b5"]},
        {"id": "mvd", "type": "move", "targets": ["b5"], "vector": [0, 300, 0], "detach": True}]
 s.sync(NO)
-check("inside an entered array, a copy moves alone and leaves the row (I32)",
-      bx(s, "b5")[:2] == (1000, 300) and bx(s, "b4")[:2] == (500, 0) and not s.model.body("b5").SSArray, [bx(s, b) for b in ("b4", "b5")])
+check("A55 inside an entered array, an off-axis move converts to Point link array",
+      bx(s, "b5")[:2] == (1000, 300) and bx(s, "b4")[:2] == (500, 0)
+      and s.model.is_point_row(s.model.row_slot(s.model.body("b5"))), [bx(s, b) for b in ("b4", "b5")])
 s.export(os.path.join(tmp, "n_out"))
 asm = {e["id"]: e.get("assembly", "") for e in json.load(open(os.path.join(tmp, "n_out", "bodies.json")))}
 check("bodies.json says which assembly each board is in (copies made of a member join it)",

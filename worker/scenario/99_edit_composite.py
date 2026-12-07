@@ -533,20 +533,22 @@ def _run_arrays(ctx, root_dir):
     s.sync(moved)
     b2 = s.model.body("b2")
     after = placements(s)
-    ctx.check("inside Move clears array placement expressions and keeps the same linked definition",
-              not b2.SSArray and not b2.ExpressionEngine and b2.LinkedObject == s.model.body("b1").LinkedObject
+    ctx.check("inside Move converts Ortho array to Point link array and keeps the same linked definition",
+              bool(b2.SSArray) and s.model.is_point_row(s.model.row_slot(b2))
+              and b2.LinkedObject == s.model.body("b1").LinkedObject
               and after["b2"] == (700, 60, 0) and all(after[b] == at for b, at in originals.items() if b != "b2"))
     how, _ = s.sync(row)
-    ctx.check("one native undo restores the member's placement, holder and expressions",
-              how.startswith("undid 1") and placements(s) == originals and bool(s.model.body("b2").SSArray)
-              and len(s.model.body("b2").ExpressionEngine) == 3)
+    ctx.check("one native undo restores the LinearPattern row and original placements",
+              how.startswith("undid 1") and placements(s) == originals
+              and s.model.is_linear_row(s.model.row_slot(s.model.body("b2"))))
     s.sync(moved)
-    ctx.check("redo restores the detached position and array survivors",
-              placements(s) == after and not s.model.body("b2").SSArray and bool(s.model.body("b3").SSArray))
+    ctx.check("redo restores the Point link array and moved station",
+              placements(s) == after and s.model.is_point_row(s.model.row_slot(s.model.body("b2")))
+              and bool(s.model.body("b3").SSArray))
     with ctx.affects("b1", "b2", "b3", "b4", "b5", "b6"):
         cut = [_f_rect("drill", "b3", [1430, 30, 18], [20, 20]), _push("hole", "drill", -18)]
         s.sync(moved + cut)
-        ctx.check("the detached copy still receives the hole cut through another instance",
+        ctx.check("the moved station still receives the hole cut through another instance",
                   all(abs(s.model.world_shape(obj).Volume - (V0 - H)) < 1e-3 for obj in s.model.bodies().values()))
         s.sync(moved)
     s.save()
@@ -554,14 +556,15 @@ def _run_arrays(ctx, root_dir):
 
     doc = App.openDocument(row_p)
     holder = next(obj for obj in doc.Objects if getattr(obj, "SSRole", "") == "array")
-    holder.Step = App.Vector(800, 0, 0)
+    spacing = getattr(holder, "SSSpacing", None) or holder
+    spacing.IntervalX = App.Vector(800, 0, 0)
     doc.recompute()
     doc.save()
     App.closeDocument(doc.Name)
     s = Session(row_p)
-    ctx.check("after reopening with a FreeCAD spacing edit, only array members follow the holder",
+    ctx.check("after reopening with a FreeCAD IntervalX edit on a Point row, the moved station keeps its place and regular stations follow",
               placements(s)["b2"] == (700, 60, 0) and placements(s)["b3"] == (1600, 0, 0)
-              and not s.model.body("b2").SSArray and bool(s.model.body("b3").SSArray))
+              and bool(s.model.body("b2").SSArray) and bool(s.model.body("b3").SSArray))
     s.close()
 
     s = Session(None)
@@ -638,7 +641,9 @@ def _run_combos(ctx, root_dir):
         s = _persisted(ctx, "mirrored_array", os.path.join(cmb_dir, "mirrored_arr.FCStd"), m_ops)
     try:
         e = _exported_bodies(s)
-        ctx.check("detached member retains linked family", not e["b2"]["array"] and e["b2"]["family"] == e["b1"]["family"] != "")
+        ctx.check("moved station retains linked family in Point link array",
+                  bool(e["b2"]["array"]) and s.model.is_point_row(s.model.row_slot(s.model.body("b2")))
+                  and e["b2"]["family"] == e["b1"]["family"] != "")
         ctx.check("unique member retains array but leaves family", bool(e["b3"]["array"]) and not e["b3"]["family"])
         a = s.model.world_shape(s.model.body("b2")).BoundBox
         b = s.model.world_shape(s.model.body("b4")).BoundBox

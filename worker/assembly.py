@@ -5,6 +5,7 @@ placement avoids a group-to-member expression cycle and App::Part's link scope.
 In a row of assemblies, the anchor's array holds the top-level position and gap.
 """
 from hashlib import sha256
+import json
 import FreeCAD as App
 from common import OpError, V, add_props, unit
 from naming import set_label
@@ -57,17 +58,45 @@ class AssemblyActions:
     def assembly_pose(self, assembly):
         return getattr(assembly, "SSPose", None)
 
-    @staticmethod
-    def assembly_members(assembly):
-        return [o for o in assembly.Group if getattr(o, "SSRole", "") == "body"]
+    def assembly_members(self, assembly):
+        out = []
+        for o in assembly.Group:
+            role = getattr(o, "SSRole", "")
+            if role == "body":
+                out.append(o)
+            elif role == "array" and self.is_draft_row(o):
+                out.extend(self.draft_row_members(o))
+            elif role == "pattern-host":
+                lp = next((f for f in getattr(o, "Group", ()) if self.is_linear_row(f)), None)
+                if lp is not None:
+                    out.extend(self.draft_row_members(lp))
+        extra = getattr(assembly, "SSExtraMembers", "")
+        if extra:
+            boards = self.bodies()
+            for bid in extra.split(","):
+                if bid and bid in boards:
+                    out.append(boards[bid])
+        return out
 
     def assembly_leaf_members(self, assembly):
         for obj in assembly.Group:
             role = getattr(obj, "SSRole", "")
             if role == "body":
                 yield obj
+            elif role == "array" and self.is_draft_row(obj):
+                yield from self.draft_row_members(obj)
+            elif role == "pattern-host":
+                lp = next((f for f in getattr(obj, "Group", ()) if self.is_linear_row(f)), None)
+                if lp is not None:
+                    yield from self.draft_row_members(lp)
             elif role == "assembly":
                 yield from self.assembly_leaf_members(obj)
+        extra = getattr(assembly, "SSExtraMembers", "")
+        if extra:
+            boards = self.bodies()
+            for bid in extra.split(","):
+                if bid and bid in boards:
+                    yield boards[bid]
 
     def is_pulled_component(self, assembly):
         if getattr(assembly, "SSKind", "") == "mirror":
@@ -101,12 +130,16 @@ class AssemblyActions:
 
     def bind_row_to_assembly(self, arr, assembly):
         pose = self.assembly_pose(assembly)
-        if pose is not None and not hasattr(arr, "Origin") and arr not in pose.OutListRecursive:
-            self.follow_assembly(arr, "Placement.Base", pose)
+        target = self.linear_host_body(arr) if self.is_linear_row(arr) else arr
+        if pose is not None and target is not None and target not in pose.OutListRecursive:
+            self.follow_assembly(target, "Placement.Base", pose)
 
     def bind_assembly_member(self, obj, assembly):
         pose = self.assembly_pose(assembly)
         if pose is None or self.row_slot(obj) is not None:
+            return
+        if self.is_array_member(obj):
+            self.bind_row_to_assembly(obj.arr, assembly)
             return
         if pose.ExpressionEngine and getattr(assembly, "SSAnchor", "") == obj.BodyId:
             return  # the pose still follows this member until its anchor is rebound
@@ -204,7 +237,17 @@ class AssemblyActions:
         g = self.doc.addObject("App::DocumentObjectGroup", "Assembly")
         g.Label = op.get("name", aid)
         add_props(g, SSRole="assembly", AssemblyId=aid)
+        added_arrays = set()
         for obj in members:
+            if self.is_array_member(obj):
+                target = self.linear_host_body(obj.arr) if self.is_linear_row(obj.arr) else obj.arr
+                if target.Name not in added_arrays:
+                    added_arrays.add(target.Name)
+                    for other in target.InList:
+                        if other.TypeId == "App::DocumentObjectGroup":
+                            other.removeObject(target)
+                    g.addObject(target)
+                continue
             for other in obj.InList:
                 if other.TypeId == "App::DocumentObjectGroup":
                     other.removeObject(obj)
@@ -244,7 +287,18 @@ class AssemblyActions:
             parent = self.assembly_of(g)
             pieces |= {o.BodyId for o in leaving
                        if getattr(o, "SSPulledFrom", "") or o.BodyId == getattr(g, "SSPulledPiece", "")}
+            released_arrays = set()
             for obj in leaving:
+                if self.is_array_member(obj):
+                    target = self.linear_host_body(obj.arr) if self.is_linear_row(obj.arr) else obj.arr
+                    if target.Name not in released_arrays:
+                        released_arrays.add(target.Name)
+                        self.clear_motion(target, "Placement.Base", pose)
+                        if target in g.Group:
+                            g.removeObject(target)
+                        if parent is not None and target not in parent.Group:
+                            parent.addObject(target)
+                    continue
                 self.release_from_assembly(obj, pose)
                 g.removeObject(obj)
                 if parent is not None:
@@ -377,6 +431,134 @@ class AssemblyActions:
         if assembly_id and assembly_id not in self.assemblies():
             raise OpError(f"unknown assembly '{assembly_id}'", about=[assembly_id])
         relative = source.Placement.inverse().multiply(piece.Placement)
+        # If source (or any sibling) lives in a LinearPattern row, convert to Draft Ortho/Point Link Array
+        # so multi-Body component rows stay a Draft Link Array (A54/A56).
+        for cand in [source, *siblings]:
+            if self.is_array_member(cand) and self.is_linear_row(cand.arr):
+                lp = cand.arr
+                body = self.linear_host_body(lp)
+                row_pl = body.Placement
+                row_label = lp.Label
+                u = self.linear_row_axis_local(lp)
+                g_def = self.linear_row_default_gap(lp)
+                local_step = u * g_def
+                occ = int(lp.Occurrences)
+                entries = self.draft_entries(lp)
+                lp_op, lp_source = lp.SSOp, lp.SSSource
+                lp_dist, lp_span = bool(getattr(lp, "Distributed", False)), V(getattr(lp, "Span", V()))
+                base_feat = lp.BaseFeature
+                row_axis = lp.Direction[0] if (lp.Direction and lp.Direction[0] is not None
+                                               and lp.Direction[0].TypeId == "PartDesign::Line") else None
+                body.Tip = base_feat
+                body.removeObject(lp)
+                self.doc.removeObject(lp.Name)
+                if row_axis is not None:
+                    body.removeObject(row_axis)
+                    self.doc.removeObject(row_axis.Name)
+                if base_feat is not None:
+                    base_feat.Visibility = True
+                body.AllowCompound = False
+                body.SSRole = "definition"
+                body.ComponentName = lp_source
+                body.Placement = App.Placement()
+                body.Visibility = False
+                import Draft
+                App.setActiveDocument(self.doc.Name)
+                arr_o = Draft.make_ortho_array(body, v_x=local_step, v_y=V(0, 1, 0), v_z=V(0, 0, 1),
+                                               n_x=occ, n_y=1, n_z=1, use_link=True)
+                arr_o.Label = row_label
+                arr_o.Placement = row_pl
+                arr_o.AlwaysSyncPlacement = True
+                arr_o.ExpandArray = False
+                body.Visibility = False
+                add_props(arr_o, SSRole="array", SSArrayKind="ortho", SSOp=lp_op, SSSource=lp_source,
+                          Distributed=lp_dist, Span=lp_span, SSStep=local_step,
+                          SSMembers=json.dumps(entries, separators=(",", ":")))
+                if lp_dist and occ > 1:
+                    for c in "xyz":
+                        arr_o.setExpression(f"IntervalX.{c}", f"Span.{c} * 1 mm / (NumberX - 1)")
+                source = self.body(source.BodyId)
+                siblings = [self.body(s.BodyId) for s in siblings if s.BodyId in self.bodies()]
+                break
+        # If source (or any sibling) lives in a Draft Link Array, upgrade that array's Base to an App::Part
+        # component holding both the board Body and the pulled piece Body (H314/H317 "B separate").
+        draft_arrs = {}
+        for cand in [source, *siblings]:
+            if self.is_array_member(cand):
+                draft_arrs[cand.arr.Name] = cand.arr
+        if draft_arrs:
+            dfn = source.LinkedObject
+            first_arr = next(iter(draft_arrs.values()))
+            already_comp = (getattr(first_arr.Base, "SSRole", "") == "component-definition"
+                            and first_arr.Base.TypeId == "App::Part")
+            if already_comp:
+                comp = first_arr.Base
+                piece.SSRole = "component-part"
+                piece.Placement = dfn.Placement.multiply(relative)
+                comp.addObject(piece)
+                comp.Visibility = False
+            else:
+                comp = self.doc.addObject("App::Part", "Component")
+                set_label(comp, name or group or f"{dfn.Label} component")
+                add_props(comp, SSRole="component-definition", SSKind="component")
+                for g in list(dfn.InList):
+                    if g.TypeId == "App::DocumentObjectGroup":
+                        g.removeObject(dfn)
+                comp.addObject(dfn)
+                dfn.SSRole = "component-part"
+                dfn.Placement = App.Placement()
+                piece.SSRole = "component-part"
+                piece.Placement = relative
+                comp.addObject(piece)
+                comp.Visibility = False
+            changed = []
+            for arr in draft_arrs.values():
+                if not already_comp:
+                    arr.Base = comp
+                comp.Visibility = False
+                entries = self.draft_entries(arr)
+                new_entries = []
+                for e in entries:
+                    ne = dict(e)
+                    bid = ne["id"]
+                    is_src = (bid == source.BodyId)
+                    pid = piece.BodyId if is_src else self.linked_pull_id("piece", piece.BodyId, bid)
+                    if already_comp and "parts" in ne:
+                        ne["parts"] = list(ne["parts"]) + [
+                            {"id": pid, "body_name": piece.Name, "label": piece.Label,
+                             "hidden": False, "pulled_from": bid},
+                        ]
+                    else:
+                        aid = (group or assembly_id) if is_src else self.linked_pull_id("assembly", piece.BodyId, bid)
+                        ne["assembly_id"] = aid
+                        ne["assembly_label"] = name or aid
+                        ne["parts"] = [
+                            {"id": bid, "body_name": dfn.Name, "label": ne.get("label") or dfn.Label,
+                             "hidden": bool(ne.get("hidden", False)), "pulled_from": ""},
+                            {"id": pid, "body_name": piece.Name, "label": piece.Label,
+                             "hidden": False, "pulled_from": bid},
+                        ]
+                    new_entries.append(ne)
+                    if not ne.get("deleted") and not ne.get("external"):
+                        changed.extend((bid, pid))
+                self._set_draft_entries(arr, new_entries)
+            # Any non-array standalone App::Link siblings still get their own linked piece.
+            extra_siblings = [s for s in siblings if not self.is_array_member(s)]
+            if extra_siblings:
+                for anchor in extra_siblings:
+                    bid = self.linked_pull_id("piece", piece.BodyId, anchor.BodyId)
+                    link = self.new_link(piece, bid, anchor.Placement.multiply(relative))
+                    set_label(link, piece.Label)
+                    add_props(link, SSPulledFrom=anchor.BodyId)
+                    aid = self.linked_pull_id("assembly", piece.BodyId, anchor.BodyId)
+                    assembly = self.assembly_of(anchor)
+                    if assembly is None:
+                        self.op_make_assembly({"targets": [anchor.BodyId, link.BodyId], "new_id": aid, "name": name or aid})
+                    else:
+                        assembly.addObject(link)
+                        self.bind_assembly_member(link, assembly)
+                    changed.extend((anchor.BodyId, link.BodyId))
+            return list(dict.fromkeys(changed))
         primary = self.as_component(piece)
         changed = []
         for anchor in [source, *siblings]:
@@ -468,13 +650,14 @@ class AssemblyActions:
             return any(self.follows_motion(obj, holder) for holder in holders if holder is not obj)
 
         for arr in motion_holders.values():
-            if follows_moving_holder(arr):
+            target_arr = self.linear_host_body(arr) if self.is_linear_row(arr) else arr
+            if follows_moving_holder(target_arr):
                 continue
             if hasattr(arr, "Origin"):
                 self.set_row_position(arr, self.row_position(arr) + vecv)
             else:
                 src = self.body(arr.SSSource)
-                self.shift_group_member(arr, "Placement.Base", vecv, self.assembly_pose(self.assembly_of(src)))
+                self.shift_group_member(target_arr, "Placement.Base", vecv, self.assembly_pose(self.assembly_of(src)))
 
         # Array mirrors and mirrors whose whole assembly is moving already follow their holder.
         mirrors = [o for o in members if self.is_mirror(o) and self.row_slot(o) is None
@@ -514,7 +697,7 @@ class AssemblyActions:
                 raise OpError(f"'{o.BodyId}' can't move with the rest: its original moves another way", about=[o.BodyId])
             self.shift_group_member(o, "Base", n * (along / 2), self.assembly_pose(self.assembly_of(o)))
         for o in members + hidden:
-            if self.is_mirror(o) or o in members and (self.row_slot(o) is not None or follows_moving_holder(o)):
+            if self.is_array_member(o) or self.is_mirror(o) or o in members and (self.row_slot(o) is not None or follows_moving_holder(o)):
                 continue
             self.shift_group_member(o, "Placement.Base", moves[o.Name], self.assembly_pose(self.assembly_of(o)))
         for pose in moving_poses:

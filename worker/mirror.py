@@ -29,6 +29,14 @@ class MirrorActions:
         App::Link as if it had no placement: the copy lands where the component's own shape would mirror to,
         and it doesn't follow when the instance moves. A Part::Compound of the instance carries the placement,
         so instances are mirrored through one. Boards and mirrors are read directly."""
+        if self.is_array_member(src):
+            lo = src.arr.BaseFeature if self.is_linear_row(src.arr) else src.LinkedObject
+            link = self.new_link(lo, "", src.Placement, array=src.arr.Name, index=src.SSArrayIndex)
+            link.SSRole = "source"
+            link.Visibility = False
+            add_props(link, SSMirrorOf=src.BodyId)
+            self._bind_external_to_draft_row(link, src.arr, src.SSArrayIndex, src._entry.get("station", ""))
+            src = link
         if not self.is_instance(src):
             return src
         c = self.doc.addObject("Part::Compound", "MirrorInput")
@@ -116,10 +124,21 @@ class MirrorActions:
             if home in components:
                 components[home][t] = m
             elif group is not None and home is None:
-                for other in src.InList:
-                    if other.TypeId == "App::DocumentObjectGroup":
-                        other.removeObject(src)
-                group.addObject(src); group.addObject(m)
+                if self.is_array_member(src):
+                    prev = getattr(group, "SSExtraMembers", "")
+                    ids = [x for x in prev.split(",") if x]
+                    if src.BodyId not in ids:
+                        ids.append(src.BodyId)
+                    if hasattr(group, "SSExtraMembers"):
+                        group.SSExtraMembers = ",".join(ids)
+                    else:
+                        add_props(group, SSExtraMembers=",".join(ids))
+                else:
+                    for other in src.InList:
+                        if other.TypeId == "App::DocumentObjectGroup":
+                            other.removeObject(src)
+                    group.addObject(src)
+                group.addObject(m)
                 assemblies.add(group)
             elif home is not None:
                 home.addObject(m)    # a mirror (or a flipped board) stays in its assembly
