@@ -149,7 +149,8 @@ An ordinary on-edge snap wins over an on-guide snap. Guides stay in the model jo
   the window and syncs the section's ops; `own_file` for model switching); in quick mode drags take 2 frames, waves
   get 2 frames' pad and frames skip the physics tick (T48: 26 → 14 s). It prints where its time goes (`QUICK timing`).
   `--fast` gives any suite that pace but keeps the physics tick (picking a draft drawn a moment ago needs one: the
-  face test's draw-on-a-draft step misses without it). Not for recordings (P03).
+  face test's draw-on-a-draft step misses without it). A quick section that picks by physics ray (trimesh hits) must
+  `await` a `physics_frame` first, or it passes without the bug (H344). Not for recordings (P03).
 - A keyboard step sends the physical modifier events too (`_key_state(KEY_SHIFT, true)` around Shift+8, not just the
   `*` character), and checks both while a gesture runs and right after it ends: they take different paths (H210).
 - Recorded suites (`--facetest --movetest --mirrortest --infertest --holetest --zfighttest`) are compared with
