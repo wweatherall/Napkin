@@ -564,3 +564,7 @@
 ### 2026-12-07 14:53 — H343 (gemini, 838bf931-02fc-4b98-bfb4-c9cdbb4f8749, first submit)
 - **How was working on this job in our code base?** The brief and integrator scope answer were crisp and clear; the only small surprise was that Request 3 (preference tunables) and the protocol bump weren't in the initial Touches list, which the integrator resolved in 20 seconds.
 - **Any improvements you can think of?** Briefs that add bodies.json fields or preference tunables could auto-include worker/serve.py, viewport/preferences.gd, and viewport/live_preferences.gd in BUILD_THE_TOUCHES.py.
+
+### 2026-12-07 15:21 — H351 (gemini, 5fc75e0c-fe26-43f8-aac9-160770bdd2ea, first submit)
+- **How was working on this job in our code base?** Measuring all 5 items upfront on the 200-board fixture was super clear and immediately caught that 3 of 5 (H255 autosaves, H266 content-named meshes, H266 wave warm-up) were already done on main; benchmarking candidate shape fingerprints before coding caught that Face.Area/CenterOfMass took 1.8 s while exportBrepToString()+sha1 took 69 ms and is exact.
+- **Any improvements you can think of?** Note in H351-style backlog briefs which prior jobs (H255, H266) already landed parts of the work, or keep the measure-first instruction (which worked great here). Also a helper flag on freecad_probe.py to suppress FreeCAD's Recompute percentage spam would make timing logs much cleaner to read.
