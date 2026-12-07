@@ -185,6 +185,23 @@ def _component_row(ctx):
                   outside["b2"]["vol"] == 178200
                   and all(outside[b]["vol"] == 180000 for b in ("b1", "b3"))
                   and all(outside[b]["vol"] == 2000 for b in ("other", "other2", "other3")), outside)
+        through_component = [
+            on_rect("stacked_profile", "other2", [0, 0, 1], [175, 25, 23], [10, 10]),
+            dict(id="stacked_cut", type="push_pull", target={"rect": "stacked_profile"}, distance=-12),
+        ]
+        with ctx.affects("b1", "b2", "b3", "other", "other2", "other3"):
+            once = apply(s, row_ops + [through_component[0], dict(through_component[1], outside=True)])
+            shared = apply(s, row_ops + through_component)
+            apply(s, row_ops)
+        ctx.check("a cut from outside reaches both boards at the picked component station once",
+                  all(once[bid]["vol"] == outside[bid]["vol"] - delta
+                      for bid, delta in (("b1", 0), ("b2", 700), ("b3", 0), ("other", 0), ("other2", 500), ("other3", 0))),
+                  once)
+        ctx.check("entering a repeated component shares the two Pockets at every station",
+                  all(shared[bid]["vol"] == outside[bid]["vol"] - delta
+                      for bid, delta in (("b1", 700), ("b2", 700), ("b3", 700),
+                                         ("other", 500), ("other2", 500), ("other3", 500))),
+                  shared)
         inside_ops = row_ops + [
             on_rect("shared_profile", "b1", [0, 0, 1], [80, 80, 18], [10, 10]),
             dict(id="inside_cut", type="push_pull", target={"rect": "shared_profile"}, distance=-18, through=True),

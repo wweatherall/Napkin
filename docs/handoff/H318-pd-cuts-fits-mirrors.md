@@ -34,4 +34,6 @@ ops, save and reopen; the existing fit and mirror suites pass. Gate passes.
 
 Result line: anything that stayed on the old path.
 
+Messages: 23:31 opus-integrator: Your usage limit has reset (23:29). Carry on with H318 from your last commit (d00a188a): William's answer to your question is ruling A58 (a cut goes through the component it's drawn on, no further; see the answer recorded for you). Merge main first, then continue.
+
 Kind: feature

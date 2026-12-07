@@ -125,6 +125,92 @@ def native_angled_fit(folder):
         s.close()
 
 
+def native_component_cut(folder):
+    from scenario.context import on_rect
+
+    path = os.path.join(folder, "shared-component-cut.FCStd")
+    s = Session(path, fresh=True)
+    stock_volume = 80 * 60 * 12
+    ops = stock_ops("lower", (10, 6, 0), (80, 60, 12)) + stock_ops("outsider", (10, 6, -12), (80, 60, 12))
+    ops += [
+        on_rect("middle_outline", "lower", [0, 0, 1], [10, 6, 12], [80, 60]),
+        dict(id="middle_stock", type="new_board", body="middle", distance=12,
+             target=dict(rect="middle_outline"), group="component"),
+        on_rect("upper_outline", "middle", [0, 0, 1], [10, 6, 24], [80, 60]),
+        dict(id="upper_stock", type="new_board", body="upper", distance=12,
+             target=dict(rect="upper_outline"), assembly="component"),
+        dict(id="bore", type="circle", plane=dict(on=dict(body="upper", normal=[0, 0, 1], point=[40, 30, 36])), radius=5),
+    ]
+    cut = dict(id="shared", type="push_pull", target=dict(rect="bore"), distance=-45)
+    order = ("upper", "middle", "lower", "outsider")
+
+    def volumes(radius, through_depths):
+        actual = [s.model.world_shape(s.model.body(bid)).Volume for bid in order]
+        expected = [stock_volume - math.pi * radius ** 2 * depth for depth in through_depths]
+        return all(abs(a - e) < 1e-6 for a, e in zip(actual, expected)), actual
+
+    try:
+        s.sync(ops + [dict(cut, distance=-18)])
+        short = s.status()[-1]
+        matches, actual = volumes(5, (12, 6, 0, 0))
+        check("component bore reaches only the members within its finite depth",
+              short["status"] == "ok" and set(short["changed"]) == {"upper", "middle"} and matches, (short, actual))
+        s.sync(ops + [cut])
+        full = s.status()[-1]
+        matches, actual = volumes(5, (12, 12, 12, 0))
+        check("component bore reaches every stacked member while leaving a board outside untouched",
+              full["status"] == "ok" and set(full["changed"]) == set(order[:3]) and matches, (full, actual))
+        how, _ = s.sync(ops)
+        matches, actual = volumes(5, (0, 0, 0, 0))
+        check("one undo removes all Pockets and restores the drawing", how == "undid 1, applied 0" and matches
+              and len(s.model.drawing("bore").InList) == 1, (how, actual))
+        s.sync(ops + [cut])
+        s.save()
+    finally:
+        s.close()
+    s = Session(path)
+    try:
+        master = s.model.drawing("bore")
+        pockets = [s.model.body(bid).Tip for bid in order[:3]]
+        binders = [pocket.Profile[0] for pocket in pockets if pocket.TypeId == "PartDesign::Pocket"]
+        check("each reopened Pocket binds the same whole master sketch",
+              len(binders) == 3 and len(set(binders)) == 3
+              and all(b.TypeId == "PartDesign::SubShapeBinder" and b.Support == [(master, ("",))] for b in binders),
+              [binder.Support for binder in binders])
+        master.setDatum(1, App.Units.Quantity("7 mm"))
+        s.doc.recompute()
+        matches, actual = volumes(7, (12, 12, 12, 0))
+        check("editing the master radius in FreeCAD updates the three reopened Pockets", matches, actual)
+    finally:
+        s.close()
+
+    s = Session(os.path.join(folder, "plain-assembly-cut.FCStd"), fresh=True)
+    try:
+        plain = stock_ops("upper", (10, 6, 24), (80, 60, 12)) + stock_ops("lower", (10, 6, 0), (80, 60, 12))
+        plain += [dict(id="group", type="make_assembly", targets=["upper", "lower"], new_id="ordinary"), ops[-1]]
+        s.sync(plain + [cut])
+        check("a cut stays on its original board in an ordinary assembly",
+              s.status()[-1]["status"] == "ok" and s.status()[-1]["changed"] == ["upper"]
+              and abs(s.model.body("lower").Shape.Volume - stock_volume) < 1e-6, s.status()[-1])
+    finally:
+        s.close()
+
+    s = Session(os.path.join(folder, "rejected-component-cut.FCStd"), fresh=True)
+    try:
+        tiny = stock_ops("tiny", (39, 29, -2), (2, 2, 2))
+        tiny[-1]["assembly"] = "component"
+        base = ops[:-1] + tiny + [ops[-1]]
+        s.sync(base)
+        shapes = [s.model.body(bid).Shape.Volume for bid in order]
+        tree = [obj.Name for obj in s.doc.Objects]
+        s.sync(base + [cut])
+        check("a rejected Pocket rolls back the entire component cut",
+              s.status()[-1]["status"] == "failed" and [s.model.body(bid).Shape.Volume for bid in order] == shapes
+              and [obj.Name for obj in s.doc.Objects] == tree, s.status()[-1])
+    finally:
+        s.close()
+
+
 def native_component_mirror(folder):
     from scenario.context import on_rect
 
@@ -171,6 +257,7 @@ def main():
         native_fit_and_depth_tie(tmp)
         native_angled_fit(tmp)
         native_component_mirror(tmp)
+        native_component_cut(tmp)
         # 1. New board, pushed pocket, default pull (two Pads in one Body), and 48-hole run (one Pocket)
         p1 = os.path.join(tmp, "pd_basics.FCStd")
         s = Session(p1, fresh=True)

@@ -1001,6 +1001,87 @@ class PushActions:
                     feature.TypeId == "Part::Compound" and piece in feature.Links for feature in companions):
                 self._stack_outside_piece(piece, row, row, piece.Tip.SSOp)
 
+    def _component_cut_members(self, target, face, direction):
+        """A58: a finite sweep can reach other boards only within the picked component."""
+        component = self.assembly_of(target)
+        if getattr(component, "SSKind", "") != "component" and (component is None or not self.is_pulled_component(component)):
+            return []
+        members = self.assembly_members(component)
+        if not all(not self.is_mirror(member) and self.is_pd_body(self.definition(member)) for member in members):
+            return []  # The legacy reader and mirrored components retain their existing feature path.
+        participants = [target]
+        sweep = face.extrude(direction)
+        bounds = sweep.BoundBox
+        for member in members:
+            if member.BodyId == target.BodyId:
+                continue
+            # Inside edits run beneath the outside stack, even at a station with an outside cut already there.
+            shape = (self._array_member_shape(member) if self.is_array_member(member)
+                     else self._native_world_shape(member))
+            if not shape.isNull() and bounds.intersect(shape.BoundBox) and sweep.common(shape).Volume > 1e-3:
+                participants.append(member)
+        return participants
+
+    def _shared_cut_sketch(self, op, world_face, geom, drawing, loose, on):
+        label = "Shared cut sketch"
+        if geom is not None and geom[0] == "rect" and drawing is not None:
+            master = self.pd_rect_sketch(None, *geom[1], label)
+            if loose:
+                self._remove_loose_drawing(drawing)
+        elif geom is not None and geom[0] in ("circle", "ngon") and drawing is not None:
+            kind, args = geom
+            if loose:
+                master = drawing
+                for group in list(master.InList):
+                    if group.TypeId == "App::DocumentObjectGroup":
+                        group.removeObject(master)
+                set_label(master, label)
+            else:
+                build = self.circle_feature if kind == "circle" else self.polygon_feature
+                master = build(*args, label)
+        else:
+            master = self.pd_profile_sketch(None, world_face, label)
+        if loose and not hasattr(master, "RectId"):
+            add_props(master, RectId=op["target"]["rect"], OnBody=on)
+        master.Visibility = False
+        return master
+
+    def _push_shared_cut(self, op, world_face, normal, drawing, loose, geom, targets):
+        """One native profile, one Pocket in each affected definition, and one journal op."""
+        depth = abs(float(op["distance"]))
+        master = self._shared_cut_sketch(op, world_face, geom, drawing, loose, targets[0].BodyId)
+        pockets = []
+        for target in targets:
+            body, frame = self.edit_frame(target)
+            if body.Tip is None or self._linear_row_of_body(body) is not None:
+                raise OpError("a shared cut needs a solid PartDesign board", about=[target.BodyId])
+            before = body.Tip.Shape.copy()
+            placement = target.Placement
+            if not self.is_array_member(target):
+                placement = self._parent_placement(target).multiply(placement)
+            binder = body.newObject("PartDesign::SubShapeBinder", "CutProfile")
+            binder.Label = "Shared cut profile"
+            binder.Relative = False
+            binder.Support = [(master, [""])]
+            binder.Placement = placement.inverse().multiply(master.Placement)
+            start_normal = binder.Placement.Rotation.multVec(V(0, 0, 1))
+            cut_dir = unit(frame.dir(-normal))
+            through = bool(op.get("through")) and target == targets[0]
+            floor = None
+            if to_face := op.get("to_face"):
+                floor = self._find_floor_cutter(body, cut_dir, frame.dir(vec(to_face["normal"])),
+                                                frame.pt(vec(to_face["point"])))
+            tied_to = (getattr(floor, "SSOp", "") or floor.Name) if floor is not None else ""
+            pocket = self.pd_pocket(body, binder, depth, "Cut", through=through,
+                                    reversed_dir=cut_dir.dot(start_normal) > 0, oid=op["id"], tied_to=tied_to)
+            if floor is not None:
+                self.tie_pd_pocket_to_floor(pocket, binder, floor, cut_dir)
+            pockets.append((pocket, before))
+        self.doc.recompute()
+        for pocket, before in pockets:
+            self.check_result(before, pocket.Shape, -depth)
+        return [target.BodyId for target in targets]
+
     def _push_boolean(self, op):
         d = float(op["distance"])
         tgt = op["target"]
@@ -1015,6 +1096,12 @@ class PushActions:
         pattern = target.arr if self.is_array_member(target) and self.is_linear_row(target.arr) else None
         outside = bool(op.get("outside"))
         separate = getattr(target, "SSOutsideScope", None)
+        if d < 0 and op["type"] == "push_pull" and pattern is None and not outside:
+            targets = self._component_cut_members(target, world_face, n * d)
+            if len(targets) > 1:
+                definitions = {self.definition(member).Name for member in targets}
+                if len(definitions) == len(targets):
+                    return self._push_shared_cut(op, world_face, n, pl, loose, geom, targets)
         if outside and pattern is None and not self.is_linear_row(separate):
             return self._push_outside(op, target, world_face, n, pl, loose)
         c, fr = self.edit_frame(target)

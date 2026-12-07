@@ -934,7 +934,8 @@ class Model(*action_mixins()):
         x = unit(ex)
         y = z.cross(x)
         w, h = ex.Length, ey.Length
-        sk = body.newObject("Sketcher::SketchObject", "Sketch")
+        create = self.doc.addObject if body is None else body.newObject
+        sk = create("Sketcher::SketchObject", "Sketch")
         set_label(sk, label)
         sk.Placement = App.Placement(p0, rotation_from(x, y, z))
         corners = [V(0, 0, 0), V(w, 0, 0), V(w, h, 0), V(0, h, 0)]
@@ -1022,7 +1023,8 @@ class Model(*action_mixins()):
             y = n.cross(x)
             origin = srf.Position if hasattr(srf, "Position") else local_face.CenterOfMass
             pose = App.Placement(origin, rotation_from(x, y, n))
-        sk = body.newObject("Sketcher::SketchObject", "Sketch")
+        create = self.doc.addObject if body is None else body.newObject
+        sk = create("Sketcher::SketchObject", "Sketch")
         set_label(sk, label)
         sk.Placement = pose
         self._add_face_wires_to_sketch(sk, local_face)

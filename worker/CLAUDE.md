@@ -58,6 +58,10 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
 - A cut pushed to the opposite face (op `"through": true`, `SSThrough`) uses native `PartDesign::Pocket`
   `Type = ThroughAll` with `SideType = Symmetric` (or expression-driven `LengthFwd`/`LengthRev` on legacy boards,
   `through_all`, I24): it stays through when the board changes.
+- A58: a cut inside a component reaches only the member boards intersecting the finite push. Each affected
+  PartDesign Body uses one whole-profile SubShapeBinder from a shared sketch and one Pocket in the same undo
+  transaction. An ordinary assembly keeps a cut on its picked board. Outside edits still use A52's feature stack,
+  so a cut on a repeated component from outside happens once and stays in the row frame.
 - Blind Pockets tied to another pocket's floor derive their Length from the two profile planes and the earlier
   Pocket's Length (T59). A positive-depth stop on independently placed rectangular stock can use a native Length
   expression with the picked plane's geometry. The worker checks cycle and detach rules when the model changes.
