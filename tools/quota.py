@@ -54,7 +54,7 @@ def quota_left(agent, now, resets=None):
             if not base:
                 return {}
             row = json.loads(last_line(os.path.join(base, "history.jsonl")))
-            if now - row["ts"] / 1000.0 > _fresh_seconds() * 60:
+            if now - row["ts"] / 1000.0 > _fresh_seconds():
                 return {}
             return {k: float(v) for k, v in row["buckets"].items() if k in ("gemini-5h", "gemini-weekly")}
         if agent == "claude":
