@@ -75,7 +75,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H340 | large | **Ready** | One board-kind layer in the worker | [H340](docs/handoff/H340-board-kind-layer.md) |  |
 | H343 | large | **Ready** | Tied faces show a teal chain; a broken tie crumbles in red | [H343](docs/handoff/H343-tie-chain-cue.md) |  |
 | H346 | medium, Claude | Queued | A fit keeps track of its target face after a refit | [H346](docs/handoff/H346-fit-target-refresh.md) | H340 |
-| H350 | medium, Claude | **Done**: for review (claude) | Circles and Push/Pull on sloped and oblique faces | [H350](docs/handoff/H350-sloped-oblique-faces.md) |  |
 | H351 | large | Queued | Performance leftovers on 200 boards | [H351](docs/handoff/H351-performance-leftovers.md) | H340 |
 
 <!-- end of job table -->

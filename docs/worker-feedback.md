@@ -549,3 +549,7 @@
 ### 2026-12-07 10:19 — H349 (claude, b2e0a018-208e-4016-b5bf-c1ad186fe52a, first submit)
 - **How was working on this job in our code base?** Brief was clear. Gap: it didn't say FreeCAD's AI_POLICY.md bars AI-written PR text, so 'PR text ready for William' became facts-to-write-from. Build needed Homebrew LLVM (AppleClang 17 can't do main's C++23); cmake errors were quick to follow.
 - **Any improvements you can think of?** Briefs for outside-project contributions could name the project's AI/contribution policy up front, and list build prerequisites already known on this Mac.
+
+### 2026-12-07 11:19 — H350 (claude, d49472e4-762d-4ece-985f-b936e17f9ed6, first submit)
+- **How was working on this job in our code base?** Brief was clear; the Touches guess (push.py, circle_tool.gd) was wrong, the bug was in the grid snap and face match. Quick lane numbering (circle is lane 6) cost me two runs.
+- **Any improvements you can think of?** quicktest.sh --lane=N could print which lane holds a named section; a --section=name option would save lane lookups.
