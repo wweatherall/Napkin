@@ -18,12 +18,11 @@ FIT_PAUSE_DEG = 2.0
 
 def _unwrap_mirror(board):
     """Step through Part::Mirroring (and mirror-input compounds) to the underlying Part/Link."""
+    from model import Model
+
     cur = board
     while getattr(cur, 'TypeId', '') == 'Part::Mirroring':
-        s = getattr(cur, 'Source', None)
-        if getattr(s, 'SSRole', '') == 'mirror-input' and getattr(s, 'Links', None):
-            s = s.Links[0]
-        cur = s
+        cur = Model.mirror_source(cur)
     return cur
 
 
@@ -60,14 +59,13 @@ def _def(board):
 
 def _target_frame(board):
     """common.Frame mapping world -> target's definition-local frame (through mirrors and component links)."""
+    from model import Model
+
     fr = Frame()
     cur = board
     while getattr(cur, 'TypeId', '') == 'Part::Mirroring':
-        fr.mirror(cur.Base, cur.Normal)
-        s = getattr(cur, 'Source', None)
-        if getattr(s, 'SSRole', '') == 'mirror-input' and getattr(s, 'Links', None):
-            s = s.Links[0]
-        cur = s
+        fr.mirror(*Model.mirror_plane(cur))
+        cur = Model.mirror_source(cur)
     if getattr(cur, 'TypeId', '') == 'Napkin::ArrayMember':
         fr.into(cur.Placement)
     elif getattr(cur, 'TypeId', '') in ('App::Link', 'App::Part', 'PartDesign::Body'):
@@ -205,7 +203,7 @@ def _underlying_extrusion(obj):
         if t == 'Part::Extrusion':
             return cur
         if t == 'PartDesign::Pad' and getattr(cur, 'BaseFeature', None) is None:
-            return cur
+            return getattr(cur, 'SSStock', None) or cur
         if t.startswith('PartDesign::') and getattr(cur, 'BaseFeature', None) is not None:
             cur = cur.BaseFeature
         elif hasattr(cur, 'Base'):
@@ -406,7 +404,7 @@ def planar_faces(target):
         return out
     if getattr(target, 'TypeId', '') == 'Part::Mirroring':
         shape = getattr(target, 'Shape', None)
-        placement = App.Placement()
+        placement = _parent_placement(target)
     else:
         dfn, placement = _def(target)
         tip = getattr(dfn, 'Tip', None)
@@ -752,6 +750,8 @@ def _recompute_chain(target, recomputed):
     while cur is not None and cur.Name not in seen:
         seen.add(cur.Name)
         if hasattr(cur, 'SSStock'):
+            if cur.TypeId == 'PartDesign::Pad':
+                chain.extend(feature for feature in (cur, cur.SSFitDatum, cur.SSFitProfile) if feature is not None)
             break
         chain.append(cur)
         if getattr(cur, 'TypeId', '') == 'Part::Mirroring' and getattr(cur, 'Source', None) is not None:
@@ -818,6 +818,159 @@ def _sliced_shape(board, base_shape, pt_world, n_world, start_local):
     return base_shape.common(box)
 
 
+def _native_fit(board, feature, axis, reverse):
+    """A standalone Pad can be re-extruded without fusing it to the unfitted stock."""
+    return (_is_straight_pad(feature) and feature.BaseFeature is None
+            and ((axis == 2 and not reverse) or stock(board, feature) is not None))
+
+
+def _fit_stop_bound(target, point, normal):
+    """Use a native world bound when the resolved plane is an axis-aligned stock end."""
+    if target.TypeId != 'PartDesign::Body' or not _parent_placement(target).isIdentity(1e-9):
+        return None
+    axis = next((i for i in range(3) if abs(normal[i]) > 1 - 1e-9), None)
+    if axis is None or stock(target) is None:
+        return None
+    edge = 'XYZ'[axis] + ('Max' if normal[axis] > 0 else 'Min')
+    if abs(getattr(target.Shape.BoundBox, edge) - point[axis]) > TOL:
+        return None
+    # A hidden reference updates with the stock and does not pull the target into a deep Make Unique copy.
+    return axis, f'href({target.Name}.Shape.BoundBox.{edge}) * 1 mm'
+
+
+def parallel_length_expression(board, target, plane, start, along):
+    point, normal = plane
+    if abs(normal.dot(along)) < 1 - 1e-9:
+        return None
+    bound = _fit_stop_bound(target, point, normal)
+    if bound is not None:
+        index, stop = bound
+        axis = 'xyz'[index]
+        origin = f'{start[index]!r} mm'
+        if board.TypeId == 'PartDesign::Body' and _parent_placement(board).isIdentity(1e-9):
+            origin += f' + href({board.Name}.Placement.Base.{axis}) - {board.Placement.Base[index]!r} mm'
+        return f'(({stop}) - ({origin})) * ({along[index]!r})'
+    if stock(target) is None:
+        return None
+    changes = _plane_motion(board, target, plane)
+    return _projected_expression((point - start).dot(along), along, changes)
+
+
+def _fit_length(tip, depth, expression=None):
+    if expression is not None:
+        tip.setExpression('Length', expression)
+    else:
+        tip.setExpression('Length', None)
+        tip.Length = depth
+
+
+def freeze_native_fit(tip):
+    """Keep the last resolved stop while its geometric reference is paused or gone."""
+    if tip.TypeId != 'PartDesign::Pad' or not hasattr(tip, 'SSFitDatum'):
+        return
+    if tip.Type == 'Length' and len(tip.SSFitCorners) == 8:
+        _fit_length(tip, (tip.SSFitCorners[4] - tip.SSFitCorners[0]).Length)
+    datum = tip.SSFitDatum
+    if datum is not None:
+        for axis in 'xyz':
+            datum.setExpression(f'Placement.Base.{axis}', None)
+
+
+def _plane_motion(board, target, plane):
+    """World displacements of a resolved plane relative to the fitting profile."""
+    point, normal = plane
+    for obj, sign in ((target, 1), (board, -1)):
+        if obj.TypeId not in ('PartDesign::Body', 'App::Link') or not _parent_placement(obj).isIdentity(1e-9):
+            continue
+        for j, axis in enumerate('xyz'):
+            basis = V(*(sign if i == j else 0 for i in range(3)))
+            yield basis, f'href({obj.Name}.Placement.Base.{axis}) - {obj.Placement.Base[j]!r} mm'
+    if (frame := stock(target)) is not None:
+        ext, origin, axes, sizes = frame
+        if ext.TypeId != 'PartDesign::Pad':
+            return
+        for i, axis in enumerate(axes):
+            if axis.dot(normal) > 1 - 1e-9 and abs((point - origin).dot(axis) - sizes[i]) <= TOL:
+                profile = ext.Profile[0]
+                path = (f'{profile.Name}.Constraints.Length', f'{profile.Name}.Constraints.Width', f'{ext.Name}.Length')[i]
+                yield axis, f'href({path}) - {sizes[i]!r} mm'
+                break
+
+
+def _projected_expression(value, direction, changes):
+    terms = []
+    for axis, change in changes:
+        projection = axis.dot(direction)
+        if abs(projection) > 1e-9:
+            terms.append(f'({projection!r}) * ({change})')
+    return ' + '.join([f'{value!r} mm', *terms]) if terms else None
+
+
+def _datum_offset(board, target, plane, local_point, placement):
+    changes = list(_plane_motion(board, target, plane))
+    for i, axis in enumerate('xyz'):
+        direction = placement.Rotation.multVec(V(*(1 if j == i else 0 for j in range(3))))
+        yield f'Placement.Base.{axis}', _projected_expression(local_point[i], direction, changes)
+
+
+def _update_native_fit(model, board, target, tip, src, plane, corners, depths, local):
+    body, placement = _def(board)
+    original = tip.SSStock.Profile[0]
+    if tip.SSAxis == 2 and not tip.SSReverse:
+        tip.Profile = original
+        tip.Reversed = tip.SSStock.Reversed
+    else:
+        p0, p1, _, p3 = local[:4]
+        ex, ey = p1 - p0, p3 - p0
+        along = local[4] - p0
+        if ex.cross(ey).dot(along) < 0:
+            ex, ey = ey, ex
+        sketch = tip.SSFitProfile
+        if sketch is None:
+            sketch = model.pd_rect_sketch(body, p0, ex, ey, 'Fit profile')
+            tip.SSFitProfile = sketch
+        else:
+            sketch.Placement = App.Placement(p0, App.Rotation(ex, ey, ex.cross(ey), 'ZXY'))
+            for name, size in (('Length', ex.Length), ('Width', ey.Length)):
+                if abs(sketch.getDatum(name).Value - size) > 1e-8:
+                    sketch.setDatum(name, App.Units.Quantity(f'{size} mm'))
+        tip.Profile = sketch
+        tip.Reversed = False
+    tip.Profile[0].Visibility = False
+    point, normal = plane
+    along = src[2][tip.SSAxis] * (-1 if tip.SSReverse else 1)
+    parallel = abs(normal.dot(along)) > 1 - 1e-9
+    use_target = not hasattr(target, 'OutListRecursive') or body not in target.OutListRecursive
+    if tip.SSMode == 1 and not parallel:
+        datum = tip.SSFitDatum
+        if datum is None:
+            datum = body.newObject('PartDesign::Plane', 'FitPlane')
+            datum.Label = 'Fit stop plane'
+            tip.SSFitDatum = datum
+        local_normal = placement.Rotation.inverted().multVec(normal)
+        for coordinate in 'xyz':
+            datum.setExpression(f'Placement.Base.{coordinate}', None)
+        datum.Placement = App.Placement(local[4], App.Rotation(V(0, 0, 1), local_normal))
+        if use_target:
+            for path, expression in _datum_offset(board, target, plane, local[4], placement):
+                if expression:
+                    datum.setExpression(path, expression)
+        datum.Visibility = False
+        _fit_length(tip, max(depths))
+        tip.Type = 'UpToFace'
+        tip.UpToFace = (datum, [''])
+    else:
+        tip.Type = 'Length'
+        tip.UpToFace = None
+        expression = None
+        if parallel and use_target:
+            expression = parallel_length_expression(board, target, plane, corners[0], along)
+        if expression is not None:
+            expression = f'max(0.000001 mm; {expression})'
+        _fit_length(tip, depths[0], expression)
+    tip.SSFitCorners = local
+
+
 def update(model, board, tip, reference=None):
     if not tip.SSTargetId:          # detached (or its target is gone): the shape stays as it is
         return
@@ -830,12 +983,14 @@ def update(model, board, tip, reference=None):
             along = -along
     face_idx, plane, state = _resolve_face(target, tip, along=along, reference=reference)
     if state == 'paused':
+        freeze_native_fit(tip)
         if 'SSFitPaused' not in tip.PropertiesList:
             tip.addProperty('App::PropertyBool', 'SSFitPaused')
         tip.SSFitPaused = True
         tip.SSFitResult = '%s → paused' % target.Label
         return
     if not src or plane is None:
+        freeze_native_fit(tip)
         tip.SSTargetId = ''
         tip.SSFitResult = ''
         if 'SSFitPaused' in tip.PropertiesList:
@@ -865,11 +1020,15 @@ def update(model, board, tip, reference=None):
     dst = stock(target)
     corners, ends, depths = geometry(src, dst, tip.SSAxis, tip.SSFace, tip.SSMode,
                                      getattr(tip, "SSReverse", False), target_plane=plane, profile=profile)
-    inv = board.Placement.inverse()
+    _, placement = _def(board)
+    native = tip.TypeId == 'PartDesign::Pad'
+    inv = (placement if native else board.Placement).inverse()
     local = [inv.multVec(p) for p in corners + ends]
     previous = tip.SSFitCorners
     is_rect = stock(board, tip) is not None
-    if len(previous) != 8 or any((a - b).Length > 1e-8 for a, b in zip(previous, local)):
+    if native:
+        _update_native_fit(model, board, target, tip, src, plane, corners, depths, local)
+    elif len(previous) != 8 or any((a - b).Length > 1e-8 for a, b in zip(previous, local)):
         if is_rect:
             def wire(points):
                 return Part.makePolygon(points + points[:1])
@@ -938,6 +1097,23 @@ def _resolve_face_spec(target, face_spec):
     return idx, pl
 
 
+def dependency_reaches(target, definition, bodies):
+    """Test fit and depth-stop dependencies in the same graph, including shared definitions."""
+    pending, seen = [target], set()
+    while pending:
+        current, _ = _def(pending.pop())
+        if current is None or current.Name in seen:
+            continue
+        if current == definition:
+            return True
+        seen.add(current.Name)
+        fit = _underlying_plane_fit(getattr(current, 'Tip', None))
+        if fit is not None:
+            pending.append(bodies.get(fit.SSTargetId))
+        pending.extend(bodies.get(o.SSTiedBoard) for o in current.Group if getattr(o, 'SSTiedBoard', ''))
+    return False
+
+
 def apply(model, op):
     board, target = model.body(op['body']), model.body(op['target_body'])
     axis, face, mode = (op[k] for k in ('axis','face','fit_mode'))
@@ -950,25 +1126,24 @@ def apply(model, op):
     is_rect = stock(board) is not None
     if (axis not in range(3) if is_rect else axis != 2) or mode not in range(3):
         raise ValueError('Unknown plane fit')
-    # Reject cycles across both plain boards and shared component definitions before mutating anything.
     bodies = model.bodies()
-    seen = {board_dfn.Name}
-    cur = target
-    while cur is not None:
-        cur_dfn, _ = _def(cur)
-        if cur_dfn is None:
-            break
-        if cur_dfn.Name in seen:
-            raise ValueError('This fit would create a cycle')
-        seen.add(cur_dfn.Name)
-        cur_tip = _underlying_plane_fit(getattr(cur_dfn, 'Tip', None))
-        next_id = getattr(cur_tip, 'SSTargetId', '') if cur_tip is not None else ''
-        cur = bodies.get(next_id) if next_id else None
+    if dependency_reaches(target, board_dfn, bodies):
+        raise ValueError('This fit would create a cycle')
     geometry(src, stock(target), axis, face_idx, mode, op.get("reverse", False), target_plane=t_plane, profile=profile)
     old_tip = board_dfn.Tip
     tip = old_tip
     if not hasattr(tip,'SSStock'):
-        if board_dfn.TypeId == 'PartDesign::Body':
+        native = _native_fit(board, old_tip, axis, op.get('reverse', False))
+        if native:
+            profile = old_tip.Profile[0]
+            tip = board_dfn.newObject('PartDesign::Pad', 'PlaneFit')
+            tip.BaseFeature = None
+            tip.Profile = profile
+            tip.Length = old_tip.Length
+            tip.Reversed = old_tip.Reversed
+            tip.addProperty('App::PropertyLink', 'SSFitProfile', 'Napkin')
+            tip.addProperty('App::PropertyLink', 'SSFitDatum', 'Napkin')
+        elif board_dfn.TypeId == 'PartDesign::Body':
             tip = board_dfn.newObject('PartDesign::FeaturePython', 'PlaneFit')
         else:
             tip = model.doc.addObject('Part::Feature','PlaneFit')
@@ -977,13 +1152,8 @@ def apply(model, op):
         tip.SSStock = old_tip
         for name,typ in [('SSTargetId','String'),('SSAxis','Integer'),('SSFace','Integer'),('SSMode','Integer'),('SSFitResult','String'),('SSFitCorners','VectorList'),('SSSourceBodyId','String'),('SSTargetNormal','Vector'),('SSTargetPoint','Vector')]:
             tip.addProperty('App::Property'+typ,name)
-        if board_dfn.TypeId == 'PartDesign::Body':
-            if old_tip is not None and old_tip != tip:
-                old_tip.Visibility = False
-            tip.Visibility = True
-            board_dfn.Tip = tip
-        else:
-            model.set_tip(board_dfn,tip)
+        board_dfn.Tip = old_tip
+        model.set_tip(board_dfn, tip)
     if "SSReverse" not in tip.PropertiesList:
         tip.addProperty("App::PropertyBool","SSReverse")
     if "SSSourceBodyId" not in tip.PropertiesList:
@@ -1099,6 +1269,7 @@ def push_fitted_end(model, board, normal, point, distance):
     dfn, _ = _def(board)
     tip = dfn.Tip
     if tip.SSMode == 1:
+        freeze_native_fit(tip)
         tip.SSTargetId = ''
         tip.SSFitResult = 'Detached · shape kept'
         if hasattr(tip, 'SSSourceBodyId'):
@@ -1129,6 +1300,9 @@ def _restore(model, board, length):
             sk.Placement = pose
         dfn.Tip = base_tip
         base_tip.Visibility = True
+        for feature in (getattr(tip, 'SSFitDatum', None), getattr(tip, 'SSFitProfile', None)):
+            if feature is not None:
+                model.doc.removeObject(feature.Name)
         model.doc.removeObject(tip.Name)
         if axis == 2:
             ext.setExpression('Length', None)

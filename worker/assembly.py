@@ -306,6 +306,9 @@ class AssemblyActions:
                 g.removeObject(obj)
                 if parent is not None:
                     parent.addObject(obj)
+                for link in obj.InList:
+                    if getattr(link, "SSRole", "") == "mirror-placed-source":
+                        self.bind_placed_mirror_link(link)
             if leaving == members:
                 for other in self.doc.Objects:      # nothing else may keep following the pose that goes
                     if other is not pose and self.follows_motion(other, pose):
@@ -622,6 +625,11 @@ class AssemblyActions:
         g.addObject(obj)
 
     def finish_assembly_copy(self, assembly, anchor, copies):
+        original = self.assembly_of(self.body(next(iter(copies)))) if copies else None
+        if getattr(original, "SSKind", "") == "component":
+            add_props(assembly, SSKind="component")
+            if piece := copies.get(getattr(original, "SSPulledPiece", "")):
+                add_props(assembly, SSPulledPiece=piece.BodyId)
         for source, link in copies.items():
             parent = getattr(self.body(source), "SSPulledFrom", "")
             if parent in copies:
@@ -677,7 +685,7 @@ class AssemblyActions:
         def follow_source(o):
             src = self.mirror_source(o)
             if src.Name not in moves:
-                moves[src.Name] = refl(moves[o.Name], unit(o.Normal))
+                moves[src.Name] = refl(moves[o.Name], unit(self.mirror_plane(o)[1]))
                 hidden.append(src)
                 if self.is_mirror(src):
                     mirrors.append(src)
@@ -699,12 +707,13 @@ class AssemblyActions:
                 moves[src.Name] = vecv
             if src.Name not in moves:
                 raise OpError(f"'{o.BodyId}' mirrors a board outside its assembly: move them separately", about=[o.BodyId])
-            n = unit(o.Normal)
+            n = unit(self.mirror_plane(o)[1])
             rest = moves[o.Name] - refl(moves[src.Name], n)
             along = rest.dot(n)
             if (rest - n * along).Length > 1e-6:
                 raise OpError(f"'{o.BodyId}' can't move with the rest: its original moves another way", about=[o.BodyId])
-            self.shift_group_member(o, "Base", n * (along / 2), self.assembly_pose(self.assembly_of(o)))
+            delta = self._parent_placement(o).Rotation.inverted().multVec(n * (along / 2))
+            self.shift_group_member(o, "Base", delta, self.assembly_pose(self.assembly_of(o)))
         for o in members + hidden:
             if self.is_array_member(o) or self.is_mirror(o) or o in members and (self.row_slot(o) is not None or follows_moving_holder(o)):
                 continue

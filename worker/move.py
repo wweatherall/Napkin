@@ -1810,6 +1810,8 @@ class MoveActions:
     def op_make_unique(self, op):
         """Make unique (I28): the board gets its own copy of the shared features, so editing it no longer changes
         its siblings. It keeps its place in an array (Q29)."""
+        from plane_fit import freeze_native_fit
+
         changed = []
         targets = dict.fromkeys(op["targets"])
         for t in op["targets"]:
@@ -1861,6 +1863,7 @@ class MoveActions:
                             obj_p.Visibility = True
                             obj_p.Placement = pl
                             if hasattr(getattr(obj_p, "Tip", None), "SSStock"):
+                                freeze_native_fit(obj_p.Tip)
                                 obj_p.Tip.SSTargetId = ""
                                 obj_p.Tip.SSFitResult = "Detached · shape kept"
                                 if hasattr(obj_p.Tip, "SSSourceBodyId"):
@@ -1958,6 +1961,7 @@ class MoveActions:
                         else:
                             add_props(copy, SSPulledFrom=member_pulled)
                     if hasattr(getattr(copy, "Tip", None), "SSStock"):
+                        freeze_native_fit(copy.Tip)
                         copy.Tip.SSTargetId = ""
                         copy.Tip.SSFitResult = "Detached · shape kept"
                         if hasattr(copy.Tip, "SSSourceBodyId"):
@@ -2012,6 +2016,7 @@ class MoveActions:
                     else:
                         add_props(copy, SSPulledFrom=member_pulled)
                 if hasattr(getattr(copy, "Tip", None), "SSStock"):
+                    freeze_native_fit(copy.Tip)
                     copy.Tip.SSTargetId = ""
                     copy.Tip.SSFitResult = "Detached · shape kept"
                     if hasattr(copy.Tip, "SSSourceBodyId"):
@@ -2070,6 +2075,7 @@ class MoveActions:
                 else:
                     add_props(copy, SSPulledFrom=parent)
             if hasattr(getattr(copy, "Tip", None), "SSStock"):
+                freeze_native_fit(copy.Tip)
                 copy.Tip.SSTargetId = ""
                 copy.Tip.SSFitResult = "Detached · shape kept"
                 if hasattr(copy.Tip, "SSSourceBodyId"):

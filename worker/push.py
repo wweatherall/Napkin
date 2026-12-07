@@ -109,18 +109,17 @@ class PushActions:
     def tie_pd_pocket_to_floor(pock, sk, floor_feat, direction):
         """A PartDesign::Pocket made up to another pocket's floor (T59, I26b): its Length follows the floor pocket's depth."""
         u = unit(direction)
-        axis = PushActions._axis_of(u)
-        if axis is None:
-            return
-        A = "XYZ"[axis]
-        a = "xyz"[axis]
         if floor_feat.TypeId == "PartDesign::Pocket":
             fsk = floor_feat.Profile[0]
-            if u[axis] < 0:
-                expr = f"({sk.Name}.Placement.Base.{a} - {fsk.Name}.Placement.Base.{a}) + {floor_feat.Name}.Length"
-            else:
-                expr = f"({fsk.Name}.Placement.Base.{a} - {sk.Name}.Placement.Base.{a}) + {floor_feat.Name}.Length"
+            offsets = [f"({u[i]!r}) * ({fsk.Name}.Placement.Base.{axis} - {sk.Name}.Placement.Base.{axis})"
+                       for i, axis in enumerate("xyz") if abs(u[i]) > 1e-9]
+            expr = " + ".join([f"{floor_feat.Name}.Length", *offsets])
         else:
+            axis = PushActions._axis_of(u)
+            if axis is None:
+                return
+            A = "XYZ"[axis]
+            a = "xyz"[axis]
             FB, FE = floor_feat.Base.Name, floor_feat.Name
             if u[axis] < 0:
                 expr = f"({sk.Name}.Placement.Base.{a} - {FB}.Shape.BoundBox.{A}Min * 1mm) + {FE}.LengthFwd"
@@ -160,11 +159,8 @@ class PushActions:
         """Find the first Part::Extrusion or PartDesign::Pocket cutter in container whose far end is the floor at (point, face_normal)."""
         u = unit(direction)
         axis = self._axis_of(u)
-        if axis is None:
-            return None
         if unit(face_normal).dot(u) > -NORMAL_TOL:
             return None
-        sign = 1.0 if u[axis] > 0 else -1.0
         patterns = {}
         for o in container.Group:
             if o.TypeId == "PartDesign::LinearPattern":
@@ -177,10 +173,9 @@ class PushActions:
                 if getattr(b, "SSThrough", False) or getattr(b, "Type", "") == "ThroughAll" or self._has_expr(b, "Length2"):
                     continue
                 sk, sd = self._pd_pocket_dir(b)
-                if sk is None or self._axis_of(sd) != axis or (sd - u).Length > 1e-6:
+                if sk is None or (sd - u).Length > 1e-6:
                     continue
-                far = sk.Placement.Base[axis] + sign * b.Length.Value
-                if abs(far - point[axis]) <= TOL:
+                if abs((point - sk.Placement.Base).dot(sd) - b.Length.Value) <= TOL:
                     if self._pd_point_in_pocket_profile(sk, point):
                         return b
                     lp = patterns.get(b.Name)
@@ -189,8 +184,9 @@ class PushActions:
                         if any(self._pd_point_in_pocket_profile(sk, point - step * k) for k in range(1, int(lp.Occurrences))):
                             return b
                 continue
-            if b.TypeId != "Part::Cut":
+            if b.TypeId != "Part::Cut" or axis is None:
                 continue
+            sign = 1.0 if u[axis] > 0 else -1.0
             for t in self.tools_of(b):
                 src = t.Base if self.is_array(t) else t
                 if src is None or src.TypeId != "Part::Extrusion" or src.Base is None:
@@ -216,16 +212,16 @@ class PushActions:
                 sk, sd = self._pd_pocket_dir(b)
                 if sk is None:
                     continue
-                axis = self._axis_of(sd)
-                if axis is None or fn.dot(sd) > -NORMAL_TOL:
+                if fn.dot(sd) > -NORMAL_TOL:
                     continue
-                sign = 1.0 if sd[axis] > 0 else -1.0
-                far = sk.Placement.Base[axis] + sign * b.Length.Value
-                if abs(far - p[axis]) <= TOL and self._pd_point_in_pocket_profile(sk, p):
+                if (abs((p - sk.Placement.Base).dot(sd) - b.Length.Value) <= TOL
+                        and self._pd_point_in_pocket_profile(sk, p)):
                     val = b.Length.Value
                     b.setExpression("Length", None)
                     b.Length = val
                     b.SSTiedTo = ""
+                    if hasattr(b, "SSTiedBoard"):
+                        b.SSTiedBoard = ""
                 continue
             if b.TypeId != "Part::Cut":
                 continue
@@ -557,8 +553,7 @@ class PushActions:
             if tip.TypeId != "PartDesign::Pad":
                 return None
             # Never merge an added Pad into the board's base stock Pad.
-            pd_feats = [o for o in c.Group if o.TypeId in ("PartDesign::Pad", "PartDesign::Pocket")]
-            if not pd_feats or tip is pd_feats[0]:
+            if tip.BaseFeature is None:
                 return None
         prof = getattr(tip, "Profile", None)
         run_sk = prof[0] if prof else None
@@ -622,8 +617,81 @@ class PushActions:
             set_label(run_sk, "Hole run sketch")
         return tip
 
-    def _push_partdesign(self, op, target, c, fr, world_face, n, on, pl, loose, geom, *, after_pattern=False):
-        d = float(op["distance"])
+    def _parallel_cut_stop(self, target, world_face, direction, depth, to_face):
+        """Find a unique, editable stop plane on a different board at the picked depth."""
+        import plane_fit
+        if to_face is None or target.TypeId not in ("PartDesign::Body", "App::Link", "Napkin::ArrayMember"):
+            return None
+        point, normal = vec(to_face["point"]), unit(vec(to_face["normal"]))
+        start = world_face.CenterOfMass
+        if normal.dot(direction) > -NORMAL_TOL or abs((point - start).dot(direction) - depth) > TOL:
+            return None
+        lookup = dict(normal=to_face["normal"], point=to_face["point"])
+        candidates = []
+        bodies = self.bodies()
+        for bid, board in bodies.items():
+            if board == target or self.definition(board) == self.definition(target) or getattr(board, "SSHidden", False):
+                continue
+            expression = plane_fit.parallel_length_expression(target, board, (point, normal), start, direction)
+            if expression is None:
+                continue
+            try:
+                self.resolve_face(dict(lookup, body=bid))
+            except OpError:
+                continue
+            candidates.append((board, expression))
+        if len(candidates) != 1:
+            return None
+        board, expression = candidates[0]
+        if plane_fit.dependency_reaches(board, self.definition(target), bodies):
+            raise OpError("This cut tie would create a cycle")
+        return board, expression
+
+    def _refresh_pd_cut_stops(self):
+        """Keep native length expressions on the same plane after a Napkin edit."""
+        import plane_fit
+        changed = []
+        pockets = [o for o in self.doc.Objects if getattr(o, "SSTiedBoard", "")]
+        if not pockets:
+            return changed
+        bodies = self.bodies()
+        for pocket in pockets:
+            target, source = bodies.get(pocket.SSTiedBoard), bodies.get(pocket.SSTieSource)
+            expression = None
+            _, source_placement = plane_fit._def(source)
+            if target is not None and source_placement is not None:
+                profile, local_dir = self._pd_pocket_dir(pocket)
+                direction = source_placement.Rotation.multVec(local_dir)
+                start = source_placement.multVec(profile.Placement.Base)
+                target_frame = plane_fit._target_frame(target)
+                _, wanted = plane_fit._frame_to_world(target_frame, V(), pocket.SSTieNormal)
+                for point, normal in plane_fit.planar_faces(target):
+                    if normal.dot(wanted) < NORMAL_TOL:
+                        continue
+                    expression = plane_fit.parallel_length_expression(source, target, (point, normal), start, direction)
+                    if expression is not None:
+                        depth = (point - start).dot(direction)
+                        if depth <= TOL:
+                            raise OpError("The entire target plane must be ahead of the starting end")
+                        break
+            if expression is None:
+                pocket.setExpression("Length", None)
+                pocket.Length = pocket.SSTieLength
+                pocket.SSTiedBoard = ""
+                pocket.SSTiedTo = ""
+            else:
+                previous = pocket.ExpressionEngine
+                pocket.setExpression("Length", f"max(0.000001 mm; {expression})")
+                if abs(depth - pocket.SSTieLength.Value) <= 1e-8 and pocket.ExpressionEngine == previous:
+                    continue
+                pocket.SSTieLength = depth
+            if source is not None:
+                changed.extend(plane_fit.family_bodies(self, source))
+        return changed
+
+    def _push_partdesign(self, op, target, c, fr, world_face, n, on, pl, loose, geom, *,
+                         after_pattern=False, distance=None):
+        d = float(op["distance"]) if distance is None else distance
         tgt = op["target"]
         oid = op["id"]
         to_face = op.get("to_face")
@@ -635,7 +703,12 @@ class PushActions:
         if to_face is not None:
             floor_feat = self._find_floor_cutter(
                 c, cut_dir, fr.dir(vec(to_face["normal"])), fr.pt(vec(to_face["point"])), include_outside=after_pattern)
+        stop = None
+        if floor_feat is None:
+            stop = self._parallel_cut_stop(target, world_face, n * -1, abs(d), to_face)
         tied_to = (getattr(floor_feat, "SSOp", "") or floor_feat.Name) if floor_feat is not None else ""
+        if stop is not None:
+            tied_to = stop[0].BodyId
         feat = None
         if not after_pattern:
             feat = self._try_join_pd_run(c, world_face, fr, pl, loose, geom, d, oid, through, tied_to, local_n, cut_dir)
@@ -676,6 +749,14 @@ class PushActions:
                         feat.setExpression("Length2", limits[1])
                 if floor_feat is not None:
                     self.tie_pd_pocket_to_floor(feat, sk, floor_feat, cut_dir)
+                elif stop is not None:
+                    import plane_fit
+                    board, expression = stop
+                    _, local_normal = plane_fit._target_local_plane(board, vec(to_face["point"]), vec(to_face["normal"]))
+                    add_props(feat, SSTieSource=on, SSTiedBoard=board.BodyId, SSTieNormal=local_normal)
+                    feat.addProperty("App::PropertyLength", "SSTieLength", "Napkin")
+                    feat.SSTieLength = abs(d)
+                    feat.setExpression("Length", f"max(0.000001 mm; {expression})")
             else:
                 rev = cut_dir.dot(sz) < 0
                 feat = self.pd_pad(c, sk, abs(d), "Push", reversed_dir=rev, oid=oid, after_pattern=after_pattern)
@@ -801,6 +882,31 @@ class PushActions:
                     tool.setExpression("LengthFwd", f"{previous.Name}.LengthFwd + ({offset!r}) * 1 mm")
                     return
 
+    def _row_cut_depth(self, row, target, face, direction, depth):
+        """Keep an outside row cut within the picked station's component."""
+        from plane_fit import _projected_bounds
+
+        component = self._cut_component_boards(target)
+        selected = {board.BodyId for board in component}
+        row_boards = self.draft_row_members(row)
+        others = [board for board in row_boards if board.BodyId not in selected]
+        others.extend(obj for obj in self.outside_dependents(row) if obj.SSRole == "body" and obj.BodyId not in selected)
+        if not others:
+            return depth
+        origin = face.CenterOfMass
+        limits = [_projected_bounds(shape, origin, direction).ZMax
+                  for board in component if not (shape := self.world_shape(board)).isNull()]
+        if not limits or max(limits) <= TOL:
+            return depth  # The existing Pocket or Cut reports that the sweep removed nothing.
+        depth = min(depth, max(limits))
+        sweep = face.extrude(direction * depth)
+        bounds = sweep.BoundBox
+        for board in others:
+            shape = self.world_shape(board)
+            if not shape.isNull() and bounds.intersect(shape.BoundBox) and sweep.common(shape).Volume > 1e-3:
+                raise OpError("the cut overlaps another component in the row", about=[target.BodyId, board.BodyId])
+        return depth
+
     def _push_outside(self, op, target, world_face, normal, profile, loose):
         scope = self._push_outside_scope(target.BodyId)
         frame = self._outside_frame(scope)
@@ -809,6 +915,8 @@ class PushActions:
         before = self._native_world_shape(base)
         distance = float(op["distance"])
         direction = normal if distance > 0 else -normal
+        if distance < 0 and self.is_draft_row(scope):
+            distance = -self._row_cut_depth(scope, target, world_face, direction, -distance)
         pose = self._board_pose(world_face, direction, None, None, {})
         sketch = self.doc.addObject("Sketcher::SketchObject", "OutsideProfile")
         set_label(sketch, "Row cut sketch" if distance < 0 else "Row pull sketch")
@@ -921,6 +1029,94 @@ class PushActions:
                     feature.TypeId == "Part::Compound" and piece in feature.Links for feature in companions):
                 self._stack_outside_piece(piece, row, row, piece.Tip.SSOp)
 
+    def _cut_component_boards(self, target):
+        component = self.assembly_of(target)
+        if component is not None and (getattr(component, "SSKind", "") == "component"
+                                      or self.is_pulled_component(component)):
+            return [target, *(board for board in self.assembly_members(component) if board.BodyId != target.BodyId)]
+        return [target]
+
+    def _component_cut_members(self, target, face, direction, *, upstream=True):
+        """A58: a finite sweep can reach other boards only within the picked component."""
+        members = self._cut_component_boards(target)
+        if len(members) == 1:
+            return members
+        if not all(not self.is_mirror(member) and self.is_pd_body(self.definition(member)) for member in members):
+            return []  # The legacy reader and mirrored components retain their existing feature path.
+        participants = [target]
+        sweep = face.extrude(direction)
+        bounds = sweep.BoundBox
+        for member in members[1:]:
+            # Inside edits run beneath the outside stack, even at a station with an outside cut already there.
+            if upstream:
+                shape = (self._array_member_shape(member) if self.is_array_member(member)
+                         else self._native_world_shape(member))
+            else:
+                shape = self.world_shape(member)
+            if not shape.isNull() and bounds.intersect(shape.BoundBox) and sweep.common(shape).Volume > 1e-3:
+                participants.append(member)
+        return participants
+
+    def _shared_cut_sketch(self, op, world_face, geom, drawing, loose, on):
+        label = "Shared cut sketch"
+        if geom is not None and geom[0] == "rect" and drawing is not None:
+            master = self.pd_rect_sketch(None, *geom[1], label)
+            if loose:
+                self._remove_loose_drawing(drawing)
+        elif geom is not None and geom[0] in ("circle", "ngon") and drawing is not None:
+            kind, args = geom
+            if loose:
+                master = drawing
+                for group in list(master.InList):
+                    if group.TypeId == "App::DocumentObjectGroup":
+                        group.removeObject(master)
+                set_label(master, label)
+            else:
+                build = self.circle_feature if kind == "circle" else self.polygon_feature
+                master = build(*args, label)
+        else:
+            master = self.pd_profile_sketch(None, world_face, label)
+        if loose and not hasattr(master, "RectId"):
+            add_props(master, RectId=op["target"]["rect"], OnBody=on)
+        master.Visibility = False
+        return master
+
+    def _push_shared_cut(self, op, world_face, normal, drawing, loose, geom, targets):
+        """One native profile, one Pocket in each affected definition, and one journal op."""
+        depth = abs(float(op["distance"]))
+        master = self._shared_cut_sketch(op, world_face, geom, drawing, loose, targets[0].BodyId)
+        pockets = []
+        for target in targets:
+            body, frame = self.edit_frame(target)
+            if body.Tip is None or self._linear_row_of_body(body) is not None:
+                raise OpError("a shared cut needs a solid PartDesign board", about=[target.BodyId])
+            before = body.Tip.Shape.copy()
+            placement = target.Placement
+            if not self.is_array_member(target):
+                placement = self._parent_placement(target).multiply(placement)
+            binder = body.newObject("PartDesign::SubShapeBinder", "CutProfile")
+            binder.Label = "Shared cut profile"
+            binder.Relative = False
+            binder.Support = [(master, [""])]
+            binder.Placement = placement.inverse().multiply(master.Placement)
+            start_normal = binder.Placement.Rotation.multVec(V(0, 0, 1))
+            cut_dir = unit(frame.dir(-normal))
+            through = bool(op.get("through")) and target == targets[0]
+            floor = None
+            if to_face := op.get("to_face"):
+                floor = self._find_floor_cutter(body, cut_dir, frame.dir(vec(to_face["normal"])),
+                                                frame.pt(vec(to_face["point"])))
+            tied_to = (getattr(floor, "SSOp", "") or floor.Name) if floor is not None else ""
+            pocket = self.pd_pocket(body, binder, depth, "Cut", through=through,
+                                    reversed_dir=cut_dir.dot(start_normal) > 0, oid=op["id"], tied_to=tied_to)
+            if floor is not None:
+                self.tie_pd_pocket_to_floor(pocket, binder, floor, cut_dir)
+            pockets.append((pocket, before))
+        self.doc.recompute()
+        for pocket, before in pockets:
+            self.check_result(before, pocket.Shape, -depth)
+        return [target.BodyId for target in targets]
+
     def _push_boolean(self, op):
         d = float(op["distance"])
         tgt = op["target"]
@@ -935,14 +1131,29 @@ class PushActions:
         pattern = target.arr if self.is_array_member(target) and self.is_linear_row(target.arr) else None
         outside = bool(op.get("outside"))
         separate = getattr(target, "SSOutsideScope", None)
+        if d < 0 and op["type"] == "push_pull" and pattern is None and not outside:
+            targets = self._component_cut_members(target, world_face, n * d)
+            if len(targets) > 1:
+                definitions = {self.definition(member).Name for member in targets}
+                if len(definitions) == len(targets):
+                    return self._push_shared_cut(op, world_face, n, pl, loose, geom, targets)
         if outside and pattern is None and not self.is_linear_row(separate):
+            if d < 0 and target.TypeId == "App::Link":
+                targets = self._component_cut_members(target, world_face, n * d, upstream=False)
+                if len(targets) > 1 and all(self.outside_scope(member) == member for member in targets):
+                    changed = []
+                    for member in targets:
+                        changed.extend(self._push_outside(op, member, world_face, n, pl, loose and member == target))
+                    return changed
             return self._push_outside(op, target, world_face, n, pl, loose)
         c, fr = self.edit_frame(target)
         if pattern is not None and outside:
             fr = Frame()
             fr.into(self._parent_placement(c).multiply(c.Placement))
+            if d < 0:
+                d = -self._row_cut_depth(pattern, target, world_face, -n, -d)
             return self._push_partdesign(op, target, c, fr, world_face, n, on, pl, loose, geom,
-                                         after_pattern=True)
+                                         after_pattern=True, distance=d)
         if pattern is not None and c.Tip != pattern:
             outside_tip = c.Tip
             # FreeCAD inserts new features immediately after the current Body Tip.

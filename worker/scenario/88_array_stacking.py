@@ -85,6 +85,18 @@ def _linear(ctx):
 
     with closing(Session(str(path))) as s:
         ctx.check("native outside and inside features survive reopening", snap(s)["boards"] == both)
+    with closing(Session(str(path.with_name("vertical-single-board-row.FCStd")), fresh=True)) as s:
+        vertical = [*original[:-1], dict(original[-1], vector=[0, 0, 60])]
+        bore = [
+            on_rect("long_profile", "b2", [0, 0, 1], [25, 25, 78], [10, 10]),
+            dict(id="long_cut", type="push_pull", target={"rect": "long_profile"}, distance=-95, outside=True),
+        ]
+        with ctx.affects("b2"):
+            scoped = apply(s, vertical + bore)
+        ctx.check("an overlong native outside Pocket stops at the picked board in a LinearPattern",
+                  all(scoped[bid]["vol"] == volume for bid, volume in
+                      (("b1", 180000), ("b2", 178200), ("b3", 180000), ("b4", 180000)))
+                  and s.model.linear_host_body(s.model.body("b2").arr).Tip.TypeId == "PartDesign::Pocket", scoped)
     with closing(Session(str(path.with_name("array-stacking-undo.FCStd")), fresh=True)) as s:
         apply(s, outside)
         undone = apply(s, outside[:-1])
@@ -185,6 +197,48 @@ def _component_row(ctx):
                   outside["b2"]["vol"] == 178200
                   and all(outside[b]["vol"] == 180000 for b in ("b1", "b3"))
                   and all(outside[b]["vol"] == 2000 for b in ("other", "other2", "other3")), outside)
+        through_component = [
+            on_rect("stacked_profile", "other2", [0, 0, 1], [175, 25, 23], [10, 10]),
+            dict(id="stacked_cut", type="push_pull", target={"rect": "stacked_profile"}, distance=-12),
+        ]
+        with ctx.affects("b1", "b2", "b3", "other", "other2", "other3"):
+            once = apply(s, row_ops + [through_component[0], dict(through_component[1], outside=True)])
+            shared = apply(s, row_ops + through_component)
+            apply(s, row_ops)
+        ctx.check("a cut from outside reaches both boards at the picked component station once",
+                  all(once[bid]["vol"] == outside[bid]["vol"] - delta
+                      for bid, delta in (("b1", 0), ("b2", 700), ("b3", 0), ("other", 0), ("other2", 500), ("other3", 0))),
+                  once)
+        ctx.check("entering a repeated component shares the two Pockets at every station",
+                  all(shared[bid]["vol"] == outside[bid]["vol"] - delta
+                      for bid, delta in (("b1", 700), ("b2", 700), ("b3", 700),
+                                         ("other", 500), ("other2", 500), ("other3", 500))),
+                  shared)
+        vertical = dict(row_ops[len(base)], vector=[0, 0, 60])
+        long_bore = [
+            on_rect("long_profile", "other2", [0, 0, 1], [25, 25, 83], [10, 10]),
+            dict(id="long_cut", type="push_pull", target={"rect": "long_profile"}, distance=-95, outside=True),
+        ]
+        for count in (1, 2):
+            if count == 1:
+                repeat = dict(vertical, count=1, groups={"group": ["group2"]}, new_ids=["b2", "other2"])
+            else:
+                repeat = vertical
+            with ctx.affects("b1", "b2", "other", "other2"):
+                scoped = apply(s, base + [repeat] + long_bore)
+            ctx.check(f"long outside cut at a repeated component stays at the picked station ({count} copies)",
+                      all(scoped[bid]["vol"] == volume for bid, volume in
+                          (("b1", 180000), ("other", 2000), ("b2", 178200), ("other2", 1500))),
+                      scoped)
+        crowded = dict(vertical, vector=[0, 0, 20])
+        crowded_bore = on_rect("crowded_profile", "other2", [0, 0, 1], [25, 25, 43], [10, 10])
+        crowded_ops = base + [crowded, crowded_bore]
+        before = apply(s, crowded_ops)
+        s.sync(crowded_ops + [dict(long_bore[-1], target={"rect": "crowded_profile"})])
+        ctx.check("a cutter that still overlaps another station is rejected without changing the row",
+                  s.status()[-1]["status"] == "failed" and "overlaps another component" in s.status()[-1]["message"]
+                  and snap(s)["boards"] == before, s.status()[-1])
+        apply(s, row_ops)
         inside_ops = row_ops + [
             on_rect("shared_profile", "b1", [0, 0, 1], [80, 80, 18], [10, 10]),
             dict(id="inside_cut", type="push_pull", target={"rect": "shared_profile"}, distance=-18, through=True),

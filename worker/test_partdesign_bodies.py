@@ -32,9 +32,232 @@ def check(name, cond, detail=""):
         print(f"FAIL {name}  {detail}")
 
 
+def stock_ops(tag, origin, size, normal=(0, 0, 1)):
+    return [
+        dict(id=f"{tag}_outline", type="rect", plane=dict(origin=list(origin), normal=list(normal)), size=list(size[:2])),
+        dict(id=f"{tag}_stock", type="new_board", body=tag, distance=size[2], target=dict(rect=f"{tag}_outline")),
+    ]
+
+
+def native_fit_and_depth_tie(folder):
+    path = os.path.join(folder, "linked-stops.FCStd")
+    s = Session(path, fresh=True)
+    ops = (stock_ops("stop", (100, 0, 18), (80, 60, 12))
+           + stock_ops("leg", (0, 0, 0), (40, 30, 20))
+           + stock_ops("bore", (0, 0, 0), (80, 60, 60)))
+    top = dict(normal=[0, 0, 1], point=[100, 20, 30])
+    ops += [
+        dict(id="fit", type="fit", body="leg", axis=2, target_body="stop", face=top, fit_mode=0),
+        dict(id="hole", type="circle", radius=5, plane=dict(on=dict(body="bore", normal=[0, 0, 1], point=[30, 28, 60]))),
+        dict(id="cut", type="push_pull", target=dict(rect="hole"), distance=-30, to_face=top),
+    ]
+    try:
+        s.sync(ops)
+        check("native fit and cross-board depth tie ops accepted", all(e["status"] == "ok" for e in s.status()), s.status())
+        move = dict(id="move_stop", type="move", targets=["stop"], vector=[0, 0, 10])
+        s.sync(ops + [move])
+        check("the Napkin move updates both stops", s.status()[-1]["status"] == "ok"
+              and abs(s.model.body("bore").Tip.Length.Value - 20) < 1e-6
+              and abs(s.model.body("leg").Tip.Length.Value - 40) < 1e-6, s.status()[-1])
+        delete = dict(id="delete_stop", type="delete", targets=["stop"])
+        s.sync(ops + [move, delete])
+        pocket, pad = [s.model.body(bid).Tip for bid in ("bore", "leg")]
+        check("deleting the stop detaches both features at their current length",
+              s.status()[-1]["status"] == "ok" and not pocket.SSTiedTo and not pad.SSTargetId
+              and abs(pocket.Length.Value - 20) < 1e-6 and abs(pad.Length.Value - 40) < 1e-6, s.status()[-1])
+        s.sync(ops)
+        s.save()
+    finally:
+        s.close()
+    s = Session(path)
+    try:
+        stop, leg, bore = [s.model.body(bid) for bid in ("stop", "leg", "bore")]
+        check("reopened parallel stops are native Pad and Pocket Length expressions",
+              leg.Tip.TypeId == "PartDesign::Pad" and bore.Tip.TypeId == "PartDesign::Pocket"
+              and bool(leg.Tip.ExpressionEngine) and bool(bore.Tip.ExpressionEngine)
+              and abs(leg.Tip.Length.Value - 30) < 1e-6 and abs(bore.Tip.Length.Value - 30) < 1e-6)
+        # Change native FreeCAD values directly, without running a Napkin operation.
+        placement = stop.Placement
+        placement.Base.z = 24
+        stop.Placement = placement
+        stop.Tip.Length = 15
+        s.doc.recompute()
+        check("native target move and resize change the fitted Pad and blind Pocket",
+              abs(leg.Tip.Length.Value - 39) < 1e-6 and abs(bore.Tip.Length.Value - 21) < 1e-6
+              and abs(bore.Shape.Volume - (80 * 60 * 60 - math.pi * 25 * 21)) < 1e-5,
+              (leg.Tip.Length, bore.Tip.Length, bore.Shape.Volume))
+    finally:
+        s.close()
+
+
+def native_angled_fit(folder):
+    path = os.path.join(folder, "angled-stop.FCStd")
+    s = Session(path, fresh=True)
+    normal = [0, -math.sqrt(0.5), math.sqrt(0.5)]
+    ops = stock_ops("stop", (-50, -50, 100), (200, 200, 12), normal) + stock_ops("leg", (0, 0, 0), (40, 30, 20))
+    point = [-50, -50 + normal[1] * 12, 100 + normal[2] * 12]
+    ops += [dict(id="fit", type="fit", body="leg", axis=2, target_body="stop",
+                 face=dict(normal=normal, point=point), fit_mode=1)]
+    try:
+        s.sync(ops)
+        check("angled fit op accepted", s.status()[-1]["status"] == "ok", s.status()[-1])
+        s.save()
+    finally:
+        s.close()
+    s = Session(path)
+    try:
+        leg, stop = [s.model.body(bid) for bid in ("leg", "stop")]
+        pad = leg.Tip
+        datum = pad.UpToFace[0] if pad.TypeId == "PartDesign::Pad" and pad.UpToFace else None
+        check("reopened angled fitted Pad stops at a placed datum",
+              datum is not None and datum.TypeId == "PartDesign::Plane" and not datum.AttachmentSupport,
+              (pad.TypeId, datum))
+        volume = leg.Shape.Volume
+        placement = stop.Placement
+        placement.Base.z += 6
+        stop.Placement = placement
+        stop.Tip.Length = 15
+        s.doc.recompute()
+        check("native edits grow the angled fit through its datum",
+              abs(leg.Shape.Volume - volume - 40 * 30 * (6 + 3 * math.sqrt(2))) < 1e-5,
+              (volume, leg.Shape.Volume))
+    finally:
+        s.close()
+
+
+def native_component_cut(folder):
+    from scenario.context import on_rect
+
+    path = os.path.join(folder, "shared-component-cut.FCStd")
+    s = Session(path, fresh=True)
+    stock_volume = 80 * 60 * 12
+    ops = stock_ops("lower", (10, 6, 0), (80, 60, 12)) + stock_ops("outsider", (10, 6, -12), (80, 60, 12))
+    ops += [
+        on_rect("middle_outline", "lower", [0, 0, 1], [10, 6, 12], [80, 60]),
+        dict(id="middle_stock", type="new_board", body="middle", distance=12,
+             target=dict(rect="middle_outline"), group="component"),
+        on_rect("upper_outline", "middle", [0, 0, 1], [10, 6, 24], [80, 60]),
+        dict(id="upper_stock", type="new_board", body="upper", distance=12,
+             target=dict(rect="upper_outline"), assembly="component"),
+        dict(id="bore", type="circle", plane=dict(on=dict(body="upper", normal=[0, 0, 1], point=[40, 30, 36])), radius=5),
+    ]
+    cut = dict(id="shared", type="push_pull", target=dict(rect="bore"), distance=-45)
+    order = ("upper", "middle", "lower", "outsider")
+
+    def volumes(radius, through_depths):
+        actual = [s.model.world_shape(s.model.body(bid)).Volume for bid in order]
+        expected = [stock_volume - math.pi * radius ** 2 * depth for depth in through_depths]
+        return all(abs(a - e) < 1e-6 for a, e in zip(actual, expected)), actual
+
+    try:
+        s.sync(ops + [dict(cut, distance=-18)])
+        short = s.status()[-1]
+        matches, actual = volumes(5, (12, 6, 0, 0))
+        check("component bore reaches only the members within its finite depth",
+              short["status"] == "ok" and set(short["changed"]) == {"upper", "middle"} and matches, (short, actual))
+        s.sync(ops + [cut])
+        full = s.status()[-1]
+        matches, actual = volumes(5, (12, 12, 12, 0))
+        check("component bore reaches every stacked member while leaving a board outside untouched",
+              full["status"] == "ok" and set(full["changed"]) == set(order[:3]) and matches, (full, actual))
+        how, _ = s.sync(ops)
+        matches, actual = volumes(5, (0, 0, 0, 0))
+        check("one undo removes all Pockets and restores the drawing", how == "undid 1, applied 0" and matches
+              and len(s.model.drawing("bore").InList) == 1, (how, actual))
+        s.sync(ops + [cut])
+        s.save()
+    finally:
+        s.close()
+    s = Session(path)
+    try:
+        master = s.model.drawing("bore")
+        pockets = [s.model.body(bid).Tip for bid in order[:3]]
+        binders = [pocket.Profile[0] for pocket in pockets if pocket.TypeId == "PartDesign::Pocket"]
+        check("each reopened Pocket binds the same whole master sketch",
+              len(binders) == 3 and len(set(binders)) == 3
+              and all(b.TypeId == "PartDesign::SubShapeBinder" and b.Support == [(master, ("",))] for b in binders),
+              [binder.Support for binder in binders])
+        master.setDatum(1, App.Units.Quantity("7 mm"))
+        s.doc.recompute()
+        matches, actual = volumes(7, (12, 12, 12, 0))
+        check("editing the master radius in FreeCAD updates the three reopened Pockets", matches, actual)
+    finally:
+        s.close()
+
+    s = Session(os.path.join(folder, "plain-assembly-cut.FCStd"), fresh=True)
+    try:
+        plain = stock_ops("upper", (10, 6, 24), (80, 60, 12)) + stock_ops("lower", (10, 6, 0), (80, 60, 12))
+        plain += [dict(id="group", type="make_assembly", targets=["upper", "lower"], new_id="ordinary"), ops[-1]]
+        s.sync(plain + [cut])
+        check("a cut stays on its original board in an ordinary assembly",
+              s.status()[-1]["status"] == "ok" and s.status()[-1]["changed"] == ["upper"]
+              and abs(s.model.body("lower").Shape.Volume - stock_volume) < 1e-6, s.status()[-1])
+    finally:
+        s.close()
+
+    s = Session(os.path.join(folder, "rejected-component-cut.FCStd"), fresh=True)
+    try:
+        tiny = stock_ops("tiny", (39, 29, -2), (2, 2, 2))
+        tiny[-1]["assembly"] = "component"
+        base = ops[:-1] + tiny + [ops[-1]]
+        s.sync(base)
+        shapes = [s.model.body(bid).Shape.Volume for bid in order]
+        tree = [obj.Name for obj in s.doc.Objects]
+        s.sync(base + [cut])
+        check("a rejected Pocket rolls back the entire component cut",
+              s.status()[-1]["status"] == "failed" and [s.model.body(bid).Shape.Volume for bid in order] == shapes
+              and [obj.Name for obj in s.doc.Objects] == tree, s.status()[-1])
+    finally:
+        s.close()
+
+
+def native_component_mirror(folder):
+    from scenario.context import on_rect
+
+    path = os.path.join(folder, "native-mirror.FCStd")
+    s = Session(path, fresh=True)
+    ops = stock_ops("board", (100, 0, 5), (80, 60, 12))
+    ops += [
+        on_rect("piece_outline", "board", [0, 0, 1], [120, 10, 17], [20, 30]),
+        dict(id="pull", type="new_board", body="piece", distance=20, target=dict(rect="piece_outline"), group="component"),
+    ]
+    try:
+        s.sync(ops)
+        comp = s.model.assemblies()["component"]
+        comp.Placement = App.Placement(App.Vector(50, 0, 0), App.Rotation())
+        s.doc.recompute()
+        ops.append(dict(id="mirror", type="mirror", targets=["board", "piece"], new_ids=["mb", "mp"],
+                        group="mirror_group", plane=dict(point=[20, 0, 0], normal=[1, 0, 0])))
+        s.sync(ops)
+        check("moved component mirror op accepted", all(e["status"] == "ok" for e in s.status()), s.status())
+        s.save()
+    finally:
+        s.close()
+    s = Session(path)
+    try:
+        source = s.model.body("board")
+        mirror = s.model.body("mb")
+        shape = s.model.world_shape(mirror)
+        check("reopened native mirror reads the enclosed Board's world placement",
+              mirror.TypeId == "Part::Mirroring" and mirror.Source.TypeId == "Part::Compound"
+              and s.model.mirror_source(mirror) == source
+              and abs(shape.BoundBox.XMin - (-190)) < 1e-6 and abs(shape.BoundBox.XMax - (-110)) < 1e-6,
+              shape.BoundBox)
+        source.Tip.Length = 15
+        s.doc.recompute()
+        check("native mirror follows the enclosed Pad edit", abs(mirror.Shape.BoundBox.ZMax - 20) < 1e-6,
+              mirror.Shape.BoundBox)
+    finally:
+        s.close()
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix="napkin-h316-")
     try:
+        native_fit_and_depth_tie(tmp)
+        native_angled_fit(tmp)
+        native_component_mirror(tmp)
+        native_component_cut(tmp)
         # 1. New board, pushed pocket, default pull (two Pads in one Body), and 48-hole run (one Pocket)
         p1 = os.path.join(tmp, "pd_basics.FCStd")
         s = Session(p1, fresh=True)

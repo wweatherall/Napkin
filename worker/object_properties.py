@@ -455,7 +455,7 @@ class PanelValues:
     def board(self, obj):
         """The shape a board is made from: its 2D shape, its pull, then each shape drawn on it with its cut or pull."""
         definition = self.model.definition(obj)
-        pd_features = [o for o in getattr(definition, 'Group', []) if o.TypeId in ('PartDesign::Pad', 'PartDesign::Pocket')]
+        pd_features = [o for o in getattr(definition, 'Group', []) if o.TypeId in ('PartDesign::Pad', 'PartDesign::Pocket') and not hasattr(o, 'SSStock')]
         if pd_features:
             main = pd_features[0]
             base = main.Profile[0] if getattr(main, 'Profile', None) else None

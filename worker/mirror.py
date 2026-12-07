@@ -2,6 +2,7 @@
 
 Auto-discovered `MirrorActions`: linked sources need a compound wrapper to preserve placement; always use
 `mirror_source()` rather than assuming `.Source` is the board. Moving the mirror plane itself is not implemented."""
+import FreeCAD as App
 from common import OpError, add_props, board_label, unit, vec
 from naming import set_label
 
@@ -24,11 +25,12 @@ CONTRACT = {
 class MirrorActions:
     """Part of Model (model.py): works through self on the FreeCAD document."""
 
-    def mirror_input(self, src, label):
+    def mirror_input(self, src, label, owner=None):
         """What a Part::Mirroring reads for `src`. Released FreeCAD 1.1 (checked on 1.1.3 and 1.1.4) mirrors an
         App::Link as if it had no placement: the copy lands where the component's own shape would mirror to,
         and it doesn't follow when the instance moves. A Part::Compound of the instance carries the placement,
-        so instances are mirrored through one. Boards and mirrors are read directly."""
+        so instances are mirrored through one. An enclosed board crossing a container boundary also
+        needs a placed link because the enclosing Part's placement is absent from its own shape."""
         if self.is_array_member(src):
             lo = src.arr.BaseFeature if self.is_linear_row(src.arr) else src.LinkedObject
             link = self.new_link(lo, "", src.Placement, array=src.arr.Name, index=src.SSArrayIndex)
@@ -37,14 +39,42 @@ class MirrorActions:
             add_props(link, SSMirrorOf=src.BodyId)
             self._bind_external_to_draft_row(link, src.arr, src.SSArrayIndex, src._entry.get("station", ""))
             src = link
+        parent = src.getParentGeoFeatureGroup()
+        if parent != owner:
+            # An App::Link can reach across a Part boundary; the compound reads its resulting placement.
+            link = self.new_link(src, "", App.Placement())
+            link.SSRole = "mirror-placed-source"
+            if owner is not None:
+                owner.addObject(link)
+            self.bind_placed_mirror_link(link)
+            link.Visibility = False
+            src = link
         if not self.is_instance(src):
             return src
         c = self.doc.addObject("Part::Compound", "MirrorInput")
+        if owner is not None:
+            owner.addObject(c)
         c.Links = [src]
         c.Label = f"{label} (placed)"
         c.Visibility = False
         add_props(c, SSRole="mirror-input")
         return c
+
+    @staticmethod
+    def bind_placed_mirror_link(link):
+        """Rebind the world shape when the original board leaves its native container."""
+        def placement_terms(obj):
+            terms = []
+            while obj is not None:
+                terms.insert(0, f"href({obj.Name}.Placement)")
+                obj = obj.getParentGeoFeatureGroup()
+            return terms
+
+        terms = placement_terms(link.LinkedObject)
+        owner_terms = placement_terms(link.getParentGeoFeatureGroup())
+        if owner_terms:
+            terms.insert(0, f"minvert({' * '.join(owner_terms)})")
+        link.setExpression("Placement", " * ".join(terms))
 
     def new_mirror_group(self, aid, targets):
         group = self.doc.addObject("App::DocumentObjectGroup", "MirrorGroup")
@@ -108,14 +138,21 @@ class MirrorActions:
                 src.SSRole = "source"
                 src.Label = f"{t} (unflipped)"
                 src.Visibility = False
+            home = self.assembly_of(src)
+            owner = home if getattr(home, "TypeId", "") == "App::Part" and home not in components else None
             m = self.doc.addObject("Part::Mirroring", "Mirror")
-            m.Source = self.mirror_input(src, nid)
-            m.Base = p
-            m.Normal = n
+            if owner is not None:
+                owner.addObject(m)
+                inverse = owner.getGlobalPlacement().inverse()
+                m.Base = inverse.multVec(p)
+                m.Normal = inverse.Rotation.multVec(n)
+            else:
+                m.Base = p
+                m.Normal = n
+            m.Source = self.mirror_input(src, nid, owner)
             set_label(m, label)
             add_props(m, BodyId=nid, SSRole="body", Replaced=replace,
                       SSHidden=bool(getattr(src, "SSHidden", False)) if replace else False)
-            home = self.assembly_of(src)
             if replace and getattr(src, "SSPulledFrom", ""):
                 add_props(m, SSPulledFrom=src.SSPulledFrom)
             self.doc.recompute()
