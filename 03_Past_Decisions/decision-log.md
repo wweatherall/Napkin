@@ -458,6 +458,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T283 | Axis snap follows the drawn axes: inference.gd AXIS_LENGTH (2000 mm, positive only) vs ... | Open |
 | T284 | Hardware feel test (Q4) check: macOS menu accelerator for Cmd+, may not open preference... | Open |
 | T285 | Three small feel choices from finished jobs: (1) should a dependent board's wave turn r... | Open |
+| T286 | Coupling findings without integrator overhead: job_metrics writes them to a generated t... | On the board (H341) |
 
 ## Tunables
 

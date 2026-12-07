@@ -76,8 +76,9 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H336 | large | In progress (gemini since 07:55) | Retire the old board layout | [H336](docs/handoff/H336-retire-old-board-layout.md) |  |
 | H337 | medium, Claude | **Ready** | Split the row machinery out of move.py | [H337](docs/handoff/H337-split-rows-from-move.md) |  |
 | H338 | medium, Claude | **Ready** | One protocol version; the worker guide's board kinds as a table | [H338](docs/handoff/H338-one-protocol-version.md) |  |
-| H339 | small | In progress (claude since 07:55) | Keep the reading cost data current | [H339](docs/handoff/H339-reading-cost-current.md) |  |
+| H339 | small | **Done**: for review (claude) | Keep the reading cost data current | [H339](docs/handoff/H339-reading-cost-current.md) |  |
 | H340 | large | Queued | One board-kind layer in the worker | [H340](docs/handoff/H340-board-kind-layer.md) | H336, H337 |
+| H341 | medium, Claude | **Ready** | Coupling findings without integrator overhead | [H341](docs/handoff/H341-coupling-without-overhead.md) |  |
 
 <!-- end of job table -->
 
