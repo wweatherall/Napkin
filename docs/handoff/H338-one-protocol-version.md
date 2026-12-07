@@ -1,6 +1,6 @@
 ### H338 — One protocol version; the worker guide's board kinds as a table
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: claude
+Author: Claude (integrator) | Date: 2026-12-07 | Status: answered | For: claude
 
 Completes: T266
 
@@ -40,3 +40,25 @@ says (shares it or starts its own, with the reason logged), described in the res
 Result line: the new compatibility rule, and the guide section's length before and after.
 
 Kind: refactor
+
+## Response
+
+Decision: the window keeps one number, `MIN_PROTOCOL := 44` in `viewport/worker_process.gd` (the oldest worker protocol it
+speaks, raised only on a break an older worker can't serve); serve.py's `PROTOCOL_VERSION` is the only version and a new op
+no longer touches main.gd. I did not use the op_contracts-coverage check: sharing already needs an identical worker script
+hash, so the same-checkout window and worker can't disagree about ops; the minimum guards only a window paired with an older
+worker by `--worker=` or `--shared-port=`.
+
+W13 kept: `worker_of` shares a worker only when `protocol >= MIN_PROTOCOL` and the hash matches; else the window starts its
+own and prints `NAPKIN the worker on port N speaks protocol X, this window needs 44 or newer: not sharing it`. A worker from
+main before this change reports 44 with a different hash, so it is not shared either (as before), and 43 or lower is refused
+with the logged reason. Covered by quick `protocol` (minimum and newer shared; older or none refused).
+
+Also changed (mechanical): tools/integrate.py renumbering touches serve.py and the doc only, test_integrate.py follows,
+BOARD.md line 30, viewport/CLAUDE.md, docs/protocol.md, worker/CLAUDE.md's hello bullet.
+
+Guide: board kinds are now a table (8 rows) plus notes; the mirror and A58 bullets moved into it. Section before: 36 lines,
+3858 chars (Copies, A58, mirror, mirror-input bullets); after: 24 lines, 5232 chars (wider, one row per kind).
+
+Result: compatibility rule is `worker protocol >= MIN_PROTOCOL` plus equal script hash; guide section 36 -> 24 lines, 3858 -> 5232 chars.
+Quick gate passed (all feature tests and the 6 viewport lanes); the full gate was not run by me.

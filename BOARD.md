@@ -27,7 +27,7 @@ worktree (T102).
    test_featuretest.py, test_test_scope.py, test_test_inventory.py), which stay tested.
    Leave these alone:
    - the Work list: your result goes in your response (P17);
-   - a changed message bumps PROTOCOL_VERSION by one on both sides (A35), and docs/protocol.md changes with it
+   - a changed message bumps PROTOCOL_VERSION in worker/serve.py by one (A35), and docs/protocol.md changes with it
      in your job (P90);
    - log rows your job doesn't add or supersede. Add rows with `python3 tools/RECORD_A_DECISION.py`, after merging main;
      new IDs are placeholders like T-new-N (T74).

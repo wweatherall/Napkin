@@ -61,7 +61,7 @@ evaluator; this side predicts. The top-level CLAUDE.md has the overview; docs/pr
 - `save_prompts.gd` (T113): the close and outside-save questions, `m.prompts` (a Node, main's child): their dialogs,
   state, deadlines and choices; document.gd decides when to save or reload, main connects its signals here.
 - `worker_process.gd` (T113): the FreeCAD worker's process, `m.worker`: finds, probes, picks, starts, restarts, watches
-  and stops the worker, and writes worker.log. main keeps `PROTOCOL_VERSION`, opening the model and reconnects
+  and stops the worker, and writes worker.log. main keeps opening the model and reconnects
   (`_send_open`, `_on_link_up`); `worker_client.gd` owns the socket.
 - `ui.gd` (T113): the interface, `m.ui`: the theme and palette (`c`, `box`), toolbar, Properties panel, status bar,
   tooltip, toggle buttons and the save indicator. Toolbar buttons show icons from `icons/` (H323: `<id>.svg`, `<id>_dark.svg`; `ui.icon_for`, `set_button_face`; the name and key stay in the tooltip, the text label only where an icon is missing). Main keeps the label nodes (`ui_hint`, `ui_sync`, `ui_tip`,
@@ -95,9 +95,9 @@ evaluator; this side predicts. The top-level CLAUDE.md has the overview; docs/pr
 - Redo (T31, ⇧⌘Z): `undo()` puts the action on `redo_stack` with the ops key it left; `redo()` puts it back only
   while `ops` still has that key, so any new action, amend or rejection ends redo (linear until U01). Esc cancels
   the tool's gesture (`in_gesture()`) first, then the selection, then the assembly you're in.
-- Worker (W13): a window uses the worker on port 7878 if `hello` reports the same protocol version (`PROTOCOL_VERSION`,
-  docs/protocol.md; `m.worker.worker_of`, worker_process.gd) and the same hash (`worker_identity()`: every worker .py except tests),
-  else starts one there (a different version gets a private worker on a free port). Each
+- Worker (W13): a window uses the worker on port 7878 if `hello` reports a protocol at least `MIN_PROTOCOL`
+  (worker_process.gd; the worker's `PROTOCOL_VERSION` in serve.py is the only version, docs/protocol.md; `m.worker.worker_of`) and the same hash (`worker_identity()`: every worker .py except tests),
+  else starts one there (an older one gets a private worker on a free port). Each
   window has its own FreeCAD document; a model is open in one window at a time (`already_open`, the owner gets
   `focus`; a window launched on a taken model closes itself). Closing a window sends `bye`. If the worker dies,
   whichever window notices restarts it. File > New Window (⌘⇧N). Files beside the viewport: `_beside_project()`.

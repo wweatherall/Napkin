@@ -86,7 +86,7 @@ def has_markers(path):
     return bool(re.search(r"^(<<<<<<< |>>>>>>> )", text, re.M))
 
 
-VERSION_FILES = {"worker/serve.py": r"^PROTOCOL_VERSION = (\d+)$", "viewport/main.gd": r"^const PROTOCOL_VERSION := (\d+)$"}
+VERSION_FILES = {"worker/serve.py": r"^PROTOCOL_VERSION = (\d+)$"}
 PROTOCOL_DOC = "docs/protocol.md"
 
 
@@ -97,7 +97,7 @@ def protocol_version(text, pattern):
 
 def renumber_protocol(root, base, branch):
     """A35: if the branch bumped the protocol version and main bumped it too since the branch left, the branch's
-    bump goes on top of main's (main 3 + a branch's 2 -> 3 becomes 4), in both constants and the protocol doc.
+    bump goes on top of main's (main 3 + a branch's 2 -> 3 becomes 4), in the constant and the protocol doc.
     Returns (old, new) when it renumbered, else None."""
     rel, pat = "worker/serve.py", VERSION_FILES["worker/serve.py"]
     b = protocol_version(git("show", f"{base}:{rel}", root=root).stdout, pat)
