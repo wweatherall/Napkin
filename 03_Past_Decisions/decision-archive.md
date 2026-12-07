@@ -330,8 +330,11 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T251 | Toolbar icons: an original icon set as a mock-up for William, then in the app (U05) | Done |
 | T254 | Native structure trial: rebuild 'morror array holes' through Napkin's worker two ways (... | Done |
 | T258 | Fillet draft at corners: where two or three rounded edges meet, each edge's end caps st... | Done |
+| T259 | Row copies report the whole row's volume: the recorded Move suite's three /3 copies rea... | Done |
+| T260 | A filleted board's world_bbox is ~7.4 mm too big: OCCT's untessellated BoundBox bloats ... | Done |
 | T261 | A resumed Claude worker can sit idle: H327's resumed session (after the 2026-12-06 shut... | Done |
 | T262 | Tell a running worker something: ANSWER_A_WORKERS_QUESTION.py refuses unless the worker... | Done |
+| T263 | A merge conflict leaves main mid-merge and MERGE_JOB.py --continue can't resume it: set... | Done |
 
 ## Details
 

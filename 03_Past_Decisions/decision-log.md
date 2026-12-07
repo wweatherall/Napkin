@@ -436,9 +436,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T255 | PartDesign structure (A54): boards as Bodies (step 1), native rows (step 2), then H308 ... | Open |
 | T256 | Integrator's feedback of 2026-12-06 (William: 'fix them yourself or spin up jobs'): rea... | Open |
 | T257 | H322's feedback digest: the save self-check mismatch on William's drawing (Extrude001's... | Open |
-| T259 | Row copies report the whole row's volume: the recorded Move suite's three /3 copies rea... | Open |
-| T260 | A filleted board's world_bbox is ~7.4 mm too big: OCCT's untessellated BoundBox bloats ... | Open |
-| T263 | A merge conflict leaves main mid-merge and MERGE_JOB.py --continue can't resume it: set... | Open |
 | T264 | Retire the old board layout: convert the last four old-layout files, then remove the Ap... | On the board (H336) |
 | T265 | Split worker/move.py: the row machinery (LinearPattern and Draft rows, spacing, nudges,... | On the board (H337) |
 | T266 | One protocol version: the window takes it from the worker's hello (keeping a minimum it... | On the board (H338) |
