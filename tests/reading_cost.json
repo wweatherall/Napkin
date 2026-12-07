@@ -23133,6 +23133,91 @@
       "unresolved_read_paths": 1
     },
     {
+      "job": "H345",
+      "merge_date": "2026-12-07",
+      "merge_commit": "3d623171d503e8b7258f5cf455ffa0de528189cb",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "mixed",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T270.md": 4,
+        "BOARD.md": 3,
+        "docs/handoff-archive.md": 40,
+        "docs/handoff/H345-updater-safety.md": 29,
+        "docs/worker-feedback.md": 4,
+        "tools/UPDATE_OLD_FILES.py": 20,
+        "worker/session.py": 20,
+        "worker/test_op_contracts.py": 30,
+        "worker/test_update_old_files.py": 29,
+        "worker/update_old_files.py": 7
+      },
+      "changed_file_count": 11,
+      "lines_changed": 188,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "bc6d2538-900a-4e94-92fc-88bbf30da1a6",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796655433.892395,
+          "ended": 1796656311.026004
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "03_Past_Decisions/rulings/A44.md",
+        "tools/UPDATE_OLD_FILES.py",
+        "tools/featuretest.sh",
+        "worker/journal_file.py",
+        "worker/session.py",
+        "worker/test_op_contracts.py",
+        "worker/test_update_old_files.py",
+        "worker/update_old_files.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 5,
+          "unique": 974,
+          "repeated": 75
+        },
+        "tests": {
+          "files": 2,
+          "unique": 394,
+          "repeated": 7
+        },
+        "docs": {
+          "files": 1,
+          "unique": 9,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 229,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 926283,
+      "tokens_total": 2205729,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 21,
+        "search": 8,
+        "edit": 7,
+        "other": 12
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
       "job": "H347",
       "merge_date": "2026-12-07",
       "merge_commit": "f95b7829727f60a90974b6da255d79422b67a3d8",
