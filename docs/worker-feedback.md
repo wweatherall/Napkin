@@ -543,3 +543,6 @@
 ### 2026-12-07 10:08 — H344 (claude, 5dc865ca-d74a-4173-a05f-37b304cae803, first submit)
 - **How was working on this job in our code base?** Brief was clear; reading path pointed at the right files. Quick mode skips the physics tick, so my first test passed without the bug until I awaited physics frames.
 - **Any improvements you can think of?** A note in viewport/CLAUDE.md that physics-based picking in quick sections needs physics_frame awaits would save the first false pass.
+### 2026-12-07 10:11 — H348 (claude, 7283c344-cf5a-4e77-8335-f6609efd0a1c, first submit)
+- **How was working on this job in our code base?** Brief was clear; the monitor's history was stale so the live path was checked with a fake history file.
+- **Any improvements you can think of?** A CODEX_USAGE_DIR-style fixture in a test would keep the live path covered; workflow tools get no tests so none added.
