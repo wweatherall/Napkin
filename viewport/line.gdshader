@@ -9,10 +9,14 @@ uniform float width_px = 1.5;
 uniform float bias = 0.001;
 uniform float fade_start = 0.0;        // metres from the camera; 0 = no fade (the grid fades out with distance)
 uniform float fade_end = 0.0;
+uniform float dash_px = 0.0;           // > 0: dashed, dash_px on and gap_px off, measured on screen (the negative axes)
+uniform float gap_px = 0.0;
 
 varying float side;
 varying float half_px;
 varying float view_dist;
+varying float dash_dw;                 // screen distance times w, and w: their ratio is linear on screen
+varying float dash_w;
 
 void vertex() {
 	float hp;
@@ -21,10 +25,16 @@ void vertex() {
 	half_px = hp;
 	side = UV.y;
 	view_dist = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
+	if (dash_px > 0.0) {
+		dash_w = POSITION.w;
+		dash_dw = line_screen_dist(VERTEX, CUSTOM0.xyz, UV, MODELVIEW_MATRIX, PROJECTION_MATRIX, VIEWPORT_SIZE, bias, hp)
+				* POSITION.w;
+	}
 }
 
 void fragment() {
 	float a = color.a * line_coverage(side, half_px, width_px);
+	if (dash_px > 0.0) a *= dash_coverage(dash_dw / dash_w, dash_px, gap_px);
 	if (fade_end > fade_start) a *= 1.0 - smoothstep(fade_start, fade_end, view_dist);
 	ALBEDO = color.rgb;
 	ALPHA = a;
