@@ -669,7 +669,12 @@ class Model(*action_mixins()):
         s = m.Source
         if getattr(s, "SSRole", None) == "mirror-input":
             s = s.Links[0]
-        return s
+        return s.LinkedObject if getattr(s, "SSRole", "") == "mirror-placed-source" else s
+
+    @classmethod
+    def mirror_plane(cls, mirror):
+        placement = cls._parent_placement(mirror)
+        return placement.multVec(mirror.Base), placement.Rotation.multVec(mirror.Normal)
 
     @staticmethod
     def is_pd_body(obj):
@@ -797,7 +802,7 @@ class Model(*action_mixins()):
         editing a component instance edits the definition, through the instance's placement."""
         fr = Frame()
         while self.is_mirror(obj):
-            fr.mirror(obj.Base, obj.Normal)
+            fr.mirror(*self.mirror_plane(obj))
             obj = self.mirror_source(obj)
         if self.is_array_member(obj):
             fr.into(obj.Placement)
@@ -1256,7 +1261,11 @@ class Model(*action_mixins()):
         fitted = plane_fit.refit_changed(self, fit_inputs)
         if fitted:
             self.doc.recompute()  # One recompute for the entire affected fit batch.
-            changed = list(dict.fromkeys(list(changed or []) + fitted))
+        cut_stops = self._refresh_pd_cut_stops()
+        if cut_stops:
+            self.doc.recompute()
+        if fitted or cut_stops:
+            changed = list(dict.fromkeys(list(changed or []) + fitted + cut_stops))
         bad = [o.Label for o in self.doc.Objects if "Invalid" in o.State or "Error" in o.State]
         if bad:
             raise OpError(f"FreeCAD couldn't recompute: {', '.join(bad[:3])}")

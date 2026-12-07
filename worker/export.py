@@ -17,7 +17,7 @@ from common import HERE, V, is_line
 def to_world(model, obj, shape):
     """A shape in a board's own frame, as it appears for this body (instance / mirrored copy)."""
     if model.is_mirror(obj):
-        return to_world(model, model.mirror_source(obj), shape).mirror(obj.Base, obj.Normal)
+        return to_world(model, model.mirror_source(obj), shape).mirror(*model.mirror_plane(obj))
     s = shape.copy()
     s.transformShape(obj.Placement.toMatrix())
     return s

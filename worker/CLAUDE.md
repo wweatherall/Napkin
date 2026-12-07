@@ -58,7 +58,14 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
 - A cut pushed to the opposite face (op `"through": true`, `SSThrough`) uses native `PartDesign::Pocket`
   `Type = ThroughAll` with `SideType = Symmetric` (or expression-driven `LengthFwd`/`LengthRev` on legacy boards,
   `through_all`, I24): it stays through when the board changes.
-- components = App::Link; mirrors = Part::Mirroring; copied holes = Draft OrthoArray of the cutter.
+- Blind Pockets tied to another pocket's floor derive their Length from the two profile planes and the earlier
+  Pocket's Length (T59). A positive-depth stop on independently placed rectangular stock can use a native Length
+  expression with the picked plane's geometry. The worker checks cycle and detach rules when the model changes.
+- Fits on plain PartDesign stock use a fitted Pad with the original stock Pad and profile retained for geometric
+  resolution and detach. Parallel stops can drive the fitted Pad's Length. A sloped Slice at plane uses Up to Face
+  with a placed datum in the fitted Body. Butt and Fully reach still make square ends. The fit resolver retains
+  geometrically selected planes, resolves dependency order, and handles pauses and detaches. Legacy fits and fits
+  on already modified stock still use the existing fit feature.
 - Copies are linked (A22c, T12, A54, A55, A56, H317): single copies are `App::Link`s to the shared definition.
   A Move-copy row of a single `PartDesign::Body` is a native **`PartDesign::LinearPattern`** inside that Body
   (`AllowCompound = True`, `TransformMode = "Whole shape"`, `Mode = Spacing` for `Nx` or `Mode = Extent` for `/N`,
@@ -88,8 +95,9 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
 - A mirrored copy and its original form a mirror group (T26, A11b: an assembly with `SSKind` = `mirror`, op
   `"group"`); `mirror_plane` goes out in bodies.json. `move_assembly` moves each real board once and shifts each
   mirror's Base to keep it with the rest.
-- A component instance is mirrored through a Part::Compound wrapper (`SSRole` = `mirror-input`, A26): released
-  FreeCAD 1.1 mirrors an App::Link without its placement. Walk mirrors with `mirror_source()`, not `.Source`.
+- A whole placed Body is the input to Part Mirroring. Component instances and Bodies mirrored across a placed
+  App Part boundary use a Part Compound wrapper with the world-placed link (A26). Use `mirror_source()` for the
+  original board and `mirror_plane()` for the world plane.
 - All Napkin state lives on those objects (`BodyId`, `SSRole`, `RectId`, `SSMaterial`, `SSOp`, `SSGrain`,
   `SSHidden`).
 - Hidden boards (T28, I37): op `hide` sets `SSHidden`. FreeCAD's undo doesn't take `Visibility` back (it isn't in

@@ -880,7 +880,7 @@ class Session:
                                row=frames_rows[bid][1],
                                empty_slots=empty_slots.get(bid, []),
                                hidden=bool(getattr(obj, "SSHidden", False)),
-                               mirror_plane=([list(mirror.Base), list(unit(mirror.Normal))] if m.is_mirror(mirror) else [])))
+                               mirror_plane=([list(v) for v in m.mirror_plane(mirror)] if m.is_mirror(mirror) else [])))
         shared = {}
         for e in bodies:
             shared[e["family"]] = shared.get(e["family"], 0) + 1
