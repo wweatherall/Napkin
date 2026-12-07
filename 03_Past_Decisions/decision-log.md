@@ -38,7 +38,7 @@ One subject per decision; the Decisions column is generated.
 | Subject | Covers | Decisions |
 |---|---|---|
 | Product | What Shop Sketch is for and the feel it aims at. | I01, P04, P51 |
-| Architecture | The processes, the worker link, the app and the code's main boundaries. | A02, A03, A06, A08, A09, A27, A29, A30, A31, A33b, A34, A35, A40, A54, W13 |
+| Architecture | The processes, the worker link, the app and the code's main boundaries. | A02, A03, A06, A08, A09, A27, A29, A30, A31, A33b, A34, A35, A40, A54, A59, W13 |
 | Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A47, A48, I38, I42, I54, I55, I78, U01, U02, U03, U04 |
 | Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A53, A58, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95 |
 | Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77 |
@@ -104,6 +104,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | A35 | A protocol version: hello carries protocol (an integer, 1 now), defined once on each si... | Active |
 | A40 | All tools receive only ToolContext at setup. | Active |
 | A54 | Each board is a PartDesign Body (sketches placed by Placement, never attached to genera... | Active |
+| A59 | Napkin's old board layout (App::Part + Part::Extrusion boards, their Part::Cut/MultiFus... | Active |
 | W13 | One FreeCAD worker serves every window, each on its own document. | Active |
 
 ### Files, saving and undo
@@ -438,6 +439,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T259 | Row copies report the whole row's volume: the recorded Move suite's three /3 copies rea... | Open |
 | T260 | A filleted board's world_bbox is ~7.4 mm too big: OCCT's untessellated BoundBox bloats ... | Open |
 | T263 | A merge conflict leaves main mid-merge and MERGE_JOB.py --continue can't resume it: set... | Open |
+| T264 | Retire the old board layout: convert the last four old-layout files, then remove the Ap... | On the board (H336) |
 
 ## Tunables
 

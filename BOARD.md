@@ -73,6 +73,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H302 | large | Answered: for review | The Guide tool (T): grey dashed guides you snap to, saved with the model | [H302](docs/handoff/H302-guide-tool.md) |  |
+| H336 | large | **Ready** | Retire the old board layout | [H336](docs/handoff/H336-retire-old-board-layout.md) |  |
 
 <!-- end of job table -->
 
