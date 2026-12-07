@@ -17,7 +17,7 @@ import FreeCAD as App
 import Part
 import Sketcher
 from common import (
-    Frame, NORMAL_TOL, OpError, TOL, V, add_props, board_label, rotation_from, unit, vec,
+    Frame, NORMAL_TOL, OpError, PICK_TOL, TOL, V, add_props, board_label, rotation_from, unit, vec,
 )
 from naming import set_label
 
@@ -852,7 +852,9 @@ class Model(*action_mixins()):
         return g
 
     def resolve_face(self, ref):
-        """Find a planar face by geometry: matching outward normal and containing the point."""
+        """Find a planar face by geometry: matching outward normal and containing the point. The window's point
+        comes from its mesh (a few micrometres off the exact plane on a sloped face, H350), so the match allows
+        PICK_TOL; callers that need the plane itself take it from the face (plane_from does)."""
         obj = self.body(ref["body"])
         n_want = unit(vec(ref["normal"]))
         p = vec(ref["point"])
@@ -861,13 +863,13 @@ class Model(*action_mixins()):
             srf = f.Surface
             if srf.__class__.__name__ != "Plane":
                 continue
-            if abs((p - srf.Position).dot(srf.Axis)) > TOL:     # cheap: the point isn't on this face's plane
+            if abs((p - srf.Position).dot(srf.Axis)) > PICK_TOL:     # cheap: the point isn't on this face's plane
                 continue
             u0, u1, v0, v1 = f.ParameterRange
             n = f.normalAt((u0 + u1) / 2, (v0 + v1) / 2)
             if n.dot(n_want) < NORMAL_TOL:
                 continue
-            if f.distToShape(Part.Vertex(p))[0] < TOL:
+            if f.distToShape(Part.Vertex(p))[0] < PICK_TOL:
                 hits.append(f)
         if not hits:
             raise OpError(f"no face of '{ref['body']}' faces {list(ref['normal'])} through {list(ref['point'])}", about=[ref["body"]])
@@ -877,9 +879,13 @@ class Model(*action_mixins()):
 
     def plane_from(self, spec):
         if "on" in spec:
-            self.resolve_face(spec["on"])
-            n = unit(vec(spec["on"]["normal"]))
-            origin = vec(spec["on"]["point"])
+            _, face, wanted = self.resolve_face(spec["on"])
+            u0, u1, v0, v1 = face.ParameterRange
+            n = unit(face.normalAt((u0 + u1) / 2, (v0 + v1) / 2))
+            if n.dot(wanted) < 0:
+                n = n * -1
+            point = vec(spec["on"]["point"])
+            origin = point - n * (point - face.Surface.Position).dot(n)     # exactly on the face, not on the pick
             on = spec["on"]["body"]
         else:
             n = unit(vec(spec["normal"]))

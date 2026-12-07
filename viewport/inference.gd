@@ -127,9 +127,18 @@ func on_grid(p: Dictionary) -> Dictionary:
 	if not grid_enabled.call(): return p
 	var n: Vector3 = p["normal"]
 	var pt: Vector3 = p["point"]
+	var orig := pt
 	for i in 3:
 		if absf(n[i]) < 0.5:
 			pt[i] = snappedf(pt[i], grid)
+	# H350: on a sloped face the snapped point must stay on the face, or FreeCAD cannot find the face through it:
+	# the coordinate the normal points along follows the others (axis-aligned faces: no change).
+	var k := n.abs().max_axis_index()
+	if absf(n[k]) > 1e-6:
+		var drift := 0.0
+		for i in 3:
+			if i != k: drift += n[i] * (pt[i] - orig[i])
+		pt[k] = orig[k] - drift / n[k]
 	p["point"] = pt; p["snap"] = "grid"
 	return p
 

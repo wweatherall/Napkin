@@ -44,6 +44,7 @@ def material_card(key):
 V = App.Vector
 TOL = shared_fact("geometry_tolerance_mm")
 NORMAL_TOL = 0.999  # cosine
+PICK_TOL = 0.01  # mm: how far a window's picked point may sit from its face's exact plane (H350)
 
 # FreeCAD keeps 20 undo steps per document. Only its GUI applies the MaxUndoSize preference, and there is no
 # Python call to change it, so in freecadcmd it stays 20 (checked on 1.1.3 and 1.1.4). Undoing further back
