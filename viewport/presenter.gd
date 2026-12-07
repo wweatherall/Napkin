@@ -316,7 +316,7 @@ func build_grid_and_axes(parent: Node3D) -> ShaderMaterial:
 	grid.mesh.surface_set_material(0, grid_mat)
 	parent.add_child(grid)
 	var axis_names := ["X", "Y", "Z"]
-	var neg_dashes := int(AXIS_EXTENT / 20.0)
+	var neg_dashes := int(AXIS_EXTENT / 40.0)  # one dash per 40 mm, so a far axis still reads as dashed (William, 2026-12-06)
 	for ax in 3:
 		var dir := Geo.axis_vector(ax)
 		var color: Color = AXIS_LINE_COLORS[ax]
