@@ -57,6 +57,15 @@ class OpError(Exception):
         self.about = tuple(about)
 
 
+def is_line(edge):
+    """Whether an edge is straight. Where three fillets meet at a corner FreeCAD makes a curve Python can't name:
+    reading its .Curve raises TypeError ("undefined curve type"); such an edge is curved."""
+    try:
+        return isinstance(edge.Curve, Part.Line)
+    except TypeError:
+        return False
+
+
 def vec(a):
     return V(float(a[0]), float(a[1]), float(a[2]))
 

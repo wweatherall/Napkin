@@ -79,6 +79,24 @@ def run(ctx):
     ctx.step("fillet: two edges of an 18 mm face at 10 mm each run into each other",
              FIX + PLANK + [fillet("fil_f", sides, 10)], together)
 
+    # All twelve edges: three roundings meet at each corner, where FreeCAD makes edges whose curve Python can't name;
+    # the window's mesh export must still read them (William, 2026-12-06: the draft stayed, "undefined curve type").
+    box = [(a, b) for a, b in [((X, Y, z), (X + 600, Y, z)) for z in (0, 18)] + [((X, Y + 400, z), (X + 600, Y + 400, z)) for z in (0, 18)]
+           + [((X, Y, z), (X, Y + 400, z)) for z in (0, 18)] + [((X + 600, Y, z), (X + 600, Y + 400, z)) for z in (0, 18)]
+           + [((x, y, 0), (x, y, 18)) for x in (X, X + 600) for y in (Y, Y + 400)]]
+
+    def all_edges(st, a, b):
+        import os
+        try:
+            entries, _ = ctx.S.export(os.path.join(ctx.TESTDIR, "fillet-all-edges"))
+            err = None
+        except Exception as e:  # noqa: BLE001
+            entries, err = [], repr(e)
+        mesh = next((e.get("mesh") for e in entries if e.get("id") == "fil"), None)
+        return [ok(st, 3), ("the window's export reads the corners' edges", err is None and bool(mesh), err or mesh)]
+    ctx.step("fillet: all twelve edges at 5 mm export for the window", FIX + PLANK + [fillet("fil_f", [edge("fil", a, b) for a, b in box], 5)],
+             all_edges)
+
     ctx.step("fillet: an edge that isn't there is refused", FIX + PLANK + [fillet("fil_f", [edge(
         "fil", (X + 50, Y + 50, 18), (X + 70, Y + 50, 18))], 5)], lambda st, a, b: [
         ("refused", st[-1]["status"] == "failed" and "isn't on" in st[-1].get("message", ""), st[-1])])

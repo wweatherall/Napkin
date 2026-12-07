@@ -7,7 +7,7 @@ numbers. One PartDesign::Fillet per Body the edges belong to, all in the op's on
 copy's edges round its definition (every copy follows), a mirror's its source, as Push/Pull does (`edit_frame`).
 An edge FreeCAD can't round at that radius rejects the op, naming the edges and why (G10); the tool leaves out
 the edges it can see won't fit before it sends the op (I94)."""
-from common import OpError, Part, TOL, add_props, board_label, vec
+from common import OpError, Part, TOL, add_props, board_label, is_line, vec
 
 CONTRACT = {
     "type": "fillet",
@@ -44,7 +44,7 @@ class FilletActions:
             best = None
             for i, e in enumerate(shape.Edges):
                 if e.distToShape(va)[0] <= EDGE_TOL and e.distToShape(vb)[0] <= EDGE_TOL \
-                        and (e.Curve.TypeId != "Part::GeomLine" or e.distToShape(mid)[0] <= EDGE_TOL):
+                        and (not is_line(e) or e.distToShape(mid)[0] <= EDGE_TOL):
                     best = i
                     break
             if best is None:
