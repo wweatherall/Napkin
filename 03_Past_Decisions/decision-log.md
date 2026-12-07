@@ -492,5 +492,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | save_check.BOX_TOLERANCE_MM | 0.001 mm | a reopened object's bounding-box corner moving further than this counts as a change | worker/save_check.py | G09, T228 |
 | ARC_TANGENT_PX | 28 | How far, on screen in pixels, an arc's tangent end and tangent bulge at a corner (and the same-as-last start) catch the cursor. | viewport/tools/tool.gd | I88 |
 | TEST_LANES | 6 | How many heavy test processes (viewport windows, feature tests, full-suite runs) run at once on the machine; the rest wait for a clear lane. 0 turns lanes off | tools/lanes.py | P99 |
+| TOOLBAR_ICON_PX | 30 | Toolbar icon size in pixels (16-48); the icons are redrawn and the bars grow at once when preferences.json changes. | viewport/ui.gd (preferences.json) | I96, H327 |
 
 ## Details
