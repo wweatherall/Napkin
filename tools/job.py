@@ -2612,10 +2612,29 @@ def wake_open_integrator(root, live, detail, now, out=print, typer=None):
     return typed
 
 
+HOLDER_ACTIVE_MIN = 30
+
+
+def _active_lock_holder(root, now):
+    """The integrator lock's holder if it was active in the last HOLDER_ACTIVE_MIN minutes, else None."""
+    try:
+        import integrator
+        held = integrator.read(integrator.lock_path(root))
+        seen = datetime.datetime.strptime(held["seen"], "%Y-%m-%d %H:%M:%S").timestamp()
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return held.get("holder") if now - seen < HOLDER_ACTIVE_MIN * 60 else None
+
+
 def _integrator_pause_wait(root, launched, now, finder=None, detail="", out=print):
     """Why the hopper isn't launching an integrator, or None when it can: an integrator window is open (it is woken
     in its window instead, P97), or one was launched in the last few minutes and its window isn't up yet. Replaces
     the quiet-minutes launch (P74), which started a second integrator while William's was open but idle."""
+    held = _active_lock_holder(root, now)
+    if held:
+        # A holder working in a plain window (no integrator title) is invisible to live_integrators: the lock's
+        # last-active time is the sign it's there (2026-12-06: a second integrator launched beside an active one).
+        return f"integrator {held} active on the lock in the last {HOLDER_ACTIVE_MIN} min; not launching another"
     live = (finder or live_integrators)()
     if live:
         woke = wake_open_integrator(root, live, detail, now, out=out)
