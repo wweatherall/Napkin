@@ -45,7 +45,7 @@ const OP_PREFIXES := {
 	"property_edit": "pr", "rename": "rn", "fit": "ft", "unfit": "uf",
 	"rect": "r", "circle": "r", "polygon": "r", "line": "r", "arc": "r",
 	"new_board": "nb", "push_pull": "pp", "resize_stock": "rs",
-	"mirror": "m", "move": "mv", "make_unique": "mu", "detach": "dt", "make_assembly": "as", "ungroup": "ug", "array_number": "an", "fillet": "fl",
+	"mirror": "m", "move": "mv", "make_unique": "mu", "detach": "dt", "make_assembly": "as", "ungroup": "ug", "array_number": "an", "fillet": "fl", "solid": "sb",
 	"set_material": "sm", "turn_grain": "tg", "hide": "hd", "delete": "del",
 }
 
@@ -663,6 +663,7 @@ func _op_touches(op: Dictionary) -> Array:
 			var r := op_of(tg["rect"])
 			if not r.is_empty() and r["plane"].has("on"): return [r["plane"]["on"]["body"]]
 		if tg.has("face"): return [tg["face"]["body"]]
+	if op["type"] == "solid": return op.get("targets", [])
 	if op["type"] == "move": return op.get("targets", []) + ([op["cut"]["body"]] if op.has("cut") else [])
 	return []
 

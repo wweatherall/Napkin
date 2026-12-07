@@ -423,11 +423,11 @@ class Model(*action_mixins()):
     def draft_row_members(self, arr):
         """Yield ArrayMember objects for all live, non-external, non-deleted members of a Draft Link Array."""
         for slot_idx, entry in self.draft_active_slots(arr):
-            if entry.get("external") or entry.get("deleted"):
+            if entry.get("external") or entry.get("deleted") or entry.get("solid_consumed"):
                 continue
             if "parts" in entry:
                 for p in entry["parts"]:
-                    if not p.get("deleted") and not p.get("external"):
+                    if not p.get("deleted") and not p.get("external") and not p.get("solid_consumed"):
                         yield ArrayMember(self, arr, slot_idx, entry, part=p)
             else:
                 yield ArrayMember(self, arr, slot_idx, entry)
@@ -438,7 +438,8 @@ class Model(*action_mixins()):
             if entry.get("external") or entry.get("deleted") or not entry.get("assembly_id"):
                 continue
             members = [ArrayMember(self, arr, slot_idx, entry, part=p)
-                       for p in entry.get("parts", ()) if not p.get("deleted") and not p.get("external")]
+                       for p in entry.get("parts", ())
+                       if not p.get("deleted") and not p.get("external") and not p.get("solid_consumed")]
             for bid in entry.get("extra_bodies", ()):
                 extra = next((o for o in self.doc.Objects if getattr(o, "SSRole", "") == "body" and getattr(o, "BodyId", "") == bid), None)
                 if extra is not None:

@@ -144,6 +144,7 @@ func _make_presenter() -> void:
 	pres.name = "Presenter"
 	pres.m = self
 	pres.sel = sel
+	menus.bind_solids(sel, pres, doc.sync)
 	pres.mismatch_log = history.mismatch_log
 	if history.mismatch_log.enabled(test_mode): doc.mismatch_log = history.mismatch_log   # save checks (H281)
 	add_child(pres)
@@ -816,7 +817,7 @@ var _first_open := true
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 var op_contracts: Dictionary = {}   # op_type -> {"creates", "refers_to"} from hello (H298)
 # The worker reports its own (worker/serve.py PROTOCOL_VERSION) in hello; a worker speaking another isn't shared.
-const PROTOCOL_VERSION := 43
+const PROTOCOL_VERSION := 44
 
 
 func _send_open() -> void:

@@ -375,7 +375,8 @@ class MoveActions:
                 if self.outside_base(obj) == old_frame:
                     obj.Links = [row, *obj.Links[1:]]
             else:
-                placed = obj.Tool.Base
+                tool = obj.Tool
+                placed = tool if hasattr(tool, "SSLocalPlacement") else tool.Base
                 if obj.Base == old_frame:
                     obj.Base = row
             if placed is not None:

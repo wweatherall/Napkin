@@ -51,10 +51,10 @@ class VisibilityActions:
             old_vis = list(getattr(obj, "VisibilityList", ()))
             for slot_idx, entry in slots:
                 if "parts" in entry:
-                    vis = (not entry.get("external") and not entry.get("deleted")
-                           and any(not p.get("hidden") and not p.get("deleted") for p in entry["parts"]))
+                    vis = (not entry.get("external") and not entry.get("deleted") and not entry.get("solid_consumed")
+                           and any(not p.get("hidden") and not p.get("deleted") and not p.get("solid_consumed") for p in entry["parts"]))
                 else:
-                    vis = not entry.get("hidden") and not entry.get("external") and not entry.get("deleted")
+                    vis = not entry.get("hidden") and not entry.get("external") and not entry.get("deleted") and not entry.get("solid_consumed")
                 prev = old_vis[slot_idx] if slot_idx < len(old_vis) else True
                 if prev != vis:
                     try:
@@ -81,7 +81,7 @@ class VisibilityActions:
             elif role == "pattern-host":
                 lp = next((f for f in getattr(obj, "Group", ()) if self.is_linear_row(f)), None)
                 if lp is not None:
-                    any_vis = any(not e.get("hidden") and not e.get("deleted") and not e.get("external")
+                    any_vis = any(not e.get("hidden") and not e.get("deleted") and not e.get("solid_consumed") and not e.get("external")
                                   for _, e in self.draft_active_slots(lp))
                     self.show_outside_result(obj, self.outside_tip(lp), any_vis)
             elif role == "array" and self.is_draft_row(obj) and not self.is_linear_row(obj):
@@ -90,8 +90,8 @@ class VisibilityActions:
                     base.Visibility = False
                 slots = self.draft_active_slots(obj)
                 any_vis = any(
-                    (not e.get("external") and not e.get("deleted")
-                     and (any(not p.get("hidden") and not p.get("deleted") for p in e["parts"])
+                    (not e.get("external") and not e.get("deleted") and not e.get("solid_consumed")
+                     and (any(not p.get("hidden") and not p.get("deleted") and not p.get("solid_consumed") for p in e["parts"])
                           if "parts" in e else not e.get("hidden")))
                     for _, e in slots
                 )

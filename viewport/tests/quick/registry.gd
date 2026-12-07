@@ -67,6 +67,7 @@ func run() -> void:
 	if NativeMenu.has_feature(NativeMenu.FEATURE_GLOBAL_MENU):
 		var tools_menu: RID = menus.menus["Tools"]
 		for i in NativeMenu.get_item_count(tools_menu):
+			if NativeMenu.get_item_submenu(tools_menu, i).is_valid(): continue
 			menu.append([NativeMenu.get_item_tag(tools_menu, i), NativeMenu.get_item_text(tools_menu, i)])
 	else:
 		menu = labels
