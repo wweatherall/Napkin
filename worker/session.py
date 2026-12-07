@@ -33,6 +33,7 @@ from export import (
     material_color,
     material_of,
     remove_drawing_pages,
+    shape_fingerprint,
     shape_key,
     write_glb,
 )
@@ -663,7 +664,8 @@ class Session:
         """FreeCAD saved the file (A36): it becomes the live document. Actions the file doesn't hold (made since
         the revision FreeCAD opened) leave the list and are kept in the journal as dropped (T65); undo stops at the
         FreeCAD change, in this session and the next (the journal's floor). Returns the diff and replacement boards."""
-        before = self.board_marks()
+        need_marks = not (outdir and previous_boards is not None)
+        before = self.board_marks() if need_marks else None
         sig = self.disk_sig()
         folder = os.path.dirname(self.path)
         # FreeCAD returns the live document for the same path; load a sibling snapshot instead.
@@ -704,7 +706,7 @@ class Session:
             staged.model.show_as_hidden()
             staged._live_ties = staged._collect_ties()
             staged._broken_ties = {}
-            after = staged.board_marks()
+            after = staged.board_marks() if need_marks else None
             staged._capture_floor_bytes()
             boards = []
             if outdir:
@@ -901,20 +903,38 @@ class Session:
             key = (shape_key(obj), material_of(m, obj), component_of(m, obj),
                    tuple(round(c, 6) for c in m.grain_world(obj)))
             hit = _ENTRY_CACHE.get(bid)
+            ws = fp = None
             if not hit or hit[0] != key:
                 ws = ref.world_shape()
-                bb = _tight_bbox(ws)
+                fp = shape_fingerprint(ws)
                 dfn = ref.definition
-                tip = single_board_tip(dfn)
-                lb = _tight_bbox(tip.Shape) if tip is not None else bb
-                hit = (key, {"id": bid, "material": key[1], "component": key[2], "grain": list(key[3]),
-                             "across": [round(c, 6) for c in m.grain_world(obj, "across")],
-                             "world_bbox": [round(v, 6) + 0.0 for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)],
-                             "size": sorted([round(lb.XLength, 2), round(lb.YLength, 2), round(lb.ZLength, 2)]),
-                             "volume_mm3": round(ws.Volume, 1), "cuts": cuts_of(m, obj)})
-                _ENTRY_CACHE[bid] = hit
+                pl = getattr(obj, "Placement", None)
+                pl_key = tuple(round(v, 4) for v in (*pl.Base, *pl.Rotation.Q)) if pl is not None else ()
+                cuts_sig = tuple(
+                    (f.Name, getattr(f, "SSOp", ""), getattr(f, "SSOutsideTarget", ""))
+                    for f in getattr(dfn, "Group", [])
+                    if f.TypeId == "PartDesign::Pocket"
+                )
+                sec_key = (fp, key[1], key[2], key[3],
+                           tuple(round(c, 6) for c in m.grain_world(obj, "across")),
+                           pl_key, cuts_sig)
+                if hit and len(hit) == 3 and fp is not None and hit[2] == sec_key:
+                    hit = (key, hit[1], sec_key)
+                    _ENTRY_CACHE[bid] = hit
+                else:
+                    bb = _tight_bbox(ws)
+                    tip = single_board_tip(dfn)
+                    lb = _tight_bbox(tip.Shape) if tip is not None else bb
+                    hit = (key, {"id": bid, "material": key[1], "component": key[2], "grain": list(key[3]),
+                                 "across": [round(c, 6) for c in m.grain_world(obj, "across")],
+                                 "world_bbox": [round(v, 6) + 0.0 for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)],
+                                 "size": sorted([round(lb.XLength, 2), round(lb.YLength, 2), round(lb.ZLength, 2)]),
+                                 "volume_mm3": round(ws.Volume, 1), "cuts": cuts_of(m, obj)},
+                           sec_key)
+                    _ENTRY_CACHE[bid] = hit
             mat = hit[1]["material"]
-            bodies.append(dict(hit[1], stock_frame=frames_rows[bid][0], mesh=board_mesh_file(bid, obj, m, outdir),
+            bodies.append(dict(hit[1], stock_frame=frames_rows[bid][0],
+                               mesh=board_mesh_file(bid, obj, m, outdir, ws=ws, fp=fp),
                                color=list(material_color(mat)), family=ref.definition.Name,
                                array=getattr(obj, "SSArray", "") or "",
                                assembly=aid, assembly_kind=assembly_kinds.get(aid, ""),

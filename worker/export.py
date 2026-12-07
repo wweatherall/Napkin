@@ -9,6 +9,7 @@ import Part
 import hashlib
 import json
 import os
+import re
 import struct
 import materials as wood
 from board_kinds import BoardRef, row_kind
@@ -126,6 +127,24 @@ def material_color(key):
 
 
 _MESH_CACHE = {}
+_BREP_FLAG_RE = re.compile(r"(?m)^[01]{7}$")
+_NEG_ZERO_RE = re.compile(r"(?<!\S)-0(?=\s|$)")
+
+
+def shape_fingerprint(ws):
+    """Geometry fingerprint of a world shape that survives a document reopen/reload (unlike Shape.hashCode()).
+
+    Uses OCCT's exact B-Rep serialization with transient TShape flags and signed -0 normalized so identical
+    reopened/rebuilt geometry hits cache without re-tessellating (H351).
+    """
+    if ws is None or ws.isNull():
+        return None
+    try:
+        brep = ws.exportBrepToString()
+    except Exception:
+        return None
+    norm = _NEG_ZERO_RE.sub("0", _BREP_FLAG_RE.sub("", brep))
+    return hashlib.sha1(norm.encode("ascii", "ignore")).hexdigest()
 
 
 def shape_key(obj):
@@ -143,7 +162,12 @@ def mesh_of(bid, obj, model):
     hit = _MESH_CACHE.get(bid)
     if hit and hit[0] == sig:
         return hit[1]
-    verts, tris = model.world_shape(obj).tessellate(0.1)
+    ws = model.world_shape(obj)
+    fp = shape_fingerprint(ws)
+    if hit and len(hit) == 3 and fp is not None and hit[2] == fp:
+        _MESH_CACHE[bid] = (sig, hit[1], fp)
+        return hit[1]
+    verts, tris = ws.tessellate(0.1)
     pos, nor = [], []
     for a, b, c in tris:
         pa, pb, pc = verts[a], verts[b], verts[c]
@@ -157,12 +181,12 @@ def mesh_of(bid, obj, model):
         xs, ys, zs = pos[0::3], pos[1::3], pos[2::3]
         packed = (struct.pack(f"<{len(pos)}f", *pos), struct.pack(f"<{len(nor)}f", *nor), len(pos) // 3,
                   [min(xs), min(ys), min(zs)], [max(xs), max(ys), max(zs)])
-    _MESH_CACHE[bid] = (sig, packed)
+    _MESH_CACHE[bid] = (sig, packed, fp)
     return packed
 
 
 # ---------- per-board mesh files for the viewport (T3) ----------
-_MESH_FILES = {}    # (outdir, board id) -> (shape_key, the shape it was read from, the file's name)
+_MESH_FILES = {}    # (outdir, board id) -> (shape_key, the shape it was read from, the file's name, brep fingerprint)
 
 
 def _pv3(points):
@@ -174,20 +198,27 @@ def _pv3(points):
     return struct.pack("<II", 36, len(points)) + struct.pack(f"<{len(flat)}f", *flat)
 
 
-def board_mesh_file(bid, obj, model, outdir):
+def board_mesh_file(bid, obj, model, outdir, *, ws=None, fp=None):
     """The board's file: triangles and normals (model mm, Z-up; listed clockwise from outside, as Godot draws front
     faces), then FreeCAD's own edges and corners for snapping.
 
     Named from its contents (H266), so a board keeps its name across a reopen or a rebuild and the viewport keeps it
-    on screen. `shape_key` only says whether to tessellate again: FreeCAD's handles are new after a reopen. The shape
-    is kept with the key so a freed handle can't come back as another shape's."""
+    on screen. `shape_key` is the fast path within one document; across a reopen/reload/rebuild, `shape_fingerprint`
+    recognises unchanged geometry without re-tessellating (H351). The shape is kept with the key so a freed handle
+    can't come back as another shape's."""
     from plane_fit import _held_shape
     sig = shape_key(obj)
     folder = os.path.join(outdir, "meshes")
     old = _MESH_FILES.get((outdir, bid))
     if old and old[0] == sig and os.path.exists(os.path.join(folder, old[2])):
         return old[2]
-    ws = model.world_shape(obj)
+    if ws is None:
+        ws = model.world_shape(obj)
+    if fp is None:
+        fp = shape_fingerprint(ws)
+    if old and len(old) == 4 and fp is not None and old[3] == fp and os.path.exists(os.path.join(folder, old[2])):
+        _MESH_FILES[(outdir, bid)] = (sig, _held_shape(obj), old[2], fp)
+        return old[2]
     verts, tris = ws.tessellate(0.1)
     pos, nor = [], []
     for a, b, c in tris:
@@ -218,7 +249,7 @@ def board_mesh_file(bid, obj, model, outdir):
             os.remove(os.path.join(folder, old[2]))
         except OSError:
             pass
-    _MESH_FILES[(outdir, bid)] = (sig, _held_shape(obj), name)
+    _MESH_FILES[(outdir, bid)] = (sig, _held_shape(obj), name, fp)
     return name
 
 
