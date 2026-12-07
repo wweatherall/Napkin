@@ -509,3 +509,7 @@
 ### 2026-12-07 00:22 — H311 (codex, 01a24f10-8a3b-7bf0-ad47-c2083fe56d8e, first submit)
 - **How was working on this job in our code base?** The brief pinned the operation semantics and cube volumes. The scope answer let the Solid Tools drafts use the same confirmation and replacement lifecycle as the other tools.
 - **Any improvements you can think of?** Include overlapping receivers, a single linked copy, and a Draft component row in future Boolean briefs so the native storage and scope cases are exercised together.
+
+### 2026-12-07 08:19 — H339 (claude, 8504997e-82f9-471b-9f95-c66795f9e090, first submit)
+- **How was working on this job in our code base?** Clear brief. The real cause (api-request-blob rows blanking the claim's finish time) was not the several-jobs-in-one-session case the brief assumed; H332-H334 each had their own session. A print of the claim's finish time found it.
+- **Any improvements you can think of?** Say in the brief that a merge-time measuring step should be quick; a stray cat waiting on stdin cost me a 12-minute hang of my own making.
