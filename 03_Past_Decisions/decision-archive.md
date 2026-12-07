@@ -350,6 +350,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T264 | Retire the old board layout: convert the last four old-layout files, then remove the Ap... | Done |
 | T265 | Split worker/move.py: the row machinery (LinearPattern and Draft rows, spacing, nudges,... | Done |
 | T266 | One protocol version: the window takes it from the worker's hello (keeping a minimum it... | Done |
+| T267 | One board-kind layer in the worker: every module asks one adapter for a board's shape, ... | Done |
 | T268 | Keep the reading cost data current: tests/reading_cost.json was last refreshed 2026-11-... | Done |
 | T269 | Picking: Godot's ray against a board's trimesh collider can return the bottom face thro... | Done |
 | T270 | Old-file updater safety: update_old_files.py DEFAULT_PATHS includes William's 04_Napkin... | Done |

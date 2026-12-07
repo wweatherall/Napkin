@@ -424,7 +424,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T180 | Array properties: offset, span and number for a selected array, each calculated from th... | Parked |
 | T252 | Follow Me: sweep a profile along a path, a later option after Fillet (William, 2026-12-06) | Parked |
 | T253 | Shift-click selects everything between two picks (the shortest connected path of edges)... | Parked |
-| T267 | One board-kind layer in the worker: every module asks one adapter for a board's shape, ... | Open |
 | T271 | Saving edge case: after a crash during an outside-save wait, Keep Napkin's on the new w... | Open |
 | T272 | A fit's stored target point (SSTargetPoint) is set only when the fit is made, not after... | On the board (H346) |
 | T273 | Plane orientation through turns and reflections: define how a normal-only plane carries... | Open |
