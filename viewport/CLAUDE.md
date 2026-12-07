@@ -64,7 +64,7 @@ evaluator; this side predicts. The top-level CLAUDE.md has the overview; docs/pr
   and stops the worker, and writes worker.log. main keeps `PROTOCOL_VERSION`, opening the model and reconnects
   (`_send_open`, `_on_link_up`); `worker_client.gd` owns the socket.
 - `ui.gd` (T113): the interface, `m.ui`: the theme and palette (`c`, `box`), toolbar, Properties panel, status bar,
-  tooltip, toggle buttons and the save indicator. Main keeps the label nodes (`ui_hint`, `ui_sync`, `ui_tip`,
+  tooltip, toggle buttons and the save indicator. Toolbar buttons show icons from `icons/` (H323: `<id>.svg`, `<id>_dark.svg`; `ui.icon_for`, `set_button_face`; the name and key stay in the tooltip, the text label only where an icon is missing). Main keeps the label nodes (`ui_hint`, `ui_sync`, `ui_tip`,
   `ui_saved`); MeasureBox styles its box through `m.ui`.
 - `menus.gd` (T113): the native menus, `m.menus`: builds them (the Tools menu from the registry, Units, Wood), keeps
   their check marks and shows New / Open's dialogs. Toolbar buttons, menu items and keys.gd's shortcuts all call

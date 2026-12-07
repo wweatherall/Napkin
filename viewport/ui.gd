@@ -88,6 +88,36 @@ func _make_theme() -> Theme:
 	return t
 
 
+const ICON_PX := 20
+
+
+func icon_for(id: String) -> Texture2D:
+	"""The toolbar icon for a tool, toggle or action id (viewport/icons/<id>.svg, <id>_dark.svg on the dark bar; H323),
+	or null: that button keeps its text label. From source the SVG is drawn at twice its size for sharp edges; in
+	the built app (no loose file) the imported resource is used."""
+	var path := "res://icons/%s%s.svg" % [id, "_dark" if dark else ""]
+	if FileAccess.file_exists(path):
+		var img := Image.new()
+		if img.load_svg_from_string(FileAccess.get_file_as_string(path), 2.0 * ICON_PX / 24.0) == OK:
+			return ImageTexture.create_from_image(img)
+	if ResourceLoader.exists(path): return load(path)
+	return null
+
+
+func set_button_face(b: Button, id: String, label: String, tip: String) -> void:
+	"""An icon button (text label if the icon is missing); the tooltip keeps the name and key. The label stays in
+	the button's meta so tests can read what it stands for."""
+	b.set_meta("label", label)
+	b.tooltip_text = tip
+	var icon := icon_for(id)
+	if icon == null:
+		b.text = label
+		return
+	b.icon = icon
+	b.add_theme_constant_override("icon_max_width", ICON_PX)
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
 func _segments(items: Array, toggles: bool) -> PanelContainer:
 	var track := PanelContainer.new()
 	track.add_theme_stylebox_override("panel", box(c(Color(0.86, 0.86, 0.88), Color(0.24, 0.24, 0.26)), 7, Color(0, 0, 0, 0), 0, Vector2(2, 2)))
@@ -97,7 +127,7 @@ func _segments(items: Array, toggles: bool) -> PanelContainer:
 	var group := ButtonGroup.new()
 	for it in items:
 		var b := Button.new()
-		b.text = it[0]; b.tooltip_text = it[2]
+		set_button_face(b, it[1], it[0], it[2])
 		b.theme_type_variation = "Segment"
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
@@ -256,7 +286,7 @@ func make_ui() -> void:
 		return [label + suffix, tag, (label if tip.is_empty() else tip) + suffix]
 	for spec in [command.call("Undo", "undo", "⌘Z"), command.call("Redo", "redo", "⇧⌘Z"),
 			command.call("Drawing", "drawing", "D", "Drawing and cut list")]:
-		var b := Button.new(); b.text = spec[0]; b.tooltip_text = spec[2]; b.focus_mode = Control.FOCUS_NONE
+		var b := Button.new(); set_button_face(b, spec[1], spec[0], spec[2]); b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(m.menus.run.bind(spec[1]))
 		row.add_child(b)
 	var gap := Control.new(); gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -264,7 +294,7 @@ func make_ui() -> void:
 	row.add_child(_segments([command.call("Grid snap", "grid", "G", "Snap to a 10 mm grid"),
 			command.call("New board", "newboard", "B", "Pushing a profile drawn on a face makes a separate board")], true))
 	var properties_button := Button.new()
-	properties_button.text = "Properties"
+	set_button_face(properties_button, "properties", "Properties", "Properties")
 	properties_button.focus_mode = Control.FOCUS_NONE
 	properties_button.pressed.connect(func():
 		m.properties_panel.visible = not m.properties_panel.visible
