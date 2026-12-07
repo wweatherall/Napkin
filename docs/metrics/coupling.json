@@ -13,6 +13,20 @@
    "H331"
   ]
  },
+ "tools/job.py": {
+  "changed_with": {
+   "docs/follow-ups.md": 1,
+   "docs/integrator.md": 2,
+   "tools/integrate.py": 1,
+   "worker/scenario/87_fillet.py": 1,
+   "worker/session.py": 1
+  },
+  "missed_in": [
+   "H334",
+   "H331",
+   "H339"
+  ]
+ },
  "tools/launch.py": {
   "changed_with": {
    "AGENTS.md": 1,
