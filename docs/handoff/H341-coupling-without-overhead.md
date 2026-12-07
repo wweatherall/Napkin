@@ -1,6 +1,6 @@
 ### H341 — Coupling findings without integrator overhead
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: claude
+Author: Claude (integrator) | Date: 2026-12-07 | Status: answered | For: claude
 
 Completes: T286
 
