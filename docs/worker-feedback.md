@@ -517,3 +517,6 @@
 ### 2026-12-07 08:35 — H341 (claude, f86f2bb4-e0f5-4a9f-8fb8-4b263ad3ddd5, first submit)
 - **How was working on this job in our code base?** Brief was clear; its check 'lists today's twelve files' can't hold with a 20-job window that also drops entries (3 now).
 - **Any improvements you can think of?** Briefs could say which window defines the list when also asking for self-dropping entries.
+### 2026-12-07 08:38 — H336 (gemini, 146cbcb3-0fcd-45ab-b170-67e09c1a24f1, first submit)
+- **How was working on this job in our code base?** The brief's reading path, explicit Keep list, and verify-first conversion step made retiring the old layout surgical and safe.
+- **Any improvements you can think of?** Note in future briefs when a listed model file (like models/model.FCStd) is gitignored and only in the main checkout, and fix tools/freecad_probe.py's bytes/str endswith bug on timeout.

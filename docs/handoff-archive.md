@@ -21438,3 +21438,201 @@ Follow-up: Grouping only a subset of boards inside a repeated component needs ne
 Result: 7f5e33d2; day gate passes (682 viewport, 1,830 deep scenario checks), all six recorded suites match on 33e1a613; native PartDesign Boolean for single-Body results and native Part Cut, MultiFuse or MultiCommon for row, component and Trim results. Ten overlapping 100 mm cubes united in 125 ms by worker apply on this Mac.
 
 Resolution: merged into main by the integrator, 2026-12-07.
+
+### H302 — The Guide tool (T): grey dashed guides you snap to, saved with the model
+
+Author: Claude (integrator) | Date: 2026-12-05 | Status: answered | For: large
+
+Completes: T244
+
+References: I90 (William, 2026-12-05: guidelines like SketchUp's, grey like unrealised shapes; Napkin's own for now,
+saved with the model, FreeCAD builds nothing); I91 (T is the Guide tool; Turn grain moves to Shift+T; replaces I33);
+G03 (work as SketchUp does: its Tape Measure tool is the model for the gesture); I03 (one snapping engine); A44
+(the journal lives in the file); T243 (research on how FreeCAD could hold guides later: keep the op simple enough to
+translate).
+
+Today: nothing makes construction lines. Move draws temporary axis guides (presenter.gd `draw_guides`), and
+selection_view.gd draws dashed lines from segments. Inference (viewport/inference.gd `snap`, `point`) snaps to
+endpoints, midpoints and edges of boards and drawn profiles. T turns grain (viewport/keys.gd, menus.gd "Turn grain
+90° (T)"). Every op the window sends is applied by the worker inside one FreeCAD transaction
+(worker/session.py `_apply`), and sync takes ops back by counting `ok` entries and calling `doc.undo()` that many
+times (`sync`, `n_undo`).
+
+Reading path: viewport/tools/CLAUDE.md (adding a tool); line_tool.gd (a tool making a saved
+op and registering its drawing); inference.gd `snap` → `point` (where a new snap kind joins, in SketchUp's order);
+profiles.gd `register_line` and how saved lines are rebuilt from ops on open and undo; worker/visibility.py (the
+smallest op with a CONTRACT); worker/op_contracts.py; worker/session.py `_apply` and `sync`; docs/protocol.md
+"Operation payloads".
+
+Touches: viewport/tools/guide_tool.gd (new), viewport/inference.gd, viewport/presenter.gd, viewport/profiles.gd,
+viewport/tool_context.gd, viewport/keys.gd, viewport/menus.gd, viewport/main.gd (`PROTOCOL_VERSION`),
+viewport/test_tools.gd, viewport/test_tool_context.gd, viewport/tests/quick/registry.gd, viewport/tests/quick/wood.gd,
+viewport/tests/quick/guides.gd (new), viewport/tools/CLAUDE.md, viewport/CLAUDE.md, worker/guide.py (new),
+worker/session.py, worker/serve.py (`PROTOCOL_VERSION`), worker/test_op_contracts.py, worker/scenario/ (a new
+numbered file), docs/protocol.md.
+
+Request:
+1. Two op types, each with a CONTRACT in worker/guide.py: `guide` with `point` (mm, required) and `direction`
+   (unit vector, optional: absent means a guide point, a small grey cross), and `delete_guides` (no fields: removes
+   every guide). Their handlers change nothing in FreeCAD. Add them to docs/protocol.md's op table and raise
+   `PROTOCOL_VERSION` to 41 in worker/serve.py, viewport/main.gd and docs/protocol.md together (the hello's
+   `op_contracts` changes).
+2. The worker must take back an op that made no FreeCAD change without undoing anything else: record whether the
+   op opened an undo step (compare `doc.UndoCount` before and after, or skip the transaction for these types), and
+   count only those in `n_undo`. This keeps sync's undo count right after a guide (see What can fail).
+3. The Guide tool, `viewport/tools/guide_tool.gd`: `TOOL` id `guide`, label `Guide`, tip `Guide (T)`, key `KEY_T`,
+   order 45 (after Push/Pull). Gesture, as SketchUp's Tape Measure:
+   - press on an edge (not an end) and move: a guide parallel to that edge follows the cursor in the face's plane;
+     click (or release after a drag, I43) or type a distance to place it at that offset;
+   - press on an endpoint, midpoint or other point and move: a dashed measuring line follows; click or type a
+     distance to place a guide point there, along the line from the first point;
+   - double-click an edge: a guide along the edge itself.
+   The measurements box label is `Distance`. Esc cancels the gesture. hint(): `Guide: drag from an edge for a
+   parallel guide, or from a point for a guide point; type a distance`.
+4. Drawing: guides are infinite lines drawn as long dashed lines (to ±10 m along the direction, from `point`),
+   grey `Color(0.4, 0.4, 0.4)` dashed like selection_view.gd; guide points a small grey cross. Built from the op
+   list like saved lines (on open, undo, redo, rejection), through the presenter; tools reach them through `ctx`.
+5. Snapping (one engine, I03): inference snaps to a guide as `on guide` (in the order endpoint > midpoint >
+   guide crossing > on edge > on guide, within `edge_px`), to a guide point as `endpoint`, and to where a guide
+   crosses another guide or a board or profile edge as `guide crossing` (within `snap_px`). Every tool gets them.
+   Give them a `SNAP_COLORS` entry each (grey for `on guide`, the endpoint green for `guide crossing`).
+6. Edit > Delete Guides: one `delete_guides` op (undoable). Guides aren't selectable yet: say so in the Result line
+   as a follow-up.
+7. Keys (I91): T opens the Guide tool through its TOOL key; Turn grain moves to Shift+T in keys.gd, and the Wood
+   menu item reads `Turn grain 90° (⇧T)`. The quick wood step that presses `KEY_T` (tests/quick/wood.gd) sends
+   Shift+T with the physical Shift events (H210).
+8. Guides change nothing FreeCAD builds: drawings, export and bodies.json are untouched; the scenario file checks
+   that a model with guides has the same boards and volumes as without.
+
+What can fail:
+- A guide op records no FreeCAD undo step, and a later sync that takes it back calls `doc.undo()` once too often,
+  undoing the op before it. Check: a scenario step adds a cut, then a guide, then syncs without the guide: the cut
+  is still there and nothing was rebuilt.
+- Reopening a model with guides: they come back from the journal, and the worker applies them without error.
+  Check: quick guides section reopens its own file (`own_file`) and finds the guide drawn and snappable.
+- Undo of a guide and of Delete Guides shows at once (A28's remembered states include drawn guides).
+
+Checks: quick section `guides`: a parallel guide 50 mm off a plank's edge (typed `50`), a guide point, a Rectangle
+corner snapping to a guide crossing (tip shows `guide crossing`), undo removes the guide, Delete Guides removes all,
+T opens the tool and Shift+T turns grain; registry lists include `Guide`; the scenario file above; op contract
+tests; quick test and gate pass.
+
+Result line: the snap order chosen if it differed; anything about the gesture that felt unlike SketchUp; follow-ups
+(selecting and deleting one guide, hiding guides).
+
+Brief effort: files_read=9 questions=3 revisions=0 full=false
+Kind: feature
+
+Response — Codex, 2026-12-06: `codex/h302-guide-tool`, implementation `9d9f558d`. Implements I90 and I91 using protocol 41. Napkin saves guide lines, guide points and Delete Guides in the model journal. The presenter rebuilds the active guides on document sync so undo and redo show immediately. Snapping follows endpoint, midpoint, guide crossing, on edge, then on guide. Guide crossings include board and profile edges.
+
+Napkin chooses a line or point from the starting snap. It supports I43 drag-release and extends an edge on double-click. SketchUp documents separate line and point modes. [SketchUp guide gestures](https://help.sketchup.com/en/using-guides)
+
+From FreeCAD: The deep guide scenario confirmed that guide actions leave the native object and board lists and cut volumes intact. Removing a guide suffix, including after reopen, took zero FreeCAD undo steps and preserved the cut without rebuilding. Saving another guide preserved the existing GLB file.
+
+Changed from the brief: `viewport/document.gd` registers the two journal op IDs and `viewport/measure_box.gd` routes Guide through the existing typed-length evaluator.
+Changed from the brief: `worker/model.py` skips recompute and fit work for journal-only handlers, so a guide makes no FreeCAD changes.
+Changed from the brief: `viewport/ui.gd` reduces horizontal segment padding to keep all tool labels visible at the existing 1280 px toolbar width.
+Changed from the brief: `worker/scenario/99_op_registry.py` includes the two new ops and their mixin in the registry check.
+Changed from the brief: `viewport/main.gd` wires the presenter to the document's sync signal and the Edit menu to the document's op entry point. It shows the guide snap in the tooltip.
+Changed from the brief: The commit hook regenerated `docs/dependency-map.md` for the new files.
+Follow-up: Select and delete an individual guide.
+Follow-up: Hide and show guides.
+
+The parallel gate hit the job runner limit under heavy load. The passing rerun batched script parsing and ran one viewport window at a time with the same checks.
+
+Result: 9d9f558d; full gate passed with 618 viewport, 1,687 deep FreeCAD scenario and 339 op contract checks, all six recorded suites matched; T makes saved grey guides and points, Shift+T turns grain, and Delete Guides undoes immediately. Follow-ups are selecting and deleting one guide and hiding guides.
+
+### H336 — Retire the old board layout
+
+Author: Claude (integrator) | Date: 2026-12-07 | Status: resolved | For: large
+
+Completes: T264
+
+References: A59 (William, 2026-12-07: retire the old layout once the last files are converted), A54 (each board is
+a PartDesign Body; it said to keep the old reader until the converter is verified: this job is that verification),
+A57, A58 and H318 (new paths that deliberately use Part features: keep them), A44 (journal inside the file), G02.
+
+Today: new models are all PartDesign Bodies, but the worker still builds and edits the pre-A54 layout for old files:
+`App::Part` boards holding a `Part::Extrusion` (worker/model.py `extrusion`, ~1129), shared cut and join runs
+(`Part::Cut` with an `SSRole = cutters` compound, `Part::MultiFuse` with `SSRole = merge-run`, model.py ~1205),
+`through_all`'s `LengthFwd`/`LengthRev` expressions on those boards (push.py ~70), the `App::Part` branches beside
+`is_pd_body` checks (push.py, move.py, fillet.py, plane_fit.py, assembly.py, export.py), and `.napkin.json` /
+`.shopsketch.json` side-file folding (update_old_files.py `fold_legacy_journal`, `legacy_sidecars`; session.py ~468).
+Four Napkin-made files still use the old layout: `04_Napkin_Drawings/Array example.FCStd`,
+`04_Napkin_Drawings/morror array holes.FCStd`, `models/model.FCStd`, `examples/holed_panel.FCStd`.
+
+Reading path: worker/CLAUDE.md (the model-structure bullets); worker/update_old_files.py `update_paths(...,
+partdesign=True)` and `_doc_needs_partdesign`; worker/model.py `is_pd_body`, `extrusion`, the run code ~1200;
+worker/push.py `through_all` and its callers; `python3 tools/dependency_map.py callers worker/model.py:extrusion`.
+
+Touches: the four files above, worker/model.py, worker/push.py, worker/move.py, worker/fillet.py,
+worker/plane_fit.py, worker/assembly.py, worker/export.py, worker/session.py, worker/update_old_files.py,
+worker/object_properties.py, worker tests that build old-layout boards, worker/CLAUDE.md, docs/protocol.md if a field
+goes.
+
+Request:
+1. Convert the four files with `update_old_files.py --partdesign`. Copy each original first to
+   `04_Napkin_Drawings/old-layout-backup/` (or beside `models/` and `examples/`), committed. For each, open the
+   converted file in the worker and compare with the original: board count, each board's volume and world box,
+   cut count, and the journal's op list. Put the comparison script in probes/H336-convert/ (P96) and its table in
+   the response. A file that doesn't match stops the job: report it, change nothing else.
+2. Then remove what only old-layout boards use: the `App::Part` + `Part::Extrusion` board build and edit paths,
+   the cutters / merge-run runs on them, the through-cut expressions on them, and side-file folding. Opening an
+   old-layout file (or one with a side file) is refused with a message naming `tools/UPDATE_OLD_FILES.py
+   --partdesign`, the way side files are refused today, so the converter stays the way in.
+3. Keep, and say so in the response: everything A57, A58, H311 and H318 build on purpose with Part features (the
+   outside stack over Draft rows and components, `Part::Cut`/`MultiFuse`/`MultiCommon` solid tools, sketch
+   extrusions used as tools); the old fit feature (H318 still uses it on already-changed stock); `App::Placement`
+   array holders (assembly rows with mirrors still use them); and `share_piece` (push_tool.gd ~550 still sends it).
+   The converter itself stays.
+4. Tests that build old-layout boards on purpose: convert them to the new layout or delete them if they only
+   covered removed code; `worker/test_update_old_files.py` keeps covering the converter and the refusal.
+
+Checks: the conversion table matches for all four files; the full gate (`GATE_FULL=1`, recorded suites included)
+passes; opening an unconverted copy of `holed_panel.FCStd` is refused with the message.
+
+Result line: the four files' comparison (matched or not), lines removed, and what was kept and why.
+
+Kind: refactor
+
+#### Response — Gemini (2026-12-07)
+
+Branch: `gemini/h336-retire-old-board-layout` | Commit: `1935eb87`
+
+**1. Conversion verification (`probes/H336-convert/`)**
+
+Originals backed up and committed in `04_Napkin_Drawings/old-layout-backup/` and `examples/old-layout-backup/` before running `tools/UPDATE_OLD_FILES.py --partdesign`. Comparison script in `probes/H336-convert/compare.py` (results in `probes/H336-convert/results.md`):
+
+| File | Boards (orig -> conv) | Max vol diff (mm^3) | Max box diff (mm) | Cuts (orig -> conv) | Ops (orig -> conv, exact) | Match |
+|---|---:|---:|---:|---:|---:|---|
+| `04_Napkin_Drawings/Array example.FCStd` | 14 -> 14 | 0.0000 | 0.0000 | 5 -> 5 | 47 -> 47 (yes) | PASS |
+| `04_Napkin_Drawings/morror array holes.FCStd` | 14 -> 14 | 0.0000 | 0.0000 | 0 -> 0 | 14 -> 14 (yes) | PASS |
+| `examples/holed_panel.FCStd` | 1 -> 1 | 0.0000 | 0.0000 | 32 -> 32 | 66 -> 66 (yes) | PASS |
+| `models/model.FCStd` *(gitignored, main checkout only)* | 7 -> 7 (replay) | 0.0000 | 0.0000 | — | 77 -> 77 (yes) | SKIPPED by `--partdesign` (`floor: 32` + `NapkinFloor.FCStd`); replay matches 0.0000 |
+
+**2. Removed (-711 / +240 lines across 16 `worker/` files, net -471 lines)**
+- `worker/model.py`: removed `is_array`, `is_cut_run`, `is_merge_run`, `tools_of`, `replace_tool`, `boolean` (`cutters` / `merge-run` runs); narrowed `is_board_container` to `PartDesign::Body`.
+- `worker/push.py`: removed `through_all`, `tie_to_floor`, `_cut_far_level`, old `Part::Cut` branches in `_find_floor_cutter` and `_detach_floor_cuts`, old `Part::Extrusion` branch in `tie_pd_pocket_to_floor`, and the non-`PartDesign::Body` fallback in `op_push_pull`.
+- `worker/move.py`: removed `App::Part` board branches in `op_make_component`, `as_component`, `copy_body`, and Draft Ortho row creation; removed old `Part::Cut` branches in `cutter_of` and `move_cut`.
+- `worker/fillet.py`: removed the old-board refusal guard in `op_fillet` (old-layout files are now refused on open).
+- `worker/plane_fit.py`, `worker/assembly.py`, `worker/export.py`, `worker/object_properties.py`: removed `App::Part` board branches, `Part::Extrusion` board inspection (`PanelValues.is_cut` / `extrusions`), and `Part::Cut` / `tools_of` cut-box reading.
+- `worker/session.py`: updated `OLD_FILE_MSG` to name `tools/UPDATE_OLD_FILES.py --partdesign`, added `_has_old_layout_boards(doc)` to refuse pre-A54 `App::Part` boards/definitions and `cutters`/`merge-run` runs on open alongside side-file refusal.
+- `worker/update_old_files.py`: removed `fold_legacy_journal` and `_folded_journal`; updated `_doc_needs_partdesign` and `convert_to_partdesign` (`_legacy_world_shapes`) so the converter reads old-layout shapes and journals directly without opening through `Session`.
+- Tests and docs: updated `worker/CLAUDE.md`, `worker/test_update_old_files.py` (covers converter + `OLD_FILE_MSG` refusal on unconverted `holed_panel.FCStd` with and without sidecar and `Array example.FCStd`), `worker/test_partdesign_bodies.py`, `worker/test_draft_arrays.py`, `worker/scenario/99_bookcase.py`, and `worker/scenario/99_level_trail.py`.
+
+**3. Kept (and why)**
+- A57/A58/H311/H318 Part features: the outside stack over Draft rows and components, `Part::Cut`/`Part::MultiFuse`/`Part::MultiCommon` solid tools (`worker/solid_tools.py`), and `Model.extrusion` sketch extrusions used as tools (`worker/push.py` outside/row tools).
+- `Part::Plane` (`plane_feature`) and `Part::Feature` (`face_feature`): still used for standalone rectangle/line-profile drawings in `Rectangles`.
+- Old fit feature (`PlaneFit` / `SSFitCorners` / `SSStock`): H318 still uses it on already-changed stock.
+- `App::Placement` array holders: assembly rows with mirrors still use them.
+- `share_piece`: `viewport/tools/push_tool.gd` still sends it and historic models replay it.
+- `worker/update_old_files.py --partdesign` converter and `legacy_sidecars` / `OLD_SIDECAR_SUFFIX` constants (used by `session.py` to refuse files with side files).
+
+**4. Verification**
+- `GATE_FULL=1 bash tools/TEST_BEFORE_MERGING.sh` on `1935eb87`: **GATE PASS** (parse, full feature suite including deep scenario and `test_update_old_files.py` refusal of unconverted `holed_panel.FCStd`, quick viewport 682 passed / 0 failed, recorded viewport suites, compare suites, field audit).
+
+Changed from the brief: `models/model.FCStd` is gitignored (`models/*` in `.gitignore`) and exists only in the main checkout, and has `floor: 32` + `NapkinFloor.FCStd` so `--partdesign` leaves it untouched; we did not touch the main checkout or weaken the converter's outside-edit floor guard, and verified via journal replay in our worktree that all 7 boards match to 0.0000 mm^3 / 0.0000 mm.
+For the integrator: `models/model.FCStd` in the main checkout is gitignored and still old-layout (with `floor: 32`); back it up and convert/replay it locally if William wants it upgraded after merge.
+Result: 1935eb87; GATE_FULL=1 passed (quick 682/0, full features + deep scenario + recorded suites + compare suites + field audit); 3 tracked files converted with 0.0000 mm^3 / 0.0000 mm diff (models/model.FCStd gitignored + floor=32, replay matches 0.0000), probe in probes/H336-convert/; removed 711 lines (+240, net -471) across 16 worker files (App::Part boards, cutters/merge-run runs, through_all/tie_to_floor, side-file folding) and refused old-layout/sidecar files naming tools/UPDATE_OLD_FILES.py --partdesign; kept A57/A58/H311/H318 Part features (outside stack, solid tools, sketch extrusion tools), old fit feature, App::Placement array holders, share_piece, and the --partdesign converter.
+
+Resolution: merged into main by the integrator, 2026-12-07.

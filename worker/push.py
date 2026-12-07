@@ -1,10 +1,9 @@
 """Rectangles and Push/Pull: new boards, cuts and joins, through-cuts (I24), pocket-floor ties (T59).
 
 Auto-discovered `PushActions`: handles rect, rectangle/circle/polygon/line-profile/region pushes, through-cuts
-(`SSThrough`, `through_all`; does not imply arbitrary face-attachment), pocket-floor ties (`_find_floor_cutter`,
-`tie_to_floor`, `SSTiedTo`, `_detach_floor_cuts`), `edge_fit`, and `resize_stock` (returning sibling `BodyId`s via
-`plane_fit.family_bodies`). Consecutive cuts share `Part::Cut` with compound cutters; consecutive additions use
-`Part::MultiFuse` (older per-op chains remain supported). Cutter identity follows `SSOp` (`cutter_of`/`tools_of`)."""
+(`SSThrough`, `Type = ThroughAll`), pocket-floor ties (`_find_floor_cutter`, `tie_pd_pocket_to_floor`,
+`SSTiedTo`, `_detach_floor_cuts`), `edge_fit`, and `resize_stock` (returning sibling `BodyId`s via
+`plane_fit.family_bodies`)."""
 import json
 import math
 import re
@@ -60,71 +59,15 @@ class PushActions:
     def _has_expr(obj, prop):
         return any(path.lstrip(".") == prop for path, _ in getattr(obj, "ExpressionEngine", []))
 
-    @staticmethod
-    def _cut_far_level(src, axis, sign):
-        edge = "XYZ"[axis] + ("Max" if sign > 0 else "Min")
-        return getattr(src.Base.Shape.BoundBox, edge) + sign * src.LengthFwd.Value
-
     # ---------- operations ----------
-    @staticmethod
-    def through_all(ext, plane, run_base, direction, level_pt):
-        """A cut pushed to the opposite face (I24): its length follows the board instead of a number. It runs to
-        the far side of the board (as it was before this run of cuts) plus 1 mm, and back past the face it was
-        drawn on by as much as the board has grown on that side since. Make the board thicker or thinner in
-        FreeCAD and the hole stays through. Only for axis-aligned pushes (all of them, today)."""
-        u = unit(direction)
-        axis = PushActions._axis_of(u)
-        if axis is None:
-            return
-        A = "XYZ"[axis]
-        bb = run_base.Shape.BoundBox
-        lo, hi = getattr(bb, A + "Min"), getattr(bb, A + "Max")
-        level = level_pt[axis]
-        P, B = plane.Name, run_base.Name
-        if u[axis] < 0:            # cutting toward the board's low side
-            fwd = f"({P}.Shape.BoundBox.{A}Min - {B}.Shape.BoundBox.{A}Min) * 1mm + 1mm"
-            grown = f"{B}.Shape.BoundBox.{A}Max - {P}.Shape.BoundBox.{A}Max - {hi - level!r}"
-        else:
-            fwd = f"({B}.Shape.BoundBox.{A}Max - {P}.Shape.BoundBox.{A}Max) * 1mm + 1mm"
-            grown = f"{P}.Shape.BoundBox.{A}Min - {B}.Shape.BoundBox.{A}Min - {level - lo!r}"
-        ext.setExpression("LengthFwd", fwd)
-        ext.setExpression("LengthRev", f"(({grown}) > 0 ? ({grown}) : 0) * 1mm")
-
-    @staticmethod
-    def tie_to_floor(ext, plane, floor_ext, direction):
-        """A cut made up to a pocket's floor (T59, I26b): its length follows the floor cutter's depth."""
-        u = unit(direction)
-        axis = PushActions._axis_of(u)
-        if axis is None:
-            return
-        A = "XYZ"[axis]
-        NB, FB, FE = plane.Name, floor_ext.Base.Name, floor_ext.Name
-        if u[axis] < 0:
-            fwd = f"({NB}.Shape.BoundBox.{A}Min - {FB}.Shape.BoundBox.{A}Min) * 1mm + {FE}.LengthFwd"
-        else:
-            fwd = f"({FB}.Shape.BoundBox.{A}Max - {NB}.Shape.BoundBox.{A}Max) * 1mm + {FE}.LengthFwd"
-        ext.setExpression("LengthFwd", fwd)
-
     @staticmethod
     def tie_pd_pocket_to_floor(pock, sk, floor_feat, direction):
         """A PartDesign::Pocket made up to another pocket's floor (T59, I26b): its Length follows the floor pocket's depth."""
         u = unit(direction)
-        if floor_feat.TypeId == "PartDesign::Pocket":
-            fsk = floor_feat.Profile[0]
-            offsets = [f"({u[i]!r}) * ({fsk.Name}.Placement.Base.{axis} - {sk.Name}.Placement.Base.{axis})"
-                       for i, axis in enumerate("xyz") if abs(u[i]) > 1e-9]
-            expr = " + ".join([f"{floor_feat.Name}.Length", *offsets])
-        else:
-            axis = PushActions._axis_of(u)
-            if axis is None:
-                return
-            A = "XYZ"[axis]
-            a = "xyz"[axis]
-            FB, FE = floor_feat.Base.Name, floor_feat.Name
-            if u[axis] < 0:
-                expr = f"({sk.Name}.Placement.Base.{a} - {FB}.Shape.BoundBox.{A}Min * 1mm) + {FE}.LengthFwd"
-            else:
-                expr = f"({FB}.Shape.BoundBox.{A}Max * 1mm - {sk.Name}.Placement.Base.{a}) + {FE}.LengthFwd"
+        fsk = floor_feat.Profile[0]
+        offsets = [f"({u[i]!r}) * ({fsk.Name}.Placement.Base.{axis} - {sk.Name}.Placement.Base.{axis})"
+                   for i, axis in enumerate("xyz") if abs(u[i]) > 1e-9]
+        expr = " + ".join([f"{floor_feat.Name}.Length", *offsets])
         pock.setExpression("Length", expr)
 
     @staticmethod
@@ -156,9 +99,8 @@ class PushActions:
         return False
 
     def _find_floor_cutter(self, container, direction, face_normal, point, *, include_outside=False):
-        """Find the first Part::Extrusion or PartDesign::Pocket cutter in container whose far end is the floor at (point, face_normal)."""
+        """Find the first PartDesign::Pocket cutter in container whose far end is the floor at (point, face_normal)."""
         u = unit(direction)
-        axis = self._axis_of(u)
         if unit(face_normal).dot(u) > -NORMAL_TOL:
             return None
         patterns = {}
@@ -167,39 +109,23 @@ class PushActions:
                 for orig in getattr(o, "Originals", []):
                     patterns[orig.Name] = o
         for b in container.Group:
-            if b.TypeId == "PartDesign::Pocket":
-                if getattr(b, "SSOutsideTarget", "") and not include_outside:
-                    continue
-                if getattr(b, "SSThrough", False) or getattr(b, "Type", "") == "ThroughAll" or self._has_expr(b, "Length2"):
-                    continue
-                sk, sd = self._pd_pocket_dir(b)
-                if sk is None or (sd - u).Length > 1e-6:
-                    continue
-                if abs((point - sk.Placement.Base).dot(sd) - b.Length.Value) <= TOL:
-                    if self._pd_point_in_pocket_profile(sk, point):
+            if b.TypeId != "PartDesign::Pocket":
+                continue
+            if getattr(b, "SSOutsideTarget", "") and not include_outside:
+                continue
+            if getattr(b, "SSThrough", False) or getattr(b, "Type", "") == "ThroughAll" or self._has_expr(b, "Length2"):
+                continue
+            sk, sd = self._pd_pocket_dir(b)
+            if sk is None or (sd - u).Length > 1e-6:
+                continue
+            if abs((point - sk.Placement.Base).dot(sd) - b.Length.Value) <= TOL:
+                if self._pd_point_in_pocket_profile(sk, point):
+                    return b
+                lp = patterns.get(b.Name)
+                if lp is not None and int(getattr(lp, "Occurrences", 1)) > 1:
+                    step = getattr(lp, "SSCutStep", V())
+                    if any(self._pd_point_in_pocket_profile(sk, point - step * k) for k in range(1, int(lp.Occurrences))):
                         return b
-                    lp = patterns.get(b.Name)
-                    if lp is not None and int(getattr(lp, "Occurrences", 1)) > 1:
-                        step = getattr(lp, "SSCutStep", V())
-                        if any(self._pd_point_in_pocket_profile(sk, point - step * k) for k in range(1, int(lp.Occurrences))):
-                            return b
-                continue
-            if b.TypeId != "Part::Cut" or axis is None:
-                continue
-            sign = 1.0 if u[axis] > 0 else -1.0
-            for t in self.tools_of(b):
-                src = t.Base if self.is_array(t) else t
-                if src is None or src.TypeId != "Part::Extrusion" or src.Base is None:
-                    continue
-                if getattr(src, "SSThrough", False) or self._has_expr(src, "LengthRev"):
-                    continue
-                if src.Base.Shape.isNull() or t.Shape.isNull() or src.Dir.Length < 1e-12:
-                    continue
-                sd = unit(src.Dir)
-                if self._axis_of(sd) != axis or (sd - u).Length > 1e-6:
-                    continue
-                if abs(self._cut_far_level(src, axis, sign) - point[axis]) <= TOL and t.Shape.isInside(point, TOL, True):
-                    return src
         return None
 
     def _detach_floor_cuts(self, board, face_normal, point):
@@ -208,41 +134,19 @@ class PushActions:
         p = fr.pt(point)
         fn = unit(fr.dir(face_normal))
         for b in c.Group:
-            if b.TypeId == "PartDesign::Pocket" and getattr(b, "SSTiedTo", ""):
-                sk, sd = self._pd_pocket_dir(b)
-                if sk is None:
-                    continue
-                if fn.dot(sd) > -NORMAL_TOL:
-                    continue
-                if (abs((p - sk.Placement.Base).dot(sd) - b.Length.Value) <= TOL
-                        and self._pd_point_in_pocket_profile(sk, p)):
-                    val = b.Length.Value
-                    b.setExpression("Length", None)
-                    b.Length = val
-                    b.SSTiedTo = ""
-                    if hasattr(b, "SSTiedBoard"):
-                        b.SSTiedBoard = ""
+            if b.TypeId != "PartDesign::Pocket" or not getattr(b, "SSTiedTo", ""):
                 continue
-            if b.TypeId != "Part::Cut":
+            sk, sd = self._pd_pocket_dir(b)
+            if sk is None or fn.dot(sd) > -NORMAL_TOL:
                 continue
-            for t in self.tools_of(b):
-                src = t.Base if self.is_array(t) else t
-                if src is None or src.TypeId != "Part::Extrusion" or src.Base is None:
-                    continue
-                if not getattr(src, "SSTiedTo", ""):
-                    continue
-                if src.Base.Shape.isNull() or t.Shape.isNull() or src.Dir.Length < 1e-12:
-                    continue
-                sd = unit(src.Dir)
-                axis = self._axis_of(sd)
-                if axis is None or fn.dot(sd) > -NORMAL_TOL:
-                    continue
-                sign = 1.0 if sd[axis] > 0 else -1.0
-                if abs(self._cut_far_level(src, axis, sign) - p[axis]) <= TOL and t.Shape.isInside(p, TOL, True):
-                    val = src.LengthFwd.Value
-                    src.setExpression("LengthFwd", None)
-                    src.LengthFwd = val
-                    src.SSTiedTo = ""
+            if (abs((p - sk.Placement.Base).dot(sd) - b.Length.Value) <= TOL
+                    and self._pd_point_in_pocket_profile(sk, p)):
+                val = b.Length.Value
+                b.setExpression("Length", None)
+                b.Length = val
+                b.SSTiedTo = ""
+                if hasattr(b, "SSTiedBoard"):
+                    b.SSTiedBoard = ""
 
     def op_rect(self, op):
         rid = op["id"]
@@ -1164,47 +1068,4 @@ class PushActions:
             return changed
         if c.Tip is None:
             raise OpError(f"'{on}' has no solid yet", about=[on])
-        if self.is_pd_body(c):
-            return self._push_partdesign(op, target, c, fr, world_face, n, on, pl, loose, geom)
-        if pl is not None:
-            kind, args = geom
-            if kind == "poly":
-                base = self.face_feature(fr.shape(world_face), f"{tgt['rect']} outline")
-            else:
-                if kind == "ngon":
-                    p0, ex, ey, radius, sides = args
-                elif kind == "circle":
-                    p0, ex, ey, radius = args
-                else:
-                    p0, ex, ey = args
-                lp0, lex, ley = fr.pt(p0), fr.dir(ex), fr.dir(ey)
-                if kind == "ngon":
-                    base = self.polygon_feature(lp0, lex, ley, radius, sides, f"{tgt['rect']} again",
-                                                existing=pl if loose else None)
-                elif kind == "circle":
-                    base = self.circle_feature(lp0, lex, ley, radius, f"{tgt['rect']} again", existing=pl if loose else None)
-                elif loose:
-                    base = self.plane_feature(lp0, lex, ley, "", existing=pl)
-                else:
-                    base = self.plane_feature(lp0, lex, ley, f"{tgt['rect']} again")
-        else:
-            base = self.face_feature(fr.shape(world_face), f"{oid} face")
-        before = c.Tip.Shape
-        run_base = c.Tip.Base if (d < 0 and self.is_cut_run(c.Tip)) else c.Tip
-        ext = self.extrusion(base, fr.dir(n * d), d, f"{oid} push")
-        through = bool(op.get("through")) and d < 0
-        floor_ext = None
-        if to_face is not None:
-            floor_ext = self._find_floor_cutter(
-                c, fr.dir(n * d), fr.dir(vec(to_face["normal"])), fr.pt(vec(to_face["point"])))
-        tied_to = (getattr(floor_ext, "SSOp", "") or floor_ext.Name) if floor_ext is not None else ""
-        add_props(ext, SSOp=oid, SSTiedTo=tied_to, **({"SSThrough": True} if through else {}))
-        self.put_in(c, base, ext)
-        if through:
-            self.through_all(ext, base, run_base, fr.dir(n * d), fr.pt(world_face.CenterOfMass))
-        elif floor_ext is not None:
-            self.tie_to_floor(ext, base, floor_ext, fr.dir(n * d))
-        b = self.boolean(c, ext, d, oid)
-        self.doc.recompute()
-        self.check_result(before, b.Shape, d)
-        return [on]
+        return self._push_partdesign(op, target, c, fr, world_face, n, on, pl, loose, geom)

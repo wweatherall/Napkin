@@ -380,7 +380,7 @@ def main():
         sn.close()
 
         # 6. Old-file converter replays a journal with an array into Draft Ortho Link Array
-        src_old = ROOT / "04_Napkin_Drawings" / "morror array holes.FCStd"
+        src_old = ROOT / "04_Napkin_Drawings" / "old-layout-backup" / "morror array holes.FCStd"
         if src_old.exists():
             dst_old = os.path.join(tmp, "morror_copy.FCStd")
             shutil.copy2(src_old, dst_old)

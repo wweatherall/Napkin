@@ -1275,6 +1275,16 @@ def push_main(s):
     return s
 
 
+def _other_open_job(root, tid, hid):
+    """True if a brief still in docs/handoff (open or queued) other than hid names tid as its Item or Completes."""
+    import glob, re
+    pat = re.compile(rf"^(?:Item|Completes):.*\b{re.escape(tid)}\b", re.M)
+    for path in glob.glob(os.path.join(root, "docs", "handoff", "H*.md")):
+        if os.path.basename(path).split("-")[0] != hid and pat.search(open(path, encoding="utf-8").read()):
+            return True
+    return False
+
+
 def draft_results(root, results, name, say, completes=(), merge_ref="HEAD"):
     """Step 8: append each Result line to its Work list row, mark Completes: items Done, and commit it on its own;
     show a short summary. True if made."""
@@ -1286,6 +1296,10 @@ def draft_results(root, results, name, say, completes=(), merge_ref="HEAD"):
     for hid, tid, commit, rest in results:
         step = f"step merged ({hid})" if tid not in completes_set else None
         rel, what = record_result(root, tid, commit, rest, merge, step=step)
+        if step and not _other_open_job(root, tid, hid):
+            # No job left for the item: without this note it stays Open with nothing coming (2026-12-07: eleven did).
+            say(f"for you: {tid} has no job left on the board after {hid}: mark it Done "
+                f"(python3 tools/log.py set {tid} --status Done) or write its next job")
         if rel:
             changed.add(rel); items.append(f"{tid} ({hid})")
             summaries.append(format_result_summary(tid, hid, commit, rest, merge))

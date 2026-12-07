@@ -6,8 +6,7 @@ Rewrites:
 - `push_pull` with `resize_stock: true` on a face -> `resize_stock` (T159, I74)
 - `status.json` `push_pull` entries that created a body -> `new_board`
 - `ShopSketch*` Meta keys, `ShopSketchFloor.FCStd`, `shopsketch-journal/0.1`, and `.shopsketch.json` sidecars -> Napkin (T139)
-- a pre-A42 `<model>.napkin.json` (and `<model>.floor.FCStd`) beside a model -> folded into the .FCStd as Napkin's
-  first save after opening would (`fold_legacy_journal`, A44); then the side files (`legacy_sidecars`) go
+- `--partdesign`: replay a pre-A54 `App::Part` `.FCStd` file's journal into PartDesign Bodies (A54, A59)
 
 Reports and leaves untouched:
 - `push_pull` with `edge_fit` on a face (H198's old shape)
@@ -430,94 +429,6 @@ def update_fcstd(path, warnings):
     return True
 
 
-def _folded_journal(j, ok_rev, file_ok):
-    """The NapkinJournal a first save after opening writes (Session._journal): only ops that succeeded."""
-    kept = [(op, st) for op, st in zip(j.get("ops", []), j.get("status", []))
-            if isinstance(st, dict) and st.get("status") == "ok"]
-    out = {"format": JOURNAL_FORMAT, "rev": ok_rev,
-           "ops": [op for op, _ in kept],
-           "status": [{k: st[k] for k in ("status", "changed", "message", "ms") if k in st} for _, st in kept],
-           "floor": min(int(j.get("floor", 0) or 0), len(kept)) if file_ok else len(kept),
-           "dropped": list(j.get("dropped", [])),
-           "reserved_ids": sorted(j.get("reserved_ids", [])), "id_owners": dict(j.get("id_owners", {}))}
-    if isinstance(j.get("floor_copy"), dict):
-        out["floor_copy"] = dict(j["floor_copy"])
-    return out
-
-
-def fold_legacy_journal(path, warnings):
-    """Fold a pre-A42 `<model>.napkin.json` (and its `.floor.FCStd`) into the model (A44), then remove the side
-    files. A journal that matches the file gives what a first save gives: the next revision,
-    NapkinJournal, NapkinFloor.FCStd inside the zip and NapkinContentSha256. One that doesn't (FreeCAD saved the
-    file since) is folded without a content hash, so the model opens as changed outside Napkin, as it did before;
-    an unreadable one is only removed. Returns True if anything changed."""
-    path = Path(path)
-    sidecars = legacy_sidecars(path)
-    present = [Path(p) for p in sidecars.values() if os.path.exists(p)]
-    if not present or not path.exists() or not zipfile.is_zipfile(path):
-        return False
-    try:
-        j = json.loads(Path(sidecars["journal"]).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        j = None
-    if not (isinstance(j, dict) and j.get("format") == JOURNAL_FORMAT and isinstance(j.get("ops"), list)):
-        if os.path.exists(sidecars["journal"]):
-            warnings.append(f"{path}: its .napkin.json isn't a Napkin journal; removed, the model opens as changed outside Napkin")
-        j = None
-    if j is not None:
-        with zipfile.ZipFile(path, "r") as zin:
-            entries = {item.filename: zin.read(item.filename) for item in zin.infolist()}
-        root = ET.fromstring(entries["Document.xml"])
-        meta_map = root.find("./Properties/Property[@name='Meta']/Map")
-        meta = {i.get("key"): i for i in meta_map.findall("Item")}
-        meta_rev = int(meta["NapkinRev"].get("value") or 0) if "NapkinRev" in meta else 0
-        file_ok = int(j.get("rev", -1)) == meta_rev and j.get("file_sha256") == _sha256_file(path)
-        rev = meta_rev + 1 if file_ok else meta_rev
-        new_j = _folded_journal(j, rev, file_ok)
-        floor_bytes = None
-        fc = new_j.get("floor_copy")
-        if file_ok and new_j["floor"] > 0 and isinstance(fc, dict) and os.path.exists(sidecars["floor_file"]):
-            data = Path(sidecars["floor_file"]).read_bytes()
-            if hashlib.sha256(data).hexdigest() == fc.get("sha256"):
-                floor_bytes = data
-        values = {"NapkinJournal": json.dumps(new_j, separators=(",", ":"))}
-        if file_ok:
-            values["NapkinRev"] = str(rev)
-        for item in list(meta_map.findall("Item")):
-            if item.get("key") in values or item.get("key") in ("NapkinOps", "ShopSketchOps", "NapkinContentSha256"):
-                meta_map.remove(item)
-        for k, v in values.items():
-            ET.SubElement(meta_map, "Item", key=k, value=v)
-        new_entries = {n: d for n, d in entries.items() if n != "NapkinFloor.FCStd" or not file_ok}
-        if floor_bytes is not None:
-            new_entries["NapkinFloor.FCStd"] = floor_bytes
-        if file_ok:
-            meta_map.set("count", str(len(meta_map.findall("Item"))))
-            new_entries["Document.xml"] = ET.tostring(root, encoding="utf-8", xml_declaration=True)
-            ET.SubElement(meta_map, "Item", key="NapkinContentSha256", value=_compute_content_sha256(new_entries))
-        meta_map.set("count", str(len(meta_map.findall("Item"))))
-        new_entries["Document.xml"] = ET.tostring(root, encoding="utf-8", xml_declaration=True)
-        fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp")
-        os.close(fd)
-        try:
-            with zipfile.ZipFile(tmp_name, "w", zipfile.ZIP_DEFLATED) as zout:
-                for name, data in new_entries.items():
-                    zout.writestr(name, data)
-            os.replace(tmp_name, path)
-        except BaseException:
-            try:
-                os.unlink(tmp_name)
-            except OSError:
-                pass
-            raise
-    for p in present:
-        try:
-            os.remove(p)
-        except OSError:
-            pass
-    return True
-
-
 def update_json(path, warnings, fcstd_sha_map=None):
     """Update a journal or status .json file. Returns True if changed."""
     path = Path(path)
@@ -624,12 +535,6 @@ def update_paths(paths=None, out=None, err=None, *, partdesign=False):
         if update_json(f, warnings, fcstd_sha_map=fcstd_sha_map):
             changed_files.append(f)
             print(f"updated {f}", file=out)
-
-    for f in fcstds:      # after the .json pass: a .shopsketch.json is a .napkin.json by now (and its hashes current)
-        if fold_legacy_journal(f, warnings):
-            if f not in changed_files:
-                changed_files.append(f)
-            print(f"folded {f}", file=out)
 
     _update_a47_fcstds(fcstds, changed_files, warnings, out, partdesign=partdesign)
 
@@ -1090,17 +995,46 @@ def update_a47_fcstd(path, warnings, out=None):
     return True
 
 
-def _doc_needs_partdesign(doc, model):
+def _doc_needs_partdesign(doc, model=None):
     """True when `doc` has any legacy App::Part board/definition (pre-A54) or legacy App::Placement array (pre-H317)."""
-    for o in model.bodies().values():
-        if o.TypeId == "App::Part":
-            return True
     for o in doc.Objects:
-        if getattr(o, "SSRole", "") == "definition" and o.TypeId == "App::Part":
+        role = getattr(o, "SSRole", "")
+        if role in ("body", "definition") and o.TypeId == "App::Part":
             return True
-        if getattr(o, "SSRole", "") == "array" and o.TypeId == "App::Placement":
+        if role == "array" and o.TypeId == "App::Placement":
             return True
     return False
+
+
+def _legacy_world_shapes(doc):
+    """Read {BodyId: world_shape} directly from an old-layout FreeCAD document (without Session)."""
+    from model import Model
+    model = Model(doc)
+    shapes = {}
+    for o in doc.Objects:
+        if getattr(o, "SSRole", "") != "body" or not getattr(o, "BodyId", ""):
+            continue
+        bid = o.BodyId
+        if o.TypeId == "App::Part":
+            tip = getattr(o, "Tip", None)
+            if tip is not None and not tip.Shape.isNull():
+                pl = model._parent_placement(o).multiply(o.Placement)
+                shapes[bid] = tip.Shape.transformed(pl.toMatrix())
+        elif o.TypeId == "App::Link" and getattr(o.LinkedObject, "TypeId", "") == "App::Part":
+            tip = getattr(o.LinkedObject, "Tip", None)
+            if tip is not None and not tip.Shape.isNull():
+                pl = model._parent_placement(o).multiply(o.Placement)
+                shapes[bid] = tip.Shape.transformed(pl.toMatrix())
+        elif o.TypeId == "Part::Mirroring":
+            if not o.Shape.isNull():
+                pl = model._parent_placement(o)
+                shapes[bid] = o.Shape.transformed(pl.toMatrix()) if not pl.isIdentity(1e-9) else o.Shape.copy()
+        else:
+            shapes[bid] = model.world_shape(o).copy()
+    for bid, obj in model.bodies().items():
+        if bid not in shapes:
+            shapes[bid] = model.world_shape(obj).copy()
+    return shapes
 
 
 def _shapes_equivalent(old_shape, new_shape, tol=1e-2):
@@ -1121,8 +1055,7 @@ def convert_to_partdesign(path, warnings, out=None):
     compare solid occupancy and board IDs after save/reopen, and replace atomically only when they match.
     Files with no journal or an outside-edit floor are left as they are, saying so."""
     import FreeCAD as App
-    from model import Model
-    from session import Session, content_sha256
+    from session import Session, content_sha256, parse_units
 
     out = sys.stdout if out is None else out
     path = Path(path)
@@ -1137,9 +1070,12 @@ def convert_to_partdesign(path, warnings, out=None):
     meta = {i.get("key"): i.get("value") for i in meta_map.findall("Item")} if meta_map is not None else {}
 
     doc = App.openDocument(str(path))
-    model = Model(doc)
-    needs_pd = _doc_needs_partdesign(doc, model)
-    App.closeDocument(doc.Name)
+    try:
+        doc.recompute()
+        needs_pd = _doc_needs_partdesign(doc)
+        old_shapes = _legacy_world_shapes(doc) if needs_pd else {}
+    finally:
+        App.closeDocument(doc.Name)
     if not needs_pd:
         return False
 
@@ -1163,18 +1099,16 @@ def convert_to_partdesign(path, warnings, out=None):
         warnings.append(f"{path}: has an outside-edit floor or external FreeCAD edits; left as is")
         return False
 
-    s_old = Session(str(path))
-    try:
-        old_ids = set(s_old.model.bodies().keys())
-        old_shapes = {bid: s_old.model.world_shape(obj).copy() for bid, obj in s_old.model.bodies().items()}
-        ops = [e["op"] for e in s_old.applied]
-        old_rev = s_old.rev
-        old_units = s_old.units
-        old_dropped = list(s_old.dropped)
-        old_reserved = sorted(s_old.ids.reserved)
-        old_owners = dict(s_old.ids.owners)
-    finally:
-        s_old.close()
+    old_ids = set(old_shapes.keys())
+    if isinstance(j.get("status"), list) and len(j["status"]) == len(j["ops"]):
+        ops = [op for op, st in zip(j["ops"], j["status"]) if isinstance(st, dict) and st.get("status") == "ok"]
+    else:
+        ops = list(j["ops"])
+    old_rev = meta_rev
+    old_units = parse_units(meta.get("NapkinUnits"))
+    old_dropped = list(j.get("dropped", []))
+    old_reserved = sorted(j.get("reserved_ids", []))
+    old_owners = dict(j.get("id_owners", {}))
 
     fd, sibling_tmp = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.stem}.pd-", suffix=".FCStd")
     os.close(fd)

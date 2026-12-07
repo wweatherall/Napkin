@@ -683,7 +683,7 @@ class Model(*action_mixins()):
 
     @staticmethod
     def is_board_container(obj):
-        return obj is not None and obj.TypeId in ("PartDesign::Body", "App::Part") and hasattr(obj, "Tip")
+        return obj is not None and obj.TypeId == "PartDesign::Body" and hasattr(obj, "Tip")
 
     @staticmethod
     def _parent_placement(obj):
@@ -1168,65 +1168,6 @@ class Model(*action_mixins()):
         if distance > 0 and len(result.Solids) > len(base.Solids):
             raise OpError("the new piece doesn't touch the board it was drawn on")
         return result.Volume
-
-    @staticmethod
-    def is_array(obj):
-        return getattr(getattr(obj, "Proxy", None), "__class__", type(None)).__name__ == "Array"
-
-    @staticmethod
-    def is_cut_run(obj):
-        return obj is not None and obj.TypeId == "Part::Cut" and getattr(obj.Tool, "SSRole", None) == "cutters"
-
-    @staticmethod
-    def is_merge_run(obj):
-        return obj is not None and obj.TypeId == "Part::MultiFuse" and getattr(obj, "SSRole", None) == "merge-run"
-
-    def tools_of(self, b):
-        """The pieces a boolean cuts away (or adds): each is an extrusion, or a Draft array made from one."""
-        if self.is_cut_run(b):
-            return list(b.Tool.Links)
-        if self.is_merge_run(b):
-            return list(b.Shapes[1:])
-        return [b.Tool] if getattr(b, "Tool", None) is not None else []      # one boolean per op (older files)
-
-    def replace_tool(self, b, old, new):
-        if self.is_cut_run(b):
-            b.Tool.Links = [new if t == old else t for t in b.Tool.Links]
-        elif self.is_merge_run(b):
-            b.Shapes = [new if t == old else t for t in b.Shapes]
-        else:
-            b.Tool = new
-
-    def boolean(self, container, tool_feat, distance, oid):
-        """Back-to-back cuts on a board share one Part::Cut whose tool is a compound of all the cutters, and
-        back-to-back merges one Part::MultiFuse (Q20). FreeCAD's booleans slow down along a chain (Q18): one
-        boolean per run keeps every edit about as fast as the first. Each op is still one undo step."""
-        tip = container.Tip
-        if distance < 0 and self.is_cut_run(tip):
-            tip.Tool.Links = tip.Tool.Links + [tool_feat]
-            return tip
-        if distance > 0 and self.is_merge_run(tip):
-            tip.Shapes = tip.Shapes + [tool_feat]
-            return tip
-        if distance < 0:
-            cutters = self.doc.addObject("Part::Compound", "Cutters")
-            cutters.Label = f"{oid} cutters"
-            add_props(cutters, SSRole="cutters")
-            cutters.Links = [tool_feat]
-            b = self.doc.addObject("Part::Cut", "Cut")
-            b.Base = tip
-            b.Tool = cutters
-            b.Label = f"{oid} cuts"
-            self.put_in(container, cutters)
-        else:
-            b = self.doc.addObject("Part::MultiFuse", "Fuse")
-            b.Shapes = [tip, tool_feat]
-            b.Label = f"{oid} merges"
-            add_props(b, SSRole="merge-run")
-        b.Refine = True
-        add_props(b, SSOp=oid)
-        self.set_tip(container, b)
-        return b
 
     def op_new_board(self, op):
         """Create a new board from a profile or region, optionally fitted to another board (I74)."""

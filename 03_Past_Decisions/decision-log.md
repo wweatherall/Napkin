@@ -395,7 +395,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T37 | Merge branches (U03): explicit command, preview, independent edits first, conflicts fla... | Parked |
 | T38 | Push to another piece's surface with a choice of which piece is cut (I34, Codex S17). | Parked |
 | T59 | Face ties for cuts and pocket floors: a cut or pocket made up to a face stays tied to i... | Parked |
-| T63 | The colour cue for tied faces (from T14). | Open |
+| T63 | The colour cue for tied faces (from T14). | On the board (H343) |
 | T65 | When a FreeCAD save dropped Shop Sketch actions, ask: re-apply them on top, or keep Fre... | Parked |
 | T68 | One undo step per user action (from T35). | Parked |
 | T69 | Typed corrections that don't rewrite kept versions (from T35). | Parked |
@@ -406,44 +406,49 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T99 | Choose the Paint Bucket's key (Q14): B is 'New board' today (I04b) but the Paint Bucket... | Parked |
 | T111 | Preferences: a window for the user's settings; first, the default units a new model (or... | Parked |
 | T118 | 3-Point Circle: draw a circle from three points on its edge (like FreeCAD's 3-point cir... | Parked |
-| T132 | Integrator startup friction: (1) startup.py brief prints a ready-to-run 'integrator.py ... | Open |
 | T133 | Polygon: scrolling the mouse wheel between the centre click and the radius click change... | Parked |
 | T135 | Reorganize the organization and code-base folders (principles, habits, case law, person... | Parked |
 | T137 | Decimal commas for European typing of measurements. | Parked |
 | T141 | William tries the Polygon tool by eye in a rebuilt app (tools/BUILD_THE_APP.sh). | Open |
 | T152 | Thin the tests without losing coverage: research how others do it (coverage-guided test... | Parked |
 | T153 | Generated tests: inputs made fresh each run (a random seed, printed so a failure can be... | Parked |
-| T161 | Think through plane-fit face numbering: faces are 0-5 (Left..Top) on plain stock but 't... | Open |
 | T163 | Suspected bug (found by H179's T161 proposal): flipping a board (mirror with replace) t... | Open |
 | T164 | Find a home for (or delete) Napkin's three top-level reference docs: 'Codex's suggestio... | Open |
 | T165 | User test for William, one day after the fit rulings are built (I76, I77): try fits und... | Open |
 | T167 | William's notes from a session in Napkin (2026-11-28), as written: blue is select & 2D ... | Parked |
 | T168 | Keep the array when one copy inside it is moved: a FreeCAD array that holds a per-copy ... | Parked |
-| T169 | Build I82 (components and arrays the SketchUp way): check each part against the app, fi... | Open |
-| T172 | Dense tests: a few front-line tests that fail for whatever would fail many others (a lo... | Open |
-| T174 | One quota reader: a 'quota left now' function in comitatus/09_Tools/MEASURE_TOKEN_USE.p... | Open |
-| T175 | Measure what agents read per job, from their saved transcripts (ChatGPT's review, 2026-... | Open |
+| T174 | One quota reader: a 'quota left now' function in comitatus/09_Tools/MEASURE_TOKEN_USE.p... | On the board (H348) |
 | T176 | Go through the start-up briefs (02_Habits/REMEMBER_WHO_YOU_ARE.py: the integrator's, th... | Open |
 | T177 | Path link arrays: let Napkin lay copies of a board along a drawn path, as a FreeCAD Dra... | Parked |
 | T178 | Component history: a read-only list of the selected object's edits with a preview of ea... | Parked |
 | T179 | Human names in the FreeCAD file: William goes through the objects and properties Napkin... | Open |
 | T180 | Array properties: offset, span and number for a selected array, each calculated from th... | Parked |
-| T182 | Blue means too many things: selection, a new rectangle, and the original in an array | Open |
-| T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Open |
-| T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | Open |
+| T182 | Blue means too many things: selection, a new rectangle, and the original in an array | On the board (H342) |
+| T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | On the board (H349) |
 | T252 | Follow Me: sweep a profile along a path, a later option after Fillet (William, 2026-12-06) | Parked |
 | T253 | Shift-click selects everything between two picks (the shortest connected path of edges)... | Parked |
-| T255 | PartDesign structure (A54): boards as Bodies (step 1), native rows (step 2), then H308 ... | Open |
-| T256 | Integrator's feedback of 2026-12-06 (William: 'fix them yourself or spin up jobs'): rea... | Open |
-| T257 | H322's feedback digest: the save self-check mismatch on William's drawing (Extrude001's... | Open |
-| T259 | Row copies report the whole row's volume: the recorded Move suite's three /3 copies rea... | Open |
-| T260 | A filleted board's world_bbox is ~7.4 mm too big: OCCT's untessellated BoundBox bloats ... | Open |
-| T263 | A merge conflict leaves main mid-merge and MERGE_JOB.py --continue can't resume it: set... | Open |
-| T264 | Retire the old board layout: convert the last four old-layout files, then remove the Ap... | On the board (H336) |
 | T265 | Split worker/move.py: the row machinery (LinearPattern and Draft rows, spacing, nudges,... | On the board (H337) |
 | T266 | One protocol version: the window takes it from the worker's hello (keeping a minimum it... | On the board (H338) |
 | T267 | One board-kind layer in the worker: every module asks one adapter for a board's shape, ... | On the board (H340) |
 | T268 | Keep the reading cost data current: tests/reading_cost.json was last refreshed 2026-11-... | On the board (H339) |
+| T269 | Picking: Godot's ray against a board's trimesh collider can return the bottom face thro... | On the board (H344) |
+| T270 | Old-file updater safety: update_old_files.py DEFAULT_PATHS includes William's 04_Napkin... | On the board (H345) |
+| T271 | Saving edge case: after a crash during an outside-save wait, Keep Napkin's on the new w... | Open |
+| T272 | A fit's stored target point (SSTargetPoint) is set only when the fit is made, not after... | On the board (H346) |
+| T273 | Plane orientation through turns and reflections: define how a normal-only plane carries... | Open |
+| T274 | Shop drawings end to end: verify the drawing command on a fresh model (it still passes ... | Open |
+| T275 | Geometry checks on sloped and oblique faces: check Circle's radius on a sloped face; a ... | On the board (H350) |
+| T276 | Performance leftovers: rebuild past 20 undo steps from the newest autosave (5.4 s to ~0... | On the board (H351) |
+| T277 | Test hygiene: the second-click quick checks ([rect], [circle]) flake under load (five s... | Open |
+| T278 | Mutation catch rates: low in worker/drawing.py (14.5%), worker/materials.py (25%), work... | Open |
+| T279 | Workflow tool nits (G15: no tests, use finds bugs): Codex session counting needs CODEX_... | Open |
+| T280 | Arrays in the window: a Number edit draws no draft until FreeCAD answers (G01); Number ... | Open |
+| T281 | Properties panel extras: show the main shape's position on its board read-only; a loose... | Open |
+| T282 | Exact selection of native curved edges and faces: curved boundaries select by tessellat... | Open |
+| T283 | Axis snap follows the drawn axes: inference.gd AXIS_LENGTH (2000 mm, positive only) vs ... | On the board (H347) |
+| T284 | Hardware feel test (Q4) check: macOS menu accelerator for Cmd+, may not open preference... | Open |
+| T285 | Three small feel choices from finished jobs: (1) should a dependent board's wave turn r... | Open |
+| T286 | Coupling findings without integrator overhead: job_metrics writes them to a generated t... | On the board (H341) |
 
 ## Tunables
 

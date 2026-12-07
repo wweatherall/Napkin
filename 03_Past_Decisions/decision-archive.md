@@ -233,6 +233,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T129 | Improve tools/usage.py holes diagnostics: strip AGY quoted targets, flag only overlappi... | Done |
 | T130 | Auto-unblock queued jobs immediately when their dependency job(s) merge and push. | Done |
 | T131 | Quiet-by-default `tools/test_*.py` suites: print only `FAIL` lines and summary by defau... | Done |
+| T132 | Integrator startup friction: (1) startup.py brief prints a ready-to-run 'integrator.py ... | Done |
 | T134 | One start script per agent role that loads its onboarding context (identity, principles... | Done |
 | T136 | Self-generated architecture map: current and proposed, unbuilt work ghosted, job-board ... | Done |
 | T138 | Compress ARCHITECTURE.md heavily so the start-up brief can carry the map (about 80 KB t... | Done |
@@ -255,12 +256,17 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T158 | The window sends the op list's name nested (oplog.name) but the worker's run_sync reads... | Done |
 | T159 | Clarify push_pull and separate its jobs: one op today extrudes a profile or face, cuts,... | Done |
 | T160 | Check every field the window sends in an op is one the worker reads (today unknown fiel... | Done |
+| T161 | Think through plane-fit face numbering: faces are 0-5 (Left..Top) on plain stock but 't... | Done |
 | T162 | Fits become their own ops: plane_fit and replace_fit leave property_edit as fit and unf... | Done |
 | T166 | Integrator's doubts about H205, for William to look at once it has run for a few days: ... | Done |
+| T169 | Build I82 (components and arrays the SketchUp way): check each part against the app, fi... | Done |
 | T170 | Bring William's hopper workshop (an animated, width-aware hopper picture made with Chat... | Done |
 | T171 | Mutation testing: plant small bugs (flip a comparison, delete a line, change a constant... | Done |
+| T172 | Dense tests: a few front-line tests that fail for whatever would fail many others (a lo... | Done |
 | T173 | Reduce the merge gate: drop probes from the gate only where the kill matrix shows a den... | Done |
+| T175 | Measure what agents read per job, from their saved transcripts (ChatGPT's review, 2026-... | Done |
 | T181 | Seeing what you've selected: editable main values of the 2D shapes and pulls (also with... | Done |
+| T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Done |
 | T184 | The document is the only thing that adds to the op list: one doc.add_op() that makes th... | Done |
 | T185 | Op contracts check what's inside a Plane, FaceRef (body, normal, point), Direction and ... | Done |
 | T186 | The hopper records each job's numbers at merge (files and parts touched, lines, attempt... | Done |
@@ -329,9 +335,16 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T250 | Solid tools: Union, Subtract, Intersect, Trim (I95) | Done |
 | T251 | Toolbar icons: an original icon set as a mock-up for William, then in the app (U05) | Done |
 | T254 | Native structure trial: rebuild 'morror array holes' through Napkin's worker two ways (... | Done |
+| T255 | PartDesign structure (A54): boards as Bodies (step 1), native rows (step 2), then H308 ... | Done |
+| T256 | Integrator's feedback of 2026-12-06 (William: 'fix them yourself or spin up jobs'): rea... | Done |
+| T257 | H322's feedback digest: the save self-check mismatch on William's drawing (Extrude001's... | Done |
 | T258 | Fillet draft at corners: where two or three rounded edges meet, each edge's end caps st... | Done |
+| T259 | Row copies report the whole row's volume: the recorded Move suite's three /3 copies rea... | Done |
+| T260 | A filleted board's world_bbox is ~7.4 mm too big: OCCT's untessellated BoundBox bloats ... | Done |
 | T261 | A resumed Claude worker can sit idle: H327's resumed session (after the 2026-12-06 shut... | Done |
 | T262 | Tell a running worker something: ANSWER_A_WORKERS_QUESTION.py refuses unless the worker... | Done |
+| T263 | A merge conflict leaves main mid-merge and MERGE_JOB.py --continue can't resume it: set... | Done |
+| T264 | Retire the old board layout: convert the last four old-layout files, then remove the Ap... | Done |
 
 ## Details
 

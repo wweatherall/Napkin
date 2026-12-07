@@ -36,7 +36,7 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   (`taskpolicy -b`) after `SERVE_SAVE_CHECK_IDLE_S` (20 s) with no message from any window and the 1-minute load
   below `SERVE_SAVE_CHECK_LOAD` (0.5) of the cores. Any message stops it until the next pause; a newer save
   replaces it. A difference goes to the window as `save_check`. Tolerances: `VOLUME_TOLERANCE`, `BOX_TOLERANCE_MM`.
-- `materials.py`: the wood library (T15, M03). `drawing.py`: shop drawings (plain python3, not the worker).
+- `materials.py`: the wood library (T15, M03). `drawing.py`: shop drawings (not the worker: the app runs it with the python beside freecadcmd, for Qt's PDF). `journal_file.py`: reads a model's journal without FreeCAD (A44), for plain python3 and drawing.py.
 - `hello` reports `PROTOCOL_VERSION` (serve.py; viewport/main.gd has the same constant): bump both when a message or
   shared-file field changes (docs/protocol.md). The worker's hash (`hello`) is the MD5 of each worker .py except
   `test_*`, in name order. `viewport/worker_process.gd` computes the same.
@@ -45,19 +45,17 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   Contracts can use scalar `shared_fact(...)` references, resolved by `op_contracts.py` without importing FreeCAD.
 
 ## How a model is built
-- The .FCStd file is the model (A21). Each action becomes native features in one undo transaction (A22, A23, A54):
-  each new board is a `PartDesign::Body` (`AllowCompound = False`) with a placed `Sketcher::SketchObject` (no
+- The .FCStd file is the model (A21). Each action becomes native features in one undo transaction (A22, A23, A54, A59):
+  each board is a `PartDesign::Body` (`AllowCompound = False`) with a placed `Sketcher::SketchObject` (no
   generated-face attachment, A03) and a `PartDesign::Pad`, then `PartDesign::Pad` / `PartDesign::Pocket` features
-  with readable labels (`Board N`, `Board N sketch`, `Push`, `Cut`, `Hole run`, T178/I42). Legacy `App::Part` +
-  `Part::Plane` / `Part::Extrusion` / `Part::Cut` / `Part::MultiFuse` boards remain readable until converted with
+  with readable labels (`Board N`, `Board N sketch`, `Push`, `Cut`, `Hole run`, T178/I42). Pre-A54 `App::Part` +
+  `Part::Extrusion` boards are retired (A59) and refused on open with a message naming
   `tools/UPDATE_OLD_FILES.py --partdesign`.
 - Back-to-back coplanar same-depth non-overlapping cuts on a `PartDesign::Body` share one `PartDesign::Pocket` and
-  sketch (`Hole run`, A22b/Q18); legacy boards share one `Part::Cut` (`SSRole` = `cutters`) or `Part::MultiFuse`
-  (`SSRole` = `merge-run`). A53: default pull off a face adds a `PartDesign::Pad` in the board's Body; ⌥ makes a
+  sketch (`Hole run`, A22b/Q18). A53: default pull off a face adds a `PartDesign::Pad` in the board's Body; ⌥ makes a
   separate `PartDesign::Body` and places both in one `App::Part` component.
 - A cut pushed to the opposite face (op `"through": true`, `SSThrough`) uses native `PartDesign::Pocket`
-  `Type = ThroughAll` with `SideType = Symmetric` (or expression-driven `LengthFwd`/`LengthRev` on legacy boards,
-  `through_all`, I24): it stays through when the board changes.
+  `Type = ThroughAll` with `SideType = Symmetric` (I24): it stays through when the board changes.
 - A58: a cut inside a component reaches only the member boards intersecting the finite push. Each affected
   PartDesign Body uses one whole-profile SubShapeBinder from a shared sketch and one Pocket in the same undo
   transaction. An ordinary assembly keeps a cut on its picked board. Outside edits still use A52's feature stack,
@@ -136,9 +134,9 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   placements. Asking `Part.getShape` to resolve a link on the save path can change FreeCAD's undo history.
   A camera FreeCAD saved is kept (ours carries `napkin="1"` and is refitted on every save). A landed save sends
   `{"cmd": "saved", "rev"}` (Q22).
-- Opening a file adopts its embedded journal (A44). A model with an older layout beside it (`<model>.napkin.json`
-  or any `legacy_sidecars`, or `.shopsketch.json`) is refused before anything is read or removed, saying to run
-  `tools/UPDATE_OLD_FILES.py`, which folds it in as a first save would (`fold_legacy_journal`). The
+- Opening a file adopts its embedded journal (A44). A model with an older layout (`App::Part` boards/definitions,
+  old `cutters`/`merge-run` runs, `<model>.napkin.json` or any `legacy_sidecars`, or `.shopsketch.json`) is refused
+  before anything is edited, saying to run `tools/UPDATE_OLD_FILES.py --partdesign`. The
   worker watches the open model's file; FreeCAD's save is reloaded with the wave, or kept beside ours (A36, T64); the
   journal keeps the undo floor and dropped actions. Setting the floor from FreeCAD's change also captures the floor
   snapshot in memory and embeds it as `NapkinFloor.FCStd` inside the `.FCStd` zip on save (A38). When no autosave
