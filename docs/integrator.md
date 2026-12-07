@@ -217,6 +217,12 @@ the scorecard’s relative finding margin in `tools/hopper_settings.toml`.
   `viewport/model_files.gd`; an op contract change touches `tests/op_creations.json`; a change to the gate plan in
   `tools/test_scope.py` touches `tools/gate.sh`; a native-array brief names saved occurrence counts and STEP
   world placement (H314); a mock-up brief says which non-tool buttons are in scope and welcomes a builder script.
+- From the H335 digest (H308, H334): a count or fact a brief quotes from a saved file (stations, copies) is read
+  from the file, not remembered (H308's brief said 8 copies; the file has 7). A brief adding a feature after a
+  LinearPattern checks Make Unique and the off-axis conversion to a point array too. A brief that may refresh
+  `tests/reference/` asks for main's run of the same suite first, so a difference already on main isn't taken for
+  the job's (H308 nearly took H330's Move volumes for its own). A brief about merge conflicts says whether clashes
+  in `BOARD.md` and handoff briefs count as unsettled (integrate.py settles those itself).
 
 ## Traps seen at merge
 - A paused merge (`--continue`) accepts no changes since the gate (`--continue --regate` re-gates). Folder-guide
