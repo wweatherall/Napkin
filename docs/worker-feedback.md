@@ -482,3 +482,7 @@
 ### 2026-12-06 22:39 — H332 (claude, 95fe4bd1-ea34-49e4-9cd9-6f52bbf62e93, first submit)
 - **How was working on this job in our code base?** The resume cause was findable only by noticing the prompt appears in no transcript; the brief's reading path pointed elsewhere but was a fair start.
 - **Any improvements you can think of?** A test that builds each agent's launch/resume command and checks the prompt is positional (not after a list option) would catch this class; workflow tools get no tests, so a probe stands in.
+
+### 2026-12-06 22:43 — H333 (claude, a2790821-204f-4f48-9fdf-584daf706b20, first submit)
+- **How was working on this job in our code base?** Brief was clear. Codex/Gemini real checks had no safe live target.
+- **Any improvements you can think of?** A dummy agent window per kind would allow safe real typing checks.
