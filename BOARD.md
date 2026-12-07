@@ -75,7 +75,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H302 | large | Answered: for review | The Guide tool (T): grey dashed guides you snap to, saved with the model | [H302](docs/handoff/H302-guide-tool.md) |  |
 | H311 | large | Queued | Solid tools: Union, Subtract, Intersect, Trim | [H311](docs/handoff/H311-solid-tools.md) | H318 |
 | H318 | large | **Stale** (codex, no beat since 22:41) | Native linked cuts, fits and mirrors on Bodies (step 4) | [H318](docs/handoff/H318-pd-cuts-fits-mirrors.md) |  |
-| H331 | small | **Done**: for review (gemini) | A filleted board's box is about 7 mm too big | [H331](docs/handoff/H331-fillet-world-bbox.md) |  |
 
 <!-- end of job table -->
 
