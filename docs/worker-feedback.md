@@ -445,3 +445,7 @@
 ### 2026-12-06 16:58 — H325 (gemini, 0764af92-e2e4-4db6-8a23-36ac17fa8157, first submit)
 - **How was working on this job in our code base?** None: repro and fix were straightforward once export() was included in the replay.
 - **Any improvements you can think of?** worker/save_check.py and worker/test_save_check.py were unmapped in tests/test_coverage.json, so quicktest/gate fell back to scope full (12 min under load); running test_inventory.py --coverage would map them to save_check only.
+
+### 2026-12-06 19:13 — H317 (gemini, 89fae8a6-71dd-411f-af0a-ea74c0824b81, first submit)
+- **How was working on this job in our code base?** The H314 and H229 spike docs gave exact FreeCAD 1.1.4 evidence (setElementVisible, AlwaysSyncPlacement, ExpandArray=False, world-shape STEP fallback) that prevented hours of trial and error; the ArrayMember/ArrayAssembly adapter cleanly unified single-Body and App::Part component rows while keeping a row of 40 to 13 objects.
+- **Any improvements you can think of?** List worker/deletion.py, worker/visibility.py, worker/object_properties.py, worker/naming.py, worker/plane_fit.py, worker/session.py, worker/update_old_files.py, and viewport/tests/quick/{linked,properties}.gd in Touches when a job changes core row representation or detach-on-move semantics.
