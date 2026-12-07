@@ -482,3 +482,7 @@
 ### 2026-12-06 22:27 — H330 (gemini, b8fd8816-3f74-4bd2-ba6b-9390d4c7ddc9, first submit)
 - **How was working on this job in our code base?** The brief's diagnosis pointed at ArrayMember, while inspecting movetest's saved model.FCStd with freecad_probe.py showed b8-b10 were App::Link instances under App::Placement pointing at the pattern-host Body; everything else in the brief was accurate and clear.
 - **Any improvements you can think of?** Nothing needed: freecad_probe.py made inspecting model.FCStd immediate, and TEST_YOUR_CODE_THOROUGHLY.sh --gate-ui-only reproduced movetest in 16s.
+
+### 2026-12-06 22:37 — H331 (gemini, 7021302a-6230-4073-9ad0-9219e7c1901a, first submit)
+- **How was working on this job in our code base?** Clean, well-scoped brief; freecad_probe.py made comparing BoundBox, optimalBoundingBox(), and tessellate(0.1) on both 200 boards and the scenario fixture fast and direct.
+- **Any improvements you can think of?** None — optimalBoundingBox() with 6-decimal rounding and void-shape fallback solved it cleanly.
