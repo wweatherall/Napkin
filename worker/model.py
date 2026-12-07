@@ -71,6 +71,7 @@ CONTRACTS = [
             "body": {"required": True, "kind": "string"},
             "assembly": {"required": False, "kind": "string"},
             "group": {"required": False, "kind": "string"},
+            "outside": {"required": False, "kind": "bool", "default": False},
             "share_piece": {"required": False, "kind": "bool", "default": False},
             "fit": {"required": False, "kind": "FitSpec"},
         },
@@ -544,6 +545,9 @@ class Model(*action_mixins()):
     def row_of(self, obj, sources):
         """The row a board belongs to (its source's BodyId), or "": `arrays_of(obj)[0].SSSource`, without
         scanning the document per board (every holder `arrays_of` returns has that SSSource)."""
+        outside = getattr(obj, "SSOutsideScope", None)
+        if self.is_draft_row(outside):
+            return outside.SSSource
         name = getattr(obj, "SSArray", "")
         src = self.doc.getObject(name).SSSource if name else getattr(obj, "BodyId", None)
         return src if src in sources else ""
@@ -557,6 +561,9 @@ class Model(*action_mixins()):
             if obj._part is not None and obj._entry.get("assembly_id"):
                 return self.assemblies().get(obj._entry["assembly_id"])
             return self.assembly_of(obj.arr)
+        scope = getattr(obj, "SSOutsideScope", None)
+        if scope is not None and obj.SSRole == "body" and getattr(scope, "SSRole", "") == "assembly":
+            return scope
         for g in obj.InList:
             if getattr(g, "SSRole", None) == "assembly":
                 return g
@@ -687,38 +694,85 @@ class Model(*action_mixins()):
             pl = pl.multiply(p)
         return pl
 
+    @staticmethod
+    def outside_dependents(scope):
+        return [obj for obj in scope.InList if getattr(obj, "SSOutsideScope", None) == scope]
+
+    @classmethod
+    def outside_features(cls, scope):
+        return [obj for obj in cls.outside_dependents(scope) if obj.SSRole == "outside-feature"]
+
+    @staticmethod
+    def outside_base(feature):
+        if feature.TypeId == "Part::Compound":
+            return next(iter(feature.Links), None)
+        return feature.Base
+
+    @classmethod
+    def outside_tip(cls, scope):
+        features = cls.outside_features(scope)
+        bases = {base.Name for feature in features if (base := cls.outside_base(feature)) is not None}
+        return next((feature for feature in features if feature.Name not in bases), None)
+
+    @classmethod
+    def outside_scope(cls, obj):
+        if isinstance(obj, ArrayMember):
+            return obj.arr
+        if (scope := getattr(obj, "SSOutsideScope", None)) is not None and obj.SSRole == "body":
+            return scope
+        owner = obj.getParentGeoFeatureGroup() if hasattr(obj, "getParentGeoFeatureGroup") else None
+        if getattr(owner, "SSRole", "") == "assembly" and getattr(owner, "SSKind", "") == "component":
+            return owner
+        return obj if obj.TypeId == "App::Link" else None
+
+    @classmethod
+    def _array_member_shape(cls, obj):
+        dfn = obj.LinkedObject
+        if cls.is_linear_row(obj.arr):
+            tip = obj.arr.BaseFeature
+        else:
+            tip = getattr(dfn, "Tip", None)
+        base = tip.Shape if tip is not None and not tip.Shape.isNull() else Part.getShape(dfn)
+        if base is None or base.isNull():
+            return Part.Shape()
+        shape = base.copy()
+        shape.transformShape(obj.Placement.toMatrix(), True)
+        return shape
+
+    @classmethod
+    def _outside_member_shape(cls, shape, tip):
+        if shape.isNull():
+            return shape
+        # Station identities come from overlap with the placed upstream definitions.
+        # FreeCAD can reorder its solids after a recompute or split one board into several.
+        bounds = shape.BoundBox
+        solids = [solid for solid in cls.world_shape(tip).Solids
+                  if bounds.intersect(solid.BoundBox) and solid.common(shape).Volume > 1e-3]
+        if not solids:
+            return Part.Shape()
+        return solids[0] if len(solids) == 1 else Part.makeCompound(solids)
+
     @classmethod
     def world_shape(cls, obj):
         if isinstance(obj, ArrayMember):
+            shape = cls._array_member_shape(obj)
+            outside = cls.outside_tip(obj.arr)
+            if outside is not None:
+                return cls._outside_member_shape(shape, outside)
             if cls.is_linear_row(obj.arr):
                 lp = obj.arr
                 body = cls.linear_host_body(lp)
-                base_feat = getattr(lp, "BaseFeature", None)
-                base_shape = base_feat.Shape if base_feat is not None and not base_feat.Shape.isNull() else Part.Shape()
-                if base_shape.isNull():
-                    return Part.Shape()
-                s = base_shape.copy()
-                s.transformShape(obj.Placement.toMatrix(), True)
-                # If a cut was made outside the array (after LinearPattern), return that copy's cut solid.
-                if body is not None and getattr(body, "Tip", None) is not lp and not body.Shape.isNull():
-                    body_ws = Part.getShape(body)
-                    best, best_vol = None, 0.0
-                    for sol in body_ws.Solids:
-                        if sol.BoundBox.intersect(s.BoundBox):
-                            ov = sol.common(s).Volume
-                            if ov > best_vol:
-                                best, best_vol = sol, ov
-                    if best is not None and best_vol > 1e-3:
-                        return best
-                return s
-            dfn = obj.LinkedObject
-            tip = getattr(dfn, "Tip", None)
-            base_shape = tip.Shape if tip is not None and not tip.Shape.isNull() else Part.getShape(dfn)
-            if base_shape is None or base_shape.isNull():
-                return Part.Shape()
-            s = base_shape.copy()
-            s.transformShape(obj.Placement.toMatrix(), True)
-            return s
+                if body is not None and body.Tip is not lp and not body.Shape.isNull():
+                    return cls._outside_member_shape(shape, body)
+            return shape
+        shape = cls._native_world_shape(obj)
+        scope = cls.outside_scope(obj) if getattr(obj, "SSRole", "") == "body" else None
+        if scope is not None and (tip := cls.outside_tip(scope)) is not None:
+            return cls._outside_member_shape(shape, tip)
+        return shape
+
+    @classmethod
+    def _native_world_shape(cls, obj):
         shape = Part.getShape(obj)
         parent_pl = cls._parent_placement(obj)
         if not parent_pl.isIdentity(1e-9) and shape is not None and not shape.isNull():

@@ -1,6 +1,6 @@
 ### H318 — Native linked cuts, fits and mirrors on Bodies (step 4)
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: queued (after H308) | For: large
+Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: large
 
 Item: T255 | Builds on: H308
 

@@ -66,10 +66,15 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   `LinearPattern.Spacings` directly (zero extra objects); deleting a middle copy decrements `Occurrences` and merges
   the two adjacent gaps in `Spacings`; Make Unique performs the same spacing merge and places a cloned standalone
   `PartDesign::Body` at the vacated location; cuts inside the entered array insert before `LinearPattern` (patterned
-  across all copies) while outside cuts land after it (on one copy). On the first off-axis move (along one of the
+  across all copies). A57 outside edits add a Pocket or Pad after the LinearPattern in the same Body. Option keeps
+  its own Body in the row frame. Draft rows and standalone components use an outside Part Cut or Fuse with a placed
+  sketch extrusion, or a Compound with one separate Body (Option). Placement expressions keep the tools and pieces
+  in the row frame. The viewport identifies station solids by overlap with their placed stock. Old `share_piece` ops
+  retain their separate repeated Bodies. On the first off-axis move (along one of the
   other two axes), the row converts to a **Draft Point Link Array** (`SSArrayKind = "point"`, `Base` = hidden Body,
   Draft Points in a `Stations` `Part::Compound` (not `App::DocumentObjectGroup`: `Draft.make_point_array(use_link=True)` requires a Shape-bearing container), unmoved/nudged points driven by an upstream `App::VarSet` `SSSpacing`
   property `IntervalX` (avoids a cyclic DAG with station point expressions), dislocated point keeping plain `X/Y/Z` and leaving a dashed ghost in `empty_slots`, A47/A55).
+  Conversion retains the outside sketches and uses them in Part features over the Draft row.
   Multi-Body `App::Part` component rows (and rows of already-linked component instances) use **Draft Ortho Link Arrays**
   (`ExpandArray = False`, `AlwaysSyncPlacement = True`), converting to Draft Point Link Arrays on an off-axis move.
   `ArrayMember` / `ArrayAssembly` adapters (`model.py`) expose stable `BodyId`s from `SSMembers` through pick, move,

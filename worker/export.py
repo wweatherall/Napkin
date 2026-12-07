@@ -35,6 +35,8 @@ def cuts_of(model, obj):
                 patterns[orig.Name] = f
     for f in getattr(dfn, "Group", []):
         if f.TypeId == "PartDesign::Pocket" and getattr(f, "SSOp", ""):
+            if getattr(f, "SSOutsideTarget", ""):
+                continue  # The outside pocket belongs to the row, not to the repeated board definition.
             prof = getattr(f, "Profile", None)
             sk = prof[0] if prof else None
             if sk is None or getattr(sk, "SSRole", "") not in ("rect-profile", "run-profile"):
@@ -144,6 +146,10 @@ _MESH_CACHE = {}
 def shape_key(obj):
     """Identity of a board's world geometry, from FreeCAD's own shape handles: it changes exactly
     when a feature recomputes or a placement moves (about 10 us, versus ms for any geometric check)."""
+    from model import Model
+    scope = Model.outside_scope(obj) if getattr(obj, "SSRole", "") == "body" else None
+    if scope is not None and (tip := Model.outside_tip(scope)) is not None:
+        return ("outside", obj.Name, tip.Shape.hashCode(), str(Model._parent_placement(tip)))
     t = obj.TypeId
     if t == "Napkin::ArrayMember":
         if getattr(obj.arr, "SSArrayKind", "") == "linear":
@@ -355,7 +361,12 @@ def drawing_sources(doc):
     out = []
     for o in doc.Objects:
         role = getattr(o, "SSRole", None)
-        if role == "body" and not getattr(o, "SSHidden", False):
+        if role == "body" and not getattr(o, "SSHidden", False) and getattr(o, "Visibility", True):
+            from model import Model
+            scope = Model.outside_scope(o)
+            if scope is None or Model.outside_tip(scope) is None:
+                out.append(o)
+        elif role == "outside-feature" and getattr(o, "Visibility", True):
             out.append(o)
         elif role == "pattern-host" and getattr(o, "Visibility", True):
             out.append(o)

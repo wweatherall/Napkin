@@ -112,12 +112,12 @@ func _rect(start_m: Vector3, toward_m: Vector3, dims: String) -> void:
 	await _drag_to(toward_m, 10)
 	await _type(dims + "\n")
 
-func _push(at_m: Vector3, toward_m: Vector3, dist_txt: String, join := false) -> void:
-	"""join: ⌥ during the pull, so a shape pulled off a face joins that board instead of making a component (A49)."""
+func _push(at_m: Vector3, toward_m: Vector3, dist_txt: String, separate := false) -> void:
+	"""Separate enables Option for an independent piece (A53)."""
 	await _key(KEY_P)
 	await _drag_to(at_m, 10); await _press()
 	await _drag_to(toward_m, 10)
-	if join: await _key(KEY_ALT)
+	if separate: await _key(KEY_ALT)
 	await _type(dist_txt + "\n")
 
 func _checkpoint(tag: String) -> void:
