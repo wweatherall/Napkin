@@ -32,7 +32,7 @@ func run() -> void:
 	if row != null:
 		for b in row.get_children():
 			for id in m.ui.tool_buttons:
-				if m.ui.tool_buttons[id] == b: bar.append([id, b.text, b.tooltip_text])
+				if m.ui.tool_buttons[id] == b: bar.append([id, b.get_meta("label"), b.tooltip_text])
 	var want_bar: Array = WANT.map(func(w): return [w[0], w[1], w[2]])
 	harness._ok("the toolbar is Select, Paint, Rectangle, Circle, Polygon, Line, Arc, Push/Pull, Fillet, Guide, Move with their tooltips", bar == want_bar, bar)
 	var registry := preload("res://tool_registry.gd")
@@ -41,10 +41,17 @@ func run() -> void:
 	if row == null: return
 	var toolbar: HBoxContainer = row.get_parent().get_parent()
 	var fixed: Array = toolbar.find_children("*", "Button", true, false).filter(func(b): return b.get_parent() != row)
-	var fixed_labels: Array = fixed.map(func(b): return b.text)
+	var fixed_labels: Array = fixed.map(func(b): return b.get_meta("label"))
 	harness._ok("the fixed toolbar buttons show their shortcuts", fixed_labels == [
 		"Undo (⌘Z)", "Redo (⇧⌘Z)", "Drawing (D)", "Grid snap (G)", "New board (B)", "Properties"], fixed_labels)
 	var toolbar_width: float = toolbar.get_parent().get_combined_minimum_size().x
+	await harness._shot("toolbar")
+	# icons (H323): every tool, toggle and action button shows its icon (text only where there is no SVG: Fillet) with its tooltip
+	var iconless: Array = []
+	for b in toolbar.find_children("*", "Button", true, false):
+		if b.icon == null: iconless.append(b.get_meta("label"))
+		elif b.text != "" or b.tooltip_text == "": iconless.append("icon button with text or no tooltip: " + b.get_meta("label"))
+	harness._ok("every toolbar button has its icon and its tooltip, only Fillet keeps its text", iconless == ["Fillet (F)"], iconless)
 	harness._ok("the whole toolbar fits at 1280 pixels", toolbar_width <= 1280, toolbar_width)
 	var menu: Array = []
 	if NativeMenu.has_feature(NativeMenu.FEATURE_GLOBAL_MENU):

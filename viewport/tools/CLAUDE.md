@@ -10,6 +10,9 @@ tint a linked board's copies while over it). `tool_registry.gd` finds it (from s
 main.gd makes the tool, its toolbar segment, its Tools menu item (`label (key)`) and its key; nothing shared
 lists tools. A repeated id or key is reported (`push_error`, and `test_tools.gd`). Then extend the expected lists
 in `test_tools.gd` and `tests/quick/registry.gd` (they pin what William sees), and add its quick-test section.
+Its toolbar icon is `viewport/icons/<id>.svg` (and `<id>_dark.svg` for the dark bar): a new tool needs only that SVG
+(H323; a tool with none shows its text label). `viewport/icons/build_icons.py` writes the set and
+`python3 tools/check_icon_contrast.py` checks every outline against the toolbar's backgrounds (3:1).
 A key the tool handles only while active stays in its `key(e)`; other shortcuts stay in keys.gd.
 The viewport guide (`../CLAUDE.md`) covers drafts, waves and the rules for drawing.
 
