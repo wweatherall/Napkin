@@ -175,6 +175,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T60 | Chains of face ties: a board tied to a board that is itself tied follows the whole chai... | Done |
 | T61 | Face ties on linked copies: ties on a component's definition and its instances (from T14). | Done |
 | T62 | Face ties on shapes other than plain rectangular boards (from T14). | Done |
+| T63 | The colour cue for tied faces (from T14). | Done |
 | T64 | Watch the model file and reload FreeCAD's saves automatically, with a wave (from T17). | Done |
 | T66 | Lengths shown in the measurements box in your units, display rounding separate from sto... | Done |
 | T67 | IDs that never collide across kept history branches (from T35). | Done |
@@ -354,7 +355,9 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T268 | Keep the reading cost data current: tests/reading_cost.json was last refreshed 2026-11-... | Done |
 | T269 | Picking: Godot's ray against a board's trimesh collider can return the bottom face thro... | Done |
 | T270 | Old-file updater safety: update_old_files.py DEFAULT_PATHS includes William's 04_Napkin... | Done |
+| T272 | A fit's stored target point (SSTargetPoint) is set only when the fit is made, not after... | Done |
 | T275 | Geometry checks on sloped and oblique faces: check Circle's radius on a sloped face; a ... | Done |
+| T276 | Performance leftovers: rebuild past 20 undo steps from the newest autosave (5.4 s to ~0... | Done |
 | T283 | Axis snap follows the drawn axes: inference.gd AXIS_LENGTH (2000 mm, positive only) vs ... | Done |
 | T286 | Coupling findings without integrator overhead: job_metrics writes them to a generated t... | Done |
 

@@ -395,7 +395,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T37 | Merge branches (U03): explicit command, preview, independent edits first, conflicts fla... | Parked |
 | T38 | Push to another piece's surface with a choice of which piece is cut (I34, Codex S17). | Parked |
 | T59 | Face ties for cuts and pocket floors: a cut or pocket made up to a face stays tied to i... | Parked |
-| T63 | The colour cue for tied faces (from T14). | Open |
 | T65 | When a FreeCAD save dropped Shop Sketch actions, ask: re-apply them on top, or keep Fre... | Parked |
 | T68 | One undo step per user action (from T35). | Parked |
 | T69 | Typed corrections that don't rewrite kept versions (from T35). | Parked |
@@ -425,10 +424,8 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T252 | Follow Me: sweep a profile along a path, a later option after Fillet (William, 2026-12-06) | Parked |
 | T253 | Shift-click selects everything between two picks (the shortest connected path of edges)... | Parked |
 | T271 | Saving edge case: after a crash during an outside-save wait, Keep Napkin's on the new w... | Open |
-| T272 | A fit's stored target point (SSTargetPoint) is set only when the fit is made, not after... | Open |
 | T273 | Plane orientation through turns and reflections: define how a normal-only plane carries... | Open |
 | T274 | Shop drawings end to end: verify the drawing command on a fresh model (it still passes ... | Open |
-| T276 | Performance leftovers: rebuild past 20 undo steps from the newest autosave (5.4 s to ~0... | Open |
 | T277 | Test hygiene: the second-click quick checks ([rect], [circle]) flake under load (five s... | Open |
 | T278 | Mutation catch rates: low in worker/drawing.py (14.5%), worker/materials.py (25%), work... | Open |
 | T279 | Workflow tool nits (G15: no tests, use finds bugs): Codex session counting needs CODEX_... | Open |
