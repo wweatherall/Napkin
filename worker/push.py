@@ -52,6 +52,10 @@ class PushActions:
 
     # ---------- helpers ----------
     @staticmethod
+    def _axis_of(u):
+        return next((i for i in range(3) if abs(abs(u[i]) - 1.0) < 1e-6), None)
+
+    @staticmethod
     def _has_expr(obj, prop):
         return any(path.lstrip(".") == prop for path, _ in getattr(obj, "ExpressionEngine", []))
 

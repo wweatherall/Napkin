@@ -84,7 +84,7 @@ def run(ctx):
             ("Fittings", "group", "Fittings", "App::DocumentObjectGroup"),
             ("InnerRow", "array", "Inner array", "App::DocumentObjectGroup"),
             ("Prism", "body", "Prism", "PartDesign::Body"),
-            ("Outline", "drawing", "Outline", "Part::Plane"),
+            ("Outline", "drawing", "Outline", "Sketcher::SketchObject"),
         ]
         parent = None
         objects = []
