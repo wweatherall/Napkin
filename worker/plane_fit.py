@@ -47,6 +47,10 @@ def _def(board):
     t = getattr(cur, 'TypeId', '')
     if t in ('App::Part', 'PartDesign::Body'):
         return cur, _parent_placement(cur).multiply(cur.Placement)
+    if t == 'Napkin::ArrayMember':
+        dfn = getattr(cur, 'LinkedObject', None)
+        if getattr(dfn, 'TypeId', '') in ('App::Part', 'PartDesign::Body'):
+            return dfn, cur.Placement
     if t == 'App::Link':
         dfn = getattr(cur, 'LinkedObject', None)
         if getattr(dfn, 'TypeId', '') in ('App::Part', 'PartDesign::Body'):
@@ -64,7 +68,9 @@ def _target_frame(board):
         if getattr(s, 'SSRole', '') == 'mirror-input' and getattr(s, 'Links', None):
             s = s.Links[0]
         cur = s
-    if getattr(cur, 'TypeId', '') in ('App::Link', 'App::Part', 'PartDesign::Body'):
+    if getattr(cur, 'TypeId', '') == 'Napkin::ArrayMember':
+        fr.into(cur.Placement)
+    elif getattr(cur, 'TypeId', '') in ('App::Link', 'App::Part', 'PartDesign::Body'):
         parent_pl = _parent_placement(cur)
         if not parent_pl.isIdentity(1e-9):
             fr.into(parent_pl)
@@ -592,7 +598,7 @@ def snapshot(board):
 
 def _held_shape(obj):
     """The shape whose hashCode shape_key reads for `obj` (a Link's is its definition's tip)."""
-    if getattr(obj, 'TypeId', '') == 'App::Link':
+    if getattr(obj, 'TypeId', '') in ('App::Link', 'Napkin::ArrayMember'):
         return _held_shape(obj.LinkedObject) if obj.LinkedObject is not None else None
     if getattr(obj, 'TypeId', '') in ('App::Part', 'PartDesign::Body'):
         return getattr(getattr(obj, 'Tip', None), 'Shape', None)

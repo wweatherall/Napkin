@@ -90,7 +90,7 @@ def _build(ctx, label, ops):
             center = solids[0].CenterOfMass if len(solids) == 1 else None
             boards[bid] = dict(volume=shape.Volume, box=_box(shape.BoundBox), center=center,
                                grain=model.grain_world(obj), material=material_of(model, obj))
-        groups = {gid: sorted(member.BodyId for member in group.Group) for gid, group in model.assemblies().items()}
+        groups = {gid: sorted(member.BodyId for member in model.assembly_members(group)) for gid, group in model.assemblies().items()}
         return boards, groups
     finally:
         session.close()

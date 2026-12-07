@@ -26,7 +26,19 @@ def related(model, body):
         found[obj.Name] = obj
         for child in obj.OutList:
             visit(child)
-    visit(root)
+    if model.is_array_member(root):
+        visit(root.arr)
+        visit(model.row_spacing_obj(root.arr))
+        visit(root.LinkedObject)
+        st = root._entry.get("station", "")
+        if st:
+            visit(model.doc.getObject(st))
+    else:
+        visit(root)
+        slot = model.row_slot(root)
+        if model.is_draft_row(slot):
+            visit(slot)
+            visit(model.row_spacing_obj(slot))
     return [o for o in found.values() if not o.TypeId.startswith(('App::Origin', 'App::Line', 'App::Plane', 'App::Point'))]
 
 def expressions(obj):
@@ -60,11 +72,12 @@ def _property_fields(obj, prop, exprs):
             yield field(prop + ' ' + axis.upper() + ' (local)', path,
                         str(getattr(val.Base, axis)) + ' mm', 'length', write, exprs)
         yield field(prop + ' rotation', prop + '.Rotation', str(val.Rotation), 'read', False, exprs)
-    elif typ == 'App::PropertyVector':
+    elif typ in ('App::PropertyVector', 'App::PropertyVectorDistance'):
+        is_dist = typ == 'App::PropertyVectorDistance' or prop in ('Origin', 'Step', 'Span')
         for axis in 'xyz':
             yield field(prop + '.' + axis, prop + '.' + axis,
-                        str(getattr(val, axis)) + (' mm' if prop in ('Origin', 'Step', 'Span') else ''),
-                        'length' if prop in ('Origin', 'Step', 'Span') else 'number', write, exprs)
+                        str(getattr(val, axis)) + (' mm' if is_dist else ''),
+                        'length' if is_dist else 'number', write, exprs)
     elif typ in SCALARS:
         kind = 'text' if typ == 'App::PropertyString' else 'number'
         if typ in ('App::PropertyLength', 'App::PropertyDistance'): kind = 'length'
@@ -230,7 +243,7 @@ def _group_location(model, group, arrays=()):
                                           for b in group["members"])
         return dict(label="Offset" if nested else "Position",
                     value=list(position - pose.Placement.Base if nested else position),
-                    gap=list(arr.Step), count=arr.Count + 1)
+                    gap=list(model.row_step(arr)), count=model.row_total_count(arr))
     return None
 
 
@@ -522,8 +535,9 @@ class PanelValues:
                          buttons=[dict(label='Take out of the row', action='detach', body=bid),
                                   dict(label='Select the row', action='select_row', body=bid)])]
         if rows and not hasattr(rows[0], 'Origin'):
+            pos_holder = model.linear_host_body(rows[0]) if model.is_linear_row(rows[0]) else rows[0]
             return [dict(key='position', title='Position', note=f'held by the row: {obj.Label} sits at its start',
-                         fields=self.holder_position(rows[0]))]
+                         fields=self.holder_position(pos_holder))]
         return [dict(key='position', title='Position',
                      fields=[self.field(f'position.{c}', c.upper(), float(at[i]), obj, f'Placement.Base.{c}')
                              for i, c in enumerate('xyz')])]
@@ -532,6 +546,80 @@ class PanelValues:
         """An array's Number (the boards in it, I87; typed, it adds or deletes copies at the end of the row through
         `array_number`, H292), Offset and Span (each worked out from the other, T180) and its position (A47: the row
         holds it)."""
+        model = self.model
+        if model.is_linear_row(arr):
+            total = model.row_total_count(arr)
+            count = max(total - 1, 0)
+            distributed = (str(getattr(arr, 'Mode', 'Spacing')) == 'Extent' or bool(getattr(arr, 'Distributed', False)))
+            step_vec = model.row_step(arr)
+            span_vec = model.row_span(arr)
+            step_len = model.linear_row_default_gap(arr)
+            span_len = float(arr.Length.Value) if distributed else step_len * count
+            fixed = (model.is_mirror(first)
+                     or getattr(model.assembly_of(first), 'SSParentArray', '') == arr.Name)
+            number = None if fixed else dict(type='array_number', body=first.BodyId, row=getattr(arr, 'SSOp', ''),
+                                              number=total)
+            fields = [self.field('number', 'Number', total, unit='', edit=number)]
+            axes = [i for i in range(3) if abs(step_vec[i]) > TOL or abs(span_vec[i]) > TOL] or [0]
+            c = 'xyz'[axes[0]]
+            suffix = '' if len(axes) == 1 and axes[0] == 0 else f' {c.upper()}'
+            if count < 1:
+                fields.append(self.field(f'offset.{c}', 'Offset' + suffix, step_len, arr, 'Offset'))
+            elif distributed:
+                fields += [self.field(f'offset.{c}', 'Offset' + suffix, step_len, calculated=True,
+                                      source=f'= {{0}} / {count}', source_mm=[span_len],
+                                      edit=self.edit(arr, 'Length', f'({{}}) * {count}')),
+                           self.field(f'span.{c}', 'Span' + suffix, span_len, arr, 'Length')]
+            else:
+                fields += [self.field(f'offset.{c}', 'Offset' + suffix, step_len, arr, 'Offset'),
+                           self.field(f'span.{c}', 'Span' + suffix, span_len, calculated=True,
+                                      source=f'= {count} × {{0}}', source_mm=[step_len],
+                                      edit=self.edit(arr, 'Offset', f'({{}}) / {count}'))]
+            host = model.linear_host_body(arr) or arr
+            return [dict(key='array', title='Array',
+                         note=f"made with {'/' if distributed else '×'}{count}",
+                         fields=fields),
+                    dict(key='position', title='Position', note=f'{first.Label} sits at its start',
+                         fields=self.holder_position(host),
+                         buttons=[dict(label=f'Select {first.Label}', action='select_board',
+                                       body=first.BodyId)])]
+        if model.is_draft_row(arr):
+            total = model.row_total_count(arr)
+            count = max(total - 1, 0)
+            distributed = bool(getattr(arr, 'Distributed', False))
+            spacing = model.row_spacing_obj(arr)
+            step = V(spacing.IntervalX) if hasattr(spacing, 'IntervalX') else V(getattr(arr, 'SSStep', V()))
+            span = V(getattr(arr, 'Span', V())) if distributed else step * count
+            fixed = (model.is_mirror(first)
+                     or getattr(model.assembly_of(first), 'SSParentArray', '') == arr.Name)
+            number = None if fixed else dict(type='array_number', body=first.BodyId, row=getattr(arr, 'SSOp', ''),
+                                              number=total)
+            fields = [self.field('number', 'Number', total, unit='', edit=number)]
+            if hasattr(spacing, 'IntervalX'):
+                axes = [i for i in range(3) if abs(step[i]) > TOL or abs(span[i]) > TOL] or [0]
+                for i in axes:
+                    c = 'xyz'[i]
+                    suffix = f' {c.upper()}' if len(axes) > 1 or i else ''
+                    if count < 1:
+                        fields.append(self.field(f'offset.{c}', 'Offset' + suffix, float(step[i]), spacing, f'IntervalX.{c}'))
+                    elif distributed and model.is_ortho_row(arr):
+                        fields += [self.field(f'offset.{c}', 'Offset' + suffix, float(step[i]), calculated=True,
+                                              source=f'= {{0}} / {count}', source_mm=[float(span[i])],
+                                              edit=self.edit(arr, f'Span.{c}', f'({{}}) * {count}')),
+                                   self.field(f'span.{c}', 'Span' + suffix, float(span[i]), arr, f'Span.{c}')]
+                    else:
+                        fields += [self.field(f'offset.{c}', 'Offset' + suffix, float(step[i]), spacing, f'IntervalX.{c}'),
+                                   self.field(f'span.{c}', 'Span' + suffix, float(span[i]), calculated=True,
+                                              source=f'= {count} × {{0}}', source_mm=[float(step[i])],
+                                              edit=self.edit(spacing, f'IntervalX.{c}', f'({{}}) / {count}'))]
+            sections = [dict(key='array', title='Array',
+                             note=(f"made with {'/' if distributed else '×'}{count}" if model.is_ortho_row(arr) else "irregular stations"),
+                             fields=fields),
+                        dict(key='position', title='Position', note=f'{first.Label} sits at its start',
+                             fields=self.holder_position(arr),
+                             buttons=[dict(label=f'Select {first.Label}', action='select_board',
+                                           body=first.BodyId)])]
+            return sections
         count, step, distributed = int(arr.Count), arr.Step, bool(getattr(arr, 'Distributed', False))
         span = arr.Span if distributed else step * count
         model = self.model
@@ -676,6 +764,8 @@ def apply(model, op):
             _set_spin(obj, value)
         elif len(parts) == 1:
             setattr(obj, path, value)
+            if model.is_linear_row(obj) and path in ('Offset', 'Length'):
+                model._rebuild_linear_spacings(obj)
         elif len(parts) == 3:  # placement translation; reassign the native Placement
             place = getattr(obj, parts[0])
             vector = place.Base

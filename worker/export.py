@@ -3,7 +3,7 @@
 `board_mesh_file` writes `meshes/<board>-<key>.bin`, the key a hash of the contents (packed pos, normal, edges, corners; change with
 `presenter.gd:_build_board`). `write_glb` skips hidden boards and writes PBR base-colour materials plus custom
 material/node extras (`grain_zup`, `across_zup`) for a Blender consumer.
-Entry points: mesh_of, board_mesh_file, write_glb, cuts_of, add_drawing_page."""
+Entry points: mesh_of, board_mesh_file, write_glb, write_step, cuts_of, add_drawing_page, drawing_sources."""
 import FreeCAD as App
 import Part
 import hashlib
@@ -145,6 +145,16 @@ def shape_key(obj):
     """Identity of a board's world geometry, from FreeCAD's own shape handles: it changes exactly
     when a feature recomputes or a placement moves (about 10 us, versus ms for any geometric check)."""
     t = obj.TypeId
+    if t == "Napkin::ArrayMember":
+        if getattr(obj.arr, "SSArrayKind", "") == "linear":
+            lp = obj.arr
+            body = lp.getParentGeoFeatureGroup() if hasattr(lp, "getParentGeoFeatureGroup") else None
+            bf = getattr(lp, "BaseFeature", None)
+            tip = getattr(body, "Tip", None)
+            return ("LM", lp.Name, obj.slot_idx, bf.Shape.hashCode() if bf is not None else 0,
+                    tip.Shape.hashCode() if tip is not None else 0, str(obj.Placement))
+        lo = obj.LinkedObject
+        return ("AM", obj.arr.Name, obj.slot_idx, shape_key(lo)[1:] if lo is not None else None, str(obj.Placement))
     if t == "App::Link":
         lo = obj.LinkedObject
         return ("L", shape_key(lo)[1:] if lo is not None else None, str(obj.Placement))
@@ -317,7 +327,43 @@ def write_glb(model, path):
     os.replace(tmp, path)
 
 
+# ---------- STEP export (evaluated world shapes, H314/H317) ----------
+def write_step(model, path):
+    """Export all visible boards as evaluated world-space solids to STEP (H314/H317).
+    FreeCAD's assembly STEP export drops a Draft Link Array's world Placement, so we export
+    the evaluated world shapes directly so every member keeps its exact world bounds."""
+    solids = []
+    for obj in model.bodies().values():
+        if getattr(obj, "SSHidden", False):
+            continue
+        ws = model.world_shape(obj)
+        if ws is not None and not ws.isNull():
+            solids.extend(ws.Solids)
+    if not solids:
+        return 0
+    compound = Part.makeCompound(solids)
+    base, ext = os.path.splitext(str(path))
+    tmp = f"{base}.tmp{ext or '.step'}"
+    compound.exportStep(tmp)
+    os.replace(tmp, str(path))
+    return len(solids)
+
+
 # ---------- TechDraw page ----------
+def drawing_sources(doc):
+    """Visible document objects to project on a TechDraw page (standalone bodies + LinearPattern hosts + Draft Link Arrays)."""
+    out = []
+    for o in doc.Objects:
+        role = getattr(o, "SSRole", None)
+        if role == "body" and not getattr(o, "SSHidden", False):
+            out.append(o)
+        elif role == "pattern-host" and getattr(o, "Visibility", True):
+            out.append(o)
+        elif role == "array" and getattr(o, "SSArrayKind", "") in ("ortho", "point") and getattr(o, "Visibility", True):
+            out.append(o)
+    return out
+
+
 def add_drawing_page(doc, objs):
     import TechDraw  # noqa: F401  (registers types)
     import glob

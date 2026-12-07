@@ -59,11 +59,24 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   `Type = ThroughAll` with `SideType = Symmetric` (or expression-driven `LengthFwd`/`LengthRev` on legacy boards,
   `through_all`, I24): it stays through when the board changes.
 - components = App::Link; mirrors = Part::Mirroring; copied holes = Draft OrthoArray of the cutter.
-- Copies are linked (A22c, T12): copying a plain board first makes it a component (`as_component`); copies are
-  App::Links to the shared definition. Nx and /N copies get an array holder (App::Placement, `SSRole` = `array`:
-  Origin, Step, Count, Span, Distributed; /N's Step = Span / Count) and each copy's position is an expression on it
-  (`array_follow`; `SSArray`, `SSArrayIndex` on the copy). Moving any member moves its row; `detach` clears the
-  expressions; `make_unique` deep-copies the definition into a board of its own (it stays in its row).
+- Copies are linked (A22c, T12, A54, A55, A56, H317): single copies are `App::Link`s to the shared definition.
+  A Move-copy row of a single `PartDesign::Body` is a native **`PartDesign::LinearPattern`** inside that Body
+  (`AllowCompound = True`, `TransformMode = "Whole shape"`, `Mode = Spacing` for `Nx` or `Mode = Extent` for `/N`,
+  `SSRole = "array"`, `SSArrayKind = "linear"`, host Body `SSRole = "pattern-host"`). Along-axis bumps update
+  `LinearPattern.Spacings` directly (zero extra objects); deleting a middle copy decrements `Occurrences` and merges
+  the two adjacent gaps in `Spacings`; Make Unique performs the same spacing merge and places a cloned standalone
+  `PartDesign::Body` at the vacated location; cuts inside the entered array insert before `LinearPattern` (patterned
+  across all copies) while outside cuts land after it (on one copy). On the first off-axis move (along one of the
+  other two axes), the row converts to a **Draft Point Link Array** (`SSArrayKind = "point"`, `Base` = hidden Body,
+  Draft Points in a `Stations` compound, unmoved/nudged points driven by an upstream `App::VarSet` `SSSpacing`
+  property `IntervalX`, dislocated point keeping plain `X/Y/Z` and leaving a dashed ghost in `empty_slots`, A47/A55).
+  Multi-Body `App::Part` component rows (and rows of already-linked component instances) use **Draft Ortho Link Arrays**
+  (`ExpandArray = False`, `AlwaysSyncPlacement = True`), converting to Draft Point Link Arrays on an off-axis move.
+  `ArrayMember` / `ArrayAssembly` adapters (`model.py`) expose stable `BodyId`s from `SSMembers` through pick, move,
+  detach, Make Unique, hide, delete and original promotion. Legacy `App::Placement` array holders remain readable (and
+  used for `App::DocumentObjectGroup` assembly rows with mirrors); `update_old_files.py --partdesign` replays old
+  journals into PartDesign Bodies + native rows. `export.write_step()` exports evaluated world-space solids so STEP
+  keeps every array member at its world bounds (H314).
 - Assemblies (T20) are App::DocumentObjectGroup (`SSRole` = `assembly`, `AssemblyId`), not App::Part: a group
   doesn't move its members' frames, so mirrors and links that reach in or out keep working (an App::Part
   container breaks them: "out of the allowed scope"). Moving an assembly moves each member (and its arrays).
