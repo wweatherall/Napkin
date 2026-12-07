@@ -31,8 +31,9 @@ class MirrorActions:
         and it doesn't follow when the instance moves. A Part::Compound of the instance carries the placement,
         so instances are mirrored through one. An enclosed board crossing a container boundary also
         needs a placed link because the enclosing Part's placement is absent from its own shape."""
-        if self.is_array_member(src):
-            lo = src.arr.BaseFeature if self.is_linear_row(src.arr) else src.LinkedObject
+        ref = self.board(src)
+        if ref.is_station:
+            lo = ref.native_source_object
             link = self.new_link(lo, "", src.Placement, array=src.arr.Name, index=src.SSArrayIndex)
             link.SSRole = "source"
             link.Visibility = False
@@ -49,7 +50,7 @@ class MirrorActions:
             self.bind_placed_mirror_link(link)
             link.Visibility = False
             src = link
-        if not self.is_instance(src):
+        if not self.board(src).is_instance:
             return src
         c = self.doc.addObject("Part::Compound", "MirrorInput")
         if owner is not None:
@@ -161,7 +162,7 @@ class MirrorActions:
             if home in components:
                 components[home][t] = m
             elif group is not None and home is None:
-                if self.is_array_member(src):
+                if self.board(src).is_station:
                     prev = getattr(group, "SSExtraMembers", "")
                     ids = [x for x in prev.split(",") if x]
                     if src.BodyId not in ids:

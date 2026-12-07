@@ -8,6 +8,7 @@ refit_changed, family_bodies."""
 import math
 import FreeCAD as App
 import Part
+from board_kinds import BoardRef, parent_placement as _parent_placement
 from common import Frame, TOL
 
 V = App.Vector
@@ -18,26 +19,7 @@ FIT_PAUSE_DEG = 2.0
 
 def _unwrap_mirror(board):
     """Step through Part::Mirroring (and mirror-input compounds) to the underlying Part/Link."""
-    from model import Model
-
-    cur = board
-    while getattr(cur, 'TypeId', '') == 'Part::Mirroring':
-        cur = Model.mirror_source(cur)
-    return cur
-
-
-def _parent_placement(obj):
-    grp = obj.getParentGeoFeatureGroup() if hasattr(obj, 'getParentGeoFeatureGroup') else None
-    if grp is None:
-        return App.Placement()
-    chain = []
-    while grp is not None:
-        chain.append(grp.Placement)
-        grp = grp.getParentGeoFeatureGroup() if hasattr(grp, 'getParentGeoFeatureGroup') else None
-    pl = App.Placement()
-    for p in reversed(chain):
-        pl = pl.multiply(p)
-    return pl
+    return BoardRef(None, board).mirror_root.obj
 
 
 def _def(board):
@@ -596,15 +578,7 @@ def snapshot(board):
 
 def _held_shape(obj):
     """The shape whose hashCode shape_key reads for `obj` (a Link's is its definition's tip)."""
-    from model import Model
-    scope = Model.outside_scope(obj) if getattr(obj, "SSRole", "") == "body" else None
-    if scope is not None and (tip := Model.outside_tip(scope)) is not None:
-        return tip.Shape
-    if getattr(obj, 'TypeId', '') in ('App::Link', 'Napkin::ArrayMember'):
-        return _held_shape(obj.LinkedObject) if obj.LinkedObject is not None else None
-    if getattr(obj, 'TypeId', '') == 'PartDesign::Body':
-        return getattr(getattr(obj, 'Tip', None), 'Shape', None)
-    return getattr(obj, 'Shape', None)
+    return BoardRef(None, obj).held_shape()
 
 
 def snapshot_key(board):
@@ -826,7 +800,7 @@ def _native_fit(board, feature, axis, reverse):
 
 def _fit_stop_bound(target, point, normal):
     """Use a native world bound when the resolved plane is an axis-aligned stock end."""
-    if target.TypeId != 'PartDesign::Body' or not _parent_placement(target).isIdentity(1e-9):
+    if not BoardRef(None, target).can_fit_native_bound:
         return None
     axis = next((i for i in range(3) if abs(normal[i]) > 1 - 1e-9), None)
     if axis is None or stock(target) is None:
@@ -847,7 +821,7 @@ def parallel_length_expression(board, target, plane, start, along):
         index, stop = bound
         axis = 'xyz'[index]
         origin = f'{start[index]!r} mm'
-        if board.TypeId == 'PartDesign::Body' and _parent_placement(board).isIdentity(1e-9):
+        if BoardRef(None, board).can_fit_native_bound:
             origin += f' + href({board.Name}.Placement.Base.{axis}) - {board.Placement.Base[index]!r} mm'
         return f'(({stop}) - ({origin})) * ({along[index]!r})'
     if stock(target) is None:
@@ -1143,7 +1117,7 @@ def apply(model, op):
             tip.Reversed = old_tip.Reversed
             tip.addProperty('App::PropertyLink', 'SSFitProfile', 'Napkin')
             tip.addProperty('App::PropertyLink', 'SSFitDatum', 'Napkin')
-        elif board_dfn.TypeId == 'PartDesign::Body':
+        elif BoardRef(None, board_dfn).is_body:
             tip = board_dfn.newObject('PartDesign::FeaturePython', 'PlaneFit')
         else:
             tip = model.doc.addObject('Part::Feature','PlaneFit')

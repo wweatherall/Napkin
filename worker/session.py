@@ -21,6 +21,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 import time
 import materials as wood
+from board_kinds import single_board_tip
 from common import OpError, unit
 from shared_facts import shared_fact
 from export import (
@@ -138,26 +139,8 @@ def visible_box(model):
     """World bounds of shown boards, using their already evaluated native features."""
     box = App.BoundBox()
     for obj in model.bodies().values():
-        if not obj.Visibility:
-            continue
-        source = obj.LinkedObject if model.is_instance(obj) else obj
-        if source is None:
-            continue
-        is_container = source.TypeId == "App::Part"
-        feature = source.Tip if is_container else source
-        shape = getattr(feature, "Shape", None)
-        if shape is None or shape.isNull():
-            continue
-        if is_container:
-            # The tip's immutable Shape is local to the part. Place a detached wrapper around it.
-            shape = Part.Shape(shape)
-            shape.Placement = obj.Placement.multiply(shape.Placement)
-        elif obj is not source:
-            # A Body's Shape carries the Body's own placement; a link to it stands at the link's (A54, H316).
-            shape = Part.Shape(shape)
-            shape.Placement = obj.Placement.multiply(source.Placement.inverse()).multiply(shape.Placement)
-        bounds = shape.BoundBox
-        if bounds.isValid():
+        bounds = model.board(obj).visible_bounds()
+        if bounds is not None:
             box.add(bounds)
     if box.isValid():
         return (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)
@@ -882,18 +865,19 @@ class Session:
             if aid and aid not in assembly_kinds:
                 assembly_kinds[aid] = getattr(assembly, "SSKind", "") or (
                     "component" if m.is_pulled_component(assembly) else "assembly")
-            mirror = obj
+            ref = m.board(obj)
+            mirror_ref = ref
             if assembly is not None and getattr(m.assembly_of(assembly), "SSKind", "") == "mirror":
-                while m.is_mirror(mirror) and getattr(mirror, "Replaced", False):
-                    mirror = m.mirror_source(mirror)
+                while mirror_ref.is_mirror and getattr(mirror_ref.obj, "Replaced", False):
+                    mirror_ref = m.board(mirror_ref.mirror_source)
             key = (shape_key(obj), material_of(m, obj), component_of(m, obj),
                    tuple(round(c, 6) for c in m.grain_world(obj)))
             hit = _ENTRY_CACHE.get(bid)
             if not hit or hit[0] != key:
-                ws = m.world_shape(obj)
+                ws = ref.world_shape()
                 bb = _tight_bbox(ws)
-                dfn = m.definition(obj)
-                tip = m._single_board_tip(dfn)
+                dfn = ref.definition
+                tip = single_board_tip(dfn)
                 lb = _tight_bbox(tip.Shape) if tip is not None else bb
                 hit = (key, {"id": bid, "material": key[1], "component": key[2], "grain": list(key[3]),
                              "across": [round(c, 6) for c in m.grain_world(obj, "across")],
@@ -903,13 +887,13 @@ class Session:
                 _ENTRY_CACHE[bid] = hit
             mat = hit[1]["material"]
             bodies.append(dict(hit[1], stock_frame=frames_rows[bid][0], mesh=board_mesh_file(bid, obj, m, outdir),
-                               color=list(material_color(mat)), family=m.definition(obj).Name,
+                               color=list(material_color(mat)), family=ref.definition.Name,
                                array=getattr(obj, "SSArray", "") or "",
                                assembly=aid, assembly_kind=assembly_kinds.get(aid, ""),
                                row=frames_rows[bid][1],
                                empty_slots=empty_slots.get(bid, []),
                                hidden=bool(getattr(obj, "SSHidden", False)),
-                               mirror_plane=([list(v) for v in m.mirror_plane(mirror)] if m.is_mirror(mirror) else [])))
+                               mirror_plane=([list(v) for v in mirror_ref.mirror_plane] if mirror_ref.is_mirror else [])))
         shared = {}
         for e in bodies:
             shared[e["family"]] = shared.get(e["family"], 0) + 1

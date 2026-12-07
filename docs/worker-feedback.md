@@ -557,3 +557,6 @@
 ### 2026-12-07 12:07 — H352 (claude, 1a607ade-67d5-42e3-841f-cc2949a8c18e, first submit)
 - **How was working on this job in our code base?** Clear digest brief; reading only the listed entries kept it cheap. Checking against main was quick with grep.
 - **Any improvements you can think of?** none
+### 2026-12-07 14:03 — H340 (gemini, aaf8f734-5ae8-415c-be54-b3af29946463, first submit)
+- **How was working on this job in our code base?** The G18 design-first gate with the integrator's five concise conditions kept BoardRef genuinely lean and prevented speculative properties from accumulating, and the per-module quick-test loop caught a latent rows.py deletion bug immediately.
+- **Any improvements you can think of?** Adding a coverage entry (or fallback scope) for new worker modules like board_kinds.py would let per-module commits run the dense ~30s test instead of full ~2m features on every step; also a tiny 200-board micro-benchmark script in tools/ or probes/ would make checking big-model overhead (condition 3) effortless.

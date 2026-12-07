@@ -3,6 +3,7 @@ from collections import defaultdict
 
 import FreeCAD as App
 
+from board_kinds import row_host, row_kind
 from common import OpError, board_label
 
 CONTRACT = {
@@ -90,7 +91,7 @@ class NamingActions:
         if obj.Label == label:
             # FreeCAD omits a transaction for a same-value Label assignment. Keep
             # one native undo per accepted op without rewriting label expressions.
-            target_obj = obj.arr if self.is_array_member(obj) else obj
+            target_obj = self.board(obj).label_target
             secondary = target_obj.Label2
             target_obj.Label2 = secondary + " "
             target_obj.Label2 = secondary
@@ -224,7 +225,7 @@ class ModelNames:
     def row_name(self, row):
         if not hasattr(row, "SSOp"):
             return row.Label
-        base_label = (getattr(self.model.linear_host_body(row), "Label", "") if self.model.is_linear_row(row)
+        base_label = (getattr(row_host(row), "Label", "") if row_kind(row) == "linear"
                       else getattr(getattr(row, "Base", None), "Label", ""))
         defaults = (_row_label(row), f"{base_label} row") if base_label else (_row_label(row),)
         if label := self._given(row, ("row", row.SSSource), *defaults):

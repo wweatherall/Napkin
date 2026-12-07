@@ -7,6 +7,7 @@ In a row of assemblies, the anchor's array holds the top-level position and gap.
 from hashlib import sha256
 import json
 import FreeCAD as App
+from board_kinds import is_native_row, linear_row_of, outside_dependents, row_host
 from common import OpError, V, add_props, unit
 from naming import set_label
 
@@ -46,7 +47,7 @@ class AssemblyActions:
     def arrays_of(self, obj):
         """The arrays that move with a board: its own (a copy in a row), or every row copied from it (the original)."""
         outside = getattr(obj, "SSOutsideScope", None)
-        if self.is_draft_row(outside):
+        if is_native_row(outside):
             return [outside]
         name = getattr(obj, "SSArray", "")
         if name:
@@ -55,8 +56,7 @@ class AssemblyActions:
         return [a for a in self.doc.Objects if getattr(a, "SSRole", "") == "array" and a.SSSource == getattr(obj, "BodyId", None)]
 
     def board_position(self, obj):
-        path = "Base" if self.is_mirror(obj) else "Placement.Base"
-        return self.motion_value(obj, path)
+        return self.motion_value(obj, self.board(obj).motion_path)
 
     def assembly_pose(self, assembly):
         return getattr(assembly, "SSPose", None)
@@ -67,10 +67,10 @@ class AssemblyActions:
             role = getattr(o, "SSRole", "")
             if role == "body":
                 out.append(o)
-            elif role == "array" and self.is_draft_row(o):
+            elif role == "array" and is_native_row(o):
                 out.extend(self.draft_row_members(o))
             elif role == "pattern-host":
-                lp = next((f for f in getattr(o, "Group", ()) if self.is_linear_row(f)), None)
+                lp = linear_row_of(o)
                 if lp is not None:
                     out.extend(self.draft_row_members(lp))
         extra = getattr(assembly, "SSExtraMembers", "")
@@ -86,10 +86,10 @@ class AssemblyActions:
             role = getattr(obj, "SSRole", "")
             if role == "body":
                 yield obj
-            elif role == "array" and self.is_draft_row(obj):
+            elif role == "array" and is_native_row(obj):
                 yield from self.draft_row_members(obj)
             elif role == "pattern-host":
-                lp = next((f for f in getattr(obj, "Group", ()) if self.is_linear_row(f)), None)
+                lp = linear_row_of(obj)
                 if lp is not None:
                     yield from self.draft_row_members(lp)
             elif role == "assembly":
@@ -133,7 +133,7 @@ class AssemblyActions:
 
     def bind_row_to_assembly(self, arr, assembly):
         pose = self.assembly_pose(assembly)
-        target = self.linear_host_body(arr) if self.is_linear_row(arr) else arr
+        target = row_host(arr)
         if pose is not None and target is not None and target not in pose.OutListRecursive:
             self.follow_assembly(target, "Placement.Base", pose)
 
@@ -141,7 +141,8 @@ class AssemblyActions:
         pose = self.assembly_pose(assembly)
         if pose is None or self.row_slot(obj) is not None:
             return
-        if self.is_array_member(obj):
+        ref = self.board(obj)
+        if ref.is_station:
             self.bind_row_to_assembly(obj.arr, assembly)
             return
         if pose.ExpressionEngine and getattr(assembly, "SSAnchor", "") == obj.BodyId:
@@ -151,22 +152,23 @@ class AssemblyActions:
             for arr in arrays:
                 if not self.follows_motion(arr, arrays[0]):
                     self.bind_row_to_assembly(arr, assembly)
-            if not self.is_mirror(obj):
+            if not ref.is_mirror:
                 return
-        if not self.is_mirror(obj):
+        if not ref.is_mirror:
             self.follow_assembly(obj, "Placement.Base", pose)
             return
-        src = self.mirror_source(obj)
+        src = ref.mirror_source
         if self.assembly_of(src) is assembly or getattr(src, "SSRole", "") in ("source", "deleted"):
             self.follow_assembly(obj, "Base", pose)
             # Hidden mirror inputs may be nested. They translate with the plane,
             # so the reflection advances exactly as far as the visible assembly.
             while getattr(src, "SSRole", "") in ("source", "deleted"):
-                if not self.is_mirror(src):
+                sref = self.board(src)
+                if not sref.is_mirror:
                     self.follow_assembly(src, "Placement.Base", pose)
                     break
                 self.follow_assembly(src, "Base", pose)
-                src = self.mirror_source(src)
+                src = sref.mirror_source
 
     def place_assembly(self, assembly, anchor_id=""):
         """Set the assembly frame at its anchor, deriving each offset from the current geometry."""
@@ -194,7 +196,7 @@ class AssemblyActions:
         if parent is not None:
             self.follow_assembly(pose, "Placement.Base", parent)
         elif slot is not None and self.assembly_of(self.body(slot.SSSource)) is not assembly:
-            path = "Base" if self.is_mirror(anchor) else "Placement.Base"
+            path = self.board(anchor).motion_path
             for c in "xyz":
                 value = f"{anchor.Name}.{path}.{c}"
                 pose.setExpression(f"Placement.Base.{c}", f"{value} * 1 mm" if path == "Base" else value)
@@ -242,8 +244,9 @@ class AssemblyActions:
         add_props(g, SSRole="assembly", AssemblyId=aid)
         added_arrays = set()
         for obj in members:
-            if self.is_array_member(obj):
-                target = self.linear_host_body(obj.arr) if self.is_linear_row(obj.arr) else obj.arr
+            ref = self.board(obj)
+            if ref.is_station:
+                target = ref.row_host
                 if target.Name not in added_arrays:
                     added_arrays.add(target.Name)
                     for other in target.InList:
@@ -292,8 +295,9 @@ class AssemblyActions:
                        if getattr(o, "SSPulledFrom", "") or o.BodyId == getattr(g, "SSPulledPiece", "")}
             released_arrays = set()
             for obj in leaving:
-                if self.is_array_member(obj):
-                    target = self.linear_host_body(obj.arr) if self.is_linear_row(obj.arr) else obj.arr
+                ref = self.board(obj)
+                if ref.is_station:
+                    target = ref.row_host
                     if target.Name not in released_arrays:
                         released_arrays.add(target.Name)
                         self.clear_motion(target, "Placement.Base", pose)
@@ -312,7 +316,7 @@ class AssemblyActions:
             if leaving == members:
                 for other in self.doc.Objects:      # nothing else may keep following the pose that goes
                     if other is not pose and self.follows_motion(other, pose):
-                        self.clear_motion(other, "Base" if self.is_mirror(other) else "Placement.Base", pose)
+                        self.clear_motion(other, self.board(other).motion_path, pose)
                 if pose is not None:
                     self.doc.removeObject(pose.Name)
                 self.doc.removeObject(g.Name)
@@ -335,12 +339,12 @@ class AssemblyActions:
             return
         followers = [obj, *(a for a in self.arrays_of(obj) if a.SSSource == obj.BodyId)]
         src = obj
-        while self.is_mirror(src):
-            src = self.mirror_source(src)
+        while (sref := self.board(src)).is_mirror:
+            src = sref.mirror_source
             if getattr(src, "SSRole", "") in ("source", "deleted"):
                 followers.append(src)
         for o in followers:
-            self.clear_motion(o, "Base" if self.is_mirror(o) else "Placement.Base", pose)
+            self.clear_motion(o, self.board(o).motion_path, pose)
 
     @staticmethod
     def _base_drawing(part):
@@ -361,9 +365,10 @@ class AssemblyActions:
         A rectangle is redrawn from that corner (its sides turned so the normal stays, as `_rect_from_corner`), a
         face keeps its axes; circles and polygons keep their centre. A shared definition isn't re-based (its other
         instances or row would carry the change). Returns whether the board's start changed."""
-        if obj.TypeId == "PartDesign::Body":
+        ref = self.board(obj)
+        if ref.is_body:
             part, frame = obj, obj.Placement
-        elif self.is_instance(obj) and not self.linked_instances(obj) and not self.arrays_of(obj):
+        elif ref.is_instance and not self.linked_instances(obj) and not self.arrays_of(obj):
             part, frame = obj.LinkedObject, obj.Placement.multiply(obj.LinkedObject.Placement)
         else:
             return False
@@ -431,9 +436,10 @@ class AssemblyActions:
         # If source (or any sibling) lives in a LinearPattern row, convert to Draft Ortho/Point Link Array
         # so multi-Body component rows stay a Draft Link Array (A54/A56).
         for cand in [source, *siblings]:
-            if self.is_array_member(cand) and self.is_linear_row(cand.arr):
+            cref = self.board(cand)
+            if cref.is_linear_station:
                 lp = cand.arr
-                body = self.linear_host_body(lp)
+                body = cref.row_host
                 row_pl = body.Placement
                 row_label = lp.Label
                 u = self.linear_row_axis_local(lp)
@@ -442,7 +448,7 @@ class AssemblyActions:
                 occ = int(lp.Occurrences)
                 entries = self.draft_entries(lp)
                 lp_op, lp_source = lp.SSOp, lp.SSSource
-                outside = self.outside_dependents(lp)
+                outside = outside_dependents(lp)
                 post_pattern = self.take_post_pattern_pushes(body, lp)
                 self.rebind_outside_through(outside, lp.Name, body)
                 lp_dist, lp_span = bool(getattr(lp, "Distributed", False)), V(getattr(lp, "Span", V()))
@@ -486,7 +492,7 @@ class AssemblyActions:
         # component holding both the board Body and the pulled piece Body (H314/H317 "B separate").
         draft_arrs = {}
         for cand in [source, *siblings]:
-            if self.is_array_member(cand):
+            if self.board(cand).is_station:
                 draft_arrs[cand.arr.Name] = cand.arr
         if draft_arrs:
             dfn = source.LinkedObject
@@ -546,7 +552,7 @@ class AssemblyActions:
                         changed.extend((bid, pid))
                 self._set_draft_entries(arr, new_entries)
             # Any non-array standalone App::Link siblings still get their own linked piece.
-            extra_siblings = [s for s in siblings if not self.is_array_member(s)]
+            extra_siblings = [s for s in siblings if not self.board(s).is_station]
             if extra_siblings:
                 for anchor in extra_siblings:
                     bid = self.linked_pull_id("piece", piece.BodyId, anchor.BodyId)
@@ -609,7 +615,7 @@ class AssemblyActions:
         copies[source] = obj
         made[aid] = (g, bid if getattr(original, "SSAnchor", "") == source else anchor, copies)
         old = self.assembly_pose(original)
-        self.clear_motion(obj, "Base" if self.is_mirror(obj) else "Placement.Base", old)
+        self.clear_motion(obj, self.board(obj).motion_path, old)
         for other in obj.InList:
             if other.TypeId == "App::DocumentObjectGroup" and getattr(other, "SSRole", "") == "assembly":
                 other.removeObject(obj)
@@ -658,7 +664,7 @@ class AssemblyActions:
             return any(self.follows_motion(obj, holder) for holder in holders if holder is not obj)
 
         for arr in motion_holders.values():
-            target_arr = self.linear_host_body(arr) if self.is_linear_row(arr) else arr
+            target_arr = row_host(arr)
             if follows_moving_holder(target_arr):
                 continue
             if hasattr(arr, "Origin"):
@@ -668,17 +674,18 @@ class AssemblyActions:
                 self.shift_group_member(target_arr, "Placement.Base", vecv, self.assembly_pose(self.assembly_of(src)))
 
         # Array mirrors and mirrors whose whole assembly is moving already follow their holder.
-        mirrors = [o for o in members if self.is_mirror(o) and self.row_slot(o) is None
+        mirrors = [o for o in members if self.board(o).is_mirror and self.row_slot(o) is None
                    and not follows_moving_holder(o)]
         refl = lambda v, n: v - n * (2 * v.dot(n))
         moves = {o.Name: vecv for o in members}
         hidden = []
         def follow_source(o):
-            src = self.mirror_source(o)
+            oref = self.board(o)
+            src = oref.mirror_source
             if src.Name not in moves:
-                moves[src.Name] = refl(moves[o.Name], unit(self.mirror_plane(o)[1]))
+                moves[src.Name] = refl(moves[o.Name], unit(oref.mirror_plane[1]))
                 hidden.append(src)
-                if self.is_mirror(src):
+                if self.board(src).is_mirror:
                     mirrors.append(src)
                     follow_source(src)
                 elif self.row_slot(src) is not None:
@@ -693,20 +700,22 @@ class AssemblyActions:
             for o in mirrors[:]:
                 follow_source(o)
         for o in mirrors:
-            src = self.mirror_source(o)
+            oref = self.board(o)
+            src = oref.mirror_source
             if src.Name not in moves and follows_moving_holder(src):
                 moves[src.Name] = vecv
             if src.Name not in moves:
                 raise OpError(f"'{o.BodyId}' mirrors a board outside its assembly: move them separately", about=[o.BodyId])
-            n = unit(self.mirror_plane(o)[1])
+            n = unit(oref.mirror_plane[1])
             rest = moves[o.Name] - refl(moves[src.Name], n)
             along = rest.dot(n)
             if (rest - n * along).Length > 1e-6:
                 raise OpError(f"'{o.BodyId}' can't move with the rest: its original moves another way", about=[o.BodyId])
-            delta = self._parent_placement(o).Rotation.inverted().multVec(n * (along / 2))
+            delta = oref.parent_placement.Rotation.inverted().multVec(n * (along / 2))
             self.shift_group_member(o, "Base", delta, self.assembly_pose(self.assembly_of(o)))
         for o in members + hidden:
-            if self.is_array_member(o) or self.is_mirror(o) or o in members and (self.row_slot(o) is not None or follows_moving_holder(o)):
+            oref = self.board(o)
+            if oref.is_station or oref.is_mirror or o in members and (self.row_slot(o) is not None or follows_moving_holder(o)):
                 continue
             self.shift_group_member(o, "Placement.Base", moves[o.Name], self.assembly_pose(self.assembly_of(o)))
         for pose in moving_poses:

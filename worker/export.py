@@ -11,13 +11,15 @@ import json
 import os
 import struct
 import materials as wood
+from board_kinds import BoardRef, row_kind
 from common import HERE, V, is_line
 
 
 def to_world(model, obj, shape):
     """A shape in a board's own frame, as it appears for this body (instance / mirrored copy)."""
-    if model.is_mirror(obj):
-        return to_world(model, model.mirror_source(obj), shape).mirror(*model.mirror_plane(obj))
+    ref = model.board(obj)
+    if ref.is_mirror:
+        return to_world(model, ref.mirror_source, shape).mirror(*ref.mirror_plane)
     s = shape.copy()
     s.transformShape(obj.Placement.toMatrix())
     return s
@@ -102,10 +104,11 @@ def material_of(model, obj):
 
 
 def component_of(model, obj):
-    if model.is_mirror(obj):
-        base = component_of(model, model.mirror_source(obj))
+    ref = model.board(obj)
+    if ref.is_mirror:
+        base = component_of(model, ref.mirror_source)
         return f"{base} (mirrored)" if base else None
-    return (getattr(obj.LinkedObject, "ComponentName", "") or None) if model.is_instance(obj) else None
+    return (getattr(obj.LinkedObject, "ComponentName", "") or None) if ref.is_instance else None
 
 
 # ---------- glTF writer (pure python, flat-shaded, mm -> m, Z-up -> Y-up) ----------
@@ -128,32 +131,7 @@ _MESH_CACHE = {}
 def shape_key(obj):
     """Identity of a board's world geometry, from FreeCAD's own shape handles: it changes exactly
     when a feature recomputes or a placement moves (about 10 us, versus ms for any geometric check)."""
-    from model import Model
-    scope = Model.outside_scope(obj) if getattr(obj, "SSRole", "") == "body" else None
-    if scope is not None and (tip := Model.outside_tip(scope)) is not None:
-        return ("outside", obj.Name, tip.Shape.hashCode(), str(Model._parent_placement(tip)))
-    t = obj.TypeId
-    if t == "Napkin::ArrayMember":
-        if getattr(obj.arr, "SSArrayKind", "") == "linear":
-            lp = obj.arr
-            body = lp.getParentGeoFeatureGroup() if hasattr(lp, "getParentGeoFeatureGroup") else None
-            bf = getattr(lp, "BaseFeature", None)
-            tip = getattr(body, "Tip", None)
-            return ("LM", lp.Name, obj.slot_idx, bf.Shape.hashCode() if bf is not None else 0,
-                    tip.Shape.hashCode() if tip is not None else 0, str(obj.Placement))
-        lo = obj.LinkedObject
-        return ("AM", obj.arr.Name, obj.slot_idx, shape_key(lo)[1:] if lo is not None else None, str(obj.Placement))
-    if t == "App::Link":
-        lo = obj.LinkedObject
-        return ("L", shape_key(lo)[1:] if lo is not None else None, str(obj.Placement))
-    if t == "PartDesign::Body":
-        tip = getattr(obj, "Tip", None)
-        grp = obj.getParentGeoFeatureGroup() if hasattr(obj, "getParentGeoFeatureGroup") else None
-        p_pl = str(grp.Placement) if grp is not None else ""
-        return ("P", obj.Name, tip.Name if tip is not None else None,
-                tip.Shape.hashCode() if tip is not None else 0, str(obj.Placement), p_pl)
-    shp = getattr(obj, "Shape", None)
-    return ("S", obj.Name, shp.hashCode() if shp is not None else 0, str(getattr(obj, "Placement", "")))
+    return BoardRef(None, obj).shape_key()
 
 
 _ENTRY_CACHE = {}
@@ -344,15 +322,13 @@ def drawing_sources(doc):
     for o in doc.Objects:
         role = getattr(o, "SSRole", None)
         if role == "body" and not getattr(o, "SSHidden", False) and getattr(o, "Visibility", True):
-            from model import Model
-            scope = Model.outside_scope(o)
-            if scope is None or Model.outside_tip(scope) is None:
+            if BoardRef(None, o).outside_tip is None:
                 out.append(o)
         elif role == "outside-feature" and getattr(o, "Visibility", True):
             out.append(o)
         elif role == "pattern-host" and getattr(o, "Visibility", True):
             out.append(o)
-        elif role == "array" and getattr(o, "SSArrayKind", "") in ("ortho", "point") and getattr(o, "Visibility", True):
+        elif row_kind(o) in ("ortho", "point") and getattr(o, "Visibility", True):
             out.append(o)
     return out
 
