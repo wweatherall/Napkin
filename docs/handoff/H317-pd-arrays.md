@@ -39,3 +39,18 @@ Gate passes.
 Result line: object count for a row of 40; anything about member identity that needed care.
 
 Kind: feature
+
+Update (William, 2026-12-06, A56; supersedes item 1 and the integrator's Option A answer): William made three FreeCAD
+files to show the representation: 04_Napkin_Drawings/Standard array.FCStd, nudged array.FCStd, dislocated array.FCStd.
+Open them first. A row of one board is a PartDesign::LinearPattern in the board's Body (Mode Spacing for Nx, Extent for
+/N), not a Draft link array; a nudge along the row is the pattern's per-gap Spacings (nudged array: [-1, -1, 50, 150]).
+Deleting a middle copy: count - 1 and merge the two gaps in Spacings, nothing else moves. Rotating or Make Unique: the
+same spacing change takes it out of the pattern, and a unique board (its own Body) goes in its former place. Cuts made
+from outside the array land on the one copy (after the pattern); made inside the entered array they apply to all
+copies (patterned). Moved on one of the other two axes, the row becomes a Draft PointArray of the Body (Body hidden;
+Base the Body, not the Pad as in his sketch file), Draft Points in a group, the points' X calculated from a common
+spacing value by expressions (point i at i x spacing, a nudged one plus its nudge), a dislocated point keeping its own
+X/Y/Z; the old slot keeps the dashed ghost (A55). A component's row (several Bodies) stays a Draft link array (A54).
+Keep the branch's Body, component, identity, export and converter work; drop the hidden-slot nudge link (Option A).
+Checks to add: each of the cases above against William's files' structure (object types, Mode, Spacings), and that
+undo of each is one step.
