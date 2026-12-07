@@ -73,9 +73,10 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H302 | large | Answered: for review | The Guide tool (T): grey dashed guides you snap to, saved with the model | [H302](docs/handoff/H302-guide-tool.md) |  |
-| H308 | large | **Done**: for review (codex) | Operations stack on an array from outside, on its component from inside | [H308](docs/handoff/H308-array-stacking.md) |  |
+| H308 | large | Returned: **Ready** for Codex (resumes codex/h308-array-stacking) | Operations stack on an array from outside, on its component from inside | [H308](docs/handoff/H308-array-stacking.md) |  |
 | H311 | large | Queued | Solid tools: Union, Subtract, Intersect, Trim | [H311](docs/handoff/H311-solid-tools.md) | H318 |
 | H318 | large | Queued | Native linked cuts, fits and mirrors on Bodies (step 4) | [H318](docs/handoff/H318-pd-cuts-fits-mirrors.md) | H308 |
+| H329 | small | **Ready** | Worker feedback digest: 10 entries | [H329](docs/handoff/H329-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
