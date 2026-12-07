@@ -109,9 +109,6 @@ class FilletActions:
             board = self.body(bid)
             label = board_label(bid)
             c, fr = self.edit_frame(board)
-            if not self.is_pd_body(c):
-                raise OpError(f"{label} is an older kind of board: update the file (tools/UPDATE_OLD_FILES.py "
-                              "--partdesign) to round its edges", about=[bid])
             tip = c.Tip
             if tip is None or tip.Shape.isNull():
                 raise OpError(f"{label} has no solid yet", about=[bid])

@@ -348,17 +348,12 @@ class AssemblyActions:
         cur, seen = getattr(part, "Tip", None), set()
         while cur is not None and cur.Name not in seen:
             seen.add(cur.Name)
-            if cur.TypeId == "Part::Extrusion":
-                return cur.Base
             if cur.TypeId == "PartDesign::Pad" and getattr(cur, "BaseFeature", None) is None:
                 return cur.Profile[0] if getattr(cur, "Profile", None) else None
             if cur.TypeId in ("PartDesign::Pad", "PartDesign::Pocket") and getattr(cur, "BaseFeature", None) is not None:
                 cur = cur.BaseFeature
                 continue
-            if cur.TypeId == "Part::MultiFuse" and getattr(cur, "Shapes", None):
-                cur = cur.Shapes[0]
-            else:
-                cur = getattr(cur, "SSStock", None) or getattr(cur, "Base", None)
+            cur = getattr(cur, "SSStock", None) or getattr(cur, "Base", None)
         return None
 
     def rebase_at_corner(self, obj, origin):
@@ -366,7 +361,7 @@ class AssemblyActions:
         A rectangle is redrawn from that corner (its sides turned so the normal stays, as `_rect_from_corner`), a
         face keeps its axes; circles and polygons keep their centre. A shared definition isn't re-based (its other
         instances or row would carry the change). Returns whether the board's start changed."""
-        if obj.TypeId in ("App::Part", "PartDesign::Body"):
+        if obj.TypeId == "PartDesign::Body":
             part, frame = obj, obj.Placement
         elif self.is_instance(obj) and not self.linked_instances(obj) and not self.arrays_of(obj):
             part, frame = obj.LinkedObject, obj.Placement.multiply(obj.LinkedObject.Placement)
@@ -374,11 +369,11 @@ class AssemblyActions:
             return False
         drawing = self._base_drawing(part)
         dims = self._sketch_rect_dims(drawing) if drawing is not None else None
-        if drawing is None or (drawing.TypeId not in ("Part::Plane", "Part::Feature") and dims is None) or drawing not in part.Group:
+        if drawing is None or (drawing.TypeId != "Part::Feature" and dims is None) or drawing not in part.Group:
             return False
-        if drawing.TypeId == "Part::Plane" or dims is not None:
+        if dims is not None:
             p0, rot = drawing.Placement.Base, drawing.Placement.Rotation
-            d_len, d_wid = dims if dims is not None else (drawing.Length.Value, drawing.Width.Value)
+            d_len, d_wid = dims
             ex, ey = rot.multVec(V(d_len, 0, 0)), rot.multVec(V(0, d_wid, 0))
             starts = [(p0, ex, ey), (p0 + ex, ey, ex * -1), (p0 + ex + ey, ex * -1, ey * -1), (p0 + ey, ey * -1, ex)]
             corner = self.corner_nearest([frame.multVec(s[0]) for s in starts], origin)
@@ -395,14 +390,10 @@ class AssemblyActions:
         for feat in part.Group:
             if feat.TypeId in _FIXED_TYPES:
                 continue
-            if feat is drawing and feat.TypeId == "Part::Plane":
-                feat.Placement, feat.Length, feat.Width = App.Placement(), sx.Length, sy.Length
-            elif feat is drawing and dims is not None:
+            if feat is drawing and dims is not None:
                 feat.Placement = App.Placement()
                 feat.setDatum("Length", App.Units.Quantity(f"{sx.Length} mm"))
                 feat.setDatum("Width", App.Units.Quantity(f"{sy.Length} mm"))
-            elif feat.TypeId == "Part::Extrusion":
-                feat.Dir = inv.Rotation.multVec(feat.Dir)
             elif feat.TypeId in _DERIVED_TYPES:
                 feat.touch()
             elif feat.TypeId == "Part::Feature":

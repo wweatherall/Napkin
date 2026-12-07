@@ -298,7 +298,18 @@ def saving_path(model_path):
     return base + ".saving" + ext
 
 
-OLD_FILE_MSG = "This file was saved by an older Napkin: run tools/UPDATE_OLD_FILES.py on it"
+OLD_FILE_MSG = "This file was saved by an older Napkin: run tools/UPDATE_OLD_FILES.py --partdesign on it"
+
+
+def _has_old_layout_boards(doc):
+    """True when `doc` contains pre-A54 App::Part boards/definitions or old cutters/merge-run runs (A59)."""
+    for o in doc.Objects:
+        role = getattr(o, "SSRole", "")
+        if role in ("body", "definition") and o.TypeId == "App::Part":
+            return True
+        if role in ("cutters", "merge-run"):
+            return True
+    return False
 
 
 def is_legacy_op(op):
@@ -530,7 +541,7 @@ class Session:
             validate_project(self.path)
         self._load_file()
         from update_old_files import META_KEY_RENAMES
-        if any(k in self.doc.Meta for k in META_KEY_RENAMES):
+        if any(k in self.doc.Meta for k in META_KEY_RENAMES) or _has_old_layout_boards(self.doc):
             self.close()
             raise OpError(OLD_FILE_MSG)
         file_meta_rev = int(self.doc.Meta.get("NapkinRev", "0") or 0)

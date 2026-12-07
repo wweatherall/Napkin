@@ -94,24 +94,6 @@ def cuts_of(model, obj):
                     out.append({"op": f.SSOp, "kind": "cut",
                                 "lo": [bb.XMin, bb.YMin, bb.ZMin], "hi": [bb.XMax, bb.YMax, bb.ZMax]})
             continue
-        # only cut-outs made from a drawn rectangle (holes, pockets, dados) can be grabbed and moved:
-        # a whole face pushed in or out, or an added piece, is the board itself as far as Move is concerned
-        if f.TypeId != "Part::Cut" or not getattr(f, "SSOp", ""):
-            continue
-        for tool in model.tools_of(f):
-            if tool is None or tool.Shape.isNull():
-                continue
-            cutter = tool.Base if model.is_array(tool) else tool
-            if getattr(getattr(cutter, "Base", None), "TypeId", "") != "Part::Plane":
-                continue
-            if board_bb is None:
-                board_bb = model.world_shape(obj).BoundBox
-            for sol in to_world(model, obj, tool.Shape).Solids:
-                bb = sol.BoundBox
-                if bb.intersect(board_bb):
-                    bb = bb.intersected(board_bb)
-                out.append({"op": getattr(cutter, "SSOp", "") or f.SSOp, "kind": "cut",
-                            "lo": [bb.XMin, bb.YMin, bb.ZMin], "hi": [bb.XMax, bb.YMax, bb.ZMax]})
     return out
 
 
@@ -164,7 +146,7 @@ def shape_key(obj):
     if t == "App::Link":
         lo = obj.LinkedObject
         return ("L", shape_key(lo)[1:] if lo is not None else None, str(obj.Placement))
-    if t in ("App::Part", "PartDesign::Body"):
+    if t == "PartDesign::Body":
         tip = getattr(obj, "Tip", None)
         grp = obj.getParentGeoFeatureGroup() if hasattr(obj, "getParentGeoFeatureGroup") else None
         p_pl = str(grp.Placement) if grp is not None else ""

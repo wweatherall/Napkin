@@ -82,7 +82,7 @@ class MoveActions:
         obj = self.body(bid)
         if self.is_instance(obj):
             raise OpError(f"'{bid}' is already a component instance", about=[bid])
-        if self.is_mirror(obj) or obj.TypeId not in ("App::Part", "PartDesign::Body"):
+        if self.is_mirror(obj) or obj.TypeId != "PartDesign::Body":
             raise OpError(f"'{bid}' can't be made a component", about=[bid])
         dfn = obj
         instance_label = dfn.Label
@@ -118,7 +118,7 @@ class MoveActions:
     def as_component(self, obj):
         """A plain board about to be copied becomes a component (A22c): its features move into a hidden definition
         and the board itself becomes a link to it, like its copies. One undo step with the copy."""
-        if obj.TypeId not in ("App::Part", "PartDesign::Body") or getattr(obj, "SSRole", "") != "body":
+        if obj.TypeId != "PartDesign::Body" or getattr(obj, "SSRole", "") != "body":
             return obj
         bid = obj.BodyId
         self.op_make_component({"body": bid, "name": bid})
@@ -1383,7 +1383,7 @@ class MoveActions:
         return False
 
     def copy_body(self, obj, nid, step, arr=None, index=0):
-        if self.is_instance(obj) or (obj.TypeId in ("App::Part", "PartDesign::Body") and getattr(obj, "SSRole", "") == "body"):
+        if self.is_instance(obj) or (obj.TypeId == "PartDesign::Body" and getattr(obj, "SSRole", "") == "body"):
             obj = self.as_component(obj)
             link = self.new_link(obj.LinkedObject, nid, App.Placement(obj.Placement.Base + step, obj.Placement.Rotation),
                                  arr.Name if arr else "", index)
@@ -1402,10 +1402,7 @@ class MoveActions:
         else:
             c = self.new_board(nid, App.Placement(obj.Placement.Base + step, obj.Placement.Rotation))
             s = obj.Tip.Shape.copy()
-        if self.is_pd_body(c):
-            snap = c.newObject("PartDesign::FeaturePython", "Copy")
-        else:
-            snap = self.doc.addObject("Part::Feature", "Copy")
+        snap = c.newObject("PartDesign::FeaturePython", "Copy")
         snap.Shape = s
         snap.Label = f"{nid} (copy)"
         self.set_tip(c, snap)
@@ -1444,18 +1441,12 @@ class MoveActions:
         return result
 
     def cutter_of(self, container, oid):
-        """The Cut or Pocket that holds the hole made by push/pull `oid`, and the tool that makes it there."""
+        """The Pocket that holds the hole made by push/pull `oid`."""
         for o in container.Group:
             if o.TypeId == "PartDesign::Pocket":
                 ops = set((getattr(o, "SSOps", "") or getattr(o, "SSOp", "")).split(","))
                 if oid in ops:
                     return o, o
-            if o.TypeId != "Part::Cut":
-                continue
-            for t in self.tools_of(o):
-                src = t.Base if self.is_array(t) else t
-                if getattr(src, "SSOp", None) == oid:
-                    return o, t
         raise OpError(f"no cut from '{oid}' on this board", about=[oid])
 
     @staticmethod
@@ -1569,44 +1560,15 @@ class MoveActions:
         return [ref["body"]]
 
     def move_cut(self, op):
-        """Move a hole (or a bump) on its board, or copy it: copies become a Draft OrthoArray of the
-        cutter, so FreeCAD makes all the holes in one cut and you can change the count there."""
+        """Move a hole on its board, or copy it into a PartDesign::LinearPattern / multi-hole pocket."""
         ref = op["cut"]
         target = self.body(ref["body"])
         c, fr = self.edit_frame(target)
-        b, tool = self.cutter_of(c, ref["op"])
+        b, _ = self.cutter_of(c, ref["op"])
         lv = fr.dir(vec(op["vector"]))
         if lv.Length < TOL:
             raise OpError("distance is zero")
-        if b.TypeId == "PartDesign::Pocket":
-            return self._move_pd_cut(op, ref, c, b, lv)
-        before = b.Shape.Volume
-        is_array = self.is_array(tool)
-        if not op.get("copy", False):
-            cutter = tool.Base if is_array else tool       # the extrusion; move what it's made from
-            self.shift(cutter.Base, lv)
-            self.doc.recompute()
-            if b.Base.Shape.common(tool.Shape).Volume < 1e-3:
-                raise OpError("moved there, it no longer touches the board")
-            return [ref["body"]]
-        if is_array:
-            raise OpError("this hole is already an array: retype the count right after making it")
-        count = int(op.get("count", 1))
-        step = lv * (1.0 / count) if op.get("divide", False) else lv
-        import Draft
-        App.setActiveDocument(self.doc.Name)    # Draft builds in the active document, which may be another model's
-        arr = Draft.make_ortho_array(tool, v_x=step, v_y=V(0, 1, 0), v_z=V(0, 0, 1),
-                                     n_x=count + 1, n_y=1, n_z=1, use_link=False)
-        arr.Label = f"{op['id']} array of {ref['op']}"
-        add_props(arr, SSOp=op["id"])
-        c.addObject(arr)
-        tool.Visibility = False
-        arr.Visibility = False
-        self.replace_tool(b, tool, arr)
-        self.doc.recompute()
-        if abs(b.Shape.Volume - before) < 1e-3:
-            raise OpError("the copies don't reach the board")
-        return [ref["body"]]
+        return self._move_pd_cut(op, ref, c, b, lv)
 
     def op_move(self, op):
         if op.get("cut"):
@@ -1693,11 +1655,11 @@ class MoveActions:
                 _, row_changed = self._make_linear_pattern_row(obj, vecv, count, divide, op["id"], new_ids)
                 changed += row_changed
                 continue
-            # Draft Ortho Link Array for already-linked component instances (App::Link) or legacy App::Part.
+            # Draft Ortho Link Array for already-linked component instances (App::Link).
             if ((count > 1 or divide) and home not in groups and not self.is_mirror(obj)
                     and not self.is_array_member(obj) and self.row_slot(obj) is None
                     and not self.arrays_of(obj)
-                    and obj.TypeId in ("App::Part", "App::Link")):
+                    and obj.TypeId == "App::Link"):
                 _, row_changed = self._make_draft_ortho_row(obj, vecv, count, divide, op["id"], new_ids)
                 changed += row_changed
                 continue

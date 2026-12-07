@@ -41,18 +41,18 @@ def _parent_placement(obj):
 
 
 def _def(board):
-    """Return (definition PartDesign::Body or App::Part, world placement) for a plain board, component instance, or mirror, else (None, None)."""
+    """Return (definition PartDesign::Body, world placement) for a plain board, component instance, or mirror, else (None, None)."""
     cur = _unwrap_mirror(board)
     t = getattr(cur, 'TypeId', '')
-    if t in ('App::Part', 'PartDesign::Body'):
+    if t == 'PartDesign::Body':
         return cur, _parent_placement(cur).multiply(cur.Placement)
     if t == 'Napkin::ArrayMember':
         dfn = getattr(cur, 'LinkedObject', None)
-        if getattr(dfn, 'TypeId', '') in ('App::Part', 'PartDesign::Body'):
+        if getattr(dfn, 'TypeId', '') == 'PartDesign::Body':
             return dfn, cur.Placement
     if t == 'App::Link':
         dfn = getattr(cur, 'LinkedObject', None)
-        if getattr(dfn, 'TypeId', '') in ('App::Part', 'PartDesign::Body'):
+        if getattr(dfn, 'TypeId', '') == 'PartDesign::Body':
             return dfn, _parent_placement(cur).multiply(cur.Placement)
     return None, None
 
@@ -68,7 +68,7 @@ def _target_frame(board):
         cur = Model.mirror_source(cur)
     if getattr(cur, 'TypeId', '') == 'Napkin::ArrayMember':
         fr.into(cur.Placement)
-    elif getattr(cur, 'TypeId', '') in ('App::Link', 'App::Part', 'PartDesign::Body'):
+    elif getattr(cur, 'TypeId', '') in ('App::Link', 'PartDesign::Body'):
         parent_pl = _parent_placement(cur)
         if not parent_pl.isIdentity(1e-9):
             fr.into(parent_pl)
@@ -602,7 +602,7 @@ def _held_shape(obj):
         return tip.Shape
     if getattr(obj, 'TypeId', '') in ('App::Link', 'Napkin::ArrayMember'):
         return _held_shape(obj.LinkedObject) if obj.LinkedObject is not None else None
-    if getattr(obj, 'TypeId', '') in ('App::Part', 'PartDesign::Body'):
+    if getattr(obj, 'TypeId', '') == 'PartDesign::Body':
         return getattr(getattr(obj, 'Tip', None), 'Shape', None)
     return getattr(obj, 'Shape', None)
 

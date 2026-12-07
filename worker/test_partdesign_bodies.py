@@ -380,16 +380,20 @@ def main():
         s.close()
 
         # 4. Old-file converter on copies of William's drawings + floor/no-journal rejections
-        arr_orig = ROOT / "04_Napkin_Drawings" / "Array example.FCStd"
+        arr_orig = ROOT / "04_Napkin_Drawings" / "old-layout-backup" / "Array example.FCStd"
         if arr_orig.exists():
             orig_sha = sha256(str(arr_orig))
             arr_copy = Path(tmp) / "Array example.FCStd"
             shutil.copy2(arr_orig, arr_copy)
-            # Capture original IDs and volumes via legacy reader before converting
-            s_old = Session(str(arr_copy))
-            old_ids = set(s_old.model.bodies().keys())
-            old_vols = {bid: round(s_old.model.world_shape(o).Volume, 2) for bid, o in s_old.model.bodies().items()}
-            s_old.close()
+            # Capture original IDs and volumes directly from the old-layout doc before converting
+            doc_old = App.openDocument(str(arr_copy))
+            try:
+                doc_old.recompute()
+                old_shapes = uof._legacy_world_shapes(doc_old)
+                old_ids = set(old_shapes.keys())
+                old_vols = {bid: round(shp.Volume, 2) for bid, shp in old_shapes.items()}
+            finally:
+                App.closeDocument(doc_old.Name)
             warnings = []
             changed = uof.convert_to_partdesign(arr_copy, warnings)
             check("converter converts Array example.FCStd copy", changed and not warnings, (changed, warnings))
