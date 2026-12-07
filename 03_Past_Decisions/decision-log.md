@@ -427,7 +427,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | On the board (H349) |
 | T252 | Follow Me: sweep a profile along a path, a later option after Fillet (William, 2026-12-06) | Parked |
 | T253 | Shift-click selects everything between two picks (the shortest connected path of edges)... | Parked |
-| T265 | Split worker/move.py: the row machinery (LinearPattern and Draft rows, spacing, nudges,... | On the board (H337) |
+| T265 | Split worker/move.py: the row machinery (LinearPattern and Draft rows, spacing, nudges,... | Open |
 | T266 | One protocol version: the window takes it from the worker's hello (keeping a minimum it... | On the board (H338) |
 | T267 | One board-kind layer in the worker: every module asks one adapter for a board's shape, ... | On the board (H340) |
 | T269 | Picking: Godot's ray against a board's trimesh collider can return the bottom face thro... | On the board (H344) |

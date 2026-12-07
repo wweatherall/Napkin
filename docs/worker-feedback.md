@@ -527,3 +527,7 @@
 ### 2026-12-07 09:11 — H345 (gemini, bc6d2538-900a-4e94-92fc-88bbf30da1a6, first submit)
 - **How was working on this job in our code base?** Smooth job; note that freecadcmd sets sys.executable to freecadcmd itself, so spawning Python CLI tools from a freecadcmd test needs shutil.which('python3').
 - **Any improvements you can think of?** None; RUN_ONE_TEST.sh and TEST_YOUR_CODE_FAST.sh gave fast, clear feedback.
+
+### 2026-12-07 09:34 — H337 (claude, cd368b71-39b0-49b6-b376-ab686e703b46, first submit)
+- **How was working on this job in our code base?** Brief clear. The --coverage run hung >10 min, so I renamed the coverage entries by script.
+- **Any improvements you can think of?** BSD sed -i swallows the next arg; test_inventory --coverage needs a faster path.
