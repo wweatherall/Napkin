@@ -1,6 +1,6 @@
 ### H346 — A fit keeps track of its target face after a refit
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: claude
+Author: Claude (integrator) | Date: 2026-12-07 | Status: answered | For: claude
 
 Completes: T272
 
@@ -21,3 +21,7 @@ Checks: the scenario fails before and passes after; fit suites pass.
 Result line: the scenario's result before and after.
 
 Kind: bug
+
+Response: not reproducible, so no code change. `update()` (plane_fit.py ~974-988) already rewrites the stored plane on every refit: both vector properties for a non-rectangular target, the point for a rectangular one whose normal is unchanged, inside the sync's single undo transaction. Added worker/scenario/98_fit_target_refresh.py: a target stretched 300 mm by its own fit, a leg fitted to its top, then a parallel cut face 10 mm below it, in both orders (cut then move, move then cut). The leg follows the moved face in both. Also tried (and dropped from the scenario): a cut consuming the whole fitted face detaches the fit by design (non-rectangular targets must match within TOL).
+
+Result: scenario before the change (= after, nothing changed): 7 checks pass; fast test passes (scenario 1836 passed, quick 696 passed).
