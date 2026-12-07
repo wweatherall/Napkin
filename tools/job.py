@@ -2735,6 +2735,8 @@ def _quota_left(agent, now, resets=None):
                 if isinstance(w.get("used_percent"), (int, float)) and now < w.get("resets_at", 0):
                     out[key] = 1 - w["used_percent"] / 100.0
                     resets[key] = w["resets_at"]
+                elif w.get("resets_at") and now >= w["resets_at"]:
+                    out[key] = 1.0      # the newest sample's window has passed: Codex is fresh until it writes again
             credits = limits.get("credits") or {}
             if not out and credits.get("has_credits") is False and not credits.get("unlimited"):
                 # Out of usage: Codex then writes no windows, only has_credits false. Read as 0 left until the
