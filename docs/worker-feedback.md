@@ -478,3 +478,7 @@
 ### 2026-12-06 22:07 — H308 (codex, ?, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** A57 gave a precise native feature-tree target. The H317 worker test was a useful reference for insertion after the pattern.
 - **Any improvements you can think of?** Check Make Unique and off-axis conversion whenever a job adds native features after a LinearPattern. Capture a main recording before changing any recorded fixtures.
+
+### 2026-12-06 22:39 — H332 (claude, 95fe4bd1-ea34-49e4-9cd9-6f52bbf62e93, first submit)
+- **How was working on this job in our code base?** The resume cause was findable only by noticing the prompt appears in no transcript; the brief's reading path pointed elsewhere but was a fair start.
+- **Any improvements you can think of?** A test that builds each agent's launch/resume command and checks the prompt is positional (not after a list option) would catch this class; workflow tools get no tests, so a probe stands in.
