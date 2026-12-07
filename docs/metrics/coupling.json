@@ -5,12 +5,14 @@
    "docs/integrator.md": 2,
    "tools/TELL_A_RUNNING_WORKER.py": 1,
    "tools/job.py": 2,
-   "worker/scenario/87_fillet.py": 1
+   "worker/CLAUDE.md": 2
   },
   "missed_in": [
    "H332",
    "H333",
-   "H331"
+   "H331",
+   "H337",
+   "H338"
   ]
  },
  "tools/job.py": {
@@ -24,7 +26,8 @@
   "missed_in": [
    "H334",
    "H331",
-   "H339"
+   "H339",
+   "H338"
   ]
  },
  "tools/launch.py": {
@@ -39,20 +42,6 @@
    "H332",
    "H333",
    "H334"
-  ]
- },
- "worker/visibility.py": {
-  "changed_with": {
-   "docs/protocol.md": 2,
-   "viewport/main.gd": 2,
-   "worker/CLAUDE.md": 3,
-   "worker/model.py": 3,
-   "worker/move.py": 2
-  },
-  "missed_in": [
-   "H317",
-   "H308",
-   "H311"
   ]
  }
 }
