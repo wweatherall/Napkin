@@ -11,7 +11,7 @@ import json
 import os
 import struct
 import materials as wood
-from common import HERE, V
+from common import HERE, V, is_line
 
 
 def to_world(model, obj, shape):
@@ -222,7 +222,7 @@ def board_mesh_file(bid, obj, model, outdir):
         nor += (n, n, n)
     edges = []
     for e in ws.Edges:
-        if isinstance(e.Curve, Part.Line) and len(e.Vertexes) == 2:
+        if is_line(e) and len(e.Vertexes) == 2:
             pts = [e.Vertexes[0].Point, e.Vertexes[1].Point]
         else:
             pts = e.discretize(Deflection=0.1)
