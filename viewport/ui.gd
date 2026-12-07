@@ -88,7 +88,8 @@ func _make_theme() -> Theme:
 	return t
 
 
-const ICON_PX := 20
+var icon_px := 30       # TOOLBAR_ICON_PX (preferences.json, live): the icons' size in pixels
+var _icon_buttons: Array = []  # every button wearing an icon, re-faced when icon_px changes
 
 
 func icon_for(id: String) -> Texture2D:
@@ -98,7 +99,7 @@ func icon_for(id: String) -> Texture2D:
 	var path := "res://icons/%s%s.svg" % [id, "_dark" if dark else ""]
 	if FileAccess.file_exists(path):
 		var img := Image.new()
-		if img.load_svg_from_string(FileAccess.get_file_as_string(path), 2.0 * ICON_PX / 24.0) == OK:
+		if img.load_svg_from_string(FileAccess.get_file_as_string(path), 2.0 * icon_px / 24.0) == OK:
 			return ImageTexture.create_from_image(img)
 	if ResourceLoader.exists(path): return load(path)
 	return null
@@ -108,14 +109,28 @@ func set_button_face(b: Button, id: String, label: String, tip: String) -> void:
 	"""An icon button (text label if the icon is missing); the tooltip keeps the name and key. The label stays in
 	the button's meta so tests can read what it stands for."""
 	b.set_meta("label", label)
+	b.set_meta("icon_id", id)
 	b.tooltip_text = tip
+	if not _icon_buttons.has(b): _icon_buttons.append(b)
 	var icon := icon_for(id)
 	if icon == null:
 		b.text = label
 		return
 	b.icon = icon
-	b.add_theme_constant_override("icon_max_width", ICON_PX)
+	b.add_theme_constant_override("icon_max_width", icon_px)
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+func set_icon_px(px: int) -> void:
+	"""Draw every toolbar icon at px pixels (the live TOOLBAR_ICON_PX); the buttons and bars grow to fit."""
+	if px == icon_px: return
+	icon_px = px
+	_icon_buttons = _icon_buttons.filter(func(b): return is_instance_valid(b))
+	for b in _icon_buttons:
+		var icon := icon_for(b.get_meta("icon_id"))
+		if icon == null: continue
+		b.icon = icon
+		b.add_theme_constant_override("icon_max_width", icon_px)
 
 
 func _segments(items: Array, toggles: bool) -> PanelContainer:

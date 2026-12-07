@@ -71,7 +71,7 @@ evaluator; this side predicts. The top-level CLAUDE.md has the overview; docs/pr
   `m.menus.run(tag)`; model switching and new windows stay in main.
 - `preferences.gd` (I63, T111): reads, checks and watches the preferences JSON (the default units and the feel
   tunables); standalone, the caller passes the path; tests make their own file. main.gd loads and watches it outside
-  test mode (H103); code reads the live tunables (`Inference.snap_px`, `Tool.drag_px`, ...), never the constants,
+  test mode (H103); code reads the live tunables (TOOLBAR_ICON_PX, 16-48, is redrawn by `ui.set_icon_px`, H327) (`Inference.snap_px`, `Tool.drag_px`, ...), never the constants,
   which stay the built-in defaults. A test that changes them puts the defaults back (`_apply_preferences(DEFAULTS)`).
 - `units.gd`: lengths. `evaluate_length` / `evaluate_pair` give FreeCAD's answer for a typed length at once (a
   port of `worker/length_input.py`; what it declines goes to FreeCAD); `format_length` for showing lengths.

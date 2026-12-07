@@ -73,6 +73,7 @@ func _apply_preferences(values: Dictionary) -> void:
 	if t.has("ARC_TANGENT_PX"): Tool.arc_tangent_px = float(t["ARC_TANGENT_PX"])
 	if t.has("TRACKPAD_PX"): m.camera_rig.trackpad_px = float(t["TRACKPAD_PX"])
 	if t.has("ZOOM_STEP"): m.camera_rig.zoom_step = float(t["ZOOM_STEP"])
+	if t.has("TOOLBAR_ICON_PX") and m.ui != null: m.ui.set_icon_px(int(t["TOOLBAR_ICON_PX"]))
 	if typeof(values.get("units")) == TYPE_DICTIONARY:
 		var def_u = values["units"].get("default")
 		m.measure.pref_default_units = String(def_u) if typeof(def_u) == TYPE_STRING else ""
@@ -111,6 +112,7 @@ func _live_tuning(key: String) -> float:
 		"ARC_TANGENT_PX": return Tool.arc_tangent_px
 		"TRACKPAD_PX": return m.camera_rig.trackpad_px
 		"ZOOM_STEP": return m.camera_rig.zoom_step
+		"TOOLBAR_ICON_PX": return float(m.ui.icon_px)
 	return 0.0
 
 

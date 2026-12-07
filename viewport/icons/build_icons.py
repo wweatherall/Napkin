@@ -2,7 +2,7 @@
 """Writes the toolbar icons: <id>.svg for the light toolbar and <id>_dark.svg for the dark one (H323).
 
 William's picks (I96): Opus's shapes for Select, Line, Push/Pull, Move, Undo, Redo, Drawing, New board and Properties,
-Neon's for Paint, Rectangle, Circle, Polygon, Guide and Grid snap, Sol's for Arc. All on one 24 px grid, one
+Neon's for Paint, Rectangle, Circle, Polygon, Guide and Grid snap, Sol's for Arc, and a Fillet drawn in the same style (H327). All on one 24 px grid, one
 outline weight (1.5), round joins, and Neon's colours (wood, graphite, sage, steel). Outlines are the ink, the only
 thing that changes between light and dark (and the paper fill), so the outline keeps 3:1 against the toolbar.
 Run: python3 viewport/icons/build_icons.py   (tools/check_icon_contrast.py checks the result)."""
@@ -60,14 +60,23 @@ def icons(p):
                    + dot(15.2, 8.8, 2.6, SAGE))
     out["arc"] = (f'<path d="M4 17H20" fill="none" stroke="{i2}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 3"/>'
                   f'<path d="M4 17A8 8 0 0 1 20 17" fill="none" {st}/>' + dot(4, 17, 2.1, WOOD1) + dot(20, 17, 2.1, WOOD1))
-    # Guide: a tape measure. The case with its reel, the blade pulled out of it (ticks along it), and the hook,
-    # a small plate bent up at the blade's end that catches on an edge.
-    out["guide"] = (f'<path d="M11.5 13.6H20.4V17.6H11.5Z" fill="{STEEL}" stroke="{i}" stroke-width="1.3" stroke-linejoin="round"/>'
-                    f'<path d="M14.2 13.6V15.4M16.6 13.6V15.4M19 13.6V15.4" fill="none" stroke="{i2}" stroke-width="1.1" stroke-linecap="round"/>'
-                    f'<path d="M20.4 17.6V10.4H22.8V19.4H20.4" fill="{STEEL}" stroke="{i}" stroke-width="1.3" stroke-linejoin="round"/>'
-                    f'<rect x="1.8" y="5.6" width="11.4" height="14" rx="3.4" fill="{WOOD1}" {st}/>'
-                    f'<circle cx="7.4" cy="12.6" r="3.2" fill="{pa}" stroke="{i}" stroke-width="1.3"/>'
-                    f'<circle cx="7.4" cy="12.6" r="1" fill="{i}"/>')
+    # Fillet (H327): a board seen from the end with its top corner rounded over, as a router bit leaves it; the
+    # dashes are the sharp corner that was there.
+    out["fillet"] = (f'<path d="M13 4H20V11" fill="none" stroke="{i2}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 3"/>'
+                     f'<path d="M4 20H20V11A7 7 0 0 0 13 4H4Z" fill="{WOOD1}" {st}/>'
+                     f'<path d="M4 15.5H15.5" fill="none" stroke="{WOOD3}" stroke-width="1.3" stroke-linecap="round"/>' + dot(20, 11, 2.2, WOOD2) + dot(13, 4, 2.2, WOOD2))
+    # Guide (H327): William's own tape measure (docs/design/toolbar-icons/william/guide.svg), his shapes and yellow.
+    # Only the outline colour follows the bar; the dark parts stay dark and the blade takes the paper colour.
+    Y, D = "#F4DC28", "#2A2928"
+    out["guide"] = (f'<g stroke="{i}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">'
+        f'<path fill="{Y}" d="M2.8 15.7V10.4C2.8 5.9 6 3.1 10.4 3.1C14.8 3.1 17.2 6 17.2 10.4V16.3C17.2 18.7 15.2 20.3 12.5 20.3H7.1C4.4 20.3 2.8 18.5 2.8 15.7Z"/>'
+        f'<path fill="{D}" d="M4.3 9.2C5.2 5.9 8 4.4 10.8 4.4C13 4.4 14.8 5.2 16.1 6.7C14.5 7 13.5 7.8 12.5 8.9C11.4 10.1 10.2 10.6 8.4 10.6C6.8 10.6 5.4 10.1 4.3 9.2Z"/>'
+        f'<circle cx="8.2" cy="13.2" r="4.2" fill="none"/><circle cx="8.2" cy="13.2" r="2.6" fill="{D}" stroke-width="1.2"/>'
+        f'<rect x="12.7" y="7.5" width="3.1" height="3.4" rx="0.7" fill="{D}" transform="rotate(-18 14.25 9.2)"/>'
+        f'<path d="M13.2 8.6L15.2 7.9M13.5 9.7L15.5 9" fill="none" stroke="#d2d6de" stroke-width="0.9"/>'
+        f'<path fill="{pa}" d="M14.2 16.1L21.1 17.1C21.7 17.2 22 17.5 22 18C22 18.5 21.7 18.9 21.1 18.9H15.1C14.5 18.9 14 18.4 14 17.8C14 17.6 14.1 17.2 14.2 16.1Z" stroke-width="1.3"/>'
+        f'<path d="M16 16.7V18M17.9 17V18.3M19.8 17.2V18.5" fill="none" stroke-width="0.9"/>'
+        f'<path fill="{STEEL}" d="M21.2 17.2C22 16.6 22.6 16.7 22.6 17.5V19.1C22.6 19.7 22.2 20.1 21.5 20.3L20.8 20.5V18.7C20.8 18.1 21 17.6 21.2 17.2Z" stroke-width="1.3"/></g>')
     return out
 
 

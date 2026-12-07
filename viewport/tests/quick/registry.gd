@@ -44,15 +44,25 @@ func run() -> void:
 	var fixed_labels: Array = fixed.map(func(b): return b.get_meta("label"))
 	harness._ok("the fixed toolbar buttons show their shortcuts", fixed_labels == [
 		"Undo (⌘Z)", "Redo (⇧⌘Z)", "Drawing (D)", "Grid snap (G)", "New board (B)", "Properties"], fixed_labels)
-	var toolbar_width: float = toolbar.get_parent().get_combined_minimum_size().x
+	var toolbar_width: float = toolbar.get_parent().get_combined_minimum_size().x  # at the default 30 px icons
 	await harness._shot("toolbar")
-	# icons (H323): every tool, toggle and action button shows its icon (text only where there is no SVG: Fillet) with its tooltip
+	# icons (H323, H327): every tool, toggle and action button shows its icon with its tooltip
 	var iconless: Array = []
 	for b in toolbar.find_children("*", "Button", true, false):
 		if b.icon == null: iconless.append(b.get_meta("label"))
 		elif b.text != "" or b.tooltip_text == "": iconless.append("icon button with text or no tooltip: " + b.get_meta("label"))
-	harness._ok("every toolbar button has its icon and its tooltip, only Fillet keeps its text", iconless == ["Fillet (F)"], iconless)
-	harness._ok("the whole toolbar fits at 1280 pixels", toolbar_width <= 1280, toolbar_width)
+	harness._ok("every toolbar button, Fillet's too, has its icon and its tooltip, no text", iconless == [], iconless)
+	harness._ok("the whole toolbar fits at 1280 pixels with the default 30 px icons", toolbar_width <= 1280 and m.ui.icon_px == 30, toolbar_width)
+	m.ui.set_icon_px(40)
+	await harness._frames(2)
+	var width40: float = toolbar.get_parent().get_combined_minimum_size().x
+	harness._ok("40 px icons make the toolbar wider and every icon 40 px", width40 > toolbar_width
+		and toolbar.find_children("*", "Button", true, false).all(func(b): return b.icon.get_width() == 80), [toolbar_width, width40])
+	m.ui.set_icon_px(20)
+	await harness._frames(2)
+	var width20: float = toolbar.get_parent().get_combined_minimum_size().x
+	m.ui.set_icon_px(30)
+	print("toolbar width at 20 px: %d, at 30 px: %d, at 40 px: %d" % [width20, toolbar_width, width40])
 	var menu: Array = []
 	if NativeMenu.has_feature(NativeMenu.FEATURE_GLOBAL_MENU):
 		var tools_menu: RID = menus.menus["Tools"]
