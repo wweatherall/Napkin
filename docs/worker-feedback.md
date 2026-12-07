@@ -463,6 +463,10 @@
 ### 2026-12-06 21:25 — H328 (claude, eb73d8f4-13cd-44a3-94df-a15597e50985, first submit)
 - **How was working on this job in our code base?** The brief was clear; the Result line is only the vertex-to-rounded-box excess, which is 0 by construction for a draft inside it.
 - **Any improvements you can think of?** A quick-test helper to fetch a section's screenshots path would save digging through scratch folders.
+
+### 2026-12-06 22:11 — H329 (gemini, bc2cadb7-20c4-4c47-b67d-d1c81df6ce75, first submit)
+- **How was working on this job in our code base?** Clean digest brief; tools/freecad_probe.py made checking Untitled.FCStd's Fillet BoundBox before vs after tessellate(0.1) take seconds.
+- **Any improvements you can think of?** none
 ### 2026-12-06 21:14 — H317 (gemini, gemini-birch-1206-1950-89fae8a6, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** William's three reference FreeCAD files (Standard array, nudged array, dislocated array) made A56's exact FreeCAD 1.1.4 representation unambiguous; PartDesign::LinearPattern with Spacings + upstream VarSet IntervalX for PointArray stations worked cleanly with 1-step undo and 13 objects for a row of 40.
 - **Any improvements you can think of?** Document in worker/CLAUDE.md that Draft.make_point_array(use_link=True) requires a Shape-bearing container (Part::Compound, not App::DocumentObjectGroup) and that putting IntervalX on an upstream App::VarSet avoids a cyclic DAG with station point expressions.

@@ -74,8 +74,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 |---|---|---|---|---|---|
 | H302 | large | Answered: for review | The Guide tool (T): grey dashed guides you snap to, saved with the model | [H302](docs/handoff/H302-guide-tool.md) |  |
 | H311 | large | Queued | Solid tools: Union, Subtract, Intersect, Trim | [H311](docs/handoff/H311-solid-tools.md) | H318 |
-| H318 | large | **Ready** | Native linked cuts, fits and mirrors on Bodies (step 4) | [H318](docs/handoff/H318-pd-cuts-fits-mirrors.md) |  |
-| H329 | small | **Done**: for review (gemini) | Worker feedback digest: 10 entries | [H329](docs/handoff/H329-feedback-digest.md) |  |
+| H318 | large | Waiting on William (codex): How should Push/Pull choose which boards a cross-board cut affects? I recommend keeping existing cuts local and giving cross-board cuts an explicit list of target boards. | Native linked cuts, fits and mirrors on Bodies (step 4) | [H318](docs/handoff/H318-pd-cuts-fits-mirrors.md) |  |
 
 <!-- end of job table -->
 
