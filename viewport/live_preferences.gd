@@ -7,6 +7,7 @@ extends RefCounted
 const Inference := preload("res://inference.gd")
 const Preferences := preload("res://preferences.gd")
 const Tool := preload("res://tools/tool.gd")
+const Ties := preload("res://ties.gd")
 
 const PREFERENCES_PATH := "user://preferences.json"
 const PREFERENCES_KEY := KEY_MASK_META | KEY_COMMA
@@ -74,6 +75,8 @@ func _apply_preferences(values: Dictionary) -> void:
 	if t.has("TRACKPAD_PX"): m.camera_rig.trackpad_px = float(t["TRACKPAD_PX"])
 	if t.has("ZOOM_STEP"): m.camera_rig.zoom_step = float(t["ZOOM_STEP"])
 	if t.has("TOOLBAR_ICON_PX") and m.ui != null: m.ui.set_icon_px(int(t["TOOLBAR_ICON_PX"]))
+	if t.has("TIE_LOCK_MS"): Ties.lock_ms = int(t["TIE_LOCK_MS"])
+	if t.has("TIE_CRUMBLE_MS"): Ties.crumble_ms = int(t["TIE_CRUMBLE_MS"])
 	if typeof(values.get("units")) == TYPE_DICTIONARY:
 		var def_u = values["units"].get("default")
 		m.measure.pref_default_units = String(def_u) if typeof(def_u) == TYPE_STRING else ""
@@ -113,6 +116,8 @@ func _live_tuning(key: String) -> float:
 		"TRACKPAD_PX": return m.camera_rig.trackpad_px
 		"ZOOM_STEP": return m.camera_rig.zoom_step
 		"TOOLBAR_ICON_PX": return float(m.ui.icon_px)
+		"TIE_LOCK_MS": return float(Ties.lock_ms)
+		"TIE_CRUMBLE_MS": return float(Ties.crumble_ms)
 	return 0.0
 
 

@@ -560,3 +560,7 @@
 ### 2026-12-07 14:03 — H340 (gemini, aaf8f734-5ae8-415c-be54-b3af29946463, first submit)
 - **How was working on this job in our code base?** The G18 design-first gate with the integrator's five concise conditions kept BoardRef genuinely lean and prevented speculative properties from accumulating, and the per-module quick-test loop caught a latent rows.py deletion bug immediately.
 - **Any improvements you can think of?** Adding a coverage entry (or fallback scope) for new worker modules like board_kinds.py would let per-module commits run the dense ~30s test instead of full ~2m features on every step; also a tiny 200-board micro-benchmark script in tools/ or probes/ would make checking big-model overhead (condition 3) effortless.
+
+### 2026-12-07 14:53 — H343 (gemini, 838bf931-02fc-4b98-bfb4-c9cdbb4f8749, first submit)
+- **How was working on this job in our code base?** The brief and integrator scope answer were crisp and clear; the only small surprise was that Request 3 (preference tunables) and the protocol bump weren't in the initial Touches list, which the integrator resolved in 20 seconds.
+- **Any improvements you can think of?** Briefs that add bodies.json fields or preference tunables could auto-include worker/serve.py, viewport/preferences.gd, and viewport/live_preferences.gd in BUILD_THE_TOUCHES.py.

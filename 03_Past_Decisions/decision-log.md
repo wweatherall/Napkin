@@ -395,7 +395,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T37 | Merge branches (U03): explicit command, preview, independent edits first, conflicts fla... | Parked |
 | T38 | Push to another piece's surface with a choice of which piece is cut (I34, Codex S17). | Parked |
 | T59 | Face ties for cuts and pocket floors: a cut or pocket made up to a face stays tied to i... | Parked |
-| T63 | The colour cue for tied faces (from T14). | On the board (H343) |
+| T63 | The colour cue for tied faces (from T14). | Open |
 | T65 | When a FreeCAD save dropped Shop Sketch actions, ask: re-apply them on top, or keep Fre... | Parked |
 | T68 | One undo step per user action (from T35). | Parked |
 | T69 | Typed corrections that don't rewrite kept versions (from T35). | Parked |

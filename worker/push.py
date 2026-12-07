@@ -149,6 +149,92 @@ class PushActions:
                 if hasattr(b, "SSTiedBoard"):
                     b.SSTiedBoard = ""
 
+    @staticmethod
+    def _pd_pocket_floor_center(sk, sd, depth):
+        """Floor center of a PartDesign::Pocket in body-local coordinates."""
+        if sk.Shape is not None and not sk.Shape.isNull():
+            center = sk.Shape.BoundBox.Center
+            sz = unit(sk.Placement.Rotation.multVec(V(0, 0, 1)))
+            base = center - sz * (center - sk.Placement.Base).dot(sz)
+        else:
+            base = sk.Placement.Base
+        return base + sd * depth
+
+    def pocket_ties(self):
+        """All live pocket-floor and face-following blind-pocket ties in world coordinates (H343, T63)."""
+        import plane_fit
+        bodies = self.bodies()
+        out = []
+        r3 = lambda v: [round(float(v.x), 6) + 0.0, round(float(v.y), 6) + 0.0, round(float(v.z), 6) + 0.0]
+        for bid, obj in bodies.items():
+            dfn, placement = plane_fit._def(obj)
+            if dfn is None or placement is None or getattr(dfn, "TypeId", "") != "PartDesign::Body":
+                continue
+            for pock in dfn.Group:
+                if pock.TypeId != "PartDesign::Pocket" or not self._has_expr(pock, "Length"):
+                    continue
+                tied_board = getattr(pock, "SSTiedBoard", "") or ""
+                tied_to = getattr(pock, "SSTiedTo", "") or ""
+                if not tied_board and not tied_to:
+                    continue
+                sk, sd = self._pd_pocket_dir(pock)
+                if sk is None:
+                    continue
+                floor_local = self._pd_pocket_floor_center(sk, sd, pock.Length.Value)
+                world_pt = placement.multVec(floor_local)
+                world_n = unit(placement.Rotation.multVec(-sd))
+                tie_key = getattr(pock, "SSOp", "") or pock.Name
+                if tied_board:
+                    source_id = getattr(pock, "SSTieSource", "") or ""
+                    if source_id and source_id != bid:
+                        continue
+                    target = bodies.get(tied_board)
+                    if target is None:
+                        continue
+                    _, wanted = plane_fit._frame_to_world(plane_fit._target_frame(target), V(), pock.SSTieNormal)
+                    t_plane = next(
+                        ((pt, n) for pt, n in plane_fit.planar_faces(target) if n.dot(wanted) >= NORMAL_TOL),
+                        None,
+                    )
+                    if t_plane is None:
+                        continue
+                    t_pt, t_n = t_plane
+                    t_pt = world_pt - t_n * (world_pt - t_pt).dot(t_n)
+                    out.append({
+                        "id": f"pocket:{bid}:{tie_key}",
+                        "kind": "pocket_face",
+                        "board": bid,
+                        "point": r3(world_pt),
+                        "normal": r3(world_n),
+                        "target_board": tied_board,
+                        "target_face": {"point": r3(t_pt), "normal": r3(t_n)},
+                    })
+                else:
+                    floor = next(
+                        (o for o in dfn.Group
+                         if o.TypeId == "PartDesign::Pocket"
+                         and (getattr(o, "SSOp", "") == tied_to or o.Name == tied_to)),
+                        None,
+                    )
+                    if floor is None:
+                        continue
+                    fsk, fsd = self._pd_pocket_dir(floor)
+                    if fsk is None:
+                        continue
+                    t_local = self._pd_pocket_floor_center(fsk, fsd, floor.Length.Value)
+                    t_pt = placement.multVec(t_local)
+                    t_n = unit(placement.Rotation.multVec(-fsd))
+                    out.append({
+                        "id": f"pocket:{bid}:{tie_key}",
+                        "kind": "pocket_floor",
+                        "board": bid,
+                        "point": r3(world_pt),
+                        "normal": r3(world_n),
+                        "target_board": bid,
+                        "target_face": {"point": r3(t_pt), "normal": r3(t_n)},
+                    })
+        return out
+
     def op_rect(self, op):
         rid = op["id"]
         if self.rect_obj(rid) is not None:

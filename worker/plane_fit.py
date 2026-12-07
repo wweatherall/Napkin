@@ -1233,6 +1233,68 @@ def fitted_end(board, tip=None):
     return n, end[0]
 
 
+def _r3(v):
+    return [round(float(v.x), 6) + 0.0, round(float(v.y), 6) + 0.0, round(float(v.z), 6) + 0.0]
+
+
+def live_ties(model):
+    """All live plane-fit and face-following Pad ties in world coordinates (H343, T63)."""
+    bodies = model.bodies()
+    out = []
+    for tip, _, src, _ in _active_tips(model, bodies, promote=False):
+        bid = getattr(src, 'BodyId', '')
+        if not bid or bid not in bodies:
+            continue
+        target_id = getattr(tip, 'SSTargetId', '')
+        target = bodies.get(target_id)
+        if target is None or len(getattr(tip, 'SSFitCorners', ())) != 8:
+            continue
+        _, placement = _def(src)
+        pts = [placement.multVec(p) for p in tip.SSFitCorners]
+        start, end = pts[:4], pts[4:]
+        center = sum(end, V()) * 0.25
+        n = (end[1] - end[0]).cross(end[3] - end[0])
+        if n.Length < 1e-9:
+            along = _along_dir(src, tip)
+            if along is None or along.Length < 1e-9:
+                continue
+            n = along.normalize() if hasattr(along, 'normalize') else along
+        else:
+            n.normalize()
+            if n.dot(center - sum(start, V()) * 0.25) < 0:
+                n = -n
+        along = _along_dir(src, tip)
+        _, plane, _ = _resolve_face(target, tip, along=along)
+        if plane is not None:
+            t_pt, t_n = plane
+        else:
+            n_local = getattr(tip, 'SSTargetNormal', None)
+            pt_local = getattr(tip, 'SSTargetPoint', None)
+            if n_local is None or n_local.Length <= 1e-6:
+                continue
+            t_pt, t_n = _frame_to_world(_target_frame(target), pt_local, n_local)
+            if t_n.Length <= 1e-9:
+                continue
+            t_n = V(t_n)
+            t_n.normalize()
+        joint_on_target = center - t_n * (center - t_pt).dot(t_n)
+        axis = int(getattr(tip, 'SSAxis', -1))
+        rev = 1 if getattr(tip, 'SSReverse', False) else 0
+        has_len_expr = tip.TypeId == 'PartDesign::Pad' and any(
+            p.lstrip('.') == 'Length' for p, _ in getattr(tip, 'ExpressionEngine', ())
+        )
+        out.append({
+            'id': f'fit:{bid}:{axis}:{rev}',
+            'kind': 'pad' if has_len_expr else 'fit',
+            'board': bid,
+            'point': _r3(center),
+            'normal': _r3(n),
+            'target_board': target_id,
+            'target_face': {'point': _r3(joint_on_target), 'normal': _r3(t_n)},
+        })
+    return out
+
+
 def push_fitted_end(model, board, normal, point, distance):
     """Pushing a board's tied end again detaches it (I26b, I40). A square end (Butt / Fully reach) goes back to
     plain stock at its current length and then takes the push, so its dimensions stay editable: True. A sloped end
