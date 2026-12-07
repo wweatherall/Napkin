@@ -2209,6 +2209,39 @@ def touches_gaps(top, st, out=print):
                    if p not in listed and not all(r.startswith("test covering") for r in e["reasons"])]
         if missing:
             out(f"{jid} Touches may be missing: " + ", ".join(missing))
+        for line in coupling_companions(top, paths, listed)[:5]:
+            out(f"{jid} {line}")
+
+
+def coupling_companions(top, listed_paths, listed_text=""):
+    """'often changes with' lines for a brief's listed files (H341): from docs/metrics/coupling.json (files recent
+    briefs missed, with the listed files they changed beside) plus the co-change rule: a file changed in >=3 earlier
+    jobs that changed the listed file and in >=50% of them. Advice only; nothing goes into the brief. Fail-open."""
+    try:
+        rows = [json.loads(l) for l in open(os.path.join(top, "docs/metrics/jobs.jsonl"), encoding="utf-8") if l.strip()]
+    except Exception:
+        return []
+    try:
+        coupling = json.load(open(os.path.join(top, "docs/metrics/coupling.json"), encoding="utf-8"))
+    except Exception:
+        coupling = {}
+    found = {}   # companion -> (listed file, missed-in jobs)
+    for path, entry in sorted(coupling.items()):
+        for with_ in entry.get("changed_with", {}):
+            if with_ in listed_paths and path not in listed_text:
+                found.setdefault(path, (with_, "missed in " + ", ".join(entry.get("missed_in", []))))
+    for lp in listed_paths:
+        jobs = [r for r in rows if lp in (r.get("changed_files") or [])]
+        if len(jobs) < 3:
+            continue
+        counts = {}
+        for r in jobs:
+            for f in r["changed_files"]:
+                counts[f] = counts.get(f, 0) + 1
+        for f, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])):
+            if f != lp and n >= 3 and n * 2 >= len(jobs) and f not in listed_text and f not in found:
+                found[f] = (lp, f"changed together in {n} of {len(jobs)} jobs")
+    return [f"{lp} often changes with: {f} ({why})" for f, (lp, why) in found.items()]
 
 
 def _default_launch(agent, model=None):

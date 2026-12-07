@@ -24,6 +24,7 @@ import sort_decision_log
 JOBS = "docs/metrics/jobs.jsonl"
 FOLLOW_UPS = "docs/follow-ups.md"
 READING_COST = "tests/reading_cost.json"
+COUPLING = "docs/metrics/coupling.json"
 ARCHIVE = "docs/handoff-archive.md"
 JOB_ID = r"H\d+"
 HANDOFF_HEADING = re.compile(rf"(?m)^### ({JOB_ID})\b[^\n]*")
@@ -494,11 +495,32 @@ def metric_key(kind, value):
     return f"metrics-{kind}-{token}"
 
 
+def coupling_data(rows):
+    """Code files missed by the briefs of 3+ of the last WINDOW jobs, each with the jobs that missed it and the files
+    those briefs did list that it changed alongside (H341). Generated; a file drops out when it stops being missed."""
+    recent = ordered(rows)[-WINDOW:]
+    out = {}
+    for path, jids in missed_files(recent, code_only=True).items():
+        if len(jids) < 3:
+            continue
+        with_ = Counter()
+        for row in recent:
+            if row["job"] in jids:
+                with_.update(p for p in row.get("touches_predicted") or [] if p in (row.get("changed_files") or []))
+        out[path] = {"missed_in": jids, "changed_with": dict(with_.most_common(5))}
+    return out
+
+
+def write_coupling(root, rows):
+    path = Path(root) / COUPLING
+    text = json.dumps(coupling_data(rows), indent=1, sort_keys=True) + "\n"
+    if read(path) != text:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+
 def findings_from_rows(rows, margin):
     recent, prior = rows[-WINDOW:], rows[-2 * WINDOW:-WINDOW]
-    for path, jids in missed_files(recent, code_only=True).items():
-        if len(jids) >= 3:
-            yield (metric_key("coupling", path), f"Hidden coupling in `{path}`, missed in {', '.join(jids)}.", jids, path)
     if len(prior) < WINDOW or margin is None:
         return
     old = trends(prior)
@@ -653,7 +675,7 @@ def measure_reading(root, added, out=print):
 def record_committed(root, merges, out=print):
     """After a successful merge, commit the generated files separately and fail open."""
     root = Path(root)
-    paths = (JOBS, FOLLOW_UPS, READING_COST)
+    paths = (JOBS, FOLLOW_UPS, READING_COST, COUPLING)
     if not merges:
         return
     try:
@@ -672,6 +694,10 @@ def record_committed(root, merges, out=print):
                         findings(root, json_lines(root / JOBS), added=added, settings=settings)
                 except Exception as exc:
                     out(f"job metrics findings failed: {exc}")
+                try:
+                    write_coupling(root, json_lines(root / JOBS))
+                except Exception as exc:
+                    out(f"coupling.json failed: {exc}")
                 measure_reading(root, added, out)
                 git(root, "add", "--", *[path for path in paths if (root / path).exists()])
                 git(root, "-c", "core.hooksPath=.githooks", "commit", "-q", "--only", "-m",
@@ -713,6 +739,7 @@ def main(argv=None):
     record.add_argument("--regates", type=int)
     commands.add_parser("backfill", help="add missing historical rows")
     commands.add_parser("card", help="print the scorecard")
+    commands.add_parser("coupling", help="rewrite docs/metrics/coupling.json from jobs.jsonl")
     find = commands.add_parser("findings", help="write new findings and any due review")
     find.add_argument("--mutation", type=Path, help="current mutation journal or kill matrix")
     find.add_argument("--previous-mutation", type=Path, help="prior mutation journal or kill matrix")
@@ -734,6 +761,8 @@ def main(argv=None):
                     previous = load_mutation(args.previous_mutation) if args.previous_mutation else {}
                     mutation = load_mutation(args.mutation), previous, str(args.mutation)
                 findings(root, json_lines(root / JOBS), mutation=mutation)
+            elif args.command == "coupling":
+                write_coupling(root, json_lines(root / JOBS))
             elif args.command == "record":
                 if not re.fullmatch(JOB_ID, args.job):
                     raise ValueError(f"expected a job ID, got {args.job!r}")

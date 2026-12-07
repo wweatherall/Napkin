@@ -151,7 +151,15 @@ Run `python3 tools/job_metrics.py card` to see the last 20 jobs against the prec
 explicit IDs. Mark those with `# P21 prediction: <id>` in the viewport and include `P21 <id>` and FreeCAD in the
 corresponding named comparison. Run the inventory after adding checks to include them in the scorecard.
 
-Findings turn into open follow-ups every 10 recorded merges. A mutation run also checks its saved results for weak
+Hidden coupling no longer becomes follow-ups (H341). The same metrics commit rewrites `docs/metrics/coupling.json`: each
+code file missed by 3+ of the last 20 briefs, the jobs that missed it, and the listed files it changed beside; a file
+drops out by itself when it stops being missed (`python3 tools/job_metrics.py coupling` rebuilds it). It shows up
+where a brief is written: the board check prints "<listed file> often changes with: <file> (...)" (at most 5 lines per
+brief) after "Touches may be missing", from that file plus a co-change rule (a file changed in 3+ earlier jobs that
+changed the listed file, and in half or more of them). Advice only; Touches also decide which jobs run side by side,
+so nothing is written into a brief. Startup and the to-dos show no coupling items.
+
+Findings (mutation, trend, review) turn into open follow-ups every 10 recorded merges. A mutation run also checks its saved results for weak
 files and compares them with the preceding run in the same lane. Commit any mutation findings in
 `docs/follow-ups.md` before the next merge. For an exported run, use
 `python3 tools/job_metrics.py findings --mutation <results> --previous-mutation <prior-results>` (the prior results
