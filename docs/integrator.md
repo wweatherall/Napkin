@@ -141,7 +141,9 @@ Single and batch merges record their jobs in `docs/metrics/jobs.jsonl` before pu
 commit’s parents for the job diff, the archived brief for predictions, and the queue and submit feedback for the job
 history. A failed recording prints its reason and leaves the merge in place. Use `python3 tools/job_metrics.py record H0NN`
 to recover a missed row and commit the result. Run `python3 tools/job_metrics.py backfill` once to seed historical rows,
-then commit the journal. Historical rows feed the scorecard without advancing the review schedule. Unavailable fields
+then commit the journal. The same commit also measures each merged job's reading cost into
+`tests/reading_cost.json` (H339; `tools/reading_cost.py <job>` by hand, `--all` rewrites every row); a measuring error is
+printed and the merge goes on. Historical rows feed the scorecard without advancing the review schedule. Unavailable fields
 are blank.
 
 Run `python3 tools/job_metrics.py card` to see the last 20 jobs against the preceding 20. Named checks in

@@ -23,6 +23,7 @@ import sort_decision_log
 
 JOBS = "docs/metrics/jobs.jsonl"
 FOLLOW_UPS = "docs/follow-ups.md"
+READING_COST = "tests/reading_cost.json"
 ARCHIVE = "docs/handoff-archive.md"
 JOB_ID = r"H\d+"
 HANDOFF_HEADING = re.compile(rf"(?m)^### ({JOB_ID})\b[^\n]*")
@@ -625,10 +626,34 @@ def findings(root, rows, *, added=None, mutation=None, settings=None):
     follow.write()
 
 
+def measure_reading(root, added, out=print):
+    """Measure each added job's reading cost into tests/reading_cost.json; a failure is printed, never raised (H339)."""
+    try:
+        import reading_cost
+
+        path = Path(root) / reading_cost.OUTPUT
+        data = json_file(path, {"jobs": []})
+        rows = data.setdefault("jobs", [])
+        repository = reading_cost.Repository(root)
+        for row in added:
+            try:
+                new = reading_cost.collect(repository, row["job"])["jobs"][0]
+            except Exception as exc:
+                out(f"reading cost for {row['job']} failed: {exc}")
+                continue
+            rows[:] = [old for old in rows if old.get("job") != new["job"]] + [new]
+            if "missing_transcript" in new:
+                out(f"reading cost for {new['job']}: {new['missing_transcript']}")
+        rows.sort(key=lambda r: int(re.sub(r"\D", "", r["job"]) or 0))
+        reading_cost.save_snapshot(path, data)
+    except Exception as exc:
+        out(f"reading cost measuring failed (merge stands): {exc}")
+
+
 def record_committed(root, merges, out=print):
     """After a successful merge, commit the generated files separately and fail open."""
     root = Path(root)
-    paths = (JOBS, FOLLOW_UPS)
+    paths = (JOBS, FOLLOW_UPS, READING_COST)
     if not merges:
         return
     try:
@@ -647,6 +672,7 @@ def record_committed(root, merges, out=print):
                         findings(root, json_lines(root / JOBS), added=added, settings=settings)
                 except Exception as exc:
                     out(f"job metrics findings failed: {exc}")
+                measure_reading(root, added, out)
                 git(root, "add", "--", *[path for path in paths if (root / path).exists()])
                 git(root, "-c", "core.hooksPath=.githooks", "commit", "-q", "--only", "-m",
                     "Record job metrics: " + ", ".join(row["job"] for row in added),

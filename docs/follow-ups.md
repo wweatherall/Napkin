@@ -68,7 +68,6 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H272 (2026-12-01): `job.py run`: warn on high load for timing jobs; say in BOARD.md that its 10-minute watchdog is too short for a full `mutate.py --score` (H243, H262).
 - H272 (2026-12-01): viewport tests: one shared FakeClient (deep-copying sent payloads) instead of five; a shared frame-timing hook in test mode (H261, H264).
 - H272 (2026-12-01): a tools check for `.napkin.json` outside `worker/update_old_files.py`; a `.gitignore` in `tools/test_job.py` temp repos (H225, H248).
-- H272 (2026-12-01): `brief_touches.py --contract` pin; `tests/reading_cost.json` is stale past H215 (H239, H263).
 - H272 (2026-12-01): gate.sh: also write a one-line verdict+commit file into `$OUT` (H242); the feature runner forwards only FAIL lines (H226).
 - H272 (2026-12-01): brief-writing reminders from 19 entries (rollback in derived-draft briefs, saved value plus viewport delivery in reopen briefs, fixture traps, reply order...): see the H272 response in docs/handoff-archive.md when writing briefs in those areas.
 - metrics-mutation-drop-70ea4d2f38c4 (2026-12-01): Mutation catch rate fell in `worker/arc.py`: 95.0% to 71.7%. Evidence: scratch/mutation/results.jsonl at 2026-12-01T07:34:09-06:00 (43 of 60 covered mutants killed). Recent changes: H085, H167, H191, H193, H239. [[worker-feedback#2026-11-30 07:05 — H239 (codex, 01a22c82-4299-7923-8085-f6515787d163, first submit)|H239 worker feedback]] ^metrics-mutation-drop-70ea4d2f38c4

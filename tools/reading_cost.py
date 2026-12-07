@@ -168,6 +168,9 @@ def read_claude(rows, sid):
         message = row.get("message") or {}
         if row.get("isSidechain") or not isinstance(message, dict):
             continue
+        # api-request-blob rows repeat tool results with no timestamp and would blank a call's finish time.
+        if row.get("type") not in ("user", "assistant"):
+            continue
         when = timestamp(row.get("timestamp"))
         sid = row.get("sessionId") or sid
         if row.get("type") == "assistant":
@@ -850,6 +853,9 @@ class Sessions:
     def find_attempts(self, attempts):
         for attempt in attempts:
             agent, sid = attempt.get("agent"), attempt.get("transcript_id")
+            if not sid and attempt.get("agent") == "claude" and real_session_id(attempt.get("session")):
+                # The recording-time lookup found no claim (H339): a Claude session ID names its transcript.
+                sid = attempt["session"]
             path = self.by_id.get((agent, sid))
             if path:
                 transcript = self.get(agent, path)
