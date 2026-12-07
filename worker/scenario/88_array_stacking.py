@@ -190,7 +190,8 @@ def _historical(ctx):
         ctx.check("William's saved model opens with the circle at every saved station",
                   len(opened) == move["count"] + 1 == 7, opened)
     with closing(Session(str(saved), fresh=True)) as s:
-        apply(s, journal["ops"])
+        with ctx.affects(*(bid for bid, _ in opened)):
+            apply(s, journal["ops"])
         rebuilt = repeated_pieces(s)
         ctx.check("replaying the historic share_piece operation retains the same seven circles",
                   rebuilt == opened, rebuilt)
@@ -198,7 +199,9 @@ def _historical(ctx):
         extended = list(journal["ops"])
         move = extended[move_index]
         extended[move_index] = dict(move, count=7, new_ids=move["new_ids"] + ["legacy-eighth"])
-        apply(s, extended)
+        extra_piece = s.model.linked_pull_id("piece", pull["body"], "legacy-eighth")
+        with ctx.affects(extra_piece):
+            apply(s, extended)
         copies = repeated_pieces(s)
         ctx.check("the historic pull repeats its circle across an eight-station row",
                   len(copies) == 8 and {volume for _, volume in copies} == {opened[0][1]}, copies)
