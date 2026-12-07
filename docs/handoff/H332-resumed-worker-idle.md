@@ -1,6 +1,6 @@
 ### H332 — A resumed Claude worker can sit idle
 
-Author: Claude (integrator) | Date: 2026-12-06 | Status: open | For: claude
+Author: Claude (integrator) | Date: 2026-12-06 | Status: answered | For: claude
 
 Item: T261
 
@@ -28,3 +28,14 @@ returned Claude job that started working on its own.
 Result line: the cause and what a resume sends now.
 
 Kind: bug
+
+## Response
+
+Cause: `launch.resume_command` built `claude --resume SID --add-dir WT "<prompt>"`. `--add-dir` takes a list, so the
+prompt was read as a second folder and the session opened with no first message (H327's prompt file appears in no
+transcript). Checked with real `claude -p`: prompt after `--add-dir` errors "read as a value of --add-dir"; before it, works.
+Fix: the prompt goes before `--add-dir` (tools/launch.py). Probe: probes/H332-resume/ (README + check.py).
+Not done: the idle-after-resume watch (relaunch_idle only covers launches not yet taken; a relaunched in-progress job is
+not watched) and no live resume of a returned job was run: the order was verified with `claude -p` and the built command.
+
+Result: the cause was `--add-dir` swallowing the resume prompt; a resume now sends the return notes (or the stalled prompt) as the first message, placed before `--add-dir`.

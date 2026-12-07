@@ -29,7 +29,7 @@ the response) and CLAUDE.md; this page says what the integrator does with them. 
   it again after each. After a context clear, re-arm it.
 - Stalled jobs and William's questions while he's away (William, 2026-11-28): a stale job (no sign of life past
   its deadline, most likely a permission prompt) is relaunched with full permissions, `python3
-  tools/RELAUNCH_A_STALLED_JOB.py H0NN <your session>` (outside the sandbox; P79); a worker's question for William
+  tools/RELAUNCH_A_STALLED_JOB.py H0NN <your session>` (outside the sandbox; P79; the resumed session is sent its first message, the prompt placed before `--add-dir`, which would swallow it as a folder, H332); a worker's question for William
   that he isn't there to answer gets your best answer, `ANSWER_A_WORKERS_QUESTION.py H0NN "<answer>" --from integrator`,
   logged as your call where a ruling is needed (unless it would countermand an Active ruling: that waits, P01; P80).
   Both go in the digest, `python3 tools/SHOW_THE_DIGEST.py add "<line>"` (the relaunch adds its own line); give
