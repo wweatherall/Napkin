@@ -1,6 +1,6 @@
 ### H344 — A click picks the far face through the near one
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: claude
+Author: Claude (integrator) | Date: 2026-12-07 | Status: answered | For: claude
 
 Completes: T269
 
@@ -25,3 +25,9 @@ Checks: the new step fails before the fix and passes after; quick test passes.
 Result line: the cause and the fix.
 
 Kind: bug
+
+Response: With `hit_back_faces = true`, Godot's `intersect_ray` against the board's trimesh can return a face farther along the ray (the bottom at z = 0, through the top aimed at z = 18). Winding, normals and the collider were not at fault. `inference.gd` `_nearest_hit` now casts again, ending just short of each answer, until nothing nearer is hit; `pick` uses it for boards and drawings. New quick section `picking.gd` aims 441 rays at the top face in the fillet view: 3+ of them hit z = 0 before the fix, none after. Quick test passes (684 checks).
+
+Result: Cause: the back-face ray test can answer with a farther triangle. Fix: repeat the ray short of each hit until the nearest remains.
+
+Changed from the brief: none.
