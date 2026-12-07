@@ -513,3 +513,7 @@
 ### 2026-12-07 08:38 — H336 (gemini, 146cbcb3-0fcd-45ab-b170-67e09c1a24f1, first submit)
 - **How was working on this job in our code base?** The brief's reading path, explicit Keep list, and verify-first conversion step made retiring the old layout surgical and safe.
 - **Any improvements you can think of?** Note in future briefs when a listed model file (like models/model.FCStd) is gitignored and only in the main checkout, and fix tools/freecad_probe.py's bytes/str endswith bug on timeout.
+
+### 2026-12-07 09:11 — H345 (gemini, bc6d2538-900a-4e94-92fc-88bbf30da1a6, first submit)
+- **How was working on this job in our code base?** Smooth job; note that freecadcmd sets sys.executable to freecadcmd itself, so spawning Python CLI tools from a freecadcmd test needs shutil.which('python3').
+- **Any improvements you can think of?** None; RUN_ONE_TEST.sh and TEST_YOUR_CODE_FAST.sh gave fast, clear feedback.
