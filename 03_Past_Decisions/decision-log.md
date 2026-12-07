@@ -427,13 +427,10 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T208 | Integrator: write a job for a contribution to FreeCAD itself: let a headless FreeCAD (f... | On the board (H349) |
 | T252 | Follow Me: sweep a profile along a path, a later option after Fillet (William, 2026-12-06) | Parked |
 | T253 | Shift-click selects everything between two picks (the shortest connected path of edges)... | Parked |
-| T264 | Retire the old board layout: convert the last four old-layout files, then remove the Ap... | On the board (H336) |
 | T265 | Split worker/move.py: the row machinery (LinearPattern and Draft rows, spacing, nudges,... | On the board (H337) |
 | T266 | One protocol version: the window takes it from the worker's hello (keeping a minimum it... | On the board (H338) |
 | T267 | One board-kind layer in the worker: every module asks one adapter for a board's shape, ... | On the board (H340) |
-| T268 | Keep the reading cost data current: tests/reading_cost.json was last refreshed 2026-11-... | On the board (H339) |
 | T269 | Picking: Godot's ray against a board's trimesh collider can return the bottom face thro... | On the board (H344) |
-| T270 | Old-file updater safety: update_old_files.py DEFAULT_PATHS includes William's 04_Napkin... | On the board (H345) |
 | T271 | Saving edge case: after a crash during an outside-save wait, Keep Napkin's on the new w... | Open |
 | T272 | A fit's stored target point (SSTargetPoint) is set only when the fit is made, not after... | On the board (H346) |
 | T273 | Plane orientation through turns and reflections: define how a normal-only plane carries... | Open |
@@ -446,10 +443,8 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T280 | Arrays in the window: a Number edit draws no draft until FreeCAD answers (G01); Number ... | Open |
 | T281 | Properties panel extras: show the main shape's position on its board read-only; a loose... | Open |
 | T282 | Exact selection of native curved edges and faces: curved boundaries select by tessellat... | Open |
-| T283 | Axis snap follows the drawn axes: inference.gd AXIS_LENGTH (2000 mm, positive only) vs ... | On the board (H347) |
 | T284 | Hardware feel test (Q4) check: macOS menu accelerator for Cmd+, may not open preference... | Open |
 | T285 | Three small feel choices from finished jobs: (1) should a dependent board's wave turn r... | Open |
-| T286 | Coupling findings without integrator overhead: job_metrics writes them to a generated t... | On the board (H341) |
 
 ## Tunables
 

@@ -27,7 +27,6 @@ from pathlib import Path
 from journal_file import JOURNAL_FORMAT, validate_journal
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_PATHS = ("examples", "tests/reference", "04_Napkin_Drawings", "models")   # not tests/legacy_one_file: a fixture
 
 META_KEY_RENAMES = {
     "ShopSketchOps": "NapkinOps",
@@ -514,7 +513,7 @@ def update_paths(paths=None, out=None, err=None, *, partdesign=False):
     out = sys.stdout if out is None else out
     err = sys.stderr if err is None else err
     if not paths:
-        paths = [ROOT / p for p in DEFAULT_PATHS]
+        raise ValueError("update_paths requires explicit paths")
     files = iter_target_files(paths)
     fcstds = [f for f in files if f.name.lower().endswith(".fcstd")]
     jsons = [f for f in files if f.name.lower().endswith(".json")]
@@ -1227,7 +1226,9 @@ def main(argv=None):
     if "--partdesign" in args:
         partdesign = True
         args = [a for a in args if a != "--partdesign"]
-    update_paths(args or None, partdesign=partdesign)
+    if not args:
+        raise SystemExit("update_old_files requires explicit paths")
+    update_paths(args, partdesign=partdesign)
     return 0
 
 

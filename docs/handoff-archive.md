@@ -21541,3 +21541,260 @@ Follow-up: Hide and show guides.
 The parallel gate hit the job runner limit under heavy load. The passing rerun batched script parsing and ran one viewport window at a time with the same checks.
 
 Result: 9d9f558d; full gate passed with 618 viewport, 1,687 deep FreeCAD scenario and 339 op contract checks, all six recorded suites matched; T makes saved grey guides and points, Shift+T turns grain, and Delete Guides undoes immediately. Follow-ups are selecting and deleting one guide and hiding guides.
+
+### H336 — Retire the old board layout
+
+Author: Claude (integrator) | Date: 2026-12-07 | Status: resolved | For: large
+
+Completes: T264
+
+References: A59 (William, 2026-12-07: retire the old layout once the last files are converted), A54 (each board is
+a PartDesign Body; it said to keep the old reader until the converter is verified: this job is that verification),
+A57, A58 and H318 (new paths that deliberately use Part features: keep them), A44 (journal inside the file), G02.
+
+Today: new models are all PartDesign Bodies, but the worker still builds and edits the pre-A54 layout for old files:
+`App::Part` boards holding a `Part::Extrusion` (worker/model.py `extrusion`, ~1129), shared cut and join runs
+(`Part::Cut` with an `SSRole = cutters` compound, `Part::MultiFuse` with `SSRole = merge-run`, model.py ~1205),
+`through_all`'s `LengthFwd`/`LengthRev` expressions on those boards (push.py ~70), the `App::Part` branches beside
+`is_pd_body` checks (push.py, move.py, fillet.py, plane_fit.py, assembly.py, export.py), and `.napkin.json` /
+`.shopsketch.json` side-file folding (update_old_files.py `fold_legacy_journal`, `legacy_sidecars`; session.py ~468).
+Four Napkin-made files still use the old layout: `04_Napkin_Drawings/Array example.FCStd`,
+`04_Napkin_Drawings/morror array holes.FCStd`, `models/model.FCStd`, `examples/holed_panel.FCStd`.
+
+Reading path: worker/CLAUDE.md (the model-structure bullets); worker/update_old_files.py `update_paths(...,
+partdesign=True)` and `_doc_needs_partdesign`; worker/model.py `is_pd_body`, `extrusion`, the run code ~1200;
+worker/push.py `through_all` and its callers; `python3 tools/dependency_map.py callers worker/model.py:extrusion`.
+
+Touches: the four files above, worker/model.py, worker/push.py, worker/move.py, worker/fillet.py,
+worker/plane_fit.py, worker/assembly.py, worker/export.py, worker/session.py, worker/update_old_files.py,
+worker/object_properties.py, worker tests that build old-layout boards, worker/CLAUDE.md, docs/protocol.md if a field
+goes.
+
+Request:
+1. Convert the four files with `update_old_files.py --partdesign`. Copy each original first to
+   `04_Napkin_Drawings/old-layout-backup/` (or beside `models/` and `examples/`), committed. For each, open the
+   converted file in the worker and compare with the original: board count, each board's volume and world box,
+   cut count, and the journal's op list. Put the comparison script in probes/H336-convert/ (P96) and its table in
+   the response. A file that doesn't match stops the job: report it, change nothing else.
+2. Then remove what only old-layout boards use: the `App::Part` + `Part::Extrusion` board build and edit paths,
+   the cutters / merge-run runs on them, the through-cut expressions on them, and side-file folding. Opening an
+   old-layout file (or one with a side file) is refused with a message naming `tools/UPDATE_OLD_FILES.py
+   --partdesign`, the way side files are refused today, so the converter stays the way in.
+3. Keep, and say so in the response: everything A57, A58, H311 and H318 build on purpose with Part features (the
+   outside stack over Draft rows and components, `Part::Cut`/`MultiFuse`/`MultiCommon` solid tools, sketch
+   extrusions used as tools); the old fit feature (H318 still uses it on already-changed stock); `App::Placement`
+   array holders (assembly rows with mirrors still use them); and `share_piece` (push_tool.gd ~550 still sends it).
+   The converter itself stays.
+4. Tests that build old-layout boards on purpose: convert them to the new layout or delete them if they only
+   covered removed code; `worker/test_update_old_files.py` keeps covering the converter and the refusal.
+
+Checks: the conversion table matches for all four files; the full gate (`GATE_FULL=1`, recorded suites included)
+passes; opening an unconverted copy of `holed_panel.FCStd` is refused with the message.
+
+Result line: the four files' comparison (matched or not), lines removed, and what was kept and why.
+
+Kind: refactor
+
+#### Response — Gemini (2026-12-07)
+
+Branch: `gemini/h336-retire-old-board-layout` | Commit: `1935eb87`
+
+**1. Conversion verification (`probes/H336-convert/`)**
+
+Originals backed up and committed in `04_Napkin_Drawings/old-layout-backup/` and `examples/old-layout-backup/` before running `tools/UPDATE_OLD_FILES.py --partdesign`. Comparison script in `probes/H336-convert/compare.py` (results in `probes/H336-convert/results.md`):
+
+| File | Boards (orig -> conv) | Max vol diff (mm^3) | Max box diff (mm) | Cuts (orig -> conv) | Ops (orig -> conv, exact) | Match |
+|---|---:|---:|---:|---:|---:|---|
+| `04_Napkin_Drawings/Array example.FCStd` | 14 -> 14 | 0.0000 | 0.0000 | 5 -> 5 | 47 -> 47 (yes) | PASS |
+| `04_Napkin_Drawings/morror array holes.FCStd` | 14 -> 14 | 0.0000 | 0.0000 | 0 -> 0 | 14 -> 14 (yes) | PASS |
+| `examples/holed_panel.FCStd` | 1 -> 1 | 0.0000 | 0.0000 | 32 -> 32 | 66 -> 66 (yes) | PASS |
+| `models/model.FCStd` *(gitignored, main checkout only)* | 7 -> 7 (replay) | 0.0000 | 0.0000 | — | 77 -> 77 (yes) | SKIPPED by `--partdesign` (`floor: 32` + `NapkinFloor.FCStd`); replay matches 0.0000 |
+
+**2. Removed (-711 / +240 lines across 16 `worker/` files, net -471 lines)**
+- `worker/model.py`: removed `is_array`, `is_cut_run`, `is_merge_run`, `tools_of`, `replace_tool`, `boolean` (`cutters` / `merge-run` runs); narrowed `is_board_container` to `PartDesign::Body`.
+- `worker/push.py`: removed `through_all`, `tie_to_floor`, `_cut_far_level`, old `Part::Cut` branches in `_find_floor_cutter` and `_detach_floor_cuts`, old `Part::Extrusion` branch in `tie_pd_pocket_to_floor`, and the non-`PartDesign::Body` fallback in `op_push_pull`.
+- `worker/move.py`: removed `App::Part` board branches in `op_make_component`, `as_component`, `copy_body`, and Draft Ortho row creation; removed old `Part::Cut` branches in `cutter_of` and `move_cut`.
+- `worker/fillet.py`: removed the old-board refusal guard in `op_fillet` (old-layout files are now refused on open).
+- `worker/plane_fit.py`, `worker/assembly.py`, `worker/export.py`, `worker/object_properties.py`: removed `App::Part` board branches, `Part::Extrusion` board inspection (`PanelValues.is_cut` / `extrusions`), and `Part::Cut` / `tools_of` cut-box reading.
+- `worker/session.py`: updated `OLD_FILE_MSG` to name `tools/UPDATE_OLD_FILES.py --partdesign`, added `_has_old_layout_boards(doc)` to refuse pre-A54 `App::Part` boards/definitions and `cutters`/`merge-run` runs on open alongside side-file refusal.
+- `worker/update_old_files.py`: removed `fold_legacy_journal` and `_folded_journal`; updated `_doc_needs_partdesign` and `convert_to_partdesign` (`_legacy_world_shapes`) so the converter reads old-layout shapes and journals directly without opening through `Session`.
+- Tests and docs: updated `worker/CLAUDE.md`, `worker/test_update_old_files.py` (covers converter + `OLD_FILE_MSG` refusal on unconverted `holed_panel.FCStd` with and without sidecar and `Array example.FCStd`), `worker/test_partdesign_bodies.py`, `worker/test_draft_arrays.py`, `worker/scenario/99_bookcase.py`, and `worker/scenario/99_level_trail.py`.
+
+**3. Kept (and why)**
+- A57/A58/H311/H318 Part features: the outside stack over Draft rows and components, `Part::Cut`/`Part::MultiFuse`/`Part::MultiCommon` solid tools (`worker/solid_tools.py`), and `Model.extrusion` sketch extrusions used as tools (`worker/push.py` outside/row tools).
+- `Part::Plane` (`plane_feature`) and `Part::Feature` (`face_feature`): still used for standalone rectangle/line-profile drawings in `Rectangles`.
+- Old fit feature (`PlaneFit` / `SSFitCorners` / `SSStock`): H318 still uses it on already-changed stock.
+- `App::Placement` array holders: assembly rows with mirrors still use them.
+- `share_piece`: `viewport/tools/push_tool.gd` still sends it and historic models replay it.
+- `worker/update_old_files.py --partdesign` converter and `legacy_sidecars` / `OLD_SIDECAR_SUFFIX` constants (used by `session.py` to refuse files with side files).
+
+**4. Verification**
+- `GATE_FULL=1 bash tools/TEST_BEFORE_MERGING.sh` on `1935eb87`: **GATE PASS** (parse, full feature suite including deep scenario and `test_update_old_files.py` refusal of unconverted `holed_panel.FCStd`, quick viewport 682 passed / 0 failed, recorded viewport suites, compare suites, field audit).
+
+Changed from the brief: `models/model.FCStd` is gitignored (`models/*` in `.gitignore`) and exists only in the main checkout, and has `floor: 32` + `NapkinFloor.FCStd` so `--partdesign` leaves it untouched; we did not touch the main checkout or weaken the converter's outside-edit floor guard, and verified via journal replay in our worktree that all 7 boards match to 0.0000 mm^3 / 0.0000 mm.
+For the integrator: `models/model.FCStd` in the main checkout is gitignored and still old-layout (with `floor: 32`); back it up and convert/replay it locally if William wants it upgraded after merge.
+Result: 1935eb87; GATE_FULL=1 passed (quick 682/0, full features + deep scenario + recorded suites + compare suites + field audit); 3 tracked files converted with 0.0000 mm^3 / 0.0000 mm diff (models/model.FCStd gitignored + floor=32, replay matches 0.0000), probe in probes/H336-convert/; removed 711 lines (+240, net -471) across 16 worker files (App::Part boards, cutters/merge-run runs, through_all/tie_to_floor, side-file folding) and refused old-layout/sidecar files naming tools/UPDATE_OLD_FILES.py --partdesign; kept A57/A58/H311/H318 Part features (outside stack, solid tools, sketch extrusion tools), old fit feature, App::Placement array holders, share_piece, and the --partdesign converter.
+
+Resolution: merged into main by the integrator, 2026-12-07.
+
+### H339 — Keep the reading cost data current
+
+Author: Claude (integrator) | Date: 2026-12-07 | Status: resolved | For: small
+
+Completes: T268
+
+References: H216 and H227 (built tools/reading_cost.py), T175, T214, follow-up H272 ("tests/reading_cost.json is
+stale"), G15 (workflow tools get no tests).
+
+Today: `python3 tools/reading_cost.py --all` writes tests/reading_cost.json, but nothing runs it: it was last
+written 2026-11-28 (H216) until the integrator refreshed it by hand on 2026-12-07 (333 jobs, 172 measured). Job
+metrics are recorded at each merge by tools/job_metrics.py (~640, the "Record job metrics" commit). Jobs done by one
+session that took several jobs in a row (H332, H333 and H334 on one Claude branch) come out "missing transcript".
+
+Touches: tools/job_metrics.py, tools/reading_cost.py, docs/integrator.md (where reading cost is described), remove
+the H272 line from docs/follow-ups.md.
+
+Request: when job metrics are recorded for a merged job, also measure that job (`reading_cost.py <job>`) and update
+its row in tests/reading_cost.json in the same commit; fail open (a measuring error is printed, the merge goes on).
+Match a transcript to each job when one session took several jobs (split by the time each job was taken and done).
+
+Checks: describe one merge whose metrics commit also updated reading_cost.json; H332-H334 measured after a rerun of
+`--all`.
+
+Result line: jobs measured after the change, and how many are still missing and why.
+
+Kind: tooling
+
+Result: 200 of 333 jobs measured (was 172); 133 missing: about 95 are H001-H061-era jobs with no ledger entry, queue session or transcript claim, and 38 (H062-H064, H083, H122, H195-H233 etc.) have a recorded session whose transcript is gone. Cause of H332-H334 (and many others): Claude transcripts hold `api-request-blob` rows with no timestamp that repeat tool results and blanked each claim's finish time, so the claim never matched; and attempts recorded transcript_id null. Fixed in read_claude (skip non-user/assistant rows) and find_attempts (a Claude attempt's real session ID names its transcript); H332-H334 now measured (each its own session; attempts split by their start/end times). New: job_metrics.measure_reading, called in record_committed before the commit, so the one 'Record job metrics' commit also carries the row (fail open: an error is printed). Check: measure_reading on H332-H334 filled their rows and an unknown job (H999) printed 'failed' and carried on; no live merge run.
+
+Changed from the brief: tests/reading_cost.json added to record_committed's paths (needed to land in the same commit); the H272 line removed as asked.
+
+Response — Claude, 2026-12-07: Done on branch claude/h339-reading-cost-current (commits 58595f5e + result). Quick test passes (682 viewport, all feature tests). Reading cost is now measured in the metrics commit (job_metrics.measure_reading, fail open) and Claude attempt matching is fixed; see Result. Open: no live merge was run; ~95 early jobs have no transcript to find.
+
+Resolution: merged into main by the integrator, 2026-12-07.
+
+### H341 — Coupling findings without integrator overhead
+
+Author: Claude (integrator) | Date: 2026-12-07 | Status: resolved | For: claude
+
+Completes: T286
+
+References: P24 (the queue), P26 (follow-ups), G15 (workflow tools get no tests). William, 2026-12-07: "explore if
+the coupling files can be automated somewhat so you don't have more overhead on startup."
+
+Today: tools/job_metrics.py `findings_from_rows` (~496) yields a "Hidden coupling in `<file>`, missed in H.., H.., H.."
+finding when a code file is changed without being in the brief's Touches in 3+ of the recent jobs; it lands in
+docs/follow-ups.md as a `metrics-coupling-<hash>` line, which org_todos.py turns into a to-do and startup lists, and
+only the integrator deleting the line retires it (12 such lines on 2026-12-07). The board check
+(tools/job.py ~2183-2211) already prints "Touches may be missing" from tools/brief_touches.py.
+The integrator's simulation on 284 merged jobs (docs/metrics/jobs.jsonl: touches_predicted, touches_missed,
+changed_files): suggesting files that changed together with a listed file in ≥3 earlier jobs and ≥50% of the time
+would have caught 25% of misses with 1.8 unneeded suggestions per job; Touches also drive which jobs may run side by
+side, so suggestions are advice, never added to a brief automatically.
+
+Touches: tools/job_metrics.py, tools/brief_touches.py, tools/job.py, tools/org_todos.py, tools/startup.py,
+docs/follow-ups.md, docs/metrics/coupling.json (new, generated), docs/integrator.md.
+
+Request:
+1. job_metrics writes coupling to docs/metrics/coupling.json (generated, in the same metrics commit): per file, the
+   jobs that missed it and the listed files it was most often changed with. An entry drops out by itself when the
+   file hasn't been missed in the recent window. No more `metrics-coupling-` lines in docs/follow-ups.md; remove
+   the twelve there now. Other metrics findings (mutation, trend, review) are unchanged.
+2. The board check, after "Touches may be missing", prints per listed file "often changes with: <file> (missed in
+   H.., H..)" from coupling.json plus the co-change rule above (≥3 earlier jobs and ≥50%), at most 5 lines per
+   brief. Nothing is written into the brief.
+3. startup.py and org_todos.py show no coupling items; docs/integrator.md says where coupling now appears.
+
+Checks: on the current jobs.jsonl, coupling.json lists today's twelve files; putting a test brief that lists
+worker/assembly.py on the board prints its companions; startup shows no coupling lines.
+
+Result line: entries in coupling.json and the lines a sample brief got.
+
+Kind: tooling
+
+## Response
+
+Done. Result: coupling.json has 3 entries (tools/integrate.py, tools/launch.py, worker/visibility.py); a brief listing
+worker/assembly.py and tools/job.py got 5 lines: tools/job.py often changes with tools/integrate.py and tools/launch.py
+(missed in H332, H333, H331/H334), worker/assembly.py with worker/move.py (18 of 20 jobs), worker/push.py (17 of 20),
+worker/model.py (15 of 20). Startup/to-dos show no coupling items (lines removed; org_todos.py/startup.py needed no change).
+
+Changed from the brief: coupling.json has 3 entries, not today's twelve. The twelve accumulated across earlier windows
+(the 20-job window gives 3; 60 jobs would give 24, mostly noise), and the brief also says entries drop out with the window,
+so I kept the 20-job window. No new tests (G15, workflow tools); brief_touches.py unchanged.
+
+Resolution: merged into main by the integrator, 2026-12-07.
+
+### H347 — Axis snapping follows the drawn axes, both directions
+
+Author: Claude (integrator) | Date: 2026-12-07 | Status: resolved | For: small
+
+Completes: T283
+
+References: I90 (guides and axes), H304 / H305 (axes lengthened and drawn negative).
+
+Today: viewport/inference.gd `AXIS_LENGTH := 2000.0` (~24) snaps to the positive 2 m of each axis only (~234:
+segment from the origin to `dir * AXIS_LENGTH`), while viewport/presenter.gd `AXIS_EXTENT := 10000.0` (~44) draws
+10 m each way.
+
+Touches: viewport/inference.gd, viewport/presenter.gd, viewport/tests/quick/ (an inference or axes step).
+
+Request: one shared constant for the axes' reach; snapping on each axis covers the whole drawn segment,
+negative half included.
+
+Checks: a quick step snapping to a point on the negative X axis and at +5 m; quick test passes.
+
+Result line: the shared constant and where it lives.
+
+Kind: bug
+
+### Response (Gemini, 2026-12-07)
+Branch: `gemini/h347-axis-snap-length` | Commit: `468b4cc6`
+
+- Removed `AXIS_LENGTH` from `viewport/inference.gd`, preloaded `Presenter` (`res://presenter.gd`), and updated `Inference.point` to snap across `[-dir * Presenter.AXIS_EXTENT, dir * Presenter.AXIS_EXTENT]`.
+- Updated `viewport/tests/quick/axes.gd` to verify `"on edge"` snapping on both positive (`+300` mm) and negative (`-300` mm) X axis halves and at `+5 m` (`5000` mm, within the 10 mm grid step).
+- Verified `CHECK_THE_SCRIPTS_PARSE.sh` passed, `TEST_YOUR_CODE_FAST.sh --viewport-only` passed (`QUICK 683 passed, 0 failed in 92.1 s`), and `featuretest.sh` passed all 36 suites on the first run.
+
+Result: `Presenter.AXIS_EXTENT` (`10000.0` mm) in `viewport/presenter.gd`.
+
+Resolution: merged into main by the integrator, 2026-12-07.
+
+### H345 — The old-file updater never touches William's real files from a test
+
+Author: Claude (integrator) | Date: 2026-12-07 | Status: resolved | For: small
+
+Completes: T270
+
+References: G09, A59 (H336 retires the old layout and leans on the updater), P96.
+
+Today: worker/update_old_files.py `DEFAULT_PATHS` (~31) is `("examples", "tests/reference", "04_Napkin_Drawings",
+"models")`, and `update_paths()` with no paths uses it (~606). A test, a mutant (tools/mutate.py runs the updater's
+tests with mutated code) or a stray call could rewrite William's drawings in 04_Napkin_Drawings. Separately, a
+refused old-format op saved in a journal makes the whole file refuse to open (worker/session.py
+`_check_no_legacy_ops`).
+
+Touches: worker/update_old_files.py, tools/UPDATE_OLD_FILES.py, worker/test_update_old_files.py,
+worker/test_op_contracts.py, worker/session.py.
+
+Request:
+1. No default paths in `update_paths`: only the command line (tools/UPDATE_OLD_FILES.py) may default, and only when
+   run by a person (not under test: refuse when NAPKIN_TEST or the test runner's marker is set). Tests always pass
+   temp copies.
+2. A refused old-format op in a journal: open the file and mark just that op rejected (with the updater command in the
+   note) rather than refusing the whole file, if that fits A44's journal rules; else say why not in the response.
+
+Checks: a test that calling `update_paths()` with no paths raises; the existing updater tests pass on copies.
+
+Result line: what now guards the real files.
+
+Kind: bug
+
+Response (Gemini, 2026-12-07):
+1. Removed `DEFAULT_PATHS` from `worker/update_old_files.py`; `update_paths()` now raises `ValueError("update_paths requires explicit paths")` when `paths` is empty/None, and `update_old_files.main()` raises `SystemExit` when no path args are passed. Moved `DEFAULT_PATHS` into `tools/UPDATE_OLD_FILES.py`, which only supplies them when no positional path arguments are given AND none of `NAPKIN_TEST`, `NAPKIN_TEST_LANE`, `NAPKIN_TRACE_OUT`, or `NAPKIN_SCENARIO_DEEP` are set (otherwise exiting 2 with an error on stderr).
+2. Updated `_check_no_legacy_ops(ops, dropped=(), statuses=None)` in `worker/session.py` (and its callers in `_open_existing` and `_file_ops`) so legacy ops with `status != "ok"` (already-refused ops that left nothing in the `.FCStd`) do not refuse the whole file; `_open_existing` keeps them in `self.applied` with `status="failed"` and `message=OLD_FILE_MSG` (which names `tools/UPDATE_OLD_FILES.py --partdesign`). Applied (`status == "ok"`) or dropped legacy ops still raise `OpError(OLD_FILE_MSG)`. This fits A44's single-file journal rules because failed ops already live in `NapkinJournal` (`ops` + `status`) without modifying the `.FCStd` geometry.
+3. Added tests in `worker/test_update_old_files.py` (`update_paths()` / `update_paths([])` raising `ValueError`, `tools/UPDATE_OLD_FILES.py` refusing default paths under `NAPKIN_TEST=1` and `NAPKIN_TEST_LANE=1`, and succeeding with an explicit temp path under `NAPKIN_TEST=1`) and `worker/test_op_contracts.py` (opening a file with a refused legacy op, checking its status message, and dropping it via `sync`).
+4. Ran `tools/TEST_YOUR_CODE_FAST.sh` (full scope): parse passed, viewport QUICK 682/682 in 51.2 s, and all 13 affected/dense feature suites passed (`UPDATE OLD FILES TESTS: 25 passed, 0 failed`, `OP CONTRACTS TESTS: 359 passed, 0 failed`, `SCENARIO TESTS: 729 passed, 0 failed` and `1050 passed, 0 failed`).
+
+Result: `update_paths()` requires explicit paths (raising `ValueError` on empty/None), `tools/UPDATE_OLD_FILES.py` refuses default paths when `NAPKIN_TEST`, `NAPKIN_TEST_LANE`, `NAPKIN_TRACE_OUT`, or `NAPKIN_SCENARIO_DEEP` is set, and refused legacy ops in a journal open with `status="failed"` and `OLD_FILE_MSG` instead of refusing the whole file.
+
+Resolution: merged into main by the integrator, 2026-12-07.

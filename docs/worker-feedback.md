@@ -510,6 +510,13 @@
 - **How was working on this job in our code base?** The brief pinned the operation semantics and cube volumes. The scope answer let the Solid Tools drafts use the same confirmation and replacement lifecycle as the other tools.
 - **Any improvements you can think of?** Include overlapping receivers, a single linked copy, and a Draft component row in future Boolean briefs so the native storage and scope cases are exercised together.
 
+### 2026-12-07 08:19 — H339 (claude, 8504997e-82f9-471b-9f95-c66795f9e090, first submit)
+- **How was working on this job in our code base?** Clear brief. The real cause (api-request-blob rows blanking the claim's finish time) was not the several-jobs-in-one-session case the brief assumed; H332-H334 each had their own session. A print of the claim's finish time found it.
+- **Any improvements you can think of?** Say in the brief that a merge-time measuring step should be quick; a stray cat waiting on stdin cost me a 12-minute hang of my own making.
+
+### 2026-12-07 08:35 — H341 (claude, f86f2bb4-e0f5-4a9f-8fb8-4b263ad3ddd5, first submit)
+- **How was working on this job in our code base?** Brief was clear; its check 'lists today's twelve files' can't hold with a 20-job window that also drops entries (3 now).
+- **Any improvements you can think of?** Briefs could say which window defines the list when also asking for self-dropping entries.
 ### 2026-12-07 08:38 — H336 (gemini, 146cbcb3-0fcd-45ab-b170-67e09c1a24f1, first submit)
 - **How was working on this job in our code base?** The brief's reading path, explicit Keep list, and verify-first conversion step made retiring the old layout surgical and safe.
 - **Any improvements you can think of?** Note in future briefs when a listed model file (like models/model.FCStd) is gitignored and only in the main checkout, and fix tools/freecad_probe.py's bytes/str endswith bug on timeout.
@@ -517,3 +524,10 @@
 ### 2026-12-07 09:34 — H337 (claude, cd368b71-39b0-49b6-b376-ab686e703b46, first submit)
 - **How was working on this job in our code base?** Brief clear. The --coverage run hung >10 min, so I renamed the coverage entries by script.
 - **Any improvements you can think of?** BSD sed -i swallows the next arg; test_inventory --coverage needs a faster path.
+### 2026-12-07 08:56 — H347 (gemini, 7f977520-ff04-4fd5-94ba-f328f69d885c, first submit)
+- **How was working on this job in our code base?** The brief was clear and focused; Presenter.AXIS_EXTENT was already shared with axes.gd.
+- **Any improvements you can think of?** None — the Touches, Checks, and Result line matched the codebase cleanly.
+
+### 2026-12-07 09:11 — H345 (gemini, bc6d2538-900a-4e94-92fc-88bbf30da1a6, first submit)
+- **How was working on this job in our code base?** Smooth job; note that freecadcmd sets sys.executable to freecadcmd itself, so spawning Python CLI tools from a freecadcmd test needs shutil.which('python3').
+- **Any improvements you can think of?** None; RUN_ONE_TEST.sh and TEST_YOUR_CODE_FAST.sh gave fast, clear feedback.

@@ -72,21 +72,16 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H336 | large | In progress (gemini since 07:55) | Retire the old board layout | [H336](docs/handoff/H336-retire-old-board-layout.md) |  |
-| H337 | medium, Claude | **Ready** | Split the row machinery out of move.py | [H337](docs/handoff/H337-split-rows-from-move.md) |  |
+| H337 | medium, Claude | **Stale** (claude, no beat since 08:49) | Split the row machinery out of move.py | [H337](docs/handoff/H337-split-rows-from-move.md) |  |
 | H338 | medium, Claude | **Ready** | One protocol version; the worker guide's board kinds as a table | [H338](docs/handoff/H338-one-protocol-version.md) |  |
-| H339 | small | **Done**: for review (claude) | Keep the reading cost data current | [H339](docs/handoff/H339-reading-cost-current.md) |  |
-| H340 | large | Queued | One board-kind layer in the worker | [H340](docs/handoff/H340-board-kind-layer.md) | H336, H337 |
-| H341 | medium, Claude | **Done**: for review (claude) | Coupling findings without integrator overhead | [H341](docs/handoff/H341-coupling-without-overhead.md) |  |
+| H340 | large | Queued | One board-kind layer in the worker | [H340](docs/handoff/H340-board-kind-layer.md) | H337 |
 | H342 | medium, Claude | **Ready** | Recolour the viewport: blue is selected, teal is linked, graphite is a 2D drawing | [H342](docs/handoff/H342-recolour-viewport.md) |  |
 | H343 | large | Queued | Tied faces show a teal chain; a broken tie crumbles in red | [H343](docs/handoff/H343-tie-chain-cue.md) | H342, H338 |
 | H344 | medium, Claude | **Ready** | A click picks the far face through the near one | [H344](docs/handoff/H344-picking-near-face.md) |  |
-| H345 | small | Queued | The old-file updater never touches William's real files from a test | [H345](docs/handoff/H345-updater-safety.md) | H336 |
 | H346 | medium, Claude | Queued | A fit keeps track of its target face after a refit | [H346](docs/handoff/H346-fit-target-refresh.md) | H340 |
-| H347 | small | **Ready** | Axis snapping follows the drawn axes, both directions | [H347](docs/handoff/H347-axis-snap-length.md) |  |
 | H348 | medium, Claude | **Ready** | One quota reader, with live Codex quota | [H348](docs/handoff/H348-one-quota-reader.md) |  |
 | H349 | medium, Claude | **Ready** | A contribution to FreeCAD: more than 20 undo steps in headless FreeCAD | [H349](docs/handoff/H349-freecad-undo-contribution.md) |  |
-| H350 | medium, Claude | Queued | Circles and Push/Pull on sloped and oblique faces | [H350](docs/handoff/H350-sloped-oblique-faces.md) | H336 |
+| H350 | medium, Claude | **Ready** | Circles and Push/Pull on sloped and oblique faces | [H350](docs/handoff/H350-sloped-oblique-faces.md) |  |
 | H351 | large | Queued | Performance leftovers on 200 boards | [H351](docs/handoff/H351-performance-leftovers.md) | H340 |
 
 <!-- end of job table -->

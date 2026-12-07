@@ -281,6 +281,35 @@ def run():
 
         run_partdesign_and_refusal(td_path)
 
+        # 5. H345: update_paths() requires explicit paths; CLI refuses default paths under test
+        import subprocess
+        for label, call_args in [("no args", ()), ("empty list", ([],))]:
+            raised = False
+            try:
+                uof.update_paths(*call_args)
+            except ValueError:
+                raised = True
+            check(f"update_paths({label}) raises ValueError", raised)
+
+        cli_path = REPO_ROOT / "tools" / "UPDATE_OLD_FILES.py"
+        py_bin = shutil.which("python3") or "python3"
+        for marker in ("NAPKIN_TEST", "NAPKIN_TEST_LANE"):
+            env = {k: v for k, v in os.environ.items() if not k.startswith("NAPKIN_")}
+            env[marker] = "1"
+            res = subprocess.run([py_bin, str(cli_path)], capture_output=True, text=True, env=env)
+            check(f"UPDATE_OLD_FILES.py with no paths refuses when {marker}=1",
+                  res.returncode != 0 and "refusing default paths" in res.stderr,
+                  (res.returncode, res.stdout, res.stderr))
+
+        cli_copy = td_path / "cli_copy.FCStd"
+        _make_fcstd(cli_copy, {"ShopSketchRev": "1"})
+        env = dict(os.environ, NAPKIN_TEST="1")
+        res = subprocess.run([py_bin, str(cli_path), str(cli_copy)], capture_output=True, text=True, env=env)
+        meta_cli, _ = _meta(cli_copy)
+        check("UPDATE_OLD_FILES.py with explicit temp path succeeds under NAPKIN_TEST=1",
+              res.returncode == 0 and "NapkinRev" in meta_cli and "ShopSketchRev" not in meta_cli,
+              (res.returncode, res.stderr, meta_cli))
+
     print(f"UPDATE OLD FILES TESTS: {R[0]} passed, {R[1]} failed", flush=True)
     return 1 if R[1] else 0
 
