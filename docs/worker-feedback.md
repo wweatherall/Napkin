@@ -445,3 +445,7 @@
 ### 2026-12-06 16:58 — H325 (gemini, 0764af92-e2e4-4db6-8a23-36ac17fa8157, first submit)
 - **How was working on this job in our code base?** None: repro and fix were straightforward once export() was included in the replay.
 - **Any improvements you can think of?** worker/save_check.py and worker/test_save_check.py were unmapped in tests/test_coverage.json, so quicktest/gate fell back to scope full (12 min under load); running test_inventory.py --coverage would map them to save_check only.
+
+### 2026-12-06 18:07 — H323 (claude, 1bf711a6-e5f9-4f18-855d-b63ec1cfcd4a, first submit)
+- **How was working on this job in our code base?** Brief was clear. ImageMagick's SVG renderer drops strokes; Godot's rasteriser is the one to use. No picked Fillet icon, so it keeps its text label.
+- **Any improvements you can think of?** Say in the brief which renderer the contrast check may use, and that Fillet has no pick.
