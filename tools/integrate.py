@@ -887,7 +887,8 @@ def settle_conflicts(s):
     # Before staging anything: staging clears git's "unmerged" mark even with conflict markers still in a file.
     left = [f for f in conflicts if f not in (handoff.HANDOFF, LOG, ARCHIVE, job.BOARD) and f not in moved_rulings]
     if left:
-        say(f"conflicts to settle by hand: {', '.join(left)} (the merge is left in progress)"); return s.stop(1)
+        say(f"conflicts to settle by hand: {', '.join(left)}. --continue can't pick this up: run git merge --abort here, "
+            f"then in the branch's worktree git merge main, settle and commit, and run MERGE_JOB.py on the branch again"); return s.stop(1)
     marked = [f for f in conflicts if has_markers(os.path.join(root, f))]
     if marked:
         say(f"conflict markers still in: {', '.join(marked)} (the merge is left in progress)"); return s.stop(1)

@@ -79,8 +79,8 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   in the row frame. The viewport identifies station solids by overlap with their placed stock. Old `share_piece` ops
   retain their separate repeated Bodies. On the first off-axis move (along one of the
   other two axes), the row converts to a **Draft Point Link Array** (`SSArrayKind = "point"`, `Base` = hidden Body,
-  Draft Points in a `Stations` compound, unmoved/nudged points driven by an upstream `App::VarSet` `SSSpacing`
-  property `IntervalX`, dislocated point keeping plain `X/Y/Z` and leaving a dashed ghost in `empty_slots`, A47/A55).
+  Draft Points in a `Stations` `Part::Compound` (not `App::DocumentObjectGroup`: `Draft.make_point_array(use_link=True)` requires a Shape-bearing container), unmoved/nudged points driven by an upstream `App::VarSet` `SSSpacing`
+  property `IntervalX` (avoids a cyclic DAG with station point expressions), dislocated point keeping plain `X/Y/Z` and leaving a dashed ghost in `empty_slots`, A47/A55).
   Conversion retains the outside sketches and uses them in Part features over the Draft row.
   Multi-Body `App::Part` component rows (and rows of already-linked component instances) use **Draft Ortho Link Arrays**
   (`ExpandArray = False`, `AlwaysSyncPlacement = True`), converting to Draft Point Link Arrays on an off-axis move.
