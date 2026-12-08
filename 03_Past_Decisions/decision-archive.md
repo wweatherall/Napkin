@@ -366,6 +366,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T291 | Solid tools on the toolbar: a Solid button with H354's down arrow (Union, Subtract, Int... | Done |
 | T292 | Chamfer as a variant of the Fillet tool: PartDesign::Chamfer (equal distance, two dista... | Done |
 | T293 | Edge profiles: router-style profile cut and inside-corner profile add (PartDesign sweep... | Done |
+| T298 | Build edge profiles (I98, H357's approved design): worker ops and presets, Fillet tool ... | Done |
 | T299 | Curve: a variant under the Line tool drawing FreeCAD Sketcher's own cubic B-spline by c... | Done |
 | T302 | Feedback box: one click saves William's note with a screenshot, his last keys and mouse... | Done |
 | T305 | Worker tooling from the H359 digest: dense plan for new worker modules, quick-test --se... | Done |
