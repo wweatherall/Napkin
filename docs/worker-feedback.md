@@ -579,3 +579,7 @@
 ### 2026-12-07 19:40 — H355 (claude, 4fac0466-6196-4045-83c9-a335e72e8145, first submit)
 - **How was working on this job in our code base?** Brief was clear; H354's arrow made this quick. The registry quick test's fixed-button list needed the two new buttons (not in Touches).
 - **Any improvements you can think of?** A quick-test option to run one section in light or dark would save the --quick-lane=2 --appearance=light workaround for theme shots.
+
+### 2026-12-07 20:41 — H356 (claude, claude-larch-1207-201605, first submit)
+- **How was working on this job in our code base?** Brief was clear. The one hidden trap: FreeCAD's Chamfer measures Size from a face order that differs per edge, so the brief's 'first distance on the reference face' needed a geometric rule plus a per-edge probe; a note about that in the brief would have saved a probe round. The op-contract sample test needs special-casing for any op with a mode string.
+- **Any improvements you can think of?** Quick test prints nothing for passing steps, so confirming that my new steps ran meant running Godot by hand; a --section flag or a printed per-section pass count would help. The 'full' feature run on every new-file change (no coverage mapping) added ~2 minutes.
