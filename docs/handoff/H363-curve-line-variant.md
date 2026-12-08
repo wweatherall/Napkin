@@ -1,6 +1,6 @@
 ### H363 — Curve: FreeCAD Sketcher's B-spline by control points, a variant of the Line tool
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: claude
+Author: Claude (integrator) | Date: 2026-12-07 | Status: answered | For: claude
 
 Completes: T299
 
@@ -41,3 +41,7 @@ quick step drawing a curve and pushing the face; the P21 comparison; full featur
 Result line: the op shape and the comparison's largest difference.
 
 Kind: feature
+
+Response (Claude worker): done as briefed, branch claude/h363-curve-line-variant. Line tool VARIANTS Line/Curve (L again or the arrow, icons light and dark), `curve` op in new worker/curve.py (protocol 48), live window draft from `profiles.gd bspline_points`, scenario 99_curves, quick section curve; the fast test passes (quick 764, scenario 2004).
+Changed from the brief: also touched worker/model.py (`_add_face_wires_to_sketch` discretized a B-spline edge into lines, so a pushed curve face came out faceted; it now keeps the exact B-spline), worker/object_properties.py (a curve drawing's kind), viewport/measure_box.gd (Return with nothing typed calls the tool's `enter_pressed`), viewport/document.gd (`r` IDs), viewport/history.gd, worker/test_op_contracts.py (sample poles), viewport/tests/quick/variants.gd, arc.gd, guides.gd, line.gd (L on an active Line tool now flips the variant, so those tests start from `m.set_tool("select")`), quick_runner.gd (curve in lane 6), viewport/tests/curve_cases.json (FreeCAD's points, from probes/H363-curve/make_cases.py), docs/dependency-map.md regenerated. Minimum is four control points.
+Result: op `curve`: `plane`, `poles: [[x,y,z],...]` (at least four, world mm; first = plane origin), `snap_start?`, `snap_end?`. One degree-3 clamped uniform-knot BSplineCurve with its poles exposed, Block-constrained, in Lines. Largest difference between the window's points and FreeCAD's: 1.5e-5 mm (single precision), scenario checks FreeCAD still gives the fixture to 1e-9. A line + curve loop pushes to an exact 61,200 mm3 board (area 3,060 x 20); a single curve closed by clicking its start pushes too. Not done: Curve with fewer than four points (quadratic) and the control-point edit handles.
