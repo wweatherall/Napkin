@@ -667,3 +667,7 @@
 ### 2026-12-08 11:00 — H373 (gemini, cb57e214-a66d-4ffb-8bea-cef13b760ae3, first submit)
 - **How was working on this job in our code base?** The H373 brief and probe t295_connect.py were crystal clear, and the exact probe volumes made verifying zero-twist lofts and smooth-vs-ruled bounds fast and unambiguous.
 - **Any improvements you can think of?** When adding a new op with an optional created body or section face refs, listing worker/session.py (creations) and worker/scenario/context.py (named_boards) in Touches (or BUILD_THE_TOUCHES --new-op) would save two P73 touches.
+
+### 2026-12-08 11:12 — H378 (gemini, d60dc6ea-cf38-423a-b038-f2ca285c8015, first submit)
+- **How was working on this job in our code base?** Brief was clear and complete: reading path (menus.gd, selection.gd, ui.gd, level_trail.gd, selection_view.gd) pointed straight to the Solid button pattern and existing outline/trail helpers; only surprise was viewport/test_tool_context.gd pinning 'Assembly 1' (resolved under P73) and viewport lanes being skipped due to .git/napkin-no-windows until 17:00.
+- **Any improvements you can think of?** Consider noting in the brief when viewport/tools/select_tool.gd hint text is outside Touches if window-wide hint wording is requested; also consider whether quicktest.sh skipping viewport lanes due to .git/napkin-no-windows should be surfaced as a reminder for post-17:00 review.
