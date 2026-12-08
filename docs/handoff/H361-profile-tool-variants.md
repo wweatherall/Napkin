@@ -1,6 +1,6 @@
 ### H361 — Edge profiles in the Fillet tool: Profile cut and Profile add, presets, cues and drafts
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: claude
+Author: Claude (integrator) | Date: 2026-12-07 | Status: answered | For: claude
 
 Item: T298
 
@@ -35,7 +35,11 @@ an outside edge offers Profile cut only; a selection mixing outside and inside e
 the worker's reason. Run tools/check_icon_contrast.py.
 Checks: quick steps for each variant, the presets arriving in hello (a worker test), a preset on a whole outline, a typed W,D, Tab flip; screenshots light and dark.
 
-Result line: what the variants and strip look like (screenshot paths).
+Response: branch claude/h361-profile-tool-variants, commit 10969f7e plus the handoff; quick test passes.
+
+Result: Profile cut and Profile add are Fillet's third and fourth variants (arrow or Tools menu, icons profile_cut / profile_add; F still swaps Fillet and Chamfer). The strip sits top right: five preset thumbnails (violet for cut, amber for add) then "+ New profile" (says the editor is coming), the user library (profile_library.gd) after the presets. Presets come only from hello's `profiles` (protocol 49, worker test in test_protocol_spec.py); the op embeds its segments. Typed `8` or `12,8`, Tab rides the other face, one op per reference face; an outside edge for Profile add, or a mix, is refused at pick in red with the worker's words. The draft sweeps the curve along straight right-angle edges (cut: strip removed, add: moulding); hover tints the face it rides with an arrow and draws the cross-section. Screenshots (dark theme): scratch/napkin-quick.PLoDKN/vp1/shots/profiles_1_strip.png, profiles_2_draft.png, profiles_3_freecad.png, profiles_4_cue.png. Quick 17 steps in tests/quick/profiles.gd pass; TEST_YOUR_CODE_FAST passes.
+
+Changed from the brief: viewport/tests/quick/variants.gd (expects four Fillet variants), viewport/test_tool_context.gd and tool_context.gd/main.gd (a `profile_strip` ui capability), worker/protocol_spec.py (hello's `profiles`). Not done: light-theme screenshots, a quick step for an inside-corner board (mixed-kind refusal and Profile add on a concave edge are built but untested in the window; the worker side is H360's), drafts for concave/angled edges (FreeCAD's answer covers them).
 
 Messages: 23:01 integrator-maple-1207-225145: Brief updated on main (e2fe22da) after H360/H363 merged: H360 built profile_cut/profile_add incl. the bottom-bearing cut; PRESETS live only in worker/profiles.py and aren't in hello yet. Send PRESETS in hello (bump protocol from 48; worker/serve.py, worker/profiles.py, docs/protocol.md, viewport/main.gd PROTOCOL_VERSION are now in your Touches) so the draft's curves are defined once, never copied into GDScript; add a worker test that they arrive. Reuse viewport/profiles.gd bspline_points for spline segments. Filter edges to match the worker's refusals: outside edge offers Profile cut only; a mix of outside and inside edges is refused at pick in red with the worker's reason. git merge main to pick up the brief.
 
