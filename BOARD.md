@@ -72,9 +72,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H361 | medium, Claude | In progress (claude since 22:53) | Edge profiles in the Fillet tool: Profile cut and Profile add, presets, cues and drafts | [H361](docs/handoff/H361-profile-tool-variants.md) |  |
+| H361 | medium, Claude | Returned: **Ready** for Claude (resumes claude/h361-profile-tool-variants) | Edge profiles in the Fillet tool: Profile cut and Profile add, presets, cues and drafts | [H361](docs/handoff/H361-profile-tool-variants.md) |  |
 | H362 | medium, Claude | Queued | The graph-paper profile editor | [H362](docs/handoff/H362-profile-editor.md) | H361 |
-| H368 | small | In progress (gemini since 22:54) | Worker feedback digest: 12 entries | [H368](docs/handoff/H368-feedback-digest.md) |  |
 
 <!-- end of job table -->
 

@@ -622,3 +622,7 @@
 ### 2026-12-07 22:40 — H367 (gemini, 3017b236-1670-4d79-9653-835c642c8f70, first submit)
 - **How was working on this job in our code base?** The brief's line numbers and references to H359's digest made all six items straightforward to locate and implement; the one subtle detail was RUN_ONE_TEST.sh needing '--' before extra args for freecadcmd/godot.
 - **Any improvements you can think of?** None — all six fixes are now in place for future workers.
+
+### 2026-12-07 23:01 — H368 (gemini, dcc9423b-1029-404f-b983-1de11fe0f058, first submit)
+- **How was working on this job in our code base?** Digest brief was clear and well-scoped; checking Document.xml in the local model quickly explained all 4 move prediction mismatches, and turning H363's SCRIPT ERROR report into a P22 small fix in tools/quicktest.sh was smooth.
+- **Any improvements you can think of?** none
