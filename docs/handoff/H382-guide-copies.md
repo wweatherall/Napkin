@@ -1,6 +1,6 @@
 ### H382 — Guide copies: 5x and /5 after a guide offset (I105)
 
-Author: Claude (integrator) | Date: 2026-12-08 | Status: open | For: medium
+Author: Claude (integrator) | Date: 2026-12-08 | Status: answered | For: medium
 
 Item: T308
 Completes: T308
