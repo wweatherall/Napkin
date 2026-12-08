@@ -7,6 +7,8 @@ const TOP := 60.0
 const LEFT := 12.0
 const BOTTOM := 50.0
 const PADDING := 18.0
+const GROUP_ICON_WIDTH := 20.0
+var group_icon: Texture2D
 var _rows := VBoxContainer.new()
 var _path: Array = [{"label": "Model"}]
 var _expanded := false
@@ -29,6 +31,14 @@ func display(path: Array) -> void:
 	if is_node_ready(): _rebuild()
 
 
+static func _level_label(level: Dictionary) -> String:
+	var label := String(level.get("label", ""))
+	if level.get("kind", "") == "assembly":
+		if label == "Assembly": return "Group"
+		if label.begins_with("Assembly "): return "Group " + label.substr(9)
+	return label
+
+
 func _rebuild() -> void:
 	for child in _rows.get_children():
 		_rows.remove_child(child)
@@ -38,12 +48,16 @@ func _rebuild() -> void:
 	var font_size := get_theme_font_size("font_size", "Label")
 	var longest := 0.0
 	for level: Dictionary in _path:
-		longest = maxf(longest, font.get_string_size(level.label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+		var text := _level_label(level)
+		var extra := GROUP_ICON_WIDTH if level.get("kind", "") == "assembly" else 0.0
+		longest = maxf(longest, font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + extra)
 	var width := minf(maxf(80.0, longest + 2 * PADDING), maxf(80.0, viewport_size.x * 0.38))
 	var heights: Array[float] = []
 	for level: Dictionary in _path:
-		var text_size := font.get_multiline_string_size(level.label, HORIZONTAL_ALIGNMENT_LEFT,
-				int(width - 2 * PADDING), font_size)
+		var text := _level_label(level)
+		var extra := GROUP_ICON_WIDTH if level.get("kind", "") == "assembly" else 0.0
+		var text_size := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT,
+				int(width - 2 * PADDING - extra), font_size)
 		heights.append(maxf(28.0, text_size.y + 8.0))
 	var available := maxf(60.0, viewport_size.y - TOP - BOTTOM)
 	var gap := _rows.get_theme_constant("separation")
@@ -55,17 +69,17 @@ func _rebuild() -> void:
 		while first_recent > 2 and remaining >= heights[first_recent] + gap + heights[first_recent - 1]:
 			remaining -= heights[first_recent] + gap
 			first_recent -= 1
-	_add_row(_path[0].label, 0, heights[0])
+	_add_row(_level_label(_path[0]), 0, heights[0], _path[0].get("kind", "") == "assembly")
 	if first_recent > 1: _add_row("…", -1, 28.0)
 	for i in range(first_recent, _path.size()):
-		_add_row(_path[i].label, i, heights[i])
+		_add_row(_level_label(_path[i]), i, heights[i], _path[i].get("kind", "") == "assembly")
 	var shown_height := 0.0
 	for row in _rows.get_children(): shown_height += row.custom_minimum_size.y + gap
 	size = Vector2(width, minf(available, shown_height - gap))
 	scroll_vertical = 0
 
 
-func _add_row(text: String, index: int, height: float) -> void:
+func _add_row(text: String, index: int, height: float, is_group := false) -> void:
 	var button := Button.new()
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size.y = height
@@ -77,8 +91,19 @@ func _add_row(text: String, index: int, height: float) -> void:
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.add_child(label)
 	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	label.offset_left = 8.0
+	label.offset_left = 8.0 + (GROUP_ICON_WIDTH if is_group else 0.0)
 	label.offset_right = -8.0
+	if is_group:
+		var tex: Texture2D = group_icon if group_icon != null else load("res://icons/group.svg")
+		if tex != null:
+			var icon_rect := TextureRect.new()
+			icon_rect.texture = tex
+			icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			icon_rect.position = Vector2(8.0, (height - 16.0) * 0.5)
+			icon_rect.size = Vector2(16.0, 16.0)
+			button.add_child(icon_rect)
 	if index == _path.size() - 1:
 		button.toggle_mode = true
 		button.set_pressed_no_signal(true)

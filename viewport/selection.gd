@@ -484,22 +484,33 @@ func toggle_hidden_geometry() -> void:
 	hidden_changed.emit(false)
 
 
+func group_block_reason() -> String:
+	if selection.is_empty():
+		return "Select boards to group first"
+	var ids := selection.filter(func(b): return body_assembly.get(b, "") == "" and drawing_owner.call(b) == null)
+	if ids.is_empty():
+		if selection.any(func(b): return body_assembly.get(b, "") != ""):
+			return "Selected boards are already in a group"
+		return "Select boards (not drawings) to group"
+	return ""
+
+
 func make_assembly() -> void:
 	var ids := selection.filter(func(b): return body_assembly.get(b, "") == "" and drawing_owner.call(b) == null)
 	if ids.is_empty():
-		say.emit("Select the boards first (Select tool, Shift-click to add)"); return
+		say.emit("Select the boards first (Select tool, Shift-click to add)" if selection.is_empty() else group_block_reason()); return
 	var aid: String = doc.next_id("a")
-	var op := {"targets": ids, "new_id": aid, "name": "Assembly %d" % doc.counters["a"]}
+	var op := {"targets": ids, "new_id": aid, "name": "Group %d" % doc.counters["a"]}
 	if selection_from_box: op["box"] = true
 	doc.add_op("make_assembly", op, false)
 	set_selection([])
 	doc.sync()
-	say.emit("Assembly of %d board%s: double-click it to edit inside" % [ids.size(), "" if ids.size() == 1 else "s"])
+	say.emit("Group of %d board%s: double-click it to edit inside" % [ids.size(), "" if ids.size() == 1 else "s"])
 
 
 func ungroup_targets() -> Array:
-	"""Edit > Ungroup's boards (T238): inside an entered assembly the selected members, else every member of each
-	selected assembly. Empty when nothing selected is in an assembly."""
+	"""Edit > Ungroup's boards (T238): inside an entered group the selected members, else every member of each
+	selected group. Empty when nothing selected is in a group."""
 	var inside := context_assembly()
 	var ids := []
 	for b in selection:
@@ -531,16 +542,22 @@ func _ungroup_hits_mirror(ids: Array) -> bool:
 	return false
 
 
-func can_ungroup() -> bool:
+func ungroup_block_reason() -> String:
 	var ids := ungroup_targets()
-	return not ids.is_empty() and not _ungroup_hits_mirror(ids)
+	if ids.is_empty(): return "Select a group first (or boards inside one)"
+	if _ungroup_hits_mirror(ids): return "A mirror group stays together: delete the mirror instead"
+	return ""
+
+
+func can_ungroup() -> bool:
+	return ungroup_block_reason() == ""
 
 
 func ungroup() -> void:
-	"""Edit > Ungroup (⇧⌘G): the boards leave their assembly where they are; one left alone leaves too."""
+	"""Edit > Ungroup (⇧⌘G): the boards leave their group where they are; one left alone leaves too."""
 	var ids := ungroup_targets()
 	if ids.is_empty():
-		say.emit("Select an assembly first (or boards inside one)"); return
+		say.emit("Select a group first (or boards inside one)"); return
 	if _ungroup_hits_mirror(ids):
 		say.emit("A mirror group stays together: delete the mirror instead"); return
 	var inside := context_assembly()
@@ -550,15 +567,31 @@ func ungroup() -> void:
 	if exits: leave_context()
 	set_selection(ids)
 	doc.sync()
-	say.emit("%d board%s left the assembly" % [ids.size(), "" if ids.size() == 1 else "s"] if not whole
+	say.emit("%d board%s left the group" % [ids.size(), "" if ids.size() == 1 else "s"] if not whole
 			else "Ungrouped: %d loose board%s" % [ids.size(), "" if ids.size() == 1 else "s"])
 
 
-func linked_op(kind: String) -> void:
-	"""Edit > Make unique (U) / Detach from array, on the board under the cursor."""
-	var bid := hover_body
+func _unique_target() -> String:
+	if hover_body != "": return hover_body
+	if selection.size() == 1 and drawing_owner.call(selection[0]) == null: return selection[0]
+	return ""
+
+
+func make_unique_block_reason() -> String:
+	var bid := _unique_target()
 	if bid == "":
-		say.emit("Point at a board first"); return
+		if selection.size() > 1: return "Select a single linked board (or point at one)"
+		return "Select or point at a linked board first"
+	if body_family.get(bid, "") == "":
+		return "%s has no copies" % doc.board_name(bid)
+	return ""
+
+
+func linked_op(kind: String) -> void:
+	"""Edit > Make unique (U) / Detach from array, on the board under the cursor (or single selected board for Make unique)."""
+	var bid := _unique_target() if kind == "make_unique" else hover_body
+	if bid == "":
+		say.emit("Point at a board first" if hover_body == "" and selection.is_empty() else make_unique_block_reason()); return
 	if kind == "make_unique" and body_family.get(bid, "") == "":
 		say.emit("%s isn't linked to anything" % doc.board_name(bid)); return
 	if kind == "detach" and body_array.get(bid, "") == "":

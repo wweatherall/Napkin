@@ -8,6 +8,11 @@ extends RefCounted
 const Units := preload("res://units.gd")
 const Geo := preload("res://tool_geometry.gd")
 const SOLID_TOOLS := ["Union", "Subtract", "Intersect", "Trim"]   # one list: the menu bar and the toolbar button (H355)
+const GROUP_ACTIONS := [
+	["Group (⌘G)", "assemble", "group_block_reason", "Group the selected boards (⌘G)"],
+	["Ungroup (⇧⌘G)", "ungroup", "ungroup_block_reason", "Take the selected group apart (⇧⌘G)"],
+	["Make unique (U)", "unique", "make_unique_block_reason", "Make this board independent of its copies (U)"],
+]
 var solid_last := "Union"          # the toolbar Solid button's operation: the last one picked
 
 var _solid_menu := RID()
@@ -22,6 +27,11 @@ func bind_solids(selection, presenter, sync: Callable) -> void:
 	_selection = selection
 	_presenter = presenter
 	_sync_solid = sync
+	if _selection != null:
+		_selection.selection_changed.connect(_sync_group_button)
+		_selection.context_changed.connect(_sync_group_button)
+		_selection.links_changed.connect(_sync_group_button)
+		_sync_group_button()
 
 
 func bind_feedback(fn: Callable) -> void:
@@ -54,7 +64,7 @@ func make_menus() -> void:
 		["File", [["New Window", "newwindow", KEY_MASK_META | KEY_MASK_SHIFT | KEY_N], ["New…", "new", KEY_MASK_META | KEY_N],
 				  ["Open…", "open", KEY_MASK_META | KEY_O], [],
 				  ["Show in Finder", "reveal", 0], [], ["Drawing and cut list (D)", "drawing", 0]]],
-		["Edit", [["Undo", "undo", KEY_MASK_META | KEY_Z], ["Redo", "redo", KEY_MASK_META | KEY_MASK_SHIFT | KEY_Z], [], ["Make assembly", "assemble", KEY_MASK_META | KEY_G],
+		["Edit", [["Undo", "undo", KEY_MASK_META | KEY_Z], ["Redo", "redo", KEY_MASK_META | KEY_MASK_SHIFT | KEY_Z], [], ["Group", "assemble", KEY_MASK_META | KEY_G],
 				  ["Ungroup", "ungroup", KEY_MASK_META | KEY_MASK_SHIFT | KEY_G],
 				  ["Delete (⌫)", "delete", 0], ["Delete Guides", "delete_guides", 0], ["Make unique (U)", "unique", 0], ["Detach from array", "detach", 0], [],
 				  ["Hide (H)", "hide", 0], ["Unhide selected", "unhide_selected", 0], ["Unhide last", "unhide_last", 0],
@@ -238,11 +248,40 @@ static func _box_result(first: AABB, second: AABB, cut: bool) -> PackedVector3Ar
 	return tris
 
 
+func group_menu_items() -> Array:
+	var sel = _selection if _selection != null else m.sel
+	var out := []
+	for spec in GROUP_ACTIONS:
+		var reason: String = sel.call(spec[2])
+		out.append({
+			"label": spec[0],
+			"tag": spec[1],
+			"disabled": not reason.is_empty(),
+			"tooltip": reason if not reason.is_empty() else spec[3],
+		})
+	return out
+
+
+func group_button_state() -> Dictionary:
+	var sel = _selection if _selection != null else m.sel
+	var reason: String = sel.group_block_reason()
+	return {
+		"disabled": not reason.is_empty(),
+		"tooltip": "Group (⌘G) — " + reason if not reason.is_empty() else "Group selected boards (⌘G)",
+	}
+
+
+func _sync_group_button() -> void:
+	if m.ui != null: m.ui.update_group_button(group_button_state())
+
+
 func update_ungroup_item() -> void:
-	"""Edit > Ungroup is off without an assembly to take apart, and for a mirror group (T238)."""
+	"""Edit > Group / Ungroup / Make unique disabled state (T238, H378)."""
 	if not menus.has("Edit"): return
-	var i := NativeMenu.find_item_index_with_tag(menus["Edit"], "ungroup")
-	if i >= 0: NativeMenu.set_item_disabled(menus["Edit"], i, not m.sel.can_ungroup())
+	var sel = _selection if _selection != null else m.sel
+	for spec in GROUP_ACTIONS:
+		var i := NativeMenu.find_item_index_with_tag(menus["Edit"], spec[1])
+		if i >= 0: NativeMenu.set_item_disabled(menus["Edit"], i, not String(sel.call(spec[2])).is_empty())
 
 
 var units_menu_rid := RID()
