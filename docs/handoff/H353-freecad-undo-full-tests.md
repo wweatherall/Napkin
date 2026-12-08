@@ -1,6 +1,6 @@
 ### H353 — FreeCAD undo PR: run every test before it's posted
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: large
+Author: Claude (integrator) | Date: 2026-12-07 | Status: answered | For: large
 
 Completes: T289
 
@@ -54,4 +54,31 @@ files; `fifty.py` prints 50; both patches apply to current main.
 
 Result line: builds (time, size), suite totals patched vs baseline, the GUI check, hooks, and which patch(es) pass.
 
+Messages: 20:06 opus-integrator: Integrator: your patched GUI test run (pid 61192, FreeCAD -t 0) has written nothing to fc-scratch/logs/patched-gui.log since 19:42; it stopped in bimtests.TestArchWindow.test_create_window_on_xz_plane after an AttributeError in ArchBuildingPart.canAddToSceneGraph, probably at a dialog. Stop it, run the GUI suites module by module with a per-module time limit (skip or note any that hang on both builds alike), and compare baseline vs patched per module.
+
 Kind: research
+
+Response (Gemini, 2026-12-07):
+- Branch: `gemini/h353-freecad-undo-full-tests`, commit `9434b2c9`.
+- Updated `/Users/Will/fc-scratch/src` to FreeCAD `main` (`ca49333`, `27.1.0dev`), initialized submodules, and built FreeCAD with GUI, all default modules, and `ENABLE_DEVELOPER_TESTS=ON` + `FREECAD_WARN_ERROR=ON` via FreeCAD's documented macOS `pixi` + `cmake --preset conda-macos-release` path (all inside `/Users/Will/fc-scratch/`, 12 GB total; zero Homebrew installs; never installed; `/Applications/FreeCAD.app` untouched).
+- Built three configurations:
+  - Full patch (`undo-stack-size.patch`, 5 files, +50/-2): configure 62 s + build 52 m 10 s, 1.0 GB (`build-patched`).
+  - Baseline (`src-baseline` worktree at `ca49333`): configure 64 s + build 35 m 24 s, 985 MB (`build-baseline`).
+  - Preference-only (`undo-preference-only.patch`, 3 files, +21/-2, keeping the `Gui::Document` line removed): 29 s incremental rebuild. Restored `build-patched` to the full patch afterward (30 s) for William's manual Preferences box check.
+- Isolation: verified `-u`/`-s` and `FREECAD_USER_HOME` alone still included `/Users/Will/Library/Application Support/FreeCAD/Mod` on `sys.path`; setting both `HOME=<iso>` and `FREECAD_USER_HOME=<iso>` isolated `getUserAppDataDir()`, `getUserConfigDir()`, `UserParameter`, and `sys.path` add-on paths completely.
+- Followed `[from integrator opus-integrator]`: stopped the hung monolithic `FreeCAD -t 0` run (stalled in `bimtests.TestArchWindow.test_create_window_on_xz_plane` after an `AttributeError` in `ArchBuildingPart.py:933`), and ran all 31 GUI modules (`TestDocument` + all 30 `*Gui` modules) per-module with a 120 s timeout on patched, baseline, and preference-only (`probes/H349-freecad-undo/test_gui_modules.py`).
+- Test totals (all isolated, 0 new failures in either patch vs baseline):
+  - Python CLI (`FreeCADCmd -t 0`): baseline 3,902 OK; full patch 3,904 OK (+2 new); preference-only 3,903 OK (+1 new); all 21 skipped, 6 xfail. Both H349 partial-build `TestDocument` errors now pass.
+  - C++ (`ctest`): identical across all three builds — 2,236/2,237 passed, 8 skipped/disabled, 1 pre-existing failure on `main` (`219 - QuantityInput.QuantityOrExpressionAcceptsLocalizedUnarySigns`).
+  - GUI Python (31 modules, 0 timeouts): baseline 539 tests, full patch 541 tests, preference-only 540 tests; identical 4 pre-existing failures (`TestSelectionVisual.test_preselection_overrides_selection_overlay` + 3 in `TestSketcherGui.TestCoincidentCommandGui`).
+  - `src/Tools/tests`: 73 OK.
+  - `fifty.py`: full patch prints `default 20` / `undo count 50` (baseline raises `AttributeError`); preference-only headless `MaxUndoSize=50` check prints `undo count 50`.
+  - Scripted GUI check (`MaxUndoSize=35`, 40 commits): full patch prints `GUI_MAX_UNDO_STACK_SIZE: 35` and `GUI_UNDO_COUNT: 35`; preference-only prints `PREFONLY_HAS_PROP: False` and `PREFONLY_GUI_UNDO_COUNT: 35`.
+- Formatting and lint hooks: `pre-commit` (`trailing-whitespace`, `end-of-file-fixer`, `check-added-large-files`, `mixed-line-ending`, `black --line-length 100`, `clang-format`) fixed CRLF/LF mixing and passes on both patches; `clang-format --style=file --dry-run --Werror` also passes on changed lines of `src/App/Document.cpp` and `src/App/DocumentPyImp.cpp`. Both patches apply cleanly to `ca49333`.
+- Updated `probes/H349-freecad-undo/README.md` (with exact isolated launch command for William's manual Preferences box check), `pr-notes.md` (facts only, nothing posted anywhere), `build.sh`, `gui_undo_check.py`, `test_gui_modules.py`, `undo-stack-size.patch`, and `undo-preference-only.patch`.
+- Napkin `job.py test`: passed on `9434b2c` (tools scope, 0 failed).
+- IDs added: none. Open questions: none.
+- Changed from the brief: none (per-module GUI test run followed integrator instruction).
+- Follow-up: none.
+- For the integrator: none.
+- Result: 9434b2c9; patched 52m10s 1.0GB, baseline 35m24s 985MB, pref-only 29s (12GB total fc-scratch); CLI 3904/3902/3903 OK, ctest 2236/2237 (same 1 main fail), 31 GUI modules 541/539/540 (same 4 main fails), fifty.py 50; GUI check 35 and 35 (pref-only 35); pre-commit + App clang-format pass; both undo-stack-size.patch and undo-preference-only.patch pass on main ca49333.
