@@ -46,7 +46,7 @@ Kind: research
 
 Result: docs/proposals/T301-grouping-gemini.md — One Group ▾ button beside Solid ▾ with Assembly (⌘G, loose group) and Component (⌥⌘G, linked/cut-together part), distinguished in the view by dashed vs solid blue bounds and teal siblings.
 
-### Gemini response (2026-12-07)
+### Response
 
 Wrote the grouping design proposal in [T301-grouping-gemini.md](docs/proposals/T301-grouping-gemini.md) and its one-page toolbar + viewport mock-up in [T301-grouping-gemini.svg](docs/proposals/T301-grouping-gemini.svg).
 
