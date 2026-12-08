@@ -19,6 +19,7 @@ const Preferences := preload("res://preferences.gd")
 const LivePreferences := preload("res://live_preferences.gd")
 const ModelFiles := preload("res://model_files.gd")
 const Units := preload("res://units.gd")
+const ProfileLibrary := preload("res://profile_library.gd")
 const Tool := preload("res://tools/tool.gd")
 const GRID := Inference.GRID          # the grid and snap settings are inference's (T88); old names for consumers
 const SNAP_PX := Inference.SNAP_PX
@@ -773,6 +774,8 @@ func _on_worker(resp: Dictionary) -> void:
 		if contracts is Dictionary:
 			op_contracts = contracts
 			doc.op_contracts = op_contracts
+		var presets = resp.get("profiles")
+		if presets is Dictionary: ProfileLibrary.presets = presets
 		_init_preferences()
 		if not opened and not measure.units_user_set:
 			measure.units = measure.default_units()

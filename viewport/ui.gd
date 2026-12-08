@@ -410,7 +410,7 @@ func show_profile_strip(items: Array, current: String, on_pick: Callable, on_new
 		b.toggle_mode = true
 		b.button_pressed = str(it.name) == current
 		b.focus_mode = Control.FOCUS_NONE
-		b.tooltip_text = str(it.name).capitalize() + (" (yours)" if it.get("custom", false) else "")
+		b.tooltip_text = str(it.name).substr(0, 1).to_upper() + str(it.name).substr(1) + (" (yours)" if it.get("custom", false) else "")
 		b.custom_minimum_size = Vector2(38, 38)
 		var g := ProfileGlyph.new()
 		g.pts = it.points

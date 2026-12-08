@@ -11,29 +11,19 @@ extends RefCounted
 
 const Profiles := preload("res://profiles.gd")
 
-const PRESET_NAMES := ["cove", "ogee", "roman ogee", "bead", "roundover"]
 const ARC_STEPS := 12
 
+static var presets := {}           # name -> segments, from the worker's hello (worker/profiles.py PRESETS: defined once, never copied here)
 static var user_path := ""          # tests point this at their own file; "" = the app's data folder
 
 
-static func _line(a: Array, b: Array) -> Dictionary:
-	return {"line": [a, b]}
-
-
-static func _arc(cx: float, cy: float, r: float, a0: float, a1: float) -> Dictionary:
-	return {"arc": {"c": [cx, cy], "r": r, "a0": a0, "a1": a1}}
+static func preset_names() -> Array:
+	return presets.keys()
 
 
 static func preset_segments(name: String) -> Array:
-	"""The preset's segments (the same five as worker/profiles.py PRESETS), or [] for a name that isn't one."""
-	match name:
-		"cove": return [_arc(0, 0, 1, 0, 90)]
-		"ogee": return [_arc(0.5, 0, 0.5, 0, 90), _arc(0.5, 1, 0.5, 180, 270)]
-		"roman ogee": return [_line([1, 0], [1, 0.2]), _arc(0.6, 0.2, 0.4, 0, 90), _arc(0.6, 1.0, 0.4, 180, 270), _line([0.2, 1], [0, 1])]
-		"bead": return [_line([1, 0], [1, 0.2]), _arc(1, 1, 0.8, 180, 270), _line([0.2, 1], [0, 1])]
-		"roundover": return [_arc(1, 1, 1, 180, 270)]
-	return []
+	"""The preset's segments as the worker defined them, or [] for a name that isn't one (or before hello)."""
+	return presets.get(name, [])
 
 
 static func path() -> String:
@@ -50,7 +40,7 @@ static func user_profiles() -> Array:
 	var out := []
 	for p in data.profiles:
 		if p is Dictionary and str(p.get("name", "")) != "" and p.get("segments") is Array and not p.segments.is_empty() \
-				and not PRESET_NAMES.has(str(p.name).to_lower()):
+				and not presets.has(str(p.name).to_lower()):
 			out.append({"name": str(p.name), "segments": p.segments})
 	return out
 
@@ -70,7 +60,7 @@ static func save_user(profiles: Array) -> bool:
 static func entries() -> Array:
 	"""What the strip offers: the five presets, then the user's own: [{name, segments, custom}]."""
 	var out := []
-	for n in PRESET_NAMES: out.append({"name": n, "segments": preset_segments(n), "custom": false})
+	for n in presets: out.append({"name": n, "segments": presets[n], "custom": false})
 	for p in user_profiles(): out.append({"name": p.name, "segments": p.segments, "custom": true})
 	return out
 

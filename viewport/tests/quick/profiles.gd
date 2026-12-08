@@ -80,11 +80,10 @@ func run() -> void:
 	# Profile add fills inside corners: a flat board has none
 	m.menus.pick_variant("fillet", "profile_add")
 	harness._ok("Profile add's strip starts at Cove", _strip().filter(func(e): return e[1]).map(func(e): return e[0]) == ["Cove"], _strip())
+	m.rejections.last_reject_note = ""
 	await harness._click_at(Vector3(300, 0, 18))
-	before = m.doc.ops.size()
-	await harness._type("8\n")
-	harness._ok("Profile add on an outside edge makes nothing and says so",
-		m.doc.ops.size() == before and m.rejections.last_reject_note.contains("inside corner"), m.rejections.last_reject_note)
+	harness._ok("Profile add refuses an outside edge at the pick, in the worker's words",
+		tool.rows.is_empty() and m.rejections.last_reject_note.contains("profile_add fills an inside corner, but an edge of Board 1 is an outside one"), [tool.rows.size(), m.rejections.last_reject_note])
 	await harness._key(KEY_ESCAPE)
 
 	# the user's library shows beside the presets
@@ -100,7 +99,7 @@ func run() -> void:
 	await harness._type("5\n")
 	op = m.doc.ops.back() if m.doc.ops.size() > before else {}
 	harness._ok("a custom profile's segments go into the op, so the model carries its own copy",
-		op.get("profile", {}).get("name") == "mine" and op.profile.segments == [{"line": [[1, 0], [0, 1]]}], op)
+		op.get("profile", {}).get("name") == "mine" and str(op.profile.segments) == str([{"line": [[1.0, 0.0], [0.0, 1.0]]}]), op)
 	await harness._wait_wave()
 	m.undo(); await harness._wait_wave()
 	DirAccess.remove_absolute(Library.path())

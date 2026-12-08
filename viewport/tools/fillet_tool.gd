@@ -105,7 +105,6 @@ func key(e: InputEventKey) -> bool:
 	if e.ctrl_pressed or e.meta_pressed or e.alt_pressed or not ctx.ui.typed_text().is_empty(): return false
 	if e.keycode == KEY_F:
 		set_variant("fillet" if chamfer or profiling() else "chamfer")
-		ctx.ui.update_toolbar_hint(toolbar_hint())
 		return true
 	if e.keycode == KEY_TAB and (chamfer or profiling()):
 		flip = not flip
@@ -302,6 +301,7 @@ func click(screen: Vector2) -> void:
 	elif p.has("face"): _last_added = _add(_face_row(p.face))
 	else: return
 	ctx.ui.clear_rejection()
+	if _refused_at_pick(_last_added): _last_added = -1
 	_show_rows()
 
 
@@ -316,7 +316,7 @@ func double_click(screen: Vector2) -> void:
 		if rows[i].key == board.key:
 			_show_rows()
 			return
-	_add(board)
+	if _refused_at_pick(_add(board)): _last_added = -1
 	_show_rows()
 
 
@@ -544,16 +544,18 @@ static func _chains(segs: PackedVector3Array) -> Array:
 # ---------------- Profile cut and Profile add (H361) ----------------
 
 func _profile_plan(edges: Array, spec: Dictionary) -> Dictionary:
-	"""Which edges take the profile and how they group: {groups: [{face (the reference face), edges, concave}], notes}.
-	An edge runs along a flat reference face (the upper one, or the one it was picked as, Tab flips); Profile add takes
-	inside corners only, and one op takes edges of one kind (all outside or all inside, the worker's rule)."""
+	"""Which edges take the profile and how they group: {groups: [{face (the reference face), edges, concave}], notes, refusals}.
+	An edge runs along a flat reference face (the upper one, or the one it was picked as, Tab flips). The worker's refusals
+	come back as `refusals`, in its words: Profile add takes inside corners only, and one op takes edges of one kind (all
+	outside or all inside); `notes` are edges left out (no flat face, won't fit)."""
 	var additive := profile == "add"
 	var notes := []
+	var refusals := []
 	var groups := {}
 	var w: float = spec.size
 	var n_curved := 0
-	var n_outside := 0
 	var too_big := {}
+	var outside_on := {}
 	for e in edges:
 		var info := _edge_info(e)
 		var ref: Dictionary
@@ -564,14 +566,14 @@ func _profile_plan(edges: Array, spec: Dictionary) -> Dictionary:
 				continue
 			ref = e.face             # a piece of a curved edge of a picked face: the face is the reference; FreeCAD judges the rest
 		else:
+			concave = not _convex(info)
+			if additive and not concave:
+				outside_on[e.body] = true
+				continue
 			var room := _too_big(e, spec, edges)
 			if room >= 0.0:
 				var key := [e.body, snappedf(room, 0.001)]
 				too_big[key] = too_big.get(key, 0) + 1
-				continue
-			concave = not _convex(info)
-			if additive and not concave:
-				n_outside += 1
 				continue
 			ref = info.faces[info.ref].ref
 		var gk: String = "%s:%s" % [e.body, str(Geo.arr3(Vector3(ref.normal).snapped(Vector3.ONE * 0.001))) + str(snappedf(Vector3(ref.normal).dot(ref.point), 0.01))]
@@ -582,19 +584,31 @@ func _profile_plan(edges: Array, spec: Dictionary) -> Dictionary:
 	for gk in groups:
 		var g: Dictionary = groups[gk]
 		if not additive and g.kinds.size() > 1:
-			notes.append("%s: the edges of %s mix outside and inside corners: run the profile along one kind at a time" % [_title(), ctx.model.board_name(g.face.body)])
+			refusals.append("the edges of %s mix outside and inside corners: run the profile along one kind at a time" % ctx.model.board_name(g.face.body))
 			continue
 		g["concave"] = g.kinds.has(true)
 		out.append(g)
+	for body in outside_on:
+		refusals.append("profile_add fills an inside corner, but an edge of %s is an outside one" % ctx.model.board_name(body))
+	notes.append_array(refusals)
 	if n_curved > 0:
 		notes.append("%d edge%s with no flat face beside %s left out" % [n_curved, "" if n_curved == 1 else "s", "it" if n_curved == 1 else "them"])
-	if n_outside > 0:
-		notes.append("Profile add fills inside corners: %d outside edge%s left out" % [n_outside, "" if n_outside == 1 else "s"])
 	for key in too_big:
 		var n: int = too_big[key]
 		notes.append("%s won't fit %d edge%s of %s: the face beside %s only %s across" % [ctx.ui.format_length(w), n,
 			"" if n == 1 else "s", ctx.model.board_name(key[0]), "it is" if n == 1 else "them is", ctx.ui.format_length(key[1])])
-	return {"groups": out, "notes": notes}
+	return {"groups": out, "notes": notes, "refusals": refusals}
+
+
+func _refused_at_pick(new_row_index: int) -> bool:
+	"""A pick that the worker would refuse (an outside edge for Profile add, outside and inside edges mixed) comes straight
+	out again with the worker's reason, in red (G10); false when the pick stays."""
+	if not profiling() or new_row_index < 0 or new_row_index >= rows.size(): return false
+	var plan := _profile_plan(_unique_edges(), {"size": 0.001})
+	if plan.refusals.is_empty(): return false
+	rows.remove_at(new_row_index)
+	ctx.ui.show_rejection("%s: %s" % [_title(), "; ".join(plan.refusals)])
+	return true
 
 
 func _typed_profile(spec: Dictionary) -> void:

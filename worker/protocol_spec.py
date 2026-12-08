@@ -32,7 +32,7 @@ MESSAGES = {
     "request_alternatives": {"sync": [["model", "outdir"], ["oplog", "ops"]]},
     "replies": {
         "hello": dict(REPLY, app="text", protocol="number", worker="text", pid="number",
-                      facts="object", messages="object", op_contracts="object"),
+                      facts="object", messages="object", op_contracts="object", profiles="object"),
         "open": OPEN,
         "sync": dict(REPLY, result="object", outdir="text", wall_ms="number"),
         "length": dict(EVENT, request_id=REQUEST_ID, values="list"),
