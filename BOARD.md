@@ -78,6 +78,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H361 | medium, Claude | Queued | Edge profiles in the Fillet tool: Profile cut and Profile add, presets, cues and drafts | [H361](docs/handoff/H361-profile-tool-variants.md) | H360 |
 | H362 | medium, Claude | Queued | The graph-paper profile editor | [H362](docs/handoff/H362-profile-editor.md) | H361, H363 |
 | H363 | medium, Claude | **Ready** | Curve: FreeCAD Sketcher's B-spline by control points, a variant of the Line tool | [H363](docs/handoff/H363-curve-line-variant.md) |  |
+| H364 | medium, Claude | **Ready** | Design contest, Claude's entry: grouping boards from the toolbar | [H364](docs/handoff/H364-grouping-design-claude.md) |  |
+| H365 | medium, Gemini | **Ready** | Design contest, Gemini's entry: grouping boards from the toolbar | [H365](docs/handoff/H365-grouping-design-gemini.md) |  |
 
 <!-- end of job table -->
 
