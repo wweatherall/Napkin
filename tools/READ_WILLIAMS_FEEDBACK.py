@@ -1,0 +1,276 @@
+#!/usr/bin/env python3
+"""List and read Napkin feedback bundles saved by William (H366)."""
+import argparse
+import json
+import math
+from pathlib import Path
+
+DEFAULT_DIR = Path.home() / "Documents" / "Napkin" / "Feedback"
+
+FACE_NAMES = {
+    (0, 0, 1): "top face",
+    (0, 0, -1): "bottom face",
+    (1, 0, 0): "right face",
+    (-1, 0, 0): "left face",
+    (0, 1, 0): "back face",
+    (0, -1, 0): "front face",
+}
+
+
+def _bundle_dirs(root: Path) -> list[Path]:
+    if not root.is_dir():
+        return []
+    dirs = [
+        p for p in root.iterdir()
+        if p.is_dir() and ((p / "note.txt").exists() or (p / "state.json").exists() or (p / "input.json").exists())
+    ]
+    dirs.sort(key=lambda p: p.name, reverse=True)
+    return dirs
+
+
+def _first_line(path: Path) -> str:
+    if not path.exists():
+        return "(no note.txt)"
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        s = line.strip()
+        if s:
+            return s
+    return "(empty note)"
+
+
+def _format_target(board: str, face: list) -> str:
+    if not board:
+        return ""
+    if face and len(face) == 3:
+        key = tuple(round(float(v)) if abs(float(v) - round(float(v))) < 0.01 else round(float(v), 2) for v in face)
+        face_str = FACE_NAMES.get(key)
+        if not face_str:
+            face_str = f"face ({face[0]:g}, {face[1]:g}, {face[2]:g})"
+        return f"{board}'s {face_str}"
+    return board
+
+
+def _format_mods(mods: list[str]) -> str:
+    order = ["cmd", "ctrl", "alt", "shift"]
+    labels = {"cmd": "Cmd", "ctrl": "Ctrl", "alt": "Opt", "shift": "Shift"}
+    parts = [labels[m] for m in order if m in mods]
+    return "+".join(parts)
+
+
+def _key_label(ev: dict) -> str:
+    key = str(ev.get("key", ""))
+    if key in ("Enter", "Kp Enter"):
+        return "Return"
+    return key or str(ev.get("ch", ""))
+
+
+def _is_printable_typing(ev: dict) -> bool:
+    ch = str(ev.get("ch", ""))
+    mods = ev.get("mods") or []
+    key = str(ev.get("key", ""))
+    if not ch or key in ("Enter", "Kp Enter", "Return", "Escape", "Tab", "Backspace", "Delete"):
+        return False
+    if any(m in mods for m in ("cmd", "ctrl", "alt")):
+        return False
+    return ch.isprintable()
+
+
+def _focus_suffix(ev: dict) -> str:
+    if not ev.get("text_focus"):
+        return ""
+    name = str(ev.get("focus_name", "")).strip()
+    if name:
+        return f" in the {name}"
+    return " in a text box"
+
+
+def replay_last_20s(input_data: dict) -> list[str]:
+    opened_ms = int(input_data.get("opened_ms", 0))
+    cutoff_ms = opened_ms - 20000
+    events = []
+    for k in input_data.get("keys", []):
+        if int(k.get("t_ms", 0)) >= cutoff_ms:
+            events.append(("key", int(k.get("t_ms", 0)), k))
+    for m in input_data.get("mouse", []):
+        if int(m.get("t_ms", 0)) >= cutoff_ms:
+            events.append(("mouse", int(m.get("t_ms", 0)), m))
+    events.sort(key=lambda item: item[1])
+
+    steps: list[str] = []
+    typed_chars: list[str] = []
+    typed_focus: str = ""
+    typed_t: int = 0
+
+    def flush_typed() -> None:
+        nonlocal typed_chars, typed_focus
+        if typed_chars:
+            text = "".join(typed_chars)
+            steps.append(f"[{typed_t / 1000.0:+.1f}s] typed {text}{typed_focus}")
+            typed_chars = []
+            typed_focus = ""
+
+    drag_start: dict | None = None
+    last_hover_target: str | None = None
+    pending_hover: tuple[int, list, str] | None = None
+
+    def flush_hover() -> None:
+        nonlocal pending_hover
+        if pending_hover is not None:
+            t_ms, pos, target = pending_hover
+            tgt = f" over {target}" if target else ""
+            steps.append(f"[{t_ms / 1000.0:+.1f}s] moved to ({pos[0]},{pos[1]}){tgt}")
+            pending_hover = None
+
+    for kind, t_ms, ev in events:
+        if kind == "key":
+            flush_hover()
+            if _is_printable_typing(ev) and ev.get("text_focus"):
+                suf = _focus_suffix(ev)
+                if typed_chars and suf != typed_focus:
+                    flush_typed()
+                if not typed_chars:
+                    typed_t = t_ms
+                    typed_focus = suf
+                typed_chars.append(str(ev["ch"]))
+            else:
+                flush_typed()
+                label = _key_label(ev)
+                mods = _format_mods(ev.get("mods") or [])
+                suf = _focus_suffix(ev)
+                if label == "Return" and suf:
+                    steps.append(f"[{t_ms / 1000.0:+.1f}s] Return{suf}")
+                else:
+                    chord = f"{mods}+{label}" if mods else label
+                    steps.append(f"[{t_ms / 1000.0:+.1f}s] pressed {chord}{suf}")
+        else:
+            flush_typed()
+            mkind = ev.get("kind", "")
+            pos = ev.get("pos", [0, 0])
+            target = _format_target(str(ev.get("board", "")), ev.get("face") or [])
+            if mkind == "press":
+                flush_hover()
+                drag_start = {"t_ms": t_ms, "pos": pos, "button": ev.get("button", "left"), "target": target}
+            elif mkind == "release":
+                if drag_start is not None:
+                    p0 = drag_start["pos"]
+                    dist = math.hypot(pos[0] - p0[0], pos[1] - p0[1])
+                    tgt = target or drag_start["target"]
+                    btn = drag_start["button"]
+                    btn_prefix = "" if btn == "left" else f"{btn}-"
+                    if dist > 4.0:
+                        over = f" over {tgt}" if tgt else ""
+                        steps.append(f"[{t_ms / 1000.0:+.1f}s] {btn_prefix}dragged from ({p0[0]},{p0[1]}) to ({pos[0]},{pos[1]}){over}")
+                    else:
+                        on = f" on {tgt}" if tgt else ""
+                        steps.append(f"[{t_ms / 1000.0:+.1f}s] {btn_prefix}clicked at ({pos[0]},{pos[1]}){on}")
+                    drag_start = None
+            elif mkind == "move":
+                if drag_start is None:
+                    if target != last_hover_target and pending_hover is not None:
+                        flush_hover()
+                    pending_hover = (t_ms, pos, target)
+                    last_hover_target = target
+            elif mkind == "wheel":
+                flush_hover()
+                wdir = str(ev.get("button", "wheel")).replace("wheel_", "")
+                over = f" over {target}" if target else ""
+                steps.append(f"[{t_ms / 1000.0:+.1f}s] scrolled {wdir} at ({pos[0]},{pos[1]}){over}")
+
+    flush_typed()
+    flush_hover()
+    return steps
+
+
+def _resolve_bundle(root: Path, target: str) -> Path:
+    if target == "--latest" or target == "latest":
+        dirs = _bundle_dirs(root)
+        if not dirs:
+            raise FileNotFoundError(f"No feedback bundles found in {root}")
+        return dirs[0]
+    p = Path(target)
+    if p.is_dir():
+        return p
+    candidate = root / target
+    if candidate.is_dir():
+        return candidate
+    raise FileNotFoundError(f"Feedback bundle not found: {target}")
+
+
+def print_bundle(bundle: Path) -> None:
+    print(f"Bundle: {bundle}")
+    note_path = bundle / "note.txt"
+    note = note_path.read_text(encoding="utf-8", errors="replace").strip() if note_path.exists() else ""
+    print("\nNote:")
+    print(note if note else "(empty)")
+
+    state_path = bundle / "state.json"
+    if state_path.exists():
+        st = json.loads(state_path.read_text(encoding="utf-8"))
+        sel = st.get("selection", [])
+        tool_str = st.get("tool", "")
+        if st.get("variant"):
+            tool_str += f" ({st['variant']})"
+        print("\nState:")
+        print(f"  tool: {tool_str} | selection: {sel} | context: {st.get('context', '')!r}")
+        print(f"  panel: {st.get('open_panel', '') or 'none'} | units: {st.get('units', '')} | window: {st.get('window_size', [])}")
+        print(f"  model: {st.get('model_path', '')}")
+        print(f"  app: {st.get('app_hash', '')} | worker: {st.get('worker_hash', '')}")
+
+    input_path = bundle / "input.json"
+    if input_path.exists():
+        inp = json.loads(input_path.read_text(encoding="utf-8"))
+        steps = replay_last_20s(inp)
+        print("\nReplay (last 20 s):")
+        if steps:
+            for s in steps:
+                print(f"  {s}")
+        else:
+            print("  (no recorded input in the last 20 s)")
+
+    notes_path = bundle / "session_notes.json"
+    if notes_path.exists():
+        sn = json.loads(notes_path.read_text(encoding="utf-8"))
+        rejs = sn.get("rejections", [])
+        mismatches = sn.get("mismatches", [])
+        if rejs or mismatches:
+            print("\nSession notes:")
+            for r in rejs:
+                print(f"  rejection: {r.get('message', r)}")
+            for mm in mismatches:
+                print(f"  mismatch: {mm}")
+
+    print("\nFiles:")
+    for name in ("screenshot.png", "worker.log", "godot.log", "ops.json", "state.json", "input.json"):
+        p = bundle / name
+        if p.exists():
+            print(f"  {name}: {p}")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="List and read William's Napkin feedback bundles.")
+    ap.add_argument("bundle", nargs="?", help="Bundle name, path, or 'latest'")
+    ap.add_argument("--latest", action="store_true", help="Show the newest bundle")
+    ap.add_argument("--dir", type=Path, default=DEFAULT_DIR, help="Feedback root directory")
+    args = ap.parse_args()
+
+    if args.latest or args.bundle:
+        target = "--latest" if args.latest else args.bundle
+        try:
+            bundle = _resolve_bundle(args.dir, target)
+        except FileNotFoundError as exc:
+            print(str(exc))
+            return 1
+        print_bundle(bundle)
+        return 0
+
+    dirs = _bundle_dirs(args.dir)
+    if not dirs:
+        print(f"No feedback bundles in {args.dir}")
+        return 0
+    for d in dirs:
+        print(f"{d.name}  {_first_line(d / 'note.txt')}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

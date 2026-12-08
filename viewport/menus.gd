@@ -15,12 +15,17 @@ var _variant_menus := {}               # tool id -> its Tools submenu (T290)
 var _selection
 var _presenter
 var _sync_solid: Callable
+var _open_feedback: Callable
 
 
 func bind_solids(selection, presenter, sync: Callable) -> void:
 	_selection = selection
 	_presenter = presenter
 	_sync_solid = sync
+
+
+func bind_feedback(fn: Callable) -> void:
+	_open_feedback = fn
 
 var m                                     # main.gd: tool registry, window and model commands
 
@@ -56,6 +61,7 @@ func make_menus() -> void:
 				  ["Unhide all (Shift+H)", "unhide_all", 0]]],
 		["Tools", m.tool_list.map(func(t): return [load("res://tool_registry.gd").menu_label(t), t["id"], 0])],
 		["View", [["Grid snap (G)", "grid", -1], ["New board on faces (B)", "newboard", -1], ["Hidden geometry", "hiddengeom", -1]]],
+		["Help", [["Send feedback…", "feedback", KEY_MASK_META | KEY_MASK_SHIFT | KEY_F]]],
 	]
 	for group in spec:
 		var rid := NativeMenu.create_menu()
@@ -320,6 +326,7 @@ func run(tag) -> void:
 		"hiddengeom": m.sel.toggle_hidden_geometry()
 		"grid": m.grid_snap = not m.grid_snap; m.ui.update_toggles()
 		"newboard": m.new_board = not m.new_board; m.ui.update_toggles()
+		"feedback": if _open_feedback.is_valid(): _open_feedback.call()
 
 
 func build_materials_menu() -> void:
@@ -332,7 +339,8 @@ func build_materials_menu() -> void:
 		NativeMenu.set_item_checked(_wood_menu_rid, i, k == m.appearance.paint_material)
 	NativeMenu.add_separator(_wood_menu_rid)
 	NativeMenu.add_item(_wood_menu_rid, "Turn grain 90° (⇧T)", _on_wood_menu, Callable(), "turn")
-	NativeMenu.add_submenu_item(bar, "Wood", _wood_menu_rid)
+	var help_idx := NativeMenu.get_item_count(bar) - 1 if menus.has("Help") else -1
+	NativeMenu.add_submenu_item(bar, "Wood", _wood_menu_rid, null, help_idx)
 
 
 var _wood_menu_rid := RID()

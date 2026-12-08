@@ -66,6 +66,7 @@ var test_delay_ms: int:       # test hook: ask the worker to sit on its answer
 var menus = load("res://menus.gd").new(self, doc.add_op)
 var ui = load("res://ui.gd").new(self)
 var level_trail: ScrollContainer
+var feedback = load("res://feedback.gd").new(self, doc, sel, measure, worker, ui, rejections, pick, _say_status)
 var tool := "rect"
 var grid_snap := true
 var new_board := false       # a shape pulled off a face makes a component (A49); ⌥ joins, B makes a separate board
@@ -263,7 +264,11 @@ func _ready() -> void:
 	_make_world()
 	_make_tools()                 # after the world: inference and the tool context take the camera and overlays
 	_make_keys()
+	ui.run_menu = menus.run
+	ui.feedback_open = feedback.is_open
 	ui.make_ui()
+	feedback.bind_ui(ui.root)
+	menus.bind_feedback(feedback.open)
 	properties_panel.format_length = measure.format_length
 	properties_panel.evaluate_length = func(text: String) -> Dictionary: return Units.evaluate_length(text, measure.default_unit())
 	menus.make_menus()
@@ -290,6 +295,8 @@ func _ready() -> void:
 	doc.close_blocked.connect(prompts.ask_close)
 	get_tree().set_auto_accept_quit(false)       # closing waits for the latest save first (I55, prompts.request_close)
 	doc.op_removed.connect(history._on_op_removed)
+	doc.synced.connect(func(_resp: Dictionary):
+		if rejections.reject_note != "": feedback.record_rejection(rejections.reject_note))
 	doc.removed.connect(history._on_removed)
 	doc.idle.connect(_request_properties)
 	doc.outside_waiting.connect(prompts.on_outside_waiting)
@@ -730,6 +737,7 @@ func _say_status(txt: String) -> void:
 func _say_rejection(txt: String) -> void:
 	reject_note = txt
 	last_reject_note = txt
+	feedback.record_rejection(txt)
 	ui_sync.text = "✗ rejected " + doc.readable_ids(txt)
 	ui_sync.add_theme_color_override("font_color", Color(0.75, 0.1, 0.1))
 
@@ -944,16 +952,20 @@ func _make_keys() -> void:
 	keys.name = "Keys"
 	keys.m = self
 	keys.appearance = appearance
+	keys.bind_menu(menus.run)
 	add_child(keys)
 
 
 func _input(e: InputEvent) -> void:
+	feedback.record_input(e)
+	if feedback.is_open(): return
 	if keys.before_gui(e): get_viewport().set_input_as_handled()     # Tab / Option in Push/Pull (I40)
 
 
 var finish_reference_click := false  # the release of the click that picked a Properties reference is eaten too
 
 func _unhandled_input(e: InputEvent) -> void:
+	if feedback.is_open(): return
 	if (e is InputEventKey and e.pressed) or (e is InputEventMouseButton and e.pressed): length_pending = {}
 	if fx_test and cursor2d != null and (e is InputEventMouseMotion or e is InputEventMouseButton) \
 			and e.position.distance_to(cursor2d.position) > 0.5:
