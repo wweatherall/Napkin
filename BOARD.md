@@ -73,7 +73,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H358 | medium, Claude | **Done**: for review (claude) | Four new features, FreeCAD native first: probe and propose | [H358](docs/handoff/H358-four-features-research.md) |  |
-| H359 | small | **Done**: for review (gemini) | Worker feedback digest: 10 entries | [H359](docs/handoff/H359-feedback-digest.md) |  |
 | H360 | medium, Claude | **Done**: for review (claude) | Edge profiles, worker side: profile_cut and profile_add ops with presets | [H360](docs/handoff/H360-profile-ops-worker.md) |  |
 | H361 | medium, Claude | Queued | Edge profiles in the Fillet tool: Profile cut and Profile add, presets, cues and drafts | [H361](docs/handoff/H361-profile-tool-variants.md) | H360 |
 | H362 | medium, Claude | Queued | The graph-paper profile editor | [H362](docs/handoff/H362-profile-editor.md) | H361, H363 |
