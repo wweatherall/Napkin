@@ -22,6 +22,7 @@ that toggle a mode call `set_variant` so the icon follows. Gesture keys (axis lo
 Push/Pull keep the last pick between tools; Move's Copy and Mirror last only while Move is active, as before. Variant icons are made by
 `icons/build_icons.py` like the rest.
 The viewport guide (`../CLAUDE.md`) covers drafts, waves and the rules for drawing.
+The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gesture) but have the same arrow, built by `ui._make_solid_group` from `menus.SOLID_TOOLS` (H355).
 
 ## The interface (`tool.gd`, the base every tool extends)
 - `setup_context(ctx)` gives every tool `ctx` (`../tool_context.gd`, T88; the spec is

@@ -123,6 +123,8 @@ evaluator; this side predicts. The top-level CLAUDE.md has the overview; docs/pr
 - Tools and tests `preload("res://main.gd")` for typing; main.gd `load()`s them at runtime (no preload cycle).
   No `class_name`: Godot run from the command line doesn't register new global class names.
 
+The toolbar's Solid button (H355; after the tool segments, before Undo) runs `menus.solid_last` (Union at first) on the selection; its down arrow lists the same `SOLID_TOOLS` as Tools > Solid Tools, runs the pick at once and the pick becomes the button's face (`solid_<kind>` icons). Both grey under two boards (`ui.update_solid_button`, on every selection change).
+
 Tools > Solid Tools (I95) enables Union, Subtract, Intersect and Trim with at least two boards selected.
 Pick order sets the cutter or the surviving ID. Union outlines the result for two axis-aligned boxes and outlines the inputs for other shapes. Subtract and Trim
 preview the remaining stock when both meshes are axis-aligned boxes. FreeCAD confirms the geometry.

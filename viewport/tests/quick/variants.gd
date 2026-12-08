@@ -79,3 +79,52 @@ func run() -> void:
 	await harness._frames(2)
 	await harness._shot("toolbar_variant_menu_arc")
 	m.ui._variant_menu.hide()
+	await _solid_button()
+
+
+func _solid_button() -> void:
+	"""H355: the Solid button and its arrow: greyed under two boards, each item runs its op, the face follows."""
+	var size := Vector3(100, 100, 100)
+	await harness._fresh("solid button", harness._plank(1, Vector3.ZERO, size) + harness._plank(2, Vector3(50, 0, 0), size))
+	var ui = m.ui
+	var one := harness.id("b1")
+	var two := harness.id("b2")
+	m.set_tool("select")
+	m.sel.set_selection([one])
+	harness._ok("the Solid button and its arrow are greyed with one board selected", ui.solid_button.disabled and ui.solid_arrow.disabled)
+	harness._ok("the button starts as Union", ui.solid_button.get_meta("icon_id") == "solid_union")
+	var before := m.ops.size()
+	ui.solid_button.pressed.emit()
+	harness._ok("a greyed Solid button records nothing", m.ops.size() == before)
+	m.sel.set_selection([two, one])
+	harness._ok("two boards enable the button and arrow", not ui.solid_button.disabled and not ui.solid_arrow.disabled)
+	ui.solid_arrow.pressed.emit()
+	var menu: PopupMenu = ui._solid_menu
+	var names: Array = []
+	for i in menu.item_count: names.append(menu.get_item_text(i))
+	harness._ok("the arrow lists Union, Subtract, Intersect, Trim with Union ticked", names == ["Union", "Subtract", "Intersect", "Trim"]
+		and menu.is_item_checked(0) and not menu.is_item_disabled(0), names)
+	await harness._frames(2)
+	await harness._shot("toolbar_solid_menu")
+	menu.hide()
+	for kind in ["Subtract", "Intersect", "Trim", "Union"]:
+		m.sel.set_selection([two, one])
+		before = m.ops.size()
+		ui.pick_solid(m.menus.SOLID_TOOLS.find(kind))
+		var op: Dictionary = m.ops.back()
+		harness._ok("%s from the arrow runs a solid op of that kind and becomes the button's face" % kind,
+			m.ops.size() == before + 1 and op.get("type") == "solid" and op.get("kind") == kind.to_lower()
+			and ui.solid_button.get_meta("icon_id") == "solid_" + kind.to_lower(), op)
+		await harness._wait_wave()
+		m.undo()
+		await harness._wait_wave()
+	m.sel.set_selection([two, one])
+	ui.pick_solid(m.menus.SOLID_TOOLS.find("Intersect"))
+	await harness._wait_wave()
+	m.undo()
+	await harness._wait_wave()
+	m.sel.set_selection([two, one])
+	before = m.ops.size()
+	ui.solid_button.pressed.emit()
+	harness._ok("clicking the button repeats the last (Intersect)", m.ops.size() == before + 1 and m.ops.back().get("kind") == "intersect", m.ops.back())
+	await harness._wait_wave()

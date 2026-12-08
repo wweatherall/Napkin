@@ -7,7 +7,8 @@ extends RefCounted
 
 const Units := preload("res://units.gd")
 const Geo := preload("res://tool_geometry.gd")
-const SOLID_TOOLS := ["Union", "Subtract", "Intersect", "Trim"]
+const SOLID_TOOLS := ["Union", "Subtract", "Intersect", "Trim"]   # one list: the menu bar and the toolbar button (H355)
+var solid_last := "Union"          # the toolbar Solid button's operation: the last one picked
 
 var _solid_menu := RID()
 var _variant_menus := {}               # tool id -> its Tools submenu (T290)
@@ -124,11 +125,23 @@ func _update_solid_menu() -> void:
 	var disabled := _solid_targets().size() < 2
 	for i in NativeMenu.get_item_count(_solid_menu):
 		NativeMenu.set_item_disabled(_solid_menu, i, disabled)
+	m.ui.update_solid_button(not disabled)
+
+
+func solid_ready() -> bool:
+	return _solid_targets().size() >= 2
+
+
+func run_solid(kind: String) -> void:
+	_run_solid(kind)
 
 
 func _run_solid(kind: String) -> void:
 	var ids := _solid_targets()
 	if ids.size() < 2: return
+	kind = kind.to_lower()                 # the menu bar's tags are lowercase, the toolbar's list is capitalised
+	solid_last = kind.capitalize()
+	m.ui.sync_solid_face()
 	var op: Dictionary = _add_op.call("solid", {"kind": kind, "targets": ids,
 		"inside": not _selection.context.is_empty() and not _selection.context.begins_with("row:")}, false)
 	_selection.set_selection([])
@@ -276,6 +289,9 @@ func run(tag) -> void:
 	menu_last[tag] = now
 	if String(tag).begins_with("solid:"):
 		_run_solid(String(tag).substr(6))
+		return
+	if tag == "solid":        # the toolbar button: the last one picked
+		_run_solid(solid_last)
 		return
 	if String(tag).begins_with("variant:"):
 		var parts := String(tag).split(":")

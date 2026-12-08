@@ -89,6 +89,15 @@ def icons(p):
     out["fillet"] = (f'<path d="M13 4H20V11" fill="none" stroke="{i2}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 3"/>'
                      f'<path d="M4 20H20V11A7 7 0 0 0 13 4H4Z" fill="{WOOD1}" {st}/>'
                      f'<path d="M4 15.5H15.5" fill="none" stroke="{WOOD3}" stroke-width="1.3" stroke-linecap="round"/>' + dot(20, 11, 2.2, WOOD2) + dot(13, 4, 2.2, WOOD2))
+    # Solid tools (H355): two overlapping boxes, the first (cutter) up and left, the second down and right.
+    dashed = f'fill="none" stroke="{i2}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 3"'
+    out["solid_union"] = f'<path d="M3 3H15V9H21V21H9V15H3Z" fill="{WOOD1}" {st}/>'
+    out["solid_subtract"] = (f'<path d="M3 3H15V9" {dashed}/><path d="M3 3V15H9" {dashed}/>'
+                             f'<path d="M15 9H21V21H9V15H15Z" fill="{WOOD1}" {st}/>')
+    out["solid_intersect"] = (f'<path d="M3 3H15V9H21V21H9V15H3Z" {dashed}/>'
+                              f'<path d="M9 9H15V15H9Z" fill="{WOOD1}" {st}/>')
+    out["solid_trim"] = (f'<path d="M15 9H21V21H9V15H15Z" fill="{WOOD1}" {st}/>'
+                         f'<path d="M3 3H15V15H3Z" fill="{SAGE}" fill-opacity="0.55" {st}/>')
     # Guide (H327): William's own tape measure (docs/design/toolbar-icons/william/guide.svg), his shapes and yellow.
     # Only the outline colour follows the bar; the dark parts stay dark and the blade takes the paper colour.
     Y, D = "#F4DC28", "#2A2928"

@@ -575,3 +575,7 @@
 ### 2026-12-07 19:00 — H354 (claude, claude-ash-1207-180709, first submit)
 - **How was working on this job in our code base?** The brief was clear; the design-first step with William's answer worked well. Sticky variants collided with existing per-gesture behaviour (Push/Pull Option, Move Copy), which only the quick test showed; the brief could name which modes are one-shot.
 - **Any improvements you can think of?** A way to run one quick section with --shots and light/dark choice would have saved a full quick run for the screenshots.
+
+### 2026-12-07 19:40 — H355 (claude, 4fac0466-6196-4045-83c9-a335e72e8145, first submit)
+- **How was working on this job in our code base?** Brief was clear; H354's arrow made this quick. The registry quick test's fixed-button list needed the two new buttons (not in Touches).
+- **Any improvements you can think of?** A quick-test option to run one section in light or dark would save the --quick-lane=2 --appearance=light workaround for theme shots.

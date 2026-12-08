@@ -43,7 +43,7 @@ func run() -> void:
 	var fixed: Array = toolbar.find_children("*", "Button", true, false).filter(func(b): return b.get_parent() != row)
 	var fixed_labels: Array = fixed.map(func(b): return b.get_meta("label"))
 	harness._ok("the fixed toolbar buttons show their shortcuts", fixed_labels == [
-		"Undo (⌘Z)", "Redo (⇧⌘Z)", "Drawing (D)", "Grid snap (G)", "New board (B)", "Properties"], fixed_labels)
+		"Solid: Union", "Solid tools", "Undo (⌘Z)", "Redo (⇧⌘Z)", "Drawing (D)", "Grid snap (G)", "New board (B)", "Properties"], fixed_labels)
 	var toolbar_width: float = toolbar.get_parent().get_combined_minimum_size().x  # at the default 30 px icons
 	await harness._shot("toolbar")
 	# icons (H323, H327): every tool, toggle and action button shows its icon with its tooltip
