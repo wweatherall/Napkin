@@ -9,6 +9,7 @@ var m: Main:
 func run() -> void:
 	await harness._fresh("line")
 	await harness._view(Vector3(120, 60, 0), -30, -50, 1.2)
+	m.set_tool("select")      # L on Line itself flips Line and Curve (H363)
 	await harness._key(KEY_L)
 	harness._ok("L selects the context-only Line tool", m.tool == "line" and m.tools.line.ctx == m.tool_ctx)
 	await harness._drag_to(Vector3.ZERO, 4)
@@ -40,6 +41,7 @@ func run() -> void:
 	m.redo()
 	await harness._wait_wave()
 	harness._ok("redo polygon push consumes profile again", not m.drafts.has(harness.id("r4")) and m.body_tris.has(harness.id("b1")), m.drafts.keys())
+	m.set_tool("select")      # L on Line itself flips Line and Curve (H363)
 	await harness._key(KEY_L)
 	await harness._click_at(Vector3(300, 0, 0))
 	await harness._drag_to(Vector3(330, 0, 0), 4)
@@ -84,6 +86,7 @@ func run() -> void:
 	harness._ok("a dangling line leaves one whole face", not m.tools.push.hover.is_empty() and not m.tools.push.hover.has("region") and m.tools.push.hover.tris.size() == 6, m.tools.push.hover)
 
 	await harness._fresh("line_loop_face", harness._plank(1, Vector3.ZERO, Vector3(200,200,20)))
+	m.set_tool("select")      # L on Line itself flips Line and Curve (H363)
 	await harness._key(KEY_L)
 	for point in [Vector3(60,60,20), Vector3(100,60,20), Vector3(100,100,20), Vector3(60,100,20), Vector3(60,60,20)]:
 		await harness._click_at(point)
@@ -273,6 +276,7 @@ func _open_loop(label: String, center: Vector3, surviving_edge: Vector3) -> void
 
 
 func _segment(a: Vector3, b: Vector3) -> void:
+	m.set_tool("select")      # L on Line itself flips Line and Curve (H363)
 	await harness._key(KEY_L)
 	# Pick the top side of the boundary, then snap to the exact edge; the edge has two visible normals.
 	var inside := a

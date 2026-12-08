@@ -653,7 +653,7 @@ def inspect(model, body, group=None, *, applied=()):
             kind = 'Polygon'
         else:
             geometry = drawing.Geometry[0].TypeId if getattr(drawing, 'Geometry', []) else ''
-            kind = {'Part::GeomLineSegment': 'Line', 'Part::GeomArcOfCircle': 'Arc',
+            kind = {'Part::GeomLineSegment': 'Line', 'Part::GeomArcOfCircle': 'Arc', 'Part::GeomBSplineCurve': 'Curve',
                     'Part::GeomCircle': 'Circle'}.get(geometry, 'Drawing')
         summary = dict(context=kind, parametric=False, dimensions=_overall_dimensions(model.world_shape(drawing).BoundBox),
                        **names.drawing_details(body, drawing))

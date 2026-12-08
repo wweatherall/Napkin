@@ -60,6 +60,8 @@ def icons(p):
                    + dot(15.2, 8.8, 2.6, SAGE))
     out["arc"] = (f'<path d="M4 17H20" fill="none" stroke="{i2}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 3"/>'
                   f'<path d="M4 17A8 8 0 0 1 20 17" fill="none" {st}/>' + dot(4, 17, 2.1, WOOD1) + dot(20, 17, 2.1, WOOD1))
+    out["curve"] = (f'<path d="M5 18L8 6L16 6L19 18" fill="none" stroke="{i2}" stroke-width="1.3" stroke-dasharray="2.2 2" stroke-linecap="round" stroke-linejoin="round"/>'
+                    f'<path d="M5 18C7 4 17 4 19 18" fill="none" {st}/>' + dot(5, 18, 2.3, WOOD1) + dot(19, 18, 2.3, WOOD1))
     out["arrow_down"] = f'<path d="M6 9.5L12 15.5L18 9.5" fill="none" {st}/>'
     # T290: variant icons. Each shows how it is made: Rotated Rectangle's tilted edge, Centre Arc's radius, Copy's
     # dashed second piece, Mirror's plane, Separate piece's lifted-off block.
