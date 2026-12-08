@@ -77,6 +77,23 @@ if [ "$TEST_SCOPE" = "tools" ]; then
   [ $FT -eq 0 ]
   exit $?
 fi
+# No windows while .git/napkin-no-windows holds a later time (seconds since 1970): William's screen can't be trusted
+# (locked, or someone else at the Mac, 2026-12-08). Parse and every feature test still run; the viewport lanes don't,
+# and the summary says so. Run them on main once the time has passed.
+NO_WIN_FILE="$(git rev-parse --git-common-dir 2>/dev/null)/napkin-no-windows"
+NO_WIN_UNTIL=$(cat "$NO_WIN_FILE" 2>/dev/null | tr -dc 0-9)
+if [ "$VIEWPORT_ONLY" -eq 0 ] && [ -n "$NO_WIN_UNTIL" ] && [ "$(date +%s)" -lt "$NO_WIN_UNTIL" ]; then
+  run_stage "quick: parse" tools/parsecheck.sh || { echo "quick test not run: a viewport script doesn't parse"; exit 1; }
+  run_stage "quick: feature tests" run_features "$OUT" "${FEATURE_ARGS[@]}"
+  FT=$?
+  grep -vE "^features:" "$OUT/feature.log"
+  echo "$(grep -E "^features:" "$OUT/feature.log" | sed 's/  (logs:.*//') | viewport: skipped (no windows until $(date -r "$NO_WIN_UNTIL" +%H:%M))  (logs: $OUT)"
+  if [ $FT -eq 0 ] && [ -n "$QUICK_HEAD" ]; then
+    python3 tools/job.py record-test --commit "$QUICK_HEAD" --clean "$QUICK_CLEAN" --scope "$TEST_SCOPE" >/dev/null 2>&1 || true
+  fi
+  [ $FT -eq 0 ]
+  exit $?
+fi
 if [ "$VIEWPORT_ONLY" -eq 0 ]; then
   run_stage "quick: parse" tools/parsecheck.sh || { echo "quick test not run: a viewport script doesn't parse"; exit 1; }
   echo "TIMING parse: $((SECONDS - START)) s"

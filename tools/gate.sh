@@ -327,6 +327,7 @@ grep -v "first run: " "$OUT/quick.log" | grep -qE "SCRIPT ERROR|did not finish" 
 [ $QRC -ne 0 ] && [ $NEW -eq 0 ] && [ $KNOWN_SEEN -eq 0 ] && [ $RERUN_PASSED -eq 0 ] && { NEW=1; echo "NEW FAILURE: the quick test failed without a QUICK FAIL line (see $OUT/quick.log)"; }
 [ $FRC -ne 0 ] && grep -vE "^(SHOT|JOINTEST|REJECTTEST|SHELLTEST)" "$OUT/full.log" | tail -5
 Q=$(grep -E "\| viewport: QUICK" "$OUT/quick.log" | sed -E 's/.*viewport: (QUICK [^(]*).*/\1/')
+grep -qE "\| viewport: skipped \(no windows" "$OUT/quick.log" && Q="VIEWPORT LANES SKIPPED (no windows): run them on main later"
 if [ "$TEST_SCOPE" = "tools" ]; then
   if [ $NEW -eq 0 ]; then
     finish_gate 0 "GATE PASS (scope tools): tools quick test passes; $((SECONDS - START)) s total (logs: $OUT)"
