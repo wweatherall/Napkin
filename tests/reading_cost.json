@@ -26324,6 +26324,136 @@
       "unresolved_read_paths": 1
     },
     {
+      "job": "H373",
+      "merge_date": "2026-12-08",
+      "merge_commit": "ebbc5f2f7e79aef45e3e71ea99d29f440f37e3ac",
+      "agent": "gemini",
+      "model": "gemini-4-neon-medium",
+      "kind": "mixed",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T295.md": 4,
+        "03_Past_Decisions/work/T301.md": 2,
+        "BOARD.md": 7,
+        "docs/dependency-map.md": 9,
+        "docs/handoff-archive.md": 63,
+        "docs/handoff/H373-connect-loft.md": 45,
+        "docs/protocol.md": 5,
+        "docs/worker-feedback.md": 4,
+        "probes/H373-connect-shots/dark/connect_draft.png": null,
+        "probes/H373-connect-shots/dark/connect_three_ruled.png": null,
+        "probes/H373-connect-shots/dark/connect_two.png": null,
+        "probes/H373-connect-shots/light/connect_draft.png": null,
+        "probes/H373-connect-shots/light/connect_three_ruled.png": null,
+        "probes/H373-connect-shots/light/connect_two.png": null,
+        "tests/op_creations.json": 3,
+        "viewport/document.gd": 10,
+        "viewport/icons/build_icons.py": 5,
+        "viewport/icons/connect.svg": 1,
+        "viewport/icons/connect_dark.svg": 1,
+        "viewport/tests/quick/connect.gd": 115,
+        "viewport/tests/quick/connect.gd.uid": 1,
+        "viewport/tests/quick/variants.gd": 2,
+        "viewport/tools/CLAUDE.md": 5,
+        "viewport/tools/push_tool.gd": 306,
+        "worker/CLAUDE.md": 2,
+        "worker/loft.py": 218,
+        "worker/scenario/99_loft.py": 220,
+        "worker/scenario/99_op_registry.py": 4,
+        "worker/scenario/context.py": 5,
+        "worker/serve.py": 2,
+        "worker/session.py": 2,
+        "worker/test_op_contracts.py": 7
+      },
+      "changed_file_count": 33,
+      "lines_changed": 1050,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "cb57e214-a66d-4ffb-8bea-cef13b760ae3",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796740276.6536791,
+          "ended": 1796749257.751889
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/proposals/T294-T297-four-features.md",
+        "docs/protocol.md",
+        "probes/H358-four-features/t295_connect.out.txt",
+        "probes/H358-four-features/t295_connect.py",
+        "tests/op_creations.json",
+        "tools/lanes.py",
+        "tools/quicktest.sh",
+        "viewport/document.gd",
+        "viewport/icons/build_icons.py",
+        "viewport/keys.gd",
+        "viewport/main.gd",
+        "viewport/measure_box.gd",
+        "viewport/tests/harness.gd",
+        "viewport/tests/quick/circle.gd",
+        "viewport/tests/quick/rotate.gd",
+        "viewport/tests/quick/variants.gd",
+        "viewport/tests/quick_runner.gd",
+        "viewport/tool_geometry.gd",
+        "viewport/tools/CLAUDE.md",
+        "viewport/tools/push_tool.gd",
+        "worker/CLAUDE.md",
+        "worker/circle.py",
+        "worker/curve.py",
+        "worker/model.py",
+        "worker/op_contracts.py",
+        "worker/protocol_spec.py",
+        "worker/push.py",
+        "worker/scenario/99_op_registry.py",
+        "worker/scenario/context.py",
+        "worker/test_link_composite.py",
+        "worker/test_op_contracts.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 16,
+          "unique": 2614,
+          "repeated": 45
+        },
+        "tests": {
+          "files": 10,
+          "unique": 879,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 4,
+          "unique": 276,
+          "repeated": 33
+        },
+        "other": {
+          "files": 1,
+          "unique": 11,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 1157,
+      "searches_with_unattributed_output": 4,
+      "tokens_before_first_edit": 1691254,
+      "tokens_total": 25730255,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 69,
+        "search": 35,
+        "edit": 34,
+        "other": 82
+      },
+      "models": [
+        "gemini-4-neon-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 4
+    },
+    {
       "job": "H376",
       "merge_date": "2026-12-08",
       "merge_commit": "d289047b5c8f53cde6df83c97f831aafcb3ec078",
@@ -26522,6 +26652,108 @@
       "unresolved_read_paths": 2
     },
     {
+      "job": "H378",
+      "merge_date": "2026-12-08",
+      "merge_commit": "f442e0f0468c17cbe8d1a683412547f32eee886d",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "viewport tool",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T301.md": 4,
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 53,
+        "docs/handoff/H378-group-button.md": 36,
+        "docs/worker-feedback.md": 4,
+        "viewport/CLAUDE.md": 4,
+        "viewport/icons/build_icons.py": 4,
+        "viewport/icons/group.svg": 1,
+        "viewport/icons/group_dark.svg": 1,
+        "viewport/level_trail.gd": 39,
+        "viewport/menus.gd": 47,
+        "viewport/selection.gd": 59,
+        "viewport/selection_view.gd": 58,
+        "viewport/test_tool_context.gd": 2,
+        "viewport/tests/quick/groups.gd": 57,
+        "viewport/tests/quick/registry.gd": 2,
+        "viewport/ui.gd": 53
+      },
+      "changed_file_count": 18,
+      "lines_changed": 427,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "d60dc6ea-cf38-423a-b038-f2ca285c8015",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796749283.963784,
+          "ended": 1796749952.983393
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "tools/job.py",
+        "viewport/CLAUDE.md",
+        "viewport/icons/build_icons.py",
+        "viewport/keys.gd",
+        "viewport/level_trail.gd",
+        "viewport/main.gd",
+        "viewport/menus.gd",
+        "viewport/palette.gd",
+        "viewport/selection.gd",
+        "viewport/selection_view.gd",
+        "viewport/test_selection.gd",
+        "viewport/test_tool_context.gd",
+        "viewport/tests/quick/assembly.gd",
+        "viewport/tests/quick/groups.gd",
+        "viewport/tests/quick/level_trail.gd",
+        "viewport/tests/quick/registry.gd",
+        "viewport/ui.gd",
+        "worker/naming.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 11,
+          "unique": 1946,
+          "repeated": 7
+        },
+        "tests": {
+          "files": 6,
+          "unique": 419,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 1,
+          "unique": 21,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 378,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 2209729,
+      "tokens_total": 5881776,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 30,
+        "search": 14,
+        "edit": 12,
+        "other": 27
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
       "job": "H379",
       "merge_date": "2026-12-08",
       "merge_commit": "e96b85a10c54ffc3630ec718fc842a6dff9adfa7",
@@ -26594,6 +26826,84 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H380",
+      "merge_date": "2026-12-08",
+      "merge_commit": "99d047651fe5608cc73a260b2f04c706eece9c6d",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "mixed",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 49,
+        "docs/handoff/H380-worker-tooling-h379.md": 37,
+        "docs/worker-feedback.md": 3,
+        "tools/job.py": 12,
+        "viewport/test_tool_context.gd": 14,
+        "viewport/tests/harness.gd": 8,
+        "worker/test_op_contracts.py": 11
+      },
+      "changed_file_count": 8,
+      "lines_changed": 135,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "b7701ef5-7e51-482f-850f-1be58142f378",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796749304.8578858,
+          "ended": 1796749659.365726
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "tools/job.py",
+        "viewport/test_tool_context.gd",
+        "viewport/tools/tool.gd",
+        "worker/test_op_contracts.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 2,
+          "unique": 82,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 2,
+          "unique": 221,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 22,
+      "searches_with_unattributed_output": 14,
+      "tokens_before_first_edit": 362451,
+      "tokens_total": 1423538,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 11,
+        "search": 14,
+        "edit": 6,
+        "other": 35
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 0
     }
   ]
 }
