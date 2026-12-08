@@ -72,8 +72,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H360 | medium, Claude | **Done**: for review (claude) | Edge profiles, worker side: profile_cut and profile_add ops with presets | [H360](docs/handoff/H360-profile-ops-worker.md) |  |
-| H361 | medium, Claude | Queued | Edge profiles in the Fillet tool: Profile cut and Profile add, presets, cues and drafts | [H361](docs/handoff/H361-profile-tool-variants.md) | H360 |
+| H361 | medium, Claude | **Ready** | Edge profiles in the Fillet tool: Profile cut and Profile add, presets, cues and drafts | [H361](docs/handoff/H361-profile-tool-variants.md) |  |
 | H362 | medium, Claude | Queued | The graph-paper profile editor | [H362](docs/handoff/H362-profile-editor.md) | H361, H363 |
 | H363 | medium, Claude | **Done**: for review (claude) | Curve: FreeCAD Sketcher's B-spline by control points, a variant of the Line tool | [H363](docs/handoff/H363-curve-line-variant.md) |  |
 | H366 | medium | **Done**: for review (gemini) | Feedback box: William's note plus what just happened, in one saved bundle | [H366](docs/handoff/H366-feedback-box.md) |  |
