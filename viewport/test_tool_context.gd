@@ -673,7 +673,7 @@ func _initialize() -> void:
 func _test_add_actions() -> void:
 	for fixture in [
 		["hide", "hd", {"targets": ["b1"], "hidden": true}, func(sel): sel.hide_selected()],
-		["make_assembly", "as", {"targets": ["b1"], "name": "Assembly 1"}, func(sel): sel.make_assembly()],
+		["make_assembly", "as", {"targets": ["b1"], "name": "Group 1"}, func(sel): sel.make_assembly()],
 		["make_unique", "mu", {"targets": ["b1"]}, func(sel): sel.linked_op("make_unique")],
 		["detach", "dt", {"targets": ["b1"]}, func(sel): sel.linked_op("detach")],
 		["delete", "del", {"targets": ["b1"]}, func(sel): sel.delete_selected()],

@@ -122,6 +122,10 @@ def icons(p):
                               f'<path d="M9 9H15V15H9Z" fill="{WOOD1}" {st}/>')
     out["solid_trim"] = (f'<path d="M15 9H21V21H9V15H15Z" fill="{WOOD1}" {st}/>'
                          f'<path d="M3 3H15V15H3Z" fill="{SAGE}" fill-opacity="0.55" {st}/>')
+    # Group (H378): two boards inside a dashed group outline.
+    out["group"] = (f'<rect x="3" y="3" width="18" height="18" rx="1.5" {dashed}/>'
+                    f'<rect x="5.5" y="6" width="8" height="6.5" rx="0.8" fill="{WOOD1}" {st}/>'
+                    f'<rect x="10.5" y="11.5" width="8" height="6.5" rx="0.8" fill="{WOOD2}" {st}/>')
     # Guide (H327): William's own tape measure (docs/design/toolbar-icons/william/guide.svg), his shapes and yellow.
     # Only the outline colour follows the bar; the dark parts stay dark and the blade takes the paper colour.
     Y, D = "#F4DC28", "#2A2928"

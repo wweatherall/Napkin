@@ -128,7 +128,9 @@ evaluator; this side predicts. The top-level CLAUDE.md has the overview; docs/pr
 - Tools and tests `preload("res://main.gd")` for typing; main.gd `load()`s them at runtime (no preload cycle).
   No `class_name`: Godot run from the command line doesn't register new global class names.
 
-The toolbar's Solid button (H355; after the tool segments, before Undo) runs `menus.solid_last` (Union at first) on the selection; its down arrow lists the same `SOLID_TOOLS` as Tools > Solid Tools, runs the pick at once and the pick becomes the button's face (`solid_<kind>` icons). Both grey under two boards (`ui.update_solid_button`, on every selection change).
+The toolbar's Solid button (H355; after the tool segments, before Group) runs `menus.solid_last` (Union at first) on the selection; its down arrow lists the same `SOLID_TOOLS` as Tools > Solid Tools, runs the pick at once and the pick becomes the button's face (`solid_<kind>` icons). Both grey under two boards (`ui.update_solid_button`, on every selection change).
+
+The toolbar's Group button (H378; after Solid, before Undo) groups the selection (`⌘G`); its down arrow lists Group (`⌘G`), Ungroup (`⇧⌘G`) and Make unique (`U`), each greyed with its G10 reason in the tooltip when it can't apply (`menus.group_menu_items`). A selected group shows a dashed blue outline round its members (`selection_view.gd`), and the breadcrumb (`level_trail.gd`) shows each group's name with a small group icon.
 
 Tools > Solid Tools (I95) enables Union, Subtract, Intersect and Trim with at least two boards selected.
 Pick order sets the cutter or the surviving ID. Union outlines the result for two axis-aligned boxes and outlines the inputs for other shapes. Subtract and Trim

@@ -12,6 +12,7 @@ var pres                            # presenter.gd
 var plane_node: MeshInstance3D      # the mirror plane, shown inside an entered mirror group (A11b)
 var _sel_overlay: MeshInstance3D
 var _sel_edges: MeshInstance3D
+var _group_outline: MeshInstance3D
 var _source_outline: MeshInstance3D
 var empty_slots_node: MeshInstance3D
 var _sibling_overlay: MeshInstance3D
@@ -117,12 +118,7 @@ func show_empty_slots() -> void:
 		for offset: Array in offsets:
 			var delta := Vector3(offset[0], offset[1], offset[2])
 			for i in range(0, edges.size(), 2):
-				var start := edges[i] + delta
-				var edge := edges[i + 1] - edges[i]
-				var dashes := clampi(ceili(edge.length() / 20.0), 2, 30)
-				for dash in dashes:
-					segments.append(start + edge * (float(dash) / dashes))
-					segments.append(start + edge * ((dash + 0.6) / dashes))
+				_append_dashed_edge(segments, edges[i] + delta, edges[i + 1] + delta)
 	if segments.is_empty(): return
 	if empty_slots_node == null:
 		empty_slots_node = _overlay_node()
@@ -181,6 +177,10 @@ func show_selection() -> void:
 		_sel_edges = _overlay_node()
 		_sel_edges.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_sel_edges.extra_cull_margin = 0.05
+	if _group_outline == null:
+		_group_outline = _overlay_node()
+		_group_outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_group_outline.extra_cull_margin = 0.05
 	var t := PackedVector3Array()
 	var segments := PackedVector3Array()
 	for b in pres.sel.selection:
@@ -201,6 +201,52 @@ func show_selection() -> void:
 	var line_color: Color = pres.m.mat_selected.get_shader_parameter("color")
 	line_color.a = 0.95
 	_sel_edges.mesh = pres.line_mesh(segments, line_color, 3.0) if not segments.is_empty() else null
+	var group_segments := _selected_group_outline_segments()
+	var group_color := Color(Palette.SELECTED.r, Palette.SELECTED.g, Palette.SELECTED.b, 0.95)
+	_group_outline.mesh = pres.line_mesh(group_segments, group_color, 2.5) if not group_segments.is_empty() else null
+
+
+static func _append_dashed_edge(segments: PackedVector3Array, start: Vector3, finish: Vector3) -> void:
+	var edge := finish - start
+	var dashes := clampi(ceili(edge.length() / 20.0), 2, 30)
+	for dash in dashes:
+		segments.append(start + edge * (float(dash) / dashes))
+		segments.append(start + edge * ((dash + 0.6) / dashes))
+
+
+func _selected_group_outline_segments() -> PackedVector3Array:
+	var groups := {}
+	var inside: String = pres.sel.context_assembly()
+	for b in pres.sel.selection:
+		var unit: Dictionary = pres.sel.unit_of(b)
+		if unit.get("kind", "") == "assembly":
+			groups[unit.id] = unit.bodies
+		elif inside == "" and pres.sel.body_assembly.get(b, "") != "":
+			var aid: String = pres.sel.body_assembly[b]
+			if aid != inside:
+				groups[aid] = pres.sel.members_of(aid)
+	var segments := PackedVector3Array()
+	for aid in groups:
+		var lo := Vector3(INF, INF, INF)
+		var hi := -lo
+		for m_id in groups[aid]:
+			if pres.sel.is_hidden(m_id): continue
+			for q in pres.body_tris.get(m_id, PackedVector3Array()):
+				lo = lo.min(q)
+				hi = hi.max(q)
+		if lo.x > hi.x: continue
+		var pad := Vector3(0.5, 0.5, 0.5)
+		lo -= pad
+		hi += pad
+		var c000 := Vector3(lo.x, lo.y, lo.z); var c100 := Vector3(hi.x, lo.y, lo.z)
+		var c010 := Vector3(lo.x, hi.y, lo.z); var c110 := Vector3(hi.x, hi.y, lo.z)
+		var c001 := Vector3(lo.x, lo.y, hi.z); var c101 := Vector3(hi.x, lo.y, hi.z)
+		var c011 := Vector3(lo.x, hi.y, hi.z); var c111 := Vector3(hi.x, hi.y, hi.z)
+		for pair in [[c000, c100], [c100, c110], [c110, c010], [c010, c000],
+				[c001, c101], [c101, c111], [c111, c011], [c011, c001],
+				[c000, c001], [c100, c101], [c110, c111], [c010, c011]]:
+			_append_dashed_edge(segments, pair[0], pair[1])
+	return segments
 
 
 func _has_edge(edge: Dictionary) -> bool:

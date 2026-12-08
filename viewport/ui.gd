@@ -22,6 +22,9 @@ var _variant_menu: PopupMenu  # the one menu every arrow opens
 var solid_button: Button      # the toolbar's Solid button (H355): runs the last picked solid operation
 var solid_arrow: Button       # its down arrow: Union, Subtract, Intersect, Trim
 var _solid_menu: PopupMenu
+var group_button: Button      # the toolbar's Group button (H378): groups the selection (⌘G)
+var group_arrow: Button       # its down arrow: Group, Ungroup, Make unique
+var _group_menu: PopupMenu
 const SOLID_TIPS := {
 	"Union": "Union: join the selected boards into one",
 	"Subtract": "Subtract: cut the other boards out of the first picked (the cutter)",
@@ -266,6 +269,52 @@ func open_solid_menu() -> void:
 
 func pick_solid(index: int) -> void:
 	m.menus.run_solid(m.menus.SOLID_TOOLS[index])
+
+
+func _make_group_button(row: Control) -> void:
+	"""The Group button and its arrow (H378), after Solid: click groups the selection (⌘G); the arrow lists
+	Group, Ungroup (⇧⌘G) and Make unique (U), each greyed with its reason in the tooltip when it can't apply."""
+	var group := HBoxContainer.new()
+	group.add_theme_constant_override("separation", 0)
+	group_button = Button.new()
+	group_button.focus_mode = Control.FOCUS_NONE
+	set_button_face(group_button, "group", "Group (⌘G)", "Group selected boards (⌘G)")
+	group_button.pressed.connect(m.menus.run.bind("assemble"))
+	group.add_child(group_button)
+	group_arrow = Button.new()
+	group_arrow.theme_type_variation = "SegmentArrow"
+	group_arrow.focus_mode = Control.FOCUS_NONE
+	group_arrow.set_meta("icon_scale", 0.45)
+	set_button_face(group_arrow, "arrow_down", "Group actions", "Group, Ungroup, Make unique")
+	group_arrow.pressed.connect(open_group_menu)
+	group.add_child(group_arrow)
+	row.add_child(group)
+	update_group_button(m.menus.group_button_state())
+
+
+func update_group_button(state: Dictionary) -> void:
+	if group_button == null: return
+	group_button.disabled = state.get("disabled", false)
+	group_button.tooltip_text = state.get("tooltip", "Group selected boards (⌘G)")
+
+
+func open_group_menu() -> void:
+	var menu := _group_menu
+	menu.clear()
+	var items: Array = m.menus.group_menu_items()
+	for i in items.size():
+		var item: Dictionary = items[i]
+		menu.add_item(item.label, i)
+		menu.set_item_disabled(i, item.disabled)
+		menu.set_item_tooltip(i, item.tooltip)
+	menu.reset_size()
+	menu.popup(Rect2i(Vector2i(int(group_button.get_global_rect().position.x), int(group_arrow.get_global_rect().end.y) + 2), Vector2i.ZERO))
+
+
+func pick_group(index: int) -> void:
+	var items: Array = m.menus.group_menu_items()
+	if index >= 0 and index < items.size():
+		m.menus.run(items[index].tag)
 
 
 func _segments(items: Array, toggles: bool) -> PanelContainer:
@@ -554,6 +603,7 @@ func make_ui() -> void:
 	var registry := preload("res://tool_registry.gd")
 	row.add_child(_segments(m.tool_list.map(func(t): return [registry.menu_label(t), t["id"], t["tip"]]), false))
 	_make_solid_group(row)
+	_make_group_button(row)
 	var command := func(label: String, tag: String, key: String, tip := "") -> Array:
 		var suffix := " (%s)" % key
 		return [label + suffix, tag, (label if tip.is_empty() else tip) + suffix]
@@ -587,6 +637,9 @@ func make_ui() -> void:
 	_solid_menu.add_theme_constant_override("icon_max_width", 22)
 	_solid_menu.id_pressed.connect(pick_solid)
 	root.add_child(_solid_menu)
+	_group_menu = PopupMenu.new()
+	_group_menu.id_pressed.connect(pick_group)
+	root.add_child(_group_menu)
 	_make_toolbar_hint(root, bar_style.bg_color)
 	_make_pick_list(root)
 	_make_profile_strip(root)
