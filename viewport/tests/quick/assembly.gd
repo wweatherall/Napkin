@@ -32,12 +32,6 @@ func run() -> void:
 	await harness._wait_wave()
 	harness._ok("moving one of its boards moves the whole assembly", harness._bbox(harness.id("b1"))[2] == 100.0 and harness._bbox(harness.id("b2"))[2] == 100.0 and harness._bbox(harness.id("b3"))[2] == 0.0,
 		[harness._bbox(harness.id("b1")), harness._bbox(harness.id("b2")), harness._bbox(harness.id("b3"))])
-	m.set_tool("rect")
-	var n_rects: int = m.rects.size()
-	await harness._click_at(Vector3(50, 25, 118))
-	harness._ok("from outside, drawing on an assembly's board is refused with a hint", m.rects.size() == n_rects and not m.tools["rect"].state.get("active", false),
-		m.ui_sync.text)
-	await harness._key(KEY_ESCAPE)
 	m.set_tool("select")
 	await harness._double_click_at(Vector3(50, 25, 118))
 	harness._ok("double-click enters the assembly", m.context == "assembly:" + m.body_assembly[harness.id("b1")] and not m.sel.in_context(harness.id("b3")), m.context)

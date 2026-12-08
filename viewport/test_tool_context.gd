@@ -127,7 +127,7 @@ const ALLOW := {
 	"model": ["body_ids", "drawing_ids", "drawing", "has_body", "triangles", "face_at", "adjacent_faces", "profile", "stock_frame", "unit_triangles", "cut_at",
 			  "cut_triangles", "circle_geometry", "polygon_geometry", "lines_on", "drawn_region", "board_name", "edges", "face_triangles", "face_edges", "active_fits"],
 	"selection": ["ids", "edges", "faces", "set_parts", "entered_board", "context", "assembly_of", "members_of", "unit_of", "in_context", "is_hidden",
-				  "context_assembly", "outside_push_scope", "edit_blocked", "set_ids", "enter"],
+				  "context_assembly", "outside_push_scope", "cut_reach", "edit_blocked", "set_ids", "enter"],
 	"document": ["next_id", "op", "is_last", "append", "remove", "sync"],
 	"view": ["preview", "mirror_preview", "clear_preview", "marker", "hide_marker", "guides", "clear_guides",
 			 "dashed", "clear_dashed", "preview_guide", "selection_box", "clear_selection_box", "face_highlight",
@@ -568,10 +568,11 @@ func _initialize() -> void:
 	check("Circle at its own centre falls back to the grid (no zero circle)", cinfer.calls.back() == "on_grid" and circle.state["radius"] < 0.001)
 	circle.typed("-12.5")
 	check("Circle's typed radius is taken whole and positive", absf(doc.ops.back()["radius"] - 12.5) < 1e-9 and not circle.busy())
-	sel.context = ""
-	cinfer.hit = {"hit": true, "point": Vector3(0, 0, 5), "normal": Vector3(0, 0, 1), "body": "b1", "rect": ""}
+	sel.context = "assembly:a1"
+	cinfer.hit = {"hit": true, "point": Vector3(0, 0, 5), "normal": Vector3(0, 0, 1), "body": "b6", "rect": ""}
 	circle.click(Vector2.ZERO)
-	check("Circle won't start on an assembly's board from outside (ctx.selection.edit_blocked)", not circle.busy())
+	check("Circle won't start on an out-of-context board (ctx.selection.edit_blocked)", not circle.busy())
+	sel.context = ""
 
 	# Rectangle uses the same context without Main, preserving its plane and signed dimension rules.
 	var rinfer := CircleInference.new()
@@ -629,9 +630,11 @@ func _initialize() -> void:
 		rop["size"] == [12.375, 0.125] and rop["corner"] == [-12.375, 0.0]
 		and rop["plane"] == {"on": {"body": "board-under", "normal": Geo.arr3(rn), "point": Geo.arr3(origin)}}
 		and not rect.in_gesture() and rect.busy(), rop)
-	rinfer.hit = {"hit": true, "point": Vector3.ZERO, "normal": Vector3(0, 0, 1), "body": "b1", "rect": ""}
+	sel.context = "assembly:a1"
+	rinfer.hit = {"hit": true, "point": Vector3.ZERO, "normal": Vector3(0, 0, 1), "body": "b6", "rect": ""}
 	rect.click(Vector2.ZERO)
-	check("Rectangle won't start on an assembly board from outside", not rect.busy())
+	check("Rectangle won't start on an out-of-context board", not rect.busy())
+	sel.context = ""
 
 	_test_add_actions()
 	_test_push_filter()

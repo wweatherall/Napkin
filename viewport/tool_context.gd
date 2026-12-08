@@ -295,6 +295,9 @@ class SelectionCapability extends _Capability:
 	func outside_push_scope(body: String) -> bool:
 		return _sel.outside_push_scope(body)
 
+	func cut_reach(body: String) -> Array:
+		return _sel.cut_reach(body).duplicate()
+
 	func edit_blocked(body: String) -> bool:
 		"""True (and selection says why in the status bar) when this board can't be edited from here."""
 		return _sel.edit_blocked(body)
