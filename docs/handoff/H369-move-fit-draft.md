@@ -19,10 +19,11 @@ normal, target_board, target_face: {point, normal}}`), held by `viewport/ties.gd
 
 Reading path: move_tool.gd `_begin_move`, `_move_move`, `_preview_move`, `commit_move`; viewport/ties.gd
 `apply_confirmed`, `live_ties`; worker/plane_fit.py `refit_changed` (what FreeCAD does, to match); viewport/mismatch_log.gd
-(how the comparison is made).
+(how the comparison is made); worker/scenario/99_fit_native.py and worker/scenario/99_moved.py for fitted-board fixtures.
 
 Touches: viewport/tools/move_tool.gd, viewport/ties.gd (a lookup of a board's live fits, if needed),
-viewport/tests/quick/ (the Move section's file), worker/scenario/ (a fixture of a fitted board, if none fits).
+viewport/tests/quick/move.gd (the Move section), worker/scenario/97_plane_fit_refit.py (only if its fitted-board
+fixture needs a case).
 
 Request:
 1. Moving a board (not a copy) that has a live fit: the draft keeps the vertices on its fitted end where they are along
