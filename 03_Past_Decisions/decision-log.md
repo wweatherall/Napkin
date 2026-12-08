@@ -444,6 +444,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T297 | A Rotate tool: turn boards and drawings about an axis with a protractor, SketchUp style... | On the board (H358) |
 | T298 | Build edge profiles (I98, H357's approved design): worker ops and presets, Fillet tool ... | On the board (H360, H361, H362) |
 | T299 | Curve: a variant under the Line tool drawing FreeCAD Sketcher's own cubic B-spline by c... | On the board (H363) |
+| T300 | Pen tool (later): click for a corner, click-drag for a smooth anchor with mirrored hand... | Parked |
 
 ## Tunables
 
