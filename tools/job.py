@@ -100,8 +100,8 @@ START = "<!-- job table: built by tools/job.py board from docs/handoff/ and the 
 END = "<!-- end of job table -->"
 ACTIVE = ("in progress", "waiting", "done", "returned")     # a job in one of these holds its files
 WORKING = ("in progress", "waiting")                         # ... and in one of these, its session
-TAKEN = ("in progress", "waiting", "done")                  # a launched worker has taken its job (not "returned":
-                                                            # a resumed returned job is still returned until it's taken)
+TAKEN = ("in progress", "waiting", "done")                  # a launched worker has taken its job (a resumed
+                                                            # returned job goes "in progress" at its launch)
 INTERESTING = re.compile(r"godot|freecad|\.sh\b|python", re.I)
 RESPONSE = re.compile(r"^[#*\s]*Response\b", re.M)
 
@@ -3259,12 +3259,21 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
         with locked(state_path(root)) as st:
             st.get("launched", {}).pop(picked["id"], None)
         return "exit", 1, f"launch failed for {picked['id']} ({target_agent})", None
-    if win_info:
+    if win_info or prev_resume is not None:
         with locked(state_path(root)) as st:
-            if picked["id"] in st.get("launched", {}):
+            if win_info and picked["id"] in st.get("launched", {}):
                 st["launched"][picked["id"]]["window"] = win_info
-            if picked["id"] in st["jobs"]:
-                st["jobs"][picked["id"]].setdefault("windows", []).append(win_info)
+            j = st["jobs"].get(picked["id"])
+            if j is not None and win_info:
+                j.setdefault("windows", []).append(win_info)
+            if j is not None and prev_resume is not None and j.get("state") == "returned":
+                # The resumed session already owns the job and never runs `take`: left "returned", the launch
+                # timeout closed its window mid-work and resumed it again (H361, 2026-12-07). The stale check
+                # watches it from here, as for any job in progress.
+                j["state"] = "in progress"
+                j["beat"] = now
+                if win_info:
+                    j["session"] = win_info.get("name", j.get("session"))
     verb = "resumed" if prev_resume is not None else "launched"
     out(f"{hhmm(now)} {verb} {target_agent}{' ' + model if model else ''} for {picked['id']} ({picked['item']})")
     sys.stdout.flush()
