@@ -27103,6 +27103,120 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 0
+    },
+    {
+      "job": "H381",
+      "merge_date": "2026-12-08",
+      "merge_commit": "0cfc5fb1acf21f454b3a389ae5b489a02a059c25",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "viewport tool",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T307.md": 4,
+        "03_Past_Decisions/work/T308.md": 2,
+        "BOARD.md": 3,
+        "docs/follow-ups.md": 1,
+        "docs/handoff-archive.md": 56,
+        "docs/handoff/H381-middle-snapping.md": 36,
+        "docs/worker-feedback.md": 4,
+        "viewport/inference.gd": 132,
+        "viewport/main.gd": 2,
+        "viewport/presenter.gd": 13,
+        "viewport/tests/quick/snap.gd": 22
+      },
+      "changed_file_count": 12,
+      "lines_changed": 277,
+      "sessions": [],
+      "unmatched_recorded_attempts": [
+        1
+      ],
+      "unmatched_recorded_sessions": [],
+      "missing_transcript": "recorded session or transcript unavailable"
+    },
+    {
+      "job": "H382",
+      "merge_date": "2026-12-08",
+      "merge_commit": "d81c721fc82c2448998cdbce07ac91204c143eae",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "viewport tool",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T308.md": 4,
+        "BOARD.md": 1,
+        "docs/dependency-map.md": 4,
+        "docs/handoff-archive.md": 41,
+        "docs/handoff/H382-guide-copies.md": 34,
+        "docs/worker-feedback.md": 3,
+        "viewport/measure_box.gd": 2,
+        "viewport/tests/quick/guides.gd": 30,
+        "viewport/tools/guide_tool.gd": 83
+      },
+      "changed_file_count": 10,
+      "lines_changed": 204,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "455f5207-0d01-4066-8fd3-973f05949599",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796773320.857329,
+          "ended": 1796773744.049845
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "tools/TEST_YOUR_CODE_FAST.sh",
+        "viewport/document.gd",
+        "viewport/keys.gd",
+        "viewport/measure_box.gd",
+        "viewport/tests/quick/guides.gd",
+        "viewport/tool_context.gd",
+        "viewport/tools/guide_tool.gd",
+        "viewport/tools/move_tool.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 7,
+          "unique": 394,
+          "repeated": 1
+        },
+        "tests": {
+          "files": 1,
+          "unique": 209,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 77,
+      "searches_with_unattributed_output": 12,
+      "tokens_before_first_edit": 450186,
+      "tokens_total": 1468518,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 12,
+        "search": 15,
+        "edit": 4,
+        "other": 14
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
