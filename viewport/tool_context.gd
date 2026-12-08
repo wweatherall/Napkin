@@ -479,10 +479,12 @@ class UiCapability extends _Capability:
 	var _new_board
 	var _pick_list
 	var _profile_strip
+	var _profile_editor
 
 	func _init(parts: Dictionary) -> void:
 		_pick_list = parts.get("pick_list")
 		_profile_strip = parts.get("profile_strip")
+		_profile_editor = parts.get("profile_editor")
 		_measure = parts.get("measure")
 		_refresh_tip = parts.get("refresh_tip"); _clear_rejection = parts.get("clear_rejection")
 		_show_rejection = parts.get("show_rejection")
@@ -537,10 +539,14 @@ class UiCapability extends _Capability:
 		on_hover(index) as the pointer enters a row (-1 as it leaves); on_remove(index). Empty rows hide it."""
 		_call(_pick_list, [rows.duplicate(), on_hover, on_remove])
 
-	func profile_strip(items: Array, current: String, on_pick: Callable, on_new: Callable, add := false) -> void:
+	func profile_strip(items: Array, current: String, on_pick: Callable, on_new: Callable, add := false, on_manage := Callable()) -> void:
 		"""The strip of edge profiles at the top right (Profile cut / add, H361): items {name, points, custom}, the current
-		one pressed; on_pick(name), on_new(). No items hides it."""
-		_call(_profile_strip, [items, current, on_pick, on_new, add])
+		one pressed; on_pick(name), on_new(), on_manage(action: "edit" | "duplicate" | "delete") for the pressed one. No items hides it."""
+		_call(_profile_strip, [items, current, on_pick, on_new, add, on_manage])
+
+	func profile_editor(variant: String, entry: Dictionary, done: Callable) -> void:
+		"""Open the graph-paper profile editor (H362) for a new profile ({}) or a library one; done(name, used) after Save / Use now."""
+		_call(_profile_editor, [variant, entry, done])
 
 
 # ---------------------------------------------------------------- paint

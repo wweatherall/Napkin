@@ -503,7 +503,8 @@ func _make_tool_context():
 		"refresh_hint": func(): ui_hint.text = tools[tool].hint(),
 		"show_status": _say_status, "tool_active": func(id: String) -> bool: return tool == id,
 		"new_board": func() -> bool: return new_board, "pick_list": func(rows, hover, remove): ui.show_pick_list(rows, hover, remove),
-		"profile_strip": func(items, current, pick, new, add): ui.show_profile_strip(items, current, pick, new, add),
+		"profile_strip": func(items, current, pick, new, add, manage): ui.show_profile_strip(items, current, pick, new, add, manage),
+		"profile_editor": func(variant, entry, done): ui.open_profile_editor(variant, entry, done, measure.default_unit()),
 		"appearance": appearance,
 	})
 
@@ -970,6 +971,9 @@ var finish_reference_click := false  # the release of the click that picked a Pr
 
 func _unhandled_input(e: InputEvent) -> void:
 	if feedback.is_open(): return
+	if ui.profile_editor != null and ui.profile_editor.handle_key(e):
+		get_viewport().set_input_as_handled()
+		return
 	if (e is InputEventKey and e.pressed) or (e is InputEventMouseButton and e.pressed): length_pending = {}
 	if fx_test and cursor2d != null and (e is InputEventMouseMotion or e is InputEventMouseButton) \
 			and e.position.distance_to(cursor2d.position) > 0.5:

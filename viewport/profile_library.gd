@@ -57,6 +57,27 @@ static func save_user(profiles: Array) -> bool:
 	return DirAccess.rename_absolute(tmp, file_path) == OK
 
 
+static func remove(name: String) -> bool:
+	"""Take a profile out of the user library (never a preset). False when it isn't there or the library can't be written."""
+	var list := user_profiles()
+	var kept := list.filter(func(p): return str(p.name).to_lower() != name.to_lower())
+	return kept.size() < list.size() and save_user(kept)
+
+
+static func copy_of(name: String) -> String:
+	"""Save a copy of a preset or library profile under a free "<name> copy" name; the new name, or "" when it couldn't."""
+	var e := find(name)
+	if e.is_empty(): return ""
+	var copy := "%s copy" % e.name
+	var n := 2
+	while not find(copy).is_empty():
+		copy = "%s copy %d" % [e.name, n]
+		n += 1
+	var list := user_profiles()
+	list.append({"name": copy, "segments": e.segments.duplicate(true)})
+	return copy if save_user(list) else ""
+
+
 static func entries() -> Array:
 	"""What the strip offers: the five presets, then the user's own: [{name, segments, custom}]."""
 	var out := []

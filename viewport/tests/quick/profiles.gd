@@ -110,6 +110,7 @@ func run() -> void:
 	m.set_tool("select")
 
 	await _pocket_steps()
+	await _editor_steps()
 
 
 func _pocket_steps() -> void:
@@ -161,3 +162,144 @@ func _pocket_steps() -> void:
 	m.menus.pick_variant("fillet", "fillet")      # the variant is kept between tools: leave Fillet as the next section finds it
 	m.set_tool("select")
 
+
+
+func _editor_steps() -> void:
+	"""H362: the graph-paper editor: a symmetric ogee drawn half and mirrored, saved, used on an edge; an asymmetric profile;
+	what it refuses; the strip's Edit, Duplicate and Delete."""
+	await harness._fresh("profile editor", harness._plank(1, Vector3.ZERO, Vector3(600, 400, 18)))
+	await harness._view(Vector3(300, 200, 0), -20, -45, 1.65)
+	var tool = m.tools["fillet"]
+	var ed = m.ui.profile_editor
+	Library.user_path = ProjectSettings.globalize_path("user://profiles_editor_test.json")
+	DirAccess.remove_absolute(Library.path())
+	m.menus.pick_variant("fillet", "profile_cut")
+	await harness._frames(2)
+	m.ui._profile_row.get_node("NewProfile").pressed.emit()
+	await harness._frames(3)
+	harness._ok("+ New profile opens the docked editor on a Profile cut", ed.visible and ed.variant == "cut" and ed.strokes.is_empty() and ed.mirror, [ed.visible, ed.variant])
+	harness._ok("an empty drawing says why it can't be saved and shows no badge of symmetry", ed.problem_now().contains("Draw the curve first") and ed.badge.text.begins_with("Draw from"), ed.badge.text)
+	await harness._shot("profiles_7_editor_empty")
+
+	# a symmetric chamfer: one line from the reference face's corner to the 45 degree line, the other half mirrored live
+	ed.press(Vector2(1, 0)); ed.press(Vector2(0.5, 0.5)); ed.finish()
+	harness._ok("a line from (1, 0) to the 45 degree line draws its mirror: two segments", ed.strokes.size() == 1 and ed.segments().size() == 2 and ed.segments()[0].has("line") and ed.segments()[1].has("line"), ed.segments())
+	harness._ok("the curve runs corner to corner and reads Symmetric", ed.problem_now() == "" and ed.badge.text.begins_with("Symmetric") and Library.symmetric(ed.segments()), [ed.problem_now(), ed.badge.text])
+	await harness._frames(2)
+	await harness._shot("profiles_8_editor_symmetric")
+	ed.name_edit.text = "Test round"
+	harness._ok("Save writes it to the user library and the strip lists it", ed.save() == "Test round" and not Library.find("test round").is_empty() and _strip().map(func(e): return e[0]).has("Test round (yours)"), _strip())
+
+	# an asymmetric ogee: Mirror 45 off, two arcs that meet on the 45 degree line
+	ed.clear()
+	ed.set_mirror(false)
+	ed.set_tool("arc")
+	ed.press(Vector2(1, 0)); ed.press(Vector2(0.5, 0.5)); ed.press(Vector2(0.85, 0.35))
+	ed.press(Vector2(0.5, 0.5)); ed.press(Vector2(0, 1)); ed.press(Vector2(0.15, 0.65))
+	ed.name_edit.text = "Test ogee"
+	harness._ok("two arcs make an ogee that reads Asymmetric", ed.problem_now() == "" and ed.segments().size() == 2 and ed.badge.text.begins_with("Asymmetric"), [ed.problem_now(), ed.badge.text])
+	await harness._frames(2)
+	await harness._shot("profiles_8_editor_ogee")
+	harness._ok("Save keeps the ogee", ed.save() == "Test ogee" and not Library.find("test ogee").is_empty(), ed.note.text)
+	print("H362 ogee segments: ", JSON.stringify(Library.find("test ogee").segments))
+	harness._ok("the library keeps the segments the editor showed", JSON.stringify(Library.find("test ogee").segments, "", true) == JSON.stringify(ed.segments(), "", true), Library.find("test ogee").segments)
+
+	# Use now: on an edge it goes into the op with those segments, and FreeCAD cuts it
+	var b1 := harness.id("b1")
+	var base: float = harness._bodies()[b1]["volume_mm3"]
+	ed.use_now()
+	harness._ok("Use now makes it the profile and closes the editor", not ed.visible and tool.profile_names.cut == "Test ogee", [ed.visible, tool.profile_names])
+	await harness._click_at(Vector3(300, 0, 18))
+	var before: int = m.doc.ops.size()
+	m.rejections.last_reject_note = ""
+	await harness._type("10\n")
+	var op: Dictionary = m.doc.ops.back() if m.doc.ops.size() > before else {}
+	harness._ok("the drawn profile's segments go into the op", op.get("type") == "profile_cut" and op.get("profile", {}).get("name") == "Test ogee"
+		and op.profile.segments.size() == 2 and op.profile.segments[0].has("arc"), op)
+	await harness._wait_wave()
+	harness._ok("FreeCAD cuts the drawn ogee: the board loses volume and nothing is refused",
+		m.rejections.last_reject_note == "" and m.doc.ops.size() == before + 1 and harness._bodies()[b1]["volume_mm3"] < base - 100.0, [m.rejections.last_reject_note, harness._bodies()[b1]["volume_mm3"], base])
+	await harness._shot("profiles_9_editor_cut")
+	m.undo(); await harness._wait_wave()
+
+	# an asymmetric profile: Mirror 45 off, two lines
+	m.ui._profile_row.get_node("NewProfile").pressed.emit()
+	await harness._frames(2)
+	ed.set_mirror(false)
+	ed.press(Vector2(1, 0)); ed.press(Vector2(0.3, 0.1))
+	harness._ok("a half drawn without its mirror is refused with the gap named", ed.problem_now().contains("gap") or ed.problem_now().contains("end at the bottom left"), ed.problem_now())
+	var libs_before := Library.user_profiles().size()
+	ed.name_edit.text = "Half done"
+	harness._ok("Save refuses it and leaves the library as it was", ed.save() == "" and Library.user_profiles().size() == libs_before and ed.note.text.begins_with("The curve"), ed.note.text)
+	ed.press(Vector2(0, 1)); ed.finish()
+	harness._ok("two lines read Asymmetric and ride the reference face", ed.problem_now() == "" and ed.badge.text.begins_with("Asymmetric") and ed.segments().size() == 2, [ed.badge.text, ed.segments()])
+	ed.name_edit.text = "Cove"
+	harness._ok("a preset's name is refused", ed.save() == "" and ed.note.text.contains("preset"), ed.note.text)
+	ed.name_edit.text = "Test ogee"
+	harness._ok("so is a name already in your library", ed.save() == "" and ed.note.text.contains("already"), ed.note.text)
+
+	# the snaps
+	ed.clear()
+	var s: Dictionary = ed.snap(Vector2(0.403, 0.397), 0.01)
+	harness._ok("a point near the grid snaps to its intersection", s.kind == "grid" and s.p.is_equal_approx(Vector2(0.4, 0.4)), s)
+	s = ed.snap(Vector2(0.43, 0.405), 0.02)
+	harness._ok("a point near the 45 degree line snaps onto it", s.kind == "45° line" and is_equal_approx(s.p.x, s.p.y), s)
+	s = ed.snap(Vector2(0.003, 0.4125), 0.01)
+	harness._ok("a point near the square's edge snaps onto it", s.kind == "edge" and s.p.x == 0.0, s)
+	ed.set_tool("line")
+	ed.press(Vector2(1, 0)); ed.press(Vector2(0.5, 0.25))
+	ed.finish()
+	var dir := Vector2(-2, 1).normalized()
+	var on_ray := Vector2(0.5, 0.25) + dir * 0.13
+	s = ed.snap(on_ray + Vector2(dir.y, -dir.x) * 0.004, 0.01)
+	harness._ok("the line's own direction snaps as the tangent to continue it", s.kind == "tangent" and s.p.distance_to(on_ray) < 0.0001, [s, on_ray])
+	s = ed.snap(Vector2(0.501, 0.2505), 0.01)
+	harness._ok("an end already drawn snaps first", s.kind == "endpoint" and s.p.is_equal_approx(Vector2(0.5, 0.25)), s)
+
+	# a curve of control points, a real click on the paper, Return
+	ed.clear()
+	ed.set_tool("curve")
+	for p in [Vector2(1, 0), Vector2(0.6, 0.0), Vector2(0.0, 0.4)]: ed.press(p)
+	ed.finish()
+	harness._ok("three poles can't be finished as a curve: the note says so and the poles stay", ed.strokes.is_empty() and ed.pending.size() == 3 and ed.note.text.contains("at least 4"), ed.note.text)
+	ed.press(Vector2(0, 1))
+	ed.finish()
+	ed.set_mirror(false)
+	harness._ok("four poles are one spline segment from corner to corner", ed.segments().size() == 1 and ed.segments()[0].has("spline") and ed.problem_now() == "", [ed.segments(), ed.problem_now()])
+	ed.clear()
+	ed.set_tool("line")
+	var at: Vector2 = ed.canvas.get_global_rect().position + ed.canvas.to_px(Vector2(1, 0))
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT; down.pressed = true; down.position = at; down.global_position = at
+	Input.parse_input_event(down)
+	var up := down.duplicate(); up.pressed = false
+	Input.parse_input_event(up)
+	await harness._frames(2)
+	harness._ok("a real click on the paper starts a line at the corner it snapped to", ed.pending.size() == 1 and ed.pending[0].is_equal_approx(Vector2(1, 0)), ed.pending)
+	await harness._key(KEY_ESCAPE)
+	harness._ok("Esc drops the line in progress, a second Esc closes the editor", ed.pending.is_empty() and ed.visible)
+	await harness._key(KEY_ESCAPE)
+	harness._ok("the editor is closed", not ed.visible)
+
+	# Edit, Duplicate and Delete on the strip
+	tool.profile_names.cut = "Test ogee"
+	tool._show_strip()
+	await harness._frames(2)
+	m.ui._profile_row.get_node("Manage Edit").pressed.emit()
+	await harness._frames(2)
+	harness._ok("Edit opens your profile with its pieces drawn", ed.visible and ed.name_edit.text == "Test ogee" and ed.segments().size() == 2 and ed.original == "Test ogee", [ed.name_edit.text, ed.segments()])
+	ed.close()
+	m.ui._profile_row.get_node("Manage Duplicate").pressed.emit()
+	harness._ok("Duplicate saves a copy and picks it", not Library.find("test ogee copy").is_empty() and tool.profile_names.cut == "Test ogee copy", [tool.profile_names, _strip()])
+	m.ui._profile_row.get_node("Manage Delete").pressed.emit()
+	harness._ok("Delete takes the pressed one of yours out of the library", Library.find("test ogee copy").is_empty() and not Library.find("test ogee").is_empty() and tool.profile_names.cut == "ogee", tool.profile_names)
+	m.menus.pick_variant("fillet", "profile_cut")
+	tool.profile_names.cut = "cove"
+	tool._show_strip()
+	await harness._frames(1)
+	harness._ok("a preset has no Edit or Delete, only Duplicate", m.ui._profile_row.get_node_or_null("Manage Edit") == null and m.ui._profile_row.get_node_or_null("Manage Duplicate") != null)
+	DirAccess.remove_absolute(Library.path())
+	Library.user_path = ""
+	tool.profile_names.cut = "ogee"
+	m.menus.pick_variant("fillet", "fillet")
+	m.set_tool("select")

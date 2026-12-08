@@ -25,3 +25,4 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H356-chamfer | which face PartDesign::Chamfer measures Size from per edge, what FlipDirection and Angle do; Part's makeChamfer agrees; the worker's per-edge decision | docs/protocol.md `chamfer` row, worker/fillet.py header |
 | H358-four-features | which native feature gives a point apex, a curve between drawings, a slanted drawing plane, a rotation | docs/proposals/T294-T297-four-features.md |
 | H360-bottom-bearing | profile_cut on an inside corner as a bottom-bearing router bit, and profile_add, through the real ops | its results.md, worker/profiles.py header |
+| H362-drawn-ogee | whether an ogee drawn from three-point arcs cuts as the preset does (rounding the arcs breaks it) | its README |
