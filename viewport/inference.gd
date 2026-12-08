@@ -182,7 +182,7 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 		verts["line " + lid] = PackedVector3Array([line.a, line.b])
 		var drawing_id: String = "line " + lid
 		if line.has("pts"):
-			arc_midpoints[drawing_id] = line.mid
+			if line.has("mid"): arc_midpoints[drawing_id] = line.mid      # an arc halfway point; a curve has none (H363)
 			edges[drawing_id] = pres.polyline_segments(line.pts)
 		else:
 			edges[drawing_id] = PackedVector3Array([line.a, line.b])
