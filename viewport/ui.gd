@@ -80,6 +80,12 @@ func _make_theme() -> Theme:
 	t.set_stylebox("pressed", "Button", box(c(Color(0.86, 0.86, 0.88), Color(0.46, 0.46, 0.48)), 6, edge, 1, Vector2(12, 3)))
 	t.set_stylebox("hover_pressed", "Button", t.get_stylebox("pressed", "Button"))
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	# the toolbar's down-arrow menus (T290, T291) follow the theme like the bar, so light icons sit on a light menu
+	t.set_stylebox("panel", "PopupMenu", box(c(Color(0.98, 0.98, 0.99), Color(0.2, 0.2, 0.22)), 6, edge, 1, Vector2(4, 4)))
+	t.set_stylebox("hover", "PopupMenu", box(c(Color(0.1, 0.45, 1.0, 0.14), Color(0.2, 0.5, 1.0, 0.3)), 4))
+	for st in ["font_color", "font_hover_color", "font_accelerator_color"]:
+		t.set_color(st, "PopupMenu", text)
+	t.set_color("font_disabled_color", "PopupMenu", c(Color(0.6, 0.6, 0.62), Color(0.5, 0.5, 0.52)))
 	# segments: flat inside a grey track; the selected one is a raised white tile
 	t.set_type_variation("Segment", "Button")
 	var segment_pad := Vector2(6, 3)  # room for all tool labels at the minimum toolbar width (6: Fillet joined, H310)
