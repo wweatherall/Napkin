@@ -1,6 +1,6 @@
 ### H375 — To a point: a Push/Pull variant that tapers a drawing to an apex
 
-Author: Claude (integrator) | Date: 2026-12-08 | Status: open | For: medium
+Author: Claude (integrator) | Date: 2026-12-08 | Status: answered | For: medium
 
 Item: T294
 Completes: T294
@@ -37,3 +37,19 @@ Result line: the op's fields and screenshots.
 
 Kind: feature
 Brief effort: files_read=3 questions=0 revisions=0 full=false
+
+### Response (Gemini, gemini-elm-1208-113000)
+
+Branch: `gemini/h375-to-a-point` | Commit: `37418656`
+
+Implemented:
+- `worker/loft.py`: extended `op_loft` and `CONTRACTS` with optional `apex: Point` and `cut?: bool`. With `apex`, accepts a single section (`{rect}` or `{face}`), creates a `MapMode = "Deactivated"` point-only `Sketcher::SketchObject` (`Apex`) placed at `fr.pt(apex)`, and builds `PartDesign::AdditiveLoft` (in the board's Body when on a board/face, else a new Body) or `PartDesign::SubtractiveLoft` (`Dimple`, when `cut=True`). Refuses an apex on the drawing's plane, cutting a loose drawing, cutting in front of the drawing, or a cut going through the board (`not base_tip.Shape.isInside(apex_local, TOL, True)`), leaving nothing behind.
+- `worker/serve.py` & `docs/protocol.md`: bumped `PROTOCOL_VERSION = 55` and documented `apex` and `cut` on `loft` (`python3 tools/protocol_map.py --check` passed).
+- `viewport/tools/push_tool.gd`: added the `"to_point"` ("To a point") variant to `VARIANTS`, snapping to points (`ctx.pick.point`), profile `center`, the normal line through `center`, world axes, faces, or free plane; Right/Left/Up arrows lock axis/plane as in Move; typing a number sets height along the normal line; amber (`"draft"`) for add and violet (`"cut"`) for cut; refuses apex on plane or cut through the board.
+- `viewport/document.gd`: updated `_op_touches` so single-section `loft` without `body` reports the drawn-on board.
+- `viewport/icons/build_icons.py`: added `to_point` and generated `to_point.svg` / `to_point_dark.svg` (`check_icon_contrast.py` PASS: 9.60:1 light / 3.84:1 dark).
+- Tests: `worker/test_op_contracts.py` (436/436), `worker/scenario/99_loft.py` (44/44 covering pyramid on rect, cone on circle, dimple cut, free off-centre apex, moving apex sketch, save/reopen A03, undo, and refusals), `viewport/tests/quick/connect.gd` (locked vertex, typed height, arrow-locked cut, refusals, shots), `viewport/tests/quick/variants.gd`.
+
+Note: `.git/napkin-no-windows` is active until 17:00, so live Godot viewport quick tests and screenshots were skipped during `TEST_YOUR_CODE_FAST.sh` (all 37 headless feature suites and parsecheck passed).
+
+Result: `loft` fields `sections` (1 section with `apex`), `apex: Point`, `cut?: bool`, `ruled?: bool`, `body?: string`; screenshots `to_point_draft` and `to_point_done` in `viewport/tests/quick/connect.gd` (pending window-enabled run after 17:00).
