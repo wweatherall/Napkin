@@ -1,6 +1,6 @@
 ### H355 — Solid tools on the toolbar, behind a down arrow
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: claude
+Author: Claude (integrator) | Date: 2026-12-07 | Status: answered | For: claude
 
 Completes: T291
 
@@ -42,3 +42,11 @@ light and dark (probes/H355-solid-toolbar/).
 Result line: where the button sits, and the screenshots.
 
 Kind: feature
+
+Response (Claude worker): done as briefed. The Solid button and its arrow sit right after the tool segments (after Fillet, Guide and Move, before Undo). `ui._make_solid_group` builds them from `menus.SOLID_TOOLS`; the button runs `menus.solid_last` (Union at first) and the arrow's pick runs at once and becomes the face. Both grey under two boards, updated in `main._on_selection_changed`. Four icons (`solid_union/subtract/intersect/trim`, light and dark) are in build_icons.py; check_icon_contrast passes. New quick steps in variants.gd (`_solid_button`); quick test: 727 passed, 0 failed.
+
+Changed from the brief: viewport/tests/quick/registry.gd lists the fixed toolbar buttons, so it now lists the two new ones. `_run_solid` lowercases the op kind (the menu bar's tags are lowercase). The reach-through `m.x.y` lines in the files were left except where I wrote new code.
+
+Not done: the arrow menu is a PopupMenu that stays dark in the light theme (as H354's variant menu does), so the light icons sit on a dark menu.
+
+Result: the Solid button sits after the tool segments and before Undo, with a down arrow. Screenshots: probes/H355-solid-toolbar/solid_menu_light.png and solid_menu_dark.png.

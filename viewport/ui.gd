@@ -19,6 +19,14 @@ var _toolbar_note: PanelContainer
 var _toolbar_note_text: Label
 var variant_arrows := {}      # tool id -> its down-arrow button (T290)
 var _variant_menu: PopupMenu  # the one menu every arrow opens
+var solid_button: Button      # the toolbar's Solid button (H355): runs the last picked solid operation
+var solid_arrow: Button       # its down arrow: Union, Subtract, Intersect, Trim
+var _solid_menu: PopupMenu
+const SOLID_TIPS := {
+	"Union": "Union: join the selected boards into one",
+	"Subtract": "Subtract: cut the other boards out of the first picked (the cutter)",
+	"Intersect": "Intersect: keep only where the selected boards overlap",
+	"Trim": "Trim: cut the other boards with the first picked, which stays (the cutter)"}
 var _pick_list: PanelContainer      # a tool's list of picks at the top of the view (Fillet's, I94)
 var _pick_rows: VBoxContainer
 
@@ -192,6 +200,62 @@ func sync_variant_faces() -> void:
 		if icon != null: b.icon = icon
 
 
+func _solid_id(kind: String) -> String:
+	return "solid_" + kind.to_lower()
+
+
+func _make_solid_group(row: Control) -> void:
+	"""The Solid button and its arrow (H355), after the tool segments: the button repeats the last operation on the
+	selection, the arrow's menu (the menu bar's SOLID_TOOLS list) runs one at once and becomes the button's face."""
+	var group := HBoxContainer.new()
+	group.add_theme_constant_override("separation", 0)
+	solid_button = Button.new()
+	solid_button.focus_mode = Control.FOCUS_NONE
+	solid_button.pressed.connect(m.menus.run.bind("solid"))
+	group.add_child(solid_button)
+	solid_arrow = Button.new()
+	solid_arrow.theme_type_variation = "SegmentArrow"
+	solid_arrow.focus_mode = Control.FOCUS_NONE
+	solid_arrow.set_meta("icon_scale", 0.45)
+	set_button_face(solid_arrow, "arrow_down", "Solid tools", "Solid tools: Union, Subtract, Intersect, Trim")
+	solid_arrow.pressed.connect(open_solid_menu)
+	group.add_child(solid_arrow)
+	row.add_child(group)
+	sync_solid_face()
+	update_solid_button(false)
+
+
+func sync_solid_face() -> void:
+	var kind: String = m.menus.solid_last
+	set_button_face(solid_button, _solid_id(kind), "Solid: " + kind, SOLID_TIPS[kind])
+
+
+func update_solid_button(ready: bool) -> void:
+	"""Grey the button and arrow items until two boards are selected (the menu bar's rule)."""
+	if solid_button == null: return
+	solid_button.disabled = not ready
+	solid_arrow.disabled = not ready
+
+
+func open_solid_menu() -> void:
+	var menu := _solid_menu
+	menu.clear()
+	var ready: bool = m.menus.solid_ready()
+	var i := 0
+	for kind in m.menus.SOLID_TOOLS:
+		menu.add_icon_check_item(icon_for(_solid_id(kind)), kind, i)
+		menu.set_item_checked(i, kind == m.menus.solid_last)
+		menu.set_item_disabled(i, not ready)
+		menu.set_item_tooltip(i, SOLID_TIPS[kind])
+		i += 1
+	menu.reset_size()
+	menu.popup(Rect2i(Vector2i(int(solid_button.get_global_rect().position.x), int(solid_arrow.get_global_rect().end.y) + 2), Vector2i.ZERO))
+
+
+func pick_solid(index: int) -> void:
+	m.menus.run_solid(m.menus.SOLID_TOOLS[index])
+
+
 func _segments(items: Array, toggles: bool) -> PanelContainer:
 	var track := PanelContainer.new()
 	track.add_theme_stylebox_override("panel", box(c(Color(0.86, 0.86, 0.88), Color(0.24, 0.24, 0.26)), 7, Color(0, 0, 0, 0), 0, Vector2(2, 2)))
@@ -357,6 +421,7 @@ func make_ui() -> void:
 	_bar.add_child(row)
 	var registry := preload("res://tool_registry.gd")
 	row.add_child(_segments(m.tool_list.map(func(t): return [registry.menu_label(t), t["id"], t["tip"]]), false))
+	_make_solid_group(row)
 	var command := func(label: String, tag: String, key: String, tip := "") -> Array:
 		var suffix := " (%s)" % key
 		return [label + suffix, tag, (label if tip.is_empty() else tip) + suffix]
@@ -380,6 +445,10 @@ func make_ui() -> void:
 	_variant_menu.add_theme_constant_override("icon_max_width", 22)
 	_variant_menu.id_pressed.connect(_variant_picked)
 	root.add_child(_variant_menu)
+	_solid_menu = PopupMenu.new()
+	_solid_menu.add_theme_constant_override("icon_max_width", 22)
+	_solid_menu.id_pressed.connect(pick_solid)
+	root.add_child(_solid_menu)
 	_make_toolbar_hint(root, bar_style.bg_color)
 	_make_pick_list(root)
 	m.properties_panel = load("res://property_panel.gd").new()

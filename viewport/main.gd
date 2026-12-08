@@ -636,6 +636,7 @@ func _apply_context() -> void: pres.apply_context()
 func _on_selection_changed() -> void:
 	if properties_panel != null and properties_panel.visible: _request_properties()
 	pres.show_selection()
+	ui.update_solid_button(menus.solid_ready())
 	if not sel.selection.is_empty(): measure.stop_typing()   # selecting boards again gives Delete back to them (I48)
 
 
