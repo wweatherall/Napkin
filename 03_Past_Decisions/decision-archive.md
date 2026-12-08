@@ -370,6 +370,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T299 | Curve: a variant under the Line tool drawing FreeCAD Sketcher's own cubic B-spline by c... | Done |
 | T302 | Feedback box: one click saves William's note with a screenshot, his last keys and mouse... | Done |
 | T305 | Worker tooling from the H359 digest: dense plan for new worker modules, quick-test --se... | Done |
+| T306 | Move's draft honours a live fit: a board moved along its fit axis stretches with its fi... | Done |
 
 ## Details
 
