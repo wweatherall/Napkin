@@ -615,3 +615,10 @@
 ### 2026-12-07 22:34 — H366 (gemini, c071ed91-d397-4ff2-9757-4d300e2e9686, first submit)
 - **How was working on this job in our code base?** The brief and tools worked smoothly; registry.gd's icon and fixed-label checks plus models.gd's menu check caught our new toolbar button and Help menu right away.
 - **Any improvements you can think of?** Ensure GET_A_JOB.py prints the exact same numbered items as docs/handoff/H0NN-*.md (item 5 about bundle read-marking and queue_feedback_digest was in docs/handoff/H366-feedback-box.md on main but omitted from GET_A_JOB.py's stdout).
+### 2026-12-07 20:59 — H359 (gemini, 5393648b-5f03-4e5d-9156-789006103448, first submit)
+- **How was working on this job in our code base?** Digest brief was clear and fast; reading only the 10 listed entries in docs/worker-feedback.md and checking main's exact lines took just a couple of targeted reads, and tools-scope quicktest ran in 34 s.
+- **Any improvements you can think of?** none
+
+### 2026-12-07 22:40 — H367 (gemini, 3017b236-1670-4d79-9653-835c642c8f70, first submit)
+- **How was working on this job in our code base?** The brief's line numbers and references to H359's digest made all six items straightforward to locate and implement; the one subtle detail was RUN_ONE_TEST.sh needing '--' before extra args for freecadcmd/godot.
+- **Any improvements you can think of?** None — all six fixes are now in place for future workers.

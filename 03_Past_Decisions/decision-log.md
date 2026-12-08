@@ -452,7 +452,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T302 | Feedback box: one click saves William's note with a screenshot, his last keys and mouse... | Open |
 | T303 | Big-model speed check: a 200-board micro-benchmark in tools/ so a data-model or sync jo... | Parked |
 | T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |
-| T305 | Worker tooling from the H359 digest: dense plan for new worker modules, quick-test --se... | On the board (H367) |
+| T305 | Worker tooling from the H359 digest: dense plan for new worker modules, quick-test --se... | Open |
 
 ## Tunables
 

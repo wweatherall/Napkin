@@ -131,7 +131,18 @@ else:
 """
 
 
-def run_probe(script, script_args=(), gui_image=None, width=1280, height=800, timeout=120):
+def _drop_recompute_progress(text):
+    """Drop FreeCAD's 'Recompute ... %' progress lines (splitting on \\r as well as \\n)."""
+    lines = []
+    for line in text.splitlines(keepends=True):
+        parts = line.split("\r")
+        kept = [p for p in parts if not re.match(r"^\s*Recompute\b.*%\s*$", p)]
+        if kept:
+            lines.append("\r".join(kept))
+    return "".join(lines)
+
+
+def run_probe(script, script_args=(), gui_image=None, width=1280, height=800, timeout=120, quiet=False):
     """Run a probe script in freecadcmd (or freecad --gui) with isolated -u/-s config."""
     script_path = Path(script).resolve()
     if not script_path.is_file():
@@ -174,17 +185,22 @@ def run_probe(script, script_args=(), gui_image=None, width=1280, height=800, ti
                 rc = int(status_file.read_text(encoding="utf-8").strip())
             except ValueError:
                 pass
+        out_text = proc.stdout or ""
+        err_text = proc.stderr or ""
+        if quiet:
+            out_text = _drop_recompute_progress(out_text)
+            err_text = _drop_recompute_progress(err_text)
         if tb:
             # Print non-traceback stdout lines if any, then print the first traceback plainly.
-            if proc.stdout:
-                print(proc.stdout, end="" if proc.stdout.endswith("\n") else "\n")
+            if out_text:
+                print(out_text, end="" if out_text.endswith("\n") else "\n")
             print(tb, file=sys.stderr)
             return rc if rc != 0 else 1
 
-        if proc.stdout:
-            print(proc.stdout, end="" if proc.stdout.endswith("\n") else "\n")
-        if proc.stderr:
-            print(proc.stderr, end="" if proc.stderr.endswith("\n") else "\n", file=sys.stderr)
+        if out_text:
+            print(out_text, end="" if out_text.endswith("\n") else "\n")
+        if err_text:
+            print(err_text, end="" if err_text.endswith("\n") else "\n", file=sys.stderr)
         return rc
 
 
@@ -198,12 +214,13 @@ def main(argv=None):
     parser.add_argument("--width", type=int, default=1280, help="Image width for --gui (default: 1280)")
     parser.add_argument("--height", type=int, default=800, help="Image height for --gui (default: 800)")
     parser.add_argument("--timeout", type=int, default=120, help="Timeout in seconds (default: 120)")
+    parser.add_argument("--quiet", action="store_true", help="Drop FreeCAD's 'Recompute ... %%' progress lines")
     args = parser.parse_args(argv)
     extra = list(args.script_args)
     if extra and extra[0] == "--":
         extra = extra[1:]
     return run_probe(args.script, extra, gui_image=args.gui, width=args.width, height=args.height,
-                     timeout=args.timeout)
+                     timeout=args.timeout, quiet=args.quiet)
 
 
 if __name__ == "__main__":

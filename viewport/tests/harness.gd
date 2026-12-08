@@ -5,6 +5,7 @@ const Main := preload("res://main.gd")
 var m: Main
 var quick := false
 var _q := [0, 0]
+var _q_sec_start := [0, 0]
 var _q_section := ""
 var _q_times := []
 var _q_mark := 0
@@ -286,7 +287,11 @@ func _fresh(name: String, ops := [], own_file := false) -> void:
 func _q_lap(name: String) -> void:
 	"""Start timing a new section (the quick test prints where its time goes)."""
 	var now := Time.get_ticks_msec()
-	if _q_section != "": _q_times.append([_q_section, now - _q_mark])
+	if _q_section != "":
+		_q_times.append([_q_section, now - _q_mark])
+		print("QUICK section %s: %d passed, %d failed (%.1f s)" % [
+			_q_section, _q[0] - _q_sec_start[0], _q[1] - _q_sec_start[1], (now - _q_mark) / 1000.0])
+	_q_sec_start = [_q[0], _q[1]]
 	_q_section = name
 	_q_mark = now
 

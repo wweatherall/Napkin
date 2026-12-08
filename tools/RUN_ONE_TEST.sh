@@ -1,13 +1,13 @@
 #!/bin/bash
 # Run one test file the way tools/featuretest.sh runs it and print its summary line.
-#   tools/RUN_ONE_TEST.sh <test-file>   exit status 0 = passed (0 failed and summary printed)
+#   tools/RUN_ONE_TEST.sh <test-file> [args...]   exit status 0 = passed (0 failed and summary printed)
 if [ $# -lt 1 ] || [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
-  echo "usage: tools/RUN_ONE_TEST.sh <test-file>"
+  echo "usage: tools/RUN_ONE_TEST.sh <test-file> [args...]"
   [ $# -lt 1 ] && exit 2 || exit 0
 fi
 ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
 cd "$ROOT" || exit 1
-f=$1
+f=$1; shift
 case "$f" in
   "$ROOT"/*) f=${f#"$ROOT"/} ;;
   ./*) f=${f#./} ;;
@@ -27,7 +27,15 @@ fi
 OUT=$(make_test_output one) || exit 1
 export GIT_CEILING_DIRECTORIES=$(cd "$(dirname "$OUT")" && pwd -P)
 mkdir -p "$OUT/$TEST_NAME" || exit 1
-TESTDIR="$OUT/$TEST_NAME" run_test_command $TEST_CMD > "$OUT/$TEST_NAME.log" 2>&1; RC=$?
+EXTRA=()
+if [ $# -gt 0 ]; then
+  if { [ "$TEST_RUNNER" = "freecadcmd" ] || [ "$TEST_RUNNER" = "godot" ]; } && [ "$1" != "--" ]; then
+    EXTRA=(-- "$@")
+  else
+    EXTRA=("$@")
+  fi
+fi
+TESTDIR="$OUT/$TEST_NAME" run_test_command $TEST_CMD "${EXTRA[@]}" > "$OUT/$TEST_NAME.log" 2>&1; RC=$?
 grep -E "^FAIL" "$OUT/$TEST_NAME.log" | sed "s/^/[$TEST_NAME] /"
 s=$(grep -E "$TAG" "$OUT/$TEST_NAME.log" | head -1)
 if [ -n "$s" ]; then

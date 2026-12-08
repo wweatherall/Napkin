@@ -6,6 +6,9 @@
 #   tools/quicktest.sh            the lanes side by side
 #   tools/quicktest.sh --one      every section in one window, one after another (as before T49)
 #   tools/quicktest.sh --lane N   run only viewport lane N (1..6)
+#   tools/quicktest.sh --section <name>  run one quick section in one window
+#   tools/quicktest.sh --appearance=light|dark  force light or dark appearance
+#   tools/quicktest.sh --shots=<dir>     write viewport screenshots here
 #   tools/quicktest.sh --full     all feature tests and the viewport lanes
 #   tools/quicktest.sh --viewport-only  run the viewport lanes after the caller has checked parsing
 # If anything fails, run tools/fulltest.sh. Exit status 0 = all passed.
@@ -19,6 +22,9 @@ set_test_tmpdir || exit 1
 GD=/Applications/Godot.app/Contents/MacOS/Godot
 LANES=6
 LANE=0
+SECTION=""
+APPEARANCE=""
+SHOTS_DIR=""
 VIEWPORT_ONLY=0
 FEATURE_ARGS=(--dense)
 while [ $# -gt 0 ]; do
@@ -26,11 +32,23 @@ while [ $# -gt 0 ]; do
     --one) LANES=0 ;;
     --lane=*) LANE="${1#--lane=}" ;;
     --lane) shift; LANE="${1:-0}" ;;
+    --section=*) SECTION="${1#--section=}" ;;
+    --section) shift; SECTION="${1:-}" ;;
+    --appearance=*) APPEARANCE="${1#--appearance=}" ;;
+    --appearance) shift; APPEARANCE="${1:-}" ;;
+    --shots=*) SHOTS_DIR="${1#--shots=}" ;;
+    --shots) shift; SHOTS_DIR="${1:-}" ;;
     --viewport-only) VIEWPORT_ONLY=1 ;;
     --full|--full-features) FEATURE_ARGS=() ;;
   esac
   shift
 done
+if [ -n "$APPEARANCE" ] && [ "$APPEARANCE" != "light" ] && [ "$APPEARANCE" != "dark" ]; then
+  echo "quicktest: --appearance must be light or dark (got $APPEARANCE)"; exit 1
+fi
+if [ -n "$SECTION" ]; then
+  LANES=0; LANE=0
+fi
 if [ "$LANE" -gt 0 ] 2>/dev/null; then
   [ "$LANE" -le "$LANES" ] || { echo "quicktest: --lane must be 1..$LANES (got $LANE)"; exit 1; }
 elif [ "$LANE" != "0" ]; then
@@ -67,11 +85,19 @@ if [ "$VIEWPORT_ONLY" -eq 0 ]; then
 fi
 viewport_tests() {
   PIDS=(); WATCHED=()
-  if [ "$LANE" -gt 0 ]; then RUNS=("--quick-lane=$LANE"); elif [ $LANES -eq 0 ]; then RUNS=(""); else RUNS=(); for i in $(seq 1 $LANES); do RUNS+=("--quick-lane=$i"); done; fi
+  if [ -n "$SECTION" ]; then RUNS=("--section=$SECTION"); elif [ "$LANE" -gt 0 ]; then RUNS=("--quick-lane=$LANE"); elif [ $LANES -eq 0 ]; then RUNS=(""); else RUNS=(); for i in $(seq 1 $LANES); do RUNS+=("--quick-lane=$i"); done; fi
+  EXTRA_GD_ARGS=()
+  [ -n "$APPEARANCE" ] && EXTRA_GD_ARGS+=("--appearance=$APPEARANCE")
   for i in "${!RUNS[@]}"; do
-    D="$OUT/vp$((i + 1))"; mkdir -p "$D/out" "$D/shots"
+    D="$OUT/vp$((i + 1))"; mkdir -p "$D/out"
+    if [ -n "$SHOTS_DIR" ]; then
+      if [ "${#RUNS[@]}" -eq 1 ]; then S_DIR="$SHOTS_DIR"; else S_DIR="$SHOTS_DIR/vp$((i + 1))"; fi
+    else
+      S_DIR="$D/shots"
+    fi
+    mkdir -p "$S_DIR"
     rm -f "$D/lane.started"
-    in_lane --started "$D/lane.started" -- "$GD" --path viewport --position 1000,600 --log-file "$D/engine.log" -- --quicktest ${RUNS[$i]} --out="$D/out" --shots="$D/shots" --worker-log="$D/worker.log" \
+    in_lane --started "$D/lane.started" -- "$GD" --path viewport --position 1000,600 --log-file "$D/engine.log" -- --quicktest ${RUNS[$i]} --out="$D/out" --shots="$S_DIR" --worker-log="$D/worker.log" "${EXTRA_GD_ARGS[@]}" \
       > "$D.log" 2>&1 &
     PIDS+=($!); WATCHED+=("$!=$D/lane.started")
   done
@@ -84,6 +110,7 @@ viewport_tests() {
   for i in "${!PIDS[@]}"; do
     sed -n "s/^QUICK .* in \(.*\)$/TIMING quick lane $((i + 1)): \1/p" "$OUT/vp$((i + 1)).log"
   done
+  [ -n "$SECTION" ] && grep -h "^QUICK section " "$OUT"/vp*.log 2>/dev/null || true
   cat "$OUT"/stopped.log 2>/dev/null
   grep -hE "QUICK FAIL|SCRIPT ERROR" "$OUT"/vp*.log && VP=1
   # one summary: checks added up over the lanes, the slowest lane's time

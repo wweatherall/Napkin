@@ -791,6 +791,15 @@ def _take(cwd, agent, session, now=None, out=print):
         named = sorted(set(re.findall(r"\bH\d{3}\b", brief_text)) - {job["id"]})
         pending = [(h, now_st["jobs"][h].get("state")) for h in named
                    if now_st["jobs"].get(h, {}).get("state") not in (None, "merged")]
+    if pending:
+        archive_r = git(root, "show", f"main:{handoff.ARCHIVE}")
+        archive_text = archive_r.stdout if archive_r.returncode == 0 else ""
+        pending = [
+            (h, state) for h, state in pending
+            if not re.search(rf"^### {re.escape(h)}\b", archive_text, re.M)
+            and not git(root, "log", "main", "--merges", "-E", "--grep",
+                        rf"(^|[^0-9]){re.escape(h)}([^0-9]|$)", "--format=%H", "-n", "1").stdout.strip()
+        ]
     for h, state in pending:
         out(f"note: {h}, named in this brief, isn't merged yet ({state}): what it adds isn't on main"
             + (f"; your branch starts from {base_ref}" if base_ref != "main" else ""))
