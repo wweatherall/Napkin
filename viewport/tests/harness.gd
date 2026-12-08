@@ -278,6 +278,8 @@ func _fresh(name: String, ops := [], own_file := false) -> void:
 	m.sync()
 	await _wait_confirm()
 	m.tools["rect"].rotated = false
+	m.tools["arc"].centre = false          # T290: variants stay between tools, so a fresh model starts from the defaults
+	m.tools["push"].separate = false
 	m.set_tool("rect")
 	_q_fresh_ms += Time.get_ticks_msec() - _q_mark
 

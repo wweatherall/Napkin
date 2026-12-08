@@ -14,6 +14,13 @@ Its toolbar icon is `viewport/icons/<id>.svg` (and `<id>_dark.svg` for the dark 
 (H323; a tool with none shows its text label). `viewport/icons/build_icons.py` writes the set and
 `python3 tools/check_icon_contrast.py` checks every outline against the toolbar's backgrounds (3:1).
 A key the tool handles only while active stays in its `key(e)`; other shortcuts stay in keys.gd.
+Variants (T290, H354): a tool whose modes you pick before using it declares `const VARIANTS := [{"id", "label", "keys", "icon"}, ...]`
+beside `TOOL` (first = default) and answers `variant()` and `set_variant(id)`. `tool_registry.gd` adds them to the TOOL dictionary
+(`t["variants"]`); `ui.gd` puts a down arrow after the tool's button (menu, current one ticked), `menus.gd` a "<Tool> Variants" Tools
+submenu (tags `variant:<tool>:<id>`), and the button wears the current variant's `icon` (`ui.sync_variant_faces`, run with the toolbar hint). Keys
+that toggle a mode call `set_variant` so the icon follows. Gesture keys (axis lock, Tab, the fit end) are not variants. Rectangle, Arc and
+Push/Pull keep the last pick between tools; Move's Copy and Mirror last only while Move is active, as before. Variant icons are made by
+`icons/build_icons.py` like the rest.
 The viewport guide (`../CLAUDE.md`) covers drafts, waves and the rules for drawing.
 
 ## The interface (`tool.gd`, the base every tool extends)

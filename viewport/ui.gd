@@ -17,6 +17,8 @@ var _bar: PanelContainer
 var _status: PanelContainer
 var _toolbar_note: PanelContainer
 var _toolbar_note_text: Label
+var variant_arrows := {}      # tool id -> its down-arrow button (T290)
+var _variant_menu: PopupMenu  # the one menu every arrow opens
 var _pick_list: PanelContainer      # a tool's list of picks at the top of the view (Fillet's, I94)
 var _pick_rows: VBoxContainer
 
@@ -82,6 +84,13 @@ func _make_theme() -> Theme:
 	t.set_stylebox("pressed", "Segment", sel)
 	t.set_stylebox("hover_pressed", "Segment", sel)
 	t.set_stylebox("focus", "Segment", StyleBoxEmpty.new())
+	# the little down arrow beside a tool with variants (T290): a narrow flat segment
+	t.set_type_variation("SegmentArrow", "Button")
+	var arrow_pad := Vector2(1, 3)
+	t.set_stylebox("normal", "SegmentArrow", box(Color(0, 0, 0, 0), 5, Color(0, 0, 0, 0), 0, arrow_pad))
+	for st in ["hover", "pressed", "hover_pressed"]:
+		t.set_stylebox(st, "SegmentArrow", box(c(Color(0, 0, 0, 0.08), Color(1, 1, 1, 0.1)), 5, Color(0, 0, 0, 0), 0, arrow_pad))
+	t.set_stylebox("focus", "SegmentArrow", StyleBoxEmpty.new())
 	t.set_type_variation("Quiet", "Label")
 	t.set_color("font_color", "Quiet", c(Color(0.43, 0.43, 0.45), Color(0.62, 0.62, 0.65)))
 	t.set_font_size("font_size", "Quiet", 11)
@@ -117,8 +126,12 @@ func set_button_face(b: Button, id: String, label: String, tip: String) -> void:
 		b.text = label
 		return
 	b.icon = icon
-	b.add_theme_constant_override("icon_max_width", icon_px)
+	b.add_theme_constant_override("icon_max_width", _icon_width(b))
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+func _icon_width(b: Button) -> int:
+	return int(icon_px * float(b.get_meta("icon_scale", 1.0)))
 
 
 func set_icon_px(px: int) -> void:
@@ -130,7 +143,53 @@ func set_icon_px(px: int) -> void:
 		var icon := icon_for(b.get_meta("icon_id"))
 		if icon == null: continue
 		b.icon = icon
-		b.add_theme_constant_override("icon_max_width", icon_px)
+		b.add_theme_constant_override("icon_max_width", _icon_width(b))
+
+
+func _variant_arrow(tool_id: String) -> Button:
+	"""The down arrow beside a tool's button (T290): it opens the menu of that tool's variants."""
+	var label: String = m.tool_info[tool_id]["label"]
+	var a := Button.new()
+	a.theme_type_variation = "SegmentArrow"
+	a.focus_mode = Control.FOCUS_NONE
+	a.set_meta("icon_scale", 0.45)
+	set_button_face(a, "arrow_down", label + " variants", "%s variants: pick how it works" % label)
+	a.pressed.connect(open_variant_menu.bind(tool_id))
+	variant_arrows[tool_id] = a
+	return a
+
+
+func open_variant_menu(tool_id: String) -> void:
+	"""Open tool_id's variants under its arrow: each item has its icon, name and key, the current one ticked."""
+	var menu := _variant_menu
+	menu.clear()
+	menu.set_meta("tool", tool_id)
+	var current: String = m.tools[tool_id].variant()
+	var i := 0
+	for v in m.tool_info[tool_id]["variants"]:
+		menu.add_icon_check_item(icon_for(v["icon"]), "%s    %s" % [v["label"], v["keys"]], i)
+		menu.set_item_checked(i, v["id"] == current)
+		menu.set_item_metadata(i, v["id"])
+		i += 1
+	var arrow: Button = variant_arrows[tool_id]
+	var r := arrow.get_global_rect()
+	menu.reset_size()
+	menu.popup(Rect2i(Vector2i(int(tool_buttons[tool_id].get_global_rect().position.x), int(r.end.y) + 2), Vector2i.ZERO))
+
+
+func _variant_picked(index: int) -> void:
+	m.menus.pick_variant(_variant_menu.get_meta("tool"), _variant_menu.get_item_metadata(index))
+
+
+func sync_variant_faces() -> void:
+	"""Each variant tool's button wears the icon of its current variant (a key may have changed it)."""
+	for id in variant_arrows:
+		var v: Dictionary = preload("res://tool_registry.gd").variant_of(m.tool_info[id], m.tools[id].variant())
+		var b: Button = tool_buttons[id]
+		if v.is_empty() or b.get_meta("icon_id") == v["icon"]: continue
+		b.set_meta("icon_id", v["icon"])
+		var icon := icon_for(v["icon"])
+		if icon != null: b.icon = icon
 
 
 func _segments(items: Array, toggles: bool) -> PanelContainer:
@@ -150,6 +209,7 @@ func _segments(items: Array, toggles: bool) -> PanelContainer:
 		b.pressed.connect(m.menus.run.bind(it[1]))
 		row.add_child(b)
 		(_toggle_buttons if toggles else tool_buttons)[it[1]] = b
+		if not toggles and not m.tool_info[it[1]]["variants"].is_empty(): row.add_child(_variant_arrow(it[1]))
 	return track
 
 
@@ -232,6 +292,7 @@ func _make_pick_list(root: Control) -> void:
 
 
 func update_toolbar_hint(text: String) -> void:
+	sync_variant_faces()
 	if text == "":
 		_toolbar_note.hide()
 		return
@@ -315,6 +376,10 @@ func make_ui() -> void:
 		m.properties_panel.visible = not m.properties_panel.visible
 		if m.properties_panel.visible: m._request_properties())
 	row.add_child(properties_button)
+	_variant_menu = PopupMenu.new()
+	_variant_menu.add_theme_constant_override("icon_max_width", 22)
+	_variant_menu.id_pressed.connect(_variant_picked)
+	root.add_child(_variant_menu)
 	_make_toolbar_hint(root, bar_style.bg_color)
 	_make_pick_list(root)
 	m.properties_panel = load("res://property_panel.gd").new()

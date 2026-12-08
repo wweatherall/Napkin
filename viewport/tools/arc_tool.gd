@@ -8,6 +8,10 @@ extends "res://tools/tool.gd"
 const Palette := preload("res://palette.gd")
 const Presenter := preload("res://presenter.gd")
 const TOOL := {"id": "arc", "label": "Arc", "tip": "Arc (A)", "key": KEY_A, "order": 38, "show_links": true}
+const VARIANTS := [
+	{"id": "two_point", "label": "2-Point Arc", "keys": "A", "icon": "arc"},
+	{"id": "centre", "label": "Centre Arc", "keys": "A, A", "icon": "arc_centre"},
+]   # T290: the toolbar arrow and the Tools submenu
 const LINE_COLOR := Palette.DRAWING_LINE
 const TANGENT_COLOR := Color.MAGENTA
 const GUIDE_COLOR := Color(0.95, 0.72, 0.30)
@@ -24,7 +28,6 @@ var _idle_same_as_last := false
 
 func reset() -> void:
 	_clear_gesture()
-	if ctx != null and not ctx.ui.tool_active("arc"): centre = false
 
 
 func _clear_gesture() -> void:
@@ -39,6 +42,23 @@ func _clear_gesture() -> void:
 
 func busy() -> bool:
 	return stage != Stage.FIRST_POINT
+
+
+func variant() -> String:
+	return "centre" if centre else "two_point"
+
+
+func set_variant(id: String) -> void:
+	_clear_gesture()
+	centre = id == "centre"
+	ctx.view.hide_marker()
+	ctx.ui.refresh_hint()
+	ctx.ui.refresh_measurements()
+	ctx.ui.refresh_tip(ctx.pick.cursor())
+
+
+func toolbar_hint() -> String:
+	return "A = %s" % ("2-Point Arc" if centre else "Centre Arc")
 
 
 func tip() -> String:
@@ -58,12 +78,7 @@ func key(event: InputEventKey) -> bool:
 		return false
 	# Once typing a length, letters can belong to its unit.
 	if not ctx.ui.typed_text().is_empty(): return false
-	_clear_gesture()
-	centre = not centre
-	ctx.view.hide_marker()
-	ctx.ui.refresh_hint()
-	ctx.ui.refresh_measurements()
-	ctx.ui.refresh_tip(ctx.pick.cursor())
+	set_variant("two_point" if centre else "centre")
 	return true
 
 

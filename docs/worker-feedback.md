@@ -571,3 +571,7 @@
 ### 2026-12-07 15:21 — H351 (gemini, 5fc75e0c-fe26-43f8-aac9-160770bdd2ea, first submit)
 - **How was working on this job in our code base?** Measuring all 5 items upfront on the 200-board fixture was super clear and immediately caught that 3 of 5 (H255 autosaves, H266 content-named meshes, H266 wave warm-up) were already done on main; benchmarking candidate shape fingerprints before coding caught that Face.Area/CenterOfMass took 1.8 s while exportBrepToString()+sha1 took 69 ms and is exact.
 - **Any improvements you can think of?** Note in H351-style backlog briefs which prior jobs (H255, H266) already landed parts of the work, or keep the measure-first instruction (which worked great here). Also a helper flag on freecad_probe.py to suppress FreeCAD's Recompute percentage spam would make timing logs much cleaner to read.
+
+### 2026-12-07 19:00 — H354 (claude, claude-ash-1207-180709, first submit)
+- **How was working on this job in our code base?** The brief was clear; the design-first step with William's answer worked well. Sticky variants collided with existing per-gesture behaviour (Push/Pull Option, Move Copy), which only the quick test showed; the brief could name which modes are one-shot.
+- **Any improvements you can think of?** A way to run one quick section with --shots and light/dark choice would have saved a full quick run for the screenshots.

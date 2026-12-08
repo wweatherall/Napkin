@@ -10,6 +10,12 @@ extends "res://tools/tool.gd"
 
 const TOOL := {"id": "move", "label": "Move", "tip": "Move (M)", "key": KEY_M, "order": 50, "show_links": true}   # the toolbar, the Tools menu and the key (tool_registry.gd)
 
+const VARIANTS := [
+	{"id": "move", "label": "Move", "keys": "M", "icon": "move"},
+	{"id": "copy", "label": "Copy", "keys": "⌥ tap", "icon": "move_copy"},
+	{"id": "mirror", "label": "Mirror", "keys": "⇧ tap", "icon": "move_mirror"},
+	{"id": "mirror_copy", "label": "Mirror copy", "keys": "⌥ + ⇧", "icon": "move_mirror_copy"},
+]   # T290: the toolbar arrow and the Tools submenu
 var state := {}
 var copy := false
 var mirror := false
@@ -30,6 +36,17 @@ func reset() -> void:
 
 func hint() -> String:
 	return "Move: grab a point on a board, click or type a distance. Ctrl/Option = copy, Shift = mirror, arrows lock axis. After a copy: 5x or /5"
+
+
+func variant() -> String:
+	if copy and mirror: return "mirror_copy"
+	return "copy" if copy else ("mirror" if mirror else "move")
+
+
+func set_variant(id: String) -> void:
+	copy = id in ["copy", "mirror_copy"]
+	mirror = id in ["mirror", "mirror_copy"]
+	_refresh_mode()
 
 
 func toolbar_hint() -> String:
