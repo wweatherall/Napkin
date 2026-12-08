@@ -77,6 +77,16 @@ with tempfile.TemporaryDirectory() as tmp:
           and str(b2 / "worker.log") in out
           and str(b2 / "godot.log") in out,
           out + r_one.stderr)
+    check("reading a bundle marks it read", (b2 / "read").exists() and not (b1 / "read").exists())
+
+    sys.path.insert(0, HERE)
+    import job
+    unread = job.unread_william_bundles(str(root))
+    check("unread_william_bundles skips read bundles", unread == [b1.name], unread)
+    brief = job.digest_brief("H999", ["k1"], "2026-12-07", bundle_names=unread)
+    check("digest_brief lists unread bundles and reader step",
+          "READ_WILLIAMS_FEEDBACK.py" in brief and job.digest_bundle_names(brief) == [b1.name],
+          brief)
 
 print(f"READ WILLIAMS FEEDBACK TESTS: {passed} passed, {failed} failed")
 raise SystemExit(1 if failed else 0)

@@ -1430,20 +1430,53 @@ def mismatches(cwd, out=print):
     return 0
 
 
-def digest_brief(jid, keys, date, mismatch_groups=()):
+BUNDLE_KEY_PREFIX = "- bundle: "
+
+
+def _william_feedback_dir(feedback_dir=None):
+    if feedback_dir:
+        return feedback_dir
+    return os.environ.get("NAPKIN_FEEDBACK_DIR", os.path.expanduser("~/Documents/Napkin/Feedback"))
+
+
+def unread_william_bundles(feedback_dir=None):
+    root = _william_feedback_dir(feedback_dir)
+    if not os.path.isdir(root):
+        return []
+    out = []
+    for name in sorted(os.listdir(root), reverse=True):
+        p = os.path.join(root, name)
+        if not os.path.isdir(p) or os.path.exists(os.path.join(p, "read")):
+            continue
+        if any(os.path.exists(os.path.join(p, f)) for f in ("note.txt", "state.json", "input.json")):
+            out.append(name)
+    return out
+
+
+def digest_brief(jid, keys, date, mismatch_groups=(), bundle_names=()):
     """The handoff entry for a digest job over these feedback and mismatch entry keys (P93)."""
     listed = "\n".join(FEEDBACK_KEY_PREFIX + k for k in keys)
     count = len(keys) + sum(len(rows) for _, rows in mismatch_groups)
-    mismatch_request = ""
+    next_step = 6
+    extra_requests = ""
     if mismatch_groups:
         for kind, rows in mismatch_groups:
             listed += f"\n\nPrediction mismatches — {kind}\n"
             listed += "\n".join(FEEDBACK_KEY_PREFIX + key for key, _ in rows)
-        mismatch_request = (
-            "6. Read the local mismatch records printed with this brief when claiming the job "
+        extra_requests += (
+            f"{next_step}. Read the local mismatch records printed with this brief when claiming the job "
             "(also available with `python3 tools/job.py mismatches`). "
             "For each action kind, identify a prediction still wrong on main or cite the fix. "
             "Keep model paths and raw records in the local log.\n"
+        )
+        next_step += 1
+    if bundle_names:
+        listed += "\n\nWilliam's feedback\n"
+        listed += "\n".join(BUNDLE_KEY_PREFIX + name for name in bundle_names)
+        extra_requests += (
+            f"{next_step}. Read each listed William feedback bundle with "
+            "`python3 tools/READ_WILLIAMS_FEEDBACK.py \"<name>\"`, reproduce it, make the P22 fix if it is one, "
+            "else write a To-do (`python3 tools/RECORD_A_DECISION.py`) and ask William (`python3 tools/job.py wait`).\n"
         )
     return f"""### {jid} — Worker feedback digest: {count} entries
 
@@ -1470,7 +1503,7 @@ Request:
 4. A change that is a P22 small fix (nothing William would notice, ~30 lines, no protocol or saving) you may make
    on your branch and name in your response. Anything else stays a recommendation.
 5. Don't mark entries read: the hopper does when this job merges.
-{mismatch_request}
+{extra_requests}
 Checks: none (G15).
 
 Result line: how many entries you read, how many were already fixed, and how many recommendations you made.
@@ -1482,6 +1515,10 @@ Entries:
 
 def digest_keys(text):
     return [l[len(FEEDBACK_KEY_PREFIX):].strip() for l in text.split("\n") if l.startswith(FEEDBACK_KEY_PREFIX)]
+
+
+def digest_bundle_names(text):
+    return [l[len(BUNDLE_KEY_PREFIX):].strip() for l in text.split("\n") if l.startswith(BUNDLE_KEY_PREFIX)]
 
 
 def _is_digest(name):
@@ -1503,9 +1540,19 @@ def mark_digested_feedback(root, out=print):
         todo = [(jid, j.get("handoff")) for jid, j in st["jobs"].items()
                 if j.get("state") == "merged" and _is_digest(j.get("handoff")) and not j.get("digest_read")]
     for jid, name in todo:
-        keys = digest_keys(_merged_digest_text(root, jid, name))
-        if not keys:
+        brief_text = _merged_digest_text(root, jid, name)
+        keys = digest_keys(brief_text)
+        bundles = digest_bundle_names(brief_text)
+        if not keys and not bundles:
             continue
+        fb_dir = _william_feedback_dir()
+        for bname in bundles:
+            bpath = os.path.join(fb_dir, bname)
+            if os.path.isdir(bpath):
+                marker = os.path.join(bpath, "read")
+                if not os.path.exists(marker):
+                    with open(marker, "w", encoding="utf-8") as mf:
+                        mf.write("read\n")
         with locked(state_path(root)) as st:
             seen = st.setdefault("feedback_read", [])
             seen.extend(k for k in keys if k not in seen)
@@ -1555,7 +1602,8 @@ def queue_feedback_digest(root, now=None, out=print):
     import number_ids
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
-        f.write(digest_brief(placeholder, keys, time.strftime("%Y-%m-%d", time.localtime(now)), groups))
+        bundle_names = unread_william_bundles()
+        f.write(digest_brief(placeholder, keys, time.strftime("%Y-%m-%d", time.localtime(now)), groups, bundle_names))
     jid = number_ids.apply(root, files=[rel], out=lambda *_: None).get(placeholder)
     new_rel = rel.replace(placeholder, jid) if jid else rel
     git(root, "add", new_rel, handoff.HANDOFF)

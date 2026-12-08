@@ -196,7 +196,15 @@ def _resolve_bundle(root: Path, target: str) -> Path:
     raise FileNotFoundError(f"Feedback bundle not found: {target}")
 
 
-def print_bundle(bundle: Path) -> None:
+def mark_bundle_read(bundle: Path) -> None:
+    marker = bundle / "read"
+    if not marker.exists():
+        marker.write_text("read\n", encoding="utf-8")
+
+
+def print_bundle(bundle: Path, mark_read: bool = True) -> None:
+    if mark_read:
+        mark_bundle_read(bundle)
     print(f"Bundle: {bundle}")
     note_path = bundle / "note.txt"
     note = note_path.read_text(encoding="utf-8", errors="replace").strip() if note_path.exists() else ""
@@ -250,6 +258,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="List and read William's Napkin feedback bundles.")
     ap.add_argument("bundle", nargs="?", help="Bundle name, path, or 'latest'")
     ap.add_argument("--latest", action="store_true", help="Show the newest bundle")
+    ap.add_argument("--no-mark", action="store_true", help="Do not mark the bundle as read")
     ap.add_argument("--dir", type=Path, default=DEFAULT_DIR, help="Feedback root directory")
     args = ap.parse_args()
 
@@ -260,7 +269,7 @@ def main() -> int:
         except FileNotFoundError as exc:
             print(str(exc))
             return 1
-        print_bundle(bundle)
+        print_bundle(bundle, mark_read=not args.no_mark)
         return 0
 
     dirs = _bundle_dirs(args.dir)
