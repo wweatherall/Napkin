@@ -239,6 +239,8 @@ the scorecard’s relative finding margin in `tools/hopper_settings.toml`.
 - An inventory of the app's features (what the user can do) covers the menu bar and actions too, not only
   `viewport/tools/`: H354 listed every tool's variants and missed the solid tools, which live only in menus.gd
   (William, 2026-12-07; H355).
+- A brief needs a `For: <size>[, agent]` line on its Author line, or the board leaves it off silently (H366 sat
+  unlisted, 2026-12-07). Check `grep H0NN BOARD.md` after committing a brief.
 - Don't commit on main while a merge (MERGE_JOB.py) runs in the background: its merge is staged, so your commit
   swallows it untested (2026-12-07). Write briefs then, and commit them after the merge finishes.
 - From the H352 digest: a brief for work outside the project (a FreeCAD contribution) names that project's
