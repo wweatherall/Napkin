@@ -1,9 +1,12 @@
-"""Connect (Loft): PartDesign::AdditiveLoft between two or more drawings or board faces (H373, T295).
+"""Connect (Loft) and Sweep: PartDesign::AdditiveLoft and AdditivePipe (H373, H374, T295).
 
-Auto-discovered `LoftActions`: `op_loft` builds a `PartDesign::AdditiveLoft` inside the first section's
-`PartDesign::Body` when the first section is a board's face, or in a new `PartDesign::Body` otherwise.
-Drawing sections stay live `Sketcher::SketchObject`s inside the Body (retaining `RectId`) so editing a
-drawing updates the loft. Entry points: op_loft."""
+Auto-discovered `LoftActions`:
+- `op_loft` builds a `PartDesign::AdditiveLoft` inside the first section's `PartDesign::Body`
+  when the first section is a board's face, or in a new `PartDesign::Body` otherwise.
+- `op_sweep` builds a `PartDesign::AdditivePipe` sweeping a profile `{rect: id}` along a live
+  chain of `line`, `arc`, and `curve` drawings (`path`), inside the profile's board when on a
+  face, or in a new `PartDesign::Body` otherwise.
+Entry points: op_loft, op_sweep."""
 import FreeCAD as App
 import Part
 
@@ -12,23 +15,66 @@ from common import Frame, NORMAL_TOL, OpError, PICK_TOL, TOL, V, add_props, rota
 from naming import set_label
 
 
-CONTRACTS = [{
-    "type": "loft",
-    "fields": {
-        "sections": {
-            "required": True, "kind": "any",
-            "description": "Two or more sections in order, each {rect: RectId} or {face: FaceRef}.",
+CONTRACTS = [
+    {
+        "type": "loft",
+        "fields": {
+            "sections": {
+                "required": True, "kind": "any",
+                "description": "Two or more sections in order, each {rect: RectId} or {face: FaceRef}.",
+            },
+            "ruled": {"required": False, "kind": "bool", "default": False},
+            "body": {
+                "required": False, "kind": "string",
+                "description": "New BodyId when the first section is not a board's face.",
+            },
         },
-        "ruled": {"required": False, "kind": "bool", "default": False},
-        "body": {
-            "required": False, "kind": "string",
-            "description": "New BodyId when the first section is not a board's face.",
-        },
+        "refers_to": [],
+        "creates": ["id", "body"],
+        "tool": "viewport/tools/push_tool.gd",
     },
-    "refers_to": [],
-    "creates": ["id", "body"],
-    "tool": "viewport/tools/push_tool.gd",
-}]
+    {
+        "type": "sweep",
+        "fields": {
+            "profile": {
+                "required": True, "kind": "any",
+                "description": "Profile to sweep: {rect: RectId}.",
+            },
+            "path": {
+                "required": True, "kind": "[string]",
+                "description": "Line, arc, and curve drawing IDs joining end to end.",
+            },
+            "body": {
+                "required": False, "kind": "string",
+                "description": "New BodyId when the profile is not on a board's face.",
+            },
+        },
+        "refers_to": ["profile.rect", "path"],
+        "creates": ["id", "body"],
+        "tool": "viewport/tools/push_tool.gd",
+    },
+]
+
+
+class JoinedPathProxy:
+    """Live wire joining path drawings whose snapped endpoints are within TOL (H374)."""
+
+    def execute(self, obj):
+        edges = []
+        for link in obj.Sources:
+            for e in link.Shape.Edges:
+                ec = e.copy()
+                for v in ec.Vertexes:
+                    v.Tolerance = max(v.Tolerance, TOL * 2.0)
+                edges.append(ec)
+        if edges:
+            obj.Shape = Part.Wire(edges)
+
+    def dumps(self):
+        return None
+
+    def loads(self, _state):
+        return None
 
 
 def _validate_section(sec, index):
@@ -215,4 +261,158 @@ class LoftActions:
             raise OpError("loft did not form a single valid solid")
         if loft.Shape.Volume < TOL:
             raise OpError("loft has zero volume")
+        return changed
+
+    @staticmethod
+    def _edge_endpoints(edge):
+        return edge.valueAt(edge.FirstParameter), edge.valueAt(edge.LastParameter)
+
+    def _validate_sweep_path(self, path_ids, prof_pt, prof_n, prof_id):
+        if not path_ids:
+            raise OpError("sweep needs at least one path drawing")
+        if len(set(path_ids)) != len(path_ids):
+            raise OpError("sweep path drawings must be distinct")
+        objs = []
+        edges = []
+        for pid in path_ids:
+            obj = self.drawing(pid)
+            if obj is None or getattr(obj, "SSLineId", "") != pid:
+                raise OpError(f"sweep path '{pid}' is not a line, arc, or curve drawing", about=[pid])
+            sh = self.world_shape(obj)
+            if not sh.Edges:
+                raise OpError(f"sweep path '{pid}' has no edges", about=[pid])
+            objs.append(obj)
+            edges.append(sh.Edges[0])
+
+        pts = [self._edge_endpoints(e) for e in edges]
+        if len(pts) == 1:
+            d0 = abs((pts[0][0] - prof_pt).dot(prof_n))
+            d1 = abs((pts[0][1] - prof_pt).dot(prof_n))
+            if min(d0, d1) > TOL:
+                raise OpError(
+                    f"sweep path does not start on the profile's plane (offset {min(d0, d1):.3f} mm)",
+                    about=[prof_id, path_ids[0]],
+                )
+        else:
+            # Determine which end of edge 0 joins edge 1; the other end is the path start.
+            best = None
+            for i0 in (0, 1):
+                for i1 in (0, 1):
+                    g = pts[0][i0].distanceToPoint(pts[1][i1])
+                    if best is None or g < best[0]:
+                        best = (g, i0, i1)
+            gap, join0, join1 = best
+            if gap > TOL:
+                raise OpError(
+                    f"sweep path pieces '{path_ids[0]}' and '{path_ids[1]}' do not join (gap {gap:.3f} mm)",
+                    about=[path_ids[0], path_ids[1]],
+                )
+            path_start = pts[0][1 - join0]
+            cur_end = pts[1][1 - join1]
+            for idx in range(2, len(pts)):
+                d0 = cur_end.distanceToPoint(pts[idx][0])
+                d1 = cur_end.distanceToPoint(pts[idx][1])
+                if d0 <= d1:
+                    gap_i, next_end = d0, pts[idx][1]
+                else:
+                    gap_i, next_end = d1, pts[idx][0]
+                if gap_i > TOL:
+                    raise OpError(
+                        f"sweep path pieces '{path_ids[idx - 1]}' and '{path_ids[idx]}' do not join (gap {gap_i:.3f} mm)",
+                        about=[path_ids[idx - 1], path_ids[idx]],
+                    )
+                cur_end = next_end
+            d_plane = abs((path_start - prof_pt).dot(prof_n))
+            if d_plane > TOL:
+                raise OpError(
+                    f"sweep path does not start on the profile's plane (offset {d_plane:.3f} mm)",
+                    about=[prof_id, path_ids[0]],
+                )
+        return objs, edges
+
+    def op_sweep(self, op):
+        """Create a PartDesign::AdditivePipe sweeping a profile along live path drawings (H374, T295)."""
+        profile = op["profile"]
+        if not isinstance(profile, dict) or set(profile.keys()) != {"rect"} or not isinstance(profile["rect"], str) or not profile["rect"]:
+            raise OpError("sweep profile must be {rect: id}")
+        rid = profile["rect"]
+        resolved_prof = self._resolve_push_target(profile)
+        wf0, n0, on0, pl0, _loose0, geom0 = resolved_prof
+        prof_n = unit(n0)
+        prof_pt = wf0.CenterOfMass
+
+        path_ids = op["path"]
+        path_objs, path_edges = self._validate_sweep_path(path_ids, prof_pt, prof_n, rid)
+
+        oid = op["id"]
+        if on0:
+            board = self.body(on0)
+            if board is None:
+                raise OpError(f"unknown board '{on0}'", about=[on0])
+            c, fr = self.edit_frame(board)
+            if getattr(c, "TypeId", "") != "PartDesign::Body":
+                raise OpError(f"cannot sweep from '{on0}': not a PartDesign body", about=[on0])
+            if row_kind(getattr(c, "Tip", None)) in ("linear", "polar"):
+                raise OpError("cannot sweep from a face of a row; detach or make unique first", about=[on0])
+            import plane_fit
+            changed = plane_fit.family_bodies(self, board)
+        else:
+            bid = op.get("body", "")
+            if not bid:
+                raise OpError("sweep needs a body id")
+            if bid in self.bodies():
+                raise OpError(f"body '{bid}' already exists", about=[bid])
+            pose = self._board_pose(wf0, n0, pl0, geom0, profile, None)
+            c = self.new_board(bid, pose)
+            fr = Frame()
+            fr.into(pose)
+            changed = [bid]
+
+        prof_sk = self._loft_section_sketch(c, fr, profile, resolved_prof, "Profile")
+
+        sb = c.newObject("PartDesign::SubShapeBinder", "SweepSpine")
+        sb.Support = [(obj, ("Edge1",)) for obj in path_objs]
+        self.doc.recompute()
+        if len(sb.Shape.Wires) != 1 or len(sb.Shape.Edges) != len(path_objs):
+            # Tolerance-bridge tiny snapping gaps (<= TOL) via a live Part::FeaturePython in Lines
+            jp = self.doc.addObject("Part::FeaturePython", "SweepPath")
+            jp.addProperty("App::PropertyLinkList", "Sources", "Napkin")
+            jp.Sources = path_objs
+            jp.Proxy = JoinedPathProxy()
+            lines_grp = self.lines_group() if hasattr(self, "lines_group") else self.doc.getObject("Lines")
+            if lines_grp is not None:
+                lines_grp.addObject(jp)
+            jp.Visibility = False
+            self.doc.recompute()
+            sb.Support = [(jp, tuple(f"Edge{i + 1}" for i in range(len(path_objs))))]
+            self.doc.recompute()
+
+        edge_names = [f"Edge{i + 1}" for i in range(len(path_objs))]
+        pipe = c.newObject("PartDesign::AdditivePipe", "Sweep")
+        set_label(pipe, "Sweep")
+        pipe.Profile = prof_sk
+        pipe.Spine = (sb, edge_names)
+        pipe.Transition = "Right corner"
+        pipe.Refine = True
+        add_props(pipe, SSOp=oid, SSOps=oid)
+        self.set_tip(c, pipe)
+        for ref in (prof_sk, sb):
+            if hasattr(ref, "Visibility"):
+                ref.Visibility = False
+        self.doc.recompute()
+
+        if "Invalid" in pipe.State or "Error" in pipe.State or pipe.Shape is None or pipe.Shape.isNull():
+            bb = wf0.BoundBox
+            half_ext = 0.5 * max(bb.XLength, bb.YLength, bb.ZLength)
+            for e in path_edges:
+                if isinstance(e.Curve, Part.Circle) and e.Curve.Radius < half_ext - TOL:
+                    raise OpError(
+                        f"sweep bend (radius {e.Curve.Radius:.1f} mm) is tighter than the profile",
+                        about=[rid, *path_ids],
+                    )
+            raise OpError("FreeCAD couldn't sweep this profile along the path", about=[rid, *path_ids])
+        if not pipe.Shape.isValid() or len(pipe.Shape.Solids) != 1:
+            raise OpError("sweep did not form a single valid solid", about=[rid, *path_ids])
+        if pipe.Shape.Volume < TOL:
+            raise OpError("sweep has zero volume", about=[rid, *path_ids])
         return changed

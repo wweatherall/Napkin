@@ -242,6 +242,14 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         m.apply({"id": r2, "type": "rect", "plane": {"origin": [0.0, 0.0, 60.0], "normal": [0.0, 0.0, 1.0]}, "size": [20.0, 20.0]})
         op["sections"] = [{"rect": r1}, {"rect": r2}]
         op["body"] = _next_tag("lf_b")
+    elif op_type == "sweep":
+        r1 = _next_tag("sw_r1")
+        l1 = _next_tag("sw_l1")
+        m.apply({"id": r1, "type": "rect", "plane": {"origin": [0.0, 0.0, 0.0], "normal": [0.0, 0.0, 1.0]}, "size": [20.0, 20.0]})
+        m.apply({"id": l1, "type": "line", "plane": {"origin": [10.0, 10.0, 0.0], "normal": [0.0, 1.0, 0.0]}, "end": [10.0, 10.0, 50.0]})
+        op["profile"] = {"rect": r1}
+        op["path"] = [l1]
+        op["body"] = _next_tag("sw_b")
     return op
 
 

@@ -72,8 +72,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H374 | medium | In progress (gemini since 11:13) | Sweep along a path: a Push/Pull variant for bent parts | [H374](docs/handoff/H374-sweep-along-path.md) |  |
-| H375 | medium | Queued | To a point: a Push/Pull variant that tapers a drawing to an apex | [H375](docs/handoff/H375-to-a-point.md) | H374 |
+| H375 | medium | **Ready** | To a point: a Push/Pull variant that tapers a drawing to an apex | [H375](docs/handoff/H375-to-a-point.md) |  |
 
 <!-- end of job table -->
 

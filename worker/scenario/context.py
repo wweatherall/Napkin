@@ -154,6 +154,20 @@ def named_boards(before_ops, after_ops):
                     body = ref.get("body")
                     if isinstance(body, str) and body:
                         ids.add(body)
+                oid = op.get("id")
+                for sweep_op in ops:
+                    if sweep_op.get("type") != "sweep":
+                        continue
+                    sw_prof = object_field(sweep_op, "profile")
+                    sw_rect = sw_prof.get("rect")
+                    sw_path = sweep_op.get("path", ()) if isinstance(sweep_op.get("path"), (list, tuple)) else ()
+                    if sweep_op is op or (isinstance(oid, str) and (oid == sw_rect or oid in sw_path)):
+                        if isinstance(sweep_op.get("body"), str) and sweep_op["body"]:
+                            ids.add(sweep_op["body"])
+                        sw_r = by_id.get(sw_rect, {}) if isinstance(sw_rect, str) else {}
+                        sw_on = object_field(object_field(sw_r, "plane"), "on").get("body")
+                        if isinstance(sw_on, str) and sw_on:
+                            ids.add(sw_on)
     return ids
 
 

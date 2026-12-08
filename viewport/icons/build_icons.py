@@ -97,6 +97,10 @@ def icons(p):
                       f'<path d="M3.5 16.5L12 20.2L20.5 16.5" fill="none" {st}/>'
                       f'<ellipse cx="12" cy="6.5" rx="5.5" ry="2.4" fill="{pa}" {st}/>'
                       f'<path d="M12 20.2V8.9" fill="none" stroke="{WOOD3}" stroke-width="1.2" stroke-linecap="round"/>')
+    # Sweep along a path (H374): a bent rectangular section swept along a curved path.
+    out["sweep"] = (f'<path d="M4.5 19.5C4.5 11.5 9.5 6.5 17.5 6.5L19.5 10.5C13 10.5 9.5 13.5 9.5 19.5Z" fill="{WOOD1}" {st}/>'
+                    f'<rect x="3.5" y="16.5" width="7" height="4" rx="0.5" fill="{pa}" {st}/>'
+                    f'<path d="M7 16.5C7 11.5 11 8.5 18.5 8.5" fill="none" stroke="{WOOD3}" stroke-width="1.2" stroke-linecap="round"/>')
     # Fillet (H327): a board seen from the end with its top corner rounded over, as a router bit leaves it; the
     # dashes are the sharp corner that was there.
     out["fillet"] = (f'<path d="M13 4H20V11" fill="none" stroke="{i2}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 3"/>'

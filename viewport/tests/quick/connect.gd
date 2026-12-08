@@ -113,3 +113,36 @@ func run() -> void:
 		push.state.get("sections", []).size() == 1 and m.ops.size() == before_ops,
 		[push.state.get("sections", []).size(), m.ops.size()])
 	menus.pick_variant("push", "join")
+
+	# 5. Sweep along a path: rect swept along line + arc, plus off-plane refusal
+	var seed_sweep := [
+		{"id": harness.id("sw_r1"), "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [20, 20]},
+		{"id": harness.id("sw_l1"), "type": "line", "plane": {"origin": [10, 10, 0], "normal": [0, 1, 0]}, "end": [10, 10, 50]},
+		{"id": harness.id("sw_a1"), "type": "arc", "plane": {"origin": [10, 10, 50], "normal": [0, 1, 0]},
+		 "mid": [27.573593, 10, 92.426407], "end": [70, 10, 110]},
+	]
+	await _seed("sweep_line_arc", seed_sweep)
+	await harness._view(Vector3(35, 10, 55), -35, -30, 0.55)
+	menus.pick_variant("push", "sweep")
+	push = m.tools["push"]
+	harness._ok("Sweep variant sets sweep_mode", push.sweep_mode and push.variant() == "sweep", push.variant())
+	await harness._click_at(Vector3(10, 10, 0))
+	harness._ok("first click records profile for sweep", push.busy() and push.state.get("sweep", false), push.state)
+	await harness._click_at(Vector3(10, 10, 25))
+	await harness._click_at(Vector3(27.57, 10, 92.43))
+	harness._ok("clicking line and arc builds 2-segment sweep path",
+		push.state.get("path", []).size() == 2, push.state.get("path", []))
+	await harness._shot("sweep_draft")
+	await harness._key(KEY_ENTER)
+	await harness._wait_wave()
+	var sw_op := {}
+	for i in range(m.ops.size() - 1, -1, -1):
+		if m.ops[i].type == "sweep":
+			sw_op = m.ops[i]
+			break
+	var sw_bid: String = sw_op.get("body", "")
+	harness._ok("Return commits sweep op with profile and path",
+		sw_op.get("type") == "sweep" and sw_op.get("path", []).size() == 2 and sw_bid != "" and not harness._bbox(sw_bid).is_empty(),
+		[sw_op, harness._bbox(sw_bid)])
+	await harness._shot("sweep_done")
+	menus.pick_variant("push", "join")

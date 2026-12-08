@@ -674,3 +674,7 @@
 ### 2026-12-08 11:07 — H380 (claude, b7701ef5-7e51-482f-850f-1be58142f378, first submit)
 - **How was working on this job in our code base?** Brief was clear; take already merged main on clean stacks, only the conflict path needed changing. Viewport lanes skipped by the no-windows file, so the harness change is untested in a window.
 - **Any improvements you can think of?** A GDScript variable-name clash only showed in the single-test log, not as a QUICK FAIL; a way to queue a windowed run for later when lanes are skipped.
+
+### 2026-12-08 11:24 — H374 (gemini, 1345c7f1-815f-4666-b109-4305f95e45bb, first submit)
+- **How was working on this job in our code base?** The brief's warning about 0.001 mm snapping gaps and testing with freecad_probe.py immediately showed that SubShapeBinder splits into multiple wires at 0.001 mm, so bridging with JoinedPathProxy only when needed kept exact paths native while handling snapping tolerances cleanly.
+- **Any improvements you can think of?** Nothing blocked; .git/napkin-no-windows was active until 17:00 so live Godot viewport quick lanes and screenshots were skipped.
