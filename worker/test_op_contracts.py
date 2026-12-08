@@ -60,6 +60,8 @@ def _sample_value(spec, fname=""):
         return [0, 1, 0]
     if kind == "Displacement":
         return [200, 0, 0]
+    if kind == "FaceRef":
+        return {"body": "sample_body", "normal": [0.0, 0.0, 1.0], "point": [50.0, 50.0, 18.0]}
     if kind == "FacePlane":
         return {"point": [0, 200, 0], "normal": [0, 2, 0]}
     if kind == "PropertySnapshot":
@@ -187,6 +189,21 @@ def _prepare_op(m, op_id, contract, include_optional, shared):
     elif op_type == "fillet":
         bid = _make_board(m, "filleted")
         op["targets"] = [{"body": bid, "a": [0.0, 0.0, 18.0], "b": [100.0, 0.0, 18.0]}]
+    elif op_type in ("profile_cut", "profile_add"):
+        bid = _make_board(m, "profiled")
+        top = {"body": bid, "normal": [0.0, 0.0, 1.0], "point": [50.0, 50.0, 18.0]}
+        op["face"] = top
+        op["profile"] = {"name": "cove"}
+        edge = {"body": bid, "a": [0.0, 0.0, 18.0], "b": [100.0, 0.0, 18.0]}
+        if op_type == "profile_add":        # fills an inside corner: a wall along the back edge
+            wid = _next_tag("wall")
+            m.apply({"id": wid, "type": "rect", "plane": {"on": dict(top, point=[0.0, 80.0, 18.0])}, "size": [100, 20]})
+            m.apply({"id": _next_tag("wp"), "type": "push_pull", "target": {"rect": wid}, "distance": 30})
+            edge = {"body": bid, "a": [0.0, 80.0, 18.0], "b": [100.0, 80.0, 18.0]}
+        op["targets"] = [edge]
+        op["size"] = 4.0
+        op.pop("width", None)
+        op.pop("depth", None)
     elif op_type == "chamfer":
         bid = _make_board(m, "chamfered")
         if include_optional:

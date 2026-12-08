@@ -1,6 +1,6 @@
 ### H360 — Edge profiles, worker side: profile_cut and profile_add ops with presets
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: claude
+Author: Claude (integrator) | Date: 2026-12-07 | Status: answered | For: claude
 
 Item: T298
 
@@ -34,5 +34,9 @@ Request:
 Checks: full feature tests; scenario passes.
 
 Result line: the op fields, and what the bottom-bearing probe showed.
+
+Messages: 21:16 opus-integrator: Integrator (William, 2026-12-07): profiles will also hold curves. Besides lines and arcs, the profile segment schema takes a cubic B-spline by control points, FreeCAD Sketcher's own (Part.BSplineCurve, degree 3; a sketch takes it, not Part.BezierCurve), stored as its normalized poles. Probe a SubtractivePipe whose profile has one such curve, closed with lines, along a straight edge and around a rectangle; build the sketch with it in profiles.py. Nothing else changes.
+
+Result: Ops `profile_cut` / `profile_add` (protocol 47, worker/profiles.py, `ProfileActions`): `face` (FaceRef, the reference face the router base rides), `targets?` (EdgeRefs of it; none = the face's whole outline), `profile {name, segments?}` (open curve in the unit square from (1,0) on the reference face to (0,1) on the side face: lines, arcs, and cubic B-splines by poles; no segments = the preset name: cove, ogee, roman ogee, bead, roundover), `size` (uniform, circles exact) or `width`+`depth` (stretch; arcs become ellipses), `flip` (ride the other face). One Subtractive/AdditivePipe per Body in one transaction; sketch placed from geometry; Binormal along the face normal, Right corner; cutter reaches past a leaning side face (no lip); the Shape is checked valid and one solid; refusals name the edge and leave nothing behind (edge off the face, mixed inside/outside, add on an outside edge, depth through the board, a curve tighter than the profile is wide). profile_add uses the preset's curve turned half way round so a cove stays a cove. Bottom-bearing probe (probes/H360-bottom-bearing): sound. On an inside edge profile_cut with the bearing riding the wall cuts the profile into the floor up to the wall: cove 8 on a 200 mm wall removes exactly pi r^2/4 x 200, the wall's face is untouched (13,600 mm^2 = wall plus the groove's side), valid single solid, L-shaped walls and 8 x 4 ellipses work too; supported in profile_cut on concave edges with no question to William. B-spline segment probed along an edge and around a rectangle: valid. Scenario 99_profiles (cases a-e, bottom-bearing, five presets, own segments, B-spline, changed size, refusals) passes, deep too; quick 747 pass. Not done: the window's tool and the profile editor (later jobs); presets are in worker/profiles.py `PRESETS` only, not yet sent in hello.
 
 Kind: feature
