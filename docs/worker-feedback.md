@@ -590,3 +590,7 @@
 ### 2026-12-07 20:53 — H357 (gemini, 05841558-21df-46df-8d49-4f629d9114b7, first submit)
 - **How was working on this job in our code base?** The brief was crystal clear and well-scoped: listing cases (a)-(e) plus the exact design questions made probing fast and productive, and freecad_probe.py + job.py wait worked smoothly with zero friction.
 - **Any improvements you can think of?** Minor note: the brief's footer still said H356 wasn't merged yet even though H356 was already on main; a tiny freshness check when printing the brief on GET_A_JOB.py could omit stale unmerged notes.
+
+### 2026-12-07 21:51 — H365 (gemini, fedc3dc8-2ef3-45c7-86b0-82d034323a10, first submit)
+- **How was working on this job in our code base?** The H365 brief clearly laid out the exact reading path (ui.gd, menus.gd, select_tool.gd, assembly.py, move.py) and rulings (A53, A58, I85, I97, I99, I100), making it fast to design without touching code.
+- **Any improvements you can think of?** Note in the brief that select_tool.gd lives under viewport/tools/select_tool.gd rather than viewport/select_tool.gd.
