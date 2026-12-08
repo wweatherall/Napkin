@@ -48,6 +48,7 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | I39 | An edge midpoint can link a push to an adjacent face. | Superseded |
 | I47 | Copying a whole assembly (from outside it) makes a new assembly holding linked copies o... | Superseded |
 | I72 | A click that starts a Polygon gesture clears side-count digits typed before it and not ... | Superseded |
+| I99 | A cut on a board inside a plain assembly group (Edit > Make assembly, Cmd+G) stays on t... | Superseded |
 | P05 | Interaction principles: immediate and predictable. | Superseded |
 | P08 | Small fixes (nothing you'd notice, no protocol / format / boundary / saving change, ~30... | Superseded |
 | P09 | The decision log is docs/decision-log.md in the repo, edited directly by whichever agen... | Superseded |
