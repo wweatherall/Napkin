@@ -107,7 +107,7 @@ class DeleteActions:
         """Living boards, assemblies, native rows and document folders are never removed with something else."""
         return (o.TypeId != "App::DocumentObjectGroup"
                 and getattr(o, "SSRole", "") not in ("body", "assembly", "pattern-host")
-                and not (getattr(o, "SSRole", "") == "array" and getattr(o, "SSArrayKind", "") in ("linear", "ortho", "point")))
+                and not (getattr(o, "SSRole", "") == "array" and getattr(o, "SSArrayKind", "") in ("linear", "ortho", "point", "polar", "polar_link")))
 
     @staticmethod
     def _free(o, doomed):

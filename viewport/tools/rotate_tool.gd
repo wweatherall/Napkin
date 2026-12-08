@@ -10,6 +10,8 @@ extends "res://tools/tool.gd"
 
 const TOOL := {"id": "rotate", "label": "Rotate", "tip": "Rotate (Q)", "key": KEY_Q, "order": 52, "show_links": true}   # tool_registry.gd
 
+const MoveTool := preload("res://tools/move_tool.gd")
+
 const SNAP_DEG := 15.0                # the angle's snap step; Shift frees it (William, 2026-12-07)
 const PROTRACTOR_PX := 70.0           # the protractor's radius on screen
 const AXIS_SNAP_PX := 12.0            # the start of the angle snaps to a red/green/blue axis this close on screen
@@ -63,6 +65,8 @@ func accepts(ch: String) -> bool:
 
 
 func vcb_label() -> String:
+	if copy and stage == Stage.TURN and state.get("count", 1) > 1:
+		return ("Divide /%d" if state.get("divide", false) else "Copy ×%d") % state["count"]
 	return "Copy angle" if copy else "Angle"
 
 
@@ -72,9 +76,19 @@ func vcb_value() -> String:
 
 
 func tip() -> String:
-	if stage == Stage.CENTRE: return ("+ copy\n" if copy else "") + "centre"
+	if stage == Stage.CENTRE:
+		if last_oid != "" and memo.get(last_oid, {}).get("copy", false):
+			return "type 5x or /5 for more copies"
+		return ("+ copy\n" if copy else "") + "centre"
 	if stage == Stage.START: return "start of the angle" + ("\n" + state.get("kind", "") if state.get("kind", "") != "" else "")
-	return "%s%s°%s" % ["Copy  " if copy else "", str(snappedf(state.get("angle", 0.0), 0.1)),
+	var prefix := ""
+	if copy:
+		var cnt: int = state.get("count", 1)
+		if cnt > 1:
+			prefix = ("Divide /%d  " if state.get("divide", false) else "Copy ×%d  ") % cnt
+		else:
+			prefix = "Copy  "
+	return "%s%s°%s" % [prefix, str(snappedf(state.get("angle", 0.0), 0.1)),
 		"" if state.get("free", false) else "  (15° steps; Shift frees)"]
 
 
@@ -122,18 +136,33 @@ func click(screen: Vector2) -> void:
 			_turn(screen)
 		Stage.TURN:
 			_turn(screen)
-			if absf(state.get("angle", 0.0)) > 1e-9: commit_turn(state["angle"])
+			if absf(state.get("angle", 0.0)) > 1e-9:
+				commit_turn(state["angle"], state.get("count", 1), state.get("divide", false))
 
 
 func typed(txt: String) -> void:
+	if stage == Stage.CENTRE:
+		_amend_last_turn(txt)
+		return
+	var parsed := MoveTool.parse_array_count(txt)
+	if not parsed.is_empty():
+		if _turning_drawings():
+			ctx.ui.show_status("Drawings can be turned. Copy requires boards.")
+			return
+		copy = true
+		state["count"] = parsed["count"]
+		state["divide"] = parsed["divide"]
+		if stage == Stage.TURN:
+			_preview(state.get("angle", 0.0))
+		ctx.ui.refresh_measurements()
+		ctx.ui.refresh_tip(ctx.pick.cursor())
+		return
 	var degrees = parse_angle(txt)
 	if degrees == null:
-		ctx.ui.show_status("Type an angle in degrees: 40, 40deg or -15")
+		ctx.ui.show_status("Type an angle in degrees (40, 40deg, -15) or a copy count (5x, /5)")
 		return
-	if stage == Stage.CENTRE:
-		_amend_last_turn(degrees)
-		return
-	if absf(degrees) > 1e-9: commit_turn(degrees)
+	if absf(degrees) > 1e-9:
+		commit_turn(degrees, state.get("count", 1), state.get("divide", false))
 
 
 # ---------------------------------------------------------------- the protractor
@@ -313,20 +342,39 @@ func _turned(points: PackedVector3Array, degrees: float) -> PackedVector3Array:
 	return out
 
 
+static func _rotate_angles(degrees: float, count: int, divide: bool, is_copy: bool) -> Array:
+	if not is_copy or count <= 1:
+		return [degrees]
+	var out := []
+	if divide and absf(absf(degrees) - 360.0) < 1e-6:
+		for i in range(1, count):
+			out.append(degrees * float(i) / count)
+		return out
+	for i in range(1, count + 1):
+		out.append(degrees * float(i) / count if divide else degrees * i)
+	return out
+
+
 func _preview(degrees: float) -> void:
-	"""The amber draft turns at once (G01); with Option the original stays put and the turned copy is drawn."""
-	var tris := _turned(state["tris"], degrees)
-	var edges := Geo.feature_edges(tris)
-	edges.append_array(_turned(state["segments"], degrees))
+	"""The amber draft turns at once (G01); with Option the original stays put and the turned copy/copies are drawn."""
+	var angles := _rotate_angles(degrees, state.get("count", 1), state.get("divide", false), copy)
+	var tris := PackedVector3Array()
+	var edges := PackedVector3Array()
+	for ang in angles:
+		var t := _turned(state["tris"], ang)
+		tris.append_array(t)
+		edges.append_array(Geo.feature_edges(t))
+		edges.append_array(_turned(state["segments"], ang))
 	ctx.view.preview(tris, "draft", edges)
 
 
 # ---------------------------------------------------------------- the op
 
-func commit_turn(degrees: float, reuse_oid := "") -> void:
+func commit_turn(degrees: float, count := 1, divide := false, reuse_oid := "") -> void:
 	var unit: Dictionary = state["unit"]
 	var c: Vector3 = state["centre"]
 	var n: Vector3 = state["axis"]
+	var angles := _rotate_angles(degrees, count, divide, copy)
 	var op := {"type": "rotate", "targets": unit.targets.duplicate(), "centre": Geo.arr3(c), "axis": Geo.arr3(n),
 		"angle": degrees}
 	if ctx.selection.context().begins_with("row:") or ctx.selection.context().begins_with("component:"):
@@ -334,10 +382,16 @@ func commit_turn(degrees: float, reuse_oid := "") -> void:
 	var made := []
 	if copy:
 		op["copy"] = true
+		if count > 1 or divide:
+			op["count"] = count
+			op["divide"] = divide
 		var reused: Dictionary = state.get("made", {})
-		for b in unit.boards: made.append(reused[b] if reused.has(b) else ctx.document.next_id("b"))
+		for b in unit.boards:
+			for k in angles.size():
+				var key := "%s#%d" % [b, k]
+				made.append(reused[key] if reused.has(key) else ctx.document.next_id("b"))
 		op["new_ids"] = made
-		var groups := _whole_assemblies(unit.boards)
+		var groups := _whole_assemblies(unit.boards, angles.size())
 		if not groups.is_empty(): op["groups"] = groups
 	if reuse_oid != "": op["id"] = reuse_oid
 	ctx.ui.clear_rejection()
@@ -346,17 +400,22 @@ func commit_turn(degrees: float, reuse_oid := "") -> void:
 	var all := PackedVector3Array()
 	var sources: Array = unit.boards if copy else unit.shown
 	var bodies: Array = made if copy else sources
+	var kept := {}
 	for i in sources.size():
 		var before: PackedVector3Array = memo[reuse_oid].tris.get(sources[i], PackedVector3Array()) if memo.has(reuse_oid) \
 			else ctx.model.triangles(sources[i])
-		var turned := _turned(before, degrees)
-		all.append_array(turned)
-		pieces.append({"tris": turned, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": bodies[i], "replace": not copy})
-	var kept := {}
-	for id in sources: kept[id] = memo[reuse_oid].tris[id] if memo.has(reuse_oid) else ctx.model.triangles(id)
+		kept[sources[i]] = before
+		for k in angles.size():
+			var turned := _turned(before, angles[k])
+			all.append_array(turned)
+			var bid: String = bodies[i * angles.size() + k]
+			pieces.append({"tris": turned, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": bid, "replace": not copy})
 	var made_for := {}
-	for i in made.size(): made_for[unit.boards[i]] = made[i]
-	memo[op["id"]] = {"tris": kept, "state": state.duplicate(true), "copy": copy, "made": made_for}
+	if copy:
+		for i in unit.boards.size():
+			for k in angles.size():
+				made_for["%s#%d" % [unit.boards[i], k]] = made[i * angles.size() + k]
+	memo[op["id"]] = {"tris": kept, "state": state.duplicate(true), "copy": copy, "count": count, "divide": divide, "made": made_for}
 	if not pieces.is_empty():
 		ctx.view.present_draft(op, pieces, {"origin": c, "tris": all, "is_new": copy, "bodies": bodies, "attach": "drafts"})
 	last_oid = op["id"]
@@ -370,7 +429,7 @@ func commit_turn(degrees: float, reuse_oid := "") -> void:
 	ctx.document.sync()
 
 
-func _whole_assemblies(boards: Array) -> Dictionary:
+func _whole_assemblies(boards: Array, n_copies := 1) -> Dictionary:
 	"""Each assembly every member of which is copied comes out as a new one (I47), as with Move."""
 	var groups := {}
 	if ctx.selection.context().begins_with("assembly:"): return groups
@@ -378,19 +437,36 @@ func _whole_assemblies(boards: Array) -> Dictionary:
 		var aid: String = ctx.selection.assembly_of(b)
 		if aid == "" or groups.has(aid): continue
 		if ctx.selection.members_of(aid).all(func(member): return boards.has(member)):
-			groups[aid] = [ctx.document.next_id("a")]
+			var ids := []
+			for k in n_copies:
+				ids.append(ctx.document.next_id("a"))
+			groups[aid] = ids
 	return groups
 
 
-func _amend_last_turn(degrees: float) -> void:
-	"""SketchUp's after-the-fact typing: a new angle for the turn just made."""
+func _amend_last_turn(txt: String) -> void:
+	"""SketchUp's after-the-fact typing: a new angle or a polar copy count (5x / /5) for the turn just made."""
 	if last_oid == "" or not memo.has(last_oid): return
 	var op := ctx.document.op(last_oid)
 	if op.is_empty() or not ctx.document.is_last(last_oid): return
 	var was: Dictionary = memo[last_oid]
+	var degrees: float = float(op.get("angle", 0.0))
+	var count: int = int(op.get("count", 1))
+	var divide: bool = bool(op.get("divide", false))
+	var parsed := MoveTool.parse_array_count(txt)
+	if not parsed.is_empty():
+		if not was.copy: return
+		count = parsed["count"]
+		divide = parsed["divide"]
+	else:
+		var new_deg = parse_angle(txt)
+		if new_deg == null or absf(new_deg) <= 1e-9:
+			ctx.ui.show_status("Type an angle in degrees (40, 40deg, -15) or a copy count (5x, /5)")
+			return
+		degrees = new_deg
 	var oid := last_oid
 	ctx.document.remove(oid, false)
 	state = was.state.duplicate(true)
 	state["made"] = was.made
 	copy = was.copy
-	commit_turn(degrees, oid)
+	commit_turn(degrees, count, divide, oid)

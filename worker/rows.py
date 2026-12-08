@@ -518,6 +518,217 @@ class RowActions:
                 arr.setExpression(f"IntervalX.{c}", f"Span.{c} * 1 mm / (NumberX - 1)")
         return arr, list(targets) + created
 
+    @staticmethod
+    def _polar_counts(angle, count, divide):
+        """Return (total_occurrences, total_angle, step_angle) for a polar copy row."""
+        if divide and abs(abs(angle) - 360.0) < 1e-6 and count > 1:
+            return count, angle, angle / count
+        if divide:
+            return count + 1, angle, angle / count
+        return count + 1, angle * count, angle
+
+    def _make_polar_pattern_row(self, body, centre, axis, angle, count, divide, oid, new_ids):
+        """Make a native PartDesign::PolarPattern in a single PartDesign::Body; return (None, []) if copies fuse."""
+        bid = body.BodyId
+        source_label = body.Label
+        hidden = bool(getattr(body, "SSHidden", False))
+        pulled_from = getattr(body, "SSPulledFrom", "")
+        n_total, total_angle, step_angle = self._polar_counts(angle, count, divide)
+        orig_tip = body.Tip
+        orig_allow_compound = bool(getattr(body, "AllowCompound", False))
+        orig_role = getattr(body, "SSRole", "body")
+        local_centre = body.Placement.inverse().multVec(centre)
+        local_axis = body.Placement.Rotation.inverted().multVec(axis)
+        ax = body.newObject("PartDesign::Line", "PolarAxis")
+        ax.Label = f"{source_label} polar axis"
+        ax.MapMode = "Deactivated"
+        ax.Placement = App.Placement(local_centre, App.Rotation(V(0, 0, 1), local_axis))
+        ax.Visibility = False
+        pp = body.newObject("PartDesign::PolarPattern", "PolarPattern")
+        pp.Label = f"{source_label} polar row"
+        pp.TransformMode = "Whole shape"
+        pp.Originals = [orig_tip] if orig_tip is not None else []
+        pp.Axis = (ax, [""])
+        pp.Reversed = False
+        pp.Angle = total_angle
+        pp.Occurrences = n_total
+        body.AllowCompound = True
+        body.SSRole = "pattern-host"
+        self.set_tip(body, pp)
+        self.doc.recompute()
+        if not pp.Shape.isValid() or len(pp.Shape.Solids) < n_total:
+            body.Tip = orig_tip
+            body.removeObject(pp)
+            self.doc.removeObject(pp.Name)
+            body.removeObject(ax)
+            self.doc.removeObject(ax.Name)
+            body.AllowCompound = orig_allow_compound
+            body.SSRole = orig_role
+            self.doc.recompute()
+            return None, []
+        existing_ids = set(self.bodies().keys())
+        members = [{"id": bid, "index": 0, "label": source_label, "hidden": hidden,
+                    "nudge": 0.0, "external": False, "deleted": False,
+                    **({"pulled_from": pulled_from} if pulled_from else {})}]
+        created = []
+        for i in range(1, n_total):
+            nid = new_ids.pop(0) if new_ids else f"{bid}_{i + 1}"
+            if nid in existing_ids or nid in created:
+                raise OpError(f"body id '{nid}' already exists", about=[nid])
+            created.append(nid)
+            members.append({"id": nid, "index": i, "label": board_label(nid), "hidden": False,
+                            "nudge": 0.0, "external": False, "deleted": False})
+        add_props(pp, SSRole="array", SSArrayKind="polar", SSOp=oid, SSSource=bid,
+                  Distributed=bool(divide), SSStepAngle=float(step_angle), SSSpanAngle=float(total_angle),
+                  SSMembers=json.dumps(members, separators=(",", ":")))
+        return pp, [bid] + created
+
+    def _make_draft_polar_row(self, obj, centre, axis, angle, count, divide, oid, new_ids):
+        """Create a native Draft PolarArray (use_link=True) of a single board or App::Link."""
+        import Draft
+        App.setActiveDocument(self.doc.Name)
+        bid = obj.BodyId
+        source_label = obj.Label
+        source_placement = obj.Placement
+        hidden = bool(getattr(obj, "SSHidden", False))
+        pulled_from = getattr(obj, "SSPulledFrom", "")
+        asm = self.assembly_of(obj)
+        if self.board(obj).is_link:
+            dfn = obj.LinkedObject
+            old_link = obj
+            if asm is not None:
+                asm.removeObject(obj)
+            mirrors = [o for o in obj.InList if self.board(o).is_mirror and o.Source == obj]
+            wrappers = [w for w in obj.InList if getattr(w, "SSRole", "") == "mirror-input"]
+        else:
+            dfn = obj
+            old_link = None
+            mirrors = [o for o in dfn.InList if self.board(o).is_mirror and o.Source == dfn]
+            wrappers = []
+            if asm is not None:
+                asm.removeObject(dfn)
+            self.clear_motion(dfn, "Placement.Base", self.assembly_pose(asm))
+            dfn.SSRole = "definition"
+            dfn.ComponentName = bid
+            set_label(dfn, source_label)
+            dfn.Placement = App.Placement()
+            dfn.Visibility = False
+        n_total, total_angle, step_angle = self._polar_counts(angle, count, divide)
+        local_centre = source_placement.inverse().multVec(centre)
+        local_axis = source_placement.Rotation.inverted().multVec(axis)
+        existing_ids = set(self.bodies().keys())
+        members = [{"id": bid, "index": 0, "label": source_label, "hidden": hidden,
+                    "station": "", "external": False, "deleted": False,
+                    **({"pulled_from": pulled_from} if pulled_from else {})}]
+        created = []
+        for i in range(1, n_total):
+            nid = new_ids.pop(0) if new_ids else f"{bid}_{i + 1}"
+            if nid in existing_ids or nid in created:
+                raise OpError(f"body id '{nid}' already exists", about=[nid])
+            created.append(nid)
+            members.append({"id": nid, "index": i, "label": board_label(nid), "hidden": False,
+                            "station": "", "external": False, "deleted": False})
+        arr = Draft.make_polar_array(dfn, number=n_total, angle=total_angle, center=local_centre, use_link=True)
+        arr.Axis = local_axis
+        arr.Label = f"{source_label} polar row"
+        arr.Placement = source_placement
+        arr.AlwaysSyncPlacement = True
+        arr.ExpandArray = False
+        dfn.Visibility = False
+        add_props(arr, SSRole="array", SSArrayKind="polar_link", SSOp=oid, SSSource=bid,
+                  Distributed=bool(divide), SSStepAngle=float(step_angle), SSSpanAngle=float(total_angle),
+                  SSMembers=json.dumps(members, separators=(",", ":")))
+        if asm is not None:
+            asm.addObject(arr)
+            self.bind_row_to_assembly(arr, asm)
+        if mirrors or wrappers:
+            if old_link is not None:
+                old_link.SSRole = "source"
+                old_link.BodyId = ""
+                old_link.Visibility = False
+                self._bind_external_to_draft_row(old_link, arr, 0)
+            else:
+                src_link = self.new_link(dfn, "", source_placement)
+                src_link.SSRole = "source"
+                src_link.Visibility = False
+                self._bind_external_to_draft_row(src_link, arr, 0)
+                for m in mirrors:
+                    m.Source = self.mirror_input(src_link, m.BodyId)
+        elif old_link is not None:
+            old_link.BodyId = ""
+            old_link.SSRole = "replaced-by-array"
+            self.doc.removeObject(old_link.Name)
+        return arr, [bid] + created
+
+    def _make_draft_component_polar_row(self, comp, targets, centre, axis, angle, count, divide, oid, new_ids, group_ids):
+        """Create a native Draft PolarArray (use_link=True) of a multi-Body App::Part component."""
+        import Draft
+        App.setActiveDocument(self.doc.Name)
+        comp_aid = comp.AssemblyId
+        comp_label = comp.Label
+        comp_placement = comp.Placement
+        pose = self.assembly_pose(comp)
+        sub_bodies = [self.body(t) for t in targets]
+        for b in sub_bodies:
+            if pose is not None:
+                self.clear_motion(b, "Placement.Base", pose)
+        if pose is not None:
+            comp.SSPose = None
+            self.doc.removeObject(pose.Name)
+        comp.SSRole = "component-definition"
+        comp.Visibility = False
+        comp.Placement = App.Placement()
+        for b in sub_bodies:
+            b.SSRole = "component-part"
+        n_total, total_angle, step_angle = self._polar_counts(angle, count, divide)
+        local_centre = comp_placement.inverse().multVec(centre)
+        local_axis = comp_placement.Rotation.inverted().multVec(axis)
+        existing_ids = set(self.bodies().keys())
+        per_target_ids = {t: [t] for t in targets}
+        created = []
+        for t in targets:
+            for i in range(1, n_total):
+                nid = new_ids.pop(0) if new_ids else f"{t}_{i + 1}"
+                if nid in existing_ids or nid in created:
+                    raise OpError(f"body id '{nid}' already exists", about=[nid])
+                per_target_ids[t].append(nid)
+                created.append(nid)
+        members = []
+        for i in range(n_total):
+            aid = comp_aid if i == 0 else group_ids[i - 1]
+            parts = []
+            id_map = {t: per_target_ids[t][i] for t in targets}
+            for b, t in zip(sub_bodies, targets):
+                pf = getattr(b, "SSPulledFrom", "")
+                parts.append({
+                    "id": id_map[t],
+                    "body_name": b.Name,
+                    "label": b.Label if i == 0 else board_label(id_map[t]),
+                    "hidden": bool(getattr(b, "SSHidden", False)) if i == 0 else False,
+                    "pulled_from": id_map.get(pf, "") if pf else "",
+                })
+            members.append({
+                "id": parts[0]["id"],
+                "index": i,
+                "assembly_id": aid,
+                "assembly_label": comp_label if i == 0 else aid,
+                "station": "",
+                "external": False,
+                "deleted": False,
+                "parts": parts,
+            })
+        arr = Draft.make_polar_array(comp, number=n_total, angle=total_angle, center=local_centre, use_link=True)
+        arr.Axis = local_axis
+        arr.Label = f"{comp_label} polar row"
+        arr.Placement = comp_placement
+        arr.AlwaysSyncPlacement = True
+        arr.ExpandArray = False
+        comp.Visibility = False
+        add_props(arr, SSRole="array", SSArrayKind="polar_link", SSOp=oid, SSSource=targets[0],
+                  Distributed=bool(divide), SSStepAngle=float(step_angle), SSSpanAngle=float(total_angle),
+                  SSMembers=json.dumps(members, separators=(",", ":")))
+        return arr, list(targets) + created
+
     def _bind_external_to_draft_row(self, obj, arr, index, station_name="", extra_offset=None, nudge=0.0):
         """Bind a standalone body (e.g. Made Unique copy) to follow a native row."""
         host = row_host(arr)
@@ -761,6 +972,70 @@ class RowActions:
                 arr.NumberX = number
                 if not getattr(arr, "Distributed", False):
                     arr.Span = V(arr.IntervalX) * (number - 1)
+            return list(dict.fromkeys([source.BodyId] + changed))
+        if rk == "polar":
+            live = [e for e in entries if not e.get("deleted")]
+            old_n = len(live)
+            distributed = bool(getattr(arr, "Distributed", False))
+            step_deg = float(getattr(arr, "SSStepAngle", 0.0))
+            if number < old_n:
+                keep = live[:number]
+                drop = live[number:]
+                doomed_ext = [e["id"] for e in drop if e.get("external") and e["id"] in self.bodies()]
+                if doomed_ext:
+                    self.op_delete({"targets": doomed_ext})
+                self._set_draft_entries(arr, keep)
+                new_occ = max(sum(1 for e in keep if not e.get("external")), 1)
+                arr.Occurrences = new_occ
+                if not distributed:
+                    arr.Angle = step_deg * max(new_occ - 1, 0)
+            elif number > old_n:
+                existing = set(self.bodies().keys())
+                next_idx = (max(int(e.get("index", 0)) for e in live) + 1) if live else 0
+                for k in range(old_n, number):
+                    idx = next_idx + (k - old_n)
+                    nid = new_ids.pop(0) if new_ids else f"{source.BodyId}_{idx + 1}"
+                    if nid in existing:
+                        raise OpError(f"'{nid}' is already a board", about=[source.BodyId])
+                    existing.add(nid)
+                    live.append({"id": nid, "index": idx, "label": board_label(nid),
+                                 "hidden": False, "nudge": 0.0, "external": False, "deleted": False})
+                    changed.append(nid)
+                self._set_draft_entries(arr, live)
+                new_occ = max(sum(1 for e in live if not e.get("external")), 1)
+                arr.Occurrences = new_occ
+                if not distributed:
+                    arr.Angle = step_deg * max(new_occ - 1, 0)
+            return list(dict.fromkeys([source.BodyId] + changed))
+        if rk == "polar_link":
+            old_n = int(arr.NumberPolar)
+            distributed = bool(getattr(arr, "Distributed", False))
+            step_deg = float(getattr(arr, "SSStepAngle", 0.0))
+            if number < old_n:
+                doomed_ext = [o.BodyId for o in self.doc.Objects
+                              if getattr(o, "SSRole", "") == "body" and getattr(o, "SSArray", "") == arr.Name
+                              and int(getattr(o, "SSArrayIndex", 0)) >= number]
+                if doomed_ext:
+                    self.op_delete({"targets": doomed_ext})
+                entries = [e for i, e in enumerate(entries) if i < number]
+                self._set_draft_entries(arr, entries)
+                arr.NumberPolar = number
+                if not distributed:
+                    arr.Angle = step_deg * max(number - 1, 0)
+            elif number > old_n:
+                existing = set(self.bodies().keys())
+                for i in range(old_n, number):
+                    nid = new_ids.pop(0) if new_ids else f"{source.BodyId}_{i + 1}"
+                    if nid in existing:
+                        raise OpError(f"'{nid}' is already a board", about=[source.BodyId])
+                    existing.add(nid)
+                    entries.append({"id": nid, "index": i, "label": board_label(nid),
+                                    "hidden": False, "station": "", "external": False, "deleted": False})
+                    changed.append(nid)
+                self._set_draft_entries(arr, entries)
+                arr.NumberPolar = number
+                if not distributed:
+                    arr.Angle = step_deg * max(number - 1, 0)
             return list(dict.fromkeys([source.BodyId] + changed))
         # Point Link Array: shrink or grow the station list while keeping surviving moved stations intact.
         stations = arr.PointObject

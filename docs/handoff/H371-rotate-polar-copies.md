@@ -1,6 +1,6 @@
 ### H371 — Rotate's polar copies: `5x` and `/5` over a typed angle
 
-Author: Claude (integrator) | Date: 2026-12-08 | Status: queued (after H370) | For: medium
+Author: Claude (integrator) | Date: 2026-12-08 | Status: answered | For: medium
 
 Item: T297
 Completes: T297
@@ -37,3 +37,6 @@ Result line: what FreeCAD feature each case makes.
 
 Kind: feature
 Brief effort: files_read=4 questions=0 revisions=0 full=false
+
+Response: Implemented polar copies (`5x` and `/5`) on `rotate` (`count`, `divide`, `PROTOCOL_VERSION = 51`). Single plain boards make a `PartDesign::PolarPattern` in their Body (`SSArrayKind = "polar"`) with a `PartDesign::Line` axis; when copies overlap and fuse into one solid (`len(pp.Shape.Solids) < pp.Occurrences`), it rolls back the pattern and makes a `Draft` `PolarArray` of Links (`SSArrayKind = "polar_link"`) instead. Components (`App::Link` and `App::Part` components) make a `Draft` `PolarArray` of Links (`SSArrayKind = "polar_link"`), and plain `App::DocumentObjectGroup` assemblies copy and turn each station into its own new assembly. `Number` (`array_number`) and `Angle` stay editable in FreeCAD and in the Properties panel (`object_properties.py`), and `Move` moves the whole polar row. Changed from the brief (P73): `docs/dependency-map.md` regenerated, plus `worker/board_kinds.py`, `worker/model.py`, `worker/object_properties.py`, `worker/visibility.py`, `worker/export.py`, `worker/deletion.py` for `polar`/`polar_link` row kinds.
+Result: Single plain board -> `PartDesign::PolarPattern` in its Body (overlapping copies -> `Draft` `PolarArray` of Links); component or `App::Link` -> `Draft` `PolarArray` of Links. `TEST_YOUR_CODE_FAST.sh` passed (QUICK 857/857 in 28.1 s, all 37 feature suites including `SCENARIO TESTS: 2092 passed, 0 failed`, `OP CONTRACTS TESTS: 421 passed, 0 failed`, `PROPERTY TESTS: 105 passed, 0 failed`).

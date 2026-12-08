@@ -234,7 +234,7 @@ class Model(*action_mixins()):
         Tolerates native FreeCAD edits to Occurrences, NumberX, or PointObject.Links."""
         entries = self.draft_entries(arr)
         kind = getattr(arr, "SSArrayKind", "")
-        if kind == "linear":
+        if kind in ("linear", "polar"):
             n = max(int(getattr(arr, "Occurrences", 0)), 0)
             live = [e for e in entries if not e.get("deleted") and not e.get("external")]
             out = []
@@ -248,8 +248,9 @@ class Model(*action_mixins()):
                              "hidden": False, "nudge": 0.0, "external": False, "deleted": False}
                 out.append((i, entry))
             return out
-        if kind == "ortho":
-            n = max(int(getattr(arr, "NumberX", 0)), 0)
+        if kind in ("ortho", "polar_link"):
+            prop = "NumberPolar" if kind == "polar_link" else "NumberX"
+            n = max(int(getattr(arr, prop, 0)), 0)
             out = []
             by_slot = entries[:n]
             for i in range(n):
@@ -280,6 +281,35 @@ class Model(*action_mixins()):
     def draft_slot_local_placement(self, arr, slot_idx, entry):
         """Slot placement in `arr`'s local frame (before `arr.Placement`)."""
         kind = getattr(arr, "SSArrayKind", "")
+        if kind in ("polar", "polar_link"):
+            n = max(int(getattr(arr, "Occurrences" if kind == "polar" else "NumberPolar", 1)), 1)
+            raw_angle = getattr(arr, "Angle", 0.0)
+            angle = float(raw_angle.Value) if hasattr(raw_angle, "Value") else float(raw_angle)
+            if n <= 1:
+                step_deg = 0.0
+            elif abs(abs(angle) - 360.0) < 1e-6:
+                step_deg = angle / n
+            else:
+                step_deg = angle / (n - 1)
+            slot_angle = step_deg * slot_idx
+            if kind == "polar":
+                ax_obj = arr.Axis[0] if getattr(arr, "Axis", None) else None
+                local_centre = V(ax_obj.Placement.Base) if ax_obj is not None else V()
+                local_axis = ax_obj.Placement.Rotation.multVec(V(0, 0, 1)) if ax_obj is not None else V(0, 0, 1)
+                if getattr(arr, "Reversed", False):
+                    local_axis = -local_axis
+                return (App.Placement(local_centre, App.Rotation())
+                        .multiply(App.Placement(V(), App.Rotation(local_axis, slot_angle)))
+                        .multiply(App.Placement(-local_centre, App.Rotation())))
+            local_centre = V(getattr(arr, "Center", V()))
+            local_axis = V(getattr(arr, "Axis", V(0, 0, 1)))
+            if local_axis.Length < 1e-12:
+                local_axis = V(0, 0, 1)
+            turn = (App.Placement(local_centre, App.Rotation())
+                    .multiply(App.Placement(V(), App.Rotation(local_axis, slot_angle)))
+                    .multiply(App.Placement(-local_centre, App.Rotation())))
+            base_pl = getattr(getattr(arr, "Base", None), "Placement", None) or App.Placement()
+            return turn.multiply(base_pl) if not base_pl.isIdentity(1e-9) else turn
         if kind == "linear":
             gaps = self.linear_row_gaps(arr)
             dist = sum(gaps[:slot_idx])
@@ -330,12 +360,14 @@ class Model(*action_mixins()):
     def row_total_count(self, arr):
         """Total number of boards/stations in a row (including original and any external unique members)."""
         rk = row_kind(arr)
-        if rk == "linear":
+        if rk in ("linear", "polar"):
             ext = sum(1 for o in self.doc.Objects
                       if getattr(o, "SSRole", "") == "body" and getattr(o, "SSArray", "") == arr.Name)
             return max(int(getattr(arr, "Occurrences", 1)), 1) + ext
         if rk == "ortho":
             return max(int(getattr(arr, "NumberX", 1)), 1)
+        if rk == "polar_link":
+            return max(int(getattr(arr, "NumberPolar", 1)), 1)
         if rk == "point":
             entries = self.draft_entries(arr)
             pt_obj = getattr(arr, "PointObject", None)
@@ -360,6 +392,8 @@ class Model(*action_mixins()):
     def row_step(self, arr):
         """World-space step vector between regular slots of `arr`."""
         rk = row_kind(arr)
+        if rk in ("polar", "polar_link"):
+            return V()
         if rk == "linear":
             body = row_host(arr)
             u = self.linear_row_axis_local(arr)
@@ -377,6 +411,8 @@ class Model(*action_mixins()):
     def row_span(self, arr):
         """World-space span vector of `arr`."""
         rk = row_kind(arr)
+        if rk in ("polar", "polar_link"):
+            return V()
         if rk == "linear":
             body = row_host(arr)
             u = self.linear_row_axis_local(arr)
@@ -440,7 +476,7 @@ class Model(*action_mixins()):
         """The assembly a board is in (a FreeCAD group of boards, T20), or None."""
         ref = self.board(obj)
         if ref.is_station:
-            if ref.is_linear_station:
+            if ref.is_pattern_station:
                 body = ref.row_host
                 return self.assembly_of(body) if body is not None else None
             if obj._part is not None and obj._entry.get("assembly_id"):

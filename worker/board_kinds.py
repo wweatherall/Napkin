@@ -65,7 +65,7 @@ class ArrayMember:
 
     @property
     def LinkedObject(self):
-        if row_kind(self.arr) == "linear":
+        if row_kind(self.arr) in ("linear", "polar"):
             return linear_host_body(self.arr)
         if self._part is not None:
             sub = self.arr.Document.getObject(self._part["body_name"])
@@ -76,7 +76,7 @@ class ArrayMember:
     @property
     def Placement(self):
         local_pl = self._model.draft_slot_local_placement(self.arr, self.slot_idx, self._entry)
-        if row_kind(self.arr) == "linear":
+        if row_kind(self.arr) in ("linear", "polar"):
             body = linear_host_body(self.arr)
             return body.Placement.multiply(local_pl) if body is not None else local_pl
         world_pl = self.arr.Placement.multiply(local_pl)
@@ -144,33 +144,33 @@ class ArrayAssembly:
 # ---------- Row-level helpers ----------
 
 def row_kind(obj):
-    """Canonical row kind: 'linear', 'ortho', 'point', 'legacy', or None."""
+    """Canonical row kind: 'linear', 'ortho', 'point', 'polar', 'polar_link', 'legacy', or None."""
     if obj is None or getattr(obj, "SSRole", "") != "array":
         return None
     ak = getattr(obj, "SSArrayKind", "")
-    if ak in ("linear", "ortho", "point"):
+    if ak in ("linear", "ortho", "point", "polar", "polar_link"):
         return ak
     return "legacy"
 
 
 def is_native_row(obj):
-    return row_kind(obj) in ("linear", "ortho", "point")
+    return row_kind(obj) in ("linear", "ortho", "point", "polar", "polar_link")
 
 
 def linear_host_body(arr):
-    """The PartDesign::Body owning a PartDesign::LinearPattern row."""
+    """The PartDesign::Body owning a PartDesign::LinearPattern or PolarPattern row."""
     return arr.getParentGeoFeatureGroup() if arr is not None and hasattr(arr, "getParentGeoFeatureGroup") else None
 
 
 def row_host(arr):
-    """Object carrying a row's placement (host Body for LinearPattern, else the row object itself)."""
-    return linear_host_body(arr) if row_kind(arr) == "linear" else arr
+    """Object carrying a row's placement (host Body for LinearPattern/PolarPattern, else the row object itself)."""
+    return linear_host_body(arr) if row_kind(arr) in ("linear", "polar") else arr
 
 
 def linear_row_of(body):
-    """The PartDesign::LinearPattern inside a host Body, or None."""
+    """The PartDesign::LinearPattern or PolarPattern inside a host Body, or None."""
     for feature in getattr(body, "Group", ()):
-        if row_kind(feature) == "linear":
+        if row_kind(feature) in ("linear", "polar"):
             return feature
     return None
 
@@ -293,6 +293,10 @@ def board_kind(obj):
             return "linear_station"
         if rk == "ortho":
             return "ortho_station"
+        if rk == "polar":
+            return "polar_station"
+        if rk == "polar_link":
+            return "polar_link_station"
         return "point_station"
     t = getattr(obj, "TypeId", "")
     if t == "App::Link":
@@ -336,6 +340,10 @@ class BoardRef:
     @property
     def is_linear_station(self):
         return self.kind == "linear_station"
+
+    @property
+    def is_pattern_station(self):
+        return self.kind in ("linear_station", "polar_station")
 
     @property
     def is_instance(self):
@@ -396,7 +404,7 @@ class BoardRef:
 
     @property
     def native_source_object(self):
-        if self.is_linear_station:
+        if self.is_pattern_station:
             return self.obj.arr.BaseFeature
         if self.is_station:
             return self.obj.LinkedObject
@@ -428,7 +436,7 @@ class BoardRef:
             tip = outside_tip(self.obj.arr)
             if tip is not None:
                 return tip
-            if self.is_linear_station:
+            if self.is_pattern_station:
                 host = linear_host_body(self.obj.arr)
                 if host is not None and host.Tip is not self.obj.arr:
                     return host
@@ -438,10 +446,10 @@ class BoardRef:
 
     @property
     def outside_mode(self):
-        if self.is_linear_station:
+        if self.is_pattern_station:
             return "after_pattern"
         sep = getattr(self.obj, "SSOutsideScope", None)
-        if row_kind(sep) == "linear":
+        if row_kind(sep) in ("linear", "polar"):
             return "after_pattern"
         return "stack" if self.outside_scope is not None else None
 

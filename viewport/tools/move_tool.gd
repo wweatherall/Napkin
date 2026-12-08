@@ -151,7 +151,7 @@ func key(e: InputEventKey) -> bool:
 	return false
 
 
-func parse_array_count(txt: String) -> Dictionary:
+static func parse_array_count(txt: String) -> Dictionary:
 	"""The whole-number forms that Measurements passes through before evaluating a length."""
 	var t := txt.strip_edges().to_lower()
 	var divide := t.begins_with("/")

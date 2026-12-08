@@ -27,6 +27,8 @@ CONTRACTS = [{
                  "description": "The axis; the angle turns counter-clockwise when it points at you."},
         "angle": {"required": True, "kind": "number", "description": "Degrees."},
         "copy": {"required": False, "kind": "bool", "default": False},
+        "count": {"required": False, "kind": "int-convertible", "default": 1},
+        "divide": {"required": False, "kind": "bool", "default": False},
         "new_ids": {"required": False, "kind": "[string]"},
         "groups": {"required": False, "kind": "AssemblyCopyIds"},
         "detach": {"required": False, "kind": "bool", "default": False},
@@ -55,8 +57,12 @@ class RotateActions:
         if op.get("copy", False):
             if drawings:
                 raise OpError("Drawings can be turned. Copy requires boards.", about=drawings)
+            count = int(op.get("count", 1))
+            divide = bool(op.get("divide", False))
+            if count > 1 or divide:
+                return self._rotate_polar_copies(op, centre, axis, angle, count, divide)
             new_ids = list(op.get("new_ids", []))
-            moved = {k: v for k, v in op.items() if k not in ("centre", "axis", "angle", "detach")}
+            moved = {k: v for k, v in op.items() if k not in ("centre", "axis", "angle", "detach", "count", "divide")}
             self.op_move({**moved, "type": "move", "vector": [0, 0, 0], "count": 1, "divide": False})
             boards = self.bodies()
             made = new_ids or [f"{t}_2" for t in op["targets"]]
@@ -67,6 +73,73 @@ class RotateActions:
         if sketches:
             self.turn_drawings(sketches, turned, turn_placement(centre, axis, angle))
         return list(dict.fromkeys(drawings + turned))
+
+    def _rotate_polar_copies(self, op, centre, axis, angle, count, divide):
+        """Make polar copies of boards or components (PartDesign::PolarPattern or Draft PolarArray)."""
+        n_total, _, _ = self._polar_counts(angle, count, divide)
+        n_copies = max(n_total - 1, 1)
+        new_ids = list(op.get("new_ids", []))
+        groups = op.get("groups", {})
+        destinations = set()
+        for home, ids in groups.items():
+            ids_list = ids if isinstance(ids, list) else [ids]
+            if len(ids_list) != n_copies or len(set(ids_list)) != n_copies or destinations.intersection(ids_list):
+                raise OpError("each copied assembly needs its own assembly id")
+            destinations.update(ids_list)
+        changed = []
+        handled = set()
+        for home_aid, g_ids in groups.items():
+            comp = self.assemblies().get(home_aid)
+            if (comp is not None and getattr(comp, "TypeId", "") == "App::Part"
+                    and getattr(comp, "SSKind", "") == "component"):
+                comp_members = [o.BodyId for o in self.assembly_members(comp)]
+                if comp_members and all(m in op["targets"] for m in comp_members) and not any(self.board(m).is_mirror for m in comp_members):
+                    comp_targets = [t for t in op["targets"] if t in comp_members]
+                    ids_list = g_ids if isinstance(g_ids, list) else [g_ids]
+                    _, comp_changed = self._make_draft_component_polar_row(
+                        comp, comp_targets, centre, axis, angle, count, divide, op["id"], new_ids, ids_list)
+                    changed += comp_changed
+                    handled.update(comp_targets)
+        remaining = [t for t in op["targets"] if t not in handled]
+        fallback = []
+        for t in remaining:
+            obj = self.body(t)
+            if op.get("detach") and self.row_slot(obj) is not None:
+                self.op_detach({"targets": [t]})
+                obj = self.body(t)
+            home = getattr(self.assembly_of(obj), "AssemblyId", "")
+            ref = self.board(obj)
+            if home not in groups and ref.is_body and self.row_slot(obj) is None and not self.arrays_of(obj):
+                pp, row_changed = self._make_polar_pattern_row(
+                    obj, centre, axis, angle, count, divide, op["id"], new_ids)
+                if pp is None:
+                    _, row_changed = self._make_draft_polar_row(
+                        obj, centre, axis, angle, count, divide, op["id"], new_ids)
+                changed += row_changed
+                continue
+            if home not in groups and ref.is_link and self.row_slot(obj) is None and not self.arrays_of(obj):
+                _, row_changed = self._make_draft_polar_row(
+                    obj, centre, axis, angle, count, divide, op["id"], new_ids)
+                changed += row_changed
+                continue
+            fallback.append(t)
+        if fallback:
+            # Assembly copies or nested-row copies: copy once per polar angle and turn each copy set.
+            angles = ([angle * i / count for i in range(1, count)]
+                      if (divide and abs(abs(angle) - 360.0) < 1e-6 and count > 1)
+                      else [angle * i / count if divide else angle * i for i in range(1, count + 1)])
+            per_target = [[new_ids.pop(0) if new_ids else f"{t}_{k + 2}" for k in range(len(angles))] for t in fallback]
+            for k, ang in enumerate(angles):
+                step_ids = [per_target[idx][k] for idx in range(len(fallback))]
+                step_groups = {home: (ids[k] if isinstance(ids, list) else ids) for home, ids in groups.items()
+                               if home in {getattr(self.assembly_of(self.body(t)), "AssemblyId", "") for t in fallback}}
+                moved_op = {"id": f"{op['id']}_{k}", "type": "move", "targets": fallback,
+                            "vector": [0, 0, 0], "copy": True, "count": 1, "divide": False,
+                            "new_ids": step_ids, **({"groups": step_groups} if step_groups else {})}
+                self.op_move(moved_op)
+                self.turn_boards(step_ids, centre, axis, ang, detach=False)
+                changed.extend(step_ids)
+        return list(dict.fromkeys(changed))
 
     def turn_drawings(self, sketches, turned_boards, turn):
         """A drawing's sketch turns; it keeps its board only if that board turned too or it still lies on its face."""
@@ -189,18 +262,32 @@ def check_turned(op, before, after):
     failures = {}
     from move import _same_world_solid
     if op.get("copy"):
-        pairs = zip(op["targets"], op.get("new_ids", ()))
-        for source, dest in pairs:
+        count = int(op.get("count", 1))
+        divide = bool(op.get("divide", False))
+        if divide and abs(abs(angle) - 360.0) < 1e-6 and count > 1:
+            angles = [angle * i / count for i in range(1, count)]
+        elif divide:
+            angles = [angle * i / count for i in range(1, count + 1)]
+        else:
+            angles = [angle * i for i in range(1, count + 1)]
+        new_ids = list(op.get("new_ids", ()))
+        n_copies = len(angles)
+        for idx, source in enumerate(op["targets"]):
             if source not in shapes:
                 continue
             passed, detail = _same_world_solid(shapes[source], after["shapes"].get(source))
             if not passed:
                 failures[source] = "source changed: " + detail
-            expected = shapes[source].copy()
-            expected.Placement = turn.multiply(expected.Placement)
-            passed, detail = _same_world_solid(expected, after["shapes"].get(dest))
-            if not passed:
-                failures[dest] = detail
+            for k, ang in enumerate(angles):
+                pos = idx * n_copies + k
+                if pos >= len(new_ids):
+                    break
+                dest = new_ids[pos]
+                expected = shapes[source].copy()
+                expected.Placement = turn_placement(centre, axis, ang).multiply(expected.Placement)
+                passed, detail = _same_world_solid(expected, after["shapes"].get(dest))
+                if not passed:
+                    failures[dest] = detail
         return not failures, failures
     targets = [bid for t in op["targets"] for bid in before["groups"].get(t, [t])]
     for bid in targets:

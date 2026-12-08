@@ -556,6 +556,26 @@ class PanelValues:
                          fields=self.holder_position(host),
                          buttons=[dict(label=f'Select {first.Label}', action='select_board',
                                        body=first.BodyId)])]
+        if rk in ('polar', 'polar_link'):
+            total = model.row_total_count(arr)
+            count = max(total - 1, 0)
+            distributed = bool(getattr(arr, 'Distributed', False))
+            raw_angle = getattr(arr, 'Angle', 0.0)
+            angle = float(raw_angle.Value) if hasattr(raw_angle, 'Value') else float(raw_angle)
+            fixed = (first_ref.is_mirror
+                     or getattr(model.assembly_of(first), 'SSParentArray', '') == arr.Name)
+            number = None if fixed else dict(type='array_number', body=first.BodyId, row=getattr(arr, 'SSOp', ''),
+                                              number=total)
+            fields = [self.field('number', 'Number', total, unit='', edit=number),
+                      self.field('angle', 'Angle', angle, arr, 'Angle', unit='deg')]
+            host = row_host(arr) or arr
+            return [dict(key='array', title='Array',
+                         note=f"made with {'/' if distributed else '×'}{count}",
+                         fields=fields),
+                    dict(key='position', title='Position', note=f'{first.Label} sits at its start',
+                         fields=self.holder_position(host),
+                         buttons=[dict(label=f'Select {first.Label}', action='select_board',
+                                       body=first.BodyId)])]
         if rk in ('ortho', 'point'):
             total = model.row_total_count(arr)
             count = max(total - 1, 0)
@@ -738,6 +758,10 @@ def apply(model, op):
             setattr(obj, path, value)
             if row_kind(obj) == 'linear' and path in ('Offset', 'Length'):
                 model._rebuild_linear_spacings(obj)
+            elif row_kind(obj) in ('polar', 'polar_link') and path == 'Angle' and hasattr(obj, 'SSStepAngle'):
+                n = model.row_total_count(obj)
+                if n > 1:
+                    obj.SSStepAngle = value / n if abs(abs(value) - 360.0) < 1e-6 else value / (n - 1)
         elif len(parts) == 3:  # placement translation; reassign the native Placement
             place = getattr(obj, parts[0])
             vector = place.Base
