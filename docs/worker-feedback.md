@@ -652,3 +652,7 @@
 ### 2026-12-08 08:09 — H372 (gemini, b4846b6d-235c-4387-bc9a-04509381d4e3, first submit)
 - **How was working on this job in our code base?** The brief was clear and well-scoped; TiltPlane fit cleanly into the four tools, and the only gap found was profiles.gd register_rect not yet reading plane.xdir.
 - **Any improvements you can think of?** Adding plane.xdir support in profiles.gd register_rect and noting in the brief that Tab must be routed in keys.gd before_gui would make future plane-based tools even smoother.
+
+### 2026-12-08 08:28 — H376 (gemini, 93b85200-f2d4-4337-9009-276e93862a1b, first submit)
+- **How was working on this job in our code base?** The brief was super clear and well-scoped; pointing straight to _cut_component_boards, selection.gd, and the exact I103/A52/A58 rulings made tracing the interactions between reach, outside_push_scope, and edit_blocked straightforward.
+- **Any improvements you can think of?** Updating Touches to mention viewport/tool_context.gd (for SelectionCapability) and noting that PROTOCOL_VERSION now lives only in worker/serve.py (not viewport/main.gd) would make the brief's file list even tighter.
