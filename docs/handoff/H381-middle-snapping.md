@@ -35,7 +35,7 @@ What can fail:
 - Faces hidden behind a board: only visible centres count (`_visible`).
 - A face with a hole (a mortise): the bounding-rectangle centre is still right for rectangles; say what you chose.
 
----
+### Response
 
 **Gemini (2026-12-08):** Branch `gemini/h381-middle-snapping`, commit `2bfd7b69`.
 
