@@ -1,0 +1,115 @@
+extends RefCounted
+## Rotate (Q, H370): a drag turn with the 15 degree snap, a typed 30, Option's copy, Tab's axis, Esc; the protractor
+## shots (`--section rotate --appearance=light|dark`).
+
+const Main := preload("res://main.gd")
+const Harness := preload("res://tests/harness.gd")
+var harness: Harness
+var m: Main:
+	get: return harness.m
+
+
+func _close(a: Array, b: Array, tol := 0.05) -> bool:
+	if a.size() != b.size(): return false
+	for i in a.size():
+		if absf(float(a[i]) - float(b[i])) > tol: return false
+	return true
+
+
+func _start(centre: Vector3, start: Vector3) -> void:
+	m.set_tool("rotate")
+	await harness._frames(1)
+	await harness._click_at(centre)
+	await harness._click_at(start)
+
+
+func _last_rotate() -> Dictionary:
+	for i in range(m.ops.size() - 1, -1, -1):
+		if m.ops[i].type == "rotate": return m.ops[i]
+	return {}
+
+
+func run() -> void:
+	var plank := harness._plank(1, Vector3.ZERO, Vector3(200, 100, 18))
+	await harness._fresh("rotate", plank)
+	await harness._view(Vector3(50, 50, 0), -30, -50, 1.4)
+	var b1 := harness.id("b1")
+
+	# A drag turn about the board's corner (the top face's blue axis): the cursor at 43 degrees snaps to 45.
+	await _start(Vector3(0, 0, 18), Vector3(100, 0, 18))
+	await harness._drag_to(Vector3(70, 66, 18), 6)
+	var tool = m.tools["rotate"]
+	var snapped: float = tool.state.get("angle", 0.0)
+	var drafted: bool = tool.state.has("start")
+	await harness._shot("rotate_protractor")
+	await harness._press()
+	await harness._wait_wave()
+	var op := _last_rotate()
+	var s45 := sin(PI / 4) * 100.0
+	harness._ok("a drag turn snaps to 15 degree steps (43 -> 45) and sends one rotate op about the clicked corner",
+		drafted and snapped == 45.0 and op.get("angle") == 45.0 and _close(op.get("centre", []), [0, 0, 18])
+		and _close(op.get("axis", []), [0, 0, 1]) and op.get("targets") == [b1], [snapped, op])
+	harness._ok("FreeCAD turns the board 45 degrees", _close(harness._bbox(b1),
+		[-s45, 0, 0, 200 * cos(PI / 4), 200 * sin(PI / 4) + 100 * cos(PI / 4), 18], 0.1), harness._bbox(b1))
+
+	# Typed: 30 after the start click is degrees, counter-clockwise from above.
+	await harness._fresh("rotate_typed", plank)
+	await harness._view(Vector3(50, 50, 0), -30, -50, 1.4)
+	b1 = harness.id("b1")
+	await _start(Vector3(0, 0, 18), Vector3(100, 0, 18))
+	await harness._type("30\n")
+	await harness._wait_wave()
+	op = _last_rotate()
+	harness._ok("typed 30 turns the board 30 degrees", op.get("angle") == 30.0
+		and _close(harness._bbox(b1), [-50, 0, 0, 200 * cos(PI / 6), 200 * sin(PI / 6) + 100 * cos(PI / 6), 18], 0.1),
+		[op, harness._bbox(b1)])
+	await harness._type("-15deg\n")
+	await harness._wait_wave()
+	op = _last_rotate()
+	harness._ok("a number typed right after changes that turn's angle (-15deg), one op", op.get("angle") == -15.0
+		and m.ops.filter(func(o): return o.type == "rotate").size() == 1
+		and _close(harness._bbox(b1).slice(0, 2), [0, 200 * sin(-PI / 12)], 0.1), [op, harness._bbox(b1)])
+
+	# Option makes a linked copy: the original stays, the copy turns.
+	await harness._fresh("rotate_copy", plank)
+	await harness._view(Vector3(50, 50, 0), -30, -50, 1.4)
+	b1 = harness.id("b1")
+	m.set_tool("rotate")
+	await harness._frames(1)
+	await harness._key(KEY_ALT)
+	await harness._click_at(Vector3(0, 0, 18))
+	await harness._click_at(Vector3(100, 0, 18))
+	await harness._type("90\n")
+	await harness._wait_wave()
+	op = _last_rotate()
+	var made: String = op.get("new_ids", [""])[0]
+	harness._ok("Option copies: the original stays and its linked copy is turned a quarter",
+		op.get("copy", false) and _close(harness._bbox(b1), [0, 0, 0, 200, 100, 18])
+		and _close(harness._bbox(made), [-100, 0, 0, 0, 200, 18]), [op, harness._bbox(b1), harness._bbox(made)])
+
+	# Tab before the first click picks the red axis: the board tips up about its near edge.
+	await harness._fresh("rotate_tab", plank)
+	await harness._view(Vector3(50, 50, 0), -30, -50, 1.4)
+	b1 = harness.id("b1")
+	m.set_tool("rotate")
+	await harness._frames(1)
+	await harness._key(KEY_TAB)
+	var axis_after_tab: int = m.tools["rotate"].axis_lock
+	await harness._click_at(Vector3(0, 0, 18))
+	await harness._click_at(Vector3(0, 100, 18))
+	await harness._type("90\n")
+	await harness._wait_wave()
+	op = _last_rotate()
+	harness._ok("Tab picks the red axis before the first click; the board tips up about it",
+		axis_after_tab == 0 and _close(op.get("axis", []), [1, 0, 0])
+		and _close(harness._bbox(b1), [0, 0, 18, 200, 18, 118]), [axis_after_tab, op, harness._bbox(b1)])
+	m.set_tool("rotate")
+	m.tools["rotate"].axis_lock = -1
+
+	# Esc during the turn leaves nothing behind.
+	var count := m.ops.size()
+	await _start(Vector3(0, 0, 18), Vector3(100, 0, 18))
+	await harness._drag_to(Vector3(0, 100, 18), 4)
+	await harness._key(KEY_ESCAPE)
+	harness._ok("Esc cancels the turn: no op, no draft", m.ops.size() == count and not m.tools["rotate"].in_gesture(),
+		[m.ops.size(), count])
