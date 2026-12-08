@@ -41,15 +41,15 @@ One subject per decision; the Decisions column is generated.
 | Architecture | The processes, the worker link, the app and the code's main boundaries. | A02, A03, A06, A08, A09, A27, A29, A30, A31, A33b, A34, A35, A40, A54, A59, W13 |
 | Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A47, A48, I38, I42, I54, I55, I78, U01, U02, U03, U04 |
 | Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A53, A58, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95, I98 |
-| Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77 |
-| Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I12c, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84 |
+| Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77, I99 |
+| Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I12c, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100 |
 | Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19 |
 | Measurements | Typed values, units and the measurements box. | I35, I48, I57, I59, I62, I67, I70 |
 | View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, U05, W10, W11, W12, W14 |
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09 |
 | Materials | Wood cards, grain and painting. | A05, I91, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, I68, P06 |
-| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P81, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98, P99, P100 |
+| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P81, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98, P99, P100, P102 |
 
 ## Principles
 
@@ -182,6 +182,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I75 | A fit names its target face by geometry, {normal, point} in world mm, as every other op... | Active |
 | I76 | A fit stays live when its target board is flipped, mirrored or rotated: it follows the ... | Active |
 | I77 | When the exact face a fit points to is cut away or deleted, the fit detaches (it doesn'... | Active |
+| I99 | A cut on a board inside a plain assembly group (Edit > Make assembly, Cmd+G) stays on t... | Tentative |
 
 ### Move, copies and arrays
 
@@ -215,6 +216,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I82 | Components and arrays of linked copies, the SketchUp way (all copies linked, Make Uniqu... | Active |
 | I83 | Moving a copy out of a row keeps it a FreeCAD array, read from the file, where FreeCAD ... | Active |
 | I84 | Pressing M with something selected picks it up at once: the corner nearest the cursor (... | Active |
+| I100 | A Union of boards that don't touch makes a Component of them (one App::Part with each b... | Active |
 
 ### Snapping
 
@@ -365,6 +367,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | P98 | A merge runs the tests covering the files it changes, plus the dense quick set; a chang... | Active |
 | P99 | Heavy test processes share the machine's test lanes: at most TEST_LANES (6) run at once... | Active |
 | P100 | William's drawings saved on main (.FCStd under 04_Napkin_Drawings, new or changed) are ... | Active |
+| P102 | William's feedback bundles (H366) ride the worker-feedback digest (P93): each digest jo... | Active |
 
 ## Open questions
 
@@ -438,11 +441,18 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T285 | Three small feel choices from finished jobs: (1) should a dependent board's wave turn r... | Open |
 | T287 | quicktest.sh --section=<name>: run the lane holding that quick section (and print which... | Open |
 | T288 | test_inventory.py --coverage: a faster path or a timeout (it ran past 10 min in H337, s... | Open |
-| T294 | Push or pull a profile to a point: a taper to an apex (pyramid, cone, spire), FreeCAD n... | On the board (H358) |
-| T295 | Connect two 2D drawings with a curve: a solid between two drawn profiles following a dr... | On the board (H358) |
-| T296 | Draw 2D shapes on slanted planes, not only on existing faces or the ground: a tilted dr... | On the board (H358) |
-| T297 | A Rotate tool: turn boards and drawings about an axis with a protractor, SketchUp style... | On the board (H358) |
+| T294 | Push or pull a profile to a point: a taper to an apex (pyramid, cone, spire), FreeCAD n... | Open |
+| T295 | Connect two 2D drawings with a curve: a solid between two drawn profiles following a dr... | Open |
+| T296 | Draw 2D shapes on slanted planes, not only on existing faces or the ground: a tilted dr... | Open |
+| T297 | A Rotate tool: turn boards and drawings about an axis with a protractor, SketchUp style... | Open |
 | T298 | Build edge profiles (I98, H357's approved design): worker ops and presets, Fillet tool ... | On the board (H360, H361, H362) |
+| T299 | Curve: a variant under the Line tool drawing FreeCAD Sketcher's own cubic B-spline by c... | On the board (H363) |
+| T300 | Pen tool (later): click for a corner, click-drag for a smooth anchor with mirrored hand... | Parked |
+| T301 | Grouping on the toolbar: a button (or buttons) to make an assembly group and a componen... | On the board (H364, H365) |
+| T302 | Feedback box: one click saves William's note with a screenshot, his last keys and mouse... | On the board (H366) |
+| T303 | Big-model speed check: a 200-board micro-benchmark in tools/ so a data-model or sync jo... | Parked |
+| T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |
+| T305 | Worker tooling from the H359 digest: dense plan for new worker modules, quick-test --se... | On the board (H367) |
 
 ## Tunables
 

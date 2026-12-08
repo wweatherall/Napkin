@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="620" viewBox="0 0 820 620" font-family="Helvetica, Arial, sans-serif">
+<rect width="820" height="620" fill="#ffffff"/>
+<text x="20" y="30" font-size="18" font-weight="bold" fill="#1c1c1e">Proposed: four tools, as variants and one new tool (amber = the new draft, violet = cut)</text>
+<!-- 1: point -->
+<rect x="20" y="50" width="385" height="270" rx="8" fill="#f2f2f7"/>
+<text x="34" y="74" font-size="14" font-weight="bold" fill="#1c1c1e">1. Push/Pull to a point (variant "To a point", key P)</text>
+<path d="M60 250 L160 270 L260 250 L160 230Z" fill="#f7f3ea" stroke="#2d3037" stroke-width="1.5"/>
+<path d="M60 250 L60 232 L160 212 L160 230Z M160 230 L160 212 L260 232 L260 250Z" fill="#efe9db" stroke="#2d3037" stroke-width="1.5"/>
+<path d="M60 232 L160 212 L260 232 L160 252Z" fill="#f7f3ea" stroke="#2d3037" stroke-width="1.5"/>
+<path d="M60 232 L160 100 L260 232 L160 252Z" fill="#ecc88e" fill-opacity=".55" stroke="#c98a2b" stroke-width="1.5" stroke-dasharray="5 3"/>
+<circle cx="160" cy="100" r="4" fill="#ecc88e" stroke="#2d3037"/>
+<text x="172" y="98" font-size="11" fill="#48484a">apex: drag, or click a vertex or edge to snap</text>
+<text x="34" y="296" font-size="11" fill="#48484a">Draw a shape on a face, Push/Pull, pick "To a point" from the arrow.</text>
+<text x="34" y="311" font-size="11" fill="#48484a">Type a height (45) or Tab to type the apex's x/y. Loft in FreeCAD.</text>
+<!-- 2: connect -->
+<rect x="415" y="50" width="385" height="270" rx="8" fill="#f2f2f7"/>
+<text x="429" y="74" font-size="14" font-weight="bold" fill="#1c1c1e">2. Connect: Loft between two drawings (variant "Connect")</text>
+<path d="M450 250 L540 262 L590 240 L500 230Z" fill="#f7f3ea" stroke="#2d3037" stroke-width="1.5"/>
+<path d="M690 140 L760 150 L780 125 L710 115Z" fill="#f7f3ea" stroke="#2d3037" stroke-width="1.5"/>
+<path d="M450 250 C 450 190 690 200 690 140 M540 262 C 570 200 740 220 760 150 M590 240 C 620 190 770 170 780 125 M500 230 C 520 170 700 150 710 115" fill="none" stroke="#c98a2b" stroke-width="1.5" stroke-dasharray="5 3"/>
+<text x="429" y="296" font-size="11" fill="#48484a">Click drawing A, then drawing B (any plane). Enter keeps it straight;</text>
+<text x="429" y="311" font-size="11" fill="#48484a">Tab toggles Smooth / Ruled. A third click adds a section (bows).</text>
+<!-- 3: slant -->
+<rect x="20" y="330" width="385" height="270" rx="8" fill="#f2f2f7"/>
+<text x="34" y="354" font-size="14" font-weight="bold" fill="#1c1c1e">3. Slanted drawing plane (variant of Select-a-plane: "Tilt plane")</text>
+<path d="M60 540 L260 540 L300 500 L100 500Z" fill="#f7f3ea" stroke="#2d3037" stroke-width="1.5"/>
+<path d="M60 540 L300 540" stroke="#d93025" stroke-width="3"/>
+<path d="M60 540 L260 540 L300 420 L100 420Z" fill="#ecc88e" fill-opacity=".35" stroke="#c98a2b" stroke-width="1.5" stroke-dasharray="5 3"/>
+<path d="M120 530 A40 40 0 0 1 112 500" fill="none" stroke="#2d3037"/>
+<text x="130" y="505" font-size="12" fill="#1c1c1e">30°</text>
+<text x="34" y="570" font-size="11" fill="#48484a">Pick an edge (red axis), drag the plane up; type 30 or 30deg.</text>
+<text x="34" y="585" font-size="11" fill="#48484a">Or click three points. Then Rectangle / Circle draw on it as on a face.</text>
+<!-- 4: rotate -->
+<rect x="415" y="330" width="385" height="270" rx="8" fill="#f2f2f7"/>
+<text x="429" y="354" font-size="14" font-weight="bold" fill="#1c1c1e">4. Rotate (new tool, key Q): protractor, centre, start, end</text>
+<path d="M500 500 L640 440 L660 470 L520 530Z" fill="#f7f3ea" stroke="#2d3037" stroke-width="1.5"/>
+<path d="M500 500 L580 400 L600 420 L520 520Z" fill="#ecc88e" fill-opacity=".45" stroke="#c98a2b" stroke-width="1.5" stroke-dasharray="5 3"/>
+<circle cx="520" cy="490" r="4" fill="#2d3037"/>
+<path d="M520 490 L620 490" stroke="#d93025" stroke-width="1.5"/>
+<path d="M520 490 L580 420" stroke="#1a73ff" stroke-width="1.5"/>
+<path d="M560 490 A40 40 0 0 0 548 462" fill="none" stroke="#2d3037"/>
+<text x="566" y="480" font-size="12" fill="#1c1c1e">40°</text>
+<text x="429" y="560" font-size="11" fill="#48484a">Click centre, click where the angle starts, click where it ends. The protractor</text>
+<text x="429" y="575" font-size="11" fill="#48484a">snaps to 15° steps; type 40 or 40deg. Option copies; 5x or /5 make a polar row.</text>
+<text x="429" y="590" font-size="11" fill="#48484a">The protractor lies on the face under the cursor (like SketchUp), or Tab picks the axis.</text>
+</svg>

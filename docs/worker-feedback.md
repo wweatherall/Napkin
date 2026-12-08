@@ -594,3 +594,9 @@
 ### 2026-12-07 21:28 — H360 (claude, claude-birch-1207-210656, first submit)
 - **How was working on this job in our code base?** The brief was clear and the probe-first order worked; the contract tests wanted literal CONTRACTS (ast), so two dict copies were needed and the sample builder needed an inside edge for profile_add. A way to run one scenario file alone would save a minute per iteration.
 - **Any improvements you can think of?** Let test_scenario.py take --only <file> so a new scenario runs alone; document in the brief template that CONTRACTS must be a literal list.
+### 2026-12-07 20:59 — H359 (gemini, 5393648b-5f03-4e5d-9156-789006103448, first submit)
+- **How was working on this job in our code base?** Digest brief was clear and fast; reading only the 10 listed entries in docs/worker-feedback.md and checking main's exact lines took just a couple of targeted reads, and tools-scope quicktest ran in 34 s.
+- **Any improvements you can think of?** none
+### 2026-12-07 21:06 — H358 (claude, 4c295c8e-7ad6-43bf-986e-c0eaf242598e, first submit)
+- **How was working on this job in our code base?** Brief was clear; the reading path was enough. Probing needed no app code. The wait gave an answer to all five questions.
+- **Any improvements you can think of?** A probes/ common helper for placed sketches in a Body would save the next probe writing one; the Group[-1] trap is worth a line in worker/CLAUDE.md.

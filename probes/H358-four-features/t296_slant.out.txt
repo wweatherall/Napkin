@@ -1,0 +1,9 @@
+A tilt about edge, 30deg: placement Placement [Pos=(0,0,40), Yaw-Pitch-Roll=(0,0,30)]
+   normal [0.0, -0.5, 0.866] MapMode Deactivated Support []
+   pocket from slanted sketch: valid=True solid=Compound vol=397834.9 faces=8 verts=12 bbox=(0.0,0.0,0.0)-(100.0,100.0,40.0) ms=-1
+B three points: normal [0.0, 0.1483, 0.9889] planar check True
+   reopened base MapMode Deactivated Placement Vector (0.0, 0.0, 0.0) [0.0, 0.0, 1.0] 0.0
+   reopened slant MapMode Deactivated Placement Vector (0.0, 0.0, 40.0) [1.0, 0.0, 0.0] 30.0
+   reopened _3pt MapMode Deactivated Placement Vector (0.0, 0.0, 40.0) [-1.0, 0.0, 0.0] 8.53
+C PartDesign::Plane placed, MapMode Deactivated valid True
+D pad off a slanted drawing, 15 mm: valid=True solid=Compound vol=406923.2 faces=13 verts=20 bbox=(0.0,0.0,0.0)-(100.0,100.0,54.1) ms=-1
