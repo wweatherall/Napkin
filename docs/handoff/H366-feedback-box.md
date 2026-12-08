@@ -33,11 +33,11 @@ Request:
    one prints the note, a plain-English replay of the last 20 s ("pressed R, dragged from (412,300) to
    (600,410) over b3's top face, typed 150, Return in the X size box ...") and the paths of the screenshot and logs.
    Add a line to docs/integrator.md: when William says he sent feedback, read the newest bundle first.
-5. Picked up automatically (P101): READ_WILLIAMS_FEEDBACK.py marks a bundle read (a `read` file in its folder). The
-   hopper, on each pass, finds a bundle unread 30 minutes (`FEEDBACK_PICKUP_MIN`) after Send and queues one small
-   triage job per bundle, the way `queue_feedback_digest` does for worker feedback (tools/job.py ~1516): the brief
-   names the bundle folder and asks the worker to read it with the tool, reproduce it, make the P22 fix if it is
-   one, else write a To-do and ask William (job.py wait). The hopper marks the bundle read when it queues the job.
+5. Picked up with the worker feedback (P102, replacing P101): READ_WILLIAMS_FEEDBACK.py marks a bundle read (a
+   `read` file in its folder). `queue_feedback_digest` (tools/job.py ~1516) also lists every unread bundle in the
+   digest brief it writes, with a step telling its worker to read each with the tool, reproduce it, make the P22
+   fix if it is one, else write a To-do and ask William (job.py wait). The bundles are marked read when the digest
+   merges, as the worker entries are. Bundles don't trigger a digest on their own: no separate timer.
 6. Quick-test step (`tests/quick/feedback.gd`): press keys and move the cursor, open the box, type a note, Send to a
    test folder; check every file is there, the note matches, the keys are in order, and the screenshot is the
    window's size. Run READ_WILLIAMS_FEEDBACK.py on it in a tools test.
