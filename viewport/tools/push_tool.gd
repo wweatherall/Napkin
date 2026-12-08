@@ -21,11 +21,13 @@ const VARIANTS := [
 	{"id": "separate", "label": "Separate piece", "keys": "⌥ on a pull off a face", "icon": "push_separate"},
 	{"id": "connect", "label": "Connect", "keys": "Tab smooth / ruled", "icon": "connect"},
 	{"id": "sweep", "label": "Sweep along a path", "keys": "", "icon": "sweep"},
-]   # T290, H373, H374: the toolbar arrow and the Tools submenu; the pick stays until changed
+	{"id": "to_point", "label": "To a point", "keys": "", "icon": "to_point"},
+]   # T290, H373, H374, H375: the toolbar arrow and the Tools submenu; the pick stays until changed
 var separate := false    # Separate piece picked in the menu (A53, T290): kept between pulls; ⌥ flips it for one pull (state.flip_separate)
 var connect_mode := false   # Connect (Loft) variant (H373, T295): multi-section loft between drawings or faces
 var connect_ruled := false  # Tab toggles Smooth / Ruled in Connect mode
 var sweep_mode := false     # Sweep along a path variant (H374, T295): profile swept along line/arc/curve path
+var to_point_mode := false  # To a point variant (H375, T294): drawing tapered to an apex
 var hover := {}          # the face, rectangle or circle under the cursor
 var _hover_cache := {}   # cached hover region for the current face/plane/model snapshot
 var _hover_recomputes := 0
@@ -38,6 +40,7 @@ func reset() -> void:
 	_hover_cache = {}
 	press_reset()
 	ctx.view.clear_face_highlight()
+	ctx.view.clear_guides()
 
 
 func hint() -> String:
@@ -45,11 +48,13 @@ func hint() -> String:
 		return "Connect: click a drawing or face, then another; click more to add sections; Tab Smooth/Ruled; Return or double-click to finish"
 	if sweep_mode:
 		return "Sweep along a path: click a profile, then click a line, arc or curve path; Return or double-click to finish"
+	if to_point_mode:
+		return "To a point: click a drawing, move the apex (arrows lock axis) or type height + Return"
 	return "Push/Pull: click a face, rectangle or circle, move, then click or type a distance + Enter (minus = cut)"
 
 
 func busy() -> bool:
-	return state.get("active", false) or state.get("connect", false) or state.get("sweep", false)
+	return state.get("active", false) or state.get("connect", false) or state.get("sweep", false) or state.get("to_point", false)
 
 
 func mouse_moved(screen: Vector2) -> void:
@@ -58,6 +63,8 @@ func mouse_moved(screen: Vector2) -> void:
 		_connect_hover(screen)
 	elif sweep_mode:
 		_sweep_hover(screen)
+	elif to_point_mode:
+		_to_point_hover(screen)
 	elif state.get("active", false):
 		_push_drag(screen)
 	else:
@@ -70,6 +77,9 @@ func click(screen: Vector2) -> void:
 		return
 	if sweep_mode:
 		_sweep_click(screen)
+		return
+	if to_point_mode:
+		_to_point_click(screen)
 		return
 	if not state.get("active", false):
 		_push_hover(screen)
@@ -95,7 +105,7 @@ func click(screen: Vector2) -> void:
 
 
 func release(screen: Vector2) -> void:
-	if connect_mode or sweep_mode: return
+	if connect_mode or sweep_mode or to_point_mode: return
 	# a press-and-drag ends here; a click goes on until the next click (I43)
 	if press_released().get("drag", false) and state.get("active", false):
 		_push_drag(screen)
@@ -114,15 +124,27 @@ func enter_pressed() -> void:
 		commit_connect()
 	elif sweep_mode and state.get("sweep", false) and not state.get("path", []).is_empty():
 		commit_sweep()
+	elif to_point_mode and state.get("to_point", false):
+		commit_to_point()
 
 
 func typed(txt: String) -> void:
 	if connect_mode or sweep_mode: return
+	if to_point_mode:
+		if state.get("to_point", false):
+			var h := float(txt)
+			state["apex"] = state.center + state.n * h
+			state["height"] = h
+			state["kind"] = "normal"
+			commit_to_point()
+		return
 	if state.get("active", false):
 		commit_push(float(txt))
 
 
 func vcb_value() -> String:
+	if to_point_mode and state.get("to_point", false):
+		return ctx.ui.format_length(state.get("height", 0.0))
 	return ctx.ui.format_length(state["dist"]) if state.get("active", false) else ""
 
 
@@ -133,16 +155,19 @@ func _separate_now() -> bool:
 func variant() -> String:
 	if connect_mode: return "connect"
 	if sweep_mode: return "sweep"
+	if to_point_mode: return "to_point"
 	return "separate" if separate else "join"
 
 
 func set_variant(id: String) -> void:
 	var was_connect := connect_mode
 	var was_sweep := sweep_mode
+	var was_to_point := to_point_mode
 	connect_mode = id == "connect"
 	sweep_mode = id == "sweep"
+	to_point_mode = id == "to_point"
 	separate = id == "separate"
-	if was_connect != connect_mode or was_sweep != sweep_mode:
+	if was_connect != connect_mode or was_sweep != sweep_mode or was_to_point != to_point_mode:
 		reset()
 		ctx.view.clear_preview()
 		ctx.view.hide_marker()
@@ -158,6 +183,8 @@ func toolbar_hint() -> String:
 		return "Connect (%s): click drawings or faces · Tab = %s · Return / double-click finishes" % [mode, other]
 	if sweep_mode:
 		return "Sweep along a path: click a profile, then path segments · Return / double-click finishes"
+	if to_point_mode:
+		return "To a point: click a drawing, then move apex · arrows lock axis · type height + Return"
 	return "Pull off a face: %s    ⌥ = %s" % [PULL_MODES[1 if separate else 0], PULL_MODES[0 if separate else 1].to_lower()]
 
 
@@ -176,6 +203,11 @@ func tip() -> String:
 		if n == 0:
 			return "Sweep: click first line, arc or curve of the path"
 		return "Sweep (%d segment%s): click next segment or Return / double-click to finish" % [n, "" if n == 1 else "s"]
+	if to_point_mode:
+		if not state.get("to_point", false): return ""
+		var prefix := "To a point (cut)" if state.get("cut", false) else "To a point"
+		var snap_txt: String = state.get("kind", "move apex")
+		return "%s: %s · arrows lock axis · type height + Return" % [prefix, snap_txt]
 	if state.has("edge_fit"):
 		var face_idx: int = state.get("edge_face_idx", 0)
 		var names := ["Left","Right","Front","Back","Bottom","Top"]
@@ -509,6 +541,19 @@ func key(e: InputEventKey) -> bool:
 	"""Pushing into a face (I40, I41): Tab switches the face, ⌥ Option the end condition (it holds for this push).
 	Pulling a shape off a face (A53): ⌥ Option switches between joining and a separate piece for this pull.
 	Connect (H373): Tab toggles Smooth / Ruled."""
+	if to_point_mode and state.get("to_point", false):
+		var lock: int = {KEY_RIGHT: 0, KEY_LEFT: 1, KEY_UP: 2}.get(e.keycode, -2)
+		if lock > -2:
+			var mode: String = state.get("lock_mode", "free")
+			if state.get("lock", -1) != lock or mode == "free":
+				state["lock"] = lock; state["lock_mode"] = "axis"
+			elif mode == "axis":
+				state["lock_mode"] = "plane"
+			else:
+				state["lock"] = -1; state["lock_mode"] = "free"
+			_to_point_hover(ctx.pick.cursor())
+			ctx.ui.refresh_tip(ctx.pick.cursor())
+			return true
 	if connect_mode and e.keycode == KEY_TAB:
 		connect_ruled = not connect_ruled
 		if state.get("connect", false): _preview_connect()
@@ -1118,4 +1163,184 @@ static func _sweep_mesh(prof_pts: PackedVector3Array, prof_n: Vector3, prof_tris
 	for i in range(0, prof_tris.size(), 3):
 		for m in 3:
 			out.append(spine[spine.size() - 1] + q_end * (prof_tris[i + m] - s0))
+	return out
+
+
+# ---------------- To a point variant (H375, T294) ----------------
+
+func _to_point_hover(screen: Vector2) -> void:
+	if not state.get("to_point", false):
+		_push_hover(screen)
+		return
+	var center: Vector3 = state.center
+	var n: Vector3 = state.n
+	var mode: String = state.get("lock_mode", "free")
+	var lax: int = state.get("lock", -1)
+	var dest = null
+	var kind := ""
+	var guide_axis := -1
+	var guide_plane := -1
+	if mode == "axis":
+		dest = ctx.pick.axis_dest(screen, center, lax, "")
+		kind = ["red", "green", "blue"][lax] + " axis (locked)"
+		guide_axis = lax
+	else:
+		var plane_n := Geo.axis_vector(lax) if mode == "plane" else Vector3(0, 0, 1)
+		if mode == "plane": guide_plane = lax
+		var pt := ctx.pick.point(screen, "", {}, true)
+		if not pt.is_empty():
+			dest = pt["point"]
+			if mode == "plane":
+				dest = dest - plane_n * (dest - center).dot(plane_n)
+			kind = pt["kind"]
+		else:
+			var cp := ctx.pick.project(center)
+			if cp.get("front", true) and cp.screen.distance_to(screen) <= ctx.pick.snap_radius():
+				dest = center
+				kind = "centre"
+			elif mode == "free":
+				var r := ctx.pick.ray(screen)
+				var u := n
+				var v: Vector3 = r.dir
+				var w0: Vector3 = center - r.origin
+				var b := u.dot(v)
+				var denom := 1.0 - b * b
+				if denom > 1e-6:
+					var t_line := (b * v.dot(w0) - u.dot(w0)) / denom
+					var p_line := center + n * t_line
+					var proj := ctx.pick.project(p_line)
+					if proj.get("front", true) and proj.screen.distance_to(screen) <= ctx.pick.snap_radius():
+						if ctx.pick.grid_enabled():
+							t_line = snappedf(t_line, ctx.pick.grid_step())
+						dest = center + n * t_line
+						kind = "normal"
+			if dest == null:
+				var axes := [0, 1, 2] if mode == "free" else [(lax + 1) % 3, (lax + 2) % 3]
+				var inf := ctx.pick.axis(screen, center, axes, state.get("inferred", -1))
+				state["inferred"] = inf
+				if inf >= 0:
+					dest = ctx.pick.axis_dest(screen, center, inf, "")
+					kind = "on " + ["red", "green", "blue"][inf] + " axis"
+					guide_axis = inf
+				else:
+					var hit := ctx.pick.hit(screen)
+					if hit.get("hit", false) and hit["body"] != "" and mode == "free":
+						dest = hit["point"]
+						kind = "on face"
+					else:
+						dest = ctx.pick.plane_dest(screen, center, plane_n)
+						kind = "free" if mode == "free" else ["green/blue", "red/blue", "red/green"][lax] + " plane (locked)"
+	if dest == null: return
+	state["apex"] = dest
+	state["height"] = (dest - center).dot(n)
+	state["cut"] = state.on != "" and state["height"] < -GEOMETRY_TOLERANCE_MM
+	state["kind"] = kind
+	ctx.view.guides(center, guide_axis, guide_plane)
+	ctx.view.marker({"hit": true, "point": dest, "snap": kind})
+	_preview_to_point()
+	ctx.ui.refresh_measurements()
+	ctx.ui.refresh_tip(screen)
+
+
+func _to_point_click(screen: Vector2) -> void:
+	if not state.get("to_point", false):
+		_push_hover(screen)
+		if hover.is_empty(): return
+		var rect_id: String = hover.get("rect", "")
+		if rect_id == "":
+			ctx.ui.show_rejection("To a point: click a drawing first")
+			return
+		var profile := ctx.model.profile(rect_id)
+		var on_bid: String = profile.get("on", "")
+		if on_bid != "" and ctx.selection.edit_blocked(on_bid): return
+		var sec := _connect_section(hover)
+		if sec.is_empty(): return
+		ctx.ui.clear_rejection()
+		state = {
+			"to_point": true, "rect": rect_id, "on": on_bid,
+			"pts": sec.pts, "tris": sec.tris, "n": sec.n, "center": sec.center, "anchor": hover.anchor,
+			"apex": sec.center, "height": 0.0, "cut": false,
+			"lock": -1, "lock_mode": "free", "inferred": -1, "kind": "centre",
+		}
+		if on_bid != "": state["depths"] = _depths_behind()
+		_preview_to_point()
+		ctx.ui.refresh_tip(screen)
+		return
+	_to_point_hover(screen)
+	commit_to_point()
+
+
+func _preview_to_point() -> void:
+	if not state.get("to_point", false): return
+	var h: float = state.get("height", 0.0)
+	if absf(h) < GEOMETRY_TOLERANCE_MM:
+		ctx.view.preview(state.tris, "hover")
+		return
+	var mesh := _to_point_mesh(state.pts, state.tris, state.center, state.apex)
+	var style := "cut" if state.get("cut", false) else "draft"
+	ctx.view.preview(mesh, style, Geo.feature_edges(mesh))
+
+
+func _cut_goes_through_board(bid: String, center: Vector3, n: Vector3, apex: Vector3, depths: Array) -> bool:
+	var h := (apex - center).dot(n)
+	if not depths.is_empty() and h < float(depths.back()) - GEOMETRY_TOLERANCE_MM:
+		return true
+	var tris: PackedVector3Array = ctx.model.triangles(bid)
+	var from := center - n * 0.01
+	var seg := apex - from
+	var seg_len := seg.length()
+	if seg_len < GEOMETRY_TOLERANCE_MM: return false
+	for i in range(0, tris.size(), 3):
+		var hit = Geometry3D.segment_intersects_triangle(from, apex, tris[i], tris[i + 1], tris[i + 2])
+		if hit == null: continue
+		if hit.distance_to(from) < seg_len - 0.01:
+			return true
+	return false
+
+
+func commit_to_point() -> void:
+	if not state.get("to_point", false): return
+	var h: float = state.get("height", 0.0)
+	if absf(h) < GEOMETRY_TOLERANCE_MM:
+		ctx.ui.show_rejection("Apex cannot lie on the drawing's plane")
+		return
+	var on_bid: String = state.get("on", "")
+	var is_cut := on_bid != "" and h < -GEOMETRY_TOLERANCE_MM
+	var apex: Vector3 = state.apex
+	if is_cut and _cut_goes_through_board(on_bid, state.center, state.n, apex, state.get("depths", [])):
+		ctx.ui.show_rejection("Cut goes through the board")
+		return
+	ctx.ui.clear_rejection()
+	var new_id := "" if on_bid != "" else ctx.document.next_id("b")
+	var op := {"type": "loft", "sections": [{"rect": state.rect}], "apex": Geo.arr3(apex)}
+	if is_cut: op["cut"] = true
+	if new_id != "": op["body"] = new_id
+	op = ctx.document.append(op)
+	var mesh := _to_point_mesh(state.pts, state.tris, state.center, apex)
+	var piece := {"tris": mesh, "style": "cut" if is_cut else "draft", "line_color": Color(0.6, 0.35, 0),
+		"body_id": new_id, "replace": false}
+	var target_bid: String = new_id if new_id != "" else on_bid
+	var is_new := new_id != ""
+	var wave := {"origin": apex,
+		"tris": mesh if is_new or not ctx.model.has_body(target_bid) else ctx.model.triangles(target_bid),
+		"is_new": is_new, "bodies": [target_bid], "attach": "drafts" if is_new else "confirmed"}
+	ctx.view.present_draft(op, [piece], wave)
+	reset()
+	ctx.view.clear_preview()
+	ctx.view.hide_marker()
+	ctx.ui.refresh_tip(ctx.pick.cursor())
+	ctx.document.sync()
+
+
+static func _to_point_mesh(pts: PackedVector3Array, tris: PackedVector3Array,
+		center: Vector3, apex: Vector3) -> PackedVector3Array:
+	var dir := (apex - center).normalized()
+	var loop := _orient_loop(pts, dir)
+	var out := PackedVector3Array()
+	var count := loop.size()
+	for i in count:
+		var a := loop[i]
+		var b := loop[(i + 1) % count]
+		out.append_array(PackedVector3Array([a, b, apex]))
+	out.append_array(tris)
 	return out

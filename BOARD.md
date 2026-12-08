@@ -72,7 +72,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H375 | medium | **Ready** | To a point: a Push/Pull variant that tapers a drawing to an apex | [H375](docs/handoff/H375-to-a-point.md) |  |
 
 <!-- end of job table -->
 

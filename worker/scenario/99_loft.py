@@ -359,4 +359,126 @@ def run(ctx):
               st[-1]["status"] != "ok" and "b_swt" not in m.bodies(),
               st[-1])
 
+    # ---------------- To a point (H375, T294) ----------------
+
+    # 16. Pyramid on a rect (probe B2: 100x100x20 board + 100x100 top rect lofted to (50,50,70), vol = 366666.7)
+    ops_pt_pyr = ctx.FIX + [
+        {"id": "pt_b_r", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [100, 100]},
+        {"id": "pt_b", "type": "new_board", "target": {"rect": "pt_b_r"}, "distance": 20, "body": "b_pt_pyr"},
+        {"id": "pt_top_r", "type": "rect",
+         "plane": {"on": {"body": "b_pt_pyr", "normal": [0, 0, 1], "point": [0, 0, 20]}},
+         "size": [100, 100]},
+        {"id": "pt_pyr", "type": "loft", "sections": [{"rect": "pt_top_r"}], "apex": [50, 50, 70]},
+    ]
+    S.sync(ops_pt_pyr)
+    sh_pyr = m.world_shape(m.body("b_pt_pyr")) if m.body("b_pt_pyr") else None
+    ctx.check("to a point: pyramid on rect matches probe B2 volume (366666.7)",
+              ok(S.status(), 5)[1] and sh_pyr is not None and len(sh_pyr.Solids) == 1
+              and abs(sh_pyr.Volume - (200000.0 + 50.0 * 10000.0 / 3.0)) < 1.0,
+              (S.status()[-1], sh_pyr.Volume if sh_pyr else None))
+
+    # 17. Cone on a circle (r=30, h=60 -> vol = pi * 900 * 60 / 3)
+    ops_pt_cone = ctx.FIX + [
+        {"id": "pt_c", "type": "circle", "plane": {"origin": [40, 40, 0], "normal": [0, 0, 1]}, "radius": 30},
+        {"id": "pt_cone", "type": "loft", "sections": [{"rect": "pt_c"}], "apex": [40, 40, 60], "body": "b_pt_cone"},
+    ]
+    S.sync(ops_pt_cone)
+    sh_cone = m.world_shape(m.body("b_pt_cone")) if m.body("b_pt_cone") else None
+    exp_cone = math.pi * 30.0 * 30.0 * 60.0 / 3.0
+    ctx.check("to a point: cone on circle matches exact volume (pi*r^2*h/3)",
+              ok(S.status(), 3)[1] and sh_cone is not None and len(sh_cone.Solids) == 1
+              and abs(sh_cone.Volume - exp_cone) < 25.0,
+              (S.status()[-1], sh_cone.Volume if sh_cone else None, exp_cone))
+
+    # 18. Pyramid dimple cut into a board (probe F: 100x100x20 board, 40x40 rect at (30,30,20), apex (50,50,8), vol = 193600.0)
+    ops_pt_cut = ctx.FIX + [
+        {"id": "pt_cut_br", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [100, 100]},
+        {"id": "pt_cut_b", "type": "new_board", "target": {"rect": "pt_cut_br"}, "distance": 20, "body": "b_pt_cut"},
+        {"id": "pt_cut_r", "type": "rect",
+         "plane": {"on": {"body": "b_pt_cut", "normal": [0, 0, 1], "point": [30, 30, 20]}},
+         "size": [40, 40]},
+        {"id": "pt_dimple", "type": "loft", "sections": [{"rect": "pt_cut_r"}], "apex": [50, 50, 8], "cut": True},
+    ]
+    S.sync(ops_pt_cut)
+    sh_cut = m.world_shape(m.body("b_pt_cut")) if m.body("b_pt_cut") else None
+    ctx.check("to a point: dimple cut matches probe F volume (193600.0)",
+              ok(S.status(), 5)[1] and sh_cut is not None and len(sh_cut.Solids) == 1
+              and abs(sh_cut.Volume - 193600.0) < 1.0,
+              (S.status()[-1], sh_cut.Volume if sh_cut else None))
+
+    # 19. Free apex off-centre + moving the apex by editing + save/reopen (A03) + undo
+    ops_pt_free = ctx.FIX + [
+        {"id": "pt_f_r", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [100, 100]},
+        {"id": "pt_f", "type": "loft", "sections": [{"rect": "pt_f_r"}], "apex": [120, 80, 60], "body": "b_pt_free"},
+    ]
+    S.sync(ops_pt_free)
+    sh_free = m.world_shape(m.body("b_pt_free")) if m.body("b_pt_free") else None
+    ctx.check("to a point: free off-centre apex builds skewed pyramid (XMax=120, vol=200000)",
+              ok(S.status(), 3)[1] and sh_free is not None and abs(sh_free.BoundBox.XMax - 120.0) < 0.1
+              and abs(sh_free.Volume - 200000.0) < 1.0,
+              (S.status()[-1], (sh_free.BoundBox.XMax, sh_free.Volume) if sh_free else None))
+
+    # Edit apex sketch Placement directly and recompute (probe G), then restore so journal matches live (G09)
+    b_free = m.body("b_pt_free")
+    apex_sk = [o for o in b_free.Group if o.Label == "Apex"][0]
+    apex_sk.Placement = App.Placement(App.Vector(120, 80, 90), App.Rotation())
+    m.doc.recompute()
+    sh_free_edit = m.world_shape(b_free)
+    ctx.check("to a point: moving apex sketch recomputes pyramid volume (300000)",
+              abs(sh_free_edit.Volume - 300000.0) < 1.0 and abs(sh_free_edit.BoundBox.ZMax - 90.0) < 0.1,
+              (sh_free_edit.Volume, sh_free_edit.BoundBox.ZMax))
+    apex_sk.Placement = App.Placement(App.Vector(120, 80, 60), App.Rotation())
+    m.doc.recompute()
+
+    # Save & reopen keeps apex where it was (A03)
+    tmp_pt = tempfile.mktemp(suffix=".FCStd")
+    try:
+        s1 = Session(tmp_pt, fresh=True)
+        s1.sync([
+            {"id": "pt_ro_r", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [100, 100]},
+            {"id": "pt_ro", "type": "loft", "sections": [{"rect": "pt_ro_r"}], "apex": [120, 80, 90], "body": "b_pt_ro"},
+        ])
+        s1.save()
+        s1.close()
+        s2 = Session(tmp_pt)
+        sh2 = s2.model.world_shape(s2.model.body("b_pt_ro"))
+        ctx.check("to a point: save and reopen preserves apex placement and volume",
+                  sh2 is not None and abs(sh2.Volume - 300000.0) < 1.0 and abs(sh2.BoundBox.ZMax - 90.0) < 0.1,
+                  (sh2.Volume, sh2.BoundBox.ZMax) if sh2 else None)
+        s2.close()
+    finally:
+        if os.path.exists(tmp_pt):
+            os.remove(tmp_pt)
+
+    # Undo removes apex loft cleanly
+    S.sync(ops_pt_free)
+    S.sync(ops_pt_free[:-1])
+    ctx.check("to a point: undo removes apex body cleanly",
+              "b_pt_free" not in m.bodies(), m.bodies())
+
+    # 20. Refusals: apex on drawing's plane, cut through the board, cut on loose drawing
+    S.sync(ctx.FIX + [
+        {"id": "pt_bad_r", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [40, 40]},
+        {"id": "pt_bad_1", "type": "loft", "sections": [{"rect": "pt_bad_r"}], "apex": [20, 20, 0], "body": "b_pt_bad1"},
+    ])
+    st = S.status()
+    ctx.check("to a point: refuses apex on the drawing's plane and leaves nothing",
+              st[-1]["status"] != "ok" and "plane" in st[-1].get("message", "").lower() and "b_pt_bad1" not in m.bodies(),
+              st[-1])
+
+    S.sync(ctx.FIX + [
+        {"id": "pt_thru_br", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [100, 100]},
+        {"id": "pt_thru_b", "type": "new_board", "target": {"rect": "pt_thru_br"}, "distance": 20, "body": "b_pt_thru"},
+        {"id": "pt_thru_r", "type": "rect",
+         "plane": {"on": {"body": "b_pt_thru", "normal": [0, 0, 1], "point": [30, 30, 20]}},
+         "size": [40, 40]},
+        {"id": "pt_thru_cut", "type": "loft", "sections": [{"rect": "pt_thru_r"}], "apex": [50, 50, -5], "cut": True},
+    ])
+    st = S.status()
+    sh_thru = m.world_shape(m.body("b_pt_thru"))
+    ctx.check("to a point: refuses cut going through the board and leaves board untouched",
+              st[-1]["status"] != "ok" and "through" in st[-1].get("message", "").lower()
+              and abs(sh_thru.Volume - 200000.0) < 1.0,
+              (st[-1], sh_thru.Volume))
+
     S.sync(ctx.FIX)

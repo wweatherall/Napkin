@@ -740,8 +740,12 @@ func _op_touches(op: Dictionary) -> Array:
 		if tg.has("face"): return [tg["face"]["body"]]
 	if op["type"] == "loft":
 		var secs: Array = op.get("sections", [])
-		if not secs.is_empty() and secs[0] is Dictionary and secs[0].has("face"):
-			return [secs[0]["face"]["body"]]
+		if not secs.is_empty() and secs[0] is Dictionary:
+			if secs[0].has("face"):
+				return [secs[0]["face"]["body"]]
+			if secs[0].has("rect") and not op.has("body"):
+				var r := op_of(secs[0]["rect"])
+				if not r.is_empty() and r["plane"].has("on"): return [r["plane"]["on"]["body"]]
 	if op["type"] == "sweep":
 		var prof = op.get("profile", {})
 		if prof is Dictionary and prof.has("rect"):

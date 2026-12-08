@@ -443,7 +443,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T285 | Three small feel choices from finished jobs: (1) should a dependent board's wave turn r... | Open |
 | T287 | quicktest.sh --section=<name>: run the lane holding that quick section (and print which... | Open |
 | T288 | test_inventory.py --coverage: a faster path or a timeout (it ran past 10 min in H337, s... | Open |
-| T294 | Push or pull a profile to a point: a taper to an apex (pyramid, cone, spire), FreeCAD n... | On the board (H375) |
+| T294 | Push or pull a profile to a point: a taper to an apex (pyramid, cone, spire), FreeCAD n... | Open |
 | T300 | Pen tool (later): click for a corner, click-drag for a smooth anchor with mirrored hand... | Parked |
 | T303 | Big-model speed check: a 200-board micro-benchmark in tools/ so a data-model or sync jo... | Parked |
 | T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |

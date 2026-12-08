@@ -146,3 +146,73 @@ func run() -> void:
 		[sw_op, harness._bbox(sw_bid)])
 	await harness._shot("sweep_done")
 	menus.pick_variant("push", "join")
+
+	# 6. To a point (H375, T294): locked vertex snap, typed height on normal, free apex, dimple cut, and refusals
+	var seed_pt := harness._plank(1, Vector3(120, 0, 0), Vector3(40, 40, 60)) + [
+		{"id": harness.id("pt_r1"), "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [60, 60]},
+	]
+	await _seed("to_point_locked", seed_pt)
+	await harness._view(Vector3(60, 20, 30), -35, -30, 0.55)
+	menus.pick_variant("push", "to_point")
+	push = m.tools["push"]
+	harness._ok("To a point variant sets to_point_mode", push.to_point_mode and push.variant() == "to_point", push.variant())
+
+	# 6a. Locked snap to a vertex on b1 (120, 0, 60)
+	await harness._click_at(Vector3(30, 30, 0))
+	harness._ok("first click records drawing for To a point", push.busy() and push.state.get("to_point", false), push.state)
+	await harness._move_to(Vector3(120, 0, 60))
+	harness._ok("To a point snaps apex to vertex and shows draft",
+		push.state.get("apex", Vector3.ZERO).distance_to(Vector3(120, 0, 60)) < 1.0, push.state.get("apex"))
+	await harness._shot("to_point_draft")
+	await harness._click_at(Vector3(120, 0, 60))
+	await harness._wait_wave()
+	var pt_op := _last_loft()
+	var pt_bid: String = pt_op.get("body", "")
+	harness._ok("locked vertex click commits loft with apex",
+		pt_op.get("type") == "loft" and pt_op.has("apex") and pt_bid != "" and not harness._bbox(pt_bid).is_empty(),
+		[pt_op, harness._bbox(pt_bid)])
+
+	# 6b. Typed height on normal line
+	await _seed("to_point_typed", [{"id": harness.id("pt_r2"), "type": "circle", "plane": {"origin": [40, 40, 0], "normal": [0, 0, 1]}, "radius": 25}])
+	await harness._view(Vector3(40, 40, 25), -35, -30, 0.55)
+	menus.pick_variant("push", "to_point")
+	await harness._click_at(Vector3(40, 40, 0))
+	await harness._type_text("70")
+	await harness._key(KEY_ENTER)
+	await harness._wait_wave()
+	var pt_op2 := _last_loft()
+	var pt_b2: String = pt_op2.get("body", "")
+	harness._ok("typing height sets apex along normal through centre",
+		pt_op2.get("type") == "loft" and pt_op2.get("apex", [0, 0, 0])[2] > 69.0 and not harness._bbox(pt_b2).is_empty(),
+		[pt_op2, harness._bbox(pt_b2)])
+	await harness._shot("to_point_done")
+
+	# 6c. Free apex with arrow axis lock + dimple cut into board + refusals
+	var seed_cut := harness._plank(1, Vector3.ZERO, Vector3(100, 100, 20)) + [
+		{"id": harness.id("pt_cr"), "type": "rect", "plane": {"on": {"body": harness.id("b1"), "normal": [0, 0, 1], "point": [50, 50, 20]}}, "size": [40, 40], "at": [30, 30]},
+	]
+	await _seed("to_point_cut", seed_cut)
+	await harness._view(Vector3(50, 50, 10), -35, -35, 0.65)
+	menus.pick_variant("push", "to_point")
+	push = m.tools["push"]
+	await harness._click_at(Vector3(50, 50, 20))
+	# Refusal: apex on the drawing's plane (height 0)
+	var before_cut := m.ops.size()
+	await harness._type_text("0")
+	await harness._key(KEY_ENTER)
+	harness._ok("To a point refuses apex on the drawing's plane", m.ops.size() == before_cut and push.busy(), m.ops.size())
+	# Refusal: cut through the board (-30 on a 20mm board)
+	await harness._type_text("-30")
+	await harness._key(KEY_ENTER)
+	harness._ok("To a point refuses cut going through the board", m.ops.size() == before_cut and push.busy(), m.ops.size())
+	# Arrow key locks axis, then typed -12 makes dimple cut
+	await harness._key(KEY_RIGHT)
+	harness._ok("Right arrow locks red axis in To a point", push.state.get("lock", -1) == 0 and push.state.get("lock_mode", "") == "axis", push.state)
+	await harness._type_text("-12")
+	await harness._key(KEY_ENTER)
+	await harness._wait_wave()
+	var pt_cut_op := _last_loft()
+	harness._ok("negative height into board commits cut:true loft",
+		pt_cut_op.get("type") == "loft" and pt_cut_op.get("cut", false) == true and not pt_cut_op.has("body"),
+		pt_cut_op)
+	menus.pick_variant("push", "join")
