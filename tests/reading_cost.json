@@ -26556,6 +26556,103 @@
       "unresolved_read_paths": 1
     },
     {
+      "job": "H375",
+      "merge_date": "2026-12-08",
+      "merge_commit": "f6d85af36bfab6becf2b8c243e515b5d98c84b6e",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "mixed",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T294.md": 4,
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 60,
+        "docs/handoff/H375-to-a-point.md": 39,
+        "docs/protocol.md": 6,
+        "docs/worker-feedback.md": 8,
+        "viewport/document.gd": 8,
+        "viewport/icons/build_icons.py": 5,
+        "viewport/icons/to_point.svg": 1,
+        "viewport/icons/to_point_dark.svg": 1,
+        "viewport/tests/quick/connect.gd": 70,
+        "viewport/tests/quick/variants.gd": 2,
+        "viewport/tools/push_tool.gd": 233,
+        "worker/loft.py": 132,
+        "worker/scenario/99_loft.py": 122,
+        "worker/serve.py": 2,
+        "worker/test_op_contracts.py": 17
+      },
+      "changed_file_count": 18,
+      "lines_changed": 713,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "3d7cca54-2252-4ed6-8390-2ec1d4d9502b",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796751007.049597,
+          "ended": 1796751595.0015192
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/protocol.md",
+        "tests/op_creations.json",
+        "viewport/document.gd",
+        "viewport/icons/build_icons.py",
+        "viewport/main.gd",
+        "viewport/tests/quick/connect.gd",
+        "viewport/tests/quick/variants.gd",
+        "viewport/tools/move_tool.gd",
+        "viewport/tools/push_tool.gd",
+        "worker/loft.py",
+        "worker/scenario/99_loft.py",
+        "worker/session.py",
+        "worker/test_op_contracts.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 7,
+          "unique": 1279,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 5,
+          "unique": 595,
+          "repeated": 8
+        },
+        "docs": {
+          "files": 1,
+          "unique": 16,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 476,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 737762,
+      "tokens_total": 7933166,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 30,
+        "search": 26,
+        "edit": 21,
+        "other": 30
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
       "job": "H376",
       "merge_date": "2026-12-08",
       "merge_commit": "d289047b5c8f53cde6df83c97f831aafcb3ec078",
