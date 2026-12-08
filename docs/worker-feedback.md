@@ -622,3 +622,7 @@
 ### 2026-12-07 22:40 — H367 (gemini, 3017b236-1670-4d79-9653-835c642c8f70, first submit)
 - **How was working on this job in our code base?** The brief's line numbers and references to H359's digest made all six items straightforward to locate and implement; the one subtle detail was RUN_ONE_TEST.sh needing '--' before extra args for freecadcmd/godot.
 - **Any improvements you can think of?** None — all six fixes are now in place for future workers.
+
+### 2026-12-07 23:11 — H361 (claude, 22fb5b86-709e-4f32-9c0e-b918d21bad6e, first submit)
+- **How was working on this job in our code base?** The quick summary printed 0 failed while a SCRIPT ERROR (nonexistent ctx.ui method) had aborted a section; grepping the log for SCRIPT ERROR caught it.
+- **Any improvements you can think of?** Make quicktest.sh count SCRIPT ERROR lines as failures in its summary; add a check that fails when a tool calls a method its ctx capability lacks.
