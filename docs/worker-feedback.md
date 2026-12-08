@@ -686,3 +686,7 @@
 ### 2026-12-08 11:52 — H375 (gemini, h375-resume-1208-114923, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** Return note was clear and pointed straight at the un-restored direct apex_sk.Placement edit in 99_loft.py; NAPKIN_SCENARIO_DEEP=1 reproduced and verified the fix (45/45).
 - **Any improvements you can think of?** None beyond the previous note.
+
+### 2026-12-08 17:49 — H382 (claude, claude-spruce-1208-174155, first submit)
+- **How was working on this job in our code base?** Brief was clear; the 'one Undo takes all' check couldn't hold since Document has no grouped undo (the brief anticipated it). Viewport lanes skipped by the no-windows rule, so the new step is unrun.
+- **Any improvements you can think of?** Briefs could say up front when Undo grouping is impossible; a headless way to run one quick viewport step off-hours would let new steps be checked.
