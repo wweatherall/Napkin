@@ -644,3 +644,7 @@
 ### 2026-12-08 07:30 — H370 (claude, a874b54e-e0f2-4030-a59c-ca0c85e50925, first submit)
 - **How was working on this job in our code base?** The brief's reading path was exactly right: the probe and move.py's op_move told me almost everything. What I'd have liked: a line saying the contract test's sample maker only knows some field kinds (finite number and Direction crashed it silently with no traceback in the log).
 - **Any improvements you can think of?** Make test_op_contracts print a traceback when _prepare_op raises instead of dying with no summary; and give tools a ctx.view method for a solid in-front ring (I borrowed see_through) so a protractor or gauge doesn't fight Fillet's overlay.
+
+### 2026-12-08 07:45 — H371 (gemini, 1a5f1aec-2d6e-437a-b02d-2339f1caa0db, first submit)
+- **How was working on this job in our code base?** The H371 brief was clear and well-scoped; probing PolarPattern and Draft.make_polar_array in FreeCAD 1.1.4 confirmed 360-degree spacing and overlapping-solid detection right away.
+- **Any improvements you can think of?** Note in H371-style follow-up briefs when local main is ahead of origin/main so workers know to fast-forward merge main after GET_A_JOB.py.
