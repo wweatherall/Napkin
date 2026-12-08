@@ -594,3 +594,7 @@
 ### 2026-12-07 20:59 — H359 (gemini, 5393648b-5f03-4e5d-9156-789006103448, first submit)
 - **How was working on this job in our code base?** Digest brief was clear and fast; reading only the 10 listed entries in docs/worker-feedback.md and checking main's exact lines took just a couple of targeted reads, and tools-scope quicktest ran in 34 s.
 - **Any improvements you can think of?** none
+
+### 2026-12-07 22:36 — H364 (claude, 3d4131a1-9c72-4e7f-ba3e-3164317c8fa9, first submit)
+- **How was working on this job in our code base?** Brief was clear; design-only job needed no tests. Unsure: dashed/solid outline is untested in the real viewport.
+- **Any improvements you can think of?** Brief could name ui.gd's Solid group helper as the pattern to copy.
