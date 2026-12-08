@@ -682,3 +682,7 @@
 ### 2026-12-08 11:39 — H375 (gemini, 3d7cca54-2252-4ed6-8390-2ec1d4d9502b, first submit)
 - **How was working on this job in our code base?** The H375 brief was clear and accurate; probes/H358-four-features/t294_point.py and worker/loft.py made the FreeCAD SubtractiveLoft and point-only sketch placement straightforward. Note that .git/napkin-no-windows is active until 17:00 so live viewport quick tests and screenshots were skipped during this run.
 - **Any improvements you can think of?** Mention in scenario test helpers or brief tips that Session.save(outdir) writes to self.path while Session(tmp, fresh=True) is the right pattern for save-and-reopen tests.
+
+### 2026-12-08 11:52 — H375 (gemini, h375-resume-1208-114923, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** Return note was clear and pointed straight at the un-restored direct apex_sk.Placement edit in 99_loft.py; NAPKIN_SCENARIO_DEEP=1 reproduced and verified the fix (45/45).
+- **Any improvements you can think of?** None beyond the previous note.
