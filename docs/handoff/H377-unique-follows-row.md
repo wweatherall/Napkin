@@ -35,6 +35,8 @@ Result line: what binds the unique piece's position.
 Kind: feature
 Brief effort: files_read=3 questions=0 revisions=0 full=false
 
+Response: branch claude/h377-unique-follows-row; tests: scenario 99_unique_row 21 pass, quick (TEST_YOUR_CODE_FAST) 857 viewport + features pass. Nothing open.
+
 Result: a made-unique LinearPattern slot's Placement.Base expressions read `<host>.Placement.Base + u * <row>.Offset (or Length/(Occurrences-1) in Extent mode) * index + a fixed leftover` (worker/rows.py `_bind_external_to_draft_row`). Slot stays out of the pattern; spacing edit moves it with slot 3; Number 6 to 8 keeps it at index 2 (x 200); reopen and recompute clean. Scenario 99_unique_row 21 pass; quick 857 + features pass.
 
 Changed from the brief: Draft ortho/point rows already follow their row's math (existing bindings), so only the LinearPattern binding was changed; worker/move.py untouched. A count dropping below the unique piece's index still deletes it (existing, tested in 99_array_number: "a removed copy goes even when made unique"), so no "stays where its index puts it" case arises. Merged gaps in Spacings are recomputed by the spacing edit's _rebuild_linear_spacings; a raw FreeCAD Offset edit leaves the merged gap fixed, as before.
