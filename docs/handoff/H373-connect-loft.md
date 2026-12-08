@@ -55,4 +55,4 @@ Changed from the brief:
 - `worker/session.py` (`creations`): added `"loft"` beside `"new_board"` so `test_op_contracts.py` and `IdRegistry` track `loft`'s optional created `body` ID (mechanical consequence, P73).
 - `worker/scenario/context.py` (`named_boards`): included `sections[].face.body` so undo-diff invariants recognize the board modified in place by a face-based `loft` (mechanical consequence, P73).
 
-Result: op `loft` (`sections: [{rect: RectId} | {face: FaceRef}]` >= 2, `ruled?: boolean = false`, `body?: BodyId`); light/dark screenshots in `probes/H373-connect-shots/{light,dark}/{connect_draft,connect_two,connect_three_ruled}.png`.
+Result: 2e24c5dc; all 37 feature suites passed (0 failed, 2108 scenario, 428 op_contracts, 275 document) + connect quick 9/9 light & dark; op `loft` (`sections: [{rect: RectId} | {face: FaceRef}]` >= 2, `ruled?: boolean = false`, `body?: BodyId`), Push/Pull Connect variant & icon, light/dark screenshots in `probes/H373-connect-shots/{light,dark}/{connect_draft,connect_two,connect_three_ruled}.png`.
