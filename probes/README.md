@@ -27,3 +27,4 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H360-bottom-bearing | profile_cut on an inside corner as a bottom-bearing router bit, and profile_add, through the real ops | its results.md, worker/profiles.py header |
 | H362-drawn-ogee | whether an ogee drawn from three-point arcs cuts as the preset does (rounding the arcs breaks it) | its README |
 | H370-rotate-fit | what a live fit does when Rotate turns its board or target alone (follows; a quarter turn pauses it) | its README, worker/rotate.py `fit_partner` |
+| H370-rotate-shots | the Rotate protractor mid-turn, light and dark | its README |

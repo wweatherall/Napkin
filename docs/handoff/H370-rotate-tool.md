@@ -1,6 +1,6 @@
 ### H370 — The Rotate tool (Q): turn boards and drawings with a protractor
 
-Author: Claude (integrator) | Date: 2026-12-08 | Status: open | For: large
+Author: Claude (integrator) | Date: 2026-12-08 | Status: answered | For: large
 
 Item: T297
 
@@ -56,3 +56,46 @@ Result line: the op's fields; screenshots.
 
 Kind: feature
 Brief effort: files_read=7 questions=0 revisions=0 full=false
+
+Response — Claude (opus-coder, claude-birch-1208-070234), 2026-12-08: branch claude/h370-rotate-tool. Op `rotate` in a
+new mixin worker/rotate.py (`RotateActions.op_rotate`, protocol 50): `targets`, `centre` (Point), `axis` (Direction),
+`angle` (degrees, counter-clockwise when the axis points at you: FreeCAD's right-hand Rotation), `copy?`, `new_ids?`,
+`groups?` (whole assemblies copied, as Move), `detach?`. It turns each Placement about the line through the centre in
+the op's one transaction: a Body, a Link (alone; it still follows its definition), a row member's whole row (the
+LinearPattern's Body or the Draft array), an assembly's leaf members (offsets follow, the anchor rebased), a drawing's
+sketch (it keeps its board when the board turns too or it still lies on its face). `detach` takes a station out of
+its row first (Move's `op_detach`). `copy` is Move's copy by zero, then the copy turns. Refused with a reason: a mirror
+("turn its original"), an older App::Placement holder row turned whole, copy with drawings.
+What refit does after a turn (probes/H370-rotate-fit, refit_after_turn.out.txt): a live fit follows (G04). With the
+target turned 10 degrees about vertical, red or green, or the fitted board turned 10, refit reaches the face at its new
+angle and stays one valid solid (Butt to plane squares the end where the face's plane meets the board, which can lie
+just past a turned side's edge). A quarter turn of the fitted board leaves the face behind it: refit would pause the
+fit 400 mm short. That turn is refused (`fit_partner`, asked after the turn with refit's own face reference) and
+leaves nothing behind; a fit turned together with its target stays as it was. Logged as I-new-1.
+The tool viewport/tools/rotate_tool.gd (Q, order 52): centre (Move's snaps; the protractor lies on the face under the
+cursor, else the ground, Tab cycles face / red / green / blue before the first click), start (a snapped point, or a
+red/green/blue axis in the protractor's plane within 12 px), turn: amber draft at once, angle in the box, 15 degree
+snap, Shift frees, Option copies, Esc cancels; typed `40`, `40deg`, `40°`, `-15` (typed_raw); a number typed right
+after a turn changes it. The ring is drawn through everything in the axis's colour (graphite for a sloped face's axis).
+Icon rotate.svg / rotate_dark.svg (contrast 4.52:1 light, 3.13:1 dark).
+Verified: scenario 99_rotate 77/0, deep too (a board 90 degrees exact, a red-axis tilt, -30 about its centre, a
+drawing, Option's linked copy followed by a pull of its original, a row member turning its row, a detached station, an
+assembly, a mirror refused, a fit following its target and its board, a fit's quarter turn refused, undo, reopen
+vertices to 1e-6 mm, undo after reopen); the `turned` result check catches a turn the wrong way (17 failures planted);
+op contracts 421/0; quick section rotate 8/0 (drag snap 43->45, typed 30, then -15deg amends it, Option copy, Tab red,
+Esc, a drawing turned at once); full quick 851/0 and every feature test passed on 8f5e36e.
+From FreeCAD: the probe H358 t297_rotate.py showed a Placement turn keeps features, sketches, links and LinearPattern
+rows; the angle convention is FreeCAD's Rotation(axis, angle). Draft's rotate makes copies differently; not used.
+Changed from the brief: `detach?` and `groups?` added to the op's fields; Move's, so a station turns alone inside an
+entered row and Option copies a whole assembly as a new one; the brief says targets "as Move's".
+Changed from the brief: viewport/profiles.gd (not in Touches) learnt `rotate`: drawings are drawn from their ops, so a
+turned drawing would otherwise show unturned (P73, mechanical): `turn_transform`, `turned_op`, and saved outlines.
+Changed from the brief: worker/scenario/context.py (not in Touches): one word, `snap` records fit anchors for `rotate`
+as for `move`, so the result check holds a fitted board's fixed end instead of its refitted shape.
+Changed from the brief: the contract test's sample maker gained a `Direction` value (no op had a top-level Direction).
+Changed from the brief: model_files.gd and test_tool_context.gd unchanged: Rotate's `reset()` clears its own memo
+(set_tool runs it on a model switch), and the tool uses no new context member.
+Follow-up: polar copies (`5x`, `/5` over a typed angle), as the brief says, the next job.
+Follow-up: a whole older App::Placement holder row (assembly rows with mirrors) can't be turned; refused with a reason.
+For the integrator: number I-new-1; protocol 50 (serve.py only; MIN_PROTOCOL unchanged).
+Result: 8f5e36e; scenario 99_rotate 77/0 (deep), op contracts 421/0, quick 851/0, features all passed; op rotate {targets, centre, axis, angle, copy?, new_ids?, groups?, detach?} and the Rotate tool (Q); shots probes/H370-rotate-shots (light, dark)
