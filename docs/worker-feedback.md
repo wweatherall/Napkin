@@ -571,3 +571,7 @@
 ### 2026-12-07 15:21 — H351 (gemini, 5fc75e0c-fe26-43f8-aac9-160770bdd2ea, first submit)
 - **How was working on this job in our code base?** Measuring all 5 items upfront on the 200-board fixture was super clear and immediately caught that 3 of 5 (H255 autosaves, H266 content-named meshes, H266 wave warm-up) were already done on main; benchmarking candidate shape fingerprints before coding caught that Face.Area/CenterOfMass took 1.8 s while exportBrepToString()+sha1 took 69 ms and is exact.
 - **Any improvements you can think of?** Note in H351-style backlog briefs which prior jobs (H255, H266) already landed parts of the work, or keep the measure-first instruction (which worked great here). Also a helper flag on freecad_probe.py to suppress FreeCAD's Recompute percentage spam would make timing logs much cleaner to read.
+
+### 2026-12-07 20:33 — H353 (gemini, 4b5c1488-c787-4145-bcc4-ab8650085e2a, first submit)
+- **How was working on this job in our code base?** Crystal-clear brief with exact acceptance checks and budget caps; the integrator's mid-job catch on the hung monolithic GUI test saved time and led cleanly to the per-module comparison.
+- **Any improvements you can think of?** For future FreeCAD pixi worktrees, building baseline and patched from the same source path or setting ccache path-rewriting per-worktree avoids ccache misses across src vs src-baseline, and running GUI tests per-module with a timeout from the start avoids FreeCAD's upstream macOS BIM dialog hang.
