@@ -367,6 +367,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T291 | Solid tools on the toolbar: a Solid button with H354's down arrow (Union, Subtract, Int... | Done |
 | T292 | Chamfer as a variant of the Fillet tool: PartDesign::Chamfer (equal distance, two dista... | Done |
 | T293 | Edge profiles: router-style profile cut and inside-corner profile add (PartDesign sweep... | Done |
+| T294 | Push or pull a profile to a point: a taper to an apex (pyramid, cone, spire), FreeCAD n... | Done |
 | T295 | Connect two 2D drawings with a curve: a solid between two drawn profiles following a dr... | Done |
 | T296 | Draw 2D shapes on slanted planes, not only on existing faces or the ground: a tilted dr... | Done |
 | T297 | A Rotate tool: turn boards and drawings about an axis with a protractor, SketchUp style... | Done |
