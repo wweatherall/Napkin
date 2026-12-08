@@ -1,5 +1,6 @@
 extends "res://tools/tool.gd"
 const Palette := preload("res://palette.gd")
+const TiltPlane := preload("res://tilt_plane.gd")
 ## Rectangle (R): click a face or the ground, then click or type  width, height  + Return.
 ## Pressing R again toggles Rotated Rectangle (3-point: start, first edge, width; I64).
 ## Started with a click, it ends with a click; started with a press-and-drag (or a press held down), it ends
@@ -23,6 +24,12 @@ var stage := Stage.IDLE
 var rotated := false
 var last_oid := ""
 var last_meta := {}
+var tilt := TiltPlane.new()
+
+
+func setup_context(context: ToolContext) -> void:
+	super.setup_context(context)
+	tilt.setup(context)
 
 
 func reset() -> void:
@@ -35,6 +42,7 @@ func _clear_gesture() -> void:
 	press_reset()
 	last_oid = ""
 	last_meta = {}
+	tilt.reset()
 	if ctx != null: ctx.view.clear_preview()
 
 
@@ -52,20 +60,24 @@ func set_variant(id: String) -> void:
 
 
 func toolbar_hint() -> String:
-	return "R = %s" % ("Rectangle" if rotated else "Rotated Rectangle")
+	return tilt.toolbar_hint("R = %s" % ("Rectangle" if rotated else "Rotated Rectangle"))
 
 
 func tip() -> String:
-	return "Rotated Rectangle" if rotated else "Rectangle"
+	return tilt.tip("Rotated Rectangle" if rotated else "Rectangle")
 
 
 func hint() -> String:
-	if rotated:
-		return "Rotated Rectangle: click start, click end of first edge, then click width; R for Rectangle"
-	return "Rectangle: click a face or the ground, then click or type  width, height  + Enter; R for Rotated Rectangle"
+	var base := "Rotated Rectangle: click start, click end of first edge, then click width; R for Rectangle" if rotated \
+		else "Rectangle: click a face or the ground, then click or type  width, height  + Enter; R for Rotated Rectangle"
+	return tilt.hint(base)
 
 
 func key(event: InputEventKey) -> bool:
+	if tilt.key(event, stage == Stage.IDLE):
+		last_oid = ""
+		last_meta = {}
+		return true
 	if event.keycode != KEY_R or event.ctrl_pressed or event.meta_pressed or event.alt_pressed:
 		return false
 	# Once typing a length, letters can belong to its unit.
@@ -75,6 +87,7 @@ func key(event: InputEventKey) -> bool:
 
 
 func busy() -> bool:
+	if tilt.is_tilting(): return true
 	if stage != Stage.IDLE: return true
 	if last_oid != "" and not ctx.document.is_last(last_oid):
 		last_oid = ""
@@ -83,7 +96,19 @@ func busy() -> bool:
 
 
 func in_gesture() -> bool:
-	return stage != Stage.IDLE        # (after a rectangle, typing amends it; that isn't a gesture)
+	return stage != Stage.IDLE or tilt.is_active()        # (after a rectangle, typing amends it; that isn't a gesture)
+
+
+func typed_raw() -> bool:
+	return tilt.is_tilting()
+
+
+func accepts(ch: String) -> bool:
+	return (super.accepts(ch) or ch == "°") if tilt.is_tilting() else super.accepts(ch)
+
+
+func enter_pressed() -> void:
+	tilt.enter_pressed()
 
 
 func expects_pair() -> bool:
@@ -100,29 +125,33 @@ func mouse_moved(screen: Vector2) -> void:
 		_edge_drag(screen)
 	elif stage == Stage.WIDTH:
 		_rect_drag(screen)
-	else:
+	elif not tilt.mouse_moved(screen):
 		ctx.view.marker(ctx.pick.snap(ctx.pick.hit(screen), screen))
 
 
 func click(screen: Vector2) -> void:
 	if stage == Stage.IDLE:
+		if tilt.click(screen): return
 		last_oid = ""
 		last_meta = {}
-		var p := ctx.pick.snap(ctx.pick.hit(screen), screen)
+		var tilted := tilt.has_plane()
+		var p := tilt.pick_point(screen) if tilted else ctx.pick.snap(ctx.pick.hit(screen), screen)
 		if not p.get("hit", false): return
 		var on: String = p["body"]
 		if p["rect"] != "": on = ctx.model.profile(p["rect"]).get("on", "")
 		if ctx.selection.edit_blocked(on): return
 		var n: Vector3 = p["normal"]
+		var xdir := tilt.xdir if tilted else Vector3.ZERO
+		if tilted: ctx.view.clear_preview()
 		if rotated:
 			state = {"active": true, "origin": p["point"], "end": p["point"], "n": n, "x": Vector3.ZERO, "y": Vector3.ZERO,
-				"on": on, "du": 0.0, "dv": 0.0, "rotated": true, "point_snap": false}
+				"on": on, "du": 0.0, "dv": 0.0, "rotated": true, "point_snap": false, "tilted": tilted, "xdir": xdir}
 			stage = Stage.EDGE
 			ctx.ui.refresh_measurements()
 		else:
-			var b := Geo.plane_basis(n)
+			var b := [xdir, n.cross(xdir).normalized()] if tilted else Geo.plane_basis(n)
 			state = {"active": true, "origin": p["point"], "n": n, "x": b[0], "y": b[1], "on": on,
-				"du": 0.0, "dv": 0.0, "rotated": false, "point_snap": false}
+				"du": 0.0, "dv": 0.0, "rotated": false, "point_snap": false, "tilted": tilted, "xdir": xdir}
 			stage = Stage.WIDTH
 			press_started(screen)
 	elif stage == Stage.EDGE:
@@ -142,6 +171,7 @@ func release(screen: Vector2) -> void:
 
 
 func typed(txt: String) -> void:
+	if tilt.typed(txt): return
 	if stage == Stage.IDLE:
 		_amend_last_rect(txt)
 		return
@@ -189,13 +219,15 @@ func _amend_last_rect(txt: String) -> void:
 
 
 func vcb_label() -> String:
+	var base := "Dimensions"
 	if rotated:
-		if stage == Stage.EDGE: return "Length"
-		if stage == Stage.WIDTH: return "Width"
-	return "Dimensions"
+		if stage == Stage.EDGE: base = "Length"
+		elif stage == Stage.WIDTH: base = "Width"
+	return tilt.vcb_label(base)
 
 
 func vcb_value() -> String:
+	if tilt.is_tilting(): return tilt.vcb_value("")
 	if stage == Stage.EDGE:
 		return ctx.ui.format_length(state["du"])
 	if stage == Stage.WIDTH:
@@ -296,6 +328,9 @@ func commit_rect(du: float, dv: float, reuse_oid := "") -> void:
 	var plane := {}
 	if state["on"] != "":
 		plane = {"on": {"body": state["on"], "normal": Geo.arr3(n), "point": Geo.arr3(state["origin"])}}
+	elif state.get("tilted", false):
+		var tx: Vector3 = state["xdir"]
+		plane = {"origin": Geo.arr3(state["origin"]), "normal": [n.x, n.y, n.z], "xdir": [tx.x, tx.y, tx.z]}
 	else:
 		plane = {"origin": Geo.arr3(state["origin"]), "normal": Geo.arr3(n)}
 	var op := {"type": "rect", "plane": plane,
@@ -314,6 +349,7 @@ func commit_rect(du: float, dv: float, reuse_oid := "") -> void:
 	}
 	state = {}
 	stage = Stage.IDLE
+	tilt.reset()
 	ctx.view.clear_preview()
 	ctx.document.sync()
 	ctx.ui.refresh_measurements()
