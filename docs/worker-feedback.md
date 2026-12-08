@@ -659,3 +659,7 @@
 ### 2026-12-08 07:59 — H377 (claude, c4a4ff1b-d5cf-4681-b860-6e742f5e3645, first submit)
 - **How was working on this job in our code base?** Brief clear; the Draft-row half was already bound, and array_number deleting unique pieces beyond the count contradicts the brief's 'stays' line (kept existing).
 - **Any improvements you can think of?** Brief could name which row kinds need change; RUN_ONE_TEST --models wants the .py suffix, undocumented.
+
+### 2026-12-08 08:32 — H379 (claude, 70c5ca68-0c22-4108-91a2-d4339e2325e9, first submit)
+- **How was working on this job in our code base?** Brief clear. take crashed with a missing brief file because the worktree was cut from an older main; git merge --ff-only main fixed it.
+- **Any improvements you can think of?** Make take create the worktree from main's tip, or check the brief exists and merge main itself.
