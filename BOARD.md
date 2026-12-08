@@ -74,12 +74,13 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 |---|---|---|---|---|---|
 | H358 | medium, Claude | **Done**: for review (claude) | Four new features, FreeCAD native first: probe and propose | [H358](docs/handoff/H358-four-features-research.md) |  |
 | H359 | small | **Done**: for review (gemini) | Worker feedback digest: 10 entries | [H359](docs/handoff/H359-feedback-digest.md) |  |
-| H360 | medium, Claude | In progress (claude since 21:07) | Edge profiles, worker side: profile_cut and profile_add ops with presets | [H360](docs/handoff/H360-profile-ops-worker.md) |  |
+| H360 | medium, Claude | **Done**: for review (claude) | Edge profiles, worker side: profile_cut and profile_add ops with presets | [H360](docs/handoff/H360-profile-ops-worker.md) |  |
 | H361 | medium, Claude | Queued | Edge profiles in the Fillet tool: Profile cut and Profile add, presets, cues and drafts | [H361](docs/handoff/H361-profile-tool-variants.md) | H360 |
 | H362 | medium, Claude | Queued | The graph-paper profile editor | [H362](docs/handoff/H362-profile-editor.md) | H361, H363 |
-| H363 | medium, Claude | **Ready** | Curve: FreeCAD Sketcher's B-spline by control points, a variant of the Line tool | [H363](docs/handoff/H363-curve-line-variant.md) |  |
+| H363 | medium, Claude | In progress (claude since 21:28) | Curve: FreeCAD Sketcher's B-spline by control points, a variant of the Line tool | [H363](docs/handoff/H363-curve-line-variant.md) |  |
 | H364 | medium, Claude | **Ready** | Design contest, Claude's entry: grouping boards from the toolbar | [H364](docs/handoff/H364-grouping-design-claude.md) |  |
-| H365 | medium, Gemini | **Ready** | Design contest, Gemini's entry: grouping boards from the toolbar | [H365](docs/handoff/H365-grouping-design-gemini.md) |  |
+| H365 | medium, Gemini | **Done**: for review (gemini) | Design contest, Gemini's entry: grouping boards from the toolbar | [H365](docs/handoff/H365-grouping-design-gemini.md) |  |
+| H366 | medium | **Ready** | Feedback box: William's note plus what just happened, in one saved bundle | [H366](docs/handoff/H366-feedback-box.md) |  |
 
 <!-- end of job table -->
 
