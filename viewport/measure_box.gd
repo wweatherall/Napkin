@@ -280,7 +280,7 @@ func apply() -> void:
 		# Polygon's side count: 8s at any time, or a plain whole number before a gesture, where the box says Sides (I73)
 		var side_count: bool = tool == "polygon" and ((txt.to_lower().ends_with("s") and txt.left(-1).strip_edges().is_valid_int())
 			or (not active.busy() and txt.is_valid_int()))
-		var count: bool = tool == "move" and not active.parse_array_count(txt).is_empty()
+		var count: bool = tool in ["move", "guide"] and not active.parse_array_count(txt).is_empty()
 		var takes_length: bool = tool in ["rect", "circle", "line", "arc", "push", "move", "guide", "fillet"] or (tool == "polygon" and active.busy())
 		var uses_facts: bool = not raw and not count and (side_count or takes_length)
 		# A startup entry stays in the box until the worker provides the facts and the model's units.

@@ -32,3 +32,7 @@ instead: guides at 25, 50, 75, 100; one Undo removes the copies; the hint mentio
 
 What can fail:
 - The typed text reaching Measurements first: check that `accepts()` lets `x` and `/` through, as move_tool.gd does.
+
+Response: Guide remembers its last placement (`last`: ids, start, vector, direction, count, divide). After a commit, typing `5x`/`x5`/`*5`/`5*` places guides at 1..5 x the offset and `/5` at 1/5..5/5 (the guide itself is the last); a new count replaces earlier copies, a new distance replaces the guide and keeps the count/divide. Guide points work the same along the measured vector. The hint offers copies. Changed from the brief: (1) `busy()` is true while `last` is set (as Move) and a private `_drawing()` is the old busy; (2) viewport/measure_box.gd: `count` now covers `guide` as well as `move`, so `5x` skips length evaluation (mechanical consequence). The document has no grouped undo, so copies are appended one by one: one Undo removes one guide, not all (brief's own fallback; no protocol field added). The first guide stays the "5/5" op for /N, so for 5x it is at 1x (the brief's "2..5 times" copies plus the original).
+
+Result: parse check clean; quick feature tests pass (2172 scenario etc., 0 failed). Viewport lanes skipped (no windows until 18:30), so the new quick step `_guide_copies` in guides.gd (5x, retype 3x, /4, new distance, Undo) has not run in a window.
