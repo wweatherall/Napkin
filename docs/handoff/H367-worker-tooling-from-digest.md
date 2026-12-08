@@ -1,6 +1,6 @@
 ### H367 — Worker tooling from the H359 feedback digest: six small fixes
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: small
+Author: Claude (integrator) | Date: 2026-12-07 | Status: answered | For: small
 
 Completes: T305
 
@@ -34,3 +34,9 @@ folder in your response; the rest by use (G15).
 Result line: commit; tests; one line per item.
 
 Kind: build
+
+Response:
+- Shots folder from `tools/quicktest.sh --section properties --appearance=dark`: `/Users/Will/Sites/comitatus/08_Code_Bases/.worktrees/Napkin/h367/scratch/napkin-quick.NijON2/vp1/shots` (106 passed, 0 failed in 9.4 s; `QUICK section properties: 20 passed, 0 failed (1.3 s)`).
+- Changed from the brief: `tools/test_featuretest.py` (extended `dense_plan` tests per item 1) and `viewport/tests/harness.gd` (tracked `_q_sec_start` and printed per-section pass/fail counts in `_q_lap` for item 2) (P73).
+
+Result: d33029c2; QUICK 786 passed, 0 failed (27.6 s) & 37/37 feature suites (FEATURETEST TESTS 56/56); (1) `dense_plan` in `tools/featuretest.sh` maps unmapped `worker/<stem>.py` to `worker/test_<stem>.py` and `worker/scenario/*<stem>*.py`; (2) `tools/quicktest.sh`, `viewport/tests/quick_runner.gd`, and `viewport/tests/harness.gd` support `--section <name>`, `--appearance=light|dark`, `--shots=<dir>`, and per-section pass counts; (3) `tools/brief_touches.py` adds `--preference` pin group (`worker/serve.py`, `viewport/preferences.gd`, `viewport/live_preferences.gd`); (4) `tools/job.py` `take` treats jobs in `main:docs/handoff-archive.md` or with a merge commit on `main` as landed; (5) `tools/freecad_probe.py` adds `--quiet` to drop FreeCAD `Recompute ... %` progress lines; (6) `tools/RUN_ONE_TEST.sh` forwards extra arguments (inserting `--` for `freecadcmd`/`godot`) and documents `[args...]` in usage.
