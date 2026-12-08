@@ -24458,6 +24458,105 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 3
+    },
+    {
+      "job": "H355",
+      "merge_date": "2026-12-07",
+      "merge_commit": "3a63dd83111de3d92bc8667d396f17dd62979b29",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "mixed",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T291.md": 4,
+        "BOARD.md": 3,
+        "docs/handoff-archive.md": 55,
+        "docs/handoff/H355-solid-tools-toolbar.md": 44,
+        "docs/worker-feedback.md": 4,
+        "probes/H355-solid-toolbar/solid_menu_dark.png": null,
+        "probes/H355-solid-toolbar/solid_menu_light.png": null,
+        "viewport/CLAUDE.md": 2,
+        "viewport/icons/build_icons.py": 9,
+        "viewport/icons/solid_intersect.svg": 1,
+        "viewport/icons/solid_intersect_dark.svg": 1,
+        "viewport/icons/solid_subtract.svg": 1,
+        "viewport/icons/solid_subtract_dark.svg": 1,
+        "viewport/icons/solid_trim.svg": 1,
+        "viewport/icons/solid_trim_dark.svg": 1,
+        "viewport/icons/solid_union.svg": 1,
+        "viewport/icons/solid_union_dark.svg": 1,
+        "viewport/main.gd": 1,
+        "viewport/menus.gd": 18,
+        "viewport/tests/quick/registry.gd": 2,
+        "viewport/tests/quick/variants.gd": 49,
+        "viewport/tools/CLAUDE.md": 1,
+        "viewport/ui.gd": 69
+      },
+      "changed_file_count": 24,
+      "lines_changed": 271,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "4fac0466-6196-4045-83c9-a335e72e8145",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796693310.208718,
+          "ended": 1796694016.148951
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "tools/check_icon_contrast.py",
+        "tools/quicktest.sh",
+        "viewport/icons/build_icons.py",
+        "viewport/icons/fillet.svg",
+        "viewport/main.gd",
+        "viewport/menus.gd",
+        "viewport/tests/quick/solid_tools.gd",
+        "viewport/tests/quick/variants.gd",
+        "viewport/ui.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 6,
+          "unique": 473,
+          "repeated": 2
+        },
+        "tests": {
+          "files": 2,
+          "unique": 113,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 1,
+          "unique": 1,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 85,
+      "searches_with_unattributed_output": 15,
+      "tokens_before_first_edit": 477244,
+      "tokens_total": 5801857,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 29,
+        "search": 21,
+        "edit": 26,
+        "other": 43
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 2
     }
   ]
 }
