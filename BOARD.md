@@ -73,6 +73,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H358 | medium, Claude | Waiting on William (claude): Proposal docs/proposals/T294-T297-four-features.md (+ .svg) is ready; probes in probes/H358-four-features. Recommended order: Rotate, Slant, Connect, Point. Please answer its 5 questions: (1) Rotate: 15 deg snap, key Q? (2) Slant: Tab step inside drawing tools, or its own plane tool? (3) Connect: loft between shapes or sweep along a path first? (4) To a point: apex from the centre only, or free? (5) Is that order right? | Four new features, FreeCAD native first: probe and propose | [H358](docs/handoff/H358-four-features-research.md) |  |
+| H359 | small | **Ready** | Worker feedback digest: 10 entries | [H359](docs/handoff/H359-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
