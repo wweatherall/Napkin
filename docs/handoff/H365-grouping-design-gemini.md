@@ -54,3 +54,5 @@ William's `job.py wait` answer:
 > 1. Yes 2 concepts (compinent should behave like a single object; group should be for conveniently copying and moving) 2. Last picked; default component 3. Yes
 
 Updated [T301-grouping-gemini.md](docs/proposals/T301-grouping-gemini.md) to set **Make Component** as the default button face and record all three answers. No app code touched (`Kind: research`).
+
+Branch: `gemini/h365-grouping-design-gemini` | Commit: `7f974601` | Tests: none (Kind: research, docs only).
