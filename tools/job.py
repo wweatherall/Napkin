@@ -3001,6 +3001,10 @@ def hopper_wake_conditions(root, st, jobs, order, now, claims=None, pace="all at
             conds[("launch_timeout", jid, info.get("at"))] = (
                 f"launch timeout: {jid} ({info.get('agent')}) hasn't taken its job in {mins} min"
             )
+    for k, j in st["jobs"].items():     # a question wakes the integrator at once, not when the board stops (2026-12-07:
+        if j.get("state") == "waiting":  # H354's sat unseen while H353 ran)
+            who = "integrator" if j.get("question_kind") == "scope" else "William"
+            conds[("question", k, j.get("since"))] = f"question: {k} asks {who}: {j.get('question', '')}"
     running = [jid for jid, s in st["jobs"].items() if s.get("state") == "in progress"]   # a waiting job is paused work
     pending = [jid for jid, info in launched.items()
                if st["jobs"].get(jid, {}).get("state") not in TAKEN and now - info.get("at", 0) < LAUNCH_TIMEOUT]
@@ -3411,7 +3415,7 @@ def hopper_wait(cwd, out=print, now=None, sleep=time.sleep, poll=None):
         claims = branch_claims(root)
         with state_read(state_path(root), readonly=True) as st:
             init = hopper_wake_conditions(root, st, jobs, order, t0, claims=claims, pace=pace, mutate=False)
-        seen = {k for k in init if k[0] != "paused"}
+        seen = {k for k in init if k[0] not in ("paused", "question")}   # both reported at once
         while True:
             t = now or time.time()
             jobs, order = main_view(root)
@@ -3421,7 +3425,7 @@ def hopper_wait(cwd, out=print, now=None, sleep=time.sleep, poll=None):
                 conds = hopper_wake_conditions(root, st, jobs, order, t, claims=claims, pace=pace, mutate=False)
             for key, detail in conds.items():
                 if key not in seen:
-                    if key[0] == "paused":      # the integrator is told: the hopper mustn't start another for it
+                    if key[0] in ("paused", "question"):   # the integrator is told: the hopper mustn't start another
                         with open(hopper_woke_path(root), "w", encoding="utf-8") as f:
                             f.write(f"{t}\n")
                         try:    # the holder is being woken: mark it active, or the hopper's next pass sees a lock
