@@ -601,3 +601,6 @@
 ### 2026-12-07 22:36 — H364 (claude, 3d4131a1-9c72-4e7f-ba3e-3164317c8fa9, first submit)
 - **How was working on this job in our code base?** Brief was clear; design-only job needed no tests. Unsure: dashed/solid outline is untested in the real viewport.
 - **Any improvements you can think of?** Brief could name ui.gd's Solid group helper as the pattern to copy.
+### 2026-12-07 21:51 — H365 (gemini, fedc3dc8-2ef3-45c7-86b0-82d034323a10, first submit)
+- **How was working on this job in our code base?** The H365 brief clearly laid out the exact reading path (ui.gd, menus.gd, select_tool.gd, assembly.py, move.py) and rulings (A53, A58, I85, I97, I99, I100), making it fast to design without touching code.
+- **Any improvements you can think of?** Note in the brief that select_tool.gd lives under viewport/tools/select_tool.gd rather than viewport/select_tool.gd.
