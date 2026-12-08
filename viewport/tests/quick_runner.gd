@@ -17,7 +17,7 @@ const QUICK_LANES := [
 	["push", "faces", "snap", "hash", "units"],
 	["move", "hole", "registry"],
 	["linked", "mirrorgroup", "faceplane", "protocol", "hide", "press", "selection"],
-	["undo", "outside_save", "small", "preferences"],
+	["undo", "outside_save", "small", "preferences", "tilt"],
 	["reject", "trackpad", "models", "worker", "rect", "save_failure", "properties"],
 	["line", "assembly_row", "assembly", "arc", "curve", "circle", "polygon", "wood"],
 ]

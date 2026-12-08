@@ -5,6 +5,7 @@ const Palette := preload("res://palette.gd")
 ## Context-only: one saved `line` op per segment; the closing segment carries the loop's `outline`.
 ## Entry points: TOOL, commit.
 const Profiles := preload("res://profiles.gd")
+const TiltPlane := preload("res://tilt_plane.gd")
 const TOOL := {"id": "line", "label": "Line", "tip": "Line (L)", "key": KEY_L, "order": 37, "show_links": true}
 const VARIANTS := [
 	{"id": "line", "label": "Line", "keys": "L", "icon": "line"},
@@ -14,6 +15,12 @@ const GUIDE_COLOR := Color(0.95, 0.72, 0.30)
 const POINT_SNAPS := ["endpoint", "midpoint", "on edge"]
 var state := {}
 var curve := false
+var tilt := TiltPlane.new()
+
+
+func setup_context(context: ToolContext) -> void:
+	super.setup_context(context)
+	tilt.setup(context)
 
 func variant() -> String: return "curve" if curve else "line"
 
@@ -25,11 +32,12 @@ func set_variant(id: String) -> void:
 	ctx.ui.refresh_measurements()
 	ctx.ui.refresh_tip(ctx.pick.cursor())
 
-func toolbar_hint() -> String: return "L = %s" % ("Line" if curve else "Curve")
+func toolbar_hint() -> String: return tilt.toolbar_hint("L = %s" % ("Line" if curve else "Curve"))
 
-func tip() -> String: return "Curve" if curve else ""
+func tip() -> String: return tilt.tip("Curve" if curve else "")
 
 func key(event: InputEventKey) -> bool:
+	if tilt.key(event, state.is_empty()): return true
 	if event.keycode != KEY_L or event.ctrl_pressed or event.meta_pressed or event.alt_pressed: return false
 	if not ctx.ui.typed_text().is_empty(): return false
 	set_variant("line" if curve else "curve")
@@ -38,53 +46,66 @@ func key(event: InputEventKey) -> bool:
 func reset() -> void:
 	state = {}
 	press_reset()
+	tilt.reset()
 	if ctx != null:
 		ctx.view.clear_preview()
 		ctx.view.clear_dashed()
 
-func busy() -> bool: return not state.is_empty()
+func busy() -> bool: return not state.is_empty() or tilt.is_tilting()
+func in_gesture() -> bool: return not state.is_empty() or tilt.is_active()
+func typed_raw() -> bool: return tilt.is_tilting()
+func accepts(ch: String) -> bool:
+	return (super.accepts(ch) or ch == "°") if tilt.is_tilting() else super.accepts(ch)
 func hint() -> String:
-	if curve: return "Curve: click control points; Return or double-click finishes, click the start to close, Esc cancels; L for Line"
-	return "Line: click points to chain lines, click the start to close; Esc ends; drag for one line"
-func vcb_label() -> String: return "Length"
+	var base := "Curve: click control points; Return or double-click finishes, click the start to close, Esc cancels; L for Line" if curve \
+		else "Line: click points to chain lines, click the start to close; Esc ends; drag for one line"
+	return tilt.hint(base)
+func vcb_label() -> String: return tilt.vcb_label("Length")
 func vcb_value() -> String:
-	if not busy() or curve: return ""
+	if tilt.is_tilting(): return tilt.vcb_value("")
+	if state.is_empty() or curve: return ""
 	return ctx.ui.format_length(state.a.distance_to(state.b))
 
 func mouse_moved(screen: Vector2) -> void:
 	press_moved(screen)
-	if curve and busy(): _curve_follow(screen)
-	elif busy(): _drag(screen)
-	else: ctx.view.marker(ctx.pick.snap(ctx.pick.hit(screen), screen))
+	if curve and not state.is_empty(): _curve_follow(screen)
+	elif not state.is_empty(): _drag(screen)
+	elif not tilt.mouse_moved(screen): ctx.view.marker(ctx.pick.snap(ctx.pick.hit(screen), screen))
 
 func click(screen: Vector2) -> void:
-	if curve and busy():
+	if curve and not state.is_empty():
 		_curve_click(screen)
 		return
-	if busy():
+	if not state.is_empty():
 		_drag(screen)
 		_finish(false)
 		return
-	var p: Dictionary = ctx.pick.snap(ctx.pick.hit(screen), screen)
+	if tilt.click(screen): return
+	var tilted := tilt.has_plane()
+	var p: Dictionary = tilt.pick_point(screen) if tilted else ctx.pick.snap(ctx.pick.hit(screen), screen)
 	if not p.get("hit", false): return
 	var on: String = p.body
 	if p.rect != "": on = ctx.model.profile(p.rect).on
 	if ctx.selection.edit_blocked(on): return
-	var source: PackedVector3Array = ctx.model.profile(p.rect).tris if p.rect != "" else ctx.model.triangles(on)
-	for i in range(0, source.size(), 3):
-		var n: Vector3 = (source[i + 1] - source[i]).cross(source[i + 2] - source[i]).normalized()
-		if absf(n.dot(p.normal)) > 0.999 and absf((p.point - source[i]).dot(p.normal)) < GEOMETRY_TOLERANCE_MM:
-			p.point -= p.normal * (p.point - source[i]).dot(p.normal)
-			break
+	if not tilted:
+		var source: PackedVector3Array = ctx.model.profile(p.rect).tris if p.rect != "" else ctx.model.triangles(on)
+		for i in range(0, source.size(), 3):
+			var n: Vector3 = (source[i + 1] - source[i]).cross(source[i + 2] - source[i]).normalized()
+			if absf(n.dot(p.normal)) > 0.999 and absf((p.point - source[i]).dot(p.normal)) < GEOMETRY_TOLERANCE_MM:
+				p.point -= p.normal * (p.point - source[i]).dot(p.normal)
+				break
+	var xdir := tilt.xdir if tilted else Vector3.ZERO
+	if tilted: ctx.view.clear_preview()
 	if curve:
 		state = {"curve": true, "poles": [p.point], "cursor": p.point, "n": p.normal, "on": on, "plane_point": p.point,
-			"start_snap": p.get("snap", "") in POINT_SNAPS, "end_snap": false}
+			"start_snap": p.get("snap", "") in POINT_SNAPS, "end_snap": false, "tilted": tilted, "xdir": xdir}
 		return
-	state = {"a": p.point, "b": p.point, "n": p.normal, "on": on, "chain": [p.point], "plane_point": p.point, "start_snap": p.get("snap", "") in ["endpoint", "midpoint", "on edge"]}
+	state = {"a": p.point, "b": p.point, "n": p.normal, "on": on, "chain": [p.point], "plane_point": p.point,
+		"start_snap": p.get("snap", "") in ["endpoint", "midpoint", "on edge"], "tilted": tilted, "xdir": xdir}
 	press_started(screen)
 
 func release(screen: Vector2) -> void:
-	if not curve and busy() and press_released().get("drag", false):
+	if not curve and not state.is_empty() and press_released().get("drag", false):
 		_drag(screen)
 		_finish(true)
 
@@ -102,7 +123,8 @@ func _drag(screen: Vector2) -> void:
 	ctx.ui.refresh_measurements()
 
 func typed(txt: String) -> void:
-	if not busy() or curve: return
+	if tilt.typed(txt): return
+	if state.is_empty() or curve: return
 	var delta: Vector3 = state.b - state.a
 	var length := float(txt)
 	if not is_finite(length) or length < GEOMETRY_TOLERANCE_MM or delta.length() < GEOMETRY_TOLERANCE_MM: return
@@ -118,6 +140,9 @@ func _commit(single: bool) -> void:
 	var a: Vector3 = state.a; var b: Vector3 = state.b
 	var plane := {"origin": [a.x, a.y, a.z], "normal": [state.n.x, state.n.y, state.n.z]}
 	if state.on != "": plane = {"on": {"body": state.on, "normal": plane.normal, "point": plane.origin}}
+	elif state.get("tilted", false):
+		var tx: Vector3 = state["xdir"]
+		plane["xdir"] = [tx.x, tx.y, tx.z]
 	var op := {"type": "line", "plane": plane, "end": [b.x, b.y, b.z], "snap_start": state.get("start_snap", false), "snap_end": state.get("snapped", false)}
 	var chain: Array = state.chain
 	var closed := chain.size() >= 3 and b.distance_to(chain[0]) < GEOMETRY_TOLERANCE_MM
@@ -179,11 +204,12 @@ func _curve_click(screen: Vector2) -> void:
 	_curve_preview()
 
 func double_click(_screen: Vector2) -> void:
-	if curve and busy(): _curve_commit()
+	if curve and not state.is_empty(): _curve_commit()
 
 ## Return with nothing typed: finish the curve.
 func enter_pressed() -> void:
-	if curve and busy(): _curve_commit()
+	if tilt.enter_pressed(): return
+	if curve and not state.is_empty(): _curve_commit()
 
 func _curve_commit() -> void:
 	var poles: Array = state.poles
@@ -193,6 +219,9 @@ func _curve_commit() -> void:
 	var a: Vector3 = poles[0]
 	var plane := {"origin": [a.x, a.y, a.z], "normal": [state.n.x, state.n.y, state.n.z]}
 	if state.on != "": plane = {"on": {"body": state.on, "normal": plane.normal, "point": plane.origin}}
+	elif state.get("tilted", false):
+		var tx: Vector3 = state["xdir"]
+		plane["xdir"] = [tx.x, tx.y, tx.z]
 	var op := {"type": "curve", "plane": plane, "poles": poles.map(func(v): return [v.x, v.y, v.z]),
 		"snap_start": state.get("start_snap", false), "snap_end": state.get("end_snap", false)}
 	ctx.ui.clear_rejection()

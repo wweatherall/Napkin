@@ -1,5 +1,6 @@
 extends "res://tools/tool.gd"
 const Palette := preload("res://palette.gd")
+const TiltPlane := preload("res://tilt_plane.gd")
 ## Polygon (T84, I64): centre, then circumradius; Circle's click/drag gesture (I43). A corner follows the cursor.
 ## Before a gesture the box is the side count: type 8 (Return optional; the centre click takes it) or 8s. During one,
 ## `8s` + Return sets the sides and a plain number is the radius (I73). No key yet (Q33).
@@ -17,19 +18,54 @@ static var MAX_SIDES: int:
 var _pending_sides := ""
 var sides := DEFAULT_SIDES      # kept when the gesture or the tool is left
 var state := {}
+var tilt := TiltPlane.new()
+
+
+func setup_context(context: ToolContext) -> void:
+	super.setup_context(context)
+	tilt.setup(context)
 
 
 func reset() -> void:
 	state = {}
 	press_reset()
+	tilt.reset()
 
 
 func hint() -> String:
-	return "Polygon (%d sides): type the sides, then click a face or the ground for the centre, then click or type a radius + Enter" % sides
+	return tilt.hint("Polygon (%d sides): type the sides, then click a face or the ground for the centre, then click or type a radius + Enter" % sides)
+
+
+func tip() -> String:
+	return tilt.tip("")
+
+
+func toolbar_hint() -> String:
+	return tilt.toolbar_hint("")
 
 
 func busy() -> bool:
-	return state.get("active", false)
+	return state.get("active", false) or tilt.is_tilting()
+
+
+func in_gesture() -> bool:
+	return state.get("active", false) or tilt.is_active()
+
+
+func typed_raw() -> bool:
+	return tilt.is_tilting()
+
+
+func accepts(ch: String) -> bool:
+	return (super.accepts(ch) or ch == "°") if tilt.is_tilting() else super.accepts(ch)
+
+
+func key(e: InputEventKey) -> bool:
+	return tilt.key(e, not state.get("active", false))
+
+
+func enter_pressed() -> void:
+	tilt.enter_pressed()
 
 
 func accepts_idle(ch: String, typed_so_far: String) -> bool:
@@ -39,17 +75,19 @@ func accepts_idle(ch: String, typed_so_far: String) -> bool:
 
 func mouse_moved(screen: Vector2) -> void:
 	press_moved(screen)
-	if busy():
+	if state.get("active", false):
 		_radius_drag(screen)
-	else:
+	elif not tilt.mouse_moved(screen):
 		ctx.view.marker(ctx.pick.snap(ctx.pick.hit(screen), screen))
 
 
 func click(screen: Vector2) -> void:
-	if busy():
+	if state.get("active", false):
 		_finish()
 		return
-	var p := ctx.pick.snap(ctx.pick.hit(screen), screen)
+	if tilt.click(screen): return
+	var tilted := tilt.has_plane()
+	var p := tilt.pick_point(screen) if tilted else ctx.pick.snap(ctx.pick.hit(screen), screen)
 	if not p.get("hit", false): return
 	if ctx.selection.edit_blocked(p["body"]): return
 	var on: String = p["body"]
@@ -57,22 +95,26 @@ func click(screen: Vector2) -> void:
 	# A side count typed before the centre click and not entered yet still counts: the box said Sides (I73).
 	var pending := ctx.ui.typed_text().strip_edges().to_lower().trim_suffix("s").strip_edges()
 	if pending.is_valid_int(): set_sides(pending)
-	state = {"active": true, "origin": p["point"], "n": p["normal"], "on": on, "radius": 0.0, "x": Vector3.ZERO}
+	var xdir := tilt.xdir if tilted else Vector3.ZERO
+	if tilted: ctx.view.clear_preview()
+	state = {"active": true, "origin": p["point"], "n": p["normal"], "on": on, "radius": 0.0, "x": Vector3.ZERO,
+		"tilted": tilted, "xdir": xdir}
 	ctx.ui.clear_typed()   # the radius starts from an empty box (I72's purpose, kept by I73)
 	press_started(screen)
 
 
 func release(screen: Vector2) -> void:
-	if not press_released().get("drag", false) or not busy(): return
+	if not press_released().get("drag", false) or not state.get("active", false): return
 	_radius_drag(screen)
 	_finish()
 
 
 func typed(txt: String) -> void:
+	if tilt.typed(txt): return
 	var t := txt.strip_edges().to_lower()
 	if t.ends_with("s"):
 		set_sides(t.left(-1).strip_edges())
-	elif busy():
+	elif state.get("active", false):
 		commit_polygon(absf(float(t)))
 	else:
 		set_sides(t)   # before a gesture the box is the side count (I73)
@@ -86,7 +128,7 @@ func set_sides(txt: String) -> void:
 	var n := int(txt)
 	if n < MIN_SIDES or n > MAX_SIDES: return
 	sides = n
-	if busy() and state["radius"] > 0.0: _preview()
+	if state.get("active", false) and state["radius"] > 0.0: _preview()
 	ctx.ui.refresh_hint()
 	ctx.ui.refresh_measurements()
 
@@ -98,11 +140,12 @@ func apply_waiting_for_sides() -> void:
 
 
 func vcb_label() -> String:
-	return "Radius" if busy() else "Sides"
+	return tilt.vcb_label("Radius" if state.get("active", false) else "Sides")
 
 
 func vcb_value() -> String:
-	return ctx.ui.format_length(state["radius"]) if busy() else str(sides)
+	if tilt.is_tilting(): return tilt.vcb_value("")
+	return ctx.ui.format_length(state["radius"]) if state.get("active", false) else str(sides)
 
 
 func _radius_drag(screen: Vector2) -> void:
@@ -145,6 +188,9 @@ func commit_polygon(radius: float) -> void:
 	var plane := {}
 	if state["on"] != "":
 		plane = {"on": {"body": state["on"], "normal": Geo.arr3(state["n"]), "point": Geo.arr3(state["origin"])}}
+	elif state.get("tilted", false):
+		var tx: Vector3 = state["xdir"]
+		plane = {"origin": Geo.arr3(state["origin"]), "normal": [state["n"].x, state["n"].y, state["n"].z], "xdir": [tx.x, tx.y, tx.z]}
 	else:
 		plane = {"origin": Geo.arr3(state["origin"]), "normal": Geo.arr3(state["n"])}
 	var op := {"type": "polygon", "plane": plane, "radius": radius, "sides": sides}

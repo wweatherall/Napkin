@@ -648,3 +648,7 @@
 ### 2026-12-08 07:45 — H371 (gemini, 1a5f1aec-2d6e-437a-b02d-2339f1caa0db, first submit)
 - **How was working on this job in our code base?** The H371 brief was clear and well-scoped; probing PolarPattern and Draft.make_polar_array in FreeCAD 1.1.4 confirmed 360-degree spacing and overlapping-solid detection right away.
 - **Any improvements you can think of?** Note in H371-style follow-up briefs when local main is ahead of origin/main so workers know to fast-forward merge main after GET_A_JOB.py.
+
+### 2026-12-08 08:09 — H372 (gemini, b4846b6d-235c-4387-bc9a-04509381d4e3, first submit)
+- **How was working on this job in our code base?** The brief was clear and well-scoped; TiltPlane fit cleanly into the four tools, and the only gap found was profiles.gd register_rect not yet reading plane.xdir.
+- **Any improvements you can think of?** Adding plane.xdir support in profiles.gd register_rect and noting in the brief that Tab must be routed in keys.gd before_gui would make future plane-based tools even smoother.
