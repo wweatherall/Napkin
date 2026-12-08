@@ -26520,6 +26520,80 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 2
+    },
+    {
+      "job": "H379",
+      "merge_date": "2026-12-08",
+      "merge_commit": "e96b85a10c54ffc3630ec718fc842a6dff9adfa7",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "docs only",
+      "files_changed": {
+        "BOARD.md": 3,
+        "docs/handoff-archive.md": 66,
+        "docs/handoff/H379-feedback-digest.md": 41,
+        "docs/worker-feedback.md": 4
+      },
+      "changed_file_count": 4,
+      "lines_changed": 114,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "70c5ca68-0c22-4108-91a2-d4339e2325e9",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796740289.6138072,
+          "ended": 1796740370.903029
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "tools/RUN_ONE_TEST.sh",
+        "tools/quicktest.sh",
+        "viewport/tests/harness.gd",
+        "worker/test_op_contracts.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 2,
+          "unique": 58,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 2,
+          "unique": 69,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 12,
+      "searches_with_unattributed_output": 30,
+      "tokens_before_first_edit": 626983,
+      "tokens_total": 626983,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 6,
+        "search": 30,
+        "edit": 2,
+        "other": 22
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
