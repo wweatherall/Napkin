@@ -113,3 +113,23 @@ func run() -> void:
 	await harness._key(KEY_ESCAPE)
 	harness._ok("Esc cancels the turn: no op, no draft", m.ops.size() == count and not m.tools["rotate"].in_gesture(),
 		[m.ops.size(), count])
+
+	# A drawing turns with its outline at once (profiles.gd turned_op), and FreeCAD agrees.
+	var drawing := [{"id": "r1", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 0]}, "size": [100, 40]}]
+	await harness._fresh("rotate_drawing", drawing)
+	await harness._view(Vector3(0, 50, 0), -30, -50, 1.2)
+	var rid := harness.id("r1")
+	m.sel.set_selection([rid])
+	await _start(Vector3(0, 0, 0), Vector3(100, 0, 0))
+	await harness._type("90\n")
+	var corners := func() -> Array:
+		var pts: PackedVector3Array = m.pres.profiles.rects.get(rid, {}).get("pts", PackedVector3Array())
+		var out := []
+		for p in pts: out.append([snappedf(p.x, 0.001), snappedf(p.y, 0.001)])
+		out.sort()
+		return out
+	var drawn_at_once: Array = corners.call()
+	await harness._wait_wave()
+	var want := [[-40.0, 0.0], [-40.0, 100.0], [0.0, 0.0], [0.0, 100.0]]
+	harness._ok("a drawing turns a quarter at once and stays turned when FreeCAD answers", drawn_at_once == want
+		and corners.call() == want and _last_rotate().get("targets") == [rid], [drawn_at_once, corners.call()])
