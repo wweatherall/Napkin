@@ -223,13 +223,13 @@ func hover_row(i: int) -> void:
 func _show_strip() -> void:
 	"""The profile strip (top right) while a profile variant is the active tool; hidden otherwise."""
 	if not profiling() or not ctx.ui.tool_active("fillet"):
-		ctx.ui.profile_strip([], "", Callable(), Callable())
+		ctx.ui.profile_strip([], "", Callable(), Callable(), false, Callable())
 		return
 	var items := []
 	for e in Library.entries():
 		var pts := Library.points(e.segments)
 		items.append({"name": e.name, "points": Library.reflect(pts) if profile == "add" else pts, "custom": e.custom})
-	ctx.ui.profile_strip(items, profile_names[profile], _pick_profile, _new_profile, profile == "add")
+	ctx.ui.profile_strip(items, profile_names[profile], _pick_profile, _new_profile, profile == "add", _manage_profile)
 
 
 func _pick_profile(name: String) -> void:
@@ -239,7 +239,31 @@ func _pick_profile(name: String) -> void:
 
 
 func _new_profile() -> void:
-	ctx.ui.show_status("New profile: the graph-paper editor is coming (H362). Profiles saved in the user library show here")
+	ctx.ui.profile_editor(profile, {}, _editor_done)
+
+
+func _editor_done(name: String, used: bool) -> void:
+	"""The graph-paper editor saved a profile (and, Use now, wants it): the strip lists it, and it becomes the pick."""
+	if used: profile_names[profile] = name
+	_show_strip()
+	ctx.ui.refresh_hint()
+
+
+func _manage_profile(action: String) -> void:
+	"""The strip's Edit, Duplicate and Delete for the pressed profile."""
+	var e := _entry()
+	match action:
+		"edit": ctx.ui.profile_editor(profile, e, _editor_done)
+		"duplicate":
+			var copy := Library.copy_of(e.name)
+			if copy == "": ctx.ui.show_rejection("Couldn't copy the profile %s: the library can't be written" % e.name)
+			else: _editor_done(copy, true)
+		"delete":
+			if not e.custom or not Library.remove(e.name): ctx.ui.show_rejection("Only profiles of your own can be deleted")
+			else:
+				profile_names[profile] = "ogee" if profile == "cut" else "cove"
+				_show_strip()
+				ctx.ui.refresh_hint()
 
 
 func _entry() -> Dictionary:

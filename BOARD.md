@@ -72,7 +72,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H362 | medium, Claude | In progress (claude since 23:32) | The graph-paper profile editor | [H362](docs/handoff/H362-profile-editor.md) |  |
 
 <!-- end of job table -->
 

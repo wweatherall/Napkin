@@ -31,6 +31,7 @@ var _pick_list: PanelContainer      # a tool's list of picks at the top of the v
 var _pick_rows: VBoxContainer
 var _profile_strip: PanelContainer  # Profile cut / add's presets and custom profiles (H361)
 var _profile_row: HBoxContainer
+var profile_editor: PanelContainer   # the graph-paper profile editor (H362)
 var root: Control
 var run_menu: Callable
 var feedback_open: Callable
@@ -294,6 +295,7 @@ func is_over_view(screen: Vector2) -> bool:
 		and (not m.properties_panel.visible or not m.properties_panel.get_global_rect().has_point(screen)) \
 		and (_pick_list == null or not _pick_list.visible or not _pick_list.get_global_rect().has_point(screen)) \
 		and (_profile_strip == null or not _profile_strip.visible or not _profile_strip.get_global_rect().has_point(screen)) \
+		and (profile_editor == null or not profile_editor.visible or not profile_editor.get_global_rect().has_point(screen)) \
 		and (not feedback_open.is_valid() or not feedback_open.call())
 
 
@@ -393,9 +395,10 @@ class ProfileGlyph extends Control:
 		draw_line(o + Vector2(side, 0), o + Vector2(side, side), faint, 1.0)
 
 
-func show_profile_strip(items: Array, current: String, on_pick: Callable, on_new: Callable, add := false) -> void:
+func show_profile_strip(items: Array, current: String, on_pick: Callable, on_new: Callable, add := false, on_manage := Callable()) -> void:
 	"""The strip of profiles at the top right (H361): one button per item {name, points (PackedVector2Array), custom},
-	the current one pressed, then "+ New profile". No items: hidden. on_pick(name); on_new() for the editor (H362)."""
+	the current one pressed, then "+ New profile" and, for the pressed one, Edit (yours only), Duplicate and Delete (yours only).
+	No items: hidden. on_pick(name); on_new() opens the editor; on_manage(action) edits, copies or deletes the pressed one."""
 	if _profile_strip == null: return
 	for child in _profile_row.get_children():
 		_profile_row.remove_child(child)
@@ -404,7 +407,9 @@ func show_profile_strip(items: Array, current: String, on_pick: Callable, on_new
 		_profile_strip.hide()
 		return
 	var line := c(Color(0.5, 0.3, 0.85), Color(0.72, 0.58, 1.0)) if not add else c(Color(0.85, 0.5, 0.0), Color(1.0, 0.7, 0.2))
+	var pressed_custom := false
 	for it in items:
+		if str(it.name) == current: pressed_custom = it.get("custom", false)
 		var b := Button.new()
 		b.name = "Profile " + str(it.name)
 		b.toggle_mode = true
@@ -424,9 +429,18 @@ func show_profile_strip(items: Array, current: String, on_pick: Callable, on_new
 	new_button.name = "NewProfile"
 	new_button.text = "+ New profile"
 	new_button.focus_mode = Control.FOCUS_NONE
-	new_button.tooltip_text = "Draw your own profile (the editor is coming)"
+	new_button.tooltip_text = "Draw your own profile on graph paper"
 	new_button.pressed.connect(on_new)
 	_profile_row.add_child(new_button)
+	if on_manage.is_valid():
+		for action in [["edit", "Edit"], ["duplicate", "Duplicate"], ["delete", "Delete"]]:
+			if action[0] != "duplicate" and not pressed_custom: continue
+			var mb := Button.new()
+			mb.name = "Manage " + action[1]
+			mb.text = action[1]
+			mb.focus_mode = Control.FOCUS_NONE
+			mb.pressed.connect(on_manage.bind(action[0]))
+			_profile_row.add_child(mb)
 	_profile_strip.reset_size()
 	_profile_strip.show()
 
@@ -434,7 +448,7 @@ func show_profile_strip(items: Array, current: String, on_pick: Callable, on_new
 func profile_strip_names() -> Array:
 	"""The profiles the strip shows now, and which is pressed first (tests)."""
 	if _profile_strip == null or not _profile_strip.visible: return []
-	return _profile_row.get_children().filter(func(b): return b.name != "NewProfile" and not b.is_queued_for_deletion()).map(func(b): return [b.tooltip_text, b.button_pressed])
+	return _profile_row.get_children().filter(func(b): return b.name.begins_with("Profile ") and not b.is_queued_for_deletion()).map(func(b): return [b.tooltip_text, b.button_pressed])
 
 
 func _make_profile_strip(root: Control) -> void:
@@ -453,6 +467,24 @@ func _make_profile_strip(root: Control) -> void:
 	_profile_strip.resized.connect(place)
 	root.resized.connect(place)
 	place.call()
+
+
+func open_profile_editor(variant: String, entry: Dictionary, done: Callable, unit: String) -> void:
+	"""Show the docked graph-paper editor (H362) for "cut" or "add", on a new profile ({}) or a library one."""
+	if profile_editor == null: return
+	profile_editor.open(variant, entry, done, unit)
+
+
+func _make_profile_editor(root: Control) -> void:
+	profile_editor = load("res://profile_editor.gd").new(c)
+	profile_editor.add_theme_stylebox_override("panel", box(c(Color(0.96, 0.96, 0.97), Color(0.17, 0.17, 0.18)), 8, c(Color(0.7, 0.7, 0.72), Color(0.3, 0.3, 0.32)), 1, Vector2(12, 10)))
+	root.add_child(profile_editor)
+	profile_editor.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	profile_editor.offset_left = -400
+	profile_editor.offset_right = -10
+	profile_editor.offset_top = 140
+	profile_editor.offset_bottom = -45
+	profile_editor.hide()
 
 
 func update_toolbar_hint(text: String) -> void:
@@ -558,6 +590,7 @@ func make_ui() -> void:
 	_make_toolbar_hint(root, bar_style.bg_color)
 	_make_pick_list(root)
 	_make_profile_strip(root)
+	_make_profile_editor(root)
 	m.properties_panel = load("res://property_panel.gd").new()
 	root.add_child(m.properties_panel)
 	m.properties_panel.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
