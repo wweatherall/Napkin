@@ -6,5 +6,6 @@
   {"op": {"id": "as1", "type": "make_assembly", "new_id": "a1"}, "makes": ["as1", "a1"]},
   {"op": {"id": "mr1", "type": "mirror", "new_ids": ["b4"], "group": "a2"}, "makes": ["mr1", "b4", "a2"]},
   {"op": {"id": "mv3", "type": "move", "new_ids": ["b5", "b6"], "groups": {"a3": ["a4", "a5"], "a6": "a7"}}, "makes": ["mv3", "b5", "b6", "a4", "a5", "a7"]},
-  {"op": {"id": "rt1", "type": "rotate", "new_ids": ["b8"], "groups": {"a8": ["a9"]}}, "makes": ["rt1", "b8", "a9"]}
+  {"op": {"id": "rt1", "type": "rotate", "new_ids": ["b8"], "groups": {"a8": ["a9"]}}, "makes": ["rt1", "b8", "a9"]},
+  {"op": {"id": "lf1", "type": "loft", "body": "b9"}, "makes": ["lf1", "b9"]}
 ]

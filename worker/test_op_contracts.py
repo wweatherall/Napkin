@@ -224,6 +224,13 @@ def _prepare_op(m, op_id, contract, include_optional, shared):
         bid = _make_board(m, "rs")
         op["target"] = {"face": {"body": bid, "normal": [0.0, 0.0, 1.0], "point": [50.0, 25.0, 18.0]}}
         op["distance"] = 5.0
+    elif op_type == "loft":
+        r1 = _next_tag("lf_r1")
+        r2 = _next_tag("lf_r2")
+        m.apply({"id": r1, "type": "rect", "plane": {"origin": [0.0, 0.0, 0.0], "normal": [0.0, 0.0, 1.0]}, "size": [40.0, 40.0]})
+        m.apply({"id": r2, "type": "rect", "plane": {"origin": [0.0, 0.0, 60.0], "normal": [0.0, 0.0, 1.0]}, "size": [20.0, 20.0]})
+        op["sections"] = [{"rect": r1}, {"rect": r2}]
+        op["body"] = _next_tag("lf_b")
     return op
 
 
