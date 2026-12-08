@@ -42,3 +42,5 @@ Result:
 3. test_op_contracts: `_prepare_op` prints the traceback naming the op; sample maker knows "finite number"/"finite-number" (Direction was already there). 428 pass.
 4. test_tool_context.gd scans tools/*.gd for `ctx.<cap>.<method>(`; a planted `ctx.pick.bogus_call` failed with file:line, then removed. 220 pass.
 Changed from the brief: none.
+
+Response: branch claude/h380-worker-tooling-h379; all four items done (see Result). Tests: quick test pass (features all pass; viewport lanes skipped, no windows until 17:00). Open: harness `_fresh` change not run in a window.
