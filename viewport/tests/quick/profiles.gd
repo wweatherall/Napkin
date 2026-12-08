@@ -108,3 +108,55 @@ func run() -> void:
 	m.menus.pick_variant("fillet", "fillet")
 	harness._ok("leaving the profile variants hides the strip", _strip().is_empty(), _strip())
 	m.set_tool("select")
+
+	await _pocket_steps()
+
+
+func _pocket_steps() -> void:
+	"""The pocket's floor edges are inside corners: Profile add (moulding) and Profile cut (the bottom-bearing bit) on one,
+	each checked against FreeCAD's volume, and a mix of an outside and an inside edge refused at the pick."""
+	await harness._fresh("profiles pocket", [
+		{"id": "r1", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 0]}, "size": [600, 300]},
+		{"id": "pp1", "type": "new_board", "target": {"rect": "r1"}, "distance": 18, "body": "b1"},
+		{"id": "r2", "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [100, 50, 18]}}, "size": [200, 200]},
+		{"id": "pp2", "type": "push_pull", "target": {"rect": "r2"}, "distance": -10}])
+	await harness._view(Vector3(200, 150, 8), -20, -55, 1.2)
+	var tool = m.tools["fillet"]
+	var b1 := harness.id("b1")
+	var base: float = harness._bodies()[b1]["volume_mm3"]
+	harness._ok("the pocket board is 600 x 300 x 18 less a 200 x 200 x 10 pocket", absf(base - (3240000.0 - 400000.0)) < 1.0, base)
+	var floor_edge := Vector3(200, 250, 8)         # the far wall's foot: an inside corner 200 mm long
+	var area := 36.0                                # a 6 mm profile's square
+	var cases := [["profile_add", "Profile add", area * (1.0 - PI / 4.0) * 200.0, 1], ["profile_cut", "Profile cut (bottom bearing)", -PI / 4.0 * area * 200.0, -1]]
+	for c in cases:
+		m.menus.pick_variant("fillet", c[0])
+		m.ui._profile_row.get_node("Profile cove").pressed.emit()
+		m.rejections.last_reject_note = ""
+		await harness._click_at(floor_edge)
+		harness._ok("%s: the pocket's floor edge joins the list" % c[1], tool.rows.size() == 1 and m.rejections.last_reject_note == "", [tool.rows.size(), m.rejections.last_reject_note])
+		var tris_before: int = m.body_tris[b1].size()
+		var before: int = m.doc.ops.size()
+		await harness._type("6\n")
+		var op: Dictionary = m.doc.ops.back() if m.doc.ops.size() > before else {}
+		harness._ok("%s: one %s op with the one edge and a 6 mm cove" % [c[1], c[0]],
+			m.doc.ops.size() == before + 1 and op.get("type") == c[0] and op.get("targets", []).size() == 1 and is_equal_approx(float(op.get("size", 0)), 6.0), op)
+		await harness._frames(1)
+		await harness._shot("profiles_5_%s_draft" % c[0])
+		harness._ok("%s: the draft shows at once" % c[1], m.drafts.has(op.get("id", "")) and m.body_tris[b1].size() != tris_before, [m.body_tris[b1].size(), tris_before])
+		await harness._wait_wave()
+		await harness._shot("profiles_6_%s_freecad" % c[0])
+		var delta: float = harness._bodies()[b1]["volume_mm3"] - base
+		harness._ok("%s: FreeCAD changes the board's volume by %.0f mm3 (got %.0f)" % [c[1], c[2], delta],
+			m.rejections.last_reject_note == "" and absf(delta - c[2]) < absf(c[2]) * 0.01, [delta, m.rejections.last_reject_note])
+		m.undo(); await harness._wait_wave()
+
+	# an outside edge and an inside edge together: refused at the pick, the worker's words
+	m.menus.pick_variant("fillet", "profile_cut")
+	await harness._click_at(floor_edge)
+	m.rejections.last_reject_note = ""
+	await harness._click_at(Vector3(300, 0, 18))
+	harness._ok("Profile cut refuses an outside edge picked with an inside one, in red, and keeps the first pick",
+		tool.rows.size() == 1 and m.rejections.last_reject_note.contains("mix outside and inside corners: run the profile along one kind at a time"), [tool.rows.size(), m.rejections.last_reject_note])
+	await harness._key(KEY_ESCAPE)
+	m.set_tool("select")
+

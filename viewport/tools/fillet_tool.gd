@@ -552,6 +552,7 @@ func _profile_plan(edges: Array, spec: Dictionary) -> Dictionary:
 	var notes := []
 	var refusals := []
 	var groups := {}
+	var kinds_of := {}                  # body -> {concave: true} for each kind of corner among its edges
 	var w: float = spec.size
 	var n_curved := 0
 	var too_big := {}
@@ -580,12 +581,17 @@ func _profile_plan(edges: Array, spec: Dictionary) -> Dictionary:
 		if not groups.has(gk): groups[gk] = {"face": ref, "edges": [], "kinds": {}}
 		groups[gk].edges.append(e)
 		groups[gk].kinds[concave] = true
+		if not kinds_of.has(e.body): kinds_of[e.body] = {}
+		kinds_of[e.body][concave] = true
 	var out := []
+	var mixed := {}
+	for body in kinds_of:
+		if not additive and kinds_of[body].size() > 1:
+			mixed[body] = true
+			refusals.append("the edges of %s mix outside and inside corners: run the profile along one kind at a time" % ctx.model.board_name(body))
 	for gk in groups:
 		var g: Dictionary = groups[gk]
-		if not additive and g.kinds.size() > 1:
-			refusals.append("the edges of %s mix outside and inside corners: run the profile along one kind at a time" % ctx.model.board_name(g.face.body))
-			continue
+		if mixed.has(g.face.body): continue
 		g["concave"] = g.kinds.has(true)
 		out.append(g)
 	for body in outside_on:
@@ -641,10 +647,12 @@ func _profile_items(edges: Array, spec: Dictionary) -> Array:
 	for e in edges:
 		var info := _edge_info(e)
 		if info.is_empty() or absf(info.faces[0].normal.dot(info.faces[1].normal)) > 0.01: continue
-		if _convex(info) == (profile == "add"): continue
+		var convex := _convex(info)
+		if profile == "add" and convex: continue
 		var ss := _setbacks(info, spec)
 		var ri: int = info.ref
-		items.append({"a": Vector3(e.a), "info": info, "s": ss[0], "s1": ss[1], "ri": ri, "w": ss[ri], "d": ss[1 - ri]})
+		# an inside edge cut is the bottom-bearing router bit: it cuts down into the face it rides, up to the wall
+		items.append({"a": Vector3(e.a), "info": info, "s": ss[0], "s1": ss[1], "ri": ri, "w": ss[ri], "d": ss[1 - ri], "bearing": profile == "cut" and not convex})
 	return items
 
 
@@ -667,16 +675,32 @@ static func profiled(tris: PackedVector3Array, items: Array, curve: PackedVector
 	the strips mitre; a lone end is closed by a flat cap."""
 	var out := tris
 	if not additive:
-		for it in items: out = _cut(out, it)
+		for it in items: out = _cut_bearing(out, it) if it.bearing else _cut(out, it)
 	var ends := _ends(items, -1.0)
 	for i in items.size(): out.append_array(_profile_strip(items[i], ends[i], curve, additive))
 	return out
 
 
 static func _profile_point(it: Dictionary, p: Vector2, along: float) -> Vector3:
-	var f_ride: Dictionary = it.info.faces[it.ri]
-	var f_other: Dictionary = it.info.faces[1 - it.ri]
-	return Vector3(it.a) + Vector3(f_ride.into) * (p.x * it.w) + Vector3(f_other.into) * (p.y * it.d) + Vector3(it.info.along) * along
+	return Vector3(it.a) + Vector3(it.info.faces[it.ri].into) * (p.x * it.w) + _depth_dir(it) * (p.y * it.d) + Vector3(it.info.along) * along
+
+
+static func _depth_dir(it: Dictionary) -> Vector3:
+	"""Which way the profile's y runs: along the other face, or (a bottom-bearing cut) down into the face it rides."""
+	if it.bearing: return -Vector3(it.info.faces[it.ri].normal)
+	return it.info.faces[1 - it.ri].into
+
+
+static func _cut_bearing(tris: PackedVector3Array, it: Dictionary) -> PackedVector3Array:
+	"""The triangles with the bearing cut's box (W along the face it rides from the wall, D down into it, the edge's length)
+	taken out: only what lies on or in that box, so the wall above stays."""
+	var a: Vector3 = it.a
+	var ride: Vector3 = it.info.faces[it.ri].into
+	var down: Vector3 = _depth_dir(it)
+	var along: Vector3 = it.info.along
+	var eps := 1e-4
+	return _clip_out(tris, [[ride, ride.dot(a) + it.w], [-ride, -ride.dot(a) + eps], [down, down.dot(a) + it.d], [-down, -down.dot(a) + eps],
+		[-along, -along.dot(a) + eps], [along, along.dot(a) + it.info.length + eps]])
 
 
 static func _profile_strip(it: Dictionary, ends: Array, curve: PackedVector2Array, additive: bool) -> PackedVector3Array:
@@ -690,7 +714,7 @@ static func _profile_strip(it: Dictionary, ends: Array, curve: PackedVector2Arra
 		var p1 := _profile_point(it, curve[k + 1], 0.0)
 		var t := curve[k + 1] - curve[k]
 		var toward := Vector2(-t.y, t.x)          # to the side the corner is on (Profile cut), away from it for Profile add: the room
-		var dir: Vector3 = Vector3(f_ride.into) * (toward.x * it.w) + Vector3(f_other.into) * (toward.y * it.d)
+		var dir: Vector3 = Vector3(f_ride.into) * (toward.x * it.w) + _depth_dir(it) * (toward.y * it.d)
 		if dir.length() < 1e-9: continue
 		for half in [[p0, p1, p1 + span], [p0, p1 + span, p0 + span]]:
 			var poly: Array = half
@@ -699,15 +723,20 @@ static func _profile_strip(it: Dictionary, ends: Array, curve: PackedVector2Arra
 			var fan := PackedVector3Array()
 			_fan(poly, fan)
 			for i in range(0, fan.size(), 3): _facing(out, fan[i], fan[i + 1], fan[i + 2], dir)
+	if it.bearing:                 # the wall carries on down to the cavity's bottom: a face looking into the room
+		var down: Vector3 = _depth_dir(it) * it.d
+		_facing(out, it.a, it.a + down, it.a + down + span, Vector3(f_ride.into))
+		_facing(out, it.a, it.a + down + span, it.a + span, Vector3(f_ride.into))
 	for e in 2:                    # a lone end: what the strip square held that stays (cut) or what the moulding fills (add)
 		if ends[e].kind != "cap": continue
 		var at := 0.0 if e == 0 else length
-		var poly2 := PackedVector2Array([Vector2(0, 0)]) + curve if additive else curve.duplicate()
-		if not additive: poly2.append(Vector2(1, 1))
+		var corner_side: bool = additive or it.bearing        # the cap is the moulding, or the cavity's end, not the board left
+		var poly2 := PackedVector2Array([Vector2(0, 0)]) + curve if corner_side else curve.duplicate()
+		if not corner_side: poly2.append(Vector2(1, 1))
 		var tri := Geometry2D.triangulate_polygon(poly2)
 		for i in range(0, tri.size(), 3):
 			_facing(out, _profile_point(it, poly2[tri[i]], at), _profile_point(it, poly2[tri[i + 1]], at), _profile_point(it, poly2[tri[i + 2]], at),
-				Vector3(it.info.along) * (1.0 if e == 1 else -1.0))
+				Vector3(it.info.along) * (1.0 if e == 1 else -1.0) * (-1.0 if it.bearing else 1.0))
 	return out
 
 
@@ -727,7 +756,7 @@ func _profile_cue(p: Dictionary) -> void:
 	var ride: Dictionary = info.faces[info.ref]
 	var g := minf(8.0, minf(ride.width, info.faces[1 - info.ref].width) * 0.8)
 	var mid: Vector3 = (Vector3(edge_ref.a) + Vector3(edge_ref.b)) * 0.5
-	var item := {"a": mid, "info": info, "ri": info.ref, "w": g, "d": g}
+	var item := {"a": mid, "info": info, "ri": info.ref, "w": g, "d": g, "bearing": profile == "cut" and not _convex(info)}
 	var curve := Library.points(_entry().segments)
 	if profile == "add": curve = Library.reflect(curve)
 	var glyph := PackedVector3Array()
@@ -915,8 +944,12 @@ static func _cut(tris: PackedVector3Array, it: Dictionary) -> PackedVector3Array
 	var f0: Dictionary = info.faces[0]
 	var f1: Dictionary = info.faces[1]
 	var eps := 1e-4
-	var planes := [[f0.into, f0.into.dot(a) + s], [f1.into, f1.into.dot(a) + s1],
-		[-info.along, -info.along.dot(a) + eps], [info.along, info.along.dot(a) + info.length + eps]]
+	return _clip_out(tris, [[f0.into, f0.into.dot(a) + s], [f1.into, f1.into.dot(a) + s1],
+		[-info.along, -info.along.dot(a) + eps], [info.along, info.along.dot(a) + info.length + eps]])
+
+
+static func _clip_out(tris: PackedVector3Array, planes: Array) -> PackedVector3Array:
+	"""The triangles with the convex region n · p <= c for every [n, c] in planes cut away."""
 	var out := PackedVector3Array()
 	for i in range(0, tris.size(), 3):
 		var inside: Array = [tris[i], tris[i + 1], tris[i + 2]]
