@@ -678,3 +678,7 @@
 ### 2026-12-08 11:24 — H374 (gemini, 1345c7f1-815f-4666-b109-4305f95e45bb, first submit)
 - **How was working on this job in our code base?** The brief's warning about 0.001 mm snapping gaps and testing with freecad_probe.py immediately showed that SubShapeBinder splits into multiple wires at 0.001 mm, so bridging with JoinedPathProxy only when needed kept exact paths native while handling snapping tolerances cleanly.
 - **Any improvements you can think of?** Nothing blocked; .git/napkin-no-windows was active until 17:00 so live Godot viewport quick lanes and screenshots were skipped.
+
+### 2026-12-08 11:39 — H375 (gemini, 3d7cca54-2252-4ed6-8390-2ec1d4d9502b, first submit)
+- **How was working on this job in our code base?** The H375 brief was clear and accurate; probes/H358-four-features/t294_point.py and worker/loft.py made the FreeCAD SubtractiveLoft and point-only sketch placement straightforward. Note that .git/napkin-no-windows is active until 17:00 so live viewport quick tests and screenshots were skipped during this run.
+- **Any improvements you can think of?** Mention in scenario test helpers or brief tips that Session.save(outdir) writes to self.path while Session(tmp, fresh=True) is the right pattern for save-and-reopen tests.
