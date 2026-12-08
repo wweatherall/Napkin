@@ -361,6 +361,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T283 | Axis snap follows the drawn axes: inference.gd AXIS_LENGTH (2000 mm, positive only) vs ... | Done |
 | T286 | Coupling findings without integrator overhead: job_metrics writes them to a generated t... | Done |
 | T290 | Tool variants in the toolbar: a small down arrow beside each toolbar button that has mo... | Done |
+| T291 | Solid tools on the toolbar: a Solid button with H354's down arrow (Union, Subtract, Int... | Done |
 
 ## Details
 
