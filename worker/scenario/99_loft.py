@@ -418,7 +418,7 @@ def run(ctx):
               and abs(sh_free.Volume - 200000.0) < 1.0,
               (S.status()[-1], (sh_free.BoundBox.XMax, sh_free.Volume) if sh_free else None))
 
-    # Edit apex sketch Placement directly and recompute (probe G)
+    # Edit apex sketch Placement directly and recompute (probe G), then restore so journal matches live (G09)
     b_free = m.body("b_pt_free")
     apex_sk = [o for o in b_free.Group if o.Label == "Apex"][0]
     apex_sk.Placement = App.Placement(App.Vector(120, 80, 90), App.Rotation())
@@ -427,6 +427,8 @@ def run(ctx):
     ctx.check("to a point: moving apex sketch recomputes pyramid volume (300000)",
               abs(sh_free_edit.Volume - 300000.0) < 1.0 and abs(sh_free_edit.BoundBox.ZMax - 90.0) < 0.1,
               (sh_free_edit.Volume, sh_free_edit.BoundBox.ZMax))
+    apex_sk.Placement = App.Placement(App.Vector(120, 80, 60), App.Rotation())
+    m.doc.recompute()
 
     # Save & reopen keeps apex where it was (A03)
     tmp_pt = tempfile.mktemp(suffix=".FCStd")

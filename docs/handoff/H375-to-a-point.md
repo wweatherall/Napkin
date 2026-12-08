@@ -52,4 +52,6 @@ Implemented:
 
 Note: `.git/napkin-no-windows` is active until 17:00, so live Godot viewport quick tests and screenshots were skipped during `TEST_YOUR_CODE_FAST.sh` (all 37 headless feature suites and parsecheck passed).
 
-Result: `loft` fields `sections` (1 section with `apex`), `apex: Point`, `cut?: bool`, `ruled?: bool`, `body?: string`; screenshots `to_point_draft` and `to_point_done` in `viewport/tests/quick/connect.gd` (pending window-enabled run after 17:00).
+Return fix: in `worker/scenario/99_loft.py`, step 19 directly edited `apex_sk.Placement` to `(120, 80, 90)` to verify live FreeCAD recompute (like step 5's direct `circ_sk.setDatum` check) without restoring it before the next `S.sync(ops_pt_free)`, causing `NAPKIN_SCENARIO_DEEP=1` `fresh build equals live` to see 300000 mm3 live vs 200000 mm3 replayed. Restored `apex_sk.Placement` back to `(120, 80, 60)` and recomputed right after the direct-edit check (matching step 5); removed `scratch/probe_point_cut.py`. Verified with `NAPKIN_SCENARIO_DEEP=1 bash tools/RUN_ONE_TEST.sh worker/test_scenario.py --models 99_loft.py` (`45 passed, 0 failed`).
+
+Result: `37418656` + return fix; `NAPKIN_SCENARIO_DEEP=1` 99_loft.py 45/45 + 37/37 feature suites + parsecheck; `loft` fields `sections` (1 section with `apex`), `apex: Point`, `cut?: bool`, `ruled?: bool`, `body?: string` and `To a point` Push/Pull variant with screenshots `to_point_draft`/`to_point_done` in `viewport/tests/quick/connect.gd`.
