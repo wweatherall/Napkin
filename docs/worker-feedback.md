@@ -637,3 +637,7 @@
 ### 2026-12-08 00:00 — H362 (claude, c96838c1-70f2-454d-b5fa-435e720c6c58, first submit)
 - **How was working on this job in our code base?** The brief fit well; the 'Today' recheck from the integrator saved me writing library helpers twice. Unclear: whether Add should draw the reflected curve.
 - **Any improvements you can think of?** A quick-test SCRIPT ERROR still hides behind '0 failed' (a bad method name Library.duplicate only showed in the log); the summary line should count them.
+
+### 2026-12-08 07:30 — H370 (claude, a874b54e-e0f2-4030-a59c-ca0c85e50925, first submit)
+- **How was working on this job in our code base?** The brief's reading path was exactly right: the probe and move.py's op_move told me almost everything. What I'd have liked: a line saying the contract test's sample maker only knows some field kinds (finite number and Direction crashed it silently with no traceback in the log).
+- **Any improvements you can think of?** Make test_op_contracts print a traceback when _prepare_op raises instead of dying with no summary; and give tools a ctx.view method for a solid in-front ring (I borrowed see_through) so a protractor or gauge doesn't fight Fillet's overlay.
