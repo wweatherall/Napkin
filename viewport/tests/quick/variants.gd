@@ -22,7 +22,7 @@ func run() -> void:
 		return b.get_parent().get_child(b.get_index() + 1) == m.ui.variant_arrows[id]), arrows)
 	# the menu: items in the tool's own order, the current one ticked, each naming its key
 	var shapes := {"line": ["Line", "Curve"], "rect": ["Rectangle", "Rotated Rectangle"], "arc": ["2-Point Arc", "Centre Arc"],
-		"move": ["Move", "Copy", "Mirror", "Mirror copy"], "fillet": ["Fillet", "Chamfer", "Profile cut", "Profile add"], "push": ["Join into one solid", "Separate piece", "Connect"]}
+		"move": ["Move", "Copy", "Mirror", "Mirror copy"], "fillet": ["Fillet", "Chamfer", "Profile cut", "Profile add"], "push": ["Join into one solid", "Separate piece", "Connect", "Sweep along a path"]}
 	for id in shapes:
 		m.ui.variant_arrows[id].pressed.emit()
 		var menu: PopupMenu = m.ui._variant_menu

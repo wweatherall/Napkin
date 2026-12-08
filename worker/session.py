@@ -139,7 +139,7 @@ def creations(op):
     """Stable ownership across typed amendments: payload changes do not create another entity."""
     oid = op.get("id", "")
     yield oid, "op:" + str(op.get("type", ""))
-    if op.get("type") in ("new_board", "loft") and op.get("body"):
+    if op.get("type") in ("new_board", "loft", "sweep") and op.get("body"):
         yield op["body"], "body:" + oid
     for i, bid in enumerate(op.get("new_ids", [])):
         yield bid, f"body:{oid}:{i}"

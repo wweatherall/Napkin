@@ -44,7 +44,7 @@ const OP_PREFIXES := {
 	"guide": "g", "delete_guides": "dg",
 	"property_edit": "pr", "rename": "rn", "fit": "ft", "unfit": "uf",
 	"rect": "r", "circle": "r", "polygon": "r", "line": "r", "arc": "r", "curve": "r",
-	"new_board": "nb", "push_pull": "pp", "resize_stock": "rs", "loft": "lf",
+	"new_board": "nb", "push_pull": "pp", "resize_stock": "rs", "loft": "lf", "sweep": "sw",
 	"mirror": "m", "move": "mv", "make_unique": "mu", "detach": "dt", "make_assembly": "as", "ungroup": "ug", "array_number": "an", "fillet": "fl", "chamfer": "ch", "profile_cut": "pc", "profile_add": "pa", "solid": "sb", "rotate": "rt",
 	"set_material": "sm", "turn_grain": "tg", "hide": "hd", "delete": "del",
 }
@@ -670,6 +670,10 @@ func consumed_rects() -> Dictionary:
 			for sec in op.get("sections", []):
 				if sec is Dictionary and sec.has("rect"):
 					c[sec["rect"]] = true
+		elif op["type"] == "sweep":
+			var prof = op.get("profile", {})
+			if prof is Dictionary and prof.has("rect"):
+				c[prof["rect"]] = true
 	return c
 
 
@@ -738,6 +742,11 @@ func _op_touches(op: Dictionary) -> Array:
 		var secs: Array = op.get("sections", [])
 		if not secs.is_empty() and secs[0] is Dictionary and secs[0].has("face"):
 			return [secs[0]["face"]["body"]]
+	if op["type"] == "sweep":
+		var prof = op.get("profile", {})
+		if prof is Dictionary and prof.has("rect"):
+			var r := op_of(prof["rect"])
+			if not r.is_empty() and r["plane"].has("on"): return [r["plane"]["on"]["body"]]
 	if op["type"] == "solid": return op.get("targets", [])
 	if op["type"] in ["move", "rotate"]: return op.get("targets", []) + ([op["cut"]["body"]] if op.has("cut") else [])
 	return []

@@ -217,4 +217,146 @@ def run(ctx):
               st[-1]["status"] != "ok" and "cross" in st[-1].get("message", "").lower() and "b_lc_x" not in m.bodies(),
               st[-1])
 
+    # ---------------- Sweep along a path (H374, T295) ----------------
+
+    # 11. Rect swept along line + arc (bent lamination), with edit, undo, and reopen
+    ops_sweep_la = ctx.FIX + [
+        {"id": "sw_r1", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [20, 20]},
+        {"id": "sw_l1", "type": "line", "plane": {"origin": [10, 10, 0], "normal": [0, 1, 0]}, "end": [10, 10, 50]},
+        {"id": "sw_a1", "type": "arc", "plane": {"origin": [10, 10, 50], "normal": [0, 1, 0]},
+         "mid": [27.5735931288, 10, 92.4264068712], "end": [70, 10, 110]},
+        {"id": "sw_1", "type": "sweep", "profile": {"rect": "sw_r1"}, "path": ["sw_l1", "sw_a1"], "body": "b_sw1"},
+    ]
+    S.sync(ops_sweep_la)
+    st = S.status()
+    b_sw1 = m.body("b_sw1")
+    sh_sw1 = m.world_shape(b_sw1) if b_sw1 else None
+    ctx.check("sweep rect along line + arc builds one valid solid",
+              ok(st, 4)[1] and b_sw1 is not None and len(sh_sw1.Solids) == 1 and sh_sw1.Volume > 50000.0,
+              (st[-1], sh_sw1.Volume if sh_sw1 else 0.0))
+
+    # Undo the sweep op -> body removed, drawings remain
+    S.sync(ops_sweep_la[:-1])
+    ctx.check("undoing sweep removes its body while keeping the path drawings",
+              "b_sw1" not in m.bodies() and m.drawing("sw_l1") is not None and m.drawing("sw_a1") is not None,
+              m.bodies())
+
+    # Edit path, save and reopen -> still follows path drawings
+    tmp_sw = tempfile.mktemp(suffix=".FCStd")
+    try:
+        sw_s1 = Session(tmp_sw, fresh=True)
+        sw_s1.sync([
+            {"id": "sw_r1", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [20, 20]},
+            {"id": "sw_l1", "type": "line", "plane": {"origin": [10, 10, 0], "normal": [0, 1, 0]}, "end": [10, 10, 50]},
+            {"id": "sw_a1", "type": "arc", "plane": {"origin": [10, 10, 50], "normal": [0, 1, 0]},
+             "mid": [27.5735931288, 10, 92.4264068712], "end": [70, 10, 110]},
+            {"id": "sw_1", "type": "sweep", "profile": {"rect": "sw_r1"}, "path": ["sw_l1", "sw_a1"], "body": "b_sw1"},
+        ])
+        v_before_sw = sw_s1.model.world_shape(sw_s1.model.body("b_sw1")).Volume
+        sw_s1.sync([
+            {"id": "sw_r1", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [20, 20]},
+            {"id": "sw_l1", "type": "line", "plane": {"origin": [10, 10, 0], "normal": [0, 1, 0]}, "end": [10, 10, 70]},
+            {"id": "sw_a1", "type": "arc", "plane": {"origin": [10, 10, 70], "normal": [0, 1, 0]},
+             "mid": [27.5735931288, 10, 112.4264068712], "end": [70, 10, 130]},
+            {"id": "sw_1", "type": "sweep", "profile": {"rect": "sw_r1"}, "path": ["sw_l1", "sw_a1"], "body": "b_sw1"},
+        ])
+        sh_edit = sw_s1.model.world_shape(sw_s1.model.body("b_sw1"))
+        ctx.check("editing the sweep path updates the swept solid",
+                  sh_edit.BoundBox.ZMax > 135.0 and sh_edit.Volume > v_before_sw,
+                  (sh_edit.BoundBox.ZMax, sh_edit.Volume))
+        sw_s1.save()
+        sw_s1.close()
+
+        sw_s2 = Session(tmp_sw, fresh=False)
+        rm = sw_s2.model
+        rb_sw1 = rm.body("b_sw1")
+        r_pipe = next((o for o in rb_sw1.Group if o.TypeId == "PartDesign::AdditivePipe"), None) if rb_sw1 else None
+        r_sb = next((o for o in rb_sw1.Group if o.TypeId == "PartDesign::SubShapeBinder"), None) if rb_sw1 else None
+        ctx.check("reopened sweep keeps live AdditivePipe and SubShapeBinder",
+                  rb_sw1 is not None and r_pipe is not None and r_sb is not None and len(rm.world_shape(rb_sw1).Solids) == 1,
+                  (r_pipe, r_sb))
+        sw_s2.close()
+    finally:
+        if os.path.exists(tmp_sw):
+            os.remove(tmp_sw)
+
+    # 12. Rect swept along a cubic B-spline curve
+    ops_curve = ctx.FIX + [
+        {"id": "swc_r", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [16, 16]},
+        {"id": "swc_c", "type": "curve", "plane": {"origin": [8, 8, 0], "normal": [0, 1, 0]},
+         "poles": [[8, 8, 0], [8, 8, 40], [40, 8, 60], [60, 8, 100]]},
+        {"id": "swc_1", "type": "sweep", "profile": {"rect": "swc_r"}, "path": ["swc_c"], "body": "b_swc"},
+    ]
+    S.sync(ops_curve)
+    b_swc = m.body("b_swc")
+    sh_swc = m.world_shape(b_swc) if b_swc else None
+    ctx.check("sweep rect along a curve builds one valid solid",
+              ok(S.status(), 3)[1] and b_swc is not None and len(sh_swc.Solids) == 1 and sh_swc.BoundBox.ZMax > 95.0,
+              (S.status()[-1], sh_swc.BoundBox if sh_swc else None))
+
+    # 13. Profile on a board's face swept along line joins into that board's Body
+    ops_face_sweep = ctx.FIX + [
+        {"id": "swf_r0", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [80, 60]},
+        {"id": "swf_b0", "type": "new_board", "target": {"rect": "swf_r0"}, "distance": 20, "body": "b_swf0"},
+        {"id": "swf_r1", "type": "rect",
+         "plane": {"on": {"body": "b_swf0", "normal": [0, 0, 1], "point": [40, 30, 20]}},
+         "corner": [20, 20], "size": [20, 20]},
+        {"id": "swf_l1", "type": "line", "plane": {"origin": [30, 30, 20], "normal": [0, 1, 0]}, "end": [30, 30, 70]},
+        {"id": "swf_1", "type": "sweep", "profile": {"rect": "swf_r1"}, "path": ["swf_l1"]},
+    ]
+    S.sync(ops_face_sweep)
+    sh_swf = m.world_shape(m.body("b_swf0"))
+    ctx.check("sweep from a profile on a board's face joins into that board's Body",
+              ok(S.status(), 5)[1] and len(sh_swf.Solids) == 1 and sh_swf.BoundBox.ZMax > 69.0,
+              (S.status()[-1], sh_swf.BoundBox))
+
+    # 14. Snapping gap <= 0.001 mm joins; larger gap is refused naming the gap
+    ops_tiny_gap = ctx.FIX + [
+        {"id": "swg_r", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [20, 20]},
+        {"id": "swg_l1", "type": "line", "plane": {"origin": [10, 10, 0], "normal": [0, 1, 0]}, "end": [10, 10, 50]},
+        {"id": "swg_l2", "type": "line", "plane": {"origin": [10, 10, 50.0008], "normal": [0, 1, 0]}, "end": [50, 10, 80]},
+        {"id": "swg_1", "type": "sweep", "profile": {"rect": "swg_r"}, "path": ["swg_l1", "swg_l2"], "body": "b_swg"},
+    ]
+    S.sync(ops_tiny_gap)
+    sh_swg = m.world_shape(m.body("b_swg")) if m.body("b_swg") else None
+    ctx.check("sweep joins path pieces with <= 0.001 mm snapping gap",
+              ok(S.status(), 4)[1] and sh_swg is not None and len(sh_swg.Solids) == 1,
+              S.status()[-1])
+
+    ops_big_gap = ctx.FIX + [
+        {"id": "swbg_r", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [20, 20]},
+        {"id": "swbg_l1", "type": "line", "plane": {"origin": [10, 10, 0], "normal": [0, 1, 0]}, "end": [10, 10, 50]},
+        {"id": "swbg_l2", "type": "line", "plane": {"origin": [10, 10, 52], "normal": [0, 1, 0]}, "end": [50, 10, 80]},
+        {"id": "swbg_1", "type": "sweep", "profile": {"rect": "swbg_r"}, "path": ["swbg_l1", "swbg_l2"], "body": "b_swbg"},
+    ]
+    S.sync(ops_big_gap)
+    st = S.status()
+    ctx.check("sweep refuses path pieces with gap > 0.001 mm, naming the gap and leaving nothing",
+              st[-1]["status"] != "ok" and "2.000 mm" in st[-1].get("message", "") and "b_swbg" not in m.bodies(),
+              st[-1])
+
+    # 15. Refusals: path not starting on profile's plane, and bend tighter than profile
+    ops_off_plane = ctx.FIX + [
+        {"id": "swo_r", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [20, 20]},
+        {"id": "swo_l", "type": "line", "plane": {"origin": [10, 10, 15], "normal": [0, 1, 0]}, "end": [10, 10, 65]},
+        {"id": "swo_1", "type": "sweep", "profile": {"rect": "swo_r"}, "path": ["swo_l"], "body": "b_swo"},
+    ]
+    S.sync(ops_off_plane)
+    st = S.status()
+    ctx.check("sweep refuses path that does not start on the profile's plane",
+              st[-1]["status"] != "ok" and "plane" in st[-1].get("message", "").lower() and "b_swo" not in m.bodies(),
+              st[-1])
+
+    ops_tight = ctx.FIX + [
+        {"id": "swt_r", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [40, 40]},
+        {"id": "swt_a", "type": "arc", "plane": {"origin": [20, 20, 0], "normal": [0, 1, 0]},
+         "mid": [22.9289321881, 20, 7.0710678119], "end": [30, 20, 10]},
+        {"id": "swt_1", "type": "sweep", "profile": {"rect": "swt_r"}, "path": ["swt_a"], "body": "b_swt"},
+    ]
+    S.sync(ops_tight)
+    st = S.status()
+    ctx.check("sweep refuses bend tighter than the profile and leaves nothing",
+              st[-1]["status"] != "ok" and "b_swt" not in m.bodies(),
+              st[-1])
+
     S.sync(ctx.FIX)
