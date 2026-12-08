@@ -21,12 +21,20 @@ CONTRACTS = [
         "fields": {
             "sections": {
                 "required": True, "kind": "any",
-                "description": "Two or more sections in order, each {rect: RectId} or {face: FaceRef}.",
+                "description": "Two or more sections in order, or one section when apex is given; each {rect: RectId} or {face: FaceRef}.",
+            },
+            "apex": {
+                "required": False, "kind": "Point",
+                "description": "World-space apex point for a single-section loft to a point (T294).",
+            },
+            "cut": {
+                "required": False, "kind": "bool", "default": False,
+                "description": "Cut into the board the drawing is on (SubtractiveLoft) instead of adding.",
             },
             "ruled": {"required": False, "kind": "bool", "default": False},
             "body": {
                 "required": False, "kind": "string",
-                "description": "New BodyId when the first section is not a board's face.",
+                "description": "New BodyId when the first section is not on a board.",
             },
         },
         "refers_to": [],
@@ -164,8 +172,113 @@ class LoftActions:
         return self.pd_profile_sketch(body, local, label)
 
     def op_loft(self, op):
-        """Create a PartDesign::AdditiveLoft connecting two or more drawings or faces (H373, T295)."""
+        """Create a PartDesign::AdditiveLoft (or SubtractiveLoft with apex+cut) (H373, H375, T294, T295)."""
         sections = op["sections"]
+        ruled = bool(op.get("ruled", False))
+        apex_raw = op.get("apex")
+        cut = bool(op.get("cut", False))
+        bid_opt = op.get("body", "")
+        oid = op["id"]
+
+        if apex_raw is not None:
+            if not isinstance(sections, list) or len(sections) != 1:
+                raise OpError("loft with apex needs exactly one section")
+            apex_w = vec(apex_raw)
+            kinds = [_validate_section(sections[0], 0)]
+            resolved = [self._resolve_push_target(sections[0])]
+            wf0, n0, on0, pl0, _loose0, geom0 = resolved[0]
+            prof_n = unit(n0)
+            prof_pt = wf0.CenterOfMass
+            d_plane = (apex_w - prof_pt).dot(prof_n)
+            first = sections[0]
+            about_id = first["face"]["body"] if kinds[0] == "face" else first["rect"]
+            if abs(d_plane) <= TOL:
+                raise OpError("apex lies on the drawing's plane", about=[about_id])
+            use_existing = kinds[0] == "face" or (bool(on0) and not bid_opt)
+            if cut and not use_existing:
+                raise OpError("cannot cut a loose drawing that is not on a board", about=[about_id])
+            if cut and d_plane > TOL:
+                raise OpError("cut apex must be inside the board, not in front of the drawing", about=[about_id])
+
+            base_vol = None
+            if use_existing:
+                bid = first["face"]["body"] if kinds[0] == "face" else on0
+                board = self.body(bid)
+                if board is None:
+                    raise OpError(f"unknown board '{bid}'", about=[bid])
+                c, fr = self.edit_frame(board)
+                if getattr(c, "TypeId", "") != "PartDesign::Body":
+                    raise OpError(f"cannot loft from '{bid}': not a PartDesign body", about=[bid])
+                if row_kind(getattr(c, "Tip", None)) in ("linear", "polar"):
+                    raise OpError("cannot loft from a face of a row; detach or make unique first", about=[bid])
+                base_tip = c.Tip
+                if base_tip is None:
+                    raise OpError(f"board '{bid}' has no solid to loft from", about=[bid])
+                apex_local = fr.pt(apex_w)
+                if cut:
+                    if not base_tip.Shape.isInside(apex_local, TOL, True):
+                        raise OpError("cut goes through the board", about=[bid])
+                    base_vol = base_tip.Shape.Volume
+                if kinds[0] == "face":
+                    local_pt = fr.pt(vec(first["face"]["point"]))
+                    local_n = unit(fr.dir(vec(first["face"]["normal"])))
+                    face_name = self._loft_face_name(base_tip.Shape, local_pt, local_n)
+                    if face_name is None:
+                        raise OpError("could not match face on board for loft", about=[bid])
+                    section_refs = [(base_tip, [face_name])]
+                else:
+                    section_refs = [self._loft_section_sketch(c, fr, first, resolved[0], "Section 1")]
+                import plane_fit
+                changed = plane_fit.family_bodies(self, board)
+            else:
+                if not bid_opt:
+                    raise OpError("loft needs a body id")
+                if bid_opt in self.bodies():
+                    raise OpError(f"body '{bid_opt}' already exists", about=[bid_opt])
+                pose = self._board_pose(wf0, n0, pl0, geom0, first, None)
+                c = self.new_board(bid_opt, pose)
+                fr = Frame()
+                fr.into(pose)
+                apex_local = fr.pt(apex_w)
+                section_refs = [self._loft_section_sketch(c, fr, first, resolved[0], "Section 1")]
+                changed = [bid_opt]
+
+            apex_sk = c.newObject("Sketcher::SketchObject", "Apex")
+            set_label(apex_sk, "Apex")
+            apex_sk.MapMode = "Deactivated"
+            apex_sk.Placement = App.Placement(apex_local, App.Rotation())
+            apex_sk.addGeometry(Part.Point(V(0, 0, 0)), False)
+            section_refs.append(apex_sk)
+
+            feat_type = "PartDesign::SubtractiveLoft" if cut else "PartDesign::AdditiveLoft"
+            feat_name = "Dimple" if cut else "Loft"
+            loft = c.newObject(feat_type, feat_name)
+            set_label(loft, feat_name)
+            loft.Profile = section_refs[0]
+            loft.Sections = section_refs[1:]
+            loft.Ruled = ruled
+            loft.Refine = True
+            add_props(loft, SSOp=oid, SSOps=oid)
+            self.set_tip(c, loft)
+            for ref in section_refs:
+                if hasattr(ref, "Visibility"):
+                    ref.Visibility = False
+            self.doc.recompute()
+
+            if "Invalid" in loft.State or "Error" in loft.State or loft.Shape is None or loft.Shape.isNull():
+                raise OpError("FreeCAD couldn't compute a valid loft to this apex")
+            if not loft.Shape.isValid():
+                raise OpError("loft produced an invalid solid")
+            if len(loft.Shape.Solids) != 1:
+                raise OpError("loft did not form a single valid solid")
+            if loft.Shape.Volume < TOL:
+                raise OpError("loft has zero volume")
+            if cut and base_vol is not None and loft.Shape.Volume >= base_vol - TOL:
+                raise OpError("cut did not remove material from the board", about=[about_id])
+            return changed
+
+        if cut:
+            raise OpError("loft cut is only supported with apex")
         if not isinstance(sections, list) or len(sections) < 2:
             raise OpError("loft needs at least two sections")
         kinds = [_validate_section(sec, i) for i, sec in enumerate(sections)]
@@ -199,8 +312,6 @@ class LoftActions:
             if fa.distToShape(fb)[0] <= TOL:
                 raise OpError("loft sections cross each other")
 
-        oid = op["id"]
-        ruled = bool(op.get("ruled", False))
         first = sections[0]
         if kinds[0] == "face":
             bid = first["face"]["body"]
@@ -224,18 +335,17 @@ class LoftActions:
             import plane_fit
             changed = plane_fit.family_bodies(self, board)
         else:
-            bid = op.get("body", "")
-            if not bid:
+            if not bid_opt:
                 raise OpError("loft needs a body id")
-            if bid in self.bodies():
-                raise OpError(f"body '{bid}' already exists", about=[bid])
+            if bid_opt in self.bodies():
+                raise OpError(f"body '{bid_opt}' already exists", about=[bid_opt])
             wf0, n0, _on0, pl0, _loose0, geom0 = resolved[0]
             pose = self._board_pose(wf0, n0, pl0, geom0, first, None)
-            c = self.new_board(bid, pose)
+            c = self.new_board(bid_opt, pose)
             fr = Frame()
             fr.into(pose)
             section_refs = [self._loft_section_sketch(c, fr, first, resolved[0], "Section 1")]
-            changed = [bid]
+            changed = [bid_opt]
 
         for i in range(1, len(sections)):
             section_refs.append(self._loft_section_sketch(c, fr, sections[i], resolved[i], f"Section {i + 1}"))
