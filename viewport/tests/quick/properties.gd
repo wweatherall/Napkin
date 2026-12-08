@@ -52,6 +52,23 @@ func run() -> void:
 		await harness._wait_confirm()
 		await harness._wait_properties()
 		harness._ok("undo restores native property geometry", is_equal_approx(float(harness._bodies().b1.volume_mm3), 100000.0))
+	# the X / Y / Z boxes at the top: Return sets that size (William, 2026-12-07: it did nothing on PartDesign boards)
+	var sized := {0: 150000.0, 1: 160000.0, 2: 125000.0}    # 150 x 50 x 20, 100 x 80 x 20, 100 x 50 x 25
+	for axis in [0, 1, 2]:
+		var size_box: LineEdit = null
+		for row in m.properties_panel.summary.get_children():
+			if row is HBoxContainer and row.get_child_count() >= 2 and row.get_child(0) is Label and row.get_child(0).text == "XYZ"[axis]:
+				size_box = row.get_child(1)
+		harness._ok("the %s size box is there" % "XYZ"[axis], size_box != null)
+		if size_box == null: continue
+		size_box.text = ["150", "80", "25"][axis]
+		size_box.text_submitted.emit(size_box.text)
+		await harness._wait_confirm()
+		await harness._wait_properties()
+		harness._ok("Return in the %s size box sets that size" % "XYZ"[axis], is_equal_approx(float(harness._bodies().b1.volume_mm3), sized[axis]), harness._bodies().b1.volume_mm3)
+		m.undo()
+		await harness._wait_confirm()
+		await harness._wait_properties()
 	var fit_scene := harness._plank(1, Vector3.ZERO, Vector3(100,50,20))
 	var target_board := harness._plank(2, Vector3(-20,-10,100), Vector3(150,80,10))
 	var tilt := Vector3(0.32,0,0.9474).normalized()
