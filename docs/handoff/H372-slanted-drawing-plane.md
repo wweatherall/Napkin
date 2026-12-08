@@ -1,6 +1,6 @@
 ### H372 — Drawing on a slant: a Tab step in Rectangle, Circle, Polygon and Line
 
-Author: Claude (integrator) | Date: 2026-12-08 | Status: queued (after H371) | For: medium
+Author: Claude (integrator) | Date: 2026-12-08 | Status: open | For: medium
 
 Item: T296
 Completes: T296
