@@ -18,7 +18,7 @@ Variants (T290, H354): a tool whose modes you pick before using it declares `con
 beside `TOOL` (first = default) and answers `variant()` and `set_variant(id)`. `tool_registry.gd` adds them to the TOOL dictionary
 (`t["variants"]`); `ui.gd` puts a down arrow after the tool's button (menu, current one ticked), `menus.gd` a "<Tool> Variants" Tools
 submenu (tags `variant:<tool>:<id>`), and the button wears the current variant's `icon` (`ui.sync_variant_faces`, run with the toolbar hint). Keys
-that toggle a mode call `set_variant` so the icon follows. Gesture keys (axis lock, Tab, the fit end) are not variants. Rectangle, Arc and
+that toggle a mode call `set_variant` so the icon follows. Gesture keys (axis lock, Tab, the fit end) are not variants. Rectangle, Arc, Fillet and
 Push/Pull keep the last pick between tools; Move's Copy and Mirror last only while Move is active, as before. Variant icons are made by
 `icons/build_icons.py` like the rest.
 The viewport guide (`../CLAUDE.md`) covers drafts, waves and the rules for drawing.
@@ -116,6 +116,13 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   board's own triangles first, then adds each rounded strip (`rounded`), as a replacing draft piece: a lone edge ends in
   flat caps, two rounded edges meeting mitre (plane through the corner), three at a square corner stop short and a
   sphere patch closes it; odd corners keep caps.
+  Chamfer (H356, I98) is Fillet's second variant (arrow, or F again; the button wears `chamfer`): the same picks; typed `6` (equal),
+  `6,10` (two distances: `measure_box.gd` lets `accepts_pair()` through) or `6,30°` (`30d`, `30deg`: the box sends the angle
+  as `,30d` after the worked-out distance, `accepts` takes the `°`). The first distance goes on the edge's reference face, the larger
+  outward normal by z, then y, then x (the worker uses the same rule and sets FreeCAD's FlipDirection per edge, protocol.md); Tab
+  (before_gui, like Push/Pull's) flips it, said in the hint. One `chamfer` op (`kind` equal/distances/angle, `size`, `size2`,
+  `flip`). The draft (`chamfered`) cuts the same corner strips and adds a flat bevel, mitred where two bevels meet; only square
+  convex edges get one, FreeCAD's answer covers the rest.
 - `guide_tool.gd` (T, I90): drag from a face edge, model axis or saved straight line for a parallel construction line,
   or from a point (including the origin) or along the picked edge (within `ALONG_EDGE_DEG` = 15°) for a guide point.
   Use a second click, a drag release or a typed Distance to finish. Double-click an edge to extend it as a guide.

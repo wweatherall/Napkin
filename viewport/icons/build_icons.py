@@ -89,6 +89,10 @@ def icons(p):
     out["fillet"] = (f'<path d="M13 4H20V11" fill="none" stroke="{i2}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 3"/>'
                      f'<path d="M4 20H20V11A7 7 0 0 0 13 4H4Z" fill="{WOOD1}" {st}/>'
                      f'<path d="M4 15.5H15.5" fill="none" stroke="{WOOD3}" stroke-width="1.3" stroke-linecap="round"/>' + dot(20, 11, 2.2, WOOD2) + dot(13, 4, 2.2, WOOD2))
+    # Chamfer (H356): the same board end as Fillet's, its corner cut flat instead of rounded.
+    out["chamfer"] = (f'<path d="M13 4H20V11" fill="none" stroke="{i2}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 3"/>'
+                      f'<path d="M4 20H20V11L13 4H4Z" fill="{WOOD1}" {st}/>'
+                      f'<path d="M4 15.5H15.5" fill="none" stroke="{WOOD3}" stroke-width="1.3" stroke-linecap="round"/>' + dot(20, 11, 2.2, WOOD2) + dot(13, 4, 2.2, WOOD2))
     # Solid tools (H355): two overlapping boxes, the first (cutter) up and left, the second down and right.
     dashed = f'fill="none" stroke="{i2}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 3"'
     out["solid_union"] = f'<path d="M3 3H15V9H21V21H9V15H3Z" fill="{WOOD1}" {st}/>'

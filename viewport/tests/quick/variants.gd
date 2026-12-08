@@ -1,5 +1,5 @@
 extends RefCounted
-## T290 (H354): a down arrow beside Rectangle, Arc, Move and Push/Pull opens that tool's variants; the button wears
+## T290 (H354, H356): a down arrow beside Rectangle, Arc, Move, Push/Pull and Fillet opens that tool's variants; the button wears
 ## the variant last picked; keys still toggle and the icon follows; no other tool has an arrow.
 const Main := preload("res://main.gd")
 const Harness := preload("res://tests/harness.gd")
@@ -16,13 +16,13 @@ func run() -> void:
 	await harness._fresh("variants")
 	var arrows: Array = m.ui.variant_arrows.keys()
 	arrows.sort()
-	harness._ok("only Rectangle, Arc, Move and Push/Pull have a down arrow", arrows == ["arc", "move", "push", "rect"], arrows)
+	harness._ok("only Rectangle, Arc, Move, Push/Pull and Fillet have a down arrow", arrows == ["arc", "fillet", "move", "push", "rect"], arrows)
 	harness._ok("each arrow sits right after its tool button", m.ui.variant_arrows.keys().all(func(id):
 		var b: Button = m.ui.tool_buttons[id]
 		return b.get_parent().get_child(b.get_index() + 1) == m.ui.variant_arrows[id]), arrows)
 	# the menu: items in the tool's own order, the current one ticked, each naming its key
 	var shapes := {"rect": ["Rectangle", "Rotated Rectangle"], "arc": ["2-Point Arc", "Centre Arc"],
-		"move": ["Move", "Copy", "Mirror", "Mirror copy"], "push": ["Join into one solid", "Separate piece"]}
+		"move": ["Move", "Copy", "Mirror", "Mirror copy"], "fillet": ["Fillet", "Chamfer"], "push": ["Join into one solid", "Separate piece"]}
 	for id in shapes:
 		m.ui.variant_arrows[id].pressed.emit()
 		var menu: PopupMenu = m.ui._variant_menu

@@ -79,6 +79,9 @@ func run() -> void:
 	await harness._key(KEY_ESCAPE)
 	harness._ok("Esc clears the list", _rows().is_empty() and tool.rows.is_empty(), _rows())
 
+	# H356: Chamfer, the tool's second variant
+	await _chamfer_steps(tool, b1)
+
 	# H328: where rounded edges meet, the draft's strips meet too (William's 600 x 300 x 311 box, 1 inch)
 	var W := 600.0; var D := 300.0; var H := 311.0; var rad := 25.4
 	await harness._fresh("fillet corners", harness._plank(1, Vector3.ZERO, Vector3(W, D, H)))
@@ -133,3 +136,57 @@ func _outside(p: Vector3, which: String, W: float, D: float, H: float, r: float)
 			var axis := Vector3(0, 0, -r) + inward * r
 			out = maxf(out, (across1 - axis).length() - r)
 	return out
+
+
+func _chamfer_steps(tool, b1: String) -> void:
+	"""Chamfer: the variant pick, the typed forms (6, 6,10, 10,30°), Tab's flip, F again, and a refusal."""
+	m.menus.pick_variant("fillet", "chamfer")
+	harness._ok("picking Chamfer from the arrow selects Fillet in that variant and the button wears its icon",
+		m.tool == "fillet" and tool.chamfer and m.ui.tool_buttons["fillet"].get_meta("icon_id") == "chamfer", [m.tool, tool.variant()])
+	var cases := [["5", {}, "equal distance"], ["5,10", {"kind": "distances", "size2": 10.0}, "two distances"],
+		["10,30°", {"kind": "angle", "size2": 30.0}, "distance and angle"]]
+	var tris_before: int = m.body_tris[b1].size()
+	for c in cases:
+		await harness._click_at(Vector3(300, 200, 18))
+		var before: int = m.doc.ops.size()
+		m.rejections.last_reject_note = ""
+		await harness._type(c[0] + "\n")
+		var op: Dictionary = m.doc.ops.back() if m.doc.ops.size() > before else {}
+		var want: Dictionary = c[1]
+		harness._ok("Chamfer, %s: typing %s sends one chamfer op with the top face's four edges" % [c[2], c[0]],
+			m.doc.ops.size() == before + 1 and op.get("type") == "chamfer" and op.get("targets", []).size() == 4
+			and is_equal_approx(float(op.get("size", 0)), float(c[0].split(",")[0])) and op.get("kind", "") == want.get("kind", "")
+			and is_equal_approx(float(op.get("size2", 0)), want.get("size2", 0.0)) and not op.has("flip"), op)
+		await harness._frames(1)
+		harness._ok("the bevelled draft shows at once", m.drafts.has(op.get("id", "")) and m.body_tris[b1].size() > tris_before, m.body_tris[b1].size())
+		var corner := Vector3(float(c[0].split(",")[0]), float(c[0].split(",")[0]), 18.0)       # where the top face's new corner is
+		harness._ok("the draft's top face is cut back by the first distance (%s)" % c[2],
+			Array(m.body_tris[b1]).any(func(p): return p.distance_to(corner) < 0.01), corner)
+		await harness._wait_wave()
+		harness._ok("FreeCAD chamfers the four edges (%s)" % c[2], m.rejections.last_reject_note == "", m.rejections.last_reject_note)
+		await harness._shot("chamfer_" + c[2].replace(" ", "_"))
+		m.undo(); await harness._wait_wave()
+	# Tab puts the first distance on the other face, said in the hint and sent as flip
+	await harness._click_at(Vector3(300, 200, 18))
+	harness._ok("the hint says the first distance is on the upper face", m.ui_hint.text.contains("upper face"), m.ui_hint.text)
+	await harness._key(KEY_TAB)
+	harness._ok("Tab flips it to the lower face in the hint", tool.flip and m.ui_hint.text.contains("First distance on the lower face"), m.ui_hint.text)
+	var before_flip: int = m.doc.ops.size()
+	m.rejections.last_reject_note = ""
+	await harness._type("5,10\n")
+	var flipped: Dictionary = m.doc.ops.back() if m.doc.ops.size() > before_flip else {}
+	harness._ok("the flipped chamfer op carries flip", flipped.get("type") == "chamfer" and flipped.get("flip", false) == true and not tool.flip, flipped)
+	await harness._wait_wave()
+	harness._ok("FreeCAD makes the flipped chamfer", m.rejections.last_reject_note == "", m.rejections.last_reject_note)
+	m.undo(); await harness._wait_wave()
+	# too big: nothing is made, saying why
+	await harness._click_at(Vector3(300, 200, 18))
+	var before_big: int = m.doc.ops.size()
+	await harness._type("30\n")
+	harness._ok("30 mm on an 18 mm board makes no chamfer and says why",
+		m.doc.ops.size() == before_big and m.rejections.last_reject_note.contains("18") and m.rejections.last_reject_note.contains("won't fit"), m.rejections.last_reject_note)
+	await harness._key(KEY_ESCAPE)
+	# F again switches back
+	await harness._key(KEY_F)
+	harness._ok("F in Chamfer switches back to Fillet", not tool.chamfer and m.tool == "fillet" and m.ui.tool_buttons["fillet"].get_meta("icon_id") == "fillet", tool.variant())
+	m.set_tool("select")
