@@ -597,3 +597,7 @@
 ### 2026-12-07 21:06 — H358 (claude, 4c295c8e-7ad6-43bf-986e-c0eaf242598e, first submit)
 - **How was working on this job in our code base?** Brief was clear; the reading path was enough. Probing needed no app code. The wait gave an answer to all five questions.
 - **Any improvements you can think of?** A probes/ common helper for placed sketches in a Body would save the next probe writing one; the Group[-1] trap is worth a line in worker/CLAUDE.md.
+
+### 2026-12-07 22:36 — H364 (claude, 3d4131a1-9c72-4e7f-ba3e-3164317c8fa9, first submit)
+- **How was working on this job in our code base?** Brief was clear; design-only job needed no tests. Unsure: dashed/solid outline is untested in the real viewport.
+- **Any improvements you can think of?** Brief could name ui.gd's Solid group helper as the pattern to copy.
