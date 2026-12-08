@@ -586,3 +586,7 @@
 ### 2026-12-07 20:41 — H356 (claude, claude-larch-1207-201605, first submit)
 - **How was working on this job in our code base?** Brief was clear. The one hidden trap: FreeCAD's Chamfer measures Size from a face order that differs per edge, so the brief's 'first distance on the reference face' needed a geometric rule plus a per-edge probe; a note about that in the brief would have saved a probe round. The op-contract sample test needs special-casing for any op with a mode string.
 - **Any improvements you can think of?** Quick test prints nothing for passing steps, so confirming that my new steps ran meant running Godot by hand; a --section flag or a printed per-section pass count would help. The 'full' feature run on every new-file change (no coverage mapping) added ~2 minutes.
+
+### 2026-12-07 20:53 — H357 (gemini, 05841558-21df-46df-8d49-4f629d9114b7, first submit)
+- **How was working on this job in our code base?** The brief was crystal clear and well-scoped: listing cases (a)-(e) plus the exact design questions made probing fast and productive, and freecad_probe.py + job.py wait worked smoothly with zero friction.
+- **Any improvements you can think of?** Minor note: the brief's footer still said H356 wasn't merged yet even though H356 was already on main; a tiny freshness check when printing the brief on GET_A_JOB.py could omit stale unmerged notes.
