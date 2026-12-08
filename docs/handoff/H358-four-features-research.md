@@ -1,6 +1,6 @@
 ### H358 — Four new features, FreeCAD native first: probe and propose
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: claude
+Author: Claude (integrator) | Date: 2026-12-07 | Status: answered | For: claude
 
 Item: T294, T295, T296, T297
 
@@ -43,3 +43,5 @@ Checks: the probe scripts rerun with tools/freecad_probe.py; proposal and svg ex
 Result line: per idea, the native feature that works and the proposed tool.
 
 Kind: research
+
+Result: T294 point: Loft (Additive/Subtractive) to a point-only sketch gives a true apex; TaperAngle can't reach one (null shape at the exact angle); proposed as a Push/Pull variant "To a point". T295 connect: AdditiveLoft between drawings (ruled and smooth identical with two, smooth bows with three), AdditivePipe for a sweep; proposed as Push/Pull variants "Connect" and "Sweep along a path". T296 slant: a placed sketch with a Placement about an edge or through three points, saved and reopened exactly; proposed as a Tab step in the drawing tools. T297 rotate: Body or Link Placement about a point keeps features, links and LinearPattern rows; PolarPattern and Draft PolarArray for copies; proposed as a new Rotate tool (Q) with a protractor. Rank: Rotate, Slant, Connect, Point. Probes: probes/H358-four-features/. Proposal: docs/proposals/T294-T297-four-features.md (+ .svg). Five questions for William are at its end.

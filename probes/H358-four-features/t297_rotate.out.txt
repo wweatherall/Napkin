@@ -1,0 +1,12 @@
+A body rotate 30 about Z through centre: valid True vol same True placement Placement [Pos=(19.1987,-21.6506,0), Yaw-Pitch-Roll=(30,0,0)] tip valid True
+   sketch local placement unchanged: Vector (0.0, 0.0, 0.0)  pad Length still editable: 18.0
+B tilt 20 about X: valid True bbox z 41.42
+C link rotate 45: original untouched True link placement Placement [Pos=(232.322,-28.033,0), Yaw-Pitch-Roll=(45,0,0)] link shape bbox [197.0, 303.0]
+   edit the original's pad after rotating the link: Length 30 -> link volume 150000.0 (expect 150000 )
+D polar pattern 4x around a vertical axis: valid True solids 1 vol 135000.0
+   edit: 6 occurrences over 90 deg: 1 solids, valid True
+E Draft polar array 5x/180deg: valid True solids 5 ExpandArray False NumberPolar 5 Angle 180.0 deg Axis Vector (0.0, 0.0, 1.0) Center Vector (450.0, 25.0, 0.0)
+   edited to 7: 7 solids
+F rotate a LinearPattern row's Body 90 about Z: valid True vol same True solids 3 bbox [600, 700, 0, 350]
+G a station of a LinearPattern has no Placement of its own; a rotated single copy needs a Link (detach) first
+H 90deg exactness: bbox [750.0, 800.0, -0.0, 100.0]

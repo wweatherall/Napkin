@@ -1,0 +1,11 @@
+A loft two rects ruled=False: valid=True solid=Solid vol=160000.0 faces=6 verts=8 bbox=(0.0,0.0,0.0)-(110.0,40.0,100.0) ms=-1
+A loft two rects ruled=True: valid=True solid=Solid vol=160000.0 faces=6 verts=8 bbox=(0.0,0.0,0.0)-(110.0,40.0,100.0) ms=-1
+B loft rect -> tilted circle: valid=True solid=Solid vol=156153.4 faces=7 verts=10 bbox=(0.0,-10.6,0.0)-(60.0,40.0,118.3) ms=-1
+C loft 3 sections (bowed, smooth): valid=True solid=Solid vol=192000.0 faces=6 verts=8 bbox=(0.0,0.0,0.0)-(120.0,40.0,120.0) ms=-1
+   same, ruled (kinked): valid=True solid=Solid vol=192000.0 faces=10 verts=12 bbox=(0.0,0.0,0.0)-(80.0,40.0,120.0) ms=-1
+D pipe rect along line+arc spine: valid=True solid=Solid vol=57699.1 faces=8 verts=12 bbox=(0.0,0.0,0.0)-(70.0,20.0,120.0) ms=-1
+   Mode values: ['Standard', 'Fixed', 'Frenet', 'Auxiliary', 'Binormal'] Transition: ['Transformed', 'Right corner', 'Round corner']
+   Frenet mode: valid=True solid=Solid vol=57699.1 faces=8 verts=12 bbox=(0.0,0.0,0.0)-(70.0,20.0,120.0) ms=-1
+E pipe, two sections, straight spine: valid=True solid=Solid vol=72000.0 faces=6 verts=8 bbox=(0.0,0.0,0.0)-(30.0,30.0,80.0) ms=-1
+F loft top-face drawing -> floating drawing: valid=True solid=Compound vol=216000.0 faces=11 verts=16 bbox=(0.0,0.0,0.0)-(100.0,100.0,60.0) ms=-1
+G loft rect -> circle: valid=True solid=Solid vol=90326.3 faces=7 verts=10 bbox=(0.0,0.0,0.0)-(40.0,40.0,80.0) ms=-1
