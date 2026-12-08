@@ -1,6 +1,6 @@
 ### H362 — The graph-paper profile editor
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: queued (after H361) | For: claude
+Author: Claude (integrator) | Date: 2026-12-07 | Status: queued (after H361, H363) | For: claude
 
 Completes: T298
 
@@ -16,7 +16,8 @@ Touches: viewport/profile_editor.gd (new), viewport/ui.gd, viewport/main.gd, vie
 viewport/tools/fillet_tool.gd, viewport/tests/quick/profiles.gd (new, from H361), viewport/CLAUDE.md.
 
 Request: the docked graph-paper editor as approved: the square with 1 mm and 5 mm grids (following model units), the
-reference and side faces and the corner marked; Line and 2-Point Arc with the 3D tools' feel; snaps to grid, the
+reference and side faces and the corner marked; Line, 2-Point Arc and Curve (H363: Sketcher's B-spline
+by control points) with the 3D tools' feel; snaps to grid, the
 square's edges and corner, tangent continuation and the 45 degree line; Mirror 45 degrees draws the other half live;
 the Symmetric / Asymmetric badge; shading for cut and added material (I85's palette); Save, Edit, Duplicate, Delete,
 Use now; the profile goes into the library and, when used, into the op (H360's segments).
