@@ -364,6 +364,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T290 | Tool variants in the toolbar: a small down arrow beside each toolbar button that has mo... | Done |
 | T291 | Solid tools on the toolbar: a Solid button with H354's down arrow (Union, Subtract, Int... | Done |
 | T292 | Chamfer as a variant of the Fillet tool: PartDesign::Chamfer (equal distance, two dista... | Done |
+| T293 | Edge profiles: router-style profile cut and inside-corner profile add (PartDesign sweep... | Done |
 
 ## Details
 
