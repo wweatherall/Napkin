@@ -72,6 +72,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H383 | medium | **Ready** | Fix the four window-test failures from today's merges (T309) | [H383](docs/handoff/H383-window-test-failures.md) |  |
 
 <!-- end of job table -->
 
