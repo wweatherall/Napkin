@@ -24855,6 +24855,103 @@
       "unresolved_read_paths": 1
     },
     {
+      "job": "H358",
+      "merge_date": "2026-12-07",
+      "merge_commit": "c107705499687f842b2ca76279e1646aaa77a02f",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 8,
+        "03_Past_Decisions/work/T294.md": 4,
+        "03_Past_Decisions/work/T295.md": 4,
+        "03_Past_Decisions/work/T296.md": 4,
+        "03_Past_Decisions/work/T297.md": 4,
+        "03_Past_Decisions/work/T301.md": 2,
+        "03_Past_Decisions/work/T302.md": 2,
+        "03_Past_Decisions/work/T305.md": 2,
+        "BOARD.md": 7,
+        "docs/handoff-archive.md": 52,
+        "docs/handoff/H358-four-features-research.md": 45,
+        "docs/proposals/T294-T297-four-features.md": 45,
+        "docs/proposals/T294-T297-four-features.svg": 46,
+        "docs/worker-feedback.md": 3,
+        "probes/H358-four-features/README.md": 8,
+        "probes/H358-four-features/common.py": 30,
+        "probes/H358-four-features/t294_point.out.txt": 25,
+        "probes/H358-four-features/t294_point.py": 76,
+        "probes/H358-four-features/t295_connect.out.txt": 11,
+        "probes/H358-four-features/t295_connect.py": 64,
+        "probes/H358-four-features/t296_slant.out.txt": 9,
+        "probes/H358-four-features/t296_slant.py": 41,
+        "probes/H358-four-features/t297_rotate.out.txt": 12,
+        "probes/H358-four-features/t297_rotate.py": 67,
+        "probes/README.md": 1
+      },
+      "changed_file_count": 25,
+      "lines_changed": 572,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "4c295c8e-7ad6-43bf-986e-c0eaf242598e",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796698316.428802,
+          "ended": 1796699204.755767
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "03_Past_Decisions/rulings/I97.md",
+        "docs/proposals/T290-tool-variants.svg",
+        "probes/H356-chamfer/probe.py",
+        "probes/README.md",
+        "tools/freecad_probe.py",
+        "worker/model.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 3,
+          "unique": 169,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 2,
+          "unique": 35,
+          "repeated": 3
+        },
+        "other": {
+          "files": 1,
+          "unique": 30,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 6,
+      "searches_with_unattributed_output": 14,
+      "tokens_before_first_edit": 352948,
+      "tokens_total": 2583569,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 9,
+        "search": 18,
+        "edit": 21,
+        "other": 207
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
       "job": "H359",
       "merge_date": "2026-12-07",
       "merge_commit": "6e284f2357f6e384e9d79e0f481f55941a22fa3e",
@@ -24926,6 +25023,168 @@
         "search": 11,
         "edit": 2,
         "other": 13
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
+      "job": "H364",
+      "merge_date": "2026-12-07",
+      "merge_commit": "2a791235d16e0f0148bc638a7988cad792fb730e",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T301.md": 4,
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 55,
+        "docs/handoff/H364-grouping-design-claude.md": 45,
+        "docs/proposals/T301-grouping-claude.md": 51,
+        "docs/proposals/T301-grouping-claude.svg": 41,
+        "docs/worker-feedback.md": 4
+      },
+      "changed_file_count": 8,
+      "lines_changed": 203,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "3d4131a1-9c72-4e7f-ba3e-3164317c8fa9",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796704219.3060212,
+          "ended": 1796704607.2231271
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/proposals/T181-mockup.svg",
+        "docs/proposals/T290-tool-variants.md",
+        "viewport/menus.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 1,
+          "unique": 31,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 1,
+          "unique": 40,
+          "repeated": 0
+        },
+        "other": {
+          "files": 1,
+          "unique": 30,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 0,
+      "searches_with_unattributed_output": 3,
+      "tokens_before_first_edit": 206558,
+      "tokens_total": 439307,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 4,
+        "search": 3,
+        "edit": 4,
+        "other": 25
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 0
+    },
+    {
+      "job": "H365",
+      "merge_date": "2026-12-07",
+      "merge_commit": "3c06e4603c2d01be8537b0e2c0c95807f20c3fc9",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T301.md": 4,
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 61,
+        "docs/handoff/H365-grouping-design-gemini.md": 45,
+        "docs/proposals/T301-grouping-gemini.md": 70,
+        "docs/proposals/T301-grouping-gemini.svg": 228,
+        "docs/worker-feedback.md": 3
+      },
+      "changed_file_count": 8,
+      "lines_changed": 414,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "fedc3dc8-2ef3-45c7-86b0-82d034323a10",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796700433.674557,
+          "ended": 1796701904.038668
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/proposals/T290-tool-variants.md",
+        "viewport/level_trail.gd",
+        "viewport/menus.gd",
+        "viewport/palette.gd",
+        "viewport/selection.gd",
+        "viewport/selection_view.gd",
+        "viewport/tools/select_tool.gd",
+        "viewport/ui.gd",
+        "worker/assembly.py",
+        "worker/move.py",
+        "worker/solid_tools.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 10,
+          "unique": 1069,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 1,
+          "unique": 53,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 43,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 329747,
+      "tokens_total": 1719611,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 14,
+        "search": 6,
+        "edit": 9,
+        "other": 22
       },
       "models": [
         "gemini-4-hydrogen-medium"
