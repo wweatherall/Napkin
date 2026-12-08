@@ -626,3 +626,7 @@
 ### 2026-12-07 23:11 — H361 (claude, 22fb5b86-709e-4f32-9c0e-b918d21bad6e, first submit)
 - **How was working on this job in our code base?** The quick summary printed 0 failed while a SCRIPT ERROR (nonexistent ctx.ui method) had aborted a section; grepping the log for SCRIPT ERROR caught it.
 - **Any improvements you can think of?** Make quicktest.sh count SCRIPT ERROR lines as failures in its summary; add a check that fails when a tool calls a method its ctx capability lacks.
+
+### 2026-12-07 23:27 — H361 (claude, h361-resume-1207-232248, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** The fillet tool's variant is kept between tools, so my new quick section left Profile cut selected and broke the next section (variants); a section should restore the variant it changed.
+- **Any improvements you can think of?** Make the quick harness reset every tool's kept variant between sections so a section can't leak state into the next.
