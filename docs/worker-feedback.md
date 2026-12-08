@@ -590,3 +590,7 @@
 ### 2026-12-07 20:53 — H357 (gemini, 05841558-21df-46df-8d49-4f629d9114b7, first submit)
 - **How was working on this job in our code base?** The brief was crystal clear and well-scoped: listing cases (a)-(e) plus the exact design questions made probing fast and productive, and freecad_probe.py + job.py wait worked smoothly with zero friction.
 - **Any improvements you can think of?** Minor note: the brief's footer still said H356 wasn't merged yet even though H356 was already on main; a tiny freshness check when printing the brief on GET_A_JOB.py could omit stale unmerged notes.
+
+### 2026-12-07 21:28 — H360 (claude, claude-birch-1207-210656, first submit)
+- **How was working on this job in our code base?** The brief was clear and the probe-first order worked; the contract tests wanted literal CONTRACTS (ast), so two dict copies were needed and the sample builder needed an inside edge for profile_add. A way to run one scenario file alone would save a minute per iteration.
+- **Any improvements you can think of?** Let test_scenario.py take --only <file> so a new scenario runs alone; document in the brief template that CONTRACTS must be a literal list.
