@@ -1,0 +1,15 @@
+target turned 10 about vertical: status ok 
+   shelf valid True vol 703880.7 (was 720000) box x -0.00..391.04 y -0.00..100.00
+   fit target 'side' result 'side → Left face · Butt to plane
+target turned 10 about red (its face stays square in plan): status ok 
+   shelf valid True vol 720000.0 (was 720000) box x -0.00..400.00 y -0.00..100.00
+   fit target 'side' result 'side → Left face · Butt to plane
+target tipped 10 about green (face leans): status ok 
+   shelf valid True vol 751488.9 (was 720000) box x -0.00..417.49 y -0.00..100.00
+   fit target 'side' result 'side → Left face · Butt to plane
+fitted board turned 10 about vertical: status ok 
+   shelf valid True vol 731107.2 (was 720000) box x -17.36..400.00 y -0.00..169.01
+   fit target 'side' result 'side → Left face · Butt to plane
+fitted board turned 90 about vertical: status ok 
+   shelf valid True vol 720000.0 (was 720000) box x -100.00..0.00 y -0.00..400.00
+   fit target 'side' result 'side → paused' paused True  side gap 400.000

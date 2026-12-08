@@ -1,0 +1,220 @@
+"""Rotate (T297, H370): turn boards and drawings about an axis through a point, SketchUp's protractor.
+
+`rotate` turns each target's own Placement about the line through `centre` along `axis` by `angle` degrees,
+counter-clockwise when the axis points at you (the right-hand rule), in the op's one undo transaction (A22).
+Nothing new is stored but the Placement (G02): a Body keeps its feature stack and body-local sketches, a Link
+turns alone and still follows its definition, and a drawing's sketch turns with its outline (probe:
+probes/H358-four-features/t297_rotate.py). Targets are Move's: boards, drawings, assemblies (each leaf member
+turns, its offset in the assembly following) and rows. A row member turns its whole row (its host: the Body of a
+native LinearPattern, the Draft array object) unless `detach`, which takes the station out first, as Move does
+inside an entered row (I32). `copy` makes one linked copy first, Move's copy by zero (A22c: a plain board becomes
+a component), and turns the copy.
+
+A live fit follows a turn of its board or its target (G04): refit reaches the target face at its new angle, a
+valid solid (probes/H370-rotate-fit). Refused, saying why, and leaving nothing behind (G10): a mirror (its
+original turns, and it follows), a legacy `App::Placement` row turned whole, and a turn after which a fit could no
+longer reach its face (it would pause: `fit_partner`). Polar copies are the next job (T297)."""
+from common import OpError, TOL, V, unit, vec
+import FreeCAD as App
+from board_kinds import is_native_row, row_host, row_kind
+
+CONTRACTS = [{
+    "type": "rotate",
+    "fields": {
+        "targets": {"required": True, "kind": "[string]"},
+        "centre": {"required": True, "kind": "Point", "description": "A point on the axis, world mm."},
+        "axis": {"required": True, "kind": "Direction",
+                 "description": "The axis; the angle turns counter-clockwise when it points at you."},
+        "angle": {"required": True, "kind": "number", "description": "Degrees."},
+        "copy": {"required": False, "kind": "bool", "default": False},
+        "new_ids": {"required": False, "kind": "[string]"},
+        "groups": {"required": False, "kind": "AssemblyCopyIds"},
+        "detach": {"required": False, "kind": "bool", "default": False},
+    },
+    "refers_to": ["targets"],
+    "creates": ["id", "new_ids", "groups.*"],
+    "tool": "viewport/tools/rotate_tool.gd",
+    "ensures": ["rotate.check_turned"],
+}]
+
+
+def turn_placement(centre, axis, angle):
+    """The world placement that turns about the line through centre along axis by angle degrees."""
+    return (App.Placement(centre, App.Rotation()).multiply(App.Placement(V(), App.Rotation(axis, angle)))
+            .multiply(App.Placement(-centre, App.Rotation())))
+
+
+class RotateActions:
+    """Part of Model (model.py): works through self on the FreeCAD document."""
+
+    def op_rotate(self, op):
+        centre, axis, angle = vec(op["centre"]), unit(vec(op["axis"])), float(op["angle"])
+        boards = self.bodies()
+        drawings = [t for t in dict.fromkeys(op["targets"]) if t not in boards and t not in self.assemblies()
+                    and self.drawing(t) is not None]
+        if op.get("copy", False):
+            if drawings:
+                raise OpError("Drawings can be turned. Copy requires boards.", about=drawings)
+            new_ids = list(op.get("new_ids", []))
+            moved = {k: v for k, v in op.items() if k not in ("centre", "axis", "angle", "detach")}
+            self.op_move({**moved, "type": "move", "vector": [0, 0, 0], "count": 1, "divide": False})
+            boards = self.bodies()
+            made = new_ids or [f"{t}_2" for t in op["targets"]]
+            return self.turn_boards([b for b in made if b in boards], centre, axis, angle, detach=False) + made
+        sketches = [self.editable_drawing(t) for t in drawings]
+        board_targets = [t for t in op["targets"] if t not in drawings]
+        turned = self.turn_boards(board_targets, centre, axis, angle, detach=op.get("detach", False))
+        if sketches:
+            self.turn_drawings(sketches, turned, turn_placement(centre, axis, angle))
+        return list(dict.fromkeys(drawings + turned))
+
+    def turn_drawings(self, sketches, turned_boards, turn):
+        """A drawing's sketch turns; it keeps its board only if that board turned too or it still lies on its face."""
+        self.forget_drawing_outlines(sketches)
+        for obj in sketches:
+            obj.Placement = turn.multiply(obj.Placement)
+        self.doc.recompute()
+        boards = self.bodies()
+        for obj in sketches:
+            owner = getattr(obj, "OnBody", "")
+            if not owner or owner in turned_boards or owner not in boards:
+                continue
+            correction = self.drawing_face_offset(obj, self.world_shape(boards[owner]), V())
+            if correction is None:
+                obj.OnBody = ""
+            elif correction.Length > 0:
+                obj.Placement = App.Placement(obj.Placement.Base + correction, obj.Placement.Rotation)
+
+    def rotation_holders(self, targets, detach):
+        """The objects whose Placement turns, by name (each once), and the boards that turn with them."""
+        holders, moved = {}, []
+        def add(obj, bids):
+            if obj is not None:
+                holders.setdefault(obj.Name, obj)
+            moved.extend(bids)
+        for t in dict.fromkeys(targets):
+            if t in self.assemblies():
+                for member in self.assembly_leaf_members(self.assemblies()[t]):
+                    self.rotation_holders_of(member, detach, add)
+                continue
+            self.rotation_holders_of(self.body(t), detach, add)
+        return list(holders.values()), list(dict.fromkeys(moved))
+
+    def rotation_holders_of(self, obj, detach, add):
+        bid = obj.BodyId
+        if self.board(obj).is_mirror:
+            raise OpError(f"'{bid}' is a mirror: turn its original, and the mirror follows", about=[bid])
+        if getattr(obj, "SSOutsideScope", None) is not None:
+            add(None, [bid])                 # an outside piece of a row stays in the row frame, as with Move
+            return
+        if detach and self.row_slot(obj) is not None:
+            self.op_detach({"targets": [bid]})
+            obj = self.body(bid)
+        rows = self.arrays_of(obj)
+        if not rows:
+            add(obj, [bid])
+            return
+        for arr in rows:
+            if not is_native_row(arr):
+                raise OpError(f"'{bid}' is in an older kind of row that can't be turned whole: "
+                              "take the board out of the row first", about=[bid])
+            members = [o.BodyId for o in self.row_members(arr)]
+            add(row_host(arr), [arr.SSSource] + members)
+
+    def turn_boards(self, targets, centre, axis, angle, detach=False):
+        if not targets:
+            return []
+        holders, moved = self.rotation_holders(targets, detach)
+        touched = self.fits_touched(moved)
+        turn = turn_placement(centre, axis, angle)
+        rebase = {}
+        for obj in holders:
+            group = self.assembly_of(obj)
+            pose = self.assembly_pose(group) if group is not None else None
+            before = App.Placement(obj.Placement)
+            after = turn.multiply(before)
+            obj.Placement = App.Placement(before.Base, after.Rotation)
+            self.shift_group_member(obj, "Placement.Base", after.Base - before.Base, pose)
+            if pose is not None and getattr(group, "SSAnchor", "") in moved:
+                rebase[group.Name] = group
+        if rebase:
+            self.doc.recompute()
+            for group in rebase.values():
+                if not self.assembly_pose(group).ExpressionEngine:
+                    self.place_assembly(group)
+        self.fit_partner(touched, moved)
+        return moved
+
+    def fits_touched(self, moved):
+        """Live fits whose fitted board or target turns without the other, with their pre-turn face reference."""
+        import plane_fit
+        bodies, moved = self.bodies(), set(moved)
+        touched = [(tip, src) for tip, _, src, _ in plane_fit._active_tips(self, bodies, promote=False)
+                   if (getattr(src, "BodyId", "") in moved) != (tip.SSTargetId in moved)]
+        if not touched:
+            return []
+        refs = plane_fit.refit_inputs(self)
+        return [(tip, src, refs.get(tip.Name, (None, None))[1]) for tip, src in touched]
+
+    def fit_partner(self, touched, moved):
+        """Refuse a turn after which a live fit could no longer meet its target (G10, probes/H370-rotate-fit).
+
+        A fit and its target turned together stay as they are (both placements turn rigidly). One turned alone:
+        refit follows it (G04), reaching the target's face at its new angle, which stays a valid solid; but when the
+        face is no longer ahead of the fitted end (a quarter turn of the fitted board, say) refit would pause or
+        detach the fit and leave the board short of its target. That turn is refused, naming both boards. Asked after
+        the turn, with the same face reference refit itself uses (plane_fit.update)."""
+        if not touched:
+            return
+        import plane_fit
+        self.doc.recompute()
+        bodies, moved = self.bodies(), set(moved)
+        for tip, src, reference in touched:
+            target = bodies.get(tip.SSTargetId)
+            _, plane, state = plane_fit._resolve_face(target, tip, along=plane_fit._along_dir(src, tip),
+                                                      reference=reference)
+            if state != "live" or plane is None:
+                fitted = src.BodyId
+                turned, other = (fitted, tip.SSTargetId) if fitted in moved else (tip.SSTargetId, fitted)
+                raise OpError(f"'{fitted}' is fitted to '{tip.SSTargetId}': after turning '{turned}' alone the fit "
+                              f"can't reach that face and would pause. Turn both together, or detach the fit first",
+                              about=[turned, other])
+
+
+def check_turned(op, before, after):
+    """Each turned board's world solid is its old one turned (copies: the source turned; the source unchanged)."""
+    centre, axis, angle = vec(op["centre"]), unit(vec(op["axis"])), float(op["angle"])
+    turn = turn_placement(centre, axis, angle)
+    shapes = before["shapes"]
+    failures = {}
+    from move import _same_world_solid
+    if op.get("copy"):
+        pairs = zip(op["targets"], op.get("new_ids", ()))
+        for source, dest in pairs:
+            if source not in shapes:
+                continue
+            passed, detail = _same_world_solid(shapes[source], after["shapes"].get(source))
+            if not passed:
+                failures[source] = "source changed: " + detail
+            expected = shapes[source].copy()
+            expected.Placement = turn.multiply(expected.Placement)
+            passed, detail = _same_world_solid(expected, after["shapes"].get(dest))
+            if not passed:
+                failures[dest] = detail
+        return not failures, failures
+    targets = [bid for t in op["targets"] for bid in before["groups"].get(t, [t])]
+    for bid in targets:
+        if bid in before["fit_anchors"] and bid in after["fit_anchors"]:
+            # A live fit reshapes its fitted end as it turns; the fixed end turns exactly.
+            error = (after["fit_anchors"][bid] - turn.multVec(before["fit_anchors"][bid])).Length
+            if error > TOL:
+                failures[bid] = f"fixed end differs by {error:.6g} mm"
+            continue
+        if bid not in shapes:
+            continue
+        expected = shapes[bid].copy()
+        expected.Placement = turn.multiply(expected.Placement)
+        passed, detail = _same_world_solid(expected, after["shapes"].get(bid))
+        if not passed:
+            failures[bid] = detail
+    return not failures, failures

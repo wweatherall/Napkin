@@ -60,6 +60,8 @@ def _sample_value(spec, fname=""):
         return [200, 50, 0]
     if kind == "UnitDirection":
         return [0, 1, 0]
+    if kind == "Direction":
+        return [0, 0, 2]
     if kind == "Displacement":
         return [200, 0, 0]
     if kind == "FaceRef":
@@ -139,6 +141,13 @@ def _prepare_op(m, op_id, contract, include_optional, shared):
             m.apply({"id": _next_tag("as"), "type": "make_assembly", "targets": [bid], "new_id": aid})
             op.update(groups={aid: [_next_tag("copy_asm")]}, new_ids=[_next_tag("moved_copy")])
             del op["cut"]  # Cut dispatch is exercised separately.
+    elif op_type == "rotate":
+        bid = _make_board(m, "turned")
+        op["targets"] = [bid]
+        if include_optional:            # copy: one linked copy of the board's whole assembly, then turned
+            aid = _next_tag("turned_asm")
+            m.apply({"id": _next_tag("as"), "type": "make_assembly", "targets": [bid], "new_id": aid})
+            op.update(groups={aid: [_next_tag("turned_copy_asm")]}, new_ids=[_next_tag("turned_copy")])
     elif op_type == "mirror":
         op["targets"] = [_make_board(m, "mirrored")]
         if include_optional:
@@ -255,6 +264,17 @@ def _check_result_contracts():
     passed, detail = dict(op_contracts.result_checks("move"))["copy translation"](
         copy, before, {"shapes": dict(copies["shapes"], source=box(20, x=1))})
     check("move: copy translation: catches source movement", not passed, detail)
+
+    def turned(degrees):
+        shape = box(20).copy()
+        shape.rotate(App.Vector(0, 0, 0), App.Vector(0, 0, 1), degrees)
+        return shape
+    turn = dict(type="rotate", targets=["source"], centre=[0, 0, 0], axis=[0, 0, 1], angle=90)
+    check_result(turn, before, {"shapes": {"source": turned(90)}, "fit_anchors": {}},
+                 {"shapes": {"source": turned(-90)}, "fit_anchors": {}}, "turned")
+    turn_copy = dict(turn, copy=True, new_ids=["one"])
+    check_result(turn_copy, before, {"shapes": dict(before["shapes"], one=turned(90))},
+                 {"shapes": dict(before["shapes"], one=turned(89))}, "turned", "copy")
 
     unique = dict(type="make_unique", targets=["source"])
     same = {"shapes": before["shapes"], "links": set()}
