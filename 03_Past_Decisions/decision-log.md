@@ -449,7 +449,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T303 | Big-model speed check: a 200-board micro-benchmark in tools/ so a data-model or sync jo... | Parked |
 | T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |
 | T307 | Middle snapping: face centres in the snap engine (I104) | Open |
-| T308 | Guide copies: 5x and /5 after a guide offset (I105) | On the board (H382) |
+| T308 | Guide copies: 5x and /5 after a guide offset (I105) | Open |
 
 ## Tunables
 

@@ -690,3 +690,6 @@
 ### 2026-12-08 17:48 — H381 (gemini, cf8b5b93-7605-4786-b694-7cfaffc8590c, first submit)
 - **How was working on this job in our code base?** Smooth and clean: inference.gd, presenter.gd, and main.gd are well-structured and the integrator answered the scope question in 20s.
 - **Any improvements you can think of?** When napkin-no-windows is active, quicktest.sh --section snap still runs all 37 feature suites first because viewport/inference.gd has no coverage mapping; adding a fast GDScript unit test runner or mapping would make viewport-only jobs much faster to iterate on.
+### 2026-12-08 17:49 — H382 (claude, claude-spruce-1208-174155, first submit)
+- **How was working on this job in our code base?** Brief was clear; the 'one Undo takes all' check couldn't hold since Document has no grouped undo (the brief anticipated it). Viewport lanes skipped by the no-windows rule, so the new step is unrun.
+- **Any improvements you can think of?** Briefs could say up front when Undo grouping is impossible; a headless way to run one quick viewport step off-hours would let new steps be checked.

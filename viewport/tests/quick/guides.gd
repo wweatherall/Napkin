@@ -164,6 +164,36 @@ func _axes_lines_and_along_edge() -> void:
 	harness._ok("starting on the origin makes a guide point",
 		not origin_guide.has("direction") and _point(origin_guide).distance_to(Vector3(100, 100, 0)) < 0.01, origin_guide)
 
+	await _guide_copies()
+
+
+## I105: 5x and /5 after a guide offset, like Move's array typing.
+func _guide_copies() -> void:
+	var before := _guide_ops().size()
+	await harness._click_at(Vector3(200, -200, 0))
+	await harness._drag_to(Vector3(200, -150, 0), 3)
+	await harness._type("100\n")
+	harness._ok("a typed distance offsets the guide and the hint offers copies", _guide_ops().size() == before + 1
+		and m.tools["guide"].hint().contains("5x"), m.tools["guide"].hint())
+	await harness._type("5x\n")
+	var ys := _ys(before)
+	harness._ok("typing 5x puts guides at 1 to 5 times the offset", ys == [-100.0, 0.0, 100.0, 200.0, 300.0], ys)
+	await harness._type("3x\n")
+	harness._ok("retyping a count replaces the earlier copies", _ys(before) == [-100.0, 0.0, 100.0], _ys(before))
+	await harness._type("/4\n")
+	harness._ok("/4 divides the offset into quarters", _ys(before) == [-175.0, -150.0, -125.0, -100.0], _ys(before))
+	await harness._type("50\n")
+	harness._ok("a new distance replaces the copies, keeping the divide", _ys(before) == [-187.5, -175.0, -162.5, -150.0], _ys(before))
+	m.undo()
+	harness._ok("Undo takes the copies back (one guide op each)", _guide_ops().size() == before + 3, _guide_ops().size() - before)
+
+
+func _ys(skip: int) -> Array:
+	var out: Array = []
+	for op in _guide_ops().slice(skip):
+		out.append(snappedf(_point(op).y, 0.001))
+	return out
+
 
 func _guide_ops() -> Array:
 	return m.ops.filter(func(op): return op.type == "guide")

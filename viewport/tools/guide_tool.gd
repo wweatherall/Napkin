@@ -4,37 +4,56 @@ extends "res://tools/tool.gd"
 const TOOL := {"id": "guide", "label": "Guide", "tip": "Guide (T)", "key": KEY_T, "order": 45}
 const ALONG_EDGE_DEG := 15.0    # drag within this angle of the picked edge -> guide point along it
 
+const MoveTool := preload("res://tools/move_tool.gd")
+
 var state := {}
+var last := {}     # the guide just placed, still adjustable by typing: {"ids", "start", "vector", "direction", "count", "divide"} (I105)
 
 
 func reset() -> void:
 	state = {}
+	last = {}
 	press_reset()
 	if ctx != null: ctx.view.clear_dashed()
 
 
 func hint() -> String:
+	if not last.is_empty():
+		return "Guide: type a distance to move it, 5x to copy it 5 times, or /5 to divide it into 5"
 	return "Guide: drag from an edge for a parallel guide, or from a point for a guide point; type a distance"
 
 
 func busy() -> bool:
+	return not state.is_empty() or not last.is_empty()
+
+
+func accepts(ch: String) -> bool:
+	return super.accepts(ch) or ch.to_lower() == "x"
+
+
+func parse_array_count(txt: String) -> Dictionary:
+	return MoveTool.parse_array_count(txt)
+
+
+func _drawing() -> bool:
 	return not state.is_empty()
 
 
 func vcb_value() -> String:
-	return ctx.ui.format_length(state.start.distance_to(state.point)) if busy() else ""
+	return ctx.ui.format_length(state.start.distance_to(state.point)) if _drawing() else ""
 
 
 func mouse_moved(screen: Vector2) -> void:
 	press_moved(screen)
-	if busy():
+	if _drawing():
 		_drag(screen)
 	else:
 		ctx.view.marker(ctx.pick.snap(ctx.pick.hit(screen), screen))
 
 
 func click(screen: Vector2) -> void:
-	if busy():
+	last = {}
+	if _drawing():
 		_drag(screen)
 		_finish()
 		return
@@ -50,19 +69,21 @@ func click(screen: Vector2) -> void:
 
 
 func double_click(screen: Vector2) -> void:
-	if not busy(): click(screen)
-	if busy() and state.direction != Vector3.ZERO:
+	if not _drawing(): click(screen)
+	if _drawing() and state.direction != Vector3.ZERO:
 		_commit(state.start)
 
 
 func release(screen: Vector2) -> void:
-	if not press_released().get("drag", false) or not busy(): return
+	if not press_released().get("drag", false) or not _drawing(): return
 	_drag(screen)
 	_finish()
 
 
 func typed(txt: String) -> void:
-	if not busy(): return
+	if not _drawing():
+		_amend_last(txt)
+		return
 	var along: Vector3 = state.point - state.start
 	if along.length() < GEOMETRY_TOLERANCE_MM: along = state.toward
 	var distance := float(txt)
@@ -110,12 +131,52 @@ func _finish() -> void:
 
 
 func _commit(point: Vector3) -> void:
-	var op := {"type": "guide", "point": [point.x, point.y, point.z]}
+	var start: Vector3 = state.start
 	var direction: Vector3 = state.direction
-	if direction != Vector3.ZERO:
-		op.direction = [direction.x, direction.y, direction.z]
 	ctx.ui.clear_rejection()
-	ctx.document.append(op)
 	reset()
+	_place(start, point - start, direction, 1, false)
+
+
+## Append the guide at start + vector and, for a count, its copies (each an ordinary guide op: the
+## journal has no grouped undo, so Undo takes them back one at a time). x5 puts guides at 1..5 x the
+## vector; /5 at 1/5..5/5 of it, the guide itself being the last.
+func _place(start: Vector3, vector: Vector3, direction: Vector3, count: int, divide: bool) -> void:
+	var ids: Array = []
+	for i in range(1, count + 1):
+		var factor := float(i) / count if divide else float(i)
+		var point := start + vector * factor
+		var op := {"type": "guide", "point": [point.x, point.y, point.z]}
+		if direction != Vector3.ZERO:
+			op.direction = [direction.x, direction.y, direction.z]
+		var added: Dictionary = ctx.document.append(op)
+		if not added.is_empty(): ids.append(added["id"])
+	last = {"ids": ids, "start": start, "vector": vector, "direction": direction, "count": count, "divide": divide}
 	ctx.ui.clear_typed()
 	ctx.document.sync()
+
+
+## After the guide is placed: a new distance replaces it (and its copies); 5x or /5 sets the copies.
+func _amend_last(txt: String) -> void:
+	if last.is_empty(): return
+	var ids: Array = last.ids
+	if ids.is_empty() or ctx.document.op(ids[-1]).is_empty():     # undone since
+		last = {}
+		return
+	var vector: Vector3 = last.vector
+	var count: int = last.count
+	var divide: bool = last.divide
+	var parsed := parse_array_count(txt)
+	if not parsed.is_empty():
+		count = parsed["count"]; divide = parsed["divide"]
+	elif txt.strip_edges().is_valid_float():
+		var distance := absf(float(txt))
+		if distance < GEOMETRY_TOLERANCE_MM or vector.length() < GEOMETRY_TOLERANCE_MM: return
+		vector = vector.normalized() * distance
+	else:
+		return
+	var start: Vector3 = last.start
+	var direction: Vector3 = last.direction
+	for i in ids.size():
+		if not ctx.document.op(ids[i]).is_empty(): ctx.document.remove(ids[i], i == ids.size() - 1)
+	_place(start, vector, direction, count, divide)
