@@ -38,6 +38,12 @@ PINS = {
         ("viewport/preferences.gd", None, "pins preferences"),
         ("viewport/live_preferences.gd", None, "pins live preference apply"),
     ],
+    "new_drawing": [
+        ("worker/model.py", "_add_face_wires_to_sketch", "copies drawn edges into a pushed face's sketch (H363)"),
+        ("worker/object_properties.py", None, "names each drawing kind (H363)"),
+        ("viewport/inference.gd", None, "snaps to drawings by kind (H363)"),
+        ("viewport/document.gd", None, "allocates drawing ids (H363)"),
+    ],
 }
 
 
@@ -109,6 +115,7 @@ def build_touches(
     new_tool: bool = False,
     protocol: bool = False,
     preference: bool = False,
+    new_drawing: bool = False,
 ) -> dict:
     """Collect Touches entries, reasons, unresolved calls, and notes."""
     entries: dict[str, dict] = {}
@@ -169,7 +176,7 @@ def build_touches(
             if model_files.is_file() and f'm.tools["{tool_key}"]' in model_files.read_text(encoding="utf-8"):
                 add_entry("viewport/model_files.gd", None, "clears per-model tool state on model switch")
 
-    for flag, key in ((new_op, "new_op"), (new_tool, "new_tool"), (protocol, "protocol"), (preference, "preference")):
+    for flag, key in ((new_op, "new_op"), (new_tool, "new_tool"), (protocol, "protocol"), (preference, "preference"), (new_drawing, "new_drawing")):
         if not flag:
             continue
         for rel, qual, reason in PINS[key]:
@@ -225,9 +232,10 @@ def main(argv=None) -> int:
     parser.add_argument("--new-tool", action="store_true", help="Include places that pin a new tool")
     parser.add_argument("--protocol", action="store_true", help="Include PROTOCOL_VERSION sites and worker/test_link_composite.py")
     parser.add_argument("--preference", action="store_true", help="Include worker/serve.py, viewport/preferences.gd, and viewport/live_preferences.gd")
+    parser.add_argument("--new-drawing", action="store_true", help="Include places that pin a new drawing kind (sketch copy, snapping, ids)")
     args = parser.parse_args(argv)
 
-    if not args.specs and not (args.new_op or args.new_tool or args.protocol or args.preference):
+    if not args.specs and not (args.new_op or args.new_tool or args.protocol or args.preference or args.new_drawing):
         parser.print_usage(sys.stderr)
         return 2
 
@@ -240,6 +248,7 @@ def main(argv=None) -> int:
             new_tool=args.new_tool,
             protocol=args.protocol,
             preference=args.preference,
+            new_drawing=args.new_drawing,
         )
     except (ValueError, FileNotFoundError) as err:
         print(f"error: {err}", file=sys.stderr)

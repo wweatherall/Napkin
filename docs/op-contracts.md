@@ -27,7 +27,9 @@ CONTRACT = {
 All 21 handlers have a contract. The five added by H242 cover `move`, `mirror`, `push_pull`, `fit`
 and `property_edit`. Line and arc carry `snap_start` and `snap_end` marked `viewport_only` because
 the viewport uses them when registering linework. Modules with multiple handlers define `CONTRACTS`;
-single-handler modules can define `CONTRACT`.
+single-handler modules can define `CONTRACT`. Both are read with `ast` (`worker/op_contracts.py`), so each
+must be a literal dict or list: no names, comprehensions or calls except `shared_fact(...)`; a value shared with the
+code is written out twice (H360).
 
 | Place | What it encodes | Checked against `CONTRACT`? |
 |---|---|---|
