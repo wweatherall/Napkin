@@ -72,15 +72,14 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H358 | medium, Claude | **Done**: for review (claude) | Four new features, FreeCAD native first: probe and propose | [H358](docs/handoff/H358-four-features-research.md) |  |
 | H360 | medium, Claude | **Done**: for review (claude) | Edge profiles, worker side: profile_cut and profile_add ops with presets | [H360](docs/handoff/H360-profile-ops-worker.md) |  |
 | H361 | medium, Claude | Queued | Edge profiles in the Fillet tool: Profile cut and Profile add, presets, cues and drafts | [H361](docs/handoff/H361-profile-tool-variants.md) | H360 |
 | H362 | medium, Claude | Queued | The graph-paper profile editor | [H362](docs/handoff/H362-profile-editor.md) | H361, H363 |
 | H363 | medium, Claude | **Done**: for review (claude) | Curve: FreeCAD Sketcher's B-spline by control points, a variant of the Line tool | [H363](docs/handoff/H363-curve-line-variant.md) |  |
-| H364 | medium, Claude | Waiting on William (claude): Proposal docs/proposals/T301-grouping-claude.md (one Group button with arrow: Assembly / Component, plus Ungroup, Explode, Make unique). Q1: rename today's shared-definition 'component' to 'Linked' so Component means only the multi-board piece? Rec yes. Q2: plain click default Assembly or Component? Rec Assembly. Q3: tell kinds apart by dashed vs solid outline + tag, no new colour? Rec yes. | Design contest, Claude's entry: grouping boards from the toolbar | [H364](docs/handoff/H364-grouping-design-claude.md) |  |
+| H364 | medium, Claude | **Done**: for review (claude) | Design contest, Claude's entry: grouping boards from the toolbar | [H364](docs/handoff/H364-grouping-design-claude.md) |  |
 | H365 | medium, Gemini | **Done**: for review (gemini) | Design contest, Gemini's entry: grouping boards from the toolbar | [H365](docs/handoff/H365-grouping-design-gemini.md) |  |
-| H366 | medium | In progress (gemini since 22:08) | Feedback box: William's note plus what just happened, in one saved bundle | [H366](docs/handoff/H366-feedback-box.md) |  |
-| H367 | small | **Ready** | Worker tooling from the H359 feedback digest: six small fixes | [H367](docs/handoff/H367-worker-tooling-from-digest.md) |  |
+| H366 | medium | **Done**: for review (gemini) | Feedback box: William's note plus what just happened, in one saved bundle | [H366](docs/handoff/H366-feedback-box.md) |  |
+| H367 | small | **Done**: for review (gemini) | Worker tooling from the H359 feedback digest: six small fixes | [H367](docs/handoff/H367-worker-tooling-from-digest.md) |  |
 
 <!-- end of job table -->
 

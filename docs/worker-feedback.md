@@ -594,3 +594,6 @@
 ### 2026-12-07 20:59 — H359 (gemini, 5393648b-5f03-4e5d-9156-789006103448, first submit)
 - **How was working on this job in our code base?** Digest brief was clear and fast; reading only the 10 listed entries in docs/worker-feedback.md and checking main's exact lines took just a couple of targeted reads, and tools-scope quicktest ran in 34 s.
 - **Any improvements you can think of?** none
+### 2026-12-07 21:06 — H358 (claude, 4c295c8e-7ad6-43bf-986e-c0eaf242598e, first submit)
+- **How was working on this job in our code base?** Brief was clear; the reading path was enough. Probing needed no app code. The wait gave an answer to all five questions.
+- **Any improvements you can think of?** A probes/ common helper for placed sketches in a Body would save the next probe writing one; the Group[-1] trap is worth a line in worker/CLAUDE.md.

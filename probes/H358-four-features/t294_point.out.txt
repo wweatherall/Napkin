@@ -1,0 +1,25 @@
+This means most probably that the along taper angle is too large or small.
+TaperPad: BRep_API: command not done
+This means most probably that the along taper angle is too large or small.
+TaperPad: BRep_API: command not done
+This means most probably that the along taper angle is too large or small.
+Pocket: BRep_API: command not done
+A taper exactly to apex (50/40):
+  exact apex FAILS: 19Standard_NullObject BRepCheck_Analyzer::Init() - NULL shape state ['Touched', 'Invalid']
+  TaperPad just short of apex (50/41): valid=True solid=Compound vol=336664.7 faces=10 verts=12 bbox=(0.0,0.0,0.0)-(100.0,100.0,60.0) ms=-1
+  TaperPad -30deg (frustum): valid=True solid=Compound vol=443692.4 faces=10 verts=12 bbox=(0.0,0.0,0.0)-(100.0,100.0,60.0) ms=-1
+B loft profile -> datum point:
+  Loft: valid=True solid=Compound vol=366666.7 faces=9 verts=9 bbox=(0.0,0.0,0.0)-(100.0,100.0,70.0) ms=0
+B2 loft to point-only sketch:
+  Loft2: valid=True solid=Compound vol=366666.7 faces=9 verts=9 bbox=(0.0,0.0,0.0)-(100.0,100.0,70.0) ms=-1
+  Loft2 Ruled: valid=True solid=Compound vol=366666.7 faces=9 verts=9 bbox=(0.0,0.0,0.0)-(100.0,100.0,70.0) ms=-1
+C loft to tiny square (not a true apex):
+  Loft3: valid=True solid=Compound vol=366683.3 faces=10 verts=12 bbox=(0.0,0.0,0.0)-(100.0,100.0,70.0) ms=-1
+D revolution of a triangle (cone):
+  Rev: valid=True solid=Solid vol=183259.6 faces=2 verts=2 bbox=(-50.0,-50.0,-0.0)-(50.0,50.0,70.0) ms=-1
+E pocket with taper to a point (20 half over 20 deep):
+  exact apex FAILS: 19Standard_NullObject BRepCheck_Analyzer::Init() - NULL shape
+  Pocket just short of apex: valid=True solid=Compound vol=188801.2 faces=10 verts=16 bbox=(0.0,0.0,0.0)-(100.0,100.0,20.0) ms=-1
+F subtractive loft to a point (pyramid dimple 12 deep):
+  Dimple: valid=True solid=Compound vol=193600.0 faces=10 verts=13 bbox=(0.0,0.0,0.0)-(100.0,100.0,20.0) ms=-1
+  apex moved to z=4: valid=True solid=Compound vol=191466.7 faces=10 verts=13 bbox=(0.0,0.0,0.0)-(100.0,100.0,20.0) ms=-1

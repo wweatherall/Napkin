@@ -441,10 +441,10 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T285 | Three small feel choices from finished jobs: (1) should a dependent board's wave turn r... | Open |
 | T287 | quicktest.sh --section=<name>: run the lane holding that quick section (and print which... | Open |
 | T288 | test_inventory.py --coverage: a faster path or a timeout (it ran past 10 min in H337, s... | Open |
-| T294 | Push or pull a profile to a point: a taper to an apex (pyramid, cone, spire), FreeCAD n... | On the board (H358) |
-| T295 | Connect two 2D drawings with a curve: a solid between two drawn profiles following a dr... | On the board (H358) |
-| T296 | Draw 2D shapes on slanted planes, not only on existing faces or the ground: a tilted dr... | On the board (H358) |
-| T297 | A Rotate tool: turn boards and drawings about an axis with a protractor, SketchUp style... | On the board (H358) |
+| T294 | Push or pull a profile to a point: a taper to an apex (pyramid, cone, spire), FreeCAD n... | Open |
+| T295 | Connect two 2D drawings with a curve: a solid between two drawn profiles following a dr... | Open |
+| T296 | Draw 2D shapes on slanted planes, not only on existing faces or the ground: a tilted dr... | Open |
+| T297 | A Rotate tool: turn boards and drawings about an axis with a protractor, SketchUp style... | Open |
 | T298 | Build edge profiles (I98, H357's approved design): worker ops and presets, Fillet tool ... | On the board (H360, H361, H362) |
 | T299 | Curve: a variant under the Line tool drawing FreeCAD Sketcher's own cubic B-spline by c... | On the board (H363) |
 | T300 | Pen tool (later): click for a corner, click-drag for a smooth anchor with mirrored hand... | Parked |
