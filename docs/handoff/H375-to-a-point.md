@@ -1,6 +1,6 @@
 ### H375 — To a point: a Push/Pull variant that tapers a drawing to an apex
 
-Author: Claude (integrator) | Date: 2026-12-08 | Status: queued (after H374) | For: medium
+Author: Claude (integrator) | Date: 2026-12-08 | Status: open | For: medium
 
 Item: T294
 Completes: T294
