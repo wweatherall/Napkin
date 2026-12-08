@@ -95,6 +95,26 @@ try:
     if changed is None:
         raise ValueError("changed files could not be determined")
     # Workflow files need no app test (G15): only the mapped ones bring their tests along.
+    # A new worker/<stem>.py with no coverage mapping yet brings worker/test_<stem>.py
+    # and any worker/scenario/*<stem>*.py instead of falling back to the full suite.
+    for source in changed:
+        if source in by_file:
+            continue
+        p = Path(source)
+        if p.parent == Path("worker") and p.suffix == ".py":
+            if p.name.startswith("test_") and p.is_file():
+                by_file[source] = {source}
+            elif not p.name.startswith("test_"):
+                matched = set()
+                test_file = Path("worker") / f"test_{p.stem}.py"
+                if test_file.is_file():
+                    matched.add(test_file.as_posix())
+                if any(Path("worker/scenario").glob(f"*{p.stem}*.py")):
+                    matched.add("worker/test_scenario.py")
+                if matched:
+                    by_file[source] = matched
+        elif p.parent == Path("worker/scenario") and p.suffix == ".py" and p.is_file():
+            by_file[source] = {"worker/test_scenario.py"}
     unknown = {path for path in set(changed).difference(by_file) if not is_tools_file(path)}
     if unknown:
         raise ValueError("no coverage mapping for " + ", ".join(sorted(unknown)))

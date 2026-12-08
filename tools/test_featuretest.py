@@ -263,6 +263,19 @@ with tempfile.TemporaryDirectory(prefix="dense-featuretest-", dir=os.environ.get
     check("quick test: an unmapped new file reports and runs the full feature suite",
           rc == 0 and "features mode: full (no coverage mapping for worker/unknown.py)" in out
           and "worker-drawing_ids " in out and "worker-scenario " in out and "--lane" not in out, out)
+    (base / "worker/unknown.py").unlink()
+    (base / "worker/fresh.py").touch()
+    (base / "worker/test_fresh.py").write_text('# runner: python3\nprint("FRESH TESTS: 1 passed, 0 failed")\n')
+    rc, out = run(script, "--dense", "--list")
+    check("quick test: a new worker/<stem>.py with test_<stem>.py stays dense and runs its test",
+          rc == 0 and "features mode: dense" in out and "worker-fresh " in out, out)
+    (base / "worker/fresh.py").unlink()
+    (base / "worker/test_fresh.py").unlink()
+    (base / "worker/fresh_scen.py").touch()
+    (base / "worker/scenario/99_fresh_scen.py").touch()
+    rc, out = run(script, "--dense", "--list")
+    check("quick test: a new worker/<stem>.py with scenario/*<stem>*.py stays dense and runs all scenarios",
+          rc == 0 and "features mode: dense" in out and "worker-scenario-1 " in out and "--dense" not in out, out)
 
 
 with tempfile.TemporaryDirectory(prefix="script-tests-", dir=os.environ.get("TESTDIR")) as folder:

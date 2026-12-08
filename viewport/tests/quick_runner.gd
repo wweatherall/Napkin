@@ -30,11 +30,16 @@ func run() -> void:
 	while not m.opened: await harness._frames(1)
 
 	var lane := -1
+	var only_section := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--quick-lane="): lane = int(a.substr(13))
+		elif a.begins_with("--section="): only_section = a.substr(10)
 	var sections: Array = []
-	for i in QUICK_LANES.size():
-		if lane < 0 or lane == i + 1: sections.append_array(_lanes()[i])
+	if only_section != "":
+		sections.append(only_section)
+	else:
+		for i in QUICK_LANES.size():
+			if lane < 0 or lane == i + 1: sections.append_array(_lanes()[i])
 	for s in sections:
 		var path := "res://tests/quick/%s.gd" % s
 		if not ResourceLoader.exists(path):
