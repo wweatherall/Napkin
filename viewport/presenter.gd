@@ -35,7 +35,7 @@ const DEFAULT_BASE := Color(0.82, 0.80, 0.76)   # a board's colour before FreeCA
 const GUIDE_COLOR := Color(0.4, 0.4, 0.4)
 const GUIDE_EXTENT := 10000.0  # each side of the saved point, in model mm
 const SNAP_COLORS := {"endpoint": Color(0.1, 0.65, 0.1), "midpoint": Color(0.1, 0.7, 0.8), "on edge": Color(0.85, 0.15, 0.15),
-	"on guide": GUIDE_COLOR, "guide crossing": Color(0.1, 0.65, 0.1),
+	"on guide": GUIDE_COLOR, "guide crossing": Color(0.1, 0.65, 0.1), "centre": Color(0.1, 0.7, 0.8),
 					  "on face": Color(0.2, 0.35, 0.95), "back face": Color(0.2, 0.35, 0.95), "face behind": Color(0.2, 0.35, 0.95)}
 const AXIS_COLORS := [Color(0.85, 0.15, 0.15, 0.16), Color(0.15, 0.65, 0.2, 0.16), Color(0.2, 0.35, 0.95, 0.16)]
 const GRID_LINE_PX := 1.0
@@ -432,7 +432,16 @@ func show_marker(p: Dictionary) -> void:
 	m.marker.visible = p.get("hit", false)
 	if m.marker.visible:
 		m.marker.position = Geo.m2g(p["point"])
-		var col: Color = SNAP_COLORS.get(p.get("snap", ""), Color(0.35, 0.35, 0.4))
+		if marker_snap == "centre":
+			if not (m.marker.mesh is BoxMesh):
+				var bm := BoxMesh.new(); bm.size = Vector3(0.012, 0.012, 0.012)
+				bm.material = m.marker.mesh.material
+				m.marker.mesh = bm
+		elif not (m.marker.mesh is SphereMesh):
+			var sm := SphereMesh.new(); sm.radius = 0.006; sm.height = 0.012
+			sm.material = m.marker.mesh.material
+			m.marker.mesh = sm
+		var col: Color = SNAP_COLORS.get(marker_snap, Color(0.35, 0.35, 0.4))
 		(m.marker.mesh.material as StandardMaterial3D).albedo_color = col
 
 

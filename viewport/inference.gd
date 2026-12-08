@@ -1,6 +1,6 @@
 extends RefCounted
 ## The one snapping and inference engine every tool uses (T4, Q16): what's under the cursor (pick), point snaps
-## (endpoint > midpoint > guide crossing > on edge > on guide), axis inference with hysteresis, and moves along an axis
+## (endpoint > midpoint > centre > guide crossing > on edge > on guide), axis inference with hysteresis, and moves along an axis
 ## or across a plane. Model space (Z-up mm) in and out.
 ##
 ## Never references Main; inputs (camera, physics world, read-only presenter caches, selection `is_hidden`, grid toggle)
@@ -213,6 +213,10 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 			if keep.call(mid): cands.append([mid, bid])
 	best = _nearest_visible(cands, screen, snap_px, "midpoint")
 	if not best.is_empty(): return best
+	var centre := _face_centre(screen, exclude, keep)
+	if not centre.is_empty():
+		best = _nearest_visible([centre], screen, snap_px, "centre")
+		if not best.is_empty(): return best
 	var pointer := ray(screen)
 	var o: Vector3 = pointer.origin
 	var d: Vector3 = pointer.direction
@@ -277,6 +281,132 @@ static func _perimeter(points: PackedVector3Array) -> PackedVector3Array:
 		segments.append(points[i])
 		segments.append(points[(i + 1) % points.size()])
 	return segments
+
+
+func _face_centre(screen: Vector2, exclude: String, keep: Callable) -> Array:
+	var hit := pick(screen)
+	if not hit.get("hit", false) or hit.get("ground", false): return []
+	var rid: String = hit.get("rect", "")
+	if rid != "":
+		if rid == exclude or "rect " + rid == exclude or sel.is_hidden(rid): return []
+		var rect: Dictionary = pres.rects.get(rid, {})
+		var pts: PackedVector3Array = rect.get("pts", PackedVector3Array())
+		if pts.size() < 3: return []
+		var c: Variant = _polygon_centre(pts, hit["point"], hit["normal"])
+		if c == null or not keep.call(c): return []
+		return [c, "rect " + rid]
+	var bid: String = hit.get("body", "")
+	if bid == "" or bid == exclude or sel.is_hidden(bid): return []
+	var edges: PackedVector3Array = pres.body_edges.get(bid, PackedVector3Array())
+	if edges.size() < 6: return []
+	var c: Variant = _board_face_centre(edges, hit["point"], hit["normal"])
+	if c == null or not keep.call(c): return []
+	return [c, bid]
+
+
+static func _polygon_centre(pts: PackedVector3Array, origin: Vector3, normal: Vector3) -> Variant:
+	var basis := Geo.plane_basis(normal)
+	var bx: Vector3 = basis[0]
+	var by: Vector3 = basis[1]
+	var poly := PackedVector2Array()
+	for pt in pts:
+		var d := pt - origin
+		poly.append(Vector2(d.dot(bx), d.dot(by)))
+	var c2: Variant = _centroid_2d(poly)
+	if c2 == null: return null
+	return origin + bx * c2.x + by * c2.y
+
+
+static func _board_face_centre(edges: PackedVector3Array, origin: Vector3, normal: Vector3) -> Variant:
+	var basis := Geo.plane_basis(normal)
+	var bx: Vector3 = basis[0]
+	var by: Vector3 = basis[1]
+	var segs_2d: Array[Array] = []
+	for i in range(0, edges.size(), 2):
+		var a := edges[i]
+		var b := edges[i + 1]
+		if absf((a - origin).dot(normal)) > 0.05 or absf((b - origin).dot(normal)) > 0.05:
+			continue
+		var a2 := Vector2((a - origin).dot(bx), (a - origin).dot(by))
+		var b2 := Vector2((b - origin).dot(bx), (b - origin).dot(by))
+		if a2.distance_squared_to(b2) < 1e-6:
+			continue
+		segs_2d.append([a2, b2])
+	if segs_2d.size() < 3: return null
+	var used := []
+	used.resize(segs_2d.size())
+	used.fill(false)
+	var loops: Array[PackedVector2Array] = []
+	for start_idx in segs_2d.size():
+		if used[start_idx]: continue
+		used[start_idx] = true
+		var poly := PackedVector2Array([segs_2d[start_idx][0], segs_2d[start_idx][1]])
+		var closed := false
+		while true:
+			var head := poly[poly.size() - 1]
+			if head.distance_squared_to(poly[0]) < 4e-4 and poly.size() >= 3:
+				poly.remove_at(poly.size() - 1)
+				closed = true
+				break
+			var found := -1
+			for j in segs_2d.size():
+				if used[j]: continue
+				if segs_2d[j][0].distance_squared_to(head) < 4e-4:
+					used[j] = true
+					poly.append(segs_2d[j][1])
+					found = j
+					break
+				if segs_2d[j][1].distance_squared_to(head) < 4e-4:
+					used[j] = true
+					poly.append(segs_2d[j][0])
+					found = j
+					break
+			if found < 0: break
+		if closed and poly.size() >= 3:
+			loops.append(poly)
+	if loops.is_empty(): return null
+	var chosen := PackedVector2Array()
+	var best_area := INF
+	for poly in loops:
+		var area := absf(_signed_area2(poly))
+		if area < 1e-3: continue
+		if Geometry2D.is_point_in_polygon(Vector2.ZERO, poly) and area < best_area:
+			best_area = area
+			chosen = poly
+	if chosen.is_empty():
+		if loops.size() == 1 and absf(_signed_area2(loops[0])) >= 1e-3:
+			chosen = loops[0]
+		else:
+			return null
+	var c2: Variant = _centroid_2d(chosen)
+	if c2 == null: return null
+	return origin + bx * c2.x + by * c2.y
+
+
+static func _signed_area2(poly: PackedVector2Array) -> float:
+	var area2 := 0.0
+	var n := poly.size()
+	for i in n:
+		var p0 := poly[i]
+		var p1 := poly[(i + 1) % n]
+		area2 += p0.x * p1.y - p1.x * p0.y
+	return area2
+
+
+static func _centroid_2d(poly: PackedVector2Array) -> Variant:
+	var area2 := 0.0
+	var cx := 0.0
+	var cy := 0.0
+	var n := poly.size()
+	for i in n:
+		var p0 := poly[i]
+		var p1 := poly[(i + 1) % n]
+		var cross := p0.x * p1.y - p1.x * p0.y
+		area2 += cross
+		cx += (p0.x + p1.x) * cross
+		cy += (p0.y + p1.y) * cross
+	if absf(area2) < 1e-6: return null
+	return Vector2(cx / (3.0 * area2), cy / (3.0 * area2))
 
 
 func _guide_crossing(line_guides: Array[Dictionary], edges: Array, screen: Vector2, keep: Callable) -> Dictionary:
