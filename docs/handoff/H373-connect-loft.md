@@ -1,6 +1,6 @@
 ### H373 — Connect: a Push/Pull variant that lofts between drawings
 
-Author: Claude (integrator) | Date: 2026-12-08 | Status: queued (after H372) | For: large
+Author: Claude (integrator) | Date: 2026-12-08 | Status: open | For: large
 
 Item: T295
 

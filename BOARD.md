@@ -72,11 +72,11 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H373 | large | **Ready** | Connect: a Push/Pull variant that lofts between drawings | [H373](docs/handoff/H373-connect-loft.md) |  |
+| H373 | large | In progress (gemini since 08:31) | Connect: a Push/Pull variant that lofts between drawings | [H373](docs/handoff/H373-connect-loft.md) |  |
 | H374 | medium | Queued | Sweep along a path: a Push/Pull variant for bent parts | [H374](docs/handoff/H374-sweep-along-path.md) | H373 |
 | H375 | medium | Queued | To a point: a Push/Pull variant that tapers a drawing to an apex | [H375](docs/handoff/H375-to-a-point.md) | H374 |
 | H378 | medium | **Ready** | The Group button and the words: Group, Ungroup, Make unique | [H378](docs/handoff/H378-group-button.md) |  |
-| H379 | small | **Ready** | Worker feedback digest: 10 entries | [H379](docs/handoff/H379-feedback-digest.md) |  |
+| H379 | small | **Done**: for review (claude) | Worker feedback digest: 10 entries | [H379](docs/handoff/H379-feedback-digest.md) |  |
 
 <!-- end of job table -->
 

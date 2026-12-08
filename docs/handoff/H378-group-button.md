@@ -1,6 +1,6 @@
 ### H378 — The Group button and the words: Group, Ungroup, Make unique
 
-Author: Claude (integrator) | Date: 2026-12-08 | Status: queued (after H376) | For: medium
+Author: Claude (integrator) | Date: 2026-12-08 | Status: open | For: medium
 
 Item: T301
 Completes: T301
