@@ -29,6 +29,8 @@ const SOLID_TIPS := {
 	"Trim": "Trim: cut the other boards with the first picked, which stays (the cutter)"}
 var _pick_list: PanelContainer      # a tool's list of picks at the top of the view (Fillet's, I94)
 var _pick_rows: VBoxContainer
+var _profile_strip: PanelContainer  # Profile cut / add's presets and custom profiles (H361)
+var _profile_row: HBoxContainer
 var root: Control
 var run_menu: Callable
 var feedback_open: Callable
@@ -291,6 +293,7 @@ func is_over_view(screen: Vector2) -> bool:
 		and not _bar.get_global_rect().has_point(screen) and not _status.get_global_rect().has_point(screen) \
 		and (not m.properties_panel.visible or not m.properties_panel.get_global_rect().has_point(screen)) \
 		and (_pick_list == null or not _pick_list.visible or not _pick_list.get_global_rect().has_point(screen)) \
+		and (_profile_strip == null or not _profile_strip.visible or not _profile_strip.get_global_rect().has_point(screen)) \
 		and (not feedback_open.is_valid() or not feedback_open.call())
 
 
@@ -361,6 +364,93 @@ func _make_pick_list(root: Control) -> void:
 		_pick_list.position = Vector2(roundf((root.size.x - _pick_list.size.x) * 0.5), _bar.get_global_rect().end.y + 30)
 	_bar.item_rect_changed.connect(place)
 	_pick_list.resized.connect(place)
+	root.resized.connect(place)
+	place.call()
+
+
+class ProfileGlyph extends Control:
+	"""A profile's cross-section in a small square: the board's corner and the curve the router leaves (H361)."""
+	var pts := PackedVector2Array()
+	var line := Color.BLACK
+	var fill := Color(0, 0, 0, 0)
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(30, 30)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var o := Vector2(4, 4)
+		var side := 22.0
+		var poly := PackedVector2Array()
+		for p in pts: poly.append(o + Vector2(side * (1.0 - p.x), side * p.y))      # the reference face along the top, the edge at the top right
+		if poly.size() >= 2:
+			var closed := PackedVector2Array([o + Vector2(side, 0)])                # what the router takes (or the moulding adds): the corner to the curve
+			closed.append_array(poly)
+			if not Geometry2D.triangulate_polygon(closed).is_empty(): draw_colored_polygon(closed, fill)
+			draw_polyline(poly, line, 1.6, true)
+		var faint := line.lerp(Color.GRAY, 0.6)
+		draw_line(o, o + Vector2(side, 0), faint, 1.0)
+		draw_line(o + Vector2(side, 0), o + Vector2(side, side), faint, 1.0)
+
+
+func show_profile_strip(items: Array, current: String, on_pick: Callable, on_new: Callable, add := false) -> void:
+	"""The strip of profiles at the top right (H361): one button per item {name, points (PackedVector2Array), custom},
+	the current one pressed, then "+ New profile". No items: hidden. on_pick(name); on_new() for the editor (H362)."""
+	if _profile_strip == null: return
+	for child in _profile_row.get_children():
+		_profile_row.remove_child(child)
+		child.queue_free()
+	if items.is_empty():
+		_profile_strip.hide()
+		return
+	var line := c(Color(0.5, 0.3, 0.85), Color(0.72, 0.58, 1.0)) if not add else c(Color(0.85, 0.5, 0.0), Color(1.0, 0.7, 0.2))
+	for it in items:
+		var b := Button.new()
+		b.name = "Profile " + str(it.name)
+		b.toggle_mode = true
+		b.button_pressed = str(it.name) == current
+		b.focus_mode = Control.FOCUS_NONE
+		b.tooltip_text = str(it.name).substr(0, 1).to_upper() + str(it.name).substr(1) + (" (yours)" if it.get("custom", false) else "")
+		b.custom_minimum_size = Vector2(38, 38)
+		var g := ProfileGlyph.new()
+		g.pts = it.points
+		g.line = line
+		g.fill = Color(line.r, line.g, line.b, 0.25)
+		g.position = Vector2(4, 4)
+		b.add_child(g)
+		b.pressed.connect(on_pick.bind(str(it.name)))
+		_profile_row.add_child(b)
+	var new_button := Button.new()
+	new_button.name = "NewProfile"
+	new_button.text = "+ New profile"
+	new_button.focus_mode = Control.FOCUS_NONE
+	new_button.tooltip_text = "Draw your own profile (the editor is coming)"
+	new_button.pressed.connect(on_new)
+	_profile_row.add_child(new_button)
+	_profile_strip.reset_size()
+	_profile_strip.show()
+
+
+func profile_strip_names() -> Array:
+	"""The profiles the strip shows now, and which is pressed first (tests)."""
+	if _profile_strip == null or not _profile_strip.visible: return []
+	return _profile_row.get_children().filter(func(b): return b.name != "NewProfile" and not b.is_queued_for_deletion()).map(func(b): return [b.tooltip_text, b.button_pressed])
+
+
+func _make_profile_strip(root: Control) -> void:
+	_profile_strip = PanelContainer.new()
+	_profile_strip.name = "ProfileStrip"
+	_profile_strip.add_theme_stylebox_override("panel", box(c(Color(0.97, 0.97, 0.98, 0.96), Color(0.17, 0.17, 0.18, 0.96)), 8,
+		c(Color(0.75, 0.75, 0.77), Color(0.3, 0.3, 0.32)), 1, Vector2(6, 4)))
+	_profile_row = HBoxContainer.new()
+	_profile_row.add_theme_constant_override("separation", 4)
+	_profile_strip.add_child(_profile_row)
+	root.add_child(_profile_strip)
+	_profile_strip.hide()
+	var place := func():        # top right, level with the pick list
+		_profile_strip.position = Vector2(root.size.x - _profile_strip.size.x - 12, _bar.get_global_rect().end.y + 30)
+	_bar.item_rect_changed.connect(place)
+	_profile_strip.resized.connect(place)
 	root.resized.connect(place)
 	place.call()
 
@@ -467,6 +557,7 @@ func make_ui() -> void:
 	root.add_child(_solid_menu)
 	_make_toolbar_hint(root, bar_style.bg_color)
 	_make_pick_list(root)
+	_make_profile_strip(root)
 	m.properties_panel = load("res://property_panel.gd").new()
 	root.add_child(m.properties_panel)
 	m.properties_panel.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)

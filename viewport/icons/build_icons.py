@@ -95,6 +95,13 @@ def icons(p):
     out["chamfer"] = (f'<path d="M13 4H20V11" fill="none" stroke="{i2}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 3"/>'
                       f'<path d="M4 20H20V11L13 4H4Z" fill="{WOOD1}" {st}/>'
                       f'<path d="M4 15.5H15.5" fill="none" stroke="{WOOD3}" stroke-width="1.3" stroke-linecap="round"/>' + dot(20, 11, 2.2, WOOD2) + dot(13, 4, 2.2, WOOD2))
+    # Profile cut and Profile add (H361): the board end with a cove routed out of its corner; an inside corner
+    # with a cove moulding filling it (the new part in the added-material colour).
+    out["profile_cut"] = (f'<path d="M13 4H20V11" fill="none" stroke="{i2}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 3"/>'
+                          f'<path d="M4 20H20V11A7 7 0 0 1 13 4H4Z" fill="{WOOD1}" {st}/>'
+                          f'<path d="M4 15.5H15.5" fill="none" stroke="{WOOD3}" stroke-width="1.3" stroke-linecap="round"/>' + dot(20, 11, 2.2, WOOD2) + dot(13, 4, 2.2, WOOD2))
+    out["profile_add"] = (f'<path d="M4 4H9V14H20V20H4Z" fill="{WOOD1}" {st}/>'
+                          f'<path d="M9 8A6 6 0 0 0 15 14H9Z" fill="{pa}" {st}/>')
     # Solid tools (H355): two overlapping boxes, the first (cutter) up and left, the second down and right.
     dashed = f'fill="none" stroke="{i2}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 3"'
     out["solid_union"] = f'<path d="M3 3H15V9H21V21H9V15H3Z" fill="{WOOD1}" {st}/>'

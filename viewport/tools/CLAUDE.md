@@ -124,6 +124,16 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   (before_gui, like Push/Pull's) flips it, said in the hint. One `chamfer` op (`kind` equal/distances/angle, `size`, `size2`,
   `flip`). The draft (`chamfered`) cuts the same corner strips and adds a flat bevel, mitred where two bevels meet; only square
   convex edges get one, FreeCAD's answer covers the rest.
+  Profile cut and Profile add (H361, T293, I98) are its third and fourth variants (the arrow or Tools menu; F still swaps
+  Fillet and Chamfer). The strip at the top right (`ctx.ui.profile_strip`, `ui.show_profile_strip`) lists the presets, which
+  come only from the worker's `hello` (`profiles`, `worker/profiles.py` PRESETS, kept in `profile_library.gd` `presets`: never
+  copied into GDScript), then the user's library (`~/Library/Application Support/Napkin/profiles.json`, read and written by
+  `profile_library.gd`; "+ New profile" waits for the editor, H362). Typed `8` is a uniform size, `12,8` width,depth; Tab rides
+  the other face. One op per reference face (`_profile_plan` groups the edges; a face row's edges ride that face), carrying the
+  profile's own segments. A pick the worker would refuse (an outside edge for Profile add, outside and inside edges mixed) comes out
+  again at once with the worker's words in red (`_refused_at_pick`). Hovering an edge tints the face it rides with an arrow and
+  draws the cross-section (violet cut, amber add, through whatever is in front). The draft (`profiled`) sweeps the curve
+  (`profile_library.gd points`, spline segments through `profiles.gd bspline_points`) along straight right-angle edges; FreeCAD's answer covers the rest.
 - `guide_tool.gd` (T, I90): drag from a face edge, model axis or saved straight line for a parallel construction line,
   or from a point (including the origin) or along the picked edge (within `ALONG_EDGE_DEG` = 15°) for a guide point.
   Use a second click, a drag release or a typed Distance to finish. Double-click an edge to extend it as a guide.

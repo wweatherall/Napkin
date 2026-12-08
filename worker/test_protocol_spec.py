@@ -47,6 +47,13 @@ with tempfile.TemporaryDirectory(prefix="napkin-messages-") as tmp:
                          ["reply 'hello': seq expected number or null (got bool)"]]
                      and all(row["action"]["kind"] == "message" for row in rows), rows)
 
+        hello = win.ask({"cmd": "hello"}, "hello")
+        presets = hello.get("profiles", {})
+        checks.check("hello sends the five edge-profile presets from worker/profiles.py, once (H361)",
+                     list(presets) == ["cove", "ogee", "roman ogee", "bead", "roundover"]
+                     and presets["cove"] == [{"arc": {"c": [0, 0], "r": 1, "a0": 0, "a1": 90}}]
+                     and all(isinstance(segs, list) and segs for segs in presets.values()), presets)
+
         unknown = win.ask({"cmd": "replay", "model": str(root / "model.FCStd"), "seq": 10}, "replay")
         checks.check("replay command is rejected as an unknown command (H176)",
                      unknown and not unknown["ok"] and unknown["cmd"] == "replay"

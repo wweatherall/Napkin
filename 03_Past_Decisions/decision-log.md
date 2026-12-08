@@ -445,7 +445,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T295 | Connect two 2D drawings with a curve: a solid between two drawn profiles following a dr... | Open |
 | T296 | Draw 2D shapes on slanted planes, not only on existing faces or the ground: a tilted dr... | Open |
 | T297 | A Rotate tool: turn boards and drawings about an axis with a protractor, SketchUp style... | Open |
-| T298 | Build edge profiles (I98, H357's approved design): worker ops and presets, Fillet tool ... | On the board (H361, H362) |
+| T298 | Build edge profiles (I98, H357's approved design): worker ops and presets, Fillet tool ... | On the board (H362) |
 | T300 | Pen tool (later): click for a corner, click-drag for a smooth anchor with mirrored hand... | Parked |
 | T301 | Grouping on the toolbar: a button (or buttons) to make an assembly group and a componen... | Open |
 | T303 | Big-model speed check: a 200-board micro-benchmark in tools/ so a data-model or sync jo... | Parked |

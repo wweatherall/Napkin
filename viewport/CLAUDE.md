@@ -76,6 +76,7 @@ evaluator; this side predicts. The top-level CLAUDE.md has the overview; docs/pr
   tunables); standalone, the caller passes the path; tests make their own file. main.gd loads and watches it outside
   test mode (H103); code reads the live tunables (TOOLBAR_ICON_PX, 16-48, is redrawn by `ui.set_icon_px`, H327) (`Inference.snap_px`, `Tool.drag_px`, ...), never the constants,
   which stay the built-in defaults. A test that changes them puts the defaults back (`_apply_preferences(DEFAULTS)`).
+- `profile_library.gd` (H361): the edge profiles Fillet's Profile cut / add offer: presets (from `hello`'s `profiles`), the user library file, a profile's curve as points (`points`, `reflect`).
 - `units.gd`: lengths. `evaluate_length` / `evaluate_pair` give FreeCAD's answer for a typed length at once (a
   port of `worker/length_input.py`; what it declines goes to FreeCAD); `format_length` for showing lengths.
   Keeps the formats, typed-length vocabulary, polygon limits and geometry tolerance from the worker's `hello` reply
