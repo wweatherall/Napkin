@@ -44,3 +44,8 @@ Names: Assembly 1, Component 1; rename by double-clicking the chip.
 1. Rename today's shared-definition "component" to **Linked** (menu label only)? *Recommend yes: one meaning per word.*
 2. Should the plain click default to **Assembly** or **Component**? *Recommend Assembly: it is the safe one (a cut never spreads), and a woodworker who wants a cut to go through makes a Component on purpose.*
 3. Distinguish the kinds by dashed vs solid outline plus a tag (no new colour)? *Recommend yes; alternative is a violet-like new colour, which G07 forbids.*
+
+## William's answers (2026-12-07)
+1. "Component" stays the name of both for now; Claude recommends to the integrator renaming shared-definition (a) to **Linked** later.
+2. The plain click defaults to **Component** (so the toolbar icon starts as Component; Assembly ⌘G, Component ⌥⌘G unchanged in the menu).
+3. Dashed (assembly) vs solid + tag (component) outline: yes.

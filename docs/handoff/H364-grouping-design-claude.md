@@ -43,3 +43,7 @@ Request (design only, no app code):
 Result line: your proposal's path and its one-line pitch.
 
 Kind: research
+
+Result: docs/proposals/T301-grouping-claude.md: one Group button with arrow (Component default, Assembly, Ungroup, Explode, Make unique); kinds told apart by dashed vs solid outline, no new colour. Recommendation to integrator: later rename the shared-definition "component" to "Linked".
+
+Status: answered
