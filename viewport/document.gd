@@ -45,7 +45,7 @@ const OP_PREFIXES := {
 	"property_edit": "pr", "rename": "rn", "fit": "ft", "unfit": "uf",
 	"rect": "r", "circle": "r", "polygon": "r", "line": "r", "arc": "r",
 	"new_board": "nb", "push_pull": "pp", "resize_stock": "rs",
-	"mirror": "m", "move": "mv", "make_unique": "mu", "detach": "dt", "make_assembly": "as", "ungroup": "ug", "array_number": "an", "fillet": "fl", "solid": "sb",
+	"mirror": "m", "move": "mv", "make_unique": "mu", "detach": "dt", "make_assembly": "as", "ungroup": "ug", "array_number": "an", "fillet": "fl", "chamfer": "ch", "solid": "sb",
 	"set_material": "sm", "turn_grain": "tg", "hide": "hd", "delete": "del",
 }
 

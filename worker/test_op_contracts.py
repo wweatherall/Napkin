@@ -187,6 +187,11 @@ def _prepare_op(m, op_id, contract, include_optional, shared):
     elif op_type == "fillet":
         bid = _make_board(m, "filleted")
         op["targets"] = [{"body": bid, "a": [0.0, 0.0, 18.0], "b": [100.0, 0.0, 18.0]}]
+    elif op_type == "chamfer":
+        bid = _make_board(m, "chamfered")
+        if include_optional:
+            op["kind"] = "distances"
+        op["targets"] = [{"body": bid, "a": [0.0, 0.0, 18.0], "b": [100.0, 0.0, 18.0]}]
     elif op_type == "resize_stock":
         bid = _make_board(m, "rs")
         op["target"] = {"face": {"body": bid, "normal": [0.0, 0.0, 1.0], "point": [50.0, 25.0, 18.0]}}

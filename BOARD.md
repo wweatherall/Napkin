@@ -72,8 +72,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H356 | medium, Claude | **Done**: for review (claude) | Chamfer, a variant of the Fillet tool | [H356](docs/handoff/H356-chamfer-variant.md) |  |
-| H357 | large | Queued | Edge profiles, router style: probe and design first | [H357](docs/handoff/H357-edge-profiles-design.md) | H356 |
+| H357 | large | **Ready** | Edge profiles, router style: probe and design first | [H357](docs/handoff/H357-edge-profiles-design.md) |  |
 
 <!-- end of job table -->
 

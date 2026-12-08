@@ -22,3 +22,4 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H265-export-probe | export time on a 200-board model (build200.py makes it) | T216's job result |
 | H270-placement-inventory | every placement FreeCAD keeps on a board, per way of making one; old-file reopen and rebuild | docs/proposals/T183-placements.md |
 | H266-mesh-names-warmup | whether mesh bytes survive a reopen; the worker's reload time; which shader stalls the first Push/Pull | its README |
+| H356-chamfer | which face PartDesign::Chamfer measures Size from per edge, what FlipDirection and Angle do; Part's makeChamfer agrees; the worker's per-edge decision | docs/protocol.md `chamfer` row, worker/fillet.py header |

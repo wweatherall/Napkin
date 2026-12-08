@@ -9,27 +9,81 @@ extends "res://tools/tool.gd"
 ## is left out and the status line says which and why (I71's way); none fits: nothing is made, saying why. FreeCAD is
 ## the judge: what it refuses comes back as a rejection. The draft shows at once (G01): straight convex edges
 ## rounded in the board's mesh; FreeCAD's answer replaces it with the wave.
+## Chamfer (H356, I98) is the tool's second variant (the toolbar arrow, or F again): the same picks, and a typed
+## `6` (equal distance), `6,10` (two distances) or `6,30°` (a distance and an angle; `6,30d` and `6,30deg` work too).
+## The first distance is measured on the edge's reference face (the upper one: the larger outward z, then y, then
+## x, as the worker works it out); Tab flips it to the other face, said in the hint. One `chamfer` op; the draft
+## (straight convex edges at a right angle) is a flat bevel cut like the fillet's rounded strip.
 ## Context-only (A40). Entry points: Tool event methods, rows (tests), remove_row, hover_row.
 
 const TOOL := {"id": "fillet", "label": "Fillet", "tip": "Fillet (F)", "key": KEY_F, "order": 42}   # the toolbar, the Tools menu and the key (tool_registry.gd)
+
+const VARIANTS := [
+	{"id": "fillet", "label": "Fillet", "keys": "F", "icon": "fillet"},
+	{"id": "chamfer", "label": "Chamfer", "keys": "F, F", "icon": "chamfer"},
+]   # T290, H356: the toolbar arrow and the Tools submenu
 
 const AMBER := Color(0.95, 0.6, 0.05)
 const BLUE := Color(0.1, 0.45, 1.0)
 const ARC_STEPS := 4          # facets in a draft rounding: each one draws a line until FreeCAD's mesh replaces it
 const CURVE_DEG := 30.0         # feature pieces meeting at under this angle (and over 0.5°) are one curved edge
 
+var chamfer := false            # the Chamfer variant (kept between tools, like Push/Pull's)
+var flip := false               # Tab: the first distance on the edge's other face (this pick list only)
 var rows: Array = []            # {label, kind: "edge"|"face"|"board", key, edges: [{body, a, b}]}
 var state: Dictionary:          # what the measurements box compares while a length waits for FreeCAD
-	get: return {"rows": rows.map(func(r): return r.key)}
+	get: return {"rows": rows.map(func(r): return r.key), "chamfer": chamfer, "flip": flip}
 var _hover := -1
 
 
 func hint() -> String:
+	if chamfer:
+		return "Chamfer: click edges or faces to list them (double-click: the whole board), type a distance (6), two (6,10) or a distance and angle (6,30°) and Return. First distance on the %s face; Tab for the %s. Esc clears the list" % [
+			"lower" if flip else "upper", "upper" if flip else "lower"]
 	return "Fillet: click edges or faces to list them (double-click: the whole board), type a radius and Return. Esc clears the list"
 
 
 func vcb_label() -> String:
-	return "Radius"
+	return "Distance" if chamfer else "Radius"
+
+
+func variant() -> String:
+	return "chamfer" if chamfer else "fillet"
+
+
+func set_variant(id: String) -> void:
+	chamfer = id == "chamfer"
+	flip = false
+	if ctx == null: return
+	ctx.ui.refresh_hint()
+	ctx.ui.refresh_measurements()
+	ctx.ui.refresh_tip(ctx.pick.cursor())
+
+
+func toolbar_hint() -> String:
+	return "F = %s" % ("Fillet" if chamfer else "Chamfer")
+
+
+func accepts_pair() -> bool:
+	return chamfer
+
+
+func accepts(ch: String) -> bool:
+	"""Chamfer's angle takes a degree sign after the number (6,30°)."""
+	return super.accepts(ch) or (chamfer and ch == "°" and ctx.ui.typed_text().contains(","))
+
+
+func key(e: InputEventKey) -> bool:
+	"""F again switches Fillet and Chamfer; Tab (Chamfer) puts the first distance on the other face."""
+	if e.ctrl_pressed or e.meta_pressed or e.alt_pressed or not ctx.ui.typed_text().is_empty(): return false
+	if e.keycode == KEY_F:
+		set_variant("fillet" if chamfer else "chamfer")
+		return true
+	if e.keycode == KEY_TAB and chamfer:
+		flip = not flip
+		ctx.ui.refresh_hint()
+		return true
+	return false
 
 
 func busy() -> bool:
@@ -39,6 +93,7 @@ func busy() -> bool:
 func reset() -> void:
 	var had := not rows.is_empty()
 	rows = []
+	flip = false
 	_hover = -1
 	if ctx == null: return
 	ctx.view.clear_see_through()
@@ -206,19 +261,35 @@ func double_click(screen: Vector2) -> void:
 
 # ---------------- the fillet ----------------
 
+func _parse(txt: String) -> Dictionary:
+	"""What was typed, lengths already in mm: {size} for Fillet's radius or Chamfer's equal distance; Chamfer's
+	"a,b" is {size, size2} and "a,30d" {size, angle} (measure_box.gd sends the angle as degrees and a `d`)."""
+	var parts := txt.split(",")
+	var out := {"size": float(parts[0])}
+	if chamfer and parts.size() == 2:
+		if parts[1].ends_with("d"): out["angle"] = float(parts[1].trim_suffix("d"))
+		else: out["size2"] = float(parts[1])
+	return out
+
+
 func typed(txt: String) -> void:
-	var r := float(txt)
+	var name := "Chamfer" if chamfer else "Fillet"
+	var spec := _parse(txt)
+	var r: float = spec.size
 	if rows.is_empty():
-		ctx.ui.show_rejection("Fillet: pick edges, faces or boards to round first")
+		ctx.ui.show_rejection("%s: pick edges, faces or boards to %s first" % [name, "chamfer" if chamfer else "round"])
 		return
-	if not (r > 0.0):
-		ctx.ui.show_rejection("Fillet: the radius must be more than zero")
+	if not (r > 0.0) or (spec.has("size2") and not (spec.size2 > 0.0)):
+		ctx.ui.show_rejection("%s: the %s must be more than zero" % [name, "distance" if chamfer else "radius"])
+		return
+	if spec.has("angle") and not (spec.angle > 0.0 and spec.angle < 90.0):
+		ctx.ui.show_rejection("Chamfer: the angle must be between 0 and 90 degrees")
 		return
 	var edges := _unique_edges()
 	var fits := []
 	var left_out := {}          # [board, room] -> edges left out
 	for e in edges:
-		var room := _too_big(e, r, edges)
+		var room := _too_big(e, spec, edges)
 		if room < 0.0:
 			fits.append(e)
 			continue
@@ -230,15 +301,23 @@ func typed(txt: String) -> void:
 		notes.append("%s won't fit %d edge%s of %s: the face beside %s only %s across" % [ctx.ui.format_length(r), n,
 			"" if n == 1 else "s", ctx.model.board_name(key[0]), "it is" if n == 1 else "them is", ctx.ui.format_length(key[1])])
 	if fits.is_empty():
-		ctx.ui.show_rejection("Fillet: nothing rounded. %s" % "; ".join(notes))
+		ctx.ui.show_rejection("%s: nothing %s. %s" % [name, "chamfered" if chamfer else "rounded", "; ".join(notes)])
 		return
 	var targets := fits.map(func(e): return {"body": e.body, "a": Geo.arr3(e.a), "b": Geo.arr3(e.b)})
-	var op := ctx.document.append({"type": "fillet", "targets": targets, "radius": r})
+	var op: Dictionary
+	if chamfer:
+		var body := {"type": "chamfer", "targets": targets, "size": r}
+		if spec.has("size2"): body.merge({"kind": "distances", "size2": spec.size2})
+		if spec.has("angle"): body.merge({"kind": "angle", "size2": spec.angle})
+		if flip: body["flip"] = true
+		op = ctx.document.append(body)
+	else:
+		op = ctx.document.append({"type": "fillet", "targets": targets, "radius": r})
 	if op.is_empty(): return
-	_present(op, fits, r)
+	_present(op, fits, spec)
 	reset()
 	if not notes.is_empty():
-		ctx.ui.show_status("Fillet: left out what won't fit. %s" % "; ".join(notes))
+		ctx.ui.show_status("%s: left out what won't fit. %s" % [name, "; ".join(notes)])
 	ctx.document.sync()
 
 
@@ -294,6 +373,29 @@ func _setback(info: Dictionary, r: float) -> float:
 	return r * tan(turn * 0.5)
 
 
+func _setbacks(info: Dictionary, spec: Dictionary) -> Array:
+	"""How far along each of the edge's two faces (in `info.faces` order) the cut reaches: a fillet's setback on both;
+	a chamfer's first distance on the reference face (flipped by Tab), the other distance or the angle's on the other."""
+	if not chamfer:
+		var s := _setback(info, spec.size)
+		return [s, s]
+	var first_is_0 := _reference_is_first(info.faces[0].normal, info.faces[1].normal) != flip
+	var other: float = spec.size
+	if spec.has("size2"): other = spec.size2
+	elif spec.has("angle"):
+		var theta := deg_to_rad(spec.angle)
+		var turn := acos(clampf(info.faces[0].normal.dot(info.faces[1].normal), -1.0, 1.0))
+		other = spec.size * sin(theta) / sin(PI - turn + theta)         # the triangle's law of sines
+	return [spec.size, other] if first_is_0 else [other, spec.size]
+
+
+static func _reference_is_first(n0: Vector3, n1: Vector3) -> bool:
+	"""Whether face 0 is the reference face: the larger outward normal by z, then y, then x (the worker's rule)."""
+	for k in [2, 1, 0]:
+		if absf(n0[k] - n1[k]) > 1e-6: return n0[k] > n1[k]
+	return true
+
+
 func _convex(info: Dictionary) -> bool:
 	return info.faces[0].into.dot(info.faces[1].normal) < 0.0
 
@@ -307,13 +409,14 @@ static func _inside(tris: PackedVector3Array, p: Vector3) -> bool:
 	return hits % 2 == 1
 
 
-func _too_big(e: Dictionary, r: float, all: Array) -> float:
+func _too_big(e: Dictionary, spec: Dictionary, all: Array) -> float:
 	"""The room the radius doesn't fit in on this edge (mm), or -1 when it fits (or only FreeCAD can tell): the
 	narrower face beside it, halved when the edge across that face is being rounded too."""
 	var info := _edge_info(e)
 	if info.is_empty(): return -1.0
-	var s := _setback(info, r)
-	for f in info.faces:
+	var ss := _setbacks(info, spec)
+	for fi in 2:
+		var f: Dictionary = info.faces[fi]
 		var room: float = f.width
 		for other in all:
 			if other == e or other.body != e.body: continue
@@ -322,7 +425,7 @@ func _too_big(e: Dictionary, r: float, all: Array) -> float:
 			if absf(od.dot(info.along)) < 0.999: continue
 			if absf((oa - Vector3(e.a)).dot(f.normal)) < 0.01 and absf((oa - Vector3(e.a)).dot(f.into) - f.width) < 0.01:
 				room = f.width * 0.5
-		if s >= room - 1e-6: return room
+		if ss[fi] >= room - 1e-6: return room
 	return -1.0
 
 
@@ -367,7 +470,7 @@ static func _chains(segs: PackedVector3Array) -> Array:
 
 # ---------------- the draft (G01) ----------------
 
-func _present(op: Dictionary, edges: Array, r: float) -> void:
+func _present(op: Dictionary, edges: Array, spec: Dictionary) -> void:
 	var by_body := {}
 	for e in edges:
 		if not by_body.has(e.body): by_body[e.body] = []
@@ -375,19 +478,66 @@ func _present(op: Dictionary, edges: Array, r: float) -> void:
 	var pieces := []
 	var all := PackedVector3Array()
 	var origin := Vector3.ZERO
+	var r: float = spec.size
 	for body in by_body:
 		var tris := ctx.model.triangles(body)
 		var items := []
 		for e in by_body[body]:
 			var info := _edge_info(e)
 			if info.is_empty() or not _convex(info): continue
-			items.append({"a": Vector3(e.a), "info": info, "s": _setback(info, r)})
-		tris = rounded(tris, items, r)
+			var ss := _setbacks(info, spec)
+			# a chamfer's draft is for square edges; FreeCAD's answer handles the rest
+			if chamfer and absf(info.faces[0].normal.dot(info.faces[1].normal)) > 0.01: continue
+			items.append({"a": Vector3(e.a), "info": info, "s": ss[0], "s1": ss[1]})
+		tris = chamfered(tris, items) if chamfer else rounded(tris, items, r)
 		pieces.append({"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": body, "replace": true})
 		all.append_array(tris)
 	var first: Dictionary = edges[0]
 	origin = (Vector3(first.a) + Vector3(first.b)) * 0.5
 	ctx.view.present_draft(op, pieces, {"origin": origin, "tris": all, "is_new": false, "bodies": by_body.keys(), "attach": "drafts"})
+
+
+static func chamfered(tris: PackedVector3Array, items: Array) -> PackedVector3Array:
+	"""The board's triangles with straight square convex edges bevelled (H356). items: {a, info, s, s1} where s is how far
+	the bevel reaches along face 0 and s1 along face 1. Each edge's corner strip is cut out first, as for `rounded`;
+	then each flat bevel is added, its ends a mitre where another bevel meets it and otherwise a small closing triangle."""
+	var out := tris
+	for it in items: out = _cut(out, it)
+	var ends := _ends(items, -1.0)
+	for i in items.size(): out.append_array(_bevel(items[i], ends[i]))
+	return out
+
+
+static func _bevel(it: Dictionary, ends: Array) -> PackedVector3Array:
+	var a: Vector3 = it.a
+	var info: Dictionary = it.info
+	var f0: Dictionary = info.faces[0]
+	var f1: Dictionary = info.faces[1]
+	var a0: Vector3 = Vector3(f0.into) * it.s
+	var a1: Vector3 = Vector3(f1.into) * it.s1
+	var out := PackedVector3Array()
+	var span: Vector3 = info.along * info.length
+	var p0: Vector3 = a + a0
+	var p1: Vector3 = a + a1
+	var outward: Vector3 = Vector3(f0.normal) + Vector3(f1.normal)
+	for half in [[p0, p1, p1 + span], [p0, p1 + span, p0 + span]]:
+		var poly: Array = half
+		for e in 2:
+			if ends[e].kind == "mitre": poly = _clip(poly, -ends[e].m, -Vector3(ends[e].m).dot(ends[e].v))
+		var fan := PackedVector3Array()
+		_fan(poly, fan)
+		for i in range(0, fan.size(), 3): _facing(out, fan[i], fan[i + 1], fan[i + 2], outward)
+	for e in 2:                 # a lone end: the end face's corner square, less the bevel, is the triangle left
+		if ends[e].kind != "cap": continue
+		var c: Vector3 = a + (info.along * info.length if e == 1 else Vector3.ZERO)
+		_facing(out, c + a0, c + a1, c + a0 + a1, info.along * (1.0 if e == 1 else -1.0))
+	return out
+
+
+static func _facing(out: PackedVector3Array, p: Vector3, q: Vector3, w: Vector3, dir: Vector3) -> void:
+	"""One triangle, wound so its front faces `dir`."""
+	if (q - p).cross(w - p).dot(dir) < 0.0: out.append_array([p, w, q])
+	else: out.append_array([p, q, w])
 
 
 static func rounded(tris: PackedVector3Array, items: Array, r: float) -> PackedVector3Array:
@@ -484,10 +634,11 @@ static func _cut(tris: PackedVector3Array, it: Dictionary) -> PackedVector3Array
 	var a: Vector3 = it.a
 	var info: Dictionary = it.info
 	var s: float = it.s
+	var s1: float = it.get("s1", s)           # a chamfer reaches a different way along each face
 	var f0: Dictionary = info.faces[0]
 	var f1: Dictionary = info.faces[1]
 	var eps := 1e-4
-	var planes := [[f0.into, f0.into.dot(a) + s], [f1.into, f1.into.dot(a) + s],
+	var planes := [[f0.into, f0.into.dot(a) + s], [f1.into, f1.into.dot(a) + s1],
 		[-info.along, -info.along.dot(a) + eps], [info.along, info.along.dot(a) + info.length + eps]]
 	var out := PackedVector3Array()
 	for i in range(0, tris.size(), 3):

@@ -582,3 +582,7 @@
 ### 2026-12-07 20:33 — H353 (gemini, 4b5c1488-c787-4145-bcc4-ab8650085e2a, first submit)
 - **How was working on this job in our code base?** Crystal-clear brief with exact acceptance checks and budget caps; the integrator's mid-job catch on the hung monolithic GUI test saved time and led cleanly to the per-module comparison.
 - **Any improvements you can think of?** For future FreeCAD pixi worktrees, building baseline and patched from the same source path or setting ccache path-rewriting per-worktree avoids ccache misses across src vs src-baseline, and running GUI tests per-module with a timeout from the start avoids FreeCAD's upstream macOS BIM dialog hang.
+
+### 2026-12-07 20:41 — H356 (claude, claude-larch-1207-201605, first submit)
+- **How was working on this job in our code base?** Brief was clear. The one hidden trap: FreeCAD's Chamfer measures Size from a face order that differs per edge, so the brief's 'first distance on the reference face' needed a geometric rule plus a per-edge probe; a note about that in the brief would have saved a probe round. The op-contract sample test needs special-casing for any op with a mode string.
+- **Any improvements you can think of?** Quick test prints nothing for passing steps, so confirming that my new steps ran meant running Godot by hand; a --section flag or a printed per-section pass count would help. The 'full' feature run on every new-file change (no coverage mapping) added ~2 minutes.

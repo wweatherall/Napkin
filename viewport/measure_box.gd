@@ -301,7 +301,17 @@ func apply() -> void:
 				txt = txt.left(-1).strip_edges()
 			var wants_pair: bool = tool == "rect" and (not active.has_method("expects_pair") or active.expects_pair())
 			var allow_pair: bool = wants_pair or (tool == "rect" and active.has_method("accepts_pair") and active.accepts_pair())
-			var pair_input: bool = wants_pair or (allow_pair and txt.contains(","))
+			# Chamfer's "6,10" is two distances and "6,30°" a distance and an angle (the angle stays degrees: `d` after it)
+			var chamfering: bool = tool == "fillet" and active.has_method("accepts_pair") and active.accepts_pair() and txt.contains(",")
+			if chamfering:
+				var bits := txt.split(",")
+				var tail := bits[1].strip_edges().to_lower() if bits.size() == 2 else ""
+				var angle := RegEx.create_from_string("^([0-9]*\\.?[0-9]+)\\s*(°|deg|d)$").search(tail)
+				if angle != null:
+					suffix = ",%sd" % angle.get_string(1)
+					txt = bits[0].strip_edges()
+					chamfering = false
+			var pair_input: bool = wants_pair or chamfering or (allow_pair and txt.contains(","))
 			var texts := txt.split(",") if pair_input else PackedStringArray([txt])
 			var du := default_unit()
 			# Worked out here, at once, the way FreeCAD would (units.gd evaluate_length: 150, 3/4", 1' 6 1/2",
