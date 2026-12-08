@@ -79,7 +79,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H362 | medium, Claude | Queued | The graph-paper profile editor | [H362](docs/handoff/H362-profile-editor.md) | H361, H363 |
 | H363 | medium, Claude | In progress (claude since 21:28) | Curve: FreeCAD Sketcher's B-spline by control points, a variant of the Line tool | [H363](docs/handoff/H363-curve-line-variant.md) |  |
 | H364 | medium, Claude | **Ready** | Design contest, Claude's entry: grouping boards from the toolbar | [H364](docs/handoff/H364-grouping-design-claude.md) |  |
-| H365 | medium, Gemini | Waiting on William (gemini): H365 proposal ready in docs/proposals/T301-grouping-gemini.md (with mock-up docs/proposals/T301-grouping-gemini.svg). Three questions: (1) Unify both single-board linked definition and multi-board App::Part under 'Component', with 'Assembly' (⌘G) as the loose group (Recommended)? (2) Main Group button repeats last picked (Make Assembly or Make Component, defaulting to Make Assembly) like Solid ▾ (Recommended)? (3) Distinguish Assembly vs Component by dashed vs solid blue bounding boxes + teal on linked siblings (Recommended)? | Design contest, Gemini's entry: grouping boards from the toolbar | [H365](docs/handoff/H365-grouping-design-gemini.md) |  |
+| H365 | medium, Gemini | **Done**: for review (gemini) | Design contest, Gemini's entry: grouping boards from the toolbar | [H365](docs/handoff/H365-grouping-design-gemini.md) |  |
 
 <!-- end of job table -->
 

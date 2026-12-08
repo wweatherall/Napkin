@@ -2312,9 +2312,13 @@ def _close_merged_windows(root, now=None, out=print, closer=None, alive_fn=None,
         return
     closed = []
     for jid, idx, w in targets:
-        if w.get("tty") and window_tty_fn(w["id"]) != w["tty"]:
-            closed.append((jid, idx))      # gone, or its tty belongs to another window now: end nothing
-            continue
+        if w.get("tty"):
+            now_tty = window_tty_fn(w["id"])
+            if now_tty is None:
+                continue                   # Terminal didn't answer (a locked Mac): try again next pass
+            if now_tty != w["tty"]:
+                closed.append((jid, idx))  # gone, or its tty belongs to another window now: end nothing
+                continue
         pids = []
         if isinstance(w.get("pid"), int) and w["pid"] > 1 and w["pid"] != os.getpid() and not _is_shell(w["pid"]):
             pids.append(w["pid"])   # a recorded pid that is the window's own shell now never ends on SIGTERM (H294)
@@ -2335,6 +2339,9 @@ def _close_merged_windows(root, now=None, out=print, closer=None, alive_fn=None,
         if any(alive_fn(p) for p in pids):
             continue  # process hasn't ended yet; wait for next poll instead of closing with live work
         if closer(w["id"]) == 0:
+            sleep(0.5)
+            if w.get("tty") and window_tty_fn(w["id"]) == w["tty"]:
+                continue     # Terminal took the close and kept the window (27 left open overnight, 2026-12-07): retry
             out(f"{hhmm(now)} closed window {w['id']} for {jid or w.get('job', '?') + ' (launch timed out)'}")
             closed.append((jid, idx))
     if closed:
