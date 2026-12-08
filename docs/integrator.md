@@ -236,6 +236,9 @@ the scorecard’s relative finding margin in `tools/hopper_settings.toml`.
   `tests/reference/` asks for main's run of the same suite first, so a difference already on main isn't taken for
   the job's (H308 nearly took H330's Move volumes for its own). A brief about merge conflicts says whether clashes
   in `BOARD.md` and handoff briefs count as unsettled (integrate.py settles those itself).
+- An inventory of the app's features (what the user can do) covers the menu bar and actions too, not only
+  `viewport/tools/`: H354 listed every tool's variants and missed the solid tools, which live only in menus.gd
+  (William, 2026-12-07; H355).
 - From the H352 digest: a brief for work outside the project (a FreeCAD contribution) names that project's
   contribution and AI policy and its known build needs (H349: FreeCAD wants the PR written by William; AppleClang
   was too old). A brief that checks a list "already says X" says which window or file defines the list (H341). A
