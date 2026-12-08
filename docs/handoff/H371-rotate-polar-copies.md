@@ -1,6 +1,6 @@
 ### H371 — Rotate's polar copies: `5x` and `/5` over a typed angle
 
-Author: Claude (integrator) | Date: 2026-12-08 | Status: queued (after H370) | For: medium
+Author: Claude (integrator) | Date: 2026-12-08 | Status: open | For: medium
 
 Item: T297
 Completes: T297
