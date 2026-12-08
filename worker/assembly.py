@@ -173,10 +173,11 @@ class AssemblyActions:
     def place_assembly(self, assembly, anchor_id=""):
         """Set the assembly frame at its anchor, deriving each offset from the current geometry."""
         members = self.assembly_members(assembly)
-        if not members:
+        leaf_members = list(self.assembly_leaf_members(assembly))
+        if not leaf_members:
             return
         anchor_id = anchor_id or getattr(assembly, "SSAnchor", "")
-        anchor = next((o for o in members if o.BodyId == anchor_id), members[0])
+        anchor = next((o for o in leaf_members if o.BodyId == anchor_id), leaf_members[0])
         pose = self.assembly_pose(assembly)
         if pose is None:
             pose = self.doc.addObject("App::Placement", "AssemblyPosition")
@@ -202,6 +203,11 @@ class AssemblyActions:
                 pose.setExpression(f"Placement.Base.{c}", f"{value} * 1 mm" if path == "Base" else value)
         for obj in members:
             self.bind_assembly_member(obj, assembly)
+        for sub in assembly.Group:
+            if getattr(sub, "SSRole", "") == "assembly":
+                sub_pose = self.assembly_pose(sub)
+                if sub_pose is not None and sub_pose is not pose:
+                    self.follow_assembly(sub_pose, "Placement.Base", pose)
 
     def place_assembly_in_row(self, assembly, arrays):
         anchor = getattr(assembly, "SSAnchor", "")
@@ -236,28 +242,36 @@ class AssemblyActions:
         if aid in self.assemblies():
             raise OpError(f"assembly '{aid}' already exists", about=[aid])
         members = [self.body(t) for t in op["targets"]]
+        selected = {obj.BodyId for obj in members}
+        nodes = []
+        seen_nodes = set()
         for obj in members:
-            if self.assembly_of(obj) is not None:
-                raise OpError(f"'{obj.BodyId}' is already in an assembly", about=[obj.BodyId])
+            home = self.assembly_of(obj)
+            if home is not None:
+                while (parent := self.assembly_of(home)) is not None and all(
+                        m.BodyId in selected for m in self.assembly_leaf_members(parent)):
+                    home = parent
+                if not all(m.BodyId in selected for m in self.assembly_leaf_members(home)):
+                    raise OpError(f"'{obj.BodyId}' is already in an assembly", about=[obj.BodyId])
+                if self.assembly_of(home) is not None:
+                    raise OpError(f"'{obj.BodyId}' is already in an assembly", about=[obj.BodyId])
+                if home.Name not in seen_nodes:
+                    seen_nodes.add(home.Name)
+                    nodes.append(home)
+                continue
+            ref = self.board(obj)
+            node = ref.row_host if ref.is_station else obj
+            if node.Name not in seen_nodes:
+                seen_nodes.add(node.Name)
+                nodes.append(node)
         g = self.doc.addObject("App::DocumentObjectGroup", "Assembly")
         g.Label = op.get("name", aid)
         add_props(g, SSRole="assembly", AssemblyId=aid)
-        added_arrays = set()
-        for obj in members:
-            ref = self.board(obj)
-            if ref.is_station:
-                target = ref.row_host
-                if target.Name not in added_arrays:
-                    added_arrays.add(target.Name)
-                    for other in target.InList:
-                        if other.TypeId == "App::DocumentObjectGroup":
-                            other.removeObject(target)
-                    g.addObject(target)
-                continue
-            for other in obj.InList:
+        for node in nodes:
+            for other in list(node.InList):
                 if other.TypeId == "App::DocumentObjectGroup":
-                    other.removeObject(obj)
-            g.addObject(obj)
+                    other.removeObject(node)
+            g.addObject(node)
         if members:
             def nearest_corner(obj):
                 box = self.world_shape(obj).BoundBox
@@ -316,7 +330,8 @@ class AssemblyActions:
             if leaving == members:
                 for other in self.doc.Objects:      # nothing else may keep following the pose that goes
                     if other is not pose and self.follows_motion(other, pose):
-                        self.clear_motion(other, self.board(other).motion_path, pose)
+                        path = "Placement.Base" if other.TypeId == "App::Placement" else self.board(other).motion_path
+                        self.clear_motion(other, path, pose)
                 if pose is not None:
                     self.doc.removeObject(pose.Name)
                 self.doc.removeObject(g.Name)

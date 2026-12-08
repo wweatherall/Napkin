@@ -15,7 +15,7 @@ var m: Main:
 # needs no edit here; list it only to pin its lane or order. A listed name with no file is a failure.
 const QUICK_LANES := [
 	["push", "faces", "snap", "hash", "units"],
-	["move", "hole", "registry"],
+	["move", "hole", "registry", "groups"],
 	["linked", "mirrorgroup", "faceplane", "protocol", "hide", "press", "selection"],
 	["undo", "outside_save", "small", "preferences", "tilt"],
 	["reject", "trackpad", "models", "worker", "rect", "save_failure", "properties"],

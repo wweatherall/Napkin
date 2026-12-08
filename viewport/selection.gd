@@ -291,18 +291,38 @@ func mirror_plane_of_context() -> Array:
 
 func outside_push_scope(bid: String) -> bool:
 	if bid == "" or context != "": return false
-	return unit_of(bid).get("kind", "") in ["row", "component"] \
-		or assembly_kind.get(body_assembly.get(bid, ""), "") == "component"
+	if unit_of(bid).get("kind", "") == "row": return true
+	var aid: String = body_assembly.get(bid, "")
+	if aid == "": return false   # I103 (3): a loose linked copy has no outside
+	return body_family.get(bid, "") != "" or assembly_kind.get(aid, "") == "component"
 
 
 func edit_blocked(bid: String) -> bool:
-	"""From outside, an assembly's boards are edited by entering it (SketchUp)."""
-	var aid: String = body_assembly.get(bid, "")
-	if aid != "" and not outside_push_scope(bid) and (unit_of(bid).kind == "assembly"
-		or (not context.begins_with("assembly:") and not context.begins_with("component:"))):
-		say.emit("Double-click the assembly (Select tool) to edit inside it")
+	"""I103: groups can be drawn on and cut from outside; only out-of-context boards are blocked."""
+	if bid != "" and not in_context(bid):
+		say.emit("Press Esc to leave this group before editing outside it")
 		return true
 	return false
+
+
+func cut_reach(bid: String) -> Array:
+	"""I103: boards a Push/Pull cut on `bid` may reach (selected boards, else the outermost group under context)."""
+	if bid == "": return []
+	var selected := selection.filter(func(b): return drawing_owner.call(b) == null)
+	if not selected.is_empty():
+		return selected
+	var path: Array = _level_paths.get(bid, [])
+	var depth := context_path().size()
+	if body_assembly.has(bid) and path.size() > depth:
+		for i in range(depth, path.size()):
+			if path[i].kind == "assembly":
+				return members_of(path[i].id).duplicate()
+	var aid: String = body_assembly.get(bid, "")
+	if aid != "":
+		if context == "" or context.begins_with("row:"):
+			return members_of(aid).duplicate()
+		return [bid]
+	return []
 
 
 func siblings_of(bid: String) -> Array:
@@ -498,8 +518,8 @@ func ungroup_targets() -> Array:
 
 func is_mirror_group(assembly: String) -> bool:
 	"""A mirror group contains mirror copies directly or in nested face-pull components."""
-	if _assembly_parents.values().has(assembly): return true
 	if assembly_kind.has(assembly): return assembly_kind[assembly] == "mirror"
+	if _assembly_parents.values().has(assembly): return true
 	return members_of(assembly).any(func(b): return body_mirror_plane.has(b))
 
 

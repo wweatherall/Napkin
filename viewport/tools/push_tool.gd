@@ -569,6 +569,8 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 			elif not free_board or on == "":
 				if ctx.selection.context_assembly() != "":
 					op["assembly"] = ctx.selection.context_assembly()
+				elif as_separate and ctx.selection.assembly_of(on) != "":
+					op["assembly"] = ctx.selection.assembly_of(on)
 				elif as_separate:
 					op["group"] = ctx.document.next_id("a")
 				if as_separate: op["share_piece"] = true
@@ -578,6 +580,9 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 		else:
 			op = {"type": "push_pull", "target": target, "distance": d}
 			if outside: op["outside"] = true
+			if d < 0:
+				var reach := ctx.selection.cut_reach(on)
+				if not reach.is_empty(): op["reach"] = reach
 			var depths: Array = state.get("depths", [])
 			if d < 0 and not depths.is_empty() and absf(d - float(depths.back())) < 0.01:
 				op["through"] = true        # to the opposite face: FreeCAD keeps it through if the board changes (I24)
