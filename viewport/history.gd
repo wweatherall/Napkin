@@ -64,7 +64,7 @@ func redo() -> void:
 	if op.is_empty():
 		m._say_status("Nothing to redo")
 		return
-	if op.type in ["line", "arc"]:
+	if op.type in ["line", "arc", "curve"]:
 		m.pres.register_line(op)
 	elif op["type"] in ["rect", "circle", "polygon"]:
 		if not m.rects.has(op["id"]): m._register_rect(op)

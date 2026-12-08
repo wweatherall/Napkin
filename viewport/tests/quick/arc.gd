@@ -168,6 +168,7 @@ func _rounded_corner() -> void:
 func _angled_corner() -> void:
 	await harness._fresh("arc_angled_corner")
 	await harness._view(Vector3(75, 55, 0), -25, -55, 0.7)
+	m.set_tool("select")      # L on Line itself flips Line and Curve (H363)
 	await harness._key(KEY_L)
 	for point in [Vector3.ZERO, Vector3(180, 0, 0), Vector3(120, 160, 0), Vector3.ZERO]:
 		await harness._click_at(point)
@@ -202,6 +203,7 @@ func _angled_corner() -> void:
 	# The same corner afresh: 90 is its largest radius, computed a hair under in floats.
 	await harness._fresh("arc_largest_fillet")
 	await harness._view(Vector3(75, 55, 0), -25, -55, 0.7)
+	m.set_tool("select")      # L on Line itself flips Line and Curve (H363)
 	await harness._key(KEY_L)
 	for point in [Vector3.ZERO, Vector3(180, 0, 0), Vector3(120, 160, 0), Vector3.ZERO]:
 		await harness._click_at(point)
@@ -221,6 +223,7 @@ func _angled_corner() -> void:
 func _ground_mixed_loop() -> void:
 	await harness._fresh("arc_ground_loop")
 	await harness._view(Vector3(50, 60, 0), -30, -55, 0.85)
+	m.set_tool("select")      # L on Line itself flips Line and Curve (H363)
 	await harness._key(KEY_L)
 	await harness._click_at(Vector3(0, 80, 0))
 	await harness._click_at(Vector3(0, 0, 0))

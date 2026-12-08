@@ -446,7 +446,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T296 | Draw 2D shapes on slanted planes, not only on existing faces or the ground: a tilted dr... | Open |
 | T297 | A Rotate tool: turn boards and drawings about an axis with a protractor, SketchUp style... | Open |
 | T298 | Build edge profiles (I98, H357's approved design): worker ops and presets, Fillet tool ... | On the board (H361, H362) |
-| T299 | Curve: a variant under the Line tool drawing FreeCAD Sketcher's own cubic B-spline by c... | On the board (H363) |
+| T299 | Curve: a variant under the Line tool drawing FreeCAD Sketcher's own cubic B-spline by c... | Open |
 | T300 | Pen tool (later): click for a corner, click-drag for a smooth anchor with mirrored hand... | Parked |
 | T301 | Grouping on the toolbar: a button (or buttons) to make an assembly group and a componen... | Open |
 | T302 | Feedback box: one click saves William's note with a screenshot, his last keys and mouse... | On the board (H366) |

@@ -131,6 +131,7 @@ func _axes_lines_and_along_edge() -> void:
 	await harness._fresh("guides_axes", [], true)
 	m.set_units("mm:0.1")
 	await harness._view(Vector3(280, 40, 0), 0, -75, 0.7)
+	m.set_tool("select")      # L on Line itself flips Line and Curve (H363)
 	await harness._key(KEY_L)
 	await harness._click_at(Vector3(100, -200, 0))
 	await harness._click_at(Vector3(500, -200, 0))

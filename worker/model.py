@@ -762,6 +762,14 @@ class Model(*action_mixins()):
                         if end_a <= start_a:
                             end_a += 2 * math.pi
                         sk.addGeometry(Part.ArcOfCircle(Part.Circle(c, V(0, 0, 1), r), start_a, end_a), False)
+                elif isinstance(curve, Part.BSplineCurve):
+                    # H363: a drawn curve stays one exact B-spline in the board's sketch, trimmed to the edge.
+                    spline = curve.copy()
+                    if abs(edge.FirstParameter - spline.FirstParameter) > 1e-9 or abs(edge.LastParameter - spline.LastParameter) > 1e-9:
+                        spline.segment(edge.FirstParameter, edge.LastParameter)
+                    for i, p in enumerate(spline.getPoles(), 1):
+                        spline.setPole(i, V(p.x, p.y, 0.0))
+                    sk.addGeometry(spline, False)
                 else:
                     pts = edge.discretize(Deflection=0.1)
                     for a, b in zip(pts, pts[1:]):

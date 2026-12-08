@@ -342,6 +342,7 @@ func apply() -> void:
 				m.ui_sync.text = "Evaluating length…"
 	else:
 		vcb = ""
+		if active.has_method("enter_pressed"): active.enter_pressed()    # Return with nothing typed (Curve finishes)
 	update()
 
 

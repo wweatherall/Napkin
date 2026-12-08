@@ -58,10 +58,36 @@ static func polyline_segments(points: PackedVector3Array) -> PackedVector3Array:
 	return segments
 
 
+static func bspline_points(poles: PackedVector3Array, per_span := 16) -> PackedVector3Array:
+	"""The clamped cubic B-spline through the first and last of `poles` (uniform knots), tessellated: the same
+	curve as worker/curve.py (H363, P21 test)."""
+	var n := poles.size()
+	if n < 4: return PackedVector3Array()
+	var knots := PackedFloat64Array()
+	for _i in 4: knots.append(0.0)
+	for i in range(1, n - 3): knots.append(float(i) / (n - 3))
+	for _i in 4: knots.append(1.0)
+	var points := PackedVector3Array()
+	var count := (n - 3) * per_span
+	for step in count + 1:
+		var u := float(step) / count
+		var k := 3
+		while k < n - 1 and u >= knots[k + 1]: k += 1
+		var d: Array[Vector3] = []
+		for j in 4: d.append(poles[j + k - 3])
+		for r in range(1, 4):
+			for j in range(3, r - 1, -1):
+				var lo := knots[j + k - 3]
+				var alpha := (u - lo) / (knots[j + 1 + k - r] - lo)
+				d[j] = d[j - 1].lerp(d[j], alpha)
+		points.append(d[3])
+	return points
+
+
 static func _line_endpoints(op: Dictionary) -> Array[Vector3]:
 	var plane: Dictionary = op.plane.get("on", op.plane)
 	var a: Array = plane.get("point", plane.get("origin", [0, 0, 0]))
-	var b: Array = op.end
+	var b: Array = op.poles[op.poles.size() - 1] if op.type == "curve" else op.end
 	return [Vector3(a[0], a[1], a[2]), Vector3(b[0], b[1], b[2])]
 
 
@@ -80,6 +106,13 @@ func register_line(op: Dictionary, refresh := true) -> void:
 		loose_lines[op.id]["pts"] = points
 		loose_lines[op.id]["mid"] = mid
 		segments = polyline_segments(points)
+	elif op.type == "curve":
+		var poles := PackedVector3Array()
+		for q in op.poles: poles.append(Vector3(q[0], q[1], q[2]))
+		var curve_points := bspline_points(poles)
+		loose_lines[op.id]["pts"] = curve_points
+		loose_lines[op.id]["poles"] = poles
+		segments = polyline_segments(curve_points)
 	var node: MeshInstance3D = pres.lines(segments, Palette.DRAWING_LINE)
 	pres.m.drafts_root.add_child(node)
 	pres.drafts["line:" + op.id] = node
@@ -291,7 +324,7 @@ func rebuild_guides(ops: Array) -> bool:
 func rebuild_rect_drafts(ops: Array, used: Dictionary) -> void:
 	"""After an open: every rectangle's data, and a draft for those not yet pushed out."""
 	for op in ops:
-		if op.type in ["line", "arc"]:
+		if op.type in ["line", "arc", "curve"]:
 			if not loose_lines.has(op.id): register_line(op, false)
 			continue
 		if op["type"] in ["rect", "circle", "polygon"]:
@@ -314,7 +347,7 @@ func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false, nati
 	var changed_lines := false
 	for op in ops:
 		match op.type:
-			"rect", "circle", "polygon", "line", "arc": sources[op.id] = op
+			"rect", "circle", "polygon", "line", "arc", "curve": sources[op.id] = op
 			"move", "delete":
 				for id in op.targets:
 					if not sources.has(id): continue
@@ -353,7 +386,7 @@ func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false, nati
 		rects.erase(id)
 		loose_lines.erase(id)
 		var op: Dictionary = sources[id].duplicate(true)
-		var line: bool = op.type in ["line", "arc"]
+		var line: bool = op.type in ["line", "arc", "curve"]
 		changed_lines = changed_lines or line
 		var edit = edits.get(id, {})
 		if edit == null: continue
@@ -362,8 +395,9 @@ func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false, nati
 		var key := "point" if op.plane.has("on") else "origin"
 		for axis in 3:
 			plane[key][axis] += translation[axis]
-			if line: op.end[axis] += translation[axis]
+			if line and op.has("end"): op.end[axis] += translation[axis]
 			if op.has("mid"): op.mid[axis] += translation[axis]
+			for q in op.get("poles", []): q[axis] += translation[axis]
 		if edit.has("on") and op.plane.has("on"):
 			if edit.on == "":
 				op.plane = {"origin": plane.point, "normal": plane.normal}
@@ -547,7 +581,7 @@ func forget_op(op: Dictionary, ops: Array, used: Dictionary) -> void:
 	var oid: String = op["id"]
 	pres.waves.end_wave(oid)
 	drop_draft(oid)
-	if op.type in ["line", "arc"]:
+	if op.type in ["line", "arc", "curve"]:
 		loose_lines.erase(oid); rects.erase(oid); drop_draft("line:" + oid)
 		_refresh_saved_outlines(ops, used)
 		_refresh_loop_drafts()

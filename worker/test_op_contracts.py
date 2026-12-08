@@ -49,6 +49,8 @@ def _sample_value(spec, fname=""):
             return [5.0, 5.0, 0.0]
         return [10.0, 0.0, 0.0]
     if kind == "[[number, number, number]]":
+        if fname == "poles":
+            return [[0.0, 0.0, 0.0], [10.0, 10.0, 0.0], [20.0, 10.0, 0.0], [30.0, 0.0, 0.0]]
         return [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [10.0, 10.0, 0.0]]
     if kind == "Target":
         return {"rect": "sample_rect"}

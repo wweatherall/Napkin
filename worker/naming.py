@@ -26,7 +26,7 @@ POLYGONS = {
     11: ("Hendecagon", "hendecagonal"), 12: ("Dodecagon", "dodecagonal"),
 }
 PROFILES = {"rect": ("Rectangle", "rectangular"), "circle": ("Circle", "circular"),
-            "line": ("Line", "linear"), "arc": ("Arc", "curved")}
+            "line": ("Line", "linear"), "arc": ("Arc", "curved"), "curve": ("Curve", "curved")}
 STEPS = {"resize_stock": "Pull", "fit": "Fit", "unfit": "Unfit", "mirror": "Mirror",
          "make_assembly": "Group", "make_component": "Make Component", "make_unique": "Make Unique",
          "detach": "Detach", "set_material": "Paint", "turn_grain": "Turn Grain"}
@@ -42,7 +42,7 @@ def _profile(op, obj=None):
         elif getattr(obj, "SSRole", "") == "polygon-profile":
             kind = "polygon"
         elif getattr(obj, "Geometry", []):
-            kind = {"Part::GeomLineSegment": "line", "Part::GeomArcOfCircle": "arc",
+            kind = {"Part::GeomLineSegment": "line", "Part::GeomArcOfCircle": "arc", "Part::GeomBSplineCurve": "curve",
                     "Part::GeomCircle": "circle"}.get(obj.Geometry[0].TypeId)
     if kind == "polygon":
         sides = int(op["sides"]) if "sides" in op else len(obj.Geometry) - 1
