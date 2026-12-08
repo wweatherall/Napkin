@@ -1,6 +1,6 @@
 ### H380 — Worker tooling from the H379 digest: four fixes
 
-Author: Claude (integrator) | Date: 2026-12-08 | Status: open | For: small
+Author: Claude (integrator) | Date: 2026-12-08 | Status: answered | For: small
 
 References: docs/handoff-archive.md H379 (the digest), docs/worker-feedback.md entries for H361, H362, H370, H371.
 
@@ -35,3 +35,10 @@ Result line: one line per item.
 
 Kind: tooling
 Brief effort: files_read=4 questions=0 revisions=0 full=false
+
+Result:
+1. take: on a conflict with main, the stacked worktree is rebuilt from main alone and the note says so (job.py). The merge of main on a clean stack already existed; not exercised by a test (workflow tools get none).
+2. harness `_fresh` resets every tool's variant to its first VARIANTS entry from one loop. Viewport lanes were skipped (screen in use until 17:00): not run in a window.
+3. test_op_contracts: `_prepare_op` prints the traceback naming the op; sample maker knows "finite number"/"finite-number" (Direction was already there). 428 pass.
+4. test_tool_context.gd scans tools/*.gd for `ctx.<cap>.<method>(`; a planted `ctx.pick.bogus_call` failed with file:line, then removed. 220 pass.
+Changed from the brief: none.
