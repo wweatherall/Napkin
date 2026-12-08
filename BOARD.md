@@ -80,6 +80,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H363 | medium, Claude | In progress (claude since 21:28) | Curve: FreeCAD Sketcher's B-spline by control points, a variant of the Line tool | [H363](docs/handoff/H363-curve-line-variant.md) |  |
 | H364 | medium, Claude | **Ready** | Design contest, Claude's entry: grouping boards from the toolbar | [H364](docs/handoff/H364-grouping-design-claude.md) |  |
 | H365 | medium, Gemini | **Done**: for review (gemini) | Design contest, Gemini's entry: grouping boards from the toolbar | [H365](docs/handoff/H365-grouping-design-gemini.md) |  |
+| H366 | medium | **Ready** | Feedback box: William's note plus what just happened, in one saved bundle | [H366](docs/handoff/H366-feedback-box.md) |  |
 
 <!-- end of job table -->
 

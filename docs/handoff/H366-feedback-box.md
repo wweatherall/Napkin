@@ -1,6 +1,6 @@
 ### H366 — Feedback box: William's note plus what just happened, in one saved bundle
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: open
+Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: medium
 
 Completes: T302
 

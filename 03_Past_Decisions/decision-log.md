@@ -448,7 +448,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T299 | Curve: a variant under the Line tool drawing FreeCAD Sketcher's own cubic B-spline by c... | On the board (H363) |
 | T300 | Pen tool (later): click for a corner, click-drag for a smooth anchor with mirrored hand... | Parked |
 | T301 | Grouping on the toolbar: a button (or buttons) to make an assembly group and a componen... | On the board (H364, H365) |
-| T302 | Feedback box: one click saves William's note with a screenshot, his last keys and mouse... | Open |
+| T302 | Feedback box: one click saves William's note with a screenshot, his last keys and mouse... | On the board (H366) |
 
 ## Tunables
 
