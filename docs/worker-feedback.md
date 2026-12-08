@@ -586,3 +586,7 @@
 ### 2026-12-07 20:41 — H356 (claude, claude-larch-1207-201605, first submit)
 - **How was working on this job in our code base?** Brief was clear. The one hidden trap: FreeCAD's Chamfer measures Size from a face order that differs per edge, so the brief's 'first distance on the reference face' needed a geometric rule plus a per-edge probe; a note about that in the brief would have saved a probe round. The op-contract sample test needs special-casing for any op with a mode string.
 - **Any improvements you can think of?** Quick test prints nothing for passing steps, so confirming that my new steps ran meant running Godot by hand; a --section flag or a printed per-section pass count would help. The 'full' feature run on every new-file change (no coverage mapping) added ~2 minutes.
+
+### 2026-12-07 21:06 — H358 (claude, 4c295c8e-7ad6-43bf-986e-c0eaf242598e, first submit)
+- **How was working on this job in our code base?** Brief was clear; the reading path was enough. Probing needed no app code. The wait gave an answer to all five questions.
+- **Any improvements you can think of?** A probes/ common helper for placed sketches in a Body would save the next probe writing one; the Group[-1] trap is worth a line in worker/CLAUDE.md.
