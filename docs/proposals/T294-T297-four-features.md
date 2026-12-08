@@ -36,3 +36,10 @@ By value for woodworking, then effort (S small, M medium, L large):
 3. **Connect**: which did you mean first, a loft between shapes (transition) or a sweep along a path (a bent part)? I'd build the loft first.
 4. **To a point**: apex by dragging from the drawing's centre only, or any point in space (free apex)?
 5. Order: Rotate, Slant, Connect, Point? Or a different one?
+
+## William's answers (2026-12-07, through job.py wait)
+1. Rotate: 15° snap and key Q, yes.
+2. Slant: a Tab step inside Rectangle, Circle, Polygon and Line.
+3. Connect: look into both, so the loft and the sweep are both kept (two variants); no order was given between them.
+4. To a point: both ways. A free apex, and a "locked on" version that snaps to a vertex, edge or the profile centre.
+5. Order Rotate, Slant, Connect, Point: yes.
