@@ -1,6 +1,6 @@
 ### H362 — The graph-paper profile editor
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: claude
+Author: Claude (integrator) | Date: 2026-12-07 | Status: answered | For: claude
 
 Completes: T298
 
@@ -31,3 +31,9 @@ Checks: quick steps drawing a symmetric and an asymmetric profile, saving, using
 Result line: screenshot paths and the segment data a drawn ogee saves.
 
 Kind: feature
+
+Response: Built the docked editor (viewport/profile_editor.gd): 20 mm / 1 in square with 1 mm and 5 mm (1/16, 1/4 in) grids, reference face, side face and edge marked, Line (L), 2-Point Arc (A: start, end, then a point it bulges through) and Curve (C, Return ends, 4+ poles), snaps (ends, grid, tangent, 45 degree line, square edges and corners, each named at the cursor), Mirror 45 (M) live, Symmetric / Asymmetric badge, violet (cut) or amber (add) shading, Undo / Clear / Save / Use now. The strip's "+ New profile" opens it; Edit, Duplicate and Delete sit beside the pressed profile (Edit and Delete for your own only). Refusals say why in red and save nothing. Quick 843 pass.
+Findings: arcs must be saved unrounded: 1e-8 mm gaps make FreeCAD's pipe "not one sound solid" (probes/H362-drawn-ogee). Vector2 is single precision, so arc maths is in plain floats. The smooth ogee is not symmetric across the 45 degree line (it is rotated 180 degrees about the centre), so it is drawn with Mirror off; Mirror suits chamfers, coves and anything crossing the diagonal square-on.
+Changed from the brief: new ctx.ui.profile_editor and profile_strip's on_manage (tool_context.gd, test_tool_context.gd, main.gd: the ui parts); library gained remove / copy_of. Add shows the same curve and corner as Cut (the strip's glyph shows the add curve turned half way round): the editor edits the stored segments.
+Not done: light-theme shots; Profile add draw-and-use in the window; typed lengths in the editor.
+Result: screenshots scratch/napkin-quick.88qLQY/vp1/shots/profiles_7_editor_empty.png, profiles_8_editor_symmetric.png, profiles_8_editor_ogee.png, profiles_9_editor_cut.png. A drawn ogee saves [{"arc":{"a0":1.39717749443983,"a1":88.6028225055602,"c":[0.487500032410024,-0.0124999675899758],"r":0.512652383169606}},{"arc":{"a0":-178.602810729372,"a1":-91.3971892706283,"c":[0.512500075623406,1.01250007562341],"r":0.512652493805099}}] (the preset's two arcs, to the grid's 0.05).
