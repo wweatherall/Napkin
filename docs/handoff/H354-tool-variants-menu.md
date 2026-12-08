@@ -1,6 +1,6 @@
 ### H354 — Every tool's modes can be found: a down arrow beside a toolbar button opens its variants
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: claude
+Author: Claude (integrator) | Date: 2026-12-07 | Status: answered | For: claude
 
 Completes: T290
 
@@ -53,3 +53,7 @@ Checks: quick test passes; screenshots of the toolbar with each menu open, light
 Result line: the variants per tool and where the proposal lives.
 
 Kind: feature
+
+Response (claude, sonnet-coder): Design approved by William 2026-12-07 as written (four menus; Push/Pull Join/Separate only; Move four items). Built: `VARIANTS` beside `TOOL` in rect, arc, move and push tools, with `variant()`/`set_variant()` (tool.gd); tool_registry.gd adds `t["variants"]` and checks them; ui.gd down arrow (SegmentArrow style) + one PopupMenu, `sync_variant_faces` runs with the toolbar hint; menus.gd "<Tool> Variants" Tools submenus (`variant:<tool>:<id>` tags) and `pick_variant`; 12 new icons + arrow_down in build_icons.py (light and dark); new quick section tests/quick/variants.gd; viewport/tools/CLAUDE.md. Keys R, A and Option still toggle and the icon follows. Rectangle, Arc and Push/Pull keep the last pick between tools (rect/arc `reset()` no longer clears it; the quick rect test now pins that). Move's Copy/Mirror still clear on a tool switch (existing behaviour, tests pin it), so its button shows Move when Move is not active. Push/Pull: the menu sets the default; Option still flips it for one pull (`state.flip_separate`).
+Changed from the brief: tests/harness.gd resets arc.centre and push.separate per fresh model; tests/quick/rect.gd's "switching tools resets" check became "keeps the variant". Not done: light-theme screenshots (only the dark toolbar was shot: probes/H354-variant-menus/*.png); dark variant icons not checked by tools/check_icon_contrast.py.
+Result: Rectangle (Rectangle, Rotated Rectangle), Arc (2-Point, Centre), Move (Move, Copy, Mirror, Mirror copy), Push/Pull (Join into one solid, Separate piece); proposal in docs/proposals/T290-tool-variants.md and .svg. Quick test passes.
