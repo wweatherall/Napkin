@@ -24340,6 +24340,91 @@
       "unresolved_read_paths": 1
     },
     {
+      "job": "H353",
+      "merge_date": "2026-12-07",
+      "merge_commit": "a123150c8d6d3404bf100e2ece5bef9a1bf31b63",
+      "agent": "gemini",
+      "model": "gemini-4-neon-medium",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T289.md": 4,
+        "03_Past_Decisions/work/T292.md": 2,
+        "BOARD.md": 3,
+        "docs/follow-ups.md": 1,
+        "docs/handoff-archive.md": 87,
+        "docs/handoff/H353-freecad-undo-full-tests.md": 57,
+        "docs/worker-feedback.md": 3,
+        "probes/H349-freecad-undo/README.md": 140,
+        "probes/H349-freecad-undo/build.sh": 53,
+        "probes/H349-freecad-undo/gui_undo_check.py": 27,
+        "probes/H349-freecad-undo/pr-notes.md": 92,
+        "probes/H349-freecad-undo/test_gui_modules.py": 109,
+        "probes/H349-freecad-undo/undo-preference-only.patch": 63
+      },
+      "changed_file_count": 14,
+      "lines_changed": 643,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "4b5c1488-c787-4145-bcc4-ab8650085e2a",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796687538.5009248,
+          "ended": 1796697224.593024
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "probes/H349-freecad-undo/README.md",
+        "probes/H349-freecad-undo/build.sh",
+        "probes/H349-freecad-undo/fifty.py",
+        "probes/H349-freecad-undo/pr-notes.md",
+        "probes/H349-freecad-undo/undo-stack-size.patch"
+      ],
+      "reads": {
+        "code": {
+          "files": 2,
+          "unique": 51,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 2,
+          "unique": 195,
+          "repeated": 0
+        },
+        "other": {
+          "files": 1,
+          "unique": 114,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 53,
+      "searches_with_unattributed_output": 8,
+      "tokens_before_first_edit": 210415,
+      "tokens_total": 7367743,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 30,
+        "search": 11,
+        "edit": 30,
+        "other": 206
+      },
+      "models": [
+        "gemini-4-neon-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 3
+    },
+    {
       "job": "H354",
       "merge_date": "2026-12-07",
       "merge_commit": "16779cf8e644957f4b4e7aafc64c9fc434975302",
@@ -24557,6 +24642,126 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 2
+    },
+    {
+      "job": "H356",
+      "merge_date": "2026-12-07",
+      "merge_commit": "e8bd41328f8913e7e8e2858867690d8d01b0edce",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "mixed",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T292.md": 4,
+        "BOARD.md": 3,
+        "docs/handoff-archive.md": 46,
+        "docs/handoff/H356-chamfer-variant.md": 37,
+        "docs/protocol.md": 5,
+        "docs/worker-feedback.md": 4,
+        "probes/H356-chamfer/README.md": 3,
+        "probes/H356-chamfer/probe.py": 43,
+        "probes/H356-chamfer/probe2.py": 8,
+        "probes/H356-chamfer/probe3.py": 12,
+        "probes/README.md": 1,
+        "viewport/document.gd": 2,
+        "viewport/icons/build_icons.py": 4,
+        "viewport/icons/chamfer.svg": 1,
+        "viewport/icons/chamfer_dark.svg": 1,
+        "viewport/keys.gd": 4,
+        "viewport/measure_box.gd": 12,
+        "viewport/tests/quick/fillet.gd": 57,
+        "viewport/tests/quick/variants.gd": 6,
+        "viewport/tools/CLAUDE.md": 9,
+        "viewport/tools/fillet_tool.gd": 189,
+        "worker/CLAUDE.md": 2,
+        "worker/fillet.py": 207,
+        "worker/scenario/87_chamfer.py": 106,
+        "worker/scenario/99_op_registry.py": 2,
+        "worker/serve.py": 2,
+        "worker/test_op_contracts.py": 5
+      },
+      "changed_file_count": 28,
+      "lines_changed": 777,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "9b66dbf2-aeb4-4742-a174-0bf8325f0ac1",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796696170.281919,
+          "ended": 1796697668.2763488
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/protocol.md",
+        "probes/README.md",
+        "tools/RUN_ONE_TEST.sh",
+        "tools/freecad_probe.py",
+        "tools/quicktest.sh",
+        "viewport/document.gd",
+        "viewport/icons/build_icons.py",
+        "viewport/keys.gd",
+        "viewport/main.gd",
+        "viewport/measure_box.gd",
+        "viewport/tests/quick/fillet.gd",
+        "viewport/tests/quick/variants.gd",
+        "viewport/tool_context.gd",
+        "viewport/tools/CLAUDE.md",
+        "viewport/tools/arc_tool.gd",
+        "viewport/tools/fillet_tool.gd",
+        "viewport/tools/push_tool.gd",
+        "viewport/tools/rect_tool.gd",
+        "viewport/tools/tool.gd",
+        "worker/fillet.py",
+        "worker/op_contracts.py",
+        "worker/scenario/87_fillet.py",
+        "worker/scenario/99_op_registry.py",
+        "worker/solid_tools.py",
+        "worker/test_op_contracts.py",
+        "worker/test_scenario.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 17,
+          "unique": 1888,
+          "repeated": 38
+        },
+        "tests": {
+          "files": 6,
+          "unique": 505,
+          "repeated": 4
+        },
+        "docs": {
+          "files": 3,
+          "unique": 66,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 260,
+      "searches_with_unattributed_output": 61,
+      "tokens_before_first_edit": 986388,
+      "tokens_total": 13440609,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 53,
+        "search": 80,
+        "edit": 39,
+        "other": 82
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
