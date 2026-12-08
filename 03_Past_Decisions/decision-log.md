@@ -450,6 +450,9 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T300 | Pen tool (later): click for a corner, click-drag for a smooth anchor with mirrored hand... | Parked |
 | T301 | Grouping on the toolbar: a button (or buttons) to make an assembly group and a componen... | On the board (H364, H365) |
 | T302 | Feedback box: one click saves William's note with a screenshot, his last keys and mouse... | On the board (H366) |
+| T303 | Big-model speed check: a 200-board micro-benchmark in tools/ so a data-model or sync jo... | Parked |
+| T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |
+| T305 | Worker tooling from the H359 digest: dense plan for new worker modules, quick-test --se... | On the board (H367) |
 
 ## Tunables
 
