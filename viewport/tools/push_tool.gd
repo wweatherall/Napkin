@@ -16,6 +16,11 @@ const OPEN_LOOP := "region drawings do not form a closed loop"
 var state := {}
 const FIT_MODES := ["Butt to plane", "Slice at plane", "Fully reach plane"]   # I41: ⌥ Option cycles them
 const PULL_MODES := ["Join into one solid", "Separate piece"]
+const VARIANTS := [
+	{"id": "join", "label": "Join into one solid", "keys": "P", "icon": "push"},
+	{"id": "separate", "label": "Separate piece", "keys": "⌥ on a pull off a face", "icon": "push_separate"},
+]   # T290: the toolbar arrow and the Tools submenu; the pick stays until changed
+var separate := false    # Separate piece picked in the menu (A53, T290): kept between pulls; ⌥ flips it for one pull (state.flip_separate)
 var hover := {}          # the face, rectangle or circle under the cursor
 var _hover_cache := {}   # cached hover region for the current face/plane/model snapshot
 var _hover_recomputes := 0
@@ -86,6 +91,25 @@ func vcb_value() -> String:
 	return ctx.ui.format_length(state["dist"]) if state.get("active", false) else ""
 
 
+func _separate_now() -> bool:
+	return separate != state.get("flip_separate", false)
+
+
+func variant() -> String:
+	return "separate" if separate else "join"
+
+
+func set_variant(id: String) -> void:
+	separate = id == "separate"
+	state.erase("_preview_key")
+	if state.get("active", false) and _pulling_off_face(): _preview_push(state.dist)
+	ctx.ui.refresh_tip(ctx.pick.cursor())
+
+
+func toolbar_hint() -> String:
+	return "Pull off a face: %s    ⌥ = %s" % [PULL_MODES[1 if separate else 0], PULL_MODES[0 if separate else 1].to_lower()]
+
+
 func tip() -> String:
 	if state.has("edge_fit"):
 		var face_idx: int = state.get("edge_face_idx", 0)
@@ -95,7 +119,7 @@ func tip() -> String:
 				" · Tab face" if state.options.size() > 1 else ""]
 	var snap: String = "to " + state["snap"] if state.get("active", false) and state.get("snap", "") != "" else ""
 	if not _pulling_off_face(): return snap
-	var mode: String = PULL_MODES[1 if state.get("separate", false) else 0] + " · ⌥ " + PULL_MODES[0 if state.get("separate", false) else 1].to_lower()
+	var mode: String = PULL_MODES[1 if _separate_now() else 0] + " · ⌥ " + PULL_MODES[0 if _separate_now() else 1].to_lower()
 	return mode if snap == "" else snap + " · " + mode
 
 
@@ -420,7 +444,7 @@ func key(e: InputEventKey) -> bool:
 	"""Pushing into a face (I40, I41): Tab switches the face, ⌥ Option the end condition (it holds for this push).
 	Pulling a shape off a face (A53): ⌥ Option switches between joining and a separate piece for this pull."""
 	if e.keycode == KEY_ALT and not state.has("edge_fit") and _pulling_off_face():
-		state["separate"] = not state.get("separate", false)
+		state["flip_separate"] = not state.get("flip_separate", false)
 		state.erase("_preview_key")
 		_preview_push(state.dist)
 		ctx.ui.refresh_tip(ctx.pick.cursor())
@@ -536,18 +560,18 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 		var profile_pull: bool = state["rect"] != "" or state.has("region")
 		var outside := ctx.selection.outside_push_scope(on)
 		var free_board := profile_pull and d > 0 and ctx.ui.new_board()
-		var separate: bool = profile_pull and on != "" and d > 0 and not free_board and state.get("separate", false)
-		if profile_pull and (on == "" or free_board or separate):
+		var as_separate: bool = profile_pull and on != "" and d > 0 and not free_board and _separate_now()
+		if profile_pull and (on == "" or free_board or as_separate):
 			new_id = ctx.document.next_id("b")
 			op = {"type": "new_board", "target": target, "distance": d, "body": new_id}
-			if outside and separate:
+			if outside and as_separate:
 				op["outside"] = true
 			elif not free_board or on == "":
 				if ctx.selection.context_assembly() != "":
 					op["assembly"] = ctx.selection.context_assembly()
-				elif separate:
+				elif as_separate:
 					op["group"] = ctx.document.next_id("a")
-				if separate: op["share_piece"] = true
+				if as_separate: op["share_piece"] = true
 			if not edge_fit.is_empty(): op["fit"] = edge_fit.duplicate(true)
 		elif not outside and not state.has("region") and state.rect == "" and not ctx.model.stock_frame(on).get("fitted", true) and ctx.model.stock_frame(on).get("rectangular", true):
 			op = {"type": "resize_stock", "target": target, "distance": d}

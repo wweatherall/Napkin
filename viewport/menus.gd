@@ -10,6 +10,7 @@ const Geo := preload("res://tool_geometry.gd")
 const SOLID_TOOLS := ["Union", "Subtract", "Intersect", "Trim"]
 
 var _solid_menu := RID()
+var _variant_menus := {}               # tool id -> its Tools submenu (T290)
 var _selection
 var _presenter
 var _sync_solid: Callable
@@ -77,6 +78,7 @@ func _build_solid_menu() -> void:
 	_solid_menu = NativeMenu.create_menu()
 	for label in SOLID_TOOLS:
 		NativeMenu.add_item(_solid_menu, label, run, Callable(), "solid:" + label.to_lower())
+	_build_variant_menus()
 	NativeMenu.add_submenu_item(menus["Tools"], "Solid Tools", _solid_menu)
 	NativeMenu.set_popup_open_callback(menus["Tools"], _update_solid_menu)
 	NativeMenu.set_popup_open_callback(_solid_menu, _update_solid_menu)
@@ -88,7 +90,37 @@ func _solid_targets() -> Array:
 		return _presenter.body_tris.has(id) and not _selection.is_hidden(id))
 
 
+func _build_variant_menus() -> void:
+	"""T290: a Tools submenu "<Tool> Variants" for each tool that has variants, items tagged variant:<tool>:<id>."""
+	for t in m.tool_list:
+		if t["variants"].is_empty(): continue
+		var rid := NativeMenu.create_menu()
+		for v in t["variants"]:
+			NativeMenu.add_check_item(rid, "%s (%s)" % [v["label"], v["keys"]], run, Callable(), "variant:%s:%s" % [t["id"], v["id"]])
+		NativeMenu.add_submenu_item(menus["Tools"], t["label"] + " Variants", rid)
+		_variant_menus[t["id"]] = rid
+		NativeMenu.set_popup_open_callback(rid, update_variant_checks)
+
+
+func update_variant_checks() -> void:
+	for id in _variant_menus:
+		var current: String = m.tools[id].variant()
+		for i in NativeMenu.get_item_count(_variant_menus[id]):
+			NativeMenu.set_item_checked(_variant_menus[id], i, String(NativeMenu.get_item_tag(_variant_menus[id], i)).ends_with(":" + current))
+
+
+func pick_variant(tool_id: String, variant_id: String) -> void:
+	"""Choose a tool's variant from the toolbar arrow or the Tools menu: the tool is picked, set to the variant, and
+	its button wears that variant's icon (T290)."""
+	m.set_tool(tool_id)
+	m.tools[tool_id].set_variant(variant_id)
+	m.ui.sync_variant_faces()
+	m.ui.update_toolbar_hint(m.tools[tool_id].toolbar_hint())
+	update_variant_checks()
+
+
 func _update_solid_menu() -> void:
+	update_variant_checks()
 	var disabled := _solid_targets().size() < 2
 	for i in NativeMenu.get_item_count(_solid_menu):
 		NativeMenu.set_item_disabled(_solid_menu, i, disabled)
@@ -244,6 +276,10 @@ func run(tag) -> void:
 	menu_last[tag] = now
 	if String(tag).begins_with("solid:"):
 		_run_solid(String(tag).substr(6))
+		return
+	if String(tag).begins_with("variant:"):
+		var parts := String(tag).split(":")
+		pick_variant(parts[1], parts[2])
 		return
 	if m.tools.has(tag): m.set_tool(tag); return      # a tool's id (tool_registry.gd)
 	match tag:

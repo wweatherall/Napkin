@@ -10,6 +10,10 @@ const Palette := preload("res://palette.gd")
 ## Entry points: commit_rect, _amend_last_rect, expects_pair, accepts_pair.
 
 const TOOL := {"id": "rect", "label": "Rectangle", "tip": "Rectangle (R)", "key": KEY_R, "order": 30, "show_links": true}   # the toolbar, the Tools menu and the key (tool_registry.gd)
+const VARIANTS := [
+	{"id": "rect", "label": "Rectangle", "keys": "R", "icon": "rect"},
+	{"id": "rotated", "label": "Rotated Rectangle", "keys": "R, R", "icon": "rect_rotated"},
+]   # T290: the toolbar arrow and the Tools submenu
 const LINE_COLOR := Palette.DRAWING_LINE
 
 enum Stage { IDLE, EDGE, WIDTH }
@@ -23,7 +27,6 @@ var last_meta := {}
 
 func reset() -> void:
 	_clear_gesture()
-	if ctx != null and not ctx.ui.tool_active("rect"): rotated = false
 
 
 func _clear_gesture() -> void:
@@ -33,6 +36,23 @@ func _clear_gesture() -> void:
 	last_oid = ""
 	last_meta = {}
 	if ctx != null: ctx.view.clear_preview()
+
+
+func variant() -> String:
+	return "rotated" if rotated else "rect"
+
+
+func set_variant(id: String) -> void:
+	_clear_gesture()
+	rotated = id == "rotated"
+	ctx.view.hide_marker()
+	ctx.ui.refresh_hint()
+	ctx.ui.refresh_measurements()
+	ctx.ui.refresh_tip(ctx.pick.cursor())
+
+
+func toolbar_hint() -> String:
+	return "R = %s" % ("Rectangle" if rotated else "Rotated Rectangle")
 
 
 func tip() -> String:
@@ -50,12 +70,7 @@ func key(event: InputEventKey) -> bool:
 		return false
 	# Once typing a length, letters can belong to its unit.
 	if not ctx.ui.typed_text().is_empty(): return false
-	_clear_gesture()
-	rotated = not rotated
-	ctx.view.hide_marker()
-	ctx.ui.refresh_hint()
-	ctx.ui.refresh_measurements()
-	ctx.ui.refresh_tip(ctx.pick.cursor())
+	set_variant("rect" if rotated else "rotated")
 	return true
 
 

@@ -51,6 +51,17 @@ func shortcut_started(_screen: Vector2, _over_view: bool) -> void:
 	pass
 
 
+## T290: a tool with variants declares `const VARIANTS := [{"id", "label", "keys", "icon"}, ...]` (first = default)
+## beside TOOL, and answers `variant()` (the current id) and `set_variant(id)`. The toolbar arrow, the Tools
+## submenu and the button's icon are built from them (tool_registry.gd).
+func variant() -> String:
+	return ""
+
+
+func set_variant(_id: String) -> void:
+	pass
+
+
 ## A short modifier hint shown beneath this tool's button while active.
 func toolbar_hint() -> String:
 	return ""

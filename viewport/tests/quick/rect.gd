@@ -95,8 +95,9 @@ func run() -> void:
 	var toggled_on: bool = m.tools["rect"].rotated and m.tools["rect"].tip() == "Rotated Rectangle" and "Rotated Rectangle:" in m.tools["rect"].hint()
 	await harness._key(KEY_P)
 	await harness._key(KEY_R)
-	var reset_on_switch: bool = not m.tools["rect"].rotated and m.tools["rect"].tip() == "Rectangle"
-	harness._ok("R toggles Rotated Rectangle and switching tools resets to Rectangle",
+	var reset_on_switch: bool = m.tools["rect"].rotated and m.tools["rect"].tip() == "Rotated Rectangle"   # T290: the variant last picked stays
+	m.tools["rect"].set_variant("rect")
+	harness._ok("R toggles Rotated Rectangle and switching tools keeps the variant (T290)",
 		toggled_on and reset_on_switch, [toggled_on, reset_on_switch, m.tools["rect"].tip(), m.tools["rect"].hint()])
 
 	await harness._key(KEY_R)

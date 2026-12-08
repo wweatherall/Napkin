@@ -60,6 +60,30 @@ def icons(p):
                    + dot(15.2, 8.8, 2.6, SAGE))
     out["arc"] = (f'<path d="M4 17H20" fill="none" stroke="{i2}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 3"/>'
                   f'<path d="M4 17A8 8 0 0 1 20 17" fill="none" {st}/>' + dot(4, 17, 2.1, WOOD1) + dot(20, 17, 2.1, WOOD1))
+    out["arrow_down"] = f'<path d="M6 9.5L12 15.5L18 9.5" fill="none" {st}/>'
+    # T290: variant icons. Each shows how it is made: Rotated Rectangle's tilted edge, Centre Arc's radius, Copy's
+    # dashed second piece, Mirror's plane, Separate piece's lifted-off block.
+    out["rect_rotated"] = (f'<path d="M4 14L14 4L20 10L10 20Z" fill="{pa}" {st}/>'
+                           f'<path d="M4 14L14 4" fill="none" stroke="{i2}" stroke-width="1.3" stroke-dasharray="2.2 2" stroke-linecap="round"/>'
+                           + dot(4, 14, 2.3, WOOD1) + dot(14, 4, 2.3, WOOD1) + dot(10, 20, 2.3, WOOD1))
+    out["arc_centre"] = (f'<path d="M18 13A7 7 0 0 0 6 7.8" fill="none" {st}/>'
+                         f'<path d="M11 13L18 13" fill="none" stroke="{i2}" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="1 3"/>'
+                         f'<circle cx="11" cy="13" r="1.8" fill="{i}"/>' + dot(18, 13, 2.1, WOOD1) + dot(6, 7.8, 2.1, WOOD1))
+    dash = f'stroke="{i2}" stroke-width="1.3" stroke-dasharray="2.2 2" stroke-linecap="round" stroke-linejoin="round"'
+    out["move_copy"] = (f'<rect x="3.5" y="9" width="8" height="9" rx="1" fill="{WOOD1}" {st}/>'
+                        f'<rect x="13.5" y="9" width="7" height="9" rx="1" fill="none" {dash}/>'
+                        f'<path d="M12 5.5H18M15.5 3L18 5.5L15.5 8" fill="none" {st}/>')
+    out["move_mirror"] = (f'<path d="M12 3V21" fill="none" {dash}/>'
+                          f'<path d="M3.5 8L9.5 12L3.5 16Z" fill="{WOOD1}" {st}/>'
+                          f'<path d="M20.5 8L14.5 12L20.5 16Z" fill="{pa}" {st}/>')
+    out["move_mirror_copy"] = (f'<path d="M12 3V21" fill="none" {dash}/>'
+                               f'<path d="M3.5 8L9.5 12L3.5 16Z" fill="{WOOD1}" {st}/>'
+                               f'<path d="M20.5 8L14.5 12L20.5 16Z" fill="none" {dash}/>'
+                               f'<path d="M12 5.5H17M15 3.5L17 5.5L15 7.5" fill="none" {st}/>')
+    out["push_separate"] = (f'<path d="M3 17L12 13L21 17L12 21Z" fill="{WOOD1}" {st}/>'
+                            f'<path d="M3 17V19.5L12 23.5L21 19.5V17L12 21Z" fill="{WOOD3}" {st}/>'
+                            f'<path d="M8 8.5L12 6.7L16 8.5L12 10.3Z" fill="{WOOD1}" {st}/>'
+                            f'<path d="M12 3.5V6M10.5 5L12 3.5L13.5 5" fill="none" {st}/>')
     # Fillet (H327): a board seen from the end with its top corner rounded over, as a router bit leaves it; the
     # dashes are the sharp corner that was there.
     out["fillet"] = (f'<path d="M13 4H20V11" fill="none" stroke="{i2}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 3"/>'
