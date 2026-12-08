@@ -463,7 +463,9 @@ func _build_summary() -> void:
 			position_input.text_submitted.connect(func(value):
 				edit_requested.emit({"body":data.body,"object":root.name,"property":entry.path,"value":value,"mode":"value","expected":{"value":entry.value,"expression":entry.expression}}))
 		var native_name: String = board.extrusion if i == 2 else board.plane
-		var prop: String = ["Length", "Width", "LengthFwd"][i]
+		# the board's sketch names its sides Constraints.Length / Constraints.Width and its Pad has Length (A54);
+		# Width / Length / LengthFwd are the retired Part::Plane and Part::Extrusion names (A59)
+		var props: Array = [["Constraints.Length", "Length"], ["Constraints.Width", "Width"], ["Length", "LengthFwd"]][i]
 		field.text_submitted.connect(func(value):
 			if board.linked_axis == i:
 				edit_requested.emit({"type":"unfit","body":data.body,"axis":i,"value":value})
@@ -471,9 +473,12 @@ func _build_summary() -> void:
 			for obj in data.objects:
 				if obj.name != native_name: continue
 				for entry in obj.fields:
-					if entry.path == prop and entry.expression == "":
-						edit_requested.emit({"body":data.body,"object":native_name,"property":prop,"value":value,"mode":"value","expected":{"value":entry.value,"expression":""}})
-					elif entry.path == prop: status.text = "Edit the existing expression in native properties.")
+					if entry.path not in props: continue
+					if entry.expression == "":
+						edit_requested.emit({"body":data.body,"object":native_name,"property":entry.path,"value":value,"mode":"value","expected":{"value":entry.value,"expression":""}})
+					else: status.text = "Edit the existing expression in native properties."
+					return
+			status.text = "This size can't be set here; use native properties.")
 		var pick := Button.new()
 		pick.text = "Pick face…"
 		pick.disabled = board.fitted and board.linked_axis != i
