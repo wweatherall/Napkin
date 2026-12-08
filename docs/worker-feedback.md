@@ -611,3 +611,7 @@
 ### 2026-12-07 22:07 — H363 (claude, b5fefc75-8ef4-4a6b-821a-efc33aa2885c, first submit)
 - **How was working on this job in our code base?** Clear brief and the probe note on Part.BSplineCurve saved time. Surprise: native_region worked for curves but model._add_face_wires_to_sketch quietly discretized any non-circle edge, so the pushed solid was faceted; not in Touches. inference.gd assumed every faceted drawing has an arc midpoint (script error, not a QUICK FAIL line). L toggling the variant broke six older quick tests that press L.
 - **Any improvements you can think of?** Touches could list worker/model.py and viewport/inference.gd for any new drawing kind; the quick summary prints 0 failed when a lane only had SCRIPT ERRORs, so it could say so.
+
+### 2026-12-07 22:34 — H366 (gemini, c071ed91-d397-4ff2-9757-4d300e2e9686, first submit)
+- **How was working on this job in our code base?** The brief and tools worked smoothly; registry.gd's icon and fixed-label checks plus models.gd's menu check caught our new toolbar button and Help menu right away.
+- **Any improvements you can think of?** Ensure GET_A_JOB.py prints the exact same numbered items as docs/handoff/H0NN-*.md (item 5 about bundle read-marking and queue_feedback_digest was in docs/handoff/H366-feedback-box.md on main but omitted from GET_A_JOB.py's stdout).

@@ -29,6 +29,9 @@ const SOLID_TIPS := {
 	"Trim": "Trim: cut the other boards with the first picked, which stays (the cutter)"}
 var _pick_list: PanelContainer      # a tool's list of picks at the top of the view (Fillet's, I94)
 var _pick_rows: VBoxContainer
+var root: Control
+var run_menu: Callable
+var feedback_open: Callable
 
 
 func _init(main) -> void:
@@ -287,7 +290,8 @@ func is_over_view(screen: Vector2) -> bool:
 	return m.get_viewport().get_visible_rect().has_point(screen) \
 		and not _bar.get_global_rect().has_point(screen) and not _status.get_global_rect().has_point(screen) \
 		and (not m.properties_panel.visible or not m.properties_panel.get_global_rect().has_point(screen)) \
-		and (_pick_list == null or not _pick_list.visible or not _pick_list.get_global_rect().has_point(screen))
+		and (_pick_list == null or not _pick_list.visible or not _pick_list.get_global_rect().has_point(screen)) \
+		and (not feedback_open.is_valid() or not feedback_open.call())
 
 
 func show_pick_list(rows: Array, on_hover: Callable, on_remove: Callable) -> void:
@@ -407,7 +411,7 @@ func make_ui() -> void:
 	if ac.a > 0.0: accent = ac
 	var layer := CanvasLayer.new()
 	m.add_child(layer)
-	var root := Control.new()
+	root = Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = _make_theme()
@@ -447,6 +451,12 @@ func make_ui() -> void:
 		m.properties_panel.visible = not m.properties_panel.visible
 		if m.properties_panel.visible: m._request_properties())
 	row.add_child(properties_button)
+	var feedback_button := Button.new()
+	set_button_face(feedback_button, "feedback", "Feedback", "Send feedback (⌘⇧F)")
+	feedback_button.focus_mode = Control.FOCUS_NONE
+	feedback_button.pressed.connect(func():
+		if run_menu.is_valid(): run_menu.call("feedback"))
+	row.add_child(feedback_button)
 	_variant_menu = PopupMenu.new()
 	_variant_menu.add_theme_constant_override("icon_max_width", 22)
 	_variant_menu.id_pressed.connect(_variant_picked)

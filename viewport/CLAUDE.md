@@ -66,9 +66,12 @@ evaluator; this side predicts. The top-level CLAUDE.md has the overview; docs/pr
 - `ui.gd` (T113): the interface, `m.ui`: the theme and palette (`c`, `box`), toolbar, Properties panel, status bar,
   tooltip, toggle buttons and the save indicator. Toolbar buttons show icons from `icons/` (H323: `<id>.svg`, `<id>_dark.svg`; `ui.icon_for`, `set_button_face`; the name and key stay in the tooltip, the text label only where an icon is missing). Main keeps the label nodes (`ui_hint`, `ui_sync`, `ui_tip`,
   `ui_saved`); MeasureBox styles its box through `m.ui`.
-- `menus.gd` (T113): the native menus, `m.menus`: builds them (the Tools menu from the registry, Units, Wood), keeps
+- `menus.gd` (T113): the native menus, `m.menus`: builds them (the Tools menu from the registry, Units, Wood, Help), keeps
   their check marks and shows New / Open's dialogs. Toolbar buttons, menu items and keys.gd's shortcuts all call
   `m.menus.run(tag)`; model switching and new windows stay in main.
+- `feedback.gd` (T302, H366): in-memory ring buffers for the last 60 s / 300 key presses and ~20 Hz mouse path + clicks/wheel,
+  `m.feedback`; Help > Send feedback…, toolbar Feedback button, or `⌘⇧F` freezes the buffers, captures the screenshot before
+  opening the dialog, and Send writes the local bundle under `~/Documents/Napkin/Feedback/<YYYY-MM-DD HHMMSS>/`.
 - `preferences.gd` (I63, T111): reads, checks and watches the preferences JSON (the default units and the feel
   tunables); standalone, the caller passes the path; tests make their own file. main.gd loads and watches it outside
   test mode (H103); code reads the live tunables (TOOLBAR_ICON_PX, 16-48, is redrawn by `ui.set_icon_px`, H327) (`Inference.snap_px`, `Tool.drag_px`, ...), never the constants,

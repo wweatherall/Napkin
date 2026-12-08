@@ -48,6 +48,7 @@ the response) and CLAUDE.md; this page says what the integrator does with them. 
   while busy and takes it with its next tool result. Workers treat a `[from integrator ...]` line as your word.
 - `python3 tools/CHECK_THE_JOB_BOARD.py` shows the queue; `python3 tools/REBUILD_THE_JOB_BOARD.py` rebuilds the board's job table (the
   commit hook does it on main).
+- When William says he sent feedback, read the newest bundle first (`python3 tools/READ_WILLIAMS_FEEDBACK.py --latest`, or list bundles with `python3 tools/READ_WILLIAMS_FEEDBACK.py`).
 - **The hopper** (routes by quota, P78; `Pace: one at a time` in `BOARD.md` under `Order:`): start and watch the hopper with one background command, `python3 02_Habits/WHEN_YOU_START_THE_HOPPER_WAIT_FOR_IT.py`
   (outside the sandbox): it opens the hopper's Terminal window if none is running (`RUN_THE_HOPPER.py --window`, which runs
   `--forever` in the animated workshop view, survives a context clear, and a pid file in `.git/` refuses a second one), then waits as

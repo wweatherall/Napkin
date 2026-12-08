@@ -12,6 +12,11 @@ var m                               # main.gd: tools, tool, measure, sel, set_to
 
 
 var appearance   # appearance.gd: turn_grain
+var _run_menu: Callable
+
+
+func bind_menu(fn: Callable) -> void:
+	_run_menu = fn
 
 
 func before_gui(e: InputEvent) -> bool:
@@ -32,6 +37,9 @@ func press(e: InputEventKey) -> void:
 	if cmd and e.shift_pressed and e.keycode == KEY_G: m.menus.run("ungroup"); return    # Shift+Cmd+G
 	if cmd and e.keycode == KEY_G: m.menus.run("assemble"); return
 	if cmd and e.keycode == KEY_O: m.menus.run("open"); return
+	if cmd and e.shift_pressed and e.keycode == KEY_F:
+		if _run_menu.is_valid(): _run_menu.call("feedback")
+		return
 	var box = m.measure
 	match e.keycode:
 		KEY_ESCAPE:                        # cancel active input first, then go up from the current level
