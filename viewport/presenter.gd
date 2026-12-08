@@ -269,22 +269,35 @@ func _present_draft_tie(op: Dictionary, wave: Dictionary) -> void:
 		var target_board := String(op.get("target_body", ""))
 		var axis := int(op.get("axis", -1))
 		var rev := 1 if op.get("reverse", false) else 0
+		var face: Dictionary = op.get("face", {}) if typeof(op.get("face")) == TYPE_DICTIONARY else {}
+		var normal = face.get("normal", [0.0, 0.0, 1.0])
+		var sf: Dictionary = stock_frames.get(board, {})
+		if sf.has("axes") and axis >= 0 and axis < sf.axes.size():
+			var ax = sf.axes[axis]
+			var s := -1.0 if rev == 1 else 1.0
+			normal = [float(ax[0]) * s, float(ax[1]) * s, float(ax[2]) * s]
 		ties.add_draft_tie(oid, {
 			"id": "fit:%s:%d:%d" % [board, axis, rev],
 			"kind": "fit",
 			"board": board,
 			"target_board": target_board,
 			"point": Geo.arr3(wave.get("origin", Vector3.ZERO)),
+			"normal": normal,
+			"target_face": face,
 		})
 	elif otype == "new_board" and typeof(op.get("fit")) == TYPE_DICTIONARY and not (op["fit"] as Dictionary).is_empty():
 		var board := String(op.get("body", ""))
-		var target_board := String((op["fit"] as Dictionary).get("target_body", ""))
+		var fit_dict: Dictionary = op["fit"]
+		var target_board := String(fit_dict.get("target_body", ""))
+		var face: Dictionary = fit_dict.get("face", {}) if typeof(fit_dict.get("face")) == TYPE_DICTIONARY else {}
 		ties.add_draft_tie(oid, {
 			"id": "draft:" + oid,
 			"kind": "fit",
 			"board": board,
 			"target_board": target_board,
 			"point": Geo.arr3(wave.get("origin", Vector3.ZERO)),
+			"normal": face.get("normal", [0.0, 0.0, 1.0]),
+			"target_face": face,
 		})
 	elif otype == "push_pull" and typeof(op.get("to_face")) == TYPE_DICTIONARY:
 		var wb: Array = wave.get("bodies", [])

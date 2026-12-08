@@ -238,6 +238,10 @@ class ModelCapability extends _Capability:
 	func cut_triangles(body: String, op_id: String) -> PackedVector3Array:
 		return PackedVector3Array(_pres.cut_tris(body, op_id))
 
+	func active_fits() -> Array:
+		"""All live and draft plane-fit ties: [{board, target_board, point, normal, target_face}]."""
+		return _pres.ties.active_fits()
+
 	func circle_geometry(center: Vector3, normal: Vector3, radius: float) -> Dictionary:
 		return _pres.circle_geometry(center, normal, radius).duplicate(true)
 

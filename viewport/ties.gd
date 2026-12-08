@@ -505,6 +505,60 @@ func live_ties() -> Array:
 	return out
 
 
+func active_fits() -> Array:
+	"""All live and draft plane-fit ties with Vector3 geometry for Move's draft."""
+	var by_key := {}
+	for tid in _live:
+		var parsed := _parse_fit_tie(_live[tid].get("data", {}), false)
+		if not parsed.is_empty():
+			by_key[parsed.board + "|" + parsed.target_board + "|" + parsed.id] = parsed
+	for oid in _drafts:
+		var parsed := _parse_fit_tie(_drafts[oid].get("data", {}), true)
+		if parsed.is_empty():
+			continue
+		var replaced := false
+		for k in by_key.keys():
+			var cur: Dictionary = by_key[k]
+			if cur.id == parsed.id or (cur.board == parsed.board and cur.target_board == parsed.target_board):
+				by_key.erase(k)
+				by_key[parsed.board + "|" + parsed.target_board + "|" + parsed.id] = parsed
+				replaced = true
+				break
+		if not replaced:
+			by_key[parsed.board + "|" + parsed.target_board + "|" + parsed.id] = parsed
+	return by_key.values()
+
+
+static func _parse_fit_tie(data: Dictionary, is_draft := false) -> Dictionary:
+	var kind := String(data.get("kind", ""))
+	if kind not in ["fit", "pad"]:
+		return {}
+	var board := String(data.get("board", ""))
+	var target_board := String(data.get("target_board", ""))
+	if board.is_empty() or target_board.is_empty():
+		return {}
+	var pt := _vec3(data.get("point", [0.0, 0.0, 0.0]))
+	var n := _vec3(data.get("normal", [0.0, 0.0, 0.0]))
+	var tf: Dictionary = data.get("target_face", {}) if typeof(data.get("target_face")) == TYPE_DICTIONARY else {}
+	var t_pt := _vec3(tf.get("point", data.get("point", [0.0, 0.0, 0.0])))
+	var t_n := _vec3(tf.get("normal", data.get("normal", [0.0, 0.0, 0.0])))
+	if n.length_squared() < 1e-12:
+		n = t_n
+	if n.length_squared() < 1e-12:
+		return {}
+	if t_n.length_squared() < 1e-12:
+		t_n = n
+	return {
+		"id": String(data.get("id", "")),
+		"board": board,
+		"target_board": target_board,
+		"point": pt,
+		"normal": n.normalized(),
+		"target_face": {"point": t_pt, "normal": t_n.normalized()},
+		"is_draft": is_draft,
+	}
+
+
 func is_tie_visible(tie_id: String) -> bool:
 	if not _live.has(tie_id):
 		return false

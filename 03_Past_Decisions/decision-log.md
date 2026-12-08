@@ -450,7 +450,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T301 | Grouping on the toolbar: a button (or buttons) to make an assembly group and a componen... | Open |
 | T303 | Big-model speed check: a 200-board micro-benchmark in tools/ so a data-model or sync jo... | Parked |
 | T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |
-| T306 | Move's draft honours a live fit: a board moved along its fit axis stretches with its fi... | On the board (H369) |
+| T306 | Move's draft honours a live fit: a board moved along its fit axis stretches with its fi... | Open |
 
 ## Tunables
 
