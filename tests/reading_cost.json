@@ -25641,6 +25641,30 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H368",
+      "merge_date": "2026-12-07",
+      "merge_commit": "150a263b256ff4da9138becf8ab64a546780d41d",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/work/T298.md": 2,
+        "BOARD.md": 3,
+        "docs/handoff-archive.md": 79,
+        "docs/handoff/H368-feedback-digest.md": 46,
+        "docs/worker-feedback.md": 4,
+        "tools/quicktest.sh": 5
+      },
+      "changed_file_count": 6,
+      "lines_changed": 139,
+      "sessions": [],
+      "unmatched_recorded_attempts": [
+        1
+      ],
+      "unmatched_recorded_sessions": [],
+      "missing_transcript": "recorded session or transcript unavailable"
     }
   ]
 }
