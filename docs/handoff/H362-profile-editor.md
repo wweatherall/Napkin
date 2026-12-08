@@ -1,6 +1,6 @@
 ### H362 — The graph-paper profile editor
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: queued (after H361, H363) | For: claude
+Author: Claude (integrator) | Date: 2026-12-07 | Status: queued (after H361) | For: claude
 
 Completes: T298
 

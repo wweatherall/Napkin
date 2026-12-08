@@ -1,6 +1,6 @@
 ### H361 — Edge profiles in the Fillet tool: Profile cut and Profile add, presets, cues and drafts
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: queued (after H360) | For: claude
+Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: claude
 
 Item: T298
 
