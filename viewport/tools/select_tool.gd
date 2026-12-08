@@ -18,7 +18,7 @@ var _growth_step := 0
 
 
 func hint() -> String:
-	return "Select: click or drag a box (right = enclosed, left = crossing), Shift adds. Double-click an assembly, array or linked component to edit inside it. Cmd+G makes an assembly"
+	return "Select: click or drag a box (right = enclosed, left = crossing), Shift adds. Double-click a group, array or linked copy to edit inside it. Cmd+G groups"
 
 
 func mouse_moved(screen: Vector2) -> void:
