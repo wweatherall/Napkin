@@ -406,6 +406,115 @@ func _shortcut_entered_copy() -> void:
 		and harness._bbox(member)[1] == 80.0 and harness._bbox(original)[1] == 0.0 and harness._bbox(sibling)[1] == 0.0
 		and m.body_family.get(member, "") == m.body_family.get(original, "missing"), m.ops.back())
 
+	# H369 (I101, T306): Move's draft stretches a fitted board, follows a moved target, and refuses past-zero moves
+	await _test_fitted_board_moves()
+
+
+func _bounds_close(a: Array, b: Array, tol := 0.01) -> bool:
+	if a.size() != b.size():
+		return false
+	for i in a.size():
+		if absf(float(a[i]) - float(b[i])) > tol:
+			return false
+	return true
+
+
+func _draft_bbox(bid: String) -> Array:
+	var tris: PackedVector3Array = m.body_tris.get(bid, PackedVector3Array())
+	if tris.is_empty():
+		return []
+	var lo := Vector3(INF, INF, INF)
+	var hi := -lo
+	for q in tris:
+		lo = lo.min(q)
+		hi = hi.max(q)
+	return [snappedf(lo.x, 0.01), snappedf(lo.y, 0.01), snappedf(lo.z, 0.01),
+			snappedf(hi.x, 0.01), snappedf(hi.y, 0.01), snappedf(hi.z, 0.01)]
+
+
+func _test_fitted_board_moves() -> void:
+	await harness._fresh("move_fitted_board",
+		harness._plank(1, Vector3(0, 0, 67.325), Vector3(200, 130, 18))
+		+ harness._plank(2, Vector3(64.5, 0, 0), Vector3(85.5, 130, 40)))
+	await harness._view(Vector3(100, 65, 40), -35, -30, 1.1)
+	var b1 := harness.id("b1")
+	var b2 := harness.id("b2")
+	var mismatch_log = m.history.mismatch_log
+	mismatch_log.test_path = "user://test_h369_mismatches.jsonl"
+	mismatch_log._rows.clear()
+
+	# 1. Fit b2's top face (Z=40) to b1's bottom face (Z=67.325); keep the fit in draft state
+	#    while immediately moving b2 up 20 mm along its fit axis (reproducing mv3).
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(107, 20, 40), 8)
+	await harness._press()
+	await harness._drag_to(Vector3(107, 0, 67.325), 10)
+	m.test_delay_ms = 400
+	await harness._press()
+	await harness._frames(2)
+	var draft_tie_ready: bool = m.ops.back().type == "fit" and m.pres.ties.draft_count() == 1
+
+	await harness._grab(Vector3(107, 0, 10))
+	await harness._key(KEY_UP)
+	await harness._drag_to(Vector3(107, 0, 30), 6)
+	await harness._type("20\n")
+	var mv3_draft := _draft_bbox(b2)
+	m.test_delay_ms = 0
+	await harness._wait_wave()
+	var mv3_actual := harness._bbox(b2)
+	harness._ok("moving a fitted board (draft tie) up 20 mm along its fit axis stretches/shortens its draft to match FreeCAD",
+		draft_tie_ready
+		and _bounds_close(mv3_draft, [64.5, 0.0, 20.0, 150.0, 130.0, 67.325])
+		and _bounds_close(mv3_draft, mv3_actual)
+		and mismatch_log._rows.is_empty(),
+		[draft_tie_ready, mv3_draft, mv3_actual, mismatch_log._rows])
+
+	# 2. Moving b2 across the fit axis (X = -30 mm) slides it rigidly with ZMax still 67.325.
+	await harness._grab(Vector3(107, 0, 30))
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(77, 0, 30), 6)
+	await harness._type("-30\n")
+	var across_draft := _draft_bbox(b2)
+	await harness._wait_wave()
+	var across_actual := harness._bbox(b2)
+	harness._ok("moving a fitted board across its fit axis slides it rigidly and matches FreeCAD",
+		_bounds_close(across_draft, [34.5, 0.0, 20.0, 120.0, 130.0, 67.325])
+		and _bounds_close(across_draft, across_actual)
+		and mismatch_log._rows.is_empty(),
+		[across_draft, across_actual, mismatch_log._rows])
+
+	# 3. Moving the target board (b1) up 15 mm along Z stretches b2's draft to follow it.
+	await harness._grab(Vector3(100, 0, 76))
+	await harness._key(KEY_UP)
+	await harness._drag_to(Vector3(100, 0, 91), 6)
+	await harness._type("15\n")
+	var target_draft := _draft_bbox(b1)
+	var follower_draft := _draft_bbox(b2)
+	await harness._wait_wave()
+	var follower_actual := harness._bbox(b2)
+	harness._ok("moving the target board stretches the fitted board's draft to match FreeCAD",
+		_bounds_close(target_draft, [0.0, 0.0, 82.325, 200.0, 130.0, 100.325])
+		and _bounds_close(follower_draft, [34.5, 0.0, 20.0, 120.0, 130.0, 82.325])
+		and _bounds_close(follower_draft, follower_actual)
+		and mismatch_log._rows.is_empty(),
+		[target_draft, follower_draft, follower_actual, mismatch_log._rows])
+
+	# 4. Moving b2 past its fitted end (up 90 mm from Z=20 past Z=82.325) is refused at once.
+	var ops_before := m.ops.size()
+	await harness._grab(Vector3(77, 0, 30))
+	await harness._key(KEY_UP)
+	await harness._drag_to(Vector3(77, 0, 120), 6)
+	await harness._type("90\n")
+	await harness._frames(2)
+	harness._ok("moving a fitted board past zero length is refused at once with the worker's reason",
+		m.ops.size() == ops_before
+		and "The entire target plane must be ahead of the starting end" in m.reject_note
+		and _bounds_close(harness._bbox(b2), [34.5, 0.0, 20.0, 120.0, 130.0, 82.325]),
+		[m.ops.size(), ops_before, m.reject_note, harness._bbox(b2)])
+
+	mismatch_log.test_path = ""
+	mismatch_log._rows.clear()
+
 
 func _begin_copy() -> void:
 	await harness._fresh("move_copy_counts", harness._plank(1, Vector3.ZERO, Vector3(90, 50, 18)))

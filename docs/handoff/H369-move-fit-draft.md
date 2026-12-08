@@ -1,6 +1,6 @@
 ### H369 — Move's draft stretches a fitted board, as FreeCAD does (I101)
 
-Author: Claude (integrator) | Date: 2026-12-08 | Status: open | For: medium
+Author: Claude (integrator) | Date: 2026-12-08 | Status: answered | For: medium
 
 Item: T306
 Completes: T306
@@ -43,5 +43,21 @@ What can fail:
 
 Result line: the mismatch count for the four wall-mount moves after the change (expected 0).
 
+Messages: 07:02 integrator-maple-1207-225145: Touches narrowed on main (folders → files): the Move quick section is viewport/tests/quick/move.gd; for a fitted-board fixture use worker/scenario/97_plane_fit_refit.py (add a case only if needed). Other quick/scenario files belong to H370, which runs beside you.
+
 Kind: bug
 Brief effort: files_read=6 questions=1 revisions=0 full=false
+
+### Response (Gemini)
+Implemented fit-aware Move drafts in `viewport/tools/move_tool.gd`, `viewport/ties.gd`, `viewport/presenter.gd`, and `viewport/tool_context.gd`:
+1. **Fitted boards & draft ties:** `Ties.active_fits()` (`viewport/ties.gd`) returns both live (`kind` in `fit`, `pad`) and draft plane-fit ties (`_present_draft_tie` in `viewport/presenter.gd` now includes `normal` and `target_face`). In `viewport/tools/move_tool.gd`, `_fit_plan` and `_deform_fitted_tris` keep vertices on a board's fitted end on the target plane while moving the rest by `vec`, so moving along the fit axis stretches/shortens the board and moving across it slides the board rigidly. For unconfirmed `fit` drafts whose `body_tris` haven't updated yet, `_fit_end_info` snaps the end nearest `point` to the target plane first.
+2. **Copies and rows:** Checked `worker/move.py` (`copy_body`, `move_selection`) and `worker/plane_fit.py` (`_driving_body`, `refit_changed`). Copies (`copy == true`, Option+Move / Move-copy rows) create `App::Link` instances (or `Copy` snapshots) whose driving body did not move, so `refit_changed` does not stretch or shorten the copies — copies keep today's rigid draft. Non-copy moves of a board or row go through `move_selection` and `refit_changed`, so they use the fit-aware draft.
+3. **Target board moves & chains:** `_fit_plan` resolves fits in topological passes, so moving a target board moves the fitted end of every dependent board along with the target face and includes those follower boards in `_preview_move` and `commit_move` (`pieces` + `wave_bodies`).
+4. **Shortening to zero or past it:** Checked `worker/plane_fit.py` (`geometry()`): FreeCAD always raises `ValueError('The entire target plane must be ahead of the starting end')` when `min(depths) <= 1e-6`. `commit_move` now refuses such moves at once via `ctx.ui.show_rejection("The entire target plane must be ahead of the starting end")` without appending an op, and `_preview_move` clamps `d` so the preview never flips inside out.
+5. **Checks:** Added `move_fitted_board` in `viewport/tests/quick/move.gd` (reproducing `mv3` with a draft tie, moving across the fit axis, moving the target board, and refusing a past-zero move). `tools/TEST_YOUR_CODE_FAST.sh` passed (`QUICK 847 passed, 0 failed`, all 37 feature suites passed including `SCENARIO TESTS 2004 passed, 0 failed` and `TOOL CONTEXT TESTS 207 passed, 0 failed`).
+
+Changed from the brief:
+- `viewport/presenter.gd` (`_present_draft_tie`): added `normal` and `target_face` to draft `fit` and `new_board` ties so unconfirmed fits work the same as confirmed ties (mechanical consequence of the draft-tie requirement).
+- `viewport/tool_context.gd` (`ModelAdapter.active_fits`) and `viewport/test_tool_context.gd` (`ALLOW["model"]`): exposed `active_fits()` on `ctx.model` and updated the allowlist test (mechanical consequence of `Ties.active_fits()`).
+
+Result: 0 mismatches logged across the fitted-board Move checks (reproducing `mv3` and across-axis/target moves with `mismatch_log` enabled).
