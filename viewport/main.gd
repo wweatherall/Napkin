@@ -566,7 +566,7 @@ func _update_tip(screen: Vector2) -> void:
 	if ui_tip == null: return
 	ui.update_toolbar_hint(tools[tool].toolbar_hint())
 	var txt: String = tools[tool].tip()
-	if marker.visible and pres.marker_snap in ["on guide", "guide crossing"]:
+	if marker.visible and pres.marker_snap in ["on guide", "guide crossing", "centre"]:
 		if not txt.ends_with(pres.marker_snap):
 			if txt != "": txt += "\n"
 			txt += pres.marker_snap

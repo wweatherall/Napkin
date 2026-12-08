@@ -686,3 +686,7 @@
 ### 2026-12-08 11:52 — H375 (gemini, h375-resume-1208-114923, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** Return note was clear and pointed straight at the un-restored direct apex_sk.Placement edit in 99_loft.py; NAPKIN_SCENARIO_DEEP=1 reproduced and verified the fix (45/45).
 - **Any improvements you can think of?** None beyond the previous note.
+
+### 2026-12-08 17:48 — H381 (gemini, cf8b5b93-7605-4786-b694-7cfaffc8590c, first submit)
+- **How was working on this job in our code base?** Smooth and clean: inference.gd, presenter.gd, and main.gd are well-structured and the integrator answered the scope question in 20s.
+- **Any improvements you can think of?** When napkin-no-windows is active, quicktest.sh --section snap still runs all 37 feature suites first because viewport/inference.gd has no coverage mapping; adding a fast GDScript unit test runner or mapping would make viewport-only jobs much faster to iterate on.
