@@ -637,3 +637,7 @@
 ### 2026-12-08 00:00 — H362 (claude, c96838c1-70f2-454d-b5fa-435e720c6c58, first submit)
 - **How was working on this job in our code base?** The brief fit well; the 'Today' recheck from the integrator saved me writing library helpers twice. Unclear: whether Add should draw the reflected curve.
 - **Any improvements you can think of?** A quick-test SCRIPT ERROR still hides behind '0 failed' (a bad method name Library.duplicate only showed in the log); the summary line should count them.
+
+### 2026-12-08 07:17 — H369 (gemini, 69fa80ff-fb7d-4f3c-b767-efeb710b10bc, first submit)
+- **How was working on this job in our code base?** No surprises in the brief; the integrator's mid-job message narrowing Touches to viewport/tests/quick/move.gd and worker/scenario/97_plane_fit_refit.py was clear and prevented any overlap with H370.
+- **Any improvements you can think of?** Note that exposing a new method on ctx.model requires updating ALLOW in viewport/test_tool_context.gd, and that unconfirmed fit ops in push_tool.gd leave body_tris at pre-fit length until confirmed.
