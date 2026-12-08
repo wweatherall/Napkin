@@ -38,6 +38,9 @@ the response) and CLAUDE.md; this page says what the integrator does with them. 
   William: <q>`. Answer a scope question with `python3 tools/ANSWER_A_WORKERS_QUESTION.py H0NN "<text>"`; relay William's answer
   with `--from william` (he can run it himself). The worker's background `wait` prints it; answers sent before
   it reads them arrive together, in recorded order (P47).
+  Routing (William, 2026-12-07): a question for William goes at once to the hopper watcher's window
+  (job.py `tell_watcher_question`), which shows it to him and passes his answer on; scope questions
+  wait for your batch, in the pause line.
 - To correct or tell a worker that is mid-job (not waiting), `python3 tools/TELL_A_RUNNING_WORKER.py H0NN "<message>" --as
   <your session>` (lock holder only; H333): it types the message into the worker's Terminal tab as a new turn (found
   by the job's recorded window, else a process naming its worktree), adds a `Messages:` line to the brief in the

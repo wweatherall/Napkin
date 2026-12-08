@@ -2652,6 +2652,40 @@ def wake_open_integrator(root, live, detail, now, out=print, typer=None):
     return typed
 
 
+def watcher_told_path(cwd=None):
+    return os.path.join(common_dir(cwd), "napkin-watcher-told.json")
+
+
+def tell_watcher_question(root, key, j, now, out=print, typer=None, finder=None):
+    """Type a worker's question for William into the hopper watcher's window, once per question (William, 2026-12-07:
+    his questions go straight to somewhere he can answer). -> True if typed. No live watcher: False, tried next poll."""
+    told_file = watcher_told_path(root)
+    try:
+        with open(told_file, encoding="utf-8") as f:
+            told = json.load(f)
+    except (OSError, ValueError):
+        told = []
+    mark = f"{key[1]}@{key[2]}"
+    if mark in told:
+        return False
+    w = live_watcher(root, finder=finder)
+    tty = ((w or {}).get("window") or {}).get("tty")
+    if not tty:
+        return False
+    jid = key[1]
+    line = (f"[hopper] Question for William from {jid} ({j.get('agent', '')}): {j.get('question', '')} -- Show it to "
+            f"William word for word now (with any file it names). When he answers, run: python3 "
+            f"tools/ANSWER_A_WORKERS_QUESTION.py {jid} '<his words>' --from william")
+    line = " ".join(line.split()).replace("\\", "/").replace('"', "'")
+    ok = typer(tty, line) if typer else type_into_terminal(tty, line)
+    if ok:
+        told = (told + [mark])[-50:]
+        with open(told_file, "w", encoding="utf-8") as f:
+            json.dump(told, f)
+        out(f"{hhmm(now)} {jid}'s question for William sent to the hopper watcher {w['session']}")
+    return ok
+
+
 HOLDER_ACTIVE_MIN = 30
 
 
@@ -3001,10 +3035,9 @@ def hopper_wake_conditions(root, st, jobs, order, now, claims=None, pace="all at
             conds[("launch_timeout", jid, info.get("at"))] = (
                 f"launch timeout: {jid} ({info.get('agent')}) hasn't taken its job in {mins} min"
             )
-    for k, j in st["jobs"].items():     # a question wakes the integrator at once, not when the board stops (2026-12-07:
-        if j.get("state") == "waiting":  # H354's sat unseen while H353 ran)
-            who = "integrator" if j.get("question_kind") == "scope" else "William"
-            conds[("question", k, j.get("since"))] = f"question: {k} asks {who}: {j.get('question', '')}"
+    for k, j in st["jobs"].items():     # William's question goes to the hopper watcher at once (William, 2026-12-07);
+        if j.get("state") == "waiting" and j.get("question_kind") != "scope":   # the integrator's wait for the batch
+            conds[("question", k, j.get("since"))] = f"question: {k} asks William: {j.get('question', '')}"
     running = [jid for jid, s in st["jobs"].items() if s.get("state") == "in progress"]   # a waiting job is paused work
     pending = [jid for jid, info in launched.items()
                if st["jobs"].get(jid, {}).get("state") not in TAKEN and now - info.get("at", 0) < LAUNCH_TIMEOUT]
@@ -3076,6 +3109,8 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
             st.pop("integrator_launched", None)
         for key, detail in conds.items():
             new_condition = seen is None or key not in seen
+            if key[0] == "question" and not dry_run:
+                tell_watcher_question(root, key, st["jobs"].get(key[1], {}), now, out=out)
             if key[0] == "paused":
                 if dry_run and new_condition:
                     out(detail)
@@ -3415,7 +3450,7 @@ def hopper_wait(cwd, out=print, now=None, sleep=time.sleep, poll=None):
         claims = branch_claims(root)
         with state_read(state_path(root), readonly=True) as st:
             init = hopper_wake_conditions(root, st, jobs, order, t0, claims=claims, pace=pace, mutate=False)
-        seen = {k for k in init if k[0] not in ("paused", "question")}   # both reported at once
+        seen = {k for k in init if k[0] != "paused"}
         while True:
             t = now or time.time()
             jobs, order = main_view(root)
@@ -3424,8 +3459,8 @@ def hopper_wait(cwd, out=print, now=None, sleep=time.sleep, poll=None):
             with state_read(state_path(root), readonly=True) as st:
                 conds = hopper_wake_conditions(root, st, jobs, order, t, claims=claims, pace=pace, mutate=False)
             for key, detail in conds.items():
-                if key not in seen:
-                    if key[0] in ("paused", "question"):   # the integrator is told: the hopper mustn't start another
+                if key not in seen and key[0] != "question":     # William's questions go to the watcher
+                    if key[0] == "paused":      # the integrator is told: the hopper mustn't start another for it
                         with open(hopper_woke_path(root), "w", encoding="utf-8") as f:
                             f.write(f"{t}\n")
                         try:    # the holder is being woken: mark it active, or the hopper's next pass sees a lock
