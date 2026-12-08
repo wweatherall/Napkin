@@ -73,7 +73,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H353 | large | In progress (gemini since 17:52) | FreeCAD undo PR: run every test before it's posted | [H353](docs/handoff/H353-freecad-undo-full-tests.md) |  |
-| H354 | medium, Claude | **Ready** | Every tool's modes can be found: a down arrow beside a toolbar button opens its variants | [H354](docs/handoff/H354-tool-variants-menu.md) |  |
+| H354 | medium, Claude | In progress (claude since 18:07) | Every tool's modes can be found: a down arrow beside a toolbar button opens its variants | [H354](docs/handoff/H354-tool-variants-menu.md) |  |
 
 <!-- end of job table -->
 
