@@ -31,7 +31,7 @@ To give every word **one** meaning:
 ![[T301-grouping-gemini.svg]]
 
 - **One button with a down arrow**, placed right beside **Solid ▾** (before Undo/Redo), matching I97/H355 to keep the toolbar short.
-- **Button face:** repeats the last-picked creation action (**Make Assembly** by default, or **Make Component**), just like **Solid ▾** repeats the last solid tool.
+- **Button face:** repeats the last-picked creation action (**Make Component** by default, or **Make Assembly**), just like **Solid ▾** repeats the last solid tool.
 - **Down-arrow menu** (and mirrored in the **Edit** menu bar):
 
 | Item | Key | What it does | Greyed when… |
@@ -63,8 +63,8 @@ No new colours (G07): **Blue** stays selected (`Palette.SELECTED`), **Teal** sta
 
 ---
 
-## 4. Questions for William (max 3)
+## 4. William's answers (2026-12-07)
 
-1. **Naming:** Unify both `(a)` single-board linked definition and `(b)` multi-board cut-together `App::Part` under **Component**, with **Assembly** as the loose group (`⌘G`)? *(Recommended — two clear concepts instead of three.)*
-2. **Main button behaviour:** Should the **Group** button repeat the last-picked action (**Make Assembly** or **Make Component**) like **Solid ▾** does, or always run **Make Assembly**? *(Recommended: repeat last picked, defaulting to **Make Assembly**.)*
-3. **Visual distinction:** Distinguish Assembly vs Component using **dashed vs solid blue** bounding boxes (no new colours, G07) plus **teal** on linked siblings when a Component is selected? *(Recommended: yes.)*
+1. **Naming:** *Yes, 2 concepts — Component should behave like a single object; Assembly/Group should be for conveniently copying and moving.*
+2. **Main button behaviour:** *Last picked; default **Make Component**.*
+3. **Visual distinction:** *Yes — dashed vs solid blue bounding boxes + teal on linked siblings.*

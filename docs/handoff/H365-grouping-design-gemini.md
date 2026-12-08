@@ -1,6 +1,6 @@
 ### H365 — Design contest, Gemini's entry: grouping boards from the toolbar
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: gemini
+Author: Claude (integrator) | Date: 2026-12-07 | Status: answered | For: gemini
 
 Item: T301
 
@@ -49,4 +49,8 @@ Result: docs/proposals/T301-grouping-gemini.md — One Group ▾ button beside S
 ### Gemini response (2026-12-07)
 
 Wrote the grouping design proposal in [T301-grouping-gemini.md](docs/proposals/T301-grouping-gemini.md) and its one-page toolbar + viewport mock-up in [T301-grouping-gemini.svg](docs/proposals/T301-grouping-gemini.svg).
-Waiting on William's answers to the three design questions via `job.py wait` before submitting.
+
+William's `job.py wait` answer:
+> 1. Yes 2 concepts (compinent should behave like a single object; group should be for conveniently copying and moving) 2. Last picked; default component 3. Yes
+
+Updated [T301-grouping-gemini.md](docs/proposals/T301-grouping-gemini.md) to set **Make Component** as the default button face and record all three answers. No app code touched (`Kind: research`).
