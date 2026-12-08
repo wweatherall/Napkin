@@ -478,9 +478,11 @@ class UiCapability extends _Capability:
 	var _tool_active
 	var _new_board
 	var _pick_list
+	var _profile_strip
 
 	func _init(parts: Dictionary) -> void:
 		_pick_list = parts.get("pick_list")
+		_profile_strip = parts.get("profile_strip")
 		_measure = parts.get("measure")
 		_refresh_tip = parts.get("refresh_tip"); _clear_rejection = parts.get("clear_rejection")
 		_show_rejection = parts.get("show_rejection")
@@ -534,6 +536,11 @@ class UiCapability extends _Capability:
 		"""The list at the top of the view (Fillet's picks, I94): one labelled row each, with a remove button.
 		on_hover(index) as the pointer enters a row (-1 as it leaves); on_remove(index). Empty rows hide it."""
 		_call(_pick_list, [rows.duplicate(), on_hover, on_remove])
+
+	func profile_strip(items: Array, current: String, on_pick: Callable, on_new: Callable, add := false) -> void:
+		"""The strip of edge profiles at the top right (Profile cut / add, H361): items {name, points, custom}, the current
+		one pressed; on_pick(name), on_new(). No items hides it."""
+		_call(_profile_strip, [items, current, on_pick, on_new, add])
 
 
 # ---------------------------------------------------------------- paint

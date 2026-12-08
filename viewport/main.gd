@@ -502,6 +502,7 @@ func _make_tool_context():
 		"refresh_hint": func(): ui_hint.text = tools[tool].hint(),
 		"show_status": _say_status, "tool_active": func(id: String) -> bool: return tool == id,
 		"new_board": func() -> bool: return new_board, "pick_list": func(rows, hover, remove): ui.show_pick_list(rows, hover, remove),
+		"profile_strip": func(items, current, pick, new, add): ui.show_profile_strip(items, current, pick, new, add),
 		"appearance": appearance,
 	})
 

@@ -26,4 +26,6 @@ Checks: quick steps for each variant, a preset on a whole outline, a typed W,D, 
 
 Result line: what the variants and strip look like (screenshot paths).
 
+Messages: 23:01 integrator-maple-1207-225145: Brief updated on main (e2fe22da) after H360/H363 merged: H360 built profile_cut/profile_add incl. the bottom-bearing cut; PRESETS live only in worker/profiles.py and aren't in hello yet. Send PRESETS in hello (bump protocol from 48; worker/serve.py, worker/profiles.py, docs/protocol.md, viewport/main.gd PROTOCOL_VERSION are now in your Touches) so the draft's curves are defined once, never copied into GDScript; add a worker test that they arrive. Reuse viewport/profiles.gd bspline_points for spline segments. Filter edges to match the worker's refusals: outside edge offers Profile cut only; a mix of outside and inside edges is refused at pick in red with the worker's reason. git merge main to pick up the brief.
+
 Kind: feature

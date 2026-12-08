@@ -14,29 +14,52 @@ extends "res://tools/tool.gd"
 ## The first distance is measured on the edge's reference face (the upper one: the larger outward z, then y, then
 ## x, as the worker works it out); Tab flips it to the other face, said in the hint. One `chamfer` op; the draft
 ## (straight convex edges at a right angle) is a flat bevel cut like the fillet's rounded strip.
+## Profile cut and Profile add (H361, T293, I98) are the third and fourth variants (the arrow or Tools menu; F still
+## swaps Fillet and Chamfer): a router bit run along the edges, one `profile_cut` (outside or inside corners) or
+## `profile_add` (moulding in inside corners) op per reference face. The strip at the top right offers the five presets
+## and the user's library (`profile_library.gd`); a typed `8` scales the profile uniformly, `12,8` is width and depth.
+## The reference face is the upper one (as Chamfer's); Tab rides the other. Hovering an edge tints the reference face with
+## an arrow and draws the profile's cross-section on the edge. The draft sweeps the profile along straight right-angle edges.
 ## Context-only (A40). Entry points: Tool event methods, rows (tests), remove_row, hover_row.
 
+const Library := preload("res://profile_library.gd")
 const TOOL := {"id": "fillet", "label": "Fillet", "tip": "Fillet (F)", "key": KEY_F, "order": 42}   # the toolbar, the Tools menu and the key (tool_registry.gd)
 
 const VARIANTS := [
 	{"id": "fillet", "label": "Fillet", "keys": "F", "icon": "fillet"},
 	{"id": "chamfer", "label": "Chamfer", "keys": "F, F", "icon": "chamfer"},
-]   # T290, H356: the toolbar arrow and the Tools submenu
+	{"id": "profile_cut", "label": "Profile cut", "keys": "menu", "icon": "profile_cut"},
+	{"id": "profile_add", "label": "Profile add", "keys": "menu", "icon": "profile_add"},
+]   # T290, H356, H361: the toolbar arrow and the Tools submenu
 
 const AMBER := Color(0.95, 0.6, 0.05)
 const BLUE := Color(0.1, 0.45, 1.0)
+const VIOLET := Color(0.5, 0.3, 0.85)
 const ARC_STEPS := 4          # facets in a draft rounding: each one draws a line until FreeCAD's mesh replaces it
 const CURVE_DEG := 30.0         # feature pieces meeting at under this angle (and over 0.5°) are one curved edge
 
 var chamfer := false            # the Chamfer variant (kept between tools, like Push/Pull's)
+var profile := ""               # Profile cut ("cut") or Profile add ("add"); "" = Fillet or Chamfer (kept between tools)
+var profile_names := {"cut": "ogee", "add": "cove"}   # the strip's pick for each
 var flip := false               # Tab: the first distance on the edge's other face (this pick list only)
 var rows: Array = []            # {label, kind: "edge"|"face"|"board", key, edges: [{body, a, b}]}
 var state: Dictionary:          # what the measurements box compares while a length waits for FreeCAD
-	get: return {"rows": rows.map(func(r): return r.key), "chamfer": chamfer, "flip": flip}
+	get: return {"rows": rows.map(func(r): return r.key), "chamfer": chamfer, "profile": profile, "flip": flip}
 var _hover := -1
 
 
+func profiling() -> bool:
+	return profile != ""
+
+
+func _title() -> String:
+	return {"cut": "Profile cut", "add": "Profile add"}.get(profile, "Chamfer" if chamfer else "Fillet")
+
+
 func hint() -> String:
+	if profiling():
+		return "%s (%s): click edges or faces to list them (double-click: the whole board), type a size (8) or width,depth (12,8) and Return. Rides the %s face; Tab for the %s. Pick the profile at the top right. Esc clears the list" % [
+			_title(), profile_names[profile].capitalize(), "other" if flip else "upper", "upper" if flip else "other"]
 	if chamfer:
 		return "Chamfer: click edges or faces to list them (double-click: the whole board), type a distance (6), two (6,10) or a distance and angle (6,30°) and Return. First distance on the %s face; Tab for the %s. Esc clears the list" % [
 			"lower" if flip else "upper", "upper" if flip else "lower"]
@@ -44,28 +67,32 @@ func hint() -> String:
 
 
 func vcb_label() -> String:
+	if profiling(): return "Size"
 	return "Distance" if chamfer else "Radius"
 
 
 func variant() -> String:
+	if profiling(): return "profile_" + profile
 	return "chamfer" if chamfer else "fillet"
 
 
 func set_variant(id: String) -> void:
 	chamfer = id == "chamfer"
+	profile = {"profile_cut": "cut", "profile_add": "add"}.get(id, "")
 	flip = false
 	if ctx == null: return
+	_show_strip()
 	ctx.ui.refresh_hint()
 	ctx.ui.refresh_measurements()
 	ctx.ui.refresh_tip(ctx.pick.cursor())
 
 
 func toolbar_hint() -> String:
-	return "F = %s" % ("Fillet" if chamfer else "Chamfer")
+	return "F = %s" % ("Fillet" if chamfer or profiling() else "Chamfer")
 
 
 func accepts_pair() -> bool:
-	return chamfer
+	return chamfer or profiling()
 
 
 func accepts(ch: String) -> bool:
@@ -77,9 +104,10 @@ func key(e: InputEventKey) -> bool:
 	"""F again switches Fillet and Chamfer; Tab (Chamfer) puts the first distance on the other face."""
 	if e.ctrl_pressed or e.meta_pressed or e.alt_pressed or not ctx.ui.typed_text().is_empty(): return false
 	if e.keycode == KEY_F:
-		set_variant("fillet" if chamfer else "chamfer")
+		set_variant("fillet" if chamfer or profiling() else "chamfer")
+		ctx.ui.update_toolbar_hint(toolbar_hint())
 		return true
-	if e.keycode == KEY_TAB and chamfer:
+	if e.keycode == KEY_TAB and (chamfer or profiling()):
 		flip = not flip
 		ctx.ui.refresh_hint()
 		return true
@@ -133,7 +161,7 @@ func _edge_row(e: Dictionary) -> Dictionary:
 func _face_row(f: Dictionary) -> Dictionary:
 	var segs := ctx.model.face_edges(f)
 	return {"label": "%s of %s" % [_face_name(f.normal), ctx.model.board_name(f.body)], "kind": "face",
-		"key": "%s:%s" % [f.body, _face_key(f)], "edges": _refs(f.body, segs)}
+		"key": "%s:%s" % [f.body, _face_key(f)], "edges": _refs(f.body, segs, f)}
 
 
 func _board_row(id: String) -> Dictionary:
@@ -158,10 +186,12 @@ static func _face_name(n: Vector3) -> String:
 	return "Face"
 
 
-static func _refs(body: String, segs: PackedVector3Array) -> Array:
+static func _refs(body: String, segs: PackedVector3Array, face := {}) -> Array:
 	var out := []
 	for i in range(0, segs.size(), 2):
-		out.append({"body": body, "a": segs[i], "b": segs[i + 1]})
+		var ref := {"body": body, "a": segs[i], "b": segs[i + 1]}
+		if not face.is_empty(): ref["face"] = {"body": body, "normal": face.normal, "point": face.point}     # a face's edges ride that face (Profile)
+		out.append(ref)
 	return out
 
 
@@ -191,7 +221,35 @@ func hover_row(i: int) -> void:
 	ctx.view.see_through(_segments(rows[i].edges) if i >= 0 and i < rows.size() else PackedVector3Array(), AMBER)
 
 
+func _show_strip() -> void:
+	"""The profile strip (top right) while a profile variant is the active tool; hidden otherwise."""
+	if not profiling() or not ctx.ui.tool_active("fillet"):
+		ctx.ui.profile_strip([], "", Callable(), Callable())
+		return
+	var items := []
+	for e in Library.entries():
+		var pts := Library.points(e.segments)
+		items.append({"name": e.name, "points": Library.reflect(pts) if profile == "add" else pts, "custom": e.custom})
+	ctx.ui.profile_strip(items, profile_names[profile], _pick_profile, _new_profile, profile == "add")
+
+
+func _pick_profile(name: String) -> void:
+	profile_names[profile] = name
+	_show_strip()
+	ctx.ui.refresh_hint()
+
+
+func _new_profile() -> void:
+	ctx.ui.show_status("New profile: the graph-paper editor is coming (H362). Profiles saved in the user library show here")
+
+
+func _entry() -> Dictionary:
+	var e := Library.find(profile_names[profile])
+	return e if not e.is_empty() else Library.find("ogee" if profile == "cut" else "cove")
+
+
 func _show_rows() -> void:
+	_show_strip()
 	ctx.ui.pick_list(rows.map(func(r): return r.label), hover_row, remove_row)
 	var all := PackedVector3Array()
 	for r in rows: all.append_array(_segments(r.edges))
@@ -223,12 +281,15 @@ func _pick(screen: Vector2) -> Dictionary:
 
 func mouse_moved(screen: Vector2) -> void:
 	var p := _pick(screen)
-	if p.has("edge"):
+	if profiling() and not p.is_empty():
+		_profile_cue(p)
+	elif p.has("edge"):
 		ctx.view.preview(PackedVector3Array(), "hover", PackedVector3Array([p.edge.a, p.edge.b]), BLUE)
 	elif p.has("face"):
 		ctx.view.preview(ctx.model.face_triangles(p.face), "hover")
 	else:
 		ctx.view.clear_preview()
+		if profiling(): ctx.view.clear_see_through()
 
 
 var _last_added := -1
@@ -266,21 +327,24 @@ func _parse(txt: String) -> Dictionary:
 	"a,b" is {size, size2} and "a,30d" {size, angle} (measure_box.gd sends the angle as degrees and a `d`)."""
 	var parts := txt.split(",")
 	var out := {"size": float(parts[0])}
-	if chamfer and parts.size() == 2:
+	if (chamfer or profiling()) and parts.size() == 2:
 		if parts[1].ends_with("d"): out["angle"] = float(parts[1].trim_suffix("d"))
 		else: out["size2"] = float(parts[1])
 	return out
 
 
 func typed(txt: String) -> void:
-	var name := "Chamfer" if chamfer else "Fillet"
+	var name := _title()
 	var spec := _parse(txt)
 	var r: float = spec.size
 	if rows.is_empty():
-		ctx.ui.show_rejection("%s: pick edges, faces or boards to %s first" % [name, "chamfer" if chamfer else "round"])
+		ctx.ui.show_rejection("%s: pick edges, faces or boards to %s first" % [name, "run the profile along" if profiling() else ("chamfer" if chamfer else "round")])
 		return
 	if not (r > 0.0) or (spec.has("size2") and not (spec.size2 > 0.0)):
-		ctx.ui.show_rejection("%s: the %s must be more than zero" % [name, "distance" if chamfer else "radius"])
+		ctx.ui.show_rejection("%s: the %s must be more than zero" % [name, "size" if profiling() else ("distance" if chamfer else "radius")])
+		return
+	if profiling():
+		_typed_profile(spec)
 		return
 	if spec.has("angle") and not (spec.angle > 0.0 and spec.angle < 90.0):
 		ctx.ui.show_rejection("Chamfer: the angle must be between 0 and 90 degrees")
@@ -357,14 +421,19 @@ func _edge_info(e: Dictionary) -> Dictionary:
 			centre += p
 		centre /= tris.size()
 		if (centre - a).dot(across) < 0.0: across = -across
-		faces.append({"normal": n, "into": across, "width": hi - lo, "tris": tris})
+		faces.append({"normal": n, "into": across, "width": hi - lo, "tris": tris, "ref": f})
 	if faces.size() != 2: return {}
 	var body_tris := ctx.model.triangles(e.body)
 	var mid := (a + b) * 0.5
 	for f in faces:          # outward: just off the face, beside the edge, is outside the board
 		var probe: Vector3 = mid + f.into * minf(f.width * 0.5, 1.0) + f.normal * 0.05
 		if _inside(body_tris, probe): f.normal = -f.normal
-	return {"along": along, "length": length, "faces": faces}
+	var ri := 0 if _reference_is_first(faces[0].normal, faces[1].normal) else 1       # the face a profile rides: Chamfer's upper one,
+	if e.has("face"):                                                                  # or the face it was picked as
+		for i in 2:
+			if Vector3(faces[i].ref.normal).dot(Vector3(e.face.normal)) > 0.99: ri = i
+	if profiling() and flip: ri = 1 - ri
+	return {"along": along, "length": length, "faces": faces, "ref": ri}
 
 
 func _setback(info: Dictionary, r: float) -> float:
@@ -376,6 +445,10 @@ func _setback(info: Dictionary, r: float) -> float:
 func _setbacks(info: Dictionary, spec: Dictionary) -> Array:
 	"""How far along each of the edge's two faces (in `info.faces` order) the cut reaches: a fillet's setback on both;
 	a chamfer's first distance on the reference face (flipped by Tab), the other distance or the angle's on the other."""
+	if profiling():          # the width along the face it rides, the depth along the other
+		var w: float = spec.size
+		var d: float = spec.get("size2", w)
+		return [w, d] if info.ref == 0 else [d, w]
 	if not chamfer:
 		var s := _setback(info, spec.size)
 		return [s, s]
@@ -466,6 +539,196 @@ static func _chains(segs: PackedVector3Array) -> Array:
 	var roots := {}
 	for i in n: roots[find.call(i, find)] = true
 	return roots.keys()
+
+
+# ---------------- Profile cut and Profile add (H361) ----------------
+
+func _profile_plan(edges: Array, spec: Dictionary) -> Dictionary:
+	"""Which edges take the profile and how they group: {groups: [{face (the reference face), edges, concave}], notes}.
+	An edge runs along a flat reference face (the upper one, or the one it was picked as, Tab flips); Profile add takes
+	inside corners only, and one op takes edges of one kind (all outside or all inside, the worker's rule)."""
+	var additive := profile == "add"
+	var notes := []
+	var groups := {}
+	var w: float = spec.size
+	var n_curved := 0
+	var n_outside := 0
+	var too_big := {}
+	for e in edges:
+		var info := _edge_info(e)
+		var ref: Dictionary
+		var concave := false
+		if info.is_empty():
+			if not e.has("face"):
+				n_curved += 1
+				continue
+			ref = e.face             # a piece of a curved edge of a picked face: the face is the reference; FreeCAD judges the rest
+		else:
+			var room := _too_big(e, spec, edges)
+			if room >= 0.0:
+				var key := [e.body, snappedf(room, 0.001)]
+				too_big[key] = too_big.get(key, 0) + 1
+				continue
+			concave = not _convex(info)
+			if additive and not concave:
+				n_outside += 1
+				continue
+			ref = info.faces[info.ref].ref
+		var gk: String = "%s:%s" % [e.body, str(Geo.arr3(Vector3(ref.normal).snapped(Vector3.ONE * 0.001))) + str(snappedf(Vector3(ref.normal).dot(ref.point), 0.01))]
+		if not groups.has(gk): groups[gk] = {"face": ref, "edges": [], "kinds": {}}
+		groups[gk].edges.append(e)
+		groups[gk].kinds[concave] = true
+	var out := []
+	for gk in groups:
+		var g: Dictionary = groups[gk]
+		if not additive and g.kinds.size() > 1:
+			notes.append("%s: the edges of %s mix outside and inside corners: run the profile along one kind at a time" % [_title(), ctx.model.board_name(g.face.body)])
+			continue
+		g["concave"] = g.kinds.has(true)
+		out.append(g)
+	if n_curved > 0:
+		notes.append("%d edge%s with no flat face beside %s left out" % [n_curved, "" if n_curved == 1 else "s", "it" if n_curved == 1 else "them"])
+	if n_outside > 0:
+		notes.append("Profile add fills inside corners: %d outside edge%s left out" % [n_outside, "" if n_outside == 1 else "s"])
+	for key in too_big:
+		var n: int = too_big[key]
+		notes.append("%s won't fit %d edge%s of %s: the face beside %s only %s across" % [ctx.ui.format_length(w), n,
+			"" if n == 1 else "s", ctx.model.board_name(key[0]), "it is" if n == 1 else "them is", ctx.ui.format_length(key[1])])
+	return {"groups": out, "notes": notes}
+
+
+func _typed_profile(spec: Dictionary) -> void:
+	var name := _title()
+	var entry := _entry()
+	var plan := _profile_plan(_unique_edges(), spec)
+	if plan.groups.is_empty():
+		ctx.ui.show_rejection("%s: nothing to run the %s profile along. %s" % [name, entry.name, "; ".join(plan.notes)])
+		return
+	for g in plan.groups:
+		var body := {"type": "profile_" + ("add" if profile == "add" else "cut"),
+			"face": {"body": g.face.body, "normal": Geo.arr3(g.face.normal), "point": Geo.arr3(g.face.point)},
+			"targets": g.edges.map(func(e): return {"body": e.body, "a": Geo.arr3(e.a), "b": Geo.arr3(e.b)}),
+			"profile": {"name": entry.name, "segments": entry.segments}}
+		if spec.has("size2"): body.merge({"width": spec.size, "depth": spec.size2})
+		else: body["size"] = spec.size
+		var op := ctx.document.append(body)
+		if op.is_empty(): return
+		_present_profile(op, g.edges, spec, entry)
+	reset()
+	if not plan.notes.is_empty():
+		ctx.ui.show_status("%s: left out what doesn't take it. %s" % [name, "; ".join(plan.notes)])
+	ctx.document.sync()
+
+
+func _profile_items(edges: Array, spec: Dictionary) -> Array:
+	"""The straight right-angle edges the draft can sweep (cut: outside corners, add: inside), each with the face it
+	rides, the profile's width along that face and its depth along the other."""
+	var items := []
+	for e in edges:
+		var info := _edge_info(e)
+		if info.is_empty() or absf(info.faces[0].normal.dot(info.faces[1].normal)) > 0.01: continue
+		if _convex(info) == (profile == "add"): continue
+		var ss := _setbacks(info, spec)
+		var ri: int = info.ref
+		items.append({"a": Vector3(e.a), "info": info, "s": ss[0], "s1": ss[1], "ri": ri, "w": ss[ri], "d": ss[1 - ri]})
+	return items
+
+
+func _present_profile(op: Dictionary, edges: Array, spec: Dictionary, entry: Dictionary) -> void:
+	var body: String = edges[0].body
+	var tris := ctx.model.triangles(body)
+	var curve := Library.points(entry.segments)
+	if profile == "add": curve = Library.reflect(curve)
+	var items := _profile_items(edges, spec)
+	tris = profiled(tris, items, curve, profile == "add")
+	var pieces := [{"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": body, "replace": true}]
+	var first: Dictionary = edges[0]
+	ctx.view.present_draft(op, pieces, {"origin": (Vector3(first.a) + Vector3(first.b)) * 0.5, "tris": tris, "is_new": false, "bodies": [body], "attach": "drafts"})
+
+
+static func profiled(tris: PackedVector3Array, items: Array, curve: PackedVector2Array, additive: bool) -> PackedVector3Array:
+	"""The board's triangles with the profile swept along each straight right-angle edge (H361): Profile cut takes the
+	corner strip out of the board's own triangles and adds the curve's surface; Profile add only adds the moulding. The
+	curve is in the unit square (x along the face it rides, y along the other face, from the edge). Where two edges meet
+	the strips mitre; a lone end is closed by a flat cap."""
+	var out := tris
+	if not additive:
+		for it in items: out = _cut(out, it)
+	var ends := _ends(items, -1.0)
+	for i in items.size(): out.append_array(_profile_strip(items[i], ends[i], curve, additive))
+	return out
+
+
+static func _profile_point(it: Dictionary, p: Vector2, along: float) -> Vector3:
+	var f_ride: Dictionary = it.info.faces[it.ri]
+	var f_other: Dictionary = it.info.faces[1 - it.ri]
+	return Vector3(it.a) + Vector3(f_ride.into) * (p.x * it.w) + Vector3(f_other.into) * (p.y * it.d) + Vector3(it.info.along) * along
+
+
+static func _profile_strip(it: Dictionary, ends: Array, curve: PackedVector2Array, additive: bool) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var f_ride: Dictionary = it.info.faces[it.ri]
+	var f_other: Dictionary = it.info.faces[1 - it.ri]
+	var length: float = it.info.length
+	var span: Vector3 = Vector3(it.info.along) * length
+	for k in curve.size() - 1:
+		var p0 := _profile_point(it, curve[k], 0.0)
+		var p1 := _profile_point(it, curve[k + 1], 0.0)
+		var t := curve[k + 1] - curve[k]
+		var toward := Vector2(-t.y, t.x)          # to the side the corner is on (Profile cut), away from it for Profile add: the room
+		var dir: Vector3 = Vector3(f_ride.into) * (toward.x * it.w) + Vector3(f_other.into) * (toward.y * it.d)
+		if dir.length() < 1e-9: continue
+		for half in [[p0, p1, p1 + span], [p0, p1 + span, p0 + span]]:
+			var poly: Array = half
+			for e in 2:
+				if ends[e].kind == "mitre": poly = _clip(poly, -ends[e].m, -Vector3(ends[e].m).dot(ends[e].v))
+			var fan := PackedVector3Array()
+			_fan(poly, fan)
+			for i in range(0, fan.size(), 3): _facing(out, fan[i], fan[i + 1], fan[i + 2], dir)
+	for e in 2:                    # a lone end: what the strip square held that stays (cut) or what the moulding fills (add)
+		if ends[e].kind != "cap": continue
+		var at := 0.0 if e == 0 else length
+		var poly2 := PackedVector2Array([Vector2(0, 0)]) + curve if additive else curve.duplicate()
+		if not additive: poly2.append(Vector2(1, 1))
+		var tri := Geometry2D.triangulate_polygon(poly2)
+		for i in range(0, tri.size(), 3):
+			_facing(out, _profile_point(it, poly2[tri[i]], at), _profile_point(it, poly2[tri[i + 1]], at), _profile_point(it, poly2[tri[i + 2]], at),
+				Vector3(it.info.along) * (1.0 if e == 1 else -1.0))
+	return out
+
+
+# ---------------- the cues (G13) ----------------
+
+func _profile_cue(p: Dictionary) -> void:
+	"""Hovering for a profile: the edge blue, the face it would ride tinted with an arrow, the cross-section on the edge."""
+	ctx.view.clear_see_through()
+	var edge_ref: Dictionary = p.edge if p.has("edge") else {}
+	if p.has("face"):
+		ctx.view.preview(ctx.model.face_triangles(p.face), "hover")
+		return
+	var info := _edge_info(edge_ref)
+	if info.is_empty():
+		ctx.view.preview(PackedVector3Array(), "hover", PackedVector3Array([edge_ref.a, edge_ref.b]), BLUE)
+		return
+	var ride: Dictionary = info.faces[info.ref]
+	var g := minf(8.0, minf(ride.width, info.faces[1 - info.ref].width) * 0.8)
+	var mid: Vector3 = (Vector3(edge_ref.a) + Vector3(edge_ref.b)) * 0.5
+	var item := {"a": mid, "info": info, "ri": info.ref, "w": g, "d": g}
+	var curve := Library.points(_entry().segments)
+	if profile == "add": curve = Library.reflect(curve)
+	var glyph := PackedVector3Array()
+	for k in curve.size() - 1:
+		glyph.append_array([_profile_point(item, curve[k], 0.0), _profile_point(item, curve[k + 1], 0.0)])
+	# the arrow on the face it rides, pointing at the edge: "the router's base rides here"
+	var into: Vector3 = ride.into
+	var tail: Vector3 = mid + into * g * 1.8 + Vector3(ride.normal) * 0.05
+	var tip: Vector3 = mid + into * g * 0.5 + Vector3(ride.normal) * 0.05
+	var side: Vector3 = Vector3(ride.normal).cross(into).normalized() * g * 0.15
+	var arrow := PackedVector3Array([tail, tip, tip, tip + into * g * 0.25 + side, tip, tip + into * g * 0.25 - side])
+	var lines := PackedVector3Array([edge_ref.a, edge_ref.b])
+	lines.append_array(arrow)
+	ctx.view.preview(ctx.model.face_triangles(ride.ref), "hover", lines, BLUE)
+	ctx.view.see_through(glyph, VIOLET if profile == "cut" else AMBER)
 
 
 # ---------------- the draft (G01) ----------------
