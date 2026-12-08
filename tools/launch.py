@@ -309,7 +309,8 @@ def tty_pids(tty):
 
 
 def window_tty(window_id):
-    """The tty of a Terminal window's selected tab, or None if that window no longer exists (H207's close check)."""
+    """The tty of a Terminal window's selected tab; "" if that window no longer exists; None if Terminal didn't answer
+    (H207's close check: a locked Mac's Terminal can fail here and ignore a close, 2026-12-07)."""
     if window_id is None:
         return None
     script = ('tell application "Terminal"\n'
@@ -317,7 +318,7 @@ def window_tty(window_id):
               '    return ""\n'
               'end tell')
     r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
-    return (r.stdout.strip() or None) if r.returncode == 0 else None
+    return r.stdout.strip() if r.returncode == 0 else None
 
 
 def open_terminal_window(command, dry_run=False, out=print):
