@@ -633,3 +633,7 @@
 ### 2026-12-07 23:27 — H361 (claude, h361-resume-1207-232248, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** The fillet tool's variant is kept between tools, so my new quick section left Profile cut selected and broke the next section (variants); a section should restore the variant it changed.
 - **Any improvements you can think of?** Make the quick harness reset every tool's kept variant between sections so a section can't leak state into the next.
+
+### 2026-12-08 00:00 — H362 (claude, c96838c1-70f2-454d-b5fa-435e720c6c58, first submit)
+- **How was working on this job in our code base?** The brief fit well; the 'Today' recheck from the integrator saved me writing library helpers twice. Unclear: whether Add should draw the reflected curve.
+- **Any improvements you can think of?** A quick-test SCRIPT ERROR still hides behind '0 failed' (a bad method name Library.duplicate only showed in the log); the summary line should count them.
