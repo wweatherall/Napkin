@@ -278,9 +278,11 @@ func _fresh(name: String, ops := [], own_file := false) -> void:
 	m.doc.restore_counters()
 	m.sync()
 	await _wait_confirm()
-	m.tools["rect"].rotated = false
-	m.tools["arc"].centre = false          # T290: variants stay between tools, so a fresh model starts from the defaults
-	m.tools["push"].separate = false
+	for id in m.tools:          # H380: every tool's kept variant goes back to its first (default) entry
+		var t = m.tools[id]
+		var variants: Array = t.get_script().get_script_constant_map().get("VARIANTS", [])
+		if not variants.is_empty() and t.variant() != variants[0]["id"]:
+			t.set_variant(variants[0]["id"])
 	m.set_tool("rect")
 	_q_fresh_ms += Time.get_ticks_msec() - _q_mark
 

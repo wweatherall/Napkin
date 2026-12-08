@@ -700,6 +700,7 @@ def _take(cwd, agent, session, now=None, out=print):
             return None, "empty"
         prev = st["jobs"].get(job["id"], {})
         base_ref = "main"
+        stacked_on = ""
         if prev.get("state") == "returned":
             branch, wt = prev["branch"], prev.get("worktree") or worktree_for(root, job["id"])
             if not os.path.isdir(wt):
@@ -719,6 +720,7 @@ def _take(cwd, agent, session, now=None, out=print):
                 if done_overlaps:
                     _, newest_s = max(done_overlaps, key=lambda pair: (pair[1].get("done") or 0, pair[1].get("taken") or 0))
                     base_ref = newest_s["branch"]
+                    stacked_on = base_ref
             branch, wt = f"{agent}/{job['id'].lower()}-{job['slug']}", worktree_for(root, job["id"])
             os.makedirs(os.path.dirname(wt), exist_ok=True)
             start = base_ref
@@ -738,7 +740,15 @@ def _take(cwd, agent, session, now=None, out=print):
             m = git(wt, "-c", "core.hooksPath=.githooks", "merge", "-q", "--no-edit", "main")
             if m.returncode:
                 git(wt, "merge", "--abort")
-                out(f"note: built on {base_ref}, which conflicts with main; main's newer merges arrive when it does")
+                # H380: main's briefs and files must always be there, so start again from main alone.
+                git(root, "worktree", "remove", "--force", wt)
+                git(root, "branch", "-D", branch)
+                r = git(root, "worktree", "add", "--no-track", wt, "-b", branch, "main")
+                if r.returncode:
+                    out(f"refused: couldn't make the worktree: {r.stderr.strip()}")
+                    return None, "refused"
+                base_ref = "main"
+                out(f"note: {stacked_on} conflicts with main, so this job starts from main alone")
         wt = os.path.realpath(wt)
         os.makedirs(os.path.join(wt, "scratch"), exist_ok=True)     # where the job's logs go (P25); git ignores it
         brief = os.path.join(wt, handoff.FOLDER, job["name"])
