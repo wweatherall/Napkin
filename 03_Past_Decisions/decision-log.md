@@ -40,7 +40,7 @@ One subject per decision; the Decisions column is generated.
 | Product | What Shop Sketch is for and the feel it aims at. | I01, P04, P51 |
 | Architecture | The processes, the worker link, the app and the code's main boundaries. | A02, A03, A06, A08, A09, A27, A29, A30, A31, A33b, A34, A35, A40, A54, A59, W13 |
 | Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A47, A48, I38, I42, I54, I55, I78, U01, U02, U03, U04 |
-| Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A53, A58, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95 |
+| Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A53, A58, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95, I98 |
 | Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77 |
 | Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I12c, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84 |
 | Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19 |
@@ -163,6 +163,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I93 | Selecting edges and faces, like SketchUp groups: from outside, a click picks the board ... | Active |
 | I94 | Fillet (T108): FreeCAD's own fillet, exact and editable. | Active |
 | I95 | Solid tools, SketchUp style: with two or more boards selected, Union joins them into on... | Active |
+| I98 | Edge profiles (router-style): beside Fillet and Chamfer, the Fillet tool offers a profi... | Active |
 
 ### Push/Pull
 
@@ -438,6 +439,8 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T287 | quicktest.sh --section=<name>: run the lane holding that quick section (and print which... | Open |
 | T288 | test_inventory.py --coverage: a faster path or a timeout (it ran past 10 min in H337, s... | Open |
 | T289 | FreeCAD undo PR, every test before posting: a GUI build with the H349 patch (the Number... | On the board (H353) |
+| T292 | Chamfer as a variant of the Fillet tool: PartDesign::Chamfer (equal distance, two dista... | On the board (H356) |
+| T293 | Edge profiles: router-style profile cut and inside-corner profile add (PartDesign sweep... | On the board (H357) |
 
 ## Tunables
 
