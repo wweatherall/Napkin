@@ -26111,6 +26111,112 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 2
+    },
+    {
+      "job": "H371",
+      "merge_date": "2026-12-08",
+      "merge_commit": "54c654a44a4334e0e90fc85ddb1946c4d9fec17f",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "mixed",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T297.md": 4,
+        "BOARD.md": 3,
+        "docs/dependency-map.md": 4,
+        "docs/handoff-archive.md": 45,
+        "docs/handoff/H371-rotate-polar-copies.md": 39,
+        "docs/protocol.md": 6,
+        "docs/worker-feedback.md": 4,
+        "probes/H371-polar-copies/polar_check.py": 92,
+        "probes/H371-polar-copies/polar_placed.py": 54,
+        "viewport/tests/quick/rotate.gd": 43,
+        "viewport/tools/move_tool.gd": 2,
+        "viewport/tools/rotate_tool.gd": 130,
+        "worker/board_kinds.py": 36,
+        "worker/deletion.py": 2,
+        "worker/export.py": 2,
+        "worker/model.py": 46,
+        "worker/object_properties.py": 24,
+        "worker/rotate.py": 103,
+        "worker/rows.py": 275,
+        "worker/scenario/99_rotate.py": 93,
+        "worker/serve.py": 2,
+        "worker/visibility.py": 4
+      },
+      "changed_file_count": 23,
+      "lines_changed": 1015,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "1a5f1aec-2d6e-437a-b02d-2339f1caa0db",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796736666.936099,
+          "ended": 1796737535.656066
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/protocol.md",
+        "probes/H358-four-features/t297_rotate.py",
+        "viewport/property_panel.gd",
+        "viewport/tests/quick/rotate.gd",
+        "viewport/tools/move_tool.gd",
+        "viewport/tools/rotate_tool.gd",
+        "worker/board_kinds.py",
+        "worker/export.py",
+        "worker/model.py",
+        "worker/move.py",
+        "worker/object_properties.py",
+        "worker/rotate.py",
+        "worker/rows.py",
+        "worker/scenario/99_rotate.py",
+        "worker/test_link_composite.py",
+        "worker/test_op_contracts.py",
+        "worker/visibility.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 12,
+          "unique": 3265,
+          "repeated": 82
+        },
+        "tests": {
+          "files": 4,
+          "unique": 413,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 1,
+          "unique": 26,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 244,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 917594,
+      "tokens_total": 10998401,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 52,
+        "search": 17,
+        "edit": 28,
+        "other": 43
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
