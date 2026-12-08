@@ -1,6 +1,6 @@
 ### H372 — Drawing on a slant: a Tab step in Rectangle, Circle, Polygon and Line
 
-Author: Claude (integrator) | Date: 2026-12-08 | Status: open | For: medium
+Author: Claude (integrator) | Date: 2026-12-08 | Status: answered | For: medium
 
 Item: T296
 Completes: T296
@@ -42,3 +42,17 @@ Result line: screenshots and the plane sent for the 30 degree case.
 
 Kind: feature
 Brief effort: files_read=6 questions=0 revisions=0 full=false
+
+#### Response (Gemini, 2026-12-08)
+
+Branch `gemini/h372-slanted-drawing-plane`, commit `619301cd`.
+
+Implemented the shared Tab `"Tilt plane"` step in `viewport/tilt_plane.gd` and wired it into `viewport/tools/rect_tool.gd`, `viewport/tools/circle_tool.gd`, `viewport/tools/polygon_tool.gd`, and `viewport/tools/line_tool.gd` (including Curve), with `KEY_TAB` routed in `viewport/keys.gd` `before_gui` and documentation added to `viewport/tools/CLAUDE.md`.
+
+- **Hinge & angle:** Before the first click, `Tab` enters `HINGE` to pick a board edge, drawn line/profile edge, or red/green/blue ground axis, then `ANGLE` to drag (15° snap, `Shift` frees) or type degrees (`30`, `30deg`, `-15`) + `Return`/click while an amber `"draft"` plane previews the tilt; `Tab` again or `Esc` drops the tilt. Once set, the next click snaps and infers in the tilted plane and sends `plane = {origin, normal, xdir}` with `on` empty.
+- **Crossing a board:** Tested via `tools/freecad_probe.py` with a 30° tilted `rect` crossing `Board 1` (800,000 mm³) and pulled via `new_board`: today it creates a separate intersecting board (`Board 2`, 96,000 mm³) along the tilted normal rather than joining or cutting `Board 1`.
+- **Tests:** `tools/TEST_YOUR_CODE_FAST.sh` passed (`QUICK 871 passed, 0 failed in 28.4 s` across 6 lanes; all 37 feature suites passed, including `tilt` 14/14 in both `--appearance=light --shots` and `--appearance=dark --shots`).
+
+Changed from the brief: `viewport/profiles.gd` (`register_rect` now reads `pl.get("xdir")` when building the draft basis so non-rotated rectangles on tilted planes with `xdir` match FreeCAD's `plane_from`, P73).
+
+Result: light shots `scratch/napkin-quick.R792yk/vp1/shots/tilt_plane_amber.png`, `tilt_plane_pulled.png`; dark shots `scratch/napkin-quick.nBUwzN/vp1/shots/tilt_plane_amber.png`, `tilt_plane_pulled.png`; 30° plane sent: `{"normal":[0.0,-0.5,0.866025388240814],"origin":[20.0,0.0,40.0],"xdir":[1.0,0.0,0.0]}`.
