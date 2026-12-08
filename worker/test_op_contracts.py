@@ -58,6 +58,8 @@ def _sample_value(spec, fname=""):
         return {"target_body": "sample_body", "face": {"normal": [0.0, 0.0, -1.0], "point": [0.0, 0.0, 0.0]}, "fit_mode": 0}
     if kind == "Point":
         return [200, 50, 0]
+    if kind in ("finite-number", "finite number"):
+        return 1.0
     if kind == "UnitDirection":
         return [0, 1, 0]
     if kind == "Direction":
@@ -92,6 +94,15 @@ def _make_board(m, prefix="b", origin_x=0.0, origin_z=0.0):
 
 
 def _prepare_op(m, op_id, contract, include_optional, shared):
+    try:
+        return _prepare_op_inner(m, op_id, contract, include_optional, shared)
+    except Exception:
+        import traceback
+        print(f"_prepare_op raised for op {contract.get('type')!r} ({op_id}):\n{traceback.format_exc()}", flush=True)
+        raise
+
+
+def _prepare_op_inner(m, op_id, contract, include_optional, shared):
     op_type = contract["type"]
     op = {"id": op_id, "type": op_type}
     for name, spec in contract["fields"].items():

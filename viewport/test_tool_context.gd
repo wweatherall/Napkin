@@ -664,6 +664,20 @@ func _initialize() -> void:
 			if code.contains(needle): bad.append(needle)
 		check("%s has no main.gd reference in its code" % path.get_file(), bad.is_empty(), bad)
 
+	# --- H380: a tool's ctx.<capability>.<method>( calls are all in that capability's ALLOW ---
+	var call_re := RegEx.create_from_string("ctx\\.(\\w+)\\.(\\w+)\\(")
+	var dir := DirAccess.open("res://tools")
+	for fname in dir.get_files():
+		if not fname.ends_with(".gd"): continue
+		var lines := code_only(FileAccess.get_file_as_string("res://tools/" + fname)).split("\n")
+		var bad_calls := []
+		for i in lines.size():
+			for found in call_re.search_all(lines[i]):
+				var cap := found.get_string(1); var meth := found.get_string(2)
+				if ALLOW.has(cap) and not ALLOW[cap].has(meth):
+					bad_calls.append("%s:%d ctx.%s.%s" % [fname, i + 1, cap, meth])
+		check("tools/%s calls only allowlisted ctx methods" % fname, bad_calls.is_empty(), bad_calls)
+
 	cam.queue_free()
 	for n in made: if is_instance_valid(n): n.free()
 	print("TOOL CONTEXT TESTS: %d passed, %d failed" % [passed, failed])

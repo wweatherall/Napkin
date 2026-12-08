@@ -671,3 +671,6 @@
 ### 2026-12-08 11:12 — H378 (gemini, d60dc6ea-cf38-423a-b038-f2ca285c8015, first submit)
 - **How was working on this job in our code base?** Brief was clear and complete: reading path (menus.gd, selection.gd, ui.gd, level_trail.gd, selection_view.gd) pointed straight to the Solid button pattern and existing outline/trail helpers; only surprise was viewport/test_tool_context.gd pinning 'Assembly 1' (resolved under P73) and viewport lanes being skipped due to .git/napkin-no-windows until 17:00.
 - **Any improvements you can think of?** Consider noting in the brief when viewport/tools/select_tool.gd hint text is outside Touches if window-wide hint wording is requested; also consider whether quicktest.sh skipping viewport lanes due to .git/napkin-no-windows should be surfaced as a reminder for post-17:00 review.
+### 2026-12-08 11:07 — H380 (claude, b7701ef5-7e51-482f-850f-1be58142f378, first submit)
+- **How was working on this job in our code base?** Brief was clear; take already merged main on clean stacks, only the conflict path needed changing. Viewport lanes skipped by the no-windows file, so the harness change is untested in a window.
+- **Any improvements you can think of?** A GDScript variable-name clash only showed in the single-test log, not as a QUICK FAIL; a way to queue a windowed run for later when lanes are skipped.
