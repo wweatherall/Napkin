@@ -25875,6 +25875,242 @@
       ],
       "unmatched_recorded_sessions": [],
       "missing_transcript": "recorded session or transcript unavailable"
+    },
+    {
+      "job": "H369",
+      "merge_date": "2026-12-08",
+      "merge_commit": "4c4ff116969de5ac822c5a3da1a2d25b1ebe8fdd",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "viewport tool",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T297.md": 2,
+        "03_Past_Decisions/work/T306.md": 4,
+        "BOARD.md": 3,
+        "docs/handoff-archive.md": 67,
+        "docs/handoff/H369-move-fit-draft.md": 48,
+        "docs/worker-feedback.md": 4,
+        "viewport/presenter.gd": 15,
+        "viewport/test_tool_context.gd": 2,
+        "viewport/tests/quick/move.gd": 109,
+        "viewport/ties.gd": 54,
+        "viewport/tool_context.gd": 4,
+        "viewport/tools/move_tool.gd": 170
+      },
+      "changed_file_count": 13,
+      "lines_changed": 484,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "69fa80ff-fb7d-4f3c-b767-efeb710b10bc",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796734838.182886,
+          "ended": 1796735824.056851
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "viewport/mismatch_log.gd",
+        "viewport/presenter.gd",
+        "viewport/test_tool_context.gd",
+        "viewport/tests/harness.gd",
+        "viewport/tests/quick/move.gd",
+        "viewport/tests/quick/ties.gd",
+        "viewport/ties.gd",
+        "viewport/tool_context.gd",
+        "viewport/tools/move_tool.gd",
+        "viewport/tools/push_tool.gd",
+        "worker/model.py",
+        "worker/move.py",
+        "worker/plane_fit.py",
+        "worker/session.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 10,
+          "unique": 1983,
+          "repeated": 47
+        },
+        "tests": {
+          "files": 4,
+          "unique": 363,
+          "repeated": 11
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 249,
+      "searches_with_unattributed_output": 4,
+      "tokens_before_first_edit": 2086213,
+      "tokens_total": 5634726,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 33,
+        "search": 26,
+        "edit": 17,
+        "other": 22
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
+      "job": "H370",
+      "merge_date": "2026-12-08",
+      "merge_commit": "b4423d92df0e884be3fb57b266de611b094a375b",
+      "agent": "claude",
+      "model": "claude-opus-5-5",
+      "kind": "mixed",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 5,
+        "03_Past_Decisions/rulings/I102.md": 9,
+        "03_Past_Decisions/work/T297.md": 4,
+        "BOARD.md": 3,
+        "docs/dependency-map.md": 12,
+        "docs/follow-ups.md": 2,
+        "docs/handoff-archive.md": 104,
+        "docs/handoff/H370-rotate-tool.md": 58,
+        "docs/protocol.md": 5,
+        "docs/worker-feedback.md": 3,
+        "probes/H370-rotate-fit/README.md": 9,
+        "probes/H370-rotate-fit/refit_after_turn.out.txt": 15,
+        "probes/H370-rotate-fit/refit_after_turn.py": 41,
+        "probes/H370-rotate-shots/README.md": 5,
+        "probes/H370-rotate-shots/rotate_dark.png": null,
+        "probes/H370-rotate-shots/rotate_light.png": null,
+        "probes/README.md": 2,
+        "tests/op_creations.json": 3,
+        "tests/test_inventory.json": 8,
+        "viewport/document.gd": 4,
+        "viewport/icons/build_icons.py": 6,
+        "viewport/icons/rotate.svg": 1,
+        "viewport/icons/rotate_dark.svg": 1,
+        "viewport/keys.gd": 2,
+        "viewport/profiles.gd": 81,
+        "viewport/test_tools.gd": 3,
+        "viewport/tests/quick/registry.gd": 7,
+        "viewport/tests/quick/rotate.gd": 135,
+        "viewport/tests/quick/rotate.gd.uid": 1,
+        "viewport/tools/CLAUDE.md": 10,
+        "viewport/tools/rotate_tool.gd": 396,
+        "viewport/tools/rotate_tool.gd.uid": 1,
+        "worker/CLAUDE.md": 2,
+        "worker/rotate.py": 220,
+        "worker/scenario/99_op_registry.py": 4,
+        "worker/scenario/99_rotate.py": 222,
+        "worker/scenario/context.py": 2,
+        "worker/serve.py": 2,
+        "worker/test_op_contracts.py": 20
+      },
+      "changed_file_count": 39,
+      "lines_changed": 1408,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "a874b54e-e0f2-4030-a59c-ca0c85e50925",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796734958.375846,
+          "ended": 1796736615.851573
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "docs/agent-handoff.md",
+        "probes/H358-four-features/t297_rotate.out.txt",
+        "probes/H358-four-features/t297_rotate.py",
+        "probes/H370-rotate-fit/refit_after_turn.out.txt",
+        "probes/README.md",
+        "tools/RUN_ONE_TEST.sh",
+        "viewport/document.gd",
+        "viewport/icons/build_icons.py",
+        "viewport/keys.gd",
+        "viewport/main.gd",
+        "viewport/measure_box.gd",
+        "viewport/model_files.gd",
+        "viewport/profiles.gd",
+        "viewport/test_tools.gd",
+        "viewport/tests/harness.gd",
+        "viewport/tests/quick/move.gd",
+        "viewport/tests/quick/registry.gd",
+        "viewport/tests/quick_runner.gd",
+        "viewport/tool_context.gd",
+        "viewport/tools/CLAUDE.md",
+        "viewport/tools/arc_tool.gd",
+        "viewport/tools/move_tool.gd",
+        "viewport/tools/tool.gd",
+        "worker/assembly.py",
+        "worker/board_kinds.py",
+        "worker/fillet.py",
+        "worker/model.py",
+        "worker/move.py",
+        "worker/op_contracts.py",
+        "worker/plane_fit.py",
+        "worker/rows.py",
+        "worker/scenario/99_curves.py",
+        "worker/scenario/99_op_registry.py",
+        "worker/scenario/99_ungroup.py",
+        "worker/scenario/context.py",
+        "worker/test_link_composite.py",
+        "worker/test_op_contracts.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 21,
+          "unique": 3431,
+          "repeated": 541
+        },
+        "tests": {
+          "files": 11,
+          "unique": 1010,
+          "repeated": 12
+        },
+        "docs": {
+          "files": 4,
+          "unique": 222,
+          "repeated": 0
+        },
+        "other": {
+          "files": 2,
+          "unique": 27,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 939,
+      "searches_with_unattributed_output": 79,
+      "tokens_before_first_edit": 3440948,
+      "tokens_total": 25092233,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 77,
+        "search": 126,
+        "edit": 40,
+        "other": 97
+      },
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 2
     }
   ]
 }
