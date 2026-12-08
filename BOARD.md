@@ -72,8 +72,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H371 | medium | In progress (gemini since 07:31) | Rotate's polar copies: `5x` and `/5` over a typed angle | [H371](docs/handoff/H371-rotate-polar-copies.md) |  |
-| H372 | medium | Queued | Drawing on a slant: a Tab step in Rectangle, Circle, Polygon and Line | [H372](docs/handoff/H372-slanted-drawing-plane.md) | H371 |
+| H372 | medium | **Ready** | Drawing on a slant: a Tab step in Rectangle, Circle, Polygon and Line | [H372](docs/handoff/H372-slanted-drawing-plane.md) |  |
 | H373 | large | Queued | Connect: a Push/Pull variant that lofts between drawings | [H373](docs/handoff/H373-connect-loft.md) | H372 |
 | H374 | medium | Queued | Sweep along a path: a Push/Pull variant for bent parts | [H374](docs/handoff/H374-sweep-along-path.md) | H373 |
 | H375 | medium | Queued | To a point: a Push/Pull variant that tapers a drawing to an apex | [H375](docs/handoff/H375-to-a-point.md) | H374 |

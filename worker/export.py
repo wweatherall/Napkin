@@ -359,7 +359,7 @@ def drawing_sources(doc):
             out.append(o)
         elif role == "pattern-host" and getattr(o, "Visibility", True):
             out.append(o)
-        elif row_kind(o) in ("ortho", "point") and getattr(o, "Visibility", True):
+        elif row_kind(o) in ("ortho", "point", "polar_link") and getattr(o, "Visibility", True):
             out.append(o)
     return out
 

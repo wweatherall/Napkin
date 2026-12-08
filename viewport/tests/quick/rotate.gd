@@ -133,3 +133,46 @@ func run() -> void:
 	var want := [[-40.0, 0.0], [-40.0, 100.0], [0.0, 0.0], [0.0, 100.0]]
 	harness._ok("a drawing turns a quarter at once and stays turned when FreeCAD answers", drawn_at_once == want
 		and corners.call() == want and _last_rotate().get("targets") == [rid], [drawn_at_once, corners.call()])
+
+	# Polar copies: 5x after an Option-copy turn repeats the angle; /5 divides it evenly.
+	var spoke := [
+		{"id": "r1", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [100, 0, 0]}, "size": [60, 20]},
+		{"id": "b1", "type": "new_board", "target": {"rect": "r1"}, "distance": 18, "body": "b1"},
+	]
+	await harness._fresh("rotate_polar_5x", spoke)
+	await harness._view(Vector3(100, 0, 0), -30, -50, 1.5)
+	b1 = harness.id("b1")
+	m.sel.set_selection([b1])
+	m.set_tool("rotate")
+	await harness._key(KEY_ALT)
+	await harness._click_at(Vector3(0, 0, 0))
+	await harness._click_at(Vector3(100, 0, 0))
+	await harness._type("30\n")
+	await harness._wait_wave()
+	await harness._type("5x\n")
+	await harness._wait_wave()
+	op = _last_rotate()
+	var made_5x: Array = op.get("new_ids", [])
+	harness._ok("5x after Option-copy turn makes 5 copies each turned by 30 deg again",
+		op.get("copy", false) and int(op.get("count", 1)) == 5 and not bool(op.get("divide", false))
+		and made_5x.size() == 5 and harness._bbox(made_5x[4]).size() == 6,
+		[op, made_5x])
+
+	await harness._fresh("rotate_polar_div5", spoke)
+	await harness._view(Vector3(100, 0, 0), -30, -50, 1.5)
+	b1 = harness.id("b1")
+	m.sel.set_selection([b1])
+	m.set_tool("rotate")
+	await harness._key(KEY_ALT)
+	await harness._click_at(Vector3(0, 0, 0))
+	await harness._click_at(Vector3(100, 0, 0))
+	await harness._type("90\n")
+	await harness._wait_wave()
+	await harness._type("/5\n")
+	await harness._wait_wave()
+	op = _last_rotate()
+	var made_div5: Array = op.get("new_ids", [])
+	harness._ok("/5 after Option-copy turn puts 5 copies evenly within 90 deg",
+		op.get("copy", false) and int(op.get("count", 1)) == 5 and bool(op.get("divide", false))
+		and made_div5.size() == 5 and _close(harness._bbox(made_div5[4]), [-20, 100, 0, 0, 160, 18]),
+		[op, made_div5, harness._bbox(made_div5[4]) if made_div5.size() == 5 else []])

@@ -46,7 +46,7 @@ class VisibilityActions:
     def sync_draft_visibility(self):
         """Sync each Draft Link Array's VisibilityList from SSMembers inside the current transaction (H317)."""
         for obj in self.doc.Objects:
-            if row_kind(obj) not in ("ortho", "point"):
+            if row_kind(obj) not in ("ortho", "point", "polar_link"):
                 continue
             slots = self.draft_active_slots(obj)
             old_vis = list(getattr(obj, "VisibilityList", ()))
@@ -85,7 +85,7 @@ class VisibilityActions:
                     any_vis = any(not e.get("hidden") and not e.get("deleted") and not e.get("solid_consumed") and not e.get("external")
                                   for _, e in self.draft_active_slots(lp))
                     self.show_outside_result(obj, outside_tip(lp), any_vis)
-            elif row_kind(obj) in ("ortho", "point"):
+            elif row_kind(obj) in ("ortho", "point", "polar_link"):
                 base = getattr(obj, "Base", None)
                 if base is not None and base.Visibility:
                     base.Visibility = False
