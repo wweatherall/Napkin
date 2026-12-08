@@ -140,6 +140,11 @@ def named_boards(before_ops, after_ops):
                         ids.update(value for value in values if isinstance(value, str))
                         ids.update(value["body"] for value in values
                                    if isinstance(value, dict) and isinstance(value.get("body"), str))
+                for sec in op.get("sections", ()) if isinstance(op.get("sections"), (list, tuple)) else ():
+                    if isinstance(sec, dict):
+                        sface = object_field(sec, "face")
+                        if isinstance(sface.get("body"), str) and sface["body"]:
+                            ids.add(sface["body"])
                 target = object_field(op, "target")
                 rect = target.get("rect")
                 profile = by_id.get(rect, {}) if isinstance(rect, str) else {}

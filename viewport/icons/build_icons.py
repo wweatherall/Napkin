@@ -92,6 +92,11 @@ def icons(p):
                             f'<path d="M3 17V19.5L12 23.5L21 19.5V17L12 21Z" fill="{WOOD3}" {st}/>'
                             f'<path d="M8 8.5L12 6.7L16 8.5L12 10.3Z" fill="{WOOD1}" {st}/>'
                             f'<path d="M12 3.5V6M10.5 5L12 3.5L13.5 5" fill="none" {st}/>')
+    # Connect / Loft (H373): a wider base shape smoothly flaring into a smaller oval above it.
+    out["connect"] = (f'<path d="M3.5 16.5C5.5 13 6.5 9.5 6.5 6.5H17.5C17.5 9.5 18.5 13 20.5 16.5L12 20.2Z" fill="{WOOD1}" {st}/>'
+                      f'<path d="M3.5 16.5L12 20.2L20.5 16.5" fill="none" {st}/>'
+                      f'<ellipse cx="12" cy="6.5" rx="5.5" ry="2.4" fill="{pa}" {st}/>'
+                      f'<path d="M12 20.2V8.9" fill="none" stroke="{WOOD3}" stroke-width="1.2" stroke-linecap="round"/>')
     # Fillet (H327): a board seen from the end with its top corner rounded over, as a router bit leaves it; the
     # dashes are the sharp corner that was there.
     out["fillet"] = (f'<path d="M13 4H20V11" fill="none" stroke="{i2}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 3"/>'

@@ -72,11 +72,10 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H373 | large | Waiting on William (gemini): H373 is built and committed (fbb94384); all 37 headless/feature suites passed with 0 failures and connect quick passed 9/9 in light & dark with screenshots. Windowed Godot quicktest lanes are stalling at Metal window init while the Mac display is asleep/locked, blocking SUBMIT_JOB.py. Could you wake/unlock the display (or reply when ready) so I can finish SUBMIT_JOB.py? | Connect: a Push/Pull variant that lofts between drawings | [H373](docs/handoff/H373-connect-loft.md) |  |
-| H374 | medium | Queued | Sweep along a path: a Push/Pull variant for bent parts | [H374](docs/handoff/H374-sweep-along-path.md) | H373 |
+| H374 | medium | **Ready** | Sweep along a path: a Push/Pull variant for bent parts | [H374](docs/handoff/H374-sweep-along-path.md) |  |
 | H375 | medium | Queued | To a point: a Push/Pull variant that tapers a drawing to an apex | [H375](docs/handoff/H375-to-a-point.md) | H374 |
-| H378 | medium | **Ready** | The Group button and the words: Group, Ungroup, Make unique | [H378](docs/handoff/H378-group-button.md) |  |
-| H380 | small | **Ready** | Worker tooling from the H379 digest: four fixes | [H380](docs/handoff/H380-worker-tooling-h379.md) |  |
+| H378 | medium | **Done**: for review (gemini) | The Group button and the words: Group, Ungroup, Make unique | [H378](docs/handoff/H378-group-button.md) |  |
+| H380 | small | **Done**: for review (claude) | Worker tooling from the H379 digest: four fixes | [H380](docs/handoff/H380-worker-tooling-h379.md) |  |
 
 <!-- end of job table -->
 

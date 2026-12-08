@@ -19,8 +19,11 @@ const PULL_MODES := ["Join into one solid", "Separate piece"]
 const VARIANTS := [
 	{"id": "join", "label": "Join into one solid", "keys": "P", "icon": "push"},
 	{"id": "separate", "label": "Separate piece", "keys": "⌥ on a pull off a face", "icon": "push_separate"},
-]   # T290: the toolbar arrow and the Tools submenu; the pick stays until changed
+	{"id": "connect", "label": "Connect", "keys": "Tab smooth / ruled", "icon": "connect"},
+]   # T290, H373: the toolbar arrow and the Tools submenu; the pick stays until changed
 var separate := false    # Separate piece picked in the menu (A53, T290): kept between pulls; ⌥ flips it for one pull (state.flip_separate)
+var connect_mode := false   # Connect (Loft) variant (H373, T295): multi-section loft between drawings or faces
+var connect_ruled := false  # Tab toggles Smooth / Ruled in Connect mode
 var hover := {}          # the face, rectangle or circle under the cursor
 var _hover_cache := {}   # cached hover region for the current face/plane/model snapshot
 var _hover_recomputes := 0
@@ -36,22 +39,29 @@ func reset() -> void:
 
 
 func hint() -> String:
+	if connect_mode:
+		return "Connect: click a drawing or face, then another; click more to add sections; Tab Smooth/Ruled; Return or double-click to finish"
 	return "Push/Pull: click a face, rectangle or circle, move, then click or type a distance + Enter (minus = cut)"
 
 
 func busy() -> bool:
-	return state.get("active", false)
+	return state.get("active", false) or state.get("connect", false)
 
 
 func mouse_moved(screen: Vector2) -> void:
 	press_moved(screen)
-	if state.get("active", false):
+	if connect_mode:
+		_connect_hover(screen)
+	elif state.get("active", false):
 		_push_drag(screen)
 	else:
 		_push_hover(screen)
 
 
 func click(screen: Vector2) -> void:
+	if connect_mode:
+		_connect_click(screen)
+		return
 	if not state.get("active", false):
 		_push_hover(screen)
 		if _open_edge(screen):
@@ -76,13 +86,25 @@ func click(screen: Vector2) -> void:
 
 
 func release(screen: Vector2) -> void:
+	if connect_mode: return
 	# a press-and-drag ends here; a click goes on until the next click (I43)
 	if press_released().get("drag", false) and state.get("active", false):
 		_push_drag(screen)
 		_finish_push()
 
 
+func double_click(_screen: Vector2) -> void:
+	if connect_mode and state.get("connect", false) and state.get("sections", []).size() >= 2:
+		commit_connect()
+
+
+func enter_pressed() -> void:
+	if connect_mode and state.get("connect", false) and state.get("sections", []).size() >= 2:
+		commit_connect()
+
+
 func typed(txt: String) -> void:
+	if connect_mode: return
 	if state.get("active", false):
 		commit_push(float(txt))
 
@@ -96,21 +118,40 @@ func _separate_now() -> bool:
 
 
 func variant() -> String:
+	if connect_mode: return "connect"
 	return "separate" if separate else "join"
 
 
 func set_variant(id: String) -> void:
+	var was_connect := connect_mode
+	connect_mode = id == "connect"
 	separate = id == "separate"
+	if was_connect != connect_mode:
+		reset()
+		ctx.view.clear_preview()
+		ctx.view.hide_marker()
 	state.erase("_preview_key")
 	if state.get("active", false) and _pulling_off_face(): _preview_push(state.dist)
 	ctx.ui.refresh_tip(ctx.pick.cursor())
 
 
 func toolbar_hint() -> String:
+	if connect_mode:
+		var mode := "Ruled" if connect_ruled else "Smooth"
+		var other := "smooth" if connect_ruled else "ruled"
+		return "Connect (%s): click drawings or faces · Tab = %s · Return / double-click finishes" % [mode, other]
 	return "Pull off a face: %s    ⌥ = %s" % [PULL_MODES[1 if separate else 0], PULL_MODES[0 if separate else 1].to_lower()]
 
 
 func tip() -> String:
+	if connect_mode:
+		if not state.get("connect", false): return ""
+		var n: int = state.get("sections", []).size()
+		var mode := "Ruled" if connect_ruled else "Smooth"
+		var other := "smooth" if connect_ruled else "ruled"
+		if n == 1:
+			return "Connect (%s): click second drawing or face · Tab %s" % [mode, other]
+		return "Connect (%d sections, %s): click next or Return / double-click to finish · Tab %s" % [n, mode, other]
 	if state.has("edge_fit"):
 		var face_idx: int = state.get("edge_face_idx", 0)
 		var names := ["Left","Right","Front","Back","Bottom","Top"]
@@ -442,7 +483,13 @@ func _choose_face(index: int) -> void:
 
 func key(e: InputEventKey) -> bool:
 	"""Pushing into a face (I40, I41): Tab switches the face, ⌥ Option the end condition (it holds for this push).
-	Pulling a shape off a face (A53): ⌥ Option switches between joining and a separate piece for this pull."""
+	Pulling a shape off a face (A53): ⌥ Option switches between joining and a separate piece for this pull.
+	Connect (H373): Tab toggles Smooth / Ruled."""
+	if connect_mode and e.keycode == KEY_TAB:
+		connect_ruled = not connect_ruled
+		if state.get("connect", false): _preview_connect()
+		ctx.ui.refresh_tip(ctx.pick.cursor())
+		return true
 	if e.keycode == KEY_ALT and not state.has("edge_fit") and _pulling_off_face():
 		state["flip_separate"] = not state.get("flip_separate", false)
 		state.erase("_preview_key")
@@ -607,4 +654,255 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 	reset()
 	ctx.view.clear_preview()
 	ctx.view.hide_marker()
+	ctx.ui.refresh_tip(ctx.pick.cursor())
 	ctx.document.sync()
+
+
+# ---------------- Connect (Loft) variant (H373, T295) ----------------
+
+func _connect_hover(screen: Vector2) -> void:
+	_push_hover(screen)
+	if state.get("connect", false):
+		_preview_connect()
+
+
+func _connect_click(screen: Vector2) -> void:
+	_push_hover(screen)
+	if hover.is_empty(): return
+	if hover.has("region"): return
+	var sec := _connect_section(hover)
+	if sec.is_empty(): return
+	var sections: Array = state.get("sections", [])
+	if sections.is_empty():
+		if sec.op.has("face") and ctx.selection.edit_blocked(sec.body): return
+		ctx.ui.clear_rejection()
+		state = {"connect": true, "sections": [sec]}
+	else:
+		for existing in sections:
+			if existing.key == sec.key:
+				return
+		var err := _connect_pair_error(sections.back(), sec)
+		if err != "":
+			ctx.ui.show_rejection(err)
+			return
+		ctx.ui.clear_rejection()
+		sections.append(sec)
+	_preview_connect()
+	ctx.ui.refresh_tip(screen)
+
+
+func _connect_section(h: Dictionary) -> Dictionary:
+	var tris: PackedVector3Array = h.get("tris", PackedVector3Array())
+	if tris.is_empty(): return {}
+	var n: Vector3 = h.n.normalized()
+	var rect_id: String = h.get("rect", "")
+	if rect_id != "":
+		var profile := ctx.model.profile(rect_id)
+		var loop: PackedVector3Array = profile.get("pts", PackedVector3Array())
+		if loop.size() < 3: loop = _boundary_loop(tris)
+		if loop.size() < 3: return {}
+		return {"key": "rect:" + rect_id, "op": {"rect": rect_id}, "pts": loop, "tris": tris,
+			"n": n, "center": _loop_center(loop), "body": ""}
+	var body_id: String = h.get("body", "")
+	if body_id == "": return {}
+	var loop := _boundary_loop(tris)
+	if loop.size() < 3: return {}
+	var face_ref := {"body": body_id, "normal": Geo.arr3(n), "point": Geo.arr3(h.anchor)}
+	var pkey := "face:%s:%d:%d:%d:%d" % [body_id, roundi(n.x * 1000.0), roundi(n.y * 1000.0),
+		roundi(n.z * 1000.0), roundi(h.anchor.dot(n) * 100.0)]
+	return {"key": pkey, "op": {"face": face_ref}, "pts": loop, "tris": tris,
+		"n": n, "center": _loop_center(loop), "body": body_id}
+
+
+static func _connect_pair_error(a: Dictionary, b: Dictionary) -> String:
+	if a.key == b.key: return "Loft sections must be distinct"
+	if absf(a.n.dot(b.n)) > 0.999 and absf((b.center - a.center).dot(a.n)) < 0.01:
+		return "Loft section lies on the same plane as the previous section"
+	if _loops_straddle(a.pts, a.center, a.n, b.pts, b.center, b.n):
+		return "Loft sections cross each other"
+	return ""
+
+
+static func _loops_straddle(pts_a: PackedVector3Array, ca: Vector3, na: Vector3,
+		pts_b: PackedVector3Array, cb: Vector3, nb: Vector3) -> bool:
+	var min_b := INF; var max_b := -INF
+	for p in pts_b:
+		var d := (p - ca).dot(na)
+		min_b = minf(min_b, d); max_b = maxf(max_b, d)
+	if not (min_b < -0.01 and max_b > 0.01): return false
+	var min_a := INF; var max_a := -INF
+	for p in pts_a:
+		var d := (p - cb).dot(nb)
+		min_a = minf(min_a, d); max_a = maxf(max_a, d)
+	return min_a < -0.01 and max_a > 0.01
+
+
+func _preview_connect() -> void:
+	var sections: Array = state.get("sections", [])
+	if sections.is_empty():
+		ctx.view.clear_preview()
+		return
+	var preview_secs: Array = sections.duplicate()
+	if not hover.is_empty() and not hover.has("region"):
+		var cand := _connect_section(hover)
+		if not cand.is_empty():
+			var dup := false
+			for s in preview_secs:
+				if s.key == cand.key: dup = true; break
+			if not dup and _connect_pair_error(preview_secs.back(), cand) == "":
+				preview_secs.append(cand)
+	if preview_secs.size() < 2:
+		ctx.view.preview(sections[0].tris, "hover")
+		return
+	var mesh := _loft_mesh(preview_secs)
+	ctx.view.preview(mesh, "draft", Geo.feature_edges(mesh))
+
+
+func commit_connect() -> void:
+	var sections: Array = state.get("sections", [])
+	if sections.size() < 2: return
+	ctx.ui.clear_rejection()
+	var sections_op: Array = []
+	for s in sections:
+		sections_op.append(s.op)
+	var first_is_face: bool = sections_op[0].has("face")
+	var new_id := "" if first_is_face else ctx.document.next_id("b")
+	var op := {"type": "loft", "sections": sections_op}
+	if connect_ruled: op["ruled"] = true
+	if new_id != "": op["body"] = new_id
+	op = ctx.document.append(op)
+	var mesh := _loft_mesh(sections)
+	var piece := {"tris": mesh, "style": "draft", "line_color": Color(0.6, 0.35, 0),
+		"body_id": new_id, "replace": false}
+	var target_bid: String = new_id if new_id != "" else sections_op[0]["face"]["body"]
+	var is_new := new_id != ""
+	var wave := {"origin": sections.back().center,
+		"tris": mesh if is_new or not ctx.model.has_body(target_bid) else ctx.model.triangles(target_bid),
+		"is_new": is_new, "bodies": [target_bid], "attach": "drafts" if is_new else "confirmed"}
+	ctx.view.present_draft(op, [piece], wave)
+	reset()
+	ctx.view.clear_preview()
+	ctx.view.hide_marker()
+	ctx.ui.refresh_tip(ctx.pick.cursor())
+	ctx.document.sync()
+
+
+static func _loop_center(pts: PackedVector3Array) -> Vector3:
+	var sum := Vector3.ZERO
+	for p in pts: sum += p
+	return sum / float(maxi(pts.size(), 1))
+
+
+static func _loop_normal(pts: PackedVector3Array) -> Vector3:
+	var n := Vector3.ZERO
+	var count := pts.size()
+	for i in count:
+		var a := pts[i]
+		var b := pts[(i + 1) % count]
+		n += a.cross(b)
+	return n.normalized() if n.length() > 1e-9 else Vector3.UP
+
+
+static func _boundary_loop(tris: PackedVector3Array) -> PackedVector3Array:
+	var edge_counts := {}
+	var directed := {}
+	var verts := {}
+	for i in range(0, tris.size(), 3):
+		var t := [tris[i], tris[i + 1], tris[i + 2]]
+		for e in [[0, 1], [1, 2], [2, 0]]:
+			var a: Vector3 = t[e[0]]; var b: Vector3 = t[e[1]]
+			var ek := Geo.edge_key(a, b)
+			edge_counts[ek] = int(edge_counts.get(ek, 0)) + 1
+			var ak := "%.2f,%.2f,%.2f" % [a.x, a.y, a.z]
+			var bk := "%.2f,%.2f,%.2f" % [b.x, b.y, b.z]
+			verts[ak] = a; verts[bk] = b
+			directed[ek] = [ak, bk]
+	var next_of := {}
+	for ek in edge_counts:
+		if int(edge_counts[ek]) == 1:
+			var pair: Array = directed[ek]
+			next_of[pair[0]] = pair[1]
+	var visited := {}
+	var best := PackedVector3Array()
+	var best_area := -1.0
+	for start in next_of:
+		if visited.has(start): continue
+		var loop := PackedVector3Array()
+		var cur: String = start
+		var guard := 0
+		while not visited.has(cur) and next_of.has(cur) and guard <= next_of.size():
+			visited[cur] = true
+			loop.append(verts[cur])
+			cur = next_of[cur]
+			guard += 1
+		if loop.size() >= 3:
+			var area := _loop_area(loop)
+			if area > best_area:
+				best_area = area
+				best = loop
+	return best
+
+
+static func _loop_area(pts: PackedVector3Array) -> float:
+	var n := Vector3.ZERO
+	var count := pts.size()
+	for i in count:
+		n += pts[i].cross(pts[(i + 1) % count])
+	return 0.5 * n.length()
+
+
+static func _resample_loop(pts: PackedVector3Array, count: int) -> PackedVector3Array:
+	if pts.size() == count: return pts
+	var n := pts.size()
+	var cum: Array[float] = [0.0]
+	for i in n:
+		cum.append(cum[i] + pts[i].distance_to(pts[(i + 1) % n]))
+	var total: float = cum[n]
+	if total <= 1e-9: return pts
+	var out := PackedVector3Array()
+	var seg := 0
+	for k in count:
+		var target := total * float(k) / float(count)
+		while seg < n - 1 and cum[seg + 1] < target:
+			seg += 1
+		var seg_len := cum[seg + 1] - cum[seg]
+		var frac := (target - cum[seg]) / seg_len if seg_len > 1e-9 else 0.0
+		out.append(pts[seg].lerp(pts[(seg + 1) % n], clampf(frac, 0.0, 1.0)))
+	return out
+
+
+static func _orient_loop(pts: PackedVector3Array, dir: Vector3) -> PackedVector3Array:
+	if _loop_normal(pts).dot(dir) >= 0.0: return pts
+	var rev := PackedVector3Array()
+	for i in range(pts.size() - 1, -1, -1):
+		rev.append(pts[i])
+	return rev
+
+
+static func _loft_mesh(sections: Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for k in range(sections.size() - 1):
+		var sa: Dictionary = sections[k]
+		var sb: Dictionary = sections[k + 1]
+		var dir: Vector3 = (sb.center - sa.center).normalized()
+		if dir.length() < 1e-9: dir = sa.n
+		var count: int = sa.pts.size() if sa.pts.size() == sb.pts.size() else maxi(sa.pts.size(), sb.pts.size())
+		var a := _orient_loop(_resample_loop(sa.pts, count), dir)
+		var b := _orient_loop(_resample_loop(sb.pts, count), dir)
+		var best_shift := 0
+		var best_cost := INF
+		for shift in count:
+			var cost := 0.0
+			for i in count:
+				cost += a[i].distance_squared_to(b[(i + shift) % count])
+			if cost < best_cost:
+				best_cost = cost
+				best_shift = shift
+		for i in count:
+			var j := (i + 1) % count
+			var bi := (i + best_shift) % count
+			var bj := (j + best_shift) % count
+			out.append_array(PackedVector3Array([a[i], a[j], b[bj], a[i], b[bj], b[bi]]))
+	out.append_array(sections[0].tris)
+	out.append_array(sections.back().tris)
+	return out

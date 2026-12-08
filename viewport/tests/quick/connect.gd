@@ -1,0 +1,115 @@
+extends RefCounted
+## Connect (Loft) Push/Pull variant (H373, T295): two sections, three sections with Tab Smooth/Ruled,
+## loft from a board's top face, coplanar refusal, and light/dark shots (`--section connect --appearance=light|dark`).
+
+const Main := preload("res://main.gd")
+const Harness := preload("res://tests/harness.gd")
+var harness: Harness
+var m: Main:
+	get: return harness.m
+
+
+func _last_loft() -> Dictionary:
+	for i in range(m.ops.size() - 1, -1, -1):
+		if m.ops[i].type == "loft": return m.ops[i]
+	return {}
+
+
+func _seed(name: String, ops: Array) -> void:
+	await harness._fresh(name, ops)
+	m.pres.rebuild_rect_drafts(m.ops, m.doc.consumed_rects())
+	await harness.get_tree().physics_frame
+
+
+func run() -> void:
+	# 1. Two sections: rect on ground -> circle above; amber loft draft shows on 2nd click, Return commits
+	var seed_two := [
+		{"id": harness.id("r1"), "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [80, 60]},
+		{"id": harness.id("r2"), "type": "circle", "plane": {"origin": [40, 30, 90], "normal": [0, 0, 1]}, "radius": 24},
+	]
+	await _seed("connect_two", seed_two)
+	await harness._view(Vector3(40, 30, 45), -35, -35, 0.55)
+	var menus = m.menus
+	var tools = m.tools
+	menus.pick_variant("push", "connect")
+	var push = tools["push"]
+	harness._ok("Connect variant sets connect_mode and toolbar hint mentions Tab smooth / ruled",
+		push.connect_mode and push.variant() == "connect" and "Tab" in push.toolbar_hint(), push.toolbar_hint())
+
+	await harness._click_at(Vector3(10, 10, 0))
+	harness._ok("first click records first section", push.busy() and push.state.get("sections", []).size() == 1, push.state)
+	await harness._click_at(Vector3(40, 30, 90))
+	harness._ok("second click adds second section and shows amber loft draft at once",
+		push.state.get("sections", []).size() == 2 and not push.connect_ruled, push.state.get("sections", []).size())
+	await harness._shot("connect_draft")
+	await harness._key(KEY_ENTER)
+	await harness._wait_wave()
+	var op := _last_loft()
+	var bid: String = op.get("body", "")
+	harness._ok("Return commits loft op with two sections and creates a solid body",
+		op.get("type") == "loft" and op.get("sections", []).size() == 2 and bid != "" and not harness._bbox(bid).is_empty(),
+		[op, harness._bbox(bid)])
+	await harness._shot("connect_two")
+
+	# 2. Three sections + Tab toggles Ruled + double-click finishes
+	var seed_three := [
+		{"id": harness.id("r10"), "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [60, 50]},
+		{"id": harness.id("r11"), "type": "rect", "plane": {"origin": [50, 0, 60], "normal": [0, 0, 1]}, "size": [50, 45]},
+		{"id": harness.id("r12"), "type": "rect", "plane": {"origin": [0, 0, 120], "normal": [0, 0, 1]}, "size": [60, 50]},
+	]
+	await _seed("connect_three", seed_three)
+	await harness._view(Vector3(45, 25, 60), -35, -30, 0.7)
+	menus.pick_variant("push", "connect")
+	push = m.tools["push"]
+	push.connect_ruled = false
+	await harness._click_at(Vector3(30, 25, 0))
+	await harness._click_at(Vector3(75, 22, 60))
+	await harness._click_at(Vector3(30, 25, 120))
+	harness._ok("third click adds third section", push.state.get("sections", []).size() == 3, push.state.get("sections", []).size())
+	await harness._key(KEY_TAB)
+	harness._ok("Tab toggles Connect to Ruled and updates tip", push.connect_ruled and "Ruled" in push.tip(), push.tip())
+	await harness._double_click_at(Vector3(30, 25, 120))
+	await harness._wait_wave()
+	var op3 := _last_loft()
+	var b3: String = op3.get("body", "")
+	harness._ok("double-click finishes three-section ruled loft",
+		op3.get("type") == "loft" and op3.get("sections", []).size() == 3 and op3.get("ruled", false) == true
+		and b3 != "" and not harness._bbox(b3).is_empty(), [op3, harness._bbox(b3)])
+	await harness._shot("connect_three_ruled")
+
+	# 3. Loft from a board's top face to a floating circle -> joins into the board's Body
+	var seed_face := harness._plank(1, Vector3.ZERO, Vector3(100, 80, 20)) + [
+		{"id": harness.id("r15"), "type": "circle", "plane": {"origin": [50, 40, 80], "normal": [0, 0, 1]}, "radius": 20},
+	]
+	await _seed("connect_face", seed_face)
+	await harness._view(Vector3(50, 40, 40), -35, -35, 0.65)
+	menus.pick_variant("push", "connect")
+	push = m.tools["push"]
+	push.connect_ruled = false
+	var b1 := harness.id("b1")
+	await harness._click_at(Vector3(15, 15, 20))
+	await harness._click_at(Vector3(50, 40, 80))
+	await harness._key(KEY_ENTER)
+	await harness._wait_wave()
+	var opf := _last_loft()
+	var bb := harness._bbox(b1)
+	harness._ok("loft from a board's top face joins into the board's Body",
+		opf.get("type") == "loft" and opf.get("sections", [])[0].has("face") and not opf.has("body")
+		and bb.size() == 6 and float(bb[5]) > 79.0, [opf, bb])
+
+	# 4. Coplanar refusal leaves nothing behind
+	var seed_bad := [
+		{"id": harness.id("r20"), "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [50, 50]},
+		{"id": harness.id("r21"), "type": "rect", "plane": {"origin": [80, 0, 0], "normal": [0, 0, 1]}, "size": [50, 50]},
+	]
+	await _seed("connect_coplanar", seed_bad)
+	await harness._view(Vector3(65, 25, 0), -25, -45, 0.7)
+	menus.pick_variant("push", "connect")
+	push = m.tools["push"]
+	var before_ops := m.ops.size()
+	await harness._click_at(Vector3(25, 25, 0))
+	await harness._click_at(Vector3(105, 25, 0))
+	harness._ok("coplanar second section is refused and not added",
+		push.state.get("sections", []).size() == 1 and m.ops.size() == before_ops,
+		[push.state.get("sections", []).size(), m.ops.size()])
+	menus.pick_variant("push", "join")

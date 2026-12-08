@@ -83,9 +83,10 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   edge, drawn line/profile edge, or ground axis as the hinge, drag or type degrees (`30`, `30deg`; 15° snap, Shift
   frees), click or Return sets the amber plane, and the next click starts the shape in it (`{origin, normal, xdir}`,
   `on` empty); Tab again or Esc drops the tilt.
-- `push_tool.gd` (P, A52/A53): a face profile joins by default. Option makes a separate piece and B makes a free
+- `push_tool.gd` (P, A52/A53, H373): a face profile joins by default. Option makes a separate piece and B makes a free
   board. Outside a row or component the op carries `outside: true` and the preview shows one place. After entering,
-  the preview and the definition edit reach the linked copies.
+  the preview and the definition edit reach the linked copies. Variant Connect (T295): click two or more drawings or
+  faces for an amber loft draft, Tab toggles Smooth/Ruled, Return or double-click commits a `loft` op.
 - `line_tool.gd` (L, T82): context-only click-click chains and single press-drag-release segments; typed lengths follow the cursor. Esc ends a chain, clicking its start closes a polygon profile. Each segment is a saved `line` op, with world-mm endpoint and plane; explicit snap flags distinguish edge snaps from free endpoints; the closing op also holds the ordered outline. Presenter registers drawings through `ctx.view.register_line`; polygon profiles share `target.rect` Push/Pull. `regions.gd` finds the cell under Push/Pull from the source face and coplanar saved lines, including holes; the op carries `target.region` with its outline and holes. Unsplit profiles retain their exact native path. Curved boundary cells are refined against native arcs by FreeCAD.
 - Curve (H363, `line_tool.gd` variant, L again or the toolbar arrow): click control points on the plane (Line's snapping), amber dashed control polygon and the cubic B-spline drawn live (`profiles.gd bspline_points`, P21-checked against FreeCAD by `tests/curve_cases.json`); Return (`enter_pressed`, called by measure_box with nothing typed) or a double-click finishes, clicking the start closes, Esc cancels, fewer than four points is refused. One `curve` op (`poles`, plane origin = first pole), registered like a line (`ctx.view.register_line`); worker/curve.py keeps one Sketcher B-spline. L on the active Line tool flips the variant, so a test starts from `m.set_tool("select")`.
 - `arc_tool.gd` (A, T83, I60): A toggles 2-Point (start, end, then the bulge) and Centre (centre, start, then the

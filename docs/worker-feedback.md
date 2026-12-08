@@ -663,3 +663,7 @@
 ### 2026-12-08 08:32 — H379 (claude, 70c5ca68-0c22-4108-91a2-d4339e2325e9, first submit)
 - **How was working on this job in our code base?** Brief clear. take crashed with a missing brief file because the worktree was cut from an older main; git merge --ff-only main fixed it.
 - **Any improvements you can think of?** Make take create the worktree from main's tip, or check the brief exists and merge main itself.
+
+### 2026-12-08 11:00 — H373 (gemini, cb57e214-a66d-4ffb-8bea-cef13b760ae3, first submit)
+- **How was working on this job in our code base?** The H373 brief and probe t295_connect.py were crystal clear, and the exact probe volumes made verifying zero-twist lofts and smooth-vs-ruled bounds fast and unambiguous.
+- **Any improvements you can think of?** When adding a new op with an optional created body or section face refs, listing worker/session.py (creations) and worker/scenario/context.py (named_boards) in Touches (or BUILD_THE_TOUCHES --new-op) would save two P73 touches.
