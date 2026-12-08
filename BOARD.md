@@ -75,7 +75,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H373 | large | **Ready** | Connect: a Push/Pull variant that lofts between drawings | [H373](docs/handoff/H373-connect-loft.md) |  |
 | H374 | medium | Queued | Sweep along a path: a Push/Pull variant for bent parts | [H374](docs/handoff/H374-sweep-along-path.md) | H373 |
 | H375 | medium | Queued | To a point: a Push/Pull variant that tapers a drawing to an apex | [H375](docs/handoff/H375-to-a-point.md) | H374 |
-| H377 | medium | **Done**: for review (claude) | A unique piece in a row keeps its slot's position from the row's math (I103 c) | [H377](docs/handoff/H377-unique-follows-row.md) |  |
 | H378 | medium | **Ready** | The Group button and the words: Group, Ungroup, Make unique | [H378](docs/handoff/H378-group-button.md) |  |
 
 <!-- end of job table -->

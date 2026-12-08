@@ -656,3 +656,6 @@
 ### 2026-12-08 08:28 — H376 (gemini, 93b85200-f2d4-4337-9009-276e93862a1b, first submit)
 - **How was working on this job in our code base?** The brief was super clear and well-scoped; pointing straight to _cut_component_boards, selection.gd, and the exact I103/A52/A58 rulings made tracing the interactions between reach, outside_push_scope, and edit_blocked straightforward.
 - **Any improvements you can think of?** Updating Touches to mention viewport/tool_context.gd (for SelectionCapability) and noting that PROTOCOL_VERSION now lives only in worker/serve.py (not viewport/main.gd) would make the brief's file list even tighter.
+### 2026-12-08 07:59 — H377 (claude, c4a4ff1b-d5cf-4681-b860-6e742f5e3645, first submit)
+- **How was working on this job in our code base?** Brief clear; the Draft-row half was already bound, and array_number deleting unique pieces beyond the count contradicts the brief's 'stays' line (kept existing).
+- **Any improvements you can think of?** Brief could name which row kinds need change; RUN_ONE_TEST --models wants the .py suffix, undocumented.
