@@ -76,6 +76,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H374 | medium | Queued | Sweep along a path: a Push/Pull variant for bent parts | [H374](docs/handoff/H374-sweep-along-path.md) | H373 |
 | H375 | medium | Queued | To a point: a Push/Pull variant that tapers a drawing to an apex | [H375](docs/handoff/H375-to-a-point.md) | H374 |
 | H378 | medium | **Ready** | The Group button and the words: Group, Ungroup, Make unique | [H378](docs/handoff/H378-group-button.md) |  |
+| H379 | small | **Ready** | Worker feedback digest: 10 entries | [H379](docs/handoff/H379-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
