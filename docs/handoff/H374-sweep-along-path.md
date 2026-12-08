@@ -1,6 +1,6 @@
 ### H374 — Sweep along a path: a Push/Pull variant for bent parts
 
-Author: Claude (integrator) | Date: 2026-12-08 | Status: queued (after H373) | For: medium
+Author: Claude (integrator) | Date: 2026-12-08 | Status: open | For: medium
 
 Item: T295
 Completes: T295
