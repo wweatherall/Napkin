@@ -3424,6 +3424,11 @@ def hopper_wait(cwd, out=print, now=None, sleep=time.sleep, poll=None):
                     if key[0] == "paused":      # the integrator is told: the hopper mustn't start another for it
                         with open(hopper_woke_path(root), "w", encoding="utf-8") as f:
                             f.write(f"{t}\n")
+                        try:    # the holder is being woken: mark it active, or the hopper's next pass sees a lock
+                            import integrator   # quiet since the wait began and launches another (2026-12-07)
+                            integrator.touch(integrator.lock_path(root), out=lambda *_: None)
+                        except (OSError, ImportError):
+                            pass
                     out(f"{hhmm(t)} {detail}")
                     sys.stdout.flush()
                     return 0
