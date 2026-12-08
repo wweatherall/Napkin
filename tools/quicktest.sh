@@ -114,7 +114,7 @@ viewport_tests() {
     fi
     mkdir -p "$S_DIR"
     rm -f "$D/lane.started"
-    in_lane --started "$D/lane.started" -- "$GD" --path viewport --position 1000,600 --log-file "$D/engine.log" -- --quicktest ${RUNS[$i]} --out="$D/out" --shots="$S_DIR" --worker-log="$D/worker.log" "${EXTRA_GD_ARGS[@]}" \
+    in_lane --started "$D/lane.started" -- "$GD" --path viewport --audio-driver Dummy --position 1000,600 --log-file "$D/engine.log" -- --quicktest ${RUNS[$i]} --out="$D/out" --shots="$S_DIR" --worker-log="$D/worker.log" "${EXTRA_GD_ARGS[@]}" \
       > "$D.log" 2>&1 &
     PIDS+=($!); WATCHED+=("$!=$D/lane.started")
   done
