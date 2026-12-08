@@ -579,3 +579,6 @@
 ### 2026-12-07 19:40 — H355 (claude, 4fac0466-6196-4045-83c9-a335e72e8145, first submit)
 - **How was working on this job in our code base?** Brief was clear; H354's arrow made this quick. The registry quick test's fixed-button list needed the two new buttons (not in Touches).
 - **Any improvements you can think of?** A quick-test option to run one section in light or dark would save the --quick-lane=2 --appearance=light workaround for theme shots.
+### 2026-12-07 20:33 — H353 (gemini, 4b5c1488-c787-4145-bcc4-ab8650085e2a, first submit)
+- **How was working on this job in our code base?** Crystal-clear brief with exact acceptance checks and budget caps; the integrator's mid-job catch on the hung monolithic GUI test saved time and led cleanly to the per-module comparison.
+- **Any improvements you can think of?** For future FreeCAD pixi worktrees, building baseline and patched from the same source path or setting ccache path-rewriting per-worktree avoids ccache misses across src vs src-baseline, and running GUI tests per-module with a timeout from the start avoids FreeCAD's upstream macOS BIM dialog hang.

@@ -438,7 +438,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T285 | Three small feel choices from finished jobs: (1) should a dependent board's wave turn r... | Open |
 | T287 | quicktest.sh --section=<name>: run the lane holding that quick section (and print which... | Open |
 | T288 | test_inventory.py --coverage: a faster path or a timeout (it ran past 10 min in H337, s... | Open |
-| T289 | FreeCAD undo PR, every test before posting: a GUI build with the H349 patch (the Number... | On the board (H353) |
+| T289 | FreeCAD undo PR, every test before posting: a GUI build with the H349 patch (the Number... | Open |
 | T292 | Chamfer as a variant of the Fillet tool: PartDesign::Chamfer (equal distance, two dista... | On the board (H356) |
 | T293 | Edge profiles: router-style profile cut and inside-corner profile add (PartDesign sweep... | On the board (H357) |
 
