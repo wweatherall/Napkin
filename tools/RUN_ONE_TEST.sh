@@ -2,7 +2,7 @@
 # Run one test file the way tools/featuretest.sh runs it and print its summary line.
 #   tools/RUN_ONE_TEST.sh <test-file> [args...]   exit status 0 = passed (0 failed and summary printed)
 if [ $# -lt 1 ] || [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
-  echo "usage: tools/RUN_ONE_TEST.sh <test-file> [args...]"
+  echo "usage: tools/RUN_ONE_TEST.sh <test-file> [args...]   (e.g. worker/test_scenario.py --models 99_rotate.py: --models takes the .py suffix)"
   [ $# -lt 1 ] && exit 2 || exit 0
 fi
 ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
