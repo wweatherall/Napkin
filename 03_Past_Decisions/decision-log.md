@@ -40,10 +40,10 @@ One subject per decision; the Decisions column is generated.
 | Product | What Shop Sketch is for and the feel it aims at. | I01, P04, P51 |
 | Architecture | The processes, the worker link, the app and the code's main boundaries. | A02, A03, A06, A08, A09, A27, A29, A30, A31, A33b, A34, A35, A40, A54, A59, W13 |
 | Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A47, A48, I38, I42, I54, I55, I78, U01, U02, U03, U04 |
-| Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A53, A58, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95, I98 |
+| Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A53, A58, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95, I98, I105 |
 | Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77 |
 | Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I12c, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101, I102, I103 |
-| Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19 |
+| Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104 |
 | Measurements | Typed values, units and the measurements box. | I35, I48, I57, I59, I62, I67, I70 |
 | View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, U05, W10, W11, W12, W14 |
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09 |
@@ -164,6 +164,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I94 | Fillet (T108): FreeCAD's own fillet, exact and editable. | Active |
 | I95 | Solid tools, SketchUp style: with two or more boards selected, Union joins them into on... | Active |
 | I98 | Edge profiles (router-style): beside Fillet and Chamfer, the Fillet tool offers a profi... | Active |
+| I105 | Guide copies (William, 2026-12-08): after the Guide tool offsets a guide line from an e... | Tentative |
 
 ### Push/Pull
 
@@ -227,6 +228,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I03b | Rectangle and Push/Pull snap with Move's engine (inference.gd): endpoints, then midpoin... | Tentative |
 | I18 | Soft axis inference: drag within 8° of an axis's on-screen direction and the move stick... | Active |
 | I19 | Grid snapping snaps the distance travelled, not the position; point snaps (endpoint/mid... | Active |
+| I104 | Middle snapping (William, 2026-12-08: 'snapping to the middles of pieces, middle to mid... | Tentative |
 
 ### Measurements
 
@@ -446,6 +448,8 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T300 | Pen tool (later): click for a corner, click-drag for a smooth anchor with mirrored hand... | Parked |
 | T303 | Big-model speed check: a 200-board micro-benchmark in tools/ so a data-model or sync jo... | Parked |
 | T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |
+| T307 | Middle snapping: face centres in the snap engine (I104) | On the board (H381) |
+| T308 | Guide copies: 5x and /5 after a guide offset (I105) | On the board (H382) |
 
 ## Tunables
 

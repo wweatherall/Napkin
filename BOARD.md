@@ -72,6 +72,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H381 | medium | **Ready** | Middle snapping: face centres in the snap engine (I104) | [H381](docs/handoff/H381-middle-snapping.md) |  |
+| H382 | medium | **Ready** | Guide copies: 5x and /5 after a guide offset (I105) | [H382](docs/handoff/H382-guide-copies.md) |  |
 
 <!-- end of job table -->
 
