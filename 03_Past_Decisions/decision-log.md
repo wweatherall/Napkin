@@ -49,7 +49,7 @@ One subject per decision; the Decisions column is generated.
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09 |
 | Materials | Wood cards, grain and painting. | A05, I91, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, I68, P06 |
-| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P81, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98, P99, P100 |
+| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P81, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98, P99, P100, P101 |
 
 ## Principles
 
@@ -367,6 +367,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | P98 | A merge runs the tests covering the files it changes, plus the dense quick set; a chang... | Active |
 | P99 | Heavy test processes share the machine's test lanes: at most TEST_LANES (6) run at once... | Active |
 | P100 | William's drawings saved on main (.FCStd under 04_Napkin_Drawings, new or changed) are ... | Active |
+| P101 | William's feedback is picked up automatically: a feedback bundle (H366) no one has read... | Active |
 
 ## Open questions
 

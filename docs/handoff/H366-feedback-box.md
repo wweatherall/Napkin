@@ -9,7 +9,7 @@ of the app and text from me so we can make troubleshooting faster". Today he des
 guesses at the steps (this afternoon: "Enter on a dimension box does nothing", found by reading code). G03, G07,
 P25 (scratch), A44 (the journal lives in the model).
 
-Touches: viewport/feedback.gd (new), viewport/main.gd, viewport/menus.gd, viewport/ui.gd, viewport/keys.gd,
+Touches: viewport/feedback.gd (new), tools/job.py, viewport/main.gd, viewport/menus.gd, viewport/ui.gd, viewport/keys.gd,
 viewport/tests/quick/feedback.gd (new), viewport/CLAUDE.md, tools/READ_WILLIAMS_FEEDBACK.py (new), docs/integrator.md,
 docs/handoff/H366-feedback-box.md.
 
@@ -33,10 +33,15 @@ Request:
    one prints the note, a plain-English replay of the last 20 s ("pressed R, dragged from (412,300) to
    (600,410) over b3's top face, typed 150, Return in the X size box ...") and the paths of the screenshot and logs.
    Add a line to docs/integrator.md: when William says he sent feedback, read the newest bundle first.
-5. Quick-test step (`tests/quick/feedback.gd`): press keys and move the cursor, open the box, type a note, Send to a
+5. Picked up automatically (P101): READ_WILLIAMS_FEEDBACK.py marks a bundle read (a `read` file in its folder). The
+   hopper, on each pass, finds a bundle unread 30 minutes (`FEEDBACK_PICKUP_MIN`) after Send and queues one small
+   triage job per bundle, the way `queue_feedback_digest` does for worker feedback (tools/job.py ~1516): the brief
+   names the bundle folder and asks the worker to read it with the tool, reproduce it, make the P22 fix if it is
+   one, else write a To-do and ask William (job.py wait). The hopper marks the bundle read when it queues the job.
+6. Quick-test step (`tests/quick/feedback.gd`): press keys and move the cursor, open the box, type a note, Send to a
    test folder; check every file is there, the note matches, the keys are in order, and the screenshot is the
    window's size. Run READ_WILLIAMS_FEEDBACK.py on it in a tools test.
-6. Ask William (job.py wait) only if a choice above doesn't fit; say which you chose for the key in your Result.
+7. Ask William (job.py wait) only if a choice above doesn't fit; say which you chose for the key in your Result.
 
 Result line: commit; tests; where the bundle goes and how to open the box.
 
