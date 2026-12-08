@@ -16,7 +16,7 @@ So (b) is "Component" (matches the rulings and what Union/Option-pull already sa
 
 ## The button
 
-`[ Group ▾ ]` after Solid on the toolbar. Click = last picked kind (starts as Assembly), icon follows (H355 pattern). Arrow menu:
+`[ Group ▾ ]` after Solid on the toolbar. Click = last picked kind (starts as Component, William), icon follows (H355 pattern). Arrow menu:
 
 | Item | Key | Greyed when |
 |---|---|---|

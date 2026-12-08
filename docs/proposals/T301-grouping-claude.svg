@@ -9,8 +9,8 @@
 <rect x="310" y="48" width="64" height="28" rx="6" fill="#1a73ff"/><text x="318" y="67" fill="#fff">⧉ Group</text>
 <rect x="376" y="48" width="14" height="28" rx="6" fill="#1a73ff"/><text x="379" y="67" fill="#fff">▾</text>
 <rect x="310" y="92" width="230" height="168" rx="8" fill="#f5f5f7" stroke="#b4b4ba"/>
-<text x="326" y="116" fill="#1c1c1e">✓ Assembly</text><text x="500" y="116" fill="#8e8e93" text-anchor="end">⌘G</text>
-<text x="326" y="140" fill="#1c1c1e">   Component</text><text x="520" y="140" fill="#8e8e93" text-anchor="end">⌥⌘G</text>
+<text x="326" y="116" fill="#1c1c1e">   Assembly</text><text x="500" y="116" fill="#8e8e93" text-anchor="end">⌘G</text>
+<text x="326" y="140" fill="#1c1c1e">✓ Component</text><text x="520" y="140" fill="#8e8e93" text-anchor="end">⌥⌘G</text>
 <line x1="318" y1="150" x2="532" y2="150" stroke="#d1d1d6"/>
 <text x="326" y="172" fill="#1c1c1e">   Ungroup</text><text x="520" y="172" fill="#8e8e93" text-anchor="end">⇧⌘G</text>
 <text x="326" y="196" fill="#1c1c1e">   Explode</text>

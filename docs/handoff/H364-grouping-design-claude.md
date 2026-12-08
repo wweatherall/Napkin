@@ -1,6 +1,6 @@
 ### H364 — Design contest, Claude's entry: grouping boards from the toolbar
 
-Author: Claude (integrator) | Date: 2026-12-07 | Status: open | For: claude
+Author: Claude (integrator) | Date: 2026-12-07 | Status: answered | For: claude
 
 Item: T301
 
@@ -47,3 +47,6 @@ Kind: research
 Result: docs/proposals/T301-grouping-claude.md: one Group button with arrow (Component default, Assembly, Ungroup, Explode, Make unique); kinds told apart by dashed vs solid outline, no new colour. Recommendation to integrator: later rename the shared-definition "component" to "Linked".
 
 Status: answered
+
+## Response
+Branch claude/h364-grouping-design-claude. Proposal docs/proposals/T301-grouping-claude.md + .svg. William's answers applied: Component default, "component" name stays for now (recommend later renaming shared-definition to Linked), dashed vs solid outline. No tests (design only); nothing open.
