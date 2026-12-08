@@ -438,7 +438,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T285 | Three small feel choices from finished jobs: (1) should a dependent board's wave turn r... | Open |
 | T287 | quicktest.sh --section=<name>: run the lane holding that quick section (and print which... | Open |
 | T288 | test_inventory.py --coverage: a faster path or a timeout (it ran past 10 min in H337, s... | Open |
-| T293 | Edge profiles: router-style profile cut and inside-corner profile add (PartDesign sweep... | On the board (H357) |
+| T293 | Edge profiles: router-style profile cut and inside-corner profile add (PartDesign sweep... | Open |
 | T294 | Push or pull a profile to a point: a taper to an apex (pyramid, cone, spire), FreeCAD n... | On the board (H358) |
 | T295 | Connect two 2D drawings with a curve: a solid between two drawn profiles following a dr... | On the board (H358) |
 | T296 | Draw 2D shapes on slanted planes, not only on existing faces or the ground: a tilted dr... | On the board (H358) |

@@ -1,0 +1,277 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 620" width="1080" height="620" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif">
+  <defs>
+    <!-- Graph paper grid patterns -->
+    <pattern id="minorGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#e4e8ee" stroke-width="0.8"/>
+    </pattern>
+    <pattern id="majorGrid" width="120" height="120" patternUnits="userSpaceOnUse">
+      <rect width="120" height="120" fill="url(#minorGrid)"/>
+      <path d="M 120 0 L 0 0 0 120" fill="none" stroke="#c8d1dc" stroke-width="1.2"/>
+    </pattern>
+    <filter id="shadow" x="-8%" y="-8%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#0f172a" flood-opacity="0.12"/>
+    </filter>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#1a73e8"/>
+    </marker>
+    <marker id="arrowSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas background -->
+  <rect width="1080" height="620" fill="#f5f7fa" rx="12"/>
+
+  <!-- Title bar -->
+  <rect x="0" y="0" width="1080" height="44" fill="#ffffff" rx="12"/>
+  <rect x="0" y="32" width="1080" height="12" fill="#ffffff"/>
+  <line x1="0" y1="44" x2="1080" y2="44" stroke="#dde3eb" stroke-width="1"/>
+  <text x="20" y="27" font-size="14" font-weight="600" fill="#1e293b">T293 — Router-Style Edge Profiles (H357 Mock-up)</text>
+  <text x="1060" y="27" font-size="11.5" fill="#64748b" text-anchor="end">G07 colours: blue = picked/active · violet = cut · amber = add</text>
+
+  <!-- ================= PANEL 1: TOOLBAR VARIANTS + PRESET STRIP ================= -->
+  <g transform="translate(20, 62)">
+    <text x="0" y="0" font-size="11" font-weight="600" fill="#475569" letter-spacing="0.4">1. FILLET TOOL VARIANTS &amp; PROFILE PICKER</text>
+
+    <!-- Toolbar strip -->
+    <g transform="translate(0, 12)">
+      <rect x="0" y="0" width="600" height="44" rx="8" fill="#ffffff" stroke="#d5dde8" stroke-width="1"/>
+      <!-- Inactive tool stubs -->
+      <rect x="10" y="8" width="28" height="28" rx="5" fill="#f1f5f9"/>
+      <rect x="44" y="8" width="28" height="28" rx="5" fill="#f1f5f9"/>
+      <rect x="78" y="8" width="28" height="28" rx="5" fill="#f1f5f9"/>
+      <!-- Active Fillet/Profile button with down arrow -->
+      <rect x="114" y="6" width="46" height="32" rx="6" fill="#1a73e8"/>
+      <!-- Small ogee icon inside active button -->
+      <path d="M 122 14 L 136 14 L 136 18 C 136 22 130 22 130 26 C 130 29 126 30 122 30 Z" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M 146 20 L 150 25 L 154 20" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+      <!-- Divider -->
+      <line x1="172" y1="10" x2="172" y2="34" stroke="#e2e8f0" stroke-width="1"/>
+
+      <!-- Preset strip right in the top bar -->
+      <g transform="translate(182, 6)">
+        <!-- Cove -->
+        <rect x="0" y="0" width="54" height="32" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+        <path d="M 17 6 L 35 6 L 35 8 A 14 14 0 0 1 21 22 L 17 22 Z" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.3"/>
+        <text x="27" y="30" font-size="8.5" fill="#475569" text-anchor="middle">Cove</text>
+
+        <!-- Ogee (selected) -->
+        <rect x="60" y="0" width="54" height="32" rx="5" fill="#eff6ff" stroke="#1a73e8" stroke-width="1.6"/>
+        <path d="M 77 6 L 96 6 C 96 12 88 12 88 16 C 88 20 82 22 77 22 Z" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.3"/>
+        <text x="87" y="30" font-size="8.5" font-weight="600" fill="#1a73e8" text-anchor="middle">Ogee</text>
+
+        <!-- Roman ogee -->
+        <rect x="120" y="0" width="62" height="32" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+        <path d="M 140 6 L 161 6 L 161 9 C 157 9 156 13 152 15 C 148 17 147 21 143 21 L 140 21 Z" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.3"/>
+        <text x="151" y="30" font-size="8.5" fill="#475569" text-anchor="middle">Roman</text>
+
+        <!-- Bead -->
+        <rect x="188" y="0" width="52" height="32" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+        <path d="M 205 6 L 222 6 L 222 9 A 10 10 0 0 0 212 19 L 205 19 Z" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.3"/>
+        <text x="214" y="30" font-size="8.5" fill="#475569" text-anchor="middle">Bead</text>
+
+        <!-- Roundover -->
+        <rect x="246" y="0" width="56" height="32" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+        <path d="M 264 6 L 282 6 A 14 14 0 0 0 268 20 L 264 20 Z" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.3"/>
+        <text x="274" y="30" font-size="8.5" fill="#475569" text-anchor="middle">Round</text>
+
+        <!-- + Custom button -->
+        <rect x="308" y="0" width="98" height="32" rx="5" fill="#ffffff" stroke="#1a73e8" stroke-width="1.2" stroke-dasharray="3 2"/>
+        <text x="357" y="19" font-size="10.5" font-weight="600" fill="#1a73e8" text-anchor="middle">+ New profile…</text>
+      </g>
+    </g>
+
+    <!-- Dropdown menu card under the Fillet button -->
+    <g transform="translate(114, 62)" filter="url(#shadow)">
+      <rect x="0" y="0" width="212" height="116" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+      <text x="26" y="23" font-size="12" fill="#1e293b">Fillet</text>
+      <text x="196" y="23" font-size="11" fill="#94a3b8" text-anchor="end">F</text>
+
+      <text x="26" y="49" font-size="12" fill="#1e293b">Chamfer</text>
+      <text x="196" y="49" font-size="11" fill="#94a3b8" text-anchor="end">F, F</text>
+
+      <!-- Selected row: Profile cut -->
+      <rect x="6" y="59" width="200" height="24" rx="5" fill="#eff6ff"/>
+      <text x="12" y="75" font-size="12" font-weight="700" fill="#1a73e8">✓</text>
+      <text x="26" y="75" font-size="12" font-weight="600" fill="#1a73e8">Profile cut</text>
+      <text x="196" y="75" font-size="10.5" fill="#64748b" text-anchor="end">outer edges</text>
+
+      <text x="26" y="102" font-size="12" fill="#1e293b">Profile add</text>
+      <text x="196" y="102" font-size="10.5" fill="#64748b" text-anchor="end">inside corners</text>
+    </g>
+
+    <!-- Callout note beside dropdown -->
+    <g transform="translate(342, 72)">
+      <rect x="0" y="0" width="258" height="96" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+      <text x="12" y="20" font-size="11" font-weight="600" fill="#334155">Pick-list &amp; sizing (same rhythm as Fillet)</text>
+      <text x="12" y="38" font-size="10.5" fill="#475569">• Click edge or flat face (whole outline)</text>
+      <text x="12" y="55" font-size="10.5" fill="#475569">• Type size: <tspan font-weight="600" fill="#0f172a">8</tspan> (uniform) or <tspan font-weight="600" fill="#0f172a">12,8</tspan> (W,D)</text>
+      <text x="12" y="72" font-size="10.5" fill="#475569">• <tspan font-weight="600" fill="#0f172a">Tab</tspan> flips asymmetric profile to other face</text>
+      <text x="12" y="88" font-size="10.5" fill="#64748b">• Saved presets &amp; custom library sit in bar</text>
+    </g>
+  </g>
+
+  <!-- ================= PANEL 2: 3D VIEWPORT CUES (CUT + ADD) ================= -->
+  <g transform="translate(20, 260)">
+    <text x="0" y="0" font-size="11" font-weight="600" fill="#475569" letter-spacing="0.4">2. 3D VIEWPORT — REFERENCE FACE &amp; DIRECTION CUES (G13)</text>
+
+    <rect x="0" y="10" width="600" height="330" rx="10" fill="#eef2f6" stroke="#d5dde8" stroke-width="1"/>
+
+    <!-- Main isometric board with router cut preview -->
+    <g transform="translate(30, 56)">
+      <!-- Top face (reference face, tinted soft blue) -->
+      <polygon points="90,40 310,16 385,80 165,106" fill="#e6cfa8" stroke="#8a6d43" stroke-width="1.2"/>
+      <!-- Reference face highlight band near hovered front edge -->
+      <polygon points="90,40 165,106 186,103 112,38" fill="#1a73e8" fill-opacity="0.16"/>
+      <!-- Front-left side face -->
+      <polygon points="90,40 165,106 165,168 90,102" fill="#cfa974" stroke="#8a6d43" stroke-width="1.2"/>
+      <!-- Front-right side face -->
+      <polygon points="165,106 385,80 385,142 165,168" fill="#d9b988" stroke="#8a6d43" stroke-width="1.2"/>
+
+      <!-- Violet cut preview strip along the hovered front-left top edge -->
+      <polygon points="90,40 165,106 165,126 90,60" fill="#7c3aed" fill-opacity="0.28" stroke="#7c3aed" stroke-width="1.4" stroke-dasharray="4 2"/>
+      <!-- Blue picked/hovered edge -->
+      <line x1="90" y1="40" x2="165" y2="106" stroke="#1a73e8" stroke-width="3" stroke-linecap="round"/>
+
+      <!-- Reference-face direction arrow ("rides this flat face") -->
+      <line x1="138" y1="74" x2="178" y2="69" stroke="#1a73e8" stroke-width="2" marker-end="url(#arrowBlue)"/>
+      <text x="184" y="68" font-size="10.5" font-weight="600" fill="#1a73e8">Reference face</text>
+      <text x="184" y="81" font-size="9.5" fill="#475569">(router base rides here)</text>
+
+      <!-- Tiny cross-section cue right on the edge -->
+      <g transform="translate(122, 66)">
+        <path d="M 0,0 L 14,-2 C 12,4 6,5 6,10 C 6,14 2,16 0,16 Z" fill="#7c3aed" fill-opacity="0.45" stroke="#6d28d9" stroke-width="1.5"/>
+        <circle cx="0" cy="0" r="2.8" fill="#1a73e8"/>
+      </g>
+
+      <!-- Labels -->
+      <text x="14" y="198" font-size="11" font-weight="600" fill="#334155">Profile cut (SubtractivePipe)</text>
+      <text x="14" y="213" font-size="10" fill="#475569">• Click edge → single edge · Click flat face → whole outline</text>
+      <text x="14" y="227" font-size="10" fill="#475569">• Works with 60° / 90° / 120° sides &amp; curved outlines</text>
+      <text x="14" y="241" font-size="10" fill="#6d28d9">• Violet preview shows cut before FreeCAD confirms (G01/G07)</text>
+    </g>
+
+    <!-- Inset: Profile add (inside corner cove moulding) -->
+    <g transform="translate(415, 28)">
+      <rect x="0" y="0" width="170" height="175" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+      <text x="10" y="18" font-size="10.5" font-weight="600" fill="#334155">Profile add (inside corner)</text>
+      <!-- Isometric L-wall + floor -->
+      <g transform="translate(14, 34)">
+        <!-- Back vertical wall -->
+        <polygon points="22,12 118,0 118,64 22,76" fill="#d9b988" stroke="#8a6d43" stroke-width="1.1"/>
+        <!-- Horizontal floor -->
+        <polygon points="22,76 118,64 142,96 46,108" fill="#e6cfa8" stroke="#8a6d43" stroke-width="1.1"/>
+        <!-- Amber cove moulding along the inside corner -->
+        <polygon points="22,60 118,48 128,74 32,86" fill="#f59e0b" fill-opacity="0.45" stroke="#d97706" stroke-width="1.5"/>
+        <!-- Highlighted inside edge -->
+        <line x1="22" y1="76" x2="118" y2="64" stroke="#1a73e8" stroke-width="2.2" stroke-dasharray="3 2"/>
+      </g>
+      <text x="10" y="156" font-size="9.5" fill="#b45309">Amber = added moulding (G07)</text>
+      <text x="10" y="168" font-size="9.5" fill="#64748b">AdditivePipe · mitres L-corners</text>
+    </g>
+
+    <!-- Bottom status/hint bar inside viewport -->
+    <rect x="10" y="308" width="580" height="24" rx="5" fill="#ffffff" stroke="#dde3eb" stroke-width="1"/>
+    <text x="20" y="324" font-size="10" fill="#475569">Profile cut (Ogee): click edges or a flat face, type size (8 or 12,8) and Return. Tab flips reference face. Esc clears</text>
+  </g>
+
+  <!-- ================= PANEL 3: 2D GRAPH-PAPER PROFILE EDITOR ================= -->
+  <g transform="translate(640, 62)">
+    <text x="0" y="0" font-size="11" font-weight="600" fill="#475569" letter-spacing="0.4">3. 2D GRAPH-PAPER PROFILE EDITOR (DOCKED BESIDE MODEL)</text>
+
+    <rect x="0" y="12" width="420" height="528" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2" filter="url(#shadow)"/>
+
+    <!-- Editor header -->
+    <text x="18" y="38" font-size="13.5" font-weight="600" fill="#0f172a">Edit Profile — Custom Ogee</text>
+    <rect x="310" y="22" width="92" height="22" rx="11" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1"/>
+    <text x="356" y="37" font-size="10" font-weight="600" fill="#047857" text-anchor="middle">Symmetric ✓</text>
+
+    <!-- Mini tool toggles: Line / Arc / Mirror 45° -->
+    <g transform="translate(18, 52)">
+      <rect x="0" y="0" width="76" height="26" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+      <text x="38" y="17" font-size="11" fill="#334155" text-anchor="middle">Line (L)</text>
+
+      <rect x="82" y="0" width="76" height="26" rx="5" fill="#eff6ff" stroke="#1a73e8" stroke-width="1.5"/>
+      <text x="120" y="17" font-size="11" font-weight="600" fill="#1a73e8" text-anchor="middle">Arc (A)</text>
+
+      <rect x="166" y="0" width="122" height="26" rx="5" fill="#eff6ff" stroke="#1a73e8" stroke-width="1.2"/>
+      <text x="227" y="17" font-size="11" font-weight="600" fill="#1a73e8" text-anchor="middle">Mirror 45°: ON</text>
+
+      <rect x="296" y="0" width="88" height="26" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+      <text x="340" y="17" font-size="11" fill="#64748b" text-anchor="middle">Clear</text>
+    </g>
+
+    <!-- Graph paper square (240x240, 10x10 mm = 24px/mm) -->
+    <g transform="translate(88, 128)">
+      <!-- Reference face bar along top (Y=0) -->
+      <rect x="0" y="-22" width="240" height="14" rx="3" fill="#dbeafe" stroke="#93c5fd" stroke-width="1"/>
+      <text x="120" y="-12" font-size="10" font-weight="600" fill="#1d4ed8" text-anchor="middle">Reference face (router base rides here)  →  +Width</text>
+
+      <!-- Side face bar along left (X=0) -->
+      <rect x="-22" y="0" width="14" height="240" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1"/>
+      <text x="-11" y="120" font-size="10" font-weight="600" fill="#475569" text-anchor="middle" transform="rotate(-90 -11 120)">Side face  →  +Depth</text>
+
+      <!-- Base square with wood tint -->
+      <rect x="0" y="0" width="240" height="240" fill="#faf4e8"/>
+      <!-- Grid overlay -->
+      <rect x="0" y="0" width="240" height="240" fill="url(#majorGrid)" stroke="#94a3b8" stroke-width="1.4"/>
+
+      <!-- Violet shaded CUT region (between corner (0,0) and the ogee curve) -->
+      <!-- Ogee curve: (240,0) -> (240,24) quirk -> upper concave arc to (120,120) -> mirrored lower convex arc to (24,240) -> (0,240) -->
+      <path d="M 0,0 L 240,0 L 240,24 C 240,86 184,120 120,120 C 120,184 86,240 24,240 L 0,240 Z"
+            fill="#7c3aed" fill-opacity="0.18"/>
+
+      <!-- 45° symmetry diagonal -->
+      <line x1="0" y1="0" x2="240" y2="240" stroke="#1a73e8" stroke-width="1.3" stroke-dasharray="6 4" opacity="0.75"/>
+      <text x="202" y="226" font-size="9.5" font-weight="600" fill="#1a73e8" transform="rotate(45 202 226)">45° symmetry</text>
+
+      <!-- Drawn half (user draws top-right half from Reference face to 45° line) -->
+      <path d="M 240,0 L 240,24 C 240,86 184,120 120,120" fill="none" stroke="#6d28d9" stroke-width="2.8" stroke-linecap="round"/>
+      <!-- Mirrored half (auto-mirrored across 45° line) -->
+      <path d="M 120,120 C 120,184 86,240 24,240 L 0,240" fill="none" stroke="#6d28d9" stroke-width="2.4" stroke-dasharray="5 3" stroke-linecap="round"/>
+
+      <!-- Edge corner marker (0,0) -->
+      <circle cx="0" cy="0" r="5" fill="#1a73e8" stroke="#ffffff" stroke-width="1.5"/>
+      <text x="10" y="16" font-size="9.5" font-weight="600" fill="#1d4ed8">Edge (0,0)</text>
+
+      <!-- Key snap vertices -->
+      <circle cx="240" cy="0" r="4.5" fill="#ffffff" stroke="#6d28d9" stroke-width="2"/>
+      <circle cx="240" cy="24" r="4" fill="#ffffff" stroke="#6d28d9" stroke-width="2"/>
+      <circle cx="120" cy="120" r="5.5" fill="#1a73e8" stroke="#ffffff" stroke-width="1.8"/>
+      <circle cx="24" cy="240" r="3.5" fill="#ffffff" stroke="#6d28d9" stroke-width="1.8"/>
+      <circle cx="0" cy="240" r="3.5" fill="#ffffff" stroke="#6d28d9" stroke-width="1.8"/>
+
+      <!-- Region labels inside square -->
+      <text x="48" y="66" font-size="11" font-weight="600" fill="#6d28d9">Cut away</text>
+      <text x="176" y="182" font-size="11" font-weight="600" fill="#92400e">Wood stays</text>
+
+      <!-- Snap callout at midpoint on 45° line -->
+      <rect x="130" y="96" width="96" height="20" rx="4" fill="#1e293b" fill-opacity="0.88"/>
+      <text x="178" y="110" font-size="9.5" fill="#ffffff" text-anchor="middle">Snapped to 45°</text>
+
+      <!-- Grid scale label -->
+      <text x="240" y="258" font-size="9.5" fill="#64748b" text-anchor="end">Grid: 1 mm (major 5 mm) · square scales to typed size</text>
+    </g>
+
+    <!-- Bottom library & action controls -->
+    <g transform="translate(18, 408)">
+      <line x1="0" y1="0" x2="384" y2="0" stroke="#e2e8f0" stroke-width="1"/>
+      <text x="0" y="20" font-size="10.5" fill="#475569">Draw only the curve from Reference face to Side face —</text>
+      <text x="0" y="35" font-size="10.5" fill="#475569">Napkin closes the cutter box &amp; adds clearance for angled sides.</text>
+
+      <!-- Profile name input + Save / Use buttons -->
+      <rect x="0" y="50" width="184" height="30" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
+      <text x="10" y="69" font-size="11.5" fill="#0f172a">Custom Ogee</text>
+
+      <rect x="192" y="50" width="106" height="30" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="245" y="69" font-size="11.5" font-weight="500" fill="#334155" text-anchor="middle">Save to library</text>
+
+      <rect x="304" y="50" width="80" height="30" rx="6" fill="#1a73e8"/>
+      <text x="344" y="69" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">Use now</text>
+
+      <text x="0" y="102" font-size="10" fill="#64748b">Stored in user library (profiles.json) + embedded in each .FCStd op</text>
+      <text x="0" y="116" font-size="10" fill="#64748b">so shared models stay self-contained and editable in FreeCAD (G02).</text>
+    </g>
+  </g>
+</svg>

@@ -72,8 +72,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H357 | large | In progress (gemini since 20:42) | Edge profiles, router style: probe and design first | [H357](docs/handoff/H357-edge-profiles-design.md) |  |
-| H358 | medium, Claude | **Ready** | Four new features, FreeCAD native first: probe and propose | [H358](docs/handoff/H358-four-features-research.md) |  |
+| H358 | medium, Claude | Waiting on William (claude): Proposal docs/proposals/T294-T297-four-features.md (+ .svg) is ready; probes in probes/H358-four-features. Recommended order: Rotate, Slant, Connect, Point. Please answer its 5 questions: (1) Rotate: 15 deg snap, key Q? (2) Slant: Tab step inside drawing tools, or its own plane tool? (3) Connect: loft between shapes or sweep along a path first? (4) To a point: apex from the centre only, or free? (5) Is that order right? | Four new features, FreeCAD native first: probe and propose | [H358](docs/handoff/H358-four-features-research.md) |  |
 
 <!-- end of job table -->
 
