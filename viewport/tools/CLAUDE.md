@@ -144,3 +144,13 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   lock → free.
   After a copy: `5x` / `*5` for an array, `/5` to spread copies; a plain number right after a move changes its
   distance (`_amend_last_move`). Mirroring can use any face's plane (T27).
+- `rotate_tool.gd` (Q, T297, H370), SketchUp's protractor: click the centre (Move's snaps; the protractor lies on the
+  face under the cursor, else the ground; Tab before the first click cycles the axis face / red / green / blue, the
+  ring takes the axis's colour, graphite for a sloped face's), click the start of the angle (a snapped point, or a
+  red/green/blue axis in the protractor's plane within 12 px), move to turn: the amber draft turns at once and the
+  measurements box shows the angle; click, or type `40`, `40deg`, `-15` (`typed_raw`: a bare number is degrees,
+  counter-clockwise when the axis points at you). Angles snap to 15° (`SNAP_DEG`); holding Shift frees them. Option
+  makes one linked copy (`new_ids`, `groups` for whole assemblies, as Move). What turns: the selection, else the unit
+  under the centre click (a row member turns its row; inside an entered row the op carries `detach`). A number typed
+  right after a turn changes its angle (`_amend_last_turn`). One `rotate` op (worker/rotate.py); drawings are turned
+  in `../profiles.gd` (`turned_op`, `turn_transform`). The ring is drawn with `ctx.view.see_through`.

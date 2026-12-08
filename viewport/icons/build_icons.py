@@ -62,6 +62,12 @@ def icons(p):
                   f'<path d="M4 17A8 8 0 0 1 20 17" fill="none" {st}/>' + dot(4, 17, 2.1, WOOD1) + dot(20, 17, 2.1, WOOD1))
     out["curve"] = (f'<path d="M5 18L8 6L16 6L19 18" fill="none" stroke="{i2}" stroke-width="1.3" stroke-dasharray="2.2 2" stroke-linecap="round" stroke-linejoin="round"/>'
                     f'<path d="M5 18C7 4 17 4 19 18" fill="none" {st}/>' + dot(5, 18, 2.3, WOOD1) + dot(19, 18, 2.3, WOOD1))
+    # Rotate (H370): SketchUp's protractor read as a woodworker would: a board turned about the centre dot, the
+    # dashes where it was, and the arrow the way it turned (counter-clockwise, as a positive angle).
+    out["rotate"] = (f'<path d="M5 14H19" fill="none" stroke="{i2}" stroke-width="1.3" stroke-dasharray="2.2 2" stroke-linecap="round"/>'
+                     f'<path d="M4.6 18.9L16.9 6.6L19 8.7L6.7 21Z" fill="{WOOD1}" {st}/>'
+                     f'<path d="M19.5 12A7.5 7.5 0 0 0 16.2 5.8M16.8 2.9L16.2 5.8L13.4 5.5" fill="none" {st}/>'
+                     f'<circle cx="5.7" cy="20" r="1.8" fill="{i}"/>')
     out["arrow_down"] = f'<path d="M6 9.5L12 15.5L18 9.5" fill="none" {st}/>'
     # T290: variant icons. Each shows how it is made: Rotated Rectangle's tilted edge, Centre Arc's radius, Copy's
     # dashed second piece, Mirror's plane, Separate piece's lifted-off block.

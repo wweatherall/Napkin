@@ -223,7 +223,7 @@
       "seconds": 2.405,
       "checks": [
         "--dry-run lists each unnumbered placeholder individually",
-        "a branch's rulings/I-new-1.md is renamed to its number and its citations renumbered",
+        "a branch's rulings/I102.md is renamed to its number and its citations renumbered",
         "a glob covers the files under it",
         "a glob overlaps a named function as a whole-file touch",
         "a glob with a file extension covers files in its own directory only",
@@ -276,7 +276,7 @@
         "touches leaves out a bracketed aside that says what the job stays off",
         "touches reads the paths a job lists, and leaves out its 'Not ...' sentence",
         "two jobs naming different functions in main.gd can run together",
-        "two kinds at once: I-new-1 -> I49, T-new-1 -> T78",
+        "two kinds at once: I102 -> I49, T-new-1 -> T78",
         "two open jobs that both list main.gd and protocol.md are flagged (the H041/H042 case)"
       ],
       "parsed": true
@@ -4922,7 +4922,7 @@
       "file": "tools/test_integrate.py"
     },
     {
-      "name": "a branch's rulings/I-new-1.md is renamed to its number and its citations renumbered",
+      "name": "a branch's rulings/I102.md is renamed to its number and its citations renumbered",
       "file": "tools/test_number_ids.py"
     },
     {
@@ -13714,7 +13714,7 @@
       "file": "tools/test_number_ids.py"
     },
     {
-      "name": "two kinds at once: I-new-1 -> I49, T-new-1 -> T78",
+      "name": "two kinds at once: I102 -> I49, T-new-1 -> T78",
       "file": "tools/test_number_ids.py"
     },
     {

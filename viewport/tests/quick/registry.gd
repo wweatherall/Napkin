@@ -20,6 +20,7 @@ const WANT := [
 	["fillet", "Fillet (F)", "Fillet (F)", KEY_F],
 	["guide", "Guide (T)", "Guide (T)", KEY_T],
 	["move", "Move (M)", "Move (M)", KEY_M],
+	["rotate", "Rotate (Q)", "Rotate (Q)", KEY_Q],
 ]
 
 
@@ -34,7 +35,7 @@ func run() -> void:
 			for id in m.ui.tool_buttons:
 				if m.ui.tool_buttons[id] == b: bar.append([id, b.get_meta("label"), b.tooltip_text])
 	var want_bar: Array = WANT.map(func(w): return [w[0], w[1], w[2]])
-	harness._ok("the toolbar is Select, Paint, Rectangle, Circle, Polygon, Line, Arc, Push/Pull, Fillet, Guide, Move with their tooltips", bar == want_bar, bar)
+	harness._ok("the toolbar is Select, Paint, Rectangle, Circle, Polygon, Line, Arc, Push/Pull, Fillet, Guide, Move, Rotate with their tooltips", bar == want_bar, bar)
 	var registry := preload("res://tool_registry.gd")
 	var labels: Array = m.tool_list.map(func(t): return [t["id"], registry.menu_label(t)])
 	harness._ok("every toolbar tool button shows its registry menu label", bar.map(func(b): return [b[0], b[1]]) == labels, bar)
@@ -80,8 +81,8 @@ func run() -> void:
 		m.set_tool("paint")
 		await harness._key(w[3])
 		picked.append([OS.get_keycode_string(w[3]), m.tool])
-	harness._ok("Space, R, C, L, A, P, F, T and M pick Select, Rectangle, Circle, Line, Arc, Push/Pull, Fillet, Guide and Move", picked == [["Space", "select"], ["R", "rect"], ["C", "circle"], ["L", "line"], ["A", "arc"], ["P", "push"], ["F", "fillet"], ["T", "guide"], ["M", "move"]], picked)
-	harness._ok("the keys map only those nine", m.tool_keys == {KEY_SPACE: "select", KEY_R: "rect", KEY_C: "circle", KEY_L: "line", KEY_A: "arc", KEY_P: "push", KEY_F: "fillet", KEY_T: "guide", KEY_M: "move"}, m.tool_keys)
+	harness._ok("Space, R, C, L, A, P, F, T, M and Q pick Select, Rectangle, Circle, Line, Arc, Push/Pull, Fillet, Guide, Move and Rotate", picked == [["Space", "select"], ["R", "rect"], ["C", "circle"], ["L", "line"], ["A", "arc"], ["P", "push"], ["F", "fillet"], ["T", "guide"], ["M", "move"], ["Q", "rotate"]], picked)
+	harness._ok("the keys map only those ten", m.tool_keys == {KEY_SPACE: "select", KEY_R: "rect", KEY_C: "circle", KEY_L: "line", KEY_A: "arc", KEY_P: "push", KEY_F: "fillet", KEY_T: "guide", KEY_M: "move", KEY_Q: "rotate"}, m.tool_keys)
 	# a toolbar segment and a Tools menu item pick their tool (the menu's tag is the tool's id)
 	m.ui.tool_buttons["move"].pressed.emit()
 	var by_button := m.tool

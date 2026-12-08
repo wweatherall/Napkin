@@ -641,3 +641,6 @@
 ### 2026-12-08 07:17 — H369 (gemini, 69fa80ff-fb7d-4f3c-b767-efeb710b10bc, first submit)
 - **How was working on this job in our code base?** No surprises in the brief; the integrator's mid-job message narrowing Touches to viewport/tests/quick/move.gd and worker/scenario/97_plane_fit_refit.py was clear and prevented any overlap with H370.
 - **Any improvements you can think of?** Note that exposing a new method on ctx.model requires updating ALLOW in viewport/test_tool_context.gd, and that unconfirmed fit ops in push_tool.gd leave body_tris at pre-fit length until confirmed.
+### 2026-12-08 07:30 — H370 (claude, a874b54e-e0f2-4030-a59c-ca0c85e50925, first submit)
+- **How was working on this job in our code base?** The brief's reading path was exactly right: the probe and move.py's op_move told me almost everything. What I'd have liked: a line saying the contract test's sample maker only knows some field kinds (finite number and Direction crashed it silently with no traceback in the log).
+- **Any improvements you can think of?** Make test_op_contracts print a traceback when _prepare_op raises instead of dying with no summary; and give tools a ctx.view method for a solid in-front ring (I borrowed see_through) so a protractor or gauge doesn't fight Fillet's overlay.

@@ -348,6 +348,23 @@ func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false, nati
 	for op in ops:
 		match op.type:
 			"rect", "circle", "polygon", "line", "arc", "curve": sources[op.id] = op
+			"rotate":
+				if op.get("copy", false): continue
+				for id in op.targets:
+					if not sources.has(id) or edits.get(id, {}) == null: continue
+					var prior: Dictionary = edits.get(id, {})
+					var source_owner: String = sources[id].plane.get("on", {}).get("body", "")
+					var on: String = prior.get("on", source_owner)
+					var key := JSON.stringify([prior.get("key", ""), id, op]).sha256_text()
+					if _move_owners.has(key):
+						on = _move_owners[key]
+					elif on != "" and not op.targets.has(on):
+						# A drawing keeps its board when the board turns too, or when it turns in the face's own plane
+						# (FreeCAD's answer, native_owners, settles whether it still lies on the face).
+						var n: Vector3 = _op_normal(sources[id])
+						var axis := Vector3(op.axis[0], op.axis[1], op.axis[2]).normalized()
+						if absf(absf(axis.dot(n)) - 1.0) > 1e-6: on = ""
+					edits[id] = {"xf": turn_transform(op) * _edit_transform(prior), "on": on, "key": key}
 			"move", "delete":
 				for id in op.targets:
 					if not sources.has(id): continue
@@ -356,6 +373,11 @@ func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false, nati
 						var delta := Vector3(op.vector[0], op.vector[1], op.vector[2])
 						if delta == Vector3.ZERO: continue
 						var prior: Dictionary = edits.get(id, {})
+						if prior.has("xf"):          # already turned: the move adds to its transform
+							var turned_key := JSON.stringify([prior.get("key", ""), id, op]).sha256_text()
+							edits[id] = {"xf": Transform3D(Basis(), delta) * prior.xf,
+									"on": _move_owners.get(turned_key, prior.get("on", "")), "key": turned_key}
+							continue
 						var source_owner: String = sources[id].plane.get("on", {}).get("body", "")
 						var on: String = prior.get("on", source_owner)
 						var offset: Vector3 = prior.get("offset", Vector3.ZERO)
@@ -390,7 +412,8 @@ func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false, nati
 		changed_lines = changed_lines or line
 		var edit = edits.get(id, {})
 		if edit == null: continue
-		var translation: Vector3 = edit.get("offset", Vector3.ZERO)
+		if edit.has("xf"): op = turned_op(op, edit.xf)
+		var translation: Vector3 = Vector3.ZERO if edit.has("xf") else edit.get("offset", Vector3.ZERO)
 		var plane: Dictionary = op.plane.get("on", op.plane)
 		var key := "point" if op.plane.has("on") else "origin"
 		for axis in 3:
@@ -413,6 +436,55 @@ func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false, nati
 		_refresh_loop_drafts()
 	pres.apply_context()
 	pres.show_selection()
+
+
+static func turn_transform(op: Dictionary) -> Transform3D:
+	"""A rotate op's turn in model mm: about the axis through centre, counter-clockwise when the axis points at you."""
+	var c := Vector3(op.centre[0], op.centre[1], op.centre[2])
+	var axis := Vector3(op.axis[0], op.axis[1], op.axis[2]).normalized()
+	var turn := Basis(axis, deg_to_rad(float(op.angle)))
+	return Transform3D(Basis(), c) * Transform3D(turn, Vector3.ZERO) * Transform3D(Basis(), -c)
+
+
+static func _edit_transform(edit: Dictionary) -> Transform3D:
+	if edit.has("xf"): return edit.xf
+	return Transform3D(Basis(), edit.get("offset", Vector3.ZERO))
+
+
+static func _op_normal(op: Dictionary) -> Vector3:
+	var src: Dictionary = op.plane.get("on", op.plane)
+	return Vector3(src.normal[0], src.normal[1], src.normal[2]).normalized()
+
+
+static func turned_op(source: Dictionary, xf: Transform3D) -> Dictionary:
+	"""A drawing op as it stands after a rigid transform (Rotate, then any Moves): world points through xf, the
+	plane's normal and in-plane direction through its basis; a corner or centre offset becomes the new origin."""
+	var op := source.duplicate(true)
+	var on: bool = op.plane.has("on")
+	var plane: Dictionary = op.plane.on if on else op.plane
+	var key := "point" if on else "origin"
+	var origin := Vector3(plane[key][0], plane[key][1], plane[key][2])
+	var n := _op_normal(op)
+	var b: Array = Geo.plane_basis(n)
+	if op.type == "rect" and op.get("x") != null:
+		var bx := Vector3(op.x[0], op.x[1], op.x[2])
+		bx = (bx - n * bx.dot(n)).normalized()
+		if bx.length() > 0.5: b = [bx, n.cross(bx).normalized()]
+	var arr := func(v: Vector3) -> Array: return [v.x, v.y, v.z]
+	var pt := func(a: Array) -> Vector3: return xf * Vector3(a[0], a[1], a[2])
+	if op.type in ["rect", "circle", "polygon"]:
+		var at: Array = op.get("corner" if op.type == "rect" else "center", [0, 0])
+		origin = origin + b[0] * float(at[0]) + b[1] * float(at[1])
+		op[("corner" if op.type == "rect" else "center")] = [0, 0]
+		if op.type == "rect": op["x"] = arr.call(xf.basis * b[0])
+		elif op.get("x") != null: op["x"] = arr.call(xf.basis * Vector3(op.x[0], op.x[1], op.x[2]))
+	plane[key] = arr.call(xf * origin)
+	plane["normal"] = arr.call((xf.basis * n).normalized())
+	for field in ["end", "mid"]:
+		if op.has(field): op[field] = arr.call(pt.call(op[field]))
+	for field in ["poles", "outline"]:
+		if op.has(field): op[field] = op[field].map(func(q): return arr.call(pt.call(q)))
+	return op
 
 
 func _predict_face_attachment(id: String, owner: String, offset: Vector3, delta: Vector3, op: Dictionary) -> Variant:
@@ -543,6 +615,13 @@ func _refresh_saved_outlines(ops: Array, used: Dictionary) -> void:
 		if op.type == "line":
 			segments[op.id] = _line_endpoints(op)
 			if op.has("outline"): outlines.append({"op": op, "first_edit": edited_edges.size()})
+		elif op.type == "rotate" and not op.get("copy", false):
+			var xf := turn_transform(op)
+			for id in op.targets:
+				if not segments.has(id): continue
+				var turned: Array = segments[id]
+				edited_edges.append(turned)
+				segments[id] = [xf * turned[0], xf * turned[1]]
 		elif op.type == "delete" or (op.type == "move" and not op.get("copy", false)):
 			var delta := Vector3.ZERO
 			if op.type == "move":

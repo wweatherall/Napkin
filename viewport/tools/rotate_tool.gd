@@ -1,0 +1,396 @@
+extends "res://tools/tool.gd"
+## Rotate (Q), SketchUp's protractor (T297, H370): click the centre, click the start of the angle, move to turn,
+## click or type the angle (`40`, `40deg`, `-15`: a bare number is degrees).
+## The protractor lies on the face under the cursor, else the ground; Tab cycles its axis red / green / blue before
+## the first click. Angles snap to 15 degrees; holding Shift frees them. Option makes one linked copy. Esc cancels.
+## What turns: the selection, else the unit under the centre click (a board, its row, its assembly), as Move.
+## A number typed right after a turn changes its angle (`_amend_last_turn`), as Move's distance does.
+##
+## Context-only: uses only `ctx` and `Geo`. Entry points: commit_turn. The op is `rotate` (worker/rotate.py).
+
+const TOOL := {"id": "rotate", "label": "Rotate", "tip": "Rotate (Q)", "key": KEY_Q, "order": 52, "show_links": true}   # tool_registry.gd
+
+const SNAP_DEG := 15.0                # the angle's snap step; Shift frees it (William, 2026-12-07)
+const PROTRACTOR_PX := 70.0           # the protractor's radius on screen
+const AXIS_SNAP_PX := 12.0            # the start of the angle snaps to a red/green/blue axis this close on screen
+const AXIS_COLOURS := [Color(0.85, 0.1, 0.1), Color(0.1, 0.6, 0.1), Color(0.1, 0.25, 0.9)]   # Move's axis guides
+const FREE_COLOUR := Color(0.22, 0.24, 0.28)          # graphite: an axis along no model axis (a sloped face)
+const AXIS_NAMES := ["red", "green", "blue"]
+
+enum Stage { CENTRE, START, TURN }
+var stage := Stage.CENTRE
+var axis_lock := -1                   # Tab: -1 = the face under the cursor, 0/1/2 = red/green/blue
+var copy := false
+var state := {}
+var last_oid := ""                    # the turn you can still change by typing
+var memo := {}                        # rotate op id -> {"tris", "pieces"}: what the draft was drawn from
+
+
+func reset() -> void:
+	stage = Stage.CENTRE
+	state = {}
+	copy = false
+	last_oid = ""
+	memo.clear()                      # a typed angle amends only the turn just made, in this tool
+	ctx.view.clear_see_through()
+	ctx.view.clear_guides()
+	ctx.view.clear_preview()
+
+
+func hint() -> String:
+	var axis: String = "face" if axis_lock < 0 else AXIS_NAMES[axis_lock]
+	return "Rotate: click the centre, click the start, then click or type an angle. Tab = axis (%s), Option = copy, Shift = no 15° snap" % axis
+
+
+func toolbar_hint() -> String:
+	return "Option = %s    Tab = axis (%s)" % ["[Copy]" if copy else "copy", "face" if axis_lock < 0 else AXIS_NAMES[axis_lock]]
+
+
+func busy() -> bool:
+	return stage != Stage.CENTRE or last_oid != ""
+
+
+func in_gesture() -> bool:
+	return stage != Stage.CENTRE
+
+
+func typed_raw() -> bool:
+	return true                       # an angle: the measurements box hands it over as typed
+
+
+func accepts(ch: String) -> bool:
+	return super.accepts(ch) or ch == "°"
+
+
+func vcb_label() -> String:
+	return "Copy angle" if copy else "Angle"
+
+
+func vcb_value() -> String:
+	if stage != Stage.TURN: return ""
+	return "%s°" % str(snappedf(state.get("angle", 0.0), 0.1))
+
+
+func tip() -> String:
+	if stage == Stage.CENTRE: return ("+ copy\n" if copy else "") + "centre"
+	if stage == Stage.START: return "start of the angle" + ("\n" + state.get("kind", "") if state.get("kind", "") != "" else "")
+	return "%s%s°%s" % ["Copy  " if copy else "", str(snappedf(state.get("angle", 0.0), 0.1)),
+		"" if state.get("free", false) else "  (15° steps; Shift frees)"]
+
+
+static func parse_angle(txt: String) -> Variant:
+	"""Degrees from `40`, `40deg`, `40 deg`, `40°`, `40d`, `-15`; null when it isn't an angle."""
+	var found := RegEx.create_from_string("^\\s*([-+]?[0-9]*\\.?[0-9]+)\\s*(°|deg|degrees|d)?\\s*$").search(txt.to_lower())
+	return float(found.get_string(1)) if found != null else null
+
+
+func key(e: InputEventKey) -> bool:
+	if not e.pressed: return false
+	if e.keycode == KEY_TAB and stage == Stage.CENTRE:
+		axis_lock = axis_lock + 1 if axis_lock < 2 else -1
+		_hover(ctx.pick.cursor())
+		ctx.ui.refresh_hint()
+		return true
+	if e.keycode in [KEY_CTRL, KEY_ALT]:
+		if _turning_drawings():
+			ctx.ui.show_status("Drawings can be turned. Copy requires boards.")
+			return true
+		copy = not copy                   # SketchUp: tap Ctrl (Option on a Mac) to toggle copy
+		ctx.ui.refresh_hint()
+		ctx.ui.refresh_measurements()
+		ctx.ui.refresh_tip(ctx.pick.cursor())
+		return true
+	return false
+
+
+func mouse_moved(screen: Vector2) -> void:
+	match stage:
+		Stage.CENTRE: _hover(screen)
+		Stage.START: _aim(screen)
+		Stage.TURN: _turn(screen)
+
+
+func click(screen: Vector2) -> void:
+	match stage:
+		Stage.CENTRE: _begin(screen)
+		Stage.START:
+			var aim := _direction_at(screen)
+			if aim.is_empty(): return
+			state["start"] = aim.dir
+			state["angle"] = 0.0
+			stage = Stage.TURN
+			_turn(screen)
+		Stage.TURN:
+			_turn(screen)
+			if absf(state.get("angle", 0.0)) > 1e-9: commit_turn(state["angle"])
+
+
+func typed(txt: String) -> void:
+	var degrees = parse_angle(txt)
+	if degrees == null:
+		ctx.ui.show_status("Type an angle in degrees: 40, 40deg or -15")
+		return
+	if stage == Stage.CENTRE:
+		_amend_last_turn(degrees)
+		return
+	if absf(degrees) > 1e-9: commit_turn(degrees)
+
+
+# ---------------------------------------------------------------- the protractor
+
+func _axis_at(p: Dictionary) -> Vector3:
+	if axis_lock >= 0: return Geo.axis_vector(axis_lock)
+	var n: Vector3 = p.get("normal", Vector3(0, 0, 1))
+	return Geo.clean_normal(n) if n.length() > 0.5 else Vector3(0, 0, 1)
+
+
+func _hover(screen: Vector2) -> void:
+	var p := ctx.pick.snap(ctx.pick.hit(screen), screen)
+	if not p.get("hit", false):
+		ctx.view.clear_see_through()
+		ctx.view.hide_marker()
+		return
+	ctx.view.marker(p)
+	_draw_protractor(p["point"], _axis_at(p), Vector3.ZERO, Vector3.ZERO)
+
+
+func _begin(screen: Vector2) -> void:
+	var p := ctx.pick.snap(ctx.pick.hit(screen), screen)
+	if not p.get("hit", false): return
+	var unit := _unit_for(p.get("body", ""))
+	if unit.is_empty():
+		ctx.ui.show_status("Select what to turn first, or click the centre on a board.")
+		return
+	ctx.ui.clear_rejection()
+	last_oid = ""
+	var tris := PackedVector3Array()
+	var segments := PackedVector3Array()
+	for id in unit.drawings:
+		var drawing := ctx.model.drawing(id)
+		tris.append_array(drawing.get("tris", PackedVector3Array()))
+		segments.append_array(drawing.get("segments", PackedVector3Array()))
+	for id in unit.shown:
+		tris.append_array(ctx.model.triangles(id))
+	if not unit.drawings.is_empty(): copy = false
+	state = {"centre": p["point"], "axis": _axis_at(p), "unit": unit, "tris": tris, "segments": segments, "angle": 0.0}
+	stage = Stage.START
+	_aim(screen)
+
+
+func _unit_for(body: String) -> Dictionary:
+	"""What turns: the selection, else the unit (board, row, assembly) under the centre click, as Move picks up.
+	targets go in the op; shown are the boards whose triangles the draft turns; drawings are drawing ids."""
+	var ids := ctx.selection.ids()
+	var whole_row := false
+	if ids.is_empty():
+		if body == "" or not ctx.model.has_body(body): return {}
+		var u := ctx.selection.unit_of(body, true)
+		var kind: String = u.get("kind", "board")
+		ids = [body] if kind in ["board", "row"] else u.get("bodies", [body])
+		whole_row = kind == "row"
+		if whole_row:
+			return {"targets": [body], "shown": u.get("bodies", [body]), "drawings": [], "boards": [body]}
+	var drawings := ids.filter(func(id): return not ctx.model.drawing(id).is_empty())
+	var boards := ids.filter(func(id): return ctx.model.has_body(id))
+	return {"targets": ids.duplicate(), "shown": boards, "drawings": drawings, "boards": boards}
+
+
+func _turning_drawings() -> bool:
+	return stage != Stage.CENTRE and not state.get("unit", {}).get("drawings", []).is_empty()
+
+
+func _plane_basis() -> Array:
+	var n: Vector3 = state.get("axis", Vector3(0, 0, 1))
+	return Geo.plane_basis(n)
+
+
+func _direction_at(screen: Vector2) -> Dictionary:
+	"""The direction from the centre to the cursor on the protractor's plane: a snapped point (a corner, a midpoint)
+	when there is one, a red/green/blue axis in that plane when the cursor lies along it on screen."""
+	var c: Vector3 = state["centre"]
+	var n: Vector3 = state["axis"]
+	var kind := ""
+	var target = null
+	var pt := ctx.pick.point(screen, "")
+	if not pt.is_empty():
+		target = pt["point"] - n * (pt["point"] - c).dot(n)
+		kind = pt.get("kind", "")
+	else:
+		target = ctx.pick.plane_dest(screen, c, n)
+	if target == null: return {}
+	var d: Vector3 = target - c
+	if d.length() < 1e-6: return {}
+	var axis := -1
+	if kind == "":
+		var cs := ctx.pick.project(c)
+		for i in 3:
+			var a := Geo.axis_vector(i)
+			if absf(a.dot(n)) > 1e-6: continue          # this axis doesn't lie in the protractor's plane
+			var tip_point := ctx.pick.project(c + a * d.length())
+			if cs.behind or tip_point.behind: continue
+			var line: Vector2 = tip_point.screen - cs.screen
+			if line.length() < 1.0: continue
+			var off := absf(line.normalized().cross(screen - cs.screen))
+			if off <= AXIS_SNAP_PX:
+				var sign := signf((screen - cs.screen).dot(line))
+				d = a * d.length() * (1.0 if sign >= 0 else -1.0)
+				axis = i
+				kind = "on " + AXIS_NAMES[i] + " axis"
+				break
+	return {"dir": d.normalized(), "length": d.length(), "kind": kind, "axis": axis}
+
+
+func _aim(screen: Vector2) -> void:
+	var aim := _direction_at(screen)
+	if aim.is_empty(): return
+	state["kind"] = aim.kind
+	ctx.view.guides(state["centre"], aim.axis, -1)
+	ctx.view.marker({"hit": true, "point": state["centre"] + aim.dir * aim.length, "snap": aim.kind})
+	_draw_protractor(state["centre"], state["axis"], aim.dir, Vector3.ZERO)
+	ctx.ui.refresh_tip(screen)
+
+
+func _turn(screen: Vector2) -> void:
+	var aim := _direction_at(screen)
+	if aim.is_empty(): return
+	var n: Vector3 = state["axis"]
+	var start: Vector3 = state["start"]
+	var degrees := rad_to_deg(atan2(n.dot(start.cross(aim.dir)), start.dot(aim.dir)))
+	var free := Input.is_key_pressed(KEY_SHIFT)
+	if not free: degrees = snappedf(degrees, SNAP_DEG)
+	state["angle"] = degrees
+	state["free"] = free
+	ctx.view.guides(state["centre"], aim.axis, -1)
+	var arm := start.rotated(n, deg_to_rad(degrees))
+	ctx.view.marker({"hit": true, "point": state["centre"] + arm * aim.length, "snap": aim.kind})
+	_draw_protractor(state["centre"], n, start, arm)
+	_preview(degrees)
+	ctx.ui.refresh_measurements()
+	ctx.ui.refresh_tip(screen)
+
+
+func _radius(c: Vector3, n: Vector3) -> float:
+	"""The protractor's radius in mm, so it stays about PROTRACTOR_PX across on screen."""
+	var u: Vector3 = Geo.plane_basis(n)[0]
+	var a := ctx.pick.project(c)
+	var b := ctx.pick.project(c + u * 100.0)
+	if a.behind or b.behind: return 100.0
+	var px: float = a.screen.distance_to(b.screen)
+	return 100.0 * PROTRACTOR_PX / px if px > 1e-3 else 100.0
+
+
+func _draw_protractor(c: Vector3, n: Vector3, start: Vector3, arm: Vector3) -> void:
+	"""The ring with a tick every 15 degrees (longer every 90), the start of the angle and the turning arm, in the
+	axis's colour, drawn through whatever is in front."""
+	var r := _radius(c, n)
+	var b := Geo.plane_basis(n)
+	var u: Vector3 = start if start != Vector3.ZERO else b[0]
+	var v := n.cross(u).normalized()
+	var lines := PackedVector3Array()
+	var steps := 48
+	for i in steps:
+		var a0 := TAU * i / steps
+		var a1 := TAU * (i + 1) / steps
+		lines.append_array([c + (u * cos(a0) + v * sin(a0)) * r, c + (u * cos(a1) + v * sin(a1)) * r])
+	for i in 24:
+		var a := deg_to_rad(SNAP_DEG * i)
+		var dir := u * cos(a) + v * sin(a)
+		lines.append_array([c + dir * r * (0.8 if i % 6 == 0 else 0.9), c + dir * r])
+	if start != Vector3.ZERO: lines.append_array([c, c + start * r * 1.2])
+	if arm != Vector3.ZERO: lines.append_array([c, c + arm * r * 1.2])
+	var colour := FREE_COLOUR
+	for i in 3:
+		if absf(absf(n.dot(Geo.axis_vector(i))) - 1.0) < 1e-6: colour = AXIS_COLOURS[i]
+	ctx.view.see_through(lines, colour)
+
+
+func _turned(points: PackedVector3Array, degrees: float) -> PackedVector3Array:
+	var c: Vector3 = state["centre"]
+	var n: Vector3 = state["axis"]
+	var out := PackedVector3Array()
+	var turn := Basis(n, deg_to_rad(degrees))
+	for q in points: out.append(c + turn * (q - c))
+	return out
+
+
+func _preview(degrees: float) -> void:
+	"""The amber draft turns at once (G01); with Option the original stays put and the turned copy is drawn."""
+	var tris := _turned(state["tris"], degrees)
+	var edges := Geo.feature_edges(tris)
+	edges.append_array(_turned(state["segments"], degrees))
+	ctx.view.preview(tris, "draft", edges)
+
+
+# ---------------------------------------------------------------- the op
+
+func commit_turn(degrees: float, reuse_oid := "") -> void:
+	var unit: Dictionary = state["unit"]
+	var c: Vector3 = state["centre"]
+	var n: Vector3 = state["axis"]
+	var op := {"type": "rotate", "targets": unit.targets.duplicate(), "centre": Geo.arr3(c), "axis": Geo.arr3(n),
+		"angle": degrees}
+	if ctx.selection.context().begins_with("row:") or ctx.selection.context().begins_with("component:"):
+		op["detach"] = true                       # inside an entered row a station turns alone (I32), as Move
+	var made := []
+	if copy:
+		op["copy"] = true
+		var reused: Dictionary = state.get("made", {})
+		for b in unit.boards: made.append(reused[b] if reused.has(b) else ctx.document.next_id("b"))
+		op["new_ids"] = made
+		var groups := _whole_assemblies(unit.boards)
+		if not groups.is_empty(): op["groups"] = groups
+	if reuse_oid != "": op["id"] = reuse_oid
+	ctx.ui.clear_rejection()
+	op = ctx.document.append(op)
+	var pieces := []
+	var all := PackedVector3Array()
+	var sources: Array = unit.boards if copy else unit.shown
+	var bodies: Array = made if copy else sources
+	for i in sources.size():
+		var before: PackedVector3Array = memo[reuse_oid].tris.get(sources[i], PackedVector3Array()) if memo.has(reuse_oid) \
+			else ctx.model.triangles(sources[i])
+		var turned := _turned(before, degrees)
+		all.append_array(turned)
+		pieces.append({"tris": turned, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": bodies[i], "replace": not copy})
+	var kept := {}
+	for id in sources: kept[id] = memo[reuse_oid].tris[id] if memo.has(reuse_oid) else ctx.model.triangles(id)
+	var made_for := {}
+	for i in made.size(): made_for[unit.boards[i]] = made[i]
+	memo[op["id"]] = {"tris": kept, "state": state.duplicate(true), "copy": copy, "made": made_for}
+	if not pieces.is_empty():
+		ctx.view.present_draft(op, pieces, {"origin": c, "tris": all, "is_new": copy, "bodies": bodies, "attach": "drafts"})
+	last_oid = op["id"]
+	stage = Stage.CENTRE
+	state = {}
+	ctx.view.clear_see_through()
+	ctx.view.clear_guides()
+	ctx.view.clear_preview()
+	ctx.view.hide_marker()
+	ctx.ui.refresh_tip(ctx.pick.cursor())
+	ctx.document.sync()
+
+
+func _whole_assemblies(boards: Array) -> Dictionary:
+	"""Each assembly every member of which is copied comes out as a new one (I47), as with Move."""
+	var groups := {}
+	if ctx.selection.context().begins_with("assembly:"): return groups
+	for b in boards:
+		var aid: String = ctx.selection.assembly_of(b)
+		if aid == "" or groups.has(aid): continue
+		if ctx.selection.members_of(aid).all(func(member): return boards.has(member)):
+			groups[aid] = [ctx.document.next_id("a")]
+	return groups
+
+
+func _amend_last_turn(degrees: float) -> void:
+	"""SketchUp's after-the-fact typing: a new angle for the turn just made."""
+	if last_oid == "" or not memo.has(last_oid): return
+	var op := ctx.document.op(last_oid)
+	if op.is_empty() or not ctx.document.is_last(last_oid): return
+	var was: Dictionary = memo[last_oid]
+	var oid := last_oid
+	ctx.document.remove(oid, false)
+	state = was.state.duplicate(true)
+	state["made"] = was.made
+	copy = was.copy
+	commit_turn(degrees, oid)

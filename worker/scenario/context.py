@@ -52,7 +52,7 @@ def snap(sess, *, facts=None, result_op=None):
     m = sess.model
     out = {}
     kind = result_op["type"] if result_op is not None else None
-    translating = kind == "move" and not (result_op.get("copy") or result_op.get("cut"))
+    translating = kind in ("move", "rotate") and not (result_op.get("copy") or result_op.get("cut"))
     result = {"shapes": {}, "links": set(), "pulled_from": {}, "fit_anchors": {}, "fit_axis": None,
               "rows": {}, "mirrors": {}}
     for bid, obj in m.bodies().items():
