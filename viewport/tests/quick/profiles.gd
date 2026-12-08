@@ -158,5 +158,6 @@ func _pocket_steps() -> void:
 	harness._ok("Profile cut refuses an outside edge picked with an inside one, in red, and keeps the first pick",
 		tool.rows.size() == 1 and m.rejections.last_reject_note.contains("mix outside and inside corners: run the profile along one kind at a time"), [tool.rows.size(), m.rejections.last_reject_note])
 	await harness._key(KEY_ESCAPE)
+	m.menus.pick_variant("fillet", "fillet")      # the variant is kept between tools: leave Fillet as the next section finds it
 	m.set_tool("select")
 
