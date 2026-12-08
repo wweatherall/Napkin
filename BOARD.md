@@ -74,6 +74,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 |---|---|---|---|---|---|
 | H361 | medium, Claude | **Ready** | Edge profiles in the Fillet tool: Profile cut and Profile add, presets, cues and drafts | [H361](docs/handoff/H361-profile-tool-variants.md) |  |
 | H362 | medium, Claude | Queued | The graph-paper profile editor | [H362](docs/handoff/H362-profile-editor.md) | H361 |
+| H368 | small | **Ready** | Worker feedback digest: 12 entries | [H368](docs/handoff/H368-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
