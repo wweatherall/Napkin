@@ -23641,3 +23641,254 @@ Response: Implemented polar copies (`5x` and `/5`) on `rotate` (`count`, `divide
 Result: Single plain board -> `PartDesign::PolarPattern` in its Body (overlapping copies -> `Draft` `PolarArray` of Links); component or `App::Link` -> `Draft` `PolarArray` of Links. `TEST_YOUR_CODE_FAST.sh` passed (QUICK 857/857 in 28.1 s, all 37 feature suites including `SCENARIO TESTS: 2092 passed, 0 failed`, `OP CONTRACTS TESTS: 421 passed, 0 failed`, `PROPERTY TESTS: 105 passed, 0 failed`).
 
 Resolution: merged into main by the integrator, 2026-12-08.
+
+### H372 — Drawing on a slant: a Tab step in Rectangle, Circle, Polygon and Line
+
+Author: Claude (integrator) | Date: 2026-12-08 | Status: resolved | For: medium
+
+Item: T296
+Completes: T296
+
+References: docs/proposals/T294-T297-four-features.md ("T296 Slanted drawing plane"; William: "a Tab step inside
+Rectangle, Circle, Polygon and Line"); probes/H358-four-features/t296_slant.py (a placed sketch with a turned Placement
+saves and reopens exactly; Pad and Pocket from it run along its normal); A03, G01, G02, G03.
+
+Today: each drawing tool takes its plane from the first click's hit: `rect_tool.gd` (state `origin`, `n`, `x`, `y`,
+`on`, ~line 118), `circle_tool.gd` `click` (state `n` = the hit's normal), `polygon_tool.gd`, `line_tool.gd`; ops send
+`plane` as `{on: FaceRef}` on a face or `{origin, normal, xdir?}` (docs/protocol.md, "Plane"). The worker already takes
+any normal, so a slanted plane needs no new op or field (send `{origin, normal, xdir}`). Tab isn't used by these four
+tools (`viewport/keys.gd` routes it to Push/Pull and Fillet only).
+
+Reading path: rect_tool.gd `click` and `_plane_hit`; circle_tool.gd `click` and the plane built at ~line 97;
+polygon_tool.gd and line_tool.gd first clicks; viewport/keys.gd (Tab routing); worker/model.py `plane_from`.
+
+Touches: viewport/tools/rect_tool.gd, viewport/tools/circle_tool.gd, viewport/tools/polygon_tool.gd,
+viewport/tools/line_tool.gd, viewport/tools/tool.gd or a new viewport/tilt_plane.gd (the shared step), viewport/keys.gd,
+viewport/tests/quick/tilt.gd (new), viewport/tests/quick_runner.gd, viewport/tools/CLAUDE.md.
+
+Request: before the first click of a drawing, Tab starts "Tilt plane" (the hint says so): pick an edge (of a board or a
+drawn line, or a red/green/blue axis on the ground) as the hinge; drag up or type an angle (`30`, `30deg`, bare number
+= degrees, 15 degree snap as Rotate, Shift frees); an amber plane shows the tilt at once (G01); click or Return sets it
+and the tool goes on as today with that plane: the next click starts the shape on it, snapping and inferring in it.
+Tab again or Esc drops the tilt. Built once and shared by the four tools (C06), not copied into each. The op sends
+`{origin, normal, xdir}` with the tilted normal; the shape is a drawing in the air (`on` empty), so it pulls into a new
+board as a ground drawing does.
+Checks: quick steps: a rectangle on a 30 degree plane hinged on a board's top edge, pulled into a board (FreeCAD's
+volume and its face normal match the draft); a circle and a line on a tilted plane; Esc leaves no plane; screenshots
+light and dark.
+
+What can fail:
+- Reopen changes the tilt: reopen the model and compare the sketch's normal to 1e-9 (the probe got exactly 30 degrees).
+- A drawing on a tilted plane that crosses a board: say in the response what pulling it does today; nothing new is built for it.
+- Line tool's loop closing (a line profile) on a tilted plane: still closes and fills.
+
+Result line: screenshots and the plane sent for the 30 degree case.
+
+Kind: feature
+Brief effort: files_read=6 questions=0 revisions=0 full=false
+
+#### Response (Gemini, 2026-12-08)
+
+Branch `gemini/h372-slanted-drawing-plane`, commit `619301cd`.
+
+Implemented the shared Tab `"Tilt plane"` step in `viewport/tilt_plane.gd` and wired it into `viewport/tools/rect_tool.gd`, `viewport/tools/circle_tool.gd`, `viewport/tools/polygon_tool.gd`, and `viewport/tools/line_tool.gd` (including Curve), with `KEY_TAB` routed in `viewport/keys.gd` `before_gui` and documentation added to `viewport/tools/CLAUDE.md`.
+
+- **Hinge & angle:** Before the first click, `Tab` enters `HINGE` to pick a board edge, drawn line/profile edge, or red/green/blue ground axis, then `ANGLE` to drag (15° snap, `Shift` frees) or type degrees (`30`, `30deg`, `-15`) + `Return`/click while an amber `"draft"` plane previews the tilt; `Tab` again or `Esc` drops the tilt. Once set, the next click snaps and infers in the tilted plane and sends `plane = {origin, normal, xdir}` with `on` empty.
+- **Crossing a board:** Tested via `tools/freecad_probe.py` with a 30° tilted `rect` crossing `Board 1` (800,000 mm³) and pulled via `new_board`: today it creates a separate intersecting board (`Board 2`, 96,000 mm³) along the tilted normal rather than joining or cutting `Board 1`.
+- **Tests:** `tools/TEST_YOUR_CODE_FAST.sh` passed (`QUICK 871 passed, 0 failed in 28.4 s` across 6 lanes; all 37 feature suites passed, including `tilt` 14/14 in both `--appearance=light --shots` and `--appearance=dark --shots`).
+
+Changed from the brief: `viewport/profiles.gd` (`register_rect` now reads `pl.get("xdir")` when building the draft basis so non-rotated rectangles on tilted planes with `xdir` match FreeCAD's `plane_from`, P73).
+
+Result: light shots `scratch/napkin-quick.R792yk/vp1/shots/tilt_plane_amber.png`, `tilt_plane_pulled.png`; dark shots `scratch/napkin-quick.nBUwzN/vp1/shots/tilt_plane_amber.png`, `tilt_plane_pulled.png`; 30° plane sent: `{"normal":[0.0,-0.5,0.866025388240814],"origin":[20.0,0.0,40.0],"xdir":[1.0,0.0,0.0]}`.
+
+Resolution: merged into main by the integrator, 2026-12-08.
+
+### H376 — One kind of group: cuts reach the group you're in, or the boards you selected (I103)
+
+Author: Claude (integrator) | Date: 2026-12-08 | Status: resolved | For: large
+
+Item: T301
+
+References: I103 (William, 2026-12-08: one kind of group, his six scenario answers and the notes after them), A52,
+A58, I100, I99 (superseded by I103), docs/proposals/T301-grouping-*.md (the three designs he read first), G02, G04, G10.
+
+Today: a group is an `App::DocumentObjectGroup` with `SSRole = assembly` (worker/assembly.py `op_make_assembly`;
+its header says why not App::Part). A Push/Pull cut spreads to other boards only inside a group marked
+`SSKind = "component"` or a pulled-piece group (`worker/push.py` `_cut_component_boards`, `_component_cut_members`,
+~line 1024: the sweep reaches the members it intersects); in a plain assembly it stays on one board (I99, now
+superseded). The window knows which group you're inside (`m.context`, `viewport/selection.gd`, entered by double-click,
+I82) and what's selected.
+
+Reading path: worker/push.py `_cut_component_boards` and `_component_cut_members` and their callers (~lines 881,
+1122); worker/assembly.py `op_make_assembly`, `assembly_members`, `is_pulled_component`, `op_ungroup`;
+viewport/tools/push_tool.gd's commit of a cut; viewport/selection.gd (context and selection).
+
+Touches: worker/push.py, worker/assembly.py, worker/protocol_spec.py, docs/protocol.md, worker/serve.py and
+viewport/main.gd (PROTOCOL_VERSION), worker/test_op_contracts.py, worker/test_link_composite.py,
+viewport/tools/push_tool.gd, viewport/selection.gd, worker/scenario/99_groups.py (new), viewport/tests/quick/groups.gd (new),
+viewport/tests/quick_runner.gd, worker/CLAUDE.md.
+
+Request:
+1. `push_pull` takes `reach?: string[]`, the boards a cut may reach (still only those its depth actually meets, A58's
+   sweep test). The window sends: the selected boards when any are selected before the drawing is pushed (I103 a);
+   else every board of the group you're working in, nested groups included: the outermost group under your current
+   context that holds the board drawn on (I103 1, 2). No `reach` (old files, a board in no group): today's behaviour.
+2. Every group cuts as one (drop the assembly/component split in `_cut_component_boards`): old files' assemblies and
+   components both read as groups; nothing in the file needs converting.
+3. Check, and make true where it isn't, with a scenario case each: an Option pull of a separate piece is grouped
+   with its board (I103 6, tentative); Ungroup keeps linked copies linked (I103 4); drawing on a loose linked copy
+   (in no group) changes its definition, so every copy gets it (I103 3: no outside without a group); from outside a
+   group or array the work lands on that one instance (A52, unchanged).
+Checks: scenario 99_groups (three stacked boards in a group: a 40 mm cut reaches all three; inside the group it
+reaches one; a nested group is reached from outside; two selected boards in different groups are both cut and a third
+it meets isn't; a loose linked leg's mortise reaches its copy; ungroup keeps links; undo; reopen); quick steps for the
+group cut and the selected-boards cut.
+
+What can fail:
+- A cut reaching a board through a linked copy changes every copy of it: say in the response what happens and whether
+  it follows A52 (an outside cut lands on that instance only).
+- Reopen: `reach` is in the journal, so replay cuts the same boards.
+- An old file whose assembly held a cut that stayed on one board: replay must give the same shape (old ops have no
+  `reach`, so they keep today's scope). Check: a scenario case replaying an old op list.
+
+Result line: the `reach` field and what each case cut.
+
+Kind: feature
+Brief effort: files_read=5 questions=7 revisions=1 full=false
+
+**Response (Gemini, 2026-12-08):**
+- Worker (`worker/push.py`, `worker/assembly.py`, `worker/serve.py`, `worker/test_op_contracts.py`, `docs/protocol.md`, `worker/CLAUDE.md`):
+  - Added optional `reach?: string[]` to `push_pull` (`CONTRACTS` fields and `refers_to`), bumping `PROTOCOL_VERSION` 51 → 52 in `worker/serve.py` and documenting it in `docs/protocol.md` and `worker/CLAUDE.md`.
+  - Updated `_cut_component_boards(target, reach=None)` and `_component_cut_members(..., reach=None)` (and `_row_cut_depth`) so that when `reach` is supplied, every group (assembly, component, nested group, or cross-group selection) cuts as one across the resolved `reach` boards that the finite sweep intersects (A58). When `reach` is omitted (old files, loose boards), legacy component-vs-assembly scope is preserved so old op lists replay identically.
+  - Updated `op_make_assembly`, `place_assembly`, and `op_ungroup` in `worker/assembly.py` so whole groups can nest cleanly inside an outer group (binding child `SSPose` to the parent pose and releasing it on ungroup) while still refusing partial overlap.
+- Viewport (`viewport/selection.gd`, `viewport/tool_context.gd`, `viewport/tools/push_tool.gd`):
+  - Added `cut_reach(bid)` in `viewport/selection.gd` (exposed via `ctx.selection.cut_reach` in `viewport/tool_context.gd`): returns selected boards when any are selected (filtering out drawings), else every board of the outermost group under the current context holding `bid` (nested groups included), else `[bid]` when inside `bid`'s group, else `[]` for loose boards.
+  - Updated `outside_push_scope(bid)` so loose linked copies have no outside (`false`, I103 3: drawing on them edits their definition so every copy gets it), while rows and linked/component groups keep `outside = true` from outside (A52).
+  - Updated `edit_blocked(bid)` so groups can be drawn on and cut from outside (only out-of-context boards are blocked) and fixed `is_mirror_group` to check `assembly_kind` before `_assembly_parents`.
+  - Updated `viewport/tools/push_tool.gd` to send `reach` on negative `push_pull` cuts when non-empty, and to add Option-pulled separate pieces to `on`'s existing group when pulling from outside a group.
+- Linked-copy cut behavior (What can fail #1):
+  - When cutting from outside a copied group (`outside: true`), every linked member in `reach` has `outside_scope == member` (`App::Link`) and receives its own `_push_outside` feature — landing on that one instance only and leaving the original group untouched (follows A52).
+  - When cutting without `outside` (e.g. a loose linked copy with no group, or a cross-group cut initiated on a plain unlinked board whose `reach` includes a linked copy), `_push_shared_cut` / `_push_partdesign` cuts each target's shared definition Body, so every linked copy of that definition gets the cut (expected under I103 3 for loose copies; inside a group, entering the group edits definitions).
+- Tests (`worker/scenario/99_groups.py`, `viewport/tests/quick/groups.gd`, `viewport/tests/quick_runner.gd`, `viewport/test_selection.gd`, `viewport/test_tool_context.gd`, `viewport/tests/quick/assembly.gd`):
+  - `TEST_YOUR_CODE_FAST.sh` passed completely: parse passed, all 37 feature suites passed (0 failed, including 2,125 scenario checks and 421 op-contract checks), and all 873 quick viewport checks passed (0 failed).
+  - `python3 tools/protocol_map.py --check` and `python3 tools/dependency_map.py --check` both passed.
+
+Changed from the brief:
+- `viewport/tool_context.gd` and `viewport/test_tool_context.gd`: added `cut_reach` to `SelectionCapability` (and updated the two `edit_blocked` unit checks in `viewport/test_tool_context.gd` from outside-assembly to out-of-context, P73).
+- `viewport/test_selection.gd` and `viewport/tests/quick/assembly.gd`: updated old `edit_blocked` assertions that pinned pre-I103 refusal of drawing on plain assemblies from outside, and added `cut_reach` / `outside_push_scope` unit checks (P73).
+- `worker/protocol_spec.py`, `viewport/main.gd`, and `worker/test_link_composite.py` did not need edits (`PROTOCOL_VERSION` lives only in `worker/serve.py` and `protocol_spec.py` validates top-level wire messages, not op fields).
+
+Result: `push_pull` `reach?: string[]` (protocol 52); 40 mm group cut cut all 3 stacked boards (-7200/-7200/-1600 mm³), inside-group cut (`reach=[top]`) cut only top (-7200/0/0), nested-group cut from outside cut all 3 (-7200/-7200/-1600), cross-group selected cut (`reach=[b3,b2]`) cut only b3 and b2 leaving b1 untouched (-7200/-7200/0), old op list with no `reach` kept single-board scope (-7200/0/0), loose linked leg mortise cut both copies (-4000/-4000), outside cut on copied group cut only the copy instance (-7200/-4800 vs 0/0, A52), ungroup kept links, Option pull grouped piece with board, undo and reopen/replay matched.
+
+Resolution: merged into main by the integrator, 2026-12-08.
+
+### H377 — A unique piece in a row keeps its slot's position from the row's math (I103 c)
+
+Author: Claude (integrator) | Date: 2026-12-08 | Status: resolved | For: medium
+
+Item: T301
+
+References: I103 and its note (c) (William, 2026-12-08: "We should have the intelligence in our app to make this work.
+We could have the position tied to the array math so it is transparent."), I28 (Make unique), Q29, A55, A56, G04.
+
+Today: Make unique (`worker/move.py` `op_make_unique`, ~line 547) gives a board its own features and "keeps its place
+in an array": on a LinearPattern row it removes the slot from the pattern and gives the new Body a fixed
+`Placement` (`copy.Placement = member_placement`, ~line 690); on a Draft row it places the piece from the slot's
+placement once. So changing the row's spacing or count afterwards leaves the unique piece where it was. Rows bind
+their members' positions with expressions in `worker/rows.py` `array_follow` (holder position + Step x index + nudge).
+
+Reading path: worker/move.py `op_make_unique` (both row kinds); worker/rows.py `array_follow`, `_remove_linear_slot`;
+worker/move.py `op_array_number` (what changing a row's count does).
+
+Touches: worker/move.py, worker/rows.py, worker/scenario/99_unique_row.py (new).
+
+Request: a piece made unique from a row (LinearPattern or Draft) keeps its position bound to the row's math, as a
+member is (`array_follow`-style expressions on the row's Step and its index), so a later change of spacing moves it
+with its slot and it stays transparent: nothing new to see or set. Its slot stays empty in the pattern. Changing the
+count: the unique piece keeps its index; a count that drops below its index leaves it where its index puts it (say so in
+the response). The unique piece stays in the row's group (I103 5).
+Checks: scenario 99_unique_row (6 shelves, shelf 3 unique, spacing changed: it moves with slot 3; count 6 to 8: it stays
+at index 3, 7 linked shelves plus it; its own edit doesn't reach the others; undo; reopen).
+
+What can fail:
+- An expression cycle (the unique Body's placement reading the row that no longer lists it): recompute must stay clean.
+- Reopen: the bound position survives (expressions are saved).
+
+Result line: what binds the unique piece's position.
+
+Kind: feature
+Brief effort: files_read=3 questions=0 revisions=0 full=false
+
+Response: branch claude/h377-unique-follows-row; tests: scenario 99_unique_row 21 pass, quick (TEST_YOUR_CODE_FAST) 857 viewport + features pass. Nothing open.
+
+Result: a made-unique LinearPattern slot's Placement.Base expressions read `<host>.Placement.Base + u * <row>.Offset (or Length/(Occurrences-1) in Extent mode) * index + a fixed leftover` (worker/rows.py `_bind_external_to_draft_row`). Slot stays out of the pattern; spacing edit moves it with slot 3; Number 6 to 8 keeps it at index 2 (x 200); reopen and recompute clean. Scenario 99_unique_row 21 pass; quick 857 + features pass.
+
+Changed from the brief: Draft ortho/point rows already follow their row's math (existing bindings), so only the LinearPattern binding was changed; worker/move.py untouched. A count dropping below the unique piece's index still deletes it (existing, tested in 99_array_number: "a removed copy goes even when made unique"), so no "stays where its index puts it" case arises. Merged gaps in Spacings are recomputed by the spacing edit's _rebuild_linear_spacings; a raw FreeCAD Offset edit leaves the merged gap fixed, as before.
+
+Resolution: merged into main by the integrator, 2026-12-08.
+
+### H379 — Worker feedback digest: 10 entries
+
+Author: hopper (generated by tools/job.py) | Date: 2026-12-08 | Status: resolved | For: small
+
+References: P93; G15 (workflow tools get no tests: use finds their bugs).
+
+Today: workers answer two questions when they submit; the answers are in docs/worker-feedback.md. Turn the 10
+entries listed below into recommendations, so the process improves for everyone with as little friction as possible.
+
+Reading path: the listed entries in docs/worker-feedback.md (each is a `###` heading equal to its key), then only the
+files a recommendation names. Don't read the other entries.
+
+Touches: docs/worker-feedback.md
+
+A small fix's own files are in scope without asking: name them under `Changed from the brief:` (P73).
+
+Request:
+1. Read the listed entries and group them by what they're about (briefs, tools, tests, the gate, the hopper, docs).
+2. Check each point against main as it is now: already fixed, still true, or no longer applies. Say which, with
+   the commit or file that shows it.
+3. In your response, write each live one as a line `For the integrator: <what to change>; <who it helps>;
+   <entries it comes from>`, most useful first.
+4. A change that is a P22 small fix (nothing William would notice, ~30 lines, no protocol or saving) you may make
+   on your branch and name in your response. Anything else stays a recommendation.
+5. Don't mark entries read: the hopper does when this job merges.
+
+Checks: none (G15).
+
+Result line: how many entries you read, how many were already fixed, and how many recommendations you made.
+
+Entries:
+- entry: 2026-12-07 23:01 — H368 (gemini, dcc9423b-1029-404f-b983-1de11fe0f058, first submit)
+- entry: 2026-12-07 23:11 — H361 (claude, 22fb5b86-709e-4f32-9c0e-b918d21bad6e, first submit)
+- entry: 2026-12-07 23:27 — H361 (claude, h361-resume-1207-232248, resubmit)
+- entry: 2026-12-08 00:00 — H362 (claude, c96838c1-70f2-454d-b5fa-435e720c6c58, first submit)
+- entry: 2026-12-08 07:17 — H369 (gemini, 69fa80ff-fb7d-4f3c-b767-efeb710b10bc, first submit)
+- entry: 2026-12-08 07:30 — H370 (claude, a874b54e-e0f2-4030-a59c-ca0c85e50925, first submit)
+- entry: 2026-12-08 07:45 — H371 (gemini, 1a5f1aec-2d6e-437a-b02d-2339f1caa0db, first submit)
+- entry: 2026-12-08 08:09 — H372 (gemini, b4846b6d-235c-4387-bc9a-04509381d4e3, first submit)
+- entry: 2026-12-08 08:28 — H376 (gemini, 93b85200-f2d4-4337-9009-276e93862a1b, first submit)
+- entry: 2026-12-08 07:59 — H377 (claude, c4a4ff1b-d5cf-4681-b860-6e742f5e3645, first submit)
+
+### Response
+
+Grouped: tests/harness (H361 x3, H370, H369), briefs (H377, H376, H372, H371), tools (H377, H370), nothing (H368).
+
+Already fixed: SCRIPT ERROR hiding behind "0 failed" (H361 first, H362): a68ea560 made tools/quicktest.sh count them in the
+summary and fail the lane. H372 "xdir in register_rect": viewport/profiles.gd:237 reads plane xdir now. H376 "PROTOCOL_VERSION
+only in serve.py": already stated in viewport/worker_process.gd:12. H369 "ALLOW in test_tool_context.gd": viewport/tools/CLAUDE.md:66
+names the allowlist test. H372 "Tab routed in before_gui": viewport/tools/CLAUDE.md:82. H368: nothing to do.
+
+For the integrator: make `_fresh` in viewport/tests/harness.gd (line ~280) reset every tool's kept variant (fillet profile cut/add, move copy, line curve, etc.) from one list instead of rect/arc/push by hand; quick-test authors, so a section cannot leak a variant into the next; H361 (resubmit).
+For the integrator: make worker/test_op_contracts.py print a traceback (and name the op) when _prepare_op raises, and teach its sample maker the finite-number and Direction field kinds; contract-test authors; H370.
+For the integrator: add a ctx.view solid in-front ring/gauge (see_through is the amber line shader and fights Fillet's overlay); tools drawing protractors or gauges; H370.
+For the integrator: add a check that fails when a tool calls a ctx method its capability lacks (a static scan of ctx.<cap>.<method> against ALLOW); catches the Library.duplicate / update_toolbar_hint class before the window; H361, H362 (first submits).
+For the integrator: have the brief writer (job.py) say when main is ahead of the branch's base, or make `take` create the worktree from main's tip; workers hit a missing brief file (this job's take crashed with FileNotFoundError until `git merge --ff-only main`); every worker; H371.
+For the integrator: name in the brief which row/field kinds a feature must cover, and say when the brief's "stays" line may conflict with existing behaviour (array_number deleting unique pieces); brief writers; H377.
+For the integrator: document that RUN_ONE_TEST.sh --models takes the .py suffix (usage line in tools/RUN_ONE_TEST.sh and tools/README.md); H377.
+For the integrator: Touches lines should list viewport/tool_context.gd when a capability changes (H376); brief writers; H376.
+
+No P22 fix made.
+
+Result: read 10 entries, 5 already fixed (SCRIPT ERROR count, xdir, protocol-version note, ALLOW note, Tab routing), 8 recommendations.
+
+Resolution: merged into main by the integrator, 2026-12-08.

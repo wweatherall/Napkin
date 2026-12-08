@@ -172,7 +172,7 @@ def _prepare_op(m, op_id, contract, include_optional, shared):
         op.update(target={"face": {"body": bid, "normal": [0, 0, 1], "point": [50, 25, 18]}},
                   distance=-5 if include_optional else "5")
         if include_optional:
-            op.update(outside=False, through=False, to_face={"normal": [0, 0, 2], "point": [50, 25, 13]})
+            op.update(outside=False, through=False, to_face={"normal": [0, 0, 2], "point": [50, 25, 13]}, reach=[bid])
     elif op_type == "unfit":
         ba = _make_board(m, "fit_a", origin_x=0.0)
         bb = _make_board(m, "fit_b", origin_x=200.0)

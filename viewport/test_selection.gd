@@ -70,8 +70,7 @@ func _init() -> void:
 	check("a loose board stands for itself", s.unit_of("b6") == {"id": "b6", "kind": "board", "bodies": ["b6"]})
 	check("no board, no unit", s.unit_of("") == {})
 	check("outside, every board is in context", s.in_context("b1") and s.in_context("b6"))
-	check("editing an assembly's board from outside is blocked, with a message",
-		s.edit_blocked("b1") and seen["say"].size() == 1)
+	check("outside, editing a group's board is allowed (I103)", not s.edit_blocked("b1"))
 	check("a loose board isn't blocked", not s.edit_blocked("b6"))
 	check("siblings: the rest of the family", sorted(s.siblings_of("b4")) == ["b3", "b5"])
 	check("no family, no siblings", s.siblings_of("b6").is_empty())
@@ -85,6 +84,8 @@ func _init() -> void:
 	check("inside, its boards stand for themselves", s.unit_of("b1")["kind"] == "board")
 	check("inside, the rest is out of context", s.in_context("b2") and not s.in_context("b6"))
 	check("inside, its boards can be edited", not s.edit_blocked("b1"))
+	check("inside, an out-of-context board is blocked, with a message",
+		s.edit_blocked("b6") and seen["say"].size() == 1)
 	check("inside a mirror group, its plane", s.mirror_plane_of_context() == [Vector3.ZERO, Vector3(1, 0, 0)])
 	s.enter_context_of("b4")
 	check("can't enter another from inside", s.context == "assembly:a1")
@@ -214,6 +215,38 @@ func _init() -> void:
 	s.enter_context_of("b7")
 	s.set_boards([{"id": "b8", "assembly": "a2"}, {"id": "b9", "family": "f2"}])
 	check("if entered component disappears, context falls back to parent assembly", s.context == "assembly:a2")
+
+	# --- I103: cut_reach and outside_push_scope ---
+	r = make(); s = r[0]; d = r[1]
+	s.set_boards([
+		{"id": "g1", "assembly": "a_out"},
+		{"id": "g2", "assembly": "a_in"},
+		{"id": "g3", "assembly": "a_in"},
+		{"id": "leg1", "family": "f_leg"},
+		{"id": "leg2", "family": "f_leg"},
+		{"id": "solo"},
+	])
+	s.update_level_paths({
+		"g1": [Selection.MODEL_LEVEL, {"kind": "assembly", "id": "a_out", "label": "Outer"}],
+		"g2": [Selection.MODEL_LEVEL, {"kind": "assembly", "id": "a_out", "label": "Outer"},
+			   {"kind": "assembly", "id": "a_in", "label": "Inner"}],
+		"g3": [Selection.MODEL_LEVEL, {"kind": "assembly", "id": "a_out", "label": "Outer"},
+			   {"kind": "assembly", "id": "a_in", "label": "Inner"}],
+		"leg1": [Selection.MODEL_LEVEL],
+		"leg2": [Selection.MODEL_LEVEL],
+		"solo": [Selection.MODEL_LEVEL],
+	})
+	check("loose linked copy has no outside (I103 3)", not s.outside_push_scope("leg1") and not s.outside_push_scope("leg2"))
+	check("cut_reach on loose board is empty", s.cut_reach("solo").is_empty())
+	check("cut_reach from outside reaches outermost group including nested group",
+		sorted(s.cut_reach("g1")) == ["g1", "g2", "g3"] and sorted(s.cut_reach("g2")) == ["g1", "g2", "g3"])
+	s.enter_context_of("g1")
+	check("cut_reach inside outer group reaches one for direct board, nested group for nested board",
+		s.cut_reach("g1") == ["g1"] and sorted(s.cut_reach("g2")) == ["g2", "g3"])
+	s.leave_context()
+	s.set_selection(["g1", "leg1"])
+	check("cut_reach uses selected boards when any are selected (I103 a)",
+		sorted(s.cut_reach("g1")) == ["g1", "leg1"])
 
 	# --- H192: selection builders match op contracts ---
 	var contracts := WorkerData.contracts()

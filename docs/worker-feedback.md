@@ -648,3 +648,18 @@
 ### 2026-12-08 07:45 — H371 (gemini, 1a5f1aec-2d6e-437a-b02d-2339f1caa0db, first submit)
 - **How was working on this job in our code base?** The H371 brief was clear and well-scoped; probing PolarPattern and Draft.make_polar_array in FreeCAD 1.1.4 confirmed 360-degree spacing and overlapping-solid detection right away.
 - **Any improvements you can think of?** Note in H371-style follow-up briefs when local main is ahead of origin/main so workers know to fast-forward merge main after GET_A_JOB.py.
+
+### 2026-12-08 08:09 — H372 (gemini, b4846b6d-235c-4387-bc9a-04509381d4e3, first submit)
+- **How was working on this job in our code base?** The brief was clear and well-scoped; TiltPlane fit cleanly into the four tools, and the only gap found was profiles.gd register_rect not yet reading plane.xdir.
+- **Any improvements you can think of?** Adding plane.xdir support in profiles.gd register_rect and noting in the brief that Tab must be routed in keys.gd before_gui would make future plane-based tools even smoother.
+
+### 2026-12-08 08:28 — H376 (gemini, 93b85200-f2d4-4337-9009-276e93862a1b, first submit)
+- **How was working on this job in our code base?** The brief was super clear and well-scoped; pointing straight to _cut_component_boards, selection.gd, and the exact I103/A52/A58 rulings made tracing the interactions between reach, outside_push_scope, and edit_blocked straightforward.
+- **Any improvements you can think of?** Updating Touches to mention viewport/tool_context.gd (for SelectionCapability) and noting that PROTOCOL_VERSION now lives only in worker/serve.py (not viewport/main.gd) would make the brief's file list even tighter.
+### 2026-12-08 07:59 — H377 (claude, c4a4ff1b-d5cf-4681-b860-6e742f5e3645, first submit)
+- **How was working on this job in our code base?** Brief clear; the Draft-row half was already bound, and array_number deleting unique pieces beyond the count contradicts the brief's 'stays' line (kept existing).
+- **Any improvements you can think of?** Brief could name which row kinds need change; RUN_ONE_TEST --models wants the .py suffix, undocumented.
+
+### 2026-12-08 08:32 — H379 (claude, 70c5ca68-0c22-4108-91a2-d4339e2325e9, first submit)
+- **How was working on this job in our code base?** Brief clear. take crashed with a missing brief file because the worktree was cut from an older main; git merge --ff-only main fixed it.
+- **Any improvements you can think of?** Make take create the worktree from main's tip, or check the brief exists and merge main itself.

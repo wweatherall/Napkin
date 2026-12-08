@@ -739,11 +739,21 @@ class RowActions:
             add_props(obj, SSArrayNudge=0.0)
         obj.SSArrayNudge = float(nudge)
         if rk == "linear" and rot_id:
+            # H377: the unique piece keeps its slot's place in the row's math: holder position + the row's gap x its
+            # index + what's left over (a nudge), so a later change of spacing moves it with its slot.
             u = self.linear_row_axis_local(arr)
-            offset = obj.Placement.Base - host.Placement.Base
+            gap_now = self.linear_row_default_gap(arr)
+            if str(getattr(arr, "Mode", "Spacing")) in ("Extent", "0"):
+                gap = f"({arr.Name}.Occurrences > 1 ? {arr.Name}.Length / ({arr.Name}.Occurrences - 1) : {arr.Name}.Length)"
+            else:
+                gap = f"{arr.Name}.Offset"
+            slot = V(u * (gap_now * index))
+            offset = obj.Placement.Base - host.Placement.Base - slot
             for c in "xyz":
                 oc = getattr(offset, c)
-                obj.setExpression(f"Placement.Base.{c}", f"{host.Name}.Placement.Base.{c} + ({oc:.17g}) * 1 mm")
+                uc = getattr(u, c)
+                along = f" + ({uc:.17g}) * {gap} * {int(index)}" if abs(uc) > 1e-12 and index else ""
+                obj.setExpression(f"Placement.Base.{c}", f"{host.Name}.Placement.Base.{c} + ({oc:.17g}) * 1 mm{along}")
         elif rk == "point" and station_name and rot_id:
             for c, C in zip("xyz", "XYZ"):
                 ec = getattr(extra, c)

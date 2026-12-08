@@ -81,10 +81,12 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
 | Legacy | `App::Placement` array holders (still readable; used for `App::DocumentObjectGroup` assembly rows with mirrors); old `share_piece` ops keep their separate repeated Bodies | | | | `update_old_files.py --partdesign` replays old journals into PartDesign Bodies + native rows (until H336 lands) |
 
 Notes under the table:
-- A58: a cut inside a component reaches only the member boards intersecting the finite push. Each affected PartDesign Body
-  uses one whole-profile SubShapeBinder from a shared sketch and one Pocket in the same undo transaction. An ordinary
-  assembly keeps a cut on its picked board. Outside edits still use A52's feature stack, so a cut on a repeated
-  component from outside happens once and stays in the row frame (the Outside stack row).
+- A58 / I103: `push_pull` takes `reach?: string[]` (protocol 52); every group cuts as one, reaching every board in `reach`
+  that the finite push intersects (nested groups and cross-group selections included), with one whole-profile
+  SubShapeBinder from a shared sketch and one Pocket per affected PartDesign Body in one undo transaction. Old ops with no
+  `reach` keep legacy component-vs-assembly scope so old files replay identically. Outside edits still use A52's feature
+  stack, so a cut from outside a copied group or row happens once and stays on that instance; loose linked copies have no
+  outside (edits change their shared definition).
 - `ArrayMember` / `ArrayAssembly` adapters (`model.py`) expose stable `BodyId`s from `SSMembers` through pick, move,
   detach, Make Unique, hide, delete and original promotion.
 - `export.write_step()` exports evaluated world-space solids so STEP keeps every array member at its world bounds (H314).

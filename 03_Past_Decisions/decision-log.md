@@ -445,9 +445,8 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T288 | test_inventory.py --coverage: a faster path or a timeout (it ran past 10 min in H337, s... | Open |
 | T294 | Push or pull a profile to a point: a taper to an apex (pyramid, cone, spire), FreeCAD n... | On the board (H375) |
 | T295 | Connect two 2D drawings with a curve: a solid between two drawn profiles following a dr... | On the board (H373, H374) |
-| T296 | Draw 2D shapes on slanted planes, not only on existing faces or the ground: a tilted dr... | On the board (H372) |
 | T300 | Pen tool (later): click for a corner, click-drag for a smooth anchor with mirrored hand... | Parked |
-| T301 | Grouping on the toolbar: a button (or buttons) to make an assembly group and a componen... | On the board (H376, H377, H378) |
+| T301 | Grouping on the toolbar: a button (or buttons) to make an assembly group and a componen... | On the board (H378) |
 | T303 | Big-model speed check: a 200-board micro-benchmark in tools/ so a data-model or sync jo... | Parked |
 | T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |
 

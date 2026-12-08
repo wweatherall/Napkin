@@ -1,16 +1,17 @@
 {
  "viewport/tool_context.gd": {
   "changed_with": {
+   "docs/protocol.md": 2,
    "viewport/CLAUDE.md": 2,
    "viewport/main.gd": 2,
    "viewport/profile_library.gd": 2,
-   "viewport/tests/quick/profiles.gd": 2,
-   "viewport/tools/fillet_tool.gd": 2
+   "viewport/tests/quick/profiles.gd": 2
   },
   "missed_in": [
    "H361",
    "H362",
-   "H369"
+   "H369",
+   "H376"
   ]
  }
 }

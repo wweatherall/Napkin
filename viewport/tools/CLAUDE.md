@@ -78,6 +78,11 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
 - `paint_tool.gd` (no key yet, Q14; context-only, H065): paints the Wood menu's wood; a linked board paints its family. T turns grain.
 - `rect_tool.gd` (R): click a face or the ground, then click or type `width, height` (or press-and-drag, I43). Its
   second corner ignores snaps that would leave a side at zero (I44).
+- Tilt plane (`../tilt_plane.gd`, T296, H372): shared by `rect_tool.gd`, `circle_tool.gd`, `polygon_tool.gd`, and
+  `line_tool.gd`. Before the first click, Tab starts "Tilt plane" (routed in `before_gui`, `keys.gd`): pick a board
+  edge, drawn line/profile edge, or ground axis as the hinge, drag or type degrees (`30`, `30deg`; 15° snap, Shift
+  frees), click or Return sets the amber plane, and the next click starts the shape in it (`{origin, normal, xdir}`,
+  `on` empty); Tab again or Esc drops the tilt.
 - `push_tool.gd` (P, A52/A53, H373): a face profile joins by default. Option makes a separate piece and B makes a free
   board. Outside a row or component the op carries `outside: true` and the preview shows one place. After entering,
   the preview and the definition edit reach the linked copies. Variant Connect (T295): click two or more drawings or

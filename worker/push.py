@@ -23,13 +23,14 @@ CONTRACTS = [
             "outside": {"required": False, "kind": "bool", "default": False},
             "through": {"required": False, "kind": "bool", "default": False},
             "to_face": {"required": False, "kind": "FacePlane", "nullable": True},
+            "reach": {"required": False, "kind": "[string]"},
             # The handler reads these only to reject obsolete modes when truthy.
             "body": {"required": False, "kind": "any"},
             "edge_fit": {"required": False, "kind": "any"},
             "resize_stock": {"required": False, "kind": "any"},
             "note": {"required": False, "kind": "string", "ignored": True},
         },
-        "refers_to": ["target.region.lines", "target.rect", "target.face.body"],
+        "refers_to": ["target.region.lines", "target.rect", "target.face.body", "reach"],
         "creates": ["id"],
         "tool": "viewport/tools/push_tool.gd",
     },
@@ -874,11 +875,11 @@ class PushActions:
                     tool.setExpression("LengthFwd", f"{previous.Name}.LengthFwd + ({offset!r}) * 1 mm")
                     return
 
-    def _row_cut_depth(self, row, target, face, direction, depth):
+    def _row_cut_depth(self, row, target, face, direction, depth, reach=None):
         """Keep an outside row cut within the picked station's component."""
         from plane_fit import _projected_bounds
 
-        component = self._cut_component_boards(target)
+        component = self._cut_component_boards(target, reach=reach)
         selected = {board.BodyId for board in component}
         row_boards = self.draft_row_members(row)
         others = [board for board in row_boards if board.BodyId not in selected]
@@ -908,7 +909,7 @@ class PushActions:
         distance = float(op["distance"])
         direction = normal if distance > 0 else -normal
         if distance < 0 and is_native_row(scope):
-            distance = -self._row_cut_depth(scope, target, world_face, direction, -distance)
+            distance = -self._row_cut_depth(scope, target, world_face, direction, -distance, reach=op.get("reach"))
         pose = self._board_pose(world_face, direction, None, None, {})
         sketch = self.doc.addObject("Sketcher::SketchObject", "OutsideProfile")
         set_label(sketch, "Row cut sketch" if distance < 0 else "Row pull sketch")
@@ -1021,16 +1022,25 @@ class PushActions:
                     feature.TypeId == "Part::Compound" and piece in feature.Links for feature in companions):
                 self._stack_outside_piece(piece, row, row, piece.Tip.SSOp)
 
-    def _cut_component_boards(self, target):
+    def _cut_component_boards(self, target, reach=None):
+        if reach is not None:
+            boards = self.bodies()
+            out = [target]
+            seen = {target.BodyId}
+            for bid in reach:
+                if bid not in seen and bid in boards:
+                    seen.add(bid)
+                    out.append(boards[bid])
+            return out
         component = self.assembly_of(target)
         if component is not None and (getattr(component, "SSKind", "") == "component"
                                       or self.is_pulled_component(component)):
-            return [target, *(board for board in self.assembly_members(component) if board.BodyId != target.BodyId)]
+            return [target, *(board for board in self.assembly_leaf_members(component) if board.BodyId != target.BodyId)]
         return [target]
 
-    def _component_cut_members(self, target, face, direction, *, upstream=True):
-        """A58: a finite sweep can reach other boards only within the picked component."""
-        members = self._cut_component_boards(target)
+    def _component_cut_members(self, target, face, direction, *, upstream=True, reach=None):
+        """A58 / I103: a finite sweep reaches only the boards in `reach` (or legacy component) that it intersects."""
+        members = self._cut_component_boards(target, reach=reach)
         if len(members) == 1:
             return members
         if not all(not (mref := self.board(member)).is_mirror and self.board(mref.definition).is_body for member in members):
@@ -1118,15 +1128,16 @@ class PushActions:
         target_ref = self.board(on)
         target = target_ref.obj
         outside = bool(op.get("outside"))
+        reach = op.get("reach")
         if d < 0 and op["type"] == "push_pull" and not target_ref.is_linear_station and not outside:
-            targets = self._component_cut_members(target, world_face, n * d)
+            targets = self._component_cut_members(target, world_face, n * d, reach=reach)
             if len(targets) > 1:
                 definitions = {self.board(member).definition.Name for member in targets}
                 if len(definitions) == len(targets):
                     return self._push_shared_cut(op, world_face, n, pl, loose, geom, targets)
         if outside and target_ref.outside_mode != "after_pattern":
             if d < 0 and target_ref.is_link:
-                targets = self._component_cut_members(target, world_face, n * d, upstream=False)
+                targets = self._component_cut_members(target, world_face, n * d, upstream=False, reach=reach)
                 if len(targets) > 1 and all(self.board(member).outside_scope == member for member in targets):
                     changed = []
                     for member in targets:
@@ -1138,7 +1149,7 @@ class PushActions:
             fr = Frame()
             fr.into(self._parent_placement(c).multiply(c.Placement))
             if d < 0:
-                d = -self._row_cut_depth(pattern, target, world_face, -n, -d)
+                d = -self._row_cut_depth(pattern, target, world_face, -n, -d, reach=reach)
             return self._push_partdesign(op, target, c, fr, world_face, n, on, pl, loose, geom,
                                          after_pattern=True, distance=d)
         if pattern is not None and c.Tip != pattern:

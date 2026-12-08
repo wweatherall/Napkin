@@ -72,13 +72,11 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H372 | medium | In progress (gemini since 07:51) | Drawing on a slant: a Tab step in Rectangle, Circle, Polygon and Line | [H372](docs/handoff/H372-slanted-drawing-plane.md) |  |
-| H373 | large | Queued | Connect: a Push/Pull variant that lofts between drawings | [H373](docs/handoff/H373-connect-loft.md) | H372 |
+| H373 | large | Waiting on William (gemini): H373 is built and committed (fbb94384); all 37 headless/feature suites passed with 0 failures and connect quick passed 9/9 in light & dark with screenshots. Windowed Godot quicktest lanes are stalling at Metal window init while the Mac display is asleep/locked, blocking SUBMIT_JOB.py. Could you wake/unlock the display (or reply when ready) so I can finish SUBMIT_JOB.py? | Connect: a Push/Pull variant that lofts between drawings | [H373](docs/handoff/H373-connect-loft.md) |  |
 | H374 | medium | Queued | Sweep along a path: a Push/Pull variant for bent parts | [H374](docs/handoff/H374-sweep-along-path.md) | H373 |
 | H375 | medium | Queued | To a point: a Push/Pull variant that tapers a drawing to an apex | [H375](docs/handoff/H375-to-a-point.md) | H374 |
-| H376 | large | **Ready** | One kind of group: cuts reach the group you're in, or the boards you selected (I103) | [H376](docs/handoff/H376-one-kind-of-group.md) |  |
-| H377 | medium | **Ready** | A unique piece in a row keeps its slot's position from the row's math (I103 c) | [H377](docs/handoff/H377-unique-follows-row.md) |  |
-| H378 | medium | Queued | The Group button and the words: Group, Ungroup, Make unique | [H378](docs/handoff/H378-group-button.md) | H376 |
+| H378 | medium | **Ready** | The Group button and the words: Group, Ungroup, Make unique | [H378](docs/handoff/H378-group-button.md) |  |
+| H380 | small | **Ready** | Worker tooling from the H379 digest: four fixes | [H380](docs/handoff/H380-worker-tooling-h379.md) |  |
 
 <!-- end of job table -->
 

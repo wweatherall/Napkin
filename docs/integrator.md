@@ -246,6 +246,11 @@ the scorecard’s relative finding margin in `tools/hopper_settings.toml`.
   ask for a check in `viewport/tests/quick/registry.gd` (H355). FreeCAD Chamfer: which face its first distance
   runs along depends on the edge's face order (FlipDirection swaps it), and `test_op_contracts.py` checks mode
   strings exactly (H356).
+- From H379's digest (2026-12-08): name which row and field kinds a feature must cover (LinearPattern, Draft ortho,
+  point and polar rows; Direction and finite-number fields), and say when a brief's "stays" or "keeps" line may meet
+  existing behaviour (H377: `array_number` deletes a unique piece past the new count). A brief that changes a tool
+  capability lists viewport/tool_context.gd and viewport/test_tool_context.gd (H376). Touches name files, never folders
+  (`viewport/icons/`, `viewport/tests/quick/`): a folder overlaps every job in it and holds them back (H369, H378).
 - A brief needs a `For: <size>[, agent]` line on its Author line, or the board leaves it off silently (H366 sat
   unlisted, 2026-12-07). Check `grep H0NN BOARD.md` after committing a brief.
 - Don't commit on main while a merge (MERGE_JOB.py) runs in the background: its merge is staged, so your commit

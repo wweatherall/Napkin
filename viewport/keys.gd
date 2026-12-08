@@ -23,8 +23,10 @@ func before_gui(e: InputEvent) -> bool:
 	"""Let Move see Shift chords and releases, and Push/Pull take Tab or Option (Chamfer, Tab) before the GUI."""
 	if e is InputEventKey and not e.echo and m.tool == "move" and m.tools.has("move"):
 		m.tools["move"].observe_shift(e)
-	return e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_TAB, KEY_ALT] and m.tool in ["push", "fillet", "rotate"] \
-			and m.tools.has(m.tool) and m.tools[m.tool].key(e)
+	return e is InputEventKey and e.pressed and not e.echo and m.tools.has(m.tool) \
+			and ((e.keycode in [KEY_TAB, KEY_ALT] and m.tool in ["push", "fillet", "rotate"]) \
+			or (e.keycode == KEY_TAB and m.tool in ["rect", "circle", "polygon", "line"])) \
+			and m.tools[m.tool].key(e)
 
 
 func press(e: InputEventKey) -> void:
