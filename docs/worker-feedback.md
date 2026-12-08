@@ -667,3 +667,7 @@
 ### 2026-12-08 11:00 — H373 (gemini, cb57e214-a66d-4ffb-8bea-cef13b760ae3, first submit)
 - **How was working on this job in our code base?** The H373 brief and probe t295_connect.py were crystal clear, and the exact probe volumes made verifying zero-twist lofts and smooth-vs-ruled bounds fast and unambiguous.
 - **Any improvements you can think of?** When adding a new op with an optional created body or section face refs, listing worker/session.py (creations) and worker/scenario/context.py (named_boards) in Touches (or BUILD_THE_TOUCHES --new-op) would save two P73 touches.
+
+### 2026-12-08 11:07 — H380 (claude, b7701ef5-7e51-482f-850f-1be58142f378, first submit)
+- **How was working on this job in our code base?** Brief was clear; take already merged main on clean stacks, only the conflict path needed changing. Viewport lanes skipped by the no-windows file, so the harness change is untested in a window.
+- **Any improvements you can think of?** A GDScript variable-name clash only showed in the single-test log, not as a QUICK FAIL; a way to queue a windowed run for later when lanes are skipped.
