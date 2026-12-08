@@ -42,7 +42,7 @@ One subject per decision; the Decisions column is generated.
 | Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A47, A48, I38, I42, I54, I55, I78, U01, U02, U03, U04 |
 | Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A53, A58, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95, I98 |
 | Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77, I99 |
-| Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I12c, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100 |
+| Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I12c, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101 |
 | Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19 |
 | Measurements | Typed values, units and the measurements box. | I35, I48, I57, I59, I62, I67, I70 |
 | View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, U05, W10, W11, W12, W14 |
@@ -217,6 +217,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I83 | Moving a copy out of a row keeps it a FreeCAD array, read from the file, where FreeCAD ... | Active |
 | I84 | Pressing M with something selected picks it up at once: the corner nearest the cursor (... | Active |
 | I100 | A Union of boards that don't touch makes a Component of them (one App::Part with each b... | Active |
+| I101 | Moving a board that has a live fit along its fit axis stretches it: the fitted end stay... | Active |
 
 ### Snapping
 
@@ -441,14 +442,15 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T285 | Three small feel choices from finished jobs: (1) should a dependent board's wave turn r... | Open |
 | T287 | quicktest.sh --section=<name>: run the lane holding that quick section (and print which... | Open |
 | T288 | test_inventory.py --coverage: a faster path or a timeout (it ran past 10 min in H337, s... | Open |
-| T294 | Push or pull a profile to a point: a taper to an apex (pyramid, cone, spire), FreeCAD n... | Open |
-| T295 | Connect two 2D drawings with a curve: a solid between two drawn profiles following a dr... | Open |
-| T296 | Draw 2D shapes on slanted planes, not only on existing faces or the ground: a tilted dr... | Open |
-| T297 | A Rotate tool: turn boards and drawings about an axis with a protractor, SketchUp style... | Open |
+| T294 | Push or pull a profile to a point: a taper to an apex (pyramid, cone, spire), FreeCAD n... | On the board (H375) |
+| T295 | Connect two 2D drawings with a curve: a solid between two drawn profiles following a dr... | On the board (H373, H374) |
+| T296 | Draw 2D shapes on slanted planes, not only on existing faces or the ground: a tilted dr... | On the board (H372) |
+| T297 | A Rotate tool: turn boards and drawings about an axis with a protractor, SketchUp style... | On the board (H370, H371) |
 | T300 | Pen tool (later): click for a corner, click-drag for a smooth anchor with mirrored hand... | Parked |
 | T301 | Grouping on the toolbar: a button (or buttons) to make an assembly group and a componen... | Open |
 | T303 | Big-model speed check: a 200-board micro-benchmark in tools/ so a data-model or sync jo... | Parked |
 | T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |
+| T306 | Move's draft honours a live fit: a board moved along its fit axis stretches with its fi... | On the board (H369) |
 
 ## Tunables
 
