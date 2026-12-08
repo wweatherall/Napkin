@@ -35,7 +35,7 @@ Result line: screenshots.
 Kind: feature
 Brief effort: files_read=5 questions=0 revisions=0 full=false
 
-**Gemini (session `gemini-juniper-1208-110117`, branch `gemini/h378-group-button`, commit `4e4d846b`):**
+Response: Gemini (session `gemini-juniper-1208-110117`, branch `gemini/h378-group-button`, commit `4e4d846b`):
 
 - **Icons (`viewport/icons/build_icons.py`, `group.svg`, `group_dark.svg`):** Added the `group` icon (two wood blocks inside a dashed frame) and regenerated all 70 SVGs. `python3 tools/check_icon_contrast.py` passed (`group.svg` 4.52:1 light, `group_dark.svg` 3.13:1 dark; limit 3.0:1).
 - **Group wording & G10 reasons (`viewport/selection.gd`, `viewport/menus.gd`):** Replaced "Make assembly" with "Group" in Edit menu, `"Assembly %d"` with `"Group %d"` in `make_assembly()`, and "assembly" with "group" in `make_assembly()` / `ungroup()` status messages. Added `group_block_reason()`, `ungroup_block_reason()`, and `make_unique_block_reason()` (with `_unique_target()` falling back to a single selected board when `hover_body` is empty) so both `Edit` menu items and the Group toolbar menu disable with their G10 reason.
