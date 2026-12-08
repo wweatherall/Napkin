@@ -41,6 +41,8 @@ What can fail:
 
 Result line: the op's fields and screenshots.
 
+Messages: 10:57 integrator-maple-1207-225145: [from integrator] William is away until 17:00: git merge main (quick test now skips windowed lanes until then), then SUBMIT_JOB.py.
+
 Kind: feature
 Brief effort: files_read=5 questions=0 revisions=0 full=false
 
