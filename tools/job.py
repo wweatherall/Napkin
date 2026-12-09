@@ -1136,8 +1136,7 @@ def quick_pass_covers(top, recorded, head, out):
     changes = subprocess.run(["git", "log", "--format=", "-m", "--root", "--no-renames", "--name-only", "-z",
                               f"{passed}..{head}", "--"], cwd=top, capture_output=True)
     folder = os.fsencode(handoff.FOLDER + "/")
-    index = os.fsencode(handoff.HANDOFF)
-    if changes.returncode or any(path != index and not path.startswith(folder)
+    if changes.returncode or any(not path.startswith(folder)
                                  for path in changes.stdout.split(b"\0") if path):
         return False
     out(f"reused the quick-test pass from {passed[:7]} for {head[:7]} after checking the handoff")
@@ -1621,7 +1620,7 @@ def queue_feedback_digest(root, now=None, out=print):
     if any(_is_digest(n) and n.split("-")[0] not in merged_ids
            for texts in (handoff_texts(root, "main"), handoff_texts(root)) for n in texts):
         return None
-    shared = (handoff.HANDOFF, BOARD, "03_Past_Decisions")     # what numbering and the commit hook rewrite
+    shared = (BOARD, "03_Past_Decisions")     # what numbering and the commit hook rewrite
     if (git(root, "branch", "--show-current").stdout.strip() != "main"
             or git(root, "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode == 0
             or git(root, "diff", "--cached", "--name-only").stdout.strip()
@@ -1640,7 +1639,7 @@ def queue_feedback_digest(root, now=None, out=print):
         f.write(digest_brief(placeholder, keys, time.strftime("%Y-%m-%d", time.localtime(now)), groups, bundle_names))
     jid = number_ids.apply(root, files=[rel], out=lambda *_: None).get(placeholder)
     new_rel = rel.replace(placeholder, jid) if jid else rel
-    git(root, "add", new_rel, handoff.HANDOFF)
+    git(root, "add", new_rel)
     parts = []
     if count:
         parts.append(f"{count} entries")

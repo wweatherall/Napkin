@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The handoff's entries, one file each (T77): docs/handoff/H037-short-slug.md holds one entry, headed
-"### H037 — Subject" with the usual Author | Date | Status line. docs/agent-handoff.md holds the how-to and the
-rules, all written by hand: the lists of open and archived entries are printed here when asked for, never committed
+"### H037 — Subject" with the usual Author | Date | Status line. BOARD.md holds the how-to and the
+entry template; the lists of open and archived entries are printed here when asked for, never committed
 (T218: committed, they conflicted in most conflicting merges).
 
   python3 tools/handoff.py list             print the open entries and the last 10 archived (also with no command)
@@ -108,6 +108,8 @@ def split(root):
     """Move inline "### H..." entries (but not the template) into docs/handoff/, and drop an open list written back
     by an older tool (a merge of the branch that stopped committing it). Returns the files written."""
     path = os.path.join(root, HANDOFF)
+    if not os.path.isfile(path):
+        return []
     before = open(path, encoding="utf-8").read()
     lines = OLD_LIST.sub("", before).split("\n")
     stop = next((i for i, l in enumerate(lines) if l in ("## Archived", "## Entry template")), len(lines))

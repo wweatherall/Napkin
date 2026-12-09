@@ -135,7 +135,7 @@ the response) and CLAUDE.md; this page says what the integrator does with them. 
   only the rows it added or superseded: its copy of the rest may be older than main's.
 - Results (T91, P17): integrate.py commits each response's `Result:` line to its Work list file (`03_Past_Decisions/work/<ID>.md`) and prints one short line per item plus the commit's oneline; a response without
   one is yours to record. Work list statuses move themselves (`On the board (<IDs>)` while jobs exist, `Open` when linked jobs finish with `"step merged (H0NN)"` in the result; it goes `Done` only when the brief says `Completes: T<n>` or `--status T<n>=Done` is given). If a merge stops for a gate failure, fix it and run `python3 tools/MERGE_JOB.py --continue --regate --as <name> [--push --yes]` to re-run the gate and finish; if a merge was finished outside `integrate.py`, run `python3 tools/job.py merged <ID>` to mark it merged in the queue. Follow-ups (P26): it copies `Follow-up:` lines into docs/follow-ups.md and prints
-  `For the integrator:` lines under "for you now:"; clear a follow-up in the commit that does it.
+  `For the integrator:` and `Behaviour choices:` (P103, to flag in William's summary) lines under "for you now:"; clear a follow-up in the commit that does it.
 - Small fixes (P22): merge and push the standing `small-fixes` (and `codex/small-fixes`) branch when the gate
   passes, without asking; list the fixes for William at the end of the session.
 

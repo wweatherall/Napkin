@@ -21,7 +21,8 @@ deleted). Ask William before countermanding an Active decision.
 ## Working with William
 - He wants a partner through the Work list one item at a time: say which item you're on, and finish it before the
   next. The files carry the state, not the chat.
-- Behaviour choices are his: ask, one question at a time, with a recommendation, and log the answer (P01).
+- Behaviour choices (P103): take your best guess from the principles and previous decisions, and add a
+  `Behaviour choices:` line per choice in your response so the integrator flags it for William.
 - Log important decisions for future guidance (G17). Correct code comes from design first, tests second (G18).
   Use testing when building features (G19). A merge runs the tests covering what it changes; the rest run at night
   (P98). Our own workflow tools (queue, hopper, briefs, logs, metrics) get no tests: use finds their bugs. Still
@@ -44,7 +45,7 @@ deleted). Ask William before countermanding an Active decision.
 - Commit with `git -c core.hooksPath=.githooks commit`. There is no architecture map to keep (P90): William
   asks the integrator, who answers from the code; `python3 tools/dependency_map.py callers <file:fn>` finds callers.
 - Scratch files and logs go in `scratch/` inside your worktree, never /private/tmp (P25).
-- Handoff entries: `docs/agent-handoff.md`. Don't read big shared documents whole: read a ruling with
+- Handoff entries: `BOARD.md` (`docs/handoff/`). Don't read big shared documents whole: read a ruling with
   `python3 tools/log.py show I34` (or `03_Past_Decisions/rulings/I34.md`); read `Codex's suggestions.md`,
   `FREECAD_FEATURE_MAP.md` and `docs/protocol.md` by section.
 

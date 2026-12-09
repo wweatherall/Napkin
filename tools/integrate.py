@@ -503,7 +503,7 @@ def branch_tip(root, branch):
 
 
 RESPONSE_FIELD = re.compile(
-    r"^[ \t]*[-*]?[ \t]*(Follow-up|For the integrator|Changed from the brief|From FreeCAD|Result):[ \t]*(.*)"
+    r"^[ \t]*[-*]?[ \t]*(Follow-up|For the integrator|Changed from the brief|Behaviour choices|From FreeCAD|Result):[ \t]*(.*)"
 )
 RESPONSE_HEADING = re.compile(r"(?m)^(?:#{1,6}[ \t]+Response\b|\*\*Response\b|Response (?:—|from\b))")
 FOLLOW_UPS = "docs/follow-ups.md"
@@ -579,6 +579,11 @@ def _response_body(text, fallback_all=False):
 def changed_from_brief(text):
     """A response's "Changed from the brief: <what>" lines (P44), scoped to the response and outside code blocks."""
     return response_values(_response_body(text), "Changed from the brief")
+
+
+def behaviour_choices(text):
+    """A response's "Behaviour choices: <what>" lines (P103), scoped to the response and outside code blocks."""
+    return response_values(_response_body(text), "Behaviour choices")
 
 
 def open_follow_ups(text):
@@ -982,7 +987,7 @@ def number_entries(s):
 def archive_entries(s):
     root, answered, statuses, say = s.root, s.answered, s.statuses, s.say
     status_tids = {t for t, _ in statuses}
-    results, missing, later, now, changed, completes = [], [], [], [], [], []
+    results, missing, later, now, changed, behaviour, completes = [], [], [], [], [], [], []
     metrics_jobs = []
     tip = branch_tip(root, getattr(s, "branch", None))
     for rel in answered:
@@ -995,6 +1000,7 @@ def archive_entries(s):
         later += [(hid, w) for w in follow_ups(text)]
         now += [(hid, w) for w in for_integrator(text)]
         changed += [(hid, w) for w in changed_from_brief(text)]
+        behaviour += [(hid, w) for w in behaviour_choices(text)]
         if got and tid:
             results.append((hid, tid) + got)
         else:
@@ -1003,8 +1009,8 @@ def archive_entries(s):
     added = add_follow_ups(root, later)
     if added:
         say(f"follow-ups: {len(added)} added to {FOLLOW_UPS}")
-    s.payload.update(results=results, missing=missing, now=now, changed=changed, completes=completes,
-                     metrics_jobs=metrics_jobs)
+    s.payload.update(results=results, missing=missing, now=now, changed=changed, behaviour=behaviour,
+                     completes=completes, metrics_jobs=metrics_jobs)
     return s
 
 
@@ -1052,6 +1058,8 @@ def _build_merge_state(s):
         msg += "\nOutside its Touches list: " + ", ".join(s.extra) + "."
     for hid, what in s.payload.get("changed", []):
         msg += f"\nChanged from the brief ({hid}): {what}"
+    for hid, what in s.payload.get("behaviour", []):
+        msg += f"\nBehaviour choices ({hid}): {what}"
     s.payload.update(branch=s.branch, job_branch=s.delivers if s.delivers != s.branch else None, msg=msg)
 
 
@@ -1075,7 +1083,7 @@ def run_gate(s):
 
 def pause_for_brief(s):
     name, argv, say = s.name, s.argv, s.say
-    now, changed = s.payload["now"], s.payload.get("changed", [])
+    now, changed, behaviour = s.payload["now"], s.payload.get("changed", []), s.payload.get("behaviour", [])
     if changed:
         save_state(s.root, s.payload)         # P44: the staged merge waits for the brief-change review
         say("for you now:")
@@ -1083,6 +1091,8 @@ def pause_for_brief(s):
             print(f"  {hid}: {what}")
         for hid, what in changed:
             print(f"  {hid}: changed: {what}")
+        for hid, what in behaviour:
+            print(f"  {hid}: behaviour: {what}")
         cont = ("python3 tools/MERGE_JOB.py --continue --as " + name
                 + (" --push" if "--push" in argv else "") + (" --yes" if "--yes" in argv else ""))
         ids = list(dict.fromkeys(hid for hid, _ in changed))
@@ -1264,10 +1274,13 @@ def record_results(s):
     root, state, name, say = s.root, s.payload, s.name, s.say
     drafted = draft_results(root, [tuple(x) for x in state["results"]], name, say,
                             completes=state.get("completes", []), merge_ref=state.get("merge", "HEAD"))
-    if state["now"]:
+    behaviour = state.get("behaviour", [])
+    if state["now"] or behaviour:
         say("for you now:")
         for hid, what in state["now"]:
             print(f"  {hid}: {what}")
+        for hid, what in behaviour:
+            print(f"  {hid}: behaviour: {what}")
     if state["missing"]:
         say("left for you: the Work list result of " + ", ".join(state["missing"]))
     s.drafted = drafted
@@ -1587,7 +1600,7 @@ def batch_main(argv):
     pre_batch = git("rev-parse", "HEAD", root=root).stdout.strip()
     batch_jobs, skipped = [], []
     seen_unnumbered = set()
-    all_now, all_changed, all_results, all_missing, all_completes = [], [], [], [], []
+    all_now, all_changed, all_behaviour, all_results, all_missing, all_completes = [], [], [], [], [], []
     for jid, j in planned:
         branch = j["branch"]
         under = next((x["jid"] for x in skipped if x["branch"] == j.get("base")), None)
@@ -1622,6 +1635,7 @@ def batch_main(argv):
                            "merge": git("rev-parse", "HEAD", check=True, root=root).stdout.strip()})
         all_now.extend(s.payload.get("now", []))
         all_changed.extend(s.payload.get("changed", []))
+        all_behaviour.extend(s.payload.get("behaviour", []))
         all_results.extend(s.payload.get("results", []))
         all_missing.extend(s.payload.get("missing", []))
         for c in s.payload.get("completes", []):
@@ -1639,6 +1653,7 @@ def batch_main(argv):
         "jobs": batch_jobs,
         "now": all_now,
         "changed": all_changed,
+        "behaviour": all_behaviour,
         "results": all_results,
         "missing": all_missing,
         "completes": all_completes,
@@ -1651,6 +1666,8 @@ def batch_main(argv):
             print(f"  {hid}: {what}")
         for hid, what in all_changed:
             print(f"  {hid}: changed: {what}")
+        for hid, what in all_behaviour:
+            print(f"  {hid}: behaviour: {what}")
         cont = ("python3 tools/MERGE_THE_BATCH.py --continue --as " + name
                 + (" --push" if "--push" in argv else "") + (" --yes" if "--yes" in argv else "")
                 + (" --no-gate" if "--no-gate" in argv else ""))
