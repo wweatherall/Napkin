@@ -499,6 +499,35 @@ class PushActions:
         import plane_fit
         board = self.body(tgt["face"]["body"])
         self._detach_floor_cuts(board, vec(tgt["face"]["normal"]), vec(tgt["face"]["point"]))
+        c, fr = self.edit_frame(board)
+        pre_tip, dressups = self.trailing_dressups(c)
+        if dressups and pre_tip is not None:
+            captured = self.capture_dressup_stack(dressups)
+            orig_tip = c.Tip
+            c.Tip = pre_tip
+            self.doc.recompute()
+            try:
+                board, _, normal = self.resolve_face(tgt["face"])
+            except OpError:
+                c.Tip = orig_tip
+                self.doc.recompute()
+                try:
+                    self.resolve_face(tgt["face"])
+                except OpError:
+                    pass
+                else:
+                    raise OpError("can't push a chamfered or profiled face directly; edit the edge feature instead",
+                                  about=[board.BodyId])
+                raise
+            if plane_fit.resize_face(self, board, normal, d):
+                self.doc.recompute()
+                local_pt = fr.pt(vec(tgt["face"]["point"]))
+                local_n = unit(fr.dir(normal))
+                self.replay_dressup_stack(c, board.BodyId, captured, face_shift=(local_pt, local_n, local_n * d))
+                return plane_fit.family_bodies(self, board)
+            c.Tip = orig_tip
+            self.doc.recompute()
+            return self._push_boolean(op)
         board, _, normal = self.resolve_face(tgt["face"])
         if plane_fit.resize_face(self, board, normal, d):
             return plane_fit.family_bodies(self, board)
@@ -521,7 +550,26 @@ class PushActions:
         if not op.get("outside") and "face" in tgt and "region" not in tgt:
             import plane_fit
             board = self.body(tgt["face"]["body"])
-            if plane_fit.fitted_end(board) is not None:      # pushing a tied end again detaches it (I26b, I40)
+            c, fr = self.edit_frame(board)
+            pre_tip, dressups = self.trailing_dressups(c)
+            if dressups and pre_tip is not None and hasattr(pre_tip, "SSStock"):
+                captured = self.capture_dressup_stack(dressups)
+                orig_tip = c.Tip
+                c.Tip = pre_tip
+                self.doc.recompute()
+                if plane_fit.fitted_end(board) is not None:
+                    res = plane_fit.push_fitted_end(self, board, unit(vec(tgt["face"]["normal"])), vec(tgt["face"]["point"]), d)
+                    if res:
+                        if to_face is not None:
+                            raise OpError("to_face is only for a cut into a board")
+                        self.doc.recompute()
+                        local_pt = fr.pt(vec(tgt["face"]["point"]))
+                        local_n = unit(fr.dir(unit(vec(tgt["face"]["normal"]))))
+                        self.replay_dressup_stack(c, board.BodyId, captured, face_shift=(local_pt, local_n, local_n * d))
+                        return plane_fit.family_bodies(self, board)
+                c.Tip = orig_tip
+                self.doc.recompute()
+            elif plane_fit.fitted_end(board) is not None:      # pushing a tied end again detaches it (I26b, I40)
                 if plane_fit.push_fitted_end(self, board, unit(vec(tgt["face"]["normal"])), vec(tgt["face"]["point"]), d):
                     if to_face is not None:
                         raise OpError("to_face is only for a cut into a board")
@@ -1085,11 +1133,18 @@ class PushActions:
         depth = abs(float(op["distance"]))
         master = self._shared_cut_sketch(op, world_face, geom, drawing, loose, targets[0].BodyId)
         pockets = []
+        replays = []
         for target in targets:
             tref = self.board(target)
             body, frame = tref.edit_frame()
             if body.Tip is None or linear_row_of(body) is not None:
                 raise OpError("a shared cut needs a solid PartDesign board", about=[target.BodyId])
+            pre_tip, dressups = self.trailing_dressups(body)
+            captured = None
+            if dressups and pre_tip is not None:
+                captured = self.capture_dressup_stack(dressups)
+                body.Tip = pre_tip
+                self.doc.recompute()
             before = body.Tip.Shape.copy()
             placement = tref.world_placement
             binder = body.newObject("PartDesign::SubShapeBinder", "CutProfile")
@@ -1110,32 +1165,83 @@ class PushActions:
             if floor is not None:
                 self.tie_pd_pocket_to_floor(pocket, binder, floor, cut_dir)
             pockets.append((pocket, before))
+            if captured:
+                replays.append((body, target.BodyId, captured))
         self.doc.recompute()
         for pocket, before in pockets:
             self.check_result(before, pocket.Shape, -depth)
+        for body, bid, captured in replays:
+            self.replay_dressup_stack(body, bid, captured, face_shift=None)
         return [target.BodyId for target in targets]
+
+    def _target_body_hint(self, tgt):
+        if "face" in tgt:
+            return tgt["face"]["body"]
+        if "rect" in tgt:
+            pl = self.rect_obj(tgt["rect"])
+            return pl.OnBody if pl is not None else ""
+        return ""
 
     def _push_boolean(self, op):
         d = float(op["distance"])
         tgt = op["target"]
-        oid = op["id"]
-        to_face = op.get("to_face")
-        world_face, n, on, pl, loose, geom = self._resolve_push_target(tgt)
+        outside = bool(op.get("outside"))
+        reach = op.get("reach")
+        # Unwrap trailing dress-ups (Fillet, Chamfer, ProfilePipe) before resolving face targets so a face push
+        # extrudes the full un-rounded face and inserts before the dress-ups (H394, T322).
+        on_hint = self._target_body_hint(tgt)
+        unwrapped = None
+        if on_hint and on_hint in self.bodies():
+            hint_ref = self.board(on_hint)
+            if not (outside and hint_ref.outside_mode != "after_pattern"):
+                hc, _, hpat = hint_ref.inside_target()
+                if hpat is not None and outside:
+                    hpre, hdress = self.trailing_dressups(hc, stop_at=hpat, tip=hc.Tip)
+                elif hpat is not None:
+                    hpre, hdress = self.trailing_dressups(hc, tip=hpat.BaseFeature)
+                else:
+                    hpre, hdress = self.trailing_dressups(hc)
+                if hdress and hpre is not None:
+                    captured = self.capture_dressup_stack(hdress)
+                    saved_tip = hc.Tip
+                    hc.Tip = hpre
+                    self.doc.recompute()
+                    unwrapped = (hc, hpat, saved_tip, captured)
+
+        try:
+            world_face, n, on, pl, loose, geom = self._resolve_push_target(tgt)
+        except OpError:
+            if unwrapped is not None and "face" in tgt and "region" not in tgt:
+                hc, _, saved_tip, _ = unwrapped
+                hc.Tip = saved_tip
+                self.doc.recompute()
+                try:
+                    self.resolve_face(tgt["face"])
+                except OpError:
+                    pass
+                else:
+                    raise OpError("can't push a chamfered or profiled face directly; edit the edge feature instead",
+                                  about=[on_hint])
+            raise
         if not on:
             raise OpError("use new_board to create a board")
 
         # draw-on-face edit: the feature lands in the target board's own frame
         target_ref = self.board(on)
         target = target_ref.obj
-        outside = bool(op.get("outside"))
-        reach = op.get("reach")
         if d < 0 and op["type"] == "push_pull" and not target_ref.is_linear_station and not outside:
             targets = self._component_cut_members(target, world_face, n * d, reach=reach)
             if len(targets) > 1:
                 definitions = {self.board(member).definition.Name for member in targets}
                 if len(definitions) == len(targets):
+                    if unwrapped is not None:
+                        unwrapped[0].Tip = unwrapped[2]
+                        self.doc.recompute()
                     return self._push_shared_cut(op, world_face, n, pl, loose, geom, targets)
         if outside and target_ref.outside_mode != "after_pattern":
+            if unwrapped is not None:
+                unwrapped[0].Tip = unwrapped[2]
+                self.doc.recompute()
             if d < 0 and target_ref.is_link:
                 targets = self._component_cut_members(target, world_face, n * d, upstream=False, reach=reach)
                 if len(targets) > 1 and all(self.board(member).outside_scope == member for member in targets):
@@ -1145,21 +1251,38 @@ class PushActions:
                     return changed
             return self._push_outside(op, target, world_face, n, pl, loose)
         c, fr, pattern = target_ref.inside_target()
+        face_shift = None
+        if "face" in tgt and "region" not in tgt:
+            local_pt = fr.pt(vec(tgt["face"]["point"]))
+            local_n = unit(fr.dir(n))
+            face_shift = (local_pt, local_n, local_n * d)
         if pattern is not None and outside:
             fr = Frame()
             fr.into(self._parent_placement(c).multiply(c.Placement))
             if d < 0:
                 d = -self._row_cut_depth(pattern, target, world_face, -n, -d, reach=reach)
-            return self._push_partdesign(op, target, c, fr, world_face, n, on, pl, loose, geom,
-                                         after_pattern=True, distance=d)
-        if pattern is not None and c.Tip != pattern:
-            outside_tip = c.Tip
-            # FreeCAD inserts new features immediately after the current Body Tip.
-            c.Tip = pattern.BaseFeature
+            if "face" in tgt and "region" not in tgt:
+                local_pt = fr.pt(vec(tgt["face"]["point"]))
+                local_n = unit(fr.dir(n))
+                face_shift = (local_pt, local_n, local_n * d)
+            changed = self._push_partdesign(op, target, c, fr, world_face, n, on, pl, loose, geom,
+                                            after_pattern=True, distance=d)
+            if unwrapped is not None:
+                self.replay_dressup_stack(c, on, unwrapped[3], face_shift=face_shift)
+            return changed
+        if pattern is not None and (unwrapped is not None or c.Tip != pattern):
+            outside_tip = unwrapped[2] if unwrapped is not None else c.Tip
+            if unwrapped is None and c.Tip != pattern:
+                # FreeCAD inserts new features immediately after the current Body Tip.
+                c.Tip = pattern.BaseFeature
             changed = self._push_partdesign(op, target, c, fr, world_face, n, on, pl, loose, geom)
-            pattern.BaseFeature = c.Tip
+            new_base = self.replay_dressup_stack(c, on, unwrapped[3], face_shift=face_shift) if unwrapped is not None else c.Tip
+            pattern.BaseFeature = new_base
             self.set_tip(c, outside_tip)
             return changed
         if c.Tip is None:
             raise OpError(f"'{on}' has no solid yet", about=[on])
-        return self._push_partdesign(op, target, c, fr, world_face, n, on, pl, loose, geom)
+        changed = self._push_partdesign(op, target, c, fr, world_face, n, on, pl, loose, geom)
+        if unwrapped is not None:
+            self.replay_dressup_stack(c, on, unwrapped[3], face_shift=face_shift)
+        return changed

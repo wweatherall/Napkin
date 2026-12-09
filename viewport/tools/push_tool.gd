@@ -602,7 +602,83 @@ func _push_shape(d: float) -> PackedVector3Array:
 		var pp: Vector3 = o.plane_point; var pn: Vector3 = o.plane_normal; var push: Vector3 = o.push
 		var denom := pn.dot(push)
 		return Geo.prism_by(state["tris"], func(p: Vector3) -> Vector3: return push * (pn.dot(pp - p) / denom))
-	return Geo.prism(state["tris"], state["n"], d)
+	var pr := Geo.prism(state["tris"], state["n"], d)
+	if d > 0.0 and state.get("rect", "") == "" and not state.has("region") \
+			and state.get("edge_fit", {}).is_empty():
+		var extra := _fillet_follow_tris(d)
+		if not extra.is_empty():
+			pr.append_array(extra)
+	return pr
+
+
+func _fillet_follow_tris(d: float) -> PackedVector3Array:
+	"""Draft rounding/chamfer strips that follow a pushed face outward on a filleted board (H394, G01)."""
+	var out := PackedVector3Array()
+	var bid: String = state.get("body", "")
+	if bid == "": return out
+	var fillets := ctx.model.fillets(bid)
+	if fillets.is_empty(): return out
+	var n: Vector3 = state["n"]
+	var anchor: Vector3 = state["anchor"]
+	var delta: Vector3 = n * d
+	for fe in fillets:
+		var faces: Array = fe.get("faces", [])
+		if faces.size() != 2: continue
+		var a := _vec(fe.a); var b := _vec(fe.b)
+		var along := b - a
+		if along.length() < 0.01: continue
+		var da := (a - anchor).dot(n)
+		var db := (b - anchor).dot(n)
+		var seg_a: Vector3
+		var seg_b: Vector3
+		if absf(da) < 0.05 and absf(db) < 0.05:
+			# Edge lies on the pushed face: its rounding moves with the face.
+			seg_a = a + delta; seg_b = b + delta
+		elif absf(along.normalized().dot(n)) > 0.999 and (absf(da) < 0.05 or absf(db) < 0.05):
+			# Edge runs into the pushed face: its rounding extends along the push.
+			var p_end := a if absf(da) < absf(db) else b
+			seg_a = p_end; seg_b = p_end + delta
+		else:
+			continue
+		var n0 := _vec(faces[0].normal).normalized(); var i0 := _vec(faces[0].into).normalized()
+		var n1 := _vec(faces[1].normal).normalized(); var i1 := _vec(faces[1].into).normalized()
+		var turn := acos(clampf(n0.dot(n1), -1.0, 1.0))
+		if turn < 0.01 or turn > PI - 0.01: continue
+		var alpha := PI - turn
+		var ring_a := PackedVector3Array(); var ring_b := PackedVector3Array()
+		if String(fe.get("kind", "fillet")) == "fillet":
+			var r := float(fe.get("radius", 0.0))
+			if r <= 0.0: continue
+			var setback := r / maxf(tan(0.5 * alpha), 0.05)
+			var off_c := i0 * setback - n0 * r
+			var v0 := n0 * r; var v1 := n1 * r
+			for k in 7:
+				var t := float(k) / 6.0
+				var rad := v0.lerp(v1, t)
+				if rad.length() < 1e-6: continue
+				var off := off_c + rad.normalized() * r
+				ring_a.append(seg_a + off); ring_b.append(seg_b + off)
+		else:
+			var s0 := float(fe.get("size", 0.0))
+			if s0 <= 0.0: continue
+			var ckind := String(fe.get("chamfer_kind", "equal"))
+			var s1 := s0
+			if ckind == "distances": s1 = float(fe.get("size2", s0))
+			elif ckind == "angle":
+				var ang := deg_to_rad(float(fe.get("size2", 45.0)))
+				s1 = s0 * sin(ang) / maxf(sin(alpha + ang), 0.05)
+			if bool(fe.get("flip", false)):
+				var tmp := s0; s0 = s1; s1 = tmp
+			ring_a.append(seg_a + i0 * s0); ring_b.append(seg_b + i0 * s0)
+			ring_a.append(seg_a + i1 * s1); ring_b.append(seg_b + i1 * s1)
+		var out_n := (n0 + n1).normalized()
+		for k in ring_a.size() - 1:
+			var p00 := ring_a[k]; var p01 := ring_b[k]; var p10 := ring_a[k + 1]; var p11 := ring_b[k + 1]
+			if (p01 - p00).cross(p10 - p00).dot(out_n) >= 0.0:
+				out.append_array([p00, p01, p11, p00, p11, p10])
+			else:
+				out.append_array([p00, p11, p01, p00, p10, p11])
+	return out
 
 
 func _preview_push(d: float) -> void:

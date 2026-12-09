@@ -823,11 +823,14 @@ class Session:
         native = entry["type"] not in JOURNAL_ONLY_OPS
         if native:
             self.doc.openTransaction(str(op.get("id", "op")))
+        self.model.status_notes = []
         try:
             changed = self.model.apply(op)
             if native:
                 self.doc.commitTransaction()
             entry.update(status="ok", changed=changed)
+            if self.model.status_notes:
+                entry["message"] = "; ".join(self.model.status_notes)
         except Exception as e:
             if native:
                 self.doc.abortTransaction()

@@ -131,6 +131,12 @@ class Model(*action_mixins()):
 
     def __init__(self, doc):
         self.doc = doc
+        self.status_notes = []
+
+    def add_status_note(self, note):
+        """Record an informational note for the current op's status entry (e.g. a dropped dress-up edge, H394)."""
+        if note and note not in self.status_notes:
+            self.status_notes.append(note)
 
     def board(self, target):
         """Return a stateless BoardRef for a BodyId string or board object (H340)."""
@@ -637,7 +643,7 @@ class Model(*action_mixins()):
             g.Label = label
         return g
 
-    def resolve_face(self, ref):
+    def resolve_face(self, ref, shape=None):
         """Find a planar face by geometry: matching outward normal and containing the point. The window's point
         comes from its mesh (a few micrometres off the exact plane on a sloped face, H350), so the match allows
         PICK_TOL; callers that need the plane itself take it from the face (plane_from does)."""
@@ -645,7 +651,7 @@ class Model(*action_mixins()):
         n_want = unit(vec(ref["normal"]))
         p = vec(ref["point"])
         hits = []
-        for f in self.world_shape(obj).Faces:
+        for f in (self.world_shape(obj) if shape is None else shape).Faces:
             srf = f.Surface
             if srf.__class__.__name__ != "Plane":
                 continue

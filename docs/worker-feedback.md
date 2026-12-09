@@ -754,3 +754,6 @@
 ### 2026-12-09 11:41 — H397 (gemini, 1a22d0a8-ac9c-4b59-8cda-40c723522308, first submit)
 - **How was working on this job in our code base?** The H397 brief was crisp and directly pointed to the root cause (edge_direction missing on curved faces), and running quicktest.sh --section guides --viewport-only gave a 2-second loop.
 - **Any improvements you can think of?** Nothing needed for H397; everything worked smoothly.
+### 2026-12-09 11:32 — H394 (gemini, 5598edf5-b8d5-40cc-aaab-3c28c5578846, first submit)
+- **How was working on this job in our code base?** The brief was clear and well-scoped; probing first immediately revealed both FreeCAD's automatic Base[0] rewiring and the need to resolve pushed faces on the pre-dressup solid. Asking --scope for worker/session.py and viewport/history.gd got a fast, decisive answer that made the dropped-edge status note feel complete.
+- **Any improvements you can think of?** worker/test_scenario.py's --models flag worked great for 1-second iteration, though tools/RUN_ONE_TEST.sh didn't accept scenario files directly; a brief note or forwarding in RUN_ONE_TEST.sh for worker/scenario/*.py would save a small detour.

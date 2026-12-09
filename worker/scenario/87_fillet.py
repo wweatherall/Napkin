@@ -179,8 +179,8 @@ def run(ctx):
     ctx.step("fillet: a pocket cut after the fillet", FIX + done + cut, lambda st, a, b: [
         ok(st, 5), ("rounded and pocketed", abs(b["boards"]["fil"]["vol"] - (rounded_vol - 50 * 50 * 6)) <= 0.1 * TOP_LENGTH,
                     b["boards"]["fil"]["vol"]),
-        ("the pocket is the tip, after the fillet", ctx.S.model.body("fil").Tip.TypeId == "PartDesign::Pocket"
-         and _fillets(ctx.S.model, "fil")[0] in ctx.S.model.body("fil").Tip.OutListRecursive, ctx.S.model.body("fil").Tip.TypeId)])
+        ("the fillet stays the tip, after the pocket (H394)", ctx.S.model.body("fil").Tip.TypeId == "PartDesign::Fillet"
+         and any(o.TypeId == "PartDesign::Pocket" for o in ctx.S.model.body("fil").Tip.OutListRecursive), ctx.S.model.body("fil").Tip.TypeId)])
     unique = copy + [fillet("fil_f", [edge("fil_copy", one[0], one[1], (0, 600, 0))], 5),
                      {"id": "fil_u", "type": "make_unique", "targets": ["fil_copy"]}]
     ctx.step("fillet: a filleted copy made unique keeps its rounding", FIX + unique, lambda st, a, b: [

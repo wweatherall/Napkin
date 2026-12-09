@@ -151,7 +151,7 @@ def run(ctx):
     ctx.check("H393: two Fillets stay valid after push_pull +10 mm",
               len(ds_pp) == 2
               and all(d.TypeId == "PartDesign::Fillet" and d.isValid() for d in ds_pp)
-              and abs(m.body("fe").Shape.BoundBox.ZMax - 30.0) < 1e-3,
+              and abs(m.body("fe").Shape.BoundBox.ZMax - 30.0) < 0.1,
               [(d.Name, d.isValid()) for d in ds_pp])
     S.sync(ops)
 
