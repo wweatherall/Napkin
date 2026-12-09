@@ -33,7 +33,7 @@ Request:
 
 Checks: `tools/TEST_YOUR_CODE_FAST.sh`; the new step.
 
-#### Gemini response
+#### Response
 
 Branch: `gemini/h389-push-thin-filleted-face` | Commit: `5ef631e1`
 
