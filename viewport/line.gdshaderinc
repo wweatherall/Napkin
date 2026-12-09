@@ -55,6 +55,35 @@ float dash_coverage(float d, float dash_px, float gap_px) {
 	return clamp(min(m, dash_px - m) + 0.5, 0.0, 1.0);
 }
 
+// single level of a hierarchical dash pattern: period_px wide, duty [0..1] on
+float dash_level_coverage(float d, float period_px, float duty) {
+	if (duty >= 0.999) return 1.0;
+	float on_px = period_px * duty;
+	float m = mod(d, period_px);
+	return clamp(min(m, on_px - m) + 0.5, 0.0, 1.0);
+}
+
+// fractal dash: clusters of finer dashes merge into a single dash of the larger pattern as you zoom out,
+// keeping dash size in screen pixels at every zoom (R = 4.0 periods per cluster).
+float fractal_dash_coverage(float d, float dash_px, float gap_px, float dash_zoom) {
+	if (dash_px <= 0.0) return 1.0;
+	float base_period = dash_px + gap_px;
+	float base_duty = clamp(dash_px / base_period, 0.05, 0.95);
+	const float R = 4.0;
+	const float cluster_duty = 0.65;
+	float t = fract(dash_zoom);
+	float s = pow(R, -t);
+	float p0 = base_period * s;
+	float p1 = p0 * R;
+	float p2 = p1 * R;
+	float duty0 = mix(base_duty, 1.0, smoothstep(0.25, 1.0, t));
+	float duty1 = mix(cluster_duty, base_duty, t);
+	float duty2 = mix(1.0, cluster_duty, smoothstep(0.0, 0.75, t));
+	return dash_level_coverage(d, p0, duty0)
+		* dash_level_coverage(d, p1, duty1)
+		* dash_level_coverage(d, p2, duty2);
+}
+
 // coverage across the strip: 1 in the middle, soft over LINE_AA_PX at the edge
 float line_coverage(float side, float half_px, float width_px) {
 	float d = abs(side) * half_px;
