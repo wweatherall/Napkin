@@ -28193,6 +28193,104 @@
       "unresolved_read_paths": 1
     },
     {
+      "job": "H394",
+      "merge_date": "2026-12-09",
+      "merge_commit": "512fe50006fc4519d8af26b555b25b21e8d285ea",
+      "agent": "gemini",
+      "model": "gemini-4-neon-medium",
+      "kind": "mixed",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T322.md": 4,
+        "BOARD.md": 3,
+        "docs/handoff-archive.md": 70,
+        "docs/handoff/H394-fillets-stay-last.md": 33,
+        "docs/worker-feedback.md": 3,
+        "probes/H394-fillets-stay-last/README.md": 16,
+        "probes/H394-fillets-stay-last/probe.py": 228,
+        "probes/H394-fillets-stay-last/probe2.py": 140,
+        "viewport/history.gd": 9,
+        "viewport/tools/push_tool.gd": 78,
+        "worker/fillet.py": 200,
+        "worker/model.py": 10,
+        "worker/push.py": 151,
+        "worker/scenario/87_fillet.py": 4,
+        "worker/scenario/99_fillet_edit.py": 2,
+        "worker/scenario/99_fillets_stay_last.py": 236,
+        "worker/session.py": 3
+      },
+      "changed_file_count": 18,
+      "lines_changed": 1192,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "5598edf5-b8d5-40cc-aaab-3c28c5578846",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796833935.29081,
+          "ended": 1796837570.8693151
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "probes/README.md",
+        "viewport/history.gd",
+        "viewport/rejections.gd",
+        "viewport/tests/quick_runner.gd",
+        "viewport/tools/fillet_tool.gd",
+        "viewport/tools/push_tool.gd",
+        "worker/fillet.py",
+        "worker/model.py",
+        "worker/plane_fit.py",
+        "worker/profiles.py",
+        "worker/push.py",
+        "worker/scenario/99_fillet_edit.py",
+        "worker/session.py",
+        "worker/test_scenario.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 10,
+          "unique": 3186,
+          "repeated": 173
+        },
+        "tests": {
+          "files": 3,
+          "unique": 241,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 1,
+          "unique": 30,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 317,
+      "searches_with_unattributed_output": 2,
+      "tokens_before_first_edit": 305067,
+      "tokens_total": 10585924,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 32,
+        "search": 21,
+        "edit": 19,
+        "other": 37
+      },
+      "models": [
+        "gemini-4-neon-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
       "job": "H395",
       "merge_date": "2026-12-09",
       "merge_commit": "df6d1d1a40e4960d9787488567936ff352b4d644",
