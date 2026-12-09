@@ -1,6 +1,6 @@
 ### H400 — The laggy feel on the wall mount: measure where the frames go, then fix the biggest (T318)
 
-Author: Claude (integrator) | Date: 2026-12-09 | Status: queued (after H396, H398) | For: medium
+Author: Claude (integrator) | Date: 2026-12-09 | Status: open | For: medium
 
 Item: T318
 Completes: T318

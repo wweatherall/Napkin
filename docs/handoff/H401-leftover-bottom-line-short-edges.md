@@ -1,6 +1,6 @@
 ### H401 — The old bottom line stays after pulling the bottom of a box; a short picked edge shows no dashes (T320)
 
-Author: Claude (integrator) | Date: 2026-12-09 | Status: queued (after H394, H398) | For: medium
+Author: Claude (integrator) | Date: 2026-12-09 | Status: queued (after H394) | For: medium
 
 Item: T320
 Completes: T320

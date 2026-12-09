@@ -1,6 +1,6 @@
 ### H403 — Principles: William's new wordings, and the stale list every brief prints (T176)
 
-Author: Claude (integrator) | Date: 2026-12-09 | Status: queued (after H402) | For: small
+Author: Claude (integrator) | Date: 2026-12-09 | Status: open | For: small
 
 Item: T176
 Kind: principles (records + generated lists)

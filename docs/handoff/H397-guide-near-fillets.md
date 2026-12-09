@@ -1,6 +1,6 @@
 ### H397 — Guide tool: a parallel guide from an edge next to a fillet (T313)
 
-Author: Claude (integrator) | Date: 2026-12-09 | Status: queued (after H396) | For: medium
+Author: Claude (integrator) | Date: 2026-12-09 | Status: open | For: medium
 
 Item: T313
 Completes: T313

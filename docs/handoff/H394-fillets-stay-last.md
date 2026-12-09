@@ -1,6 +1,6 @@
 ### H394 — Push/Pull on a board with fillets: the push goes in before the fillets, so fillets stay last (T322)
 
-Author: Claude (integrator) | Date: 2026-12-09 | Status: queued (after H393) | For: large
+Author: Claude (integrator) | Date: 2026-12-09 | Status: open | For: large
 
 Item: T322
 Completes: T322

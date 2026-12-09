@@ -84,7 +84,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H394 | large | In progress (gemini since 10:32) | Push/Pull on a board with fillets: the push goes in before the fillets, so fillets stay last (T322) | [H394](docs/handoff/H394-fillets-stay-last.md) |  |
+| H394 | large | Waiting on the integrator (scope) (gemini): H394 asks for a status note naming any dropped dress-up edge on an ok push. Session._apply (worker/session.py, outside Touches) currently only sets entry['message'] on failed ops (though Session.status() and _journal() already pass 'message' through). May I add 3 lines to worker/session.py to attach self.model.status_notes as entry['message'] on ok ops? Also: should viewport show ok-op status notes too, or is worker status() sufficient for H394? | Push/Pull on a board with fillets: the push goes in before the fillets, so fillets stay last (T322) | [H394](docs/handoff/H394-fillets-stay-last.md) |  |
 | H397 | medium | **Ready** | Guide tool: a parallel guide from an edge next to a fillet (T313) | [H397](docs/handoff/H397-guide-near-fillets.md) |  |
 | H400 | medium | **Ready** | The laggy feel on the wall mount: measure where the frames go, then fix the biggest (T318) | [H400](docs/handoff/H400-wall-mount-lag.md) |  |
 | H401 | medium | Queued | The old bottom line stays after pulling the bottom of a box; a short picked edge shows no dashes (T320) | [H401](docs/handoff/H401-leftover-bottom-line-short-edges.md) | H394 |
