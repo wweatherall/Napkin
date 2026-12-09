@@ -32,6 +32,7 @@ var world: World3D                                  # the physics world the boar
 var pres                                            # presenter.gd: body_verts, body_edges, rects (read only)
 var sel                                             # selection.gd: is_hidden
 var grid_enabled: Callable = func() -> bool: return true    # the window's grid toggle
+var _curved_cache := {}                             # bid -> {"segs": PackedVector3Array, "curved": Dictionary}
 
 
 func pick_board(screen: Vector2) -> Dictionary:
@@ -207,7 +208,14 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 	if not best.is_empty(): return best
 	var curved := {}
 	for bid in edges:
-		curved[bid] = _curved_edge_segments(edges[bid])
+		var segs: PackedVector3Array = edges[bid]
+		var cached: Dictionary = _curved_cache.get(bid, {})
+		if not cached.is_empty() and cached["segs"] == segs:
+			curved[bid] = cached["curved"]
+		else:
+			var seg_map := _curved_edge_segments(segs)
+			_curved_cache[bid] = {"segs": segs, "curved": seg_map}
+			curved[bid] = seg_map
 	# Midpoints belong to whole arcs, so skip their internal display facets here.
 	cands = []
 	for bid in arc_midpoints:

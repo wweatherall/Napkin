@@ -15,6 +15,8 @@ const GROW_MS := 500
 var _last_part := {}
 var _last_press := 0
 var _growth_step := 0
+var _hover_key := []
+var _hover_tris := PackedVector3Array()
 
 
 func hint() -> String:
@@ -24,15 +26,32 @@ func hint() -> String:
 func mouse_moved(screen: Vector2) -> void:
 	if pressed and screen.distance_to(anchor) > 6.0:
 		dragging = true
+		_hover_key = []
+		_hover_tris = PackedVector3Array()
 		_show_box(screen)
 		return
 	var bid := _picked_id(screen)
-	ctx.view.clear_preview()
-	if bid == "" or bid == ctx.selection.entered_board(): return
+	if bid == "" or bid == ctx.selection.entered_board():
+		ctx.view.clear_preview()
+		_hover_key = []
+		_hover_tris = PackedVector3Array()
+		return
 	var drawing := ctx.model.drawing(bid)
 	if drawing.is_empty():
-		ctx.view.preview(ctx.model.unit_triangles(ctx.selection.unit_of(bid)), "hover")
+		var unit: Dictionary = ctx.selection.unit_of(bid)
+		var tris := ctx.model.unit_triangles(unit)
+		var key := ["board", bid, unit.get("id", ""), unit.get("kind", "")]
+		if _hover_key == key and _hover_tris == tris: return
+		_hover_key = key
+		_hover_tris = tris
+		ctx.view.clear_preview()
+		ctx.view.preview(tris, "hover")
 	else:
+		var key := ["drawing", bid]
+		if _hover_key == key and _hover_tris == drawing.tris: return
+		_hover_key = key
+		_hover_tris = drawing.tris
+		ctx.view.clear_preview()
 		ctx.view.preview(drawing.tris, "hover", drawing.segments, Color(0.1, 0.45, 1.0))
 
 
@@ -158,6 +177,8 @@ func reset() -> void:
 		if before_edges.is_empty() and before_faces.is_empty(): ctx.selection.set_ids(before)
 		else: ctx.selection.set_parts(before_edges, before_faces)
 	_last_part = {}
+	_hover_key = []
+	_hover_tris = PackedVector3Array()
 	_leave_on_release = false
 	pressed = false; dragging = false
 	ctx.view.clear_selection_box()
