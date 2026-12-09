@@ -1,6 +1,6 @@
 ### H389 — Push/Pull can't push a thin flat strip between fillets (T315)
 
-Author: Claude (integrator) | Date: 2026-12-08 | Status: open | For: medium
+Author: Claude (integrator) | Date: 2026-12-08 | Status: answered | For: medium
 
 Item: T315
 Completes: T315
@@ -32,3 +32,20 @@ Request:
 3. A quick-test step (or scenario) that pushes such a strip and checks the op is made (or the reason shown).
 
 Checks: `tools/TEST_YOUR_CODE_FAST.sh`; the new step.
+
+#### Gemini response
+
+Branch: `gemini/h389-push-thin-filleted-face` | Commit: `5ef631e1`
+
+Which step failed:
+- **Pick / hover region lookup (`viewport/tools/push_tool.gd` `coplanar_region`)**, not the worker.
+- In FreeCAD (`scratch/probe_ops.py` and `scratch/probe_seed.py`), both `resize_stock` and `push_pull` (+10.0 and -5.0 mm) succeeded on `b1`'s 1.325 mm left face (`normal: [-1, 0, 0]`).
+- In Godot, `ctx.pick.hit(screen)` (`PhysicsDirectSpaceState3D.intersect_ray` with `reach = 100.0` m in float32) can return `hit.point` > `0.001 mm` (`GEOMETRY_TOLERANCE_MM`) off the face plane (observed `0.046 mm` off `-29.646` when replaying `2026-12-08 205545/ops.json`). `coplanar_region` then found zero triangles within `GEOMETRY_TOLERANCE_MM`, returned `[]`, and left `hover` empty so clicks and drags did nothing.
+
+Changes:
+- `viewport/tools/push_tool.gd` (`coplanar_region`): when no aligned triangle (`absf(tn.dot(n)) > 0.999`) lies within `GEOMETRY_TOLERANCE_MM` of `p` along `n`, fall back to the nearest aligned triangle plane within `0.5 mm` (preferring a triangle containing `p`) and collect its coplanar triangles within `GEOMETRY_TOLERANCE_MM`.
+- `viewport/tests/quick/push.gd` (`_filleted_strip`): added a quick-test section creating an `85.5 x 130.5 x 27.325` board with `13.0 mm` fillets on all 12 edges (leaving a `1.325 mm` flat strip), verifying `coplanar_region` with a `0.05 mm` off-plane hit and pushing the strip by `10 mm`.
+
+Follow-up: `line_tool.gd:94` and `arc_tool.gd:150` have similar `absf((p - pt).dot(n)) < GEOMETRY_TOLERANCE_MM` checks against `PhysicsDirectSpaceState3D` raycast hits.
+
+Result: `tools/TEST_YOUR_CODE_FAST.sh` passed on `5ef631e1` (`QUICK 917 passed, 0 failed in 29.3 s` across 6 windows, including `push_filleted_strip: 2 passed, 0 failed`; parse check + all 17 feature suites passed).
