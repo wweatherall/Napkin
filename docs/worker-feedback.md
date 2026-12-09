@@ -693,3 +693,7 @@
 ### 2026-12-08 17:49 — H382 (claude, claude-spruce-1208-174155, first submit)
 - **How was working on this job in our code base?** Brief was clear; the 'one Undo takes all' check couldn't hold since Document has no grouped undo (the brief anticipated it). Viewport lanes skipped by the no-windows rule, so the new step is unrun.
 - **Any improvements you can think of?** Briefs could say up front when Undo grouping is impossible; a headless way to run one quick viewport step off-hours would let new steps be checked.
+
+### 2026-12-08 19:02 — H383 (gemini, 22b00993-0e73-48af-818b-7abf1abf0b4d, first submit)
+- **How was working on this job in our code base?** The exact failure messages and reading path in the brief pinpointed all four issues quickly, and the fast integrator scope answers for viewport/selection.gd and viewport/tools/push_tool.gd:1204 (r.direction) kept momentum high. One hiccup: waiting on the second scope question timed out/stalled before relaunch, which was cleanly recovered via the Messages line in the brief.
+- **Any improvements you can think of?** When tests are written while .git/napkin-no-windows is active, a static check for unknown harness._* helper calls (like _move_to / _type_text) or a quick grep against harness.gd would catch typos before merge.

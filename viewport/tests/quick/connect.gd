@@ -160,7 +160,7 @@ func run() -> void:
 	# 6a. Locked snap to a vertex on b1 (120, 0, 60)
 	await harness._click_at(Vector3(30, 30, 0))
 	harness._ok("first click records drawing for To a point", push.busy() and push.state.get("to_point", false), push.state)
-	await harness._move_to(Vector3(120, 0, 60))
+	await harness._drag_to(Vector3(120, 0, 60), 4)
 	harness._ok("To a point snaps apex to vertex and shows draft",
 		push.state.get("apex", Vector3.ZERO).distance_to(Vector3(120, 0, 60)) < 1.0, push.state.get("apex"))
 	await harness._shot("to_point_draft")
@@ -177,7 +177,7 @@ func run() -> void:
 	await harness._view(Vector3(40, 40, 25), -35, -30, 0.55)
 	menus.pick_variant("push", "to_point")
 	await harness._click_at(Vector3(40, 40, 0))
-	await harness._type_text("70")
+	await harness._type("70")
 	await harness._key(KEY_ENTER)
 	await harness._wait_wave()
 	var pt_op2 := _last_loft()
@@ -189,7 +189,7 @@ func run() -> void:
 
 	# 6c. Free apex with arrow axis lock + dimple cut into board + refusals
 	var seed_cut := harness._plank(1, Vector3.ZERO, Vector3(100, 100, 20)) + [
-		{"id": harness.id("pt_cr"), "type": "rect", "plane": {"on": {"body": harness.id("b1"), "normal": [0, 0, 1], "point": [50, 50, 20]}}, "size": [40, 40], "at": [30, 30]},
+		{"id": "pt_cr", "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [30, 30, 20]}}, "size": [40, 40]},
 	]
 	await _seed("to_point_cut", seed_cut)
 	await harness._view(Vector3(50, 50, 10), -35, -35, 0.65)
@@ -198,17 +198,17 @@ func run() -> void:
 	await harness._click_at(Vector3(50, 50, 20))
 	# Refusal: apex on the drawing's plane (height 0)
 	var before_cut := m.ops.size()
-	await harness._type_text("0")
+	await harness._type("0")
 	await harness._key(KEY_ENTER)
 	harness._ok("To a point refuses apex on the drawing's plane", m.ops.size() == before_cut and push.busy(), m.ops.size())
 	# Refusal: cut through the board (-30 on a 20mm board)
-	await harness._type_text("-30")
+	await harness._type("-30")
 	await harness._key(KEY_ENTER)
 	harness._ok("To a point refuses cut going through the board", m.ops.size() == before_cut and push.busy(), m.ops.size())
 	# Arrow key locks axis, then typed -12 makes dimple cut
 	await harness._key(KEY_RIGHT)
 	harness._ok("Right arrow locks red axis in To a point", push.state.get("lock", -1) == 0 and push.state.get("lock_mode", "") == "axis", push.state)
-	await harness._type_text("-12")
+	await harness._type("-12")
 	await harness._key(KEY_ENTER)
 	await harness._wait_wave()
 	var pt_cut_op := _last_loft()

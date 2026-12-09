@@ -96,7 +96,8 @@ func _level_key(level: Dictionary) -> String:
 
 func update_level_paths(paths: Dictionary) -> void:
 	var previous := context_path()
-	var changed_inside := context != "" and _level_paths != paths
+	var paths_changed := _level_paths != paths
+	var changed_inside := context != "" and paths_changed
 	_level_paths = paths
 	_paths_by_context.clear()
 	_assembly_members.clear()
@@ -119,10 +120,12 @@ func update_level_paths(paths: Dictionary) -> void:
 			if not _paths_by_context.has(ancestor): continue
 			next = ancestor
 			break
-	if context != next:
+	var selection_cleared := context != next
+	if selection_cleared:
 		context = next
 		set_selection([])
 	if changed_inside or previous != context_path(): context_changed.emit()
+	if paths_changed and not selection_cleared and not selection.is_empty(): selection_changed.emit()
 
 
 func reset_levels() -> void:

@@ -1201,7 +1201,7 @@ func _to_point_hover(screen: Vector2) -> void:
 			elif mode == "free":
 				var r := ctx.pick.ray(screen)
 				var u := n
-				var v: Vector3 = r.dir
+				var v: Vector3 = r.direction
 				var w0: Vector3 = center - r.origin
 				var b := u.dot(v)
 				var denom := 1.0 - b * b
