@@ -697,3 +697,7 @@
 ### 2026-12-08 19:02 — H383 (gemini, 22b00993-0e73-48af-818b-7abf1abf0b4d, first submit)
 - **How was working on this job in our code base?** The exact failure messages and reading path in the brief pinpointed all four issues quickly, and the fast integrator scope answers for viewport/selection.gd and viewport/tools/push_tool.gd:1204 (r.direction) kept momentum high. One hiccup: waiting on the second scope question timed out/stalled before relaunch, which was cleanly recovered via the Messages line in the brief.
 - **Any improvements you can think of?** When tests are written while .git/napkin-no-windows is active, a static check for unknown harness._* helper calls (like _move_to / _type_text) or a quick grep against harness.gd would catch typos before merge.
+
+### 2026-12-08 19:42 — H384 (gemini, d0f89ca2-8e51-4703-b322-e4cfb2e8291d, first submit)
+- **How was working on this job in our code base?** The H384 digest brief and READ_WILLIAMS_FEEDBACK.py bundles made grouping the 10 worker entries and diagnosing the huge snap dot in 182954/183325 straightforward; the integrator's queue ruling on SNAP_MARKER_PX let us ship the fix cleanly in the same job.
+- **Any improvements you can think of?** Ensure tools/job.py take copies main's brief when start=='origin/main' during an integrate pause, and add a static harness._* helper check for viewport tests written under napkin-no-windows.
