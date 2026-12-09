@@ -1,6 +1,6 @@
 ### H404 — Trim the coder's start-up brief: what coders use, newest first, with times (T176)
 
-Author: Claude (integrator) | Date: 2026-12-09 | Status: queued (after H403) | For: small
+Author: Claude (integrator) | Date: 2026-12-09 | Status: open | For: small
 
 Item: T176
 Kind: workflow (start-up brief)
