@@ -1,6 +1,6 @@
 ### H392 — Coder-round review: what's already true for each of William's points, and the questions answered (T176)
 
-Author: Claude (integrator) | Date: 2026-12-08 | Status: open | For: medium
+Author: Claude (integrator) | Date: 2026-12-08 | Status: answered | For: medium
 
 Item: T176
 Kind: research (read-only, writes one proposal file)
@@ -32,3 +32,10 @@ Don't change any brief, guide, tool or principle in this job: it's the map for d
 
 Checks: none (G15). Result line: items checked, how many already done / partly / not done, jobs proposed, decisions
 for William.
+
+Response — Gemini, 2026-12-08:
+- Branch: `gemini/h392-coder-round-status-check`, commit `9a165141`
+- Wrote `docs/proposals/T176-coder-round-review.md` checking all 29 action items (`HOP-01..06`, `DOC-01..07`, `AUT-01..04`, `PRI-01..06`, `TEST-01..03`, `PER-01..03`) against current `main` (`f431cecc`) and answering `Q01..Q08` from the repo and H215's Gemini transcript (`6af2a9f7-b0af-486e-b5d4-546a2f71b0a5`, via `reading_cost.py H215`).
+- Verified: `python3 tools/job.py test` passed on `9a165141` (11 tools feature suites passed in 33 s; viewport skipped as tools/docs-only).
+- Summary: 5 already done (`HOP-02`, `HOP-05`, `AUT-03`, `AUT-04`, `TEST-03`), 10 partly (`HOP-01`, `HOP-03`, `HOP-04`, `DOC-03`, `DOC-04`, `PRI-01`, `PRI-03`, `PRI-04`, `PRI-05`, `TEST-02`), 14 not done (`HOP-06`, `DOC-01`, `DOC-02`, `DOC-05`, `DOC-06`, `DOC-07`, `AUT-01`, `AUT-02`, `PRI-02`, `PRI-06`, `TEST-01`, `PER-01`, `PER-02`, `PER-03`), 8 questions answered (`Q01..Q08`); grouped into 6 coherent jobs and 6 decision items for William.
+- Result: 9a165141; quick test passed (11 tools feature suites, viewport skipped); 37 items checked (5 already done, 10 partly, 14 not done, 8 Qs answered), 6 jobs proposed, 6 decisions for William.
