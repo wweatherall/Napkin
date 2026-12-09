@@ -388,6 +388,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T317 | Click blank space to leave a group: in Select tool, clicking empty space outside the gr... | Done |
 | T319 | Distance box keeps last move distance highlighted in blue: after a Move, show the last ... | Done |
 | T321 | Edit a fillet's radius afterwards (and per corner): let William widen or adjust a fille... | Done |
+| T322 | Push/pull on a filleted edge / keeping fillets last in FreeCAD's order: decide how push... | Done |
 
 ## Details
 

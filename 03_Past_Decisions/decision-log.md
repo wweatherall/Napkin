@@ -453,7 +453,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T312 | Board history scrubbing in Properties: allow stepping through a board's FreeCAD feature... | Open |
 | T318 | Viewport lag feeling on wall mount.FCStd: investigate hover/pick/snap frame cost on fil... | On the board (H400) |
 | T320 | Leftover region line after pull and faint fillet edge highlight: drawn line r16 from th... | On the board (H401) |
-| T322 | Push/pull on a filleted edge / keeping fillets last in FreeCAD's order: decide how push... | Open |
 | T323 | Per-object undo tree with merging (William, 2026-12-09, from T312): each object keeps i... | Open |
 | T324 | Read the coders' journals for what each enjoys and how they work, and let the hopper le... | Open |
 
