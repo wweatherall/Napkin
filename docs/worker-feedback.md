@@ -754,3 +754,7 @@
 ### 2026-12-09 11:41 — H397 (gemini, 1a22d0a8-ac9c-4b59-8cda-40c723522308, first submit)
 - **How was working on this job in our code base?** The H397 brief was crisp and directly pointed to the root cause (edge_direction missing on curved faces), and running quicktest.sh --section guides --viewport-only gave a 2-second loop.
 - **Any improvements you can think of?** Nothing needed for H397; everything worked smoothly.
+
+### 2026-12-09 13:02 — H400 (gemini, d2d96917-9600-4fd8-82e1-fbaf4c1da27b, first submit)
+- **How was working on this job in our code base?** The first --scope answer came back in 20 s and let me fix the real 100 ms/frame Move drag bottleneck in move_tool.gd; the second --scope wait timed out at 20 min before relaunch, after which using ctx.model.edges() turned out to be an even cleaner fix within approved scope.
+- **Any improvements you can think of?** Consider letting --heavytest (or a --probetest flag) accept a custom script path or adding a tiny built-in frame-stage profiler hook so performance jobs do not have to copy and patch viewport/ into scratch/.
