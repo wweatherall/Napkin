@@ -79,6 +79,19 @@ func _rebuild() -> void:
 	scroll_vertical = 0
 
 
+func _group_texture() -> Texture2D:
+	var path := "res://icons/group.svg"
+	if FileAccess.file_exists(path):
+		var img := Image.new()
+		if img.load_svg_from_string(FileAccess.get_file_as_string(path), 2.0) == OK:
+			group_icon = ImageTexture.create_from_image(img)
+			return group_icon
+	if ResourceLoader.exists(path):
+		group_icon = load(path)
+		return group_icon
+	return null
+
+
 func _add_row(text: String, index: int, height: float, is_group := false) -> void:
 	var button := Button.new()
 	button.focus_mode = Control.FOCUS_NONE
@@ -94,7 +107,7 @@ func _add_row(text: String, index: int, height: float, is_group := false) -> voi
 	label.offset_left = 8.0 + (GROUP_ICON_WIDTH if is_group else 0.0)
 	label.offset_right = -8.0
 	if is_group:
-		var tex: Texture2D = group_icon if group_icon != null else load("res://icons/group.svg")
+		var tex: Texture2D = group_icon if group_icon != null else _group_texture()
 		if tex != null:
 			var icon_rect := TextureRect.new()
 			icon_rect.texture = tex
