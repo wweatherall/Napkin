@@ -425,7 +425,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T165 | User test for William, one day after the fit rulings are built (I76, I77): try fits und... | Open |
 | T167 | William's notes from a session in Napkin (2026-11-28), as written: blue is select & 2D ... | Parked |
 | T168 | Keep the array when one copy inside it is moved: a FreeCAD array that holds a per-copy ... | Parked |
-| T176 | Go through the start-up briefs (02_Habits/REMEMBER_WHO_YOU_ARE.py: the integrator's, th... | On the board (H391) |
+| T176 | Go through the start-up briefs (02_Habits/REMEMBER_WHO_YOU_ARE.py: the integrator's, th... | On the board (H391, H392) |
 | T177 | Path link arrays: let Napkin lay copies of a board along a drawn path, as a FreeCAD Dra... | Parked |
 | T178 | Component history: a read-only list of the selected object's edits with a preview of ea... | Parked |
 | T179 | Human names in the FreeCAD file: William goes through the objects and properties Napkin... | Open |
