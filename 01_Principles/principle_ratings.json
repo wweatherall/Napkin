@@ -36,12 +36,6 @@
    "id": "napkin G03",
    "text": "Work as SketchUp does, and as a Mac app does, unless there's a reason not to; a decision that departs from SketchUp says why."
   },
-  "a4cacff8de44": {
-   "rating": 1016.0,
-   "comparisons": 3,
-   "id": "napkin G02",
-   "text": "The .FCStd file is the model: every action becomes ordinary, editable FreeCAD features, and Napkin is a view of them."
-  },
   "c7469ea24127": {
    "rating": 999.29,
    "comparisons": 2,
@@ -71,6 +65,12 @@
    "comparisons": 3,
    "id": "napkin G08",
    "text": "Refer to geometry by position and direction, never by FreeCAD's internal element numbers."
+  },
+  "d31d21a09a25": {
+   "rating": 1016.0,
+   "comparisons": 3,
+   "id": "napkin G02",
+   "text": "The .FCStd file is the model: every action becomes ordinary, editable FreeCAD features, and Napkin is a view of them."
   }
  },
  "answers": [
@@ -105,7 +105,7 @@
    "when": "2026-11-26 22:08"
   },
   {
-   "a": "a4cacff8de44",
+   "a": "d31d21a09a25",
    "b": "fa60aab189bd",
    "score_a": 1.0,
    "when": "2026-11-26 22:10"
@@ -135,7 +135,7 @@
    "when": "2026-11-26 22:12"
   },
   {
-   "a": "a4cacff8de44",
+   "a": "d31d21a09a25",
    "b": "3fa59e25b2a2",
    "score_a": 0.0,
    "when": "2026-11-26 22:12"
@@ -172,7 +172,7 @@
   },
   {
    "a": "9cbbafbb8f03",
-   "b": "a4cacff8de44",
+   "b": "d31d21a09a25",
    "score_a": 0.0,
    "when": "2026-11-26 22:13"
   },
