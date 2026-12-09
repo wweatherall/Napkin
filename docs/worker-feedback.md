@@ -771,3 +771,7 @@
 ### 2026-12-09 14:01 — H406 (gemini, 5eb197fa-d0aa-49e5-a295-54a0cf98f39e, first submit)
 - **How was working on this job in our code base?** Clean, quick digest of 16 worker-feedback entries; checking main directly showed several points (H384, H385, H390, H395, quicktest --viewport-only) were already fixed or documented.
 - **Any improvements you can think of?** None for this digest brief.
+
+### 2026-12-09 14:18 — H407 (gemini, 6d63d1cf-cce9-4ab0-b511-2087b692537e, first submit)
+- **How was working on this job in our code base?** Shared Push/Pull's 0.5 mm aligned-plane fallback in viewport/tools/tool.gd (snap_to_face_plane + point_in_tri) across push_tool.gd, line_tool.gd, and arc_tool.gd, documented in viewport/tools/CLAUDE.md, and added z = 1234.567 mm Line/Arc + 0.05 mm offset quick checks in viewport/tests/quick/line.gd. Brief was clear; asking --scope early resolved putting the helper in tool.gd.
+- **Any improvements you can think of?** Brief Touches could include tool.gd/push_tool.gd/tools/CLAUDE.md when requesting a shared helper from tool.gd or push_tool.gd.
