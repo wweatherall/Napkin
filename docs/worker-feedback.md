@@ -701,3 +701,7 @@
 ### 2026-12-08 19:42 — H384 (gemini, d0f89ca2-8e51-4703-b322-e4cfb2e8291d, first submit)
 - **How was working on this job in our code base?** The H384 digest brief and READ_WILLIAMS_FEEDBACK.py bundles made grouping the 10 worker entries and diagnosing the huge snap dot in 182954/183325 straightforward; the integrator's queue ruling on SNAP_MARKER_PX let us ship the fix cleanly in the same job.
 - **Any improvements you can think of?** Ensure tools/job.py take copies main's brief when start=='origin/main' during an integrate pause, and add a static harness._* helper check for viewport tests written under napkin-no-windows.
+
+### 2026-12-08 22:01 — H387 (gemini, 969ef288-e65b-4f04-bc85-0e64749bc6a6, first submit)
+- **How was working on this job in our code base?** Smooth, well-scoped tooling job; tools/test_featuretest.py and tools/test_godot_logging.py immediately caught that synthetic test repos don't have viewport/tests/harness.gd so parsecheck.sh needed a guard.
+- **Any improvements you can think of?** None — the brief's 5 items and checks were clear and self-contained.
