@@ -310,6 +310,10 @@ class SelectionCapability extends _Capability:
 		"""Enter the assembly or array this board is in (Select's double-click)."""
 		_sel.enter_context_of(body)
 
+	func leave() -> void:
+		"""Leave the entered assembly, row or component one level."""
+		_sel.leave_context()
+
 
 # ---------------------------------------------------------------- the op list (document.gd)
 class DocumentCapability extends _Capability:

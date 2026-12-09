@@ -1,7 +1,7 @@
 extends "res://tools/tool.gd"
 ## Select (Space): click a drawing or a board (from outside, its whole assembly or array row) to select it; Shift-click adds or
 ## removes; click empty space to clear. Inside a board, pick geometry and grow the pick with repeated clicks.
-## Double-click enters an edit level; Esc clears geometric picks before leaving.
+## Double-click enters an edit level; Esc clears geometric picks before leaving, or plain-click empty space outside it.
 ##
 ## Context-only: left-to-right box requires all projected triangles contained; right-to-left tests intersection.
 ## Entry points: Tool event methods, box_ids.
@@ -18,7 +18,7 @@ var _growth_step := 0
 
 
 func hint() -> String:
-	return "Select: click or drag a box (right = enclosed, left = crossing), Shift adds. Double-click a group, array or linked copy to edit inside it. Cmd+G groups"
+	return "Select: click or drag a box (right = enclosed, left = crossing), Shift adds. Double-click a group, array or linked copy to edit inside it; click outside to leave. Cmd+G groups"
 
 
 func mouse_moved(screen: Vector2) -> void:
@@ -96,7 +96,7 @@ func click(screen: Vector2) -> void:
 
 
 func _click(screen: Vector2, native_double: bool) -> void:
-	anchor = screen; pressed = true; dragging = false
+	anchor = screen; pressed = true; dragging = false; _leave_on_release = false
 	before = ctx.selection.ids()
 	before_edges = ctx.selection.edges()
 	before_faces = ctx.selection.faces()
@@ -115,7 +115,9 @@ func _click(screen: Vector2, native_double: bool) -> void:
 		return
 	var unit := ctx.selection.unit_of(bid)
 	if unit.is_empty():
-		if not additive: ctx.selection.set_ids([])
+		if not additive:
+			ctx.selection.set_ids([])
+			_leave_on_release = ctx.selection.context() != "" and not _in_entered_screen_rect(screen)
 		return
 	var ids: Array = unit["bodies"].duplicate()
 	if ids.has(bid):
@@ -141,6 +143,7 @@ var anchor := Vector2.ZERO
 var pressed := false
 var dragging := false
 var additive := false
+var _leave_on_release := false
 var before: Array = []
 var before_edges: Array = []
 var before_faces: Array = []
@@ -155,12 +158,28 @@ func reset() -> void:
 		if before_edges.is_empty() and before_faces.is_empty(): ctx.selection.set_ids(before)
 		else: ctx.selection.set_parts(before_edges, before_faces)
 	_last_part = {}
+	_leave_on_release = false
 	pressed = false; dragging = false
 	ctx.view.clear_selection_box()
 
 
 func _show_box(screen: Vector2) -> void:
 	ctx.view.selection_box(anchor, screen)
+
+
+func _in_entered_screen_rect(screen: Vector2) -> bool:
+	var lo := Vector2(INF, INF)
+	var hi := -lo
+	var any := false
+	for b in ctx.model.body_ids():
+		if not ctx.selection.in_context(b) or ctx.selection.is_hidden(b): continue
+		for v in ctx.model.triangles(b):
+			var p := ctx.pick.project(v)
+			if p["behind"]: continue
+			any = true
+			lo = lo.min(p["screen"])
+			hi = hi.max(p["screen"])
+	return any and Rect2(lo, hi - lo).has_point(screen)
 
 
 func release(screen: Vector2) -> void:
@@ -173,6 +192,9 @@ func release(screen: Vector2) -> void:
 			for b in before:
 				if not ids.has(b): ids.append(b)
 		ctx.selection.set_ids(ids, true)
+	elif _leave_on_release:
+		ctx.selection.leave()
+	_leave_on_release = false
 	pressed = false; dragging = false
 	ctx.view.clear_selection_box()
 

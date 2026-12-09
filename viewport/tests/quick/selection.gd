@@ -143,6 +143,7 @@ func run() -> void:
 
 	await _select_drawings()
 	await _select_board_geometry()
+	await _click_outside_leaves_group()
 
 
 func _select_drawings() -> void:
@@ -280,3 +281,46 @@ func _select_board_geometry() -> void:
 	await harness._click_at(top)
 	harness._ok("I93 after leaving, a click selects the board again",
 		selection.entered_board() == "" and selection.ids() == [board] and selection.faces().is_empty())
+
+
+func _click_outside_leaves_group() -> void:
+	var ops := (
+		harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18))
+		+ harness._plank(2, Vector3(200, 0, 0), Vector3(100, 50, 18))
+		+ [{"id": "g1", "type": "make_assembly", "targets": ["b1", "b2"], "new_id": "a1"}]
+	)
+	await harness._fresh("click_outside_leaves_group", ops)
+	await harness._view(Vector3(150, 25, 0), 0, -80, 1.4)
+	m.set_tool("select")
+	var b1 := harness.id("b1")
+	await harness._double_click_at(Vector3(50, 25, 18))
+	harness._ok("T317 double-click enters the group", m.context.begins_with("assembly:"), m.context)
+
+	await harness._click_at(Vector3(50, 25, 18))
+	await harness._click_at(Vector3(150, 25, 9))
+	harness._ok("T317 clicking a gap inside the group's rectangle clears selection and stays inside",
+		m.context.begins_with("assembly:") and m.selection.is_empty(), [m.context, m.selection])
+
+	await harness._click_at(Vector3(50, 25, 18))
+	await harness._key_state(KEY_SHIFT, true)
+	await harness._click_at(Vector3(150, 250, 0))
+	await harness._key_state(KEY_SHIFT, false)
+	harness._ok("T317 Shift-click outside stays inside and keeps selection",
+		m.context.begins_with("assembly:") and m.selection == [b1], [m.context, m.selection])
+
+	var select = m.tools["select"]
+	var lo := Vector2(INF, INF)
+	var hi := -lo
+	for corner in [Vector3(-20, -20, 0), Vector3(120, 70, 18)]:
+		var p := harness._screen_of(corner, Vector2.ZERO)
+		lo = lo.min(p)
+		hi = hi.max(p)
+	select.click(lo)
+	select.mouse_moved(hi)
+	select.release(hi)
+	harness._ok("T317 dragging a box inside the group stays inside and selects",
+		m.context.begins_with("assembly:") and m.selection == [b1], [m.context, m.selection])
+
+	await harness._click_at(Vector3(150, 250, 0))
+	harness._ok("T317 plain click on empty space outside the group leaves to top level and clears selection",
+		m.context == "" and m.selection.is_empty(), [m.context, m.selection])

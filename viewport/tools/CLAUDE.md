@@ -74,7 +74,7 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   Double-click enters an edit level or isolates the clicked linked instance (I69). Inside a board (I93), a click
   picks an edge within the edge snap radius or the face under the cursor. Fast repeats pick the incident or
   adjacent faces, then the whole board. Cmd-click toggles a pick. Esc cancels a box or clears geometry before
-  leaving. Delete acts on the reusable board and drawing selection (T34).
+  leaving, and a plain click on empty space outside the entered level's screen rectangle clears and leaves. Delete acts on the reusable board and drawing selection (T34).
 - `paint_tool.gd` (no key yet, Q14; context-only, H065): paints the Wood menu's wood; a linked board paints its family. T turns grain.
 - `rect_tool.gd` (R): click a face or the ground, then click or type `width, height` (or press-and-drag, I43). Its
   second corner ignores snaps that would leave a side at zero (I44).
