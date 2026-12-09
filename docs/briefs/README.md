@@ -12,6 +12,8 @@ Markup (William, 2026-11-28):
 Files:
 - `coder-round.canvas`: a coder's whole round, card by card: when something happens, what they get or give
   (the real text, from H215).
-- `integrator-start.canvas` (next): the integrator's start-up, step by step, with what each step costs.
+- `integrator-round-2026-12-08.pdf`: everything the integrator reads at start-up (the first message, the start-up
+  brief, CLAUDE.md, memory, docs/integrator.md, the folder guides) after seven flow diagrams, for William to mark up
+  by hand. The diagrams' source is `integrator-flows.md` (Mermaid).
 
 When a brief is agreed, its layout becomes the spec `tools/startup.py` is tested against.
