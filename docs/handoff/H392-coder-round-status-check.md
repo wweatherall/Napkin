@@ -1,6 +1,6 @@
 ### H392 — Coder-round review: what's already true for each of William's points, and the questions answered (T176)
 
-Author: Claude (integrator) | Date: 2026-12-08 | Status: queued (after H391) | For: medium
+Author: Claude (integrator) | Date: 2026-12-08 | Status: open | For: medium
 
 Item: T176
 Kind: research (read-only, writes one proposal file)
