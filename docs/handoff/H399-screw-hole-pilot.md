@@ -12,7 +12,7 @@ of how to implement in a way that fits with existing implementations of features
 through (+ Chamfer for a countersink); ops live in worker/ (one module per op, contracts in worker/model.py), tools in
 viewport/tools/ (Circle's gesture, variants as in H354).
 
-Touches: docs/proposals/T311-screw-hole.md (new), probes/ (new probe scripts)
+Touches: docs/proposals/T311-screw-hole.md (new), probes/H399-hole.py (new)
 
 Request: probe PartDesign::Hole in freecadcmd (`tools/freecad_probe.py`): what it takes (a sketch with circles or
 points, depth types, countersink/counterbore, standard sizes, threads modelled or cosmetic), what it saves, how it

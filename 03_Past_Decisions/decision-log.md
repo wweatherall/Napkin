@@ -49,7 +49,7 @@ One subject per decision; the Decisions column is generated.
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09 |
 | Materials | Wood cards, grain and painting. | A05, I91, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, I68, P06 |
-| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P81, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98, P99, P100, P102 |
+| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P81, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98, P99, P100, P102, P103 |
 
 ## Principles
 
@@ -372,6 +372,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | P99 | Heavy test processes share the machine's test lanes: at most TEST_LANES (6) run at once... | Active |
 | P100 | William's drawings saved on main (.FCStd under 04_Napkin_Drawings, new or changed) are ... | Active |
 | P102 | William's feedback bundles (H366) ride the worker-feedback digest (P93): each digest jo... | Active |
+| P103 | Coders make behaviour choices themselves: take your best guess from the principles and ... | Active |
 
 ## Open questions
 
@@ -425,7 +426,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T165 | User test for William, one day after the fit rulings are built (I76, I77): try fits und... | Open |
 | T167 | William's notes from a session in Napkin (2026-11-28), as written: blue is select & 2D ... | Parked |
 | T168 | Keep the array when one copy inside it is moved: a FreeCAD array that holds a per-copy ... | Parked |
-| T176 | Go through the start-up briefs (02_Habits/REMEMBER_WHO_YOU_ARE.py: the integrator's, th... | Open |
+| T176 | Go through the start-up briefs (02_Habits/REMEMBER_WHO_YOU_ARE.py: the integrator's, th... | On the board (H402, H403, H404) |
 | T177 | Path link arrays: let Napkin lay copies of a board along a drawn path, as a FreeCAD Dra... | Parked |
 | T178 | Component history: a read-only list of the selected object's edits with a preview of ea... | Parked |
 | T179 | Human names in the FreeCAD file: William goes through the objects and properties Napkin... | Open |
@@ -449,7 +450,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T303 | Big-model speed check: a 200-board micro-benchmark in tools/ so a data-model or sync jo... | Parked |
 | T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |
 | T311 | Countersunk screw holes (William, feedback 2026-12-08 211935: 'one more feature in orde... | On the board (H399) |
-| T312 | Board history scrubbing in Properties: allow stepping through a board's FreeCAD feature... | Open |
+| T312 | Board history scrubbing in Properties: allow stepping through a board's FreeCAD feature... | On the board (H405) |
 | T313 | Guide tool parallel guide near fillets: dragging from a filleted corner on b1 starts a ... | On the board (H397) |
 | T314 | Guide tool arrow-key axis locks: respond to Right/Left/Up axis locks just like Move too... | On the board (H396) |
 | T316 | Multi-scale fractal-like zoom lines: explore zooming in/out where fine line clusters me... | On the board (H398) |
@@ -459,6 +460,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T321 | Edit a fillet's radius afterwards (and per corner): let William widen or adjust a fille... | On the board (H393) |
 | T322 | Push/pull on a filleted edge / keeping fillets last in FreeCAD's order: decide how push... | On the board (H394) |
 | T323 | Per-object undo tree with merging (William, 2026-12-09, from T312): each object keeps i... | Open |
+| T324 | Read the coders' journals for what each enjoys and how they work, and let the hopper le... | Open |
 
 ## Tunables
 

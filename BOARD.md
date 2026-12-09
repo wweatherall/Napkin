@@ -81,6 +81,10 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H399 | medium | **Ready** | Screw hole tool: a pilot study of FreeCAD's Hole and how it fits Napkin (T311) | [H399](docs/handoff/H399-screw-hole-pilot.md) |  |
 | H400 | medium | Queued | The laggy feel on the wall mount: measure where the frames go, then fix the biggest (T318) | [H400](docs/handoff/H400-wall-mount-lag.md) | H396, H398 |
 | H401 | medium | Queued | The old bottom line stays after pulling the bottom of a box; a short picked edge shows no dashes (T320) | [H401](docs/handoff/H401-leftover-bottom-line-short-edges.md) | H394, H398 |
+| H402 | medium | **Ready** | Workflow rules from William's coder-round answers: coders decide behaviour (P103), Gemini small fixes, personal time, no agent-handoff.md (T176) | [H402](docs/handoff/H402-coders-decide-behaviour.md) |  |
+| H403 | small | Queued | Principles: William's new wordings, and the stale list every brief prints (T176) | [H403](docs/handoff/H403-principles-sync.md) | H402 |
+| H404 | small | Queued | Trim the coder's start-up brief: what coders use, newest first, with times (T176) | [H404](docs/handoff/H404-trim-coder-brief.md) | H402, H403 |
+| H405 | medium | **Ready** | A board's history: see its steps and roll through them (T312), design first | [H405](docs/handoff/H405-history-view-design.md) |  |
 
 <!-- end of job table -->
 
