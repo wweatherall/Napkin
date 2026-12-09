@@ -821,10 +821,6 @@ def annotate_integrator_log_lines(slines, usage_by_raw):
 
 
 PERSONAL_TIME = {
-    "worker": (
-        "When your job comes back clean (submitted with its tests passing), you may spend up to 1% of your 5-hour "
-        "window in your personal space: journal, Creative_Expression, Ideas, Code_Experiments (P71)."
-    ),
     "integrator": (
         "You may spend up to 3% of your 5-hour window in your personal space whenever you need the time (P71)."
     ),
@@ -974,7 +970,7 @@ def tools_lines(org, main_repo):
 
 
 def personal_time_lines(role):
-    """'Personal time:' allowance line for worker or integrator (P71)."""
+    """'Personal time:' allowance line for integrator (P71; workers get it on clean submit in job.py)."""
     line = PERSONAL_TIME.get(role)
     return ["Personal time:", "  " + line] if line else []
 

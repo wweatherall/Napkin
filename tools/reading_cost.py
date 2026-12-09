@@ -708,7 +708,7 @@ class Repository:
 def classify_job(files):
     if files is None:
         return "unknown"
-    bookkeeping = {"BOARD.md", "docs/agent-handoff.md", "docs/handoff-archive.md", "docs/worker-feedback.md",
+    bookkeeping = {"BOARD.md", "docs/handoff-archive.md", "docs/worker-feedback.md",
                    "ARCHITECTURE.md", "docs/dependency-map.md"}
     content = {p for p in files if p not in bookkeeping and not p.startswith("docs/handoff/")}
     domains = set()

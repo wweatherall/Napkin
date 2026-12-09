@@ -805,6 +805,31 @@ check("--continue after P44 stop with nothing else changed commits with the chan
       and "agent/p44" not in sh(root, "git", "branch").stdout, said + merge_body)
 shutil.rmtree(root); shutil.rmtree(bare)
 
+# 10d. Behaviour choices (P103): printed under 'for you now:' and recorded in the merge commit without a P44 pause.
+check("behaviour_choices ignores fenced code blocks and joins wrapped lines",
+      integrate.behaviour_choices(
+          "## Response\n\n```text\nBehaviour choices: inside fence\n```\n"
+          "Behaviour choices: kept last value selected; G03 SketchUp feel\n  and Mac accent colour\n"
+          "- Behaviour choices: Esc clears selection; G05\nResult: ok\n"
+      ) == ["kept last value selected; G03 SketchUp feel and Mac accent colour", "Esc clears selection; G05"])
+root, _ = brief_repo(
+    "### H083 — T1: behaviour choice job\n\nAuthor: Gemini | Status: answered\n\n"
+    "Request: do X.\n\nResponse — Gemini, 2026-12-09:\nDone.\n\n"
+    "Behaviour choices: kept last value selected; G03 SketchUp feel\n"
+    "Result: abc1234; test_integrate passes; P103\n"
+)
+rc, said = run_integrate("agent/p44", "--as", "tester", "--no-gate")
+idx = said.find("for you now:")
+merge_sha = sh(root, "git", "log", "-1", "--format=%H", "--merges").stdout.strip()
+merge_body = sh(root, "git", "log", "-1", "--format=%B", merge_sha).stdout
+check("Behaviour choices prints under 'for you now:' and records in merge commit without stopping",
+      rc == 0 and idx >= 0
+      and "  H083: behaviour: kept last value selected; G03 SketchUp feel" in said[idx:]
+      and "staged, not committed" not in said
+      and "Behaviour choices (H083): kept last value selected; G03 SketchUp feel" in merge_body
+      and not os.path.exists(integrate.state_file(root)), said + merge_body)
+shutil.rmtree(root)
+
 # 11. Passive job-usage merge hook in clean_up_job (H124 / T117).
 usage_tmp = tempfile.mkdtemp(prefix="integrate-usage-")
 usage_log = os.path.join(usage_tmp, "usage.log")

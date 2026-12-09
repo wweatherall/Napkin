@@ -38,7 +38,7 @@ TAKEN = re.compile(r"^([A-Z]+)(\d+)[a-z]*$")
 LOG = sort_decision_log.LIVE
 ARCHIVE = sort_decision_log.ARCHIVE
 ENTRY_FOLDERS = [sort_decision_log.RULINGS_DIR, sort_decision_log.WORK_DIR, sort_decision_log.QUESTIONS_DIR]
-ID_FILES = [LOG, ARCHIVE, "docs/agent-handoff.md", "docs/handoff-archive.md"]
+ID_FILES = [LOG, ARCHIVE, "docs/handoff-archive.md"]
 HISTORY_FILES = (ARCHIVE, "docs/handoff-archive.md")
 SKIP = {"tools/test_*.py"}   # test fixtures are written with real placeholders, not records
 
