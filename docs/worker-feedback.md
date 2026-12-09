@@ -764,3 +764,7 @@
 ### 2026-12-09 13:37 — H401 (gemini, 4d3cff07-742e-4a88-87f1-4114e0d90f05, first submit)
 - **How was working on this job in our code base?** The brief pointed directly to 2026-12-08 210807/ops.json and 211323, which made reproducing the exact seam in freecadcmd immediate. Note that line.gdshader needed a one-line call-site update alongside line.gdshaderinc (covered by P73).
 - **Any improvements you can think of?** No friction; having READ_WILLIAMS_FEEDBACK.py and freecad_probe.py available made root-causing the float32 ULP tilt fast.
+
+### 2026-12-09 14:01 — H406 (gemini, 5eb197fa-d0aa-49e5-a295-54a0cf98f39e, first submit)
+- **How was working on this job in our code base?** Clean, quick digest of 16 worker-feedback entries; checking main directly showed several points (H384, H385, H390, H395, quicktest --viewport-only) were already fixed or documented.
+- **Any improvements you can think of?** None for this digest brief.
