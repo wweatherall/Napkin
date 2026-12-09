@@ -90,7 +90,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H401 | medium | Queued | The old bottom line stays after pulling the bottom of a box; a short picked edge shows no dashes (T320) | [H401](docs/handoff/H401-leftover-bottom-line-short-edges.md) | H394 |
 | H403 | small | **Ready** | Principles: William's new wordings, and the stale list every brief prints (T176) | [H403](docs/handoff/H403-principles-sync.md) |  |
 | H404 | small | Queued | Trim the coder's start-up brief: what coders use, newest first, with times (T176) | [H404](docs/handoff/H404-trim-coder-brief.md) | H403 |
-| H405 | medium | **Done**: for review (gemini) | A board's history: see its steps and roll through them (T312), design first | [H405](docs/handoff/H405-history-view-design.md) |  |
 
 <!-- end of job table -->
 

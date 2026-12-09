@@ -747,4 +747,6 @@
 - **How was working on this job in our code base?** Clean research pilot brief; probing PartDesign::Hole directly in freecad_probe.py made every design trade-off clear.
 ### 2026-12-09 10:27 — H402 (gemini, b68c49f0-8f31-47c4-973e-f96f9480bc9d, first submit)
 - **How was working on this job in our code base?** Smooth and clear brief: all four workflow updates had exact file/line pointers and test_integrate.py/test_number_ids.py caught everything fast.
+### 2026-12-09 10:31 — H405 (gemini, 2f5e47f1-29ac-47c8-975b-092f48510a82, first submit)
+- **How was working on this job in our code base?** Probed FreeCAD PartDesign::Body Tip rollback/forward, saving with Tip moved, editing/inserting at earlier steps, and journal-to-feature mapping in probes/H405-board-history.py; wrote docs/proposals/T312-board-history.md with UI placement, plain-language step names, controls, ghosted preview, T323 handoff, save behaviour, ASCII mock-up, and 4 questions for William.
 - **Any improvements you can think of?** none
