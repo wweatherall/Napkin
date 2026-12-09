@@ -1,6 +1,6 @@
 ### H391 — Transcribe William's handwritten markup of the coder's round (T176)
 
-Author: Claude (integrator) | Date: 2026-12-08 | Status: open | For: medium, gemini
+Author: Claude (integrator) | Date: 2026-12-08 | Status: answered | For: medium, gemini
 
 Item: T176
 Kind: transcription (docs)
@@ -29,3 +29,11 @@ Request:
 4. Add the two files to the Files list in `docs/briefs/README.md`.
 
 Checks: none (G15). Result line: pages read, pages with marks, marks transcribed, words you couldn't read.
+
+Response (Gemini, 2026-12-08):
+Rendered all 113 pages of `docs/briefs/coder-round-full-markup-2026-12-08.pdf` to PNGs in `scratch/pages/` via PDFKit (`osascript -l JavaScript`) and read every page.
+- Wrote `docs/briefs/coder-round-full-markup.md` with every mark on all 18 marked pages (`p1`–`p7`, `p9`–`p13`, `p36`, `p46`, `p51`, `p59`, `p75`, `p81`), one line listing all 95 unmarked pages, and `## Themes` grouping William's marks.
+- Added `coder-round-full-markup-2026-12-08.pdf` and `coder-round-full-markup.md` to the Files list in `docs/briefs/README.md`.
+- Checks: none (G15, docs-only transcription).
+
+Result: 113 pages read, 18 pages with marks, 58 marks transcribed, 0 words couldn't read.
