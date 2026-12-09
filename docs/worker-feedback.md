@@ -718,3 +718,7 @@
 ### 2026-12-08 22:46 — H389 (gemini, ceebbf81-0be1-4b1a-ad38-2a1ee3303d49, first submit)
 - **How was working on this job in our code base?** Clear brief and feedback bundle; replaying the 23 ops from 2026-12-08 205545 reproduced the exact coplanar_region miss on the first try.
 - **Any improvements you can think of?** line_tool.gd:94 and arc_tool.gd:150 have similar absf((p - pt).dot(n)) < GEOMETRY_TOLERANCE_MM checks against PhysicsDirectSpaceState3D raycast hits, which can miss when float32 raycast quantization exceeds 0.001 mm.
+
+### 2026-12-08 22:53 — H390 (gemini, b139bb97-b084-4cac-a3ee-d056ef3e597f, first submit)
+- **How was working on this job in our code base?** The brief was clear and well-scoped; only viewport/tool_context.gd and viewport/test_tool_context.gd needed a mechanical P73 addition to expose leave() on ctx.selection.
+- **Any improvements you can think of?** Including viewport/tool_context.gd in Touches when a tool needs a new method from selection.gd or presenter.gd would save a P73 note.

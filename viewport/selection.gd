@@ -7,7 +7,7 @@ extends Node
 ##
 ## From outside, a board in an assembly stands for the whole assembly, and a copy in an array for its whole row
 ## (T20, I32). Double-click (Select) enters one: the rest greys out and can't be picked; new boards drawn inside
-## join the assembly; inside an array a copy moves alone (it leaves the row). Esc clears the selection, then leaves.
+## join the assembly; inside an array a copy moves alone (it leaves the row). Esc or clicking empty space outside leaves.
 ## Hide (T28, I37) is an ordinary undoable op ("hide", saved as each board's SSHidden), so the hidden set follows
 ## from the ops at once: hide and its undo show at once.
 ##
