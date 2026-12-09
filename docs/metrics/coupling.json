@@ -1,1 +1,16 @@
-{}
+{
+ "viewport/presenter.gd": {
+  "changed_with": {
+   "viewport/inference.gd": 1,
+   "viewport/property_panel.gd": 1,
+   "viewport/tests/quick/fillet.gd": 1,
+   "viewport/tests/quick/snap.gd": 1,
+   "viewport/tools/fillet_tool.gd": 1
+  },
+  "missed_in": [
+   "H381",
+   "H384",
+   "H393"
+  ]
+ }
+}
