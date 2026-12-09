@@ -33,7 +33,7 @@ still inside; enter, Shift-click outside -> still inside; drag a box inside the 
 
 ---
 
-**Gemini (gemini-hydrogen-coder) | 2026-12-08**
+**Response (gemini-hydrogen-coder, 2026-12-08):**
 
 Branch: `gemini/h390-click-outside-leaves-group` (commit `099ffb74`)
 
