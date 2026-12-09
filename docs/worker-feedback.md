@@ -767,3 +767,7 @@
 ### 2026-12-09 13:59 — H403 (gemini, 5bee621f-b7bb-4d05-9eb9-ee244cd6de81, first submit)
 - **How was working on this job in our code base?** The scope clarification via job.py wait --scope resolved the G12 vs comitatus P* rulings question in 20 seconds, and pre-commit + test_sort_principles.py + job.py test verified everything cleanly.
 - **Any improvements you can think of?** SORT_PRINCIPLES.py could check for G02-style wording drift between ruling files and principle_ratings.json, or warn when ranking.md is out of sync with Active rulings.
+
+### 2026-12-09 14:01 — H406 (gemini, 5eb197fa-d0aa-49e5-a295-54a0cf98f39e, first submit)
+- **How was working on this job in our code base?** Clean, quick digest of 16 worker-feedback entries; checking main directly showed several points (H384, H385, H390, H395, quicktest --viewport-only) were already fixed or documented.
+- **Any improvements you can think of?** None for this digest brief.

@@ -85,7 +85,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H404 | small | **Ready** | Trim the coder's start-up brief: what coders use, newest first, with times (T176) | [H404](docs/handoff/H404-trim-coder-brief.md) |  |
-| H406 | small | **Done**: for review (gemini) | Worker feedback digest: 16 entries | [H406](docs/handoff/H406-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
