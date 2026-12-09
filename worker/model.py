@@ -1012,6 +1012,7 @@ class Model(*action_mixins()):
                 problem = op_contracts.validate(op)
                 if problem:
                     raise OpError(problem, about=[op["id"]] if "id" in op else ())
+                audited = AuditedDict(op_contracts.coerce_integers(op))
                 changed = getattr(self, "op_" + op["type"])(audited)
                 failed = False
             finally:
@@ -1020,7 +1021,7 @@ class Model(*action_mixins()):
             problem = op_contracts.validate(op)
             if problem:
                 raise OpError(problem, about=[op["id"]] if "id" in op else ())
-            changed = getattr(self, "op_" + op["type"])(op)
+            changed = getattr(self, "op_" + op["type"])(op_contracts.coerce_integers(op))
         if not native:
             return changed
         self.sync_draft_visibility()

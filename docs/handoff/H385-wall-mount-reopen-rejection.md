@@ -1,6 +1,6 @@
 ### H385 — William's wall mount loses a board on reopen: new_board with a fit fails "type must be int, not float"
 
-Author: Claude (integrator) | Date: 2026-12-08 | Status: open | For: large
+Author: Claude (integrator) | Date: 2026-12-08 | Status: answered | For: large
 
 Kind: bug (saving / reloading)
 Brief effort: files_read=5 questions=0 revisions=0 full=false
@@ -53,3 +53,22 @@ FreeCAD first: not a FreeCAD feature; note in the response which FreeCAD call ra
 FreeCAD's.
 
 Checks: `tools/TEST_YOUR_CODE_FAST.sh`; the new scenario; `worker/test_op_contracts.py`.
+
+**Response (Gemini, 2026-12-08):**
+
+1. **Root cause & reproduction (`scratch/wall_mount_repro.FCStd`):**
+   - In `04_Napkin_Drawings/wall mount.FCStd` on disk, `NapkinJournal` actually stores `nb2.fit.fit_mode = 0` and `uf1.axis = 2` as JSON integers.
+   - Where they became floats: when the app reopens the file, `worker/serve.py` sends `open.ops` as JSON to Godot, whose `JSON.parse_string()` parses every JSON number as a GDScript `float` (`0.0`, `2.0`). When Godot later sends `sync` (triggering `Session._rebuild` on undo/replay), `JSON.stringify()` writes `0.0` and `2.0`, so Python receives `nb2.fit.fit_mode = 0.0` and `uf1.axis = 2.0`. (`Session._apply` logs `canon(op)`, which uses `_norm()` to print `0.0` as `0` and `2.0` as `2`, hiding the float in `worker.log`.)
+   - Which FreeCAD call raised `TypeError: type must be int, not float`: `worker/plane_fit.py:1151` (`tip.SSMode = mode`, assigning `0.0` to FreeCAD's `App::PropertyInteger` `SSMode`). `nb2` passed `op_contracts.validate` because `FitSpec` only checked `isinstance(val, dict)`, and passed `mode not in range(3)` because `0.0 in range(3)` is `True` in Python. Meanwhile `uf1` failed in `op_contracts.validate` with `unfit: axis must be an integer` because `_is_integer` rejected floats.
+2. **Fix:**
+   - `worker/op_contracts.py`: updated `_is_integer` to accept finite whole-number floats (`val.is_integer()`, still refusing `bool`, non-whole floats, `inf`, and `nan`); validated `fit_mode` inside `FitSpec` (keeping `fit={}` valid); added `coerce_integers(op)` to convert whole-number floats to Python `int` only for `integer`-kind contract fields and `FitSpec.fit_mode`, leaving float fields (`distance`, `radius`, etc.) untouched.
+   - `worker/model.py`: `Model.apply(op)` calls `op_contracts.coerce_integers(op)` right after `op_contracts.validate(op)` passes, covering sync, rebuild, and reopen alike.
+   - `worker/plane_fit.py`: `check_fitted_end` indexes `MODES[int(spec.get("fit_mode", 0))]` so scenario post-checks also handle float `fit_mode`.
+3. **Tests added:**
+   - New scenario: `worker/scenario/99_reopen_float_ints.py` (7 checks: saves a model with `new_board` fit + `unfit`, writes float `fit_mode` and `axis` into the on-disk `NapkinJournal`, reopens and triggers `_rebuild`, verifies `b2` builds with 36 mm height, and checks non-whole floats `0.5` / `2.5` are refused with contract messages).
+   - Contract tests: `worker/test_op_contracts.py` (17 new checks covering whole-number float acceptance, `coerce_integers` without rounding `distance`/`radius`, and rejection of non-whole floats, `inf`, `nan`, `bool`, and out-of-range `fit.fit_mode`).
+4. **Wall mount copy check (untouched in `04_Napkin_Drawings/`):**
+   - Before fix: 17 of 52 ops built (35 failed: `nb2` + 34 ops on `b2`, `b2` missing).
+   - After fix: 52 of 52 ops built (0 failed, `b1`, `b2`, and `b3` all present).
+
+Result: `worker/test_op_contracts.py` 453 passed / 0 failed; `worker/scenario/99_reopen_float_ints.py` 7 passed / 0 failed (full scenario suite 2180 passed / 0 failed); `tools/TEST_YOUR_CODE_FAST.sh` passed (parse 9 s, viewport quick 914 passed / 0 failed, all feature suites 0 failed).

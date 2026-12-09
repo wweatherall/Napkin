@@ -29,7 +29,11 @@ def _is_number(val):
 
 
 def _is_integer(val):
-    return isinstance(val, int) and not isinstance(val, bool)
+    if isinstance(val, bool):
+        return False
+    if isinstance(val, int):
+        return True
+    return isinstance(val, float) and math.isfinite(val) and val.is_integer()
 
 
 def _check_basic_kind(val, kind):
@@ -117,6 +121,16 @@ def _check_kind(val, kind, path):
         return _check_object(val, path, {"axis": "UnitDirection", "angle": "finite number", "center": "Point"})
     if kind == "FacePlane":
         return _check_object(val, path, {"normal": "Direction", "point": "Point"})
+    if kind == "FitSpec":
+        if not isinstance(val, dict):
+            return f"{path} must be an object"
+        if "fit_mode" in val:
+            problem = _check_kind(val["fit_mode"], "integer", f"{path}.fit_mode")
+            if problem:
+                return problem
+            if val["fit_mode"] not in (0, 1, 2):
+                return f"{path}.fit_mode must be one of 0, 1, 2"
+        return None
     if kind == "CutRef":
         return _check_object(val, path, {"body": "nonempty string", "op": "nonempty string"})
     if kind == "PropertySnapshot":
@@ -230,6 +244,36 @@ def validate(op, contracts=None):
         if problem:
             return f"{op_type}: {problem}"
     return None
+
+
+def coerce_integers(op, contracts=None):
+    """Return op with whole-number floats for integer-kind contract fields converted to int."""
+    if not isinstance(op, dict):
+        return op
+    if contracts is None:
+        contracts = _get_contracts()
+    contract = contracts.get(dict.get(op, "type"))
+    if contract is None:
+        return op
+    out = op
+    for fname, spec in contract.get("fields", {}).items():
+        if not dict.__contains__(op, fname):
+            continue
+        val = dict.__getitem__(op, fname)
+        kind = spec["kind"]
+        if kind == "integer" and isinstance(val, float) and math.isfinite(val) and val.is_integer():
+            if out is op:
+                out = dict(op)
+            out[fname] = int(val)
+        elif kind == "FitSpec" and isinstance(val, dict) and "fit_mode" in val:
+            mode = val["fit_mode"]
+            if isinstance(mode, float) and math.isfinite(mode) and mode.is_integer():
+                if out is op:
+                    out = dict(op)
+                fit_copy = dict(val)
+                fit_copy["fit_mode"] = int(mode)
+                out[fname] = fit_copy
+    return out
 
 
 def _has_actions_class(tree):
