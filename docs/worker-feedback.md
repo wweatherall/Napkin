@@ -757,3 +757,7 @@
 ### 2026-12-09 11:32 — H394 (gemini, 5598edf5-b8d5-40cc-aaab-3c28c5578846, first submit)
 - **How was working on this job in our code base?** The brief was clear and well-scoped; probing first immediately revealed both FreeCAD's automatic Base[0] rewiring and the need to resolve pushed faces on the pre-dressup solid. Asking --scope for worker/session.py and viewport/history.gd got a fast, decisive answer that made the dropped-edge status note feel complete.
 - **Any improvements you can think of?** worker/test_scenario.py's --models flag worked great for 1-second iteration, though tools/RUN_ONE_TEST.sh didn't accept scenario files directly; a brief note or forwarding in RUN_ONE_TEST.sh for worker/scenario/*.py would save a small detour.
+
+### 2026-12-09 13:37 — H401 (gemini, 4d3cff07-742e-4a88-87f1-4114e0d90f05, first submit)
+- **How was working on this job in our code base?** The brief pointed directly to 2026-12-08 210807/ops.json and 211323, which made reproducing the exact seam in freecadcmd immediate. Note that line.gdshader needed a one-line call-site update alongside line.gdshaderinc (covered by P73).
+- **Any improvements you can think of?** No friction; having READ_WILLIAMS_FEEDBACK.py and freecad_probe.py available made root-causing the float32 ULP tilt fast.
