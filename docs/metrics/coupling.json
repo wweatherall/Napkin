@@ -1,16 +1,1 @@
-{
- "viewport/presenter.gd": {
-  "changed_with": {
-   "viewport/inference.gd": 1,
-   "viewport/tests/quick/move.gd": 1,
-   "viewport/tests/quick/snap.gd": 1,
-   "viewport/ties.gd": 1,
-   "viewport/tools/move_tool.gd": 1
-  },
-  "missed_in": [
-   "H369",
-   "H381",
-   "H384"
-  ]
- }
-}
+{}
