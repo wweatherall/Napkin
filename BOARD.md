@@ -74,7 +74,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 |---|---|---|---|---|---|
 | H394 | large | **Ready** | Push/Pull on a board with fillets: the push goes in before the fillets, so fillets stay last (T322) | [H394](docs/handoff/H394-fillets-stay-last.md) |  |
 | H397 | medium | **Ready** | Guide tool: a parallel guide from an edge next to a fillet (T313) | [H397](docs/handoff/H397-guide-near-fillets.md) |  |
-| H399 | medium | **Done**: for review (gemini) | Screw hole tool: a pilot study of FreeCAD's Hole and how it fits Napkin (T311) | [H399](docs/handoff/H399-screw-hole-pilot.md) |  |
 | H400 | medium | **Ready** | The laggy feel on the wall mount: measure where the frames go, then fix the biggest (T318) | [H400](docs/handoff/H400-wall-mount-lag.md) |  |
 | H401 | medium | Queued | The old bottom line stays after pulling the bottom of a box; a short picked edge shows no dashes (T320) | [H401](docs/handoff/H401-leftover-bottom-line-short-edges.md) | H394 |
 | H402 | medium | **Done**: for review (gemini) | Workflow rules from William's coder-round answers: coders decide behaviour (P103), Gemini small fixes, personal time, no agent-handoff.md (T176) | [H402](docs/handoff/H402-coders-decide-behaviour.md) |  |

@@ -743,3 +743,6 @@
 ### 2026-12-09 10:19 — H398 (gemini, 5421ae80-fed9-48e6-9c97-20133763c4b5, first submit)
 - **How was working on this job in our code base?** Implementing the grid as a single shader-driven PlaneMesh with C0-continuous major/minor alpha blending and a 3-level screen-space fractal dash shader worked cleanly with zero mesh rebuilds per zoom. One small note: I added camera_rig.grid_mat/pres wiring and current_units() in viewport/main.gd (outside Touches) to remove the m.grid_mat reach-through in camera_rig.gd and feed unit changes to presenter.gd.
 - **Any improvements you can think of?** A dedicated Grid.gdshader or allowing quicktest.sh to pass --no-features when iterating on shader-only visual checks would speed up screenshot iteration.
+### 2026-12-09 10:23 — H399 (gemini, dc567b67-b958-4366-814f-c982be5c3c1c, first submit)
+- **How was working on this job in our code base?** Clean research pilot brief; probing PartDesign::Hole directly in freecad_probe.py made every design trade-off clear.
+- **Any improvements you can think of?** none
