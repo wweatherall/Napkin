@@ -27997,6 +27997,95 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H392",
+      "merge_date": "2026-12-08",
+      "merge_commit": "68897fd2edf65ee57a073e7a7f4d87ea3fb46c37",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "docs only",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T176.md": 4,
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 44,
+        "docs/handoff/H392-coder-round-status-check.md": 34,
+        "docs/proposals/T176-coder-round-review.md": 274,
+        "docs/worker-feedback.md": 4
+      },
+      "changed_file_count": 7,
+      "lines_changed": 363,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "e7282aa5-ec68-478f-bbfd-bb80c77c5224",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796792582.678935,
+          "ended": 1796792774.955372
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "01_Principles/principle_ratings.json",
+        "01_Principles/ranking.md",
+        "02_Habits/README.md",
+        "AGENTS.md",
+        "BOARD.md",
+        "CLAUDE.md",
+        "GEMINI.md",
+        "docs/agent-handoff.md",
+        "docs/briefs/coder-round-full-markup.md",
+        "docs/briefs/coder-round-markup-gpt-2026-12-08.md",
+        "docs/follow-ups.md",
+        "tools/README.md",
+        "tools/job.py",
+        "tools/launch.py",
+        "tools/personal_space.py",
+        "tools/startup.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 4,
+          "unique": 1265,
+          "repeated": 7
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 11,
+          "unique": 637,
+          "repeated": 15
+        },
+        "other": {
+          "files": 1,
+          "unique": 80,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 132,
+      "searches_with_unattributed_output": 3,
+      "tokens_before_first_edit": 1713559,
+      "tokens_total": 2288174,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 32,
+        "search": 13,
+        "edit": 2,
+        "other": 33
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
