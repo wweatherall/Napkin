@@ -31,6 +31,42 @@ static func clean_pointer_distance(distance: float) -> float:
 	return whole if absf(distance - whole) < GEOMETRY_TOLERANCE_MM * 0.1 else distance
 
 
+static func point_in_tri(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> bool:
+	var v0 := c - a; var v1 := b - a; var v2 := p - a
+	var d00 := v0.dot(v0); var d01 := v0.dot(v1); var d11 := v1.dot(v1)
+	var d20 := v2.dot(v0); var d21 := v2.dot(v1)
+	var den := d00 * d11 - d01 * d01
+	if absf(den) < 1e-12: return false
+	var v := (d11 * d20 - d01 * d21) / den
+	var w := (d00 * d21 - d01 * d20) / den
+	return v >= -1e-4 and w >= -1e-4 and v + w <= 1.0001
+
+
+static func snap_to_face_plane(source: PackedVector3Array, normal: Vector3, point: Vector3) -> Vector3:
+	"""Project point onto the nearest aligned triangle plane in source within 0.5 mm (float32 raycast fallback)."""
+	var best_in_d := 0.5
+	var best_in_plane := Vector3.INF
+	var best_any_d := 0.5
+	var best_any_plane := Vector3.INF
+	for i in range(0, source.size(), 3):
+		var a := source[i]; var b := source[i + 1]; var c := source[i + 2]
+		var tn := (b - a).cross(c - a).normalized()
+		if absf(tn.dot(normal)) <= 0.999: continue
+		var d := absf((a - point).dot(normal))
+		if d < GEOMETRY_TOLERANCE_MM:
+			return point - normal * (point - a).dot(normal)
+		if d < best_in_d and point_in_tri(point, a, b, c):
+			best_in_d = d
+			best_in_plane = a
+		elif d < best_any_d:
+			best_any_d = d
+			best_any_plane = a
+	var plane := best_in_plane if best_in_plane.is_finite() else best_any_plane
+	if plane.is_finite():
+		return point - normal * (point - plane).dot(normal)
+	return point
+
+
 func setup_context(context: ToolContext) -> void:
 	"""Every tool: what it may use (tool_context.gd)."""
 	ctx = context

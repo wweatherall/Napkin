@@ -89,11 +89,7 @@ func click(screen: Vector2) -> void:
 	if ctx.selection.edit_blocked(on): return
 	if not tilted:
 		var source: PackedVector3Array = ctx.model.profile(p.rect).tris if p.rect != "" else ctx.model.triangles(on)
-		for i in range(0, source.size(), 3):
-			var n: Vector3 = (source[i + 1] - source[i]).cross(source[i + 2] - source[i]).normalized()
-			if absf(n.dot(p.normal)) > 0.999 and absf((p.point - source[i]).dot(p.normal)) < GEOMETRY_TOLERANCE_MM:
-				p.point -= p.normal * (p.point - source[i]).dot(p.normal)
-				break
+		p.point = snap_to_face_plane(source, p.normal, p.point)
 	var xdir := tilt.xdir if tilted else Vector3.ZERO
 	if tilted: ctx.view.clear_preview()
 	if curve:
