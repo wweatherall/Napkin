@@ -56,6 +56,7 @@ var body_tris := {}                 # body id -> PackedVector3Array (model mm, 3
 var body_verts := {}                # body id -> PackedVector3Array (unique corners)
 var body_edges := {}                # body id -> feature edge segments (model mm)
 var body_cuts := {}                 # body id -> [{op, kind, lo, hi}] from FreeCAD: holes and added pieces
+var body_fillets := {}              # body id -> [{feature, kind, radius|size, a, b, faces?}] from FreeCAD (H393)
 var drafts := {}                    # op id -> Node3D
 var _draft_bodies := {}             # op id -> {body id -> {tris, verts, edges, replace}}, oldest draft first (reconcile)
 var _shown_files := {}              # board id -> mesh key of the confirmed boards on screen
@@ -507,7 +508,7 @@ func reset() -> void:
 	for f in _boards: _boards[f]["node"].queue_free()
 	_boards.clear(); _states.clear(); _state_lru.clear(); shown_key = ""
 	_draft_bodies.clear(); _shown_files.clear()
-	body_tris = {}; body_verts = {}; body_edges = {}; body_cuts = {}; stock_frames = {}
+	body_tris = {}; body_verts = {}; body_edges = {}; body_cuts = {}; body_fillets = {}; stock_frames = {}
 
 
 # ---------------- confirmed boards (T3) ----------------
@@ -649,7 +650,7 @@ var predicted_undo := false   # the model on screen is a remembered state; FreeC
 
 
 func _remember_state(key: String, files: Dictionary, data: Array, dir: String) -> void:
-	_states[key] = {"files": files, "cuts": body_cuts.duplicate(), "stock_frames": stock_frames.duplicate(), "boards": data.duplicate(true), "dir": dir}
+	_states[key] = {"files": files, "cuts": body_cuts.duplicate(), "fillets": body_fillets.duplicate(), "stock_frames": stock_frames.duplicate(), "boards": data.duplicate(true), "dir": dir}
 	_state_lru.erase(key); _state_lru.append(key)
 	shown_key = key
 	var evicted := false
@@ -676,6 +677,7 @@ func show_state(key: String) -> bool:
 	var st: Dictionary = _states[key]
 	boards_read.emit(st["boards"], st["dir"])
 	body_cuts = st["cuts"].duplicate()
+	body_fillets = st.get("fillets", {}).duplicate()
 	stock_frames = st["stock_frames"].duplicate()
 	_show_boards(st["files"])
 	ties.apply_confirmed(st["boards"], false)
@@ -688,12 +690,14 @@ func show_state(key: String) -> bool:
 
 func _load_cuts(data: Array) -> void:
 	body_cuts = {}
+	body_fillets = {}
 	for b in data:
 		var lst := []
 		for c in b.get("cuts", []):
 			lst.append({"op": c["op"], "kind": c["kind"],
 				"lo": Vector3(c["lo"][0], c["lo"][1], c["lo"][2]), "hi": Vector3(c["hi"][0], c["hi"][1], c["hi"][2])})
 		body_cuts[b["id"]] = lst
+		body_fillets[b["id"]] = b.get("fillets", [])
 
 
 func cut_at(bid: String, pt: Vector3) -> Dictionary:

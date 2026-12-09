@@ -153,8 +153,24 @@ func _take_selection() -> void:
 func _edge_row(e: Dictionary) -> Dictionary:
 	var a: Vector3 = e.a
 	var b: Vector3 = e.b
-	return {"label": "Edge of %s" % ctx.model.board_name(e.body), "kind": "edge",
-		"key": e.body + ":" + str(Geo.edge_key(a, b)), "edges": [{"body": e.body, "a": a, "b": b}]}
+	var label := "Edge of %s" % ctx.model.board_name(e.body)
+	var edge_ref := {"body": e.body, "a": a, "b": b}
+	if e.has("existing"):
+		var fe: Dictionary = e.existing
+		edge_ref["existing"] = fe
+		if fe.get("kind", "fillet") == "fillet":
+			label = "Rounded edge of %s, %s" % [ctx.model.board_name(e.body), ctx.ui.format_length(float(fe.get("radius", 0.0)))]
+		else:
+			var sz := ctx.ui.format_length(float(fe.get("size", 0.0)))
+			var ck: String = fe.get("chamfer_kind", "equal")
+			if ck == "distances":
+				label = "Chamfered edge of %s, %s × %s" % [ctx.model.board_name(e.body), sz, ctx.ui.format_length(float(fe.get("size2", 0.0)))]
+			elif ck == "angle":
+				label = "Chamfered edge of %s, %s at %s°" % [ctx.model.board_name(e.body), sz, String.num(float(fe.get("size2", 0.0)), 4)]
+			else:
+				label = "Chamfered edge of %s, %s" % [ctx.model.board_name(e.body), sz]
+	return {"label": label, "kind": "edge",
+		"key": e.body + ":" + str(Geo.edge_key(a, b)), "edges": [edge_ref]}
 
 
 func _face_row(f: Dictionary) -> Dictionary:
@@ -290,12 +306,79 @@ static func _segments(edges: Array) -> PackedVector3Array:
 
 # ---------------- picking ----------------
 
+func _old_setbacks(fe: Dictionary, info: Dictionary) -> Array:
+	"""How far along info.faces[0] and info.faces[1] an existing fillet or chamfer reaches."""
+	if fe.get("kind", "fillet") == "fillet":
+		var s := _setback(info, float(fe.get("radius", 0.0)))
+		return [s, s]
+	var sz := float(fe.get("size", 0.0))
+	var ck: String = fe.get("chamfer_kind", "equal")
+	var first_is_0 := _reference_is_first(info.faces[0].normal, info.faces[1].normal) != bool(fe.get("flip", false))
+	var other := sz
+	if ck == "distances": other = float(fe.get("size2", sz))
+	elif ck == "angle":
+		var theta := deg_to_rad(float(fe.get("size2", 45.0)))
+		var turn := acos(clampf(info.faces[0].normal.dot(info.faces[1].normal), -1.0, 1.0))
+		other = sz * sin(theta) / sin(PI - turn + theta)
+	return [sz, other] if first_is_0 else [other, sz]
+
+
+func _existing_info(fe: Dictionary) -> Dictionary:
+	"""Edge info built from FreeCAD's pre-fillet faces exported in bodies.json (H393)."""
+	if not fe.has("faces") or fe.faces.size() != 2: return {}
+	var a := Vector3(fe.a[0], fe.a[1], fe.a[2])
+	var b := Vector3(fe.b[0], fe.b[1], fe.b[2])
+	var length := a.distance_to(b)
+	if length < 1e-6: return {}
+	var faces := []
+	for f in fe.faces:
+		faces.append({"normal": Vector3(f.normal[0], f.normal[1], f.normal[2]).normalized(),
+			"into": Vector3(f.into[0], f.into[1], f.into[2]).normalized(), "width": float(f.width)})
+	var ri := 0 if _reference_is_first(faces[0].normal, faces[1].normal) else 1
+	return {"along": (b - a) / length, "length": length, "faces": faces, "ref": ri}
+
+
+func _existing_edge_at(body: String, hit: Dictionary) -> Dictionary:
+	"""If `hit` lies on an already-rounded or chamfered corner of `body`, return its {body, a, b, existing}."""
+	if profiling(): return {}
+	var p := Vector3(hit.point)
+	var hn := Vector3(hit.normal).normalized()
+	var best := {}
+	var best_d := INF
+	for fe in ctx.model.fillets(body):
+		var a := Vector3(fe.a[0], fe.a[1], fe.a[2])
+		var b := Vector3(fe.b[0], fe.b[1], fe.b[2])
+		var q := Geometry3D.get_closest_point_to_segment(p, a, b)
+		var d := p.distance_to(q)
+		var info := _existing_info(fe)
+		if not info.is_empty():
+			var n0: Vector3 = info.faces[0].normal
+			var n1: Vector3 = info.faces[1].normal
+			if hn.dot(n0) >= 0.995 or hn.dot(n1) >= 0.995: continue
+			if hn.dot(n0) < -0.15 or hn.dot(n1) < -0.15: continue
+			var ss := _old_setbacks(fe, info)
+			var d0: float = (p - q).dot(info.faces[0].into)
+			var d1: float = (p - q).dot(info.faces[1].into)
+			if d0 < -0.25 or d0 > ss[0] + 0.35 or d1 < -0.25 or d1 > ss[1] + 0.35: continue
+			if d < best_d:
+				best_d = d
+				best = {"body": body, "a": a, "b": b, "existing": fe}
+		else:
+			var r := float(fe.get("radius", fe.get("size", 0.0)))
+			if d <= r * 1.2 + 0.5 and d < best_d:
+				best_d = d
+				best = {"body": body, "a": a, "b": b, "existing": fe}
+	return best
+
+
 func _pick(screen: Vector2) -> Dictionary:
 	"""What a click here adds: {"edge": ref} or {"face": ref} (and the board), or {}."""
 	var hit := ctx.pick.hit_board(screen)
 	var body: String = hit.get("body", "")
 	if body == "" or not ctx.selection.in_context(body) or ctx.selection.is_hidden(body) or not ctx.model.has_body(body):
 		return {}
+	var existing := _existing_edge_at(body, hit)
+	if not existing.is_empty(): return {"edge": existing, "body": body}
 	var edge := ctx.pick.board_edge(screen, body)
 	if not edge.is_empty(): return {"edge": edge, "body": body}
 	var face := ctx.model.face_at(body, hit.normal, hit.point)
@@ -424,6 +507,8 @@ func _unique_edges() -> Array:
 func _edge_info(e: Dictionary) -> Dictionary:
 	"""A straight edge between two planar faces: {along, length, faces: [{normal (outward), into (in the face,
 	away from the edge), width (how far the face reaches across)}]}; {} for a piece of a curve or an odd edge."""
+	if e.has("existing"):
+		return _existing_info(e.existing)
 	var a: Vector3 = e.a
 	var b: Vector3 = e.b
 	var length := a.distance_to(b)
@@ -818,7 +903,12 @@ func _present(op: Dictionary, edges: Array, spec: Dictionary) -> void:
 			var ss := _setbacks(info, spec)
 			# a chamfer's draft is for square edges; FreeCAD's answer handles the rest
 			if chamfer and absf(info.faces[0].normal.dot(info.faces[1].normal)) > 0.01: continue
-			items.append({"a": Vector3(e.a), "info": info, "s": ss[0], "s1": ss[1]})
+			var it := {"a": Vector3(e.a), "info": info, "s": ss[0], "s1": ss[1]}
+			if e.has("existing"):
+				var old_ss := _old_setbacks(e.existing, info)
+				it["old_s"] = old_ss[0]
+				it["old_s1"] = old_ss[1]
+			items.append(it)
 		tris = chamfered(tris, items) if chamfer else rounded(tris, items, r)
 		pieces.append({"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": body, "replace": true})
 		all.append_array(tris)
@@ -833,6 +923,7 @@ static func chamfered(tris: PackedVector3Array, items: Array) -> PackedVector3Ar
 	then each flat bevel is added, its ends a mitre where another bevel meets it and otherwise a small closing triangle."""
 	var out := tris
 	for it in items: out = _cut(out, it)
+	for it in items: out.append_array(_restore_shrunk(it))
 	var ends := _ends(items, -1.0)
 	for i in items.size(): out.append_array(_bevel(items[i], ends[i]))
 	return out
@@ -877,6 +968,7 @@ static func rounded(tris: PackedVector3Array, items: Array, r: float) -> PackedV
 	edges, a mitre where the strips meet; three at right angles, the strips stop short and a sphere patch closes the corner."""
 	var out := tris
 	for it in items: out = _cut(out, it)
+	for it in items: out.append_array(_restore_shrunk(it))
 	var ends := _ends(items, r)
 	var patched := {}
 	for i in items.size():
@@ -960,16 +1052,35 @@ static func _corner_sphere(it: Dictionary, u: Vector3, near: Array, v: Vector3, 
 
 
 static func _cut(tris: PackedVector3Array, it: Dictionary) -> PackedVector3Array:
-	"""The triangles with the edge's corner strip (within s of the edge along both faces, the edge's whole length) cut away."""
+	"""The triangles with the edge's corner strip (within max(s, old_s) of the edge along both faces, the edge's whole length) cut away."""
 	var a: Vector3 = it.a
 	var info: Dictionary = it.info
-	var s: float = it.s
-	var s1: float = it.get("s1", s)           # a chamfer reaches a different way along each face
+	var s: float = maxf(float(it.s), float(it.get("old_s", 0.0)))
+	var s1: float = maxf(float(it.get("s1", it.s)), float(it.get("old_s1", 0.0)))
 	var f0: Dictionary = info.faces[0]
 	var f1: Dictionary = info.faces[1]
 	var eps := 1e-4
 	return _clip_out(tris, [[f0.into, f0.into.dot(a) + s], [f1.into, f1.into.dot(a) + s1],
 		[-info.along, -info.along.dot(a) + eps], [info.along, info.along.dot(a) + info.length + eps]])
+
+
+static func _restore_shrunk(it: Dictionary) -> PackedVector3Array:
+	"""When an existing fillet/chamfer shrinks to a smaller radius/size, fill the flat face strips between the new and old setbacks (G13)."""
+	var out := PackedVector3Array()
+	var a: Vector3 = it.a
+	var info: Dictionary = it.info
+	var span: Vector3 = Vector3(info.along) * float(info.length)
+	var pairs := [[0, float(it.s), float(it.get("old_s", 0.0))], [1, float(it.get("s1", it.s)), float(it.get("old_s1", 0.0))]]
+	for p in pairs:
+		var new_s: float = p[1]
+		var old_s: float = p[2]
+		if old_s <= new_s + 1e-4: continue
+		var f: Dictionary = info.faces[p[0]]
+		var p0: Vector3 = a + Vector3(f.into) * new_s
+		var p1: Vector3 = a + Vector3(f.into) * old_s
+		_facing(out, p0, p1, p1 + span, Vector3(f.normal))
+		_facing(out, p0, p1 + span, p0 + span, Vector3(f.normal))
+	return out
 
 
 static func _clip_out(tris: PackedVector3Array, planes: Array) -> PackedVector3Array:

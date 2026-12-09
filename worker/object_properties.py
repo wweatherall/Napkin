@@ -11,6 +11,7 @@ from common import TOL, V, rotation_from, unit
 from naming import ModelNames, _profile
 
 SCALARS = {'App::PropertyLength', 'App::PropertyDistance', 'App::PropertyAngle',
+           'App::PropertyQuantityConstraint',
            'App::PropertyFloat', 'App::PropertyFloatConstraint', 'App::PropertyInteger',
            'App::PropertyIntegerConstraint', 'App::PropertyBool', 'App::PropertyString',
            'App::PropertyEnumeration'}
@@ -82,6 +83,10 @@ def _property_fields(obj, prop, exprs):
     elif typ in SCALARS:
         kind = 'text' if typ == 'App::PropertyString' else 'number'
         if typ in ('App::PropertyLength', 'App::PropertyDistance'): kind = 'length'
+        elif typ == 'App::PropertyQuantityConstraint':
+            unit = getattr(val, 'Unit', None)
+            if unit == App.Units.Quantity('1 mm').Unit: kind = 'length'
+            elif unit == App.Units.Quantity('1 deg').Unit: kind = 'angle'
         if typ == 'App::PropertyAngle': kind = 'angle'
         if typ == 'App::PropertyBool': kind = 'bool'
         if typ == 'App::PropertyEnumeration': kind = 'enum'
@@ -485,6 +490,35 @@ class PanelValues:
             sections.append(dict(key=key, title=f"{kind} and {'cut' if cut else 'pull'}",
                                  note=f'on the {_face_word(normal)} face', fold=True, summary=summary,
                                  summary_mm=summary_mm, fields=fields))
+        dressups = [o for o in getattr(definition, 'Group', []) if o.TypeId in ('PartDesign::Fillet', 'PartDesign::Chamfer')]
+        for idx, feat in enumerate(dressups, 1):
+            base_edges = feat.Base[1] if getattr(feat, 'Base', None) and len(feat.Base) >= 2 else []
+            n_edges = len(base_edges)
+            note = f'{n_edges} edge' + ('' if n_edges == 1 else 's')
+            if feat.TypeId == 'PartDesign::Fillet':
+                key = f'fillet{idx}'
+                r = float(feat.Radius.Value)
+                sections.append(dict(key=key, title='Fillet', note=note, fold=True, summary='{0}', summary_mm=[r],
+                                     fields=[self.field(f'{key}.radius', 'Radius', r, feat, 'Radius')]))
+            else:
+                key = f'chamfer{idx}'
+                sz = float(feat.Size.Value)
+                ctype = str(getattr(feat, 'ChamferType', 'Equal distance'))
+                if ctype == 'Two distances':
+                    sz2 = float(feat.Size2.Value)
+                    cfields = [self.field(f'{key}.size', 'Size', sz, feat, 'Size'),
+                               self.field(f'{key}.size2', 'Size 2', sz2, feat, 'Size2')]
+                    csum, cmm = '{0} × {1}', [sz, sz2]
+                elif ctype == 'Distance and Angle':
+                    ang = float(feat.Angle.Value)
+                    cfields = [self.field(f'{key}.size', 'Size', sz, feat, 'Size'),
+                               self.field(f'{key}.angle', 'Angle', ang, feat, 'Angle', unit='deg')]
+                    csum, cmm = '{0}', [sz]
+                else:
+                    cfields = [self.field(f'{key}.size', 'Size', sz, feat, 'Size')]
+                    csum, cmm = '{0}', [sz]
+                sections.append(dict(key=key, title='Chamfer', note=note, fold=True, summary=csum, summary_mm=cmm,
+                                     fields=cfields))
         return sections
 
     def holder_position(self, holder, key='position'):
@@ -755,7 +789,39 @@ def apply(model, op):
         elif path == 'Placement.Spin':
             _set_spin(obj, value)
         elif len(parts) == 1:
+            if obj.TypeId == 'PartDesign::Fillet' and path == 'Radius' and value < TOL:
+                raise ValueError('Enter a radius above zero')
+            if obj.TypeId == 'PartDesign::Chamfer' and path in ('Size', 'Size2') and value < TOL:
+                raise ValueError('Enter a distance above zero')
+            if obj.TypeId == 'PartDesign::Chamfer' and path == 'Angle' and not 0.0 < value < 90.0:
+                raise ValueError('Enter an angle between 0 and 90 degrees')
             setattr(obj, path, value)
+            if obj.TypeId in ('PartDesign::Fillet', 'PartDesign::Chamfer'):
+                model.doc.recompute()
+                if not obj.isValid() or obj.Shape.isNull() or not obj.Shape.Solids:
+                    from common import OpError, board_label
+                    label = board_label(op['body'])
+                    base_obj = obj.Base[0] if getattr(obj, 'Base', None) else None
+                    base_edges = list(obj.Base[1]) if getattr(obj, 'Base', None) and len(obj.Base) >= 2 else []
+                    if obj.TypeId == 'PartDesign::Fillet' and base_obj is not None and base_edges:
+                        raise OpError(model.fillet_refusal(base_obj.Shape, base_edges, float(obj.Radius.Value), label), about=[op['body']])
+                    if obj.TypeId == 'PartDesign::Chamfer' and base_obj is not None and base_edges:
+                        ctype = str(getattr(obj, 'ChamferType', 'Equal distance'))
+                        s1 = float(obj.Size.Value)
+                        s2 = float(obj.Size2.Value) if ctype == 'Two distances' else None
+                        ang = float(obj.Angle.Value) if ctype == 'Distance and Angle' else None
+                        faces = model.chamfer_faces(base_obj.Shape, base_obj.Shape.getElement(base_edges[0]))
+                        other = model.chamfer_second(s1, s2, ang, faces) if faces else (s1 if s2 is None else s2)
+                        raise OpError(model.chamfer_refusal(base_obj.Shape, base_edges, s1, other, label), about=[op['body']])
+                    raise OpError(f"FreeCAD couldn't update {obj.Label} on {label}", about=[op['body']])
+                from fillet import fillet_label, chamfer_label
+                if obj.TypeId == 'PartDesign::Fillet':
+                    obj.Label = fillet_label(float(obj.Radius.Value))
+                else:
+                    ctype = str(getattr(obj, 'ChamferType', 'Equal distance'))
+                    obj.Label = chamfer_label(float(obj.Size.Value),
+                                              float(obj.Size2.Value) if ctype == 'Two distances' else None,
+                                              float(obj.Angle.Value) if ctype == 'Distance and Angle' else None)
             if row_kind(obj) == 'linear' and path in ('Offset', 'Length'):
                 model._rebuild_linear_spacings(obj)
             elif row_kind(obj) in ('polar', 'polar_link') and path == 'Angle' and hasattr(obj, 'SSStepAngle'):

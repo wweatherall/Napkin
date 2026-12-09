@@ -3,7 +3,7 @@
 `board_mesh_file` writes `meshes/<board>-<key>.bin`, the key a hash of the contents (packed pos, normal, edges, corners; change with
 `presenter.gd:_build_board`). `write_glb` skips hidden boards and writes PBR base-colour materials plus custom
 material/node extras (`grain_zup`, `across_zup`) for a Blender consumer.
-Entry points: mesh_of, board_mesh_file, write_glb, write_step, cuts_of, add_drawing_page, drawing_sources."""
+Entry points: mesh_of, board_mesh_file, write_glb, write_step, cuts_of, fillets_of, add_drawing_page, drawing_sources."""
 import FreeCAD as App
 import Part
 import hashlib
@@ -24,6 +24,84 @@ def to_world(model, obj, shape):
     s = shape.copy()
     s.transformShape(obj.Placement.toMatrix())
     return s
+
+
+def _vec_to_world(model, obj, v):
+    """A direction vector in a board's own frame, transformed to world space (handles mirrors)."""
+    ref = model.board(obj)
+    if ref.is_mirror:
+        w = _vec_to_world(model, ref.mirror_source, v)
+        _, n = ref.mirror_plane
+        return w - n * (2.0 * w.dot(n))
+    return obj.Placement.Rotation.multVec(v)
+
+
+def fillets_of(model, obj):
+    """Each live PartDesign::Fillet / PartDesign::Chamfer edge on a board, in world mm (H393).
+    Reads each edge from its feature's Base[0] shape so the viewport has the exact pre-fillet edge geometry,
+    adjacent face normals/widths, and current radius/size even after moves, property_edit, or FreeCAD edits."""
+    dfn = model.definition(obj)
+    out = []
+    for f in getattr(dfn, "Group", []):
+        if f.TypeId not in ("PartDesign::Fillet", "PartDesign::Chamfer"):
+            continue
+        base = getattr(f, "Base", None)
+        if not base or not base[0] or base[0].Shape.isNull():
+            continue
+        bshape = base[0].Shape
+        is_fillet = f.TypeId == "PartDesign::Fillet"
+        if is_fillet:
+            meta = {"feature": f.Name, "kind": "fillet", "radius": round(float(f.Radius.Value), 4)}
+        else:
+            ctype = str(getattr(f, "ChamferType", "Equal distance"))
+            ckind = {"Two distances": "distances", "Distance and Angle": "angle"}.get(ctype, "equal")
+            meta = {"feature": f.Name, "kind": "chamfer", "size": round(float(f.Size.Value), 4),
+                    "chamfer_kind": ckind, "flip": bool(getattr(f, "FlipDirection", False))}
+            if ckind == "distances":
+                meta["size2"] = round(float(f.Size2.Value), 4)
+            elif ckind == "angle":
+                meta["size2"] = round(float(f.Angle.Value), 4)
+        for en in base[1]:
+            try:
+                edge = bshape.getElement(en)
+            except Exception:
+                continue
+            we = to_world(model, obj, edge)
+            if len(we.Vertexes) >= 2:
+                pa, pb = we.Vertexes[0].Point, we.Vertexes[-1].Point
+            else:
+                pa = we.valueAt(we.FirstParameter)
+                pb = we.valueAt((we.FirstParameter + we.LastParameter) * 0.5)
+            entry = dict(meta, a=[round(pa.x, 4), round(pa.y, 4), round(pa.z, 4)],
+                         b=[round(pb.x, 4), round(pb.y, 4), round(pb.z, 4)])
+            if is_line(edge) and len(edge.Vertexes) >= 2:
+                p0, p1 = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
+                along = p1 - p0
+                if along.Length > 1e-6:
+                    along.normalize()
+                    finfo = []
+                    for fc in bshape.ancestorsOfType(edge, Part.Face):
+                        if fc.Surface.TypeId != "Part::GeomPlane":
+                            finfo = []
+                            break
+                        n = fc.normalAt(0, 0)
+                        into = n.cross(along)
+                        if into.Length < 1e-6:
+                            continue
+                        into.normalize()
+                        if (fc.CenterOfMass - p0).dot(into) < 0:
+                            into = into * -1
+                        spans = [(v.Point - p0).dot(into) for v in fc.Vertexes]
+                        width = max(spans) - min(spans)
+                        wn = _vec_to_world(model, obj, n)
+                        wi = _vec_to_world(model, obj, into)
+                        finfo.append({"normal": [round(wn.x, 6), round(wn.y, 6), round(wn.z, 6)],
+                                      "into": [round(wi.x, 6), round(wi.y, 6), round(wi.z, 6)],
+                                      "width": round(float(width), 4)})
+                    if len(finfo) == 2:
+                        entry["faces"] = finfo
+            out.append(entry)
+    return out
 
 
 def cuts_of(model, obj):

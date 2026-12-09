@@ -30,6 +30,7 @@ from export import (
     component_of,
     cuts_of,
     drawing_sources,
+    fillets_of,
     material_color,
     material_of,
     remove_drawing_pages,
@@ -1008,7 +1009,8 @@ class Session:
                                  "across": [round(c, 6) for c in m.grain_world(obj, "across")],
                                  "world_bbox": [round(v, 6) + 0.0 for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)],
                                  "size": sorted([round(lb.XLength, 2), round(lb.YLength, 2), round(lb.ZLength, 2)]),
-                                 "volume_mm3": round(ws.Volume, 1), "cuts": cuts_of(m, obj)},
+                                 "volume_mm3": round(ws.Volume, 1), "cuts": cuts_of(m, obj),
+                                 "fillets": fillets_of(m, obj)},
                            sec_key)
                     _ENTRY_CACHE[bid] = hit
             mat = hit[1]["material"]

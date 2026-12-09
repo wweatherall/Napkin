@@ -82,6 +82,9 @@ func run() -> void:
 	# H356: Chamfer, the tool's second variant
 	await _chamfer_steps(tool, b1)
 
+	# H393: edit a fillet afterwards via Properties and by re-picking a rounded edge in the tool
+	await _edit_afterwards_steps(tool, b1)
+
 	# H328: where rounded edges meet, the draft's strips meet too (William's 600 x 300 x 311 box, 1 inch)
 	var W := 600.0; var D := 300.0; var H := 311.0; var rad := 25.4
 	await harness._fresh("fillet corners", harness._plank(1, Vector3.ZERO, Vector3(W, D, H)))
@@ -189,4 +192,65 @@ func _chamfer_steps(tool, b1: String) -> void:
 	# F again switches back
 	await harness._key(KEY_F)
 	harness._ok("F in Chamfer switches back to Fillet", not tool.chamfer and m.tool == "fillet" and m.ui.tool_buttons["fillet"].get_meta("icon_id") == "fillet", tool.variant())
+	m.set_tool("select")
+
+
+func _edit_afterwards_steps(tool, b1: String) -> void:
+	"""H393: edit Fillet Radius in Properties, then re-pick one rounded edge in the Fillet tool with a new radius."""
+	var doc = m.doc
+	var pres = m.pres
+	var sel = m.sel
+	var panel = m.properties_panel
+	var rejections = m.rejections
+	m.set_tool("fillet")
+	await harness._click_at(Vector3(300, 200, 18))
+	await harness._type("4\n")
+	await harness._wait_wave()
+
+	# 1. Properties radius edit: 4 mm -> 6 mm
+	m.set_tool("select")
+	panel.show()
+	sel.set_selection([b1])
+	await harness._wait_properties()
+	var rad_row: Node = panel.values_box.find_child("value_fillet1_radius", true, false)
+	var rad_input: LineEdit = rad_row.find_child("input", true, false) if rad_row != null else null
+	harness._ok("Properties shows Fillet Radius as editable (4 mm)",
+		rad_input != null and rad_input.editable and rad_input.text.contains("4"), rad_input.text if rad_input != null else null)
+	var before: int = doc.ops.size()
+	rejections.last_reject_note = ""
+	if rad_input != null:
+		rad_input.text = "6"
+		rad_input.text_submitted.emit("6")
+	await harness._wait_wave()
+	await harness._wait_properties()
+	var pe_op: Dictionary = doc.ops.back() if doc.ops.size() > before else {}
+	var rad_row2: Node = panel.values_box.find_child("value_fillet1_radius", true, false)
+	var rad_input2: LineEdit = rad_row2.find_child("input", true, false) if rad_row2 != null else null
+	var radii_after_pe: Array = pres.body_fillets.get(b1, []).map(func(f): return roundf(float(f.get("radius", 0.0))))
+	harness._ok("Properties Radius edit sends property_edit and updates Fillet to 6 mm",
+		doc.ops.size() == before + 1 and pe_op.get("type") == "property_edit" and pe_op.get("property") == "Radius"
+		and rejections.last_reject_note == "" and rad_input2 != null and rad_input2.text.contains("6")
+		and radii_after_pe == [6.0, 6.0, 6.0, 6.0], [pe_op, rejections.last_reject_note, radii_after_pe])
+	panel.hide()
+	sel.set_selection([])
+
+	# 2. Re-pick one rounded edge in the Fillet tool and widen it to 10 mm
+	m.set_tool("fillet")
+	await harness._click_at(Vector3(300, 1.76, 16.24))
+	harness._ok("clicking a rounded edge in Fillet picks it and labels its current radius",
+		_rows() == ["Rounded edge of Board 1, 6 mm"], _rows())
+	before = doc.ops.size()
+	rejections.last_reject_note = ""
+	await harness._type("10\n")
+	var split_op: Dictionary = doc.ops.back() if doc.ops.size() > before else {}
+	await harness._frames(1)
+	harness._ok("re-filleting a rounded edge shows the new draft at once",
+		doc.ops.size() == before + 1 and split_op.get("type") == "fillet"
+		and is_equal_approx(float(split_op.get("radius", 0)), 10.0) and pres.drafts.has(split_op.get("id", "")), split_op)
+	await harness._wait_wave()
+	var radii_after_split: Array = pres.body_fillets.get(b1, []).map(func(f): return roundf(float(f.get("radius", 0.0))))
+	radii_after_split.sort()
+	harness._ok("FreeCAD splits the rounded edge to 10 mm while the other three stay 6 mm",
+		rejections.last_reject_note == "" and radii_after_split == [6.0, 6.0, 6.0, 10.0],
+		[rejections.last_reject_note, radii_after_split])
 	m.set_tool("select")

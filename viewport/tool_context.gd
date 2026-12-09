@@ -178,6 +178,10 @@ class ModelCapability extends _Capability:
 		"""A board's exact feature edges (FreeCAD's, as pairs of model-mm endpoints; a curve comes in pieces)."""
 		return PackedVector3Array(_pres.body_edges.get(id, PackedVector3Array()))
 
+	func fillets(id: String) -> Array:
+		"""Live fillet and chamfer edges reported by FreeCAD for this board (H393)."""
+		return _pres.body_fillets.get(id, []).duplicate(true)
+
 	func face_triangles(face: Dictionary) -> PackedVector3Array:
 		"""The triangles of the planar face a {body, normal, point} reference names (empty if it isn't there)."""
 		var regions = _regions(face.body)
