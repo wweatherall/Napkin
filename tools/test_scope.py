@@ -57,6 +57,12 @@ def needs_deep_scenario(files):
     return False
 
 
+def is_viewport_gd(path):
+    """Return True if path is a GDScript file (or its .uid sidecar) under viewport/."""
+    p = path.replace("\\", "/").removeprefix("./")
+    return p.startswith("viewport/") and (p.endswith(".gd") or p.endswith(".gd.uid"))
+
+
 def is_tools_file(path):
     """Return True only if path is strictly in the tools/docs allowlist."""
     p = path.replace("\\", "/").removeprefix("./")

@@ -708,3 +708,6 @@
 ### 2026-12-08 21:51 — H386 (gemini, d81a169b-56f5-4010-80cc-d98d5384f6df, first submit)
 - **How was working on this job in our code base?** The brief was super clear and the integrator notes (grouping 210807+211323 and 211033+211055, and flagging 205545/204957/210132/211704/211818) saved a lot of guesswork. Reading all 15 bundles and screenshots in one pass worked well.
 - **Any improvements you can think of?** Nothing needed for the brief itself; having assembly_row catch the axis-lock on-edge/self-unit snap collision in quicktest.sh was a great safety net.
+### 2026-12-08 22:01 — H387 (gemini, 969ef288-e65b-4f04-bc85-0e64749bc6a6, first submit)
+- **How was working on this job in our code base?** Smooth, well-scoped tooling job; tools/test_featuretest.py and tools/test_godot_logging.py immediately caught that synthetic test repos don't have viewport/tests/harness.gd so parsecheck.sh needed a guard.
+- **Any improvements you can think of?** None — the brief's 5 items and checks were clear and self-contained.

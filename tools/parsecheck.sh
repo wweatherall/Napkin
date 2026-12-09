@@ -69,4 +69,26 @@ wait
 BAD=0
 for e in "$OUT"/*; do [ -f "$e" ] && { cat "$e"; BAD=1; }; done
 rm -rf "$OUT"
+python3 - <<'PY' || BAD=1
+import glob, re, sys
+from pathlib import Path
+
+harness = Path("viewport/tests/harness.gd")
+if not harness.is_file():
+    sys.exit(0)
+harness_text = harness.read_text(encoding="utf-8")
+funcs = set(re.findall(r"^func\s+(_\w+)\s*\(", harness_text, re.M))
+missing = []
+for pattern in ("viewport/tests/quick/*.gd", "viewport/tests/suites/*.gd"):
+    for path in sorted(glob.glob(pattern)):
+        for lineno, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+            code = line.split("#", 1)[0]
+            for m in re.finditer(r"\bharness\.(_\w+)\s*\(", code):
+                name = m.group(1)
+                if name not in funcs:
+                    missing.append((path, lineno, name))
+for path, lineno, name in missing:
+    print(f"HARNESS {path}:{lineno}: missing func {name} in viewport/tests/harness.gd")
+sys.exit(1 if missing else 0)
+PY
 exit $BAD

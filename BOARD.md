@@ -72,7 +72,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H387 | small | **Done**: for review (gemini) | Worker tooling from the H384 digest: harness-call check, take() brief copy, narrower viewport tests, prompt feedback jobs | [H387](docs/handoff/H387-tools-from-h384-digest.md) |  |
 
 <!-- end of job table -->
 
