@@ -15,14 +15,13 @@
  },
  "viewport/tool_context.gd": {
   "changed_with": {
-   "docs/protocol.md": 2,
-   "viewport/CLAUDE.md": 2,
-   "viewport/main.gd": 2,
-   "viewport/profile_library.gd": 2,
-   "viewport/tests/quick/profiles.gd": 2
+   "viewport/CLAUDE.md": 1,
+   "viewport/main.gd": 1,
+   "viewport/profile_editor.gd": 1,
+   "viewport/profile_library.gd": 1,
+   "viewport/tests/quick/profiles.gd": 1
   },
   "missed_in": [
-   "H361",
    "H362",
    "H369",
    "H376"
