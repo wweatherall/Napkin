@@ -701,3 +701,7 @@
 ### 2026-12-08 19:42 — H384 (gemini, d0f89ca2-8e51-4703-b322-e4cfb2e8291d, first submit)
 - **How was working on this job in our code base?** The H384 digest brief and READ_WILLIAMS_FEEDBACK.py bundles made grouping the 10 worker entries and diagnosing the huge snap dot in 182954/183325 straightforward; the integrator's queue ruling on SNAP_MARKER_PX let us ship the fix cleanly in the same job.
 - **Any improvements you can think of?** Ensure tools/job.py take copies main's brief when start=='origin/main' during an integrate pause, and add a static harness._* helper check for viewport tests written under napkin-no-windows.
+
+### 2026-12-08 21:51 — H386 (gemini, d81a169b-56f5-4010-80cc-d98d5384f6df, first submit)
+- **How was working on this job in our code base?** The brief was super clear and the integrator notes (grouping 210807+211323 and 211033+211055, and flagging 205545/204957/210132/211704/211818) saved a lot of guesswork. Reading all 15 bundles and screenshots in one pass worked well.
+- **Any improvements you can think of?** Nothing needed for the brief itself; having assembly_row catch the axis-lock on-edge/self-unit snap collision in quicktest.sh was a great safety net.
