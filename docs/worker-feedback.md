@@ -715,3 +715,7 @@
 ### 2026-12-08 22:31 — H388 (gemini, 82b9cf20-c942-4653-9cf6-77bf32c84bbe, first submit)
 - **How was working on this job in our code base?** Nothing got in the way — the brief and Touches were clear, parsecheck caught two quick GDScript type/API issues immediately, and both light and dark quicktest --shots runs passed cleanly.
 - **Any improvements you can think of?** None for this job.
+
+### 2026-12-08 22:58 — H391 (gemini, 54ad689f-1016-4697-82a1-d86ea1d0714d, first submit)
+- **How was working on this job in our code base?** Clear, well-scoped transcription brief; rendering all 113 pages with PDFKit via osascript worked in one fast command and every handwritten mark was legible.
+- **Any improvements you can think of?** None needed — G15 docs-only skip kept turnaround brisk.
