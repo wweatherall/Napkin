@@ -12,12 +12,6 @@
    "id": "napkin G06",
    "text": "Typed values follow what you're doing: the direction you drag, and the model's units for a bare number; any unit you type, written however you write it, is understood."
   },
-  "193b00b0cacf": {
-   "rating": 952.0,
-   "comparisons": 3,
-   "id": "napkin G08",
-   "text": "Refer to geometry, never to FreeCAD's internal numbers."
-  },
   "119a36d022c6": {
    "rating": 1047.24,
    "comparisons": 3,
@@ -36,29 +30,11 @@
    "id": "napkin G09",
    "text": "Never lose work: always saved, atomically, and undo crosses sessions without hiding changes made in FreeCAD."
   },
-  "a2b6c5b8eeda": {
-   "rating": 967.3,
-   "comparisons": 2,
-   "id": "napkin G12",
-   "text": "Work splits by files, and one integrator merges, numbers and keeps the records."
-  },
-  "2a256b8ac812": {
-   "rating": 1016.0,
-   "comparisons": 3,
-   "id": "napkin G10",
-   "text": "A rejected action says why and leaves nothing behind."
-  },
   "9cbbafbb8f03": {
    "rating": 984.0,
    "comparisons": 3,
    "id": "napkin G03",
    "text": "Work as SketchUp does, and as a Mac app does, unless there's a reason not to; a decision that departs from SketchUp says why."
-  },
-  "6874b0e5d925": {
-   "rating": 985.44,
-   "comparisons": 3,
-   "id": "napkin G07",
-   "text": "One meaning per colour: violet cuts, red rejects, amber is new; nothing else uses them except the red/green/blue axis guides."
   },
   "a4cacff8de44": {
    "rating": 1016.0,
@@ -66,17 +42,35 @@
    "id": "napkin G02",
    "text": "The .FCStd file is the model: every action becomes ordinary, editable FreeCAD features, and Napkin is a view of them."
   },
-  "fa60aab189bd": {
-   "rating": 984.0,
-   "comparisons": 3,
-   "id": "napkin G11",
-   "text": "Nothing rests on memory: every decision is logged, every behaviour has a named test, and every prediction of FreeCAD's answer is checked against FreeCAD."
-  },
   "c7469ea24127": {
    "rating": 999.29,
    "comparisons": 2,
    "id": "napkin G05",
    "text": "One key per idea, meaning the same thing in every tool."
+  },
+  "d3859511ca59": {
+   "rating": 1016.0,
+   "comparisons": 3,
+   "id": "napkin G10",
+   "text": "A rejected action says why, shows itself being undone, and leaves nothing behind."
+  },
+  "daf63577515f": {
+   "rating": 985.44,
+   "comparisons": 3,
+   "id": "napkin G20",
+   "text": "Colours have a visual language: one meaning per colour."
+  },
+  "d769a7ab5ae3": {
+   "rating": 967.3,
+   "comparisons": 2,
+   "id": "napkin G12",
+   "text": "Work splits by files, or by parts of a file, and one integrator merges, numbers and keeps the records."
+  },
+  "1165ab8b5545": {
+   "rating": 952.0,
+   "comparisons": 3,
+   "id": "napkin G08",
+   "text": "Refer to geometry by position and direction, never by FreeCAD's internal element numbers."
   }
  },
  "answers": [
@@ -87,7 +81,7 @@
    "when": "2026-11-26 19:51"
   },
   {
-   "a": "193b00b0cacf",
+   "a": "1165ab8b5545",
    "b": "119a36d022c6",
    "score_a": 0.0,
    "when": "2026-11-26 19:52"
@@ -99,14 +93,14 @@
    "when": "2026-11-26 19:52"
   },
   {
-   "a": "a2b6c5b8eeda",
-   "b": "2a256b8ac812",
+   "a": "d769a7ab5ae3",
+   "b": "d3859511ca59",
    "score_a": 0.0,
    "when": "2026-11-26 19:54"
   },
   {
    "a": "9cbbafbb8f03",
-   "b": "6874b0e5d925",
+   "b": "daf63577515f",
    "score_a": 1.0,
    "when": "2026-11-26 22:08"
   },
@@ -117,14 +111,14 @@
    "when": "2026-11-26 22:10"
   },
   {
-   "a": "6874b0e5d925",
+   "a": "daf63577515f",
    "b": "c7469ea24127",
    "score_a": 0.0,
    "when": "2026-11-26 22:11"
   },
   {
    "a": "fa60aab189bd",
-   "b": "193b00b0cacf",
+   "b": "1165ab8b5545",
    "score_a": 1.0,
    "when": "2026-11-26 22:11"
   },
@@ -148,13 +142,13 @@
   },
   {
    "a": "9cbbafbb8f03",
-   "b": "2a256b8ac812",
+   "b": "d3859511ca59",
    "score_a": 0.0,
    "when": "2026-11-26 22:12"
   },
   {
-   "a": "6874b0e5d925",
-   "b": "a2b6c5b8eeda",
+   "a": "daf63577515f",
+   "b": "d769a7ab5ae3",
    "score_a": 1.0,
    "when": "2026-11-26 22:12"
   },
@@ -166,7 +160,7 @@
   },
   {
    "a": "3b97b911fdc1",
-   "b": "193b00b0cacf",
+   "b": "1165ab8b5545",
    "score_a": 1.0,
    "when": "2026-11-26 22:13"
   },
@@ -184,7 +178,7 @@
   },
   {
    "a": "3fa59e25b2a2",
-   "b": "2a256b8ac812",
+   "b": "d3859511ca59",
    "score_a": 1.0,
    "when": "2026-11-26 22:13"
   }

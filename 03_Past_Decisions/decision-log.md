@@ -63,16 +63,16 @@ Each states one idea; its file is `03_Past_Decisions/rulings/<ID>.md` (`python3 
 | G04 | Relationships stay live: copies, arrays, mirrors and fits follow later edits, and you c... | Active |
 | G05 | One key per idea, meaning the same thing in every tool. | Active |
 | G06 | Typed values follow what you're doing: the direction you drag, and the model's units fo... | Active |
-| G08 | Refer to geometry, never to FreeCAD's internal numbers. | Active |
+| G08 | Refer to geometry by position and direction, never by FreeCAD's internal element numbers. | Active |
 | G09 | Never lose work: always saved, atomically, and undo crosses sessions without hiding cha... | Active |
-| G10 | A rejected action says why and leaves nothing behind. | Active |
-| G12 | Work splits by files, and one integrator merges, numbers and keeps the records. | Active |
+| G10 | A rejected action says why, shows itself being undone, and leaves nothing behind. | Active |
+| G12 | Work splits by files, or by parts of a file, and one integrator merges, numbers and keeps... | Active |
 | G13 | Show what an edit will change before it does. | Active |
 | G14 | The FreeCAD file reads like a person made it: human-readable, editable there, and built... | Active |
 | G17 | Log important decisions for future guidance. | Active |
 | G18 | Correct code comes from design first, tests second. | Active |
 | G19 | Use testing when building features. | Active |
-| G20 | One meaning per colour: blue is selected, teal is linked, graphite is a 2D drawing, vio... | Active |
+| G20 | Colours have a visual language: one meaning per colour. | Active |
 
 ## Decisions
 
@@ -426,7 +426,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T165 | User test for William, one day after the fit rulings are built (I76, I77): try fits und... | Open |
 | T167 | William's notes from a session in Napkin (2026-11-28), as written: blue is select & 2D ... | Parked |
 | T168 | Keep the array when one copy inside it is moved: a FreeCAD array that holds a per-copy ... | Parked |
-| T176 | Go through the start-up briefs (02_Habits/REMEMBER_WHO_YOU_ARE.py: the integrator's, th... | On the board (H403, H404) |
+| T176 | Go through the start-up briefs (02_Habits/REMEMBER_WHO_YOU_ARE.py: the integrator's, th... | On the board (H404) |
 | T177 | Path link arrays: let Napkin lay copies of a board along a drawn path, as a FreeCAD Dra... | Parked |
 | T178 | Component history: a read-only list of the selected object's edits with a preview of ea... | Parked |
 | T179 | Human names in the FreeCAD file: William goes through the objects and properties Napkin... | Open |

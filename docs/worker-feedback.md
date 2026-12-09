@@ -764,3 +764,6 @@
 ### 2026-12-09 13:37 — H401 (gemini, 4d3cff07-742e-4a88-87f1-4114e0d90f05, first submit)
 - **How was working on this job in our code base?** The brief pointed directly to 2026-12-08 210807/ops.json and 211323, which made reproducing the exact seam in freecadcmd immediate. Note that line.gdshader needed a one-line call-site update alongside line.gdshaderinc (covered by P73).
 - **Any improvements you can think of?** No friction; having READ_WILLIAMS_FEEDBACK.py and freecad_probe.py available made root-causing the float32 ULP tilt fast.
+### 2026-12-09 13:59 — H403 (gemini, 5bee621f-b7bb-4d05-9eb9-ee244cd6de81, first submit)
+- **How was working on this job in our code base?** The scope clarification via job.py wait --scope resolved the G12 vs comitatus P* rulings question in 20 seconds, and pre-commit + test_sort_principles.py + job.py test verified everything cleanly.
+- **Any improvements you can think of?** SORT_PRINCIPLES.py could check for G02-style wording drift between ruling files and principle_ratings.json, or warn when ranking.md is out of sync with Active rulings.

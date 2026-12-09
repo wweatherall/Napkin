@@ -863,8 +863,8 @@ def who_lines(role, org):
     return out
 
 
-def parse_ranking(text):
-    """Parse ranking.md table rows in rank order -> ['<rank>. <text>']; fall back to plain principle lines."""
+def _parse_ranking_items(text):
+    """Parse ranking.md table rows in rank order -> [(pid, body)]; fall back to plain principle lines."""
     ranked = []
     for line in text.splitlines():
         if not line.startswith("|"):
@@ -874,39 +874,86 @@ def parse_ranking(text):
             body = c[4] if len(c) >= 5 else c[-1]
             pid = c[3].split()[-1] if len(c) >= 5 and c[3].split() else ""   # "napkin G05" -> G05, the ID rulings cite
             if body:
-                ranked.append((int(c[0]), body + (f" ({pid})" if pid else "")))
+                ranked.append((int(c[0]), pid, body))
     if ranked:
-        return [f"{rank}. {body}" for rank, body in sorted(ranked)]
+        return [(pid, body) for _, pid, body in sorted(ranked)]
     plain = []
     for line in text.splitlines():
         s_line = line.strip()
         if (not s_line or s_line.startswith("#") or s_line.startswith("<!--")
-                or s_line.startswith("|") or s_line.startswith("Higher wins when two pull")):
+                or s_line.startswith("|") or s_line.startswith("Higher wins when two pull")
+                or s_line.startswith("A lower principle can be overridden")):
             continue
-        plain.append(line.rstrip())
+        plain.append(("", line.rstrip()))
     return plain
 
 
-def principles_lines(org, main_repo):
-    """'Principles:' from comitatus and the code base's 01_Principles/ranking.md, or [] if neither exists."""
+def parse_ranking(text):
+    """Parse ranking.md table rows in rank order -> ['<rank>. <text>']; fall back to plain principle lines."""
+    items = _parse_ranking_items(text)
+    if items and items[0][0]:
+        return [f"{rank}. {body} ({pid})" if pid else f"{rank}. {body}" for rank, (pid, body) in enumerate(items, 1)]
+    return [body for _, body in items]
+
+
+def _active_principles(folder, pattern, skip=()):
+    """{id: (sort_key, text)} for Active and Tentative principle files matching `pattern` in `folder`."""
+    out = {}
+    for fname in os.listdir(folder) if os.path.isdir(folder) else []:
+        m = re.match(pattern, fname)
+        if not m:
+            continue
+        ident = fname[:-3]
+        if ident in skip:
+            continue
+        text = _read_text(os.path.join(folder, fname))
+        status = re.search(r"^Status:\s*(\w+)", text, re.M)
+        if status and status.group(1) not in ("Active", "Tentative"):
+            continue
+        paras = [p for p in text.split("\n\n")[2:] if p.strip() and not p.startswith(("#", "Why:"))]
+        body = " ".join(paras[0].split()) if paras else ident
+        num = (0, int(m.group(1)), m.group(2)) if m.group(1).isdigit() else (1, int(m.group(1).split("-")[-1]), m.group(2))
+        out[ident] = (num, body)
+    return out
+
+
+def principles_lines(org, repo, label_name=None):
+    """'Principles:' from comitatus and the code base's 01_Principles/ranking.md, filtered to Active/Tentative."""
     sources = []
     if org:
-        sources.append(("Comitatus", os.path.join(org, "01_Principles", "ranking.md")))
-    if main_repo:
-        sources.append((os.path.basename(main_repo), os.path.join(main_repo, "01_Principles", "ranking.md")))
+        sources.append(("Comitatus", os.path.join(org, "01_Principles", "ranking.md"),
+                        os.path.join(org, "01_Principles"), r"^C(\d+)([a-z]*)\.md$", ("C01",)))
+    if repo:
+        sources.append((label_name or os.path.basename(repo), os.path.join(repo, "01_Principles", "ranking.md"),
+                        os.path.join(repo, "03_Past_Decisions", "rulings"),
+                        r"^G(\d+|-new-\d+)([a-z]*)\.md$", ()))
     sections = []
-    for label, path in sources:
-        raw = _read_text(path)
-        if not raw:
-            continue
-        parsed = parse_ranking(raw)
+    for label, rank_path, p_dir, pattern, skip in sources:
+        raw = _read_text(rank_path)
+        items = _parse_ranking_items(raw) if raw else []
+        active = _active_principles(p_dir, pattern, skip)
+        if active:
+            if items and items[0][0]:
+                kept = [(pid, active[pid][1]) for pid, _ in items if pid in active]
+                seen = {pid for pid, _ in kept}
+                missing = sorted(((k, pid, text) for pid, (k, text) in active.items() if pid not in seen),
+                                 key=lambda x: x[0])
+                kept.extend((pid, text) for _, pid, text in missing)
+                parsed = [f"{n}. {body} ({pid})" for n, (pid, body) in enumerate(kept, 1)]
+            else:
+                parsed = [f"{n}. {text} ({pid})" for n, (_, pid, text) in
+                          enumerate(sorted(((k, pid, t) for pid, (k, t) in active.items())), 1)]
+        elif items:
+            parsed = parse_ranking(raw)
+        else:
+            parsed = []
         if parsed:
             sections.append((label, parsed))
     if not sections:
         return []
     out = [
         "Principles:",
-        "  Higher wins when two pull against each other; a code base's principles answer to the organization's (P70).",
+        "  A lower principle can be overridden by a higher one. (Just make sure you don't override a higher principle with a lower principle.) A code base's principles answer to the organization's (P70).",
     ]
     for label, items in sections:
         out.append(f"  {label}:")
@@ -1052,7 +1099,9 @@ def main(argv):
         return 0
     org, main_repo = comitatus_root(root)
     if role in ROLES:
-        for line in who_lines(role, org) + principles_lines(org, main_repo):
+        p_repo = root if os.path.isfile(os.path.join(root, "01_Principles", "ranking.md")) else main_repo
+        p_label = os.path.basename(main_repo) if main_repo else None
+        for line in who_lines(role, org) + principles_lines(org, p_repo, label_name=p_label):
             print(line)
     branch = git("branch", "--show-current", cwd=root).strip() or "(detached)"
     changed = [l for l in git("status", "--porcelain", cwd=root).splitlines() if l.strip()]
