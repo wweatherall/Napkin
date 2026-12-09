@@ -757,3 +757,7 @@
 ### 2026-12-09 11:32 — H394 (gemini, 5598edf5-b8d5-40cc-aaab-3c28c5578846, first submit)
 - **How was working on this job in our code base?** The brief was clear and well-scoped; probing first immediately revealed both FreeCAD's automatic Base[0] rewiring and the need to resolve pushed faces on the pre-dressup solid. Asking --scope for worker/session.py and viewport/history.gd got a fast, decisive answer that made the dropped-edge status note feel complete.
 - **Any improvements you can think of?** worker/test_scenario.py's --models flag worked great for 1-second iteration, though tools/RUN_ONE_TEST.sh didn't accept scenario files directly; a brief note or forwarding in RUN_ONE_TEST.sh for worker/scenario/*.py would save a small detour.
+
+### 2026-12-09 13:59 — H403 (gemini, 5bee621f-b7bb-4d05-9eb9-ee244cd6de81, first submit)
+- **How was working on this job in our code base?** The scope clarification via job.py wait --scope resolved the G12 vs comitatus P* rulings question in 20 seconds, and pre-commit + test_sort_principles.py + job.py test verified everything cleanly.
+- **Any improvements you can think of?** SORT_PRINCIPLES.py could check for G02-style wording drift between ruling files and principle_ratings.json, or warn when ranking.md is out of sync with Active rulings.
