@@ -11,6 +11,7 @@ const MismatchLog := preload("res://mismatch_log.gd")
 var mismatch_log := MismatchLog.new()
 
 var m                               # main.gd: doc, pres, measure, sel, appearance, menus, worker, ui_sync, ...
+var _shown_ok_notes := {}           # op id -> true, so an ok-op status note shows once when confirmed (H394)
 
 
 func _init(main = null) -> void:
@@ -33,6 +34,7 @@ func _on_open(resp: Dictionary) -> void:
 			m.worker.say_worker("%s is open in another window" % name)
 		return
 	m._model_before = ""
+	_shown_ok_notes.clear()
 	if not resp.get("ok", false):
 		m.ui_sync.text = "✗ couldn't open %s: %s" % [m.model_path, resp.get("error", "?")]
 		m.ui_sync.add_theme_color_override("font_color", Color(0.75, 0.1, 0.1))
@@ -168,10 +170,15 @@ func _on_synced(resp: Dictionary) -> void:
 	"""FreeCAD's answer for what's on screen: confirmed boards replace drafts, waves finish or go red."""
 	var res: Dictionary = resp["result"]
 	var drop_now := []
+	var ok_note := ""
 	for o in res["ops"]:
 		var w = m.op_waves.get(o["id"])
 		if o["status"] == "ok":
 			if w != null and w["state"] == "pending": w["state"] = "ok"
+			var msg := String(o.get("message", ""))
+			if msg != "" and not _shown_ok_notes.has(o["id"]):
+				_shown_ok_notes[o["id"]] = true
+				ok_note = msg
 		else:
 			m._on_rejected(o, w, drop_now)
 	var ok_ids := {}
@@ -193,6 +200,8 @@ func _on_synced(resp: Dictionary) -> void:
 	if m.reject_note != "":
 		m.ui_sync.text = "✗ rejected " + m.doc.readable_ids(m.reject_note)
 		m.ui_sync.add_theme_color_override("font_color", Color(0.75, 0.1, 0.1))
+	elif ok_note != "":
+		m._say_status(m.doc.readable_ids(ok_note))
 	elif m.live_prefs._startup_prefs_problem != "":
 		m._say_status(m.live_prefs._startup_prefs_problem)
 		m.live_prefs._startup_prefs_problem = ""

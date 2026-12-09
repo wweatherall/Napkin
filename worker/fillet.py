@@ -48,6 +48,12 @@ CONTRACTS = [{
 }]
 
 EDGE_TOL = 0.01         # mm: an edge reference's points come from the window's float mesh
+DRESSUP_TYPES = (
+    "PartDesign::Fillet",
+    "PartDesign::Chamfer",
+    "PartDesign::SubtractivePipe",
+    "PartDesign::AdditivePipe",
+)
 
 
 def _mm(x):
@@ -231,6 +237,200 @@ class FilletActions:
 
         if c.Tip is None or not c.Tip.isValid() or c.Tip.Shape.isNull() or not c.Tip.Shape.Solids:
             raise OpError(f"FreeCAD couldn't update {label}'s existing edges", about=[bid])
+
+    # ---------------- dress-up ordering (H394, T322) ----------------
+
+    @staticmethod
+    def trailing_dressups(c, *, stop_at=None, tip=None):
+        """Return `(pre_tip, dressups)` for consecutive trailing dress-up features ending at `tip` (default `c.Tip`),
+        in bottom-to-top application order. Returns `(tip, [])` when the tip is not a dress-up."""
+        cur = c.Tip if tip is None else tip
+        stack = []
+        seen = set()
+        while cur is not None and cur is not stop_at and cur.Name not in seen and cur.TypeId in DRESSUP_TYPES:
+            seen.add(cur.Name)
+            stack.append(cur)
+            if cur.TypeId in ("PartDesign::Fillet", "PartDesign::Chamfer"):
+                base = getattr(cur, "Base", None)
+                prev = base[0] if base and base[0] is not None else getattr(cur, "BaseFeature", None)
+            else:
+                prev = getattr(cur, "BaseFeature", None)
+                if prev is None:
+                    spine = getattr(cur, "Spine", None)
+                    prev = spine[0] if spine and spine[0] is not None else None
+            cur = prev
+        stack.reverse()
+        return cur, stack
+
+    @staticmethod
+    def _capture_edge_specs(shape, edge_names):
+        """Capture local-space geometric descriptors of `edge_names` on `shape` so they can be re-found after a push."""
+        specs = []
+        for en in edge_names:
+            try:
+                e = shape.getElement(en)
+            except Exception:
+                continue
+            if len(e.Vertexes) >= 2:
+                a, b = e.Vertexes[0].Point, e.Vertexes[-1].Point
+            else:
+                a = e.valueAt(e.FirstParameter)
+                b = e.valueAt((e.FirstParameter + e.LastParameter) * 0.5)
+            mid = e.valueAt((e.FirstParameter + e.LastParameter) * 0.5)
+            lin = is_line(e)
+            d_vec = (b - a).normalize() if lin and (b - a).Length >= TOL else None
+            specs.append({"a": a, "b": b, "mid": mid, "line": lin, "dir": d_vec})
+        return specs
+
+    def capture_dressup_stack(self, dressups):
+        """Snapshot a list of trailing dress-up features before a push modifies their base solid."""
+        captured = []
+        for feat in dressups:
+            if feat.TypeId in ("PartDesign::Fillet", "PartDesign::Chamfer"):
+                base = getattr(feat, "Base", None)
+                bshape = base[0].Shape if base and base[0] and not base[0].Shape.isNull() else None
+                specs = self._capture_edge_specs(bshape, list(base[1])) if bshape is not None else []
+                captured.append({"feat": feat, "kind": "dressup", "label": feat.Label, "specs": specs})
+            else:
+                spine = getattr(feat, "Spine", None)
+                sshape = spine[0].Shape if spine and spine[0] and not spine[0].Shape.isNull() else None
+                specs = self._capture_edge_specs(sshape, list(spine[1])) if sshape is not None else []
+                prof = getattr(feat, "Profile", None)
+                sk = prof[0] if isinstance(prof, (tuple, list)) and prof else prof
+                sk_base = vec(sk.Placement.Base) if sk is not None and hasattr(sk, "Placement") else None
+                captured.append({
+                    "feat": feat, "kind": "pipe", "label": feat.Label,
+                    "specs": specs, "sk": sk, "sk_base": sk_base,
+                })
+        return captured
+
+    @classmethod
+    def _find_edges_on(cls, shape, a, b, mid, is_lin, d_vec):
+        """Find matching edge name(s) on `shape`: exact first, then collinear overlapping segment(s) for lines."""
+        for i, e in enumerate(shape.Edges):
+            if cls._edge_matches(e, a, b, allow_middle=False):
+                return [f"Edge{i + 1}"]
+        if is_lin and d_vec is not None:
+            length = (b - a).dot(d_vec)
+            t0, t1 = (0.0, length) if length >= 0.0 else (length, 0.0)
+            hits = []
+            for i, e in enumerate(shape.Edges):
+                if not is_line(e) or len(e.Vertexes) < 2:
+                    continue
+                p0, p1 = e.Vertexes[0].Point, e.Vertexes[-1].Point
+                ev = p1 - p0
+                if ev.Length < TOL or abs(ev.normalize().dot(d_vec)) <= 0.999:
+                    continue
+                rel0 = p0 - a
+                if (rel0 - d_vec * rel0.dot(d_vec)).Length > EDGE_TOL:
+                    continue
+                u0, u1 = rel0.dot(d_vec), (p1 - a).dot(d_vec)
+                if u0 > u1:
+                    u0, u1 = u1, u0
+                if min(t1, u1) - max(t0, u0) > TOL:
+                    hits.append(f"Edge{i + 1}")
+            if hits:
+                return hits
+            return []
+        for i, e in enumerate(shape.Edges):
+            if cls._edge_matches(e, a, b, allow_middle=True):
+                return [f"Edge{i + 1}"]
+        return []
+
+    @classmethod
+    def _match_edge_spec(cls, shape, spec, face_shift=None):
+        """Re-resolve a captured edge spec on `shape`, trying the pushed-face shift first when the edge lay on it."""
+        a, b, mid = spec["a"], spec["b"], spec["mid"]
+        if face_shift is not None:
+            face_pt, face_n, delta = face_shift
+            if (abs((a - face_pt).dot(face_n)) <= EDGE_TOL
+                    and abs((b - face_pt).dot(face_n)) <= EDGE_TOL
+                    and abs((mid - face_pt).dot(face_n)) <= EDGE_TOL):
+                shifted = cls._find_edges_on(shape, a + delta, b + delta, mid + delta, spec["line"], spec["dir"])
+                if shifted:
+                    return shifted, True
+        return cls._find_edges_on(shape, a, b, mid, spec["line"], spec["dir"]), False
+
+    @staticmethod
+    def _edge_brief(spec):
+        a, b = spec["a"], spec["b"]
+        return f"({_mm(a.x)}, {_mm(a.y)}, {_mm(a.z)})-({_mm(b.x)}, {_mm(b.y)}, {_mm(b.z)})"
+
+    def replay_dressup_stack(self, c, bid, captured, *, face_shift=None):
+        """Re-apply captured trailing dress-ups on top of `c.Tip`, dropping any edge removed by the push with a
+        status note, and rejecting with FreeCAD's reason if a surviving dress-up no longer fits (H394, G10)."""
+        label = board_label(bid)
+        prev_tip = c.Tip
+        for rec in captured:
+            feat = rec["feat"]
+            kept_names = []
+            dropped_specs = []
+            any_shifted = False
+            bshape = prev_tip.Shape
+            for spec in rec["specs"]:
+                matched, shifted = self._match_edge_spec(bshape, spec, face_shift=face_shift)
+                if matched:
+                    for en in matched:
+                        if en not in kept_names:
+                            kept_names.append(en)
+                    if shifted:
+                        any_shifted = True
+                else:
+                    dropped_specs.append(spec)
+            if not kept_names:
+                what = "edges were" if len(rec["specs"]) > 1 else "edge was"
+                self.add_status_note(f"dropped {rec['label']} on {label}: its {what} removed")
+                sk = rec.get("sk")
+                self.doc.removeObject(feat.Name)
+                if sk is not None and self.doc.getObject(sk.Name) is not None:
+                    self.doc.removeObject(sk.Name)
+                continue
+            if dropped_specs:
+                edges_txt = ", ".join(self._edge_brief(s) for s in dropped_specs[:2])
+                more = f" (+{len(dropped_specs) - 2} more)" if len(dropped_specs) > 2 else ""
+                plural = "edges" if len(dropped_specs) > 1 else "edge"
+                self.add_status_note(f"dropped removed {plural} {edges_txt}{more} from {rec['label']} on {label}")
+            if rec["kind"] == "dressup":
+                feat.Base = (prev_tip, kept_names)
+                self.set_tip(c, feat)
+                self.doc.recompute()
+                if not feat.isValid() or feat.Shape.isNull() or not feat.Shape.Solids:
+                    fc_status = getattr(feat, "getStatusString", lambda: "")()
+                    if feat.TypeId == "PartDesign::Fillet":
+                        reason = self.fillet_refusal(bshape, kept_names, feat.Radius.Value, label)
+                    else:
+                        size = feat.Size.Value
+                        ctype = str(getattr(feat, "ChamferType", "Equal distance"))
+                        size2 = feat.Size2.Value if ctype == "Two distances" else None
+                        angle = feat.Angle.Value if ctype == "Distance and Angle" else None
+                        faces = self.chamfer_faces(bshape, bshape.getElement(kept_names[0]))
+                        other = self.chamfer_second(size, size2, angle, faces) if faces else (size if size2 is None else size2)
+                        reason = self.chamfer_refusal(bshape, kept_names, size, other, label)
+                    if fc_status and fc_status != "Valid" and fc_status.lower() not in reason.lower():
+                        reason = f"{reason} ({fc_status})"
+                    raise OpError(reason, about=[bid])
+                prev_tip = feat
+            else:
+                sk = rec.get("sk")
+                if any_shifted and face_shift is not None and sk is not None and rec.get("sk_base") is not None:
+                    face_pt, face_n, delta = face_shift
+                    if abs((rec["sk_base"] - face_pt).dot(face_n)) <= EDGE_TOL:
+                        pl = sk.Placement
+                        pl.Base = rec["sk_base"] + delta
+                        sk.Placement = pl
+                if hasattr(feat, "BaseFeature"):
+                    feat.BaseFeature = prev_tip
+                feat.Spine = (prev_tip, kept_names)
+                self.set_tip(c, feat)
+                self.doc.recompute()
+                sh = feat.Shape
+                if not feat.isValid() or sh.isNull() or not sh.isValid() or len(sh.Solids) != 1:
+                    fc_status = getattr(feat, "getStatusString", lambda: "")()
+                    detail = f": {fc_status}" if fc_status and fc_status != "Valid" else ""
+                    raise OpError(f"FreeCAD couldn't keep {rec['label']} on {label}{detail}", about=[bid])
+                prev_tip = feat
+        self.set_tip(c, prev_tip)
+        return prev_tip
 
     @staticmethod
     def fillet_room(shape, edge):
