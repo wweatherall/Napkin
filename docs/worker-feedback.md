@@ -722,3 +722,7 @@
 ### 2026-12-08 22:53 — H390 (gemini, b139bb97-b084-4cac-a3ee-d056ef3e597f, first submit)
 - **How was working on this job in our code base?** The brief was clear and well-scoped; only viewport/tool_context.gd and viewport/test_tool_context.gd needed a mechanical P73 addition to expose leave() on ctx.selection.
 - **Any improvements you can think of?** Including viewport/tool_context.gd in Touches when a tool needs a new method from selection.gd or presenter.gd would save a P73 note.
+
+### 2026-12-08 22:58 — H391 (gemini, 54ad689f-1016-4697-82a1-d86ea1d0714d, first submit)
+- **How was working on this job in our code base?** Clear, well-scoped transcription brief; rendering all 113 pages with PDFKit via osascript worked in one fast command and every handwritten mark was legible.
+- **Any improvements you can think of?** None needed — G15 docs-only skip kept turnaround brisk.

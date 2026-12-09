@@ -12,6 +12,10 @@ Markup (William, 2026-11-28):
 Files:
 - `coder-round.canvas`: a coder's whole round, card by card: when something happens, what they get or give
   (the real text, from H215).
+- `coder-round-full-markup-2026-12-08.pdf`: William's handwritten markup of `coder-round-full.md` (113 pages,
+  2026-12-08).
+- `coder-round-full-markup.md`: transcription of William's handwritten markup from
+  `coder-round-full-markup-2026-12-08.pdf`, grouped by page and theme (H391).
 - `integrator-round-2026-12-08.pdf`: everything the integrator reads at start-up (the first message, the start-up
   brief, CLAUDE.md, memory, docs/integrator.md, the folder guides) after seven flow diagrams, for William to mark up
   by hand. The diagrams' source is `integrator-flows.md` (Mermaid).
