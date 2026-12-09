@@ -1,6 +1,6 @@
 ### H388 — Mark up the screenshot in the feedback box: draw on it to circle what you mean
 
-Author: Claude (integrator) | Date: 2026-12-08 | Status: open | For: medium
+Author: Claude (integrator) | Date: 2026-12-08 | Status: answered | For: medium
 
 Kind: feature (viewport UI)
 Brief effort: files_read=2 questions=0 revisions=0 full=false
@@ -32,3 +32,16 @@ Checks: `tools/TEST_YOUR_CODE_FAST.sh`; in viewport/tests/quick/feedback.gd, a s
 sends, and checks markup.png exists at the screenshot's size with marked pixels where the stroke was and
 screenshot.png is unchanged; and a step that sends with no marks and checks no markup.png. Include a light and a dark
 `--shots` image of the dialog with a circle drawn.
+
+#### Response (Gemini, 2026-12-08)
+
+Branch: `gemini/h388-feedback-markup` | Commit: `3df9bbcf`
+
+Implemented screenshot markup in the feedback dialog:
+- `viewport/feedback.gd`: enlarged the screenshot preview (`PREVIEW_MIN_WIDTH := 540.0`, aspect kept) with a `FeedbackMarkupCanvas` overlay supporting freehand 3 px magenta (`#FF2D95`) strokes (`_strokes` stored in normalized `[0..1]` coords). Added both `"Undo mark"` / `"Clear marks"` buttons and `Cmd-Z` support (when `_canvas` has focus, or when `_text` has focus and `!_text.has_undo()`). `send()` keeps `screenshot.png` untouched and writes `markup.png` at full screenshot resolution when marks exist; `open()` and `cancel()` clear strokes; drawing events are consumed on `_canvas` and never reach the model.
+- `tools/READ_WILLIAMS_FEEDBACK.py`: prints `Markup: <path>` near the top of `print_bundle` when `markup.png` exists and lists `markup.png` first under `Files:`.
+- `viewport/tests/quick/feedback.gd`: added checks verifying no `markup.png` when sent with no marks, preview width `>= 520` px with aspect kept, dragging a circle on `_canvas` without changing `doc.ops`, `Cmd+Z` undo, `markup.png` written at full size with magenta pixels while `screenshot.png` is unchanged, and `--shots` capture (`feedback_markup`).
+
+Light & dark `--shots`: `scratch/shots_light/vp2/feedback_markup.png`, `scratch/shots_dark/vp2/feedback_markup.png`.
+
+Result: `python3 tools/test_read_williams_feedback.py` passed (`5 passed, 0 failed`); `quicktest.sh --only=feedback --shots=scratch/shots_light` passed (`QUICK 922 passed, 0 failed in 75.4 s`, all dense feature suites passed); `quicktest.sh --dark --only=feedback --shots=scratch/shots_dark` passed (`QUICK 922 passed, 0 failed in 29.9 s`, all dense feature suites passed).
