@@ -1,6 +1,6 @@
 ### H398 — Axes, guides and the grid that change with zoom, in the model's own units (T316)
 
-Author: Claude (integrator) | Date: 2026-12-09 | Status: open | For: medium
+Author: Claude (integrator) | Date: 2026-12-09 | Status: answered | For: medium
 
 Item: T316
 Completes: T316
@@ -31,3 +31,21 @@ Request:
 
 Checks: `tools/TEST_YOUR_CODE_FAST.sh`; `--shots` at three zoom levels in mm and in inches, light and dark, named in
 the response.
+
+Response (Gemini, `gemini/h398-zoom-aware-lines`, commit `6abc0216`):
+1. **Zoom- and unit-aware ground grid** (`viewport/units.gd`, `viewport/presenter.gd`, `viewport/camera_rig.gd`):
+   - Added `GRID_LADDER_METRIC` (`0.01 mm`..`10 m`), `GRID_LADDER_IMPERIAL` (`0.001 in`, `0.01 in`, `1/8 in`, `1 in`, `1 ft`, `1 yd`, `10 yd`), and `Units.grid_levels()` to pick `minor_mm`, `major_mm`, and smoothstep `minor_fade` from `mm_per_px`, `grid_min_px` (default `8.0`), and `grid_fade_range` (default `2.5`).
+   - Replaced the static `line_mesh` grid in `Presenter.build_grid_and_axes()` with a single `PlaneMesh` (`500 m × 500 m`) and `GRID_SHADER_CODE` (`render_priority = -10`). The fragment shader computes anti-aliased `minor` and `major` lines via `fwidth(pos_mm)`, masks out `X=0` and `Y=0` so axes draw cleanly on top, attenuates grazing angles near Nyquist, and blends `major` alpha from `minor_alpha` to `major_alpha` as `minor_fade` rises so stepping levels never pops.
+   - Added live tunables `grid_min_px` (`GRID_MIN_PX = 8.0`) and `grid_fade_range` (`GRID_FADE_RANGE = 2.5`) on `Presenter`, and updated `Presenter.update_zoom()` from `CameraRig.update_camera()` (and `Presenter._process()` when `current_units()` or viewport height changes).
+2. **Fractal dashed axes and guide lines** (`viewport/line.gdshader`, `viewport/line.gdshaderinc`):
+   - Added `fractal_dash_coverage()` in `line.gdshaderinc` driven by `dash_zoom = log4(dist)`. Three hierarchical screen-pixel periods (`P0`, `P1 = 4*P0`, `P2 = 16*P0`) shift continuously across `fract(dash_zoom)`: at `t = 0`, `8 px` dashes with `12 px` gaps form clusters of 3 dashes (`cluster_duty = 0.65`); as you zoom out (`t -> 1`), the fine gaps fill in while the cluster period shrinks to `20 px` (`8 px` on, `12 px` off) and the next level opens up.
+   - Visually, negative axes (`AxisNegX/Y/Z`) and construction guides (`ConstructionGuides`) read as clusters of fine dashes that smoothly merge into single dashes of the coarser pattern as you zoom out, while keeping dash sizes in screen-pixel terms at every zoom and keeping G07 colours unchanged.
+3. **Grid snap**: Left `Inference.GRID` unchanged as requested. Follow-up: grid snap could optionally read `Units.grid_levels(...)["minor_mm"]` (or a toggle) in a later job so snapping matches the visible minor grid.
+4. **Tests & screenshots**: Updated `viewport/tests/quick/axes.gd` to verify the single `PlaneMesh` grid, axis-hiding shader, metric/imperial ladders across 3 zoom levels (`close` `0.15 m`, `default` `2.0 m`, `far` `25.0 m`), `dash_zoom` progression, and `grid_min_px` tunable.
+   - Light shots (`scratch/h398-shots-light/vp2/`): `axes_mm_close.png`, `axes_mm_default.png`, `axes_mm_far.png`, `axes_in_close.png`, `axes_in_default.png`, `axes_in_far.png`.
+   - Dark shots (`scratch/h398-shots-dark/vp2/`): `axes_mm_close.png`, `axes_mm_default.png`, `axes_mm_far.png`, `axes_in_close.png`, `axes_in_default.png`, `axes_in_far.png`.
+
+Changed from the brief:
+- `viewport/main.gd` (outside Touches, mechanical call-site update P73): wired `camera_rig.grid_mat = grid_mat` and `camera_rig.pres = pres` right after `build_grid_and_axes(self)` to remove the `m.grid_mat` reach-through in `viewport/camera_rig.gd`, and added `current_units()` so `presenter.gd` can read the model's units without `m.measure.units`.
+
+Result: `tools/TEST_YOUR_CODE_FAST.sh` passed on `6abc0216` (parse 9 s; `QUICK 938 passed, 0 failed` in 27.3 s; all 37 feature suites passed, 0 failed).
