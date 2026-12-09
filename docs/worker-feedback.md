@@ -701,3 +701,7 @@
 ### 2026-12-08 19:42 — H384 (gemini, d0f89ca2-8e51-4703-b322-e4cfb2e8291d, first submit)
 - **How was working on this job in our code base?** The H384 digest brief and READ_WILLIAMS_FEEDBACK.py bundles made grouping the 10 worker entries and diagnosing the huge snap dot in 182954/183325 straightforward; the integrator's queue ruling on SNAP_MARKER_PX let us ship the fix cleanly in the same job.
 - **Any improvements you can think of?** Ensure tools/job.py take copies main's brief when start=='origin/main' during an integrate pause, and add a static harness._* helper check for viewport tests written under napkin-no-windows.
+
+### 2026-12-08 21:39 — H385 (gemini, 004adefb-25e6-420e-8acc-7aef21db67c3, first submit)
+- **How was working on this job in our code base?** The brief was super clear and the reading path pointed straight to op_contracts.py, model.py, and plane_fit.py. One tiny surprise: freecad_probe.py did not forward --models to worker/test_scenario.py without --, so it ran all 64 scenario files (still fast at 1m13s and caught everything).
+- **Any improvements you can think of?** Documenting the exact command to run a single scenario model (or adding --models passthrough to RUN_ONE_TEST.sh) would save a minute when iterating on a new worker/scenario/ file.
