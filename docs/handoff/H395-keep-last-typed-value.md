@@ -1,6 +1,6 @@
 ### H395 — The measurements box keeps the last value, highlighted, until you change tool (T319)
 
-Author: Claude (integrator) | Date: 2026-12-09 | Status: open | For: medium
+Author: Claude (integrator) | Date: 2026-12-09 | Status: answered | For: medium
 
 Item: T319
 Completes: T319
@@ -28,3 +28,15 @@ Request:
 
 Checks: `tools/TEST_YOUR_CODE_FAST.sh`; quick steps: after a Move the box shows the distance selected; typing 50 +
 Return amends it; switching to Rectangle clears it; after a Rectangle the box shows `w, h` selected.
+
+Response (Gemini, gemini/h395-keep-last-typed-value, acdacee4):
+- `viewport/measure_box.gd`: Added `last_value`, `_live_value`, `_last_seq`, `is_selected()`, and `clear_last()`; injected `ui` directly (no `m.ui` reach-through on changed lines). When an action commits via drag (`doc.seq` advances with `_live_value`) or via `apply()` / `on_length()`, `last_value` keeps the formatted value and `ui_value` (`Control.SIZE_SHRINK_END`) renders it with `_style_selected` in the system selection colour. Typing or starting a new gesture replaces/clears `last_value`.
+- `viewport/ui.gd`: Added `selection_color()` (`Color(accent, 0.28)` light / `0.45` dark, using `DisplayServer.get_accent_color()`) and passed `m.measure.ui = self`.
+- `viewport/main.gd`: `set_tool()`, `undo()`, and `redo()` clear `last_value` via `measure.clear_last()`.
+- `viewport/keys.gd`: `Esc` clears `box.last_value` (via `m.set_tool(m.tool)`) when present.
+- `viewport/tests/quick/units.gd`: Added section 6 testing kept selected values after Rectangle, Push/Pull, Move (including `50` + Return amend), Circle, and clearing on tool switch and Esc.
+- Per-tool typing behaviour after an action finishes (unchanged from today):
+  - Move, Rotate, Rectangle, Guide: typing amends the last action.
+  - Polygon: typing a side count (e.g. `8s`) sets sides for the next polygon; other characters are ignored until a new gesture starts.
+  - Push/Pull, Circle, Arc, Fillet: typing is ignored until a new gesture/selection starts.
+- Result: `tools/TEST_YOUR_CODE_FAST.sh` passed on `acdacee4` (parse 9 s, QUICK 937/937 in 26.7 s across 6 windows, all 17 feature suites passed).
