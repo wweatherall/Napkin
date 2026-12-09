@@ -67,7 +67,7 @@ dense_plan() {
   PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools python3 - <<'PY'
 import json
 from pathlib import Path
-from test_scope import changed_files, is_tools_file
+from test_scope import changed_files, is_tools_file, is_viewport_gd
 
 
 def load(name):
@@ -115,6 +115,10 @@ try:
                     by_file[source] = matched
         elif p.parent == Path("worker/scenario") and p.suffix == ".py" and p.is_file():
             by_file[source] = {"worker/test_scenario.py"}
+    viewport_tests = {p.as_posix() for p in Path(".").glob("viewport/test_*.gd")}
+    for source in changed:
+        if source not in by_file and is_viewport_gd(source) and viewport_tests:
+            by_file[source] = viewport_tests
     unknown = {path for path in set(changed).difference(by_file) if not is_tools_file(path)}
     if unknown:
         raise ValueError("no coverage mapping for " + ", ".join(sorted(unknown)))

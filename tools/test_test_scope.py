@@ -232,6 +232,12 @@ check("deep scenario not forced for unrelated worker file",
       not test_scope.needs_deep_scenario(["worker/paint.py", "viewport/main.gd"]))
 check("deep scenario not forced for empty list", not test_scope.needs_deep_scenario([]))
 
+# 4. Viewport GDScript helper for narrowing feature tests.
+for path in ("viewport/main.gd", "viewport/tools/move_tool.gd", "viewport/main.gd.uid", "./viewport/x.gd"):
+    check(f"viewport gd: {path}", test_scope.is_viewport_gd(path), path)
+for path in ("worker/x.py", "tools/job.py", "viewport/main.tscn", "viewport/icons/a.svg"):
+    check(f"not viewport gd: {path}", not test_scope.is_viewport_gd(path), path)
+
 
 print(f"TEST SCOPE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)

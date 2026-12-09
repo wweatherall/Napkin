@@ -510,5 +510,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | TEST_LANES | 6 | How many heavy test processes (viewport windows, feature tests, full-suite runs) run at once on the machine; the rest wait for a clear lane. 0 turns lanes off | tools/lanes.py | P99 |
 | TOOLBAR_ICON_PX | 30 | Toolbar icon size in pixels (16-48); the icons are redrawn and the bars grow at once when preferences.json changes. | viewport/ui.gd (preferences.json) | I96, H327 |
 | SNAP_MARKER_PX | 10.0 | Screen-pixel diameter of the snap marker dot/box at all zoom levels | viewport/presenter.gd | G03,I85 |
+| FEEDBACK_QUIET_MINUTES | 30 | Minutes of quiet after William's last unread feedback bundle before queueing a digest job | tools/job.py | P93 |
 
 ## Details

@@ -752,10 +752,11 @@ def _take(cwd, agent, session, now=None, out=print):
         wt = os.path.realpath(wt)
         os.makedirs(os.path.join(wt, "scratch"), exist_ok=True)     # where the job's logs go (P25); git ignores it
         brief = os.path.join(wt, handoff.FOLDER, job["name"])
-        if base_ref != "main" and not os.path.isfile(brief):
-            # Stacked on a done branch that predates the brief (H211): bring main's brief in; the worker commits it.
+        src_brief = os.path.join(root, handoff.FOLDER, job["name"])
+        if not os.path.isfile(brief) and os.path.isfile(src_brief):
+            # Stacked on a done branch or origin/main that predates the brief (H211, H379): bring main's brief in.
             os.makedirs(os.path.dirname(brief), exist_ok=True)
-            shutil.copyfile(os.path.join(root, handoff.FOLDER, job["name"]), brief)
+            shutil.copyfile(src_brief, brief)
         try:
             import launch
             default_space = launch.space_of(agent)
@@ -1373,6 +1374,7 @@ def record_feedback(top, jid, agent, session, resubmit, feedback, improvements, 
 
 
 FEEDBACK_DIGEST_AT = 10
+FEEDBACK_QUIET_MINUTES = 30
 FEEDBACK_DIGEST_SLUG = "feedback-digest"    # H0NN-feedback-digest.md: how a digest job is told apart
 FEEDBACK_KEY_PREFIX = "- entry: "           # one line per listed entry in a digest brief; read back at merge
 MISMATCH_FILE = "~/Library/Application Support/Godot/app_userdata/Napkin/mismatches.jsonl"
@@ -1579,9 +1581,18 @@ def mark_digested_feedback(root, out=print):
         out(f"{jid} merged: marked its {len(keys)} feedback entries read")
 
 
+def _bundle_time(fb_dir, name):
+    """Timestamp of a William feedback bundle directory (from its YYYY-MM-DD HHMMSS name, else mtime)."""
+    try:
+        return time.mktime(time.strptime(name, "%Y-%m-%d %H%M%S"))
+    except ValueError:
+        return os.path.getmtime(os.path.join(fb_dir, name))
+
+
 def queue_feedback_digest(root, now=None, out=print):
-    """With FEEDBACK_DIGEST_AT or more unread entries and no digest job unmerged, write one on main, number it and
-    commit it (P93). Only main's checkout does this, and not over a merge or the integrator's uncommitted work:
+    """With FEEDBACK_DIGEST_AT or more unread entries, or an unread William bundle quiet for
+    FEEDBACK_QUIET_MINUTES, and no digest job unmerged, write one on main, number it and commit it (P93).
+    Only main's checkout does this, and not over a merge or the integrator's uncommitted work:
     it tries again at the next poll. Returns the job ID, or None."""
     now = now or time.time()
     # a digest merged since the last poll marks its entries read first: counting before that queued H296 with
@@ -1600,7 +1611,12 @@ def queue_feedback_digest(root, now=None, out=print):
     seen = set(read_keys)
     groups = group_mismatches(entry for entry in read_mismatches() if entry[0] not in seen)
     count = len(keys) + sum(len(rows) for _, rows in groups)
-    if count < FEEDBACK_DIGEST_AT:
+    bundle_names = unread_william_bundles()
+    fb_dir = _william_feedback_dir()
+    bundles_ready = bool(bundle_names) and (
+        now - max(_bundle_time(fb_dir, n) for n in bundle_names) >= FEEDBACK_QUIET_MINUTES * 60
+    )
+    if count < FEEDBACK_DIGEST_AT and not bundles_ready:
         return None
     if any(_is_digest(n) and n.split("-")[0] not in merged_ids
            for texts in (handoff_texts(root, "main"), handoff_texts(root)) for n in texts):
@@ -1621,13 +1637,18 @@ def queue_feedback_digest(root, now=None, out=print):
     import number_ids
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
-        bundle_names = unread_william_bundles()
         f.write(digest_brief(placeholder, keys, time.strftime("%Y-%m-%d", time.localtime(now)), groups, bundle_names))
     jid = number_ids.apply(root, files=[rel], out=lambda *_: None).get(placeholder)
     new_rel = rel.replace(placeholder, jid) if jid else rel
     git(root, "add", new_rel, handoff.HANDOFF)
+    parts = []
+    if count:
+        parts.append(f"{count} entries")
+    if bundle_names:
+        parts.append(f"{len(bundle_names)} William bundle(s)")
+    summary = ", ".join(parts) or "0 entries"
     r = git(root, "-c", "core.hooksPath=.githooks", "commit", "-q", "-m",
-            f"{jid}: worker feedback digest job ({count} entries, P93)")
+            f"{jid}: worker feedback digest job ({summary}, P93)")
     if r.returncode:
         git(root, "reset", "-q")
         git(root, "checkout", "-q", "HEAD", "--", *[p for p in shared if os.path.exists(os.path.join(root, p))])
@@ -1636,7 +1657,7 @@ def queue_feedback_digest(root, now=None, out=print):
                 os.remove(p)
         out("feedback digest job not written: the commit failed: " + (r.stderr or r.stdout).strip()[-300:])
         return None
-    out(f"{hhmm(now)} queued {jid}: digest of {count} unread feedback and mismatch entries")
+    out(f"{hhmm(now)} queued {jid}: digest of {summary}")
     return jid
 
 

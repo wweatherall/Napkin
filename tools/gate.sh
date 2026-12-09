@@ -107,7 +107,7 @@ resolve_gate_plan() {
   plan=$(PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools python3 - <<'PY' 2>/dev/null
 import json
 from pathlib import Path
-from test_scope import changed_files, is_tools_file, needs_deep_scenario
+from test_scope import changed_files, is_tools_file, is_viewport_gd, needs_deep_scenario
 
 
 def load(name):
@@ -128,6 +128,10 @@ try:
     changed = changed_files(".")
     if changed is None:
         raise ValueError("git diff unavailable")
+    viewport_tests = {p.as_posix() for p in Path(".").glob("viewport/test_*.gd")}
+    for source in changed:
+        if source not in by_file and is_viewport_gd(source) and viewport_tests:
+            by_file[source] = viewport_tests
     covering = set()
     for source in changed:
         covering.update(by_file.get(source, ()))

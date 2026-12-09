@@ -192,5 +192,6 @@ Notes under the table:
   the step and invariant. A sync meant to change boards its ops don't name (mirror partners, linked or row copies,
   fit followers) says which: `step(..., affects={"right"})` or `with ctx.affects("right"): s.sync(ops)`.
   A model that counts calls ignores the checker's own rebuilds (`ctx.unchecked`).
+  `Session.save(outdir)` writes to the session's own path; a save-and-reopen test uses `Session(tmp, fresh=True)`.
 - Tests import names explicitly from their owning modules after putting this folder on `sys.path`;
   `import test_load` configures the FreeCAD test runtime without re-exporting worker names.
