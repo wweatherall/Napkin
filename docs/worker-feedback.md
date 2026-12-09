@@ -730,3 +730,7 @@
 ### 2026-12-08 23:06 — H392 (gemini, e7282aa5-ec68-478f-bbfd-bb80c77c5224, first submit)
 - **How was working on this job in our code base?** The H392 brief and references (GPT markup, H391 page-by-page transcript, and reading_cost.py H215) made auditing all 37 items against main and H215's Gemini transcript straightforward.
 - **Any improvements you can think of?** Note in the brief when a referenced file (docs/briefs/coder-round-full.md) is not in the repo, and note that 01_Principles/ranking.md can lag behind 03_Past_Decisions/rulings/ (G07->G20, G11->G17-G19) when checking active principles.
+
+### 2026-12-09 09:31 — H396 (gemini, 1f4e4899-93f1-4d3f-9eb9-e9864a014e2d, first submit)
+- **How was working on this job in our code base?** Clear brief; pointing directly to the Move and Push/Pull line numbers and noting the shared lock goal made the refactor straightforward.
+- **Any improvements you can think of?** Nothing needed for this job; TEST_YOUR_CODE_FAST.sh caught the Nil dest typing issue immediately.
