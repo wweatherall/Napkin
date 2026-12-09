@@ -153,7 +153,7 @@ func _take_selection() -> void:
 func _edge_row(e: Dictionary) -> Dictionary:
 	var a: Vector3 = e.a
 	var b: Vector3 = e.b
-	var label := "Edge of %s" % ctx.model.board_name(e.body)
+	var label := "%s of %s" % [_edge_name(a, b, ctx.model.edges(e.body)), ctx.model.board_name(e.body)]
 	var edge_ref := {"body": e.body, "a": a, "b": b}
 	if e.has("existing"):
 		var fe: Dictionary = e.existing
@@ -199,6 +199,24 @@ static func _face_name(n: Vector3) -> String:
 	if n.x < -0.99: return "Left face"
 	if n.x > 0.99: return "Right face"
 	return "Face"
+
+
+static func _edge_name(a: Vector3, b: Vector3, segs: PackedVector3Array) -> String:
+	if segs.is_empty(): return "Edge"
+	var box := AABB(segs[0], Vector3.ZERO)
+	for p in segs: box = box.expand(p)
+	var mid := (a + b) * 0.5
+	var tol := maxf(0.5, box.size.length() * 0.02)
+	var parts: Array[String] = []
+	if mid.z >= box.end.z - tol: parts.append("top")
+	elif mid.z <= box.position.z + tol: parts.append("bottom")
+	if mid.y <= box.position.y + tol: parts.append("front")
+	elif mid.y >= box.end.y - tol: parts.append("back")
+	if mid.x <= box.position.x + tol: parts.append("left")
+	elif mid.x >= box.end.x - tol: parts.append("right")
+	if parts.is_empty() or parts.size() > 2: return "Edge"
+	var prefix := " ".join(parts)
+	return prefix[0].to_upper() + prefix.substr(1) + " edge"
 
 
 static func _refs(body: String, segs: PackedVector3Array, face := {}) -> Array:

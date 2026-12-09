@@ -84,7 +84,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H401 | medium | **Done**: for review (gemini) | The old bottom line stays after pulling the bottom of a box; a short picked edge shows no dashes (T320) | [H401](docs/handoff/H401-leftover-bottom-line-short-edges.md) |  |
 | H403 | small | In progress (gemini since 13:38) | Principles: William's new wordings, and the stale list every brief prints (T176) | [H403](docs/handoff/H403-principles-sync.md) |  |
 | H404 | small | Queued | Trim the coder's start-up brief: what coders use, newest first, with times (T176) | [H404](docs/handoff/H404-trim-coder-brief.md) | H403 |
 | H406 | small | **Ready** | Worker feedback digest: 16 entries | [H406](docs/handoff/H406-feedback-digest.md) |  |

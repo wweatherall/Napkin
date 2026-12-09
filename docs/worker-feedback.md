@@ -761,3 +761,6 @@
 ### 2026-12-09 13:02 — H400 (gemini, d2d96917-9600-4fd8-82e1-fbaf4c1da27b, first submit)
 - **How was working on this job in our code base?** The first --scope answer came back in 20 s and let me fix the real 100 ms/frame Move drag bottleneck in move_tool.gd; the second --scope wait timed out at 20 min before relaunch, after which using ctx.model.edges() turned out to be an even cleaner fix within approved scope.
 - **Any improvements you can think of?** Consider letting --heavytest (or a --probetest flag) accept a custom script path or adding a tiny built-in frame-stage profiler hook so performance jobs do not have to copy and patch viewport/ into scratch/.
+### 2026-12-09 13:37 — H401 (gemini, 4d3cff07-742e-4a88-87f1-4114e0d90f05, first submit)
+- **How was working on this job in our code base?** The brief pointed directly to 2026-12-08 210807/ops.json and 211323, which made reproducing the exact seam in freecadcmd immediate. Note that line.gdshader needed a one-line call-site update alongside line.gdshaderinc (covered by P73).
+- **Any improvements you can think of?** No friction; having READ_WILLIAMS_FEEDBACK.py and freecad_probe.py available made root-causing the float32 ULP tilt fast.

@@ -773,6 +773,20 @@ class Model(*action_mixins()):
             # them within tolerance, the sketch wouldn't close. Straight sides snap onto the arcs' ends.
             ends = [V(p.x, p.y, 0.0) for e in wire.Edges if isinstance(e.Curve, Part.Circle) and not e.isClosed()
                     for p in (e.valueAt(e.FirstParameter), e.valueAt(e.LastParameter))]
+            if not ends and all(isinstance(e.Curve, Part.Line) for e in wire.Edges):
+                # Snap near-equal x/y across polygonal vertices so float32 ULP noise (~1e-5 mm) doesn't tilt faces
+                # past FreeCAD's Refine tolerance and leave seam lines on later face pulls.
+                xs, ys = [], []
+
+                def _snap_coord(val, pool):
+                    for ref in pool:
+                        if abs(val - ref) <= TOL * 0.1:
+                            return ref
+                    pool.append(val)
+                    return val
+
+                ends = [V(_snap_coord(p.x, xs), _snap_coord(p.y, ys), 0.0)
+                        for e in wire.Edges for p in (e.valueAt(e.FirstParameter), e.valueAt(e.LastParameter))]
 
             def snapped(p):
                 near = min(ends, key=lambda q: (q - p).Length, default=None)

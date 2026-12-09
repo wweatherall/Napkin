@@ -37,7 +37,7 @@ vec4 line_position(vec3 here, vec3 there, vec2 uv, mat4 modelview, mat4 projecti
 // Pixels along the line on screen from end A to this vertex (its strip's end cap included), for dashes measured
 // on screen whatever the zoom. Ends found as line_position finds them.
 float line_screen_dist(vec3 here, vec3 there, vec2 uv, mat4 modelview, mat4 projection, vec2 viewport, float bias,
-		float half_px) {
+		float half_px, float period_px) {
 	vec4 va = modelview * vec4(uv.x < 0.5 ? here : there, 1.0);
 	vec4 vb = modelview * vec4(uv.x < 0.5 ? there : here, 1.0);
 	if (va.z > -LINE_NEAR && vb.z <= -LINE_NEAR) va = mix(va, vb, (va.z + LINE_NEAR) / (va.z - vb.z));
@@ -45,6 +45,8 @@ float line_screen_dist(vec3 here, vec3 there, vec2 uv, mat4 modelview, mat4 proj
 	vec4 ca = projection * vec4(va.xyz * (1.0 - bias), 1.0);
 	vec4 cb = projection * vec4(vb.xyz * (1.0 - bias), 1.0);
 	float len = length((cb.xy / cb.w - ca.xy / ca.w) * viewport * 0.5);
+	// A segment shorter on screen than one dash + gap draws solid so short picked edges never vanish into a gap.
+	if (period_px > 0.0 && len < period_px) return 1.0;
 	return uv.x < 0.5 ? -half_px * 0.5 : len + half_px * 0.5;
 }
 
