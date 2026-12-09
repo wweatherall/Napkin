@@ -771,3 +771,7 @@
 ### 2026-12-09 14:01 — H406 (gemini, 5eb197fa-d0aa-49e5-a295-54a0cf98f39e, first submit)
 - **How was working on this job in our code base?** Clean, quick digest of 16 worker-feedback entries; checking main directly showed several points (H384, H385, H390, H395, quicktest --viewport-only) were already fixed or documented.
 - **Any improvements you can think of?** None for this digest brief.
+
+### 2026-12-09 14:05 — H404 (gemini, 98f6b80c-a56e-4432-853d-fa9ad8b7b64e, first submit)
+- **How was working on this job in our code base?** The H404 brief was clear and concise, with exact page references to coder-round-full-markup.md and DOC-03..06 / PER-03 in T176-coder-round-review.md.
+- **Any improvements you can think of?** Adding a small unit test in tools/ for startup.py --role worker (e.g. checking Checkout wording, timestamped Recent main, and coder-only tools filtering) would help catch regressions automatically.

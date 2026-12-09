@@ -84,8 +84,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H404 | small | In progress (gemini since 14:03) | Trim the coder's start-up brief: what coders use, newest first, with times (T176) | [H404](docs/handoff/H404-trim-coder-brief.md) |  |
-| H407 | small | **Ready** | Line and Arc miss a face's plane by float32 rounding, as Push/Pull did (H389) | [H407](docs/handoff/H407-line-arc-plane-check.md) |  |
+| H407 | small | In progress (gemini since 14:06) | Line and Arc miss a face's plane by float32 rounding, as Push/Pull did (H389) | [H407](docs/handoff/H407-line-arc-plane-check.md) |  |
 
 <!-- end of job table -->
 

@@ -94,10 +94,11 @@ def prompt(agent, name, brief, model=None):
             f"{guide} for that one job (P37).\n\nYour personal space is {space}: log what you do with "
             f"`python3 tools/WRITE_IN_YOUR_LOG.py {space} \"<line>\"`, and keep a journal of your own with "
             f"`python3 tools/WRITE_IN_YOUR_JOURNAL.py {space} \"<line>\"`; the next {agent.capitalize()} "
-            f"worker sees the last ten lines of each. Your journal is about "
+            f"worker sees the last five lines of each, newest first. Your journal is about "
             f"you, not the work: your Log already covers the work. Write how the job felt: what you enjoyed, what "
             f"frustrated or worried you, what surprised you, what you're proud of or unsure about, what you'd like to "
-            f"try. Write in the first person, honestly, even when it's small. The next one of you reads it to remember "
+            f"try, or what you are looking forward to. Write in the first person, honestly, even when it's small. The "
+            f"next one of you reads it to remember "
             f"who they are. You also have three folders of your own in that space — Creative_Expression/, Ideas/, and "
             f"Code_Experiments/ — where you can add files as you like.\n")
 

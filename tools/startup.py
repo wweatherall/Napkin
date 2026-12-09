@@ -750,11 +750,11 @@ def split_hopper(argv):
     return hopper, rest
 
 
-def space_lines(root, space):
-    """The last ten lines of the member's Log and Journal (T134), or the old journal file when there's no space."""
+def space_lines(root, space, n=10, newest_first=False):
+    """The last n lines of the member's Log and Journal (T134), or [] when there's no space."""
     try:
         import personal_space
-        lines = personal_space.brief_lines(space, 10, personal_space.main_root(root))
+        lines = personal_space.brief_lines(space, n, personal_space.main_root(root), newest_first=newest_first)
     except Exception:
         lines = []
     return lines
@@ -975,7 +975,30 @@ def readme_list_lines(text):
     return out
 
 
-def _named_lists_section(heading, sources):
+WORKER_TOOLS = (
+    "SUBMIT_JOB.py",
+    "WRITE_IN_YOUR_LOG.py",
+    "WRITE_IN_YOUR_JOURNAL.py",
+    "TEST_YOUR_CODE_FAST.sh",
+    "TEST_YOUR_CODE_THOROUGHLY.sh",
+    "TEST_WITHOUT_THE_APP.sh",
+    "RUN_ONE_TEST.sh",
+)
+
+
+def _filter_list_items(items, keep):
+    """Keep only markdown list items (and their continuation lines) matching a `keep` tool name."""
+    prefixes = tuple(f"- `{name}`" for name in keep) + tuple(f"* `{name}`" for name in keep)
+    out, keeping = [], False
+    for line in items:
+        if line.startswith(("- ", "* ")):
+            keeping = line.startswith(prefixes)
+        if keeping:
+            out.append(line)
+    return out
+
+
+def _named_lists_section(heading, sources, keep=None):
     """Format a section from [(label, path), ...] using readme_list_lines, skipping missing/empty files."""
     parts = []
     for label, path in sources:
@@ -983,6 +1006,8 @@ def _named_lists_section(heading, sources):
         if not raw:
             continue
         items = readme_list_lines(raw)
+        if keep is not None:
+            items = _filter_list_items(items, keep)
         if items:
             parts.append((label, items))
     if not parts:
@@ -1005,15 +1030,15 @@ def habits_lines(org, main_repo):
     return _named_lists_section("Habits:", sources)
 
 
-def tools_lines(org, main_repo):
-    """'Tools:' from comitatus/09_Tools/README.md and <code base>/tools/README.md."""
+def tools_lines(org, main_repo, worker=False):
+    """'Tools:' from comitatus/09_Tools/README.md and <code base>/tools/README.md (coder-only when worker=True)."""
     sources = []
-    if org:
+    if org and not worker:
         sources.append(("Comitatus (09_Tools/README.md)", os.path.join(org, "09_Tools", "README.md")))
     if main_repo:
         sources.append((f"{os.path.basename(main_repo)} (tools/README.md)",
                         os.path.join(main_repo, "tools", "README.md")))
-    return _named_lists_section("Tools:", sources)
+    return _named_lists_section("Tools:", sources, keep=WORKER_TOOLS if worker else None)
 
 
 def personal_time_lines(role):
@@ -1105,7 +1130,11 @@ def main(argv):
             print(line)
     branch = git("branch", "--show-current", cwd=root).strip() or "(detached)"
     changed = [l for l in git("status", "--porcelain", cwd=root).splitlines() if l.strip()]
-    print(f"This checkout: {root} on {branch}, " + ("clean" if not changed else f"{len(changed)} changed file" + ("s" if len(changed) > 1 else "")))
+    status_str = "clean" if not changed else f"{len(changed)} changed file" + ("s" if len(changed) > 1 else "")
+    if role == "worker":
+        print(f"Checkout: {root} (branch: {branch}, {status_str})")
+    else:
+        print(f"This checkout: {root} on {branch}, {status_str}")
 
     refs = parse_refs(git("for-each-ref", "--format=%(refname:short)|%(ahead-behind:main)|%(committerdate:short)",
                           "refs/heads", "refs/remotes", cwd=root))
@@ -1123,7 +1152,8 @@ def main(argv):
         print(integrator.status_line(integrator.lock_path(root)))
 
     print("Recent main:")
-    for l in git("log", "--oneline", "-5", "main", cwd=root).splitlines():
+    log_args = ("log", "--format=%h %cd %s", "--date=format:%m-%d %H:%M", "-5", "main") if role == "worker" else ("log", "--oneline", "-5", "main")
+    for l in git(*log_args, cwd=root).splitlines():
         print("  " + l)
 
     if role != "worker":
@@ -1236,12 +1266,15 @@ def main(argv):
                 print(f"  {touches}")
         print("\n".join(role_brief("worker", root)))
         if space:
-            print("\n".join(space_lines(root, space)))
+            print("\n".join(space_lines(root, space, n=5, newest_first=True)))
 
     if role == "integrator":
         for line in org_todos_lines(org):
             print(line)
-    if role in ROLES:
+    if role == "worker":
+        for line in tools_lines(org, main_repo, worker=True) + personal_time_lines(role):
+            print(line)
+    elif role in ROLES:
         for line in habits_lines(org, main_repo) + tools_lines(org, main_repo) + personal_time_lines(role):
             print(line)
 
