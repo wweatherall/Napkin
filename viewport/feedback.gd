@@ -13,6 +13,9 @@ const MAX_AGE_MS := 60000
 const MOUSE_SAMPLE_MS := 50
 const LOG_TAIL_LINES := 200
 const OPS_TAIL_COUNT := 40
+const MARKUP_COLOR := Color("#FF2D95")
+const MARKUP_WIDTH := 3.0
+const PREVIEW_MIN_WIDTH := 540.0
 
 var m
 var _doc
@@ -45,7 +48,13 @@ var _overlay: ColorRect
 var _panel: PanelContainer
 var _text: TextEdit
 var _thumb: TextureRect
+var _canvas: Control
+var _markup_bar: HBoxContainer
+var _undo_btn: Button
+var _clear_btn: Button
 var _info_label: Label
+var _strokes: Array = []    # Array of PackedVector2Array in normalized [0..1] coords
+var _drawing := false
 
 
 func _init(main, doc, sel, measure, worker, ui, rejections, pick_fn: Callable, say_status_fn: Callable) -> void:
@@ -163,12 +172,27 @@ func open() -> void:
 		"total_ops": _doc.ops.size(),
 	}
 	_ensure_dialog()
+	_strokes.clear()
+	_drawing = false
 	if img != null:
+		var vp_size := vp.get_visible_rect().size if vp != null else Vector2(1280, 800)
+		var preview_w := PREVIEW_MIN_WIDTH
+		var max_h := maxf(200.0, vp_size.y - 340.0)
+		var aspect := float(img.get_height()) / maxf(1.0, float(img.get_width()))
+		var preview_h := preview_w * aspect
+		if preview_h > max_h and aspect > 0.0:
+			preview_h = max_h
+			preview_w = preview_h / aspect
+		_thumb.custom_minimum_size = Vector2(roundf(preview_w), roundf(preview_h))
 		_thumb.texture = ImageTexture.create_from_image(img)
 		_thumb.visible = true
+		_markup_bar.visible = true
 	else:
 		_thumb.texture = null
 		_thumb.visible = false
+		_markup_bar.visible = false
+	_update_markup_buttons()
+	if _canvas != null: _canvas.queue_redraw()
 	_text.text = ""
 	_overlay.show()
 	_text.grab_focus()
@@ -177,7 +201,11 @@ func open() -> void:
 func cancel() -> void:
 	if not _open: return
 	_open = false
+	_drawing = false
+	_strokes.clear()
 	_snapshot = {}
+	if _canvas != null: _canvas.queue_redraw()
+	_update_markup_buttons()
 	if _overlay != null: _overlay.hide()
 	if _text != null: _text.text = ""
 
@@ -194,6 +222,8 @@ func send() -> String:
 	var img: Image = _snapshot.get("image")
 	if img != null:
 		img.save_png(bundle_dir.path_join("screenshot.png"))
+		if not _strokes.is_empty():
+			_render_markup(img).save_png(bundle_dir.path_join("markup.png"))
 	var input_data := {
 		"opened_ms": int(_snapshot.get("open_ms", send_ms)) - send_ms,
 		"keys": _relative_times(_snapshot.get("keys", []), send_ms),
@@ -252,7 +282,7 @@ func _ensure_dialog() -> void:
 
 	_panel = PanelContainer.new()
 	_panel.name = "FeedbackDialog"
-	_panel.custom_minimum_size = Vector2(540, 0)
+	_panel.custom_minimum_size = Vector2(576, 0)
 	if _ui != null:
 		_panel.add_theme_stylebox_override("panel", _ui.box(
 			_ui.c(Color(0.97, 0.97, 0.98), Color(0.18, 0.18, 0.2)), 10,
@@ -268,25 +298,56 @@ func _ensure_dialog() -> void:
 	title.add_theme_font_size_override("font_size", 15)
 	col.add_child(title)
 
-	var body := HBoxContainer.new()
-	body.add_theme_constant_override("separation", 12)
-	col.add_child(body)
+	_thumb = TextureRect.new()
+	_thumb.name = "FeedbackThumb"
+	_thumb.custom_minimum_size = Vector2(PREVIEW_MIN_WIDTH, 338)
+	_thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_thumb.stretch_mode = TextureRect.STRETCH_SCALE
+	_thumb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(_thumb)
+
+	_canvas = Control.new()
+	_canvas.name = "FeedbackMarkupCanvas"
+	_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_canvas.mouse_filter = Control.MOUSE_FILTER_STOP
+	_canvas.focus_mode = Control.FOCUS_CLICK
+	_canvas.mouse_default_cursor_shape = Control.CURSOR_CROSS
+	_canvas.draw.connect(_on_canvas_draw)
+	_canvas.gui_input.connect(_on_canvas_gui_input)
+	_thumb.add_child(_canvas)
+
+	_markup_bar = HBoxContainer.new()
+	_markup_bar.add_theme_constant_override("separation", 8)
+	col.add_child(_markup_bar)
+
+	var hint := Label.new()
+	hint.theme_type_variation = "Quiet"
+	hint.text = "Drag on the screenshot to circle what you mean"
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_markup_bar.add_child(hint)
+
+	_undo_btn = Button.new()
+	_undo_btn.name = "FeedbackUndoMark"
+	_undo_btn.text = "Undo mark"
+	_undo_btn.disabled = true
+	_undo_btn.pressed.connect(undo_mark)
+	_markup_bar.add_child(_undo_btn)
+
+	_clear_btn = Button.new()
+	_clear_btn.name = "FeedbackClearMarks"
+	_clear_btn.text = "Clear marks"
+	_clear_btn.disabled = true
+	_clear_btn.pressed.connect(clear_marks)
+	_markup_bar.add_child(_clear_btn)
 
 	_text = TextEdit.new()
 	_text.name = "FeedbackNote"
 	_text.placeholder_text = "What happened? What did you expect?"
 	_text.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	_text.custom_minimum_size = Vector2(300, 150)
+	_text.custom_minimum_size = Vector2(PREVIEW_MIN_WIDTH, 100)
 	_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_text.gui_input.connect(_on_text_gui_input)
-	body.add_child(_text)
-
-	_thumb = TextureRect.new()
-	_thumb.name = "FeedbackThumb"
-	_thumb.custom_minimum_size = Vector2(210, 150)
-	_thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	body.add_child(_thumb)
+	col.add_child(_text)
 
 	_info_label = Label.new()
 	_info_label.theme_type_variation = "Quiet"
@@ -312,6 +373,121 @@ func _ensure_dialog() -> void:
 	actions.add_child(send_btn)
 
 
+func undo_mark() -> void:
+	if _strokes.is_empty(): return
+	_strokes.pop_back()
+	_update_markup_buttons()
+	if _canvas != null: _canvas.queue_redraw()
+
+
+func clear_marks() -> void:
+	if _strokes.is_empty(): return
+	_strokes.clear()
+	_update_markup_buttons()
+	if _canvas != null: _canvas.queue_redraw()
+
+
+func _update_markup_buttons() -> void:
+	var empty := _strokes.is_empty()
+	if _undo_btn != null: _undo_btn.disabled = empty
+	if _clear_btn != null: _clear_btn.disabled = empty
+
+
+func _norm_pt(pos: Vector2) -> Vector2:
+	if _canvas == null or _canvas.size.x <= 0.0 or _canvas.size.y <= 0.0:
+		return Vector2.ZERO
+	return Vector2(clampf(pos.x / _canvas.size.x, 0.0, 1.0), clampf(pos.y / _canvas.size.y, 0.0, 1.0))
+
+
+func _on_canvas_gui_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed:
+			_canvas.grab_focus()
+			_drawing = true
+			_strokes.append(PackedVector2Array([_norm_pt(e.position)]))
+			_update_markup_buttons()
+			_canvas.queue_redraw()
+			_canvas.accept_event()
+		elif _drawing:
+			_drawing = false
+			_canvas.accept_event()
+	elif e is InputEventMouseMotion and _drawing and (e.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and not _strokes.is_empty():
+		var pt := _norm_pt(e.position)
+		var stroke: PackedVector2Array = _strokes.back()
+		var sz := _canvas.size
+		if stroke.is_empty() or (stroke[stroke.size() - 1] * sz).distance_to(pt * sz) >= 1.5:
+			stroke.append(pt)
+			_strokes[_strokes.size() - 1] = stroke
+			_canvas.queue_redraw()
+		_canvas.accept_event()
+	elif e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode == KEY_ESCAPE:
+			cancel()
+			_canvas.accept_event()
+		elif (e.meta_pressed or e.ctrl_pressed) and e.keycode in [KEY_ENTER, KEY_KP_ENTER]:
+			send()
+			_canvas.accept_event()
+		elif (e.meta_pressed or e.ctrl_pressed) and not e.shift_pressed and e.keycode == KEY_Z:
+			undo_mark()
+			_canvas.accept_event()
+
+
+func _on_canvas_draw() -> void:
+	if _canvas == null or _strokes.is_empty(): return
+	var sz := _canvas.size
+	var r := MARKUP_WIDTH * 0.5
+	for stroke: PackedVector2Array in _strokes:
+		if stroke.is_empty(): continue
+		var pts := PackedVector2Array()
+		pts.resize(stroke.size())
+		for i in stroke.size():
+			pts[i] = stroke[i] * sz
+		if pts.size() == 1:
+			_canvas.draw_circle(pts[0], r, MARKUP_COLOR)
+		else:
+			_canvas.draw_polyline(pts, MARKUP_COLOR, MARKUP_WIDTH, true)
+			_canvas.draw_circle(pts[0], r, MARKUP_COLOR)
+			_canvas.draw_circle(pts[pts.size() - 1], r, MARKUP_COLOR)
+
+
+func _render_markup(img: Image) -> Image:
+	var out: Image = img.duplicate()
+	var w := out.get_width()
+	var h := out.get_height()
+	var preview_w := _canvas.size.x if (_canvas != null and _canvas.size.x > 0.0) else PREVIEW_MIN_WIDTH
+	var scale := float(w) / preview_w
+	var radius := maxf(1.5, MARKUP_WIDTH * 0.5 * scale)
+	var size_v := Vector2(w, h)
+	for stroke: PackedVector2Array in _strokes:
+		if stroke.is_empty(): continue
+		if stroke.size() == 1:
+			_stamp_segment(out, stroke[0] * size_v, stroke[0] * size_v, radius, w, h)
+		else:
+			for i in range(stroke.size() - 1):
+				_stamp_segment(out, stroke[i] * size_v, stroke[i + 1] * size_v, radius, w, h)
+	return out
+
+
+static func _stamp_segment(img: Image, a: Vector2, b: Vector2, radius: float, w: int, h: int) -> void:
+	var pad := ceili(radius + 1.0)
+	var x0 := maxi(0, floori(minf(a.x, b.x)) - pad)
+	var x1 := mini(w - 1, ceili(maxf(a.x, b.x)) + pad)
+	var y0 := maxi(0, floori(minf(a.y, b.y)) - pad)
+	var y1 := mini(h - 1, ceili(maxf(a.y, b.y)) + pad)
+	var ab := b - a
+	var ab_len2 := ab.length_squared()
+	for y in range(y0, y1 + 1):
+		for x in range(x0, x1 + 1):
+			var p := Vector2(x + 0.5, y + 0.5)
+			var t := clampf((p - a).dot(ab) / ab_len2, 0.0, 1.0) if ab_len2 > 1e-6 else 0.0
+			var d := p.distance_to(a + ab * t)
+			if d <= radius - 0.5:
+				img.set_pixel(x, y, MARKUP_COLOR)
+			elif d < radius + 0.5:
+				var alpha := clampf(radius + 0.5 - d, 0.0, 1.0)
+				img.set_pixel(x, y, img.get_pixel(x, y).lerp(MARKUP_COLOR, alpha))
+
+
 func _on_text_gui_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo): return
 	if e.keycode == KEY_ESCAPE:
@@ -320,6 +496,10 @@ func _on_text_gui_input(e: InputEvent) -> void:
 	elif (e.meta_pressed or e.ctrl_pressed) and e.keycode in [KEY_ENTER, KEY_KP_ENTER]:
 		send()
 		_text.accept_event()
+	elif (e.meta_pressed or e.ctrl_pressed) and not e.shift_pressed and e.keycode == KEY_Z:
+		if not _text.has_undo() and not _strokes.is_empty():
+			undo_mark()
+			_text.accept_event()
 
 
 func _ordered_recent(buf: Array, head: int, count: int, now_ms: int) -> Array:

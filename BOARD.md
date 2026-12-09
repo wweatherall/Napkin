@@ -72,7 +72,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H388 | medium | **Done**: for review (gemini) | Mark up the screenshot in the feedback box: draw on it to circle what you mean | [H388](docs/handoff/H388-feedback-markup.md) |  |
 | H389 | medium | In progress (gemini since 22:31) | Push/Pull can't push a thin flat strip between fillets (T315) | [H389](docs/handoff/H389-push-thin-filleted-face.md) |  |
 | H390 | small | **Ready** | Select: clicking empty space outside an entered group leaves it, as in SketchUp (T317) | [H390](docs/handoff/H390-click-outside-leaves-group.md) |  |
 | H391 | medium, Gemini | **Ready** | Transcribe William's handwritten markup of the coder's round (T176) | [H391](docs/handoff/H391-transcribe-coder-round-markup.md) |  |
