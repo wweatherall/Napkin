@@ -272,3 +272,52 @@ func run() -> void:
 	DirAccess.remove_absolute(fresh_cfg)
 	m.set_units(Units.TEST_SPEC)
 	await _until(func(): return not m.measure.units_dirty)
+
+	# 6. Measurements box keeps the last value selected in system selection colour until Esc or tool change (T319).
+	await harness._fresh("units_last_val", [], true)
+	await harness._view(Vector3(100, 100, 0), -30, -50, 1.2)
+	m.set_tool("rect")
+	await harness._drag_to(Vector3(0, 0, 0), 2); await harness._press()
+	await harness._drag_to(Vector3(120, 80, 0), 2)
+	await harness._type("100, 60\n")
+	await harness._wait_confirm()
+	harness._ok("after Rectangle, box keeps w, h selected",
+		m.ui_vcb.text == "100 mm, 60 mm" and m.measure.is_selected() and m.ui_vcb.has_theme_stylebox_override("normal"),
+		[m.ui_vcb.text, m.measure.is_selected()])
+	m.set_tool("push")
+	harness._ok("switching tool clears box and selection highlight",
+		m.ui_vcb.text == "" and not m.measure.is_selected() and not m.ui_vcb.has_theme_stylebox_override("normal"),
+		[m.ui_vcb.text, m.measure.is_selected()])
+	await harness._drag_to(Vector3(50, 30, 0), 2); await harness._press()
+	await harness._drag_to(Vector3(50, 30, 20), 2); await harness._press()
+	await harness._wait_confirm()
+	harness._ok("after Push/Pull drag, box keeps distance selected",
+		m.ui_vcb.text != "" and m.measure.is_selected() and m.ui_vcb.has_theme_stylebox_override("normal"),
+		[m.ui_vcb.text, m.measure.is_selected()])
+	m.set_tool("move")
+	await harness._drag_to(Vector3(50, 30, 10), 2); await harness._press()
+	await harness._drag_to(Vector3(150, 30, 10), 2); await harness._press()
+	await harness._wait_confirm()
+	harness._ok("after Move drag, box keeps distance selected",
+		m.ui_vcb.text == "100 mm" and m.measure.is_selected(), [m.ui_vcb.text, m.measure.is_selected()])
+	await harness._type("50\n")
+	await harness._wait_confirm()
+	var moved_b := harness.id("b1")
+	harness._ok("typing 50 + Return after Move amends it and keeps 50 mm selected",
+		m.ui_vcb.text == "50 mm" and m.measure.is_selected()
+		and harness._bbox(moved_b).size() == 6 and is_equal_approx(harness._bbox(moved_b)[0], 50.0),
+		[m.ui_vcb.text, m.measure.is_selected(), harness._bbox(moved_b)])
+	await harness._key(KEY_ESCAPE)
+	harness._ok("pressing Esc clears the kept value and selection highlight",
+		m.ui_vcb.text == "" and not m.measure.is_selected() and not m.ui_vcb.has_theme_stylebox_override("normal"),
+		[m.ui_vcb.text, m.measure.is_selected()])
+	m.set_tool("circle")
+	await harness._drag_to(Vector3(50, 30, 20), 2); await harness._press()
+	await harness._drag_to(Vector3(70, 30, 20), 2)
+	await harness._type("15\n")
+	await harness._wait_confirm()
+	harness._ok("after Circle, box keeps radius selected",
+		m.ui_vcb.text == "15 mm" and m.measure.is_selected(), [m.ui_vcb.text, m.measure.is_selected()])
+	m.set_tool("rect")
+	harness._ok("switching from Circle to Rectangle clears box and selection highlight",
+		m.ui_vcb.text == "" and not m.measure.is_selected(), [m.ui_vcb.text, m.measure.is_selected()])

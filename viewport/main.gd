@@ -531,6 +531,7 @@ func set_tool(t: String, from_shortcut := false) -> void:
 	tool = t
 	for k in tools: tools[k].reset()
 	vcb = ""
+	measure.clear_last()
 	pres.clear_guides()
 	if ui_tip: ui_tip.visible = false
 	marker.visible = false
@@ -762,8 +763,8 @@ static func _mirror_tris(tris: PackedVector3Array, ax: int, c: float) -> PackedV
 
 # ---------------- open, undo, sync (history.gd) ----------------
 var history = load("res://history.gd").new(self)
-func undo() -> void: history.undo()
-func redo() -> void: history.redo()
+func undo() -> void: history.undo(); measure.clear_last(); _update_vcb()
+func redo() -> void: history.redo(); measure.clear_last(); _update_vcb()
 func _rebuild_rect_drafts() -> void: history._rebuild_rect_drafts()
 func sync() -> void: history.sync()
 func _on_worker(resp: Dictionary) -> void:

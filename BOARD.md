@@ -73,7 +73,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H394 | large | **Ready** | Push/Pull on a board with fillets: the push goes in before the fillets, so fillets stay last (T322) | [H394](docs/handoff/H394-fillets-stay-last.md) |  |
-| H395 | medium | **Done**: for review (gemini) | The measurements box keeps the last value, highlighted, until you change tool (T319) | [H395](docs/handoff/H395-keep-last-typed-value.md) |  |
 | H396 | medium | **Done**: for review (gemini) | Arrow-key axis locks in the Guide tool, with one shared lock for every tool (T314) | [H396](docs/handoff/H396-shared-axis-locks.md) |  |
 | H397 | medium | Queued | Guide tool: a parallel guide from an edge next to a fillet (T313) | [H397](docs/handoff/H397-guide-near-fillets.md) | H396 |
 | H398 | medium | **Done**: for review (gemini) | Axes, guides and the grid that change with zoom, in the model's own units (T316) | [H398](docs/handoff/H398-zoom-aware-lines.md) |  |

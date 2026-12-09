@@ -21,8 +21,12 @@ const Units := preload("res://units.gd")
 const FIRST_UNIT_PROMPT := "Include a unit on your first length (e.g. 4\" or 100mm); future lengths use that system (change in Preferences)."
 
 var m                               # main.gd: tools, tool, ui_sync, client, doc, model_path, seq, UI styling
+var ui                              # supplied by ui.gd; standalone users fall back to m.ui
 var mismatch_log                    # supplied by Main; standalone MeasureBox users have no diagnostics
 var vcb := ""                       # the text typed so far
+var last_value := ""                # last committed/dragged value kept in the box, selected in system blue
+var _live_value := ""               # live vcb_value seen during a gesture, promoted to last_value on commit
+var _last_seq := 0                  # last doc.seq seen, to detect committed actions vs undo/cancel
 var typing := false                 # the measurements box has Delete/Backspace: since a click on it or a typed key, until a click in the view (I48)
 var length_id := 0
 var length_pending := {}            # a length waiting for startup facts or a FreeCAD reply
@@ -44,6 +48,7 @@ var ui_box: PanelContainer
 var ui_value: Label
 var _style: StyleBoxFlat
 var _style_typing: StyleBoxFlat
+var _style_selected: StyleBoxFlat
 
 
 func init_units(cfg_path := "", fallback := Units.DEFAULT_SPEC) -> void:
@@ -140,6 +145,7 @@ func set_precision(prec: String) -> bool:
 
 func reset_for_model() -> void:
 	"""Switching models: forget the old model's in-flight units request and start from last units used."""
+	clear_last()
 	units_seq += 1
 	units_user_set = false
 	units_explicit = false
@@ -217,34 +223,87 @@ func build(row: Container) -> void:
 	ui_label = Label.new(); ui_label.theme_type_variation = "Quiet"
 	ui_box = PanelContainer.new()
 	ui_box.custom_minimum_size = Vector2(150, 0)
-	_style = m.ui.box(m.ui.c(Color(1, 1, 1), Color(0.11, 0.11, 0.12)), 5, m.ui.c(Color(0.75, 0.75, 0.77), Color(0.33, 0.33, 0.35)), 1, Vector2(8, 2))
+	var u = ui if ui != null else m.ui
+	_style = u.box(u.c(Color(1, 1, 1), Color(0.11, 0.11, 0.12)), 5, u.c(Color(0.75, 0.75, 0.77), Color(0.33, 0.33, 0.35)), 1, Vector2(8, 2))
 	_style_typing = _style.duplicate()
-	_style_typing.border_color = m.ui.accent; _style_typing.set_border_width_all(2)
+	_style_typing.border_color = u.accent; _style_typing.set_border_width_all(2)
+	_style_selected = u.box(u.selection_color(), 2, Color(0, 0, 0, 0), 0, Vector2(3, 0))
 	ui_box.add_theme_stylebox_override("panel", _style)
 	ui_box.gui_input.connect(func(ev):
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			typing = true; update())
 	ui_value = Label.new()
 	ui_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ui_value.size_flags_horizontal = Control.SIZE_SHRINK_END
 	ui_box.add_child(ui_value)
 	row.add_child(ui_label); row.add_child(ui_box)
 
 
+func _doc_seq() -> int:
+	return m.doc.seq if (m != null and m.doc != null) else 0
+
+
+func _tool_in_gesture(t) -> bool:
+	if t == null or not t.has_method("in_gesture"): return false
+	if m.tool == "guide" and t.get("state") is Dictionary:
+		return not t.state.is_empty()
+	return t.in_gesture()
+
+
+func is_selected() -> bool:
+	"""True when the box shows the last action's value highlighted for replacement."""
+	return last_value != "" and vcb == ""
+
+
+func clear_last() -> void:
+	"""Clear the kept last value and selection highlight (tool switch or Esc)."""
+	last_value = ""
+	_live_value = ""
+	typing = false
+	_last_seq = _doc_seq()
+
+
 func update() -> void:
-	if ui_label == null or ui_value == null or ui_box == null or m == null: return
+	if m == null: return
 	var t = m.tools[m.tool]
-	var val: String = vcb if vcb != "" else t.vcb_value()
+	var seq_now := _doc_seq()
+	var tool_val: String = t.vcb_value()
+	var in_gesture := _tool_in_gesture(t)
+	if vcb == "":
+		if in_gesture:
+			last_value = ""
+			if tool_val != "":
+				_live_value = tool_val
+		elif seq_now != _last_seq:
+			if _live_value != "":
+				last_value = tool_val if (m.tool == "rect" and tool_val != "") else _live_value
+				_live_value = ""
+			else:
+				last_value = ""
+	_last_seq = seq_now
+	if ui_label == null or ui_value == null or ui_box == null: return
+	var val: String = vcb if vcb != "" else (last_value if last_value != "" else tool_val)
 	ui_label.text = t.vcb_label()
 	ui_value.text = val
 	ui_box.add_theme_stylebox_override("panel", _style_typing if vcb != "" or typing else _style)   # typing: accent ring
+	if is_selected() and _style_selected != null:
+		ui_value.add_theme_stylebox_override("normal", _style_selected)
+	else:
+		ui_value.remove_theme_stylebox_override("normal")
 
 
 func type_char(ch: String) -> void:
+	last_value = ""
+	_live_value = ""
 	vcb += ch; typing = true; update()
 
 
 func backspace() -> void:
-	vcb = vcb.left(-1); update()
+	if vcb == "" and last_value != "":
+		last_value = ""
+	else:
+		vcb = vcb.left(-1)
+	update()
 
 
 func stop_typing() -> void:
@@ -288,10 +347,17 @@ func apply() -> void:
 			length_pending = {"waiting_for_facts": true, "tool": tool, "model": m.model_path,
 				"state": active.state.duplicate(true), "text": vcb}
 			return
+		var seq_before := _doc_seq()
+		var typed_display := ""
 		vcb = ""
 		if raw or side_count or count:
 			length_pending = {}
 			active.typed(txt)
+			if _doc_seq() != seq_before and not _tool_in_gesture(active):
+				if raw:
+					typed_display = txt if txt.ends_with("°") else ("%s°" % txt)
+				elif count:
+					typed_display = txt
 		elif tool == "polygon" and not active.busy():
 			pass      # before a gesture only a whole side count means anything: a length here mustn't set the units
 		elif takes_length:
@@ -324,6 +390,13 @@ func apply() -> void:
 					var checking: bool = mismatch_log != null and mismatch_log.enabled(m.test_mode)
 					var previous = m.doc.ops.back() if checking and not m.doc.ops.is_empty() else null
 					active.typed("%.12f,%.12f" % [here.a_mm, here.b_mm] if pair_input else ("%.12f" % here.mm) + suffix)
+					if _doc_seq() != seq_before and not _tool_in_gesture(active):
+						if pair_input:
+							typed_display = "%s, %s" % [format_length(here.a_mm), format_length(here.b_mm)]
+						elif suffix.begins_with(",") and suffix.ends_with("d"):
+							typed_display = "%s, %s°" % [format_length(here.mm), suffix.substr(1, suffix.length() - 2)]
+						else:
+							typed_display = format_length(here.mm)
 					if checking:
 						var last = m.doc.ops.back() if not m.doc.ops.is_empty() else null
 						# A staged length (e.g. a rotated rectangle's first edge) has no op yet.
@@ -340,6 +413,10 @@ func apply() -> void:
 					"state": active.state.duplicate(true), "suffix": suffix, "raw_txt": txt}
 				m.client.send({"cmd": "length", "request_id": length_id, "texts": Array(texts), "default_unit": du})
 				m.ui_sync.text = "Evaluating length…"
+		if typed_display != "":
+			last_value = typed_display
+			_live_value = ""
+			_last_seq = _doc_seq()
 	else:
 		vcb = ""
 		if active.has_method("enter_pressed"): active.enter_pressed()    # Return with nothing typed (Curve finishes)
@@ -372,5 +449,16 @@ func on_length(resp: Dictionary) -> void:
 		return
 	var values := PackedStringArray()
 	for value in resp.values: values.append("%.12f" % float(value))
-	m.tools[tool].typed(",".join(values) + pending.get("suffix", ""))
+	var seq_before := _doc_seq()
+	var sfx: String = pending.get("suffix", "")
+	m.tools[tool].typed(",".join(values) + sfx)
+	if _doc_seq() != seq_before and not _tool_in_gesture(m.tools[tool]):
+		var formatted := PackedStringArray()
+		for value in resp.values: formatted.append(format_length(float(value)))
+		if sfx.begins_with(",") and sfx.ends_with("d"):
+			last_value = "%s, %s°" % [formatted[0], sfx.substr(1, sfx.length() - 2)]
+		else:
+			last_value = ", ".join(formatted)
+		_live_value = ""
+		_last_seq = _doc_seq()
 	update()

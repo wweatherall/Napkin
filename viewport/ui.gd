@@ -55,6 +55,11 @@ func update_saved() -> void:
 	if m.test_mode and (m.saved_shown.is_empty() or m.saved_shown.back() != m.ui_saved.text): m.saved_shown.append(m.ui_saved.text)
 
 
+func selection_color() -> Color:
+	"""System text selection highlight colour for the measurements box."""
+	return c(Color(accent, 0.28), Color(accent, 0.45))
+
+
 func c(light: Color, dark_c: Color) -> Color:
 	return dark_c if dark else light
 
@@ -683,6 +688,7 @@ func make_ui() -> void:
 	srow.add_child(m.ui_hint); srow.add_child(m.ui_sync); srow.add_child(m.ui_saved)
 	m.measure.name = "MeasureBox"
 	m.measure.m = m
+	m.measure.ui = self
 	m.measure.init_units("" if m.test_mode else m.SETTINGS, Units.TEST_SPEC if m.test_mode else Units.DEFAULT_SPEC)
 	m.add_child(m.measure)
 	m.measure.build(srow)
