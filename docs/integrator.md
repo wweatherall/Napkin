@@ -189,6 +189,9 @@ the scorecard’s relative finding margin in `tools/hopper_settings.toml`.
 - From the H384 digest (2026-12-08): a brief asking for window-wide hint wording names `viewport/tools/select_tool.gd`
   (its hint is set there, H378); a brief adding undo for a new edit says up front whether `Document` groups undo for
   it yet (H382 had to find out that it didn't).
+- From the H406 digest (2026-12-09): a brief asking to check or fix Properties support for a feature puts
+  `worker/object_properties.py` in Touches (H393 asked for it); a brief naming a file outside this repository says so,
+  and an audit of principles reads `03_Past_Decisions/rulings/`, not only `01_Principles/ranking.md` (H392).
 - **Build `Touches` from the tools**: run `python3 tools/BUILD_THE_TOUCHES.py <file>[:<function>]... [--new-op] [--new-tool] [--protocol] [--preference] [--new-drawing]` (H268) and trim by judgment.
   `job.py board` also prints what it would add to each untaken brief ("Touches may be missing"): fix the brief then.
 - Who builds it (P89, P95): a brief's `For:` is a size: `large` (several modules, a tricky reading path, FreeCAD
