@@ -726,3 +726,7 @@
 ### 2026-12-08 22:58 — H391 (gemini, 54ad689f-1016-4697-82a1-d86ea1d0714d, first submit)
 - **How was working on this job in our code base?** Clear, well-scoped transcription brief; rendering all 113 pages with PDFKit via osascript worked in one fast command and every handwritten mark was legible.
 - **Any improvements you can think of?** None needed — G15 docs-only skip kept turnaround brisk.
+
+### 2026-12-08 23:06 — H392 (gemini, e7282aa5-ec68-478f-bbfd-bb80c77c5224, first submit)
+- **How was working on this job in our code base?** The H392 brief and references (GPT markup, H391 page-by-page transcript, and reading_cost.py H215) made auditing all 37 items against main and H215's Gemini transcript straightforward.
+- **Any improvements you can think of?** Note in the brief when a referenced file (docs/briefs/coder-round-full.md) is not in the repo, and note that 01_Principles/ranking.md can lag behind 03_Past_Decisions/rulings/ (G07->G20, G11->G17-G19) when checking active principles.

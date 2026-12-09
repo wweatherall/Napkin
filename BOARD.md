@@ -72,7 +72,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H392 | medium | **Ready** | Coder-round review: what's already true for each of William's points, and the questions answered (T176) | [H392](docs/handoff/H392-coder-round-status-check.md) |  |
 
 <!-- end of job table -->
 
