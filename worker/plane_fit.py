@@ -1381,7 +1381,7 @@ def check_fitted_end(op, before, after):
     """Check the fitted solid against the actual plane picked before the operation."""
     spec = op.get("fit", op)
     bid, target = op["body"], spec["target_body"]
-    mode = MODES[spec.get("fit_mode", 0)]
+    mode = MODES[int(spec.get("fit_mode", 0))]
     picked = spec["face"]
     requested_normal = V(picked["normal"]).normalize()
     requested_point = V(picked["point"])

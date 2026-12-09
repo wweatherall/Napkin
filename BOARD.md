@@ -72,9 +72,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H385 | large | **Ready** | William's wall mount loses a board on reopen: new_board with a fit fails "type must be int, not float" | [H385](docs/handoff/H385-wall-mount-reopen-rejection.md) |  |
-| H386 | medium | **Ready** | William's app feedback from 2026-12-08 evening: reproduce, small fixes, To-dos | [H386](docs/handoff/H386-feedback-digest.md) |  |
-| H387 | small | **Ready** | Worker tooling from the H384 digest: harness-call check, take() brief copy, narrower viewport tests, prompt feedback jobs | [H387](docs/handoff/H387-tools-from-h384-digest.md) |  |
+| H386 | medium | **Done**: for review (gemini) | William's app feedback from 2026-12-08 evening: reproduce, small fixes, To-dos | [H386](docs/handoff/H386-feedback-digest.md) |  |
+| H387 | small | **Done**: for review (gemini) | Worker tooling from the H384 digest: harness-call check, take() brief copy, narrower viewport tests, prompt feedback jobs | [H387](docs/handoff/H387-tools-from-h384-digest.md) |  |
 
 <!-- end of job table -->
 

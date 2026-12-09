@@ -698,6 +698,56 @@ try:
     _check_rotation_kind()
     _check_result_contracts()
 
+    # H385: whole-number floats are accepted and coerced for integer-kind fields; non-whole floats are refused.
+    float_fit = {"id": "f_fl", "type": "fit", "body": "b1", "target_body": "b2",
+                 "axis": 2.0, "face": {"normal": [0, 0, -1], "point": [0, 0, 20]}, "fit_mode": 1.0}
+    check("H385 whole-number float accepted for fit axis/fit_mode", op_contracts.validate(float_fit) is None,
+          op_contracts.validate(float_fit))
+    coerced_fit = op_contracts.coerce_integers(float_fit)
+    check("H385 coerce_integers turns fit axis/fit_mode into Python int",
+          type(coerced_fit["axis"]) is int and coerced_fit["axis"] == 2
+          and type(coerced_fit["fit_mode"]) is int and coerced_fit["fit_mode"] == 1)
+
+    float_unfit = {"id": "uf_fl", "type": "unfit", "body": "b1", "axis": 2.0, "value": "36 mm"}
+    check("H385 whole-number float accepted for unfit axis", op_contracts.validate(float_unfit) is None,
+          op_contracts.validate(float_unfit))
+    check("H385 coerce_integers turns unfit axis into Python int",
+          type(op_contracts.coerce_integers(float_unfit)["axis"]) is int)
+
+    float_nb = {"id": "nb_fl", "type": "new_board", "target": {"rect": "r1"}, "distance": 27.325, "body": "b2",
+                "fit": {"target_body": "b1", "face": {"normal": [0, 0, 1], "point": [0, 0, 20]}, "fit_mode": 0.0}}
+    check("H385 whole-number float accepted for new_board fit.fit_mode", op_contracts.validate(float_nb) is None,
+          op_contracts.validate(float_nb))
+    coerced_nb = op_contracts.coerce_integers(float_nb)
+    check("H385 coerce_integers converts fit.fit_mode and leaves distance float untouched",
+          type(coerced_nb["fit"]["fit_mode"]) is int and coerced_nb["fit"]["fit_mode"] == 0
+          and type(coerced_nb["distance"]) is float and coerced_nb["distance"] == 27.325)
+
+    float_poly = {"id": "p_fl", "type": "polygon", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]},
+                  "radius": 12.5, "sides": 6.0}
+    check("H385 whole-number float accepted for polygon sides", op_contracts.validate(float_poly) is None,
+          op_contracts.validate(float_poly))
+    coerced_poly = op_contracts.coerce_integers(float_poly)
+    check("H385 coerce_integers converts polygon sides and leaves radius float untouched",
+          type(coerced_poly["sides"]) is int and coerced_poly["sides"] == 6
+          and type(coerced_poly["radius"]) is float and coerced_poly["radius"] == 12.5)
+
+    for label, bad_op, expected_msg in [
+        ("fit non-whole axis", {**float_fit, "axis": 1.5}, "fit: axis must be an integer"),
+        ("fit non-whole fit_mode", {**float_fit, "fit_mode": 0.5}, "fit: fit_mode must be an integer"),
+        ("fit inf axis", {**float_fit, "axis": float("inf")}, "fit: axis must be an integer"),
+        ("fit nan fit_mode", {**float_fit, "fit_mode": float("nan")}, "fit: fit_mode must be an integer"),
+        ("fit bool axis", {**float_fit, "axis": True}, "fit: axis must be an integer"),
+        ("unfit non-whole axis", {**float_unfit, "axis": 2.5}, "unfit: axis must be an integer"),
+        ("new_board non-whole fit.fit_mode", {**float_nb, "fit": {**float_nb["fit"], "fit_mode": 0.5}},
+         "new_board: fit.fit_mode must be an integer"),
+        ("new_board out-of-range fit.fit_mode", {**float_nb, "fit": {**float_nb["fit"], "fit_mode": 5.0}},
+         "new_board: fit.fit_mode must be one of 0, 1, 2"),
+        ("polygon non-whole sides", {**float_poly, "sides": 6.5}, "polygon: sides must be an integer"),
+    ]:
+        got = op_contracts.validate(bad_op)
+        check(f"H385 rejects {label}", got == expected_msg, f"got={got!r}")
+
     # Legacy saved op upgraded first, then passes validate and Model.apply
     ba_leg = _make_board(m, "leg_a", origin_x=0.0)
     bb_leg = _make_board(m, "leg_b", origin_x=200.0)
