@@ -84,9 +84,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H400 | medium | Waiting on the integrator (scope) (gemini): After caching Move's feature_edges, move_drag dropped from 100 ms to 38-42 ms/frame, and 30.5 ms of that is view.preview rebuilding tri_mesh+line_mesh every frame for a rigid translation. May I add a 3-line view.preview_offset(offset_m) to viewport/tool_context.gd (and its allowlist in viewport/test_tool_context.gd) so rigid single-copy Move drags translate _overlay/_overlay_lines in place (~1-3 ms/frame)? | The laggy feel on the wall mount: measure where the frames go, then fix the biggest (T318) | [H400](docs/handoff/H400-wall-mount-lag.md) |  |
-| H401 | medium | **Ready** | The old bottom line stays after pulling the bottom of a box; a short picked edge shows no dashes (T320) | [H401](docs/handoff/H401-leftover-bottom-line-short-edges.md) |  |
-| H403 | small | **Ready** | Principles: William's new wordings, and the stale list every brief prints (T176) | [H403](docs/handoff/H403-principles-sync.md) |  |
+| H401 | medium | **Done**: for review (gemini) | The old bottom line stays after pulling the bottom of a box; a short picked edge shows no dashes (T320) | [H401](docs/handoff/H401-leftover-bottom-line-short-edges.md) |  |
+| H403 | small | In progress (gemini since 13:38) | Principles: William's new wordings, and the stale list every brief prints (T176) | [H403](docs/handoff/H403-principles-sync.md) |  |
 | H404 | small | Queued | Trim the coder's start-up brief: what coders use, newest first, with times (T176) | [H404](docs/handoff/H404-trim-coder-brief.md) | H403 |
 | H406 | small | **Ready** | Worker feedback digest: 16 entries | [H406](docs/handoff/H406-feedback-digest.md) |  |
 

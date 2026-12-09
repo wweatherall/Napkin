@@ -495,22 +495,38 @@ func update_zoom(dist: float, vp_h: float, fov_deg: float, unit_spec: String = "
 
 
 func tri_mesh(tris_m: PackedVector3Array, mat: Material, oriented := false) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var c := Vector3.ZERO
-	for p in tris_m:
-		c += p
-	c /= maxf(1.0, tris_m.size())
-	for i in range(0, tris_m.size(), 3):
-		var a := Geo.m2g(tris_m[i]); var b := Geo.m2g(tris_m[i + 1]); var d := Geo.m2g(tris_m[i + 2])
-		var n := (b - a).cross(d - a).normalized()
-		var mid := (a + b + d) / 3.0
-		if oriented or n.dot(mid - Geo.m2g(c)) < 0: n = -n
-		if (b - a).cross(d - a).dot(n) > 0:   # Godot front faces are clockwise
+	var n_verts := tris_m.size()
+	var n_tris := n_verts / 3
+	if n_tris == 0:
+		return ArrayMesh.new()
+	var gc := Vector3.ZERO
+	if not oriented:
+		var c := Vector3.ZERO
+		for p in tris_m:
+			c += p
+		c /= float(n_verts)
+		gc = Vector3(c.x, c.z, -c.y) * 0.001
+	var verts := PackedVector3Array(); verts.resize(n_tris * 3)
+	var norms := PackedVector3Array(); norms.resize(n_tris * 3)
+	for i in n_tris:
+		var k := i * 3
+		var pa := tris_m[k]; var pb := tris_m[k + 1]; var pd := tris_m[k + 2]
+		var a := Vector3(pa.x, pa.z, -pa.y) * 0.001
+		var b := Vector3(pb.x, pb.z, -pb.y) * 0.001
+		var d := Vector3(pd.x, pd.z, -pd.y) * 0.001
+		var cross := (b - a).cross(d - a)
+		var n := cross.normalized()
+		if oriented or n.dot((a + b + d) * (1.0 / 3.0) - gc) < 0.0: n = -n
+		if cross.dot(n) > 0.0:   # Godot front faces are clockwise
 			var t := b; b = d; d = t
-		for p in [a, b, d]:
-			st.set_normal(n); st.add_vertex(p)
-	var mesh := st.commit()
+		verts[k] = a; verts[k + 1] = b; verts[k + 2] = d
+		norms[k] = n; norms[k + 1] = n; norms[k + 2] = n
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	mesh.surface_set_material(0, mat)
 	return mesh
 

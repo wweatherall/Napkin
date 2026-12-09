@@ -757,3 +757,7 @@
 ### 2026-12-09 11:32 — H394 (gemini, 5598edf5-b8d5-40cc-aaab-3c28c5578846, first submit)
 - **How was working on this job in our code base?** The brief was clear and well-scoped; probing first immediately revealed both FreeCAD's automatic Base[0] rewiring and the need to resolve pushed faces on the pre-dressup solid. Asking --scope for worker/session.py and viewport/history.gd got a fast, decisive answer that made the dropped-edge status note feel complete.
 - **Any improvements you can think of?** worker/test_scenario.py's --models flag worked great for 1-second iteration, though tools/RUN_ONE_TEST.sh didn't accept scenario files directly; a brief note or forwarding in RUN_ONE_TEST.sh for worker/scenario/*.py would save a small detour.
+
+### 2026-12-09 13:02 — H400 (gemini, d2d96917-9600-4fd8-82e1-fbaf4c1da27b, first submit)
+- **How was working on this job in our code base?** The first --scope answer came back in 20 s and let me fix the real 100 ms/frame Move drag bottleneck in move_tool.gd; the second --scope wait timed out at 20 min before relaunch, after which using ctx.model.edges() turned out to be an even cleaner fix within approved scope.
+- **Any improvements you can think of?** Consider letting --heavytest (or a --probetest flag) accept a custom script path or adding a tiny built-in frame-stage profiler hook so performance jobs do not have to copy and patch viewport/ into scratch/.

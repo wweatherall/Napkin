@@ -23,6 +23,8 @@ var _shift_tap := false
 var _pickup_pending := false
 var last_oid := ""      # the move/copy you can still adjust by typing
 var memo := {}          # move op id -> {"tris": geometry before the move, "ref": pick-up point}
+var _hover_key := []
+var _hover_tris := PackedVector3Array()
 
 
 func reset() -> void:
@@ -32,6 +34,8 @@ func reset() -> void:
 	mirror = false
 	_shift_tap = false
 	_pickup_pending = false
+	_hover_key = []
+	_hover_tris = PackedVector3Array()
 
 
 func hint() -> String:
@@ -474,15 +478,25 @@ func _move_move(screen: Vector2) -> void:
 	if not state.get("active", false):
 		var hp := ctx.pick.hit(screen)
 		if hp.get("hit", false) and ctx.model.has_body(hp["body"]):
-			var hc := ctx.model.cut_at(hp["body"], hp["point"])
+			var bid: String = hp["body"]
+			var hc := ctx.model.cut_at(bid, hp["point"])
 			if hc.is_empty():
-				ctx.view.preview(ctx.model.triangles(hp["body"]), "hover")
+				var tris := ctx.model.triangles(bid)
+				var key := ["body", bid]
+				if _hover_key == key and _hover_tris == tris: return
+				_hover_key = key; _hover_tris = tris
+				ctx.view.preview(tris, "hover")
 			else:
-				var ht := ctx.model.cut_triangles(hp["body"], hc["op"])
+				var ht := ctx.model.cut_triangles(bid, hc["op"])
+				var key := ["cut", bid, hc["op"]]
+				if _hover_key == key and _hover_tris == ht: return
+				_hover_key = key; _hover_tris = ht
 				ctx.view.preview(ht, "cut_highlight", Geo.feature_edges(ht), Color(0.35, 0.15, 0.6))
 		else:
+			_hover_key = []; _hover_tris = PackedVector3Array()
 			ctx.view.clear_preview()
 		return
+	_hover_key = []; _hover_tris = PackedVector3Array()
 	var ref: Vector3 = state["ref"]
 	var body: String = state["body"]
 	var moving_cut: bool = not state.get("cut", {}).is_empty()
@@ -693,6 +707,7 @@ func _preview_move() -> void:
 	if not copy and state.get("cut", {}).is_empty():
 		sources = _moved_source_ids(unit, body)
 		fit_plan = _fit_plan(sources, state["vec"])
+	var edges := PackedVector3Array()
 	if not fit_plan.is_empty() and (not fit_plan.fits_by_board.is_empty() or not fit_plan.followers.is_empty()):
 		for sid in sources:
 			var s_tris := src if unit["kind"] == "board" and state.get("drawing_ids", []).is_empty() else ctx.model.triangles(sid)
@@ -702,10 +717,35 @@ func _preview_move() -> void:
 		for did in state.get("drawing_ids", []):
 			for q in ctx.model.drawing(did).get("tris", PackedVector3Array()):
 				all.append(q + state["vec"])
+		edges = Geo.feature_edges(all)
 	else:
-		for off in _move_offsets(state["vec"], state["count"], state["divide"], copy):
-			for q in src: all.append(q + off)
-	var edges := Geo.feature_edges(all)
+		if not state.has("src_edges") or state.get("src_edges_tris") != src:
+			state["src_edges_tris"] = src
+			var se := PackedVector3Array()
+			if state.get("cut", {}).is_empty():
+				var edge_bodies: Array = [body]
+				if copy and unit.get("kind", "") == "row":
+					var aid: String = ctx.selection.assembly_of(body)
+					edge_bodies = ctx.selection.members_of(aid) if aid != "" else [body]
+				elif unit.get("kind", "board") != "board":
+					edge_bodies = unit.get("bodies", [body])
+				for eb in edge_bodies:
+					se.append_array(ctx.model.edges(eb))
+			if se.is_empty() and not src.is_empty():
+				se = Geo.feature_edges(src)
+			state["src_edges"] = se
+		var src_edges: PackedVector3Array = state["src_edges"]
+		var offsets := _move_offsets(state["vec"], state["count"], state["divide"], copy)
+		var n_src := src.size()
+		var n_edg := src_edges.size()
+		all.resize(offsets.size() * n_src)
+		edges.resize(offsets.size() * n_edg)
+		for oi in offsets.size():
+			var off: Vector3 = offsets[oi]
+			var base_v := oi * n_src
+			for i in n_src: all[base_v + i] = src[i] + off
+			var base_e := oi * n_edg
+			for i in n_edg: edges[base_e + i] = src_edges[i] + off
 	for p in state.get("segments", PackedVector3Array()): edges.append(p + state["vec"])
 	ctx.view.preview(all, "draft" if state.get("cut", {}).is_empty() else "cut", edges)
 	ctx.ui.refresh_measurements()
