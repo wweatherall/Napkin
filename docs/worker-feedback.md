@@ -730,3 +730,7 @@
 ### 2026-12-08 23:06 — H392 (gemini, e7282aa5-ec68-478f-bbfd-bb80c77c5224, first submit)
 - **How was working on this job in our code base?** The H392 brief and references (GPT markup, H391 page-by-page transcript, and reading_cost.py H215) made auditing all 37 items against main and H215's Gemini transcript straightforward.
 - **Any improvements you can think of?** Note in the brief when a referenced file (docs/briefs/coder-round-full.md) is not in the repo, and note that 01_Principles/ranking.md can lag behind 03_Past_Decisions/rulings/ (G07->G20, G11->G17-G19) when checking active principles.
+
+### 2026-12-09 09:04 — H395 (gemini, 7c80bcf7-620c-48f9-9cc1-5286135da371, first submit)
+- **How was working on this job in our code base?** Yes, the brief was clear and well-scoped; tracking committed values in measure_box.gd via doc.seq meant no tool files needed changes.
+- **Any improvements you can think of?** undo() and redo() in main.gd didn't call _update_vcb(), which surfaced as an Esc context bug in component_row until cleared there.
