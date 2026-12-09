@@ -730,3 +730,7 @@
 ### 2026-12-08 23:06 — H392 (gemini, e7282aa5-ec68-478f-bbfd-bb80c77c5224, first submit)
 - **How was working on this job in our code base?** The H392 brief and references (GPT markup, H391 page-by-page transcript, and reading_cost.py H215) made auditing all 37 items against main and H215's Gemini transcript straightforward.
 - **Any improvements you can think of?** Note in the brief when a referenced file (docs/briefs/coder-round-full.md) is not in the repo, and note that 01_Principles/ranking.md can lag behind 03_Past_Decisions/rulings/ (G07->G20, G11->G17-G19) when checking active principles.
+
+### 2026-12-09 10:31 — H405 (gemini, 2f5e47f1-29ac-47c8-975b-092f48510a82, first submit)
+- **How was working on this job in our code base?** Probed FreeCAD PartDesign::Body Tip rollback/forward, saving with Tip moved, editing/inserting at earlier steps, and journal-to-feature mapping in probes/H405-board-history.py; wrote docs/proposals/T312-board-history.md with UI placement, plain-language step names, controls, ghosted preview, T323 handoff, save behaviour, ASCII mock-up, and 4 questions for William.
+- **Any improvements you can think of?** none
