@@ -358,50 +358,25 @@ func _changed_drawn_region(profile: Dictionary) -> bool:
 
 static func _point_in_tris(p: Vector3, tris: PackedVector3Array) -> bool:
 	for i in range(0, tris.size(), 3):
-		if _in_tri(p, tris[i], tris[i + 1], tris[i + 2]):
+		if point_in_tri(p, tris[i], tris[i + 1], tris[i + 2]):
 			return true
 	return false
 
 
 func coplanar_region(bid: String, n: Vector3, p: Vector3) -> PackedVector3Array:
 	var all: PackedVector3Array = ctx.model.triangles(bid)
-	var aligned := []
+	var snapped := snap_to_face_plane(all, n, p)
 	var cand := []
 	for i in range(0, all.size(), 3):
 		var a := all[i]; var b := all[i + 1]; var c := all[i + 2]
 		var tn := (b - a).cross(c - a).normalized()
-		if absf(tn.dot(n)) > 0.999:
-			aligned.append([a, b, c])
-			if absf((a - p).dot(n)) < GEOMETRY_TOLERANCE_MM:
-				cand.append([a, b, c])
-	if cand.is_empty() and not aligned.is_empty():
-		# Physics raycast (reach = 100 m in float32) can land > 0.001 mm off the face plane:
-		# fall back to the nearest aligned triangle plane within 0.5 mm.
-		var best_d := 0.5
-		var best_plane := p
-		var found := false
-		for tri in aligned:
-			var d := absf((tri[0] - p).dot(n))
-			if d < best_d and _in_tri(p, tri[0], tri[1], tri[2]):
-				best_d = d
-				best_plane = tri[0]
-				found = true
-		if not found:
-			for tri in aligned:
-				var d := absf((tri[0] - p).dot(n))
-				if d < best_d:
-					best_d = d
-					best_plane = tri[0]
-					found = true
-		if found:
-			for tri in aligned:
-				if absf((tri[0] - best_plane).dot(n)) < GEOMETRY_TOLERANCE_MM:
-					cand.append(tri)
+		if absf(tn.dot(n)) > 0.999 and absf((a - snapped).dot(n)) < GEOMETRY_TOLERANCE_MM:
+			cand.append([a, b, c])
 	if cand.is_empty(): return PackedVector3Array()
 	# flood fill from the triangle under the point, across shared edges
 	var start := 0
 	for i in cand.size():
-		if _in_tri(p, cand[i][0], cand[i][1], cand[i][2]): start = i; break
+		if point_in_tri(p, cand[i][0], cand[i][1], cand[i][2]): start = i; break
 	var by_edge := {}
 	for i in cand.size():
 		for e in [[0, 1], [1, 2], [2, 0]]:
@@ -418,17 +393,6 @@ func coplanar_region(bid: String, n: Vector3, p: Vector3) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for i in seen: out.append_array(PackedVector3Array(cand[i]))
 	return out
-
-
-static func _in_tri(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> bool:
-	var v0 := c - a; var v1 := b - a; var v2 := p - a
-	var d00 := v0.dot(v0); var d01 := v0.dot(v1); var d11 := v1.dot(v1)
-	var d20 := v2.dot(v0); var d21 := v2.dot(v1)
-	var den := d00 * d11 - d01 * d01
-	if absf(den) < 1e-12: return false
-	var v := (d11 * d20 - d01 * d21) / den
-	var w := (d00 * d21 - d01 * d20) / den
-	return v >= -1e-4 and w >= -1e-4 and v + w <= 1.0001
 
 
 func _push_drag(screen: Vector2) -> void:

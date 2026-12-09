@@ -174,6 +174,29 @@ func run() -> void:
 	await _break_and_close_loop("loose ground loop", false, false)
 	await _break_and_close_loop("loop on a face", true, true)
 
+	await harness._fresh("line_far_face", harness._plank(1, Vector3(0, 0, 1214.567), Vector3(200, 200, 20)))
+	await harness._view(Vector3(100, 100, 1234.567), -30, -50, 1.0)
+	await _segment(Vector3(40, 40, 1234.567), Vector3(160, 160, 1234.567))
+	var far_line: Dictionary = m.ops.back()
+	harness._ok("line drawn on z = 1234.567 face lies on it",
+		far_line.type == "line" and far_line.plane.has("on")
+		and absf(float(far_line.plane.on.point[2]) - 1234.567) < 0.001
+		and absf(float(far_line.end[2]) - 1234.567) < 0.001, far_line)
+	m.set_tool("select")
+	await harness._key(KEY_A)
+	await harness._click_at(Vector3(40, 120, 1234.567))
+	await harness._click_at(Vector3(160, 120, 1234.567))
+	await harness._click_at(Vector3(100, 160, 1234.567))
+	var far_arc: Dictionary = m.ops.back()
+	harness._ok("arc drawn on z = 1234.567 face lies on it",
+		far_arc.type == "arc" and far_arc.plane.has("on")
+		and absf(float(far_arc.plane.on.point[2]) - 1234.567) < 0.001
+		and absf(float(far_arc.end[2]) - 1234.567) < 0.001, far_arc)
+	var far_tris: PackedVector3Array = m.tools.line.ctx.model.triangles(harness.id("b1"))
+	var snapped: Vector3 = m.tools.line.snap_to_face_plane(far_tris, Vector3(0, 0, 1), Vector3(100, 100, 1234.567 + 0.05))
+	harness._ok("snap_to_face_plane snaps a 0.05 mm float32-offset hit onto the face",
+		absf(snapped.z - 1234.567) < 0.001, snapped)
+
 
 func _break_and_close_loop(label: String, on_face: bool, saved_outline: bool) -> void:
 	var z := 20.0 if on_face else 0.0

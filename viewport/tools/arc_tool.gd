@@ -143,13 +143,7 @@ func _idle_snap(screen: Vector2) -> Dictionary:
 	if ctx.selection.edit_blocked(on): return {"p": p, "blocked": true}
 	var source: PackedVector3Array = profile.tris if not profile.is_empty() else ctx.model.triangles(on)
 	var normal: Vector3 = p.normal
-	# Reuse Line's plane correction for Float32 physics hits on exact faces and profiles.
-	for i in range(0, source.size(), 3):
-		var n := (source[i + 1] - source[i]).cross(source[i + 2] - source[i]).normalized()
-		var gap: float = (p.point - source[i]).dot(normal)
-		if absf(n.dot(normal)) > 0.999 and absf(gap) < GEOMETRY_TOLERANCE_MM:
-			p.point -= normal * gap
-			break
+	p.point = snap_to_face_plane(source, normal, p.point)
 	if not centre and last_corner_radius > 0.0 and _point_snapped(p) and profile.get("kind", "") != "circle":
 		var corners := _corners_at(source, p.point, normal, on, not profile.is_empty())
 		var target := _same_as_last_point(p, corners, screen)

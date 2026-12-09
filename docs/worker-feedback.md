@@ -775,3 +775,6 @@
 ### 2026-12-09 14:05 — H404 (gemini, 98f6b80c-a56e-4432-853d-fa9ad8b7b64e, first submit)
 - **How was working on this job in our code base?** The H404 brief was clear and concise, with exact page references to coder-round-full-markup.md and DOC-03..06 / PER-03 in T176-coder-round-review.md.
 - **Any improvements you can think of?** Adding a small unit test in tools/ for startup.py --role worker (e.g. checking Checkout wording, timestamped Recent main, and coder-only tools filtering) would help catch regressions automatically.
+### 2026-12-09 14:18 — H407 (gemini, 6d63d1cf-cce9-4ab0-b511-2087b692537e, first submit)
+- **How was working on this job in our code base?** Shared Push/Pull's 0.5 mm aligned-plane fallback in viewport/tools/tool.gd (snap_to_face_plane + point_in_tri) across push_tool.gd, line_tool.gd, and arc_tool.gd, documented in viewport/tools/CLAUDE.md, and added z = 1234.567 mm Line/Arc + 0.05 mm offset quick checks in viewport/tests/quick/line.gd. Brief was clear; asking --scope early resolved putting the helper in tool.gd.
+- **Any improvements you can think of?** Brief Touches could include tool.gd/push_tool.gd/tools/CLAUDE.md when requesting a shared helper from tool.gd or push_tool.gd.

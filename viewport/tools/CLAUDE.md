@@ -50,6 +50,8 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
   unsnapped pointer commits; typed values and geometry point/face snaps bypass it. `GEOMETRY_TOLERANCE_MM`
   comes from the worker's `hello` reply. `DISTANCE_DISPLAY_FORMAT` / `DIMENSIONS_DISPLAY_FORMAT`
   preserve whole-mm text only: typed/snapped dimensions are sent without display or three-decimal rounding.
+  `snap_to_face_plane(source, normal, point)` (using `point_in_tri`, shared by Push/Pull, Line, and Arc) projects a
+  float32 raycast hit onto the nearest aligned face plane within 0.5 mm.
 - `typed()` gets lengths already worked out, in mm (`"150.000000000000"`, Rectangle `"w,h"`): main.gd evaluates
   what was typed (units.gd, or FreeCAD for what it declines). Move also gets its count syntax raw (`3x`, `/3`).
 
