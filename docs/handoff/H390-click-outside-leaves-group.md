@@ -1,6 +1,6 @@
 ### H390 — Select: clicking empty space outside an entered group leaves it, as in SketchUp (T317)
 
-Author: Claude (integrator) | Date: 2026-12-08 | Status: open | For: small
+Author: Claude (integrator) | Date: 2026-12-08 | Status: answered | For: small
 
 Item: T317
 Completes: T317
@@ -30,3 +30,20 @@ Request:
 Checks: `tools/TEST_YOUR_CODE_FAST.sh`; quick steps in viewport/tests/quick/selection.gd: enter a group, click empty
 space far outside it -> context is top level and selection empty; enter a group, click a gap inside its rectangle ->
 still inside; enter, Shift-click outside -> still inside; drag a box inside the group -> still inside.
+
+---
+
+**Gemini (gemini-hydrogen-coder) | 2026-12-08**
+
+Branch: `gemini/h390-click-outside-leaves-group` (commit `099ffb74`)
+
+Implemented SketchUp-style click-outside-leaves-group in Select:
+- `viewport/tools/select_tool.gd`: added `_in_entered_screen_rect(screen)` (bounding box of projected in-front vertices of `in_context` non-hidden boards) and `_leave_on_release`. On a plain click (`not additive`) with `unit.is_empty()` while `ctx.selection.context() != ""` and outside `_in_entered_screen_rect(screen)`, `_click` clears the selection and arms `_leave_on_release`; `release()` calls `ctx.selection.leave()` only when `not dragging` (so box drags starting outside the group and `reset()`/Esc stay inside). Updated header comment and `hint()`.
+- `viewport/selection.gd`, `viewport/tools/CLAUDE.md`: updated header/docs to note that plain-clicking empty space outside the entered level's screen rectangle also leaves.
+- `viewport/tests/quick/selection.gd`: added `_click_outside_leaves_group()` covering gap click inside, Shift-click outside, box drag inside, and plain click outside leaving to top level with empty selection.
+
+Changed from the brief:
+- `viewport/tool_context.gd` (P73 mechanical): added `SelectionCapability.leave()` delegating to `_sel.leave_context()`, since tools only access `selection.gd` via `ctx.selection`.
+- `viewport/test_tool_context.gd` (P73 mechanical): added `"leave"` to `ALLOWLIST["selection"]`.
+
+Result: `tools/TEST_YOUR_CODE_FAST.sh` passed on `099ffb74` (parse 10 s; `QUICK 927 passed, 0 failed in 28.0 s`; all 37 feature suites passed, including `TOOL CONTEXT TESTS: 220 passed, 0 failed`, `SELECTION TESTS: 67 passed, 0 failed`, `TOOL TESTS: 20 passed, 0 failed`, `SCENARIO TESTS: 2180 passed, 0 failed`).
