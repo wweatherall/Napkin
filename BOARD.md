@@ -72,6 +72,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H388 | medium | **Ready** | Mark up the screenshot in the feedback box: draw on it to circle what you mean | [H388](docs/handoff/H388-feedback-markup.md) |  |
 
 <!-- end of job table -->
 
