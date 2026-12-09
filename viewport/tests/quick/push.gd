@@ -69,6 +69,7 @@ func run() -> void:
 
 	await _pocket_floor_tie()
 	await _hover_and_drag_cache()
+	await _filleted_strip()
 
 
 func _hover_and_drag_cache() -> void:
@@ -253,3 +254,48 @@ func _aim_pocket(anchor: Vector3, distance: float) -> Vector2:
 	var finish := harness._screen_of(anchor + Vector3(0, 0, distance), Vector2.ZERO)
 	push.mouse_moved(finish)
 	return finish
+
+
+func _filleted_strip() -> void:
+	var seed_ops := harness._plank(1, Vector3.ZERO, Vector3(85.5, 130.5, 27.325))
+	seed_ops.append({
+		"id": "fl1",
+		"type": "fillet",
+		"radius": 13.0,
+		"targets": [
+			{"body": "b1", "a": [0, 0, 0], "b": [0, 0, 27.325]},
+			{"body": "b1", "a": [85.5, 0, 0], "b": [85.5, 0, 27.325]},
+			{"body": "b1", "a": [0, 0, 0], "b": [85.5, 0, 0]},
+			{"body": "b1", "a": [0, 0, 27.325], "b": [85.5, 0, 27.325]},
+			{"body": "b1", "a": [85.5, 130.5, 0], "b": [85.5, 130.5, 27.325]},
+			{"body": "b1", "a": [85.5, 0, 0], "b": [85.5, 130.5, 0]},
+			{"body": "b1", "a": [85.5, 0, 27.325], "b": [85.5, 130.5, 27.325]},
+			{"body": "b1", "a": [0, 130.5, 0], "b": [0, 130.5, 27.325]},
+			{"body": "b1", "a": [85.5, 130.5, 0], "b": [0, 130.5, 0]},
+			{"body": "b1", "a": [85.5, 130.5, 27.325], "b": [0, 130.5, 27.325]},
+			{"body": "b1", "a": [0, 130.5, 0], "b": [0, 0, 0]},
+			{"body": "b1", "a": [0, 130.5, 27.325], "b": [0, 0, 27.325]},
+		],
+	})
+	await harness._fresh("push_filleted_strip", seed_ops)
+	await harness._view(Vector3(0, 65.25, 13.6625), -120, -20, 0.5)
+	m.set_tool("push")
+	var push = m.tools["push"]
+	push.reset()
+	var bid := harness.id("b1")
+	var off_plane: PackedVector3Array = push.coplanar_region(bid, Vector3(-1, 0, 0), Vector3(0.05, 65.25, 13.6625))
+	harness._ok("coplanar_region finds the 1.325 mm strip even when the raycast hit is 0.05 mm off the plane",
+		not off_plane.is_empty(), off_plane.size())
+	var start := harness._screen_of(Vector3(0, 65.25, 13.6625), Vector2.ZERO)
+	push.mouse_moved(start)
+	var before_ops := m.ops.size()
+	push.click(start)
+	var finish := harness._screen_of(Vector3(-10, 65.25, 13.6625), Vector2.ZERO)
+	push.mouse_moved(finish)
+	var drag_dist: float = push.state.get("dist", 0.0)
+	push.click(finish)
+	if m.ops.size() > before_ops:
+		await harness._wait_wave()
+	harness._ok("pushing a thin flat strip between fillets creates an op",
+		m.ops.size() == before_ops + 1 and absf(drag_dist - 10.0) < 0.5,
+		[drag_dist, m.ops.size(), before_ops])

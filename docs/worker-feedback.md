@@ -715,3 +715,6 @@
 ### 2026-12-08 22:31 — H388 (gemini, 82b9cf20-c942-4653-9cf6-77bf32c84bbe, first submit)
 - **How was working on this job in our code base?** Nothing got in the way — the brief and Touches were clear, parsecheck caught two quick GDScript type/API issues immediately, and both light and dark quicktest --shots runs passed cleanly.
 - **Any improvements you can think of?** None for this job.
+### 2026-12-08 22:46 — H389 (gemini, ceebbf81-0be1-4b1a-ad38-2a1ee3303d49, first submit)
+- **How was working on this job in our code base?** Clear brief and feedback bundle; replaying the 23 ops from 2026-12-08 205545 reproduced the exact coplanar_region miss on the first try.
+- **Any improvements you can think of?** line_tool.gd:94 and arc_tool.gd:150 have similar absf((p - pt).dot(n)) < GEOMETRY_TOLERANCE_MM checks against PhysicsDirectSpaceState3D raycast hits, which can miss when float32 raycast quantization exceeds 0.001 mm.
