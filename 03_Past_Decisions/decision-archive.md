@@ -381,6 +381,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T308 | Guide copies: 5x and /5 after a guide offset (I105) | Done |
 | T309 | Fix the four window-test failures from today's merges (first windowed run, 2026-12-08 e... | Done |
 | T310 | Scale snap marker by camera distance so it stays a constant screen size when zoomed in ... | Done |
+| T313 | Guide tool parallel guide near fillets: dragging from a filleted corner on b1 starts a ... | Done |
 | T314 | Guide tool arrow-key axis locks: respond to Right/Left/Up axis locks just like Move too... | Done |
 | T315 | Push/Pull on thin filleted face: William couldn't push b1's left face in wall mount.FCS... | Done |
 | T316 | Multi-scale fractal-like zoom lines: explore zooming in/out where fine line clusters me... | Done |
