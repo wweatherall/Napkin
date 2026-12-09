@@ -750,3 +750,7 @@
 ### 2026-12-09 10:31 — H405 (gemini, 2f5e47f1-29ac-47c8-975b-092f48510a82, first submit)
 - **How was working on this job in our code base?** Probed FreeCAD PartDesign::Body Tip rollback/forward, saving with Tip moved, editing/inserting at earlier steps, and journal-to-feature mapping in probes/H405-board-history.py; wrote docs/proposals/T312-board-history.md with UI placement, plain-language step names, controls, ghosted preview, T323 handoff, save behaviour, ASCII mock-up, and 4 questions for William.
 - **Any improvements you can think of?** none
+
+### 2026-12-09 11:41 — H397 (gemini, 1a22d0a8-ac9c-4b59-8cda-40c723522308, first submit)
+- **How was working on this job in our code base?** The H397 brief was crisp and directly pointed to the root cause (edge_direction missing on curved faces), and running quicktest.sh --section guides --viewport-only gave a 2-second loop.
+- **Any improvements you can think of?** Nothing needed for H397; everything worked smoothly.
