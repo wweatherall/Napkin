@@ -750,3 +750,7 @@
 ### 2026-12-09 10:31 — H405 (gemini, 2f5e47f1-29ac-47c8-975b-092f48510a82, first submit)
 - **How was working on this job in our code base?** Probed FreeCAD PartDesign::Body Tip rollback/forward, saving with Tip moved, editing/inserting at earlier steps, and journal-to-feature mapping in probes/H405-board-history.py; wrote docs/proposals/T312-board-history.md with UI placement, plain-language step names, controls, ghosted preview, T323 handoff, save behaviour, ASCII mock-up, and 4 questions for William.
 - **Any improvements you can think of?** none
+
+### 2026-12-09 11:32 — H394 (gemini, 5598edf5-b8d5-40cc-aaab-3c28c5578846, first submit)
+- **How was working on this job in our code base?** The brief was clear and well-scoped; probing first immediately revealed both FreeCAD's automatic Base[0] rewiring and the need to resolve pushed faces on the pre-dressup solid. Asking --scope for worker/session.py and viewport/history.gd got a fast, decisive answer that made the dropped-edge status note feel complete.
+- **Any improvements you can think of?** worker/test_scenario.py's --models flag worked great for 1-second iteration, though tools/RUN_ONE_TEST.sh didn't accept scenario files directly; a brief note or forwarding in RUN_ONE_TEST.sh for worker/scenario/*.py would save a small detour.
