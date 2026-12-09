@@ -448,7 +448,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T300 | Pen tool (later): click for a corner, click-drag for a smooth anchor with mirrored hand... | Parked |
 | T303 | Big-model speed check: a 200-board micro-benchmark in tools/ so a data-model or sync jo... | Parked |
 | T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |
-| T309 | Fix the four window-test failures from today's merges (first windowed run, 2026-12-08 e... | Open |
 
 ## Tunables
 

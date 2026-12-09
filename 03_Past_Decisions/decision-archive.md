@@ -379,6 +379,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T306 | Move's draft honours a live fit: a board moved along its fit axis stretches with its fi... | Done |
 | T307 | Middle snapping: face centres in the snap engine (I104) | Done |
 | T308 | Guide copies: 5x and /5 after a guide offset (I105) | Done |
+| T309 | Fix the four window-test failures from today's merges (first windowed run, 2026-12-08 e... | Done |
 
 ## Details
 
