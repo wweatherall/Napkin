@@ -84,12 +84,13 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H394 | large | **Ready** | Push/Pull on a board with fillets: the push goes in before the fillets, so fillets stay last (T322) | [H394](docs/handoff/H394-fillets-stay-last.md) |  |
+| H394 | large | In progress (gemini since 10:32) | Push/Pull on a board with fillets: the push goes in before the fillets, so fillets stay last (T322) | [H394](docs/handoff/H394-fillets-stay-last.md) |  |
 | H397 | medium | **Ready** | Guide tool: a parallel guide from an edge next to a fillet (T313) | [H397](docs/handoff/H397-guide-near-fillets.md) |  |
 | H400 | medium | **Ready** | The laggy feel on the wall mount: measure where the frames go, then fix the biggest (T318) | [H400](docs/handoff/H400-wall-mount-lag.md) |  |
 | H401 | medium | Queued | The old bottom line stays after pulling the bottom of a box; a short picked edge shows no dashes (T320) | [H401](docs/handoff/H401-leftover-bottom-line-short-edges.md) | H394 |
 | H403 | small | **Ready** | Principles: William's new wordings, and the stale list every brief prints (T176) | [H403](docs/handoff/H403-principles-sync.md) |  |
 | H404 | small | Queued | Trim the coder's start-up brief: what coders use, newest first, with times (T176) | [H404](docs/handoff/H404-trim-coder-brief.md) | H403 |
+| H406 | small | **Ready** | Worker feedback digest: 16 entries | [H406](docs/handoff/H406-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
