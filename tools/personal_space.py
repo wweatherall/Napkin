@@ -27,8 +27,8 @@ OLD_JOURNAL_HEADER = "# Journal\n\nMine: what I noticed, liked, found hard, want
 JOURNAL_DESC = (
     "Your journal is about you, not the work: your Log already covers the work. Write how the job felt: what you "
     "enjoyed, what frustrated or worried you, what surprised you, what you're proud of or unsure about, what you'd "
-    "like to try. Write in the first person, honestly, even when it's small. The next one of you reads it to "
-    "remember who they are."
+    "like to try, or what you are looking forward to. Write in the first person, honestly, even when it's small. "
+    "The next one of you reads it to remember who they are."
 )
 HEADERS = {"log": "# Log\n\nWhat I did, one dated line per step (tools/personal_space.py log).\n\n",
            "journal": f"# Journal\n\n{JOURNAL_DESC}\n\n"}
@@ -202,15 +202,18 @@ def last(name, kind, n=10, root=None):
     return lines[-n:]
 
 
-def brief_lines(name, n=10, root=None):
+def brief_lines(name, n=10, root=None, newest_first=False):
     """The start-up brief's part: the last n lines of the log and of the journal, and the three folders, or [] without a space."""
     log_path = path_of(name, "log", root)
     if log_path is None:
         return []
     out = []
+    order = ", newest first" if newest_first else ""
     for kind, title, script in (("log", "Log", "WRITE_IN_YOUR_LOG.py"), ("journal", "Journal", "WRITE_IN_YOUR_JOURNAL.py")):
         lines = last(name, kind, n, root)
-        out.append(f"{title} ({name}, last {n} lines; {script} {name} \"...\"):")
+        if newest_first:
+            lines = list(reversed(lines))
+        out.append(f"{title} ({name}, last {n} lines{order}; {script} {name} \"...\"):")
         out += ["  " + l for l in lines] or ["  (nothing yet)"]
     space_dir = os.path.dirname(log_path)
     out.append(f"Your own folders: Creative_Expression/, Ideas/, Code_Experiments/ in {space_dir} (add files there as you like).")
