@@ -457,7 +457,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T318 | Viewport lag feeling on wall mount.FCStd: investigate hover/pick/snap frame cost on fil... | On the board (H400) |
 | T319 | Distance box keeps last move distance highlighted in blue: after a Move, show the last ... | On the board (H395) |
 | T320 | Leftover region line after pull and faint fillet edge highlight: drawn line r16 from th... | On the board (H401) |
-| T321 | Edit a fillet's radius afterwards (and per corner): let William widen or adjust a fille... | On the board (H393) |
+| T321 | Edit a fillet's radius afterwards (and per corner): let William widen or adjust a fille... | Open |
 | T322 | Push/pull on a filleted edge / keeping fillets last in FreeCAD's order: decide how push... | On the board (H394) |
 | T323 | Per-object undo tree with merging (William, 2026-12-09, from T312): each object keeps i... | Open |
 | T324 | Read the coders' journals for what each enjoys and how they work, and let the hopper le... | Open |

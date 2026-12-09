@@ -730,3 +730,7 @@
 ### 2026-12-08 23:06 — H392 (gemini, e7282aa5-ec68-478f-bbfd-bb80c77c5224, first submit)
 - **How was working on this job in our code base?** The H392 brief and references (GPT markup, H391 page-by-page transcript, and reading_cost.py H215) made auditing all 37 items against main and H215's Gemini transcript straightforward.
 - **Any improvements you can think of?** Note in the brief when a referenced file (docs/briefs/coder-round-full.md) is not in the repo, and note that 01_Principles/ranking.md can lag behind 03_Past_Decisions/rulings/ (G07->G20, G11->G17-G19) when checking active principles.
+
+### 2026-12-09 08:30 — H393 (gemini, c07fb23d-2a25-4852-a9c0-dd470daaf7d1, first submit)
+- **How was working on this job in our code base?** Probing FreeCAD first paid off immediately: discovering App::PropertyQuantityConstraint wasn't in object_properties.SCALARS and that Part::Fillet is refused inside PartDesign::Body made the whole design crystal clear before writing code. The integrator's scope reply was fast and specific about keeping presenter.gd minimal to avoid H398 conflicts.
+- **Any improvements you can think of?** Briefs that say 'check whether Properties already works and make it work if not' could include worker/object_properties.py in Touches up front, saving a scope round-trip.
