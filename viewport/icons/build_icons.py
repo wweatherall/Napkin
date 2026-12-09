@@ -108,9 +108,9 @@ def icons(p):
                        + dot(12, 4.5, 2.0, pa))
     # Fillet (H327): a board seen from the end with its top corner rounded over, as a router bit leaves it; the
     # dashes are the sharp corner that was there.
-    out["fillet"] = (f'<path d="M13 4H20V11" fill="none" stroke="{i2}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 3"/>'
-                     f'<path d="M4 20H20V11A7 7 0 0 0 13 4H4Z" fill="{WOOD1}" {st}/>'
-                     f'<path d="M4 15.5H15.5" fill="none" stroke="{WOOD3}" stroke-width="1.3" stroke-linecap="round"/>' + dot(20, 11, 2.2, WOOD2) + dot(13, 4, 2.2, WOOD2))
+    out["fillet"] = (f'<path d="M8 4H20V16" fill="none" stroke="{i2}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 3"/>'
+                     f'<path d="M4 20H20V16A12 12 0 0 0 8 4H4Z" fill="{WOOD1}" {st}/>'
+                     f'<path d="M4 15.5H15.5" fill="none" stroke="{WOOD3}" stroke-width="1.3" stroke-linecap="round"/>' + dot(20, 16, 2.2, WOOD2) + dot(8, 4, 2.2, WOOD2))
     # Chamfer (H356): the same board end as Fillet's, its corner cut flat instead of rounded.
     out["chamfer"] = (f'<path d="M13 4H20V11" fill="none" stroke="{i2}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 3"/>'
                       f'<path d="M4 20H20V11L13 4H4Z" fill="{WOOD1}" {st}/>'

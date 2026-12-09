@@ -289,6 +289,23 @@ func _shortcut_boards() -> void:
 		dividing and op.get("targets") == [first] and copies.size() == 2
 		and harness._bbox(copies[0])[0] == 60.0 and harness._bbox(copies[1])[0] == 120.0, op)
 
+	# H386 (210445): locking an axis in Move still snaps to points (like midpoints) on offset boards
+	await harness._fresh("move_axis_lock_midpoint",
+		harness._plank(1, Vector3(0, 0, 0), Vector3(40, 40, 18)) + harness._plank(2, Vector3(100, 120, 0), Vector3(80, 40, 18)))
+	await harness._view(Vector3(90, 80, 18), -30, -45, 1.4)
+	m.set_tool("move")
+	await harness._grab(Vector3(0, 20, 18))
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(140, 120, 18), 6)
+	var locked_kind: String = m.move_state.get("kind", "")
+	var locked_vec: Vector3 = m.move_state.get("vec", Vector3.ZERO)
+	await harness._press()
+	await harness._wait_wave()
+	harness._ok("axis-locked move snaps to an offset board's midpoint along the locked axis",
+		locked_kind == "midpoint" and locked_vec.is_equal_approx(Vector3(140, 0, 0))
+		and harness._bbox(harness.id("b1")).slice(0, 2) == [140.0, 0.0],
+		[locked_kind, locked_vec, harness._bbox(harness.id("b1"))])
+
 
 func _toolbar_button_rects() -> Array:
 	return m.ui.tool_buttons.values().map(func(button): return button.get_global_rect())

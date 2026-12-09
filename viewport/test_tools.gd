@@ -51,6 +51,14 @@ func _init() -> void:
 	var dup := [{"id": "a", "label": "A", "tip": "", "key": KEY_R, "order": 1, "script": found[0]["script"]},
 		{"id": "a", "label": "B", "tip": "", "key": KEY_R, "order": 2, "script": found[0]["script"]}]
 	check("a repeated id and a repeated key are reported", Registry.problems(dup).size() == 2, Registry.problems(dup))
+	var keys = load("res://keys.gd").new()
+	var menu_hit := {"name": ""}
+	keys.m = self
+	keys.bind_menu(func(name: String): menu_hit["name"] = name)
+	var fb := InputEventKey.new()
+	fb.pressed = true; fb.meta_pressed = true; fb.shift_pressed = true; fb.keycode = KEY_F
+	check("Cmd+Shift+F is taken by before_gui so it works over open popup menus",
+		keys.before_gui(fb) and menu_hit["name"] == "feedback", menu_hit)
 	print("  %s holds %s; the registry lists %s" % [Registry.DIR, Array(DirAccess.get_files_at(Registry.DIR)).filter(
 			func(f): return not f.ends_with(".uid")), Array(ResourceLoader.list_directory(Registry.DIR))])
 	print("TOOL TESTS: %d passed, %d failed" % [passed, failed])

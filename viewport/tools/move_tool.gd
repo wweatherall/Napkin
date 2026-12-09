@@ -503,8 +503,17 @@ func _move_move(screen: Vector2) -> void:
 	var guide_axis := -1
 	var guide_plane := -1
 	if mode == "axis":
-		dest = ctx.pick.axis_dest(screen, ref, lax, body)
-		kind = ["red", "green", "blue"][lax] + " axis (locked)"
+		var pt := ctx.pick.point(screen, "" if moving_cut else body)
+		var moving: Array = state.get("unit", {}).get("bodies", [body])
+		if not pt.is_empty() and pt.get("kind", "") in ["endpoint", "midpoint", "centre", "guide crossing"] \
+				and (moving_cut or not moving.has(pt.get("body", ""))):
+			var ax_v := Geo.axis_vector(lax)
+			dest = ref + ax_v * (pt["point"] - ref).dot(ax_v)
+			kind = pt["kind"]
+			point_snap = true
+		else:
+			dest = ctx.pick.axis_dest(screen, ref, lax, body)
+			kind = ["red", "green", "blue"][lax] + " axis (locked)"
 		guide_axis = lax
 	else:
 		var plane_n := Geo.axis_vector(lax) if mode == "plane" else Vector3(0, 0, 1)

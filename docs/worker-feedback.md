@@ -705,3 +705,6 @@
 ### 2026-12-08 21:39 — H385 (gemini, 004adefb-25e6-420e-8acc-7aef21db67c3, first submit)
 - **How was working on this job in our code base?** The brief was super clear and the reading path pointed straight to op_contracts.py, model.py, and plane_fit.py. One tiny surprise: freecad_probe.py did not forward --models to worker/test_scenario.py without --, so it ran all 64 scenario files (still fast at 1m13s and caught everything).
 - **Any improvements you can think of?** Documenting the exact command to run a single scenario model (or adding --models passthrough to RUN_ONE_TEST.sh) would save a minute when iterating on a new worker/scenario/ file.
+### 2026-12-08 21:51 — H386 (gemini, d81a169b-56f5-4010-80cc-d98d5384f6df, first submit)
+- **How was working on this job in our code base?** The brief was super clear and the integrator notes (grouping 210807+211323 and 211033+211055, and flagging 205545/204957/210132/211704/211818) saved a lot of guesswork. Reading all 15 bundles and screenshots in one pass worked well.
+- **Any improvements you can think of?** Nothing needed for the brief itself; having assembly_row catch the axis-lock on-edge/self-unit snap collision in quicktest.sh was a great safety net.
