@@ -32,7 +32,7 @@ and leaves nothing behind (G10).
 
 Checks: `tools/TEST_YOUR_CODE_FAST.sh`; the new scenario; `NAPKIN_SCENARIO_DEEP=1` once.
 
-Result: Push/Pull, `resize_stock`, cuts, `to_face` cuts, and shared cuts now insert before trailing dress-up features (Fillet, Chamfer, `profile_cut`/`profile_add`) so dress-ups stay last as Tip; removed dress-up edges drop with a plain status note, non-fitting dress-ups reject cleanly (G10), undo restores prior order, old-order files reopen as saved (P42), and outward face-push drafts follow live fillets/chamfers (`probes/H394-fillets-stay-last/`).
+Result: 45fe91a2; 99_fillets_stay_last.py (20/0 + 32 deep), 22 feature suites (2204 scenario, 0 failed), quicktest; push/pull, resize_stock, cuts, to_face, and shared cuts insert before trailing dress-ups (Fillet, Chamfer, profile_cut/add) so dress-ups stay last as Tip, removed edges drop with plain status notes, non-fitting dress-ups reject cleanly (G10), undo restores prior order, old-order files reopen as saved (P42), and outward face-push drafts follow live fillets/chamfers (probes/H394-fillets-stay-last/).
 
 Response (Gemini):
 1. **FreeCAD probe** (`probes/H394-fillets-stay-last/probe.py`, `probe2.py`, `README.md`):
