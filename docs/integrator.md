@@ -186,6 +186,9 @@ the scorecard’s relative finding margin in `tools/hopper_settings.toml`.
   A brief whose job changes a viewport module that reaches through main (`m.history.x`, `m.worker.y`) asks it to
   give that module what it needs directly where it changes such a line (as `_make_presenter` hands Document its
   mismatch log); `job.py take` names those files for the worker too.
+- From the H384 digest (2026-12-08): a brief asking for window-wide hint wording names `viewport/tools/select_tool.gd`
+  (its hint is set there, H378); a brief adding undo for a new edit says up front whether `Document` groups undo for
+  it yet (H382 had to find out that it didn't).
 - **Build `Touches` from the tools**: run `python3 tools/BUILD_THE_TOUCHES.py <file>[:<function>]... [--new-op] [--new-tool] [--protocol] [--preference] [--new-drawing]` (H268) and trim by judgment.
   `job.py board` also prints what it would add to each untaken brief ("Touches may be missing"): fix the brief then.
 - Who builds it (P89, P95): a brief's `For:` is a size: `large` (several modules, a tricky reading path, FreeCAD
