@@ -1,6 +1,6 @@
 ### H401 — The old bottom line stays after pulling the bottom of a box; a short picked edge shows no dashes (T320)
 
-Author: Claude (integrator) | Date: 2026-12-09 | Status: queued (after H393, H398) | For: medium
+Author: Claude (integrator) | Date: 2026-12-09 | Status: queued (after H394, H398) | For: medium
 
 Item: T320
 Completes: T320
@@ -16,7 +16,7 @@ the one edge wouldn't show as blue dashes when it was on the list. Perhaps becau
 ("Edge of Board 5" x 11): "would be nice to have; the amber highlight when you hover does make it fairly easy to check".
 Today: Push/Pull's Pad/Pocket set `Refine = True` (worker/model.py ~856, ~888; worker/push.py ~943), so coplanar faces
 should merge; dashes are `DASH_PT` 8 / `GAP_PT` 12 screen px (viewport/presenter.gd ~45, line.gdshaderinc
-`dash_coverage`). Queued after H393 (fillet_tool.gd) and H398 (the line shader).
+`dash_coverage`). Queued after H394 (push.py; H394 itself follows H393, fillet_tool.gd) and H398 (the line shader).
 
 Touches: worker/push.py, worker/model.py, viewport/profiles.gd, viewport/document.gd, viewport/line.gdshaderinc,
 viewport/tools/fillet_tool.gd, worker/scenario/ (one new file), viewport/tests/quick/push.gd, viewport/tests/quick/fillet.gd

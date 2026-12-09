@@ -80,7 +80,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H398 | medium | **Ready** | Axes, guides and the grid that change with zoom, in the model's own units (T316) | [H398](docs/handoff/H398-zoom-aware-lines.md) |  |
 | H399 | medium | **Ready** | Screw hole tool: a pilot study of FreeCAD's Hole and how it fits Napkin (T311) | [H399](docs/handoff/H399-screw-hole-pilot.md) |  |
 | H400 | medium | Queued | The laggy feel on the wall mount: measure where the frames go, then fix the biggest (T318) | [H400](docs/handoff/H400-wall-mount-lag.md) | H396, H398 |
-| H401 | medium | Queued | The old bottom line stays after pulling the bottom of a box; a short picked edge shows no dashes (T320) | [H401](docs/handoff/H401-leftover-bottom-line-short-edges.md) | H393, H398 |
+| H401 | medium | Queued | The old bottom line stays after pulling the bottom of a box; a short picked edge shows no dashes (T320) | [H401](docs/handoff/H401-leftover-bottom-line-short-edges.md) | H394, H398 |
 
 <!-- end of job table -->
 
