@@ -162,3 +162,57 @@ func press_released() -> Dictionary:
 
 func press_reset() -> void:
 	_press = {}
+
+
+# ---------------- arrow-key axis locks (G05, T314) ----------------
+# Shared by Move, Push/Pull (To a point), and Guide: Right/Left/Up lock red/green/blue axis,
+# tap again for the plane perpendicular to that axis, third time frees.
+const AXIS_LOCK_HINT := "arrows lock axis"
+const AXIS_LOCK_AXES := ["red", "green", "blue"]
+const AXIS_LOCK_PLANES := ["green/blue", "red/blue", "red/green"]
+
+
+static func axis_lock_key(e: InputEventKey, state: Dictionary) -> bool:
+	"""Cycle state['lock'] and state['lock_mode'] on Right/Left/Up; true = handled."""
+	var lock: int = {KEY_RIGHT: 0, KEY_LEFT: 1, KEY_UP: 2}.get(e.keycode, -2)
+	if lock <= -2: return false
+	var mode: String = state.get("lock_mode", "free")
+	if state.get("lock", -1) != lock or mode == "free":
+		state["lock"] = lock
+		state["lock_mode"] = "axis"
+	elif mode == "axis":
+		state["lock_mode"] = "plane"
+	else:
+		state["lock"] = -1
+		state["lock_mode"] = "free"
+	return true
+
+
+static func axis_lock_label(state: Dictionary) -> String:
+	"""Human-readable label for the current lock mode ('red axis (locked)', 'green/blue plane (locked)', or 'free')."""
+	var mode: String = state.get("lock_mode", "free")
+	var lax: int = state.get("lock", -1)
+	if mode == "axis" and lax >= 0 and lax < 3:
+		return AXIS_LOCK_AXES[lax] + " axis (locked)"
+	if mode == "plane" and lax >= 0 and lax < 3:
+		return AXIS_LOCK_PLANES[lax] + " plane (locked)"
+	return "free"
+
+
+static func axis_lock_axes(state: Dictionary) -> Array:
+	"""Axes available for inference given the current lock ('free' -> all 3, 'plane' -> the 2 in the plane)."""
+	var mode: String = state.get("lock_mode", "free")
+	var lax: int = state.get("lock", -1)
+	return [0, 1, 2] if mode != "plane" else [(lax + 1) % 3, (lax + 2) % 3]
+
+
+static func axis_lock_plane_normal(state: Dictionary) -> Vector3:
+	"""Normal of the active plane ('plane' -> locked axis vector, else ground Z)."""
+	return Geo.axis_vector(state.get("lock", -1)) if state.get("lock_mode", "free") == "plane" else Vector3(0, 0, 1)
+
+
+func axis_lock_guides(ref: Vector3, state: Dictionary, inferred_axis: int = -1) -> void:
+	"""Draw the viewport axis/plane guide lines for the current lock state."""
+	var mode: String = state.get("lock_mode", "free")
+	var lax: int = state.get("lock", -1)
+	ctx.view.guides(ref, lax if mode == "axis" else inferred_axis, lax if mode == "plane" else -1)

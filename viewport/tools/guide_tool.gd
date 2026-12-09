@@ -14,13 +14,22 @@ func reset() -> void:
 	state = {}
 	last = {}
 	press_reset()
-	if ctx != null: ctx.view.clear_dashed()
+	if ctx != null:
+		ctx.view.clear_dashed()
+		ctx.view.clear_guides()
 
 
 func hint() -> String:
 	if not last.is_empty():
 		return "Guide: type a distance to move it, 5x to copy it 5 times, or /5 to divide it into 5"
-	return "Guide: drag from an edge for a parallel guide, or from a point for a guide point; type a distance"
+	return "Guide: drag from an edge for a parallel guide, or from a point for a guide point, %s; type a distance" % AXIS_LOCK_HINT
+
+
+func tip() -> String:
+	if not _drawing(): return ""
+	var prefix := "Guide point" if state.direction == Vector3.ZERO else "Parallel guide"
+	var k: String = state.get("kind", "")
+	return "%s  %s%s" % [prefix, vcb_value(), ("\n" + k) if k != "" else ""]
 
 
 func busy() -> bool:
@@ -64,8 +73,16 @@ func click(screen: Vector2) -> void:
 	edge_direction = edge_direction.slide(normal).normalized()
 	state = {"start": hit.point, "point": hit.point, "normal": normal,
 		"edge_direction": edge_direction, "direction": edge_direction,
-		"toward": Vector3.ZERO, "snapped": false}
+		"toward": Vector3.ZERO, "snapped": false,
+		"lock": -1, "lock_mode": "free", "inferred": -1, "kind": ""}
 	press_started(screen)
+
+
+func key(e: InputEventKey) -> bool:
+	if _drawing() and axis_lock_key(e, state):
+		_drag(ctx.pick.cursor())
+		return true
+	return false
 
 
 func double_click(screen: Vector2) -> void:
@@ -86,6 +103,13 @@ func typed(txt: String) -> void:
 		return
 	var along: Vector3 = state.point - state.start
 	if along.length() < GEOMETRY_TOLERANCE_MM: along = state.toward
+	if along.length() < GEOMETRY_TOLERANCE_MM and state.get("lock_mode", "free") == "axis":
+		along = Geo.axis_vector(state["lock"])
+		if _is_along_edge(along, state.edge_direction):
+			state.direction = Vector3.ZERO
+		else:
+			state.direction = state.edge_direction
+			along = along - state.direction * along.dot(state.direction)
 	var distance := float(txt)
 	if not is_finite(distance) or absf(distance) < GEOMETRY_TOLERANCE_MM or along.length() < GEOMETRY_TOLERANCE_MM:
 		return
@@ -96,13 +120,68 @@ func _drag(screen: Vector2) -> void:
 	var start: Vector3 = state.start
 	var normal: Vector3 = state.normal
 	var edge_direction: Vector3 = state.edge_direction
-	var ray := ctx.pick.ray(screen)
-	var den: float = ray.direction.dot(normal)
-	if absf(den) < 1e-6: return
-	var q: Vector3 = ray.origin + ray.direction * ((start - ray.origin).dot(normal) / den)
-	var hit := ctx.pick.snap({"hit": true, "point": q, "normal": normal, "body": "", "rect": ""}, screen)
-	var offset: Vector3 = (hit.point - start).slide(normal)
-	var raw_offset := (q - start).slide(normal)
+	var mode: String = state.get("lock_mode", "free")
+	var lax: int = state.get("lock", -1)
+	var guide_axis := -1
+	var hit := {}
+	var raw_offset := Vector3.ZERO
+	var offset := Vector3.ZERO
+	if mode == "axis":
+		var ax_v := Geo.axis_vector(lax)
+		var pt := ctx.pick.point(screen, "")
+		var dest = null
+		var kind := ""
+		var point_snap := false
+		if not pt.is_empty() and pt.get("kind", "") in ["endpoint", "midpoint", "centre", "guide crossing"]:
+			dest = start + ax_v * (pt["point"] - start).dot(ax_v)
+			kind = pt["kind"]
+			point_snap = true
+		else:
+			dest = ctx.pick.axis_dest(screen, start, lax, "")
+			kind = axis_lock_label(state)
+		if dest == null: return
+		raw_offset = dest - start
+		offset = raw_offset
+		hit = {"hit": true, "point": dest, "snap": kind}
+		state.snapped = point_snap
+		state.kind = kind
+	elif mode == "plane":
+		var plane_n := axis_lock_plane_normal(state)
+		var pt := ctx.pick.point(screen, "")
+		var dest = null
+		var kind := ""
+		var point_snap := false
+		if not pt.is_empty():
+			dest = pt["point"] - plane_n * (pt["point"] - start).dot(plane_n)
+			kind = pt["kind"]
+			point_snap = true
+		else:
+			var axes := axis_lock_axes(state)
+			var inf := ctx.pick.axis(screen, start, axes, state.get("inferred", -1))
+			state["inferred"] = inf
+			if inf >= 0:
+				dest = ctx.pick.axis_dest(screen, start, inf, "")
+				kind = "on " + AXIS_LOCK_AXES[inf] + " axis"
+				guide_axis = inf
+			else:
+				dest = ctx.pick.plane_dest(screen, start, plane_n)
+				kind = axis_lock_label(state)
+		if dest == null: return
+		raw_offset = dest - start
+		offset = raw_offset
+		hit = {"hit": true, "point": dest, "snap": kind}
+		state.snapped = point_snap
+		state.kind = kind
+	else:
+		var ray := ctx.pick.ray(screen)
+		var den: float = ray.direction.dot(normal)
+		if absf(den) < 1e-6: return
+		var q: Vector3 = ray.origin + ray.direction * ((start - ray.origin).dot(normal) / den)
+		hit = ctx.pick.snap({"hit": true, "point": q, "normal": normal, "body": "", "rect": ""}, screen)
+		offset = (hit.point - start).slide(normal)
+		raw_offset = (q - start).slide(normal)
+		state.snapped = hit.get("snap", "") not in ["", "grid"]
+		state.kind = hit.get("snap", "")
 	var along_edge := _is_along_edge(raw_offset, edge_direction)
 	var direction := Vector3.ZERO if along_edge else edge_direction
 	state.direction = direction
@@ -112,10 +191,11 @@ func _drag(screen: Vector2) -> void:
 	else:
 		state.toward = raw_offset - direction * raw_offset.dot(direction)
 		state.point = start + offset - direction * offset.dot(direction)
-	state.snapped = hit.get("snap", "") not in ["", "grid"]
+	axis_lock_guides(start, state, guide_axis)
 	ctx.view.marker(hit)
 	ctx.view.preview_guide(start, state.point, direction)
 	ctx.ui.refresh_measurements()
+	ctx.ui.refresh_tip(screen)
 
 
 static func _is_along_edge(raw_offset: Vector3, edge_direction: Vector3) -> bool:
