@@ -1,6 +1,6 @@
 ### H402 — Workflow rules from William's coder-round answers: coders decide behaviour (P103), Gemini small fixes, personal time, no agent-handoff.md (T176)
 
-Author: Claude (integrator) | Date: 2026-12-09 | Status: open | For: medium
+Author: Claude (integrator) | Date: 2026-12-09 | Status: answered | For: medium
 
 Item: T176
 Kind: workflow (docs + tools)
@@ -31,3 +31,16 @@ Request:
    CLAUDE.md, AGENTS.md). `queue_feedback_digest` and `number_ids` must not try to `git add` it. Brief files in
    docs/handoff/ stay.
 Checks: `tools/TEST_YOUR_CODE_FAST.sh` (the tools tests for integrate, integrator lock and numbering).
+
+## Response — Gemini, 2026-12-09
+
+Branch: `gemini/h402-coders-decide-behaviour` | Commit: `5c50e4b9`
+
+- **P103**: replaced the "behaviour choices are William's/his: ask..." guidance in `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, and `BOARD.md` with P103 (`Behaviour choices:` line per choice in the response, and `job.py wait` without `--scope` for real blockers only). Added `Behaviour choices:` parsing (`behaviour_choices`) and `"for you now:"` / merge-commit reporting in `tools/integrate.py` (single and batch merges, without triggering a P44 pause), noted it in `docs/integrator.md`, and added tests in `tools/test_integrate.py`.
+- **Gemini small fixes**: removed the "No small fixes" line from `GEMINI.md` so Gemini follows P22 like the other agents.
+- **Personal time**: removed `"worker"` from `PERSONAL_TIME` in `tools/startup.py` while keeping `"integrator"`; workers now see the P71 allowance only on clean submit in `tools/job.py`.
+- **Cut `docs/agent-handoff.md`**: moved the entry-reading and entry-template summary into `BOARD.md`, removed `docs/agent-handoff.md`, updated references in `CLAUDE.md`, `AGENTS.md`, `tools/handoff.py` (including guarding `split()` when the file is absent), `tools/number_ids.py`, `tools/reading_cost.py`, and `tools/job.py` (`reused_quick_pass` and `queue_feedback_digest` no longer reference or `git add` it).
+
+Verified: `python3 tools/job.py test` passed on `5c50e4b` (all 11 tools feature suites including `INTEGRATE TESTS: 121 passed`, `LOCK TESTS: 18 passed`, `ID TESTS: 56 passed`).
+
+Result: 5c50e4b; tools quick test passed (11 suites, INTEGRATE TESTS 121/121, LOCK TESTS 18/18, ID TESTS 56/56); P103, Gemini small fixes, personal time, cut docs/agent-handoff.md
