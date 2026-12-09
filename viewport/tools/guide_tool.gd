@@ -8,11 +8,13 @@ const MoveTool := preload("res://tools/move_tool.gd")
 
 var state := {}
 var last := {}     # the guide just placed, still adjustable by typing: {"ids", "start", "vector", "direction", "count", "divide"} (I105)
+var _hover := {}
 
 
 func reset() -> void:
 	state = {}
 	last = {}
+	_hover = {}
 	press_reset()
 	if ctx != null:
 		ctx.view.clear_dashed()
@@ -26,7 +28,10 @@ func hint() -> String:
 
 
 func tip() -> String:
-	if not _drawing(): return ""
+	if not _drawing():
+		if not _hover.get("hit", false): return ""
+		var edge_dir: Vector3 = _hover.get("edge_direction", Vector3.ZERO).slide(_hover.normal).normalized()
+		return "Guide point" if edge_dir == Vector3.ZERO else "Parallel guide"
 	var prefix := "Guide point" if state.direction == Vector3.ZERO else "Parallel guide"
 	var k: String = state.get("kind", "")
 	return "%s  %s%s" % [prefix, vcb_value(), ("\n" + k) if k != "" else ""]
@@ -57,7 +62,9 @@ func mouse_moved(screen: Vector2) -> void:
 	if _drawing():
 		_drag(screen)
 	else:
-		ctx.view.marker(ctx.pick.snap(ctx.pick.hit(screen), screen))
+		_hover = ctx.pick.snap(ctx.pick.hit(screen), screen)
+		ctx.view.marker(_hover)
+		ctx.ui.refresh_tip(screen)
 
 
 func click(screen: Vector2) -> void:

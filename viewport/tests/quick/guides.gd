@@ -166,6 +166,7 @@ func _axes_lines_and_along_edge() -> void:
 
 	await _guide_copies()
 	await _axis_locks()
+	await _filleted_edge()
 
 
 ## I105: 5x and /5 after a guide offset, like Move's array typing.
@@ -239,6 +240,82 @@ func _axis_locks() -> void:
 	var z_dir: Array = z_par.get("direction", [])
 	harness._ok("blue axis lock from an edge + typed 25 offsets a parallel guide in z",
 		z_dir.size() == 3 and absf(z_dir[0]) > 0.999 and _point(z_par).distance_to(Vector3(200, -200, 25)) < 0.01, z_par)
+
+
+func _filleted_edge() -> void:
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(200, 120, 20))
+	ops.append({
+		"id": "fl1",
+		"type": "fillet",
+		"radius": 13.0,
+		"targets": [
+			{"body": "b1", "a": [0, 0, 20], "b": [200, 0, 20]},
+		],
+	})
+	await harness._fresh("guides_fillet", ops, true)
+	m.set_units("mm:0.1")
+	await harness._view(Vector3(100, 50, 15), 20, -45, 0.9)
+	await harness._key(KEY_T)
+	var guide: Object = m.tools["guide"]
+
+	# Hover on the curved fillet face within edge_px of the straight edge at y=13, z=20.
+	var near_edge := harness._screen_of(Vector3(64, 13, 20), Vector2(0, 7))
+	await _move_screen(near_edge)
+	harness._ok("hovering near a straight edge beside a 13 mm fillet cues Parallel guide before drag",
+		guide.tip() == "Parallel guide" and m.ui_tip.text == "Parallel guide", [guide.tip(), m.ui_tip.text])
+	await harness._button(true)
+	await harness._drag_to(Vector3(60, 80, 20), 3)
+	await harness._button(false)
+	var par_fillet: Dictionary = _guide_ops().back() if not _guide_ops().is_empty() else {}
+	var par_dir: Array = par_fillet.get("direction", [])
+	harness._ok("dragging from near a straight edge beside a 13 mm fillet places a parallel guide on the top face",
+		par_dir.size() == 3 and absf(par_dir[0]) > 0.999 and absf(_point(par_fillet).y - 80.0) < 0.05
+		and absf(_point(par_fillet).z - 20.0) < 0.05, par_fillet)
+
+	# Hover on the curved fillet face away from straight edges.
+	var mid_fillet := harness._screen_of(Vector3(100, 3.8, 16.2), Vector2.ZERO)
+	await _move_screen(mid_fillet)
+	harness._ok("hovering on a curved fillet face away from straight edges cues Guide point before drag",
+		guide.tip() == "Guide point" and m.ui_tip.text == "Guide point", [guide.tip(), m.ui_tip.text])
+	await harness._button(true)
+	await harness._drag_to(Vector3(100, 50, 20), 3)
+	await harness._button(false)
+	var pt_fillet: Dictionary = _guide_ops().back() if not _guide_ops().is_empty() else {}
+	harness._ok("dragging from a curved fillet face away from straight edges places a guide point",
+		not pt_fillet.has("direction") and _guide_ops().size() == 2, pt_fillet)
+
+	# Also verify a vertical corner 13 mm fillet (tangent straight edge + curved corner face).
+	var ops2 := harness._plank(1, Vector3.ZERO, Vector3(200, 120, 40))
+	ops2.append({
+		"id": "fl1",
+		"type": "fillet",
+		"radius": 13.0,
+		"targets": [
+			{"body": "b1", "a": [0, 0, 0], "b": [0, 0, 40]},
+		],
+	})
+	await harness._fresh("guides_fillet_corner", ops2, true)
+	await harness._view(Vector3(20, 20, 10), 25, -35, 0.3)
+	await harness._key(KEY_T)
+	var corner_near := harness._screen_of(Vector3(13, 0, 10), Vector2(-5, 0))
+	await _move_screen(corner_near)
+	harness._ok("hovering on a filleted corner within edge snap radius of a vertical straight edge cues Parallel guide",
+		guide.tip() == "Parallel guide", guide.tip())
+	await harness._button(true)
+	await harness._drag_to(Vector3(80, 0, 10), 3)
+	await harness._button(false)
+	var corner_par: Dictionary = _guide_ops().back() if not _guide_ops().is_empty() else {}
+	var corner_dir: Array = corner_par.get("direction", [])
+	harness._ok("dragging from a straight edge beside a 13 mm corner fillet places a vertical parallel guide",
+		corner_dir.size() == 3 and absf(corner_dir[2]) > 0.999 and absf(_point(corner_par).x - 80.0) < 0.05, corner_par)
+
+
+func _move_screen(s: Vector2) -> void:
+	var ev := InputEventMouseMotion.new(); ev.position = s; ev.global_position = s
+	m.cursor2d.position = s
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+	await harness._frames(1)
 
 
 func _ys(skip: int) -> Array:

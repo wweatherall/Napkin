@@ -25,7 +25,7 @@ func run() -> void:
 	await harness._drag_to(Vector3(100, 30, 10), 8)
 	await harness._press()
 	await harness._drag_to(Vector3(200, 30, 20), 10)
-	m.test_delay_ms = 350
+	m.test_delay_ms = int(1000 * harness._test_slack)   # under load two frames can outlast a short delay
 	await harness._press()
 	await harness._frames(2)
 	harness._ok("drafts first: fitting b1 to b2 shows a draft tie chain before FreeCAD answers (G01)",

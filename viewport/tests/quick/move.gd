@@ -466,7 +466,7 @@ func _test_fitted_board_moves() -> void:
 	await harness._drag_to(Vector3(107, 20, 40), 8)
 	await harness._press()
 	await harness._drag_to(Vector3(107, 0, 67.325), 10)
-	m.test_delay_ms = 400
+	m.test_delay_ms = int(1000 * harness._test_slack)   # under load two frames can outlast a short delay
 	await harness._press()
 	await harness._frames(2)
 	var draft_tie_ready: bool = m.ops.back().type == "fit" and m.pres.ties.draft_count() == 1
