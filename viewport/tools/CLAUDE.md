@@ -37,7 +37,9 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
   previews and guides. Snap only through inference (`ctx.pick`): one snapping engine for every tool (I03b).
 - `mouse_moved`, `click`, `double_click`, `release` (a press-and-drag ends here), `key(e)` (keys the tool handles
   itself; return true when handled), `typed(txt)` (a value from the measurements box, after Return), `reset()`
-  (switching tools, Esc). Status: `hint()`, `tip()` (by the cursor), `vcb_label()`, `vcb_value()`.
+  (switching tools, Esc). Status: `hint()`, `tip()` (by the cursor), `vcb_label()`, `vcb_value()`. Shared arrow-key
+  axis locks (`axis_lock_key`, `axis_lock_label`, `axis_lock_axes`, `axis_lock_plane_normal`, `axis_lock_guides`,
+  `AXIS_LOCK_HINT`) live in `tool.gd` and are used by Move, Push/Pull (To a point), and Guide (G05, T314).
 - `busy()`: in the middle of an operation, so typed characters go to the measurements box; `accepts(ch)`: which
   characters it takes (digits and arithmetic; letters, spaces and quotes once something is typed, for units).
 - While typing, Shift stays with the text (for `"` and `'`); other tool keys (arrow-key locks) still reach `key()`.
@@ -142,6 +144,7 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   (`profile_library.gd points`, spline segments through `profiles.gd bspline_points`) along straight right-angle edges; FreeCAD's answer covers the rest.
 - `guide_tool.gd` (T, I90): drag from a face edge, model axis or saved straight line for a parallel construction line,
   or from a point (including the origin) or along the picked edge (within `ALONG_EDGE_DEG` = 15°) for a guide point.
+  Arrows cycle axis lock → plane lock → free (shared `tool.gd` lock, T314).
   Use a second click, a drag release or a typed Distance to finish. Double-click an edge to extend it as a guide.
   The tool previews through `ctx.view.preview_guide` and appends one journal op through `ctx.document`.
 - `move_tool.gd` (M), SketchUp style: grabbing a selected board transforms the whole selection (T34; move/copy/mirror

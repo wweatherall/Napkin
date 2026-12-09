@@ -49,7 +49,7 @@ func hint() -> String:
 	if sweep_mode:
 		return "Sweep along a path: click a profile, then click a line, arc or curve path; Return or double-click to finish"
 	if to_point_mode:
-		return "To a point: click a drawing, move the apex (arrows lock axis) or type height + Return"
+		return "To a point: click a drawing, move the apex (%s) or type height + Return" % AXIS_LOCK_HINT
 	return "Push/Pull: click a face, rectangle or circle, move, then click or type a distance + Enter (minus = cut)"
 
 
@@ -184,7 +184,7 @@ func toolbar_hint() -> String:
 	if sweep_mode:
 		return "Sweep along a path: click a profile, then path segments · Return / double-click finishes"
 	if to_point_mode:
-		return "To a point: click a drawing, then move apex · arrows lock axis · type height + Return"
+		return "To a point: click a drawing, then move apex · %s · type height + Return" % AXIS_LOCK_HINT
 	return "Pull off a face: %s    ⌥ = %s" % [PULL_MODES[1 if separate else 0], PULL_MODES[0 if separate else 1].to_lower()]
 
 
@@ -207,7 +207,7 @@ func tip() -> String:
 		if not state.get("to_point", false): return ""
 		var prefix := "To a point (cut)" if state.get("cut", false) else "To a point"
 		var snap_txt: String = state.get("kind", "move apex")
-		return "%s: %s · arrows lock axis · type height + Return" % [prefix, snap_txt]
+		return "%s: %s · %s · type height + Return" % [prefix, snap_txt, AXIS_LOCK_HINT]
 	if state.has("edge_fit"):
 		var face_idx: int = state.get("edge_face_idx", 0)
 		var names := ["Left","Right","Front","Back","Bottom","Top"]
@@ -567,19 +567,10 @@ func key(e: InputEventKey) -> bool:
 	"""Pushing into a face (I40, I41): Tab switches the face, ⌥ Option the end condition (it holds for this push).
 	Pulling a shape off a face (A53): ⌥ Option switches between joining and a separate piece for this pull.
 	Connect (H373): Tab toggles Smooth / Ruled."""
-	if to_point_mode and state.get("to_point", false):
-		var lock: int = {KEY_RIGHT: 0, KEY_LEFT: 1, KEY_UP: 2}.get(e.keycode, -2)
-		if lock > -2:
-			var mode: String = state.get("lock_mode", "free")
-			if state.get("lock", -1) != lock or mode == "free":
-				state["lock"] = lock; state["lock_mode"] = "axis"
-			elif mode == "axis":
-				state["lock_mode"] = "plane"
-			else:
-				state["lock"] = -1; state["lock_mode"] = "free"
-			_to_point_hover(ctx.pick.cursor())
-			ctx.ui.refresh_tip(ctx.pick.cursor())
-			return true
+	if to_point_mode and state.get("to_point", false) and axis_lock_key(e, state):
+		_to_point_hover(ctx.pick.cursor())
+		ctx.ui.refresh_tip(ctx.pick.cursor())
+		return true
 	if connect_mode and e.keycode == KEY_TAB:
 		connect_ruled = not connect_ruled
 		if state.get("connect", false): _preview_connect()
@@ -1205,14 +1196,11 @@ func _to_point_hover(screen: Vector2) -> void:
 	var dest = null
 	var kind := ""
 	var guide_axis := -1
-	var guide_plane := -1
 	if mode == "axis":
 		dest = ctx.pick.axis_dest(screen, center, lax, "")
-		kind = ["red", "green", "blue"][lax] + " axis (locked)"
-		guide_axis = lax
+		kind = axis_lock_label(state)
 	else:
-		var plane_n := Geo.axis_vector(lax) if mode == "plane" else Vector3(0, 0, 1)
-		if mode == "plane": guide_plane = lax
+		var plane_n := axis_lock_plane_normal(state)
 		var pt := ctx.pick.point(screen, "", {}, true)
 		if not pt.is_empty():
 			dest = pt["point"]
@@ -1241,12 +1229,12 @@ func _to_point_hover(screen: Vector2) -> void:
 						dest = center + n * t_line
 						kind = "normal"
 			if dest == null:
-				var axes := [0, 1, 2] if mode == "free" else [(lax + 1) % 3, (lax + 2) % 3]
+				var axes := axis_lock_axes(state)
 				var inf := ctx.pick.axis(screen, center, axes, state.get("inferred", -1))
 				state["inferred"] = inf
 				if inf >= 0:
 					dest = ctx.pick.axis_dest(screen, center, inf, "")
-					kind = "on " + ["red", "green", "blue"][inf] + " axis"
+					kind = "on " + AXIS_LOCK_AXES[inf] + " axis"
 					guide_axis = inf
 				else:
 					var hit := ctx.pick.hit(screen)
@@ -1255,13 +1243,13 @@ func _to_point_hover(screen: Vector2) -> void:
 						kind = "on face"
 					else:
 						dest = ctx.pick.plane_dest(screen, center, plane_n)
-						kind = "free" if mode == "free" else ["green/blue", "red/blue", "red/green"][lax] + " plane (locked)"
+						kind = axis_lock_label(state)
 	if dest == null: return
 	state["apex"] = dest
 	state["height"] = (dest - center).dot(n)
 	state["cut"] = state.on != "" and state["height"] < -GEOMETRY_TOLERANCE_MM
 	state["kind"] = kind
-	ctx.view.guides(center, guide_axis, guide_plane)
+	axis_lock_guides(center, state, guide_axis)
 	ctx.view.marker({"hit": true, "point": dest, "snap": kind})
 	_preview_to_point()
 	ctx.ui.refresh_measurements()

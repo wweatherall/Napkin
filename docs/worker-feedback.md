@@ -737,3 +737,6 @@
 ### 2026-12-09 09:04 — H395 (gemini, 7c80bcf7-620c-48f9-9cc1-5286135da371, first submit)
 - **How was working on this job in our code base?** Yes, the brief was clear and well-scoped; tracking committed values in measure_box.gd via doc.seq meant no tool files needed changes.
 - **Any improvements you can think of?** undo() and redo() in main.gd didn't call _update_vcb(), which surfaced as an Esc context bug in component_row until cleared there.
+### 2026-12-09 09:31 — H396 (gemini, 1f4e4899-93f1-4d3f-9eb9-e9864a014e2d, first submit)
+- **How was working on this job in our code base?** Clear brief; pointing directly to the Move and Push/Pull line numbers and noting the shared lock goal made the refactor straightforward.
+- **Any improvements you can think of?** Nothing needed for this job; TEST_YOUR_CODE_FAST.sh caught the Nil dest typing issue immediately.

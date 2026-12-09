@@ -165,6 +165,7 @@ func _axes_lines_and_along_edge() -> void:
 		not origin_guide.has("direction") and _point(origin_guide).distance_to(Vector3(100, 100, 0)) < 0.01, origin_guide)
 
 	await _guide_copies()
+	await _axis_locks()
 
 
 ## I105: 5x and /5 after a guide offset, like Move's array typing.
@@ -186,6 +187,58 @@ func _guide_copies() -> void:
 	harness._ok("a new distance replaces the copies, keeping the divide", _ys(before) == [-187.5, -175.0, -162.5, -150.0], _ys(before))
 	m.undo()
 	harness._ok("Undo takes the copies back (one guide op each)", _guide_ops().size() == before + 3, _guide_ops().size() - before)
+
+
+func _axis_locks() -> void:
+	var guide: Object = m.tools["guide"]
+	await harness._click_at(Vector3.ZERO)
+	await harness._drag_to(Vector3(60, 40, 0), 3)
+
+	await harness._key(KEY_RIGHT)
+	harness._ok("Right arrow locks red axis in Guide",
+		guide.state.get("lock", -1) == 0 and guide.state.get("lock_mode", "") == "axis"
+		and guide.tip().contains("red axis (locked)"), guide.state)
+	await harness._key(KEY_RIGHT)
+	harness._ok("Right arrow again locks green/blue plane in Guide",
+		guide.state.get("lock", -1) == 0 and guide.state.get("lock_mode", "") == "plane"
+		and guide.tip().contains("green/blue plane (locked)"), guide.state)
+	await harness._key(KEY_RIGHT)
+	harness._ok("Right arrow a third time frees Guide lock",
+		guide.state.get("lock", -1) == -1 and guide.state.get("lock_mode", "") == "free", guide.state)
+
+	await harness._key(KEY_LEFT)
+	harness._ok("Left arrow locks green axis in Guide",
+		guide.state.get("lock", -1) == 1 and guide.state.get("lock_mode", "") == "axis"
+		and guide.tip().contains("green axis (locked)"), guide.state)
+	await harness._key(KEY_LEFT)
+	harness._ok("Left arrow again locks red/blue plane in Guide",
+		guide.state.get("lock", -1) == 1 and guide.state.get("lock_mode", "") == "plane"
+		and guide.tip().contains("red/blue plane (locked)"), guide.state)
+
+	await harness._key(KEY_UP)
+	harness._ok("Up arrow locks blue axis in Guide",
+		guide.state.get("lock", -1) == 2 and guide.state.get("lock_mode", "") == "axis"
+		and guide.tip().contains("blue axis (locked)"), guide.state)
+	await harness._key(KEY_UP)
+	harness._ok("Up arrow again locks red/green plane in Guide",
+		guide.state.get("lock", -1) == 2 and guide.state.get("lock_mode", "") == "plane"
+		and guide.tip().contains("red/green plane (locked)"), guide.state)
+	await harness._key(KEY_UP)
+	await harness._key(KEY_UP)
+	await harness._drag_to(Vector3(0, 0, 50), 3)
+	await harness._type("40\n")
+	var z_pt: Dictionary = _guide_ops().back() if not _guide_ops().is_empty() else {}
+	harness._ok("blue axis lock + typed 40 places a guide point at z = 40",
+		not z_pt.has("direction") and _point(z_pt).distance_to(Vector3(0, 0, 40)) < 0.01, z_pt)
+
+	await harness._click_at(Vector3(200, -200, 0))
+	await harness._key(KEY_UP)
+	await harness._drag_to(Vector3(200, -200, 40), 3)
+	await harness._type("25\n")
+	var z_par: Dictionary = _guide_ops().back() if not _guide_ops().is_empty() else {}
+	var z_dir: Array = z_par.get("direction", [])
+	harness._ok("blue axis lock from an edge + typed 25 offsets a parallel guide in z",
+		z_dir.size() == 3 and absf(z_dir[0]) > 0.999 and _point(z_par).distance_to(Vector3(200, -200, 25)) < 0.01, z_par)
 
 
 func _ys(skip: int) -> Array:

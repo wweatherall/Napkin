@@ -35,7 +35,7 @@ func reset() -> void:
 
 
 func hint() -> String:
-	return "Move: grab a point on a board, click or type a distance. Ctrl/Option = copy, Shift = mirror, arrows lock axis. After a copy: 5x or /5"
+	return "Move: grab a point on a board, click or type a distance. Ctrl/Option = copy, Shift = mirror, %s. After a copy: 5x or /5" % AXIS_LOCK_HINT
 
 
 func variant() -> String:
@@ -135,19 +135,10 @@ func key(e: InputEventKey) -> bool:
 		copy = not copy                # SketchUp: tap Ctrl (Option on a Mac) to toggle copy
 		_refresh_mode()
 		return true
-	if state.get("active", false):
-		var lock: int = {KEY_RIGHT: 0, KEY_LEFT: 1, KEY_UP: 2}.get(e.keycode, -2)
-		if lock > -2:
-			var mode: String = state.get("lock_mode", "free")
-			if state["lock"] != lock or mode == "free":
-				state["lock"] = lock; state["lock_mode"] = "axis"
-			elif mode == "axis":
-				state["lock_mode"] = "plane"          # tap again: the plane perpendicular to that axis
-			else:
-				state["lock"] = -1; state["lock_mode"] = "free"
-			_move_move(ctx.pick.cursor())
-			ctx.ui.refresh_tip(ctx.pick.cursor())
-			return true
+	if state.get("active", false) and axis_lock_key(e, state):
+		_move_move(ctx.pick.cursor())
+		ctx.ui.refresh_tip(ctx.pick.cursor())
+		return true
 	return false
 
 
@@ -501,7 +492,6 @@ func _move_move(screen: Vector2) -> void:
 	var kind := ""
 	var point_snap := false
 	var guide_axis := -1
-	var guide_plane := -1
 	if mode == "axis":
 		var pt := ctx.pick.point(screen, "" if moving_cut else body)
 		var moving: Array = state.get("unit", {}).get("bodies", [body])
@@ -513,11 +503,9 @@ func _move_move(screen: Vector2) -> void:
 			point_snap = true
 		else:
 			dest = ctx.pick.axis_dest(screen, ref, lax, body)
-			kind = ["red", "green", "blue"][lax] + " axis (locked)"
-		guide_axis = lax
+			kind = axis_lock_label(state)
 	else:
-		var plane_n := Geo.axis_vector(lax) if mode == "plane" else Vector3(0, 0, 1)
-		if mode == "plane": guide_plane = lax
+		var plane_n := axis_lock_plane_normal(state)
 		var pt := ctx.pick.point(screen, "" if moving_cut else body)   # a hole can snap to its own board
 		if not pt.is_empty():
 			dest = pt["point"]
@@ -526,12 +514,12 @@ func _move_move(screen: Vector2) -> void:
 			kind = pt["kind"]
 			point_snap = true
 		else:
-			var axes := [0, 1, 2] if mode == "free" else [(lax + 1) % 3, (lax + 2) % 3]
+			var axes := axis_lock_axes(state)
 			var inf := ctx.pick.axis(screen, ref, axes, state.get("inferred", -1))
 			state["inferred"] = inf
 			if inf >= 0:
 				dest = ctx.pick.axis_dest(screen, ref, inf, body)
-				kind = "on " + ["red", "green", "blue"][inf] + " axis"
+				kind = "on " + AXIS_LOCK_AXES[inf] + " axis"
 				guide_axis = inf
 			else:
 				var hit := ctx.pick.hit(screen)
@@ -549,12 +537,12 @@ func _move_move(screen: Vector2) -> void:
 					kind = "on face"
 				else:
 					dest = ctx.pick.plane_dest(screen, ref, plane_n)
-					kind = "free" if mode == "free" else ["green/blue", "red/blue", "red/green"][lax] + " plane (locked)"
+					kind = axis_lock_label(state)
 	if dest == null: return
 	state["vec"] = dest - ref
 	state["kind"] = kind
 	state["point_snap"] = point_snap
-	ctx.view.guides(ref, guide_axis, guide_plane)
+	axis_lock_guides(ref, state, guide_axis)
 	if mirror and not moving_cut:
 		_preview_mirror_move()
 		return

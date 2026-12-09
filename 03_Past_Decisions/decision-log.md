@@ -452,7 +452,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T311 | Countersunk screw holes (William, feedback 2026-12-08 211935: 'one more feature in orde... | On the board (H399) |
 | T312 | Board history scrubbing in Properties: allow stepping through a board's FreeCAD feature... | On the board (H405) |
 | T313 | Guide tool parallel guide near fillets: dragging from a filleted corner on b1 starts a ... | On the board (H397) |
-| T314 | Guide tool arrow-key axis locks: respond to Right/Left/Up axis locks just like Move too... | On the board (H396) |
+| T314 | Guide tool arrow-key axis locks: respond to Right/Left/Up axis locks just like Move too... | Open |
 | T316 | Multi-scale fractal-like zoom lines: explore zooming in/out where fine line clusters me... | On the board (H398) |
 | T318 | Viewport lag feeling on wall mount.FCStd: investigate hover/pick/snap frame cost on fil... | On the board (H400) |
 | T319 | Distance box keeps last move distance highlighted in blue: after a Move, show the last ... | Open |
