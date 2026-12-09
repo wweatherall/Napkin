@@ -382,6 +382,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T309 | Fix the four window-test failures from today's merges (first windowed run, 2026-12-08 e... | Done |
 | T310 | Scale snap marker by camera distance so it stays a constant screen size when zoomed in ... | Done |
 | T315 | Push/Pull on thin filleted face: William couldn't push b1's left face in wall mount.FCS... | Done |
+| T317 | Click blank space to leave a group: in Select tool, clicking empty space outside the gr... | Done |
 
 ## Details
 
