@@ -20,7 +20,10 @@ func bind_menu(fn: Callable) -> void:
 
 
 func before_gui(e: InputEvent) -> bool:
-	"""Let Move see Shift chords and releases, and Push/Pull take Tab or Option (Chamfer, Tab) before the GUI."""
+	"""Let Move see Shift chords and releases, Push/Pull take Tab or Option before the GUI, and Cmd+Shift+F open feedback even over an open menu."""
+	if e is InputEventKey and e.pressed and not e.echo and (e.ctrl_pressed or e.meta_pressed) and e.shift_pressed and e.keycode == KEY_F:
+		if _run_menu.is_valid(): _run_menu.call("feedback")
+		return true
 	if e is InputEventKey and not e.echo and m.tool == "move" and m.tools.has("move"):
 		m.tools["move"].observe_shift(e)
 	return e is InputEventKey and e.pressed and not e.echo and m.tools.has(m.tool) \
