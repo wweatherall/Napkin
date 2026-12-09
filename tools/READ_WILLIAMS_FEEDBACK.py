@@ -206,6 +206,9 @@ def print_bundle(bundle: Path, mark_read: bool = True) -> None:
     if mark_read:
         mark_bundle_read(bundle)
     print(f"Bundle: {bundle}")
+    markup_path = bundle / "markup.png"
+    if markup_path.exists():
+        print(f"Markup: {markup_path}")
     note_path = bundle / "note.txt"
     note = note_path.read_text(encoding="utf-8", errors="replace").strip() if note_path.exists() else ""
     print("\nNote:")
@@ -248,7 +251,7 @@ def print_bundle(bundle: Path, mark_read: bool = True) -> None:
                 print(f"  mismatch: {mm}")
 
     print("\nFiles:")
-    for name in ("screenshot.png", "worker.log", "godot.log", "ops.json", "state.json", "input.json"):
+    for name in ("markup.png", "screenshot.png", "worker.log", "godot.log", "ops.json", "state.json", "input.json"):
         p = bundle / name
         if p.exists():
             print(f"  {name}: {p}")

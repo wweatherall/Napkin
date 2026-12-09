@@ -73,10 +73,101 @@ func run() -> void:
 	var load_err := shot.load_png_from_buffer(FileAccess.get_file_as_bytes(bundle_dir.path_join("screenshot.png")))
 	var win_size := Vector2i(m.get_viewport().get_visible_rect().size)
 	harness._ok("screenshot.png is the window's size", load_err == OK and shot.get_size() == win_size, [load_err, shot.get_size(), win_size])
+	harness._ok("no marks means no markup.png", not FileAccess.file_exists(bundle_dir.path_join("markup.png")))
 
 	var st = JSON.parse_string(FileAccess.get_file_as_string(bundle_dir.path_join("state.json")))
 	harness._ok("state.json records tool, units, model_path, and hashes",
 		st is Dictionary and st.has("tool") and st.has("units") and st.has("model_path") and st.has("app_hash") and st.has("worker_hash"), st)
 	harness._ok("status bar says where the bundle went", m.ui_sync.text.begins_with("Saved feedback to "), m.ui_sync.text)
 
+	# Re-open, check preview size (>= 520 px wide, aspect kept), draw a circle + extra stroke, undo extra, shot, and send.
+	var fb = m.feedback
+	var doc_ops_before: int = m.doc.ops.size()
+	await harness._menu("feedback")
+	await harness._frames(2)
+	var preview_size: Vector2 = fb._thumb.size
+	var preview_aspect := preview_size.x / maxf(1.0, preview_size.y)
+	var win_aspect := float(win_size.x) / maxf(1.0, float(win_size.y))
+	harness._ok("preview is at least 520 px wide with aspect kept",
+		preview_size.x >= 520.0 and absf(preview_aspect - win_aspect) < 0.02, [preview_size, win_size])
+
+	var circle_pts: Array = []
+	var center := preview_size * 0.5
+	var rx := preview_size.x * 0.14
+	var ry := preview_size.y * 0.18
+	for i in 25:
+		var ang := TAU * float(i) / 24.0
+		circle_pts.append(center + Vector2(cos(ang) * rx, sin(ang) * ry))
+	await _drag_preview(fb._canvas, circle_pts)
+	harness._ok("drawing a circle adds 1 stroke and does not touch model ops",
+		fb._strokes.size() == 1 and m.doc.ops.size() == doc_ops_before, [fb._strokes.size(), m.doc.ops.size()])
+
+	# Draw a second stroke and undo it with Cmd+Z while the canvas has focus.
+	await _drag_preview(fb._canvas, [Vector2(40, 40), Vector2(120, 40)])
+	harness._ok("second stroke is recorded", fb._strokes.size() == 2, fb._strokes.size())
+	var undo_ev := InputEventKey.new()
+	undo_ev.keycode = KEY_Z
+	undo_ev.pressed = true
+	undo_ev.meta_pressed = true
+	Input.parse_input_event(undo_ev)
+	var undo_up := undo_ev.duplicate()
+	undo_up.pressed = false
+	Input.parse_input_event(undo_up)
+	await harness._frames(2)
+	harness._ok("Cmd+Z undoes the last stroke", fb._strokes.size() == 1, fb._strokes.size())
+
+	fb._text.text = "Circle around the board"
+	await harness._frames(2)
+	await harness._shot("feedback_markup")
+
+	var markup_bundle: String = fb.send()
+	await harness._frames(1)
+	var markup_path := markup_bundle.path_join("markup.png")
+	var orig_path := markup_bundle.path_join("screenshot.png")
+	harness._ok("markup.png is written when marks exist", FileAccess.file_exists(markup_path), markup_path)
+
+	var marked_img := Image.new()
+	var m_err := marked_img.load_png_from_buffer(FileAccess.get_file_as_bytes(markup_path))
+	var orig_img := Image.new()
+	var o_err := orig_img.load_png_from_buffer(FileAccess.get_file_as_bytes(orig_path))
+	var probe_norm: Vector2 = circle_pts[0] / preview_size
+	var px := Vector2i(clampi(roundi(probe_norm.x * win_size.x), 0, win_size.x - 1),
+		clampi(roundi(probe_norm.y * win_size.y), 0, win_size.y - 1))
+	var marked_px := marked_img.get_pixelv(px) if m_err == OK else Color.BLACK
+	var orig_px := orig_img.get_pixelv(px) if o_err == OK else Color.BLACK
+	var magenta := Color("#FF2D95")
+	var marked_diff := Vector3(marked_px.r - magenta.r, marked_px.g - magenta.g, marked_px.b - magenta.b).length()
+	var orig_diff := Vector3(orig_px.r - magenta.r, orig_px.g - magenta.g, orig_px.b - magenta.b).length()
+	harness._ok("markup.png matches screenshot size with magenta at stroke and screenshot.png unchanged",
+		m_err == OK and o_err == OK and marked_img.get_size() == orig_img.get_size()
+		and marked_diff < 0.05 and orig_diff > 0.2,
+		[marked_img.get_size(), orig_img.get_size(), marked_px, orig_px])
+
 	m.feedback.output_dir = ""
+
+
+func _drag_preview(canvas: Control, local_pts: Array) -> void:
+	if local_pts.is_empty(): return
+	var origin := canvas.get_global_rect().position
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.button_mask = MOUSE_BUTTON_MASK_LEFT
+	press.position = origin + local_pts[0]
+	press.global_position = press.position
+	Input.parse_input_event(press)
+	await harness._frames(1)
+	for i in range(1, local_pts.size()):
+		var motion := InputEventMouseMotion.new()
+		motion.position = origin + local_pts[i]
+		motion.global_position = motion.position
+		motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+		Input.parse_input_event(motion)
+		await harness._frames(1)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	release.position = origin + local_pts[local_pts.size() - 1]
+	release.global_position = release.position
+	Input.parse_input_event(release)
+	await harness._frames(2)
