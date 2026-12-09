@@ -299,3 +299,33 @@ func _filleted_strip() -> void:
 	harness._ok("pushing a thin flat strip between fillets creates an op",
 		m.ops.size() == before_ops + 1 and absf(drag_dist - 10.0) < 0.5,
 		[drag_dist, m.ops.size(), before_ops])
+
+	# Pulling a box's bottom face after a float32-noisy cut leaves no seam edge at z=0 (H401)
+	var seam_ops := harness._plank(1, Vector3.ZERO, Vector3(96.8, 150.0, 22.0))
+	seam_ops.append_array([
+		{"id": "l1", "type": "line",
+		 "plane": {"on": {"body": "b1", "normal": [-1.0, 0.0, 0.0], "point": [0.0, 149.999984741211, 0.0]}},
+		 "end": [0.0, 90.0, 22.0]},
+		{"id": "pp1", "type": "push_pull", "distance": -96.8, "through": true,
+		 "target": {"face": {"body": "b1", "normal": [-1.0, 0.0, 0.0], "point": [0.0, 138.0, 12.0]},
+			"region": {"holes": [], "lines": ["l1"], "normal": [-1.0, 0.0, 0.0],
+				"outline": [[0.0, 149.999984741211, 0.0], [0.0, 90.0, 22.0], [0.0, 149.999984741211, 22.0]]}}},
+		{"id": "l2", "type": "line",
+		 "plane": {"on": {"body": "b1", "normal": [-1.0, 0.0, 0.0], "point": [0.0, 119.999992370605, 11.0]}},
+		 "end": [0.0, 120.0, 0.0]},
+		{"id": "pp2", "type": "push_pull", "distance": -96.8, "through": true,
+		 "target": {"face": {"body": "b1", "normal": [-1.0, 0.0, 0.0], "point": [0.0, 134.0, 1.3]},
+			"region": {"holes": [], "lines": ["l1", "l2"], "normal": [-1.0, 0.0, 0.0],
+				"outline": [[0.0, 149.999984741211, 0.0], [0.0, 120.0, 0.0], [0.0, 119.999992370605, 11.0]]}}},
+		{"id": "pp3", "type": "push_pull", "distance": 6.0,
+		 "target": {"face": {"body": "b1", "normal": [0.0, 0.0, -1.0], "point": [48.4, 60.0, 0.0]}}},
+	])
+	await harness._fresh("push_bottom_no_seam", seam_ops)
+	var b1_seam := harness.id("b1")
+	var segs_seam: PackedVector3Array = m.tool_ctx.model.edges(b1_seam)
+	var z0_seam := 0
+	for i in range(0, segs_seam.size(), 2):
+		if absf(segs_seam[i].z) < 0.01 and absf(segs_seam[i + 1].z) < 0.01:
+			z0_seam += 1
+	harness._ok("pulling bottom face leaves each side face as one face (no edge at old bottom)",
+		segs_seam.size() == 30 and z0_seam == 0, [segs_seam.size(), z0_seam])

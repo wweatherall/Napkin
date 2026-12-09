@@ -1,6 +1,6 @@
 ### H401 — The old bottom line stays after pulling the bottom of a box; a short picked edge shows no dashes (T320)
 
-Author: Claude (integrator) | Date: 2026-12-09 | Status: open | For: medium
+Author: Claude (integrator) | Date: 2026-12-09 | Status: answered | For: medium
 
 Item: T320
 Completes: T320
@@ -34,3 +34,13 @@ Request:
 
 Checks: `tools/TEST_YOUR_CODE_FAST.sh`; a scenario pulling a box's bottom face and checking the side faces are each one
 face (no edge at the old bottom); quick steps: the same in the window, and a short picked edge drawing blue pixels.
+
+Response:
+1. **Leftover bottom line**: Replaying `2026-12-08 210807/ops.json` in `freecadcmd` showed the line at `z = 0` on `b5`'s `y = 120` face was a FreeCAD B-Rep seam between two faces (`normal = (0, 1, 6.93581e-7)` and `(0, 1, 0)`), not a Napkin drawing. `r16` was drawn from `[0, 119.999992370605, 11]` (float32 midpoint from `pp11`'s `9.49998474121094`) to `[0, 120, 0]`, tilting `Pocket001`'s front face by `7.63e-6` mm (`6.9e-7` rad) past OCCT's `Refine` tolerance so `Pad003` (`pp15`) couldn't merge them. Fixed in `worker/model.py` (`Model._add_face_wires_to_sketch`) by snapping near-equal `x`/`y` coordinates (within `TOL * 0.1 = 1e-4` mm) across polygonal (`Part.Line`) wire endpoints before creating sketch segments.
+2. **Short picked edges**: Updated `line_screen_dist` in `viewport/line.gdshaderinc` (and its call site in `viewport/line.gdshader`) to take `period_px = dash_px + gap_px` and return `1.0` at both ends when a segment's screen length `len < period_px`, so short dashed edges draw solid blue at any zoom.
+3. **Edge names**: Added `_edge_name` in `viewport/tools/fillet_tool.gd` so listed edges are named by their position on the board (e.g. `"Top front edge of Board 1"`, `"Front left edge of Board 1"`), and updated the two existing row-label assertions in `viewport/tests/quick/fillet.gd`.
+
+Changed from the brief:
+- `viewport/line.gdshader`: mechanical call-site update passing `dash_px + gap_px` to `line_screen_dist` (P73).
+
+Result: `tools/TEST_YOUR_CODE_FAST.sh` passed (parse 9 s, all 37 feature suites including `SCENARIO TESTS: 2211 passed, 0 failed`, `QUICK 970 passed, 0 failed` in 31.0 s).

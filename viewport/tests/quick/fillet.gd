@@ -28,7 +28,7 @@ func run() -> void:
 	m.sel.set_parts([front, left], [])
 	await harness._key(KEY_F)
 	harness._ok("F picks Fillet and takes the two selected edges as two rows",
-		m.tool == "fillet" and _rows() == ["Edge of %s" % "Board 1", "Edge of %s" % "Board 1"] and m.sel.edges.is_empty(), [m.tool, _rows()])
+		m.tool == "fillet" and _rows() == ["Top front edge of Board 1", "Top left edge of Board 1"] and m.sel.edges.is_empty(), [m.tool, _rows()])
 	await harness._frames(2); await harness._shot("fillet_1_list")
 	var before := m.ops.size()
 	m.last_reject_note = ""
@@ -48,7 +48,7 @@ func run() -> void:
 	m.set_tool("fillet")
 	await harness._click_at(Vector3(300, 0, 18))
 	await harness._click_at(Vector3(300, 200, 18))
-	harness._ok("an edge click and a face click make two labelled rows", _rows() == ["Edge of Board 1", "Top face of Board 1"], _rows())
+	harness._ok("an edge click and a face click make two labelled rows", _rows() == ["Top front edge of Board 1", "Top face of Board 1"], _rows())
 	var list_rows: Array = m.ui._pick_rows.get_children()
 	list_rows[1].mouse_entered.emit()
 	var xray = m.tool_ctx.view._see_through
@@ -253,4 +253,27 @@ func _edit_afterwards_steps(tool, b1: String) -> void:
 	harness._ok("FreeCAD splits the rounded edge to 10 mm while the other three stay 6 mm",
 		rejections.last_reject_note == "" and radii_after_split == [6.0, 6.0, 6.0, 10.0],
 		[rejections.last_reject_note, radii_after_split])
+	m.set_tool("select")
+
+	# 3. Short picked edge (a few px on screen) still draws blue pixels (H401)
+	await harness._fresh("fillet_short", harness._plank(1, Vector3.ZERO, Vector3(100, 100, 6)))
+	await harness._view(Vector3(50, 50, 3), -20, -45, 2.2)
+	var p0 := harness._screen_of(Vector3(0, 0, 0), Vector2.ZERO)
+	var p1 := harness._screen_of(Vector3(0, 0, 6), Vector2.ZERO)
+	var px_len := p0.distance_to(p1)
+	m.set_tool("fillet")
+	await harness._click_at(Vector3(0, 0, 3))
+	await harness._frames(2)
+	var img := m.get_viewport().get_texture().get_image()
+	var mid := ((p0 + p1) * 0.5).round()
+	var blue_px := 0
+	for dy in range(-4, 5):
+		for dx in range(-4, 5):
+			var ix := clampi(int(mid.x) + dx, 0, img.get_width() - 1)
+			var iy := clampi(int(mid.y) + dy, 0, img.get_height() - 1)
+			var c := img.get_pixel(ix, iy)
+			if c.b > c.r + 0.15 and c.b > 0.4:
+				blue_px += 1
+	harness._ok("short picked edge (%0.1f px) draws blue pixels" % px_len,
+		px_len < 20.0 and blue_px > 0 and _rows() == ["Front left edge of Board 1"], [px_len, blue_px, _rows()])
 	m.set_tool("select")

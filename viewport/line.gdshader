@@ -28,8 +28,8 @@ void vertex() {
 	view_dist = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
 	if (dash_px > 0.0) {
 		dash_w = POSITION.w;
-		dash_dw = line_screen_dist(VERTEX, CUSTOM0.xyz, UV, MODELVIEW_MATRIX, PROJECTION_MATRIX, VIEWPORT_SIZE, bias, hp)
-				* POSITION.w;
+		dash_dw = line_screen_dist(VERTEX, CUSTOM0.xyz, UV, MODELVIEW_MATRIX, PROJECTION_MATRIX, VIEWPORT_SIZE, bias, hp,
+				dash_px + gap_px) * POSITION.w;
 	}
 }
 
