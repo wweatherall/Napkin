@@ -112,6 +112,11 @@ func snap(p: Dictionary, screen: Vector2) -> Dictionary:
 	if not picked and pres.saved_guides.is_empty(): return p
 	var plane := {"n": p.normal, "p": p.point} if picked else {}
 	var hit := point(screen, "", plane, true, {}, p.get("ground", not picked))
+	if hit.is_empty() and picked and p.get("body", "") != "":
+		hit = _straight_edge_near(screen)
+		if not hit.is_empty():
+			var flat_n: Variant = _flat_face_normal_near(hit["point"], hit["edge_direction"])
+			if flat_n != null: p["normal"] = flat_n
 	if not hit.is_empty():
 		if not picked:
 			if hit.body != "": return p
@@ -200,6 +205,9 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 		cands.append([Vector3.ZERO, ""])
 	var best := _nearest_visible(cands, screen, snap_px, "endpoint")
 	if not best.is_empty(): return best
+	var curved := {}
+	for bid in edges:
+		curved[bid] = _curved_edge_segments(edges[bid])
 	# Midpoints belong to whole arcs, so skip their internal display facets here.
 	cands = []
 	for bid in arc_midpoints:
@@ -208,7 +216,9 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 	for bid in edges:
 		if arc_midpoints.has(bid): continue
 		var segs: PackedVector3Array = edges[bid]
+		var skip: Dictionary = curved[bid]
 		for i in range(0, segs.size(), 2):
+			if skip.has(i): continue
 			var mid := (segs[i] + segs[i + 1]) * 0.5
 			if keep.call(mid): cands.append([mid, bid])
 	best = _nearest_visible(cands, screen, snap_px, "midpoint")
@@ -245,12 +255,14 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 	cands = []
 	for bid in edges:
 		var segs: PackedVector3Array = edges[bid]
+		var skip: Dictionary = curved[bid]
 		for i in range(0, segs.size(), 2):
 			if not (_on_plane(segs[i], plane) and _on_plane(segs[i + 1], plane)): continue
 			var q := closest_on_segment_to_ray(segs[i], segs[i + 1], o, d)
-			var g := q if arc_midpoints.has(bid) else _grid_along(q, segs[i], segs[i + 1])
+			var g := q if arc_midpoints.has(bid) or skip.has(i) else _grid_along(q, segs[i], segs[i + 1])
 			if _on_other(q, not_on) or _on_other(g, not_on): continue
-			cands.append([g, bid, q, (segs[i + 1] - segs[i]).normalized()])
+			var dir := Vector3.ZERO if skip.has(i) else (segs[i + 1] - segs[i]).normalized()
+			cands.append([g, bid, q, dir])
 	best = _nearest_visible(cands, screen, edge_px, "on edge")
 	if not best.is_empty(): return best
 	cands = []
@@ -273,6 +285,72 @@ static func _has_candidate(cands: Array, pt: Vector3) -> bool:
 		if c[0].distance_squared_to(pt) < 1e-6:
 			return true
 	return false
+
+
+static func _curved_edge_segments(segs: PackedVector3Array) -> Dictionary:
+	"""Segment indices (even) that belong to a tessellated curve rather than a straight edge."""
+	var by_vert := {}
+	for i in range(0, segs.size(), 2):
+		var a := segs[i]
+		var b := segs[i + 1]
+		var ab := b - a
+		if ab.length_squared() < 1e-10: continue
+		var dir := ab.normalized()
+		var ka := "%.2f,%.2f,%.2f" % [a.x, a.y, a.z]
+		var kb := "%.2f,%.2f,%.2f" % [b.x, b.y, b.z]
+		if not by_vert.has(ka): by_vert[ka] = []
+		if not by_vert.has(kb): by_vert[kb] = []
+		by_vert[ka].append([i, dir])
+		by_vert[kb].append([i, -dir])
+	var curved := {}
+	for k in by_vert:
+		var inc: Array = by_vert[k]
+		if inc.size() != 2: continue
+		var cos_turn: float = -inc[0][1].dot(inc[1][1])
+		if cos_turn > 0.85 and cos_turn < 0.9998:
+			curved[inc[0][0]] = true
+			curved[inc[1][0]] = true
+	return curved
+
+
+func _straight_edge_near(screen: Vector2) -> Dictionary:
+	"""Visible straight edge within edge_px regardless of the picked face's normal (for curved faces meeting straight edges)."""
+	var pointer := ray(screen)
+	var o: Vector3 = pointer.origin
+	var d: Vector3 = pointer.direction
+	var cands := []
+	for bid in pres.body_edges:
+		if sel.is_hidden(bid): continue
+		var segs: PackedVector3Array = pres.body_edges[bid]
+		var skip := _curved_edge_segments(segs)
+		for i in range(0, segs.size(), 2):
+			if skip.has(i): continue
+			var q := closest_on_segment_to_ray(segs[i], segs[i + 1], o, d)
+			var g := _grid_along(q, segs[i], segs[i + 1])
+			cands.append([g, bid, q, (segs[i + 1] - segs[i]).normalized()])
+	return _nearest_visible(cands, screen, edge_px, "on edge")
+
+
+func _flat_face_normal_near(edge_pt: Vector3, edge_dir: Vector3) -> Variant:
+	"""The flat face normal adjacent to a straight edge, avoiding a curved fillet's local normal."""
+	var es := project(edge_pt)
+	var es2 := project(edge_pt + edge_dir)
+	if es.behind or es2.behind: return null
+	var s1: Vector2 = es.screen
+	var s2: Vector2 = es2.screen
+	var dir2 := (s2 - s1).normalized()
+	if dir2.length_squared() < 0.5: return null
+	var perp := Vector2(-dir2.y, dir2.x)
+	for sign in [1.0, -1.0]:
+		var p1 := pick_board(s1 + perp * (sign * 4.0))
+		var p2 := pick_board(s1 + perp * (sign * 8.0))
+		if not p1.get("hit", false) or not p2.get("hit", false): continue
+		if p1.get("ground", false) or p2.get("ground", false): continue
+		var n1: Vector3 = p1.normal
+		var n2: Vector3 = p2.normal
+		if absf(n1.dot(edge_dir)) < 0.05 and n1.dot(n2) > 0.999:
+			return n1
+	return null
 
 
 static func _perimeter(points: PackedVector3Array) -> PackedVector3Array:
@@ -463,7 +541,8 @@ func _nearest_visible(cands: Array, screen: Vector2, radius: float, kind: String
 			var point_hit := {"point": c[0], "kind": kind, "body": c[1]}
 			if c.size() > 2:
 				point_hit["edge_point"] = c[2]
-				point_hit["edge_direction"] = c[3]
+				if c[3] != Vector3.ZERO:
+					point_hit["edge_direction"] = c[3]
 			return point_hit
 	return {}
 
