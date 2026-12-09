@@ -386,7 +386,9 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T315 | Push/Pull on thin filleted face: William couldn't push b1's left face in wall mount.FCS... | Done |
 | T316 | Multi-scale fractal-like zoom lines: explore zooming in/out where fine line clusters me... | Done |
 | T317 | Click blank space to leave a group: in Select tool, clicking empty space outside the gr... | Done |
+| T318 | Viewport lag feeling on wall mount.FCStd: investigate hover/pick/snap frame cost on fil... | Done |
 | T319 | Distance box keeps last move distance highlighted in blue: after a Move, show the last ... | Done |
+| T320 | Leftover region line after pull and faint fillet edge highlight: drawn line r16 from th... | Done |
 | T321 | Edit a fillet's radius afterwards (and per corner): let William widen or adjust a fille... | Done |
 | T322 | Push/pull on a filleted edge / keeping fillets last in FreeCAD's order: decide how push... | Done |
 

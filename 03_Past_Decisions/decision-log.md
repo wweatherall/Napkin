@@ -451,8 +451,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |
 | T311 | Countersunk screw holes (William, feedback 2026-12-08 211935: 'one more feature in orde... | Open |
 | T312 | Board history scrubbing in Properties: allow stepping through a board's FreeCAD feature... | Open |
-| T318 | Viewport lag feeling on wall mount.FCStd: investigate hover/pick/snap frame cost on fil... | Open |
-| T320 | Leftover region line after pull and faint fillet edge highlight: drawn line r16 from th... | Open |
 | T323 | Per-object undo tree with merging (William, 2026-12-09, from T312): each object keeps i... | Open |
 | T324 | Read the coders' journals for what each enjoys and how they work, and let the hopper le... | Open |
 
