@@ -17,6 +17,8 @@ PINS = {
         ("viewport/document.gd", None, "op prefix counters entry"),
         ("viewport/main.gd", "redo", "pins op redo dispatch"),
         ("worker/scenario/99_op_registry.py", None, "pins the op registry"),
+        ("worker/scenario/context.py", "named_boards", "tracks named boards for section face refs"),
+        ("worker/session.py", "creations", "tracks created body names for undo/redo"),
         ("worker/test_op_contracts.py", None, "pins op list in sample"),
     ],
     "new_tool": [
