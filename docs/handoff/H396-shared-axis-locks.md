@@ -1,6 +1,6 @@
 ### H396 — Arrow-key axis locks in the Guide tool, with one shared lock for every tool (T314)
 
-Author: Claude (integrator) | Date: 2026-12-09 | Status: open | For: medium
+Author: Claude (integrator) | Date: 2026-12-09 | Status: answered | For: medium
 
 Item: T314
 Completes: T314
@@ -25,3 +25,12 @@ Request:
 3. Update the tools guide's lines for these tools.
 
 Checks: `tools/TEST_YOUR_CODE_FAST.sh` (Move's and Push/Pull's lock steps unchanged); new guides.gd steps for each lock.
+
+**Response (Gemini, gemini/h396-shared-axis-locks, 56c10312):**
+- Extracted the shared arrow-key axis lock into `viewport/tools/tool.gd`: `AXIS_LOCK_HINT`, `AXIS_LOCK_AXES`, `AXIS_LOCK_PLANES`, `axis_lock_key()`, `axis_lock_label()`, `axis_lock_axes()`, `axis_lock_plane_normal()`, and `axis_lock_guides()`.
+- Wired `viewport/tools/move_tool.gd` and `viewport/tools/push_tool.gd` (`to_point`) to those shared helpers without changing their behaviour or hint/tip text.
+- Wired `viewport/tools/guide_tool.gd` to the shared lock: Right/Left/Up cycle `axis` → `plane` → `free` while placing a guide point or dragging a parallel guide, draws guides via `axis_lock_guides()`, clears guides in `reset()`, updates `hint()` with `AXIS_LOCK_HINT`, adds `tip()`, and falls back to the locked axis vector in `typed()` when `along` is zero.
+- Updated `viewport/tools/CLAUDE.md` for `tool.gd` and `guide_tool.gd`.
+- Added `_axis_locks()` (9 checks covering Right/Left/Up axis, plane, free, and typed distances along a blue-locked guide point and parallel guide) to `viewport/tests/quick/guides.gd`.
+
+Result: `tools/TEST_YOUR_CODE_FAST.sh` passed on `56c10312` (parse 9 s, QUICK 938 passed / 0 failed in 27.4 s, all 37 feature suites passed in 124 s).
