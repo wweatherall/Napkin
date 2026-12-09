@@ -28952,6 +28952,107 @@
       "missing_transcript": "recorded session or transcript unavailable"
     },
     {
+      "job": "H403",
+      "merge_date": "2026-12-09",
+      "merge_commit": "83bd58882bfb0d04534b7fa6c2eb2108e226fa9b",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "tools/process",
+      "files_changed": {
+        "01_Principles/principle_ratings.json": 76,
+        "01_Principles/ranking.md": 25,
+        "03_Past_Decisions/decision-log.md": 10,
+        "03_Past_Decisions/rulings/G02.md": 2,
+        "03_Past_Decisions/rulings/G08.md": 6,
+        "03_Past_Decisions/rulings/G10.md": 6,
+        "03_Past_Decisions/rulings/G12.md": 6,
+        "03_Past_Decisions/rulings/G20.md": 19,
+        "03_Past_Decisions/work/T176.md": 4,
+        "BOARD.md": 5,
+        "docs/handoff-archive.md": 88,
+        "docs/handoff/H403-principles-sync.md": 37,
+        "docs/worker-feedback.md": 3,
+        "tools/startup.py": 85
+      },
+      "changed_file_count": 14,
+      "lines_changed": 372,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "5bee621f-b7bb-4d05-9eb9-ee244cd6de81",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796845082.499252,
+          "ended": 1796846388.946102
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        ".githooks/pre-commit",
+        "01_Principles/principle_ratings.json",
+        "01_Principles/ranking.md",
+        "02_Habits/REMEMBER_WHO_YOU_ARE.py",
+        "03_Past_Decisions/rulings/G02.md",
+        "03_Past_Decisions/rulings/G07.md",
+        "03_Past_Decisions/rulings/G08.md",
+        "03_Past_Decisions/rulings/G10.md",
+        "03_Past_Decisions/rulings/G11.md",
+        "03_Past_Decisions/rulings/G12.md",
+        "03_Past_Decisions/rulings/G14.md",
+        "03_Past_Decisions/rulings/G15.md",
+        "03_Past_Decisions/rulings/G16.md",
+        "03_Past_Decisions/rulings/G17.md",
+        "03_Past_Decisions/rulings/G18.md",
+        "03_Past_Decisions/rulings/G19.md",
+        "03_Past_Decisions/rulings/G20.md",
+        "docs/proposals/T176-coder-round-review.md",
+        "tools/log.py",
+        "tools/sort_decision_log.py",
+        "tools/startup.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 4,
+          "unique": 447,
+          "repeated": 41
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 15,
+          "unique": 187,
+          "repeated": 24
+        },
+        "other": {
+          "files": 2,
+          "unique": 233,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 96,
+      "searches_with_unattributed_output": 1,
+      "tokens_before_first_edit": 1744760,
+      "tokens_total": 4302459,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 36,
+        "search": 13,
+        "edit": 16,
+        "other": 49
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 2
+    },
+    {
       "job": "H405",
       "merge_date": "2026-12-09",
       "merge_commit": "573f102a1e2b909477f2f18460179f6e4fb23164",
@@ -29026,6 +29127,83 @@
         "search": 12,
         "edit": 9,
         "other": 16
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
+      "job": "H406",
+      "merge_date": "2026-12-09",
+      "merge_commit": "acbb99fd54391e470e3acf817ba82abf26bd6710",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "docs only",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 74,
+        "docs/handoff/H406-feedback-digest.md": 47,
+        "docs/worker-feedback.md": 4
+      },
+      "changed_file_count": 4,
+      "lines_changed": 126,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "5eb197fa-d0aa-49e5-a295-54a0cf98f39e",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796846397.752254,
+          "ended": 1796846518.08541
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/integrator.md",
+        "docs/worker-feedback.md",
+        "tools/RUN_ONE_TEST.sh",
+        "tools/parsecheck.sh",
+        "tools/quicktest.sh",
+        "viewport/tools/arc_tool.gd",
+        "viewport/tools/line_tool.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 5,
+          "unique": 322,
+          "repeated": 3
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 2,
+          "unique": 68,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 96,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 900797,
+      "tokens_total": 1055551,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 10,
+        "search": 7,
+        "edit": 1,
+        "other": 11
       },
       "models": [
         "gemini-4-hydrogen-medium"
