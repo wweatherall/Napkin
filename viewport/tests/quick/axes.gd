@@ -4,6 +4,7 @@ extends RefCounted
 const Main := preload("res://main.gd")
 const Presenter := preload("res://presenter.gd")
 const Geo := preload("res://tool_geometry.gd")
+const Units := preload("res://units.gd")
 const Harness := preload("res://tests/harness.gd")
 var harness: Harness
 var m: Main:
@@ -18,15 +19,65 @@ func run() -> void:
 	var grid: MeshInstance3D = m.get_node_or_null("Grid")
 	harness._ok("ground grid node exists", grid != null and grid.mesh != null)
 	if grid != null and grid.mesh != null:
-		var gverts: PackedVector3Array = grid.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-		var on_axis := false
-		for i in range(0, gverts.size(), 4):
-			var a := gverts[i]
-			var b := gverts[i + 2]
-			if (absf(a.x) < 0.05 and absf(b.x) < 0.05) or (absf(a.z) < 0.05 and absf(b.z) < 0.05):
-				on_axis = true
-				break
-		harness._ok("grid hides both positive and negative axis lines", not on_axis)
+		harness._ok("ground grid uses a single PlaneMesh", grid.mesh is PlaneMesh)
+		var gmat := grid.mesh.surface_get_material(0) as ShaderMaterial
+		harness._ok("ground grid has ShaderMaterial hiding axis lines",
+			gmat != null and gmat.shader != null and gmat.shader.code.contains("axis_mask"))
+
+	# Test zoom- and unit-aware grid + fractal dash zoom across 3 zoom levels in mm and inches.
+	var orig_dist: float = m.camera_rig.dist
+	var orig_units: String = m.current_units()
+	var zoom_dists := {"close": 0.15, "default": 2.0, "far": 25.0}
+	var neg_x: MeshInstance3D = m.get_node_or_null("AxisNegX")
+	var neg_x_mat := neg_x.mesh.surface_get_material(0) as ShaderMaterial if neg_x != null and neg_x.mesh != null else null
+	var dash_zooms := {}
+
+	for unit_label in ["mm", "in"]:
+		var spec := "mm:0.1" if unit_label == "mm" else "ft-in:1/16"
+		m.set_units(spec)
+		var ladder := Units.grid_ladder(spec)
+		var prev_minor := 0.0
+		for zname in ["close", "default", "far"]:
+			m.camera_rig.dist = zoom_dists[zname]
+			m.camera_rig.update_camera()
+			await harness._frames(2)
+			await harness._shot("axes_%s_%s" % [unit_label, zname])
+			var minor_mm := float(m.grid_mat.get_shader_parameter("minor_mm"))
+			var major_mm := float(m.grid_mat.get_shader_parameter("major_mm"))
+			var minor_fade := float(m.grid_mat.get_shader_parameter("minor_fade"))
+			var in_ladder := false
+			for step in ladder:
+				if is_equal_approx(minor_mm, float(step)):
+					in_ladder = true
+					break
+			harness._ok("%s %s grid spacing %.4f mm is on unit ladder and coarser than prev" % [unit_label, zname, minor_mm],
+				in_ladder and major_mm > minor_mm and minor_mm >= prev_minor and minor_fade >= 0.0 and minor_fade <= 1.0,
+				[minor_mm, major_mm, minor_fade])
+			prev_minor = minor_mm
+			if unit_label == "mm" and neg_x_mat != null:
+				dash_zooms[zname] = float(neg_x_mat.get_shader_parameter("dash_zoom"))
+
+	if dash_zooms.size() == 3:
+		harness._ok("fractal dash_zoom increases as camera zooms out",
+			dash_zooms["close"] < dash_zooms["default"] and dash_zooms["default"] < dash_zooms["far"],
+			dash_zooms)
+
+	# Tunables: raising grid_min_px steps up the grid spacing at the same distance.
+	m.set_units("mm:0.1")
+	m.camera_rig.dist = 2.0
+	m.camera_rig.update_camera()
+	var base_minor := float(m.grid_mat.get_shader_parameter("minor_mm"))
+	m.pres.grid_min_px = 80.0
+	m.pres.grid_fade_range = 3.0
+	m.camera_rig.update_camera()
+	var wide_minor := float(m.grid_mat.get_shader_parameter("minor_mm"))
+	harness._ok("grid_min_px tunable steps up spacing", wide_minor > base_minor, [base_minor, wide_minor])
+	m.pres.grid_min_px = Presenter.GRID_MIN_PX
+	m.pres.grid_fade_range = Presenter.GRID_FADE_RANGE
+	m.set_units(orig_units)
+	m.camera_rig.dist = orig_dist
+	m.camera_rig.update_camera()
+	await harness._frames(2)
 
 	var names := ["X", "Y", "Z"]
 	for ax in 3:

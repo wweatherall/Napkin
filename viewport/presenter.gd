@@ -21,6 +21,7 @@ signal wave_rejected_done(oid: String)        # a red wave has played out: main 
 
 const Palette := preload("res://palette.gd")
 const Geo := preload("res://tool_geometry.gd")
+const Units := preload("res://units.gd")
 const MismatchLog := preload("res://mismatch_log.gd")
 const Profiles := preload("res://profiles.gd")
 const Waves := preload("res://waves.gd")
@@ -41,12 +42,80 @@ const SNAP_COLORS := {"endpoint": Color(0.1, 0.65, 0.1), "midpoint": Color(0.1, 
 					  "on face": Color(0.2, 0.35, 0.95), "back face": Color(0.2, 0.35, 0.95), "face behind": Color(0.2, 0.35, 0.95)}
 const AXIS_COLORS := [Color(0.85, 0.15, 0.15, 0.16), Color(0.15, 0.65, 0.2, 0.16), Color(0.2, 0.35, 0.95, 0.16)]
 const GRID_LINE_PX := 1.0
+const GRID_MIN_PX := 8.0        # minimum on-screen spacing between grid lines before stepping up the unit ladder
+const GRID_FADE_RANGE := 2.5    # ratio over which the next finer grid level fades in (min_px .. min_px * fade_range)
+const GRID_EXTENT_M := 250.0    # half-size of the ground quad in metres (past max fade_end)
+const GRID_COLOR := Color(0.62, 0.66, 0.7)
 const AXIS_LINE_PX := 1.75
 const DASH_PT := 8.0     # dashed lines (negative axes, construction guides, dashed previews): dash and gap measured on
 const GAP_PT := 12.0     # screen, so they read as dashed at any zoom (William, 2026-12-06)
-const GRID_EXTENT := 2000.0   # mm: ground grid runs -2000..2000 on X and Y
+const GRID_EXTENT := 2000.0   # mm: legacy ground extent kept for reference
 const AXIS_EXTENT := 10000.0  # mm: axes run 10 m each way so they don't visibly end at normal zoom
 const AXIS_LINE_COLORS := [Color(0.85, 0.1, 0.1), Color(0.1, 0.65, 0.1), Color(0.1, 0.25, 0.9)]
+const GRID_SHADER_CODE := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
+
+uniform vec4 color : source_color = vec4(0.62, 0.66, 0.7, 1.0);
+uniform float width_px = 1.0;
+uniform float minor_mm = 100.0;
+uniform float major_mm = 1000.0;
+uniform float minor_fade = 1.0;
+uniform float minor_alpha = 0.45;
+uniform float major_alpha = 0.95;
+uniform float fade_start = 0.0;
+uniform float fade_end = 0.0;
+
+varying vec3 world_pos;
+varying float view_dist;
+
+void vertex() {
+	vec4 wp = MODEL_MATRIX * vec4(VERTEX, 1.0);
+	world_pos = wp.xyz;
+	view_dist = -(VIEW_MATRIX * wp).z;
+}
+
+float grid_line_coverage(vec2 pos_mm, vec2 fw_mm, float spacing_mm, float line_w_px, vec2 axis_mask) {
+	vec2 coord = pos_mm / spacing_mm;
+	vec2 df = max(fw_mm / spacing_mm, vec2(1e-6));
+	vec2 dist_px = abs(fract(coord - 0.5) - 0.5) / df;
+	dist_px.x = mix(1e6, dist_px.x, axis_mask.x);
+	dist_px.y = mix(1e6, dist_px.y, axis_mask.y);
+	float d = min(dist_px.x, dist_px.y);
+	float cov = clamp(line_w_px * 0.5 + 0.5 - d, 0.0, 1.0);
+	float nyquist = 1.0 - smoothstep(spacing_mm * 0.18, spacing_mm * 0.48, max(fw_mm.x, fw_mm.y));
+	return cov * nyquist;
+}
+
+void fragment() {
+	vec2 pos_mm = vec2(world_pos.x, -world_pos.z) * 1000.0;
+	vec2 fw_mm = max(fwidth(pos_mm), vec2(1e-5));
+	vec2 axis_px = abs(pos_mm) / fw_mm;
+	vec2 axis_mask = vec2(
+		step(width_px * 0.5 + 1.0, axis_px.x),
+		step(width_px * 0.5 + 1.0, axis_px.y)
+	);
+	float minor_cov = grid_line_coverage(pos_mm, fw_mm, minor_mm, width_px, axis_mask);
+	float major_cov = grid_line_coverage(pos_mm, fw_mm, major_mm, width_px * 1.15, axis_mask);
+	float maj_a = mix(minor_alpha, major_alpha, minor_fade) * major_cov;
+	float min_a = minor_alpha * minor_fade * minor_cov;
+	float a = color.a * max(maj_a, min_a);
+	if (fade_end > fade_start) {
+		a *= 1.0 - smoothstep(fade_start, fade_end, view_dist);
+	}
+	ALBEDO = color.rgb;
+	ALPHA = a;
+}
+"""
+
+var grid_min_px := GRID_MIN_PX
+var grid_fade_range := GRID_FADE_RANGE
+var _grid_mat: ShaderMaterial
+var _dash_zoom := 0.0
+var _last_grid_dist := 2.0
+var _last_grid_vp_h := 720.0
+var _last_grid_fov := 45.0
+var _last_grid_units := ""
 
 var m                               # main.gd
 var sel                             # selection.gd: what to highlight, ghost and hide
@@ -329,6 +398,7 @@ func _line_mat(color: Color, width_pt: float, bias: float, dashed := false) -> S
 		if dashed:
 			material.set_shader_parameter("dash_px", DASH_PT * m.line_scale)
 			material.set_shader_parameter("gap_px", GAP_PT * m.line_scale)
+			material.set_shader_parameter("dash_zoom", _dash_zoom)
 		_line_mats[key] = material
 	return _line_mats[key]
 
@@ -372,19 +442,24 @@ func line_mesh(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bi
 	return mesh
 
 
-## Build the ground grid and model axes (solid positive, dotted negative) under `parent`, returning the grid's material.
+## Build the ground grid (zoom- and unit-aware shader quad) and model axes (solid positive, dotted negative) under `parent`.
 func build_grid_and_axes(parent: Node3D) -> ShaderMaterial:
-	var segs := PackedVector3Array()
-	for i in range(-20, 21):
-		if i == 0: continue                             # positive (solid) and negative (dotted) axes draw along X=0 and Y=0
-		var s := float(i) * 100.0
-		segs.append_array([Vector3(s, -GRID_EXTENT, 0), Vector3(s, GRID_EXTENT, 0), Vector3(-GRID_EXTENT, s, 0), Vector3(GRID_EXTENT, s, 0)])
-	var grid := lines(segs, Color(0.62, 0.66, 0.7), GRID_LINE_PX, 0.0)
+	var grid := MeshInstance3D.new()
 	grid.name = "Grid"
-	var grid_mat: ShaderMaterial = grid.mesh.surface_get_material(0).duplicate()  # its own copy: the fade follows the camera
+	grid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(GRID_EXTENT_M * 2.0, GRID_EXTENT_M * 2.0)
+	var shader := Shader.new()
+	shader.code = GRID_SHADER_CODE
+	var grid_mat := ShaderMaterial.new()
+	grid_mat.shader = shader
+	grid_mat.set_shader_parameter("color", GRID_COLOR)
+	grid_mat.set_shader_parameter("width_px", GRID_LINE_PX * m.line_scale)
 	grid_mat.render_priority = -10  # drawn first, so axes and edges are never painted over where grid lines cross
-	grid.mesh.surface_set_material(0, grid_mat)
+	plane.material = grid_mat
+	grid.mesh = plane
 	parent.add_child(grid)
+	_grid_mat = grid_mat
 	var axis_names := ["X", "Y", "Z"]
 	for ax in 3:
 		var dir := Geo.axis_vector(ax)
@@ -396,6 +471,27 @@ func build_grid_and_axes(parent: Node3D) -> ShaderMaterial:
 		neg.name = "AxisNeg" + axis_names[ax]
 		parent.add_child(neg)
 	return grid_mat
+
+
+## Update the grid's unit ladder spacing/fade and dashed lines' fractal zoom phase from camera distance and viewport height.
+func update_zoom(dist: float, vp_h: float, fov_deg: float, unit_spec: String = "") -> void:
+	_last_grid_dist = dist
+	_last_grid_vp_h = maxf(240.0, vp_h)
+	_last_grid_fov = fov_deg
+	var spec: String = unit_spec if unit_spec != "" else (str(m.current_units()) if is_instance_valid(m) and m.has_method("current_units") else Units.DEFAULT_SPEC)
+	_last_grid_units = spec
+	var mm_per_px := (2.0 * dist * tan(deg_to_rad(fov_deg * 0.5)) / _last_grid_vp_h) * 1000.0
+	var levels := Units.grid_levels(spec, mm_per_px, grid_min_px, grid_fade_range)
+	if _grid_mat != null:
+		_grid_mat.set_shader_parameter("minor_mm", levels["minor_mm"])
+		_grid_mat.set_shader_parameter("major_mm", levels["major_mm"])
+		_grid_mat.set_shader_parameter("minor_fade", levels["minor_fade"])
+	_dash_zoom = log(maxf(dist, 0.01)) / log(4.0)
+	for key in _line_mats:
+		var mat: ShaderMaterial = _line_mats[key]
+		var dp: Variant = mat.get_shader_parameter("dash_px")
+		if dp != null and float(dp) > 0.0:
+			mat.set_shader_parameter("dash_zoom", _dash_zoom)
 
 
 func tri_mesh(tris_m: PackedVector3Array, mat: Material, oriented := false) -> ArrayMesh:
@@ -454,6 +550,12 @@ func _process(_delta: float) -> void:
 		var marker: Variant = m.get("marker")
 		if is_instance_valid(marker) and marker.visible:
 			_update_marker_scale()
+		if _grid_mat != null and m.has_method("current_units"):
+			var vp: Viewport = get_viewport()
+			var vp_h := maxf(240.0, float(vp.get_visible_rect().size.y)) if vp != null else _last_grid_vp_h
+			var u: String = m.current_units()
+			if u != _last_grid_units or not is_equal_approx(vp_h, _last_grid_vp_h):
+				update_zoom(_last_grid_dist, vp_h, _last_grid_fov, u)
 
 
 func _update_marker_scale() -> void:

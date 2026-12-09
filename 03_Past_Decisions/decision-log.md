@@ -453,7 +453,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T312 | Board history scrubbing in Properties: allow stepping through a board's FreeCAD feature... | On the board (H405) |
 | T313 | Guide tool parallel guide near fillets: dragging from a filleted corner on b1 starts a ... | On the board (H397) |
 | T314 | Guide tool arrow-key axis locks: respond to Right/Left/Up axis locks just like Move too... | Open |
-| T316 | Multi-scale fractal-like zoom lines: explore zooming in/out where fine line clusters me... | On the board (H398) |
+| T316 | Multi-scale fractal-like zoom lines: explore zooming in/out where fine line clusters me... | Open |
 | T318 | Viewport lag feeling on wall mount.FCStd: investigate hover/pick/snap frame cost on fil... | On the board (H400) |
 | T319 | Distance box keeps last move distance highlighted in blue: after a Move, show the last ... | Open |
 | T320 | Leftover region line after pull and faint fillet edge highlight: drawn line r16 from th... | On the board (H401) |

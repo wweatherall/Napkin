@@ -11,6 +11,7 @@ uniform float fade_start = 0.0;        // metres from the camera; 0 = no fade (t
 uniform float fade_end = 0.0;
 uniform float dash_px = 0.0;           // > 0: dashed, dash_px on and gap_px off, measured on screen (the negative axes)
 uniform float gap_px = 0.0;
+uniform float dash_zoom = 0.0;         // log4(camera dist): drives hierarchical dash clustering across zoom
 
 varying float side;
 varying float half_px;
@@ -34,7 +35,7 @@ void vertex() {
 
 void fragment() {
 	float a = color.a * line_coverage(side, half_px, width_px);
-	if (dash_px > 0.0) a *= dash_coverage(dash_dw / dash_w, dash_px, gap_px);
+	if (dash_px > 0.0) a *= fractal_dash_coverage(dash_dw / dash_w, dash_px, gap_px, dash_zoom);
 	if (fade_end > fade_start) a *= 1.0 - smoothstep(fade_start, fade_end, view_dist);
 	ALBEDO = color.rgb;
 	ALPHA = a;

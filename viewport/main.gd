@@ -99,6 +99,10 @@ func _on_length(resp: Dictionary) -> void: measure.on_length(resp)
 func set_units(spec: String) -> bool:
 	return measure.set_units(spec, true)
 
+
+func current_units() -> String:
+	return measure.units if measure != null else Units.DEFAULT_SPEC
+
 var drawing_script := ""
 var test_mode := false
 var shots_dir := ""
@@ -444,6 +448,8 @@ func _make_world() -> void:
 	add_child(marker)
 	# ground grid + axes (model X red, Y green, Z blue, like SketchUp)
 	grid_mat = pres.build_grid_and_axes(self)
+	camera_rig.grid_mat = grid_mat
+	camera_rig.pres = pres
 
 
 # ---------------- mesh helpers ----------------
