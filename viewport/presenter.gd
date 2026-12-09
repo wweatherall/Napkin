@@ -34,6 +34,8 @@ const WOOD := preload("res://wood.gdshader")
 const DEFAULT_BASE := Color(0.82, 0.80, 0.76)   # a board's colour before FreeCAD says (tools start waves with it)
 const GUIDE_COLOR := Color(0.4, 0.4, 0.4)
 const GUIDE_EXTENT := 10000.0  # each side of the saved point, in model mm
+const SNAP_MARKER_PX := 10.0
+const SNAP_MARKER_BASE_SIZE := 0.012
 const SNAP_COLORS := {"endpoint": Color(0.1, 0.65, 0.1), "midpoint": Color(0.1, 0.7, 0.8), "on edge": Color(0.85, 0.15, 0.15),
 	"on guide": GUIDE_COLOR, "guide crossing": Color(0.1, 0.65, 0.1), "centre": Color(0.1, 0.7, 0.8),
 					  "on face": Color(0.2, 0.35, 0.95), "back face": Color(0.2, 0.35, 0.95), "face behind": Color(0.2, 0.35, 0.95)}
@@ -443,6 +445,27 @@ func show_marker(p: Dictionary) -> void:
 			m.marker.mesh = sm
 		var col: Color = SNAP_COLORS.get(marker_snap, Color(0.35, 0.35, 0.4))
 		(m.marker.mesh.material as StandardMaterial3D).albedo_color = col
+		_update_marker_scale()
+
+
+func _process(_delta: float) -> void:
+	if is_instance_valid(m):
+		var marker: Variant = m.get("marker")
+		if is_instance_valid(marker) and marker.visible:
+			_update_marker_scale()
+
+
+func _update_marker_scale() -> void:
+	var vp: Viewport = get_viewport()
+	var cam: Camera3D = vp.get_camera_3d() if vp != null else null
+	if not is_instance_valid(cam):
+		m.marker.scale = Vector3.ONE
+		return
+	var dist := maxf(0.001, cam.global_position.distance_to(m.marker.position))
+	var vp_h := maxf(240.0, float(vp.get_visible_rect().size.y))
+	var world_h := 2.0 * dist * tan(deg_to_rad(cam.fov * 0.5))
+	var world_size := world_h * (SNAP_MARKER_PX / vp_h)
+	m.marker.scale = Vector3.ONE * (world_size / SNAP_MARKER_BASE_SIZE)
 
 
 func unit_tris(unit: Dictionary) -> PackedVector3Array:
