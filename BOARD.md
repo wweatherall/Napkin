@@ -72,6 +72,14 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H393 | large | **Ready** | Change a fillet or chamfer afterwards: Properties, and clicking a rounded corner again in the tool (T321) | [H393](docs/handoff/H393-edit-fillet-afterwards.md) |  |
+| H394 | large | Queued | Push/Pull on a board with fillets: the push goes in before the fillets, so fillets stay last (T322) | [H394](docs/handoff/H394-fillets-stay-last.md) | H393 |
+| H395 | medium | **Ready** | The measurements box keeps the last value, highlighted, until you change tool (T319) | [H395](docs/handoff/H395-keep-last-typed-value.md) |  |
+| H396 | medium | **Ready** | Arrow-key axis locks in the Guide tool, with one shared lock for every tool (T314) | [H396](docs/handoff/H396-shared-axis-locks.md) |  |
+| H397 | medium | Queued | Guide tool: a parallel guide from an edge next to a fillet (T313) | [H397](docs/handoff/H397-guide-near-fillets.md) | H396 |
+| H398 | medium | **Ready** | Axes, guides and the grid that change with zoom, in the model's own units (T316) | [H398](docs/handoff/H398-zoom-aware-lines.md) |  |
+| H399 | medium | **Ready** | Screw hole tool: a pilot study of FreeCAD's Hole and how it fits Napkin (T311) | [H399](docs/handoff/H399-screw-hole-pilot.md) |  |
+| H400 | medium | Queued | The laggy feel on the wall mount: measure where the frames go, then fix the biggest (T318) | [H400](docs/handoff/H400-wall-mount-lag.md) | H396, H398 |
 
 <!-- end of job table -->
 

@@ -448,16 +448,17 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T300 | Pen tool (later): click for a corner, click-drag for a smooth anchor with mirrored hand... | Parked |
 | T303 | Big-model speed check: a 200-board micro-benchmark in tools/ so a data-model or sync jo... | Parked |
 | T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |
-| T311 | Countersunk screw holes (William, feedback 2026-12-08 211935: 'one more feature in orde... | Open |
+| T311 | Countersunk screw holes (William, feedback 2026-12-08 211935: 'one more feature in orde... | On the board (H399) |
 | T312 | Board history scrubbing in Properties: allow stepping through a board's FreeCAD feature... | Open |
-| T313 | Guide tool parallel guide near fillets: dragging from a filleted corner on b1 starts a ... | Open |
-| T314 | Guide tool arrow-key axis locks: respond to Right/Left/Up axis locks just like Move too... | Open |
-| T316 | Multi-scale fractal-like zoom lines: explore zooming in/out where fine line clusters me... | Open |
-| T318 | Viewport lag feeling on wall mount.FCStd: investigate hover/pick/snap frame cost on fil... | Open |
-| T319 | Distance box keeps last move distance highlighted in blue: after a Move, show the last ... | Open |
+| T313 | Guide tool parallel guide near fillets: dragging from a filleted corner on b1 starts a ... | On the board (H397) |
+| T314 | Guide tool arrow-key axis locks: respond to Right/Left/Up axis locks just like Move too... | On the board (H396) |
+| T316 | Multi-scale fractal-like zoom lines: explore zooming in/out where fine line clusters me... | On the board (H398) |
+| T318 | Viewport lag feeling on wall mount.FCStd: investigate hover/pick/snap frame cost on fil... | On the board (H400) |
+| T319 | Distance box keeps last move distance highlighted in blue: after a Move, show the last ... | On the board (H395) |
 | T320 | Leftover region line after pull and faint fillet edge highlight: drawn line r16 from th... | Open |
-| T321 | Edit a fillet's radius afterwards (and per corner): let William widen or adjust a fille... | Open |
-| T322 | Push/pull on a filleted edge / keeping fillets last in FreeCAD's order: decide how push... | Open |
+| T321 | Edit a fillet's radius afterwards (and per corner): let William widen or adjust a fille... | On the board (H393) |
+| T322 | Push/pull on a filleted edge / keeping fillets last in FreeCAD's order: decide how push... | On the board (H394) |
+| T323 | Per-object undo tree with merging (William, 2026-12-09, from T312): each object keeps i... | Open |
 
 ## Tunables
 
