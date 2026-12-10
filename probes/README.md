@@ -29,4 +29,5 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H370-rotate-fit | what a live fit does when Rotate turns its board or target alone (follows; a quarter turn pauses it) | its README, worker/rotate.py `fit_partner` |
 | H370-rotate-shots | the Rotate protractor mid-turn, light and dark | its README |
 | H409-thread-preview | tapped-hole threads: shader vs helical mesh in Godot; FreeCAD ModelThread, export-time threads and polygon STL threads (`H409-thread-preview.py` beside it) | docs/proposals/T325-thread-preview.md |
+| H414-hole-cuts | what PartDesign::Hole's custom countersink and counterbore remove (the cone from the cut diameter down to the hole at the angle; HoleCutDepth is FreeCAD's), Flat blind and ThroughAll | worker/hole.py header, viewport/tools/hole_tool.gd `hole_profile` |
 | H415-history-edges | a later fillet's edge names after a cut inserted at an earlier step; which solid shows after undoing a step forward | H415's Result |

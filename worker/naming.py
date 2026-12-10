@@ -125,6 +125,10 @@ def step_of(feat, index):
         label, detail, mm = "Round edges", "radius {0}", [_length(feat.Radius)]
     elif t == "PartDesign::Chamfer":
         label, detail, mm = "Chamfer edges", "{0}", [_length(feat.Size)]
+    elif t == "PartDesign::Hole":       # H414: the preset by name (Screw hole #8), else the diameter
+        label = "Screw hole"
+        preset = feat.Label[len("Screw hole "):] if feat.Label.startswith("Screw hole ") else ""
+        detail, mm = (preset, []) if preset else ("{0}", [_length(feat.Diameter)])
     elif feat.Name.startswith("ProfilePipe"):
         label = "Edge profile"
         detail = feat.Label.split(" ", 1)[1] if " " in feat.Label else ""

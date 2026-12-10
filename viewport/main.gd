@@ -511,6 +511,7 @@ func _make_tool_context():
 		"show_status": _say_status, "tool_active": func(id: String) -> bool: return tool == id,
 		"new_board": func() -> bool: return new_board, "pick_list": func(rows, hover, remove): ui.show_pick_list(rows, hover, remove),
 		"profile_strip": func(items, current, pick, new, add, manage): ui.show_profile_strip(items, current, pick, new, add, manage),
+		"option_strip": func(title, rows, pick): ui.show_option_strip(title, rows, pick),
 		"profile_editor": func(variant, entry, done): ui.open_profile_editor(variant, entry, done, measure.default_unit()),
 		"appearance": appearance,
 	})
@@ -794,6 +795,7 @@ func _on_worker(resp: Dictionary) -> void:
 			doc.op_contracts = op_contracts
 		var presets = resp.get("profiles")
 		if presets is Dictionary: ProfileLibrary.presets = presets
+		if resp.get("holes") is Dictionary: tools["hole"].set_presets(resp["holes"])
 		_init_preferences()
 		if not opened and not measure.units_user_set:
 			measure.units = measure.default_units()

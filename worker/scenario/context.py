@@ -148,7 +148,7 @@ def named_boards(before_ops, after_ops):
                 target = object_field(op, "target")
                 rect = target.get("rect")
                 profile = by_id.get(rect, {}) if isinstance(rect, str) else {}
-                for ref in (op, object_field(op, "cut"), object_field(target, "face"),
+                for ref in (op, object_field(op, "cut"), object_field(target, "face"), object_field(op, "face"),
                             object_field(object_field(op, "plane"), "on"),
                             object_field(object_field(profile, "plane"), "on")):
                     body = ref.get("body")

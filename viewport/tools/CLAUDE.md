@@ -144,6 +144,13 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   again at once with the worker's words in red (`_refused_at_pick`). Hovering an edge tints the face it rides with an arrow and
   draws the cross-section (violet cut, amber add, through whatever is in front). The draft (`profiled`) sweeps the curve
   (`profile_library.gd points`, spline segments through `profiles.gd bspline_points`) along straight right-angle edges; FreeCAD's answer covers the rest.
+- `hole_tool.gd` (no key yet, T311, H414): one click drills a `hole` op (worker/hole.py, one PartDesign::Hole) into the board face
+  under the cursor, centred where Circle would snap. The strip at the top right (`ctx.ui.option_strip`, `ui.show_option_strip`: rows of
+  toggles) picks the screw (#6, #8, #10, #12 from `hello`'s `holes`, never copied here, or Custom), the head angle (82°, 90°), the cut
+  (Countersink, Counterbore, Plain) and the depth (Through, Blind); picks stay between uses. Typed `6` (Custom, plain) or `6,15` (and blind
+  15) apply to the next click (`accepts_idle`, `accepts_pair`). Hovering draws the hole's mouth in the overlay cut violet and its rings and
+  sides through the board (`ctx.view.see_through`); the committed draft is the drilled solid (`hole_solid`, style cut).
+  `hole_volume` is the P21 prediction, compared with FreeCAD's mesh in `tests/quick/hole_tool.gd`.
 - `guide_tool.gd` (T, I90): drag from a face edge, model axis or saved straight line for a parallel construction line,
   or from a point (including the origin) or along the picked edge (within `ALONG_EDGE_DEG` = 15°) for a guide point.
   Arrows cycle axis lock → plane lock → free (shared `tool.gd` lock, T314).

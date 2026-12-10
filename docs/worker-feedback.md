@@ -805,3 +805,6 @@
 ### 2026-12-10 12:21 — H415 (claude, claude-spruce-1210-121136, first submit)
 - **How was working on this job in our code base?** Clear brief; the reading path was exactly right. The one surprise was a pre-existing H408 visibility bug that only the brief's own undo-under-deep check exposed.
 - **Any improvements you can think of?** worker/CLAUDE.md could say in its FreeCAD rules that FreeCAD 1.1's element map marks a lost dress-up edge as '?EdgeN' in Base (strip the '?' before getElement); I lost a probe run to it.
+### 2026-12-10 12:11 — H414 (claude, claude-larch-1210-113728, first submit)
+- **How was working on this job in our code base?** The brief was right-sized and its reading path was exactly the files I needed; the probe from H399 meant FreeCAD's side was mostly decided. The one gap: Fillet's profile_strip is shaped for profile glyphs, so 'a strip in Fillet's pattern' needed a new generic strip (ui.gd, outside Touches).
+- **Any improvements you can think of?** A generic ctx.ui.option_strip now exists (rows of labelled toggles): future tools with settings can use it instead of a new strip. A note in viewport/CLAUDE.md that a 'cut' preview lying on a face z-fights (mat_cut is not the overlay shader; use cut_highlight) would have saved me a screenshot round.
