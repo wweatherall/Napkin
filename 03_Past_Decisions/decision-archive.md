@@ -391,6 +391,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T320 | Leftover region line after pull and faint fillet edge highlight: drawn line r16 from th... | Done |
 | T321 | Edit a fillet's radius afterwards (and per corner): let William widen or adjust a fille... | Done |
 | T322 | Push/pull on a filleted edge / keeping fillets last in FreeCAD's order: decide how push... | Done |
+| T325 | Fast thread preview and performant thread modelling for screw holes (William, 2026-12-0... | Done |
 
 ## Details
 
