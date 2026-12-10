@@ -86,6 +86,9 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H421 | small | **Ready** | Scenario invariant: no FreeCAD transaction left open after any sync | [H421](docs/handoff/H421-no-open-transaction.md) |  |
+| H422 | small | **Ready** | Tools: digest briefs carry the answers; a --help check for the README; one scratch-repo helper | [H422](docs/handoff/H422-tools-test-helpers.md) |  |
+| H423 | small | **Ready** | A check for the same idea written in two guides (one spot per idea) | [H423](docs/handoff/H423-guide-overlap.md) |  |
 
 <!-- end of job table -->
 
