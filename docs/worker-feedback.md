@@ -789,3 +789,7 @@
 ### 2026-12-10 07:10 — H410 (claude, b24b00a9-264c-4dfb-8b0f-c2b6eb2515c0, first submit)
 - **How was working on this job in our code base?** Quick reading job; the brief's 'don't read other entries' kept it lean. RUN_ONE_TEST's failure on a scenario file was an obscure 'No module named model', so I fixed it rather than only recommending.
 - **Any improvements you can think of?** A digest brief could list each entry's text inline (it already lists keys), saving the extraction step.
+
+### 2026-12-10 08:06 — H411 (claude, claude-spruce-1210-080120, first submit)
+- **How was working on this job in our code base?** The brief's per-mark quotes made it easy; checking which rules BOARD.md already states took most of the reading, since AGENTS.md, CLAUDE.md and BOARD.md overlapped three ways.
+- **Any improvements you can think of?** BOARD.md step 3 (ask first, P45) now contradicts step 5 (P104); a guide-overlap check (a sentence appearing in two guides) could be a small script.
