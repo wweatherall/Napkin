@@ -3,7 +3,7 @@
 `board_mesh_file` writes `meshes/<board>-<key>.bin`, the key a hash of the contents (packed pos, normal, edges, corners; change with
 `presenter.gd:_build_board`). `write_glb` skips hidden boards and writes PBR base-colour materials plus custom
 material/node extras (`grain_zup`, `across_zup`) for a Blender consumer.
-Entry points: mesh_of, board_mesh_file, write_glb, write_step, cuts_of, fillets_of, add_drawing_page, drawing_sources."""
+Entry points: mesh_of, board_mesh_file, ghost_mesh_file (T312), write_glb, write_step, cuts_of, fillets_of, add_drawing_page, drawing_sources."""
 import FreeCAD as App
 import Part
 import hashlib
@@ -14,6 +14,7 @@ import struct
 import materials as wood
 from board_kinds import BoardRef, row_kind
 from common import HERE, V, is_line
+from naming import rolled_back
 
 
 def to_world(model, obj, shape):
@@ -42,8 +43,9 @@ def fillets_of(model, obj):
     adjacent face normals/widths, and current radius/size even after moves, property_edit, or FreeCAD edits."""
     dfn = model.definition(obj)
     out = []
+    later = {f.Name for f in rolled_back(dfn)}     # rolled back (T312): a later step isn't on the board now
     for f in getattr(dfn, "Group", []):
-        if f.TypeId not in ("PartDesign::Fillet", "PartDesign::Chamfer"):
+        if f.TypeId not in ("PartDesign::Fillet", "PartDesign::Chamfer") or f.Name in later:
             continue
         base = getattr(f, "Base", None)
         if not base or not base[0] or base[0].Shape.isNull():
@@ -114,8 +116,9 @@ def cuts_of(model, obj):
         if f.TypeId == "PartDesign::LinearPattern":
             for orig in getattr(f, "Originals", []):
                 patterns[orig.Name] = f
+    later = {f.Name for f in rolled_back(dfn)}
     for f in getattr(dfn, "Group", []):
-        if f.TypeId == "PartDesign::Pocket" and getattr(f, "SSOp", ""):
+        if f.TypeId == "PartDesign::Pocket" and getattr(f, "SSOp", "") and f.Name not in later:
             if getattr(f, "SSOutsideTarget", ""):
                 continue  # The outside pocket belongs to the row, not to the repeated board definition.
             prof = getattr(f, "Profile", None)
@@ -276,6 +279,73 @@ def _pv3(points):
     return struct.pack("<II", 36, len(points)) + struct.pack(f"<{len(flat)}f", *flat)
 
 
+def _mesh_bytes(ws, *, corners=True):
+    verts, tris = ws.tessellate(0.1)
+    pos, nor = [], []
+    for a, b, c in tris:
+        pa, pb, pc = verts[a], verts[b], verts[c]
+        n = (pb - pa).cross(pc - pa)
+        n = n.normalize() if n.Length > 1e-12 else V(0, 0, 1)
+        pos += (pa, pc, pb)
+        nor += (n, n, n)
+    edges = []
+    for e in ws.Edges:
+        if is_line(e) and len(e.Vertexes) == 2:
+            pts = [e.Vertexes[0].Point, e.Vertexes[1].Point]
+        else:
+            pts = e.discretize(Deflection=0.1)
+        for i in range(len(pts) - 1):
+            edges += (pts[i], pts[i + 1])
+    return _pv3(pos) + _pv3(nor) + _pv3(edges) + _pv3([v.Point for v in ws.Vertexes] if corners else [])
+
+
+def _write_mesh(folder, stem, data):
+    name = f"{stem}-{hashlib.sha1(data).hexdigest()[:16]}.bin"
+    path = os.path.join(folder, name)
+    if not os.path.exists(path):
+        os.makedirs(folder, exist_ok=True)
+        with open(path + ".tmp", "wb") as f:
+            f.write(data)
+        os.replace(path + ".tmp", path)
+    return name
+
+
+def _remove(folder, name):
+    try:
+        os.remove(os.path.join(folder, name))
+    except OSError:
+        pass
+
+
+_GHOST_FILES = {}   # (outdir, board id) -> (the later step's shape key and placement, the file's name)
+
+
+def ghost_mesh_file(bid, obj, model, outdir):
+    """A rolled-back board's finished shape (T312): the last later step FreeCAD could build, which keeps its Shape
+    in the Body while Tip is earlier (probes/H405-board-history.py), in the world, written like a board's file but
+    with no corners (nothing snaps to a ghost). "" when the board is at its last step."""
+    ref = model.board(obj)
+    if ref.kind not in ("body", "link"):
+        return ""
+    later = [f for f in rolled_back(ref.definition) if f.isValid() and not f.Shape.isNull()]
+    folder = os.path.join(outdir, "meshes")
+    old = _GHOST_FILES.get((outdir, bid))
+    if not later:
+        if old:
+            _GHOST_FILES.pop((outdir, bid), None)
+            _remove(folder, old[1])
+        return ""
+    last = later[-1]
+    sig = (last.Shape.hashCode(), str(obj.Placement))
+    if old and old[0] == sig and os.path.exists(os.path.join(folder, old[1])):
+        return old[1]
+    name = _write_mesh(folder, f"{bid}-ghost", _mesh_bytes(to_world(model, obj, last.Shape), corners=False))
+    if old and old[1] != name:
+        _remove(folder, old[1])
+    _GHOST_FILES[(outdir, bid)] = (sig, name)
+    return name
+
+
 def board_mesh_file(bid, obj, model, outdir, *, ws=None, fp=None):
     """The board's file: triangles and normals (model mm, Z-up; listed clockwise from outside, as Godot draws front
     faces), then FreeCAD's own edges and corners for snapping.
@@ -297,31 +367,7 @@ def board_mesh_file(bid, obj, model, outdir, *, ws=None, fp=None):
     if old and len(old) == 4 and fp is not None and old[3] == fp and os.path.exists(os.path.join(folder, old[2])):
         _MESH_FILES[(outdir, bid)] = (sig, _held_shape(obj), old[2], fp)
         return old[2]
-    verts, tris = ws.tessellate(0.1)
-    pos, nor = [], []
-    for a, b, c in tris:
-        pa, pb, pc = verts[a], verts[b], verts[c]
-        n = (pb - pa).cross(pc - pa)
-        n = n.normalize() if n.Length > 1e-12 else V(0, 0, 1)
-        pos += (pa, pc, pb)
-        nor += (n, n, n)
-    edges = []
-    for e in ws.Edges:
-        if is_line(e) and len(e.Vertexes) == 2:
-            pts = [e.Vertexes[0].Point, e.Vertexes[1].Point]
-        else:
-            pts = e.discretize(Deflection=0.1)
-        for i in range(len(pts) - 1):
-            edges += (pts[i], pts[i + 1])
-    corners = [v.Point for v in ws.Vertexes]
-    data = _pv3(pos) + _pv3(nor) + _pv3(edges) + _pv3(corners)
-    name = f"{bid}-{hashlib.sha1(data).hexdigest()[:16]}.bin"
-    path = os.path.join(folder, name)
-    if not os.path.exists(path):
-        os.makedirs(folder, exist_ok=True)
-        with open(path + ".tmp", "wb") as f:
-            f.write(data)
-        os.replace(path + ".tmp", path)
+    name = _write_mesh(folder, bid, _mesh_bytes(ws))
     if old and old[2] != name:
         try:
             os.remove(os.path.join(folder, old[2]))

@@ -16,7 +16,7 @@ extends Node
 ## `saved` is. After an outside save, only a sync that succeeds triggers A39.
 ## `redo_stack` is linear and in-memory only; any other change ends it. `save_error` holds failed-save reasons until `saved`.
 ## Entry points: sync, on_sync_reply, on_opened, on_saved, on_save_check, on_outside_save, on_link_up, reset, open, remove_op(s),
-## undo, take_redo, add_op, next_id, reserve_values, restore_counters, reject, rejected_ids.
+## undo, take_redo, add_op, scrub_board, next_id, reserve_values, restore_counters, reject, rejected_ids.
 
 signal sync_started                 # a new desired state is on its way to FreeCAD (sync())
 signal sent(seq_no: int)            # a sync request left, with this seq
@@ -46,7 +46,7 @@ const OP_PREFIXES := {
 	"rect": "r", "circle": "r", "polygon": "r", "line": "r", "arc": "r", "curve": "r",
 	"new_board": "nb", "push_pull": "pp", "resize_stock": "rs", "loft": "lf", "sweep": "sw",
 	"mirror": "m", "move": "mv", "make_unique": "mu", "detach": "dt", "make_assembly": "as", "ungroup": "ug", "array_number": "an", "fillet": "fl", "chamfer": "ch", "profile_cut": "pc", "profile_add": "pa", "solid": "sb", "rotate": "rt",
-	"set_material": "sm", "turn_grain": "tg", "hide": "hd", "delete": "del",
+	"set_material": "sm", "turn_grain": "tg", "hide": "hd", "delete": "del", "set_board_tip": "st",
 }
 
 var ops: Array = []
@@ -482,6 +482,24 @@ func add_op(type: String, fields: Dictionary, sync_now := true) -> Dictionary:
 	op_added.emit(op)
 	if sync_now: sync()
 	return op
+
+
+func scrub_board(body: String, step: int, from_step: int) -> void:
+	"""Show a board at one of its shape steps (T312, William Q4): one Undo step per scrub, however far it goes.
+	Scrubs of the same board one after another change the trailing `set_board_tip` in place (keeping the step the
+	scrub began at, `prev_step`); scrubbing back to that step takes the op away, leaving nothing to undo."""
+	var last: Dictionary = ops.back() if not ops.is_empty() else {}
+	if last.get("type", "") == "set_board_tip" and last.get("body", "") == body and ops.size() > undo_floor:
+		if int(last.get("prev_step", -1)) == step:
+			remove_op(last["id"])
+			return
+		if int(last["step"]) == step: return
+		last["step"] = step
+		confirmed_ids.erase(last["id"])
+		sync()
+		return
+	if step == from_step: return
+	add_op("set_board_tip", {"body": body, "step": step, "prev_step": from_step})
 
 
 func replace_ops(loaded: Array) -> void:

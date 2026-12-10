@@ -8,5 +8,6 @@
   {"op": {"id": "mv3", "type": "move", "new_ids": ["b5", "b6"], "groups": {"a3": ["a4", "a5"], "a6": "a7"}}, "makes": ["mv3", "b5", "b6", "a4", "a5", "a7"]},
   {"op": {"id": "rt1", "type": "rotate", "new_ids": ["b8"], "groups": {"a8": ["a9"]}}, "makes": ["rt1", "b8", "a9"]},
   {"op": {"id": "lf1", "type": "loft", "body": "b9"}, "makes": ["lf1", "b9"]},
-  {"op": {"id": "sw1", "type": "sweep", "body": "b10"}, "makes": ["sw1", "b10"]}
+  {"op": {"id": "sw1", "type": "sweep", "body": "b10"}, "makes": ["sw1", "b10"]},
+  {"op": {"id": "st1", "type": "set_board_tip", "body": "b1", "step": 1, "prev_step": 3}, "makes": ["st1"]}
 ]

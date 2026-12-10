@@ -287,6 +287,7 @@ func run() -> void:
 	await _compound_properties()
 	await _polygon_properties()
 	await _panel_values()
+	await _board_history()
 
 	# T62: Properties "Pick face…" can tie a board to a circular board's planar face and updates when target moves.
 	var cyl_scene := harness._plank(1, Vector3.ZERO, Vector3(40, 40, 20))
@@ -616,4 +617,119 @@ func _panel_values() -> void:
 	await harness._wait_confirm()
 	await harness._wait_properties()
 	harness._ok("H292 undo takes the added copies back", harness._bodies().size() == 4, harness._bodies().keys())
+	panel.hide()
+
+
+# ---------------- T312 (H408): History in Properties ----------------
+func _tips() -> Array:
+	return m.ops.filter(func(op): return op.get("type", "") == "set_board_tip")
+
+
+func _history_title() -> String:
+	return m.properties_panel.history_title.text
+
+
+func _settle() -> void:
+	await harness._wait_confirm()
+	await harness._wait_properties()
+
+
+func _board_history() -> void:
+	"""A plank with a circle cut and a square cut: three shape steps. Slider, ◀ / ▶, a row and Latest each step the
+	board, at once in the panel; the board shows that step and a ghost of the finished one; a scrub is one Undo step
+	however far it goes, none when it comes back to where it began, and a cut made while back is its own (William Q4)."""
+	var scene := harness._plank(1, Vector3.ZERO, Vector3(100, 60, 20))
+	scene.append({"id": "c1", "type": "circle", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [50, 30, 20]}}, "radius": 12.0})
+	scene.append({"id": "pc1", "type": "push_pull", "target": {"rect": "c1"}, "distance": -10.0})
+	scene.append({"id": "r2", "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [5, 5, 20]}}, "size": [10, 10]})
+	scene.append({"id": "pc2", "type": "push_pull", "target": {"rect": "r2"}, "distance": -5.0})
+	await harness._fresh("board_history", scene)
+	var panel = m.properties_panel
+	panel.show()
+	m.sel.set_selection([harness.id("b1")])
+	await harness._wait_properties()
+	var plain := 100.0 * 60.0 * 20.0
+	var hole := PI * 12.0 * 12.0 * 10.0
+	var steps: Array = panel.data.get("summary", {}).get("steps", [])
+	harness._ok("History lists the board's three shape steps", panel.history_box.visible and steps.size() == 3
+		and steps.map(func(s): return s.label) == ["Rectangle & Pull", "Circle cut", "Rectangle cut"]
+		and panel.history_rows.get_child_count() == 3, steps)
+	harness._ok("at the last step: Step 3 of 3, no Latest, no notice", _history_title() == "History (Step 3 of 3)"
+		and not panel.history_latest.visible and not panel.history_notice.visible and panel.history_next.disabled,
+		_history_title())
+	harness._ok("the breadcrumb gives way to the History block", not panel.history_scroll.visible)
+	await harness._shot("history_latest")
+	var base := m.ops.size()
+
+	# The slider: the panel moves at once, the board follows from FreeCAD, with a ghost of the finished board.
+	panel.history_slider.value = 2
+	harness._ok("the slider moves the panel at once (before FreeCAD answers)", _history_title() == "History (Step 2 of 3)"
+		and panel.history_notice.visible and "new cuts will insert before Rectangle cut" in panel.history_notice.text,
+		[_history_title(), panel.history_notice.text])
+	harness._ok("a scrub records one set_board_tip with where it began", _tips().size() == 1 and m.ops.size() == base + 1
+		and int(_tips()[0].step) == 2 and int(_tips()[0].prev_step) == 3, _tips())
+	await _settle()
+	var b1: Dictionary = harness._bodies().get("b1", {})
+	harness._ok("the board shows step 2: the circle cut, not the square", absf(float(b1.get("volume_mm3", 0)) - (plain - hole)) < 1.0,
+		b1.get("volume_mm3"))
+	harness._ok("a ghost of the finished board is on screen", str(b1.get("ghost", "")) != "" and m.pres.ghosts.size() == 1,
+		[b1.get("ghost"), m.pres.ghosts.keys()])
+	harness._ok("rolled back: Latest and the notice show, the later step dimmed", panel.history_latest.visible
+		and panel.history_notice.visible and panel.history_rows.get_child(2).get_meta("later", false)
+		and not panel.history_rows.get_child(1).get_meta("later", true), _history_title())
+	await harness._view(Vector3(50, 30, 10), -32, -35, 0.25)
+	await harness._shot("history_step2")
+
+	# ◀ once more is the same scrub: still one op, now at step 1.
+	panel.history_prev.pressed.emit()
+	harness._ok("◀ goes back a step and joins the scrub (still 1 Undo step)", _tips().size() == 1 and m.ops.size() == base + 1
+		and int(_tips()[0].step) == 1 and int(_tips()[0].prev_step) == 3 and _history_title() == "History (Step 1 of 3)", _tips())
+	await _settle()
+	harness._ok("step 1 is the plain stock", absf(float(harness._bodies().b1.volume_mm3) - plain) < 1.0, harness._bodies().b1.volume_mm3)
+
+	# A row click back where the scrub began: nothing left to undo.
+	(panel.history_rows.get_child(2) as Button).pressed.emit()
+	harness._ok("scrubbing back to where it began leaves no Undo step", _tips().is_empty() and m.ops.size() == base, m.ops.size() - base)
+	await _settle()
+	harness._ok("back at the finished board, the ghost goes", m.pres.ghosts.is_empty() and str(harness._bodies().b1.get("ghost", "")) == ""
+		and _history_title() == "History (Step 3 of 3)", m.pres.ghosts.keys())
+
+	# 3 -> 2 -> 1 is one Undo step: Cmd+Z goes straight back to 3.
+	panel.history_prev.pressed.emit()
+	panel.history_prev.pressed.emit()
+	await _settle()
+	harness._ok("dragging 3 -> 2 -> 1 is one Undo step", _tips().size() == 1 and m.ops.size() == base + 1, _tips())
+	m.undo()
+	await _settle()
+	harness._ok("Undo goes straight back to step 3", _tips().is_empty() and int(panel.data.summary.get("step", 0)) == 3
+		and absf(float(harness._bodies().b1.volume_mm3) - (plain - hole - 500.0)) < 1.0, panel.data.summary.get("step"))
+
+	# Back to 2, then a cut: two Undo steps (the cut, then the scrub).
+	panel.history_slider.value = 2
+	await _settle()
+	var drawn: Dictionary = m.doc.add_op("rect", {"plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [80, 45, 20]}}, "size": [10, 10]}, false)
+	m.doc.add_op("push_pull", {"target": {"rect": drawn.id}, "distance": -5.0})
+	await _settle()
+	steps = panel.data.summary.get("steps", [])
+	harness._ok("a cut made at step 2 goes in as step 3 of 4", steps.size() == 4 and int(panel.data.summary.step) == 3
+		and steps[2].label == "Rectangle cut" and _history_title() == "History (Step 3 of 4)", [panel.data.summary.get("step"), steps])
+	m.undo()   # the cut
+	m.undo()   # its drawing
+	await _settle()
+	harness._ok("Undo takes the cut back first: step 2 of 3", int(panel.data.summary.step) == 2 and _tips().size() == 1,
+		panel.data.summary.get("step"))
+	m.undo()
+	await _settle()
+	harness._ok("Undo again: step 3 of 3", int(panel.data.summary.step) == 3 and _tips().is_empty(), panel.data.summary.get("step"))
+
+	# Latest from far back.
+	(panel.history_rows.get_child(0) as Button).pressed.emit()
+	await _settle()
+	panel.history_next.pressed.emit()
+	harness._ok("▶ goes forward a step in the same scrub", _history_title() == "History (Step 2 of 3)" and _tips().size() == 1
+		and int(_tips()[0].step) == 2 and int(_tips()[0].prev_step) == 3, _tips())
+	panel.history_latest.pressed.emit()
+	harness._ok("Latest returns to the finished board and leaves nothing to undo", _tips().is_empty()
+		and _history_title() == "History (Step 3 of 3)", _tips())
+	await _settle()
 	panel.hide()

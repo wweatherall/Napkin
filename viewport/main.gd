@@ -276,6 +276,7 @@ func _ready() -> void:
 	menus.bind_feedback(feedback.open)
 	properties_panel.format_length = measure.format_length
 	properties_panel.evaluate_length = func(text: String) -> Dictionary: return Units.evaluate_length(text, measure.default_unit())
+	properties_panel.scrub_requested.connect(_scrub_board)
 	menus.make_menus()
 	files._set_title()
 	if not test_mode: files._remember_model(model_path)
@@ -662,6 +663,8 @@ func _request_properties() -> void:
 	properties_request += 1
 	properties_seq = -1
 	var unit := sel.inspection_unit()
+	if unit.is_empty() or selection.is_empty() or selection[0] != str(properties_panel.data.get("body", "")):
+		properties_panel.release_history()
 	if unit.is_empty():
 		properties_panel.message("Select a piece or a compound to inspect its properties.")
 		return
@@ -712,6 +715,13 @@ func _edit_property(change: Dictionary) -> void:
 	doc.add_op(kind, change, false)
 	properties_panel.message("Applying property…")
 	sync()
+
+func _scrub_board(body: String, step: int, from_step: int) -> void:
+	"""History in Properties (T312): one coalesced undo step per scrub (William Q4). Unlike a typed value it doesn't
+	wait for FreeCAD: the document keeps only the newest step, and the panel already shows it."""
+	if selection.is_empty() or selection[0] != body: return
+	doc.scrub_board(body, step, from_step)
+
 
 func _select_from_panel(action: String, bid: String) -> void:
 	"""The Properties panel's Select the row (from a copy) and Select Board 1 (from a row), H285."""

@@ -3,7 +3,7 @@ from collections import defaultdict
 
 import FreeCAD as App
 
-from board_kinds import row_host, row_kind
+from board_kinds import linear_row_of, row_host, row_kind
 from common import OpError, board_label
 
 CONTRACT = {
@@ -65,6 +65,76 @@ def set_label(obj, label):
             preferences.SetBool("DuplicateLabels", False)
         else:
             preferences.RemBool("DuplicateLabels")
+
+
+def shape_chain(body):
+    """A Body's 3D shape steps in order (T312): its PartDesign features joined by BaseFeature, from the base Pad to
+    the last feature, whether or not Tip is there. A fit's retained stock Pad sits beside the chain, not in it.
+    Features past Tip keep their place in `Group` and their own Shape (probes/H405-board-history.py)."""
+    feats = [o for o in getattr(body, "Group", ()) if o.isDerivedFrom("PartDesign::Feature")]
+    names = {f.Name for f in feats}
+    bases = {f.BaseFeature.Name for f in feats if getattr(f, "BaseFeature", None) is not None}
+    best = []
+    for end in feats:
+        if end.Name in bases:
+            continue
+        chain, f = [], end
+        while f is not None and f.Name in names and f not in chain:
+            chain.append(f)
+            f = getattr(f, "BaseFeature", None)
+        if len(chain) >= len(best):
+            best = chain
+    return best[::-1]
+
+
+def rolled_back(body):
+    """The shape steps after a Body's Tip ([] when Tip is the last step, or not in the chain)."""
+    chain = shape_chain(body)
+    tip = getattr(body, "Tip", None)
+    names = [f.Name for f in chain]
+    return chain[names.index(tip.Name) + 1:] if tip is not None and tip.Name in names else []
+
+
+def _length(q):
+    return float(getattr(q, "Value", q))
+
+
+def step_of(feat, index):
+    """One shape step as Properties lists it (T312 section 3): William's words, never FreeCAD's type names.
+    `detail` is a template whose `{0}` are lengths in `detail_mm`, formatted by the window in the model's units."""
+    t = feat.TypeId
+    prof = getattr(feat, "Profile", None)
+    base = prof[0] if prof else None
+    kind = _profile({}, base)[0] if base is not None else "Drawing"
+    detail, mm = "", []
+    if t == "PartDesign::Pad":
+        mm = [_length(feat.Length)]
+        if index == 0:
+            label = f"{'Shape' if kind == 'Drawing' else kind} & Pull"
+            detail = "{0} thick"
+        else:
+            label = "Pull" if kind == "Drawing" else f"{kind} pull"
+            detail = "+{0}"
+    elif t == "PartDesign::Pocket":
+        label = "Cut" if kind == "Drawing" else f"{kind} cut"
+        if getattr(feat, "SSThrough", False) or str(getattr(feat, "Type", "")) == "ThroughAll":
+            detail = "through"
+        else:
+            detail, mm = "depth {0}", [_length(feat.Length)]
+    elif t == "PartDesign::Fillet":
+        label, detail, mm = "Round edges", "radius {0}", [_length(feat.Radius)]
+    elif t == "PartDesign::Chamfer":
+        label, detail, mm = "Chamfer edges", "{0}", [_length(feat.Size)]
+    elif feat.Name.startswith("ProfilePipe"):
+        label = "Edge profile"
+        detail = feat.Label.split(" ", 1)[1] if " " in feat.Label else ""
+    elif t in ("PartDesign::AdditivePipe", "PartDesign::SubtractivePipe"):
+        label = "Sweep"
+    elif "Loft" in t:
+        label = "Loft"
+    else:
+        label = feat.Label
+    return dict(feature=feat.Name, label=label, detail=detail, detail_mm=mm)
 
 
 def _row_label(row):
@@ -366,7 +436,30 @@ class ModelNames:
     def board_details(self, body):
         obj = self.bodies[body]
         return dict(label=self.board_name(obj), history=self._history([body]), path=self.path(obj),
-                    rename=dict(kind="board", object_id=body))
+                    rename=dict(kind="board", object_id=body), **self.board_steps(obj))
+
+    def board_steps(self, obj):
+        """A board's 3D shape steps (T312): each with whether it is in the board's shape now (`active`, up to Tip),
+        whether it is Tip, and whether FreeCAD could build it (`valid`, else `error`). `step` is Tip's place (1-based)
+        and `steps` empty for a board whose shape comes from a row, a mirror or a station: those don't roll back."""
+        ref = self.model.board(obj)
+        if ref.kind not in ("body", "link"):
+            return dict(steps=[], step=0)
+        definition = ref.definition
+        if linear_row_of(definition) is not None:
+            return dict(steps=[], step=0)
+        chain = shape_chain(definition)
+        tip = getattr(definition, "Tip", None)
+        names = [f.Name for f in chain]
+        at = names.index(tip.Name) + 1 if tip is not None and tip.Name in names else len(chain)
+        steps = []
+        for i, feat in enumerate(chain):
+            step = step_of(feat, i)
+            valid = feat.isValid() and not feat.Shape.isNull()
+            step.update(active=i < at, tip=i + 1 == at, valid=valid,
+                        error="" if valid else (feat.getStatusString() or "FreeCAD couldn't build this step"))
+            steps.append(step)
+        return dict(steps=steps, step=at)
 
     def drawing_details(self, body, obj):
         label = self.drawing_name(body, obj)
