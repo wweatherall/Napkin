@@ -1,5 +1,16 @@
 #!/usr/bin/env python3
-"""Record merged job and brief metrics, show the scorecard, and turn findings into follow-ups (T186)."""
+"""Record merged job and brief metrics, show the scorecard, and turn findings into follow-ups (T186).
+
+  record H0NN       a row a merge missed (commit it)
+  backfill          seed historical rows once; they feed the scorecard without advancing the review schedule
+  card              the last 20 jobs against the 20 before
+  coupling          rewrite docs/metrics/coupling.json: code files missed by 3+ of the last 20 briefs (H341)
+  findings --mutation <results> [--previous-mutation <prior>]
+                    follow-ups from an exported mutation run; dismissed findings stay closed
+
+Merges (tools/integrate.py) record each job in docs/metrics/jobs.jsonl with its reading cost (H339); a recording or
+measuring error is printed and the merge goes on. Findings become follow-ups every 10 recorded merges; the review
+every review_every merges appears in William's to-dos (cadence and margin in tools/hopper_settings.toml)."""
 
 import argparse
 from collections import Counter, defaultdict
@@ -731,7 +742,7 @@ def after_mutation(root, directory, results):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     record = commands.add_parser("record", help="add a row for a merged job")
     record.add_argument("job", metavar="H0NN")

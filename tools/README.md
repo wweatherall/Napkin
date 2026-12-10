@@ -1,68 +1,82 @@
 # Tools
 
-Named scripts for every action a person or coder runs directly. This is the one description of each tool; the guides say when to use one. Each script is a thin wrapper around the library modules in this folder.
+Named scripts for every action a person or coder runs directly, one line each: what it's for and its usual form.
+`(--help)` marks a tool whose `python3 tools/<tool> --help` says more; that is the one full description. The guides say
+when to use a tool. Each script is a thin wrapper around a library module in this folder.
 
-- `GET_A_JOB.py` — claim the next Ready job (`job.py take`).
-- `SUBMIT_JOB.py` — mark your finished job answered and ready for review (`job.py done`).
-- `ANSWER_A_WORKERS_QUESTION.py` — `H0NN "<answer>" [--from integrator|william]` answers a waiting coder's question (`job.py answer`); the coder's background `wait` prints it, and answers sent before it reads them arrive together, in recorded order (P47).
-- `TELL_A_RUNNING_WORKER.py` — `H0NN "<message>" --as <session>` types a message into a running coder's Terminal tab as a new turn (found by the job's recorded window, else a process naming its worktree), adds a `Messages:` line to the brief in the job's worktree (uncommitted), records it in the queue, and says which of those worked; Claude queues typed input while busy and takes it with its next tool result; lock holder only (`job.py tell`, H333).
-- `RELAUNCH_A_STALLED_JOB.py` — `H0NN <session>` relaunches a stalled job's session with full permissions, outside the sandbox, lock holder only; the resumed session is sent its first message (the prompt goes before `--add-dir`, which would swallow it as a folder, H332), and it adds its own digest line (`job.py relaunch`, P79).
-- `SHOW_THE_DIGEST.py` — what the integrator did on William's standing permissions (`job.py digest`; `add "<line>"`, `--clear`; P79, P80).
-- `RETURN_JOB.py` — `<id> "<notes>"` returns a job to the board with review notes (`job.py return`); `job.py reassign <id> --to claude|codex|gemini ["<notes>"]` hands a job to another agent (moving its worktree into `../.worktrees/<checkout>/` if needed, P63); `job.py merged <ID>` marks a job merged that was merged outside `integrate.py`.
-- `CHECK_THE_JOB_BOARD.py` — show the live job queue status (`job.py status`; `--all` adds the pending overrides).
-- `INTEGRATOR_TICK.py` — the integrator's heartbeat on one screen: jobs needing you each with the command to run, quota and who gets jobs, hopper and hopper-wait (`job.py tick [--as <session>]`; H321).
-- `WAIT_FOR_THE_NEXT_JOB.py` — wait for the next coder or queue event (`job.py watch --next`): wakes once on a job done, a job stale (deadline passed: check its branch and worktree), a coder waiting on William, or the queue empty while a coder waits on `GET_A_JOB.py --wait`; flushes stdout on every event and works read-only if `.git/` is sandboxed; self-triggered `returned` events show only with `--once`. The integrator's usual waiter is `02_Habits/WHEN_YOU_START_THE_HOPPER_WAIT_FOR_IT.py`.
-- `RUN_THE_HOPPER.py` — run the hopper: launch one coder at a time (`--window` opens a Terminal running `--forever`, closing the previous hopper's idle window, `job.py hopper`); draws the animated workshop in a Terminal (plain picture when redirected); a `--forever` hopper also launches a hopper watcher unless one is running (a small Claude session that shows you the hopper and stops or starts it on your word, P81) and keeps the Mac awake with `caffeinate -i` while any work is left (a job in progress, waiting, done or returned, a launch pending or one to launch) and lets it sleep when none is. A pid file in `.git/` refuses a second hopper, and the window survives a context clear. It relaunches a launched coder that hasn't taken its job once its Terminal session has used no CPU for 5 minutes (`idle: H0NN`), before the 10-minute launch timeout. When all work pauses it wakes a running `WAIT_FOR_THE_HOPPER.py`; with none, it wakes an open integrator by typing a wake line into its Terminal tab (`wake_open_integrator`: the lock holder's window when it can tell, once per `integrator_quiet_minutes`, not while the holder was active within them), and starts a new one (`launch.py integrator`, P74) only when none is open (`job.py live_integrators`: a `claude` run with `--remote-control integrator-...`, or a Terminal window whose Claude title names an integrator). When unread coder feedback and prediction mismatches (`~/Library/Application Support/Godot/app_userdata/Napkin/mismatches.jsonl`) total 10, it queues a `feedback-digest` job and commits it on main.
-- `hopper_settings.toml` — the hopper's settings for William to edit (5-hour and weekly quota floors, who takes each kind of job, each agent's model;
-  read every poll, P78); `python3 tools/hopper_settings.py` checks an edit and prints what's in use.
-- `STOP_THE_HOPPER.py` — the integrator's kill switch: `<session> ["<reason>"]` stops the running hopper at its next poll (outside the sandbox); running coders carry on; only the lock holder or the live watcher may, and the reason shows on the board until a hopper starts again (`job.py hopper-stop`).
-- `START_AN_INTEGRATOR.py` — `<session> [--anyway] ["<reason>"]` opens a new integrator window on William's word, which takes the lock with `--william`; lock holder or hopper watcher only; refused while an integrator window is open unless `--anyway` (`job.py start-integrator`).
-- `SEND_A_JOB.py` — `H0NN <agent>[:<model>] <session>` gives one job's next launch to that agent, past its `For:` line, the routes and the quota floors; `H0NN --cancel <session>` takes it back; `--now` launches it at the hopper's next poll beside the running job, past the one-at-a-time pace (it still waits for its queued-after jobs and for running jobs sharing its files, P88); lock holder or live watcher only (`job.py send`, P84).
-- `SAVE_THE_HOPPER_SETTINGS.py` — `<session> "<William's words>"` commits an edit to `hopper_settings.toml` on main after checking it reads cleanly (nothing else, and not during a merge); the integrator pushes it with the next merge; lock holder or live watcher only (`job.py save-settings`, P88).
-- `job.py quota` — each agent's 5-hour and weekly quota left, and whether the hopper gives it jobs (P83).
-- `SHOW_THE_HOPPER.py` — draw the responsive Hopper workshop (`--watch` animates in a Terminal, `--plain` draws the original three-part ASCII picture).
-- `WAIT_FOR_THE_HOPPER.py` — wait for the next hopper wake condition without launching (`job.py hopper-wait`).
-- `REBUILD_THE_JOB_BOARD.py` — rebuild `BOARD.md`'s job table (`job.py board`).
-- `MERGE_JOB.py` — review, gate, and merge a job branch into `main` (`integrate.py`): `<branch> --as <name> [--push] [--yes]`. It stops with the merge staged when a response has a `Changed from the brief:` line, prints them under "for you now:" and records them in the merge commit on `--continue` (`--yes` never skips this stop; without `--yes` it also stops before pushing). It runs the day gate (`TEST_BEFORE_MERGING.sh`), which reruns a failed feature test once, alone (`passed on rerun: <test>`), and writes every verdict and failing check to `.git/napkin-gate-verdicts.jsonl`; flags files changed outside the job's Touches; renumbers a PROTOCOL_VERSION bump on top if main moved on (A35); numbers placeholder IDs (`number_ids.py`); removes the job's worktree and branch, marks it merged, commits each `Result:` line to its Work list file and prints one line per item (statuses move themselves: `On the board (<IDs>)` while jobs exist, `Open` when linked jobs finish with `"step merged (H0NN)"`, `Done` only with `Completes: T<n>` or `--status T<n>=Done`); copies `Follow-up:` lines into `docs/follow-ups.md`, prints `For the integrator:` and `Behaviour choices:` lines; records job metrics; pushes. After a gate failure: `--continue --regate --as <name> [--push --yes]`. A conflict it can't settle: it aborts, merges main into the branch in its worktree and leaves the markers there (H334).
-- `MERGE_THE_BATCH.py` — `[--push] [--yes]` merges every `done` job in stacking order with one review pause (one `--continue`) and one gate, resetting `main` if the gate fails (`integrate.py --batch`). A job that doesn't merge cleanly (a conflict, a question, a failed check), and any job built on it, is left out and listed with its `MERGE_JOB.py` command (T218). A failed batch gate reruns each newly failing test file on main and on every job's branch and prints `triage: <file> fails on <job> by itself` (or already fails on main, or only fails together) (H321).
-- `run_in_window.py` — `<log file> -- <command ...>` runs a command in a new Terminal window William can watch, waits, prints the log and closes the window when it has finished (outside the sandbox).
-- `HOLD_THE_INTEGRATOR_LOCK.py` — `<session> [--william] [--archive <ID> --push]` takes the integrator lock, archiving, committing and pushing a pre-/clear state note in the same step (`integrator.py take`); `--william` when William named you and another holds it (refused otherwise, P19); `python3 tools/integrator.py status` shows the holder.
-- `LAUNCH_A_WORKER.py` — `<gemini|claude|codex> [--model M] [--dry-run]` opens a coder Terminal window with its start-up brief in the first message (`launch.py`, T134; outside the sandbox). Gemini models: `gemini-4-hydrogen-medium` for standard jobs, `gemini-4-neon-medium` when asked for Neon (`agy models` lists all).
-- `RECORD_A_DECISION.py` — add a ruling, Work list item, question, or tunable (`log.py add`).
-- `PICK_UP_A_TO_DO.py` — claim a Work list item to turn into jobs (`log.py pick`).
-- `QUEUE_A_JOB.py` — `"text" --covers "files" --slug name [--after "..."] [--trailer "..."] [--no-push]` adds a Work list item and a `docs/proposals/<ID>-<slug>.md` stub to fill in, commits and pushes (C13; integrator, on main).
-- `READ_WILLIAMS_FEEDBACK.py` — list William's saved feedback bundles; `--latest` reads the newest (H366).
-- `ADD_A_NOTE_TO_A_DECISION.py` — append a note to a decision or Work list item (`log.py note`).
-- `NUMBER_A_NEW_ID.py` — assign real numbers to `I-new-N` / `T-new-N` / `H-new-N` placeholders (`number_ids.py`; `--dry-run` to look first). Only placeholders that are IDs (a log row, a handoff entry's file or heading, and references to them) are numbered; any other is reported as "not numbered: <file>:<line>" (H073). Merges run it too.
+## Jobs (coder)
+- `GET_A_JOB.py` — claim the next Ready job (`job.py take`). (`--help`)
+- `SUBMIT_JOB.py` — mark your finished job answered and ready for review (`job.py done`). (`--help`)
 - `WRITE_IN_YOUR_LOG.py` — append a dated line to your `Log.md` (`personal_space.py log` / `integrator.py note`).
 - `WRITE_IN_YOUR_JOURNAL.py` — append a dated line to your `Journal.md` (`personal_space.py journal`).
-- `ARCHIVE_A_FINISHED_JOB.py` — `<ID> [--push]` archives a resolved handoff entry (`handoff.py archive`); `python3 tools/handoff.py list` prints the open entries and the last ones archived.
-- `CHECK_JOBS_DONT_OVERLAP.py` — check open jobs for overlapping `Touches` (`handoff.py overlaps`).
-- `BUILD_THE_TOUCHES.py` — build a brief's `Touches:` line from `dependency_map.py`, `test_scope.py`, `tests/test_coverage.json`, and `--new-op` / `--new-tool` / `--protocol` pins (`brief_touches.py`).
-- `dependency_map.py` — rebuild/check `docs/dependency-map.md` and find `callers` / `touches` (`python3 tools/dependency_map.py [--check | callers <f:fn> | touches <f:fn>...]`).
-- `protocol_map.py` — rebuild and check the message table and references in `docs/protocol.md` (`python3 tools/protocol_map.py [--check]`).
-- `../../09_Tools/MEASURE_TOKEN_USE.py` — inspect session usage and token benchmarks (moved to `comitatus/09_Tools`, P69; outside the sandbox, so `~/.gemini/antigravity-cli/brain`, `~/.claude/projects` and `~/.codex/sessions` are readable): `orient` (start-up benchmark), `bench` (coder + integrator summary with 5h % estimates), `viz` (`--solo --sort burn`, `--job <H0NN>`), `report --only-measured`, `overhead`, `compare`, `export`, `log`, `holes <H0NN>`; every view covers Claude, Gemini and Codex. `job.py` (`take`, `done`, `return`) and `integrate.py` call it fail-open, appending snapshots to untracked `.git/napkin-usage.jsonl` (T117, T126).
-- `quota.py` — the one quota reader (`quota_left(agent, now, resets)`; H348): the three monitors' history.jsonl, Codex from codex-usage when fresh, else its rollouts.
-- `job_metrics.py` — job metrics (T186): `record H0NN` (a row missed at merge; commit it), `backfill` (seed historical rows once; they feed the scorecard without advancing the review schedule), `card` (the last 20 jobs against the 20 before), `coupling` (rebuild `docs/metrics/coupling.json`: code files missed by 3+ of the last 20 briefs, H341), `findings --mutation <results> [--previous-mutation <prior>]` (follow-ups from an exported mutation run; dismissed findings stay closed). Merges record each job in `docs/metrics/jobs.jsonl` and its reading cost (H339); a recording or measuring error is printed and the merge goes on. Findings become follow-ups every 10 recorded merges; the review every `review_every` merges appears in William's to-dos (cadence and margin in `hopper_settings.toml`).
-- `lanes.py` — machine-wide test lanes (P99): `run [--started FILE] -- <command>` takes a lane; `status` shows which are busy.
-- `COMPARE_TEST_SUITES.py` — compare viewport suite runs with `tests/reference/` (`compare_suites.py`).
-- `test_inventory.py` — list every check, its file, suite and time in `tests/test_inventory.json` (`--quick` adds the quick lanes, `--report` prints the totals, slowest and unparsed files from the saved file; `--coverage` runs the worker and tools tests under `line_trace.py` and writes `tests/test_coverage.json`, `--coverage-report` prints it; T172, H214, H215).
-- `line_trace.py` — run one Python test under `sys.settrace` (child `python3` and `freecadcmd` processes too) and write the `worker/` and `tools/` lines and functions it ran (H215).
-- `mutate.py` — plant small bugs in `worker/` one at a time in detached worktrees and record which tests catch each (`--lanes N`, `--sample N`, `--budget-minutes M`, `--modules FILES`; rerun to resume, skipping saved mutants; `--matrix` exports `tests/kill_matrix.json`; T171, H217).
-- `freecad_probe.py` — run a probe script in `freecadcmd` with isolated `-u`/`-s` config, printing the first Python traceback plainly (`--gui <image.png>` opens FreeCAD GUI, runs the script, saves `activeView().saveImage`, and quits; H326).
-- `kill_matrix.py` — read `tests/kill_matrix.json` (`--report` prints scores per worker file, survivors by function and which tests stand for which; `--tree` writes and prints the draft dense-test tree `tests/dense_tree_draft.json`; T171, H218).
-- `reading_cost.py` — what each agent read before and while doing a job, from the saved transcripts (`<H0NN>` for one job, `--all` writes `tests/reading_cost.json`, `--report` prints it by kind and day; T175, H216).
-- `CHECK_TYPED_LENGTHS_AGAINST_FREECAD.py` — regenerate `tests/length_cases.json` with `freecadcmd` (`length_cases.py`).
-- `UPDATE_OLD_FILES.py` — one-time updater rewriting pre-H199 ops in `.FCStd` and `.json` files (`worker/update_old_files.py`).
+
+## Jobs (integrator)
+- `CHECK_THE_JOB_BOARD.py` — the live job queue (`job.py status [--all]`). (`--help`)
+- `INTEGRATOR_TICK.py` — the integrator's heartbeat on one screen: what needs you, quota, hopper (`job.py tick --as <session>`). (`--help`)
+- `WAIT_FOR_THE_NEXT_JOB.py` — wait for the next coder or queue event (`job.py watch --next`). (`--help`)
+- `ANSWER_A_WORKERS_QUESTION.py` — `H0NN "<answer>" [--from integrator|william]` answers a waiting coder (`job.py answer`). (`--help`)
+- `TELL_A_RUNNING_WORKER.py` — `H0NN "<message>" --as <session>` types a message into a running coder's tab (`job.py tell`). (`--help`)
+- `RELAUNCH_A_STALLED_JOB.py` — `H0NN <session>` relaunches a stalled job's session with full permissions (`job.py relaunch`). (`--help`)
+- `RETURN_JOB.py` — `<id> "<notes>"` returns a job to the board; also `job.py reassign` and `job.py merged` (`job.py return`). (`--help`)
+- `SHOW_THE_DIGEST.py` — what the integrator did on William's standing permissions (`job.py digest`). (`--help`)
+- `REBUILD_THE_JOB_BOARD.py` — rebuild `BOARD.md`'s job table (`job.py board`). (`--help`)
+- `MERGE_JOB.py` — review, gate and merge a job branch into `main`: `<branch> --as <name> [--push] [--yes]` (`integrate.py`). (`--help`)
+- `MERGE_THE_BATCH.py` — merge every `done` job with one review pause and one gate: `[--push] [--yes]` (`integrate.py --batch`). (`--help`)
+- `HOLD_THE_INTEGRATOR_LOCK.py` — `<session> [--william] [--archive <ID> --push]` takes the integrator lock (`integrator.py take`). (`--help`)
+- `QUEUE_A_JOB.py` — `"text" --covers "files" --slug name [--after ...] [--no-push]` adds a Work list item and a `docs/proposals/<ID>-<slug>.md` stub, commits and pushes (C13).
+- `ARCHIVE_A_FINISHED_JOB.py` — `<ID> [--push]` archives a resolved handoff entry (`handoff.py archive`; `handoff.py list` lists). (`--help`)
+- `CHECK_JOBS_DONT_OVERLAP.py` — check open jobs for overlapping `Touches` (`handoff.py overlaps`). (`--help`)
+- `BUILD_THE_TOUCHES.py` — build a brief's `Touches:` line from the dependency map, test coverage and pins (`brief_touches.py`). (`--help`)
+- `READ_WILLIAMS_FEEDBACK.py` — list William's saved feedback bundles; `--latest` reads the newest. (`--help`)
+- `run_in_window.py` — `<log file> -- <command ...>` runs a command in a Terminal window William can watch, then closes it. (`--help`)
+
+## The hopper
+- `RUN_THE_HOPPER.py` — launch one coder at a time; `--window` opens a Terminal running `--forever` (`job.py hopper`). (`--help`)
+- `STOP_THE_HOPPER.py` — `<session> ["<reason>"]` stops the running hopper at its next poll (`job.py hopper-stop`). (`--help`)
+- `WAIT_FOR_THE_HOPPER.py` — wait for the next hopper wake condition without launching (`job.py hopper-wait`). (`--help`)
+- `SHOW_THE_HOPPER.py` — draw the Hopper workshop (`--watch` animates, `--plain` the ASCII picture). (`--help`)
+- `SEND_A_JOB.py` — `H0NN <agent>[:<model>] <session> [--now]` gives one job's next launch to that agent (`job.py send`). (`--help`)
+- `START_AN_INTEGRATOR.py` — `<session> [--anyway] ["<reason>"]` opens a new integrator window on William's word (`job.py start-integrator`). (`--help`)
+- `LAUNCH_A_WORKER.py` — `<gemini|claude|codex> [--model M] [--dry-run]` opens a coder window with its brief (`launch.py`). (`--help`)
+- `hopper_settings.toml` — William's hopper settings (quota floors, who takes each kind of job, models), read every poll; `hopper_settings.py` checks an edit.
+- `SAVE_THE_HOPPER_SETTINGS.py` — `<session> "<William's words>"` commits an edit to `hopper_settings.toml` on main (`job.py save-settings`). (`--help`)
+- `job.py quota` — each agent's 5-hour and weekly quota left, and whether the hopper gives it jobs (`quota.py` reads it).
+
+## Decisions and IDs
+- `RECORD_A_DECISION.py` — add a ruling, Work list item, question, or tunable (`log.py add`). (`--help`)
+- `ADD_A_NOTE_TO_A_DECISION.py` — append a note to a decision or Work list item (`log.py note`). (`--help`)
+- `PICK_UP_A_TO_DO.py` — claim a Work list item to turn into jobs (`log.py pick`). (`--help`)
+- `NUMBER_A_NEW_ID.py` — number `I-new-N` / `T-new-N` / `H-new-N` placeholders (`number_ids.py`; `--dry-run` first). (`--help`)
+- `dependency_map.py` — rebuild or `--check` `docs/dependency-map.md`; `callers <f:fn>`, `touches <f:fn>...`. (`--help`)
+- `protocol_map.py` — rebuild or `--check` the message table in `docs/protocol.md`.
+
+## Tests
 - `TEST_YOUR_CODE_FAST.sh` — run the quick test (`quicktest.sh`; 6 no-focus corner lanes side by side).
 - `TEST_YOUR_CODE_THOROUGHLY.sh` — run the full test (`fulltest.sh`; recorded suites + feature tests, run at night or when quick fails).
 - `TEST_WITHOUT_THE_APP.sh` — run the headless feature tests (`featuretest.sh`; background priority via `nice -n 10`, up to `FEATURE_JOBS` at once).
 - `RUN_ONE_TEST.sh` — run one feature test file the way `featuretest.sh` runs it and print its summary line.
-- `TEST_BEFORE_MERGING.sh` — run the merge gate (`gate.sh`; by day: parse check, dense set plus tests covering changed files, and quick viewport lanes; `GATE_FULL=1` runs everything including deep scenario and recorded suites).
-- `RUN_THE_NIGHT_TESTS.sh` — night batch: on a fresh worktree of `origin/main`, runs `GATE_FULL=1 tools/gate.sh` then `mutate.py` and `mutate.py --gd` for the rest of `NIGHT_BUDGET_MINUTES` (default 240), appending one JSON line to `.git/napkin-night.jsonl`.
-- `night_tests.plist` — `launchd` agent running `RUN_THE_NIGHT_TESTS.sh` at 01:30. Install: `cp tools/night_tests.plist ~/Library/LaunchAgents/com.napkin.night-tests.plist && launchctl load ~/Library/LaunchAgents/com.napkin.night-tests.plist`.
+- `TEST_BEFORE_MERGING.sh` — the merge gate (`gate.sh`, whose header says more): by day parse check, dense set, covering tests, quick lanes; `GATE_FULL=1` runs everything.
+- `RUN_THE_NIGHT_TESTS.sh` — night batch on a fresh `origin/main`: `GATE_FULL=1` gate, then `mutate.py` (and `--gd`) for `NIGHT_BUDGET_MINUTES` (240); logs to `.git/napkin-night.jsonl`.
+- `night_tests.plist` — `launchd` agent running the night tests at 01:30. Install: `cp tools/night_tests.plist ~/Library/LaunchAgents/com.napkin.night-tests.plist && launchctl load ~/Library/LaunchAgents/com.napkin.night-tests.plist`.
 - `CHECK_THE_SCRIPTS_PARSE.sh` — check all viewport GDScript files parse (`parsecheck.sh`).
+- `COMPARE_TEST_SUITES.py` — compare viewport suite runs with `tests/reference/` (`compare_suites.py`). (`--help`)
+- `lanes.py` — machine-wide test lanes: `run -- <command>` takes one, `status` shows which are busy. (`--help`)
+- `test_inventory.py` — list every check, its file, suite and time in `tests/test_inventory.json`; `--coverage` writes `tests/test_coverage.json`. (`--help`)
+- `line_trace.py` — run one Python test under `sys.settrace` (child `python3` and `freecadcmd` too) and write the `worker/` and `tools/` lines it ran. (`--help`)
+- `mutate.py` — plant small bugs one at a time in detached worktrees and record which tests catch each; rerun resumes; `--matrix` exports `tests/kill_matrix.json`. (`--help`)
+- `kill_matrix.py` — read `tests/kill_matrix.json`: scores per file, survivors (`--report`), draft dense-test tree (`--tree`). (`--help`)
+- `freecad_probe.py` — run a probe script in `freecadcmd` with isolated config; `--gui <image.png>` saves a screenshot. (`--help`)
+- `CHECK_TYPED_LENGTHS_AGAINST_FREECAD.py` — regenerate `tests/length_cases.json` with `freecadcmd` (`length_cases.py`).
+
+## Measuring
+- `job_metrics.py` — job metrics: `record`, `backfill`, `card` (the scorecard), `coupling`, `findings --mutation <results>`. (`--help`)
+- `reading_cost.py` — what each agent read for a job, from saved transcripts (`<H0NN>`, `--all`, `--report`). (`--help`)
+- `quota.py` — the one quota reader (`quota_left(agent, now, resets)`), used by the hopper and `job.py quota`. (docstring)
+- `../../09_Tools/MEASURE_TOKEN_USE.py` — session usage and token benchmarks for every agent (`orient`, `bench`, `viz`, `report`, `holes <H0NN>` ...; outside the sandbox); job tools append to `.git/napkin-usage.jsonl`.
+
+## The app
 - `START_A_WORKER.sh` — open a Terminal window for a Claude worker (`start_worker.sh`).
 - `BUILD_THE_APP.sh` — build `dist/Napkin.app` (`build_app.sh`).
 - `BUILD_THE_LAUNCHER.sh` — make `Napkin.app`: click it to build Napkin when main has moved, then open it.
-- `front_sim.py` — simulate the wave-front controller to try W09's values without Godot (`python3 tools/front_sim.py`).
+- `UPDATE_OLD_FILES.py` — one-time updater rewriting pre-H199 ops in `.FCStd` and `.json` files (`worker/update_old_files.py`).
+- `front_sim.py` — simulate the wave-front controller to try W09's values without Godot.
