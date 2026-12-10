@@ -829,3 +829,6 @@
 ### 2026-12-10 13:11 — H421 (claude, claude-juniper-1210-130528, first submit)
 - **How was working on this job in our code base?** Small and clear brief; the planted fault made the count easy to read off the log.
 - **Any improvements you can think of?** record_invariant already names model and step, so the brief's 'named so a failure says which step' needed nothing new; a brief could note that.
+### 2026-12-10 13:15 — H422 (claude, claude-spruce-1210-131203, first submit)
+- **How was working on this job in our code base?** Clear, well-scoped brief with line numbers that were right; the new --help check paid for itself on its first run by finding four tools that print help but exit non-zero.
+- **Any improvements you can think of?** When a brief adds a check over existing tools, say up front that fixes the check turns up in those tools are in scope (P73), so the worker needn't weigh whether to ask.

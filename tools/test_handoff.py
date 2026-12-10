@@ -13,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import handoff
+import scratch_repo
 
 RESULTS = []
 VERBOSE = "-v" in sys.argv[1:] or "--verbose" in sys.argv[1:]
@@ -52,22 +53,11 @@ def sh(cwd, *args):
 
 
 def scratch():
-    root = tempfile.mkdtemp(prefix="handoff-fill-")
-    os.makedirs(os.path.join(root, "tools"))
-    os.makedirs(os.path.join(root, "docs/handoff"))
-    os.makedirs(os.path.join(root, "viewport/tools"))
-    shutil.copytree(os.path.join(TOP, ".githooks"), os.path.join(root, ".githooks"))
-    shutil.copy(os.path.join(HERE, "handoff.py"), os.path.join(root, "tools"))
-    for rel, text in (("tools/brief_touches.py", STUB), ("tools/a.py", ""), ("tools/b.py", ""),
-                      ("tools/test_a.py", ""), ("viewport/tools/tool.gd", ""), ("probes/README.md", "")):
-        os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
-        open(os.path.join(root, rel), "w").write(text)
-    sh(root, "git", "init", "-q", "-b", "main")
-    sh(root, "git", "config", "user.email", "t@t")
-    sh(root, "git", "config", "user.name", "t")
-    sh(root, "git", "add", "-A")
-    sh(root, "git", "commit", "-q", "-m", "base")
-    return root
+    return scratch_repo.make(
+        {rel: text for rel, text in (("tools/brief_touches.py", STUB), ("tools/a.py", ""), ("tools/b.py", ""),
+                                     ("tools/test_a.py", ""), ("viewport/tools/tool.gd", ""), ("probes/README.md", ""))},
+        prefix="handoff-fill-", hooks=True, copy={"tools/handoff.py": os.path.join(HERE, "handoff.py")},
+        dirs=("docs/handoff",))
 
 
 def commit(root, msg):
