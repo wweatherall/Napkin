@@ -922,7 +922,7 @@ def principles_lines(org, repo, label_name=None):
     sources = []
     if org:
         sources.append(("Comitatus", os.path.join(org, "01_Principles", "ranking.md"),
-                        os.path.join(org, "01_Principles"), r"^C(\d+)([a-z]*)\.md$", ("C01",)))
+                        os.path.join(org, "01_Principles"), r"^C(\d+)([a-z]*)\.md$", ()))   # C01 ranked too
     if repo:
         sources.append((label_name or os.path.basename(repo), os.path.join(repo, "01_Principles", "ranking.md"),
                         os.path.join(repo, "03_Past_Decisions", "rulings"),
@@ -953,7 +953,7 @@ def principles_lines(org, repo, label_name=None):
         return []
     out = [
         "Principles:",
-        "  A lower principle can be overridden by a higher one. (Just make sure you don't override a higher principle with a lower principle.) A code base's principles answer to the organization's (P70).",
+        "  A code base's principles answer to the organization's (P70).",
     ]
     for label, items in sections:
         out.append(f"  {label}:")
