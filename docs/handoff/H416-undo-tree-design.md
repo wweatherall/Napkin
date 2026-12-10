@@ -1,6 +1,6 @@
 ### H416 — A board's own undo tree, with merging (T323): design first
 
-Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: open | For: large
+Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: answered | For: large
 
 Item: T323
 Kind: design (proposal + mock-up + probe; no build)
@@ -67,3 +67,29 @@ Request: write `docs/proposals/T323-undo-tree.md`, with a probe. Nothing built.
 
 Checks: the probe runs cleanly with `python3 tools/freecad_probe.py probes/H416-undo-tree.py` (exit 0), and the
 proposal quotes its numbers. No tests (design job).
+
+**Response** (claude-spruce-1210-122125 / opus-coder, 2026-12-10; branch claude/h416-undo-tree-design, commit 337d891d)
+
+Wrote `docs/proposals/T323-undo-tree.md` and the probe `probes/H416-undo-tree.py` (+ `probes/H416-undo-tree/`:
+README, `failed-op-transaction.py`; row in probes/README.md). `python3 tools/freecad_probe.py probes/H416-undo-tree.py`
+exits 0; the proposal's two tables are its SUMMARY lines.
+
+- Where it sits: a board's tree is a view of the one op list (recommended), with forks as actions (`board_branch`,
+  `board_switch`, `board_merge`), so ⌘Z, the single journal (A45) and U04's "as a new step" all hold; a store per
+  board is laid out and not recommended.
+- Re-applying (5 ways of taking step 2): kept in the Body (edit in place / insert + Suppressed) gave the same board
+  as op replay in 4 of 5 (20-71 ms vs replay 22-48 ms); when the notch takes the filleted edge, the Body way leaves an
+  INVALID fillet that stops the whole board (116000 vs replay's 115500 mm³), and in the clash case an old cut landed in
+  a hole silently. Replay refuses exactly the failing op with a reason. Recommended: keep old futures as ops, replay.
+- Merging: William's shortcut measured on 5 B-branches: independent work lands as made; protections named (fresh IDs
+  with provenance, rebase by the board's placement change: 3 failures -> 0, a what-it-writes check for same
+  edge/paint which the volume verdict can't see, the reach/shared-definition flag), scratch-Session preview
+  (13-18 ms open), take back by sync 7-16 ms with nothing left behind in all five.
+- Mock-up (ASCII), 4 stages (stage 1 needs only H408: no T68/T69/U01/A32), 5 questions.
+
+Changed from the brief: it asked for a picture if possible; I gave ASCII (allowed) to keep within Touches.
+Behaviour choices: none built (design job).
+Follow-up: a failed op applied in the same sync after successful ops (repro on a notched board) leaves its FreeCAD transaction open, so the next take-back undoes one real step too few and rectangle r2 stays behind (G10 bug in everyday sync, outside Touches): `probes/H416-undo-tree/failed-op-transaction.py`.
+Follow-up: U03's order (merging before U01) is question 3 for William (P01).
+For the integrator: probes/README.md gained one row (H416-undo-tree).
+Result: 337d891d; probe exit 0 (no tests: design job); docs/proposals/T323-undo-tree.md + probes/H416-undo-tree.py + probes/H416-undo-tree/
