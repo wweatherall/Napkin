@@ -1,0 +1,23 @@
+Looking for thread definitions in: /Applications/FreeCAD.app/Contents/Resources/share/Mod/PartDesign/Resources/Hole /Users/Will/Library/Application Support/FreeCAD/v1-1/PartDesign/Hole 
+Looking for thread definitions in: /Applications/FreeCAD.app/Contents/Resources/share/Mod/PartDesign/Resources/Hole /Users/Will/Library/Application Support/FreeCAD/v1-1/PartDesign/Hole 
+Looking for thread definitions in: /Applications/FreeCAD.app/Contents/Resources/share/Mod/PartDesign/Resources/Hole /Users/Will/Library/Application Support/FreeCAD/v1-1/PartDesign/Hole 
+Looking for thread definitions in: /Applications/FreeCAD.app/Contents/Resources/share/Mod/PartDesign/Resources/Hole /Users/Will/Library/Application Support/FreeCAD/v1-1/PartDesign/Hole 
+Looking for thread definitions in: /Applications/FreeCAD.app/Contents/Resources/share/Mod/PartDesign/Resources/Hole /Users/Will/Library/Application Support/FreeCAD/v1-1/PartDesign/Hole 
+Looking for thread definitions in: /Applications/FreeCAD.app/Contents/Resources/share/Mod/PartDesign/Resources/Hole /Users/Will/Library/Application Support/FreeCAD/v1-1/PartDesign/Hole 
+None         ThroughAll valid=True removed=304.106 cutD=0.0 cutDepth=0.0 angle=90.0 state=['Up-to-date']
+  expected 304.10616886749204
+None         Dimension  valid=True removed=152.053 cutD=0.0 cutDepth=0.0 angle=90.0 state=['Up-to-date']
+  expected 152.05308443374602
+Countersink  ThroughAll valid=True removed=338.945 cutD=8.1 cutDepth=4.6589920492450885 angle=82.0 state=['Up-to-date']
+  expected countersink depth 2.1281815533588673 volume 338.9451728035005
+Countersink  ThroughAll valid=True removed=334.391 cutD=8.1 cutDepth=4.050000000000001 angle=90.0 state=['Up-to-date']
+Counterbore  ThroughAll valid=True removed=546.166 cutD=9.0 cutDepth=5.0 angle=82.0 state=['Up-to-date']
+  expected 546.1658828265855
+Countersink  Dimension  valid=True removed=186.892 cutD=8.1 cutDepth=4.6589920492450885 angle=82.0 state=['Up-to-date']
+   BoundBox (0, 0, 0, 100, 60, 20)
+FreeCAD 1.1.4, Libs: 1.1.4R20260928 (Git shallow)
+(C) 2001-2026 FreeCAD contributors
+FreeCAD is free and open-source software licensed under the terms of LGPL2+ license.
+
+NOTICE: Addon "/Users/Will/Library/Application Support/FreeCAD/v1-1/Mod/Curves-backup-before-zip-migration" disabled by presence of ADDON_DISABLED stopfile
+NOTICE: Addon "/Users/Will/Library/Application Support/FreeCAD/v1-1/Mod/A2plus-backup-before-zip-migration" disabled by presence of ADDON_DISABLED stopfile

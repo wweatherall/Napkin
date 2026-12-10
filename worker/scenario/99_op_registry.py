@@ -7,9 +7,9 @@ requires = ()
 
 TYPES = {"curve", "arc", "line", "circle", "polygon", "rect", "new_board", "push_pull", "resize_stock", "mirror", "make_component", "move", "set_material", "detach", "make_unique",
          "make_assembly", "turn_grain", "property_edit", "fit", "unfit", "hide", "delete", "rename",
-         "array_number", "ungroup", "guide", "delete_guides", "fillet", "chamfer", "solid", "profile_cut", "profile_add", "rotate", "loft", "sweep", "set_board_tip"}
+         "array_number", "ungroup", "guide", "delete_guides", "fillet", "chamfer", "solid", "profile_cut", "profile_add", "hole", "rotate", "loft", "sweep", "set_board_tip"}
 MIXINS = {"CurveActions", "ArcActions", "LineActions", "CircleActions", "PolygonActions", "AssemblyActions", "DeleteActions", "MirrorActions", "MoveActions", "RowActions", "PaintActions", "PushActions",
-          "VisibilityActions", "NamingActions", "GuideActions", "FilletActions", "SolidActions", "ProfileActions", "RotateActions", "LoftActions"}
+          "VisibilityActions", "NamingActions", "GuideActions", "FilletActions", "SolidActions", "ProfileActions", "HoleActions", "RotateActions", "LoftActions"}
 
 
 def run(ctx):
