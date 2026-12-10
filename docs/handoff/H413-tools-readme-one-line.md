@@ -1,6 +1,6 @@
 ### H413 — tools/README.md: one line per tool; the details live in each tool's --help
 
-Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: queued (after H412) | For: small
+Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: open | For: small
 Kind: docs
 Brief effort: files_read=4 questions=0 revisions=0 full=true
 
