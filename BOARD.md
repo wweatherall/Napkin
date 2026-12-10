@@ -86,7 +86,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H423 | small | **Done**: for review (claude) | A check for the same idea written in two guides (one spot per idea) | [H423](docs/handoff/H423-guide-overlap.md) |  |
 
 <!-- end of job table -->
 

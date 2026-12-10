@@ -832,3 +832,6 @@
 ### 2026-12-10 13:15 — H422 (claude, claude-spruce-1210-131203, first submit)
 - **How was working on this job in our code base?** Clear, well-scoped brief with line numbers that were right; the new --help check paid for itself on its first run by finding four tools that print help but exit non-zero.
 - **Any improvements you can think of?** When a brief adds a check over existing tools, say up front that fixes the check turns up in those tools are in scope (P73), so the worker needn't weigh whether to ask.
+### 2026-12-10 13:17 — H423 (claude, claude-birch-1210-131529, first submit)
+- **How was working on this job in our code base?** Brief was clear and small; the H422 digest line and AGENTS.md's 'Rules for one part live in its guide' told me where duplicates would hurt. Nothing missing.
+- **Any improvements you can think of?** Fix the two real copies (sync(ops) and Units in AGENTS.md: point to the folder guides) and make the two folder-guide headers agree on AGENTS.md; then this could become a gate at --ratio 0.8 with an allow-list for pointer lines.

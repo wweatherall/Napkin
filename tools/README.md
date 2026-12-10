@@ -49,6 +49,7 @@ when to use a tool. Each script is a thin wrapper around a library module in thi
 - `NUMBER_A_NEW_ID.py` — number `I-new-N` / `T-new-N` / `H-new-N` placeholders (`number_ids.py`; `--dry-run` first). (`--help`)
 - `dependency_map.py` — rebuild or `--check` `docs/dependency-map.md`; `callers <f:fn>`, `touches <f:fn>...`. (`--help`)
 - `protocol_map.py` — rebuild or `--check` the message table in `docs/protocol.md`.
+- `check_guide_overlap.py` — list sentences written in two or more guides (same words, or `--ratio`, default 0.8), each with both places; advice, exits 0. (`--help`)
 
 ## Tests
 - `TEST_YOUR_CODE_FAST.sh` — run the quick test (`quicktest.sh`; 6 no-focus corner lanes side by side).
