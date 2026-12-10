@@ -1086,13 +1086,9 @@ def pause_for_brief(s):
     name, argv, say = s.name, s.argv, s.say
     now, changed, behaviour = s.payload["now"], s.payload.get("changed", []), s.payload.get("behaviour", [])
     if changed and "--reviewed" in argv:     # P105: read before the merge, so print them and go on
-        say("for you now (reviewed before the merge, P105):")
-        for hid, what in now:
-            print(f"  {hid}: {what}")
+        say("changes from the brief (reviewed before the merge, P105):")   # record_results prints the rest once
         for hid, what in changed:
             print(f"  {hid}: changed: {what}")
-        for hid, what in behaviour:
-            print(f"  {hid}: behaviour: {what}")
         return s
     if changed:
         save_state(s.root, s.payload)         # P44: the staged merge waits for the brief-change review
