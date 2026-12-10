@@ -18,3 +18,4 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H408 (2026-12-10): FreeCAD's dress-ups name edges by number (`Edge5`); a cut made while stepped back can renumber the edges a later fillet rounds, so it may round a different edge or fail. Failing is flagged and refused going forward; rounding a different edge isn't caught. Re-finding the fillet's edges by geometry when going forward (as `fillet.py` does at apply) would fix it.
 - H408 (2026-12-10): `naming._history` still leaves fillet/chamfer/loft/sweep/profile steps out of the breadcrumb that groups and rows show.
 - H412 (2026-12-10): tools/README.md could mention `handoff.py fill` in handoff's one line, if the integrator wants it there.
+- H413 (2026-12-10): `comitatus/IM_THE_INTEGRATOR.py` line 137 still says "the full description of every tool: tools/README.md"; it should say each tool's `--help` (outside this repo, so not touched).

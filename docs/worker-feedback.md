@@ -797,3 +797,7 @@
 ### 2026-12-10 09:03 — H412 (claude, claude-ash-1210-090052, first submit)
 - **How was working on this job in our code base?** The brief was clear and the reading path was exactly right; the What can fail checks told me what to test first. The one thing I hit: the flag heuristic in touches_gaps fired on H412's own brief (it quotes `new op` and `new tool`), harmless when only printed, wrong once written in, so I tightened it.
 - **Any improvements you can think of?** A scratch-repo helper shared by the tools tests (test_integrate and now test_handoff each build their own git repo with hooks) would make hook tests a few lines each. tools/README.md's handoff line could name fill --staged.
+
+### 2026-12-10 09:08 — H413 (claude, claude-maple-1210-090518, first submit)
+- **How was working on this job in our code base?** Brief was clear; the one surprise was job.py's --help coming from COMMANDS, not the docstring.
+- **Any improvements you can think of?** IM_THE_INTEGRATOR.py still points at tools/README.md as the full tool description; a check that every README '(--help)' tool's --help exits 0 would keep the marks honest.

@@ -14,11 +14,15 @@ Run in the main checkout, on main, clean, holding the integrator lock (tools/int
     always settled this way, each new decision placed under its subject: from its Area when that names one
     subject, else from --subject, and when neither does it stops before merging and asks); any other conflict
     stops here: main's merge is aborted and main is merged into the branch in its worktree, markers left there (H334)
- 3. tools/number_ids.py (placeholders get numbers, so an H-new-N entry is H0NN from here on: H060)
+ 3. tools/number_ids.py (placeholders get numbers, so an H-new-N entry is H0NN from here on: H060); a
+    PROTOCOL_VERSION bump is renumbered on top of main's if main bumped it too since the branch left (A35)
  4. the handoff entries the branch answered (each known by the ID its ### heading gives): Status resolved, a
     Resolution line, moved to the archive; --status sets a Work list item's status (Done moves it to
     03_Past_Decisions/decision-archive.md); then number_ids.py again and the decision-log checks
- 5. tools/gate.sh (the quick and full tests, tests/known_failures.txt); a failing gate stops here, uncommitted
+ 5. tools/gate.sh (TEST_BEFORE_MERGING.sh: by day the tests covering what changed, tests/known_failures.txt); a
+    failed feature test is rerun once, alone ("passed on rerun: <test>"), and every verdict and failing check goes
+    to .git/napkin-gate-verdicts.jsonl. A failing gate stops here, uncommitted: then --continue --regate. Files
+    the branch changed outside its job's Touches are flagged (P11)
  6. commit ("Merge <branch>: <its subject>"), then --push pushes main
  7. the job queue (P24, tools/job.py): the job is marked merged, its worktree removed and its branch deleted;
     --job H0NN names the job a scratch branch delivers (main merged into the job's branch first, then that
@@ -27,10 +31,12 @@ Run in the main checkout, on main, clean, holding the integrator lock (tools/int
  8. the Work list result (T91): each answered entry's newest "Result: <commit>; <tests>; <what changed>" line
     (docs/agent-handoff.md's rules) is appended to its item's row as "Result (<commit>, merged <merge>): ...", in
     its own commit; the item is the --status T<n> (or the one the entry's heading names). The commit is shown and,
-    with --push, it stops before the push until --yes is given. No Result line: left for the integrator, as before
+    with --push, it stops before the push until --yes is given. No Result line: left for the integrator, as before.
+    Statuses move themselves: "On the board (<IDs>)" while jobs exist, "Open" when linked jobs finish (the Result
+    says "step merged (H0NN)"), "Done" only with a "Completes: T<n>" line or --status T<n>=Done
 9. follow-ups (P26, T97): each answered entry's "Follow-up: <what>" lines are appended to docs/follow-ups.md as
    "- <H0NN> (<date>): <what>" in the merge commit (one already there isn't added twice); its "For the integrator:
-   <what>" lines are printed after the merge, under "for you now:"
+   <what>" and "Behaviour choices: <what>" (P103) lines are printed after the merge, under "for you now:"
 10. brief changes (P44): an answered entry's "Changed from the brief: <what>" lines record departures from the
    brief. With any, it stops before step 6, the merge staged, and prints them under "for you now:" marked
    "changed:": review each, then `integrate.py --continue --as <name> [--push [--yes]]` does steps 6-9 (they are
@@ -1546,7 +1552,10 @@ def _finish_batch(root, state, name, argv, say):
 
 def batch_main(argv):
     """Merge every done job in stacking order with one review pause and one gate at the end (H185). A job that
-    doesn't merge cleanly (and any job built on it) is left out and listed; the rest go on (T218)."""
+    doesn't merge cleanly (a conflict, a question, a failed check), and any job built on it, is left out and listed
+    with its MERGE_JOB.py command; the rest go on (T218). A failed batch gate resets main, after rerunning each newly
+    failing test file on main and on every job's branch and printing "triage: <file> fails on <job> by itself" (or
+    already fails on main, or only fails together) (H321)."""
     if "-h" in argv or "--help" in argv:
         print("integrate.py --batch [--push] [--yes] [--dry-run] [--continue [--regate]] [--as <name>] [--no-gate]\n\n"
               + (batch_main.__doc__ or ""))

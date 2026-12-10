@@ -25,10 +25,8 @@ answer from the code (P90).
   all work is paused (P74), or at once on a stale job or a failed launch. Run it again after each wake, and after
   each start-up or clear. (`WAIT_FOR_THE_NEXT_JOB.py` still wakes on the next single queue event, when you want that.)
 - Each wake, one command: `INTEGRATOR_TICK.py --as <session>` lists the jobs that need you, each with its command.
-- The hopper (P78, P74, P75): it launches one job at a time by quota (`Pace:` in `BOARD.md`), stacks overlapping Ready
-  jobs on `done` branches, and lets questions idle without holding the queue. It brings in an integrator only when
-  all work is paused, and never a second one while one is open: it wakes the open one in its window instead
-  (William, 2026-12-01). It relaunches a launched coder that never took its job.
+- The hopper (P78, P74, P75) launches the jobs by quota (`Pace:` in `BOARD.md`) and wakes or brings in an integrator
+  when all work pauses (William, 2026-12-01); what it does is in `RUN_THE_HOPPER.py --help`.
 - Kill switch: `STOP_THE_HOPPER.py <session> "<reason>"` (William, 2026-11-28; lock holder or watcher only, P81).
   Give the reason so nobody restarts a hopper stopped on purpose; restart with `RUN_THE_HOPPER.py --window`.
 - On William's word, the watcher or you open a new integrator with `START_AN_INTEGRATOR.py`. A hopper-started
@@ -54,30 +52,25 @@ answer from the code (P90).
   stop). For a brief with a "What can fail" section, check that each case has its named check, and that the check
   fails without the change where it can (P42).
 - Merge what's good with `MERGE_JOB.py <branch> --as <name> --push --yes` (P20, P49); it runs the day gate (P98,
-  `docs/testing.md`). When the batch is submitted, merge all `done` jobs at once with `MERGE_THE_BATCH.py` (T218):
-  a job that doesn't merge cleanly is left out with its `MERGE_JOB.py` command, and the rest merge. To let William
-  watch a merge, wrap it in `run_in_window.py`.
+  `docs/testing.md`). When the batch is submitted, merge all `done` jobs at once with `MERGE_THE_BATCH.py` (T218).
+  To let William watch a merge, wrap it in `run_in_window.py`.
 - A failed gate: fix it and `MERGE_JOB.py --continue --regate`. Flaky and recurring checks by count:
   `jq -r '.failed[]' .git/napkin-gate-verdicts.jsonl | sort | uniq -c | sort -rn`.
 - Put back a job that fails review or the gate with `RETURN_JOB.py`; hand one to another agent with `job.py reassign`
   (P63).
 - Placeholder IDs (T74) are numbered at merge; jobs you write on main get numbers with `NUMBER_A_NEW_ID.py` before
   committing.
-- Results (T91, P17): the merge commits each response's `Result:` to its Work list file; a response without one is
-  yours to record. A Work list item goes `Done` only when the brief says `Completes: T<n>` (P92) or you pass
-  `--status T<n>=Done`. Follow-ups (P26) land in `docs/follow-ups.md`; clear one in the commit that does it.
-  `For the integrator:` and `Behaviour choices:` lines (P103) print under "for you now:": flag the latter in
-  William's summary. A merge finished outside `integrate.py`: `job.py merged <ID>`.
+- Results (T91, P17, P92): a response without a `Result:` line is yours to record; pass `--status T<n>=Done` when an
+  item is done and its brief had no `Completes: T<n>`. Clear a follow-up (P26) in the commit that does it. Flag
+  `Behaviour choices:` lines (P103) in William's summary. A merge finished outside `integrate.py`: `job.py merged <ID>`.
 - Small fixes (P22): merge and push the standing `small-fixes` (and `codex/small-fixes`) branch when the gate passes,
   without asking; list the fixes for William at the end of the session.
 
 ## Job metrics (T186)
-Merges record each job in `docs/metrics/jobs.jsonl`, its reading cost in `tests/reading_cost.json` (H339) and the
-often-missed files in `docs/metrics/coupling.json` (H341), which the board check shows as advice beside a brief's
-Touches. A missed row: `job_metrics.py record H0NN`, then commit. `job_metrics.py card` shows the last 20 jobs against
-the 20 before. Mark a viewport prediction `# P21 prediction: <id>` and name `P21 <id>` and FreeCAD in its comparison
+Merges record them (`job_metrics.py --help`). A missed row: `job_metrics.py record H0NN`, then commit; the scorecard:
+`job_metrics.py card`. Mark a viewport prediction `# P21 prediction: <id>` and name `P21 <id>` and FreeCAD in its comparison
 test, then run `test_inventory.py`, so the scorecard counts it. Commit mutation findings in `docs/follow-ups.md`
-before the next merge. The periodic review shows in William's to-dos; its cadence is in `tools/hopper_settings.toml`.
+before the next merge. The periodic review shows in William's to-dos.
 Token use: `../../09_Tools/MEASURE_TOKEN_USE.py` (outside the sandbox).
 
 ## Writing jobs
@@ -158,7 +151,6 @@ Token use: `../../09_Tools/MEASURE_TOKEN_USE.py` (outside the sandbox).
   updates a response asks for go in a commit of their own after the merge.
 - A branch whose conflict integrate.py can't settle: it aborts, merges main into the branch in its worktree and leaves
   the markers there (H334). Settle and commit them there, then merge again.
-- Two jobs that each bump PROTOCOL_VERSION to the same number merge silently: bump the later one by one (A35).
 - A merge that brings a new version of a tool integrate.py imports (number_ids, job) runs the old one for that
   merge: check its effect.
 - `job.py take` with no job id takes the next Ready job for this session: an integrator never runs it.

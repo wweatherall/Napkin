@@ -86,7 +86,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H413 | small | **Ready** | tools/README.md: one line per tool; the details live in each tool's --help | [H413](docs/handoff/H413-tools-readme-one-line.md) |  |
 
 <!-- end of job table -->
 
