@@ -86,6 +86,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H414 | large | **Ready** | Hole tool: one click places a FreeCAD PartDesign Hole, with wood-screw presets (T311) | [H414](docs/handoff/H414-hole-tool.md) |  |
+| H415 | medium | **Ready** | Board history: a cut made while stepped back keeps later fillets on their own edges; full breadcrumb | [H415](docs/handoff/H415-history-fillet-edges.md) |  |
 
 <!-- end of job table -->
 
