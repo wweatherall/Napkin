@@ -825,3 +825,7 @@
 ### 2026-12-10 13:00 — H420 (claude, claude-larch-1210-125804, first submit)
 - **How was working on this job in our code base?** Clear brief; but the worktree started behind main, so H418/H419's entries were missing until I fast-forwarded (the handoff file, untracked, blocked it until removed).
 - **Any improvements you can think of?** GET_A_JOB could branch a digest job from current main (or check every listed key is present in the worktree's worker-feedback.md) so the entries are there on arrival.
+
+### 2026-12-10 13:15 — H422 (claude, claude-spruce-1210-131203, first submit)
+- **How was working on this job in our code base?** Clear, well-scoped brief with line numbers that were right; the new --help check paid for itself on its first run by finding four tools that print help but exit non-zero.
+- **Any improvements you can think of?** When a brief adds a check over existing tools, say up front that fixes the check turns up in those tools are in scope (P73), so the worker needn't weigh whether to ask.
