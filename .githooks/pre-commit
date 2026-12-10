@@ -13,6 +13,12 @@ if git diff --cached --name-only | grep -q "^03_Past_Decisions/rulings/\|^03_Pas
   [ -d 03_Past_Decisions/rulings ] && git add 03_Past_Decisions/rulings
   python3 02_Habits/WHEN_THE_LOG_IS_COMMITTED_TIDY_IT.py --check || exit 1
 fi
+# A brief this commit adds on main gets what BUILD_THE_TOUCHES finds its Touches missing (H412). Only new files, so
+# a later hand edit stands. Fail-open: a problem prints one line and never stops the commit.
+if [ "$(git branch --show-current)" = main ] &&
+   git diff --cached -M --diff-filter=A --name-only | grep -q "^docs/handoff/"; then
+  python3 tools/handoff.py fill --staged 2>/dev/null || echo "Touches not filled in (tools/handoff.py fill failed); the commit goes on"
+fi
 # A staged job brief's Touches must name real paths.
 if git diff --cached --name-only | grep -q "^docs/handoff/"; then
   python3 tools/handoff.py check --staged || exit 1

@@ -10,6 +10,8 @@ entry template; the lists of open and archived entries are printed here when ask
                                             a file and was answered inline (on a branch made before T77) updates its
                                             file, if only responses were added
   python3 tools/handoff.py check [H037 ...]  validate Touches (all open and queued entries by default)
+  python3 tools/handoff.py fill --staged     add to each brief this commit adds what BUILD_THE_TOUCHES finds its
+                                            Touches missing, with reasons (the pre-commit hook runs it on main)
   python3 tools/handoff.py overlaps          list files two open jobs both touch (P11; queued jobs don't count); exit 1 if any
   python3 tools/handoff.py archive H037 [--commit | --push]
                                             move the entry to the bottom of docs/handoff-archive.md, word for word;
@@ -373,6 +375,81 @@ def check_touches(root, ids=(), staged=False):
     return problems
 
 
+TOUCHES_LINE = re.compile(r"(?ms)^Touches:(.*?)(?=\n\s*\n|\Z)")
+FILLED = "Added when it went on the board: "
+
+
+def missing_touches(root, name, text):
+    """[(path, reason)] that BUILD_THE_TOUCHES finds and the brief's Touches leaves out: callers and pinned files
+    (a new op's or tool's pins, PROTOCOL_VERSION), not tests that only cover a listed file; and a probe or spike
+    brief's probes/<ID>-<what>/ folder (H409). Shared by job.py's "Touches may be missing" and fill_staged."""
+    from pathlib import Path
+    import brief_touches
+    m = TOUCHES_LINE.search(text)
+    if not m:
+        return []
+    listed = m.group(1)
+    paths = sorted({p for p in re.findall(r"[\w./-]+\.(?:py|gd|sh|md|json)", listed)
+                    if os.path.isfile(os.path.join(root, p))})
+    # "new op" / "new tool" in prose, not quoted as a name (`new op`, --new-op): H412's own brief only names them.
+    flags = dict(new_op=bool(re.search(r"(?<![-`])\bnew op\b(?!`)", text)),
+                 protocol="PROTOCOL_VERSION" in listed or "docs/protocol.md" in listed,
+                 new_tool=bool(re.search(r"(?<![-`])\bnew tool\b(?!`)", text)))
+    found = brief_touches.build_touches(Path(root), paths, **flags)["entries"]
+    out = [(p, next(r for r in e["reasons"] if not r.startswith("test covering")))
+           for p, e in sorted(found.items())
+           if p not in listed and not all(r.startswith("test covering") for r in e["reasons"])]
+    jid = name.split("-")[0]
+    if re.search(r"(?m)^Kind: (?:spike|probe)\b", text) or f"probes/{jid}-" in listed:
+        if not re.search(rf"probes/{re.escape(jid)}-[\w.-]+/", listed):
+            named = re.search(rf"probes/{re.escape(jid)}-([\w-]+)", listed)
+            what = named.group(1) if named else re.sub(r"-(?:spike|probe)$", "", name[len(jid) + 1:-3]) or "probe"
+            out.append((f"probes/{jid}-{what}/", "new: its probe folder, probes/README.md"))
+    return out
+
+
+def add_to_touches(text, missing):
+    """The brief with one closing sentence in its Touches paragraph naming each missing path and why."""
+    m = TOUCHES_LINE.search(text)
+    if not m or not missing:
+        return text
+    head = m.group(0).rstrip()
+    end = m.start() + len(head)
+    stop = "" if head.endswith((".", ";")) else "."
+    added = FILLED + ", ".join(f"{p} ({why})" for p, why in missing) + "."
+    return text[:end] + stop + " " + added + text[end:]
+
+
+def fill_staged(root, out=print):
+    """For each brief a commit adds (a new file, Status open or queued), write in what missing_touches finds and
+    stage it again (H412). Only a new file, so a later hand edit stands. A brief with unstaged edits is left alone
+    (staging it would commit them). Fail-open: a problem prints one line and the commit goes on."""
+    try:
+        added = _git(root, "diff", "--cached", "-M", "--diff-filter=A", "--name-only", "-z", "--", FOLDER).stdout
+        for path in added.split("\0"):
+            if os.path.dirname(path) != FOLDER or not path.endswith(".md"):
+                continue
+            name = os.path.basename(path)
+            staged = _git(root, "show", f":{path}").stdout
+            meta = next((l for l in staged.splitlines() if l.startswith("Author:")), "")
+            if not ID.match(name) or not re.search(r"(?:^| \| )Status: (?:open|queued)(?=\s|$)", meta):
+                continue
+            full = os.path.join(root, path)
+            with open(full, encoding="utf-8") as f:
+                if f.read() != staged:
+                    out(f"{name}: Touches not filled in: it has unstaged edits")
+                    continue
+            missing = missing_touches(root, name, staged)
+            if not missing:
+                continue
+            with open(full, "w", encoding="utf-8") as f:
+                f.write(add_to_touches(staged, missing))
+            _git(root, "add", "--", path)
+            out(f"{name}: Touches + " + ", ".join(p for p, _ in missing))
+    except Exception as err:
+        out(f"Touches not filled in ({type(err).__name__}: {err}); the commit goes on")
+
+
 def _covers(a, b):
     """Does path a include path b (equal, a folder of it, or a glob over it)?"""
     if a == b:
@@ -443,6 +520,8 @@ def main():
         for problem in problems:
             print(problem)
         sys.exit(bool(problems))
+    elif args[:1] == ["fill"] and args[1:] == ["--staged"]:
+        fill_staged(root)
     elif args[:1] == ["overlaps"]:
         found = overlaps(root)
         for path, ids in found:
