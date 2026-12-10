@@ -149,6 +149,10 @@ Notes under the table:
 - Draft makes objects in the *active* document: call `App.setActiveDocument(self.doc.Name)` first.
 - Combined merges must be Part::MultiFuse: a Part::Fuse whose tool is a compound of overlapping pieces counts the
   overlap twice. A Part::Cut with a compound tool is right even when cutters overlap.
+- A dress-up whose edge is gone keeps it in Base as `?EdgeN` (1.1's element map): strip the `?` before
+  `getElement`, and treat it as lost.
+- `doc.commitTransaction` / `abortTransaction` close App's active transaction only if the document recorded a
+  change; a refused op leaves it open and the next undo lands in it. Close both (`Session._close_transaction`).
 - FreeCAD 1.1.4 is installed; don't work around bugs that 1.1.4 no longer has.
 
 ## Tests
