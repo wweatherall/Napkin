@@ -16,6 +16,10 @@ if [ ! -f "$f" ]; then
   echo "not found: $f" >&2
   exit 2
 fi
+# A scenario model isn't a test of its own: run it through the scenario test (H410, from H394's feedback).
+case "$f" in
+  worker/scenario/*.py) set -- --models "$(basename "$f")" "$@"; f=worker/test_scenario.py ;;
+esac
 . tools/featuretest.sh || exit 1
 . tools/gate.sh || exit 1
 set_test_tmpdir || exit 1
