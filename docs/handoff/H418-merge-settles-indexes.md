@@ -1,6 +1,6 @@
 ### H418 — Merges settle the probe index and the dependency map by themselves; saved patches keep their bytes
 
-Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: open | For: small
+Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: answered | For: small
 
 Kind: tools
 Brief effort: files_read=4 questions=0 revisions=0 full=true
@@ -42,3 +42,20 @@ Request:
 Checks: `tools/test_integrate.py`: two branches that each add a probe row and each change the dependency map merge
 one after the other without stopping, and the map equals a fresh build; plant the fault (no union, no rebuild) first
 and see them stop. `python3 tools/job.py test`.
+
+Response — sonnet-coder (Claude, claude-cedar-1210-124414), 2026-12-10:
+Branch claude/h418-merge-settles-indexes, commit 6fdc11fe. `.gitattributes`: `probes/README.md merge=union` and
+`*.patch -text`, each with a comment. `integrate.py settle_conflicts`: a conflict in `docs/dependency-map.md` is
+rebuilt with `dependency_map.render_map` after every other conflict is settled (and only if none is left), then the
+merge goes on; module docstring says so. Patches: re-saved with CRLF body lines per file, by the endings of FreeCAD
+main's own copy; `git apply --check` against `/Users/Will/fc-scratch/src` failed in TestDocument.py (the PR branch
+already holds the change), so I checked against `git show origin/main:<file>` copies in a scratch folder: both
+apply, and the old LF copies fail there. `docs/integrator.md` Traps: one line naming the shared files that settle
+themselves. Verified: tools/test_integrate.py 6c: two branches each adding a probe row and a tools/ file (so each
+changes the map) merge one after the other with no stop, rows adjacent with no blank line or marker, map equal to a
+fresh build, nothing left staged; with the old integrate.py planted back those 3 checks fail; two further checks keep
+the faults planted (no union line, no rebuild) and see the merge stop. INTEGRATE TESTS 129 passed; quick test passed.
+Changed from the brief: it said add `\r` to every body line, as the integrator did; I added it only for files that
+are CRLF on FreeCAD main; `src/App/Document.pyi` (in undo-stack-size.patch) is LF there, so its hunk with `\r`
+would not apply.
+Result: 6fdc11fe; INTEGRATE TESTS 129 passed, quick test passed; probe table settles by union, dependency map by rebuild, the H349 patches apply to FreeCAD main again.
