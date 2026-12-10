@@ -825,3 +825,7 @@
 ### 2026-12-10 13:00 — H420 (claude, claude-larch-1210-125804, first submit)
 - **How was working on this job in our code base?** Clear brief; but the worktree started behind main, so H418/H419's entries were missing until I fast-forwarded (the handoff file, untracked, blocked it until removed).
 - **Any improvements you can think of?** GET_A_JOB could branch a digest job from current main (or check every listed key is present in the worktree's worker-feedback.md) so the entries are there on arrival.
+
+### 2026-12-10 13:17 — H423 (claude, claude-birch-1210-131529, first submit)
+- **How was working on this job in our code base?** Brief was clear and small; the H422 digest line and AGENTS.md's 'Rules for one part live in its guide' told me where duplicates would hurt. Nothing missing.
+- **Any improvements you can think of?** Fix the two real copies (sync(ops) and Units in AGENTS.md: point to the folder guides) and make the two folder-guide headers agree on AGENTS.md; then this could become a gate at --ratio 0.8 with an allow-list for pointer lines.
