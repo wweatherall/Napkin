@@ -17,9 +17,9 @@ worktree (T102).
    the file later (a returned job comes first). Nothing Ready: run `python3 tools/GET_A_JOB.py --wait` in the
    background; if it gives up (20 min), tell William.
 2. Read the Notes at the bottom for anything addressed to you. Follow the brief's `Reading path:` and batch
-   independent searches and file-slice reads in one turn; skip reading `CLAUDE.md` unless a rule isn't already covered
-   by `startup.py`, `BOARD.md` and your brief.
-3. Change only the files on the job's Touches line; to touch another, ask first, in chat and your response (P45).
+   independent searches and file-slice reads in one turn; read `AGENTS.md` only for a rule `startup.py`, `BOARD.md`
+   and your brief don't cover (Claude loads it by itself).
+3. Work in the files on the job's Touches line; for any other file, step 5 says when to just do it and when to ask (P104).
    One exception (P46): a `tools/test_*.py` check that only asserts on output your job changes (a message, a
    printed line) you update without asking, and name it in a `Changed from the brief:` line.
    A job on our own workflow tools (tools/, 02_Habits/) writes no new tests (G15), except for the merge, the
