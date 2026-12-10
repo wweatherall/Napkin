@@ -2265,11 +2265,6 @@ def touches_gaps(top, st, out=print):
     pinned files (a new op's registry, the protocol constants), not tests that merely cover it. Shown to whoever
     rebuilds the board, so a hand-written Touches gets checked without anyone remembering to (William, 2026-12-04;
     recall was 44% over H277-H286). Fail-open: a problem here never stops the board."""
-    try:
-        from pathlib import Path
-        import brief_touches
-    except Exception:
-        return
     folder = os.path.join(top, handoff.FOLDER)
     for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
         jid = name.split("-")[0]
@@ -2279,21 +2274,15 @@ def touches_gaps(top, st, out=print):
             text = open(os.path.join(folder, name), encoding="utf-8").read()
             if not re.search(r"(?m)\| Status: open\b", text):
                 continue
-            m = re.search(r"(?ms)^Touches:(.*?)(?=\n\n)", text)
+            m = handoff.TOUCHES_LINE.search(text)
             if not m:
                 continue
             listed = m.group(1)
             paths = sorted({p for p in re.findall(r"[\w./-]+\.(?:py|gd|sh|md|json)", listed)
                             if os.path.isfile(os.path.join(top, p))})
-            flags = dict(new_op=bool(re.search(r"\bnew op\b", text)),
-                         protocol="PROTOCOL_VERSION" in listed or "docs/protocol.md" in listed,
-                         new_tool=bool(re.search(r"\bnew tool\b", text)))
-            found = brief_touches.build_touches(Path(top), paths, **flags)["entries"]
+            missing = [f"{p} ({why})" for p, why in handoff.missing_touches(top, name, text)]
         except Exception:
             continue
-        missing = [f"{p} ({next(r for r in e['reasons'] if not r.startswith('test covering'))})"
-                   for p, e in sorted(found.items())
-                   if p not in listed and not all(r.startswith("test covering") for r in e["reasons"])]
         if missing:
             out(f"{jid} Touches may be missing: " + ", ".join(missing))
         for line in coupling_companions(top, paths, listed)[:5]:

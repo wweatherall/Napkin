@@ -17,3 +17,4 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H409 (2026-12-10): T311's Hole tool, then the shader preview; STL export doesn't exist yet (only GLB/STEP).
 - H408 (2026-12-10): FreeCAD's dress-ups name edges by number (`Edge5`); a cut made while stepped back can renumber the edges a later fillet rounds, so it may round a different edge or fail. Failing is flagged and refused going forward; rounding a different edge isn't caught. Re-finding the fillet's edges by geometry when going forward (as `fillet.py` does at apply) would fix it.
 - H408 (2026-12-10): `naming._history` still leaves fillet/chamfer/loft/sweep/profile steps out of the breadcrumb that groups and rows show.
+- H412 (2026-12-10): tools/README.md could mention `handoff.py fill` in handoff's one line, if the integrator wants it there.

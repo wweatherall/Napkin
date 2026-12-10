@@ -29,6 +29,7 @@ PINS = {
         ("viewport/test_tool_context.gd", None, "pins tool context"),
         ("viewport/test_tools.gd", None, "pins tools"),
         ("viewport/tools/push_tool.gd", None, "pins tool pattern"),
+        ("viewport/tools/tool.gd", None, "the base every tool extends, H410"),
         ("viewport/tools/CLAUDE.md", None, "tool guide"),
     ],
     "protocol": [
