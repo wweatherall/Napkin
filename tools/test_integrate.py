@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -461,6 +462,66 @@ sh(root, "git", "checkout", "-q", "main")
 rc, said = run_integrate("agent/no-board", "--as", "tester", "--no-gate")
 check("board clean merge: branch not touching BOARD.md leaves it untouched and says nothing",
       rc == 0 and open(os.path.join(root, "BOARD.md")).read() == board2 and "kept main's" not in said, said)
+shutil.rmtree(root)
+
+# 6c. Shared files that settle themselves (H418): two branches that each add a probe row (probes/README.md,
+#     merge=union) and each change the dependency map (rebuilt by dependency_map.py) merge one after the other
+#     without stopping, and the map equals a fresh build. Planted faults (no union line, no rebuild) stop them.
+import dependency_map
+from pathlib import Path
+PROBES = "# Probes\n\n| Folder | What | Findings |\n|---|---|---|\n| H001-x | x | its README |\n"
+
+
+def self_settling_repo(attributes):
+    root = repo()
+    write(root, ".gitattributes", attributes)
+    write(root, "tools/a.py", "A = 1\n"); write(root, "tools/b.py", "B = 1\n")
+    write(root, "probes/README.md", PROBES)
+    write(root, dependency_map.OUTPUT, dependency_map.render_map(Path(root)))
+    sh(root, "git", "add", "-A"); sh(root, "git", "commit", "-qm", "map and probes")
+    for name, uses in (("c", "a"), ("d", "b")):
+        sh(root, "git", "checkout", "-qb", f"agent/{name}", "main")
+        write(root, f"tools/{name}.py", f"import {uses}\n")
+        write(root, "probes/README.md", PROBES + f"| H00{name}-{name} | {name} | its README |\n")
+        write(root, dependency_map.OUTPUT, dependency_map.render_map(Path(root)))
+        sh(root, "git", "add", "-A"); sh(root, "git", "commit", "-qm", f"{name}: probe and code")
+    sh(root, "git", "checkout", "-q", "main")
+    integrator.take(integrator.lock_path(root), "tester", out=lambda *a: None)
+    return root
+
+
+UNION = "* text=auto\nprobes/README.md merge=union\n"
+root = self_settling_repo(UNION)
+rc1, said1 = run_integrate("agent/c", "--as", "tester", "--no-gate")
+rc2, said2 = run_integrate("agent/d", "--as", "tester", "--no-gate")
+probes = open(os.path.join(root, "probes/README.md")).read()
+dep = open(os.path.join(root, dependency_map.OUTPUT)).read()
+check("self-settling: two branches each adding a probe row and changing the map merge one after the other",
+      rc1 == 0 and rc2 == 0 and "settled docs/dependency-map.md" in said2, said1 + said2)
+check("self-settling: the probe table keeps both rows, adjacent (no blank line or marker between them)",
+      probes.endswith("| H00c-c | c | its README |\n| H00d-d | d | its README |\n") and "<<<<<<<" not in probes
+      and "\n\n|" not in probes.split("|---|")[1], probes)
+check("self-settling: the map equals a fresh build of the merged code",
+      dep == dependency_map.render_map(Path(root)) and "tools/c.py" in dep and "tools/d.py" in dep, dep)
+check("self-settling: nothing left staged or half-merged",
+      sh(root, "git", "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode != 0
+      and not sh(root, "git", "status", "--porcelain", "--untracked-files=no").stdout.strip())
+shutil.rmtree(root)
+root = self_settling_repo("* text=auto\n")             # planted fault: no union line
+run_integrate("agent/c", "--as", "tester", "--no-gate")
+rc, said = run_integrate("agent/d", "--as", "tester", "--no-gate")
+check("planted fault: without merge=union the probe rows stop the merge", rc == 1 and "probes/README.md" in said, said)
+shutil.rmtree(root)
+root = self_settling_repo(UNION)                         # planted fault: the map isn't rebuilt
+real_map = integrate.dependency_map
+integrate.dependency_map = types.SimpleNamespace(OUTPUT="not/the-map.md", render_map=real_map.render_map)
+try:
+    run_integrate("agent/c", "--as", "tester", "--no-gate")
+    rc, said = run_integrate("agent/d", "--as", "tester", "--no-gate")
+finally:
+    integrate.dependency_map = real_map
+check("planted fault: without the rebuild the map's conflict stops the merge",
+      rc == 1 and dependency_map.OUTPUT in said, said)
 shutil.rmtree(root)
 
 # 7. Trace the actual steps through main(), including the brief-change pause and --continue. The names below are
