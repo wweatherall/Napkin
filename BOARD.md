@@ -86,6 +86,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H411 | medium | **Ready** | Guides cleanup: one copy of each rule, AGENTS.md shared, a testing manual, a shorter integrator.md | [H411](docs/handoff/H411-guides-cleanup.md) |  |
 
 <!-- end of job table -->
 
