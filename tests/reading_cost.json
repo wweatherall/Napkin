@@ -29757,6 +29757,88 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H412",
+      "merge_date": "2026-12-10",
+      "merge_commit": "522da9389814b07107ef75e17ae930172c0b5bcd",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "tools/process",
+      "files_changed": {
+        ".githooks/pre-commit": 6,
+        "BOARD.md": 3,
+        "docs/dependency-map.md": 6,
+        "docs/follow-ups.md": 1,
+        "docs/handoff-archive.md": 70,
+        "docs/handoff/H412-touches-by-themselves.md": 42,
+        "docs/worker-feedback.md": 4,
+        "tools/brief_touches.py": 1,
+        "tools/handoff.py": 79,
+        "tools/job.py": 15,
+        "tools/test_handoff.py": 158
+      },
+      "changed_file_count": 11,
+      "lines_changed": 385,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "c7b1935c-5cc5-4fc2-847a-85c08f3866af",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796914856.2508538,
+          "ended": 1796915032.579604
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "tools/brief_touches.py",
+        "tools/handoff.py",
+        "tools/job.py",
+        "tools/test_test_scope.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 3,
+          "unique": 857,
+          "repeated": 36
+        },
+        "tests": {
+          "files": 1,
+          "unique": 30,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 1,
+          "unique": 12,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 7,
+      "searches_with_unattributed_output": 22,
+      "tokens_before_first_edit": 759133,
+      "tokens_total": 1866372,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 16,
+        "search": 22,
+        "edit": 11,
+        "other": 22
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 3
     }
   ]
 }
