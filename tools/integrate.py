@@ -47,6 +47,8 @@ BOARD.md's job table is generated (tools/job.py board): a conflict in it is sett
 conflict — or a clean BOARD.md merge where the branch changed BOARD.md (H091) — main's Order line, "## Jobs"
 section (the table) and "## Notes" (the integrator's) are kept; any other section the branch alone changed is the
 branch's; both changing one stops the merge (H073).
+docs/dependency-map.md is generated too (tools/dependency_map.py): a conflict in it is settled by rebuilding it from
+the merged code (H418); probes/README.md's table settles itself in git (merge=union in .gitattributes).
 What it leaves to the integrator: reviewing the branch first, and a Result line a response didn't give."""
 from dataclasses import dataclass, field
 import json
@@ -941,9 +943,13 @@ def settle_conflicts(s):
     moved_rulings = {sort_decision_log.RULINGS_DIR + "/" + ident + ".md"
                      for ident in sort_decision_log.move_process_rulings(root, out=say)} | set(briefs)
     # Before staging anything: staging clears git's "unmerged" mark even with conflict markers still in a file.
-    left = [f for f in conflicts if f not in (handoff.HANDOFF, LOG, ARCHIVE, job.BOARD) and f not in moved_rulings]
+    left = [f for f in conflicts if f not in (handoff.HANDOFF, LOG, ARCHIVE, job.BOARD, dependency_map.OUTPUT)
+            and f not in moved_rulings]
     if left:
         move_conflict_to_branch(s, left); return s.stop(1)
+    if dependency_map.OUTPUT in conflicts:      # generated: the generator's answer, from the merged code (H418)
+        open(os.path.join(root, dependency_map.OUTPUT), "w", encoding="utf-8").write(dependency_map.render_map(Path(root)))
+        say(f"settled {dependency_map.OUTPUT} (rebuilt by tools/dependency_map.py from the merged code)")
     marked = [f for f in conflicts if has_markers(os.path.join(root, f))]
     if marked:
         move_conflict_to_branch(s, marked); return s.stop(1)

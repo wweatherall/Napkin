@@ -86,8 +86,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H418 | small | **Ready** | Merges settle the probe index and the dependency map by themselves; saved patches keep their bytes | [H418](docs/handoff/H418-merge-settles-indexes.md) |  |
-| H419 | medium | **Ready** | A failed op mustn't leave its FreeCAD transaction open (one undo step too few) | [H419](docs/handoff/H419-failed-op-transaction.md) |  |
+| H419 | medium | **Done**: for review (claude) | A failed op mustn't leave its FreeCAD transaction open (one undo step too few) | [H419](docs/handoff/H419-failed-op-transaction.md) |  |
 
 <!-- end of job table -->
 

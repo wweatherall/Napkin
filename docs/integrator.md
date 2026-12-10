@@ -154,3 +154,5 @@ Token use: `../../09_Tools/MEASURE_TOKEN_USE.py` (outside the sandbox).
 - A merge that brings a new version of a tool integrate.py imports (number_ids, job) runs the old one for that
   merge: check its effect.
 - `job.py take` with no job id takes the next Ready job for this session: an integrator never runs it.
+- Shared files that settle themselves: `docs/worker-feedback.md` and `probes/README.md` (git keeps both sides),
+  `BOARD.md`'s job table and `docs/dependency-map.md` (rebuilt by integrate.py); `*.patch` keeps its bytes (H418).
