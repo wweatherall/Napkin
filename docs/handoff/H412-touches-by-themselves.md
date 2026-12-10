@@ -1,6 +1,6 @@
 ### H412 — Touches fill themselves in when a brief goes on the board
 
-Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: open | For: medium
+Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: answered | For: medium
 Kind: tools
 Brief effort: files_read=5 questions=0 revisions=0 full=true
 
@@ -40,3 +40,28 @@ What can fail:
 - The hook blocks a commit. Check: a test where `build_touches` raises still commits.
 
 Checks: the two tests above; `python3 tools/job.py test`.
+
+**Response** (2026-12-10, claude-ash-1210-090052 / sonnet-coder, branch claude/h412-touches-by-themselves, a919effb):
+`tools/handoff.py fill --staged` (run by `.githooks/pre-commit` on main, before `check --staged`) takes each brief the
+commit adds (`git diff --cached -M --diff-filter=A`, Status open or queued), asks `missing_touches` what's missing, and
+closes the Touches paragraph with one sentence: "Added when it went on the board: tools/b.py (caller of
+tools/a.py:f), ...", then restages the file. The sentence keeps added paths together, so removing them by hand is one
+cut. `missing_touches` is now the one place the gap logic lives: `job.py touches_gaps` calls it, so "Touches may be
+missing" on the board reads exactly as before. Tests only covering a listed file are left out; a `Kind: spike|probe`
+brief (or one naming `probes/<ID>-...`) gets `probes/<ID>-<what>/ (new: its probe folder, probes/README.md)`, <what>
+from a listed probe file, else the brief's file name less `-spike`. `viewport/tools/tool.gd` joined the new-tool pins.
+Fail-open twice: `fill_staged` catches everything and prints one line; the hook's `|| echo` covers a crash.
+Verified: `tools/test_handoff.py` (20 checks) runs the real hook in a scratch repo with a stub `brief_touches`: new
+brief filled and committed with the working file matching; a path removed by hand stays gone on the next commit; a
+raising `build_touches` still commits with one line; spike folder and tool.gd; off main nothing; a brief with unstaged
+edits is left alone. Replayed on H409's brief: adds `probes/H409-thread-preview/`. `touches_gaps` run on today's board.
+Changed from the brief: new file tools/test_handoff.py; the brief named it for its two checks (P73).
+Changed from the brief: "derive the flags as touches_gaps does"; `new op` / `new tool` now count only in prose, not
+when quoted in backticks or as `--new-op`; H412's own brief named both and got 15 op/tool pins, harmless as a
+printed hint, wrong once written into the brief.
+Behaviour choices: a brief added with unstaged edits is not filled (printed line instead), since staging it would
+commit half-written text; G09.
+Behaviour choices: "adds" means a new file with rename detection on, so a brief renamed at merge (number_ids
+H-new-N -> H412) isn't refilled; a worker's H-new brief therefore isn't filled on merge; C03 (one rule, by hand stays).
+Follow-up: tools/README.md could mention `handoff.py fill` in handoff's one line, if the integrator wants it there.
+Result: a919effb; quick test passed (tools scope, HANDOFF TESTS 20 passed, INTEGRATE 123 passed); new briefs on main get their missing Touches written in by the pre-commit hook
