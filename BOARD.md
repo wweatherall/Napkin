@@ -89,6 +89,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H414 | large | In progress (claude since 11:37) | Hole tool: one click places a FreeCAD PartDesign Hole, with wood-screw presets (T311) | [H414](docs/handoff/H414-hole-tool.md) |  |
 | H415 | medium | **Ready** | Board history: a cut made while stepped back keeps later fillets on their own edges; full breadcrumb | [H415](docs/handoff/H415-history-fillet-edges.md) |  |
 | H416 | large | **Ready** | A board's own undo tree, with merging (T323): design first | [H416](docs/handoff/H416-undo-tree-design.md) |  |
+| H417 | small | **Ready** | handoff.py: the Touches note it writes mustn't fail its own check; README names fill | [H417](docs/handoff/H417-touches-fill-note.md) |  |
 
 <!-- end of job table -->
 

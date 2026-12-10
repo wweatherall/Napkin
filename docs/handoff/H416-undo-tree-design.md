@@ -47,7 +47,15 @@ Request: write `docs/proposals/T323-undo-tree.md`, with a probe. Nothing built.
    keep the old future: later features kept in the Body past Tip, and the old future kept only as Napkin ops in the
    journal and replayed. Report the time each takes and what the .FCStd looks like afterwards (G14: does it read
    like a person made it?).
-3. **Merging (U03).** What "re-applied the same way where FreeCAD allows" means step by step: which steps go across
+3. **Merging (U03).** Start from William's idea (2026-12-10, his words): *"the way to get branches merging is
+   maybe to really leverage FreeCAD's ability to stack actions and keep aware of different parts. like, you could
+   almost just run the commands that need to get merged in on top of the item as it is and see what happens. Now,
+   this is not a complete solution, and there will need to be protections in place, but I think it does offer some
+   possible shortcuts here."* So: probe replaying the other branch's Napkin ops on top of the board as it is now
+   (in a scratch copy of the document, or inside an undo transaction that can be taken back whole), then judging
+   the result: which ops land as they would have, which land differently, which fail. Name the protections that
+   make this safe (what is checked before, what is compared after, how a bad result is taken back with nothing
+   left behind, G10) and how far this shortcut gets before something more is needed. Then: what "re-applied the same way where FreeCAD allows" means step by step: which steps go across
    by themselves, which are flagged (U03: shared definitions, arrays, mirrors, ties, the same feature), and what
    the preview shows before anything changes (G13). A step that won't go across says why and leaves nothing behind
    (G10).
