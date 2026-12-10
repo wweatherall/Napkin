@@ -785,3 +785,7 @@
 ### 2026-12-10 06:56 — H408 (claude, 54ce113e-1817-4c93-b672-be9fddce3f10, first submit)
 - **How was working on this job in our code base?** Good. The H405 probe and proposal meant the FreeCAD side was mostly decided before I began, and the brief's line numbers were right. The one surprise FreeCAD sprang (a failing feature past Tip stops its Body recomputing, so the board kept its old shape) showed up in the first scenario run, because the scenario checked volumes, not just statuses. The viewport's existing seams (doc signals, the panel's edit_requested, the presenter's remembered states) took the new pieces without strain.
 - **Any improvements you can think of?** worker/test_op_contracts.py and scenario/99_op_registry.py both pin the op list, so every new op touches them outside Touches; brief_touches.py could add them for any brief with a new op. The scenario context could offer a tmp(name) helper (I guessed ctx.tmp and it isn't there). The quick runner's --shots made checking the ghost and the panel font easy; worth naming in BOARD.md's checklist for UI jobs.
+
+### 2026-12-10 07:10 — H410 (claude, b24b00a9-264c-4dfb-8b0f-c2b6eb2515c0, first submit)
+- **How was working on this job in our code base?** Quick reading job; the brief's 'don't read other entries' kept it lean. RUN_ONE_TEST's failure on a scenario file was an obscure 'No module named model', so I fixed it rather than only recommending.
+- **Any improvements you can think of?** A digest brief could list each entry's text inline (it already lists keys), saving the extraction step.
