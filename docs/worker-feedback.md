@@ -793,3 +793,7 @@
 ### 2026-12-10 08:06 — H411 (claude, claude-spruce-1210-080120, first submit)
 - **How was working on this job in our code base?** The brief's per-mark quotes made it easy; checking which rules BOARD.md already states took most of the reading, since AGENTS.md, CLAUDE.md and BOARD.md overlapped three ways.
 - **Any improvements you can think of?** BOARD.md step 3 (ask first, P45) now contradicts step 5 (P104); a guide-overlap check (a sentence appearing in two guides) could be a small script.
+
+### 2026-12-10 09:03 — H412 (claude, claude-ash-1210-090052, first submit)
+- **How was working on this job in our code base?** The brief was clear and the reading path was exactly right; the What can fail checks told me what to test first. The one thing I hit: the flag heuristic in touches_gaps fired on H412's own brief (it quotes `new op` and `new tool`), harmless when only printed, wrong once written in, so I tightened it.
+- **Any improvements you can think of?** A scratch-repo helper shared by the tools tests (test_integrate and now test_handoff each build their own git repo with hooks) would make hook tests a few lines each. tools/README.md's handoff line could name fill --staged.
