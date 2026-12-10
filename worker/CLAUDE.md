@@ -106,7 +106,7 @@ Notes under the table:
   `{body, a, b}` (`fillet.py fillet_edges`, found again in the board's current solid at every apply). Model space is Z-up mm.
 
 ## Sync, undo, saving
-- `sync(ops)`: keep the common prefix, take back the rest with FreeCAD undo, apply new ops (A23). FreeCAD's
+- `sync(ops)` is AGENTS.md's (A23). FreeCAD's
   command-line program keeps only 20 undo steps; further back, Session rebuilds (T10). It opens the newest
   in-memory autosave whose ops are a prefix of the target at or above the undo floor, then replays the suffix
   (T205). Session keeps up to three copies and 16 MiB of saved bytes per model, read from the atomic save.

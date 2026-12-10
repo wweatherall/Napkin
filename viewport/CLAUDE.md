@@ -2,7 +2,7 @@
 
 Godot 4.6, Compatibility renderer (on a Mac it draws through Metal; Forward+ hatches edges on thin faces, Q5).
 Everything you see and touch: tools, instant drafts, the confirmation wave, typed values, panels. FreeCAD is the
-evaluator; this side predicts. The top-level CLAUDE.md has the overview; docs/protocol.md the protocol
+evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/protocol.md the protocol
 (update it in the same commit when you change it). Tools have their own guide in `tools/CLAUDE.md`.
 
 ## Files
@@ -124,7 +124,6 @@ evaluator; this side predicts. The top-level CLAUDE.md has the overview; docs/pr
   boards aren't picked or snapped to.
 - Wood: painted boards use `wood.gdshader` (no UVs: laid out from world position along grain / across; end grain
   mirror-repeated). Board nodes are cached by mesh + material + grain, so a repaint rebuilds the look.
-- Units: model space is Z-up millimetres; Godot is Y-up metres (`m2g` / `g2m`).
 - Tools and tests `preload("res://main.gd")` for typing; main.gd `load()`s them at runtime (no preload cycle).
   No `class_name`: Godot run from the command line doesn't register new global class names.
 
