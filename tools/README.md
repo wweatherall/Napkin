@@ -24,7 +24,7 @@ when to use a tool. Each script is a thin wrapper around a library module in thi
 - `MERGE_THE_BATCH.py` — merge every `done` job with one review pause and one gate: `[--push] [--yes]` (`integrate.py --batch`). (`--help`)
 - `HOLD_THE_INTEGRATOR_LOCK.py` — `<session> [--william] [--archive <ID> --push]` takes the integrator lock (`integrator.py take`). (`--help`)
 - `QUEUE_A_JOB.py` — `"text" --covers "files" --slug name [--after ...] [--no-push]` adds a Work list item and a `docs/proposals/<ID>-<slug>.md` stub, commits and pushes (C13).
-- `ARCHIVE_A_FINISHED_JOB.py` — `<ID> [--push]` archives a resolved handoff entry (`handoff.py archive`; `handoff.py list` lists). (`--help`)
+- `ARCHIVE_A_FINISHED_JOB.py` — `<ID> [--push]` archives a resolved handoff entry (`handoff.py archive`; `handoff.py list` lists; `handoff.py fill` writes a new brief's missing Touches from the commit hook). (`--help`)
 - `CHECK_JOBS_DONT_OVERLAP.py` — check open jobs for overlapping `Touches` (`handoff.py overlaps`). (`--help`)
 - `BUILD_THE_TOUCHES.py` — build a brief's `Touches:` line from the dependency map, test coverage and pins (`brief_touches.py`). (`--help`)
 - `READ_WILLIAMS_FEEDBACK.py` — list William's saved feedback bundles; `--latest` reads the newest. (`--help`)

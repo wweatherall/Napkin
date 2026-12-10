@@ -86,14 +86,15 @@ sh(root, "git", "add", brief)
 done = commit(root, "brief H900")
 text = head(root, brief)
 check("adding a brief commits", done.returncode == 0, done.stdout + done.stderr)
-check("the caller is added with its reason", "tools/b.py (caller of tools/a.py:f)" in text, text)
+check("the caller is added, without its reason", text.count("tools/b.py") == 1 and "caller of" not in text, text)
+check("the commit prints why", "tools/b.py (caller of tools/a.py:f)" in done.stdout + done.stderr, done.stdout + done.stderr)
 check("a test that only covers a listed file is left out", "tools/test_a.py" not in text, text)
 check("the working file is what was committed", open(os.path.join(root, brief)).read() == text)
 check("nothing is left unstaged", sh(root, "git", "status", "--porcelain", "-uno").stdout == "")
 check("the filled brief passes handoff check", not list(handoff.touches_problems(text, lambda p: True)))
 check("the touched paths include the added one", "tools/b.py" in handoff.touches(text), handoff.touches(text))
 
-edited = text.replace(" " + handoff.FILLED + "tools/b.py (caller of tools/a.py:f).", "").replace("Request:", "Request (edited):")
+edited = text.replace(" " + handoff.FILLED + "tools/b.py.", "").replace("Request:", "Request (edited):")
 open(os.path.join(root, brief), "w").write(edited)
 sh(root, "git", "add", brief)
 done = commit(root, "integrator removes tools/b.py by hand")
@@ -120,8 +121,8 @@ open(os.path.join(root, brief3), "w").write(BRIEF.format(id="H902", kind="spike"
 sh(root, "git", "add", brief3)
 done = commit(root, "brief H902")
 text = head(root, brief3)
-check("a spike gets probes/<ID>-<what>/", "probes/H902-thread-preview/ (new:" in text, text)
-check("a new tool gets viewport/tools/tool.gd", "viewport/tools/tool.gd (" in text, text)
+check("a spike gets probes/<ID>-<what>/", "probes/H902-thread-preview/ (new)" in text, text)
+check("a new tool gets viewport/tools/tool.gd", "viewport/tools/tool.gd" in text, text)
 check("the spike brief passes handoff check", done.returncode == 0, done.stdout + done.stderr)
 
 # 3b. Naming the flag in backticks isn't asking for a new tool.
@@ -150,7 +151,19 @@ check("unstaged edits are kept", "half-written" in open(os.path.join(root, brief
 wrapped = "Touches: tools/a.py,\n  tools/c.py (new)\n\nRequest: x\n"
 out = handoff.add_to_touches(wrapped, [("tools/b.py", "why")])
 check("the sentence closes the paragraph", out.startswith("Touches: tools/a.py,\n  tools/c.py (new). " + handoff.FILLED
-                                                          + "tools/b.py (why).\n\nRequest"), out)
+                                                          + "tools/b.py.\n\nRequest"), out)
+
+# 7. What add_to_touches writes passes touches_problems whatever the reasons say (H417): a reason holding a slash
+# (H414's undo/redo) and one naming a real path (H416's probes/README.md) aren't read as Touches entries.
+real = {"tools/a.py", "tools/b.py", "probes/README.md", "probes"}
+for label, why in (("a reason holding a slash", "tracks created body names for undo/redo"),
+                   ("a reason naming a real path", "new: its probe folder, probes/README.md")):
+    brief = BRIEF.format(id="H906", kind="spike")
+    filled = handoff.add_to_touches(brief, [("tools/b.py", why), ("probes/H906-x/", "new: its probe folder")])
+    problems = list(handoff.touches_problems(filled, lambda w: w.rstrip("/") in real))
+    check(f"{label} passes touches_problems", not problems, f"{problems} in {filled}")
+    check(f"{label}: the added paths are touched", {"tools/b.py", "probes/H906-x/"} <= set(handoff.touches(filled)),
+          handoff.touches(filled))
 
 shutil.rmtree(root, ignore_errors=True)
 passed = sum(RESULTS)
