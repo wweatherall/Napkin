@@ -29374,6 +29374,129 @@
       "unresolved_read_paths": 1
     },
     {
+      "job": "H408",
+      "merge_date": "2026-12-10",
+      "merge_commit": "c1a3138b10a9cced0e081950417ed0d94fe80277",
+      "agent": "claude",
+      "model": "claude-opus-5-5",
+      "kind": "mixed",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T312.md": 4,
+        "BOARD.md": 1,
+        "docs/dependency-map.md": 4,
+        "docs/follow-ups.md": 2,
+        "docs/handoff-archive.md": 78,
+        "docs/handoff/H408-board-history.md": 56,
+        "docs/protocol.md": 9,
+        "docs/worker-feedback.md": 3,
+        "tests/op_creations.json": 3,
+        "viewport/document.gd": 22,
+        "viewport/main.gd": 10,
+        "viewport/presenter.gd": 70,
+        "viewport/property_panel.gd": 154,
+        "viewport/tests/quick/properties.gd": 116,
+        "worker/export.py": 100,
+        "worker/model.py": 57,
+        "worker/naming.py": 97,
+        "worker/scenario/99_board_history.py": 173,
+        "worker/scenario/99_op_registry.py": 2,
+        "worker/serve.py": 2,
+        "worker/session.py": 2,
+        "worker/test_op_contracts.py": 2
+      },
+      "changed_file_count": 23,
+      "lines_changed": 969,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "54ce113e-1817-4c93-b672-be9fddce3f10",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796906220.3767328,
+          "ended": 1796907405.84014
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "03_Past_Decisions/work/T312.md",
+        "BOARD.md",
+        "CLAUDE.md",
+        "docs/proposals/T312-board-history.md",
+        "docs/protocol.md",
+        "tests/op_creations.json",
+        "tools/RUN_ONE_TEST.sh",
+        "tools/job.py",
+        "tools/quicktest.sh",
+        "viewport/document.gd",
+        "viewport/history.gd",
+        "viewport/main.gd",
+        "viewport/palette.gd",
+        "viewport/presenter.gd",
+        "viewport/property_panel.gd",
+        "viewport/selection_view.gd",
+        "viewport/tests/quick/properties.gd",
+        "worker/CLAUDE.md",
+        "worker/board_kinds.py",
+        "worker/circle.py",
+        "worker/export.py",
+        "worker/model.py",
+        "worker/naming.py",
+        "worker/object_properties.py",
+        "worker/op_contracts.py",
+        "worker/profiles.py",
+        "worker/scenario/87_fillet.py",
+        "worker/scenario/99_fillets_stay_last.py",
+        "worker/scenario/99_ungroup.py",
+        "worker/scenario/context.py",
+        "worker/session.py",
+        "worker/test_op_contracts.py",
+        "worker/test_scenario.py",
+        "worker/visibility.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 20,
+          "unique": 2800,
+          "repeated": 33
+        },
+        "tests": {
+          "files": 8,
+          "unique": 1112,
+          "repeated": 18
+        },
+        "docs": {
+          "files": 6,
+          "unique": 564,
+          "repeated": 1
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 713,
+      "searches_with_unattributed_output": 71,
+      "tokens_before_first_edit": 4260834,
+      "tokens_total": 24323841,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 78,
+        "search": 111,
+        "edit": 41,
+        "other": 69
+      },
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
       "job": "H409",
       "merge_date": "2026-12-10",
       "merge_commit": "e55629ec940b365bbfb93e71ea6eba7c831f6306",
