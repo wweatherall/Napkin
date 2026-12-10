@@ -12,6 +12,7 @@ import os
 from contextlib import closing
 
 from naming import ModelNames
+from object_properties import inspect
 from scenario.context import face, ok, only
 from session import Session
 
@@ -171,3 +172,134 @@ def run(ctx):
     ctx.step("history: a row's copy is refused", FIX + row + [
         {"id": "bh_t", "type": "set_board_tip", "body": "bh2", "step": 1}], lambda st, a, b: [
         ("refused, saying why", st[-1]["status"] != "ok" and "row" in (st[-1].get("message") or ""), st[-1])])
+
+    edges_kept(ctx)
+
+
+# H415: a cut made while stepped back renumbers FreeCAD's edges; a later fillet or chamfer keeps its own edges, found
+# again by geometry (G08), and the breadcrumb names every shape step.
+HX = X + 300
+EDGE_BOARD = [{"id": "he_r", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [HX, Y, 0]}, "size": [100, 60]},
+              {"id": "he_p", "type": "new_board", "target": {"rect": "he_r"}, "distance": 20, "body": "he"}]
+RIGHT = ((HX + 100, Y, 20), (HX + 100, Y + 60, 20))
+LEFT = ((HX, Y, 20), (HX, Y + 60, 20))
+
+
+def dress(oid, kind, *edges):
+    op = {"id": oid, "type": kind, "targets": [{"body": "he", "a": list(a), "b": list(b)} for a, b in edges]}
+    op.update(radius=2) if kind == "fillet" else op.update(size=2)
+    return op
+
+
+def he_tip(oid, step):
+    return {"id": oid, "type": "set_board_tip", "body": "he", "step": step}
+
+
+def notch(oid, at, corner, size):
+    """A through cut drawn on the top face, `corner` from the picked point `at`."""
+    return [{"id": oid, "type": "rect", "size": list(size), "corner": list(corner),
+             "plane": {"on": face("he", (0, 0, 1), (HX + at[0], Y + at[1], 20))}},
+            {"id": oid + "p", "type": "push_pull", "target": {"rect": oid}, "distance": -20, "through": True}]
+
+
+CORNER = notch("he_n", (5, 5), (-5, -5), (10, 10))           # the front-left corner, top to bottom
+STRIP = notch("he_s", (5, 30), (-5, -30), (10, 60))          # the whole left side: its top edge goes
+
+
+def dressed_edges(s):
+    """Each dress-up's edges as their two end points (rounded, in order), or '?' for one FreeCAD can't find."""
+    out = []
+    for o in s.model.definition(s.model.body("he")).Group:
+        if o.TypeId not in ("PartDesign::Fillet", "PartDesign::Chamfer"):
+            continue
+        shape, ends = o.Base[0].Shape, []
+        for name in o.Base[1]:
+            try:
+                e = shape.getElement(name.lstrip("?"))
+            except Exception:
+                ends.append("?")
+                continue
+            ends.append("?" if name.startswith("?") else tuple(sorted(
+                tuple(round(c, 3) for c in (p.x, p.y, p.z)) for p in (e.Vertexes[0].Point, e.Vertexes[-1].Point))))
+        out.append(ends)
+    return out
+
+
+def edge(a, b):
+    """An edge as `dressed_edges` reads it: in the board's own frame, whose origin is the board's corner."""
+    return tuple(sorted(tuple(float(c - o) for c, o in zip(p, (HX, Y, 0))) for p in (a, b)))
+
+
+def edges_kept(ctx):
+    FIX = ctx.FIX
+    S = lambda: ctx.S
+    rounding = (2 * 2 - math.pi * 2 * 2 / 4)       # per mm of a lone straight edge rounded at 2 mm
+
+    for kind in ("fillet", "chamfer"):
+        back = EDGE_BOARD + [dress("he_f", kind, RIGHT), he_tip("he_t", 1)]
+        name = "Round edges" if kind == "fillet" else "Chamfer edges"
+
+        def renumbered(st, a, b, back=back, kind=kind, name=name, old=None):
+            s = S()
+            labels = [x["label"] for x in steps_of(s)["steps"]]
+            checks = [ok(st, len(back) + len(CORNER)),
+                      (f"{kind}: the cut is step 2, the {kind} still on its own edge while stepped back",
+                       labels == ["Rectangle & Pull", "Rectangle cut", name] and dressed_edges(s) == [[edge(*RIGHT)]],
+                       (labels, dressed_edges(s)))]
+            s.sync(FIX + back + CORNER + [he_tip("he_t2", 3)])
+            v = s.model.world_shape(s.model.body("he")).Volume
+            lose = rounding * 60 if kind == "fillet" else 2 * 2 / 2 * 60
+            checks += [ok(s.status(), len(back) + len(CORNER) + 1),
+                       (f"{kind}: forward, it rounds the same edge, not another", dressed_edges(s) == [[edge(*RIGHT)]]
+                        and abs(v - (PLAIN - 2000 - lose)) < 1, (dressed_edges(s), v))]
+            s.sync(FIX + back)
+            checks.append((f"{kind}: undoing the cut puts its old edge name back",
+                           [list(o.Base[1]) for o in s.model.definition(s.model.body("he")).Group
+                            if o.TypeId == f"PartDesign::{kind.capitalize()}"] == [old], old))
+            return checks
+
+        S().sync(FIX + back)
+        old = next(list(o.Base[1]) for o in S().model.definition(S().model.body("he")).Group
+                          if o.TypeId == f"PartDesign::{kind.capitalize()}")
+        ctx.step(f"history: a cut made while stepped back keeps a later {kind} on its edge", FIX + back + CORNER,
+                 lambda st, a, b, f=renumbered, old=old: f(st, a, b, old=old))
+
+    # Two edges, the cut takes one: that one dropped with Push/Pull's note, the other kept.
+    two = EDGE_BOARD + [dress("he_f", "fillet", RIGHT, LEFT), he_tip("he_t", 1)]
+
+    def one_gone(st, a, b):
+        s = S()
+        last = st[-1]
+        checks = [ok(st, len(two) + len(STRIP)),
+                  ("the removed edge is dropped, the other kept", dressed_edges(s) == [[edge(*RIGHT)]], dressed_edges(s)),
+                  ("the drop says which edge", "dropped removed edge" in (last.get("message") or "")
+                   and "Fillet" in last["message"], last)]
+        s.sync(FIX + two + STRIP + [he_tip("he_t2", 3)])
+        checks.append(ok(s.status(), len(two) + len(STRIP) + 1))
+        return checks
+    ctx.step("history: a cut made while stepped back removes one of a fillet's edges", FIX + two + STRIP, one_gone)
+
+    # Saved and reopened, the fillet's edges are still the right ones.
+    path = os.path.join(ctx.TESTDIR, "he_saved.FCStd")
+    done = EDGE_BOARD + [dress("he_f", "fillet", RIGHT), he_tip("he_t", 1)] + CORNER + [he_tip("he_t2", 3)]
+    with closing(Session(path, fresh=True)) as s:
+        s.sync(done)
+        s.save()
+    with closing(Session(path)) as s:
+        ctx.check("history: reopened, the fillet is on its own edge", dressed_edges(s) == [[edge(*RIGHT)]]
+                  and s.model.definition(s.model.body("he")).Tip.TypeId == "PartDesign::Fillet", dressed_edges(s))
+
+    # The breadcrumb names every shape step, as Properties does: the board's own, and its row's.
+    row = {"id": "he_row", "type": "move", "targets": ["he"], "copy": True, "vector": [0, 100, 0], "count": 2,
+           "new_ids": ["he2", "he3"]}
+    with ctx.affects("he"):
+        S().sync(FIX + EDGE_BOARD + [dress("he_f", "fillet", RIGHT), row])
+    crumbs = ModelNames(S().model, S().applied).board_details("he")["history"]
+    group = dict(kind="row", source="he", members=["he", "he2", "he3"])
+    row_crumbs = inspect(S().model, "he", group, applied=S().applied)["summary"]["history"]
+    ctx.check("history: a filleted board's breadcrumb lists Round edges", crumbs[-1:] == ["Round edges"], crumbs)
+    ctx.check("history: and its row's, before Array", row_crumbs[-2:] == ["Round edges", "Array"], row_crumbs)
+
+
+def steps_of(s):
+    return ModelNames(s.model, s.applied).board_steps(s.model.body("he"))

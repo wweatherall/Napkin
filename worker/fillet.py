@@ -18,6 +18,7 @@ edge (probe: probes/H356-chamfer); the worker sets each PartDesign::Chamfer's Fl
 import math
 
 from common import OpError, Part, TOL, add_props, board_label, is_line, vec
+from naming import rolled_back, shape_chain
 
 CONTRACTS = [{
     "type": "fillet",
@@ -431,6 +432,75 @@ class FilletActions:
                 prev_tip = feat
         self.set_tip(c, prev_tip)
         return prev_tip
+
+    # ---------------- steps past Tip (H415, T312) ----------------
+
+    @staticmethod
+    def _edge_link(feat):
+        """The (property, object, edge names) a dress-up takes its edges from: Base for a Fillet or Chamfer, Spine
+        for an edge profile's pipe; None when it has none."""
+        prop = "Base" if feat.TypeId in ("PartDesign::Fillet", "PartDesign::Chamfer") else "Spine"
+        link = getattr(feat, prop, None)
+        if not link or link[0] is None:
+            return None
+        return prop, link[0], [n.lstrip("?") for n in link[1]]
+
+    def hold_rolled_back_dressups(self):
+        """Before an op: each stepped-back Body's dress-ups past Tip, their edges by geometry (H415). FreeCAD names a
+        dress-up's edges by number, and a step inserted before it (a cut made while stepped back) renumbers them;
+        `refind_rolled_back_dressups` finds them again. `before` is the chain up to each one, to tell an inserted or
+        removed step from an edit that only moves edges (those keep FreeCAD's names, as before)."""
+        held = []
+        for body in (o for o in self.doc.Objects if o.TypeId == "PartDesign::Body"):
+            later = rolled_back(body)
+            if not any(f.TypeId in DRESSUP_TYPES for f in later):
+                continue
+            chain = [f.Name for f in shape_chain(body)]
+            for feat in later:
+                link = self._edge_link(feat) if feat.TypeId in DRESSUP_TYPES else None
+                if link is None or link[1].Shape.isNull():
+                    continue
+                specs = self._capture_edge_specs(link[1].Shape, link[2])
+                if specs:
+                    held.append(dict(body=body, feat=feat, label=feat.Label, specs=specs,
+                                     before=chain[:chain.index(feat.Name)]))
+        return held
+
+    def refind_rolled_back_dressups(self, held):
+        """After an op: a held dress-up whose earlier steps changed takes its edges again by geometry, in chain order
+        (each recomputed before the next reads its base). An edge the op removed is dropped with Push/Pull's note; one
+        left with none keeps its old names, so it shows red and going forward is refused, as before (G10). Tip stays."""
+        changed = False
+        for rec in held:
+            feat, body = rec["feat"], rec["body"]
+            if self.doc.getObject(feat.Name) is None or self.doc.getObject(body.Name) is None:
+                continue
+            chain = [f.Name for f in shape_chain(body)]
+            if feat.Name not in chain or chain[:chain.index(feat.Name)] == rec["before"]:
+                continue
+            link = self._edge_link(feat)
+            if link is None or link[1].Shape.isNull():
+                continue
+            prop, base, old = link
+            names, dropped = [], []
+            for spec in rec["specs"]:
+                found = self._find_edges_on(base.Shape, spec["a"], spec["b"], spec["mid"], spec["line"], spec["dir"])
+                names += [n for n in found if n not in names]
+                if not found:
+                    dropped.append(spec)
+            if not names:
+                continue
+            board = board_label(getattr(body, "BodyId", "") or body.Label)
+            if dropped:
+                edges_txt = ", ".join(self._edge_brief(s) for s in dropped[:2])
+                more = f" (+{len(dropped) - 2} more)" if len(dropped) > 2 else ""
+                plural = "edges" if len(dropped) > 1 else "edge"
+                self.add_status_note(f"dropped removed {plural} {edges_txt}{more} from {rec['label']} on {board}")
+            if names != list(getattr(feat, prop)[1]):
+                setattr(feat, prop, (base, names))
+                self.doc.recompute()
+                changed = True
+        return changed
 
     @staticmethod
     def fillet_room(shape, edge):

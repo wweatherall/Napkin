@@ -5,6 +5,7 @@ board's `Visibility` directly; `Session.sync` calls `show_as_hidden()` after eve
 on open via `add_hidden_props` (outside any transaction)."""
 from board_kinds import linear_row_of, outside_base, outside_tip, row_kind
 from common import OpError, add_props
+from naming import shape_chain
 
 CONTRACT = {
     "type": "hide",
@@ -97,6 +98,15 @@ class VisibilityActions:
                     for _, e in slots
                 )
                 self.show_outside_result(obj, outside_tip(obj), any_vis)
+        # A Body's current solid alone among its shape steps: undoing a step forward (T312) leaves the later one shown.
+        # (Outside features are shown above, by show_outside_result.)
+        for body in (o for o in self.doc.Objects if o.TypeId == "PartDesign::Body" and o.Tip is not None):
+            chain = shape_chain(body)
+            if body.Tip not in chain:
+                continue
+            for feat in chain:
+                if getattr(feat, "SSRole", "") != "outside-feature" and feat.Visibility != (feat == body.Tip):
+                    feat.Visibility = feat == body.Tip
 
     def show_outside_result(self, source, tip, visible):
         want = visible and tip is None

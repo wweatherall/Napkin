@@ -805,6 +805,12 @@
 ### 2026-12-10 12:29 — H416 (claude, 6bb185ab-239c-4c08-b56b-3a70b22ce818, first submit)
 - **How was working on this job in our code base?** Clear brief; the reading path was exactly right. The probe overturned my expectation (FreeCAD 1.1.4 kept fillet edges through its own rebuild), and the merge experiment exposed a property-conflict blind spot in volume-only judging.
 - **Any improvements you can think of?** freecad_probe.py output is buried in FreeCAD's Recompute progress lines; a flag to filter them (or route probe prints to a file) would save tokens.
+### 2026-12-10 12:21 — H415 (claude, claude-spruce-1210-121136, first submit)
+- **How was working on this job in our code base?** Clear brief; the reading path was exactly right. The one surprise was a pre-existing H408 visibility bug that only the brief's own undo-under-deep check exposed.
+- **Any improvements you can think of?** worker/CLAUDE.md could say in its FreeCAD rules that FreeCAD 1.1's element map marks a lost dress-up edge as '?EdgeN' in Base (strip the '?' before getElement); I lost a probe run to it.
 ### 2026-12-10 12:11 — H414 (claude, claude-larch-1210-113728, first submit)
 - **How was working on this job in our code base?** The brief was right-sized and its reading path was exactly the files I needed; the probe from H399 meant FreeCAD's side was mostly decided. The one gap: Fillet's profile_strip is shaped for profile glyphs, so 'a strip in Fillet's pattern' needed a new generic strip (ui.gd, outside Touches).
 - **Any improvements you can think of?** A generic ctx.ui.option_strip now exists (rows of labelled toggles): future tools with settings can use it instead of a new strip. A note in viewport/CLAUDE.md that a 'cut' preview lying on a face z-fights (mat_cut is not the overlay shader; use cut_highlight) would have saved me a screenshot round.
+### 2026-12-10 12:31 — H417 (claude, 60907f4e-b43b-467b-a862-8157cc3b50d8, first submit)
+- **How was working on this job in our code base?** Small, clear brief with the failing line quoted; planting the fault was easy because the tests already exercise add_to_touches directly.
+- **Any improvements you can think of?** The fill line could carry BUILD_THE_TOUCHES's function names if missing_touches returned them; not needed today.
