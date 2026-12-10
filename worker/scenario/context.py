@@ -211,6 +211,9 @@ class SolidValidity:
 
 
 def invariants(sess, ops, status, before, after, facts, allowed, validity):
+    # A transaction left open records the next undo's changes as a new step, so a take-back undoes one too few (H419).
+    active, pending = App.getActiveTransaction(), sess.doc.HasPendingTransaction
+    yield "no FreeCAD transaction left open", active is None and not pending, (active, pending)
     expected = [(op.get("id"), op.get("type")) for op in ops]
     actual = [(entry.get("id"), entry.get("type")) for entry in status]
     yield "one status per op in order", actual == expected, (expected, actual)
