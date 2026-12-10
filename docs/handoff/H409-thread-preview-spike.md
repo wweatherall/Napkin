@@ -1,6 +1,6 @@
 ### H409 — Fast thread preview and performant thread modelling spike (T325)
 
-Author: Gemini (integrator) | Date: 2026-12-09 | Status: open | For: small
+Author: Gemini (integrator) | Date: 2026-12-09 | Status: answered | For: small
 
 Item: T325
 Completes: T325
@@ -28,3 +28,16 @@ Explore and benchmark practical ways to give Napkin fast, convincing screw threa
 3. Write `docs/proposals/T325-thread-preview.md` with benchmark numbers, pros/cons, and a clear recommendation (with effort size and any open questions for William). No production code changes in this spike.
 
 Checks: `python3 tools/freecad_probe.py probes/H409-thread-preview.py` exits 0 and prints the benchmark table; `docs/proposals/T325-thread-preview.md` records the measured numbers and recommendation.
+
+#### Response (Claude, 2026-12-10)
+Branch: `claude/h409-thread-preview-spike` | Commit: `114f835d`
+
+- `probes/H409-thread-preview.py` (exits 0, prints the table): FreeCAD `ModelThread` True costs 620–1656 ms a hole (M10 to M3), 24 s for 50 M6 holes in one Hole; False stays 3.5 ms. Export-time opt-in (flip on, STEP + STL, flip back): 0.95 / 3.8 / 26.6 s for 1 / 10 / 50 holes, and the 50-hole mesh wasn't closed.
+- Polygon threads (ISO 68-1 profile of z − pitch·turn, cut at the tap drill, watertight by construction, −0.29 % volume at 48 x 16/pitch): two-shell STL (board bored to major on a shape copy + threaded rings, numpy to binary STL) 19 / 141 / 746 ms for 1 / 10 / 50 holes, 27–50x faster. One-shell `Mesh.difference` crashes freecadcmd 1.1.4 (opt-in `H409_MESH_BOOLEAN=1`).
+- Godot (`probes/H409-thread-preview/`): (a) `thread.gdshader` on the plain bore: 0 extra tris, frame 2.00 ms with 100 holes vs 2.06 plain; reads as threads at normal zoom, smooth silhouette close up. (b) helical mesh 18 432 tris a hole, built in 4.3 / 84 / 455 ms for 1 / 20 / 100 (direct ArrayMesh; SurfaceTool 4x slower), frame 3.25 ms; real ridges close up, invisible at normal zoom.
+- Recommendation in `docs/proposals/T325-thread-preview.md`: .FCStd keeps ModelThread False; preview by shader (S, after the Hole tool; hole thread specs in bodies.json); STL "printable threads" by polygon rings (M, with a new STL export); STEP exact threads by export-time opt-in (S). Four questions for William there (shader enough?, two overlapping shells OK or a mesh-boolean dependency, print clearance tunable, exact STEP threads by default?).
+
+Changed from the brief: Touches named only probes/H409-thread-preview.py and the proposal; the Godot side needed its own files, so they are in probes/H409-thread-preview/ (shader, GDScript, bare project.godot, README, three shots) with a row in probes/README.md, as that README asks.
+Behaviour choices: preview recommendation is the shader, not the mesh, because only it reads at normal zoom at no cost; G01.
+Follow-up: T311's Hole tool, then the shader preview; STL export doesn't exist yet (only GLB/STEP).
+Result: 114f835d; job.py test passed (tools scope, 56 feature suites green; viewport skipped as tools-only); probes and T325 proposal added, no production code changed.
