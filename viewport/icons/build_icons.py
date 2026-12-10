@@ -55,6 +55,11 @@ def icons(p):
                      f'<circle cx="12" cy="12" r="1.8" fill="{i}"/>' + dot(18.4, 6.8, 2.3, WOOD1))
     out["polygon"] = (f'<polygon points="12,3.5 19.4,7.75 19.4,16.25 12,20.5 4.6,16.25 4.6,7.75" fill="{pa}" {st}/>'
                       f'<circle cx="12" cy="12" r="1.6" fill="{i}"/>' + dot(12, 3.8, 2.2, WOOD1) + dot(19.2, 16.2, 2.2, WOOD1))
+    out["hole"] = (f'<path d="M2.5 14L12 10L21.5 14L12 18Z" fill="{WOOD1}" {st}/>'           # a board, drilled (H414)
+                   f'<path d="M2.5 14V16.8L12 20.8L21.5 16.8V14L12 18Z" fill="{WOOD3}" {st}/>'
+                   f'<ellipse cx="12" cy="14" rx="4.4" ry="1.9" fill="{WOOD2}" stroke="{i}" stroke-width="1.2"/>'
+                   f'<ellipse cx="12" cy="14.3" rx="1.9" ry="0.85" fill="{i}"/>'
+                   f'<path d="M12 2.5V8.2M9.6 5.8L12 8.2L14.4 5.8" fill="none" {st}/>')
     out["grid"] = (f'<rect x="3.2" y="3.2" width="17.6" height="17.6" rx="2.5" fill="{pa}" {st}/>'
                    f'<path d="M8.8 4.2V19.8M15.2 4.2V19.8M4.2 8.8H19.8M4.2 15.2H19.8" fill="none" stroke="{i2}" stroke-width="1.2"/>'
                    + dot(15.2, 8.8, 2.6, SAGE))
