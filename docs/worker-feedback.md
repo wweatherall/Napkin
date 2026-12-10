@@ -814,3 +814,7 @@
 ### 2026-12-10 12:31 — H417 (claude, 60907f4e-b43b-467b-a862-8157cc3b50d8, first submit)
 - **How was working on this job in our code base?** Small, clear brief with the failing line quoted; planting the fault was easy because the tests already exercise add_to_touches directly.
 - **Any improvements you can think of?** The fill line could carry BUILD_THE_TOUCHES's function names if missing_touches returned them; not needed today.
+
+### 2026-12-10 12:50 — H418 (claude, claude-cedar-1210-124414, first submit)
+- **How was working on this job in our code base?** The brief was clear and its check (plant the fault first) shaped the test well; the fallback to origin/main copies was exactly what was needed.
+- **Any improvements you can think of?** A brief that says 'every line' of a multi-file patch could note that files differ in endings (Document.pyi is LF); a small tool that re-saves a patch by its target's endings would make this one step.
