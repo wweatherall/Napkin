@@ -450,9 +450,10 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T303 | Big-model speed check: a 200-board micro-benchmark in tools/ so a data-model or sync jo... | Parked |
 | T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |
 | T311 | Countersunk screw holes (William, feedback 2026-12-08 211935: 'one more feature in orde... | Open |
-| T312 | Board history scrubbing in Properties: allow stepping through a board's FreeCAD feature... | Open |
+| T312 | Board history scrubbing in Properties: allow stepping through a board's FreeCAD feature... | On the board (H408) |
 | T323 | Per-object undo tree with merging (William, 2026-12-09, from T312): each object keeps i... | Open |
 | T324 | Read the coders' journals for what each enjoys and how they work, and let the hopper le... | Open |
+| T325 | Fast thread preview and performant thread modelling for screw holes (William, 2026-12-0... | On the board (H409) |
 
 ## Tunables
 
