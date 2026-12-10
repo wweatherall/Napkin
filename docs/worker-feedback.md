@@ -814,3 +814,7 @@
 ### 2026-12-10 12:31 — H417 (claude, 60907f4e-b43b-467b-a862-8157cc3b50d8, first submit)
 - **How was working on this job in our code base?** Small, clear brief with the failing line quoted; planting the fault was easy because the tests already exercise add_to_touches directly.
 - **Any improvements you can think of?** The fill line could carry BUILD_THE_TOUCHES's function names if missing_touches returned them; not needed today.
+
+### 2026-12-10 12:57 — H419 (claude, claude-cedar-1210-125103, first submit)
+- **How was working on this job in our code base?** Clear brief; the probe made the repro one command. The guess that something in Model.apply nested a transaction pointed slightly away from the cause (FreeCAD's app-level active transaction), but the reading path still got there fast.
+- **Any improvements you can think of?** worker/CLAUDE.md's FreeCAD rules could carry this trap: doc.commit/abortTransaction leave App's active transaction open when nothing changed; Session._close_transaction closes both. A checker in test_undo_untouched-style that asserts App.getActiveTransaction() is None after every scenario sync would catch the next leak anywhere.
