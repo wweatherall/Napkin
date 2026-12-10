@@ -431,6 +431,13 @@ func _add_field(obj: Dictionary, entry: Dictionary, parent: VBoxContainer) -> vo
 	var label := Label.new()
 	label.text = entry.name
 	box.add_child(label)
+	if str(entry.get("note", "")) != "":         # a native row's warning (H414: ModelThread is slow)
+		var warn := Label.new()
+		warn.text = str(entry.note)
+		warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		warn.add_theme_font_size_override("font_size", 11)
+		warn.add_theme_color_override("font_color", Color(0.85, 0.5, 0.1))
+		box.add_child(warn)
 	if not entry.editable:
 		var value := Label.new()
 		value.text = str(entry.value)

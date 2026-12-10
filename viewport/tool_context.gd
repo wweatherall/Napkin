@@ -494,11 +494,13 @@ class UiCapability extends _Capability:
 	var _new_board
 	var _pick_list
 	var _profile_strip
+	var _option_strip
 	var _profile_editor
 
 	func _init(parts: Dictionary) -> void:
 		_pick_list = parts.get("pick_list")
 		_profile_strip = parts.get("profile_strip")
+		_option_strip = parts.get("option_strip")
 		_profile_editor = parts.get("profile_editor")
 		_measure = parts.get("measure")
 		_refresh_tip = parts.get("refresh_tip"); _clear_rejection = parts.get("clear_rejection")
@@ -558,6 +560,11 @@ class UiCapability extends _Capability:
 		"""The strip of edge profiles at the top right (Profile cut / add, H361): items {name, points, custom}, the current
 		one pressed; on_pick(name), on_new(), on_manage(action: "edit" | "duplicate" | "delete") for the pressed one. No items hides it."""
 		_call(_profile_strip, [items, current, on_pick, on_new, add, on_manage])
+
+	func option_strip(title: String, rows: Array, on_pick: Callable) -> void:
+		"""A tool's settings at the top right (the Hole tool's, H414): rows of groups {key, label, options: [{id, text,
+		tip?}], current}, one toggle each, the current one pressed; on_pick(key, id). No rows hides it."""
+		_call(_option_strip, [title, rows.duplicate(true), on_pick])
 
 	func profile_editor(variant: String, entry: Dictionary, done: Callable) -> void:
 		"""Open the graph-paper profile editor (H362) for a new profile ({}) or a library one; done(name, used) after Save / Use now."""

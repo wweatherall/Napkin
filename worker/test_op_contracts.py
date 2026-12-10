@@ -228,6 +228,14 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         op["size"] = 4.0
         op.pop("width", None)
         op.pop("depth", None)
+    elif op_type == "hole":
+        bid = _make_board(m, "holed")
+        op["face"] = {"body": bid, "normal": [0.0, 0.0, 1.0], "point": [50.0, 50.0, 18.0]}
+        op["center"] = [50.0, 50.0, 18.0]
+        op["diameter"] = 4.4
+        if include_optional:            # a blind countersunk #8
+            op.update(depth_type="blind", depth=12.0, cut_type="countersink", cut_diameter=8.1, cut_depth=3.0,
+                      cut_angle=82.0, preset="#8")
     elif op_type == "chamfer":
         bid = _make_board(m, "chamfered")
         if include_optional:

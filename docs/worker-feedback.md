@@ -805,3 +805,6 @@
 ### 2026-12-10 12:29 — H416 (claude, 6bb185ab-239c-4c08-b56b-3a70b22ce818, first submit)
 - **How was working on this job in our code base?** Clear brief; the reading path was exactly right. The probe overturned my expectation (FreeCAD 1.1.4 kept fillet edges through its own rebuild), and the merge experiment exposed a property-conflict blind spot in volume-only judging.
 - **Any improvements you can think of?** freecad_probe.py output is buried in FreeCAD's Recompute progress lines; a flag to filter them (or route probe prints to a file) would save tokens.
+### 2026-12-10 12:11 — H414 (claude, claude-larch-1210-113728, first submit)
+- **How was working on this job in our code base?** The brief was right-sized and its reading path was exactly the files I needed; the probe from H399 meant FreeCAD's side was mostly decided. The one gap: Fillet's profile_strip is shaped for profile glyphs, so 'a strip in Fillet's pattern' needed a new generic strip (ui.gd, outside Touches).
+- **Any improvements you can think of?** A generic ctx.ui.option_strip now exists (rows of labelled toggles): future tools with settings can use it instead of a new strip. A note in viewport/CLAUDE.md that a 'cut' preview lying on a face z-fights (mat_cut is not the overlay shader; use cut_highlight) would have saved me a screenshot round.
