@@ -110,5 +110,7 @@ if __name__ == "__main__":
         run(sys.argv[2:])
     elif sys.argv[1:2] == ["status"]:
         status()
+    elif sys.argv[1:2] in (["-h"], ["--help"]):
+        print(__doc__)
     else:
         raise SystemExit(__doc__)

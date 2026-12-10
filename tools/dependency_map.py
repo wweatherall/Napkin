@@ -947,6 +947,10 @@ def main(argv=None) -> int:
     args = sys.argv[1:] if argv is None else argv
     root = Path.cwd()
 
+    if args and args[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+
     if args and args[0] == "callers":
         if len(args) != 2:
             print("usage: python3 tools/dependency_map.py callers <file>:<function>", file=sys.stderr)

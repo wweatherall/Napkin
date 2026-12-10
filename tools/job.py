@@ -1473,9 +1473,21 @@ def unread_william_bundles(feedback_dir=None):
     return out
 
 
-def digest_brief(jid, keys, date, mismatch_groups=(), bundle_names=()):
-    """The handoff entry for a digest job over these feedback and mismatch entry keys (P93)."""
-    listed = "\n".join(FEEDBACK_KEY_PREFIX + k for k in keys)
+FEEDBACK_ANSWER_CHARS = 300
+
+
+def _feedback_answers(key, answers):
+    """An entry's two answers, indented under its `- entry:` line and cut to about 300 characters each (H422)."""
+    lines = [l.strip() for l in answers.get(key, ()) if l.strip().startswith("- **")]
+    cut = [l if len(l) <= FEEDBACK_ANSWER_CHARS else l[:FEEDBACK_ANSWER_CHARS].rstrip() + "…" for l in lines]
+    return "".join("\n  " + l for l in cut)
+
+
+def digest_brief(jid, keys, date, mismatch_groups=(), bundle_names=(), answers=None):
+    """The handoff entry for a digest job over these feedback and mismatch entry keys (P93). `answers` maps a key to
+    its entry's lines, written under the key so the worker needn't open the feedback file."""
+    answers = answers or {}
+    listed = "\n".join(FEEDBACK_KEY_PREFIX + k + _feedback_answers(k, answers) for k in keys)
     count = len(keys) + sum(len(rows) for _, rows in mismatch_groups)
     next_step = 6
     extra_requests = ""
@@ -1507,8 +1519,8 @@ References: P93; G15 (workflow tools get no tests: use finds their bugs).
 Today: workers answer two questions when they submit; the answers are in {FEEDBACK_FILE}. Turn the {count}
 entries listed below into recommendations, so the process improves for everyone with as little friction as possible.
 
-Reading path: the listed entries in {FEEDBACK_FILE} (each is a `###` heading equal to its key), then only the
-files a recommendation names. Don't read the other entries.
+Reading path: the listed entries below carry their answers (cut to about {FEEDBACK_ANSWER_CHARS} characters; the full
+entry is the `###` heading equal to its key in {FEEDBACK_FILE}), then only the files a recommendation names.
 
 Touches: {FEEDBACK_FILE}
 
@@ -1606,7 +1618,8 @@ def queue_feedback_digest(root, now=None, out=print):
         )
     if unmerged_digest:
         return None
-    keys = [k for k, _ in unread_feedback(root, read_keys)]
+    unread = unread_feedback(root, read_keys)
+    keys = [k for k, _ in unread]
     seen = set(read_keys)
     groups = group_mismatches(entry for entry in read_mismatches() if entry[0] not in seen)
     count = len(keys) + sum(len(rows) for _, rows in groups)
@@ -1636,7 +1649,8 @@ def queue_feedback_digest(root, now=None, out=print):
     import number_ids
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
-        f.write(digest_brief(placeholder, keys, time.strftime("%Y-%m-%d", time.localtime(now)), groups, bundle_names))
+        f.write(digest_brief(placeholder, keys, time.strftime("%Y-%m-%d", time.localtime(now)), groups, bundle_names,
+                             answers=dict(unread)))
     jid = number_ids.apply(root, files=[rel], out=lambda *_: None).get(placeholder)
     new_rel = rel.replace(placeholder, jid) if jid else rel
     git(root, "add", new_rel)

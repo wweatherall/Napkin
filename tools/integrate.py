@@ -761,6 +761,9 @@ def main(argv):
         return batch_main(argv[1:])
     if argv and argv[0] == "--continue":
         return resume(argv[1:])
+    if argv and argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
     if not argv or argv[0].startswith("-") or "--as" not in argv:
         print(__doc__)
         return 2

@@ -19,6 +19,7 @@ sys.path.insert(0, HERE)
 import integrate
 from load_slack import Deadline
 import integrator
+import scratch_repo
 
 RESULTS = []
 VERBOSE = "-v" in sys.argv[1:] or "--verbose" in sys.argv[1:]
@@ -40,17 +41,13 @@ _TEMPLATE_REPO = None
 def _template_repo():
     global _TEMPLATE_REPO
     if _TEMPLATE_REPO is None:
-        root = tempfile.mkdtemp(prefix="integrate-tmpl-")
+        root = scratch_repo.make({
+            "03_Past_Decisions/decision-log.md": "# Log\n\n## Work list\n\n| # | Item | Status |\n|---|---|---|\n| T1 | a | Open |\n",
+            "docs/agent-handoff.md": "# Handoff\n\n## Open exchanges\n\n<!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->\n\n(none open)\n\n<!-- end of open list -->\n\n## Archived\n",
+            "docs/handoff-archive.md": "# Archive\n",
+            "notes.md": "one\n",
+        }, prefix="integrate-tmpl-", dirs=("docs/handoff",))
         atexit.register(shutil.rmtree, root, True)
-        sh(root, "git", "init", "-q", "-b", "main")
-        sh(root, "git", "config", "user.email", "t@example.invalid"); sh(root, "git", "config", "user.name", "t")
-        os.makedirs(os.path.join(root, "docs", "handoff"))
-        os.makedirs(os.path.join(root, "03_Past_Decisions"))
-        open(os.path.join(root, "03_Past_Decisions", "decision-log.md"), "w").write("# Log\n\n## Work list\n\n| # | Item | Status |\n|---|---|---|\n| T1 | a | Open |\n")
-        open(os.path.join(root, "docs", "agent-handoff.md"), "w").write("# Handoff\n\n## Open exchanges\n\n<!-- open list: built from docs/handoff/ by tools/handoff.py; don't edit by hand -->\n\n(none open)\n\n<!-- end of open list -->\n\n## Archived\n")
-        open(os.path.join(root, "docs", "handoff-archive.md"), "w").write("# Archive\n")
-        open(os.path.join(root, "notes.md"), "w").write("one\n")
-        sh(root, "git", "add", "-A"); sh(root, "git", "commit", "-qm", "base")
         _TEMPLATE_REPO = root
     return _TEMPLATE_REPO
 

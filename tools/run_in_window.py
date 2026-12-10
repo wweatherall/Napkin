@@ -20,6 +20,9 @@ MARK = "RUN_IN_WINDOW_EXIT="
 
 
 def main(argv):
+    if argv[:1] in (["-h"], ["--help"]):
+        print(__doc__)
+        return 0
     if len(argv) < 3 or argv[1] != "--":
         raise SystemExit(__doc__)
     log = os.path.abspath(argv[0])
