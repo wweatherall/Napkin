@@ -29667,6 +29667,96 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 2
+    },
+    {
+      "job": "H411",
+      "merge_date": "2026-12-10",
+      "merge_commit": "2eba353d148ae263c94a34bb35d49052827aa598",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "tools/process",
+      "files_changed": {
+        "AGENTS.md": 121,
+        "BOARD.md": 1,
+        "CLAUDE.md": 128,
+        "GEMINI.md": 21,
+        "docs/handoff-archive.md": 143,
+        "docs/handoff/H411-guides-cleanup.md": 67,
+        "docs/integrator.md": 402,
+        "docs/testing.md": 55,
+        "docs/worker-feedback.md": 4,
+        "tools/README.md": 37,
+        "tools/startup.py": 2,
+        "worker/CLAUDE.md": 2
+      },
+      "changed_file_count": 12,
+      "lines_changed": 983,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "047c9f45-6a6b-4c7c-a88d-0d44dd059cb1",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796911284.4086342,
+          "ended": 1796911600.712533
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "02_Habits/README.md",
+        "02_Habits/WHEN_YOU_START_THE_HOPPER_WAIT_FOR_IT.py",
+        "AGENTS.md",
+        "BOARD.md",
+        "CLAUDE.md",
+        "GEMINI.md",
+        "docs/integrator.md",
+        "tools/README.md",
+        "tools/launch.py",
+        "tools/startup.py",
+        "tools/test_test_scope.py",
+        "worker/CLAUDE.md"
+      ],
+      "reads": {
+        "code": {
+          "files": 3,
+          "unique": 76,
+          "repeated": 1
+        },
+        "tests": {
+          "files": 1,
+          "unique": 16,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 8,
+          "unique": 507,
+          "repeated": 165
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 52,
+      "searches_with_unattributed_output": 20,
+      "tokens_before_first_edit": 1136097,
+      "tokens_total": 3904739,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 24,
+        "search": 23,
+        "edit": 13,
+        "other": 41
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
