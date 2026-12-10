@@ -86,7 +86,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H415 | medium | **Done**: for review (claude) | Board history: a cut made while stepped back keeps later fillets on their own edges; full breadcrumb | [H415](docs/handoff/H415-history-fillet-edges.md) |  |
 | H416 | large | **Done**: for review (claude) | A board's own undo tree, with merging (T323): design first | [H416](docs/handoff/H416-undo-tree-design.md) |  |
 
 <!-- end of job table -->
