@@ -1,0 +1,11 @@
+; H409 thread preview probe: a bare project so the probe runs on its own (Napkin's renderer settings).
+config_version=5
+
+[application]
+config/name="H409 thread preview"
+config/features=PackedStringArray("4.6")
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+anti_aliasing/quality/msaa_3d=2

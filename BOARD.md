@@ -84,8 +84,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H408 | large | **Ready** | Board history scrubbing in Properties: step through a board's 3D features (T312) | [H408](docs/handoff/H408-board-history.md) |  |
-| H409 | small | **Ready** | Fast thread preview and performant thread modelling spike (T325) | [H409](docs/handoff/H409-thread-preview-spike.md) |  |
+| H408 | large | **Done**: for review (claude) | Board history scrubbing in Properties: step through a board's 3D features (T312) | [H408](docs/handoff/H408-board-history.md) |  |
 
 <!-- end of job table -->
 
