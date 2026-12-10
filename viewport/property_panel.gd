@@ -7,10 +7,16 @@ extends PanelContainer
 ## The values (H285, T181): the worker's `summary.values` sections (an array's Number, Offset and Span; a board's 2D
 ## shape, pull and the shapes drawn on it; its position) as text boxes; a calculated one is greyed with a dashed
 ## outline and says what it comes from, and typing in it still writes the value it comes from (`edit.template`).
-## Entry points: display, message, format_length, evaluate_length, refresh_requested, edit_requested, select_requested.
+## History (T312): a board's 3D shape steps from the worker's `summary.steps` (`summary.step` is the one shown): a
+## slider, ◀ / ▶, a row per step and Latest; each moves the board at once in the panel (`scrub_requested`) and the
+## worker's answer redraws it. While stepped back the panel says where a new cut goes (G13); a step FreeCAD can't
+## build any more is red with its reason. Groups and drawings keep the read-only breadcrumb (`piece_history`).
+## Entry points: display, message, format_length, evaluate_length, refresh_requested, edit_requested, select_requested,
+## scrub_requested, scrub_to, release_history.
 signal refresh_requested
 signal edit_requested(change: Dictionary)
 signal select_requested(action: String, body: String)
+signal scrub_requested(body: String, step: int, from_step: int)   # History (T312): show the board at a step
 var data := {}
 var object_picker: OptionButton
 var fields: VBoxContainer
@@ -30,6 +36,19 @@ var piece_title: Label
 var piece_subtitle: Label
 var piece_history: Label
 var history_scroll: ScrollContainer
+var history_box: VBoxContainer          # T312: the History block
+var history_title: Label
+var history_slider: HSlider
+var history_prev: Button
+var history_next: Button
+var history_latest: Button
+var history_notice: Label
+var history_rows: VBoxContainer
+var shown_step := 0                      # the step on show in the panel (moves at once when you scrub)
+var _held_body := ""                     # a scrub is on its way: keep the History block while FreeCAD catches up
+var _filling_history := false
+const ERROR_RED := Color(0.75, 0.1, 0.1)
+const LATER := Color(0.55, 0.55, 0.6)
 var rename_input: LineEdit
 var parametric_badge: Label
 var native_toggle: Button
@@ -118,6 +137,7 @@ func _ready() -> void:
 	piece_history = Label.new()
 	piece_history.add_theme_font_size_override("font_size", 11)
 	history_scroll.add_child(piece_history)
+	_make_history()
 	summary = VBoxContainer.new()
 	column.add_child(summary)
 	values_scroll = ScrollContainer.new()          # a copy's panel is taller than a small window (H285)
@@ -174,6 +194,14 @@ func message(text: String) -> void:
 	_cancel_rename()
 	ready_to_edit = false
 	cancel_pick()
+	if _held_body != "" and _held_body == str(data.get("body", "")):   # mid-scrub: the History stays under the pointer
+		summary.hide()
+		values_scroll.hide()
+		native_toggle.hide()
+		native_section.hide()
+		status.visible = true
+		status.text = text
+		return
 	piece_header.hide()
 	summary.hide()
 	values_scroll.hide()
@@ -193,7 +221,9 @@ func display(snapshot: Dictionary) -> void:
 	var sum: Dictionary = data.get("summary", {})
 	piece_title.text = str(sum.get("label", data.objects[0].label if not data.get("objects", []).is_empty() else ""))
 	piece_history.text = " → ".join(PackedStringArray(sum.get("history", [])))
-	history_scroll.visible = not piece_history.text.is_empty()
+	_held_body = ""
+	_fill_history()
+	history_scroll.visible = not piece_history.text.is_empty() and not history_box.visible
 	history_scroll.scroll_horizontal = 0
 	piece_title.tooltip_text = "Double-click to rename" if sum.has("rename") else ""
 	piece_subtitle.text = str(sum.get("context", ""))
@@ -216,6 +246,126 @@ func display(snapshot: Dictionary) -> void:
 		if obj.name == feature_name: selected = i
 	if object_picker.item_count > 0: object_picker.select(selected)
 	_show_feature()
+
+# ---------------- History (T312) ----------------
+func _make_history() -> void:
+	history_box = VBoxContainer.new()
+	history_box.name = "history"
+	history_box.visible = false
+	history_box.add_theme_constant_override("separation", 2)
+	piece_header.add_child(history_box)
+	history_title = Label.new()
+	history_title.add_theme_font_size_override("font_size", 12)
+	history_box.add_child(history_title)
+	var row := HBoxContainer.new()
+	history_box.add_child(row)
+	history_prev = Button.new()
+	history_prev.text = "◀"
+	history_prev.tooltip_text = "The step before"
+	history_prev.pressed.connect(func(): scrub_to(shown_step - 1))
+	row.add_child(history_prev)
+	history_slider = HSlider.new()
+	history_slider.min_value = 1
+	history_slider.step = 1
+	history_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	history_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	history_slider.value_changed.connect(func(v: float):
+		if not _filling_history: scrub_to(int(v)))
+	row.add_child(history_slider)
+	history_next = Button.new()
+	history_next.text = "▶"
+	history_next.tooltip_text = "The step after"
+	history_next.pressed.connect(func(): scrub_to(shown_step + 1))
+	row.add_child(history_next)
+	history_latest = Button.new()
+	history_latest.text = "Latest"
+	history_latest.tooltip_text = "Return to the finished board"
+	history_latest.pressed.connect(func(): scrub_to(_steps().size()))
+	row.add_child(history_latest)
+	history_notice = Label.new()
+	history_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	history_notice.add_theme_font_size_override("font_size", 11)
+	history_box.add_child(history_notice)
+	history_rows = VBoxContainer.new()
+	history_rows.add_theme_constant_override("separation", 0)
+	history_box.add_child(history_rows)
+
+
+func _steps() -> Array:
+	return data.get("summary", {}).get("steps", [])
+
+
+func _fill_history() -> void:
+	"""Draw the History block for `shown_step`, from the worker's step list (or hide it: not a board, or no steps)."""
+	var steps := _steps()
+	history_box.visible = not steps.is_empty()
+	if steps.is_empty(): return
+	var n := steps.size()
+	if _held_body == "": shown_step = clampi(int(data.summary.get("step", n)), 1, n)
+	_filling_history = true
+	history_slider.max_value = n
+	history_slider.value = shown_step
+	_filling_history = false
+	history_title.text = "History (Step %d of %d)" % [shown_step, n]
+	for c in [history_prev, history_slider, history_next]: c.visible = n > 1
+	history_prev.disabled = shown_step <= 1
+	history_next.disabled = shown_step >= n
+	history_latest.visible = shown_step < n
+	history_notice.visible = shown_step < n
+	if shown_step < n:
+		history_notice.text = "Viewing step %d of %d — new cuts will insert before %s" % [shown_step, n, steps[shown_step].label]
+	var broken: Array = steps.filter(func(st): return not st.get("valid", true))
+	if not broken.is_empty() and shown_step < n:
+		history_notice.text += "\n%s no longer fits: %s" % [broken[0].label, broken[0].get("error", "")]
+	for c in history_rows.get_children():
+		history_rows.remove_child(c)
+		c.queue_free()
+	for i in n:
+		var st: Dictionary = steps[i]
+		var b := Button.new()
+		b.name = "step%d" % (i + 1)
+		b.flat = true
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_font_size_override("font_size", 12)
+		var detail := _fill(str(st.get("detail", "")), st.get("detail_mm", []))
+		var here := i + 1 == shown_step
+		b.text = "%s %d. %s%s" % ["●" if here else "  ", i + 1, st.label, ("   " + detail) if detail != "" else ""]
+		var later := i + 1 > shown_step
+		if not st.get("valid", true):
+			b.add_theme_color_override("font_color", ERROR_RED)
+			b.tooltip_text = "%s no longer fits: %s" % [st.label, st.get("error", "")]
+		elif here:
+			b.add_theme_color_override("font_color", Color(Palette.SELECTED, 1.0))
+		elif later:
+			b.add_theme_color_override("font_color", LATER)
+		b.set_meta("later", later)
+		var step := i + 1
+		b.pressed.connect(func(): scrub_to(step))
+		history_rows.add_child(b)
+		if later and st.get("valid", true):            # the panel's own font, slanted: not on the board yet
+			var italic := FontVariation.new()
+			italic.base_font = b.get_theme_font("font")
+			italic.variation_transform = Transform2D(Vector2(1, 0), Vector2(0.2, 1), Vector2.ZERO)
+			b.add_theme_font_override("font", italic)
+
+
+func scrub_to(step: int) -> void:
+	"""Show the board at `step` here at once and ask for it (main records one coalesced undo step, William Q4)."""
+	var steps := _steps()
+	if steps.is_empty(): return
+	step = clampi(step, 1, steps.size())
+	if step == shown_step: return
+	var from := clampi(int(data.summary.get("step", steps.size())), 1, steps.size())
+	shown_step = step
+	_held_body = str(data.get("body", ""))
+	_fill_history()
+	scrub_requested.emit(_held_body, step, from)
+
+
+func release_history() -> void:
+	"""Another piece, or none: stop holding the History block."""
+	_held_body = ""
+
 
 func _name_input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT

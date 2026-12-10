@@ -9,7 +9,8 @@ extends Node
 ##
 ## Also owns DEFAULT_BASE/SNAP_COLORS/AXIS_COLORS, unit_tris, selection_box / clear_selection_box,
 ## tri_mesh/line_mesh/lines/add_collision/show_marker, face_highlight, draw_guides/clear_guides, mirror_preview,
-## present_draft, draft_tests (DraftTestRecorder, test mode only), and stock_frames. Reuses board nodes by mesh
+## present_draft, draft_tests (DraftTestRecorder, test mode only), stock_frames, and `ghosts` (T312: a stepped-back board's finished
+## shape, `show_ghosts`). Reuses board nodes by mesh
 ## filename + material/grain key and caches up to 40 confirmed states (eviction must never become history deletion).
 ## `_build_board` reads meshes/<board>-<key>.bin (change together with worker/export.py:board_mesh_file).
 ## Entry points: apply_confirmed, show_confirmed, show_state, reconcile, forget_op, register_rect, register_line, lines_on,
@@ -627,6 +628,8 @@ func reset() -> void:
 	_boards.clear(); _states.clear(); _state_lru.clear(); shown_key = ""
 	_draft_bodies.clear(); _shown_files.clear()
 	body_tris = {}; body_verts = {}; body_edges = {}; body_cuts = {}; body_fillets = {}; stock_frames = {}
+	for name in ghosts: ghosts[name].queue_free()
+	ghosts.clear()
 
 
 # ---------------- confirmed boards (T3) ----------------
@@ -663,6 +666,7 @@ func apply_confirmed(dir: String, key: String, data: Array) -> void:
 			_boards[vkey] = _build_board(dir, b)
 	_load_cuts(data)
 	_show_boards(files)
+	show_ghosts(dir, data)
 	ties.apply_confirmed(data, true)
 	_remember_state(key, files, data, dir)
 
@@ -701,6 +705,69 @@ func _build_board(dir: String, b: Dictionary) -> Dictionary:
 	mi.add_child(edges)
 	mi.set_meta("body_mesh", true); mi.set_meta("edges", edges)
 	return {"node": mi, "bid": bid, "tris": tris, "verts": parts[3], "edges": parts[2]}
+
+
+# ---------------- ghosts of later steps (T312) ----------------
+# A board stepped back in its history (Properties' History) still has its later steps in FreeCAD; the worker sends
+# their finished shape as `ghost`. It shows as a faint neutral grey-white shell with dashed edges (G20: not amber,
+# violet or red, which mean other things), and nothing picks or snaps to it.
+const GHOST_FILL := Color(0.93, 0.93, 0.95, 0.16)
+const GHOST_LINE := Color(0.6, 0.6, 0.64, 0.7)
+var ghosts := {}                  # ghost file -> MeshInstance3D on screen
+var _ghost_root: Node3D
+var _mat_later: StandardMaterial3D
+
+
+func show_ghosts(dir: String, data: Array) -> void:
+	"""Show exactly the ghosts these boards carry; a file the worker has since replaced is simply left out."""
+	if _ghost_root == null:
+		_ghost_root = Node3D.new(); _ghost_root.name = "Ghosts"; add_child(_ghost_root)
+		_mat_later = StandardMaterial3D.new()
+		_mat_later.albedo_color = GHOST_FILL
+		_mat_later.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_mat_later.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mat_later.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_mat_later.no_depth_test = false
+	var want := {}
+	for b in data:
+		var name: String = b.get("ghost", "")
+		if name == "" or sel.body_deleted.has(b["id"]) or (sel.body_hidden.has(b["id"]) and not sel.show_hidden): continue
+		want[name] = b["id"]
+	for name in ghosts.keys():
+		if not want.has(name):
+			ghosts[name].queue_free(); ghosts.erase(name)
+	for name in want:
+		if ghosts.has(name): continue
+		var node := _build_ghost(dir.path_join("meshes").path_join(name))
+		if node == null: continue
+		node.name = "%s_ghost" % want[name]
+		_ghost_root.add_child(node)
+		ghosts[name] = node
+
+
+func _build_ghost(path: String) -> MeshInstance3D:
+	var bytes := FileAccess.get_file_as_bytes(path)
+	if bytes.size() < 8: return null
+	var parts := []
+	var off := 0
+	for i in 3:                                      # tris, normals, edges (a ghost has no corners: nothing snaps)
+		var size := 8 + int(bytes.decode_u32(off + 4)) * 12
+		parts.append(bytes_to_var(bytes.slice(off, off + size)))
+		off += size
+	var mi := MeshInstance3D.new()
+	var tris: PackedVector3Array = parts[0]
+	if not tris.is_empty():
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = Transform3D(M2G_BASIS * 0.001, Vector3.ZERO) * tris
+		arr[Mesh.ARRAY_NORMAL] = Transform3D(M2G_BASIS, Vector3.ZERO) * (parts[1] as PackedVector3Array)
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		mesh.surface_set_material(0, _mat_later)
+		mi.mesh = mesh
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_child(lines(parts[2], GHOST_LINE, LINE_PX, -1.0, true))
+	return mi
 
 
 func _show_boards(files: Dictionary) -> void:
@@ -798,6 +865,7 @@ func show_state(key: String) -> bool:
 	body_fillets = st.get("fillets", {}).duplicate()
 	stock_frames = st["stock_frames"].duplicate()
 	_show_boards(st["files"])
+	show_ghosts(st["dir"], st["boards"])
 	ties.apply_confirmed(st["boards"], false)
 	shown_key = key
 	_state_lru.erase(key); _state_lru.append(key)

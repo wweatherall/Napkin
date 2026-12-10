@@ -27,6 +27,7 @@ from shared_facts import shared_fact
 from export import (
     add_drawing_page,
     board_mesh_file,
+    ghost_mesh_file,
     component_of,
     cuts_of,
     drawing_sources,
@@ -1019,6 +1020,7 @@ class Session:
             mat = hit[1]["material"]
             bodies.append(dict(hit[1], stock_frame=frames_rows[bid][0],
                                mesh=board_mesh_file(bid, obj, m, outdir, ws=ws, fp=fp),
+                               ghost=ghost_mesh_file(bid, obj, m, outdir),
                                color=list(material_color(mat)), family=ref.definition.Name,
                                array=getattr(obj, "SSArray", "") or "",
                                assembly=aid, assembly_kind=assembly_kinds.get(aid, ""),

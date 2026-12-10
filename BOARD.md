@@ -84,7 +84,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H408 | large | **Done**: for review (claude) | Board history scrubbing in Properties: step through a board's 3D features (T312) | [H408](docs/handoff/H408-board-history.md) |  |
 
 <!-- end of job table -->
 

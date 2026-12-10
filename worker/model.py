@@ -17,7 +17,7 @@ import FreeCAD as App
 import Part
 import Sketcher
 from board_kinds import (
-    ArrayAssembly, ArrayMember, BoardRef, is_native_row, linear_host_body as _linear_host_body,
+    ArrayAssembly, ArrayMember, BoardRef, is_native_row, linear_host_body as _linear_host_body, linear_row_of,
     mirror_plane_of, mirror_source_of, native_world_shape,
     outside_base as _outside_base, outside_dependents as _outside_dependents,
     outside_features as _outside_features, outside_scope_of, outside_tip as _outside_tip,
@@ -26,9 +26,20 @@ from board_kinds import (
 from common import (
     Frame, NORMAL_TOL, OpError, PICK_TOL, TOL, V, add_props, board_label, rotation_from, unit, vec,
 )
-from naming import set_label
+from naming import rolled_back, set_label, shape_chain, step_of
 
 CONTRACTS = [
+    {
+        "type": "set_board_tip",
+        "fields": {
+            "body": {"kind": "nonempty string"},
+            "step": {"kind": "integer"},
+            "prev_step": {"required": False, "kind": "integer", "viewport_only": True},
+        },
+        "refers_to": ["body"],
+        "creates": ["id"],
+        "tool": "viewport/property_panel.gd",
+    },
     {
         "type": "fit",
         "ensures": ["plane_fit.check_fitted_end"],
@@ -1014,6 +1025,42 @@ class Model(*action_mixins()):
         from object_properties import apply
         return apply(self, op)
 
+    def op_set_board_tip(self, op):
+        """Show a board at one of its 3D shape steps (T312): Tip moves to that step's feature and the later steps stay
+        in the Body, built on whatever comes before them (FreeCAD's own rollback, saved as it is, William Q2). `step`
+        counts from 1; past the end means the last step. `prev_step` is the window's (where a coalesced scrub began).
+        Going forward over a step FreeCAD can no longer build is refused, naming the step (G10)."""
+        bid = op["body"]
+        ref = self.board(self.body(bid))
+        definition = ref.definition
+        if ref.kind not in ("body", "link") or linear_row_of(definition) is not None:
+            raise OpError(f"{board_label(bid)}'s shape comes from a row or a mirror: step back on the board it copies",
+                          about=[bid])
+        chain = shape_chain(definition)
+        if not chain:
+            raise OpError(f"{board_label(bid)} has no shape steps", about=[bid])
+        step = min(max(int(op["step"]), 1), len(chain))
+        self.set_tip(definition, chain[step - 1])
+        self.doc.recompute()
+        for i, feat in enumerate(chain[:step]):
+            if not feat.isValid() or feat.Shape.isNull():
+                why = feat.getStatusString() or "FreeCAD couldn't build it"
+                raise OpError(f"Step {i + 1} of {board_label(bid)}, {step_of(feat, i)['label']}, no longer fits the "
+                              f"earlier change ({why}): change it, or the step before it", about=[bid])
+        return [b for b, o in self.bodies().items() if self.definition(o) == definition]
+
+    def past_tip(self):
+        """Names of the shape steps after each Body's Tip (T312): they may fail while rolled back, and say so when
+        the board goes forward to them, rather than refusing the edit made at the earlier step."""
+        return {f.Name for o in self.doc.Objects if o.TypeId == "PartDesign::Body" for f in rolled_back(o)}
+
+    def catch_up_rolled_back(self, bad, later):
+        """A step past Tip that fails stops FreeCAD recomputing its Body (the Body depends on every feature in it), so
+        the board would keep its old shape: recompute those Bodies on their own, from their Tip (T312)."""
+        for body in {o.getParentGeoFeatureGroup().Name: o.getParentGeoFeatureGroup() for o in bad
+                     if o.Name in later and o.getParentGeoFeatureGroup() is not None}.values():
+            body.recompute()
+
     def apply(self, op):
         if op["type"] not in self.HANDLERS:
             raise OpError(f"unknown op type '{op['type']}'")
@@ -1054,7 +1101,11 @@ class Model(*action_mixins()):
             self.doc.recompute()
         if fitted or cut_stops:
             changed = list(dict.fromkeys(list(changed or []) + fitted + cut_stops))
-        bad = [o.Label for o in self.doc.Objects if "Invalid" in o.State or "Error" in o.State]
+        bad = [o for o in self.doc.Objects if "Invalid" in o.State or "Error" in o.State]
+        if bad:
+            later = self.past_tip()
+            self.catch_up_rolled_back(bad, later)
+            bad = [o.Label for o in bad if o.Name not in later]
         if bad:
             raise OpError(f"FreeCAD couldn't recompute: {', '.join(bad[:3])}")
         return changed

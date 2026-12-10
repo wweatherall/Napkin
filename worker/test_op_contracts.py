@@ -172,6 +172,8 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
                   axis=0, face={"normal": normal, "point": point}, fit_mode=0)
     elif op_type == "rename":
         op.update(kind="board", object_id=_make_board(m, "named"))
+    elif op_type == "set_board_tip":      # T312: a board's one shape step (past the end means its last)
+        op.update(body=_make_board(m, "stepped"), step=1)
     elif op_type == "property_edit":
         bid = _make_board(m, "property")
         obj = m.body(bid)
