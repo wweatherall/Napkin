@@ -256,6 +256,14 @@ class ModelNames:
                 phrase = " ".join(filter(None, (adjective, noun)))
                 article = "an" if phrase[0].lower() in "aeiou" else "a"
                 features.append(f"{article} {phrase}")
+        # Every other shape step (rounded or chamfered edges, an edge profile, a loft, a sweep) by Properties' name
+        # for it (H415, G05).
+        # (A row's pattern is in the chain too; the row's breadcrumb says Array for it.)
+        for i, feat in enumerate(shape_chain(definition)):
+            oid = getattr(feat, "SSOp", "")
+            label = step_of(feat, i)["label"] if oid and oid not in steps else ""
+            if label in ("Round edges", "Chamfer edges", "Edge profile", "Loft", "Sweep"):
+                steps[oid] = label
         description = base_name
         if features:
             description += " with " + " and ".join(features)

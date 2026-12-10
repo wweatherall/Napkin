@@ -1069,6 +1069,9 @@ class Model(*action_mixins()):
         from guide import JOURNAL_ONLY_OPS
         native = op["type"] not in JOURNAL_ONLY_OPS
         fit_inputs = plane_fit.refit_inputs(self) if native else None
+        # A step inserted or removed before a stepped-back board's later dress-ups renumbers their edges: hold them
+        # by geometry around every native op, not in each op that can insert one (H415).
+        held = self.hold_rolled_back_dressups() if native else []
         audit_path = os.environ.get("SERVE_FIELD_AUDIT")
         if audit_path:
             from field_audit import AuditedDict, append_record
@@ -1093,6 +1096,8 @@ class Model(*action_mixins()):
             return changed
         self.sync_draft_visibility()
         self.doc.recompute()  # Resolve native features and expressions before reading fit frames.
+        if held and self.refind_rolled_back_dressups(held):
+            self.doc.recompute()
         fitted = plane_fit.refit_changed(self, fit_inputs)
         if fitted:
             self.doc.recompute()  # One recompute for the entire affected fit batch.
