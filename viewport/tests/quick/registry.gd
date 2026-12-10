@@ -18,6 +18,7 @@ const WANT := [
 	["arc", "Arc (A)", "Arc (A)", KEY_A],
 	["push", "Push/Pull (P)", "Push/Pull (P)", KEY_P],
 	["fillet", "Fillet (F)", "Fillet (F)", KEY_F],
+	["hole", "Hole", "Hole", KEY_NONE],
 	["guide", "Guide (T)", "Guide (T)", KEY_T],
 	["move", "Move (M)", "Move (M)", KEY_M],
 	["rotate", "Rotate (Q)", "Rotate (Q)", KEY_Q],
@@ -35,7 +36,7 @@ func run() -> void:
 			for id in m.ui.tool_buttons:
 				if m.ui.tool_buttons[id] == b: bar.append([id, b.get_meta("label"), b.tooltip_text])
 	var want_bar: Array = WANT.map(func(w): return [w[0], w[1], w[2]])
-	harness._ok("the toolbar is Select, Paint, Rectangle, Circle, Polygon, Line, Arc, Push/Pull, Fillet, Guide, Move, Rotate with their tooltips", bar == want_bar, bar)
+	harness._ok("the toolbar is Select, Paint, Rectangle, Circle, Polygon, Line, Arc, Push/Pull, Fillet, Hole, Guide, Move, Rotate with their tooltips", bar == want_bar, bar)
 	var registry := preload("res://tool_registry.gd")
 	var labels: Array = m.tool_list.map(func(t): return [t["id"], registry.menu_label(t)])
 	harness._ok("every toolbar tool button shows its registry menu label", bar.map(func(b): return [b[0], b[1]]) == labels, bar)

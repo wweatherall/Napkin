@@ -34,6 +34,8 @@ var _pick_list: PanelContainer      # a tool's list of picks at the top of the v
 var _pick_rows: VBoxContainer
 var _profile_strip: PanelContainer  # Profile cut / add's presets and custom profiles (H361)
 var _profile_row: HBoxContainer
+var _option_strip: PanelContainer   # a tool's settings at the top right, rows of toggles (the Hole tool's, H414)
+var _option_rows: VBoxContainer
 var profile_editor: PanelContainer   # the graph-paper profile editor (H362)
 var root: Control
 var run_menu: Callable
@@ -349,6 +351,7 @@ func is_over_view(screen: Vector2) -> bool:
 		and (not m.properties_panel.visible or not m.properties_panel.get_global_rect().has_point(screen)) \
 		and (_pick_list == null or not _pick_list.visible or not _pick_list.get_global_rect().has_point(screen)) \
 		and (_profile_strip == null or not _profile_strip.visible or not _profile_strip.get_global_rect().has_point(screen)) \
+		and (_option_strip == null or not _option_strip.visible or not _option_strip.get_global_rect().has_point(screen)) \
 		and (profile_editor == null or not profile_editor.visible or not profile_editor.get_global_rect().has_point(screen)) \
 		and (not feedback_open.is_valid() or not feedback_open.call())
 
@@ -523,6 +526,92 @@ func _make_profile_strip(root: Control) -> void:
 	place.call()
 
 
+func show_option_strip(title: String, rows: Array, on_pick: Callable) -> void:
+	"""A tool's settings at the top right (the Hole tool's, H414): a title, then rows; each row is groups
+	{key, label, options: [{id, text, tip?}], current}, one toggle button per option, the current one pressed.
+	on_pick(key, id). No rows: hidden."""
+	if _option_strip == null: return
+	for child in _option_rows.get_children():
+		_option_rows.remove_child(child)
+		child.queue_free()
+	if rows.is_empty():
+		_option_strip.hide()
+		return
+	var head := Label.new()
+	head.text = title
+	head.add_theme_font_size_override("font_size", 12)
+	head.add_theme_color_override("font_color", c(Color(0.35, 0.35, 0.38), Color(0.7, 0.7, 0.72)))
+	_option_rows.add_child(head)
+	for row in rows:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 4)
+		var first := true
+		for g in row:
+			if not first:
+				var gap := Control.new()
+				gap.custom_minimum_size = Vector2(12, 0)
+				line.add_child(gap)
+			first = false
+			if str(g.get("label", "")) != "":
+				var l := Label.new()
+				l.text = str(g.label) + ":"
+				line.add_child(l)
+			for o in g.options:
+				var b := Button.new()
+				b.name = "Option %s %s" % [g.key, o.id]
+				b.text = str(o.text)
+				b.toggle_mode = true
+				b.button_pressed = str(o.id) == str(g.get("current", ""))
+				b.focus_mode = Control.FOCUS_NONE
+				b.tooltip_text = str(o.get("tip", ""))
+				b.pressed.connect(on_pick.bind(str(g.key), str(o.id)))
+				line.add_child(b)
+		_option_rows.add_child(line)
+	_option_strip.reset_size()
+	_option_strip.show()
+
+
+func option_strip_state() -> Dictionary:
+	"""The strip's pressed option for each key, and its button texts (tests): {key: id, "texts": [..]}."""
+	var out := {"texts": []}
+	if _option_strip == null or not _option_strip.visible: return {}
+	for line in _option_rows.get_children():
+		if line.is_queued_for_deletion(): continue
+		for b in line.get_children():
+			if b is Button and b.name.begins_with("Option "):
+				var parts := String(b.name).split(" ")
+				out.texts.append(b.text)
+				if b.button_pressed: out[parts[1]] = parts[2]
+	return out
+
+
+func option_button(key: String, id: String) -> Button:
+	"""The strip's button for key/id, or null (tests click it)."""
+	if _option_strip == null: return null
+	for line in _option_rows.get_children():
+		var b := line.get_node_or_null(NodePath("Option %s %s" % [key, id]))
+		if b != null and not b.is_queued_for_deletion(): return b
+	return null
+
+
+func _make_option_strip(root: Control) -> void:
+	_option_strip = PanelContainer.new()
+	_option_strip.name = "OptionStrip"
+	_option_strip.add_theme_stylebox_override("panel", box(c(Color(0.97, 0.97, 0.98, 0.96), Color(0.17, 0.17, 0.18, 0.96)), 8,
+		c(Color(0.75, 0.75, 0.77), Color(0.3, 0.3, 0.32)), 1, Vector2(8, 6)))
+	_option_rows = VBoxContainer.new()
+	_option_rows.add_theme_constant_override("separation", 4)
+	_option_strip.add_child(_option_rows)
+	root.add_child(_option_strip)
+	_option_strip.hide()
+	var place := func():        # top right, as the profile strip
+		_option_strip.position = Vector2(root.size.x - _option_strip.size.x - 12, _bar.get_global_rect().end.y + 30)
+	_bar.item_rect_changed.connect(place)
+	_option_strip.resized.connect(place)
+	root.resized.connect(place)
+	place.call()
+
+
 func open_profile_editor(variant: String, entry: Dictionary, done: Callable, unit: String) -> void:
 	"""Show the docked graph-paper editor (H362) for "cut" or "add", on a new profile ({}) or a library one."""
 	if profile_editor == null: return
@@ -648,6 +737,7 @@ func make_ui() -> void:
 	_make_toolbar_hint(root, bar_style.bg_color)
 	_make_pick_list(root)
 	_make_profile_strip(root)
+	_make_option_strip(root)
 	_make_profile_editor(root)
 	m.properties_panel = load("res://property_panel.gd").new()
 	root.add_child(m.properties_panel)

@@ -801,3 +801,7 @@
 ### 2026-12-10 09:08 — H413 (claude, claude-maple-1210-090518, first submit)
 - **How was working on this job in our code base?** Brief was clear; the one surprise was job.py's --help coming from COMMANDS, not the docstring.
 - **Any improvements you can think of?** IM_THE_INTEGRATOR.py still points at tools/README.md as the full tool description; a check that every README '(--help)' tool's --help exits 0 would keep the marks honest.
+
+### 2026-12-10 12:11 — H414 (claude, claude-larch-1210-113728, first submit)
+- **How was working on this job in our code base?** The brief was right-sized and its reading path was exactly the files I needed; the probe from H399 meant FreeCAD's side was mostly decided. The one gap: Fillet's profile_strip is shaped for profile glyphs, so 'a strip in Fillet's pattern' needed a new generic strip (ui.gd, outside Touches).
+- **Any improvements you can think of?** A generic ctx.ui.option_strip now exists (rows of labelled toggles): future tools with settings can use it instead of a new strip. A note in viewport/CLAUDE.md that a 'cut' preview lying on a face z-fights (mat_cut is not the overlay shader; use cut_highlight) would have saved me a screenshot round.

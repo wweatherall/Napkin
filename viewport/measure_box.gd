@@ -340,7 +340,7 @@ func apply() -> void:
 		var side_count: bool = tool == "polygon" and ((txt.to_lower().ends_with("s") and txt.left(-1).strip_edges().is_valid_int())
 			or (not active.busy() and txt.is_valid_int()))
 		var count: bool = tool in ["move", "guide"] and not active.parse_array_count(txt).is_empty()
-		var takes_length: bool = tool in ["rect", "circle", "line", "arc", "push", "move", "guide", "fillet"] or (tool == "polygon" and active.busy())
+		var takes_length: bool = tool in ["rect", "circle", "line", "arc", "push", "move", "guide", "fillet", "hole"] or (tool == "polygon" and active.busy())
 		var uses_facts: bool = not raw and not count and (side_count or takes_length)
 		# A startup entry stays in the box until the worker provides the facts and the model's units.
 		if uses_facts and (waiting_for_startup_units or not Units.has_facts()):
@@ -366,7 +366,7 @@ func apply() -> void:
 				suffix = "r"
 				txt = txt.left(-1).strip_edges()
 			var wants_pair: bool = tool == "rect" and (not active.has_method("expects_pair") or active.expects_pair())
-			var allow_pair: bool = wants_pair or (tool == "rect" and active.has_method("accepts_pair") and active.accepts_pair())
+			var allow_pair: bool = wants_pair or (tool in ["rect", "hole"] and active.has_method("accepts_pair") and active.accepts_pair())
 			# Chamfer's "6,10" is two distances and "6,30°" a distance and an angle (the angle stays degrees: `d` after it)
 			var chamfering: bool = tool == "fillet" and active.has_method("accepts_pair") and active.accepts_pair() and txt.contains(",")
 			if chamfering:

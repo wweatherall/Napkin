@@ -190,6 +190,10 @@ def napkin_fields(obj, exprs=None):
     return rows
 
 
+# A native row's word of warning, shown under it (H414): a modelled thread is a real helix, and slow.
+NOTES = {'ModelThread': 'Slow: a modelled thread takes 0.6 to 1.6 s per hole to rebuild (needs Threaded and a ThreadType)'}
+
+
 def describe(obj):
     rows = []
     exprs = expressions(obj)
@@ -201,6 +205,10 @@ def describe(obj):
             fields = [field(prop, prop, 'Unreadable', 'read', False, exprs or {})]
         rows.extend(fields)
     rows.extend(napkin_fields(obj, exprs))
+    if obj.TypeId == 'PartDesign::Hole':
+        for row in rows:
+            if row['path'] in NOTES:
+                row['note'] = NOTES[row['path']]
     priority = {'Label': 0, 'Length': 1, 'Width': 2, 'Height': 3, 'LengthFwd': 4, 'LengthRev': 5}
     rows.sort(key=lambda row: (priority.get(row['path'], 10 if row['path'].startswith('Placement.') else 20), row['path']))
     return dict(name=obj.Name, label=obj.Label, type=obj.TypeId, fields=rows)

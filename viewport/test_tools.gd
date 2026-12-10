@@ -30,11 +30,12 @@ func _init() -> void:
 		["arc", "Arc", "Arc (A)", KEY_A, "Arc (A)", true],
 		["push", "Push/Pull", "Push/Pull (P)", KEY_P, "Push/Pull (P)", true],
 		["fillet", "Fillet", "Fillet (F)", KEY_F, "Fillet (F)", false],
+		["hole", "Hole", "Hole", KEY_NONE, "Hole", true],
 		["guide", "Guide", "Guide (T)", KEY_T, "Guide (T)", false],
 		["move", "Move", "Move (M)", KEY_M, "Move (M)", true],
 		["rotate", "Rotate", "Rotate (Q)", KEY_Q, "Rotate (Q)", true],
 	]
-	check("tools/ declares Select, Paint, Rectangle, Circle, Polygon, Line, Arc, Push/Pull, Fillet, Guide, Move, Rotate in that order", got.map(func(g): return g[0]) == want.map(func(w): return w[0]), got)
+	check("tools/ declares Select, Paint, Rectangle, Circle, Polygon, Line, Arc, Push/Pull, Fillet, Hole, Guide, Move, Rotate in that order", got.map(func(g): return g[0]) == want.map(func(w): return w[0]), got)
 	for i in mini(got.size(), want.size()):
 		check("%s: label, tooltip, key, menu name, linked tint" % want[i][0], got[i] == want[i], got[i])
 	check("Guide declares order 45", found.any(func(t): return t.id == "guide" and t.order == 45))
