@@ -54,6 +54,6 @@ docs/dependency-map.md (rebuilt by the commit hook).
 
 Checks: `python3 tools/job.py test`, tools scope, passed on 999c729 (14 suites, all 0 failed).
 
-Result: digest briefs carry each entry's two answers (cut to 300 chars) with the read-back unchanged; README --help
-check (42 tools; caught 4 that exited non-zero, fixed); one scratch-repo helper for test_handoff and test_integrate,
-counts unchanged (25, 129).
+Result: 999c7294; tools scope quick pass (14 suites, 0 failed; HANDOFF 25, INTEGRATE 129 unchanged); digest briefs carry
+each entry's two answers (cut to 300 chars), README --help check (42 tools; 4 that exited non-zero fixed), one
+scratch-repo helper for test_handoff and test_integrate.
