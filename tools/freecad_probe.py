@@ -214,13 +214,15 @@ def main(argv=None):
     parser.add_argument("--width", type=int, default=1280, help="Image width for --gui (default: 1280)")
     parser.add_argument("--height", type=int, default=800, help="Image height for --gui (default: 800)")
     parser.add_argument("--timeout", type=int, default=120, help="Timeout in seconds (default: 120)")
-    parser.add_argument("--quiet", action="store_true", help="Drop FreeCAD's 'Recompute ... %%' progress lines")
+    parser.add_argument("--progress", action="store_true", help="Keep FreeCAD's 'Recompute ... %%' progress lines "
+                        "(dropped by default, H420)")
+    parser.add_argument("--quiet", action="store_true", help=argparse.SUPPRESS)  # the default now; still accepted
     args = parser.parse_args(argv)
     extra = list(args.script_args)
     if extra and extra[0] == "--":
         extra = extra[1:]
     return run_probe(args.script, extra, gui_image=args.gui, width=args.width, height=args.height,
-                     timeout=args.timeout, quiet=args.quiet)
+                     timeout=args.timeout, quiet=not args.progress)
 
 
 if __name__ == "__main__":

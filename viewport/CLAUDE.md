@@ -145,6 +145,7 @@ An ordinary on-edge snap wins over an on-guide snap. Guides stay in the model jo
 - Colours come from `palette.gd` (one meaning each, G07): blue selected/hover/box, teal linked, graphite drawings, violet cuts.
 - Overlays lying on faces use `overlay.gdshader` (depth bias in the shader). Never offset node transforms: that
   broke rectangle picking. Lines get the same bias in `line.gdshaderinc`; the grid has none and draws first.
+  A tool preview lying on a face uses `cut_highlight`, not `cut` (`mat_cut` has no bias and z-fights).
 - Never draw with PRIMITIVE_LINES: 1-pixel GL lines get no anti-aliasing and vanish. Use the presenter's `lines()` (`_lines()` in main, `ctx.view.preview` in a tool) (W12).
 - Godot 4.6 delivers an injected gesture (Input.parse_input_event) twice per frame; `_repeat_gesture` drops the copy.
 - Test hooks (`delay_ms`, forced rejection, `--*test`) are for testing only (P02).
