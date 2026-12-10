@@ -29,3 +29,4 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H370-rotate-fit | what a live fit does when Rotate turns its board or target alone (follows; a quarter turn pauses it) | its README, worker/rotate.py `fit_partner` |
 | H370-rotate-shots | the Rotate protractor mid-turn, light and dark | its README |
 | H409-thread-preview | tapped-hole threads: shader vs helical mesh in Godot; FreeCAD ModelThread, export-time threads and polygon STL threads (`H409-thread-preview.py` beside it) | docs/proposals/T325-thread-preview.md |
+| H416-undo-tree | a board's step 2 taken another way: old steps kept in the Body vs replayed from ops; merging one way's ops onto another (verdicts, take-back, scratch copy); a failed-op transaction left open (`../H416-undo-tree.py` beside it) | docs/proposals/T323-undo-tree.md |
