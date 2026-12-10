@@ -86,7 +86,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H416 | large | **Done**: for review (claude) | A board's own undo tree, with merging (T323): design first | [H416](docs/handoff/H416-undo-tree-design.md) |  |
 
 <!-- end of job table -->
 

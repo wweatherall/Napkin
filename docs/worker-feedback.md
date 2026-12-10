@@ -802,6 +802,9 @@
 - **How was working on this job in our code base?** Brief was clear; the one surprise was job.py's --help coming from COMMANDS, not the docstring.
 - **Any improvements you can think of?** IM_THE_INTEGRATOR.py still points at tools/README.md as the full tool description; a check that every README '(--help)' tool's --help exits 0 would keep the marks honest.
 
+### 2026-12-10 12:29 — H416 (claude, 6bb185ab-239c-4c08-b56b-3a70b22ce818, first submit)
+- **How was working on this job in our code base?** Clear brief; the reading path was exactly right. The probe overturned my expectation (FreeCAD 1.1.4 kept fillet edges through its own rebuild), and the merge experiment exposed a property-conflict blind spot in volume-only judging.
+- **Any improvements you can think of?** freecad_probe.py output is buried in FreeCAD's Recompute progress lines; a flag to filter them (or route probe prints to a file) would save tokens.
 ### 2026-12-10 12:21 — H415 (claude, claude-spruce-1210-121136, first submit)
 - **How was working on this job in our code base?** Clear brief; the reading path was exactly right. The one surprise was a pre-existing H408 visibility bug that only the brief's own undo-under-deep check exposed.
 - **Any improvements you can think of?** worker/CLAUDE.md could say in its FreeCAD rules that FreeCAD 1.1's element map marks a lost dress-up edge as '?EdgeN' in Base (strip the '?' before getElement); I lost a probe run to it.
