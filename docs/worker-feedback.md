@@ -818,3 +818,6 @@
 ### 2026-12-10 12:50 — H418 (claude, claude-cedar-1210-124414, first submit)
 - **How was working on this job in our code base?** The brief was clear and its check (plant the fault first) shaped the test well; the fallback to origin/main copies was exactly what was needed.
 - **Any improvements you can think of?** A brief that says 'every line' of a multi-file patch could note that files differ in endings (Document.pyi is LF); a small tool that re-saves a patch by its target's endings would make this one step.
+### 2026-12-10 12:57 — H419 (claude, claude-cedar-1210-125103, first submit)
+- **How was working on this job in our code base?** Clear brief; the probe made the repro one command. The guess that something in Model.apply nested a transaction pointed slightly away from the cause (FreeCAD's app-level active transaction), but the reading path still got there fast.
+- **Any improvements you can think of?** worker/CLAUDE.md's FreeCAD rules could carry this trap: doc.commit/abortTransaction leave App's active transaction open when nothing changed; Session._close_transaction closes both. A checker in test_undo_untouched-style that asserts App.getActiveTransaction() is None after every scenario sync would catch the next leak anywhere.

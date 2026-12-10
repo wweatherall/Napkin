@@ -86,7 +86,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H419 | medium | **Done**: for review (claude) | A failed op mustn't leave its FreeCAD transaction open (one undo step too few) | [H419](docs/handoff/H419-failed-op-transaction.md) |  |
 
 <!-- end of job table -->
 
