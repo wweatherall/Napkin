@@ -1,6 +1,6 @@
 ### H417 — handoff.py: the Touches note it writes mustn't fail its own check; README names fill
 
-Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: open | For: small
+Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: answered | For: small
 
 Kind: tools
 Brief effort: files_read=3 questions=0 revisions=0 full=true
@@ -33,3 +33,17 @@ Request:
 Checks: `tools/test_handoff.py`: a brief whose missing file's reason holds a slash (`undo/redo`) and one whose
 reason names a real path both come out of `add_to_touches` passing `touches_problems`; plant the fault (today's
 code) first and see the first fail. `python3 tools/job.py test`.
+
+Response — sonnet-coder (Claude, claude-maple-1210-122956), 2026-12-10:
+Branch claude/h417-touches-fill-note, commit 7a95d700. Chose the first way: `add_to_touches` writes each added path
+alone, `(new)` after one whose reason starts "new" (the probe folder, which has to pass as not existing yet), and no
+reason text in the line, so nothing in it but the paths can be read as a Touches entry. `fill_staged` now prints the
+reasons on the commit's line (`H900-x.md: Touches + tools/b.py (caller of tools/a.py:f)`), so the integrator still
+sees why. `touches_problems` is unchanged. Verified: tools/test_handoff.py check 7 (a reason holding `undo/redo`, and
+a reason naming `probes/README.md`) fails 1 on today's code (the slash), and with the old line planted back 5 checks
+fail; with the fix 25 pass. README's handoff line names `handoff.py fill`.
+Changed from the brief: it suggested function names backticked per path as BUILD_THE_TOUCHES prints them; I wrote
+the bare path; `missing_touches` gets only a reason per path, not function names, and a whole-file entry is the
+simplest form that passes.
+Changed from the brief: `missing_touches` was in Touches; it needed no change.
+Result: 7a95d700; HANDOFF TESTS 25 passed, quick test passed; fill writes paths without reasons and prints the reasons instead; README names fill.
