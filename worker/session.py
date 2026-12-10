@@ -823,18 +823,21 @@ class Session:
         entry = {"op": op, "key": canon(op), "id": op.get("id"), "type": op.get("type")}
         native = entry["type"] not in JOURNAL_ONLY_OPS
         if native:
-            self.doc.openTransaction(str(op.get("id", "op")))
+            entry["txn"] = str(op.get("id", "op"))
+            self.doc.openTransaction(entry["txn"])
         self.model.status_notes = []
         try:
             changed = self.model.apply(op)
             if native:
-                self.doc.commitTransaction()
+                # FreeCAD records a step only once something changes: an op that changed nothing leaves none (H419).
+                entry["undo_step"] = bool(self.doc.HasPendingTransaction)
+                self._close_transaction(abort=False)
             entry.update(status="ok", changed=changed)
             if self.model.status_notes:
                 entry["message"] = "; ".join(self.model.status_notes)
         except Exception as e:
             if native:
-                self.doc.abortTransaction()
+                self._close_transaction(abort=True)
                 self.doc.recompute()
             msg = str(e) if isinstance(e, OpError) else f"{type(e).__name__}: {e}"
             entry.update(status="failed", message=msg)
@@ -843,6 +846,18 @@ class Session:
             print(f"WORKER op failed: {canon(op)} -> {msg}", flush=True)
         entry["ms"] = round((time.perf_counter() - t0) * 1000, 1)
         self.applied.append(entry)
+
+    def _close_transaction(self, abort):
+        """Commit or abort this op's transaction, and close FreeCAD's application-wide one with it. The document's
+        commit and abort close the application's transaction only when the document recorded a change; an op that
+        failed (or finished) before changing anything left it open, and the next undo's changes were recorded in it
+        as a new step, so the next take-back undid one real step too few (H419)."""
+        if abort:
+            self.doc.abortTransaction()
+        else:
+            self.doc.commitTransaction()
+        if App.getActiveTransaction() is not None:
+            App.closeActiveTransaction(abort)
 
     def _rebuild(self, ops, keys):
         for entries, data in reversed(self._autosaves):
@@ -876,6 +891,22 @@ class Session:
         for op in ops[self.session_base:]:
             self._apply(op)
 
+    def _take_back(self, entries):
+        """Undo one FreeCAD step per entry, newest first, each checked against the entry's transaction name before
+        it is undone. False (the caller rebuilds) when FreeCAD's list doesn't match the journal: undo must never be
+        off by one (H419, G09)."""
+        if self.doc.HasPendingTransaction or App.getActiveTransaction() is not None:
+            print("WORKER take-back: closing a transaction left open", flush=True)
+            self._close_transaction(abort=False)
+        for e in entries:
+            names = list(self.doc.UndoNames)
+            if not names or names[0] != e.get("txn", str(e["op"].get("id", "op"))):
+                print(f"WORKER take-back: FreeCAD's undo list {names[:3]} doesn't match op {e['id']}; rebuilding",
+                      flush=True)
+                return False
+            self.doc.undo()
+        return True
+
     def _collect_ties(self):
         """All live ties keyed by tied board BodyId (H343, T63)."""
         import plane_fit
@@ -901,17 +932,18 @@ class Session:
             raise OpError(f"can't take back ops before {self.undo_floor}: the file was changed in FreeCAD "
                           f"after they were made (watch & merge is stage 2)")
         tail = self.applied[k:]
+        # Count the steps to take back by the journal's entries: an ok native op made one undo step unless it
+        # changed nothing (H419).
         native_tail = [i for i, e in enumerate(tail, k)
-                       if e["status"] == "ok" and e["type"] not in JOURNAL_ONLY_OPS]
+                       if e["status"] == "ok" and e["type"] not in JOURNAL_ONLY_OPS and e.get("undo_step", True)]
         n_undo = len(native_tail)
         added = ops[k:]
         how = "nothing"
-        if n_undo and (native_tail[0] < self.session_base or n_undo > self.doc.UndoCount):
+        if n_undo and (native_tail[0] < self.session_base or n_undo > self.doc.UndoCount
+                       or not self._take_back([self.applied[i] for i in reversed(native_tail)])):
             self._rebuild(ops, keys)
             how = "rebuilt"
         else:
-            for _ in range(n_undo):
-                self.doc.undo()
             if n_undo:
                 self.doc.recompute()
             del self.applied[k:]
