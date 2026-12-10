@@ -29372,6 +29372,101 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H409",
+      "merge_date": "2026-12-10",
+      "merge_commit": "e55629ec940b365bbfb93e71ea6eba7c831f6306",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T312.md": 2,
+        "03_Past_Decisions/work/T325.md": 4,
+        "BOARD.md": 3,
+        "docs/follow-ups.md": 1,
+        "docs/handoff-archive.md": 46,
+        "docs/handoff/H409-thread-preview-spike.md": 30,
+        "docs/proposals/T325-thread-preview.md": 87,
+        "docs/worker-feedback.md": 4,
+        "probes/H409-thread-preview.py": 360,
+        "probes/H409-thread-preview/README.md": 12,
+        "probes/H409-thread-preview/closeup_mesh.png": null,
+        "probes/H409-thread-preview/closeup_shader.png": null,
+        "probes/H409-thread-preview/normal_zoom.png": null,
+        "probes/H409-thread-preview/project.godot": 11,
+        "probes/H409-thread-preview/thread.gdshader": 52,
+        "probes/H409-thread-preview/thread_probe.gd": 285,
+        "probes/README.md": 1
+      },
+      "changed_file_count": 18,
+      "lines_changed": 900,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "d0c6b866-ad02-4e9b-af87-ea3613aeeed8",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796906239.918218,
+          "ended": 1796906961.7354162
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "CLAUDE.md",
+        "docs/proposals/T311-screw-hole.md",
+        "probes/H370-rotate-shots/README.md",
+        "probes/H399-hole.py",
+        "probes/README.md",
+        "tools/freecad_probe.py",
+        "viewport/presenter.gd",
+        "viewport/project.godot",
+        "viewport/wood.gdshader",
+        "worker/export.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 4,
+          "unique": 489,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 5,
+          "unique": 168,
+          "repeated": 0
+        },
+        "other": {
+          "files": 2,
+          "unique": 65,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 56,
+      "searches_with_unattributed_output": 24,
+      "tokens_before_first_edit": 370998,
+      "tokens_total": 5037722,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 22,
+        "search": 27,
+        "edit": 28,
+        "other": 54
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
