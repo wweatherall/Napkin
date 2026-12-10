@@ -1,0 +1,55 @@
+# Testing
+
+How Napkin's tests run. The project guide (`AGENTS.md`) keeps the short version: quick test after every change,
+covering tests at merge, the rest at night (P98). Which tests exist and what they cover: the folder guides
+(`worker/CLAUDE.md`, `viewport/CLAUDE.md`, `viewport/tools/CLAUDE.md`). Each script is listed in `tools/README.md`.
+
+## Two kinds of test (P07)
+- Feature tests check Napkin's answers against FreeCAD with no window: `tools/TEST_WITHOUT_THE_APP.sh` runs them all
+  side by side; it finds every `worker/test_*.py`, `tools/test_*.py` and `viewport/test_*.gd` itself (T95; `--list`
+  shows them). `tools/RUN_ONE_TEST.sh <file>` runs one the same way.
+- UI tests drive the viewport: the quick test's windows and the recorded and targeted suites.
+- A new feature gets a numbered file in `worker/scenario/` first (run the feature tests while building it), then a
+  quick-test step once its tool exists.
+- Our own workflow tools (queue, hopper, briefs, logs, metrics) get no tests: use finds their bugs (G15). Still
+  tested: the merge, the integrator lock, ID numbering, and what decides which app tests run.
+
+## Lanes (P99)
+Every test run on the machine shares 6 lanes (tunable `TEST_LANES`): each viewport window, feature test and
+full-suite Godot run waits for a clear lane, and its time limit starts once it has one. A slow run may just be
+queued: `python3 tools/lanes.py status` shows who holds the lanes.
+
+## After every change: the quick test
+`tools/TEST_YOUR_CODE_FAST.sh` runs the dense worker set (T188, ~6 s on its own) and the tests covering the changed
+files (background priority via `nice -n 10`, at most `FEATURE_JOBS` at once, default cores − 2); a changed file with
+no coverage mapping runs the full feature suite. Six small, no-focus Godot windows in the corner check each viewport
+feature once (`--quicktest --quick-lane=N`, T49; `--one` for a single window), each with its own worker on its own
+port. Its Godot run stops after 120 s.
+
+## When the quick test fails: the thorough test
+`tools/TEST_YOUR_CODE_THOROUGHLY.sh` (~15 s): the six recorded suites compared with `tests/reference/`
+(`tools/COMPARE_TEST_SUITES.py`), the targeted suites and the feature tests; the suites run in four lanes side by
+side, each with its own worker (T49), at the quick test's pace (`--fast`, same results; `--full-pace` as recorded).
+After an intended change in behaviour: `tools/TEST_YOUR_CODE_THOROUGHLY.sh --update-reference`.
+
+Both the quick and the thorough test first run `tools/CHECK_THE_SCRIPTS_PARSE.sh` (every viewport script, side by
+side, ~1 s).
+
+## Before a merge: the gate (P98)
+`tools/TEST_BEFORE_MERGING.sh` by day runs the parse check, the dense worker set plus the feature tests covering what
+the change touches (or the full feature suite when an unmapped file changes) and the quick viewport lanes, with
+`NAPKIN_SCENARIO_DEEP=1` only when `worker/test_scenario.py` covers a changed file. Failures listed in
+`tests/known_failures.txt` with their Work list item pass; nothing else does. When only tools, hooks, docs or
+top-level guides changed, the quick test and the gate skip viewport, worker and full tests and run parse plus the
+`tools-*` feature tests. `--full` or `GATE_FULL=1` forces everything, deep scenario and the recorded suites included.
+
+## At night
+At 01:30 (`tools/night_tests.plist`), `tools/RUN_THE_NIGHT_TESTS.sh` runs `GATE_FULL=1 tools/gate.sh` on a fresh
+worktree of `origin/main`, then `mutate.py` and `mutate.py --gd` for the rest of `NIGHT_BUDGET_MINUTES` (default
+240), appending one JSON line to `.git/napkin-night.jsonl`. A night failure becomes the morning's first job. With the
+screen locked it runs parse plus all feature tests with `NAPKIN_SCENARIO_DEEP=1` instead and records "pass (windowed
+suites skipped: screen locked)" or "fail"; `NIGHT_FORCE_LOCKED=1` forces that path for testing. It prints the
+install line if launchd didn't run it.
+
+## Recordings
+Recordings use `--true-latency` (P03) with Godot's `--write-movie`.

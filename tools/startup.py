@@ -376,7 +376,7 @@ def waiting_on_william(log, entries, board, lock_held, work_entries=None, live_j
     if not lines:
         lines = ["  (nothing)"]
     if lock_held:
-        lines.append("  Integrator: after a clear, re-arm the queue watch: job.py watch --next in the background (docs/integrator.md); no timed check-ins")
+        lines.append("  Integrator: after a clear, re-arm the queue watch: 02_Habits/WHEN_YOU_START_THE_HOPPER_WAIT_FOR_IT.py in the background (docs/integrator.md); no timed check-ins")
     return lines
 
 
