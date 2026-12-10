@@ -801,3 +801,7 @@
 ### 2026-12-10 09:08 — H413 (claude, claude-maple-1210-090518, first submit)
 - **How was working on this job in our code base?** Brief was clear; the one surprise was job.py's --help coming from COMMANDS, not the docstring.
 - **Any improvements you can think of?** IM_THE_INTEGRATOR.py still points at tools/README.md as the full tool description; a check that every README '(--help)' tool's --help exits 0 would keep the marks honest.
+
+### 2026-12-10 12:31 — H417 (claude, 60907f4e-b43b-467b-a862-8157cc3b50d8, first submit)
+- **How was working on this job in our code base?** Small, clear brief with the failing line quoted; planting the fault was easy because the tests already exercise add_to_touches directly.
+- **Any improvements you can think of?** The fill line could carry BUILD_THE_TOUCHES's function names if missing_touches returned them; not needed today.
