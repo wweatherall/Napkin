@@ -112,10 +112,10 @@ def integrator_prompt(name, brief, wake_line=None, william=False):
            f"started by the hopper. Take the lock with python3 tools/HOLD_THE_INTEGRATOR_LOCK.py {name} --hopper")
     return (
         f"You are the integrator: you have William's standing permission (P74), {how}, then: {action}. "
-        f"Answer the questions, review and merge what's submitted, then run python3 tools/WAIT_FOR_THE_HOPPER.py "
-        f"in the background.\n\n"
-        f"Your start-up brief is below: 02_Habits/REMEMBER_WHO_YOU_ARE.py --role integrator has already been "
-        f"run for you, so don't run it again.\n\n{brief.strip()}\n"
+        f"Answer the questions, review and merge what's submitted, then run "
+        f"python3 02_Habits/WHEN_YOU_START_THE_HOPPER_WAIT_FOR_IT.py in the background.\n\n"
+        f"Your start-up brief is below: IM_THE_INTEGRATOR.py has already been run for you (without taking the "
+        f"lock), so don't run it again.\n\n{brief.strip()}\n"
     )
 
 
@@ -398,8 +398,9 @@ def launch_agent(agent, model=None, name=None, wake=None, dry_run=False, out=pri
     role = "integrator" if agent == "integrator" else "worker"
     startup_cmd = [sys.executable, os.path.join(TOOLS, "startup.py"), "--role", role, "--space",
                    space_of(agent, model)]
-    if agent == "integrator":
-        startup_cmd.extend(["--hopper", name])
+    if agent == "integrator":   # the organization's one start-up for an integrator, without the lock (William, 2026-12-10)
+        startup_cmd = [sys.executable, os.path.join(comitatus_of(root), "IM_THE_INTEGRATOR.py"), name, "--no-lock",
+                       "--project", os.path.basename(root)]
     r = subprocess.run(startup_cmd, cwd=root, capture_output=True, text=True)
     if r.returncode != 0:
         out(r.stdout + r.stderr)
