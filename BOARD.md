@@ -86,6 +86,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H412 | medium | **Ready** | Touches fill themselves in when a brief goes on the board | [H412](docs/handoff/H412-touches-by-themselves.md) |  |
+| H413 | small | Queued | tools/README.md: one line per tool; the details live in each tool's --help | [H413](docs/handoff/H413-tools-readme-one-line.md) | H412 |
 
 <!-- end of job table -->
 
