@@ -13,6 +13,8 @@ import math
 import os
 from contextlib import closing
 
+from naming import step_of
+from object_properties import describe
 from scenario.context import face, ok, only
 from session import Session
 
@@ -81,6 +83,16 @@ def run(ctx):
                          (h.ThreadType, h.ModelThread, h.HoleCutCustomValues, h.HoleCutType)),
                         ("a placed sketch with one point", sk.MapMode == "Deactivated" and len(sk.Geometry) == 1
                          and type(sk.Geometry[0]).__name__ == "Point", (sk.MapMode, sk.Geometry))]
+                step = step_of(h, 1)
+                want_detail = (label[len("Screw hole "):], []) if label.startswith("Screw hole ") else ("{0}", [h.Diameter.Value])
+                out.append(("History names it Screw hole, with its preset or diameter",
+                            step["label"] == "Screw hole" and (step["detail"], step["detail_mm"]) == want_detail, step))
+                row = next((r for r in describe(h)["fields"] if r["path"] == "ModelThread"), {})
+                rows = {r["path"]: r for r in describe(h)["fields"]}
+                out.append(("Properties shows ModelThread, with the note that it is slow",
+                            row.get("value") == "False" and "0.6 to 1.6 s" in row.get("note", ""), row))
+                out.append(("and the way to opt in is editable there (ThreadType)", rows.get("ThreadType", {}).get("editable"),
+                            {k: rows.get(k, {}).get("editable") for k in ("ThreadType", "Threaded", "ModelThread", "ThreadSize")}))
             return out
         return check
 
