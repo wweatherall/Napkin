@@ -451,7 +451,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T300 | Pen tool (later): click for a corner, click-drag for a smooth anchor with mirrored hand... | Parked |
 | T303 | Big-model speed check: a 200-board micro-benchmark in tools/ so a data-model or sync jo... | Parked |
 | T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |
-| T311 | Countersunk screw holes (William, feedback 2026-12-08 211935: 'one more feature in orde... | Open |
 | T323 | Per-object undo tree with merging (William, 2026-12-09, from T312): each object keeps i... | On the board (H416) |
 | T324 | Read the coders' journals for what each enjoys and how they work, and let the hopper le... | Open |
 
