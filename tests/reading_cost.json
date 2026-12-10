@@ -30080,6 +30080,94 @@
       "unresolved_read_paths": 2
     },
     {
+      "job": "H416",
+      "merge_date": "2026-12-10",
+      "merge_commit": "a0e908e685b4b599dab017c1f2f2bd74eeda48b8",
+      "agent": "claude",
+      "model": "claude-opus-5-5",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T323.md": 4,
+        "BOARD.md": 1,
+        "docs/follow-ups.md": 2,
+        "docs/handoff-archive.md": 98,
+        "docs/handoff/H416-undo-tree-design.md": 69,
+        "docs/proposals/T323-undo-tree.md": 281,
+        "docs/worker-feedback.md": 3,
+        "probes/H416-undo-tree.py": 313,
+        "probes/H416-undo-tree/README.md": 8,
+        "probes/H416-undo-tree/failed-op-transaction.py": 19,
+        "probes/README.md": 1
+      },
+      "changed_file_count": 12,
+      "lines_changed": 801,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "6bb185ab-239c-4c08-b56b-3a70b22ce818",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796926889.416065,
+          "ended": 1796927383.317842
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "03_Past_Decisions/work/T312.md",
+        "03_Past_Decisions/work/T323.md",
+        "BOARD.md",
+        "docs/proposals/T312-board-history.md",
+        "docs/specs/U01-history.md",
+        "probes/H405-board-history.py",
+        "probes/README.md",
+        "tools/freecad_probe.py",
+        "viewport/document.gd",
+        "worker/session.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 4,
+          "unique": 482,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 6,
+          "unique": 365,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 389,
+      "searches_with_unattributed_output": 23,
+      "tokens_before_first_edit": 1206189,
+      "tokens_total": 5776855,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 19,
+        "search": 41,
+        "edit": 17,
+        "other": 73
+      },
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
       "job": "H417",
       "merge_date": "2026-12-10",
       "merge_commit": "501905b0fd049ae6bfef2b0ef2a1c02cfb49b15a",
