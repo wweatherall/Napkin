@@ -1,6 +1,6 @@
 ### H414 — Hole tool: one click places a FreeCAD PartDesign Hole, with wood-screw presets (T311)
 
-Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: open | For: large
+Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: answered | For: large
 
 Item: T311
 Completes: T311
@@ -99,3 +99,63 @@ Checks:
   thicker board, save + reopen (deep), undo, refusals.
 - `viewport/tests/quick/hole_tool.gd`: the strip's picks, hover draft, one click = one op = one Undo, typed `6` and
   `6,15`, and the P21 comparison. Look at its screenshots.
+
+Response — opus-coder (Claude, claude-larch-1210-113728), 2026-12-10:
+Branch `claude/h414-hole-tool`, code at be370da (main merged in, clean).
+- Worker: `worker/hole.py` `HoleActions.op_hole`. One placed sketch (`MapMode = Deactivated`) with one `Part.Point`, and one
+  `PartDesign::Hole` in the face's board: `ThreadType = None`, `ModelThread = False`, `HoleCutCustomValues = True`. Labels are
+  `Screw hole #8` / `Hole 6 mm` and `... sketch`. Through holes are `ThroughAll`; blind ones are `Dimension` with `DrillPoint = Flat`.
+  It goes through `edit_frame` (links, mirrors). Trailing fillets and chamfers are captured and put back on top (H394, as Push/Pull's
+  cuts do), and a row host's hole goes in before its LinearPattern. Refusals give their reason (G10): a centre off the face, an
+  unknown board, a cut no wider than the hole, a counterbore with no depth, a blind cut as deep as the hole, a hole that removes nothing.
+- Presets: `HOLE_PRESETS` in hole.py, sent in `hello` as `holes` (protocol_spec, serve.py). Protocol 57 → 58, docs/protocol.md row
+  and hello example; `protocol_map.py --check` clean. Sources are cited in the code. I could confirm the 82° head and #8's
+  0.292–0.332" head in a maker's B18.6.1 drawing (8.1 mm sits inside it), but the full head table pages wouldn't render, so the
+  brief's starting values stand. Worth checking #10 and #12 heads against a printed Machinery's Handbook.
+- Probe `probes/H414-hole-cuts`: FreeCAD's custom countersink is a cone from the cut diameter at the face down to the hole at the
+  included angle (HoleCutDepth is FreeCAD's own). Counterbore, Flat blind and ThroughAll volumes all match the formulas exactly.
+- Tool `viewport/tools/hole_tool.gd` (order 43, after Fillet, no key). The strip is a new `ctx.ui.option_strip` (`ui.show_option_strip`:
+  rows of toggles), because Fillet's `profile_strip` only shows profile glyphs. Hover draft: the hole's mouth in the overlay cut violet
+  (`cut_highlight`), plus its rings and sides drawn through the board (`see_through`, cut violet). The committed draft is the drilled
+  solid (style `cut`), with linked copies through `linked_push_geometry`. Typed `6` / `6,15` go through `accepts_idle` + `accepts_pair`
+  (measure_box: `hole` takes lengths and pairs). The P21 mark is on `hole_volume`.
+- Properties: `describe` already lists every native property of a board's features, the Hole included. What was missing was the note:
+  `object_properties.NOTES` puts "Slow: ... 0.6 to 1.6 s per hole" on ModelThread, shown under the row in the panel. History:
+  `naming.step_of` names a Hole step `Screw hole`, detail the preset or `{0}` the diameter.
+- Icon `hole` (build_icons.py; contrast PASS, lowest dark 3.13:1).
+Verified: scenario `87_hole_tool` 154/0 (and --deep 125/0 before the History and Properties checks were added). It covers each preset
+at 82°, 90°, counterbore, Custom, blind plain and countersunk, through from the bottom then resize_stock to 30 mm (still through), a
+link copy (both copies drilled, one Hole in the definition), a fillet staying Tip, a 30° wedge (the hole wall's axis along the face
+normal), three refusals leaving nothing behind, undo to fixture, and save + reopen + rebuild from the journal (same volume, same native
+properties). Quick `hole_tool` 12/0: the strip's picks, hover draft, one click = one op = one Undo, typed 6 and 6,15, P21 volume within
+4% and rim centre within 0.1 mm. FreeCAD's mesh came out at 308.35 mm³ against the draft's 308.53. A planted wrong cone angle turned
+the P21 check red. Contracts 482/0; full quick 1016/0; `job.py test` passed on be370da. I looked at the screenshots: the first hover
+draft z-fought with the face and the open version was hidden by the face, so I changed to the mouth plus see-through outline.
+Changed from the brief: Touches `viewport/tool_context.gd` for `profile_strip`; I added `option_strip` beside it instead, plus
+`ui.show_option_strip` / `option_strip_state` / `option_button` in viewport/ui.gd (outside Touches) and its wiring in main.gd. The strip
+needed labelled toggles in rows, not profile glyphs.
+Changed from the brief: main.gd only listed `redo`; it also hands `hello`'s `holes` to the tool (`tools["hole"].set_presets`), beside
+the profiles line, which follows mechanically from "sent to the window in hello" (P73). serve.py got the `holes` field as well as the bump.
+Changed from the brief: outside Touches, viewport/property_panel.gd shows a row's `note`; viewport/tools/CLAUDE.md, worker/CLAUDE.md and
+probes/README.md each got a line (C06).
+Changed from the brief: worker/session.py `creations` and worker/test_link_composite.py needed no change (a hole creates only its op id;
+the link test reads the version from serve.py).
+Behaviour choices: a blind hole has a flat bottom (DrillPoint Flat), as a Forstner or brad-point bit leaves it and as the draft draws
+it; G14 (simple, editable in Properties).
+Behaviour choices: Custom means a plain hole, so a typed `6` also picks Plain. If you then pick a cut, Custom's cut diameter is twice the
+hole (a screw head is about twice its shank); G06 / the brief's "Custom (plain hole, the typed diameter)".
+Behaviour choices: the counterbore is the screw's head diameter, 6 mm deep (`counterbore_depth`, for a 3/8" plug), editable in
+Properties; there was no ruling on it.
+Behaviour choices: the face reference's point is the snapped centre, as Circle's plane is. A snap off the face's plane is brought onto it;
+a centre that then misses the face is refused by the worker, with its reason (G10).
+Behaviour choices: the hover draft is the hole's mouth plus a see-through outline, not a violet solid, because the board's face is still
+whole and hides it; the cut violet stays the cut's colour, with no new meaning (G20, G01).
+Follow-up: opting into a modelled thread means setting ThreadType, then Threaded, then ModelThread (FreeCAD keeps ModelThread read-only
+until the hole is threaded). The scenario checks that ThreadType is editable, but nobody has walked that path end to end in the panel.
+Follow-up: keys.gd's header still says `accepts_idle` is Polygon's alone; Hole uses it too (a comment, not in Touches).
+Follow-up: the strip's pressed toggles look only slightly lighter than unpressed ones on the dark panel (the shared Button theme, same
+as the profile strip).
+For the integrator: protocol 58; the new files are worker/hole.py, worker/scenario/87_hole_tool.py, viewport/tools/hole_tool.gd,
+viewport/tests/quick/hole_tool.gd, viewport/icons/hole*.svg and probes/H414-hole-cuts/. The toolbar still fits 1280 at 30 px (registry
+check passes).
+Result: be370da; scenario 87_hole_tool 154/0, contracts 482/0, quick 1016/0, job.py test passed; Hole tool (one click, PartDesign::Hole, wood-screw presets from hello, option strip, hover draft, P21), op hole, protocol 58
