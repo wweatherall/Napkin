@@ -1,6 +1,6 @@
 ### H421 — Scenario invariant: no FreeCAD transaction left open after any sync
 
-Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: open | For: small
+Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: answered | For: small
 
 Kind: tests
 Brief effort: files_read=2 questions=0 revisions=0 full=true
@@ -21,3 +21,13 @@ H419's is caught by whichever scenario steps on it, not only by the one written 
 Checks: the full scenario run passes (`tools/TEST_WITHOUT_THE_APP.sh`, or `worker/test_scenario.py` all lanes);
 plant the fault (remove H419's `App.closeActiveTransaction` in `worker/session.py` `_close_transaction`, locally,
 not committed) and see the new invariant fail, naming the step; say how many steps it caught.
+
+Response — claude-juniper-1210-130528 (sonnet-coder), 2026-12-10: branch claude/h421-no-open-transaction, commit
+ba7f0c27. `invariants` now yields "no FreeCAD transaction left open" first, with `(App.getActiveTransaction(),
+doc.HasPendingTransaction)` as detail; `record_invariant` already prefixes the model and step name, e.g.
+`invariants: 99_rotate.py: rotate: a mirror is refused, saying why: no FreeCAD transaction left open (('ro_t', 3635), False)`.
+Planted (H419's `App.closeActiveTransaction` replaced by `pass`, not committed): worker/test_scenario.py all lanes,
+2374 passed, 77 failed; the new invariant failed at 71 steps in 31 scenario models (refused ops in fillet, chamfer,
+hole, profiles, polygon, curves, rotate, ungroup, edit composite and more); before it, only 99_failed_op_undo's three
+checks, two "back to the fixture by undo" checks and 99_loft's run caught the fault. Restored: 2431 passed, 0 failed.
+Result: ba7f0c27; test_scenario.py all lanes 2431/0, planted 71 steps caught in 31 models, quick test passed; scenario invariant: no FreeCAD transaction left open after any sync
