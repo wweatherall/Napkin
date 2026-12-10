@@ -2,7 +2,7 @@
 """Merge one agent branch into main (P20): the integrator's steps, in one command.
 
   python3 tools/integrate.py <branch> --as <name> [--status T33=Done ...] [--subject I-new-N=Snapping ...]
-                             [--push [--yes]] [--no-gate] [--job H0NN]
+                             [--push [--yes]] [--no-gate] [--job H0NN] [--reviewed]
   python3 tools/integrate.py --continue [--regate] --as <name> [--push [--yes]]
                              after a merge stopped for brief changes (P44), a gate failure, or a refused commit
 
@@ -34,7 +34,8 @@ Run in the main checkout, on main, clean, holding the integrator lock (tools/int
 10. brief changes (P44): an answered entry's "Changed from the brief: <what>" lines record departures from the
    brief. With any, it stops before step 6, the merge staged, and prints them under "for you now:" marked
    "changed:": review each, then `integrate.py --continue --as <name> [--push [--yes]]` does steps 6-9 (they are
-   recorded in the merge commit message; `--yes` doesn't skip the stop). A refused merge commit is left the same
+   recorded in the merge commit message; `--yes` doesn't skip the stop). `--reviewed` says the integrator read them
+   before running the merge (P105): they are printed and recorded the same, and the merge doesn't stop. A refused merge commit is left the same
    way: fix it, then --continue. (No architecture map since P90.)
 BOARD.md's job table is generated (tools/job.py board): a conflict in it is settled by rebuilding it. In a BOARD.md
 conflict — or a clean BOARD.md merge where the branch changed BOARD.md (H091) — main's Order line, "## Jobs"
@@ -1084,6 +1085,15 @@ def run_gate(s):
 def pause_for_brief(s):
     name, argv, say = s.name, s.argv, s.say
     now, changed, behaviour = s.payload["now"], s.payload.get("changed", []), s.payload.get("behaviour", [])
+    if changed and "--reviewed" in argv:     # P105: read before the merge, so print them and go on
+        say("for you now (reviewed before the merge, P105):")
+        for hid, what in now:
+            print(f"  {hid}: {what}")
+        for hid, what in changed:
+            print(f"  {hid}: changed: {what}")
+        for hid, what in behaviour:
+            print(f"  {hid}: behaviour: {what}")
+        return s
     if changed:
         save_state(s.root, s.payload)         # P44: the staged merge waits for the brief-change review
         say("for you now:")

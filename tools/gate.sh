@@ -125,6 +125,8 @@ try:
             source, _, _ = function.partition(":")
             by_file.setdefault(source, set()).add(entry["file"])
     by_file["tests/scenario_fixture.json"] = {"worker/test_scenario.py"}
+    for model in Path("worker/scenario").glob("*.py"):   # a scenario model is run by the scenario test (William, 2026-12-10)
+        by_file[model.as_posix()] = {"worker/test_scenario.py"}
     changed = changed_files(".")
     if changed is None:
         raise ValueError("git diff unavailable")

@@ -79,7 +79,7 @@ def is_tools_file(path):
         return True
     if p == "tests/test_inventory.json":   # generated list of test names: a workflow change rewrites it (G15)
         return True
-    if "/" not in p and (p.endswith(".md") or p == "README.txt"):
+    if p.endswith(".md") or ("/" not in p and p == "README.txt"):   # any guide or doc: no app test reads one
         return True
     return False
 

@@ -534,6 +534,17 @@ check("continue records the merge result",
       "Result (abc1234, merged" in open(os.path.join(root, "03_Past_Decisions/decision-log.md")).read(), said)
 shutil.rmtree(root)
 
+root = ordered_repo(changed=True)
+with trace_steps() as (calls, _):
+    rc, said = run_integrate("agent/ordered", "--as", "tester", "--reviewed")
+check("--reviewed (P105): brief changes are printed and the merge goes through without stopping",
+      rc == 0 and calls == MERGE_ORDER + FINISH_ORDER and "changed: did B instead of A" in said
+      and "staged, not committed" not in said and not os.path.exists(integrate.state_file(root)), said + str(calls))
+check("--reviewed still records the brief changes in the merge commit",
+      "Changed from the brief (H080): did B instead of A" in sh(root, "git", "log", "-5", "--format=%B").stdout,
+      sh(root, "git", "log", "-5", "--format=%B").stdout)
+shutil.rmtree(root)
+
 root = ordered_repo(gate_rc=1)
 head0 = sh(root, "git", "rev-parse", "HEAD").stdout
 with trace_steps() as (calls, _):

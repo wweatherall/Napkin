@@ -94,6 +94,9 @@ TOOLS_FILES = [
     "AGENTS.md",
     "GEMINI.md",
     "README.txt",
+    "worker/CLAUDE.md",            # folder guides are docs too (William, 2026-12-10)
+    "viewport/tools/CLAUDE.md",
+    "docs/testing.md",
     "viewport/demos/fit_detach_demo.gd",
     "probes/H262-sync-probe/client.py",
 ]
