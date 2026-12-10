@@ -825,3 +825,7 @@
 ### 2026-12-10 13:00 — H420 (claude, claude-larch-1210-125804, first submit)
 - **How was working on this job in our code base?** Clear brief; but the worktree started behind main, so H418/H419's entries were missing until I fast-forwarded (the handoff file, untracked, blocked it until removed).
 - **Any improvements you can think of?** GET_A_JOB could branch a digest job from current main (or check every listed key is present in the worktree's worker-feedback.md) so the entries are there on arrival.
+
+### 2026-12-10 13:11 — H421 (claude, claude-juniper-1210-130528, first submit)
+- **How was working on this job in our code base?** Small and clear brief; the planted fault made the count easy to read off the log.
+- **Any improvements you can think of?** record_invariant already names model and step, so the brief's 'named so a failure says which step' needed nothing new; a brief could note that.
