@@ -409,14 +409,16 @@ def missing_touches(root, name, text):
 
 
 def add_to_touches(text, missing):
-    """The brief with one closing sentence in its Touches paragraph naming each missing path and why."""
+    """The brief with one closing sentence in its Touches paragraph naming each missing path, `(new)` after one the
+    reason calls new. The reasons stay out of the line (fill_staged prints them): their words aren't Touches entries,
+    and a slash in one (undo/redo) failed the commit's own Touches check (H417)."""
     m = TOUCHES_LINE.search(text)
     if not m or not missing:
         return text
     head = m.group(0).rstrip()
     end = m.start() + len(head)
     stop = "" if head.endswith((".", ";")) else "."
-    added = FILLED + ", ".join(f"{p} ({why})" for p, why in missing) + "."
+    added = FILLED + ", ".join(p + (" (new)" if re.match(r"new\b", why) else "") for p, why in missing) + "."
     return text[:end] + stop + " " + added + text[end:]
 
 
@@ -445,7 +447,7 @@ def fill_staged(root, out=print):
             with open(full, "w", encoding="utf-8") as f:
                 f.write(add_to_touches(staged, missing))
             _git(root, "add", "--", path)
-            out(f"{name}: Touches + " + ", ".join(p for p, _ in missing))
+            out(f"{name}: Touches + " + ", ".join(f"{p} ({why})" for p, why in missing))
     except Exception as err:
         out(f"Touches not filled in ({type(err).__name__}: {err}); the commit goes on")
 

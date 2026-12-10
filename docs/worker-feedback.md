@@ -805,3 +805,6 @@
 ### 2026-12-10 12:11 — H414 (claude, claude-larch-1210-113728, first submit)
 - **How was working on this job in our code base?** The brief was right-sized and its reading path was exactly the files I needed; the probe from H399 meant FreeCAD's side was mostly decided. The one gap: Fillet's profile_strip is shaped for profile glyphs, so 'a strip in Fillet's pattern' needed a new generic strip (ui.gd, outside Touches).
 - **Any improvements you can think of?** A generic ctx.ui.option_strip now exists (rows of labelled toggles): future tools with settings can use it instead of a new strip. A note in viewport/CLAUDE.md that a 'cut' preview lying on a face z-fights (mat_cut is not the overlay shader; use cut_highlight) would have saved me a screenshot round.
+### 2026-12-10 12:31 — H417 (claude, 60907f4e-b43b-467b-a862-8157cc3b50d8, first submit)
+- **How was working on this job in our code base?** Small, clear brief with the failing line quoted; planting the fault was easy because the tests already exercise add_to_touches directly.
+- **Any improvements you can think of?** The fill line could carry BUILD_THE_TOUCHES's function names if missing_touches returned them; not needed today.
