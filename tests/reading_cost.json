@@ -29927,6 +29927,141 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 0
+    },
+    {
+      "job": "H414",
+      "merge_date": "2026-12-10",
+      "merge_commit": "b427273cfb29c262619d0f266c0797ddb478a316",
+      "agent": "claude",
+      "model": "Opus 5.5",
+      "kind": "mixed",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T311.md": 4,
+        "03_Past_Decisions/work/T323.md": 2,
+        "BOARD.md": 7,
+        "docs/dependency-map.md": 16,
+        "docs/follow-ups.md": 3,
+        "docs/handoff-archive.md": 164,
+        "docs/handoff/H414-hole-tool.md": 101,
+        "docs/protocol.md": 7,
+        "docs/worker-feedback.md": 4,
+        "probes/H414-hole-cuts/cuts.out.txt": 23,
+        "probes/H414-hole-cuts/cuts.py": 57,
+        "probes/README.md": 1,
+        "viewport/document.gd": 3,
+        "viewport/icons/build_icons.py": 5,
+        "viewport/icons/hole.svg": 1,
+        "viewport/icons/hole_dark.svg": 1,
+        "viewport/main.gd": 2,
+        "viewport/measure_box.gd": 4,
+        "viewport/property_panel.gd": 7,
+        "viewport/test_tool_context.gd": 2,
+        "viewport/test_tools.gd": 3,
+        "viewport/tests/quick/hole_tool.gd": 125,
+        "viewport/tests/quick/hole_tool.gd.uid": 1,
+        "viewport/tests/quick/registry.gd": 3,
+        "viewport/tool_context.gd": 7,
+        "viewport/tools/CLAUDE.md": 7,
+        "viewport/tools/hole_tool.gd": 346,
+        "viewport/tools/hole_tool.gd.uid": 1,
+        "viewport/ui.gd": 90,
+        "worker/CLAUDE.md": 2,
+        "worker/hole.py": 190,
+        "worker/naming.py": 4,
+        "worker/object_properties.py": 8,
+        "worker/protocol_spec.py": 2,
+        "worker/scenario/87_hole_tool.py": 233,
+        "worker/scenario/99_op_registry.py": 4,
+        "worker/scenario/context.py": 2,
+        "worker/serve.py": 5,
+        "worker/test_op_contracts.py": 8
+      },
+      "changed_file_count": 40,
+      "lines_changed": 1457,
+      "sessions": [],
+      "unmatched_recorded_attempts": [
+        1
+      ],
+      "unmatched_recorded_sessions": [],
+      "missing_transcript": "recorded session or transcript unavailable"
+    },
+    {
+      "job": "H417",
+      "merge_date": "2026-12-10",
+      "merge_commit": "501905b0fd049ae6bfef2b0ef2a1c02cfb49b15a",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "tools/process",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 52,
+        "docs/handoff/H417-touches-fill-note.md": 35,
+        "docs/worker-feedback.md": 3,
+        "tools/README.md": 2,
+        "tools/handoff.py": 8,
+        "tools/test_handoff.py": 23
+      },
+      "changed_file_count": 7,
+      "lines_changed": 124,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "60907f4e-b43b-467b-a862-8157cc3b50d8",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796927401.093017,
+          "ended": 1796927491.840214
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "tools/README.md",
+        "tools/handoff.py",
+        "tools/test_handoff.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 1,
+          "unique": 176,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 1,
+          "unique": 171,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 2,
+          "unique": 27,
+          "repeated": 1
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 25,
+      "searches_with_unattributed_output": 6,
+      "tokens_before_first_edit": 333653,
+      "tokens_total": 961356,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 6,
+        "search": 14,
+        "edit": 11,
+        "other": 12
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 0
     }
   ]
 }
