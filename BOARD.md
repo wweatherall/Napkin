@@ -92,8 +92,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H457 | medium, Codex | Queued | Window cleanup 3a, part 1: opening and reloading leave history.gd for the document and model_files | [H457](docs/handoff/H457-history-gd-open-reload.md) | H454, H456 |
 | H458 | medium, Codex | Queued | Window cleanup 3a, part 2: replies go with their handlers, and history.gd goes | [H458](docs/handoff/H458-history-gd-goes.md) | H457 |
 | H459 | medium, Codex | Queued | Window cleanup 3b: the Properties panel gets a controller | [H459](docs/handoff/H459-properties-controller.md) | H458 |
-| H460 | small | **Done**: for review (claude) | Tooling: the integrator can take a job so the hopper won't send it | [H460](docs/handoff/H460-integrator-takes-a-job.md) |  |
-| H461 | small | Queued | Tooling: `job.py review <id>` prints everything the integrator reads before a merge | [H461](docs/handoff/H461-job-review.md) | H460 |
+| H461 | small | **Ready** | Tooling: `job.py review <id>` prints everything the integrator reads before a merge | [H461](docs/handoff/H461-job-review.md) |  |
 | H462 | small | **Done**: for review (claude) | Tooling: the brief check names missing Touches before the commit, not after | [H462](docs/handoff/H462-overlap-before-commit.md) |  |
 | H463 | small | Queued | Tooling: the waiter wakes the integrator only for something new | [H463](docs/handoff/H463-waiter-wakes-on-new.md) | H461 |
 | H464 | medium | **Done**: for review (claude) | Worker: a sync that changes nothing, 133 ms → about 90 on 200 boards (three caches) | [H464](docs/handoff/H464-quiet-sync-caches.md) |  |

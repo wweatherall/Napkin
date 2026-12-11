@@ -86,6 +86,8 @@ Token use: `../../09_Tools/MEASURE_TOKEN_USE.py` (outside the sandbox).
   or `queued (after H0NN)`) is a complete brief (`Today`, `Reading path`, `Request`, `Touches`, `Checks`) so the
   queue can unblock it hands-free (H146). Write all of an item's jobs in one commit; the last says `Completes: T<n>`
   (P92), and `Item: T<n>` if the heading doesn't name it. Partial ideas stay in the Work list until ready.
+- **Before doing a job by hand, take it**: `python3 tools/job.py take <id> --as <your session>`, so the hopper
+  won't send it to a coder too (H460); `job.py merged <id>` or archiving its brief ends it.
 - **Build `Touches` from the tools**: `BUILD_THE_TOUCHES.py` (H268), then trim by judgment; fix a brief the board's
   "Touches may be missing" names. Touches name files, never folders: a folder overlaps every job in it (H369, H378).
 - Who builds it (P89, P95): a brief's `For:` is a size: `large` (several modules, a tricky reading path, FreeCAD
