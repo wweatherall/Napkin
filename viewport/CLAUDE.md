@@ -47,7 +47,7 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   reconcile, label, `confirmed`).
 - `profiles.gd` (H188): drawn profiles (rectangles, circles, polygons, lines and arcs), `pres.profiles`: owns `rects`
   and `loose_lines`, their drafts, closed ground-loop fills, and their prediction from Move and Delete ops. The presenter forwards `rects`,
-  `loose_lines`, `CIRCLE_SEGMENTS`, `arc_points`, `polyline_segments`, `register_line`, `lines_on`, `drawn_region`,
+  `loose_lines`, `CIRCLE_SEGMENTS`, `arc_points`, `polyline_segments`, `lines_on`, `drawn_region`,
   `register_rect`, `circle_geometry`, `polygon_geometry`, `rebuild_rect_drafts`, `forget_op`, `drop_confirmed_drafts`.
 - `waves.gd` (H181): the confirmation and rejection waves (W01-W09), `pres.waves`: `op_waves`, `begin_wave`,
   `attach_wave`, `end_wave`, `step_waves`; the presenter forwards `op_waves`, `trace_wave`, `trace_rows`, `begin_wave`, `step_waves`.

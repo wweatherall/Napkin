@@ -2,8 +2,8 @@ extends RefCounted
 ## Drawn profiles (rectangles, circles, polygons, lines and arcs), `pres.profiles`: owns `rects` and `loose_lines`, their drafts, loop fills, and op cleanup.
 ##
 ## Owned and instantiated by presenter.gd, which keeps forwarders for main.gd, history.gd, inference.gd,
-## tool_context.gd, arc_tool.gd and tests (`rects`, `loose_lines`, `CIRCLE_SEGMENTS`, `arc_points`,
-## `polyline_segments`, `register_line`, `lines_on`, `drawn_region`, `register_rect`, `circle_geometry`,
+## tool_context.gd and tests (`rects`, `loose_lines`, `CIRCLE_SEGMENTS`, `arc_points`,
+## `polyline_segments`, `lines_on`, `drawn_region`, `register_rect`, `circle_geometry`,
 ## `polygon_geometry`, `rebuild_rect_drafts`, `forget_op`, `drop_confirmed_drafts`).
 ## Entry points: register_line, lines_on, drawn_region, register_rect, circle_geometry, polygon_geometry,
 ## rebuild_rect_drafts, apply_drawing_edits, reset_drawing_edits, forget_op, drop_confirmed_drafts.
@@ -18,9 +18,9 @@ var pres                            # presenter.gd
 var rects := {}                     # profile id (rectangle, circle or polygon) -> {"tris","n","on","pts"}
 var _drawing_edits := {}
 var _move_owners := {}              # drawing move history key -> predicted or confirmed owner
-var saved_guides: Array[Dictionary] = []   # newest first, up to the last Delete Guides action
 var loose_lines := {}               # line id -> {a, b, n, on}; rebuilt from journal
-var _profile_from_op := {"rect": rect_profile, "circle": circle_profile, "polygon": polygon_profile, "line": _outline_profile}
+var _profile_from_op := {"rect": rect_profile, "circle": circle_profile, "polygon": polygon_profile}
+var _stroke_from_op := {"line": line_prediction, "arc": arc_prediction, "curve": curve_prediction}
 
 
 func _init(p) -> void:
@@ -85,41 +85,68 @@ static func bspline_points(poles: PackedVector3Array, per_span := 16) -> PackedV
 	return points
 
 
-static func _line_endpoints(op: Dictionary) -> Array[Vector3]:
+static func _point(coords: Array) -> Vector3:
+	return Vector3(coords[0], coords[1], coords[2])
+
+
+static func _stroke_start(plane: Dictionary) -> Vector3:
+	var src: Dictionary = plane.get("on", plane)
+	return _point(src["point" if plane.has("on") else "origin"])
+
+
+static func _stroke(op: Dictionary, end: Vector3) -> Dictionary:
 	var plane: Dictionary = op.plane.get("on", op.plane)
-	var a: Array = plane.get("point", plane.get("origin", [0, 0, 0]))
-	var b: Array = op.poles[op.poles.size() - 1] if op.type == "curve" else op.end
-	return [Vector3(a[0], a[1], a[2]), Vector3(b[0], b[1], b[2])]
+	return {"a": _stroke_start(op.plane),
+		"b": end, "n": _point(plane.normal), "on": plane.get("body", ""),
+		"snap_start": op.get("snap_start", false), "snap_end": op.get("snap_end", false)}
+
+
+static func line_prediction(op: Dictionary) -> Dictionary:
+	var prediction := {"stroke": _stroke(op, _point(op.end))}
+	if op.has("outline"): prediction["profile"] = _outline_profile(op)
+	return prediction
+
+
+static func arc_prediction(op: Dictionary) -> Dictionary:
+	var stroke := _stroke(op, _point(op.end))
+	stroke["mid"] = _point(op.mid)
+	stroke["pts"] = arc_points(stroke.a, stroke.mid, stroke.b)
+	return {"stroke": stroke}
+
+
+static func curve_prediction(op: Dictionary) -> Dictionary:
+	var poles := PackedVector3Array()
+	for p in op.poles: poles.append(_point(p))
+	var stroke := _stroke(op, poles[-1])
+	stroke["poles"] = poles
+	stroke["pts"] = bspline_points(poles)
+	return {"stroke": stroke}
+
+
+static func _stroke_segments(stroke: Dictionary) -> PackedVector3Array:
+	if stroke.has("pts"): return polyline_segments(stroke.pts)
+	return PackedVector3Array([stroke.a, stroke.b])
 
 
 func register_line(op: Dictionary, refresh := true) -> void:
-	var src: Dictionary = op.plane.get("on", op.plane)
-	var endpoints := _line_endpoints(op)
-	var a := endpoints[0]
-	var b := endpoints[1]
-	var n := Vector3(src.normal[0], src.normal[1], src.normal[2])
-	loose_lines[op.id] = {"a": a, "b": b, "n": n, "on": src.get("body", ""), "snap_start": op.get("snap_start", false), "snap_end": op.get("snap_end", false)}
-	drop_draft("line:" + op.id)
-	var segments := PackedVector3Array([a, b])
-	if op.type == "arc":
-		var mid := Vector3(op.mid[0], op.mid[1], op.mid[2])
-		var points := arc_points(a, mid, b)
-		loose_lines[op.id]["pts"] = points
-		loose_lines[op.id]["mid"] = mid
-		segments = polyline_segments(points)
-	elif op.type == "curve":
-		var poles := PackedVector3Array()
-		for q in op.poles: poles.append(Vector3(q[0], q[1], q[2]))
-		var curve_points := bspline_points(poles)
-		loose_lines[op.id]["pts"] = curve_points
-		loose_lines[op.id]["poles"] = poles
-		segments = polyline_segments(curve_points)
-	var node: MeshInstance3D = pres.lines(segments, Palette.DRAWING_LINE)
-	pres.m.drafts_root.add_child(node)
-	pres.drafts["line:" + op.id] = node
+	# Drawings read from the journal and drawings whose geometry has changed.
+	var make_prediction: Callable = _stroke_from_op[op.type]
+	draw_stroke(op, make_prediction.call(op), refresh)
+
+
+func draw_stroke(op: Dictionary, prediction: Dictionary, refresh := true) -> void:
+	var id: String = op.id
+	var stroke: Dictionary = prediction.stroke
+	loose_lines[id] = stroke
+	var key := "line:" + id
+	drop_draft(key)
+	var node: MeshInstance3D = pres.lines(_stroke_segments(stroke), Palette.DRAWING_LINE)
+	pres.drafts_root.add_child(node)
+	pres.drafts[key] = node
 	if refresh:
-		if op.has("outline"): register_rect(op)
-		if loose_lines[op.id].on == "": _refresh_loop_drafts()
+		var profile: Dictionary = prediction.get("profile", {})
+		if not profile.is_empty(): draw_profile(op, profile)
+		if stroke.on == "": _refresh_loop_drafts()
 
 
 func drawing_owner(id: String) -> Variant:
@@ -131,7 +158,7 @@ func drawing_owner(id: String) -> Variant:
 func drawing(id: String) -> Dictionary:
 	if loose_lines.has(id):
 		var line: Dictionary = loose_lines[id]
-		var segments := polyline_segments(line.pts) if line.has("pts") else PackedVector3Array([line.a, line.b])
+		var segments := _stroke_segments(line)
 		return {"on": line.on, "normal": line.n, "segments": segments, "tris": PackedVector3Array()}
 	if rects.has(id) and pres.drafts.has(id):
 		var profile: Dictionary = rects[id]
@@ -338,21 +365,6 @@ func drop_draft(oid: String) -> void:
 		node.get_parent().remove_child(node)
 		node.queue_free()
 		pres.drafts.erase(oid)
-
-
-func rebuild_guides(ops: Array) -> bool:
-	var next: Array[Dictionary] = []
-	for i in range(ops.size() - 1, -1, -1):
-		var op: Dictionary = ops[i]
-		if op.type == "delete_guides": break
-		if op.type == "guide":
-			var point: Array = op.point
-			var direction: Array = op.get("direction", [0, 0, 0])
-			next.append({"point": Vector3(point[0], point[1], point[2]),
-				"direction": Vector3(direction[0], direction[1], direction[2]).normalized()})
-	if next == saved_guides: return false
-	saved_guides = next
-	return true
 
 
 func rebuild_rect_drafts(ops: Array, used: Dictionary) -> void:
@@ -655,7 +667,7 @@ func _refresh_saved_outlines(ops: Array, used: Dictionary, drawing_transforms :=
 	var edited_edges := []
 	for op in ops:
 		if op.type == "line":
-			segments[op.id] = _line_endpoints(op)
+			segments[op.id] = [_stroke_start(op.plane), _point(op.end)]
 			if op.has("outline"): outlines.append({"op": op, "first_edit": edited_edges.size()})
 		elif op.type == "rotate" and not op.get("copy", false):
 			var xf := _drawing_turn(op, drawing_transforms)
@@ -692,7 +704,9 @@ func _refresh_saved_outlines(ops: Array, used: Dictionary, drawing_transforms :=
 				return not line.has("pts") and line.on == owner and _matches_edge(line.a, line.b, a, b)):
 				complete = false
 				break
-		if complete and not rects.has(op.id): register_rect(op)
+		if complete and not rects.has(op.id):
+			var profile := _outline_profile(op)
+			if not profile.is_empty(): draw_profile(op, profile)
 		if not complete: rects.erase(op.id)
 		if not complete or used.has(op.id): drop_draft(op.id)
 

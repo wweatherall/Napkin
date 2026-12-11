@@ -20,14 +20,10 @@ var failed := 0
 var made: Array = []
 
 
-class LinePresenter:
-	var received := {}
+class RegionPresenter:
 	var region := {"outline": [Vector3.ZERO], "holes": [[Vector3.ONE]], "lines": ["rline"]}
 	func drawn_region(_source: PackedVector3Array, _body: String, _normal: Vector3, _point: Vector3) -> Dictionary:
 		return region
-	func register_line(o: Dictionary) -> void:
-		received = o.duplicate(true)
-		o.end[0] = 999
 
 
 class DraftScene:
@@ -124,7 +120,7 @@ const ALLOW := {
 	"document": ["next_id", "op", "is_last", "append", "begin_amend", "remove", "sync"],
 	"view": ["preview", "mirror_preview", "clear_preview", "marker", "hide_marker", "guides", "clear_guides",
 			 "dashed", "clear_dashed", "preview_guide", "selection_box", "clear_selection_box", "face_highlight",
-			 "clear_face_highlight", "register_line", "present_draft", "linked_push_geometry", "see_through", "clear_see_through"],
+			 "clear_face_highlight", "present_draft", "linked_push_geometry", "see_through", "clear_see_through"],
 	"ui": ["typed_text", "clear_typed", "format_length", "refresh_measurements", "refresh_tip", "clear_rejection", "show_rejection", "refresh_hint", "show_status", "tool_active", "new_board", "pick_list", "profile_strip", "option_strip", "profile_editor"],
 	"paint": ["current_name", "apply"],
 }
@@ -199,16 +195,13 @@ func _initialize() -> void:
 			if pm["methods"].has(r) or pm["props"].has(r): leaks.append("%s.%s" % [cap, r])
 	check("no capability exposes Main, a controller, the camera, a node or a cache by name", leaks.is_empty(), leaks)
 
-	var line_pres := LinePresenter.new()
-	var line_ctx := ToolContext.new({"pres": line_pres})
-	var line_op := {"id": "rline", "type": "line", "end": [10, 20, 0]}
-	line_ctx.view.register_line(line_op)
-	check("view.register_line passes a deep copy to the presenter", line_pres.received == line_op and line_op.end[0] == 10)
+	var region_pres := RegionPresenter.new()
+	var region_ctx := ToolContext.new({"pres": region_pres})
 
-	var region := line_ctx.model.drawn_region(PackedVector3Array(), "b1", Vector3.UP, Vector3.ZERO)
+	var region := region_ctx.model.drawn_region(PackedVector3Array(), "b1", Vector3.UP, Vector3.ZERO)
 	region.outline.clear(); region.holes[0].clear(); region.lines.clear()
 	check("model.drawn_region returns independent outlines, holes and line IDs",
-		line_pres.region == {"outline": [Vector3.ZERO], "holes": [[Vector3.ONE]], "lines": ["rline"]})
+		region_pres.region == {"outline": [Vector3.ZERO], "holes": [[Vector3.ONE]], "lines": ["rline"]})
 
 	# --- snapshots: what a tool gets back is its own copy ---
 	var pres = t["pres"]; var sel = t["sel"]; var doc = t["doc"]
@@ -1045,7 +1038,7 @@ func _test_profile_contracts() -> void:
 			var draft_id := "draft_%s_%s" % [op_type, tag]
 			var draft_op := _build_contract_op(draft_id, contract, include_optional)
 			if op_type in ["line", "arc"]:
-				pres.register_line(draft_op)
+				pres.profiles.register_line(draft_op)
 				var has_line := pres.drafts.has("line:" + draft_id)
 				var has_outline: bool = (not include_optional) or op_type != "line" or pres.drafts.has(draft_id)
 				check("H191: register_line draws %s %s op" % [tag, op_type], has_line and has_outline, draft_op)

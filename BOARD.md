@@ -87,16 +87,14 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H454 | medium, Codex | In progress (codex since 08:45) | Window cleanup 2a: drafts come from the action for Line, Arc and Guide | [H454](docs/handoff/H454-drafts-lines.md) |  |
-| H456 | medium, Codex | **Ready** | Window cleanup 2a: drafts come from the action for Rotate | [H456](docs/handoff/H456-drafts-rotate.md) |  |
-| H457 | medium, Codex | Queued | Window cleanup 3a, part 1: opening and reloading leave history.gd for the document and model_files | [H457](docs/handoff/H457-history-gd-open-reload.md) | H454, H456 |
+| H456 | medium, Codex | **Done**: for review (codex) | Window cleanup 2a: drafts come from the action for Rotate | [H456](docs/handoff/H456-drafts-rotate.md) |  |
+| H457 | medium, Codex | Queued | Window cleanup 3a, part 1: opening and reloading leave history.gd for the document and model_files | [H457](docs/handoff/H457-history-gd-open-reload.md) | H456 |
 | H458 | medium, Codex | Queued | Window cleanup 3a, part 2: replies go with their handlers, and history.gd goes | [H458](docs/handoff/H458-history-gd-goes.md) | H457 |
 | H459 | medium, Codex | Queued | Window cleanup 3b: the Properties panel gets a controller | [H459](docs/handoff/H459-properties-controller.md) | H458 |
-| H461 | small | **Done**: for review (claude) | Tooling: `job.py review <id>` prints everything the integrator reads before a merge | [H461](docs/handoff/H461-job-review.md) |  |
-| H463 | small | Queued | Tooling: the waiter wakes the integrator only for something new | [H463](docs/handoff/H463-waiter-wakes-on-new.md) | H461 |
-| H466 | small | In progress (claude since 08:51) | Tooling: Touches suggested from callers and covering tests when a brief is numbered | [H466](docs/handoff/H466-touches-from-callers.md) |  |
-| H467 | small | **Ready** | Worker feedback digest: 15 entries | [H467](docs/handoff/H467-feedback-digest.md) |  |
-| H468 | medium | **Ready** | Worker: undo into the history from before opening rebuilds from a saved checkpoint, and the replay skips scans with nothing to find | [H468](docs/handoff/H468-undo-past-cache-fix.md) |  |
+| H463 | small | **Ready** | Tooling: the waiter wakes the integrator only for something new | [H463](docs/handoff/H463-waiter-wakes-on-new.md) |  |
+| H466 | small | **Done**: for review (claude) | Tooling: Touches suggested from callers and covering tests when a brief is numbered | [H466](docs/handoff/H466-touches-from-callers.md) |  |
+| H467 | small | **Done**: for review (claude) | Worker feedback digest: 15 entries | [H467](docs/handoff/H467-feedback-digest.md) |  |
+| H468 | medium | **Stale** (claude, no beat since 09:30) | Worker: undo into the history from before opening rebuilds from a saved checkpoint, and the replay skips scans with nothing to find | [H468](docs/handoff/H468-undo-past-cache-fix.md) |  |
 
 <!-- end of job table -->
 
