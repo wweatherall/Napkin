@@ -1,21 +1,25 @@
 extends RefCounted
 ## History & worker replies: open, undo, redo, worker sync dispatch, and confirmed-board glue (`m.history`).
-## `m.history`; main.gd forwards `undo`, `redo`, `sync`, `_rebuild_rect_drafts`, `_on_worker`, `_on_sync_failed`,
+## `m.history`; main.gd forwards `undo`, `redo`, `sync`, `_rebuild_rect_drafts`, `_on_worker`,
 ## and `_ops_key` so tools, menus, prompts and tests don't change.
 ## Entry points: _on_open, undo, redo, _on_op_removed, _on_removed, _rebuild_rect_drafts, oplog, sync,
-## _on_sync_started, _on_worker, _on_sync_failed, apply_answer, _ops_key.
+## _on_sync_started, _on_worker, apply_answer, _ops_key.
 
 const Document := preload("res://document.gd")
+const LivePreferences := preload("res://live_preferences.gd")
 const Presenter := preload("res://presenter.gd")
 const MismatchLog := preload("res://mismatch_log.gd")
+const Status := preload("res://status.gd")
 
 var mismatch_log := MismatchLog.new()
 var document: Document
+var live_preferences: LivePreferences
 var presenter: Presenter
+var status: Status
 var reload_units: Callable
 var format_length: Callable
 
-var m                               # main.gd: doc, pres, measure, sel, appearance, menus, worker, ui_sync, ...
+var m                               # main.gd: doc, pres, measure, sel, appearance, menus, worker, ...
 var _shown_ok_notes := {}           # op id -> true, so an ok-op status note shows once when confirmed (H394)
 
 
@@ -36,13 +40,12 @@ func _on_open(resp: Dictionary) -> void:
 		else:
 			var name: String = m.model_path.get_file()
 			m.switch_model(m._model_before)
-			m.worker.say_worker("%s is open in another window" % name)
+			status.worker_message("%s is open in another window" % name)
 		return
 	m._model_before = ""
 	_shown_ok_notes.clear()
 	if not resp.get("ok", false):
-		m.ui_sync.text = "✗ couldn't open %s: %s" % [m.model_path, resp.get("error", "?")]
-		m.ui_sync.add_theme_color_override("font_color", Color(0.75, 0.1, 0.1))
+		status.error("✗ couldn't open %s: %s" % [document.model_path, resp.get("error", "?")])
 		return
 	var adopt: bool = not (m.test_mode and m.suite != "heavy" and m._first_open)   # tests start clean; a model opened later (switch_model) adopts its history
 	m._first_open = false
@@ -53,34 +56,33 @@ func _on_open(resp: Dictionary) -> void:
 	sync()
 	if resp.get("external", false):
 		m.reject_note = ""
-		m.ui_sync.text = "opened %s - changed in FreeCAD since Napkin last saved it" % m.model_path.get_file()
+		status.waiting("opened %s - changed in FreeCAD since Napkin last saved it" % document.model_path.get_file())
 
 
 func undo() -> void:
 	if document.history_blocked():
-		m._say_status("FreeCAD’s saved version is loading")
+		status.quiet("FreeCAD’s saved version is loading")
 		return
 	if document.at_undo_floor():
-		m.ui_sync.text = "✗ can't undo past changes made in FreeCAD (yet)"
-		m.ui_sync.add_theme_color_override("font_color", Color(0.75, 0.1, 0.1))
+		status.error("✗ can't undo past changes made in FreeCAD (yet)")
 		return
 	document.undo()
 
 
 func redo() -> void:
 	if document.history_blocked():
-		m._say_status("FreeCAD’s saved version is loading")
+		status.quiet("FreeCAD’s saved version is loading")
 		return
 	var op := document.take_redo()
 	if op.is_empty():
 		var tree := document.model_history_tree
 		var futures: Array = tree.nodes[tree.current].children
-		m._say_status("Choose a history branch" if futures.size() > 1 else "Nothing to redo")
+		status.quiet("Choose a history branch" if futures.size() > 1 else "Nothing to redo")
 		return
 	m._show_state(_ops_key(document.ops))          # the state it led to, if remembered: on screen at once
 	m._apply_context()
 	sync()
-	m.ui_sync.text = "↷ redone - FreeCAD catching up (%d ops)" % document.ops.size()
+	status.waiting("↷ redone - FreeCAD catching up (%d ops)" % document.ops.size())
 
 
 func _on_history_selected() -> void:
@@ -215,11 +217,9 @@ func sync() -> void:
 func _on_sync_started() -> void:
 	m.properties_seq = -1
 	if m.properties_panel != null and m.properties_panel.visible: m.properties_panel.message("Waiting for FreeCAD…")
-	m.ui_sync.text = "● draft - FreeCAD catching up (%d ops)" % m.ops.size()
-	if m.predicted_undo:
-		m.ui_sync.text = "↶ undone - FreeCAD catching up (%d ops)" % m.ops.size()
-		m.predicted_undo = false
-	m.ui_sync.add_theme_color_override("font_color", Color(0.75, 0.45, 0.0))
+	var message := "↶ undone" if m.predicted_undo else "● draft"
+	m.predicted_undo = false
+	status.waiting("%s - FreeCAD catching up (%d ops)" % [message, document.ops.size()])
 
 
 func _on_worker(resp: Dictionary) -> void:
@@ -261,17 +261,12 @@ func _on_worker(resp: Dictionary) -> void:
 		return
 	if not resp.get("cmd", "") in ["sync", "replay"]:   # flush, hello, bye, quit, or an error for some other request:
 		if not resp.get("ok", false):                    # never sync state (T70)
-			m.worker.say_worker("✗ worker error: %s" % resp.get("error", "?"))
+			status.worker_message("✗ worker error: %s" % resp.get("error", "?"))
 		return
 	if m.true_latency and resp.get("ok", false) and resp.has("wall_ms") and not resp.get("_released", false):
 		m.held_resp = resp
 		return
 	m.doc.on_sync_reply(resp)
-
-
-func _on_sync_failed(error: String) -> void:
-	m.ui_sync.text = "✗ worker error: %s" % error
-	m.ui_sync.add_theme_color_override("font_color", Color(0.75, 0.1, 0.1))
 
 
 func apply_answer(resp: Dictionary) -> void:
@@ -305,18 +300,9 @@ func apply_answer(resp: Dictionary) -> void:
 	if not drop_now.is_empty(): document.remove_ops(drop_now)   # rejected without a wave: all in one resync (H264)
 	presenter.reconcile()                                     # boards the dropped drafts hid come back (H264)
 	if m.true_latency: document.last_sync_ms = int((m.movie_clock - float(m.sent_clock.get(m.seq, m.movie_clock))) * 1000.0)
-	m.ui_sync.text = "✓ FreeCAD confirmed  (round trip %d ms)" % m.last_sync_ms
-	if res.get("how", "") == "rebuilt":
-		m.ui_sync.text = "✓ FreeCAD rebuilt the model (undo past its 20-step history, %d ms)" % m.last_sync_ms
-	m.ui_sync.add_theme_color_override("font_color", Color(0.1, 0.5, 0.15))
-	if m.reject_note != "":
-		m.ui_sync.text = "✗ rejected " + Document.readable_ids(m.reject_note)
-		m.ui_sync.add_theme_color_override("font_color", Color(0.75, 0.1, 0.1))
-	elif ok_note != "":
-		m._say_status(Document.readable_ids(ok_note))
-	elif m.live_prefs._startup_prefs_problem != "":
-		m._say_status(m.live_prefs._startup_prefs_problem)
-		m.live_prefs._startup_prefs_problem = ""
+	if status.sync_answer(document.last_sync_ms, res.get("how", "") == "rebuilt",
+			m.reject_note, ok_note, live_preferences._startup_prefs_problem):
+		live_preferences._startup_prefs_problem = ""
 	m.confirmed.emit(m.seq)
 	if res.has("export_ms") and m.drawing_pending:
 		m.drawing_pending = false

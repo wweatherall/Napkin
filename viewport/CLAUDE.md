@@ -8,10 +8,11 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 ## Files
 - `main.gd` (~890 lines; split in T39 / T41 / T75 / T113 / H177 / H187): setup, materials (`_lines` still forwards to the presenter for callers that want a node),
   worker process and lifecycle, input dispatch (camera input to `camera_rig.gd`, menus in `menus.gd`, the interface built by `ui.gd`).
-- `history.gd` (H177): open, undo, redo, worker sync dispatch, and confirmed-board glue, `m.history`; main forwards `undo`, `redo`, `sync`, `_rebuild_rect_drafts`, `_on_worker`, `_on_sync_failed`, and `_ops_key`.
+- `history.gd` (H177): open, undo, redo, worker sync dispatch, and confirmed-board glue, `m.history`; main forwards `undo`, `redo`, `sync`, `_rebuild_rect_drafts`, `_on_worker`, and `_ops_key`.
 - `live_preferences.gd` (H177): loads, watches and applies `user://preferences.json` to live tunables and default units, `m.live_prefs`; main forwards its properties and entry points for menus and tests.
 - `model_files.gd` (H187): settings, last model, output folders, window title, and switching models, `m.files`; main forwards `SETTINGS`, `_beside_project`, `_model_before`, `switch_model`, and `_reset_model_state`.
 - `rejections.gd` (H187): rejection status notes, forced-rejection test hook, and rejection-wave cleanup, `m.rejections`; main forwards `reject_note`, `last_reject_note`, `force_reject_next`, and `_on_rejected`.
+- `status.gd` (H436): owns the status line text, colours and message priority. Main forwards read access to `ui_sync` for tests.
 - `keys.gd` (T75): the keyboard, `m.keys`: shortcuts, tool keys (`m.tool_keys`, from each tool's `TOOL`), Esc, Enter, Delete / Backspace (I48), typed
   characters, Tab / ⌥ for Push/Pull. main's `_input` / `_unhandled_input` stay the entry points (tests call
   `m._unhandled_input`) and hand it key presses.
@@ -64,7 +65,7 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   and stops the worker, and writes worker.log. main keeps opening the model and reconnects
   (`_send_open`, `_on_link_up`); `worker_client.gd` owns the socket.
 - `ui.gd` (T113): the interface, `m.ui`: the theme and palette (`c`, `box`), toolbar, Properties panel, status bar,
-  tooltip, toggle buttons and the save indicator. Toolbar buttons show icons from `icons/` (H323: `<id>.svg`, `<id>_dark.svg`; `ui.icon_for`, `set_button_face`; the name and key stay in the tooltip, the text label only where an icon is missing). Main keeps the label nodes (`ui_hint`, `ui_sync`, `ui_tip`,
+  tooltip, toggle buttons and the save indicator. Toolbar buttons show icons from `icons/` (H323: `<id>.svg`, `<id>_dark.svg`; `ui.icon_for`, `set_button_face`; the name and key stay in the tooltip, the text label only where an icon is missing). Main keeps the label nodes (`ui_hint`, `ui_tip`,
   `ui_saved`); MeasureBox styles its box through `m.ui`.
 - `menus.gd` (T113): the native menus, `m.menus`: builds them (the Tools menu from the registry, Units, Wood, Help), keeps
   their check marks and shows New / Open's dialogs. Toolbar buttons, menu items and keys.gd's shortcuts all call

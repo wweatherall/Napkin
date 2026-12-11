@@ -157,7 +157,7 @@ func run() -> void:
 		[m.ui_sync.text, Inference.snap_px])
 
 	# 7. Deleting the file while running keeps last good values and says nothing.
-	m.ui_sync.text = "unchanged"
+	m._say_status("unchanged")
 	DirAccess.remove_absolute(pref_path)
 	await m._prefs_timer.timeout
 	await m._prefs_timer.timeout

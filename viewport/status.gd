@@ -1,0 +1,107 @@
+extends RefCounted
+## Owns the middle status label. The save indicator beside it reports disk state independently.
+##
+## The newest event ordinarily replaces the line. A sync answer picks one message, in order:
+## rejection, an action's note, startup preferences, a closing save already on the line, confirmation.
+## Canceling a close or receiving a length error affects the line only while its own message is showing.
+
+const Document := preload("res://document.gd")
+const Palette := preload("res://palette.gd")
+
+enum Tone { QUIET, WAITING, CONFIRMED, ERROR, INHERIT }
+enum Activity { NONE, CLOSING_SAVE, LENGTH }
+
+var label: Label
+var _activity := Activity.NONE
+
+
+func create_label() -> Label:
+	label = Label.new()
+	label.theme_type_variation = "Quiet"
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.clip_text = true
+	return label
+
+
+func quiet(text: String) -> void:
+	_show(text, Tone.QUIET)
+
+
+func note(text: String) -> void:
+	quiet(Document.readable_ids(text))
+
+
+func waiting(text: String) -> void:
+	_show(text, Tone.WAITING)
+
+
+func confirmed(text: String) -> void:
+	_show(text, Tone.CONFIRMED)
+
+
+func error(text: String) -> void:
+	_show(text, Tone.ERROR)
+
+
+func worker_message(text: String) -> void:
+	error(Document.readable_ids(text))
+
+
+func sync_failed(reason: String) -> void:
+	error("✗ worker error: %s" % reason)
+
+
+func rejection(reason: String) -> void:
+	error("✗ rejected " + Document.readable_ids(reason))
+
+
+func sync_answer(ms: int, rebuilt: bool, rejected: String, action_note: String, startup_note: String) -> bool:
+	"""Returns whether the startup preferences note was shown."""
+	if rejected != "":
+		rejection(rejected)
+	elif action_note != "":
+		note(action_note)
+	elif startup_note != "":
+		note(startup_note)
+		return true
+	elif _activity == Activity.CLOSING_SAVE:
+		return false
+	elif rebuilt:
+		confirmed("✓ FreeCAD rebuilt the model (undo past its 20-step history, %d ms)" % ms)
+	else:
+		confirmed("✓ FreeCAD confirmed  (round trip %d ms)" % ms)
+	return false
+
+
+func closing_save(filename: String) -> void:
+	_show(Document.readable_ids("saving %s before closing…" % filename), Tone.ERROR, Activity.CLOSING_SAVE)
+
+
+func finish_closing_save() -> void:
+	if _activity == Activity.CLOSING_SAVE:
+		quiet("")
+
+
+func evaluating_length() -> void:
+	_show("Evaluating length…", Tone.QUIET, Activity.LENGTH)
+
+
+func length_failed(reason: String) -> void:
+	if _activity == Activity.LENGTH:
+		error("Length: " + reason)
+
+
+func drawing(text: String) -> void:
+	# PDF export has historically used the colour of the sync it follows.
+	_show(text, Tone.INHERIT)
+
+
+func _show(text: String, tone: Tone, activity := Activity.NONE) -> void:
+	_activity = activity
+	label.text = text
+	match tone:
+		Tone.QUIET: label.remove_theme_color_override("font_color")
+		Tone.WAITING: label.add_theme_color_override("font_color", Palette.STATUS_WAITING)
+		Tone.CONFIRMED: label.add_theme_color_override("font_color", Palette.STATUS_CONFIRMED)
+		Tone.ERROR: label.add_theme_color_override("font_color", Palette.STATUS_ERROR)

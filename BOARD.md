@@ -86,9 +86,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H436 | medium | **Ready** | Window cleanup 1b: one owner for the status line (architecture plan Phase 1b) | [H436](docs/handoff/H436-status-line-owner.md) |  |
-| H437 | medium, Codex | **Ready** | Window cleanup 2a: drafts come from the action, piloted on Push/Pull, then Move (architecture plan Phase 2a) | [H437](docs/handoff/H437-drafts-from-action.md) |  |
-| H447 | small | **Ready** | Worker feedback digest: 10 entries | [H447](docs/handoff/H447-feedback-digest.md) |  |
+| H437 | medium, Codex | **Done**: for review (codex) | Window cleanup 2a: drafts come from the action, piloted on Push/Pull, then Move (architecture plan Phase 2a) | [H437](docs/handoff/H437-drafts-from-action.md) |  |
+| H447 | small | **Done**: for review (claude) | Worker feedback digest: 10 entries | [H447](docs/handoff/H447-feedback-digest.md) |  |
 
 <!-- end of job table -->
 

@@ -909,3 +909,7 @@
 ### 2026-12-11 02:55 — H435 (codex, 01a26445-bd15-7130-ba67-e86e25689e93, first submit)
 - **How was working on this job in our code base?** The reading path and H260 and H264 references made the old rejection-order failure easy to reproduce. The brief gave enough detail to preserve reload behavior and the cached undo path.
 - **Any improvements you can think of?** Include the current reload presenter in Touches when unifying reply paths. Follow signal consumers through the quick tests before finalizing the file list.
+
+### 2026-12-11 03:09 — H436 (codex, 01a26452-b6e3-7783-b062-9c94036a6714, first submit)
+- **How was working on this job in our code base?** The baseline-first brief worked well. Sampling the label at the confirmation signal made the closing-save race reproducible, and the real worker restart covered the text that a protocol stub would miss.
+- **Any improvements you can think of?** Surface Godot SCRIPT ERROR lines in headless feature-test summaries. The Push/Pull context test calls a removed presenter method while the feature runner still reports success.

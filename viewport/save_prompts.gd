@@ -5,11 +5,15 @@ extends Node
 ## messages for failed keep_mine/reload; `on_reloaded` reports the outside save; `on_kept_mine` reports where FreeCAD's copy went.
 ## Entry points: request_close, close_now, ask_outside, outside_choice, on_reloaded, on_kept_mine, reset_outside_question.
 
+const Status := preload("res://status.gd")
+
 var m: Node
+var status: Status
 
 
-func _init(window: Node) -> void:
+func _init(window: Node, status_line: Status) -> void:
 	m = window
+	status = status_line
 
 
 # ---------------- closing the window (I55, T79) ----------------
@@ -27,7 +31,7 @@ func request_close() -> void:
 	if m.doc.begin_close():
 		close_now()
 		return
-	m.worker.say_worker("saving %s before closing…" % m.model_path.get_file())
+	status.closing_save(m.model_path.get_file())
 	_close_try += 1
 	var try_then := _close_try
 	# Tests allow the most load slack (4x): on an overloaded machine FreeCAD's save outlasts 10 s, the question
@@ -70,10 +74,11 @@ func close_choice(choice: String) -> void:
 		_:
 			m.doc.cancel_close()
 			m.ui.update_saved()
-			m.ui_sync.text = ""
+			status.finish_closing_save()
 
 
 func close_now() -> void:
+	status.finish_closing_save()
 	close_done = true
 	if m.test_mode: return                # tests check close_done; the run goes on
 	m.worker.shutdown_worker()
@@ -96,7 +101,7 @@ var outside_closed := 0            # tests: questions that automatically closed 
 
 
 func on_outside_waiting() -> void:
-	m.worker.say_worker("FreeCAD saved %s - waiting for Napkin's last actions to land" % m.model_path.get_file())
+	status.worker_message("FreeCAD saved %s - waiting for Napkin's last actions to land" % m.model_path.get_file())
 	_outside_try += 1
 	var try_then := _outside_try
 	get_tree().create_timer(OUTSIDE_SAVE_WAIT).timeout.connect(func() -> void:
@@ -132,7 +137,7 @@ func on_outside_failed(error: String) -> void:
 
 
 func on_outside_keep_failed(error: String) -> void:
-	m._on_sync_failed(error)
+	status.sync_failed(error)
 	m.worker.log_worker("outside save of %s: %s" % [m.model_path, error])
 	_outside_try += 1
 	var try_then := _outside_try
@@ -201,20 +206,20 @@ func on_reloaded(resp: Dictionary) -> void:
 	"""Report the outside save after its geometry is on screen."""
 	var n: int = resp.get("changed", []).size()
 	var dropped: int = resp.get("dropped", []).size()
-	m.ui_sync.text = "↻ took FreeCAD's save of %s: %d board%s changed%s" % [m.model_path.get_file(), n, "" if n == 1 else "s",
+	var text := "↻ took FreeCAD's save of %s: %d board%s changed%s" % [m.model_path.get_file(), n, "" if n == 1 else "s",
 		"" if dropped == 0 else "; %d Napkin action%s it didn't have kept in the journal" % [dropped, "" if dropped == 1 else "s"]]
 	if _outside_closed_model == m.model_path:
-		m.ui_sync.text += " (Napkin's actions landed while you were deciding, so the question closed)"
+		text += " (Napkin's actions landed while you were deciding, so the question closed)"
 	_outside_closed_model = ""
-	m.ui_sync.add_theme_color_override("font_color", Color(0.1, 0.5, 0.15))
+	status.confirmed(text)
 
 
 func on_kept_mine(resp: Dictionary) -> void:
 	var aside = resp.get("aside")
-	m.ui_sync.text = "kept Napkin's %s" % m.model_path.get_file()
+	var text := "kept Napkin's %s" % m.model_path.get_file()
 	if aside is String and aside != "":
-		m.ui_sync.text += "; FreeCAD's save is beside it as %s" % aside.get_file()
-	m.ui_sync.add_theme_color_override("font_color", Color(0.1, 0.5, 0.15))
+		text += "; FreeCAD's save is beside it as %s" % aside.get_file()
+	status.confirmed(text)
 
 
 func reset_outside_question() -> void:
