@@ -89,7 +89,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H479 | medium | **Stale** (codex, no beat since 16:45) | Window cleanup 3c: main.gd's remaining forwarders retire to their owners | [H479](docs/handoff/H479-retire-main-forwarders.md) |  |
-| H480 | small | **Done**: for review (claude) | Window cleanup 4, plan: split presenter.gd by what it does, as 3a split history.gd | [H480](docs/handoff/H480-presenter-split-plan.md) |  |
 | H481 | medium | **Done**: for review (claude) | Worker, plan and pilot: ask a board's kind instead of testing it (architecture review item 3) | [H481](docs/handoff/H481-worker-kind-boundary-plan.md) |  |
 | H482 | small, Claude | **Done**: for review (claude) | Measure: where a Codex job's tokens go, and how to start it on less | [H482](docs/handoff/H482-codex-onboarding.md) |  |
 | H483 | medium, Claude | **Done**: for review (claude) | Tooling: blind bake-offs, one new job built by two models, judged without knowing which is which | [H483](docs/handoff/H483-blind-bakeoff.md) |  |

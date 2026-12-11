@@ -1032,3 +1032,6 @@
 ### 2026-12-11 16:14 — H478 (claude, 5e90b569-a86b-49b8-8f56-90cadefa5a21, first submit)
 - **How was working on this job in our code base?** The brief fit: the memo, the facts-per-op idea and 'say what makes it fall back' were enough. The H262 probe needs source200.FCStd and the README sends you through H261's fixture builder, which took a few minutes to find; a one-line rebuild command in its README would help.
 - **Any improvements you can think of?** Wall times in the sync probe move with load (16-25 here); a CPU-time column in table.py would save writing cpu_paths.py each time. Ties stay 7 ms because the document passes dominate; a lazy ModelNames constructor (naming.py) is the next 9 ms.
+### 2026-12-11 16:18 — H480 (claude, c439615d-c550-41c2-834f-e84d5f2cc699, first submit)
+- **How was working on this job in our code base?** Brief was clear. coupling.json is empty ({}), so I used jobs.jsonl counts (55 and 51 changes) and phase-3-measure.md for the queue evidence.
+- **Any improvements you can think of?** Regenerate docs/metrics/coupling.json so split plans can cite files-changed-together; dependency_map.py takes no file argument, only callers/touches.
