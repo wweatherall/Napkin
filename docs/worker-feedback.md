@@ -1028,3 +1028,7 @@
 ### 2026-12-11 15:36 — H477 (claude, 9dd86ae6-499f-469b-abee-1f9e684d7fcc, first submit)
 - **How was working on this job in our code base?** The H261 timing patch rots every phase: it needed re-pointing by hand again and silently lost the undo mark when history.gd was deleted (run just timed out). A probe that fails loud on a missing mark would have saved a 10-minute rerun.
 - **Any improvements you can think of?** Make the frame probe's marks live in the app behind a FrameProbe autoload that main/presenter call at fixed named points, instead of a patch; then phases move code without breaking the probe (H467's suggestion).
+
+### 2026-12-11 16:36 — H481 (claude, 267871f9-962f-4700-823a-4a30f06d84ca, first submit)
+- **How was working on this job in our code base?** The brief's 'ask a board's kind' fits rows better than boards: row_kind/is_native_row tests are the bulk, and board_kind already covers boards. A pre-made grep for the kind-test count would save the 'what counts' decision.
+- **Any improvements you can think of?** A tools script that counts kind tests per file (the pattern I used) would let later column jobs show before/after the same way; I kept it only in /tmp.
