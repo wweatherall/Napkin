@@ -45,7 +45,7 @@ worktree (T102).
    docs/dependency-map.md whenever a file is added, moved or removed: expected), a reference a `--check` flags,
    or a call site changed only as far as the change requires; name each in a `Changed from the brief:` line. Any
    other change outside Touches that the job needs: make it and name it there too: ask forgiveness, not permission
-   (P104). Ask the integrator first (`python3 tools/job.py wait --scope "<the question>"`) only when the file is in
+   (P104). Ask the integrator first (`python3 tools/job.py wait --scope "<the question>"`; if you find the answer yourself, `python3 tools/job.py wait --withdraw`) only when the file is in
    another open job's Touches (`python3 tools/CHECK_JOBS_DONT_OVERLAP.py`) or the change is really a second job. Behaviour
    choices (P103): take your best guess from the principles and previous decisions, and add a `Behaviour choices:` line
    per choice to your response; use `python3 tools/job.py wait "<the question>"` (for William) for real blockers
@@ -86,6 +86,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H448 | small | **Ready** | Tooling: a fast `--section` loop, typing into a panel field in tests, step labels in the feedback reader | [H448](docs/handoff/H448-test-helpers.md) |  |
 
 <!-- end of job table -->
 
