@@ -4,7 +4,7 @@ Auto-discovered `RowActions`, split from move.py (H337): move, copy, detach and 
 and call into these. Behaviour unchanged."""
 import json
 import FreeCAD as App
-from board_kinds import is_native_row, linear_host_body, outside_dependents, row_host, row_kind
+from board_kinds import is_row, linear_host_body, outside_dependents, row_answers, row_host, row_kind
 from common import OpError, TOL, V, add_props, board_label, unit
 from naming import set_label
 
@@ -14,14 +14,14 @@ class RowActions:
 
     @classmethod
     def row_position(cls, arr):
-        if row_kind(arr) == "linear":
+        if row_answers(arr).position_on_host:
             body = linear_host_body(arr)
             return body.Placement.Base if body is not None else V()
         return arr.Origin if hasattr(arr, "Origin") else arr.Placement.Base
 
     @classmethod
     def set_row_position(cls, arr, position):
-        if row_kind(arr) == "linear":
+        if row_answers(arr).position_on_host:
             body = linear_host_body(arr)
             if body is not None:
                 body.Placement = App.Placement(position, body.Placement.Rotation)
@@ -32,7 +32,7 @@ class RowActions:
 
     @classmethod
     def row_term(cls, arr, axis):
-        if row_kind(arr) == "linear":
+        if row_answers(arr).position_on_host:
             body = linear_host_body(arr)
             return f"{body.Name}.Placement.Base.{axis} / 1 mm" if body is not None else "0"
         return f"{arr.Name}.Origin.{axis}" if hasattr(arr, "Origin") else f"{arr.Name}.Placement.Base.{axis} / 1 mm"
@@ -732,13 +732,13 @@ class RowActions:
     def _bind_external_to_draft_row(self, obj, arr, index, station_name="", extra_offset=None, nudge=0.0):
         """Bind a standalone body (e.g. Made Unique copy) to follow a native row."""
         host = row_host(arr)
-        rk = row_kind(arr)
+        step = row_answers(arr).step
         rot_id = host.Placement.Rotation.isIdentity(1e-9)
         extra = V(extra_offset) if extra_offset is not None else V()
         if not hasattr(obj, "SSArrayNudge"):
             add_props(obj, SSArrayNudge=0.0)
         obj.SSArrayNudge = float(nudge)
-        if rk == "linear" and rot_id:
+        if step == "pattern" and rot_id:
             # H377: the unique piece keeps its slot's place in the row's math: holder position + the row's gap x its
             # index + what's left over (a nudge), so a later change of spacing moves it with its slot.
             u = self.linear_row_axis_local(arr)
@@ -754,12 +754,12 @@ class RowActions:
                 uc = getattr(u, c)
                 along = f" + ({uc:.17g}) * {gap} * {int(index)}" if abs(uc) > 1e-12 and index else ""
                 obj.setExpression(f"Placement.Base.{c}", f"{host.Name}.Placement.Base.{c} + ({oc:.17g}) * 1 mm{along}")
-        elif rk == "point" and station_name and rot_id:
+        elif step == "spacing" and station_name and rot_id:
             for c, C in zip("xyz", "XYZ"):
                 ec = getattr(extra, c)
                 suffix = f" + ({ec:.17g}) * 1 mm" if abs(ec) > 1e-12 else ""
                 obj.setExpression(f"Placement.Base.{c}", f"{arr.Name}.Placement.Base.{c} + {station_name}.{C}{suffix}")
-        elif rk == "ortho" and rot_id:
+        elif step == "interval" and rot_id:
             norm = "sqrt(" + " + ".join(f"({arr.Name}.IntervalX.{a} / 1 mm) ^ 2" for a in "xyz") + ")"
             scale = f"{index} + SSArrayNudge / max({norm}; 1e-12)" if index or abs(nudge) > 1e-12 else "0"
             for c in "xyz":
@@ -862,15 +862,13 @@ class RowActions:
             axis = unit(gap)
             nudge = delta.dot(axis)
             is_axial = (delta - axis * nudge).Length <= TOL
-        rk = row_kind(arr)
-        if rk == "linear":
-            if is_axial and oref.is_station:
-                res = self.nudge_linear_row_member(obj, nudge)
-                if res is not None:
-                    return res, ""
-            arr = self.convert_linear_to_point(arr)
-        elif rk == "ortho":
-            arr = self.convert_ortho_to_point(arr)
+        answers = row_answers(arr)
+        if answers.nudges_along and is_axial and oref.is_station:
+            res = self.nudge_linear_row_member(obj, nudge)
+            if res is not None:
+                return res, ""
+        if answers.off_axis is not None:
+            arr = getattr(self, answers.off_axis)(arr)
         entries = self.draft_entries(arr)
         st_name = ""
         target_entry = None
@@ -905,148 +903,159 @@ class RowActions:
         return arr, st_name
 
     def _draft_array_number(self, arr, source, number, new_ids):
-        """Change the board count of a LinearPattern, Ortho, or Point row (H292 + A56)."""
+        """Change the board count of a native row (H292 + A56): its kind's `recount` (board_kinds.ROW_ANSWERS)."""
         changed = [m.BodyId for m in self.row_members(arr)]
         entries = self.draft_entries(arr)
-        rk = row_kind(arr)
-        if rk == "linear":
-            live = [e for e in entries if not e.get("deleted")]
-            old_n = len(live)
-            if number < old_n:
-                keep = live[:number]
-                drop = live[number:]
-                doomed_ext = [e["id"] for e in drop if e.get("external") and e["id"] in self.bodies()]
-                if doomed_ext:
-                    self.op_delete({"targets": doomed_ext})
-                self._set_draft_entries(arr, keep)
-                new_occ = sum(1 for e in keep if not e.get("external"))
-                arr.Occurrences = max(new_occ, 1)
-                self._rebuild_linear_spacings(arr)
-                if not getattr(arr, "Distributed", False):
-                    arr.Length = arr.Offset.Value * max(arr.Occurrences - 1, 0)
-            elif number > old_n:
-                existing = set(self.bodies().keys())
-                next_idx = (max(int(e.get("index", 0)) for e in live) + 1) if live else 0
-                for k in range(old_n, number):
-                    idx = next_idx + (k - old_n)
-                    nid = new_ids.pop(0) if new_ids else f"{source.BodyId}_{idx + 1}"
-                    if nid in existing:
-                        raise OpError(f"'{nid}' is already a board", about=[source.BodyId])
-                    existing.add(nid)
-                    live.append({"id": nid, "index": idx, "label": board_label(nid),
-                                 "hidden": False, "nudge": 0.0, "external": False, "deleted": False})
-                    changed.append(nid)
-                self._set_draft_entries(arr, live)
-                new_occ = sum(1 for e in live if not e.get("external"))
-                arr.Occurrences = max(new_occ, 1)
-                self._rebuild_linear_spacings(arr)
-                if not getattr(arr, "Distributed", False):
-                    arr.Length = arr.Offset.Value * max(arr.Occurrences - 1, 0)
-            return list(dict.fromkeys([source.BodyId] + changed))
-        if rk == "ortho":
-            old_n = int(arr.NumberX)
-            if number < old_n:
-                doomed_ext = [o.BodyId for o in self.doc.Objects
-                              if getattr(o, "SSRole", "") == "body" and getattr(o, "SSArray", "") == arr.Name
-                              and int(getattr(o, "SSArrayIndex", 0)) >= number]
-                if doomed_ext:
-                    self.op_delete({"targets": doomed_ext})
-                entries = [e for i, e in enumerate(entries) if i < number]
-                self._set_draft_entries(arr, entries)
-                if getattr(arr, "Distributed", False):
-                    if number == 1:
-                        step = V(arr.IntervalX)
-                        for c in "xyz":
-                            arr.setExpression(f"IntervalX.{c}", None)
-                        arr.IntervalX = step
-                    elif not any(p.startswith("IntervalX") for p, _ in arr.ExpressionEngine):
-                        for c in "xyz":
-                            arr.setExpression(f"IntervalX.{c}", f"Span.{c} * 1 mm / (NumberX - 1)")
-                arr.NumberX = number
-                if not getattr(arr, "Distributed", False):
-                    arr.Span = V(arr.IntervalX) * (number - 1)
-            elif number > old_n:
-                if getattr(arr, "Distributed", False) and not any(p.startswith("IntervalX") for p, _ in arr.ExpressionEngine):
+        return getattr(self, row_answers(arr).recount)(arr, source, number, new_ids, changed, entries)
+
+    def _recount_linear(self, arr, source, number, new_ids, changed, entries):
+        """A LinearPattern row: Occurrences and per-gap Spacings (A56)."""
+        live = [e for e in entries if not e.get("deleted")]
+        old_n = len(live)
+        if number < old_n:
+            keep = live[:number]
+            drop = live[number:]
+            doomed_ext = [e["id"] for e in drop if e.get("external") and e["id"] in self.bodies()]
+            if doomed_ext:
+                self.op_delete({"targets": doomed_ext})
+            self._set_draft_entries(arr, keep)
+            new_occ = sum(1 for e in keep if not e.get("external"))
+            arr.Occurrences = max(new_occ, 1)
+            self._rebuild_linear_spacings(arr)
+            if not getattr(arr, "Distributed", False):
+                arr.Length = arr.Offset.Value * max(arr.Occurrences - 1, 0)
+        elif number > old_n:
+            existing = set(self.bodies().keys())
+            next_idx = (max(int(e.get("index", 0)) for e in live) + 1) if live else 0
+            for k in range(old_n, number):
+                idx = next_idx + (k - old_n)
+                nid = new_ids.pop(0) if new_ids else f"{source.BodyId}_{idx + 1}"
+                if nid in existing:
+                    raise OpError(f"'{nid}' is already a board", about=[source.BodyId])
+                existing.add(nid)
+                live.append({"id": nid, "index": idx, "label": board_label(nid),
+                             "hidden": False, "nudge": 0.0, "external": False, "deleted": False})
+                changed.append(nid)
+            self._set_draft_entries(arr, live)
+            new_occ = sum(1 for e in live if not e.get("external"))
+            arr.Occurrences = max(new_occ, 1)
+            self._rebuild_linear_spacings(arr)
+            if not getattr(arr, "Distributed", False):
+                arr.Length = arr.Offset.Value * max(arr.Occurrences - 1, 0)
+        return list(dict.fromkeys([source.BodyId] + changed))
+
+    def _recount_ortho(self, arr, source, number, new_ids, changed, entries):
+        """A Draft Ortho row: NumberX."""
+        old_n = int(arr.NumberX)
+        if number < old_n:
+            doomed_ext = [o.BodyId for o in self.doc.Objects
+                          if getattr(o, "SSRole", "") == "body" and getattr(o, "SSArray", "") == arr.Name
+                          and int(getattr(o, "SSArrayIndex", 0)) >= number]
+            if doomed_ext:
+                self.op_delete({"targets": doomed_ext})
+            entries = [e for i, e in enumerate(entries) if i < number]
+            self._set_draft_entries(arr, entries)
+            if getattr(arr, "Distributed", False):
+                if number == 1:
+                    step = V(arr.IntervalX)
+                    for c in "xyz":
+                        arr.setExpression(f"IntervalX.{c}", None)
+                    arr.IntervalX = step
+                elif not any(p.startswith("IntervalX") for p, _ in arr.ExpressionEngine):
                     for c in "xyz":
                         arr.setExpression(f"IntervalX.{c}", f"Span.{c} * 1 mm / (NumberX - 1)")
-                existing = set(self.bodies().keys())
-                for i in range(old_n, number):
-                    nid = new_ids.pop(0) if new_ids else f"{source.BodyId}_{i + 1}"
-                    if nid in existing:
-                        raise OpError(f"'{nid}' is already a board", about=[source.BodyId])
-                    existing.add(nid)
-                    entries.append({"id": nid, "index": i, "label": board_label(nid),
-                                    "hidden": False, "station": "", "external": False, "deleted": False})
-                    changed.append(nid)
-                self._set_draft_entries(arr, entries)
-                arr.NumberX = number
-                if not getattr(arr, "Distributed", False):
-                    arr.Span = V(arr.IntervalX) * (number - 1)
-            return list(dict.fromkeys([source.BodyId] + changed))
-        if rk == "polar":
-            live = [e for e in entries if not e.get("deleted")]
-            old_n = len(live)
-            distributed = bool(getattr(arr, "Distributed", False))
-            step_deg = float(getattr(arr, "SSStepAngle", 0.0))
-            if number < old_n:
-                keep = live[:number]
-                drop = live[number:]
-                doomed_ext = [e["id"] for e in drop if e.get("external") and e["id"] in self.bodies()]
-                if doomed_ext:
-                    self.op_delete({"targets": doomed_ext})
-                self._set_draft_entries(arr, keep)
-                new_occ = max(sum(1 for e in keep if not e.get("external")), 1)
-                arr.Occurrences = new_occ
-                if not distributed:
-                    arr.Angle = step_deg * max(new_occ - 1, 0)
-            elif number > old_n:
-                existing = set(self.bodies().keys())
-                next_idx = (max(int(e.get("index", 0)) for e in live) + 1) if live else 0
-                for k in range(old_n, number):
-                    idx = next_idx + (k - old_n)
-                    nid = new_ids.pop(0) if new_ids else f"{source.BodyId}_{idx + 1}"
-                    if nid in existing:
-                        raise OpError(f"'{nid}' is already a board", about=[source.BodyId])
-                    existing.add(nid)
-                    live.append({"id": nid, "index": idx, "label": board_label(nid),
-                                 "hidden": False, "nudge": 0.0, "external": False, "deleted": False})
-                    changed.append(nid)
-                self._set_draft_entries(arr, live)
-                new_occ = max(sum(1 for e in live if not e.get("external")), 1)
-                arr.Occurrences = new_occ
-                if not distributed:
-                    arr.Angle = step_deg * max(new_occ - 1, 0)
-            return list(dict.fromkeys([source.BodyId] + changed))
-        if rk == "polar_link":
-            old_n = int(arr.NumberPolar)
-            distributed = bool(getattr(arr, "Distributed", False))
-            step_deg = float(getattr(arr, "SSStepAngle", 0.0))
-            if number < old_n:
-                doomed_ext = [o.BodyId for o in self.doc.Objects
-                              if getattr(o, "SSRole", "") == "body" and getattr(o, "SSArray", "") == arr.Name
-                              and int(getattr(o, "SSArrayIndex", 0)) >= number]
-                if doomed_ext:
-                    self.op_delete({"targets": doomed_ext})
-                entries = [e for i, e in enumerate(entries) if i < number]
-                self._set_draft_entries(arr, entries)
-                arr.NumberPolar = number
-                if not distributed:
-                    arr.Angle = step_deg * max(number - 1, 0)
-            elif number > old_n:
-                existing = set(self.bodies().keys())
-                for i in range(old_n, number):
-                    nid = new_ids.pop(0) if new_ids else f"{source.BodyId}_{i + 1}"
-                    if nid in existing:
-                        raise OpError(f"'{nid}' is already a board", about=[source.BodyId])
-                    existing.add(nid)
-                    entries.append({"id": nid, "index": i, "label": board_label(nid),
-                                    "hidden": False, "station": "", "external": False, "deleted": False})
-                    changed.append(nid)
-                self._set_draft_entries(arr, entries)
-                arr.NumberPolar = number
-                if not distributed:
-                    arr.Angle = step_deg * max(number - 1, 0)
-            return list(dict.fromkeys([source.BodyId] + changed))
+            arr.NumberX = number
+            if not getattr(arr, "Distributed", False):
+                arr.Span = V(arr.IntervalX) * (number - 1)
+        elif number > old_n:
+            if getattr(arr, "Distributed", False) and not any(p.startswith("IntervalX") for p, _ in arr.ExpressionEngine):
+                for c in "xyz":
+                    arr.setExpression(f"IntervalX.{c}", f"Span.{c} * 1 mm / (NumberX - 1)")
+            existing = set(self.bodies().keys())
+            for i in range(old_n, number):
+                nid = new_ids.pop(0) if new_ids else f"{source.BodyId}_{i + 1}"
+                if nid in existing:
+                    raise OpError(f"'{nid}' is already a board", about=[source.BodyId])
+                existing.add(nid)
+                entries.append({"id": nid, "index": i, "label": board_label(nid),
+                                "hidden": False, "station": "", "external": False, "deleted": False})
+                changed.append(nid)
+            self._set_draft_entries(arr, entries)
+            arr.NumberX = number
+            if not getattr(arr, "Distributed", False):
+                arr.Span = V(arr.IntervalX) * (number - 1)
+        return list(dict.fromkeys([source.BodyId] + changed))
+
+    def _recount_polar(self, arr, source, number, new_ids, changed, entries):
+        """A PolarPattern row: Occurrences."""
+        live = [e for e in entries if not e.get("deleted")]
+        old_n = len(live)
+        distributed = bool(getattr(arr, "Distributed", False))
+        step_deg = float(getattr(arr, "SSStepAngle", 0.0))
+        if number < old_n:
+            keep = live[:number]
+            drop = live[number:]
+            doomed_ext = [e["id"] for e in drop if e.get("external") and e["id"] in self.bodies()]
+            if doomed_ext:
+                self.op_delete({"targets": doomed_ext})
+            self._set_draft_entries(arr, keep)
+            new_occ = max(sum(1 for e in keep if not e.get("external")), 1)
+            arr.Occurrences = new_occ
+            if not distributed:
+                arr.Angle = step_deg * max(new_occ - 1, 0)
+        elif number > old_n:
+            existing = set(self.bodies().keys())
+            next_idx = (max(int(e.get("index", 0)) for e in live) + 1) if live else 0
+            for k in range(old_n, number):
+                idx = next_idx + (k - old_n)
+                nid = new_ids.pop(0) if new_ids else f"{source.BodyId}_{idx + 1}"
+                if nid in existing:
+                    raise OpError(f"'{nid}' is already a board", about=[source.BodyId])
+                existing.add(nid)
+                live.append({"id": nid, "index": idx, "label": board_label(nid),
+                             "hidden": False, "nudge": 0.0, "external": False, "deleted": False})
+                changed.append(nid)
+            self._set_draft_entries(arr, live)
+            new_occ = max(sum(1 for e in live if not e.get("external")), 1)
+            arr.Occurrences = new_occ
+            if not distributed:
+                arr.Angle = step_deg * max(new_occ - 1, 0)
+        return list(dict.fromkeys([source.BodyId] + changed))
+
+    def _recount_polar_link(self, arr, source, number, new_ids, changed, entries):
+        """A Draft polar row: NumberPolar."""
+        old_n = int(arr.NumberPolar)
+        distributed = bool(getattr(arr, "Distributed", False))
+        step_deg = float(getattr(arr, "SSStepAngle", 0.0))
+        if number < old_n:
+            doomed_ext = [o.BodyId for o in self.doc.Objects
+                          if getattr(o, "SSRole", "") == "body" and getattr(o, "SSArray", "") == arr.Name
+                          and int(getattr(o, "SSArrayIndex", 0)) >= number]
+            if doomed_ext:
+                self.op_delete({"targets": doomed_ext})
+            entries = [e for i, e in enumerate(entries) if i < number]
+            self._set_draft_entries(arr, entries)
+            arr.NumberPolar = number
+            if not distributed:
+                arr.Angle = step_deg * max(number - 1, 0)
+        elif number > old_n:
+            existing = set(self.bodies().keys())
+            for i in range(old_n, number):
+                nid = new_ids.pop(0) if new_ids else f"{source.BodyId}_{i + 1}"
+                if nid in existing:
+                    raise OpError(f"'{nid}' is already a board", about=[source.BodyId])
+                existing.add(nid)
+                entries.append({"id": nid, "index": i, "label": board_label(nid),
+                                "hidden": False, "station": "", "external": False, "deleted": False})
+                changed.append(nid)
+            self._set_draft_entries(arr, entries)
+            arr.NumberPolar = number
+            if not distributed:
+                arr.Angle = step_deg * max(number - 1, 0)
+        return list(dict.fromkeys([source.BodyId] + changed))
+
+    def _recount_point(self, arr, source, number, new_ids, changed, entries):
+        """A Draft Point row: its station points (H292)."""
         # Point Link Array: shrink or grow the station list while keeping surviving moved stations intact.
         stations = arr.PointObject
         live = [e for e in entries if not e.get("deleted")]
@@ -1121,7 +1130,7 @@ class RowActions:
                 if p.get("pulled_from"):
                     add_props(link, SSPulledFrom=p["pulled_from"])
                 links.append(link)
-            if row_kind(arr) == "point":
+            if row_answers(arr).point_stations:
                 stations = arr.PointObject
                 st_name = entry.get("station", "")
                 kept = [e for e in entries if e.get("assembly_id") != aid]
@@ -1147,7 +1156,7 @@ class RowActions:
         if asm is not None:
             asm.addObject(link)
             self.bind_assembly_member(link, asm)
-        if row_kind(arr) == "point":
+        if row_answers(arr).point_stations:
             stations = arr.PointObject
             st_name = ""
             kept = []
@@ -1456,18 +1465,18 @@ class RowActions:
                 occupied.setdefault(name, set()).add(obj.SSArrayIndex)
         offsets = {}
         for arr in self.doc.Objects:
-            if getattr(arr, "SSRole", "") != "array" or hasattr(arr, "Origin"):
+            if not is_row(arr) or hasattr(arr, "Origin"):
                 continue
-            if is_native_row(arr):
+            answers = row_answers(arr)
+            if answers.native:
                 step = self.row_step(arr)
-                rk = row_kind(arr)
-                if rk == "linear":
+                if answers.ghosts == "deleted":
                     for e in self.draft_entries(arr):
                         idx = int(e.get("index", 0))
                         if idx > 0 and e.get("deleted"):
                             offsets.setdefault(arr.SSSource, []).append(list(step * idx))
-                elif rk == "ortho":
-                    for slot in range(1, int(arr.NumberX)):
+                elif answers.ghosts == "empty_slots":
+                    for slot in range(1, int(getattr(arr, answers.count_property))):
                         if slot not in occupied.get(arr.Name, ()):
                             offsets.setdefault(arr.SSSource, []).append(list(step * slot))
                 else:

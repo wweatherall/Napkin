@@ -7,7 +7,7 @@ In a row of assemblies, the anchor's array holds the top-level position and gap.
 from hashlib import sha256
 import json
 import FreeCAD as App
-from board_kinds import is_native_row, linear_row_of, outside_dependents, row_host
+from board_kinds import is_row, linear_row_of, outside_dependents, row_answers, row_host
 from common import OpError, V, add_props, unit
 from naming import set_label
 
@@ -47,13 +47,13 @@ class AssemblyActions:
     def arrays_of(self, obj):
         """The arrays that move with a board: its own (a copy in a row), or every row copied from it (the original)."""
         outside = getattr(obj, "SSOutsideScope", None)
-        if is_native_row(outside):
+        if row_answers(outside).native:
             return [outside]
         name = getattr(obj, "SSArray", "")
         if name:
             arr = self.doc.getObject(name)
-            return [a for a in self.doc.Objects if getattr(a, "SSRole", "") == "array" and a.SSSource == arr.SSSource]
-        return [a for a in self.doc.Objects if getattr(a, "SSRole", "") == "array" and a.SSSource == getattr(obj, "BodyId", None)]
+            return [a for a in self.doc.Objects if is_row(a) and a.SSSource == arr.SSSource]
+        return [a for a in self.doc.Objects if is_row(a) and a.SSSource == getattr(obj, "BodyId", None)]
 
     def board_position(self, obj):
         return self.motion_value(obj, self.board(obj).motion_path)
@@ -67,7 +67,7 @@ class AssemblyActions:
             role = getattr(o, "SSRole", "")
             if role == "body":
                 out.append(o)
-            elif role == "array" and is_native_row(o):
+            elif row_answers(o).native:
                 out.extend(self.draft_row_members(o))
             elif role == "pattern-host":
                 lp = linear_row_of(o)
@@ -86,7 +86,7 @@ class AssemblyActions:
             role = getattr(obj, "SSRole", "")
             if role == "body":
                 yield obj
-            elif role == "array" and is_native_row(obj):
+            elif row_answers(obj).native:
                 yield from self.draft_row_members(obj)
             elif role == "pattern-host":
                 lp = linear_row_of(obj)
@@ -330,7 +330,7 @@ class AssemblyActions:
             if leaving == members:
                 for other in self.doc.Objects:      # nothing else may keep following the pose that goes
                     if other is not pose and self.follows_motion(other, pose):
-                        path = "Placement.Base" if other.TypeId == "App::Placement" else self.board(other).motion_path
+                        path = self.board(other).motion_path
                         self.clear_motion(other, path, pose)
                 if pose is not None:
                     self.doc.removeObject(pose.Name)

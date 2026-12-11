@@ -17,11 +17,11 @@ import FreeCAD as App
 import Part
 import Sketcher
 from board_kinds import (
-    ArrayAssembly, ArrayMember, BoardRef, is_native_row, linear_host_body as _linear_host_body, linear_row_of,
+    ArrayAssembly, ArrayMember, BoardRef, is_row, linear_host_body as _linear_host_body, linear_row_of,
     mirror_plane_of, mirror_source_of, native_world_shape,
     outside_base as _outside_base, outside_dependents as _outside_dependents,
     outside_features as _outside_features, outside_scope_of, outside_tip as _outside_tip,
-    parent_placement as _bk_parent_placement, row_host, row_kind,
+    parent_placement as _bk_parent_placement, row_answers, row_host, row_kind,
 )
 from common import (
     Frame, NORMAL_TOL, OpError, PICK_TOL, TOL, V, add_props, board_label, rotation_from, unit, vec,
@@ -160,7 +160,7 @@ class Model(*action_mixins()):
 
     @staticmethod
     def is_draft_row(obj):
-        return is_native_row(obj)
+        return row_answers(obj).native
 
     @staticmethod
     def is_ortho_row(obj):
@@ -250,9 +250,9 @@ class Model(*action_mixins()):
         """Return list of (slot_idx, entry) for active slots in a LinearPattern, Ortho, or Point row.
         Tolerates native FreeCAD edits to Occurrences, NumberX, or PointObject.Links."""
         entries = self.draft_entries(arr)
-        kind = getattr(arr, "SSArrayKind", "")
-        if kind in ("linear", "polar"):
-            n = max(int(getattr(arr, "Occurrences", 0)), 0)
+        answers = row_answers(arr)
+        if answers.on_host:
+            n = max(int(getattr(arr, answers.count_property, 0)), 0)
             live = [e for e in entries if not e.get("deleted") and not e.get("external")]
             out = []
             for i in range(n):
@@ -265,9 +265,8 @@ class Model(*action_mixins()):
                              "hidden": False, "nudge": 0.0, "external": False, "deleted": False}
                 out.append((i, entry))
             return out
-        if kind in ("ortho", "polar_link"):
-            prop = "NumberPolar" if kind == "polar_link" else "NumberX"
-            n = max(int(getattr(arr, prop, 0)), 0)
+        if answers.native and not answers.point_stations:
+            n = max(int(getattr(arr, answers.count_property, 0)), 0)
             out = []
             by_slot = entries[:n]
             for i in range(n):
@@ -279,7 +278,7 @@ class Model(*action_mixins()):
                              "hidden": False, "station": "", "external": False, "deleted": False}
                 out.append((i, entry))
             return out
-        if kind == "point":
+        if answers.point_stations:
             pt_obj = getattr(arr, "PointObject", None)
             links = list(getattr(pt_obj, "Links", ())) if pt_obj is not None else []
             by_station = {e.get("station"): e for e in entries if e.get("station") and not e.get("external") and not e.get("deleted")}
@@ -297,9 +296,9 @@ class Model(*action_mixins()):
 
     def draft_slot_local_placement(self, arr, slot_idx, entry):
         """Slot placement in `arr`'s local frame (before `arr.Placement`)."""
-        kind = getattr(arr, "SSArrayKind", "")
-        if kind in ("polar", "polar_link"):
-            n = max(int(getattr(arr, "Occurrences" if kind == "polar" else "NumberPolar", 1)), 1)
+        answers = row_answers(arr)
+        if answers.step == "turn":
+            n = max(int(getattr(arr, answers.count_property, 1)), 1)
             raw_angle = getattr(arr, "Angle", 0.0)
             angle = float(raw_angle.Value) if hasattr(raw_angle, "Value") else float(raw_angle)
             if n <= 1:
@@ -309,7 +308,7 @@ class Model(*action_mixins()):
             else:
                 step_deg = angle / (n - 1)
             slot_angle = step_deg * slot_idx
-            if kind == "polar":
+            if answers.on_host:
                 ax_obj = arr.Axis[0] if getattr(arr, "Axis", None) else None
                 local_centre = V(ax_obj.Placement.Base) if ax_obj is not None else V()
                 local_axis = ax_obj.Placement.Rotation.multVec(V(0, 0, 1)) if ax_obj is not None else V(0, 0, 1)
@@ -327,13 +326,13 @@ class Model(*action_mixins()):
                     .multiply(App.Placement(-local_centre, App.Rotation())))
             base_pl = getattr(getattr(arr, "Base", None), "Placement", None) or App.Placement()
             return turn.multiply(base_pl) if not base_pl.isIdentity(1e-9) else turn
-        if kind == "linear":
+        if answers.step == "pattern":
             gaps = self.linear_row_gaps(arr)
             dist = sum(gaps[:slot_idx])
             u = self.linear_row_axis_local(arr)
             return App.Placement(u * dist, App.Rotation())
         base_pl = getattr(getattr(arr, "Base", None), "Placement", None) or App.Placement()
-        if kind == "point":
+        if answers.point_stations:
             st_name = entry.get("station", "")
             v = arr.Document.getObject(st_name) if st_name else None
             if v is None:
@@ -376,16 +375,14 @@ class Model(*action_mixins()):
 
     def row_total_count(self, arr):
         """Total number of boards/stations in a row (including original and any external unique members)."""
-        rk = row_kind(arr)
-        if rk in ("linear", "polar"):
+        answers = row_answers(arr)
+        if answers.on_host:
             ext = sum(1 for o in self.doc.Objects
                       if getattr(o, "SSRole", "") == "body" and getattr(o, "SSArray", "") == arr.Name)
-            return max(int(getattr(arr, "Occurrences", 1)), 1) + ext
-        if rk == "ortho":
-            return max(int(getattr(arr, "NumberX", 1)), 1)
-        if rk == "polar_link":
-            return max(int(getattr(arr, "NumberPolar", 1)), 1)
-        if rk == "point":
+            return max(int(getattr(arr, answers.count_property, 1)), 1) + ext
+        if answers.native and not answers.point_stations:
+            return max(int(getattr(arr, answers.count_property, 1)), 1)
+        if answers.point_stations:
             entries = self.draft_entries(arr)
             pt_obj = getattr(arr, "PointObject", None)
             live_stations = {v.Name for v in getattr(pt_obj, "Links", ())} if pt_obj is not None else set()
@@ -400,7 +397,7 @@ class Model(*action_mixins()):
 
     def row_spacing_obj(self, arr):
         """Object carrying editable IntervalX/Offset for a native row."""
-        if row_kind(arr) == "point":
+        if row_answers(arr).step == "spacing":
             sp = getattr(arr, "SSSpacing", None)
             if sp is not None:
                 return sp
@@ -408,18 +405,18 @@ class Model(*action_mixins()):
 
     def row_step(self, arr):
         """World-space step vector between regular slots of `arr`."""
-        rk = row_kind(arr)
-        if rk in ("polar", "polar_link"):
+        step = row_answers(arr).step
+        if step == "turn":
             return V()
-        if rk == "linear":
+        if step == "pattern":
             body = row_host(arr)
             u = self.linear_row_axis_local(arr)
             g = self.linear_row_default_gap(arr)
             local = u * g
             return body.Placement.Rotation.multVec(local) if body is not None else local
-        if rk == "ortho":
+        if step == "interval":
             return arr.Placement.Rotation.multVec(V(arr.IntervalX))
-        if rk == "point":
+        if step == "spacing":
             sp = getattr(arr, "SSSpacing", None)
             raw = V(sp.IntervalX) if sp is not None and hasattr(sp, "IntervalX") else V(getattr(arr, "SSStep", V()))
             return arr.Placement.Rotation.multVec(raw)
@@ -427,10 +424,10 @@ class Model(*action_mixins()):
 
     def row_span(self, arr):
         """World-space span vector of `arr`."""
-        rk = row_kind(arr)
-        if rk in ("polar", "polar_link"):
+        answers = row_answers(arr)
+        if answers.step == "turn":
             return V()
-        if rk == "linear":
+        if answers.step == "pattern":
             body = row_host(arr)
             u = self.linear_row_axis_local(arr)
             mode = str(getattr(arr, "Mode", "Spacing"))
@@ -439,7 +436,7 @@ class Model(*action_mixins()):
             else:
                 local = u * (float(arr.Offset.Value) * max(int(arr.Occurrences) - 1, 0))
             return body.Placement.Rotation.multVec(local) if body is not None else local
-        if is_native_row(arr):
+        if answers.native:
             if getattr(arr, "Distributed", False):
                 return arr.Placement.Rotation.multVec(V(getattr(arr, "Span", V())))
             return self.row_step(arr) * max(self.row_total_count(arr) - 1, 0)
@@ -454,7 +451,7 @@ class Model(*action_mixins()):
             role = getattr(o, "SSRole", None)
             if role == "body" and o.BodyId:
                 out[o.BodyId] = o
-            elif role == "array" and is_native_row(o):
+            elif row_answers(o).native:
                 for member in self.draft_row_members(o):
                     if member.BodyId not in out:
                         out[member.BodyId] = member
@@ -469,7 +466,7 @@ class Model(*action_mixins()):
     def assemblies(self):
         out = {o.AssemblyId: o for o in self.doc.Objects if getattr(o, "SSRole", None) == "assembly"}
         for o in self.doc.Objects:
-            if is_native_row(o):
+            if row_answers(o).native:
                 for asm in self.draft_row_assemblies(o):
                     if asm.AssemblyId not in out:
                         out[asm.AssemblyId] = asm
@@ -477,13 +474,13 @@ class Model(*action_mixins()):
 
     def row_sources(self):
         """The BodyIds that have rows copied from them: one pass over the document, for `row_of` (H265)."""
-        return {a.SSSource for a in self.doc.Objects if getattr(a, "SSRole", "") == "array"}
+        return {a.SSSource for a in self.doc.Objects if is_row(a)}
 
     def row_of(self, obj, sources):
         """The row a board belongs to (its source's BodyId), or "": `arrays_of(obj)[0].SSSource`, without
         scanning the document per board (every holder `arrays_of` returns has that SSSource)."""
         outside = getattr(obj, "SSOutsideScope", None)
-        if is_native_row(outside):
+        if row_answers(outside).native:
             return outside.SSSource
         name = getattr(obj, "SSArray", "")
         src = self.doc.getObject(name).SSSource if name else getattr(obj, "BodyId", None)
