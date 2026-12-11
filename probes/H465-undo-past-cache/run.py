@@ -9,7 +9,12 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-CASES = (("H261", 0), ("current", 0), ("current", 570), ("current", 600))
+CASES = (("old", 0), ("current", 0), ("current", 570), ("current", 600))
+# H468: before (main at its claim) and after; "saved" rebuilds from the checkpoint the reopened file carries.
+H468_CASES = (("old", 0), ("current", 0), ("current", "saved"))
+
+
+PASSES = ("hold_rolled_back_dressups", "reseat_through_holes", "sync_draft_visibility", "_refresh_pd_cut_stops")
 
 
 def prepare(rev, dest):
@@ -34,6 +39,7 @@ def main():
     parser.add_argument("--old", default="c6bea585")
     parser.add_argument("--current", default="f217921f")
     parser.add_argument("--rounds", type=int, default=2)
+    parser.add_argument("--h468", action="store_true", help="H468's cases: old empty, current empty and saved")
     parser.add_argument("--freecad", default=os.environ.get("FREECAD",
                         "/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd"))
     args = parser.parse_args()
@@ -43,7 +49,7 @@ def main():
     print(f"Logs and fixture copies: {work}", flush=True)
     generator = ROOT / "probes/H254-snapshot-probe/probe.py"
     env = dict(os.environ, H465_GENERATOR=str(generator), TMPDIR=str(work))
-    workers = {"H261": args.old, "current": args.current}
+    workers = {"old": args.old, "current": args.current}
     fixtures = []
     for name, rev in workers.items():
         dest = work / name
@@ -73,7 +79,7 @@ def main():
     expected = {}
     for index in range(1, args.rounds + 1):
         results = []
-        for name, snapshot in CASES:
+        for name, snapshot in (H468_CASES if args.h468 else CASES):
             result = freecad(name, f"run-{index}-from-{snapshot}", snapshot)
             signature = result.pop("geometry")
             assert signature == expected.setdefault(name, signature), (name, snapshot, "board geometry changed")
@@ -83,9 +89,10 @@ def main():
         print(path, flush=True)
         for r in results:
             ms = r["ms"]
-            print(f"{r['worker']:7} from {r['base']:3} replay {r['replayed']:3}: "
+            print(f"{r['worker']:7} {str(r['case']):5} from {r['base']:3} replay {r['replayed']:3}: "
                   f"{ms['sync']:8.1f} sync + {ms['export']:6.1f} export (ms), "
                   f"{ms.get('recompute', 0):7.1f} native recompute, "
+                  + ", ".join(f"{k} {ms.get(k, 0):.0f}" for k in PASSES) + ", "
                   f"load {r['load'][0]:.1f}–{r['load'][1]:.1f}", flush=True)
 
 

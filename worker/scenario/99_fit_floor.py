@@ -1,6 +1,10 @@
 """T196: test_floor_copy.py's checks (A38, A42) under their own names: rebuilding past FreeCAD's undo steps keeps
-FreeCAD's edits. The invariant checker is off: FreeCAD's own objects appear beside the boards."""
+FreeCAD's edits. The invariant checker is off: FreeCAD's own objects appear beside the boards.
+H468: a save keeps a checkpoint of an earlier point in its history (NapkinCheckpoint.FCStd), and the first undo after
+reopening rebuilds from it only when it is a prefix of the target and at or above the floor. That part runs with the
+checker on (no FreeCAD objects), so --deep compares each of its syncs with a fresh build and a reopened save."""
 from contextlib import closing
+import io
 import os
 import shutil
 import tempfile
@@ -10,7 +14,8 @@ import FreeCAD as App
 
 import update_old_files as uof
 from common import OpError
-from session import OLD_FILE_MSG, Session, finalize_fcstd, no_backups, read_journal, sha256_bytes, write_meta_journal
+from session import (CHECKPOINT_MEMBER, OLD_FILE_MSG, Session, finalize_fcstd, no_backups, read_journal, sha256_bytes,
+                     write_meta_journal)
 from test_link import freecad_save
 
 requires = ()
@@ -20,6 +25,122 @@ MISSING_MSG = "can't undo past the FreeCAD edit: its copy is missing"
 def floor_entry(path):
     with zipfile.ZipFile(path, "r") as z:
         return z.read("NapkinFloor.FCStd") if "NapkinFloor.FCStd" in z.namelist() else None
+
+
+def checkpoint_entry(path):
+    with zipfile.ZipFile(path, "r") as z:
+        return z.read(CHECKPOINT_MEMBER) if CHECKPOINT_MEMBER in z.namelist() else None
+
+
+def empty_replay(ops):
+    """The boards an empty document reaches by replaying `ops`: what every rebuild must equal."""
+    with closing(Session(None)) as fresh:
+        fresh.sync(ops)
+        return fresh.board_marks()
+
+
+def paint(n, body, material):
+    return {"id": f"pt{n}", "type": "set_material", "targets": [body], "material": material}
+
+
+def saved_checkpoint(ctx, tmp):
+    """H468: each save keeps the newest earlier point of its own history inside the file; after reopening, the first
+    undo into that history rebuilds from it (bounds, volumes, area, wood and hidden equal the empty replay's), and
+    never from one that isn't a prefix of the target."""
+    check = ctx.check
+    p = model(tmp, "checkpoint")
+    ops = board(1) + board(2) + board(3) + [paint(1, "b1", "black-walnut"), paint(2, "b2", "black-cherry")]
+    with closing(Session(p)) as s:
+        for n in (6, 7, 8):                 # one autosave per action, as the window's idle saves make them
+            s.sync(ops[:n])
+            s.save()
+    j = read_journal(p)
+    data = checkpoint_entry(p)
+    check("a save keeps the previous save's copy as its checkpoint, named and hashed in the journal",
+          data is not None and j.get("checkpoint") == {"sha256": sha256_bytes(data), "ops": 7},
+          j and j.get("checkpoint"))
+    with zipfile.ZipFile(p) as z:
+        info = z.getinfo(CHECKPOINT_MEMBER)
+    with zipfile.ZipFile(io.BytesIO(data)) as inner:
+        names = inner.namelist()
+    check("... stored as it is, holding no checkpoint or floor of its own",
+          info.compress_type == zipfile.ZIP_STORED and "Document.xml" in names
+          and CHECKPOINT_MEMBER not in names and "NapkinFloor.FCStd" not in names, names)
+
+    with closing(Session(p)) as s:
+        check("reopening offers the checkpoint as a rebuild starting point",
+              [len(e) for e, _ in s._autosaves] == [7] and s.session_base == 8, [len(e) for e, _ in s._autosaves])
+        how, _ = s.sync(ops[:7])
+        check("the first undo into the history from before opening rebuilds from the checkpoint, replaying nothing",
+              how == "rebuilt" and s.session_base == 7, (how, s.session_base))
+        check("... and equals the empty replay", s.board_marks() == empty_replay(ops[:7]), s.board_marks())
+
+    with closing(Session(p)) as s:
+        how, _ = s.sync(ops[:6])
+        check("an undo to before the checkpoint can't start from it: it replays from empty",
+              how == "rebuilt" and s.session_base == 0 and s.board_marks() == empty_replay(ops[:6]),
+              (how, s.session_base))
+
+    # A target that leaves the checkpoint's history: same length, other wood on b1. A checkpoint used on its length
+    # alone would keep walnut.
+    other = ops[:6] + [paint(9, "b1", "white-oak")]
+    with closing(Session(p)) as s:
+        how, _ = s.sync(other)
+        check("a checkpoint that isn't a prefix of the target is never used: the rebuild equals the empty replay",
+              how == "rebuilt" and s.session_base == 0 and s.board_marks() == empty_replay(other),
+              (how, s.session_base, s.board_marks().get("b1")))
+        s.save()
+        check("... and the next save keeps no checkpoint from the history it left",
+              "checkpoint" not in read_journal(p) and checkpoint_entry(p) is None, read_journal(p).get("checkpoint"))
+
+    # A journal naming a checkpoint whose bytes don't match is no starting point.
+    p2 = model(tmp, "checkpoint-tampered")
+    with closing(Session(p2)) as s:
+        for n in (6, 7, 8):
+            s.sync(ops[:n])
+            s.save()
+    j = read_journal(p2)
+    j["checkpoint"]["sha256"] = "0" * 64
+    write_meta_journal(p2, j)
+    with closing(Session(p2)) as s:
+        check("a checkpoint whose hash doesn't match the journal isn't offered", not s.external and not s._autosaves,
+              (s.external, len(s._autosaves)))
+
+
+def checkpoint_and_floor(ctx, tmp):
+    """H468: a FreeCAD edit floor wins over a saved checkpoint, and one saved past the floor keeps FreeCAD's edit."""
+    check = ctx.check
+    p = model(tmp, "checkpoint-floor")
+    ops = board(1) + board(2) + board(3) + [paint(1, "b1", "black-walnut"), paint(2, "b2", "black-cherry")]
+    with closing(Session(p)) as s:
+        for n in (6, 7):
+            s.sync(ops[:n])
+            s.save()
+    check("the file carries a checkpoint before FreeCAD edits it", read_journal(p).get("checkpoint", {}).get("ops") == 6)
+    add_freecad_cube(p, "CheckpointCube")
+    with closing(Session(p)) as s:
+        check("a model edited in FreeCAD keeps its floor and offers no checkpoint",
+              s.external and s.undo_floor == 7 and not s._autosaves, (s.external, s.undo_floor, len(s._autosaves)))
+        err = None
+        try:
+            s.sync(ops[:6])
+        except OpError as e:
+            err = str(e)
+        check("... so undo below the floor is refused, not rebuilt from the old checkpoint",
+              err is not None and "can't take back" in err and has_label(s.doc, "CheckpointCube"), err)
+        s.save()
+        check("... and its first save keeps no checkpoint from before the edit",
+              "checkpoint" not in read_journal(p) and checkpoint_entry(p) is None)
+        for n in (7, 8):
+            s.sync(ops[:n])
+            s.save()
+    check("a save past the floor keeps a checkpoint at the floor",
+          read_journal(p).get("checkpoint", {}).get("ops") == 7 and read_journal(p).get("floor") == 7)
+    with closing(Session(p)) as s:
+        how, _ = s.sync(ops[:7])
+        check("undo to the floor after reopening rebuilds from the checkpoint and keeps FreeCAD's cube",
+              how == "rebuilt" and s.session_base == 7 and has_label(s.doc, "CheckpointCube")
+              and sorted(s.model.bodies()) == ["b1", "b2", "b3"], (how, s.session_base))
 
 
 def board(n, w=200):
@@ -139,7 +260,9 @@ def zero_op_floor(ctx, tmp):
 def run(ctx):
     check = ctx.check
     tmp = tempfile.mkdtemp(prefix="fit-floor-", dir=ctx.TESTDIR)
+    saved_checkpoint(ctx, tmp)
     with ctx.not_checking():
+        checkpoint_and_floor(ctx, tmp)
         zero_op_floor(ctx, tmp)
 
         # ---------- 1. External edit -> reopen -> floor copy & journal -> 25 ops -> rebuild ----------

@@ -45,8 +45,9 @@ class VisibilityActions:
                 add_props(obj, SSHidden=False)
 
     def sync_draft_visibility(self):
-        """Sync each Draft Link Array's VisibilityList from SSMembers inside the current transaction (H317)."""
-        for obj in self.doc.Objects:
+        """Sync each Draft Link Array's VisibilityList from SSMembers inside the current transaction (H317). Draft makes
+        its link arrays as Part::FeaturePython, which FreeCAD finds by type without walking the document (H468)."""
+        for obj in self.doc.findObjects(Type="Part::FeaturePython"):
             if row_kind(obj) not in ("ortho", "point", "polar_link"):
                 continue
             slots = self.draft_active_slots(obj)

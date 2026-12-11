@@ -198,7 +198,12 @@ class HoleActions:
         all, the sketch stays and the hole removes nothing. A blind hole keeps its depth from the face it was drilled
         on, so it doesn't move. Returns the BodyIds of boards whose holes moved."""
         moved = []
-        for body in (o for o in self.doc.Objects if o.TypeId == "PartDesign::Body"):
+        # A model with no Hole has nothing to reseat: FreeCAD finds them by type, cheaper than walking every Body (H468).
+        bodies = {b.Name for h in self.doc.findObjects(Type="PartDesign::Hole")
+                  if (b := h.getParentGeoFeatureGroup()) is not None}
+        if not bodies:
+            return moved
+        for body in (o for o in self.doc.findObjects(Type="PartDesign::Body") if o.Name in bodies):
             for h in [f for f in body.Group if f.TypeId == "PartDesign::Hole"]:
                 if not getattr(h, "SSOp", "") or h.DepthType != "ThroughAll" or not h.Profile:
                     continue

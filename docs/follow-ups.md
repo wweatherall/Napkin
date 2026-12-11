@@ -40,3 +40,7 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H461 (2026-12-11): `docs/dependency-map.md` is still flagged outside Touches on most jobs. If workers regenerate it as a matter of course, it could join IGNORED too.
 - H466 (2026-12-11): the misses a graph can't see (behaviour tests, guides, protocol.md) want another source. One candidate: co-change history (files changed together in past merges, from jobs.jsonl), measured the same way.
 - H463 (2026-12-11): the wake line still lists held jobs when another reason wakes it.
+- H468 (2026-12-11): the file doubles in size; if that matters, keep the checkpoint only above a model size, or store a delta against the floor.
+- H468 (2026-12-11): a checkpoint serves only an undo to or past it by one save; a deeper undo still replays from empty (8.7 s here): a second, older checkpoint (say every 100 ops) would cut that.
+- H468 (2026-12-11): `extra_25_ops` in 99_fit_floor.py uses op type `paint`, which doesn't exist, so its "25 ok ops" include 1 silently failed op; the rebuild checks there still pass.
+- H468 (2026-12-11): `job.py run` stops at 10 minutes, but a save/undo-file change widens the quick test to the full feature suite and a hung test shows no sign; the stuck-test case above cost 3 hours before anyone saw it.

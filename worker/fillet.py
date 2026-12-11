@@ -451,7 +451,13 @@ class FilletActions:
         `refind_rolled_back_dressups` finds them again. `before` is the chain up to each one, to tell an inserted or
         removed step from an edit that only moves edges (those keep FreeCAD's names, as before)."""
         held = []
-        for body in (o for o in self.doc.Objects if o.TypeId == "PartDesign::Body"):
+        # Only a Body holding a dress-up can have one past Tip: FreeCAD finds those by type without a Python walk
+        # of the document, so a model with none skips the shape chains (H468).
+        bodies = {b.Name for t in DRESSUP_TYPES for f in self.doc.findObjects(Type=t)
+                  if (b := f.getParentGeoFeatureGroup()) is not None}
+        if not bodies:
+            return held
+        for body in (o for o in self.doc.findObjects(Type="PartDesign::Body") if o.Name in bodies):
             later = rolled_back(body)
             if not any(f.TypeId in DRESSUP_TYPES for f in later):
                 continue
