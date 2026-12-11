@@ -61,12 +61,12 @@ func _status_writers(path: String, assignment: RegEx) -> Array[String]:
 func _open() -> void:
 	m._say_status("")
 	var missing := m.out_dir.path_join("quick_status_missing.FCStd")
-	m.switch_model(missing, true)
+	m.files.switch_model(missing, true)
 	_line("opening starts in the theme's quiet colour", "opening quick_status_missing.FCStd")
 	m._on_worker({"cmd": "open", "seq": m.doc.open_seq, "model": missing, "ok": false, "error": "test failure"})
 	_line("failed open is red", "✗ couldn't open %s: test failure" % missing, ERROR)
 
-	m.switch_model(m.out_dir.path_join("quick_status_open.FCStd"), true)
+	m.files.switch_model(m.out_dir.path_join("quick_status_open.FCStd"), true)
 	_line("a new open clears the previous error colour", "opening quick_status_open.FCStd")
 	m.test_delay_ms = 250
 	if not await harness._wait_model(): return
@@ -79,7 +79,7 @@ func _save() -> void:
 	m.ops.append_array(harness._plank(1, Vector3(500, 500, 0), Vector3(100, 100, 18)))
 	m.doc.restore_counters()
 	m.test_delay_ms = 250
-	m.sync()
+	m.doc.sync()
 	_line("a pending change is amber", "● draft - FreeCAD catching up (2 ops)", WAITING)
 	var at_confirmation := []
 	m.confirmed.connect(func(_seq: int): at_confirmation.assign(_sample()), CONNECT_ONE_SHOT)
@@ -94,7 +94,7 @@ func _save() -> void:
 	m.prompts.close_done = false
 
 	m.test_delay_ms = 250
-	m.sync()
+	m.doc.sync()
 	m.prompts.request_close()
 	m.prompts.close_choice("cancel")
 	_line("canceling clears a closing save message", "")
@@ -107,7 +107,7 @@ func _save() -> void:
 		_line("the retained rejection is red again after the worker confirms", "✗ rejected test refusal", ERROR)
 	m.reject_note = ""
 	m.last_reject_note = ""
-	m.sync()
+	m.doc.sync()
 	await harness._wait_confirm()
 
 

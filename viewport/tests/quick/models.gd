@@ -13,7 +13,7 @@ func run() -> void:
 	harness._q_lap("models")
 	var a: String = m.model_path
 	await harness._fresh("models_b", harness._plank(1, Vector3.ZERO, Vector3(150, 200, 40)), true)
-	m.switch_model(a)
+	m.files.switch_model(a)
 	while not m.opened: await harness._frames(1)
 	await harness._wait_confirm()
 	harness._ok("switching back reopens the other model's boards", harness._shown_ids() == [harness.id("b1"), harness.id("b4")] and m.ops.size() == 5, [harness._shown_ids(), m.ops.size()])

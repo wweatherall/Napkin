@@ -7,8 +7,8 @@ extends Node3D
 ## _begin_wave, draft_bboxes, force_reject_next, selection property forwarders). Runtime-loads tools and tests
 ## while those preload Main, avoiding preload cycles; tool_context, tool_geometry, inference and appearance never
 ## reference Main.
-## Entry points: _ready, _make_tools, _make_tool_context, sync, _on_worker, _on_op_removed,
-## switch_model, _request_properties, _on_properties, _edit_property.
+## Entry points: _ready, _make_tools, _make_tool_context, _on_worker, undo, redo,
+## restore_history, _request_properties, _on_properties, _edit_property.
 
 const Palette := preload("res://palette.gd")
 const Status := preload("res://status.gd")
@@ -31,6 +31,8 @@ const SNAP_PX := Inference.SNAP_PX
 const Document := preload("res://document.gd")
 var doc: Document = Document.new()
 var status := Status.new()
+var mismatch_log := preload("res://mismatch_log.gd").new()
+var files := ModelFiles.new(self, doc, status)
 var appearance = load("res://appearance.gd").new(doc, _beside_project)
 var ops: Array:
 	get: return doc.ops
@@ -64,7 +66,7 @@ var saved_rev: int:
 var test_delay_ms: int:       # test hook: ask the worker to sit on its answer
 	get: return doc.test_delay_ms
 	set(v): doc.test_delay_ms = v
-var menus = load("res://menus.gd").new(self, doc.add_op)
+var menus = load("res://menus.gd").new(self, doc.add_op, files.switch_model)
 var ui = load("res://ui.gd").new(self)
 var level_trail: ScrollContainer
 var feedback = load("res://feedback.gd").new(self, doc, sel, measure, worker, ui, rejections, pick, _say_status)
@@ -131,11 +133,6 @@ var stock_frames: Dictionary:       # body id -> rectangular stock frame (plane 
 	get: return pres.stock_frames
 var op_waves: Dictionary:           # op id -> wave state
 	get: return pres.op_waves
-var shown_key: String:              # the confirmed state on screen
-	get: return pres.shown_key
-var predicted_undo: bool:           # the model on screen is a remembered state; FreeCAD is still catching up
-	get: return pres.predicted_undo
-	set(v): pres.predicted_undo = v
 var trace_wave: String:             # test hook: record this op's front over time
 	get: return pres.trace_wave
 	set(v): pres.trace_wave = v
@@ -144,7 +141,6 @@ var trace_rows: Array[String]:
 func _register_rect(op: Dictionary) -> void: pres.register_rect(op)
 func _begin_wave(oid: String, origin_m: Vector3, tris: PackedVector3Array, is_new: bool, body) -> void:
 	pres.begin_wave(oid, origin_m, tris, is_new, body)
-func _show_state(key: String) -> bool: return pres.show_state(key)
 
 
 func _make_presenter() -> void:
@@ -154,8 +150,8 @@ func _make_presenter() -> void:
 	pres.appearance = appearance
 	pres.document = doc
 	menus.bind_solids(sel, pres, doc.sync)
-	pres.mismatch_log = history.mismatch_log
-	if history.mismatch_log.enabled(test_mode): doc.mismatch_log = history.mismatch_log   # save checks (H281)
+	pres.mismatch_log = mismatch_log
+	if mismatch_log.enabled(test_mode): doc.mismatch_log = mismatch_log   # save checks (H281)
 	add_child(pres)
 	pres.wave_rejected_done.connect(rejections._on_wave_rejected_done)
 
@@ -279,8 +275,9 @@ func _ready() -> void:
 	history.live_preferences = live_prefs
 	history.presenter = pres
 	history.status = status
-	history.reload_units = measure.on_reloaded
-	history.format_length = measure.format_length
+	history.files = files
+	files.measure = measure
+	files.rejections = rejections
 	measure.status = status
 	pres.history_source_camera = cam
 	pres.bodies_root = bodies_root
@@ -288,9 +285,10 @@ func _ready() -> void:
 	pres.profile_material = mat_rect
 	pres.history_document = doc
 	pres.history_affected = _history_affected
-	ui.make_ui(doc, restore_history, history.action_label, mat_draft.albedo_color,
+	ui.make_ui(doc, restore_history, measure.format_length, mat_draft.albedo_color,
 		_history_affected, pres.history_picture, status_label)
 	var global_history = ui.model_history_panel
+	files.open_completed.connect(global_history.invalidate)
 	global_history.redo_chosen.connect(_redo_history_choice)
 	global_history.row_hovered.connect(_outline_property_step)
 	properties_panel.history_steps_changed.connect(global_history.set_related_steps)
@@ -313,7 +311,10 @@ func _ready() -> void:
 	doc.client = client
 	doc.start_fresh = test_mode and suite != "heavy"
 	add_child(doc)
-	doc.sync_started.connect(history._on_sync_started)
+	doc.model_opened.connect(measure.on_opened)
+	doc.model_opened.connect(func(_resp, adopt):
+		if adopt: pres.rebuild_history_drawings())
+	doc.sync_started.connect(_on_sync_started)
 	doc.sync_started.connect(func(): pres.rebuild_guides(ops))
 	doc.sync_started.connect(func(): pres.profiles.apply_drawing_edits(ops, doc.consumed_rects()))
 	doc.sent.connect(func(n: int):
@@ -322,11 +323,11 @@ func _ready() -> void:
 	doc.answered.connect(_on_answered)
 	doc.prediction_ready.connect(pres.draw_prediction)
 	doc.predictions_restored.connect(pres.restore_predictions)
-	doc.op_added.connect(history.capture_action_name)
+	doc.op_added.connect(global_history.capture_action_name)
 	doc.op_added.connect(pres.capture_history_action)
 	doc.op_added.connect(func(op: Dictionary):
 		if not doc.BOARD_HISTORY_OPS.has(op.get("type", "")) and properties_panel != null: properties_panel.edited())
-	measure.mismatch_log = history.mismatch_log
+	measure.mismatch_log = mismatch_log
 	doc.sync_failed.connect(status.sync_failed)
 	doc.save_changed.connect(ui.update_saved)
 	prompts.name = "SavePrompts"
@@ -334,9 +335,12 @@ func _ready() -> void:
 	doc.close_ready.connect(prompts.close_now)
 	doc.close_blocked.connect(prompts.ask_close)
 	get_tree().set_auto_accept_quit(false)       # closing waits for the latest save first (I55, prompts.request_close)
-	doc.op_removed.connect(history._on_op_removed)
-	doc.removed.connect(history._on_removed)
-	doc.history_selected.connect(history._on_history_selected)
+	doc.op_removed.connect(pres.on_op_removed)
+	doc.removed.connect(pres.on_removed)
+	doc.history_selected.connect(pres.on_history_selected)
+	doc.history_notice.connect(status.quiet)
+	doc.undo_floor_reached.connect(func(): status.error("✗ can't undo past changes made in FreeCAD (yet)"))
+	doc.redone.connect(func(): status.waiting("↷ redone - FreeCAD catching up (%d ops)" % doc.ops.size()))
 	doc.idle.connect(_request_properties)
 	doc.outside_waiting.connect(prompts.on_outside_waiting)
 	doc.outside_failed.connect(prompts.on_outside_failed)
@@ -359,7 +363,7 @@ func _ready() -> void:
 	# open the model file; the worker answers with its history, which we adopt (tests start clean)
 	measure.waiting_for_startup_units = true
 	client.send({"cmd": "hello"})
-	_send_open()
+	doc.send_open()
 	if test_mode:                     # scripted tests live in tests.gd (T4)
 		var t: Node = load("res://tests.gd").new()
 		t.name = "Tests"
@@ -754,7 +758,7 @@ func _edit_property(change: Dictionary) -> void:
 	doc.add_op(kind, change, false, prediction)
 	if not prediction.is_empty(): pres.show_selection()
 	properties_panel.message("Applying property…")
-	sync()
+	doc.sync()
 
 func _scrub_board(body: String, step: int, from_step: int) -> void:
 	"""Board history in Properties (T312): one undo step per click while the board stays selected, one in all when you
@@ -839,12 +843,12 @@ static func _axis_vec(ax: int) -> Vector3: return Geo.axis_vector(ax)
 static func reflect_tris(tris: PackedVector3Array, p: Vector3, n: Vector3) -> PackedVector3Array: return Geo.reflect_tris(tris, p, n)
 static func _mirror_tris(tris: PackedVector3Array, ax: int, c: float) -> PackedVector3Array: return Geo.mirror_triangles(tris, ax, c)
 
-# ---------------- open, undo, sync (history.gd) ----------------
+# ---------------- history controls and worker replies ----------------
 var history = load("res://history.gd").new(self)
 func undo() -> void:
 	ui.model_history_panel.close_chooser()
 	var tip: Dictionary = ops.back() if not ops.is_empty() else {}
-	history.undo(); measure.clear_last(); _update_vcb()
+	doc.undo(); measure.clear_last(); _update_vcb()
 	var gone: bool = ops.is_empty() or ops.back().get("id", "") != tip.get("id", "")
 	if doc.BOARD_HISTORY_OPS.has(tip.get("type", "")) and gone and properties_panel != null:   # a Board history click taken back (U06)
 		properties_panel.show_step(str(tip.body), int(tip.get("prev_step", 0)))
@@ -858,7 +862,7 @@ func redo() -> void:
 			if panel.chooser_open(): panel.choose_redo()
 			else: ui.offer_history_redo(choices)
 			return
-	history.redo(); measure.clear_last(); _update_vcb()
+	doc.redo(); measure.clear_last(); _update_vcb()
 	var tip: Dictionary = ops.back() if not ops.is_empty() else {}
 	if properties_panel != null and doc.BOARD_HISTORY_OPS.has(tip.get("type", "")): properties_panel.show_step(str(tip.body), _shows(tip))
 
@@ -922,17 +926,19 @@ func _history_affected(op: Dictionary) -> Array:
 
 
 func restore_history(node: String) -> void:
-	if doc.history_blocked():
-		_say_status("FreeCAD’s saved version is loading")
-		return
-	if node == doc.model_history_tree.current or not doc.model_history_tree.restorable(node): return
-	set_tool(tool)   # leave the unfinished gesture before changing its model
-	if doc.restore(node):
+	# Leave the unfinished gesture only if the document can select the requested step.
+	if doc.restore(node, func(): set_tool(tool)):
 		status.waiting("● Restoring history… (%d ops)" % ops.size())
 
 
-func _rebuild_rect_drafts() -> void: history._rebuild_rect_drafts()
-func sync() -> void: history.sync()
+func _on_sync_started() -> void:
+	properties_seq = -1
+	if properties_panel != null and properties_panel.visible: properties_panel.message("Waiting for FreeCAD…")
+	var message := "↶ undone" if pres.predicted_undo else "● draft"
+	pres.predicted_undo = false
+	status.waiting("%s - FreeCAD catching up (%d ops)" % [message, doc.ops.size()])
+
+
 func _on_worker(resp: Dictionary) -> void:
 	if resp.get("cmd") == "hello":
 		if not resp.get("ok", false) or worker.worker_of(resp, client.port) == "" or not Units.set_facts(resp.get("facts")):
@@ -955,7 +961,6 @@ func _on_worker(resp: Dictionary) -> void:
 		return
 	if not Units.has_facts(): return
 	var command: String = resp.get("cmd", "")
-	var open_current: bool = command == "open" and resp.get("ok", false) and doc.is_current_open(resp)
 	var tree := doc.model_history_tree
 	if command in ["sync", "replay"] and resp.get("ok", false) and doc.in_flight \
 			and Document.seq_of(resp) == doc.in_flight_seq:
@@ -963,29 +968,22 @@ func _on_worker(resp: Dictionary) -> void:
 	if command == "saved" and resp.get("model", "") == model_path.simplify_path():
 		tree.note_saved(int(resp.get("rev", 0)))
 	history._on_worker(resp)
-	if open_current:
-		tree.note_saved_baseline(saved_rev, doc.history_confirmed)
-		ui.model_history_panel.invalidate()
-	if resp.get("cmd") == "open" and opened and measure.waiting_for_startup_units:
-		measure.apply_waiting_for_facts()
 
 
 func _on_answered(resp: Dictionary) -> void:
-	history.apply_answer(resp)
 	var is_reload: bool = resp.get("cmd", "") == "reload"
 	if is_reload:
+		measure.on_reloaded(resp)
+		pres.apply_reload(resp)
 		prompts.on_reloaded(resp)
-		doc.model_history_tree.note_saved_baseline(int(resp.get("rev", 0)), "")
 		ui.model_history_panel.invalidate()
 	else:
+		history.apply_answer(resp)
 		pres.capture_history_confirmation(resp)
 		_answer_scrub(resp)
 		if rejections.reject_note != "": feedback.record_rejection(rejections.reject_note)
 	var result: Dictionary = resp if is_reload else resp.result
 	sel.update_level_paths(result.get("level_paths", {}))
-
-
-static func _ops_key(list: Array) -> String: return Document.ops_key(list)
 
 
 # ---------------- the frame & rejections (rejections.gd) ----------------
@@ -1023,15 +1021,10 @@ func _on_rejected(o: Dictionary, w, drop_now: Array) -> void:
 
 
 # ---------------- the FreeCAD worker (T6) ----------------
-var worker = load("res://worker_process.gd").new(self, status)
-var _first_open := true
+var worker = load("res://worker_process.gd").new(self, status, mismatch_log)
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 var op_contracts: Dictionary = {}   # op_type -> {"creates", "refers_to"} from hello (H298)
-
-
-func _send_open() -> void:
-	doc.send_open()
 
 
 func _on_link_down() -> void:
@@ -1060,13 +1053,7 @@ func _notification(what: int) -> void:
 
 # ---------------- model files (model_files.gd, T8) ----------------
 const SETTINGS := ModelFiles.SETTINGS
-var files := ModelFiles.new(self, status)
-var _model_before: String:
-	get: return files._model_before
-	set(v): files._model_before = v
 func _beside_project(rel: String) -> String: return ModelFiles._beside_project(rel)
-func switch_model(path: String, fresh := false) -> void: files.switch_model(path, fresh)
-func _reset_model_state() -> void: files._reset_model_state()
 
 
 # ---------------- preferences (live_preferences.gd, I63, T111) ----------------

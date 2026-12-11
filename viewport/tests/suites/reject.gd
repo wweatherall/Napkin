@@ -12,7 +12,7 @@ func run() -> void:
 	# Q7 / T16: a rejection takes the actions that built on it, in one wave and one message; other work stays
 	await harness._view(Vector3(300, 150, 30), -30, -40, 1.6)
 	m.ops.append_array(harness._board_ops(300, 18)); m.counters["r"] = 1; m.counters["pp"] = 1; m.counters["b"] = 1
-	m.sync(); await harness._wait_confirm()
+	m.doc.sync(); await harness._wait_confirm()
 	m.test_delay_ms = 1500                       # FreeCAD sits on its next answer while we keep working
 	m.force_reject_next = true                   # ...and that answer rejects the new board
 	await harness._rect(Vector3(400, 0, 0), Vector3(500, 100, 0), "100,100")

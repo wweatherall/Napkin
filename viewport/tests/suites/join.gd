@@ -12,7 +12,7 @@ func run() -> void:
 	# I04b: a rectangle drawn on a board's face and pushed out joins that board by default; with B, a new board
 	await harness._view(Vector3(150, 100, 20), -30, -40, 1.0)
 	m.ops.append_array(harness._board_ops(300, 18)); m.counters["r"] = 1; m.counters["pp"] = 1; m.counters["b"] = 1
-	m.sync(); await harness._wait_confirm()
+	m.doc.sync(); await harness._wait_confirm()
 	var default_join: bool = not m.new_board
 	await harness._rect(Vector3(100, 50, 18), Vector3(150, 100, 18), "50,50")
 	await harness._push(Vector3(125, 75, 18), Vector3(125, 75, 30), "20")

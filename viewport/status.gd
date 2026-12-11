@@ -13,6 +13,7 @@ enum Activity { NONE, CLOSING_SAVE, LENGTH }
 
 var label: Label
 var _activity := Activity.NONE
+var _shown_action_notes := {}       # an action's note appears once per open model (H394)
 
 
 func create_label() -> Label:
@@ -54,6 +55,16 @@ func sync_failed(reason: String) -> void:
 
 func rejection(reason: String) -> void:
 	error("✗ rejected " + Document.readable_ids(reason))
+
+
+func clear_action_notes() -> void:
+	_shown_action_notes.clear()
+
+
+func new_action_note(id: String, message: String) -> String:
+	if message.is_empty() or _shown_action_notes.has(id): return ""
+	_shown_action_notes[id] = true
+	return message
 
 
 func sync_answer(ms: int, rebuilt: bool, rejected: String, action_note: String, startup_note: String) -> bool:

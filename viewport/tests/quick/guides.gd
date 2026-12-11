@@ -108,11 +108,11 @@ func run() -> void:
 	if not await harness._wait_confirm(): return
 	if not await harness._wait_until(func(): return m.doc.saved_rev == m.doc.pending_rev and FileAccess.file_exists(model),
 			20000, "the guide model saves"): return
-	m.switch_model(m.out_dir.path_join("guides_blank.FCStd"), true)
+	m.files.switch_model(m.out_dir.path_join("guides_blank.FCStd"), true)
 	if not await harness._wait_model(): return
 	harness._ok("another model clears the guide mesh", m.pres.saved_guides.is_empty()
 		and (m.pres.saved_guide_lines == null or m.pres.saved_guide_lines.mesh == null))
-	m.switch_model(model, false)
+	m.files.switch_model(model, false)
 	if not await harness._wait_model() or not await harness._wait_confirm(): return
 	await harness._view(Vector3(240, 125, 20), 0, -75, 0.8)
 	harness._ok("reopening the guide model redraws and snaps to the saved guides",
@@ -154,7 +154,7 @@ func _journal_drawings() -> void:
 	harness._ok("the drawing journal can be restored as an outside save", copied == OK, copied)
 	if copied != OK: return
 	await harness._fresh("drawing_journal_blank", [], true)
-	m.switch_model(model)
+	m.files.switch_model(model)
 	if not await harness._wait_model() or not await harness._wait_confirm(): return
 	var line := presenter.profiles.drawing("r1")
 	var arc := presenter.profiles.drawing("r2")

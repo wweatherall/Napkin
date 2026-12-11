@@ -41,11 +41,13 @@ var m                                     # main.gd: tool registry, window and m
 
 
 var _add_op: Callable
+var _switch_model: Callable
 
 
-func _init(main, add_op: Callable) -> void:
+func _init(main, add_op: Callable, switch_model: Callable) -> void:
 	m = main
 	_add_op = add_op
+	_switch_model = switch_model
 
 
 # menus: tag -> action. Menu shortcuts and the same keys in the window may both arrive: act once.
@@ -415,7 +417,7 @@ func _file_dialog(new: bool) -> void:
 	var filters := PackedStringArray(["*.FCStd ; FreeCAD model"])
 	var mode := DisplayServer.FILE_DIALOG_MODE_SAVE_FILE if new else DisplayServer.FILE_DIALOG_MODE_OPEN_FILE
 	var done := func(ok: bool, paths: PackedStringArray, _filter: int) -> void:
-		if ok and not paths.is_empty(): m.switch_model(paths[0], new)
+		if ok and not paths.is_empty(): _switch_model.call(paths[0], new)
 	if DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
 		DisplayServer.file_dialog_show("New model" if new else "Open a model", start, name, false, mode, filters, done)
 	else:
@@ -424,6 +426,6 @@ func _file_dialog(new: bool) -> void:
 		fd.file_mode = FileDialog.FILE_MODE_SAVE_FILE if new else FileDialog.FILE_MODE_OPEN_FILE
 		fd.filters = filters
 		fd.current_dir = start
-		fd.file_selected.connect(func(p: String) -> void: m.switch_model(p, new); fd.queue_free())
+		fd.file_selected.connect(func(p: String) -> void: _switch_model.call(p, new); fd.queue_free())
 		m.add_child(fd)
 		fd.popup_centered_ratio(0.6)

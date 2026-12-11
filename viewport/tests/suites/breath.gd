@@ -13,9 +13,9 @@ func run() -> void:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(m.preload_path))
 	m.ops = d["ops"]
 	m.doc.restore_counters()
-	m._rebuild_rect_drafts()
+	m.pres.rebuild_history_drawings()
 	for op in m.ops: m.confirmed_ids[op["id"]] = true
-	m.sync()
+	m.doc.sync()
 	await harness._wait_confirm()
 	m.camera_rig.target = Main.m2g(Vector3(420, 150, 220))
 	m.camera_rig.dist = 1.75

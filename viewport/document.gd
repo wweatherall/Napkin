@@ -15,11 +15,15 @@ extends Node
 ## state. New asynchronous work must keep this discipline. A sync's confirmation is never proof of durability; only
 ## `saved` is. After an outside save, only a sync that succeeds triggers A39.
 ## `save_error` holds failed-save reasons until `saved`.
-## Entry points: sync, on_sync_reply, on_opened, on_saved, on_save_check, on_outside_save, on_link_up, reset, open, remove_op(s),
-## undo, take_redo, add_op, scrub_board, merge_board_scrubs, next_id, reserve_values, restore_counters, reject, rejected_ids.
+## Entry points: sync, on_sync_reply, accept_open, on_saved, on_save_check, on_outside_save, on_link_up, reset, open, remove_op(s),
+## undo, redo, restore, add_op, scrub_board, merge_board_scrubs, next_id, reserve_values, restore_counters, reject, rejected_ids.
 
+signal model_opened(resp: Dictionary, adopt: bool) # set the model's units and redraw before its first sync
 signal history_selected(redone: bool) # a kept path was selected; rebuild what it draws before sync
 signal history_changed              # the tree or its selected path changed
+signal history_notice(message: String)
+signal undo_floor_reached
+signal redone
 signal sync_started                 # a new desired state is on its way to FreeCAD (sync())
 signal sent(seq_no: int)            # a sync request left, with this seq
 signal answered(resp: Dictionary)   # accepted sync or reload; last_answer is ready to display
@@ -85,6 +89,7 @@ var confirmed_boards: Variant:
 	get: return last_answer.get("boards")
 var opened := false                 # the worker has answered our "open"
 var start_fresh := false            # tests: the first open starts the file empty
+var _first_open := true
 var pending_rev := 0                # the model revision the last confirmed change will be saved as
 var saved_rev := 0                  # the revision the worker last said it saved
 var save_error := ""                # why the last save failed ("" once a save lands): the indicator says so (I54)
@@ -404,6 +409,7 @@ func on_reload_reply(resp: Dictionary) -> void:
 	restore_counters()
 	for o in accepted_ops: confirmed_ids[o["id"]] = true
 	save_changed.emit()
+	model_history_tree.note_saved_baseline(saved_rev, "")
 	answered.emit(resp)
 	if newer_save:
 		send_reload()
@@ -453,6 +459,17 @@ func is_current_open(resp: Dictionary) -> bool:
 	older open (a quick A -> B switch) is ignored as well, so it can't send the window back."""
 	if seq_of(resp) != open_seq: return false
 	return not resp.has("model") or String(resp["model"]) == model_path.simplify_path()
+
+
+func accept_open(resp: Dictionary) -> bool:
+	"""Adopt the current file's journal and sync after the window has drawn it. Return whether it was adopted."""
+	var adopt := not (start_fresh and _first_open)
+	_first_open = false
+	on_opened(resp, adopt)
+	model_opened.emit(resp, adopt)
+	if adopt: sync()
+	model_history_tree.note_saved_baseline(saved_rev, history_confirmed)
+	return adopt
 
 
 func on_opened(resp: Dictionary, adopt: bool) -> void:
@@ -722,6 +739,12 @@ func history_blocked() -> bool:
 
 
 func undo() -> void:
+	if history_blocked():
+		history_notice.emit("FreeCAD’s saved version is loading")
+		return
+	if at_undo_floor():
+		undo_floor_reached.emit()
+		return
 	_ensure_history()
 	if model_history_tree.current == ModelHistoryTree.ROOT: return
 	var parent: String = model_history_tree.nodes[model_history_tree.current].parent
@@ -735,21 +758,34 @@ func can_redo() -> bool:
 	return not history_blocked() and model_history_tree.redo_child(model_history_tree.current) != ModelHistoryTree.ROOT
 
 
-func take_redo() -> Dictionary:
-	"""Select the preferred future (no sync yet: the caller draws it first)."""
-	if not can_redo(): return {}
+func redo() -> Dictionary:
+	"""Select the preferred future, redraw it, then sync."""
+	if history_blocked():
+		history_notice.emit("FreeCAD’s saved version is loading")
+		return {}
+	_ensure_history()
 	var child := model_history_tree.redo_child(model_history_tree.current)
-	if not model_history_tree.restorable(child): return {}
+	if child == ModelHistoryTree.ROOT or not model_history_tree.restorable(child):
+		var futures: Array = model_history_tree.nodes[model_history_tree.current].children
+		history_notice.emit("Choose a history branch" if futures.size() > 1 else "Nothing to redo")
+		return {}
 	var entered := _select_history(child)
 	_replay_predictions(entered)
 	history_selected.emit(true)
-	return ops.back()
+	var op: Dictionary = ops.back()
+	sync()
+	redone.emit()
+	return op
 
 
-func restore(node: String) -> bool:
+func restore(node: String, before_select := Callable()) -> bool:
 	"""Select a kept path and sync. The usual sequence gate handles superseding restores."""
+	if history_blocked():
+		history_notice.emit("FreeCAD’s saved version is loading")
+		return false
 	_ensure_history()
-	if history_blocked() or node == model_history_tree.current or not model_history_tree.restorable(node): return false
+	if node == model_history_tree.current or not model_history_tree.restorable(node): return false
+	if before_select.is_valid(): before_select.call()
 	var entered := _select_history(node)
 	removed.emit()
 	_replay_predictions(entered)

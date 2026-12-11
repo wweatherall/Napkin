@@ -14,7 +14,7 @@ func run() -> void:
 	var seen := {0: []}
 	for i in 11:
 		m.ops.append_array(harness._plank(i + 1, Vector3(120.0 * i, 0, 0), Vector3(100, 50, 18 + 4 * i)))
-		m.sync(); await harness._wait_confirm(); seen[m.ops.size()] = harness._shown_ids()
+		m.doc.sync(); await harness._wait_confirm(); seen[m.ops.size()] = harness._shown_ids()
 	m.doc.restore_counters()
 	var bad := []
 	var rebuilt := false

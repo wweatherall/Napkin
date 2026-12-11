@@ -257,7 +257,7 @@ func _check_drawing_journal(id: String, want: Array, corners: Callable, document
 	if not await harness._wait_until(saved, 5000, "turned drawing is saved before reopening"):
 		return
 	await harness._fresh("rotate_journal", [], true)
-	m.switch_model(model)
+	m.files.switch_model(model)
 	if not await harness._wait_model(): return
 	harness._ok("reopening draws the turned outline from the saved journal",
 		corners.call() == want and not document.model_history_tree.nodes.get(id, {}).has("prediction"))
