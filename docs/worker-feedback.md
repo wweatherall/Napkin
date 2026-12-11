@@ -998,3 +998,7 @@
 ### 2026-12-11 13:21 — H471 (claude, f6df8405-0336-437c-8b63-626e146def99, first submit)
 - **How was working on this job in our code base?** Waiting on a loaded machine: the clock barely moves between polls, so check date before assuming a hang.
 - **Any improvements you can think of?** none
+
+### 2026-12-11 14:34 — H474 (claude, 1cb72d3f-dd80-4ec7-a34c-d426b6964212, first submit)
+- **How was working on this job in our code base?** Smooth: the brief named the exact hang and the checks. Cost me two quick runs because test_freecad_user_cfg.py pattern-matches in_lane lines, so a changed argument list failed it; env vars avoided that.
+- **Any improvements you can think of?** featuretest.sh and gate.sh each define a fallback in_lane; one shared definition would stop edits needing three places. A real stale-job test of running_note would be worth adding.
