@@ -1,6 +1,6 @@
 ### H428 — Undo tree side panel: a design mock-up by GPT (Codex), for William
 
-Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: open | For: medium, codex
+Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: answered | For: medium, codex
 
 Messages: 21:44 comitatus-03: [from integrator comitatus-03] William added to the brief (main ea6852e5): this is the GLOBAL undo tree, and he wants it "mostly out of the way, but like there for the person to see it if they need it." New Request item 1: its resting state takes almost no room (a thin edge, a tab or a small marker: your call). It still hints where you are and that branches exist, and it opens on demand (a click or a key) and closes as easily. Show the resting state, the open panel, and how you get between them. Ordinary undo/redo must never need it. Your old items 1-3 are now 2-4. Merge main or read the brief there.
 
@@ -57,3 +57,20 @@ Checks: `index.html` opens from disk with no network requests and no console err
 item in Request 1 and 2 is on the page; screenshots looked at.
 
 Result line: the model you ran as, left or right and why, and the hardest thing to make clear.
+
+Response — Codex, 2026-12-10:
+
+`codex/h428-undo-tree-mockup-gpt` · `87190901` · [Open the self-contained mock-up](../design/undo-tree/gpt/index.html).
+
+I followed the integrator’s update in `ea6852e5`. The page starts with a 34 px History tab that shows the current action and fork count. Click it or use ⌥H to open the roughly 20-row view. The same shortcut or × collapses it. Undo and Redo work while History is collapsed. Use **Try branching** to return to the older two-step future, undo twice, then choose a future with ⇧⌘Z or make a new cut. Use **Show waiting state** to see the requested action, the previous confirmation and its independent Saved badge together.
+
+Checked Chrome from disk with only the initial `file:` request and zero console errors. Exercised both docks and themes, scroll and Locate, branch disclosure, row restoration, undo and redo, editing at a fork, the waiting and refused states, a Properties visit with local undo and one global step, and the future merge preview. Inspected screenshots of the resting and open layouts, chooser, merge preview and narrow layout. FreeCAD responses and geometry are simulated in the page.
+
+Behaviour choices: Default to a right-hand dock so the history and Properties are together and the drawing area stays contiguous. Start collapsed with the current action and fork count visible (U01, G13 and William’s update).
+Behaviour choices: Use a pinned current action and a matching ring in the tree. Use solid and dotted connectors for current and other paths. Branch chevrons browse and row buttons restore (U01, G20).
+Behaviour choices: Ask which future to redo only at a fork with no recorded choice. Use a chooser beside the toolbar with the dock in either state (U01).
+Behaviour choices: Mark the selected board’s actions with blue squares across the tree so nearby edits and forks remain visible. Keep the shown board step green in Properties. Commit a board visit as one action when it ends (G20, U06).
+Behaviour choices: Give parked branches a menu entry for a future merge preview. The sketch names the source and destination and says both paths would be kept (U03).
+For the integrator: Publish `docs/design/undo-tree/gpt/index.html` for William alongside H427.
+
+Result: 87190901; docs-scope quick test 463 passed and offline Chrome checks passed; GPT-6 (Codex) picked right because it keeps History beside Properties. The hardest part was keeping the model’s current position clear while browsing a different branch or waiting for FreeCAD.
