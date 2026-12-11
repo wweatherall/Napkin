@@ -2797,6 +2797,50 @@ def _woke_at(root):
         return None
 
 
+def hopper_seen_path(cwd=None):
+    """What the waiter last woke the integrator for (H463): {holder: [reason, ...]} and the holds."""
+    return os.path.join(common_dir(cwd), "napkin-hopper-wait.seen.json")
+
+
+def _read_json_file(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _write_json_file(path, data):
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    os.replace(path + ".tmp", path)
+
+
+def pause_reasons(key, held=()):
+    """The separate reasons inside a ('paused', done_ids, waiting) key, as strings; held done jobs don't count (H463)."""
+    reasons = {f"review {jid}" for jid in key[1] if jid not in held}
+    reasons |= {f"question {jid} {since}" for jid, since in key[2]}
+    return reasons
+
+
+def hold_job(cwd, jid, why, session, out=print):
+    """H463: the integrator holds a done job (waiting on William): it stops waking the waiter until released."""
+    root = main_root(cwd)
+    if not _authorized_controller(root, session, "hold a job", out=out):
+        return False
+    rec = _read_json_file(hopper_seen_path(root))
+    holds = rec.setdefault("holds", {})
+    if why is None:
+        holds.pop(jid, None)
+        out(f"released {jid}")
+    else:
+        holds[jid] = why
+        out(f"holding {jid}: {why} (waiter ignores it until: job.py hold {jid} --release --as {session})")
+    _write_json_file(hopper_seen_path(root), rec)
+    return True
+
+
 _INTEGRATOR_ARG = re.compile(r"--remote-control (integrator-\S+)")
 _CLAUDE_TITLE = re.compile(r"^[\u2733\u2802-\u28ff*\u00b7]\s")   # Claude's title: a spinner or ✳, then its topic
 
@@ -3669,6 +3713,11 @@ def _hopper_code_ready(root):
     return r.returncode == 0
 
 
+def _wait_holder(root):
+    import integrator
+    return (integrator.read(integrator.lock_path(root)) or {}).get("holder") or ""
+
+
 def hopper_wait(cwd, out=print, now=None, sleep=time.sleep, poll=None):
     """Wait for the first new hopper wake condition without launching anything (H196, H197).
     Ignores conditions already true at start, except paused (reported immediately)."""
@@ -3685,6 +3734,16 @@ def hopper_wait(cwd, out=print, now=None, sleep=time.sleep, poll=None):
         with state_read(state_path(root), readonly=True) as st:
             init = hopper_wake_conditions(root, st, jobs, order, t0, claims=claims, pace=pace, mutate=False)
         seen = {k for k in init if k[0] != "paused"}
+        rec = _read_json_file(hopper_seen_path(root))
+        holds = rec.get("holds", {})
+        ignoring = []
+        for k in init:      # H463: say once what it won't wake for
+            if k[0] == "paused":
+                ignoring += [f"{jid} held ({holds[jid]})" for jid in k[1] if jid in holds]
+                last = set(rec.get("woke", {}).get(_wait_holder(root), []))
+                ignoring += sorted(pause_reasons(k, holds) & last)
+        if ignoring:
+            out(f"ignoring as already seen: {'; '.join(ignoring)}")
         while True:
             t = now or time.time()
             jobs, order = main_view(root)
@@ -3694,7 +3753,15 @@ def hopper_wait(cwd, out=print, now=None, sleep=time.sleep, poll=None):
                 conds = hopper_wake_conditions(root, st, jobs, order, t, claims=claims, pace=pace, mutate=False)
             for key, detail in conds.items():
                 if key not in seen and key[0] != "question":     # William's questions go to the watcher
-                    if key[0] == "paused":      # the integrator is told: the hopper mustn't start another for it
+                    if key[0] == "paused":
+                        rec = _read_json_file(hopper_seen_path(root))
+                        reasons = pause_reasons(key, rec.get("holds", {}))
+                        holder = _wait_holder(root)
+                        if not reasons - set(rec.get("woke", {}).get(holder, [])):
+                            continue        # nothing new since the last wake (H463)
+                        rec.setdefault("woke", {})[holder] = sorted(reasons)
+                        _write_json_file(hopper_seen_path(root), rec)
+                        # the integrator is told: the hopper mustn't start another for it
                         with open(hopper_woke_path(root), "w", encoding="utf-8") as f:
                             f.write(f"{t}\n")
                         try:    # the holder is being woken: mark it active, or the hopper's next pass sees a lock
@@ -3729,6 +3796,19 @@ def _cmd_take(cwd, argv, opt):
     if "--wait" in argv:
         return 0 if take_wait(cwd, agent, session) else 1
     return 0 if take(cwd, agent, session) else 1
+
+
+def _cmd_hold(cwd, argv, opt):
+    session = opt("--as")
+    if len(argv) < 2 or not DEP_ID.fullmatch(argv[1].upper()) or not session:
+        print('usage: job.py hold <id> "<why>" --as <session> | job.py hold <id> --release --as <session>')
+        return 2
+    release = "--release" in argv
+    why = None if release else (argv[2] if len(argv) > 2 and not argv[2].startswith("--") else "")
+    if not release and not why:
+        print('say why: job.py hold <id> "<why>" --as <session>')
+        return 2
+    return 0 if hold_job(cwd, argv[1].upper(), why, session) else 1
 
 
 def _cmd_run(cwd, argv, opt):
@@ -4041,6 +4121,10 @@ COMMANDS = {
                   "resumed session is sent its first message (the prompt goes before --add-dir, which would swallow it as a",
                   "folder, H332), and a digest line is added"],
                  _cmd_relaunch),
+    "hold": (INTEGRATOR_GROUP, 'hold <id> "<why>" --as <integrator session> | hold <id> --release --as <session>',
+             ["a done job the integrator is holding (waiting on William) stops waking the hopper waiter until released",
+              "(lock holder or live watcher only, H463)"],
+             _cmd_hold),
     "digest": (INTEGRATOR_GROUP, 'digest [add "<line>" | --clear]',
                ["show (or append to / clear) what the integrator did on William's standing permissions (P79, P80)"],
                _cmd_digest),

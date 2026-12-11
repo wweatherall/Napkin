@@ -986,3 +986,6 @@
 ### 2026-12-11 13:19 — H457 (codex, 01a2667b-940f-7d73-9a65-8bf22e857fd8, first submit)
 - **How was working on this job in our code base?** The document and reconciliation tests gave me a clear way to check the move. The recorded Move and Mirror fixtures were already different from the checked-in references, and a before-and-after run distinguished those differences from this refactor.
 - **Any improvements you can think of?** When a job asks for a forwarder count, distinguish single-statement delegates from handlers whose first statement delegates. The dependency scanner catches both.
+### 2026-12-11 12:58 — H463 (claude, claude-cherry-1211-125550, first submit)
+- **How was working on this job in our code base?** Brief was clear; no hopper_wait tests exist, so I checked by use with a monkeypatched scratch queue.
+- **Any improvements you can think of?** A real test file for hopper_wait would help; I stubbed six job.py functions by hand.
