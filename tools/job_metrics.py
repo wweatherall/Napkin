@@ -254,6 +254,7 @@ def attempt_stats(jid, attempts, queue, merged_at):
         "returns": returns if rows or events or returns else None,
         "questions": questions,
         "agent": rows[-1]["agent"] if rows else state.get("agent"),
+        "passed_over": kinds["passed_over"] or None,
     }
 
 

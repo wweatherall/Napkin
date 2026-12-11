@@ -10,6 +10,10 @@ Making a probe in your job? Put it here, not in scratch/ or your personal space,
   builder can make it, and keep it small);
 - its results, if a later before/after timing would compare against them (not raw logs);
 - name the folder in your Result line, so the next brief can point at it.
+- timings on a shared Mac move with the other sessions' load: record the process's CPU time (`time`'s user+sys, or
+  `resource.getrusage`) beside the wall time, and compare CPU times;
+- keep the fixture a probe measures (a small saved model, e.g. H261's `source200.FCStd`), or say in its README how to
+  rebuild it (the script and its arguments), so a later before/after runs on the same input (H464, H465).
 No file here is named `test_*`: nothing here is a test, and the test runners don't look here.
 
 Using one? Copy it into your worktree's scratch/ and run it there (pass `python3 tools/job.py run --limit <seconds> -- ...` for multi-run probes that exceed the 10-minute default); if you improve it, commit the improvement here. When running Godot with `--path viewport`, `--out`, `--shots` and `--worker-log` may be relative to where you run it; `--log-file` must be absolute (Godot's own logger segfaults on a relative one). A window size: Godot's own `--resolution 800x500`. A freecadcmd crash loses buffered output: `print(..., flush=True)` in a probe that may crash it. Read version numbers such as `PROTOCOL_VERSION` from the source, never a copy and wrap the command in `python3 tools/job.py run -- ...`.
