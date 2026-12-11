@@ -31,18 +31,18 @@ Touches: worker/object_properties.py, worker/model.py, worker/scenario/99_board_
 
 Request:
 1. **An edit to an earlier step happens at that step.** When a `property_edit` changes a feature that is a shape
-   step before the one the board is shown at (and the board has more than one step), move Tip to that step in the
+   step before the one the board is shown at, on a board that is stepped back (shown before its last step), move
+   Tip to that step in the
    same transaction, then make the edit. The steps after it are now later steps: grey, not applied, each tried by
    clicking (H425). One ⌘Z takes back the edit and the step back together (one transaction). The edit's own
-   failure is refused as now (G10). An edit at the shown step, or on a board shown at its last step with the edit
-   at that step, is unchanged.
+   failure is refused as now (G10). An edit at the shown step is unchanged.
    Why: William's model: steps the board is shown past always work, and later steps come back one at a time.
 2. **Say so** (G13): the notice reads like "Board 1 is at step 1 now: click the later steps to put them back". Use
    the op status note the window already shows if there is one; else add the least you need, and update
    `docs/protocol.md` and PROTOCOL_VERSION in the same commit if a field changes.
-3. **A board at its finished shape**: an edit to step 1's value there also goes back to step 1 by item 1. Say in your
-   response whether that felt right in use, with one sentence on what you saw; William's rule is that steps the
-   board is shown past always still work, and item 1 is how it holds.
+3. **A board at its finished shape: unchanged.** Changing its length keeps its cuts, as now, and an edit that would
+   break a later step is refused, as now (William: *"any previous step should always still work"*). Going back
+   there would take every cut off the board for an ordinary resize.
 
 What can fail:
 - A 4-step board shown at step 3; a length edit at step 1: the board is at step 1 with the new length, steps 2-4 grey
@@ -52,6 +52,8 @@ What can fail:
 - ⌘Z once: the edit and the step back are both gone, the board at step 3 as before (`Check: 99_board_history.py`).
 - Click 2, then 3, after an edit that fits: the board is at 3 with the new length (`Check: 99_board_history.py`).
 - Save and reopen after the step back: the board opens at that step (`Check: 99_board_history.py` under `--deep`).
+- A board at its last step: a length edit keeps its cuts, and one that breaks a later step is refused, as now
+  (`Check: 99_board_history.py`).
 - An edit at the shown step: unchanged (`Check: 99_board_history.py`, H408's existing checks).
 
 Checks:
