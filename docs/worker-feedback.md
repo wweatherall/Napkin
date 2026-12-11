@@ -885,3 +885,7 @@
 ### 2026-12-11 00:58 — H442 (claude, claude-larch-1211-005129, first submit)
 - **How was working on this job in our code base?** Clear brief with exact line numbers; the one missing fact was that Godot keeps a LineEdit focused when you click the 3D view, so 'click out' needed its own focus release.
 - **Any improvements you can think of?** A harness helper to type into a panel field with real key events (focus, characters, Esc) would make panel tests read like what a person does.
+
+### 2026-12-11 01:26 — H446 (claude, be6d5cf2-f0a3-4718-b9a6-0cff8319c6e4, first submit)
+- **How was working on this job in our code base?** The brief's reading path was exactly right, and the probe numbers in T323 section 2 made the design a short step. The one thing it left open (U06 merge with an Apply among the clicks) needed a small op change (at) that the brief couldn't have known about.
+- **Any improvements you can think of?** Scenario snapshot volumes are rounded to 0.01 mm3; a note in scenario/context.py's snap (or a vol() helper) would have saved me a run. The quick test's _ok prints no PASS lines, so confirming a new check ran means reading the section count.
