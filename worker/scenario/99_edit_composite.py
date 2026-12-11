@@ -682,6 +682,90 @@ def _run_combos(ctx, root_dir):
                            "label": "Walnut shelf"}])
         ctx.check("a renamed board shows in the level paths after they were cached",
                   s.level_paths()["b3"][-1]["label"] == "Walnut shelf")
+        # H478: a sync that changes ops reuses the paths of boards the ops didn't touch, and every answer equals a full walk.
+        from naming import ModelNames
+        done = mat_ops + [{"id": "grain_mirror", "type": "turn_grain", "targets": ["b4"]},
+                          {"id": "repaint_back", "type": "set_material", "targets": ["b3"], "material": "white-oak"},
+                          {"id": "name_b3", "type": "rename", "kind": "board", "object_id": "b3",
+                           "label": "Walnut shelf"}]
+
+        def same_as_walk(what):
+            ctx.check(f"level paths equal a full walk after {what}", s.level_paths() == ModelNames(s.model, s.applied).paths())
+
+        top = lambda bid, x: {"body": bid, "normal": [0, 0, 1], "point": [x, 50, 18]}
+        # b3 and b4 sit in b1's row and mirror group, whose names read b1's, so they are recomputed on purpose: a loose
+        # board b9 is what a pull on b1 must leave alone.
+        done = done + _board(9)
+        with ctx.affects("b1", "b2", "b3", "b4", "b9"):
+            s.sync(done)
+        before = s.level_paths()
+        with ctx.affects("b1", "b2", "b3", "b4"):
+            s.sync(done + [{"id": "pull_b1", "type": "push_pull", "distance": 6, "target": {"face": top("b1", 50)}}])
+        same_as_walk("a pull")
+        after = s.level_paths()
+        ctx.check("a pull keeps the paths of boards it did not touch", after["b9"] is before["b9"] and after["r9"] is before["r9"])
+        ctx.check("a pull renames the boards sharing its definition",
+                  after["b2"][-1]["label"] == ModelNames(s.model, s.applied).paths()["b2"][-1]["label"])
+        with ctx.affects("b1", "b2", "b3", "b4"):
+            s.sync(done)
+        same_as_walk("taking the pull back")
+        with ctx.affects("b1", "b2", "b3", "b4"):
+            s.sync(done + [{"id": "paint_b1", "type": "set_material", "targets": ["b1"], "material": "white-oak"}])
+        same_as_walk("a paint")
+        with ctx.affects("b1", "b2", "b3", "b4"):
+            s.sync(done + [{"id": "name_b1", "type": "rename", "kind": "board", "object_id": "b1", "label": "Leg"},
+                           {"id": "pull_b3", "type": "push_pull", "distance": 6, "target": {"face": top("b3", 350)}}])
+        same_as_walk("a rename then a pull")
+        ctx.check("a renamed board shows after a pull that changed ops", s.level_paths()["b1"][-1]["label"] == "Leg")
+        with ctx.affects("b1", "b2", "b3", "b4"):
+            s.sync(done + [{"id": "name_b1", "type": "rename", "kind": "board", "object_id": "b1", "label": "Leg"},
+                           {"id": "move_b3", "type": "move", "targets": ["b3"], "vector": [0, 0, 40]}])
+        same_as_walk("a move")
+        with ctx.affects("b1", "b2", "b3", "b4"):
+            s.sync(done[:-3])
+        same_as_walk("taking back a rename and a board")
+        with ctx.affects("b1", "b2", "b3", "b4"):
+            s.sync(done[:-3] + [{"id": "del_b3", "type": "delete", "targets": ["b3"]}])
+        same_as_walk("a delete")
+        with ctx.affects("b1", "b2", "b3", "b4"):
+            s.sync(done[:-3])
+        same_as_walk("taking the delete back")
+        # H478: sync keeps the ties it collected when only paint, grain, hide or rename changed, and collects once
+        # otherwise: after each of these syncs they equal a full collection, with a pocket tied to a floor among them.
+    finally:
+        s.close()
+    tie_base = [_g_rect("rt", [0, 0, 0], [100, 100]),
+                {"id": "pt", "type": "new_board", "target": {"rect": "rt"}, "distance": 18, "body": "bt"},
+                {"id": "ra", "type": "rect", "plane": {"on": {"body": "bt", "normal": [0, 0, 1], "point": [50, 50, 18]}},
+                 "corner": [-40, 10], "size": [30, 30]},
+                _push("pa", "ra", -6)]
+    tie_b = [{"id": "rb", "type": "rect", "plane": {"on": {"body": "bt", "normal": [0, 0, 1], "point": [50, 50, 18]}},
+              "corner": [-30, 20], "size": [50, 30]},
+             {"id": "pb", "type": "push_pull", "target": {"rect": "rb"}, "distance": -6,
+              "to_face": {"normal": [0, 0, 1], "point": [20, 70, 12]}}]
+    s = Session(None)
+    try:
+        def ties_equal(what):
+            ties = s._live_ties
+            full = s._collect_ties()
+            ctx.check(f"ties equal a full collection after {what}", ties == full)
+            return full
+
+        with ctx.affects("bt"):
+            s.sync(tie_base + tie_b)
+        full = ties_equal("a push that ends on a pocket floor")
+        ctx.check("the pocket is tied to the floor it ended on", any(t["kind"] in ("pocket_floor", "pocket_face") for v in full.values() for t in v))
+        for what, extra in (("a paint", {"id": "tp", "type": "set_material", "targets": ["bt"], "material": "white-oak"}),
+                            ("a rename", {"id": "tn", "type": "rename", "kind": "board", "object_id": "bt", "label": "Top"}),
+                            ("a hide", {"id": "th", "type": "hide", "targets": ["bt"], "hidden": False}),
+                            ("a deeper pull on the first pocket", {"id": "tq", "type": "push_pull", "target": {"face": {
+                                "body": "bt", "normal": [0, 0, 1], "point": [25, 70, 12]}}, "distance": -2})):
+            with ctx.affects("bt"):
+                s.sync(tie_base + tie_b + [extra])
+            ties_equal(what)
+        with ctx.affects("bt"):
+            s.sync(tie_base)
+        ties_equal("taking the tied pocket back")
     finally:
         s.close()
     with ctx.affects("b1", "b2", "b3", "b4"):

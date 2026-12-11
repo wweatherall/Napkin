@@ -1028,3 +1028,7 @@
 ### 2026-12-11 15:36 — H477 (claude, 9dd86ae6-499f-469b-abee-1f9e684d7fcc, first submit)
 - **How was working on this job in our code base?** The H261 timing patch rots every phase: it needed re-pointing by hand again and silently lost the undo mark when history.gd was deleted (run just timed out). A probe that fails loud on a missing mark would have saved a 10-minute rerun.
 - **Any improvements you can think of?** Make the frame probe's marks live in the app behind a FrameProbe autoload that main/presenter call at fixed named points, instead of a patch; then phases move code without breaking the probe (H467's suggestion).
+
+### 2026-12-11 16:14 — H478 (claude, 5e90b569-a86b-49b8-8f56-90cadefa5a21, first submit)
+- **How was working on this job in our code base?** The brief fit: the memo, the facts-per-op idea and 'say what makes it fall back' were enough. The H262 probe needs source200.FCStd and the README sends you through H261's fixture builder, which took a few minutes to find; a one-line rebuild command in its README would help.
+- **Any improvements you can think of?** Wall times in the sync probe move with load (16-25 here); a CPU-time column in table.py would save writing cpu_paths.py each time. Ties stay 7 ms because the document passes dominate; a lazy ModelNames constructor (naming.py) is the next 9 ms.
