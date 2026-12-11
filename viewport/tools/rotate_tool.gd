@@ -20,6 +20,8 @@ const FREE_COLOUR := Color(0.22, 0.24, 0.28)          # graphite: an axis along 
 const AXIS_NAMES := ["red", "green", "blue"]
 
 enum Stage { CENTRE, START, TURN }
+const BOARD_ANGLE_PATHS := ["Placement.Yaw", "Placement.Pitch", "Placement.Roll"]
+
 var stage := Stage.CENTRE
 var axis_lock := -1                   # Tab: -1 = the face under the cursor, 0/1/2 = red/green/blue
 var copy := false
@@ -93,9 +95,7 @@ func tip() -> String:
 
 
 static func parse_angle(txt: String) -> Variant:
-	"""Degrees from `40`, `40deg`, `40 deg`, `40°`, `40d`, `-15`; null when it isn't an angle."""
-	var found := RegEx.create_from_string("^\\s*([-+]?[0-9]*\\.?[0-9]+)\\s*(°|deg|degrees|d)?\\s*$").search(txt.to_lower())
-	return float(found.get_string(1)) if found != null else null
+	return Units.parse_angle(txt)
 
 
 func key(e: InputEventKey) -> bool:
@@ -333,13 +333,39 @@ func _draw_protractor(c: Vector3, n: Vector3, start: Vector3, arm: Vector3) -> v
 	ctx.view.see_through(lines, colour)
 
 
-func _turned(points: PackedVector3Array, degrees: float) -> PackedVector3Array:
-	var c: Vector3 = state["centre"]
-	var n: Vector3 = state["axis"]
+static func _turned(points: PackedVector3Array, centre: Vector3, turn: Basis) -> PackedVector3Array:
 	var out := PackedVector3Array()
-	var turn := Basis(n, deg_to_rad(degrees))
-	for q in points: out.append(c + turn * (q - c))
+	out.resize(points.size())
+	for i in points.size(): out[i] = centre + turn * (points[i] - centre)
 	return out
+
+
+static func _turn_piece(tris: PackedVector3Array, body: String, replace: bool) -> Dictionary:
+	return {"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0),
+		"body_id": body, "replace": replace}
+
+
+static func _turn_wave(centre: Vector3, tris: PackedVector3Array, is_copy: bool, bodies: Array) -> Dictionary:
+	return {"origin": centre, "tris": tris, "is_new": is_copy, "bodies": bodies, "attach": "drafts"}
+
+
+func property_prediction(change: Dictionary, placement: Dictionary) -> Dictionary:
+	"""Turn the mesh from the inspected Placement to the requested FreeCAD yaw-pitch-roll pose."""
+	var axis := BOARD_ANGLE_PATHS.find(change.get("property", ""))
+	if axis < 0 or placement.is_empty(): return {}
+	var source := ctx.model.triangles(change.body)
+	if source.is_empty(): return {}
+	var angles: Array = placement.angles.duplicate()
+	angles[axis] = fmod(float(change.value), 360.0)
+	var next := Quaternion(Vector3.BACK, deg_to_rad(angles[0])) \
+		* Quaternion(Vector3.UP, deg_to_rad(angles[1])) \
+		* Quaternion(Vector3.RIGHT, deg_to_rad(angles[2]))
+	var q: Array = placement.quaternion
+	var before := Quaternion(q[0], q[1], q[2], q[3])
+	var centre := Vector3(placement.centre[0], placement.centre[1], placement.centre[2])
+	var tris := _turned(source, centre, Basis((next * before.inverse()).normalized()))
+	return {"pieces": [_turn_piece(tris, change.body, true)],
+		"wave": _turn_wave(centre, tris, false, [change.body])}
 
 
 static func _rotate_angles(degrees: float, count: int, divide: bool, is_copy: bool) -> Array:
@@ -361,10 +387,11 @@ func _preview(degrees: float) -> void:
 	var tris := PackedVector3Array()
 	var edges := PackedVector3Array()
 	for ang in angles:
-		var t := _turned(state["tris"], ang)
+		var turn := Basis(state["axis"], deg_to_rad(ang))
+		var t := _turned(state["tris"], state["centre"], turn)
 		tris.append_array(t)
 		edges.append_array(Geo.feature_edges(t))
-		edges.append_array(_turned(state["segments"], ang))
+		edges.append_array(_turned(state["segments"], state["centre"], turn))
 	ctx.view.preview(tris, "draft", edges)
 
 
@@ -406,10 +433,10 @@ func commit_turn(degrees: float, count := 1, divide := false, reuse_oid := "") -
 			else ctx.model.triangles(sources[i])
 		kept[sources[i]] = before
 		for k in angles.size():
-			var turned := _turned(before, angles[k])
+			var turned := _turned(before, c, Basis(n, deg_to_rad(angles[k])))
 			all.append_array(turned)
 			var bid: String = bodies[i * angles.size() + k]
-			pieces.append({"tris": turned, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": bid, "replace": not copy})
+			pieces.append(_turn_piece(turned, bid, not copy))
 	var made_for := {}
 	if copy:
 		for i in unit.boards.size():
@@ -417,7 +444,7 @@ func commit_turn(degrees: float, count := 1, divide := false, reuse_oid := "") -
 				made_for["%s#%d" % [unit.boards[i], k]] = made[i * angles.size() + k]
 	memo[op["id"]] = {"tris": kept, "state": state.duplicate(true), "copy": copy, "count": count, "divide": divide, "made": made_for}
 	if not pieces.is_empty():
-		ctx.view.present_draft(op, pieces, {"origin": c, "tris": all, "is_new": copy, "bodies": bodies, "attach": "drafts"})
+		ctx.view.present_draft(op, pieces, _turn_wave(c, all, copy, bodies))
 	last_oid = op["id"]
 	stage = Stage.CENTRE
 	state = {}

@@ -7,8 +7,9 @@ Entry points: related, describe, inspect, apply."""
 import math
 import FreeCAD as App
 from board_kinds import is_native_row, linear_row_of, row_host, row_kind
-from common import TOL, V, rotation_from, unit
+from common import OpError, TOL, V, rotation_from, unit
 from naming import ModelNames, _profile
+from rotate import rotation_about
 
 SCALARS = {'App::PropertyLength', 'App::PropertyDistance', 'App::PropertyAngle',
            'App::PropertyQuantityConstraint',
@@ -179,26 +180,63 @@ def _is_board(obj):
     return hasattr(obj, 'BodyId') and obj.TypeId in ('PartDesign::Body', 'App::Link') and board_profile(obj) is not None
 
 
-def board_turn(obj):
-    """How far the whole board is turned about its own normal (its first sketch's, as placed by the board), in
-    degrees: the board's Rotation in Properties (H441), read from its Placement and its sketch's together."""
+def legacy_board_turn(obj):
+    """The H441 spin in degrees, read from the board Placement and its first sketch together."""
     return _spin_degrees(obj.Placement.multiply(board_profile(obj).Placement).Rotation)
 
 
-def turn_board(model, bid, obj, degrees):
-    """Turn the whole board, every edit with it, to `degrees` (H441): the Rotate tool's turn of its Placement (H370,
-    fits follow or refuse) about its normal through its centre, so it turns where it stands, as the old sketch spin
-    did, and its sketch and features stay as they are. The centre is its first sketch's middle, fixed in the Body,
-    so typing an angle and then the old one puts it back exactly."""
-    ref = model.board(obj)
-    if ref.is_mirror or model.row_slot(obj) is not None or model.arrays_of(obj):
-        from common import OpError
-        raise OpError('Turn a mirror or a row with the Rotate tool', about=[bid])
+BOARD_ANGLES = ('Yaw', 'Pitch', 'Roll')
+ANGLE_PATHS = tuple(f'Placement.{angle}' for angle in BOARD_ANGLES)
+LEGACY_TURN = 'Placement.Turn'
+ROW_ROTATION_NOTE = 'Use Rotate to turn the row.'
+
+
+def turn_rotation_row(obj, path, angle=None):
+    """Properties edits target Euler components. Old journals keep their original spin and stale-value guard."""
+    if path == LEGACY_TURN and _is_board(obj):
+        return field('Board rotation', path, '%.12g °' % legacy_board_turn(obj), 'angle', True, {})
+    if path in ANGLE_PATHS and hasattr(obj, 'BodyId') and obj.TypeId in ('PartDesign::Body', 'App::Link'):
+        index = ANGLE_PATHS.index(path)
+        if angle is None:
+            angle = obj.Placement.Rotation.toEuler()[index]
+        return field(BOARD_ANGLES[index], path, '%.12g °' % angle, 'angle', True, {})
+    return None
+
+
+def can_turn_board(model, obj):
+    return (not model.board(obj).is_mirror and model.row_slot(obj) is None
+            and not model.arrays_of(obj) and getattr(obj, 'SSOutsideScope', None) is None
+            and obj.TypeId in ('PartDesign::Body', 'App::Link'))
+
+
+def board_turn_centre(model, obj):
+    """Use H441's fixed sketch centre, or the local solid centre for boards without a supported base sketch."""
     profile = board_profile(obj)
-    frame = obj.Placement.multiply(profile.Placement)
-    n = frame.Rotation.multVec(V(0, 0, 1))
-    centre = obj.Placement.multVec(profile.Shape.BoundBox.Center)
-    model.turn_boards([bid], centre, n, degrees - board_turn(obj))
+    if profile is not None:
+        return obj.Placement.multVec(profile.Shape.BoundBox.Center)
+    shape = model.world_shape(obj).copy()
+    shape.Placement = obj.Placement.inverse().multiply(shape.Placement)
+    return obj.Placement.multVec(shape.BoundBox.Center)
+
+
+def turn_board(model, bid, obj, path, degrees):
+    if path == LEGACY_TURN:
+        blocked = model.board(obj).is_mirror or model.row_slot(obj) is not None or model.arrays_of(obj)
+    else:
+        blocked = obj.Name != model.body(bid).Name or not can_turn_board(model, obj)
+    if blocked:
+        raise OpError('Turn a mirror or a row with the Rotate tool', about=[bid])
+    centre = board_turn_centre(model, obj)
+    before = obj.Placement.Rotation
+    if path == LEGACY_TURN:
+        normal = before.multiply(board_profile(obj).Placement.Rotation).multVec(V(0, 0, 1))
+        model.turn_boards([bid], centre, normal, degrees - legacy_board_turn(obj))
+        return
+    angles = list(before.toEuler())
+    angles[ANGLE_PATHS.index(path)] = math.fmod(degrees, 360.0)
+    after = App.Rotation()
+    after.setYawPitchRoll(*angles)
+    model.apply_board_turn([bid], rotation_about(centre, after.multiply(before.inverted())))
 
 
 def _is_profile(obj):
@@ -226,8 +264,6 @@ def napkin_fields(obj, exprs=None):
         rows.append(field('Radius', 'Constraints.Radius', '%.12g mm' % obj.Constraints[index].Value, 'length', True, e_rad))
     if _is_profile(obj):
         rows.append(field('Rotation on its face', 'Placement.Spin', '%.12g °' % spin_of(obj), 'angle', True, {}))
-    if _is_board(obj):
-        rows.append(field('Board rotation', 'Placement.Turn', '%.12g °' % board_turn(obj), 'angle', True, {}))
     return rows
 
 
@@ -409,6 +445,8 @@ def _inspect_group(model, body, group, names):
         values = PanelValues(model)
         master = next((a for a in arrays if a.SSSource == source.BodyId), arrays[0])
         sections = values.array(master, model.body(master.SSSource))
+        position = next((section for section in sections if section['key'] == 'position'), sections[0])
+        position['note'] += '. ' + ROW_ROTATION_NOTE
         if not any(assemblies):          # a row of boards: the member's own values follow, shared by all (H285)
             sections += values.board(source)
             summary['shared'] = _shared_note(model, source)
@@ -580,25 +618,38 @@ class PanelValues:
         """A board's position (A47): a copy's comes from its row, Board 1's is the row's, a free board holds its own."""
         model, bid = self.model, obj.BodyId
         if model.board(obj).is_mirror:
-            return []
+            return [dict(key='rotation', title='Rotation', note='Use Rotate on the original to turn this mirror.',
+                         fields=[])]
         slot = model.row_slot(obj)
         rows = [a for a in model.arrays_of(obj) if getattr(a, 'SSSource', '') == bid] if slot is None else []
         at = obj.Placement.Base
         if slot is not None:
             fields = [self.field(f'position.{c}', c.upper(), float(at[i]), calculated=True, source='from the row',
                                  edit=dict(type='move', body=bid, axis=i)) for i, c in enumerate('xyz')]
-            return [dict(key='position', title='Position', fields=fields,
+            return [dict(key='position', title='Position', fields=fields, note=ROW_ROTATION_NOTE,
                          buttons=[dict(label='Take out of the row', action='detach', body=bid),
                                   dict(label='Select the row', action='select_row', body=bid)])]
         if rows and not hasattr(rows[0], 'Origin'):
             pos_holder = row_host(rows[0])
-            return [dict(key='position', title='Position', note=f'held by the row: {obj.Label} sits at its start',
+            return [dict(key='position', title='Position',
+                         note=f'{obj.Label} sits at the start of the row. {ROW_ROTATION_NOTE}',
                          fields=self.holder_position(pos_holder))]
         fields = [self.field(f'position.{c}', c.upper(), float(at[i]), obj, f'Placement.Base.{c}')
                   for i, c in enumerate('xyz')]
-        if _is_board(obj):   # the whole board turns (H441), with its position
-            fields.append(self.field('position.rotation', 'Rotation', board_turn(obj), obj, 'Placement.Turn', unit='deg'))
-        return [dict(key='position', title='Position', fields=fields)]
+        section = dict(key='position', title='Position', fields=fields)
+        if rows or getattr(obj, 'SSOutsideScope', None) is not None:
+            section['note'] = ROW_ROTATION_NOTE
+        if can_turn_board(model, obj):
+            rotation = obj.Placement.Rotation
+            angles = list(rotation.toEuler())
+            section['rotation'] = dict(angles=angles, quaternion=list(rotation.Q),
+                                       centre=list(board_turn_centre(model, obj)))
+            for angle, label, path in zip(angles, BOARD_ANGLES, ANGLE_PATHS):
+                row = turn_rotation_row(obj, path, angle)
+                edit = dict(object=obj.Name, property=path, template='{}',
+                            expected=dict(value=row['value'], expression=row['expression']))
+                fields.append(self.field(f'position.{label.lower()}', label, angle, unit='deg', edit=edit))
+        return [section]
 
     def array(self, arr, first):
         """An array's Number (the boards in it, I87; typed, it adds or deletes copies at the end of the row through
@@ -812,7 +863,8 @@ def apply(model, op):
     if obj is None:
         raise ValueError('The feature no longer belongs to this piece')
     path = op['property']
-    row = next((f for f in describe(obj)['fields'] if f['path'] == path), None)
+    turn = path in ANGLE_PATHS or path == LEGACY_TURN
+    row = turn_rotation_row(obj, path) if turn else next((f for f in describe(obj)['fields'] if f['path'] == path), None)
     if row is None or not row['editable']:
         raise ValueError('This property is read-only')
     # A stale form must not overwrite a changed value or silently remove a new expression.
@@ -822,7 +874,7 @@ def apply(model, op):
     text = str(op['value']).strip()
     step_back_to_edit(model, op['body'], obj)
     if op.get('mode') == 'expression':
-        if row['kind'] not in ('number', 'length', 'angle') or not text:
+        if turn or row['kind'] not in ('number', 'length', 'angle') or not text:
             raise ValueError('Enter a numeric FreeCAD expression')
         obj.setExpression(path, text)
     elif op.get('mode') == 'value':
@@ -870,8 +922,8 @@ def apply(model, op):
             obj.setDatum(_named_constraint(obj, cname), App.Units.Quantity(f'{value} mm'))
         elif path == 'Placement.Spin':
             _set_spin(obj, value)
-        elif path == 'Placement.Turn':
-            turn_board(model, op['body'], obj, value)
+        elif turn:
+            turn_board(model, op['body'], obj, path, value)
         elif len(parts) == 1:
             if obj.TypeId == 'PartDesign::Fillet' and path == 'Radius' and value < TOL:
                 raise ValueError('Enter a radius above zero')

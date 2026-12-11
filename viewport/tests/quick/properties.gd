@@ -74,6 +74,7 @@ func run() -> void:
 		await harness._wait_properties()
 	await _leave_applies()
 	await _inline_grid()
+	await _board_angles()
 	var fit_scene :=harness._plank(1, Vector3.ZERO, Vector3(100,50,20))
 	var target_board := harness._plank(2, Vector3(-20,-10,100), Vector3(150,80,10))
 	var tilt := Vector3(0.32,0,0.9474).normalized()
@@ -1085,6 +1086,102 @@ func _inline_grid() -> void:
 	await harness._wait_properties()
 	var back: Array = harness._bbox(harness.id("b1"))
 	harness._ok("grid: undo puts the board back", back.size() == 6 and range(6).all(func(i): return is_equal_approx(back[i], before[i])), back)
+
+
+func _board_angles() -> void:
+	var panel = m.properties_panel
+	var yaw := panel.summary.get_node_or_null("value_position_yaw/input") as LineEdit
+	var pitch := panel.summary.get_node_or_null("value_position_pitch/input") as LineEdit
+	var roll := panel.summary.get_node_or_null("value_position_roll/input") as LineEdit
+	harness._ok("Position shows editable Yaw, Pitch and Roll", [yaw, pitch, roll].all(
+		func(input): return input != null and input.editable and input.text.ends_with("°") and is_zero_approx(float(input.text.trim_suffix("°")))))
+	if yaw == null or pitch == null or roll == null: return
+	var bid: String = harness.id("b1")
+	var before: Array = harness._bbox(bid)
+	var count: int = m.ops.size()
+	var presenter = m.pres
+	m.test_delay_ms = 700
+	await harness._type_in_field(yaw, "90")
+	var oid: String = m.ops.back().id
+	var turned := [25.0, -25.0, 0.0, 75.0, 75.0, 20.0]
+	var pending: Dictionary = presenter.op_waves.get(oid, {})
+	var drawn := _displayed_bounds(presenter.body_tris.get(bid, PackedVector3Array()))
+	harness._ok("Yaw draws its turned board and starts the amber wave before FreeCAD answers",
+		m.in_flight and m.ops.size() == count + 1 and pending.get("state") == "pending"
+		and presenter.drafts.has(oid) and _same_bounds(drawn, turned) and _same_bounds(harness._bbox(bid), before),
+		[drawn, pending.get("state"), m.in_flight, m.ops.size() - count])
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	harness._ok("FreeCAD confirms the same turned bounds and Yaw reads 90°",
+		_same_bounds(harness._bbox(bid), turned) and is_equal_approx(float(_value(panel, "position/position.yaw").get("value", 0.0)), 90.0),
+		[harness._bbox(bid), _value(panel, "position/position.yaw")])
+	if m.ops.size() != count + 1: return
+	pitch = panel.summary.get_node("value_position_pitch/input")
+	roll = panel.summary.get_node("value_position_roll/input")
+	await harness._type_in_field(pitch, "0.5 rad", "")
+	roll.grab_focus()
+	oid = m.ops.back().id
+	var pitched: Array = _displayed_bounds(presenter.body_tris.get(bid, PackedVector3Array()))
+	harness._ok("Leaving Pitch applies a second turned draft without undoing Yaw",
+		m.in_flight and m.ops.size() == count + 2 and presenter.drafts.has(oid) and not _same_bounds(pitched, turned))
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	var placement: Dictionary = panel.rotation_snapshot()
+	var angles: Array = placement.get("angles", [0.0, 0.0, 0.0])
+	harness._ok("FreeCAD confirms the compound draft and keeps the other two angle values",
+		_same_bounds(harness._bbox(bid), pitched, 0.011) and is_equal_approx(angles[0], 90.0)
+		and is_equal_approx(angles[1], rad_to_deg(0.5)) and is_zero_approx(angles[2]),
+		[harness._bbox(bid), pitched, angles])
+	if m.ops.size() != count + 2: return
+	m.undo()
+	await harness._wait_confirm()
+	m.undo()
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	harness._ok("Undo restores the board's original bounds after editing both angles", _same_bounds(harness._bbox(bid), before))
+	await _angle_refusal(presenter)
+
+
+func _angle_refusal(presenter) -> void:
+	var fitted_scene := harness._plank(1, Vector3(-100, 0, 200), Vector3(120, 60, 20))
+	fitted_scene.append_array(harness._plank(2, Vector3(0, 0, 80), Vector3(80, 40, 20)))
+	fitted_scene.append({"id": "fit_b2", "type": "fit", "body": "b2", "target_body": "b1", "axis": 2,
+		"face": {"normal": [0, 0, -1], "point": [0, 20, 200]}, "fit_mode": 0})
+	await harness._fresh("properties_angle_refused", fitted_scene)
+	var bid: String = harness.id("b2")
+	m.sel.set_selection([bid])
+	await harness._wait_properties()
+	var panel = m.properties_panel
+	var pitch := panel.find_child("value_position_pitch", true, false) as HBoxContainer
+	harness._ok("The fitted board has a live fit and an editable Pitch",
+		panel.data.boards.get(bid, {}).get("fitted", false) and pitch != null)
+	if pitch == null: return
+	var before: Array = harness._bbox(bid)
+	var count: int = m.ops.size()
+	m.test_delay_ms = 400
+	await harness._type_in_field(pitch.get_node("input"), "90")
+	var oid: String = m.ops.back().id
+	var red: bool = await harness.until(func(): return presenter.op_waves.get(oid, {}).get("state") == "rejected", 2000)
+	var reason: String = m.reject_note
+	harness._ok("A Properties turn that breaks a live fit runs the red wave and says why",
+		red and reason.contains("can't reach that face"), reason)
+	await harness._wait_wave()
+	await harness._wait_properties()
+	harness._ok("The refused turn leaves the fit and the original board in place",
+		m.ops.size() == count and not presenter.drafts.has(oid) and _same_bounds(harness._bbox(bid), before)
+		and panel.data.boards.get(bid, {}).get("fitted", false), [harness._bbox(bid), m.ops.size() - count])
+
+
+func _displayed_bounds(tris: PackedVector3Array) -> Array:
+	if tris.is_empty(): return []
+	var box := AABB(tris[0], Vector3.ZERO)
+	for point in tris: box = box.expand(point)
+	return [box.position.x, box.position.y, box.position.z, box.end.x, box.end.y, box.end.z]
+
+
+func _same_bounds(actual: Array, expected: Array, tolerance := 0.001) -> bool:
+	return actual.size() == expected.size() and range(actual.size()).all(
+		func(i): return absf(float(actual[i]) - float(expected[i])) < tolerance)
 
 
 func _leave_applies() -> void:

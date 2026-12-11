@@ -910,10 +910,10 @@ func _build_summary() -> void:
 			picking_axis = i
 			result.text = "Click a face, edge or corner on another rectangular board · Esc cancels")
 		row.add_child(pick)
-	if inline_position:   # the whole board's Rotation goes with its Position (H441); the Position section is skipped
+	if inline_position:   # translations are in the grid above; the board angles follow them
 		for section in data.get("summary", {}).get("values", []):
 			for entry in section.fields if section.key == "position" else []:
-				if entry.key == "position.rotation": _add_value(entry, summary)
+				if entry.get("unit") == "deg": _add_value(entry, summary)
 	var actions := HBoxContainer.new()
 	summary.add_child(actions)
 	mode_picker = OptionButton.new()
@@ -1038,6 +1038,10 @@ func _add_value(entry: Dictionary, parent: VBoxContainer) -> void:
 	var change = entry.get("edit")
 	input.editable = change != null
 	input.tooltip_text = "Enter to apply" if change != null else "Read-only"
+	if entry.key.begins_with("position.") and entry.unit == "deg":
+		var axis: String = {"Yaw": "Z", "Pitch": "Y", "Roll": "X"}[entry.label]
+		input.tooltip_text = "%s about %s · degrees" % [entry.label, axis]
+		input.tooltip_text += "\nAt ±90° pitch, FreeCAD shows yaw as 0° and combines yaw and roll in the roll field."
 	row.add_child(input)
 	if entry.get("calculated", false):       # greyed with a dashed outline, and says what it comes from
 		input.add_theme_color_override("font_color", CALCULATED)
@@ -1065,8 +1069,8 @@ func _add_value(entry: Dictionary, parent: VBoxContainer) -> void:
 			input.tooltip_text = "Calculated %s · type to change %s" % [source.text,
 				"its row: it leaves the row" if str(change.get("type", "")) == "move" else "what it comes from"]
 	if change != null:
-		input.text_submitted.connect(func(text: String): submit_value(entry, text))
 		_apply_on_leave(input)
+		input.text_submitted.connect(func(text: String): submit_value(entry, text))
 
 
 func _input(event: InputEvent) -> void:
@@ -1095,6 +1099,12 @@ func _apply_on_leave(input: LineEdit) -> void:
 		if input.text != str(input.get_meta("applied")): input.text_submitted.emit(input.text))
 
 
+func rotation_snapshot() -> Dictionary:
+	for section in data.get("summary", {}).get("values", []):
+		if section.key == "position": return section.get("rotation", {})
+	return {}
+
+
 func submit_value(entry: Dictionary, text: String) -> void:
 	"""Every value goes back as one op: a property_edit (H285 step 5), a copy's typed position as a move out of
 	its row (the design's 'Take out of the row'), or a row's Number as an array_number (H292)."""
@@ -1118,6 +1128,15 @@ func submit_value(entry: Dictionary, text: String) -> void:
 		var vector := [0.0, 0.0, 0.0]
 		vector[int(change.axis)] = float(length.mm) - float(entry.value)
 		edit_requested.emit({"type": "move", "targets": [change.body], "vector": vector, "detach": true})
+		return
+	if entry.key.begins_with("position.") and entry.unit == "deg":
+		var degrees = Units.parse_angle(typed)
+		if degrees == null:
+			status.text = "Enter an angle in degrees or radians"
+			status.visible = true
+			return
+		edit_requested.emit({"body": data.body, "object": change.object, "property": change.property,
+			"value": degrees, "mode": "value", "expected": change.expected, "rotation_draft": rotation_snapshot()})
 		return
 	if length.get("ok", false): typed = String.num(float(length.mm), 9) + " mm"   # a bare number in the model's units (G06)
 	edit_requested.emit({"body": data.body, "object": change.object, "property": change.property,

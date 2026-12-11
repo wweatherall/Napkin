@@ -42,8 +42,12 @@ CONTRACTS = [{
 
 def turn_placement(centre, axis, angle):
     """The world placement that turns about the line through centre along axis by angle degrees."""
-    return (App.Placement(centre, App.Rotation()).multiply(App.Placement(V(), App.Rotation(axis, angle)))
-            .multiply(App.Placement(-centre, App.Rotation())))
+    return rotation_about(centre, App.Rotation(axis, angle))
+
+
+def rotation_about(centre, rotation):
+    """A world rotation whose centre stays fixed."""
+    return App.Placement(centre - rotation.multVec(centre), rotation)
 
 
 class RotateActions:
@@ -195,11 +199,14 @@ class RotateActions:
             add(row_host(arr), [arr.SSSource] + members)
 
     def turn_boards(self, targets, centre, axis, angle, detach=False):
+        return self.apply_board_turn(targets, turn_placement(centre, axis, angle), detach)
+
+    def apply_board_turn(self, targets, turn, detach=False):
+        """Apply a world turn with Rotate's holder and live-fit rules."""
         if not targets:
             return []
         holders, moved = self.rotation_holders(targets, detach)
         touched = self.fits_touched(moved)
-        turn = turn_placement(centre, axis, angle)
         rebase = {}
         for obj in holders:
             group = self.assembly_of(obj)

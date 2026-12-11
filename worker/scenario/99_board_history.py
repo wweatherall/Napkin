@@ -218,10 +218,10 @@ def stepped_back_edit(ctx, square, thicker):
     S().sync(FIX + at3 + [thicker("30")])
     ctx.step("history: undoing that edit", FIX + at3, undone)
 
-    # H441: turning the whole board (its Rotation, with its Position) is no edit to a step: it stays where it is shown.
+    # H449: turning the whole board in Position leaves Board history at the step it already shows.
     S().sync(FIX + at3)
     turn = {"id": "bh_turn", "type": "property_edit", "body": "bh", "object": S().model.body("bh").Name,
-            "property": "Placement.Turn", "value": "45", "mode": "value"}
+            "property": "Placement.Pitch", "value": "45", "mode": "value"}
 
     def turned(st, a, b):
         h = steps(S())
