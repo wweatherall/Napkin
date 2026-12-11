@@ -154,6 +154,7 @@ func _check_properties() -> void:
 	m.properties_panel.show()
 	m.sel.set_selection(["b1"])
 	await harness._wait_properties()
+	await harness._frames(3)  # the Properties step flow and the two docks lay out after the inspect reply
 	harness._ok("selected board actions get a blue edge while other rows remain",
 		panel._changes_selection("pp1", m.doc.history_tree.nodes.pp1.op)
 		and not panel._changes_selection("pp2", m.doc.history_tree.nodes.pp2.op)
@@ -162,10 +163,15 @@ func _check_properties() -> void:
 	harness._ok("Properties steps carry the native feature's history identity",
 		not buttons.is_empty() and buttons[0].get_meta("step_keys", []).has("pp1"))
 	if not buttons.is_empty():
-		await _hover(buttons[0].get_global_rect().get_center())
-		harness._ok("hovering a Properties step outlines the global row", panel._related_hover.has("pp1"))
-		await _hover(_row_point(panel.rows[panel._indices.pp1]))
-		harness._ok("hovering the global row outlines the same Properties step", m.properties_panel._global_outline.has("pp1"))
+		var step: Button = buttons[0]
+		await _hover(step.get_global_rect().get_center())
+		harness._ok("hovering a Properties step outlines the global row", panel._related_hover.has("pp1"),
+			[step.get_global_rect(), step.is_hovered(), panel._related_hover])
+		var point := _row_point(panel.rows[panel._indices.pp1])
+		await _hover(point)
+		harness._ok("hovering the global row outlines the same Properties step", m.properties_panel._global_outline.has("pp1"),
+			[point, panel._hover_id, m.properties_panel._global_outline])
+		await _shot("properties-hover")
 	m.properties_panel.hide()
 	m.sel.set_selection([])
 
@@ -271,7 +277,7 @@ func _hover(p: Vector2) -> void:
 	motion.position = p
 	motion.global_position = p
 	Input.parse_input_event(motion)
-	await harness._frames(1)
+	await harness._frames(2)
 
 
 func _click(p: Vector2) -> void:
