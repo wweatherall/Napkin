@@ -2157,6 +2157,11 @@ def tick(cwd, out=print, now=None, session="<your session>"):
     hw = _running_pid(hopper_wait_pid_path(root))
     out("hopper: " + (f"stopped by {stopped}" if stopped else "running" if hp else "NOT running")
         + "; hopper-wait: " + ("running" if hw else "not running"))
+    try:                                         # William's phone page (tools/william_page.py, 2026-12-11)
+        import william_page
+        out(william_page.status())
+    except Exception as e:                       # never let the page stop the heartbeat
+        out(f"William's page: status unavailable ({e})")
     return todo
 
 
