@@ -1038,3 +1038,6 @@
 ### 2026-12-11 16:36 — H481 (claude, 267871f9-962f-4700-823a-4a30f06d84ca, first submit)
 - **How was working on this job in our code base?** The brief's 'ask a board's kind' fits rows better than boards: row_kind/is_native_row tests are the bulk, and board_kind already covers boards. A pre-made grep for the kind-test count would save the 'what counts' decision.
 - **Any improvements you can think of?** A tools script that counts kind tests per file (the pattern I used) would let later column jobs show before/after the same way; I kept it only in /tmp.
+### 2026-12-11 16:47 — H482 (claude, claude-spruce-1211-163918, first submit)
+- **How was working on this job in our code base?** The brief was clear. One gap: it didn't say rollouts hold a hidden guardian session beside each worker; I found it by listing files.
+- **Any improvements you can think of?** A tools/ script that prints a Codex job's steps and cost split (probes/H482-codex-onboarding/codex_tokens.py) would let the integrator check a job's token use without a measure job.
