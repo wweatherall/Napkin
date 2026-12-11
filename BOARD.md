@@ -92,7 +92,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H479 | medium | Waiting on the integrator (scope) (codex): H479 found Main forwarder readers in viewport/tests.gd, viewport/tests/quick, viewport/tests/suites, viewport/test_*.gd, and runtime modules outside Touches (including camera_rig, feedback, live_preferences, measure_box, model_files, presenter, save_prompts, and worker_process). May I update just those direct call sites and supply their owners at composition, as needed to retire the Main forwarders? No overlap reported by CHECK_JOBS_DONT_OVERLAP. | Window cleanup 3c: main.gd's remaining forwarders retire to their owners | [H479](docs/handoff/H479-retire-main-forwarders.md) |  |
 | H480 | small | **Done**: for review (claude) | Window cleanup 4, plan: split presenter.gd by what it does, as 3a split history.gd | [H480](docs/handoff/H480-presenter-split-plan.md) |  |
 | H481 | medium | **Done**: for review (claude) | Worker, plan and pilot: ask a board's kind instead of testing it (architecture review item 3) | [H481](docs/handoff/H481-worker-kind-boundary-plan.md) |  |
-| H482 | small, Claude | **Ready** | Measure: where a Codex job's tokens go, and how to start it on less | [H482](docs/handoff/H482-codex-onboarding.md) |  |
+| H482 | small, Claude | In progress (claude since 16:39) | Measure: where a Codex job's tokens go, and how to start it on less | [H482](docs/handoff/H482-codex-onboarding.md) |  |
 
 <!-- end of job table -->
 

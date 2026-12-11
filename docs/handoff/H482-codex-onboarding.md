@@ -6,7 +6,7 @@ Kind: measure
 Brief effort: files_read=1 questions=0 revisions=0 full=false
 
 References: William, 2026-12-11: "let's think about ways to make Codex's on-boarding more efficient or just use astra
-for heavy jobs going forward" (Codex's large and medium routes now use gpt-6.2-astra, tools/hopper_settings.toml);
+for heavy jobs going forward" (then: "astra 6.3 is out now and also only use it for large jobs": large Codex jobs use gpt-6.3-astra, tools/hopper_settings.toml);
 H263 section 5 (Claude workers spend a median 31% of a job's tokens before their first edit); C07.
 
 Today: Codex jobs used 13–34% of Codex's 5-hour window each today (H449 19.4 M input tokens, 99% cached, 40 k
@@ -27,7 +27,7 @@ Request:
    reads)?
 3. Write `docs/proposals/codex-onboarding.md`: the numbers, and the three changes worth making, each with its likely
    saving. Note anything that applies to Claude workers too.
-4. If astra jobs have finished by the time you write it, compare their quota per million tokens with sol's.
+4. If any gpt-6.3-astra jobs have finished by the time you write it, compare their quota per million tokens with sol's.
 
 No code changes (a probe script is fine).
 
