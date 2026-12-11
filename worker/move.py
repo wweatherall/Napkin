@@ -6,7 +6,7 @@ component; array holders are `App::Placement` objects with expression-driven mem
 import json
 import FreeCAD as App
 import Part
-from board_kinds import is_array_assembly, is_native_row, outside_member_shape, row_host, row_kind
+from board_kinds import is_array_assembly, outside_member_shape, row_answers, row_host
 from common import OpError, TOL, V, add_props, board_label, unit, vec
 from naming import set_label
 
@@ -120,7 +120,7 @@ class MoveActions:
     def as_component(self, obj):
         """A plain board about to be copied becomes a component (A22c): its features move into a hidden definition
         and the board itself becomes a link to it, like its copies. One undo step with the copy."""
-        if not self.board(obj).is_body or getattr(obj, "SSRole", "") != "body":
+        if not self.board(obj).is_plain_body:
             return obj
         bid = obj.BodyId
         self.op_make_component({"body": bid, "name": bid})
@@ -156,7 +156,7 @@ class MoveActions:
 
     def copy_body(self, obj, nid, step, arr=None, index=0):
         ref = self.board(obj)
-        if ref.is_instance or (ref.is_body and getattr(obj, "SSRole", "") == "body"):
+        if ref.is_instance or ref.is_plain_body:
             obj = self.as_component(obj)
             link = self.new_link(obj.LinkedObject, nid, App.Placement(obj.Placement.Base + step, obj.Placement.Rotation),
                                  arr.Name if arr else "", index)
@@ -478,7 +478,7 @@ class MoveActions:
             raise OpError("this array's Number follows an expression", about=[op["body"]])
         if getattr(self.assembly_of(source), "SSParentArray", "") == arr.Name or self.board(source).is_mirror:
             raise OpError("a row of assemblies changes its Number with Move ×N", about=[op["body"]])
-        if is_native_row(arr):
+        if row_answers(arr).native:
             return self._draft_array_number(arr, source, number, list(op.get("new_ids", [])))
         old, new = int(arr.Count), number - 1
         changed = [m.BodyId for m in self.row_members(arr)]
@@ -638,7 +638,7 @@ class MoveActions:
                                 e["external"] = True
                                 break
                         self._set_draft_entries(arr, entries)
-                        if row_kind(arr) == "point" and st_name:
+                        if row_answers(arr).point_stations and st_name:
                             stations = arr.PointObject
                             stations.Links = [v for v in stations.Links if v.Name != st_name]
                     if aid and len(made_objs) >= 2:
@@ -777,7 +777,7 @@ class MoveActions:
                             st_name = e.get("station", "")
                             break
                     self._set_draft_entries(arr, entries)
-                    if row_kind(arr) == "point" and st_name:
+                    if row_answers(arr).point_stations and st_name:
                         stations = arr.PointObject
                         stations.Links = [v for v in stations.Links if v.Name != st_name]
                     self._bind_external_to_draft_row(copy, arr, member_index, st_name)
@@ -831,7 +831,7 @@ class MoveActions:
             copy.SSHidden = bool(getattr(link, "SSHidden", False))
             if array:
                 arr_obj = self.doc.getObject(array)
-                if is_native_row(arr_obj):
+                if row_answers(arr_obj).native:
                     entries = self.draft_entries(arr_obj)
                     st_name = ""
                     for e in entries:
@@ -880,7 +880,7 @@ class MoveActions:
                 if slot is None or slot.SSSource in members:
                     continue
                 oref = self.board(obj)
-                if is_native_row(slot) and oref.is_instance:
+                if row_answers(slot).native and oref.is_instance:
                     key = (slot.Name, (obj._entry.get("station", "") or obj.slot_idx) if oref.is_station else obj.BodyId)
                     if key not in moved_stations:
                         new_arr, st_name = self.move_draft_station(obj, delta)

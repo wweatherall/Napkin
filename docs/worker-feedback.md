@@ -1035,3 +1035,6 @@
 ### 2026-12-11 16:18 — H480 (claude, c439615d-c550-41c2-834f-e84d5f2cc699, first submit)
 - **How was working on this job in our code base?** Brief was clear. coupling.json is empty ({}), so I used jobs.jsonl counts (55 and 51 changes) and phase-3-measure.md for the queue evidence.
 - **Any improvements you can think of?** Regenerate docs/metrics/coupling.json so split plans can cite files-changed-together; dependency_map.py takes no file argument, only callers/touches.
+### 2026-12-11 16:36 — H481 (claude, 267871f9-962f-4700-823a-4a30f06d84ca, first submit)
+- **How was working on this job in our code base?** The brief's 'ask a board's kind' fits rows better than boards: row_kind/is_native_row tests are the bulk, and board_kind already covers boards. A pre-made grep for the kind-test count would save the 'what counts' decision.
+- **Any improvements you can think of?** A tools script that counts kind tests per file (the pattern I used) would let later column jobs show before/after the same way; I kept it only in /tmp.
