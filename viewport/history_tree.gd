@@ -1,6 +1,7 @@
 extends RefCounted
 ## In-memory action tree (U01). The root represents Document's whole undo floor.
-## Node IDs are op IDs. Parent and child links use IDs so the tree has no reference cycles.
+## New ops use their op ID as the node ID. Older journals can contain repeated op IDs, so their
+## nodes receive distinct keys while their worker payloads retain the original IDs.
 
 const ROOT := ""
 var current := ROOT
@@ -16,6 +17,10 @@ func reset(ops: Array, floor: int) -> void:
 
 func append(op: Dictionary) -> void:
 	var id: String = op.id
+	var suffix := 2
+	while nodes.has(id):
+		id = "%s@%d" % [op.id, suffix]
+		suffix += 1
 	nodes[id] = {"op": op.duplicate(true), "parent": current, "children": [], "preferred": ROOT}
 	nodes[current].children.append(id)
 	current = id

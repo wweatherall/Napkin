@@ -115,13 +115,13 @@ const ACTIONS := {
 const DRAWINGS := ["rect", "circle", "polygon", "line", "arc", "curve"]
 
 
-func action_label(op: Dictionary) -> Dictionary:
+func action_label(op: Dictionary, node := {}) -> Dictionary:
 	"""The action and its optional value, styled separately by the history view."""
 	if op.is_empty():
 		return {"text": "FreeCAD baseline" if document.undo_floor > 0 else "Start of history", "value": ""}
 	var type: String = op.type
 	var verb: String = ACTIONS.get(type, type.capitalize())
-	var object := _action_object(op, _object_id(op), op.get("targets", []).size())
+	var object := _action_object(node, _object_id(op), op.get("targets", []).size())
 	var value := ""
 	match type:
 		"rect":
@@ -162,7 +162,8 @@ func action_label(op: Dictionary) -> Dictionary:
 
 func capture_action_name(op: Dictionary) -> void:
 	# A later rename doesn't change earlier rows. A newly created board can acquire its name on first hover.
-	_action_object(op, _object_id(op), op.get("targets", []).size())
+	var node: Dictionary = document.history_tree.nodes[document.history_tree.current]
+	_action_object(node, _object_id(op), op.get("targets", []).size())
 
 
 func _object_id(op: Dictionary) -> String:
@@ -181,10 +182,9 @@ func _object_id(op: Dictionary) -> String:
 	return body
 
 
-func _action_object(op: Dictionary, id: String, count: int) -> String:
+func _action_object(node: Dictionary, id: String, count: int) -> String:
 	if count > 1: return "%d objects" % count
 	if id.is_empty(): return ""
-	var node: Dictionary = document.history_tree.nodes.get(op.get("id", ""), {})
 	if node.get("labelled_object", "") == id: return node.object_label
 	var name: String = document.board_labels.get(id, "")
 	if not name.is_empty():

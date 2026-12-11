@@ -174,10 +174,15 @@ func on_sync_reply(resp: Dictionary) -> void:
 		confirmed_boards = res.get("boards", [])
 		_read_board_labels(confirmed_boards)
 		history_confirmed = HistoryTree.ROOT
-		for o in res["ops"]:
-			if o["status"] == "ok":
-				confirmed_ids[o["id"]] = true
-				if history_tree.nodes.has(o["id"]): history_confirmed = o["id"]
+		var path := history_tree.path_to(history_tree.current)
+		var statuses: Array = res.ops
+		for i in statuses.size():
+			var o: Dictionary = statuses[i]
+			if o.status == "ok":
+				confirmed_ids[o.id] = true
+				var step := i - undo_floor
+				if step >= 0 and step < path.size() and history_tree.nodes[path[step]].op.id == o.id:
+					history_confirmed = path[step]
 		history_pending = false
 		if res.get("how", "nothing") != "nothing":
 			pending_rev = maxi(pending_rev, int(res.get("rev", 0)))
@@ -591,7 +596,8 @@ func _reset_history() -> void:
 func _ensure_history() -> void:
 	# Recorded tests can seed ops directly; keep their existing prefix and ingest only the appended fixture.
 	if _history_size == ops.size(): return
-	if _history_size > ops.size() or (_history_size > undo_floor and ops[_history_size - 1].id != history_tree.current):
+	var tip: Dictionary = history_tree.nodes[history_tree.current].get("op", {})
+	if _history_size > ops.size() or (_history_size > undo_floor and ops[_history_size - 1].id != tip.get("id", "")):
 		_reset_history()
 	else:
 		for i in range(maxi(undo_floor, _history_size), ops.size()):
@@ -622,8 +628,10 @@ func remove_op(oid: String, resync := true) -> void:
 			history_changed.emit()
 		return
 	var op: Dictionary = ops[idx]
-	var next: String = ops[idx + 1].id if idx + 1 < ops.size() else HistoryTree.ROOT
-	history_tree.erase(oid, next)
+	var path := history_tree.path_to(history_tree.current)
+	var step := idx - undo_floor
+	var next: String = path[step + 1] if step + 1 < path.size() else HistoryTree.ROOT
+	history_tree.erase(path[step], next)
 	ops.remove_at(idx)
 	_history_size = ops.size()
 	_reserved_ops_count = mini(_reserved_ops_count, idx)
@@ -700,12 +708,14 @@ func begin_amend(id: String) -> bool:
 
 func _select_history(node: String) -> void:
 	var path := history_tree.path_to(node)
-	var prefix := undo_floor
-	while prefix < ops.size() and prefix - undo_floor < path.size() and ops[prefix].id == path[prefix - undo_floor]:
-		prefix += 1
+	var previous_path := history_tree.path_to(history_tree.current)
+	var common := 0
+	while common < mini(path.size(), previous_path.size()) and previous_path[common] == path[common]:
+		common += 1
+	var prefix := undo_floor + common
 	var previous := ops
 	ops = ops.slice(0, prefix)
-	for i in range(prefix - undo_floor, path.size()):
+	for i in range(common, path.size()):
 		ops.append(history_tree.nodes[path[i]].op.duplicate(true))
 	history_tree.select(node)
 	_history_size = ops.size()
@@ -715,11 +725,12 @@ func _select_history(node: String) -> void:
 	for i in range(previous.size() - 1, prefix - 1, -1):
 		var op: Dictionary = previous[i]
 		confirmed_ids.erase(op.id)
-		if history_tree.nodes[op.id].get("failed", false):
+		var id: String = previous_path[i - undo_floor]
+		if history_tree.nodes[id].get("failed", false):
 			# Leaving early ends the rejection wave. Keep independent actions after the failed one.
-			history_tree.erase(op.id, surviving_child)
+			history_tree.erase(id, surviving_child)
 		else:
-			surviving_child = op.id
+			surviving_child = id
 		op_removed.emit(op)
 	history_changed.emit()
 

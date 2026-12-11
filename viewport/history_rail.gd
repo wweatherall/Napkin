@@ -134,7 +134,7 @@ func _update_tip() -> void:
 	_tip.visible = visible and node != null
 	if not _tip.visible: return
 	var step: Dictionary = _document.history_tree.nodes[node]
-	var label: Dictionary = _action_label.call(step.get("op", {}))
+	var label: Dictionary = _action_label.call(step.get("op", {}), step)
 	_action.text = label.text
 	_value.text = "· " + label.value
 	_value.visible = not label.value.is_empty()

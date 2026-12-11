@@ -240,6 +240,22 @@ func _test_history_tree() -> void:
 		and d.restore("") and d.ops == [a] and d.at_undo_floor())
 
 
+	t = make(); d = t[0]
+	var older := {"id": "pp1", "type": "new_board", "body": "b1", "target": {"rect": "r1"}, "distance": 18}
+	var newer := {"id": "pp1", "type": "push_pull", "target": {"face": {"body": "b1"}}, "distance": -5}
+	d.on_opened({"ops": [older, newer]}, true)
+	var nodes := d.history_tree.path_to(d.history_tree.current)
+	check("legacy repeated op IDs build distinct nodes without rewriting the saved ops",
+		nodes.size() == 2 and nodes[0] != nodes[1] and d.ops == [older, newer])
+	d.undo()
+	check("undo and redo identify each legacy step despite its repeated op ID",
+		d.ops == [older] and d.take_redo() == newer and d.ops == [older, newer])
+	d.sync()
+	d.on_sync_reply(reply(d, ["pp1"], d.in_flight_seq))
+	d.on_sync_reply(reply(d, ["pp1", "pp1"], d.in_flight_seq))
+	check("confirmation identifies the later legacy node by position", d.history_confirmed == nodes[1])
+
+
 func _init() -> void:
 	hello_contracts = WorkerData.hello().get("op_contracts", {})
 	_test_add_op()
