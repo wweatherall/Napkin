@@ -37,7 +37,8 @@ Request:
    (<FreeCAD's reason>)". Use the op status note the window already shows for other ops if there is one; else
    add the least you need, and update `docs/protocol.md` and PROTOCOL_VERSION in the same commit if a field changes.
 3. **A board at its last step**: not in this job. Today an edit that breaks a later step of a board shown at its
-   finished shape is refused; whether that should roll back too is asked of William (2026-12-10). Leave it as is.
+   finished shape is refused, and stays so. William, 2026-12-10: *"This shouldn't really ever happen because any
+   previous step should always still work."*
 
 What can fail:
 - A 4-step board shown at step 3; a length edit at step 1 that breaks step 2: the edit lands, the board is at step 1,
