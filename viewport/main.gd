@@ -271,7 +271,18 @@ func _ready() -> void:
 	ui.feedback_open = feedback.is_open
 	history.document = doc
 	history.format_length = measure.format_length
-	ui.make_ui(doc, restore_history, history.action_label, mat_draft.albedo_color)
+	pres.history_source_camera = cam
+	pres.history_bodies_root = bodies_root
+	pres.history_document = doc
+	pres.history_affected = _history_affected
+	ui.make_ui(doc, restore_history, history.action_label, mat_draft.albedo_color,
+		_history_affected, pres.history_picture)
+	var global_history = ui.history_panel
+	global_history.redo_chosen.connect(_redo_history_choice)
+	global_history.row_hovered.connect(_outline_property_step)
+	properties_panel.history_steps_changed.connect(global_history.set_related_steps)
+	properties_panel.history_step_hovered.connect(global_history.outline_steps)
+	pres.history_picture_changed.connect(global_history.picture_changed)
 	feedback.bind_ui(ui.root)
 	menus.bind_feedback(feedback.open)
 	properties_panel.format_length = measure.format_length
@@ -291,10 +302,14 @@ func _ready() -> void:
 	doc.sync_started.connect(history._on_sync_started)
 	doc.sync_started.connect(func(): pres.rebuild_guides(ops))
 	doc.sync_started.connect(func(): pres.profiles.apply_drawing_edits(ops, doc.consumed_rects()))
-	doc.sent.connect(func(n: int): sent_clock[n] = movie_clock)
+	doc.sent.connect(func(n: int):
+		sent_clock[n] = movie_clock
+		doc.history_tree.note_sent(n, undo_floor))
 	doc.synced.connect(history._on_synced)
+	doc.synced.connect(pres.capture_history_confirmation)
 	doc.synced.connect(_answer_scrub)
 	doc.op_added.connect(history.capture_action_name)
+	doc.op_added.connect(pres.capture_history_action)
 	doc.op_added.connect(func(op: Dictionary):
 		if op.get("type", "") != "set_board_tip" and properties_panel != null: properties_panel.edited())
 	measure.mismatch_log = history.mismatch_log
@@ -316,10 +331,14 @@ func _ready() -> void:
 	doc.outside_keep_failed.connect(prompts.on_outside_keep_failed)
 	doc.outside_actions_landed.connect(prompts.on_outside_actions_landed)
 	doc.reloaded.connect(prompts.on_reloaded)
+	doc.reloaded.connect(func(resp: Dictionary):
+		doc.history_tree.note_saved_baseline(int(resp.get("rev", 0)), "")
+		global_history.invalidate())
 	doc.kept_mine.connect(prompts.on_kept_mine)
 	_make_selection()
 	level_trail = preload("res://level_trail.gd").new()
-	properties_panel.get_parent().add_child(level_trail)
+	ui.root.add_child(level_trail)
+	ui.bind_level_trail(level_trail)
 	level_trail.level_pressed.connect(sel.go_to_level)
 	doc.synced.connect(func(resp: Dictionary): sel.update_level_paths(resp.result.get("level_paths", {})))
 	doc.reloaded.connect(func(resp: Dictionary): sel.update_level_paths(resp.get("level_paths", {})))
@@ -633,6 +652,7 @@ func _make_selection() -> void:
 	sel.drawing_owner = pres.profiles.drawing_owner
 	add_child(sel)
 	sel.selection_changed.connect(_on_selection_changed)
+	sel.selection_changed.connect(func(): ui.history_panel.set_selection(selection))
 	sel.context_changed.connect(_on_context_changed)
 	sel.hidden_changed.connect(_on_hidden_changed)
 	sel.links_changed.connect(pres.forget_siblings)
@@ -804,6 +824,7 @@ static func _mirror_tris(tris: PackedVector3Array, ax: int, c: float) -> PackedV
 # ---------------- open, undo, sync (history.gd) ----------------
 var history = load("res://history.gd").new(self)
 func undo() -> void:
+	ui.history_panel.close_chooser()
 	var tip: Dictionary = ops.back() if not ops.is_empty() else {}
 	history.undo(); measure.clear_last(); _update_vcb()
 	var gone: bool = ops.is_empty() or ops.back().get("id", "") != tip.get("id", "")
@@ -812,9 +833,69 @@ func undo() -> void:
 
 
 func redo() -> void:
+	var panel = ui.history_panel
+	if not doc.history_blocked():
+		var choices := doc.history_tree.redo_choices(doc.history_tree.current)
+		if choices.size() > 1:
+			if panel.chooser_open(): panel.choose_redo()
+			else: ui.offer_history_redo(choices)
+			return
 	history.redo(); measure.clear_last(); _update_vcb()
 	var tip: Dictionary = ops.back() if not ops.is_empty() else {}
 	if tip.get("type", "") == "set_board_tip" and properties_panel != null: properties_panel.show_step(str(tip.body), int(tip.step))
+
+
+func _redo_history_choice(node: String) -> void:
+	restore_history(node)
+	measure.clear_last()
+	_update_vcb()
+	var tip: Dictionary = doc.history_tree.nodes[node].op
+	if tip.type == "set_board_tip": properties_panel.show_step(str(tip.body), int(tip.step))
+
+
+func _outline_property_step(id: String) -> void:
+	var node: Dictionary = doc.history_tree.display_step(id)
+	var op: Dictionary = node.get("op", {})
+	var keys := [op.id] if not op.is_empty() else []
+	if op.has("object"): keys.append("feature:" + str(op.object))
+	if op.get("type", "") == "set_board_tip":
+		if str(op.body) == str(properties_panel.data.get("body", "")):
+			var steps: Array = properties_panel._steps()
+			var step := int(op.step) - 1
+			if step >= 0 and step < steps.size(): keys.append("feature:" + str(steps[step].feature))
+	properties_panel.outline_history_step(keys)
+
+
+func _history_affected(op: Dictionary) -> Array:
+	if op.is_empty(): return []
+	var kind: String = op.type
+	var made: Array = op.get("new_ids", []).duplicate()
+	if kind == "mirror" or op.get("copy", false): return made
+	var plane: Dictionary = op.get("plane", {}).get("on", {})
+	var target: Dictionary = op.get("target", {})
+	var refs: Array = op.get("targets", []).duplicate()
+	refs.append_array(op.get("reach", []))
+	if kind == "rename":
+		refs.append(op.object_id)
+	else:
+		refs.append(op.get("body", ""))
+		refs.append(Document._read_dotted_path(op, "cut.body"))
+		refs.append(target.get("face", op.get("face", plane)).get("body", ""))
+		if target.has("rect") and kind != "new_board":
+			var profile := doc.op_of(target.rect)
+			refs.append(profile.get("plane", {}).get("on", {}).get("body", ""))
+	for ref in refs:
+		var id: String = ref.get("body", "") if ref is Dictionary else "" if ref == null else str(ref)
+		if id.is_empty() or made.has(id): continue
+		made.append(id)
+		if not sel.body_family.has(id) and id.begins_with("a"):
+			for member in sel.members_of(id):
+				if not made.has(member): made.append(member)
+		if kind in ["push_pull", "resize_stock", "fillet", "chamfer", "profile_cut", "profile_add",
+				"hole", "property_edit", "set_material", "turn_grain"]:
+			for sibling in sel.siblings_of(id):
+				if not made.has(sibling): made.append(sibling)
+	return made
 
 
 func restore_history(node: String) -> void:
@@ -850,7 +931,18 @@ func _on_worker(resp: Dictionary) -> void:
 		print("NAPKIN hello received (%d ms after launch)" % Time.get_ticks_msec())
 		return
 	if not Units.has_facts(): return
+	var command: String = resp.get("cmd", "")
+	var open_current: bool = command == "open" and resp.get("ok", false) and doc.is_current_open(resp)
+	var tree := doc.history_tree
+	if command in ["sync", "replay"] and resp.get("ok", false) and doc.in_flight \
+			and Document.seq_of(resp) == doc.in_flight_seq:
+		tree.note_reply(doc.in_flight_seq, resp.result)
+	if command == "saved" and resp.get("model", "") == model_path.simplify_path():
+		tree.note_saved(int(resp.get("rev", 0)))
 	history._on_worker(resp)
+	if open_current:
+		tree.note_saved_baseline(saved_rev, doc.history_confirmed)
+		ui.history_panel.invalidate()
 	if resp.get("cmd") == "open" and opened and measure.waiting_for_startup_units:
 		measure.apply_waiting_for_facts()
 
@@ -887,6 +979,9 @@ func _process(delta: float) -> void:
 
 func _on_rejected(o: Dictionary, w, drop_now: Array) -> void:
 	rejections._on_rejected(o, w, drop_now)
+	var step: Dictionary = doc.history_tree.nodes.get(o.id, {})
+	if step.get("failed", false):
+		step["reason"] = doc.readable_ids(str(o.get("message", "FreeCAD refused this action")))
 
 
 # ---------------- the FreeCAD worker (T6) ----------------
@@ -1038,6 +1133,16 @@ func _unhandled_input(e: InputEvent) -> void:
 	if ui.profile_editor != null and ui.profile_editor.handle_key(e):
 		get_viewport().set_input_as_handled()
 		return
+	if e is InputEventKey and e.pressed and not e.echo:
+		var panel = ui.history_panel
+		if e.keycode == KEY_Y and (e.meta_pressed or e.ctrl_pressed) and not e.alt_pressed and not e.shift_pressed:
+			panel.cycle_size()
+			get_viewport().set_input_as_handled()
+			return
+		if panel.choose_key(e):
+			get_viewport().set_input_as_handled()
+			return
+	if e is InputEventMouseButton and e.pressed: ui.history_panel.close_chooser()
 	if (e is InputEventKey and e.pressed) or (e is InputEventMouseButton and e.pressed): length_pending = {}
 	if fx_test and cursor2d != null and (e is InputEventMouseMotion or e is InputEventMouseButton) \
 			and e.position.distance_to(cursor2d.position) > 0.5:
