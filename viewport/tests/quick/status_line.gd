@@ -63,7 +63,7 @@ func _open() -> void:
 	var missing := m.out_dir.path_join("quick_status_missing.FCStd")
 	m.files.switch_model(missing, true)
 	_line("opening starts in the theme's quiet colour", "opening quick_status_missing.FCStd")
-	m._on_worker({"cmd": "open", "seq": m.doc.open_seq, "model": missing, "ok": false, "error": "test failure"})
+	m.client.dispatch_reply({"cmd": "open", "seq": m.doc.open_seq, "model": missing, "ok": false, "error": "test failure"})
 	_line("failed open is red", "✗ couldn't open %s: test failure" % missing, ERROR)
 
 	m.files.switch_model(m.out_dir.path_join("quick_status_open.FCStd"), true)

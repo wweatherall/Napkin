@@ -3,11 +3,12 @@ extends Node
 ## Reconnects on its own; queues lines until connected. Tells the app when the link goes down and comes back,
 ## so a request lost with a stopped worker can be sent again.
 ##
-## Entry points: send, _process, read_replies.
+## Entry points: send, _process, read_replies, dispatch_reply.
 
 const MessageCheck := preload("res://message_check.gd")
+const Units := preload("res://units.gd")
 
-signal replied(resp: Dictionary)
+signal unhandled_error(reason: String)
 signal link_up(first: bool)       # connected; first = the first time since start
 signal link_down
 
@@ -17,6 +18,7 @@ var peer := StreamPeerTCP.new()
 var buf := PackedByteArray()
 var pending: Array[String] = []
 var message_check: MessageCheck
+var reply_handlers: Dictionary = {}
 var _retry := 0.0
 var connected := false
 var _ever := false
@@ -68,6 +70,16 @@ func read_replies(dispatch := true, wait_for := "") -> bool:
 	return _drain(dispatch, wait_for)
 
 
+func dispatch_reply(resp: Dictionary) -> void:
+	var command = resp.get("cmd")
+	if command != "hello" and not Units.has_facts(): return
+	var handler: Callable = reply_handlers.get(command, Callable())
+	if handler.is_valid():
+		handler.call(resp)
+	elif not resp.get("ok", false):
+		unhandled_error.emit(str(resp.get("error", "?")))
+
+
 func _drain(dispatch := true, wait_for := "") -> bool:
 	var found := false
 	while true:
@@ -80,6 +92,6 @@ func _drain(dispatch := true, wait_for := "") -> bool:
 		if message_check != null and not message_check.reply(parsed):
 			return found
 		if parsed is Dictionary:
-			if dispatch: replied.emit(parsed)
+			if dispatch: dispatch_reply(parsed)
 			if wait_for != "" and parsed.get("cmd") == wait_for: found = true
 	return found

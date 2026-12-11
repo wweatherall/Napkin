@@ -1,7 +1,7 @@
 extends RefCounted
 ## Drawn profiles (rectangles, circles, polygons, lines and arcs), `pres.profiles`: owns `rects` and `loose_lines`, their drafts, loop fills, and op cleanup.
 ##
-## Owned and instantiated by presenter.gd, which keeps forwarders for main.gd, history.gd, inference.gd,
+## Owned and instantiated by presenter.gd, which keeps forwarders for main.gd, inference.gd,
 ## tool_context.gd and tests (`rects`, `loose_lines`, `CIRCLE_SEGMENTS`, `arc_points`,
 ## `polyline_segments`, `lines_on`, `drawn_region`, `register_rect`, `circle_geometry`,
 ## `polygon_geometry`, `rebuild_rect_drafts`, `forget_op`, `drop_confirmed_drafts`).

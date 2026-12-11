@@ -112,6 +112,23 @@ func op(id: String) -> Dictionary:
 	return {"id": id, "type": "rect", "plane": {}}
 
 
+func _test_saved_during_recording_delay() -> void:
+	var t := make()
+	var d: Document = t[0]
+	var seen: Dictionary = t[2]
+	var step := d.add_op("rect", {})
+	d.defer_sync_reply = func(resp): return not resp.get("_released", false)
+	var response := reply(d, [step.id], d.seq, {"rev": 2})
+	d.on_sync_reply(response)
+	d.on_saved({"cmd": "saved", "model": d.model_path, "rev": 2})
+	check("a save can mark the history step while the recording holds its sync reply",
+		d.model_history_tree.saved_node() == step.id and d.saved_rev == 2 and d.in_flight and seen.answered.is_empty())
+	response["_released"] = true
+	d.on_sync_reply(response)
+	check("releasing the recorded reply presents the step once",
+		d.model_history_tree.saved_node() == step.id and seen.answered.size() == 1 and not d.in_flight)
+
+
 func _test_add_op() -> void:
 	var t := make()
 	var d: Document = t[0]
@@ -394,6 +411,7 @@ func _test_history_mirror() -> void:
 func _init() -> void:
 	hello_contracts = WorkerData.hello().get("op_contracts", {})
 	_test_add_op()
+	_test_saved_during_recording_delay()
 
 	# --- identities survive undo, abandoned futures and a journal round trip ---
 	var ids_doc = make()[0]

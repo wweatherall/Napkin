@@ -3,11 +3,11 @@ extends Node3D
 ## Model space = Z-up millimetres (what the op log uses). Godot space = Y-up metres.
 ##
 ## Composition root: scene nodes, labels (ui_hint, ui_tip, ui_saved), status, m.cam, input dispatch to keys.gd /
-## camera_rig.gd, tool picking, model switching, rejection wave/status glue, and legacy m.* forwarders (_lines,
+## camera_rig.gd, tool picking, model switching, worker reply wiring, and legacy m.* forwarders (_lines,
 ## _begin_wave, draft_bboxes, force_reject_next, selection property forwarders). Runtime-loads tools and tests
 ## while those preload Main, avoiding preload cycles; tool_context, tool_geometry, inference and appearance never
 ## reference Main.
-## Entry points: _ready, _make_tools, _make_tool_context, _on_worker, undo, redo,
+## Entry points: _ready, _make_tools, _make_tool_context, undo, redo,
 ## restore_history, _request_properties, _on_properties, _edit_property.
 
 const Palette := preload("res://palette.gd")
@@ -16,6 +16,7 @@ const WorkerClient := preload("res://worker_client.gd")
 const Geo := preload("res://tool_geometry.gd")
 const Inference := preload("res://inference.gd")
 const Presenter := preload("res://presenter.gd")
+const Rejections := preload("res://rejections.gd")
 const Preferences := preload("res://preferences.gd")
 const LivePreferences := preload("res://live_preferences.gd")
 const ModelFiles := preload("res://model_files.gd")
@@ -95,7 +96,6 @@ var ui_vcb_box: PanelContainer:
 	get: return measure.ui_box
 func _update_vcb() -> void: measure.update()
 func apply_vcb() -> void: measure.apply()
-func _on_length(resp: Dictionary) -> void: measure.on_length(resp)
 
 
 func set_units(spec: String) -> bool:
@@ -153,7 +153,7 @@ func _make_presenter() -> void:
 	pres.mismatch_log = mismatch_log
 	if mismatch_log.enabled(test_mode): doc.mismatch_log = mismatch_log   # save checks (H281)
 	add_child(pres)
-	pres.wave_rejected_done.connect(rejections._on_wave_rejected_done)
+	pres.waves.rejection_finished.connect(rejections.on_wave_finished)
 
 
 var fx_points := {}           # op id -> model point where the operation ended (wave origin)
@@ -173,7 +173,7 @@ var draft_bboxes: Dictionary:   # predicted bounds read by the recorded suites
 var preload_path := ""
 var cursor2d: Node2D
 
-var client: Node
+var client: WorkerClient
 var properties_panel: PanelContainer
 var properties_request := 0
 var properties_seq := -1
@@ -271,11 +271,6 @@ func _ready() -> void:
 	_make_keys()
 	ui.run_menu = menus.run
 	ui.feedback_open = feedback.is_open
-	history.document = doc
-	history.live_preferences = live_prefs
-	history.presenter = pres
-	history.status = status
-	history.files = files
 	files.measure = measure
 	files.rejections = rejections
 	measure.status = status
@@ -317,9 +312,9 @@ func _ready() -> void:
 	doc.sync_started.connect(_on_sync_started)
 	doc.sync_started.connect(func(): pres.rebuild_guides(ops))
 	doc.sync_started.connect(func(): pres.profiles.apply_drawing_edits(ops, doc.consumed_rects()))
-	doc.sent.connect(func(n: int):
-		sent_clock[n] = movie_clock
-		doc.model_history_tree.note_sent(n, undo_floor))
+	if true_latency:
+		doc.sent.connect(func(n: int): sent_clock[n] = movie_clock)
+		doc.defer_sync_reply = _hold_recorded_reply
 	doc.answered.connect(_on_answered)
 	doc.prediction_ready.connect(pres.draw_prediction)
 	doc.predictions_restored.connect(pres.restore_predictions)
@@ -352,7 +347,7 @@ func _ready() -> void:
 	ui.root.add_child(level_trail)
 	ui.bind_level_trail(level_trail)
 	level_trail.level_pressed.connect(sel.go_to_level)
-	client.replied.connect(_on_worker)
+	_bind_worker_replies()
 	client.link_up.connect(_on_link_up)
 	client.link_down.connect(_on_link_down)
 	client.start(worker.resolve_port(port))
@@ -843,8 +838,7 @@ static func _axis_vec(ax: int) -> Vector3: return Geo.axis_vector(ax)
 static func reflect_tris(tris: PackedVector3Array, p: Vector3, n: Vector3) -> PackedVector3Array: return Geo.reflect_tris(tris, p, n)
 static func _mirror_tris(tris: PackedVector3Array, ax: int, c: float) -> PackedVector3Array: return Geo.mirror_triangles(tris, ax, c)
 
-# ---------------- history controls and worker replies ----------------
-var history = load("res://history.gd").new(self)
+# ---------------- history controls ----------------
 func undo() -> void:
 	ui.model_history_panel.close_chooser()
 	var tip: Dictionary = ops.back() if not ops.is_empty() else {}
@@ -939,56 +933,76 @@ func _on_sync_started() -> void:
 	status.waiting("%s - FreeCAD catching up (%d ops)" % [message, doc.ops.size()])
 
 
-func _on_worker(resp: Dictionary) -> void:
-	if resp.get("cmd") == "hello":
-		if not resp.get("ok", false) or worker.worker_of(resp, client.port) == "" or not Units.set_facts(resp.get("facts")):
-			status.worker_message("✗ couldn't load shared facts from the FreeCAD worker")
-			return
-		var contracts = resp.get("op_contracts")
-		if contracts is Dictionary:
-			op_contracts = contracts
-			doc.op_contracts = op_contracts
-		var presets = resp.get("profiles")
-		if presets is Dictionary: ProfileLibrary.presets = presets
-		if resp.get("holes") is Dictionary: tools["hole"].set_presets(resp["holes"])
-		_init_preferences()
-		if not opened and not measure.units_user_set:
-			measure.units = measure.default_units()
-		tools["polygon"].apply_waiting_for_sides()
-		menus.update_units_menu()
-		_update_vcb()
-		print("NAPKIN hello received (%d ms after launch)" % Time.get_ticks_msec())
+# ---------------- worker replies ----------------
+func _bind_worker_replies() -> void:
+	client.reply_handlers = {
+		"hello": _on_hello,
+		"focus": func(_resp): DisplayServer.window_move_to_foreground(),
+		"open": files.on_open_reply,
+		"inspect_properties": _on_properties,
+		"length": measure.on_length,
+		"set_units": measure.on_set_units_reply,
+		"sync": doc.on_sync_reply,
+		"replay": doc.on_sync_reply,
+		"saved": doc.on_saved,
+		"save_failed": doc.on_save_failed,
+		"save_check": doc.on_save_check,
+		"flush": doc.on_flush_reply,
+		"outside_save": doc.on_outside_save,
+		"reload": doc.on_reload_reply,
+		"keep_mine": doc.on_keep_mine_reply,
+	}
+	client.unhandled_error.connect(func(reason): status.worker_message("✗ worker error: %s" % reason))
+
+
+func _on_hello(resp: Dictionary) -> void:
+	if not resp.get("ok", false) or worker.worker_of(resp, client.port) == "" or not Units.set_facts(resp.get("facts")):
+		status.worker_message("✗ couldn't load shared facts from the FreeCAD worker")
 		return
-	if not Units.has_facts(): return
-	var command: String = resp.get("cmd", "")
-	var tree := doc.model_history_tree
-	if command in ["sync", "replay"] and resp.get("ok", false) and doc.in_flight \
-			and Document.seq_of(resp) == doc.in_flight_seq:
-		tree.note_reply(doc.in_flight_seq, resp.result)
-	if command == "saved" and resp.get("model", "") == model_path.simplify_path():
-		tree.note_saved(int(resp.get("rev", 0)))
-	history._on_worker(resp)
+	var contracts = resp.get("op_contracts")
+	if contracts is Dictionary:
+		op_contracts = contracts
+		doc.op_contracts = op_contracts
+	var presets = resp.get("profiles")
+	if presets is Dictionary: ProfileLibrary.presets = presets
+	if resp.get("holes") is Dictionary: tools["hole"].set_presets(resp["holes"])
+	_init_preferences()
+	if not opened and not measure.units_user_set:
+		measure.units = measure.default_units()
+	tools["polygon"].apply_waiting_for_sides()
+	menus.update_units_menu()
+	_update_vcb()
+	print("NAPKIN hello received (%d ms after launch)" % Time.get_ticks_msec())
 
 
 func _on_answered(resp: Dictionary) -> void:
 	var is_reload: bool = resp.get("cmd", "") == "reload"
+	var result: Dictionary = resp if is_reload else resp.result
 	if is_reload:
 		measure.on_reloaded(resp)
 		pres.apply_reload(resp)
 		prompts.on_reloaded(resp)
 		ui.model_history_panel.invalidate()
 	else:
-		history.apply_answer(resp)
+		var ok_note: String = pres.apply_sync(result, rejections, status)
+		if true_latency:
+			doc.last_sync_ms = int((movie_clock - float(sent_clock.get(doc.seq, movie_clock))) * 1000.0)
+		if status.sync_answer(doc.last_sync_ms, result.get("how", "") == "rebuilt",
+				rejections.reject_note, ok_note, live_prefs._startup_prefs_problem):
+			live_prefs._startup_prefs_problem = ""
+		confirmed.emit(doc.seq)
+		if result.has("export_ms") and drawing_pending:
+			drawing_pending = false
+			_run_drawing_script()
 		pres.capture_history_confirmation(resp)
 		_answer_scrub(resp)
 		if rejections.reject_note != "": feedback.record_rejection(rejections.reject_note)
-	var result: Dictionary = resp if is_reload else resp.result
 	sel.update_level_paths(result.get("level_paths", {}))
 
 
 # ---------------- the frame & rejections (rejections.gd) ----------------
 const DEFAULT_BASE := Presenter.DEFAULT_BASE   # a board's colour before FreeCAD says (tools start waves with it)
-var rejections = load("res://rejections.gd").new(self)
+var rejections := Rejections.new(doc, pres.waves)
 var reject_note: String:
 	get: return rejections.reject_note
 	set(v): rejections.reject_note = v
@@ -996,8 +1010,8 @@ var last_reject_note: String:        # the latest rejection message (kept for te
 	get: return rejections.last_reject_note
 	set(v): rejections.last_reject_note = v
 var force_reject_next: bool:
-	get: return rejections.force_reject_next
-	set(v): rejections.force_reject_next = v
+	get: return pres.draft_tests.reject_next
+	set(v): pres.draft_tests.reject_next = v
 
 
 func _process(delta: float) -> void:
@@ -1009,15 +1023,15 @@ func _process(delta: float) -> void:
 			var r := held_resp
 			held_resp = {}
 			r["_released"] = true
-			_on_worker(r)
+			client.dispatch_reply(r)
 	pres.step_waves(delta)
 
 
-func _on_rejected(o: Dictionary, w, drop_now: Array) -> void:
-	rejections._on_rejected(o, w, drop_now)
-	var step: Dictionary = doc.model_history_tree.nodes.get(o.id, {})
-	if step.get("failed", false):
-		step["reason"] = doc.readable_ids(str(o.get("message", "FreeCAD refused this action")))
+func _hold_recorded_reply(resp: Dictionary) -> bool:
+	if not resp.get("ok", false) or not resp.has("wall_ms") or resp.get("_released", false):
+		return false
+	held_resp = resp
+	return true
 
 
 # ---------------- the FreeCAD worker (T6) ----------------

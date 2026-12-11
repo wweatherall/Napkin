@@ -8,10 +8,10 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 ## Files
 - `main.gd` (~890 lines; split in T39 / T41 / T75 / T113 / H177 / H187): setup, materials (`_lines` still forwards to the presenter for callers that want a node),
   worker process and lifecycle, input dispatch (camera input to `camera_rig.gd`, menus in `menus.gd`, the interface built by `ui.gd`).
-- `history.gd` (H177, H457): dispatches worker replies and applies accepted sync answers, `m.history`.
 - `live_preferences.gd` (H177): loads, watches and applies `user://preferences.json` to live tunables and default units, `m.live_prefs`; main forwards its properties and entry points for menus and tests.
 - `model_files.gd` (H187, H457): settings, last model, output folders, window title, switching models and handling an open refusal, `m.files`; main forwards `SETTINGS` and `_beside_project`.
-- `rejections.gd` (H187): rejection status notes, forced-rejection test hook, and rejection-wave cleanup, `m.rejections`; main forwards `reject_note`, `last_reject_note`, `force_reject_next`, and `_on_rejected`.
+- `rejections.gd` (H187, H458): rejection notes and cleanup, `m.rejections`. It marks refused actions and removes
+  them with their dependents when a red wave finishes. The forced-rejection test hook belongs to the presenter's draft recorder.
 - `status.gd` (H436): owns the status line text, colours and message priority. Main forwards read access to `ui_sync` for tests.
 - `keys.gd` (T75): the keyboard, `m.keys`: shortcuts, tool keys (`m.tool_keys`, from each tool's `TOOL`), Esc, Enter, Delete / Backspace (I48), typed
   characters, Tab / ⌥ for Push/Pull. main's `_input` / `_unhandled_input` stay the entry points (tests call
@@ -44,14 +44,16 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   `reconcile()` (H264) squares the screen with the confirmed boards plus the live drafts: a board a live draft
   replaces (Move, Flip) is hidden, every other shown; picking data from the newest live draft of a board, else the
   board; then `apply_context`. It runs when confirmed boards are shown, after ops are removed (undo, rejection) and in
-  `history.apply_answer` (mark waves, show boards, drop confirmed drafts, remove rejected ops in one `remove_ops`,
-  reconcile, label, `confirmed`). `apply_reload` prepares waves, shows the outside save, and redraws guides and profiles.
+  `apply_sync`. An accepted sync first updates the waves, then shows the boards, drops confirmed drafts, removes
+  rejected ops without waves in one `remove_ops`, and reconciles. Main updates the status and emits `confirmed` afterward.
+  `apply_reload` prepares waves, shows the outside save, and redraws guides and profiles.
 - `profiles.gd` (H188): drawn profiles (rectangles, circles, polygons, lines and arcs), `pres.profiles`: owns `rects`
   and `loose_lines`, their drafts, closed ground-loop fills, and their prediction from Move and Delete ops. The presenter forwards `rects`,
   `loose_lines`, `CIRCLE_SEGMENTS`, `arc_points`, `polyline_segments`, `lines_on`, `drawn_region`,
   `register_rect`, `circle_geometry`, `polygon_geometry`, `rebuild_rect_drafts`, `forget_op`, `drop_confirmed_drafts`.
-- `waves.gd` (H181): the confirmation and rejection waves (W01-W09), `pres.waves`: `op_waves`, `begin_wave`,
-  `attach_wave`, `end_wave`, `step_waves`; the presenter forwards `op_waves`, `trace_wave`, `trace_rows`, `begin_wave`, `step_waves`.
+- `waves.gd` (H181, H458): the confirmation and rejection waves (W01-W09), `pres.waves`. It accepts or rejects each
+  wave and signals `rejection_finished` to Rejections after the red wave plays. The presenter forwards `op_waves`,
+  `trace_wave`, `trace_rows`, `begin_wave`, `step_waves`.
 - `selection_view.gd` (H181, A33b): selection, context ghosting/hiding, the mirror plane and linked-sibling overlays,
   `pres.selection_view`; the presenter forwards `apply_context`, `show_selection`, `show_siblings`, `forget_siblings`, `plane_node`, `_sel_overlay`, `mat_ghost`, `mat_hidden_ghost`.
 - `inference.gd`: the one snapping engine (pick; endpoint > midpoint > on edge; axis inference). Every tool uses it.
@@ -84,7 +86,8 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   port of `worker/length_input.py`; what it declines goes to FreeCAD); `format_length` for showing lengths.
   Keeps the formats, typed-length vocabulary, polygon limits and geometry tolerance from the worker's `hello` reply
   in memory. Submitted lengths wait in the measurements box during startup and use the opened model's units.
-- `worker_client.gd`: TCP framing, reconnect, and protocol checks at the socket (H282). `message_check.gd`
+- `worker_client.gd`: TCP framing, reconnect, protocol checks at the socket (H282), and reply dispatch by `cmd`
+  (H458). Main binds each reply to its handler when wiring the window. `message_check.gd`
   uses the in-memory spec from `hello` and checks the pipelined startup requests when it arrives. A mismatch
   fails a test and goes to `user://mismatches.jsonl` in the app, where the message still goes through.
 - `tests.gd`: small test-mode dispatcher (main.gd's `_read_args` turns
