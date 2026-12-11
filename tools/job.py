@@ -52,6 +52,10 @@ Integrator:
   python3 tools/job.py reassign <id> --to claude|codex|gemini ["<notes>"]
                                 hand a returned, in-progress or waiting job to another agent (moves its worktree
                                 into ../.worktrees/<checkout>/ if needed and drops it from the old session's count)
+  python3 tools/job.py take <id> --as <integrator session>
+                                take a job to do by hand (lock holder only): the hopper never launches it, the board
+                                shows it as the integrator's and its Touches are held; refused, naming who, if a coder
+                                has it or the hopper launched one for it. job.py merged <id> or archiving its brief ends it
   python3 tools/job.py merged <id>
                                 mark a job merged in the queue (for any merge finished outside integrate.py)
   python3 tools/job.py hopper [--forever | --window | --dry-run]
@@ -101,7 +105,8 @@ BOARD = "BOARD.md"
 ATTEMPTS_FILE = "napkin-job-attempts.jsonl"
 START = "<!-- job table: built by tools/job.py board from docs/handoff/ and the queue; don't edit by hand -->"
 END = "<!-- end of job table -->"
-ACTIVE = ("in progress", "waiting", "done", "returned")     # a job in one of these holds its files
+BY_HAND = "by hand"                                          # the integrator took it to do itself (H460)
+ACTIVE = ("in progress", "waiting", "done", "returned", BY_HAND)   # a job in one of these holds its files
 WORKING = ("in progress", "waiting")                         # ... and in one of these, its session
 TAKEN = ("in progress", "waiting", "done")                  # a launched worker has taken its job (a resumed
                                                             # returned job goes "in progress" at its launch)
@@ -2035,6 +2040,61 @@ def merged_job(cwd, jid, now=None, out=print):
     return True
 
 
+def end_archived_takes(st, jobs, now):
+    """A job the integrator took by hand ends when it's merged (job.py merged) or its brief leaves docs/handoff/ on
+    main (archived): then it's marked merged, so it stops holding its files (H460)."""
+    on_main = {j["id"] for j in jobs}
+    for jid, j in st["jobs"].items():
+        if j.get("state") == BY_HAND and jid not in on_main:
+            j.update(state="merged", merged=now)
+            event(st, "merged", jid, "brief archived", now)
+
+
+def take_by_hand(cwd, jid, session, now=None, out=print, finder=None):
+    """H460: the integrator claims a job it will do by hand, so the hopper never launches a coder for it (on
+    2026-12-11 the integrator did H434 by hand while the hopper sent it to a coder too). The board shows it as the
+    integrator's, its Touches are held like a coder's, and job.py merged <id> or archiving its brief ends it."""
+    now = now or time.time()
+    root = main_root(cwd)
+    jid = (jid or "").upper()
+    if not _authorized_controller(root, session, "take a job by hand", out=out, finder=finder):
+        return False
+    jobs, _ = main_view(root)
+    j = next((x for x in jobs if x["id"] == jid), None)
+    if j is None:
+        out(f"refused: {jid} isn't on main's board (docs/handoff/)")
+        return False
+    claims = branch_claims(root)
+    with locked(state_path(root)) as st:
+        s = st["jobs"].get(jid, {})
+        state = s.get("state")
+        if state == BY_HAND:
+            out(f"{jid} is already the integrator's ({s.get('session')} since {hhmm(s.get('taken'))})")
+            return s.get("session") == session
+        if state in ACTIVE:
+            out(f"refused: {s.get('agent')} ({s.get('session')}) has {jid}: it's {state} on {s.get('branch')}")
+            return False
+        if state == "merged":
+            out(f"refused: {jid} is already merged")
+            return False
+        if jid in st.get("launched", {}):
+            out(f"refused: the hopper launched {st['launched'][jid].get('agent')} for {jid} at "
+                f"{hhmm(st['launched'][jid].get('at'))}; it hasn't taken it yet (job.py status shows when it does)")
+            return False
+        if jid in claims:
+            out(f"refused: branch {claims[jid]} claims {jid}")
+            return False
+        st["jobs"][jid] = {**{k: s[k] for k in ("return_count", "question_count", "attempt") if k in s},
+                           "state": BY_HAND, "agent": "integrator", "session": session, "handoff": j["name"],
+                           "taken": now, "beat": now}
+        ov = st.get("overrides", {}).pop(jid, None)
+        event(st, "taken", jid, f"the integrator ({session}) took {jid} by hand", now)
+    out(f"took {jid} by hand for {session}: the hopper won't launch it; the board shows it as yours"
+        + (f" (dropped the pending override to {ov['agent']})" if ov else ""))
+    out(f"it ends with `python3 tools/job.py merged {jid}` or when its brief is archived")
+    return True
+
+
 # ---- what the integrator sees ----
 
 def live_label(job, act, now):
@@ -2052,6 +2112,8 @@ def live_label(job, act, now):
         return f"**Done**: for review ({who})"
     if s == "returned":
         return f"Returned: **Ready** for {who.capitalize()} (resumes {job.get('branch')})"
+    if s == BY_HAND:
+        return f"Integrator's, by hand ({job.get('session')} since {hhmm(job.get('taken'))})"
     return None
 
 
@@ -2181,7 +2243,13 @@ def status(cwd, out=print, now=None, readonly=False, show_all=False):
         if st.get("hopper_stopped"):
             out(f"hopper stopped by {st['hopper_stopped']}")
         live = [(k, j) for k, j in st["jobs"].items() if j.get("state") in ACTIVE]
+        if not readonly:
+            end_archived_takes(st, jobs, now)
+        live = [(k, j) for k, j in live if j.get("state") in ACTIVE]
         for k, j in live:
+            if j.get("state") == BY_HAND:
+                out(f"{k}: {live_label(j, 0, now)}; ends with job.py merged {k} or when its brief is archived")
+                continue
             act = refresh(root, j, now)
             left = DEADLINE - (now - act)
             extra = f"; deadline in {int(left // 60)} min" if j.get("state") == "in progress" and left > 0 else ""
@@ -3144,6 +3212,8 @@ def hopper_wake_conditions(root, st, jobs, order, now, claims=None, pace="all at
     """Active hopper wake conditions as {seen_key: detail} (H196, H197), shared by hopper_step and hopper_wait."""
     conds = {}
     claims = branch_claims(root) if claims is None else claims
+    if mutate:
+        end_archived_takes(st, jobs, now)
     for k, j in st["jobs"].items():
         if j.get("state") in WORKING:
             act = refresh(root, j, now, (procs or {}).get(k))
@@ -3623,6 +3693,11 @@ def _cmd_guard_checkout(cwd, argv, opt):
 
 
 def _cmd_take(cwd, argv, opt):
+    if len(argv) > 1 and DEP_ID.fullmatch(argv[1].upper()):     # H460: take <id> --as <integrator session>
+        if not opt("--as"):
+            print("usage: job.py take <id> --as <integrator session>")
+            return 2
+        return 0 if take_by_hand(cwd, argv[1], opt("--as")) else 1
     agent = (opt("--as") or default_agent() or "").lower()
     if agent not in AGENTS:
         print("say who you are: job.py take --as claude|codex|gemini")
@@ -3866,6 +3941,11 @@ COMMANDS = {
               "makes ../.worktrees/<checkout>/<id> (P63) and <agent>/<id>-<slug> from main, marks it in progress",
               "and prints the handoff. --wait: poll every WATCH_POLL until a job is taken (exit 0) or WORKER_WAIT passes (exit 1)."],
              _cmd_take),
+    "take <id>": (INTEGRATOR_GROUP, "take <id> --as <integrator session>",
+                  ["take a job to do by hand (lock holder only, H460): the hopper never launches it, the board shows it as",
+                   "the integrator's and its Touches are held; refused, naming who, if a coder has it or was launched for",
+                   "it. job.py merged <id> or archiving its brief ends it"],
+                  _cmd_take),
     "guard-checkout": (WORKER_GROUP, "guard-checkout",
                        ["refuse tests in the main checkout when this session holds a job elsewhere (NAPKIN_ANY_CHECKOUT=1 overrides)"],
                        _cmd_guard_checkout),
