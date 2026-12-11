@@ -86,9 +86,15 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H431 | large | In progress (claude since 23:03) | Model history, stage 3: the worker keeps the tree and saves it, so the paths you left survive closing and reopening (U01) | [H431](docs/handoff/H431-history-across-restarts.md) |  |
+| H431 | large | **Done**: for review (claude) | Model history, stage 3: the worker keeps the tree and saves it, so the paths you left survive closing and reopening (U01) | [H431](docs/handoff/H431-history-across-restarts.md) |  |
 | H433 | medium | Queued | serve.py: the worker's message loop as a table of handlers (architecture review 2026-12-11, item 5) | [H433](docs/handoff/H433-serve-dispatch-table.md) | H431 |
 | H434 | small | **Ready** | Worker feedback digest: 2 entries | [H434](docs/handoff/H434-feedback-digest.md) |  |
+| H435 | medium, Codex | **Ready** | Window cleanup 1a: FreeCAD's answer is applied in one ordered step, with one `answered` signal (architecture plan Phase 1a) | [H435](docs/handoff/H435-answered-signal.md) |  |
+| H436 | medium | Queued | Window cleanup 1b: one owner for the status line (architecture plan Phase 1b) | [H436](docs/handoff/H436-status-line-owner.md) | H435 |
+| H437 | medium, Codex | Queued | Window cleanup 2a: drafts come from the action, piloted on Push/Pull, then Move (architecture plan Phase 2a) | [H437](docs/handoff/H437-drafts-from-action.md) | H435 |
+| H438 | small | Queued | Name each history by what it is: model history, and board, array, component history (architecture review item 4) | [H438](docs/handoff/H438-history-names.md) | H431 |
+| H439 | medium | **Ready** | Grid snap follows the minor grid lines you can see, in any units (T328) | [H439](docs/handoff/H439-imperial-grid-snap.md) |  |
+| H440 | medium | **Ready** | Negative axes: dashes at round lengths that resolve into smaller dashes as you zoom in, like the grid (T327) | [H440](docs/handoff/H440-nested-axis-dashes.md) |  |
 
 <!-- end of job table -->
 
