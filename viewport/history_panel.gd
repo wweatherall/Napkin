@@ -1,0 +1,599 @@
+extends Control
+## The scrollable sizes of global History (U07). Metadata describes every row; painting and hit tests
+## touch only the visible range. All model changes travel through the same restore entry point as the rail.
+
+signal size_changed
+signal row_hovered(id: String)
+signal redo_chosen(id: String)
+
+enum ViewSize { TICKS, SMALL, LARGE }
+const Palette := preload("res://palette.gd")
+const Document := preload("res://document.gd")
+const SMALL_WIDTH := 152
+const LARGE_WIDTH := 318
+const HEADER := 33
+const RED := Color(0.82, 0.26, 0.24)
+const ICONS := {
+	"new_board": "push_separate", "push_pull": "push", "resize_stock": "push",
+	"set_material": "paint", "turn_grain": "paint", "delete_guides": "guide",
+	"make_assembly": "group", "ungroup": "group", "make_component": "group",
+	"mirror": "move_mirror", "fit": "connect", "unfit": "connect", "loft": "sweep",
+}
+
+var view_size := ViewSize.TICKS
+var dock_right := false
+var transparent := false
+var pictures_collapsed := false
+var saved_node: Variant:
+	get: return _document.history_tree.saved_node()
+var now_pin: Button
+var painted_rows := 0
+var paint_usec := 0
+var rows := []
+var _indices := {}
+var _expanded := {}
+var _rows_height := 0.0
+var _dirty := true
+var _refresh_queued := false
+var _epoch := -1
+var _last_current: Variant = null
+var _follow := true
+var _document: Document
+var _restore: Callable
+var _action_label: Callable
+var _icon_for: Callable
+var _affected: Callable
+var _picture: Callable
+var _ink: Color
+var _surface: Color
+var _amber: Color
+const BENCH_INK := Color(0.13, 0.15, 0.19)
+var _icons := {}
+var _card_style := StyleBoxFlat.new()
+var _selected_boards := []
+var _related_board := ""
+var _related := {}
+var _related_hover := {}
+var _mouse := Vector2(-1, -1)
+var _hover_id: Variant = null
+var _canvas: Control
+var _scroll: VScrollBar
+var _head: HBoxContainer
+var _mode: Button
+var _dock: Button
+var _pictures: Button
+var _glass: Button
+var _chooser: PanelContainer
+var _choices := []
+var _choice_buttons: VBoxContainer
+var _choice_index := 0
+var _choice_origin := ""
+var _choice_anchor: Control
+
+
+func configure(document: Document, restore: Callable, label: Callable, icon: Callable,
+		affected: Callable, picture: Callable, ink: Color, surface: Color, amber: Color, style: StyleBoxFlat) -> void:
+	_document = document
+	_restore = restore
+	_action_label = label
+	_icon_for = icon
+	_affected = affected
+	_picture = picture
+	_ink = ink
+	_surface = surface
+	_amber = amber
+	name = "HistoryPanel"
+	_card_style.set_corner_radius_all(5)
+	mouse_force_pass_scroll_events = false
+	_canvas = Control.new()
+	_canvas.clip_contents = true
+	_canvas.mouse_filter = Control.MOUSE_FILTER_STOP
+	_canvas.mouse_force_pass_scroll_events = false
+	add_child(_canvas)
+	_canvas.draw.connect(_paint)
+	_canvas.gui_input.connect(_canvas_input)
+	_canvas.mouse_exited.connect(_leave_rows)
+
+	_scroll = VScrollBar.new()
+	_scroll.focus_mode = Control.FOCUS_NONE
+	_scroll.mouse_force_pass_scroll_events = false
+	add_child(_scroll)
+	_scroll.value_changed.connect(_scrolled)
+	_head = HBoxContainer.new()
+	_head.add_theme_constant_override("separation", 3)
+	add_child(_head)
+	_mode = _button(_head, "History", "Change history size (⌘Y)", cycle_size)
+	_dock = _button(_head, "⇥", "Dock History on the right", func(): set_dock(not dock_right))
+	_pictures = _button(_head, "Hide pictures", "Collapse history pictures", _toggle_pictures)
+	_glass = _button(_head, "◐", "Toggle transparent History", func():
+		transparent = not transparent
+		queue_redraw())
+	now_pin = _button(self, "", "Scroll to the current action", locate_now)
+	now_pin.clip_text = true
+	for state in ["normal", "hover", "pressed"]:
+		var green := style.duplicate() as StyleBoxFlat
+		green.bg_color = Palette.SHOWN_STEP.lightened(0.08) if state == "hover" else Palette.SHOWN_STEP
+		green.border_color = green.bg_color
+		now_pin.add_theme_stylebox_override(state, green)
+		now_pin.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, Color.WHITE)
+	now_pin.hide()
+
+	_chooser = PanelContainer.new()
+	_chooser.name = "HistoryRedoChoices"
+	_chooser.z_index = 3
+	_chooser.add_theme_stylebox_override("panel", style)
+	get_parent().add_child(_chooser)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 5)
+	_chooser.add_child(body)
+	var title := Label.new()
+	title.text = "Redo from this fork"
+	title.add_theme_font_size_override("font_size", 13)
+	body.add_child(title)
+	var choices_scroll := ScrollContainer.new()
+	choices_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(choices_scroll)
+	_choice_buttons = VBoxContainer.new()
+	_choice_buttons.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	choices_scroll.add_child(_choice_buttons)
+	var hint := Label.new()
+	hint.text = "⇧⌘Z to continue · ↑↓ to choose"
+	hint.theme_type_variation = "Quiet"
+	hint.add_theme_font_size_override("font_size", 11)
+	body.add_child(hint)
+	_chooser.hide()
+
+	resized.connect(_layout)
+	_document.history_changed.connect(invalidate)
+	_document.sync_started.connect(_draw_rows)
+	_document.save_changed.connect(_draw_rows)
+	visibility_changed.connect(_layout)
+	hide()
+
+
+func _button(parent: Control, title: String, tip: String, press: Callable) -> Button:
+	var button := Button.new()
+	button.text = title
+	button.tooltip_text = tip
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 11)
+	button.pressed.connect(press)
+	parent.add_child(button)
+	return button
+
+
+func width() -> float:
+	return LARGE_WIDTH if view_size == ViewSize.LARGE else SMALL_WIDTH
+
+
+func cycle_size() -> void:
+	view_size = (view_size + 1) % ViewSize.size() as ViewSize
+	_pictures.visible = view_size == ViewSize.LARGE
+	_glass.visible = view_size == ViewSize.LARGE
+	_mode.text = "History ↑" if view_size == ViewSize.LARGE else "History ›"
+	visible = view_size != ViewSize.TICKS
+	close_chooser()
+	_follow = true
+	_leave_rows()
+	size_changed.emit()
+	invalidate()
+
+
+func set_dock(right: bool) -> void:
+	dock_right = right
+	_dock.text = "⇤" if right else "⇥"
+	_dock.tooltip_text = "Dock History on the left" if right else "Dock History on the right"
+	close_chooser()
+	size_changed.emit()
+
+
+func _toggle_pictures() -> void:
+	pictures_collapsed = not pictures_collapsed
+	_pictures.text = "Show pictures" if pictures_collapsed else "Hide pictures"
+	_pictures.tooltip_text = _pictures.text + " in History"
+	invalidate()
+
+
+func invalidate() -> void:
+	if _document.history_tree.epoch != _epoch:
+		_epoch = _document.history_tree.epoch
+		_expanded.clear()
+		_last_current = null
+		_scroll.value = 0
+	if _last_current != _document.history_tree.current:
+		_last_current = _document.history_tree.current
+		_follow = true
+		close_chooser()
+	_dirty = true
+	if visible and not _refresh_queued:
+		_refresh_queued = true
+		_refresh.call_deferred()
+
+
+func _refresh() -> void:
+	_refresh_queued = false
+	if not visible or not _dirty: return
+	_dirty = false
+	rows = _document.history_tree.browse_rows(_expanded)
+	_indices.clear()
+	_rows_height = 0
+	for i in rows.size():
+		var row: Dictionary = rows[i]
+		row.y = _rows_height
+		row.h = _row_height(row)
+		_rows_height += row.h
+		if not row.branch: _indices[row.id] = i
+	_layout()
+	if _follow:
+		_follow = false
+		_scroll_to(_document.history_tree.current)
+	_draw_rows()
+
+
+func _row_height(row: Dictionary) -> float:
+	if row.branch: return 27.0
+	if row.id == "": return 34.0
+	if view_size == ViewSize.SMALL: return 48.0
+	var failed: bool = _document.history_tree.display_step(row.id).get("failed", false)
+	if failed: return 55.0
+	return 110.0 if not pictures_collapsed and _picture.call(row.id, true) != null else 40.0
+
+
+func picture_changed(id: String, large: bool) -> void:
+	if not visible or not _indices.has(id): return
+	if large and view_size == ViewSize.LARGE and not pictures_collapsed:
+		invalidate()
+	else:
+		_draw_rows()
+
+
+func _layout() -> void:
+	if _canvas == null: return
+	_head.position = Vector2(6, 4)
+	_canvas.position = Vector2(0, HEADER)
+	_canvas.size = Vector2(size.x - 11, maxf(0, size.y - HEADER))
+	_scroll.position = Vector2(size.x - 10, HEADER)
+	_scroll.size = Vector2(10, _canvas.size.y)
+	_scroll.max_value = _rows_height
+	_scroll.page = minf(_rows_height, _canvas.size.y)
+	_scroll.visible = _rows_height > _canvas.size.y
+	_update_pin()
+	queue_redraw()
+
+
+func _draw() -> void:
+	if view_size != ViewSize.LARGE: return
+	var fill := Color(_surface, 0.70) if transparent else _surface
+	draw_rect(Rect2(Vector2.ZERO, size), fill)
+	var edge := 0.5 if dock_right else size.x - 0.5
+	draw_line(Vector2(edge, 0), Vector2(edge, size.y), Color(_ink, 0.22))
+
+
+func _draw_rows() -> void:
+	_canvas.queue_redraw()
+	_update_pin()
+
+
+func _scrolled(_value: float) -> void:
+	_update_hover()
+	_draw_rows()
+
+
+func _index_at(y: float) -> int:
+	var lo := 0
+	var hi := rows.size()
+	while lo < hi:
+		var mid := (lo + hi) >> 1
+		if rows[mid].y + rows[mid].h <= y:
+			lo = mid + 1
+		else:
+			hi = mid
+	return lo
+
+
+func _row_at(y: float) -> Dictionary:
+	var i := _index_at(y + _scroll.value)
+	return rows[i] if y >= 0 and y < _canvas.size.y and i < rows.size() else {}
+
+
+func _scroll_to(id: String) -> void:
+	if not _indices.has(id): return
+	var row: Dictionary = rows[_indices[id]]
+	var low: float = row.y + row.h - _canvas.size.y
+	_scroll.value = clampf(_scroll.value, minf(low, row.y), row.y)
+	_update_pin()
+
+
+func locate_now() -> void:
+	_scroll_to(_document.history_tree.current)
+
+
+func _update_pin() -> void:
+	var id := _document.history_tree.current
+	now_pin.hide()
+	if not visible or _document.history_pending or id != _document.history_confirmed or not _indices.has(id): return
+	var row: Dictionary = rows[_indices[id]]
+	var up: bool = row.y + row.h <= _scroll.value
+	var down: bool = row.y >= _scroll.value + _canvas.size.y
+	if not up and not down: return
+	now_pin.text = ("↑ Now · " if up else "↓ Now · ") + _label(id)
+	now_pin.position = Vector2(12, HEADER + (1.0 if up else maxf(1, _canvas.size.y - 25)))
+	now_pin.size = Vector2(maxf(0, size.x - 28), 24)
+	now_pin.show()
+
+
+func _label(id: String) -> String:
+	var node: Dictionary = _document.history_tree.display_step(id)
+	var label: Dictionary = _action_label.call(node.get("op", {}), node)
+	return label.text if label.value == "" else "%s · %s" % [label.text, label.value]
+
+
+func _refusal_reason(node: Dictionary) -> String:
+	var reason: String = node.get("reason", "")
+	return "FreeCAD refused this action" if reason.is_empty() else reason
+
+
+func _branch_label(row: Dictionary) -> String:
+	if _document.history_tree.display_step(row.id).get("failed", false):
+		return "Refused action" if row.count == 1 else "Refused path · %d steps" % row.count
+	return "Path you left · %d %s" % [row.count, "step" if row.count == 1 else "steps"]
+
+
+func _paint() -> void:
+	var before := Time.get_ticks_usec()
+	var i := _index_at(_scroll.value)
+	painted_rows = 0
+	var end := _scroll.value + _canvas.size.y
+	while i < rows.size() and rows[i].y < end:
+		_paint_row(rows[i])
+		painted_rows += 1
+		i += 1
+	paint_usec = Time.get_ticks_usec() - before
+
+
+func _paint_row(row: Dictionary) -> void:
+	var y: float = row.y - _scroll.value
+	var lane := 8.0 + mini(row.depth, 5) * 7.0
+	var large := view_size == ViewSize.LARGE
+	var ink := _ink if large else BENCH_INK
+	var opacity := 1.0 if large else 0.76
+	var id: String = row.id
+	var row_center: float = y + row.h / 2.0
+	var line := Color(ink, 0.65 if row.get("active", false) else 0.27)
+	if row.get("active", false):
+		_canvas.draw_line(Vector2(lane, y), Vector2(lane, y + row.h), line, 1.5)
+	else:
+		for dash_y in range(int(y), int(y + row.h), 6):
+			_canvas.draw_line(Vector2(lane, dash_y), Vector2(lane, mini(dash_y + 3, int(y + row.h))), line, 1)
+	if row.branch:
+		_canvas.draw_line(Vector2(lane - 7, y + 6), Vector2(lane, y + 13), line)
+		_text(("⌄ " if _expanded.has(id) else "› ") + _branch_label(row), lane + 6, y + 18, 11, ink, _canvas.size.x - lane - 7)
+		return
+	var node: Dictionary = _document.history_tree.display_step(id)
+	if node.is_empty(): return
+	var op: Dictionary = node.get("op", {})
+	var failed: bool = node.get("failed", false)
+	var current := id == _document.history_confirmed and id == _document.history_tree.current and not _document.history_pending
+	var pending := id == _document.history_tree.current and _document.history_pending
+	var card := Rect2(lane + 5, y + 2, _canvas.size.x - lane - 7, row.h - 4)
+	var fill := Color(_surface if large else Color.WHITE, 0.54 if large else 0.39)
+	if current: fill = Color(Palette.SHOWN_STEP, 0.98 if large else 0.86)
+	elif pending: fill = Color(_amber, 0.90 if large else 0.74)
+	elif failed: fill = Color(RED, 0.16)
+	elif _hover_id == id: fill = Color(_ink if large else BENCH_INK, 0.12)
+	_card_style.bg_color = fill
+	_canvas.draw_style_box(_card_style, card)
+	_canvas.draw_circle(Vector2(lane, row_center), 2.2, Color(Palette.SHOWN_STEP if current else _amber if pending else RED if failed else ink, opacity), true, -1, true)
+
+	var fore := Color.WHITE if current else BENCH_INK if pending else ink
+	var badge := "Saved" if saved_node == id else ""
+	var x := card.position.x + 5
+	if id == "" or large:
+		var mark := "× " if failed else "◌ " if pending else ""
+		_text(mark + _label(id), x, y + 17, 12, fore, card.size.x - (48 if badge != "" else 10))
+		if failed:
+			_text(_refusal_reason(node), x, y + 36, 11, fore, card.size.x - 10)
+	var texture: Texture2D = _picture.call(id, large) if id != "" and (not large or not pictures_collapsed) else null
+	if texture != null:
+		if large:
+			var img := Rect2(x + 27, y + 22, card.size.x - 44, row.h - 27)
+			_image(texture, img, opacity)
+		else:
+			_image(texture, Rect2(x + 25, y + 3, card.size.x - 34, row.h - 6), opacity)
+	var icon := _icon(op)
+	if icon != null:
+		var icon_y: float = y + 25 if large and texture != null else y + (row.h - 20.0) / 2.0
+		if not large or texture != null:
+			_image(icon, Rect2(x, icon_y, 20, 20), opacity)
+	if not large and id != "" and (pending or failed):
+		_text("×" if failed else "◌", x + 24, y + 28, 13, fore, 18)
+	if large and not failed and texture == null and icon != null:
+		_image(icon, Rect2(card.end.x - (63 if badge != "" else 23), y + 19, 15, 15), opacity)
+	if badge != "":
+		var tag := Rect2(card.end.x - 42, y + (3 if large or id == "" else 30), 39, 15)
+		_canvas.draw_rect(tag, Color(fill.lerp(Color.BLACK if current else ink, 0.12), 0.86))
+		_text(badge, tag.position.x + 4, tag.position.y + 11, 10, fore, tag.size.x - 4)
+	if _changes_selection(id, op):
+		_canvas.draw_line(card.position + Vector2(1, 2), Vector2(card.position.x + 1, card.end.y - 2), Palette.SELECTION_BOX, 3, true)
+	if _has_step_key(_related_hover, id, op):
+		_canvas.draw_rect(card.grow(-1), Palette.SELECTION_BOX, false, 1.5)
+
+
+func _text(value: String, x: float, y: float, px: int, color: Color, limit: float) -> void:
+	if limit < 3: return
+	var font := get_theme_default_font()
+	var line := TextLine.new()
+	line.add_string(value, font, px)
+	line.width = limit
+	line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	line.draw(_canvas.get_canvas_item(), Vector2(x, y - line.get_line_ascent()), color)
+
+
+func _image(texture: Texture2D, rect: Rect2, opacity: float) -> void:
+	var dimensions := texture.get_size()
+	var fit := minf(rect.size.x / dimensions.x, rect.size.y / dimensions.y)
+	var fitted := dimensions * fit
+	_canvas.draw_texture_rect(texture, Rect2(rect.position + (rect.size - fitted) / 2.0, fitted), false, Color(1, 1, 1, opacity))
+
+
+func _icon(op: Dictionary) -> Texture2D:
+	if op.is_empty(): return null
+	var id: String = ICONS.get(op.type, op.type)
+	match op.type:
+		"move":
+			if op.get("copy", false): id = "move_copy"
+		"rect":
+			if op.has("x"): id = "rect_rotated"
+		"solid": id = "solid_" + op.get("kind", "union")
+	var on_bench := view_size == ViewSize.SMALL
+	var key := id + ":bench" if on_bench else id
+	if not _icons.has(key):
+		var icon: Texture2D = _icon_for.call(id, on_bench)
+		_icons[key] = icon if icon != null else _icon_for.call("properties", on_bench)
+	return _icons[key]
+
+
+func set_selection(boards: Array) -> void:
+	_selected_boards = boards.duplicate()
+	_draw_rows()
+
+
+func _changes_selection(id: String, op: Dictionary) -> bool:
+	if _selected_boards.is_empty(): return false
+	if _selected_boards.has(_related_board) and _has_step_key(_related, id, op): return true
+	var changed: Array = _document.history_tree.display_step(id).get("changed_boards", [])
+	var affected: Array = _affected.call(op)
+	return _selected_boards.any(func(board): return changed.has(board) or affected.has(board))
+
+
+func _has_step_key(keys: Dictionary, id: String, op: Dictionary) -> bool:
+	return keys.has(op.get("id", id)) or keys.has("feature:" + str(op.get("object", "")))
+
+
+func set_related_steps(board: String, ids: Array) -> void:
+	_related_board = board
+	_related.clear()
+	for id in ids: _related[id] = true
+	_draw_rows()
+
+
+func outline_steps(ids: Array) -> void:
+	_related_hover.clear()
+	for id in ids: _related_hover[id] = true
+	_draw_rows()
+
+
+func _leave_rows() -> void:
+	_mouse = Vector2(-1, -1)
+	_update_hover()
+
+
+func _update_hover() -> void:
+	var row := _row_at(_mouse.y)
+	var id: Variant = row.id if not row.is_empty() and not row.branch else null
+	if id != _hover_id:
+		_hover_id = id
+		row_hovered.emit(id if id != null else "")
+	if row.is_empty():
+		_canvas.tooltip_text = ""
+	elif row.branch:
+		_canvas.tooltip_text = _branch_label(row)
+	else:
+		var node: Dictionary = _document.history_tree.display_step(id)
+		_canvas.tooltip_text = _label(id)
+		if node.get("failed", false):
+			_canvas.tooltip_text += "\n" + _refusal_reason(node)
+		elif id == _document.history_tree.current:
+			_canvas.tooltip_text += "\nRestoring…" if _document.history_pending else "\nNow"
+		if id == saved_node: _canvas.tooltip_text += "\nSaved"
+	_canvas.queue_redraw()
+
+
+func _canvas_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_mouse = event.position
+		_update_hover()
+	elif event is InputEventMouseButton and event.pressed:
+		match event.button_index:
+			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+				var direction := -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1
+				_scroll.value += direction * maxf(event.factor, 1.0) * 48
+			MOUSE_BUTTON_LEFT:
+				var row := _row_at(event.position.y)
+				if not row.is_empty():
+					if row.branch:
+						if not _expanded.erase(row.id): _expanded[row.id] = true
+						invalidate()
+					elif _document.history_tree.restorable(row.id):
+						_restore.call(row.id)
+	elif event is InputEventPanGesture:
+		_scroll.value += event.delta.y * 24
+	_canvas.accept_event()
+
+
+func chooser_open() -> bool:
+	return _chooser.visible
+
+
+func open_chooser(choices: Array, anchor: Control) -> void:
+	_choices = choices
+	_choice_anchor = anchor
+	_choice_origin = _document.history_tree.current
+	_choice_index = 0
+	for child in _choice_buttons.get_children():
+		_choice_buttons.remove_child(child)
+		child.queue_free()
+	var scroll := _choice_buttons.get_parent() as ScrollContainer
+	scroll.custom_minimum_size = Vector2(196, mini(_choices.size(), 6) * 28)
+	for i in choices.size():
+		var id: String = choices[i]
+		var button := _button(_choice_buttons, _label(id), _label(id), _choose.bind(i))
+		button.custom_minimum_size = Vector2(0, 25)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.clip_text = true
+		button.toggle_mode = true
+	_chooser.show()
+	_chooser.reset_size()
+	_place_chooser()
+	_mark_choice()
+
+
+func _place_chooser() -> void:
+	var bounds: Rect2 = _choice_anchor.get_global_rect()
+	var edge := bounds.position.x - _chooser.size.x - 6 if dock_right else bounds.end.x + 6
+	_chooser.global_position = Vector2(clampf(edge, 2, maxf(2, get_viewport_rect().size.x - _chooser.size.x - 2)), bounds.position.y + 5)
+
+
+func _mark_choice() -> void:
+	var buttons := _choice_buttons.get_children()
+	for i in buttons.size(): buttons[i].set_pressed_no_signal(i == _choice_index)
+	_choice_buttons.get_parent().ensure_control_visible(buttons[_choice_index])
+
+
+func choose_redo() -> void:
+	if chooser_open(): _choose(_choice_index)
+
+
+func _choose(index: int) -> void:
+	var id: String = _choices[index]
+	close_chooser()
+	if _choice_origin == _document.history_tree.current and _document.history_tree.restorable(id):
+		redo_chosen.emit(id)
+
+
+func close_chooser() -> bool:
+	var was_open := _chooser.visible
+	_chooser.hide()
+	return was_open
+
+
+func choose_key(event: InputEventKey) -> bool:
+	if not chooser_open() or not event.pressed or event.echo: return false
+	match event.keycode:
+		KEY_ESCAPE: close_chooser()
+		KEY_UP, KEY_DOWN:
+			_choice_index = posmod(_choice_index + (1 if event.keycode == KEY_DOWN else -1), _choices.size())
+			_mark_choice()
+		KEY_ENTER, KEY_KP_ENTER: choose_redo()
+		_: return false
+	return true

@@ -20,6 +20,8 @@ extends PanelContainer
 signal refresh_requested
 signal edit_requested(change: Dictionary)
 signal select_requested(action: String, body: String)
+signal history_steps_changed(board: String, keys: Array)
+signal history_step_hovered(keys: Array)
 signal scrub_requested(body: String, step: int, from_step: int)   # History (T312): show the board at a step
 var data := {}
 var object_picker: OptionButton
@@ -43,6 +45,8 @@ var history_scroll: ScrollContainer
 var history_box: VBoxContainer          # T312: the History block
 var history_title: Label
 var history_notice: Label
+var _history_hover: Button
+var _global_outline := {}
 var history_steps: HFlowContainer        # H424: one button per step, wrapping when they don't fit
 var shown_step := 0                      # the step on show in the panel (moves at once when you scrub)
 var _held_body := ""                     # a scrub is on its way: keep the History block while FreeCAD catches up
@@ -74,6 +78,10 @@ const FACE_NAMES := ["Left", "Right", "Front", "Back", "Bottom", "Top"]
 
 
 func _ready() -> void:
+	visibility_changed.connect(func():
+		if not visible:
+			_history_hover = null
+			history_step_hovered.emit([]))
 	custom_minimum_size.x = 350
 	var column := VBoxContainer.new()
 	add_child(column)
@@ -280,7 +288,15 @@ func _fill_history() -> void:
 	"""Draw the History block for `shown_step`, from the worker's step list (or hide it: not a board, or no steps)."""
 	var steps := _steps()
 	history_box.visible = not steps.is_empty()
-	if steps.is_empty(): return
+	_history_hover = null
+	history_step_hovered.emit([])
+	if steps.is_empty():
+		history_steps_changed.emit("", [])
+		return
+	var step_keys := _step_keys()
+	var all_keys := []
+	for keys in step_keys: all_keys.append_array(keys)
+	history_steps_changed.emit(str(data.get("body", "")), all_keys)
 	var n := steps.size()
 	if _held_body == "": shown_step = clampi(int(data.summary.get("step", n)), 1, n)
 	history_title.text = "History (Step %d of %d)" % [shown_step, n]
@@ -321,6 +337,10 @@ func _fill_history() -> void:
 		if colour.a > 0:
 			for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 				b.add_theme_color_override(key, colour)
+		b.set_meta("step_keys", step_keys[i])
+		b.mouse_entered.connect(_hover_history_step.bind(b))
+		b.mouse_exited.connect(_leave_history_step.bind(b))
+		b.draw.connect(_draw_global_outline.bind(b))
 		b.set_meta("later", later)
 		b.set_meta("shown", i + 1 == shown_step)
 		b.set_meta("wave", step_wave.state if wave_here else "")
@@ -328,6 +348,41 @@ func _fill_history() -> void:
 		b.pressed.connect(func(): scrub_to(step))
 		history_steps.add_child(b)
 		if wave_here: _attach_wave(b)
+
+
+func _step_keys() -> Array:
+	# The worker already includes the native feature's action stamps in its read-only fields.
+	var by_name := {}
+	for obj in data.get("objects", []):
+		var ids := {}
+		ids["feature:" + str(obj.name)] = true
+		for field in obj.fields:
+			if field.path == "SSOp" or field.path == "SSOps":
+				for id in str(field.value).split(",", false): ids[id] = true
+		by_name[obj.name] = ids.keys()
+	return _steps().map(func(step): return by_name.get(step.feature, []))
+
+
+func _hover_history_step(button: Button) -> void:
+	_history_hover = button
+	history_step_hovered.emit(button.get_meta("step_keys"))
+
+
+func _leave_history_step(button: Button) -> void:
+	if _history_hover != button: return
+	_history_hover = null
+	history_step_hovered.emit([])
+
+
+func outline_history_step(keys: Array) -> void:
+	_global_outline.clear()
+	for key in keys: _global_outline[key] = true
+	for button in history_steps.get_children(): button.queue_redraw()
+
+
+func _draw_global_outline(button: Button) -> void:
+	if button.get_meta("step_keys").any(func(key): return _global_outline.has(key)):
+		button.draw_rect(Rect2(Vector2.ONE, button.size - Vector2(2, 2)), Palette.SELECTION_BOX, false, 1.5)
 
 
 func _step_box(shown: bool, state: String, outlined := false) -> StyleBoxFlat:
