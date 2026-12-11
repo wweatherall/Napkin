@@ -27,7 +27,7 @@ func run() -> void:
 	await harness._push(Vector3(25, 35, 54), Vector3(25, 35, 34), "-40")
 	await harness._wait_wave()
 	var after_group := harness._bodies()
-	var cut_op: Dictionary = m.ops.back()
+	var cut_op: Dictionary = m.doc.ops.back()
 	var reach_sorted: Array = cut_op.get("reach", []).duplicate()
 	reach_sorted.sort()
 	var expected_reach := [b1, b2, b3]
@@ -46,11 +46,11 @@ func run() -> void:
 	await harness._wait_wave()
 	var after_inside := harness._bodies()
 	harness._ok("inside the group, a 40 mm cut sends reach=[top] and cuts only the top board",
-		m.ops.back().get("reach", []) == [b3]
+		m.doc.ops.back().get("reach", []) == [b3]
 		and is_equal_approx(after_inside[b3]["volume_mm3"], after_group[b3]["volume_mm3"] - 400.0 * 18.0)
 		and is_equal_approx(after_inside[b2]["volume_mm3"], after_group[b2]["volume_mm3"])
 		and is_equal_approx(after_inside[b1]["volume_mm3"], after_group[b1]["volume_mm3"]),
-		[m.ops.back(), after_inside])
+		[m.doc.ops.back(), after_inside])
 
 	# 2. Selected-boards cut across different groups: b3 (g1) and b2 (g2) are selected; b1 (g3) is below.
 	var across := (
@@ -73,7 +73,7 @@ func run() -> void:
 	await harness._push(Vector3(45, 35, 54), Vector3(45, 35, 34), "-40")
 	await harness._wait_wave()
 	var after_sel := harness._bodies()
-	var sel_reach: Array = m.ops.back().get("reach", []).duplicate()
+	var sel_reach: Array = m.doc.ops.back().get("reach", []).duplicate()
 	sel_reach.sort()
 	var want_sel := [b2, b3]
 	want_sel.sort()
@@ -82,7 +82,7 @@ func run() -> void:
 		and is_equal_approx(after_sel[b3]["volume_mm3"], full_vol - 400.0 * 18.0)
 		and is_equal_approx(after_sel[b2]["volume_mm3"], full_vol - 400.0 * 18.0)
 		and is_equal_approx(after_sel[b1]["volume_mm3"], full_vol),
-		[m.ops.back(), after_sel])
+		[m.doc.ops.back(), after_sel])
 
 	# 3. Group button, Cmd+G, Ungroup, Make unique greyed, dashed blue outline, breadcrumb (H378).
 	var three := (
@@ -101,7 +101,7 @@ func run() -> void:
 	await harness._wait_wave()
 	harness._ok("Group button groups the two selected boards",
 		m.sel.body_assembly.get(b1, "") != "" and m.sel.body_assembly.get(b1, "") == m.sel.body_assembly.get(b2, "")
-		and m.ops.back().get("name", "") == "Group 1", [m.sel.body_assembly, m.ops.back()])
+		and m.doc.ops.back().get("name", "") == "Group 1", [m.sel.body_assembly, m.doc.ops.back()])
 
 	m.sel.set_selection([b1, b2])
 	await harness._frames(2)

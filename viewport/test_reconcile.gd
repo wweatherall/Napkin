@@ -60,8 +60,8 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(dir.path_join("meshes"))
 	m = Main.new()
 	m.test_mode = true
-	m.out_dir = dir
-	m.model_path = dir.path_join("model.FCStd")
+	m.doc.out_dir = dir
+	m.doc.model_path = dir.path_join("model.FCStd")
 	m.worker = FakeWorker.new()
 	m.child_entered_tree.connect(_quiet_suites)
 	root.add_child(m)
@@ -185,7 +185,7 @@ func _undo_of_an_unanswered_move() -> void:
 	check("a moved board undone before FreeCAD answers is visible where it was, at once",
 		node("b1").visible and ymin("b1") == 0.0 and not m.pres.drafts.has("mv1"))
 	answer()
-	check("...and still after FreeCAD answers", ids(m.ops) == ["r1", "pp1"] and node("b1").visible and ymin("b1") == 0.0)
+	check("...and still after FreeCAD answers", ids(m.doc.ops) == ["r1", "pp1"] and node("b1").visible and ymin("b1") == 0.0)
 
 
 func _rejected_move() -> void:
@@ -195,7 +195,7 @@ func _rejected_move() -> void:
 	play_waves_out()
 	answer()
 	check("a rejected Move leaves its board visible and pickable where it was",
-		ids(m.ops) == ["r1", "pp1"] and node("b1").visible and ymin("b1") == 0.0 and not m.pres.drafts.has("mv2"))
+		ids(m.doc.ops) == ["r1", "pp1"] and node("b1").visible and ymin("b1") == 0.0 and not m.pres.drafts.has("mv2"))
 
 
 func _two_queued_moves() -> void:
@@ -218,7 +218,7 @@ func _move_there_and_back() -> void:
 	doc.undo(); doc.undo()
 	answer()
 	check("a Move and a Move straight back, both undone before an answer, leave the board visible",
-		ids(m.ops) == ["r1", "pp1"] and node("b1").visible and ymin("b1") == 0.0)
+		ids(m.doc.ops) == ["r1", "pp1"] and node("b1").visible and ymin("b1") == 0.0)
 
 
 func _no_wave_rejections() -> void:
@@ -335,18 +335,18 @@ func _prediction_mismatches() -> void:
 	answer()
 	var row = await _one_mismatch(path)
 	check("a forced draft mismatch writes one JSON line for the confirmed action",
-		row is Dictionary and row.model == m.model_path and row.action == {"id": "mv9", "kind": "move"}
+		row is Dictionary and row.model == m.doc.model_path and row.action == {"id": "mv9", "kind": "move"}
 		and row.board == "b1" and row.predicted.bounds_mm[0] != row.freecad.bounds_mm[0]
 		and row.app_commit != "unknown" and not row.app_commit.is_empty())
 	DirAccess.remove_absolute(path)
 
 	var action := {"id": "mv9", "kind": "move"}
-	log.verify_length(link, m.model_path, action, ["1 in"], "mm", [25.4])
+	log.verify_length(link, m.doc.model_path, action, ["1 in"], "mm", [25.4])
 	var request: Dictionary = link.sent.back()
 	client.dispatch_reply({"cmd": "length", "request_id": request.request_id, "ok": true, "values": [25.405]})
 	await process_frame
 	check("a typed length within tolerance writes nothing", not FileAccess.file_exists(path))
-	log.verify_length(link, m.model_path, action, ["1 in"], "mm", [25.4])
+	log.verify_length(link, m.doc.model_path, action, ["1 in"], "mm", [25.4])
 	request = link.sent.back()
 	client.dispatch_reply({"cmd": "length", "request_id": request.request_id, "ok": true, "values": [26.0]})
 	row = await _one_mismatch(path)

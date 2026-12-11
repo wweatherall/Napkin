@@ -58,7 +58,7 @@ func run() -> void:
 	await harness._drag_to(Vector3(100, 30, 57), 4)
 	await harness._type("80, 40\n")
 	await harness._wait_confirm()
-	var rect_op: Dictionary = m.ops.back()
+	var rect_op: Dictionary = m.doc.ops.back()
 	var plane_spec: Dictionary = rect_op.get("plane", {})
 	var sent_n := Vector3(plane_spec.get("normal", [0, 0, 0])[0], plane_spec.get("normal", [0, 0, 0])[1], plane_spec.get("normal", [0, 0, 0])[2])
 	harness._ok("rect op sends tilted {origin, normal, xdir} with no on",
@@ -93,7 +93,7 @@ func run() -> void:
 	await harness._drag_to(Vector3(150, 0, 0), 3)
 	await harness._type("25\n")
 	await harness._wait_confirm()
-	var circ_op: Dictionary = m.ops.back()
+	var circ_op: Dictionary = m.doc.ops.back()
 	var circ_n := Vector3(circ_op.plane.normal[0], circ_op.plane.normal[1], circ_op.plane.normal[2])
 	harness._ok("circle on tilted plane sends {origin, normal, xdir}",
 		circ_op.get("type") == "circle" and circ_op.plane.has("xdir") and _check_tilt_30(circ_n),
@@ -106,7 +106,7 @@ func run() -> void:
 	await harness._drag_to(Vector3(200, 0, 0), 3)
 	await harness._type("15\n")
 	await harness._wait_confirm()
-	var poly_op: Dictionary = m.ops.back()
+	var poly_op: Dictionary = m.doc.ops.back()
 	var poly_n := Vector3(poly_op.plane.normal[0], poly_op.plane.normal[1], poly_op.plane.normal[2])
 	harness._ok("polygon on tilted plane sends {origin, normal, xdir}",
 		poly_op.get("type") == "polygon" and poly_op.plane.has("xdir") and _check_tilt_30(poly_n),
@@ -125,13 +125,13 @@ func run() -> void:
 	await harness._drag_to(p0, 3)
 	await harness._click_at(p0)
 	await harness._wait_confirm()
-	var line_op: Dictionary = m.ops.back()
+	var line_op: Dictionary = m.doc.ops.back()
 	harness._ok("line loop on tilted plane closes and fills",
 		line_op.get("type") == "line" and line_op.has("outline") and m.pres.rects.has(line_op["id"]),
 		line_op)
 
 	# 7. Reopen preserves the tilted plane normal
-	var saved_path: String = m.model_path
+	var saved_path: String = m.doc.model_path
 	await harness._fresh("tilt_other", [], true)
 	m.files.switch_model(saved_path)
 	if not await harness._wait_model():

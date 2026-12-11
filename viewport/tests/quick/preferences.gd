@@ -46,7 +46,7 @@ func run() -> void:
 		and is_equal_approx(m.tool_ctx.pick.snap_radius(), Inference.SNAP_PX))
 
 	# 2. Test mode never reads preferences.json (startup path is skipped).
-	var skip_path := m.out_dir.path_join("test_mode_skip_preferences.json")
+	var skip_path := m.doc.out_dir.path_join("test_mode_skip_preferences.json")
 	_write(skip_path, "{\"tuning\": {\"SNAP_PX\": 30}}\n")
 	m.live_prefs.preferences_path = skip_path
 	m._init_preferences()
@@ -106,7 +106,7 @@ func run() -> void:
 	await harness._view(Vector3(100, 75, 0), -30, -50, 1.4)
 
 	# 4. Bad file at start: built-ins hold and the status line says the problem.
-	var pref_path := m.out_dir.path_join("quick_preferences.json")
+	var pref_path := m.doc.out_dir.path_join("quick_preferences.json")
 	_write(pref_path, "{\"tuning\": {\"SNAP_PX\": ")
 	m.live_prefs.prefs = Preferences.new()
 	m.live_prefs.preferences_path = pref_path
@@ -191,7 +191,7 @@ func run() -> void:
 	_write(pref_path, "{\"tuning\": {\"DRAG_PX\": 6}}\n")
 	await _until(func(): return is_equal_approx(Tool.drag_px, 6.0))
 	m.set_tool("rect")
-	var n := m.ops.size()
+	var n := m.doc.ops.size()
 	await harness._drag_to(Vector3(0, 0, 0), 2)
 	await harness._button(true)
 	_write(pref_path, "{\"tuning\": {\"DRAG_PX\": 20}}\n")
@@ -201,10 +201,10 @@ func run() -> void:
 	await harness._wait_confirm()
 	harness._ok("changing DRAG_PX mid-gesture applies at once and the action completes cleanly",
 		is_equal_approx(Tool.drag_px, 20.0)
-		and m.ops.size() == n + 1
-		and m.ops.back()["type"] == "rect"
+		and m.doc.ops.size() == n + 1
+		and m.doc.ops.back()["type"] == "rect"
 		and not m.tools["rect"].in_gesture(),
-		[Tool.drag_px, m.ops.size() - n, m.tools["rect"].in_gesture()])
+		[Tool.drag_px, m.doc.ops.size() - n, m.tools["rect"].in_gesture()])
 
 	# 9. Default units changed while a model is open: open model keeps its units; File > New opens in new default.
 	m.set_units(Units.TEST_SPEC)
@@ -214,9 +214,9 @@ func run() -> void:
 	harness._ok("changing default units reports status and leaves open model's units alone",
 		m.ui_sync.text == "Preferences: default units in-dec:0.01" and m.measure.units == Units.TEST_SPEC,
 		[m.ui_sync.text, m.measure.units])
-	var new_model := m.out_dir.path_join("quick_prefs_new.FCStd")
+	var new_model := m.doc.out_dir.path_join("quick_prefs_new.FCStd")
 	m.files.switch_model(new_model, true)
-	await _until(func(): return m.opened)
+	await _until(func(): return m.doc.opened)
 	await _until(func(): return not m.measure.units_dirty)
 	harness._ok("File > New model opens in the preference's default units",
 		m.measure.units == "in-dec:0.01", m.measure.units)

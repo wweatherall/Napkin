@@ -32,14 +32,14 @@ func run() -> void:
 	await harness._drag_to(Vector3(300, 100, 0), 4); await harness._press()
 	await harness._drag_to(Vector3(200, 250, 0), 9); await harness._press()
 	await harness._wait_confirm()
-	var orig: Dictionary = m.ops.back().duplicate(true)
+	var orig: Dictionary = m.doc.ops.back().duplicate(true)
 	var rid: String = orig["id"]
 	harness._ok("placed click-click rectangle in -X/+Y quadrant before amend",
-		m.ops.size() == 1 and orig["size"] == [100.0, 150.0] and orig["corner"] == [-100.0, 0.0], orig)
+		m.doc.ops.size() == 1 and orig["size"] == [100.0, 150.0] and orig["corner"] == [-100.0, 0.0], orig)
 
 	await harness._type("200, 120\n")
 	await harness._wait_confirm()
-	var amended: Dictionary = m.ops.back()
+	var amended: Dictionary = m.doc.ops.back()
 	var pts: PackedVector3Array = m.pres.rects.get(rid, {}).get("pts", PackedVector3Array())
 	var lo := Vector3(INF, INF, INF)
 	var hi := -lo
@@ -47,7 +47,7 @@ func run() -> void:
 		lo = lo.min(p); hi = hi.max(p)
 	var draft_span := hi - lo
 	harness._ok("after-the-fact 200, 120 keeps ID/origin/plane/quadrant and updates draft and FreeCAD",
-		m.ops.size() == 1 and amended["id"] == rid and amended["plane"] == orig["plane"]
+		m.doc.ops.size() == 1 and amended["id"] == rid and amended["plane"] == orig["plane"]
 		and amended["size"] == [200.0, 120.0] and amended["corner"] == [-200.0, 0.0]
 		and is_equal_approx(draft_span.x, 200.0) and is_equal_approx(draft_span.y, 120.0)
 		and m.doc.confirmed_ids.has(rid) and m.rejections.reject_note == "",
@@ -55,9 +55,9 @@ func run() -> void:
 
 	await harness._type("80, 90\n")
 	await harness._wait_confirm()
-	var amended2: Dictionary = m.ops.back()
+	var amended2: Dictionary = m.doc.ops.back()
 	harness._ok("retyping 80, 90 a second time updates the same rectangle cleanly",
-		m.ops.size() == 1 and amended2["id"] == rid and amended2["plane"] == orig["plane"]
+		m.doc.ops.size() == 1 and amended2["id"] == rid and amended2["plane"] == orig["plane"]
 		and amended2["size"] == [80.0, 90.0] and amended2["corner"] == [-80.0, 0.0]
 		and m.doc.confirmed_ids.has(rid) and m.rejections.reject_note == "",
 		[amended2, m.doc.confirmed_ids.has(rid), m.rejections.reject_note])
@@ -69,24 +69,24 @@ func run() -> void:
 	await harness._type("300, 300\n")
 	await harness._wait_confirm()
 	harness._ok("pressing P switches to Push/Pull and returning to Rectangle does not amend old rect",
-		switched_to_push and m.ops.size() == 1 and m.ops.back()["size"] == [80.0, 90.0],
-		[switched_to_push, m.tool, m.ops.back()])
+		switched_to_push and m.doc.ops.size() == 1 and m.doc.ops.back()["size"] == [80.0, 90.0],
+		[switched_to_push, m.tool, m.doc.ops.back()])
 
 	# Undo after amending reverts in one step, and typing after undo does not resurrect or alter an earlier op.
 	await harness._drag_to(Vector3(0, 0, 0), 4); await harness._press()
 	await harness._drag_to(Vector3(60, 40, 0), 9); await harness._press()
 	await harness._type("70, 50\n")
 	await harness._wait_confirm()
-	var count_before_undo := m.ops.size()
+	var count_before_undo := m.doc.ops.size()
 	await harness._key_cmd(KEY_Z)
 	await harness._wait_confirm()
-	var count_after_undo := m.ops.size()
+	var count_after_undo := m.doc.ops.size()
 	await harness._type("100, 100\n")
 	await harness._wait_confirm()
 	harness._ok("undo after amend reverts in one step and typing afterwards does not resurrect or alter earlier op",
-		count_before_undo == 2 and count_after_undo == 1 and m.ops.size() == 1
-		and m.ops.back()["id"] == rid and m.ops.back()["size"] == [80.0, 90.0],
-		[count_before_undo, count_after_undo, m.ops])
+		count_before_undo == 2 and count_after_undo == 1 and m.doc.ops.size() == 1
+		and m.doc.ops.back()["id"] == rid and m.doc.ops.back()["size"] == [80.0, 90.0],
+		[count_before_undo, count_after_undo, m.doc.ops])
 
 	# 3. Rotated Rectangle (H129, T84): R toggle, tool switch reset, 3-click rotated rect, typed length/width, amend.
 	await harness._fresh("rect_rotated")
@@ -110,7 +110,7 @@ func run() -> void:
 	var label_width: String = m.tools["rect"].vcb_label()
 	await harness._press()
 	await harness._wait_confirm()
-	var rot_op: Dictionary = m.ops.back().duplicate(true)
+	var rot_op: Dictionary = m.doc.ops.back().duplicate(true)
 	var rot_pts: PackedVector3Array = m.pres.rects.get(rot_op.get("id", ""), {}).get("pts", PackedVector3Array())
 	var expected_pts := [Vector3(0, 0, 0), Vector3(80, 60, 0), Vector3(50, 100, 0), Vector3(-30, 40, 0)]
 	var pts_ok := rot_pts.size() == 4
@@ -119,7 +119,7 @@ func run() -> void:
 			if rot_pts[i].distance_to(expected_pts[i]) > 0.01:
 				pts_ok = false
 	harness._ok("3-click rotated rectangle draws rotated draft, emits x, and confirms in FreeCAD",
-		m.ops.size() == 1 and label_edge == "Length" and label_width == "Width"
+		m.doc.ops.size() == 1 and label_edge == "Length" and label_width == "Width"
 		and rot_op.has("x") and Vector3(rot_op["x"][0], rot_op["x"][1], rot_op["x"][2]).distance_to(Vector3(0.8, 0.6, 0)) < 0.01
 		and is_equal_approx(float(rot_op["size"][0]), 100.0) and is_equal_approx(float(rot_op["size"][1]), 50.0)
 		and pts_ok and m.doc.confirmed_ids.has(rot_op["id"]) and m.rejections.reject_note == "",
@@ -136,19 +136,19 @@ func run() -> void:
 	await harness._drag_to(Vector3(120, 60, 0), 6)
 	await harness._type("40\n")
 	await harness._wait_confirm()
-	var typed_op: Dictionary = m.ops.back().duplicate(true)
+	var typed_op: Dictionary = m.doc.ops.back().duplicate(true)
 	harness._ok("typing first-edge length and width commits rotated rectangle",
-		m.ops.size() == 2 and typed_op.has("x")
+		m.doc.ops.size() == 2 and typed_op.has("x")
 		and Vector3(typed_op["x"][0], typed_op["x"][1], typed_op["x"][2]).distance_to(Vector3(0.6, 0.8, 0)) < 0.01
 		and is_equal_approx(float(typed_op["size"][0]), 150.0) and is_equal_approx(float(typed_op["size"][1]), 40.0)
 		and m.doc.confirmed_ids.has(typed_op["id"]) and m.rejections.reject_note == "",
-		[m.ops.size(), typed_op, m.rejections.reject_note])
+		[m.doc.ops.size(), typed_op, m.rejections.reject_note])
 
 	await harness._type("200, 60\n")
 	await harness._wait_confirm()
-	var amended_rot: Dictionary = m.ops.back()
+	var amended_rot: Dictionary = m.doc.ops.back()
 	harness._ok("after-the-fact length, width amend preserves rotated axes",
-		m.ops.size() == 2 and amended_rot["id"] == typed_op["id"]
+		m.doc.ops.size() == 2 and amended_rot["id"] == typed_op["id"]
 		and amended_rot.get("x") == typed_op.get("x")
 		and is_equal_approx(float(amended_rot["size"][0]), 200.0) and is_equal_approx(float(amended_rot["size"][1]), 60.0)
 		and m.doc.confirmed_ids.has(typed_op["id"]) and m.rejections.reject_note == "",
@@ -191,7 +191,7 @@ func _check_amended_replay(id: String) -> void:
 func _check_journal_rebuild(id: String, gesture: Dictionary) -> void:
 	var document = m.doc
 	var presenter = m.pres
-	var model: String = m.model_path
+	var model: String = m.doc.model_path
 	var saved := func(): return document.pending_rev > 0 and document.saved_rev >= document.pending_rev
 	if not await harness._wait_until(saved, 5000, "Rectangle is saved before reopening"):
 		return
@@ -226,7 +226,7 @@ func _check_tilted_face() -> void:
 	tool.state = {"active": true, "origin": t.centre, "n": t.n, "x": b[0], "y": b[1], "on": harness.id("b1"),
 		"du": 0.0, "dv": 0.0, "rotated": false, "point_snap": false, "tilted": false, "xdir": Vector3.ZERO}
 	tool.commit_rect(30.0, 20.0)
-	var op: Dictionary = m.ops.back()      # as sent: FreeCAD may still answer (read before the wave)
+	var op: Dictionary = m.doc.ops.back()      # as sent: FreeCAD may still answer (read before the wave)
 	
 	var want: Vector3 = t.n
 	var got := Vector3(op.get("plane", {}).get("on", {}).get("normal", [9, 9, 9])[0], op.get("plane", {}).get("on", {}).get("normal", [9, 9, 9])[1], op.get("plane", {}).get("on", {}).get("normal", [9, 9, 9])[2])

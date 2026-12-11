@@ -73,5 +73,5 @@ func run() -> void:
 	await harness._type("-40\n")
 	await harness._wait_wave()
 	await harness._hold(20)
-	print("FXTEST done, ops: ", m.ops.size(), " | ", m.ui_sync.text)
+	print("FXTEST done, ops: ", m.doc.ops.size(), " | ", m.ui_sync.text)
 	harness.get_tree().quit()

@@ -16,20 +16,20 @@ func run() -> void:
 	# A failed save (T79): the indicator says why and stays (I54); closing asks Retry / Close without saving /
 	# Cancel and goes once the save lands (I55). The model sits in a folder of its own, made read-only.
 	harness._q_lap("save_failure")
-	var folder := m.out_dir.path_join("savefail_ro")
+	var folder := m.doc.out_dir.path_join("savefail_ro")
 	DirAccess.make_dir_recursive_absolute(folder)
 	OS.execute("chmod", ["755", folder])
 	m.files.switch_model(folder.path_join("quick_savefail.FCStd"), true)
-	await _until(func(): return m.opened, 20000)
-	m.ops.append_array(harness._plank(1, Vector3.ZERO, Vector3(300, 100, 18)))
+	await _until(func(): return m.doc.opened, 20000)
+	m.doc.ops.append_array(harness._plank(1, Vector3.ZERO, Vector3(300, 100, 18)))
 	m.doc.restore_counters()
 	m.doc.sync()
 	await harness._wait_confirm()
-	await _until(func(): return m.saved_rev >= m.pending_rev and m.pending_rev > 0)
+	await _until(func(): return m.doc.saved_rev >= m.doc.pending_rev and m.doc.pending_rev > 0)
 	harness._ok("a model in a writable folder saves", m.ui_saved.text == "Saved", m.ui_saved.text)
 
 	OS.execute("chmod", ["555", folder])
-	m.ops.append_array(harness._plank(2, Vector3(0, 200, 0), Vector3(300, 100, 18)))
+	m.doc.ops.append_array(harness._plank(2, Vector3(0, 200, 0), Vector3(300, 100, 18)))
 	m.doc.restore_counters()
 	m.doc.sync()
 	await harness._wait_confirm()
@@ -57,7 +57,7 @@ func run() -> void:
 	m.prompts.close_choice("retry")
 	await _until(func(): return m.prompts.close_done)
 	harness._ok("Retry once the folder is writable saves the latest revision and closes",
-		m.prompts.close_done and m.saved_rev == m.pending_rev and m.ui_saved.text == "Saved", [m.prompts.close_done, m.saved_rev, m.pending_rev, m.ui_saved.text, m.prompts.close_asked])
+		m.prompts.close_done and m.doc.saved_rev == m.doc.pending_rev and m.ui_saved.text == "Saved", [m.prompts.close_done, m.doc.saved_rev, m.doc.pending_rev, m.ui_saved.text, m.prompts.close_asked])
 	m.prompts.close_done = false
 	m.prompts.close_choice("discard")
 	harness._ok("Close without saving closes", m.prompts.close_done)

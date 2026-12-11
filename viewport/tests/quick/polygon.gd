@@ -31,7 +31,7 @@ func run() -> void:
 	await harness._button(true)
 	await harness._drag_to(Vector3(40, 0, 0), 6)
 	await harness._button(false)
-	var op: Dictionary = m.ops.back() if not m.ops.is_empty() else {}
+	var op: Dictionary = m.doc.ops.back() if not m.doc.ops.is_empty() else {}
 	harness._ok("press-drag-release makes a 6-sided polygon of radius 40 with a corner toward the cursor", op.get("type") == "polygon"
 		and op.get("sides") == 6 and is_equal_approx(op.get("radius", 0.0), 40.0) and Vector3(op.x[0], op.x[1], op.x[2]).is_equal_approx(Vector3(1, 0, 0)), op)
 	harness._ok("its draft has six corners", m.pres.rects.get(harness.id("r1"), {}).get("pts", []).size() == 6, m.pres.rects.keys())
@@ -48,15 +48,15 @@ func run() -> void:
 	await harness._type("2s\n")
 	await harness._type("100s\n")
 	harness._ok("side counts outside 3-64 are ignored", tool.sides == 8, tool.sides)
-	var count := m.ops.size()
+	var count := m.doc.ops.size()
 	var units_were: bool = m.measure.units_explicit
 	await harness._type("150\n")
-	harness._ok("a length before a gesture does nothing", m.ops.size() == count and m.measure.units_explicit == units_were and m.measure.vcb == "", m.measure.vcb)
+	harness._ok("a length before a gesture does nothing", m.doc.ops.size() == count and m.measure.units_explicit == units_were and m.measure.vcb == "", m.measure.vcb)
 	await harness._click_at(Vector3(200, 0, 0))
 	await harness._drag_to(Vector3(230, 0, 0), 4)
 	await harness._press()
-	harness._ok("click, move, click makes an 8-sided polygon", m.ops.size() == count + 1 and m.ops.back().get("sides") == 8
-		and is_equal_approx(m.ops.back().get("radius", 0.0), 30.0), m.ops.back())
+	harness._ok("click, move, click makes an 8-sided polygon", m.doc.ops.size() == count + 1 and m.doc.ops.back().get("sides") == 8
+		and is_equal_approx(m.doc.ops.back().get("radius", 0.0), 30.0), m.doc.ops.back())
 	await harness._push(Vector3(200, 0, 0), Vector3(200, 0, 60), "20")
 	await harness._wait_wave()
 	harness._ok("Push/Pull makes the octagonal board", absf(_volume("b2") - _area(8, 30) * 20) < 0.1, harness._bodies())
@@ -67,37 +67,37 @@ func run() -> void:
 	await harness._type("12s\n")
 	harness._ok("12s during a gesture changes the preview's sides and keeps the gesture", tool.busy() and tool.sides == 12 and m.overlay.mesh != null, tool.state)
 	await harness._type("3/4\"\n")
-	harness._ok("then a typed length commits that unrounded radius", not tool.busy() and m.ops.back().get("sides") == 12
-		and absf(m.ops.back().get("radius", 0.0) - 19.05) < 1e-9, m.ops.back())
+	harness._ok("then a typed length commits that unrounded radius", not tool.busy() and m.doc.ops.back().get("sides") == 12
+		and absf(m.doc.ops.back().get("radius", 0.0) - 19.05) < 1e-9, m.doc.ops.back())
 	# a direction three decimals can't hold: the op's corner is still where the cursor snapped
 	await harness._click_at(Vector3(300, 200, 0))
 	await harness._drag_to(Vector3(430, 270, 0), 4)
 	await harness._press()
-	var turned: Dictionary = m.ops.back()
+	var turned: Dictionary = m.doc.ops.back()
 	var corner := Vector3(300, 200, 0) + Vector3(turned.x[0], turned.x[1], turned.x[2]) * float(turned.radius)
 	harness._ok("the op's first corner is the point the radius was set at", corner.distance_to(Vector3(430, 270, 0)) < 0.001, [turned, corner])
 	await harness._click_at(Vector3(450, 100, 0))
 	await harness._key(KEY_ESCAPE)
 	harness._ok("Escape cancels the polygon gesture", not tool.busy(), tool.state)
 
-	count = m.ops.size()
+	count = m.doc.ops.size()
 	await harness._type("5")
 	await harness._click_at(Vector3(200, 150, 0))
 	await harness._type("20\n")
 	harness._ok("digits typed before the centre click, not entered, set the sides; the radius starts empty (William's steps)",
-		m.ops.size() == count + 1 and is_equal_approx(m.ops.back().get("radius", 0.0), 20.0) and m.ops.back().get("sides") == 5
-		and tool.sides == 5, [m.ops.back(), tool.sides, m.measure.vcb])
+		m.doc.ops.size() == count + 1 and is_equal_approx(m.doc.ops.back().get("radius", 0.0), 20.0) and m.doc.ops.back().get("sides") == 5
+		and tool.sides == 5, [m.doc.ops.back(), tool.sides, m.measure.vcb])
 	await harness._type("7\n")
 	harness._ok("a plain number + Return before a gesture sets the sides", tool.sides == 7 and not tool.busy() and m.measure.ui_value.text == "7",
 		[tool.sides, m.measure.ui_value.text])
 	var sides_were: int = tool.sides
-	count = m.ops.size()
+	count = m.doc.ops.size()
 	await harness._type("2")
 	await harness._click_at(Vector3(200, 150, 0))
 	await harness._type("20\n")
 	harness._ok("a side count outside 3-64 typed before the click is dropped, and the radius still starts empty",
-		m.ops.size() == count + 1 and is_equal_approx(m.ops.back().get("radius", 0.0), 20.0) and m.ops.back().get("sides") == sides_were,
-		[m.ops.back(), tool.sides, m.measure.vcb])
+		m.doc.ops.size() == count + 1 and is_equal_approx(m.doc.ops.back().get("radius", 0.0), 20.0) and m.doc.ops.back().get("sides") == sides_were,
+		[m.doc.ops.back(), tool.sides, m.measure.vcb])
 
 	# keys.gd: only a tool with accepts_idle gets characters before a gesture; hotkeys behave as before
 	var taken := {}
@@ -126,7 +126,7 @@ func run() -> void:
 	await harness._push(Vector3(60, 60, 18), Vector3(60, 60, 0), "-18")
 	await harness._wait_wave()
 	harness._ok("a polygon on a face cuts an exact through hole", absf(_volume("b1") - (300.0 * 200 * 18 - _area(6, 20) * 18)) < 0.1
-		and m.ops.back().get("through", false), harness._bodies())
+		and m.doc.ops.back().get("through", false), harness._bodies())
 	await _check_predictions()
 	await _check_tilted_face()
 	await _check_tilted_accepted()
@@ -204,7 +204,7 @@ func _check_tilted_face() -> void:
 	m.set_tool("polygon")
 	tool.state = {"active": true, "origin": t.centre, "n": t.n, "x": t.u, "on": harness.id("b1")}
 	tool.commit_polygon(30.0)
-	var op: Dictionary = m.ops.back()      # as sent: FreeCAD may still answer (read before the wave)
+	var op: Dictionary = m.doc.ops.back()      # as sent: FreeCAD may still answer (read before the wave)
 	var want: Vector3 = t.n
 	var got := Vector3(op.get("plane", {}).get("on", op.get("plane", {})).get("normal", [9, 9, 9])[0], op.get("plane", {}).get("on", op.get("plane", {})).get("normal", [9, 9, 9])[1], op.get("plane", {}).get("on", op.get("plane", {})).get("normal", [9, 9, 9])[2])
 	harness._ok("a polygon on a tilted board's face carries its unrounded direction (1e-5)",

@@ -22,17 +22,17 @@ func run() -> void:
 		m.tools["push"].tip().ends_with("Join into one solid · ⌥ separate piece"), m.tools["push"].tip())
 	await harness._key(KEY_ALT)
 	harness._ok("the Option pull tip shows separate piece", m.tools["push"].tip().begins_with("Separate piece"))
-	m.test_delay_ms = 400
+	m.doc.test_delay_ms = 400
 	await harness._type("20\n")
-	var separate: Dictionary = m.ops.back()
+	var separate: Dictionary = m.doc.ops.back()
 	var gesture := _draft_vertices(separate.id)
 	await harness._wait_wave()
-	var piece: String = m.ops.back().get("body", "")
+	var piece: String = m.doc.ops.back().get("body", "")
 	var pair: Array = harness._bodies().keys()
 	pair.sort()
-	harness._ok("Option makes a component of the board and its separate piece (A53)", m.ops.back().type == "new_board"
-		and m.ops.back().has("group") and pair.size() == 2 and m.sel.body_assembly.get(harness.id("b1"), "") != ""
-		and m.sel.body_assembly.get(harness.id("b1"), "") == m.sel.body_assembly.get(piece, "-"), [m.ops.back(), m.sel.body_assembly])
+	harness._ok("Option makes a component of the board and its separate piece (A53)", m.doc.ops.back().type == "new_board"
+		and m.doc.ops.back().has("group") and pair.size() == 2 and m.sel.body_assembly.get(harness.id("b1"), "") != ""
+		and m.sel.body_assembly.get(harness.id("b1"), "") == m.sel.body_assembly.get(piece, "-"), [m.doc.ops.back(), m.sel.body_assembly])
 	harness._ok("each keeps its own solid: 300 x 200 x 18 and 50 x 50 x 20",
 		is_equal_approx(harness._bodies()[harness.id("b1")]["volume_mm3"], 300.0 * 200 * 18)
 		and is_equal_approx(harness._bodies().get(piece, {}).get("volume_mm3", 0.0), 50.0 * 50 * 20), harness._bodies())
@@ -48,7 +48,7 @@ func run() -> void:
 	presenter._state_lru.clear()
 	m.redo()
 	harness._ok("Push/Pull redo draws the same draft as the gesture on a cache miss",
-		m.ops.back() == separate and not gesture.is_empty() and _draft_vertices(separate.id) == gesture)
+		m.doc.ops.back() == separate and not gesture.is_empty() and _draft_vertices(separate.id) == gesture)
 	await harness._wait_wave()
 	m.undo()
 	await harness._wait_wave()
@@ -56,7 +56,7 @@ func run() -> void:
 	await harness._drag_to(Vector3(125, 75, 18), 10); await harness._press()
 	await harness._drag_to(Vector3(125, 75, 30), 10)
 	var joined_tip: String = m.tools["push"].tip()
-	m.test_delay_ms = 400
+	m.doc.test_delay_ms = 400
 	await harness._type("20\n")
 	await harness._frames(2)
 	var b1_mesh := m.bodies_root.find_child(harness.id("b1"), true, false) as MeshInstance3D
@@ -67,23 +67,23 @@ func run() -> void:
 		and b1_shader.ends_with("confirm_wave_opaque.gdshader")
 		and b1_edges.material_override is ShaderMaterial,
 		[b1_mesh != null, b1_mesh.visible if b1_mesh != null else false, b1_edges != null and b1_edges.visible, b1_shader])
-	m.test_delay_ms = 0
+	m.doc.test_delay_ms = 0
 	await harness._wait_wave()
 	harness._ok("the default pull joins it into the board", joined_tip.ends_with("Join into one solid · ⌥ separate piece")
-		and harness._shown_ids() == [harness.id("b1")] and m.ops.back().type == "push_pull", [joined_tip, harness._shown_ids(), m.ops.back()])
+		and harness._shown_ids() == [harness.id("b1")] and m.doc.ops.back().type == "push_pull", [joined_tip, harness._shown_ids(), m.doc.ops.back()])
 	harness._ok("the joined bump adds 50 x 50 x 20", is_equal_approx(harness._bodies()[harness.id("b1")]["volume_mm3"], 300.0 * 200 * 18 + 50 * 50 * 20), harness._bodies()[harness.id("b1")]["volume_mm3"])
 	await harness._key(KEY_B)
 	await harness._rect(Vector3(200, 50, 18), Vector3(250, 100, 18), "40,40")
 	await harness._push(Vector3(220, 70, 18), Vector3(220, 70, 30), "10")
 	await harness._wait_wave()
-	harness._ok("with B, a separate board", harness._shown_ids().size() == 2 and not m.ops.back().has("group")
-		and m.sel.body_assembly.values().all(func(a): return a == ""), [harness._shown_ids(), m.ops.back()])
+	harness._ok("with B, a separate board", harness._shown_ids().size() == 2 and not m.doc.ops.back().has("group")
+		and m.sel.body_assembly.values().all(func(a): return a == ""), [harness._shown_ids(), m.doc.ops.back()])
 
 	presenter._states.clear()
 	presenter._state_lru.clear()
 	m.restore_history(separate.id)
 	harness._ok("restoring an older history path draws its Push/Pull draft at once",
-		m.ops.back() == separate and not gesture.is_empty() and _draft_vertices(separate.id) == gesture)
+		m.doc.ops.back() == separate and not gesture.is_empty() and _draft_vertices(separate.id) == gesture)
 	await harness._wait_wave()
 
 	await _pocket_floor_tie()
@@ -169,11 +169,11 @@ func _pocket_floor_tie() -> void:
 	await harness._rect(Vector3(40, 40, 18), Vector3(140, 100, 18), "100,60")
 	await harness._push(Vector3(90, 70, 18), Vector3(90, 70, 12), "-6")
 	await harness._wait_wave()
-	var pocket_a: String = m.ops.back().id
+	var pocket_a: String = m.doc.ops.back().id
 	# Start B on the remaining top so its plane is the top even where it overlaps A.
 	await harness._rect(Vector3(200, 90, 18), Vector3(100, 50, 18), "100,40")
 	await harness._wait_confirm()
-	var profile_b: Dictionary = m.ops.back()
+	var profile_b: Dictionary = m.doc.ops.back()
 
 	var over_a := Vector3(120, 70, 18)
 	var away_from_a := Vector3(170, 70, 18)
@@ -182,7 +182,7 @@ func _pocket_floor_tie() -> void:
 	var snapped: bool = push.state.get("snap", "") == "face behind"
 	await harness._type("-6\n")
 	await harness._wait_wave()
-	var cut: Dictionary = m.ops.back()
+	var cut: Dictionary = m.doc.ops.back()
 	harness._ok("typing -6 after a floor snap makes a measured cut", snapped and cut.type == "push_pull"
 		and is_equal_approx(cut.distance, -6.0) and not cut.has("to_face"), cut)
 	m.undo()
@@ -192,7 +192,7 @@ func _pocket_floor_tie() -> void:
 	snapped = push.state.get("snap", "") == "back face"
 	push.click(finish)
 	await harness._wait_wave()
-	cut = m.ops.back()
+	cut = m.doc.ops.back()
 	harness._ok("a back face snap sends through without a floor tie", snapped and cut.get("through", false)
 		and not cut.has("to_face"), cut)
 	m.undo()
@@ -200,7 +200,7 @@ func _pocket_floor_tie() -> void:
 
 	push.click(_aim_pocket(away_from_a, 8))
 	await harness._wait_wave()
-	cut = m.ops.back()
+	cut = m.doc.ops.back()
 	harness._ok("pushing out sends no floor tie", cut.get("distance", 0) > 0 and not cut.has("to_face"), cut)
 	m.undo()
 	await harness._wait_confirm()
@@ -209,7 +209,7 @@ func _pocket_floor_tie() -> void:
 	var free: bool = push.state.get("snap", "") == ""
 	push.click(finish)
 	await harness._wait_wave()
-	cut = m.ops.back()
+	cut = m.doc.ops.back()
 	harness._ok("an unsnapped pointer cut sends no floor tie", free and cut.get("distance", 0) < 0
 		and not cut.get("through", false) and not cut.has("to_face"), cut)
 	m.undo()
@@ -217,7 +217,7 @@ func _pocket_floor_tie() -> void:
 
 	push.click(_aim_pocket(over_a, -6))
 	await harness._wait_wave()
-	var tied_cut: Dictionary = m.ops.back()
+	var tied_cut: Dictionary = m.doc.ops.back()
 	var to_face: Dictionary = tied_cut.get("to_face", {})
 	var point: Array = to_face.get("point", [0, 0, 0])
 	harness._ok("a pointer cut ties profile B to the floor directly behind the grab",
@@ -253,7 +253,7 @@ func _pocket_floor_tie() -> void:
 	await harness._wait_confirm()
 	panel.hide()
 	var volume: float = harness._bodies().get(body, {}).get("volume_mm3", 0)
-	var edit: Dictionary = m.ops.back()
+	var edit: Dictionary = m.doc.ops.back()
 	harness._ok("deepening A to 10 mm deepens snapped B as well", edit.type == "property_edit"
 		and absf(volume - deep_volume) < 0.1, [edit, volume])
 
@@ -262,19 +262,19 @@ func _pocket_floor_tie() -> void:
 	m.undo()
 	await harness._wait_confirm()
 	volume = harness._bodies().get(body, {}).get("volume_mm3", 0)
-	harness._ok("undo removes the snapped pocket B", m.ops.back().id == profile_b.id
-		and absf(volume - (300.0 * 200 * 18 - 100.0 * 60 * 6)) < 0.1, [m.ops.back(), volume])
+	harness._ok("undo removes the snapped pocket B", m.doc.ops.back().id == profile_b.id
+		and absf(volume - (300.0 * 200 * 18 - 100.0 * 60 * 6)) < 0.1, [m.doc.ops.back(), volume])
 	m.redo()
 	m.ui.model_history_panel.choose_redo()  # B's alternative cuts share this fork
 	await harness._wait_confirm()
 	volume = harness._bodies().get(body, {}).get("volume_mm3", 0)
-	harness._ok("redo restores B and its floor reference", not to_face.is_empty() and m.ops.back() == tied_cut
-		and absf(volume - shallow_volume) < 0.1, [m.ops.back(), volume])
+	harness._ok("redo restores B and its floor reference", not to_face.is_empty() and m.doc.ops.back() == tied_cut
+		and absf(volume - shallow_volume) < 0.1, [m.doc.ops.back(), volume])
 	m.redo()
 	await harness._wait_confirm()
 	volume = harness._bodies().get(body, {}).get("volume_mm3", 0)
-	harness._ok("after redo, pocket B follows A's depth again", m.ops.back() == edit
-		and absf(volume - deep_volume) < 0.1, [m.ops.back(), volume])
+	harness._ok("after redo, pocket B follows A's depth again", m.doc.ops.back() == edit
+		and absf(volume - deep_volume) < 0.1, [m.doc.ops.back(), volume])
 
 
 func _aim_pocket(anchor: Vector3, distance: float) -> Vector2:
@@ -318,17 +318,17 @@ func _filleted_strip() -> void:
 		not off_plane.is_empty(), off_plane.size())
 	var start := harness._screen_of(Vector3(0, 65.25, 13.6625), Vector2.ZERO)
 	push.mouse_moved(start)
-	var before_ops := m.ops.size()
+	var before_ops := m.doc.ops.size()
 	push.click(start)
 	var finish := harness._screen_of(Vector3(-10, 65.25, 13.6625), Vector2.ZERO)
 	push.mouse_moved(finish)
 	var drag_dist: float = push.state.get("dist", 0.0)
 	push.click(finish)
-	if m.ops.size() > before_ops:
+	if m.doc.ops.size() > before_ops:
 		await harness._wait_wave()
 	harness._ok("pushing a thin flat strip between fillets creates an op",
-		m.ops.size() == before_ops + 1 and absf(drag_dist - 10.0) < 0.5,
-		[drag_dist, m.ops.size(), before_ops])
+		m.doc.ops.size() == before_ops + 1 and absf(drag_dist - 10.0) < 0.5,
+		[drag_dist, m.doc.ops.size(), before_ops])
 
 	# Pulling a box's bottom face after a float32-noisy cut leaves no seam edge at z=0 (H401)
 	var seam_ops := harness._plank(1, Vector3.ZERO, Vector3(96.8, 150.0, 22.0))

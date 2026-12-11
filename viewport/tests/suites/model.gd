@@ -76,6 +76,6 @@ func run() -> void:
 	await harness._key(KEY_D)
 	await harness._wait_confirm()
 	await harness._frames(5)
-	print("TEST oplog ops: ", m.ops.size(), "  last round trip ms: ", m.last_sync_ms)
+	print("TEST oplog ops: ", m.doc.ops.size(), "  last round trip ms: ", m.doc.last_sync_ms)
 	print("TEST status: ", m.ui_sync.text)
 	harness.get_tree().quit()

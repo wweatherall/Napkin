@@ -37,7 +37,7 @@ func run() -> void:
 	await harness._wait_wave()
 	var outside_cut := harness._bodies()
 	harness._ok("the outside hole cuts only the picked third station",
-		m.ops.back().get("outside", false) and row.all(func(b):
+		m.doc.ops.back().get("outside", false) and row.all(func(b):
 			return is_equal_approx(outside_cut[b].volume_mm3, (100.0 * 50 - (400 if b == copy_b else 0)) * 18)), outside_cut)
 	m.set_tool("push")
 	await harness._drag_to(Vector3(475, 25, 18), 4)
@@ -66,10 +66,10 @@ func _outside_stack() -> void:
 	await harness._rect(Vector3(172, 12, 18), Vector3(192, 32, 18), "20,20")
 	await harness._push(Vector3(182, 22, 18), Vector3(182, 22, 30), "12", true)
 	await harness._wait_wave()
-	var piece: String = m.ops.back().get("body", "")
+	var piece: String = m.doc.ops.back().get("body", "")
 	harness._ok("A52 Option adds one separate piece at the picked second station",
 		harness._shown_ids().size() == 5 and harness._bodies().get(piece, {}).get("volume_mm3", 0.0) == 4800.0
-		and m.sel.body_row.get(piece, "") == first and m.ops.back().get("outside", false), m.ops.back())
+		and m.sel.body_row.get(piece, "") == first and m.doc.ops.back().get("outside", false), m.doc.ops.back())
 	await harness._view(Vector3(350, 25, 18), -25, -55, 0.7)
 	await harness._rect(Vector3(322, 12, 18), Vector3(342, 32, 18), "20,20")
 	await harness._push(Vector3(332, 22, 18), Vector3(332, 22, 0), "-18")
@@ -92,7 +92,7 @@ func _outside_stack() -> void:
 	await harness._wait_wave()
 	var after := harness._bodies()
 	harness._ok("A52 the inside cut reaches all four boards and the outside hole stays",
-		not m.ops.back().get("outside", false) and [first, harness.id("b2"), third, harness.id("b4")].all(func(b):
+		not m.doc.ops.back().get("outside", false) and [first, harness.id("b2"), third, harness.id("b4")].all(func(b):
 			return after[b].volume_mm3 == moved[b].volume_mm3 - 7200.0)
 		and after[piece].world_bbox == moved[piece].world_bbox, after)
 
@@ -117,7 +117,7 @@ func _component_row() -> void:
 	await harness._wait_wave()
 	var after := harness._bodies()
 	harness._ok("I82(a) outside Move translates all six once",
-		row.all(func(b): return is_equal_approx(after[b].world_bbox[0], before[b].world_bbox[0] + 25)), m.ops.back())
+		row.all(func(b): return is_equal_approx(after[b].world_bbox[0], before[b].world_bbox[0] + 25)), m.doc.ops.back())
 	await harness._key_cmd(KEY_Z)
 	await harness._wait_wave()
 	m.set_tool("select")
@@ -134,7 +134,7 @@ func _component_row() -> void:
 		row.all(func(b): return is_equal_approx(after[b].volume_mm3, 120.0 * 50 * 18)), m.ui_sync.text)
 	await harness._view(top, -25, -60, 0.7)
 	await harness._rect(Vector3(182, 12, 18), Vector3(202, 32, 18), "20mm,20mm")
-	m.test_delay_ms = 600
+	m.doc.test_delay_ms = 600
 	await harness._push(Vector3(192, 22, 18), Vector3(192, 22, 0), "-18mm")
 	_check_sibling_drafts("I82(c) all five siblings show the cut while FreeCAD is still answering", -18.0)
 	await harness._wait_wave()
@@ -149,7 +149,7 @@ func _component_row() -> void:
 	harness._ok("A55 inside off-axis Move converts to Point link array and leaves the shape linked",
 		moved[member].row == original and moved[member].array != "" and moved[member].family == moved[original].family
 		and is_equal_approx(moved[member].world_bbox[1] - after[member].world_bbox[1], 80)
-		and row.all(func(b): return b == member or moved[b].world_bbox == after[b].world_bbox), m.ops.back())
+		and row.all(func(b): return b == member or moved[b].world_bbox == after[b].world_bbox), m.doc.ops.back())
 	await harness._key_cmd(KEY_Z)
 	await harness._wait_wave()
 	harness._ok("I82(d) one Undo restores array membership and position",
@@ -225,7 +225,7 @@ func _edit_end(end: Vector3, check_preview := false) -> void:
 		var mesh: Mesh = m.overlay.mesh
 		harness._ok("I82(c) the end drag draws along the whole row before committing",
 			mesh != null and mesh.get_aabb().size.x > 0.75)
-		m.test_delay_ms = 600
+		m.doc.test_delay_ms = 600
 	await harness._type("20mm\n")
 	if check_preview:
 		_check_sibling_drafts("I82(c) all five sibling end drafts persist until FreeCAD answers", 20.0)
@@ -233,7 +233,7 @@ func _edit_end(end: Vector3, check_preview := false) -> void:
 
 
 func _check_sibling_drafts(label: String, distance: float) -> void:
-	var op: Dictionary = m.ops.back()
+	var op: Dictionary = m.doc.ops.back()
 	var draft: Node3D = m.pres.drafts.get(op.id)
 	var placed := []
 	if draft != null:
@@ -241,7 +241,7 @@ func _check_sibling_drafts(label: String, distance: float) -> void:
 			var bounds: AABB = piece.mesh.get_aabb()
 			placed.append(snappedf(bounds.position.x * 1000.0, 0.01))
 	placed.sort()
-	harness._ok(label, m.in_flight and op.get("distance") == distance and placed.size() == 6
+	harness._ok(label, m.doc.in_flight and op.get("distance") == distance and placed.size() == 6
 		and range(1, 6).all(func(i): return is_equal_approx(placed[i] - placed[i - 1], 150.0)), [op, placed])
 
 

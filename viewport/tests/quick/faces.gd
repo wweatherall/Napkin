@@ -18,7 +18,7 @@ func run() -> void:
 	await harness._rect(Vector3(200, 0, 4), Vector3(220, 0, 14), "20,10")
 	await harness._push(Vector3(210, 0, 9), Vector3(210, 30, 9), "-200")
 	await harness._wait_wave()
-	var thru: Dictionary = m.ops.back()
+	var thru: Dictionary = m.doc.ops.back()
 	harness._ok("a cut typed to the far face is a through-cut (I24)", thru.get("through", false), thru)
 	await harness._view(Vector3(300, 100, 9), 40, -25, 0.8)
 	await harness._rect(Vector3(300, 50, 2), Vector3(300, 100, 12), "50,10")

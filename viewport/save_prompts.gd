@@ -31,7 +31,7 @@ func request_close() -> void:
 	if m.doc.begin_close():
 		close_now()
 		return
-	status.closing_save(m.model_path.get_file())
+	status.closing_save(m.doc.model_path.get_file())
 	_close_try += 1
 	var try_then := _close_try
 	# Tests allow the most load slack (4x): on an overloaded machine FreeCAD's save outlasts 10 s, the question
@@ -44,7 +44,7 @@ func request_close() -> void:
 
 func ask_close(reason: String) -> void:
 	_close_asking = true
-	var text := "%s couldn't be saved: %s.\nIts actions are kept in its journal beside the file." % [m.model_path.get_file(), reason]
+	var text := "%s couldn't be saved: %s.\nIts actions are kept in its journal beside the file." % [m.doc.model_path.get_file(), reason]
 	if m.test_mode:
 		close_asked.append(reason)
 		return
@@ -69,7 +69,7 @@ func close_choice(choice: String) -> void:
 	match choice:
 		"retry": request_close()
 		"discard":
-			print("NAPKIN closing without saving %s (rev %d not saved: %s)" % [m.model_path, m.doc.pending_rev, m.doc.save_error])
+			print("NAPKIN closing without saving %s (rev %d not saved: %s)" % [m.doc.model_path, m.doc.pending_rev, m.doc.save_error])
 			close_now()
 		_:
 			m.doc.cancel_close()
@@ -101,7 +101,7 @@ var outside_closed := 0            # tests: questions that automatically closed 
 
 
 func on_outside_waiting() -> void:
-	status.worker_message("FreeCAD saved %s - waiting for Napkin's last actions to land" % m.model_path.get_file())
+	status.worker_message("FreeCAD saved %s - waiting for Napkin's last actions to land" % m.doc.model_path.get_file())
 	_outside_try += 1
 	var try_then := _outside_try
 	get_tree().create_timer(OUTSIDE_SAVE_WAIT).timeout.connect(func() -> void:
@@ -110,17 +110,17 @@ func on_outside_waiting() -> void:
 
 
 func ask_outside() -> void:
-	if outside_question_model == m.model_path: return
+	if outside_question_model == m.doc.model_path: return
 	var reason := "they hadn't landed after %d s" % int(OUTSIDE_SAVE_WAIT)
 	if not m.client.connected or (m.worker.worker_pid > 0 and not OS.is_process_running(m.worker.worker_pid)):
 		reason = "the FreeCAD worker stopped"
 	elif m.doc.in_flight:
 		reason = "the FreeCAD worker hasn't answered for %d s (it may be stuck)" % int(OUTSIDE_SAVE_WAIT)
-	m.worker.log_worker("outside save of %s with actions pending: %s; asking" % [m.model_path, reason])
+	m.worker.log_worker("outside save of %s with actions pending: %s; asking" % [m.doc.model_path, reason])
 	var text := ("%s was saved in FreeCAD while Napkin still had actions on their way: %s.\n\n"
 		+ "Use FreeCAD's version: its file becomes the model; Napkin's unfinished actions stay in the journal.\n"
 		+ "Keep Napkin's: FreeCAD's file is first copied aside as %s.freecad-<time>.FCStd.") % [
-		m.model_path.get_file(), reason, m.model_path.get_file().get_basename()]
+		m.doc.model_path.get_file(), reason, m.doc.model_path.get_file().get_basename()]
 	_show_outside_question(text, reason)
 
 
@@ -128,17 +128,17 @@ func on_outside_failed(error: String) -> void:
 	_outside_try += 1
 	_outside_closed_model = ""
 	var reason := "couldn't open FreeCAD's save: " + error
-	m.worker.log_worker("outside save of %s: %s; asking" % [m.model_path, reason])
+	m.worker.log_worker("outside save of %s: %s; asking" % [m.doc.model_path, reason])
 	var text := ("%s was saved in FreeCAD, but Napkin couldn't open FreeCAD's save: %s.\n\n"
 		+ "Use FreeCAD's version: try opening it again.\n"
 		+ "Keep Napkin's: FreeCAD's file is first copied aside as %s.freecad-<time>.FCStd.") % [
-		m.model_path.get_file(), error, m.model_path.get_file().get_basename()]
+		m.doc.model_path.get_file(), error, m.doc.model_path.get_file().get_basename()]
 	_show_outside_question(text, reason)
 
 
 func on_outside_keep_failed(error: String) -> void:
 	status.sync_failed(error)
-	m.worker.log_worker("outside save of %s: %s" % [m.model_path, error])
+	m.worker.log_worker("outside save of %s: %s" % [m.doc.model_path, error])
 	_outside_try += 1
 	var try_then := _outside_try
 	# The macOS alert handles its choice on the same call stack. Reopen on the next turn.
@@ -157,7 +157,7 @@ func _show_outside_question(text: String, reason: String) -> void:
 	_outside_question_text = text
 	_outside_question_reason = reason
 	if m.test_mode:
-		outside_question_model = m.model_path
+		outside_question_model = m.doc.model_path
 		outside_asked.append(reason)
 		return
 	var title := "FreeCAD saved this model while Napkin was busy"
@@ -167,7 +167,7 @@ func _show_outside_question(text: String, reason: String) -> void:
 		return
 	var dlg := ConfirmationDialog.new()
 	_outside_dialog = dlg
-	outside_question_model = m.model_path
+	outside_question_model = m.doc.model_path
 	dlg.title = title
 	dlg.dialog_text = text
 	dlg.ok_button_text = "Use FreeCAD's version"
@@ -187,9 +187,9 @@ func dismiss_outside_question() -> void:
 
 
 func on_outside_actions_landed() -> void:
-	if outside_question_model != m.model_path: return
+	if outside_question_model != m.doc.model_path: return
 	dismiss_outside_question()
-	_outside_closed_model = m.model_path
+	_outside_closed_model = m.doc.model_path
 	if m.test_mode: outside_closed += 1
 
 
@@ -206,9 +206,9 @@ func on_reloaded(resp: Dictionary) -> void:
 	"""Report the outside save after its geometry is on screen."""
 	var n: int = resp.get("changed", []).size()
 	var dropped: int = resp.get("dropped", []).size()
-	var text := "↻ took FreeCAD's save of %s: %d board%s changed%s" % [m.model_path.get_file(), n, "" if n == 1 else "s",
+	var text := "↻ took FreeCAD's save of %s: %d board%s changed%s" % [m.doc.model_path.get_file(), n, "" if n == 1 else "s",
 		"" if dropped == 0 else "; %d Napkin action%s it didn't have kept in the journal" % [dropped, "" if dropped == 1 else "s"]]
-	if _outside_closed_model == m.model_path:
+	if _outside_closed_model == m.doc.model_path:
 		text += " (Napkin's actions landed while you were deciding, so the question closed)"
 	_outside_closed_model = ""
 	status.confirmed(text)
@@ -216,7 +216,7 @@ func on_reloaded(resp: Dictionary) -> void:
 
 func on_kept_mine(resp: Dictionary) -> void:
 	var aside = resp.get("aside")
-	var text := "kept Napkin's %s" % m.model_path.get_file()
+	var text := "kept Napkin's %s" % m.doc.model_path.get_file()
 	if aside is String and aside != "":
 		text += "; FreeCAD's save is beside it as %s" % aside.get_file()
 	status.confirmed(text)

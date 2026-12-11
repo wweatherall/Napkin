@@ -56,7 +56,7 @@ func _message_mismatch(issue: String, message) -> void:
 		push_error("NAPKIN message mismatch: " + issue)
 		if m.is_inside_tree(): m.get_tree().quit(1)
 		return
-	var model = message.get("model", m.model_path) if message is Dictionary else m.model_path
+	var model = message.get("model", m.doc.model_path) if message is Dictionary else m.doc.model_path
 	_mismatch_log.record_message(str(model), issue)
 
 
@@ -215,7 +215,7 @@ func _start_worker() -> void:
 	var config_folder := ProjectSettings.globalize_path("user://freecad")
 	var config_source := ""
 	if m.test_mode:
-		config_folder = m.out_dir.path_join("freecad")
+		config_folder = m.doc.out_dir.path_join("freecad")
 	elif OS.get_name() == "macOS":
 		config_source = OS.get_environment("HOME").path_join("Library/Preferences/FreeCAD/v1-1/user.cfg")
 	var args := _freecad_config_args(config_folder, config_source)

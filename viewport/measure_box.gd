@@ -108,9 +108,9 @@ func _is_opened() -> bool:
 
 
 func _send_units() -> void:
-	if m == null or m.client == null or m.model_path == "": return
+	if m == null or m.client == null or m.doc.model_path == "": return
 	units_seq += 1
-	m.client.send({"cmd": "set_units", "model": m.model_path, "units": units, "seq": units_seq})
+	m.client.send({"cmd": "set_units", "model": m.doc.model_path, "units": units, "seq": units_seq})
 
 
 func _notify_units_changed() -> void:
@@ -196,7 +196,7 @@ func on_reloaded(resp: Dictionary) -> void:
 
 func on_set_units_reply(resp: Dictionary) -> void:
 	if int(resp.get("seq", -1)) != units_seq: return
-	if m != null and resp.has("model") and String(resp["model"]) != m.model_path.simplify_path(): return
+	if m != null and resp.has("model") and String(resp["model"]) != m.doc.model_path.simplify_path(): return
 	if not resp.get("ok", false): return
 	units_dirty = false
 	var rev := int(resp.get("rev", 0))
@@ -345,7 +345,7 @@ func apply() -> void:
 		var uses_facts: bool = not raw and not count and (side_count or takes_length)
 		# A startup entry stays in the box until the worker provides the facts and the model's units.
 		if uses_facts and (waiting_for_startup_units or not Units.has_facts()):
-			length_pending = {"waiting_for_facts": true, "tool": tool, "model": m.model_path,
+			length_pending = {"waiting_for_facts": true, "tool": tool, "model": m.doc.model_path,
 				"state": active.state.duplicate(true), "text": vcb}
 			return
 		var seq_before := _doc_seq()
@@ -405,13 +405,13 @@ func apply() -> void:
 						if last is Dictionary and not is_same(last, previous):
 							action = {"id": last.id, "kind": last.type}
 						var values := [here.a_mm, here.b_mm] if pair_input else [here.mm]
-						mismatch_log.verify_length.call_deferred(m.client, m.model_path, action, Array(texts), du, values)
+						mismatch_log.verify_length.call_deferred(m.client, m.doc.model_path, action, Array(texts), du, values)
 			elif texts.size() != (2 if pair_input else 1):
 				if status != null:
 					status.quiet("Enter two lengths separated by a comma")
 			else:
 				length_id += 1
-				length_pending = {"request_id": length_id, "tool": tool, "model": m.model_path, "seq": m.seq,
+				length_pending = {"request_id": length_id, "tool": tool, "model": m.doc.model_path, "seq": m.doc.seq,
 					"state": active.state.duplicate(true), "suffix": suffix, "raw_txt": txt}
 				m.client.send({"cmd": "length", "request_id": length_id, "texts": Array(texts), "default_unit": du})
 				if status != null:
@@ -431,7 +431,7 @@ func apply_waiting_for_facts() -> void:
 	if not length_pending.get("waiting_for_facts", false): return
 	var pending := length_pending
 	length_pending = {}
-	if m.tool == pending.tool and m.model_path == pending.model and vcb == pending.text \
+	if m.tool == pending.tool and m.doc.model_path == pending.model and vcb == pending.text \
 			and m.tools[m.tool].state == pending.state:
 		apply()
 
@@ -442,7 +442,7 @@ func on_length(resp: Dictionary) -> void:
 	var pending := length_pending
 	length_pending = {}
 	var tool: String = m.tool
-	if tool != pending.tool or m.model_path != pending.model or m.seq != pending.seq: return
+	if tool != pending.tool or m.doc.model_path != pending.model or m.doc.seq != pending.seq: return
 	if m.tools[tool].state != pending.state: return
 	if not resp.get("ok", false):
 		if status != null:

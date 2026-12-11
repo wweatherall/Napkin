@@ -18,7 +18,7 @@ static func _volume(tris: PackedVector3Array) -> float:
 
 
 func _holes() -> Array:
-	return m.ops.filter(func(o): return o.type == "hole")
+	return m.doc.ops.filter(func(o): return o.type == "hole")
 
 
 func _draft_vertices(id: String) -> PackedVector3Array:
@@ -71,14 +71,14 @@ func run() -> void:
 	await harness._shot("hole_hover")
 
 	# One click: one op, drawn at once; FreeCAD's hole is where and how big the draft said (P21).
-	var before := m.ops.size()
-	m.test_delay_ms = 400
+	var before := m.doc.ops.size()
+	m.doc.test_delay_ms = 400
 	await harness._click_at(at)
 	var op: Dictionary = _holes().back() if not _holes().is_empty() else {}
 	var drilled_op := op
 	var drilled_id: String = op.get("id", "")
 	var gesture := _draft_vertices(drilled_id)
-	harness._ok("one click sends one hole op: #8, 4.4 mm, countersunk 8.1 mm at 82°, through", m.ops.size() == before + 1
+	harness._ok("one click sends one hole op: #8, 4.4 mm, countersunk 8.1 mm at 82°, through", m.doc.ops.size() == before + 1
 		and op.get("preset") == "#8" and op.get("diameter") == 4.4 and op.get("cut_type") == "countersink"
 		and op.get("cut_diameter") == 8.1 and op.get("cut_angle") == 82.0 and op.get("depth_type") == "through"
 		and op.get("face", {}).get("body") == b1, op)
@@ -112,7 +112,7 @@ func run() -> void:
 	presenter._state_lru.clear()
 	m.redo()
 	harness._ok("Hole redo draws the same draft as the gesture on a cache miss",
-		m.ops.back() == drilled_op and not gesture.is_empty() and _draft_vertices(drilled_id) == gesture)
+		m.doc.ops.back() == drilled_op and not gesture.is_empty() and _draft_vertices(drilled_id) == gesture)
 	await harness._wait_wave()
 	m.undo()
 	await harness._wait_wave()
@@ -142,7 +142,7 @@ func run() -> void:
 	presenter._state_lru.clear()
 	m.restore_history(drilled_id)
 	harness._ok("restoring the countersink branch draws its Hole draft at once",
-		m.ops.back() == drilled_op and not gesture.is_empty() and _draft_vertices(drilled_id) == gesture)
+		m.doc.ops.back() == drilled_op and not gesture.is_empty() and _draft_vertices(drilled_id) == gesture)
 	await harness._wait_wave()
 	# leave the strip as it was for other sections
 	tool.size = ""

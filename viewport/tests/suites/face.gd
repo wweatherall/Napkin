@@ -54,5 +54,5 @@ func run() -> void:
 	await harness._shot("S8_overview")
 	var f := FileAccess.open(m.shots_dir.path_join("draft_bboxes.json"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(m.draft_bboxes)); f.close()
-	print("FACETEST done, ops: ", m.ops.size(), " | ", m.ui_sync.text)
+	print("FACETEST done, ops: ", m.doc.ops.size(), " | ", m.ui_sync.text)
 	harness.get_tree().quit()

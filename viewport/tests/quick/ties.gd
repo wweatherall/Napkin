@@ -25,13 +25,13 @@ func run() -> void:
 	await harness._drag_to(Vector3(100, 30, 10), 8)
 	await harness._press()
 	await harness._drag_to(Vector3(200, 30, 20), 10)
-	m.test_delay_ms = int(1000 * harness._test_slack)   # under load two frames can outlast a short delay
+	m.doc.test_delay_ms = int(1000 * harness._test_slack)   # under load two frames can outlast a short delay
 	await harness._press()
 	await harness._frames(2)
 	harness._ok("drafts first: fitting b1 to b2 shows a draft tie chain before FreeCAD answers (G01)",
-		m.ops.back().type == "fit" and m.pres.ties.draft_count() == 1 and m.pres.ties.visible_count() == 1,
-		[m.ops.back(), m.pres.ties.draft_count(), m.pres.ties.visible_count()])
-	m.test_delay_ms = 0
+		m.doc.ops.back().type == "fit" and m.pres.ties.draft_count() == 1 and m.pres.ties.visible_count() == 1,
+		[m.doc.ops.back(), m.pres.ties.draft_count(), m.pres.ties.visible_count()])
+	m.doc.test_delay_ms = 0
 	await harness._wait_wave()
 	harness._ok("confirmed fit promotes the draft tie to a live tie",
 		m.pres.ties.live_count() == 1 and m.pres.ties.draft_count() == 0,
@@ -74,7 +74,7 @@ func run() -> void:
 	m.sel.hover_body = ""
 	m.sel.set_selection([b2])
 	m.sel.delete_selected()
-	var want_seq := m.seq
+	var want_seq := m.doc.seq
 	var got := [false]
 	var cb := func(s: int):
 		if s >= want_seq: got[0] = true

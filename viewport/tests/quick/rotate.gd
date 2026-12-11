@@ -24,7 +24,7 @@ func _start(centre: Vector3, start: Vector3) -> void:
 
 
 func _last_rotate() -> Dictionary:
-	var ops: Array = m.ops
+	var ops: Array = m.doc.ops
 	for i in range(ops.size() - 1, -1, -1):
 		if ops[i].type == "rotate": return ops[i]
 	return {}
@@ -147,12 +147,12 @@ func run() -> void:
 	m.tools["rotate"].axis_lock = -1
 
 	# Esc during the turn leaves nothing behind.
-	var count := m.ops.size()
+	var count := m.doc.ops.size()
 	await _start(Vector3(0, 0, 18), Vector3(100, 0, 18))
 	await harness._drag_to(Vector3(0, 100, 18), 4)
 	await harness._key(KEY_ESCAPE)
-	harness._ok("Esc cancels the turn: no op, no draft", m.ops.size() == count and not m.tools["rotate"].in_gesture(),
-		[m.ops.size(), count])
+	harness._ok("Esc cancels the turn: no op, no draft", m.doc.ops.size() == count and not m.tools["rotate"].in_gesture(),
+		[m.doc.ops.size(), count])
 
 	# A drawing turns with its outline at once (profiles.gd turned_op), and FreeCAD agrees.
 	await harness._fresh("rotate_drawing", [], true)
@@ -299,7 +299,7 @@ func _check_drawing_replay(id: String, want: Array, corners: Callable, document,
 
 
 func _check_drawing_journal(id: String, want: Array, corners: Callable, document) -> void:
-	var model: String = m.model_path
+	var model: String = m.doc.model_path
 	var saved := func(): return document.pending_rev > 0 and document.saved_rev >= document.pending_rev
 	if not await harness._wait_until(saved, 5000, "turned drawing is saved before reopening"):
 		return

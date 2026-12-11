@@ -25,44 +25,14 @@ const ProfileLibrary := preload("res://profile_library.gd")
 const Tool := preload("res://tools/tool.gd")
 
 # ---------------- state ----------------
-# The model's actions and their sync with FreeCAD live in the document controller (document.gd, A31, T39). These
-# names forward to it; the ops setter installs a list for loading and tests.
+# The model's actions and their sync with FreeCAD live in the document controller (document.gd, A31, T39): callers
+# read `m.doc.ops`, `m.doc.seq`, ...; `m.doc.replace_ops(list)` installs a list for loading and tests.
 const Document := preload("res://document.gd")
 var doc: Document = Document.new()
 var status := Status.new()
 var mismatch_log := preload("res://mismatch_log.gd").new()
 var files := ModelFiles.new(self, doc, status)
 var appearance = load("res://appearance.gd").new(doc, _beside_project)
-var ops: Array:
-	get: return doc.ops
-	set(v): doc.replace_ops(v)
-var counters: Dictionary:
-	get: return doc.counters
-var seq: int:
-	get: return doc.seq
-var in_flight: bool:
-	get: return doc.in_flight
-var dirty: bool:
-	get: return doc.dirty
-var last_sync_ms: int:
-	get: return doc.last_sync_ms
-var model_path: String:       # the FreeCAD file: the model itself (A21)
-	get: return doc.model_path
-	set(v): doc.model_path = v
-var out_dir: String:
-	get: return doc.out_dir
-	set(v): doc.out_dir = v
-var confirmed_ids: Dictionary:  # op ids FreeCAD has already confirmed
-	get: return doc.confirmed_ids
-var opened: bool:             # the worker has answered our "open"
-	get: return doc.opened
-var pending_rev: int:
-	get: return doc.pending_rev
-var saved_rev: int:
-	get: return doc.saved_rev
-var test_delay_ms: int:       # test hook: ask the worker to sit on its answer
-	get: return doc.test_delay_ms
-	set(v): doc.test_delay_ms = v
 var menus = load("res://menus.gd").new(self, doc, files.switch_model)
 var ui = load("res://ui.gd").new(self)
 var level_trail: ScrollContainer
@@ -176,8 +146,8 @@ func _read_args(args: PackedStringArray) -> int:
 	"""Set what the command line asks for; returns --port's number (a worker already running there, tests), else -1."""
 	var port := -1
 	for a in args:
-		if a.begins_with("--model="): model_path = a.substr(8)
-		elif a.begins_with("--out="): out_dir = _from_launch_dir(a.substr(6))
+		if a.begins_with("--model="): doc.model_path = a.substr(8)
+		elif a.begins_with("--out="): doc.out_dir = _from_launch_dir(a.substr(6))
 		elif a.begins_with("--drawing="): drawing_script = a.substr(10)
 		elif a.begins_with("--shots="): shots_dir = _from_launch_dir(a.substr(8))
 		elif a.begins_with("--port="): port = int(a.substr(7))
@@ -210,11 +180,11 @@ func _ready() -> void:
 	# The app redraws only when something on screen changes (project.godot, William 2026-12-06: idle Napkin used half a
 	# core). Tests keep drawing every frame, as their timing and shots were tuned for.
 	if test_mode: OS.low_processor_usage_mode = false
-	files.out_root = out_dir if out_dir != "" else ProjectSettings.globalize_path("user://out")
-	if model_path == "":
-		model_path = (files.out_root + "/model.FCStd") if test_mode else files._last_model()
-	out_dir = files.out_root if test_mode else files._out_for(model_path)
-	DirAccess.make_dir_recursive_absolute(out_dir)
+	files.out_root = doc.out_dir if doc.out_dir != "" else ProjectSettings.globalize_path("user://out")
+	if doc.model_path == "":
+		doc.model_path = (files.out_root + "/model.FCStd") if test_mode else files._last_model()
+	doc.out_dir = files.out_root if test_mode else files._out_for(doc.model_path)
+	DirAccess.make_dir_recursive_absolute(doc.out_dir)
 	if drawing_script == "" and not test_mode:
 		drawing_script = _beside_project("worker/drawing.py")
 	if port < 0:
@@ -247,7 +217,7 @@ func _ready() -> void:
 	menus.bind_feedback(feedback.open)
 	menus.make_menus()
 	files._set_title()
-	if not test_mode: files._remember_model(model_path)
+	if not test_mode: files._remember_model(doc.model_path)
 	client = WorkerClient.new()
 	client.message_check = worker.new_message_check()
 	add_child(client)
@@ -266,8 +236,8 @@ func _ready() -> void:
 	files.model_resetting.connect(properties.invalidate)
 	global_history.row_hovered.connect(properties.outline_history_step)
 	doc.sync_started.connect(_on_sync_started)
-	doc.sync_started.connect(func(): pres.rebuild_guides(ops))
-	doc.sync_started.connect(func(): pres.profiles.apply_drawing_edits(ops, doc.consumed_rects()))
+	doc.sync_started.connect(func(): pres.rebuild_guides(doc.ops))
+	doc.sync_started.connect(func(): pres.profiles.apply_drawing_edits(doc.ops, doc.consumed_rects()))
 	if true_latency:
 		doc.sent.connect(func(n: int): sent_clock[n] = movie_clock)
 		doc.defer_sync_reply = _hold_recorded_reply
@@ -685,7 +655,7 @@ func _history_affected(op: Dictionary) -> Array:
 func restore_history(node: String) -> void:
 	# Leave the unfinished gesture only if the document can select the requested step.
 	if doc.restore(node, func(): set_tool(tool)):
-		status.waiting("● Restoring history… (%d ops)" % ops.size())
+		status.waiting("● Restoring history… (%d ops)" % doc.ops.size())
 
 
 func _on_sync_started() -> void:
@@ -728,7 +698,7 @@ func _on_hello(resp: Dictionary) -> void:
 	if presets is Dictionary: ProfileLibrary.presets = presets
 	if resp.get("holes") is Dictionary: tools["hole"].set_presets(resp["holes"])
 	_init_preferences()
-	if not opened and not measure.units_user_set:
+	if not doc.opened and not measure.units_user_set:
 		measure.units = measure.default_units()
 	tools["polygon"].apply_waiting_for_sides()
 	menus.update_units_menu()
@@ -793,7 +763,7 @@ var op_contracts: Dictionary = {}   # op_type -> {"creates", "refers_to"} from h
 
 
 func _on_link_down() -> void:
-	if worker.worker_pid > 0 or opened:
+	if worker.worker_pid > 0 or doc.opened:
 		status.worker_message("● lost the FreeCAD worker - reconnecting")
 
 
@@ -866,8 +836,8 @@ func _run_drawing_script() -> void:
 	if worker.freecad_path != "" and FileAccess.file_exists(worker.freecad_path.get_base_dir().path_join("python")):
 		python = worker.freecad_path.get_base_dir().path_join("python")
 	var t0 := Time.get_ticks_msec()
-	var outdir := out_dir                   # this model's, even if the window switches model meanwhile
-	var proc := OS.execute_with_pipe(python, [drawing_script, outdir, model_path], false)
+	var outdir: String = doc.out_dir                   # this model's, even if the window switches model meanwhile
+	var proc := OS.execute_with_pipe(python, [drawing_script, outdir, doc.model_path], false)
 	if proc.is_empty():
 		status.drawing("✗ drawing failed: couldn't start %s" % python)
 		return

@@ -78,5 +78,5 @@ func run() -> void:
 	await harness._shot("M6_overview")
 	var f := FileAccess.open(m.shots_dir.path_join("draft_bboxes.json"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(m.draft_bboxes)); f.close()
-	print("MIRRORTEST done, ops: ", m.ops.size(), " | ", m.ui_sync.text)
+	print("MIRRORTEST done, ops: ", m.doc.ops.size(), " | ", m.ui_sync.text)
 	harness.get_tree().quit()

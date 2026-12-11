@@ -17,7 +17,7 @@ func run() -> void:
 	await harness._click_at(Vector3.ZERO)
 	await harness._key(KEY_A)
 	_check_mode("Centre Arc")
-	harness._ok("changing arc mode cancels the gesture", not m.tools.arc.busy() and m.ops.is_empty())
+	harness._ok("changing arc mode cancels the gesture", not m.tools.arc.busy() and m.doc.ops.is_empty())
 	await harness._key(KEY_A)
 	_check_mode("2-Point Arc")
 	await harness._click_at(Vector3.ZERO)
@@ -27,7 +27,7 @@ func run() -> void:
 		and absf(m.tools.arc.state.first.distance_to(m.tools.arc.state.second) - 100.0) < 0.001, m.tools.arc.state)
 	await harness._drag_to(Vector3(50, 24, 0), 6)
 	await harness._type("20\n")
-	var arc: Dictionary = m.ops.back()
+	var arc: Dictionary = m.doc.ops.back()
 	harness._ok("typed 20 mm bulge saves its exact halfway point and ends the gesture",
 		arc.type == "arc" and absf((_xyz(arc.mid) - _chord_mid(arc)).length() - 20.0) < 0.001
 		and not m.tools.arc.busy(), arc)
@@ -72,12 +72,12 @@ func run() -> void:
 	await harness._drag_to(Vector3(190, 30, 0), 4)
 	await harness._type("25r\n")
 	harness._ok("radius shorter than half the chord is refused with a status note",
-		m.ops.size() == 1 and m.ui_sync.text == "Radius must be at least half the chord", m.ui_sync.text)
+		m.doc.ops.size() == 1 and m.ui_sync.text == "Radius must be at least half the chord", m.ui_sync.text)
 	await harness._type("50 R\n")
-	arc = m.ops.back()
+	arc = m.doc.ops.back()
 	var half := _xyz(arc.end).distance_to(_xyz(arc.plane.origin)) * 0.5
 	var sag := 50.0 - sqrt(2500.0 - half * half)
-	harness._ok("typed radius gives the minor arc on the cursor side", m.ops.size() == 2
+	harness._ok("typed radius gives the minor arc on the cursor side", m.doc.ops.size() == 2
 		and absf(_xyz(arc.mid).y - _chord_mid(arc).y - sag) < 0.001, arc)
 	await harness._wait_confirm()
 
@@ -87,13 +87,13 @@ func run() -> void:
 	await harness._type("30\n")
 	harness._ok("typed centre radius advances to Angle", m.measure.ui_label.text == "Angle")
 	await harness._type("360\n")
-	harness._ok("a full sweep is refused", m.ops.size() == 2 and m.tools.arc.busy())
+	harness._ok("a full sweep is refused", m.doc.ops.size() == 2 and m.tools.arc.busy())
 	await harness._type("90\n")
-	arc = m.ops.back()
+	arc = m.doc.ops.back()
 	var centre := Vector3(280, 0, 0)
 	var radial := _xyz(arc.plane.origin) - centre
 	harness._ok("Centre Arc saves a typed positive 90-degree sweep and radius",
-		m.ops.size() == 3 and absf(radial.length() - 30.0) < 0.01
+		m.doc.ops.size() == 3 and absf(radial.length() - 30.0) < 0.01
 		and _xyz(arc.mid).distance_to(centre + radial.rotated(Vector3.BACK, PI / 4)) < 0.02
 		and _xyz(arc.end).distance_to(centre + radial.rotated(Vector3.BACK, PI / 2)) < 0.02, arc)
 	await harness._view(Vector3(180, 120, 0), -30, -50, 1.0)
@@ -102,12 +102,12 @@ func run() -> void:
 	await harness._drag_to(Vector3(180, 165, 0), 4)
 	await harness._drag_to(Vector3(140, 125, 0), 4)
 	await harness._click_at(Vector3(180, 85, 0))
-	arc = m.ops.back()
-	harness._ok("a mouse sweep crosses 180 degrees continuously", m.ops.size() == 4
+	arc = m.doc.ops.back()
+	harness._ok("a mouse sweep crosses 180 degrees continuously", m.doc.ops.size() == 4
 		and _xyz(arc.mid).x < 180 and _xyz(arc.mid).y > 125, arc)
 	await harness._click_at(Vector3(280, 100, 0))
 	await harness._key(KEY_ESCAPE)
-	harness._ok("Escape ends the gesture and retains Centre Arc", m.ops.size() == 4
+	harness._ok("Escape ends the gesture and retains Centre Arc", m.doc.ops.size() == 4
 		and not m.tools.arc.busy() and m.tools.arc.tip() == "Centre Arc")
 
 	await harness._fresh("arc_face", harness._plank(1, Vector3.ZERO, Vector3(100, 100, 20)))
@@ -128,7 +128,7 @@ func run() -> void:
 	await harness._push(Vector3(30, 45, 20), Vector3(30, 45, 35), "10")
 	await harness._wait_wave()
 	var body: Dictionary = harness._bodies().get(harness.id("b1"), {})
-	harness._ok("FreeCAD joins just the exact curved region", m.ops.back().target.has("region")
+	harness._ok("FreeCAD joins just the exact curved region", m.doc.ops.back().target.has("region")
 		and absf(body.get("volume_mm3", 0.0) - (200000.0 + area * 10.0)) < 0.2, body)
 	await _rounded_corner()
 	await _angled_corner()
@@ -164,7 +164,7 @@ func _rounded_corner() -> void:
 	harness._ok("bulge 20 px from tangent midpoint is tangent",
 		m.tools.arc.state.get("tangent", false) and m.ui_tip.text == "Tangent at corner", m.tools.arc.state)
 	await harness._press()
-	var arc: Dictionary = m.ops.back()
+	var arc: Dictionary = m.doc.ops.back()
 	harness._ok("clicking the tangent arc saves both edge snaps and the tangent midpoint", arc.type == "arc"
 		and arc.snap_start and arc.snap_end and _xyz(arc.mid).distance_to(tangent_mid) < 0.001, arc)
 	await harness._wait_confirm()
@@ -176,7 +176,7 @@ func _rounded_corner() -> void:
 	await harness._drag_to(corner_hit, 4)
 	var predicted: float = m.tools.push.hover.get("region", {}).get("area", 0.0)
 	await harness._push(corner_hit, Vector3(5, 5, 0), "-20")
-	var cut: Dictionary = m.ops.back()
+	var cut: Dictionary = m.doc.ops.back()
 	harness._ok("corner Push/Pull immediately drafts a through-cut of the bounded cell",
 		cut.get("through", false) and cut.target.has("region") and m.pres.drafts.has(cut.id), cut)
 	await harness._wait_wave()
@@ -208,14 +208,14 @@ func _angled_corner() -> void:
 	var corner: Dictionary = m.tools.arc.state.get("corner", {})
 	var largest: float = minf(corner.from.length(), corner.to.length()) * tan(corner.half_angle) \
 		if not corner.is_empty() else 0.0
-	var ops_before: int = m.ops.size()
+	var ops_before: int = m.doc.ops.size()
 	await harness._type("5000r\n")
 	harness._ok("a fillet radius too big for the corner says the largest that fits",
-		m.ops.size() == ops_before and m.tools.arc.busy()
+		m.doc.ops.size() == ops_before and m.tools.arc.busy()
 		and m.ui_sync.text == "Radius must be at most %s for this corner" % m.tool_ctx.ui.format_length(largest, true),
 		[m.ui_sync.text, largest])
 	await harness._type("50r\n")
-	var arc: Dictionary = m.ops.back()
+	var arc: Dictionary = m.doc.ops.back()
 	tangent_mid = Vector3(100, 50, 0) - Vector3(2, 1, 0).normalized() * 50.0
 	harness._ok("50r moves both endpoints of the non-square corner fillet",
 		arc.type == "arc" and _xyz(arc.plane.origin).distance_to(Vector3(100, 0, 0)) < 0.001
@@ -234,7 +234,7 @@ func _angled_corner() -> void:
 	await harness._click_at(Vector3(60, 0.25, 0))
 	await harness._click_at(Vector3(54, 72, 0))
 	await harness._type("90r\n")
-	arc = m.ops.back()
+	arc = m.doc.ops.back()
 	harness._ok("typing the largest radius the message names places the fillet",
 		arc.type == "arc" and _xyz(arc.plane.origin).distance_to(Vector3(180, 0, 0)) < 0.001
 		and _xyz(arc.end).distance_to(Vector3(108, 144, 0)) < 0.001, [arc, m.ui_sync.text])
@@ -269,11 +269,11 @@ func _ground_mixed_loop() -> void:
 		hover.get("region", {}))
 	await harness._push(Vector3(50, 50, 0), Vector3(50, 50, 30), "25")
 	await harness._wait_wave()
-	var bid: String = m.ops.back().get("body", "")
+	var bid: String = m.doc.ops.back().get("body", "")
 	var body: Dictionary = harness._bodies().get(bid, {})
 	var bbox: Array = body.get("world_bbox", [0, 0, 0, 0, 0, 0])
 	harness._ok("pushed ground mixed loop confirms with exact height and volume",
-		m.ops.back().target.has("region") and not body.is_empty()
+		m.doc.ops.back().target.has("region") and not body.is_empty()
 		and absf(float(bbox[5]) - float(bbox[2]) - 25.0) < 0.05
 		and absf(float(body.get("volume_mm3", 0.0)) - expected_area * 25.0) < 0.5, body)
 
@@ -328,7 +328,7 @@ func _same_as_last_corner() -> void:
 	var opp_mid := Vector3(600.0 - middle, middle, 20)
 	await _move_by(opp_mid, Vector2(-20, 0))
 	await harness._press()
-	var opp: Dictionary = m.ops.back()
+	var opp: Dictionary = m.doc.ops.back()
 	var origin := _xyz(opp.plane.on.point if opp.plane.has("on") else opp.plane.origin)
 	var chord := _xyz(opp.end) - origin
 	var h := (_xyz(opp.mid) - (origin + chord * 0.5)).length()

@@ -776,7 +776,7 @@ func check_confirmed_drafts(statuses: Array, data: Array) -> void:
 		if typeof(st) == TYPE_DICTIONARY and String(st.get("status", "")) != "ok":
 			ties.forget_draft(String(st.get("id", "")))
 	if mismatch_log != null and mismatch_log.enabled(m.test_mode):
-		mismatch_log.compare_boards(m.model_path, _draft_bodies, statuses, data)
+		mismatch_log.compare_boards(m.doc.model_path, _draft_bodies, statuses, data)
 
 
 func apply_sync(result: Dictionary, rejections: Rejections, status: Status) -> String:

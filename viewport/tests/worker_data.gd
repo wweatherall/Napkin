@@ -4,22 +4,23 @@ extends RefCounted
 const ModelFiles := preload("res://model_files.gd")
 const Units := preload("res://units.gd")
 const WorkerProcess := preload("res://worker_process.gd")
+const Document := preload("res://document.gd")
 
 
 class TestWindow extends Node:
 	var test_mode := true
-	var out_dir := ""
+	var doc := Document.new()
 	var client: Node
 	func _beside_project(path: String) -> String: return ModelFiles._beside_project(path)
 
 
 static func hello() -> Dictionary:
 	var window := TestWindow.new()
-	window.out_dir = OS.get_environment("TESTDIR")
-	if window.out_dir == "":
-		window.out_dir = ModelFiles._beside_project("worker/replay.py").get_base_dir().path_join("../scratch/worker-data-%d" % OS.get_process_id()).simplify_path()
+	window.doc.out_dir = OS.get_environment("TESTDIR")
+	if window.doc.out_dir == "":
+		window.doc.out_dir = ModelFiles._beside_project("worker/replay.py").get_base_dir().path_join("../scratch/worker-data-%d" % OS.get_process_id()).simplify_path()
 	var worker := WorkerProcess.new(window)
-	worker.worker_log = window.out_dir.path_join("worker.log")
+	worker.worker_log = window.doc.out_dir.path_join("worker.log")
 	var port := worker.resolve_port(worker.pick_worker())
 	var reply = worker.hello(port) if port > 0 else null
 	# This isolated worker has never opened a model.
