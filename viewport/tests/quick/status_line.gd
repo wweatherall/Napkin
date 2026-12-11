@@ -121,21 +121,21 @@ func _length() -> void:
 	m.doc.sync_started.connect(func(): during_sync.assign(_sample()), CONNECT_ONE_SHOT)
 	_type("1ft^1")
 	_line("worker length evaluation clears the last confirmation's green", "Evaluating length…")
-	var evaluated: bool = await harness.until(func(): return m.length_pending.is_empty())
+	var evaluated: bool = await harness.until(func(): return m.measure.length_pending.is_empty())
 	if await harness._wait_confirm():
 		harness._ok("an evaluated length produces an amber draft",
 			evaluated and during_sync == ["● draft - FreeCAD catching up (3 ops)", WAITING], during_sync)
 		_line("the draft from the evaluated length is confirmed in green", _confirmed(), CONFIRMED)
 
 	_type("badlength")
-	var declined: bool = await harness.until(func(): return m.length_pending.is_empty())
+	var declined: bool = await harness.until(func(): return m.measure.length_pending.is_empty())
 	harness._ok("the worker returns the invalid length", declined)
 	_line("the worker's length error is red", BAD_LENGTH, ERROR)
 
 	_type("badlength")
 	m._say_rejection("keep this refusal visible")
 	_line("the rejection takes the line during a length request", "✗ rejected keep this refusal visible", ERROR)
-	declined = await harness.until(func(): return m.length_pending.is_empty())
+	declined = await harness.until(func(): return m.measure.length_pending.is_empty())
 	harness._ok("the second length answer arrived", declined)
 	_line("the late length error leaves the rejection visible", "✗ rejected keep this refusal visible", ERROR)
 	m.reject_note = ""

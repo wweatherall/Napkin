@@ -14,18 +14,18 @@ func run() -> void:
 	await harness._view(Vector3(200, 100, 0), -30, -45, 1.6)
 	await harness._grab(Vector3(0, 25, 18))
 	await harness._drag_to(Vector3(80, 25, 18), 6)
-	var asked := m.length_id
+	var asked := m.measure.length_id
 	await harness._type("5in + 23mm\n")
 	await harness._wait_wave()
 	harness._ok("moved 150 along red", harness._bbox(harness.id("b1")).slice(0, 2) == [150.0, 0.0], harness._bbox(harness.id("b1")))
-	harness._ok("arithmetic in a typed length is worked out at once, the way FreeCAD would", m.length_id == asked, [asked, m.length_id])
+	harness._ok("arithmetic in a typed length is worked out at once, the way FreeCAD would", m.measure.length_id == asked, [asked, m.measure.length_id])
 	await harness._grab(Vector3(150, 25, 18))
 	await harness._key(KEY_ALT)
 	await harness._key(KEY_LEFT)                          # lock green
 	await harness._drag_to(Vector3(150, 80, 18), 6)
-	asked = m.length_id
+	asked = m.measure.length_id
 	await harness._type("60mm^1\n")                      # a unit power: the local evaluator declines, FreeCAD answers 60
-	harness._ok("what the local evaluator declines is worked out by FreeCAD", m.length_id == asked + 1, [asked, m.length_id])
+	harness._ok("what the local evaluator declines is worked out by FreeCAD", m.measure.length_id == asked + 1, [asked, m.measure.length_id])
 	await harness._frames(4)
 	await harness._type("3x\n")
 	await harness._wait_wave()
@@ -138,31 +138,31 @@ func run() -> void:
 	for form in ["5x", "x5", "*5", "5*", "/5"]:
 		await _begin_copy()
 		var distance: float = m.move_state["vec"].x
-		var length_id_before := m.length_id
+		var length_id_before := m.measure.length_id
 		await _type_measurement(form)
 		var divide: bool = form == "/5"
 		var preview_ok_for_form: bool = m.tools["move"].in_gesture() and not m.tools["move"].mirror \
-			and m.move_state.get("count") == 5 and m.move_state.get("divide") == divide and m.length_id == length_id_before
+			and m.move_state.get("count") == 5 and m.move_state.get("divide") == divide and m.measure.length_id == length_id_before
 		await harness._press()
 		await _check_copies("%s during a copy-move previews and commits five copies" % form, divide, distance, preview_ok_for_form)
 
 		await _begin_copy()
 		await harness._press()
 		var copy_op: Dictionary = m.ops.back()
-		length_id_before = m.length_id
+		length_id_before = m.measure.length_id
 		await _type_measurement(form)
-		var amended: bool = m.ops.back()["id"] == copy_op["id"] and not m.tools["move"].mirror and m.length_id == length_id_before
+		var amended: bool = m.ops.back()["id"] == copy_op["id"] and not m.tools["move"].mirror and m.measure.length_id == length_id_before
 		await _check_copies("%s after a copy-move amends it to five copies" % form, divide, copy_op["vector"][0], amended)
 
 	await _begin_copy()
 	await harness._key(KEY_ALT)
-	var length_id := m.length_id
+	var length_id := m.measure.length_id
 	await _type_measurement("50*2")
 	await harness._wait_wave()
 	var moved := harness._bbox(harness.id("b1"))
 	harness._ok("50*2 during a move is a 100 mm distance",
-		moved.slice(0, 2) == [100.0, 0.0] and not m.ops.back().get("copy", true) and m.length_id == length_id,
-		[moved, m.ops.back(), length_id, m.length_id])
+		moved.slice(0, 2) == [100.0, 0.0] and not m.ops.back().get("copy", true) and m.measure.length_id == length_id,
+		[moved, m.ops.back(), length_id, m.measure.length_id])
 
 
 	await _redo_draft()

@@ -71,25 +71,8 @@ var tool := "rect"
 var grid_snap := true
 var new_board := false       # a shape pulled off a face makes a component (A49); ⌥ joins, B makes a separate board
 # The measurements box (typed values, `typing`, lengths FreeCAD is working out) lives in measure_box.gd (T75);
-# these names forward to it, so tools and tests keep writing m.vcb, m.apply_vcb().
+# tools and tests write m.measure.vcb; `apply_vcb()` stays.
 var measure = load("res://measure_box.gd").new()
-var vcb: String:
-	get: return measure.vcb
-	set(v): measure.vcb = v
-var typing: bool:                   # the measurements box has Delete/Backspace (I48)
-	get: return measure.typing
-	set(v): measure.typing = v
-var length_id: int:
-	get: return measure.length_id
-var length_pending: Dictionary:     # a length FreeCAD is working out
-	get: return measure.length_pending
-	set(v): measure.length_pending = v
-var ui_vcb: Label:
-	get: return measure.ui_value
-var ui_vcb_label: Label:
-	get: return measure.ui_label
-var ui_vcb_box: PanelContainer:
-	get: return measure.ui_box
 func apply_vcb() -> void: measure.apply()
 
 
@@ -536,10 +519,10 @@ func snap(p: Dictionary, screen: Vector2) -> Dictionary:
 
 
 func set_tool(t: String, from_shortcut := false) -> void:
-	length_pending = {}
+	measure.length_pending = {}
 	tool = t
 	for k in tools: tools[k].reset()
-	vcb = ""
+	measure.vcb = ""
 	measure.clear_last()
 	pres.clear_guides()
 	if ui_tip: ui_tip.visible = false
@@ -556,7 +539,7 @@ func set_tool(t: String, from_shortcut := false) -> void:
 
 
 func tool_move(screen: Vector2) -> void:
-	if not length_pending.is_empty(): return
+	if not measure.length_pending.is_empty(): return
 	tools[tool].mouse_moved(screen)
 	_show_siblings(pick(screen).get("body", ""))
 	_update_tip(screen)
@@ -994,7 +977,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	if e is InputEventMouseButton and e.pressed: ui.model_history_panel.close_chooser()
-	if (e is InputEventKey and e.pressed) or (e is InputEventMouseButton and e.pressed): length_pending = {}
+	if (e is InputEventKey and e.pressed) or (e is InputEventMouseButton and e.pressed): measure.length_pending = {}
 	if fx_test and cursor2d != null and (e is InputEventMouseMotion or e is InputEventMouseButton) \
 			and e.position.distance_to(cursor2d.position) > 0.5:
 		return       # tests: the real pointer over the window isn't the test's cursor; ignore it

@@ -23,7 +23,7 @@ func run() -> void:
 	await harness._click_at(Vector3.ZERO)
 	await harness._drag_to(Vector3(105, 0, 0), 6)
 	await harness._type("100\n")
-	harness._ok("typed chord length sets the second point", m.ui_vcb_label.text == "Bulge"
+	harness._ok("typed chord length sets the second point", m.measure.ui_label.text == "Bulge"
 		and absf(m.tools.arc.state.first.distance_to(m.tools.arc.state.second) - 100.0) < 0.001, m.tools.arc.state)
 	await harness._drag_to(Vector3(50, 24, 0), 6)
 	await harness._type("20\n")
@@ -68,7 +68,7 @@ func run() -> void:
 	await harness._button(true)
 	await harness._drag_to(Vector3(230, 0, 0), 6)
 	await harness._button(false)
-	harness._ok("dragging an Arc chord advances to the bulge", m.ui_vcb_label.text == "Bulge")
+	harness._ok("dragging an Arc chord advances to the bulge", m.measure.ui_label.text == "Bulge")
 	await harness._drag_to(Vector3(190, 30, 0), 4)
 	await harness._type("25r\n")
 	harness._ok("radius shorter than half the chord is refused with a status note",
@@ -85,7 +85,7 @@ func run() -> void:
 	await harness._click_at(Vector3(280, 0, 0))
 	await harness._drag_to(Vector3(315, 0, 0), 4)
 	await harness._type("30\n")
-	harness._ok("typed centre radius advances to Angle", m.ui_vcb_label.text == "Angle")
+	harness._ok("typed centre radius advances to Angle", m.measure.ui_label.text == "Angle")
 	await harness._type("360\n")
 	harness._ok("a full sweep is refused", m.ops.size() == 2 and m.tools.arc.busy())
 	await harness._type("90\n")

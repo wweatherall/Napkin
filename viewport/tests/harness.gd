@@ -377,7 +377,7 @@ func _type(txt: String) -> void:
 		Input.parse_input_event(up)
 	await _frames(1)
 
-	await _wait_until(func(): return m.length_pending.is_empty(), 10000, "typed length reply arrives from FreeCAD", txt)
+	await _wait_until(func(): return m.measure.length_pending.is_empty(), 10000, "typed length reply arrives from FreeCAD", txt)
 
 ## Types into a panel field as William does (H448): focus it, select what's there, real key events, then finish:
 ## "enter" applies, "esc" puts the last applied value back, "click" clicks the view at `away` (leaving the field

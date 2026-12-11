@@ -64,7 +64,7 @@ func run() -> void:
 
 	# Switching tools with P is not eaten by the measurements box; returning to Rectangle does not amend old rect.
 	await harness._key(KEY_P)
-	var switched_to_push: bool = m.tool == "push" and m.vcb == ""
+	var switched_to_push: bool = m.tool == "push" and m.measure.vcb == ""
 	await harness._key(KEY_R)
 	await harness._type("300, 300\n")
 	await harness._wait_confirm()

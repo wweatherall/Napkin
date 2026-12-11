@@ -26,7 +26,7 @@ func run() -> void:
 	harness._ok("a tool picked by its key lights only its own button (not the one clicked before)", lit == ["line"], lit)
 	m.set_tool("polygon")      # (a second button press within 150 ms is taken for the menu and key both firing)
 	harness._ok("the toolbar button picks Polygon, which has no key and starts at 6 sides", m.tool == "polygon"
-		and tool.TOOL.key == KEY_NONE and tool.sides == 6 and tool.vcb_label() == "Sides" and m.ui_vcb.text == "6", [m.tool, tool.sides, m.ui_vcb.text])
+		and tool.TOOL.key == KEY_NONE and tool.sides == 6 and tool.vcb_label() == "Sides" and m.measure.ui_value.text == "6", [m.tool, tool.sides, m.measure.ui_value.text])
 	await harness._drag_to(Vector3.ZERO, 4)
 	await harness._button(true)
 	await harness._drag_to(Vector3(40, 0, 0), 6)
@@ -44,7 +44,7 @@ func run() -> void:
 	m.ui.tool_buttons["polygon"].pressed.emit()
 	await harness._type("8s\n")
 	harness._ok("8s + Return before a gesture sets 8 sides, shown in the box and the hint", tool.sides == 8 and not tool.busy()
-		and m.ui_vcb.text == "8" and tool.hint().contains("8 sides"), [tool.sides, m.ui_vcb.text])
+		and m.measure.ui_value.text == "8" and tool.hint().contains("8 sides"), [tool.sides, m.measure.ui_value.text])
 	await harness._type("2s\n")
 	await harness._type("100s\n")
 	harness._ok("side counts outside 3-64 are ignored", tool.sides == 8, tool.sides)
@@ -88,8 +88,8 @@ func run() -> void:
 		m.ops.size() == count + 1 and is_equal_approx(m.ops.back().get("radius", 0.0), 20.0) and m.ops.back().get("sides") == 5
 		and tool.sides == 5, [m.ops.back(), tool.sides, m.measure.vcb])
 	await harness._type("7\n")
-	harness._ok("a plain number + Return before a gesture sets the sides", tool.sides == 7 and not tool.busy() and m.ui_vcb.text == "7",
-		[tool.sides, m.ui_vcb.text])
+	harness._ok("a plain number + Return before a gesture sets the sides", tool.sides == 7 and not tool.busy() and m.measure.ui_value.text == "7",
+		[tool.sides, m.measure.ui_value.text])
 	var sides_were: int = tool.sides
 	count = m.ops.size()
 	await harness._type("2")
