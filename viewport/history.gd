@@ -3,13 +3,16 @@ extends RefCounted
 ## `m.history`; main.gd forwards `undo`, `redo`, `sync`, `_rebuild_rect_drafts`, `_on_worker`, `_on_sync_failed`,
 ## and `_ops_key` so tools, menus, prompts and tests don't change.
 ## Entry points: _on_open, undo, redo, _on_op_removed, _on_removed, _rebuild_rect_drafts, oplog, sync,
-## _on_sync_started, _on_worker, _on_sync_failed, _on_synced, _on_boards_read, _ops_key.
+## _on_sync_started, _on_worker, _on_sync_failed, apply_answer, _ops_key.
 
 const Document := preload("res://document.gd")
+const Presenter := preload("res://presenter.gd")
 const MismatchLog := preload("res://mismatch_log.gd")
 
 var mismatch_log := MismatchLog.new()
 var document: Document
+var presenter: Presenter
+var reload_units: Callable
 var format_length: Callable
 
 var m                               # main.gd: doc, pres, measure, sel, appearance, menus, worker, ui_sync, ...
@@ -271,58 +274,53 @@ func _on_sync_failed(error: String) -> void:
 	m.ui_sync.add_theme_color_override("font_color", Color(0.75, 0.1, 0.1))
 
 
-func _on_synced(resp: Dictionary) -> void:
-	"""FreeCAD's answer for what's on screen: confirmed boards replace drafts, waves finish or go red."""
-	var res: Dictionary = resp["result"]
+func apply_answer(resp: Dictionary) -> void:
+	"""Set up waves, show the accepted export, then settle the remaining drafts."""
+	var answer := document.last_answer
+	var is_reload: bool = resp.get("cmd", "") == "reload"
+	var res: Dictionary = resp if is_reload else resp.result
 	var drop_now := []
 	var ok_note := ""
-	for o in res["ops"]:
-		var w = m.op_waves.get(o["id"])
-		if o["status"] == "ok":
-			if w != null and w["state"] == "pending": w["state"] = "ok"
-			var msg := String(o.get("message", ""))
-			if msg != "" and not _shown_ok_notes.has(o["id"]):
-				_shown_ok_notes[o["id"]] = true
-				ok_note = msg
-		else:
-			m._on_rejected(o, w, drop_now)
-	var ok_ids := {}
-	for o in res["ops"]:
-		if o["status"] == "ok": ok_ids[o["id"]] = true
-	var key := _ops_key(m.ops.filter(func(op): return ok_ids.has(op["id"])))
-	m.pres.check_confirmed_drafts(res.ops, m.doc.confirmed_boards)
-	m.pres.show_confirmed(resp["outdir"], key, m.doc.confirmed_boards)  # an undo may already be on screen
-	if res.has("drawing_owners"):
-		m.pres.profiles.apply_drawing_edits(m.ops, m.doc.consumed_rects(), false, res.drawing_owners)
-	m.pres.drop_confirmed_drafts(m.doc.consumed_rects())  # a rejected draft stays until its red wave is done
-	if not drop_now.is_empty(): m.doc.remove_ops(drop_now)  # rejected without a wave: all in one resync (H264)
-	m.pres.reconcile()                                     # boards the dropped drafts hid come back (H264)
-	if m.true_latency: m.doc.last_sync_ms = int((m.movie_clock - float(m.sent_clock.get(m.seq, m.movie_clock))) * 1000.0)
+	if is_reload:
+		reload_units.call(resp)
+		presenter.prepare_reload(answer.boards, res.get("changed", []))
+	else:
+		for o in res.ops:
+			var w = presenter.op_waves.get(o["id"])
+			if o["status"] == "ok":
+				if w != null and w["state"] == "pending": w["state"] = "ok"
+				var msg := String(o.get("message", ""))
+				if msg != "" and not _shown_ok_notes.has(o["id"]):
+					_shown_ok_notes[o["id"]] = true
+					ok_note = msg
+			else:
+				m._on_rejected(o, w, drop_now)
+		presenter.check_confirmed_drafts(res.ops, answer.boards)
+	presenter.show_answer(answer)
+	if is_reload:
+		presenter.rebuild_rect_drafts(document.ops, document.consumed_rects())
+		presenter.apply_context()
+		return
+	presenter.settle_sync_drafts(document.ops, document.consumed_rects(), res)
+	if not drop_now.is_empty(): document.remove_ops(drop_now)   # rejected without a wave: all in one resync (H264)
+	presenter.reconcile()                                     # boards the dropped drafts hid come back (H264)
+	if m.true_latency: document.last_sync_ms = int((m.movie_clock - float(m.sent_clock.get(m.seq, m.movie_clock))) * 1000.0)
 	m.ui_sync.text = "✓ FreeCAD confirmed  (round trip %d ms)" % m.last_sync_ms
 	if res.get("how", "") == "rebuilt":
 		m.ui_sync.text = "✓ FreeCAD rebuilt the model (undo past its 20-step history, %d ms)" % m.last_sync_ms
 	m.ui_sync.add_theme_color_override("font_color", Color(0.1, 0.5, 0.15))
 	if m.reject_note != "":
-		m.ui_sync.text = "✗ rejected " + m.doc.readable_ids(m.reject_note)
+		m.ui_sync.text = "✗ rejected " + Document.readable_ids(m.reject_note)
 		m.ui_sync.add_theme_color_override("font_color", Color(0.75, 0.1, 0.1))
 	elif ok_note != "":
-		m._say_status(m.doc.readable_ids(ok_note))
+		m._say_status(Document.readable_ids(ok_note))
 	elif m.live_prefs._startup_prefs_problem != "":
 		m._say_status(m.live_prefs._startup_prefs_problem)
 		m.live_prefs._startup_prefs_problem = ""
 	m.confirmed.emit(m.seq)
-	if resp["result"].has("export_ms") and m.drawing_pending:
+	if res.has("export_ms") and m.drawing_pending:
 		m.drawing_pending = false
 		m._run_drawing_script()
-
-
-# ---------------- confirmed boards (presenter.gd) ----------------
-func _on_boards_read(data: Array, dir: String) -> void:
-	"""Before the presenter builds: what each board belongs to, and its wood."""
-	m.sel.set_boards(data)
-	if m.appearance.wood_library.is_empty() and m.appearance.load_library(dir): m.menus.build_materials_menu()
-	m.appearance.set_boards(data)
-	m.pres.forget_siblings()
 
 
 static func _ops_key(list: Array) -> String:

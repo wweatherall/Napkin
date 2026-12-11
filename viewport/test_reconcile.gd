@@ -1,11 +1,12 @@
 extends SceneTree
 ## The screen squared with confirmed boards plus live drafts (presenter.gd `reconcile`, H264, T215), and FreeCAD's
-## answer applied in one ordered step (history.gd `_on_synced`). Builds the real Main headless with a stand-in
+## answer applied in one ordered step (document.gd `answered`). Builds the real Main headless with a stand-in
 ## worker and a fake link, then drives undo, rejection and two queued Moves with fake replies: a board a Move hid
 ## comes back where it was, picking follows the newest live draft, and rejected actions without waves leave in
 ## one sync. The checks H260 (docs/proposals/half-applied-answer.md) outlined.
 ## Run: Godot --headless --path viewport --script res://test_reconcile.gd
 const Main = preload("res://main.gd")
+const Document = preload("res://document.gd")
 const Presenter = preload("res://presenter.gd")
 var passed := 0
 var failed := 0
@@ -77,7 +78,8 @@ func _quiet_suites(child: Node) -> void:
 
 func _run() -> void:
 	while m.client == null: await process_frame         # Main's _ready has run
-	m.client.set_process(false)
+	var client: Node = m.client
+	client.set_process(false)
 	link = FakeClient.new()
 	m.doc.client = link
 	m.doc.in_flight = false
@@ -86,9 +88,10 @@ func _run() -> void:
 	_rejected_move()
 	_two_queued_moves()
 	_move_there_and_back()
-	_pending_drafts_through_a_reload()
+	_cached_undo_and_stale_reply()
 	_no_wave_rejections()
 	await _prediction_mismatches()
+	_pending_drafts_through_a_reload()
 	print("RECONCILE TESTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
 
@@ -108,7 +111,7 @@ func _boards() -> Array:
 	return [{"id": "b1", "mesh": "b1-a.bin", "color": [0.8, 0.7, 0.6], "world_bbox": [0, 0, 0, 100, 50, 18]}]
 
 
-func answer(rejected := {}) -> void:
+func answer(rejected := {}, boards: Variant = null) -> void:
 	"""Answer whatever is in flight (and what that sends next) the way FreeCAD would: every op ok but `rejected`."""
 	for i in 10:
 		if not m.doc.in_flight: return
@@ -117,7 +120,7 @@ func answer(rejected := {}) -> void:
 			var oid: String = op.id
 			ops.append({"id": oid, "status": "error", "message": rejected[oid]} if rejected.has(oid) else {"id": oid, "type": op.type, "status": "ok"})
 		m.doc.on_sync_reply({"ok": true, "seq": m.doc.in_flight_seq, "outdir": dir,
-			"result": {"ops": ops, "how": "applied", "rev": 1, "boards": _boards()}})
+			"result": {"ops": ops, "how": "applied", "rev": 1, "boards": _boards() if boards == null else boards}})
 
 
 func play_waves_out() -> void:
@@ -127,7 +130,8 @@ func play_waves_out() -> void:
 
 
 func node(bid: String) -> Node3D:
-	for c in m.bodies_root.get_children():
+	var presenter: Presenter = m.pres
+	for c in presenter.bodies_root.get_children():
 		if String(c.name) == bid: return c
 	return null
 
@@ -153,7 +157,7 @@ func ids(list: Array) -> Array:
 
 
 func _base() -> void:
-	m.doc.ops.append({"id": "r1", "type": "rect", "corner": [0, 0, 0], "size": [100, 50]})
+	m.doc.ops.append({"id": "r1", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 0]}, "size": [100, 50]})
 	m.doc.ops.append({"id": "pp1", "type": "push_pull", "target": {"rect": "r1"}, "distance": 18, "body": "b1"})
 	m.doc.sync()
 	answer()
@@ -203,33 +207,100 @@ func _move_there_and_back() -> void:
 
 
 func _no_wave_rejections() -> void:
-	for oid in ["r2", "r3"]:                          # drawn without a wave: rejected, they go at once
-		m.doc.ops.append({"id": oid, "type": "rect", "corner": [500, 0, 0], "size": [10, 10]})
+	m.doc.op_contracts = {"push_pull": {"refers_to": ["target.rect"]}}
+	m.doc.ops.append({"id": "r2", "type": "rect", "corner": [500, 0, 0], "size": [10, 10]})
+	m.doc.ops.append({"id": "pp2", "type": "push_pull", "target": {"rect": "r2"}, "distance": 18, "body": "b2"})
+	m.doc.ops.append({"id": "r3", "type": "rect", "corner": [700, 0, 0], "size": [10, 10]})
 	m.doc.sync()
 	var before: int = link.syncs().size()
 	m.doc.on_sync_reply({"ok": true, "seq": m.doc.in_flight_seq, "outdir": dir, "result": {"how": "applied", "rev": 1,
 		"boards": _boards(), "ops": [{"id": "r1", "status": "ok"}, {"id": "pp1", "status": "ok"},
-		{"id": "r2", "status": "error", "message": "bad"}, {"id": "r3", "status": "error", "message": "bad"}]}})
-	check("rejected actions without waves are removed in one sync",
-		link.syncs().size() == before + 1 and ids(link.last_sync().oplog.ops) == ["r1", "pp1"] and ids(m.ops) == ["r1", "pp1"])
-	check("...and the status line says why", m.ui_sync.text.begins_with("✗ rejected"))
+		{"id": "r2", "status": "error", "message": "bad"}, {"id": "pp2", "status": "error", "message": "missing profile"},
+		{"id": "r3", "status": "ok"}]}})
+	var surviving := ["r1", "pp1", "r3"]
+	var doc: Document = m.doc
+	check("one cleanup sync removes the rejected root and dependent and keeps the unrelated action",
+		link.syncs().size() == before + 1 and ids(link.last_sync().oplog.ops) == surviving and ids(m.ops) == surviving)
+	check("the answer key describes the surviving actions", doc.last_answer.ops_key == Document.ops_key(doc.ops))
+	check("the root and dependent share one rejection reason",
+		m.ui_sync.text.begins_with("✗ rejected r2: bad") and m.ui_sync.text.contains("and 1 action that built on it"))
 	answer()
-	check("...and the board stays visible", node("b1").visible and ymin("b1") == 0.0)
+	check("the unrelated action stays confirmed and the board stays visible",
+		m.doc.confirmed_ids.has("r3") and node("b1").visible and ymin("b1") == 0.0)
+	m.undo()
+	answer()
+
+
+func _cached_undo_and_stale_reply() -> void:
+	var doc: Document = m.doc
+	var presenter: Presenter = m.pres
+	var selection = m.sel
+	var base_key := presenter.shown_key
+	var base_node := node("b1")
+	move("mv-cache", 250, 0)
+	_write_mesh("b1-moved.bin", Vector3(0, 250, 0), Vector3(100, 300, 18))
+	var moved := _boards()
+	moved[0].merge({"mesh": "b1-moved.bin", "world_bbox": [0, 250, 0, 100, 300, 18],
+		"cuts": [{"op": "hl1", "kind": "hole", "lo": [10, 260, 0], "hi": [20, 270, 18]}]}, true)
+	answer({}, moved)
+	var last := doc.last_answer.duplicate(true)
+	check("the accepted answer includes the new mesh and cut",
+		last.boards == moved and last.ops_key == presenter.shown_key and ymin("b1") == 250.0
+		and presenter.body_cuts.b1.size() == 1 and selection.shown_boards == moved)
+	var answers := []
+	var remember := func(resp): answers.append(resp)
+	doc.answered.connect(remember)
+	m.undo()
+	check("cached undo changes the board, picking and displayed cuts, leaving the last answer intact",
+		presenter.shown_key == base_key and node("b1") == base_node and ymin("b1") == 0.0
+		and presenter.body_cuts.b1.is_empty() and selection.shown_boards == _boards()
+		and doc.last_answer == last and answers.is_empty())
+	var stale_seq := doc.in_flight_seq
+	doc.sync()
+	doc.on_sync_reply({"ok": true, "seq": stale_seq, "outdir": dir,
+		"result": {"ops": [{"id": "r1", "status": "ok"}, {"id": "pp1", "status": "ok"}], "boards": []}})
+	check("a stale reply changes neither the accepted answer nor the screen",
+		doc.last_answer == last and answers.is_empty() and presenter.shown_key == base_key
+		and node("b1") == base_node and node("b1").visible and ymin("b1") == 0.0)
+	answer()
+	check("the current reply updates the last answer and reuses the shown board",
+		answers.size() == 1 and doc.last_answer.ops_key == base_key and doc.last_answer.boards == _boards()
+		and node("b1") == base_node)
+	doc.answered.disconnect(remember)
 
 
 func _pending_drafts_through_a_reload() -> void:
+	var doc: Document = m.doc
+	var presenter: Presenter = m.pres
+	var base := doc.ops.duplicate(true)
+	var old_node := node("b1")
+	doc.send_reload()
+	var reload_seq := doc.outside_seq
 	move("mv7", 250, 0)
 	var made := {"id": "nb1", "type": "new_board", "body": "b9", "target": {"region": {}}}
 	m.doc.ops.append(made)
 	var tris: PackedVector3Array = Presenter._box_tris(Vector3(500, 0, 0), Vector3(600, 50, 18))
 	m.pres.present_draft(made, [{"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": "b9", "replace": false}],
 		{"origin": Vector3.ZERO, "tris": tris, "is_new": true, "bodies": ["b9"], "attach": "drafts"})
-	m.pres.apply_confirmed(dir, "reloaded", _boards())   # what a reload does: the confirmed boards shown afresh
+	doc.sync()
+	var before: int = link.syncs().size()
+	_write_mesh("b1-thicker.bin", Vector3.ZERO, Vector3(100, 50, 30))
+	var reloaded := _boards()
+	reloaded[0].merge({"mesh": "b1-thicker.bin", "world_bbox": [0, 0, 0, 100, 50, 30]}, true)
+	doc.on_reload_reply({"cmd": "reload", "ok": true, "seq": reload_seq, "outdir": dir, "ops": base,
+		"undo_floor": base.size(), "boards": reloaded, "changed": ["b1"]})
+	check("reload replaces geometry for the same ops key and starts the wave on the changed board",
+		node("b1") != old_node and presenter.op_waves.has("reload:b1") and doc.confirmed_boards == reloaded)
 	check("a pending Move survives a reload on screen and in picking", not node("b1").visible and ymin("b1") == 250.0)
-	check("a pending new board keeps its picking data through a reload", m.pres.body_tris.has("b9"))
+	check("a pending new board keeps its picking data through a reload", presenter.body_tris.has("b9"))
+	check("reload sends the two pending edits on top in one sync",
+		link.syncs().size() == before + 1 and ids(link.last_sync().oplog.ops) == ids(base) + ["mv7", "nb1"])
 	m.undo(); m.undo()
-	answer()
-	check("...and both undone, the board is back where it was", node("b1").visible and ymin("b1") == 0.0 and not m.pres.body_tris.has("b9"))
+	var top := -INF
+	for p in presenter.body_tris.b1: top = maxf(top, p.z)
+	check("undoing both pending edits shows the reloaded thickness before FreeCAD answers",
+		node("b1").visible and ymin("b1") == 0.0 and top == 30.0 and not presenter.body_tris.has("b9"))
+	answer({}, reloaded)
 
 
 func _prediction_mismatches() -> void:

@@ -22,7 +22,7 @@ signal history_selected             # a kept path was selected; rebuild what it 
 signal history_changed              # the tree or its selected path changed
 signal sync_started                 # a new desired state is on its way to FreeCAD (sync())
 signal sent(seq_no: int)            # a sync request left, with this seq
-signal synced(resp: Dictionary)     # FreeCAD's answer for the current state (nothing newer waiting)
+signal answered(resp: Dictionary)   # accepted sync or reload; last_answer is ready to display
 signal sync_failed(error: String)   # the worker couldn't run the sync
 signal save_changed                 # pending_rev, saved_rev or save_error moved
 signal close_ready                  # closing (begin_close): the latest revision is on disk, the window may go
@@ -35,7 +35,6 @@ signal outside_waiting              # FreeCAD saved the model while actions were
 signal outside_failed(error: String) # FreeCAD's save couldn't be opened: ask what to do with both versions
 signal outside_keep_failed(error: String) # Napkin's version could not be saved
 signal outside_actions_landed       # the pending actions landed and the automatic reload was sent (A39)
-signal reloaded(resp: Dictionary)   # FreeCAD's save is the model now: main shows it, with the wave on changed boards
 signal kept_mine(resp: Dictionary)  # Napkin's version went over FreeCAD's save (copied aside first)
 
 var client                          # anything with send(Dictionary) (worker_client.gd; a stand-in in tests)
@@ -78,7 +77,10 @@ var confirmed_ids := {}             # op ids FreeCAD has already confirmed
 var board_labels := {}              # last seen display label per board ID, including boards on other paths
 var history_confirmed := ""         # last accepted history node
 var history_pending := false       # the selected path is on its way to FreeCAD
-var confirmed_boards: Variant = null  # last accepted list, including across a worker restart
+# The last accepted export survives a worker restart. Cut and fillet data travel with each board.
+var last_answer := {}
+var confirmed_boards: Variant:
+	get: return last_answer.get("boards")
 var opened := false                 # the worker has answered our "open"
 var start_fresh := false            # tests: the first open starts the file empty
 var pending_rev := 0                # the model revision the last confirmed change will be saved as
@@ -159,7 +161,7 @@ func _send() -> void:
 func on_sync_reply(resp: Dictionary) -> void:
 	"""The worker's answer to a sync. Only the answer for the latest state, with nothing newer waiting, counts.
 	An answer to a request that isn't the one in flight (sent before a reconnect, T70) changes nothing."""
-	if not in_flight or seq_of(resp) != in_flight_seq: return
+	if not in_flight or _outside_command == "reload" or seq_of(resp) != in_flight_seq: return
 	in_flight = false
 	var ok: bool = resp.get("ok", false)
 	if not ok:
@@ -173,24 +175,25 @@ func on_sync_reply(resp: Dictionary) -> void:
 			return
 	elif not dirty and (seq_of(resp) == seq or _outside_command == "keep_mine"):
 		var res: Dictionary = resp["result"]
-		confirmed_boards = res.get("boards", [])
-		_read_board_labels(confirmed_boards)
+		var ok_ids := {}
 		history_confirmed = ModelHistoryTree.ROOT
 		var path := model_history_tree.path_to(model_history_tree.current)
 		var statuses: Array = res.ops
 		for i in statuses.size():
 			var o: Dictionary = statuses[i]
 			if o.status == "ok":
+				ok_ids[o.id] = true
 				confirmed_ids[o.id] = true
 				var step := i - undo_floor
 				if step >= 0 and step < path.size() and model_history_tree.nodes[path[step]].op.id == o.id:
 					history_confirmed = path[step]
+		_record_answer(res.get("boards", []), ops.filter(func(op): return ok_ids.has(op.id)), resp.get("outdir", out_dir))
 		history_pending = false
 		if res.get("how", "nothing") != "nothing":
 			pending_rev = maxi(pending_rev, int(res.get("rev", 0)))
 			save_changed.emit()
 		last_sync_ms = Time.get_ticks_msec() - int(sent_at.get(seq, Time.get_ticks_msec()))
-		synced.emit(resp)
+		answered.emit(resp)
 		history_changed.emit()
 	if dirty and not in_flight:
 		_send()
@@ -202,6 +205,11 @@ func on_sync_reply(resp: Dictionary) -> void:
 			return
 		idle.emit()
 		_flush_when_closing()
+
+
+func _record_answer(boards: Array, accepted_ops: Array, dir: String) -> void:
+	last_answer = {"boards": boards, "ops_key": ops_key(accepted_ops), "outdir": dir}
+	_read_board_labels(boards)
 
 
 func on_saved(resp: Dictionary) -> void:
@@ -368,16 +376,17 @@ func on_reload_reply(resp: Dictionary) -> void:
 		outside_failed.emit(str(resp.get("error", "?")))
 		return
 	if not newer_save: outside = {}
-	confirmed_boards = resp.get("boards", [])
+	var accepted_ops: Array = resp.get("ops", [])
+	_record_answer(resp.get("boards", []), accepted_ops, resp.get("outdir", out_dir))
 	var later: Array = ops.slice(_ops_at_reload)
 	var keep := {}
-	for o in resp.get("ops", []): keep[o["id"]] = true
+	for o in accepted_ops: keep[o["id"]] = true
 	for o in ops.slice(0, _ops_at_reload):
 		if not keep.has(o["id"]):
 			confirmed_ids.erase(o["id"])
 			op_removed.emit(o)
 	reserve_values(resp.get("reserved_ids", []))
-	ops = resp.get("ops", []).duplicate(true)
+	ops = accepted_ops.duplicate(true)
 	_reserved_ops_count = 0
 	_ops_at_reload = ops.size() if newer_save else -1
 	ops.append_array(later)
@@ -385,12 +394,11 @@ func on_reload_reply(resp: Dictionary) -> void:
 	saved_rev = int(resp.get("rev", 0)); pending_rev = saved_rev
 	save_error = ""
 	_reset_history(resp.get("tree", {}))
-	_read_board_labels(confirmed_boards)
 	dropped = resp.get("dropped", [])
 	restore_counters()
-	for o in resp.get("ops", []): confirmed_ids[o["id"]] = true
+	for o in accepted_ops: confirmed_ids[o["id"]] = true
 	save_changed.emit()
-	reloaded.emit(resp)
+	answered.emit(resp)
 	if newer_save:
 		send_reload()
 	elif not later.is_empty() or dirty:
@@ -469,7 +477,7 @@ func reset() -> void:
 	_finish_outside_request()
 	_ops_at_reload = -1
 	dropped = []
-	confirmed_boards = null
+	last_answer = {}
 	confirmed_ids.clear()
 	reserved_ids.clear()
 	_reserved_ops_count = 0

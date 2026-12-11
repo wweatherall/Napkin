@@ -52,8 +52,8 @@ func make() -> Array:
 	d.model_path = "/tmp/doc-test.FCStd"
 	d.out_dir = "/tmp/doc-test"
 	d.op_contracts = hello_contracts
-	var seen := {"synced": [], "failed": [], "idle": 0, "started": 0, "saves": 0, "removed_ops": [], "removed": 0}
-	d.synced.connect(func(r): seen["synced"].append(r))
+	var seen := {"answered": [], "failed": [], "idle": 0, "started": 0, "saves": 0, "removed_ops": [], "removed": 0}
+	d.answered.connect(func(r): seen["answered"].append(r))
 	d.sync_failed.connect(func(e): seen["failed"].append(e))
 	d.idle.connect(func(): seen["idle"] += 1)
 	d.sync_started.connect(func(): seen["started"] += 1)
@@ -181,10 +181,10 @@ func _test_history_tree() -> void:
 	var latest := d.seq
 	d.on_sync_reply({"ok": false, "seq": first_request, "error": "an older restore failed"})
 	check("two rapid restores send the newest path and suppress the older error",
-		seen.synced.is_empty() and seen.failed.is_empty() and c.last().seq == latest and c.last().oplog.ops == [a, other])
+		seen.answered.is_empty() and seen.failed.is_empty() and c.last().seq == latest and c.last().oplog.ops == [a, other])
 	d.on_sync_reply(reply(d, [a.id, b.id], first_request))
 	d.on_sync_reply(reply(d, [a.id, other.id], latest))
-	check("the second restore alone confirms", seen.synced.size() == 1 and d.history_confirmed == other.id)
+	check("the second restore alone confirms", seen.answered.size() == 1 and d.history_confirmed == other.id)
 	d.undo()
 	check("undo records the preferred child at a fork", d.can_redo() and d.take_redo() == other)
 	d.undo()
@@ -434,7 +434,7 @@ func _init() -> void:
 	check("sync sends the whole op list with its seq", c.syncs().size() == 1 and c.last()["seq"] == 1
 		and c.last()["oplog"]["ops"].size() == 1 and c.last()["model"] == d.model_path and d.in_flight)
 	d.on_sync_reply(reply(d, ["r1"], 1))
-	check("the answer for the current state is passed on", seen["synced"].size() == 1 and not d.in_flight)
+	check("the answer for the current state is passed on", seen["answered"].size() == 1 and not d.in_flight)
 	check("its ops count as confirmed", d.confirmed_ids.has("r1"))
 	check("a change will be saved as the reply's revision", d.pending_rev == 1 and seen["saves"] == 1)
 	check("settled: idle", seen["idle"] == 1)
@@ -446,25 +446,25 @@ func _init() -> void:
 	d.ops.append(op("r3")); d.sync()
 	check("edits while one is in flight wait (one request)", c.syncs().size() == 1 and d.dirty and d.seq == 3)
 	d.on_sync_reply(reply(d, ["r1"], 1))
-	check("the out-of-date answer is not shown", seen["synced"].is_empty() and not d.confirmed_ids.has("r1"))
+	check("the out-of-date answer is not shown", seen["answered"].is_empty() and not d.confirmed_ids.has("r1"))
 	check("then the latest list goes, once", c.syncs().size() == 2 and c.last()["seq"] == 3
 		and c.last()["oplog"]["ops"].size() == 3 and not d.dirty and d.in_flight)
 	check("not idle while catching up", seen["idle"] == 0)
 	d.on_sync_reply(reply(d, ["r1", "r2", "r3"], 3))
-	check("the current answer is shown", seen["synced"].size() == 1 and d.confirmed_ids.size() == 3)
+	check("the current answer is shown", seen["answered"].size() == 1 and d.confirmed_ids.size() == 3)
 
 	# --- a reply arriving after a newer edit (dirty) is ignored even if its seq matched when sent ---
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
 	d.ops.append(op("r1")); d.sync()
 	d.ops.append(op("r2")); d.sync()
 	d.on_sync_reply(reply(d, ["r1"], 2))         # seq claims the latest, but the request in flight is older
-	check("dirty: an answer can't stand for the state on screen", seen["synced"].is_empty())
+	check("dirty: an answer can't stand for the state on screen", seen["answered"].is_empty())
 
 	# --- the worker failed ---
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
 	d.ops.append(op("r1")); d.sync()
 	d.on_sync_reply({"ok": false, "error": "boom", "seq": 1})
-	check("a worker error is reported, nothing confirmed", seen["failed"] == ["boom"] and seen["synced"].is_empty()
+	check("a worker error is reported, nothing confirmed", seen["failed"] == ["boom"] and seen["answered"].is_empty()
 		and not d.in_flight and d.confirmed_ids.is_empty())
 
 	# --- no change: nothing new to save ---
@@ -553,7 +553,7 @@ func _init() -> void:
 	check("switching clears the list and the counters", d.ops.is_empty() and d.counters["r"] == 0 and not d.opened)
 	check("and opens the other file", c.last()["cmd"] == "open" and c.last()["model"] == "/tmp/doc-other.FCStd" and c.last()["fresh"])
 	d.on_sync_reply(reply(d, ["r1"], old_seq))
-	check("the old model's answer, still on its way, is ignored", seen["synced"].is_empty() and d.confirmed_ids.is_empty())
+	check("the old model's answer, still on its way, is ignored", seen["answered"].is_empty() and d.confirmed_ids.is_empty())
 
 	# --- late replies (T70): an open for a model since left, a reply from before a reconnect, lifecycle replies ---
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
@@ -576,7 +576,7 @@ func _init() -> void:
 	d.ops.append(op("r1")); d.sync()
 	d.on_sync_reply({"ok": true, "cmd": "flush", "seq": null})
 	d.on_sync_reply({"ok": true, "cmd": "bye"})
-	check("a lifecycle reply doesn't touch sync state", d.in_flight and seen["synced"].is_empty() and seen["idle"] == 0
+	check("a lifecycle reply doesn't touch sync state", d.in_flight and seen["answered"].is_empty() and seen["idle"] == 0
 		and seen["failed"].is_empty())
 
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
@@ -588,12 +588,12 @@ func _init() -> void:
 	var syncs_before: int = c.syncs().size()
 	d.on_sync_reply(reply(d, ["r1"], lost_seq))         # an answer from before the restart
 	check("a reply from before a reconnect doesn't clear in_flight", d.in_flight and d.dirty
-		and c.syncs().size() == syncs_before and seen["synced"].is_empty())
+		and c.syncs().size() == syncs_before and seen["answered"].is_empty())
 	d.on_sync_reply(reply(d, ["r1"], c.syncs().back()["seq"]))
 	check("the resend's answer sends the next state", c.syncs().size() == syncs_before + 1
 		and c.last()["oplog"]["ops"].size() == 2 and d.in_flight)
 	d.on_sync_reply(reply(d, ["r1", "r2"], d.seq))
-	check("and that one is shown", seen["synced"].size() == 1 and not d.in_flight)
+	check("and that one is shown", seen["answered"].size() == 1 and not d.in_flight)
 
 	# --- drawing requests are consumed by the next send, idle or busy ---
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
@@ -705,10 +705,8 @@ func _init() -> void:
 	# --- outside saves (A36, T64): FreeCAD saved the model ---
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
 	var waits := [0]
-	var reloads: Array = []
 	var kept: Array = []
 	d.outside_waiting.connect(func(): waits[0] += 1)
-	d.reloaded.connect(func(r): reloads.append(r))
 	d.on_opened({"ok": true, "rev": 2, "ops": [op("r1"), op("r2")]}, true)
 	d.on_outside_save(outside_save(d, false, {"model": "/tmp/other.FCStd"}))
 	check("another model's outside save is ignored", d.outside.is_empty() and c.sent.is_empty())
@@ -719,10 +717,11 @@ func _init() -> void:
 	d.ops.append(op("r3")); d.sync()
 	check("an action drawn while the reload is out waits for it (no sync on the old file)", c.syncs().is_empty())
 	d.on_sync_reply(reply(d, ["r1", "r2", "r3"], rl["seq"]))
-	check("a sync answer can't pass for the reload's", d.outside_seq == rl["seq"] and seen["synced"].is_empty())
+	check("a sync answer can't pass for the reload's",
+		d.outside_seq == rl["seq"] and d.in_flight and seen.answered.is_empty() and d.last_answer.is_empty())
 	d.on_reload_reply(reload_reply(rl, [op("r1")], {"rev": 2, "changed": ["b1"], "removed": ["b2"], "dropped": [op("r2")]}))
 	check("the reload's ops are the list, with the action drawn meanwhile on top",
-		d.ops.map(func(o): return o["id"]) == ["r1", "r3"] and reloads.size() == 1)
+		d.ops.map(func(o): return o["id"]) == ["r1", "r3"] and seen.answered.size() == 1 and seen.answered[0].cmd == "reload")
 	check("what FreeCAD's save didn't have is dropped from the list and remembered",
 		seen["removed_ops"] == ["r2"] and d.dropped.map(func(o): return o["id"]) == ["r2"])
 	check("undo stops at the FreeCAD change", d.undo_floor == 1 and d.saved_rev == 2 and d.outside.is_empty())
@@ -760,11 +759,20 @@ func _init() -> void:
 	d.on_outside_save(outside_save(d))
 	d.ops.append(op("r2")); d.sync()
 	d.on_link_up()
-	d.on_reload_reply(reload_reply(c.last_of("reload"), [op("r1")], {"rev": 2, "boards": [{"id": "b3"}]}))
-	check("a successful reload replaces the accepted board snapshot before the next sync",
-		d.confirmed_boards == [{"id": "b3"}])
-	check("a retried reload still syncs the actions drawn after the first request on top",
-		c.last()["cmd"] == "sync" and d.ops.map(func(o): return o["id"]) == ["r1", "r2"])
+	var observed := {}
+	var cut := {"op": "hl1", "kind": "hole", "lo": [10, 10, 0], "hi": [20, 20, 30]}
+	var reloaded_boards := [{"id": "b3", "mesh": "b3-changed.bin", "cuts": [cut]}]
+	d.answered.connect(func(_resp):
+		observed["answer"] = d.last_answer
+		observed["ops"] = d.ops.duplicate()
+		observed["syncs"] = c.syncs().size())
+	d.on_reload_reply(reload_reply(c.last_of("reload"), [op("r1")], {"rev": 2, "boards": reloaded_boards}))
+	check("reload emits one answer with the changed board and cut, keyed by the saved ops",
+		seen.answered.size() == 1 and d.last_answer == observed.get("answer")
+		and d.confirmed_boards == reloaded_boards and d.last_answer.ops_key == Document.ops_key([op("r1")]))
+	check("a retried reload keeps the pending edit at answer time and sends it once on top",
+		observed.get("ops") == [op("r1"), op("r2")] and observed.get("syncs") == 0
+		and c.syncs().size() == 1 and c.last().oplog.ops == [op("r1"), op("r2")])
 
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
 	waits = [0]
@@ -789,7 +797,7 @@ func _init() -> void:
 	var forced: Dictionary = c.last_of("reload")
 	check("'Use FreeCAD's version' reloads even with a sync out", forced["cmd"] == "reload")
 	d.on_sync_reply(reply(d, ["r1", "r2"], forced["seq"] - 1))
-	check("the stuck sync's late answer then counts for nothing", seen["synced"].is_empty() and d.outside_seq == forced["seq"])
+	check("the stuck sync's late answer then counts for nothing", seen["answered"].is_empty() and d.outside_seq == forced["seq"])
 
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
 	d.kept_mine.connect(func(r): kept.append(r))
@@ -802,7 +810,7 @@ func _init() -> void:
 	check("'Keep Napkin's' asks the worker to keep both", km["cmd"] == "keep_mine" and km["model"] == d.model_path
 		and not d.outside.is_empty())
 	d.on_sync_reply(reply(d, ["r1", "r2"], s2, {"rev": 2}))
-	check("its actions carry on landing, and no reload follows", seen["synced"].size() == 1 and c.last()["cmd"] == "keep_mine")
+	check("its actions carry on landing, and no reload follows", seen["answered"].size() == 1 and c.last()["cmd"] == "keep_mine")
 	d.on_keep_mine_reply(keep_mine_reply(km))
 	check("the answer says where FreeCAD's file went and the save landed", kept.size() == 1 and d.saved_rev == 2)
 
@@ -895,9 +903,7 @@ func _init() -> void:
 
 	# 6. late reload reply after keep_mine cannot hijack the pending keep_mine
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
-	var late_reloads: Array = []
 	var late_kept: Array = []
-	d.reloaded.connect(func(r): late_reloads.append(r))
 	d.kept_mine.connect(func(r): late_kept.append(r))
 	d.on_opened({"ok": true, "rev": 1, "ops": [op("r1"), op("r2")]}, true)
 	d.on_outside_save(outside_save(d))
@@ -908,7 +914,7 @@ func _init() -> void:
 	d.on_reload_reply(reload_reply(rl_for_km, [op("r1")], {"dropped": [op("r2")]}))
 	d.on_keep_mine_reply(keep_mine_reply(km_sent, {"aside": "/tmp/a.FCStd"}))
 	check(h098_checks[5],
-		late_reloads.is_empty() and d.ops.size() == 2 and late_kept.size() == 1)
+		seen.answered.is_empty() and d.ops.size() == 2 and late_kept.size() == 1)
 
 	# 7. second outside_save while a reload is in flight
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
@@ -975,11 +981,11 @@ func _init() -> void:
 	d.on_link_up()                                      # resend under a newer seq
 	var sync_new: Dictionary = c.last_of("sync")
 	d.on_sync_reply(reply(d, ["r1"], sync_new["seq"], {"rev": 2}))
-	var synced_after_new: int = seen["synced"].size()
+	var answered_after_new: int = seen["answered"].size()
 	var saves_after_new: int = seen["saves"]
 	d.on_sync_reply(reply(d, ["r1"], sync_old["seq"], {"rev": 1}))
 	check("delivering two sync replies in the wrong order: the older one changes nothing",
-		sync_new["seq"] > sync_old["seq"] and synced_after_new == 1 and seen["synced"].size() == 1
+		sync_new["seq"] > sync_old["seq"] and answered_after_new == 1 and seen["answered"].size() == 1
 		and seen["saves"] == saves_after_new and d.pending_rev == 2 and not d.in_flight)
 
 	# --- rejections take what built on them (T16, Q7, H109) ---
