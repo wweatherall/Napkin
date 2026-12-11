@@ -1,0 +1,46 @@
+## Touches misses (jobs with a predicted Touches list)
+| span | jobs | any miss | % | miss beyond records/maps | % | median recall |
+| H001-H263 (H263's span) | 212 | 100 | 47 | 70 | 33 | 1.00 |
+| H264-H436 (Phase 0 to Phase 1) | 172 | 105 | 61 | 103 | 59 | 0.78 |
+| H437-H452 (after Phase 1) | 15 | 10 | 66 | 10 | 66 | 0.69 |
+| H453 on (Phases 2a, 3a, 3b) | 24 | 15 | 62 | 14 | 58 | 0.85 |
+then most missed: [('ARCHITECTURE.md', 27), ('docs/decision-log.md', 17), ('worker/test_serve.py', 9), ('viewport/test_tool_context.gd', 7), ('viewport/tool_context.gd', 7), ('worker/serve.py', 7)]
+now most missed: [('viewport/test_tool_context.gd', 12), ('BOARD.md', 11), ('viewport/tool_context.gd', 10), ('worker/test_op_contracts.py', 10), ('viewport/main.gd', 9), ('worker/serve.py', 9)]
+after1 most missed: [('docs/protocol.md', 6), ('viewport/main.gd', 5), ('worker/serve.py', 4), ('viewport/units.gd', 3), ('worker/scenario/99_board_history.py', 3), ('viewport/history.gd', 2)]
+after3 most missed: [('docs/protocol.md', 6), ('viewport/tools/CLAUDE.md', 4), ('viewport/test_tool_context.gd', 3), ('viewport/tests/harness.gd', 3), ('viewport/main.gd', 2), ('viewport/tests/quick/preferences.gd', 2)]
+
+## Jobs that changed the hot files (all merged jobs in the metrics)
+| span | jobs | app jobs (viewport/ or worker/) | main.gd | history.gd | presenter.gd | document.gd |
+| H001-H263 (H263's span) | 225 | 133 | 59 | 6 | 26 | 21 |
+| H264-H436 (Phase 0 to Phase 1) | 172 | 119 | 38 | 9 | 19 | 23 |
+| H437-H452 (after Phase 1) | 15 | 13 | 6 | 2 | 5 | 3 |
+| H453 on (Phases 2a, 3a, 3b) | 24 | 15 | 5 | 3 | 5 | 4 |
+now viewport/main.gd ['H266', 'H274', 'H283', 'H284', 'H279', 'H280', 'H285', 'H281', 'H286', 'H282', 'H288', 'H291', 'H292', 'H293', 'H297', 'H298', 'H302', 'H305', 'H310', 'H308', 'H311', 'H338', 'H342', 'H355', 'H366', 'H361', 'H362', 'H381', 'H395', 'H398', 'H408', 'H414', 'H424', 'H425', 'H429', 'H430', 'H435', 'H436']
+now viewport/history.gd ['H264', 'H280', 'H281', 'H282', 'H363', 'H394', 'H429', 'H435', 'H436']
+now viewport/presenter.gd ['H264', 'H280', 'H282', 'H301', 'H302', 'H305', 'H311', 'H342', 'H343', 'H369', 'H381', 'H384', 'H393', 'H398', 'H400', 'H408', 'H430', 'H432', 'H435']
+now viewport/document.gd ['H284', 'H281', 'H292', 'H293', 'H298', 'H302', 'H310', 'H311', 'H351', 'H356', 'H360', 'H363', 'H370', 'H373', 'H374', 'H375', 'H408', 'H414', 'H424', 'H425', 'H429', 'H431', 'H435']
+after1 viewport/main.gd ['H438', 'H446', 'H437', 'H449', 'H450', 'H451']
+after1 viewport/history.gd ['H438', 'H437']
+after1 viewport/presenter.gd ['H438', 'H439', 'H440', 'H437', 'H450']
+after1 viewport/document.gd ['H438', 'H446', 'H437']
+after3 viewport/main.gd ['H453', 'H456', 'H457', 'H458', 'H459']
+after3 viewport/history.gd ['H454', 'H457', 'H458']
+after3 viewport/presenter.gd ['H453', 'H454', 'H456', 'H457', 'H458']
+after3 viewport/document.gd ['H453', 'H457', 'H458', 'H459']
+
+## Queued after another job (first 'queued (after ...)' status written)
+| span | queued | with Touches known | sharing a file | behind main.gd | median wait behind main.gd (h) | other shared files (top) |
+| H001-H263 (H263's span) | 76 | 73 | 65 | 25 | 2.1 | main.gd 25, protocol.md 17, ARCHITECTURE.md 11, serve.py 10, job.py 9 |
+| H264-H436 (Phase 0 to Phase 1) | 53 | 51 | 42 | 11 | 4.2 | main.gd 11, protocol.md 8, serve.py 8, CLAUDE.md 7, test_link_composite.py 6 |
+    now behind main.gd: ['H280', 'H282', 'H311', 'H317', 'H361', 'H362', 'H371', 'H374', 'H375', 'H430', 'H436']
+| H437-H452 (after Phase 1) | 2 | 2 | 2 | 0 | - | document.gd 2, presenter.gd 1 |
+    after1 behind main.gd: []
+| H453 on (Phases 2a, 3a, 3b) | 11 | 11 | 9 | 2 | 6.6 | presenter.gd 4, document.gd 4, job.py 3, CLAUDE.md 2, main.gd 2 |
+    after3 behind main.gd: ['H458', 'H459']
+
+## Conflicts settled by hand (merge of main into a job branch that listed 'Conflicts:')
+| span | jobs with one | conflicted files (top) |
+| H001-H263 (H263's span) | 5 |  |
+| H264-H436 (Phase 0 to Phase 1) | 14 |  |
+| H437-H452 (after Phase 1) | 0 |  |
+| H453 on (Phases 2a, 3a, 3b) | 0 |  |

@@ -3,6 +3,8 @@
 2026-12-11, Claude. The architecture plan's measure after Phase 1: H261's frame probe, H262's sync probe and H263's
 job counts, rerun on main `d403bf2a` (Phase 1 = H435, H436; Phase 2a's Push/Pull and Move = H437, all merged).
 
+Rerun after Phases 2a, 3a, 3b: `phase-3-measure.md` (H477).
+
 ## The short answer
 
 **Phase 1 did what it was for on the job side, and cost nothing you'd feel on the window side.** Fewer jobs queue
