@@ -1,6 +1,6 @@
 ### H475 — Polygon on a tilted face: FreeCAD finds no face where the polygon is drawn
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: small
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: small
 
 Kind: bug
 Brief effort: files_read=1 questions=0 revisions=0 full=false
@@ -26,3 +26,10 @@ What can fail:
 - Polygon, Rectangle and Circle on a tilted face are all accepted, and their drafts match FreeCAD (P21).
 
 Result line: the cause, and the check before and after.
+
+
+Response: Could not reproduce the rejection. A new check (polygon.gd `_check_tilted_accepted`) commits a Polygon, a Rectangle and a Circle on the tilted top face (mesh centroid as the point) and waits for FreeCAD's answer: all three are accepted on main as it is. A pointer hit on the face (grid-snapped origin, 0.0 offset from the plane in practice) is accepted for Polygon too (probed, not kept). The point is within PICK_TOL; resolve_face is fine. The likely source of H473's "no face": its check committed the polygon and returned without waiting, so FreeCAD's answer arrived after the next section's fresh model (no tilted board) and was read as a rejection of the polygon. `_check_tilted_face` now waits for the answer. No tool change was needed. Quick green (1271/0).
+
+Changed from the brief: none.
+
+Result: no cause in the tool or the worker: Polygon, Rectangle and Circle are all accepted on the tilted face. Before: no check waited for FreeCAD's answer (H473's check left it to the next section); after: `_check_tilted_accepted` fails on a rejection (3 pass), and the H473 check waits. The H473 "no face" is probably a stale answer. Unproven, since I could not make it happen again.
