@@ -909,3 +909,7 @@
 ### 2026-12-11 02:55 — H435 (codex, 01a26445-bd15-7130-ba67-e86e25689e93, first submit)
 - **How was working on this job in our code base?** The reading path and H260 and H264 references made the old rejection-order failure easy to reproduce. The brief gave enough detail to preserve reload behavior and the cached undo path.
 - **Any improvements you can think of?** Include the current reload presenter in Touches when unifying reply paths. Follow signal consumers through the quick tests before finalizing the file list.
+
+### 2026-12-11 03:04 — H447 (claude, claude-juniper-1211-025811, first submit)
+- **How was working on this job in our code base?** Clear and well shaped: the entries carried enough to check each point quickly. Checking against main turned up a live break the entries didn't name (H435 left protocol.md references stale, so protocol_map --check failed on main).
+- **Any improvements you can think of?** The hook could run protocol_map --check when viewport .gd files are staged, since protocol.md names viewport functions; a digest brief could suggest running each named tool's --check as part of 'check against main'.
