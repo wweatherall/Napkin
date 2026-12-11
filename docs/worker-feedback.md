@@ -920,3 +920,7 @@
 ### 2026-12-11 03:04 — H447 (claude, claude-juniper-1211-025811, first submit)
 - **How was working on this job in our code base?** Clear and well shaped: the entries carried enough to check each point quickly. Checking against main turned up a live break the entries didn't name (H435 left protocol.md references stale, so protocol_map --check failed on main).
 - **Any improvements you can think of?** The hook could run protocol_map --check when viewport .gd files are staged, since protocol.md names viewport functions; a digest brief could suggest running each named tool's --check as part of 'check against main'.
+
+### 2026-12-11 03:39 — H448 (claude, claude-maple-1211-032611, first submit)
+- **How was working on this job in our code base?** The brief's reading path was exactly right and the plant-the-fault check worked first time. The one snag: a planted fault made an undo take the board itself, which turned a clean FAIL into a script error; worth knowing when writing undo steps.
+- **Any improvements you can think of?** quick sections named by file run every section in that file (properties runs 12); a --section that names one function inside a file would cut the loop further. A reader flag that prints only the board history would help when replay is long.

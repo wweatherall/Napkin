@@ -88,5 +88,39 @@ with tempfile.TemporaryDirectory() as tmp:
           "READ_WILLIAMS_FEEDBACK.py" in brief and job.digest_bundle_names(brief) == [b1.name],
           brief)
 
+    # H448: board history steps from ops.json alone, in FreeCAD's order (a step made while stepped back goes after it)
+    sys.path.insert(0, HERE)
+    import READ_WILLIAMS_FEEDBACK as reader
+    H = "_" + "0123456789abcdef" * 2
+    ops = [
+        {"id": "r1" + H, "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 0]}, "size": [100, 50]},
+        {"id": "nb1" + H, "type": "new_board", "target": {"rect": "r1" + H}, "distance": 20, "body": "b1" + H},
+        {"id": "r2", "type": "polygon", "sides": 6, "radius": 30, "plane": {"normal": [0, 0, 1], "origin": [0, 0, 0]}},
+        {"id": "nb2", "type": "new_board", "target": {"rect": "r2"}, "distance": 18, "body": "b2"},
+        {"id": "r3", "type": "circle", "radius": 5, "plane": {"on": {"body": "b1" + H, "normal": [0, 0, 1], "point": [10, 10, 20]}}},
+        {"id": "pp1", "type": "push_pull", "target": {"rect": "r3"}, "distance": -8},
+        {"id": "pp2", "type": "push_pull", "target": {"face": {"body": "b1" + H, "normal": [0, 1, 0], "point": [5, 50, 5]}}, "distance": 12},
+        {"id": "hl1", "type": "hole", "preset": "#8", "face": {"body": "b1" + H, "normal": [0, 0, 1], "point": [50, 25, 20]}},
+        {"id": "st1", "type": "set_board_tip", "body": "b1" + H, "step": 2, "prev_step": 4},
+        {"id": "fl1", "type": "fillet", "radius": 3, "targets": [{"body": "b1" + H, "a": [0, 0, 0], "b": [0, 0, 20]},
+                                                                {"body": "b1" + H, "a": [100, 0, 0], "b": [100, 0, 20]}]},
+        {"id": "ba1", "type": "board_apply_step", "body": "b1" + H, "at": 3, "step": 5},
+        {"id": "mv1", "type": "move", "targets": ["b1" + H], "vector": [0, 0, 100]},
+    ]
+    got = reader.board_history_steps(ops)
+    check("board history: steps per board, names from worker/naming.py, hash suffixes dropped",
+          list(got) == ["b1", "b2"] and got["b2"]["steps"] == ["Hexagon & Pull, 18 mm thick"], got)
+    check("board history: a step made while stepped back goes in after the step shown; apply moves a step up",
+          got["b1"]["steps"] == ["Rectangle & Pull, 20 mm thick", "Circle cut, depth 8 mm", "Round edges, radius 3 mm",
+                                 "Screw hole #8", "Pull, +12 mm"] and got["b1"]["tip"] == 4, got.get("b1"))
+    b3 = root / "2026-12-07 130000"
+    b3.mkdir()
+    (b3 / "ops.json").write_text(json.dumps({"total_ops": len(ops), "ops": ops}), encoding="utf-8")
+    r_ops = run_cli("--dir", str(root), "--no-mark", b3.name)
+    check("the reader prints each board's steps and the step shown",
+          r_ops.returncode == 0 and "Board history (from ops.json, per board):" in r_ops.stdout
+          and "b1: (stepped back: shows step 4 of 5)" in r_ops.stdout and "4. Screw hole #8   <- shown" in r_ops.stdout
+          and "1. Hexagon & Pull, 18 mm thick" in r_ops.stdout and not (b3 / "read").exists(), r_ops.stdout + r_ops.stderr)
+
 print(f"READ WILLIAMS FEEDBACK TESTS: {passed} passed, {failed} failed")
 raise SystemExit(1 if failed else 0)

@@ -6,7 +6,8 @@
 #   tools/quicktest.sh            the lanes side by side
 #   tools/quicktest.sh --one      every section in one window, one after another (as before T49)
 #   tools/quicktest.sh --lane N   run only viewport lane N (1..6)
-#   tools/quicktest.sh --section <name>  run one quick section in one window
+#   tools/quicktest.sh --section <name>  parse, then that one quick section in one window: no feature tests and no
+#                                        recorded quick pass (the plant-the-fault loop, H448)
 #   tools/quicktest.sh --appearance=light|dark  force light or dark appearance
 #   tools/quicktest.sh --shots=<dir>     write viewport screenshots here
 #   tools/quicktest.sh --full     all feature tests and the viewport lanes
@@ -55,7 +56,7 @@ elif [ "$LANE" != "0" ]; then
   echo "quicktest: --lane must be 1..$LANES (got $LANE)"; exit 1
 fi
 [ "${GATE_FULL:-0}" = 1 ] && FEATURE_ARGS=()
-if [ "$VIEWPORT_ONLY" -eq 1 ]; then
+if [ "$VIEWPORT_ONLY" -eq 1 ] || [ -n "$SECTION" ]; then
   resolve_test_scope --full
 else
   resolve_test_scope "$@"
@@ -82,6 +83,9 @@ fi
 # and the summary says so. Run them on main once the time has passed.
 NO_WIN_FILE="$(git rev-parse --git-common-dir 2>/dev/null)/napkin-no-windows"
 NO_WIN_UNTIL=$(cat "$NO_WIN_FILE" 2>/dev/null | tr -dc 0-9)
+if [ -n "$SECTION" ] && [ -n "$NO_WIN_UNTIL" ] && [ "$(date +%s)" -lt "$NO_WIN_UNTIL" ]; then
+  echo "quick: --section $SECTION not run: no windows until $(date -r "$NO_WIN_UNTIL" +%H:%M)"; exit 1
+fi
 if [ "$VIEWPORT_ONLY" -eq 0 ] && [ -n "$NO_WIN_UNTIL" ] && [ "$(date +%s)" -lt "$NO_WIN_UNTIL" ]; then
   run_stage "quick: parse" tools/parsecheck.sh || { echo "quick test not run: a viewport script doesn't parse"; exit 1; }
   run_stage "quick: feature tests" run_features "$OUT" "${FEATURE_ARGS[@]}"
@@ -94,7 +98,12 @@ if [ "$VIEWPORT_ONLY" -eq 0 ] && [ -n "$NO_WIN_UNTIL" ] && [ "$(date +%s)" -lt "
   [ $FT -eq 0 ]
   exit $?
 fi
-if [ "$VIEWPORT_ONLY" -eq 0 ]; then
+if [ -n "$SECTION" ] && [ "$VIEWPORT_ONLY" -eq 0 ]; then
+  # one section, for the plant-the-fault loop: parse, then the section; feature tests and the recorded pass need the full quick run
+  run_stage "quick: parse" tools/parsecheck.sh || { echo "quick test not run: a viewport script doesn't parse"; exit 1; }
+  echo "TIMING parse: $((SECONDS - START)) s"
+  VIEWPORT_ONLY=1
+elif [ "$VIEWPORT_ONLY" -eq 0 ]; then
   run_stage "quick: parse" tools/parsecheck.sh || { echo "quick test not run: a viewport script doesn't parse"; exit 1; }
   echo "TIMING parse: $((SECONDS - START)) s"
   run_stage "quick: feature tests" run_features "$OUT" "${FEATURE_ARGS[@]}" &
@@ -140,6 +149,10 @@ viewport_tests() {
 }
 run_stage "quick: viewport tests" viewport_tests
 VP=$?
+if [ -n "$SECTION" ]; then
+  echo "features: skipped (--section $SECTION; not recorded as a quick pass) | viewport: $Q in $((SECONDS - START)) s total  (logs: $OUT)"
+  exit "$VP"
+fi
 if [ "$VIEWPORT_ONLY" -eq 1 ]; then
   echo "features: skipped (--viewport-only) | viewport: $Q  (logs: $OUT)"
   exit "$VP"

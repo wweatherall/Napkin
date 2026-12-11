@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """List and read Napkin feedback bundles saved by William (H366)."""
 import argparse
+import ast
 import json
 import math
 import re
@@ -182,6 +183,104 @@ def replay_last_20s(input_data: dict) -> list[str]:
     return _fold_repeats(steps)
 
 
+NAMING = Path(__file__).resolve().parent.parent / "worker" / "naming.py"
+
+
+def _naming_tables() -> tuple[dict, dict]:
+    """worker/naming.py's PROFILES and POLYGONS, read without FreeCAD, so step names stay in one spot."""
+    tables = {}
+    try:
+        for node in ast.parse(NAMING.read_text(encoding="utf-8")).body:
+            if isinstance(node, ast.Assign) and len(node.targets) == 1 and getattr(node.targets[0], "id", "") in ("PROFILES", "POLYGONS"):
+                tables[node.targets[0].id] = ast.literal_eval(node.value)
+    except (OSError, SyntaxError, ValueError):
+        pass
+    return tables.get("PROFILES", {}), tables.get("POLYGONS", {})
+
+
+def _short(oid) -> str:
+    """b1_de2dd2ef... -> b1: the hash suffix only tells reservations apart."""
+    return re.sub(r"_[0-9a-f]{16,}$", "", str(oid))
+
+
+def _mm(v) -> str:
+    return f"{float(v):g} mm"
+
+
+def board_history_steps(ops: list) -> dict:
+    """Each board's history steps as Properties lists them (worker/naming.py step_of), worked out from the ops alone
+    (H448): a new board's Shape & Pull, then the pulls, cuts, holes, rounded and chamfered edges and edge profiles on
+    it, in FreeCAD's order (a step made while stepped back goes in after the step shown), and the step shown.
+    Copies share their original's steps (not listed); FreeCAD's own answer can differ where an op was refused."""
+    profiles, polygons = _naming_tables()
+    drawings = {o.get("id"): o for o in ops if isinstance(o, dict)}
+
+    def kind_of(target: dict) -> str:
+        rid = (target or {}).get("rect")
+        d = drawings.get(rid, {}) if rid else {}
+        if d.get("type") == "polygon":
+            sides = int(d.get("sides", 0))
+            return polygons.get(sides, (f"{sides}-sided polygon",))[0]
+        return profiles.get(d.get("type"), ("Drawing",))[0]
+
+    def board_of_target(target: dict) -> str:
+        target = target or {}
+        if "face" in target:
+            return str(target["face"].get("body", ""))
+        rids = [target["rect"]] if target.get("rect") else target.get("region", {}).get("lines", [])
+        for rid in rids:
+            on = drawings.get(rid, {}).get("plane", {}).get("on") or drawings.get(rid, {}).get("on") or {}
+            if on.get("body"):
+                return str(on["body"])
+        return ""
+
+    boards: dict = {}   # board -> {"steps": [...], "tip": step shown (len(steps) when at the end)}
+
+    def board(bid):
+        return boards.setdefault(_short(bid), {"steps": [], "tip": 0})
+
+    def add(bid, text):
+        """FreeCAD puts a new feature after Tip and moves Tip to it: a step made while stepped back goes in there."""
+        if bid:
+            b = board(bid)
+            b["steps"].insert(b["tip"], text)
+            b["tip"] += 1
+
+    for op in ops:
+        if not isinstance(op, dict):
+            continue
+        t = op.get("type", "")
+        if t == "new_board":
+            kind = kind_of(op.get("target"))
+            add(op.get("body"), f"{'Shape' if kind == 'Drawing' else kind} & Pull, {_mm(op.get('distance', 0))} thick")
+        elif t == "push_pull":
+            target = board_of_target(op.get("target"))
+            kind = kind_of(op.get("target"))
+            d = float(op.get("distance", 0))
+            if d < 0 or op.get("through"):
+                label = "Cut" if kind == "Drawing" else f"{kind} cut"
+                add(target, f"{label}, {'through' if op.get('through') else 'depth ' + _mm(-d)}")
+            else:
+                add(target, f"{'Pull' if kind == 'Drawing' else kind + ' pull'}, +{_mm(d)}")
+        elif t == "hole":
+            preset = op.get("preset", "")
+            add((op.get("face") or {}).get("body"), f"Screw hole {preset}" if preset else f"Screw hole, {_mm(op.get('diameter', 0))}")
+        elif t in ("fillet", "chamfer", "profile_cut", "profile_add"):
+            label = {"fillet": f"Round edges, radius {_mm(op.get('radius', 0))}", "chamfer": f"Chamfer edges, {_mm(op.get('size', 0))}"}.get(t, "Edge profile")
+            for target in dict.fromkeys(str(e.get("body", "")) for e in op.get("targets", []) if isinstance(e, dict)):
+                add(target, label)
+        elif t == "set_board_tip" and op.get("body"):
+            b = board(op["body"])
+            b["tip"] = max(0, min(int(op.get("step", 0)), len(b["steps"])))
+        elif t == "board_apply_step" and op.get("body"):   # H446: step `step` moves to just after step `at`, shown
+            b = board(op["body"])
+            at, step = int(op.get("at", 0)), int(op.get("step", 0))
+            if 0 <= at < step <= len(b["steps"]):
+                b["steps"].insert(at, b["steps"].pop(step - 1))
+                b["tip"] = at + 1
+    return {bid: b for bid, b in boards.items() if b["steps"]}
+
+
 def _fold_repeats(steps: list[str]) -> list[str]:
     """Fold a run of 3+ moves, or of scrolls the same way (moves between them included), into one line: the
     first, the count, and where the run ended (a trackpad scroll is dozens of lines otherwise)."""
@@ -276,6 +375,24 @@ def print_bundle(bundle: Path, mark_read: bool = True) -> None:
                 print(f"  {s}")
         else:
             print("  (no recorded input in the last 20 s)")
+
+    ops_path = bundle / "ops.json"
+    if ops_path.exists():
+        try:
+            data = json.loads(ops_path.read_text(encoding="utf-8"))
+        except ValueError:
+            data = {}
+        ops = data.get("ops", []) if isinstance(data, dict) else data if isinstance(data, list) else []
+        history = board_history_steps(ops)
+        print("\nBoard history (from ops.json, per board):")
+        if history:
+            for bid, b in history.items():
+                shown = "" if b["tip"] == len(b["steps"]) else f" (stepped back: shows step {b['tip']} of {len(b['steps'])})"
+                print(f"  {bid}:{shown}")
+                for i, label in enumerate(b["steps"], 1):
+                    print(f"    {i}. {label}" + ("   <- shown" if i == b["tip"] and shown else ""))
+        else:
+            print("  (no board steps in ops.json)")
 
     notes_path = bundle / "session_notes.json"
     if notes_path.exists():

@@ -354,6 +354,21 @@ func _type(txt: String) -> void:
 
 	await _wait_until(func(): return m.length_pending.is_empty(), 10000, "typed length reply arrives from FreeCAD", txt)
 
+## Types into a panel field as William does (H448): focus it, select what's there, real key events, then finish:
+## "enter" applies, "esc" puts the last applied value back, "click" clicks the view at `away` (leaving the field
+## applies a changed value, H442), "" leaves the field focused. Empty text types nothing (in and out unchanged).
+func _type_in_field(field: LineEdit, text: String, finish := "enter", away := Vector3(400, 400, 0)) -> void:
+	field.grab_focus()
+	field.select_all()
+	await _frames(1)
+	if text != "": await _type(text)
+	match finish:
+		"enter": await _key(KEY_ENTER)
+		"esc": await _key(KEY_ESCAPE)
+		"click": await _click_at(away)
+		"": pass
+		_: push_error("_type_in_field: finish must be enter, esc, click or empty (got %s)" % finish)
+
 func _key_shift(k: Key) -> void:
 	await _menu_settle()
 	var ev := InputEventKey.new(); ev.keycode = k; ev.pressed = true; ev.shift_pressed = true
