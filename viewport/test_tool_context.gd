@@ -649,8 +649,11 @@ func _initialize() -> void:
 		and Geo.mirror_triangles(tri, 0, 5.0)[0].x == 10.0 - tri[0].x
 		and Geo.reflect_tris(tri, Vector3.ZERO, Vector3.RIGHT)[2] == Vector3(-tri[1].x, tri[1].y, tri[1].z)
 		and Geo.plane_basis(Vector3.UP) == [Vector3.LEFT, Vector3.BACK])
-	check("rendering constants are the presenter's", Main.DEFAULT_BASE == Presenter.DEFAULT_BASE and Main.SNAP_COLORS == Presenter.SNAP_COLORS
-		and Main.AXIS_COLORS == Presenter.AXIS_COLORS)
+	check("presenter uses the stock colour and distinguishes endpoint, midpoint and axis previews",
+		Presenter.DEFAULT_BASE.is_equal_approx(Color(0.82, 0.80, 0.76))
+		and Presenter.SNAP_COLORS["endpoint"] != Presenter.SNAP_COLORS["midpoint"]
+		and Presenter.AXIS_COLORS.size() == 3
+		and Presenter.AXIS_COLORS[0] != Presenter.AXIS_COLORS[1] and Presenter.AXIS_COLORS[1] != Presenter.AXIS_COLORS[2])
 
 	# --- source: the context, geometry and inference never reach main.gd ---
 	for path in ["res://tool_context.gd", "res://tool_geometry.gd", "res://inference.gd", "res://appearance.gd", "res://tools/paint_tool.gd", "res://tools/select_tool.gd", "res://tools/circle_tool.gd", "res://tools/rect_tool.gd", "res://tools/line_tool.gd", "res://tools/push_tool.gd", "res://tools/move_tool.gd", "res://tools/tool.gd"]:

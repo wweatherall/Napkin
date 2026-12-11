@@ -3,8 +3,7 @@ extends Node3D
 ## Model space = Z-up millimetres (what the op log uses). Godot space = Y-up metres.
 ##
 ## Composition root: scene nodes, labels (ui_hint, ui_tip, ui_saved), status, m.cam, input dispatch to keys.gd /
-## camera_rig.gd, tool picking, model switching, worker reply wiring, and legacy m.* forwarders (_lines,
-## _begin_wave, draft_bboxes, force_reject_next, selection property forwarders). Runtime-loads tools and tests
+## camera_rig.gd, tool picking, model switching, worker reply wiring. Runtime-loads tools and tests
 ## while those preload Main, avoiding preload cycles; tool_context, tool_geometry, inference and appearance never
 ## reference Main.
 ## Entry points: _ready, _make_tools, _make_tool_context, undo, redo,
@@ -140,8 +139,6 @@ var trace_wave: String:             # test hook: record this op's front over tim
 var trace_rows: Array[String]:
 	get: return pres.trace_rows
 func _register_rect(op: Dictionary) -> void: pres.register_rect(op)
-func _begin_wave(oid: String, origin_m: Vector3, tris: PackedVector3Array, is_new: bool, body) -> void:
-	pres.begin_wave(oid, origin_m, tris, is_new, body)
 
 
 func _make_presenter() -> void:
@@ -167,6 +164,7 @@ var held_resp: Dictionary = {}
 var fast_test := false    # --fast: any suite at the quick test's pace (T48; not for recordings)
 const OVERLAY_BIAS := 0.001   # overlays sit 0.1% of the camera distance nearer the eye (invisible, beats z-fighting)
 var overlay_bias := OVERLAY_BIAS
+var line_scale := 1.0         # physical pixels per point
 var grid_mat: ShaderMaterial
 var caption: Label
 var draft_bboxes: Dictionary:   # predicted bounds read by the recorded suites
@@ -377,7 +375,7 @@ func _warm_up_previews() -> void:
 		mi.mesh = am
 		holder.add_child(mi)
 	var ahead := Geo.g2m(cam.global_position - cam.global_transform.basis.z * 0.5)
-	var lines := _lines(PackedVector3Array([ahead, ahead + Vector3(0.001, 0, 0)]), Color(0.6, 0.35, 0.0))
+	var lines := pres.lines(PackedVector3Array([ahead, ahead + Vector3(0.001, 0, 0)]), Color(0.6, 0.35, 0.0))
 	add_child(lines)
 	for i in 3: await get_tree().process_frame
 	holder.queue_free()
@@ -473,15 +471,6 @@ func _make_world() -> void:
 	grid_mat = pres.build_grid_and_axes(self)
 	camera_rig.grid_mat = grid_mat
 	camera_rig.pres = pres
-
-
-# ---------------- mesh helpers ----------------
-const LINE_PX := Presenter.LINE_PX          # width of edges and outlines, in points (doubled on a Retina screen)
-var line_scale := 1.0         # physical pixels per point
-
-
-func _lines(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bias := -1.0) -> MeshInstance3D:
-	return pres.lines(segs_m, color, width_pt, bias)
 
 
 # ---------------- tools ----------------
@@ -694,16 +683,8 @@ func _say_rejection(txt: String) -> void:
 	status.rejection(txt)
 
 
-# ---------------- snapping visuals (the engine is inference.gd) ----------------
-const SNAP_COLORS := Presenter.SNAP_COLORS   # the rendering constants are the presenter's (T88)
-
-
 func _cursor_pos() -> Vector2:
 	return cursor2d.position if test_mode and cursor2d != null else get_viewport().get_mouse_position()
-
-
-# ---------------- axes ----------------
-const AXIS_COLORS := Presenter.AXIS_COLORS
 
 
 # ---------------- history controls ----------------
@@ -845,7 +826,6 @@ func _on_answered(resp: Dictionary) -> void:
 
 
 # ---------------- the frame & rejections (rejections.gd) ----------------
-const DEFAULT_BASE := Presenter.DEFAULT_BASE   # a board's colour before FreeCAD says (tools start waves with it)
 var rejections := Rejections.new(doc, pres.waves)
 var reject_note: String:
 	get: return rejections.reject_note
