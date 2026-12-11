@@ -86,7 +86,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H426 | medium | **Ready** | Board history: changing an earlier step's value takes the board back to that step; later steps are re-applied by clicking (T323) | [H426](docs/handoff/H426-roll-back-to-working-step.md) |  |
 
 <!-- end of job table -->
 
