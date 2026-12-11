@@ -1,6 +1,6 @@
 ### H470 — Tooling: four small fixes workers asked for (H467)
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H463) | For: small
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: small
 
 Kind: tooling
 Brief effort: files_read=1 questions=0 revisions=0 full=false
@@ -27,3 +27,11 @@ What can fail:
 Checks: tools quick lane.
 
 Result line: what each of the four does now.
+
+## Response
+
+Result: (1) `job.py take` keeps each "H123: <reason>" it passes over as a `passed_over` queue event on that job (not repeated while it is the job's latest reason); `job_metrics.attempt_stats` counts them as `passed_over` in the row. (2) `quicktest.sh --section <name>:<func>` runs that one argument-free function of the section and says so; an unknown or argument-taking one fails naming the section's functions; `--section <name>` still runs it all. The function must set up its own state. (3) Every quick run prints the `QUICK section <name>: N passed, M failed` lines (before, only `--section` did). (4) `probes/README.md` asks for CPU time beside wall time and for the fixture kept or its rebuild said.
+
+Changed from the brief: tools/job_metrics.py edited (the counting half of item 1).
+
+Follow-up: the passed-over count is None for rows before this; test_integrate has no new check (checked by hand, plus quick green: 1263 viewport checks).
