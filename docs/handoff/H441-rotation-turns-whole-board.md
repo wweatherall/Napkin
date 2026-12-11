@@ -64,11 +64,11 @@ Response (sonnet-coder, claude-walnut-1211-004431, 2026-12-11):
   and turned 45° stays at 3, keeps its shape and says nothing about steps. With the old path planted (the edit
   treated as an edit to the first sketch), all 3 of these checks fail.
 
-Changed from the brief: `worker/serve.py` (`PROTOCOL_VERSION` 59 → 60) and `docs/protocol.md` (the new
+Changed from the brief: `worker/serve.py` (`PROTOCOL_VERSION` 59 → 60) and `docs/protocol.md` (the new field and the `hello` example's protocol;
 `Placement.Turn` field), since a new Properties field is a wire change (H285 bumped for `Placement.Spin`). These are
 mechanical consequences (P73).
 Behaviour choices: the turn is about the board's centre, not its origin (see above). A circle drawn on a board has no
 rotation field.
-Result: quick test green (viewport 1115/0, properties 116/0, scenario lanes 1003/0 and 1488/0). I didn't add a
+Result: 1a5b4bdf; quick test green (viewport 1115/0, properties 116/0, scenario lanes 1003/0 and 1488/0). I didn't add a
 viewport check of the inline Rotation row, since the quick sections aren't in Touches; William should try it on a
 plain board.
