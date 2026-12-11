@@ -490,7 +490,7 @@ func _make_tool_context():
 		"materials": {"hover": mat_hover, "profile": mat_rect, "draft": mat_draft, "cut": mat_cut, "cut_highlight": mat_cut_hl},
 		"show_marker": pres.show_marker, "hide_marker": func(): marker.visible = false,
 		"push_filter": pres.draft_tests.filter if test_mode else Callable(),
-		"refresh_tip": _update_tip, "clear_rejection": func(): reject_note = "", "show_rejection": _say_rejection,
+		"refresh_tip": _update_tip, "clear_rejection": func(): rejections.reject_note = "", "show_rejection": _say_rejection,
 		"refresh_hint": func(): ui_hint.text = tools[tool].hint(),
 		"show_status": _say_status, "tool_active": func(id: String) -> bool: return tool == id,
 		"new_board": func() -> bool: return new_board, "pick_list": func(rows, hover, remove): ui.show_pick_list(rows, hover, remove),
@@ -651,8 +651,8 @@ func _say_status(txt: String) -> void:
 
 
 func _say_rejection(txt: String) -> void:
-	reject_note = txt
-	last_reject_note = txt
+	rejections.reject_note = txt
+	rejections.last_reject_note = txt
 	feedback.record_rejection(txt)
 	status.rejection(txt)
 
@@ -801,15 +801,6 @@ func _on_answered(resp: Dictionary) -> void:
 
 # ---------------- the frame & rejections (rejections.gd) ----------------
 var rejections := Rejections.new(doc, pres.waves)
-var reject_note: String:
-	get: return rejections.reject_note
-	set(v): rejections.reject_note = v
-var last_reject_note: String:        # the latest rejection message (kept for tests; the status bar clears on your next action)
-	get: return rejections.last_reject_note
-	set(v): rejections.last_reject_note = v
-var force_reject_next: bool:
-	get: return pres.draft_tests.reject_next
-	set(v): pres.draft_tests.reject_next = v
 
 
 func _process(delta: float) -> void:
@@ -871,15 +862,6 @@ func _beside_project(rel: String) -> String: return ModelFiles._beside_project(r
 const PREFERENCES_PATH := LivePreferences.PREFERENCES_PATH
 const PREFERENCES_KEY := LivePreferences.PREFERENCES_KEY
 var live_prefs := LivePreferences.new(self)
-var preferences_path: String:
-	get: return live_prefs.preferences_path
-	set(v): live_prefs.preferences_path = v
-var prefs: Preferences:
-	get: return live_prefs.prefs
-	set(v): live_prefs.prefs = v
-var _prefs_timer: Timer:
-	get: return live_prefs._prefs_timer
-	set(v): live_prefs._prefs_timer = v
 func _init_preferences() -> void: live_prefs._init_preferences()
 func _start_preferences() -> void: live_prefs._start_preferences()
 func _apply_preferences(values: Dictionary) -> void: live_prefs._apply_preferences(values)

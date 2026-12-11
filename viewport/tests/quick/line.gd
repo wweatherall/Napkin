@@ -299,11 +299,11 @@ func _break_and_close_loop(label: String, on_face: bool, saved_outline: bool) ->
 	m.undo()
 	await harness._wait_confirm()
 	var before := m.ops.size()
-	m.reject_note = ""
+	m.rejections.reject_note = ""
 	await harness._type("10\n")
 	harness._ok(label + " a push already picked cannot use a region after undo opens it",
-		not m.tools.push.busy() and m.ops.size() == before and m.reject_note.contains("closed loop"),
-		[m.tools.push.busy(), m.reject_note])
+		not m.tools.push.busy() and m.ops.size() == before and m.rejections.reject_note.contains("closed loop"),
+		[m.tools.push.busy(), m.rejections.reject_note])
 	m.redo()
 	await harness._wait_confirm()
 	await harness._push(center, center + Vector3(0, 0, 40), "10")
@@ -325,11 +325,11 @@ func _open_loop(label: String, center: Vector3, surviving_edge: Vector3) -> void
 	harness._ok(label + " drops its fill and cached region",
 		not m.drafts.has("r5") and not m.drafts.has("line:loops") and not _loop_pushable(), [m.drafts.keys(), m.tools.push.hover])
 	var before := m.ops.size()
-	m.reject_note = ""
+	m.rejections.reject_note = ""
 	await harness._click_at(surviving_edge)
 	harness._ok(label + " explains why Push/Pull cannot start at the edge",
-		not m.tools.push.busy() and m.ops.size() == before and m.reject_note.contains("closed loop"),
-		[m.tools.push.busy(), m.reject_note, m.tools.push.hover])
+		not m.tools.push.busy() and m.ops.size() == before and m.rejections.reject_note.contains("closed loop"),
+		[m.tools.push.busy(), m.rejections.reject_note, m.tools.push.hover])
 	if m.tools.push.busy(): m.tools.push.reset()
 
 

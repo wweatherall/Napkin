@@ -578,9 +578,9 @@ func _test_fitted_board_moves() -> void:
 	await harness._frames(2)
 	harness._ok("moving a fitted board past zero length is refused at once with the worker's reason",
 		m.ops.size() == ops_before
-		and "The entire target plane must be ahead of the starting end" in m.reject_note
+		and "The entire target plane must be ahead of the starting end" in m.rejections.reject_note
 		and _bounds_close(harness._bbox(b2), [34.5, 0.0, 20.0, 120.0, 130.0, 82.325]),
-		[m.ops.size(), ops_before, m.reject_note, harness._bbox(b2)])
+		[m.ops.size(), ops_before, m.rejections.reject_note, harness._bbox(b2)])
 
 	mismatch_log.test_path = ""
 	mismatch_log._rows.clear()

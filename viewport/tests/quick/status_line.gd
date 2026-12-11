@@ -105,8 +105,8 @@ func _save() -> void:
 	_line("canceling the close leaves the rejection visible", "✗ rejected test refusal", ERROR)
 	if await harness._wait_confirm():
 		_line("the retained rejection is red again after the worker confirms", "✗ rejected test refusal", ERROR)
-	m.reject_note = ""
-	m.last_reject_note = ""
+	m.rejections.reject_note = ""
+	m.rejections.last_reject_note = ""
 	m.doc.sync()
 	await harness._wait_confirm()
 
@@ -138,8 +138,8 @@ func _length() -> void:
 	declined = await harness.until(func(): return m.measure.length_pending.is_empty())
 	harness._ok("the second length answer arrived", declined)
 	_line("the late length error leaves the rejection visible", "✗ rejected keep this refusal visible", ERROR)
-	m.reject_note = ""
-	m.last_reject_note = ""
+	m.rejections.reject_note = ""
+	m.rejections.last_reject_note = ""
 
 
 func _restart() -> void:

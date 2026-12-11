@@ -14,7 +14,7 @@ func run() -> void:
 	m.ops.append_array(harness._board_ops(300, 18)); m.counters["r"] = 1; m.counters["pp"] = 1; m.counters["b"] = 1
 	m.doc.sync(); await harness._wait_confirm()
 	m.test_delay_ms = 1500                       # FreeCAD sits on its next answer while we keep working
-	m.force_reject_next = true                   # ...and that answer rejects the new board
+	m.pres.draft_tests.reject_next = true                   # ...and that answer rejects the new board
 	await harness._rect(Vector3(400, 0, 0), Vector3(500, 100, 0), "100,100")
 	await harness._push(Vector3(450, 50, 0), Vector3(450, 50, 50), "50")             # b2, to be rejected
 	var root: String = m.ops.back()["id"]

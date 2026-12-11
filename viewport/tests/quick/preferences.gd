@@ -48,12 +48,12 @@ func run() -> void:
 	# 2. Test mode never reads preferences.json (startup path is skipped).
 	var skip_path := m.out_dir.path_join("test_mode_skip_preferences.json")
 	_write(skip_path, "{\"tuning\": {\"SNAP_PX\": 30}}\n")
-	m.preferences_path = skip_path
+	m.live_prefs.preferences_path = skip_path
 	m._init_preferences()
 	harness._ok("test mode skips startup preferences load even when file has SNAP_PX 30",
-		m._prefs_timer == null and not m.prefs._has_disk_state
+		m.live_prefs._prefs_timer == null and not m.live_prefs.prefs._has_disk_state
 		and is_equal_approx(Inference.snap_px, Inference.SNAP_PX),
-		[m._prefs_timer, m.prefs._has_disk_state, Inference.snap_px])
+		[m.live_prefs._prefs_timer, m.live_prefs.prefs._has_disk_state, Inference.snap_px])
 	DirAccess.remove_absolute(skip_path)
 
 	# 3. _apply_preferences sets each of the nine live values, pick.grid_step/snap_radius, and default units.
@@ -108,8 +108,8 @@ func run() -> void:
 	# 4. Bad file at start: built-ins hold and the status line says the problem.
 	var pref_path := m.out_dir.path_join("quick_preferences.json")
 	_write(pref_path, "{\"tuning\": {\"SNAP_PX\": ")
-	m.prefs = Preferences.new()
-	m.preferences_path = pref_path
+	m.live_prefs.prefs = Preferences.new()
+	m.live_prefs.preferences_path = pref_path
 	m._start_preferences()
 	harness._ok("bad file at start keeps built-ins and reports problem in status line",
 		is_equal_approx(Inference.snap_px, Inference.SNAP_PX)
@@ -181,8 +181,8 @@ func run() -> void:
 	# 7. Deleting the file while running keeps last good values and says nothing.
 	m._say_status("unchanged")
 	DirAccess.remove_absolute(pref_path)
-	await m._prefs_timer.timeout
-	await m._prefs_timer.timeout
+	await m.live_prefs._prefs_timer.timeout
+	await m.live_prefs._prefs_timer.timeout
 	harness._ok("deleting file while running keeps last good values and says nothing",
 		is_equal_approx(Inference.snap_px, 18.0) and m.ui_sync.text == "unchanged",
 		[Inference.snap_px, m.ui_sync.text])
@@ -243,13 +243,13 @@ func run() -> void:
 		harness._ok("Napkin > Preferences… menu check (SKIP: no global menu)", true)
 
 	# Cleanup: stop poll timer, remove temp file, restore built-in defaults and test units for any later section.
-	if m._prefs_timer != null:
-		m._prefs_timer.stop()
-		m._prefs_timer.queue_free()
-		m._prefs_timer = null
+	if m.live_prefs._prefs_timer != null:
+		m.live_prefs._prefs_timer.stop()
+		m.live_prefs._prefs_timer.queue_free()
+		m.live_prefs._prefs_timer = null
 	DirAccess.remove_absolute(pref_path)
-	m.prefs = Preferences.new()
-	m.preferences_path = Main.PREFERENCES_PATH
+	m.live_prefs.prefs = Preferences.new()
+	m.live_prefs.preferences_path = Main.PREFERENCES_PATH
 	m._apply_preferences(Preferences.DEFAULTS)
 	m.set_units(Units.TEST_SPEC)
 	await _until(func(): return not m.measure.units_dirty)

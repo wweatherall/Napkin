@@ -50,8 +50,8 @@ func run() -> void:
 		m.ops.size() == 1 and amended["id"] == rid and amended["plane"] == orig["plane"]
 		and amended["size"] == [200.0, 120.0] and amended["corner"] == [-200.0, 0.0]
 		and is_equal_approx(draft_span.x, 200.0) and is_equal_approx(draft_span.y, 120.0)
-		and m.doc.confirmed_ids.has(rid) and m.reject_note == "",
-		[amended, draft_span, m.doc.confirmed_ids.has(rid), m.reject_note])
+		and m.doc.confirmed_ids.has(rid) and m.rejections.reject_note == "",
+		[amended, draft_span, m.doc.confirmed_ids.has(rid), m.rejections.reject_note])
 
 	await harness._type("80, 90\n")
 	await harness._wait_confirm()
@@ -59,8 +59,8 @@ func run() -> void:
 	harness._ok("retyping 80, 90 a second time updates the same rectangle cleanly",
 		m.ops.size() == 1 and amended2["id"] == rid and amended2["plane"] == orig["plane"]
 		and amended2["size"] == [80.0, 90.0] and amended2["corner"] == [-80.0, 0.0]
-		and m.doc.confirmed_ids.has(rid) and m.reject_note == "",
-		[amended2, m.doc.confirmed_ids.has(rid), m.reject_note])
+		and m.doc.confirmed_ids.has(rid) and m.rejections.reject_note == "",
+		[amended2, m.doc.confirmed_ids.has(rid), m.rejections.reject_note])
 
 	# Switching tools with P is not eaten by the measurements box; returning to Rectangle does not amend old rect.
 	await harness._key(KEY_P)
@@ -122,8 +122,8 @@ func run() -> void:
 		m.ops.size() == 1 and label_edge == "Length" and label_width == "Width"
 		and rot_op.has("x") and Vector3(rot_op["x"][0], rot_op["x"][1], rot_op["x"][2]).distance_to(Vector3(0.8, 0.6, 0)) < 0.01
 		and is_equal_approx(float(rot_op["size"][0]), 100.0) and is_equal_approx(float(rot_op["size"][1]), 50.0)
-		and pts_ok and m.doc.confirmed_ids.has(rot_op["id"]) and m.reject_note == "",
-		[label_edge, label_width, rot_op, rot_pts, m.doc.confirmed_ids.has(rot_op.get("id", "")), m.reject_note])
+		and pts_ok and m.doc.confirmed_ids.has(rot_op["id"]) and m.rejections.reject_note == "",
+		[label_edge, label_width, rot_op, rot_pts, m.doc.confirmed_ids.has(rot_op.get("id", "")), m.rejections.reject_note])
 	var drawn_x: Vector3 = m.tools["rect"].last_meta.get("x", Vector3.ZERO)
 	harness._ok("rotated rectangle sends its direction unrounded (T145 finding 7)",
 		rot_op.has("x") and Vector3(rot_op["x"][0], rot_op["x"][1], rot_op["x"][2]).is_equal_approx(drawn_x),
@@ -141,8 +141,8 @@ func run() -> void:
 		m.ops.size() == 2 and typed_op.has("x")
 		and Vector3(typed_op["x"][0], typed_op["x"][1], typed_op["x"][2]).distance_to(Vector3(0.6, 0.8, 0)) < 0.01
 		and is_equal_approx(float(typed_op["size"][0]), 150.0) and is_equal_approx(float(typed_op["size"][1]), 40.0)
-		and m.doc.confirmed_ids.has(typed_op["id"]) and m.reject_note == "",
-		[m.ops.size(), typed_op, m.reject_note])
+		and m.doc.confirmed_ids.has(typed_op["id"]) and m.rejections.reject_note == "",
+		[m.ops.size(), typed_op, m.rejections.reject_note])
 
 	await harness._type("200, 60\n")
 	await harness._wait_confirm()
@@ -151,8 +151,8 @@ func run() -> void:
 		m.ops.size() == 2 and amended_rot["id"] == typed_op["id"]
 		and amended_rot.get("x") == typed_op.get("x")
 		and is_equal_approx(float(amended_rot["size"][0]), 200.0) and is_equal_approx(float(amended_rot["size"][1]), 60.0)
-		and m.doc.confirmed_ids.has(typed_op["id"]) and m.reject_note == "",
-		[amended_rot, m.reject_note])
+		and m.doc.confirmed_ids.has(typed_op["id"]) and m.rejections.reject_note == "",
+		[amended_rot, m.rejections.reject_note])
 
 	await _check_amended_replay(amended_rot.id)
 	await _check_tilted_face()

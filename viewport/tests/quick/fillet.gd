@@ -43,7 +43,7 @@ func run() -> void:
 		m.tool == "fillet" and _rows() == ["Top front edge of Board 1", "Top left edge of Board 1"] and m.sel.edges.is_empty(), [m.tool, _rows()])
 	await harness._frames(2); await harness._shot("fillet_1_list")
 	var before := m.ops.size()
-	m.last_reject_note = ""
+	m.rejections.last_reject_note = ""
 	m.test_delay_ms = 400
 	await harness._type("5\n")
 	var op: Dictionary = m.ops.back() if m.ops.size() > before else {}
@@ -56,7 +56,7 @@ func run() -> void:
 		_rows().is_empty() and m.drafts.has(op.get("id", "")) and m.body_tris[b1].size() > tris_before, [_rows(), m.body_tris[b1].size()])
 	await harness._wait_wave()
 	await harness._shot("fillet_3_freecad")
-	harness._ok("FreeCAD rounds the two edges", m.last_reject_note == "" and m.body_tris[b1].size() > tris_before, m.last_reject_note)
+	harness._ok("FreeCAD rounds the two edges", m.rejections.last_reject_note == "" and m.body_tris[b1].size() > tris_before, m.rejections.last_reject_note)
 	m.undo(); await harness._wait_wave()
 	await _check_replayed_draft("Round redo draws the same draft as the gesture on a cache miss", b1, rounded_op, rounded_draft, m.redo)
 	m.undo(); await harness._wait_wave()
@@ -83,7 +83,7 @@ func run() -> void:
 		m.ops.size() == before + 1 and op.get("type") == "fillet" and op.get("targets", []).size() == 4 and is_equal_approx(float(op.get("radius", 0)), 3.0)
 		and op.get("targets", []).all(func(e): return is_equal_approx(float(e.a[2]), 18.0) and is_equal_approx(float(e.b[2]), 18.0)), op)
 	await harness._wait_wave()
-	harness._ok("FreeCAD rounds the top face's edges", m.last_reject_note == "", m.last_reject_note)
+	harness._ok("FreeCAD rounds the top face's edges", m.rejections.last_reject_note == "", m.rejections.last_reject_note)
 	await _check_replayed_draft("restoring the two-edge branch draws its Round draft at once", b1,
 		rounded_op, rounded_draft, m.restore_history.bind(rounded_op.get("id", "")))
 	m.undo(); await harness._wait_wave()
@@ -94,7 +94,7 @@ func run() -> void:
 	before = m.ops.size()
 	await harness._type("30\n")
 	harness._ok("30 mm on an 18 mm board makes nothing and says why",
-		m.ops.size() == before and m.last_reject_note.contains("18") and m.last_reject_note.contains("won't fit"), m.last_reject_note)
+		m.ops.size() == before and m.rejections.last_reject_note.contains("18") and m.rejections.last_reject_note.contains("won't fit"), m.rejections.last_reject_note)
 	await harness._key(KEY_ESCAPE)
 	harness._ok("Esc clears the list", _rows().is_empty() and tool.rows.is_empty(), _rows())
 

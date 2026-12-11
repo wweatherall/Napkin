@@ -355,15 +355,15 @@ func run() -> void:
 	pt.state = {"rect": "", "body": "no_such_board", "n": Vector3(0, 0, 1), "anchor": Vector3.ZERO}
 	pt.commit_push(10.0, {"target_body": harness.id("b3"), "face": 4})
 	harness._ok("H199 commit_push rejects missing stock frame with reason",
-			m.ops.size() == ops_before and m.reject_note == "Source has no extrudable stock"
+			m.ops.size() == ops_before and m.rejections.reject_note == "Source has no extrudable stock"
 			and m.ui_sync.text == "✗ rejected Source has no extrudable stock" and not pt.busy(),
-			[m.reject_note, m.ui_sync.text])
+			[m.rejections.reject_note, m.ui_sync.text])
 	pt.state = {"rect": "", "body": harness.id("b1"), "n": Vector3(1, 1, 0).normalized(), "anchor": Vector3.ZERO}
 	pt.commit_push(10.0, {"target_body": harness.id("b3"), "face": 4})
 	harness._ok("H199 commit_push rejects unmatched axis with reason",
-			m.ops.size() == ops_before and m.reject_note == "Source face no longer matches the chosen dimension"
+			m.ops.size() == ops_before and m.rejections.reject_note == "Source face no longer matches the chosen dimension"
 			and m.ui_sync.text == "✗ rejected Source face no longer matches the chosen dimension" and not pt.busy(),
-			[m.reject_note, m.ui_sync.text])
+			[m.rejections.reject_note, m.ui_sync.text])
 
 
 func _compound_properties() -> void:
@@ -1246,7 +1246,7 @@ func _angle_refusal(presenter) -> void:
 	await harness._type_in_field(pitch.get_node("input"), "90")
 	var oid: String = m.ops.back().id
 	var red: bool = await harness.until(func(): return presenter.op_waves.get(oid, {}).get("state") == "rejected", 2000)
-	var reason: String = m.reject_note
+	var reason: String = m.rejections.reject_note
 	harness._ok("A Properties turn that breaks a live fit runs the red wave and says why",
 		red and reason.contains("can't reach that face"), reason)
 	await harness._wait_wave()
