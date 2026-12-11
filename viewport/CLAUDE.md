@@ -97,10 +97,10 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - Confirmed boards: the worker writes `bodies.json` plus `meshes/<board>-<key>.bin` (triangles, normals, FreeCAD's
   exact edges and corners, as PackedVector3Array bytes); `presenter.gd` `apply_confirmed` builds only files it
   hasn't seen (A29). The last 40 confirmed states are remembered (`_remember_state`), so undo shows at once (A28).
-- Global history (U01, U07): `document.gd` keeps each action in `history_tree.gd`; the worker still receives the
+- Model history (U01, U07, H438; a selection's own steps in Properties are its board history): `document.gd` keeps each action in `model_history_tree.gd`; the worker still receives the
   selected path as a linear op list. Undo goes to the parent, redo follows the preferred child and new edits can
-  fork. Rejections and merged board-History clicks delete their steps. The left rail (`history_rail.gd`) restores
-  a step or enters a side branch through its spur. The worker records the tree from the syncs and saves it with the model (H431, `journal_file.record_sync`); this one mirrors it: it predicts by the same rules, sends what it took out for another reason as `oplog.removed` (`history_tree.erased`), and takes the worker's tree as is on open and reload (`reset(ops, floor, saved)`). `test_document.gd` compares the two at every step (P21). Trees from before a FreeCAD edit come back `archived`: one closed branch row, never restorable. Esc cancels the tool's
+  fork. Rejections and merged board history clicks delete their steps. The left rail (`model_history_rail.gd`) restores
+  a step or enters a side branch through its spur. The worker records the tree from the syncs and saves it with the model (H431, `journal_file.record_sync`); this one mirrors it: it predicts by the same rules, sends what it took out for another reason as `oplog.removed` (`model_history_tree.erased`), and takes the worker's tree as is on open and reload (`reset(ops, floor, saved)`). `test_document.gd` compares the two at every step (P21). Trees from before a FreeCAD edit come back `archived`: one closed branch row, never restorable. Esc cancels the tool's
   gesture (`in_gesture()`) first, then the selection, then the assembly you're in.
 - Worker (W13): a window uses the worker on port 7878 if `hello` reports a protocol at least `MIN_PROTOCOL`
   (worker_process.gd; the worker's `PROTOCOL_VERSION` in serve.py is the only version, docs/protocol.md; `m.worker.worker_of`) and the same hash (`worker_identity()`: every worker .py except tests),
@@ -143,7 +143,7 @@ Inference gives guide points endpoint priority and checks guide crossings after 
 An ordinary on-edge snap wins over an on-guide snap. Guides stay in the model journal for Napkin to draw.
 
 ## Rules
-- Colours come from `palette.gd` (one meaning each, G07): blue selected/hover/box, teal linked, graphite drawings, violet cuts, green the step a board's History shows.
+- Colours come from `palette.gd` (one meaning each, G07): blue selected/hover/box, teal linked, graphite drawings, violet cuts, green the step a board's Board history shows.
 - Overlays lying on faces use `overlay.gdshader` (depth bias in the shader). Never offset node transforms: that
   broke rectangle picking. Lines get the same bias in `line.gdshaderinc`; the grid has none and draws first.
   A tool preview lying on a face uses `cut_highlight`, not `cut` (`mat_cut` has no bias and z-fights).

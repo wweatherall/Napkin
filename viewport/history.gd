@@ -70,7 +70,7 @@ func redo() -> void:
 		return
 	var op := document.take_redo()
 	if op.is_empty():
-		var tree := document.history_tree
+		var tree := document.model_history_tree
 		var futures: Array = tree.nodes[tree.current].children
 		m._say_status("Choose a history branch" if futures.size() > 1 else "Nothing to redo")
 		return
@@ -162,7 +162,7 @@ func action_label(op: Dictionary, node := {}) -> Dictionary:
 
 func capture_action_name(op: Dictionary) -> void:
 	# A later rename doesn't change earlier rows. A newly created board can acquire its name on first hover.
-	var node: Dictionary = document.history_tree.nodes[document.history_tree.current]
+	var node: Dictionary = document.model_history_tree.nodes[document.model_history_tree.current]
 	_action_object(node, _object_id(op), op.get("targets", []).size())
 
 
@@ -171,7 +171,7 @@ func _object_id(op: Dictionary) -> String:
 	var on: Dictionary = op.get("plane", {}).get("on", {})
 	var body: String = op.get("body", op.get("object_id", target.get("face", op.get("face", on)).get("body", "")))
 	if body.is_empty() and target.has("rect"):
-		var node: Dictionary = document.history_tree.nodes.get(target.rect, {})
+		var node: Dictionary = document.model_history_tree.nodes.get(target.rect, {})
 		var profile: Dictionary = node.op if node.has("op") else document.op_of(target.rect)
 		body = profile.get("plane", {}).get("on", {}).get("body", "")
 	var targets: Array = op.get("targets", [])

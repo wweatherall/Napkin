@@ -3,16 +3,16 @@ extends RefCounted
 
 const Main := preload("res://main.gd")
 const Harness := preload("res://tests/harness.gd")
-const Rail := preload("res://history_rail.gd")
+const Rail := preload("res://model_history_rail.gd")
 var harness: Harness
 var m: Main:
 	get: return harness.m
 
 
 func run() -> void:
-	await harness._fresh("history_rail", harness._plank(1, Vector3.ZERO, Vector3(160, 60, 18)))
+	await harness._fresh("model_history_rail", harness._plank(1, Vector3.ZERO, Vector3(160, 60, 18)))
 	await harness._view(Vector3(120, 50, 0), -30, -38, 0.8)
-	var rail: Rail = m.ui.history_rail
+	var rail: Rail = m.ui.model_history_rail
 	var a := m.doc.add_op("rename", {"kind": "board", "object_id": "b1", "label": "Brace"})
 	await harness._wait_confirm()
 	var b := _move(Vector3(120, 0, 0))

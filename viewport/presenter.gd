@@ -715,7 +715,7 @@ func _build_board(dir: String, b: Dictionary) -> Dictionary:
 
 
 # ---------------- ghosts of later steps (T312) ----------------
-# A board stepped back in its history (Properties' History) still has its later steps in FreeCAD; the worker sends
+# A board stepped back in its history (Properties' Board history) still has its later steps in FreeCAD; the worker sends
 # their finished shape as `ghost`. It shows as a faint neutral grey-white shell with dashed edges (G20: not amber,
 # violet or red, which mean other things), and nothing picks or snaps to it.
 const GHOST_FILL := Color(0.93, 0.93, 0.95, 0.16)
@@ -1042,7 +1042,7 @@ func forget_siblings() -> void:
 	selection_view.forget_siblings()
 
 
-# History pictures use their own small transparent viewport. Only a camera pose and a deferred request
+# Model history pictures use their own small transparent viewport. Only a camera pose and a deferred request
 # cross the tool's commit path. The renderer copies existing meshes, omitting the bench UI and live tools.
 signal history_picture_changed(id: String, large: bool)
 const HISTORY_PICTURE_LIMIT := 48
@@ -1070,7 +1070,7 @@ var _picture_running := false
 
 func capture_history_action(op: Dictionary) -> void:
 	if not history_capture_enabled: return
-	var tree = history_document.history_tree
+	var tree = history_document.model_history_tree
 	_uncaptured_confirmations[tree.current] = tree.nodes[tree.current].op
 	if _uncaptured_confirmations.size() > HISTORY_PICTURE_LIMIT:
 		_uncaptured_confirmations.erase(_uncaptured_confirmations.keys()[0])
@@ -1079,7 +1079,7 @@ func capture_history_action(op: Dictionary) -> void:
 
 func capture_history_confirmation(_resp: Dictionary) -> void:
 	if _uncaptured_confirmations.is_empty(): return
-	var tree = history_document.history_tree
+	var tree = history_document.model_history_tree
 	var id: String = tree.current
 	var first = _uncaptured_confirmations.get(id)
 	for step in tree.path_to(id): _uncaptured_confirmations.erase(step)
@@ -1088,15 +1088,15 @@ func capture_history_confirmation(_resp: Dictionary) -> void:
 
 
 func history_picture(id: String, large: bool) -> Texture2D:
-	if _picture_epoch != history_document.history_tree.epoch: return null
+	if _picture_epoch != history_document.model_history_tree.epoch: return null
 	return _history_pictures.get(id, {}).get(large)
 
 
 func _request_history_picture(id: String, op: Dictionary, large: bool) -> void:
 	if not history_capture_enabled: return
 	var before := Time.get_ticks_usec()
-	var epoch: int = history_document.history_tree.epoch
-	var action: Dictionary = history_document.history_tree.nodes[id].op
+	var epoch: int = history_document.model_history_tree.epoch
+	var action: Dictionary = history_document.model_history_tree.nodes[id].op
 	if large and history_picture(id, true) != null: return
 	_stage_history_picture.call_deferred({
 		"id": id, "op": op, "action": action, "epoch": epoch, "large": large,
@@ -1109,7 +1109,7 @@ func _request_history_picture(id: String, op: Dictionary, large: bool) -> void:
 
 
 func _stage_history_picture(job: Dictionary) -> void:
-	var tree = history_document.history_tree
+	var tree = history_document.model_history_tree
 	if job.epoch != tree.epoch: return
 	if _picture_epoch != job.epoch:
 		_history_pictures.clear()
@@ -1154,7 +1154,7 @@ func _stage_history_picture(job: Dictionary) -> void:
 
 
 func _matches_picture(job: Dictionary) -> bool:
-	var tree = history_document.history_tree
+	var tree = history_document.model_history_tree
 	return job.epoch == tree.epoch and tree.nodes.has(job.id) \
 		and is_same(tree.nodes[job.id].op, job.action) and not tree.nodes[job.id].get("failed", false)
 
@@ -1171,7 +1171,7 @@ func _history_mesh_parts(node: Node3D, focus: bool, pieces: Array, use_override 
 
 func _make_picture_view() -> void:
 	_picture_view = SubViewport.new()
-	_picture_view.name = "HistoryPictureViewport"
+	_picture_view.name = "ModelHistoryPictureViewport"
 	_picture_view.own_world_3d = true
 	_picture_view.transparent_bg = true
 	_picture_view.gui_disable_input = true

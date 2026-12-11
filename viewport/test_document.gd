@@ -171,12 +171,12 @@ func _test_history_tree() -> void:
 	d.undo()
 	var new_body := d.next_id("b")
 	var other := d.add_op("new_board", {"body": new_body, "target": {"rect": a.id}, "distance": 32}, false)
-	check("A, D on the rail and one future left at A", d.history_tree.rail_path() == ["", a.id, other.id]
-		and d.history_tree.nodes[a.id].children == [b.id, other.id])
+	check("A, D on the rail and one future left at A", d.model_history_tree.rail_path() == ["", a.id, other.id]
+		and d.model_history_tree.nodes[a.id].children == [b.id, other.id])
 	check("the next board reserves a different ID", new_body != old_body and d.reserved_ids.has(old_body))
 	check("restoring a path left behind recovers A, B and C with a deep copy",
 		d.restore(move.id) and d.ops == expected and d.ops[1].body == old_body)
-	check("switching paths keeps the branch it just left", d.history_tree.restorable(other.id))
+	check("switching paths keeps the branch it just left", d.model_history_tree.restorable(other.id))
 	d.restore(other.id)
 	var latest := d.seq
 	d.on_sync_reply({"ok": false, "seq": first_request, "error": "an older restore failed"})
@@ -188,16 +188,16 @@ func _test_history_tree() -> void:
 	d.undo()
 	check("undo records the preferred child at a fork", d.can_redo() and d.take_redo() == other)
 	d.undo()
-	d.history_tree.nodes[a.id].preferred = ""
+	d.model_history_tree.nodes[a.id].preferred = ""
 	check("redo cannot silently choose between unpreferred futures", not d.can_redo() and d.take_redo().is_empty())
 	d.restore(move.id)
-	var count := d.history_tree.nodes.size()
+	var count := d.model_history_tree.nodes.size()
 	check("typed Move takes its tip aside for redrawing", d.begin_amend(move.id) and d.ops.size() == 2)
 	var new_move := d.add_op("move", {"id": move.id, "targets": [old_body], "vector": [160, 0, 0]}, false)
 	check("typed Move changes the same node without adding a row or losing the other path",
-		d.history_tree.nodes.size() == count and d.history_tree.current == move.id
-		and d.history_tree.nodes[move.id].op == new_move and d.history_tree.nodes[move.id].op.vector == [160, 0, 0]
-		and d.history_tree.restorable(other.id))
+		d.model_history_tree.nodes.size() == count and d.model_history_tree.current == move.id
+		and d.model_history_tree.nodes[move.id].op == new_move and d.model_history_tree.nodes[move.id].op.vector == [160, 0, 0]
+		and d.model_history_tree.restorable(other.id))
 
 	t = make(); d = t[0]
 	a = d.add_op("rect", {}, false)
@@ -207,12 +207,12 @@ func _test_history_tree() -> void:
 	var dependent := d.add_op("rect", {}, false)
 	var independent := d.add_op("rect", {}, false)
 	d.reject(rejected.id, "missing board", 1000)
-	check("a rejection can't be restored while the red wave plays", not d.history_tree.restorable(offshoot.id))
+	check("a rejection can't be restored while the red wave plays", not d.model_history_tree.restorable(offshoot.id))
 	d.remove_ops([rejected.id, dependent.id])
 	check("rejection deletes the failed path and preserves independent work",
-		d.ops == [a, independent] and d.history_tree.rail_path() == ["", a.id, independent.id]
-		and not d.history_tree.nodes.has(rejected.id) and not d.history_tree.nodes.has(offshoot.id)
-		and not d.history_tree.nodes.has(dependent.id))
+		d.ops == [a, independent] and d.model_history_tree.rail_path() == ["", a.id, independent.id]
+		and not d.model_history_tree.nodes.has(rejected.id) and not d.model_history_tree.nodes.has(offshoot.id)
+		and not d.model_history_tree.nodes.has(dependent.id))
 
 	t = make(); d = t[0]
 	a = d.add_op("rect", {}, false)
@@ -221,7 +221,7 @@ func _test_history_tree() -> void:
 	d.reject(rejected.id, "missing board", 1000)
 	d.undo()
 	check("undo during a red wave prunes the failed node and can redo the independent action",
-		d.ops == [a] and not d.history_tree.nodes.has(rejected.id)
+		d.ops == [a] and not d.model_history_tree.nodes.has(rejected.id)
 		and d.take_redo() == independent and d.ops == [a, independent])
 
 	t = make(); d = t[0]
@@ -232,12 +232,12 @@ func _test_history_tree() -> void:
 	var last := d.scrub_board("b1", 3, 2)
 	d.merge_board_scrubs("")
 	check("leaving a board merges its clicks and discards abandoned clicks from this visit",
-		d.history_tree.rail_path() == ["", a.id, last.id] and d.history_tree.nodes[last.id].op.prev_step == 4
-		and not d.history_tree.nodes.has(first.id) and not d.history_tree.nodes.has(abandoned.id)
-		and d.history_tree.nodes[a.id].children == [last.id])
+		d.model_history_tree.rail_path() == ["", a.id, last.id] and d.model_history_tree.nodes[last.id].op.prev_step == 4
+		and not d.model_history_tree.nodes.has(first.id) and not d.model_history_tree.nodes.has(abandoned.id)
+		and d.model_history_tree.nodes[a.id].children == [last.id])
 	d.on_opened({"ops": [a, b, move], "undo_floor": 1}, true)
 	check("reopening starts one path at the file's undo floor",
-		d.history_tree.rail_path() == ["", b.id, move.id] and not d.history_tree.nodes.has(a.id)
+		d.model_history_tree.rail_path() == ["", b.id, move.id] and not d.model_history_tree.nodes.has(a.id)
 		and d.restore("") and d.ops == [a] and d.at_undo_floor())
 
 
@@ -245,7 +245,7 @@ func _test_history_tree() -> void:
 	var older := {"id": "pp1", "type": "new_board", "body": "b1", "target": {"rect": "r1"}, "distance": 18}
 	var newer := {"id": "pp1", "type": "push_pull", "target": {"face": {"body": "b1"}}, "distance": -5}
 	d.on_opened({"ops": [older, newer]}, true)
-	var nodes := d.history_tree.path_to(d.history_tree.current)
+	var nodes := d.model_history_tree.path_to(d.model_history_tree.current)
 	check("legacy repeated op IDs build distinct nodes without rewriting the saved ops",
 		nodes.size() == 2 and nodes[0] != nodes[1] and d.ops == [older, newer])
 	d.undo()
@@ -267,7 +267,7 @@ func _answer(d: Document, c: FakeClient, failed: Array = []) -> void:
 	if not d.in_flight: return
 	var req: Dictionary = c.last_of("sync").duplicate(true)
 	_mirror_syncs.append(req)
-	_mirror_steps.append({"syncs": _mirror_syncs.size(), "window": d.history_tree.export(), "ops": d.ops.duplicate(true)})
+	_mirror_steps.append({"syncs": _mirror_syncs.size(), "window": d.model_history_tree.export(), "ops": d.ops.duplicate(true)})
 	var statuses := []
 	for o in req.oplog.ops:
 		statuses.append({"id": o.id, "type": o.type, "status": "failed" if failed.has(o.id) else "ok",
@@ -284,7 +284,7 @@ func _worker_tree(d: Document, c: FakeClient, failed: Array) -> Dictionary:
 		var ops: Array = req.oplog.ops
 		var refused := failed.filter(func(id): return ops.any(func(o): return o.id == id))
 		syncs.append({"ops": ops, "removed": req.oplog.get("removed", []), "failed": refused})
-	_mirror_steps.append({"syncs": _mirror_syncs.size(), "window": d.history_tree.export(), "ops": d.ops.duplicate(true)})
+	_mirror_steps.append({"syncs": _mirror_syncs.size(), "window": d.model_history_tree.export(), "ops": d.ops.duplicate(true)})
 	var data := {"syncs": syncs, "steps": _mirror_steps}
 	var path := ProjectSettings.globalize_path("user://h431-mirror-%d.json" % OS.get_process_id())
 	var f := FileAccess.open(path, FileAccess.WRITE)
@@ -311,7 +311,7 @@ func _worker_tree(d: Document, c: FakeClient, failed: Array) -> Dictionary:
 
 func _test_history_mirror() -> void:
 	# H431 (P21): the worker records the tree from the syncs it is sent; the window predicts it. After undo, a branch,
-	# a restore, a rejection, U06's merged History clicks and a typed Move correction, the two trees are the same.
+	# a restore, a rejection, U06's merged Board history clicks and a typed Move correction, the two trees are the same.
 	_mirror_steps.clear()
 	_mirror_syncs.clear()
 	var t := make()
@@ -332,8 +332,8 @@ func _test_history_mirror() -> void:
 	_answer(d, c, [bad.id])
 	d.reject(bad.id, "unknown board", 1000)
 	d.remove_ops([bad.id]); _answer(d, c)
-	check("a rejection leaves no branch on the window's side", not d.history_tree.nodes.has(bad.id)
-		and d.history_tree.path_to(d.history_tree.current) == [a.id, b.id, mv.id, later.id])
+	check("a rejection leaves no branch on the window's side", not d.model_history_tree.nodes.has(bad.id)
+		and d.model_history_tree.path_to(d.model_history_tree.current) == [a.id, b.id, mv.id, later.id])
 	for step in [2, 1, 2]:
 		d.scrub_board(board, step, 3 if step == 2 and d.scrub_run_start < 0 else (2 if step == 1 else 1)); _answer(d, c)
 	d.merge_board_scrubs(""); _answer(d, c)
@@ -357,9 +357,9 @@ func _test_history_mirror() -> void:
 	var saved: Dictionary = w.get("tree", {})
 	saved["labels"] = {dd.id: {other: "Shelf"}}
 	e.on_opened(open_reply(ec.last_of("open"), d.ops, {"tree": saved}), true)
-	check("reopened, the window's tree is the worker's", e.history_tree.export().path == d.history_tree.export().path
-		and e.history_tree.nodes.has(dd.id) and e.history_tree.restorable(dd.id)
-		and e.history_tree.nodes[dd.id].parent == a.id)
+	check("reopened, the window's tree is the worker's", e.model_history_tree.export().path == d.model_history_tree.export().path
+		and e.model_history_tree.nodes.has(dd.id) and e.model_history_tree.restorable(dd.id)
+		and e.model_history_tree.nodes[dd.id].parent == a.id)
 	check("and the names the worker recorded name boards only on another path", e.board_labels.get(other, "") == "Shelf")
 	# (ops that came through JSON carry float numbers: compare their IDs)
 	var restored := e.restore(dd.id)
@@ -369,8 +369,8 @@ func _test_history_mirror() -> void:
 	r = make(); e = r[0]; ec = r[1]
 	e.open(d.model_path, false)
 	e.on_opened(open_reply(ec.last_of("open"), [a, dd]), true)
-	check("a model saved before the tree opens as one path", e.history_tree.rail_path() == ["", a.id, dd.id]
-		and e.history_tree.nodes.size() == 3)
+	check("a model saved before the tree opens as one path", e.model_history_tree.rail_path() == ["", a.id, dd.id]
+		and e.model_history_tree.nodes.size() == 3)
 	# After a FreeCAD edit: the worker sends the old tree as archived, below a floor of the file's ops.
 	r = make(); e = r[0]; ec = r[1]
 	e.open(d.model_path, false)
@@ -379,15 +379,15 @@ func _test_history_mirror() -> void:
 	e.on_opened(open_reply(ec.last_of("open"), [a, dd], {"undo_floor": 2,
 		"tree": {"path": [], "branches": [], "archived": [{"rev": 3, "at": "", "nodes": old}]}}), true)
 	var kept: String = "~1/" + b.id
-	var rows: Array = e.history_tree.browse_rows({})
-	check("after a FreeCAD edit the old tree is kept and shown as one closed branch", e.history_tree.nodes.has(kept)
-		and e.history_tree.nodes[kept].parent == "~1/" + a.id and rows.size() == 2 and rows[1].branch
-		and rows[1].count == 3 and e.history_tree.display_step(rows[1].id).get("archived", false))
-	check("but can't be restored, redone or entered", not e.history_tree.restorable(kept)
-		and not e.restore(kept) and not e.can_redo() and e.history_tree.redo_choices("").is_empty())
+	var rows: Array = e.model_history_tree.browse_rows({})
+	check("after a FreeCAD edit the old tree is kept and shown as one closed branch", e.model_history_tree.nodes.has(kept)
+		and e.model_history_tree.nodes[kept].parent == "~1/" + a.id and rows.size() == 2 and rows[1].branch
+		and rows[1].count == 3 and e.model_history_tree.display_step(rows[1].id).get("archived", false))
+	check("but can't be restored, redone or entered", not e.model_history_tree.restorable(kept)
+		and not e.restore(kept) and not e.can_redo() and e.model_history_tree.redo_choices("").is_empty())
 	var more := e.add_op("rect", {"size": [10, 10]})
 	check("new work goes on the live tree; a sync carries no tree, only what the window took out",
-		e.history_tree.rail_path() == ["", more.id] and not ec.last_of("sync").oplog.has("tree")
+		e.model_history_tree.rail_path() == ["", more.id] and not ec.last_of("sync").oplog.has("tree")
 		and ec.last_of("sync").oplog.removed.is_empty())
 
 

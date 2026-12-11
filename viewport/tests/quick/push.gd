@@ -236,7 +236,7 @@ func _pocket_floor_tie() -> void:
 	harness._ok("undo removes the snapped pocket B", m.ops.back().id == profile_b.id
 		and absf(volume - (300.0 * 200 * 18 - 100.0 * 60 * 6)) < 0.1, [m.ops.back(), volume])
 	m.redo()
-	m.ui.history_panel.choose_redo()  # B's alternative cuts share this fork
+	m.ui.model_history_panel.choose_redo()  # B's alternative cuts share this fork
 	await harness._wait_confirm()
 	volume = harness._bodies().get(body, {}).get("volume_mm3", 0)
 	harness._ok("redo restores B and its floor reference", not to_face.is_empty() and m.ops.back() == tied_cut

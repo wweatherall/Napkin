@@ -51,10 +51,10 @@ const OP_PREFIXES := {
 	"set_material": "sm", "turn_grain": "tg", "hide": "hd", "delete": "del", "set_board_tip": "st",
 }
 
-const HistoryTree := preload("res://history_tree.gd")
+const ModelHistoryTree := preload("res://model_history_tree.gd")
 
 var ops: Array = []
-var history_tree := HistoryTree.new()
+var model_history_tree := ModelHistoryTree.new()
 var _history_size := 0
 var _amending := ""
 var _scrub_ids: Array[String] = []
@@ -72,7 +72,7 @@ var _drawing_pending := false       # include drawing=true in the next sync sent
 var sent_at := {}                   # seq -> msec
 var last_sync_ms := 0
 var undo_floor := 0                 # ops before this came from a file FreeCAD has since edited
-var scrub_run_start := -1           # U06: where this visit's History clicks began in `ops` (-1: none since the last leave)
+var scrub_run_start := -1           # U06: where this visit's Board history clicks began in `ops` (-1: none since the last leave)
 var confirmed_ids := {}             # op ids FreeCAD has already confirmed
 var board_labels := {}              # last seen display label per board ID, including boards on other paths
 var history_confirmed := ""         # last accepted history node
@@ -114,7 +114,7 @@ static func ops_key(list: Array) -> String:
 func oplog() -> Dictionary:
 	_ensure_ops_reserved()
 	return {"format": "oplog/0.1", "units": "mm", "ops": ops,
-		"reserved_ids": reserved_ids.keys(), "removed": history_tree.erased.duplicate()}
+		"reserved_ids": reserved_ids.keys(), "removed": model_history_tree.erased.duplicate()}
 
 
 # ---------------- sync ----------------
@@ -151,7 +151,7 @@ func _send() -> void:
 	sent.emit(seq)
 	client.send({"cmd": "sync", "model": model_path, "oplog": oplog(), "outdir": out_dir, "seq": seq,
 		"drawing": drawing, "delay_ms": test_delay_ms})
-	history_tree.erased.clear()        # the worker has them now (H431: it takes those nodes out of its tree too)
+	model_history_tree.erased.clear()        # the worker has them now (H431: it takes those nodes out of its tree too)
 	test_delay_ms = 0
 
 
@@ -174,15 +174,15 @@ func on_sync_reply(resp: Dictionary) -> void:
 		var res: Dictionary = resp["result"]
 		confirmed_boards = res.get("boards", [])
 		_read_board_labels(confirmed_boards)
-		history_confirmed = HistoryTree.ROOT
-		var path := history_tree.path_to(history_tree.current)
+		history_confirmed = ModelHistoryTree.ROOT
+		var path := model_history_tree.path_to(model_history_tree.current)
 		var statuses: Array = res.ops
 		for i in statuses.size():
 			var o: Dictionary = statuses[i]
 			if o.status == "ok":
 				confirmed_ids[o.id] = true
 				var step := i - undo_floor
-				if step >= 0 and step < path.size() and history_tree.nodes[path[step]].op.id == o.id:
+				if step >= 0 and step < path.size() and model_history_tree.nodes[path[step]].op.id == o.id:
 					history_confirmed = path[step]
 		history_pending = false
 		if res.get("how", "nothing") != "nothing":
@@ -452,7 +452,7 @@ func on_opened(resp: Dictionary, adopt: bool) -> void:
 	_reserved_ops_count = 0
 	undo_floor = int(resp.get("undo_floor", 0))
 	_reset_history(resp.get("tree", {}))     # the worker's tree, as is: the paths you left come back (H431)
-	history_confirmed = history_tree.current
+	history_confirmed = model_history_tree.current
 	restore_counters()
 	for op in ops: confirmed_ids[op["id"]] = true     # already in the file: no wave
 
@@ -497,7 +497,7 @@ func add_op(type: String, fields: Dictionary, sync_now := true) -> Dictionary:
 	var id: String = op.get("id", "")
 	if id == "":
 		id = next_id(OP_PREFIXES[type])
-	elif not reserved_ids.has(id) or (history_tree.nodes.has(id) and id != _amending) or not op_of(id).is_empty():
+	elif not reserved_ids.has(id) or (model_history_tree.nodes.has(id) and id != _amending) or not op_of(id).is_empty():
 		push_error("Document.add_op: cannot reuse op ID \"%s\"" % id)
 		return {}
 	if id == "": return {}
@@ -506,10 +506,10 @@ func add_op(type: String, fields: Dictionary, sync_now := true) -> Dictionary:
 	op["type"] = type
 	ops.append(op)
 	if id == _amending:
-		history_tree.amend(id, op)
-		history_tree.select(id)
+		model_history_tree.amend(id, op)
+		model_history_tree.select(id)
 	else:
-		history_tree.append(op)
+		model_history_tree.append(op)
 	_amending = ""
 	if type == "set_board_tip" and scrub_run_start >= 0: _scrub_ids.append(id)
 	_history_size = ops.size()
@@ -532,7 +532,7 @@ func scrub_board(body: String, step: int, from_step: int) -> Dictionary:
 
 
 func _merge_scrubs_before_edit() -> void:
-	"""An ordinary op is about to follow this visit's run of History clicks (H425): the run becomes one action first,
+	"""An ordinary op is about to follow this visit's run of Board history clicks (H425): the run becomes one action first,
 	as on leaving the board, and the clicks after the edit start a new run. Nothing is under the run yet, so the
 	merge needs no sync of its own: the edit's sync carries it."""
 	if scrub_run_start < 0: return
@@ -554,8 +554,8 @@ func merge_board_scrubs(keep_body: String, resync := true) -> void:
 	_scrub_ids.clear()
 	if start < 0: return
 	for id in visit:
-		if history_tree.nodes.has(id) and op_of(id).is_empty():
-			history_tree.erase(id)
+		if model_history_tree.nodes.has(id) and op_of(id).is_empty():
+			model_history_tree.erase(id)
 	history_changed.emit()
 	if not tip: return
 	var first := ops.size() - 1
@@ -568,7 +568,7 @@ func merge_board_scrubs(keep_body: String, resync := true) -> void:
 	for i in range(first, ops.size()): ids.append(ops[i]["id"])
 	if int(ops[first].get("prev_step", -1)) != int(last["step"]):
 		last["prev_step"] = ops[first]["prev_step"]     # viewport-only: the last click stays, already on the board
-		if history_tree.nodes.has(last.id): history_tree.amend(last.id, last)
+		if model_history_tree.nodes.has(last.id): model_history_tree.amend(last.id, last)
 		ids.pop_back()
 	if resync:
 		remove_ops(ids)
@@ -584,10 +584,10 @@ func replace_ops(loaded: Array) -> void:
 
 
 func _reset_history(saved: Dictionary = {}) -> void:
-	history_tree.reset(ops, undo_floor, saved)
+	model_history_tree.reset(ops, undo_floor, saved)
 	# What the worker recorded each step's boards were called: names for boards undone or on another path (H431).
-	for node in history_tree.labels:
-		var names = history_tree.labels[node]
+	for node in model_history_tree.labels:
+		var names = model_history_tree.labels[node]
 		if names is Dictionary:
 			for board in names:
 				if not board_labels.has(board): board_labels[board] = str(names[board])
@@ -595,7 +595,7 @@ func _reset_history(saved: Dictionary = {}) -> void:
 	_amending = ""
 	scrub_run_start = -1
 	_scrub_ids.clear()
-	history_confirmed = HistoryTree.ROOT
+	history_confirmed = ModelHistoryTree.ROOT
 	history_pending = false
 	history_changed.emit()
 
@@ -603,12 +603,12 @@ func _reset_history(saved: Dictionary = {}) -> void:
 func _ensure_history() -> void:
 	# Recorded tests can seed ops directly; keep their existing prefix and ingest only the appended fixture.
 	if _history_size == ops.size(): return
-	var tip: Dictionary = history_tree.nodes[history_tree.current].get("op", {})
+	var tip: Dictionary = model_history_tree.nodes[model_history_tree.current].get("op", {})
 	if _history_size > ops.size() or (_history_size > undo_floor and ops[_history_size - 1].id != tip.get("id", "")):
 		_reset_history()
 	else:
 		for i in range(maxi(undo_floor, _history_size), ops.size()):
-			history_tree.append(ops[i])
+			model_history_tree.append(ops[i])
 		_history_size = ops.size()
 		_ensure_ops_reserved()
 		history_changed.emit()
@@ -630,15 +630,15 @@ func remove_op(oid: String, resync := true) -> void:
 			idx = i
 			break
 	if idx < 0:
-		if history_tree.nodes.has(oid) and oid != HistoryTree.ROOT:
-			history_tree.erase(oid)
+		if model_history_tree.nodes.has(oid) and oid != ModelHistoryTree.ROOT:
+			model_history_tree.erase(oid)
 			history_changed.emit()
 		return
 	var op: Dictionary = ops[idx]
-	var path := history_tree.path_to(history_tree.current)
+	var path := model_history_tree.path_to(model_history_tree.current)
 	var step := idx - undo_floor
-	var next: String = path[step + 1] if step + 1 < path.size() else HistoryTree.ROOT
-	history_tree.erase(path[step], next)
+	var next: String = path[step + 1] if step + 1 < path.size() else ModelHistoryTree.ROOT
+	model_history_tree.erase(path[step], next)
 	ops.remove_at(idx)
 	_history_size = ops.size()
 	_reserved_ops_count = mini(_reserved_ops_count, idx)
@@ -669,23 +669,23 @@ func history_blocked() -> bool:
 
 func undo() -> void:
 	_ensure_history()
-	if history_tree.current == HistoryTree.ROOT: return
-	var parent: String = history_tree.nodes[history_tree.current].parent
-	while not history_tree.restorable(parent):
-		parent = history_tree.nodes[parent].parent
+	if model_history_tree.current == ModelHistoryTree.ROOT: return
+	var parent: String = model_history_tree.nodes[model_history_tree.current].parent
+	while not model_history_tree.restorable(parent):
+		parent = model_history_tree.nodes[parent].parent
 	restore(parent)
 
 
 func can_redo() -> bool:
 	_ensure_history()
-	return not history_blocked() and history_tree.redo_child(history_tree.current) != HistoryTree.ROOT
+	return not history_blocked() and model_history_tree.redo_child(model_history_tree.current) != ModelHistoryTree.ROOT
 
 
 func take_redo() -> Dictionary:
 	"""Select the preferred future (no sync yet: the caller draws it first)."""
 	if not can_redo(): return {}
-	var child := history_tree.redo_child(history_tree.current)
-	if not history_tree.restorable(child): return {}
+	var child := model_history_tree.redo_child(model_history_tree.current)
+	if not model_history_tree.restorable(child): return {}
 	_select_history(child)
 	history_selected.emit()
 	return ops.back()
@@ -694,7 +694,7 @@ func take_redo() -> Dictionary:
 func restore(node: String) -> bool:
 	"""Select a kept path and sync. The usual sequence gate handles superseding restores."""
 	_ensure_history()
-	if history_blocked() or node == history_tree.current or not history_tree.restorable(node): return false
+	if history_blocked() or node == model_history_tree.current or not model_history_tree.restorable(node): return false
 	_select_history(node)
 	history_selected.emit()
 	_after_removal()
@@ -704,8 +704,8 @@ func restore(node: String) -> bool:
 func begin_amend(id: String) -> bool:
 	"""Take a tip off screen so its tool can redraw it, retaining the same history node."""
 	_ensure_history()
-	if history_blocked() or id == HistoryTree.ROOT or id != history_tree.current: return false
-	var node: Dictionary = history_tree.nodes[id]
+	if history_blocked() or id == ModelHistoryTree.ROOT or id != model_history_tree.current: return false
+	var node: Dictionary = model_history_tree.nodes[id]
 	if not node.children.is_empty() or node.get("failed", false): return false
 	_select_history(node.parent)
 	_amending = id
@@ -714,8 +714,8 @@ func begin_amend(id: String) -> bool:
 
 
 func _select_history(node: String) -> void:
-	var path := history_tree.path_to(node)
-	var previous_path := history_tree.path_to(history_tree.current)
+	var path := model_history_tree.path_to(node)
+	var previous_path := model_history_tree.path_to(model_history_tree.current)
 	var common := 0
 	while common < mini(path.size(), previous_path.size()) and previous_path[common] == path[common]:
 		common += 1
@@ -723,19 +723,19 @@ func _select_history(node: String) -> void:
 	var previous := ops
 	ops = ops.slice(0, prefix)
 	for i in range(common, path.size()):
-		ops.append(history_tree.nodes[path[i]].op.duplicate(true))
-	history_tree.select(node)
+		ops.append(model_history_tree.nodes[path[i]].op.duplicate(true))
+	model_history_tree.select(node)
 	_history_size = ops.size()
 	_reserved_ops_count = mini(_reserved_ops_count, prefix)
 	_amending = ""
-	var surviving_child := HistoryTree.ROOT
+	var surviving_child := ModelHistoryTree.ROOT
 	for i in range(previous.size() - 1, prefix - 1, -1):
 		var op: Dictionary = previous[i]
 		confirmed_ids.erase(op.id)
 		var id: String = previous_path[i - undo_floor]
-		if history_tree.nodes[id].get("failed", false):
+		if model_history_tree.nodes[id].get("failed", false):
 			# Leaving early ends the rejection wave. Keep independent actions after the failed one.
-			history_tree.erase(id, surviving_child)
+			model_history_tree.erase(id, surviving_child)
 		else:
 			surviving_child = id
 		op_removed.emit(op)
@@ -964,7 +964,7 @@ func reject(oid: String, msg: String, now_ms: int, still_playing: Callable = Cal
 			_rejected.erase(r)
 	var op := op_of(oid)
 	if op.is_empty(): return {}
-	if history_tree.nodes.has(oid): history_tree.nodes[oid]["failed"] = true
+	if model_history_tree.nodes.has(oid): model_history_tree.nodes[oid]["failed"] = true
 	var root := ""
 	for r in _rejected:
 		var e: Dictionary = _rejected[r]
