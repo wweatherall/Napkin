@@ -15,6 +15,7 @@ const Selection = preload("res://selection.gd")
 const Presenter = preload("res://presenter.gd")
 const Appearance = preload("res://appearance.gd")
 const Main = preload("res://main.gd")
+const PropertiesController = preload("res://properties_controller.gd")
 var passed := 0
 var failed := 0
 var made: Array = []
@@ -89,9 +90,10 @@ class FakeMeasure:
 	func format_length(mm: float, down := false) -> String: return load("res://units.gd").format_length(mm, unit_spec, 0, down)
 
 
-class FakeProperties extends PanelContainer:
+class FakeProperties extends "res://property_panel.gd":
 	var events: Array
 	func message(text: String) -> void: events.append(text)
+	func display(snapshot: Dictionary) -> void: data = snapshot
 
 
 class FakeClient:
@@ -706,24 +708,29 @@ func _test_add_actions() -> void:
 			"face": {"normal": [0, 0, 1], "point": [0, 0, 20]}, "fit_mode": 0, "reverse": false}],
 		["unfit", "uf", {"type": "unfit", "body": "b1", "axis": 2, "value": 20}],
 	]:
-		var m := Main.new()
-		made.append(m)
-		for node in [m.doc, m.sel, m.pres, m.prompts, m.keys, m.measure]: m.add_child(node)
+		var doc := Document.new()
+		var selection := Selection.new()
 		var panel := FakeProperties.new()
-		m.add_child(panel)
-		m.properties_panel = panel
+		made.append_array([doc, selection, panel])
 		var client := FakeClient.new()
-		m.doc.client = client
-		m.properties_seq = m.seq
-		m.sel.selection = ["b1"]
+		doc.client = client
+		doc.opened = true
+		selection.selection = ["b1"]
 		var events := []
 		panel.events = events
-		m.doc.op_added.connect(func(_op): events.append("added"))
-		m.doc.sync_started.connect(func(): events.append("sync"))
-		m._edit_property(fixture[2])
+		var properties := PropertiesController.new(doc, selection, client.send, panel)
+		panel.refresh_requested.emit()
+		var request: Dictionary = client.sent.pop_back()
+		properties.on_reply(request.merged({"ok": true, "properties": {
+			"body": "b1", "objects": [], "boards": {}}}))
+		events.clear()
+		doc.op_added.connect(func(_op): events.append("added"))
+		doc.sync_started.connect(func(): events.append("sync"))
+		panel.edit_requested.emit(fixture[2])
 		check("%s updates the panel before requesting sync" % fixture[0],
-			events == ["added", "Applying property…", "sync"], events)
-		_check_action(m.doc, client, events.filter(func(event): return event != "Applying property…"),
+			events == ["added", "Applying property…", "Waiting for FreeCAD…", "sync"], events)
+		panel.hide()  # the shared undo and redo assertions count sync requests
+		_check_action(doc, client, events.filter(func(event): return event in ["added", "sync"]),
 			fixture[0], fixture[1], fixture[2])
 
 

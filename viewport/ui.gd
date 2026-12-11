@@ -9,6 +9,8 @@ extends RefCounted
 const Units := preload("res://units.gd")
 const ModelHistoryRail := preload("res://model_history_rail.gd")
 const ModelHistoryPanel := preload("res://model_history_panel.gd")
+const PropertyPanel := preload("res://property_panel.gd")
+const MeasureBox := preload("res://measure_box.gd")
 
 var m                                # main.gd: scene, document, tool registry and commands
 var dark := false
@@ -42,7 +44,7 @@ var profile_editor: PanelContainer   # the graph-paper profile editor (H362)
 var root: Control
 var model_history_rail: ModelHistoryRail
 var model_history_panel: ModelHistoryPanel
-var _properties: Control
+var properties_panel: PropertyPanel
 var _level_trail: Control
 var run_menu: Callable
 var feedback_open: Callable
@@ -355,7 +357,7 @@ func is_over_view(screen: Vector2) -> bool:
 	return m.get_viewport().get_visible_rect().has_point(screen) \
 		and not _bar.get_global_rect().has_point(screen) and not _status.get_global_rect().has_point(screen) \
 		and not history_covers(screen) \
-		and (not m.properties_panel.visible or not m.properties_panel.get_global_rect().has_point(screen)) \
+		and (not properties_panel.visible or not properties_panel.get_global_rect().has_point(screen)) \
 		and (_pick_list == null or not _pick_list.visible or not _pick_list.get_global_rect().has_point(screen)) \
 		and (_profile_strip == null or not _profile_strip.visible or not _profile_strip.get_global_rect().has_point(screen)) \
 		and (_option_strip == null or not _option_strip.visible or not _option_strip.get_global_rect().has_point(screen)) \
@@ -679,8 +681,8 @@ func _make_toolbar_hint(parent: Control, bar_color: Color) -> void:
 	_toolbar_note.resized.connect(_place_toolbar_hint)
 
 
-func make_ui(document, restore_history: Callable, format_length: Callable, amber: Color,
-		affected: Callable, picture: Callable, status_label: Label) -> void:
+func make_ui(document, restore_history: Callable, measure: MeasureBox, amber: Color,
+		affected: Callable, picture: Callable, status_label: Label, make_outline: Callable) -> void:
 	dark = DisplayServer.is_dark_mode_supported() and DisplayServer.is_dark_mode()
 	for a in OS.get_cmdline_user_args():
 		if a == "--appearance=light": dark = false
@@ -727,8 +729,8 @@ func make_ui(document, restore_history: Callable, format_length: Callable, amber
 	set_button_face(properties_button, "properties", "Properties", "Properties")
 	properties_button.focus_mode = Control.FOCUS_NONE
 	properties_button.pressed.connect(func():
-		m.properties_panel.visible = not m.properties_panel.visible
-		if m.properties_panel.visible: m._request_properties())
+		properties_panel.visible = not properties_panel.visible
+		if properties_panel.visible: properties_panel.refresh_requested.emit())
 	row.add_child(properties_button)
 	var feedback_button := Button.new()
 	set_button_face(feedback_button, "feedback", "Feedback", "Send feedback (⌘⇧F)")
@@ -752,25 +754,24 @@ func make_ui(document, restore_history: Callable, format_length: Callable, amber
 	_make_profile_strip(root)
 	_make_option_strip(root)
 	_make_profile_editor(root)
-	m.properties_panel = load("res://property_panel.gd").new()
-	_properties = m.properties_panel
-	root.add_child(m.properties_panel)
-	m.properties_panel.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
-	m.properties_panel.offset_left = -360
-	m.properties_panel.offset_right = -10
-	m.properties_panel.offset_top = 60
-	m.properties_panel.offset_bottom = -45
-	m.properties_panel.add_theme_stylebox_override("panel", box(c(Color(0.96, 0.96, 0.97), Color(0.17, 0.17, 0.18)), 8, c(Color(0.7, 0.7, 0.72), Color(0.3, 0.3, 0.32)), 1, Vector2(12, 10)))
-	m.properties_panel.hide()
-	m.properties_panel.refresh_requested.connect(m._request_properties)
-	m.properties_panel.edit_requested.connect(m._edit_property)
-	m.properties_panel.select_requested.connect(m._select_from_panel)
+	properties_panel = PropertyPanel.new()
+	root.add_child(properties_panel)
+	properties_panel.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	properties_panel.offset_left = -360
+	properties_panel.offset_right = -10
+	properties_panel.offset_top = 60
+	properties_panel.offset_bottom = -45
+	properties_panel.add_theme_stylebox_override("panel", box(c(Color(0.96, 0.96, 0.97), Color(0.17, 0.17, 0.18)), 8, c(Color(0.7, 0.7, 0.72), Color(0.3, 0.3, 0.32)), 1, Vector2(12, 10)))
+	properties_panel.hide()
+	properties_panel.format_length = measure.format_length
+	properties_panel.evaluate_length = func(text: String) -> Dictionary: return Units.evaluate_length(text, measure.default_unit())
+	properties_panel.amber = Color(amber, 1.0)   # the waves' amber on a Board history click (H425)
 	var fit_outline := MeshInstance3D.new()          # the plane-fit preview (I40)
 	m.add_child(fit_outline)
-	m.properties_panel.preview_changed.connect(func(lines: PackedVector3Array):
+	properties_panel.preview_changed.connect(func(lines: PackedVector3Array):
 		fit_outline.mesh = null
 		if not lines.is_empty():
-			var outline: MeshInstance3D = m._lines(lines, Color(0.9, 0.4, 0.05))
+			var outline: MeshInstance3D = make_outline.call(lines, Color(0.9, 0.4, 0.05))
 			fit_outline.mesh = outline.mesh
 			outline.free())
 	# status bar with the measurements field
@@ -802,7 +803,9 @@ func make_ui(document, restore_history: Callable, format_length: Callable, amber
 	m.ui_tip.add_theme_stylebox_override("normal", tip)
 	m.ui_tip.visible = false
 	root.add_child(m.ui_tip)
-	_make_history(document, restore_history, format_length, amber, affected, picture, tip)
+	_make_history(document, restore_history, measure.format_length, amber, affected, picture, tip)
+	properties_panel.history_steps_changed.connect(model_history_panel.set_related_steps)
+	properties_panel.history_step_hovered.connect(model_history_panel.outline_steps)
 	update_toggles()
 
 
@@ -832,8 +835,8 @@ func _dock_history() -> void:
 	model_history_panel.offset_left = -width if right else 0.0
 	model_history_panel.offset_right = 0.0 if right else width
 	var inset := (ModelHistoryRail.HOVER_WIDTH if ticks else width) if right else 0.0
-	_properties.offset_left = -360 - inset
-	_properties.offset_right = -10 - inset
+	properties_panel.offset_left = -360 - inset
+	properties_panel.offset_right = -10 - inset
 	_place_history()
 	_place_level_trail()
 	_place_toolbar_hint()

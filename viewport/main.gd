@@ -8,11 +8,12 @@ extends Node3D
 ## while those preload Main, avoiding preload cycles; tool_context, tool_geometry, inference and appearance never
 ## reference Main.
 ## Entry points: _ready, _make_tools, _make_tool_context, undo, redo,
-## restore_history, _request_properties, _on_properties, _edit_property.
+## restore_history.
 
 const Palette := preload("res://palette.gd")
 const Status := preload("res://status.gd")
 const WorkerClient := preload("res://worker_client.gd")
+const PropertiesController := preload("res://properties_controller.gd")
 const Geo := preload("res://tool_geometry.gd")
 const Inference := preload("res://inference.gd")
 const Presenter := preload("res://presenter.gd")
@@ -174,9 +175,9 @@ var preload_path := ""
 var cursor2d: Node2D
 
 var client: WorkerClient
-var properties_panel: PanelContainer
-var properties_request := 0
-var properties_seq := -1
+var properties: PropertiesController
+var properties_panel: PanelContainer:
+	get: return ui.properties_panel
 
 var ui_hint: Label
 var ui_sync: Label:                  # status label used by the test harness and recorded suites
@@ -280,22 +281,14 @@ func _ready() -> void:
 	pres.profile_material = mat_rect
 	pres.history_document = doc
 	pres.history_affected = _history_affected
-	ui.make_ui(doc, restore_history, measure.format_length, mat_draft.albedo_color,
-		_history_affected, pres.history_picture, status_label)
+	ui.make_ui(doc, restore_history, measure, mat_draft.albedo_color,
+		_history_affected, pres.history_picture, status_label, pres.lines)
 	var global_history = ui.model_history_panel
 	files.open_completed.connect(global_history.invalidate)
 	global_history.redo_chosen.connect(_redo_history_choice)
-	global_history.row_hovered.connect(_outline_property_step)
-	properties_panel.history_steps_changed.connect(global_history.set_related_steps)
-	properties_panel.history_step_hovered.connect(global_history.outline_steps)
 	pres.history_picture_changed.connect(global_history.picture_changed)
 	feedback.bind_ui(ui.root)
 	menus.bind_feedback(feedback.open)
-	properties_panel.format_length = measure.format_length
-	properties_panel.evaluate_length = func(text: String) -> Dictionary: return Units.evaluate_length(text, measure.default_unit())
-	properties_panel.scrub_requested.connect(_scrub_board)
-	properties_panel.apply_step_requested.connect(_apply_board_step)
-	properties_panel.amber = Color(mat_draft.albedo_color, 1.0)   # the waves' amber on a Board history click (H425)
 	menus.make_menus()
 	files._set_title()
 	if not test_mode: files._remember_model(model_path)
@@ -309,6 +302,13 @@ func _ready() -> void:
 	doc.model_opened.connect(measure.on_opened)
 	doc.model_opened.connect(func(_resp, adopt):
 		if adopt: pres.rebuild_history_drawings())
+	doc.op_added.connect(global_history.capture_action_name)
+	doc.op_added.connect(pres.capture_history_action)
+	properties = PropertiesController.new(doc, sel, client.send, ui.properties_panel)
+	properties.rotation_prediction = tools["rotate"].property_prediction
+	properties.rotation_drafted.connect(pres.show_selection)
+	files.model_resetting.connect(properties.invalidate)
+	global_history.row_hovered.connect(properties.outline_history_step)
 	doc.sync_started.connect(_on_sync_started)
 	doc.sync_started.connect(func(): pres.rebuild_guides(ops))
 	doc.sync_started.connect(func(): pres.profiles.apply_drawing_edits(ops, doc.consumed_rects()))
@@ -318,10 +318,6 @@ func _ready() -> void:
 	doc.answered.connect(_on_answered)
 	doc.prediction_ready.connect(pres.draw_prediction)
 	doc.predictions_restored.connect(pres.restore_predictions)
-	doc.op_added.connect(global_history.capture_action_name)
-	doc.op_added.connect(pres.capture_history_action)
-	doc.op_added.connect(func(op: Dictionary):
-		if not doc.BOARD_HISTORY_OPS.has(op.get("type", "")) and properties_panel != null: properties_panel.edited())
 	measure.mismatch_log = mismatch_log
 	doc.sync_failed.connect(status.sync_failed)
 	doc.save_changed.connect(ui.update_saved)
@@ -336,7 +332,6 @@ func _ready() -> void:
 	doc.history_notice.connect(status.quiet)
 	doc.undo_floor_reached.connect(func(): status.error("✗ can't undo past changes made in FreeCAD (yet)"))
 	doc.redone.connect(func(): status.waiting("↷ redone - FreeCAD catching up (%d ops)" % doc.ops.size()))
-	doc.idle.connect(_request_properties)
 	doc.outside_waiting.connect(prompts.on_outside_waiting)
 	doc.outside_failed.connect(prompts.on_outside_failed)
 	doc.outside_keep_failed.connect(prompts.on_outside_keep_failed)
@@ -684,121 +679,9 @@ func _apply_context() -> void: pres.apply_context()
 
 
 func _on_selection_changed() -> void:
-	doc.merge_board_scrubs(selection[0] if selection.size() == 1 else "")   # left a board: its Board history clicks become one (U06)
-	if properties_panel != null and properties_panel.visible: _request_properties()
 	pres.show_selection()
 	ui.update_solid_button(menus.solid_ready())
 	if not sel.selection.is_empty(): measure.stop_typing()   # selecting boards again gives Delete back to them (I48)
-
-
-func _request_properties() -> void:
-	if properties_panel == null or not properties_panel.visible: return
-	properties_request += 1
-	properties_seq = -1
-	var unit := sel.inspection_unit()
-	if unit.is_empty() or selection.is_empty() or selection[0] != str(properties_panel.data.get("body", "")):
-		properties_panel.release_history()
-	if unit.is_empty():
-		properties_panel.message("Select a piece or a compound to inspect its properties.")
-		return
-	if in_flight or dirty or not opened:
-		properties_panel.message("Waiting for FreeCAD…")
-		return
-	properties_panel.message("Reading properties…")
-	var req := {"cmd": "inspect_properties", "model": model_path, "body": selection[0],
-		"seq": seq, "request_id": properties_request}
-	if unit.kind != "board":
-		req["group"] = {"kind": unit.kind, "members": unit.bodies, "source": unit.id}
-	client.send(req)
-
-func _on_properties(resp: Dictionary) -> void:
-	if properties_panel == null or not properties_panel.visible: return
-	if int(resp.get("seq", -1)) != seq or in_flight or dirty: return
-	if int(resp.get("request_id", -1)) != properties_request: return
-	if not resp.get("ok", false):
-		properties_panel.message(str(resp.get("error", "Could not read properties")))
-		return
-	if resp.get("model") != model_path: return
-	if selection.is_empty() or resp.properties.body != selection[0]: return
-	properties_seq = seq
-	properties_panel.display(resp.properties)
-
-func _edit_property(change: Dictionary) -> void:
-	if properties_seq != seq or dirty or in_flight:
-		_request_properties()
-		return
-	if selection.is_empty(): return
-	var kind := str(change.get("type", "property_edit"))
-	if kind == "rename":
-		var target: Dictionary = properties_panel.data.get("summary", {}).get("rename", {})
-		if properties_panel.data.body != selection[0] or target.get("kind") != change.get("kind") \
-				or target.get("object_id") != change.get("object_id"): return
-		change.erase("type")
-	elif kind in ["move", "detach"]:              # a copy's typed position or Take out of the row (H285)
-		if change.targets.any(func(b): return not selection.has(b)): return
-		change.erase("type")
-	elif kind == "array_number":                  # a row's Number (H292): each copy it adds gets a board ID, as ×N's do
-		if not selection.has(change.body): return
-		var made: Array = []
-		for i in int(change.adding): made.append(doc.next_id("b"))
-		change.erase("type")
-		change.erase("adding")
-		change["new_ids"] = made
-	elif sel.inspection_unit().is_empty() or change.body != selection[0]: return
-	var prediction := {}
-	if change.has("rotation_draft"):
-		var placement: Dictionary = change.rotation_draft
-		change.erase("rotation_draft")
-		prediction = tools["rotate"].property_prediction(change, placement)
-	doc.add_op(kind, change, false, prediction)
-	if not prediction.is_empty(): pres.show_selection()
-	properties_panel.message("Applying property…")
-	doc.sync()
-
-func _scrub_board(body: String, step: int, from_step: int) -> void:
-	"""Board history in Properties (T312): one undo step per click while the board stays selected, one in all when you
-	leave it (U06, `_on_selection_changed`). Unlike a typed value it doesn't wait for FreeCAD: the panel already
-	shows the step."""
-	if selection.is_empty() or selection[0] != body: return
-	_scrub_op = doc.scrub_board(body, step, from_step)
-
-
-func _apply_board_step(body: String, step: int, at: int, step_ops: Array) -> void:
-	"""Right-click a grey step > Apply just this step (H446): a Board history action like a click (U06). The panel
-	already shows it as step `at + 1`, with its wave."""
-	if selection.is_empty() or selection[0] != body: return
-	_scrub_op = doc.apply_board_step(body, step, at, step_ops)
-
-
-var _scrub_op := {}     # the latest Board history click's op, whose answer ends the wave on its button (H425)
-
-func _answer_scrub(resp: Dictionary) -> void:
-	"""FreeCAD's answer for the latest Board history click: its button finishes green, or red with the reason (H425). A click
-	no longer in the list (merged away, back where its run began) left the board on the step shown: green too."""
-	if _scrub_op.is_empty() or properties_panel == null: return
-	var op := _scrub_op
-	_scrub_op = {}
-	var step := int(op.at) + 1 if op.type == "board_apply_step" else int(op.step)   # where its button's wave runs
-	for o in resp.get("result", {}).get("ops", []):
-		if o.get("id", "") == op.id and o.get("status", "") != "ok":
-			properties_panel.step_refused(str(op.body), step, doc.readable_ids(str(o.get("message", ""))))
-			return
-	properties_panel.step_confirmed(str(op.body), step)
-
-
-func _select_from_panel(action: String, bid: String) -> void:
-	"""The Properties panel's Select the row (from a copy) and Select Board 1 (from a row), H285."""
-	if action == "select_row":
-		var path := sel.context_path()
-		var row_level := -1
-		for i in path.size():
-			if path[i].kind == "row": row_level = i
-		if row_level > 0: sel.go_to_level(row_level - 1)
-		elif sel.context.begins_with("row:"): sel.leave_context()
-		sel.set_selection(sel.unit_of(bid).get("bodies", [bid]))
-	elif action == "select_board":
-		if sel.unit_of(bid).get("kind", "board") != "board": sel.enter_context_of(bid)
-		sel.set_selection([bid])
 
 
 # ---------------- linked boards (T12: A22c, I28, Q28, Q29) ----------------
@@ -841,11 +724,9 @@ static func _mirror_tris(tris: PackedVector3Array, ax: int, c: float) -> PackedV
 # ---------------- history controls ----------------
 func undo() -> void:
 	ui.model_history_panel.close_chooser()
-	var tip: Dictionary = ops.back() if not ops.is_empty() else {}
-	doc.undo(); measure.clear_last(); _update_vcb()
-	var gone: bool = ops.is_empty() or ops.back().get("id", "") != tip.get("id", "")
-	if doc.BOARD_HISTORY_OPS.has(tip.get("type", "")) and gone and properties_panel != null:   # a Board history click taken back (U06)
-		properties_panel.show_step(str(tip.body), int(tip.get("prev_step", 0)))
+	var undone := doc.undo()
+	measure.clear_last(); _update_vcb()
+	properties.on_history_undone(undone)
 
 
 func redo() -> void:
@@ -857,34 +738,14 @@ func redo() -> void:
 			else: ui.offer_history_redo(choices)
 			return
 	doc.redo(); measure.clear_last(); _update_vcb()
-	var tip: Dictionary = ops.back() if not ops.is_empty() else {}
-	if properties_panel != null and doc.BOARD_HISTORY_OPS.has(tip.get("type", "")): properties_panel.show_step(str(tip.body), _shows(tip))
+	properties.show_history_tip(doc.ops.back() if not doc.ops.is_empty() else {})
 
 
 func _redo_history_choice(node: String) -> void:
 	restore_history(node)
 	measure.clear_last()
 	_update_vcb()
-	var tip: Dictionary = doc.model_history_tree.nodes[node].op
-	if doc.BOARD_HISTORY_OPS.has(tip.type): properties_panel.show_step(str(tip.body), _shows(tip))
-
-
-static func _shows(op: Dictionary) -> int:
-	"""The step a Board history op leaves its board showing: a click's step; an Apply's new step, `at + 1` (H446)."""
-	return int(op.at) + 1 if op.type == "board_apply_step" else int(op.step)
-
-
-func _outline_property_step(id: String) -> void:
-	var node: Dictionary = doc.model_history_tree.display_step(id)
-	var op: Dictionary = node.get("op", {})
-	var keys := [op.id] if not op.is_empty() else []
-	if op.has("object"): keys.append("feature:" + str(op.object))
-	if op.get("type", "") == "set_board_tip":
-		if str(op.body) == str(properties_panel.data.get("body", "")):
-			var steps: Array = properties_panel._steps()
-			var step := int(op.step) - 1
-			if step >= 0 and step < steps.size(): keys.append("feature:" + str(steps[step].feature))
-	properties_panel.outline_history_step(keys)
+	properties.show_history_tip(doc.model_history_tree.nodes[node].op)
 
 
 func _history_affected(op: Dictionary) -> Array:
@@ -926,8 +787,6 @@ func restore_history(node: String) -> void:
 
 
 func _on_sync_started() -> void:
-	properties_seq = -1
-	if properties_panel != null and properties_panel.visible: properties_panel.message("Waiting for FreeCAD…")
 	var message := "↶ undone" if pres.predicted_undo else "● draft"
 	pres.predicted_undo = false
 	status.waiting("%s - FreeCAD catching up (%d ops)" % [message, doc.ops.size()])
@@ -939,7 +798,7 @@ func _bind_worker_replies() -> void:
 		"hello": _on_hello,
 		"focus": func(_resp): DisplayServer.window_move_to_foreground(),
 		"open": files.on_open_reply,
-		"inspect_properties": _on_properties,
+		"inspect_properties": properties.on_reply,
 		"length": measure.on_length,
 		"set_units": measure.on_set_units_reply,
 		"sync": doc.on_sync_reply,
@@ -995,7 +854,7 @@ func _on_answered(resp: Dictionary) -> void:
 			drawing_pending = false
 			_run_drawing_script()
 		pres.capture_history_confirmation(resp)
-		_answer_scrub(resp)
+		properties.on_sync_applied(result)
 		if rejections.reject_note != "": feedback.record_rejection(rejections.reject_note)
 	sel.update_level_paths(result.get("level_paths", {}))
 
@@ -1165,8 +1024,6 @@ func _input(e: InputEvent) -> void:
 	if keys.before_gui(e): get_viewport().set_input_as_handled()     # Tab / Option in Push/Pull (I40)
 
 
-var finish_reference_click := false  # the release of the click that picked a Properties reference is eaten too
-
 func _unhandled_input(e: InputEvent) -> void:
 	if feedback.is_open(): return
 	if ui.profile_editor != null and ui.profile_editor.handle_key(e):
@@ -1186,23 +1043,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if fx_test and cursor2d != null and (e is InputEventMouseMotion or e is InputEventMouseButton) \
 			and e.position.distance_to(cursor2d.position) > 0.5:
 		return       # tests: the real pointer over the window isn't the test's cursor; ignore it
-	if finish_reference_click and e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
-		finish_reference_click = false
-		if not e.pressed: return
-	if properties_panel.visible and properties_panel.picking_axis >= 0:   # Properties: pick a face to fit to
-		if e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE:
-			properties_panel.cancel_pick()
-			_request_properties()
-			return
-		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
-			if e.pressed:
-				finish_reference_click = true
-				var hit := pick(e.position)
-				var near: Dictionary = infer.point(e.position, str(properties_panel.data.body))
-				if near.get("kind", "") in ["midpoint", "on edge", "endpoint"] and properties_panel.data.boards.has(near.body):
-					hit = near
-				properties_panel.pick_reference(hit)
-			return
+	if properties.handle_reference_input(e, infer): return
 	if (e is InputEventPanGesture or e is InputEventMagnifyGesture) and _repeat_gesture(e):
 		return       # Godot 4.6 hands an injected gesture over twice in the same frame (seen in tests); act once
 	if camera_rig.handle_input(e):

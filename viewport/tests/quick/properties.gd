@@ -457,7 +457,7 @@ func _polygon_properties() -> void:
 		return
 	# The long sketch label affects the native picker, while the board keeps its original name.
 	var long_label := "Hexagonal outline at the end of the upper rail, with clearance for the two mounting blocks"
-	m._edit_property({"body": harness.id("b1"), "object": panel.data.objects[sketch_index].name,
+	panel.edit_requested.emit({"body": harness.id("b1"), "object": panel.data.objects[sketch_index].name,
 		"property": "Label", "mode": "value", "value": long_label})
 	await harness._wait_confirm()
 	await harness._wait_properties()

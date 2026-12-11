@@ -24,7 +24,7 @@ The window converts `(x,y,z)` mm to `(x,z,-y)/1000` metres for Godot. The mesh f
 
 `document.gd` owns monotonic `seq` and coalesces desired-state syncs: one request in flight, newest state sent after its answer if dirty. A successful sync answer is applied only when its `seq` equals the current sequence and no newer state is waiting. Failures of the request in flight are reported before that freshness check. One name per meaning: `seq` = the model's state, `request_id` = which request of mine this is, `id` = an op. `inspect_properties` echoes both `seq` and `request_id`; `length` echoes `request_id` (no `seq`). Every other reply (open, hello, flush, bye, quit, errors) echoes the request's `seq`, `null` when the request had none; events (`saved`, `focus`) carry none. Only the reply whose `seq` is the request in flight clears `in_flight`, so an answer from before a reconnect can't stop the next sync being sent. `send_open` advances `seq` and remembers it as the open's; `document.gd:is_current_open` accepts an open reply (success, refusal or error) only with that `seq` and, when it names one, the current model. `worker_client.gd:dispatch_reply` routes by `cmd`. Only `sync` and legacy `replay` replies reach `on_sync_reply`.
 
-On reconnect the TCP client retries every 0.5 s and drains queued lines; the document reopens if never opened, otherwise resends its full desired op list. This is state reconciliation, not exactly-once delivery. Sources: [viewport/document.gd](../viewport/document.gd):`sync`, `_send`, `on_sync_reply`, `on_link_up`; [viewport/worker_client.gd](../viewport/worker_client.gd):`_process`; [viewport/main.gd](../viewport/main.gd):`_on_link_up`, `_on_properties`; [viewport/measure_box.gd](../viewport/measure_box.gd):`on_length`.
+On reconnect the TCP client retries every 0.5 s and drains queued lines; the document reopens if never opened, otherwise resends its full desired op list. This is state reconciliation, not exactly-once delivery. Sources: [viewport/document.gd](../viewport/document.gd):`sync`, `_send`, `on_sync_reply`, `on_link_up`; [viewport/worker_client.gd](../viewport/worker_client.gd):`_process`; [viewport/main.gd](../viewport/main.gd):`_on_link_up`; [viewport/properties_controller.gd](../viewport/properties_controller.gd):`on_reply`; [viewport/measure_box.gd](../viewport/measure_box.gd):`on_length`.
 
 ## Commands and events
 
@@ -172,7 +172,7 @@ The illustrative empty arrays above stand for the native data. Snapshot fields:
 
 Example field: `{"name":"Length","path":"Length","value":"400.0 mm","kind":"length","editable":true,"expression":"","choices":[]}`. Errors retain `request_id` (default `null`) even when inspection fails.
 
-Producer/consumer: [worker/serve.py](../worker/serve.py):`on_inspect_properties`; [worker/object_properties.py](../worker/object_properties.py):`inspect`, `related`, `describe`, `field`; [viewport/main.gd](../viewport/main.gd):`_request_properties`, `_on_properties`; [viewport/property_panel.gd](../viewport/property_panel.gd):`display`.
+Producer/consumer: [worker/serve.py](../worker/serve.py):`on_inspect_properties`; [worker/object_properties.py](../worker/object_properties.py):`inspect`, `related`, `describe`, `field`; [viewport/properties_controller.gd](../viewport/properties_controller.gd):`request`, `on_reply`; [viewport/property_panel.gd](../viewport/property_panel.gd):`display`.
 
 ### `reload` and `keep_mine`
 
