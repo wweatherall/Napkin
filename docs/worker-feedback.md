@@ -965,3 +965,7 @@
 ### 2026-12-11 08:38 — H465 (codex, 01a26580-1f26-7f71-93ac-50a2ce50adaa, first submit)
 - **How was working on this job in our code base?** H261's fixture and one-push sequence made the historical comparison direct. The third run used CPU timing after machine load skewed the second.
 - **Any improvements you can think of?** Capture process CPU time alongside wall time on the first pass when a performance probe shares the Mac with other jobs.
+
+### 2026-12-11 12:55 — H468 (claude, claude-maple-1211-091527, first submit)
+- **How was working on this job in our code base?** The brief was clear and the probe made before/after easy. Friction: a change to a save/undo file widens the quick test to the full feature suite, which outruns job.py run's 10-minute stop, and a test whose helper process dies silently hangs its parent with no sign for hours; I only noticed after about 3 hours. An all-17-scenarios --models run said 'did not finish' with no error while each passed alone.
+- **Any improvements you can think of?** job.py run / quick test should print which test is running with its age and flag a 0%-CPU child after a few minutes; test_link_composite's helper should surface a dead helper instead of waiting; a note in BOARD.md that a deep-file change needs the quick test run outside job.py run or with --limit raised; the --models runner should say why it did not finish.
