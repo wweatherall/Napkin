@@ -58,9 +58,11 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
 ## Making an action
 1. Build the op with its `type` and geometry references (`{body, normal, point}`, A03). Allocate any new board
    or assembly IDs with `ctx.document.next_id("b")` or `next_id("a")`. The document allocates the op ID.
-2. Use the op returned by `ctx.document.append(op)` to draw the draft at once (`ctx.view.register_profile(op)`, or the
-   draft and its wave: `ctx.view.present_draft(op, pieces, wave)`), clear the tool's state and overlays, then
-   `ctx.document.sync()`. FreeCAD confirms later; never wait for it.
+2. Push/Pull and Move pass `{"pieces": pieces, "wave": wave}` as the second argument to `ctx.document.append`.
+   The presenter draws it at once, and the document keeps it with the action for redo and History restore.
+   Other tools use the op returned by `ctx.document.append(op)` to register their drawing or call
+   `ctx.view.present_draft(op, pieces, wave)`. Clear the tool's state and overlays, then call
+   `ctx.document.sync()`. FreeCAD confirms the action later.
 3. The worker needs a matching `op_<type>` (worker/CLAUDE.md); the window needs the op's ID prefix in
    `../document.gd` `OP_PREFIXES`, and a tool taking typed lengths its id in `../measure_box.gd` `apply`'s list. Add a quick-test step in `tests/quick/<section>.gd` (a new section file is picked up by itself; list it in `tests/quick_runner.gd` QUICK_LANES only to pin its lane).
 Tools talk to the worker only through `ctx.document` (`append`, `sync`).

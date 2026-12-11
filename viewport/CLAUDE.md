@@ -93,8 +93,8 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   `line.gdshaderinc` (lines), `wood.gdshader` (painted boards).
 
 ## How it works
-- Every action is drawn at once as a draft (the tool records the op through `ctx.document.append`, draws using the returned ID, starts the wave,
-  calls `sync()`); FreeCAD catches up and the real mesh replaces the draft (W01–W09). Never block input on FreeCAD.
+- The viewport draws each draft and starts its wave before calling `sync()` (see Making an action in
+  [the tool guide](tools/CLAUDE.md)). FreeCAD catches up and the real mesh replaces the draft (W01–W09).
 - Confirmed boards: the worker writes `bodies.json` plus `meshes/<board>-<key>.bin` (triangles, normals, FreeCAD's
   exact edges and corners, as PackedVector3Array bytes); `presenter.gd` `show_answer` builds only files it
   hasn't seen (A29). The last 40 confirmed states are remembered (`_remember_state`), so undo shows at once (A28).

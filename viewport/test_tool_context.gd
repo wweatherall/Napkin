@@ -173,6 +173,7 @@ func make() -> Dictionary:
 	var sel := Selection.new(); made.append(sel)
 	sel.doc = doc
 	var pres := Presenter.new(); made.append(pres)
+	doc.prediction_ready.connect(pres.draw_prediction)
 	pres.sel = sel
 	var infer := Inference.new()
 	var parts := {"doc": doc, "sel": sel, "pres": pres, "infer": infer}
@@ -776,6 +777,8 @@ func _test_push_filter() -> void:
 
 func _test_push() -> void:
 	var t := make()
+	var doc: Document = t.doc
+	var client: FakeClient = t.client
 	var pres: Presenter = t.pres
 	var scene := DraftScene.new()
 	pres.m = scene
@@ -795,7 +798,11 @@ func _test_push() -> void:
 	infer.hit = {"hit": true, "point": Vector3(4, 4, 0), "normal": normal, "rect": "profile", "body": ""}
 	push.click(Vector2.ZERO)
 	push.typed("6.25")
-	var op: Dictionary = t.doc.ops.back()
+	var op: Dictionary = doc.ops.back()
+	var sent: Dictionary = client.sent.back().oplog
+	check("a stored draft prediction stays out of the worker op",
+		doc.model_history_tree.nodes[op.id].has("prediction") and sent.ops.back() == op
+		and not sent.ops.back().has("prediction"))
 	var board: String = op.body
 	var predicted := Geo.prism(ctx.model.profile("profile").tris, normal, 6.25)
 	var surface: MeshInstance3D = pres.drafts[op.id].get_child(0)
@@ -812,7 +819,7 @@ func _test_push() -> void:
 		and w.links[0][1] == surface.get_child(0) and w.og == Geo.m2g(Vector3(4, 4, 6.25))
 		and pres.draft_tests.bounds[board] == [[0.0, 0.0, 0.0], [10.0, 10.0, 6.25]])
 	var root: Node = pres.drafts[op.id]
-	pres.drop_confirmed_drafts({})
+	pres.settle_sync_drafts(doc.ops, {}, {})
 	check("confirmation frees the whole draft root", root.is_queued_for_deletion() and not pres.drafts.has(op.id))
 
 	var confirmed := MeshInstance3D.new()
@@ -852,7 +859,7 @@ func _test_push() -> void:
 	check("only the submitted profile target changes on forced rejection", not pres.draft_tests.reject_next
 		and rejected.target == {"rect": "r_missing"} and not pres.drafts.has(rect.id))
 	pres.op_waves[rejected.id].state = "rejected"
-	pres.drop_confirmed_drafts({})
+	pres.settle_sync_drafts(doc.ops, {}, {})
 	check("the rejected draft survives confirmation until rollback", pres.drafts.has(rejected.id) and not doomed.is_queued_for_deletion())
 	t.doc.op_removed.connect(func(removed): pres.forget_op(removed, t.doc.ops, {}))
 	ctx.document.remove(rejected.id)

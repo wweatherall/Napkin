@@ -762,7 +762,6 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 			if snapped_to_floor and d < 0 and on != "" and (state.rect != "" or state.has("region")) \
 					and not op.has("through"):
 				op["to_face"] = {"normal": Geo.arr3(state.n), "point": Geo.arr3(state.anchor + state.n * d)}
-	op = ctx.document.append(op)
 	var pr := _push_shape(d)
 	var piece := {"tris": pr, "style": "cut" if d < 0 else "draft", "line_color": Color(0.6, 0.35, 0),
 		"body_id": new_id, "replace": false}
@@ -776,7 +775,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 			preview.tris = sibling
 			preview.body_id = ""
 			pieces.append(preview)
-	ctx.view.present_draft(op, pieces, wave)
+	if ctx.document.append(op, {"pieces": pieces, "wave": wave}).is_empty(): return
 	reset()
 	ctx.view.clear_preview()
 	ctx.view.hide_marker()
@@ -896,7 +895,6 @@ func commit_connect() -> void:
 	var op := {"type": "loft", "sections": sections_op}
 	if connect_ruled: op["ruled"] = true
 	if new_id != "": op["body"] = new_id
-	op = ctx.document.append(op)
 	var mesh := _loft_mesh(sections)
 	var piece := {"tris": mesh, "style": "draft", "line_color": Color(0.6, 0.35, 0),
 		"body_id": new_id, "replace": false}
@@ -905,7 +903,7 @@ func commit_connect() -> void:
 	var wave := {"origin": sections.back().center,
 		"tris": mesh if is_new or not ctx.model.has_body(target_bid) else ctx.model.triangles(target_bid),
 		"is_new": is_new, "bodies": [target_bid], "attach": "drafts" if is_new else "confirmed"}
-	ctx.view.present_draft(op, [piece], wave)
+	if ctx.document.append(op, {"pieces": [piece], "wave": wave}).is_empty(): return
 	reset()
 	ctx.view.clear_preview()
 	ctx.view.hide_marker()
@@ -1167,7 +1165,6 @@ func commit_sweep() -> void:
 	var new_id := "" if on_bid != "" else ctx.document.next_id("b")
 	var op := {"type": "sweep", "profile": state.profile.op, "path": path.duplicate()}
 	if new_id != "": op["body"] = new_id
-	op = ctx.document.append(op)
 	var spine := _joined_sweep_polyline(state.path_pts)
 	var mesh := _sweep_mesh(state.profile.pts, state.profile.n, state.profile.tris, spine)
 	var piece := {"tris": mesh, "style": "draft", "line_color": Color(0.6, 0.35, 0),
@@ -1177,7 +1174,7 @@ func commit_sweep() -> void:
 	var wave := {"origin": spine[spine.size() - 1],
 		"tris": mesh if is_new or not ctx.model.has_body(target_bid) else ctx.model.triangles(target_bid),
 		"is_new": is_new, "bodies": [target_bid], "attach": "drafts" if is_new else "confirmed"}
-	ctx.view.present_draft(op, [piece], wave)
+	if ctx.document.append(op, {"pieces": [piece], "wave": wave}).is_empty(): return
 	reset()
 	ctx.view.clear_preview()
 	ctx.view.hide_marker()
@@ -1369,7 +1366,6 @@ func commit_to_point() -> void:
 	var op := {"type": "loft", "sections": [{"rect": state.rect}], "apex": Geo.arr3(apex)}
 	if is_cut: op["cut"] = true
 	if new_id != "": op["body"] = new_id
-	op = ctx.document.append(op)
 	var mesh := _to_point_mesh(state.pts, state.tris, state.center, apex)
 	var piece := {"tris": mesh, "style": "cut" if is_cut else "draft", "line_color": Color(0.6, 0.35, 0),
 		"body_id": new_id, "replace": false}
@@ -1378,7 +1374,7 @@ func commit_to_point() -> void:
 	var wave := {"origin": apex,
 		"tris": mesh if is_new or not ctx.model.has_body(target_bid) else ctx.model.triangles(target_bid),
 		"is_new": is_new, "bodies": [target_bid], "attach": "drafts" if is_new else "confirmed"}
-	ctx.view.present_draft(op, [piece], wave)
+	if ctx.document.append(op, {"pieces": [piece], "wave": wave}).is_empty(): return
 	reset()
 	ctx.view.clear_preview()
 	ctx.view.hide_marker()

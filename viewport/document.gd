@@ -18,7 +18,7 @@ extends Node
 ## Entry points: sync, on_sync_reply, on_opened, on_saved, on_save_check, on_outside_save, on_link_up, reset, open, remove_op(s),
 ## undo, take_redo, add_op, scrub_board, merge_board_scrubs, next_id, reserve_values, restore_counters, reject, rejected_ids.
 
-signal history_selected             # a kept path was selected; rebuild what it draws before sync
+signal history_selected(redone: bool) # a kept path was selected; rebuild what it draws before sync
 signal history_changed              # the tree or its selected path changed
 signal sync_started                 # a new desired state is on its way to FreeCAD (sync())
 signal sent(seq_no: int)            # a sync request left, with this seq
@@ -28,6 +28,8 @@ signal save_changed                 # pending_rev, saved_rev or save_error moved
 signal close_ready                  # closing (begin_close): the latest revision is on disk, the window may go
 signal close_blocked(reason: String)   # closing: the latest revision couldn't be saved (I55: ask what to do)
 signal op_added(op: Dictionary)     # a new action, before any sync
+signal prediction_ready(op: Dictionary, prediction: Dictionary)
+signal predictions_restored(steps: Array, state_key: String, prefix_key: String)
 signal op_removed(op: Dictionary)   # one op left the list (undo, rejection): drop what it drew
 signal removed                      # done removing (one or several): show the state before resyncing
 signal idle                         # nothing in flight and nothing waiting
@@ -379,6 +381,10 @@ func on_reload_reply(resp: Dictionary) -> void:
 	var accepted_ops: Array = resp.get("ops", [])
 	_record_answer(resp.get("boards", []), accepted_ops, resp.get("outdir", out_dir))
 	var later: Array = ops.slice(_ops_at_reload)
+	var later_predictions := {}
+	for op in later:
+		var node: Dictionary = model_history_tree.nodes.get(op.id, {})
+		if node.has("prediction"): later_predictions[op.id] = node.prediction
 	var keep := {}
 	for o in accepted_ops: keep[o["id"]] = true
 	for o in ops.slice(0, _ops_at_reload):
@@ -393,7 +399,7 @@ func on_reload_reply(resp: Dictionary) -> void:
 	undo_floor = int(resp.get("undo_floor", 0))
 	saved_rev = int(resp.get("rev", 0)); pending_rev = saved_rev
 	save_error = ""
-	_reset_history(resp.get("tree", {}))
+	_reset_history(resp.get("tree", {}), later_predictions)
 	dropped = resp.get("dropped", [])
 	restore_counters()
 	for o in accepted_ops: confirmed_ids[o["id"]] = true
@@ -496,7 +502,7 @@ func open(path: String, fresh: bool) -> void:
 
 
 # ---------------- adding, removing, undo, redo ----------------
-func add_op(type: String, fields: Dictionary, sync_now := true) -> Dictionary:
+func add_op(type: String, fields: Dictionary, sync_now := true, prediction := {}) -> Dictionary:
 	"""Record a new action. An amendment can reuse its just-removed op's reserved ID."""
 	if not OP_PREFIXES.has(type):
 		push_error("Document.add_op: unknown op type \"%s\"" % type)
@@ -519,12 +525,19 @@ func add_op(type: String, fields: Dictionary, sync_now := true) -> Dictionary:
 		model_history_tree.select(id)
 	else:
 		model_history_tree.append(op)
+	# The tree exports only each node's op. Its local prediction lives as long as the node does.
+	var node: Dictionary = model_history_tree.nodes[model_history_tree.current]
+	if prediction.is_empty():
+		node.erase("prediction")
+	else:
+		node["prediction"] = prediction.duplicate(true)
 	_amending = ""
 	if BOARD_HISTORY_OPS.has(type) and scrub_run_start >= 0: _scrub_ids.append(id)
 	_history_size = ops.size()
 	_reserve_op(op)
 	if _reserved_ops_count == ops.size() - 1:
 		_reserved_ops_count = ops.size()
+	if node.has("prediction"): prediction_ready.emit(op, node.prediction)
 	op_added.emit(op)
 	history_changed.emit()
 	if sync_now: sync()
@@ -620,8 +633,12 @@ func replace_ops(loaded: Array) -> void:
 	_reset_history()
 
 
-func _reset_history(saved: Dictionary = {}) -> void:
+func _reset_history(saved: Dictionary = {}, later_predictions: Dictionary = {}) -> void:
 	model_history_tree.reset(ops, undo_floor, saved)
+	# Already drawn locally while an outside save was loading.
+	for id in later_predictions:
+		if model_history_tree.nodes.has(id):
+			model_history_tree.nodes[id]["prediction"] = later_predictions[id]
 	# What the worker recorded each step's boards were called: names for boards undone or on another path (H431).
 	for node in model_history_tree.labels:
 		var names = model_history_tree.labels[node]
@@ -723,8 +740,9 @@ func take_redo() -> Dictionary:
 	if not can_redo(): return {}
 	var child := model_history_tree.redo_child(model_history_tree.current)
 	if not model_history_tree.restorable(child): return {}
-	_select_history(child)
-	history_selected.emit()
+	var entered := _select_history(child)
+	history_selected.emit(true)
+	_replay_predictions(entered)
 	return ops.back()
 
 
@@ -732,9 +750,11 @@ func restore(node: String) -> bool:
 	"""Select a kept path and sync. The usual sequence gate handles superseding restores."""
 	_ensure_history()
 	if history_blocked() or node == model_history_tree.current or not model_history_tree.restorable(node): return false
-	_select_history(node)
-	history_selected.emit()
-	_after_removal()
+	var entered := _select_history(node)
+	history_selected.emit(false)
+	removed.emit()
+	_replay_predictions(entered)
+	sync()
 	return true
 
 
@@ -750,7 +770,7 @@ func begin_amend(id: String) -> bool:
 	return true
 
 
-func _select_history(node: String) -> void:
+func _select_history(node: String) -> Array:
 	var path := model_history_tree.path_to(node)
 	var previous_path := model_history_tree.path_to(model_history_tree.current)
 	var common := 0
@@ -777,6 +797,18 @@ func _select_history(node: String) -> void:
 			surviving_child = id
 		op_removed.emit(op)
 	history_changed.emit()
+	return path.slice(common)
+
+
+func _replay_predictions(entered: Array) -> void:
+	var steps := []
+	for id in entered:
+		var node: Dictionary = model_history_tree.nodes[id]
+		if node.has("prediction"):
+			steps.append({"op": node.op, "prediction": node.prediction})
+	if steps.is_empty(): return
+	var prefix := ops.slice(0, ops.size() - entered.size())
+	predictions_restored.emit(steps, ops_key(ops), ops_key(prefix))
 
 
 # ---------------- what the ops say ----------------

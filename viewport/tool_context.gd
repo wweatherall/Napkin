@@ -340,14 +340,16 @@ class DocumentCapability extends _Capability:
 		"""True when the op with this id is the document's latest op."""
 		return id != "" and not _doc.ops.is_empty() and _doc.ops.back().get("id", "") == id
 
-	func append(o: Dictionary) -> Dictionary:
-		"""Record the op and return the draft with its ID. Draw before calling sync()."""
+	func append(o: Dictionary, prediction := {}) -> Dictionary:
+		"""Record the op, draw its optional prediction and return the action with its ID."""
 		var fields := o
 		if _push_filter.is_valid() and o["type"] in ["push_pull", "new_board", "resize_stock"]:
 			# Forced rejection changes only what FreeCAD receives.
 			fields = o.duplicate(true)
 			_push_filter.call(fields)
-		var added: Dictionary = _doc.add_op(o["type"], fields, false)
+			if fields != o and not prediction.is_empty():
+				prediction = prediction.merged({"visual_op": o})
+		var added: Dictionary = _doc.add_op(o["type"], fields, false, prediction)
 		if added.is_empty(): return {}
 		return o.merged({"id": added["id"]}, true)
 

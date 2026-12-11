@@ -290,6 +290,19 @@ func clear_face_highlight() -> void:
 	if is_instance_valid(_face): _face.mesh = null
 
 
+func draw_prediction(op: Dictionary, prediction: Dictionary) -> void:
+	var visual_op: Dictionary = prediction.get("visual_op", op)
+	if visual_op != op: visual_op = visual_op.merged({"id": op.id}, true)
+	present_draft(visual_op, prediction.pieces, prediction.wave)
+
+
+func restore_predictions(steps: Array, state_key: String, prefix_key: String) -> void:
+	if shown_key == state_key and _states.has(state_key): return
+	show_state(prefix_key)
+	for step in steps:
+		draw_prediction(step.op, step.prediction)
+
+
 func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 	var root := Node3D.new()
 	m.drafts_root.add_child(root)
