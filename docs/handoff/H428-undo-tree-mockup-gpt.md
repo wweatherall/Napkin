@@ -18,7 +18,13 @@ either the right or left side of the screen? Things like branching active point 
 Request:
 0. Two models draw this independently: this one is **GPT (Codex)**'s. Work only in `docs/design/undo-tree/gpt/`; don't
    open `docs/design/undo-tree/claude/`. William will compare the two.
-1. **The panel.** The whole model's history as a tree in a panel docked at the side of Napkin's window. Show it
+1. **Out of the way until wanted.** This is the global undo tree: the whole model's history, not one board's.
+   William, 2026-12-10: *"I want it mostly out of the way, but like there for the person to see it if they need
+   it."* So its resting state takes almost no room (a thin edge, a tab, a small marker: your call), still hints where
+   you are and that branches exist, and opens on demand (a click, a key) and closes as easily. Show the resting
+   state, the open panel, and how you get between them. Most people will never open it in a session; nothing in it
+   should be needed for ordinary undo/redo.
+2. **The open panel.** The whole model's history as a tree, docked at the side of Napkin's window. Show it
    docked **right and left** (two mock-ups, or a toggle), and say which you'd pick and why. It must show:
    - **The active point**: where the model is now, unmistakable even when scrolled away from it.
    - **Branching**: undo back two steps and make a new edit, and the old path stays as a branch (U01). Show a model
@@ -33,10 +39,10 @@ Request:
    - **A selected board**: how the panel relates to Properties' step buttons for that board (filter, highlight, or
      nothing: your call, say why).
    - **Merging** (U03, later work): one sketch of where "merge this branch into the path I'm on" would start from.
-2. **The page.** `index.html` (inline everything, no network): the panel in place beside a sketch of Napkin's window
+3. **The page.** `index.html` (inline everything, no network): the resting state and the panel in place beside a sketch of Napkin's window
    (toolbar, 3D view, Properties), light and dark, at the panel's starting size (about 20 rows). A static mock-up is
    fine; a little click-through is welcome. Use G20's colours only for their meanings.
-3. Change nothing in the app. The integrator publishes the page for William; a later job builds the chosen design.
+4. Change nothing in the app. The integrator publishes the page for William; a later job builds the chosen design.
 
 Before drawing, read: `docs/specs/U01-history.md` (Outcome, Panel and commands), `docs/proposals/T323-undo-tree.md`
 section 7, `viewport/property_panel.gd`'s History block (the step buttons), and `viewport/palette.gd`. The look of
@@ -46,6 +52,6 @@ Touches: docs/design/undo-tree/gpt/ (new). Put any follow-ups in your response, 
 these run at once).
 
 Checks: `index.html` opens from disk with no network requests and no console errors; light and dark both shown; every
-item in Request 1 is on the page; screenshots looked at.
+item in Request 1 and 2 is on the page; screenshots looked at.
 
 Result line: the model you ran as, left or right and why, and the hardest thing to make clear.
