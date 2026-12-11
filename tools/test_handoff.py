@@ -35,6 +35,11 @@ def build_touches(root, specs, **flags):
     if flags.get("new_tool"):
         entries["viewport/tools/tool.gd"] = {"funcs": set(), "whole": True, "reasons": ["the base every tool extends, H410"]}
     return {"entries": entries, "notes": [], "unresolved": {}}
+
+
+def suggest_touches(root, paths, text=""):
+    return {"tools/test_a.py": "test covering tools/a.py", "tools/b.py": "uses tools/a.py, which the brief renames or moves",
+            "many": ["tools/a.py (12 files use it: dependency_map.py callers tools/a.py:<name>)"]}
 '''
 
 BRIEF = """### {id} — Something
@@ -119,6 +124,24 @@ check("the spike brief passes handoff check", done.returncode == 0, done.stdout 
 check("`new tool` quoted is not a new tool", not any(p == "viewport/tools/tool.gd" for p, _ in handoff.missing_touches(
     root, "H905-x.md", BRIEF.format(id="H905", kind="tools").replace("do it.", "derive `new tool` as before."))))
 
+# 3c. handoff check's notes (H466): the suggested tests and callers, one line; not the ones missing_touches already
+# names; a "(not <path>: why)" aside answers one; fill never writes a suggestion in (test 1 above).
+open(os.path.join(root, "docs/handoff/H907-x.md"), "w").write(BRIEF.format(id="H907", kind="tools"))
+def notes_for(hid):
+    return sh(root, sys.executable, "tools/handoff.py", "check", hid).stdout.splitlines()
+
+
+notes = notes_for("H907")
+said = [l for l in notes if "tests and callers to consider" in l]
+check("a suggestion line for the covering test", len(said) == 1 and "tools/test_a.py (test covering tools/a.py)" in said[0], notes)
+check("a path missing_touches names isn't suggested again", "tools/b.py" not in said[0] if said else False, notes)
+check("a moved file with many users is one line", any("renames or moves tools/a.py (12 files use it" in l for l in notes), notes)
+open(os.path.join(root, "docs/handoff/H907-x.md"), "w").write(BRIEF.format(id="H907", kind="tools").replace(
+    "Touches: tools/a.py", "Touches: tools/a.py (not tools/test_a.py: nothing it checks changes)"))
+notes = notes_for("H907")
+check("an aside answers the suggestion", not any("tests and callers" in l for l in notes), notes)
+os.remove(os.path.join(root, "docs/handoff/H907-x.md"))
+
 # 4. Off main nothing is filled in.
 sh(root, "git", "checkout", "-q", "-b", "side")
 brief4 = "docs/handoff/H903-side.md"
@@ -156,6 +179,45 @@ for label, why in (("a reason holding a slash", "tracks created body names for u
           handoff.touches(filled))
 
 shutil.rmtree(root, ignore_errors=True)
+
+# 8. The real suggester (brief_touches.suggest_touches, H466) on a small tree: tests named after a file, callers
+# only for what the brief renames or moves, Napkin's own Rename op not taken for one, many users one line.
+import brief_touches
+from pathlib import Path
+tree = Path(tempfile.mkdtemp(prefix="handoff-suggest-"))
+files = {
+    "viewport/history_panel.gd": "extends RefCounted\nfunc row() -> void:\n\tpass\n",
+    "viewport/ui.gd": 'const Panel := preload("res://history_panel.gd")\n',
+    "viewport/tools/line_tool.gd": "extends RefCounted\n",
+    "viewport/tests/quick/history_panel.gd": "extends RefCounted\n",
+    "viewport/tests/quick/line.gd": "extends RefCounted\n",
+    "viewport/tests/quick/rail.gd": 'const P := preload("res://history_panel.gd")\n',
+    "viewport/test_tools.gd": "extends RefCounted\n",
+    "worker/naming.py": "def name():\n    pass\n",
+    "worker/test_naming.py": "import naming\n",
+}
+files.update({f"worker/user{i}.py": "import naming\n" for i in range(brief_touches.MANY_USERS + 1)})
+for rel, body in files.items():
+    (tree / rel).parent.mkdir(parents=True, exist_ok=True)
+    (tree / rel).write_text(body)
+got = brief_touches.suggest_touches(tree, ["viewport/history_panel.gd", "viewport/tools/line_tool.gd"], "Touches: x\n")
+check("a quick test named after the file is suggested", "viewport/tests/quick/history_panel.gd" in got, got)
+check("a tool's quick test drops _tool", "viewport/tests/quick/line.gd" in got and "viewport/test_tools.gd" in got, got)
+check("no rename: no callers", "viewport/ui.gd" not in got and "many" not in got, got)
+moving = "Request: rename `history_panel.gd` to `model_history_panel.gd`.\n\nChecks: fine.\n"
+got = brief_touches.suggest_touches(tree, ["viewport/history_panel.gd"], moving)
+check("a rename suggests the files that use it", "viewport/ui.gd" in got and got["viewport/ui.gd"].startswith("uses"), got)
+check("and the tests that load it", got.get("viewport/tests/quick/rail.gd", "").startswith("loads"), got)
+op = "Request: Rename cancels on focus-out; one rename op.\n"
+check("Napkin's Rename op isn't a rename of code", brief_touches.renamed_files(tree, op, ["viewport/history_panel.gd"]) == [])
+check("a response's rename doesn't count", brief_touches.renamed_files(
+    tree, "Request: tidy.\n\nResult: renamed `history_panel.gd`.\n", ["viewport/history_panel.gd"]) == [])
+got = brief_touches.suggest_touches(tree, ["worker/naming.py"], "Request: move `name()` out of worker/naming.py.\n")
+check("a file with many users is one line, not each", not any(k.startswith("worker/user") for k in got)
+      and any(l.startswith("worker/naming.py (") for l in got.get("many", [])), got)
+check("its own test is still suggested", "worker/test_naming.py" in got, got)
+shutil.rmtree(tree, ignore_errors=True)
+
 passed = sum(RESULTS)
 print(f"HANDOFF TESTS: {passed} passed, {len(RESULTS) - passed} failed")
 sys.exit(0 if passed == len(RESULTS) else 1)
