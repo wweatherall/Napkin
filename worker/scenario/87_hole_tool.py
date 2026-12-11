@@ -126,6 +126,34 @@ def run(ctx):
          and abs(600 * 400 * 30 - b["boards"]["hl"]["vol"] - removed(6, 30)) < 0.01,
          (b["boards"]["hl"]["box"], b["boards"]["hl"]["vol"]))])
 
+    # Drilled through the top, then stepped back and the top pulled up 12 mm (it goes in before the hole, H408):
+    # forward again, the hole goes through the new material too, its countersink on the new top (H444, William's
+    # bundle 2026-12-10 224951). A blind hole keeps its depth from the face it was drilled on.
+    def pulled_after(hole_op):
+        return PLANK + [hole_op,
+                        {"id": "hl_sb", "type": "set_board_tip", "body": "hl", "step": 1},
+                        {"id": "hl_pu", "type": "push_pull", "target": {"face": face("hl", [0, 0, 1], [X + 100, Y + 100, T])},
+                         "distance": 12.0},
+                        {"id": "hl_sf", "type": "set_board_tip", "body": "hl", "step": 99}]
+
+    def through_new(want, sketch_z, n=6):
+        def check(st, a, b):
+            hs = _holes(ctx.S.model, "hl")
+            z = hs[0].Profile[0].Placement.Base.z if hs else None
+            box, vol = b["boards"]["hl"]["box"], b["boards"]["hl"]["vol"]
+            return [ok(st, n),
+                    ("30 mm thick, the Hole the Body's last step", box[5] == 30.0 and len(hs) == 1
+                     and ctx.S.model.body("hl").Tip == hs[0], (box, [h.Name for h in hs])),
+                    ("the volume drops by the hole, within 0.01 mm^3", abs(600 * 400 * 30 - vol - want) < 0.01,
+                     (round(600 * 400 * 30 - vol, 4), round(want, 4))),
+                    (f"its sketch at z = {sketch_z}", z is not None and abs(z - sketch_z) < 1e-6, z)]
+        return check
+    ctx.step("hole: a pull put in before a through hole, the hole goes through it too", FIX + pulled_after(
+        hole("hl_h", c0, 4.4, cut="countersink", cut_d=8.1, angle=82, preset="#8")),
+        through_new(removed(4.4, 30, "countersink", 8.1, angle=82), 30.0))
+    ctx.step("hole: a pull put in before a blind hole, it keeps its depth from the face it was drilled on",
+             FIX + pulled_after(hole("hl_h", c0, 6, depth_type="blind", depth=10)), through_new(removed(6, 10), T))
+
     # A linked copy: the hole goes into the shared definition, so both copies have it.
     copy = PLANK + [{"id": "hl_c", "type": "move", "targets": ["hl"], "vector": [0, 600, 0], "copy": True,
                      "new_ids": ["hl_copy"]}]

@@ -188,3 +188,54 @@ class HoleActions:
             import plane_fit
             changed.extend(b for b in plane_fit.family_bodies(self, board) if b not in changed)
         return changed
+
+    def reseat_through_holes(self):
+        """After every native op (model.apply, H444): a through hole's sketch back on the board's surface. A step put in
+        before the hole (a pull made while stepped back, a thicker board) can bury the old face in new material, or a
+        cut can take it away; FreeCAD's Through all drills from the sketch plane, so the hole would stop short or start
+        in the air. The face is found again by geometry (A03): along the hole's axis, the outer end of the material
+        the sketch now sits in, or, with air in front of it, the next surface behind. With no material on the axis at
+        all, the sketch stays and the hole removes nothing. A blind hole keeps its depth from the face it was drilled
+        on, so it doesn't move. Returns the BodyIds of boards whose holes moved."""
+        moved = []
+        for body in (o for o in self.doc.Objects if o.TypeId == "PartDesign::Body"):
+            for h in [f for f in body.Group if f.TypeId == "PartDesign::Hole"]:
+                if not getattr(h, "SSOp", "") or h.DepthType != "ThroughAll" or not h.Profile:
+                    continue
+                base = h.BaseFeature
+                if base is None or base.Shape.isNull() or not base.Shape.Solids:
+                    continue
+                sk = h.Profile[0]
+                at = _surface_along(base.Shape, sk.Placement.Base, sk.Placement.Rotation.multVec(V(0, 0, 1)))
+                if at is None:
+                    continue
+                sk.Placement = App.Placement(at, sk.Placement.Rotation)
+                self.doc.recompute()                 # later holes read this one's shape
+                bid = getattr(body, "BodyId", "")
+                if bid and bid not in moved:
+                    moved.append(bid)
+        return moved
+
+
+def _surface_along(shape, c, n, step=0.01):
+    """Where a through hole's sketch at `c`, facing out along `n`, belongs on `shape` (body coordinates), or None
+    when it is on the surface already (material behind it, air in front) or no material is on its axis."""
+    solid_in_front = shape.isInside(c + n * step, TOL, False)
+    solid_behind = shape.isInside(c - n * step, TOL, False)
+    if solid_behind and not solid_in_front:
+        return None
+    reach = shape.BoundBox.DiagonalLength + (c - shape.BoundBox.Center).Length
+    axis = Part.makeLine(c - n * reach, c + n * reach)
+    runs = []
+    for e in axis.common(shape).Edges:
+        ts = sorted((v.Point - c).dot(n) for v in e.Vertexes)
+        runs.append((ts[0], ts[-1]))
+    if solid_in_front:                         # buried: out to where the material it sits in ends
+        ends = [t1 for t0, t1 in runs if t0 <= step and t1 > 0]
+        t = max(ends) if ends else None
+    else:                                      # in the air: back to the next surface behind it
+        ends = [t1 for t0, t1 in runs if t1 <= step]
+        t = max(ends) if ends else None
+    if t is None or abs(t) < TOL:
+        return None
+    return c + n * t
