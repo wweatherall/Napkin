@@ -1,6 +1,6 @@
 ### H463 — Tooling: the waiter wakes the integrator only for something new
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: small
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: small
 
 Kind: tooling
 Brief effort: files_read=3 questions=0 revisions=0 full=true
@@ -27,3 +27,21 @@ Request:
 Checks:
 - Exercise against a scratch queue state: wake on a done job, re-run: no wake until a second job finishes.
   `tools/TEST_YOUR_CODE_FAST.sh` (tools only).
+
+## Response
+
+Branch claude/h463-waiter-wakes-on-new. Tests: TEST_YOUR_CODE_FAST.sh green (tools only).
+
+- `hopper_wait` (tools/job.py) keeps the reasons it last woke for per lock holder in `napkin-hopper-wait.seen.json`
+  (git common dir). A paused key counts as reasons `review <id>` and `question <id> <since>`; it wakes only if the
+  current set has a reason the last wake lacked. Same or smaller set: no wake.
+- `job.py hold <id> "<why>" --as <session>` / `hold <id> --release --as <session>` (lock holder or live watcher):
+  a held done job stops counting. Stored in the same file.
+- On start the waiter prints one line, `ignoring as already seen: ...` (held jobs and reasons already woken for).
+- docs/integrator.md (queue watch) says so.
+- Checked on a scratch queue (monkeypatched state): wake on H1; rerun: no wake; H2 done: wake; holding H1+H2 then H3
+  done: wake for H3 only; all held: no wake. No test file added (G15).
+
+Result: done.
+Changed from the brief: none.
+Follow-up: the wake line still lists held jobs when another reason wakes it.
