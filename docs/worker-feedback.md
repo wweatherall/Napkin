@@ -965,3 +965,7 @@
 ### 2026-12-11 08:38 — H465 (codex, 01a26580-1f26-7f71-93ac-50a2ce50adaa, first submit)
 - **How was working on this job in our code base?** H261's fixture and one-push sequence made the historical comparison direct. The third run used CPU timing after machine load skewed the second.
 - **Any improvements you can think of?** Capture process CPU time alongside wall time on the first pass when a performance probe shares the Mac with other jobs.
+
+### 2026-12-11 09:01 — H466 (claude, 0f1c0ac5-5277-4dcf-a401-26f4c322c07f, first submit)
+- **How was working on this job in our code base?** Brief was clear and the reading path was right. The measure's honest answer (3/75 caught) was a surprise worth having: the misses are mostly things no import graph sees. Running each brief on its merge's parent tree made the numbers trustworthy.
+- **Any improvements you can think of?** Rename briefs list the new file names in Touches, so a suggester can't find the old ones; a 'renames: old -> new' line in the brief would let tools follow it. Next source to try for misses: co-change history from jobs.jsonl, measured with friction.py --suggest.
