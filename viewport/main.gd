@@ -277,6 +277,7 @@ func _ready() -> void:
 	properties_panel.format_length = measure.format_length
 	properties_panel.evaluate_length = func(text: String) -> Dictionary: return Units.evaluate_length(text, measure.default_unit())
 	properties_panel.scrub_requested.connect(_scrub_board)
+	properties_panel.amber = Color(mat_draft.albedo_color, 1.0)   # the waves' amber on a History click (H425)
 	menus.make_menus()
 	files._set_title()
 	if not test_mode: files._remember_model(model_path)
@@ -292,6 +293,9 @@ func _ready() -> void:
 	doc.sync_started.connect(func(): pres.profiles.apply_drawing_edits(ops, doc.consumed_rects()))
 	doc.sent.connect(func(n: int): sent_clock[n] = movie_clock)
 	doc.synced.connect(history._on_synced)
+	doc.synced.connect(_answer_scrub)
+	doc.op_added.connect(func(op: Dictionary):
+		if op.get("type", "") != "set_board_tip" and properties_panel != null: properties_panel.edited())
 	measure.mismatch_log = history.mismatch_log
 	doc.sync_failed.connect(history._on_sync_failed)
 	doc.save_changed.connect(ui.update_saved)
@@ -723,7 +727,22 @@ func _scrub_board(body: String, step: int, from_step: int) -> void:
 	leave it (U06, `_on_selection_changed`). Unlike a typed value it doesn't wait for FreeCAD: the panel already
 	shows the step."""
 	if selection.is_empty() or selection[0] != body: return
-	doc.scrub_board(body, step, from_step)
+	_scrub_op = doc.scrub_board(body, step, from_step)
+
+
+var _scrub_op := {}     # the latest History click's op, whose answer ends the wave on its button (H425)
+
+func _answer_scrub(resp: Dictionary) -> void:
+	"""FreeCAD's answer for the latest History click: its button finishes green, or red with the reason (H425). A click
+	no longer in the list (merged away, back where its run began) left the board on the step shown: green too."""
+	if _scrub_op.is_empty() or properties_panel == null: return
+	var op := _scrub_op
+	_scrub_op = {}
+	for o in resp.get("result", {}).get("ops", []):
+		if o.get("id", "") == op.id and o.get("status", "") != "ok":
+			properties_panel.step_refused(str(op.body), int(op.step), doc.readable_ids(str(o.get("message", ""))))
+			return
+	properties_panel.step_confirmed(str(op.body), int(op.step))
 
 
 func _select_from_panel(action: String, bid: String) -> void:

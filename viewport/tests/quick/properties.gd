@@ -9,6 +9,7 @@ var m: Main:
 
 
 const Palette := preload("res://palette.gd")
+const Waves := preload("res://waves.gd")
 
 
 func run() -> void:
@@ -652,9 +653,24 @@ func _green_at() -> Array:
 	"""Which step buttons are green (the step on show)."""
 	var out := []
 	for b in m.properties_panel.history_steps.get_children():
-		if b.get_meta("shown", false) and (b.get_theme_stylebox("normal") as StyleBoxFlat).bg_color == Palette.SHOWN_STEP:
+		if b.get_meta("shown", false) and ((b.get_theme_stylebox("normal") as StyleBoxFlat).bg_color == Palette.SHOWN_STEP
+				or b.get_meta("wave", "") in ["pending", "ok"]):   # H425: or its wave is running toward green
 			out.append(b.get_index() + 1)
 	return out
+
+
+func _solid_green_at() -> Array:
+	"""Which step buttons are filled green with no wave left on them."""
+	var out := []
+	for b in m.properties_panel.history_steps.get_children():
+		if (b.get_theme_stylebox("normal") as StyleBoxFlat).bg_color == Palette.SHOWN_STEP and b.get_node_or_null("wave") == null:
+			out.append(b.get_index() + 1)
+	return out
+
+
+func _wave_done() -> void:
+	await harness._wait_until(func(): return m.properties_panel.step_wave.is_empty(), 5000, "the step button's wave finishes")
+	await harness._frames(2)
 
 
 func _at_step() -> int:
@@ -699,6 +715,28 @@ func _board_history() -> void:
 		[_contrast(Color.WHITE, Palette.SHOWN_STEP), _contrast(Palette.SHOWN_STEP, Color(0.93, 0.93, 0.94)),
 		_contrast(Palette.SHOWN_STEP, Color(0.17, 0.17, 0.18))])
 	await harness._shot("history_latest")
+	# H425: the click's wave. Click 3: amber at once, then green when FreeCAD answers; back to 4, leave, come back.
+	_step_button(3).pressed.emit()
+	var look: Dictionary = panel.wave_look()
+	harness._ok("the click starts the wave on that button at once: amber front, green behind, FreeCAD not yet answered (H425)",
+		look.get("state") == "pending" and look.get("front") == panel.amber and look.get("fill") == Palette.SHOWN_STEP
+		and _step_button(3).get_node_or_null("wave") != null and _step_button(3).get_meta("wave") == "pending" and m.in_flight
+		and (_step_button(3).get_theme_stylebox("normal") as StyleBoxFlat).bg_color.a == 0.0, [look, m.in_flight])
+	await harness._frames(6)
+	await harness._shot("history_wave_mid")
+	var held: float = panel.wave_look().get("at", 0.0)
+	harness._ok("…and its front runs onto the button and holds short of the end while FreeCAD works",
+		panel.wave_look().get("state") != "pending" or (held > 0.0 and held <= Waves.HOLD + 0.05), held)
+	await _settle()
+	await _wave_done()
+	harness._ok("FreeCAD's answer finishes the wave: the button is plain green", _solid_green_at() == [3] and _at_step() == 3,
+		[_solid_green_at(), _at_step()])
+	_step_button(4).pressed.emit()
+	await _settle()
+	await _wave_done()
+	await _select("b2")
+	await _select("b1")
+	harness._ok("there and back again leaves nothing to undo", _tips().is_empty(), _tips())
 	var base := m.ops.size()
 
 	# Click 3, 2, 1 without waiting: the green moves at once each time, and each click is its own op.
@@ -796,4 +834,89 @@ func _board_history() -> void:
 	m.undo()
 	await _settle()
 	harness._ok("⌘Z: the click before the cut (4 of 4)", _at_step() == 4 and m.ops.size() == base, _at_step())
+
+	# H425: click 3, click 2, cut, click 1, leave: the clicks before the cut become one action when the cut goes in.
+	_step_button(3).pressed.emit()
+	_step_button(2).pressed.emit()
+	await _settle()
+	drawn = m.doc.add_op("rect", {"plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [60, 45, 20]}}, "size": [10, 10]}, false)
+	harness._ok("the cut's first op merges the clicks before it into one, 4 -> 2 (H425)",
+		_tips().map(func(t): return [int(t.prev_step), int(t.step)]) == [[4, 2]] and m.ops.size() == base + 2, _tips())
+	m.doc.add_op("push_pull", {"target": {"rect": drawn.id}, "distance": -5.0})
+	await _settle()
+	await _wave_done()
+	_step_button(1).pressed.emit()
+	await _select("b2")
+	kinds = m.ops.slice(base).map(func(o): return o.type)
+	harness._ok("click 3, click 2, cut, click 1, leave: one click action, the cut, one click action", kinds
+		== ["set_board_tip", "rect", "push_pull", "set_board_tip"] and _tips().map(func(t): return [int(t.prev_step), int(t.step)])
+		== [[4, 2], [3, 1]], [kinds, _tips()])
+	await _select("b1")
+	m.undo()
+	await _settle()
+	harness._ok("⌘Z: click 1 (back at 3 of 5)", _at_step() == 3 and m.ops.size() == base + 3, _at_step())
+	m.undo()
+	m.undo()
+	await _settle()
+	harness._ok("⌘Z: the cut (2 of 4)", _at_step() == 2 and m.ops.size() == base + 1, _at_step())
+	m.undo()
+	await _settle()
+	harness._ok("⌘Z: the clicks 4 -> 2 in one (4 of 4)", _at_step() == 4 and m.ops.size() == base, _at_step())
+	await _board_history_refused()
 	panel.hide()
+
+
+func _board_history_refused() -> void:
+	"""H425: going forward over a step that no longer fits is refused: the clicked button goes red, the board stays,
+	the notice says why, the red fades back to grey and no later step stays red; fixed, the same click goes green."""
+	var panel = m.properties_panel
+	var top := [[[0, 200, 20], [100, 200, 20]], [[100, 200, 20], [100, 260, 20]], [[0, 260, 20], [100, 260, 20]], [[0, 200, 20], [0, 260, 20]]]
+	var ops := harness._plank(3, Vector3(0, 200, 0), Vector3(100, 60, 20))
+	ops.append({"id": "f3", "type": "fillet", "radius": 2.0, "targets": top.map(func(e): return {"body": "b3", "a": e[0], "b": e[1]})})
+	m.ops.append_array(ops)              # as _fresh puts a section's ops in
+	m.doc.restore_counters()
+	m.sync()
+	await harness._wait_confirm()
+	await _select("b3")
+	harness._ok("a board with rounded edges has two steps", panel.history_steps.get_child_count() == 2
+		and _step_button(2).text == "Round edges", panel.data.get("summary", {}).get("steps", []))
+	_step_button(1).pressed.emit()
+	await _settle()
+	await _wave_done()
+	var pads: Array = panel.data.get("objects", []).filter(func(o): return o.get("type", "") == "PartDesign::Pad")
+	var thin := {"body": harness.id("b3"), "object": pads[0].name if not pads.is_empty() else "", "property": "Length",
+		"value": "1", "mode": "value"}
+	m.doc.add_op("property_edit", thin)
+	await _settle()
+	harness._ok("at step 1 the board is made 1 thick: the rounding is not marked red ahead of a try, nor named in the notice",
+		_at_step() == 1 and _step_button(2).get_theme_color("font_color") == Color(0.55, 0.55, 0.6)
+		and not "no longer fits" in panel.history_notice.text and not "No longer fits" in _step_button(2).tooltip_text,
+		[_at_step(), _step_button(2).get_theme_color("font_color"), panel.history_notice.text])
+	var before := m.ops.size()
+	_step_button(2).pressed.emit()
+	var red := false
+	if await harness._wait_until(func(): return panel.wave_look().get("state", "") == "rejected", 20000, "FreeCAD refuses the click"):
+		red = true
+		await harness._frames(4)
+		await harness._shot("history_refused")
+	harness._ok("going forward over the rounding is refused: the button goes red, the green goes back to 1 at once, the notice says why",
+		red and _green_at() == [1] and _step_button(2).get_node_or_null("wave") != null
+		and "✗ Step 2" in panel.history_notice.text and "Round edges, no longer fits" in panel.history_notice.text,
+		[red, _green_at(), panel.history_notice.text])
+	await _wave_done()
+	await _settle()
+	harness._ok("…the red fades back to a later step's grey, the board stays at 1 and the click leaves nothing behind",
+		_at_step() == 1 and _step_button(2).get_node_or_null("wave") == null and m.ops.size() == before
+		and _step_button(2).get_theme_color("font_color") == Color(0.55, 0.55, 0.6) and _solid_green_at() == [1]
+		and "✗ Step 2" in panel.history_notice.text,
+		[_at_step(), m.ops.size() - before, _step_button(2).get_theme_color("font_color"), panel.history_notice.text])
+	thin["value"] = "20"
+	m.doc.add_op("property_edit", thin)
+	harness._ok("a change takes the refusal's reason from the notice", panel.refusal == ""
+		and not "no longer fits" in panel.history_notice.text, panel.history_notice.text)
+	await _settle()
+	_step_button(2).pressed.emit()
+	await _settle()
+	await _wave_done()
+	harness._ok("fixed, the same click is tried afresh and goes green: the board at 2 of 2", _at_step() == 2
+		and _solid_green_at() == [2] and panel.refusal == "", [_at_step(), _solid_green_at(), panel.refusal])

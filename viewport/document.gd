@@ -475,6 +475,7 @@ func add_op(type: String, fields: Dictionary, sync_now := true) -> Dictionary:
 		push_error("Document.add_op: cannot reuse op ID \"%s\"" % id)
 		return {}
 	if id == "": return {}
+	if type != "set_board_tip": _merge_scrubs_before_edit()
 	op["id"] = id
 	op["type"] = type
 	ops.append(op)
@@ -486,20 +487,29 @@ func add_op(type: String, fields: Dictionary, sync_now := true) -> Dictionary:
 	return op
 
 
-func scrub_board(body: String, step: int, from_step: int) -> void:
+func scrub_board(body: String, step: int, from_step: int) -> Dictionary:
 	"""Show a board at one of its shape steps (T312): each click its own Undo step while the board stays selected
-	(U06; `prev_step` is where that click began). `merge_board_scrubs` makes them one when you leave the board."""
-	if step == from_step: return
+	(U06; `prev_step` is where that click began). `merge_board_scrubs` makes them one when you leave the board, and
+	`add_op` when an ordinary edit follows them (H425). Returns the click's op ({} if it moved nothing)."""
+	if step == from_step: return {}
 	if scrub_run_start < 0 or scrub_run_start > ops.size(): scrub_run_start = ops.size()
-	add_op("set_board_tip", {"body": body, "step": step, "prev_step": from_step})
+	return add_op("set_board_tip", {"body": body, "step": step, "prev_step": from_step})
 
 
-func merge_board_scrubs(keep_body: String) -> void:
+func _merge_scrubs_before_edit() -> void:
+	"""An ordinary op is about to follow this visit's run of History clicks (H425): the run becomes one action first,
+	as on leaving the board, and the clicks after the edit start a new run. Nothing is under the run yet, so the
+	merge needs no sync of its own: the edit's sync carries it."""
+	if scrub_run_start < 0 or ops.is_empty() or ops.back().get("type", "") != "set_board_tip": return
+	merge_board_scrubs("", false)
+
+
+func merge_board_scrubs(keep_body: String, resync := true) -> void:
 	"""Leaving a board (U06): the unbroken run of its `set_board_tip` ops at the end of the list becomes one, from the
 	first click's `prev_step` to the last click's `step`; a run that ends where it began goes, leaving nothing to undo.
-	`keep_body` is the board still selected (its run stays). Clicks before an ordinary edit stay as they are: only the
-	trailing run merges, so nothing under the edit is rebuilt. Only this visit's clicks merge (`scrub_run_start`): an
-	earlier visit's merged action stays its own Undo step."""
+	`keep_body` is the board still selected (its run stays). Only the trailing run merges, so nothing under an edit is
+	rebuilt; `add_op` merges a run the moment an ordinary edit follows it (`resync` false: the edit's sync carries it,
+	H425). Only this visit's clicks merge (`scrub_run_start`): an earlier visit's merged action stays its own Undo step."""
 	var tip: bool = not ops.is_empty() and ops.back().get("type", "") == "set_board_tip"
 	var body := str(ops.back().get("body", "")) if tip else ""
 	if tip and body == keep_body: return
@@ -514,12 +524,13 @@ func merge_board_scrubs(keep_body: String) -> void:
 	var last: Dictionary = ops.back()
 	var ids: Array = []
 	for i in range(first, ops.size()): ids.append(ops[i]["id"])
-	if int(ops[first].get("prev_step", -1)) == int(last["step"]):
+	if int(ops[first].get("prev_step", -1)) != int(last["step"]):
+		last["prev_step"] = ops[first]["prev_step"]     # viewport-only: the last click stays, already on the board
+		ids.pop_back()
+	if resync:
 		remove_ops(ids)
 		return
-	last["prev_step"] = ops[first]["prev_step"]     # viewport-only: the last click stays, already on the board
-	ids.pop_back()
-	remove_ops(ids)
+	for oid in ids: remove_op(oid, false)
 
 
 func replace_ops(loaded: Array) -> void:

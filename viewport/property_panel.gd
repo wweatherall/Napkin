@@ -8,9 +8,9 @@ extends PanelContainer
 ## shape, pull and the shapes drawn on it; its position) as text boxes; a calculated one is greyed with a dashed
 ## outline and says what it comes from, and typing in it still writes the value it comes from (`edit.template`).
 ## History (T312, H424): a board's 3D shape steps from the worker's `summary.steps` (`summary.step` is the one shown):
-## a row of step buttons that wraps (the shown step green, later grey, a broken one red); a click moves the green at
-## once (`scrub_requested`) and the worker's answer redraws the board. While stepped back the panel says where a new cut goes (G13); a step FreeCAD can't
-## build any more is red with its reason. Groups and drawings keep the read-only breadcrumb (`piece_history`).
+## a row of step buttons that wraps (the shown step green, later grey, a broken one at or before it red: a later step
+## is never red ahead of a try, H425); a click moves the green at
+## once (`scrub_requested`) and the worker's answer redraws the board. While stepped back the panel says where a new cut goes (G13). Groups and drawings keep the read-only breadcrumb (`piece_history`).
 ## A click runs the confirmation wave's look across the clicked button (H425, W01–W09): a green fill led by an amber
 ## front, breathing while FreeCAD works (`step_wave`, drawn on a "wave" child of the button with the waves' timing),
 ## then finishing green (`step_confirmed`), or turning red and fading back to a later step's grey (`step_refused`, the
@@ -287,7 +287,9 @@ func _fill_history() -> void:
 	history_notice.visible = shown_step < n
 	if shown_step < n:
 		history_notice.text = "Viewing step %d of %d — new cuts will insert before %s" % [shown_step, n, steps[shown_step].label]
-	var broken: Array = steps.filter(func(st): return not st.get("valid", true))
+	# H425: only a step the board is built through can be broken; a later one is tried afresh when clicked (William:
+	# "you change something that makes it now possible. It shouldn't still be red.")
+	var broken: Array = steps.slice(0, shown_step).filter(func(st): return not st.get("valid", true))
 	if not broken.is_empty() and shown_step < n:
 		history_notice.text += "\n%s no longer fits: %s" % [broken[0].label, broken[0].get("error", "")]
 	if refusal != "":
@@ -311,8 +313,9 @@ func _fill_history() -> void:
 		b.tooltip_text = "%d. %s%s" % [i + 1, st.label, (": " + detail) if detail != "" else ""]
 		var later := i + 1 > shown_step
 		var colour := Color.WHITE if filled else LATER if later else Color(0, 0, 0, 0)
-		if wave_here and step_wave.state == "rejected" and not step_wave.get("fading", false): colour = Color.WHITE
-		if not st.get("valid", true):
+		if wave_here and step_wave.state == "rejected" and not step_wave.get("fading", false):
+			colour = Color(0, 0, 0, 0)        # the panel's own text colour reads on the red and on the empty part alike
+		if not st.get("valid", true) and not later:
 			colour = ERROR_RED if i + 1 != shown_step else colour
 			b.tooltip_text += "\nNo longer fits: %s" % st.get("error", "")
 		if colour.a > 0:
@@ -403,6 +406,13 @@ func step_refused(body: String, step: int, why: String) -> void:
 	_fill_history()
 
 
+func edited() -> void:
+	"""An ordinary change was made: a refused click's reason goes from the notice (H425)."""
+	if refusal == "": return
+	refusal = ""
+	if history_box.visible: _fill_history()
+
+
 func _mark_wave() -> void:
 	for b in history_steps.get_children():
 		if b.get_meta("wave", "") != "": b.set_meta("wave", step_wave.get("state", ""))
@@ -431,7 +441,7 @@ func _process(delta: float) -> void:
 		if w.bphase > 0.0:
 			var mid := (Waves.HOLD + Waves.BREATH_LO) * 0.5
 			goal = mid + (Waves.HOLD - mid) * cos(w.bphase)
-		var vdes := v0 * clampf((goal - w.p) / Waves.SLOW, -1.0, 1.0)
+		var vdes := v0 * clampf((goal - (w.p + Waves.LEAD * w.v)) / Waves.SLOW, -1.0, 1.0)
 		w.v += (vdes - w.v) * (1.0 - exp(-delta / Waves.TAU))
 		if w.bphase > 0.0 or absf(w.v) < 0.15 * v0: w.bphase += Waves.BREATH_W * delta
 	elif w.state == "ok":
@@ -452,6 +462,7 @@ func _process(delta: float) -> void:
 			_fill_history()
 			return
 	w.p += w.v * delta if w.state != "rejected" else 0.0
+	if w.state == "pending": w.p = minf(w.p, Waves.HOLD)   # a long frame never carries the front past the hold
 	for b in history_steps.get_children():
 		var face = b.get_node_or_null("wave")
 		if face != null: face.queue_redraw()

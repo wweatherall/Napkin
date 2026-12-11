@@ -146,6 +146,16 @@ def run(ctx):
         checks += [("going forward over it is refused, naming the step", last["status"] != "ok"
                     and "Step 3 of" in (last.get("message") or "") and "Round edges" in last["message"], last),
                    ("and leaves the board where it was", steps(S())["step"] == 1, steps(S()))]
+        # Fixed (the stock made thick enough again), the same click is tried afresh and goes through (H425, William:
+        # "you change something that makes it now possible. It shouldn't still be red.").
+        fixed = dict(thicker("20"), id="bh_e2")
+        S().sync(FIX + MADE + [tip("bh_t", 1, 3), thicker("1"), fixed, tip("bh_t3", 3, 1)])
+        h = steps(S())
+        v = S().model.world_shape(S().model.body("bh")).Volume
+        checks += [ok(S().status(), len(MADE) + 4),
+                   ("refused, then fixed, then clicked again: the board goes to step 3, every step fits",
+                    h["step"] == 3 and all(x["valid"] for x in h["steps"])
+                    and abs(v - (PLAIN - HOLE - ROUNDING)) < 10, (h, v))]
         return checks
     ctx.step("history: a later step that no longer fits", FIX + MADE + [tip("bh_t", 1, 3), thicker("1")], broken)
 
