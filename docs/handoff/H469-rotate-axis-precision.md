@@ -1,6 +1,6 @@
 ### H469 — Rotate: the turn FreeCAD makes is the turn the draft showed (axis sent unrounded)
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: small
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: small
 
 Kind: bug
 Brief effort: files_read=2 questions=0 revisions=0 full=false
@@ -29,3 +29,11 @@ What can fail:
 - An X/Y/Z turn's journal entry still reads as before (no 0.9999999 noise).
 
 Result line: the check before and after, and which way you fixed it.
+
+## Response (claude)
+
+Branch claude/h469-rotate-axis-precision. Fixed the second way: the draft turns about exactly the axis it sends. `state.axis` is `Geo.clean_normal(...)` (1e-6, X/Y/Z exact) and `commit_turn` sends `[n.x, n.y, n.z]` instead of `Geo.arr3(n)` (0.001 rounding). Journal still reads `[0,0,1]` for axis turns.
+
+Result: new check `_check_turned_board_axis` in viewport/tests/quick/rotate.gd (board pre-turned about a tilted axis, 77° turn about its top face): before, FreeCAD bbox z min -62.87 vs draft -62.888 (0.018 mm, fails); after, passes. Quick suite green (1264 + features).
+
+Follow-up (not changed): other tools send unit normals through `Geo.arr3`: polygon_tool.gd:196, rect_tool.gd:331/336, push_tool.gd:523/835, move_tool.gd:316 (mirror plane normal).
