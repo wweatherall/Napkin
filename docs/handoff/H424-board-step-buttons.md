@@ -1,6 +1,6 @@
 ### H424 — Board history: a row of step buttons, and ⌘Z steps back through your clicks until you leave the board (T323 stage 1)
 
-Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: open | For: medium
+Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: answered | For: medium
 
 Kind: feature
 Brief effort: files_read=4 questions=4 revisions=0 full=true
@@ -70,3 +70,30 @@ Checks:
 - `tools/TEST_YOUR_CODE_FAST.sh`
 - `viewport/tests/quick/properties.gd`'s `board_history` section, updated for the buttons; `worker/scenario/99_board_history.py`
   unchanged and passing.
+
+Response — claude-walnut-1210-193027 (sonnet-coder), 2026-12-10: branch claude/h424-board-step-buttons, commit 6e5bc563.
+- Step buttons: `_make_history` / `_fill_history` now build one `HFlowContainer` of small buttons (`history_steps`), one
+  per step, label on the face, `N. label: detail` in the tooltip (plus `No longer fits: <reason>` for a broken one).
+  The shown step is filled green (new `Palette.SHOWN_STEP`, white text 4.27:1; the green itself 3.66:1 on the light
+  panel and 3.29:1 on the dark one), later steps grey text, a broken one red text. Title and insert-before notice kept.
+  ◀, slider, ▶, Latest and the vertical rows are gone. The row wraps rather than scrolls: every step stays in sight.
+- ⌘Z in the board (U06): `Document.scrub_board` adds a `set_board_tip` per click (`prev_step` = the step the panel
+  shows, not the worker's last answer, so fast clicks chain 4→3, 3→2, 2→1). main's `undo` / `redo` move the green at
+  once (`property_panel.show_step`) before FreeCAD answers.
+- Leaving (U06): `Document.merge_board_scrubs(keep_body)`, called from `main._on_selection_changed` on every selection
+  change (not only where `release_history` runs, which skips when the panel is hidden). The trailing unbroken run of
+  this visit's clicks (`scrub_run_start`) becomes the last op with the first's `prev_step`; a run ending where it began
+  is removed.
+- Verified: properties quick section `board_history` 46/46 (4-step board: 3,2,1 then ⌘Z ×3 walks 2,3,4 with the green
+  moving first; leave → one op 4→1, ⌘Z → 4, next ⌘Z takes the scene's last op; redo ×2 → back at 1; second visit's
+  click is its own action; 2 then 4 → nothing; 2, cut, 1, leave → tip, rect, push_pull, tip and ⌘Z walks them back).
+  Planted fault (no merge on leaving): 11 of those fail. Screenshots light and dark looked at (`history_step1`).
+  `worker/scenario/99_board_history.py` unchanged, 73 passed. `tools/TEST_YOUR_CODE_FAST.sh` / `job.py test`: pass.
+Changed from the brief: Touches lists four files; I added `Palette.SHOWN_STEP` to viewport/palette.gd; the brief asks for a green from the palette and it had none (P73).
+Changed from the brief: "where release_history is called"; the merge runs in `_on_selection_changed`; `_request_properties` returns early when the panel is hidden, so leaving with it closed would never merge.
+Behaviour choices: clicks before an ordinary edit stay one Undo step each, only the trailing run merges; merging across the cut would rebuild the cut in FreeCAD for no gain (G01, G09: nothing under the edit moves).
+Behaviour choices: only this visit's clicks merge: coming back to a board and clicking again doesn't fold into the previous visit's action, which is already its own global Undo step (U06: "once you exit the board, it just consolidates").
+Behaviour choices: the row wraps (HFlowContainer) instead of scrolling; every step and the green stay visible without a scrollbar (G13).
+Behaviour choices: green means "the step a board's History shows" (G20); Select's right-to-left box is also green but lives in tool_context, not the palette. Noted in palette.gd's header.
+Follow-up: viewport/CLAUDE.md's Rules line lists the palette's colours (blue, teal, graphite, violet); it could name green too (outside Touches).
+Result: 6e5bc563; board_history 46/46, planted 11 fail, quick 1031/0, scenario 99_board_history 73/0; History as wrapping step buttons with green shown step, per-click ⌘Z merged on leaving the board (U06)
