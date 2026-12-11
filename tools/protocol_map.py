@@ -922,6 +922,10 @@ def main(argv=None) -> int:
     doc_path = root / PROTOCOL_DOC
     text = doc_path.read_text(encoding="utf-8")
     new_text = with_map(text, body)
+    # A protocol bump carries the hello reply example with it, instead of the check refusing the commit (H447).
+    proto_ver = extract_protocol(root)[0]
+    if proto_ver is not None:
+        new_text = re.sub(r'(\{"ok":true,"cmd":"hello",[^\n]*?"protocol":)\d+', lambda m: m.group(1) + str(proto_ver), new_text)
     if new_text != text:
         doc_path.write_text(new_text, encoding="utf-8")
     return 0
