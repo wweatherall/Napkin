@@ -53,6 +53,8 @@ answer from the code (P90).
 - Spinning up a coder window: `LAUNCH_A_WORKER.py` (T134; a Claude one only when William asks); tell William.
 
 ## Review and merge
+- Read a done job with `job.py review <ID>` (`review --done` for all of them): its commits, diffstat, whole
+  Response, and each brief change, behaviour choice, follow-up and file outside Touches on its own line (H461).
 - Review every done job. Read each `Changed from the brief:` line first (P44): accept it, or return the job; one
   that changes what William would notice goes to him (`integrate.py` stops for these, and `--yes` doesn't skip the
   stop). For a brief with a "What can fail" section, check that each case has its named check, and that the check

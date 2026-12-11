@@ -131,14 +131,16 @@ def renumber_protocol(root, base, branch):
 
 
 IGNORED = ("probes/",   # each job's own probe folder, committed on its branch (probes/README.md): never a clash
-           "docs/handoff/", "docs/agent-handoff.md", "docs/handoff-archive.md", LOG, ARCHIVE,
+           "docs/handoff/", "docs/agent-handoff.md", "docs/handoff-archive.md", "docs/worker-feedback.md", LOG, ARCHIVE,
            sort_decision_log.RULINGS_DIR + "/", sort_decision_log.WORK_DIR + "/", sort_decision_log.QUESTIONS_DIR + "/")
 
 
-def outside_touches(root, branch, base):
+def outside_touches(root, branch, base, changed=None):
     """Files the branch changed that its job's Touches list doesn't name (P11). The job is the docs/handoff/ entry
-    the branch changed; coordination files (the handoff, the log) never count."""
-    changed = git("diff", "--name-only", base, branch, root=root).stdout.split()
+    the branch changed; coordination files (the handoff, the log) never count. changed: the files to check, when
+    the caller knows better than base..branch (a stacked job's own commits, job.py review)."""
+    if changed is None:
+        changed = git("diff", "--name-only", base, branch, root=root).stdout.split()
     jobs = [f for f in changed if f.startswith(handoff.FOLDER + "/")]
     listed = set()
     for rel in jobs:
@@ -593,6 +595,90 @@ def changed_from_brief(text):
 def behaviour_choices(text):
     """A response's "Behaviour choices: <what>" lines (P103), scoped to the response and outside code blocks."""
     return response_values(_response_body(text), "Behaviour choices")
+
+
+def review_base(root, branch):
+    """(base, merged_in): the commit branch's work is measured from. Not merged yet: its merge-base with main.
+    Already merged (no commits ahead, H461): the merge-base with the first parent of the main commit that took it in,
+    so a merged branch still shows what it brought."""
+    if git("rev-list", "--count", f"main..{branch}", root=root).stdout.strip() != "0":
+        return git("merge-base", "main", branch, root=root).stdout.strip(), None
+    took = git("rev-list", "--first-parent", "--ancestry-path", f"{branch}..main", root=root).stdout.split()
+    if not took:
+        return git("merge-base", "main", branch, root=root).stdout.strip(), None
+    merge = took[-1]
+    return git("merge-base", f"{merge}^1", branch, root=root).stdout.strip(), merge
+
+
+def review_brief(root, branch, base, name=None):
+    """(rel, text): the job's brief as the branch has it: docs/handoff/<name> (the queue's record), else the one
+    docs/handoff/ file the branch changed."""
+    rels = [f"{handoff.FOLDER}/{name}"] if name else []
+    rels += [f for f in git("diff", "--name-only", base, branch, "--", handoff.FOLDER, root=root).stdout.split()
+             if f not in rels]
+    for rel in rels:
+        out = git("show", f"{branch}:{rel}", root=root)
+        if out.returncode == 0:
+            return rel, out.stdout
+    return None, ""
+
+
+def review(root, jid, out=print):
+    """H461: everything the integrator reads before merging job jid, in one print: branch, commits, diffstat, the
+    whole Response section, then its Changed from the brief / Behaviour choices / Follow-up / For the integrator
+    lines and any files outside Touches, each on its own line. False if the job's branch can't be found."""
+    rec = job.read_state(job.state_path(root))["jobs"].get(jid) or {}
+    branch = rec.get("branch")
+    if not branch:
+        found = git("branch", "--list", "--format=%(refname:short)", f"*/{jid.lower()}-*", root=root).stdout.split()
+        branch = found[0] if len(found) == 1 else None
+    if not branch or git("rev-parse", "-q", "--verify", branch, root=root).returncode:
+        out(f"== {jid}: no branch found" + (f" ({rec.get('branch')} is gone)" if rec.get("branch") else ""))
+        return False
+    base, merged_in = review_base(root, branch)
+    stacked = rec.get("base")                    # a job started on another job's branch: leave that one's work out
+    if not stacked or git("rev-parse", "-q", "--verify", stacked, root=root).returncode:
+        stacked = None
+    not_ = [base] + ([stacked] if stacked else [])
+    commits = git("log", "--format=%h %s", branch, "--not", *not_, root=root).stdout.splitlines()
+    files = None                                 # stacked: the files its own commits changed, not the base job's
+    if stacked:
+        files = sorted(set(git("log", "--no-merges", "--format=", "--name-only", branch, "--not", *not_,
+                               root=root).stdout.split()))
+    head = f"== {jid} ({rec.get('state', 'not in the queue')}"
+    head += f", {rec['agent']}" if rec.get("agent") else ""
+    out(head + f"): {branch}")
+    if merged_in:
+        out(f"already merged in {merged_in[:8]}; showing what it brought")
+    if stacked:
+        out(f"started on {stacked}: showing only its own commits")
+    out(f"commits{' ahead of ' + (stacked or 'main') if not merged_in else ''}: {len(commits)}")
+    for c in commits:
+        out(f"  {c}")
+    if files is not None:
+        out(f"diffstat of its own commits' files (lines may include {stacked}'s):")
+    out(git("diff", "--stat=120", base, branch, "--", *(files or []), root=root).stdout.rstrip()
+        if files != [] else "(no files)")
+    rel, text = review_brief(root, branch, base, rec.get("handoff"))
+    if not rel:
+        out("brief: none found on the branch")
+    else:
+        out(f"brief: {rel}")
+        m = RESPONSE_HEADING.search(text)
+        out("-- response --")
+        out(text[m.start():].rstrip() if m else "(no Response section)")
+        out("-- to read --")
+    marks = [("changed", changed_from_brief(text)), ("behaviour", behaviour_choices(text)),
+             ("follow-up", follow_ups(text) if rel else []), ("for the integrator", for_integrator(text) if rel else [])]
+    for label, values in marks:
+        for v in values:
+            out(f"{label}: {v}")
+    extra = outside_touches(root, branch, base, changed=files)
+    if extra:
+        out("OUTSIDE ITS TOUCHES LIST: " + ", ".join(extra))
+    if not any(v for _, v in marks) and not extra:
+        out("nothing flagged: no brief changes, behaviour choices, follow-ups or files outside Touches")
+    return True
 
 
 def open_follow_ups(text):

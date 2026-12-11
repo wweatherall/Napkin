@@ -52,6 +52,9 @@ Integrator:
   python3 tools/job.py reassign <id> --to claude|codex|gemini ["<notes>"]
                                 hand a returned, in-progress or waiting job to another agent (moves its worktree
                                 into ../.worktrees/<checkout>/ if needed and drops it from the old session's count)
+  python3 tools/job.py review <id> [<id> ...] | review --done
+                                everything to read before a merge: branch, commits ahead of main, diffstat, the whole
+                                Response, then brief changes, behaviour choices, follow-ups, files outside Touches
   python3 tools/job.py merged <id>
                                 mark a job merged in the queue (for any merge finished outside integrate.py)
   python3 tools/job.py hopper [--forever | --window | --dry-run]
@@ -2071,7 +2074,7 @@ def conditions(root, st, jobs, order, now, procs=None):
     for k, j in st["jobs"].items():
         s = j.get("state")
         if s == "done":
-            out[("done", k, j.get("done"))] = f"done: {k} on {j.get('branch')}: review it (tools/MERGE_JOB.py)"
+            out[("done", k, j.get("done"))] = f"done: {k} on {j.get('branch')}: review it (job.py review {k})"
         elif s == "returned":
             out[("returned", k, j.get("returned"), j.get("agent"))] = f"returned: {k} waits for a {j.get('agent')} worker"
         elif s in WORKING:
@@ -2131,7 +2134,8 @@ def tick(cwd, out=print, now=None, session="<your session>"):
     for key, line in sorted(cur.items(), key=lambda kv: str(kv[0])):
         kind, jid = key[0], key[1] if len(key) > 1 else ""
         if kind == "done":
-            todo.append((line, f"python3 tools/MERGE_JOB.py {jid_branch(st, jid)} --as {session}   (or MERGE_THE_BATCH.py)"))
+            todo.append((line, f"python3 tools/job.py review {jid}   (read it), then python3 tools/MERGE_JOB.py "
+                               f"{jid_branch(st, jid)} --as {session}   (or MERGE_THE_BATCH.py)"))
         elif kind == "waiting":
             todo.append((line, f'python3 tools/ANSWER_A_WORKERS_QUESTION.py {jid} "<answer>"'))
         elif kind == "stale":
@@ -2163,6 +2167,25 @@ def tick(cwd, out=print, now=None, session="<your session>"):
     except Exception as e:                       # never let the page stop the heartbeat
         out(f"William's page: status unavailable ({e})")
     return todo
+
+
+def _cmd_review(cwd, argv, opt):
+    import integrate                             # integrate imports job: import it here, not at the top
+    root = main_root(cwd)
+    ids = [a for a in argv[1:] if not a.startswith("-")]
+    if "--done" in argv:
+        with state_read(state_path(cwd), readonly=True) as st:
+            ids += sorted(k for k, j in st["jobs"].items() if j.get("state") == "done" and k not in ids)
+    if not ids:
+        print("usage: job.py review <id> [<id> ...] | review --done" if "--done" not in argv
+              else "nothing waiting for review")
+        return 2 if "--done" not in argv else 0
+    ok = True
+    for n, jid in enumerate(ids):
+        if n:
+            print()
+        ok = integrate.review(root, jid) and ok
+    return 0 if ok else 1
 
 
 def jid_branch(st, jid):
@@ -3924,6 +3947,12 @@ COMMANDS = {
                  ["hand a returned, in-progress or waiting job to another agent, moving its worktree into",
                   "../.worktrees/<checkout>/ if needed (P63)"],
                  _cmd_reassign),
+    "review": (INTEGRATOR_GROUP, "review <id> [<id> ...] | review --done",
+               ["everything to read before a merge, one job after another: branch and commits ahead of main, the",
+                "diffstat, the brief's whole Response, then each Changed from the brief / Behaviour choices / Follow-up /",
+                "For the integrator line and any files outside Touches on its own line; --done: every job waiting for",
+                "review. A merged job's branch shows what it brought (H461)"],
+               _cmd_review),
     "merged": (INTEGRATOR_GROUP, "merged <id>",
                ["mark a job merged in the queue (for any merge finished outside integrate.py)"],
                _cmd_merged),
