@@ -351,6 +351,10 @@ class DocumentCapability extends _Capability:
 		if added.is_empty(): return {}
 		return o.merged({"id": added["id"]}, true)
 
+	func begin_amend(id: String) -> bool:
+		"""Redraw the latest action with the same ID and history node."""
+		return _doc.begin_amend(id)
+
 	func remove(id: String, resync := true) -> void:
 		"""Take an op out (document.gd remove_op): op_removed fires; with resync, removed and a sync follow."""
 		_doc.remove_op(id, resync)

@@ -128,7 +128,7 @@ const ALLOW := {
 			  "cut_triangles", "circle_geometry", "polygon_geometry", "lines_on", "drawn_region", "board_name", "edges", "fillets", "face_triangles", "face_edges", "active_fits"],
 	"selection": ["ids", "edges", "faces", "set_parts", "entered_board", "context", "assembly_of", "members_of", "unit_of", "in_context", "is_hidden",
 				  "context_assembly", "outside_push_scope", "cut_reach", "edit_blocked", "set_ids", "enter", "leave"],
-	"document": ["next_id", "op", "is_last", "append", "remove", "sync"],
+	"document": ["next_id", "op", "is_last", "append", "begin_amend", "remove", "sync"],
 	"view": ["preview", "mirror_preview", "clear_preview", "marker", "hide_marker", "guides", "clear_guides",
 			 "dashed", "clear_dashed", "preview_guide", "selection_box", "clear_selection_box", "face_highlight",
 			 "clear_face_highlight", "register_profile", "register_line", "present_draft", "linked_push_geometry", "see_through", "clear_see_through"],

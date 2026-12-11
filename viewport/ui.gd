@@ -7,6 +7,7 @@ extends RefCounted
 # System font, macOS colours (light or dark, your accent colour), a segmented control for the tools,
 # push buttons, a quiet status bar and a measurements field that lights up while you type.
 const Units := preload("res://units.gd")
+const HistoryRail := preload("res://history_rail.gd")
 
 var m                                # main.gd: scene, document, tool registry and commands
 var dark := false
@@ -38,6 +39,7 @@ var _option_strip: PanelContainer   # a tool's settings at the top right, rows o
 var _option_rows: VBoxContainer
 var profile_editor: PanelContainer   # the graph-paper profile editor (H362)
 var root: Control
+var history_rail: HistoryRail
 var run_menu: Callable
 var feedback_open: Callable
 
@@ -348,6 +350,7 @@ func _segments(items: Array, toggles: bool) -> PanelContainer:
 func is_over_view(screen: Vector2) -> bool:
 	return m.get_viewport().get_visible_rect().has_point(screen) \
 		and not _bar.get_global_rect().has_point(screen) and not _status.get_global_rect().has_point(screen) \
+		and (history_rail == null or not history_rail.visible or not history_rail.get_global_rect().has_point(screen)) \
 		and (not m.properties_panel.visible or not m.properties_panel.get_global_rect().has_point(screen)) \
 		and (_pick_list == null or not _pick_list.visible or not _pick_list.get_global_rect().has_point(screen)) \
 		and (_profile_strip == null or not _profile_strip.visible or not _profile_strip.get_global_rect().has_point(screen)) \
@@ -667,7 +670,7 @@ func _make_toolbar_hint(root: Control, bar_color: Color) -> void:
 	_toolbar_note.resized.connect(_place_toolbar_hint)
 
 
-func make_ui() -> void:
+func make_ui(document, restore_history: Callable, action_label: Callable, amber: Color) -> void:
 	dark = DisplayServer.is_dark_mode_supported() and DisplayServer.is_dark_mode()
 	for a in OS.get_cmdline_user_args():
 		if a == "--appearance=light": dark = false
@@ -790,7 +793,21 @@ func make_ui() -> void:
 	m.ui_tip.add_theme_stylebox_override("normal", tip)
 	m.ui_tip.visible = false
 	root.add_child(m.ui_tip)
+	history_rail = HistoryRail.new()
+	root.add_child(history_rail)
+	history_rail.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	history_rail.offset_right = HistoryRail.WIDTH
+	# The bench background stays light with either toolbar theme.
+	history_rail.configure(document, restore_history, action_label, Color(0.16, 0.17, 0.20), amber, tip)
+	_bar.item_rect_changed.connect(_place_history_rail)
+	_status.item_rect_changed.connect(_place_history_rail)
+	_place_history_rail()
 	update_toggles()
+
+
+func _place_history_rail() -> void:
+	history_rail.offset_top = _bar.position.y + _bar.size.y
+	history_rail.offset_bottom = _status.position.y - root.size.y
 
 
 func update_toggles() -> void:

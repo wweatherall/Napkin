@@ -35,8 +35,8 @@ func before_gui(e: InputEvent) -> bool:
 func press(e: InputEventKey) -> void:
 	"""A key press the GUI didn't take (not an echo)."""
 	var cmd: bool = e.ctrl_pressed or e.meta_pressed
-	if cmd and e.shift_pressed and e.keycode == KEY_Z: m.menus.run("redo"); return    # Shift+Cmd+Z
-	if cmd and e.keycode == KEY_Z: m.menus.run("undo"); return    # Cmd+Z on a Mac
+	if cmd and e.shift_pressed and e.keycode == KEY_Z: _run_menu.call("redo"); return    # Shift+Cmd+Z
+	if cmd and e.keycode == KEY_Z: _run_menu.call("undo"); return    # Cmd+Z on a Mac
 	if cmd and e.shift_pressed and e.keycode == KEY_N: m.menus.run("newwindow"); return
 	if cmd and e.keycode == KEY_N: m.menus.run("new"); return
 	if cmd and e.shift_pressed and e.keycode == KEY_G: m.menus.run("ungroup"); return    # Shift+Cmd+G

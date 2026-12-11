@@ -59,8 +59,6 @@ var pending_rev: int:
 	get: return doc.pending_rev
 var saved_rev: int:
 	get: return doc.saved_rev
-var redo_stack: Array:
-	get: return doc.redo_stack
 var test_delay_ms: int:       # test hook: ask the worker to sit on its answer
 	get: return doc.test_delay_ms
 	set(v): doc.test_delay_ms = v
@@ -271,7 +269,9 @@ func _ready() -> void:
 	_make_keys()
 	ui.run_menu = menus.run
 	ui.feedback_open = feedback.is_open
-	ui.make_ui()
+	history.document = doc
+	history.format_length = measure.format_length
+	ui.make_ui(doc, restore_history, history.action_label, mat_draft.albedo_color)
 	feedback.bind_ui(ui.root)
 	menus.bind_feedback(feedback.open)
 	properties_panel.format_length = measure.format_length
@@ -294,6 +294,7 @@ func _ready() -> void:
 	doc.sent.connect(func(n: int): sent_clock[n] = movie_clock)
 	doc.synced.connect(history._on_synced)
 	doc.synced.connect(_answer_scrub)
+	doc.op_added.connect(history.capture_action_name)
 	doc.op_added.connect(func(op: Dictionary):
 		if op.get("type", "") != "set_board_tip" and properties_panel != null: properties_panel.edited())
 	measure.mismatch_log = history.mismatch_log
@@ -308,6 +309,7 @@ func _ready() -> void:
 	doc.synced.connect(func(_resp: Dictionary):
 		if rejections.reject_note != "": feedback.record_rejection(rejections.reject_note))
 	doc.removed.connect(history._on_removed)
+	doc.history_selected.connect(history._on_history_selected)
 	doc.idle.connect(_request_properties)
 	doc.outside_waiting.connect(prompts.on_outside_waiting)
 	doc.outside_failed.connect(prompts.on_outside_failed)
@@ -813,6 +815,16 @@ func redo() -> void:
 	history.redo(); measure.clear_last(); _update_vcb()
 	var tip: Dictionary = ops.back() if not ops.is_empty() else {}
 	if tip.get("type", "") == "set_board_tip" and properties_panel != null: properties_panel.show_step(str(tip.body), int(tip.step))
+
+
+func restore_history(node: String) -> void:
+	if doc.history_blocked():
+		_say_status("FreeCAD’s saved version is loading")
+		return
+	if node == doc.history_tree.current or not doc.history_tree.restorable(node): return
+	set_tool(tool)   # leave the unfinished gesture before changing its model
+	if doc.restore(node):
+		ui_sync.text = "● Restoring history… (%d ops)" % ops.size()
 
 
 func _rebuild_rect_drafts() -> void: history._rebuild_rect_drafts()

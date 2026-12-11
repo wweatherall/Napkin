@@ -9,6 +9,8 @@ const Document := preload("res://document.gd")
 const MismatchLog := preload("res://mismatch_log.gd")
 
 var mismatch_log := MismatchLog.new()
+var document: Document
+var format_length: Callable
 
 var m                               # main.gd: doc, pres, measure, sel, appearance, menus, worker, ui_sync, ...
 var _shown_ok_notes := {}           # op id -> true, so an ok-op status note shows once when confirmed (H394)
@@ -52,31 +54,34 @@ func _on_open(resp: Dictionary) -> void:
 
 
 func undo() -> void:
-	if m.doc.at_undo_floor():
+	if document.history_blocked():
+		m._say_status("FreeCAD’s saved version is loading")
+		return
+	if document.at_undo_floor():
 		m.ui_sync.text = "✗ can't undo past changes made in FreeCAD (yet)"
 		m.ui_sync.add_theme_color_override("font_color", Color(0.75, 0.1, 0.1))
 		return
-	m.doc.undo()
+	document.undo()
 
 
-# ---------------- redo (T31) ----------------
-# Linear redo (the document controller keeps the stack and says when it's over); here it's drawn again.
 func redo() -> void:
-	var op: Dictionary = m.doc.take_redo()
-	if op.is_empty():
-		m._say_status("Nothing to redo")
+	if document.history_blocked():
+		m._say_status("FreeCAD’s saved version is loading")
 		return
-	if op.type in ["line", "arc", "curve"]:
-		m.pres.register_line(op)
-	elif op["type"] in ["rect", "circle", "polygon"]:
-		if not m.rects.has(op["id"]): m._register_rect(op)
-	elif op["type"] in ["push_pull", "new_board"] and not op["target"].has("region"):
-		var rid: String = op["target"].get("rect", "")
-		if m.drafts.has(rid): m.drafts[rid].queue_free(); m.drafts.erase(rid)
-	m._show_state(_ops_key(m.ops))                 # the state it led to, if remembered: on screen at once
+	var op := document.take_redo()
+	if op.is_empty():
+		var tree := document.history_tree
+		var futures: Array = tree.nodes[tree.current].children
+		m._say_status("Choose a history branch" if futures.size() > 1 else "Nothing to redo")
+		return
+	m._show_state(_ops_key(document.ops))          # the state it led to, if remembered: on screen at once
 	m._apply_context()
 	sync()
-	m.ui_sync.text = "↷ redone - FreeCAD catching up (%d ops)" % m.ops.size()
+	m.ui_sync.text = "↷ redone - FreeCAD catching up (%d ops)" % document.ops.size()
+
+
+func _on_history_selected() -> void:
+	_rebuild_rect_drafts()
 
 
 func _on_op_removed(op: Dictionary) -> void:
@@ -93,6 +98,106 @@ func _on_removed() -> void:
 
 func _rebuild_rect_drafts() -> void:
 	m.pres.rebuild_rect_drafts(m.ops, m.doc.consumed_rects())
+
+
+# The labels use names from FreeCAD's board export and the window's current display units.
+const ACTIONS := {
+	"rect": "Draw rectangle", "circle": "Draw circle", "polygon": "Draw polygon", "line": "Draw line",
+	"arc": "Draw arc", "curve": "Draw curve", "guide": "Draw guide", "delete_guides": "Delete guides",
+	"new_board": "Make", "push_pull": "Pull", "resize_stock": "Resize", "move": "Move", "rotate": "Rotate",
+	"mirror": "Mirror", "loft": "Loft", "sweep": "Sweep", "fillet": "Round", "chamfer": "Chamfer",
+	"hole": "Drill", "profile_cut": "Cut profile on", "profile_add": "Add profile to",
+	"make_unique": "Make unique", "detach": "Detach", "make_component": "Make component",
+	"make_assembly": "Group", "ungroup": "Ungroup", "array_number": "Resize array of",
+	"set_material": "Paint", "turn_grain": "Turn grain on", "hide": "Hide", "delete": "Delete",
+	"rename": "Rename", "property_edit": "Edit", "fit": "Fit", "unfit": "Unfit", "set_board_tip": "Show",
+}
+const DRAWINGS := ["rect", "circle", "polygon", "line", "arc", "curve"]
+
+
+func action_label(op: Dictionary) -> Dictionary:
+	"""The action and its optional value, styled separately by the history view."""
+	if op.is_empty():
+		return {"text": "FreeCAD baseline" if document.undo_floor > 0 else "Start of history", "value": ""}
+	var type: String = op.type
+	var verb: String = ACTIONS.get(type, type.capitalize())
+	var object := _action_object(op, _object_id(op), op.get("targets", []).size())
+	var value := ""
+	match type:
+		"rect":
+			var sides: Array = op.get("size", [])
+			if sides.size() == 2: value = "%s × %s" % [_length(sides[0]), _length(sides[1])]
+		"circle", "polygon", "fillet":
+			if op.has("radius"): value = _length(op.radius)
+		"chamfer":
+			if op.has("size"): value = _length(op.size)
+		"hole":
+			if op.has("diameter"): value = "⌀ " + _length(op.diameter)
+		"new_board", "push_pull", "resize_stock":
+			if op.has("distance"):
+				if type == "push_pull" and op.distance < 0: verb = "Cut"
+				value = _length(absf(float(op.distance)))
+		"move", "rotate":
+			if op.get("copy", false):
+				verb = "Copy" if type == "move" else "Rotate copies of"
+				var count: int = int(op.get("count", 1))
+				if count > 1: value = "%d copies" % count
+			if value.is_empty() and op.get("vector", []).size() == 3:
+				var v: Array = op.vector
+				value = _length(Vector3(v[0], v[1], v[2]).length())
+			elif value.is_empty() and op.has("angle"):
+				value = "%s°" % str(snappedf(float(op.angle), 0.01))
+		"solid": verb = str(op.get("kind", "Combine")).capitalize()
+		"set_board_tip": value = "Step %d" % int(op.step)
+		"hide":
+			if not op.get("hidden", true): verb = "Show"
+		"rename": value = str(op.get("label", ""))
+		"set_material": value = str(op.get("material", "")).replace("_", " ").capitalize()
+		"array_number":
+			if op.has("count"): value = "%d copies" % int(op.count)
+	if type in DRAWINGS and not object.is_empty(): object = "on " + object
+	if type == "new_board" and object.is_empty(): object = "board"
+	return {"text": verb if object.is_empty() else verb + " " + object, "value": value}
+
+
+func capture_action_name(op: Dictionary) -> void:
+	# A later rename doesn't change earlier rows. A newly created board can acquire its name on first hover.
+	_action_object(op, _object_id(op), op.get("targets", []).size())
+
+
+func _object_id(op: Dictionary) -> String:
+	var target: Dictionary = op.get("target", {})
+	var on: Dictionary = op.get("plane", {}).get("on", {})
+	var body: String = op.get("body", op.get("object_id", target.get("face", op.get("face", on)).get("body", "")))
+	if body.is_empty() and target.has("rect"):
+		var node: Dictionary = document.history_tree.nodes.get(target.rect, {})
+		var profile: Dictionary = node.op if node.has("op") else document.op_of(target.rect)
+		body = profile.get("plane", {}).get("on", {}).get("body", "")
+	var targets: Array = op.get("targets", [])
+	if body.is_empty() and targets.size() == 1:
+		var first = targets[0]
+		body = first.get("body", "") if first is Dictionary else str(first)
+	if op.get("cut") is Dictionary: body = op.cut.get("body", body)
+	return body
+
+
+func _action_object(op: Dictionary, id: String, count: int) -> String:
+	if count > 1: return "%d objects" % count
+	if id.is_empty(): return ""
+	var node: Dictionary = document.history_tree.nodes.get(op.get("id", ""), {})
+	if node.get("labelled_object", "") == id: return node.object_label
+	var name: String = document.board_labels.get(id, "")
+	if not name.is_empty():
+		node["labelled_object"] = id
+		node["object_label"] = name
+		return name
+	var friendly := Document.board_name(id)
+	if friendly != id: return friendly
+	return "Drawing" if id.begins_with("r") else "Board"
+
+
+func _length(mm: float) -> String:
+	return str(format_length.call(mm))
 
 
 # ---------------- worker sync ----------------
