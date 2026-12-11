@@ -86,6 +86,7 @@ def snap(sess, *, facts=None, result_op=None):
                 stock = source_frame(obj, tip)
                 if stock is not None:
                     result["fit_axis"] = stock[2][result_op.get("axis", 2)]
+        # vol is rounded to 0.01 mm^3, box and grain to 0.001: compare expected values at the same rounding (H447).
         out[bid] = {"vol": round(volume, 2),
                     "box": tuple(round(v, 3) for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)),
                     "mat": material or "", "grain": tuple(round(abs(v), 3) for v in (g.x, g.y, g.z)),

@@ -917,3 +917,6 @@
 ### 2026-12-11 03:19 — H437 (codex, 01a2645d-8c1d-7752-88eb-0a5c952bc46b, first submit)
 - **How was working on this job in our code base?** The four new checks failed at the intended cache-miss points on the baseline. The existing tool-context test gave a green total while silently skipping most of its Push/Pull checks after a script error.
 - **Any improvements you can think of?** Have the headless feature runner fail when it sees an unexpected SCRIPT ERROR in the engine log, even if Godot exits zero.
+### 2026-12-11 03:04 — H447 (claude, claude-juniper-1211-025811, first submit)
+- **How was working on this job in our code base?** Clear and well shaped: the entries carried enough to check each point quickly. Checking against main turned up a live break the entries didn't name (H435 left protocol.md references stale, so protocol_map --check failed on main).
+- **Any improvements you can think of?** The hook could run protocol_map --check when viewport .gd files are staged, since protocol.md names viewport functions; a digest brief could suggest running each named tool's --check as part of 'check against main'.

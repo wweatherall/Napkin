@@ -35,6 +35,7 @@ PINS = {
     "protocol": [
         ("worker/serve.py", "PROTOCOL_VERSION", "PROTOCOL_VERSION"),
         ("worker/test_link_composite.py", None, "pins PROTOCOL_VERSION"),
+        ("tools/protocol_map.py", None, "parses serve.py's HANDLERS and ladder; the commit hook runs it (H433)"),
     ],
     "preference": [
         ("worker/serve.py", None, "preference tunable or bodies.json field"),

@@ -86,7 +86,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H447 | small | **Done**: for review (claude) | Worker feedback digest: 10 entries | [H447](docs/handoff/H447-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
