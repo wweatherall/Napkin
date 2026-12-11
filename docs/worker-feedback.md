@@ -873,3 +873,7 @@
 ### 2026-12-10 23:30 — H431 (claude, h431-resume-1210-231810, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** The return notes were precise, and the rewritten brief made the one-writer design easy to follow; finding that derive_tree was already the right seed was satisfying. The surprise: my first window-side plant passed because I compared only the final tree; comparing at every sync caught it. Also, Document.oplog() hands out the live ops array, so FakeClient's stored requests mutate after sending; worth a line in test_document's FakeClient comment.
 - **Any improvements you can think of?** A shared 'run journal_file / plain-python worker code from a Godot test' helper in tests/worker_data.gd (temp-file argument passing, since argv JSON gets mangled), so the next P21 check between a .gd and a pure-python worker module is one call.
+
+### 2026-12-11 01:05 — H444 (claude, a8e4d7fc-1647-4f75-8c4a-0ada68495254, first submit)
+- **How was working on this job in our code base?** Clear brief: naming the two candidate causes up front made the replay a yes/no question. The bundle's 12-inch hole with a 24-inch countersink made the replay confusing at first (FreeCAD's loose BoundBox looked like the hole added material).
+- **Any improvements you can think of?** READ_WILLIAMS_FEEDBACK.py could print the step list (Board history labels) after replaying ops.json, so a coder sees which step is which without a probe.
