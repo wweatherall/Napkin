@@ -106,7 +106,12 @@ def measure():
     ops = [e["op"] for e in s.applied]
     assert len(ops) == s.session_base == 601
     assert s.undo_floor == 0 and not s.external
-    assert not s._autosaves
+    # H468: a reopened model offers the checkpoint its save kept. "saved" measures that; the other cases drop it.
+    opened = [len(entries) for entries, _ in s._autosaves]
+    if SNAPSHOT == "saved":
+        assert opened == [600], opened
+    else:
+        s._autosaves = []
 
     # H261's one-push run: open, Push/Pull the left side, undo it, undo the pre-open shelf push.
     push = {"id": "p_after_open", "type": "push_pull", "distance": 5,
@@ -117,7 +122,7 @@ def measure():
     assert answer(s, ops)["how"] == "undid 1, applied 0"
     s.save(str(CASE / "out"))
 
-    if int(SNAPSHOT):
+    if SNAPSHOT != "saved" and int(SNAPSHOT):
         # Model one extra retained checkpoint with actual saved bytes and the saved prefix entries.
         checkpoint = ROOT / "build" / f"{SNAPSHOT}.FCStd"
         data = checkpoint.read_bytes()
@@ -159,7 +164,7 @@ def measure():
     assert result["how"] == "rebuilt", result["how"]
     assert len(result["ops"]) == 600 and all(e["status"] == "ok" for e in result["ops"])
     assert len(result["boards"]) == 200
-    assert s.session_base == int(SNAPSHOT)
+    assert s.session_base == (600 if SNAPSHOT == "saved" else int(SNAPSHOT))
     assert calls["replay"] == 600 - s.session_base
 
     # Check that the trial checkpoint paths yield the same board bounds, stock dimensions, material and volumes.
@@ -168,7 +173,7 @@ def measure():
     signature = hashlib.sha256(json.dumps(sorted(geometry)).encode()).hexdigest()
     ms["sync"] = result["total_ms"]
     ms["export"] = result["export_ms"]
-    return dict(base=s.session_base, floor=s.undo_floor, candidates=candidates, replayed=calls["replay"],
+    return dict(case=SNAPSHOT, opened=opened, base=s.session_base, floor=s.undo_floor, candidates=candidates, replayed=calls["replay"],
                 objects=len(s.doc.Objects), load=[load, end_load], calls=dict(calls), geometry=signature,
                 ms={k: round(v, 2) for k, v in ms.items()},
                 cpu_ms={k: round(v, 2) for k, v in cpu_ms.items()})

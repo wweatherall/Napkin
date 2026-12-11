@@ -691,7 +691,8 @@ class PushActions:
         """Keep native length expressions on the same plane after a Napkin edit."""
         import plane_fit
         changed = []
-        pockets = [o for o in self.doc.Objects if getattr(o, "SSTiedBoard", "")]
+        # Only a native Pocket carries a tie (pd_pocket): FreeCAD finds them by type, cheaper than every object (H468).
+        pockets = [o for o in self.doc.findObjects(Type="PartDesign::Pocket") if getattr(o, "SSTiedBoard", "")]
         if not pockets:
             return changed
         bodies = self.bodies()

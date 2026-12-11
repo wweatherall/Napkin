@@ -1,11 +1,13 @@
 """A42, T79, T205: atomic save failure, render refresh, and bounded undo caches."""
 
 from contextlib import closing
+import io
 import os
 from pathlib import Path
 from unittest.mock import patch
 
-from session import Session, read_journal, saving_path
+import zipfile
+from session import CHECKPOINT_MEMBER, Session, read_journal, saving_path
 from test_link import board_ops, freecad_save, fresh_model, read_only
 
 
@@ -66,9 +68,15 @@ def autosave_limits(ctx):
             s.sync(board_ops(width))
             s.save()
         cache = s._autosaves
+        with zipfile.ZipFile(path) as z:
+            kept = z.read(CHECKPOINT_MEMBER) if CHECKPOINT_MEMBER in z.namelist() else None
+        with zipfile.ZipFile(io.BytesIO(cache[-1][1])) as z:
+            inner = z.namelist()
+        # The cache holds FreeCAD's own save, before Napkin's additions, so a save's checkpoint (H468) holds none of
+        # its own. Each width replaces the same op, so no earlier save is a prefix of this one and none is kept.
         ctx.check("autosave keeps exactly the three newest rebuild points in order",
                   [entries[0]["op"]["size"][0] for entries, _ in cache] == [210, 220, 230]
-                  and cache[-1][1] == Path(path).read_bytes())
+                  and "Document.xml" in inner and CHECKPOINT_MEMBER not in inner and kept is None)
 
     path = fresh_model(ctx.TESTDIR, "save-copy-bytes")
     with closing(Session(path)) as s:
