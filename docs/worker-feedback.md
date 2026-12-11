@@ -913,3 +913,7 @@
 ### 2026-12-11 03:09 — H436 (codex, 01a26452-b6e3-7783-b062-9c94036a6714, first submit)
 - **How was working on this job in our code base?** The baseline-first brief worked well. Sampling the label at the confirmation signal made the closing-save race reproducible, and the real worker restart covered the text that a protocol stub would miss.
 - **Any improvements you can think of?** Surface Godot SCRIPT ERROR lines in headless feature-test summaries. The Push/Pull context test calls a removed presenter method while the feature runner still reports success.
+
+### 2026-12-11 03:19 — H437 (codex, 01a2645d-8c1d-7752-88eb-0a5c952bc46b, first submit)
+- **How was working on this job in our code base?** The four new checks failed at the intended cache-miss points on the baseline. The existing tool-context test gave a green total while silently skipping most of its Push/Pull checks after a script error.
+- **Any improvements you can think of?** Have the headless feature runner fail when it sees an unexpected SCRIPT ERROR in the engine log, even if Godot exits zero.
