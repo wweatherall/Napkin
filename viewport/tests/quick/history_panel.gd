@@ -80,6 +80,7 @@ func run() -> void:
 	await _shot("ticks-right")
 	await harness._key_cmd(KEY_Z)
 	await harness._wait_confirm()
+	await _undo_redo_fork(a.id, b.id)
 	await harness._key_cmd_shift(KEY_Z)
 	await harness._wait_confirm()
 	harness._ok("Undo and Redo still follow the branch with the panel closed", m.doc.history_tree.current == c.id)

@@ -250,6 +250,7 @@ func _break_and_close_loop(label: String, on_face: bool, saved_outline: bool) ->
 	harness._ok(label + " undo delete restores the pushable fill", _loop_pushable(), m.tools.push.hover)
 
 	m.redo()
+	m.ui.history_panel.choose_redo()  # moving the edge is the other future at this fork
 	await harness._wait_confirm()
 	var replacement: Dictionary = ops[2 if on_face else 0].duplicate(true)
 	replacement.id = m.doc.next_id("r")
