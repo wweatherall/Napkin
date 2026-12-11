@@ -114,8 +114,8 @@ func run() -> void:
 		await harness._wait_properties()
 		harness._ok("dimension click links an edge midpoint without Apply",m.ops.back().get("type","") == "fit" and m.ops.back().get("id","").begins_with("ft") and m.ops.back().get("face") is Dictionary and panel.data.boards.b1.fitted,m.ops.back())
 		var visible_box: AABB = m.pres._sel_overlay.mesh.get_aabb()
-		var actual := AABB(Main.m2g(m.body_tris.b1[0]),Vector3.ZERO)
-		for vertex in m.body_tris.b1: actual = actual.expand(Main.m2g(vertex))
+		var actual := AABB(Main.m2g(m.pres.body_tris.b1[0]),Vector3.ZERO)
+		for vertex in m.pres.body_tris.b1: actual = actual.expand(Main.m2g(vertex))
 		harness._ok("selection tint follows resized stock",visible_box.is_equal_approx(actual),[visible_box,actual])
 		m.undo()
 		await harness._wait_confirm()
@@ -150,7 +150,7 @@ func run() -> void:
 	var edge := Vector3(-20,10,100) + tilt*10
 	await harness._drag_to(edge,12)
 	var edge_tool = m.tools.push
-	harness._ok("edge infers the rail top",edge_tool.state.get("edge_face_idx",-1)==5,[edge_tool.tip(),edge_tool.state.get("body"),edge_tool.state.get("n"),m.stock_frames.keys(),m.infer.point(m.cursor2d.position,"")])
+	harness._ok("edge infers the rail top",edge_tool.state.get("edge_face_idx",-1)==5,[edge_tool.tip(),edge_tool.state.get("body"),edge_tool.state.get("n"),m.pres.stock_frames.keys(),m.infer.point(m.cursor2d.position,"")])
 	if edge_tool.state.has("edge_fit"):
 		var initial: int = edge_tool.state.edge_face_idx
 		var initial_face: Dictionary = edge_tool.state.edge_fit.face.duplicate(true)
@@ -166,11 +166,11 @@ func run() -> void:
 				[m.drafts_root.get_child_count(), m.pres.op_waves.keys()])
 		await harness._wait_confirm()
 		harness._ok("edge fit saved in a single push",m.ops.back().get("type","")=="fit"
-				and m.ops.back().get("face")==initial_face and m.stock_frames.b1.fitted
-				and m.ops.back().get("fit_mode",-1) == 1 and "Slice at plane" in str(m.stock_frames.b1.result),m.ops.back())
+				and m.ops.back().get("face")==initial_face and m.pres.stock_frames.b1.fitted
+				and m.ops.back().get("fit_mode",-1) == 1 and "Slice at plane" in str(m.pres.stock_frames.b1.result),m.ops.back())
 		m.undo()
 		await harness._wait_confirm()
-		harness._ok("one Undo undoes face fit", not m.stock_frames.b1.fitted, m.stock_frames.b1)
+		harness._ok("one Undo undoes face fit", not m.pres.stock_frames.b1.fitted, m.pres.stock_frames.b1)
 	# All three incident planes are reachable for this small piece under a doubly tilted rail.
 	var corner_scene := harness._plank(1,Vector3(-18,-18,0),Vector3(8,8,15))
 	var corner_target := harness._plank(2,Vector3(0,0,150),Vector3(70,60,12))
@@ -183,7 +183,7 @@ func run() -> void:
 	m.set_tool("push")
 	await harness._click_at(Vector3(-14,-14,15))
 	await harness._drag_to(Vector3(0,0,150) + corner_normal*12,12)
-	harness._ok("corner offers its three reachable faces",edge_tool.state.get("snap","") == "endpoint" and edge_tool.state.get("options",[]).size() == 3,[edge_tool.state.get("body"),edge_tool.state.get("n"),edge_tool.state.get("snap"),edge_tool.tip(),m.infer.point(m.cursor2d.position,""),m.stock_frames.keys()])
+	harness._ok("corner offers its three reachable faces",edge_tool.state.get("snap","") == "endpoint" and edge_tool.state.get("options",[]).size() == 3,[edge_tool.state.get("body"),edge_tool.state.get("n"),edge_tool.state.get("snap"),edge_tool.tip(),m.infer.point(m.cursor2d.position,""),m.pres.stock_frames.keys()])
 	if edge_tool.state.get("options",[]).size() == 3:
 		var chosen := []
 		var chosen_faces := []
@@ -196,7 +196,7 @@ func run() -> void:
 		harness._ok("Tab cycles each incident face once",distinct == [0,2,5] and edge_tool.state.edge_face_idx == chosen[0],chosen)
 		await harness._press()
 		await harness._wait_confirm()
-		harness._ok("corner click commits its previewed face",m.stock_frames.b1.fitted and m.ops.back().get("type","") == "fit" and m.ops.back().get("face") == chosen_faces[0])
+		harness._ok("corner click commits its previewed face",m.pres.stock_frames.b1.fitted and m.ops.back().get("type","") == "fit" and m.ops.back().get("face") == chosen_faces[0])
 	# T60: Push/Pull edge-inference onto a fitted board B's fitted end creates A <- B <- C, and moving A updates both.
 	var chain_scene := harness._plank(1, Vector3(-100, 0, 200), Vector3(120, 60, 20))
 	chain_scene.append_array(harness._plank(2, Vector3(0, 0, 80), Vector3(80, 40, 20)))
@@ -211,12 +211,12 @@ func run() -> void:
 	harness._ok("push onto fitted board end infers its fitted face",
 			m.tools.push.state.get("edge_fit", {}).get("target_body", "") == "b2"
 			and m.tools.push.state.get("edge_face_idx", -1) == 5,
-			[m.tools.push.tip(), m.tools.push.state.get("edge_fit", {}), m.stock_frames.get("b2", {})])
+			[m.tools.push.tip(), m.tools.push.state.get("edge_fit", {}), m.pres.stock_frames.get("b2", {})])
 	if m.tools.push.state.has("edge_fit"):
 		await harness._press()
 		await harness._wait_confirm()
 		harness._ok("chain push commits C tied to B",
-				m.stock_frames.b2.fitted and m.stock_frames.b3.fitted
+				m.pres.stock_frames.b2.fitted and m.pres.stock_frames.b3.fitted
 				and is_equal_approx(float(harness._bodies().b3.volume_mm3), 320000.0),
 				[m.ops.back(), harness._bodies().b3.volume_mm3])
 		m.ops.append({"id": "mv_chain_a", "type": "move", "targets": ["b1"], "vector": [0, 0, 40]})
@@ -238,12 +238,12 @@ func run() -> void:
 	harness._ok("push from linked copy infers target face",
 			m.tools.push.state.get("edge_fit", {}).get("target_body", "") == "b2"
 			and m.tools.push.state.get("edge_face_idx", -1) == 5,
-			[m.tools.push.tip(), m.tools.push.state.get("edge_fit", {}), m.stock_frames.get("b1", {})])
+			[m.tools.push.tip(), m.tools.push.state.get("edge_fit", {}), m.pres.stock_frames.get("b1", {})])
 	if m.tools.push.state.has("edge_fit"):
 		await harness._press()
 		await harness._wait_confirm()
 		harness._ok("linked copy fit updates both siblings on screen",
-				m.stock_frames.b1.fitted and m.stock_frames.b3.fitted
+				m.pres.stock_frames.b1.fitted and m.pres.stock_frames.b3.fitted
 				and is_equal_approx(float(harness._bodies().b1.volume_mm3), 256000.0)
 				and is_equal_approx(float(harness._bodies().b3.volume_mm3), 256000.0),
 				[harness._bodies().b1.volume_mm3, harness._bodies().b3.volume_mm3])
@@ -576,10 +576,10 @@ func _panel_values() -> void:
 	await harness._wait_properties()
 	feature = panel.values_box.find_child("section_feature1", true, false)
 	harness._ok("H285 Select Board 1 enters the row and shows the prism's values in full",
-		m.selection == [harness.id("b1")] and m.sel.context != "" and not panel.data.get("objects", []).is_empty()
+		m.sel.selection == [harness.id("b1")] and m.sel.context != "" and not panel.data.get("objects", []).is_empty()
 		and feature != null and feature.get_node("fold").button_pressed
 		and _input_of(panel, "feature1.x") != null and _input_of(panel, "feature1.depth").get_node_or_null("dashed") != null,
-		[m.selection, m.sel.context])
+		[m.sel.selection, m.sel.context])
 	await harness._shot("panel_values_prism")
 	m.sel.set_selection([harness.id("b2")])
 	await harness._wait_properties()
@@ -606,7 +606,7 @@ func _panel_values() -> void:
 	if buttons.size() == 2: buttons[1].pressed.emit()
 	await harness._wait_properties()
 	harness._ok("H285 Select the row selects the whole row again",
-		m.selection.size() == 4 and _input_of(panel, "number") != null, m.selection)
+		m.sel.selection.size() == 4 and _input_of(panel, "number") != null, m.sel.selection)
 	# H292 (T237): Number typed in the panel adds copies at the end of the row in one op, and undo takes them back.
 	var ops_before: int = m.ops.size()
 	panel.submit_value(_value(panel, "array/number"), "6")
@@ -1299,7 +1299,7 @@ func _leave_applies() -> void:
 	await harness._frames(2)
 	harness._ok("leave: Esc puts the old value back", box.text == shown, [box.text, shown])
 	harness._ok("leave: Esc applies nothing", m.ops.size() == ops_before, m.ops.size())
-	harness._ok("leave: Esc keeps the selection", m.selection == [harness.id("b1")], m.selection)
+	harness._ok("leave: Esc keeps the selection", m.sel.selection == [harness.id("b1")], m.sel.selection)
 	var panel = m.properties_panel
 	if panel.data.get("summary", {}).has("rename"):
 		var dbl := InputEventMouseButton.new()

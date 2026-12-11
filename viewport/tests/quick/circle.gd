@@ -36,10 +36,10 @@ func run() -> void:
 	await harness._shot("circle_dowel")
 	m.undo()
 	await harness._wait_wave()
-	harness._ok("undo push restores the loose circle", m.drafts.has(harness.id("r1")) and not m.body_tris.has(harness.id("b1")), m.drafts.keys())
+	harness._ok("undo push restores the loose circle", m.pres.drafts.has(harness.id("r1")) and not m.pres.body_tris.has(harness.id("b1")), m.pres.drafts.keys())
 	m.redo()
 	await harness._wait_wave()
-	harness._ok("redo push consumes the loose circle again", not m.drafts.has(harness.id("r1")) and m.body_tris.has(harness.id("b1")), m.drafts.keys())
+	harness._ok("redo push consumes the loose circle again", not m.pres.drafts.has(harness.id("r1")) and m.pres.body_tris.has(harness.id("b1")), m.pres.drafts.keys())
 	await _circle(Vector3(180, 0, 0), Vector3(210, 0, 0), "3/4\"")
 	harness._ok("typed fractional inches become an unrounded radius", m.ops.back().type == "circle" and absf(m.ops.back().get("radius", 0.0) - 19.05) < 1e-9, m.ops.back())
 	# A completed click starts the circle; only the second click ends it.

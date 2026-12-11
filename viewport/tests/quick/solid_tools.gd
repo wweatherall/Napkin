@@ -27,7 +27,7 @@ func run() -> void:
 	await harness._key_state(KEY_SHIFT, true)
 	await harness._click_at(Vector3(20, 50, 100))
 	await harness._key_state(KEY_SHIFT, false)
-	harness._ok("Select retains Solid Tools pick order", m.selection == [first, second], m.selection)
+	harness._ok("Select retains Solid Tools pick order", m.sel.selection == [first, second], m.sel.selection)
 	if menu.is_valid():
 		m.menus._update_solid_menu()
 		harness._ok("two selected boards enable all four Solid Tools commands",
@@ -37,7 +37,7 @@ func run() -> void:
 	var op: Dictionary = m.ops.back()
 	harness._ok("Tools > Solid Tools > Union records one op and outlines the inputs immediately",
 		m.ops.size() == before + 1 and op.get("type") == "solid" and op.get("kind") == "union"
-		and op.get("targets") == [first, second] and m.drafts.has(op.id), op)
+		and op.get("targets") == [first, second] and m.pres.drafts.has(op.id), op)
 	await harness._wait_wave()
 	var bodies: Dictionary = harness._bodies()
 	harness._ok("Union displays one confirmed board using the first pick's ID",
@@ -51,7 +51,7 @@ func run() -> void:
 	m.menus.run("solid:subtract")
 	op = m.ops.back()
 	harness._ok("Subtract immediately previews the remaining portion and removes the cutter from the draft view",
-		m.drafts.has(op.id) and not m.body_tris.has(first), op)
+		m.pres.drafts.has(op.id) and not m.pres.body_tris.has(first), op)
 	await harness._wait_wave()
 	bodies = harness._bodies()
 	harness._ok("Subtract confirms the drafted half cube", bodies.size() == 1 and bodies.has(second)

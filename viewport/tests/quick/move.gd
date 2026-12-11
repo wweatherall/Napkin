@@ -14,7 +14,7 @@ func run() -> void:
 	await harness._view(Vector3(200, 100, 0), -30, -45, 1.6)
 	await harness._grab(Vector3(0, 25, 18))
 	await harness._drag_to(Vector3(80, 25, 18), 6)
-	var asked := m.measure.length_id
+	var asked = m.measure.length_id
 	await harness._type("5in + 23mm\n")
 	await harness._wait_wave()
 	harness._ok("moved 150 along red", harness._bbox(harness.id("b1")).slice(0, 2) == [150.0, 0.0], harness._bbox(harness.id("b1")))
@@ -63,7 +63,7 @@ func run() -> void:
 	await harness._drag_to(Vector3(150, 25, 18), 6)
 	await harness._type("x4\n")
 	var mv_vec: Vector3 = m.move_state.get("vec", Vector3.ZERO)
-	var single_count: int = m.body_tris[harness.id("b1")].size()
+	var single_count: int = m.pres.body_tris[harness.id("b1")].size()
 	var preview_verts: PackedVector3Array = m.overlay.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if m.overlay.mesh != null else PackedVector3Array()
 	var preview_xs := []
 	if preview_verts.size() == 4 * single_count and single_count > 0:
@@ -138,7 +138,7 @@ func run() -> void:
 	for form in ["5x", "x5", "*5", "5*", "/5"]:
 		await _begin_copy()
 		var distance: float = m.move_state["vec"].x
-		var length_id_before := m.measure.length_id
+		var length_id_before = m.measure.length_id
 		await _type_measurement(form)
 		var divide: bool = form == "/5"
 		var preview_ok_for_form: bool = m.tools["move"].in_gesture() and not m.tools["move"].mirror \
@@ -156,7 +156,7 @@ func run() -> void:
 
 	await _begin_copy()
 	await harness._key(KEY_ALT)
-	var length_id := m.measure.length_id
+	var length_id = m.measure.length_id
 	await _type_measurement("50*2")
 	await harness._wait_wave()
 	var moved := harness._bbox(harness.id("b1"))
@@ -243,13 +243,13 @@ func _shortcut_boards() -> void:
 	var anchor: Vector3 = m.move_state.get("ref", Vector3.INF)
 	var movement: Vector3 = m.move_state.get("vec", Vector3.ZERO)
 	var projected := harness._screen_of(anchor, Vector2.ZERO) if anchor.is_finite() else Vector2.INF
-	var is_nearest: bool = anchor in m.body_verts[first]
-	for corner in m.body_verts[first]:
+	var is_nearest: bool = anchor in m.pres.body_verts[first]
+	for corner in m.pres.body_verts[first]:
 		is_nearest = is_nearest and projected.distance_squared_to(m.cursor2d.position) <= \
 			harness._screen_of(corner, Vector2.ZERO).distance_squared_to(m.cursor2d.position) + 0.01
 	harness._ok("M after a Select click previews from the nearest projected corner without mouse motion",
-		m.selection == [first] and is_nearest and movement.length() > 1.0
-		and m.marker.visible and m.overlay.mesh != null and m.ops == initial_ops, [anchor, movement, m.selection])
+		m.sel.selection == [first] and is_nearest and movement.length() > 1.0
+		and m.marker.visible and m.overlay.mesh != null and m.ops == initial_ops, [anchor, movement, m.sel.selection])
 
 	var hint: Label = m.ui._toolbar_note_text
 	var hint_rect: Rect2 = m.ui._toolbar_note.get_global_rect()
@@ -267,9 +267,9 @@ func _shortcut_boards() -> void:
 	await harness._key_state(KEY_SHIFT, false)
 	harness._ok("Shift marks Mirror alongside Copy in the toolbar", m.tools["move"].mirror and "[Copy]" in hint.text and "[Mirror]" in hint.text, hint.text)
 	await harness._key(KEY_ESCAPE)
-	harness._ok("Escape restores selection, geometry and toolbar mode after M", m.selection == [first] and m.ops == initial_ops
+	harness._ok("Escape restores selection, geometry and toolbar mode after M", m.sel.selection == [first] and m.ops == initial_ops
 		and harness._bbox(first).slice(0, 3) == [0.0, 0.0, 0.0] and not m.tools["move"].in_gesture()
-		and not m.marker.visible and m.overlay.mesh == null and not "[" in hint.text, [m.selection, hint.text])
+		and not m.marker.visible and m.overlay.mesh == null and not "[" in hint.text, [m.sel.selection, hint.text])
 
 	# Reuse the same cursor so an immediately typed distance can only follow the shortcut's initial direction.
 	await harness._key(KEY_M)
@@ -299,23 +299,23 @@ func _shortcut_boards() -> void:
 	await harness._key_state(KEY_SHIFT, false)
 	m.cursor2d.position = m.ui.tool_buttons["move"].get_global_rect().get_center()
 	await harness._key(KEY_M)
-	harness._ok("M over the toolbar defers pickup", m.selection == [first, second] and m.tools["move"].in_gesture()
-		and m.move_state.is_empty() and m.overlay.mesh == null and not m.marker.visible, m.selection)
+	harness._ok("M over the toolbar defers pickup", m.sel.selection == [first, second] and m.tools["move"].in_gesture()
+		and m.move_state.is_empty() and m.overlay.mesh == null and not m.marker.visible, m.sel.selection)
 	await harness._key(KEY_ESCAPE)
-	harness._ok("Escape while waiting for the view keeps both selected boards", m.selection == [first, second]
-		and not m.tools["move"].in_gesture() and m.ops == initial_ops, m.selection)
+	harness._ok("Escape while waiting for the view keeps both selected boards", m.sel.selection == [first, second]
+		and not m.tools["move"].in_gesture() and m.ops == initial_ops, m.sel.selection)
 	m.cursor2d.position = Vector2(-1, 400)
 	await harness._key(KEY_M)
 	harness._ok("M outside the window also waits for the view", m.move_state.is_empty() and not m.marker.visible)
 	await harness._drag_to(Vector3(320, 140, 18), 4)
 	harness._ok("A deferred M picks up both boards on entering empty view space", m.tools["move"].in_gesture()
-		and m.move_state.get("unit", {}).get("bodies") == [first, second] and m.marker.visible, m.selection)
+		and m.move_state.get("unit", {}).get("bodies") == [first, second] and m.marker.visible, m.sel.selection)
 	await harness._key(KEY_ESCAPE)
 
 	# With the cursor in empty view space, the nearest corner can belong to either selected board.
 	await harness._key(KEY_M)
 	anchor = m.move_state.get("ref", Vector3.INF)
-	var local: bool = anchor in m.body_verts[second]
+	var local: bool = anchor in m.pres.body_verts[second]
 	await harness._drag_to(Vector3(400, 0, 18), 4)
 	var snapped: bool = m.move_state.get("kind") == "endpoint" and Main.m2g(Vector3(400, 0, 18)).is_equal_approx(m.marker.position)
 	await harness._press()
@@ -381,7 +381,7 @@ func _shortcut_drawings() -> void:
 	var circle := harness.id("r1")
 	harness._ok("M picks up a circle by its centre and a click moves the circle intact",
 		anchor.is_equal_approx(centre) and m.ops.back().get("targets") == [circle]
-		and m.rects[circle].pts[0].is_equal_approx(centre + Vector3(57, 30, 0)), [anchor, m.ops.back()])
+		and m.pres.rects[circle].pts[0].is_equal_approx(centre + Vector3(57, 30, 0)), [anchor, m.ops.back()])
 
 	m.set_tool("select")
 	await harness._click_at(Vector3(302, 80, 0))
@@ -416,7 +416,7 @@ func _drawing_face_moves() -> void:
 	var moved := Vector3(70, 45, 18)
 	_commit_drawing_move(rid, Vector3(30, 30, 18), Vector3(40, 15, 0))
 	harness._ok("The moved profile draft stays attached before FreeCAD replies",
-		m.in_flight and m.rects[rid].on == board and m.rects[rid].pts[0].is_equal_approx(moved), m.rects[rid])
+		m.in_flight and m.pres.rects[rid].on == board and m.pres.rects[rid].pts[0].is_equal_approx(moved), m.pres.rects[rid])
 	await harness._wait_wave()
 	await harness._push(moved + Vector3(10, 7, 0), moved + Vector3(10, 7, -3), "-5")
 	await harness._wait_wave()
@@ -425,15 +425,15 @@ func _drawing_face_moves() -> void:
 		and is_equal_approx(harness._bodies()[board].volume_mm3, 160.0 * 120 * 18 - 20 * 15 * 5), m.ops.back())
 	m.undo()
 	harness._ok("Undoing the cut restores the draft at its moved position",
-		m.rects[rid].on == board and m.rects[rid].pts[0].is_equal_approx(moved), m.rects[rid])
+		m.pres.rects[rid].on == board and m.pres.rects[rid].pts[0].is_equal_approx(moved), m.pres.rects[rid])
 	await harness._wait_wave()
 
 	var overhang := Vector3(150, 45, 18)
 	_commit_drawing_move(rid, moved, overhang - moved)
-	harness._ok("A partly overhanging profile detaches in the draft", m.in_flight and m.rects[rid].on == "", m.rects[rid])
+	harness._ok("A partly overhanging profile detaches in the draft", m.in_flight and m.pres.rects[rid].on == "", m.pres.rects[rid])
 	await harness._wait_wave()
 	_commit_drawing_move(rid, overhang, moved - overhang)
-	harness._ok("Returning a detached draft to the face keeps it detached", m.rects[rid].on == "", m.rects[rid])
+	harness._ok("Returning a detached draft to the face keeps it detached", m.pres.rects[rid].on == "", m.pres.rects[rid])
 	await harness._wait_wave()
 	var saved := m.model_path
 	await harness._fresh("drawing_face_move_other")
@@ -441,7 +441,7 @@ func _drawing_face_moves() -> void:
 	while not m.opened: await harness._frames(1)
 	await harness._wait_confirm()
 	harness._ok("Reopening confirms the detached owner even though the drawing is back on the face",
-		m.rects[rid].on == "" and m.rects[rid].pts[0].is_equal_approx(moved), m.rects[rid])
+		m.pres.rects[rid].on == "" and m.pres.rects[rid].pts[0].is_equal_approx(moved), m.pres.rects[rid])
 
 
 func _commit_drawing_move(id: String, point: Vector3, delta: Vector3) -> void:
@@ -464,7 +464,7 @@ func _shortcut_entered_copy() -> void:
 	await harness._press()
 	await harness._key(KEY_M)
 	var member := harness.id("b2")
-	var isolated: bool = m.context == "component:" + member and m.move_state.get("body") == member
+	var isolated: bool = m.sel.context == "component:" + member and m.move_state.get("body") == member
 	await harness._key(KEY_LEFT)
 	await harness._drag_to(Vector3(250, 130, 18), 4)
 	await harness._type("80mm\n")
@@ -474,7 +474,7 @@ func _shortcut_entered_copy() -> void:
 	harness._ok("M inside an entered copy moves only that member and preserves the shared shape",
 		isolated and m.ops.back().get("targets") == [member] and m.ops.back().get("detach", false)
 		and harness._bbox(member)[1] == 80.0 and harness._bbox(original)[1] == 0.0 and harness._bbox(sibling)[1] == 0.0
-		and m.body_family.get(member, "") == m.body_family.get(original, "missing"), m.ops.back())
+		and m.sel.body_family.get(member, "") == m.sel.body_family.get(original, "missing"), m.ops.back())
 
 	# H369 (I101, T306): Move's draft stretches a fitted board, follows a moved target, and refuses past-zero moves
 	await _test_fitted_board_moves()
@@ -490,7 +490,7 @@ func _bounds_close(a: Array, b: Array, tol := 0.01) -> bool:
 
 
 func _draft_bbox(bid: String) -> Array:
-	var tris: PackedVector3Array = m.body_tris.get(bid, PackedVector3Array())
+	var tris: PackedVector3Array = m.pres.body_tris.get(bid, PackedVector3Array())
 	if tris.is_empty():
 		return []
 	var lo := Vector3(INF, INF, INF)
@@ -642,7 +642,7 @@ func _board_node(bid: String) -> Node3D:
 
 func _min_y(bid: String) -> float:
 	var lo := INF
-	for p in m.body_tris.get(bid, PackedVector3Array()): lo = minf(lo, p.y)
+	for p in m.pres.body_tris.get(bid, PackedVector3Array()): lo = minf(lo, p.y)
 	return lo
 
 

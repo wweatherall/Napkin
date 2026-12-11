@@ -97,25 +97,8 @@ var overlay_lines: MeshInstance3D
 var marker: MeshInstance3D
 
 # What's on screen (boards' triangles, corners, edges and cuts; drafts; confirmed boards; remembered states; waves)
-# lives in the presenter (presenter.gd, A33b, T41). These names forward to it, for the window and its test suites.
+# lives in the presenter (presenter.gd, A33b, T41): callers read `m.pres.body_tris`, `m.pres.drafts`, `m.pres.rects`, ...
 var pres = Presenter.new()
-var body_tris: Dictionary:          # body id -> PackedVector3Array (model mm, 3 per tri)
-	get: return pres.body_tris
-var body_verts: Dictionary:         # body id -> PackedVector3Array (unique corners)
-	get: return pres.body_verts
-var rects: Dictionary:              # rect id -> {"tris","n","on","pts"}
-	get: return pres.rects
-var drafts: Dictionary:             # op id -> Node3D
-	get: return pres.drafts
-var stock_frames: Dictionary:       # body id -> rectangular stock frame (plane fits, I40)
-	get: return pres.stock_frames
-var op_waves: Dictionary:           # op id -> wave state
-	get: return pres.op_waves
-var trace_wave: String:             # test hook: record this op's front over time
-	get: return pres.trace_wave
-	set(v): pres.trace_wave = v
-var trace_rows: Array[String]:
-	get: return pres.trace_rows
 func _register_rect(op: Dictionary) -> void: pres.register_rect(op)
 
 
@@ -559,8 +542,8 @@ func _update_tip(screen: Vector2) -> void:
 		if not txt.ends_with(pres.marker_snap):
 			if txt != "": txt += "\n"
 			txt += pres.marker_snap
-	var n := sel.siblings_of(hover_body).size()
-	if n > 0 and (tool != "push" or not sel.outside_push_scope(hover_body)):
+	var n := sel.siblings_of(sel.hover_body).size()
+	if n > 0 and (tool != "push" or not sel.outside_push_scope(sel.hover_body)):
 		txt = ((txt + "\n") if txt != "" else "") + "changes %d linked board%s" % [n + 1, "" if n == 0 else "s"]
 	ui_tip.visible = txt != ""
 	ui_tip.text = doc.readable_ids(txt)
@@ -573,37 +556,16 @@ func _update_tip(screen: Vector2) -> void:
 # while callers use m.sel.* directly for its methods. main draws what its signals say.
 const Selection := preload("res://selection.gd")
 var sel: Selection = Selection.new()
-var selection: Array:
-	get: return sel.selection
-var context: String:                # "" outside; "assembly:<id>" or "row:<original>" inside
-	get: return sel.context
-var body_assembly: Dictionary:      # board id -> assembly id, "" if none
-	get: return sel.body_assembly
-var body_row: Dictionary:           # board id -> the original its array row was copied from, "" if none
-	get: return sel.body_row
-var body_family: Dictionary:        # board id -> its family (shared definition), "" if it isn't linked
-	get: return sel.body_family
-var body_array: Dictionary:         # board id -> the array it's a copy in, "" if none
-	get: return sel.body_array
-var body_hidden: Dictionary:        # board id -> true while it's hidden
-	get: return sel.body_hidden
-var hover_body: String:             # the board under the cursor (Make unique / Detach / Hide act on it)
-	get: return sel.hover_body
-	set(v): sel.hover_body = v
-var _plane_node: MeshInstance3D:    # the mirror plane, shown inside an entered mirror group (A11b; the presenter's)
-	get: return pres.plane_node
-var mat_hidden_ghost: StandardMaterial3D:
-	get: return pres.mat_hidden_ghost
 
 
 func _make_selection() -> void:
 	sel.name = "Selection"
 	sel.doc = doc
-	sel.has_board = func(b): return body_tris.has(b)
+	sel.has_board = func(b): return pres.body_tris.has(b)
 	sel.drawing_owner = pres.profiles.drawing_owner
 	add_child(sel)
 	sel.selection_changed.connect(_on_selection_changed)
-	sel.selection_changed.connect(func(): ui.model_history_panel.set_selection(selection))
+	sel.selection_changed.connect(func(): ui.model_history_panel.set_selection(sel.selection))
 	sel.context_changed.connect(_on_context_changed)
 	sel.hidden_changed.connect(_on_hidden_changed)
 	sel.links_changed.connect(pres.forget_siblings)
@@ -613,7 +575,7 @@ func _make_selection() -> void:
 func _on_context_changed() -> void:
 	_apply_context()
 	level_trail.display(sel.context_path())
-	if context == "": ui_hint.text = tools[tool].hint()
+	if sel.context == "": ui_hint.text = tools[tool].hint()
 	else: ui_hint.text = "Up or Esc goes up one level"
 
 
@@ -642,7 +604,7 @@ func _on_selection_changed() -> void:
 
 
 func _show_siblings(bid: String) -> void:
-	hover_body = bid
+	sel.hover_body = bid
 	pres.show_siblings(sel.siblings_of(bid) if tool_info.get(tool, {}).get("show_links", false) else [])
 
 

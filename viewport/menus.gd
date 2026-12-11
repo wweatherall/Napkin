@@ -390,7 +390,7 @@ var _wood_menu_rid := RID()
 
 func _on_wood_menu(tag) -> void:
 	if tag == "turn":
-		m.appearance.turn_grain(m.hover_body); return
+		m.appearance.turn_grain(m.sel.hover_body); return
 	m.appearance.set_paint_material(String(tag))
 
 

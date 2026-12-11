@@ -43,7 +43,7 @@ func run() -> void:
 	harness._ok("each chain click ends a segment and keeps drawing", m.ops.size() == 2 and m.tools.line.busy(), m.ops)
 	await harness._click_at(Vector3(200, 0, 0))
 	await harness._click_at(Vector3(100, 0, 0))
-	harness._ok("clicking chain start creates a closed profile and ends chain", m.ops.size() == 4 and m.ops.back().has("outline") and not m.tools.line.busy() and m.rects.has(harness.id("r4")), m.ops)
+	harness._ok("clicking chain start creates a closed profile and ends chain", m.ops.size() == 4 and m.ops.back().has("outline") and not m.tools.line.busy() and m.pres.rects.has(harness.id("r4")), m.ops)
 	await harness.get_tree().physics_frame
 	await harness._push(Vector3(125, 20, 0), Vector3(125, 20, 40), "20")
 	await harness._wait_wave()
@@ -51,10 +51,10 @@ func run() -> void:
 	harness._ok("closed lines push an exact triangular board", bodies.has(harness.id("b1")) and absf(bodies.get(harness.id("b1"), {}).get("volume_mm3", 0.0) - 60000) < 0.1, bodies)
 	m.undo()
 	await harness._wait_wave()
-	harness._ok("undo polygon push restores pickable outline", m.drafts.has(harness.id("r4")) and not m.body_tris.has(harness.id("b1")), m.drafts.keys())
+	harness._ok("undo polygon push restores pickable outline", m.pres.drafts.has(harness.id("r4")) and not m.pres.body_tris.has(harness.id("b1")), m.pres.drafts.keys())
 	m.redo()
 	await harness._wait_wave()
-	harness._ok("redo polygon push consumes profile again", not m.drafts.has(harness.id("r4")) and m.body_tris.has(harness.id("b1")), m.drafts.keys())
+	harness._ok("redo polygon push consumes profile again", not m.pres.drafts.has(harness.id("r4")) and m.pres.body_tris.has(harness.id("b1")), m.pres.drafts.keys())
 	m.set_tool("select")      # L on Line itself flips Line and Curve (H363)
 	await harness._key(KEY_L)
 	await harness._click_at(Vector3(300, 0, 0))
@@ -164,14 +164,14 @@ func run() -> void:
 	await harness.get_tree().physics_frame
 	await _segment(Vector3(100, 0, 0), Vector3(100, 200, 0))
 	await harness._wait_confirm()
-	var split_draft: Node = m.drafts.get(split_rect)
+	var split_draft: Node = m.pres.drafts.get(split_rect)
 	await harness._push(Vector3(50, 100, 0), Vector3(50, 100, 40), "20")
 	await harness._wait_wave()
 	bodies = harness._bodies()
 	harness._ok("pushing one cell of a split profile makes only that cell's board",
 		m.ops.back().target.get("rect", "") == split_rect and m.ops.back().target.has("region")
 		and bodies.has(harness.id("b1")) and absf(bodies.get(harness.id("b1"), {}).get("volume_mm3", 0.0) - 400000) < 0.1, bodies)
-	harness._ok("pushing one cell keeps the split profile's draft", m.drafts.has(split_rect) and m.drafts[split_rect] == split_draft, m.drafts.keys())
+	harness._ok("pushing one cell keeps the split profile's draft", m.pres.drafts.has(split_rect) and m.pres.drafts[split_rect] == split_draft, m.pres.drafts.keys())
 	await harness._key(KEY_P)
 	await harness._drag_to(Vector3(150, 100, 0), 4)
 	var other_hover: Dictionary = m.tools.push.hover
@@ -183,13 +183,13 @@ func run() -> void:
 	bodies = harness._bodies()
 	harness._ok("pushing the second cell makes a second board",
 		bodies.has(harness.id("b1")) and bodies.has(harness.id("b2"))
-		and absf(bodies.get(harness.id("b2"), {}).get("volume_mm3", 0.0) - 400000) < 0.1 and m.drafts.has(split_rect), bodies)
+		and absf(bodies.get(harness.id("b2"), {}).get("volume_mm3", 0.0) - 400000) < 0.1 and m.pres.drafts.has(split_rect), bodies)
 	m.undo()
 	await harness._wait_wave()
 	m.undo()
 	await harness._wait_wave()
 	harness._ok("undoing both cell pushes leaves the original profile draft intact",
-		harness._bodies().is_empty() and m.drafts.has(split_rect) and m.drafts[split_rect] == split_draft, [harness._bodies().keys(), m.drafts.keys()])
+		harness._bodies().is_empty() and m.pres.drafts.has(split_rect) and m.pres.drafts[split_rect] == split_draft, [harness._bodies().keys(), m.pres.drafts.keys()])
 	m.redo()
 	await harness._wait_wave()
 	bodies = harness._bodies()
@@ -199,9 +199,9 @@ func run() -> void:
 	harness._ok("redoing the first cell push keeps the profile draft and remaining cell pickable",
 		bodies.has(harness.id("b1")) and not bodies.has(harness.id("b2"))
 		and absf(bodies.get(harness.id("b1"), {}).get("volume_mm3", 0.0) - 400000) < 0.1
-		and m.drafts.has(split_rect) and m.drafts[split_rect] == split_draft
+		and m.pres.drafts.has(split_rect) and m.pres.drafts[split_rect] == split_draft
 		and redo_hover.get("rect", "") == split_rect and redo_hover.has("region")
-		and absf(redo_hover.get("region", {}).get("area", 0.0) - 20000) < 0.1, [bodies, m.drafts.keys(), redo_hover])
+		and absf(redo_hover.get("region", {}).get("area", 0.0) - 20000) < 0.1, [bodies, m.pres.drafts.keys(), redo_hover])
 
 	await _break_and_close_loop("ground chain", false, true)
 	await _break_and_close_loop("loose ground loop", false, false)
@@ -253,7 +253,7 @@ func _break_and_close_loop(label: String, on_face: bool, saved_outline: bool) ->
 	harness._ok(label + " starts with a pushable fill", _loop_pushable(), m.tools.push.hover)
 	m.set_tool("select")
 	await harness._click_at(edge)
-	harness._ok(label + " selects one drawn edge", m.selection == ["r2"], m.selection)
+	harness._ok(label + " selects one drawn edge", m.sel.selection == ["r2"], m.sel.selection)
 	m.ops.append({"id": m.doc.next_id("m"), "type": "move", "targets": ["r2"], "vector": [0, -20, 0]})
 	m.doc.sync()
 	if saved_outline:
@@ -262,7 +262,7 @@ func _break_and_close_loop(label: String, on_face: bool, saved_outline: bool) ->
 		m.ops.insert(m.ops.size() - 1, {"id": discarded, "type": "push_pull", "target": {"rect": "r5"}, "distance": 10})
 		m.doc.remove_op(discarded)
 		harness._ok(label + " dropping a pending push keeps the opened outline gone",
-			not m.rects.has("r5") and not m.drafts.has("r5"), m.drafts.keys())
+			not m.pres.rects.has("r5") and not m.pres.drafts.has("r5"), m.pres.drafts.keys())
 	await harness.get_tree().physics_frame
 	await _open_loop(label + " after moving an edge", center, surviving_edge)
 	await harness._wait_confirm()
@@ -323,7 +323,7 @@ func _open_loop(label: String, center: Vector3, surviving_edge: Vector3) -> void
 	await harness._key(KEY_P)
 	await harness._drag_to(center, 4)
 	harness._ok(label + " drops its fill and cached region",
-		not m.drafts.has("r5") and not m.drafts.has("line:loops") and not _loop_pushable(), [m.drafts.keys(), m.tools.push.hover])
+		not m.pres.drafts.has("r5") and not m.pres.drafts.has("line:loops") and not _loop_pushable(), [m.pres.drafts.keys(), m.tools.push.hover])
 	var before := m.ops.size()
 	m.rejections.reject_note = ""
 	await harness._click_at(surviving_edge)

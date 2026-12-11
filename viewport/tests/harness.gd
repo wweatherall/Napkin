@@ -97,7 +97,7 @@ func _hold(frames: int) -> void:
 
 func _wait_wave() -> void:
 	if not await _wait_confirm(): return
-	if not await _wait_until(func(): return m.op_waves.is_empty() and not m.dirty and not m.in_flight,
+	if not await _wait_until(func(): return m.pres.op_waves.is_empty() and not m.dirty and not m.in_flight,
 			90000, "confirmation wave finishes"): return
 	await _frames(2 if quick else 12)            # quick test: the checks read state, not pixels (T48)
 
@@ -171,7 +171,7 @@ func _shown_ids() -> Array:
 	for mi in m.bodies_root.find_children("*", "MeshInstance3D", true, false):
 		if mi.has_meta("body_mesh"): ids.append(String(mi.name))
 	ids.sort()
-	var keys := m.body_tris.keys()
+	var keys = m.pres.body_tris.keys()
 	keys.sort()
 	return ids if ids == keys else ["MISMATCH meshes %s vs picking data %s" % [ids, keys]]
 

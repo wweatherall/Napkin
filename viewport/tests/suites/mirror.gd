@@ -72,7 +72,7 @@ func run() -> void:
 	await harness._drag_to(Vector3(-100, 0, 420), 10)
 	await harness._type("100\n")
 	await harness._checkpoint("M5d_flipped_moved")
-	print("MIRRORTEST inside ", m.context)
+	print("MIRRORTEST inside ", m.sel.context)
 	await harness._key(KEY_ESCAPE)
 	await harness._view(Vector3(350, 450, 200), 30, -30, 3.0)
 	await harness._shot("M6_overview")

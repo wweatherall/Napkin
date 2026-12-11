@@ -40,7 +40,7 @@ func run() -> void:
 	# 2. After lock-click finishes, chain is hidden when nothing is selected or hovered,
 	#    and shown when either the tied board or its target is selected or hovered.
 	m.sel.set_selection([])
-	m.hover_body = ""
+	m.sel.hover_body = ""
 	m.pres.step_waves(float(Ties.lock_ms) / 1000.0 + 0.1)
 	harness._ok("chain hides after lock-click when neither board is selected or hovered",
 		m.pres.ties.visible_count() == 0, [m.pres.ties.visible_count()])
@@ -60,7 +60,7 @@ func run() -> void:
 		m.pres.ties.visible_count() == 1, [m.pres.ties.visible_count()])
 
 	m.sel.set_selection([])
-	m.hover_body = b2
+	m.sel.hover_body = b2
 	m.pres.step_waves(0.02)
 	harness._ok("chain shows when the target board is hovered",
 		m.pres.ties.visible_count() == 1, [m.pres.ties.visible_count()])
@@ -71,7 +71,7 @@ func run() -> void:
 		Ties.lock_ms == 200 and Ties.crumble_ms == 2000, [Ties.lock_ms, Ties.crumble_ms])
 
 	# 4. Deleting the target board breaks the tie and plays a red crumble, then disappears.
-	m.hover_body = ""
+	m.sel.hover_body = ""
 	m.sel.set_selection([b2])
 	m.sel.delete_selected()
 	var want_seq := m.seq

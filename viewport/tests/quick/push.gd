@@ -31,8 +31,8 @@ func run() -> void:
 	var pair: Array = harness._bodies().keys()
 	pair.sort()
 	harness._ok("Option makes a component of the board and its separate piece (A53)", m.ops.back().type == "new_board"
-		and m.ops.back().has("group") and pair.size() == 2 and m.body_assembly.get(harness.id("b1"), "") != ""
-		and m.body_assembly.get(harness.id("b1"), "") == m.body_assembly.get(piece, "-"), [m.ops.back(), m.body_assembly])
+		and m.ops.back().has("group") and pair.size() == 2 and m.sel.body_assembly.get(harness.id("b1"), "") != ""
+		and m.sel.body_assembly.get(harness.id("b1"), "") == m.sel.body_assembly.get(piece, "-"), [m.ops.back(), m.sel.body_assembly])
 	harness._ok("each keeps its own solid: 300 x 200 x 18 and 50 x 50 x 20",
 		is_equal_approx(harness._bodies()[harness.id("b1")]["volume_mm3"], 300.0 * 200 * 18)
 		and is_equal_approx(harness._bodies().get(piece, {}).get("volume_mm3", 0.0), 50.0 * 50 * 20), harness._bodies())
@@ -41,8 +41,8 @@ func run() -> void:
 		m.ui_saved.text == "Saved" and m.saved_shown.slice(-2) == ["Saving…", "Saved"], [m.ui_saved.text, m.saved_shown])
 	m.undo()
 	await harness._wait_wave()
-	harness._ok("one undo leaves the one board", harness._shown_ids() == [harness.id("b1")] and m.body_assembly.get(harness.id("b1"), "") == "",
-		[harness._shown_ids(), m.body_assembly])
+	harness._ok("one undo leaves the one board", harness._shown_ids() == [harness.id("b1")] and m.sel.body_assembly.get(harness.id("b1"), "") == "",
+		[harness._shown_ids(), m.sel.body_assembly])
 	var presenter = m.pres
 	presenter._states.clear()
 	presenter._state_lru.clear()
@@ -77,7 +77,7 @@ func run() -> void:
 	await harness._push(Vector3(220, 70, 18), Vector3(220, 70, 30), "10")
 	await harness._wait_wave()
 	harness._ok("with B, a separate board", harness._shown_ids().size() == 2 and not m.ops.back().has("group")
-		and m.body_assembly.values().all(func(a): return a == ""), [harness._shown_ids(), m.ops.back()])
+		and m.sel.body_assembly.values().all(func(a): return a == ""), [harness._shown_ids(), m.ops.back()])
 
 	presenter._states.clear()
 	presenter._state_lru.clear()

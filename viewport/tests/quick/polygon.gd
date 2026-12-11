@@ -34,7 +34,7 @@ func run() -> void:
 	var op: Dictionary = m.ops.back() if not m.ops.is_empty() else {}
 	harness._ok("press-drag-release makes a 6-sided polygon of radius 40 with a corner toward the cursor", op.get("type") == "polygon"
 		and op.get("sides") == 6 and is_equal_approx(op.get("radius", 0.0), 40.0) and Vector3(op.x[0], op.x[1], op.x[2]).is_equal_approx(Vector3(1, 0, 0)), op)
-	harness._ok("its draft has six corners", m.rects.get(harness.id("r1"), {}).get("pts", []).size() == 6, m.rects.keys())
+	harness._ok("its draft has six corners", m.pres.rects.get(harness.id("r1"), {}).get("pts", []).size() == 6, m.pres.rects.keys())
 	await harness._wait_confirm()
 	await _check_replay(harness.id("r1"))
 	await harness._push(Vector3.ZERO, Vector3(0, 0, 60), "100")

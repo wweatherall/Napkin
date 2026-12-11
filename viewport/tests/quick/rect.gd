@@ -40,7 +40,7 @@ func run() -> void:
 	await harness._type("200, 120\n")
 	await harness._wait_confirm()
 	var amended: Dictionary = m.ops.back()
-	var pts: PackedVector3Array = m.rects.get(rid, {}).get("pts", PackedVector3Array())
+	var pts: PackedVector3Array = m.pres.rects.get(rid, {}).get("pts", PackedVector3Array())
 	var lo := Vector3(INF, INF, INF)
 	var hi := -lo
 	for p in pts:
@@ -111,7 +111,7 @@ func run() -> void:
 	await harness._press()
 	await harness._wait_confirm()
 	var rot_op: Dictionary = m.ops.back().duplicate(true)
-	var rot_pts: PackedVector3Array = m.rects.get(rot_op.get("id", ""), {}).get("pts", PackedVector3Array())
+	var rot_pts: PackedVector3Array = m.pres.rects.get(rot_op.get("id", ""), {}).get("pts", PackedVector3Array())
 	var expected_pts := [Vector3(0, 0, 0), Vector3(80, 60, 0), Vector3(50, 100, 0), Vector3(-30, 40, 0)]
 	var pts_ok := rot_pts.size() == 4
 	if pts_ok:

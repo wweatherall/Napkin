@@ -78,7 +78,7 @@ func run() -> void:
 		bodies.has(b2_id) and absf(vol - 64000.0) < 0.5,
 		[b2_id, vol, bodies.keys()])
 	var face_match := false
-	var b2_tris: PackedVector3Array = m.body_tris.get(b2_id, PackedVector3Array())
+	var b2_tris: PackedVector3Array = m.pres.body_tris.get(b2_id, PackedVector3Array())
 	for i in range(0, b2_tris.size(), 3):
 		var fn := (b2_tris[i + 1] - b2_tris[i]).cross(b2_tris[i + 2] - b2_tris[i]).normalized()
 		if fn.distance_to(sent_n) < 1e-4:
@@ -127,7 +127,7 @@ func run() -> void:
 	await harness._wait_confirm()
 	var line_op: Dictionary = m.ops.back()
 	harness._ok("line loop on tilted plane closes and fills",
-		line_op.get("type") == "line" and line_op.has("outline") and m.rects.has(line_op["id"]),
+		line_op.get("type") == "line" and line_op.has("outline") and m.pres.rects.has(line_op["id"]),
 		line_op)
 
 	# 7. Reopen preserves the tilted plane normal
@@ -138,5 +138,5 @@ func run() -> void:
 		harness._ok("reopening model succeeds", false, saved_path)
 		return
 	await harness._wait_confirm()
-	var reopened_n: Vector3 = m.rects.get(line_op["id"], {}).get("n", Vector3.ZERO)
+	var reopened_n: Vector3 = m.pres.rects.get(line_op["id"], {}).get("n", Vector3.ZERO)
 	harness._ok("reopening model preserves the 30 degree tilt normal", _check_tilt_30(reopened_n), reopened_n)

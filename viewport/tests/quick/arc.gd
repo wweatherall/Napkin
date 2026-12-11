@@ -178,13 +178,13 @@ func _rounded_corner() -> void:
 	await harness._push(corner_hit, Vector3(5, 5, 0), "-20")
 	var cut: Dictionary = m.ops.back()
 	harness._ok("corner Push/Pull immediately drafts a through-cut of the bounded cell",
-		cut.get("through", false) and cut.target.has("region") and m.drafts.has(cut.id), cut)
+		cut.get("through", false) and cut.target.has("region") and m.pres.drafts.has(cut.id), cut)
 	await harness._wait_wave()
 	var body: Dictionary = harness._bodies().get(harness.id("b1"), {})
 	var native := (600.0 * 400.0 * 20.0 - float(body.get("volume_mm3", 0.0))) / 20.0
 	harness._ok("viewport corner area agrees with the confirmed FreeCAD mesh volume",
 		absf(native - 2500.0 * (1 - PI / 4)) < 0.01 and absf(predicted - native) < 5.0
-		and m.body_tris.has(harness.id("b1")) and not m.drafts.has(cut.id), [predicted, native])
+		and m.pres.body_tris.has(harness.id("b1")) and not m.pres.drafts.has(cut.id), [predicted, native])
 
 
 func _angled_corner() -> void:
@@ -252,14 +252,14 @@ func _ground_mixed_loop() -> void:
 	await harness._click_at(Vector3(100, 0, 0))
 	await harness._click_at(Vector3(100, 80, 0))
 	await harness._key(KEY_ESCAPE)
-	harness._ok("open 3-line chain on ground has no closed-loop fill yet", not m.drafts.has("line:loops"))
+	harness._ok("open 3-line chain on ground has no closed-loop fill yet", not m.pres.drafts.has("line:loops"))
 	await harness._key(KEY_A)
 	await harness._click_at(Vector3(0, 80, 0))
 	await harness._click_at(Vector3(100, 80, 0))
 	await harness._drag_to(Vector3(50, 125, 0), 4)
 	await harness._type("50\n")
 	await harness._wait_confirm()
-	harness._ok("closing a ground loop with an arc shows a closed-loop face fill", m.drafts.has("line:loops"))
+	harness._ok("closing a ground loop with an arc shows a closed-loop face fill", m.pres.drafts.has("line:loops"))
 	await harness._key(KEY_P)
 	await harness._drag_to(Vector3(50, 50, 0), 6)
 	var hover: Dictionary = m.tools.push.hover
@@ -283,7 +283,7 @@ func _corner_arc_guides_check() -> void:
 	var mesh: Mesh = m.pres.dashed_lines.mesh if m.pres.dashed_lines != null else null
 	var mat: ShaderMaterial = mesh.surface_get_material(0) if mesh != null else null
 	var segs: PackedVector3Array = m.tools.arc._corner_arc_guides(
-		m.body_tris.get(harness.id("b1"), PackedVector3Array()), Vector3(100, 100, 20), Vector3(0, 0, 1), harness.id("b1"))
+		m.pres.body_tris.get(harness.id("b1"), PackedVector3Array()), Vector3(100, 100, 20), Vector3(0, 0, 1), harness.id("b1"))
 	var ends := [segs[1], segs[3]] if segs.size() == 4 else []
 	var has_600 := ends.any(func(p: Vector3) -> bool: return p.distance_to(Vector3(600, 50, 20)) < 0.001)
 	var has_400 := ends.any(func(p: Vector3) -> bool: return p.distance_to(Vector3(50, 400, 20)) < 0.001)

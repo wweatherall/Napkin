@@ -22,14 +22,14 @@ func run() -> void:
 	await harness._wait_wave()
 	var row: Array = harness._shown_ids()
 	var fams := {}
-	for b in row: fams[m.body_family.get(b, "")] = true
-	harness._ok("a 3x copy makes 4 linked boards", row.size() == 4 and fams.size() == 1 and not fams.has(""), [row, m.body_family])
+	for b in row: fams[m.sel.body_family.get(b, "")] = true
+	harness._ok("a 3x copy makes 4 linked boards", row.size() == 4 and fams.size() == 1 and not fams.has(""), [row, m.sel.body_family])
 	var copy_b: String = row[2]
 	m.set_tool("push")
 	await harness._drag_to(Vector3(325, 25, 18), 4)
 	harness._ok("hovering a copy from outside omits the shared-edit hint",
 		m.sel.siblings_of(copy_b).size() == 3 and not m.ui_tip.text.contains("changes 4 linked boards"),
-		[m.hover_body, m.sel.siblings_of(copy_b), m.ui_tip.text])
+		[m.sel.hover_body, m.sel.siblings_of(copy_b), m.ui_tip.text])
 	await harness._view(Vector3(350, 25, 18), -25, -50, 0.8)          # close enough that the start isn't within snapping range
 	await harness._rect(Vector3(338, 18, 18), Vector3(358, 38, 18), "20,20")
 	await harness._push(Vector3(348, 28, 18), Vector3(348, 28, 8), "-18")
@@ -43,13 +43,13 @@ func run() -> void:
 	await harness._drag_to(Vector3(475, 25, 18), 4)
 	await harness._key(KEY_U)
 	await harness._wait_wave()
-	var uniq: String = m.hover_body
-	harness._ok("U makes the board under the cursor its own", uniq != "" and m.body_family.get(uniq, "x") == "", [uniq, m.body_family])
+	var uniq: String = m.sel.hover_body
+	harness._ok("U makes the board under the cursor its own", uniq != "" and m.sel.body_family.get(uniq, "x") == "", [uniq, m.sel.body_family])
 	await harness._drag_to(Vector3(175, 25, 18), 4)
-	var det: String = m.hover_body
+	var det: String = m.sel.hover_body
 	await harness._menu("detach")
 	await harness._wait_wave()
-	harness._ok("Edit > Detach from array takes it out of the row", m.body_array.get(det, "x") == "" and m.body_family.get(det, "") != "", [det, m.body_array, m.body_family])
+	harness._ok("Edit > Detach from array takes it out of the row", m.sel.body_array.get(det, "x") == "" and m.sel.body_family.get(det, "") != "", [det, m.sel.body_array, m.sel.body_family])
 
 	await _component_row()
 
@@ -69,7 +69,7 @@ func _outside_stack() -> void:
 	var piece: String = m.ops.back().get("body", "")
 	harness._ok("A52 Option adds one separate piece at the picked second station",
 		harness._shown_ids().size() == 5 and harness._bodies().get(piece, {}).get("volume_mm3", 0.0) == 4800.0
-		and m.body_row.get(piece, "") == first and m.ops.back().get("outside", false), m.ops.back())
+		and m.sel.body_row.get(piece, "") == first and m.ops.back().get("outside", false), m.ops.back())
 	await harness._view(Vector3(350, 25, 18), -25, -55, 0.7)
 	await harness._rect(Vector3(322, 12, 18), Vector3(342, 32, 18), "20,20")
 	await harness._push(Vector3(332, 22, 18), Vector3(332, 22, 0), "-18")
@@ -111,7 +111,7 @@ func _component_row() -> void:
 	m.set_tool("select")
 	await harness._click_at(top)
 	harness._ok("I82(a) one click selects the original and five array copies",
-		row.size() == 6 and m.selection.size() == 6 and row.all(func(b): return m.selection.has(b)), m.selection)
+		row.size() == 6 and m.sel.selection.size() == 6 and row.all(func(b): return m.sel.selection.has(b)), m.sel.selection)
 	var before := harness._bodies()
 	await _move_on_axis(top, Vector3.RIGHT, KEY_RIGHT, "25mm")
 	await harness._wait_wave()
@@ -123,8 +123,8 @@ func _component_row() -> void:
 	m.set_tool("select")
 	await harness._double_click_at(top)
 	harness._ok("I82(b) double-click enters the picked copy and tints all five siblings",
-		m.context == "component:" + member and m.sel.in_context(member) and row.all(func(b):
-			return b == member or m.bodies_root.get_node(b).material_override == m.mat_sibling), m.context)
+		m.sel.context == "component:" + member and m.sel.in_context(member) and row.all(func(b):
+			return b == member or m.bodies_root.get_node(b).material_override == m.mat_sibling), m.sel.context)
 	harness._ok("I82 original outline is on the first board", _outline_on(original))
 
 	await harness._view(end, 65, -22, 0.7)
@@ -153,14 +153,14 @@ func _component_row() -> void:
 	await harness._key_cmd(KEY_Z)
 	await harness._wait_wave()
 	harness._ok("I82(d) one Undo restores array membership and position",
-		m.body_row[member] == original and harness._bbox(member)[1] == 0.0 and m.context == "component:" + member)
+		m.sel.body_row[member] == original and harness._bbox(member)[1] == 0.0 and m.sel.context == "component:" + member)
 
 	m.set_tool("select")
 	await harness._drag_to(Vector3(228, 32, 18), 4)
 	await harness._key(KEY_U)
 	await harness._wait_wave()
 	harness._ok("I82(e) U preserves a unique copy's position as an array member",
-		m.body_family[member] == "" and m.body_row[member] == original and harness._bbox(member)[0] == 150.0)
+		m.sel.body_family[member] == "" and m.sel.body_row[member] == original and harness._bbox(member)[0] == 150.0)
 	var unique_end := end + Vector3(20, 0, 0)
 	await harness._view(unique_end, 65, -22, 0.7)
 	await _edit_end(unique_end)
@@ -180,16 +180,16 @@ func _component_row() -> void:
 	await harness._key(KEY_U)
 	await harness._wait_wave()
 	harness._ok("I82(f) making the original unique promotes a remaining link",
-		m.body_row[original] == "" and m.body_row[third] == member
-		and m.body_family[original] == "" and m.body_family[member] == m.body_family[third], m.body_row)
+		m.sel.body_row[original] == "" and m.sel.body_row[third] == member
+		and m.sel.body_family[original] == "" and m.sel.body_family[member] == m.sel.body_family[third], m.sel.body_row)
 	await harness._double_click_at(Vector3(375, 32, 18))
 	harness._ok("I82(f) entering a survivor marks the new original",
-		m.context == "component:" + third and _outline_on(member), m.sel.context_source())
+		m.sel.context == "component:" + third and _outline_on(member), m.sel.context_source())
 	await harness._key_cmd(KEY_Z)
 	await harness._wait_wave()
 	harness._ok("I82(f) Undo restores the original outline inside the component", _outline_on(original))
 	await harness._key(KEY_ESCAPE)
-	harness._ok("Esc from the survivor's component returns to its array", m.context == "row:" + original)
+	harness._ok("Esc from the survivor's component returns to its array", m.sel.context == "row:" + original)
 	await harness._key(KEY_ESCAPE)
 	harness._ok("I82 original outline clears on leaving the array", m.pres.selection_view._source_outline.mesh == null)
 
@@ -204,10 +204,10 @@ func _component_row() -> void:
 	await harness._view(Vector3(175, 25, 18), 0, -80, 1.4)
 	await harness._double_click_at(Vector3(75, 32, 18))
 	outline = m.pres.selection_view.empty_slots_node
-	var shown := m.context == "row:" + original and outline != null and outline.mesh != null
+	var shown = m.sel.context == "row:" + original and outline != null and outline.mesh != null
 	await harness._key(KEY_ESCAPE)
 	harness._ok("A47 a vacant slot has a dashed outline only inside its array",
-		outside and shown and outline.mesh == null, m.context)
+		outside and shown and outline.mesh == null, m.sel.context)
 
 
 func _move_on_axis(point: Vector3, direction: Vector3, axis: Key, value: String) -> void:
@@ -234,7 +234,7 @@ func _edit_end(end: Vector3, check_preview := false) -> void:
 
 func _check_sibling_drafts(label: String, distance: float) -> void:
 	var op: Dictionary = m.ops.back()
-	var draft: Node3D = m.drafts.get(op.id)
+	var draft: Node3D = m.pres.drafts.get(op.id)
 	var placed := []
 	if draft != null:
 		for piece in draft.get_children():

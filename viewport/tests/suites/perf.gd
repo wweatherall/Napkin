@@ -42,6 +42,6 @@ func run() -> void:
 			await harness.get_tree().process_frame
 			var now := Time.get_ticks_usec(); w = maxi(w, now - t); t = now
 		worst.append(w / 1000.0)
-	print("PERFTEST %d boards on screen | worst frame while each of 3 answers is applied: %s ms" % [m.body_tris.size(), worst])
+	print("PERFTEST %d boards on screen | worst frame while each of 3 answers is applied: %s ms" % [m.pres.body_tris.size(), worst])
 	print("PERFTEST done")
 	harness.get_tree().quit()

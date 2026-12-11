@@ -33,7 +33,7 @@ func run() -> void:
 	await harness._drag_to(Vector3(640, 150, 0), 10); await harness._press()
 	await harness._drag_to(Vector3(640, 150, 500), 18)
 	m.test_delay_ms = 9000
-	m.trace_wave = "pp%d" % (m.counters["pp"] + 1)
+	m.pres.waves.trace_wave = "pp%d" % (m.counters["pp"] + 1)
 	await harness._type("600\n")
 	await harness._wait_wave()
 	await harness._hold(15)
@@ -46,7 +46,7 @@ func run() -> void:
 	await harness._wait_wave()
 	await harness._hold(20)
 	var f := FileAccess.open(m.out_dir.path_join("front_trace.csv"), FileAccess.WRITE)
-	f.store_string("tn,progress,velocity,reach_m,state\n" + "\n".join(m.trace_rows))
+	f.store_string("tn,progress,velocity,reach_m,state\n" + "\n".join(m.pres.waves.trace_rows))
 	f.close()
 	print("BREATHTEST done, ops: ", m.ops.size(), " | ", m.ui_sync.text)
 	harness.get_tree().quit()

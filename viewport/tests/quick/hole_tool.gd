@@ -35,7 +35,7 @@ func run() -> void:
 	await harness._view(Vector3(100, 50, 0), -25, -55, 0.6)
 	var b1 := harness.id("b1")
 	var tool = m.tools["hole"]
-	var whole := _volume(m.body_tris[b1])
+	var whole := _volume(m.pres.body_tris[b1])
 
 	# The strip: hello's screws, #8 countersunk 82 degrees through by default; a pick is kept.
 	m.set_tool("hole")
@@ -86,10 +86,10 @@ func run() -> void:
 	await harness._wait_confirm()
 	var c := Vector3(op.center[0], op.center[1], op.center[2]) if op.has("center") else at
 	var predicted: float = tool.hole_volume(tool.spec(), 18.0)
-	var drilled := whole - _volume(m.body_tris[b1])
+	var drilled := whole - _volume(m.pres.body_tris[b1])
 	var rim := Vector3.ZERO
 	var count := 0
-	for p in m.body_tris[b1]:
+	for p in m.pres.body_tris[b1]:
 		if absf(p.z - 18.0) < 0.01 and Vector2(p.x - c.x, p.y - c.y).length() < 4.2:
 			rim += p
 			count += 1
@@ -104,8 +104,8 @@ func run() -> void:
 	m.undo()
 	await harness._wait_wave()
 	await harness._wait_confirm()
-	harness._ok("one Undo takes the hole away", _holes().is_empty() and absf(_volume(m.body_tris[b1]) - whole) < 1.0,
-		[_holes().size(), _volume(m.body_tris[b1]), whole])
+	harness._ok("one Undo takes the hole away", _holes().is_empty() and absf(_volume(m.pres.body_tris[b1]) - whole) < 1.0,
+		[_holes().size(), _volume(m.pres.body_tris[b1]), whole])
 
 	var presenter = m.pres
 	presenter._states.clear()
@@ -136,8 +136,8 @@ func run() -> void:
 	await harness._wait_wave()
 	await harness._wait_confirm()
 	var want := whole - PI * 9.0 * 18.0 - PI * 9.0 * 15.0
-	harness._ok("FreeCAD drills both (one through, one blind)", absf(_volume(m.body_tris[b1]) - want) <= 0.04 * PI * 9 * 33,
-		[_volume(m.body_tris[b1]), want])
+	harness._ok("FreeCAD drills both (one through, one blind)", absf(_volume(m.pres.body_tris[b1]) - want) <= 0.04 * PI * 9 * 33,
+		[_volume(m.pres.body_tris[b1]), want])
 	presenter._states.clear()
 	presenter._state_lru.clear()
 	m.restore_history(drilled_id)

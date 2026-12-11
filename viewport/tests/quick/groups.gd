@@ -100,8 +100,8 @@ func run() -> void:
 	m.ui.group_button.pressed.emit()
 	await harness._wait_wave()
 	harness._ok("Group button groups the two selected boards",
-		m.body_assembly.get(b1, "") != "" and m.body_assembly.get(b1, "") == m.body_assembly.get(b2, "")
-		and m.ops.back().get("name", "") == "Group 1", [m.body_assembly, m.ops.back()])
+		m.sel.body_assembly.get(b1, "") != "" and m.sel.body_assembly.get(b1, "") == m.sel.body_assembly.get(b2, "")
+		and m.ops.back().get("name", "") == "Group 1", [m.sel.body_assembly, m.ops.back()])
 
 	m.sel.set_selection([b1, b2])
 	await harness._frames(2)
@@ -126,15 +126,15 @@ func run() -> void:
 	m.ui.pick_group(1)
 	await harness._wait_wave()
 	harness._ok("Ungroup from the Group menu ungroups them and clears the dashed outline",
-		m.body_assembly.get(b1, "") == "" and m.body_assembly.get(b2, "") == ""
-		and m.pres.selection_view._group_outline.mesh == null, m.body_assembly)
+		m.sel.body_assembly.get(b1, "") == "" and m.sel.body_assembly.get(b2, "") == ""
+		and m.pres.selection_view._group_outline.mesh == null, m.sel.body_assembly)
 
 	m.sel.set_selection([b1, b2])
 	await harness._key_cmd(KEY_G)
 	await harness._wait_wave()
 	harness._ok("Cmd+G groups the two selected boards",
-		m.body_assembly.get(b1, "") != "" and m.body_assembly.get(b1, "") == m.body_assembly.get(b2, ""),
-		m.body_assembly)
+		m.sel.body_assembly.get(b1, "") != "" and m.sel.body_assembly.get(b1, "") == m.sel.body_assembly.get(b2, ""),
+		m.sel.body_assembly)
 
 	m.sel.set_selection([b3])
 	var unique_item: Dictionary = m.menus.group_menu_items()[2]
