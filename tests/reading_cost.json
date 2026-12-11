@@ -33601,6 +33601,109 @@
       "unresolved_read_paths": 0
     },
     {
+      "job": "H456",
+      "merge_date": "2026-12-11",
+      "merge_commit": "edd6a50355e00612b1c18f6f4c203404ea4e6ae9",
+      "agent": "codex",
+      "model": "gpt-6.2-sol",
+      "kind": "viewport tool",
+      "files_changed": {
+        "03_Past_Decisions/work/T329.md": 2,
+        "BOARD.md": 3,
+        "docs/dependency-map.md": 4,
+        "docs/handoff-archive.md": 60,
+        "docs/handoff/H456-drafts-rotate.md": 34,
+        "docs/worker-feedback.md": 3,
+        "viewport/main.gd": 1,
+        "viewport/presenter.gd": 32,
+        "viewport/profiles.gd": 19,
+        "viewport/test_tool_context.gd": 1,
+        "viewport/tests/quick/rotate.gd": 119,
+        "viewport/tools/CLAUDE.md": 16,
+        "viewport/tools/rotate_tool.gd": 17
+      },
+      "changed_file_count": 13,
+      "lines_changed": 311,
+      "sessions": [
+        {
+          "agent": "codex",
+          "session": "01a2659b-f1a2-73c3-b473-a9d56f730fcc",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797001056.87851,
+          "ended": 1797001940.4882271
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        ".githooks/pre-commit",
+        "BOARD.md",
+        "docs/testing.md",
+        "tools/SUBMIT_JOB.py",
+        "tools/TEST_YOUR_CODE_FAST.sh",
+        "tools/WRITE_IN_YOUR_JOURNAL.py",
+        "tools/WRITE_IN_YOUR_LOG.py",
+        "tools/compare_suites.py",
+        "tools/job.py",
+        "viewport/CLAUDE.md",
+        "viewport/document.gd",
+        "viewport/history.gd",
+        "viewport/main.gd",
+        "viewport/presenter.gd",
+        "viewport/profiles.gd",
+        "viewport/test_tool_context.gd",
+        "viewport/tests/harness.gd",
+        "viewport/tests/quick/hole_tool.gd",
+        "viewport/tests/quick/properties.gd",
+        "viewport/tests/quick/rect.gd",
+        "viewport/tests/quick/rotate.gd",
+        "viewport/tool_context.gd",
+        "viewport/tools/CLAUDE.md",
+        "viewport/tools/rotate_tool.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 13,
+          "unique": 2265,
+          "repeated": 380
+        },
+        "tests": {
+          "files": 6,
+          "unique": 934,
+          "repeated": 51
+        },
+        "docs": {
+          "files": 4,
+          "unique": 524,
+          "repeated": 155
+        },
+        "other": {
+          "files": 1,
+          "unique": 53,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 330,
+      "searches_with_unattributed_output": 46,
+      "tokens_before_first_edit": 643246,
+      "tokens_total": 8363899,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 51,
+        "search": 50,
+        "edit": 8,
+        "other": 93
+      },
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 2
+    },
+    {
       "job": "H460",
       "merge_date": "2026-12-11",
       "merge_commit": "8622f8a8271abe65d862a65a5b2209a299b7477b",
