@@ -349,17 +349,17 @@ func _initialize() -> void:
 	var round_trip := 0.0
 	for s in [Vector2(100, 80), Vector2(576, 324), Vector2(1000, 600), Vector2(3, 640)]:
 		var r: Dictionary = ctx.pick.ray(s)
-		worst = maxf(worst, r["origin"].distance_to(Main.g2m(cam.project_ray_origin(s))))
-		worst_dir = maxf(worst_dir, r["direction"].distance_to(Main.n_g2m(cam.project_ray_normal(s))))
+		worst = maxf(worst, r["origin"].distance_to(Geo.g2m(cam.project_ray_origin(s))))
+		worst_dir = maxf(worst_dir, r["direction"].distance_to(Geo.n_g2m(cam.project_ray_normal(s))))
 		var q: Vector3 = r["origin"] + r["direction"] * 750.0           # 750 mm along the ray
 		var back: Dictionary = ctx.pick.project(q)
 		round_trip = maxf(round_trip, back["screen"].distance_to(s))
 	check("pick.ray = the camera's ray converted to model mm", worst < 1e-6 and worst_dir < 1e-6, [worst, worst_dir])
 	check("pick.project brings a point on the ray back to its pixel", round_trip < 0.01, round_trip)
 	var front: Dictionary = ctx.pick.project(Vector3(100, 50, 0))
-	var g_front := Main.m2g(Vector3(100, 50, 0))
+	var g_front := Geo.m2g(Vector3(100, 50, 0))
 	check("pick.project = the camera's unproject_position", front["screen"].distance_to(cam.unproject_position(g_front)) < 1e-4 and not front["behind"])
-	var behind_pt: Vector3 = Main.g2m(cam.global_position + cam.global_transform.basis.z * 0.5)   # half a metre behind the eye
+	var behind_pt: Vector3 = Geo.g2m(cam.global_position + cam.global_transform.basis.z * 0.5)   # half a metre behind the eye
 	check("pick.project says behind for a point behind the camera", ctx.pick.project(behind_pt)["behind"])
 
 	# --- view, ui and paint with bound stand-ins ---
@@ -634,17 +634,21 @@ func _initialize() -> void:
 	_test_move()
 	_test_profile_contracts()
 
-	# --- geometry: the moved functions, and Main's wrappers give the same answers ---
+	# --- geometry: check the owners against known points, bounds and directions ---
 	var v3 := Vector3(1.23456, -7.0004, 2.5)
-	check("arr3 keeps its 0.001 rounding", Geo.arr3(v3) == [1.235, -7.0, 2.5] and Main.arr3(v3) == Geo.arr3(v3))
+	check("arr3 keeps its 0.001 rounding", Geo.arr3(v3) == [1.235, -7.0, 2.5])
 	var box_tris := Geo.prism(tri, Vector3(0, 0, 1), 5.0)
-	check("Main's wrappers forward to tool_geometry.gd", Main.m2g(v3) == Geo.m2g(v3) and Main.g2m(v3) == Geo.g2m(v3)
-		and Main._rect_pts(v3, Vector3.RIGHT, Vector3.UP, 2, 3) == Geo.rect_points(v3, Vector3.RIGHT, Vector3.UP, 2, 3)
-		and Main._ekey(v3, Vector3.ZERO) == Geo.edge_key(v3, Vector3.ZERO) and Main._axis_vec(2) == Geo.axis_vector(2)
-		and Main.feature_edges(box_tris) == Geo.feature_edges(box_tris) and Main.unique_verts(box_tris).size() == 6
-		and Main._mirror_tris(tri, 0, 5.0) == Geo.mirror_triangles(tri, 0, 5.0)
-		and Main.reflect_tris(tri, Vector3.ZERO, Vector3(1, 0, 0)) == Geo.reflect_tris(tri, Vector3.ZERO, Vector3(1, 0, 0))
-		and Main.plane_basis(Vector3(0, 1, 0)) == Geo.plane_basis(Vector3(0, 1, 0)))
+	check("geometry helpers preserve model coordinates and feature edges",
+		Geo.m2g(Vector3(100, 200, 300)).is_equal_approx(Vector3(0.1, 0.3, -0.2))
+		and Geo.g2m(Vector3(0.1, 0.3, -0.2)).is_equal_approx(Vector3(100, 200, 300))
+		and Geo.rect_points(Vector3.ZERO, Vector3.RIGHT, Vector3.UP, 2, 3) ==
+			PackedVector3Array([Vector3.ZERO, Vector3(2, 0, 0), Vector3(2, 3, 0), Vector3(0, 3, 0)])
+		and Geo.edge_key(v3, Vector3.ZERO) == Geo.edge_key(Vector3.ZERO, v3)
+		and Geo.axis_vector(2) == Vector3.BACK
+		and Geo.feature_edges(box_tris).size() == 18 and Geo.unique_verts(box_tris).size() == 6
+		and Geo.mirror_triangles(tri, 0, 5.0)[0].x == 10.0 - tri[0].x
+		and Geo.reflect_tris(tri, Vector3.ZERO, Vector3.RIGHT)[2] == Vector3(-tri[1].x, tri[1].y, tri[1].z)
+		and Geo.plane_basis(Vector3.UP) == [Vector3.LEFT, Vector3.BACK])
 	check("rendering constants are the presenter's", Main.DEFAULT_BASE == Presenter.DEFAULT_BASE and Main.SNAP_COLORS == Presenter.SNAP_COLORS
 		and Main.AXIS_COLORS == Presenter.AXIS_COLORS)
 

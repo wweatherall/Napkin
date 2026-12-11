@@ -204,10 +204,7 @@ var mat_draft_edge: StandardMaterial3D
 # The pure functions live in tool_geometry.gd (T88 step 0); these wrappers keep the old names for main.gd, the
 # presenter, panels and tests until each moves to Geo itself.
 static func m2g(p: Vector3) -> Vector3: return Geo.m2g(p)
-static func g2m(p: Vector3) -> Vector3: return Geo.g2m(p)
-static func n_g2m(n: Vector3) -> Vector3: return Geo.n_g2m(n)
 static func arr3(v: Vector3) -> Array: return Geo.arr3(v)
-static func plane_basis(n: Vector3) -> Array: return Geo.plane_basis(n)
 
 func _from_launch_dir(path: String) -> String:
 	"""A relative output path is relative to where the command ran, not to viewport/ (Godot's folder after --path):
@@ -379,7 +376,7 @@ func _warm_up_previews() -> void:
 		am.surface_set_material(0, mat)
 		mi.mesh = am
 		holder.add_child(mi)
-	var ahead := g2m(cam.global_position - cam.global_transform.basis.z * 0.5)
+	var ahead := Geo.g2m(cam.global_position - cam.global_transform.basis.z * 0.5)
 	var lines := _lines(PackedVector3Array([ahead, ahead + Vector3(0.001, 0, 0)]), Color(0.6, 0.35, 0.0))
 	add_child(lines)
 	for i in 3: await get_tree().process_frame
@@ -487,11 +484,6 @@ func _lines(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bias 
 	return pres.lines(segs_m, color, width_pt, bias)
 
 
-static func _ekey(p: Vector3, q: Vector3) -> String: return Geo.edge_key(p, q)
-static func feature_edges(tris: PackedVector3Array) -> PackedVector3Array: return Geo.feature_edges(tris)
-static func unique_verts(tris: PackedVector3Array) -> PackedVector3Array: return Geo.unique_verts(tris)
-
-
 # ---------------- tools ----------------
 # Each tool is its own object in tools/ (T4); they all snap through inference.gd. This section only hands
 # them the cursor, clicks and typed values.
@@ -590,10 +582,6 @@ func tool_click(screen: Vector2) -> void:
 	if tool != "move": tools["move"].last_oid = ""
 	tools[tool].click(screen)
 	_update_vcb()
-
-
-static func _rect_pts(origin: Vector3, x: Vector3, y: Vector3, du: float, dv: float) -> PackedVector3Array:
-	return Geo.rect_points(origin, x, y, du, dv)
 
 
 func _update_tip(screen: Vector2) -> void:
@@ -717,9 +705,6 @@ func _cursor_pos() -> Vector2:
 # ---------------- axes ----------------
 const AXIS_COLORS := Presenter.AXIS_COLORS
 
-static func _axis_vec(ax: int) -> Vector3: return Geo.axis_vector(ax)
-static func reflect_tris(tris: PackedVector3Array, p: Vector3, n: Vector3) -> PackedVector3Array: return Geo.reflect_tris(tris, p, n)
-static func _mirror_tris(tris: PackedVector3Array, ax: int, c: float) -> PackedVector3Array: return Geo.mirror_triangles(tris, ax, c)
 
 # ---------------- history controls ----------------
 func undo() -> void:
