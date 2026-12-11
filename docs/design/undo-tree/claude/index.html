@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Undo Tree Mock-up</title>
+<style>
+:root{
+  --pg-bg:#f4f4f2; --pg-card:#ffffff; --pg-text:#1d1d1f; --pg-quiet:#62626a; --pg-edge:#d8d8dc; --pg-code:#ececef;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --pg-bg:#17171a; --pg-card:#222226; --pg-text:#ececef; --pg-quiet:#a0a0a8; --pg-edge:#38383d; --pg-code:#2c2c31;
+  }
+}
+:root[data-theme="dark"]{
+  --pg-bg:#17171a; --pg-card:#222226; --pg-text:#ececef; --pg-quiet:#a0a0a8; --pg-edge:#38383d; --pg-code:#2c2c31;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--pg-bg);color:var(--pg-text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif}
+main{max-width:1140px;margin:0 auto;padding:28px 16px 80px}
+h1{font-size:26px;margin:0 0 4px;letter-spacing:-.01em}
+h2{font-size:19px;margin:44px 0 6px}
+h3{font-size:15px;margin:22px 0 4px}
+p{margin:6px 0 10px;max-width:74ch}
+.lede{color:var(--pg-quiet);max-width:80ch}
+kbd{font:12px ui-monospace,Menlo,monospace;background:var(--pg-code);border:1px solid var(--pg-edge);border-bottom-width:2px;border-radius:4px;padding:0 5px}
+code{font:13px ui-monospace,Menlo,monospace;background:var(--pg-code);border-radius:4px;padding:1px 4px}
+.pick{border-left:3px solid var(--pg-text);padding:8px 14px;margin:14px 0;background:var(--pg-card);border-radius:0 8px 8px 0;max-width:80ch}
+.figcap{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;margin:26px 0 8px}
+.figcap b{font-size:15px}
+.figcap span{color:var(--pg-quiet);font-size:14px}
+.ctl{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.ctl button{font:12px -apple-system,sans-serif;border:1px solid var(--pg-edge);background:var(--pg-card);color:var(--pg-text);border-radius:6px;padding:3px 9px;cursor:pointer}
+.ctl button[aria-pressed="true"]{background:var(--pg-text);color:var(--pg-bg)}
+.fit{width:100%;overflow:hidden}
+.scaler{transform-origin:0 0;width:1080px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:10px}
+.note{background:var(--pg-card);border:1px solid var(--pg-edge);border-radius:10px;padding:12px 14px}
+.note h3{margin:0 0 4px}
+.note p{font-size:14px;margin:4px 0}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0;font-size:14px}
+.flow .st{background:var(--pg-card);border:1px solid var(--pg-edge);border-radius:8px;padding:6px 10px}
+.flow .ar{color:var(--pg-quiet)}
+ul{margin:4px 0 10px;padding-left:20px;max-width:78ch}
+li{margin:3px 0}
+
+/* ============ Napkin window (its own themes, from viewport/ui.gd) ============ */
+.nk{--t:#1c1c1f;--q:#6e6e73;--later:#8c8c99;--edge:#c4c4c9;--panel:rgba(248,248,249,.97);--btn:#fff;--btnedge:#c4c4c9;
+  --view:#e9e9ea;--grid:rgba(0,0,0,.05);--hover:rgba(0,0,0,.05);--green:#218c45;--red:#bf1a1a;--amber:#c77700;--blue:#1a73ff;
+  --blueA:rgba(26,115,255,.16);--selfill:rgba(26,115,255,.38);--graphite:#38383d;--railbg:rgba(0,0,0,.035);--pop:#fbfbfc;--shadow:0 6px 24px rgba(0,0,0,.14);
+  --plain1:#e4e4e6;--plain2:#cfcfd3;--plain3:#b9b9be;--wood1:#e2c294;--wood2:#c9a473;--wood3:#ad8758;
+  font:13px/1.25 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;color:var(--t)}
+.nk.dark{--t:#ebebed;--q:#9e9ea5;--later:#8e8e98;--edge:#4c4c51;--panel:rgba(43,43,46,.97);--btn:#5c5c61;--btnedge:#5c5c61;
+  --view:#3a3a3e;--grid:rgba(255,255,255,.05);--hover:rgba(255,255,255,.06);--green:#218c45;--red:#ff6b6b;--amber:#ffb340;--blue:#3d8bff;
+  --blueA:rgba(61,139,255,.22);--selfill:rgba(61,139,255,.45);--graphite:#c9c9cf;--railbg:rgba(255,255,255,.04);--pop:#323236;--shadow:0 6px 24px rgba(0,0,0,.5);
+  --plain1:#9a9aa0;--plain2:#7e7e85;--plain3:#66666c;--wood1:#c8a575;--wood2:#a88757;--wood3:#8a6c42}
+.win{width:1080px;height:680px;border-radius:10px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.18);border:1px solid var(--edge);
+  display:grid;grid-template-columns:100%;grid-template-rows:24px 34px 1fr 22px;background:var(--view);position:relative;user-select:none}
+.title{background:var(--panel);display:flex;align-items:center;gap:7px;padding:0 10px;border-bottom:1px solid var(--edge);font-size:12px;color:var(--q)}
+.title i{width:11px;height:11px;border-radius:50%;background:#ff5f57;display:inline-block}
+.title i:nth-child(2){background:#febc2e}.title i:nth-child(3){background:#28c840}
+.title span{margin:0 auto;padding-right:50px}
+.tb{display:flex;align-items:center;gap:4px;padding:0 8px;background:var(--view);overflow:hidden;min-width:0}
+.tb .b{border:1px solid var(--btnedge);background:var(--btn);border-radius:6px;padding:2px 9px;font-size:12px;white-space:nowrap;cursor:default}
+.tb .b.on{background:var(--blueA)}
+.tb .sp{flex:1}
+.body{position:relative;overflow:hidden;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:28px 28px}
+.status{display:flex;align-items:center;gap:14px;padding:0 10px;font-size:11px;color:var(--q);background:var(--panel);border-top:1px solid var(--edge)}
+.status .mid{margin:0 auto}
+.status .ok{color:var(--green)} .status .wait{color:var(--amber)}
+.crumb{position:absolute;top:8px;display:flex;flex-direction:column;gap:4px;z-index:2}
+.crumb div{background:var(--btn);border:1px solid var(--btnedge);border-radius:6px;padding:2px 9px;font-size:12px}
+svg.scene{position:absolute;inset:0;width:100%;height:100%}
+.scene .bd{cursor:pointer}
+.scene .bd polygon{stroke:var(--graphite);stroke-width:.8;stroke-linejoin:round}
+.scene .bd.sel polygon{fill-opacity:1}
+.scene .selo{fill:var(--selfill);stroke:var(--blue);stroke-width:1.2;pointer-events:none}
+
+/* Properties */
+.props{position:absolute;top:8px;bottom:8px;width:290px;background:var(--panel);border:1px solid var(--edge);border-radius:8px;padding:10px 12px;z-index:3;box-shadow:var(--shadow)}
+.props .hd{display:flex;align-items:center;font-size:13px}
+.props .hd .x{margin-left:auto;border:1px solid var(--btnedge);background:var(--btn);border-radius:6px;padding:0 8px;font-size:12px}
+.props h4{margin:8px 0 0;font-size:15px;font-weight:600}
+.props .sub{color:var(--q);font-size:11px;margin-bottom:8px}
+.props .fld{display:flex;gap:6px;align-items:center;margin:3px 0;font-size:12px}
+.props .fld span{width:14px;color:var(--q)}
+.props .fld div{flex:1;border:1px solid var(--edge);border-radius:4px;padding:2px 6px;background:var(--btn)}
+.props .hist{margin-top:12px}
+.props .hist .ht{font-size:12px;margin-bottom:4px}
+.steps{display:flex;flex-wrap:wrap;gap:3px}
+.step{font-size:11px;border:1px solid rgba(128,128,140,.6);border-radius:4px;padding:1px 6px;cursor:pointer;color:var(--later)}
+.step.past{color:var(--t)}
+.step.shown{background:var(--green);border-color:var(--green);color:#fff}
+.step.link,.row.link{box-shadow:0 0 0 1.5px var(--blue)}
+.props .notice{font-size:11px;color:var(--q);margin-top:5px}
+.props .empty{color:var(--q);font-size:12px;margin-top:14px}
+
+/* Resting state: the rail */
+.rail{position:absolute;top:0;bottom:0;width:12px;z-index:4;cursor:pointer;background:var(--railbg);transition:width .12s}
+.rail.l{left:0;border-right:1px solid var(--edge)} .rail.r{right:0;border-left:1px solid var(--edge)}
+.rail:hover,.rail.peek{width:16px}
+.rail svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.railtip{position:absolute;z-index:6;background:var(--pop);border:1px solid var(--edge);border-radius:7px;box-shadow:var(--shadow);padding:6px 10px;font-size:12px;white-space:nowrap;pointer-events:none}
+.railtip .q{color:var(--q)}
+.railtip .now{display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--green);margin-right:5px;vertical-align:0}
+
+/* Open panel */
+.hp{position:absolute;top:8px;bottom:8px;width:272px;background:var(--panel);border:1px solid var(--edge);border-radius:8px;z-index:5;display:flex;flex-direction:column;box-shadow:var(--shadow)}
+.hp .hd{display:flex;align-items:center;gap:4px;padding:7px 8px 6px 12px;border-bottom:1px solid var(--edge)}
+.hp .hd b{font-size:13px}
+.hp .hd .q{color:var(--q);font-size:11px;margin-left:4px;white-space:nowrap}
+.hp .hd .ib{margin-left:auto;display:flex;gap:3px}
+.ib button{border:1px solid var(--btnedge);background:var(--btn);color:var(--t);border-radius:5px;font-size:12px;width:24px;height:20px;padding:0;cursor:pointer;line-height:18px}
+.hp .listwrap{position:relative;flex:1;min-height:0}
+.hp .list{position:absolute;inset:0;overflow-y:auto;padding:4px 0 10px;scrollbar-width:thin}
+.hp .inner{position:relative}
+.hp .foot{border-top:1px solid var(--edge);padding:5px 12px;font-size:11px;color:var(--q);min-height:26px}
+.hp .foot .err{color:var(--red)}
+.row{position:relative;display:flex;align-items:center;height:24px;margin:0 6px 0 4px;border-radius:5px;cursor:pointer;padding-right:6px;white-space:nowrap}
+.row:hover{background:var(--hover)}
+.row .g{flex:none;align-self:stretch;position:relative}
+.row .g svg{position:absolute;inset:0;overflow:visible}
+.row .lab{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.row .lab .v{color:var(--q)}
+.row.future .lab,.row.future .lab .v{color:var(--later)}
+.row.off .lab{color:var(--q)}
+.row.off .lab .v{color:var(--later)}
+.row.now{background:var(--green);color:#fff}
+.row.now .lab .v{color:rgba(255,255,255,.82)}
+.row.now.pending{background:transparent;box-shadow:inset 0 0 0 1.5px var(--green);color:var(--t)}
+.row.now.pending .lab .v{color:var(--q)}
+.row .st{flex:none;margin-left:6px;font-size:11px;display:flex;align-items:center;gap:4px}
+.row .st .ck{opacity:.75}
+.row.now .st .ck{opacity:1}
+.row .st .wait{color:var(--amber);display:flex;align-items:center;gap:4px}
+.spin{width:10px;height:10px;border:1.5px solid var(--amber);border-right-color:transparent;border-radius:50%;animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.saved{display:inline-flex;align-items:center;gap:3px;font-size:10px;border:1px solid currentColor;border-radius:8px;padding:0 5px;opacity:.85;line-height:14px}
+.row.refused{height:44px;align-items:flex-start;padding-top:4px}
+.row.refused .lab{white-space:normal}
+.row.refused .why{display:block;color:var(--red);font-size:11px;line-height:1.3}
+.row.refused .why u{cursor:pointer}
+.row.refused .st{color:var(--red);padding-top:1px}
+.row.fork{height:22px;font-size:11.5px;color:var(--q)}
+.row.fork .chev{display:inline-block;width:11px;font-size:9px}
+.row.fork .mb{margin-left:auto;border:1px solid var(--btnedge);background:var(--btn);color:var(--t);border-radius:5px;font-size:11px;padding:0 6px;cursor:pointer}
+.row.touch::before{content:"";position:absolute;left:-4px;top:5px;bottom:5px;width:3px;border-radius:2px;background:var(--blue)}
+.nowchip{position:absolute;left:10px;right:14px;z-index:3;display:none;background:var(--green);color:#fff;border-radius:12px;padding:3px 10px;font-size:11.5px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nowchip.top{top:4px} .nowchip.bot{bottom:4px}
+.track{position:absolute;right:1px;top:4px;bottom:4px;width:4px;pointer-events:none}
+.track i{position:absolute;right:0;width:7px;height:3px;border-radius:1px;background:var(--green)}
+.pop{position:absolute;left:8px;right:8px;z-index:4;background:var(--pop);border:1px solid var(--edge);border-radius:8px;box-shadow:var(--shadow);padding:8px 10px;font-size:12px;white-space:normal}
+.pop h5{margin:0 0 5px;font-size:12px}
+.pop .opt{display:flex;gap:7px;align-items:baseline;padding:4px 6px;border-radius:5px;cursor:pointer}
+.pop .opt .n{font:11px ui-monospace,Menlo,monospace;color:var(--q)}
+.pop .opt .m{color:var(--q);font-size:11px}
+.pop .opt.hi{background:var(--hover);box-shadow:inset 0 0 0 1px var(--edge)}
+.pop .k{color:var(--q);font-size:10.5px;margin-top:6px;line-height:1.4}
+.pop .mi{display:flex;gap:6px;padding:2px 0}
+.pop .mi .ok{color:var(--t)} .pop .mi .no{color:var(--red)}
+.pop .btns{display:flex;justify-content:flex-end;gap:6px;margin-top:8px}
+.pop .btns button{border:1px solid var(--btnedge);background:var(--btn);color:var(--t);border-radius:6px;font-size:11.5px;padding:2px 9px;cursor:pointer}
+.floatpop{position:absolute;z-index:7;width:250px}
+.toast{position:absolute;z-index:7;background:var(--pop);border:1px solid var(--edge);border-radius:7px;box-shadow:var(--shadow);padding:4px 10px;font-size:12px;white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<h1>Undo tree: Claude's mock-up</h1>
+<p class="lede">H427, for William. The global history: every action on the model, with the paths you left kept as branches (U01). It sits at the window's edge as a thin rail until you want it, then opens as a panel. The windows below are a click-through: click rows, step buttons, the rail; <kbd>⌘Z</kbd>, <kbd>⇧⌘Z</kbd> and <kbd>⌘Y</kbd> work on the last window you touched.</p>
+
+<div class="pick"><b>My pick: the rail and panel on the left.</b> Properties already owns the right. Docked left, the panel and Properties sit side by side and the 3D view keeps the middle; docked right, they stack into one wall and the model gets pushed left. It's also the Mac arrangement: things to go to on the left (Finder's sidebar, Xcode's navigator), the inspector for what's selected on the right. This departs from U01's "right panel" wording, which was written before Properties had grown to a full-height panel (G03 asks for the reason: that's it).</div>
+
+<h2>1. At rest: a rail at the window's edge</h2>
+<p>Twelve pixels down the left edge, under the toolbar. It's a minimap of the path you're on: one tick per action, top to bottom, oldest first. <b>Green tick</b> = where the model is now (green already means "the step being shown" in a board's History: same idea, one level up). Ticks below it are fainter: steps you can redo. A <b>small spur</b> off the side marks each fork with a path you left. That's all it says until you ask.</p>
+<div class="flow">
+  <span class="st">Rail</span><span class="ar">— click the rail, or <kbd>⌘Y</kbd> (Safari's "Show History") →</span>
+  <span class="st">Panel open</span><span class="ar">— <kbd>⌘Y</kbd>, <kbd>Esc</kbd>, <b>‹</b> or <b>×</b> →</span>
+  <span class="st">Rail</span>
+</div>
+<p><b>Ordinary undo never needs it.</b> <kbd>⌘Z</kbd> and <kbd>⇧⌘Z</kbd> work with the panel closed; the green tick just slides one notch on the rail. The one time there's a choice (redo where two futures meet), a small chooser opens next to the tick, not the panel. Hovering the rail widens it and names where you are; nothing restores on hover. Esc closes the panel only once a draft or chooser has nothing left to cancel (U01's Escape order).</p>
+
+<div class="figcap" id="figA"><b>A · At rest</b><span>light · rail on the left · hovered so the label shows. Try <kbd>⌘Z</kbd> here and watch the tick; then <kbd>⇧⌘Z</kbd> twice.</span><div class="ctl" data-for="A"></div></div>
+<div class="fit"><div class="scaler" id="A"></div></div>
+
+<h2>2. Open: the panel</h2>
+<div class="figcap" id="figB"><b>B · Open, docked left (my pick)</b><span>light · Brace selected · two paths you left are open, one with a fork inside it · scrolled to the oldest step, so the green "Now" pin holds the bottom edge</span><div class="ctl" data-for="B"></div></div>
+<div class="fit"><div class="scaler" id="B"></div></div>
+
+<div class="figcap" id="figC"><b>C · Open, docked right</b><span>dark · Board 1 selected (shown at step 2 of 3 by an earlier History visit) · <kbd>⇧⌘Z</kbd> at a fork has opened the chooser</span><div class="ctl" data-for="C"></div></div>
+<div class="fit"><div class="scaler" id="C"></div></div>
+
+<h2>How each part works</h2>
+<div class="notes">
+  <div class="note"><h3>Where you are</h3><p>The row you're on is filled green, white text. Scroll it out of sight and a green <b>Now</b> pin holds the edge it went off, with its label; click the pin to scroll back (it doesn't restore anything). A green mark on the scroll track shows where it is in the list.</p></div>
+  <div class="note"><h3>The path you're on vs the paths you left</h3><p>Your path runs down the left gutter as one solid line, in full-strength text. Steps you could redo continue it dashed and grey. A path you left hangs off its fork as an indented, dotted branch in quiet text, closed by default as one line: "▸ Path you left · 4 steps". A fork inside a branch indents again.</p></div>
+  <div class="note"><h3>Restoring</h3><p>Click any row (on your path, ahead of it, or inside a branch) and the model goes there. The row outlines green with an amber "FreeCAD…" until FreeCAD confirms, then fills. Going into a branch makes it your path; the path you came from folds up as a branch. Clicking ▸/▾ on a branch line only opens or closes it. Hover and scroll never restore.</p></div>
+  <div class="note"><h3>Redo at a fork</h3><p><kbd>⇧⌘Z</kbd> where two futures meet opens a chooser, never a silent pick (U01). The path you came from is first and highlighted, so <kbd>⇧⌘Z</kbd> again (or <kbd>⏎</kbd>) carries on the way you were going and the rhythm isn't broken. <kbd>↑</kbd><kbd>↓</kbd> or <kbd>1</kbd> <kbd>2</kbd> choose, <kbd>Esc</kbd> closes. With the panel shut, the same chooser opens beside the rail.</p></div>
+  <div class="note"><h3>Row states</h3><p>Each state has a shape as well as a colour: <b>✓</b> done; amber spinner + "FreeCAD…" waiting; red <b>✕</b> refused, with its reason under the label and <u>Edit…</u>; and <b>Saved</b> as its own outlined badge on the step the file holds. A step can be done and not saved yet. A refused row is a record of an attempt: clicking it explains, it doesn't restore.</p></div>
+  <div class="note"><h3>Rows read as actions</h3><p>Verb, object, then the value in grey: "Move Brace · 120 mm", "Cut joint into Brace · 2 joints". A board-History visit is one row, "Board 1: History → step 2" (U06). Click a step button in Properties here and the row appears, or updates while you stay in the board. Do it while you're back in the history and the old future becomes a branch: branching, live.</p></div>
+  <div class="note"><h3>A selected board: highlight, not filter</h3><p>Rows that touched the selected board get a blue bar on their edge (blue = selected), and hovering a step button in Properties outlines its row, and back. I didn't filter: a filtered list hides the forks and the Now row, which are what the panel is for, and Properties already shows that board's own list.</p></div>
+  <div class="note"><h3>Merging starts at the branch line (U03, later)</h3><p>An open branch's line has a <b>Merge…</b> button. It opens a preview first (G13): each step of that branch, tried one at a time on the model as it is now (T323 §7), with what's expected to add and what won't and why. Nothing changes until you confirm. It's only drawn here.</p></div>
+</div>
+
+<h2>The hardest thing to make clear</h2>
+<p>How the path you're on reads against the paths you left. Time order wants the branches between the rows where they happened, but that breaks your own path into pieces. What made it readable: one solid line and full-strength text for your path only, every branch shut to a single quiet line by default, and redo-able steps kept on your line (dashed) rather than counted as a branch. Even so, with two branches open (window B) the gutter gets busy; I'd keep branches closed by default and remember what you opened per model.</p>
+
+<h2>Open questions for William</h2>
+<ul>
+  <li><kbd>⌘Y</kbd> for the panel: it's Safari's History key. Alternatives: an item in the View menu with no key, or a History button in the toolbar next to Properties.</li>
+  <li>Should the rail be hideable (View ▸ Hide History Rail) for people who never use it, or is 12 px always fine?</li>
+  <li>Branch order inside a fork: newest first (as drawn) or oldest first?</li>
+</ul>
+</main>
+
+<script>
+"use strict";
+/* ---------------- the shared model: a small table, with three forks ---------------- */
+const N = {}; const ORDER = [];
+function add(id, p, label, o = {}) { N[id] = Object.assign({ id, p, label, kids: [], state: "done", value: "", boards: [] }, o); ORDER.push(id); if (p) N[p].kids.push(id); }
+add("n1", null, "New model", { value: "Table" });
+add("n2", "n1", "Draw rectangle", { value: "900 × 500 mm", boards: ["Top"], step: ["Top", "Rectangle"] });
+add("n3", "n2", "Pull Top", { value: "22 mm", boards: ["Top"], step: ["Top", "Pull"] });
+add("n4", "n3", "New board Leg 1", { value: "45 × 45 × 700 mm" });
+add("n5", "n4", "Copy Leg 1", { value: "3 copies" });
+add("a1", "n5", "Paint 4 linked legs", { value: "White oak", merge: [1, "adds"] });
+add("a2", "a1", "Fillet Top edges", { value: "6 mm", boards: ["Top"], merge: [1, "adds"] });
+add("a3", "a2", "Round over Top", { value: "10 mm", boards: ["Top"] });
+add("a4", "a2", "Chamfer Top edges", { value: "3 mm", boards: ["Top"], merge: [0, "that edge is already rounded"] });
+add("a5", "a4", "Drill 4 holes in Top", { value: "8 mm", boards: ["Top"], merge: [1, "adds"] });
+add("n6", "n5", "New board Brace", { value: "800 × 80 × 20 mm", boards: ["Brace"], step: ["Brace", "New board"] });
+add("b1", "n6", "Move Brace", { value: "90 mm", boards: ["Brace"], merge: [1, "adds"] });
+add("b2", "b1", "Cut joint into Brace", { state: "refused", boards: ["Brace"], reason: "doesn't reach Leg 2 (30 mm short).", merge: [0, "still 30 mm short of Leg 2"] });
+add("n7", "n6", "Move Brace", { value: "120 mm", boards: ["Brace"] });
+add("n8", "n7", "Cut joint into Brace", { value: "2 joints", boards: ["Brace"], step: ["Brace", "Cut joint"] });
+add("n9", "n8", "New board Board 1", { value: "800 × 300 × 18 mm", boards: ["Board 1"], step: ["Board 1", "New board"] });
+add("n10", "n9", "Fillet Board 1 front edge", { value: "6 mm", boards: ["Board 1"], step: ["Board 1", "Fillet"] });
+add("n11", "n10", "Drill 2 holes in Board 1", { value: "8 mm", boards: ["Board 1"], step: ["Board 1", "Drill"] });
+add("n12", "n11", "Board 1: History → step 2", { boards: ["Board 1"], visit: ["Board 1", 2] });
+add("y1", "n12", "Move Board 1", { value: "300 mm", boards: ["Board 1"], merge: [1, "adds"] });
+add("n13", "n12", "Paint 6 boards", { value: "White oak", boards: ["Top", "Brace", "Board 1"] });
+add("x1", "n13", "Cut notches into Board 1", { value: "4 notches", boards: ["Board 1"] });
+add("x2", "x1", "Fillet Brace edges", { value: "3 mm", boards: ["Brace"] });
+add("z1", "n13", "Drill 8 holes in Top", { value: "8 mm", boards: ["Top"], merge: [1, "adds"] });
+
+const S = { active: "n13", choice: { n12: "n13", n13: "x1", a2: "a4" }, pending: null, saved: "n13", seq: 0 };
+
+/* ---------------- tree helpers ---------------- */
+const anc = id => { const a = []; for (let n = id; n; n = N[n].p) a.unshift(n); return a; };
+const isAnc = (a, b) => anc(b).includes(a);
+function spineFrom(id) { const s = [id]; let n = id; for (;;) { const k = N[n].kids; if (!k.length) break; const c = S.choice[n] && k.includes(S.choice[n]) ? S.choice[n] : k[k.length - 1]; s.push(c); n = c; } return s; }
+function mainSpine() { const a = anc(S.active); let n = S.active; for (;;) { const c = S.choice[n]; if (!c || !N[n].kids.includes(c)) break; a.push(c); n = c; } return a; }
+const count = id => 1 + N[id].kids.reduce((s, k) => s + count(k), 0);
+function boardSteps(board) {
+  const path = anc(S.active); const steps = []; let shown = null;
+  for (const id of path) { const n = N[id]; if (n.step && n.step[0] === board) { steps.push({ id, label: n.step[1] }); shown = null; } if (n.visit && n.visit[0] === board) shown = n.visit[1]; }
+  return { steps, shown: shown || steps.length, visitId: path.filter(id => N[id].visit && N[id].visit[0] === board).pop() };
+}
+
+/* ---------------- rows ---------------- */
+function buildRows(inst) {
+  const rows = []; const spine = mainSpine(); let after = false;
+  function emit(sp, chain, main) {
+    sp.forEach((id, i) => {
+      const n = N[id];
+      rows.push({ t: "node", id, chain, col: chain.length - 1, main, after: main && after, now: id === S.active, future: main && after });
+      if (main && id === S.active) after = true;
+      const next = sp[i + 1];
+      const others = n.kids.filter(k => k !== next).reverse();   // newest branch first
+      for (const k of others) {
+        const ch = chain.concat(k);
+        rows.push({ t: "fork", id: k, chain: ch, col: ch.length - 1, after: main && after, open: inst.expanded.has(k) });
+        if (inst.expanded.has(k)) emit(spineFrom(k), ch, false);
+      }
+    });
+  }
+  emit(spine, ["main"], true);
+  // gutter lines
+  rows.forEach((r, i) => {
+    const later = rows.slice(i + 1);
+    r.pass = []; for (let j = 0; j < r.col; j++) r.pass[j] = later.some(o => o.col === j && o.chain[j] === r.chain[j]);
+    const prev = rows.slice(0, i).reverse().find(o => o.col <= r.col);
+    r.above = r.t === "node" && !!prev && prev.col === r.col && prev.chain[r.col] === r.chain[r.col];
+    r.below = later.some(o => o.col === r.col && o.chain[r.col] === r.chain[r.col]) && (later.find(o => o.col <= r.col) || {}).col === r.col;
+  });
+  return rows;
+}
+const LANE = 13, ROWH = { node: 24, refused: 44, fork: 22 };
+function gutter(r, cols, h) {
+  const x = c => 9 + c * LANE, w = 9 + cols * LANE; let s = "";
+  const mainStroke = fut => fut ? 'stroke="var(--later)" stroke-width="1.5" stroke-dasharray="3 3"' : 'stroke="var(--graphite)" stroke-width="2"';
+  const brStroke = 'stroke="var(--later)" stroke-width="1" stroke-dasharray="1.5 2.5"';
+  r.pass.forEach((p, j) => { if (p) s += `<line x1="${x(j)}" y1="0" x2="${x(j)}" y2="${h}" ${j === 0 ? mainStroke(r.after) : brStroke}/>`; });
+  const cx = x(r.col), cy = r.t === "node" && N[r.id].state === "refused" ? 12 : h / 2;
+  const own = r.col === 0 ? mainStroke : () => brStroke;
+  if (r.t === "fork") {
+    const x0 = x(r.col - 1);
+    s += `<path d="M${x0},0 L${x0},${cy - 5} Q${x0},${cy} ${x0 + 5},${cy} L${cx - 3},${cy}" fill="none" ${brStroke}/>`;
+    s += `<rect x="${cx - 3}" y="${cy - 3}" width="6" height="6" transform="rotate(45 ${cx} ${cy})" fill="none" stroke="var(--later)" stroke-width="1"/>`;
+    if (r.below) s += `<line x1="${cx}" y1="${cy + 4}" x2="${cx}" y2="${h}" ${brStroke}/>`;
+  } else {
+    if (r.above) s += `<line x1="${cx}" y1="0" x2="${cx}" y2="${cy}" ${own(r.future && !r.now)}/>`;
+    if (r.below) s += `<line x1="${cx}" y1="${cy}" x2="${cx}" y2="${h}" ${own(r.now || r.future)}/>`;
+    const n = N[r.id];
+    if (n.state === "refused") s += `<path d="M${cx - 3.5},${cy - 3.5} l7,7 M${cx + 3.5},${cy - 3.5} l-7,7" stroke="var(--red)" stroke-width="1.6"/>`;
+    else if (r.now) s += S.pending === r.id ? `<circle cx="${cx}" cy="${cy}" r="5" fill="var(--panel)" stroke="var(--green)" stroke-width="2"/>` : `<circle cx="${cx}" cy="${cy}" r="5.5" fill="#fff"/><circle cx="${cx}" cy="${cy}" r="3.5" fill="var(--green)"/>`;
+    else if (r.main && !r.future) s += `<circle cx="${cx}" cy="${cy}" r="3.2" fill="var(--graphite)"/>`;
+    else s += `<circle cx="${cx}" cy="${cy}" r="${r.main ? 3.2 : 2.6}" fill="var(--panel)" stroke="var(--later)" stroke-width="1.2"/>`;
+  }
+  return `<div class="g" style="width:${w}px"><svg width="${w}" height="${h}">${s}</svg></div>`;
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const SAVED = `<span class="saved"><svg width="9" height="9" viewBox="0 0 10 10"><path d="M1 1h6l2 2v6H1z M3 1v3h4V1 M3 9V6h4v3" fill="none" stroke="currentColor" stroke-width="1"/></svg>Saved</span>`;
+function rowHTML(r, cols, inst) {
+  if (r.t === "fork") {
+    const n = N[r.id], c = count(r.id);
+    const txt = r.open ? `Path you left · ${c} step${c > 1 ? "s" : ""}` : `Path you left · ${c} step${c > 1 ? "s" : ""}: ${esc(n.label)}${c > 1 ? " …" : ""}`;
+    return `<div class="row fork" data-fork="${r.id}" style="height:${ROWH.fork}px">${gutter(r, cols, ROWH.fork)}<span class="lab"><span class="chev">${r.open ? "▼" : "▶"}</span> ${txt}</span>${r.open ? `<button class="mb" data-merge="${r.id}">Merge…</button>` : ""}</div>`;
+  }
+  const n = N[r.id], ref = n.state === "refused", h = ref ? ROWH.refused : ROWH.node;
+  const cls = ["row"]; if (r.now) cls.push("now"); if (r.now && S.pending === r.id) cls.push("pending");
+  if (r.future && !r.now) cls.push("future"); if (!r.main) cls.push("off"); if (ref) cls.push("refused");
+  if (inst.sel && n.boards.includes(inst.sel)) cls.push("touch");
+  let st = "";
+  if (ref) st = "✕";
+  else if (S.pending === r.id) st = `<span class="wait"><span class="spin"></span>FreeCAD…</span>`;
+  else if (!r.future || r.now) st = `<span class="ck">✓</span>`;
+  if (S.saved === r.id && S.pending !== r.id) st = SAVED + st;
+  const lab = `${esc(n.label)}${n.value ? ` <span class="v">· ${esc(n.value)}</span>` : ""}${ref ? `<span class="why">Refused: ${esc(n.reason)} <u data-edit="1">Edit…</u></span>` : ""}`;
+  return `<div class="${cls.join(" ")}" data-id="${r.id}" style="height:${h}px" title="${ref ? "A refused attempt: click to see why" : "Click to go to this step"}">${gutter(r, cols, h)}<span class="lab">${lab}</span><span class="st">${st}</span></div>`;
+}
+
+/* ---------------- 3D sketch (isometric) ---------------- */
+const BOARDS = [
+  { name: "Leg 1", at: "n4", box: [0, 0, 0, 45, 45, 700] },
+  { name: "Leg 4", at: "n5", box: [0, 455, 0, 45, 45, 700] },
+  { name: "Leg 2", at: "n5", box: [855, 0, 0, 45, 45, 700] },
+    { name: "Board 1", at: "n9", box: [50, 100, 250, 800, 300, 18], sel: true },
+  { name: "Brace", at: "n6", box: [50, 460, 120, 800, 20, 80], sel: true },
+  { name: "Leg 3", at: "n5", box: [855, 455, 0, 45, 45, 700] },
+  { name: "Top", at: "n2", box: [0, 0, 700, 900, 500, 22], sel: true, flat: "n3" },
+];
+function scene(inst, w, h) {
+  const s = Math.min(0.32, (h - 40) / 1422, (w - 40) / (1400 * 0.866)), ox = w / 2 - 200 * 0.866 * s, oy = (h - 1422 * s) / 2 + 722 * s;
+  const P = (x, y, z) => [ox + (x - y) * 0.866 * s, oy + (x + y) * 0.5 * s - z * s];
+  const path = anc(S.active); const painted = path.includes("n13"), legsPainted = path.includes("a1");
+  let out = "";
+  for (const b of BOARDS) {
+    if (!path.includes(b.at)) continue;
+    let [x, y, z, dx, dy, dz] = b.box;
+    if (b.flat && !path.includes(b.flat)) dz = 1;
+    if (b.name === "Brace" && path.includes("b1")) z = 90;
+    const wood = painted || (legsPainted && b.name.startsWith("Leg"));
+    const c = wood ? ["var(--wood1)", "var(--wood2)", "var(--wood3)"] : ["var(--plain1)", "var(--plain2)", "var(--plain3)"];
+    const pts = a => a.map(p => P(...p).map(v => v.toFixed(1)).join(",")).join(" ");
+    const top = pts([[x, y, z + dz], [x + dx, y, z + dz], [x + dx, y + dy, z + dz], [x, y + dy, z + dz]]);
+    const fx = pts([[x + dx, y, z], [x + dx, y + dy, z], [x + dx, y + dy, z + dz], [x + dx, y, z + dz]]);
+    const fy = pts([[x, y + dy, z], [x + dx, y + dy, z], [x + dx, y + dy, z + dz], [x, y + dy, z + dz]]);
+    const sel = inst.sel === b.name;
+    out += `<g class="bd" data-board="${b.sel ? b.name : ""}"><polygon points="${top}" fill="${c[0]}"/><polygon points="${fx}" fill="${c[1]}"/><polygon points="${fy}" fill="${c[2]}"/>`;
+    if (sel) out += `<polygon class="selo" points="${top}"/><polygon class="selo" points="${fx}"/><polygon class="selo" points="${fy}"/>`;
+    out += `</g>`;
+  }
+  return `<svg class="scene" viewBox="0 0 ${w} ${h}">${out}</svg>`;
+}
+
+/* ---------------- one window ---------------- */
+const INST = {};
+let last = null;
+function makeInst(key, o) { INST[key] = Object.assign({ key, side: "left", theme: "light", open: true, expanded: new Set(), chooser: null, merge: null, sel: null, notice: "", scroll: null, peek: false, railpop: false, toast: "" }, o); }
+makeInst("A", { open: false, peek: true, sel: "Brace" });
+makeInst("B", { open: true, sel: "Brace", expanded: new Set(["a1", "a3", "b1"]), scroll: "top" });
+makeInst("C", { open: true, side: "right", theme: "dark", sel: "Board 1", scroll: "now", chooser: { at: "n13", hi: 0 } });
+
+function railSVG(inst, hgt) {
+  const sp = mainSpine(); const n = sp.length; const top = 10, bot = hgt - 10, step = Math.min(14, (bot - top) / Math.max(n, 1));
+  let s = ""; const x = inst.side === "left" ? 6 : 6; let nowY = 0;
+  sp.forEach((id, i) => {
+    const y = top + i * step + step / 2; const ahead = sp.indexOf(S.active) < i;
+    if (id === S.active) { nowY = y; s += `<rect x="1" y="${y - 2.5}" width="10" height="5" rx="1.5" fill="var(--green)"/>`; }
+    else s += `<rect x="3" y="${y - 0.75}" width="6" height="1.5" rx=".75" fill="${ahead ? "var(--later)" : "var(--graphite)"}" opacity="${ahead ? 0.5 : 0.55}"/>`;
+    const nxt = sp[i + 1]; const forks = N[id].kids.filter(k => k !== nxt).length;
+    for (let f = 0; f < forks; f++) s += `<path d="M9,${y} l5,${3 + f * 3}" stroke="var(--later)" stroke-width="1.2" fill="none"/>`;
+  });
+  return { svg: `<svg viewBox="0 0 12 ${hgt}" preserveAspectRatio="none" style="${inst.side === "right" ? "transform:scaleX(-1)" : ""}">${s}</svg>`, nowY };
+}
+
+function render(key) {
+  const inst = INST[key]; const host = document.getElementById(key);
+  const prevList = host.querySelector(".list"); const keepScroll = prevList ? prevList.scrollTop : null;
+  const W = 1080, H = 680, bodyH = H - 24 - 34 - 22;
+  const left = inst.side === "left";
+  const railW = 12, hpW = 272, prW = 290;
+  const hpX = inst.open ? (left ? `left:${railW + 6}px` : `right:${8 + prW + 6}px`) : "";
+  const prX = `right:8px`;
+  const viewL = inst.open && left ? railW + 6 + hpW : railW;
+  const viewR = 8 + prW + (inst.open && !left ? hpW + 6 : 0);
+  const sp = mainSpine(); const ai = sp.indexOf(S.active);
+  const forksLeft = ORDER.filter(id => N[id].kids.length > 1).length;
+  const pathsLeft = ORDER.reduce((t, id) => t + Math.max(0, N[id].kids.length - 1), 0);
+
+  // Properties
+  let props = `<div class="hd"><span>Properties</span><span class="x">×</span></div>`;
+  if (inst.sel) {
+    const bs = boardSteps(inst.sel);
+    props += `<h4>${esc(inst.sel)}</h4><div class="sub">Part within Table</div>`;
+    const dims = { Top: ["900 mm", "500 mm", "22 mm"], Brace: ["800 mm", "20 mm", "80 mm"], "Board 1": ["800 mm", "300 mm", "18 mm"] }[inst.sel];
+    ["X", "Y", "Z"].forEach((a, i) => props += `<div class="fld"><span>${a}</span><div>${dims[i]}</div></div>`);
+    if (bs.steps.length) {
+      props += `<div class="hist"><div class="ht">History (Step ${bs.shown} of ${bs.steps.length})</div><div class="steps">`;
+      bs.steps.forEach((st, i) => props += `<span class="step ${i + 1 === bs.shown ? "shown" : i + 1 < bs.shown ? "past" : ""}" data-step="${i + 1}" data-node="${st.id}" title="${i + 1}. ${esc(st.label)}">${esc(st.label)}</span>`);
+      props += `</div>`;
+      if (bs.shown < bs.steps.length) props += `<div class="notice">Viewing step ${bs.shown} of ${bs.steps.length} — new cuts will insert before ${esc(bs.steps[bs.shown].label)}</div>`;
+      props += `</div>`;
+    }
+  } else props += `<div class="empty">Nothing selected. Click Top, Brace or Board 1.</div>`;
+
+  // Panel
+  let panel = "";
+  if (inst.open) {
+    const rows = buildRows(inst); const cols = Math.max(...rows.map(r => r.col)) + 1;
+    let html = rows.map(r => rowHTML(r, cols, inst)).join("");
+    panel = `<div class="hp" style="${hpX}">
+      <div class="hd"><b>History</b><span class="q" title="step ${ai + 1} of ${sp.length} on this path, ${forksLeft} forks">${ai + 1}/${sp.length} · ${forksLeft} forks</span>
+        <span class="ib"><button data-act="undo" title="Undo ⌘Z">↶</button><button data-act="redo" title="Redo ⇧⌘Z">↷</button><button data-act="side" title="Dock on the other side">⇆</button><button data-act="close" title="Close ⌘Y">${left ? "‹" : "›"}</button></span></div>
+      <div class="listwrap"><div class="list"><div class="inner">${html}</div></div><div class="nowchip top"></div><div class="nowchip bot"></div><div class="track"><i></i></div></div>
+      <div class="foot">${inst.notice ? inst.notice : "Click a step to go there. ▶ opens a path you left without going to it."}</div></div>`;
+  }
+
+  // Rail
+  const rs = railSVG(inst, bodyH);
+  const railTip = inst.peek && !inst.open ? `<div class="railtip" style="${left ? "left:20px" : "right:20px"};top:${Math.max(4, rs.nowY - 30)}px"><span class="now"></span><b>${esc(N[S.active].label)}</b> <span class="q">· step ${ai + 1} of ${sp.length}</span><br><span class="q">${pathsLeft} paths you left · click or ⌘Y for History</span></div>` : "";
+  let floatpop = "";
+  if (!inst.open && inst.chooser) floatpop = `<div class="pop floatpop" style="${left ? "left:20px" : "right:20px"};top:${Math.max(4, rs.nowY - 10)}px">${chooserHTML(inst)}</div>`;
+  const toast = inst.toast ? `<div class="toast" style="${left ? "left:20px" : "right:20px"};top:${Math.max(4, rs.nowY - 12)}px">${inst.toast}</div>` : "";
+
+  const pend = !!S.pending;
+  host.innerHTML = `<div class="nk ${inst.theme}"><div class="win">
+    <div class="title"><i></i><i></i><i></i><span>Table.FCStd — Napkin</span></div>
+    <div class="tb">${["Select (Space)", "Paint", "Rectangle (R)", "Circle (C)", "Line (L)", "Push/Pull (P)", "Move (M)"].map((t, i) => `<span class="b ${i === 0 ? "on" : ""}">${t}</span>`).join("")}
+      <span class="b" data-act="undo">Undo (⌘Z)</span><span class="b" data-act="redo">Redo (⇧⌘Z)</span><span class="sp"></span><span class="b">New board (B)</span><span class="b on">Properties</span></div>
+    <div class="body">
+      <div style="position:absolute;top:0;bottom:0;left:${viewL}px;right:${viewR}px">${scene(inst, W - viewL - viewR, bodyH)}</div>
+      <div class="crumb" style="left:${viewL + 8}px"><div>Model</div><div>Table</div></div>
+      <div class="rail ${left ? "l" : "r"} ${inst.peek && !inst.open ? "peek" : ""}" title="History: click or ⌘Y">${rs.svg}</div>
+      ${railTip}${floatpop}${toast}
+      ${panel}
+      <div class="props" style="${prX}">${props}</div>
+    </div>
+    <div class="status"><span>Click a board to select it</span><span class="mid ${pend ? "wait" : "ok"}">${pend ? "FreeCAD is catching up…" : "✓ FreeCAD confirmed"}</span><span>${S.saved === S.active ? "Saved" : "Saving…"}</span></div>
+  </div></div>`;
+
+  if (inst.open) {
+    const list = host.querySelector(".list"), inner = host.querySelector(".inner");
+    if (inst.chooser) placePop(host, inst, inst.chooser.at, chooserHTML(inst));
+    else if (inst.merge) placePop(host, inst, null, mergeHTML(inst), inst.merge);
+    if (inst.scroll === "top") { list.scrollTop = 0; inst.scroll = null; }
+    else if (inst.scroll === "now") { const r = host.querySelector(".row.now"); if (r) list.scrollTop = r.offsetTop - list.clientHeight / 2; inst.scroll = null; }
+    else if (keepScroll !== null) list.scrollTop = keepScroll;
+    const upd = () => nowPin(host, list);
+    list.addEventListener("scroll", upd); upd();
+  }
+  wire(host, inst);
+  fitAll();
+}
+function placePop(host, inst, nodeId, html, forkId) {
+  const inner = host.querySelector(".inner");
+  const r = nodeId ? inner.querySelector(`.row[data-id="${nodeId}"]`) : inner.querySelector(`.row[data-fork="${forkId}"]`);
+  if (!r) return;
+  const d = document.createElement("div"); d.className = "pop"; d.style.top = (r.offsetTop + r.offsetHeight + 3) + "px"; d.innerHTML = html;
+  inner.appendChild(d);
+  inner.style.paddingBottom = (d.offsetHeight + 10) + "px";
+}
+function nowPin(host, list) {
+  const r = host.querySelector(".row.now"); const top = host.querySelector(".nowchip.top"), bot = host.querySelector(".nowchip.bot"), tick = host.querySelector(".track i");
+  if (!r) return;
+  const y = r.offsetTop, h = r.offsetHeight, st = list.scrollTop, ch = list.clientHeight, sh = list.scrollHeight;
+  const txt = `Now: ${N[S.active].label}${N[S.active].value ? " · " + N[S.active].value : ""}`;
+  top.style.display = y + h - 4 < st ? "block" : "none"; top.textContent = "▲ " + txt;
+  bot.style.display = y + 4 > st + ch ? "block" : "none"; bot.textContent = "▼ " + txt;
+  tick.style.top = (Math.min(1, (y + h / 2) / sh) * 100) + "%";
+  [top, bot].forEach(c => c.onclick = () => list.scrollTo({ top: y - ch / 2, behavior: "smooth" }));
+}
+function chooserOpts(inst) { const k = N[inst.chooser.at].kids.slice(); const c = S.choice[inst.chooser.at]; k.sort((a, b) => (b === c) - (a === c)); return k; }
+function chooserHTML(inst) {
+  const opts = chooserOpts(inst);
+  return `<h5>Redo: ${opts.length} ways on from here</h5>` + opts.map((k, i) => {
+    const c = count(k) - 1; return `<div class="opt ${i === inst.chooser.hi ? "hi" : ""}" data-opt="${k}"><span class="n">${i + 1}</span><span>${esc(N[k].label)}${N[k].value ? ` <span class="m">· ${esc(N[k].value)}</span>` : ""}${c ? ` <span class="m">+${c} more</span>` : ""}${k === S.choice[inst.chooser.at] ? ` <span class="m">· the way you came</span>` : ""}</span></div>`;
+  }).join("") + `<div class="k">⇧⌘Z again or ⏎ takes the highlighted one · ↑↓ or 1–${opts.length} to choose · Esc closes</div>`;
+}
+function mergeHTML(inst) {
+  const sp = spineFrom(inst.merge); const ok = sp.filter(id => (N[id].merge || [1])[0]).length;
+  return `<h5>Merge this path into the one you're on?</h5><div class="k" style="margin:0 0 5px">Each step is tried on the model as it is now, one at a time (T323 §7). Preview:</div>` +
+    sp.map(id => { const m = N[id].merge || [1, "adds"]; return `<div class="mi"><span class="${m[0] ? "ok" : "no"}">${m[0] ? "✓" : "✕"}</span><span>${esc(N[id].label)}${m[0] ? "" : `<br><span class="k" style="color:inherit">won't add: ${esc(m[1])}</span>`}</span></div>`; }).join("") +
+    `<div class="btns"><button data-mergex="0">Cancel</button><button data-mergex="1">Merge ${ok} step${ok === 1 ? "" : "s"}</button></div>`;
+}
+
+/* ---------------- actions ---------------- */
+function renderAll() { for (const k in INST) render(k); }
+function go(id, inst, why) {
+  if (N[id].state === "refused") { inst.notice = `<span class="err">✕ ${esc(N[id].label)} was refused: ${esc(N[id].reason)}</span> It never made a model, so there's nothing to go to.`; render(inst.key); return; }
+  const path = anc(id); path.forEach((a, i) => { if (path[i + 1]) S.choice[a] = path[i + 1]; });
+  if (S.active !== id && isAnc(id, S.active)) S.choice[id] = anc(S.active)[anc(id).length];
+  S.active = id; S.pending = id; const seq = ++S.seq;
+  for (const k in INST) { INST[k].chooser = null; INST[k].notice = ""; }
+  inst.notice = why || "";
+  renderAll();
+  setTimeout(() => { if (S.seq !== seq) return; S.pending = null; renderAll(); }, 900);
+  setTimeout(() => { if (S.seq !== seq) return; S.saved = id; renderAll(); }, 1700);
+}
+function undo(inst) {
+  if (inst.chooser) { inst.chooser = null; }
+  const p = N[S.active].p;
+  if (!p) { flash(inst, "This is where the model starts."); return; }
+  S.choice[p] = S.active; go(p, inst); if (!inst.open) flash(inst, "↶ " + esc(N[S.active].label));
+}
+function redo(inst) {
+  if (inst.chooser) { const opts = chooserOpts(inst); go(opts[inst.chooser.hi], inst); return; }
+  const k = N[S.active].kids;
+  if (!k.length) { flash(inst, "Nothing to redo."); return; }
+  if (k.length === 1) { go(k[0], inst); if (!inst.open) flash(inst, "↷ " + esc(N[S.active].label)); return; }
+  inst.chooser = { at: S.active, hi: 0 }; render(inst.key);
+}
+function flash(inst, msg) {
+  if (inst.open) { inst.notice = msg; render(inst.key); return; }
+  inst.toast = msg; inst.peek = false; render(inst.key); clearTimeout(inst.tt); inst.tt = setTimeout(() => { inst.toast = ""; render(inst.key); }, 1400);
+}
+function toggle(inst) { inst.open = !inst.open; inst.chooser = null; inst.merge = null; inst.peek = false; inst.toast = ""; if (inst.open) inst.scroll = "now"; render(inst.key); }
+let visitN = 0;
+function visit(board, step, inst) {
+  const a = N[S.active];
+  if (a.visit && a.visit[0] === board) {               // U06: clicks while you stay in the board are one action
+    a.visit = [board, step]; a.label = `${board}: History → step ${step}`; S.pending = a.id; const seq = ++S.seq; renderAll();
+    setTimeout(() => { if (S.seq !== seq) return; S.pending = null; renderAll(); }, 700); return;
+  }
+  const id = "v" + (++visitN);
+  add(id, S.active, `${board}: History → step ${step}`, { boards: [board], visit: [board, step] });
+  const forked = N[S.active].kids.length > 1;
+  go(id, inst, forked ? "New action while back in the history: the old future is kept as a path you left." : "");
+}
+function wire(host, inst) {
+  const on = (sel, fn) => host.querySelectorAll(sel).forEach(e => e.addEventListener("click", ev => { ev.stopPropagation(); last = inst; fn(e, ev); }));
+  host.addEventListener("pointerdown", () => last = inst);
+  on(".row[data-id]", e => go(e.dataset.id, inst));
+  on(".row[data-fork]", e => { const k = e.dataset.fork; inst.expanded.has(k) ? inst.expanded.delete(k) : inst.expanded.add(k); inst.merge = null; render(inst.key); });
+  on("[data-merge]", e => { inst.merge = inst.merge === e.dataset.merge ? null : e.dataset.merge; inst.chooser = null; render(inst.key); });
+  on("[data-mergex]", e => { inst.notice = e.dataset.mergex === "1" ? "Merging is later work (U03): this is only where it starts." : ""; inst.merge = null; render(inst.key); });
+  on("[data-opt]", e => go(e.dataset.opt, inst));
+  on("[data-edit]", () => { inst.notice = "Edit… would open the refused action with its values, to change and try again (a new attempt, U01)."; render(inst.key); });
+  on("[data-act]", e => ({ undo: () => undo(inst), redo: () => redo(inst), side: () => { inst.side = inst.side === "left" ? "right" : "left"; render(inst.key); syncCtl(); }, close: () => toggle(inst) })[e.dataset.act]());
+  on(".rail", () => toggle(inst));
+  on(".bd", e => { inst.sel = e.dataset.board || null; render(inst.key); });
+  on(".step", e => visit(inst.sel, +e.dataset.step, inst));
+  host.querySelectorAll(".step").forEach(b => {
+    b.addEventListener("mouseenter", () => { b.classList.add("link"); const r = host.querySelector(`.row[data-id="${b.dataset.node}"]`); if (r) r.classList.add("link"); });
+    b.addEventListener("mouseleave", () => host.querySelectorAll(".link").forEach(x => x.classList.remove("link")));
+  });
+  host.querySelectorAll(".row[data-id]").forEach(r => {
+    r.addEventListener("mouseenter", () => { const b = host.querySelector(`.step[data-node="${r.dataset.id}"]`); if (b) { b.classList.add("link"); r.classList.add("link"); } });
+    r.addEventListener("mouseleave", () => host.querySelectorAll(".link").forEach(x => x.classList.remove("link")));
+  });
+  const rail = host.querySelector(".rail");
+  rail.addEventListener("mouseenter", () => { if (!inst.open && !inst.peek && !inst.toast) { inst.peek = true; render(inst.key); } });
+}
+document.addEventListener("keydown", ev => {
+  const inst = last || INST.B; const mod = ev.metaKey || ev.ctrlKey;
+  if (mod && ev.key.toLowerCase() === "z") { ev.preventDefault(); ev.shiftKey ? redo(inst) : undo(inst); return; }
+  if (mod && ev.key.toLowerCase() === "y") { ev.preventDefault(); toggle(inst); return; }
+  if (inst.chooser) {
+    const n = chooserOpts(inst).length;
+    if (ev.key === "ArrowDown") { inst.chooser.hi = (inst.chooser.hi + 1) % n; render(inst.key); ev.preventDefault(); }
+    else if (ev.key === "ArrowUp") { inst.chooser.hi = (inst.chooser.hi + n - 1) % n; render(inst.key); ev.preventDefault(); }
+    else if (ev.key === "Enter") redo(inst);
+    else if (/^[1-9]$/.test(ev.key) && +ev.key <= n) { inst.chooser.hi = +ev.key - 1; redo(inst); }
+    else if (ev.key === "Escape") { inst.chooser = null; render(inst.key); }
+    return;
+  }
+  if (ev.key === "Escape") { if (inst.merge) { inst.merge = null; render(inst.key); } else if (inst.open) toggle(inst); }
+});
+
+/* ---------------- page controls and fitting ---------------- */
+function syncCtl() {
+  document.querySelectorAll(".ctl").forEach(c => {
+    const inst = INST[c.dataset.for];
+    c.innerHTML = [["open", "Open", inst.open], ["open", "At rest", !inst.open], ["side", "Left", inst.side === "left"], ["side", "Right", inst.side === "right"], ["theme", "Light", inst.theme === "light"], ["theme", "Dark", inst.theme === "dark"]]
+      .map(([k, t, p]) => `<button data-k="${k}" data-v="${t}" aria-pressed="${p}">${t}</button>`).join("");
+    c.querySelectorAll("button").forEach(b => b.onclick = () => {
+      const v = b.dataset.v;
+      if (b.dataset.k === "open") { if ((v === "Open") !== inst.open) toggle(inst); }
+      if (b.dataset.k === "side") inst.side = v.toLowerCase();
+      if (b.dataset.k === "theme") inst.theme = v.toLowerCase();
+      render(inst.key); syncCtl();
+    });
+  });
+}
+function fitAll() {
+  document.querySelectorAll(".fit").forEach(f => {
+    const sc = f.firstElementChild; const k = Math.min(1, f.clientWidth / 1082);
+    sc.style.transform = `scale(${k})`; f.style.height = (682 * k) + "px";
+  });
+}
+window.addEventListener("resize", fitAll);
+renderAll(); syncCtl();
+if (location.hash.startsWith("#only-")) {   // for screenshots: show one window alone
+  const k = location.hash.slice(6);
+  document.querySelectorAll("main > *").forEach(e => { if (e.id !== "fig" + k && !e.contains(document.getElementById(k))) e.style.display = "none"; });
+  fitAll();
+}
+document.addEventListener("click", () => syncCtl());
+</script>
+</body>
+</html>
