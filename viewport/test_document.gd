@@ -154,6 +154,108 @@ func _test_add_op() -> void:
 		amended.id == next.id and d.counters.r == 4 and d.seq == before_cancel)
 
 
+func _test_history_tree() -> void:
+	var t := make()
+	var d: Document = t[0]
+	var c: FakeClient = t[1]
+	var seen: Dictionary = t[2]
+	var a := d.add_op("rect", {"size": [100, 50]}, false)
+	var old_body := d.next_id("b")
+	var b := d.add_op("new_board", {"body": old_body, "target": {"rect": a.id}, "distance": 18}, false)
+	var move := d.add_op("move", {"targets": [old_body], "vector": [120, 0, 0]}, false)
+	var expected := d.ops.duplicate(true)
+	move.vector[0] = 999
+	d.undo()
+	var first_request := d.seq
+	d.undo()
+	var new_body := d.next_id("b")
+	var other := d.add_op("new_board", {"body": new_body, "target": {"rect": a.id}, "distance": 32}, false)
+	check("A, D on the rail and one future left at A", d.history_tree.rail_path() == ["", a.id, other.id]
+		and d.history_tree.nodes[a.id].children == [b.id, other.id])
+	check("the next board reserves a different ID", new_body != old_body and d.reserved_ids.has(old_body))
+	check("restoring a path left behind recovers A, B and C with a deep copy",
+		d.restore(move.id) and d.ops == expected and d.ops[1].body == old_body)
+	check("switching paths keeps the branch it just left", d.history_tree.restorable(other.id))
+	d.restore(other.id)
+	var latest := d.seq
+	d.on_sync_reply({"ok": false, "seq": first_request, "error": "an older restore failed"})
+	check("two rapid restores send the newest path and suppress the older error",
+		seen.synced.is_empty() and seen.failed.is_empty() and c.last().seq == latest and c.last().oplog.ops == [a, other])
+	d.on_sync_reply(reply(d, [a.id, b.id], first_request))
+	d.on_sync_reply(reply(d, [a.id, other.id], latest))
+	check("the second restore alone confirms", seen.synced.size() == 1 and d.history_confirmed == other.id)
+	d.undo()
+	check("undo records the preferred child at a fork", d.can_redo() and d.take_redo() == other)
+	d.undo()
+	d.history_tree.nodes[a.id].preferred = ""
+	check("redo cannot silently choose between unpreferred futures", not d.can_redo() and d.take_redo().is_empty())
+	d.restore(move.id)
+	var count := d.history_tree.nodes.size()
+	check("typed Move takes its tip aside for redrawing", d.begin_amend(move.id) and d.ops.size() == 2)
+	var new_move := d.add_op("move", {"id": move.id, "targets": [old_body], "vector": [160, 0, 0]}, false)
+	check("typed Move changes the same node without adding a row or losing the other path",
+		d.history_tree.nodes.size() == count and d.history_tree.current == move.id
+		and d.history_tree.nodes[move.id].op == new_move and d.history_tree.nodes[move.id].op.vector == [160, 0, 0]
+		and d.history_tree.restorable(other.id))
+
+	t = make(); d = t[0]
+	a = d.add_op("rect", {}, false)
+	var rejected := d.add_op("move", {"targets": ["b1"], "vector": [1, 0, 0]}, false)
+	var offshoot := d.add_op("rect", {}, false)
+	d.undo()
+	var dependent := d.add_op("rect", {}, false)
+	var independent := d.add_op("rect", {}, false)
+	d.reject(rejected.id, "missing board", 1000)
+	check("a rejection can't be restored while the red wave plays", not d.history_tree.restorable(offshoot.id))
+	d.remove_ops([rejected.id, dependent.id])
+	check("rejection deletes the failed path and preserves independent work",
+		d.ops == [a, independent] and d.history_tree.rail_path() == ["", a.id, independent.id]
+		and not d.history_tree.nodes.has(rejected.id) and not d.history_tree.nodes.has(offshoot.id)
+		and not d.history_tree.nodes.has(dependent.id))
+
+	t = make(); d = t[0]
+	a = d.add_op("rect", {}, false)
+	rejected = d.add_op("move", {"targets": ["b1"], "vector": [1, 0, 0]}, false)
+	independent = d.add_op("rect", {}, false)
+	d.reject(rejected.id, "missing board", 1000)
+	d.undo()
+	check("undo during a red wave prunes the failed node and can redo the independent action",
+		d.ops == [a] and not d.history_tree.nodes.has(rejected.id)
+		and d.take_redo() == independent and d.ops == [a, independent])
+
+	t = make(); d = t[0]
+	a = d.add_op("rect", {}, false)
+	var first := d.scrub_board("b1", 2, 4)
+	var abandoned := d.scrub_board("b1", 1, 2)
+	d.undo()
+	var last := d.scrub_board("b1", 3, 2)
+	d.merge_board_scrubs("")
+	check("leaving a board merges its clicks and discards abandoned clicks from this visit",
+		d.history_tree.rail_path() == ["", a.id, last.id] and d.history_tree.nodes[last.id].op.prev_step == 4
+		and not d.history_tree.nodes.has(first.id) and not d.history_tree.nodes.has(abandoned.id)
+		and d.history_tree.nodes[a.id].children == [last.id])
+	d.on_opened({"ops": [a, b, move], "undo_floor": 1}, true)
+	check("reopening starts one path at the file's undo floor",
+		d.history_tree.rail_path() == ["", b.id, move.id] and not d.history_tree.nodes.has(a.id)
+		and d.restore("") and d.ops == [a] and d.at_undo_floor())
+
+
+	t = make(); d = t[0]
+	var older := {"id": "pp1", "type": "new_board", "body": "b1", "target": {"rect": "r1"}, "distance": 18}
+	var newer := {"id": "pp1", "type": "push_pull", "target": {"face": {"body": "b1"}}, "distance": -5}
+	d.on_opened({"ops": [older, newer]}, true)
+	var nodes := d.history_tree.path_to(d.history_tree.current)
+	check("legacy repeated op IDs build distinct nodes without rewriting the saved ops",
+		nodes.size() == 2 and nodes[0] != nodes[1] and d.ops == [older, newer])
+	d.undo()
+	check("undo and redo identify each legacy step despite its repeated op ID",
+		d.ops == [older] and d.take_redo() == newer and d.ops == [older, newer])
+	d.sync()
+	d.on_sync_reply(reply(d, ["pp1"], d.in_flight_seq))
+	d.on_sync_reply(reply(d, ["pp1", "pp1"], d.in_flight_seq))
+	check("confirmation identifies the later legacy node by position", d.history_confirmed == nodes[1])
+
+
 func _init() -> void:
 	hello_contracts = WorkerData.hello().get("op_contracts", {})
 	_test_add_op()
@@ -293,7 +395,9 @@ func _init() -> void:
 	var back: Dictionary = d.take_redo()
 	check("redo brings back the most recent undo first", back["id"] == "r2" and d.ops.size() == 2)
 	d.ops.append(op("r9"))
-	check("a new action ends redo", not d.can_redo() and d.take_redo().is_empty() and d.redo_stack.is_empty())
+	check("a new leaf has nothing to redo", not d.can_redo() and d.take_redo().is_empty())
+
+	_test_history_tree()
 
 	# --- remove several: one resync ---
 	t = make(); d = t[0]; c = t[1]; seen = t[2]

@@ -212,7 +212,7 @@ func _amend_last_rect(txt: String) -> void:
 	if w < GEOMETRY_TOLERANCE_MM or h < GEOMETRY_TOLERANCE_MM: return
 	var oid := last_oid
 	var meta := last_meta.duplicate()
-	ctx.document.remove(oid, false)
+	if not ctx.document.begin_amend(oid): return
 	state = {"origin": meta["origin"], "n": meta["n"], "x": meta["x"], "y": meta["y"],
 		"on": meta["on"], "du": meta["du"], "dv": meta["dv"], "rotated": meta.get("rotated", false)}
 	commit_rect(w * float(meta["su"]), h * float(meta["sv"]), oid)

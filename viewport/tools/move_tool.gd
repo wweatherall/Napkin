@@ -889,7 +889,7 @@ func _amend_last_move(txt: String) -> bool:
 	var was: Dictionary = memo.get(op["id"], {})
 	if was.is_empty(): return false     # nothing to redo the move from: leave it as it is
 	var was_copy: bool = op["copy"]
-	ctx.document.remove(last_oid)
+	if vec.length() < GEOMETRY_TOLERANCE_MM or not ctx.document.begin_amend(last_oid): return false
 	copy = was_copy
 	state = {"active": false, "body": body, "tris": was["tris"], "ref": was["ref"], "cut": was.get("cut", {}), "unit": was.get("unit", {"id": body, "kind": "board", "bodies": [body]})}
 	commit_move(vec, count, divide, op["id"])

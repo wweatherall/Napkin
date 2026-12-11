@@ -854,3 +854,7 @@
 ### 2026-12-10 21:55 — H428 (codex, 01a26332-b204-73e0-a4c1-8d4e2aecb177, first submit)
 - **How was working on this job in our code base?** The brief named the exact history and palette sections I needed. William’s update arrived before the interaction was wired, so the collapsed tab could drive the design.
 - **Any improvements you can think of?** For another offline design job, keep a small browser-check recipe with the job workflow. Testing from file and capturing both states caught layout issues without involving Godot.
+
+### 2026-12-10 22:34 — H429 (codex, 01a2634b-daac-71f0-b1e3-c372e3cc571b, first submit)
+- **How was working on this job in our code base?** The branch and rail acceptance checks gave an effective path from the mock-up to a working viewport feature. The stock-frame export already supplied the name the rail needed.
+- **Any improvements you can think of?** Include old journals with repeated op IDs in the reading path for history work. The existing Push/Pull fixture exposed this compatibility case during the six-lane run.

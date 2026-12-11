@@ -1,9 +1,9 @@
 extends Node
 ## The document controller (A31, T39) owns the op list and records new actions through add_op (T184).
 ## It owns the model path, the ops, ID reservations and friendly counters, request numbering, which ops FreeCAD has confirmed, the undo floor,
-## the redo stack and the save revisions. Tools add ops, draw, and call sync(); FreeCAD's replies come in here and
+## the history tree and the save revisions. Tools add ops, draw, and call sync(); FreeCAD's replies come in here and
 ## go out as signals. It knows nothing of meshes, shaders or the camera: main.gd draws what the signals say.
-## Undo and (later) branching history (U01, T36) go through here.
+## Undo and branching history (U01, T36) go through here.
 ##
 ## `next_id(prefix)` is the only ID allocator (`<prefix><friendly serial>_<32 hex>`, checked against `reserved_ids`,
 ## which outlive undo, rejection, reload and reopen and are cleared only by `reset`). `board_name`/`readable_ids` strip
@@ -14,10 +14,12 @@ extends Node
 ## main.gd routes replies by cmd: lifecycle replies (flush, hello, bye, quit) and length replies never touch sync
 ## state. New asynchronous work must keep this discipline. A sync's confirmation is never proof of durability; only
 ## `saved` is. After an outside save, only a sync that succeeds triggers A39.
-## `redo_stack` is linear and in-memory only; any other change ends it. `save_error` holds failed-save reasons until `saved`.
+## `save_error` holds failed-save reasons until `saved`.
 ## Entry points: sync, on_sync_reply, on_opened, on_saved, on_save_check, on_outside_save, on_link_up, reset, open, remove_op(s),
 ## undo, take_redo, add_op, scrub_board, merge_board_scrubs, next_id, reserve_values, restore_counters, reject, rejected_ids.
 
+signal history_selected             # a kept path was selected; rebuild what it draws before sync
+signal history_changed              # the tree or its selected path changed
 signal sync_started                 # a new desired state is on its way to FreeCAD (sync())
 signal sent(seq_no: int)            # a sync request left, with this seq
 signal synced(resp: Dictionary)     # FreeCAD's answer for the current state (nothing newer waiting)
@@ -49,7 +51,13 @@ const OP_PREFIXES := {
 	"set_material": "sm", "turn_grain": "tg", "hide": "hd", "delete": "del", "set_board_tip": "st",
 }
 
+const HistoryTree := preload("res://history_tree.gd")
+
 var ops: Array = []
+var history_tree := HistoryTree.new()
+var _history_size := 0
+var _amending := ""
+var _scrub_ids: Array[String] = []
 var counters := {"a": 0, "b": 0}    # assembly and board IDs; op counters come from OP_PREFIXES
 # Reservations outlive undo, rejected actions and abandoned futures; only reset() changes documents.
 var reserved_ids := {}
@@ -66,6 +74,9 @@ var last_sync_ms := 0
 var undo_floor := 0                 # ops before this came from a file FreeCAD has since edited
 var scrub_run_start := -1           # U06: where this visit's History clicks began in `ops` (-1: none since the last leave)
 var confirmed_ids := {}             # op ids FreeCAD has already confirmed
+var board_labels := {}              # last seen display label per board ID, including boards on other paths
+var history_confirmed := ""         # last accepted history node
+var history_pending := false       # the selected path is on its way to FreeCAD
 var confirmed_boards: Variant = null  # last accepted list, including across a worker restart
 var opened := false                 # the worker has answered our "open"
 var start_fresh := false            # tests: the first open starts the file empty
@@ -85,12 +96,6 @@ var _outside_command := ""          # the resolution request in flight
 var _next_outside := {}            # newer notice received while a choice is in flight
 var _ops_at_reload := -1             # ops past this were drawn after the reload left
 var dropped: Array = []             # the ops the last reload took out (FreeCAD's save didn't have them; T65)
-
-# Linear redo (T31), until branch history (U01) keeps the paths you leave: each undo puts its action here with the
-# action list it left behind. Redo puts it back only while the list is still that one, so any new action (or an
-# amend, a rejection, another model) ends redo, as in SketchUp.
-var redo_stack: Array = []          # [{"op", "key": ops key right after its undo}], newest last
-
 
 func _init() -> void:
 	for prefix in OP_PREFIXES.values(): counters[prefix] = 0
@@ -114,6 +119,8 @@ func oplog() -> Dictionary:
 
 # ---------------- sync ----------------
 func sync() -> void:
+	_ensure_history()
+	history_pending = true
 	seq += 1
 	dirty = true
 	sync_started.emit()
@@ -154,7 +161,10 @@ func on_sync_reply(resp: Dictionary) -> void:
 	in_flight = false
 	var ok: bool = resp.get("ok", false)
 	if not ok:
-		sync_failed.emit(str(resp.get("error", "?")))
+		if not dirty and seq_of(resp) == seq:
+			history_pending = false
+			history_changed.emit()
+			sync_failed.emit(str(resp.get("error", "?")))
 		if not outside.is_empty():
 			dirty = true
 			outside["hold_sync"] = true
@@ -162,13 +172,24 @@ func on_sync_reply(resp: Dictionary) -> void:
 	elif not dirty and (seq_of(resp) == seq or _outside_command == "keep_mine"):
 		var res: Dictionary = resp["result"]
 		confirmed_boards = res.get("boards", [])
-		for o in res["ops"]:
-			if o["status"] == "ok": confirmed_ids[o["id"]] = true
+		_read_board_labels(confirmed_boards)
+		history_confirmed = HistoryTree.ROOT
+		var path := history_tree.path_to(history_tree.current)
+		var statuses: Array = res.ops
+		for i in statuses.size():
+			var o: Dictionary = statuses[i]
+			if o.status == "ok":
+				confirmed_ids[o.id] = true
+				var step := i - undo_floor
+				if step >= 0 and step < path.size() and history_tree.nodes[path[step]].op.id == o.id:
+					history_confirmed = path[step]
+		history_pending = false
 		if res.get("how", "nothing") != "nothing":
 			pending_rev = maxi(pending_rev, int(res.get("rev", 0)))
 			save_changed.emit()
 		last_sync_ms = Time.get_ticks_msec() - int(sent_at.get(seq, Time.get_ticks_msec()))
 		synced.emit(resp)
+		history_changed.emit()
 	if dirty and not in_flight:
 		_send()
 	elif not in_flight:
@@ -361,7 +382,8 @@ func on_reload_reply(resp: Dictionary) -> void:
 	undo_floor = int(resp.get("undo_floor", 0))
 	saved_rev = int(resp.get("rev", 0)); pending_rev = saved_rev
 	save_error = ""
-	redo_stack.clear()
+	_reset_history()
+	_read_board_labels(confirmed_boards)
 	dropped = resp.get("dropped", [])
 	restore_counters()
 	for o in resp.get("ops", []): confirmed_ids[o["id"]] = true
@@ -428,6 +450,8 @@ func on_opened(resp: Dictionary, adopt: bool) -> void:
 	ops = resp.get("ops", [])
 	_reserved_ops_count = 0
 	undo_floor = int(resp.get("undo_floor", 0))
+	_reset_history()
+	history_confirmed = history_tree.current
 	restore_counters()
 	for op in ops: confirmed_ids[op["id"]] = true     # already in the file: no wave
 
@@ -447,12 +471,12 @@ func reset() -> void:
 	confirmed_ids.clear()
 	reserved_ids.clear()
 	_reserved_ops_count = 0
-	ops.clear()
-	redo_stack.clear()
-	scrub_run_start = -1
+	ops = []
+	board_labels.clear()
+	undo_floor = 0
+	_reset_history()
 	_rejected.clear()
 	for k in counters: counters[k] = 0
-	undo_floor = 0
 
 
 func open(path: String, fresh: bool) -> void:
@@ -467,11 +491,12 @@ func add_op(type: String, fields: Dictionary, sync_now := true) -> Dictionary:
 	if not OP_PREFIXES.has(type):
 		push_error("Document.add_op: unknown op type \"%s\"" % type)
 		return {}
+	_ensure_history()
 	var op := fields.duplicate(true)
 	var id: String = op.get("id", "")
 	if id == "":
 		id = next_id(OP_PREFIXES[type])
-	elif not reserved_ids.has(id) or not op_of(id).is_empty():
+	elif not reserved_ids.has(id) or (history_tree.nodes.has(id) and id != _amending) or not op_of(id).is_empty():
 		push_error("Document.add_op: cannot reuse op ID \"%s\"" % id)
 		return {}
 	if id == "": return {}
@@ -479,10 +504,19 @@ func add_op(type: String, fields: Dictionary, sync_now := true) -> Dictionary:
 	op["id"] = id
 	op["type"] = type
 	ops.append(op)
+	if id == _amending:
+		history_tree.amend(id, op)
+		history_tree.select(id)
+	else:
+		history_tree.append(op)
+	_amending = ""
+	if type == "set_board_tip" and scrub_run_start >= 0: _scrub_ids.append(id)
+	_history_size = ops.size()
 	_reserve_op(op)
 	if _reserved_ops_count == ops.size() - 1:
 		_reserved_ops_count = ops.size()
 	op_added.emit(op)
+	history_changed.emit()
 	if sync_now: sync()
 	return op
 
@@ -500,7 +534,7 @@ func _merge_scrubs_before_edit() -> void:
 	"""An ordinary op is about to follow this visit's run of History clicks (H425): the run becomes one action first,
 	as on leaving the board, and the clicks after the edit start a new run. Nothing is under the run yet, so the
 	merge needs no sync of its own: the edit's sync carries it."""
-	if scrub_run_start < 0 or ops.is_empty() or ops.back().get("type", "") != "set_board_tip": return
+	if scrub_run_start < 0: return
 	merge_board_scrubs("", false)
 
 
@@ -515,7 +549,14 @@ func merge_board_scrubs(keep_body: String, resync := true) -> void:
 	if tip and body == keep_body: return
 	var start := scrub_run_start
 	scrub_run_start = -1
-	if not tip or start < 0: return
+	var visit := _scrub_ids.duplicate()
+	_scrub_ids.clear()
+	if start < 0: return
+	for id in visit:
+		if history_tree.nodes.has(id) and op_of(id).is_empty():
+			history_tree.erase(id)
+	history_changed.emit()
+	if not tip: return
 	var first := ops.size() - 1
 	while first - 1 >= maxi(undo_floor, start) and ops[first - 1].get("type", "") == "set_board_tip" \
 			and str(ops[first - 1].get("body", "")) == body:
@@ -526,6 +567,7 @@ func merge_board_scrubs(keep_body: String, resync := true) -> void:
 	for i in range(first, ops.size()): ids.append(ops[i]["id"])
 	if int(ops[first].get("prev_step", -1)) != int(last["step"]):
 		last["prev_step"] = ops[first]["prev_step"]     # viewport-only: the last click stays, already on the board
+		if history_tree.nodes.has(last.id): history_tree.amend(last.id, last)
 		ids.pop_back()
 	if resync:
 		remove_ops(ids)
@@ -537,19 +579,65 @@ func replace_ops(loaded: Array) -> void:
 	"""Install a loaded list (also used by the viewport test harness)."""
 	ops = loaded
 	_reserved_ops_count = 0
+	_reset_history()
+
+
+func _reset_history() -> void:
+	history_tree.reset(ops, undo_floor)
+	_history_size = ops.size()
+	_amending = ""
+	scrub_run_start = -1
+	_scrub_ids.clear()
+	history_confirmed = HistoryTree.ROOT
+	history_pending = false
+	history_changed.emit()
+
+
+func _ensure_history() -> void:
+	# Recorded tests can seed ops directly; keep their existing prefix and ingest only the appended fixture.
+	if _history_size == ops.size(): return
+	var tip: Dictionary = history_tree.nodes[history_tree.current].get("op", {})
+	if _history_size > ops.size() or (_history_size > undo_floor and ops[_history_size - 1].id != tip.get("id", "")):
+		_reset_history()
+	else:
+		for i in range(maxi(undo_floor, _history_size), ops.size()):
+			history_tree.append(ops[i])
+		_history_size = ops.size()
+		_ensure_ops_reserved()
+		history_changed.emit()
+
+
+func _read_board_labels(boards: Array) -> void:
+	for board in boards:
+		var frame = board.get("stock_frame")
+		if frame is Dictionary and not str(frame.get("label", "")).is_empty():
+			board_labels[board.id] = frame.label
 
 
 func remove_op(oid: String, resync := true) -> void:
-	"""Remove one op (undo, or FreeCAD rejected it) and resync."""
+	"""Delete an action, keeping the active suffix and discarding forks that depended on it."""
+	_ensure_history()
 	var idx := -1
-	for i in ops.size():
-		if ops[i]["id"] == oid: idx = i
-	if idx < 0: return
+	for i in range(undo_floor, ops.size()):
+		if ops[i]["id"] == oid:
+			idx = i
+			break
+	if idx < 0:
+		if history_tree.nodes.has(oid) and oid != HistoryTree.ROOT:
+			history_tree.erase(oid)
+			history_changed.emit()
+		return
 	var op: Dictionary = ops[idx]
+	var path := history_tree.path_to(history_tree.current)
+	var step := idx - undo_floor
+	var next: String = path[step + 1] if step + 1 < path.size() else HistoryTree.ROOT
+	history_tree.erase(path[step], next)
 	ops.remove_at(idx)
-	_reserved_ops_count = mini(_reserved_ops_count, ops.size())
+	_history_size = ops.size()
+	_reserved_ops_count = mini(_reserved_ops_count, idx)
 	confirmed_ids.erase(oid)
 	op_removed.emit(op)
+	history_changed.emit()
 	if resync: _after_removal()
 
 
@@ -565,29 +653,86 @@ func _after_removal() -> void:
 
 
 func at_undo_floor() -> bool:
-	return not ops.is_empty() and ops.size() <= undo_floor
+	return undo_floor > 0 and ops.size() <= undo_floor
+
+
+func history_blocked() -> bool:
+	return _ops_at_reload >= 0
 
 
 func undo() -> void:
-	if ops.is_empty() or at_undo_floor(): return
-	var op: Dictionary = ops.back().duplicate(true)
-	if not redo_stack.is_empty() and redo_stack.back()["key"] != ops_key(ops): redo_stack.clear()
-	remove_op(op["id"])
-	redo_stack.append({"op": op, "key": ops_key(ops)})
+	_ensure_history()
+	if history_tree.current == HistoryTree.ROOT: return
+	var parent: String = history_tree.nodes[history_tree.current].parent
+	while not history_tree.restorable(parent):
+		parent = history_tree.nodes[parent].parent
+	restore(parent)
 
 
 func can_redo() -> bool:
-	return not redo_stack.is_empty() and redo_stack.back()["key"] == ops_key(ops)
+	_ensure_history()
+	return not history_blocked() and history_tree.redo_child(history_tree.current) != HistoryTree.ROOT
 
 
 func take_redo() -> Dictionary:
-	"""Put the last undone action back in the list (no sync yet: the caller draws it first). {} if redo is over."""
-	if not can_redo():
-		redo_stack.clear()
-		return {}
-	var op: Dictionary = redo_stack.pop_back()["op"]
-	ops.append(op)
-	return op
+	"""Select the preferred future (no sync yet: the caller draws it first)."""
+	if not can_redo(): return {}
+	var child := history_tree.redo_child(history_tree.current)
+	if not history_tree.restorable(child): return {}
+	_select_history(child)
+	history_selected.emit()
+	return ops.back()
+
+
+func restore(node: String) -> bool:
+	"""Select a kept path and sync. The usual sequence gate handles superseding restores."""
+	_ensure_history()
+	if history_blocked() or node == history_tree.current or not history_tree.restorable(node): return false
+	_select_history(node)
+	history_selected.emit()
+	_after_removal()
+	return true
+
+
+func begin_amend(id: String) -> bool:
+	"""Take a tip off screen so its tool can redraw it, retaining the same history node."""
+	_ensure_history()
+	if history_blocked() or id == HistoryTree.ROOT or id != history_tree.current: return false
+	var node: Dictionary = history_tree.nodes[id]
+	if not node.children.is_empty() or node.get("failed", false): return false
+	_select_history(node.parent)
+	_amending = id
+	removed.emit()
+	return true
+
+
+func _select_history(node: String) -> void:
+	var path := history_tree.path_to(node)
+	var previous_path := history_tree.path_to(history_tree.current)
+	var common := 0
+	while common < mini(path.size(), previous_path.size()) and previous_path[common] == path[common]:
+		common += 1
+	var prefix := undo_floor + common
+	var previous := ops
+	ops = ops.slice(0, prefix)
+	for i in range(common, path.size()):
+		ops.append(history_tree.nodes[path[i]].op.duplicate(true))
+	history_tree.select(node)
+	_history_size = ops.size()
+	_reserved_ops_count = mini(_reserved_ops_count, prefix)
+	_amending = ""
+	var surviving_child := HistoryTree.ROOT
+	for i in range(previous.size() - 1, prefix - 1, -1):
+		var op: Dictionary = previous[i]
+		confirmed_ids.erase(op.id)
+		var id: String = previous_path[i - undo_floor]
+		if history_tree.nodes[id].get("failed", false):
+			# Leaving early ends the rejection wave. Keep independent actions after the failed one.
+			history_tree.erase(id, surviving_child)
+		else:
+			surviving_child = id
+		op_removed.emit(op)
+	history_changed.emit()
 
 
 # ---------------- what the ops say ----------------
@@ -812,6 +957,7 @@ func reject(oid: String, msg: String, now_ms: int, still_playing: Callable = Cal
 			_rejected.erase(r)
 	var op := op_of(oid)
 	if op.is_empty(): return {}
+	if history_tree.nodes.has(oid): history_tree.nodes[oid]["failed"] = true
 	var root := ""
 	for r in _rejected:
 		var e: Dictionary = _rejected[r]

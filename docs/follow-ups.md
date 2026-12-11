@@ -23,3 +23,4 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H426 (2026-12-10): the note goes to the status bar, not the History block's notice; if William wants it under the buttons, the panel could keep the last ok note for its board.
 - H427 (2026-12-10): once William picks, the build job needs the U01 controller (A31) and T35 identities first; the rail can come before the panel, since it only needs the current path and fork points.
 - H427 (2026-12-10): remember which branches were opened, per model; with two open (window B) the gutter gets busy.
+- H429 (2026-12-10): H430 adds the expanded panel and branch chooser. H431 persists branches and keeps earlier epochs across external reloads.

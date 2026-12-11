@@ -465,7 +465,7 @@ func _amend_last_turn(txt: String) -> void:
 			return
 		degrees = new_deg
 	var oid := last_oid
-	ctx.document.remove(oid, false)
+	if not ctx.document.begin_amend(oid): return
 	state = was.state.duplicate(true)
 	state["made"] = was.made
 	copy = was.copy

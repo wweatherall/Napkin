@@ -334,7 +334,8 @@ func rebuild_rect_drafts(ops: Array, used: Dictionary) -> void:
 			continue
 		if op["type"] in ["rect", "circle", "polygon"]:
 			if used.has(op["id"]):
-				register_rect(op); drop_draft(op["id"])
+				if not rects.has(op.id): register_rect(op)
+				drop_draft(op.id)
 			elif not pres.drafts.has(op["id"]):
 				register_rect(op)
 	apply_drawing_edits(ops, used, true)
