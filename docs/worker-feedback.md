@@ -928,3 +928,7 @@
 ### 2026-12-11 07:50 — H452 (claude, claude-walnut-1211-072021, first submit)
 - **How was working on this job in our code base?** The brief's reading path was exactly right and the probes' READMEs got me running quickly. The timing patch had 15 of 20 hunks rejected, which was expected; naming the new answer path in the brief (document.answered, apply_answer) saved real time. The hopper wasn't idle (H449's tests had load at 158), so 'hopper idle if you can' meant waiting it out.
 - **Any improvements you can think of?** A probe that patches viewport/ breaks with every refactor; a probe hook point in the app (an autoload FrameProbe that does nothing unless --frametest) would let the frame probe rerun without porting. Recording take-time overlap refusals (passed over) in the ledger would make the queue measure complete. Touches misses are 61%: the Touches tool from the plan is due.
+
+### 2026-12-11 08:44 — H464 (claude, claude-maple-1211-082618, first submit)
+- **How was working on this job in our code base?** Brief was clear and the reading path was exactly right; the probe's source200.FCStd isn't kept anywhere, so I rebuilt it from H261's build_fixture (README could say that's needed).
+- **Any improvements you can think of?** The existing grain checks all use fresh sessions, so a module-level cache can't go stale in them; same-session export/sync/export checks catch it. Worth a habit: cache tests sync twice in one session.
