@@ -1014,3 +1014,7 @@
 ### 2026-12-11 14:34 — H474 (claude, 1cb72d3f-dd80-4ec7-a34c-d426b6964212, first submit)
 - **How was working on this job in our code base?** Smooth: the brief named the exact hang and the checks. Cost me two quick runs because test_freecad_user_cfg.py pattern-matches in_lane lines, so a changed argument list failed it; env vars avoided that.
 - **Any improvements you can think of?** featuretest.sh and gate.sh each define a fallback in_lane; one shared definition would stop edits needing three places. A real stale-job test of running_note would be worth adding.
+
+### 2026-12-11 15:00 — H476 (claude, e28f3a75-19ba-4710-a71a-f24cf4741647, first submit)
+- **How was working on this job in our code base?** The brief was clear. The mismatch record has no tolerance field, so I copied the 0.01 mm constant from mismatch_log.gd; storing it in the record would remove that copy.
+- **Any improvements you can think of?** A tool to print one tests-only quick lane (skipping feature runs) would speed tooling jobs further.
