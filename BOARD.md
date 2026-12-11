@@ -89,7 +89,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 |---|---|---|---|---|---|
 | H458 | medium, Codex | **Ready** | Window cleanup 3a, part 2: replies go with their handlers, and history.gd goes | [H458](docs/handoff/H458-history-gd-goes.md) |  |
 | H459 | medium, Codex | Queued | Window cleanup 3b: the Properties panel gets a controller | [H459](docs/handoff/H459-properties-controller.md) | H458 |
-| H469 | small | **Done**: for review (claude) | Rotate: the turn FreeCAD makes is the turn the draft showed (axis sent unrounded) | [H469](docs/handoff/H469-rotate-axis-precision.md) |  |
 | H470 | small | **Ready** | Tooling: four small fixes workers asked for (H467) | [H470](docs/handoff/H470-tool-friction-bundle.md) |  |
 | H471 | small | **Done**: for review (claude) | Preferences: an outside edit of the same length within a second is still seen | [H471](docs/handoff/H471-preferences-poll.md) |  |
 

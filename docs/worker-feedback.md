@@ -992,3 +992,6 @@
 ### 2026-12-11 12:55 — H468 (claude, claude-maple-1211-091527, first submit)
 - **How was working on this job in our code base?** The brief was clear and the probe made before/after easy. Friction: a change to a save/undo file widens the quick test to the full feature suite, which outruns job.py run's 10-minute stop, and a test whose helper process dies silently hangs its parent with no sign for hours; I only noticed after about 3 hours. An all-17-scenarios --models run said 'did not finish' with no error while each passed alone.
 - **Any improvements you can think of?** job.py run / quick test should print which test is running with its age and flag a 0%-CPU child after a few minutes; test_link_composite's helper should surface a dead helper instead of waiting; a note in BOARD.md that a deep-file change needs the quick test run outside job.py run or with --limit raised; the --models runner should say why it did not finish.
+### 2026-12-11 13:14 — H469 (claude, claude-cherry-1211-125856, first submit)
+- **How was working on this job in our code base?** Brief was clear. Quick runner is quicktest.sh --section rotate; RUN_ONE_TEST.sh times out on quick files.
+- **Any improvements you can think of?** Name quicktest.sh --section <name> in the reading path for viewport/tests/quick files.

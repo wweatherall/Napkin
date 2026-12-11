@@ -202,7 +202,7 @@ func _begin(screen: Vector2) -> void:
 	for id in unit.shown:
 		tris.append_array(ctx.model.triangles(id))
 	if not unit.drawings.is_empty(): copy = false
-	state = {"centre": p["point"], "axis": _axis_at(p), "unit": unit, "tris": tris, "segments": segments, "angle": 0.0}
+	state = {"centre": p["point"], "axis": Geo.clean_normal(_axis_at(p)), "unit": unit, "tris": tris, "segments": segments, "angle": 0.0}
 	stage = Stage.START
 	_aim(screen)
 
@@ -403,7 +403,7 @@ func commit_turn(degrees: float, count := 1, divide := false, reuse_oid := "") -
 	var c: Vector3 = state["centre"]
 	var n: Vector3 = state["axis"]
 	var angles := _rotate_angles(degrees, count, divide, copy)
-	var op := {"type": "rotate", "targets": unit.targets.duplicate(), "centre": Geo.arr3(c), "axis": Geo.arr3(n),
+	var op := {"type": "rotate", "targets": unit.targets.duplicate(), "centre": Geo.arr3(c), "axis": [n.x, n.y, n.z],
 		"angle": degrees}
 	if ctx.selection.context().begins_with("row:") or ctx.selection.context().begins_with("component:"):
 		op["detach"] = true                       # inside an entered row a station turns alone (I32), as Move
