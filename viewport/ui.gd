@@ -6,13 +6,15 @@ extends RefCounted
 ## Entry points: make_ui, update_toggles, update_saved, c, box.
 # System font, macOS colours (light or dark, your accent colour), a segmented control for the tools,
 # push buttons, a quiet status bar and a measurements field that lights up while you type.
+const Document := preload("res://document.gd")
 const Units := preload("res://units.gd")
 const ModelHistoryRail := preload("res://model_history_rail.gd")
 const ModelHistoryPanel := preload("res://model_history_panel.gd")
 const PropertyPanel := preload("res://property_panel.gd")
 const MeasureBox := preload("res://measure_box.gd")
 
-var m                                # main.gd: scene, document, tool registry and commands
+var m                                # main.gd: scene, tool registry and commands
+var _document: Document
 var dark := false
 var accent := Color(0.0, 0.48, 1.0)
 var tool_buttons := {}
@@ -56,11 +58,11 @@ func _init(main) -> void:
 
 func update_saved() -> void:
 	if m.ui_saved == null: return
-	if m.doc.save_error != "":            # stays until a save lands (I54); the worker retries on the next change
-		m.ui_saved.text = "Couldn't save: %s" % m.doc.save_error
+	if _document.save_error != "":            # stays until a save lands (I54); the worker retries on the next change
+		m.ui_saved.text = "Couldn't save: %s" % _document.save_error
 		m.ui_saved.add_theme_color_override("font_color", Color(0.75, 0.1, 0.1))
 	else:
-		m.ui_saved.text = "Saving…" if m.pending_rev > m.saved_rev else "Saved"
+		m.ui_saved.text = "Saving…" if _document.pending_rev > _document.saved_rev else "Saved"
 		m.ui_saved.remove_theme_color_override("font_color")
 	if m.test_mode and (m.saved_shown.is_empty() or m.saved_shown.back() != m.ui_saved.text): m.saved_shown.append(m.ui_saved.text)
 
@@ -681,8 +683,9 @@ func _make_toolbar_hint(parent: Control, bar_color: Color) -> void:
 	_toolbar_note.resized.connect(_place_toolbar_hint)
 
 
-func make_ui(document, restore_history: Callable, measure: MeasureBox, amber: Color,
+func make_ui(document: Document, restore_history: Callable, measure: MeasureBox, amber: Color,
 		affected: Callable, picture: Callable, status_label: Label, make_outline: Callable) -> void:
+	_document = document
 	dark = DisplayServer.is_dark_mode_supported() and DisplayServer.is_dark_mode()
 	for a in OS.get_cmdline_user_args():
 		if a == "--appearance=light": dark = false

@@ -68,7 +68,7 @@ var saved_rev: int:
 var test_delay_ms: int:       # test hook: ask the worker to sit on its answer
 	get: return doc.test_delay_ms
 	set(v): doc.test_delay_ms = v
-var menus = load("res://menus.gd").new(self, doc.add_op, files.switch_model)
+var menus = load("res://menus.gd").new(self, doc, files.switch_model)
 var ui = load("res://ui.gd").new(self)
 var level_trail: ScrollContainer
 var feedback = load("res://feedback.gd").new(self, doc, sel, measure, worker, ui, rejections, pick, _say_status)
