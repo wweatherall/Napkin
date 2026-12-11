@@ -30992,6 +30992,161 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H427",
+      "merge_date": "2026-12-10",
+      "merge_commit": "540721168808c763128c761e7a2239d8c6dacdfe",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "tools/process",
+      "files_changed": {
+        "BOARD.md": 3,
+        "docs/design/undo-tree/claude/index.html": 614,
+        "docs/follow-ups.md": 2,
+        "docs/handoff-archive.md": 95,
+        "docs/handoff/H427-undo-tree-mockup-claude.md": 57,
+        "docs/worker-feedback.md": 4
+      },
+      "changed_file_count": 6,
+      "lines_changed": 775,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "82020881-8028-410a-870d-e0fbd45c0ffc",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796960577.2999392,
+          "ended": 1796961181.718444
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "docs/specs/U01-history.md",
+        "viewport/palette.gd",
+        "viewport/property_panel.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 2,
+          "unique": 95,
+          "repeated": 9
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 2,
+          "unique": 180,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 20,
+      "searches_with_unattributed_output": 18,
+      "tokens_before_first_edit": 1008332,
+      "tokens_total": 4728312,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 23,
+        "search": 19,
+        "edit": 10,
+        "other": 68
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 2
+    },
+    {
+      "job": "H428",
+      "merge_date": "2026-12-10",
+      "merge_commit": "3367e2c818ea64aec486b5645254097399852efa",
+      "agent": "codex",
+      "model": "gpt-6.2-sol",
+      "kind": "tools/process",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/design/undo-tree/gpt/index.html": 930,
+        "docs/handoff-archive.md": 79,
+        "docs/handoff/H428-undo-tree-mockup-gpt.md": 57,
+        "docs/worker-feedback.md": 3
+      },
+      "changed_file_count": 5,
+      "lines_changed": 1070,
+      "sessions": [
+        {
+          "agent": "codex",
+          "session": "01a26332-b204-73e0-a4c1-8d4e2aecb177",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796960605.057512,
+          "ended": 1796961353.238993
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/design/undo-tree/gpt/index.html",
+        "docs/specs/U01-history.md",
+        "docs/testing.md",
+        "tools/SUBMIT_JOB.py",
+        "tools/WRITE_IN_YOUR_LOG.py",
+        "viewport/palette.gd",
+        "viewport/property_panel.gd",
+        "viewport/ui.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 5,
+          "unique": 408,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 2,
+          "unique": 194,
+          "repeated": 0
+        },
+        "other": {
+          "files": 1,
+          "unique": 8,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 190,
+      "searches_with_unattributed_output": 11,
+      "tokens_before_first_edit": 417184,
+      "tokens_total": 2064071,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 11,
+        "search": 15,
+        "edit": 9,
+        "other": 52
+      },
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
