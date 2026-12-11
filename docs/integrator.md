@@ -99,7 +99,9 @@ Token use: `../../09_Tools/MEASURE_TOKEN_USE.py` (outside the sandbox).
   "Touches may be missing" names. A trimmed file says why in Touches (`(not <path>: why)`), or the commit hook writes
   it back in. Touches name files, never folders: a folder overlaps every job in it (H369, H378).
 - Who builds it (P89, P95): a brief's `For:` is a size: `large` (several modules, a tricky reading path, FreeCAD
-  geometry, a protocol or saving change), `medium` or `small`; `tools/hopper_settings.toml` maps sizes to agents, and
+  geometry, a protocol or saving change; also any job that's tricky, a bug hunt or an investigation, and any refactor
+  across several files: William, 2026-12-11, "maybe ones that seem tricky or bug hunting. Maybe you could include
+  tricky in the large group"; large goes to Codex on astra), `medium` or `small`; `tools/hopper_settings.toml` maps sizes to agents, and
   quota is William's and the watcher's, not yours. Add a brand (`For: medium, codex`) only when the job needs that
   family: it binds, and only the watcher, on William's word, sends it elsewhere (`SEND_A_JOB.py`). Old lines still
   read: either = medium, Codex = large. A brief with no `For:` line is left off the board silently (H366): check
