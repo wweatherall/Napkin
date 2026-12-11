@@ -976,3 +976,6 @@
 ### 2026-12-11 09:01 — H466 (claude, 0f1c0ac5-5277-4dcf-a401-26f4c322c07f, first submit)
 - **How was working on this job in our code base?** Brief was clear and the reading path was right. The measure's honest answer (3/75 caught) was a surprise worth having: the misses are mostly things no import graph sees. Running each brief on its merge's parent tree made the numbers trustworthy.
 - **Any improvements you can think of?** Rename briefs list the new file names in Touches, so a suggester can't find the old ones; a 'renames: old -> new' line in the brief would let tools follow it. Next source to try for misses: co-change history from jobs.jsonl, measured with friction.py --suggest.
+### 2026-12-11 09:15 — H467 (claude, claude-walnut-1211-090120, first submit)
+- **How was working on this job in our code base?** Clear and well grouped; checking each point against main was quick. The best find came from the logs rather than the code: scanning recent temp feature logs showed which tests had ever passed with a SCRIPT ERROR, which made the runner fix safe to make.
+- **Any improvements you can think of?** The mismatch step would go faster with a one-line diff per record (max abs difference per bound vs the tolerance) printed by job.py mismatches, rather than raw JSON to compare by eye.

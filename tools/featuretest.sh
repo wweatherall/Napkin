@@ -143,8 +143,9 @@ run_feature_test() {
   return "$rc"
 }
 
-feature_passed() {   # a summary of 0 failed and exit status 0
-  grep -E "$TAG" "$OUT/$1.log" | head -1 | grep -q " 0 failed" && [ "$(cat "$OUT/$1.rc" 2>/dev/null)" = 0 ]
+feature_passed() {   # a summary of 0 failed, exit status 0 and no Godot script error (H467, from H436/H437)
+  grep -E "$TAG" "$OUT/$1.log" | head -1 | grep -q " 0 failed" && [ "$(cat "$OUT/$1.rc" 2>/dev/null)" = 0 ] &&
+    ! grep -q "SCRIPT ERROR" "$OUT/$1.log"
 }
 
 if [[ ${BASH_SOURCE[0]} != "$0" ]]; then return 0; fi
@@ -286,6 +287,10 @@ for t in "${TESTS[@]}"; do
   echo "$s" | grep -q " 0 failed" || OK=0
   rc=$(cat "$OUT/$name.rc" 2>/dev/null || echo "?")   # a summary of 0 failed still fails on a non-zero exit
   [ "$rc" = 0 ] || { OK=0; echo "[$name] exited $rc"; }
+  # Godot exits 0 after a runtime script error that skipped checks, so its summary can read 0 failed (H436, H437)
+  if grep -q "SCRIPT ERROR" "$OUT/$name.log"; then
+    OK=0; echo "[$name] $(grep -c "SCRIPT ERROR" "$OUT/$name.log") script error(s):"; grep -m3 -A1 "SCRIPT ERROR" "$OUT/$name.log" | sed "s/^/[$name]   /"
+  fi
 done
 echo "features: ${LINE% | }  (logs: $OUT)"
 [ $OK = 1 ]
