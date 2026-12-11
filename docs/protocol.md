@@ -78,7 +78,7 @@ Request: `cmd: "hello"`, `seq?`. Success: `ok: true`, `cmd: "hello"`, `seq` (ech
 {"ok":true,"cmd":"hello","seq":null,"app":"napkin","protocol":59,"worker":"0123456789abcdef0123456789abcdef","pid":1234,"facts":{"display_formats":[{"id":"mm","label":"Metric — mm","unit":"mm","default":"0.1","precisions":["1","0.1","0.01"]}],"length_units_mm":{"mm":1.0,"in":25.4},"length_unit_symbols":{"\"":"in"},"length_functions":["sqrt"],"length_constants":["pi"],"polygon_sides":{"min":3,"max":64},"geometry_tolerance_mm":0.001},"messages":{"requests":{"hello":{"cmd":"text","seq":"?number|null"}}},"op_contracts":{"rect":{"creates":["id"],"refers_to":["plane.on.body"]}},"profiles":{"cove":[{"arc":{"c":[0,0],"r":1,"a0":0,"a1":90}}]},"holes":{"screws":[{"name":"#8","clearance":4.4,"head":8.1}],"angles":[82,90],"counterbore_depth":6,"custom_diameter":6,"blind_depth":20,"default":"#8"}}
 ```
 
-Producer/consumer: [worker/serve.py](../worker/serve.py):`serve.handle`, `worker_identity`; [viewport/worker_process.gd](../viewport/worker_process.gd):`probe_worker` (`hello`, `worker_of`); [viewport/main.gd](../viewport/main.gd):`_on_worker`; [viewport/units.gd](../viewport/units.gd):`set_facts`. Probing uses a separate short-lived connection.
+Producer/consumer: [worker/serve.py](../worker/serve.py):`on_hello`, `worker_identity`; [viewport/worker_process.gd](../viewport/worker_process.gd):`probe_worker` (`hello`, `worker_of`); [viewport/main.gd](../viewport/main.gd):`_on_worker`; [viewport/units.gd](../viewport/units.gd):`set_facts`. Probing uses a separate short-lived connection.
 
 ### `open`
 
@@ -92,7 +92,7 @@ Request: `cmd: "open"`, `model: string`, `fresh?: boolean = false`, `seq?: integ
 
 A refusal has exactly `ok: false`, `cmd: "open"`, `error: "already_open"`, `model: string`, `seq`. The owning connection receives a `focus` event. Other errors use the generic envelope below. On an outside edit, the worker adopts successful journal operations but prevents undo below `undo_floor`; without a valid journal it marks the file external. `undo_floor` counts operations, not FreeCAD transactions. Failed journal operations are omitted when reopening. `tree: object` (protocol 59, H431) is the model's saved history tree in the journal's form (below, "History tree"), with its `path` matching `ops` past `undo_floor`; a model saved before it, or a new one, has an empty tree (`path: []`, no `branches`): one path. The worker is the tree's only writer; the window takes it as is (`history_tree.reset`) and predicts by the same rules until the next open.
 
-Producer/consumer: [worker/serve.py](../worker/serve.py):`serve.handle`, `session_for`, `claim`; [worker/session.py](../worker/session.py):`Session._open_existing`; [viewport/document.gd](../viewport/document.gd):`send_open`, `on_opened`; [viewport/history.gd](../viewport/history.gd):`_on_open` (first drops a reply `is_current_open` rejects; then adopts history and requests sync, or closes a duplicate launch/reverts a refused switch).
+Producer/consumer: [worker/serve.py](../worker/serve.py):`on_open`, `session_for`, `claim`; [worker/session.py](../worker/session.py):`Session._open_existing`; [viewport/document.gd](../viewport/document.gd):`send_open`, `on_opened`; [viewport/history.gd](../viewport/history.gd):`_on_open` (first drops a reply `is_current_open` rejects; then adopts history and requests sync, or closes a duplicate launch/reverts a refused switch).
 
 ### `sync`
 
@@ -132,7 +132,7 @@ OpStatus: `id: string`, `type: string`, `status: "ok" | "failed"`, `ms: number`;
 
 Sync keeps the common canonical op prefix, undoes the rest, then applies the new suffix. If required native undo is unavailable it rebuilds, from the newest autosave the worker still holds whose ops are a prefix of the target (up to three, capped at 16 MiB per model; cleared on an outside reload, keep_mine, a release or close, H255), else from the floor copy, else from empty; crossing an external undo floor is a request error. Export finishes before the reply (and `status.json` when `SERVE_STATUS_FILE=1`). A sync with `drawing` also writes `views.json` and, when the model is dirty, saves it before replying (`saved` comes first; the reply's rev is the saved rev), so `drawing.py` reads the journal the drawing shows. The window reconciles moved drawing drafts using the native `drawing_owners` map from the accepted sync, including the first sync after opening. Changed/drawing sessions then enter the pending-save map; `saved` is a separate event after persistence.
 
-Producer/consumer: [worker/serve.py](../worker/serve.py):`run_sync`, `serve.handle`; [worker/session.py](../worker/session.py):`canon`, `Session.sync`, `_apply`, `status`, `export`; [viewport/document.gd](../viewport/document.gd):`oplog`, `_send`, `on_sync_reply`; [viewport/history.gd](../viewport/history.gd):`_on_synced`; [viewport/main.gd](../viewport/main.gd):`_on_rejected`; [viewport/presenter.gd](../viewport/presenter.gd):`show_confirmed`, `apply_confirmed`.
+Producer/consumer: [worker/serve.py](../worker/serve.py):`run_sync`, `on_sync`; [worker/session.py](../worker/session.py):`canon`, `Session.sync`, `_apply`, `status`, `export`; [viewport/document.gd](../viewport/document.gd):`oplog`, `_send`, `on_sync_reply`; [viewport/history.gd](../viewport/history.gd):`_on_synced`; [viewport/main.gd](../viewport/main.gd):`_on_rejected`; [viewport/presenter.gd](../viewport/presenter.gd):`show_confirmed`, `apply_confirmed`.
 
 ### `length`
 
@@ -144,7 +144,7 @@ Request: `cmd: "length"`, `request_id?: correlation value`, `texts: string[]`, `
 {"cmd":"length","request_id":8,"ok":false,"error":"Unknown default unit"}
 ```
 
-Producer/consumer: [worker/length_input.py](../worker/length_input.py):`handle`, `evaluate`; [worker/serve.py](../worker/serve.py):`serve.handle`; [viewport/main.gd](../viewport/main.gd):`apply_vcb`, `_on_length` (rejects replies after tool/model/seq/gesture state changes).
+Producer/consumer: [worker/length_input.py](../worker/length_input.py):`handle`, `evaluate`; [worker/serve.py](../worker/serve.py):`on_length`; [viewport/main.gd](../viewport/main.gd):`apply_vcb`, `_on_length` (rejects replies after tool/model/seq/gesture state changes).
 
 ### `inspect_properties`
 
@@ -171,7 +171,7 @@ The illustrative empty arrays above stand for the native data. Snapshot fields:
 
 Example field: `{"name":"Length","path":"Length","value":"400.0 mm","kind":"length","editable":true,"expression":"","choices":[]}`. Errors retain `request_id` (default `null`) even when inspection fails.
 
-Producer/consumer: [worker/serve.py](../worker/serve.py):`serve.handle`; [worker/object_properties.py](../worker/object_properties.py):`inspect`, `related`, `describe`, `field`; [viewport/main.gd](../viewport/main.gd):`_request_properties`, `_on_properties`; [viewport/property_panel.gd](../viewport/property_panel.gd):`display`.
+Producer/consumer: [worker/serve.py](../worker/serve.py):`on_inspect_properties`; [worker/object_properties.py](../worker/object_properties.py):`inspect`, `related`, `describe`, `field`; [viewport/main.gd](../viewport/main.gd):`_request_properties`, `_on_properties`; [viewport/property_panel.gd](../viewport/property_panel.gd):`display`.
 
 ### `reload` and `keep_mine`
 
@@ -184,7 +184,7 @@ After an `outside_save` event (below), the window answers with one of these. `re
 {"ok":true,"cmd":"keep_mine","model":"/tmp/chair.FCStd","aside":"/tmp/chair.freecad-20261127-075000.FCStd","rev":5,"seq":11}
 ```
 
-Producer/consumer: [worker/serve.py](../worker/serve.py):`serve.handle`, `keep_both`, `save_pending`; [worker/session.py](../worker/session.py):`Session.reload_outside`, `Session.copy_outside_aside`; [viewport/main.gd](../viewport/main.gd):`_on_worker`; [viewport/document.gd](../viewport/document.gd):`on_outside_save`, `on_reload_reply`, `on_keep_mine_reply`.
+Producer/consumer: [worker/serve.py](../worker/serve.py):`on_reload`, `on_keep_mine`, `keep_both`, `save_pending`; [worker/session.py](../worker/session.py):`Session.reload_outside`, `Session.copy_outside_aside`; [viewport/main.gd](../viewport/main.gd):`_on_worker`; [viewport/document.gd](../viewport/document.gd):`on_outside_save`, `on_reload_reply`, `on_keep_mine_reply`.
 
 ### `set_units`
 
@@ -195,7 +195,7 @@ Request: `cmd: "set_units"`, `model`, `units` (one of `ft-in:1/8`…`1/64`, `in-
 {"ok":true,"cmd":"set_units","model":"/tmp/chair.FCStd","units":"in-frac:1/16","rev":5,"seq":12}
 ```
 
-Producer/consumer: [worker/serve.py](../worker/serve.py):`serve.handle`; [worker/session.py](../worker/session.py):`Session.set_units`, `UNIT_SPECS`; [viewport/main.gd](../viewport/main.gd):`_on_worker`; [viewport/measure_box.gd](../viewport/measure_box.gd):`on_set_units_reply`.
+Producer/consumer: [worker/serve.py](../worker/serve.py):`on_set_units`; [worker/session.py](../worker/session.py):`Session.set_units`, `UNIT_SPECS`; [viewport/main.gd](../viewport/main.gd):`_on_worker`; [viewport/measure_box.gd](../viewport/measure_box.gd):`on_set_units_reply`.
 
 ### `flush`, `bye`, `quit`
 
@@ -220,7 +220,7 @@ The save lists: `saved: [{model, rev}]` (the saves this request landed), `failed
 
 Each row is an independent request/reply example, not one stream after bye. Save events may precede lifecycle acknowledgements. A save that fails stays pending: the timer's autosave doesn't keep retrying it, but the next sync of that model, flush, bye or quit does, and each failed attempt sends `save_failed`. `quit.stopped` depends on **connections**, including probes, not just owned documents.
 
-Producer: [worker/serve.py](../worker/serve.py):`serve.handle`, `save_pending`, `let_go`, `release`. Consumer: closing a window (`save_prompts.gd:request_close`, `document.gd:begin_close`) waits for the sync in flight, sends `flush` with its `model`, and closes on an ok answer with the latest revision saved; otherwise it asks Retry / Close without saving / Cancel (I55; no answer in `CLOSE_WAIT_S` asks too). Then [viewport/worker_process.gd](../viewport/worker_process.gd):`shutdown_worker` sends bye for a shared worker (waits up to 4 s) or quit for a private worker (then kills if still running); `document.gd:on_flush_reply` takes flush's answers; [worker/test_serve.py](../worker/test_serve.py) uses flush and checks lifecycle behaviour. `main.gd:_on_worker` sends flush replies to `document.gd:on_flush_reply` and drops bye and quit (an error one is shown in the status line); none reach sync state.
+Producer: [worker/serve.py](../worker/serve.py):`on_flush`, `on_bye`, `on_quit`, `save_pending`, `let_go`, `release`. Consumer: closing a window (`save_prompts.gd:request_close`, `document.gd:begin_close`) waits for the sync in flight, sends `flush` with its `model`, and closes on an ok answer with the latest revision saved; otherwise it asks Retry / Close without saving / Cancel (I55; no answer in `CLOSE_WAIT_S` asks too). Then [viewport/worker_process.gd](../viewport/worker_process.gd):`shutdown_worker` sends bye for a shared worker (waits up to 4 s) or quit for a private worker (then kills if still running); `document.gd:on_flush_reply` takes flush's answers; [worker/test_serve.py](../worker/test_serve.py) uses flush and checks lifecycle behaviour. `main.gd:_on_worker` sends flush replies to `document.gd:on_flush_reply` and drops bye and quit (an error one is shown in the status line); none reach sync state.
 
 ### `saved`, `save_failed`, `save_check`, `outside_save` and `focus` events
 
@@ -256,7 +256,7 @@ All five are unsolicited, worker → window only; there is no matching request o
 {"ok":true,"cmd":"focus","model":"/tmp/chair.FCStd"}
 ```
 
-Producer/consumer: [worker/serve.py](../worker/serve.py):`save_pending`, `serve.hold`, `serve.handle`; [viewport/main.gd](../viewport/main.gd):`_on_worker`; [viewport/history.gd](../viewport/history.gd):`_on_open`; [viewport/document.gd](../viewport/document.gd):`on_saved` (matches normalized model path; monotonically advances saved revision; clears `save_error`), `on_save_failed` (sets `save_error`, the message without the exception's name), `on_save_check` (a difference sets `save_error` and goes to the mismatch log), `on_outside_save`.
+Producer/consumer: [worker/serve.py](../worker/serve.py):`save_pending`, `Worker.hold`, `Worker.handle`; [viewport/main.gd](../viewport/main.gd):`_on_worker`; [viewport/history.gd](../viewport/history.gd):`_on_open`; [viewport/document.gd](../viewport/document.gd):`on_saved` (matches normalized model path; monotonically advances saved revision; clears `save_error`), `on_save_failed` (sets `save_error`, the message without the exception's name), `on_save_check` (a difference sets `save_error` and goes to the mismatch log), `on_outside_save`.
 
 ### Generic request errors
 
@@ -267,7 +267,7 @@ Producer/consumer: [worker/serve.py](../worker/serve.py):`save_pending`, `serve.
 
 Envelope: `ok: false`, `cmd: string | null`, `error: string` (`ExceptionType: message`), `seq: echoed value | null`. Invalid JSON can yield null cmd/seq. Inspection additionally echoes `request_id`. The special `already_open` refusal and evaluator errors have their own envelopes above. Unknown commands fail rather than being ignored. No standalone `saved`, `focus`, `property_edit`, undo or redo command exists; the latter edits are represented by changing the desired operation list.
 
-Producer/consumer: [worker/serve.py](../worker/serve.py):`serve.handle`; [worker/length_input.py](../worker/length_input.py):`handle`; [viewport/main.gd](../viewport/main.gd):`_on_worker`; [viewport/document.gd](../viewport/document.gd):`on_sync_reply`.
+Producer/consumer: [worker/serve.py](../worker/serve.py):`Worker.handle`, `error_reply`; [worker/length_input.py](../worker/length_input.py):`handle`; [viewport/main.gd](../viewport/main.gd):`_on_worker`; [viewport/document.gd](../viewport/document.gd):`on_sync_reply`.
 
 ## Operation payloads (`oplog/0.1`)
 
@@ -355,7 +355,7 @@ Other representative payloads:
 
 `run_sync` puts the boards in the reply (`result.boards`, H257; a reload reply carries them as top-level `boards`, and a reload request may carry `previous_boards`, the last accepted list, for a replacement worker), and writes changed mesh files and the material library (once per output folder per worker) into outdir before success; it writes `status.json` only when `SERVE_STATUS_FILE=1`, and `views.json` when the sync has `drawing` (`Session.write_views`, TechDraw on a throwaway copy). Save writes `model.glb` into the pending save's outdir and the actual model into its requested path (one file per model; nothing is written beside it). If several syncs coalesce before saving, the latest pending outdir for that model wins. Paths are not a remote transfer mechanism.
 
-JSON outputs use `atomic_json` (`<path>.tmp`, then `os.replace`; `materials.json` the same way in `write_library`). Mesh and GLB also use temp + rename. These individual publications are atomic, not a transaction across all files. `.FCStd` uses `<model>.saving.FCStd` then atomic `os.replace`. Sources: [worker/serve.py](../worker/serve.py):`run_sync`, `serve.save_pending`; [worker/session.py](../worker/session.py):`atomic_json`, `Session.export`, `save`, `finalize_fcstd`; [worker/export.py](../worker/export.py):`board_mesh_file`, `write_glb`; [worker/materials.py](../worker/materials.py):`write_library`.
+JSON outputs use `atomic_json` (`<path>.tmp`, then `os.replace`; `materials.json` the same way in `write_library`). Mesh and GLB also use temp + rename. These individual publications are atomic, not a transaction across all files. `.FCStd` uses `<model>.saving.FCStd` then atomic `os.replace`. Sources: [worker/serve.py](../worker/serve.py):`run_sync`, `Worker.save_pending`; [worker/session.py](../worker/session.py):`atomic_json`, `Session.export`, `save`, `finalize_fcstd`; [worker/export.py](../worker/export.py):`board_mesh_file`, `write_glb`; [worker/materials.py](../worker/materials.py):`write_library`.
 
 ### Boards (`result.boards`; `bodies.json` only for tests and drawings)
 

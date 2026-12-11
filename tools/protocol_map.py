@@ -339,20 +339,14 @@ def _extract_req_fields(
     return fields
 
 
-def _match_cmd_condition(test: ast.AST) -> list[str]:
-    """Match `cmd == 'x'` or `cmd in ('a', 'b')`."""
-    if isinstance(test, ast.Compare) and isinstance(test.left, ast.Name) and test.left.id == "cmd":
-        if len(test.ops) == 1 and len(test.comparators) == 1:
-            op = test.ops[0]
-            comp = test.comparators[0]
-            if isinstance(op, ast.Eq):
-                s = _str_const(comp)
-                return [s] if s is not None else []
-            if isinstance(op, ast.In) and isinstance(comp, (ast.Tuple, ast.List, ast.Set)):
-                vals = [_str_const(e) for e in comp.elts]
-                if all(v is not None for v in vals):
-                    return [v for v in vals if v is not None]
-    return []
+def _handler_table(tree: ast.Module) -> dict[str, str]:
+    """serve.py's HANDLERS = {"cmd": function_name, ...} (H433), in order."""
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "HANDLERS" for t in node.targets):
+            if isinstance(node.value, ast.Dict):
+                return {_str_const(k): v.id for k, v in zip(node.value.keys, node.value.values)
+                        if _str_const(k) is not None and isinstance(v, ast.Name)}
+    raise SystemExit(f"{SERVE_PY}: could not find the HANDLERS table")
 
 
 def _extract_sends(
@@ -389,9 +383,16 @@ def _extract_sends(
                 continue
 
             for node in ast.walk(st):
-                if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name):
+                if not isinstance(node, ast.Call):
                     continue
-                if node.func.id == "send" and len(node.args) >= 2:
+                if isinstance(node.func, ast.Name):
+                    called = node.func.id
+                elif isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name) \
+                        and node.func.value.id in ("self", "w"):
+                    called = node.func.attr     # the Worker's own send / answer (H433)
+                else:
+                    continue
+                if called == "send" and len(node.args) >= 2:
                     payload = node.args[1]
                     dk, ds, db = _extract_dict_from_expr(payload, local_env, fn_map, mod_fns, set())
                     lit_cmd = None
@@ -404,11 +405,11 @@ def _extract_sends(
                             if kw.arg == "cmd":
                                 lit_cmd = _str_const(kw.value)
                     out.append((dk, ds, db, lit_cmd))
-                elif node.func.id == "answer" and len(node.args) >= 4:
+                elif called == "answer" and len(node.args) >= 4:
                     # answer(conn, cmd, seq, saves, **extra)
-                    ans_fn = fn_map.get("serve.answer")
+                    ans_fn = fn_map.get("Worker.answer")
                     ak, as_ = (
-                        _extract_fn_return_keys(ans_fn, fn_map, mod_fns, {"serve.answer"})
+                        _extract_fn_return_keys(ans_fn, fn_map, mod_fns, {"Worker.answer"})
                         if ans_fn
                         else (["ok", "cmd", "seq", "**saves", "error?"], {})
                     )
@@ -457,8 +458,8 @@ def _extract_answer_keys(
 def _known_spreads(root: Path, fn_map: dict[str, ast.AST], mod_fns: dict[str, tuple[Path, dict[str, ast.AST]]]) -> dict[str, set[str]]:
     """Resolve common spread dicts (saves from save_pending, info from Session.reload_outside)."""
     spreads: dict[str, set[str]] = {}
-    if "serve.save_pending" in fn_map:
-        sk, _ = _extract_fn_return_keys(fn_map["serve.save_pending"], fn_map, mod_fns, set())
+    if "Worker.save_pending" in fn_map:
+        sk, _ = _extract_fn_return_keys(fn_map["Worker.save_pending"], fn_map, mod_fns, set())
         if sk:
             spreads["saves"] = {k.rstrip("?") for k in sk}
     # Check session.py for reload_outside if present
@@ -480,11 +481,11 @@ def extract_protocol(root: Path) -> tuple[int | None, list[ObservedMessage], set
     tree = ast.parse(text, filename=SERVE_PY)
     proto_ver = _find_protocol_version(tree)
     fn_map, _ = _collect_py_symbols(tree)
-    # Also alias nested serve.* names without the `serve.` prefix for local calls inside serve
+    # Also alias Worker.* methods without the `Worker.` prefix, for calls through self / w
     local_map = dict(fn_map)
     for k, v in fn_map.items():
-        if k.startswith("serve."):
-            local_map.setdefault(k[len("serve."):], v)
+        if k.startswith("Worker."):
+            local_map.setdefault(k[len("Worker."):], v)
 
     imports = _find_imports(tree, serve_path.parent)
     mod_fns: dict[str, tuple[Path, dict[str, ast.AST]]] = {}
@@ -494,145 +495,89 @@ def extract_protocol(root: Path) -> tuple[int | None, list[ObservedMessage], set
         mod_fns[mname] = (mpath, mfns)
 
     global_spreads = _known_spreads(root, local_map, mod_fns)
-    handle_fn = fn_map.get("serve.handle")
+    handle_fn = fn_map.get("Worker.handle")
     if handle_fn is None:
-        raise SystemExit(f"{SERVE_PY}: could not find serve.handle")
+        raise SystemExit(f"{SERVE_PY}: could not find Worker.handle")
 
     specs: list[ObservedMessage] = []
     events: dict[str, ObservedMessage] = {}
     generic_err_keys: set[str] = set()
 
-    # Walk handle's try body
+    # The generic error envelope: what handle's except handler builds (error_reply)
     try_node = next((s for s in getattr(handle_fn, "body", []) if isinstance(s, ast.Try)), None)
-    stmts = try_node.body if try_node else getattr(handle_fn, "body", [])
-
-    # Extract generic error envelope from except handler
     if try_node:
         for h in try_node.handlers:
             ek, _ = _extract_fn_return_keys(h, local_map, mod_fns, set())
-            # Also check Assign to resp in handler
             for st in h.body:
                 if isinstance(st, ast.Assign):
                     dk, _, _ = _extract_dict_from_expr(st.value, {}, local_map, mod_fns, set())
                     generic_err_keys.update(k.rstrip("?") for k in dk)
             generic_err_keys.update(k.rstrip("?") for k in ek)
-    for st in getattr(handle_fn, "body", []):
-        if isinstance(st, ast.If):
-            for sub in st.body:
-                if isinstance(sub, ast.Assign):
-                    for t in sub.targets:
-                        if isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name) and t.value.id == "resp":
-                            k = _str_const(t.slice)
-                            if k:
-                                generic_err_keys.add(k)
 
-    # Walk top-level statements of handle's try block to find `if cmd == ...` chains
-    seen_delay = False
+    # The handler table (H433): HANDLERS = {"cmd": handler_fn, ...}; a handler returns (resp, after)
+    for cmd_name, fn_name in _handler_table(tree).items():
+        fn = fn_map.get(fn_name)
+        if fn is None:
+            raise SystemExit(f"{SERVE_PY}: HANDLERS names {fn_name}, which isn't defined")
+        accepts_delay = any(isinstance(d, ast.Name) and d.id == "model_handler" for d in fn.decorator_list)
+        req_fields = _extract_req_fields(fn.body, {"req"}, local_map, mod_fns)
+        env: dict[str, tuple[list[str], dict[str, set[str]]]] = {}
+        reply_keys: list[str] = []
+        seen_rk: set[str] = set()
+        spreads: dict[str, set[str]] = {}
 
-    def process_if_chain(if_stmt: ast.If) -> None:
-        cmds = _match_cmd_condition(if_stmt.test)
-        if cmds:
-            req_fields = _extract_req_fields(if_stmt.body, {"req"}, local_map, mod_fns)
-            env: dict[str, tuple[list[str], dict[str, set[str]]]] = {}
-            reply_keys: list[str] = []
-            seen_rk: set[str] = set()
-            spreads: dict[str, set[str]] = {}
+        def take(expr: ast.AST) -> None:
+            dk, ds, _ = _extract_dict_from_expr(expr, env, local_map, mod_fns, set())
+            for k in dk:
+                _merge_key(reply_keys, seen_rk, k)
+            spreads.update(ds)
 
-            # Track resp = ... anywhere in branch (including nested if/else)
-            def scan_resp(block: list[ast.stmt]) -> None:
-                for st in block:
-                    if isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name):
-                        if st.targets[0].id == "resp":
-                            dk, ds, _ = _extract_dict_from_expr(st.value, env, local_map, mod_fns, set())
-                            for k in dk:
-                                _merge_key(reply_keys, seen_rk, k)
-                            spreads.update(ds)
-                    elif isinstance(st, ast.If):
-                        scan_resp(st.body)
-                        scan_resp(st.orelse)
-                    elif isinstance(st, (ast.For, ast.While, ast.With)):
-                        scan_resp(st.body)
-                    elif isinstance(st, ast.Try):
-                        scan_resp(st.body)
-                        for h in st.handlers:
-                            scan_resp(h.body)
+        def scan_resp(block: list[ast.stmt]) -> None:
+            for st in block:
+                if isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name):
+                    if st.targets[0].id == "resp":
+                        take(st.value)
+                elif isinstance(st, ast.Return) and isinstance(st.value, ast.Tuple) and st.value.elts:
+                    take(st.value.elts[0])
+                elif isinstance(st, ast.If):
+                    scan_resp(st.body)
+                    scan_resp(st.orelse)
+                elif isinstance(st, (ast.For, ast.While, ast.With)):
+                    scan_resp(st.body)
+                elif isinstance(st, ast.Try):
+                    scan_resp(st.body)
+                    for h in st.handlers:
+                        scan_resp(h.body)
 
-            scan_resp(if_stmt.body)
+        scan_resp(fn.body)
+        for sk, ss, _, lit_cmd in _extract_sends(fn.body, env, local_map, mod_fns):
+            if lit_cmd is not None and lit_cmd != cmd_name:
+                # An event sent from inside another command's handler (e.g., focus)
+                events[lit_cmd] = ObservedMessage(name=lit_cmd, kind="event", reply_keys=sk, spreads=ss,
+                                                  handler=f"{SERVE_PY}:{fn_name}")
+            else:
+                for k in sk:
+                    _merge_key(reply_keys, seen_rk, k)
+                spreads.update(ss)
 
-            # Check direct send / answer calls in branch
-            for sk, ss, _, lit_cmd in _extract_sends(if_stmt.body, env, local_map, mod_fns):
-                if lit_cmd is not None and lit_cmd not in cmds and not (lit_cmd == "sync" and "replay" in cmds):
-                    # Unprompted event sent from inside another command's branch (e.g., focus)
-                    events[lit_cmd] = ObservedMessage(
-                        name=lit_cmd,
-                        kind="event",
-                        reply_keys=sk,
-                        spreads=ss,
-                        handler=f"{SERVE_PY}:serve.handle",
-                    )
-                else:
-                    for k in sk:
-                        _merge_key(reply_keys, seen_rk, k)
-                    spreads.update(ss)
+        handler = f"{SERVE_PY}:{fn_name}"
+        for node in ast.walk(fn):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
+                mname = node.func.value.id
+                if mname in mod_fns and node.func.attr in mod_fns[mname][1]:
+                    handler = f"{mod_fns[mname][0].relative_to(root).as_posix()}:{node.func.attr}"
+                    break
 
-            # Determine handler location
-            handler = f"{SERVE_PY}:serve.handle"
-            for node in ast.walk(ast.Module(body=if_stmt.body, type_ignores=[])):
-                if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
-                    mname = node.func.value.id
-                    if mname in mod_fns:
-                        mpath, mfns = mod_fns[mname]
-                        if node.func.attr in mfns:
-                            rel_mpath = mpath.relative_to(root).as_posix()
-                            handler = f"{rel_mpath}:{node.func.attr}"
-                            break
+        for name in list(spreads):
+            if name in global_spreads:
+                spreads[name].update(global_spreads[name])
+        specs.append(ObservedMessage(name=cmd_name, kind="command", req_fields=list(req_fields),
+                                     reply_keys=list(reply_keys), spreads=dict(spreads), handler=handler,
+                                     accepts_delay=accepts_delay))
 
-            # Include seq? if branch uses seq
-            uses_seq = any(isinstance(n, ast.Name) and n.id == "seq" for n in ast.walk(ast.Module(body=if_stmt.body, type_ignores=[])))
-            if uses_seq and "seq" not in req_fields and "seq?" not in req_fields:
-                req_fields.append("seq?")
-
-            for name in list(spreads):
-                if name in global_spreads:
-                    spreads[name].update(global_spreads[name])
-
-            for c in cmds:
-                specs.append(
-                    ObservedMessage(
-                        name=c,
-                        kind="command",
-                        req_fields=list(req_fields),
-                        reply_keys=list(reply_keys),
-                        spreads=dict(spreads),
-                        handler=handler,
-                        accepts_delay=seen_delay,
-                    )
-                )
-
-        # Recurse into elif / else
-        for sub in if_stmt.orelse:
-            if isinstance(sub, ast.If):
-                process_if_chain(sub)
-
-    for st in stmts:
-        if isinstance(st, ast.If):
-            if any(
-                isinstance(n, ast.Call)
-                and isinstance(n.func, ast.Attribute)
-                and n.func.attr == "get"
-                and isinstance(n.func.value, ast.Name)
-                and n.func.value.id == "req"
-                and n.args
-                and _str_const(n.args[0]) == "delay_ms"
-                for n in ast.walk(st.test)
-            ):
-                seen_delay = True
-                continue
-            process_if_chain(st)
-
-    # Scan other functions in serve(...) for unprompted events
+    # Events sent by the Worker's own methods (saved, save_failed, outside_save, save_check)
     for qname, fn in fn_map.items():
-        if not qname.startswith("serve.") or qname in ("serve.handle", "serve.send", "serve.answer"):
+        if not qname.startswith("Worker.") or qname in ("Worker.handle", "Worker.send", "Worker.answer"):
             continue
         for sk, ss, _, lit_cmd in _extract_sends(getattr(fn, "body", []), {}, local_map, mod_fns):
             if lit_cmd and lit_cmd not in events:

@@ -86,18 +86,17 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H433 | medium | **Ready** | serve.py: the worker's message loop as a table of handlers (architecture review 2026-12-11, item 5) | [H433](docs/handoff/H433-serve-dispatch-table.md) |  |
 | H435 | medium, Codex | **Ready** | Window cleanup 1a: FreeCAD's answer is applied in one ordered step, with one `answered` signal (architecture plan Phase 1a) | [H435](docs/handoff/H435-answered-signal.md) |  |
 | H436 | medium | Queued | Window cleanup 1b: one owner for the status line (architecture plan Phase 1b) | [H436](docs/handoff/H436-status-line-owner.md) | H435 |
 | H437 | medium, Codex | Queued | Window cleanup 2a: drafts come from the action, piloted on Push/Pull, then Move (architecture plan Phase 2a) | [H437](docs/handoff/H437-drafts-from-action.md) | H435 |
-| H438 | small | **Ready** | Name each history by what it is: model history, and board, array, component history (architecture review item 4) | [H438](docs/handoff/H438-history-names.md) |  |
-| H439 | medium | **Ready** | Grid snap follows the minor grid lines you can see, in any units (T328) | [H439](docs/handoff/H439-imperial-grid-snap.md) |  |
-| H440 | medium | **Ready** | Negative axes: dashes at round lengths that resolve into smaller dashes as you zoom in, like the grid (T327) | [H440](docs/handoff/H440-nested-axis-dashes.md) |  |
-| H441 | medium | **Ready** | Properties' Rotation turns the whole board with all its edits, and never steps the board back (fix) | [H441](docs/handoff/H441-rotation-turns-whole-board.md) |  |
-| H442 | small | **Ready** | Properties: clicking out of a field applies the edit (fix) | [H442](docs/handoff/H442-apply-on-focus-out.md) |  |
-| H444 | medium | **Ready** | A through screw hole goes through material a pull added in front of it (investigate, then fix) | [H444](docs/handoff/H444-hole-through-later-material.md) |  |
-| H445 | small | **Ready** | Tooling: a coder can withdraw their own scope question | [H445](docs/handoff/H445-feedback-tool-camera.md) |  |
-| H446 | large | **Ready** | Board history, stage 2: right-click a later step to apply just that step, on the board as it is now (T323) | [H446](docs/handoff/H446-apply-step-on-its-own.md) |  |
+| H438 | small | **Done**: for review (claude) | Name each history by what it is: model history, and board, array, component history (architecture review item 4) | [H438](docs/handoff/H438-history-names.md) |  |
+| H439 | medium | **Done**: for review (claude) | Grid snap follows the minor grid lines you can see, in any units (T328) | [H439](docs/handoff/H439-imperial-grid-snap.md) |  |
+| H440 | medium | **Done**: for review (claude) | Negative axes: dashes at round lengths that resolve into smaller dashes as you zoom in, like the grid (T327) | [H440](docs/handoff/H440-nested-axis-dashes.md) |  |
+| H441 | medium | **Done**: for review (claude) | Properties' Rotation turns the whole board with all its edits, and never steps the board back (fix) | [H441](docs/handoff/H441-rotation-turns-whole-board.md) |  |
+| H442 | small | **Done**: for review (claude) | Properties: clicking out of a field applies the edit (fix) | [H442](docs/handoff/H442-apply-on-focus-out.md) |  |
+| H444 | medium | **Done**: for review (claude) | A through screw hole goes through material a pull added in front of it (investigate, then fix) | [H444](docs/handoff/H444-hole-through-later-material.md) |  |
+| H445 | small | **Done**: for review (claude) | Tooling: a coder can withdraw their own scope question | [H445](docs/handoff/H445-feedback-tool-camera.md) |  |
+| H446 | large | **Done**: for review (claude) | Board history, stage 2: right-click a later step to apply just that step, on the board as it is now (T323) | [H446](docs/handoff/H446-apply-step-on-its-own.md) |  |
 
 <!-- end of job table -->
 
