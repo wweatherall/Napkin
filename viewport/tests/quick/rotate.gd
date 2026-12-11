@@ -228,6 +228,53 @@ func run() -> void:
 
 	await _check_solid_replay("amended polar copy", op, polar_draft, presenter)
 
+	await _check_turned_board_axis(presenter)
+
+
+func _check_turned_board_axis(presenter) -> void:
+	"""H469: a turn about a face of an already-turned board (an axis that is no X, Y or Z) lands where its draft
+	showed: the op carries the axis the draft turned about, not one rounded to 0.001."""
+	var tilt := Vector3(0.3, 0.5, 0.81).normalized()
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(400, 100, 18))
+	ops.append({"id": "tilt", "type": "rotate", "targets": ["b1"], "centre": [0, 0, 0],
+		"axis": [tilt.x, tilt.y, tilt.z], "angle": 20.0})
+	await harness._fresh("rotate_turned_board", ops)
+	await harness._view(Vector3(100, 50, 100), -30, -50, 1.0)
+	var b1 := harness.id("b1")
+	var tool = m.tools["rotate"]
+	var tris: PackedVector3Array = tool.ctx.model.triangles(b1)
+	var face := Vector3.ZERO
+	var best_area := 0.0
+	var turn := Basis(tilt, deg_to_rad(20.0))                          # model axes
+	var top_n: Vector3 = turn * Vector3(0, 0, 1)
+	var want_n := top_n  # the top face's normal (triangles are in model axes)
+	for i in range(0, tris.size(), 3):
+		var nn := (tris[i + 1] - tris[i]).cross(tris[i + 2] - tris[i])
+		if nn.normalized().dot(want_n) > 0.99 and nn.length() > best_area:
+			best_area = nn.length()
+			face = (tris[i] + tris[i + 1] + tris[i + 2]) / 3.0
+	m.set_tool("rotate")
+	await harness._frames(1)
+	var centre := face
+	await harness._click_at(centre)
+	await harness._click_at(centre + turn * Vector3(1, 0, 0) * 30.0)
+	await harness._type("77\n")
+	var drawn := PackedVector3Array()
+	var id: String = _last_rotate().get("id", "")
+	for body in _drafts_for(presenter, id).values(): drawn.append_array(body)
+	var lo := Vector3(INF, INF, INF)
+	var hi := -lo
+	for v in drawn:
+		var w := v
+		lo = lo.min(w)
+		hi = hi.max(w)
+	await harness._wait_wave()
+	var got := harness._bbox(b1)
+	var op := _last_rotate()
+	harness._ok("a turn about a turned board's face lands where the draft showed (0.01 mm)",
+		got.size() == 6 and not drawn.is_empty()
+		and _close(got, [lo.x, lo.y, lo.z, hi.x, hi.y, hi.z], 0.01), [op, got, lo, hi])
+
 
 func _check_drawing_replay(id: String, want: Array, corners: Callable, document, presenter) -> void:
 	var replayed: Array = []
