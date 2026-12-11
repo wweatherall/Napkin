@@ -32,7 +32,7 @@ func run() -> void:
 
 	# 1. Each live value equals its built-in constant at start.
 	harness._ok("all 9 live values equal their constants at start",
-		is_equal_approx(Inference.grid, Inference.GRID)
+		is_equal_approx(Inference.grid_pref, Inference.GRID)
 		and is_equal_approx(Inference.snap_px, Inference.SNAP_PX)
 		and is_equal_approx(Inference.edge_px, Inference.EDGE_PX)
 		and is_equal_approx(Inference.infer_deg, Inference.INFER_DEG)

@@ -22,17 +22,45 @@ const INFER_DEG := 8.0          # drag within this angle of an axis's on-screen 
 const RELEASE_DEG := 12.0       # ...and lets go beyond this (hysteresis)
 const CROSSING_TOL := 0.002     # mm: only intersecting geometry, with room for mesh/ray roundoff
 const PLANE_TOL := 0.5          # mm: how far off a plane a point may sit and still count as on it
-static var grid := GRID         # live values (I63, preferences.gd); constants above stay the built-in defaults
+static var grid := GRID         # mm, the snap step in use: what the grid shows, or the GRID preference (H439)
+static var grid_shown := GRID   # the grid step you can see now; presenter.update_zoom sets it (show_grid_step)
+static var grid_pref := GRID    # the GRID preference (I63): other than the built-in 10 mm, it fixes the step
+static var grid_pinned := 0.0   # test hook (P02): the suites written for a fixed 10 mm snap pin it; 0 follows the grid
 static var snap_px := SNAP_PX
 static var edge_px := EDGE_PX
 static var infer_deg := INFER_DEG
 static var release_deg := RELEASE_DEG
+# live values (I63, preferences.gd) above; the constants stay the built-in defaults
 var cam: Camera3D
 var world: World3D                                  # the physics world the boards' collisions are in
 var pres                                            # presenter.gd: body_verts, body_edges, rects (read only)
 var sel                                             # selection.gd: is_hidden
 var grid_enabled: Callable = func() -> bool: return true    # the window's grid toggle
 var _curved_cache := {}                             # bid -> {"segs": PackedVector3Array, "curved": Dictionary}
+
+
+static func show_grid_step(mm: float) -> void:
+	"""The presenter's zoom update: the step of the grid lines you can see now (H439)."""
+	grid_shown = mm
+	_settle_grid()
+
+
+static func set_grid_pref(mm: float) -> void:
+	"""The GRID preference (I63). The built-in 10 mm means follow the grid you see; any other value fixes the step."""
+	grid_pref = mm
+	_settle_grid()
+
+
+static func pin_grid(mm: float) -> void:
+	"""Tests only (P02): the snap step in place of the grid shown (a GRID preference still wins); 0 follows again."""
+	grid_pinned = mm
+	_settle_grid()
+
+
+static func _settle_grid() -> void:
+	if not is_equal_approx(grid_pref, GRID): grid = grid_pref
+	elif grid_pinned > 0.0: grid = grid_pinned
+	else: grid = grid_shown
 
 
 func pick_board(screen: Vector2) -> Dictionary:

@@ -721,7 +721,7 @@ func make_ui(document, restore_history: Callable, action_label: Callable, amber:
 		row.add_child(b)
 	var gap := Control.new(); gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(gap)
-	row.add_child(_segments([command.call("Grid snap", "grid", "G", "Snap to a 10 mm grid"),
+	row.add_child(_segments([command.call("Grid snap", "grid", "G", "Snap to the grid lines you can see"),
 			command.call("New board", "newboard", "B", "Pushing a profile drawn on a face makes a separate board")], true))
 	var properties_button := Button.new()
 	set_button_face(properties_button, "properties", "Properties", "Properties")

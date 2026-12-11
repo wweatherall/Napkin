@@ -317,6 +317,7 @@ const DEFAULT_SPEC := "in-frac:1/16"
 const TEST_SPEC := "mm:0.1"
 const ROUND_TOL_MM := 0.0005  # absorbs float32 mesh/ray noise (~1e-4 mm) while catching any real >=0.001 mm rounding
 const GRID_LADDER_METRIC := [0.01, 0.1, 1.0, 10.0, 100.0, 1000.0, 10000.0]     # 0.01 mm .. 10 m
+const SNAP_FADE := 0.5  # grid snap uses the minor step once its fading-in lines are at least this visible (H439)
 const GRID_LADDER_IMPERIAL := [0.0254, 0.254, 3.175, 25.4, 304.8, 914.4, 9144.0]  # 0.001 in, 0.01 in, 1/8 in, 1 in, 1 ft, 1 yd, 10 yd
 
 
@@ -333,7 +334,8 @@ static func grid_ladder(spec: String) -> Array:
 
 
 static func grid_levels(spec: String, mm_per_px: float, min_px: float = 8.0, fade_range: float = 2.5) -> Dictionary:
-	"""Pick minor and major grid spacings (in mm) and minor fade [0..1] from the model's unit ladder."""
+	"""Pick minor and major grid spacings (in mm) and minor fade [0..1] from the model's unit ladder, and the step
+	snapping uses (snap_mm, H439): the minor step once its lines are at least half faded in, else the major."""
 	var ladder := grid_ladder(spec)
 	var safe_mm_per_px := maxf(mm_per_px, 1e-6)
 	var safe_min_px := maxf(min_px, 1.0)
@@ -347,7 +349,8 @@ static func grid_levels(spec: String, mm_per_px: float, min_px: float = 8.0, fad
 	var px_spacing := minor_mm / safe_mm_per_px
 	var t := clampf((px_spacing - safe_min_px) / (safe_min_px * (safe_fade - 1.0)), 0.0, 1.0)
 	var minor_fade := t * t * (3.0 - 2.0 * t)
-	return {"minor_mm": minor_mm, "major_mm": major_mm, "minor_fade": minor_fade}
+	var snap_mm := minor_mm if minor_fade >= SNAP_FADE else major_mm
+	return {"minor_mm": minor_mm, "major_mm": major_mm, "minor_fade": minor_fade, "snap_mm": snap_mm}
 
 
 static func parse_spec(spec: String) -> Dictionary:

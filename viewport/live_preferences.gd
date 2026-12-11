@@ -64,7 +64,7 @@ func _load_preferences(at_start: bool) -> void:
 func _apply_preferences(values: Dictionary) -> void:
 	"""Apply preferences values ({units, tuning}, or a tuning dictionary) to live tunables and default units."""
 	var t: Dictionary = values["tuning"] if typeof(values.get("tuning")) == TYPE_DICTIONARY else values
-	if t.has("GRID"): Inference.grid = float(t["GRID"])
+	if t.has("GRID"): Inference.set_grid_pref(float(t["GRID"]))
 	if t.has("SNAP_PX"): Inference.snap_px = float(t["SNAP_PX"])
 	if t.has("EDGE_PX"): Inference.edge_px = float(t["EDGE_PX"])
 	if t.has("INFER_DEG"): Inference.infer_deg = float(t["INFER_DEG"])
@@ -105,7 +105,7 @@ func _preferences_status(res: Dictionary, at_start: bool) -> String:
 
 func _live_tuning(key: String) -> float:
 	match key:
-		"GRID": return Inference.grid
+		"GRID": return Inference.grid_pref
 		"SNAP_PX": return Inference.snap_px
 		"EDGE_PX": return Inference.edge_px
 		"INFER_DEG": return Inference.infer_deg

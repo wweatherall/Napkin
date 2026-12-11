@@ -88,6 +88,8 @@ func _init() -> void:
 	check("the typed length entered before hello reaches the active tool in the opened model's units",
 		mb.vcb == "" and absf(float(ft.last_typed) - 20.0) < 1e-6 and mb.length_pending.is_empty())
 
+	_grid_snap_checks()
+
 	var facts: Dictionary = reply["facts"]
 	var expected_formats: Array = facts.display_formats.map(func(info): return info.id)
 	var formats_match := Units.FORMAT_ORDER == expected_formats
@@ -474,3 +476,20 @@ func _measure_box_units_lifecycle() -> void:
 		absf(float(ft.last_typed) - 76.2) < 1e-6 and mb.length_pending.is_empty(),
 		[ft.last_typed, mb.length_pending])
 	DirAccess.remove_absolute(cfg)
+
+
+func _grid_snap_checks() -> void:
+	"""H439: grid snap uses the minor step the grid draws (once at least half faded in), else the major one."""
+	var eighth := Units.grid_levels("in-frac:1/16", 0.1)          # 1/8" is 32 px apart: fully shown
+	check("imperial close in: snap to eighths", is_equal_approx(eighth.snap_mm, 3.175) and eighth.minor_fade == 1.0, eighth)
+	var inch := Units.grid_levels("in-frac:1/16", 1.0)             # 1" is 25 px apart
+	check("imperial further out: snap to inches", is_equal_approx(inch.snap_mm, 25.4), inch)
+	var metric := Units.grid_levels("mm:0.1", 0.5)                 # 10 mm is 20 px apart
+	check("metric: snap to the minor step drawn", is_equal_approx(metric.snap_mm, metric.minor_mm) and metric.minor_mm == 10.0, metric)
+	# Fading in: at 9 px apart the minor lines are barely there, so snap keeps the major step; at 18 px, the minor.
+	var faint := Units.grid_levels("mm:0.1", 10.0 / 9.0)
+	check("minor lines barely faded in: snap to the major step",
+		faint.minor_mm == 10.0 and faint.minor_fade < Units.SNAP_FADE and faint.snap_mm == faint.major_mm, faint)
+	var most := Units.grid_levels("mm:0.1", 10.0 / 18.0)
+	check("minor lines mostly faded in: snap to the minor step",
+		most.minor_mm == 10.0 and most.minor_fade >= Units.SNAP_FADE and most.snap_mm == 10.0, most)
