@@ -157,6 +157,39 @@ def is_native_row(obj):
     return row_kind(obj) in ("linear", "ortho", "point", "polar", "polar_link")
 
 
+# ---------- What a row's kind answers (H481: worker-kinds.md, column "how it moves") ----------
+
+class RowAnswers:
+    """One row kind's answers to the questions callers used to settle by testing SSRole/SSArrayKind (H481).
+
+    native: the row is a native FreeCAD array (not the pre-H317 legacy placement holder), so its stations move by the
+    row's own properties. point_stations: a station is a Draft Point in the row's `Stations` compound, so taking a
+    copy out of the row must drop that point."""
+    __slots__ = ("native", "point_stations")
+
+    def __init__(self, native, point_stations):
+        self.native = native
+        self.point_stations = point_stations
+
+
+ROW_ANSWERS = {
+    "linear": RowAnswers(native=True, point_stations=False),
+    "ortho": RowAnswers(native=True, point_stations=False),
+    "point": RowAnswers(native=True, point_stations=True),
+    "polar": RowAnswers(native=True, point_stations=False),
+    "polar_link": RowAnswers(native=True, point_stations=False),
+    "legacy": RowAnswers(native=False, point_stations=False),
+}
+NOT_A_ROW = RowAnswers(native=False, point_stations=False)
+
+
+def row_answers(obj):
+    """The row kind's answers for `obj`; `NOT_A_ROW` when it is not a row. A row kind with no entry in
+    `ROW_ANSWERS` raises KeyError (loud, never a silent default)."""
+    kind = row_kind(obj)
+    return NOT_A_ROW if kind is None else ROW_ANSWERS[kind]
+
+
 def linear_host_body(arr):
     """The PartDesign::Body owning a PartDesign::LinearPattern or PolarPattern row."""
     return arr.getParentGeoFeatureGroup() if arr is not None and hasattr(arr, "getParentGeoFeatureGroup") else None
@@ -344,6 +377,11 @@ class BoardRef:
     @property
     def is_pattern_station(self):
         return self.kind in ("linear_station", "polar_station")
+
+    @property
+    def is_plain_body(self):
+        """A board that is its own PartDesign::Body (not a definition, source or holder)."""
+        return self.kind == "body" and getattr(self.obj, "SSRole", "") == "body"
 
     @property
     def is_instance(self):
