@@ -1,6 +1,6 @@
 ### H427 — Undo tree side panel: a design mock-up by Claude, for William
 
-Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: open | For: medium, claude
+Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: answered | For: medium, claude
 
 Kind: design
 Brief effort: files_read=5 questions=0 revisions=0 full=true
@@ -55,3 +55,38 @@ Checks: `index.html` opens from disk with no network requests and no console err
 item in Request 1 and 2 is on the page; screenshots looked at.
 
 Result line: the model you ran as, left or right and why, and the hardest thing to make clear.
+
+Response — claude-elm-1210-214253 (Claude, Sonnet 5.5), 2026-12-10: branch `claude/h427-undo-tree-mockup-claude`,
+commit dce444cd. `docs/design/undo-tree/claude/index.html` (49 KB, inline only, no URLs). Three windows, each a
+click-through with its own Open/At rest, Left/Right and Light/Dark toggles: A at rest (light, rail hovered), B open
+and docked left (light, Brace selected, two branches open with a fork nested inside one, scrolled to the top so the
+Now pin shows), C open and docked right (dark, Board 1 selected, ⇧⌘Z chooser open at a fork). Then a note per item.
+- At rest (item 1, from the integrator's 21:44 message, which I followed): a 12 px rail down the window edge. It's a
+  minimap of the path you're on: one tick per action, a green tick where the model is now, fainter ticks for steps
+  you can redo, a small spur at each fork with a path you left. Hover widens it and names the step; a click or ⌘Y
+  opens the panel, and ⌘Y, Esc, ‹ or × close it. ⌘Z/⇧⌘Z never need it: the tick moves, and redo at a fork shows its
+  chooser beside the rail.
+- Open panel: Now is the filled green row, plus a green pin at the edge it scrolled off (click scrolls back, doesn't
+  restore) and a mark on the scroll track. Your path is a solid line in the gutter, redo-able steps continue it dashed,
+  and paths you left are dotted, indented, quieter, and closed to one "▶ Path you left · N steps" line by default.
+  Clicking a row restores it (amber "FreeCAD…" then filled green, then Saved moves to it); going into a branch makes
+  it your path and folds the old one up. ▶/▼ only opens or closes a branch. Refused rows show ✕, the reason and Edit…
+  and can't be restored. Saved is an outlined badge of its own. Rows that touch the selected board get a blue edge
+  bar, and a Properties step button and its row outline each other on hover (highlight, not filter: a filter hides
+  the forks and the Now row). Clicking a step button adds "Board 1: History → step N", merged while you stay in the
+  board (U06), and it branches if you're back in the history. Merge… on an open branch line shows a preview of each
+  step tried on the model as it is now (T323 §7), and nothing beyond that.
+- Verified: headless Chrome showed no console errors; a scripted run (undo, redo chooser, branch restore, refused
+  click, visit add/merge/branch, open/close, merge preview) passed; screenshots of all three windows and a phone-width
+  page looked at (they caught an overflowing window, a cut-off model, a refused row overlapping the next one, and a
+  selection that read brown: all fixed).
+- Open questions for William (also on the page): ⌘Y, or no key and a View menu item or a toolbar button? Should the
+  rail be hideable? Inside a fork, newest branch first (as drawn) or oldest?
+Changed from the brief: merging main for the 21:44 brief change dropped the job tool's `Messages:` line from this
+handoff (main's copy didn't have it); I left it out, and the message is quoted here instead.
+Behaviour choices: dock left, a departure from U01's "right panel" wording; G03 (Mac: navigator left, inspector right) and Properties already holds the right.
+Behaviour choices: ⇧⌘Z at any fork opens the chooser with the way you came first and highlighted, so a second ⇧⌘Z carries on; U01 (never pick silently) without breaking the redo rhythm.
+Behaviour choices: green marks Now in the global tree, the same meaning as a board's shown step; G20.
+Follow-up: once William picks, the build job needs the U01 controller (A31) and T35 identities first; the rail can come before the panel, since it only needs the current path and fork points.
+Follow-up: remember which branches were opened, per model; with two open (window B) the gutter gets busy.
+Result: dce444cd; quick test passed (feature and tools suites, app tests skipped: docs only); Claude's undo-tree mock-up page (resting rail, open panel docked left or right, light and dark, click-through). Picked left because Properties owns the right and Mac apps put the navigator left. Hardest thing: making the path you're on read clearly against the paths you left without breaking it into pieces.
