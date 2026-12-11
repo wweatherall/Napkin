@@ -852,6 +852,10 @@ func _build_summary() -> void:
 			picking_axis = i
 			result.text = "Click a face, edge or corner on another rectangular board · Esc cancels")
 		row.add_child(pick)
+	if inline_position:   # the whole board's Rotation goes with its Position (H441); the Position section is skipped
+		for section in data.get("summary", {}).get("values", []):
+			for entry in section.fields if section.key == "position" else []:
+				if entry.key == "position.rotation": _add_value(entry, summary)
 	var actions := HBoxContainer.new()
 	summary.add_child(actions)
 	mode_picker = OptionButton.new()

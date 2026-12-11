@@ -887,3 +887,7 @@
 ### 2026-12-11 00:44 — H440 (claude, claude-walnut-1211-003307, first submit)
 - **How was working on this job in our code base?** Clear brief; the integrator's gaps-on-the-marks idea was exactly right and made the nesting fall out of the ladder for free.
 - **Any improvements you can think of?** quicktest.sh --section runs the whole feature suite too (~2.5 min); a flag for 'just this viewport section' (--viewport-only works, but isn't in the brief checklist) would speed the plant-the-fault loop.
+
+### 2026-12-11 00:51 — H441 (claude, claude-walnut-1211-004431, first submit)
+- **How was working on this job in our code base?** Brief was clear and its reading path was exactly right; turn_boards made the fix small. The plants were well chosen.
+- **Any improvements you can think of?** The commit hook's check of the hello example's protocol could be a one-line auto-fix in the bump instead of a refusal; a quick section for property_panel's inline grid would let a worker check panel rows without stepping outside Touches.

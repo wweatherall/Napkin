@@ -137,7 +137,10 @@ def _spin_frame(rotation):
 
 def spin_of(obj):
     """How far the profile is turned about its own normal, in degrees."""
-    rotation = obj.Placement.Rotation
+    return _spin_degrees(obj.Placement.Rotation)
+
+
+def _spin_degrees(rotation):
     n, x_ref, y_ref = _spin_frame(rotation)
     x = rotation.multVec(V(1, 0, 0))
     angle = math.degrees(math.atan2(x.dot(y_ref), x.dot(x_ref)))
@@ -160,6 +163,42 @@ def _set_spin(obj, degrees):
         half = V()
     centre = place.Base + place.Rotation.multVec(half)
     obj.Placement = App.Placement(centre - rotation.multVec(half), rotation)
+
+
+def board_profile(obj):
+    """The 2D shape a board is made from: the first Pad's sketch in its Body (a Link's, its definition's)."""
+    definition = obj.LinkedObject if obj.TypeId == 'App::Link' else obj
+    if getattr(definition, 'TypeId', '') != 'PartDesign::Body':
+        return None
+    main = next((o for o in definition.Group if o.TypeId == 'PartDesign::Pad' and not hasattr(o, 'SSStock')), None)
+    profile = main.Profile[0] if main is not None and getattr(main, 'Profile', None) else None
+    return profile if profile is not None and _is_profile(profile) else None
+
+
+def _is_board(obj):
+    return hasattr(obj, 'BodyId') and obj.TypeId in ('PartDesign::Body', 'App::Link') and board_profile(obj) is not None
+
+
+def board_turn(obj):
+    """How far the whole board is turned about its own normal (its first sketch's, as placed by the board), in
+    degrees: the board's Rotation in Properties (H441), read from its Placement and its sketch's together."""
+    return _spin_degrees(obj.Placement.multiply(board_profile(obj).Placement).Rotation)
+
+
+def turn_board(model, bid, obj, degrees):
+    """Turn the whole board, every edit with it, to `degrees` (H441): the Rotate tool's turn of its Placement (H370,
+    fits follow or refuse) about its normal through its centre, so it turns where it stands, as the old sketch spin
+    did, and its sketch and features stay as they are. The centre is its first sketch's middle, fixed in the Body,
+    so typing an angle and then the old one puts it back exactly."""
+    ref = model.board(obj)
+    if ref.is_mirror or model.row_slot(obj) is not None or model.arrays_of(obj):
+        from common import OpError
+        raise OpError('Turn a mirror or a row with the Rotate tool', about=[bid])
+    profile = board_profile(obj)
+    frame = obj.Placement.multiply(profile.Placement)
+    n = frame.Rotation.multVec(V(0, 0, 1))
+    centre = obj.Placement.multVec(profile.Shape.BoundBox.Center)
+    model.turn_boards([bid], centre, n, degrees - board_turn(obj))
 
 
 def _is_profile(obj):
@@ -187,6 +226,8 @@ def napkin_fields(obj, exprs=None):
         rows.append(field('Radius', 'Constraints.Radius', '%.12g mm' % obj.Constraints[index].Value, 'length', True, e_rad))
     if _is_profile(obj):
         rows.append(field('Rotation on its face', 'Placement.Spin', '%.12g °' % spin_of(obj), 'angle', True, {}))
+    if _is_board(obj):
+        rows.append(field('Board rotation', 'Placement.Turn', '%.12g °' % board_turn(obj), 'angle', True, {}))
     return rows
 
 
@@ -458,9 +499,11 @@ class PanelValues:
                 fields.append(self.field(key + '.sides', 'Sides', len(base.Geometry) - 1, unit=''))
         return kind, fields, summary, summary_mm
 
-    def turn(self, base, key):
-        return [self.field(key + '.rotation', 'Rotation', spin_of(base), base, 'Placement.Spin', unit='deg')] \
-            if base is not None and _is_profile(base) else []
+    def turn(self, base, key, kind):
+        """A shape drawn on the board keeps its own turn on its face (H441), named for the shape so it can't be
+        mistaken for the board's Rotation (under Position); a circle's turn changes nothing, so it has none."""
+        return [self.field(key + '.rotation', f'{kind} rotation', spin_of(base), base, 'Placement.Spin', unit='deg')] \
+            if base is not None and _is_profile(base) and _radius_constraint(base) is None else []
 
     def board(self, obj):
         """The shape a board is made from: its 2D shape, its pull, then each shape drawn on it with its cut or pull."""
@@ -471,7 +514,7 @@ class PanelValues:
         main = pd_features[0]
         base = main.Profile[0] if getattr(main, 'Profile', None) else None
         kind, fields, _, _ = self.shape(base, 'shape')
-        sections = [dict(key='shape', title=kind, main=True, fields=fields + self.turn(base, 'shape')),
+        sections = [dict(key='shape', title=kind, main=True, fields=fields),
                     dict(key='pull', title='Pull', main=True,
                          fields=[self.field('pull.length', 'Length', float(main.Length), main, 'Length')])]
         for number, feat in enumerate(pd_features[1:], 1):
@@ -488,7 +531,7 @@ class PanelValues:
                 at = base.Placement.Base
                 fields += [self.field(f'{key}.{c}', f'{c.upper()} on face', float(at[i]), base, f'Placement.Base.{c}')
                            for i, c in enumerate('xyz') if abs(normal[i]) < 0.999]
-            fields += self.turn(base, key)
+            fields += self.turn(base, key, kind)
             if getattr(feat, 'SSThrough', False) or getattr(feat, 'Type', '') == 'ThroughAll':
                 fields.append(self.field(key + '.depth', 'Depth', float(feat.Length), calculated=True,
                                          source='through the board'))
@@ -551,9 +594,11 @@ class PanelValues:
             pos_holder = row_host(rows[0])
             return [dict(key='position', title='Position', note=f'held by the row: {obj.Label} sits at its start',
                          fields=self.holder_position(pos_holder))]
-        return [dict(key='position', title='Position',
-                     fields=[self.field(f'position.{c}', c.upper(), float(at[i]), obj, f'Placement.Base.{c}')
-                             for i, c in enumerate('xyz')])]
+        fields = [self.field(f'position.{c}', c.upper(), float(at[i]), obj, f'Placement.Base.{c}')
+                  for i, c in enumerate('xyz')]
+        if _is_board(obj):   # the whole board turns (H441), with its position
+            fields.append(self.field('position.rotation', 'Rotation', board_turn(obj), obj, 'Placement.Turn', unit='deg'))
+        return [dict(key='position', title='Position', fields=fields)]
 
     def array(self, arr, first):
         """An array's Number (the boards in it, I87; typed, it adds or deletes copies at the end of the row through
@@ -739,7 +784,10 @@ def step_back_to_edit(model, bid, obj):
     it (William: "it should just be rolled back to a working step"). A board at its last step keeps its later steps
     (an ordinary resize keeps the cuts), and so does an edit at or past the shown step. Says so in the op's note."""
     from naming import shape_chain
-    ref = model.board(model.body(bid))
+    root = model.body(bid)
+    if obj.Name == root.Name:   # the board's own Placement (its Position, its Rotation) is no step (H441)
+        return
+    ref = model.board(root)
     definition = ref.definition
     if ref.kind not in ('body', 'link') or linear_row_of(definition) is not None:
         return
@@ -822,6 +870,8 @@ def apply(model, op):
             obj.setDatum(_named_constraint(obj, cname), App.Units.Quantity(f'{value} mm'))
         elif path == 'Placement.Spin':
             _set_spin(obj, value)
+        elif path == 'Placement.Turn':
+            turn_board(model, op['body'], obj, value)
         elif len(parts) == 1:
             if obj.TypeId == 'PartDesign::Fillet' and path == 'Radius' and value < TOL:
                 raise ValueError('Enter a radius above zero')
