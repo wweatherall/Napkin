@@ -92,6 +92,9 @@ func _run() -> void:
 	_no_wave_rejections()
 	await _prediction_mismatches()
 	_pending_drafts_through_a_reload()
+	var presenter: Presenter = m.pres
+	presenter.reset()   # release remembered mesh nodes that are currently detached from the tree
+	await process_frame
 	print("RECONCILE TESTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
 
@@ -144,7 +147,7 @@ func ymin(bid: String) -> float:
 
 func move(oid: String, dy: float, from_y: float) -> void:
 	"""What the Move tool does: record the op, draw a replacing draft of b1 dy further on, start its wave, sync."""
-	var op := {"id": oid, "type": "move", "targets": ["b1"], "delta": [0, dy, 0]}
+	var op := {"id": oid, "type": "move", "targets": ["b1"], "vector": [0, dy, 0]}
 	m.doc.ops.append(op)
 	var tris: PackedVector3Array = Presenter._box_tris(Vector3(0, from_y + dy, 0), Vector3(100, from_y + dy + 50, 18))
 	var piece := {"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": "b1", "replace": true}
@@ -208,9 +211,11 @@ func _move_there_and_back() -> void:
 
 func _no_wave_rejections() -> void:
 	m.doc.op_contracts = {"push_pull": {"refers_to": ["target.rect"]}}
-	m.doc.ops.append({"id": "r2", "type": "rect", "corner": [500, 0, 0], "size": [10, 10]})
+	m.doc.ops.append({"id": "r2", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [500, 0, 0]},
+		"size": [10, 10]})
 	m.doc.ops.append({"id": "pp2", "type": "push_pull", "target": {"rect": "r2"}, "distance": 18, "body": "b2"})
-	m.doc.ops.append({"id": "r3", "type": "rect", "corner": [700, 0, 0], "size": [10, 10]})
+	m.doc.ops.append({"id": "r3", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [700, 0, 0]},
+		"size": [10, 10]})
 	m.doc.sync()
 	var before: int = link.syncs().size()
 	m.doc.on_sync_reply({"ok": true, "seq": m.doc.in_flight_seq, "outdir": dir, "result": {"how": "applied", "rev": 1,
