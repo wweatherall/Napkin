@@ -847,3 +847,7 @@
 ### 2026-12-10 20:11 — H426 (claude, claude-elm-1210-200556, first submit)
 - **How was working on this job in our code base?** The brief's reading path was exact and short; Touches named two files that turned out to need no change, which was fine since the brief allowed that.
 - **Any improvements you can think of?** A scenario helper that builds a board with N named steps and returns its Pad's name for a fresh Session would save each history check from looking up feature names by hand.
+
+### 2026-12-10 21:53 — H427 (claude, claude-elm-1210-214253, first submit)
+- **How was working on this job in our code base?** The mid-job brief change (resting state) arrived just before I started drawing, so it cost nothing; it would have hurt an hour later. Reading property_panel.gd's History block first made the green 'Now' choice obvious.
+- **Any improvements you can think of?** Headless Chrome screenshots of one section were fiddly (no scroll-to-anchor before capture): a tools/shot_page.py that screenshots a page or an element by selector, and checks for console errors, would help every design job.
