@@ -1,6 +1,6 @@
 ### H426 — Board history: changing an earlier step's value takes the board back to that step; later steps are re-applied by clicking (T323)
 
-Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: open | For: medium
+Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: answered | For: medium
 
 Kind: feature
 Brief effort: files_read=4 questions=2 revisions=1 full=true
@@ -59,3 +59,23 @@ What can fail:
 Checks:
 - `tools/TEST_YOUR_CODE_FAST.sh`
 - `worker/scenario/99_board_history.py` with `NAPKIN_SCENARIO_DEEP=1`.
+
+Response (claude-elm-1210-200556, sonnet-coder, 2026-12-10): branch claude/h426-roll-back-to-working-step, commit 5621a3b2.
+- `object_properties.step_back_to_edit` runs inside `apply`, after the field and `expected` checks and before the
+  value is written, so it shares the edit's transaction: one ⌘Z takes back both. On a plain board or a linked copy
+  (rows and mirrors are left alone, as `set_board_tip` refuses them) whose Tip is before its last step, the edited
+  object's step is the chain feature itself, or the first step built straight from it (a sketch's Pad). If that step
+  is before Tip, `set_tip` moves Tip there and the op gets a status note: "Board N is at step K now: click the later
+  steps to put them back". `Model.apply` already lets steps past Tip fail (`past_tip`), so a step the edit no longer
+  fits is grey and refused when clicked (H425). The edit's own failure is refused as before.
+- The note goes out as the ok op's `message`, which `history._on_synced` already shows once in the status bar
+  (H394). The panel takes its step from the worker's fresh data after an edit (`display` clears `_held_body`), so the
+  History shows step K green and the rest grey. No protocol field changed.
+- Verified: `99_board_history.py` with `NAPKIN_SCENARIO_DEEP=1` 103/0 (reload and fresh build equal live at every
+  step). With the step back planted out, 6 of the new checks fail (step 1, volume, note, the no-fit pair, the
+  reopen). Quick test 1063/0 viewport, features all pass (`job.py test` on 5621a3b).
+- Changed from the brief: it said "where step 2 no longer fits"; on the 4-step board (Pull, Circle cut, Rectangle cut, Round edges), the 1 mm edit leaves the round edges as the step that no longer fits (a pocket deeper than the board still builds), so the check finds whichever later step is marked invalid and clicks that; the behaviour checked is the same.
+- Changed from the brief: Touches listed `viewport/property_panel.gd` and `worker/model.py`; neither needed a change (the existing ok-note path and `past_tip` cover them).
+- Behaviour choices: the step an edit belongs to is the earliest chain feature that is the object or uses it directly (`OutList`), so a sketch belongs to its Pad; G13 (say which step you're at).
+- Follow-up: the note goes to the status bar, not the History block's notice; if William wants it under the buttons, the panel could keep the last ok note for its board.
+Result: 5621a3b2; 99_board_history deep 103/0, quick pass; an edit before a stepped-back board's shown step takes the board back to that step, later steps grey until clicked
