@@ -1,6 +1,6 @@
 ### H433 — serve.py: the worker's message loop as a table of handlers (architecture review 2026-12-11, item 5)
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H431) | For: medium
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: medium
 
 Kind: refactor
 Brief effort: files_read=3 questions=0 revisions=0 full=true

@@ -1,6 +1,6 @@
 ### H438 — Name each history by what it is: model history, and board, array, component history (architecture review item 4)
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H431) | For: small
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: small
 
 Kind: refactor
 Brief effort: files_read=5 questions=0 revisions=0 full=true
