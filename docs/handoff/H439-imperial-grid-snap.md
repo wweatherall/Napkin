@@ -21,6 +21,9 @@ Reading path: `viewport/inference.gd` (`GRID`, `grid`, `on_grid`) → `viewport/
 `grid_levels`) → `viewport/presenter.gd` (`update_zoom`) → `viewport/tool_context.gd` (`grid_step`) →
 `viewport/live_preferences.gd` (the grid preference) → `viewport/test_units.gd`.
 
+Also (bundle `2026-12-10 224339`, William circling the toolbar's grid button: *"this one will also have to be
+changed for grid snapping in imperial"*): the grid toggle's tooltip and any step it names follow the same rule.
+
 Touches: viewport/inference.gd, viewport/presenter.gd, viewport/tool_context.gd, viewport/units.gd,
 viewport/live_preferences.gd, viewport/test_units.gd, viewport/tests/quick/snap_grid.gd (new)
 

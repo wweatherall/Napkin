@@ -18,6 +18,8 @@ actually 1 centimeter lines. Now those numbers don't exactly work. It would be n
 numbers for when we zoom in."* Earlier (bundle 223648): a definite size and place along the axis, joined until you
 get closer, with a constant line thickness.
 
+Also bundle `2026-12-10 223925`: *"the dashes sort of zip past the screen in a non-physical way as I scroll in."*
+
 Today: the negative axes' dashes (H398, T316) are fractal but measured in screen pixels from the origin
 (`presenter._dash_zoom`, `line.gdshader`), so they slide and change size as you zoom.
 
