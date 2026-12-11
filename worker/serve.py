@@ -8,7 +8,9 @@ each model is reopened by save_check.py in its own background process once the p
 `SERVE_SAVE_CHECK_IDLE_S` (20 s) and the 1-minute load is below `SERVE_SAVE_CHECK_LOAD` (0.5) of the cores; any
 message from a window stops it until the next pause; the answer goes to the model's window as `save_check`.
 A sync with `drawing` also writes views.json and bodies.json for drawing.py and saves the model before its reply.
-Entry points: handle, claim, let_go, release, save_pending, session_for."""
+`Worker` holds the state (models, owners, pending saves) and needs no socket; `HANDLERS` maps each request cmd
+to its handler; serve() is the socket loop. Entry points: Worker.handle, claim, let_go, release, save_pending,
+session_for."""
 import hashlib
 import json
 import os
@@ -80,132 +82,148 @@ def open_reply(s, seq):
     return resp
 
 
-def serve(port):
-    """Long-running worker serving Napkin windows over localhost TCP (one worker per protocol version, W13).
-    Wire messages, request/reply fields, events and save lifecycle are documented in docs/protocol.md."""
-    # A write to a window that has gone must fail with an error, not kill the worker and every other window's
-    # unsaved work (freecadcmd leaves SIGPIPE at its default; send() already catches OSError).
-    signal.signal(signal.SIGPIPE, signal.SIG_IGN)
-    import select
-    import socket
-    sessions = {}
-    to_save = {}          # session path -> (session, outdir)
-    failed = set()        # paths in to_save whose last save failed: retried on the next sync or flush, not by the timer
-    owners = {}           # model path -> the connection (window) that has it open
-    clients = {}          # connection -> {"buf": bytes, "models": set of paths}
-    IDLE_SAVE_S = float(os.environ.get("SERVE_IDLE_SAVE_S", "0.25") or 0.25)
-    WATCH_S = float(os.environ.get("SERVE_WATCH_S", "0.25") or 0.25)  # how often each open model's file is looked at for an outside save (A36)
-    held = {}             # model path -> the outside save it waits on: {"rev", "since"} (nothing saves over it)
-    settling = {}         # model path -> the changed file's (mtime, size) last look: it must hold still one look
-    idle_exit = float(os.environ.get("SERVE_IDLE_EXIT", "0") or 0)
-    me = worker_identity()
-    clock = {"active": time.monotonic(), "alone": None}
-    SAVE_CHECK_IDLE_S = float(os.environ.get("SERVE_SAVE_CHECK_IDLE_S", "20") or 20)   # tunable (H281)
-    SAVE_CHECK_LOAD = float(os.environ.get("SERVE_SAVE_CHECK_LOAD", "0.5") or 0.5)    # tunable: of the cores
-    SAVE_CHECK_MAX_S = 600.0    # a check still running after this is given up (it never holds up the next save)
-    unchecked = {}        # model path -> its newest save not yet checked: {"rev", "sha256"}
-    checking = {}         # the one running check: {"proc", "path", "rev", "sha256", "folder", "since"}
+def reply_seq(req):
+    """The seq a reply echoes (T70): the request's own, as sent, or None. The worker never judges a seq stale:
+    the window does (document.gd), so a late reply must carry exactly the seq of the request it answers."""
+    return req.get("seq") if isinstance(req, dict) else None
 
-    message_check = MessageCheck()
 
-    def send(conn, obj):
-        message_check.check(obj, "reply")
+def error_reply(cmd, req, e):
+    """The reply to a request that raised: the generic error envelope (inspect_properties also echoes request_id)."""
+    resp = {"ok": False, "cmd": cmd, "error": f"{type(e).__name__}: {e}", "seq": reply_seq(req)}
+    if cmd == "inspect_properties":
+        resp["request_id"] = req.get("request_id")
+    return resp
+
+
+class Worker:
+    """Everything the worker keeps between messages: the open models, which window owns each, what waits to be
+    saved and the save check. Nothing here needs a socket: a connection is anything with sendall (tests: a list)."""
+
+    def __init__(self):
+        self.sessions = {}
+        self.to_save = {}         # session path -> (session, outdir)
+        self.failed = set()       # paths in to_save whose last save failed: retried on the next sync or flush, not by the timer
+        self.owners = {}          # model path -> the connection (window) that has it open
+        self.clients = {}         # connection -> {"buf": bytes, "models": set of paths}
+        self.IDLE_SAVE_S = float(os.environ.get("SERVE_IDLE_SAVE_S", "0.25") or 0.25)
+        self.WATCH_S = float(os.environ.get("SERVE_WATCH_S", "0.25") or 0.25)  # how often each open model's file is looked at for an outside save (A36)
+        self.held = {}            # model path -> the outside save it waits on: {"rev", "since"} (nothing saves over it)
+        self.settling = {}        # model path -> the changed file's (mtime, size) last look: it must hold still one look
+        self.idle_exit = float(os.environ.get("SERVE_IDLE_EXIT", "0") or 0)
+        self.me = worker_identity()
+        self.clock = {"active": time.monotonic(), "alone": None}
+        self.SAVE_CHECK_IDLE_S = float(os.environ.get("SERVE_SAVE_CHECK_IDLE_S", "20") or 20)   # tunable (H281)
+        self.SAVE_CHECK_LOAD = float(os.environ.get("SERVE_SAVE_CHECK_LOAD", "0.5") or 0.5)    # tunable: of the cores
+        self.SAVE_CHECK_MAX_S = 600.0    # a check still running after this is given up (it never holds up the next save)
+        self.unchecked = {}       # model path -> its newest save not yet checked: {"rev", "sha256"}
+        self.checking = {}        # the one running check: {"proc", "path", "rev", "sha256", "folder", "since"}
+        self.message_check = MessageCheck()
+
+    def send(self, conn, obj):
+        self.message_check.check(obj, "reply")
         try:
             conn.sendall((json.dumps(obj) + "\n").encode())
         except OSError:
             pass
 
-    def hold(path, sess):
-        """FreeCAD saved this model: nothing saves over it until its window says what to do (A36)."""
-        held[path] = {"rev": file_rev(path), "since": time.monotonic()}
-        settling.pop(path, None)
-        print(f"WORKER outside save of {os.path.basename(path)} (rev {held[path]['rev']}): held, "
-              f"{'with' if path in to_save else 'no'} unsaved actions", flush=True)
-        if owners.get(path) in clients:
-            send(owners[path], {"ok": True, "cmd": "outside_save", "model": path, "rev": held[path]["rev"],
-                                "unsaved": path in to_save})
+    def owned(self, path):
+        """The window that owns this model, if it's still connected."""
+        conn = self.owners.get(path)
+        return conn if conn in self.clients else None
 
-    def outside(path, sess, settle=True):
+    def hold(self, path, sess):
+        """FreeCAD saved this model: nothing saves over it until its window says what to do (A36)."""
+        self.held[path] = {"rev": file_rev(path), "since": time.monotonic()}
+        self.settling.pop(path, None)
+        print(f"WORKER outside save of {os.path.basename(path)} (rev {self.held[path]['rev']}): held, "
+              f"{'with' if path in self.to_save else 'no'} unsaved actions", flush=True)
+        if self.owned(path):
+            self.send(self.owners[path], {"ok": True, "cmd": "outside_save", "model": path,
+                                          "rev": self.held[path]["rev"], "unsaved": path in self.to_save})
+
+    def outside(self, path, sess, settle=True):
         """Has FreeCAD saved this model? settle: only once the file has held still for one look (the timer);
         without, at once (just before a save of ours)."""
-        if path in held:
+        if path in self.held:
             return True
         sig = sess.outside_sig()
         if sig is None:
-            settling.pop(path, None)
+            self.settling.pop(path, None)
             return False
-        if settle and settling.get(path) != sig:
-            settling[path] = sig
+        if settle and self.settling.get(path) != sig:
+            self.settling[path] = sig
             return False
         if sess.same_bytes(sig):
-            settling.pop(path, None)
+            self.settling.pop(path, None)
             return False
-        hold(path, sess)
+        self.hold(path, sess)
         return True
 
-    def watch():
-        for path in list(owners):
-            if path in sessions and owners[path] in clients:
+    def watch(self):
+        for path in list(self.owners):
+            if path in self.sessions and self.owned(path):
                 try:                                # one unreadable file mustn't stop the worker for every window
-                    outside(path, sessions[path])
+                    self.outside(path, self.sessions[path])
                 except Exception as e:
                     print(f"WORKER couldn't look at {os.path.basename(path)}: {type(e).__name__}: {e}", flush=True)
 
-    def keep_both(path, sess):
+    def keep_both(self, path, sess):
         """'Keep Napkin's' (A36): FreeCAD's file aside first, then ours may go over it."""
         sig = sess.disk_sig()
         aside = sess.copy_outside_aside() if sig is not None else None
         if sess.disk_sig() != sig:
             raise OpError("FreeCAD's file changed while it was being copied")
         sess.clear_autosaves()
-        held.pop(path, None)
+        self.held.pop(path, None)
         sess.file_sig = sig                         # seen: the save that follows writes over it, once
         if aside is not None:
             print(f"WORKER kept both: FreeCAD's save of {os.path.basename(path)} copied aside as "
                   f"{os.path.basename(aside)}", flush=True)
         return aside
 
-    def save_pending(paths=None, retry=True):
+    def save_pending(self, paths=None, retry=True):
         """Save what's pending (only `paths`, if given). retry=False (the timer) skips saves that last failed, and
         held models (A36); an explicit save (flush, bye, quit) of a held model keeps both (keep_both).
         Returns {"saved": [{model, rev, aside?}], "failed": [{model, rev, error}]}; a failure stays pending (T79)."""
         out = {"saved": [], "failed": []}
-        for path, (sess, od) in list(to_save.items()):
+        for path, (sess, od) in list(self.to_save.items()):
             if paths is not None and path not in paths:
                 continue
-            if not retry and path in failed:
+            if not retry and path in self.failed:
                 continue
             aside = None
             try:                                    # the outside check reads the file too: its failure is a save's
-                if outside(path, sess, settle=False):
+                if self.outside(path, sess, settle=False):
                     if not retry:
                         continue
-                    aside = keep_both(path, sess)
+                    aside = self.keep_both(path, sess)
                 save_ms = sess.save(od)
-                if path not in owners:
+                if path not in self.owners:
                     sess.clear_autosaves()
             except Exception as e:
                 err = f"{type(e).__name__}: {e}"
                 print(f"WORKER save failed: {err}", flush=True)
-                failed.add(path)
+                self.failed.add(path)
                 msg = {"model": sess.path, "rev": sess.rev + 1, "error": err}
                 out["failed"].append(msg)
-                if owners.get(path) in clients:
-                    send(owners[path], dict(msg, ok=False, cmd="save_failed"))
+                if self.owned(path):
+                    self.send(self.owners[path], dict(msg, ok=False, cmd="save_failed"))
                 continue
             print(f"WORKER saved rev {sess.rev} in {save_ms} ms", flush=True)
-            to_save.pop(path, None)
-            failed.discard(path)
-            if checking.get("path") == path:
-                stop_check("saved again")     # the newest save is the one to check
-            unchecked[path] = {"rev": sess.rev, "sha256": sess.file_sha}
+            self.to_save.pop(path, None)
+            self.failed.discard(path)
+            if self.checking.get("path") == path:
+                self.stop_check("saved again")     # the newest save is the one to check
+            self.unchecked[path] = {"rev": sess.rev, "sha256": sess.file_sha}
             out["saved"].append(dict({"model": sess.path, "rev": sess.rev}, **({"aside": aside} if aside else {})))
-            if owners.get(path) in clients:
-                send(owners[path], {"ok": True, "cmd": "saved", "model": sess.path, "rev": sess.rev})
+            if self.owned(path):
+                self.send(self.owners[path], {"ok": True, "cmd": "saved", "model": sess.path, "rev": sess.rev})
         return out
 
-    def stop_check(why=""):
+    def stop_check(self, why=""):
         """Stop the running check, if any; its save stays unchecked and is checked at the next pause."""
+        checking = self.checking
         if not checking:
             return
         proc = checking["proc"]
@@ -217,17 +235,18 @@ def serve(port):
         shutil.rmtree(checking["folder"], ignore_errors=True)
         checking.clear()
 
-    def start_check(now):
+    def start_check(self, now):
         """After a pause, on a free machine, reopen one model's newest save in a background process (H281)."""
-        if checking or not unchecked or to_save or now - clock["active"] < SAVE_CHECK_IDLE_S:
+        if (self.checking or not self.unchecked or self.to_save
+                or now - self.clock["active"] < self.SAVE_CHECK_IDLE_S):
             return
-        if os.getloadavg()[0] >= SAVE_CHECK_LOAD * (os.cpu_count() or 1):
+        if os.getloadavg()[0] >= self.SAVE_CHECK_LOAD * (os.cpu_count() or 1):
             return
-        path, saved = next(iter(unchecked.items()))
-        sess = sessions.get(path)
-        if (sess is None or sess.doc is None or sess.dirty or path in held or sess.rev != saved["rev"]
+        path, saved = next(iter(self.unchecked.items()))
+        sess = self.sessions.get(path)
+        if (sess is None or sess.doc is None or sess.dirty or path in self.held or sess.rev != saved["rev"]
                 or sess.file_sha != saved["sha256"]):
-            unchecked.pop(path)             # the document isn't the saved one any more: a newer save, or a reload
+            self.unchecked.pop(path)        # the document isn't the saved one any more: a newer save, or a reload
             return
         folder = tempfile.mkdtemp(prefix="napkin-save-check-")
         try:
@@ -243,223 +262,291 @@ def serve(port):
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except Exception as e:
             shutil.rmtree(folder, ignore_errors=True)
-            unchecked.pop(path)
+            self.unchecked.pop(path)
             print(f"WORKER save check of {os.path.basename(path)} couldn't start: {type(e).__name__}: {e}", flush=True)
             return
-        checking.update(proc=proc, path=path, folder=folder, since=now, **saved)
+        self.checking.update(proc=proc, path=path, folder=folder, since=now, **saved)
         print(f"WORKER save check of {os.path.basename(path)} rev {saved['rev']} started", flush=True)
 
-    def finish_check(now):
+    def finish_check(self, now):
         """The running check's answer: a difference goes to the model's window (G09); a pass only to the log."""
+        checking = self.checking
         if not checking:
             return
         path, rev = checking["path"], checking["rev"]
         if checking["proc"].poll() is None:
-            if now - checking["since"] > SAVE_CHECK_MAX_S:
-                stop_check(f"still running after {SAVE_CHECK_MAX_S:g} s")
-                unchecked.pop(path, None)
+            if now - checking["since"] > self.SAVE_CHECK_MAX_S:
+                self.stop_check(f"still running after {self.SAVE_CHECK_MAX_S:g} s")
+                self.unchecked.pop(path, None)
             return
         try:
             with open(os.path.join(checking["folder"], "result.json")) as f:
                 res = json.load(f)
         except (OSError, ValueError) as e:
             res = {"differences": [f"the check left no answer ({type(e).__name__})"]}
-        stop_check()
-        if unchecked.get(path, {}).get("rev") == rev:
-            unchecked.pop(path)
-        if path in held:                    # FreeCAD saved it meanwhile: that's the outside save's business (A36)
+        self.stop_check()
+        if self.unchecked.get(path, {}).get("rev") == rev:
+            self.unchecked.pop(path)
+        if path in self.held:               # FreeCAD saved it meanwhile: that's the outside save's business (A36)
             return
         diffs = res.get("differences", [])
         print(f"WORKER save check of {os.path.basename(path)} rev {rev}: "
               f"{'; '.join(diffs) if diffs else 'reopens the same'} ({res.get('ms')} ms)", flush=True)
-        if owners.get(path) in clients:
-            send(owners[path], {"ok": not diffs, "cmd": "save_check", "model": path, "rev": rev,
-                                "differences": diffs, "ms": res.get("ms")})
+        if self.owned(path):
+            self.send(self.owners[path], {"ok": not diffs, "cmd": "save_check", "model": path, "rev": rev,
+                                          "differences": diffs, "ms": res.get("ms")})
 
-    def answer(conn, cmd, seq, saves, **extra):
+    def answer(self, conn, cmd, seq, saves, **extra):
         """flush / bye / quit's reply: what was saved and what couldn't be (ok only when nothing failed)."""
         resp = dict({"ok": not saves["failed"], "cmd": cmd, "seq": seq}, **saves, **extra)
         if saves["failed"]:
             resp["error"] = "; ".join(f"couldn't save {os.path.basename(f['model'])}: {f['error']}" for f in saves["failed"])
-        send(conn, resp)
+        self.send(conn, resp)
 
-    def session_for(path, fresh=False, reload=False, outside_reload=False):
+    def session_for(self, path, fresh=False, reload=False, outside_reload=False):
         path = os.path.abspath(path)
-        if path in sessions and (fresh or (reload and sessions[path].changed_on_disk())):
-            sessions.pop(path).close()
-            held.pop(path, None)                    # opened afresh from the file on disk: nothing left to wait on
-            settling.pop(path, None)
-        if path not in sessions:
-            sessions[path] = Session(path, fresh=fresh, outside_reload=outside_reload)
-        return sessions[path]
+        if path in self.sessions and (fresh or (reload and self.sessions[path].changed_on_disk())):
+            self.sessions.pop(path).close()
+            self.held.pop(path, None)               # opened afresh from the file on disk: nothing left to wait on
+            self.settling.pop(path, None)
+        if path not in self.sessions:
+            self.sessions[path] = Session(path, fresh=fresh, outside_reload=outside_reload)
+        return self.sessions[path]
 
-    def let_go(conn, paths):
-        saves = save_pending(set(paths))            # whatever it changed is saved before anyone else can open it
+    # Ownership (W13): one window per model.
+    def connect(self, conn):
+        """A new window."""
+        self.clients[conn] = {"buf": b"", "models": set()}
+        self.clock["alone"] = None
+
+    def let_go(self, conn, paths):
+        saves = self.save_pending(set(paths))       # whatever it changed is saved before anyone else can open it
         for p in paths:
-            if p in sessions:
-                sessions[p].clear_autosaves()
-            held.pop(p, None)                       # nothing of ours unsaved: FreeCAD's file stays, opened as external
-            clients[conn]["models"].discard(p)
-            if owners.get(p) is conn:
-                owners.pop(p)
+            if p in self.sessions:
+                self.sessions[p].clear_autosaves()
+            self.held.pop(p, None)                  # nothing of ours unsaved: FreeCAD's file stays, opened as external
+            self.clients[conn]["models"].discard(p)
+            if self.owners.get(p) is conn:
+                self.owners.pop(p)
         return saves
 
-    def release(conn):
-        if conn in clients:
-            let_go(conn, list(clients[conn]["models"]))
-            clients.pop(conn)
+    def release(self, conn):
+        if conn in self.clients:
+            self.let_go(conn, list(self.clients[conn]["models"]))
+            self.clients.pop(conn)
         try:
             conn.close()
         except OSError:
             pass
-        if not clients:
-            clock["alone"] = time.monotonic()
+        if not self.clients:
+            self.clock["alone"] = time.monotonic()
 
-    def claim(conn, path):
+    def claim(self, conn, path):
         """This window takes the model (leaving the one it had). Returns the other window if it's taken."""
-        other = owners.get(path)
-        if other is not None and other is not conn and other in clients:
+        other = self.owners.get(path)
+        if other is not None and other is not conn and other in self.clients:
             return other
-        let_go(conn, [p for p in clients[conn]["models"] if p != path])
-        owners[path] = conn
-        clients[conn]["models"].add(path)
+        self.let_go(conn, [p for p in self.clients[conn]["models"] if p != path])
+        self.owners[path] = conn
+        self.clients[conn]["models"].add(path)
         return None
 
-    def handle(conn, line):
+    def claim_or_refuse(self, conn, path, error=None):
+        """claim, raising OpError when another window has the model (every request on a model but open)."""
+        if self.claim(conn, path) is not None:
+            raise OpError(error or f"{os.path.basename(path)} is open in another window")
+
+    def handle(self, conn, line):
+        """One request line: parse, check, look up its handler, reply. Returns "stop" when the worker should stop."""
         t0 = time.perf_counter()
-        after = None
-        seq = cmd = None
+        req, cmd, after = None, None, None
         try:
             try:
                 req = json.loads(line)
             except ValueError:
-                message_check.check(None, "request")
+                self.message_check.check(None, "request")
                 raise
-            message_check.check(req, "request")
+            self.message_check.check(req, "request")
             cmd = req.get("cmd")
-            seq = req.get("seq")
-            if cmd == "length":                     # typed lengths with arithmetic, evaluated by FreeCAD (T32, I35)
-                send(conn, length_input.handle(req))
-                return None
-            if cmd == "hello":
-                send(conn, {"ok": True, "cmd": "hello", "seq": seq, "app": "napkin", "protocol": PROTOCOL_VERSION,
-                            "worker": me, "pid": os.getpid(), "facts": FACTS, "messages": MESSAGES,
-                            "op_contracts": OP_CONTRACTS, "profiles": PRESETS, "holes": HOLE_PRESETS})
-                return None
-            if cmd == "quit":
-                if len(clients) > 1:                # other windows still use this worker: only this one leaves
-                    answer(conn, "quit", seq, let_go(conn, list(clients[conn]["models"])), stopped=False)
-                    release(conn)
-                    return None
-                answer(conn, "quit", seq, save_pending(), stopped=True)
-                return "stop"
-            if cmd == "bye":
-                answer(conn, "bye", seq, let_go(conn, list(clients[conn]["models"])))
-                release(conn)
-                return None
-            if cmd == "flush":              # save now (tests, closing a window: "model" saves just that one)
-                only = {os.path.abspath(req["model"])} if req.get("model") else None
-                answer(conn, "flush", seq, save_pending(only))
-                return None
-            if req.get("delay_ms"):        # test hook: simulate a slow FreeCAD calculation
-                time.sleep(float(req["delay_ms"]) / 1000.0)
-            if cmd == "open":
-                path = os.path.abspath(req["model"])
-                other = claim(conn, path)
-                if other is not None:
-                    send(other, {"ok": True, "cmd": "focus", "model": path})
-                    resp = {"ok": False, "cmd": "open", "error": "already_open", "model": path, "seq": seq}
-                else:
-                    s = session_for(path, fresh=req.get("fresh", False), reload=True)
-                    resp = open_reply(s, seq)
-            elif cmd == "reload":                   # take FreeCAD's save as the model (A36)
-                path = os.path.abspath(req["model"])
-                if claim(conn, path) is not None:
-                    raise OpError(f"{os.path.basename(path)} is open in another window")
-                resumed = path not in sessions
-                outdir = req.get("outdir") or os.path.dirname(path)
-                s = session_for(path, outside_reload=True)
-                info = s.reload_outside(outdir, previous_boards=req.get("previous_boards") if resumed else None,
-                                        write_boards=os.environ.get("SERVE_BOARDS_FILE") == "1")
-                held.pop(path, None)
-                settling.pop(path, None)
-                to_save.pop(path, None)             # what wasn't saved is in the journal's dropped list now
-                failed.discard(path)
-                resp = dict(open_reply(s, seq), cmd="reload", outdir=outdir,
-                            level_paths=ModelNames(s.model, s.applied).paths(), **info)
-                print(f"WORKER reloaded {os.path.basename(path)}: changed {info['changed']}, removed "
-                      f"{info['removed']}, dropped {len(info['dropped'])} actions", flush=True)
-            elif cmd == "keep_mine":                # keep Napkin's version over FreeCAD's save (A36)
-                path = os.path.abspath(req["model"])
-                if claim(conn, path) is not None:
-                    raise OpError(f"{os.path.basename(path)} is open in another window")
-                s = session_for(path)
-                outside(path, s, settle=False)
-                notice = held.get(path)
-                aside = keep_both(path, s)                                 # always: a new worker may not know
-                od = to_save.get(path, (s, req.get("outdir")))[1]
-                to_save[path] = (s, od)             # ours goes over it now, even with nothing new to save
-                saves = save_pending({path})
-                if saves["failed"]:
-                    if notice is not None:
-                        held[path] = notice
-                    raise OpError(saves["failed"][0]["error"])
-                resp = {"ok": True, "cmd": "keep_mine", "model": path, "aside": aside, "rev": s.rev, "seq": seq}
-            elif cmd == "set_units":                # display units saved in the model's Meta (I57, I62)
-                path = os.path.abspath(req["model"])
-                if claim(conn, path) is not None:
-                    raise OpError(f"{os.path.basename(path)} is open in another window")
-                s = session_for(path)
-                changed = s.set_units(req.get("units"))
-                next_rev = s.rev + (1 if s.dirty else 0)
-                resp = {"ok": True, "cmd": "set_units", "model": path, "units": s.units, "rev": next_rev, "seq": seq}
-                if changed or s.dirty:
-                    od = to_save.get(path, (s, None))[1]
-                    after = (s, od)
-            elif cmd == "inspect_properties":         # the Properties panel's snapshot of one piece (T46)
-                model = os.path.abspath(req["model"])
-                if claim(conn, model) is not None:
-                    raise OpError("Model is open in another window")
-                s = session_for(model)
-                from object_properties import inspect
-                resp = {"ok": True, "cmd": cmd, "seq": seq, "model": model,
-                        "request_id": req["request_id"], "properties": inspect(s.model, req["body"], req.get("group"), applied=s.applied)}
-            elif cmd == "sync":
-                model = os.path.abspath(req.get("model") or os.path.join(req["outdir"], "model.FCStd"))
-                if claim(conn, model) is not None:
-                    raise OpError(f"{os.path.basename(model)} is open in another window")
-                s = session_for(model)
-                res, outdir = run_sync(s, req)
-                if req.get("drawing") and s.dirty:     # drawing.py reads the ops from the file's journal (H249)
-                    to_save[s.path] = (s, outdir)
-                    failed.discard(s.path)
-                    save_pending([s.path], retry=False)
-                    res["rev"] = s.rev + (1 if s.dirty else 0)
-                resp = {"ok": True, "cmd": "sync", "result": res, "outdir": outdir,
-                        "seq": seq, "wall_ms": round((time.perf_counter() - t0) * 1000, 1)}
-                if s.dirty:
-                    after = (s, outdir)
-            else:
-                raise OpError(f"unknown cmd '{cmd}'")
+            resp, after = HANDLERS.get(cmd, unknown)(self, conn, req, t0)
+            if resp is None or resp == STOP:        # it answered itself (and asked to stop, or not)
+                return resp
         except Exception as e:
-            resp = {"ok": False, "cmd": cmd, "error": f"{type(e).__name__}: {e}", "seq": seq}
-        if cmd == "inspect_properties":
-            resp["request_id"] = req.get("request_id")
-        send(conn, resp)
+            resp = error_reply(cmd, req, e)
+        self.send(conn, resp)
         if after:
-            to_save[after[0].path] = after
-            failed.discard(after[0].path)           # a new change: the timer tries its save again (T79)
-        print(f"WORKER {cmd} seq={seq} {resp.get('wall_ms')} ms "
+            self.to_save[after[0].path] = after
+            self.failed.discard(after[0].path)      # a new change: the timer tries its save again (T79)
+        print(f"WORKER {cmd} seq={reply_seq(req)} {resp.get('wall_ms')} ms "
               f"{resp.get('result', {}).get('how', '') if resp.get('ok') else resp.get('error')}"
-              f"  [{len(clients)} window{'s' if len(clients) != 1 else ''}]", flush=True)
+              f"  [{len(self.clients)} window{'s' if len(self.clients) != 1 else ''}]", flush=True)
         return None
 
+
+# The handlers: one per request cmd, handler(w, conn, req, t0) -> (resp, after). resp is the reply handle() sends,
+# or None when the handler has answered itself (STOP: and the worker stops); after is (session, outdir) to save
+# once the reply is out, or None.
+STOP = "stop"
+
+
+def model_handler(fn):
+    """A handler on a model: the test hook delay_ms (a slow FreeCAD calculation) runs first."""
+    def handler(w, conn, req, t0):
+        if req.get("delay_ms"):
+            time.sleep(float(req["delay_ms"]) / 1000.0)
+        return fn(w, conn, req, t0)
+    handler.__name__ = fn.__name__
+    return handler
+
+
+def on_length(w, conn, req, t0):            # typed lengths with arithmetic, evaluated by FreeCAD (T32, I35)
+    w.send(conn, length_input.handle(req))
+    return None, None
+
+
+def on_hello(w, conn, req, t0):
+    w.send(conn, {"ok": True, "cmd": "hello", "seq": reply_seq(req), "app": "napkin", "protocol": PROTOCOL_VERSION,
+                  "worker": w.me, "pid": os.getpid(), "facts": FACTS, "messages": MESSAGES,
+                  "op_contracts": OP_CONTRACTS, "profiles": PRESETS, "holes": HOLE_PRESETS})
+    return None, None
+
+
+def on_quit(w, conn, req, t0):
+    seq = reply_seq(req)
+    if len(w.clients) > 1:                  # other windows still use this worker: only this one leaves
+        w.answer(conn, "quit", seq, w.let_go(conn, list(w.clients[conn]["models"])), stopped=False)
+        w.release(conn)
+        return None, None
+    w.answer(conn, "quit", seq, w.save_pending(), stopped=True)
+    return STOP, None
+
+
+def on_bye(w, conn, req, t0):
+    w.answer(conn, "bye", reply_seq(req), w.let_go(conn, list(w.clients[conn]["models"])))
+    w.release(conn)
+    return None, None
+
+
+def on_flush(w, conn, req, t0):             # save now (tests, closing a window: "model" saves just that one)
+    only = {os.path.abspath(req["model"])} if req.get("model") else None
+    w.answer(conn, "flush", reply_seq(req), w.save_pending(only))
+    return None, None
+
+
+@model_handler
+def on_open(w, conn, req, t0):
+    path, seq = os.path.abspath(req["model"]), reply_seq(req)
+    other = w.claim(conn, path)
+    if other is not None:
+        w.send(other, {"ok": True, "cmd": "focus", "model": path})
+        return {"ok": False, "cmd": "open", "error": "already_open", "model": path, "seq": seq}, None
+    s = w.session_for(path, fresh=req.get("fresh", False), reload=True)
+    return open_reply(s, seq), None
+
+
+@model_handler
+def on_reload(w, conn, req, t0):            # take FreeCAD's save as the model (A36)
+    path = os.path.abspath(req["model"])
+    w.claim_or_refuse(conn, path)
+    resumed = path not in w.sessions
+    outdir = req.get("outdir") or os.path.dirname(path)
+    s = w.session_for(path, outside_reload=True)
+    info = s.reload_outside(outdir, previous_boards=req.get("previous_boards") if resumed else None,
+                            write_boards=os.environ.get("SERVE_BOARDS_FILE") == "1")
+    w.held.pop(path, None)
+    w.settling.pop(path, None)
+    w.to_save.pop(path, None)               # what wasn't saved is in the journal's dropped list now
+    w.failed.discard(path)
+    resp = dict(open_reply(s, reply_seq(req)), cmd="reload", outdir=outdir,
+                level_paths=ModelNames(s.model, s.applied).paths(), **info)
+    print(f"WORKER reloaded {os.path.basename(path)}: changed {info['changed']}, removed "
+          f"{info['removed']}, dropped {len(info['dropped'])} actions", flush=True)
+    return resp, None
+
+
+@model_handler
+def on_keep_mine(w, conn, req, t0):         # keep Napkin's version over FreeCAD's save (A36)
+    path = os.path.abspath(req["model"])
+    w.claim_or_refuse(conn, path)
+    s = w.session_for(path)
+    w.outside(path, s, settle=False)
+    notice = w.held.get(path)
+    aside = w.keep_both(path, s)                                    # always: a new worker may not know
+    od = w.to_save.get(path, (s, req.get("outdir")))[1]
+    w.to_save[path] = (s, od)               # ours goes over it now, even with nothing new to save
+    saves = w.save_pending({path})
+    if saves["failed"]:
+        if notice is not None:
+            w.held[path] = notice
+        raise OpError(saves["failed"][0]["error"])
+    return {"ok": True, "cmd": "keep_mine", "model": path, "aside": aside, "rev": s.rev, "seq": reply_seq(req)}, None
+
+
+@model_handler
+def on_set_units(w, conn, req, t0):         # display units saved in the model's Meta (I57, I62)
+    path = os.path.abspath(req["model"])
+    w.claim_or_refuse(conn, path)
+    s = w.session_for(path)
+    changed = s.set_units(req.get("units"))
+    next_rev = s.rev + (1 if s.dirty else 0)
+    resp = {"ok": True, "cmd": "set_units", "model": path, "units": s.units, "rev": next_rev, "seq": reply_seq(req)}
+    after = (s, w.to_save.get(path, (s, None))[1]) if changed or s.dirty else None
+    return resp, after
+
+
+@model_handler
+def on_inspect_properties(w, conn, req, t0):    # the Properties panel's snapshot of one piece (T46)
+    model = os.path.abspath(req["model"])
+    w.claim_or_refuse(conn, model, "Model is open in another window")
+    s = w.session_for(model)
+    from object_properties import inspect
+    return {"ok": True, "cmd": "inspect_properties", "seq": reply_seq(req), "model": model,
+            "request_id": req["request_id"],
+            "properties": inspect(s.model, req["body"], req.get("group"), applied=s.applied)}, None
+
+
+@model_handler
+def on_sync(w, conn, req, t0):
+    model = os.path.abspath(req.get("model") or os.path.join(req["outdir"], "model.FCStd"))
+    w.claim_or_refuse(conn, model)
+    s = w.session_for(model)
+    res, outdir = run_sync(s, req)
+    if req.get("drawing") and s.dirty:     # drawing.py reads the ops from the file's journal (H249)
+        w.to_save[s.path] = (s, outdir)
+        w.failed.discard(s.path)
+        w.save_pending([s.path], retry=False)
+        res["rev"] = s.rev + (1 if s.dirty else 0)
+    resp = {"ok": True, "cmd": "sync", "result": res, "outdir": outdir,
+            "seq": reply_seq(req), "wall_ms": round((time.perf_counter() - t0) * 1000, 1)}
+    return resp, ((s, outdir) if s.dirty else None)
+
+
+@model_handler
+def unknown(w, conn, req, t0):
+    raise OpError(f"unknown cmd '{req.get('cmd')}'")
+
+
+HANDLERS = {"length": on_length, "hello": on_hello, "quit": on_quit, "bye": on_bye, "flush": on_flush,
+            "open": on_open, "reload": on_reload, "keep_mine": on_keep_mine, "set_units": on_set_units,
+            "inspect_properties": on_inspect_properties, "sync": on_sync}
+
+
+def serve(port):
+    """Long-running worker serving Napkin windows over localhost TCP (one worker per protocol version, W13).
+    Wire messages, request/reply fields, events and save lifecycle are documented in docs/protocol.md."""
+    # A write to a window that has gone must fail with an error, not kill the worker and every other window's
+    # unsaved work (freecadcmd leaves SIGPIPE at its default; send() already catches OSError).
+    signal.signal(signal.SIGPIPE, signal.SIG_IGN)
+    import select
+    import socket
+    w = Worker()
+    clock = w.clock
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     srv.bind(("127.0.0.1", port))          # port 0: the system picks a free one (T47), reported below
     srv.listen(16)
     port = srv.getsockname()[1]
-    print(f"WORKER listening on 127.0.0.1:{port}" + (f" (exits {idle_exit:g} s after the last window)" if idle_exit else ""),
+    print(f"WORKER listening on 127.0.0.1:{port}" + (f" (exits {w.idle_exit:g} s after the last window)" if w.idle_exit else ""),
           flush=True)
     if os.environ.get("SERVE_PORT_FILE"):     # whoever started us learns the port from this file (written whole,
         tmp = os.environ["SERVE_PORT_FILE"] + ".tmp"     # after the line above, so its log already says so)
@@ -468,45 +555,44 @@ def serve(port):
         os.replace(tmp, os.environ["SERVE_PORT_FILE"])
     clock["watch"] = 0.0
     while True:
-        readable, _, _ = select.select([srv] + list(clients), [], [], min(IDLE_SAVE_S, WATCH_S))
+        readable, _, _ = select.select([srv] + list(w.clients), [], [], min(w.IDLE_SAVE_S, w.WATCH_S))
         now = time.monotonic()
-        if now - clock["watch"] >= WATCH_S:          # a stat per open model: has FreeCAD saved one? (A36)
+        if now - clock["watch"] >= w.WATCH_S:        # a stat per open model: has FreeCAD saved one? (A36)
             clock["watch"] = now
-            watch()
+            w.watch()
         if not readable:
-            if to_save and now - clock["active"] >= IDLE_SAVE_S:
-                save_pending(retry=False)
-            finish_check(now)
-            start_check(now)
-            if idle_exit and not clients and clock["alone"] is not None and now - clock["alone"] >= idle_exit:
-                save_pending()
-                stop_check("stopping")
+            if w.to_save and now - clock["active"] >= w.IDLE_SAVE_S:
+                w.save_pending(retry=False)
+            w.finish_check(now)
+            w.start_check(now)
+            if w.idle_exit and not w.clients and clock["alone"] is not None and now - clock["alone"] >= w.idle_exit:
+                w.save_pending()
+                w.stop_check("stopping")
                 print("WORKER no windows left: stopping", flush=True)
                 return
             continue
         for sock in readable:
             if sock is srv:
                 conn, _ = srv.accept()
-                clients[conn] = {"buf": b"", "models": set()}
-                clock["alone"] = None
+                w.connect(conn)
                 continue
-            if sock not in clients:
+            if sock not in w.clients:
                 continue
             try:
                 chunk = sock.recv(65536)
             except OSError:
                 chunk = b""
             if not chunk:                   # the window went away: its last change still gets saved
-                release(sock)
+                w.release(sock)
                 continue
             clock["active"] = now
-            stop_check("the person acted")          # never while they work: again at the next pause
-            st = clients[sock]
+            w.stop_check("the person acted")        # never while they work: again at the next pause
+            st = w.clients[sock]
             st["buf"] += chunk
-            while sock in clients and b"\n" in st["buf"]:
+            while sock in w.clients and b"\n" in st["buf"]:
                 line, st["buf"] = st["buf"].split(b"\n", 1)
-                if line.strip() and handle(sock, line) == "stop":
-                    stop_check("stopping")
+                if line.strip() and w.handle(sock, line) == STOP:
+                    w.stop_check("stopping")
                     return
             clock["active"] = time.monotonic()     # the quiet before an autosave counts from the last reply
 
