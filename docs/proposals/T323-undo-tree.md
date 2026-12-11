@@ -279,3 +279,30 @@ get the three-way chooser.
 5. **Old ways in the .FCStd.** Keep them only in Napkin's journal, so the FreeCAD file is the plain chain a person
    would build (recommended: G14, and the notch case), or keep them in the Body as suppressed features so they can
    be seen in FreeCAD?
+
+## 7. After William's answers (2026-12-10): the plan now
+
+His answers are on T323's Work list row, in his words; the ⌘Z rule is U06. They change sections 4 and 5: a board
+has no named "ways", no Switch and no Merge screen. Sections 1-3 (one journal, replay with protections) still hold.
+
+- **Two histories, kept apart.** The project's history is one action list (question 1). A board's history is the
+  row of steps in its Properties History block.
+- **Step buttons** (his picture): a horizontal row of small buttons, one per step. The shown step is green; later
+  ones grey. Clicking an earlier one shows the board there.
+- **⌘Z (U06).** Normal, unless you've clicked through the board's steps: then, while in the board, ⌘Z walks back the
+  clicks; when you leave, they become one action, the board keeps the last step clicked, and global ⌘Z takes it back.
+- **An edit at an earlier step** goes in before the later steps, which stay grey and are not applied (question 2).
+- **A grey step is tried by clicking it**, one at a time, in any order: *"let's try and click this one. And if it
+  adds, you can add it."* It is replayed on the board as it is now (section 3's protections: fresh IDs, references
+  found again by geometry, the volume check that it did something). If it adds, it turns into a normal step; if
+  not, it stays grey and says why, and nothing goes into the undo list. This is merging (question 3, yes), one step
+  at a time, so question 4's clash shows as a click that fails with its reason (in the shelf example, "that edge is
+  already rounded").
+- **Grey steps stay in Napkin's journal only** (question 5); the .FCStd is the plain chain.
+
+Stages:
+1. Step buttons and U06's ⌘Z (brief H424). No worker change.
+2. After an edit at an earlier step, the later steps leave the Body and are kept as ops; clicking any grey step tries
+   it by replay (one op, `board_try_step {body, op}` or similar), with the reason when it fails. Needs: the in-board
+   ⌘Z merge from stage 1 to cover these too (one op per try keeps T68 out of it).
+3. Under U01, when the whole-model tree lands: unchanged in kind; the board's row filters the selected path.
