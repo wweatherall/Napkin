@@ -78,4 +78,4 @@ Behaviour choices: during a wave the clicked button's label uses the panel's own
 Behaviour choices: the red runs back across the button over REJECT_DUR before fading over another REJECT_DUR, as the 3D rejection wave travels back before it goes; W01–W09.
 Changed from the brief: it said "the reason in the notice"; the reason stays until the next click, undo/redo, change or leaving the board, as the later brief change said.
 Follow-up: the wave front's band is drawn square-ended inside the rounded button (clipped to the button's rectangle, not its corners); invisible at 11 pt in the shots, but a shader would round it if wanted.
-Result: 7ac1a1e5 (merged f43999c8); board_history 78/0, quick 1063/0, scenario pass, both plants caught; History click wave (amber, green, or red fading to grey), no lasting red past the shown step, clicks before an edit merge into one action
+Result: 7ac1a1e5; board_history 78/0, quick 1063/0, scenario pass, both plants caught; History click wave (amber, green, or red fading to grey), no lasting red past the shown step, clicks before an edit merge into one action
