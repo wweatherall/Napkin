@@ -722,4 +722,55 @@ saved_j = read_journal(upg_path)
 check('T162 first save after open writes upgraded ops to the journal',
       saved_j['ops'][-1] == upg_fit and saved_j['dropped'][0]['op']['type'] == 'unfit')
 
+# H441: a board's Rotation (under Position) turns the whole board with all its edits: the Body's Placement, about the
+# board's normal through its middle, never its first sketch alone (William: "should not the whole board with all its
+# edits be rotated?"). A rectangle drawn on it and pulled keeps its own "Rectangle rotation".
+import Part
+turn_s = Session(os.path.join(folder, 'turn.FCStd'), fresh=True)
+TX = 1000.0
+top = lambda p: {'body': 'tb', 'normal': [0, 0, 1], 'point': p}
+turn_ops = [
+    {'id': 't_r', 'type': 'rect', 'plane': {'normal': [0, 0, 1], 'origin': [TX, 0, 0]}, 'size': [200, 100]},
+    {'id': 't_p', 'type': 'new_board', 'target': {'rect': 't_r'}, 'distance': 20, 'body': 'tb'},
+    {'id': 't_h', 'type': 'hole', 'face': top([TX + 40, 50, 20]), 'center': [TX + 40, 50, 20], 'diameter': 8,
+     'depth_type': 'through', 'cut_type': 'plain', 'preset': ''},
+    {'id': 't_r2', 'type': 'rect', 'plane': {'on': top([TX + 120, 20, 20])}, 'size': [60, 40]},
+    {'id': 't_pp', 'type': 'push_pull', 'target': {'rect': 't_r2'}, 'distance': 30},
+]
+turn_s.sync(turn_ops)
+check('H441 the board with a hole and a pull is made', all(e['status'] == 'ok' for e in turn_s.status()), )
+tb = turn_s.model.body('tb')
+before = turn_s.model.world_shape(tb).copy()
+check('H441 the hole and the pull are in the board', abs(before.Volume - (200 * 100 * 20 - 3.14159 * 16 * 20 + 60 * 40 * 30)) < 5)
+snap = inspect(turn_s.model, 'tb')
+values = {sec['key']: sec for sec in snap['summary']['values']}
+pos_keys = [f['key'] for f in values['position']['fields']]
+check('H441 the board shows its Rotation with its Position', 'position.rotation' in pos_keys
+      and next(f for f in values['position']['fields'] if f['key'] == 'position.rotation')['edit'] is not None)
+check('H441 its first rectangle has no Rotation of its own', all('rotation' not in f['key'] for f in values['shape']['fields']))
+labels = [f['label'] for sec in snap['summary']['values'] if sec['key'].startswith('feature') for f in sec['fields']]
+check('H441 a rectangle drawn on it and pulled keeps a Rectangle rotation', 'Rectangle rotation' in labels and 'Rotation' not in labels)
+rot = next(f for f in values['position']['fields'] if f['key'] == 'position.rotation')
+turn_ops.append({'id': 't_turn', 'type': 'property_edit', 'body': 'tb', 'object': rot['edit']['object'],
+                 'property': rot['edit']['property'], 'value': '45', 'mode': 'value', 'expected': rot['edit']['expected']})
+turn_s.sync(turn_ops)
+check('H441 Rotation 45 lands', turn_s.status()[-1]['status'] == 'ok', )
+after = turn_s.model.world_shape(turn_s.model.body('tb'))
+centre = App.Vector(TX + 100, 50, 0)
+expected = before.copy()
+expected.rotate(centre, App.Vector(0, 0, 1), 45)
+check('H441 every feature turns with it: the hole and the pull turned too, the volume unchanged',
+      abs(after.Volume - before.Volume) < 1e-3 and abs(after.common(expected).Volume - before.Volume) < 1e-2)
+check('H441 it turns where it stands, about its middle', (after.BoundBox.Center - expected.BoundBox.Center).Length < 1e-6)
+check('H441 the Rotation now reads 45', abs(next(f for sec in inspect(turn_s.model, 'tb')['summary']['values']
+      for f in sec['fields'] if f['key'] == 'position.rotation')['value'] - 45) < 1e-6)
+from object_properties import board_profile
+check('H441 the sketch is untouched: only the Body turned',
+      abs(board_profile(turn_s.model.body('tb')).Placement.Rotation.Angle) < 1e-9)
+turn_s.sync(turn_ops[:-1])
+undone = turn_s.model.world_shape(turn_s.model.body('tb'))
+check('H441 one undo takes the rotation back', abs(undone.common(before).Volume - before.Volume) < 1e-2
+      and (undone.BoundBox.Center - before.BoundBox.Center).Length < 1e-6)
+turn_s.close()
+
 print('PROPERTY TESTS: %d passed, 0 failed' % passed)
