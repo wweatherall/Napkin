@@ -6,7 +6,7 @@ extends "res://tools/tool.gd"
 ## Entry points: TOOL, commit.
 
 const Palette := preload("res://palette.gd")
-const Presenter := preload("res://presenter.gd")
+const Profiles := preload("res://profiles.gd")
 const TOOL := {"id": "arc", "label": "Arc", "tip": "Arc (A)", "key": KEY_A, "order": 38, "show_links": true}
 const VARIANTS := [
 	{"id": "two_point", "label": "2-Point Arc", "keys": "A", "icon": "arc"},
@@ -415,8 +415,8 @@ func _preview_segment() -> void:
 
 
 func _preview(a: Vector3, mid: Vector3, b: Vector3, color := LINE_COLOR) -> void:
-	var points := Presenter.arc_points(a, mid, b)
-	ctx.view.preview(PackedVector3Array(), "profile", Presenter.polyline_segments(points), color)
+	var points := Profiles.arc_points(a, mid, b)
+	ctx.view.preview(PackedVector3Array(), "profile", Profiles.polyline_segments(points), color)
 
 
 func _commit_fillet(points: PackedVector3Array) -> void:
@@ -454,8 +454,7 @@ func _commit(a: Vector3, mid: Vector3, b: Vector3, snap_start: bool, snap_end: b
 	var op := {"type": "arc", "plane": plane, "mid": coordinates.call(mid),
 		"end": coordinates.call(b), "snap_start": snap_start, "snap_end": snap_end}
 	ctx.ui.clear_rejection()
-	op = ctx.document.append(op)
-	ctx.view.register_line(op)
+	ctx.document.append(op, Profiles.arc_prediction(op))
 	_clear_gesture()
 	ctx.view.hide_marker()
 	ctx.ui.refresh_tip(ctx.pick.cursor())

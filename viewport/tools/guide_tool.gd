@@ -236,7 +236,8 @@ func _place(start: Vector3, vector: Vector3, direction: Vector3, count: int, div
 		var op := {"type": "guide", "point": [point.x, point.y, point.z]}
 		if direction != Vector3.ZERO:
 			op.direction = [direction.x, direction.y, direction.z]
-		var added: Dictionary = ctx.document.append(op)
+		var prediction := {"guide": {"point": point, "direction": direction.normalized()}}
+		var added: Dictionary = ctx.document.append(op, prediction)
 		if not added.is_empty(): ids.append(added["id"])
 	last = {"ids": ids, "start": start, "vector": vector, "direction": direction, "count": count, "divide": divide}
 	ctx.ui.clear_typed()

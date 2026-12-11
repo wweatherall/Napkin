@@ -87,9 +87,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H454 | medium, Codex | **Done**: for review (codex) | Window cleanup 2a: drafts come from the action for Line, Arc and Guide | [H454](docs/handoff/H454-drafts-lines.md) |  |
 | H456 | medium, Codex | **Done**: for review (codex) | Window cleanup 2a: drafts come from the action for Rotate | [H456](docs/handoff/H456-drafts-rotate.md) |  |
-| H457 | medium, Codex | Queued | Window cleanup 3a, part 1: opening and reloading leave history.gd for the document and model_files | [H457](docs/handoff/H457-history-gd-open-reload.md) | H454, H456 |
+| H457 | medium, Codex | Queued | Window cleanup 3a, part 1: opening and reloading leave history.gd for the document and model_files | [H457](docs/handoff/H457-history-gd-open-reload.md) | H456 |
 | H458 | medium, Codex | Queued | Window cleanup 3a, part 2: replies go with their handlers, and history.gd goes | [H458](docs/handoff/H458-history-gd-goes.md) | H457 |
 | H459 | medium, Codex | Queued | Window cleanup 3b: the Properties panel gets a controller | [H459](docs/handoff/H459-properties-controller.md) | H458 |
 | H463 | small | **Ready** | Tooling: the waiter wakes the integrator only for something new | [H463](docs/handoff/H463-waiter-wakes-on-new.md) |  |

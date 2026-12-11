@@ -29,7 +29,7 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
   `docs/specs/T88-tool-interface.md`): `ctx.pick` (inference: hit, snap, on_grid, point, axis, axis_dest,
   plane_dest, ray, project, cursor, grid), `ctx.model` (boards' triangles, feature edges, faces' triangles and edges, names, profiles, saved lines, drawn regions, stock frames, cuts),
   `ctx.selection` (ids, context, unit_of, set_ids, enter, ...), `ctx.document` (next_id, op, append, remove, sync),
-  `ctx.view` (preview, marker, guides, mirror_preview, selection box, face highlight, see-through lines, register_line, present_draft: a committed draft's pieces and its wave), `ctx.ui` (typed text and clearing it,
+  `ctx.view` (preview, marker, guides, mirror_preview, selection box, face highlight, see-through lines, present_draft: a committed draft's pieces and its wave), `ctx.ui` (typed text and clearing it,
   measurements, tooltip, rejection note, New board, the pick list at the top of the view) and `ctx.paint` (`current_name`, `apply`; owned by `../appearance.gd`). Answers are copies; no adapter gives out
   Main, a node, a material or a cache map. Pure geometry is `Geo` (`../tool_geometry.gd`), preloaded in tool.gd.
 - Every tool gets only the context (A40, T88 step 6): no `m`, no `infer`, no Main preload; use only `ctx` and
@@ -58,13 +58,13 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
 ## Making an action
 1. Build the op with its `type` and geometry references (`{body, normal, point}`, A03). Allocate any new board
    or assembly IDs with `ctx.document.next_id("b")` or `next_id("a")`. The document allocates the op ID.
-2. Rectangle, Circle and Polygon pass `{"profile": profile}` to `ctx.document.append`. The pure geometry builders in
-   `profiles.gd` also read the journal's dimensions on reopen and reload. Push/Pull, Move, Hole and the Fillet variants pass
-   `{"pieces": pieces, "wave": wave}`. The presenter draws the prediction at once, and the document keeps it with the
-   action for redo and History restore. Other tools use the op returned by `ctx.document.append(op)` to draw, with
-   `ctx.view.register_line(op)` or
-   `ctx.view.present_draft(op, pieces, wave)`. Clear the tool's state and overlays, then call
-   `ctx.document.sync()`. FreeCAD confirms the action later.
+2. Rectangle, Circle and Polygon pass `{"profile": profile}` to `ctx.document.append`. Line, Curve and Arc pass
+   their stroke geometry, with a profile fill for a closed Line chain. Guide passes its point and direction.
+   Push/Pull, Move, Hole and the Fillet variants pass `{"pieces": pieces, "wave": wave}`. The presenter draws these
+   predictions at once, and the document keeps them with the action for redo and Model history restore. Reopen and
+   outside-save reload reconstruct drawings and guides from the journal. Other tools can draw by passing the op
+   returned by `ctx.document.append(op)` to `ctx.view.present_draft(op, pieces, wave)`. Clear the tool's state and
+   overlays, then call `ctx.document.sync()`. FreeCAD confirms the action later.
 3. The worker needs a matching `op_<type>` (worker/CLAUDE.md); the window needs the op's ID prefix in
    `../document.gd` `OP_PREFIXES`, and a tool taking typed lengths its id in `../measure_box.gd` `apply`'s list. Add a quick-test step in `tests/quick/<section>.gd` (a new section file is picked up by itself; list it in `tests/quick_runner.gd` QUICK_LANES only to pin its lane).
 Tools talk to the worker only through `ctx.document` (`append`, `sync`).
@@ -95,11 +95,11 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   board. Outside a row or component the op carries `outside: true` and the preview shows one place. After entering,
   the preview and the definition edit reach the linked copies. Variant Connect (T295): click two or more drawings or
   faces for an amber loft draft, Tab toggles Smooth/Ruled, Return or double-click commits a `loft` op.
-- `line_tool.gd` (L, T82): context-only click-click chains and single press-drag-release segments; typed lengths follow the cursor. Esc ends a chain, clicking its start closes a polygon profile. Each segment is a saved `line` op, with world-mm endpoint and plane; explicit snap flags distinguish edge snaps from free endpoints; the closing op also holds the ordered outline. Presenter registers drawings through `ctx.view.register_line`; polygon profiles share `target.rect` Push/Pull. `regions.gd` finds the cell under Push/Pull from the source face and coplanar saved lines, including holes; the op carries `target.region` with its outline and holes. Unsplit profiles retain their exact native path. Curved boundary cells are refined against native arcs by FreeCAD.
-- Curve (H363, `line_tool.gd` variant, L again or the toolbar arrow): click control points on the plane (Line's snapping), amber dashed control polygon and the cubic B-spline drawn live (`profiles.gd bspline_points`, P21-checked against FreeCAD by `tests/curve_cases.json`); Return (`enter_pressed`, called by measure_box with nothing typed) or a double-click finishes, clicking the start closes, Esc cancels, fewer than four points is refused. One `curve` op (`poles`, plane origin = first pole), registered like a line (`ctx.view.register_line`); worker/curve.py keeps one Sketcher B-spline. L on the active Line tool flips the variant, so a test starts from `m.set_tool("select")`.
+- `line_tool.gd` (L, T82): context-only click-click chains and single press-drag-release segments; typed lengths follow the cursor. Esc ends a chain, clicking its start closes a polygon profile. Each segment is a saved `line` op, with world-mm endpoint and plane; explicit snap flags distinguish edge snaps from free endpoints; the closing op also holds the ordered outline. The closing prediction carries the filled outline; polygon profiles share `target.rect` Push/Pull. `regions.gd` finds the cell under Push/Pull from the source face and coplanar saved lines, including holes; the op carries `target.region` with its outline and holes. Unsplit profiles retain their exact native path. Curved boundary cells are refined against native arcs by FreeCAD.
+- Curve (H363, `line_tool.gd` variant, L again or the toolbar arrow): click control points on the plane (Line's snapping), amber dashed control polygon and the cubic B-spline drawn live (`profiles.gd bspline_points`, P21-checked against FreeCAD by `tests/curve_cases.json`); Return (`enter_pressed`, called by measure_box with nothing typed) or a double-click finishes, clicking the start closes, Esc cancels, fewer than four points is refused. One `curve` op (`poles`, plane origin = first pole), with a tessellated stroke prediction; worker/curve.py keeps one Sketcher B-spline. L on the active Line tool flips the variant, so a test starts from `m.set_tool("select")`.
 - `arc_tool.gd` (A, T83, I60): A toggles 2-Point (start, end, then the bulge) and Centre (centre, start, then the
   sweep). Typed: chord, then bulge; a radius with `r`; Centre's sweep in degrees (`typed_raw`). One `arc` op (start
-  as the plane's point, `mid`, `end`, snap flags), registered like a line (`ctx.view.register_line`), so it splits
+  as the plane's point, `mid`, `end`, snap flags), with a tessellated stroke prediction, so it splits
   faces for Push/Pull; FreeCAD keeps an exact Block-constrained sketch arc (worker/arc.py).
   On a corner (I61, H086, I88, H300, H301): a 2-Point arc from one outline edge to the adjoining one, snaps its equal-setback
   end and tangent bulge within 28 px (`ARC_TANGENT_PX`, live in `preferences.json`; magenta, "Tangent at corner");
@@ -159,7 +159,7 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   or from a point (including the origin) or along the picked edge (within `ALONG_EDGE_DEG` = 15°) for a guide point.
   Arrows cycle axis lock → plane lock → free (shared `tool.gd` lock, T314).
   Use a second click, a drag release or a typed Distance to finish. Double-click an edge to extend it as a guide.
-  The tool previews through `ctx.view.preview_guide` and appends one journal op through `ctx.document`.
+  The tool previews through `ctx.view.preview_guide` and appends one journal op with a guide prediction through `ctx.document`.
 - `move_tool.gd` (M), SketchUp style: grabbing a selected board transforms the whole selection (T34; move/copy/mirror
   are each one op); otherwise grab a point on a board (or a hole's wall: the hole), move, click or type a distance,
   or press-and-drag (I43). Ctrl/Option toggles copy; Shift toggles mirror (I12c); arrows cycle axis lock → plane

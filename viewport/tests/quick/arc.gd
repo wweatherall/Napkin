@@ -1,5 +1,7 @@
 extends RefCounted
 ## I60: Arc modes, lengths, radius and sweep, plus a face-to-face Push/Pull.
+const Document := preload("res://document.gd")
+const Presenter := preload("res://presenter.gd")
 const Main := preload("res://main.gd")
 const Harness := preload("res://tests/harness.gd")
 var harness: Harness
@@ -29,13 +31,33 @@ func run() -> void:
 	harness._ok("typed 20 mm bulge saves its exact halfway point and ends the gesture",
 		arc.type == "arc" and absf((_xyz(arc.mid) - _chord_mid(arc)).length() - 20.0) < 0.001
 		and not m.tools.arc.busy(), arc)
+	var presenter: Presenter = m.pres
+	var document: Document = m.doc
+	var id: String = arc.id
+	var drawing := presenter.profiles.drawing(id)
+	var replayed: Array[Dictionary] = []
+	var watch := func(_steps: Array, _key: String, _prefix: String): replayed.append(presenter.profiles.drawing(id))
+	document.predictions_restored.connect(watch)
 	await harness._wait_confirm()
 	m.undo()
 	await harness._wait_confirm()
-	harness._ok("arc undo removes draft and snap geometry", not m.pres.loose_lines.has(arc.id) and not m.drafts.has("line:" + arc.id))
+	harness._ok("arc undo removes draft and snap geometry", presenter.profiles.drawing(id).is_empty() and not presenter.drafts.has("line:" + id))
+	presenter._states.clear()
+	presenter._state_lru.clear()
 	m.redo()
+	harness._ok("Arc immediately replays its faceted drawing on a cache-miss redo",
+		drawing.get("segments", []).size() > 2 and replayed == [drawing] and presenter.drafts.has("line:" + id))
 	await harness._wait_confirm()
-	harness._ok("arc redo restores the faceted drawing", m.pres.loose_lines.get(arc.id, {}).get("pts", []).size() > 2)
+	m.undo()
+	await harness._wait_confirm()
+	presenter._states.clear()
+	presenter._state_lru.clear()
+	replayed.clear()
+	m.restore_history(id)
+	harness._ok("Model history immediately replays the Arc drawing",
+		not drawing.is_empty() and replayed == [drawing] and presenter.drafts.has("line:" + id))
+	document.predictions_restored.disconnect(watch)
+	await harness._wait_confirm()
 	var midpoint := _xyz(arc.mid)
 	await harness._drag_to(midpoint, 4)
 	var snap: Dictionary = m.infer.point(m.cursor2d.position, "")
