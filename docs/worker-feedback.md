@@ -877,3 +877,7 @@
 ### 2026-12-11 00:24 — H438 (claude, claude-cherry-1211-001803, first submit)
 - **How was working on this job in our code base?** Clear and small, as billed. The brief named board_kinds, but the window never sees those kinds; summary.rename.kind (board/row/component/assembly) was the honest hook. One wrinkle: renaming files the brief's own Touches lists trips the commit hook, so I had to edit Touches by hand.
 - **Any improvements you can think of?** A rename brief could list its Touches by the new paths (or the hook could accept a git rename of a Touches path). A tiny tools/rename_identifier.py that does the word-boundary perl across .gd/.py/.md and reports leftovers would make the next rename a one-liner.
+
+### 2026-12-11 00:51 — H441 (claude, claude-walnut-1211-004431, first submit)
+- **How was working on this job in our code base?** Brief was clear and its reading path was exactly right; turn_boards made the fix small. The plants were well chosen.
+- **Any improvements you can think of?** The commit hook's check of the hello example's protocol could be a one-line auto-fix in the bump instead of a refusal; a quick section for property_panel's inline grid would let a worker check panel rows without stepping outside Touches.
