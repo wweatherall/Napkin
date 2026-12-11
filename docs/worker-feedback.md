@@ -839,3 +839,7 @@
 ### 2026-12-10 19:39 — H424 (claude, claude-walnut-1210-193027, first submit)
 - **How was working on this job in our code base?** The brief's reading path and line numbers were exact, and 'plant the fault first' made the merge check honest. One trap: two same-depth square cuts on one face became one pocket (3 steps, not 4), and harness._plank(2) reuses r2/pp2, which clashed with my scene's r2 and was only visible as a rejection in a screenshot.
 - **Any improvements you can think of?** harness._fresh could fail a section when any of its scene ops is rejected (the r2 clash passed 46 checks silently). And a tiny tools/check_text_contrast.py (or a --colour flag on check_icon_contrast.py) so 'pass the 3:1 bar for text on it' is one command rather than hand arithmetic.
+
+### 2026-12-10 20:01 — H425 (claude, claude-maple-1210-194240, first submit)
+- **How was working on this job in our code base?** Brief was clear; the two mid-job changes from the integrator arrived cleanly by message and were easy to merge. The scenario's broken-step recipe (a thin board under a fillet) made the viewport test easy to build.
+- **Any improvements you can think of?** quicktest.sh --section with --appearance light/dark could take both in one run, writing shots to light/ and dark/ folders: looking at both is in most UI briefs and the light run caught a real problem here.
