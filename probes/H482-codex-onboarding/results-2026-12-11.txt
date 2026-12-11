@@ -1,0 +1,46 @@
+H234: 81 steps, 10.4M, first edit step 13 (8%), escalations 12, guardian 6.0% extra, ctx 25k->170k, kept with cap 80k:59% 100k:73% 120k:84%
+H235: 78 steps, 8.8M, first edit step 9 (5%), escalations 10, guardian 5.2% extra, ctx 25k->144k, kept with cap 80k:68% 100k:82% 120k:94%
+H236: 64 steps, 7.2M, first edit step 13 (11%), escalations 14, guardian 9.1% extra, ctx 25k->160k, kept with cap 80k:67% 100k:80% 120k:89%
+H237: 63 steps, 5.7M, first edit step 10 (8%), escalations 8, guardian 4.7% extra, ctx 25k->113k, kept with cap 80k:83% 100k:97% 120k:100%
+H238: 74 steps, 7.6M, first edit step 10 (7%), escalations 17, guardian 9.8% extra, ctx 25k->139k, kept with cap 80k:73% 100k:86% 120k:96%
+H239: 76 steps, 9.6M, first edit step 14 (10%), escalations 18, guardian 9.5% extra, ctx 25k->165k, kept with cap 80k:60% 100k:74% 120k:85%
+H241: 42 steps, 3.8M, first edit step 11 (16%), escalations 10, guardian 9.1% extra, ctx 25k->117k, kept with cap 80k:81% 100k:95% 120k:100%
+H240: 95 steps, 14.3M, first edit step 10 (4%), escalations 26, guardian 11.6% extra, ctx 25k->211k, kept with cap 80k:52% 100k:63% 120k:74%
+H242: 70 steps, 8.2M, first edit step 9 (6%), escalations 14, guardian 7.8% extra, ctx 25k->164k, kept with cap 80k:65% 100k:79% 120k:88%
+H253: 47 steps, 4.8M, first edit step 7 (7%), escalations 10, guardian 7.2% extra, ctx 25k->123k, kept with cap 80k:74% 100k:89% 120k:100%
+H255: 60 steps, 5.0M, first edit step 8 (8%), escalations 8, guardian 5.3% extra, ctx 25k->103k, kept with cap 80k:89% 100k:100% 120k:100%
+H256: 47 steps, 4.8M, first edit step 11 (13%), escalations 14, guardian 11.3% extra, ctx 25k->133k, kept with cap 80k:73% 100k:87% 120k:97%
+H257: 61 steps, 6.8M, first edit step 8 (7%), escalations 7, guardian 4.1% extra, ctx 26k->137k, kept with cap 80k:68% 100k:84% 120k:96%
+H274: 93 steps, 12.7M, first edit step 10 (5%), escalations 17, guardian 7.8% extra, ctx 25k->179k, kept with cap 80k:57% 100k:70% 120k:81%
+H279: 79 steps, 10.6M, first edit step 11 (7%), escalations 16, guardian 7.8% extra, ctx 25k->175k, kept with cap 80k:58% 100k:71% 120k:83%
+H283: 97 steps, 11.9M, first edit step 16 (9%), escalations 18, guardian 7.5% extra, ctx 25k->166k, kept with cap 80k:63% 100k:76% 120k:88%
+H284: 81 steps, 12.2M, first edit step 14 (8%), escalations 12, guardian 5.1% extra, ctx 25k->207k, kept with cap 80k:51% 100k:63% 120k:74%
+H280: 122 steps, 16.7M, first edit step 13 (5%), escalations 19, guardian 6.4% extra, ctx 25k->185k, kept with cap 80k:57% 100k:69% 120k:81%
+H282: 96 steps, 15.0M, first edit step 10 (4%), escalations 24, guardian 10.4% extra, ctx 25k->211k, kept with cap 80k:50% 100k:61% 120k:72%
+H288: 108 steps, 13.5M, first edit step 33 (19%), escalations 17, guardian 6.8% extra, ctx 25k->173k, kept with cap 80k:62% 100k:75% 120k:86%
+H289: 47 steps, 3.3M, first edit step 7 (10%), escalations 9, guardian 7.9% extra, ctx 26k->82k, kept with cap 80k:100% 100k:100% 120k:100%
+H294: 109 steps, 14.9M, first edit step 4 (1%), escalations 9, guardian 2.4% extra, ctx 26k->180k, kept with cap 80k:57% 100k:70% 120k:81%
+H297: 99 steps, 13.7M, first edit step 13 (6%), escalations 14, guardian 5.5% extra, ctx 25k->174k, kept with cap 80k:56% 100k:69% 120k:80%
+H308: 174 steps, 35.0M, first edit step 8 (1%), escalations 7, guardian 8.6% extra, ctx 26k->295k, kept with cap 80k:39% 100k:48% 120k:57%
+H318: 203 steps, 39.0M, first edit step 11 (2%), escalations 47, guardian 12.3% extra, ctx 26k->290k, kept with cap 80k:41% 100k:51% 120k:60%
+H311: 124 steps, 25.0M, first edit step 10 (2%), escalations 27, guardian 8.8% extra, ctx 26k->278k, kept with cap 80k:39% 100k:48% 120k:56%
+H428: 32 steps, 2.5M, first edit step 10 (17%), escalations 8, guardian 8.5% extra, ctx 24k->104k, kept with cap 80k:87% 100k:99% 120k:100%
+H429: 96 steps, 17.8M, first edit step 8 (2%), escalations 27, guardian 11.4% extra, ctx 20k->266k, kept with cap 80k:41% 100k:51% 120k:60%
+H430: 137 steps, 22.8M, first edit step 20 (6%), escalations 20, guardian 5.8% extra, ctx 20k->233k, kept with cap 80k:47% 100k:57% 120k:67%
+H435: 69 steps, 8.3M, first edit step 9 (5%), escalations 12, guardian 6.4% extra, ctx 20k->153k, kept with cap 80k:63% 100k:77% 120k:89%
+H436: 63 steps, 6.4M, first edit step 12 (11%), escalations 11, guardian 6.7% extra, ctx 20k->131k, kept with cap 80k:74% 100k:88% 120k:98%
+H437: 58 steps, 6.2M, first edit step 9 (7%), escalations 10, guardian 6.7% extra, ctx 20k->138k, kept with cap 80k:69% 100k:84% 120k:94%
+H449: 141 steps, 20.8M, first edit step 14 (4%), escalations 13, guardian 3.5% extra, ctx 20k->197k, kept with cap 80k:53% 100k:66% 120k:76%
+H453: 77 steps, 10.0M, first edit step 11 (6%), escalations 12, guardian 6.1% extra, ctx 20k->170k, kept with cap 80k:58% 100k:71% 120k:83%
+H455: 64 steps, 6.9M, first edit step 8 (6%), escalations 10, guardian 6.1% extra, ctx 21k->138k, kept with cap 80k:70% 100k:85% 120k:95%
+H465: 74 steps, 7.0M, first edit step 10 (7%), escalations 7, guardian 3.9% extra, ctx 21k->123k, kept with cap 80k:80% 100k:93% 120k:100%
+H456: 77 steps, 8.9M, first edit step 13 (8%), escalations 12, guardian 6.0% extra, ctx 21k->147k, kept with cap 80k:65% 100k:80% 120k:91%
+H457: 107 steps, 14.3M, first edit step 11 (5%), escalations 11, guardian 3.8% extra, ctx 21k->171k, kept with cap 80k:58% 100k:72% 120k:83%
+H458: 111 steps, 14.0M, first edit step 30 (18%), escalations 9, guardian 2.6% extra, ctx 21k->159k, kept with cap 80k:61% 100k:75% 120k:87%
+H459: 85 steps, 9.4M, first edit step 12 (7%), escalations 12, guardian 5.4% extra, ctx 21k->135k, kept with cap 80k:69% 100k:84% 120k:96%
+H479: 134 steps, 19.4M, first edit step 16 (5%), escalations 12, guardian 3.2% extra, ctx 20k->199k, kept with cap 80k:53% 100k:65% 120k:76%
+
+41 jobs: steps median 79, before-first-edit share median 7% (max 19%), guardian median 6.7%, escalations median 12
+  cap 80k: total input kept 56% (before compaction cost)
+  cap 100k: total input kept 68% (before compaction cost)
+  cap 120k: total input kept 78% (before compaction cost)

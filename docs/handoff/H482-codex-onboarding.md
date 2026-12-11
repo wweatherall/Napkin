@@ -32,3 +32,11 @@ Request:
 No code changes (a probe script is fine).
 
 Result line: the share of tokens spent before the first edit, and the top change with its estimated saving.
+
+#### Response (claude-spruce-1211-163918, 2026-12-11)
+
+Branch `claude/h482-codex-onboarding`. Wrote `docs/proposals/codex-onboarding.md` and `probes/H482-codex-onboarding/` (rollout reader, 41-job summary, quota fit; results kept).
+
+Result: **7% of input tokens are spent before the first edit** (median of 41 Codex jobs, max 19%; Claude: 31%), so start-up is not the cost: reading is (38–62%, re-sent at every step). Top change: **compact Codex's context at ~100 k tokens** (`model_auto_compact_token_limit`), keeping 68% of input, estimated **15–25% saving** on jobs over 100 steps. Next: line-range briefs (~10–15%), fewer guardian reviews (~5%; they add a median 6.7% tokens). No astra job has finished: nothing to compare; `quota_fit.py` does it when one does (sol: 2.18% of the 5-hour window per M input).
+
+Changed from the brief: also edited `probes/README.md` (table row for the new probe).

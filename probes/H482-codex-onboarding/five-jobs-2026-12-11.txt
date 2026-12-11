@@ -1,0 +1,10 @@
+H449: 141 steps, context 20803 -> 197244 (max 197244), input sum 20.79M, uncached 0.18M, first edit at step 14, share of input before it 4%
+   cost share by what was added: {'mixed': '39%', 'read': '23%', "model's own text/reasoning/calls": '15%', 'start-up (system+tools+AGENTS+brief)': '14%', 'test': '4%', 'other': '2%', 'guides': '1%', 'edit': '1%'}
+H453: 77 steps, context 20995 -> 170582 (max 170582), input sum 10.04M, uncached 0.15M, first edit at step 11, share of input before it 6%
+   cost share by what was added: {'read': '28%', 'test': '21%', "model's own text/reasoning/calls": '18%', 'start-up (system+tools+AGENTS+brief)': '16%', 'mixed': '10%', 'guides': '6%', 'other': '1%', 'edit': '0%'}
+H457: 107 steps, context 21082 -> 171469 (max 171469), input sum 14.28M, uncached 0.15M, first edit at step 11, share of input before it 5%
+   cost share by what was added: {'read': '36%', "model's own text/reasoning/calls": '17%', 'start-up (system+tools+AGENTS+brief)': '16%', 'guides': '11%', 'mixed': '10%', 'test': '7%', 'other': '2%', 'edit': '1%'}
+H458: 111 steps, context 21189 -> 159987 (max 159987), input sum 14.03M, uncached 0.14M, first edit at step 30, share of input before it 18%
+   cost share by what was added: {'mixed': '37%', 'test': '19%', 'start-up (system+tools+AGENTS+brief)': '17%', "model's own text/reasoning/calls": '15%', 'guides': '6%', 'read': '4%', 'other': '2%', 'edit': '0%'}
+H459: 85 steps, context 21087 -> 135496 (max 135496), input sum 9.44M, uncached 0.12M, first edit at step 12, share of input before it 7%
+   cost share by what was added: {'read': '32%', 'start-up (system+tools+AGENTS+brief)': '19%', 'test': '18%', "model's own text/reasoning/calls": '13%', 'mixed': '6%', 'guides': '5%', 'edit': '3%', 'other': '3%'}
