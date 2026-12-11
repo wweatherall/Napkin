@@ -87,6 +87,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H430 | large | **Done**: for review (codex) | Global history, stage 2: the open panel in two more sizes, with pictures, branches and the Now pin (U01, U07) | [H430](docs/handoff/H430-history-panel.md) |  |
+| H431 | large | In progress (claude since 23:03) | Model history, stage 3: the worker keeps the tree and saves it, so the paths you left survive closing and reopening (U01) | [H431](docs/handoff/H431-history-across-restarts.md) |  |
 | H432 | small | **Done**: for review (claude) | Worker feedback digest: 10 entries | [H432](docs/handoff/H432-feedback-digest.md) |  |
 
 <!-- end of job table -->
