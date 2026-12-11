@@ -21,6 +21,14 @@ func _holes() -> Array:
 	return m.ops.filter(func(o): return o.type == "hole")
 
 
+func _draft_vertices(id: String) -> PackedVector3Array:
+	var presenter = m.pres
+	var root: Node3D = presenter.drafts.get(id)
+	if root == null or root.get_child_count() == 0: return PackedVector3Array()
+	var surface := root.get_child(0) as MeshInstance3D
+	return surface.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+
+
 func run() -> void:
 	var plank := harness._plank(1, Vector3.ZERO, Vector3(200, 100, 18))
 	await harness._fresh("hole_tool", plank)
@@ -64,8 +72,12 @@ func run() -> void:
 
 	# One click: one op, drawn at once; FreeCAD's hole is where and how big the draft said (P21).
 	var before := m.ops.size()
+	m.test_delay_ms = 400
 	await harness._click_at(at)
 	var op: Dictionary = _holes().back() if not _holes().is_empty() else {}
+	var drilled_op := op
+	var drilled_id: String = op.get("id", "")
+	var gesture := _draft_vertices(drilled_id)
 	harness._ok("one click sends one hole op: #8, 4.4 mm, countersunk 8.1 mm at 82°, through", m.ops.size() == before + 1
 		and op.get("preset") == "#8" and op.get("diameter") == 4.4 and op.get("cut_type") == "countersink"
 		and op.get("cut_diameter") == 8.1 and op.get("cut_angle") == 82.0 and op.get("depth_type") == "through"
@@ -95,6 +107,16 @@ func run() -> void:
 	harness._ok("one Undo takes the hole away", _holes().is_empty() and absf(_volume(m.body_tris[b1]) - whole) < 1.0,
 		[_holes().size(), _volume(m.body_tris[b1]), whole])
 
+	var presenter = m.pres
+	presenter._states.clear()
+	presenter._state_lru.clear()
+	m.redo()
+	harness._ok("Hole redo draws the same draft as the gesture on a cache miss",
+		m.ops.back() == drilled_op and not gesture.is_empty() and _draft_vertices(drilled_id) == gesture)
+	await harness._wait_wave()
+	m.undo()
+	await harness._wait_wave()
+
 	# Typed 6: a plain 6 mm hole at the next click (Custom); 6,15: blind 15 mm.
 	await harness._view(Vector3(100, 50, 0), -25, -55, 0.6)
 	await harness._drag_to(Vector3(140, 50, 18), 2)
@@ -116,6 +138,12 @@ func run() -> void:
 	var want := whole - PI * 9.0 * 18.0 - PI * 9.0 * 15.0
 	harness._ok("FreeCAD drills both (one through, one blind)", absf(_volume(m.body_tris[b1]) - want) <= 0.04 * PI * 9 * 33,
 		[_volume(m.body_tris[b1]), want])
+	presenter._states.clear()
+	presenter._state_lru.clear()
+	m.restore_history(drilled_id)
+	harness._ok("restoring the countersink branch draws its Hole draft at once",
+		m.ops.back() == drilled_op and not gesture.is_empty() and _draft_vertices(drilled_id) == gesture)
+	await harness._wait_wave()
 	# leave the strip as it was for other sections
 	tool.size = ""
 	tool.cut = "countersink"

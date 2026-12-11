@@ -945,3 +945,7 @@
 ### 2026-12-11 08:16 — H453 (codex, 01a26568-4bad-7790-b03c-d03526801385, first submit)
 - **How was working on this job in our code base?** Following H437 and planting the missing prediction exposed the journal redraw masking the replay failure.
 - **Any improvements you can think of?** Include the Main wiring and ToolContext in Touches when migrating drafts that need an injected renderer dependency or retire a view capability.
+
+### 2026-12-11 08:26 — H455 (codex, 01a26576-8996-7ee1-819d-cf81451c1436, first submit)
+- **How was working on this job in our code base?** The existing prediction signal let both tools reuse their mesh builders. The quick harness made it straightforward to prove the missing prediction with a live Hole click.
+- **Any improvements you can think of?** Point drill-tool briefs at hole_tool.gd and verify cleanup targets against the claiming commit. Use a fresh fixture when a redo regression needs a single future.
