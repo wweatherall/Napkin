@@ -1028,3 +1028,7 @@
 ### 2026-12-11 15:36 — H477 (claude, 9dd86ae6-499f-469b-abee-1f9e684d7fcc, first submit)
 - **How was working on this job in our code base?** The H261 timing patch rots every phase: it needed re-pointing by hand again and silently lost the undo mark when history.gd was deleted (run just timed out). A probe that fails loud on a missing mark would have saved a 10-minute rerun.
 - **Any improvements you can think of?** Make the frame probe's marks live in the app behind a FrameProbe autoload that main/presenter call at fixed named points, instead of a patch; then phases move code without breaking the probe (H467's suggestion).
+
+### 2026-12-11 16:47 — H482 (claude, claude-spruce-1211-163918, first submit)
+- **How was working on this job in our code base?** The brief was clear. One gap: it didn't say rollouts hold a hidden guardian session beside each worker; I found it by listing files.
+- **Any improvements you can think of?** A tools/ script that prints a Codex job's steps and cost split (probes/H482-codex-onboarding/codex_tokens.py) would let the integrator check a job's token use without a measure job.
