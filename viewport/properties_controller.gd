@@ -1,0 +1,219 @@
+extends RefCounted
+## Coordinates Properties inspections, edits and Board history with the document, selection and worker.
+
+const Document := preload("res://document.gd")
+const Selection := preload("res://selection.gd")
+const PropertyPanel := preload("res://property_panel.gd")
+const Inference := preload("res://inference.gd")
+
+signal rotation_drafted
+
+var rotation_prediction: Callable
+var _document: Document
+var _selection: Selection
+var _send: Callable
+var _panel: PropertyPanel
+var _request_id := 0
+var _snapshot_seq := -1
+var _scrub_op := {}     # the latest Board history click's op, whose answer ends the wave on its button (H425)
+var _finish_reference_click := false
+
+
+func _init(document: Document, selection: Selection, send_request: Callable, panel: PropertyPanel) -> void:
+	_document = document
+	_selection = selection
+	_send = send_request
+	_panel = panel
+	_panel.refresh_requested.connect(request)
+	_panel.edit_requested.connect(_edit)
+	_panel.select_requested.connect(_select_from_panel)
+	_panel.scrub_requested.connect(_scrub_board)
+	_panel.apply_step_requested.connect(_apply_board_step)
+	_document.sync_started.connect(_on_sync_started)
+	_document.idle.connect(request)
+	_document.op_added.connect(_on_op_added)
+	_selection.selection_changed.connect(_on_selection_changed)
+
+
+func invalidate() -> void:
+	_snapshot_seq = -1
+	_request_id += 1
+
+
+func has_current_snapshot() -> bool:
+	return _snapshot_seq == _document.seq
+
+
+func _on_selection_changed() -> void:
+	# When you leave a board, its Board history clicks become one Undo step (U06).
+	var picked := _selection.selection
+	_document.merge_board_scrubs(picked[0] if picked.size() == 1 else "")
+	request()
+
+
+func _on_sync_started() -> void:
+	_snapshot_seq = -1
+	if _panel.visible: _panel.message("Waiting for FreeCAD…")
+
+
+func _on_op_added(op: Dictionary) -> void:
+	if not Document.BOARD_HISTORY_OPS.has(op.get("type", "")): _panel.edited()
+
+
+func request() -> void:
+	if not _panel.visible: return
+	_request_id += 1
+	_snapshot_seq = -1
+	var unit := _selection.inspection_unit()
+	var body := str(_selection.selection.front()) if not unit.is_empty() else ""
+	if body != str(_panel.data.get("body", "")) or unit.is_empty():
+		_panel.release_history()
+	if unit.is_empty():
+		_panel.message("Select a piece or a compound to inspect its properties.")
+		return
+	if _document.in_flight or _document.dirty or not _document.opened:
+		_panel.message("Waiting for FreeCAD…")
+		return
+	_panel.message("Reading properties…")
+	var req := {"cmd": "inspect_properties", "model": _document.model_path, "body": body,
+		"seq": _document.seq, "request_id": _request_id}
+	if unit.kind != "board":
+		req["group"] = {"kind": unit.kind, "members": unit.bodies, "source": unit.id}
+	_send.call(req)
+
+
+func on_reply(resp: Dictionary) -> void:
+	if not _panel.visible: return
+	if int(resp.get("seq", -1)) != _document.seq or _document.in_flight or _document.dirty: return
+	if int(resp.get("request_id", -1)) != _request_id: return
+	if not resp.get("ok", false):
+		_panel.message(str(resp.get("error", "Could not read properties")))
+		return
+	if resp.get("model") != _document.model_path: return
+	if _selection.selection.is_empty() or resp.properties.body != _selection.selection[0]: return
+	_snapshot_seq = _document.seq
+	_panel.display(resp.properties)
+
+
+func _edit(change: Dictionary) -> void:
+	if not has_current_snapshot() or _document.dirty or _document.in_flight:
+		request()
+		return
+	if _selection.selection.is_empty(): return
+	var kind := str(change.get("type", "property_edit"))
+	if kind == "rename":
+		var target: Dictionary = _panel.data.get("summary", {}).get("rename", {})
+		if _panel.data.body != _selection.selection[0] or target.get("kind") != change.get("kind") \
+				or target.get("object_id") != change.get("object_id"): return
+		change.erase("type")
+	elif kind in ["move", "detach"]:              # a copy's typed position or Take out of the row (H285)
+		if change.targets.any(func(b): return not _selection.selection.has(b)): return
+		change.erase("type")
+	elif kind == "array_number":                  # a row's Number (H292): each copy it adds gets a board ID, as ×N's do
+		if not _selection.selection.has(change.body): return
+		var made: Array = []
+		for i in int(change.adding): made.append(_document.next_id("b"))
+		change.erase("type")
+		change.erase("adding")
+		change["new_ids"] = made
+	elif _selection.inspection_unit().is_empty() or change.body != _selection.selection[0]: return
+	var prediction := {}
+	if change.has("rotation_draft"):
+		var placement: Dictionary = change.rotation_draft
+		change.erase("rotation_draft")
+		prediction = rotation_prediction.call(change, placement)
+	_document.add_op(kind, change, false, prediction)
+	if not prediction.is_empty(): rotation_drafted.emit()
+	_panel.message("Applying property…")
+	_document.sync()
+
+
+func _scrub_board(body: String, step: int, from_step: int) -> void:
+	"""Board history in Properties (T312): one undo step per click while the board stays selected, one in all when you
+	leave it (U06, `_on_selection_changed`). Unlike a typed value it doesn't wait for FreeCAD: the panel already
+	shows the step."""
+	if _selection.selection.is_empty() or _selection.selection[0] != body: return
+	_scrub_op = _document.scrub_board(body, step, from_step)
+
+
+func _apply_board_step(body: String, step: int, at: int, step_ops: Array) -> void:
+	"""Right-click a grey step > Apply just this step (H446): a Board history action like a click (U06). The panel
+	already shows it as step `at + 1`, with its wave."""
+	if _selection.selection.is_empty() or _selection.selection[0] != body: return
+	_scrub_op = _document.apply_board_step(body, step, at, step_ops)
+
+
+func on_sync_applied(result: Dictionary) -> void:
+	"""FreeCAD's answer for the latest Board history click: its button finishes green, or red with the reason (H425). A click
+	no longer in the list (merged away, back where its run began) left the board on the step shown: green too."""
+	if _scrub_op.is_empty(): return
+	var op := _scrub_op
+	_scrub_op = {}
+	var step := _step_shown(op)
+	for o in result.get("ops", []):
+		if o.get("id", "") == op.id and o.get("status", "") != "ok":
+			_panel.step_refused(str(op.body), step, _document.readable_ids(str(o.get("message", ""))))
+			return
+	_panel.step_confirmed(str(op.body), step)
+
+
+func _select_from_panel(action: String, bid: String) -> void:
+	"""The Properties panel's Select the row (from a copy) and Select Board 1 (from a row), H285."""
+	if action == "select_row":
+		var path := _selection.context_path()
+		var row_level := -1
+		for i in path.size():
+			if path[i].kind == "row": row_level = i
+		if row_level > 0: _selection.go_to_level(row_level - 1)
+		elif _selection.context.begins_with("row:"): _selection.leave_context()
+		_selection.set_selection(_selection.unit_of(bid).get("bodies", [bid]))
+	elif action == "select_board":
+		if _selection.unit_of(bid).get("kind", "board") != "board": _selection.enter_context_of(bid)
+		_selection.set_selection([bid])
+
+
+func on_history_undone(op: Dictionary) -> void:
+	if Document.BOARD_HISTORY_OPS.has(op.get("type", "")):
+		_panel.show_step(str(op.body), int(op.get("prev_step", 0)))
+
+
+func show_history_tip(op: Dictionary) -> void:
+	if Document.BOARD_HISTORY_OPS.has(op.get("type", "")):
+		_panel.show_step(str(op.body), _step_shown(op))
+
+
+static func _step_shown(op: Dictionary) -> int:
+	# Apply leaves the replayed step at `at + 1` (H446).
+	return int(op.at) + 1 if op.type == "board_apply_step" else int(op.step)
+
+
+func outline_history_step(id: String) -> void:
+	var node: Dictionary = _document.model_history_tree.display_step(id)
+	var op: Dictionary = node.get("op", {})
+	var keys := [op.id] if not op.is_empty() else []
+	if op.has("object"): keys.append("feature:" + str(op.object))
+	if op.get("type", "") == "set_board_tip":
+		var feature := _panel.history_feature(str(op.body), int(op.step))
+		if not feature.is_empty(): keys.append("feature:" + feature)
+	_panel.outline_history_step(keys)
+
+
+func handle_reference_input(event: InputEvent, inference: Inference) -> bool:
+	var left: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT
+	if _finish_reference_click and left:
+		_finish_reference_click = false
+		if not event.pressed: return true
+	if not _panel.visible or _panel.picking_axis < 0: return false
+	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		_panel.cancel_pick()
+		request()
+		return true
+	if not left: return false
+	if event.pressed:
+		_finish_reference_click = true  # swallow this click's release too
+		var hit := inference.pick(event.position)
+		var near := inference.point(event.position, str(_panel.data.body))
+		if near.get("kind", "") in ["midpoint", "on edge", "endpoint"] and _panel.data.boards.has(near.body):
+			hit = near
+		_panel.pick_reference(hit)
+	return true

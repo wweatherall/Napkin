@@ -36,7 +36,7 @@ func run() -> void:
 	await harness._press()
 	var panel := m.properties_panel
 	panel.show()
-	m._request_properties()
+	panel.refresh_requested.emit()
 	await harness._wait_properties()
 	harness._ok("panel shows the prism name and read-only history", panel.piece_title.text == "Hexagonal prism"
 			and panel.piece_history.text == "Hexagon → Pull", panel.piece_history.text)

@@ -2,6 +2,7 @@ extends RefCounted
 ## Model files: settings, last model, output folders, window title, and switching models (`m.files`).
 ## Owns which file to open and what to do when it belongs to another window.
 
+signal model_resetting
 signal open_completed
 
 const SETTINGS := "user://settings.cfg"
@@ -110,8 +111,7 @@ func _return_from_taken_model() -> void:
 
 func reset_model_state() -> void:
 	m.prompts.reset_outside_question()
-	m.properties_seq = -1
-	m.properties_request += 1
+	model_resetting.emit()
 	m.sel.set_selection([])
 	m.sel.reset_levels()
 	document.reset()                  # a reply still on its way belongs to the old model: it's ignored

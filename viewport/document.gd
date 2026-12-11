@@ -747,19 +747,22 @@ func history_blocked() -> bool:
 	return _ops_at_reload >= 0
 
 
-func undo() -> void:
+func undo() -> Dictionary:
+	"""Restore the previous step and return the action taken back, if any."""
 	if history_blocked():
 		history_notice.emit("FreeCAD’s saved version is loading")
-		return
+		return {}
 	if at_undo_floor():
 		undo_floor_reached.emit()
-		return
+		return {}
 	_ensure_history()
-	if model_history_tree.current == ModelHistoryTree.ROOT: return
+	if model_history_tree.current == ModelHistoryTree.ROOT: return {}
 	var parent: String = model_history_tree.nodes[model_history_tree.current].parent
 	while not model_history_tree.restorable(parent):
 		parent = model_history_tree.nodes[parent].parent
+	var tip: Dictionary = ops.back()
 	restore(parent)
+	return tip if ops.is_empty() or ops.back().get("id", "") != tip.get("id", "") else {}
 
 
 func can_redo() -> bool:

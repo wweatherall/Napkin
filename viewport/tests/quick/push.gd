@@ -227,12 +227,13 @@ func _pocket_floor_tie() -> void:
 
 	var body := harness.id("b1")
 	# Get A's native cutter name from the same inspection used by the Properties panel.
-	m.properties_panel.show()
+	var panel := m.properties_panel
+	panel.show()
 	m.sel.set_selection([body])
 	await harness._wait_properties()
 	var cutter_name := ""
 	var depth_prop := "LengthFwd"
-	for feature in m.properties_panel.data.get("objects", []):
+	for feature in panel.data.get("objects", []):
 		if feature.type == "PartDesign::Pocket":
 			for entry in feature.get("fields", []):
 				if entry.get("path", "") == "SSOp" and entry.get("value", "") == pocket_a:
@@ -248,9 +249,9 @@ func _pocket_floor_tie() -> void:
 	var pocket_area := 100.0 * 60 + 100.0 * 40 - 40.0 * 40
 	var shallow_volume := 300.0 * 200 * 18 - pocket_area * 6
 	var deep_volume := 300.0 * 200 * 18 - pocket_area * 10
-	m._edit_property({"body": body, "object": cutter_name, "property": depth_prop, "value": "10mm", "mode": "value"})
+	panel.edit_requested.emit({"body": body, "object": cutter_name, "property": depth_prop, "value": "10mm", "mode": "value"})
 	await harness._wait_confirm()
-	m.properties_panel.hide()
+	panel.hide()
 	var volume: float = harness._bodies().get(body, {}).get("volume_mm3", 0)
 	var edit: Dictionary = m.ops.back()
 	harness._ok("deepening A to 10 mm deepens snapped B as well", edit.type == "property_edit"

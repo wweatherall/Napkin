@@ -334,7 +334,7 @@ func _plank(i: int, origin: Vector3, size: Vector3) -> Array:
 
 func _wait_properties() -> void:
 	var name := "properties reply arrives for the current state"
-	if await _wait_until(func(): return m.properties_seq == m.seq, 10000, name):
+	if await _wait_until(m.properties.has_current_snapshot, 10000, name):
 		_ok(name, true)
 
 func _frames(n := 2) -> void:

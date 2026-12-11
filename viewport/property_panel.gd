@@ -307,6 +307,12 @@ func _steps() -> Array:
 	return data.get("summary", {}).get("steps", [])
 
 
+func history_feature(body: String, step: int) -> String:
+	if body != str(data.get("body", "")): return ""
+	var steps := _steps()
+	return str(steps[step - 1].feature) if step >= 1 and step <= steps.size() else ""
+
+
 func _fill_history() -> void:
 	"""Draw the Board history block for `shown_step`, from the worker's step list (or hide it: not a board, or no steps)."""
 	var steps := _steps()

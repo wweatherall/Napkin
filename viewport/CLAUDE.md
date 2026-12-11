@@ -58,7 +58,11 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   `pres.selection_view`; the presenter forwards `apply_context`, `show_selection`, `show_siblings`, `forget_siblings`, `plane_node`, `_sel_overlay`, `mat_ghost`, `mat_hidden_ghost`.
 - `inference.gd`: the one snapping engine (pick; endpoint > midpoint > on edge; axis inference). Every tool uses it.
 - `tools/`: one object per tool (see its guide); `tool_registry.gd` finds them (each declares a `TOOL`), and the
-  toolbar, Tools menu and tool keys come from that. `property_panel.gd`: the Properties panel (T46, I36).
+  toolbar, Tools menu and tool keys come from that.
+- `properties_controller.gd` (H459), `m.properties`, sends inspections through the worker link, matches replies by
+  request and document sequence, and applies edits and Board history actions through Document and Selection.
+  The panel (`property_panel.gd`, T46, I36) shows the snapshot, step line and waves, previews fits, and signals edits
+  and clicks. UI owns the panel and connects its highlights to the Model history panel.
 - `appearance.gd` (T88 step 1, T113): wood: the library, each board's material, the wood shader material presenter.gd
   asks for (`wood_material`), the current Paint wood, and the Paint and T (grain) commands. Made with the document
   and a texture-path callable, not Main.
@@ -175,7 +179,7 @@ An ordinary on-edge snap wins over an on-guide snap. Guides stay in the model jo
   --rejecttest`. Visual only: `--linetest`, `--zfighttest`; timing `--perftest`; `--heavytest --model=<file>`.
 - Headless tests: `tools/TEST_WITHOUT_THE_APP.sh` finds every `viewport/test_*.gd` and runs it with
   `Godot --headless --path viewport --script res://<file>`; each prints `<NAME> TESTS: N passed, M failed` and its
-  first lines say what it covers (the document controller, selection, the tool registry, the tool interface, the
+  first lines say what it covers (the document controller, selection, stale Properties replies, the tool registry, the tool interface, the
   units parser against `tests/length_cases.json`, `reconcile` on a headless Main with fake replies, and that the test scripts' `--<name>test` flags start their
   suites). A new file needs no other edit. `test_document.gd` provides
   `FakeClient.last_of` / `drain` and request-matched reply/event builders (`reply`, `reload_reply`,
