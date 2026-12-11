@@ -858,3 +858,7 @@
 ### 2026-12-10 22:34 — H429 (codex, 01a2634b-daac-71f0-b1e3-c372e3cc571b, first submit)
 - **How was working on this job in our code base?** The branch and rail acceptance checks gave an effective path from the mock-up to a working viewport feature. The stock-frame export already supplied the name the rail needed.
 - **Any improvements you can think of?** Include old journals with repeated op IDs in the reading path for history work. The existing Push/Pull fixture exposed this compatibility case during the six-lane run.
+
+### 2026-12-10 23:02 — H432 (claude, claude-ash-1210-223716, first submit)
+- **How was working on this job in our code base?** Clear brief; William's five bundles were one grid session, and the bundle's ops.json (rects at 10 mm steps, one crossing x=0) located both 'missing line' causes faster than the screenshots did.
+- **Any improvements you can think of?** READ_WILLIAMS_FEEDBACK.py could print the camera (target, yaw, pitch, dist) in State and fold repeated replay lines ('scrolled up x40'), so a view can be reproduced and the note isn't buried under 200 scroll lines.
