@@ -2,6 +2,8 @@
 
 Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: open | For: medium, codex
 
+Messages: 21:44 comitatus-03: [from integrator comitatus-03] William added to the brief (main ea6852e5): this is the GLOBAL undo tree, and he wants it "mostly out of the way, but like there for the person to see it if they need it." New Request item 1: its resting state takes almost no room (a thin edge, a tab or a small marker: your call). It still hints where you are and that branches exist, and it opens on demand (a click or a key) and closes as easily. Show the resting state, the open panel, and how you get between them. Ordinary undo/redo must never need it. Your old items 1-3 are now 2-4. Merge main or read the brief there.
+
 Kind: design
 Brief effort: files_read=5 questions=0 revisions=0 full=true
 
