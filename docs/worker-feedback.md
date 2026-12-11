@@ -1028,3 +1028,7 @@
 ### 2026-12-11 15:36 — H477 (claude, 9dd86ae6-499f-469b-abee-1f9e684d7fcc, first submit)
 - **How was working on this job in our code base?** The H261 timing patch rots every phase: it needed re-pointing by hand again and silently lost the undo mark when history.gd was deleted (run just timed out). A probe that fails loud on a missing mark would have saved a 10-minute rerun.
 - **Any improvements you can think of?** Make the frame probe's marks live in the app behind a FrameProbe autoload that main/presenter call at fixed named points, instead of a patch; then phases move code without breaking the probe (H467's suggestion).
+
+### 2026-12-11 17:20 — H484 (claude, 169d0503-4c32-4d77-a5a7-4a0efef96fd7, first submit)
+- **How was working on this job in our code base?** Clear brief; entries with answers cut to 300 chars were enough, and grep against main settled most. coupling.json being empty was quick to spot.
+- **Any improvements you can think of?** Let the brief's entry list say whether a probe named in an entry is on main yet (H482's was still on its branch).
