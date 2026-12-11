@@ -874,6 +874,7 @@ func _board_history() -> void:
 	await _settle()
 	harness._ok("⌘Z: the clicks 4 -> 2 in one (4 of 4)", _at_step() == 4 and m.ops.size() == base, _at_step())
 	await _board_history_refused()
+	await _board_history_apply()
 	panel.hide()
 
 
@@ -931,6 +932,104 @@ func _board_history_refused() -> void:
 	await _wave_done()
 	harness._ok("fixed, the same click is tried afresh and goes green: the board at 2 of 2", _at_step() == 2
 		and _solid_green_at() == [2] and panel.refusal == "", [_at_step(), _solid_green_at(), panel.refusal])
+
+
+func _right_click_apply(panel, i: int) -> bool:
+	"""Right-click step button `i` and choose Apply just this step (H446); false when no menu opened."""
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	_step_button(i).gui_input.emit(click)
+	var menu: PopupMenu = panel.step_menu
+	if menu == null or not menu.visible or menu.get_item_text(0) != "Apply just this step": return false
+	menu.id_pressed.emit(menu.get_item_id(0))
+	menu.hide()
+	return true
+
+
+func _labels(panel) -> Array:
+	return panel.data.get("summary", {}).get("steps", []).map(func(s): return "%s %s" % [s.label, s.detail_mm])
+
+
+func _board_history_apply() -> void:
+	"""H446 (T323 stage 2): right-click a grey step > Apply just this step. It moves at once to just after the shown
+	step, its wave runs there, and FreeCAD makes it again on the board as it is; leaving the board folds the click
+	before it in (one action, U06), and one ⌘Z takes it back. A step whose edge is gone is refused: red, the reason,
+	back in its place, nothing to undo."""
+	var panel = m.properties_panel
+	var doc = m.doc
+	var ops := harness._plank(4, Vector3(0, 400, 0), Vector3(100, 60, 20))
+	for cut in [["qa", [20, 430, 20], -5.0], ["qb", [80, 430, 20], -3.0]]:
+		ops.append({"id": cut[0], "type": "rect", "size": [10, 10], "corner": [-5, -5],
+			"plane": {"on": {"body": "b4", "normal": [0, 0, 1], "point": cut[1]}}})
+		ops.append({"id": cut[0] + "p", "type": "push_pull", "target": {"rect": cut[0]}, "distance": cut[2]})
+	ops.append_array(harness._plank(5, Vector3(0, 500, 0), Vector3(100, 60, 20)))
+	ops.append({"id": "f5", "type": "fillet", "radius": 2.0, "targets": [{"body": "b5", "a": [0, 500, 20], "b": [100, 500, 20]}]})
+	m.ops.append_array(ops)
+	doc.restore_counters()
+	m.sync()
+	await harness._wait_confirm()
+	await _select("b4")
+	var plain := 100.0 * 60.0 * 20.0
+	var base := m.ops.size()
+	_step_button(1).pressed.emit()
+	await _settle()
+	await _wave_done()
+	harness._ok("apply: a grey step that the op list made has a right-click menu, Apply just this step", _right_click_apply(panel, 3))
+	harness._ok("apply: at once, step 3 moves to just after the shown step and is shown, with its wave; step 2 stays grey",
+		_history_title() == "Board history (Step 2 of 3)" and _labels(panel) == ["Rectangle & Pull [20.0]", "Rectangle cut [3.0]",
+		"Rectangle cut [5.0]"] and _step_button(2).get_meta("wave") == "pending" and _step_button(3).get_meta("later"),
+		[_history_title(), _labels(panel)])
+	var applied: Dictionary = m.ops.back()
+	harness._ok("apply: one op, at step 1, step 3, carrying the step's two ops", m.ops.size() == base + 2
+		and applied.type == "board_apply_step" and int(applied.at) == 1 and int(applied.step) == 3
+		and applied.ops.map(func(o): return o.id) == ["qb", "qbp"], applied)
+	await _settle()
+	await _wave_done()
+	harness._ok("apply: FreeCAD makes it: the board has its pull and the 3 deep cut only, at step 2 of 3, plain green",
+		absf(float(harness._bodies().b4.volume_mm3) - (plain - 300.0)) < 1.0 and _at_step() == 2 and _solid_green_at() == [2]
+		and _labels(panel) == ["Rectangle & Pull [20.0]", "Rectangle cut [3.0]", "Rectangle cut [5.0]"],
+		[harness._bodies().b4.volume_mm3, _at_step(), _labels(panel)])
+	await harness._shot("history_applied")
+	await _select("b2")
+	var kinds: Array = m.ops.slice(base).map(func(o): return o.type)
+	harness._ok("apply: leaving the board folds the click before it in: one action, from step 3", kinds == ["board_apply_step"]
+		and int(m.ops.back().prev_step) == 3, [kinds, m.ops.back()])
+	await _settle()
+	m.undo()
+	await _settle()
+	harness._ok("apply: one ⌘Z after leaving puts the board back as it was, at 3 of 3",
+		m.ops.size() == base and absf(float(harness._bodies().b4.volume_mm3) - (plain - 800.0)) < 1.0,
+		[m.ops.size() - base, harness._bodies().b4.volume_mm3])
+
+	# The notch case: the edge step 3 rounds is gone (a through cut made at step 1 took it).
+	await _select("b5")
+	_step_button(1).pressed.emit()
+	await _settle()
+	await _wave_done()
+	var notch: Dictionary = doc.add_op("rect", {"size": [100, 8], "corner": [-50, -4],
+		"plane": {"on": {"body": harness.id("b5"), "normal": [0, 0, 1], "point": [50, 504, 20]}}}, false)
+	doc.add_op("push_pull", {"target": {"rect": notch.id}, "distance": -20.0, "through": true})
+	await _settle()
+	await _wave_done()
+	var steps_before := _labels(panel)
+	var count := m.ops.size()
+	var volume := float(harness._bodies().b5.volume_mm3)
+	harness._ok("apply: the notch is step 2 and shown; the rounding grey", steps_before.size() == 3 and _at_step() == 2, steps_before)
+	_right_click_apply(panel, 3)
+	var red := await harness._wait_until(func(): return panel.wave_look().get("state", "") == "rejected", 20000, "FreeCAD refuses the Apply")
+	harness._ok("apply: refused, the rounding goes back to its place and turns red there; the notice says why",
+		red and _step_button(3).get_node_or_null("wave") != null and _green_at() == [2] and _labels(panel) == steps_before
+		and "✗ Step 3" in panel.history_notice.text and "can't go on the board as it is now" in panel.history_notice.text,
+		[red, _green_at(), _labels(panel), panel.history_notice.text])
+	await harness._shot("history_apply_refused")
+	await _wave_done()
+	await _settle()
+	harness._ok("apply: …the red fades to grey and nothing changed: the board, its steps, nothing to undo",
+		m.ops.size() == count and _at_step() == 2 and _labels(panel) == steps_before
+		and absf(float(harness._bodies().b5.volume_mm3) - volume) < 0.01
+		and _step_button(3).get_theme_color("font_color") == Color(0.55, 0.55, 0.6),
+		[m.ops.size() - count, _at_step(), _labels(panel)])
 
 
 func _x_box() -> LineEdit:

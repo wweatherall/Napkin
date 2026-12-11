@@ -901,3 +901,7 @@
 ### 2026-12-11 01:08 — H445 (claude, 8925a230-1fef-41ad-bff9-4b950964a435, first submit)
 - **How was working on this job in our code base?** Small and clear: the brief's reading path went straight to wait() and the status labels; the existing wait loop already ends when the question is cleared, so withdraw only had to clear it.
 - **Any improvements you can think of?** BOARD.md step 5 could mention job.py wait --withdraw beside wait --scope; job.py wait has no tests of its own (G15), so I exercised it against a scratch state file by patching state_path.
+
+### 2026-12-11 01:26 — H446 (claude, be6d5cf2-f0a3-4718-b9a6-0cff8319c6e4, first submit)
+- **How was working on this job in our code base?** The brief's reading path was exactly right, and the probe numbers in T323 section 2 made the design a short step. The one thing it left open (U06 merge with an Apply among the clicks) needed a small op change (at) that the brief couldn't have known about.
+- **Any improvements you can think of?** Scenario snapshot volumes are rounded to 0.01 mm3; a note in scenario/context.py's snap (or a vol() helper) would have saved me a run. The quick test's _ok prints no PASS lines, so confirming a new check ran means reading the section count.

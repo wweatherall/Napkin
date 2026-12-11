@@ -49,6 +49,7 @@ const OP_PREFIXES := {
 	"new_board": "nb", "push_pull": "pp", "resize_stock": "rs", "loft": "lf", "sweep": "sw",
 	"mirror": "m", "move": "mv", "make_unique": "mu", "detach": "dt", "make_assembly": "as", "ungroup": "ug", "array_number": "an", "fillet": "fl", "chamfer": "ch", "profile_cut": "pc", "profile_add": "pa", "solid": "sb", "rotate": "rt", "hole": "hl",
 	"set_material": "sm", "turn_grain": "tg", "hide": "hd", "delete": "del", "set_board_tip": "st",
+	"board_apply_step": "ap",
 }
 
 const ModelHistoryTree := preload("res://model_history_tree.gd")
@@ -501,7 +502,7 @@ func add_op(type: String, fields: Dictionary, sync_now := true) -> Dictionary:
 		push_error("Document.add_op: cannot reuse op ID \"%s\"" % id)
 		return {}
 	if id == "": return {}
-	if type != "set_board_tip": _merge_scrubs_before_edit()
+	if not BOARD_HISTORY_OPS.has(type): _merge_scrubs_before_edit()
 	op["id"] = id
 	op["type"] = type
 	ops.append(op)
@@ -511,7 +512,7 @@ func add_op(type: String, fields: Dictionary, sync_now := true) -> Dictionary:
 	else:
 		model_history_tree.append(op)
 	_amending = ""
-	if type == "set_board_tip" and scrub_run_start >= 0: _scrub_ids.append(id)
+	if BOARD_HISTORY_OPS.has(type) and scrub_run_start >= 0: _scrub_ids.append(id)
 	_history_size = ops.size()
 	_reserve_op(op)
 	if _reserved_ops_count == ops.size() - 1:
@@ -522,6 +523,8 @@ func add_op(type: String, fields: Dictionary, sync_now := true) -> Dictionary:
 	return op
 
 
+const BOARD_HISTORY_OPS := ["set_board_tip", "board_apply_step"]   # a board's own history: one action a visit (U06)
+
 func scrub_board(body: String, step: int, from_step: int) -> Dictionary:
 	"""Show a board at one of its shape steps (T312): each click its own Undo step while the board stays selected
 	(U06; `prev_step` is where that click began). `merge_board_scrubs` makes them one when you leave the board, and
@@ -529,6 +532,16 @@ func scrub_board(body: String, step: int, from_step: int) -> Dictionary:
 	if step == from_step: return {}
 	if scrub_run_start < 0 or scrub_run_start > ops.size(): scrub_run_start = ops.size()
 	return add_op("set_board_tip", {"body": body, "step": step, "prev_step": from_step})
+
+
+func apply_board_step(body: String, step: int, at: int, step_ops: Array) -> Dictionary:
+	"""Apply just one later step of a board shown at `at` (H446, T323 stage 2): the step's ops again, by replay, as
+	step `at + 1`. A Board history action like the clicks (U06): its own Undo step while the board stays selected,
+	folded into one with the clicks before it when you leave (`merge_board_scrubs`). Returns the op."""
+	if step <= at or step_ops.is_empty(): return {}
+	if scrub_run_start < 0 or scrub_run_start > ops.size(): scrub_run_start = ops.size()
+	return add_op("board_apply_step", {"body": body, "at": at, "step": step, "ops": step_ops.duplicate(true),
+		"prev_step": at})
 
 
 func _merge_scrubs_before_edit() -> void:
@@ -540,12 +553,15 @@ func _merge_scrubs_before_edit() -> void:
 
 
 func merge_board_scrubs(keep_body: String, resync := true) -> void:
-	"""Leaving a board (U06): the unbroken run of its `set_board_tip` ops at the end of the list becomes one, from the
-	first click's `prev_step` to the last click's `step`; a run that ends where it began goes, leaving nothing to undo.
+	"""Leaving a board (U06): the unbroken run of its Board history ops at the end of the list becomes as few as it can.
+	Clicks (`set_board_tip`) before an Apply just this step (`board_apply_step`) go: the Apply goes to its `at`
+	itself, and takes the first click's `prev_step`. The clicks after the last Apply become one, from the first
+	click's `prev_step` to the last click's `step`; a run of clicks that ends where it began goes, leaving nothing to
+	undo. So a visit of clicks, or of clicks and one Apply, is one action; each further Apply is one more (H446).
 	`keep_body` is the board still selected (its run stays). Only the trailing run merges, so nothing under an edit is
 	rebuilt; `add_op` merges a run the moment an ordinary edit follows it (`resync` false: the edit's sync carries it,
-	H425). Only this visit's clicks merge (`scrub_run_start`): an earlier visit's merged action stays its own Undo step."""
-	var tip: bool = not ops.is_empty() and ops.back().get("type", "") == "set_board_tip"
+	H425). Only this visit's ops merge (`scrub_run_start`): an earlier visit's merged action stays its own Undo step."""
+	var tip: bool = not ops.is_empty() and BOARD_HISTORY_OPS.has(ops.back().get("type", ""))
 	var body := str(ops.back().get("body", "")) if tip else ""
 	if tip and body == keep_body: return
 	var start := scrub_run_start
@@ -559,17 +575,30 @@ func merge_board_scrubs(keep_body: String, resync := true) -> void:
 	history_changed.emit()
 	if not tip: return
 	var first := ops.size() - 1
-	while first - 1 >= maxi(undo_floor, start) and ops[first - 1].get("type", "") == "set_board_tip" \
+	while first - 1 >= maxi(undo_floor, start) and BOARD_HISTORY_OPS.has(ops[first - 1].get("type", "")) \
 			and str(ops[first - 1].get("body", "")) == body:
 		first -= 1
-	if first < undo_floor or first == ops.size() - 1: return
-	var last: Dictionary = ops.back()
+	if first < undo_floor: return
 	var ids: Array = []
-	for i in range(first, ops.size()): ids.append(ops[i]["id"])
-	if int(ops[first].get("prev_step", -1)) != int(last["step"]):
-		last["prev_step"] = ops[first]["prev_step"]     # viewport-only: the last click stays, already on the board
-		if model_history_tree.nodes.has(last.id): model_history_tree.amend(last.id, last)
-		ids.pop_back()
+	var clicks: Array = []                 # the clicks since the last Apply (or the run's start)
+	for i in range(first, ops.size()):
+		var op: Dictionary = ops[i]
+		if op.type == "set_board_tip":
+			clicks.append(op)
+			continue
+		if not clicks.is_empty():          # an Apply: the clicks before it fold into it
+			op["prev_step"] = clicks[0]["prev_step"]
+			if model_history_tree.nodes.has(op.id): model_history_tree.amend(op.id, op)
+			for c in clicks: ids.append(c.id)
+		clicks = []
+	if clicks.size() > 0 and not (clicks.size() == 1 and ids.is_empty()):
+		var last: Dictionary = clicks.back()
+		if int(clicks[0].get("prev_step", -1)) != int(last["step"]):
+			last["prev_step"] = clicks[0]["prev_step"]     # viewport-only: the last click stays, already on the board
+			if model_history_tree.nodes.has(last.id): model_history_tree.amend(last.id, last)
+			clicks.pop_back()
+		for c in clicks: ids.append(c.id)
+	if ids.is_empty(): return
 	if resync:
 		remove_ops(ids)
 		return

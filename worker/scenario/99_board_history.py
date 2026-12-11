@@ -186,6 +186,7 @@ def run(ctx):
         ("refused, saying why", st[-1]["status"] != "ok" and "row" in (st[-1].get("message") or ""), st[-1])])
 
     edges_kept(ctx)
+    apply_just_one(ctx)
 
 
 def stepped_back_edit(ctx, square, thicker):
@@ -412,3 +413,102 @@ def edges_kept(ctx):
 
 def steps_of(s):
     return ModelNames(s.model, s.applied).board_steps(s.model.body("he"))
+
+
+# H446 (T323 stage 2): right-click a grey step, Apply just this step: its ops again, with fresh IDs, on the board as it
+# is shown now, as the next step; the steps between stay grey. The original step leaves the chain (G14).
+def on_top(oid, at, corner, size, depth, body="bh", x0=X):
+    """A rectangle drawn on the top face (`corner` from the picked point `at`) and cut `depth` deep."""
+    return [{"id": oid, "type": "rect", "size": list(size), "corner": list(corner),
+             "plane": {"on": face(body, (0, 0, 1), (x0 + at[0], Y + at[1], 20))}},
+            {"id": oid + "p", "type": "push_pull", "target": {"rect": oid}, "distance": -depth}]
+
+
+def apply_step(oid, step, ops, body="bh", at=2):
+    return {"id": oid, "type": "board_apply_step", "body": body, "at": at, "step": step, "ops": ops, "prev_step": at}
+
+
+SQA = on_top("bh_sa", (20, 30), (-5, -5), (10, 10), 5)       # 15..25 x 25..35
+SQB = on_top("bh_sb", (80, 30), (-5, -5), (10, 10), 6)       # 75..85 x 25..35 (another depth: not one hole run)
+FIVE = BOARD + CUT + SQA + SQB + ROUND                       # Pull, Circle cut, Rectangle cut, Rectangle cut, Round edges
+
+
+def solid_at(s, body, p):
+    import FreeCAD as App
+    return s.model.world_shape(s.model.body(body)).isInside(App.Vector(*p), 0.001, True)
+
+
+def ids(h, n):
+    return [o["id"] for o in h["steps"][n - 1]["ops"]]
+
+
+def apply_just_one(ctx):
+    FIX = ctx.FIX
+    S = lambda: ctx.S
+    back = FIX + FIVE + [tip("bh_t", 2, 5)]
+    one = apply_step("bh_a", 4, SQB)
+
+    def applied(st, a, b):
+        s = S()
+        h = steps(s)
+        return [ok(st, 1), only(a, b, {"bh"}),
+                ("steps 1-5, back to 2, Apply just step 4: 1, 2 and 4's cut, not 3's",
+                 abs(vol(b) - (PLAIN - HOLE - 600)) < 0.05, vol(b)),
+                ("it is step 3 now, and shown; step 3's cut and the rounding stay grey", h["step"] == 3
+                 and [x["label"] for x in h["steps"]][:2] + [x["label"] for x in h["steps"]][4:]
+                 == ["Rectangle & Pull", "Circle cut", "Round edges"]
+                 and [x["active"] for x in h["steps"]] == [True, True, True, False, False], h),
+                ("made again with fresh IDs; the original step is gone from the Body (the plain chain, G14)",
+                 ids(h, 3) == ["bh_a.1", "bh_a.2"] and ids(h, 4) == ["bh_sa", "bh_sap"]
+                 and h["steps"][2]["ops"][1]["target"] == {"rect": "bh_a.1"}
+                 and all(ids(h, n) != ["bh_sb", "bh_sbp"] for n in range(1, 6)), [ids(h, n) for n in range(1, 6)]),
+                ("the drawings are where they were", (solid_at(s, "bh", (X + 20, Y + 30, 18)),
+                 solid_at(s, "bh", (X + 80, Y + 30, 18))) == (True, False), vol(b))]
+    ctx.step("history: apply just one later step", back + [one], applied)
+    # Leaving the board folds the clicks before an Apply into it (U06): the op alone goes to `at` first.
+    ctx.step("history: apply just one later step, the click back folded in", FIX + FIVE + [dict(one, prev_step=5)],
+             applied)
+
+    def forward_after(st, a, b):
+        return [ok(st, 2), ("then forward to the last step: every cut once, and the rounding",
+                            abs(vol(b) - (PLAIN - HOLE - 1100 - ROUNDING)) < 10 and steps(S())["step"] == 5, vol(b))]
+    ctx.step("history: forward after applying one step", back + [one, tip("bh_t2", 5, 3)], forward_after)
+
+    def undone(st, a, b):
+        h = steps(S())
+        return [ok(st, len(FIVE) + 1),
+                ("one undo takes the applied step back: step 2 of 5, step 4 the original again", h["step"] == 2
+                 and ids(h, 4) == ["bh_sb", "bh_sbp"] and abs(vol(b) - (PLAIN - HOLE)) < 0.05, (h, vol(b)))]
+    S().sync(back + [one])
+    ctx.step("history: undoing an applied step", back, undone)
+
+    def refused(why, before):
+        def expect(st, a, b):
+            s = S()
+            last = st[-1]
+            h = ModelNames(s.model, s.applied).board_steps(s.model.body(before[2]))
+            return [("refused, naming the step, with the reason", last["status"] != "ok"
+                     and why in (last.get("message") or "") and "Step " in last["message"], last),
+                    ("nothing changed: the board and its steps as they were", h == before[0]
+                     and abs(s.model.world_shape(s.model.body(before[2])).Volume - before[1]) < 1e-6, h)]
+        return expect
+
+    def state(ops, body):
+        S().sync(ops)
+        s = S()
+        return (ModelNames(s.model, s.applied).board_steps(s.model.body(body)),
+                s.model.world_shape(s.model.body(body)).Volume, body)
+
+    # The notch case (section 2): the edge the step rounds is gone.
+    notch_ops = EDGE_BOARD + [dress("he_f", "fillet", RIGHT), he_tip("he_t", 1)] + notch("he_x", (95, 30), (-5, -30),
+                                                                                           (10, 60))
+    ctx.step("history: applying a step whose edge is gone", FIX + notch_ops + [
+        apply_step("he_a", 3, [dress("he_f", "fillet", RIGHT)], body="he")],
+        refused("can't go on the board as it is now", state(FIX + notch_ops, "he")))
+
+    # The clash case: a square cut made first, then a deeper round hole made at step 1 where it was: it cuts nothing.
+    clash = BOARD + on_top("bh_in", (30, 30), (15, -5), (10, 10), 5) + [tip("bh_t", 1, 2)] + [
+        dict(CUT[0], id="bh_cd"), dict(CUT[1], id="bh_cdp", target={"rect": "bh_cd"}, distance=-15)]
+    ctx.step("history: applying a step that would cut nothing", FIX + clash + [
+        apply_step("bh_a", 3, on_top("bh_in", (30, 30), (15, -5), (10, 10), 5))],
+        refused("Step 3 of", state(FIX + clash, "bh")))

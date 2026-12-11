@@ -199,6 +199,7 @@ class ModelNames:
                         for op in self.ops.values() if op["type"] == "rename"}
         self._geometry = {}
         self._path_cache = {}
+        self._made_by = None
 
     def _history_sources(self):
         effects, copies, assembly_origins = defaultdict(list), {}, {}
@@ -468,10 +469,26 @@ class ModelNames:
         for i, feat in enumerate(chain):
             step = step_of(feat, i)
             valid = feat.isValid() and not feat.Shape.isNull()
-            step.update(active=i < at, tip=i + 1 == at, valid=valid,
+            step.update(active=i < at, tip=i + 1 == at, valid=valid, ops=self.step_ops(feat),
                         error="" if valid else (feat.getStatusString() or "FreeCAD couldn't build this step"))
             steps.append(step)
         return dict(steps=steps, step=at)
+
+    def step_ops(self, feat):
+        """The ops that made one shape step, in the op list's order: the ops it records (`SSOps`, a hole run's
+        several) and the drawings they push. Apply just this step (H446) sends these back. A step made by Apply just
+        this step records its fresh IDs (`<op id>.<n>`): those are found inside that op. [] for one the op list
+        doesn't hold (a step made in FreeCAD)."""
+        if self._made_by is None:
+            from board_steps import fresh_ops
+            self._made_by = {o["id"]: (o, self.order[oid]) for oid, op in self.ops.items()
+                             if op["type"] == "board_apply_step" for o in fresh_ops(op)}
+        find = lambda i: (self.ops[i], self.order[i]) if i in self.ops else self._made_by.get(i)
+        made = [found for i in (getattr(feat, "SSOps", "") or getattr(feat, "SSOp", "")).split(",")
+                if i and (found := find(i))]
+        drawn = [found for op, _ in made for p in self._profile_ids(op) if (found := find(p))]
+        ops = {op["id"]: (op, at) for op, at in drawn + made}
+        return [op for op, at in sorted(ops.values(), key=lambda x: x[1])]
 
     def drawing_details(self, body, obj):
         label = self.drawing_name(body, obj)

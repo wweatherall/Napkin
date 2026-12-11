@@ -452,7 +452,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T300 | Pen tool (later): click for a corner, click-drag for a smooth anchor with mirrored hand... | Parked |
 | T303 | Big-model speed check: a 200-board micro-benchmark in tools/ so a data-model or sync jo... | Parked |
 | T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |
-| T323 | Per-object undo tree with merging (William, 2026-12-09, from T312): each object keeps i... | On the board (H446) |
+| T323 | Per-object undo tree with merging (William, 2026-12-09, from T312): each object keeps i... | Open |
 | T324 | Read the coders' journals for what each enjoys and how they work, and let the hopper le... | Open |
 | T326 | Axis lines break up close in: with the origin behind the camera, the +Y axis draws as a... | Open |
 | T327 | Dashed negative axes: dashes of a definite size and place along the axis (not screen-me... | Open |

@@ -28,3 +28,5 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H439 (2026-12-11): the older quick sections and recorded suites still test at the pinned 10 mm; moving them onto the real grid step (and dropping the pin) is its own job if wanted.
 - H440 (2026-12-11): "Far away" is relative. At the camera's 50 m limit, 1 m gaps (10 cm) still show faintly, so the axis is never fully solid within the zoom range. A smaller `AXIS_GAP_FRAC` makes it quieter. Worth William feeling it.
 - H440 (2026-12-11): the `+5 m` snap check in axes.gd fails when the section runs alone (`--section axes`), because the grid snap is not pinned there. It passes in the lanes. This was already so on main (H432 log).
+- H446 (2026-12-11): the "changes nothing" volume check never fires in these cases (the replayed op refuses first); a step that adds and removes the same volume would pass it. Section 3's "landed differently" verdict isn't shown.
+- H446 (2026-12-11): a dress-up after the removed original (a fillet past it) is rebased by geometry through H415's refind; checked only through the forward-after-apply case with a fillet as step 5.

@@ -288,6 +288,7 @@ func _ready() -> void:
 	properties_panel.format_length = measure.format_length
 	properties_panel.evaluate_length = func(text: String) -> Dictionary: return Units.evaluate_length(text, measure.default_unit())
 	properties_panel.scrub_requested.connect(_scrub_board)
+	properties_panel.apply_step_requested.connect(_apply_board_step)
 	properties_panel.amber = Color(mat_draft.albedo_color, 1.0)   # the waves' amber on a Board history click (H425)
 	menus.make_menus()
 	files._set_title()
@@ -311,7 +312,7 @@ func _ready() -> void:
 	doc.op_added.connect(history.capture_action_name)
 	doc.op_added.connect(pres.capture_history_action)
 	doc.op_added.connect(func(op: Dictionary):
-		if op.get("type", "") != "set_board_tip" and properties_panel != null: properties_panel.edited())
+		if not doc.BOARD_HISTORY_OPS.has(op.get("type", "")) and properties_panel != null: properties_panel.edited())
 	measure.mismatch_log = history.mismatch_log
 	doc.sync_failed.connect(history._on_sync_failed)
 	doc.save_changed.connect(ui.update_saved)
@@ -752,6 +753,13 @@ func _scrub_board(body: String, step: int, from_step: int) -> void:
 	_scrub_op = doc.scrub_board(body, step, from_step)
 
 
+func _apply_board_step(body: String, step: int, at: int, step_ops: Array) -> void:
+	"""Right-click a grey step > Apply just this step (H446): a Board history action like a click (U06). The panel
+	already shows it as step `at + 1`, with its wave."""
+	if selection.is_empty() or selection[0] != body: return
+	_scrub_op = doc.apply_board_step(body, step, at, step_ops)
+
+
 var _scrub_op := {}     # the latest Board history click's op, whose answer ends the wave on its button (H425)
 
 func _answer_scrub(resp: Dictionary) -> void:
@@ -760,11 +768,12 @@ func _answer_scrub(resp: Dictionary) -> void:
 	if _scrub_op.is_empty() or properties_panel == null: return
 	var op := _scrub_op
 	_scrub_op = {}
+	var step := int(op.at) + 1 if op.type == "board_apply_step" else int(op.step)   # where its button's wave runs
 	for o in resp.get("result", {}).get("ops", []):
 		if o.get("id", "") == op.id and o.get("status", "") != "ok":
-			properties_panel.step_refused(str(op.body), int(op.step), doc.readable_ids(str(o.get("message", ""))))
+			properties_panel.step_refused(str(op.body), step, doc.readable_ids(str(o.get("message", ""))))
 			return
-	properties_panel.step_confirmed(str(op.body), int(op.step))
+	properties_panel.step_confirmed(str(op.body), step)
 
 
 func _select_from_panel(action: String, bid: String) -> void:
@@ -828,7 +837,7 @@ func undo() -> void:
 	var tip: Dictionary = ops.back() if not ops.is_empty() else {}
 	history.undo(); measure.clear_last(); _update_vcb()
 	var gone: bool = ops.is_empty() or ops.back().get("id", "") != tip.get("id", "")
-	if tip.get("type", "") == "set_board_tip" and gone and properties_panel != null:   # a Board history click taken back (U06)
+	if doc.BOARD_HISTORY_OPS.has(tip.get("type", "")) and gone and properties_panel != null:   # a Board history click taken back (U06)
 		properties_panel.show_step(str(tip.body), int(tip.get("prev_step", 0)))
 
 
@@ -842,7 +851,7 @@ func redo() -> void:
 			return
 	history.redo(); measure.clear_last(); _update_vcb()
 	var tip: Dictionary = ops.back() if not ops.is_empty() else {}
-	if tip.get("type", "") == "set_board_tip" and properties_panel != null: properties_panel.show_step(str(tip.body), int(tip.step))
+	if properties_panel != null and doc.BOARD_HISTORY_OPS.has(tip.get("type", "")): properties_panel.show_step(str(tip.body), _shows(tip))
 
 
 func _redo_history_choice(node: String) -> void:
@@ -850,7 +859,12 @@ func _redo_history_choice(node: String) -> void:
 	measure.clear_last()
 	_update_vcb()
 	var tip: Dictionary = doc.model_history_tree.nodes[node].op
-	if tip.type == "set_board_tip": properties_panel.show_step(str(tip.body), int(tip.step))
+	if doc.BOARD_HISTORY_OPS.has(tip.type): properties_panel.show_step(str(tip.body), _shows(tip))
+
+
+static func _shows(op: Dictionary) -> int:
+	"""The step a Board history op leaves its board showing: a click's step; an Apply's new step, `at + 1` (H446)."""
+	return int(op.at) + 1 if op.type == "board_apply_step" else int(op.step)
 
 
 func _outline_property_step(id: String) -> void:
