@@ -28,6 +28,9 @@ Worker (run in your job's worktree unless it says otherwise):
                                 ask William, or use --scope to ask the integrator about work outside Touches.
                                 Run in the background. The switch is paused until an answer or a beat.
                                 If it times out, run the same wait command again to keep waiting.
+  python3 tools/job.py wait --withdraw
+                                take back your own open question (say, you found a way inside Touches): the job is
+                                in progress again, the background wait ends, and the queue says it was withdrawn
   python3 tools/job.py done     refuses unless the handoff has your response and Status answered, the tree is
                                 committed, and the quick test passed. After handoff-only commits it checks the open
                                 list and bookkeeping to reuse a clean pass. Otherwise it runs any missing quick test.
@@ -990,6 +993,7 @@ def wait(cwd, question, jid=None, now=None, out=print, *, scope=False, wait=None
             if j.get("state") != "waiting":
                 j.update(state="waiting", beat=start)
         else:
+            j.pop("withdrawn", None)
             j.update(state="waiting", question=question, question_kind=kind, question_pending=True, since=start, beat=start)
             event(st, "waiting", k, question, start)
         out(waiting_line(k, j))
@@ -1024,6 +1028,32 @@ def wait(cwd, question, jid=None, now=None, out=print, *, scope=False, wait=None
         if clock() >= deadline:
             out("no answer yet: run job.py wait again to keep waiting")
             return False
+
+
+def withdraw(cwd, jid=None, now=None, out=print):
+    """H445: the coder takes back their own open question (found a way inside Touches): the job goes back to in
+    progress, its wait ends, and the queue says it was withdrawn until the coder asks again or the job leaves."""
+    now = time.time() if now is None else now
+
+    def go(st, k, j):
+        if j.get("state") not in WORKING or not has_pending_question(j):
+            out(f"refused: {k} has no open question to withdraw")
+            return None
+        q, kind = j.get("question", ""), j.get("question_kind", "behaviour")
+        clear_question(j)
+        j.update(state="in progress", beat=now, withdrawn={"question": q, "kind": kind, "at": now})
+        event(st, "withdrawn", k, q, now)
+        out(f"{k}: withdrew your question to {'the integrator (scope)' if kind == 'scope' else 'William'}: {q}")
+        return k
+    return with_job(cwd, jid, out, go) is not None
+
+
+def withdrawn_note(job):
+    w = job.get("withdrawn")
+    if not w:
+        return ""
+    who = "scope " if w.get("kind") == "scope" else ""
+    return f" (withdrew its {who}question at {hhmm(w.get('at'))}: {w.get('question', '')})"
 
 
 def answer(cwd, jid, text, source="integrator", now=None, out=print):
@@ -2015,7 +2045,7 @@ def live_label(job, act, now):
             return f"**Stale** ({who}, no beat since {hhmm(act)})"
         if has_pending_question(job):
             return f"Waiting on {who_is_asked(job)} ({who}): {job.get('question', '')}"
-        return f"In progress ({who} since {hhmm(job.get('taken'))})"
+        return f"In progress ({who} since {hhmm(job.get('taken'))})" + withdrawn_note(job)
     if s == "waiting":
         return f"Waiting on {who_is_asked(job)} ({who}): {job.get('question', '')}"
     if s == "done":
@@ -3616,11 +3646,16 @@ def _cmd_record_test(cwd, argv, opt):
 
 def _cmd_wait(cwd, argv, opt):
     args = argv[1:]
+    if args[:1] == ["--withdraw"]:
+        if len(args) not in (1, 3) or (len(args) == 3 and args[1] != "--job"):
+            print("usage: job.py wait --withdraw [--job <id>]")
+            return 2
+        return 0 if withdraw(cwd, args[2] if len(args) == 3 else None) else 1
     scope = args[:1] == ["--scope"]
     if scope:
         args = args[1:]
     if len(args) != 1 and not (len(args) == 3 and args[1] == "--job"):
-        print('usage: job.py wait [--scope] "<question>"')
+        print('usage: job.py wait [--scope] "<question>"  |  job.py wait --withdraw')
         return 2
     return 0 if wait(cwd, args[0], args[2] if len(args) == 3 else None, scope=scope) else 1
 
@@ -3844,8 +3879,9 @@ COMMANDS = {
     "record-test": (WORKER_GROUP, "record-test [--fail] [--job <id>] [--commit <sha>] [--clean 0|1] [--scope tools|full]",
                     ["record a quick-test result for the given commit in the queue state"],
                     _cmd_record_test),
-    "wait": (WORKER_GROUP, 'wait [--scope] "<question>"',
-             ["ask William, or --scope for the integrator about work outside Touches (run in background; pauses deadline)"],
+    "wait": (WORKER_GROUP, 'wait [--scope] "<question>" | wait --withdraw',
+             ["ask William, or --scope for the integrator about work outside Touches (run in background; pauses deadline);",
+              "--withdraw takes back your own open question (its wait ends; the queue says it was withdrawn)"],
              _cmd_wait),
     "done": (WORKER_GROUP, 'done [--job <id>] [--feedback "<text>"] [--improvements "<text>"]',
              ["verify response, Status answered, clean tree and quick test, then mark the job done and tell the integrator"],

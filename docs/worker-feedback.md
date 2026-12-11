@@ -898,3 +898,6 @@
 ### 2026-12-11 01:05 — H444 (claude, a8e4d7fc-1647-4f75-8c4a-0ada68495254, first submit)
 - **How was working on this job in our code base?** Clear brief: naming the two candidate causes up front made the replay a yes/no question. The bundle's 12-inch hole with a 24-inch countersink made the replay confusing at first (FreeCAD's loose BoundBox looked like the hole added material).
 - **Any improvements you can think of?** READ_WILLIAMS_FEEDBACK.py could print the step list (Board history labels) after replaying ops.json, so a coder sees which step is which without a probe.
+### 2026-12-11 01:08 — H445 (claude, 8925a230-1fef-41ad-bff9-4b950964a435, first submit)
+- **How was working on this job in our code base?** Small and clear: the brief's reading path went straight to wait() and the status labels; the existing wait loop already ends when the question is cleared, so withdraw only had to clear it.
+- **Any improvements you can think of?** BOARD.md step 5 could mention job.py wait --withdraw beside wait --scope; job.py wait has no tests of its own (G15), so I exercised it against a scratch state file by patching state_path.
