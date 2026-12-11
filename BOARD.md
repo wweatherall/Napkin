@@ -91,8 +91,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H459 | medium, Codex | Queued | Window cleanup 3b: the Properties panel gets a controller | [H459](docs/handoff/H459-properties-controller.md) | H458 |
 | H470 | small | In progress (claude since 13:22) | Tooling: four small fixes workers asked for (H467) | [H470](docs/handoff/H470-tool-friction-bundle.md) |  |
 | H472 | small | **Ready** | Worker feedback digest: 10 entries | [H472](docs/handoff/H472-feedback-digest.md) |  |
-| H-new-1 | small | **Ready** | Tools: unit directions go to FreeCAD unrounded, so drafts on tilted faces match (after H469) | [H-new-1](docs/handoff/H-new-1-unit-normals-unrounded.md) |  |
-| H-new-2 | small | **Ready** | Tests: a test that hangs is stopped and named, not left running for hours | [H-new-2](docs/handoff/H-new-2-hung-test-watchdog.md) |  |
+| H473 | small | **Ready** | Tools: unit directions go to FreeCAD unrounded, so drafts on tilted faces match (after H469) | [H473](docs/handoff/H473-unit-normals-unrounded.md) |  |
+| H474 | small | **Ready** | Tests: a test that hangs is stopped and named, not left running for hours | [H474](docs/handoff/H474-hung-test-watchdog.md) |  |
 
 <!-- end of job table -->
 
