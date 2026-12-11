@@ -1,6 +1,6 @@
 ### H481 — Worker, plan and pilot: ask a board's kind instead of testing it (architecture review item 3)
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: medium
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: medium
 
 Kind: design
 Brief effort: files_read=2 questions=0 revisions=0 full=false
@@ -31,3 +31,15 @@ What can fail:
 - A kind that doesn't answer the question fails loudly in a test, not silently in a model.
 
 Result line: the plan's job count, and kind tests in move.py before and after.
+
+## Response (claude, 2026-12-11)
+`docs/proposals/worker-kinds.md`: seven columns as questions a kind answers, with site counts (about 270 board/row kind
+tests over 14 files), and 6 jobs after the pilot, one column each. Pilot, column "how it moves": `board_kinds.py` gets
+`ROW_ANSWERS`/`row_answers()` (a row kind with no entry raises KeyError) and `BoardRef.is_plain_body`; `move.py` asks
+them in 7 places. `worker/test_board_kinds.py` (28 checks) fails if any row kind lacks an answer. Tax: H317 touched 13
+non-test worker files for two row kinds, H371 touched 9 for one; the plan estimates 2-3 for the next (an estimate).
+Quick suite green (viewport 1271/0, scenarios 1029/0 and 1518/0, new test 28/0). I did not run `--deep`.
+
+Changed from the brief: none.
+
+Result: 6 jobs after the pilot (7 with it); kind tests in move.py 18 before, 11 after.
