@@ -1,6 +1,6 @@
 ### H435 — Window cleanup 1a: FreeCAD's answer is applied in one ordered step, with one `answered` signal (architecture plan Phase 1a)
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: medium, codex
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: medium, codex
 
 Kind: refactor
 Brief effort: files_read=8 questions=0 revisions=0 full=true
@@ -39,3 +39,18 @@ What can fail:
 
 Checks:
 - `tools/TEST_YOUR_CODE_FAST.sh`; `viewport/test_reconcile.gd`, `viewport/test_document.gd`.
+
+Response — Codex, 2026-12-11:
+
+Branch `codex/h435-answered-signal`, tested tip `5a9ea313`. Document records the accepted board export, including its cuts, and keys it by accepted ops. Sync and outside-save reload both emit `answered` and run one presentation path. It prepares waves, selection and wood before showing the export, then reconciles the drafts. Cached undo restores the remembered display while the accepted answer stays available for reload and reconnect.
+
+Before the refactor, I restored the old per-removal send order. The new regression failed because the first cleanup request still contained the rejected action's dependent. With the batch in place, one request removes both and keeps the unrelated action. The checks also cover an ignored stale reply, cached undo, and a same-key reload with changed geometry and pending edits.
+
+The clean quick test passed 1164 viewport, 322 document and 27 reconcile checks. The thorough run passed its targeted suites, feature tests and field audit. Move and Mirror differed from the checked-in references. All six recorded suites matched the geometry and op statuses from the same suites on the claiming commit, `257dda39`, including both reference differences.
+
+Changed from the brief: `viewport/save_prompts.gd` drops its geometry and wave application; the shared answer path now owns those steps.
+Changed from the brief: `viewport/selection_view.gd` draws empty slots from the displayed boards; cached undo supplies their metadata without rewriting the last accepted export.
+Changed from the brief: `viewport/tests/quick/outside_save.gd` listens for the reload on `answered` and reads the presenter's active waves; this keeps the existing outside-save checks on the shared path.
+Changed from the brief: `viewport/CLAUDE.md` names the new presenter entry point and the commit hook regenerated `docs/dependency-map.md`.
+
+Result: 5a9ea313; quick 1164/0, document 322/0, reconcile 27/0, all six recorded runs match 257dda39; one ordered application path for accepted syncs and reloads, and cached undo leaves the accepted answer intact.
