@@ -87,7 +87,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H454 | medium, Codex | **Ready** | Window cleanup 2a: drafts come from the action for Line, Arc and Guide | [H454](docs/handoff/H454-drafts-lines.md) |  |
+| H454 | medium, Codex | In progress (codex since 08:45) | Window cleanup 2a: drafts come from the action for Line, Arc and Guide | [H454](docs/handoff/H454-drafts-lines.md) |  |
 | H456 | medium, Codex | **Ready** | Window cleanup 2a: drafts come from the action for Rotate | [H456](docs/handoff/H456-drafts-rotate.md) |  |
 | H457 | medium, Codex | Queued | Window cleanup 3a, part 1: opening and reloading leave history.gd for the document and model_files | [H457](docs/handoff/H457-history-gd-open-reload.md) | H454, H456 |
 | H458 | medium, Codex | Queued | Window cleanup 3a, part 2: replies go with their handlers, and history.gd goes | [H458](docs/handoff/H458-history-gd-goes.md) | H457 |
@@ -95,6 +95,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H461 | small | **Ready** | Tooling: `job.py review <id>` prints everything the integrator reads before a merge | [H461](docs/handoff/H461-job-review.md) |  |
 | H463 | small | Queued | Tooling: the waiter wakes the integrator only for something new | [H463](docs/handoff/H463-waiter-wakes-on-new.md) | H461 |
 | H466 | small | **Ready** | Tooling: Touches suggested from callers and covering tests when a brief is numbered | [H466](docs/handoff/H466-touches-from-callers.md) |  |
+| H467 | small | **Ready** | Worker feedback digest: 15 entries | [H467](docs/handoff/H467-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
