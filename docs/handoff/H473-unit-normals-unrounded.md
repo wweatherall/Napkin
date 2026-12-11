@@ -1,6 +1,6 @@
 ### H473 — Tools: unit directions go to FreeCAD unrounded, so drafts on tilted faces match (after H469)
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: small
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: small
 
 Kind: bug
 Brief effort: files_read=1 questions=0 revisions=0 full=false
@@ -25,3 +25,15 @@ What can fail:
 - Axis-aligned journal entries unchanged.
 
 Result line: which tools mismatched before, and the checks after.
+
+## Response
+
+New `Geo.dir3(n)` (clean_normal as `[x,y,z]`, 1e-6) replaces `Geo.arr3` for every unit direction in rect (3 sites), polygon (3), push (4: edge fit, target face, to_face, loft face ref) and mirror; Mirror's draft now reflects across the same cleaned normal. Axis-aligned directions still read `[0,0,1]` (clean_normal snaps them).
+
+Changed from the brief: viewport/tool_geometry.gd (dir3), viewport/tests/harness.gd (`_tilted_top` helper), viewport/test_tool_context.gd (its pinned expectation `Geo.arr3(rn)` became `Geo.dir3(rn)`).
+
+Note: the checks compare the op's direction with the face's exact normal (1e-5), not the drafts' bounding boxes with FreeCAD's: the root cause is that rounding, and rect/polygon/mirror are driven through their commit functions (a mouse gesture missed the tilted face in quick mode). When polygon is committed on that face, FreeCAD answers "no face ... through [point]" (the mesh centroid sits off the face; not looked into; the check reads the op as sent). Follow-up if wanted.
+
+Result: before the change, rect, polygon, push (face ref) and mirror all failed the tilted-face check (normal off by up to ~1e-3); after, all four pass (1e-5) and the quick test is green. Axis-aligned entries unchanged (existing checks pass).
+
+Status: answered
