@@ -4,7 +4,7 @@ extends Node
 ## confirmed board nodes built from FreeCAD's mesh files, the remembered confirmed states (undo shows at once), and
 ## holds `profiles` (profiles.gd, drawn rectangles, circles, polygons, lines and arcs), `waves` (waves.gd,
 ## confirmation waves) and `selection_view` (selection_view.gd, selection/context/sibling highlights drawn from what
-## selection.gd says). main.gd routes the document's signals here and keeps the rejection bookkeeping; this builds the
+## selection.gd says). main.gd routes the document's signals here. The presenter builds the
 ## meshes, line strips and pick collisions, using the window's materials.
 ##
 ## Also owns DEFAULT_BASE/SNAP_COLORS/AXIS_COLORS, unit_tris, selection_box / clear_selection_box,
@@ -17,14 +17,14 @@ extends Node
 ## drawn_region, circle_geometry, present_draft, tri_mesh, line_mesh, lines, add_collision, face_highlight, begin_wave,
 ## step_waves, apply_context, show_selection, show_siblings, forget_siblings, reset.
 
-signal wave_rejected_done(oid: String)        # a red wave has played out: main removes the op (and its dependents)
-
 const Palette := preload("res://palette.gd")
 const Geo := preload("res://tool_geometry.gd")
 const Units := preload("res://units.gd")
 const MismatchLog := preload("res://mismatch_log.gd")
 const Profiles := preload("res://profiles.gd")
 const Waves := preload("res://waves.gd")
+const Rejections := preload("res://rejections.gd")
+const Status := preload("res://status.gd")
 const Appearance := preload("res://appearance.gd")
 const Document := preload("res://document.gd")
 const SelectionView := preload("res://selection_view.gd")
@@ -779,6 +779,26 @@ func check_confirmed_drafts(statuses: Array, data: Array) -> void:
 		mismatch_log.compare_boards(m.model_path, _draft_bodies, statuses, data)
 
 
+func apply_sync(result: Dictionary, rejections: Rejections, status: Status) -> String:
+	"""Set up waves, show the accepted export, then settle the remaining drafts."""
+	var answer := document.last_answer
+	var drop_now := []
+	var ok_note := ""
+	for op_status in result.ops:
+		if op_status.status == "ok":
+			waves.accept(op_status.id)
+			var message := status.new_action_note(op_status.id, str(op_status.get("message", "")))
+			if not message.is_empty(): ok_note = message
+		else:
+			rejections.on_rejected(op_status, drop_now)
+	check_confirmed_drafts(result.ops, answer.boards)
+	show_answer(answer)
+	settle_sync_drafts(document.ops, document.consumed_rects(), result)
+	if not drop_now.is_empty(): document.remove_ops(drop_now)   # H264: one resync for every rejection without a wave
+	reconcile()                                                # restore boards hidden by the dropped drafts
+	return ok_note
+
+
 func apply_reload(resp: Dictionary) -> void:
 	"""Show the outside save and keep the drafts drawn while it was loading."""
 	var answer := document.last_answer
@@ -802,7 +822,7 @@ func _prepare_reload(data: Array, changed: Array) -> void:
 		var hi := Vector3(bb[3], bb[4], bb[5])
 		var oid := "reload:" + bid
 		begin_wave(oid, (lo + hi) * 0.5, PackedVector3Array([lo, hi]), false, bid)
-		op_waves[oid].state = "ok"
+		waves.accept(oid)
 
 
 func show_answer(answer: Dictionary) -> void:

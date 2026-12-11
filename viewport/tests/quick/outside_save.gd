@@ -68,7 +68,7 @@ func run() -> void:
 	m.doc.outside = {"rev": m.saved_rev, "unsaved": false}
 	m.doc._outside_command = "reload"
 	m.doc.outside_seq = m.seq
-	m._on_worker({"cmd": "reload", "ok": false, "seq": m.seq, "error": "Invalid project file"})
+	m.client.dispatch_reply({"cmd": "reload", "ok": false, "seq": m.seq, "error": "Invalid project file"})
 	harness._ok("a failed reload immediately asks with the worker's exact error",
 		m.prompts.outside_asked == ["couldn't open FreeCAD's save: Invalid project file"], m.prompts.outside_asked)
 	m.prompts.outside_choice("freecad")

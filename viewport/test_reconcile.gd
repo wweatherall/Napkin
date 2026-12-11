@@ -1,16 +1,20 @@
 extends SceneTree
 ## The screen squared with confirmed boards plus live drafts (presenter.gd `reconcile`, H264, T215), and FreeCAD's
 ## answer applied in one ordered step (document.gd `answered`). Builds the real Main headless with a stand-in
-## worker and a fake link, then drives undo, rejection and two queued Moves with fake replies: a board a Move hid
+## worker and a fake link, then routes fake replies through WorkerClient. It drives undo, rejection and two queued Moves: a board a Move hid
 ## comes back where it was, picking follows the newest live draft, and rejected actions without waves leave in
 ## one sync. The checks H260 (docs/proposals/half-applied-answer.md) outlined.
 ## Run: Godot --headless --path viewport --script res://test_reconcile.gd
 const Main = preload("res://main.gd")
 const Document = preload("res://document.gd")
 const Presenter = preload("res://presenter.gd")
+const WorkerClient := preload("res://worker_client.gd")
+const WorkerData := preload("res://tests/worker_data.gd")
 var passed := 0
 var failed := 0
 var m
+var document: Document
+var client: WorkerClient
 var link
 var dir := ""
 
@@ -24,7 +28,7 @@ class FakeWorker:
 	var SHARED_PORT := 0
 	var lifecycle_test := false
 	func pick_worker() -> int: return 0
-	# This test injects document replies directly and has no worker socket.
+	# This test injects replies and has no worker socket.
 	func new_message_check(): return null
 	func resolve_port(_p: int) -> int: return 1
 	func watch_worker(_d: float) -> void: pass
@@ -78,11 +82,16 @@ func _quiet_suites(child: Node) -> void:
 
 func _run() -> void:
 	while m.client == null: await process_frame         # Main's _ready has run
-	var client: Node = m.client
+	client = m.client
 	client.set_process(false)
+	if not WorkerData.load_facts():
+		push_error("RECONCILE TESTS: could not load worker facts")
+		quit(1)
+		return
 	link = FakeClient.new()
-	m.doc.client = link
-	m.doc.in_flight = false
+	document = m.doc
+	document.client = link
+	document.in_flight = false
 	_base()
 	_undo_of_an_unanswered_move()
 	_rejected_move()
@@ -117,12 +126,12 @@ func _boards() -> Array:
 func answer(rejected := {}, boards: Variant = null) -> void:
 	"""Answer whatever is in flight (and what that sends next) the way FreeCAD would: every op ok but `rejected`."""
 	for i in 10:
-		if not m.doc.in_flight: return
+		if not document.in_flight: return
 		var ops := []
 		for op in link.last_sync().oplog.ops:
 			var oid: String = op.id
 			ops.append({"id": oid, "status": "error", "message": rejected[oid]} if rejected.has(oid) else {"id": oid, "type": op.type, "status": "ok"})
-		m.doc.on_sync_reply({"ok": true, "seq": m.doc.in_flight_seq, "outdir": dir,
+		client.dispatch_reply({"cmd": "sync", "ok": true, "seq": document.in_flight_seq, "outdir": dir,
 			"result": {"ops": ops, "how": "applied", "rev": 1, "boards": _boards() if boards == null else boards}})
 
 
@@ -213,29 +222,28 @@ func _move_there_and_back() -> void:
 
 
 func _no_wave_rejections() -> void:
-	m.doc.op_contracts = {"push_pull": {"refers_to": ["target.rect"]}}
-	m.doc.ops.append({"id": "r2", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [500, 0, 0]},
+	document.op_contracts = {"push_pull": {"refers_to": ["target.rect"]}}
+	document.ops.append({"id": "r2", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [500, 0, 0]},
 		"size": [10, 10]})
-	m.doc.ops.append({"id": "pp2", "type": "push_pull", "target": {"rect": "r2"}, "distance": 18, "body": "b2"})
-	m.doc.ops.append({"id": "r3", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [700, 0, 0]},
+	document.ops.append({"id": "pp2", "type": "push_pull", "target": {"rect": "r2"}, "distance": 18, "body": "b2"})
+	document.ops.append({"id": "r3", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [700, 0, 0]},
 		"size": [10, 10]})
-	m.doc.sync()
+	document.sync()
 	var before: int = link.syncs().size()
-	m.doc.on_sync_reply({"ok": true, "seq": m.doc.in_flight_seq, "outdir": dir, "result": {"how": "applied", "rev": 1,
+	client.dispatch_reply({"cmd": "sync", "ok": true, "seq": document.in_flight_seq, "outdir": dir, "result": {"how": "applied", "rev": 1,
 		"boards": _boards(), "ops": [{"id": "r1", "status": "ok"}, {"id": "pp1", "status": "ok"},
 		{"id": "r2", "status": "error", "message": "bad"}, {"id": "pp2", "status": "error", "message": "missing profile"},
 		{"id": "r3", "status": "ok"}]}})
 	var surviving := ["r1", "pp1", "r3"]
-	var doc: Document = m.doc
 	check("one cleanup sync removes the rejected root and dependent and keeps the unrelated action",
-		link.syncs().size() == before + 1 and ids(link.last_sync().oplog.ops) == surviving and ids(m.ops) == surviving)
-	check("the answer key describes the surviving actions", doc.last_answer.ops_key == Document.ops_key(doc.ops))
+		link.syncs().size() == before + 1 and ids(link.last_sync().oplog.ops) == surviving and ids(document.ops) == surviving)
+	check("the answer key describes the surviving actions", document.last_answer.ops_key == Document.ops_key(document.ops))
 	check("the root and dependent share one rejection reason",
 		m.ui_sync.text.begins_with("✗ rejected r2: bad") and m.ui_sync.text.contains("and 1 action that built on it"))
 	answer()
 	check("the unrelated action stays confirmed and the board stays visible",
-		m.doc.confirmed_ids.has("r3") and node("b1").visible and ymin("b1") == 0.0)
-	doc.undo()
+		document.confirmed_ids.has("r3") and node("b1").visible and ymin("b1") == 0.0)
+	document.undo()
 	answer()
 
 
@@ -265,7 +273,10 @@ func _cached_undo_and_stale_reply() -> void:
 		and doc.last_answer == last and answers.is_empty())
 	var stale_seq := doc.in_flight_seq
 	doc.sync()
-	doc.on_sync_reply({"ok": true, "seq": stale_seq, "outdir": dir,
+	client.dispatch_reply({"cmd": "flush", "ok": true, "seq": stale_seq, "saved": [], "failed": []})
+	check("a flush with the sync's sequence leaves that sync in flight",
+		doc.in_flight and doc.in_flight_seq == stale_seq and answers.is_empty())
+	client.dispatch_reply({"cmd": "sync", "ok": true, "seq": stale_seq, "outdir": dir,
 		"result": {"ops": [{"id": "r1", "status": "ok"}, {"id": "pp1", "status": "ok"}], "boards": []}})
 	check("a stale reply changes neither the accepted answer nor the screen",
 		doc.last_answer == last and answers.is_empty() and presenter.shown_key == base_key
@@ -295,7 +306,7 @@ func _pending_drafts_through_a_reload() -> void:
 	_write_mesh("b1-thicker.bin", Vector3.ZERO, Vector3(100, 50, 30))
 	var reloaded := _boards()
 	reloaded[0].merge({"mesh": "b1-thicker.bin", "world_bbox": [0, 0, 0, 100, 50, 30]}, true)
-	doc.on_reload_reply({"cmd": "reload", "ok": true, "seq": reload_seq, "outdir": dir, "ops": base,
+	client.dispatch_reply({"cmd": "reload", "ok": true, "seq": reload_seq, "outdir": dir, "ops": base,
 		"undo_floor": base.size(), "boards": reloaded, "changed": ["b1"]})
 	check("reload replaces geometry for the same ops key and starts the wave on the changed board",
 		node("b1") != old_node and presenter.op_waves.has("reload:b1") and doc.confirmed_boards == reloaded)
@@ -332,12 +343,12 @@ func _prediction_mismatches() -> void:
 	var action := {"id": "mv9", "kind": "move"}
 	log.verify_length(link, m.model_path, action, ["1 in"], "mm", [25.4])
 	var request: Dictionary = link.sent.back()
-	m._on_length({"cmd": "length", "request_id": request.request_id, "ok": true, "values": [25.405]})
+	client.dispatch_reply({"cmd": "length", "request_id": request.request_id, "ok": true, "values": [25.405]})
 	await process_frame
 	check("a typed length within tolerance writes nothing", not FileAccess.file_exists(path))
 	log.verify_length(link, m.model_path, action, ["1 in"], "mm", [25.4])
 	request = link.sent.back()
-	m._on_length({"cmd": "length", "request_id": request.request_id, "ok": true, "values": [26.0]})
+	client.dispatch_reply({"cmd": "length", "request_id": request.request_id, "ok": true, "values": [26.0]})
 	row = await _one_mismatch(path)
 	check("the diagnostic length reply logs the parser difference for its action",
 		request.cmd == "length" and request.request_id < 0 and row is Dictionary and row.action == action

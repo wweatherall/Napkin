@@ -3,7 +3,9 @@ extends RefCounted
 ##
 ## Owned and instantiated by presenter.gd, which keeps forwarders for main.gd, save_prompts.gd and tests
 ## (`op_waves`, `trace_wave`, `trace_rows`, `begin_wave`, `step_waves`).
-## Entry points: begin_wave, attach_wave, end_wave, step_waves.
+## Entry points: begin_wave, attach_wave, end_wave, step_waves, accept, reject.
+
+signal rejection_finished(oid: String)
 
 const Geo := preload("res://tool_geometry.gd")
 const WAVE := preload("res://confirm_wave.gdshader")
@@ -87,6 +89,31 @@ func end_wave(oid: String) -> void:
 	op_waves.erase(oid)
 
 
+func has_wave(oid: String) -> bool:
+	return op_waves.has(oid)
+
+
+func accept(oid: String) -> void:
+	var wave = op_waves.get(oid)
+	if wave != null and wave.state == "pending":
+		wave.state = "ok"
+
+
+func reject(oid: String, root := "") -> bool:
+	if not has_wave(oid): return false
+	var wave: Dictionary = op_waves[oid]
+	wave.state = "rejected"
+	if not root.is_empty():
+		wave.dependent = true
+		wave.root = root
+	return true
+
+
+func waits_for_root(oid: String) -> bool:
+	var wave: Dictionary = op_waves[oid]
+	return wave.get("dependent", false) and has_wave(wave.root)
+
+
 func step_waves(delta: float) -> void:
 	"""One frame of every wave: run, ease into the hold, breathe while FreeCAD works, finish or go red."""
 	for oid in op_waves.keys():
@@ -127,4 +154,4 @@ func step_waves(delta: float) -> void:
 		if w["state"] == "ok" and w["p"] > 1.25:
 			end_wave(oid)
 		elif w["state"] == "rejected" and w["rt"] > REJECT_DUR + 0.1:
-			pres.wave_rejected_done.emit(oid)        # main removes it, with what built on it
+			rejection_finished.emit(oid)

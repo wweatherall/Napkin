@@ -11,7 +11,7 @@ extends Node
 ## _op_touches) and outside-save state (outside, outside_seq, dropped, _ops_at_reload; sync stays held after failed
 ## reload, sync or keep_mine). `on_sync_reply` only passes on a reply for the current seq with nothing newer waiting;
 ## only the reply to the request in flight clears `in_flight`. `is_current_open` gates open replies by seq and model.
-## main.gd routes replies by cmd: lifecycle replies (flush, hello, bye, quit) and length replies never touch sync
+## worker_client.gd routes replies by cmd: lifecycle replies (flush, hello, bye, quit) and length replies never touch sync
 ## state. New asynchronous work must keep this discipline. A sync's confirmation is never proof of durability; only
 ## `saved` is. After an outside save, only a sync that succeeds triggers A39.
 ## `save_error` holds failed-save reasons until `saved`.
@@ -77,6 +77,7 @@ var dirty := false                  # changed since the request in flight: send 
 var _drawing_pending := false       # include drawing=true in the next sync sent for this model
 var sent_at := {}                   # seq -> msec
 var last_sync_ms := 0
+var defer_sync_reply: Callable      # recording only: hold a reply until its elapsed time is visible on film
 var undo_floor := 0                 # ops before this came from a file FreeCAD has since edited
 var scrub_run_start := -1           # U06: where this visit's Board history clicks began in `ops` (-1: none since the last leave)
 var confirmed_ids := {}             # op ids FreeCAD has already confirmed
@@ -158,6 +159,7 @@ func _send() -> void:
 	in_flight_seq = seq
 	dirty = false
 	sent_at[seq] = Time.get_ticks_msec()
+	model_history_tree.note_sent(seq, undo_floor)
 	sent.emit(seq)
 	client.send({"cmd": "sync", "model": model_path, "oplog": oplog(), "outdir": out_dir, "seq": seq,
 		"drawing": drawing, "delay_ms": test_delay_ms})
@@ -168,9 +170,14 @@ func _send() -> void:
 func on_sync_reply(resp: Dictionary) -> void:
 	"""The worker's answer to a sync. Only the answer for the latest state, with nothing newer waiting, counts.
 	An answer to a request that isn't the one in flight (sent before a reconnect, T70) changes nothing."""
-	if not in_flight or _outside_command == "reload" or seq_of(resp) != in_flight_seq: return
-	in_flight = false
+	var reply_seq := seq_of(resp)
 	var ok: bool = resp.get("ok", false)
+	# Track the revision even when a newer desired state is waiting or the recording delays presenting this reply.
+	if ok and in_flight and reply_seq == in_flight_seq:
+		model_history_tree.note_reply(in_flight_seq, resp.result)
+	if defer_sync_reply.is_valid() and defer_sync_reply.call(resp): return
+	if not in_flight or _outside_command == "reload" or reply_seq != in_flight_seq: return
+	in_flight = false
 	if not ok:
 		if not dirty and seq_of(resp) == seq:
 			history_pending = false
@@ -221,7 +228,9 @@ func _record_answer(boards: Array, accepted_ops: Array, dir: String) -> void:
 
 func on_saved(resp: Dictionary) -> void:
 	if resp.get("model", "") == model_path.simplify_path():
-		saved_rev = maxi(saved_rev, int(resp.get("rev", 0)))
+		var revision := int(resp.get("rev", 0))
+		model_history_tree.note_saved(revision)
+		saved_rev = maxi(saved_rev, revision)
 		save_error = ""
 		save_changed.emit()
 
