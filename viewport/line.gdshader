@@ -12,12 +12,18 @@ uniform float fade_end = 0.0;
 uniform float dash_px = 0.0;           // > 0: dashed, dash_px on and gap_px off, measured on screen (the negative axes)
 uniform float gap_px = 0.0;
 uniform float dash_zoom = 0.0;         // log4(camera dist): drives hierarchical dash clustering across zoom
+// > 0: gaps at round lengths along the line in model units (the negative axes, H440). gap_steps_mm: the unit ladder's
+// steps from the grid's minor up (0 = unused); the first fades in with the grid's minor lines (gap_minor_fade).
+uniform float gap_frac = 0.0;
+uniform float gap_steps_mm[8];
+uniform float gap_minor_fade = 1.0;
 
 varying float side;
 varying float half_px;
 varying float view_dist;
 varying float dash_dw;                 // screen distance times w, and w: their ratio is linear on screen
 varying float dash_w;
+varying float along_mm;                // model mm along the line from end A (gap_frac > 0)
 
 void vertex() {
 	float hp;
@@ -31,11 +37,18 @@ void vertex() {
 		dash_dw = line_screen_dist(VERTEX, CUSTOM0.xyz, UV, MODELVIEW_MATRIX, PROJECTION_MATRIX, VIEWPORT_SIZE, bias, hp,
 				dash_px + gap_px) * POSITION.w;
 	}
+	if (gap_frac > 0.0) along_mm = line_model_dist_mm(VERTEX, CUSTOM0.xyz, UV, MODELVIEW_MATRIX);
 }
 
 void fragment() {
 	float a = color.a * line_coverage(side, half_px, width_px);
 	if (dash_px > 0.0) a *= fractal_dash_coverage(dash_dw / dash_w, dash_px, gap_px, dash_zoom);
+	if (gap_frac > 0.0) {
+		float mm_px = max(length(vec2(dFdx(along_mm), dFdy(along_mm))), 1e-6);
+		float gap = round_gap_coverage(along_mm, mm_px, gap_steps_mm[0], gap_frac) * gap_minor_fade;
+		for (int i = 1; i < 8; i++) gap = max(gap, round_gap_coverage(along_mm, mm_px, gap_steps_mm[i], gap_frac));
+		a *= 1.0 - gap;
+	}
 	if (fade_end > fade_start) a *= 1.0 - smoothstep(fade_start, fade_end, view_dist);
 	ALBEDO = color.rgb;
 	ALPHA = a;

@@ -49,8 +49,9 @@ const GRID_FADE_RANGE := 2.5    # ratio over which the next finer grid level fad
 const GRID_EXTENT_M := 250.0    # half-size of the ground quad in metres (past max fade_end)
 const GRID_COLOR := Color(0.62, 0.66, 0.7)
 const AXIS_LINE_PX := 1.75
-const DASH_PT := 8.0     # dashed lines (negative axes, construction guides, dashed previews): dash and gap measured on
+const DASH_PT := 8.0     # dashed lines (construction guides, dashed previews): dash and gap measured on
 const GAP_PT := 12.0     # screen, so they read as dashed at any zoom (William, 2026-12-06)
+const AXIS_GAP_FRAC := 0.1   # negative axes (H440): a gap this fraction of each ladder step wide on every round mark
 const GRID_EXTENT := 2000.0   # mm: legacy ground extent kept for reference
 const AXIS_EXTENT := 10000.0  # mm: axes run 10 m each way so they don't visibly end at normal zoom
 const AXIS_LINE_COLORS := [Color(0.85, 0.1, 0.1), Color(0.1, 0.65, 0.1), Color(0.1, 0.25, 0.9)]
@@ -116,6 +117,8 @@ var grid_min_px := GRID_MIN_PX
 var grid_fade_range := GRID_FADE_RANGE
 var _grid_mat: ShaderMaterial
 var _dash_zoom := 0.0
+var _axis_gap_mats: Array[ShaderMaterial] = []   # the negative axes' own materials (gaps at round lengths, H440)
+var _axis_gap_levels := {}                         # the grid levels they last took
 var _last_grid_dist := 2.0
 var _last_grid_vp_h := 720.0
 var _last_grid_fov := 45.0
@@ -407,6 +410,37 @@ func _line_mat(color: Color, width_pt: float, bias: float, dashed := false) -> S
 	return _line_mats[key]
 
 
+## A negative axis's material (H440): gaps measured along the axis in model units, on the round marks of the grid's
+## unit ladder from its minor step up, so they stay put as you zoom and nest like the grid's lines.
+func _axis_gap_mat(color: Color) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = LINE_SHADER
+	material.set_shader_parameter("color", color)
+	material.set_shader_parameter("width_px", AXIS_LINE_PX * m.line_scale)
+	material.set_shader_parameter("bias", m.overlay_bias)
+	material.set_shader_parameter("gap_frac", AXIS_GAP_FRAC)
+	_axis_gap_mats.append(material)
+	_set_axis_gaps(material)
+	return material
+
+
+func _set_axis_gaps(material: ShaderMaterial) -> void:
+	var levels := _axis_gap_levels
+	if levels.is_empty():
+		levels = Units.grid_levels(Units.DEFAULT_SPEC, 2.0, grid_min_px, grid_fade_range).merged(
+			{"ladder": Units.grid_ladder(Units.DEFAULT_SPEC)})
+	var steps := PackedFloat32Array()
+	steps.resize(8)
+	var i := 0
+	for step in levels["ladder"]:
+		# from the grid's minor step up; a step as long as the axis would only bite its end
+		if float(step) >= float(levels["minor_mm"]) * 0.999 and float(step) < AXIS_EXTENT and i < 8:
+			steps[i] = float(step)
+			i += 1
+	material.set_shader_parameter("gap_steps_mm", steps)
+	material.set_shader_parameter("gap_minor_fade", levels["minor_fade"])
+
+
 ## Line segments (pairs of model-space points) as anti-aliased strips a fixed width on screen (line.gdshader).
 func lines(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bias := -1.0, dashed := false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -446,7 +480,7 @@ func line_mesh(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bi
 	return mesh
 
 
-## Build the ground grid (zoom- and unit-aware shader quad) and model axes (solid positive, dotted negative) under `parent`.
+## Build the ground grid (zoom- and unit-aware shader quad) and model axes (solid positive; negative with gaps at round lengths) under `parent`.
 func build_grid_and_axes(parent: Node3D) -> ShaderMaterial:
 	var grid := MeshInstance3D.new()
 	grid.name = "Grid"
@@ -472,8 +506,9 @@ func build_grid_and_axes(parent: Node3D) -> ShaderMaterial:
 		var pos := lines(PackedVector3Array([Vector3.ZERO, dir * AXIS_EXTENT]), color, AXIS_LINE_PX)
 		pos.name = "AxisPos" + axis_names[ax]
 		parent.add_child(pos)
-		var neg := lines(PackedVector3Array([Vector3.ZERO, -dir * AXIS_EXTENT]), color, AXIS_LINE_PX, -1.0, true)
+		var neg := lines(PackedVector3Array([Vector3.ZERO, -dir * AXIS_EXTENT]), color, AXIS_LINE_PX)
 		neg.name = "AxisNeg" + axis_names[ax]
+		neg.mesh.surface_set_material(0, _axis_gap_mat(color))
 		parent.add_child(neg)
 	return grid_mat
 
@@ -492,6 +527,8 @@ func update_zoom(dist: float, vp_h: float, fov_deg: float, unit_spec: String = "
 		_grid_mat.set_shader_parameter("major_mm", levels["major_mm"])
 		_grid_mat.set_shader_parameter("minor_fade", levels["minor_fade"])
 	_Inference.show_grid_step(levels["snap_mm"])   # grid snap follows the lines you can see (H439)
+	_axis_gap_levels = levels.merged({"ladder": Units.grid_ladder(spec)})
+	for mat in _axis_gap_mats: _set_axis_gaps(mat)
 	_dash_zoom = log(maxf(dist, 0.01)) / log(4.0)
 	for key in _line_mats:
 		var mat: ShaderMaterial = _line_mats[key]
