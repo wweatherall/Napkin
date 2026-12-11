@@ -965,3 +965,7 @@
 ### 2026-12-11 08:38 — H465 (codex, 01a26580-1f26-7f71-93ac-50a2ce50adaa, first submit)
 - **How was working on this job in our code base?** H261's fixture and one-push sequence made the historical comparison direct. The third run used CPU timing after machine load skewed the second.
 - **Any improvements you can think of?** Capture process CPU time alongside wall time on the first pass when a performance probe shares the Mac with other jobs.
+
+### 2026-12-11 09:15 — H467 (claude, claude-walnut-1211-090120, first submit)
+- **How was working on this job in our code base?** Clear and well grouped; checking each point against main was quick. The best find came from the logs rather than the code: scanning recent temp feature logs showed which tests had ever passed with a SCRIPT ERROR, which made the runner fix safe to make.
+- **Any improvements you can think of?** The mismatch step would go faster with a one-line diff per record (max abs difference per bound vs the tolerance) printed by job.py mismatches, rather than raw JSON to compare by eye.
