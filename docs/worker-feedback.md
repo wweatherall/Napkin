@@ -931,3 +931,7 @@
 ### 2026-12-11 07:24 — H449 (codex, 01a26536-1726-7233-b5a0-e709953fd8d8, first submit)
 - **How was working on this job in our code base?** The brief gave concrete placement, replay and delayed-preview failure cases. I also verified the red wave with a real refused live fit.
 - **Any improvements you can think of?** Give each Properties field one submission handler that records the submitted text before a synchronous layout change can fire focus loss. The angle fields now do this through the existing apply-on-leave binding.
+
+### 2026-12-11 07:58 — H450 (claude, claude-teak-1211-075017, first submit)
+- **How was working on this job in our code base?** Clear, small brief; the reading path was exactly right. The reach-through note steered me to a static setter instead of m.pres.
+- **Any improvements you can think of?** The prefs poll compares mtime+size, so same-length writes in one second are silently missed; a test helper _write that pads or bumps mtime would stop the next writer losing a run to it.

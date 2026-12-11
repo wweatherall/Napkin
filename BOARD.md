@@ -87,7 +87,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H450 | small | **Done**: for review (claude) | The negative axes' gaps as a live setting | [H450](docs/handoff/H450-axis-gap-setting.md) |  |
 | H451 | small | **Done**: for review (claude) | Board history: a line through the step buttons shows their order | [H451](docs/handoff/H451-step-order-line.md) |  |
 | H453 | medium, Codex | **Done**: for review (codex) | Window cleanup 2a: drafts come from the action for Rectangle, Circle and Polygon | [H453](docs/handoff/H453-drafts-profiles.md) |  |
 | H454 | medium, Codex | Queued | Window cleanup 2a: drafts come from the action for Line, Arc and Guide | [H454](docs/handoff/H454-drafts-lines.md) | H453 |

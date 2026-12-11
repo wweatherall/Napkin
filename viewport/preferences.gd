@@ -25,6 +25,7 @@ const DEFAULTS := {
 		"TOOLBAR_ICON_PX": 30,
 		"TIE_LOCK_MS": 280,
 		"TIE_CRUMBLE_MS": 450,
+		"AXIS_GAP_FRAC": 0.1,
 	},
 }
 
@@ -42,6 +43,7 @@ const RANGES := {
 	"TOOLBAR_ICON_PX": {"min": 16, "max": 48, "int": true},
 	"TIE_LOCK_MS": {"min": 50, "max": 1000, "int": true},
 	"TIE_CRUMBLE_MS": {"min": 50, "max": 2000, "int": true},
+	"AXIS_GAP_FRAC": {"min": 0, "max": 0.5, "int": false},   # H450: 0 = solid axes; 0.5 = half of each step gone
 }
 
 var _values: Dictionary = DEFAULTS.duplicate(true)
