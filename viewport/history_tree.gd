@@ -2,8 +2,12 @@ extends RefCounted
 ## Action tree (U01). The root represents Document's whole undo floor.
 ## New ops use their op ID as the node ID. Older journals can contain repeated op IDs, so their
 ## nodes receive distinct keys while their worker payloads retain the original IDs.
-## `export()` is what the worker saves with the model (H431, worker/journal_file.py's `tree`); `reset(ops, floor,
-## saved)` puts it back. Trees from before a FreeCAD edit come back `archived`: shown, never restorable.
+## The worker records the tree and saves it with the model (H431, worker/journal_file.py `record_sync`): this one
+## mirrors it. It predicts locally between replies by the same rules (undo keeps a branch and remembers the way back,
+## a new edit after undo forks, a typed correction replaces its node's op), `erased` collects what it took out for
+## another reason so the next sync can tell the worker, and `reset(ops, floor, saved)` takes the worker's tree as is
+## on open and reload. Trees from before a FreeCAD edit come back `archived`: shown, never restorable.
+## `export()` gives the tree in the journal's form, for the test that compares the two sides (P21).
 
 const ROOT := ""
 var current := ROOT
@@ -14,6 +18,8 @@ var _sent_path := {}
 var _revisions := {}
 var _saved_rev := -1
 var _saved := []
+var erased: Array = []      # node IDs taken out since the last sync (rejection, merged clicks, tidy-up): sent as `removed`
+var labels := {}            # node -> {board ID: label} the worker recorded when the step was made
 
 
 func reset(ops: Array, floor: int, saved: Dictionary = {}) -> void:
@@ -25,6 +31,8 @@ func reset(ops: Array, floor: int, saved: Dictionary = {}) -> void:
 	_saved.clear()
 	current = ROOT
 	nodes = {ROOT: {"children": [], "preferred": ROOT}}
+	erased.clear()
+	labels = saved.get("labels", {}).duplicate(true)
 	var keys: Array = saved.get("path", [])
 	for i in range(floor, ops.size()):
 		var key = keys[i - floor] if i - floor < keys.size() else ""
@@ -42,11 +50,8 @@ func reset(ops: Array, floor: int, saved: Dictionary = {}) -> void:
 			if added != "":
 				nodes[added]["archived"] = true
 				nodes[added]["archived_rev"] = archived[e].get("rev")
-	var labels: Dictionary = saved.get("labels", {})
-	for id in labels:
-		if nodes.has(id) and labels[id] is Array and labels[id].size() == 2:
-			nodes[id]["labelled_object"] = labels[id][0]
-			nodes[id]["object_label"] = labels[id][1]
+		var names: Dictionary = archived[e].get("labels", {})
+		for id in names: labels[prefix + id] = names[id]
 	var order: Dictionary = saved.get("order", {})
 	for parent in order:
 		if not nodes.has(parent): continue
@@ -72,27 +77,19 @@ func _attach(saved: Dictionary, fallback: String, prefix: String) -> String:
 		parent = prefix + saved.parent
 	if not nodes.has(parent): parent = fallback
 	nodes[id] = {"op": saved.op.duplicate(true), "parent": parent, "children": [], "preferred": ROOT}
-	if saved.get("failed", false):
-		nodes[id]["failed"] = true
-		nodes[id]["reason"] = str(saved.get("reason", ""))
-	if saved.get("label") is Array and saved.label.size() == 2:
-		nodes[id]["labelled_object"] = saved.label[0]
-		nodes[id]["object_label"] = saved.label[1]
 	nodes[parent].children.append(id)
 	return id
 
 
 func export() -> Dictionary:
-	"""The tree as the worker saves it (journal_file.py `tree`): the current path's node IDs (its ops are the op
-	list), every other live node parents first, each fork's redo choice and order, and the labels shown. Archived
-	trees stay the worker's own: it keeps them whatever the window sends."""
+	"""The tree in the journal's form (journal_file.py `tree`): the current path's node IDs (its ops are the op
+	list), every other live node parents first, each node's redo choice and fork order. Archived trees left out."""
 	var path := path_to(current)
 	var on_path := {}
 	for id in path: on_path[id] = true
 	var branches := []
 	var preferred := {}
 	var order := {}
-	var labels := {}
 	var scan := [ROOT]
 	var next := 0
 	while next < scan.size():
@@ -100,20 +97,13 @@ func export() -> Dictionary:
 		next += 1
 		var node: Dictionary = nodes[id]
 		if node.get("archived", false): continue
-		if id != ROOT:
-			if node.get("labelled_object", "") != "":
-				labels[id] = [node.labelled_object, node.object_label]
-			if not on_path.has(id):
-				var saved := {"id": id, "parent": node.parent, "op": node.op}
-				if node.get("failed", false):
-					saved["failed"] = true
-					saved["reason"] = node.get("reason", "")
-				branches.append(saved)
+		if id != ROOT and not on_path.has(id):
+			branches.append({"id": id, "parent": node.parent, "op": node.op})
 		var kids: Array = node.children.filter(func(k): return not nodes[k].get("archived", false))
 		if kids.size() > 1: order[id] = kids
 		if node.preferred != ROOT and kids.has(node.preferred): preferred[id] = node.preferred
 		scan.append_array(kids)
-	return {"path": path, "branches": branches, "preferred": preferred, "order": order, "labels": labels}
+	return {"path": path, "branches": branches, "preferred": preferred, "order": order}
 
 
 func append(op: Dictionary, key := "") -> void:
@@ -186,6 +176,7 @@ func erase(id: String, next_on_path := ROOT) -> void:
 	# The active suffix can survive cleanup (e.g. independent work after a rejection).
 	# A fork below the removed action loses its basis; forks higher up keep theirs.
 	var node: Dictionary = nodes[id]
+	erased.append(id)
 	var parent: String = node.parent
 	var siblings: Array = nodes[parent].children
 	var index := siblings.find(id)

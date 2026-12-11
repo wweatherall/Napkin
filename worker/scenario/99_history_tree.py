@@ -1,16 +1,19 @@
-"""H431 (U01, A44, G09): the history tree is saved inside the model and comes back when it is reopened.
+"""H431 (U01, A44, G09): the worker records the history tree from the syncs it sees and saves it in the model.
 
-A, B, C; undo twice; D: the window's tree has A-B-C and A-D. Saved and reopened, both paths are there, with the
-current node and the redo choice, and restoring C builds the same boards it had. A sync without a tree (a script, an
-older window) keeps what it replaces as a branch. A model saved before the tree opens as one path. An autosave
-survives a killed worker, and a new worker gives the tree back on open. A FreeCAD save keeps the old tree as
-`archived` (shown, not restorable), through later saves. journal_file.py, in plain python3, still reads the current
-path as the journal's ops."""
+A, B, C; undo twice; D: the tail each sync takes back stays as a branch, so A-B-C and A-D are both there. Saved and
+reopened, both paths come back with the redo choice and the boards' names, and restoring C builds the same boards it
+had. A refused op leaves no branch; ops the window took out for another reason (`removed`) go; a typed correction
+(same op ID, new payload) replaces its node's op (U08). The tree survives a window that drops mid-branch and a
+killed worker. A model saved before the tree opens as one path. A FreeCAD save keeps the old tree as `archived`
+(shown, not restorable), through later saves. The worker's tree equals `journal_file.replay` of the same syncs (the
+model viewport/test_document.gd compares the window's tree with, P21). journal_file.py, in plain python3, still
+reads the current path as the journal's ops."""
 import json
 import os
 import subprocess
 from contextlib import closing
 
+from journal_file import normalized, replay
 from session import Session, read_journal, write_meta_journal
 from test_link import Window, board_ops, freecad_save, fresh_model, start_worker
 
@@ -22,34 +25,12 @@ B = board_ops(120, rid="ht_rb", bid="ht_b", origin=(9500, 200, 0))
 C = board_ops(140, rid="ht_rc", bid="ht_c", origin=(9500, 400, 0))
 D = board_ops(160, rid="ht_rd", bid="ht_d", origin=(9500, 600, 0))
 E = board_ops(180, rid="ht_re", bid="ht_e", origin=(9500, 800, 0))
+REFUSED = {"id": "ht_bad", "type": "hide", "targets": ["ht_missing"]}
+FORK = [A + B + C, A, A + D]          # A, B, C; ⌘Z twice (each action is a drawing and its pull: two steps); D
 
 
 def ids(ops):
     return [o["id"] for o in ops]
-
-
-def chain(ops, parent):
-    """Window-style branch nodes: each op hangs off the one before it."""
-    out = []
-    for op in ops:
-        out.append({"id": op["id"], "parent": parent, "op": op})
-        parent = op["id"]
-    return out
-
-
-def window_tree(path_ops, branches=(), preferred=None, order=None, labels=None):
-    """What document.gd's history_tree.export() sends with a sync."""
-    return {"path": ids(path_ops), "branches": list(branches), "preferred": preferred or {}, "order": order or {},
-            "labels": labels or {}}
-
-
-# A, B, C; ⌘Z twice; D (each action is a drawing and its pull: two nodes)
-ABC = window_tree(A + B + C)
-UNDONE = window_tree(A, chain(B + C, A[-1]["id"]), {A[-1]["id"]: B[0]["id"]})
-FORKED = window_tree(A + D, chain(B + C, A[-1]["id"]), {A[-1]["id"]: D[0]["id"]},
-                     {A[-1]["id"]: [B[0]["id"], D[0]["id"]]}, {D[-1]["id"]: ["ht_d", "Shelf"]})
-BACK_TO_C = window_tree(A + B + C, chain(D, A[-1]["id"]), {A[-1]["id"]: B[0]["id"]},
-                        {A[-1]["id"]: [B[0]["id"], D[0]["id"]]}, {D[-1]["id"]: ["ht_d", "Shelf"]})
 
 
 def branch_ids(tree):
@@ -61,21 +42,22 @@ def parents(tree):
 
 
 def both_paths(tree):
-    """A-D is the current path and B-C hangs off A's last op, in order, with D the redo choice."""
+    """A-D is the current path, B-C hangs off A's last step in order, and redo from A still points at B (the way
+    back the undo remembered; D was a new edit, not a choice)."""
     a_tip = A[-1]["id"]
     return (tree["path"] == ids(A + D) and branch_ids(tree) == ids(B + C)
             and parents(tree) == {B[0]["id"]: a_tip, B[1]["id"]: B[0]["id"], C[0]["id"]: B[1]["id"],
                                   C[1]["id"]: C[0]["id"]}
-            and tree["preferred"].get(a_tip) == D[0]["id"])
+            and tree["order"].get(a_tip) == [B[0]["id"], D[0]["id"]] and tree["preferred"].get(a_tip) == B[0]["id"])
 
 
 def make_forked(path):
-    """Build A-B-C, undo to A, then D, the way the window sends it; returns C's boards."""
+    """A-B-C, back to A, then D, saved; returns C's boards."""
     with closing(Session(path, fresh=True)) as s:
-        s.sync(A + B + C, tree=ABC)
+        s.sync(FORK[0])
         c_marks = s.board_marks()
-        s.sync(A, tree=UNDONE)
-        s.sync(A + D, tree=FORKED)
+        for ops in FORK[1:]:
+            s.sync(ops)
         s.save()
     return c_marks
 
@@ -85,38 +67,104 @@ def saved_and_reopened(ctx):
     c_marks = make_forked(path)
     with closing(Session(path)) as s:
         tree = s.tree
-        ctx.check("reopened, the tree has both paths: A-D current, B-C where it left off, D the redo choice",
+        ctx.check("reopened, the tree has both paths: A-D current, B-C where it left off, redo still pointing at B",
                   both_paths(tree), tree)
-        ctx.check("reopened, the label the window showed comes back",
-                  tree["labels"].get(D[-1]["id"]) == ["ht_d", "Shelf"], tree["labels"])
+        ctx.check("each step remembers what the boards it made were called",
+                  tree["labels"].get(D[-1]["id"], {}).get("ht_d") and tree["labels"].get(C[-1]["id"], {}).get("ht_c"),
+                  tree["labels"])
         ctx.check("reopened, the current path is the model: A and D, and no unsaved edit",
                   [e["op"] for e in s.applied] == A + D and set(s.model.bodies()) == {"ht_a", "ht_d"}
                   and not s.external and not s.dirty)
-        s.sync(A + B + C, tree=BACK_TO_C)
-        ctx.check("restoring C after reopening builds the same boards C had",
-                  s.board_marks() == c_marks, (s.board_marks(), c_marks))
-        ctx.check("after restoring C, D is the path left behind",
-                  s.tree["path"] == ids(A + B + C) and branch_ids(s.tree) == ids(D), s.tree)
+        s.sync(A + B + C)
+        ctx.check("restoring C after reopening builds the same boards C had", s.board_marks() == c_marks,
+                  (s.board_marks(), c_marks))
+        ctx.check("restoring C reuses B and C's nodes, and D is the path left behind, redo pointing at B now",
+                  s.tree["path"] == ids(A + B + C) and branch_ids(s.tree) == ids(D)
+                  and s.tree["preferred"].get(A[-1]["id"]) == B[0]["id"], s.tree)
         s.save()
     with closing(Session(path)) as s:
         ctx.check("saved again on C and reopened: still both paths",
                   s.tree["path"] == ids(A + B + C) and branch_ids(s.tree) == ids(D))
 
 
-def without_a_tree(ctx):
-    path = fresh_model(ctx.TESTDIR, "history-derived")
+def removals(ctx):
+    path = fresh_model(ctx.TESTDIR, "history-removals")
     with closing(Session(path, fresh=True)) as s:
-        s.sync(A + B + C)
+        s.sync(A + [REFUSED] + E)
+        refused = s.status()[len(A)]["status"] == "failed"
+        s.sync(A + E, removed=[REFUSED["id"]])
+        ctx.check("a rejected op the window took out leaves no branch; the work after it stays on the path",
+                  refused and s.tree["path"] == ids(A + E) and not s.tree["branches"], s.tree)
+        s.sync(A + [REFUSED])
         s.sync(A)
-        undone = dict(s.tree)
-        s.sync(A + D)
-        s.save()
-    with closing(Session(path)) as s:
-        ctx.check("a sync without a tree keeps the undone actions as a branch, redo pointing down it",
-                  undone["path"] == ids(A) and branch_ids(undone) == ids(B + C)
-                  and undone["preferred"] == {A[-1]["id"]: B[0]["id"]}, undone)
-        ctx.check("and a new edit after them forks, both paths kept through a save and reopen",
-                  both_paths(s.tree), s.tree)
+        ctx.check("undoing past a refused op doesn't keep it as a branch either",
+                  s.tree["path"] == ids(A) and branch_ids(s.tree) == ids(E), s.tree)
+        s.sync(A + B)
+        s.sync(A + D, removed=ids(E))
+        ctx.check("ops the window took out off the path (removed: merged clicks, a tidy-up) go; the rest stay",
+                  s.tree["path"] == ids(A + D) and branch_ids(s.tree) == ids(B), s.tree)
+        F = board_ops(90, rid="ht_rf", bid="ht_f", origin=(9500, 1000, 0))
+        s.sync(A + D + F)
+        s.sync(A + D + [F[0], dict(F[1], distance=40)])
+        ctx.check("a typed correction (same op ID, new payload) replaces its step's op in place: no branch (U08)",
+                  s.tree["path"] == ids(A + D + F) and branch_ids(s.tree) == ids(B)
+                  and s.applied[-1]["op"]["distance"] == 40, s.tree)
+
+
+def mirrored(ctx):
+    """The worker's tree from a real Session equals journal_file.replay of the same syncs: the model the window's
+    tree is compared with (viewport/test_document.gd, P21)."""
+    syncs = [{"ops": A + B + C}, {"ops": A}, {"ops": A + D}, {"ops": A + B + C},
+             {"ops": A + B + [REFUSED] + E, "failed": [REFUSED["id"]]},
+             {"ops": A + B + E, "removed": [REFUSED["id"]]},
+             {"ops": A + B + [E[0], dict(E[1], distance=25)]}, {"ops": A}]
+    path = fresh_model(ctx.TESTDIR, "history-mirror")
+    with closing(Session(path, fresh=True)) as s:
+        for step in syncs:
+            s.sync(step["ops"], removed=step.get("removed", []))
+        live = normalized(s.tree, [e["op"] for e in s.applied])
+    tree, ops = replay(syncs)
+    ctx.check("the worker's tree equals journal_file.replay of the same syncs", live == normalized(tree, ops),
+              (live, normalized(tree, ops)))
+    legacy = [{"id": "r1", "type": "rect"}, {"id": "pp1", "type": "new_board"}, {"id": "r1", "type": "rect"}]
+    tree, _ = replay([{"ops": legacy}, {"ops": legacy[:1]}])
+    ctx.check("an old journal's repeated op IDs get distinct node IDs, as the window gives them (r1, r1@2)",
+              tree["path"] == ["r1"] and branch_ids(tree) == ["pp1", "r1@2"], tree)
+
+
+def without_a_window(ctx):
+    """The window drops mid-branch (no bye), then a new one opens: the worker kept every node. Then the worker is
+    killed after its autosave: a new worker's open gives back the whole tree from the file."""
+    folder = os.path.join(ctx.TESTDIR, "history-killed")
+    path = fresh_model(folder, "killed")
+    worker = start_worker(folder)
+    try:
+        win = Window(worker.port)
+        opened = win.ask({"cmd": "open", "model": path, "fresh": True}, "open")
+        out = path + "-out"
+        for ops in FORK:
+            reply = win.ask({"cmd": "sync", "model": path, "outdir": out,
+                             "oplog": {"format": "oplog/0.1", "units": "mm", "ops": ops}}, "sync")
+        saved = win.wait("saved", timeout=30, model=path)
+        ctx.check("a new model's open reply carries an empty tree",
+                  opened and opened.get("tree", {}).get("path") == [] and not opened["tree"]["branches"], opened)
+        ctx.check("plain syncs build the tree and the autosave lands", reply and reply.get("ok") and saved is not None,
+                  (reply, saved))
+        win.drop()
+        win = Window(worker.port)
+        again = win.ask({"cmd": "open", "model": path}, "open")
+        win.drop()
+        ctx.check("a window gone mid-branch: the next window's open has the whole tree",
+                  again and again.get("ops") == A + D and both_paths(again.get("tree", {})), again)
+        worker.kill()
+        worker = worker.restart()
+        win = Window(worker.port)
+        again = win.ask({"cmd": "open", "model": path}, "open")
+        win.drop()
+        ctx.check("after the worker is killed, a new worker's open reply gives back the whole tree",
+                  again and again.get("ops") == A + D and both_paths(again.get("tree", {})), again)
+    finally:
+        worker.stop()
 
 
 def old_journal(ctx):
@@ -132,34 +180,6 @@ def old_journal(ctx):
                   and s.tree["path"] == ids(A + D) and not s.tree["branches"] and not s.tree["archived"], s.tree)
 
 
-def killed_worker(ctx):
-    folder = os.path.join(ctx.TESTDIR, "history-killed")
-    path = fresh_model(folder, "killed")
-    worker = start_worker(folder)
-    try:
-        win = Window(worker.port)
-        opened = win.ask({"cmd": "open", "model": path, "fresh": True}, "open")
-        out = path + "-out"
-        for ops, tree in ((A + B + C, ABC), (A, UNDONE), (A + D, FORKED)):
-            reply = win.ask({"cmd": "sync", "model": path, "outdir": out,
-                             "oplog": {"format": "oplog/0.1", "units": "mm", "ops": ops, "tree": tree}}, "sync")
-        saved = win.wait("saved", timeout=30, model=path)
-        ctx.check("a new model's open reply carries an empty tree",
-                  opened and opened.get("tree", {}).get("path") == [] and not opened["tree"]["branches"], opened)
-        ctx.check("the window's tree goes out with its sync and the autosave lands",
-                  reply and reply.get("ok") and saved is not None, (reply, saved))
-        win.drop()
-        worker.kill()
-        worker = worker.restart()
-        win = Window(worker.port)
-        again = win.ask({"cmd": "open", "model": path}, "open")
-        win.drop()
-        ctx.check("after the worker is killed mid-branch, a new worker's open reply gives back the whole tree",
-                  again and again.get("ops") == A + D and both_paths(again.get("tree", {})), again)
-    finally:
-        worker.stop()
-
-
 def outside_edit(ctx):
     path = fresh_model(ctx.TESTDIR, "history-outside")
     make_forked(path)
@@ -171,12 +191,12 @@ def outside_edit(ctx):
                   s.external and tree["path"] == [] and not tree["branches"] and len(tree["archived"]) == 1
                   and [n["id"] for n in epoch["nodes"]] == ids(A + D + B + C)
                   and epoch["nodes"][len(A + D)]["parent"] == A[-1]["id"], tree)
-        ctx.check("an archived node keeps the label the window showed",
-                  any(n.get("label") == ["ht_d", "Shelf"] for n in epoch.get("nodes", [])), epoch)
+        ctx.check("an archived step keeps its boards' names", epoch.get("labels", {}).get(D[-1]["id"], {}).get("ht_d"),
+                  epoch.get("labels"))
         with ctx.not_checking():       # a fresh build can't know FreeCAD's edit at the floor (99_reopen_checks)
-            s.sync(A + D + E, tree=window_tree(E))
-        ctx.check("a window's sync (which never sends archived trees) leaves them be",
-                  s.tree["archived"] == tree["archived"] and s.tree["path"] == ids(E), s.tree)
+            s.sync(A + D + E)
+        ctx.check("later syncs leave the archived tree be", s.tree["archived"] == tree["archived"]
+                  and s.tree["path"] == ids(E), s.tree)
         s.save()
     with closing(Session(path)) as s:
         ctx.check("the archived tree survives the next save and reopen",
@@ -209,8 +229,9 @@ def plain_python(ctx):
 
 def run(ctx):
     saved_and_reopened(ctx)
-    without_a_tree(ctx)
+    removals(ctx)
+    mirrored(ctx)
+    without_a_window(ctx)
     old_journal(ctx)
-    killed_worker(ctx)
     outside_edit(ctx)
     plain_python(ctx)

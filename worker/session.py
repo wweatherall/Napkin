@@ -45,7 +45,7 @@ from model import Model
 from guide import JOURNAL_ONLY_OPS
 from plane_fit import cached_snapshot
 from journal_file import JOURNAL_FORMAT, read_journal, validate_journal as _validate_journal_dict  # noqa: F401 (read_journal: tests import it from here)
-from journal_file import archive_tree, clean_tree, derive_tree, empty_tree, opened_tree, tree_ops
+from journal_file import archive_tree, clean_tree, empty_tree, opened_tree, record_sync, tree_ops
 
 
 _OP_ID_SCALARS = ("id", "body", "target_body", "new_id", "group", "assembly", "row", "object_id")
@@ -701,6 +701,18 @@ class Session:
             return archive_tree(tree, ops, ok, j.get("rev"), time.strftime("%Y-%m-%dT%H:%M:%S"))
         return opened_tree(tree, ops, ok)
 
+    def _label_nodes(self, tree, keys):
+        """Each new step remembers what the boards it names were called (the History panel's label for a board
+        undone, or only on another path, H431)."""
+        if not keys:
+            return
+        bodies = self.model.bodies()
+        ops = dict(zip(tree["path"], (e["op"] for e in self.applied[self.undo_floor:])))
+        for key in keys:
+            names = {i: bodies[i].Label for i in sorted(id_strings(ops.get(key, {}))) if i in bodies}
+            if names:
+                tree["labels"][key] = names
+
     def tree_ops_ok(self):
         """The current path past the floor, as the tree aligns with it: (ops, ok?)."""
         tail = self.applied[self.undo_floor:]
@@ -941,11 +953,12 @@ class Session:
             by_board.setdefault(tie["board"], []).append(tie)
         return by_board
 
-    def sync(self, ops, reserved_ids=(), tree=None):
+    def sync(self, ops, reserved_ids=(), removed=()):
         """Make the document match `ops`: keep the common prefix, take back the rest with FreeCAD's
         undo, apply the new ops as transactions. Returns how it got there.
-        `tree`: the window's history tree (H431; journal_file's format, `path` aligned with `ops` past the floor),
-        kept with the journal. Without one, what the sync replaces becomes a branch (derive_tree): never lost."""
+        The history tree (H431) is recorded here, its only writer (journal_file.record_sync): what the sync takes back
+        stays as a branch, except the node IDs in `removed` (the window took them out for another reason: a
+        rejection, merged History clicks, a tidy-up), which go."""
         t0 = time.perf_counter()
         before_ties = self._collect_ties() if self._live_ties is None else self._live_ties
         old_reserved = len(self.ids.reserved)
@@ -985,14 +998,10 @@ class Session:
         if how == "nothing" and len(self.ids.reserved) != old_reserved:
             how = "reserved IDs"
         new_ops = [e["op"] for e in self.applied[self.undo_floor:]]
-        if tree is not None:
-            archived = self.tree.get("archived", [])      # the worker's own: the window only shows them
-            new_tree = {**clean_tree(tree, len(new_ops)), "archived": archived}
-            self.ids.reserved.update(id_strings(tree_ops(new_tree)))
-        elif how == "nothing":
-            new_tree = self.tree
-        else:
-            new_tree = derive_tree(self.tree, *old_tail, k - self.undo_floor, new_ops)
+        new_tree = self.tree
+        if how != "nothing" or removed:
+            new_tree, made = record_sync(self.tree, *old_tail, k - self.undo_floor, new_ops, removed)
+            self._label_nodes(new_tree, made)
         if new_tree != self.tree:
             self.tree = new_tree
             self.dirty = True

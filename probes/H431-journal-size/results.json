@@ -1,13 +1,13 @@
 {
  "actions on the path": 500,
  "branch nodes": 90,
- "journal bytes": 91217,
- "tree bytes": 14007,
+ "journal bytes": 105774,
+ "tree bytes": 28564,
  "path-only journal bytes": 77210,
- "file bytes": 214284,
+ "file bytes": 213744,
  "open ms (best of 3)": {
-  "with tree": 214.0,
-  "without tree": 210.8
+  "with tree": 204.8,
+  "without tree": 202.3
  },
- "build s": 6.4
+ "build s": 6.1
 }

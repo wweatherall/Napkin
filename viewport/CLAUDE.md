@@ -100,7 +100,7 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - Global history (U01, U07): `document.gd` keeps each action in `history_tree.gd`; the worker still receives the
   selected path as a linear op list. Undo goes to the parent, redo follows the preferred child and new edits can
   fork. Rejections and merged board-History clicks delete their steps. The left rail (`history_rail.gd`) restores
-  a step or enters a side branch through its spur. The tree is saved with the model (H431): `oplog()` sends `history_tree.export()` with every sync, the worker keeps it in the journal, and `on_opened` / a reload rebuild it (`reset(ops, floor, saved)`). Trees from before a FreeCAD edit come back `archived`: one closed branch row, never restorable. Esc cancels the tool's
+  a step or enters a side branch through its spur. The worker records the tree from the syncs and saves it with the model (H431, `journal_file.record_sync`); this one mirrors it: it predicts by the same rules, sends what it took out for another reason as `oplog.removed` (`history_tree.erased`), and takes the worker's tree as is on open and reload (`reset(ops, floor, saved)`). `test_document.gd` compares the two at every step (P21). Trees from before a FreeCAD edit come back `archived`: one closed branch row, never restorable. Esc cancels the tool's
   gesture (`in_gesture()`) first, then the selection, then the assembly you're in.
 - Worker (W13): a window uses the worker on port 7878 if `hello` reports a protocol at least `MIN_PROTOCOL`
   (worker_process.gd; the worker's `PROTOCOL_VERSION` in serve.py is the only version, docs/protocol.md; `m.worker.worker_of`) and the same hash (`worker_identity()`: every worker .py except tests),

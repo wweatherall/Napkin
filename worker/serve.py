@@ -39,7 +39,7 @@ def run_sync(session, req):
     if req.get("oplog", {}).get("units", "mm") != "mm":
         raise OpError("only mm supported")
     oplog = req.get("oplog", {})
-    how, ms = session.sync(ops, oplog.get("reserved_ids", []), tree=oplog.get("tree"))
+    how, ms = session.sync(ops, oplog.get("reserved_ids", []), removed=oplog.get("removed", []))
     outdir = req.get("outdir") or os.path.dirname(session.path)
     drawing = req.get("drawing", False)
     boards, export_ms = session.export(outdir, write_boards=drawing or os.environ.get("SERVE_BOARDS_FILE") == "1")
