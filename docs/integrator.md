@@ -24,6 +24,9 @@ answer from the code (P90).
   `python3 02_Habits/WHEN_YOU_START_THE_HOPPER_WAIT_FOR_IT.py`. It starts the hopper if none runs and wakes you when
   all work is paused (P74), or at once on a stale job or a failed launch. Run it again after each wake, and after
   each start-up or clear. (`WAIT_FOR_THE_NEXT_JOB.py` still wakes on the next single queue event, when you want that.)
+- The waiter wakes you only for something new (H463): it remembers the reasons it last woke for (per lock holder) and
+  stays quiet when the pause is the same or smaller; on start it prints what it ignores. A done job you're holding for
+  William: `job.py hold <id> "<why>" --as <session>`; release with `job.py hold <id> --release --as <session>`.
 - Each wake, one command: `INTEGRATOR_TICK.py --as <session>` lists the jobs that need you, each with its command.
 - William's open items (William, 2026-12-11): every question for him goes into `comitatus/06_To-dos/waiting_on_William/`
   (a Work list item whose Result says `your call: ...`, or a file written there by hand for another code base),
