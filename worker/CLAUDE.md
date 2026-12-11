@@ -109,15 +109,18 @@ Notes under the table:
 - `sync(ops)` is AGENTS.md's (A23). FreeCAD's
   command-line program keeps only 20 undo steps; further back, Session rebuilds (T10). It opens the newest
   in-memory autosave whose ops are a prefix of the target at or above the undo floor, then replays the suffix
-  (T205). Session keeps up to three copies and 16 MiB of saved bytes per model, read from the atomic save.
-  Outside reload, keeping Napkin's version, switching away from a model, and replacing or closing its session
-  discard the copies.
+  (T205). Session keeps up to three copies and 16 MiB of saved bytes per model, read from the atomic save (FreeCAD's
+  own bytes, before Napkin's additions). Outside reload, keeping Napkin's version, switching away from a model, and
+  replacing or closing its session discard the copies. Each save also keeps the newest copy of an earlier point in
+  the same history (ops and statuses a prefix, at or above the floor) inside the file as `NapkinCheckpoint.FCStd`
+  (stored, named and hashed by the journal's `checkpoint`), and reopening offers it as the oldest copy, so the first
+  undo after opening needn't replay from empty (H468). A file FreeCAD changed offers none.
 - After each action: `bodies.json` plus `meshes/<board>-<key>.bin` for boards whose shape changed (A29).
 - Autosave is atomic, after 0.25 s idle, one file per model (A44: `<model>.saving.FCStd` renamed atomically over
   `<model>.FCStd`; nothing is written beside the model; a leftover `.saving.FCStd` is removed on open); model.glb at
   autosave. `doc.Meta["NapkinJournal"]` holds the one op list and its results (A45), and (format 0.2, H431) the model history tree beside it (the window's `viewport/model_history_tree.gd` mirrors it), which the worker alone records from the syncs (`journal_file.record_sync`, `Session.tree`): what a sync takes back stays a branch, `oplog.removed` and failed ops go, a same-ID op with a new payload replaces its node's op (U08); a FreeCAD edit moves the whole tree to `archived`. The other Meta keys are
   `NapkinRev`, `NapkinUnits`, and `NapkinContentSha256` (content hash excluding `GuiDocument.xml`,
-  `NapkinFloor.FCStd`, and itself). A save drops any old `NapkinOps` key. Each save adds FreeCAD's view part
+  `NapkinFloor.FCStd`, `NapkinCheckpoint.FCStd`, and itself). A save drops any old `NapkinOps` key. Each save adds FreeCAD's view part
   (`GuiDocument.xml`, `_build_gui_document`): without it FreeCAD
   opens the model with everything hidden. A model with no camera of its own gets an isometric orthographic one framing
   the shown boards (`fit_all_camera`, `visible_box`, H306). The fit reads evaluated feature shapes and instance
