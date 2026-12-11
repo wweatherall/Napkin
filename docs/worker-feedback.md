@@ -835,3 +835,7 @@
 ### 2026-12-10 13:17 — H423 (claude, claude-birch-1210-131529, first submit)
 - **How was working on this job in our code base?** Brief was clear and small; the H422 digest line and AGENTS.md's 'Rules for one part live in its guide' told me where duplicates would hurt. Nothing missing.
 - **Any improvements you can think of?** Fix the two real copies (sync(ops) and Units in AGENTS.md: point to the folder guides) and make the two folder-guide headers agree on AGENTS.md; then this could become a gate at --ratio 0.8 with an allow-list for pointer lines.
+
+### 2026-12-10 19:39 — H424 (claude, claude-walnut-1210-193027, first submit)
+- **How was working on this job in our code base?** The brief's reading path and line numbers were exact, and 'plant the fault first' made the merge check honest. One trap: two same-depth square cuts on one face became one pocket (3 steps, not 4), and harness._plank(2) reuses r2/pp2, which clashed with my scene's r2 and was only visible as a rejection in a screenshot.
+- **Any improvements you can think of?** harness._fresh could fail a section when any of its scene ops is rejected (the r2 clash passed 46 checks silently). And a tiny tools/check_text_contrast.py (or a --colour flag on check_icon_contrast.py) so 'pass the 3:1 bar for text on it' is one command rather than hand arithmetic.
