@@ -94,7 +94,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H459 | medium, Codex | Queued | Window cleanup 3b: the Properties panel gets a controller | [H459](docs/handoff/H459-properties-controller.md) | H458 |
 | H461 | small | **Ready** | Tooling: `job.py review <id>` prints everything the integrator reads before a merge | [H461](docs/handoff/H461-job-review.md) |  |
 | H463 | small | Queued | Tooling: the waiter wakes the integrator only for something new | [H463](docs/handoff/H463-waiter-wakes-on-new.md) | H461 |
-| H465 | medium | **Done**: for review (codex) | Worker: why undo past the cache got 5 s slower (10.9 → 16.5 s), then make it faster (probe first) | [H465](docs/handoff/H465-undo-past-cache.md) |  |
 | H466 | small | **Ready** | Tooling: Touches suggested from callers and covering tests when a brief is numbered | [H466](docs/handoff/H466-touches-from-callers.md) |  |
 
 <!-- end of job table -->

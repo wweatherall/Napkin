@@ -36,3 +36,4 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H460 (2026-12-11): under a `one at a time` pace, `takeable`'s blocking states don't include `by hand`, so its Touches aren't held then (pace mode counts only workers); fine unless William wants otherwise.
 - H464 (2026-12-11): `ModelNames` costs about 30 ms on every sync that changes the document (rebuilt in full for one changed board); an incremental index (only changed boards' paths) is the next worker saving on a changing sync.
 - H464 (2026-12-11): the stock frames (15 ms, all hits) and the uncounted export "rest" (22 ms) are the biggest parts of the 83 ms left.
+- H465 (2026-12-11): Design how an eligible earlier save can survive reopening while preserving the atomic model save and the FreeCAD edit floor. The probe supplied saved bytes directly to the existing cache.

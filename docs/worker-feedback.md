@@ -961,3 +961,7 @@
 ### 2026-12-11 08:44 — H464 (claude, claude-maple-1211-082618, first submit)
 - **How was working on this job in our code base?** Brief was clear and the reading path was exactly right; the probe's source200.FCStd isn't kept anywhere, so I rebuilt it from H261's build_fixture (README could say that's needed).
 - **Any improvements you can think of?** The existing grain checks all use fresh sessions, so a module-level cache can't go stale in them; same-session export/sync/export checks catch it. Worth a habit: cache tests sync twice in one session.
+
+### 2026-12-11 08:38 — H465 (codex, 01a26580-1f26-7f71-93ac-50a2ce50adaa, first submit)
+- **How was working on this job in our code base?** H261's fixture and one-push sequence made the historical comparison direct. The third run used CPU timing after machine load skewed the second.
+- **Any improvements you can think of?** Capture process CPU time alongside wall time on the first pass when a performance probe shares the Mac with other jobs.
