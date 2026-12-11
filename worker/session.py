@@ -42,6 +42,7 @@ from export import (
 from common import _MATERIALS
 from export import _ENTRY_CACHE
 from model import Model
+from naming import ModelNames
 from guide import JOURNAL_ONLY_OPS
 from plane_fit import cached_snapshot
 from journal_file import JOURNAL_FORMAT, read_journal, validate_journal as _validate_journal_dict  # noqa: F401 (read_journal: tests import it from here)
@@ -550,6 +551,7 @@ class Session:
         self.dropped = []          # actions an outside save didn't have, taken out by a reload (A36; T65 offers them)
         self._live_ties = None     # BodyId -> [tie dict, ...]: live ties from the last sync/open (H343)
         self._broken_ties = {}     # BodyId -> [tie dict, ...]: ties broken by the latest sync (H343)
+        self._paths_memo = None    # (doc, ops key, level paths): level_paths() (H464)
         self.tree = empty_tree()   # the history tree past the floor (H431, U01): journal_file's format, saved with the ops
         if self.path and not fresh and os.path.exists(self.path):
             from update_old_files import OLD_SIDECAR_SUFFIX, legacy_sidecars
@@ -1012,7 +1014,10 @@ class Session:
             if n_undo or any(op["type"] not in JOURNAL_ONLY_OPS for op in added):
                 self.glb_dirty = True
                 self.model.show_as_hidden()     # FreeCAD's undo doesn't take Visibility back (T28)
-        after_ties = self._collect_ties()
+        # Ties are read from the document, so they can only change when it does: a sync that took nothing back and
+        # applied nothing (journal-only ops, reserved IDs and history moves included) keeps the ties it had (H464).
+        doc_changed = how == "rebuilt" or n_undo or any(op["type"] not in JOURNAL_ONLY_OPS for op in added)
+        after_ties = self._collect_ties() if doc_changed or self._live_ties is None else self._live_ties
         broken = {}
         if how != "nothing" and not n_undo and added:
             live_bodies = self.model.bodies()
@@ -1046,15 +1051,30 @@ class Session:
         return {bid: (cached_snapshot(obj, self.frame_cache), m.row_of(obj, sources))
                 for bid, obj in m.bodies().items()}
 
-    def export(self, outdir, *, write_boards=True):
-        """Return the board list and export time; publish changed meshes and an optional tool/test board file."""
+    def level_paths(self):
+        """{identity: [level, ...]} for every board and drawing (U07), as the window's breadcrumbs show them.
+        Memo (H464): ModelNames reads the document's objects and the journal's ok ops, and the document only changes
+        through those ops: so the same document object (a reload or rebuild makes a new one) and the same ops with the
+        same statuses (a rename is an op) give the same paths. Only the last answer is kept: going back to an
+        earlier op list goes through a different one first, so a re-applied op's new object names are never stale."""
+        key = tuple((e["key"], e["status"]) for e in self.applied)
+        memo = self._paths_memo
+        if memo is not None and memo[0] is self.doc and memo[1] == key:
+            return memo[2]
+        paths = ModelNames(self.model, self.applied).paths()
+        self._paths_memo = (self.doc, key, paths)
+        return paths
+
+    def export(self, outdir, *, write_boards=True, ties=None):
+        """Return the board list and export time; publish changed meshes and an optional tool/test board file.
+        `ties`: the ties sync just collected (serve.run_sync hands them over, H464), else they are read here."""
         os.makedirs(outdir, exist_ok=True)
         t0 = time.perf_counter()
         m = self.model
         bodies = []
         frames_rows = self.frames_and_rows()
         empty_slots = m.empty_row_slots()
-        live_ties = self._collect_ties()
+        live_ties = self._collect_ties() if ties is None else ties
         self._live_ties = live_ties
         assembly_kinds = {}
         for bid, obj in m.bodies().items():
@@ -1068,11 +1088,14 @@ class Session:
             if assembly is not None and getattr(m.assembly_of(assembly), "SSKind", "") == "mirror":
                 while mirror_ref.is_mirror and getattr(mirror_ref.obj, "Replaced", False):
                     mirror_ref = m.board(mirror_ref.mirror_source)
-            key = (shape_key(obj), material_of(m, obj), component_of(m, obj),
-                   tuple(round(c, 6) for c in m.grain_world(obj)))
+            # The entry's key: its world shape and placement (shape_key), paint, component name, and what the grain
+            # reads besides those (m.grain_key: the SSGrain a Turn Grain sets, through mirrors). grain_world itself
+            # (a tip bound box per board, 15 ms on 200 boards) runs only on a miss (H464, H262 section 5).
+            key = (shape_key(obj), material_of(m, obj), component_of(m, obj), m.grain_key(obj))
             hit = _ENTRY_CACHE.get(bid)
             ws = fp = None
             if not hit or hit[0] != key:
+                grain = tuple(round(c, 6) for c in m.grain_world(obj))
                 ws = ref.world_shape()
                 fp = shape_fingerprint(ws)
                 dfn = ref.definition
@@ -1083,7 +1106,7 @@ class Session:
                     for f in getattr(dfn, "Group", [])
                     if f.TypeId == "PartDesign::Pocket"
                 )
-                sec_key = (fp, key[1], key[2], key[3],
+                sec_key = (fp, key[1], key[2], grain,
                            tuple(round(c, 6) for c in m.grain_world(obj, "across")),
                            pl_key, cuts_sig)
                 if hit and len(hit) == 3 and fp is not None and hit[2] == sec_key:
@@ -1093,7 +1116,7 @@ class Session:
                     bb = _tight_bbox(ws)
                     tip = single_board_tip(dfn)
                     lb = _tight_bbox(tip.Shape) if tip is not None else bb
-                    hit = (key, {"id": bid, "material": key[1], "component": key[2], "grain": list(key[3]),
+                    hit = (key, {"id": bid, "material": key[1], "component": key[2], "grain": list(grain),
                                  "across": [round(c, 6) for c in m.grain_world(obj, "across")],
                                  "world_bbox": [round(v, 6) + 0.0 for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)],
                                  "size": sorted([round(lb.XLength, 2), round(lb.YLength, 2), round(lb.ZLength, 2)]),

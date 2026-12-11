@@ -664,6 +664,24 @@ def _run_combos(ctx, root_dir):
                   all(e[k]["material"] == "white-oak" for k in ("b1", "b2", "b4")) and e["b3"]["material"] == "black-walnut")
         ctx.check("instance grain shared, unique independent",
                   e["b1"]["grain"] == e["b2"]["grain"] == e["b4"]["grain"] == [0, 1, 0] and e["b3"]["grain"] == [1, 0, 0])
+        # H464: export's entry cache and the level-path memo, in one session (a fresh one always misses). A Turn
+        # Grain changes no shape, and a rename changes no op the paths were built from but itself.
+        paths = s.level_paths()
+        s.sync(mat_ops)
+        ctx.check("an unchanged sync reuses the level paths", s.level_paths() is paths)
+        with ctx.affects("b1", "b2", "b3", "b4"):
+            s.sync(mat_ops + [{"id": "grain_mirror", "type": "turn_grain", "targets": ["b4"]},
+                              {"id": "repaint_back", "type": "set_material", "targets": ["b3"], "material": "white-oak"}])
+        e3 = _exported_bodies(s)
+        ctx.check("a grain turned and a board repainted after an export reach the next export",
+                  e3["b1"]["grain"] == e3["b2"]["grain"] == [1, 0, 0] and e3["b4"]["grain"] == [-1, 0, 0]
+                  and e3["b3"]["material"] == "white-oak")
+        s.sync(mat_ops + [{"id": "grain_mirror", "type": "turn_grain", "targets": ["b4"]},
+                          {"id": "repaint_back", "type": "set_material", "targets": ["b3"], "material": "white-oak"},
+                          {"id": "name_b3", "type": "rename", "kind": "board", "object_id": "b3",
+                           "label": "Walnut shelf"}])
+        ctx.check("a renamed board shows in the level paths after they were cached",
+                  s.level_paths()["b3"][-1]["label"] == "Walnut shelf")
     finally:
         s.close()
     with ctx.affects("b1", "b2", "b3", "b4"):

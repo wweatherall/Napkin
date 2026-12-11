@@ -70,7 +70,7 @@ session.fillets_of = timed("fillets_of", session.fillets_of)
 session.atomic_json = timed("bodies_json", session.atomic_json)
 S._collect_ties = timed("ties", S._collect_ties)
 import inspect
-for n in ("bodies", "grain_world", "definition", "assembly_of", "row_sources", "row_of", "world_shape",
+for n in ("bodies", "grain_world", "grain_key", "definition", "assembly_of", "row_sources", "row_of", "world_shape",
           "empty_row_slots", "board", "is_pulled_component", "drawing_owners"):
     raw = inspect.getattr_static(M, n)
     if isinstance(raw, (staticmethod, classmethod)):
@@ -78,7 +78,7 @@ for n in ("bodies", "grain_world", "definition", "assembly_of", "row_sources", "
         setattr(M, n, type(raw)(w))
     else:
         setattr(M, n, timed(n, getattr(M, n), count=(n == "world_shape")))
-serve.ModelNames.paths = timed("level_paths", serve.ModelNames.paths)
+S.level_paths = timed("level_paths", S.level_paths)     # H464: Session.level_paths, memoised (was serve.ModelNames.paths)
 if hasattr(session, "cuts_of"):
     session.cuts_of = timed("cuts_of", session.cuts_of)
 wood.write_library = timed("materials_json", wood.write_library)
