@@ -1,6 +1,6 @@
 ### H431 — Model history, stage 3: the worker keeps the tree and saves it, so the paths you left survive closing and reopening (U01)
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: large
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: large
 
 Kind: feature
 Brief effort: files_read=9 questions=0 revisions=1 full=true
@@ -72,53 +72,81 @@ Checks:
 - `tools/TEST_YOUR_CODE_FAST.sh`
 - `worker/scenario/99_history_tree.py` with `NAPKIN_SCENARIO_DEEP=1`; `worker/test_undo_untouched.py`.
 
-Response — Claude (opus-coder), 2026-12-10:
+Response — Claude (opus-coder), 2026-12-11 (second round, after the integrator's return):
 
-Branch `claude/h431-history-across-restarts`, tested code `c309c0b1` plus the deep-check fix after it. The journal is
-now `napkin-journal/0.2`: `ops` is still the current path (journal_file.py and drawing.py read it unchanged; 0.1 is
-still read), and a `tree` sits beside it: `path` (node IDs of `ops[floor:]`), `branches` (every node off the path,
-parents first, each with its op), `preferred` (redo's choice), `order` (sibling order at forks), `labels` (the
-object labels the window showed) and `archived`. The window sends `history_tree.export()` in every sync's `oplog`;
-the worker checks it (`journal_file.clean_tree`: a node whose parent is missing hangs off the root rather than
-going) and saves it with each autosave; `open` and `reload` replies carry it back, and `history_tree.reset(ops,
-floor, saved)` rebuilds the nodes, the current node, redo choices and so the rail's spurs. A sync with no tree (a
-script, a test, an older window) keeps whatever it replaces as a branch (`derive_tree`), so the worker alone never
-loses a node either. Protocol 59 (docs/protocol.md: oplog, open, the journal section). MIN_PROTOCOL stays 44: an
-older worker ignores the extra oplog field and opens without a tree.
+Branch `claude/h431-history-across-restarts`, main merged in, tested code `1c291f9d`. The worker is now the tree's
+only writer. `journal_file.record_sync` (plain python, no FreeCAD) builds it from every sync, and `Session.sync`
+calls it:
+- The tail a sync takes back stays as a branch under the last step kept, with redo pointing back down it.
+- Ops named in the sync's new `oplog.removed`, and failed ops, are deleted instead. The step after one takes its
+  place, and any other path below it goes, exactly as `history_tree.erase` does.
+- A new op whose ID is already a child of its parent is that node again. That covers restoring a path and, with a
+  new payload, a typed correction, whose node's op is replaced in place (U08).
+- Each new step records what the boards it names were called (`labels: {node: {board: label}}`), so the panel can
+  name a board that exists only on another path.
 
-Never losing a branch (G09): a save, autosave or worker restart keeps every node (the window resends its tree after
-a reconnect; the file holds the last autosave). An outside FreeCAD save, live (`reload_outside`) or found on open
-(external), moves the whole tree, current path included, into `archived` (one entry per edit, with its rev and time),
-because none of it can replay on FreeCAD's geometry; their op IDs stay reserved, and later window syncs can't
-remove them (the worker owns `archived`). How it shows: the window hangs each archived tree off the root under a
-`~N/` key prefix, flagged `archived`. The History panel shows it as one closed branch row, "Before the FreeCAD edit
-· N steps (can't be restored)"; it opens to show the old steps with their labels, but no row restores, redo and the
-fork chooser skip it, and the rail can't enter it (`HistoryTree.selectable`). I didn't take screenshots of that row:
-only the branch label text changed in the panel, and test_document checks the rows, but nobody has looked at it yet.
+The window no longer sends its tree. It predicts by the same rules as before (H429's code, unchanged apart from
+`erased`). Every `history_tree.erase` (rejection, U06's merge, tidy-up) goes out once as `oplog.removed` in the next
+sync. `open` and `reload` replies carry the worker's tree, and the window takes it as is (`reset(ops, floor,
+saved)`), seeding `board_labels` from it.
 
-Size (probes/H431-journal-size): 500 actions with three 30-op paths left behind give a 91 KB journal, of which the
-tree is 14 KB, in a 214 KB .FCStd. Opening takes 214 ms with the tree and 211 ms without it: noise. No cap proposed,
-and nothing is dropped. The tree goes out with every sync at about that size; a model with thousands of branches
-would be the time to send only changes.
+Kept from the first round: the journal 0.2 layout (path, branches, preferred, order, labels, archived; `ops` still the
+current path), the 0.1 read path, trees archived after a FreeCAD edit (one closed row, "Before the FreeCAD edit · N
+steps (can't be restored)", that no click, redo or rail spur can enter), protocol 59 and the size probe.
 
-Checks: planted the fault first both sides (journal saving only the path: 6 scenario checks red; `export()` sending
-only the path: 5 test_document checks red), then green. `worker/scenario/99_history_tree.py` with
-`NAPKIN_SCENARIO_DEEP=1` 32/0: A, B, C; undo ×2; D; save; reopen has both paths, D's label and redo choice, and
-restoring C gives the same `board_marks` as C had; a tree-less sync keeps the undone path; a 0.1 journal opens as one
-path; a real worker killed after the autosave, then a new worker's open reply has the whole tree; FreeCAD's save
-(on open and live reload) archives the tree, through a later save and reopen; `/usr/bin/python3 -I` with
-journal_file.py reads the current path. `viewport/test_document.gd` 317/0 (+6 checks for H431). Quick test: viewport
-1113/0 and the feature lanes all green, including UNDO UNTOUCHED 18/0, LINK COMPOSITE 130/0 and both scenario lanes.
+Preferred and order: the worker works both out from the syncs, and the window needn't send anything. Order is
+creation order, the same on both sides. Redo's choice follows the window's `select`: a sync that takes a tail back
+records the way back down it (undo's "remember the way back"), and a step reused on the new path records the way into
+it (restore). A brand-new op records nothing, so after undo then D, redo from A still points at B on both sides. The
+one place they can differ is the redo choice of a step on the current path below its tip: a rejection's removal
+doesn't call `select` in the window, but the worker treats it like any other sync. That value never shows. Redo reads
+only the tip's choice, and the next undo rewrites the path's choices before anything reads them. So `normalized`
+compares redo choices off the path and at the tip, and this one piece isn't worth a message.
 
-Changed from the brief: `viewport/history_panel.gd` (the archived branch row's label) and `viewport/history_rail.gd`
-(its spur filter uses `selectable`), outside Touches, as mechanical consequences of showing archived trees (P73).
-Changed from the brief: `worker/CLAUDE.md`, `viewport/CLAUDE.md` (one sentence each on where the tree lives) and
-`probes/README.md` (the probe's row).
-Behaviour choices: after a FreeCAD edit, the old tree, current path included, is one closed read-only branch at the
-root (the U01 spec's recommendation, Q3 there); the window's restore across an edit stays William's question.
-For the integrator: `worker/test_link_composite.py` needed no change (130/0). The scenario's ctx session now keeps a
-branch per step in its journal (derive_tree); the lanes ran 49 s and 67 s, which I didn't compare against main.
-Result: c309c0b1; the history tree is saved in the .FCStd's journal (0.2) and comes back on reopen, worker restart
-and autosave; FreeCAD edits archive it read-only; 500 actions with 3 branches add 14 KB and no open time
-(probes/H431-journal-size); 99_history_tree deep 32/0, test_document 317/0, quick test green.
+One gap, by design: an action made and undone while an earlier sync was still in flight never reaches the worker (the
+window coalesces), so it isn't kept after a reopen. It also never had FreeCAD geometry. Within the session the window
+still shows it.
+
+Checks:
+- **Planted faults.** Worker: `record_sync` keeping only the current path turned 12 of the scenario's checks red.
+  Window: `select` no longer remembering the way back turned the mirror check red at step 3. Both pass with the fault
+  taken out. The first window plant passed when I compared only the final state (a later restore rewrote the same
+  value), so the check now compares at every sync.
+- **`worker/scenario/99_history_tree.py`, deep: 37/0.** It covers:
+  - A, B, C; undo ×2; D; save and reopen gives both paths, the redo choice and the boards' names, and restoring C
+    gives C's `board_marks`.
+  - A rejected op the window removed leaves no branch, nor does undoing past a failed op.
+  - `removed` off the path.
+  - A typed correction is replaced in place, with no branch.
+  - A real Session's tree equals `replay` of the same syncs.
+  - Repeated legacy op IDs get `r1@2`, as in the window.
+  - A window dropped mid-branch, then a new window: the open reply has the whole tree.
+  - A killed worker, then a new worker: the same.
+  - A 0.1 journal opens as one path.
+  - A FreeCAD save, on open and live, archives the tree, through a later save.
+  - Plain python3 reads the current path.
+- **`viewport/test_document.gd`: 317/0.** The P21 check drives the real Document through undo ×2, D, restore C, a
+  rejection with a later independent op, three History clicks merged (U06) and a typed Move correction, answering
+  each sync. At each of the 17 points where a sync went out, it runs `journal_file.replay` of the same syncs through
+  python3 and compares the normalized trees. It also checks the window taking the worker's tree on reopen (and the
+  board names), restoring D after it, an old model, and the archived row.
+- **Quick test** green: viewport 1114/0, UNDO UNTOUCHED 18/0, LINK COMPOSITE 130/0, scenario lanes 1003/0 and 1483/0.
+
+Size (probes/H431-journal-size, rerun): 500 actions with three 30-op paths left give a 106 KB journal, of which the
+tree is 29 KB (now with each step's board names). The .FCStd is 214 KB. Opening takes 205 ms with the tree and 202 ms
+without it. `record_sync` takes 0.26 ms per sync on that 590-node tree. Nothing about the tree goes over the wire with
+a sync now. No cap.
+
+Changed from the brief: `viewport/history_panel.gd` (the archived row's label) and `viewport/history_rail.gd` (its
+spur filter uses `selectable`), as mechanical consequences of showing archived trees (P73).
+Changed from the brief: `worker/CLAUDE.md`, `viewport/CLAUDE.md` and `probes/README.md`, one line each.
+Behaviour choices: an older epoch is read-only, one closed row at the root (the U01 spec's recommendation, its Q3).
+For the integrator: `test_document.gd` runs `python3 -I` with journal_file.py, as `WorkerData.contracts()` already
+does with op_contracts.py. Godot mangled JSON passed in argv, so it writes a `user://` temp file and removes it.
+`oplog()` hands out the live `ops` array, so a stand-in client's stored requests change after sending; the mirror
+test copies each request when it answers. `worker/test_link_composite.py` needed no change.
+Result: 1c291f9d; the worker records the history tree (journal 0.2) from the syncs and is its only writer; the window
+mirrors it and sends only `removed`; equal at every step of the P21 check; it survives reopen, window loss and worker
+loss; FreeCAD edits archive it read-only; 500 actions and 3 branches add 29 KB and no open time
+(probes/H431-journal-size); 99_history_tree deep 37/0, test_document 317/0, quick test green.
 
