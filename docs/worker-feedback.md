@@ -858,3 +858,7 @@
 ### 2026-12-10 22:34 — H429 (codex, 01a2634b-daac-71f0-b1e3-c372e3cc571b, first submit)
 - **How was working on this job in our code base?** The branch and rail acceptance checks gave an effective path from the mock-up to a working viewport feature. The stock-frame export already supplied the name the rail needed.
 - **Any improvements you can think of?** Include old journals with repeated op IDs in the reading path for history work. The existing Push/Pull fixture exposed this compatibility case during the six-lane run.
+
+### 2026-12-10 23:02 — H430 (codex, 01a26363-d483-7062-bb93-b408b787f8df, first submit)
+- **How was working on this job in our code base?** The live screenshots caught the Model trail covering the History controls, and the quick gate caught existing tool tests that relied on silent redo at a fork.
+- **Any improvements you can think of?** A worker-side command to withdraw a scope question after finding a route within the original Touches would keep the queue current.
