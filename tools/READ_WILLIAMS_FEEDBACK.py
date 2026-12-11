@@ -3,6 +3,7 @@
 import argparse
 import json
 import math
+import re
 from pathlib import Path
 
 DEFAULT_DIR = Path.home() / "Documents" / "Napkin" / "Feedback"
@@ -178,7 +179,40 @@ def replay_last_20s(input_data: dict) -> list[str]:
 
     flush_typed()
     flush_hover()
-    return steps
+    return _fold_repeats(steps)
+
+
+def _fold_repeats(steps: list[str]) -> list[str]:
+    """Fold a run of 3+ moves, or of scrolls the same way (moves between them included), into one line: the
+    first, the count, and where the run ended (a trackpad scroll is dozens of lines otherwise)."""
+    out: list[str] = []
+    run: list[tuple[str, str, str]] = []          # (time, action, action without positions)
+    held: list[str] = []                          # moves inside a scroll run: dropped if the run goes on
+
+    def flush() -> None:
+        if len(run) > 2:
+            out.append(f"{run[0][0]} {run[0][1]} ... x{len(run)}, last {run[-1][0]} {run[-1][1]}")
+        else:
+            out.extend(f"{t} {a}" for t, a, _ in run)
+        run.clear()
+        out.extend(held)
+        held.clear()
+
+    for step in steps:
+        t, _, action = step.partition("] ")
+        key = re.sub(r"\(-?\d+,-?\d+\)", "", action) if action.startswith(("scrolled", "moved")) else None
+        if run and run[0][2].startswith("scrolled") and action.startswith("moved"):
+            held.append(step)
+            continue
+        if run and key != run[0][2]:
+            flush()
+        if key is None:
+            out.append(step)
+        else:
+            held.clear()
+            run.append((t + "]", action, key))
+    flush()
+    return out
 
 
 def _resolve_bundle(root: Path, target: str) -> Path:
@@ -226,6 +260,11 @@ def print_bundle(bundle: Path, mark_read: bool = True) -> None:
         print(f"  panel: {st.get('open_panel', '') or 'none'} | units: {st.get('units', '')} | window: {st.get('window_size', [])}")
         print(f"  model: {st.get('model_path', '')}")
         print(f"  app: {st.get('app_hash', '')} | worker: {st.get('worker_hash', '')}")
+        cam = st.get("camera") or {}
+        if cam:   # set m.camera_rig's target, yaw, pitch, dist (radians) then update_camera() to see this view
+            t = ", ".join(f"{v:.3f}" for v in cam.get("target", []))
+            print(f"  camera: target ({t}) | yaw {cam.get('yaw_deg', 0):.1f}° | pitch {cam.get('pitch_deg', 0):.1f}°"
+                  f" | dist {cam.get('dist', 0):.3f}")
 
     input_path = bundle / "input.json"
     if input_path.exists():

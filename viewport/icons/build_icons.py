@@ -55,11 +55,11 @@ def icons(p):
                      f'<circle cx="12" cy="12" r="1.8" fill="{i}"/>' + dot(18.4, 6.8, 2.3, WOOD1))
     out["polygon"] = (f'<polygon points="12,3.5 19.4,7.75 19.4,16.25 12,20.5 4.6,16.25 4.6,7.75" fill="{pa}" {st}/>'
                       f'<circle cx="12" cy="12" r="1.6" fill="{i}"/>' + dot(12, 3.8, 2.2, WOOD1) + dot(19.2, 16.2, 2.2, WOOD1))
-    out["hole"] = (f'<path d="M2.5 14L12 10L21.5 14L12 18Z" fill="{WOOD1}" {st}/>'           # a board, drilled (H414)
-                   f'<path d="M2.5 14V16.8L12 20.8L21.5 16.8V14L12 18Z" fill="{WOOD3}" {st}/>'
-                   f'<ellipse cx="12" cy="14" rx="4.4" ry="1.9" fill="{WOOD2}" stroke="{i}" stroke-width="1.2"/>'
-                   f'<ellipse cx="12" cy="14.3" rx="1.9" ry="0.85" fill="{i}"/>'
-                   f'<path d="M12 2.5V8.2M9.6 5.8L12 8.2L14.4 5.8" fill="none" {st}/>')
+    # Hole (H414, William 2026-12-10 224528 'icon should be a screw'): a countersunk wood screw, head up.
+    out["hole"] = (f'<path d="M5.5 3H18.5L14 7.5H10Z" fill="{STEEL}" {st}/>'
+                   f'<path d="M10 7.5V16.5L12 21.5L14 16.5V7.5" fill="{STEEL}" {st}/>'
+                   f'<path d="M8.6 10.2L15.4 8.8M8.6 13.2L15.4 11.8M8.6 16.2L15.4 14.8" fill="none" {st}/>'
+                   f'<path d="M12 3V5" fill="none" stroke="{i}" stroke-width="1.2" stroke-linecap="round"/>')
     out["grid"] = (f'<rect x="3.2" y="3.2" width="17.6" height="17.6" rx="2.5" fill="{pa}" {st}/>'
                    f'<path d="M8.8 4.2V19.8M15.2 4.2V19.8M4.2 8.8H19.8M4.2 15.2H19.8" fill="none" stroke="{i2}" stroke-width="1.2"/>'
                    + dot(15.2, 8.8, 2.6, SAGE))
@@ -67,12 +67,11 @@ def icons(p):
                   f'<path d="M4 17A8 8 0 0 1 20 17" fill="none" {st}/>' + dot(4, 17, 2.1, WOOD1) + dot(20, 17, 2.1, WOOD1))
     out["curve"] = (f'<path d="M5 18L8 6L16 6L19 18" fill="none" stroke="{i2}" stroke-width="1.3" stroke-dasharray="2.2 2" stroke-linecap="round" stroke-linejoin="round"/>'
                     f'<path d="M5 18C7 4 17 4 19 18" fill="none" {st}/>' + dot(5, 18, 2.3, WOOD1) + dot(19, 18, 2.3, WOOD1))
-    # Rotate (H370): SketchUp's protractor read as a woodworker would: a board turned about the centre dot, the
-    # dashes where it was, and the arrow the way it turned (counter-clockwise, as a positive angle).
-    out["rotate"] = (f'<path d="M5 14H19" fill="none" stroke="{i2}" stroke-width="1.3" stroke-dasharray="2.2 2" stroke-linecap="round"/>'
-                     f'<path d="M4.6 18.9L16.9 6.6L19 8.7L6.7 21Z" fill="{WOOD1}" {st}/>'
-                     f'<path d="M19.5 12A7.5 7.5 0 0 0 16.2 5.8M16.8 2.9L16.2 5.8L13.4 5.5" fill="none" {st}/>'
-                     f'<circle cx="5.7" cy="20" r="1.8" fill="{i}"/>')
+    # Rotate (H370; William 2026-12-10 224244): an implied circle, two arrows chasing each other round it
+    # (counter-clockwise, as a positive angle), about the centre dot.
+    out["rotate"] = (f'<path d="M18.5 8.25A7.5 7.5 0 0 0 4.95 9.43M7.2 8.13L4.95 9.43L4.06 6.99" fill="none" {st}/>'
+                     f'<path d="M5.5 15.75A7.5 7.5 0 0 0 19.05 14.57M16.8 15.87L19.05 14.57L19.94 17.01" fill="none" {st}/>'
+                     f'<circle cx="12" cy="12" r="1.8" fill="{WOOD2}" stroke="{i}" stroke-width="1.2"/>')
     out["arrow_down"] = f'<path d="M6 9.5L12 15.5L18 9.5" fill="none" {st}/>'
     # T290: variant icons. Each shows how it is made: Rotated Rectangle's tilted edge, Centre Arc's radius, Copy's
     # dashed second piece, Mirror's plane, Separate piece's lifted-off block.

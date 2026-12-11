@@ -531,13 +531,20 @@ func _capture_state() -> Dictionary:
 		open_panel = "properties"
 	var vp: Viewport = m.get_viewport()
 	var win_size := Vector2i(vp.get_visible_rect().size) if vp != null else DisplayServer.window_get_size()
+	var measure = m.get("measure") if _measure == null else _measure   # main makes measure after feedback (main.gd:68, :74)
+	var rig = m.get("camera_rig")
+	var camera := {}
+	if rig != null:   # what a test sets to see the same view (viewport/CLAUDE.md, camera_rig.gd)
+		camera = {"target": [rig.target.x, rig.target.y, rig.target.z], "yaw_deg": rad_to_deg(rig.yaw),
+			"pitch_deg": rad_to_deg(rig.pitch), "dist": rig.dist}
 	return {
 		"tool": str(m.tool),
 		"variant": variant,
 		"selection": _sel.selection.duplicate() if _sel != null else [],
 		"context": str(_sel.context) if _sel != null else "",
 		"open_panel": open_panel,
-		"units": str(_measure.units) if _measure != null else "",
+		"units": str(measure.units) if measure != null else "",
+		"camera": camera,
 		"model_path": str(_doc.model_path) if _doc != null else "",
 		"window_size": [win_size.x, win_size.y],
 		"app_hash": _app_hash(),

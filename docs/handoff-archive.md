@@ -27940,4 +27940,6 @@ William's bundles (one session, app 6d3de9d3):
   sketch (`Placement.Spin`), and as step 1 H426 took the board back to step 1. H441.
 
 Result: 2 entries and 10 bundles read; 0 already fixed; 6 jobs (H441-H446), 2 notes added to H439/H440, 1 question
-to William.
+to William. A coder (claude-sonnet, claude/h434-feedback-digest d48ac165) did the digest at the same time; its icons
+(screw, two chasing arrows) and the feedback reader's camera and folded replay were taken onto main, so H443 was
+dropped and H445 cut to the scope-question withdraw.

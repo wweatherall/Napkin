@@ -1,4 +1,4 @@
-### H445 — Tooling: feedback bundles show the camera and fold repeated input; a coder can withdraw a scope question
+### H445 — Tooling: a coder can withdraw their own scope question
 
 Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: small
 
@@ -15,14 +15,11 @@ asked a scope question (`job.py wait --scope`) and then found a way inside Touch
 Reading path: `tools/READ_WILLIAMS_FEEDBACK.py` (State, Replay) → a bundle's `state.json` (what the camera fields are,
 if any) → `viewport/feedback.gd` (what it writes) → `tools/job.py` (`wait`, the waiting state).
 
-Touches: tools/READ_WILLIAMS_FEEDBACK.py, tools/test_read_williams_feedback.py,
-viewport/feedback.gd, tools/job.py
+Touches: tools/job.py
 
 Request:
-1. State shows the camera (target, yaw, pitch, dist) so a coder can set the same view in a test; if the bundle
-   doesn't record it, `feedback.gd` starts recording it.
-2. Replay folds runs of the same kind of step ("scrolled up ×40 at (x,y)", "moved ×12 to (x,y)").
-3. `job.py wait --withdraw` (or similar) takes back the coder's own open scope question and says so in the queue.
+1. `job.py wait --withdraw` (or similar) takes back the coder's own open scope question and says so in the queue.
+   (The camera and folded replay were done by H434's coder and are on main.)
 
 Checks:
 - `python3 tools/test_read_williams_feedback.py`; `tools/TEST_YOUR_CODE_FAST.sh`.

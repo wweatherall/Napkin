@@ -95,9 +95,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H440 | medium | **Ready** | Negative axes: dashes at round lengths that resolve into smaller dashes as you zoom in, like the grid (T327) | [H440](docs/handoff/H440-nested-axis-dashes.md) |  |
 | H441 | medium | **Ready** | Properties' Rotation turns the whole board with all its edits, and never steps the board back (fix) | [H441](docs/handoff/H441-rotation-turns-whole-board.md) |  |
 | H442 | small | **Ready** | Properties: clicking out of a field applies the edit (fix) | [H442](docs/handoff/H442-apply-on-focus-out.md) |  |
-| H443 | small | **Ready** | Icons: the Hole tool shows a screw; Rotate shows two arrows chasing round a circle | [H443](docs/handoff/H443-screw-and-rotate-icons.md) |  |
 | H444 | medium | **Ready** | A through screw hole goes through material a pull added in front of it (investigate, then fix) | [H444](docs/handoff/H444-hole-through-later-material.md) |  |
-| H445 | small | **Ready** | Tooling: feedback bundles show the camera and fold repeated input; a coder can withdraw a scope question | [H445](docs/handoff/H445-feedback-tool-camera.md) |  |
+| H445 | small | **Ready** | Tooling: a coder can withdraw their own scope question | [H445](docs/handoff/H445-feedback-tool-camera.md) |  |
 | H446 | large | **Ready** | Board history, stage 2: right-click a later step to apply just that step, on the board as it is now (T323) | [H446](docs/handoff/H446-apply-step-on-its-own.md) |  |
 
 <!-- end of job table -->
