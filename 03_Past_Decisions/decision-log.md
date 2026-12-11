@@ -454,6 +454,9 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |
 | T323 | Per-object undo tree with merging (William, 2026-12-09, from T312): each object keeps i... | Open |
 | T324 | Read the coders' journals for what each enjoys and how they work, and let the hopper le... | Open |
+| T-new-1 | Axis lines break up close in: with the origin behind the camera, the +Y axis draws as a... | Open |
+| T-new-2 | Dashed negative axes: dashes of a definite size and place along the axis (not screen-me... | Open |
+| T-new-3 | Grid snap in an imperial model snaps to imperial steps, not 10 mm (William 2026-12-10 2... | Open |
 
 ## Tunables
 
