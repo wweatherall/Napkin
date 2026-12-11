@@ -455,6 +455,8 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T324 | Read the coders' journals for what each enjoys and how they work, and let the hopper le... | Open |
 | T326 | Axis lines break up close in: with the origin behind the camera, the +Y axis draws as a... | Open |
 | T330 | Move the organization's tools (job queue, hopper, integrator, handoffs, decision log, t... | Open |
+| T331 | Try what merged on 2026-12-11 in the app (rebuild with tools/BUILD_THE_APP.sh): grid sn... | Open |
+| T332 | Worker board kinds (architecture review 2026-12-11, Part 1 item 3): keep each operation... | Open |
 
 ## Tunables
 
