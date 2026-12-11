@@ -1014,3 +1014,7 @@
 ### 2026-12-11 14:34 — H474 (claude, 1cb72d3f-dd80-4ec7-a34c-d426b6964212, first submit)
 - **How was working on this job in our code base?** Smooth: the brief named the exact hang and the checks. Cost me two quick runs because test_freecad_user_cfg.py pattern-matches in_lane lines, so a changed argument list failed it; env vars avoided that.
 - **Any improvements you can think of?** featuretest.sh and gate.sh each define a fallback in_lane; one shared definition would stop edits needing three places. A real stale-job test of running_note would be worth adding.
+
+### 2026-12-11 14:55 — H475 (claude, 48607bcd-f09a-4b02-ad39-e776fccc388c, first submit)
+- **How was working on this job in our code base?** Brief was clear. I could not reproduce the failure; the brief's claim 'fails on main' did not hold, which cost a few probes. Section --section=name:func made iterating fast.
+- **Any improvements you can think of?** Quick checks that commit an op should wait for FreeCAD's answer before returning (a helper like harness.commit_and_wait would stop stale answers landing in the next section).
