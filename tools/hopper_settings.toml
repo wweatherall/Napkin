@@ -48,15 +48,15 @@ integrator_quiet_minutes = 20
 # hopper skips anyone at their quota floor; if everyone in a list is at their floor, the job waits. Each item is
 # "agent" (it uses the model in [models]), "agent:model", or "agent:model:thinking" (low, medium, high, xhigh, max;
 # Claude and Codex). Agents: "gemini", "codex", "claude".
-large = ["codex:gpt-6.2-astra", "gemini:gemini-4-neon-medium", "claude:opus"]   # William, 2026-12-04: Gemini (Neon Medium) before Claude for large jobs; William, 2026-12-11: "just use astra for heavy jobs going forward"
-medium = ["gemini", "codex:gpt-6.2-astra", "claude:sonnet"]   # William, 2026-12-03: Codex got a reset, put it back second; 2026-12-11: astra (Codex's heavy jobs today were all medium: H449 34% of the 5-hour window)
+large = ["codex:gpt-6.3-astra", "gemini:gemini-4-neon-medium", "claude:opus"]   # William, 2026-12-04: Gemini (Neon Medium) before Claude for large jobs; William, 2026-12-11: "just use astra for heavy jobs going forward", then "astra 6.3 is out now and also only use it for large jobs"
+medium = ["gemini", "codex", "claude:sonnet"]   # William, 2026-12-03: Codex got a reset, put it back second; 2026-12-11: astra only for large jobs
 small = ["gemini", "claude:sonnet"]
 
 
 [models]
 # The model each agent launches with when a route doesn't name one.
 gemini = "gemini-4-hydrogen-medium"   # or "gemini-4-neon-medium"
-codex = "gpt-6.2-sol"                 # others: "gpt-6.2-astra", "gpt-6.1-terra"
+codex = "gpt-6.2-sol"                 # others: "gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.1-terra"
 claude = "sonnet"                     # or "opus", "haiku"
 integrator = "opus"
 watcher = "haiku"                     # the hopper watcher (P81): it shows you the hopper when you ask
