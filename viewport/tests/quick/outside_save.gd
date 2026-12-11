@@ -36,13 +36,15 @@ func run() -> void:
 		[m.body_tris.keys(), m.saved_rev])
 
 	var reloads := [0]
-	m.doc.reloaded.connect(func(_r): reloads[0] += 1)
+	m.doc.answered.connect(func(resp: Dictionary):
+		if resp.get("cmd", "") == "reload": reloads[0] += 1)
 	DirAccess.rename_absolute(rev1, model)
 	await _until(func(): return reloads[0] > 0, 5000)
 	harness._ok("an outside save is reloaded with no action from Napkin's side", reloads[0] == 1, reloads)
+	var reload_waves: Array = m.pres.op_waves.keys().filter(func(id: String): return id.begins_with("reload:"))
 	harness._ok("the board FreeCAD's save has is back, and the wave runs over it",
-		m.body_tris.has(harness.id("b2")) and m.prompts.reload_waves == [harness.id("b2")] and m.pres.op_waves.has("reload:b2"),
-		[m.body_tris.keys(), m.prompts.reload_waves, m.pres.op_waves.keys()])
+		m.body_tris.has(harness.id("b2")) and reload_waves == ["reload:" + harness.id("b2")],
+		[m.body_tris.keys(), reload_waves])
 	harness._ok("the delete it didn't have leaves the list and is kept as dropped",
 		_ids() == [harness.id("r1"), harness.id("pp1"), harness.id("r2"), harness.id("pp2")] and m.doc.dropped.map(func(o): return o["id"]) == [harness.id("del1")], [_ids(), m.doc.dropped])
 	harness._ok("the status line says what came in", m.ui_sync.text.begins_with("↻ took FreeCAD's save"), m.ui_sync.text)

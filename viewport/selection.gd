@@ -38,6 +38,7 @@ var _context_parent := ""           # fallback for a board list without paths
 var assembly_kind := {}             # assembly id -> native kind
 var _assembly_members := {}         # assembly id -> board IDs, including descendants
 var _assembly_parents := {}         # nested assembly id -> its parent assembly
+var shown_boards: Array = []         # the export on screen, including a remembered undo state
 var body_assembly := {}             # board id -> assembly id, "" if none
 var body_row := {}                  # board id -> the original its array row was copied from, "" if none
 var body_family := {}               # board id -> its family (shared definition), "" if it isn't linked
@@ -53,6 +54,7 @@ var hover_body := ""                # the board under the cursor (Make unique / 
 
 func set_boards(data: Array) -> void:
 	"""Each confirmed board's family, array, assembly, row and mirror plane."""
+	shown_boards = data
 	var previous := body_row.duplicate()
 	body_family = {}; body_array = {}; body_assembly = {}; body_row = {}; assembly_kind = {}
 	for b in data:
@@ -129,6 +131,7 @@ func update_level_paths(paths: Dictionary) -> void:
 
 
 func reset_levels() -> void:
+	shown_boards = []
 	if not edges.is_empty() or not faces.is_empty(): set_parts([], [])
 	_level_paths.clear()
 	_paths_by_context.clear()

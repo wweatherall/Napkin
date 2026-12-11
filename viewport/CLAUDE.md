@@ -95,7 +95,7 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - Every action is drawn at once as a draft (the tool records the op through `ctx.document.append`, draws using the returned ID, starts the wave,
   calls `sync()`); FreeCAD catches up and the real mesh replaces the draft (W01–W09). Never block input on FreeCAD.
 - Confirmed boards: the worker writes `bodies.json` plus `meshes/<board>-<key>.bin` (triangles, normals, FreeCAD's
-  exact edges and corners, as PackedVector3Array bytes); `presenter.gd` `apply_confirmed` builds only files it
+  exact edges and corners, as PackedVector3Array bytes); `presenter.gd` `show_answer` builds only files it
   hasn't seen (A29). The last 40 confirmed states are remembered (`_remember_state`), so undo shows at once (A28).
 - Model history (U01, U07, H438; a selection's own steps in Properties are its board history): `document.gd` keeps each action in `model_history_tree.gd`; the worker still receives the
   selected path as a linear op list. Undo goes to the parent, redo follows the preferred child and new edits can

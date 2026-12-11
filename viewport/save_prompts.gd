@@ -2,7 +2,7 @@ extends Node
 ## Closing-save and outside-save prompts (I55, A36): asks when a closing save stalls or FreeCAD saves with actions pending, and runs reload or keep-mine.
 ##
 ## Owns close-question (CLOSE_WAIT_S) and outside-save-question (OUTSIDE_SAVE_WAIT) state, retry deadlines, and status
-## messages for failed keep_mine/reload; `on_reloaded` waves changed boards; `on_kept_mine` reports where FreeCAD's copy went.
+## messages for failed keep_mine/reload; `on_reloaded` reports the outside save; `on_kept_mine` reports where FreeCAD's copy went.
 ## Entry points: request_close, close_now, ask_outside, outside_choice, on_reloaded, on_kept_mine, reset_outside_question.
 
 var m: Node
@@ -93,7 +93,6 @@ var _outside_question_text := ""
 var _outside_question_reason := ""
 var outside_asked: Array = []       # tests: the reasons the dialog would have given (it isn't shown in test mode)
 var outside_closed := 0            # tests: questions that automatically closed when the actions landed
-var reload_waves: Array = []        # tests: the boards the last reload's wave ran on
 
 
 func on_outside_waiting() -> void:
@@ -199,21 +198,7 @@ func outside_choice(choice: String) -> void:
 
 
 func on_reloaded(resp: Dictionary) -> void:
-	"""FreeCAD's save is on screen, with the wave over the boards it changed."""
-	m.measure.on_reloaded(resp)
-	m.pres._states.clear(); m.pres._state_lru.clear()     # remembered states are of the file before FreeCAD's save
-	var data: Array = m.doc.confirmed_boards
-	reload_waves = []
-	for b in data:
-		if not b["id"] in resp.get("changed", []): continue
-		var bb: Array = b["world_bbox"]
-		var lo := Vector3(bb[0], bb[1], bb[2]); var hi := Vector3(bb[3], bb[4], bb[5])
-		m.pres.begin_wave("reload:" + b["id"], (lo + hi) * 0.5, PackedVector3Array([lo, hi]), false, b["id"])
-		m.pres.op_waves["reload:" + b["id"]]["state"] = "ok"
-		reload_waves.append(b["id"])
-	m.pres.apply_confirmed(String(resp.get("outdir", m.out_dir)), m._ops_key(resp.get("ops", [])), data)
-	m._rebuild_rect_drafts()
-	m.pres.apply_context()
+	"""Report the outside save after its geometry is on screen."""
 	var n: int = resp.get("changed", []).size()
 	var dropped: int = resp.get("dropped", []).size()
 	m.ui_sync.text = "↻ took FreeCAD's save of %s: %d board%s changed%s" % [m.model_path.get_file(), n, "" if n == 1 else "s",

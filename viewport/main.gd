@@ -7,7 +7,7 @@ extends Node3D
 ## _begin_wave, draft_bboxes, force_reject_next, selection property forwarders). Runtime-loads tools and tests
 ## while those preload Main, avoiding preload cycles; tool_context, tool_geometry, inference and appearance never
 ## reference Main.
-## Entry points: _ready, _make_tools, _make_tool_context, sync, _on_worker, _on_synced, _on_op_removed,
+## Entry points: _ready, _make_tools, _make_tool_context, sync, _on_worker, _on_op_removed,
 ## switch_model, _request_properties, _on_properties, _edit_property.
 
 const Palette := preload("res://palette.gd")
@@ -149,11 +149,11 @@ func _make_presenter() -> void:
 	pres.name = "Presenter"
 	pres.m = self
 	pres.sel = sel
+	pres.appearance = appearance
 	menus.bind_solids(sel, pres, doc.sync)
 	pres.mismatch_log = history.mismatch_log
 	if history.mismatch_log.enabled(test_mode): doc.mismatch_log = history.mismatch_log   # save checks (H281)
 	add_child(pres)
-	pres.boards_read.connect(history._on_boards_read)
 	pres.wave_rejected_done.connect(rejections._on_wave_rejected_done)
 
 
@@ -244,6 +244,7 @@ func _read_args(args: PackedStringArray) -> int:
 # ---------------- setup ----------------
 func _ready() -> void:
 	appearance.status.connect(_say_status)
+	appearance.library_loaded.connect(menus.build_materials_menu)
 	appearance.wood_selected.connect(menus.update_wood_checks)
 	appearance.wood_selected.connect(func(_key: String): set_tool("paint"))
 	_make_presenter()
@@ -270,9 +271,11 @@ func _ready() -> void:
 	ui.run_menu = menus.run
 	ui.feedback_open = feedback.is_open
 	history.document = doc
+	history.presenter = pres
+	history.reload_units = measure.on_reloaded
 	history.format_length = measure.format_length
 	pres.history_source_camera = cam
-	pres.history_bodies_root = bodies_root
+	pres.bodies_root = bodies_root
 	pres.history_document = doc
 	pres.history_affected = _history_affected
 	ui.make_ui(doc, restore_history, history.action_label, mat_draft.albedo_color,
@@ -306,9 +309,7 @@ func _ready() -> void:
 	doc.sent.connect(func(n: int):
 		sent_clock[n] = movie_clock
 		doc.model_history_tree.note_sent(n, undo_floor))
-	doc.synced.connect(history._on_synced)
-	doc.synced.connect(pres.capture_history_confirmation)
-	doc.synced.connect(_answer_scrub)
+	doc.answered.connect(_on_answered)
 	doc.op_added.connect(history.capture_action_name)
 	doc.op_added.connect(pres.capture_history_action)
 	doc.op_added.connect(func(op: Dictionary):
@@ -322,8 +323,6 @@ func _ready() -> void:
 	doc.close_blocked.connect(prompts.ask_close)
 	get_tree().set_auto_accept_quit(false)       # closing waits for the latest save first (I55, prompts.request_close)
 	doc.op_removed.connect(history._on_op_removed)
-	doc.synced.connect(func(_resp: Dictionary):
-		if rejections.reject_note != "": feedback.record_rejection(rejections.reject_note))
 	doc.removed.connect(history._on_removed)
 	doc.history_selected.connect(history._on_history_selected)
 	doc.idle.connect(_request_properties)
@@ -331,18 +330,12 @@ func _ready() -> void:
 	doc.outside_failed.connect(prompts.on_outside_failed)
 	doc.outside_keep_failed.connect(prompts.on_outside_keep_failed)
 	doc.outside_actions_landed.connect(prompts.on_outside_actions_landed)
-	doc.reloaded.connect(prompts.on_reloaded)
-	doc.reloaded.connect(func(resp: Dictionary):
-		doc.model_history_tree.note_saved_baseline(int(resp.get("rev", 0)), "")
-		global_history.invalidate())
 	doc.kept_mine.connect(prompts.on_kept_mine)
 	_make_selection()
 	level_trail = preload("res://level_trail.gd").new()
 	ui.root.add_child(level_trail)
 	ui.bind_level_trail(level_trail)
 	level_trail.level_pressed.connect(sel.go_to_level)
-	doc.synced.connect(func(resp: Dictionary): sel.update_level_paths(resp.result.get("level_paths", {})))
-	doc.reloaded.connect(func(resp: Dictionary): sel.update_level_paths(resp.get("level_paths", {})))
 	client.replied.connect(_on_worker)
 	client.link_up.connect(_on_link_up)
 	client.link_down.connect(_on_link_down)
@@ -959,6 +952,22 @@ func _on_worker(resp: Dictionary) -> void:
 		ui.model_history_panel.invalidate()
 	if resp.get("cmd") == "open" and opened and measure.waiting_for_startup_units:
 		measure.apply_waiting_for_facts()
+
+
+func _on_answered(resp: Dictionary) -> void:
+	history.apply_answer(resp)
+	var is_reload: bool = resp.get("cmd", "") == "reload"
+	if is_reload:
+		prompts.on_reloaded(resp)
+		doc.model_history_tree.note_saved_baseline(int(resp.get("rev", 0)), "")
+		ui.model_history_panel.invalidate()
+	else:
+		pres.capture_history_confirmation(resp)
+		_answer_scrub(resp)
+		if rejections.reject_note != "": feedback.record_rejection(rejections.reject_note)
+	var result: Dictionary = resp if is_reload else resp.result
+	sel.update_level_paths(result.get("level_paths", {}))
+
 
 func _on_sync_failed(error: String) -> void: history._on_sync_failed(error)
 static func _ops_key(list: Array) -> String: return Document.ops_key(list)

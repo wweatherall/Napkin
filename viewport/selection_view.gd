@@ -108,9 +108,9 @@ func show_source() -> void:
 
 func show_empty_slots() -> void:
 	if empty_slots_node != null: empty_slots_node.mesh = null
-	if not pres.sel.context.begins_with("row:") or pres.m.doc.confirmed_boards == null: return
+	if not pres.sel.context.begins_with("row:"): return
 	var segments := PackedVector3Array()
-	for board: Dictionary in pres.m.doc.confirmed_boards:
+	for board: Dictionary in pres.sel.shown_boards:
 		var bid: String = board.id
 		var offsets: Array = board.get("empty_slots", [])
 		if offsets.is_empty() or not pres.sel.in_context(bid): continue

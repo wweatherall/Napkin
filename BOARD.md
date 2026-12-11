@@ -86,9 +86,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H435 | medium, Codex | **Ready** | Window cleanup 1a: FreeCAD's answer is applied in one ordered step, with one `answered` signal (architecture plan Phase 1a) | [H435](docs/handoff/H435-answered-signal.md) |  |
-| H436 | medium | Queued | Window cleanup 1b: one owner for the status line (architecture plan Phase 1b) | [H436](docs/handoff/H436-status-line-owner.md) | H435 |
-| H437 | medium, Codex | Queued | Window cleanup 2a: drafts come from the action, piloted on Push/Pull, then Move (architecture plan Phase 2a) | [H437](docs/handoff/H437-drafts-from-action.md) | H435 |
+| H436 | medium | **Ready** | Window cleanup 1b: one owner for the status line (architecture plan Phase 1b) | [H436](docs/handoff/H436-status-line-owner.md) |  |
+| H437 | medium, Codex | **Ready** | Window cleanup 2a: drafts come from the action, piloted on Push/Pull, then Move (architecture plan Phase 2a) | [H437](docs/handoff/H437-drafts-from-action.md) |  |
 
 <!-- end of job table -->
 

@@ -3,8 +3,8 @@ extends RefCounted
 ##
 ## Never references Main (takes Document and `_beside_project` for texture paths). Caches textures and supplies wood
 ## shader materials to presenter.gd; appends `set_material` and `turn_grain` ops through ToolContext.DocumentCapability;
-## emits `status` and `wood_selected`.
-## Entry points: load_library, set_boards, wood_material, select_wood, set_paint_material, turn_grain, current_name, apply.
+## emits `status`, `wood_selected` and `library_loaded`.
+## Entry points: prepare_boards, wood_material, select_wood, set_paint_material, turn_grain, current_name, apply.
 const ToolContext := preload("res://tool_context.gd")
 const Document := preload("res://document.gd")
 const Geo := preload("res://tool_geometry.gd")
@@ -15,6 +15,7 @@ const WOOD := preload("res://wood.gdshader")
 
 signal status(text: String)
 signal wood_selected(key: String)
+signal library_loaded
 
 var wood_library := {}
 var wood_keys: Array = []
@@ -56,6 +57,11 @@ func apply(targets: Array) -> void:
 		"targets": targets, "material": paint_material})
 	_document.sync()
 	status.emit("%s: %s" % [", ".join(targets.map(func(b): return Document.board_name(b))), current_name()])
+
+
+func prepare_boards(data: Array, dir: String) -> void:
+	if wood_library.is_empty() and load_library(dir): library_loaded.emit()
+	set_boards(data)
 
 
 func set_boards(data: Array) -> void:

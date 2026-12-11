@@ -13,11 +13,10 @@ extends Node
 ## shape, `show_ghosts`). Reuses board nodes by mesh
 ## filename + material/grain key and caches up to 40 confirmed states (eviction must never become history deletion).
 ## `_build_board` reads meshes/<board>-<key>.bin (change together with worker/export.py:board_mesh_file).
-## Entry points: apply_confirmed, show_confirmed, show_state, reconcile, forget_op, register_rect, register_line, lines_on,
+## Entry points: show_answer, show_state, reconcile, forget_op, register_rect, register_line, lines_on,
 ## drawn_region, circle_geometry, present_draft, tri_mesh, line_mesh, lines, add_collision, face_highlight, begin_wave,
 ## step_waves, apply_context, show_selection, show_siblings, forget_siblings, reset.
 
-signal boards_read(data: Array, dir: String)   # before building: history updates selection and wood
 signal wave_rejected_done(oid: String)        # a red wave has played out: main removes the op (and its dependents)
 
 const Palette := preload("res://palette.gd")
@@ -26,6 +25,7 @@ const Units := preload("res://units.gd")
 const MismatchLog := preload("res://mismatch_log.gd")
 const Profiles := preload("res://profiles.gd")
 const Waves := preload("res://waves.gd")
+const Appearance := preload("res://appearance.gd")
 const SelectionView := preload("res://selection_view.gd")
 const Ties := preload("res://ties.gd")
 static var _Inference = load("res://inference.gd")   # load, not preload: inference.gd preloads this file
@@ -126,6 +126,8 @@ var _last_grid_units := ""
 
 var m                               # main.gd
 var sel                             # selection.gd: what to highlight, ghost and hide
+var appearance: Appearance
+var bodies_root: Node3D
 var mismatch_log: MismatchLog       # supplied by Main for a live document
 
 var body_tris := {}                 # body id -> PackedVector3Array (model mm, 3 per tri)
@@ -694,14 +696,28 @@ func check_confirmed_drafts(statuses: Array, data: Array) -> void:
 		mismatch_log.compare_boards(m.model_path, _draft_bodies, statuses, data)
 
 
-func show_confirmed(dir: String, key: String, data: Array) -> void:
-	"""FreeCAD's state for these ops (key): on screen, unless it already is (an undo shown from the cache)."""
-	if key != shown_key or not _states.has(key):
-		apply_confirmed(dir, key, data)
+func prepare_reload(data: Array, changed: Array) -> void:
+	"""A FreeCAD save invalidates remembered states. Stage the waves before attaching the changed nodes."""
+	_states.clear()
+	_state_lru.clear()
+	for b in data:
+		var bid: String = b.id
+		if not changed.has(bid): continue
+		var bb: Array = b.world_bbox
+		var lo := Vector3(bb[0], bb[1], bb[2])
+		var hi := Vector3(bb[3], bb[4], bb[5])
+		var oid := "reload:" + bid
+		begin_wave(oid, (lo + hi) * 0.5, PackedVector3Array([lo, hi]), false, bid)
+		op_waves[oid].state = "ok"
 
 
-func apply_confirmed(dir: String, key: String, data: Array) -> void:
-	boards_read.emit(data, dir)
+func show_answer(answer: Dictionary) -> void:
+	"""Show FreeCAD's accepted export, unless a remembered state already shows it."""
+	var key: String = answer.ops_key
+	if key == shown_key and _states.has(key): return
+	var dir: String = answer.outdir
+	var data: Array = answer.boards
+	_prepare_boards(data, dir)
 	var files := {}
 	stock_frames = {}
 	for b in data:
@@ -737,7 +753,7 @@ func _build_board(dir: String, b: Dictionary) -> Dictionary:
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		var base := Color(b["color"][0], b["color"][1], b["color"][2]).linear_to_srgb()   # as glTF import did
-		var wood: ShaderMaterial = m.appearance.wood_material(bid, b, base)
+		var wood: ShaderMaterial = appearance.wood_material(bid, b, base)
 		if wood != null:
 			mesh.surface_set_material(0, wood)
 		else:
@@ -818,16 +834,15 @@ func _build_ghost(path: String) -> MeshInstance3D:
 
 func _show_boards(files: Dictionary) -> void:
 	"""Put exactly these boards (board id -> mesh file) on screen, keeping the ones already there."""
-	var root: Node3D = m.bodies_root
 	var want := {}
 	for bid in files: want[_boards[files[bid]]["node"]] = files[bid]
-	for c in root.get_children():
-		if not want.has(c): root.remove_child(c)
+	for c in bodies_root.get_children():
+		if not want.has(c): bodies_root.remove_child(c)
 	_shown_files = files.duplicate()
 	for node in want:
 		var bid: String = _boards[want[node]]["bid"]
-		if node.get_parent() == root: continue
-		root.add_child(node)
+		if node.get_parent() == bodies_root: continue
+		bodies_root.add_child(node)
 		node.material_override = null                # a wave that ran on it earlier is over
 		var edges: MeshInstance3D = node.get_meta("edges")
 		edges.material_override = null
@@ -862,7 +877,7 @@ func reconcile() -> void:
 				body_tris.erase(bid); body_verts.erase(bid); body_edges.erase(bid)
 			else:
 				body_tris[bid] = piece["tris"]; body_verts[bid] = piece["verts"]; body_edges[bid] = piece["edges"]
-	for node in m.bodies_root.get_children():
+	for node in bodies_root.get_children():
 		if not node.has_meta("body_mesh"): continue
 		node.visible = not replaced.has(String(node.name))
 		node.set_meta("ss_hidden", false)            # apply_context decides Hide and Delete afresh
@@ -906,7 +921,7 @@ func show_state(key: String) -> bool:
 	if not _states.has(key): return false
 	if key == shown_key: return true
 	var st: Dictionary = _states[key]
-	boards_read.emit(st["boards"], st["dir"])
+	_prepare_boards(st["boards"], st["dir"])
 	body_cuts = st["cuts"].duplicate()
 	body_fillets = st.get("fillets", {}).duplicate()
 	stock_frames = st["stock_frames"].duplicate()
@@ -916,6 +931,13 @@ func show_state(key: String) -> bool:
 	shown_key = key
 	_state_lru.erase(key); _state_lru.append(key)
 	return true
+
+
+func _prepare_boards(data: Array, dir: String) -> void:
+	# Both an accepted export and a remembered state need these before the meshes and context are shown.
+	sel.set_boards(data)
+	appearance.prepare_boards(data, dir)
+	forget_siblings()
 
 
 # ---------------- cuts: holes and added pieces, as FreeCAD reports them ----------------
@@ -1020,8 +1042,10 @@ func forget_op(op: Dictionary, ops: Array, used: Dictionary) -> void:
 	profiles.forget_op(op, ops, used)
 
 
-func drop_confirmed_drafts(used: Dictionary) -> void:
-	profiles.drop_confirmed_drafts(used)
+func settle_sync_drafts(ops: Array, used: Dictionary, result: Dictionary) -> void:
+	if result.has("drawing_owners"):
+		profiles.apply_drawing_edits(ops, used, false, result.drawing_owners)
+	profiles.drop_confirmed_drafts(used)   # a rejected draft stays until its red wave is done
 
 
 var waves: Waves = Waves.new(self)
@@ -1091,7 +1115,6 @@ const HISTORY_SMALL := Vector2i(96, 56)
 const HISTORY_LARGE := Vector2i(256, 144)
 
 var history_source_camera: Camera3D
-var history_bodies_root: Node3D
 var history_document
 var history_affected: Callable
 var history_capture_enabled := true
@@ -1168,7 +1191,7 @@ func _stage_history_picture(job: Dictionary) -> void:
 	var guide := str(job.op.type) == "guide"
 	if not job.large and affected.is_empty() and not is_instance_valid(draft) and not guide: return
 	var pieces := []
-	for board in history_bodies_root.get_children():
+	for board in bodies_root.get_children():
 		if pieces.size() >= HISTORY_MESH_LIMIT: break
 		if board is MeshInstance3D and board.visible:
 			_history_mesh_parts(board, String(board.name) in affected, pieces, not job.large)
