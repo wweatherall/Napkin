@@ -653,6 +653,7 @@ func _apply_context() -> void: pres.apply_context()
 
 
 func _on_selection_changed() -> void:
+	doc.merge_board_scrubs(selection[0] if selection.size() == 1 else "")   # left a board: its History clicks become one (U06)
 	if properties_panel != null and properties_panel.visible: _request_properties()
 	pres.show_selection()
 	ui.update_solid_button(menus.solid_ready())
@@ -718,8 +719,9 @@ func _edit_property(change: Dictionary) -> void:
 	sync()
 
 func _scrub_board(body: String, step: int, from_step: int) -> void:
-	"""History in Properties (T312): one coalesced undo step per scrub (William Q4). Unlike a typed value it doesn't
-	wait for FreeCAD: the document keeps only the newest step, and the panel already shows it."""
+	"""History in Properties (T312): one undo step per click while the board stays selected, one in all when you
+	leave it (U06, `_on_selection_changed`). Unlike a typed value it doesn't wait for FreeCAD: the panel already
+	shows the step."""
 	if selection.is_empty() or selection[0] != body: return
 	doc.scrub_board(body, step, from_step)
 
@@ -780,8 +782,20 @@ static func _mirror_tris(tris: PackedVector3Array, ax: int, c: float) -> PackedV
 
 # ---------------- open, undo, sync (history.gd) ----------------
 var history = load("res://history.gd").new(self)
-func undo() -> void: history.undo(); measure.clear_last(); _update_vcb()
-func redo() -> void: history.redo(); measure.clear_last(); _update_vcb()
+func undo() -> void:
+	var tip: Dictionary = ops.back() if not ops.is_empty() else {}
+	history.undo(); measure.clear_last(); _update_vcb()
+	var gone: bool = ops.is_empty() or ops.back().get("id", "") != tip.get("id", "")
+	if tip.get("type", "") == "set_board_tip" and gone and properties_panel != null:   # a History click taken back (U06)
+		properties_panel.show_step(str(tip.body), int(tip.get("prev_step", 0)))
+
+
+func redo() -> void:
+	history.redo(); measure.clear_last(); _update_vcb()
+	var tip: Dictionary = ops.back() if not ops.is_empty() else {}
+	if tip.get("type", "") == "set_board_tip" and properties_panel != null: properties_panel.show_step(str(tip.body), int(tip.step))
+
+
 func _rebuild_rect_drafts() -> void: history._rebuild_rect_drafts()
 func sync() -> void: history.sync()
 func _on_worker(resp: Dictionary) -> void:
