@@ -30,7 +30,8 @@ Today:
 Reading path: `worker/session.py` (`sync`, the prefix diff, undo/rebuild, journal write/read, saves) →
 `worker/journal_file.py` → `worker/serve.py` (`open`, `sync`) → `worker/protocol_spec.py`, `docs/protocol.md` →
 `viewport/history_tree.gd`, `viewport/document.gd` (H429's response: where ops leave the list) →
-`docs/specs/U01-history.md` (invariants, Storage, IDs and migration).
+`docs/specs/U01-history.md` (invariants, Storage, IDs and migration) → old journals repeat op IDs:
+`viewport/test_document.gd`'s legacy fixture (H429, 7cb96629); the worker's tree must handle them too.
 
 Touches: worker/session.py, worker/journal_file.py, worker/serve.py, worker/protocol_spec.py, docs/protocol.md,
 worker/test_link_composite.py, viewport/document.gd, viewport/history_tree.gd,
