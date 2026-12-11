@@ -1,6 +1,6 @@
 ### H426 — Board history: changing an earlier step's value takes the board back to that step; later steps are re-applied by clicking (T323)
 
-Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: queued (after H425) | For: medium
+Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: open | For: medium
 
 Kind: feature
 Brief effort: files_read=4 questions=2 revisions=1 full=true
