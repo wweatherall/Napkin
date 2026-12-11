@@ -69,6 +69,17 @@ Integrator:
                                 and `status` shows it until a hopper starts again
   python3 tools/job.py send <id> <agent>[:<model>] <session> | <id> --cancel <session>
                                 override the next hopper launch for one job past routes, For: and quota floor (P84)
+  python3 tools/job.py bakeoff <id> <agent:model[:thinking]> <agent:model[:thinking]> | bakeoff <id> --cancel
+                                a blind bake-off (H483): build one open job twice from the same main commit, once
+                                per contender, one after the other, on bakeoff/<id>-A and -B (which is which stays
+                                hidden; a contender at its quota floor waits). tools/bakeoff.py, docs/bakeoffs.md
+  python3 tools/job.py bakeoff-review <id> [--no-gate]
+                                both builds side by side with no model or agent named: merge gate, diffstat, files
+                                outside Touches, response, and a scoring sheet (1-5 each). Score before the reveal
+  python3 tools/job.py bakeoff-score <id> A=<n,n,n,n,n> B=<n,n,n,n,n> --pick A|B "<why>"
+                                record the scores, reveal who was who with each side's cost, add a row to
+                                docs/bakeoffs.md and leave the picked branch ready for MERGE_JOB.py (the other is kept
+                                a week, then deleted)
   python3 tools/job.py quota    each agent's 5-hour and weekly quota left, and whether the hopper gives it jobs (P83)
 tools/integrate.py marks a merged job merged and deletes its worktree and branch.
 
@@ -423,6 +434,11 @@ def pace_limit(pace):
     return PACE_LIMITS.get(pace)
 
 
+def _bakeoff():
+    import bakeoff       # here, not at the top: job.py also runs alone in the tests' small fixture repos
+    return bakeoff
+
+
 def board_pace(board_text):
     """(pace, warning) from the board's "Pace:" line. Missing or unknown values fall back to "one at a time" (P75:
     "all at once" only when the board says so)."""
@@ -523,7 +539,9 @@ def takeable(root, st, agent, jobs, order, claims=None, pace="all at once"):
         if "-new-" in j["id"]:   # not numbered yet: launched under its placeholder, then numbered H298 under it (2026-12-04)
             why.append(f"{j['id']}: waits for its number (NUMBER_A_NEW_ID.py)")
             continue
-        if j["id"] in claims and j["id"] not in st["jobs"]:
+        if _bakeoff().holds_job(st, j["id"]):      # H483: both builds are in, waiting for the blind review
+            continue
+        if j["id"] in claims and j["id"] not in st["jobs"] and not _bakeoff().building(st, j["id"]):
             why.append(f"{j['id']}: claimed by branch {claims[j['id']]}")
             continue
         if st["jobs"].get(j["id"], {}).get("state") == "merged":
@@ -743,6 +761,7 @@ def _take(cwd, agent, session, now=None, out=print):
         prev = st["jobs"].get(job["id"], {})
         base_ref = "main"
         stacked_on = ""
+        bk = _bakeoff().building(st, job["id"])       # H483: a bake-off build starts from the bake-off's own main commit
         if prev.get("state") == "returned":
             branch, wt = prev["branch"], prev.get("worktree") or worktree_for(root, job["id"])
             if not os.path.isdir(wt):
@@ -752,7 +771,7 @@ def _take(cwd, agent, session, now=None, out=print):
                     out(f"refused: couldn't make the worktree: {r.stderr.strip()}")
                     return None, "refused"
         else:
-            if pace_limit(pace):
+            if pace_limit(pace) and not bk:
                 touches_by_id = {jb["id"]: jb["touches"] for jb in jobs}
                 done_overlaps = [
                     (jid, s) for jid, s in st["jobs"].items()
@@ -764,12 +783,14 @@ def _take(cwd, agent, session, now=None, out=print):
                     base_ref = newest_s["branch"]
                     stacked_on = base_ref
             branch, wt = f"{agent}/{job['id'].lower()}-{job['slug']}", worktree_for(root, job["id"])
+            if bk and bk["built"]:
+                wt = f"{wt}-build{len(bk['built']) + 1}"     # the first build's worktree is still there
             os.makedirs(os.path.dirname(wt), exist_ok=True)
-            start = base_ref
+            start = bk["base"] if bk else base_ref
             # While a merge sits on local main ungated (integrate.py's paused state exists), start from the last pushed
             # main: the batch may still fail (H306, 2026-12-06). Otherwise local main: briefs the integrator or the
             # hopper just committed may not be pushed yet (H313, H324).
-            if (base_ref == "main" and os.path.exists(os.path.join(common_dir(root), "napkin-integrate.json"))
+            if (base_ref == "main" and not bk and os.path.exists(os.path.join(common_dir(root), "napkin-integrate.json"))
                     and not git(root, "rev-parse", "--verify", "-q", "origin/main").returncode):
                 start = "origin/main"
             r = git(root, "worktree", "add", "--no-track", wt, "-b", branch, start)
@@ -1902,6 +1923,7 @@ def done(cwd, jid=None, now=None, out=print, feedback=None, improvements=None):
     out(next_step(read_state(state_path(cwd)), j.get("session")))
     record_usage(main_root(cwd), "done", k, quiet=True)
     save_personal_space(main_root(cwd), j.get("agent"), space=j.get("space"))
+    _bakeoff().after_done(cwd, k, now=now, out=out)         # H483: a bake-off build is renamed and hidden; else nothing
     return True
 
 
@@ -2366,7 +2388,10 @@ def table(root, st, jobs, order, now):
     for j in ordered(jobs, order):
         s = {"ready": "**Ready**", "queued": "Queued", "answered": "Answered: for review"}[j["kind"]]
         live = st["jobs"].get(j["id"])
-        if live and live.get("state") in ACTIVE:
+        blind = _bakeoff().board_label(st, j["id"])
+        if blind:
+            s = blind                                            # H483: a bake-off's board row names no model
+        elif live and live.get("state") in ACTIVE:
             s = live_label(live, activity(root, live, now, procs=[]), now)
         elif j["id"] in claims and j["kind"] == "ready" and not live:
             s = f"Claimed: branch {claims[j['id']]}"
@@ -3320,6 +3345,8 @@ def _next_hopper_candidate(root, st, jobs, order, claims, pace, low=None):
         ov = st.get("overrides", {}).get(j["id"])
         if ov:
             agent, model = ov["agent"], ov.get("model")
+            if ov.get("bakeoff") and low.get(agent):     # H483: a contender at its quota floor waits; it isn't swapped
+                continue
         else:
             route = route_for(j, low)
             if route is None:
@@ -3432,6 +3459,10 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
         _close_merged_windows(root, now=now, out=out, closer=window_closer)
         mark_digested_feedback(root, out=out)
         queue_feedback_digest(root, now=now, out=out)
+        try:
+            _bakeoff().sweep(root, now=now, out=out)     # H483: a scored bake-off's other branch goes after a week
+        except Exception:
+            pass
     jobs, order = main_view(root)
     pace, _ = main_pace(root)
     claims = branch_claims(root)
@@ -4046,6 +4077,42 @@ def save_settings(cwd, session, words, out=print, finder=None):
     return 0
 
 
+def _cmd_bakeoff(cwd, argv, opt):
+    args = [a for a in argv[1:] if not a.startswith("--")]
+    if "--cancel" in argv and len(args) == 1:
+        return 0 if _bakeoff().cancel(cwd, args[0]) else 1
+    if len(args) != 3:
+        print("usage: job.py bakeoff <id> <agent:model[:thinking]> <agent:model[:thinking]> | bakeoff <id> --cancel")
+        return 2
+    return 0 if _bakeoff().start(cwd, args[0], args[1:]) else 1
+
+
+def _cmd_bakeoff_review(cwd, argv, opt):
+    args = [a for a in argv[1:] if not a.startswith("--")]
+    if len(args) != 1:
+        print("usage: job.py bakeoff-review <id> [--no-gate]")
+        return 2
+    return 0 if _bakeoff().review(cwd, args[0], run_gate="--no-gate" not in argv) else 1
+
+
+def _cmd_bakeoff_score(cwd, argv, opt):
+    scores, pos, i = {}, [], 1
+    while i < len(argv):
+        a = argv[i]
+        if a == "--pick":
+            i += 2
+        elif re.match(r"^[AB]=", a):
+            scores[a[0]] = a[2:]
+            i += 1
+        else:
+            pos.append(a)
+            i += 1
+    if len(pos) != 2 or not opt("--pick"):
+        print('usage: job.py bakeoff-score <id> A=<n,n,n,n,n> B=<n,n,n,n,n> --pick A|B "<why>"')
+        return 2
+    return 0 if _bakeoff().score(cwd, pos[0], scores, (opt("--pick") or "").upper(), pos[1]) else 1
+
+
 def _cmd_relaunch(cwd, argv, opt):
     if len(argv) < 3:
         print("usage: job.py relaunch <id> <session>")
@@ -4238,6 +4305,19 @@ COMMANDS = {
               "--now launches it at the next poll beside running work, past the pace (P88), still waiting for its",
               "queued-after jobs and for running jobs sharing its files; lock holder or live watcher only"],
              _cmd_send),
+    "bakeoff": (INTEGRATOR_GROUP, "bakeoff <id> <agent:model[:thinking]> <agent:model[:thinking]> | bakeoff <id> --cancel",
+                ["a blind bake-off (H483): build one open job twice from the same main commit, once per contender, one",
+                 "after the other, on bakeoff/<id>-A and -B (which is which stays hidden; a contender at its quota floor",
+                 "waits). tools/bakeoff.py, docs/bakeoffs.md"],
+                _cmd_bakeoff),
+    "bakeoff-review": (INTEGRATOR_GROUP, "bakeoff-review <id> [--no-gate]",
+                       ["both builds side by side with no model or agent named: merge gate, diffstat, files outside",
+                        "Touches, response, and a scoring sheet (1-5 each). Score before the reveal"],
+                       _cmd_bakeoff_review),
+    "bakeoff-score": (INTEGRATOR_GROUP, 'bakeoff-score <id> A=<n,n,n,n,n> B=<n,n,n,n,n> --pick A|B "<why>"',
+                      ["record the scores, reveal who was who with each side's cost, add a row to docs/bakeoffs.md and",
+                       "leave the picked branch ready for MERGE_JOB.py (the other is kept a week, then deleted)"],
+                      _cmd_bakeoff_score),
     "save-settings": (INTEGRATOR_GROUP, 'save-settings <session> "<William\'s words>"',
                       ["commit an edit to tools/hopper_settings.toml on main after checking it reads cleanly (nothing else is",
                        "committed, and not during a merge); the integrator pushes it with the next merge (lock holder or live",

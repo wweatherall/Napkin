@@ -174,3 +174,13 @@ Token use: `../../09_Tools/MEASURE_TOKEN_USE.py` (outside the sandbox).
 - `job.py take` with no job id takes the next Ready job for this session: an integrator never runs it.
 - Shared files that settle themselves: `docs/worker-feedback.md` and `probes/README.md` (git keeps both sides),
   `BOARD.md`'s job table and `docs/dependency-map.md` (rebuilt by integrate.py); `*.patch` keeps its bytes (H418).
+
+## Blind bake-offs
+- When: every so often on a new large job (to see which model builds it best), and on a medium job to see whether a
+  cheaper model will do. A new job only, never a replay. `job.py bakeoff <id> <agent:model> <agent:model>`; the
+  contenders are built one after the other from one main commit, so each build's quota reading is its own.
+- Review with `job.py bakeoff-review <id>`, not `job.py review`: it hides every model and agent name. Fill in its scoring
+  sheet and run `job.py bakeoff-score <id> A=... B=... --pick A|B "<why>"` **before** the reveal: the scores are
+  recorded first, then who was who. Don't look at branch logs, the queue or the usage ledger until you've scored.
+- The score leaves a row in `docs/bakeoffs.md` (commit it) and the picked branch ready for `MERGE_JOB.py`; the other
+  branch goes after 7 days. Details and the table: `docs/bakeoffs.md`.

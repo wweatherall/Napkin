@@ -1690,5 +1690,160 @@ check("two mismatch records print two summary lines naming kind, worst differenc
       and "bounding box moved" in _lines[1] and "def456" in _lines[1], _lines)
 check("--raw prints the JSON as before", len(_raw) == 2 and json.loads(_raw[0])["action"]["kind"] == "move", _raw)
 
+
+# H483: a blind bake-off, on a scratch queue: start, two builds (one per contender, from the same main commit), the blind
+# review (no agent or model name anywhere), the scoring and the reveal, and a normal job left alone.
+import random as _random
+import time as _time
+import bakeoff
+from hopper_settings import load as _load_settings
+
+
+def bk_repo():
+    r = repo()
+    write(r, "docs/handoff/H900-thing.md", "### H900 \u2014 Tooling: a thing\n\nAuthor: x | Date: 2026-12-11 | Status: open | For: medium\n\n"
+          "Touches: notes.md\n")
+    write(r, "docs/handoff/H901-other.md", "### H901 \u2014 Tooling: another\n\nAuthor: x | Date: 2026-12-11 | Status: open | For: medium\n\n"
+          "Touches: other.md\n")
+    write(r, "BOARD.md", "Order: H900 H901\n")
+    sh(r, "git", "add", "-A"); sh(r, "git", "commit", "-qm", "briefs")
+    return r
+
+
+def bk_worker(r, agent, session, text):
+    """What a worker does: take H900, change a file, answer the brief, commit; then the queue says done (as job.py done does)."""
+    lines = []
+    jid = job.take(r, agent, session, out=lines.append)
+    st = job.read_state(job.state_path(r))
+    j = st["jobs"][jid]
+    wt = j["worktree"]
+    write(wt, "notes.md", f"{text}\n")
+    write(wt, "04_Personal_Space/%s-coder/Log.md" % agent, f"{agent} log\\n")
+    brief = os.path.join(wt, "docs/handoff/H900-thing.md")
+    open(brief, "a").write(f"\nResponse \u2014 {agent} ({session}, {j['space']}): {text}. Built by {agent} with Co-Authored-By: {agent}.\n")
+    sh(wt, "git", "add", "-A")
+    sh(wt, "git", "-c", "user.name=" + agent, "commit", "-qm", f"H900: {text}", "-m", f"Co-Authored-By: {agent}")
+    head = sh(wt, "git", "rev-parse", "HEAD").stdout.strip()
+    with job.locked(job.state_path(r)) as st2:
+        st2["jobs"][jid].update(state="done", done=_time.time(), commit=head)
+    bakeoff.after_done(r, jid, out=lines.append)
+    return jid, j, lines, head
+
+
+with patch.dict(os.environ, {"NAPKIN_USAGE_TOOL": ""}), patch.object(job, "USAGE_TOOL", ""):
+    broot = bk_repo()
+    said = []
+    ok = bakeoff.start(broot, "H900", ["gemini:gemini-4-neon-medium", "claude:sonnet:high"], out=said.append, rng=_random.Random(1))
+    st = job.read_state(job.state_path(broot))
+    rec = st["bakeoffs"]["H900"]
+    check("bakeoff: starts, records the main commit and sets the first contender's override",
+          ok and rec["base"] == sh(broot, "git", "rev-parse", "main").stdout.strip()
+          and st["overrides"]["H900"]["agent"] == "gemini" and st["overrides"]["H900"].get("bakeoff")
+          and st["overrides"]["H900"]["model"] == "gemini-4-neon-medium", (said, st.get("overrides")))
+    check("bakeoff: what it prints for starting doesn't say which label is which",
+          not re.search(r"\bA=|\bB=|label|\bA\b.*gemini|\bB\b.*claude", "\n".join(said)), said)
+    low = lambda a: {a: True}
+    cand = job._next_hopper_candidate(broot, st, *job.main_view(broot), job.branch_claims(broot), "all at once",
+                                      low={"gemini": True})
+    check("bakeoff: a contender at its quota floor waits and isn't swapped for another job's route",
+          cand[0] is None or cand[0]["id"] != "H900", cand[0] and cand[0]["id"])
+    cand = job._next_hopper_candidate(broot, st, *job.main_view(broot), job.branch_claims(broot), "all at once", low={})
+    check("bakeoff: with quota the hopper launches the first contender (gemini, its model)",
+          cand[0]["id"] == "H900" and cand[1] == "gemini" and cand[2] == "gemini-4-neon-medium", cand)
+
+    base = rec["base"]
+    write(broot, "notes.md", "main moved after the bake-off began\n")
+    sh(broot, "git", "commit", "-qam", "main moves")
+    jid1, j1, lines1, head1 = bk_worker(broot, "gemini", "gemini-sess-1", "first build")
+    st = job.read_state(job.state_path(broot))
+    rec = st["bakeoffs"]["H900"]
+    check("bakeoff: build 1 branches from the recorded commit, not main's newer tip",
+          sh(broot, "git", "merge-base", rec["built"][0]["branch"], "main").stdout.strip() == base)
+    check("bakeoff: a finished build is renamed bakeoff/<id>-<label> and leaves no queue entry; the next override is set",
+          rec["built"][0]["branch"] in ("bakeoff/h900-A", "bakeoff/h900-B") and "H900" not in st["jobs"]
+          and st["overrides"]["H900"]["agent"] == "claude" and st["overrides"]["H900"]["model"] == "sonnet:high"
+          and rec["phase"] == "building", (rec["built"], st["jobs"], st["overrides"]))
+    check("bakeoff: between the builds the job isn't passed over as claimed by its renamed branch",
+          job.takeable(broot, st, "claude", *job.main_view(broot), claims=job.branch_claims(broot))[0]["id"] == "H900")
+    other = job.takeable(broot, st, "claude", *job.main_view(broot), claims=job.branch_claims(broot))[0]
+    jid2, j2, lines2, head2 = bk_worker(broot, "claude", "claude-ash-0101-000000", "second build")
+    st = job.read_state(job.state_path(broot))
+    rec = st["bakeoffs"]["H900"]
+    check("bakeoff: build 2 also starts from the recorded commit and gets its own worktree",
+          sh(broot, "git", "merge-base", rec["built"][1]["branch"], "main").stdout.strip() == base
+          and rec["built"][1]["worktree"] != rec["built"][0]["worktree"], rec["built"])
+    check("bakeoff: after both builds the job waits for review and the hopper doesn't take it again",
+          rec["phase"] == "review" and "H900" not in st["jobs"]
+          and all((job.takeable(broot, st, a, *job.main_view(broot))[0] or {"id": ""})["id"] != "H900" for a in job.AGENTS))
+    check("bakeoff: the board row says nothing about who built it",
+          "Bake-off: both built" in job.table(broot, st, *job.main_view(broot), _time.time())
+          and "claude" not in job.table(broot, st, *job.main_view(broot), _time.time()).split("H900")[1].split("\n")[0].lower())
+
+    review_out = []
+    ok = bakeoff.review(broot, "H900", out=review_out.append, run_gate=False)
+    text = "\n".join(review_out)
+    words = {w.lower() for w in bakeoff.KNOWN_NAMES} | {w for c in rec["contenders"] for w in re.split(r"[:\s]", c["spec"]) if w}
+    words |= {"gemini-sess-1", "claude-ash-0101-000000", "gemini-coder", "claude-coder", "gemini-4-neon-medium"}
+    leaks = sorted(w for w in words if re.search(r"(?<![A-Za-z0-9])" + re.escape(w) + r"(?![A-Za-z0-9])", text, re.I))
+    check("bakeoff-review: prints both builds and the scoring sheet", ok and "Build A" in text and "Build B" in text
+          and "Scoring sheet" in text and "correctness and tests" in text and "first build" in text and "second build" in text, text)
+    check("bakeoff-review: names no model, agent, session or personal space (every name greps empty)", not leaks, (leaks, text))
+    check("bakeoff-review: the personal-space log files aren't in the diffstat", "04_Personal_Space" not in text and "Log.md" not in text, text)
+    check("bakeoff-review: says the merge gate wasn't run under --no-gate, and a gate runs per build otherwise",
+          "merge gate: not run" in text, text)
+    runs = []
+    with patch.object(bakeoff, "_gate_text", side_effect=lambda r, b, base, runner=None: runs.append(b) or "PASS: GATE PASS"):
+        gate_out = []
+        bakeoff.review(broot, "H900", out=gate_out.append)
+    check("bakeoff-review: the gate runs for each branch, and its verdict shows",
+          sorted(runs) == ["bakeoff/h900-A", "bakeoff/h900-B"] and "merge gate: PASS: GATE PASS" in "\n".join(gate_out), runs)
+
+    bad = []
+    check("bakeoff-score: refuses scores that aren't five numbers of 1-5, and a missing reason",
+          not bakeoff.score(broot, "H900", {"A": "1,2,3", "B": "5,5,5,5,5"}, "A", "x", out=bad.append)
+          and not bakeoff.score(broot, "H900", {"A": "1,2,3,4,9", "B": "5,5,5,5,5"}, "A", "x", out=bad.append)
+          and not bakeoff.score(broot, "H900", {"A": "1,2,3,4,5", "B": "5,5,5,5,5"}, "A", "", out=bad.append), bad)
+    pick = "A"
+    reveal = []
+    ok = bakeoff.score(broot, "H900", {"A": "4,4,5,3,4", "B": "3,3,4,4,2"}, pick, "A's scope was cleaner", out=reveal.append)
+    st = job.read_state(job.state_path(broot))
+    contenders = {c["label"]: c["spec"] for c in rec["contenders"]}
+    rtext = "\n".join(reveal)
+    check("bakeoff-score: reveals who was who after the scores, each with its cost line",
+          ok and f"A: {contenders['A']}" in rtext and f"B: {contenders['B']}" in rtext and rtext.count(" min") >= 2, rtext)
+    doc = open(os.path.join(broot, "docs/bakeoffs.md"), encoding="utf-8").read()
+    check("bakeoff-score: docs/bakeoffs.md gets a table row: job, size, contenders, scores, pick, both costs",
+          "| H900 | medium |" in doc and f"A={contenders['A']}" in doc and "4/4/5/3/4 (=20)" in doc
+          and "A: A's scope was cleaner" in doc and doc.count("\n| 20") == 1, doc)
+    picked_branch = "bakeoff/h900-A"
+    check("bakeoff-score: the picked branch is the job's done branch, ready for MERGE_JOB.py",
+          st["jobs"]["H900"]["state"] == "done" and st["jobs"]["H900"]["branch"] == picked_branch
+          and "H900" not in st.get("overrides", {}), st["jobs"].get("H900"))
+    check("bakeoff-score: a second scoring is refused", not bakeoff.score(broot, "H900", {"A": "1,1,1,1,1", "B": "1,1,1,1,1"}, "B", "y", out=lambda *a: None))
+    check("bakeoff: the unpicked branch is kept now, and deleted after a week (with its worktree)",
+          sh(broot, "git", "rev-parse", "-q", "--verify", "bakeoff/h900-B").returncode == 0
+          and not bakeoff.sweep(broot, now=_time.time() + 6 * 86400, out=lambda *a: None)
+          and bakeoff.sweep(broot, now=_time.time() + 8 * 86400, out=lambda *a: None)
+          and sh(broot, "git", "rev-parse", "-q", "--verify", "bakeoff/h900-B").returncode != 0
+          and sh(broot, "git", "rev-parse", "-q", "--verify", picked_branch).returncode == 0)
+    rc, said = run_integrate(picked_branch, "--as", "tester", "--no-gate") if False else (0, "")
+
+    # A normal job is untouched: H901 takes the ordinary path (agent branch, main as base, plain queue entry).
+    st = job.read_state(job.state_path(broot))
+    check("bakeoff: a normal job has no bake-off record, its override is none and board row is the usual one",
+          "H901" not in st.get("bakeoffs", {}) and bakeoff.board_label(st, "H901") is None and not bakeoff.holds_job(st, "H901"))
+    lines = []
+    nid = job.take(broot, "claude", "claude-plain-1", out=lines.append)
+    st = job.read_state(job.state_path(broot))
+    check("bakeoff: a normal job takes as before: <agent>/<id>-<slug> branch, plain worktree",
+          nid == "H901" and st["jobs"]["H901"]["branch"] == "claude/h901-other"
+          and st["jobs"]["H901"]["worktree"].endswith("/h901"), st["jobs"].get("H901"))
+    check("bakeoff: refusals: same contender twice, an unknown agent, a job that isn't open",
+          not bakeoff.start(broot, "H901", ["claude:sonnet", "claude:sonnet"], out=lambda *a: None)
+          and not bakeoff.start(broot, "H901", ["claude", "bing"], out=lambda *a: None)
+          and not bakeoff.start(broot, "H999", ["claude", "codex"], out=lambda *a: None))
+    shutil.rmtree(os.path.dirname(os.path.dirname(st["jobs"]["H901"]["worktree"])), ignore_errors=True)
+    shutil.rmtree(broot, ignore_errors=True)
+
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary
