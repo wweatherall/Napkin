@@ -52,6 +52,7 @@ var _disk_path := ""
 var _disk_exists := false
 var _disk_mtime := -1
 var _disk_size := -1
+var _disk_md5 := ""
 
 
 func load_from(path: String) -> Dictionary:
@@ -65,9 +66,11 @@ func load_from(path: String) -> Dictionary:
 	if exists:
 		_disk_mtime = FileAccess.get_modified_time(path)
 		_disk_size = FileAccess.get_size(path)
+		_disk_md5 = FileAccess.get_md5(path)
 	else:
 		_disk_mtime = -1
 		_disk_size = -1
+		_disk_md5 = ""
 		return {"values": _values.duplicate(true), "problems": [], "changed": []}
 
 	var f := FileAccess.open(path, FileAccess.READ)
@@ -185,8 +188,9 @@ func load_from(path: String) -> Dictionary:
 
 
 func changed_on_disk(path: String) -> bool:
-	"""Cheap poll (stat only, no read): true when path's existence, modified time or size differs from
-	the last load_from()."""
+	"""Cheap poll: true when path's existence, modified time, size or content differs from the last
+	load_from(). Stat first; the content hash is read only when the stat says "same" (H471: a same-length
+	edit within the clock's one-second step keeps mtime and size). The file is tiny, so that read is cheap."""
 	var exists := FileAccess.file_exists(path)
 	if not _has_disk_state:
 		return exists
@@ -196,7 +200,9 @@ func changed_on_disk(path: String) -> bool:
 		return true
 	if not exists:
 		return false
-	return FileAccess.get_modified_time(path) != _disk_mtime or FileAccess.get_size(path) != _disk_size
+	if FileAccess.get_modified_time(path) != _disk_mtime or FileAccess.get_size(path) != _disk_size:
+		return true
+	return FileAccess.get_md5(path) != _disk_md5
 
 
 func write_defaults(path: String) -> Error:

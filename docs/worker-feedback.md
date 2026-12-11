@@ -995,3 +995,6 @@
 ### 2026-12-11 13:14 — H469 (claude, claude-cherry-1211-125856, first submit)
 - **How was working on this job in our code base?** Brief was clear. Quick runner is quicktest.sh --section rotate; RUN_ONE_TEST.sh times out on quick files.
 - **Any improvements you can think of?** Name quicktest.sh --section <name> in the reading path for viewport/tests/quick files.
+### 2026-12-11 13:21 — H471 (claude, f6df8405-0336-437c-8b63-626e146def99, first submit)
+- **How was working on this job in our code base?** Waiting on a loaded machine: the clock barely moves between polls, so check date before assuming a hang.
+- **Any improvements you can think of?** none

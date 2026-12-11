@@ -425,6 +425,17 @@ func _test_changed_on_disk() -> void:
 	prefs.load_from(p)
 	check("watch after mtime reload: false", not prefs.changed_on_disk(p))
 
+	# H471: identical size AND identical mtime, different content (0.1 -> 0.2 within one second)
+	write_text(p, "{\"tuning\": {\"ZOOM_STEP\": 0.1}}\n")
+	OS.execute("/usr/bin/touch", ["-t", "202001010000", p])
+	prefs.load_from(p)
+	check("watch same stat unchanged: false", not prefs.changed_on_disk(p))
+	write_text(p, "{\"tuning\": {\"ZOOM_STEP\": 0.2}}\n")
+	OS.execute("/usr/bin/touch", ["-t", "202001010000", p])
+	check("watch same size same mtime different content: true", prefs.changed_on_disk(p))
+	prefs.load_from(p)
+	check("watch same-stat edit after reload: false", not prefs.changed_on_disk(p))
+
 
 func _test_write_defaults() -> void:
 	var prefs := Preferences.new()
