@@ -1041,3 +1041,6 @@
 ### 2026-12-11 16:47 — H482 (claude, claude-spruce-1211-163918, first submit)
 - **How was working on this job in our code base?** The brief was clear. One gap: it didn't say rollouts hold a hidden guardian session beside each worker; I found it by listing files.
 - **Any improvements you can think of?** A tools/ script that prints a Codex job's steps and cost split (probes/H482-codex-onboarding/codex_tokens.py) would let the integrator check a job's token use without a measure job.
+### 2026-12-11 17:06 — H483 (claude, claude-ash-1211-165501, first submit)
+- **How was working on this job in our code base?** The brief was clear and the reading path pointed at the right files; the hard part was seeing that the hopper's existing one-launch override could carry each contender, so launch.py and integrate.py needed no change. The branch-claim rule (any branch named after a job blocks a take) was a trap I only found by reading takeable.
+- **Any improvements you can think of?** A tiny scratch-queue fixture helper (repo with a brief, take, commit, mark done) in scratch_repo.py would make queue-flow tests like this one much cheaper to write; the job.py docstring and COMMANDS help repeat each command's text, which is easy to let drift.
