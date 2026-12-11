@@ -1,4 +1,4 @@
-### H425 — Board history step buttons: the amber wave on a click, and clicks before an edit become one action (T323)
+### H425 — Board history step buttons: the amber wave on a click, no lasting red, and clicks before an edit become one action (T323)
 
 Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: open | For: medium
 
@@ -27,14 +27,21 @@ Reading path: `viewport/property_panel.gd` (`_fill_history`, `scrub_to`, `show_s
 `viewport/main.gd` (`_scrub_board`, `_on_selection_changed`, how a sync reply or rejection reaches the panel) →
 `viewport/tests/quick/properties.gd` (`board_history`).
 
-Touches: viewport/property_panel.gd, viewport/document.gd, viewport/main.gd, viewport/tests/quick/properties.gd
+Touches: viewport/property_panel.gd, viewport/document.gd, viewport/main.gd, viewport/tests/quick/properties.gd,
+worker/scenario/99_board_history.py
 
 Request:
 1. **The wave on the clicked button.** A click runs the waves' look across the button's face at once (G01), breathes
    amber while FreeCAD works, and finishes green when the board reaches that step, or red when FreeCAD refuses it,
    leaving the board where it was with the reason in the notice. A red finish then fades back to the grey of a later
-   step (William, 2026-12-10: *"if it comes back red, it can just fade back to gray"*); the broken step keeps
-   H424's red label text and tooltip reason, as now. Use the waves' `REJECT_DUR` for the fade, or say why not. Reuse `waves.gd`'s timing constants and the
+   step (William, 2026-12-10: *"if it comes back red, it can just fade back to gray"*). Use the waves' `REJECT_DUR`
+   for the fade, or say why not.
+3. **No lasting red** (William, 2026-12-10: *"you change something that makes it now possible. It shouldn't still be
+   red."*). A later step is never marked broken ahead of a try: drop H424's red label text, and the notice's
+   standing "<step> no longer fits" line, for steps past the one shown. Red is only the click's answer: the reason
+   shows in the notice after a refused click and goes at the next click or change. Every click is tried afresh
+   (`Model.op_set_board_tip` already recomputes before it judges), so a step that now fits goes green. A step at or
+   before the shown one that FreeCAD can't build (the board itself is broken) keeps its red, as now. Reuse `waves.gd`'s timing constants and the
    palette's colours (amber is "new", red "rejects", `SHOWN_STEP` green); a shader on the button or a drawn fill is
    your choice, say which. Undo/redo moving the green needs no wave.
 2. **Clicks before an edit become one action.** When an ordinary op is added to the list while this visit's run of
@@ -48,6 +55,9 @@ What can fail:
 - Going forward past a broken step: the button ends red, the board stays at the step before, the notice names the
   reason, then the red fades back to grey (`Check: viewport/tests/quick/properties.gd`). Plant the fault first (no
   red on refusal): it must fail.
+- Refused, then fixed: go back to step 1, make an edit that stops step 3 fitting, click 3 (red, fades to grey, no
+  standing red); take that edit back or change it so step 3 fits, click 3 again: green, board at 3
+  (`Check: viewport/tests/quick/properties.gd`, and the worker side in `worker/scenario/99_board_history.py`).
 - "click 3, click 2, cut, click 1, leave": ⌘Z ×3 takes back click 1, the cut (its ops), then 2→4 in one
   (`Check: viewport/tests/quick/properties.gd`).
 - H424's existing `board_history` checks still pass.
