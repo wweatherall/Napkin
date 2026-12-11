@@ -458,7 +458,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T326 | Axis lines break up close in: with the origin behind the camera, the +Y axis draws as a... | Open |
 | T327 | Dashed negative axes: dashes of a definite size and place along the axis (not screen-me... | Open |
 | T328 | Grid snap in an imperial model snaps to imperial steps, not 10 mm (William 2026-12-10 2... | Open |
-| T329 | Follow through on the architecture review of 2026-12-11 (docs/proposals/architecture-re... | Open |
+| T329 | Follow through on the architecture review of 2026-12-11 (docs/proposals/architecture-re... | On the board (H433) |
 
 ## Tunables
 
