@@ -23,6 +23,10 @@ func run() -> void:
 		var gmat := grid.mesh.surface_get_material(0) as ShaderMaterial
 		harness._ok("ground grid has ShaderMaterial hiding axis lines",
 			gmat != null and gmat.shader != null and gmat.shader.code.contains("axis_mask"))
+		# William 2026-12-10 223546: past the axes' end the grid draws its own line along them (none was missing there)
+		harness._ok("grid hides its axis lines only as far as the axes run",
+			gmat != null and is_equal_approx(float(gmat.get_shader_parameter("axis_extent_mm")), Presenter.AXIS_EXTENT),
+			[gmat.get_shader_parameter("axis_extent_mm") if gmat != null else null])
 
 	# Test zoom- and unit-aware grid + fractal dash zoom across 3 zoom levels in mm and inches.
 	var orig_dist: float = m.camera_rig.dist

@@ -27458,3 +27458,253 @@ For the integrator: merge the code and handoff commits together. The baseline co
 Result: 7cb96629; clean job test 1075 viewport and 307 document checks passed, FreeCAD undo untouched 18/18, history rail 12/12 in light and dark; in-memory branching undo with the clickable left history rail
 
 Resolution: merged into main by the integrator, 2026-12-10.
+
+### H430 — Global history, stage 2: the open panel in two more sizes, with pictures, branches and the Now pin (U01, U07)
+
+Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: resolved | For: large
+
+Kind: feature
+Brief effort: files_read=8 questions=0 revisions=0 full=true
+
+Completes: T71 (with H429)
+
+References: U07 (William's panel), U01, U06, H429 (the tree and the rail this builds on), the mock-ups
+`docs/design/undo-tree/claude/` (H427) and `docs/design/undo-tree/gpt/` (H428) and William's comments on them (T323's
+Work list row, in his words), `docs/specs/U01-history.md` ("Panel and commands"). G01, G09, G13, G20.
+
+William, 2026-12-10 (U07, on H427): *"I like the left side and the ability to dock like you had. I think there should
+at least be the option of a transparent edit history. And to have it of different sizes, like different size
+classes. Like we have the ticks at the smallest one. Second one is like a small transparent snapshot of the part of
+the model you were looking at when you applied the tool with the tool that you applied next to it. So tiny little
+like grab of the model and the tool icon that was used on it. And both of them should have a transparent background
+for sure, but also be a bit transparent themselves. Finally, you open up larger, you get a larger picture of the
+model at that point, and you get text. And then maybe you can collapse down the pictures if you want. But I don't
+think that should be necessary. You should be able to just scroll through pretty fast."*
+What he liked, each in his words on T323: H427's Now row and pin (*"an elegant idea"*), its restoring (*"consistent
+with our other behavior"*), rows that read as actions (*"I like that idea a lot"*), highlight-not-filter for a
+selected board (*"compelling"*); H428's tree and Saved badge (*"pretty sweet ... it tells you if your pick is saved
+... It seems pretty tidy ... it doesn't get in your way over the different branching"*).
+
+Today (after H429): the tree is kept in memory and shown as the rail; restore, undo and redo work on it.
+
+Reading path: `viewport/history_tree.gd`, `viewport/history_rail.gd` (H429) → both mock-ups' index.html →
+`viewport/presenter.gd` and `viewport/camera_rig.gd` (the view, for snapshots) → `viewport/icons/` and
+`viewport/tool_registry.gd` (each tool's icon) → `viewport/property_panel.gd` (the step buttons, for the highlight)
+→ `viewport/ui.gd`.
+
+Touches: viewport/history_panel.gd (new), viewport/history_rail.gd (new in H429), viewport/history_tree.gd (new in H429), viewport/ui.gd,
+viewport/main.gd, viewport/property_panel.gd, viewport/presenter.gd, viewport/tests/quick/history_panel.gd (new)
+
+Request:
+1. **Three sizes** (U07), one control moving between them (a click on the rail, a key of your choice, and back):
+   ticks (H429's rail); **small**: one row per action, a small picture of the part of the model in view when the
+   action was made, with the icon of the tool used beside it; **large**: a larger picture of the model at that point
+   and the row's text, with a way to collapse the pictures (not needed to scroll fast). The ticks and small sizes
+   have a transparent background and the rows are a little transparent themselves; the large size may be opaque,
+   with a setting for transparent. Docked **left** by default; it can be docked on the right (H427's control).
+2. **Pictures.** Small: grab the region of the 3D view around what the action changed, when it is made. Large: grab
+   the view when FreeCAD confirms the action (the model at that point). Keep them in memory with a cap (say what
+   and why: count, pixels, bytes); a row whose picture was dropped or never taken shows the tool icon alone. Never
+   slow a tool down to take one (G01): measure the cost per action and report it.
+3. **The tree** (H428's tidiness): the path you're on reads as one solid line; paths you left are quieter and folded
+   to one line ("Path you left · 3 steps") until opened; opening one doesn't restore anything; a click on a row does
+   (amber, then green; refused shows its reason and can't be restored). Going into a branch makes it your path.
+4. **Now** (H427): the current row is filled green; scrolled away, a green pin holds the edge with its label, and a
+   click on it scrolls back without restoring.
+5. **Saved** (H428): a separate badge on the row the saved file holds, not a colour; it moves when a save lands
+   (`on_saved`).
+6. **⇧⌘Z at a fork**: a small chooser beside the rail or panel, the way you came first and picked, so a second ⇧⌘Z
+   carries on (H427's choice); never picks silently (U01).
+7. **Selected board** (H427): rows that changed it get a blue edge (blue is selected, G20); hovering a step button
+   in Properties outlines its row in the panel, and the other way round. No filter.
+8. **Fast scrolling**: hundreds of rows scroll smoothly; build only the rows on screen if you need to. Measure it
+   with 500 actions and report.
+
+What can fail:
+- Each size shows, and the control moves between them; ⌘Z/⇧⌘Z work in every size and with the panel closed
+  (`Check: viewport/tests/quick/history_panel.gd`).
+- A picture is taken per action, cap respected, the oldest dropped first; a tool's commit isn't slower than before
+  by more than you report (`Check: viewport/tests/quick/history_panel.gd`).
+- Branch rows fold and open without restoring; a click restores (`Check: ...history_panel.gd`).
+- The Now pin appears when scrolled away and scrolls back on click, without restoring (`Check: ...history_panel.gd`).
+- Saved badge follows a landed save, and not a newer unsaved row (`Check: ...history_panel.gd`).
+- ⇧⌘Z at a fork opens the chooser, a second ⇧⌘Z takes the way you came (`Check: ...history_panel.gd`).
+- Select a board: its rows get the blue edge; hover a step button: its row is outlined (`Check: ...history_panel.gd`).
+- Screenshots of each size, left and right, light and dark, over a real model: looked at.
+
+Checks:
+- `tools/TEST_YOUR_CODE_FAST.sh`
+- The new quick section and H429's.
+
+Response — Codex, 2026-12-10:
+
+Branch `codex/h430-history-panel`, tested code `f8985433` (implementation `fff3e27d`). History opens from the
+rail chevron or ⌘Y and cycles through ticks, translucent tool-and-thumbnail rows, and detailed action rows.
+The detailed view can hide pictures or use a transparent background. Both open sizes support left and right
+docks, folded branches, the green Now pin, the Saved badge, and Properties cross-highlighting. FreeCAD refusals
+remain visible as diagnostic rows with their reasons after the action is removed from the restorable tree.
+
+The small picture frames the changed geometry from the action-time camera. The large picture uses the
+confirmed model and camera at first confirmation, with transparent margins trimmed for readability. The cache
+keeps up to 48 actions, oldest first, using at most 7.74 MiB of RGBA pixels at 96×56 and 256×144. It renders
+one offscreen picture per frame with up to eight waiting requests. A row uses its tool icon when it aged out,
+had no usable visible geometry, or its picture was skipped when actions or confirmations coalesced.
+
+The clean quick gate passed 1,113 viewport checks, including History panel 38/38 and the H429 rail 12/12,
+plus 307 Document and 18 FreeCAD undo checks. The 500-action replay drew 18 visible rows, with 1.39 ms p95
+for row painting and 11.88 ms p95 from scroll update to draw. In the same run, 250 commits per condition
+measured 35/48 µs p50/p95 with capture off and 38/56 µs with capture on. The capture enqueue averaged
+2.2 µs. Deferred rendering work averaged 0.80 ms per picture across the lane and peaked at 2.08 ms.
+Inspected ticks, small and large on both sides in light and dark over two live boards. The thorough run passed
+its feature tests, viewport suites and field audit. Its Move and Mirror reference differences match those
+recorded on main in H429. No decision IDs added.
+
+Changed from the brief: the Push/Pull floor and Line loop checks assumed automatic redo at a fork; updated those two scenarios to confirm the proposed branch; their geometry assertions still cover the same edits.
+Changed from the brief: added the new scripts and their Godot resource IDs; the commit hook regenerated the dependency map; it reflects the new History panel dependency.
+Behaviour choices: ⌘Y and the rail chevron cycle sizes, and docking and transparency are window settings; U07.
+Behaviour choices: the fork chooser proposes the path just left and accepts a click, Return or a second ⇧⌘Z; U01 and the H427 mock-up.
+For the integrator: H430 uses the existing sync and saved events and keeps revision-to-node tracking in HistoryTree. The save and refusal hooks use the original Touches, which resolved the Document scope question. H431 can proceed with persistence against the combined tree after this merge.
+Result: f8985433; 1,113 quick viewport checks plus the quick feature gate, light/dark visual checks, and a 500-action replay; three History sizes, snapshots, explicit branch redo, and linked Properties highlighting.
+
+Resolution: merged into main by the integrator, 2026-12-10.
+
+### H432 — Worker feedback digest: 10 entries
+
+Author: hopper (generated by tools/job.py) | Date: 2026-12-10 | Status: resolved | For: small
+
+References: P93; G15 (workflow tools get no tests: use finds their bugs).
+
+Today: workers answer two questions when they submit; the answers are in docs/worker-feedback.md. Turn the 10
+entries listed below into recommendations, so the process improves for everyone with as little friction as possible.
+
+Reading path: the listed entries below carry their answers (cut to about 300 characters; the full
+entry is the `###` heading equal to its key in docs/worker-feedback.md), then only the files a recommendation names.
+
+Touches: docs/worker-feedback.md
+
+A small fix's own files are in scope without asking: name them under `Changed from the brief:` (P73).
+
+Request:
+1. Read the listed entries and group them by what they're about (briefs, tools, tests, the gate, the hopper, docs).
+2. Check each point against main as it is now: already fixed, still true, or no longer applies. Say which, with
+   the commit or file that shows it.
+3. In your response, write each live one as a line `For the integrator: <what to change>; <who it helps>;
+   <entries it comes from>`, most useful first.
+4. A change that is a P22 small fix (nothing William would notice, ~30 lines, no protocol or saving) you may make
+   on your branch and name in your response. Anything else stays a recommendation.
+5. Don't mark entries read: the hopper does when this job merges.
+6. Read each listed William feedback bundle with `python3 tools/READ_WILLIAMS_FEEDBACK.py "<name>"`, reproduce it, make the P22 fix if it is one, else write a To-do (`python3 tools/RECORD_A_DECISION.py`) and ask William (`python3 tools/job.py wait`).
+
+Checks: none (G15).
+
+Result line: how many entries you read, how many were already fixed, and how many recommendations you made.
+
+Entries:
+- entry: 2026-12-10 13:00 — H420 (claude, claude-larch-1210-125804, first submit)
+  - **How was working on this job in our code base?** Clear brief; but the worktree started behind main, so H418/H419's entries were missing until I fast-forwarded (the handoff file, untracked, blocked it until removed).
+  - **Any improvements you can think of?** GET_A_JOB could branch a digest job from current main (or check every listed key is present in the worktree's worker-feedback.md) so the entries are there on arrival.
+- entry: 2026-12-10 13:11 — H421 (claude, claude-juniper-1210-130528, first submit)
+  - **How was working on this job in our code base?** Small and clear brief; the planted fault made the count easy to read off the log.
+  - **Any improvements you can think of?** record_invariant already names model and step, so the brief's 'named so a failure says which step' needed nothing new; a brief could note that.
+- entry: 2026-12-10 13:15 — H422 (claude, claude-spruce-1210-131203, first submit)
+  - **How was working on this job in our code base?** Clear, well-scoped brief with line numbers that were right; the new --help check paid for itself on its first run by finding four tools that print help but exit non-zero.
+  - **Any improvements you can think of?** When a brief adds a check over existing tools, say up front that fixes the check turns up in those tools are in scope (P73), so the worker needn't weigh whether to ask.
+- entry: 2026-12-10 13:17 — H423 (claude, claude-birch-1210-131529, first submit)
+  - **How was working on this job in our code base?** Brief was clear and small; the H422 digest line and AGENTS.md's 'Rules for one part live in its guide' told me where duplicates would hurt. Nothing missing.
+  - **Any improvements you can think of?** Fix the two real copies (sync(ops) and Units in AGENTS.md: point to the folder guides) and make the two folder-guide headers agree on AGENTS.md; then this could become a gate at --ratio 0.8 with an allow-list for pointer lines.
+- entry: 2026-12-10 19:39 — H424 (claude, claude-walnut-1210-193027, first submit)
+  - **How was working on this job in our code base?** The brief's reading path and line numbers were exact, and 'plant the fault first' made the merge check honest. One trap: two same-depth square cuts on one face became one pocket (3 steps, not 4), and harness._plank(2) reuses r2/pp2, which clashed w…
+  - **Any improvements you can think of?** harness._fresh could fail a section when any of its scene ops is rejected (the r2 clash passed 46 checks silently). And a tiny tools/check_text_contrast.py (or a --colour flag on check_icon_contrast.py) so 'pass the 3:1 bar for text on it' is one command rath…
+- entry: 2026-12-10 20:01 — H425 (claude, claude-maple-1210-194240, first submit)
+  - **How was working on this job in our code base?** Brief was clear; the two mid-job changes from the integrator arrived cleanly by message and were easy to merge. The scenario's broken-step recipe (a thin board under a fillet) made the viewport test easy to build.
+  - **Any improvements you can think of?** quicktest.sh --section with --appearance light/dark could take both in one run, writing shots to light/ and dark/ folders: looking at both is in most UI briefs and the light run caught a real problem here.
+- entry: 2026-12-10 20:11 — H426 (claude, claude-elm-1210-200556, first submit)
+  - **How was working on this job in our code base?** The brief's reading path was exact and short; Touches named two files that turned out to need no change, which was fine since the brief allowed that.
+  - **Any improvements you can think of?** A scenario helper that builds a board with N named steps and returns its Pad's name for a fresh Session would save each history check from looking up feature names by hand.
+- entry: 2026-12-10 21:53 — H427 (claude, claude-elm-1210-214253, first submit)
+  - **How was working on this job in our code base?** The mid-job brief change (resting state) arrived just before I started drawing, so it cost nothing; it would have hurt an hour later. Reading property_panel.gd's History block first made the green 'Now' choice obvious.
+  - **Any improvements you can think of?** Headless Chrome screenshots of one section were fiddly (no scroll-to-anchor before capture): a tools/shot_page.py that screenshots a page or an element by selector, and checks for console errors, would help every design job.
+- entry: 2026-12-10 21:55 — H428 (codex, 01a26332-b204-73e0-a4c1-8d4e2aecb177, first submit)
+  - **How was working on this job in our code base?** The brief named the exact history and palette sections I needed. William’s update arrived before the interaction was wired, so the collapsed tab could drive the design.
+  - **Any improvements you can think of?** For another offline design job, keep a small browser-check recipe with the job workflow. Testing from file and capturing both states caught layout issues without involving Godot.
+- entry: 2026-12-10 22:34 — H429 (codex, 01a2634b-daac-71f0-b1e3-c372e3cc571b, first submit)
+  - **How was working on this job in our code base?** The branch and rail acceptance checks gave an effective path from the mock-up to a working viewport feature. The stock-frame export already supplied the name the rail needed.
+  - **Any improvements you can think of?** Include old journals with repeated op IDs in the reading path for history work. The existing Push/Pull fixture exposed this compatibility case during the six-lane run.
+
+William's feedback
+- bundle: 2026-12-10 223648
+- bundle: 2026-12-10 223546
+- bundle: 2026-12-10 223452
+- bundle: 2026-12-10 223417
+- bundle: 2026-12-10 223115
+
+Response (claude, claude-ash-1210-223716):
+
+Changed from the brief: viewport/presenter.gd, viewport/tests/quick/axes.gd (P22 fix from William's bundle 223546),
+03_Past_Decisions/ (three To-dos from his bundles, P73). docs/worker-feedback.md untouched (the hopper marks the
+entries read at merge).
+
+Checked against main (56798862), by subject:
+- Briefs: H421 (say when an existing helper already covers a brief's ask): no longer applies, one-off; the brief
+  writer can't know ahead. H422 (a check over existing tools: say its fixes are in scope): already fixed, P73 in
+  BOARD.md:43 and the worker checklist (tools/startup.py:641) cover it. H429 (old journals repeat op IDs): code fixed
+  (7cb96629, test_document.gd checks it); the reading-path point is still true for H431's brief.
+- Tools: H420 (digest worktree behind main): still true in one case: tools/job.py:729-733 starts from origin/main
+  while integrate.py is paused, so entries committed since the last push are missing; this job started on main's tip
+  and had all 10. H423 (guide overlap as a gate): the two real copies are fixed (8d5ef5fc); check_guide_overlap.py
+  finds one left, the folder guides' shared header line (a pointer); the gate is still open. H424 (text contrast):
+  still true, check_icon_contrast.py checks only icons. H425 (light and dark in one run): still true,
+  quicktest.sh:37-47 takes one appearance. H427, H428 (page screenshots, browser-check recipe): still true, nothing in
+  tools/ or docs/design/.
+- Tests: H424 (_fresh passes with a rejected scene op): still true, harness.gd:265-287 never looks at rejections.
+  H426 (scenario helper for a board with N named steps): still true, worker/scenario/context.py has none.
+- Gate, hopper, docs: nothing else.
+
+William's feedback (all five bundles from one session on the new grid, app 6d3de9d3):
+- 223115 "grid lines on the ground look great": nothing to do.
+- 223546 "missing grid line here and here": reproduced from the screenshot: the line circled is the y axis's
+  grid line past the axis's 10 m end (AXIS_EXTENT). The grid shader hides its lines along x=0 and y=0 everywhere
+  (axis_mask) but the axes stop at 10 m, so nothing was drawn there. Fixed (P22): the mask now stops at
+  `axis_extent_mm` (= AXIS_EXTENT). Checked in pixels: past each axis end, main's shot is plain background, the
+  branch's has a grid line; the default view is pixel-identical. Quick section axes checks the shader's extent; on
+  main it errors there (planted).
+- 223417 "a missing grid line in the imperial grid": a different cause. The bundle's rect r2 runs across x=0 at
+  y ~900 mm, so the gap is the y axis itself: close in, with the origin behind the camera, the axis draws as faint
+  broken dots or not at all, and the grid hides its own line there. Reproduced in the quick window (target
+  (0.1, 0, -0.95) m, dist 0.35: no axis; dist 1.0, pitch -30: a broken hair-line). LINE_NEAR 0.006 -> 0.05 changes
+  it but doesn't fix it, so not a small fix: To-do T326.
+- 223452 "snap targets on imperial files should be imperial grid lines": confirmed: Inference.grid is 10 mm in
+  every model; the bundle's rects sit at 160/880 and 20/910 mm, 30 x 130 mm, in a fractional-inch model. To-do
+  T328; asked William which step.
+- 223648 dashed negative axes "more joined until you get closer ... a definite size and location ... constant line
+  thickness": today's dashes (H398, T316) are measured in screen pixels, so they slide and resize as you zoom.
+  To-do T327; asked William to confirm the reading before a draft (C13).
+
+Not mine: quick section axes "X axis snaps at +5 m" fails on main too when the section runs alone
+(`quicktest.sh --section axes`: 5020 mm, wants within 10); it passes in some runs, so it depends on the view.
+
+For the integrator: tools/job.py take: for a digest job, after the worktree is made, check every `- entry:` key is
+a heading in its docs/worker-feedback.md and fast-forward to local main if not (~10 lines at job.py:733); saves
+digest workers a confused start; H420.
+For the integrator: harness._fresh fails the section when one of its own ops is in `m.doc.rejected_ids` after
+`_wait_confirm` (a section that wants a rejection passes `expect_reject`); a clash like H424's r2/pp2 then shows
+up instead of passing 46 checks; every viewport test writer; H424.
+For the integrator: put "legacy journals repeat op IDs (test_document.gd's legacy fixture, 7cb96629)" in H431's
+reading path; it builds history across restarts; H429.
+For the integrator: tools/shot_page.py: headless Chrome shot of an HTML page or one element by selector (scrolled
+into view), failing on console errors; plus a two-line recipe in docs/design/; every mock-up job; H427, H428.
+For the integrator: quicktest.sh --appearance both: run the section twice into <shots>/light and <shots>/dark; most
+UI briefs ask for both; H425.
+For the integrator: a scenario helper `board_with_steps(ctx, n)` returning the board's ops and its Pad's name;
+history checks stop looking up feature names by hand; H426.
+For the integrator: check_icon_contrast.py --colour <fg> --on <bg> for one text/background pair against 3:1 or
+4.5:1; H424.
+For the integrator: once the folder guides' shared header line is allowed, run check_guide_overlap.py at
+--ratio 0.8 in the doc checks with an allow-list for pointer lines; H423.
+
+Result: read 10 entries and 5 William bundles; 1 point already fixed (H422), 1 partly (H423's copies), 2 no longer
+apply (H421, H429's code); 8 recommendations; 1 William fix made (grid line past the axes' end), 3 To-dos
+(T326..3), 2 questions to William (asked by job.py wait; no answer in its window, so they ride on T327 and
+T328). Quick test: 1076 passed, 0 failed.
+
+Resolution: merged into main by the integrator, 2026-12-10.

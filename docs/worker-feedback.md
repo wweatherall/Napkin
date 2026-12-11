@@ -866,3 +866,6 @@
 ### 2026-12-10 23:17 — H431 (claude, 8a291108-3912-458a-8b5f-1a6e16e3f209, first submit)
 - **How was working on this job in our code base?** The brief was clear and its reading path was exactly right; the 'plant the fault first' line made the check honest on both sides. One surprise: the last sync on FakeClient isn't the one carrying the newest state while an earlier one is in flight, so a test should read d.oplog() instead; worth a line in test_document's header.
 - **Any improvements you can think of?** A tiny helper in scenario/context.py for 'make a model, save, reopen' around a raw Session (several 99_ files hand-roll it), and a note in worker/CLAUDE.md that a sync after a FreeCAD edit needs ctx.not_checking() under deep checks (I hit it once more here).
+### 2026-12-10 23:02 — H432 (claude, claude-ash-1210-223716, first submit)
+- **How was working on this job in our code base?** Clear brief; William's five bundles were one grid session, and the bundle's ops.json (rects at 10 mm steps, one crossing x=0) located both 'missing line' causes faster than the screenshots did.
+- **Any improvements you can think of?** READ_WILLIAMS_FEEDBACK.py could print the camera (target, yaw, pitch, dist) in State and fold repeated replay lines ('scrolled up x40'), so a view can be reproduced and the note isn't buried under 200 scroll lines.
