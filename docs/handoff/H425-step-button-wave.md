@@ -41,7 +41,8 @@ Request:
    standing "<step> no longer fits" line, for steps past the one shown. Red is only the click's answer: the reason
    shows in the notice after a refused click and goes at the next click or change. Every click is tried afresh
    (`Model.op_set_board_tip` already recomputes before it judges), so a step that now fits goes green. A step at or
-   before the shown one that FreeCAD can't build (the board itself is broken) keeps its red, as now. Reuse `waves.gd`'s timing constants and the
+   before the shown one should never be broken: H426 (queued after this job) rolls the board back to its last
+   working step instead (William, 2026-12-10). Until then, leave H424's red for that case as it is. Reuse `waves.gd`'s timing constants and the
    palette's colours (amber is "new", red "rejects", `SHOWN_STEP` green); a shader on the button or a drawn fill is
    your choice, say which. Undo/redo moving the green needs no wave.
 2. **Clicks before an edit become one action.** When an ordinary op is added to the list while this visit's run of
