@@ -1,6 +1,6 @@
 ### H436 — Window cleanup 1b: one owner for the status line (architecture plan Phase 1b)
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H435) | For: medium
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: medium
 
 Kind: refactor
 Brief effort: files_read=8 questions=0 revisions=0 full=true

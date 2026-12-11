@@ -1,6 +1,6 @@
 ### H437 — Window cleanup 2a: drafts come from the action, piloted on Push/Pull, then Move (architecture plan Phase 2a)
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H435) | For: medium, codex
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: medium, codex
 
 Kind: refactor
 Brief effort: files_read=8 questions=0 revisions=0 full=true
