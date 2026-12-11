@@ -1,14 +1,13 @@
 {
  "viewport/main.gd": {
   "changed_with": {
-   "viewport/document.gd": 2,
-   "viewport/presenter.gd": 4,
+   "viewport/presenter.gd": 3,
+   "viewport/profiles.gd": 2,
    "viewport/property_panel.gd": 2,
-   "viewport/test_tool_context.gd": 3,
-   "viewport/tests/quick/properties.gd": 2
+   "viewport/tests/quick/properties.gd": 2,
+   "viewport/tools/rotate_tool.gd": 2
   },
   "missed_in": [
-   "H437",
    "H449",
    "H450",
    "H451",
