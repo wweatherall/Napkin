@@ -89,6 +89,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -96,6 +97,7 @@ sys.path.insert(0, HERE)
 import handoff
 
 DEADLINE = 30 * 60          # seconds with no beat before a job in progress is stale (P24, tunable)
+QUIET_NOTE = 60             # `job.py run` says what is running each minute (H476)
 HUNG_AFTER = 10 * 60        # a process from the worktree older than this looks hung (tunable)
 IDLE_LAUNCH = 5 * 60       # seconds a launched, untaken worker's process may sit without using any CPU before it is relaunched (H321)
 LAUNCH_TIMEOUT = 10 * 60    # seconds a launched worker has to take its job before the hopper wakes (H185)
@@ -630,8 +632,10 @@ def running_note(job, procs=None):
         procs = []
     if not procs:
         return ""
-    _, age, cmd = max(procs, key=lambda p: p[1])
-    m = re.search(r"[\w./-]*test_\w+\.\w+|[\w./-]*scenario/\w+\.py|lane \d+/\d+", cmd)
+    pattern = r"[\w./-]*test_\w+\.\w+|[\w./-]*scenario/\w+\.py|lane \d+/\d+"
+    tests = [p for p in procs if re.search(pattern, p[2])]       # H476: name the test, not the runner around it
+    _, age, cmd = max(tests or procs, key=lambda p: p[1])
+    m = re.search(pattern, cmd)
     return f"; in {(m.group(0) if m else cmd[:80])} for {age // 60} min"
 
 
@@ -952,7 +956,19 @@ def run(cwd, cmd, limit=None, out=print):
         out(f"run: can't start {cmd[0]}: {e}")
         return 127
     try:
-        rc = p.wait(timeout=limit)
+        started = time.time()
+        while True:
+            left = limit - (time.time() - started)
+            if left <= 0:
+                raise subprocess.TimeoutExpired(cmd, limit)
+            try:
+                rc = p.wait(timeout=min(QUIET_NOTE, left))
+                break
+            except subprocess.TimeoutExpired:
+                if time.time() - started >= limit:
+                    raise
+                note = running_note({"worktree": toplevel(cwd)})
+                out(f"still running after {int(time.time() - started) // 60} min{note or ''}")
     except subprocess.TimeoutExpired:
         for sig, grace in ((signal.SIGTERM, 5), (signal.SIGKILL, 5)):
             try:
@@ -1120,9 +1136,18 @@ PROGRESS_PREFIXES = ("gate: ", "quick: ", "full: ")
 
 def stream_command(cmd, cwd, out=print):
     """Run cmd with stderr merged into stdout, relaying progress lines live and returning (rc, full output)."""
-    lines = []
+    lines, last = [], [time.time()]
+    done = threading.Event()
+
+    def quiet_note():            # H476: a minute without output: say which test is running and for how long
+        while not done.wait(QUIET_NOTE):
+            if time.time() - last[0] >= QUIET_NOTE:
+                text = f"quiet for {int(time.time() - last[0]) // 60} min{running_note({'worktree': cwd}) or ''}"
+                print(text, flush=True) if out is print else out(text)
     with subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1) as p:
+        threading.Thread(target=quiet_note, daemon=True).start()
         for line in p.stdout:
+            last[0] = time.time()
             lines.append(line)
             if line.startswith(PROGRESS_PREFIXES):
                 text = line.rstrip("\r\n")
@@ -1131,6 +1156,7 @@ def stream_command(cmd, cwd, out=print):
                 else:
                     out(text)
         rc = p.wait()
+        done.set()
     return rc, "".join(lines)
 
 
@@ -1506,12 +1532,28 @@ def print_digest_mismatches(brief, out):
         out(f"{missing} listed mismatch records are missing from {MISMATCH_FILE}")
 
 
-def mismatches(cwd, out=print):
+MISMATCH_TOLERANCE_MM = 0.01    # viewport/mismatch_log.gd MISMATCH_TOLERANCE_MM
+
+
+def mismatch_summary(line):
+    """H476: one line for a mismatch record: action kind, worst bound difference against the tolerance, app commit."""
+    row = json.loads(line)
+    worst = None
+    try:
+        pairs = zip(row["predicted"]["bounds_mm"], row["freecad"]["bounds_mm"])
+        worst = max(abs(float(a) - float(b)) for a, b in pairs)
+    except (KeyError, TypeError, ValueError):
+        pass
+    diff = f"worst bound difference {worst:.3g} mm" if worst is not None else "; ".join(map(str, row.get("differences") or [])) or "no bounds"
+    return f"{row['action']['kind']}: {diff} (tolerance {MISMATCH_TOLERANCE_MM} mm); app {row.get('app_commit', '?')}"
+
+
+def mismatches(cwd, out=print, raw=False):
     with state_read(state_path(cwd), readonly=True) as st:
         seen = set(st.get("feedback_read", []))
     for key, _, line in read_mismatches():
         if key not in seen:
-            out(line)
+            out(line if raw else mismatch_summary(line))
     return 0
 
 
@@ -4155,9 +4197,9 @@ COMMANDS = {
     "digest": (INTEGRATOR_GROUP, 'digest [add "<line>" | --clear]',
                ["show (or append to / clear) what the integrator did on William's standing permissions (P79, P80)"],
                _cmd_digest),
-    "mismatches": (INTEGRATOR_GROUP, "mismatches",
-                   ["print unread viewport prediction mismatches as JSON lines"],
-                   lambda cwd, argv, opt: mismatches(cwd)),
+    "mismatches": (INTEGRATOR_GROUP, "mismatches [--raw]",
+                   ["print unread viewport prediction mismatches, one line each (--raw: the JSON lines)"],
+                   lambda cwd, argv, opt: mismatches(cwd, raw="--raw" in argv)),
     "feedback-read": (INTEGRATOR_GROUP, "feedback-read",
                       ["mark all current docs/worker-feedback.md entries read"],
                       lambda cwd, argv, opt: 0 if feedback_read(cwd) else 1),
