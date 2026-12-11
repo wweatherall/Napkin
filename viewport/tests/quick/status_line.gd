@@ -39,6 +39,23 @@ func run() -> void:
 	await _save()
 	await _length()
 	await _restart()
+	var writers := _status_writers("res://", RegEx.create_from_string(
+		"\\b(?:ui_sync|status\\s*\\.\\s*label)\\s*\\.\\s*"
+		+ "(?:text\\s*\\+?=(?!=)|(?:set_text|add_theme_color_override|remove_theme_color_override)\\s*\\()"))
+	harness._ok("only status.gd writes the status line", writers.is_empty(), writers)
+
+
+func _status_writers(path: String, assignment: RegEx) -> Array[String]:
+	var writers: Array[String] = []
+	for file in DirAccess.get_files_at(path):
+		var script := path.path_join(file)
+		if file.ends_with(".gd") and script != "res://status.gd" \
+				and assignment.search(FileAccess.get_file_as_string(script)) != null:
+			writers.append(script)
+	for folder in DirAccess.get_directories_at(path):
+		if not folder.begins_with("."):
+			writers.append_array(_status_writers(path.path_join(folder), assignment))
+	return writers
 
 
 func _open() -> void:
@@ -50,7 +67,7 @@ func _open() -> void:
 	_line("failed open is red", "✗ couldn't open %s: test failure" % missing, ERROR)
 
 	m.switch_model(m.out_dir.path_join("quick_status_open.FCStd"), true)
-	_line("opening after an error inherits its red", "opening quick_status_open.FCStd", ERROR)
+	_line("a new open clears the previous error colour", "opening quick_status_open.FCStd")
 	m.test_delay_ms = 250
 	if not await harness._wait_model(): return
 	_line("opening a model proceeds to amber while loading history", "● draft - FreeCAD catching up (0 ops)", WAITING)
@@ -69,8 +86,8 @@ func _save() -> void:
 	m.prompts.request_close()
 	_line("closing with actions pending shows the save message", "saving quick_status_open.FCStd before closing…", ERROR)
 	var closed: bool = await harness.until(func(): return m.prompts.close_done)
-	harness._ok("confirmation takes the line during a closing save",
-		at_confirmation == [_confirmed(), CONFIRMED], at_confirmation)
+	harness._ok("the closing save keeps the line while actions are confirmed",
+		at_confirmation == ["saving quick_status_open.FCStd before closing…", ERROR], at_confirmation)
 	harness._ok("the separate save indicator goes from Saving to Saved",
 		closed and m.saved_shown == ["Saving…", "Saved"] and not m.ui_saved.has_theme_color_override("font_color"),
 		m.saved_shown)
@@ -79,10 +96,13 @@ func _save() -> void:
 	m.test_delay_ms = 250
 	m.sync()
 	m.prompts.request_close()
+	m.prompts.close_choice("cancel")
+	_line("canceling clears a closing save message", "")
+	m.prompts.request_close()
 	m._say_rejection("test refusal")
 	_line("a rejection takes the line in red", "✗ rejected test refusal", ERROR)
 	m.prompts.close_choice("cancel")
-	_line("canceling the close clears the rejection but keeps its red", "", ERROR)
+	_line("canceling the close leaves the rejection visible", "✗ rejected test refusal", ERROR)
 	if await harness._wait_confirm():
 		_line("the retained rejection is red again after the worker confirms", "✗ rejected test refusal", ERROR)
 	m.reject_note = ""
@@ -100,7 +120,7 @@ func _length() -> void:
 	var during_sync := []
 	m.doc.sync_started.connect(func(): during_sync.assign(_sample()), CONNECT_ONE_SHOT)
 	_type("1ft^1")
-	_line("worker length evaluation inherits the last confirmation's green", "Evaluating length…", CONFIRMED)
+	_line("worker length evaluation clears the last confirmation's green", "Evaluating length…")
 	var evaluated: bool = await harness.until(func(): return m.length_pending.is_empty())
 	if await harness._wait_confirm():
 		harness._ok("an evaluated length produces an amber draft",
@@ -110,14 +130,14 @@ func _length() -> void:
 	_type("badlength")
 	var declined: bool = await harness.until(func(): return m.length_pending.is_empty())
 	harness._ok("the worker returns the invalid length", declined)
-	_line("the length error inherits the last confirmation's green", BAD_LENGTH, CONFIRMED)
+	_line("the worker's length error is red", BAD_LENGTH, ERROR)
 
 	_type("badlength")
 	m._say_rejection("keep this refusal visible")
 	_line("the rejection takes the line during a length request", "✗ rejected keep this refusal visible", ERROR)
 	declined = await harness.until(func(): return m.length_pending.is_empty())
 	harness._ok("the second length answer arrived", declined)
-	_line("the late length error replaces the rejection", BAD_LENGTH, ERROR)
+	_line("the late length error leaves the rejection visible", "✗ rejected keep this refusal visible", ERROR)
 	m.reject_note = ""
 	m.last_reject_note = ""
 
@@ -126,7 +146,11 @@ func _restart() -> void:
 	# Let the client report the lost link before the process watcher starts the replacement.
 	var pid: int = m.worker.worker_pid
 	m.worker._worker_check = 1000.0
-	harness._ok("the quick test can stop its own worker", pid > 0 and OS.kill(pid) == OK, pid)
+	var stopped: bool = pid > 0 and OS.kill(pid) == OK
+	harness._ok("the quick test can stop its own worker", stopped, pid)
+	if not stopped:
+		m.worker._worker_check = 0.0
+		return
 	var lost: bool = await harness.until(func(): return not m.client.connected)
 	harness._ok("the client notices the lost link", lost)
 	_line("the lost link is red", "● lost the FreeCAD worker - reconnecting", ERROR)

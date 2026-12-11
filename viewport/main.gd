@@ -2,7 +2,7 @@ extends Node3D
 ## Napkin: tool-first viewport. Records an op log; FreeCAD (worker) catches up.
 ## Model space = Z-up millimetres (what the op log uses). Godot space = Y-up metres.
 ##
-## Composition root: scene nodes, labels (ui_hint, ui_sync, ui_tip, ui_saved), m.cam, input dispatch to keys.gd /
+## Composition root: scene nodes, labels (ui_hint, ui_tip, ui_saved), status, m.cam, input dispatch to keys.gd /
 ## camera_rig.gd, tool picking, model switching, rejection wave/status glue, and legacy m.* forwarders (_lines,
 ## _begin_wave, draft_bboxes, force_reject_next, selection property forwarders). Runtime-loads tools and tests
 ## while those preload Main, avoiding preload cycles; tool_context, tool_geometry, inference and appearance never
@@ -11,6 +11,7 @@ extends Node3D
 ## switch_model, _request_properties, _on_properties, _edit_property.
 
 const Palette := preload("res://palette.gd")
+const Status := preload("res://status.gd")
 const WorkerClient := preload("res://worker_client.gd")
 const Geo := preload("res://tool_geometry.gd")
 const Inference := preload("res://inference.gd")
@@ -29,6 +30,7 @@ const SNAP_PX := Inference.SNAP_PX
 # names forward to it; the ops setter installs a list for loading and tests.
 const Document := preload("res://document.gd")
 var doc: Document = Document.new()
+var status := Status.new()
 var appearance = load("res://appearance.gd").new(doc, _beside_project)
 var ops: Array:
 	get: return doc.ops
@@ -180,7 +182,8 @@ var properties_request := 0
 var properties_seq := -1
 
 var ui_hint: Label
-var ui_sync: Label
+var ui_sync: Label:                  # status label used by the test harness and recorded suites
+	get: return status.label
 var ui_tip: Label
 var ui_saved: Label                 # quiet 'Saving…' / 'Saved' (Q22): the wave means accepted, this means on disk
 var saved_shown: Array = []         # tests: what the indicator has said, in order (T45: fast saves can't be missed)
@@ -243,6 +246,7 @@ func _read_args(args: PackedStringArray) -> int:
 
 # ---------------- setup ----------------
 func _ready() -> void:
+	var status_label := status.create_label()
 	appearance.status.connect(_say_status)
 	appearance.library_loaded.connect(menus.build_materials_menu)
 	appearance.wood_selected.connect(menus.update_wood_checks)
@@ -271,15 +275,18 @@ func _ready() -> void:
 	ui.run_menu = menus.run
 	ui.feedback_open = feedback.is_open
 	history.document = doc
+	history.live_preferences = live_prefs
 	history.presenter = pres
+	history.status = status
 	history.reload_units = measure.on_reloaded
 	history.format_length = measure.format_length
+	measure.status = status
 	pres.history_source_camera = cam
 	pres.bodies_root = bodies_root
 	pres.history_document = doc
 	pres.history_affected = _history_affected
 	ui.make_ui(doc, restore_history, history.action_label, mat_draft.albedo_color,
-		_history_affected, pres.history_picture)
+		_history_affected, pres.history_picture, status_label)
 	var global_history = ui.model_history_panel
 	global_history.redo_chosen.connect(_redo_history_choice)
 	global_history.row_hovered.connect(_outline_property_step)
@@ -315,7 +322,7 @@ func _ready() -> void:
 	doc.op_added.connect(func(op: Dictionary):
 		if not doc.BOARD_HISTORY_OPS.has(op.get("type", "")) and properties_panel != null: properties_panel.edited())
 	measure.mismatch_log = history.mismatch_log
-	doc.sync_failed.connect(history._on_sync_failed)
+	doc.sync_failed.connect(status.sync_failed)
 	doc.save_changed.connect(ui.update_saved)
 	prompts.name = "SavePrompts"
 	add_child(prompts)
@@ -796,16 +803,14 @@ func _show_siblings(bid: String) -> void:
 
 
 func _say_status(txt: String) -> void:
-	ui_sync.text = doc.readable_ids(txt)
-	ui_sync.remove_theme_color_override("font_color")
+	status.note(txt)
 
 
 func _say_rejection(txt: String) -> void:
 	reject_note = txt
 	last_reject_note = txt
 	feedback.record_rejection(txt)
-	ui_sync.text = "✗ rejected " + doc.readable_ids(txt)
-	ui_sync.add_theme_color_override("font_color", Color(0.75, 0.1, 0.1))
+	status.rejection(txt)
 
 
 # ---------------- snapping visuals (the engine is inference.gd) ----------------
@@ -912,7 +917,7 @@ func restore_history(node: String) -> void:
 	if node == doc.model_history_tree.current or not doc.model_history_tree.restorable(node): return
 	set_tool(tool)   # leave the unfinished gesture before changing its model
 	if doc.restore(node):
-		ui_sync.text = "● Restoring history… (%d ops)" % ops.size()
+		status.waiting("● Restoring history… (%d ops)" % ops.size())
 
 
 func _rebuild_rect_drafts() -> void: history._rebuild_rect_drafts()
@@ -920,7 +925,7 @@ func sync() -> void: history.sync()
 func _on_worker(resp: Dictionary) -> void:
 	if resp.get("cmd") == "hello":
 		if not resp.get("ok", false) or worker.worker_of(resp, client.port) == "" or not Units.set_facts(resp.get("facts")):
-			worker.say_worker("✗ couldn't load shared facts from the FreeCAD worker")
+			status.worker_message("✗ couldn't load shared facts from the FreeCAD worker")
 			return
 		var contracts = resp.get("op_contracts")
 		if contracts is Dictionary:
@@ -969,7 +974,6 @@ func _on_answered(resp: Dictionary) -> void:
 	sel.update_level_paths(result.get("level_paths", {}))
 
 
-func _on_sync_failed(error: String) -> void: history._on_sync_failed(error)
 static func _ops_key(list: Array) -> String: return Document.ops_key(list)
 
 
@@ -1008,7 +1012,7 @@ func _on_rejected(o: Dictionary, w, drop_now: Array) -> void:
 
 
 # ---------------- the FreeCAD worker (T6) ----------------
-var worker = load("res://worker_process.gd").new(self)
+var worker = load("res://worker_process.gd").new(self, status)
 var _first_open := true
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
@@ -1021,7 +1025,7 @@ func _send_open() -> void:
 
 func _on_link_down() -> void:
 	if worker.worker_pid > 0 or opened:
-		worker.say_worker("● lost the FreeCAD worker - reconnecting")
+		status.worker_message("● lost the FreeCAD worker - reconnecting")
 
 
 func _on_link_up(first: bool) -> void:
@@ -1035,7 +1039,7 @@ func _exit_tree() -> void:
 	worker.shutdown_worker()
 
 
-var prompts = load("res://save_prompts.gd").new(self)
+var prompts = load("res://save_prompts.gd").new(self, status)
 
 
 func _notification(what: int) -> void:
@@ -1045,7 +1049,7 @@ func _notification(what: int) -> void:
 
 # ---------------- model files (model_files.gd, T8) ----------------
 const SETTINGS := ModelFiles.SETTINGS
-var files := ModelFiles.new(self)
+var files := ModelFiles.new(self, status)
 var _model_before: String:
 	get: return files._model_before
 	set(v): files._model_before = v
@@ -1103,7 +1107,7 @@ func _run_drawing_script() -> void:
 	has neither Qt nor CairoSVG). It takes ~1 s, so it runs beside the window (G01) and the status line says when
 	it's done."""
 	if drawing_script == "":
-		ui_sync.text = "no drawing script to write the PDF (--drawing=<path to drawing.py>)"
+		status.drawing("no drawing script to write the PDF (--drawing=<path to drawing.py>)")
 		return
 	var python := "python3"
 	if worker.freecad_path != "" and FileAccess.file_exists(worker.freecad_path.get_base_dir().path_join("python")):
@@ -1112,9 +1116,9 @@ func _run_drawing_script() -> void:
 	var outdir := out_dir                   # this model's, even if the window switches model meanwhile
 	var proc := OS.execute_with_pipe(python, [drawing_script, outdir, model_path], false)
 	if proc.is_empty():
-		ui_sync.text = "✗ drawing failed: couldn't start %s" % python
+		status.drawing("✗ drawing failed: couldn't start %s" % python)
 		return
-	ui_sync.text = "… making the drawing"
+	status.drawing("… making the drawing")
 	while OS.is_process_running(proc.pid):
 		await get_tree().create_timer(0.05).timeout
 	var code := OS.get_process_exit_code(proc.pid)
@@ -1123,11 +1127,11 @@ func _run_drawing_script() -> void:
 	var ms := Time.get_ticks_msec() - t0
 	if code != 0:
 		var lines := err.split("\n") if err != "" else said.split("\n")
-		ui_sync.text = "✗ drawing failed: %s" % lines[lines.size() - 1]
+		status.drawing("✗ drawing failed: %s" % lines[lines.size() - 1])
 	elif FileAccess.file_exists(outdir.path_join("drawing.pdf")):
-		ui_sync.text = "✓ drawing written to %s/drawing.pdf (%d ms)" % [outdir, ms]
+		status.drawing("✓ drawing written to %s/drawing.pdf (%d ms)" % [outdir, ms])
 	else:
-		ui_sync.text = "✓ %s (%d ms)" % [said.trim_prefix("DRAWING: "), ms]
+		status.drawing("✓ %s (%d ms)" % [said.trim_prefix("DRAWING: "), ms])
 
 
 # ---------------- input ----------------

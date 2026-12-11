@@ -680,7 +680,7 @@ func _make_toolbar_hint(parent: Control, bar_color: Color) -> void:
 
 
 func make_ui(document, restore_history: Callable, action_label: Callable, amber: Color,
-		affected: Callable, picture: Callable) -> void:
+		affected: Callable, picture: Callable, status_label: Label) -> void:
 	dark = DisplayServer.is_dark_mode_supported() and DisplayServer.is_dark_mode()
 	for a in OS.get_cmdline_user_args():
 		if a == "--appearance=light": dark = false
@@ -786,10 +786,8 @@ func make_ui(document, restore_history: Callable, action_label: Callable, amber:
 	_status.add_child(srow)
 	m.ui_hint = Label.new(); m.ui_hint.theme_type_variation = "Quiet"; m.ui_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	m.ui_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; m.ui_hint.clip_text = true
-	m.ui_sync = Label.new(); m.ui_sync.theme_type_variation = "Quiet"; m.ui_sync.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	m.ui_sync.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; m.ui_sync.clip_text = true
 	m.ui_saved = Label.new(); m.ui_saved.theme_type_variation = "Quiet"
-	srow.add_child(m.ui_hint); srow.add_child(m.ui_sync); srow.add_child(m.ui_saved)
+	srow.add_child(m.ui_hint); srow.add_child(status_label); srow.add_child(m.ui_saved)
 	m.measure.name = "MeasureBox"
 	m.measure.m = m
 	m.measure.ui = self

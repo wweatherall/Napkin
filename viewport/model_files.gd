@@ -5,14 +5,17 @@ extends RefCounted
 ## Entry points: _beside_project, _last_model, _remember_model, _out_for, _set_title, switch_model, _reset_model_state.
 
 const SETTINGS := "user://settings.cfg"
+const Status := preload("res://status.gd")
 
-var m                               # main.gd: doc, pres, sel, measure, prompts, tools, ui_sync, marker, ...
+var m                               # main.gd: doc, pres, sel, measure, prompts, tools, marker, ...
+var status: Status
 var out_root := ""                  # each model's outputs go in a folder of their own under here
 var _model_before := ""             # the model this window had before an Open (to go back if it's taken)
 
 
-func _init(main = null) -> void:
+func _init(main = null, status_line: Status = null) -> void:
 	m = main
+	status = status_line
 
 
 # Napkin works on one FreeCAD file at a time. File > New / Open switch files without restarting; the last
@@ -65,7 +68,7 @@ func switch_model(path: String, fresh := false) -> void:
 	DirAccess.make_dir_recursive_absolute(m.out_dir)
 	_set_title()
 	m.doc.open(path, fresh)
-	m.ui_sync.text = "opening %s" % path.get_file()
+	status.quiet("opening %s" % path.get_file())
 
 
 func _reset_model_state() -> void:

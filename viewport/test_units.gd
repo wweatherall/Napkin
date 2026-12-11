@@ -7,6 +7,7 @@ const WorkerData := preload("res://tests/worker_data.gd")
 const Tool = preload("res://tools/tool.gd")
 const Polygon = preload("res://tools/polygon_tool.gd")
 const MeasureBox = preload("res://measure_box.gd")
+const Status = preload("res://status.gd")
 const Document = preload("res://document.gd")
 var passed := 0
 var failed := 0
@@ -39,7 +40,6 @@ class FakeMain:
 	var seq := 0
 	var tool := "push"
 	var tools := {}
-	var ui_sync := {"text": ""}
 	var menus := FakeMenus.new()
 
 
@@ -318,6 +318,9 @@ func _measure_box_units_lifecycle() -> void:
 	var mb := MeasureBox.new(); made.append(mb)
 	mb.m = fm
 	mb.init_units(cfg, Units.DEFAULT_SPEC)
+	mb.status = Status.new()
+	var status_label := mb.status.create_label()
+	made.append(status_label)
 	check("fresh MeasureBox starts in fractional inches at 1/16\"", mb.units == "in-frac:1/16")
 
 	# New model: open reply has no units -> keeps last-used/default without locking or sending set_units (I67).
@@ -333,16 +336,16 @@ func _measure_box_units_lifecycle() -> void:
 	mb.apply()
 	check("fresh install bare length prompts without committing and leaves units unlocked (I70)",
 		ft.last_typed == "" and not mb.units_explicit and client.by_cmd("set_units").is_empty()
-		and fm.ui_sync.text == MeasureBox.FIRST_UNIT_PROMPT, [ft.last_typed, mb.units_explicit, fm.ui_sync.text])
+		and status_label.text == MeasureBox.FIRST_UNIT_PROMPT, [ft.last_typed, mb.units_explicit, status_label.text])
 	# Also for a FreeCAD-evaluated bare expression on a fresh install.
-	fm.ui_sync.text = ""
+	mb.status.quiet("")
 	mb.vcb = "sqrt(4) * foo"
 	mb.apply()
 	var fresh_bare_id: int = client.by_cmd("length").back()["request_id"]
 	mb.on_length({"cmd": "length", "request_id": fresh_bare_id, "ok": true, "values": [254.0]})
 	check("fresh install FreeCAD-evaluated bare length prompts without committing (I70)",
 		ft.last_typed == "" and not mb.units_explicit and client.by_cmd("set_units").is_empty()
-		and fm.ui_sync.text == MeasureBox.FIRST_UNIT_PROMPT, [ft.last_typed, mb.units_explicit, fm.ui_sync.text])
+		and status_label.text == MeasureBox.FIRST_UNIT_PROMPT, [ft.last_typed, mb.units_explicit, status_label.text])
 
 	# First valid typed length with an explicit unit right after commits, adopts, and populates settings.cfg (I67, I70).
 	mb.vcb = "120mm"

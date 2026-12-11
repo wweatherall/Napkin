@@ -33,11 +33,15 @@ var _worker_check := 0.0
 var lifecycle_test := false
 var _worker_shut := false
 var _warned_freecad_seed := false
+const Status := preload("res://status.gd")
+
 var m: Node
+var status: Status
 
 
-func _init(window: Node) -> void:
+func _init(window: Node, status_line: Status = null) -> void:
 	m = window
+	status = status_line
 
 
 func new_message_check() -> MessageCheck:
@@ -303,8 +307,8 @@ func _can_restart() -> bool:
 
 
 func say_worker(txt: String) -> void:
-	m.ui_sync.text = m.doc.readable_ids(txt)
-	m.ui_sync.add_theme_color_override("font_color", Color(0.75, 0.1, 0.1))
+	if status != null:
+		status.worker_message(txt)
 
 
 func shutdown_worker() -> void:

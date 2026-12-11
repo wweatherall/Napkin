@@ -18,9 +18,11 @@ extends Node
 ## new selection.
 
 const Units := preload("res://units.gd")
+const Status := preload("res://status.gd")
 const FIRST_UNIT_PROMPT := "Include a unit on your first length (e.g. 4\" or 100mm); future lengths use that system (change in Preferences)."
 
-var m                               # main.gd: tools, tool, ui_sync, client, doc, model_path, seq, UI styling
+var m                               # main.gd: tools, tool, client, doc, model_path, seq, UI styling
+var status: Status
 var ui                              # supplied by ui.gd; standalone users fall back to m.ui
 var mismatch_log                    # supplied by Main; standalone MeasureBox users have no diagnostics
 var vcb := ""                       # the text typed so far
@@ -321,8 +323,8 @@ func _adopt_typed_units(raw_txt: String) -> bool:
 		set_units(detected, true)
 		return true
 	if not has_saved_default_units():
-		if m != null and m.ui_sync != null:
-			m.ui_sync.text = FIRST_UNIT_PROMPT
+		if status != null:
+			status.quiet(FIRST_UNIT_PROMPT)
 		return false
 	units_explicit = true
 	units_dirty = true
@@ -406,13 +408,15 @@ func apply() -> void:
 						var values := [here.a_mm, here.b_mm] if pair_input else [here.mm]
 						mismatch_log.verify_length.call_deferred(m.client, m.model_path, action, Array(texts), du, values)
 			elif texts.size() != (2 if pair_input else 1):
-				m.ui_sync.text = "Enter two lengths separated by a comma"
+				if status != null:
+					status.quiet("Enter two lengths separated by a comma")
 			else:
 				length_id += 1
 				length_pending = {"request_id": length_id, "tool": tool, "model": m.model_path, "seq": m.seq,
 					"state": active.state.duplicate(true), "suffix": suffix, "raw_txt": txt}
 				m.client.send({"cmd": "length", "request_id": length_id, "texts": Array(texts), "default_unit": du})
-				m.ui_sync.text = "Evaluating length…"
+				if status != null:
+					status.evaluating_length()
 		if typed_display != "":
 			last_value = typed_display
 			_live_value = ""
@@ -442,7 +446,8 @@ func on_length(resp: Dictionary) -> void:
 	if tool != pending.tool or m.model_path != pending.model or m.seq != pending.seq: return
 	if m.tools[tool].state != pending.state: return
 	if not resp.get("ok", false):
-		m.ui_sync.text = "Length: " + str(resp.get("error", "Invalid input"))
+		if status != null:
+			status.length_failed(str(resp.get("error", "Invalid input")))
 		return
 	if not _adopt_typed_units(String(pending.get("raw_txt", ""))):
 		update()
