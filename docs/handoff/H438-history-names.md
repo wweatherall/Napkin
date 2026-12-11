@@ -72,6 +72,6 @@ are mechanical consequences of the rename (P73). `docs/dependency-map.md` was re
 checks that its paths exist).
 Behaviour choices: I named `assembly` *Group history*, since a selected group's UI already says Group (H378). A
 component (A53) is *Component history*.
-Result: the global history reads Model history everywhere, and Properties reads Board history (named by kind through
+Result: 8bccbcd1; quick test green (viewport 1115/0, board_history 79/0); the global history reads Model history everywhere, and Properties reads Board history (named by kind through
 `history_name`). The three files and their classes are `model_history_*`, with nothing left named the old way
 except `history.gd`. No behaviour change; quick test green (viewport 1115/0).
