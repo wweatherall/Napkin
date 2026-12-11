@@ -88,6 +88,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H477 | small | **Ready** | Measure: what Phases 2a, 3a and 3b bought (rerun H452) | [H477](docs/handoff/H477-measure-after-phase-3.md) |  |
 
 <!-- end of job table -->
 
