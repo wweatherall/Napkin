@@ -92,9 +92,9 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H457 | medium, Codex | Queued | Window cleanup 3a, part 1: opening and reloading leave history.gd for the document and model_files | [H457](docs/handoff/H457-history-gd-open-reload.md) | H454, H456 |
 | H458 | medium, Codex | Queued | Window cleanup 3a, part 2: replies go with their handlers, and history.gd goes | [H458](docs/handoff/H458-history-gd-goes.md) | H457 |
 | H459 | medium, Codex | Queued | Window cleanup 3b: the Properties panel gets a controller | [H459](docs/handoff/H459-properties-controller.md) | H458 |
-| H461 | small | **Ready** | Tooling: `job.py review <id>` prints everything the integrator reads before a merge | [H461](docs/handoff/H461-job-review.md) |  |
+| H461 | small | **Done**: for review (claude) | Tooling: `job.py review <id>` prints everything the integrator reads before a merge | [H461](docs/handoff/H461-job-review.md) |  |
 | H463 | small | Queued | Tooling: the waiter wakes the integrator only for something new | [H463](docs/handoff/H463-waiter-wakes-on-new.md) | H461 |
-| H466 | small | **Ready** | Tooling: Touches suggested from callers and covering tests when a brief is numbered | [H466](docs/handoff/H466-touches-from-callers.md) |  |
+| H466 | small | In progress (claude since 08:51) | Tooling: Touches suggested from callers and covering tests when a brief is numbered | [H466](docs/handoff/H466-touches-from-callers.md) |  |
 | H467 | small | **Ready** | Worker feedback digest: 15 entries | [H467](docs/handoff/H467-feedback-digest.md) |  |
 
 <!-- end of job table -->

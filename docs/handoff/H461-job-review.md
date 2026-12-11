@@ -1,6 +1,6 @@
 ### H461 — Tooling: `job.py review <id>` prints everything the integrator reads before a merge
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H460) | For: small
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: small
 
 Kind: tooling
 Brief effort: files_read=3 questions=0 revisions=0 full=true
