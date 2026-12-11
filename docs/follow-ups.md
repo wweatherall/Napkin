@@ -34,3 +34,5 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H448 (2026-12-11): lines I added in properties.gd still read `m.ops`, `m.sel` as the rest of the file does (a test scenario inspects main); the panel itself is taken once into a local.
 - H451 (2026-12-11): narrowing the panel can't be tested below its 350 px minimum, so the test widens it instead.
 - H460 (2026-12-11): under a `one at a time` pace, `takeable`'s blocking states don't include `by hand`, so its Touches aren't held then (pace mode counts only workers); fine unless William wants otherwise.
+- H464 (2026-12-11): `ModelNames` costs about 30 ms on every sync that changes the document (rebuilt in full for one changed board); an incremental index (only changed boards' paths) is the next worker saving on a changing sync.
+- H464 (2026-12-11): the stock frames (15 ms, all hits) and the uncounted export "rest" (22 ms) are the biggest parts of the 83 ms left.

@@ -957,3 +957,7 @@
 ### 2026-12-11 08:26 — H462 (claude, claude-maple-1211-082053, first submit)
 - **How was working on this job in our code base?** Clear and small; the reading path was exactly right. The one thing I had to work out was what 'say why not' means mechanically: missing_touches already counts any path named in the Touches paragraph, so a (not <path>: why) aside works with no new code.
 - **Any improvements you can think of?** fill_staged could print its suggestions in the same 'add or say why not' wording, so the commit-time and pre-commit notes read alike; and test_handoff has no hook test for the check's new notes (left out per G15).
+
+### 2026-12-11 08:44 — H464 (claude, claude-maple-1211-082618, first submit)
+- **How was working on this job in our code base?** Brief was clear and the reading path was exactly right; the probe's source200.FCStd isn't kept anywhere, so I rebuilt it from H261's build_fixture (README could say that's needed).
+- **Any improvements you can think of?** The existing grain checks all use fresh sessions, so a module-level cache can't go stale in them; same-session export/sync/export checks catch it. Worth a habit: cache tests sync twice in one session.

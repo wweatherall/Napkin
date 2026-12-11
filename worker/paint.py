@@ -89,6 +89,17 @@ class PaintActions:
         long_ax, mid_ax, _ = self.board_axes(dfn)
         return mid_ax if abs(self.grain_local(dfn).dot(long_ax)) > 0.9 else long_ax
 
+    def grain_key(self, obj):
+        """What grain_world reads that export's shape_key doesn't: the SSGrain set on the board's definition, through a
+        mirror to its source (a mirror's own shape and Normal are in its shape_key; its source's shape and turn change
+        the mirror's shape). Export keys its entry cache on shape_key and this (H464): a Turn Grain changes no shape,
+        so without it the window would keep the old grain."""
+        ref = self.board(obj)
+        if ref.is_mirror:
+            return ("mirror", self.grain_key(ref.mirror_source))
+        g = getattr(ref.definition, "SSGrain", None)
+        return (ref.definition.Name, (g.x, g.y, g.z) if g is not None else None)
+
     def grain_world(self, obj, which="grain"):
         """The grain (or across-the-width) direction as the board appears, through instances and mirrors."""
         ref = self.board(obj)
