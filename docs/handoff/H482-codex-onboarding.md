@@ -1,6 +1,6 @@
 ### H482 — Measure: where a Codex job's tokens go, and how to start it on less
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: small, claude
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: small, claude
 
 Kind: measure
 Brief effort: files_read=1 questions=0 revisions=0 full=false
