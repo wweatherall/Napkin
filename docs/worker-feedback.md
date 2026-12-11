@@ -1044,3 +1044,7 @@
 ### 2026-12-11 17:06 — H483 (claude, claude-ash-1211-165501, first submit)
 - **How was working on this job in our code base?** The brief was clear and the reading path pointed at the right files; the hard part was seeing that the hopper's existing one-launch override could carry each contender, so launch.py and integrate.py needed no change. The branch-claim rule (any branch named after a job blocks a take) was a trap I only found by reading takeable.
 - **Any improvements you can think of?** A tiny scratch-queue fixture helper (repo with a brief, take, commit, mark done) in scratch_repo.py would make queue-flow tests like this one much cheaper to write; the job.py docstring and COMMANDS help repeat each command's text, which is easy to let drift.
+
+### 2026-12-11 17:44 — H492 (claude, claude-ash-1211-172239, first submit)
+- **How was working on this job in our code base?** The brief was clear and the pilot gave a pattern to follow. The one thing I had to decide myself was how wide 'moves' is: I took row count change and ghost slots in, and left detach and delete for their columns.
+- **Any improvements you can think of?** A tools/count_kind_tests.py that runs the proposal's grep on HEAD and a base commit would make the Result line one command, and keep later column jobs counting the same way (my assembly.py count differs from the proposal's by 2 because of the regex).
