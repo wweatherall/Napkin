@@ -1021,3 +1021,6 @@
 ### 2026-12-11 14:55 — H475 (claude, 48607bcd-f09a-4b02-ad39-e776fccc388c, first submit)
 - **How was working on this job in our code base?** Brief was clear. I could not reproduce the failure; the brief's claim 'fails on main' did not hold, which cost a few probes. Section --section=name:func made iterating fast.
 - **Any improvements you can think of?** Quick checks that commit an op should wait for FreeCAD's answer before returning (a helper like harness.commit_and_wait would stop stale answers landing in the next section).
+### 2026-12-11 15:00 — H476 (claude, e28f3a75-19ba-4710-a71a-f24cf4741647, first submit)
+- **How was working on this job in our code base?** The brief was clear. The mismatch record has no tolerance field, so I copied the 0.01 mm constant from mismatch_log.gd; storing it in the record would remove that copy.
+- **Any improvements you can think of?** A tool to print one tests-only quick lane (skipping feature runs) would speed tooling jobs further.

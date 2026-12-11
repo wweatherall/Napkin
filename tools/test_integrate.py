@@ -1671,5 +1671,24 @@ check("a hashed Result line keeps its own commit",
 check("a brief's 'Result line:' isn't a Result, and none without a commit to give it",
       integrate.result_line("Result line: the thing\n", "abc1234") is None and integrate.result_line("Result: x\n") is None)
 
+# H476: job.py mismatches prints one line per record; --raw keeps the JSON
+import tempfile as _tf
+_mm = _tf.NamedTemporaryFile("w", suffix=".jsonl", delete=False)
+_mm.write(json.dumps({"app_commit": "abc123", "action": {"kind": "move"}, "predicted": {"bounds_mm": [0, 0, 0, 10, 10, 10]},
+                      "freecad": {"bounds_mm": [0.5, 0, 0, 10, 10, 10]}}) + "\n")
+_mm.write(json.dumps({"app_commit": "def456", "action": {"kind": "save"}, "differences": ["Extrude001's bounding box moved"]}) + "\n")
+_mm.close()
+_old_file, job.MISMATCH_FILE = job.MISMATCH_FILE, _mm.name
+_lines, _raw = [], []
+_mroot = repo()
+job.mismatches(_mroot, out=_lines.append)
+job.mismatches(_mroot, out=_raw.append, raw=True)
+job.MISMATCH_FILE = _old_file
+shutil.rmtree(_mroot)
+check("two mismatch records print two summary lines naming kind, worst difference and app commit",
+      len(_lines) == 2 and _lines[0].startswith("move: worst bound difference 0.5 mm") and "abc123" in _lines[0]
+      and "bounding box moved" in _lines[1] and "def456" in _lines[1], _lines)
+check("--raw prints the JSON as before", len(_raw) == 2 and json.loads(_raw[0])["action"]["kind"] == "move", _raw)
+
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary
