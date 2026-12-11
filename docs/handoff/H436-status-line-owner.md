@@ -1,6 +1,6 @@
 ### H436 — Window cleanup 1b: one owner for the status line (architecture plan Phase 1b)
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: medium
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: medium
 
 Kind: refactor
 Brief effort: files_read=8 questions=0 revisions=0 full=true
@@ -33,3 +33,22 @@ What can fail:
 
 Checks:
 - `tools/TEST_YOUR_CODE_FAST.sh`; the new quick section.
+
+Response — Codex, 2026-12-11
+
+Branch `codex/h436-status-line-owner`, tested code `0f8f7c92`. The baseline commit `a0aae335` passed all 27 checks for opening, saving, rejection, FreeCAD catch-up, worker restart and worker-evaluated lengths. The final section passed all 29 checks in light and dark appearance. Its source check found eight scripts with direct status writes at the baseline and zero outside `status.gd` at the tested commit.
+
+`status.gd` owns the label and its priority rules, with colours from `palette.gd`. The save indicator beside it continues to show disk state.
+
+Behaviour choices: Opening could carry over the previous error colour, so a new open starts with the theme's quiet colour (G20).
+Behaviour choices: Length evaluation and errors could carry over green from a confirmation, so evaluation uses the quiet colour and length errors use red (G20).
+Behaviour choices: A late length error could replace a rejection, so the error only updates its own evaluation message (G10).
+Behaviour choices: A routine sync confirmation could overwrite the message about saving before close, so the closing message keeps the line through routine confirmation (G09).
+Behaviour choices: Canceling a close could erase a newer rejection, so Cancel only clears its own closing message (G10).
+
+Changed from the brief: `viewport/test_units.gd` and `viewport/tests/quick/preferences.gd` now set up status through its owner; these fixtures had direct label writes.
+Changed from the brief: `viewport/CLAUDE.md` now identifies the status line owner; Godot generated both new scripts' `.uid` files and the commit hook regenerated `docs/dependency-map.md`.
+
+Follow-up: The baseline and clean quick logs both report a pre-existing Push/Pull feature-test script error at `viewport/test_tool_context.gd:815`. The test invokes the removed `Presenter.drop_confirmed_drafts` method and still exits successfully.
+
+Result: 0f8f7c92; clean quick gate 1193 viewport checks with zero failures, status section 29/0 in light and dark; status text, palette colours and message priority have one owner.
