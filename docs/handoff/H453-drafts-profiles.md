@@ -1,6 +1,6 @@
 ### H453 — Window cleanup 2a: drafts come from the action for Rectangle, Circle and Polygon
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: medium, codex
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: medium, codex
 
 Kind: refactor
 Brief effort: files_read=6 questions=0 revisions=0 full=true
@@ -31,3 +31,27 @@ What can fail:
 
 Checks:
 - `tools/TEST_YOUR_CODE_FAST.sh`; the recorded suites that cover these tools unchanged.
+
+Response — codex-coder, 2026-12-11
+
+Branch `codex/h453-drafts-profiles`, tested commit `e546ac26`. Rectangle, Circle and Polygon
+submit their committed profile geometry with the action. The presenter installs its fill, outline
+and pick collision before sync. On a cache miss the document replays the stored draft, then the
+journal redraw fills in older actions and applies drawing edits and profile consumption. An
+amended Rectangle keeps its ID and replays the latest dimensions (U08).
+
+Removed three shape-specific branches from the shared drawing path. The journal uses the same
+geometry builders and retains the saved line-outline builder. The action predictions stay in the
+window's History nodes. No decision IDs added.
+
+Both Rectangle replay assertions failed before the prediction was supplied. All three tools now
+pass immediate redo and History restore with remembered states cleared. Rectangle also passed a
+real reopen and a worker-detected outside save that restored its amended profile from the journal.
+All six recorded suites matched the claiming commit `c45d3ef3` on board geometry and op statuses.
+Move and Mirror reproduced their existing differences from the checked-in references.
+
+Changed from the brief: `viewport/main.gd` supplies the draft root and profile material directly to the presenter.
+Changed from the brief: Removed the unused `register_profile` capability from `viewport/tool_context.gd` and updated the tool guide.
+Changed from the brief: The commit hook regenerated `docs/dependency-map.md` for the three profile builder callers.
+
+Result: e546ac26; clean quick gate with 1,232 viewport, 322 document and 222 tool-context checks, recorded suites match c45d3ef3; Rectangle, Circle and Polygon replay their action drafts immediately on redo and History restore.
