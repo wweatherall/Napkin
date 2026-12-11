@@ -153,7 +153,7 @@ def extra_25_ops(start=4):
     ops = []
     for n in range(start, start + 12):
         ops += board(n)
-    ops.append({"id": f"pt{start}", "type": "paint", "body": f"b{start}", "material": "walnut"})
+    ops.append(paint(start, f"b{start}", "black-walnut"))
     assert len(ops) == 25
     return ops
 

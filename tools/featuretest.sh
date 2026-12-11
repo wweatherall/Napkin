@@ -32,7 +32,17 @@ test_runner_for() {
   esac
 }
 
+# A test with no new output for FEATURE_IDLE_LIMIT s (once it has its lane) is stopped and named (H474). 300 s: the
+# slowest test goes ~60 s between lines, and H468's hang printed nothing for 3 hours; times the load slack like Godot's.
+# lanes.py reads the two variables, so no fallback in_lane has to know about them.
+idle_env() {
+  export NAPKIN_IDLE_LOG="$OUT/$NAME_NOW.log"
+  NAPKIN_IDLE_LIMIT=${FEATURE_IDLE_LIMIT:-$(awk -v s="${TEST_SLACK:-1}" 'BEGIN { printf "%d", 300 * (s < 1 ? 1 : s) }')}
+  export NAPKIN_IDLE_LIMIT
+}
+
 run_test_command() {
+  idle_env
   if [ "$1" = "$FC" ]; then
     shift
     in_lane -- "$FC" -u "$TESTDIR/user.cfg" -s "$TESTDIR/system.cfg" "$@"
@@ -137,7 +147,7 @@ PY
 run_feature_test() {
   local name=$1 dir=$2 start=$SECONDS rc
   shift 2
-  TESTDIR="$dir" run_test_command "$@" > "$OUT/$name.log" 2>&1; rc=$?
+  NAME_NOW=$name TESTDIR="$dir" run_test_command "$@" > "$OUT/$name.log" 2>&1; rc=$?
   echo "TIMING feature $name: $((SECONDS - start)) s" > "$OUT/$name.time"
   echo "$rc" > "$OUT/$name.rc"
   return "$rc"
