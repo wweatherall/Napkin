@@ -173,7 +173,8 @@ def outside_edit(ctx):
                   and epoch["nodes"][len(A + D)]["parent"] == A[-1]["id"], tree)
         ctx.check("an archived node keeps the label the window showed",
                   any(n.get("label") == ["ht_d", "Shelf"] for n in epoch.get("nodes", [])), epoch)
-        s.sync(A + D + E, tree=window_tree(E))
+        with ctx.not_checking():       # a fresh build can't know FreeCAD's edit at the floor (99_reopen_checks)
+            s.sync(A + D + E, tree=window_tree(E))
         ctx.check("a window's sync (which never sends archived trees) leaves them be",
                   s.tree["archived"] == tree["archived"] and s.tree["path"] == ids(E), s.tree)
         s.save()
