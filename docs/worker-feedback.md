@@ -965,3 +965,7 @@
 ### 2026-12-11 08:38 — H465 (codex, 01a26580-1f26-7f71-93ac-50a2ce50adaa, first submit)
 - **How was working on this job in our code base?** H261's fixture and one-push sequence made the historical comparison direct. The third run used CPU timing after machine load skewed the second.
 - **Any improvements you can think of?** Capture process CPU time alongside wall time on the first pass when a performance probe shares the Mac with other jobs.
+
+### 2026-12-11 09:12 — H456 (codex, 01a2659b-f1a2-73c3-b473-a9d56f730fcc, first submit)
+- **How was working on this job in our code base?** The presenter signal made it possible to check the drawing before the journal redraw. The old fixture seeded the journal without making the rectangle visible to the gesture.
+- **Any improvements you can think of?** Create visible drawings through their tool when a gesture test relies on the viewport geometry.
