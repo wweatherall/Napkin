@@ -152,3 +152,64 @@ func run() -> void:
 		and is_equal_approx(float(amended_rot["size"][0]), 200.0) and is_equal_approx(float(amended_rot["size"][1]), 60.0)
 		and m.doc.confirmed_ids.has(typed_op["id"]) and m.reject_note == "",
 		[amended_rot, m.reject_note])
+
+	await _check_amended_replay(amended_rot.id)
+
+
+func _check_amended_replay(id: String) -> void:
+	var presenter = m.pres
+	var document = m.doc
+	var gesture: Dictionary = presenter.rects.get(id, {})
+	var replayed: Array[Node3D] = []
+	var watch := func(_steps: Array, _key: String, _prefix: String): replayed.append(presenter.drafts.get(id))
+	document.predictions_restored.connect(watch)
+	m.undo()
+	await harness._wait_confirm()
+	presenter._states.clear()
+	presenter._state_lru.clear()
+	m.redo()
+	harness._ok("Rectangle redo immediately replays the amended draft on a cache miss",
+		not gesture.is_empty() and presenter.rects.get(id) == gesture and presenter.drafts.has(id)
+		and replayed == [presenter.drafts.get(id)])
+	await harness._wait_confirm()
+	m.undo()
+	await harness._wait_confirm()
+	presenter._states.clear()
+	presenter._state_lru.clear()
+	replayed.clear()
+	m.restore_history(id)
+	harness._ok("History immediately replays the amended Rectangle draft on a cache miss",
+		presenter.rects.get(id) == gesture and presenter.drafts.has(id) and replayed == [presenter.drafts.get(id)])
+	document.predictions_restored.disconnect(watch)
+	await harness._wait_confirm()
+
+	await _check_journal_rebuild(id, gesture)
+
+
+func _check_journal_rebuild(id: String, gesture: Dictionary) -> void:
+	var document = m.doc
+	var presenter = m.pres
+	var model: String = m.model_path
+	var saved := func(): return document.pending_rev > 0 and document.saved_rev >= document.pending_rev
+	if not await harness._wait_until(saved, 5000, "Rectangle is saved before reopening"):
+		return
+	await harness._fresh("rect_journal", [], true)
+	m.switch_model(model)
+	if not await harness._wait_model(): return
+	harness._ok("reopening draws the amended Rectangle from the saved journal",
+		presenter.drafts.has(id) and presenter.rects.get(id) == gesture
+		and not document.model_history_tree.nodes.get(id, {}).has("prediction"))
+	await harness._wait_confirm()
+
+	var before_undo := model + ".before_rect_undo"
+	var copied := DirAccess.copy_absolute(model, before_undo)
+	harness._ok("saved Rectangle revision can be put back as an outside save", copied == OK, copied)
+	if copied != OK: return
+	m.undo()
+	await harness._wait_confirm()
+	if not await harness._wait_until(saved, 5000, "Rectangle undo is saved before the outside save"):
+		return
+	var replaced := DirAccess.rename_absolute(before_undo, model)
+	harness._ok("the outside save redraws the amended Rectangle from the journal",
+		replaced == OK and await harness.until(func(): return document.at_undo_floor() and presenter.drafts.has(id), 5000)
+		and presenter.rects.get(id) == gesture and not document.model_history_tree.nodes.get(id, {}).has("prediction"))

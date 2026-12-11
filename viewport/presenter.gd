@@ -130,6 +130,8 @@ var m                               # main.gd
 var sel                             # selection.gd: what to highlight, ghost and hide
 var appearance: Appearance
 var bodies_root: Node3D
+var drafts_root: Node3D
+var profile_material: Material
 var mismatch_log: MismatchLog       # supplied by Main for a live document
 
 var body_tris := {}                 # body id -> PackedVector3Array (model mm, 3 per tri)
@@ -293,13 +295,16 @@ func clear_face_highlight() -> void:
 
 
 func draw_prediction(op: Dictionary, prediction: Dictionary) -> void:
+	if prediction.has("profile"):
+		profiles.draw_profile(op, prediction.profile)
+		return
 	var visual_op: Dictionary = prediction.get("visual_op", op)
 	if visual_op != op: visual_op = visual_op.merged({"id": op.id}, true)
 	present_draft(visual_op, prediction.pieces, prediction.wave)
 
 
 func restore_predictions(steps: Array, state_key: String, prefix_key: String) -> void:
-	if shown_key == state_key and _states.has(state_key): return
+	if show_state(state_key): return
 	show_state(prefix_key)
 	for step in steps:
 		draw_prediction(step.op, step.prediction)
@@ -1054,11 +1059,11 @@ func register_rect(op: Dictionary) -> void:
 
 
 func circle_geometry(center: Vector3, normal: Vector3, radius: float) -> Dictionary:
-	return profiles.circle_geometry(center, normal, radius)
+	return Profiles.circle_geometry(center, normal, radius)
 
 
 func polygon_geometry(center: Vector3, normal: Vector3, radius: float, sides: int, toward := Vector3.ZERO) -> Dictionary:
-	return profiles.polygon_geometry(center, normal, radius, sides, toward)
+	return Profiles.polygon_geometry(center, normal, radius, sides, toward)
 
 
 func rebuild_rect_drafts(ops: Array, used: Dictionary) -> void:

@@ -1,5 +1,6 @@
 extends "res://tools/tool.gd"
 const Palette := preload("res://palette.gd")
+const Profiles := preload("res://profiles.gd")
 const TiltPlane := preload("res://tilt_plane.gd")
 ## Polygon (T84, I64): centre, then circumradius; Circle's click/drag gesture (I43). A corner follows the cursor.
 ## Before a gesture the box is the side count: type 8 (Return optional; the centre click takes it) or 8s. During one,
@@ -197,8 +198,7 @@ func commit_polygon(radius: float) -> void:
 	# Toward the first corner, unrounded: three decimals would move a snapped corner of a large polygon.
 	var x: Vector3 = state["x"]
 	if x != Vector3.ZERO: op["x"] = [x.x, x.y, x.z]
-	op = ctx.document.append(op)
-	ctx.view.register_profile(op)
+	ctx.document.append(op, {"profile": Profiles.polygon_profile(op)})
 	reset()
 	ctx.view.clear_preview()
 	ctx.document.sync()
