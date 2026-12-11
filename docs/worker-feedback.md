@@ -982,3 +982,7 @@
 ### 2026-12-11 09:15 — H467 (claude, claude-walnut-1211-090120, first submit)
 - **How was working on this job in our code base?** Clear and well grouped; checking each point against main was quick. The best find came from the logs rather than the code: scanning recent temp feature logs showed which tests had ever passed with a SCRIPT ERROR, which made the runner fix safe to make.
 - **Any improvements you can think of?** The mismatch step would go faster with a one-line diff per record (max abs difference per bound vs the tolerance) printed by job.py mismatches, rather than raw JSON to compare by eye.
+
+### 2026-12-11 13:38 — H470 (claude, c89d182c-728d-4c8c-9658-e65de63f2e92, first submit)
+- **How was working on this job in our code base?** The brief was clear; 'functions of a section' was ambiguous since most helpers take arguments, so I limited it to argument-free ones.
+- **Any improvements you can think of?** A tools test for job.take's passed_over events and a test for --section name:func would help.
