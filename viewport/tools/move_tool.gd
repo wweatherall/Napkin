@@ -312,8 +312,9 @@ func commit_mirror_move(ax: int, c: float) -> void:
 func commit_mirror(pp: Vector3, n: Vector3) -> void:
 	"""Mirror the grabbed unit across the plane through pp with normal n (any angle)."""
 	ctx.ui.clear_rejection()
+	n = Geo.clean_normal(n)                      # draft and op reflect across the same plane (H473)
 	var targets: Array = state["mirror_targets"]
-	var op := {"type": "mirror", "targets": targets, "plane": {"point": Geo.arr3(pp), "normal": Geo.arr3(n)}}
+	var op := {"type": "mirror", "targets": targets, "plane": {"point": Geo.arr3(pp), "normal": Geo.dir3(n)}}
 	var made: Array = []
 	if copy:
 		for b in targets:

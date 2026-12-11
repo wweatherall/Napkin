@@ -2,6 +2,7 @@ extends RefCounted
 ## UI scenario; shared input, timing and assertions live in harness.gd.
 
 const Main := preload("res://main.gd")
+const Geo := preload("res://tool_geometry.gd")
 const Harness := preload("res://tests/harness.gd")
 var harness: Harness
 var m: Main:
@@ -154,6 +155,7 @@ func run() -> void:
 		[amended_rot, m.reject_note])
 
 	await _check_amended_replay(amended_rot.id)
+	await _check_tilted_face()
 
 
 func _check_amended_replay(id: String) -> void:
@@ -213,3 +215,21 @@ func _check_journal_rebuild(id: String, gesture: Dictionary) -> void:
 	harness._ok("the outside save redraws the amended Rectangle from the journal",
 		replaced == OK and await harness.until(func(): return document.at_undo_floor() and presenter.drafts.has(id), 5000)
 		and presenter.rects.get(id) == gesture and not document.model_history_tree.nodes.get(id, {}).has("prediction"))
+
+
+func _check_tilted_face() -> void:
+	"""H473: a rectangle on a face of a board turned about a tilted axis sends the face's direction, not one rounded to 0.001."""
+	var t: Dictionary = await harness._tilted_top("rect_tilted")
+	var tool = m.tools["rect"]
+	m.set_tool("rect")
+	var b := Geo.plane_basis(t.n)
+	tool.state = {"active": true, "origin": t.centre, "n": t.n, "x": b[0], "y": b[1], "on": harness.id("b1"),
+		"du": 0.0, "dv": 0.0, "rotated": false, "point_snap": false, "tilted": false, "xdir": Vector3.ZERO}
+	tool.commit_rect(30.0, 20.0)
+	var op: Dictionary = m.ops.back()      # as sent: FreeCAD may still answer (read before the wave)
+	
+	var want: Vector3 = t.n
+	var got := Vector3(op.get("plane", {}).get("on", {}).get("normal", [9, 9, 9])[0], op.get("plane", {}).get("on", {}).get("normal", [9, 9, 9])[1], op.get("plane", {}).get("on", {}).get("normal", [9, 9, 9])[2])
+	harness._ok("a rectangle on a tilted board's face carries its unrounded direction (1e-5)",
+		op.type == "rect" and got.distance_to(want) < 0.00001, [op, want])
+

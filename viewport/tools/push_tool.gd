@@ -520,7 +520,7 @@ func _choose_face(index: int) -> void:
 	state["edge_face_idx"] = option.face
 	state["edge_fit"] = {
 		"target_body": state.edge_body,
-		"face": {"normal": Geo.arr3(option.plane_normal), "point": Geo.arr3(option.plane_point)},
+		"face": {"normal": Geo.dir3(option.plane_normal), "point": Geo.arr3(option.plane_point)},
 		"fit_mode": mode,
 	}
 	var triangles := coplanar_region(state.edge_body,option.normal,state.edge_point)
@@ -721,7 +721,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 			target = {"rect": state["rect"]}
 			on = profile.on
 		else:
-			target = {"face": {"body": state["body"], "normal": Geo.arr3(state["n"]), "point": Geo.arr3(state["anchor"])}}
+			target = {"face": {"body": state["body"], "normal": Geo.dir3(state["n"]), "point": Geo.arr3(state["anchor"])}}
 			on = state["body"]
 		if state.has("region"):
 			var r: Dictionary = state.region
@@ -761,7 +761,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 				op["through"] = true        # to the opposite face: FreeCAD keeps it through if the board changes (I24)
 			if snapped_to_floor and d < 0 and on != "" and (state.rect != "" or state.has("region")) \
 					and not op.has("through"):
-				op["to_face"] = {"normal": Geo.arr3(state.n), "point": Geo.arr3(state.anchor + state.n * d)}
+				op["to_face"] = {"normal": Geo.dir3(state.n), "point": Geo.arr3(state.anchor + state.n * d)}
 	var pr := _push_shape(d)
 	var piece := {"tris": pr, "style": "cut" if d < 0 else "draft", "line_color": Color(0.6, 0.35, 0),
 		"body_id": new_id, "replace": false}
@@ -832,7 +832,7 @@ func _connect_section(h: Dictionary) -> Dictionary:
 	if body_id == "": return {}
 	var loop := _boundary_loop(tris)
 	if loop.size() < 3: return {}
-	var face_ref := {"body": body_id, "normal": Geo.arr3(n), "point": Geo.arr3(h.anchor)}
+	var face_ref := {"body": body_id, "normal": Geo.dir3(n), "point": Geo.arr3(h.anchor)}
 	var pkey := "face:%s:%d:%d:%d:%d" % [body_id, roundi(n.x * 1000.0), roundi(n.y * 1000.0),
 		roundi(n.z * 1000.0), roundi(h.anchor.dot(n) * 100.0)]
 	return {"key": pkey, "op": {"face": face_ref}, "pts": loop, "tris": tris,

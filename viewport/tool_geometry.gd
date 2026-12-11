@@ -28,6 +28,12 @@ static func arr3(v: Vector3) -> Array:
 	return [r3(v.x), r3(v.y), r3(v.z)]
 
 
+static func dir3(n: Vector3) -> Array:
+	"""A unit direction for an op: clean_normal's, unrounded to 0.001 (H473; arr3 tilts a face's normal by up to 0.018 mm)."""
+	var c := clean_normal(n)
+	return [c.x, c.y, c.z]
+
+
 static func clean_normal(n: Vector3) -> Vector3:
 	var c := [n.x, n.y, n.z]
 	for i in 3:
