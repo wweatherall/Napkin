@@ -1,7 +1,7 @@
 --- a/viewport/document.gd
 +++ b/viewport/document.gd
-@@ -111,7 +111,9 @@
- func sync() -> void:
+@@ -128,7 +128,9 @@
+ 	history_pending = true
  	seq += 1
  	dirty = true
 +	var pt_u_sync_started := Time.get_ticks_usec()
@@ -10,7 +10,7 @@
  	if not in_flight:
  		_send()
  
-@@ -137,9 +139,14 @@
+@@ -154,8 +156,13 @@
  	dirty = false
  	sent_at[seq] = Time.get_ticks_msec()
  	sent.emit(seq)
@@ -21,22 +21,32 @@
 +	probe_t = Time.get_ticks_usec()
 +	client.send({"cmd": "sync", "model": model_path, "oplog": probe_log, "outdir": out_dir, "seq": seq,
  		"drawing": drawing, "delay_ms": test_delay_ms})
- 	test_delay_ms = 0
 +	FrameProbe.add("u_send", Time.get_ticks_usec() - probe_t)
+ 	model_history_tree.erased.clear()        # the worker has them now (H431: it takes those nodes out of its tree too)
+ 	test_delay_ms = 0
  
- 
- func on_sync_reply(resp: Dictionary) -> void:
-@@ -476,7 +483,9 @@
- 	var op: Dictionary = ops[idx]
- 	ops.remove_at(idx)
- 	confirmed_ids.erase(oid)
-+	var pt_u_op_removed := Time.get_ticks_usec()
- 	op_removed.emit(op)
-+	FrameProbe.add("u_op_removed", Time.get_ticks_usec() - pt_u_op_removed)
- 	if resync: _after_removal()
- 
- 
-@@ -487,8 +496,12 @@
+@@ -189,14 +196,20 @@
+ 				var step := i - undo_floor
+ 				if step >= 0 and step < path.size() and model_history_tree.nodes[path[step]].op.id == o.id:
+ 					history_confirmed = path[step]
++		var _pt_a_record := Time.get_ticks_usec()
+ 		_record_answer(res.get("boards", []), ops.filter(func(op): return ok_ids.has(op.id)), resp.get("outdir", out_dir))
++		FrameProbe.add("a_record", Time.get_ticks_usec() - _pt_a_record)
+ 		history_pending = false
+ 		if res.get("how", "nothing") != "nothing":
+ 			pending_rev = maxi(pending_rev, int(res.get("rev", 0)))
+ 			save_changed.emit()
+ 		last_sync_ms = Time.get_ticks_msec() - int(sent_at.get(seq, Time.get_ticks_msec()))
++		var _pt_a_answered := Time.get_ticks_usec()
+ 		answered.emit(resp)
++		FrameProbe.add("a_answered", Time.get_ticks_usec() - _pt_a_answered)
++		var _pt_hc := Time.get_ticks_usec()
+ 		history_changed.emit()
++		FrameProbe.add("a_history_changed", Time.get_ticks_usec() - _pt_hc)
+ 	if dirty and not in_flight:
+ 		_send()
+ 	elif not in_flight:
+@@ -709,8 +722,12 @@
  
  
  func _after_removal() -> void:
@@ -49,41 +59,31 @@
  
  
  func at_undo_floor() -> bool:
-@@ -499,7 +512,9 @@
- 	if ops.is_empty() or at_undo_floor(): return
- 	var op: Dictionary = ops.back().duplicate(true)
- 	if not redo_stack.is_empty() and redo_stack.back()["key"] != ops_key(ops): redo_stack.clear()
-+	var pt := Time.get_ticks_usec()
- 	remove_op(op["id"])
-+	FrameProbe.add("u_remove_op", Time.get_ticks_usec() - pt)
- 	redo_stack.append({"op": op, "key": ops_key(ops)})
- 
- 
 --- a/viewport/history.gd
 +++ b/viewport/history.gd
-@@ -34,7 +34,7 @@
- 		m.ui_sync.text = "✗ couldn't open %s: %s" % [m.model_path, resp.get("error", "?")]
- 		m.ui_sync.add_theme_color_override("font_color", Color(0.75, 0.1, 0.1))
+@@ -47,7 +47,7 @@
+ 	if not resp.get("ok", false):
+ 		status.error("✗ couldn't open %s: %s" % [document.model_path, resp.get("error", "?")])
  		return
 -	var adopt: bool = not (m.test_mode and m.suite != "heavy" and m._first_open)   # tests start clean; a model opened later (switch_model) adopts its history
 +	var adopt: bool = not (m.test_mode and m.suite not in ["heavy", "frame"] and m._first_open)   # tests start clean; a model opened later (switch_model) adopts its history
  	m._first_open = false
  	m.doc.on_opened(resp, adopt)
  	m.measure.on_opened(resp, adopt)
-@@ -51,7 +51,12 @@
- 		m.ui_sync.text = "✗ can't undo past changes made in FreeCAD (yet)"
- 		m.ui_sync.add_theme_color_override("font_color", Color(0.75, 0.1, 0.1))
+@@ -66,7 +66,12 @@
+ 	if document.at_undo_floor():
+ 		status.error("✗ can't undo past changes made in FreeCAD (yet)")
  		return
 +	if FrameProbe.stage in ["undo_hit", "undo_miss"]:
 +		FrameProbe.mark_input()
 +	var t := Time.get_ticks_usec()
- 	m.doc.undo()
+ 	document.undo()
 +	FrameProbe.add("undo_dispatch", Time.get_ticks_usec() - t)
 +	if FrameProbe.stage == "undo_hit": FrameProbe.visual_ready = true
  
  
- # ---------------- redo (T31) ----------------
-@@ -80,9 +85,11 @@
+ func redo() -> void:
+@@ -96,9 +101,11 @@
  
  
  func _on_removed() -> void:
@@ -95,19 +95,40 @@
  	m.pres.reconcile()                           # a board an undone or rejected Move hid comes back; an undone hide too (T28)
  
  
-@@ -104,7 +111,9 @@
- 	if m.properties_panel != null and m.properties_panel.visible: m.properties_panel.message("Waiting for FreeCAD…")
- 	m.ui_sync.text = "● draft - FreeCAD catching up (%d ops)" % m.ops.size()
- 	if m.predicted_undo:
-+		var t := Time.get_ticks_usec()
- 		m.ui_sync.text = "↶ undone - FreeCAD catching up (%d ops)" % m.ops.size()
-+		FrameProbe.add("u_label", Time.get_ticks_usec() - t)
- 		m.predicted_undo = false
- 	m.ui_sync.add_theme_color_override("font_color", Color(0.75, 0.45, 0.0))
- 
+@@ -291,20 +298,30 @@
+ 					ok_note = msg
+ 			else:
+ 				m._on_rejected(o, w, drop_now)
++		var _pt_b_check_drafts := Time.get_ticks_usec()
+ 		presenter.check_confirmed_drafts(res.ops, answer.boards)
++		FrameProbe.add("b_check_drafts", Time.get_ticks_usec() - _pt_b_check_drafts)
++	var _pt_b_show_answer := Time.get_ticks_usec()
+ 	presenter.show_answer(answer)
++	FrameProbe.add("b_show_answer", Time.get_ticks_usec() - _pt_b_show_answer)
+ 	if is_reload:
+ 		presenter.rebuild_rect_drafts(document.ops, document.consumed_rects())
+ 		presenter.apply_context()
+ 		return
++	var _pt_b_settle := Time.get_ticks_usec()
+ 	presenter.settle_sync_drafts(document.ops, document.consumed_rects(), res)
++	FrameProbe.add("b_settle", Time.get_ticks_usec() - _pt_b_settle)
+ 	if not drop_now.is_empty(): document.remove_ops(drop_now)   # rejected without a wave: all in one resync (H264)
++	var _pt_b_reconcile := Time.get_ticks_usec()
+ 	presenter.reconcile()                                     # boards the dropped drafts hid come back (H264)
++	FrameProbe.add("b_reconcile", Time.get_ticks_usec() - _pt_b_reconcile)
+ 	if m.true_latency: document.last_sync_ms = int((m.movie_clock - float(m.sent_clock.get(m.seq, m.movie_clock))) * 1000.0)
+ 	if status.sync_answer(document.last_sync_ms, res.get("how", "") == "rebuilt",
+ 			m.reject_note, ok_note, live_preferences._startup_prefs_problem):
+ 		live_preferences._startup_prefs_problem = ""
++	var _pt_b_confirmed := Time.get_ticks_usec()
+ 	m.confirmed.emit(m.seq)
++	FrameProbe.add("b_confirmed", Time.get_ticks_usec() - _pt_b_confirmed)
+ 	if res.has("export_ms") and m.drawing_pending:
+ 		m.drawing_pending = false
+ 		m._run_drawing_script()
 --- a/viewport/main.gd
 +++ b/viewport/main.gd
-@@ -265,10 +265,13 @@
+@@ -308,7 +308,7 @@
  	add_child(client)
  	doc.name = "Document"
  	doc.client = client
@@ -115,23 +136,43 @@
 +	doc.start_fresh = test_mode and suite not in ["heavy", "frame"]
  	add_child(doc)
  	doc.sync_started.connect(history._on_sync_started)
--	doc.sync_started.connect(func(): pres.profiles.apply_drawing_edits(ops, doc.consumed_rects()))
-+	doc.sync_started.connect(func():
-+		var t := Time.get_ticks_usec()
-+		pres.profiles.apply_drawing_edits(ops, doc.consumed_rects())
-+		FrameProbe.add("u_drawing_edits", Time.get_ticks_usec() - t))
- 	doc.sent.connect(func(n: int): sent_clock[n] = movie_clock)
- 	doc.synced.connect(history._on_synced)
- 	doc.sync_failed.connect(history._on_sync_failed)
-@@ -297,6 +300,7 @@
- 	_warm_up_previews()
- 	set_tool("rect")
+ 	doc.sync_started.connect(func(): pres.rebuild_guides(ops))
+@@ -356,6 +356,7 @@
  	# open the model file; the worker answers with its history, which we adopt (tests start clean)
+ 	measure.waiting_for_startup_units = true
+ 	client.send({"cmd": "hello"})
 +	FrameProbe.begin("open")
  	_send_open()
  	if test_mode:                     # scripted tests live in tests.gd (T4)
  		var t: Node = load("res://tests.gd").new()
-@@ -924,6 +928,8 @@
+@@ -962,18 +963,26 @@
+ 
+ 
+ func _on_answered(resp: Dictionary) -> void:
++	var _pt_a_apply_answer := Time.get_ticks_usec()
+ 	history.apply_answer(resp)
++	FrameProbe.add("a_apply_answer", Time.get_ticks_usec() - _pt_a_apply_answer)
+ 	var is_reload: bool = resp.get("cmd", "") == "reload"
+ 	if is_reload:
+ 		prompts.on_reloaded(resp)
+ 		doc.model_history_tree.note_saved_baseline(int(resp.get("rev", 0)), "")
+ 		ui.model_history_panel.invalidate()
+ 	else:
++		var _pt_a_capture_history := Time.get_ticks_usec()
+ 		pres.capture_history_confirmation(resp)
++		FrameProbe.add("a_capture_history", Time.get_ticks_usec() - _pt_a_capture_history)
++		var _pt_a_scrub := Time.get_ticks_usec()
+ 		_answer_scrub(resp)
++		FrameProbe.add("a_scrub", Time.get_ticks_usec() - _pt_a_scrub)
+ 		if rejections.reject_note != "": feedback.record_rejection(rejections.reject_note)
+ 	var result: Dictionary = resp if is_reload else resp.result
++	var _pt_a_level_paths := Time.get_ticks_usec()
+ 	sel.update_level_paths(result.get("level_paths", {}))
++	FrameProbe.add("a_level_paths", Time.get_ticks_usec() - _pt_a_level_paths)
+ 
+ 
+ static func _ops_key(list: Array) -> String: return Document.ops_key(list)
+@@ -1209,6 +1218,8 @@
  	elif e is InputEventMouseMotion:
  		tool_move(e.position)
  	elif e is InputEventKey and e.pressed and not e.echo:
@@ -142,14 +183,41 @@
  
 --- a/viewport/presenter.gd
 +++ b/viewport/presenter.gd
-@@ -328,12 +328,17 @@
+@@ -294,6 +294,7 @@
+ 	var visual_op: Dictionary = prediction.get("visual_op", op)
+ 	if visual_op != op: visual_op = visual_op.merged({"id": op.id}, true)
+ 	present_draft(visual_op, prediction.pieces, prediction.wave)
++	if FrameProbe.stage == "push": FrameProbe.visual_ready = true
+ 
+ 
+ func restore_predictions(steps: Array, state_key: String, prefix_key: String) -> void:
+@@ -730,7 +731,9 @@
+ 	if key == shown_key and _states.has(key): return
+ 	var dir: String = answer.outdir
+ 	var data: Array = answer.boards
++	var pt := Time.get_ticks_usec()
+ 	_prepare_boards(data, dir)
++	FrameProbe.add("prepare", Time.get_ticks_usec() - pt)
+ 	var files := {}
+ 	stock_frames = {}
+ 	for b in data:
+@@ -739,15 +742,26 @@
+ 		files[b["id"]] = vkey                        # a repaint or a turned grain is a new look for the same mesh
  		if not _boards.has(vkey):
  			_boards[vkey] = _build_board(dir, b)
++	var _pt_cuts := Time.get_ticks_usec()
  	_load_cuts(data)
-+	var t := Time.get_ticks_usec()
++	FrameProbe.add("cuts", Time.get_ticks_usec() - _pt_cuts)
++	pt = Time.get_ticks_usec()
  	_show_boards(files)
-+	FrameProbe.add("attach", Time.get_ticks_usec() - t)
++	FrameProbe.add("attach", Time.get_ticks_usec() - pt)
++	pt = Time.get_ticks_usec()
+ 	show_ghosts(dir, data)
+ 	ties.apply_confirmed(data, true)
++	FrameProbe.add("ghosts_ties", Time.get_ticks_usec() - pt)
++	var _pt_remember := Time.get_ticks_usec()
  	_remember_state(key, files, data, dir)
++	FrameProbe.add("remember", Time.get_ticks_usec() - _pt_remember)
 +	if FrameProbe.stage in ["open", "undo_miss", "reload"]:
 +		FrameProbe.visual_ready = true
  
@@ -160,7 +228,7 @@
  	var bytes := FileAccess.get_file_as_bytes(dir.path_join("meshes").path_join(b["mesh"]))
  	var parts := []
  	var off := 0
-@@ -341,6 +346,9 @@
+@@ -755,6 +769,9 @@
  		var size := 8 + int(bytes.decode_u32(off + 4)) * 12
  		parts.append(bytes_to_var(bytes.slice(off, off + size)))
  		off += size
@@ -170,7 +238,7 @@
  	var tris: PackedVector3Array = parts[0]
  	var mi := MeshInstance3D.new()
  	mi.name = bid
-@@ -365,6 +373,7 @@
+@@ -779,6 +796,7 @@
  	var edges: MeshInstance3D = lines(parts[2], Color(0.08, 0.08, 0.08))
  	mi.add_child(edges)
  	mi.set_meta("body_mesh", true); mi.set_meta("edges", edges)
@@ -178,20 +246,20 @@
  	return {"node": mi, "bid": bid, "tris": tris, "verts": parts[3], "edges": parts[2]}
  
  
-@@ -458,7 +467,9 @@
- 	boards_read.emit(st["boards"], st["dir"])
+@@ -938,7 +956,9 @@
  	body_cuts = st["cuts"].duplicate()
+ 	body_fillets = st.get("fillets", {}).duplicate()
  	stock_frames = st["stock_frames"].duplicate()
-+	var t := Time.get_ticks_usec()
++	var pt := Time.get_ticks_usec()
  	_show_boards(st["files"])
-+	FrameProbe.add("cached_attach", Time.get_ticks_usec() - t)
++	FrameProbe.add("cached_attach", Time.get_ticks_usec() - pt)
+ 	show_ghosts(st["dir"], st["boards"])
+ 	ties.apply_confirmed(st["boards"], false)
  	shown_key = key
- 	_state_lru.erase(key); _state_lru.append(key)
- 	return true
 --- a/viewport/project.godot
 +++ b/viewport/project.godot
-@@ -6,6 +6,9 @@
- run/main_scene="res://main.tscn"
+@@ -7,6 +7,9 @@
+ run/low_processor_mode=true
  config/features=PackedStringArray("4.6")
  
 +[autoload]
@@ -211,22 +279,12 @@
  var m: Main
  var harness: Harness
  
---- a/viewport/tools/push_tool.gd
-+++ b/viewport/tools/push_tool.gd
-@@ -543,6 +543,7 @@
- 			preview.tris = sibling
- 			pieces.append(preview)
- 	ctx.view.present_draft(op, pieces, wave)
-+	if FrameProbe.stage == "push": FrameProbe.visual_ready = true
- 	reset()
- 	ctx.view.clear_preview()
- 	ctx.view.hide_marker()
 --- a/viewport/worker_client.gd
 +++ b/viewport/worker_client.gd
-@@ -65,8 +65,15 @@
+@@ -74,12 +74,21 @@
  		var i := buf.find(10)  # '\n'
  		if i < 0:
- 			return
+ 			return found
 +		var t := Time.get_ticks_usec()
  		var line := buf.slice(0, i).get_string_from_utf8()
  		buf = buf.slice(i + 1)
@@ -234,8 +292,14 @@
 +		t = Time.get_ticks_usec()
  		var parsed = JSON.parse_string(line)
 +		FrameProbe.add("json", Time.get_ticks_usec() - t)
- 		if typeof(parsed) == TYPE_DICTIONARY:
++		t = Time.get_ticks_usec()
+ 		if message_check != null and not message_check.reply(parsed):
+ 			return found
++		FrameProbe.add("check", Time.get_ticks_usec() - t)
+ 		if parsed is Dictionary:
 +			FrameProbe.reply(parsed, i)
 +			t = Time.get_ticks_usec()
- 			replied.emit(parsed)
+ 			if dispatch: replied.emit(parsed)
 +			FrameProbe.add("handler", Time.get_ticks_usec() - t)
+ 			if wait_for != "" and parsed.get("cmd") == wait_for: found = true
+ 	return found

@@ -924,3 +924,7 @@
 ### 2026-12-11 03:39 — H448 (claude, claude-maple-1211-032611, first submit)
 - **How was working on this job in our code base?** The brief's reading path was exactly right and the plant-the-fault check worked first time. The one snag: a planted fault made an undo take the board itself, which turned a clean FAIL into a script error; worth knowing when writing undo steps.
 - **Any improvements you can think of?** quick sections named by file run every section in that file (properties runs 12); a --section that names one function inside a file would cut the loop further. A reader flag that prints only the board history would help when replay is long.
+
+### 2026-12-11 07:50 — H452 (claude, claude-walnut-1211-072021, first submit)
+- **How was working on this job in our code base?** The brief's reading path was exactly right and the probes' READMEs got me running quickly. The timing patch had 15 of 20 hunks rejected, which was expected; naming the new answer path in the brief (document.answered, apply_answer) saved real time. The hopper wasn't idle (H449's tests had load at 158), so 'hopper idle if you can' meant waiting it out.
+- **Any improvements you can think of?** A probe that patches viewport/ breaks with every refactor; a probe hook point in the app (an autoload FrameProbe that does nothing unless --frametest) would let the frame probe rerun without porting. Recording take-time overlap refusals (passed over) in the ledger would make the queue measure complete. Touches misses are 61%: the Touches tool from the plan is due.

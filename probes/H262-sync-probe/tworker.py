@@ -1,4 +1,4 @@
-"""Instrumented worker for H262: the real serve loop, with timers wrapped round the parts of a sync.
+"""Instrumented worker for H262 (timers moved to today's export in H452): the real serve loop, with timers wrapped round the parts of a sync.
 Run by freecadcmd with SERVE_PORT=0 SERVE_PORT_FILE, PROBE_REPO, PROBE_LOG (jsonl, one record per sync reply)."""
 import json, os, sys, time
 sys.dont_write_bytecode = True
@@ -44,51 +44,7 @@ def timed(name, fn, phase_root=False, count=False):
 S = session.Session
 M = model.Model
 
-# ---- PROBE_FIX=1: the two candidate fixes, as they'd look in export (scratch only, not app code) ----
-if os.environ.get("PROBE_FIX") == "1":
-    from export import shape_key as _sk
-    _snap = plane_fit.snapshot
-    _SNAP = {}
-
-    def cached_snapshot(board):
-        dfn, _ = plane_fit._def(board)
-        tip = getattr(dfn, "Tip", None)
-        key = (_sk(board), board.Label, getattr(tip, "Name", None), getattr(tip, "SSReverse", None),
-               getattr(tip, "SSAxis", None), getattr(tip, "SSFitResult", None), hasattr(tip, "SSStock"))
-        hit = _SNAP.get(board.Name)
-        if hit and hit[0] == key:
-            return hit[1]
-        out = _snap(board)
-        _SNAP[board.Name] = (key, out)
-        return out
-    session.stock_snapshot = cached_snapshot
-
-    _arrays_of = M.arrays_of
-    IDX = {}
-
-    def indexed_arrays_of(self, obj):
-        if not IDX.get("on"):
-            return _arrays_of(self, obj)
-        if "by" not in IDX:
-            by = {}
-            for a in self.doc.Objects:
-                if getattr(a, "SSRole", "") == "array":
-                    by.setdefault(a.SSSource, []).append(a)
-            IDX["by"] = by
-        name = getattr(obj, "SSArray", "")
-        src = self.doc.getObject(name).SSSource if name else getattr(obj, "BodyId", None)
-        return list(IDX["by"].get(src, []))
-    M.arrays_of = indexed_arrays_of
-    _export = S.export
-
-    def export_with_index(self, *a, **kw):
-        IDX.clear(); IDX["on"] = True
-        try:
-            return _export(self, *a, **kw)
-        finally:
-            IDX.clear()
-    S.export = export_with_index
-
+# PROBE_FIX (H262's two fixes as a patch) is gone: H265 put them in Session.frames_and_rows (H452).
 S.sync = timed("sync", S.sync, phase_root=True)
 S.export = timed("export", S.export, phase_root=True)
 S.status = timed("status", S.status)
@@ -101,16 +57,28 @@ plane_fit.refit_changed = timed("refit_changed", plane_fit.refit_changed)
 M.show_as_hidden = timed("show_as_hidden", M.show_as_hidden)
 session.canon = timed("canon", session.canon)
 session.IdRegistry.accept = timed("ids_accept", session.IdRegistry.accept)
-session.stock_snapshot = timed("stock_snapshot", session.stock_snapshot)
+# export's parts as of H452 (export.py owns them; session imports them by name)
+session.cached_snapshot = timed("stock_snapshot", session.cached_snapshot)      # was stock_snapshot (H262)
 session.board_mesh_file = timed("mesh_file", session.board_mesh_file)
+session.ghost_mesh_file = timed("ghost_file", session.ghost_mesh_file)
 session.shape_key = timed("shape_key", session.shape_key)
+session.shape_fingerprint = timed("fingerprint", session.shape_fingerprint)
 session.material_of = timed("material_of", session.material_of)
 session.component_of = timed("component_of", session.component_of)
 session.material_color = timed("material_color", session.material_color)
+session.fillets_of = timed("fillets_of", session.fillets_of)
+session.atomic_json = timed("bodies_json", session.atomic_json)
+S._collect_ties = timed("ties", S._collect_ties)
 import inspect
-for n in ("bodies", "grain_world", "definition", "assembly_of", "arrays_of", "world_shape"):
-    w = timed(n, getattr(M, n), count=(n == "world_shape"))
-    setattr(M, n, staticmethod(w) if isinstance(inspect.getattr_static(M, n), staticmethod) else w)
+for n in ("bodies", "grain_world", "definition", "assembly_of", "row_sources", "row_of", "world_shape",
+          "empty_row_slots", "board", "is_pulled_component", "drawing_owners"):
+    raw = inspect.getattr_static(M, n)
+    if isinstance(raw, (staticmethod, classmethod)):
+        w = timed(n, raw.__func__, count=(n == "world_shape"))
+        setattr(M, n, type(raw)(w))
+    else:
+        setattr(M, n, timed(n, getattr(M, n), count=(n == "world_shape")))
+serve.ModelNames.paths = timed("level_paths", serve.ModelNames.paths)
 if hasattr(session, "cuts_of"):
     session.cuts_of = timed("cuts_of", session.cuts_of)
 wood.write_library = timed("materials_json", wood.write_library)
