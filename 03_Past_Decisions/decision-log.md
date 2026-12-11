@@ -519,5 +519,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | TOOLBAR_ICON_PX | 30 | Toolbar icon size in pixels (16-48); the icons are redrawn and the bars grow at once when preferences.json changes. | viewport/ui.gd (preferences.json) | I96, H327 |
 | SNAP_MARKER_PX | 10.0 | Screen-pixel diameter of the snap marker dot/box at all zoom levels | viewport/presenter.gd | G03,I85 |
 | FEEDBACK_QUIET_MINUTES | 30 | Minutes of quiet after William's last unread feedback bundle before queueing a digest job | tools/job.py | P93 |
+| AXIS_GAP_FRAC | 0.1 | Width of the negative axes' gaps as a fraction of each round step (0 = solid axes, up to 0.5); live from preferences.json | viewport/presenter.gd | T327 |
 
 ## Details

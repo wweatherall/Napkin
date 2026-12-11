@@ -96,6 +96,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H463 | small | Queued | Tooling: the waiter wakes the integrator only for something new | [H463](docs/handoff/H463-waiter-wakes-on-new.md) | H461 |
 | H466 | small | In progress (claude since 08:51) | Tooling: Touches suggested from callers and covering tests when a brief is numbered | [H466](docs/handoff/H466-touches-from-callers.md) |  |
 | H467 | small | **Ready** | Worker feedback digest: 15 entries | [H467](docs/handoff/H467-feedback-digest.md) |  |
+| H468 | medium | **Ready** | Worker: undo into the history from before opening rebuilds from a saved checkpoint, and the replay skips scans with nothing to find | [H468](docs/handoff/H468-undo-past-cache-fix.md) |  |
 
 <!-- end of job table -->
 
