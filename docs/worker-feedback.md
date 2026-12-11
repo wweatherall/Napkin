@@ -881,3 +881,7 @@
 ### 2026-12-11 00:51 — H441 (claude, claude-walnut-1211-004431, first submit)
 - **How was working on this job in our code base?** Brief was clear and its reading path was exactly right; turn_boards made the fix small. The plants were well chosen.
 - **Any improvements you can think of?** The commit hook's check of the hello example's protocol could be a one-line auto-fix in the bump instead of a refusal; a quick section for property_panel's inline grid would let a worker check panel rows without stepping outside Touches.
+
+### 2026-12-11 00:58 — H442 (claude, claude-larch-1211-005129, first submit)
+- **How was working on this job in our code base?** Clear brief with exact line numbers; the one missing fact was that Godot keeps a LineEdit focused when you click the 3D view, so 'click out' needed its own focus release.
+- **Any improvements you can think of?** A harness helper to type into a panel field with real key events (focus, characters, Esc) would make panel tests read like what a person does.
