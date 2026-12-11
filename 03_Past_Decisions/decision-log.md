@@ -412,7 +412,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T65 | When a FreeCAD save dropped Shop Sketch actions, ask: re-apply them on top, or keep Fre... | Parked |
 | T68 | One undo step per user action (from T35). | Parked |
 | T69 | Typed corrections that don't rewrite kept versions (from T35). | Parked |
-| T71 | History stage 2: keep abandoned futures in memory and show the history panel on the rig... | Parked |
 | T72 | History stage 3: keep branches across restarts, with checkpoints for old states (from T... | Parked |
 | T73 | History stage 4: naming branches, comparing them, navigation polish (from T36). | Parked |
 | T84 | Polygons and rotated rectangles. | Parked |

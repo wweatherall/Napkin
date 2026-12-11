@@ -182,6 +182,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T66 | Lengths shown in the measurements box in your units, display rounding separate from sto... | Done |
 | T67 | IDs that never collide across kept history branches (from T35). | Done |
 | T70 | A late worker reply can't replace a newer state (from T35). | Done |
+| T71 | History stage 2: keep abandoned futures in memory and show the history panel on the rig... | Done |
 | T74 | Decision-log and handoff IDs given at merge: a branch writes placeholders (I-new-N, T-n... | Done |
 | T75 | Move keyboard handling and the measurements box out of viewport/main.gd (2,100 lines) i... | Done |
 | T76 | Split worker/test_scenario.py into a file per feature, found by name, so two branches a... | Done |
