@@ -851,3 +851,6 @@
 ### 2026-12-10 21:53 — H427 (claude, claude-elm-1210-214253, first submit)
 - **How was working on this job in our code base?** The mid-job brief change (resting state) arrived just before I started drawing, so it cost nothing; it would have hurt an hour later. Reading property_panel.gd's History block first made the green 'Now' choice obvious.
 - **Any improvements you can think of?** Headless Chrome screenshots of one section were fiddly (no scroll-to-anchor before capture): a tools/shot_page.py that screenshots a page or an element by selector, and checks for console errors, would help every design job.
+### 2026-12-10 21:55 — H428 (codex, 01a26332-b204-73e0-a4c1-8d4e2aecb177, first submit)
+- **How was working on this job in our code base?** The brief named the exact history and palette sections I needed. William’s update arrived before the interaction was wired, so the collapsed tab could drive the design.
+- **Any improvements you can think of?** For another offline design job, keep a small browser-check recipe with the job workflow. Testing from file and capturing both states caught layout issues without involving Godot.

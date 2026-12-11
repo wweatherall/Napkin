@@ -1,0 +1,930 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Global History · Napkin design mock-up</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #efefed;
+    --panel: #fbfbfa;
+    --chrome: #eeeeed;
+    --raised: #fff;
+    --quiet-bg: #f1f1ef;
+    --hover: #eaeae7;
+    --ink: #222323;
+    --muted: #5b5c5a;
+    --edge: #d6d6d2;
+    --line: #969894;
+    --view-top: #dedfdb;
+    --view-base: #eff0ec;
+    --blue: #1b5598;
+    --selection: #dce8f6;
+    --green: #287343;
+    --amber: #805000;
+    --amber-bg: #fbefd8;
+    --red: #a3332e;
+    --red-bg: #f9e8e6;
+    --shadow: #17160f1c;
+    --row: 24px;
+    font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #191a1a;
+    --panel: #252626;
+    --chrome: #202121;
+    --raised: #313232;
+    --quiet-bg: #2c2d2d;
+    --hover: #3a3b3a;
+    --ink: #f3f3ef;
+    --muted: #b7b8b3;
+    --edge: #414340;
+    --line: #838680;
+    --view-top: #2b2d2c;
+    --view-base: #383b38;
+    --blue: #a6ceff;
+    --selection: #294362;
+    --green: #287343;
+    --amber: #f4c477;
+    --amber-bg: #423520;
+    --red: #ffaeaa;
+    --red-bg: #452e2b;
+    --shadow: #0007;
+  }
+  * { box-sizing: border-box }
+  [hidden] { display: none !important }
+  body { margin: 0; color: var(--ink); background: var(--page) }
+  button { font: inherit; color: inherit; cursor: pointer }
+  button:focus-visible, [tabindex="0"]:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px }
+  button:disabled { cursor: default }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+  .page { max-width: 1560px; margin: auto; padding: 22px clamp(13px, 3vw, 48px) 28px }
+  .page-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 32px; margin-bottom: 14px }
+  .byline { color: var(--muted); font-size: 11px; font-weight: 650; margin: 0 0 2px }
+  h1 { font-size: clamp(25px, 3vw, 37px); line-height: 1.12; letter-spacing: -.045em; font-weight: 680; margin: 0 }
+  .settings { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center }
+  .setting { display: inline-flex; gap: 7px; align-items: center; color: var(--muted); font-size: 12px }
+  .segments { display: inline-flex; gap: 1px; background: var(--quiet-bg); border: 1px solid var(--edge); border-radius: 7px; padding: 2px; color: var(--ink) }
+  .segments button { background: none; border: 1px solid transparent; border-radius: 4px; padding: 3px 9px }
+  .segments button:hover { background: var(--hover) }
+  .segments button[aria-pressed="true"] { background: var(--raised); border-color: var(--edge); box-shadow: 0 1px 2px var(--shadow); font-weight: 650 }
+  .window { position: relative; overflow: hidden; border: 1px solid var(--edge); border-radius: 12px; background: var(--chrome); box-shadow: 0 13px 34px -15px var(--shadow) }
+  .titlebar { position: relative; min-height: 32px; display: grid; place-items: center; padding: 4px 12px; border-bottom: 1px solid var(--edge); font-size: 12px; font-weight: 630 }
+  .window-dots { display: flex; gap: 6px; position: absolute; left: 12px }
+  .window-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--edge) }
+  .toolbar { display: flex; gap: 7px; padding: 6px 9px; align-items: center; border-bottom: 1px solid var(--edge); overflow-x: auto }
+  .toolbar .segments { flex-shrink: 0; background: var(--edge); padding: 2px }
+  .tool, .toolbar .tool { display: grid; justify-items: center; gap: 1px; min-width: 54px; flex-shrink: 0; font-size: 10px; border-radius: 5px; border: 1px solid transparent; background: transparent; padding: 2px 6px }
+  .tool:hover { background: var(--hover) }
+  .tool:disabled { opacity: .42 }
+  .tool canvas { width: 24px; height: 22px }
+  .toolbar-spacer { flex: 1 }
+  .workspace { display: grid; grid-template-columns: minmax(0, 1fr) auto; min-height: 624px }
+  .window[data-side="left"] .workspace { grid-template-columns: auto minmax(0, 1fr) }
+  .window[data-side="left"] .stage { grid-column: 2; grid-row: 1 }
+  .window[data-side="left"] .history { grid-column: 1; grid-row: 1; border-width: 0 1px 0 0 }
+  .stage { position: relative; min-width: 0; isolation: isolate; background: linear-gradient(var(--view-top), var(--view-base) 70%); overflow: hidden }
+  #scene { position: absolute; width: 100%; height: 100%; inset: 0 }
+  .view-label { position: absolute; top: 16px; left: 17px; font-size: 11px; font-weight: 650; color: var(--muted) }
+  .properties { position: absolute; right: 12px; top: 12px; width: clamp(214px, 30%, 275px); padding: 11px; border: 1px solid var(--edge); border-radius: 8px; background: var(--panel); box-shadow: 0 5px 13px var(--shadow) }
+  .prop-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 11px; font-weight: 670 }
+  .icon-button { border: 0; background: transparent; border-radius: 5px; min-width: 26px; min-height: 26px; padding: 0 4px; font-size: 15px; line-height: 1 }
+  .icon-button:hover { background: var(--hover) }
+  .part-name { font-size: 16px; font-weight: 680; margin-bottom: 1px }
+  .part-meta, .prop-note { font-size: 11px; color: var(--muted) }
+  .board-history { border-top: 1px solid var(--edge); margin-top: 10px; padding-top: 9px }
+  .board-history-heading { font-size: 11px; margin-bottom: 5px; font-weight: 630 }
+  .steps { display: flex; gap: 4px; flex-wrap: wrap }
+  .steps button, .small-button { background: var(--raised); border: 1px solid var(--edge); border-radius: 5px; padding: 3px 7px; font-size: 11px }
+  .steps button:hover, .small-button:hover { background: var(--hover) }
+  .steps button[aria-current="step"] { background: var(--green); border-color: var(--green); color: white; font-weight: 650 }
+  .steps button.later { color: var(--muted) }
+  .prop-note { min-height: 30px; margin: 6px 0 0 }
+  .properties dl { margin: 8px 0 0; border-top: 1px solid var(--edge); padding-top: 5px }
+  .properties dl div { display: flex; justify-content: space-between; padding: 3px 0; font-size: 11px }
+  .properties dt { color: var(--muted) }
+  .properties dd { margin: 0; font-variant-numeric: tabular-nums }
+  .history { background: var(--panel); border: solid var(--edge); border-width: 0 0 0 1px; display: flex; min-width: 0 }
+  .history-tab { width: 34px; align-self: stretch; display: flex; align-items: center; flex-direction: column; gap: 12px; padding: 12px 0; border: 0; background: var(--chrome); color: var(--muted) }
+  .history-tab:hover { background: var(--hover); color: var(--ink) }
+  .history-tab strong { color: var(--ink) }
+  .tab-glyph { font-size: 19px; line-height: 1 }
+  .tab-label { writing-mode: vertical-rl; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; font-size: 11px }
+  .tab-divider { height: 1px; width: 13px; background: var(--line) }
+  .tab-current { writing-mode: vertical-rl; max-height: 240px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; font-size: 11px }
+  .history-panel { width: clamp(355px, 31vw, 416px); max-width: 100%; display: flex; flex-direction: column }
+  .history-heading { display: flex; align-items: center; gap: 8px; padding: 9px 11px 7px 13px }
+  .history-heading h2 { flex: 1; margin: 0; font-size: 15px; font-weight: 680; letter-spacing: -.01em }
+  .scope { font-size: 11px; color: var(--muted); margin-left: 5px; font-weight: 480 }
+  .kbd { font-size: 11px; white-space: nowrap; color: var(--muted); font-family: inherit }
+  .current-card { display: grid; grid-template-columns: 19px minmax(0, 1fr) auto; row-gap: 2px; align-items: center; padding: 7px 8px; border: 1px solid var(--edge); background: var(--quiet-bg); border-radius: 7px; margin: 0 11px 7px; min-height: 53px }
+  .current-card .pin { grid-row: 1 / span 2 }
+  .pin { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--ink); display: grid; place-items: center; background: var(--panel) }
+  .pin::after { content: ""; display: block; width: 5px; height: 5px; background: var(--ink); border-radius: 50% }
+  .current-caption, .current-detail { grid-column: 2; line-height: 1.15; color: var(--muted); font-size: 10px }
+  .current-name { grid-column: 2; font-size: 12px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .current-card button { grid-column: 3; grid-row: 1 / span 3 }
+  .tree-key { display: flex; align-items: center; gap: 12px; min-height: 23px; padding: 0 12px; color: var(--muted); font-size: 10px; border-bottom: 1px solid var(--edge) }
+  .tree-key span { white-space: nowrap }
+  .tree-key .board-key { margin-left: auto; color: var(--blue) }
+  .sample-line { display: inline-block; vertical-align: middle; width: 13px; border-top: 2px solid var(--ink); margin-right: 3px }
+  .sample-line.dashed { border-top: 1px dashed var(--line) }
+  .tree-scroll { height: calc(20 * var(--row)); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent }
+  .tree { position: relative; min-height: 100%; padding: 3px 5px 4px 0 }
+  #links { position: absolute; inset: 0; pointer-events: none }
+  .tree-row { position: relative; display: flex; align-items: stretch; height: var(--row); padding-left: calc(var(--lane) + 10px); font-size: 11px; border-radius: 4px; isolation: isolate }
+  .tree-row.current { font-weight: 670 }
+  .tree-row.current::before { position: absolute; inset: 1px 0 1px calc(var(--lane) + 9px); border: 1px solid var(--line); background: var(--quiet-bg); border-radius: 5px; content: ""; z-index: -1 }
+  .tree-row .pin, .node-dot { position: absolute; left: var(--lane); top: 50%; transform: translate(-50%, -50%); pointer-events: none }
+  .node-dot { width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel) }
+  .on-path .node-dot { border-color: var(--ink); background: var(--ink) }
+  .branch-row .node-dot { width: 5px; height: 5px; border-radius: 1px }
+  .row-button { min-width: 0; width: 100%; display: flex; align-items: center; gap: 5px; border: 0; border-radius: 4px; background: transparent; padding: 0 5px; text-align: left; font-size: inherit }
+  .row-button:hover { background: var(--hover) }
+  .row-button:disabled { background: transparent }
+  .action-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .row-status { margin-left: auto; display: flex; align-items: center; gap: 4px; flex-shrink: 0; color: var(--muted); font-size: 10px; white-space: nowrap }
+  .board-mark { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 2px; background: var(--blue) }
+  .badge { border: 1px solid var(--edge); padding: 0 4px; border-radius: 4px; font-weight: 550; white-space: nowrap; line-height: 15px }
+  .waiting { background: var(--amber-bg); color: var(--amber); border-color: transparent }
+  .refused { background: var(--red-bg); color: var(--red); border-color: transparent }
+  .branch-row .row-button { color: var(--muted); font-weight: 625 }
+  .branch-row.on-path .row-button { color: var(--ink) }
+  .branch-row .icon-button { min-width: 23px; min-height: 0; font-size: 13px }
+  .chevron { flex-shrink: 0; width: 10px; text-align: center; font-size: 13px }
+  .reason { height: 28px; padding-top: 1px; align-items: flex-start; color: var(--red); padding-left: calc(var(--lane) + 15px); line-height: 1.2 }
+  .tree-footer { margin-top: auto; min-height: 30px; padding: 6px 11px; border-top: 1px solid var(--edge); font-size: 10px; color: var(--muted) }
+  .statusbar { display: flex; align-items: center; gap: 8px; min-height: 31px; border-top: 1px solid var(--edge); padding: 3px 10px; color: var(--muted); font-size: 11px }
+  .statusbar span:first-child { margin-right: auto }
+  .measure { background: var(--raised); border: 1px solid var(--edge); border-radius: 4px; min-width: 78px; padding: 1px 6px; text-align: right; color: var(--ink); font-variant-numeric: tabular-nums }
+  .popover { position: absolute; inset: 79px auto auto min(390px, 38%); z-index: 3; width: min(310px, calc(100% - 22px)); padding: 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--panel); box-shadow: 0 8px 24px var(--shadow) }
+  .popover h2 { margin: 0 25px 4px 0; font-size: 14px }
+  .popover p { margin: 5px 0 8px; color: var(--muted); font-size: 11px }
+  .popover .close-popup { position: absolute; top: 5px; right: 5px }
+  .popover .choice { display: block; width: 100%; text-align: left; border: 1px solid var(--edge); background: var(--quiet-bg); border-radius: 5px; padding: 5px 7px; margin-top: 4px; font-size: 12px }
+  .popover .choice:hover { background: var(--hover) }
+  .choice small { display: block; color: var(--muted) }
+  .review { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 26px; margin-top: 13px; line-height: 1.45; color: var(--muted); font-size: 12px }
+  .review p { margin: 0 }
+  .review strong { color: var(--ink) }
+  .demo { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 6px }
+  @media (max-width: 900px) {
+    .history-panel { width: 340px }
+    .properties { width: 210px }
+  }
+  @media (max-width: 690px) {
+    .workspace, .window[data-side="left"] .workspace { min-height: 590px }
+    .history-panel { width: min(310px, 63vw) }
+    .tree-key { flex-wrap: wrap; gap: 2px 6px; padding: 3px 7px }
+    .tree-key .board-key { margin-left: 0 }
+    .history-heading .scope, .history-heading .kbd { display: none }
+    .properties { width: min(210px, calc(100% - 12px)); right: 6px; padding: 7px }
+    .properties dl { display: none }
+    .view-label { top: auto; bottom: 13px }
+    .popover { left: 10px }
+    .review { grid-template-columns: 1fr }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .waiting-mark { display: inline-block; animation: pulse 1.2s ease-in-out infinite alternate }
+    @keyframes pulse { from { opacity: .58 } to { opacity: 1 } }
+  }
+</style>
+<main class="page">
+  <header class="page-header">
+    <div>
+      <p class="byline">Napkin design mock-up · GPT (Codex)</p>
+      <h1>Global History</h1>
+    </div>
+    <div class="settings">
+      <div class="setting">Dock <div class="segments" role="group" aria-label="History dock"><button data-side="left" aria-pressed="false">Left</button><button data-side="right" aria-pressed="true">Right</button></div></div>
+      <div class="setting">Appearance <div class="segments" role="group" aria-label="Appearance"><button data-theme="light" aria-pressed="true">Light</button><button data-theme="dark" aria-pressed="false">Dark</button></div></div>
+    </div>
+  </header>
+  <section class="window" id="app" data-side="right" aria-label="Napkin window mock-up">
+    <header class="titlebar"><span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>Entry bench.FCStd</header>
+    <nav class="toolbar" aria-label="Napkin toolbar">
+      <div class="segments" aria-label="Drawing tools">
+        <div class="tool"><canvas data-icon="select" aria-hidden="true"></canvas>Select</div>
+        <div class="tool"><canvas data-icon="line" aria-hidden="true"></canvas>Line</div>
+        <div class="tool"><canvas data-icon="rectangle" aria-hidden="true"></canvas>Rectangle</div>
+        <div class="tool"><canvas data-icon="push" aria-hidden="true"></canvas>Push/Pull</div>
+        <div class="tool"><canvas data-icon="move" aria-hidden="true"></canvas>Move</div>
+      </div>
+      <button class="tool" id="undo" type="button" title="Undo (⌘Z)"><canvas data-icon="undo" aria-hidden="true"></canvas>Undo</button>
+      <button class="tool" id="redo" type="button" title="Redo (⇧⌘Z)"><canvas data-icon="redo" aria-hidden="true"></canvas>Redo</button>
+      <span class="toolbar-spacer"></span>
+      <button class="tool" id="properties-toggle" type="button" aria-pressed="true"><canvas data-icon="properties" aria-hidden="true"></canvas>Properties</button>
+    </nav>
+    <div class="workspace">
+      <div class="stage" id="stage">
+        <canvas id="scene" role="img" aria-label="Isometric entry bench, with Board 1 selected in blue"></canvas>
+        <span class="view-label">Isometric</span>
+        <section class="properties" id="properties" aria-label="Properties for Board 1">
+          <div class="prop-heading">Properties <button class="icon-button" id="close-properties" aria-label="Close Properties">×</button></div>
+          <div class="part-name"><span class="board-mark" aria-hidden="true"></span> Board 1</div>
+          <div class="part-meta">Seat · White oak</div>
+          <div class="board-history">
+            <div class="board-history-heading" id="board-heading"></div>
+            <div class="steps" id="steps" role="group" aria-label="Board 1 History steps">
+              <button data-step="1">Pad</button><button data-step="2">Round</button><button data-step="3">Hole</button><button data-step="4">Chamfer</button>
+            </div>
+            <p class="prop-note" id="board-note"></p>
+            <button class="small-button" id="leave-board" hidden>Finish board visit</button>
+          </div>
+          <dl><div><dt>Length</dt><dd>1,080 mm</dd></div><div><dt>Width</dt><dd>330 mm</dd></div><div><dt>Thickness</dt><dd>36 mm</dd></div></dl>
+        </section>
+      </div>
+      <aside class="history" aria-label="Global History">
+        <button class="history-tab" id="open-history" aria-controls="history-panel" aria-expanded="false" title="Open Global History (⌥H)">
+          <span class="tab-glyph" aria-hidden="true">⋔</span>
+          <span class="tab-label"><strong>History</strong><span id="tab-forks"></span></span>
+          <span class="tab-divider" aria-hidden="true"></span>
+          <span class="tab-current" id="tab-current"></span>
+        </button>
+        <div class="history-panel" id="history-panel" hidden>
+          <header class="history-heading">
+            <h2>History <span class="scope">Whole model</span></h2><kbd class="kbd">⌥H</kbd>
+            <button class="icon-button" id="close-history" aria-label="Collapse Global History" title="Collapse Global History (⌥H)">×</button>
+          </header>
+          <div class="current-card" aria-live="polite">
+            <span class="pin" aria-hidden="true"></span><span class="current-caption" id="current-caption"></span><strong class="current-name" id="current-name"></strong><span class="current-detail" id="current-detail" hidden></span>
+            <button class="small-button" id="locate">Locate</button>
+          </div>
+          <div class="tree-key" aria-hidden="true">
+            <span><i class="sample-line"></i>Current path</span><span><i class="sample-line dashed"></i>Other path</span><span>✓ Done</span><span class="board-key" id="board-key"><i class="board-mark"></i> Board 1</span>
+          </div>
+          <div class="tree-scroll" id="scroll" tabindex="0" aria-label="Scroll model actions"><div class="tree" id="tree"></div></div>
+          <footer class="tree-footer">Click a step to restore. Use its branch chevron to browse.</footer>
+        </div>
+      </aside>
+    </div>
+    <footer class="statusbar"><span id="status" aria-live="polite">Select a piece to inspect it</span><span id="save"></span><span class="measure">mm</span></footer>
+    <section class="popover" id="popup" role="dialog" aria-labelledby="popup-title" hidden></section>
+  </section>
+  <div class="review">
+    <div class="demo"><button class="small-button" id="start-demo">Try branching</button><button class="small-button" id="new-edit" hidden>Cut angled mortise</button><button class="small-button" id="show-pending">Show waiting state</button><span id="demo-note" aria-live="polite">Click the History tab or press ⌥H. Undo and Redo also work with History closed.</span></div>
+    <p><strong>Preferred dock · Right.</strong> History sits beside Properties and both can be tucked away. A single edge tab keeps the rest of the drawing area open.</p>
+    <p><strong>Board 1 stays in context.</strong> Blue squares mark its actions in the whole model. The green step in Properties shows this board’s shape. On leaving the board, a visit becomes one undo step.</p>
+  </div>
+</main>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const nodes = new Map();
+function action(id, parent, label, details = {}) {
+  nodes.set(id, {id, parent, label, children: [], ...details});
+  if (parent) nodes.get(parent).children.push(id);
+}
+action('root', null, 'New model');
+action('seat-sketch', 'root', 'Draw rectangle for seat', {board: true});
+action('seat', 'seat-sketch', 'Push Board 1 · 36 mm', {step: 1});
+action('leg-sketch', 'seat', 'Draw leg profile');
+action('leg', 'leg-sketch', 'Push Leg · 410 mm');
+action('back-leg', 'leg', 'Copy Leg to back');
+action('other-legs', 'back-leg', 'Mirror both legs');
+action('brace-sketch', 'other-legs', 'Draw profile for Brace');
+action('brace', 'brace-sketch', 'Push Brace · 34 mm');
+action('height', 'brace', 'Raise Brace · 95 mm');
+action('wood', 'height', 'Paint frame · White oak');
+action('seat-size', 'wood', 'Size Board 1 · 1,080 mm', {board: true});
+action('fork', 'seat-size', 'Fit Brace between legs');
+action('move-leg', 'fork', 'Move Leg · 120 mm', {branch: 'Offset leg'});
+action('through', 'move-leg', 'Cut joint into Brace');
+action('shallow', 'fork', 'Cut shallow mortise into Brace', {branch: 'Square frame'});
+action('round', 'shallow', 'Round edge on Board 1', {branch: 'Round seat', step: 2});
+action('drill-brace', 'shallow', 'Drill Brace · Ø 12 mm', {branch: 'Pegged brace'});
+action('chamfer-brace', 'drill-brace', 'Chamfer Brace · 3 mm');
+action('drill-seat', 'round', 'Drill Board 1 · Ø 8 mm', {step: 3});
+action('chamfer-seat', 'drill-seat', 'Chamfer Board 1 · 2 mm', {step: 4});
+action('visit', 'chamfer-seat', 'Board 1: History → step 2', {step: 2});
+const rejected = {id: 'refusal', label: 'Deepen mortise in Brace', reason: 'The cut would split Brace into two pieces.'};
+const draft = {id: 'draft', label: 'Cut cable slot in Board 1', board: true};
+const collapsed = new Set(['move-leg']);
+const chosen = new Map();
+let current = 'visit';
+let saved = current;
+let saveTimer;
+let pending = false;
+let showingHistory = false;
+let selectedBoard = true;
+let boardVisit = [];
+let visitPosition = -1;
+let demo = '';
+let visitCount = 0;
+let draftCount = 0;
+let returnFocus;
+
+function pathTo(id) {
+  const path = [];
+  for (let node = nodes.get(id); node; node = nodes.get(node.parent)) path.unshift(node.id);
+  return path;
+}
+function boardStep() {
+  if (visitPosition >= 0) return boardVisit[visitPosition];
+  const lastStep = pathTo(current).reverse().find((id) => nodes.get(id).step);
+  return lastStep ? nodes.get(lastStep).step : 1;
+}
+function markup(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+function updateChrome() {
+  const forks = [...nodes.values()].filter((node) => node.children.length > 1).length;
+  const label = nodes.get(current).label;
+  $('tab-forks').textContent = `${forks} forks`;
+  $('tab-current').textContent = `◉ ${label}`;
+  $('open-history').setAttribute('aria-label', `Open Global History, ${forks} forks, current model: ${label}`);
+  $('current-caption').textContent = pending ? 'Requested position' : 'Current model';
+  $('current-name').textContent = pending ? draft.label : label;
+  $('current-detail').textContent = `Confirmed model: ${label}`;
+  $('current-detail').hidden = !pending;
+  $('board-key').hidden = !selectedBoard;
+  $('save').textContent = pending ? 'Waiting for FreeCAD' : saved === current ? 'Saved' : 'Saving…';
+  $('undo').disabled = !pending && !nodes.get(current).parent && visitPosition < 1;
+  $('redo').disabled = pending || (visitPosition >= 0 ? visitPosition >= boardVisit.length - 1 : !nodes.get(current).children.length);
+  $('properties').hidden = !selectedBoard;
+  $('properties-toggle').setAttribute('aria-pressed', selectedBoard);
+  $('show-pending').textContent = pending ? 'Confirm waiting edit' : 'Show waiting state';
+  $('show-pending').disabled = !pending && (visitPosition >= 0 || !pathTo(current).includes('seat'));
+  $('leave-board').hidden = visitPosition < 0;
+  const step = boardStep();
+  $('board-heading').textContent = `History (Step ${step} of 4)`;
+  for (const button of $('steps').children) {
+    const buttonStep = Number(button.dataset.step);
+    if (buttonStep === step) button.setAttribute('aria-current', 'step');
+    else button.removeAttribute('aria-current');
+    button.classList.toggle('later', buttonStep > step);
+  }
+  $('board-note').textContent = visitPosition >= 0 ? '⌘Z steps back through this visit until you finish.' : step < 4 ? 'Viewing an earlier shape of this board.' : 'Showing the latest shape of this board.';
+  $('status').textContent = selectedBoard ? '1 board selected' : 'Select a piece to inspect its properties';
+}
+function render({locate = false} = {}) {
+  updateChrome();
+  if (showingHistory) {
+    renderTree();
+    if (locate) locateCurrent();
+  }
+  drawScene();
+}
+function renderTree() {
+  const tree = $('tree');
+  const container = $('scroll');
+  const scrollTop = container.scrollTop;
+  const focused = document.activeElement.dataset.control;
+  const path = new Set(pathTo(current));
+  tree.replaceChildren();
+  const canvas = markup('canvas');
+  canvas.id = 'links';
+  canvas.setAttribute('aria-hidden', 'true');
+  tree.append(canvas);
+  const rows = [];
+  function row(key, depth, from, mode, label, onPath) {
+    const element = markup('div', `tree-row ${mode}${onPath ? ' on-path' : ''}`);
+    const x = 18 + depth * 13;
+    element.style.setProperty('--lane', `${x}px`);
+    element.dataset.row = key;
+    const button = markup('button', 'row-button');
+    button.dataset.control = key;
+    button.title = label;
+    const title = markup('span', 'action-label', label);
+    const status = markup('span', 'row-status');
+    button.append(title, status);
+    element.append(markup('span', 'node-dot'), button);
+    tree.append(element);
+    const point = {element, x, from, onPath};
+    rows.push(point);
+    return {element, button, status, point};
+  }
+  function attempt(item, depth, from, waiting) {
+    const {element, button, status} = row(item.id, depth + 1, from, 'attempt-row', item.label, false);
+    button.disabled = true;
+    if (waiting) {
+      element.classList.add('current');
+      element.firstChild.className = 'pin';
+      element.setAttribute('aria-current', 'step');
+      status.append(markup('span', 'badge waiting', '◌ Waiting for FreeCAD'));
+      status.firstChild.classList.add('waiting-mark');
+    } else {
+      status.append(markup('span', 'badge refused', '× Refused'));
+      const reason = markup('div', 'tree-row reason', item.reason);
+      reason.style.setProperty('--lane', `${18 + (depth + 1) * 13}px`);
+      tree.append(reason);
+    }
+  }
+  function walk(id, depth, from) {
+    const node = nodes.get(id);
+    const onPath = path.has(id);
+    const {element, button, status, point} = row(id, depth, from, 'action-row', node.label, onPath);
+    if (id === current && !pending) {
+      element.classList.add('current');
+      element.firstChild.className = 'pin';
+      button.setAttribute('aria-current', 'step');
+      status.append(markup('span', 'sr-only', 'Current model'));
+    }
+    if (id === current && pending) status.append(markup('span', 'badge', 'Confirmed'));
+    if (selectedBoard && (node.board || node.step)) {
+      const mark = markup('span', 'board-mark');
+      mark.setAttribute('aria-hidden', 'true');
+      button.prepend(mark, markup('span', 'sr-only', 'Board 1 action'));
+    }
+    const check = markup('span', '', '✓');
+    check.setAttribute('aria-label', 'Done');
+    check.title = 'Done';
+    status.append(check);
+    if (id === saved) status.append(markup('span', 'badge', 'Saved'));
+    button.addEventListener('click', () => restore(id));
+    if (id === 'round') attempt(rejected, depth, point, false);
+    if (id === current && pending) attempt(draft, depth, point, true);
+    if (node.children.length === 1) {
+      walk(node.children[0], depth, point);
+      return;
+    }
+    // Alternative lanes keep their position when a different path becomes active.
+    const [first, ...alternatives] = node.children;
+    const branches = first ? [...alternatives, first] : [];
+    for (const child of branches) {
+      const branch = nodes.get(child);
+      const branchDepth = depth + (child === first ? 0 : 1);
+      const branchOpen = !collapsed.has(child);
+      const branchOnPath = path.has(child);
+      const heading = row(`branch-${child}`, branchDepth, point, 'branch-row', branch.branch || branch.label, branchOnPath);
+      const chevron = markup('span', 'chevron', branchOpen ? '⌄' : '›');
+      chevron.setAttribute('aria-hidden', 'true');
+      heading.button.prepend(chevron);
+      heading.button.setAttribute('aria-expanded', branchOpen);
+      if (!branchOpen) {
+        const countSteps = (start) => 1 + nodes.get(start).children.reduce((sum, next) => sum + countSteps(next), 0);
+        heading.status.textContent = `${countSteps(child)} steps`;
+      }
+      heading.button.addEventListener('click', () => {
+        if (collapsed.has(child)) collapsed.delete(child);
+        else collapsed.add(child);
+        renderTree();
+      });
+      if (!branchOnPath && !onPathAhead(child)) {
+        const more = markup('button', 'icon-button', '⋯');
+        more.dataset.control = `menu-${child}`;
+        more.title = `Branch actions for ${branch.branch || branch.label}`;
+        more.setAttribute('aria-label', more.title);
+        more.addEventListener('click', () => branchActions(child, more));
+        heading.element.append(more);
+      }
+      if (branchOpen) walk(child, branchDepth, heading.point);
+    }
+  }
+  walk('root', 0, null);
+  const ctx = canvasContext(canvas, tree.clientWidth, tree.offsetHeight);
+  const palette = getComputedStyle(document.documentElement);
+  for (const active of [false, true]) {
+    ctx.strokeStyle = palette.getPropertyValue(active ? '--ink' : '--line').trim();
+    ctx.lineWidth = active ? 1.6 : 1;
+    ctx.setLineDash(active ? [] : [2, 3]);
+    for (const point of rows) {
+      if (!point.from || point.onPath !== active) continue;
+      const y = point.element.offsetTop + point.element.offsetHeight / 2;
+      const prevY = point.from.element.offsetTop + point.from.element.offsetHeight / 2;
+      const elbowY = point.x === point.from.x ? y : prevY + Math.min(17, (y - prevY) / 2);
+      ctx.beginPath();
+      ctx.moveTo(point.from.x, prevY);
+      ctx.lineTo(point.from.x, elbowY);
+      ctx.lineTo(point.x, elbowY);
+      ctx.lineTo(point.x, y);
+      ctx.stroke();
+    }
+  }
+  container.scrollTop = scrollTop;
+  if (focused) tree.querySelector(`[data-control="${CSS.escape(focused)}"]`)?.focus({preventScroll: true});
+}
+function onPathAhead(child) {
+  return pathTo(child).includes(current);
+}
+function locateCurrent() {
+  const target = pending ? draft.id : current;
+  if (!$('tree').querySelector(`[data-row="${target}"]`)) {
+    for (const id of pathTo(current)) collapsed.delete(id);
+    renderTree();
+  }
+  const row = $('tree').querySelector(`[data-row="${target}"]`);
+  if (!row) return;
+  $('scroll').scrollTop = row.offsetTop - $('scroll').clientHeight * .73;
+}
+function toggleHistory(open) {
+  if (showingHistory === open) return;
+  showingHistory = open;
+  $('open-history').hidden = open;
+  $('open-history').setAttribute('aria-expanded', open);
+  $('history-panel').hidden = !open;
+  render({locate: open});
+  $(open ? 'close-history' : 'open-history').focus({preventScroll: true});
+}
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  const node = current;
+  saveTimer = setTimeout(() => {
+    saved = node;
+    updateChrome();
+    if (showingHistory) renderTree();
+  }, 440);
+}
+function clearVisit() {
+  boardVisit = [];
+  visitPosition = -1;
+}
+function restore(id, {recordChoice = true} = {}) {
+  const sequence = pathTo(id);
+  if (recordChoice) {
+    for (let i = 1; i < sequence.length; i++) chosen.set(sequence[i - 1], sequence[i]);
+  }
+  for (const step of sequence) collapsed.delete(step);
+  pending = false;
+  clearVisit();
+  current = id;
+  closePopup(false);
+  if (saved !== current) scheduleSave();
+  else clearTimeout(saveTimer);
+  render({locate: true});
+  updateDemo();
+}
+function undo() {
+  if (pending) {
+    pending = false;
+    render({locate: true});
+    return;
+  }
+  if (visitPosition > 0) {
+    visitPosition--;
+    render();
+    return;
+  }
+  const previous = nodes.get(current).parent;
+  if (previous) restore(previous, {recordChoice: false});
+}
+function redo() {
+  if (visitPosition >= 0) {
+    if (visitPosition < boardVisit.length - 1) visitPosition++;
+    render();
+    return;
+  }
+  const futures = nodes.get(current).children;
+  const child = chosen.get(current) || (futures.length === 1 ? futures[0] : null);
+  if (child) restore(child);
+  else if (futures.length > 1) redoChooser(futures);
+}
+function openPopup(title, message, invoker) {
+  const popup = $('popup');
+  returnFocus = invoker;
+  const dismiss = markup('button', 'icon-button close-popup', '×');
+  dismiss.setAttribute('aria-label', 'Close');
+  dismiss.addEventListener('click', () => closePopup());
+  const heading = markup('h2', '', title);
+  heading.id = 'popup-title';
+  popup.replaceChildren(heading, dismiss, markup('p', '', message));
+  popup.hidden = false;
+  return popup;
+}
+function closePopup(focus = true) {
+  if ($('popup').hidden) return;
+  $('popup').hidden = true;
+  if (focus) returnFocus?.focus();
+}
+function popupChoice(popup, label, description, click) {
+  const button = markup('button', 'choice', label);
+  if (description) button.append(markup('small', '', description));
+  button.addEventListener('click', click);
+  popup.append(button);
+  return button;
+}
+function redoChooser(ids) {
+  const popup = openPopup('Choose a future', `Redo from “${nodes.get(current).label}”`, $('redo'));
+  for (const id of ids) {
+    const node = nodes.get(id);
+    popupChoice(popup, node.branch || node.label, node.branch ? node.label : '', () => {
+      restore(id);
+      if (!$('redo').disabled) $('redo').focus();
+      else $('undo').focus();
+    });
+  }
+  popup.querySelector('.choice').focus();
+}
+function branchActions(id, button) {
+  const branch = nodes.get(id);
+  const name = branch.branch || branch.label;
+  const popup = openPopup(name, 'Branch actions', button);
+  popupChoice(popup, 'Merge into current path…', 'Preview · later work', () => {
+    const preview = openPopup('Preview merge · Design sketch', `From ${name} into the path at “${nodes.get(current).label}”. Both original paths would be kept.`, button);
+    const shared = pathTo(id).filter((step) => pathTo(current).includes(step)).at(-1);
+    preview.append(markup('p', '', `Compare edits after “${nodes.get(shared).label}”. FreeCAD would preview independent edits and flag any shared features for review.`));
+    preview.append(markup('p', '', 'The model stays here until you accept a preview.'));
+    preview.querySelector('button').focus();
+  }).focus();
+}
+function recordBoardVisit() {
+  if (visitPosition < 0) return;
+  const step = boardStep();
+  const changed = step !== boardVisit[0];
+  clearVisit();
+  if (!changed) {
+    render();
+    return;
+  }
+  const id = `visit-${++visitCount}`;
+  action(id, current, `Board 1: History → step ${step}`, {step});
+  restore(id);
+}
+function setBoardSelection(selected) {
+  if (!selected) recordBoardVisit();
+  selectedBoard = selected;
+  render();
+}
+function updateDemo() {
+  const newEdit = $('new-edit');
+  newEdit.hidden = true;
+  if (demo === 'created') {
+    $('demo-note').textContent = 'The angled mortise has its own path. Offset leg still has both old steps.';
+  } else if (demo === 'started') {
+    const tips = {
+      through: 'Undo twice (⌘Z) to get back to Fit Brace between legs.',
+      'move-leg': 'Undo once more to reach the fork.',
+      fork: chosen.has('fork') ? 'Cut another mortise here to keep both futures.' : 'Try Redo (⇧⌘Z) to choose a future, or make a new cut here.'
+    };
+    $('demo-note').textContent = tips[current] || 'Click Try branching to restart the example.';
+    newEdit.hidden = current !== 'fork';
+  }
+}
+$('open-history').addEventListener('click', () => toggleHistory(true));
+$('close-history').addEventListener('click', () => toggleHistory(false));
+$('locate').addEventListener('click', locateCurrent);
+$('undo').addEventListener('click', undo);
+$('redo').addEventListener('click', redo);
+$('properties-toggle').addEventListener('click', () => setBoardSelection(!selectedBoard));
+$('close-properties').addEventListener('click', () => setBoardSelection(false));
+$('leave-board').addEventListener('click', recordBoardVisit);
+$('scene').addEventListener('click', () => setBoardSelection(!selectedBoard));
+for (const button of $('steps').children) {
+  button.addEventListener('click', () => {
+    const from = boardStep();
+    const to = Number(button.dataset.step);
+    if (from === to) return;
+    if (visitPosition < 0) {
+      boardVisit = [from];
+      visitPosition = 0;
+    }
+    boardVisit = [...boardVisit.slice(0, visitPosition + 1), to];
+    visitPosition++;
+    render();
+  });
+}
+for (const button of document.querySelectorAll('button[data-side]')) {
+  button.addEventListener('click', () => {
+    $('app').dataset.side = button.dataset.side;
+    for (const other of document.querySelectorAll('button[data-side]')) other.setAttribute('aria-pressed', other === button);
+    render();
+  });
+}
+for (const button of document.querySelectorAll('button[data-theme]')) {
+  button.addEventListener('click', () => {
+    document.documentElement.dataset.theme = button.dataset.theme;
+    for (const other of document.querySelectorAll('button[data-theme]')) other.setAttribute('aria-pressed', other === button);
+    render();
+    drawIcons();
+  });
+}
+$('start-demo').addEventListener('click', () => {
+  demo = 'started';
+  chosen.delete('fork');
+  restore('through', {recordChoice: false});
+});
+$('new-edit').addEventListener('click', () => {
+  const id = 'angled';
+  if (!nodes.has(id)) action(id, 'fork', 'Cut angled mortise into Brace', {branch: 'Angled mortise'});
+  demo = 'created';
+  restore(id);
+  toggleHistory(true);
+});
+$('show-pending').addEventListener('click', () => {
+  if (pending) {
+    const id = `cut-${++draftCount}`;
+    action(id, current, draft.label, {board: true});
+    restore(id);
+    return;
+  }
+  pending = true;
+  toggleHistory(true);
+  render({locate: true});
+});
+document.addEventListener('keydown', (event) => {
+  if (event.code === 'KeyH' && event.altKey && !event.metaKey && !event.ctrlKey) {
+    event.preventDefault();
+    toggleHistory(!showingHistory);
+  }
+  if (event.code === 'KeyZ' && event.metaKey && !event.altKey) {
+    event.preventDefault();
+    if (event.shiftKey && !$('redo').disabled) redo();
+    else if (!event.shiftKey) undo();
+  }
+  if (event.key === 'Escape') closePopup();
+});
+function canvasContext(canvas, width, height) {
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = Math.ceil(width * ratio);
+  canvas.height = Math.ceil(height * ratio);
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
+  const context = canvas.getContext('2d');
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  return context;
+}
+function drawScene() {
+  const stage = $('stage');
+  const w = stage.clientWidth;
+  const h = stage.clientHeight;
+  if (!w || !h) return;
+  const ctx = canvasContext($('scene'), w, h);
+  const dark = document.documentElement.dataset.theme === 'dark';
+  const roomForProperties = showingHistory && selectedBoard && w > 620;
+  const scale = Math.min((w - 18) / 1440, (h - 45) / 865, .77) * (roomForProperties ? .82 : .94);
+  const origin = [w * (roomForProperties ? .43 : .48) - scale * 400, h * .75 - scale * 250];
+  const project = ([x, y, z]) => [origin[0] + scale * (.91*x - .61*y), origin[1] + scale * (.30*x + .44*y - z)];
+  function line(points) {
+    ctx.beginPath();
+    points.map(project).forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  }
+  const grid = ctx.createLinearGradient(0, h * .25, 0, h);
+  const gridColor = dark ? '225,230,220' : '67,72,64';
+  grid.addColorStop(0, `rgba(${gridColor},0)`);
+  grid.addColorStop(.55, `rgba(${gridColor},.16)`);
+  grid.addColorStop(1, `rgba(${gridColor},.06)`);
+  ctx.strokeStyle = grid;
+  ctx.lineWidth = .7;
+  for (let n = -4000; n <= 4000; n += 100) {
+    line([[n,-4500,0],[n,4500,0]]); ctx.stroke();
+    line([[-4500,n,0],[4500,n,0]]); ctx.stroke();
+  }
+  const path = new Set(pathTo(current));
+  const seatShown = path.has('seat');
+  const legsShown = path.has('leg');
+  if (legsShown) {
+    const [x, y] = project([525,175,0]);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(.16);
+    ctx.scale(1, .37);
+    const r = 610 * scale;
+    const shadow = ctx.createRadialGradient(0,0,r*.27,0,0,r);
+    shadow.addColorStop(0, dark ? '#090b0aab' : '#433d3560');
+    shadow.addColorStop(1, dark ? '#090b0a00' : '#433d3500');
+    ctx.fillStyle = shadow;
+    ctx.fillRect(-r,-r,r*2,r*2);
+    ctx.restore();
+  }
+  const oak = ['#dac39e','#b79a71','#947a57'];
+  const joinedOak = ['#c3a77c','#a18760','#806545'];
+  const selected = dark ? ['#507eae','#355a80','#294767'] : ['#b3ccef','#789dc8','#5880ac'];
+  const cutDraft = dark ? '#edbe73' : '#875500';
+  function board(x,y,z,dx,dy,dz,tones,seed) {
+    const a = [x,y,z], b = [x+dx,y,z], c = [x+dx,y+dy,z], d = [x,y+dy,z];
+    const [A,B,C,D] = [a,b,c,d].map(([px,py,pz]) => [px,py,pz+dz]);
+    const faces = [[A,B,C,D],[d,c,C,D],[c,b,B,C]];
+    faces.forEach((face, side) => {
+      line(face);
+      ctx.closePath();
+      ctx.fillStyle = tones[side];
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      const start = project(face[0]);
+      const finish = project(face[2]);
+      const light = ctx.createLinearGradient(...start, ...finish);
+      light.addColorStop(0, '#fff2');
+      light.addColorStop(.63, '#fff0');
+      light.addColorStop(1, '#08060422');
+      ctx.fillStyle = light;
+      ctx.fillRect(0, 0, w, h);
+      ctx.lineWidth = .75;
+      ctx.strokeStyle = side === 2 ? '#3b2f2324' : '#3b2f232e';
+      const [p,q,r,s] = face;
+      const alongLength = dx >= dz;
+      const count = side === 0 ? 17 : side === 1 ? (alongLength ? 5 : 8) : 6;
+      function lerp(u,v,t) { return u.map((component, i) => component + (v[i]-component)*t); }
+      for (let j = 1; j <= count; j++) {
+        const t = (j + Math.sin(j*2.9+seed)*.43)/(count+1);
+        const t2 = Math.max(.01, Math.min(.99, t+Math.sin(j+seed)*.035));
+        const vertical = side === 1 && !alongLength;
+        const [p0,p1] = vertical ? [lerp(p,q,t),lerp(s,r,t2)] : [lerp(p,s,t),lerp(q,r,t2)];
+        const points = [p0, lerp(p0,p1,.36), lerp(p0,p1,.57),p1];
+        points[1][side === 0 ? 1 : 2] += Math.sin(j*41+seed)*3;
+        line(points);
+        ctx.stroke();
+      }
+      ctx.restore();
+      line(face);
+      ctx.closePath();
+      ctx.strokeStyle = tones === selected ? (dark ? '#182d44' : '#395c86') : '#504031';
+      ctx.lineWidth = .82;
+      ctx.stroke();
+    });
+  }
+  const offset = path.has('move-leg') ? 120 : 0;
+  if (path.has('back-leg')) board(109,39,0,64,62,410,oak,2);
+  if (path.has('other-legs')) board(907+offset,39,0,64,62,410,oak,7);
+  if (path.has('brace')) {
+    const z = path.has('height') ? 153 : 58;
+    board(147,145,z,790+offset,34,72,joinedOak,8);
+    if (path.has('shallow') || path.has('through') || path.has('angled')) {
+      const x = path.has('angled') ? 658 : path.has('through') ? 850 : 730;
+      const width = path.has('through') ? 32 : 24;
+      const skew = path.has('angled') ? 10 : 0;
+      line([[x,179,z+17],[x+width,179,z+17],[x+width+skew,179,z+46],[x+skew,179,z+46]]);
+      ctx.closePath();
+      ctx.fillStyle = '#5e4933';
+      ctx.fill();
+    }
+    if (path.has('drill-brace')) {
+      const [x,y] = project([720,179,z+51]);
+      ctx.beginPath();
+      ctx.ellipse(x,y,6*scale,7*scale,.3,0,Math.PI*2);
+      ctx.fillStyle = '#5e4933';
+      ctx.fill();
+    }
+    board(119,78,z,46,190,47,joinedOak,5);
+    board(916+offset,78,z,46,190,47,joinedOak,3);
+  }
+  if (legsShown) board(109,229,0,64,62,410,oak,6);
+  if (path.has('other-legs')) board(907+offset,229,0,64,62,410,oak,8);
+  if (seatShown) {
+    const length = path.has('seat-size') ? 1080 : 1040;
+    board(0,0,410,length,330,36,selectedBoard ? selected : oak,3);
+    if (boardStep() >= 2) {
+      line([[9,328,440],[length-9,328,440]]);
+      ctx.strokeStyle = selectedBoard ? '#d5e9ffc0' : '#fff1d2ac';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+    if (boardStep() >= 3) {
+      const [x,y] = project([900,90,447]);
+      ctx.beginPath();
+      ctx.ellipse(x,y,7*scale,4*scale,-.14,0,Math.PI*2);
+      ctx.fillStyle = selectedBoard ? '#2d4c6b' : '#695441';
+      ctx.fill();
+    }
+    if (boardStep() >= 4) {
+      line([[length-13,8,447],[length-13,319,447]]);
+      ctx.strokeStyle = selectedBoard ? '#d5e9ffc0' : '#fff1d2ac';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+    if (pending || [...path].some((id) => id.startsWith('cut-'))) {
+      line([[645,132,447],[770,132,447],[770,170,447],[645,170,447]]);
+      ctx.closePath();
+      ctx.fillStyle = pending ? '#f2b75a71' : '#2b2638aa';
+      ctx.fill();
+      ctx.strokeStyle = pending ? cutDraft : '#292731';
+      ctx.setLineDash(pending ? [3,2] : []);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  } else if (path.has('seat-sketch')) {
+    line([[0,0,0],[1040,0,0],[1040,330,0],[0,330,0]]);
+    ctx.closePath(); ctx.fillStyle = '#4d52578a'; ctx.fill();
+  }
+  ctx.font = '10px -apple-system, sans-serif';
+  ctx.lineWidth = 1.2;
+  for (const [name, dx, dy, color] of [['X',32,10,dark?'#f09e99':'#9e3e38'],['Y',-24,12,dark?'#aad69f':'#3d7a38'],['Z',0,-31,dark?'#9ec5f4':'#2c61a0']]) {
+    const [x,y] = [40,h-39];
+    ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+dx,y+dy);
+    ctx.strokeStyle = color; ctx.stroke();
+    ctx.fillStyle = color; ctx.fillText(name,x+dx+(dx < 0 ? -9 : 3),y+dy+(dy < 0 ? -1 : 5));
+  }
+}
+const iconPaths = {
+  select: 'M5 3L19 13L13 14L10 20Z',
+  line: 'M5 17L18 5M4 16L5 18L7 17M16 5L18 4L20 6',
+  rectangle: 'M4 15L13 7L21 12L12 19Z',
+  push: 'M3 14L12 10L21 14L12 19ZM12 15V3M8 7L12 3L16 7',
+  move: 'M3 11H21M12 2V20M6 8L3 11L6 14M18 8L21 11L18 14M9 5L12 2L15 5M9 17L12 20L15 17',
+  undo: 'M9 4L4 9L9 14M4 9H15C23 9 23 19 15 19H11',
+  redo: 'M15 4L20 9L15 14M20 9H9C1 9 1 19 9 19H13',
+  properties: 'M3 4H21V18H3ZM9 4V18M12 8H18M12 11H18M12 14H16'
+};
+function drawIcons() {
+  const ink = getComputedStyle(document.documentElement).getPropertyValue('--ink');
+  for (const canvas of document.querySelectorAll('canvas[data-icon]')) {
+    const context = canvasContext(canvas, 24, 22);
+    context.strokeStyle = ink;
+    context.lineWidth = 1.4;
+    context.lineJoin = 'round';
+    context.lineCap = 'round';
+    context.stroke(new Path2D(iconPaths[canvas.dataset.icon]));
+  }
+}
+new ResizeObserver(() => {
+  drawScene();
+  if (showingHistory) renderTree();
+}).observe($('stage'));
+render();
+drawIcons();
+</script>
+</html>
