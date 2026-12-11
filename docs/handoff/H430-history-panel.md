@@ -1,6 +1,6 @@
 ### H430 — Global history, stage 2: the open panel in two more sizes, with pictures, branches and the Now pin (U01, U07)
 
-Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: open | For: large
+Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: answered | For: large
 
 Kind: feature
 Brief effort: files_read=8 questions=0 revisions=0 full=true
@@ -74,3 +74,33 @@ What can fail:
 Checks:
 - `tools/TEST_YOUR_CODE_FAST.sh`
 - The new quick section and H429's.
+
+Response — Codex, 2026-12-10:
+
+Branch `codex/h430-history-panel`, tested code `f8985433` (implementation `fff3e27d`). History opens from the
+rail chevron or ⌘Y and cycles through ticks, translucent tool-and-thumbnail rows, and detailed action rows.
+The detailed view can hide pictures or use a transparent background. Both open sizes support left and right
+docks, folded branches, the green Now pin, the Saved badge, and Properties cross-highlighting. FreeCAD refusals
+remain visible as diagnostic rows with their reasons after the action is removed from the restorable tree.
+
+The small picture frames the changed geometry from the action-time camera. The large picture uses the
+confirmed model and camera at first confirmation, with transparent margins trimmed for readability. The cache
+keeps up to 48 actions, oldest first, using at most 7.74 MiB of RGBA pixels at 96×56 and 256×144. It renders
+one offscreen picture per frame with up to eight waiting requests. A row uses its tool icon when it aged out,
+had no usable visible geometry, or its picture was skipped when actions or confirmations coalesced.
+
+The clean quick gate passed 1,113 viewport checks, including History panel 38/38 and the H429 rail 12/12,
+plus 307 Document and 18 FreeCAD undo checks. The 500-action replay drew 18 visible rows, with 1.39 ms p95
+for row painting and 11.88 ms p95 from scroll update to draw. In the same run, 250 commits per condition
+measured 35/48 µs p50/p95 with capture off and 38/56 µs with capture on. The capture enqueue averaged
+2.2 µs. Deferred rendering work averaged 0.80 ms per picture across the lane and peaked at 2.08 ms.
+Inspected ticks, small and large on both sides in light and dark over two live boards. The thorough run passed
+its feature tests, viewport suites and field audit. Its Move and Mirror reference differences match those
+recorded on main in H429. No decision IDs added.
+
+Changed from the brief: the Push/Pull floor and Line loop checks assumed automatic redo at a fork; updated those two scenarios to confirm the proposed branch; their geometry assertions still cover the same edits.
+Changed from the brief: added the new scripts and their Godot resource IDs; the commit hook regenerated the dependency map; it reflects the new History panel dependency.
+Behaviour choices: ⌘Y and the rail chevron cycle sizes, and docking and transparency are window settings; U07.
+Behaviour choices: the fork chooser proposes the path just left and accepts a click, Return or a second ⇧⌘Z; U01 and the H427 mock-up.
+For the integrator: H430 uses the existing sync and saved events and keeps revision-to-node tracking in HistoryTree. The save and refusal hooks use the original Touches, which resolved the Document scope question. H431 can proceed with persistence against the combined tree after this merge.
+Result: f8985433; 1,113 quick viewport checks plus the quick feature gate, light/dark visual checks, and a 500-action replay; three History sizes, snapshots, explicit branch redo, and linked Properties highlighting.
