@@ -1,6 +1,6 @@
 ### H455 — Window cleanup 2a: drafts come from the action for Hole and Fillet
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: medium, codex
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: medium, codex
 
 Kind: refactor
 Brief effort: files_read=6 questions=0 revisions=0 full=true
@@ -31,3 +31,27 @@ What can fail:
 
 Checks:
 - `tools/TEST_YOUR_CODE_FAST.sh`; the recorded suites that cover these tools unchanged.
+
+Response — codex-coder, 2026-12-11
+
+Branch `codex/h455-drafts-cuts`, tested commit `1f7d5ab1`. Hole and all four
+Fillet variants supply mesh and wave predictions when they append actions. The
+presenter draws from the document's existing signals. Profile cut and Profile
+add still compute and append one group at a time, using the previous group's
+draft when it changed the same board.
+
+With remembered states cleared, Hole, Round and Chamfer replay the original
+draft on Redo and when restoring a sibling branch. Both Hole replay checks
+failed on the claiming commit and passed with the migration. The document tests
+and outside-save viewport checks passed. All six recorded suites match the
+claiming commit `eaba7e44` on board geometry and op statuses. The checked-in
+Mirror and Move reference differences were reproduced on both commits. No
+decision IDs added or open questions.
+
+Changed from the brief: Added the Hole checks in `viewport/tests/quick/hole_tool.gd`; `hole.gd` exercises moving a Push/Pull cut, while `hole_tool.gd` clicks the drill tool.
+Changed from the brief: Migrated Profile cut and Profile add as well; both are Fillet variants and shared its direct presentation path.
+Changed from the brief: Updated the tool guide's action instructions to include Hole and the Fillet variants.
+Changed from the brief: Removed three direct calls to draw committed drafts in the tools and zero per-op-type branches. There were no cut-specific draft branches in `profiles.gd`, and the existing journal reconstruction and document/presenter signal wiring already cover these actions.
+For the integrator: H455 was assigned on top of H453.
+
+Result: 1f7d5ab1; clean quick gate with 1,238 viewport checks, 322 document checks and 222 tool-context checks, six recorded suites match the claiming commit; Hole and the Fillet variants draw from action predictions.
