@@ -1,6 +1,6 @@
 ### H430 — Global history, stage 2: the open panel in two more sizes, with pictures, branches and the Now pin (U01, U07)
 
-Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: queued (after H429) | For: large
+Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: open | For: large
 
 Kind: feature
 Brief effort: files_read=8 questions=0 revisions=0 full=true
