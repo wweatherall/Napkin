@@ -998,3 +998,7 @@
 ### 2026-12-11 13:21 — H471 (claude, f6df8405-0336-437c-8b63-626e146def99, first submit)
 - **How was working on this job in our code base?** Waiting on a loaded machine: the clock barely moves between polls, so check date before assuming a hang.
 - **Any improvements you can think of?** none
+
+### 2026-12-11 13:41 — H472 (claude, f53f7eac-e81d-4472-b801-415d02e74a92, first submit)
+- **How was working on this job in our code base?** Clear brief; entries came with answers cut sensibly. Checking each against main was quick via grep; the G15 rule settled the two 'add a test' asks at once.
+- **Any improvements you can think of?** The brief could say where Response goes (end of the job file worked) and that Status is set by hand to answered.
