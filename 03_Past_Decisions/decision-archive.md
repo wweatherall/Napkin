@@ -395,7 +395,11 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T320 | Leftover region line after pull and faint fillet edge highlight: drawn line r16 from th... | Done |
 | T321 | Edit a fillet's radius afterwards (and per corner): let William widen or adjust a fille... | Done |
 | T322 | Push/pull on a filleted edge / keeping fillets last in FreeCAD's order: decide how push... | Done |
+| T323 | Per-object undo tree with merging (William, 2026-12-09, from T312): each object keeps i... | Done |
 | T325 | Fast thread preview and performant thread modelling for screw holes (William, 2026-12-0... | Done |
+| T327 | Dashed negative axes: dashes of a definite size and place along the axis (not screen-me... | Done |
+| T328 | Grid snap in an imperial model snaps to imperial steps, not 10 mm (William 2026-12-10 2... | Done |
+| T329 | Follow through on the architecture review of 2026-12-11 (docs/proposals/architecture-re... | Done |
 
 ## Details
 
