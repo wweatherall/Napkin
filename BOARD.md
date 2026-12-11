@@ -87,7 +87,9 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H459 | medium, Codex | **Ready** | Window cleanup 3b: the Properties panel gets a controller | [H459](docs/handoff/H459-properties-controller.md) |  |
+| H459 | medium, Codex | In progress (codex since 14:35) | Window cleanup 3b: the Properties panel gets a controller | [H459](docs/handoff/H459-properties-controller.md) |  |
+| H-new-1 | small | **Ready** | Polygon on a tilted face: FreeCAD finds no face where the polygon is drawn | [H-new-1](docs/handoff/H-new-1-polygon-tilted-face.md) |  |
+| H-new-2 | small | **Ready** | Tooling: three small fixes from H472's digest | [H-new-2](docs/handoff/H-new-2-worker-tool-nits.md) |  |
 
 <!-- end of job table -->
 
