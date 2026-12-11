@@ -982,3 +982,7 @@
 ### 2026-12-11 09:15 — H467 (claude, claude-walnut-1211-090120, first submit)
 - **How was working on this job in our code base?** Clear and well grouped; checking each point against main was quick. The best find came from the logs rather than the code: scanning recent temp feature logs showed which tests had ever passed with a SCRIPT ERROR, which made the runner fix safe to make.
 - **Any improvements you can think of?** The mismatch step would go faster with a one-line diff per record (max abs difference per bound vs the tolerance) printed by job.py mismatches, rather than raw JSON to compare by eye.
+
+### 2026-12-11 12:58 — H463 (claude, claude-cherry-1211-125550, first submit)
+- **How was working on this job in our code base?** Brief was clear; no hopper_wait tests exist, so I checked by use with a monkeypatched scratch queue.
+- **Any improvements you can think of?** A real test file for hopper_wait would help; I stubbed six job.py functions by hand.
