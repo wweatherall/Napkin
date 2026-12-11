@@ -31808,6 +31808,231 @@
       "unresolved_read_paths": 1
     },
     {
+      "job": "H436",
+      "merge_date": "2026-12-11",
+      "merge_commit": "47aa27947680c61c6ab6e2bcd5a0113617aa21ea",
+      "agent": "codex",
+      "model": "gpt-6.2-sol",
+      "kind": "viewport tool",
+      "files_changed": {
+        "03_Past_Decisions/work/T329.md": 2,
+        "BOARD.md": 5,
+        "docs/dependency-map.md": 19,
+        "docs/follow-ups.md": 1,
+        "docs/handoff-archive.md": 57,
+        "docs/handoff/H436-status-line-owner.md": 35,
+        "docs/worker-feedback.md": 4,
+        "viewport/CLAUDE.md": 5,
+        "viewport/history.gd": 58,
+        "viewport/main.gd": 46,
+        "viewport/measure_box.gd": 17,
+        "viewport/model_files.gd": 9,
+        "viewport/palette.gd": 4,
+        "viewport/save_prompts.gd": 27,
+        "viewport/status.gd": 107,
+        "viewport/status.gd.uid": 1,
+        "viewport/test_units.gd": 11,
+        "viewport/tests/quick/preferences.gd": 2,
+        "viewport/tests/quick/status_line.gd": 168,
+        "viewport/tests/quick/status_line.gd.uid": 1,
+        "viewport/ui.gd": 6,
+        "viewport/worker_process.gd": 10
+      },
+      "changed_file_count": 22,
+      "lines_changed": 595,
+      "sessions": [
+        {
+          "agent": "codex",
+          "session": "01a26452-b6e3-7783-b062-9c94036a6714",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796979480.218883,
+          "ended": 1796980164.032518
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "tools/SUBMIT_JOB.py",
+        "tools/TEST_YOUR_CODE_FAST.sh",
+        "tools/job.py",
+        "tools/quicktest.sh",
+        "viewport/CLAUDE.md",
+        "viewport/document.gd",
+        "viewport/history.gd",
+        "viewport/live_preferences.gd",
+        "viewport/main.gd",
+        "viewport/measure_box.gd",
+        "viewport/model_files.gd",
+        "viewport/palette.gd",
+        "viewport/rejections.gd",
+        "viewport/save_prompts.gd",
+        "viewport/test_reconcile.gd",
+        "viewport/test_units.gd",
+        "viewport/tests/harness.gd",
+        "viewport/tests/quick/outside_save.gd",
+        "viewport/tests/quick/save_failure.gd",
+        "viewport/tests/quick/status_line.gd",
+        "viewport/tests/quick/units.gd",
+        "viewport/tests/quick/worker.gd",
+        "viewport/tests/quick_runner.gd",
+        "viewport/tests/suites/lifecycle.gd",
+        "viewport/tests/worker_data.gd",
+        "viewport/ui.gd",
+        "viewport/worker_client.gd",
+        "viewport/worker_process.gd",
+        "worker/length_input.py",
+        "worker/serve.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 18,
+          "unique": 2250,
+          "repeated": 207
+        },
+        "tests": {
+          "files": 11,
+          "unique": 797,
+          "repeated": 145
+        },
+        "docs": {
+          "files": 2,
+          "unique": 285,
+          "repeated": 121
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 644,
+      "searches_with_unattributed_output": 51,
+      "tokens_before_first_edit": 595617,
+      "tokens_total": 5927236,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 41,
+        "search": 60,
+        "edit": 9,
+        "other": 57
+      },
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 0
+    },
+    {
+      "job": "H437",
+      "merge_date": "2026-12-11",
+      "merge_commit": "51cb2f7ba49d774cadfacd71d72ded289310ab55",
+      "agent": "codex",
+      "model": "gpt-6.2-sol",
+      "kind": "viewport tool",
+      "files_changed": {
+        "03_Past_Decisions/work/T329.md": 2,
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 68,
+        "docs/handoff/H437-drafts-from-action.md": 42,
+        "docs/worker-feedback.md": 4,
+        "viewport/CLAUDE.md": 4,
+        "viewport/document.gd": 52,
+        "viewport/history.gd": 7,
+        "viewport/main.gd": 2,
+        "viewport/presenter.gd": 13,
+        "viewport/test_tool_context.gd": 13,
+        "viewport/tests/quick/move.gd": 52,
+        "viewport/tests/quick/push.gd": 27,
+        "viewport/tool_context.gd": 8,
+        "viewport/tools/CLAUDE.md": 8,
+        "viewport/tools/move_tool.gd": 22,
+        "viewport/tools/push_tool.gd": 12
+      },
+      "changed_file_count": 17,
+      "lines_changed": 337,
+      "sessions": [
+        {
+          "agent": "codex",
+          "session": "01a2645d-8c1d-7752-88eb-0a5c952bc46b",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796980190.348963,
+          "ended": 1796980779.0701702
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        ".githooks/pre-commit",
+        "BOARD.md",
+        "docs/proposals/architecture-plan.md",
+        "docs/testing.md",
+        "tools/fulltest.sh",
+        "tools/quicktest.sh",
+        "viewport/CLAUDE.md",
+        "viewport/document.gd",
+        "viewport/history.gd",
+        "viewport/main.gd",
+        "viewport/model_files.gd",
+        "viewport/model_history_tree.gd",
+        "viewport/presenter.gd",
+        "viewport/selection_view.gd",
+        "viewport/test_tool_context.gd",
+        "viewport/tests/quick/move.gd",
+        "viewport/tests/quick/push.gd",
+        "viewport/tests/quick_runner.gd",
+        "viewport/tool_context.gd",
+        "viewport/tools/CLAUDE.md",
+        "viewport/tools/move_tool.gd",
+        "viewport/tools/push_tool.gd",
+        "viewport/waves.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 13,
+          "unique": 2703,
+          "repeated": 760
+        },
+        "tests": {
+          "files": 4,
+          "unique": 616,
+          "repeated": 33
+        },
+        "docs": {
+          "files": 5,
+          "unique": 524,
+          "repeated": 87
+        },
+        "other": {
+          "files": 1,
+          "unique": 53,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 866,
+      "searches_with_unattributed_output": 60,
+      "tokens_before_first_edit": 402149,
+      "tokens_total": 5691370,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 49,
+        "search": 66,
+        "edit": 13,
+        "other": 98
+      },
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 0
+    },
+    {
       "job": "H438",
       "merge_date": "2026-12-11",
       "merge_commit": "cc6cacf1d7e7f044b5bcf38b0c586f120eb7bada",
@@ -32535,6 +32760,32 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H447",
+      "merge_date": "2026-12-11",
+      "merge_commit": "50845e6436ea3705533812e25166cb490a96cf49",
+      "agent": "claude",
+      "model": "Sonnet 5.5",
+      "kind": "mixed",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 112,
+        "docs/handoff/H447-feedback-digest.md": 61,
+        "docs/protocol.md": 4,
+        "docs/worker-feedback.md": 3,
+        "tools/brief_touches.py": 1,
+        "tools/protocol_map.py": 4,
+        "worker/scenario/context.py": 1
+      },
+      "changed_file_count": 8,
+      "lines_changed": 187,
+      "sessions": [],
+      "unmatched_recorded_attempts": [
+        1
+      ],
+      "unmatched_recorded_sessions": [],
+      "missing_transcript": "recorded session or transcript unavailable"
     }
   ]
 }
