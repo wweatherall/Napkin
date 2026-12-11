@@ -3,7 +3,7 @@ extends SceneTree
 ## selection, presenter and inference objects with stand-in contents. Checks that each capability offers exactly
 ## its allowlisted public members (no owner, node or map escapes), that answers are snapshots a tool may change,
 ## the id sequences, appending without syncing, remove's signals, the camera ray and projection against the
-## camera's own answers on a tilted view, and that the context, geometry and inference scripts never reach main.gd.
+## camera's own answers on a tilted view, and that tools and their capability scripts never reach main.gd.
 ## Run: Godot --headless --path viewport --script res://test_tool_context.gd
 const Palette := preload("res://palette.gd")
 const WorkerData := preload("res://tests/worker_data.gd")
@@ -14,7 +14,6 @@ const Document = preload("res://document.gd")
 const Selection = preload("res://selection.gd")
 const Presenter = preload("res://presenter.gd")
 const Appearance = preload("res://appearance.gd")
-const Main = preload("res://main.gd")
 const PropertiesController = preload("res://properties_controller.gd")
 var passed := 0
 var failed := 0
@@ -329,8 +328,7 @@ func _initialize() -> void:
 	check("pick.on_grid leaves the dictionary passed in as it was", p["point"] == Vector3(13, 27, 5) and not p.has("snap"))
 	grid["on"] = false
 	check("pick.on_grid with the grid off: unchanged", ctx.pick.on_grid(p)["point"] == Vector3(13, 27, 5) and not ctx.pick.grid_enabled())
-	check("pick.grid_step / snap_radius are inference's", ctx.pick.grid_step() == Inference.GRID and ctx.pick.snap_radius() == Inference.SNAP_PX
-		and Main.GRID == Inference.GRID and Main.SNAP_PX == Inference.SNAP_PX)
+	check("pick.grid_step / snap_radius are inference's", ctx.pick.grid_step() == Inference.GRID and ctx.pick.snap_radius() == Inference.SNAP_PX)
 	Inference.grid = 25.0; Inference.snap_px = 20.0
 	check("pick.grid_step / snap_radius follow live inference values", ctx.pick.grid_step() == 25.0 and ctx.pick.snap_radius() == 20.0)
 	Inference.grid = Inference.GRID; Inference.snap_px = Inference.SNAP_PX
@@ -655,8 +653,12 @@ func _initialize() -> void:
 		and Presenter.AXIS_COLORS.size() == 3
 		and Presenter.AXIS_COLORS[0] != Presenter.AXIS_COLORS[1] and Presenter.AXIS_COLORS[1] != Presenter.AXIS_COLORS[2])
 
-	# --- source: the context, geometry and inference never reach main.gd ---
-	for path in ["res://tool_context.gd", "res://tool_geometry.gd", "res://inference.gd", "res://appearance.gd", "res://tools/paint_tool.gd", "res://tools/select_tool.gd", "res://tools/circle_tool.gd", "res://tools/rect_tool.gd", "res://tools/line_tool.gd", "res://tools/push_tool.gd", "res://tools/move_tool.gd", "res://tools/tool.gd"]:
+	# Tools and the scripts behind their capabilities never reach Main.
+	var dir := DirAccess.open("res://tools")
+	var paths := ["res://tool_context.gd", "res://tool_geometry.gd", "res://inference.gd", "res://appearance.gd"]
+	for fname in dir.get_files():
+		if fname.ends_with(".gd"): paths.append("res://tools/" + fname)
+	for path in paths:
 		var code := code_only(FileAccess.get_file_as_string(path))
 		var bad := []
 		for needle in ['preload("res://main.gd")', 'load("res://main.gd")', "Main.", "Main)", ": Main", "infer.m", "\tm.", " m.", "(m."]:
@@ -665,7 +667,6 @@ func _initialize() -> void:
 
 	# --- H380: a tool's ctx.<capability>.<method>( calls are all in that capability's ALLOW ---
 	var call_re := RegEx.create_from_string("ctx\\.(\\w+)\\.(\\w+)\\(")
-	var dir := DirAccess.open("res://tools")
 	for fname in dir.get_files():
 		if not fname.ends_with(".gd"): continue
 		var lines := code_only(FileAccess.get_file_as_string("res://tools/" + fname)).split("\n")

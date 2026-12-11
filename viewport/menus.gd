@@ -328,7 +328,7 @@ func update_menu_checks() -> void:
 	if not menus.has("View"): return
 	NativeMenu.set_item_checked(menus["View"], 0, m.grid_snap)
 	NativeMenu.set_item_checked(menus["View"], 1, m.new_board)
-	NativeMenu.set_item_checked(menus["View"], 2, m.show_hidden)
+	NativeMenu.set_item_checked(menus["View"], 2, _selection.show_hidden)
 
 
 func run(tag) -> void:

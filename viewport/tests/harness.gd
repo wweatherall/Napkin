@@ -1,6 +1,7 @@
 extends Node
 ## One harness per test window: shared viewport, pacing, assertions and quick-section timing.
 
+const ModelFiles := preload("res://model_files.gd")
 const Main := preload("res://main.gd")
 const Inference := preload("res://inference.gd")
 var m: Main
@@ -211,7 +212,7 @@ func _ok(name: String, cond: bool, detail = "", slack := 0.0) -> void:
 
 func _load_sample() -> Vector2:
 	var output := []
-	var helper := m._beside_project("tools/load_slack.py")
+	var helper := ModelFiles._beside_project("tools/load_slack.py")
 	if OS.execute("python3", PackedStringArray([helper]), output) == 0:
 		var values := str(output[0]).strip_edges().split(" ")
 		return Vector2(values[0].to_float(), values[1].to_float())

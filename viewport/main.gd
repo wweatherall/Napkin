@@ -23,8 +23,6 @@ const ModelFiles := preload("res://model_files.gd")
 const Units := preload("res://units.gd")
 const ProfileLibrary := preload("res://profile_library.gd")
 const Tool := preload("res://tools/tool.gd")
-const GRID := Inference.GRID          # the grid and snap settings are inference's (T88); old names for consumers
-const SNAP_PX := Inference.SNAP_PX
 
 # ---------------- state ----------------
 # The model's actions and their sync with FreeCAD live in the document controller (document.gd, A31, T39). These
@@ -54,8 +52,6 @@ var model_path: String:       # the FreeCAD file: the model itself (A21)
 var out_dir: String:
 	get: return doc.out_dir
 	set(v): doc.out_dir = v
-var undo_floor: int:
-	get: return doc.undo_floor
 var confirmed_ids: Dictionary:  # op ids FreeCAD has already confirmed
 	get: return doc.confirmed_ids
 var opened: bool:             # the worker has answered our "open"
@@ -94,7 +90,6 @@ var ui_vcb_label: Label:
 	get: return measure.ui_label
 var ui_vcb_box: PanelContainer:
 	get: return measure.ui_box
-func _update_vcb() -> void: measure.update()
 func apply_vcb() -> void: measure.apply()
 
 
@@ -557,7 +552,7 @@ func set_tool(t: String, from_shortcut := false) -> void:
 		var screen := _cursor_pos()
 		tools[t].shortcut_started(screen, ui.is_over_view(screen))
 	ui.update_toolbar_hint(tools[t].toolbar_hint())
-	_update_vcb()
+	measure.update()
 
 
 func tool_move(screen: Vector2) -> void:
@@ -570,7 +565,7 @@ func tool_move(screen: Vector2) -> void:
 func tool_click(screen: Vector2) -> void:
 	if tool != "move": tools["move"].last_oid = ""
 	tools[tool].click(screen)
-	_update_vcb()
+	measure.update()
 
 
 func _update_tip(screen: Vector2) -> void:
@@ -603,16 +598,12 @@ var body_assembly: Dictionary:      # board id -> assembly id, "" if none
 	get: return sel.body_assembly
 var body_row: Dictionary:           # board id -> the original its array row was copied from, "" if none
 	get: return sel.body_row
-var body_mirror_plane: Dictionary:  # mirrored board id -> [point, normal] of its plane (model mm)
-	get: return sel.body_mirror_plane
 var body_family: Dictionary:        # board id -> its family (shared definition), "" if it isn't linked
 	get: return sel.body_family
 var body_array: Dictionary:         # board id -> the array it's a copy in, "" if none
 	get: return sel.body_array
 var body_hidden: Dictionary:        # board id -> true while it's hidden
 	get: return sel.body_hidden
-var show_hidden: bool:              # View > Hidden geometry: hidden boards ghosted and pickable
-	get: return sel.show_hidden
 var hover_body: String:             # the board under the cursor (Make unique / Detach / Hide act on it)
 	get: return sel.hover_body
 	set(v): sel.hover_body = v
@@ -691,7 +682,7 @@ func _cursor_pos() -> Vector2:
 func undo() -> void:
 	ui.model_history_panel.close_chooser()
 	var undone := doc.undo()
-	measure.clear_last(); _update_vcb()
+	measure.clear_last(); measure.update()
 	properties.on_history_undone(undone)
 
 
@@ -703,14 +694,14 @@ func redo() -> void:
 			if panel.chooser_open(): panel.choose_redo()
 			else: ui.offer_history_redo(choices)
 			return
-	doc.redo(); measure.clear_last(); _update_vcb()
+	doc.redo(); measure.clear_last(); measure.update()
 	properties.show_history_tip(doc.ops.back() if not doc.ops.is_empty() else {})
 
 
 func _redo_history_choice(node: String) -> void:
 	restore_history(node)
 	measure.clear_last()
-	_update_vcb()
+	measure.update()
 	properties.show_history_tip(doc.model_history_tree.nodes[node].op)
 
 
@@ -796,7 +787,7 @@ func _on_hello(resp: Dictionary) -> void:
 		measure.units = measure.default_units()
 	tools["polygon"].apply_waiting_for_sides()
 	menus.update_units_menu()
-	_update_vcb()
+	measure.update()
 	print("NAPKIN hello received (%d ms after launch)" % Time.get_ticks_msec())
 
 
@@ -890,7 +881,6 @@ func _notification(what: int) -> void:
 
 
 # ---------------- model files (model_files.gd, T8) ----------------
-const SETTINGS := ModelFiles.SETTINGS
 func _beside_project(rel: String) -> String: return ModelFiles._beside_project(rel)
 
 
@@ -1021,7 +1011,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			tool_click(e.position)
 		elif e.button_index == MOUSE_BUTTON_LEFT:
 			tools[tool].release(e.position)
-			_update_vcb()
+			measure.update()
 	elif e is InputEventMouseMotion:
 		tool_move(e.position)
 	elif e is InputEventKey and e.pressed and not e.echo:
