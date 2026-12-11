@@ -4,6 +4,7 @@ extends SceneTree
 ## from ever reaching the screen: rapid edits, delayed and out-of-date answers, reconnects, model switches, undo.
 ## Run: Godot --headless --path viewport --script res://test_document.gd
 const WorkerData := preload("res://tests/worker_data.gd")
+const ModelFiles := preload("res://model_files.gd")
 const Document = preload("res://document.gd")
 const MismatchLogScript := preload("res://mismatch_log.gd")
 var passed := 0
@@ -256,6 +257,140 @@ func _test_history_tree() -> void:
 	check("confirmation identifies the later legacy node by position", d.history_confirmed == nodes[1])
 
 
+var _mirror_steps := []    # the window's tree each time a sync went out: [{syncs, window, ops}]
+var _mirror_syncs := []    # each sync as it went out (oplog() hands out the live op list: copy it at once)
+
+
+func _answer(d: Document, c: FakeClient, failed: Array = []) -> void:
+	"""Answer the sync in flight as FreeCAD would: every op ok but `failed` (so the next state goes out). First note
+	the window's tree as it stands with that sync sent: the worker's after the same syncs must equal it."""
+	if not d.in_flight: return
+	var req: Dictionary = c.last_of("sync").duplicate(true)
+	_mirror_syncs.append(req)
+	_mirror_steps.append({"syncs": _mirror_syncs.size(), "window": d.history_tree.export(), "ops": d.ops.duplicate(true)})
+	var statuses := []
+	for o in req.oplog.ops:
+		statuses.append({"id": o.id, "type": o.type, "status": "failed" if failed.has(o.id) else "ok",
+			"message": "refused" if failed.has(o.id) else ""})
+	d.on_sync_reply({"ok": true, "seq": req.seq, "outdir": d.out_dir,
+		"result": {"ops": statuses, "how": "applied", "rev": 1, "boards": []}})
+
+
+func _worker_tree(d: Document, c: FakeClient, failed: Array) -> Dictionary:
+	"""journal_file.replay (the worker's own tree code, plain python3) of every sync this window sent, normalized
+	beside the window's tree (P21)."""
+	var syncs := []
+	for req in _mirror_syncs:
+		var ops: Array = req.oplog.ops
+		var refused := failed.filter(func(id): return ops.any(func(o): return o.id == id))
+		syncs.append({"ops": ops, "removed": req.oplog.get("removed", []), "failed": refused})
+	_mirror_steps.append({"syncs": _mirror_syncs.size(), "window": d.history_tree.export(), "ops": d.ops.duplicate(true)})
+	var data := {"syncs": syncs, "steps": _mirror_steps}
+	var path := ProjectSettings.globalize_path("user://h431-mirror-%d.json" % OS.get_process_id())
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(data))
+	f.close()
+	var code := "import json, sys; sys.path.insert(0, sys.argv[1]); from journal_file import normalized, replay; " \
+		+ "d = json.load(open(sys.argv[2])); diffs = []\n" \
+		+ "for i, s in enumerate(d['steps']):\n" \
+		+ "    t, ops = replay(d['syncs'][:s['syncs']]); k, w = normalized(t, ops), normalized(s['window'], s['ops'])\n" \
+		+ "    diff = {f: [{n: v for n, v in w[f].items() if k[f].get(n) != v}, {n: v for n, v in k[f].items() if w[f].get(n) != v}] " \
+		+ "if isinstance(w[f], dict) else [w[f], k[f]] for f in w if w[f] != k[f]}\n" \
+		+ "    if diff: diffs.append({'step': i, 'diff': diff})\n" \
+		+ "print(json.dumps({'worker': k, 'window': w, 'tree': t, 'diffs': diffs, 'steps': len(d['steps'])}))"
+	var output: Array = []
+	var worker_dir := ModelFiles._beside_project("worker/replay.py").get_base_dir()
+	var status := OS.execute("/usr/bin/env", ["python3", "-I", "-c", code, worker_dir, path], output, true)
+	DirAccess.remove_absolute(path)
+	if status != 0:
+		print("replay failed: ", output)
+		return {}
+	var value = JSON.parse_string(output[0])
+	return value if value is Dictionary else {}
+
+
+func _test_history_mirror() -> void:
+	# H431 (P21): the worker records the tree from the syncs it is sent; the window predicts it. After undo, a branch,
+	# a restore, a rejection, U06's merged History clicks and a typed Move correction, the two trees are the same.
+	_mirror_steps.clear()
+	_mirror_syncs.clear()
+	var t := make()
+	var d: Document = t[0]
+	var c: FakeClient = t[1]
+	var a := d.add_op("rect", {"size": [100, 50]}); _answer(d, c)
+	var board: String = d.next_id("b")
+	var b := d.add_op("new_board", {"body": board, "target": {"rect": a.id}, "distance": 18}); _answer(d, c)
+	var mv := d.add_op("move", {"targets": [board], "vector": [120, 0, 0]}); _answer(d, c)
+	d.undo(); _answer(d, c)
+	d.undo(); _answer(d, c)
+	var other: String = d.next_id("b")
+	var dd := d.add_op("new_board", {"body": other, "target": {"rect": a.id}, "distance": 32}); _answer(d, c)
+	d.restore(mv.id); _answer(d, c)
+	var bad := d.add_op("move", {"targets": ["b-missing"], "vector": [5, 0, 0]})
+	var later := d.add_op("rect", {"size": [10, 10]}, false)
+	_answer(d, c)
+	_answer(d, c, [bad.id])
+	d.reject(bad.id, "unknown board", 1000)
+	d.remove_ops([bad.id]); _answer(d, c)
+	check("a rejection leaves no branch on the window's side", not d.history_tree.nodes.has(bad.id)
+		and d.history_tree.path_to(d.history_tree.current) == [a.id, b.id, mv.id, later.id])
+	for step in [2, 1, 2]:
+		d.scrub_board(board, step, 3 if step == 2 and d.scrub_run_start < 0 else (2 if step == 1 else 1)); _answer(d, c)
+	d.merge_board_scrubs(""); _answer(d, c)
+	var turn := d.add_op("move", {"targets": [board], "vector": [0, 40, 0]}); _answer(d, c)
+	d.begin_amend(turn.id)
+	d.add_op("move", {"id": turn.id, "targets": [board], "vector": [0, 60, 0]}); _answer(d, c)
+	var w := _worker_tree(d, c, [bad.id])
+	check("the window's tree after undo, a branch, a restore, a rejection, merged clicks and a typed correction "
+		+ "equals the worker's (journal_file.replay of the same syncs), at every step",
+		not w.is_empty() and w.diffs.is_empty() and w.window == w.worker and int(w.steps) >= 16)
+	if not w.is_empty() and not w.diffs.is_empty():
+		print("  window vs worker: ", JSON.stringify(w.diffs[0]).left(120), " path ", _mirror_steps[int(w.diffs[0].step)].window.path, " syncs ", _mirror_steps[int(w.diffs[0].step)].syncs)
+	check("the worker's tree from those syncs keeps D as the path left at A",
+		not w.is_empty() and w.worker.nodes.has(dd.id) and w.worker.nodes[dd.id][0] == a.id
+		and not w.worker.nodes.has(bad.id))
+	# Reopen: the worker's tree comes back with the open reply and the window takes it as is.
+	var r := make()
+	var e: Document = r[0]
+	var ec: FakeClient = r[1]
+	e.open(d.model_path, false)
+	var saved: Dictionary = w.get("tree", {})
+	saved["labels"] = {dd.id: {other: "Shelf"}}
+	e.on_opened(open_reply(ec.last_of("open"), d.ops, {"tree": saved}), true)
+	check("reopened, the window's tree is the worker's", e.history_tree.export().path == d.history_tree.export().path
+		and e.history_tree.nodes.has(dd.id) and e.history_tree.restorable(dd.id)
+		and e.history_tree.nodes[dd.id].parent == a.id)
+	check("and the names the worker recorded name boards only on another path", e.board_labels.get(other, "") == "Shelf")
+	# (ops that came through JSON carry float numbers: compare their IDs)
+	var restored := e.restore(dd.id)
+	check("restoring D after reopening sends A, D", restored
+		and ec.last_of("sync").oplog.ops.map(func(o): return o.id) == [a.id, dd.id])
+	# A model saved before the tree, or a new one: one path.
+	r = make(); e = r[0]; ec = r[1]
+	e.open(d.model_path, false)
+	e.on_opened(open_reply(ec.last_of("open"), [a, dd]), true)
+	check("a model saved before the tree opens as one path", e.history_tree.rail_path() == ["", a.id, dd.id]
+		and e.history_tree.nodes.size() == 3)
+	# After a FreeCAD edit: the worker sends the old tree as archived, below a floor of the file's ops.
+	r = make(); e = r[0]; ec = r[1]
+	e.open(d.model_path, false)
+	var old := [{"id": a.id, "parent": "", "op": a}, {"id": dd.id, "parent": a.id, "op": dd},
+		{"id": b.id, "parent": a.id, "op": b}]
+	e.on_opened(open_reply(ec.last_of("open"), [a, dd], {"undo_floor": 2,
+		"tree": {"path": [], "branches": [], "archived": [{"rev": 3, "at": "", "nodes": old}]}}), true)
+	var kept: String = "~1/" + b.id
+	var rows: Array = e.history_tree.browse_rows({})
+	check("after a FreeCAD edit the old tree is kept and shown as one closed branch", e.history_tree.nodes.has(kept)
+		and e.history_tree.nodes[kept].parent == "~1/" + a.id and rows.size() == 2 and rows[1].branch
+		and rows[1].count == 3 and e.history_tree.display_step(rows[1].id).get("archived", false))
+	check("but can't be restored, redone or entered", not e.history_tree.restorable(kept)
+		and not e.restore(kept) and not e.can_redo() and e.history_tree.redo_choices("").is_empty())
+	var more := e.add_op("rect", {"size": [10, 10]})
+	check("new work goes on the live tree; a sync carries no tree, only what the window took out",
+		e.history_tree.rail_path() == ["", more.id] and not ec.last_of("sync").oplog.has("tree")
+		and ec.last_of("sync").oplog.removed.is_empty())
+
+
 func _init() -> void:
 	hello_contracts = WorkerData.hello().get("op_contracts", {})
 	_test_add_op()
@@ -398,6 +533,7 @@ func _init() -> void:
 	check("a new leaf has nothing to redo", not d.can_redo() and d.take_redo().is_empty())
 
 	_test_history_tree()
+	_test_history_mirror()
 
 	# --- remove several: one resync ---
 	t = make(); d = t[0]; c = t[1]; seen = t[2]

@@ -114,7 +114,7 @@ static func ops_key(list: Array) -> String:
 func oplog() -> Dictionary:
 	_ensure_ops_reserved()
 	return {"format": "oplog/0.1", "units": "mm", "ops": ops,
-		"reserved_ids": reserved_ids.keys()}
+		"reserved_ids": reserved_ids.keys(), "removed": history_tree.erased.duplicate()}
 
 
 # ---------------- sync ----------------
@@ -151,6 +151,7 @@ func _send() -> void:
 	sent.emit(seq)
 	client.send({"cmd": "sync", "model": model_path, "oplog": oplog(), "outdir": out_dir, "seq": seq,
 		"drawing": drawing, "delay_ms": test_delay_ms})
+	history_tree.erased.clear()        # the worker has them now (H431: it takes those nodes out of its tree too)
 	test_delay_ms = 0
 
 
@@ -382,7 +383,7 @@ func on_reload_reply(resp: Dictionary) -> void:
 	undo_floor = int(resp.get("undo_floor", 0))
 	saved_rev = int(resp.get("rev", 0)); pending_rev = saved_rev
 	save_error = ""
-	_reset_history()
+	_reset_history(resp.get("tree", {}))
 	_read_board_labels(confirmed_boards)
 	dropped = resp.get("dropped", [])
 	restore_counters()
@@ -450,7 +451,7 @@ func on_opened(resp: Dictionary, adopt: bool) -> void:
 	ops = resp.get("ops", [])
 	_reserved_ops_count = 0
 	undo_floor = int(resp.get("undo_floor", 0))
-	_reset_history()
+	_reset_history(resp.get("tree", {}))     # the worker's tree, as is: the paths you left come back (H431)
 	history_confirmed = history_tree.current
 	restore_counters()
 	for op in ops: confirmed_ids[op["id"]] = true     # already in the file: no wave
@@ -582,8 +583,14 @@ func replace_ops(loaded: Array) -> void:
 	_reset_history()
 
 
-func _reset_history() -> void:
-	history_tree.reset(ops, undo_floor)
+func _reset_history(saved: Dictionary = {}) -> void:
+	history_tree.reset(ops, undo_floor, saved)
+	# What the worker recorded each step's boards were called: names for boards undone or on another path (H431).
+	for node in history_tree.labels:
+		var names = history_tree.labels[node]
+		if names is Dictionary:
+			for board in names:
+				if not board_labels.has(board): board_labels[board] = str(names[board])
 	_history_size = ops.size()
 	_amending = ""
 	scrub_run_start = -1

@@ -115,7 +115,7 @@ Notes under the table:
 - After each action: `bodies.json` plus `meshes/<board>-<key>.bin` for boards whose shape changed (A29).
 - Autosave is atomic, after 0.25 s idle, one file per model (A44: `<model>.saving.FCStd` renamed atomically over
   `<model>.FCStd`; nothing is written beside the model; a leftover `.saving.FCStd` is removed on open); model.glb at
-  autosave. `doc.Meta["NapkinJournal"]` holds the one op list and its results (A45). The other Meta keys are
+  autosave. `doc.Meta["NapkinJournal"]` holds the one op list and its results (A45), and (format 0.2, H431) the history tree beside it, which the worker alone records from the syncs (`journal_file.record_sync`, `Session.tree`): what a sync takes back stays a branch, `oplog.removed` and failed ops go, a same-ID op with a new payload replaces its node's op (U08); a FreeCAD edit moves the whole tree to `archived`. The other Meta keys are
   `NapkinRev`, `NapkinUnits`, and `NapkinContentSha256` (content hash excluding `GuiDocument.xml`,
   `NapkinFloor.FCStd`, and itself). A save drops any old `NapkinOps` key. Each save adds FreeCAD's view part
   (`GuiDocument.xml`, `_build_gui_document`): without it FreeCAD

@@ -30,7 +30,7 @@ from protocol_spec import MESSAGES, MessageCheck
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 # Reported in hello; a window whose PROTOCOL_VERSION (viewport/main.gd) differs starts its own worker.
-PROTOCOL_VERSION = 58
+PROTOCOL_VERSION = 59
 OP_CONTRACTS = contract_paths()
 
 
@@ -38,7 +38,8 @@ def run_sync(session, req):
     ops = req["oplog"]["ops"] if "oplog" in req else req["ops"]
     if req.get("oplog", {}).get("units", "mm") != "mm":
         raise OpError("only mm supported")
-    how, ms = session.sync(ops, req.get("oplog", {}).get("reserved_ids", []))
+    oplog = req.get("oplog", {})
+    how, ms = session.sync(ops, oplog.get("reserved_ids", []), removed=oplog.get("removed", []))
     outdir = req.get("outdir") or os.path.dirname(session.path)
     drawing = req.get("drawing", False)
     boards, export_ms = session.export(outdir, write_boards=drawing or os.environ.get("SERVE_BOARDS_FILE") == "1")
@@ -73,7 +74,7 @@ def open_reply(s, seq):
     """The open reply for a session."""
     resp = {"ok": True, "cmd": "open", "model": s.path, "rev": s.rev, "ops": [e["op"] for e in s.applied],
             "undo_floor": s.undo_floor, "external": s.external, "seq": seq,
-            "reserved_ids": sorted(s.ids.reserved)}
+            "reserved_ids": sorted(s.ids.reserved), "tree": s.tree}
     if s.units is not None:
         resp["units"] = s.units
     return resp

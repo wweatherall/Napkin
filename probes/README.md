@@ -33,3 +33,4 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H415-history-edges | a later fillet's edge names after a cut inserted at an earlier step; which solid shows after undoing a step forward | H415's Result |
 | H416-undo-tree | a board's step 2 taken another way: old steps kept in the Body vs replayed from ops; merging one way's ops onto another (verdicts, take-back, scratch copy); a failed-op transaction left open (`../H416-undo-tree.py` beside it) | docs/proposals/T323-undo-tree.md |
 | H419-failed-op | FreeCAD's undo/redo lists and its application-wide active transaction around a failed op, undo by undo | docs/handoff/H419-failed-op-transaction.md Result, session.py `_close_transaction` |
+| H431-journal-size | the journal's size and open time for 500 actions with 3 paths left behind, with the history tree and without | its README, H431's Result |

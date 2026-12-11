@@ -336,6 +336,8 @@ func _refusal_reason(node: Dictionary) -> String:
 func _branch_label(row: Dictionary) -> String:
 	if _document.history_tree.display_step(row.id).get("failed", false):
 		return "Refused action" if row.count == 1 else "Refused path · %d steps" % row.count
+	if _document.history_tree.display_step(row.id).get("archived", false):
+		return "Before the FreeCAD edit · %d %s (can't be restored)" % [row.count, "step" if row.count == 1 else "steps"]
 	return "Path you left · %d %s" % [row.count, "step" if row.count == 1 else "steps"]
 
 

@@ -110,7 +110,7 @@ func _set_width(width: float) -> void:
 
 func _fork(index: int) -> String:
 	var tree := _document.history_tree
-	var children: Array = tree.nodes[_path[index]].children.filter(func(id): return not tree.nodes[id].get("failed", false))
+	var children: Array = tree.nodes[_path[index]].children.filter(tree.selectable)
 	var next = _path[index + 1] if index + 1 < _path.size() else null
 	if next == null: return children[0] if not children.is_empty() else ""
 	if children.size() < 2: return ""

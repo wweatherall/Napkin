@@ -862,6 +862,14 @@
 ### 2026-12-10 23:02 — H430 (codex, 01a26363-d483-7062-bb93-b408b787f8df, first submit)
 - **How was working on this job in our code base?** The live screenshots caught the Model trail covering the History controls, and the quick gate caught existing tool tests that relied on silent redo at a fork.
 - **Any improvements you can think of?** A worker-side command to withdraw a scope question after finding a route within the original Touches would keep the queue current.
+
+### 2026-12-10 23:17 — H431 (claude, 8a291108-3912-458a-8b5f-1a6e16e3f209, first submit)
+- **How was working on this job in our code base?** The brief was clear and its reading path was exactly right; the 'plant the fault first' line made the check honest on both sides. One surprise: the last sync on FakeClient isn't the one carrying the newest state while an earlier one is in flight, so a test should read d.oplog() instead; worth a line in test_document's header.
+- **Any improvements you can think of?** A tiny helper in scenario/context.py for 'make a model, save, reopen' around a raw Session (several 99_ files hand-roll it), and a note in worker/CLAUDE.md that a sync after a FreeCAD edit needs ctx.not_checking() under deep checks (I hit it once more here).
 ### 2026-12-10 23:02 — H432 (claude, claude-ash-1210-223716, first submit)
 - **How was working on this job in our code base?** Clear brief; William's five bundles were one grid session, and the bundle's ops.json (rects at 10 mm steps, one crossing x=0) located both 'missing line' causes faster than the screenshots did.
 - **Any improvements you can think of?** READ_WILLIAMS_FEEDBACK.py could print the camera (target, yaw, pitch, dist) in State and fold repeated replay lines ('scrolled up x40'), so a view can be reproduced and the note isn't buried under 200 scroll lines.
+
+### 2026-12-10 23:30 — H431 (claude, h431-resume-1210-231810, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** The return notes were precise, and the rewritten brief made the one-writer design easy to follow; finding that derive_tree was already the right seed was satisfying. The surprise: my first window-side plant passed because I compared only the final tree; comparing at every sync caught it. Also, Document.oplog() hands out the live ops array, so FakeClient's stored requests mutate after sending; worth a line in test_document's FakeClient comment.
+- **Any improvements you can think of?** A shared 'run journal_file / plain-python worker code from a Godot test' helper in tests/worker_data.gd (temp-file argument passing, since argv JSON gets mangled), so the next P21 check between a .gd and a pure-python worker module is one call.

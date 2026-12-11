@@ -86,13 +86,12 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H431 | large | **Done**: for review (claude) | Model history, stage 3: the worker keeps the tree and saves it, so the paths you left survive closing and reopening (U01) | [H431](docs/handoff/H431-history-across-restarts.md) |  |
-| H433 | medium | Queued | serve.py: the worker's message loop as a table of handlers (architecture review 2026-12-11, item 5) | [H433](docs/handoff/H433-serve-dispatch-table.md) | H431 |
-| H434 | small | **Ready** | Worker feedback digest: 2 entries | [H434](docs/handoff/H434-feedback-digest.md) |  |
+| H433 | medium | **Ready** | serve.py: the worker's message loop as a table of handlers (architecture review 2026-12-11, item 5) | [H433](docs/handoff/H433-serve-dispatch-table.md) |  |
+| H434 | small | Waiting on William (claude): H434 feedback digest, 3 questions: (1) 224951/225100: the strange shapes came from a 12-inch hole (you typed 12 in an inch model, so G06 read it as 12"). Did you mean a #12 screw or 12 mm? Should Hole's Diameter read a bare number as a screw gauge, or refuse an implausible size? (Q-new-1) (2) 224808 'apply that step independently': do you mean turn on just that one later step, keeping the steps between it and the shown step off? (T-new-3) (3) 224654 chronology: shall I put a quick draft of a few ways on the board (numbered steps, arrows between steps, a vertical list, a timeline rail like H427), for you to pick from? (T-new-4). Also done as small fixes: the Rotate icon is now two arrows chasing round a circle, and Hole's icon is a screw. | Worker feedback digest: 2 entries | [H434](docs/handoff/H434-feedback-digest.md) |  |
 | H435 | medium, Codex | **Ready** | Window cleanup 1a: FreeCAD's answer is applied in one ordered step, with one `answered` signal (architecture plan Phase 1a) | [H435](docs/handoff/H435-answered-signal.md) |  |
 | H436 | medium | Queued | Window cleanup 1b: one owner for the status line (architecture plan Phase 1b) | [H436](docs/handoff/H436-status-line-owner.md) | H435 |
 | H437 | medium, Codex | Queued | Window cleanup 2a: drafts come from the action, piloted on Push/Pull, then Move (architecture plan Phase 2a) | [H437](docs/handoff/H437-drafts-from-action.md) | H435 |
-| H438 | small | Queued | Name each history by what it is: model history, and board, array, component history (architecture review item 4) | [H438](docs/handoff/H438-history-names.md) | H431 |
+| H438 | small | **Ready** | Name each history by what it is: model history, and board, array, component history (architecture review item 4) | [H438](docs/handoff/H438-history-names.md) |  |
 | H439 | medium | **Ready** | Grid snap follows the minor grid lines you can see, in any units (T328) | [H439](docs/handoff/H439-imperial-grid-snap.md) |  |
 | H440 | medium | **Ready** | Negative axes: dashes at round lengths that resolve into smaller dashes as you zoom in, like the grid (T327) | [H440](docs/handoff/H440-nested-axis-dashes.md) |  |
 

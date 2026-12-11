@@ -1,7 +1,13 @@
 extends RefCounted
-## In-memory action tree (U01). The root represents Document's whole undo floor.
+## Action tree (U01). The root represents Document's whole undo floor.
 ## New ops use their op ID as the node ID. Older journals can contain repeated op IDs, so their
 ## nodes receive distinct keys while their worker payloads retain the original IDs.
+## The worker records the tree and saves it with the model (H431, worker/journal_file.py `record_sync`): this one
+## mirrors it. It predicts locally between replies by the same rules (undo keeps a branch and remembers the way back,
+## a new edit after undo forks, a typed correction replaces its node's op), `erased` collects what it took out for
+## another reason so the next sync can tell the worker, and `reset(ops, floor, saved)` takes the worker's tree as is
+## on open and reload. Trees from before a FreeCAD edit come back `archived`: shown, never restorable.
+## `export()` gives the tree in the journal's form, for the test that compares the two sides (P21).
 
 const ROOT := ""
 var current := ROOT
@@ -12,9 +18,11 @@ var _sent_path := {}
 var _revisions := {}
 var _saved_rev := -1
 var _saved := []
+var erased: Array = []      # node IDs taken out since the last sync (rejection, merged clicks, tidy-up): sent as `removed`
+var labels := {}            # node -> {board ID: label} the worker recorded when the step was made
 
 
-func reset(ops: Array, floor: int) -> void:
+func reset(ops: Array, floor: int, saved: Dictionary = {}) -> void:
 	epoch += 1
 	_sent_path.clear()
 	_refusals.clear()
@@ -23,12 +31,83 @@ func reset(ops: Array, floor: int) -> void:
 	_saved.clear()
 	current = ROOT
 	nodes = {ROOT: {"children": [], "preferred": ROOT}}
+	erased.clear()
+	labels = saved.get("labels", {}).duplicate(true)
+	var keys: Array = saved.get("path", [])
 	for i in range(floor, ops.size()):
-		append(ops[i])
+		var key = keys[i - floor] if i - floor < keys.size() else ""
+		append(ops[i], key if key is String else "")
+	if saved.is_empty(): return
+	var path_end := current
+	for node in saved.get("branches", []):
+		_attach(node, ROOT, "")
+	var archived: Array = saved.get("archived", [])
+	for e in archived.size():
+		# Their keys get the epoch's prefix: an archived op ID can come back on the live tree.
+		var prefix := "~%d/" % (e + 1)
+		for node in archived[e].get("nodes", []):
+			var added := _attach(node, ROOT, prefix)
+			if added != "":
+				nodes[added]["archived"] = true
+				nodes[added]["archived_rev"] = archived[e].get("rev")
+		var names: Dictionary = archived[e].get("labels", {})
+		for id in names: labels[prefix + id] = names[id]
+	var order: Dictionary = saved.get("order", {})
+	for parent in order:
+		if not nodes.has(parent): continue
+		var kids: Array = nodes[parent].children
+		var sorted: Array = order[parent].filter(func(k): return kids.has(k))
+		for k in kids:
+			if not sorted.has(k): sorted.append(k)
+		nodes[parent].children = sorted
+	var preferred: Dictionary = saved.get("preferred", {})
+	for parent in preferred:
+		if nodes.has(parent) and nodes[parent].children.has(preferred[parent]):
+			nodes[parent].preferred = preferred[parent]
+	current = path_end
 
 
-func append(op: Dictionary) -> void:
-	var id: String = op.id
+func _attach(saved: Dictionary, fallback: String, prefix: String) -> String:
+	"""One saved node off the current path; a parent that isn't there takes `fallback` (never dropped, G09)."""
+	if not (saved.get("op") is Dictionary and saved.get("id") is String): return ""
+	var id: String = prefix + saved.id
+	if nodes.has(id): return ""
+	var parent := ROOT
+	if saved.get("parent") is String and saved.parent != "":
+		parent = prefix + saved.parent
+	if not nodes.has(parent): parent = fallback
+	nodes[id] = {"op": saved.op.duplicate(true), "parent": parent, "children": [], "preferred": ROOT}
+	nodes[parent].children.append(id)
+	return id
+
+
+func export() -> Dictionary:
+	"""The tree in the journal's form (journal_file.py `tree`): the current path's node IDs (its ops are the op
+	list), every other live node parents first, each node's redo choice and fork order. Archived trees left out."""
+	var path := path_to(current)
+	var on_path := {}
+	for id in path: on_path[id] = true
+	var branches := []
+	var preferred := {}
+	var order := {}
+	var scan := [ROOT]
+	var next := 0
+	while next < scan.size():
+		var id: String = scan[next]
+		next += 1
+		var node: Dictionary = nodes[id]
+		if node.get("archived", false): continue
+		if id != ROOT and not on_path.has(id):
+			branches.append({"id": id, "parent": node.parent, "op": node.op})
+		var kids: Array = node.children.filter(func(k): return not nodes[k].get("archived", false))
+		if kids.size() > 1: order[id] = kids
+		if node.preferred != ROOT and kids.has(node.preferred): preferred[id] = node.preferred
+		scan.append_array(kids)
+	return {"path": path, "branches": branches, "preferred": preferred, "order": order}
+
+
+func append(op: Dictionary, key := "") -> void:
+	var id: String = key if key != "" and not nodes.has(key) else op.id
 	var suffix := 2
 	while nodes.has(id):
 		id = "%s@%d" % [op.id, suffix]
@@ -36,6 +115,11 @@ func append(op: Dictionary) -> void:
 	nodes[id] = {"op": op.duplicate(true), "parent": current, "children": [], "preferred": ROOT}
 	nodes[current].children.append(id)
 	current = id
+
+
+func selectable(id: String) -> bool:
+	var node: Dictionary = nodes.get(id, {})
+	return not node.get("failed", false) and not node.get("archived", false)
 
 
 func amend(id: String, op: Dictionary) -> void:
@@ -69,7 +153,7 @@ func _remember(path: Array) -> void:
 
 func redo_child(id: String) -> String:
 	var node: Dictionary = nodes[id]
-	var kids: Array = node.children.filter(func(child): return not nodes[child].get("failed", false))
+	var kids: Array = node.children.filter(selectable)
 	if kids.has(node.preferred): return node.preferred
 	return kids[0] if kids.size() == 1 else ROOT
 
@@ -85,13 +169,14 @@ func rail_path() -> Array:
 
 func restorable(id: String) -> bool:
 	if not nodes.has(id): return false
-	return path_to(id).all(func(step): return not nodes[step].get("failed", false))
+	return path_to(id).all(selectable)
 
 
 func erase(id: String, next_on_path := ROOT) -> void:
 	# The active suffix can survive cleanup (e.g. independent work after a rejection).
 	# A fork below the removed action loses its basis; forks higher up keep theirs.
 	var node: Dictionary = nodes[id]
+	erased.append(id)
 	var parent: String = node.parent
 	var siblings: Array = nodes[parent].children
 	var index := siblings.find(id)
@@ -125,7 +210,7 @@ func display_step(id: String) -> Dictionary:
 func redo_choices(id: String) -> Array:
 	# Put the way last visited first. A caller still has to choose at a fork.
 	var node: Dictionary = nodes[id]
-	var choices: Array = node.children.filter(func(child): return not nodes[child].get("failed", false))
+	var choices: Array = node.children.filter(selectable)
 	if choices.has(node.preferred):
 		choices.erase(node.preferred)
 		choices.push_front(node.preferred)
@@ -169,7 +254,7 @@ func browse_rows(expanded: Dictionary) -> Array:
 		var continuation: Variant = null
 		for child in children:
 			if on_path.has(child): continuation = child
-		if continuation == null and children.size() == 1 and not nodes[children[0]].get("failed", false):
+		if continuation == null and children.size() == 1 and selectable(children[0]):
 			continuation = children[0]
 		for i in range(children.size() - 1, -1, -1):
 			if children[i] != continuation:
