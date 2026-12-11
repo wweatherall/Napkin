@@ -847,3 +847,7 @@
 ### 2026-12-10 20:11 — H426 (claude, claude-elm-1210-200556, first submit)
 - **How was working on this job in our code base?** The brief's reading path was exact and short; Touches named two files that turned out to need no change, which was fine since the brief allowed that.
 - **Any improvements you can think of?** A scenario helper that builds a board with N named steps and returns its Pad's name for a fresh Session would save each history check from looking up feature names by hand.
+
+### 2026-12-10 21:55 — H428 (codex, 01a26332-b204-73e0-a4c1-8d4e2aecb177, first submit)
+- **How was working on this job in our code base?** The brief named the exact history and palette sections I needed. William’s update arrived before the interaction was wired, so the collapsed tab could drive the design.
+- **Any improvements you can think of?** For another offline design job, keep a small browser-check recipe with the job workflow. Testing from file and capturing both states caught layout issues without involving Godot.
