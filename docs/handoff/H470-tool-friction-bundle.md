@@ -1,6 +1,6 @@
 ### H470 — Tooling: four small fixes workers asked for (H467)
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H463) | For: small
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: small
 
 Kind: tooling
 Brief effort: files_read=1 questions=0 revisions=0 full=false
