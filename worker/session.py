@@ -45,6 +45,7 @@ from model import Model
 from guide import JOURNAL_ONLY_OPS
 from plane_fit import cached_snapshot
 from journal_file import JOURNAL_FORMAT, read_journal, validate_journal as _validate_journal_dict  # noqa: F401 (read_journal: tests import it from here)
+from journal_file import archive_tree, clean_tree, derive_tree, empty_tree, opened_tree, tree_ops
 
 
 _OP_ID_SCALARS = ("id", "body", "target_body", "new_id", "group", "assembly", "row", "object_id")
@@ -549,6 +550,7 @@ class Session:
         self.dropped = []          # actions an outside save didn't have, taken out by a reload (A36; T65 offers them)
         self._live_ties = None     # BodyId -> [tie dict, ...]: live ties from the last sync/open (H343)
         self._broken_ties = {}     # BodyId -> [tie dict, ...]: ties broken by the latest sync (H343)
+        self.tree = empty_tree()   # the history tree past the floor (H431, U01): journal_file's format, saved with the ops
         if self.path and not fresh and os.path.exists(self.path):
             from update_old_files import OLD_SIDECAR_SUFFIX, legacy_sidecars
             old = [*legacy_sidecars(self.path).values(), os.path.splitext(self.path)[0] + OLD_SIDECAR_SUFFIX]
@@ -640,8 +642,10 @@ class Session:
         except OpError:
             self.close()
             raise
+        opened = []
         if j:
             for op, st in zip(upgraded_ops, j.get("status", [])):
+                opened.append(st.get("status") == "ok")
                 if st.get("status") == "ok":           # failed ops left nothing in the file
                     self.applied.append({"op": op, "key": canon(op), "id": op.get("id"), "type": op.get("type"), **st})
                 elif is_legacy_op(op):
@@ -660,6 +664,7 @@ class Session:
         # undo stops at a FreeCAD change: one since the journal, or one a reload took in earlier (the journal's floor)
         floor = min(int((j or {}).get("floor", 0) or 0), len(self.applied))
         self.undo_floor = len(self.applied) if self.external else floor
+        self.tree = self._opened_tree(j, opened)
         self.session_base = len(self.applied)
         self.rev_ops[file_meta_rev] = list(self.applied)
         self.doc.clearUndos()
@@ -681,6 +686,25 @@ class Session:
                     pass
         self.file_sig = self.disk_sig()
         self.glb_dirty = True
+
+    def _opened_tree(self, j, opened):
+        """The history tree a journal holds (H431). A journal before 0.2 has none: its ops are one path. A file
+        FreeCAD changed since (external) can't replay any of it, so all of it is kept as an earlier, archived tree."""
+        if not j:
+            return empty_tree()
+        floor = min(int(j.get("floor", 0) or 0), len(opened))
+        ops = list(j.get("ops", []))[floor:]
+        ok = opened[floor:]
+        tree = clean_tree(j.get("tree"), len(ops))
+        self.ids.reserved.update(id_strings(tree_ops(tree)))
+        if self.external:
+            return archive_tree(tree, ops, ok, j.get("rev"), time.strftime("%Y-%m-%dT%H:%M:%S"))
+        return opened_tree(tree, ops, ok)
+
+    def tree_ops_ok(self):
+        """The current path past the floor, as the tree aligns with it: (ops, ok?)."""
+        tail = self.applied[self.undo_floor:]
+        return [e["op"] for e in tail], [e["status"] == "ok" for e in tail]
 
     def disk_sig(self):
         try:
@@ -773,6 +797,7 @@ class Session:
             when = time.strftime("%Y-%m-%dT%H:%M:%S")
             gone = [{"op": e["op"], "after_rev": frev, "at": when} for e in prior_ops
                     if e["status"] == "ok" and e["key"] not in kept_keys]
+            staged.tree = archive_tree(self.tree, *self.tree_ops_ok(), frev, when)
             staged.applied = kept
             staged.undo_floor = staged.session_base = len(kept)
             staged.external = staged.dirty = False
@@ -815,6 +840,7 @@ class Session:
              "reserved_ids": sorted(self.ids.reserved), "id_owners": self.ids.owners}
         if self.floor_copy is not None:
             j["floor_copy"] = dict(self.floor_copy)
+        j["tree"] = self.tree
         return j
 
     # ----- applying ops -----
@@ -915,9 +941,11 @@ class Session:
             by_board.setdefault(tie["board"], []).append(tie)
         return by_board
 
-    def sync(self, ops, reserved_ids=()):
+    def sync(self, ops, reserved_ids=(), tree=None):
         """Make the document match `ops`: keep the common prefix, take back the rest with FreeCAD's
-        undo, apply the new ops as transactions. Returns how it got there."""
+        undo, apply the new ops as transactions. Returns how it got there.
+        `tree`: the window's history tree (H431; journal_file's format, `path` aligned with `ops` past the floor),
+        kept with the journal. Without one, what the sync replaces becomes a branch (derive_tree): never lost."""
         t0 = time.perf_counter()
         before_ties = self._collect_ties() if self._live_ties is None else self._live_ties
         old_reserved = len(self.ids.reserved)
@@ -931,6 +959,7 @@ class Session:
         if k < self.undo_floor:
             raise OpError(f"can't take back ops before {self.undo_floor}: the file was changed in FreeCAD "
                           f"after they were made (watch & merge is stage 2)")
+        old_tail = self.tree_ops_ok()
         tail = self.applied[k:]
         # Count the steps to take back by the journal's entries: an ok native op made one undo step unless it
         # changed nothing (H419).
@@ -955,6 +984,20 @@ class Session:
                 how = f"undid {n_undo}, applied {len(ops) - k}"
         if how == "nothing" and len(self.ids.reserved) != old_reserved:
             how = "reserved IDs"
+        new_ops = [e["op"] for e in self.applied[self.undo_floor:]]
+        if tree is not None:
+            archived = self.tree.get("archived", [])      # the worker's own: the window only shows them
+            new_tree = {**clean_tree(tree, len(new_ops)), "archived": archived}
+            self.ids.reserved.update(id_strings(tree_ops(new_tree)))
+        elif how == "nothing":
+            new_tree = self.tree
+        else:
+            new_tree = derive_tree(self.tree, *old_tail, k - self.undo_floor, new_ops)
+        if new_tree != self.tree:
+            self.tree = new_tree
+            self.dirty = True
+            if how == "nothing":
+                how = "history"
         if how != "nothing":
             self.dirty = True
             if n_undo or any(op["type"] not in JOURNAL_ONLY_OPS for op in added):

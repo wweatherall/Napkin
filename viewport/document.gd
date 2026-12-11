@@ -114,7 +114,7 @@ static func ops_key(list: Array) -> String:
 func oplog() -> Dictionary:
 	_ensure_ops_reserved()
 	return {"format": "oplog/0.1", "units": "mm", "ops": ops,
-		"reserved_ids": reserved_ids.keys()}
+		"reserved_ids": reserved_ids.keys(), "tree": history_tree.export()}
 
 
 # ---------------- sync ----------------
@@ -382,7 +382,7 @@ func on_reload_reply(resp: Dictionary) -> void:
 	undo_floor = int(resp.get("undo_floor", 0))
 	saved_rev = int(resp.get("rev", 0)); pending_rev = saved_rev
 	save_error = ""
-	_reset_history()
+	_reset_history(resp.get("tree", {}))
 	_read_board_labels(confirmed_boards)
 	dropped = resp.get("dropped", [])
 	restore_counters()
@@ -450,7 +450,7 @@ func on_opened(resp: Dictionary, adopt: bool) -> void:
 	ops = resp.get("ops", [])
 	_reserved_ops_count = 0
 	undo_floor = int(resp.get("undo_floor", 0))
-	_reset_history()
+	_reset_history(resp.get("tree", {}))     # the paths you left come back with the model (H431)
 	history_confirmed = history_tree.current
 	restore_counters()
 	for op in ops: confirmed_ids[op["id"]] = true     # already in the file: no wave
@@ -582,8 +582,8 @@ func replace_ops(loaded: Array) -> void:
 	_reset_history()
 
 
-func _reset_history() -> void:
-	history_tree.reset(ops, undo_floor)
+func _reset_history(saved: Dictionary = {}) -> void:
+	history_tree.reset(ops, undo_floor, saved)
 	_history_size = ops.size()
 	_amending = ""
 	scrub_run_start = -1

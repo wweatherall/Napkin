@@ -256,6 +256,72 @@ func _test_history_tree() -> void:
 	check("confirmation identifies the later legacy node by position", d.history_confirmed == nodes[1])
 
 
+func _test_history_saved() -> void:
+	# H431: the tree goes out with every sync; the worker saves it in the model and the open reply brings it back.
+	var t := make()
+	var d: Document = t[0]
+	var c: FakeClient = t[1]
+	var a := d.add_op("rect", {"size": [100, 50]}, false)
+	var b := d.add_op("new_board", {"body": d.next_id("b"), "target": {"rect": a.id}, "distance": 18}, false)
+	var c_op := d.add_op("move", {"targets": [b.body], "vector": [120, 0, 0]}, false)
+	var abc := d.ops.duplicate(true)
+	d.undo()
+	d.undo()
+	var dd := d.add_op("new_board", {"body": d.next_id("b"), "target": {"rect": a.id}, "distance": 32})
+	d.history_tree.nodes[dd.id]["labelled_object"] = dd.body
+	d.history_tree.nodes[dd.id]["object_label"] = "Shelf"
+	var sent: Dictionary = d.oplog().get("tree", {})     # what the next sync carries (the first undo's is in flight)
+	var branch_ids := []
+	for node in sent.get("branches", []): branch_ids.append(node.id)
+	check("a sync sends the tree: the path's node IDs and the path left behind, parents first",
+		sent.get("path", []) == [a.id, dd.id] and branch_ids == [b.id, c_op.id]
+		and sent.branches[0].parent == a.id and sent.branches[1].parent == b.id and sent.branches[1].op == c_op)
+	check("and each fork's order and the labels shown", sent.get("order", {}).get(a.id, []) == [b.id, dd.id]
+		and sent.get("labels", {}).get(dd.id, []) == [dd.body, "Shelf"])
+	# Save, close, reopen: a new window gets the ops (the current path) and the tree the worker saved.
+	var r := make()
+	var e: Document = r[0]
+	var ec: FakeClient = r[1]
+	e.open(d.model_path, false)
+	e.on_opened(open_reply(ec.last_of("open"), [a, dd], {"tree": sent}), true)
+	check("reopened: both paths, A-D current and B-C kept where it left off",
+		e.history_tree.current == dd.id and e.history_tree.nodes[a.id].children == [b.id, dd.id]
+		and e.history_tree.nodes[c_op.id].parent == b.id and e.history_tree.restorable(c_op.id)
+		and e.history_tree.nodes[dd.id].get("object_label", "") == "Shelf")
+	check("reopened, the rail shows A-D with a spur at A", e.history_tree.rail_path() == ["", a.id, dd.id])
+	e.restore(c_op.id)
+	check("restoring C after reopening sends A, B, C", e.ops == abc and ec.last_of("sync").oplog.ops == abc
+		and ec.last_of("sync").oplog.tree.path == [a.id, b.id, c_op.id])
+	e.undo()
+	e.undo()
+	check("undo from C back to A leaves both futures and redo follows C's path",
+		e.can_redo() and e.history_tree.redo_child(a.id) == b.id and e.history_tree.restorable(dd.id))
+	# A model saved before the tree, or a new one: one path.
+	r = make(); e = r[0]; ec = r[1]
+	e.open(d.model_path, false)
+	e.on_opened(open_reply(ec.last_of("open"), [a, dd]), true)
+	check("a model saved before the tree opens as one path", e.history_tree.rail_path() == ["", a.id, dd.id]
+		and e.history_tree.nodes.size() == 3)
+	# After a FreeCAD edit: the worker sends the old tree as archived, below a floor of the file's ops.
+	r = make(); e = r[0]; ec = r[1]
+	e.open(d.model_path, false)
+	var old := [{"id": a.id, "parent": "", "op": a}, {"id": dd.id, "parent": a.id, "op": dd},
+		{"id": b.id, "parent": a.id, "op": b}]
+	e.on_opened(open_reply(ec.last_of("open"), [a, dd], {"undo_floor": 2,
+		"tree": {"path": [], "branches": [], "archived": [{"rev": 3, "at": "", "nodes": old}]}}), true)
+	var kept: String = "~1/" + b.id
+	var rows: Array = e.history_tree.browse_rows({})
+	check("after a FreeCAD edit the old tree is kept and shown as one closed branch", e.history_tree.nodes.has(kept)
+		and e.history_tree.nodes[kept].parent == "~1/" + a.id and rows.size() == 2 and rows[1].branch
+		and rows[1].count == 3 and e.history_tree.display_step(rows[1].id).get("archived", false))
+	check("but can't be restored, redone or entered", not e.history_tree.restorable(kept)
+		and not e.restore(kept) and not e.can_redo() and e.history_tree.redo_choices("").is_empty())
+	var more := e.add_op("rect", {"size": [10, 10]})
+	check("new work goes on the live tree; archived trees stay the worker's and aren't sent back",
+		e.history_tree.rail_path() == ["", more.id] and ec.last_of("sync").oplog.tree.branches.is_empty()
+		and not ec.last_of("sync").oplog.tree.has("archived"))
+
+
 func _init() -> void:
 	hello_contracts = WorkerData.hello().get("op_contracts", {})
 	_test_add_op()
@@ -398,6 +464,7 @@ func _init() -> void:
 	check("a new leaf has nothing to redo", not d.can_redo() and d.take_redo().is_empty())
 
 	_test_history_tree()
+	_test_history_saved()
 
 	# --- remove several: one resync ---
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
