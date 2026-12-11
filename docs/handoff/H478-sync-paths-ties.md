@@ -1,6 +1,6 @@
 ### H478 — Worker: a sync that changes something stops paying 22 ms for level paths and 6.5 ms for ties
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: small
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: small
 
 Kind: performance
 Brief effort: files_read=3 questions=0 revisions=0 full=false
@@ -29,3 +29,44 @@ What can fail:
 - Ties after a Push/Pull that ends on a tied face equal a full collection.
 
 Result line: per-op sync times before and after on 200 boards.
+
+
+## Response (claude-walnut-1211-155551, 2026-12-11)
+
+**Level paths.** `Session.level_paths` keeps, with its memo, the facts of each op (key, status, type, `changed`). On a miss it
+takes the ops after the common prefix of the old and new lists (the ones taken back and the ones applied) and decides:
+- all of them `PATH_NEUTRAL` (paint, grain, hide): no name can move, the old paths stand (0.3 ms);
+- some are `PATH_LOCAL` (push/pull, rectangle), rest neutral: `ModelNames` is built (9 ms) but a path is worked out again only for
+  an identity that is new, is in a touched op's `changed` list, shares a definition with one (a pull renames its linked
+  copies), or has a touched board in its old path (its row, assembly or drawing owner); the rest keep the old list object;
+- anything else (move, copy, mirror, delete, rename, assembly, any journal-only op): the full walk. Those reshape the tree or
+  rename a level. A new document object (reload, rebuild) also misses.
+
+**Ties.** Not per Body, and why: a collection is one pass over the document (`_active_tips`) plus one over every Body's
+features (`pocket_ties`), about 7 ms of which a per-Body filter would save only the second pass's loop; a tie also depends on its
+target board's faces, so "the Bodies that changed" must grow to every tie aimed at them, which is a second place to be stale.
+Instead: it is collected once per sync (as before), and not at all when every op taken back or applied is paint, grain, hide
+or rename (`TIE_NEUTRAL_OPS`): geometry and floors can't move. Rename is tie-neutral but not path-neutral.
+
+**Numbers** (200 boards; `probes/H262-sync-probe`, res_h478_before/after; the after run had load1 16-25 so wall times are
+inflated, the CPU numbers are from `cpu_paths.py`, one process, `process_time`):
+
+| op | level paths before | after | ties in sync before | after |
+|---|---|---|---|---|
+| paint, hide (do and undo) | 23 ms wall (24.6 cpu) | 0.3 ms (0.4 cpu) | 6.5 | 0 |
+| push/pull (plain, chain, hole) | 23 ms wall (26.9-28.6 cpu) | 14 ms wall (8.3-10.4 cpu) | 6.8 | collected once, unchanged |
+| rect | 22 | 12-14 wall | 6.5 | unchanged |
+| move, copy, array | 23-63 | full walk (no gain) | 6-20 | unchanged |
+
+**Checks** (`worker/scenario/99_edit_composite.py`, in the materials session): after a pull, taking it back, a paint, a rename
+then a pull, a move, taking back, a delete and its undo, level paths equal `ModelNames(...).paths()`; a loose board's path is the
+same object after a pull on another; ties after a push that ends on a pocket floor (`pocket_floor` tie), a paint, a rename, a hide
+and a deeper pull equal a full collection. Planted faults: turning off the touched-board recompute fails "equal a full walk after
+a pull" and "a pull renames the boards sharing its definition"; making push_pull tie-neutral fails "ties equal a full collection
+after a deeper pull". Quick test green (viewport 1271/0, scenario 1029+1536, link composite 130).
+
+Not done: a push still pays the `ModelNames` constructor (9 ms) and ties 7 ms; the constructor's pass over `doc.Objects` could be
+made lazy (naming.py, not in Touches). test_link_composite.py needed no edit.
+
+Result: on 200 boards, a paint or hide sync no longer pays level paths (23 -> 0.3 ms) or ties (6.5 -> 0); a push/pull pays
+8-10 ms CPU for level paths (was 25-29), ties unchanged (7 ms); move, copy, array and rename keep the full walk.

@@ -44,6 +44,12 @@ from export import _ENTRY_CACHE
 from model import Model
 from naming import ModelNames
 from guide import JOURNAL_ONLY_OPS
+
+# Ops that change no board's name or place in the tree (level_paths) and no tie (sync), H478: the diff between two op
+# lists made only of these reuses what the last sync computed. PATH_LOCAL ones change names of the boards they list.
+PATH_NEUTRAL = frozenset({"set_material", "turn_grain", "hide"})
+PATH_LOCAL = frozenset({"push_pull", "rect"})
+TIE_NEUTRAL_OPS = frozenset({"set_material", "turn_grain", "hide", "rename"})
 from plane_fit import cached_snapshot
 from journal_file import JOURNAL_FORMAT, read_journal, validate_journal as _validate_journal_dict  # noqa: F401 (read_journal: tests import it from here)
 from journal_file import archive_tree, clean_tree, empty_tree, opened_tree, record_sync, tree_ops
@@ -562,7 +568,7 @@ class Session:
         self.dropped = []          # actions an outside save didn't have, taken out by a reload (A36; T65 offers them)
         self._live_ties = None     # BodyId -> [tie dict, ...]: live ties from the last sync/open (H343)
         self._broken_ties = {}     # BodyId -> [tie dict, ...]: ties broken by the latest sync (H343)
-        self._paths_memo = None    # (doc, ops key, level paths): level_paths() (H464)
+        self._paths_memo = None    # (doc, ops facts, level paths): level_paths() (H464, H478)
         self.tree = empty_tree()   # the history tree past the floor (H431, U01): journal_file's format, saved with the ops
         if self.path and not fresh and os.path.exists(self.path):
             from update_old_files import OLD_SIDECAR_SUFFIX, legacy_sidecars
@@ -1056,7 +1062,11 @@ class Session:
                 self.model.show_as_hidden()     # FreeCAD's undo doesn't take Visibility back (T28)
         # Ties are read from the document, so they can only change when it does: a sync that took nothing back and
         # applied nothing (journal-only ops, reserved IDs and history moves included) keeps the ties it had (H464).
-        doc_changed = how == "rebuilt" or n_undo or any(op["type"] not in JOURNAL_ONLY_OPS for op in added)
+        # H478: and only by an op that can move geometry: paint, grain, hide and rename (taken back or applied) leave
+        # every tie where it was, so the ties it had stand.
+        doc_changed = how == "rebuilt" or any(
+            tail[i - k]["type"] not in TIE_NEUTRAL_OPS for i in native_tail) or any(
+            op["type"] not in JOURNAL_ONLY_OPS and op["type"] not in TIE_NEUTRAL_OPS for op in added)
         after_ties = self._collect_ties() if doc_changed or self._live_ties is None else self._live_ties
         broken = {}
         if how != "nothing" and not n_undo and added:
@@ -1093,16 +1103,57 @@ class Session:
 
     def level_paths(self):
         """{identity: [level, ...]} for every board and drawing (U07), as the window's breadcrumbs show them.
-        Memo (H464): ModelNames reads the document's objects and the journal's ok ops, and the document only changes
-        through those ops: so the same document object (a reload or rebuild makes a new one) and the same ops with the
-        same statuses (a rename is an op) give the same paths. Only the last answer is kept: going back to an
-        earlier op list goes through a different one first, so a re-applied op's new object names are never stale."""
-        key = tuple((e["key"], e["status"]) for e in self.applied)
+        Memo (H464, H478): ModelNames reads the document's objects and the journal's ok ops, and the document only
+        changes through those ops: so the same document object (a reload or rebuild makes a new one) and the same ops
+        with the same statuses give the same paths. Only the last answer is kept: going back to an earlier op list
+        goes through a different one first, so a re-applied op's new object names are never stale.
+        A different op list reuses what it can (H478). The ops after the common prefix of the old and new lists (the
+        ones taken back and the ones applied) say what moved: PATH_NEUTRAL ops (paint, grain, hide) change no
+        name, so the old paths stand; PATH_LOCAL ops (push/pull, rectangle) change the names of the boards in
+        their `changed` list, of every board sharing a definition with one, and of what sits under one (the old
+        paths name their parents), and add or remove identities; every other op (a move, copy, mirror, delete,
+        rename, assembly, a journal-only op) may reshape the tree, so the whole walk runs. So does a failed op's
+        status flipping something we didn't see: only ok and failed statuses of the diff are read, and a failed
+        entry has no `changed` but is in the diff, so its type decides."""
+        facts = tuple((e["key"], e["status"], e["type"], tuple(e.get("changed") or ())) for e in self.applied)
         memo = self._paths_memo
-        if memo is not None and memo[0] is self.doc and memo[1] == key:
-            return memo[2]
+        if memo is not None and memo[0] is self.doc:
+            if memo[1] == facts:
+                return memo[2]
+            reused = self._reuse_paths(memo, facts)
+            if reused is not None:
+                self._paths_memo = (self.doc, facts, reused)
+                return reused
         paths = ModelNames(self.model, self.applied).paths()
-        self._paths_memo = (self.doc, key, paths)
+        self._paths_memo = (self.doc, facts, paths)
+        return paths
+
+    def _reuse_paths(self, memo, facts):
+        """level_paths' reuse (H478): the old paths with only what the ops after the common prefix touched worked out
+        again, or None for the full walk."""
+        old = memo[1]
+        k = 0
+        while k < len(old) and k < len(facts) and old[k][:2] == facts[k][:2]:
+            k += 1
+        diff = old[k:] + facts[k:]
+        if any(f[2] not in PATH_NEUTRAL and f[2] not in PATH_LOCAL for f in diff):
+            return None
+        touched = {b for f in diff if f[2] in PATH_LOCAL for b in f[3]}
+        if not any(f[2] in PATH_LOCAL for f in diff):
+            return memo[2]
+        names = ModelNames(self.model, self.applied)
+        live = names.bodies | names.drawings
+        # Boards that share a touched board's definition show its description (a pull makes "... with an addition").
+        if any(bid in names.bodies for bid in touched):
+            shared = {names.model.definition(names.bodies[b]).Name for b in touched if b in names.bodies}
+            touched |= {bid for bid, obj in names.bodies.items() if names.model.definition(obj).Name in shared}
+        paths = {}
+        for identity, obj in live.items():
+            before = memo[2].get(identity)
+            if before is None or identity in touched or any(level["id"] in touched for level in before):
+                paths[identity] = names.path(obj)
+            else:
+                paths[identity] = before
         return paths
 
     def export(self, outdir, *, write_boards=True, ties=None):
