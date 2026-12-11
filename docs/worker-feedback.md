@@ -998,3 +998,7 @@
 ### 2026-12-11 13:21 — H471 (claude, f6df8405-0336-437c-8b63-626e146def99, first submit)
 - **How was working on this job in our code base?** Waiting on a loaded machine: the clock barely moves between polls, so check date before assuming a hang.
 - **Any improvements you can think of?** none
+
+### 2026-12-11 14:16 — H473 (claude, fcca3159-48f2-43c3-a556-f33dfd34cd3b, first submit)
+- **How was working on this job in our code base?** Quick-mode mouse gestures missed a tilted face (rect/polygon/push); I drove commit functions directly instead. The polygon-on-tilted-face FreeCAD rejection ('no face ... through') is unexplained.
+- **Any improvements you can think of?** A harness helper that finds a face centre FreeCAD accepts (not a mesh centroid) would let tilted-face checks use real gestures and compare draft to FreeCAD.
