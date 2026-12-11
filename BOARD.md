@@ -87,9 +87,17 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H449 | medium | **Ready** | Board rotation in Properties: three angles (FreeCAD's yaw, pitch, roll), drawn at once with Rotate's draft | [H449](docs/handoff/H449-board-rotation-three-axes.md) |  |
+| H449 | medium | In progress (codex since 07:06) | Board rotation in Properties: three angles (FreeCAD's yaw, pitch, roll), drawn at once with Rotate's draft | [H449](docs/handoff/H449-board-rotation-three-axes.md) |  |
 | H450 | small | **Ready** | The negative axes' gaps as a live setting | [H450](docs/handoff/H450-axis-gap-setting.md) |  |
 | H451 | small | **Ready** | Board history: a line through the step buttons shows their order | [H451](docs/handoff/H451-step-order-line.md) |  |
+| H452 | medium | **Ready** | Window cleanup: measure Phase 1 (re-run the frame and sync probes, recount the job friction) | [H452](docs/handoff/H452-measure-phase-1.md) |  |
+| H453 | medium, Codex | Queued | Window cleanup 2a: drafts come from the action for Rectangle, Circle and Polygon | [H453](docs/handoff/H453-drafts-profiles.md) | H452 |
+| H454 | medium, Codex | Queued | Window cleanup 2a: drafts come from the action for Line, Arc and Guide | [H454](docs/handoff/H454-drafts-lines.md) | H452, H453 |
+| H455 | medium, Codex | Queued | Window cleanup 2a: drafts come from the action for Hole and Fillet | [H455](docs/handoff/H455-drafts-cuts.md) | H452 |
+| H456 | medium, Codex | Queued | Window cleanup 2a: drafts come from the action for Rotate | [H456](docs/handoff/H456-drafts-rotate.md) | H452, H449 |
+| H457 | medium, Codex | Queued | Window cleanup 3a, part 1: opening and reloading leave history.gd for the document and model_files | [H457](docs/handoff/H457-history-gd-open-reload.md) | H453, H454, H455, H456 |
+| H458 | medium, Codex | Queued | Window cleanup 3a, part 2: replies go with their handlers, and history.gd goes | [H458](docs/handoff/H458-history-gd-goes.md) | H457 |
+| H459 | medium, Codex | Queued | Window cleanup 3b: the Properties panel gets a controller | [H459](docs/handoff/H459-properties-controller.md) | H458, H449, H451 |
 
 <!-- end of job table -->
 
