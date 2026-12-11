@@ -17,7 +17,7 @@ properties controller), with H464's three sync caches in. Probe, patch and resul
 - **Job friction:** Touches misses did not improve (62% of jobs, was 61%; median recall 0.85, was 0.78). Jobs
   changing `main.gd` are 33% of app jobs (was 32% in H264-H436, 46% right after Phase 1): flat. The chain moved to
   `presenter.gd` and `document.gd` as predicted: 4 of the 9 queued jobs that share a file with their blocker share each.
-  **Conflicts settled by hand: none in the 39 jobs since H437** (14 jobs in H264-H436).
+  **Conflicts settled by hand: at least 2 in the 39 jobs since H437** (H456, H461, both on 2026-12-11, settled as "Merge main into" commits on the branch, which friction.py's merge-message pattern missed; correction by the integrator); 14 jobs in H264-H436.
 
 ## How it was measured
 
@@ -115,7 +115,7 @@ File sizes, lines: main.gd 1,223 → 1,074; presenter.gd 1,357 → 1,480; docume
 
 ## What got better, what didn't, what's next
 
-- **Better:** a sync is about half as long (H464), conflicts by hand stopped, main.gd shrank 150 lines and `history.gd`
+- **Better:** a sync is about half as long (H464), conflicts by hand fell (14 jobs before, 2 since H437), main.gd shrank 150 lines and `history.gd`
   is gone, with no frame getting slower.
 - **Not better:** Touches misses (6 in 10 jobs still miss a file; the same docs/protocol.md and tool files), and the
   queue still forms on two files: `presenter.gd` grew 123 lines and `document.gd` 49. 3b moved work out of main.gd, but
