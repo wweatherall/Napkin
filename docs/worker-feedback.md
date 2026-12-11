@@ -973,3 +973,6 @@
 ### 2026-12-11 08:57 — H454 (codex, 01a26590-8f80-7fa3-8a27-f456df4ea30d, first submit)
 - **How was working on this job in our code base?** The H453 precedent gave me a clear path for strokes and closed fills. The Guide path was different because the sync signal used to reconstruct guides, which made the real outside-save test important.
 - **Any improvements you can think of?** For replay refactors, include the journal redraw owner and every variant of the tool in Touches. Name the pre-change recorded baseline when the checked-in references already differ.
+### 2026-12-11 09:01 — H466 (claude, 0f1c0ac5-5277-4dcf-a401-26f4c322c07f, first submit)
+- **How was working on this job in our code base?** Brief was clear and the reading path was right. The measure's honest answer (3/75 caught) was a surprise worth having: the misses are mostly things no import graph sees. Running each brief on its merge's parent tree made the numbers trustworthy.
+- **Any improvements you can think of?** Rename briefs list the new file names in Touches, so a suggester can't find the old ones; a 'renames: old -> new' line in the brief would let tools follow it. Next source to try for misses: co-change history from jobs.jsonl, measured with friction.py --suggest.

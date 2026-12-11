@@ -1,5 +1,5 @@
 """H452: recount H263's job-friction measures, then (up to H263) and now (H264 on), and since Phase 1 merged.
-Run from a Napkin checkout: python3 probes/H452-measure-phase-1/friction.py [usage ledger path]
+Run from a Napkin checkout: python3 probes/H452-measure-phase-1/friction.py [usage ledger path] [--suggest]
 Sources: docs/metrics/jobs.jsonl (changed files, Touches misses), the git history of docs/handoff/ for
 'Status: queued (after ...)' lines (as H263's wait.py), docs/handoff-archive.md + docs/handoff/ for Touches,
 and the usage ledger (.git/napkin-usage.jsonl of the main checkout) for take times."""
@@ -66,7 +66,8 @@ for l in log.split("\n"):
     elif l.startswith("+") and "docs/handoff/H" in cur:
         m = re.search(r"Status: queued \(after ([^)]*)\)", l); n = re.search(r"docs/handoff/(H\d{3})", cur)
         if m and n: q.setdefault(n.group(1), (t, re.findall(r"H\d{3}", m.group(1))))
-ledger = sys.argv[1] if len(sys.argv) > 1 else os.path.join(git("rev-parse", "--git-common-dir").strip(), "napkin-usage.jsonl")
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+ledger = args[0] if args else os.path.join(git("rev-parse", "--git-common-dir").strip(), "napkin-usage.jsonl")
 taken = {}
 for l in open(ledger):
     x = json.loads(l)
@@ -88,3 +89,37 @@ for p in ORDER:
     print(f"| {LABEL[p]} | {len(rows)} | {len(known)} | {len(shared)} | {len(mg)} | {round(statistics.median(ws),1) if ws else '-'} | {', '.join(f'{os.path.basename(f)} {n}' for f, n in c.most_common(5))} |")
     if p != "then":
         print("   ", p, "behind main.gd:", sorted(j for j in shared if "viewport/main.gd" in shared[j]))
+
+# 4. H466: the Touches suggester (brief_touches.suggest_touches) on the last 40 merged briefs, each run on the tree its
+# brief was written against (the merge's first parent), from the Touches the brief predicted. Only with --suggest.
+if "--suggest" in sys.argv:
+    import shutil, tempfile
+    from pathlib import Path
+    sys.path.insert(0, os.path.join(os.getcwd(), "tools"))
+    import brief_touches
+    have = [j for j in J if j.get("touches_predicted") and j.get("changed_files") is not None and j.get("merge")][-40:]
+    print("\n## H466: Touches suggested from callers and covering tests (last 40 merged briefs)")
+    print("| job | files renamed or moved | misses | caught | suggested | extra (not changed) |")
+    tot = collections.Counter(); extras = collections.Counter(); per = []
+    for j in have:
+        pred = sorted(j["touches_predicted"]); missed = set(j.get("touches_missed") or {})
+        tmp = tempfile.mkdtemp(prefix="h466-")
+        try:
+            subprocess.run(f"git archive {j['merge']}^1 viewport worker tools tests | tar -x -C {tmp}",
+                           shell=True, check=True)
+            mv = brief_touches.renamed_files(Path(tmp), E.get(j["job"], ""), pred)
+            got = brief_touches.suggest_touches(Path(tmp), pred, E.get(j["job"], ""))
+            many = got.pop("many", [])
+        finally:
+            shutil.rmtree(tmp)
+        caught = missed & set(got); extra = set(got) - set(j["changed_files"])
+        tot.update(jobs=1, renames=bool(mv), misses=len(missed), missjobs=bool(missed), caught=len(caught),
+                   caughtjobs=bool(caught), suggested=len(got), extra=len(extra), anyextra=bool(extra))
+        extras.update(extra)
+        print(f"| {j['job']} | {len(mv) or ''} | {len(missed)} | {len(caught)} {sorted(caught) if caught else ''} "
+              f"| {len(got)} | {len(extra)} |" + (f" too many to list: {'; '.join(many)}" if many else ""))
+    print(f"\ntotal: {tot['jobs']} briefs, {tot['renames']} rename or move; misses {tot['misses']} files in "
+          f"{tot['missjobs']} briefs; caught {tot['caught']} files in {tot['caughtjobs']} briefs; suggested "
+          f"{tot['suggested']} files ({tot['suggested'] / tot['jobs']:.1f} a brief), {tot['extra']} not changed by the "
+          f"job, in {tot['anyextra']} briefs")
+    print("most suggested and not changed:", extras.most_common(8))

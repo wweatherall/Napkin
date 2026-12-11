@@ -92,7 +92,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H458 | medium, Codex | Queued | Window cleanup 3a, part 2: replies go with their handlers, and history.gd goes | [H458](docs/handoff/H458-history-gd-goes.md) | H457 |
 | H459 | medium, Codex | Queued | Window cleanup 3b: the Properties panel gets a controller | [H459](docs/handoff/H459-properties-controller.md) | H458 |
 | H463 | small | **Ready** | Tooling: the waiter wakes the integrator only for something new | [H463](docs/handoff/H463-waiter-wakes-on-new.md) |  |
-| H466 | small | **Done**: for review (claude) | Tooling: Touches suggested from callers and covering tests when a brief is numbered | [H466](docs/handoff/H466-touches-from-callers.md) |  |
 | H467 | small | **Done**: for review (claude) | Worker feedback digest: 15 entries | [H467](docs/handoff/H467-feedback-digest.md) |  |
 | H468 | medium | **Stale** (claude, no beat since 09:30) | Worker: undo into the history from before opening rebuilds from a saved checkpoint, and the replay skips scans with nothing to find | [H468](docs/handoff/H468-undo-past-cache-fix.md) |  |
 

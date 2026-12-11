@@ -13,7 +13,9 @@ entry template; the lists of open and archived entries are printed here when ask
                                             name or a path that doesn't exist (not marked "(new)") is an error, exit 1;
                                             for each brief not yet committed (or each named), also what
                                             BUILD_THE_TOUCHES finds missing ("add or say why not") and the open jobs
-                                            it overlaps, the notes the commit would print after (H462)
+                                            it overlaps, the notes the commit would print after (H462); and the
+                                            tests covering its code files and, if it renames or moves one, the files
+                                            using it (brief_touches.suggest_touches, H466: notes, never written in)
   python3 tools/handoff.py fill --staged     add to each brief this commit adds what BUILD_THE_TOUCHES finds its
                                             Touches missing, with reasons (the pre-commit hook runs it on main)
   python3 tools/handoff.py overlaps          list files two open jobs both touch (P11; queued jobs don't count); exit 1 if any
@@ -402,10 +404,17 @@ def notes_before_commit(root, names):
     folder = os.path.join(root, FOLDER)
     for name in names:
         with open(os.path.join(folder, name), encoding="utf-8") as f:
-            missing = missing_touches(root, name, f.read())
+            text = f.read()
+        missing = missing_touches(root, name, text)
         if missing:
             lines.append(f"{name}: Touches: add or say why not (\"(not <path>: why)\"): "
                          + ", ".join(f"{p} ({why})" for p, why in missing))
+        suggested, many = suggested_touches(root, text, {p for p, _ in missing})
+        if suggested:
+            lines.append(f"{name}: Touches: tests and callers to consider, add or say why not: "
+                         + ", ".join(f"{p} ({why})" for p, why in suggested))
+        for line in many:
+            lines.append(f"{name}: Touches: renames or moves {line}")
     ids = {ID.match(n)[0] for n in names}
     for path, jobs in overlaps(root):
         if ids & set(jobs):
@@ -444,6 +453,26 @@ def missing_touches(root, name, text):
             what = named.group(1) if named else re.sub(r"-(?:spike|probe)$", "", name[len(jid) + 1:-3]) or "probe"
             out.append((f"probes/{jid}-{what}/", "new: its probe folder, probes/README.md"))
     return out
+
+
+def suggested_touches(root, text, skip=()):
+    """([(path, reason)], [line]) from brief_touches.suggest_touches (H466): the tests covering the brief's code files
+    and, if it renames or moves one, the files that use it; a notes-only suggestion, never written in (fill_staged
+    writes missing_touches alone), since an extra Touches path holds other jobs back. A path the Touches paragraph
+    already names, a "(not <path>: why)" aside included, isn't suggested; nor is one in skip. Fail-open: ([], [])."""
+    from pathlib import Path
+    import brief_touches
+    m = TOUCHES_LINE.search(text)
+    if not m:
+        return [], []
+    listed = m.group(1)
+    paths = sorted(set(re.findall(r"[\w./-]+\.(?:py|gd|sh|md|json)", listed)))
+    try:
+        found = brief_touches.suggest_touches(Path(root), paths, text)
+    except Exception:
+        return [], []
+    many = found.pop("many", [])
+    return [(p, why) for p, why in found.items() if p not in listed and p not in skip], many
 
 
 def add_to_touches(text, missing):
