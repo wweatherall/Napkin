@@ -1,6 +1,6 @@
 ### H471 — Preferences: an outside edit of the same length within a second is still seen
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: small
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: small
 
 Kind: bug
 Brief effort: files_read=1 questions=0 revisions=0 full=false
@@ -22,3 +22,7 @@ What can fail:
 - An unchanged file costs no reapply.
 
 Result line: the check before and after.
+
+Response — Claude, 2026-12-11: changed_on_disk stats first and reads the file's MD5 only when mtime and size both match (a tiny file; stat-only stays the common cost, and an unchanged file costs no reapply). load_from records the MD5 with the stat. The test pins an identical mtime (touch -t) and size, changes 0.1 to 0.2, and sees it. Reach-through lines in tests/quick/preferences.gd untouched (no line changed there).
+
+Result: before: old poll failed "watch same size same mtime different content" (203 passed, 1 failed); after: 204 passed, 0 failed; quick green.
