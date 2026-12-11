@@ -1005,3 +1005,6 @@
 ### 2026-12-11 13:38 — H470 (claude, c89d182c-728d-4c8c-9658-e65de63f2e92, first submit)
 - **How was working on this job in our code base?** The brief was clear; 'functions of a section' was ambiguous since most helpers take arguments, so I limited it to argument-free ones.
 - **Any improvements you can think of?** A tools test for job.take's passed_over events and a test for --section name:func would help.
+### 2026-12-11 13:41 — H472 (claude, f53f7eac-e81d-4472-b801-415d02e74a92, first submit)
+- **How was working on this job in our code base?** Clear brief; entries came with answers cut sensibly. Checking each against main was quick via grep; the G15 rule settled the two 'add a test' asks at once.
+- **Any improvements you can think of?** The brief could say where Response goes (end of the job file worked) and that Status is set by hand to answered.

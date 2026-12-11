@@ -131,7 +131,8 @@ def renumber_protocol(root, base, branch):
 
 
 IGNORED = ("probes/",   # each job's own probe folder, committed on its branch (probes/README.md): never a clash
-           "docs/handoff/", "docs/agent-handoff.md", "docs/handoff-archive.md", "docs/worker-feedback.md", LOG, ARCHIVE,
+           "docs/handoff/", "docs/dependency-map.md",   # generated, rebuilt at merge (H418)
+           "docs/agent-handoff.md", "docs/handoff-archive.md", "docs/worker-feedback.md", LOG, ARCHIVE,
            sort_decision_log.RULINGS_DIR + "/", sort_decision_log.WORK_DIR + "/", sort_decision_log.QUESTIONS_DIR + "/")
 
 
