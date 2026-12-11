@@ -1,6 +1,6 @@
 ### H431 — Global history, stage 3: the paths you left survive saving, closing and reopening (U01)
 
-Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: open | For: large
+Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: held (William decides who saves the history tree: architecture review 2026-12-11, item 1) | For: large
 
 Kind: feature
 Brief effort: files_read=8 questions=0 revisions=0 full=true
