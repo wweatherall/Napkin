@@ -862,3 +862,7 @@
 ### 2026-12-10 23:02 — H430 (codex, 01a26363-d483-7062-bb93-b408b787f8df, first submit)
 - **How was working on this job in our code base?** The live screenshots caught the Model trail covering the History controls, and the quick gate caught existing tool tests that relied on silent redo at a fork.
 - **Any improvements you can think of?** A worker-side command to withdraw a scope question after finding a route within the original Touches would keep the queue current.
+
+### 2026-12-10 23:17 — H431 (claude, 8a291108-3912-458a-8b5f-1a6e16e3f209, first submit)
+- **How was working on this job in our code base?** The brief was clear and its reading path was exactly right; the 'plant the fault first' line made the check honest on both sides. One surprise: the last sync on FakeClient isn't the one carrying the newest state while an earlier one is in flight, so a test should read d.oplog() instead; worth a line in test_document's header.
+- **Any improvements you can think of?** A tiny helper in scenario/context.py for 'make a model, save, reopen' around a raw Session (several 99_ files hand-roll it), and a note in worker/CLAUDE.md that a sync after a FreeCAD edit needs ctx.not_checking() under deep checks (I hit it once more here).
