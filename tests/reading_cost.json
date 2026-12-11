@@ -31422,6 +31422,113 @@
       "unresolved_read_paths": 1
     },
     {
+      "job": "H431",
+      "merge_date": "2026-12-10",
+      "merge_commit": "11414893e9f66cdd8089c523090fcce2c93a3f82",
+      "agent": "claude",
+      "model": "claude-opus-5-5",
+      "kind": "mixed",
+      "files_changed": {
+        "03_Past_Decisions/work/T72.md": 2,
+        "BOARD.md": 7,
+        "docs/handoff-archive.md": 154,
+        "docs/handoff/H431-history-across-restarts.md": 73,
+        "docs/protocol.md": 31,
+        "docs/worker-feedback.md": 8,
+        "probes/H431-journal-size/README.md": 17,
+        "probes/H431-journal-size/journal_size.py": 79,
+        "probes/H431-journal-size/results.json": 13,
+        "probes/README.md": 1,
+        "viewport/CLAUDE.md": 2,
+        "viewport/document.gd": 17,
+        "viewport/history_panel.gd": 2,
+        "viewport/history_rail.gd": 2,
+        "viewport/history_tree.gd": 103,
+        "viewport/test_document.gd": 136,
+        "worker/CLAUDE.md": 2,
+        "worker/journal_file.py": 287,
+        "worker/protocol_spec.py": 2,
+        "worker/scenario/99_history_tree.py": 237,
+        "worker/serve.py": 7,
+        "worker/session.py": 56
+      },
+      "changed_file_count": 22,
+      "lines_changed": 1238,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "8a291108-3912-458a-8b5f-1a6e16e3f209",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796965381.468508,
+          "ended": 1796966245.56287
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/protocol.md",
+        "docs/specs/U01-history.md",
+        "probes/README.md",
+        "tools/RUN_ONE_TEST.sh",
+        "viewport/document.gd",
+        "viewport/history.gd",
+        "viewport/history_panel.gd",
+        "viewport/history_tree.gd",
+        "viewport/main.gd",
+        "viewport/test_document.gd",
+        "worker/journal_file.py",
+        "worker/protocol_spec.py",
+        "worker/scenario/99_board_history.py",
+        "worker/scenario/99_reopen_checks.py",
+        "worker/scenario/context.py",
+        "worker/serve.py",
+        "worker/session.py",
+        "worker/test_link.py",
+        "worker/update_old_files.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 11,
+          "unique": 2205,
+          "repeated": 1
+        },
+        "tests": {
+          "files": 5,
+          "unique": 714,
+          "repeated": 2
+        },
+        "docs": {
+          "files": 3,
+          "unique": 259,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 405,
+      "searches_with_unattributed_output": 37,
+      "tokens_before_first_edit": 1654530,
+      "tokens_total": 11716521,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 34,
+        "search": 52,
+        "edit": 24,
+        "other": 57
+      },
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
       "job": "H432",
       "merge_date": "2026-12-10",
       "merge_commit": "0218eddfffa92d8b355b116a966e90697e96ab04",
