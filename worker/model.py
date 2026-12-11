@@ -1096,6 +1096,9 @@ class Model(*action_mixins()):
             return changed
         self.sync_draft_visibility()
         self.doc.recompute()  # Resolve native features and expressions before reading fit frames.
+        reseated = self.reseat_through_holes()  # a step put in before a through hole: back on the surface (H444)
+        if reseated:
+            changed = list(dict.fromkeys(list(changed or []) + reseated))
         if held and self.refind_rolled_back_dressups(held):
             self.doc.recompute()
         fitted = plane_fit.refit_changed(self, fit_inputs)

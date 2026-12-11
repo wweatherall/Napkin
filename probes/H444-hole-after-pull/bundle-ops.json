@@ -1,0 +1,437 @@
+{
+	"ops": [
+		{
+			"corner": [
+				0.0,
+				-127.0
+			],
+			"id": "r1_b5f8f025e309bfe0ea461701af30ac14",
+			"plane": {
+				"normal": [
+					0.0,
+					0.0,
+					1.0
+				],
+				"origin": [
+					160.0,
+					880.0,
+					0.0
+				]
+			},
+			"size": [
+				101.6,
+				127.0
+			],
+			"type": "rect"
+		},
+		{
+			"corner": [
+				-30.0,
+				0.0
+			],
+			"id": "r2_b5264f8127b9e513e0b58e2f2abd8953",
+			"plane": {
+				"normal": [
+					0.0,
+					0.0,
+					1.0
+				],
+				"origin": [
+					20.0,
+					910.0,
+					0.0
+				]
+			},
+			"size": [
+				30.0,
+				130.0
+			],
+			"type": "rect"
+		},
+		{
+			"corner": [
+				-20.0,
+				0.0
+			],
+			"id": "r3_2dff691fca36bc91829c51d0c070b015",
+			"plane": {
+				"normal": [
+					0.0,
+					0.0,
+					1.0
+				],
+				"origin": [
+					130.0,
+					740.0,
+					0.0
+				]
+			},
+			"size": [
+				20.0,
+				10.0
+			],
+			"type": "rect"
+		},
+		{
+			"corner": [
+				0.0,
+				-20.0
+			],
+			"id": "r4_a3734b75e69c65602233d6101b536674",
+			"plane": {
+				"normal": [
+					0.0,
+					0.0,
+					1.0
+				],
+				"origin": [
+					140.0,
+					740.0,
+					0.0
+				]
+			},
+			"size": [
+				30.0,
+				20.0
+			],
+			"type": "rect"
+		},
+		{
+			"corner": [
+				0.0,
+				0.0
+			],
+			"id": "r5_b6c0369857317728cbd1fd403629842a",
+			"plane": {
+				"normal": [
+					0.0,
+					0.0,
+					1.0
+				],
+				"origin": [
+					-310.0,
+					300.0,
+					0.0
+				]
+			},
+			"size": [
+				310.0,
+				170.0
+			],
+			"type": "rect"
+		},
+		{
+			"body": "b1_de2dd2effacdec052d4e7400e343cd41",
+			"distance": 399.0,
+			"id": "nb1_0b412ac3903e1e811f999967e6d0acec",
+			"target": {
+				"rect": "r5_b6c0369857317728cbd1fd403629842a"
+			},
+			"type": "new_board"
+		},
+		{
+			"center": [
+				-190.0,
+				300.0,
+				220.0
+			],
+			"cut_angle": 82.0,
+			"cut_diameter": 8.1,
+			"cut_type": "countersink",
+			"depth": 20.0,
+			"depth_type": "blind",
+			"diameter": 4.4,
+			"face": {
+				"body": "b1_de2dd2effacdec052d4e7400e343cd41",
+				"normal": [
+					0.0,
+					-1.0,
+					0.0
+				],
+				"point": [
+					-190.0,
+					300.0,
+					220.0
+				]
+			},
+			"id": "hl1_ad19caad67a8d4bdf9255315fa597d5e",
+			"preset": "#8",
+			"type": "hole"
+		},
+		{
+			"center": [
+				-110.0,
+				300.0,
+				290.0
+			],
+			"cut_type": "plain",
+			"depth_type": "through",
+			"diameter": 4.4,
+			"face": {
+				"body": "b1_de2dd2effacdec052d4e7400e343cd41",
+				"normal": [
+					0.0,
+					-1.0,
+					0.0
+				],
+				"point": [
+					-110.0,
+					300.0,
+					290.0
+				]
+			},
+			"id": "hl2_8007da725fc31e75148ee2574926122f",
+			"preset": "#8",
+			"type": "hole"
+		},
+		{
+			"center": [
+				-120.0,
+				300.0,
+				240.0
+			],
+			"cut_angle": 82.0,
+			"cut_diameter": 8.1,
+			"cut_type": "countersink",
+			"depth_type": "through",
+			"diameter": 4.4,
+			"face": {
+				"body": "b1_de2dd2effacdec052d4e7400e343cd41",
+				"normal": [
+					0.0,
+					-1.0,
+					0.0
+				],
+				"point": [
+					-120.0,
+					300.0,
+					240.0
+				]
+			},
+			"id": "hl3_831511c425c1c63eab55a3922d92199a",
+			"preset": "#8",
+			"type": "hole"
+		},
+		{
+			"center": [
+				-120.0,
+				300.0,
+				170.0
+			],
+			"cut_angle": 82.0,
+			"cut_diameter": 8.1,
+			"cut_type": "countersink",
+			"depth_type": "through",
+			"diameter": 4.4,
+			"face": {
+				"body": "b1_de2dd2effacdec052d4e7400e343cd41",
+				"normal": [
+					0.0,
+					-1.0,
+					0.0
+				],
+				"point": [
+					-120.0,
+					300.0,
+					170.0
+				]
+			},
+			"id": "hl4_8081478289cc8dd4b2586db116bbbf97",
+			"preset": "#8",
+			"type": "hole"
+		},
+		{
+			"center": [
+				-230.0,
+				300.0,
+				100.0
+			],
+			"cut_angle": 82.0,
+			"cut_diameter": 8.1,
+			"cut_type": "countersink",
+			"depth_type": "through",
+			"diameter": 4.4,
+			"face": {
+				"body": "b1_de2dd2effacdec052d4e7400e343cd41",
+				"normal": [
+					0.0,
+					-1.0,
+					0.0
+				],
+				"point": [
+					-230.0,
+					300.0,
+					100.0
+				]
+			},
+			"id": "hl5_dd41ed4319a95a0bd26fd3a884362b25",
+			"preset": "#8",
+			"type": "hole"
+		},
+		{
+			"center": [
+				-90.0,
+				300.0,
+				140.0
+			],
+			"cut_type": "plain",
+			"depth_type": "through",
+			"diameter": 4.4,
+			"face": {
+				"body": "b1_de2dd2effacdec052d4e7400e343cd41",
+				"normal": [
+					0.0,
+					-1.0,
+					0.0
+				],
+				"point": [
+					-90.0,
+					300.0,
+					140.0
+				]
+			},
+			"id": "hl6_70a180e16dbed6e678e249931c119718",
+			"preset": "#8",
+			"type": "hole"
+		},
+		{
+			"center": [
+				-60.0,
+				300.0,
+				140.0
+			],
+			"cut_depth": 6.0,
+			"cut_diameter": 8.1,
+			"cut_type": "counterbore",
+			"depth_type": "through",
+			"diameter": 4.4,
+			"face": {
+				"body": "b1_de2dd2effacdec052d4e7400e343cd41",
+				"normal": [
+					0.0,
+					-1.0,
+					0.0
+				],
+				"point": [
+					-60.0,
+					300.0,
+					140.0
+				]
+			},
+			"id": "hl7_152ffc0b705ce96f04dc29d28b35e372",
+			"preset": "#8",
+			"type": "hole"
+		},
+		{
+			"center": [
+				-60.0,
+				300.0,
+				160.0
+			],
+			"cut_angle": 90.0,
+			"cut_diameter": 8.1,
+			"cut_type": "countersink",
+			"depth_type": "through",
+			"diameter": 4.4,
+			"face": {
+				"body": "b1_de2dd2effacdec052d4e7400e343cd41",
+				"normal": [
+					0.0,
+					-1.0,
+					0.0
+				],
+				"point": [
+					-60.0,
+					300.0,
+					160.0
+				]
+			},
+			"id": "hl8_39f4ac56223aa90dc1454d5ff9cced32",
+			"preset": "#8",
+			"type": "hole"
+		},
+		{
+			"center": [
+				-150.0,
+				300.0,
+				220.0
+			],
+			"cut_angle": 90.0,
+			"cut_diameter": 609.6,
+			"cut_type": "countersink",
+			"depth_type": "through",
+			"diameter": 304.8,
+			"face": {
+				"body": "b1_de2dd2effacdec052d4e7400e343cd41",
+				"normal": [
+					0.0,
+					-1.0,
+					0.0
+				],
+				"point": [
+					-150.0,
+					300.0,
+					220.0
+				]
+			},
+			"id": "hl9_8d583951c903d2458e80bbfbc159f886",
+			"preset": "",
+			"type": "hole"
+		},
+		{
+			"body": "b1_de2dd2effacdec052d4e7400e343cd41",
+			"id": "st12_a6a64e55116b9ecaf5e349f0593fe55c",
+			"prev_step": 10,
+			"step": 6,
+			"type": "set_board_tip"
+		},
+		{
+			"body": "b1_de2dd2effacdec052d4e7400e343cd41",
+			"expected": {
+				"expression": "",
+				"value": "-310.0 mm"
+			},
+			"id": "pr1_34ff083c8cc98b48a9f125079f2a1d62",
+			"mode": "value",
+			"object": "Board",
+			"property": "Placement.Base.x",
+			"type": "property_edit",
+			"value": "889.0 mm"
+		},
+		{
+			"body": "b1_de2dd2effacdec052d4e7400e343cd41",
+			"id": "st17_1cbd3fa400ce1f26b88abd8005683827",
+			"prev_step": 6,
+			"step": 9,
+			"type": "set_board_tip"
+		},
+		{
+			"distance": 207.0,
+			"id": "pp1_3a778c19fab41fb349be3e32c432cfa5",
+			"target": {
+				"face": {
+					"body": "b1_de2dd2effacdec052d4e7400e343cd41",
+					"normal": [
+						0.0,
+						-1.0,
+						0.0
+					],
+					"point": [
+						995.841,
+						300.0,
+						317.304
+					]
+				}
+			},
+			"type": "push_pull"
+		},
+		{
+			"body": "b1_de2dd2effacdec052d4e7400e343cd41",
+			"id": "st18_33429485abde9dc0508c2170be935848",
+			"prev_step": 10,
+			"step": 11,
+			"type": "set_board_tip"
+		}
+	],
+	"total_ops": 20
+}

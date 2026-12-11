@@ -895,3 +895,6 @@
 ### 2026-12-11 00:58 — H442 (claude, claude-larch-1211-005129, first submit)
 - **How was working on this job in our code base?** Clear brief with exact line numbers; the one missing fact was that Godot keeps a LineEdit focused when you click the 3D view, so 'click out' needed its own focus release.
 - **Any improvements you can think of?** A harness helper to type into a panel field with real key events (focus, characters, Esc) would make panel tests read like what a person does.
+### 2026-12-11 01:05 — H444 (claude, a8e4d7fc-1647-4f75-8c4a-0ada68495254, first submit)
+- **How was working on this job in our code base?** Clear brief: naming the two candidate causes up front made the replay a yes/no question. The bundle's 12-inch hole with a 24-inch countersink made the replay confusing at first (FreeCAD's loose BoundBox looked like the hole added material).
+- **Any improvements you can think of?** READ_WILLIAMS_FEEDBACK.py could print the step list (Board history labels) after replaying ops.json, so a coder sees which step is which without a probe.
