@@ -873,3 +873,7 @@
 ### 2026-12-10 23:30 — H431 (claude, h431-resume-1210-231810, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** The return notes were precise, and the rewritten brief made the one-writer design easy to follow; finding that derive_tree was already the right seed was satisfying. The surprise: my first window-side plant passed because I compared only the final tree; comparing at every sync caught it. Also, Document.oplog() hands out the live ops array, so FakeClient's stored requests mutate after sending; worth a line in test_document's FakeClient comment.
 - **Any improvements you can think of?** A shared 'run journal_file / plain-python worker code from a Godot test' helper in tests/worker_data.gd (temp-file argument passing, since argv JSON gets mangled), so the next P21 check between a .gd and a pure-python worker module is one call.
+
+### 2026-12-11 01:08 — H445 (claude, 8925a230-1fef-41ad-bff9-4b950964a435, first submit)
+- **How was working on this job in our code base?** Small and clear: the brief's reading path went straight to wait() and the status labels; the existing wait loop already ends when the question is cleared, so withdraw only had to clear it.
+- **Any improvements you can think of?** BOARD.md step 5 could mention job.py wait --withdraw beside wait --scope; job.py wait has no tests of its own (G15), so I exercised it against a scratch state file by patching state_path.
