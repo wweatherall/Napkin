@@ -66,6 +66,7 @@ uniform float minor_alpha = 0.45;
 uniform float major_alpha = 0.95;
 uniform float fade_start = 0.0;
 uniform float fade_end = 0.0;
+uniform float axis_extent_mm = 10000.0;   // the axes' length: past it the grid draws its own line along them
 
 varying vec3 world_pos;
 varying float view_dist;
@@ -92,10 +93,11 @@ void fragment() {
 	vec2 pos_mm = vec2(world_pos.x, -world_pos.z) * 1000.0;
 	vec2 fw_mm = max(fwidth(pos_mm), vec2(1e-5));
 	vec2 axis_px = abs(pos_mm) / fw_mm;
-	vec2 axis_mask = vec2(
+	vec2 beyond = step(vec2(axis_extent_mm), abs(pos_mm.yx));   // past the axis's end along it
+	vec2 axis_mask = max(vec2(
 		step(width_px * 0.5 + 1.0, axis_px.x),
 		step(width_px * 0.5 + 1.0, axis_px.y)
-	);
+	), beyond);
 	float minor_cov = grid_line_coverage(pos_mm, fw_mm, minor_mm, width_px, axis_mask);
 	float major_cov = grid_line_coverage(pos_mm, fw_mm, major_mm, width_px * 1.15, axis_mask);
 	float maj_a = mix(minor_alpha, major_alpha, minor_fade) * major_cov;
@@ -456,6 +458,7 @@ func build_grid_and_axes(parent: Node3D) -> ShaderMaterial:
 	grid_mat.shader = shader
 	grid_mat.set_shader_parameter("color", GRID_COLOR)
 	grid_mat.set_shader_parameter("width_px", GRID_LINE_PX * m.line_scale)
+	grid_mat.set_shader_parameter("axis_extent_mm", AXIS_EXTENT)
 	grid_mat.render_priority = -10  # drawn first, so axes and edges are never painted over where grid lines cross
 	plane.material = grid_mat
 	grid.mesh = plane
