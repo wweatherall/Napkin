@@ -153,6 +153,15 @@ static func parse_pair(text: String, default_unit := "mm") -> Dictionary:
 		return {"ok": false, "a_mm": 0.0, "b_mm": 0.0, "error": a.error if not a.ok else b.error}
 	return {"ok": true, "a_mm": a.mm, "b_mm": b.mm, "error": ""}
 
+static func parse_angle(text: String) -> Variant:
+	"""Read a finite angle, in degrees by default. Radian input is converted to degrees."""
+	var found := RegEx.create_from_string("^\\s*([-+]?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:e[-+]?[0-9]+)?)\\s*(°|deg|degrees?|d|rad|radians?)?\\s*$").search(text.to_lower())
+	if found == null: return null
+	var value := float(found.get_string(1))
+	if found.get_string(2).begins_with("rad"): value = rad_to_deg(value)
+	return value if is_finite(value) else null
+
+
 # ---------- the same answer FreeCAD gives, worked out here ----------
 ## evaluate_length() answers what worker/length_input.py evaluate() would (FreeCAD's expressions: arithmetic,
 ## mixed units, I35's minus), so a typed value never waits for the worker. It ports that file's rewriting step by

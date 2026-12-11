@@ -742,34 +742,83 @@ check('H441 the board with a hole and a pull is made', all(e['status'] == 'ok' f
 tb = turn_s.model.body('tb')
 before = turn_s.model.world_shape(tb).copy()
 check('H441 the hole and the pull are in the board', abs(before.Volume - (200 * 100 * 20 - 3.14159 * 16 * 20 + 60 * 40 * 30)) < 5)
-snap = inspect(turn_s.model, 'tb')
-values = {sec['key']: sec for sec in snap['summary']['values']}
-pos_keys = [f['key'] for f in values['position']['fields']]
-check('H441 the board shows its Rotation with its Position', 'position.rotation' in pos_keys
-      and next(f for f in values['position']['fields'] if f['key'] == 'position.rotation')['edit'] is not None)
+def turn_values():
+    snap = inspect(turn_s.model, 'tb')
+    return {sec['key']: sec for sec in snap['summary']['values']}
+
+
+def euler_edit(op_id, axis, value):
+    entry = next(f for f in turn_values()['position']['fields'] if f['key'] == f'position.{axis}')
+    edit = entry['edit']
+    return dict(id=op_id, type='property_edit', body='tb', object=edit['object'],
+                property=edit['property'], value=value, mode='value', expected=edit['expected'])
+
+
+def same_rotation(actual, expected):
+    return all((actual.multVec(v) - expected.multVec(v)).Length < 1e-8
+               for v in (App.Vector(1, 0, 0), App.Vector(0, 1, 0), App.Vector(0, 0, 1)))
+
+
+def check_pose(name, angles):
+    expected = App.Rotation()
+    expected.setYawPitchRoll(*angles)
+    placement = turn_s.model.body('tb').Placement
+    check(name, turn_s.status()[-1]['status'] == 'ok' and same_rotation(placement.Rotation, expected)
+          and (placement.multVec(local_centre) - centre).Length < 1e-8)
+
+
+values = turn_values()
+check('H449 Position shows editable Yaw, Pitch, Roll in FreeCAD order',
+      [f['label'] for f in values['position']['fields'] if f['unit'] == 'deg' and f['edit']] == ['Yaw', 'Pitch', 'Roll'])
 check('H441 its first rectangle has no Rotation of its own', all('rotation' not in f['key'] for f in values['shape']['fields']))
-labels = [f['label'] for sec in snap['summary']['values'] if sec['key'].startswith('feature') for f in sec['fields']]
-check('H441 a rectangle drawn on it and pulled keeps a Rectangle rotation', 'Rectangle rotation' in labels and 'Rotation' not in labels)
-rot = next(f for f in values['position']['fields'] if f['key'] == 'position.rotation')
-turn_ops.append({'id': 't_turn', 'type': 'property_edit', 'body': 'tb', 'object': rot['edit']['object'],
-                 'property': rot['edit']['property'], 'value': '45', 'mode': 'value', 'expected': rot['edit']['expected']})
-turn_s.sync(turn_ops)
-check('H441 Rotation 45 lands', turn_s.status()[-1]['status'] == 'ok', )
-after = turn_s.model.world_shape(turn_s.model.body('tb'))
+labels = [f['label'] for sec in values.values() if sec['key'].startswith('feature') for f in sec['fields']]
+check('H441 a rectangle drawn on it and pulled keeps a Rectangle rotation', 'Rectangle rotation' in labels)
 centre = App.Vector(TX + 100, 50, 0)
+local_centre = tb.Placement.inverse().multVec(centre)
+start = App.Placement(tb.Placement)
+turn_ops.append(euler_edit('t_yaw', 'yaw', '30'))
+turn_s.sync(turn_ops)
+check_pose('H449 yaw 30 turns the whole board about its fixed centre', (30, 0, 0))
+turn_ops.append(euler_edit('t_pitch', 'pitch', '20 deg'))
+turn_s.sync(turn_ops)
+check_pose('H449 pitch 20 keeps yaw 30 and roll 0, with FreeCAD placement and the same centre', (30, 20, 0))
+after = turn_s.model.world_shape(turn_s.model.body('tb'))
 expected = before.copy()
-expected.rotate(centre, App.Vector(0, 0, 1), 45)
-check('H441 every feature turns with it: the hole and the pull turned too, the volume unchanged',
+expected.Placement = tb.Placement.multiply(start.inverse()).multiply(expected.Placement)
+check('H449 every feature turns with it: hole and pull, with volume unchanged',
       abs(after.Volume - before.Volume) < 1e-3 and abs(after.common(expected).Volume - before.Volume) < 1e-2)
-check('H441 it turns where it stands, about its middle', (after.BoundBox.Center - expected.BoundBox.Center).Length < 1e-6)
-check('H441 the Rotation now reads 45', abs(next(f for sec in inspect(turn_s.model, 'tb')['summary']['values']
-      for f in sec['fields'] if f['key'] == 'position.rotation')['value'] - 45) < 1e-6)
 from object_properties import board_profile
-check('H441 the sketch is untouched: only the Body turned',
-      abs(board_profile(turn_s.model.body('tb')).Placement.Rotation.Angle) < 1e-9)
+check('H441 the sketch is untouched: only the Body turned', board_profile(tb).Placement.Rotation.Angle < 1e-9)
+
+turn_ops.append(euler_edit('t_roll', 'roll', '45'))
+turn_s.sync(turn_ops)
+check_pose('H449 roll 45 keeps yaw 30 and pitch 20', (30, 20, 45))
+for pole, combined_roll in ((90, 15), (-90, 75)):
+    locked_ops = turn_ops + [euler_edit('t_pole', 'pitch', str(pole))]
+    turn_s.sync(locked_ops)
+    now = turn_values()['position']['rotation']['angles']
+    check(f'H449 at pitch {pole} FreeCAD shows 0 yaw and the combined roll',
+          all(abs(a - b) < 1e-8 for a, b in zip(now, (0, pole, combined_roll))))
+    turn_s.sync(locked_ops + [euler_edit('t_pole_yaw', 'yaw', '12')])
+    check_pose(f'H449 typing yaw at pitch {pole} applies the exact Euler triple typed', (12, pole, combined_roll))
+    turn_s.sync(turn_ops)
 turn_s.sync(turn_ops[:-1])
+check_pose('H449 undo restores roll without taking away yaw or pitch', (30, 20, 0))
+
+# Read an on-disk H441 journal and replay its old angle, including its stale form guard.
+legacy_ops = turn_ops[:-3] + [dict(id='t_turn', type='property_edit', body='tb', object=tb.Name,
+    property='Placement.Turn', value='45', mode='value', expected=dict(value='0 °', expression=''))]
+turn_s.sync(legacy_ops)
+check_pose('H449 the H441 property edit still applies on replay', (45, 0, 0))
+turn_s.save()
+turn_path = turn_s.path
+turn_s.close()
+turn_s = Session(turn_path)
+yaw, pitch, roll = turn_values()['position']['rotation']['angles']
+check('H449 an old file reads its board Rotation as Yaw', abs(yaw - 45) < 1e-8 and abs(pitch) < 1e-8 and abs(roll) < 1e-8)
+turn_s.sync(legacy_ops[:-1])
 undone = turn_s.model.world_shape(turn_s.model.body('tb'))
-check('H441 one undo takes the rotation back', abs(undone.common(before).Volume - before.Volume) < 1e-2
+check('H441 one undo takes the old rotation back', abs(undone.common(before).Volume - before.Volume) < 1e-2
       and (undone.BoundBox.Center - before.BoundBox.Center).Length < 1e-6)
 turn_s.close()
 

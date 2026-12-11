@@ -743,7 +743,13 @@ func _edit_property(change: Dictionary) -> void:
 		change.erase("adding")
 		change["new_ids"] = made
 	elif sel.inspection_unit().is_empty() or change.body != selection[0]: return
-	doc.add_op(kind, change, false)
+	var prediction := {}
+	if change.has("rotation_draft"):
+		var placement: Dictionary = change.rotation_draft
+		change.erase("rotation_draft")
+		prediction = tools["rotate"].property_prediction(change, placement)
+	doc.add_op(kind, change, false, prediction)
+	if not prediction.is_empty(): pres.show_selection()
 	properties_panel.message("Applying property…")
 	sync()
 
