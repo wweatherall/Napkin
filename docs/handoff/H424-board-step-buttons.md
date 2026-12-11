@@ -32,7 +32,7 @@ Reading path: `viewport/property_panel.gd` (History, lines 250–370) → `viewp
 `undo`, `take_redo`, lines 487–560) → `viewport/main.gd` (`_scrub_board`, `_request_properties`,
 `_on_selection_changed`) → `viewport/tests/quick/properties.gd` (the `board_history` section).
 
-Touches: viewport/property_panel.gd, viewport/document.gd, viewport/main.gd, viewport/tests/quick/properties.gd
+Touches: viewport/property_panel.gd, viewport/waves.gd (read; change only to share), viewport/document.gd, viewport/main.gd, viewport/tests/quick/properties.gd
 
 Request:
 1. **Step buttons.** Replace ◀, the slider, ▶, Latest and the vertical rows with one horizontal row of small buttons,
@@ -42,6 +42,12 @@ Request:
    (`History (Step K of N)`) and the insert-before notice. When the steps don't fit the panel's width, the row
    scrolls sideways (as `piece_history` does) or wraps: your choice, say which. Pick the green from the palette and
    pass `tools/check_icon_contrast.py`'s 3:1 bar for text on it in light and dark.
+   **The wave on the clicked button** (William, 2026-12-10: *"we should reuse our ideas of the amber wave, and then
+   it can come back red if it fails and come back green if it succeeds"*): the clicked button runs the confirmation
+   wave's look (W01-W09, `viewport/waves.gd`, `confirm_wave.gdshader`'s amber band) across its face at once (G01),
+   breathes amber while FreeCAD works, and finishes green when the board reaches that step, or red when FreeCAD
+   refuses it (a broken step), with the reason in the notice. Reuse the waves' timing constants and palette colours
+   rather than new ones; a shader or a drawn fill on the button is your choice, say which.
 2. **⌘Z inside the board (U06).** While the board stays selected, each click is its own undo step: three clicks, then
    ⌘Z three times, walks back through them. Stop merging at once in `scrub_board`; instead each click adds its own
    `set_board_tip` (`prev_step` = where that click started).
@@ -63,8 +69,10 @@ What can fail:
 - Click 2 then 4 (back to where it began), leave: nothing to undo (`Check: viewport/tests/quick/properties.gd`).
 - Click 2, make a cut, click 1, leave: ⌘Z order is clicks, cut, clicks as item 3 says (`Check: ...properties.gd`).
 - Redo after a merged undo puts the board back at the last clicked step (`Check: ...properties.gd`).
-- Colors: the shown step green, later grey, broken red, and clicking moves the green at once, before FreeCAD answers
-  (`Check: viewport/tests/quick/properties.gd`); look at a screenshot in light and dark.
+- Colors: the shown step green, later grey, broken red (`Check: viewport/tests/quick/properties.gd`).
+- The wave: a click turns the button amber at once, before FreeCAD answers; it ends green on success and red on a
+  refused step, and a refused step leaves the board where it was (`Check: viewport/tests/quick/properties.gd`); look
+  at a screenshot mid-wave and after, in light and dark.
 
 Checks:
 - `tools/TEST_YOUR_CODE_FAST.sh`

@@ -86,7 +86,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H424 | medium | **Ready** | Board history: a row of step buttons, and ⌘Z steps back through your clicks until you leave the board (T323 stage 1) | [H424](docs/handoff/H424-board-step-buttons.md) |  |
+| H424 | medium | In progress (claude since 19:30) | Board history: a row of step buttons, and ⌘Z steps back through your clicks until you leave the board (T323 stage 1) | [H424](docs/handoff/H424-board-step-buttons.md) |  |
 
 <!-- end of job table -->
 
