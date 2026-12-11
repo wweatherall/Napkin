@@ -1,6 +1,6 @@
 ### H480 — Window cleanup 4, plan: split presenter.gd by what it does, as 3a split history.gd
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: small
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: small
 
 Kind: design
 Brief effort: files_read=2 questions=0 revisions=0 full=false
@@ -28,3 +28,16 @@ Request:
 No code changes.
 
 Result line: the number of jobs proposed and the first one.
+
+## Response
+
+Wrote `docs/proposals/presenter-split.md`: presenter.gd grouped into ten parts by what changes together, seven jobs
+(P1 history pictures, P2 guides, P3 grid and axes, P4 ghosts and cuts, P5 drafts, P6 boards and states with the
+ordered answer path kept in one body, P7 forwarders retire), with Touches, order constraints (H264, 1a, reload,
+prediction replay) and how to measure. document.gd: right owner, just busy; don't split it whole. One optional job, P8
+(`op_graph.gd`, the pure rejection/reference walk), if it still queues.
+
+Caveat: line numbers and "which jobs would stop queueing" are from reading the file and phase-3-measure.md, not a
+fresh coupling run (docs/metrics/coupling.json is empty).
+
+Result: 8 jobs proposed (7 for presenter.gd, 1 optional for document.gd); first is P1, history_pictures.gd.
