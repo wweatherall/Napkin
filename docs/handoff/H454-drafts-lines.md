@@ -1,6 +1,6 @@
 ### H454 — Window cleanup 2a: drafts come from the action for Line, Arc and Guide
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H453) | For: medium, codex
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: medium, codex
 
 Kind: refactor
 Brief effort: files_read=6 questions=0 revisions=0 full=true
@@ -32,3 +32,27 @@ What can fail:
 
 Checks:
 - `tools/TEST_YOUR_CODE_FAST.sh`; the recorded suites that cover these tools unchanged.
+
+Response — codex-coder, 2026-12-11
+
+Branch `codex/h454-drafts-lines`, tested commit `ce036e41`. T329 Phase 2a now carries Line and Curve strokes,
+Arc strokes, and both kinds of construction guide on their actions. The closing Line carries its face fill in
+the same prediction. The presenter draws these predictions on commit and history replay. The journal still
+supplies drawings and guides after reopen and outside-save reload.
+
+Removed four type-specific paths from the shared drawing code: the Arc and Curve rendering branches, the
+Curve endpoint special case, and the Line entry in the generic profile renderer. Journal redraw uses the same
+geometry builders. The Guide journal projection lives with the presenter, where it also handles Delete Guides.
+
+The Line redo and closed-face restore checks both failed before the fix. The clean quick gate passed 1,252
+viewport, 322 document and 221 tool-context checks, plus the other selected features. All six recorded suites
+match baseline `ce1ffc90` in board geometry and op statuses. The baseline and this branch show the same existing
+Move and Mirror differences from the checked-in references. No decision IDs added.
+
+Changed from the brief: `history.gd` refreshes guides when an outside save is accepted, since the reload can finish without a sync.
+Changed from the brief: Removed the unused `tool_context.gd` drawing forwarder and updated both viewport guides. Strengthened the existing Curve check because Curve commits through Line's variant.
+Changed from the brief: Reopen and outside-save rendering are covered together in the Guide quick section with a real saved model. The headless document suite also passed.
+Changed from the brief: The commit hook regenerated the dependency map and updated the hello example to the existing worker protocol version 65.
+For the integrator: H454 started on `f217921f`; fast-forwarded to `ce1ffc90` for H453 and the other merged prerequisites before editing.
+
+Result: ce036e41; clean quick gate 1,252 viewport checks and all six recorded suites match baseline; Line, Curve, Arc and Guide replay their committed drawings, including the closing Line's face fill.
