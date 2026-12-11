@@ -1,6 +1,6 @@
 ### H429 — Global history, stage 1: keep the paths you leave (in memory), and the rail at the window's edge (U01, U07)
 
-Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: open | For: large
+Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: answered | For: large
 
 Kind: feature
 Brief effort: files_read=8 questions=0 revisions=0 full=true
@@ -83,3 +83,28 @@ What can fail:
 Checks:
 - `tools/TEST_YOUR_CODE_FAST.sh`
 - `viewport/test_document.gd` and the new quick section; `worker/test_undo_untouched.py` unchanged and passing.
+
+Response — Codex (codex-cherry-1210-221043), 2026-12-10:
+
+Branch `codex/h429-history-tree-and-rail`, code `cbbd4dd2` and `7cb96629`. Document owns the in-memory tree. Undo and restores select a path and preserve the departed path. Redo follows the remembered child, and a fork without a choice shows “Choose a history branch.” The root represents the FreeCAD undo floor. The worker receives the selected op list through the existing sync. Board names come from its stock-frame labels. Imported journals with repeated op IDs get distinct history nodes while the original op payloads stay intact.
+
+Every way an op leaves the active list:
+- Undo, redo and rail restores select another path. All valid nodes stay available.
+- Worker rejections remove failed ops and their dependents through the immediate or end-of-wave cleanup. Independent active actions survive. Generic removal deletes the node and any side paths based on it.
+- U06 consolidates the selected board’s trailing clicks on leave or before another edit. The intermediate and abandoned clicks from that visit disappear, and returning to the original step removes the run.
+- Move, Rectangle and Rotate take the tip aside for redrawing and replace its payload in the same node. Guide retyping removes the old guide actions and records the new guides.
+- Opening or switching files, adopting an external FreeCAD save and replacing a loaded list establish a new root and path.
+
+The focused regression failed once against the original linear stack. The clean job test passed 1,075 viewport checks, 307 document checks and all 18 untouched FreeCAD undo checks. The new document checks cover branch identity, deep copies, preferred redo, rapid restores, rejected actions, U06, typed amendments and the undo floor. The rail restored the original A/B/C board bounds, confirmed green after a pending amber click and rebuilt a path past FreeCAD’s 20 native undo steps. Wheel input reaches the bench away from the rail. I inspected the light and dark screenshots. Drawing and cutting as separate rows reads clearly with their own verbs and values.
+
+Before the legacy-ID fix, the thorough run passed its feature tests, viewport suites and field audit. The recorded Move and Mirror comparisons differ from their saved references on main too. H429 and a clean snapshot of main produced identical board comparisons and op statuses for both suites. The other four recorded suites match their references. No decision IDs added.
+
+Changed from the brief: the tool amendment calls formerly deleted and re-added the op; Move, Rectangle and Rotate now redraw through `begin_amend` in ToolContext, with the capability test updated; this preserves each node and ID.
+Changed from the brief: profile restoration now reuses an existing consumed profile’s geometry entry and drops its old draft before drawing the selected path; the shared change in `profiles.gd` prevents old picking surfaces from surviving a restore.
+Changed from the brief: updated the viewport guide and included Godot’s UID sidecars and the generated dependency map; they describe or track the new scripts.
+Behaviour choices: clicking a spur visits the next sibling in order, then exposes its preferred future; U01, U07 and G13.
+Behaviour choices: long paths scroll over the rail, and changing steps brings the current tick into view; U07.
+Follow-up: H430 adds the expanded panel and branch chooser. H431 persists branches and keeps earlier epochs across external reloads.
+For the integrator: merge the code and handoff commits together. The baseline comparison is recorded above for review.
+
+Result: 7cb96629; clean job test 1075 viewport and 307 document checks passed, FreeCAD undo untouched 18/18, history rail 12/12 in light and dark; in-memory branching undo with the clickable left history rail
