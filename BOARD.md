@@ -87,6 +87,9 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H449 | medium | **Ready** | Board rotation in Properties: three angles (FreeCAD's yaw, pitch, roll), drawn at once with Rotate's draft | [H449](docs/handoff/H449-board-rotation-three-axes.md) |  |
+| H450 | small | **Ready** | The negative axes' gaps as a live setting | [H450](docs/handoff/H450-axis-gap-setting.md) |  |
+| H451 | small | **Ready** | Board history: a line through the step buttons shows their order | [H451](docs/handoff/H451-step-order-line.md) |  |
 
 <!-- end of job table -->
 
