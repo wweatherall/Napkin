@@ -843,3 +843,7 @@
 ### 2026-12-10 20:01 — H425 (claude, claude-maple-1210-194240, first submit)
 - **How was working on this job in our code base?** Brief was clear; the two mid-job changes from the integrator arrived cleanly by message and were easy to merge. The scenario's broken-step recipe (a thin board under a fillet) made the viewport test easy to build.
 - **Any improvements you can think of?** quicktest.sh --section with --appearance light/dark could take both in one run, writing shots to light/ and dark/ folders: looking at both is in most UI briefs and the light run caught a real problem here.
+
+### 2026-12-10 20:11 — H426 (claude, claude-elm-1210-200556, first submit)
+- **How was working on this job in our code base?** The brief's reading path was exact and short; Touches named two files that turned out to need no change, which was fine since the brief allowed that.
+- **Any improvements you can think of?** A scenario helper that builds a board with N named steps and returns its Pad's name for a fresh Session would save each history check from looking up feature names by hand.
