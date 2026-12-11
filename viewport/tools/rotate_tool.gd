@@ -6,11 +6,12 @@ extends "res://tools/tool.gd"
 ## What turns: the selection, else the unit under the centre click (a board, its row, its assembly), as Move.
 ## A number typed right after a turn changes its angle (`_amend_last_turn`), as Move's distance does.
 ##
-## Context-only: uses only `ctx` and `Geo`. Entry points: commit_turn. The op is `rotate` (worker/rotate.py).
+## Uses the tool context and pure geometry helpers. Entry point: commit_turn. The op is `rotate` (worker/rotate.py).
 
 const TOOL := {"id": "rotate", "label": "Rotate", "tip": "Rotate (Q)", "key": KEY_Q, "order": 52, "show_links": true}   # tool_registry.gd
 
 const MoveTool := preload("res://tools/move_tool.gd")
+const Profiles := preload("res://profiles.gd")
 
 const SNAP_DEG := 15.0                # the angle's snap step; Shift frees it (William, 2026-12-07)
 const PROTRACTOR_PX := 70.0           # the protractor's radius on screen
@@ -27,7 +28,7 @@ var axis_lock := -1                   # Tab: -1 = the face under the cursor, 0/1
 var copy := false
 var state := {}
 var last_oid := ""                    # the turn you can still change by typing
-var memo := {}                        # rotate op id -> {"tris", "pieces"}: what the draft was drawn from
+var memo := {}                        # rotate op id -> source triangles, gesture state and copy IDs for amendment
 
 
 func reset() -> void:
@@ -421,8 +422,6 @@ func commit_turn(degrees: float, count := 1, divide := false, reuse_oid := "") -
 		var groups := _whole_assemblies(unit.boards, angles.size())
 		if not groups.is_empty(): op["groups"] = groups
 	if reuse_oid != "": op["id"] = reuse_oid
-	ctx.ui.clear_rejection()
-	op = ctx.document.append(op)
 	var pieces := []
 	var all := PackedVector3Array()
 	var sources: Array = unit.boards if copy else unit.shown
@@ -442,9 +441,15 @@ func commit_turn(degrees: float, count := 1, divide := false, reuse_oid := "") -
 		for i in unit.boards.size():
 			for k in angles.size():
 				made_for["%s#%d" % [unit.boards[i], k]] = made[i * angles.size() + k]
-	memo[op["id"]] = {"tris": kept, "state": state.duplicate(true), "copy": copy, "count": count, "divide": divide, "made": made_for}
+	var prediction := {}
 	if not pieces.is_empty():
-		ctx.view.present_draft(op, pieces, _turn_wave(c, all, copy, bodies))
+		prediction = {"pieces": pieces, "wave": _turn_wave(c, all, copy, bodies)}
+	if not unit.drawings.is_empty():
+		prediction["drawing_transform"] = Profiles.turn_transform(op)
+	ctx.ui.clear_rejection()
+	op = ctx.document.append(op, prediction)
+	if op.is_empty(): return
+	memo[op["id"]] = {"tris": kept, "state": state.duplicate(true), "copy": copy, "count": count, "divide": divide, "made": made_for}
 	last_oid = op["id"]
 	stage = Stage.CENTRE
 	state = {}

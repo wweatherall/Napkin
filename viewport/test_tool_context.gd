@@ -166,6 +166,7 @@ func make() -> Dictionary:
 	var sel := Selection.new(); made.append(sel)
 	sel.doc = doc
 	var pres := Presenter.new(); made.append(pres)
+	pres.document = doc
 	doc.prediction_ready.connect(pres.draw_prediction)
 	pres.sel = sel
 	var infer := Inference.new()

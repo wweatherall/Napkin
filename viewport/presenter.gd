@@ -26,6 +26,7 @@ const MismatchLog := preload("res://mismatch_log.gd")
 const Profiles := preload("res://profiles.gd")
 const Waves := preload("res://waves.gd")
 const Appearance := preload("res://appearance.gd")
+const Document := preload("res://document.gd")
 const SelectionView := preload("res://selection_view.gd")
 const Ties := preload("res://ties.gd")
 static var _Inference = load("res://inference.gd")   # load, not preload: inference.gd preloads this file
@@ -129,6 +130,7 @@ var _last_grid_units := ""
 var m                               # main.gd
 var sel                             # selection.gd: what to highlight, ghost and hide
 var appearance: Appearance
+var document: Document
 var bodies_root: Node3D
 var drafts_root: Node3D
 var profile_material: Material
@@ -295,19 +297,34 @@ func clear_face_highlight() -> void:
 
 
 func draw_prediction(op: Dictionary, prediction: Dictionary) -> void:
+	var drawing_transforms := {}
+	_draw_prediction(op, prediction, drawing_transforms)
+	_draw_predicted_transforms(drawing_transforms)
+
+
+func _draw_prediction(op: Dictionary, prediction: Dictionary, drawing_transforms: Dictionary) -> void:
 	if prediction.has("profile"):
 		profiles.draw_profile(op, prediction.profile)
-		return
-	var visual_op: Dictionary = prediction.get("visual_op", op)
-	if visual_op != op: visual_op = visual_op.merged({"id": op.id}, true)
-	present_draft(visual_op, prediction.pieces, prediction.wave)
+	if prediction.has("pieces"):
+		var visual_op: Dictionary = prediction.get("visual_op", op)
+		if visual_op != op: visual_op = visual_op.merged({"id": op.id}, true)
+		present_draft(visual_op, prediction.pieces, prediction.wave)
+	if prediction.has("drawing_transform"):
+		drawing_transforms[op.id] = prediction.drawing_transform
 
 
 func restore_predictions(steps: Array, state_key: String, prefix_key: String) -> void:
 	if show_state(state_key): return
 	show_state(prefix_key)
+	var drawing_transforms := {}
 	for step in steps:
-		draw_prediction(step.op, step.prediction)
+		_draw_prediction(step.op, step.prediction, drawing_transforms)
+	_draw_predicted_transforms(drawing_transforms)
+
+
+func _draw_predicted_transforms(transforms: Dictionary) -> void:
+	if transforms.is_empty(): return
+	profiles.apply_drawing_edits(document.ops, document.consumed_rects(), false, {}, transforms)
 
 
 func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:

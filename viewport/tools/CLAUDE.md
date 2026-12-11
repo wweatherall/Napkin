@@ -59,7 +59,7 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
 1. Build the op with its `type` and geometry references (`{body, normal, point}`, A03). Allocate any new board
    or assembly IDs with `ctx.document.next_id("b")` or `next_id("a")`. The document allocates the op ID.
 2. Rectangle, Circle and Polygon pass `{"profile": profile}` to `ctx.document.append`. The pure geometry builders in
-   `profiles.gd` also read the journal's dimensions on reopen and reload. Push/Pull, Move, Hole and the Fillet variants pass
+   `profiles.gd` also read the journal's dimensions on reopen and reload. Push/Pull, Move, Rotate, Hole and the Fillet variants pass
    `{"pieces": pieces, "wave": wave}`. The presenter draws the prediction at once, and the document keeps it with the
    action for redo and History restore. Other tools use the op returned by `ctx.document.append(op)` to draw, with
    `ctx.view.register_line(op)` or
@@ -174,5 +174,6 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   counter-clockwise when the axis points at you). Angles snap to 15° (`SNAP_DEG`); holding Shift frees them. Option
   makes one linked copy (`new_ids`, `groups` for whole assemblies, as Move). What turns: the selection, else the unit
   under the centre click (a row member turns its row; inside an entered row the op carries `detach`). A number typed
-  right after a turn changes its angle (`_amend_last_turn`). One `rotate` op (worker/rotate.py); drawings are turned
-  in `../profiles.gd` (`turned_op`, `turn_transform`). The ring is drawn with `ctx.view.see_through`.
+  right after a turn changes its angle (`_amend_last_turn`). One `rotate` op (worker/rotate.py). Its prediction carries
+  the turned board pieces and, for selected drawings, a `drawing_transform` for `../profiles.gd`.
+  The ring is drawn with `ctx.view.see_through`.
