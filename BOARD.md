@@ -88,6 +88,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 |---|---|---|---|---|---|
 | H431 | large | In progress (claude since 23:03) | Model history, stage 3: the worker keeps the tree and saves it, so the paths you left survive closing and reopening (U01) | [H431](docs/handoff/H431-history-across-restarts.md) |  |
 | H433 | medium | Queued | serve.py: the worker's message loop as a table of handlers (architecture review 2026-12-11, item 5) | [H433](docs/handoff/H433-serve-dispatch-table.md) | H431 |
+| H434 | small | **Ready** | Worker feedback digest: 2 entries | [H434](docs/handoff/H434-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
