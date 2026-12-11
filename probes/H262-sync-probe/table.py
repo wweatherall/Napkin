@@ -1,4 +1,4 @@
-"""table.py: medians per op type from res_*.json (client) and worker_*.jsonl (worker), warm-ups (i < 2) dropped."""
+"""table.py (H452 adds row_of/row_sources to arrays, and ghosts, ties, level_paths columns; they are 0 in H262's files): medians per op type from res_*.json (client) and worker_*.jsonl (worker), warm-ups (i < 2) dropped."""
 import json, statistics as st, sys
 def load(tag):
     rows = json.load(open(f"res_{tag}.json"))["rows"]
@@ -24,10 +24,13 @@ cols = [("rt", lambda r, w: r["rt"]), ("worker", lambda r, w: r["wall_ms"]),
         ("rc+check", lambda r, w: w.get("sync.apply", 0) - w.get("apply.handler", 0) - w.get("apply.refit_inputs", 0) - w.get("apply.refit_changed", 0)),
         ("export", lambda r, w: w.get("export", 0)),
         ("stock", lambda r, w: w.get("export.stock_snapshot", 0)),
-        ("arrays", lambda r, w: w.get("export.arrays_of", 0)),
+        ("arrays", lambda r, w: w.get("export.arrays_of", 0) + w.get("export.row_of", 0) + w.get("export.row_sources", 0)),
         ("meshes", lambda r, w: w.get("export.mesh_file", 0)),
         ("entry", lambda r, w: w.get("export.world_shape", 0) + w.get("export.cuts_of", 0)),
-        ("rest", lambda r, w: w.get("export", 0) - sum(w.get("export." + k, 0) for k in ("stock_snapshot", "arrays_of", "mesh_file", "world_shape", "cuts_of"))),
+        ("ghosts", lambda r, w: w.get("export.ghost_file", 0)),
+        ("ties", lambda r, w: w.get("export.ties", 0)),
+        ("rest", lambda r, w: w.get("export", 0) - sum(w.get("export." + k, 0) for k in ("stock_snapshot", "arrays_of", "row_of", "row_sources", "mesh_file", "world_shape", "cuts_of", "ghost_file", "ties"))),
+        ("paths", lambda r, w: w.get("level_paths", 0)),
         ("dumps", lambda r, w: w.get("json_dumps", 0)),
         ("sock+parse", lambda r, w: r["rt"] - r["wall_ms"] - w.get("json_dumps", 0)),
         ]

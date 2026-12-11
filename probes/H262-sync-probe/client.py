@@ -54,7 +54,9 @@ def ask(req, want):
         buf += chunk
 
 
-ask({"cmd": "hello", "protocol": 27}, "hello")
+import re
+PROTO = int(re.search(r"PROTOCOL_VERSION = (\d+)", open(os.path.join(REPO, "worker", "serve.py")).read()).group(1))
+ask({"cmd": "hello", "protocol": PROTO}, "hello")
 op_reply = ask({"cmd": "open", "model": model}, "open")[0]
 BASE = op_reply["ops"]
 outdir = os.path.join(run, "out")

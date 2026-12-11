@@ -1,6 +1,6 @@
 ### H455 — Window cleanup 2a: drafts come from the action for Hole and Fillet
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H452) | For: medium, codex
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: medium, codex
 
 Kind: refactor
 Brief effort: files_read=6 questions=0 revisions=0 full=true
