@@ -28,6 +28,7 @@ const Profiles := preload("res://profiles.gd")
 const Waves := preload("res://waves.gd")
 const SelectionView := preload("res://selection_view.gd")
 const Ties := preload("res://ties.gd")
+static var _Inference = load("res://inference.gd")   # load, not preload: inference.gd preloads this file
 const LINE_SHADER := preload("res://line.gdshader")
 const LINE_PX := 1.5
 const CIRCLE_SEGMENTS := Profiles.CIRCLE_SEGMENTS
@@ -490,6 +491,7 @@ func update_zoom(dist: float, vp_h: float, fov_deg: float, unit_spec: String = "
 		_grid_mat.set_shader_parameter("minor_mm", levels["minor_mm"])
 		_grid_mat.set_shader_parameter("major_mm", levels["major_mm"])
 		_grid_mat.set_shader_parameter("minor_fade", levels["minor_fade"])
+	_Inference.show_grid_step(levels["snap_mm"])   # grid snap follows the lines you can see (H439)
 	_dash_zoom = log(maxf(dist, 0.01)) / log(4.0)
 	for key in _line_mats:
 		var mat: ShaderMaterial = _line_mats[key]

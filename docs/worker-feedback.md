@@ -880,3 +880,6 @@
 ### 2026-12-11 00:24 — H438 (claude, claude-cherry-1211-001803, first submit)
 - **How was working on this job in our code base?** Clear and small, as billed. The brief named board_kinds, but the window never sees those kinds; summary.rename.kind (board/row/component/assembly) was the honest hook. One wrinkle: renaming files the brief's own Touches lists trips the commit hook, so I had to edit Touches by hand.
 - **Any improvements you can think of?** A rename brief could list its Touches by the new paths (or the hook could accept a git rename of a Touches path). A tiny tools/rename_identifier.py that does the word-boundary perl across .gd/.py/.md and reports leftovers would make the next rename a one-liner.
+### 2026-12-11 00:32 — H439 (claude, 24cc6c70-71d1-492d-b919-72979738b09d, first submit)
+- **How was working on this job in our code base?** Brief was clear and the reading path exact; it didn't foresee that every older quick section assumes a 10 mm snap at its zoom (98 checks), which forced a harness pin outside Touches.
+- **Any improvements you can think of?** A brief that changes a global default (snap, units, tunables) could list the test harness in Touches, or say up front how existing suites should cope.

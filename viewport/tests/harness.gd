@@ -2,6 +2,7 @@ extends Node
 ## One harness per test window: shared viewport, pacing, assertions and quick-section timing.
 
 const Main := preload("res://main.gd")
+const Inference := preload("res://inference.gd")
 var m: Main
 var quick := false
 var _q := [0, 0]
@@ -14,6 +15,7 @@ var _test_slack := 1.0
 
 
 func _ready() -> void:
+	Inference.pin_grid(Inference.GRID)   # the suites were written for a 10 mm snap at any zoom; snap_grid unpins (H439)
 	var inherited := OS.get_environment("TEST_SLACK").to_float()
 	_test_slack = inherited if inherited >= 1.0 and inherited <= 4.0 else _load_sample().y
 	if DisplayServer.get_name() != "headless":
