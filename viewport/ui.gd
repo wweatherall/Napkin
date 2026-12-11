@@ -7,8 +7,8 @@ extends RefCounted
 # System font, macOS colours (light or dark, your accent colour), a segmented control for the tools,
 # push buttons, a quiet status bar and a measurements field that lights up while you type.
 const Units := preload("res://units.gd")
-const HistoryRail := preload("res://history_rail.gd")
-const HistoryPanel := preload("res://history_panel.gd")
+const ModelHistoryRail := preload("res://model_history_rail.gd")
+const ModelHistoryPanel := preload("res://model_history_panel.gd")
 
 var m                                # main.gd: scene, document, tool registry and commands
 var dark := false
@@ -40,8 +40,8 @@ var _option_strip: PanelContainer   # a tool's settings at the top right, rows o
 var _option_rows: VBoxContainer
 var profile_editor: PanelContainer   # the graph-paper profile editor (H362)
 var root: Control
-var history_rail: HistoryRail
-var history_panel: HistoryPanel
+var model_history_rail: ModelHistoryRail
+var model_history_panel: ModelHistoryPanel
 var _properties: Control
 var _level_trail: Control
 var run_menu: Callable
@@ -654,9 +654,9 @@ func _place_toolbar_hint() -> void:
 	if not _toolbar_note.visible: return
 	var button: Button = tool_buttons[m.tool]
 	var x := button.get_global_rect().get_center().x - _toolbar_note.size.x * 0.5
-	if history_panel != null and history_panel.visible:
-		var edge := history_panel.get_global_rect()
-		x = minf(x, edge.position.x - _toolbar_note.size.x - 6) if history_panel.dock_right else maxf(x, edge.end.x + 6)
+	if model_history_panel != null and model_history_panel.visible:
+		var edge := model_history_panel.get_global_rect()
+		x = minf(x, edge.position.x - _toolbar_note.size.x - 6) if model_history_panel.dock_right else maxf(x, edge.end.x + 6)
 		if _level_trail != null and x < _level_trail.get_global_rect().end.x:
 			x = _level_trail.get_global_rect().end.x + 6
 	_toolbar_note.global_position = Vector2(x, _bar.get_global_rect().end.y + 3)
@@ -810,30 +810,30 @@ func make_ui(document, restore_history: Callable, action_label: Callable, amber:
 
 func _make_history(document, restore: Callable, label: Callable, amber: Color,
 		affected: Callable, picture: Callable, tip: StyleBoxFlat) -> void:
-	history_rail = HistoryRail.new()
-	root.add_child(history_rail)
-	history_rail.configure(document, restore, label, Color(0.16, 0.17, 0.20), amber, tip)
-	history_panel = HistoryPanel.new()
-	root.add_child(history_panel)
-	history_panel.configure(document, restore, label, icon_for, affected, picture,
+	model_history_rail = ModelHistoryRail.new()
+	root.add_child(model_history_rail)
+	model_history_rail.configure(document, restore, label, Color(0.16, 0.17, 0.20), amber, tip)
+	model_history_panel = ModelHistoryPanel.new()
+	root.add_child(model_history_panel)
+	model_history_panel.configure(document, restore, label, icon_for, affected, picture,
 		c(Color(0.14, 0.16, 0.19), Color(0.91, 0.92, 0.94)),
 		c(Color(0.96, 0.96, 0.97), Color(0.17, 0.17, 0.18)), amber, tip)
-	history_panel.size_changed.connect(_dock_history)
-	history_rail.size_requested.connect(history_panel.cycle_size)
+	model_history_panel.size_changed.connect(_dock_history)
+	model_history_rail.size_requested.connect(model_history_panel.cycle_size)
 	_bar.item_rect_changed.connect(_place_history)
 	_status.item_rect_changed.connect(_place_history)
 	_dock_history()
 
 
 func _dock_history() -> void:
-	var right := history_panel.dock_right
-	var ticks := history_panel.view_size == HistoryPanel.ViewSize.TICKS
-	history_rail.place(right, ticks)
-	history_panel.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE if right else Control.PRESET_LEFT_WIDE)
-	var width := history_panel.width()
-	history_panel.offset_left = -width if right else 0.0
-	history_panel.offset_right = 0.0 if right else width
-	var inset := (HistoryRail.HOVER_WIDTH if ticks else width) if right else 0.0
+	var right := model_history_panel.dock_right
+	var ticks := model_history_panel.view_size == ModelHistoryPanel.ViewSize.TICKS
+	model_history_rail.place(right, ticks)
+	model_history_panel.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE if right else Control.PRESET_LEFT_WIDE)
+	var width := model_history_panel.width()
+	model_history_panel.offset_left = -width if right else 0.0
+	model_history_panel.offset_right = 0.0 if right else width
+	var inset := (ModelHistoryRail.HOVER_WIDTH if ticks else width) if right else 0.0
 	_properties.offset_left = -360 - inset
 	_properties.offset_right = -10 - inset
 	_place_history()
@@ -849,24 +849,24 @@ func bind_level_trail(trail: Control) -> void:
 
 func _place_level_trail() -> void:
 	if _level_trail == null: return
-	var open_left := history_panel.visible and not history_panel.dock_right
-	_level_trail.position.x = 12 + (history_panel.width() if open_left else 0.0)
+	var open_left := model_history_panel.visible and not model_history_panel.dock_right
+	_level_trail.position.x = 12 + (model_history_panel.width() if open_left else 0.0)
 
 
 func _place_history() -> void:
-	for control in [history_rail, history_panel]:
+	for control in [model_history_rail, model_history_panel]:
 		control.offset_top = _bar.position.y + _bar.size.y
 		control.offset_bottom = _status.position.y - root.size.y
 
 
 func history_covers(screen: Vector2) -> bool:
-	if history_panel == null: return false
-	return [history_rail, history_panel, history_panel._chooser].any(
+	if model_history_panel == null: return false
+	return [model_history_rail, model_history_panel, model_history_panel._chooser].any(
 		func(control): return control.visible and control.get_global_rect().has_point(screen))
 
 
 func offer_history_redo(choices: Array) -> void:
-	history_panel.open_chooser(choices, history_panel if history_panel.visible else history_rail)
+	model_history_panel.open_chooser(choices, model_history_panel if model_history_panel.visible else model_history_rail)
 
 
 func update_toggles() -> void:

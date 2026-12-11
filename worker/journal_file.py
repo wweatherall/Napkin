@@ -12,7 +12,7 @@ were called then (`labels`: `{node: {board ID: label}}`), and `archived`: whole 
 (A36), kept and shown but not restorable (the U01 spec's "External edits"). Node ID "" is the root: the undo floor.
 
 The worker is the tree's only writer (U01 spec; architecture review 2026-12-11 item 1): `record_sync` builds it from
-the syncs it is sent. The window mirrors it (viewport/history_tree.gd mirrors `record_sync`'s rules locally between
+the syncs it is sent. The window mirrors it (viewport/model_history_tree.gd mirrors `record_sync`'s rules locally between
 replies and takes the worker's tree on open and reload); `replay` lets viewport/test_document.gd compare the two."""
 import json
 import xml.etree.ElementTree as ET
@@ -174,7 +174,7 @@ def _dump(nodes, path, preferred, labels, archived):
 
 
 def _erase(nodes, preferred, key, keep_child=None):
-    """Take a node out, as history_tree.gd's erase does: `keep_child` (the path's next step) takes its place under
+    """Take a node out, as model_history_tree.gd's erase does: `keep_child` (the path's next step) takes its place under
     the parent; any other child, and all below it, goes with it."""
     node = nodes.pop(key)
     siblings = nodes[node["parent"]]["children"]

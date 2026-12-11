@@ -877,3 +877,6 @@
 ### 2026-12-11 00:17 — H433 (claude, claude-juniper-1211-001011, first submit)
 - **How was working on this job in our code base?** Clear brief with a good reading path; it missed that tools/protocol_map.py parses serve.py's ladder, which the commit hook enforces, and that the worker has no seq checks to move (T70 puts them in the window).
 - **Any improvements you can think of?** brief_touches.py could add tools/protocol_map.py whenever a brief touches the structure of worker/serve.py, since it reads serve.py's source.
+### 2026-12-11 00:24 — H438 (claude, claude-cherry-1211-001803, first submit)
+- **How was working on this job in our code base?** Clear and small, as billed. The brief named board_kinds, but the window never sees those kinds; summary.rename.kind (board/row/component/assembly) was the honest hook. One wrinkle: renaming files the brief's own Touches lists trips the commit hook, so I had to edit Touches by hand.
+- **Any improvements you can think of?** A rename brief could list its Touches by the new paths (or the hook could accept a git rename of a Touches path). A tiny tools/rename_identifier.py that does the word-boundary perl across .gd/.py/.md and reports leftovers would make the next rename a one-liner.

@@ -89,7 +89,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H435 | medium, Codex | **Ready** | Window cleanup 1a: FreeCAD's answer is applied in one ordered step, with one `answered` signal (architecture plan Phase 1a) | [H435](docs/handoff/H435-answered-signal.md) |  |
 | H436 | medium | Queued | Window cleanup 1b: one owner for the status line (architecture plan Phase 1b) | [H436](docs/handoff/H436-status-line-owner.md) | H435 |
 | H437 | medium, Codex | Queued | Window cleanup 2a: drafts come from the action, piloted on Push/Pull, then Move (architecture plan Phase 2a) | [H437](docs/handoff/H437-drafts-from-action.md) | H435 |
-| H438 | small | **Done**: for review (claude) | Name each history by what it is: model history, and board, array, component history (architecture review item 4) | [H438](docs/handoff/H438-history-names.md) |  |
 | H439 | medium | **Done**: for review (claude) | Grid snap follows the minor grid lines you can see, in any units (T328) | [H439](docs/handoff/H439-imperial-grid-snap.md) |  |
 | H440 | medium | **Done**: for review (claude) | Negative axes: dashes at round lengths that resolve into smaller dashes as you zoom in, like the grid (T327) | [H440](docs/handoff/H440-nested-axis-dashes.md) |  |
 | H441 | medium | **Done**: for review (claude) | Properties' Rotation turns the whole board with all its edits, and never steps the board back (fix) | [H441](docs/handoff/H441-rotation-turns-whole-board.md) |  |

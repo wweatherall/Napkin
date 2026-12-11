@@ -1,23 +1,23 @@
 extends RefCounted
-## Live FreeCAD restore, History's input, pictures, Properties, and virtualized scrolling.
+## Live FreeCAD restore, Model history's input, pictures, Properties, and virtualized scrolling.
 
 const Main := preload("res://main.gd")
 const Harness := preload("res://tests/harness.gd")
-const HistoryPanel := preload("res://history_panel.gd")
+const ModelHistoryPanel := preload("res://model_history_panel.gd")
 
 var harness: Harness
 var m: Main:
 	get: return harness.m
-var panel: HistoryPanel
+var panel: ModelHistoryPanel
 
 
 func run() -> void:
 	var scene := harness._plank(1, Vector3.ZERO, Vector3(200, 75, 22))
 	scene.append_array(harness._plank(2, Vector3(10, 98, 0), Vector3(125, 48, 32)))
-	await harness._fresh("history_panel", scene, true)
+	await harness._fresh("model_history_panel", scene, true)
 	await harness._view(Vector3(100, 82, 12), -27, -45, 0.49)
-	panel = m.ui.history_panel
-	var rail: Control = m.ui.history_rail
+	panel = m.ui.model_history_panel
+	var rail: Control = m.ui.model_history_rail
 	var a := _rename("Bench rail")
 	await harness._wait_confirm()
 	var b := _move(15)
@@ -32,15 +32,15 @@ func run() -> void:
 	var d := _move(-23)
 	await harness._wait_confirm()
 	var d_bounds := harness._bbox("b1")
-	harness._ok("History starts in ticks at the left edge", rail.visible and not panel.visible and rail.position.x == 0)
+	harness._ok("Model history starts in ticks at the left edge", rail.visible and not panel.visible and rail.position.x == 0)
 	await _shot("ticks-left")
 	await _click(rail.global_position + Vector2(5, rail.size.y - 9))
 	harness._ok("rail's control opens the transparent small size", panel.visible and not rail.visible
-		and panel.view_size == HistoryPanel.ViewSize.SMALL)
+		and panel.view_size == ModelHistoryPanel.ViewSize.SMALL)
 	await _undo_redo_fork(a.id, d.id)
 	await _shot("small-left")
 	await _click(panel._mode.get_global_rect().get_center())
-	harness._ok("same size control opens the large panel", panel.view_size == HistoryPanel.ViewSize.LARGE and panel.position.x == 0)
+	harness._ok("same size control opens the large panel", panel.view_size == ModelHistoryPanel.ViewSize.LARGE and panel.position.x == 0)
 	var small: Texture2D = m.pres.history_picture(d.id, false)
 	var large: Texture2D = m.pres.history_picture(d.id, true)
 	harness._ok("each drawn and confirmed action has its own pictures",
@@ -54,19 +54,19 @@ func run() -> void:
 	harness._ok("the two-step path you left starts folded", folded.get("count", 0) == 2 and not panel._indices.has(c.id))
 	if not folded.is_empty(): await _click(_row_point(folded))
 	harness._ok("branch disclosure shows both steps without restoring",
-		panel._indices.has(b.id) and panel._indices.has(c.id) and m.doc.history_tree.current == d.id and harness._bbox("b1") == d_bounds)
+		panel._indices.has(b.id) and panel._indices.has(c.id) and m.doc.model_history_tree.current == d.id and harness._bbox("b1") == d_bounds)
 	if panel._indices.has(c.id):
 		m.test_delay_ms = 250
 		await _click(_row_point(panel.rows[panel._indices[c.id]]))
 		harness._ok("clicking a different path requests amber while the worker is catching up",
-			m.doc.history_pending and m.doc.history_tree.current == c.id)
+			m.doc.history_pending and m.doc.model_history_tree.current == c.id)
 		await harness._wait_confirm()
 		harness._ok("confirmed branch is the active line and restores its original board",
 			panel.rows[panel._indices[c.id]].active and harness._bbox("b1") == original)
 	await _shot("large-left")
 	await _click(panel._pictures.get_global_rect().get_center())
 	harness._ok("large pictures collapse without changing the current action",
-		panel.pictures_collapsed and panel.rows[panel._indices[c.id]].h < 100 and m.doc.history_tree.current == c.id)
+		panel.pictures_collapsed and panel.rows[panel._indices[c.id]].h < 100 and m.doc.model_history_tree.current == c.id)
 	await _click(panel._pictures.get_global_rect().get_center())
 	await _click(panel._glass.get_global_rect().get_center())
 	harness._ok("large panel has a transparent setting", panel.transparent)
@@ -83,7 +83,7 @@ func run() -> void:
 	await _undo_redo_fork(a.id, b.id)
 	await harness._key_cmd_shift(KEY_Z)
 	await harness._wait_confirm()
-	harness._ok("Undo and Redo still follow the branch with the panel closed", m.doc.history_tree.current == c.id)
+	harness._ok("Undo and Redo still follow the branch with the panel closed", m.doc.model_history_tree.current == c.id)
 	await _size_key()
 	await _shot("small-right")
 	await _size_key()
@@ -93,7 +93,7 @@ func run() -> void:
 	await _check_refusal()
 	await _scroll_benchmark()
 	panel.set_dock(false)
-	if panel.view_size == HistoryPanel.ViewSize.LARGE: panel.cycle_size()
+	if panel.view_size == ModelHistoryPanel.ViewSize.LARGE: panel.cycle_size()
 
 
 func _rename(label: String, sync_now := true) -> Dictionary:
@@ -125,16 +125,16 @@ func _has_picture(texture: Texture2D) -> bool:
 func _undo_redo_fork(parent: String, child: String) -> void:
 	await harness._key_cmd(KEY_Z)
 	await harness._wait_confirm()
-	harness._ok("Undo works in size %d" % panel.view_size, m.doc.history_tree.current == parent)
+	harness._ok("Undo works in size %d" % panel.view_size, m.doc.model_history_tree.current == parent)
 	await harness._key_cmd_shift(KEY_Z)
-	var options := m.doc.history_tree.redo_choices(parent)
+	var options := m.doc.model_history_tree.redo_choices(parent)
 	if options.size() > 1:
 		harness._ok("first Shift+Command+Z opens the chooser on the way you came",
-			panel.chooser_open() and panel._choices[0] == child and m.doc.history_tree.current == parent)
+			panel.chooser_open() and panel._choices[0] == child and m.doc.model_history_tree.current == parent)
 		await _shot("redo-chooser-%d" % panel.view_size)
 		await harness._key_cmd_shift(KEY_Z)
 	await harness._wait_confirm()
-	harness._ok("Redo works in size %d" % panel.view_size, m.doc.history_tree.current == child and not panel.chooser_open())
+	harness._ok("Redo works in size %d" % panel.view_size, m.doc.model_history_tree.current == child and not panel.chooser_open())
 
 
 func _check_save(current: String) -> void:
@@ -156,8 +156,8 @@ func _check_properties() -> void:
 	await harness._wait_properties()
 	await harness._frames(3)  # the Properties step flow and the two docks lay out after the inspect reply
 	harness._ok("selected board actions get a blue edge while other rows remain",
-		panel._changes_selection("pp1", m.doc.history_tree.nodes.pp1.op)
-		and not panel._changes_selection("pp2", m.doc.history_tree.nodes.pp2.op)
+		panel._changes_selection("pp1", m.doc.model_history_tree.nodes.pp1.op)
+		and not panel._changes_selection("pp2", m.doc.model_history_tree.nodes.pp2.op)
 		and panel._indices.has("pp2"))
 	var buttons: Array = m.properties_panel.history_steps.get_children()
 	harness._ok("Properties steps carry the native feature's history identity",
@@ -177,17 +177,17 @@ func _check_properties() -> void:
 
 
 func _check_refusal() -> void:
-	var before: String = m.doc.history_tree.current
+	var before: String = m.doc.model_history_tree.current
 	var refused := m.doc.add_op("rename", {"kind": "board", "object_id": "b_missing", "label": "Missing"})
 	await harness._wait_confirm()
-	var entry: Dictionary = m.doc.history_tree.display_step(refused.id)
+	var entry: Dictionary = m.doc.model_history_tree.display_step(refused.id)
 	harness._ok("refused action retains its reason after the rollback and cannot restore",
 		entry.get("failed", false) and not str(entry.get("reason", "")).is_empty()
-		and not m.doc.history_tree.restorable(refused.id))
-	harness._ok("the refused attempt stays visible in History after the tree removes its path", panel._indices.has(refused.id))
+		and not m.doc.model_history_tree.restorable(refused.id))
+	harness._ok("the refused attempt stays visible in Model history after the tree removes its path", panel._indices.has(refused.id))
 	if panel._indices.has(refused.id):
 		await _click(_row_point(panel.rows[panel._indices[refused.id]]))
-	harness._ok("a click on a refused row leaves the current path alone", m.doc.history_tree.current == before)
+	harness._ok("a click on a refused row leaves the current path alone", m.doc.model_history_tree.current == before)
 
 
 func _scroll_benchmark() -> void:
@@ -224,17 +224,17 @@ func _scroll_benchmark() -> void:
 	for i in 500:
 		bulk.append({"id": "bench%d" % i, "type": "rename", "kind": "board", "object_id": "b1", "label": "Rail %d" % i})
 	m.doc.replace_ops(bulk)
-	m.doc.history_confirmed = m.doc.history_tree.current
+	m.doc.history_confirmed = m.doc.model_history_tree.current
 	await harness._frames(3)
 	var y: float = panel._scroll.value
-	harness._ok("virtual History includes all 500 actions and painted only the visible rows",
+	harness._ok("virtual Model history includes all 500 actions and painted only the visible rows",
 		panel.rows.size() == bulk.size() + 1 and panel.painted_rows > 0 and panel.painted_rows < 40, [panel.rows.size(), panel.painted_rows])
 	panel._scroll.value = 0
 	harness._ok("Now pin appears at the edge when the current row is offscreen", panel.now_pin.visible and panel.now_pin.text.begins_with("↓ Now"))
-	var active: String = m.doc.history_tree.current
+	var active: String = m.doc.model_history_tree.current
 	if panel.now_pin.visible: await _click(panel.now_pin.get_global_rect().get_center())
 	harness._ok("clicking the Now pin scrolls back without restoring",
-		not panel.now_pin.visible and is_equal_approx(y, panel._scroll.value) and active == m.doc.history_tree.current)
+		not panel.now_pin.visible and is_equal_approx(y, panel._scroll.value) and active == m.doc.model_history_tree.current)
 	var zoom: float = m.camera_rig.dist
 	var wheel_at := panel._canvas.global_position + Vector2(panel._canvas.size.x * 0.5, 45)
 	await _hover(wheel_at)
@@ -245,7 +245,7 @@ func _scroll_benchmark() -> void:
 	wheel.pressed = true
 	Input.parse_input_event(wheel)
 	await harness._frames(2)
-	harness._ok("wheel over open History scrolls rows without zooming the bench",
+	harness._ok("wheel over open Model history scrolls rows without zooming the bench",
 		panel._scroll.value < y and is_equal_approx(m.camera_rig.dist, zoom))
 	var paint := []
 	var interval := []

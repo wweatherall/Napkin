@@ -1,5 +1,5 @@
 extends RefCounted
-## Action tree (U01). The root represents Document's whole undo floor.
+## Model history's action tree (U01, H438). The root represents Document's whole undo floor.
 ## New ops use their op ID as the node ID. Older journals can contain repeated op IDs, so their
 ## nodes receive distinct keys while their worker payloads retain the original IDs.
 ## The worker records the tree and saves it with the model (H431, worker/journal_file.py `record_sync`): this one

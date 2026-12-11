@@ -1,5 +1,5 @@
 extends Control
-## The scrollable sizes of global History (U07). Metadata describes every row; painting and hit tests
+## The scrollable sizes of Model history (U07, H438: the whole model's history). Metadata describes every row; painting and hit tests
 ## touch only the visible range. All model changes travel through the same restore entry point as the rail.
 
 signal size_changed
@@ -25,7 +25,7 @@ var dock_right := false
 var transparent := false
 var pictures_collapsed := false
 var saved_node: Variant:
-	get: return _document.history_tree.saved_node()
+	get: return _document.model_history_tree.saved_node()
 var now_pin: Button
 var painted_rows := 0
 var paint_usec := 0
@@ -82,7 +82,7 @@ func configure(document: Document, restore: Callable, label: Callable, icon: Cal
 	_ink = ink
 	_surface = surface
 	_amber = amber
-	name = "HistoryPanel"
+	name = "ModelHistoryPanel"
 	_card_style.set_corner_radius_all(5)
 	mouse_force_pass_scroll_events = false
 	_canvas = Control.new()
@@ -102,10 +102,10 @@ func configure(document: Document, restore: Callable, label: Callable, icon: Cal
 	_head = HBoxContainer.new()
 	_head.add_theme_constant_override("separation", 3)
 	add_child(_head)
-	_mode = _button(_head, "History", "Change history size (⌘Y)", cycle_size)
-	_dock = _button(_head, "⇥", "Dock History on the right", func(): set_dock(not dock_right))
-	_pictures = _button(_head, "Hide pictures", "Collapse history pictures", _toggle_pictures)
-	_glass = _button(_head, "◐", "Toggle transparent History", func():
+	_mode = _button(_head, "Model history", "Change model history size (⌘Y)", cycle_size)
+	_dock = _button(_head, "⇥", "Dock Model history on the right", func(): set_dock(not dock_right))
+	_pictures = _button(_head, "Hide pictures", "Collapse model history pictures", _toggle_pictures)
+	_glass = _button(_head, "◐", "Toggle transparent Model history", func():
 		transparent = not transparent
 		queue_redraw())
 	now_pin = _button(self, "", "Scroll to the current action", locate_now)
@@ -119,7 +119,7 @@ func configure(document: Document, restore: Callable, label: Callable, icon: Cal
 	now_pin.hide()
 
 	_chooser = PanelContainer.new()
-	_chooser.name = "HistoryRedoChoices"
+	_chooser.name = "ModelHistoryRedoChoices"
 	_chooser.z_index = 3
 	_chooser.add_theme_stylebox_override("panel", style)
 	get_parent().add_child(_chooser)
@@ -170,7 +170,7 @@ func cycle_size() -> void:
 	view_size = (view_size + 1) % ViewSize.size() as ViewSize
 	_pictures.visible = view_size == ViewSize.LARGE
 	_glass.visible = view_size == ViewSize.LARGE
-	_mode.text = "History ↑" if view_size == ViewSize.LARGE else "History ›"
+	_mode.text = "Model history ↑" if view_size == ViewSize.LARGE else "Model history ›"
 	visible = view_size != ViewSize.TICKS
 	close_chooser()
 	_follow = true
@@ -182,7 +182,7 @@ func cycle_size() -> void:
 func set_dock(right: bool) -> void:
 	dock_right = right
 	_dock.text = "⇤" if right else "⇥"
-	_dock.tooltip_text = "Dock History on the left" if right else "Dock History on the right"
+	_dock.tooltip_text = "Dock Model history on the left" if right else "Dock Model history on the right"
 	close_chooser()
 	size_changed.emit()
 
@@ -190,18 +190,18 @@ func set_dock(right: bool) -> void:
 func _toggle_pictures() -> void:
 	pictures_collapsed = not pictures_collapsed
 	_pictures.text = "Show pictures" if pictures_collapsed else "Hide pictures"
-	_pictures.tooltip_text = _pictures.text + " in History"
+	_pictures.tooltip_text = _pictures.text + " in Model history"
 	invalidate()
 
 
 func invalidate() -> void:
-	if _document.history_tree.epoch != _epoch:
-		_epoch = _document.history_tree.epoch
+	if _document.model_history_tree.epoch != _epoch:
+		_epoch = _document.model_history_tree.epoch
 		_expanded.clear()
 		_last_current = null
 		_scroll.value = 0
-	if _last_current != _document.history_tree.current:
-		_last_current = _document.history_tree.current
+	if _last_current != _document.model_history_tree.current:
+		_last_current = _document.model_history_tree.current
 		_follow = true
 		close_chooser()
 	_dirty = true
@@ -214,7 +214,7 @@ func _refresh() -> void:
 	_refresh_queued = false
 	if not visible or not _dirty: return
 	_dirty = false
-	rows = _document.history_tree.browse_rows(_expanded)
+	rows = _document.model_history_tree.browse_rows(_expanded)
 	_indices.clear()
 	_rows_height = 0
 	for i in rows.size():
@@ -226,7 +226,7 @@ func _refresh() -> void:
 	_layout()
 	if _follow:
 		_follow = false
-		_scroll_to(_document.history_tree.current)
+		_scroll_to(_document.model_history_tree.current)
 	_draw_rows()
 
 
@@ -234,7 +234,7 @@ func _row_height(row: Dictionary) -> float:
 	if row.branch: return 27.0
 	if row.id == "": return 34.0
 	if view_size == ViewSize.SMALL: return 48.0
-	var failed: bool = _document.history_tree.display_step(row.id).get("failed", false)
+	var failed: bool = _document.model_history_tree.display_step(row.id).get("failed", false)
 	if failed: return 55.0
 	return 110.0 if not pictures_collapsed and _picture.call(row.id, true) != null else 40.0
 
@@ -305,11 +305,11 @@ func _scroll_to(id: String) -> void:
 
 
 func locate_now() -> void:
-	_scroll_to(_document.history_tree.current)
+	_scroll_to(_document.model_history_tree.current)
 
 
 func _update_pin() -> void:
-	var id := _document.history_tree.current
+	var id := _document.model_history_tree.current
 	now_pin.hide()
 	if not visible or _document.history_pending or id != _document.history_confirmed or not _indices.has(id): return
 	var row: Dictionary = rows[_indices[id]]
@@ -323,7 +323,7 @@ func _update_pin() -> void:
 
 
 func _label(id: String) -> String:
-	var node: Dictionary = _document.history_tree.display_step(id)
+	var node: Dictionary = _document.model_history_tree.display_step(id)
 	var label: Dictionary = _action_label.call(node.get("op", {}), node)
 	return label.text if label.value == "" else "%s · %s" % [label.text, label.value]
 
@@ -334,9 +334,9 @@ func _refusal_reason(node: Dictionary) -> String:
 
 
 func _branch_label(row: Dictionary) -> String:
-	if _document.history_tree.display_step(row.id).get("failed", false):
+	if _document.model_history_tree.display_step(row.id).get("failed", false):
 		return "Refused action" if row.count == 1 else "Refused path · %d steps" % row.count
-	if _document.history_tree.display_step(row.id).get("archived", false):
+	if _document.model_history_tree.display_step(row.id).get("archived", false):
 		return "Before the FreeCAD edit · %d %s (can't be restored)" % [row.count, "step" if row.count == 1 else "steps"]
 	return "Path you left · %d %s" % [row.count, "step" if row.count == 1 else "steps"]
 
@@ -371,12 +371,12 @@ func _paint_row(row: Dictionary) -> void:
 		_canvas.draw_line(Vector2(lane - 7, y + 6), Vector2(lane, y + 13), line)
 		_text(("⌄ " if _expanded.has(id) else "› ") + _branch_label(row), lane + 6, y + 18, 11, ink, _canvas.size.x - lane - 7)
 		return
-	var node: Dictionary = _document.history_tree.display_step(id)
+	var node: Dictionary = _document.model_history_tree.display_step(id)
 	if node.is_empty(): return
 	var op: Dictionary = node.get("op", {})
 	var failed: bool = node.get("failed", false)
-	var current := id == _document.history_confirmed and id == _document.history_tree.current and not _document.history_pending
-	var pending := id == _document.history_tree.current and _document.history_pending
+	var current := id == _document.history_confirmed and id == _document.model_history_tree.current and not _document.history_pending
+	var pending := id == _document.model_history_tree.current and _document.history_pending
 	var card := Rect2(lane + 5, y + 2, _canvas.size.x - lane - 7, row.h - 4)
 	var fill := Color(_surface if large else Color.WHITE, 0.54 if large else 0.39)
 	if current: fill = Color(Palette.SHOWN_STEP, 0.98 if large else 0.86)
@@ -463,7 +463,7 @@ func set_selection(boards: Array) -> void:
 func _changes_selection(id: String, op: Dictionary) -> bool:
 	if _selected_boards.is_empty(): return false
 	if _selected_boards.has(_related_board) and _has_step_key(_related, id, op): return true
-	var changed: Array = _document.history_tree.display_step(id).get("changed_boards", [])
+	var changed: Array = _document.model_history_tree.display_step(id).get("changed_boards", [])
 	var affected: Array = _affected.call(op)
 	return _selected_boards.any(func(board): return changed.has(board) or affected.has(board))
 
@@ -501,11 +501,11 @@ func _update_hover() -> void:
 	elif row.branch:
 		_canvas.tooltip_text = _branch_label(row)
 	else:
-		var node: Dictionary = _document.history_tree.display_step(id)
+		var node: Dictionary = _document.model_history_tree.display_step(id)
 		_canvas.tooltip_text = _label(id)
 		if node.get("failed", false):
 			_canvas.tooltip_text += "\n" + _refusal_reason(node)
-		elif id == _document.history_tree.current:
+		elif id == _document.model_history_tree.current:
 			_canvas.tooltip_text += "\nRestoring…" if _document.history_pending else "\nNow"
 		if id == saved_node: _canvas.tooltip_text += "\nSaved"
 	_canvas.queue_redraw()
@@ -526,7 +526,7 @@ func _canvas_input(event: InputEvent) -> void:
 					if row.branch:
 						if not _expanded.erase(row.id): _expanded[row.id] = true
 						invalidate()
-					elif _document.history_tree.restorable(row.id):
+					elif _document.model_history_tree.restorable(row.id):
 						_restore.call(row.id)
 	elif event is InputEventPanGesture:
 		_scroll.value += event.delta.y * 24
@@ -540,7 +540,7 @@ func chooser_open() -> bool:
 func open_chooser(choices: Array, anchor: Control) -> void:
 	_choices = choices
 	_choice_anchor = anchor
-	_choice_origin = _document.history_tree.current
+	_choice_origin = _document.model_history_tree.current
 	_choice_index = 0
 	for child in _choice_buttons.get_children():
 		_choice_buttons.remove_child(child)
@@ -579,7 +579,7 @@ func choose_redo() -> void:
 func _choose(index: int) -> void:
 	var id: String = _choices[index]
 	close_chooser()
-	if _choice_origin == _document.history_tree.current and _document.history_tree.restorable(id):
+	if _choice_origin == _document.model_history_tree.current and _document.model_history_tree.restorable(id):
 		redo_chosen.emit(id)
 
 

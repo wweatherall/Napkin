@@ -1,5 +1,5 @@
 extends Control
-## Global history's resting view (U07). The gutter overlays the bench; the tooltip never handles input.
+## Model history's resting view (U07). The gutter overlays the bench; the tooltip never handles input.
 
 const Palette := preload("res://palette.gd")
 const Document := preload("res://document.gd")
@@ -36,7 +36,7 @@ func configure(document: Document, restore: Callable, action_label: Callable, in
 	_action_label = action_label
 	_ink = ink
 	_amber = amber
-	name = "HistoryRail"
+	name = "ModelHistoryRail"
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_force_pass_scroll_events = false
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -66,7 +66,7 @@ func configure(document: Document, restore: Callable, action_label: Callable, in
 
 
 func refresh() -> void:
-	var tree := _document.history_tree
+	var tree := _document.model_history_tree
 	var path := tree.rail_path()
 	var follow := path != _path or current_tick != tree.current
 	_path = path
@@ -109,7 +109,7 @@ func _set_width(width: float) -> void:
 
 
 func _fork(index: int) -> String:
-	var tree := _document.history_tree
+	var tree := _document.model_history_tree
 	var children: Array = tree.nodes[_path[index]].children.filter(tree.selectable)
 	var next = _path[index + 1] if index + 1 < _path.size() else null
 	if next == null: return children[0] if not children.is_empty() else ""
@@ -158,13 +158,13 @@ func _update_tip() -> void:
 	if _tip == null: return
 	if _pointer.y >= _track_height():
 		_tip.visible = false
-		tooltip_text = "Open History (⌘Y)"
+		tooltip_text = "Open Model history (⌘Y)"
 		return
 	tooltip_text = ""
-	var node = _clicked_node if _document.history_tree.nodes.has(_clicked_node) else _hit()
+	var node = _clicked_node if _document.model_history_tree.nodes.has(_clicked_node) else _hit()
 	_tip.visible = visible and node != null
 	if not _tip.visible: return
-	var step: Dictionary = _document.history_tree.nodes[node]
+	var step: Dictionary = _document.model_history_tree.nodes[node]
 	var label: Dictionary = _action_label.call(step.get("op", {}), step)
 	_action.text = label.text
 	_value.text = "· " + label.value

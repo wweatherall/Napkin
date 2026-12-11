@@ -277,7 +277,7 @@ func _ready() -> void:
 	pres.history_affected = _history_affected
 	ui.make_ui(doc, restore_history, history.action_label, mat_draft.albedo_color,
 		_history_affected, pres.history_picture)
-	var global_history = ui.history_panel
+	var global_history = ui.model_history_panel
 	global_history.redo_chosen.connect(_redo_history_choice)
 	global_history.row_hovered.connect(_outline_property_step)
 	properties_panel.history_steps_changed.connect(global_history.set_related_steps)
@@ -288,7 +288,7 @@ func _ready() -> void:
 	properties_panel.format_length = measure.format_length
 	properties_panel.evaluate_length = func(text: String) -> Dictionary: return Units.evaluate_length(text, measure.default_unit())
 	properties_panel.scrub_requested.connect(_scrub_board)
-	properties_panel.amber = Color(mat_draft.albedo_color, 1.0)   # the waves' amber on a History click (H425)
+	properties_panel.amber = Color(mat_draft.albedo_color, 1.0)   # the waves' amber on a Board history click (H425)
 	menus.make_menus()
 	files._set_title()
 	if not test_mode: files._remember_model(model_path)
@@ -304,7 +304,7 @@ func _ready() -> void:
 	doc.sync_started.connect(func(): pres.profiles.apply_drawing_edits(ops, doc.consumed_rects()))
 	doc.sent.connect(func(n: int):
 		sent_clock[n] = movie_clock
-		doc.history_tree.note_sent(n, undo_floor))
+		doc.model_history_tree.note_sent(n, undo_floor))
 	doc.synced.connect(history._on_synced)
 	doc.synced.connect(pres.capture_history_confirmation)
 	doc.synced.connect(_answer_scrub)
@@ -332,7 +332,7 @@ func _ready() -> void:
 	doc.outside_actions_landed.connect(prompts.on_outside_actions_landed)
 	doc.reloaded.connect(prompts.on_reloaded)
 	doc.reloaded.connect(func(resp: Dictionary):
-		doc.history_tree.note_saved_baseline(int(resp.get("rev", 0)), "")
+		doc.model_history_tree.note_saved_baseline(int(resp.get("rev", 0)), "")
 		global_history.invalidate())
 	doc.kept_mine.connect(prompts.on_kept_mine)
 	_make_selection()
@@ -652,7 +652,7 @@ func _make_selection() -> void:
 	sel.drawing_owner = pres.profiles.drawing_owner
 	add_child(sel)
 	sel.selection_changed.connect(_on_selection_changed)
-	sel.selection_changed.connect(func(): ui.history_panel.set_selection(selection))
+	sel.selection_changed.connect(func(): ui.model_history_panel.set_selection(selection))
 	sel.context_changed.connect(_on_context_changed)
 	sel.hidden_changed.connect(_on_hidden_changed)
 	sel.links_changed.connect(pres.forget_siblings)
@@ -679,7 +679,7 @@ func _apply_context() -> void: pres.apply_context()
 
 
 func _on_selection_changed() -> void:
-	doc.merge_board_scrubs(selection[0] if selection.size() == 1 else "")   # left a board: its History clicks become one (U06)
+	doc.merge_board_scrubs(selection[0] if selection.size() == 1 else "")   # left a board: its Board history clicks become one (U06)
 	if properties_panel != null and properties_panel.visible: _request_properties()
 	pres.show_selection()
 	ui.update_solid_button(menus.solid_ready())
@@ -745,17 +745,17 @@ func _edit_property(change: Dictionary) -> void:
 	sync()
 
 func _scrub_board(body: String, step: int, from_step: int) -> void:
-	"""History in Properties (T312): one undo step per click while the board stays selected, one in all when you
+	"""Board history in Properties (T312): one undo step per click while the board stays selected, one in all when you
 	leave it (U06, `_on_selection_changed`). Unlike a typed value it doesn't wait for FreeCAD: the panel already
 	shows the step."""
 	if selection.is_empty() or selection[0] != body: return
 	_scrub_op = doc.scrub_board(body, step, from_step)
 
 
-var _scrub_op := {}     # the latest History click's op, whose answer ends the wave on its button (H425)
+var _scrub_op := {}     # the latest Board history click's op, whose answer ends the wave on its button (H425)
 
 func _answer_scrub(resp: Dictionary) -> void:
-	"""FreeCAD's answer for the latest History click: its button finishes green, or red with the reason (H425). A click
+	"""FreeCAD's answer for the latest Board history click: its button finishes green, or red with the reason (H425). A click
 	no longer in the list (merged away, back where its run began) left the board on the step shown: green too."""
 	if _scrub_op.is_empty() or properties_panel == null: return
 	var op := _scrub_op
@@ -824,18 +824,18 @@ static func _mirror_tris(tris: PackedVector3Array, ax: int, c: float) -> PackedV
 # ---------------- open, undo, sync (history.gd) ----------------
 var history = load("res://history.gd").new(self)
 func undo() -> void:
-	ui.history_panel.close_chooser()
+	ui.model_history_panel.close_chooser()
 	var tip: Dictionary = ops.back() if not ops.is_empty() else {}
 	history.undo(); measure.clear_last(); _update_vcb()
 	var gone: bool = ops.is_empty() or ops.back().get("id", "") != tip.get("id", "")
-	if tip.get("type", "") == "set_board_tip" and gone and properties_panel != null:   # a History click taken back (U06)
+	if tip.get("type", "") == "set_board_tip" and gone and properties_panel != null:   # a Board history click taken back (U06)
 		properties_panel.show_step(str(tip.body), int(tip.get("prev_step", 0)))
 
 
 func redo() -> void:
-	var panel = ui.history_panel
+	var panel = ui.model_history_panel
 	if not doc.history_blocked():
-		var choices := doc.history_tree.redo_choices(doc.history_tree.current)
+		var choices := doc.model_history_tree.redo_choices(doc.model_history_tree.current)
 		if choices.size() > 1:
 			if panel.chooser_open(): panel.choose_redo()
 			else: ui.offer_history_redo(choices)
@@ -849,12 +849,12 @@ func _redo_history_choice(node: String) -> void:
 	restore_history(node)
 	measure.clear_last()
 	_update_vcb()
-	var tip: Dictionary = doc.history_tree.nodes[node].op
+	var tip: Dictionary = doc.model_history_tree.nodes[node].op
 	if tip.type == "set_board_tip": properties_panel.show_step(str(tip.body), int(tip.step))
 
 
 func _outline_property_step(id: String) -> void:
-	var node: Dictionary = doc.history_tree.display_step(id)
+	var node: Dictionary = doc.model_history_tree.display_step(id)
 	var op: Dictionary = node.get("op", {})
 	var keys := [op.id] if not op.is_empty() else []
 	if op.has("object"): keys.append("feature:" + str(op.object))
@@ -902,7 +902,7 @@ func restore_history(node: String) -> void:
 	if doc.history_blocked():
 		_say_status("FreeCAD’s saved version is loading")
 		return
-	if node == doc.history_tree.current or not doc.history_tree.restorable(node): return
+	if node == doc.model_history_tree.current or not doc.model_history_tree.restorable(node): return
 	set_tool(tool)   # leave the unfinished gesture before changing its model
 	if doc.restore(node):
 		ui_sync.text = "● Restoring history… (%d ops)" % ops.size()
@@ -933,7 +933,7 @@ func _on_worker(resp: Dictionary) -> void:
 	if not Units.has_facts(): return
 	var command: String = resp.get("cmd", "")
 	var open_current: bool = command == "open" and resp.get("ok", false) and doc.is_current_open(resp)
-	var tree := doc.history_tree
+	var tree := doc.model_history_tree
 	if command in ["sync", "replay"] and resp.get("ok", false) and doc.in_flight \
 			and Document.seq_of(resp) == doc.in_flight_seq:
 		tree.note_reply(doc.in_flight_seq, resp.result)
@@ -942,7 +942,7 @@ func _on_worker(resp: Dictionary) -> void:
 	history._on_worker(resp)
 	if open_current:
 		tree.note_saved_baseline(saved_rev, doc.history_confirmed)
-		ui.history_panel.invalidate()
+		ui.model_history_panel.invalidate()
 	if resp.get("cmd") == "open" and opened and measure.waiting_for_startup_units:
 		measure.apply_waiting_for_facts()
 
@@ -979,7 +979,7 @@ func _process(delta: float) -> void:
 
 func _on_rejected(o: Dictionary, w, drop_now: Array) -> void:
 	rejections._on_rejected(o, w, drop_now)
-	var step: Dictionary = doc.history_tree.nodes.get(o.id, {})
+	var step: Dictionary = doc.model_history_tree.nodes.get(o.id, {})
 	if step.get("failed", false):
 		step["reason"] = doc.readable_ids(str(o.get("message", "FreeCAD refused this action")))
 
@@ -1134,7 +1134,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if e is InputEventKey and e.pressed and not e.echo:
-		var panel = ui.history_panel
+		var panel = ui.model_history_panel
 		if e.keycode == KEY_Y and (e.meta_pressed or e.ctrl_pressed) and not e.alt_pressed and not e.shift_pressed:
 			panel.cycle_size()
 			get_viewport().set_input_as_handled()
@@ -1142,7 +1142,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if panel.choose_key(e):
 			get_viewport().set_input_as_handled()
 			return
-	if e is InputEventMouseButton and e.pressed: ui.history_panel.close_chooser()
+	if e is InputEventMouseButton and e.pressed: ui.model_history_panel.close_chooser()
 	if (e is InputEventKey and e.pressed) or (e is InputEventMouseButton and e.pressed): length_pending = {}
 	if fx_test and cursor2d != null and (e is InputEventMouseMotion or e is InputEventMouseButton) \
 			and e.position.distance_to(cursor2d.position) > 0.5:

@@ -624,7 +624,7 @@ func _panel_values() -> void:
 	panel.hide()
 
 
-# ---------------- T312 (H408): History in Properties ----------------
+# ---------------- T312 (H408): Board history in Properties ----------------
 func _tips() -> Array:
 	return m.ops.filter(func(op): return op.get("type", "") == "set_board_tip")
 
@@ -702,13 +702,23 @@ func _board_history() -> void:
 	var hole := PI * 12.0 * 12.0 * 10.0
 	var finished := plain - hole - 800.0
 	var steps: Array = panel.data.get("summary", {}).get("steps", [])
-	harness._ok("History lists the board's four shape steps as a row of buttons", panel.history_box.visible and steps.size() == 4
+	harness._ok("Board history lists the board's four shape steps as a row of buttons", panel.history_box.visible and steps.size() == 4
 		and steps.map(func(s): return s.label) == ["Rectangle & Pull", "Circle cut", "Rectangle cut", "Rectangle cut"]
 		and panel.history_steps.get_child_count() == 4 and _step_button(2).text == "Circle cut", steps)
-	harness._ok("at the last step: Step 4 of 4, it is green, no notice", _history_title() == "History (Step 4 of 4)"
+	harness._ok("at the last step: Step 4 of 4, it is green, no notice", _history_title() == "Board history (Step 4 of 4)"
 		and _green_at() == [4] and not panel.history_notice.visible, [_history_title(), _green_at()])
+	var sum: Dictionary = panel.data.summary
+	var names := {}
+	var own_rename = sum.get("rename")
+	for kind in ["row", "component", "assembly", "mirror"]:
+		sum.rename = {"kind": kind, "object_id": "b1"}
+		names[kind] = panel.history_name()
+	sum.rename = own_rename
+	harness._ok("the block is named by what's selected: Array, Component, Group history, else the kind's own (H438)",
+		names == {"row": "Array history", "component": "Component history", "assembly": "Group history",
+			"mirror": "Mirror history"} and panel.history_name() == "Board history", names)
 	harness._ok("a step's detail is in its tooltip", _step_button(2).tooltip_text.begins_with("2. Circle cut"), _step_button(2).tooltip_text)
-	harness._ok("the breadcrumb gives way to the History block", not panel.history_scroll.visible)
+	harness._ok("the breadcrumb gives way to the Board history block", not panel.history_scroll.visible)
 	harness._ok("white text on the green passes 3:1, and the green stands out on light and dark panels (H424)",
 		_contrast(Color.WHITE, Palette.SHOWN_STEP) >= 3.0 and _contrast(Palette.SHOWN_STEP, Color(0.93, 0.93, 0.94)) >= 3.0
 		and _contrast(Palette.SHOWN_STEP, Color(0.17, 0.17, 0.18)) >= 3.0,
@@ -741,7 +751,7 @@ func _board_history() -> void:
 
 	# Click 3, 2, 1 without waiting: the green moves at once each time, and each click is its own op.
 	_step_button(3).pressed.emit()
-	harness._ok("a click moves the green at once (before FreeCAD answers); later steps grey", _history_title() == "History (Step 3 of 4)"
+	harness._ok("a click moves the green at once (before FreeCAD answers); later steps grey", _history_title() == "Board history (Step 3 of 4)"
 		and _green_at() == [3] and _step_button(4).get_meta("later") and _step_button(4).get_theme_color("font_color") == Color(0.55, 0.55, 0.6)
 		and panel.history_notice.visible and "new cuts will insert before Rectangle cut" in panel.history_notice.text,
 		[_history_title(), _green_at(), panel.history_notice.text])
@@ -818,7 +828,7 @@ func _board_history() -> void:
 	await _settle()
 	steps = panel.data.summary.get("steps", [])
 	harness._ok("a cut made at step 2 goes in as step 3 of 5", steps.size() == 5 and _at_step() == 3
-		and _history_title() == "History (Step 3 of 5)", [_at_step(), steps.size()])
+		and _history_title() == "Board history (Step 3 of 5)", [_at_step(), steps.size()])
 	_step_button(1).pressed.emit()
 	await _select("b2")
 	var kinds: Array = m.ops.slice(base).map(func(o): return o.type)

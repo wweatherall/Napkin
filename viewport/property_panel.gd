@@ -7,7 +7,7 @@ extends PanelContainer
 ## The values (H285, T181): the worker's `summary.values` sections (an array's Number, Offset and Span; a board's 2D
 ## shape, pull and the shapes drawn on it; its position) as text boxes; a calculated one is greyed with a dashed
 ## outline and says what it comes from, and typing in it still writes the value it comes from (`edit.template`).
-## History (T312, H424): a board's 3D shape steps from the worker's `summary.steps` (`summary.step` is the one shown):
+## Board history (T312, H424, H438; named by kind, `history_name`): a board's 3D shape steps from the worker's `summary.steps` (`summary.step` is the one shown):
 ## a row of step buttons that wraps (the shown step green, later grey, a broken one at or before it red: a later step
 ## is never red ahead of a try, H425); a click moves the green at
 ## once (`scrub_requested`) and the worker's answer redraws the board. While stepped back the panel says where a new cut goes (G13). Groups and drawings keep the read-only breadcrumb (`piece_history`).
@@ -22,7 +22,7 @@ signal edit_requested(change: Dictionary)
 signal select_requested(action: String, body: String)
 signal history_steps_changed(board: String, keys: Array)
 signal history_step_hovered(keys: Array)
-signal scrub_requested(body: String, step: int, from_step: int)   # History (T312): show the board at a step
+signal scrub_requested(body: String, step: int, from_step: int)   # Board history (T312): show the board at a step
 var data := {}
 var object_picker: OptionButton
 var fields: VBoxContainer
@@ -42,14 +42,14 @@ var piece_title: Label
 var piece_subtitle: Label
 var piece_history: Label
 var history_scroll: ScrollContainer
-var history_box: VBoxContainer          # T312: the History block
+var history_box: VBoxContainer          # T312: the Board history block
 var history_title: Label
 var history_notice: Label
 var _history_hover: Button
 var _global_outline := {}
 var history_steps: HFlowContainer        # H424: one button per step, wrapping when they don't fit
 var shown_step := 0                      # the step on show in the panel (moves at once when you scrub)
-var _held_body := ""                     # a scrub is on its way: keep the History block while FreeCAD catches up
+var _held_body := ""                     # a scrub is on its way: keep the Board history block while FreeCAD catches up
 var step_wave := {}                      # H425: the clicked step's wave: body, step, from, state (pending/ok/rejected), p, ...
 var refusal := ""                        # H425: why FreeCAD refused the last click, shown in the notice until the next
 var amber := Color(0.95, 0.72, 0.3)      # the waves' amber ("new"): main hands over its draft colour
@@ -207,7 +207,7 @@ func message(text: String) -> void:
 	_cancel_rename()
 	ready_to_edit = false
 	cancel_pick()
-	if _held_body != "" and _held_body == str(data.get("body", "")):   # mid-scrub: the History stays under the pointer
+	if _held_body != "" and _held_body == str(data.get("body", "")):   # mid-scrub: the Board history stays under the pointer
 		summary.hide()
 		values_scroll.hide()
 		native_toggle.hide()
@@ -260,7 +260,9 @@ func display(snapshot: Dictionary) -> void:
 	if object_picker.item_count > 0: object_picker.select(selected)
 	_show_feature()
 
-# ---------------- History (T312) ----------------
+# ---------------- Board history (T312, H438) ----------------
+const HISTORY_NAMES := {"board": "Board history", "row": "Array history", "component": "Component history",
+	"assembly": "Group history"}
 func _make_history() -> void:
 	history_box = VBoxContainer.new()
 	history_box.name = "history"
@@ -280,12 +282,19 @@ func _make_history() -> void:
 	history_box.add_child(history_notice)
 
 
+func history_name() -> String:
+	"""The block says whose history it is (H438, G05): the selection's kind as the worker names it (`summary.rename.kind`,
+	from board_kinds: today only a board, a Body or Link, has steps); the whole model's is Model history, elsewhere."""
+	var kind := str(data.get("summary", {}).get("rename", {}).get("kind", "board"))
+	return HISTORY_NAMES.get(kind, kind.capitalize() + " history")
+
+
 func _steps() -> Array:
 	return data.get("summary", {}).get("steps", [])
 
 
 func _fill_history() -> void:
-	"""Draw the History block for `shown_step`, from the worker's step list (or hide it: not a board, or no steps)."""
+	"""Draw the Board history block for `shown_step`, from the worker's step list (or hide it: not a board, or no steps)."""
 	var steps := _steps()
 	history_box.visible = not steps.is_empty()
 	_history_hover = null
@@ -299,7 +308,7 @@ func _fill_history() -> void:
 	history_steps_changed.emit(str(data.get("body", "")), all_keys)
 	var n := steps.size()
 	if _held_body == "": shown_step = clampi(int(data.summary.get("step", n)), 1, n)
-	history_title.text = "History (Step %d of %d)" % [shown_step, n]
+	history_title.text = "%s (Step %d of %d)" % [history_name(), shown_step, n]
 	history_notice.visible = shown_step < n
 	if shown_step < n:
 		history_notice.text = "Viewing step %d of %d — new cuts will insert before %s" % [shown_step, n, steps[shown_step].label]
@@ -417,7 +426,7 @@ func scrub_to(step: int) -> void:
 
 
 func show_step(body: String, step: int) -> void:
-	"""⌘Z or ⇧⌘Z moved this board's History (U06): move the green there at once, before FreeCAD answers (G01)."""
+	"""⌘Z or ⇧⌘Z moved this board's Board history (U06): move the green there at once, before FreeCAD answers (G01)."""
 	if body != str(data.get("body", "")) or _steps().is_empty(): return
 	shown_step = clampi(step, 1, _steps().size())
 	_held_body = body
@@ -428,7 +437,7 @@ func show_step(body: String, step: int) -> void:
 
 
 func release_history() -> void:
-	"""Another piece, or none: stop holding the History block (and its wave)."""
+	"""Another piece, or none: stop holding the Board history block (and its wave)."""
 	_held_body = ""
 	step_wave = {}
 	refusal = ""
