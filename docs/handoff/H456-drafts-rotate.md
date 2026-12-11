@@ -1,6 +1,6 @@
 ### H456 — Window cleanup 2a: drafts come from the action for Rotate
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: medium, codex
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: medium, codex
 
 Kind: refactor
 Brief effort: files_read=6 questions=0 revisions=0 full=true
@@ -32,3 +32,26 @@ What can fail:
 
 Checks:
 - `tools/TEST_YOUR_CODE_FAST.sh`; the recorded suites that cover these tools unchanged.
+
+Response — codex-coder, 2026-12-11
+
+Branch `codex/h456-drafts-rotate`, tested commit `6288a3da`. Rotate stores board, linked-copy and polar-copy drafts
+with the action. An amended angle or polar count replaces the prediction on the same history step. Selected
+drawings pass their transform to the presenter, which projects it through the drawing edit code. Properties
+rotation uses the same board draft pieces and wave. Removed one direct rendering path in the tool and zero
+per-op-type branches in Profiles. Both Rotate branches there are needed to reconstruct drawing transforms
+and invalidate saved outlines from the journal.
+
+The new cache-miss checks failed for board and copy replay before the migration. All 21 focused Rotate checks
+passed after it, including an amended turn, linked copy, amended polar copy, drawing commit and replay, and
+journal reconstruction after reopening and an outside save. The clean quick run passed 1,255 viewport, 322
+document and 222 tool-context checks, plus the remaining selected features. All six recorded suites match the
+claiming commit `3edde47c` in board geometry and op statuses. Both runs show the same existing Move and Mirror
+differences from the checked-in references. No decision IDs added.
+
+Changed from the brief: `viewport/main.gd` supplies the document directly to the presenter for drawing projection. The tool guide describes the Rotate prediction.
+Changed from the brief: Reopen and outside-save rendering checks run against a real saved model in the Rotate quick section. The headless Document suite also passed.
+Changed from the brief: The commit hook regenerated the dependency map and refreshed the hello example to the existing protocol version 65.
+For the integrator: The merge preview with H454 flags the prediction dispatcher, tool guide, generated dependency map and H454's status. Preserve H454's stroke and guide handling alongside Rotate's drawing transforms.
+
+Result: 6288a3da; clean quick test with 1,255 viewport checks and all six recorded suites matching baseline; Rotate and its copies replay their action drafts on redo and Model history restore.
