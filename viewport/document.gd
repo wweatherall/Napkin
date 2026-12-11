@@ -16,7 +16,7 @@ extends Node
 ## `saved` is. After an outside save, only a sync that succeeds triggers A39.
 ## `redo_stack` is linear and in-memory only; any other change ends it. `save_error` holds failed-save reasons until `saved`.
 ## Entry points: sync, on_sync_reply, on_opened, on_saved, on_save_check, on_outside_save, on_link_up, reset, open, remove_op(s),
-## undo, take_redo, add_op, scrub_board, next_id, reserve_values, restore_counters, reject, rejected_ids.
+## undo, take_redo, add_op, scrub_board, merge_board_scrubs, next_id, reserve_values, restore_counters, reject, rejected_ids.
 
 signal sync_started                 # a new desired state is on its way to FreeCAD (sync())
 signal sent(seq_no: int)            # a sync request left, with this seq
@@ -64,6 +64,7 @@ var _drawing_pending := false       # include drawing=true in the next sync sent
 var sent_at := {}                   # seq -> msec
 var last_sync_ms := 0
 var undo_floor := 0                 # ops before this came from a file FreeCAD has since edited
+var scrub_run_start := -1           # U06: where this visit's History clicks began in `ops` (-1: none since the last leave)
 var confirmed_ids := {}             # op ids FreeCAD has already confirmed
 var confirmed_boards: Variant = null  # last accepted list, including across a worker restart
 var opened := false                 # the worker has answered our "open"
@@ -448,6 +449,7 @@ func reset() -> void:
 	_reserved_ops_count = 0
 	ops.clear()
 	redo_stack.clear()
+	scrub_run_start = -1
 	_rejected.clear()
 	for k in counters: counters[k] = 0
 	undo_floor = 0
@@ -485,21 +487,39 @@ func add_op(type: String, fields: Dictionary, sync_now := true) -> Dictionary:
 
 
 func scrub_board(body: String, step: int, from_step: int) -> void:
-	"""Show a board at one of its shape steps (T312, William Q4): one Undo step per scrub, however far it goes.
-	Scrubs of the same board one after another change the trailing `set_board_tip` in place (keeping the step the
-	scrub began at, `prev_step`); scrubbing back to that step takes the op away, leaving nothing to undo."""
-	var last: Dictionary = ops.back() if not ops.is_empty() else {}
-	if last.get("type", "") == "set_board_tip" and last.get("body", "") == body and ops.size() > undo_floor:
-		if int(last.get("prev_step", -1)) == step:
-			remove_op(last["id"])
-			return
-		if int(last["step"]) == step: return
-		last["step"] = step
-		confirmed_ids.erase(last["id"])
-		sync()
-		return
+	"""Show a board at one of its shape steps (T312): each click its own Undo step while the board stays selected
+	(U06; `prev_step` is where that click began). `merge_board_scrubs` makes them one when you leave the board."""
 	if step == from_step: return
+	if scrub_run_start < 0 or scrub_run_start > ops.size(): scrub_run_start = ops.size()
 	add_op("set_board_tip", {"body": body, "step": step, "prev_step": from_step})
+
+
+func merge_board_scrubs(keep_body: String) -> void:
+	"""Leaving a board (U06): the unbroken run of its `set_board_tip` ops at the end of the list becomes one, from the
+	first click's `prev_step` to the last click's `step`; a run that ends where it began goes, leaving nothing to undo.
+	`keep_body` is the board still selected (its run stays). Clicks before an ordinary edit stay as they are: only the
+	trailing run merges, so nothing under the edit is rebuilt. Only this visit's clicks merge (`scrub_run_start`): an
+	earlier visit's merged action stays its own Undo step."""
+	var tip: bool = not ops.is_empty() and ops.back().get("type", "") == "set_board_tip"
+	var body := str(ops.back().get("body", "")) if tip else ""
+	if tip and body == keep_body: return
+	var start := scrub_run_start
+	scrub_run_start = -1
+	if not tip or start < 0: return
+	var first := ops.size() - 1
+	while first - 1 >= maxi(undo_floor, start) and ops[first - 1].get("type", "") == "set_board_tip" \
+			and str(ops[first - 1].get("body", "")) == body:
+		first -= 1
+	if first < undo_floor or first == ops.size() - 1: return
+	var last: Dictionary = ops.back()
+	var ids: Array = []
+	for i in range(first, ops.size()): ids.append(ops[i]["id"])
+	if int(ops[first].get("prev_step", -1)) == int(last["step"]):
+		remove_ops(ids)
+		return
+	last["prev_step"] = ops[first]["prev_step"]     # viewport-only: the last click stays, already on the board
+	ids.pop_back()
+	remove_ops(ids)
 
 
 func replace_ops(loaded: Array) -> void:
