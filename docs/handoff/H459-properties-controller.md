@@ -1,6 +1,6 @@
 ### H459 — Window cleanup 3b: the Properties panel gets a controller
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H458) | For: medium, codex
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: medium, codex
 
 Kind: refactor
 Brief effort: files_read=8 questions=0 revisions=0 full=true
@@ -35,3 +35,23 @@ What can fail:
 
 Checks:
 - `tools/TEST_YOUR_CODE_FAST.sh`.
+
+Response — Codex, 2026-12-11:
+
+Branch `codex/h459-properties-controller`, tested code commit `87f1f92a`. Properties now owns inspection
+requests and their freshness checks, property edits, and Board history actions. The panel reports input and
+draws snapshots, fits, step lines and waves. Main wires the reply and keeps Board history completion in the
+existing sync order. Feedback capture and window tests use a read-only panel accessor. Main went from 1,233 to
+1,074 lines after fast-forwarding to the H458 merge.
+
+The headless test switches A → B → A on one document sequence. Without the request ID gate, the delayed
+snapshot and delayed error each fail an assertion. With the gate, all five checks pass. The clean quick run
+passed 1,268 viewport checks, including 52 in Properties and 104 in Board history, and all affected feature
+tests, including 325 document and 28 reconciliation checks.
+
+Changed from the brief: model_files.gd invalidates through a signal on model switch so the reset reaches the new owner.
+Changed from the brief: tests/harness.gd reads readiness from the controller. The Properties, Push and Level Trail quick sections send the existing panel signals in place of the retired Main entry points.
+Changed from the brief: test_tool_context.gd drives those same edit signals through the controller for its action-order checks.
+Changed from the brief: docs/protocol.md points to the new request and reply handlers, and the commit hook regenerated docs/dependency-map.md.
+
+Result: 87f1f92a; clean quick gate 1,268 viewport, 325 document, 28 reconciliation and 5 controller checks with zero failures; Properties inspection, edits and Board history route through the new controller.
