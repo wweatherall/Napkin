@@ -59,7 +59,7 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
 1. Build the op with its `type` and geometry references (`{body, normal, point}`, A03). Allocate any new board
    or assembly IDs with `ctx.document.next_id("b")` or `next_id("a")`. The document allocates the op ID.
 2. Rectangle, Circle and Polygon pass `{"profile": profile}` to `ctx.document.append`. The pure geometry builders in
-   `profiles.gd` also read the journal's dimensions on reopen and reload. Push/Pull and Move pass
+   `profiles.gd` also read the journal's dimensions on reopen and reload. Push/Pull, Move, Hole and the Fillet variants pass
    `{"pieces": pieces, "wave": wave}`. The presenter draws the prediction at once, and the document keeps it with the
    action for redo and History restore. Other tools use the op returned by `ctx.document.append(op)` to draw, with
    `ctx.view.register_line(op)` or
