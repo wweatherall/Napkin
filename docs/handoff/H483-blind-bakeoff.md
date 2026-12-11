@@ -1,6 +1,6 @@
 ### H483 — Tooling: blind bake-offs, one new job built by two models, judged without knowing which is which
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: medium, claude
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: medium, claude
 
 Kind: tooling
 Brief effort: files_read=2 questions=0 revisions=0 full=false
@@ -44,3 +44,21 @@ What can fail:
 Checks: tools quick lane.
 
 Result line: the commands, and a dry run on a scratch queue showing a blind review and a reveal.
+
+#### Response (claude-ash-1211-165501, 2026-12-11)
+
+Branch `claude/h483-blind-bakeoff`. New `tools/bakeoff.py`; `tools/job.py` calls it (commands `bakeoff`, `bakeoff-review`, `bakeoff-score`, listed in `--help`); 24 checks added to `tools/test_integrate.py`; `docs/bakeoffs.md` (how it runs, and the table `bakeoff-score` appends to) and a section in `docs/integrator.md`.
+
+How it works: `job.py bakeoff <id> <spec> <spec>` records the main commit and a random A/B label per contender in the queue file (`.git/napkin-jobs.json`, `"bakeoffs"`), and sets a one-launch override for contender 1. When that worker runs `job.py done`, its branch is renamed `bakeoff/<id>-A|B`, its queue entry removed (the job is Ready again) and contender 2's override set; the second build's worktree is `<id>-build2`, and both start from the recorded commit, not main's tip. After build 2 the job is held off the hopper until scored. `bakeoff-review` prints A and B scrubbed of every agent, model, session and personal-space name, with the merge gate run per branch (in a throwaway worktree, kept once run; `--no-gate` skips it), diffstat (personal-space logs left out), files outside Touches, the response, and the 1-5 sheet. `bakeoff-score` records the scores, reveals who was who with tokens, quota and minutes from the usage ledger, adds the `docs/bakeoffs.md` row (left uncommitted for you), turns the picked build into the job's ordinary done entry for `MERGE_JOB.py`, and the hopper's poll deletes the other branch after 7 days.
+
+What can fail: a test greps the review for every name, and fails (planted: scrubbing off) when one leaks; a contender whose agent is at its quota floor is skipped by the hopper's pick, so the job waits; normal jobs take the old path (checked: branch `<agent>/<id>-<slug>`, plain worktree, no record).
+
+Scope: all inside Touches; `tools/launch.py` and `tools/integrate.py` needed no change (the hopper's existing override carries the contender; `integrate.review_brief` and `outside_touches` are reused).
+
+Behaviour choices: the board row of a bake-off says only "Bake-off: build N of 2" / "both built, for blind review", never the agent. The worker's own session name and branch name still show who it is while it builds (the blind is for the judging, not for the builder). The gate in `bakeoff-review` runs `tools/gate.sh` scoped to each branch's changes since the base, so it can take minutes: run it once, it is kept.
+
+Follow-up: cost lines read the usage ledger by session, so a build whose ledger has no `done` row shows `tokens ?`; not tried against a real two-model run.
+
+Dry run on a scratch queue (codex:gpt-6.2-sol vs claude:sonnet): start, two builds, `bakeoff-review` (both responses read `Response — [hidden] ([hidden]): ...`), then `bakeoff-score H900 A=4,4,5,4,4 B=3,3,3,4,2 --pick A "tighter scope"` printed `A: claude:sonnet`, `B: codex:gpt-6.2-sol` with their cost lines and added the table row; it is in the test's `bakeoff-score` checks.
+
+Result: b4c752b9; test_integrate 155 passed 0 failed, quick lane green; `job.py bakeoff <id> <spec> <spec>`, `bakeoff-review <id>`, `bakeoff-score <id> A=.. B=.. --pick A|B "<why>"`; a scratch-queue dry run (test + above) shows a blind review and the reveal.
