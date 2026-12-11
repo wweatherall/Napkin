@@ -29,7 +29,7 @@ func run() -> void:
 	DirAccess.copy_absolute(model, rev1)
 	m.ops.append({"id": "del1", "type": "delete", "targets": ["b2"]})
 	m.doc.restore_counters()
-	m.sync()
+	m.doc.sync()
 	await harness._wait_confirm()
 	await _until(func(): return m.saved_rev >= m.pending_rev)
 	harness._ok("the delete is saved before FreeCAD's save comes in", not m.body_tris.has(harness.id("b2")) and m.saved_rev >= 2,
@@ -82,7 +82,7 @@ func run() -> void:
 		m.prompts.outside_choice("mine")
 		dismissed[0] = m.prompts.outside_closed == 1 and reload_seq >= 0 and m.doc.outside_seq == reload_seq \
 			and not m.doc.outside.is_empty())
-	m.sync()
+	m.doc.sync()
 	m.doc.on_outside_save({"model": model, "rev": m.saved_rev, "unsaved": true})
 	m.prompts.ask_outside()
 	await _until(func(): return reloads[0] == 3, 5000)
@@ -101,7 +101,7 @@ func run() -> void:
 	m.prompts.outside_asked.clear()
 	m.doc.outside = {"rev": m.saved_rev, "unsaved": true}
 	m.prompts.ask_outside()
-	m.switch_model(model, true)
+	m.files.switch_model(model, true)
 	await _until(func(): return m.opened, 10000)
 	m.prompts.outside_asked.clear()
 	m.doc.outside = {"rev": m.saved_rev, "unsaved": true}

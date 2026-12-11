@@ -15,18 +15,18 @@ func run() -> void:
 	while not m.opened and Time.get_ticks_msec() - t0 < 30000: await harness._frames(1)
 	var a: String = m.model_path
 	m.ops.append_array(harness._board_ops(300, 18)); m.counters["r"] = 1; m.counters["pp"] = 1; m.counters["b"] = 1
-	m.sync(); await harness._wait_confirm()
+	m.doc.sync(); await harness._wait_confirm()
 	var a_top := harness._top()
 	var b: String = m.out_dir.path_join("other.FCStd")
-	m.switch_model(b, true)
+	m.files.switch_model(b, true)
 	while not m.opened: await harness._frames(1)
 	await harness._wait_confirm()
 	var b_empty: bool = m.ops.is_empty() and harness._shown_ids().is_empty()
 	m.ops.append_array(harness._board_ops(150, 40)); m.counters["r"] = 1; m.counters["pp"] = 1; m.counters["b"] = 1
-	m.sync(); await harness._wait_confirm()
+	m.doc.sync(); await harness._wait_confirm()
 	var b_top := harness._top()
 	await harness._frames(30)                   # let the worker autosave
-	m.switch_model(a)
+	m.files.switch_model(a)
 	while not m.opened: await harness._frames(1)
 	await harness._wait_confirm()
 	var back := harness._top()

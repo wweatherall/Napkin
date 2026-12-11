@@ -156,7 +156,7 @@ func _select_drawings() -> void:
 		{"id": "r5", "type": "arc", "plane": {"origin": [190, 120, 0], "normal": [0, 0, 1]}, "mid": [220, 145, 0], "end": [250, 120, 0]},
 	]
 	await harness._fresh("profile_selection", drawing_ops)
-	m._rebuild_rect_drafts()
+	m.pres.rebuild_history_drawings()
 	await harness._view(Vector3(165, 75, 0), 0, -82, 0.9)
 	m.set_tool("select")
 	for example in [

@@ -16,9 +16,9 @@ func run() -> void:
 	var full := []
 	for i in 11:
 		m.ops.append({"id": "r%d" % (i + 1), "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [120.0 * i, 0, 0]}, "size": [100, 50]})
-		m.sync(); await harness._wait_confirm(); seen[m.ops.size()] = harness._shown_ids()
+		m.doc.sync(); await harness._wait_confirm(); seen[m.ops.size()] = harness._shown_ids()
 		m.ops.append({"id": "pp%d" % (i + 1), "type": "new_board", "target": {"rect": "r%d" % (i + 1)}, "distance": 18 + 4 * i, "body": "b%d" % (i + 1)})
-		m.sync(); await harness._wait_confirm(); seen[m.ops.size()] = harness._shown_ids()
+		m.doc.sync(); await harness._wait_confirm(); seen[m.ops.size()] = harness._shown_ids()
 	full = m.ops.duplicate(true)
 	print("UNDOTEST built %d ops, %d boards" % [m.ops.size(), seen[m.ops.size()].size()])
 	# 1. one Ctrl+Z at a time; FreeCAD answers 300 ms late, so right after Ctrl+Z the screen shows the remembered state
@@ -36,7 +36,7 @@ func run() -> void:
 		instant_bad.is_empty(), instant_bad.slice(0, 2), after_bad.is_empty(), after_bad.slice(0, 2), reloads, rebuilt])
 	# 2. all of it again, then 22 Ctrl+Z as fast as you can press them
 	m.ops = full.duplicate(true)
-	m.sync(); await harness._wait_confirm()
+	m.doc.sync(); await harness._wait_confirm()
 	var fast_bad := []
 	var t0 := Time.get_ticks_msec()
 	for n in range(m.ops.size(), 0, -1):

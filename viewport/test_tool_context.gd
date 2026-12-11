@@ -737,8 +737,7 @@ func _check_action(doc: Document, client: FakeClient, events: Array, kind: Strin
 	doc.undo()
 	check("%s undo empties the list and syncs" % kind, doc.ops.is_empty() and client.sent.size() == 2)
 	doc.on_sync_reply({"ok": true, "seq": doc.seq, "result": {"ops": []}})
-	var redone := doc.take_redo()
-	doc.sync()
+	var redone := doc.redo()
 	check("%s redo restores the exact op and syncs once" % kind,
 		not redone.is_empty() and redone == op and doc.ops == [op] and client.sent.size() == 3)
 

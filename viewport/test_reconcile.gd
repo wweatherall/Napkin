@@ -169,9 +169,10 @@ func _base() -> void:
 
 # ---------------- the checks ----------------
 func _undo_of_an_unanswered_move() -> void:
+	var doc: Document = m.doc
 	move("mv1", 250, 0)
 	check("a Move's draft hides the board and picks at the new place", not node("b1").visible and ymin("b1") == 250.0)
-	m.undo()
+	doc.undo()
 	check("a moved board undone before FreeCAD answers is visible where it was, at once",
 		node("b1").visible and ymin("b1") == 0.0 and not m.drafts.has("mv1"))
 	answer()
@@ -189,21 +190,23 @@ func _rejected_move() -> void:
 
 
 func _two_queued_moves() -> void:
+	var doc: Document = m.doc
 	move("mv3", 250, 0)
 	move("mv4", 100, 250)
 	check("the second of two queued Moves is the one picked", ymin("b1") == 350.0 and not node("b1").visible)
-	m.undo()
+	doc.undo()
 	check("two queued Moves, the second undone: the first's draft shows",
 		m.drafts.has("mv3") and not node("b1").visible and ymin("b1") == 250.0)
-	m.undo()
+	doc.undo()
 	answer()
 	check("...and undoing the first too shows the board where it was", node("b1").visible and ymin("b1") == 0.0)
 
 
 func _move_there_and_back() -> void:
+	var doc: Document = m.doc
 	move("mv5", 250, 0)
 	move("mv6", -250, 250)
-	m.undo(); m.undo()
+	doc.undo(); doc.undo()
 	answer()
 	check("a Move and a Move straight back, both undone before an answer, leave the board visible",
 		ids(m.ops) == ["r1", "pp1"] and node("b1").visible and ymin("b1") == 0.0)
@@ -232,7 +235,7 @@ func _no_wave_rejections() -> void:
 	answer()
 	check("the unrelated action stays confirmed and the board stays visible",
 		m.doc.confirmed_ids.has("r3") and node("b1").visible and ymin("b1") == 0.0)
-	m.undo()
+	doc.undo()
 	answer()
 
 
@@ -255,7 +258,7 @@ func _cached_undo_and_stale_reply() -> void:
 	var answers := []
 	var remember := func(resp): answers.append(resp)
 	doc.answered.connect(remember)
-	m.undo()
+	doc.undo()
 	check("cached undo changes the board, picking and displayed cuts, leaving the last answer intact",
 		presenter.shown_key == base_key and node("b1") == base_node and ymin("b1") == 0.0
 		and presenter.body_cuts.b1.is_empty() and selection.shown_boards == _boards()
@@ -300,7 +303,7 @@ func _pending_drafts_through_a_reload() -> void:
 	check("a pending new board keeps its picking data through a reload", presenter.body_tris.has("b9"))
 	check("reload sends the two pending edits on top in one sync",
 		link.syncs().size() == before + 1 and ids(link.last_sync().oplog.ops) == ids(base) + ["mv7", "nb1"])
-	m.undo(); m.undo()
+	doc.undo(); doc.undo()
 	var top := -INF
 	for p in presenter.body_tris.b1: top = maxf(top, p.z)
 	check("undoing both pending edits shows the reloaded thickness before FreeCAD answers",
@@ -309,7 +312,7 @@ func _pending_drafts_through_a_reload() -> void:
 
 
 func _prediction_mismatches() -> void:
-	var log = m.history.mismatch_log
+	var log = m.mismatch_log
 	var path := OS.get_environment("TMPDIR").path_join("napkin-mismatch-%d.jsonl" % OS.get_process_id())
 	log.test_path = path
 	move("mv8", 0, 0)

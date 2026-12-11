@@ -242,7 +242,7 @@ func _break_and_close_loop(label: String, on_face: bool, saved_outline: bool) ->
 		if saved_outline and i == 3: line["outline"] = corners
 		ops.append(line)
 	await harness._fresh(label, ops)
-	m._rebuild_rect_drafts()
+	m.pres.rebuild_history_drawings()
 	await harness._view(Vector3(100, 100, z), -30, -50, 1.0)
 	await harness.get_tree().physics_frame
 	var center := Vector3(100, 100, z)
@@ -255,7 +255,7 @@ func _break_and_close_loop(label: String, on_face: bool, saved_outline: bool) ->
 	await harness._click_at(edge)
 	harness._ok(label + " selects one drawn edge", m.selection == ["r2"], m.selection)
 	m.ops.append({"id": m.doc.next_id("m"), "type": "move", "targets": ["r2"], "vector": [0, -20, 0]})
-	m.sync()
+	m.doc.sync()
 	if saved_outline:
 		# Simulate rollback of a pending push picked before the move, without sending the discarded op.
 		var discarded := m.doc.next_id("pp")
@@ -290,9 +290,9 @@ func _break_and_close_loop(label: String, on_face: bool, saved_outline: bool) ->
 	replacement.id = m.doc.next_id("r")
 	m.ops.append(replacement)
 	profiles.register_line(replacement)
-	m.sync()
+	m.doc.sync()
 	await harness._wait_confirm()
-	m._rebuild_rect_drafts()
+	m.pres.rebuild_history_drawings()
 	await harness.get_tree().physics_frame
 	await harness._click_at(center)
 	harness._ok(label + " starts a push after closing with a replacement edge", m.tools.push.busy(), m.tools.push.hover)

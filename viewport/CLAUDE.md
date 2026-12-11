@@ -8,9 +8,9 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 ## Files
 - `main.gd` (~890 lines; split in T39 / T41 / T75 / T113 / H177 / H187): setup, materials (`_lines` still forwards to the presenter for callers that want a node),
   worker process and lifecycle, input dispatch (camera input to `camera_rig.gd`, menus in `menus.gd`, the interface built by `ui.gd`).
-- `history.gd` (H177): open, undo, redo, worker sync dispatch, and confirmed-board glue, `m.history`; main forwards `undo`, `redo`, `sync`, `_rebuild_rect_drafts`, `_on_worker`, and `_ops_key`.
+- `history.gd` (H177, H457): dispatches worker replies and applies accepted sync answers, `m.history`.
 - `live_preferences.gd` (H177): loads, watches and applies `user://preferences.json` to live tunables and default units, `m.live_prefs`; main forwards its properties and entry points for menus and tests.
-- `model_files.gd` (H187): settings, last model, output folders, window title, and switching models, `m.files`; main forwards `SETTINGS`, `_beside_project`, `_model_before`, `switch_model`, and `_reset_model_state`.
+- `model_files.gd` (H187, H457): settings, last model, output folders, window title, switching models and handling an open refusal, `m.files`; main forwards `SETTINGS` and `_beside_project`.
 - `rejections.gd` (H187): rejection status notes, forced-rejection test hook, and rejection-wave cleanup, `m.rejections`; main forwards `reject_note`, `last_reject_note`, `force_reject_next`, and `_on_rejected`.
 - `status.gd` (H436): owns the status line text, colours and message priority. Main forwards read access to `ui_sync` for tests.
 - `keys.gd` (T75): the keyboard, `m.keys`: shortcuts, tool keys (`m.tool_keys`, from each tool's `TOOL`), Esc, Enter, Delete / Backspace (I48), typed
@@ -27,7 +27,8 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   bookkeeping (`reject`, `rejected_ids`, `REJECT_WINDOW_MS`, cleared on `reset`); reports by signals and knows
   nothing of meshes. main.gd forwards the property names (`m.ops`, `m.seq`, ...) to it (no longer `can_redo`,
   `remove_ops`, `remove_op`, `_restore_counters`, `_consumed_rects` or `_op_of`: callers use `m.doc.*`). Undo, redo
-  and removal go through it (`op_removed` tells main to take away what an op drew).
+  and branch selection go through it. On open it adopts the journal and signals units and drawing before sync.
+  On reload it adopts the outside save, keeps actions drawn while it was loading, and signals the accepted answer before syncing those actions.
 - `selection.gd` (T41, A33b): selection and context, `m.sel`. Owns `selection`, `context`, each board's assembly /
   row / family / array / mirror plane, the hidden/deleted sets, `show_hidden`, `hover_body`; deletion (T34, I46); the queries (`unit_of`,
   `in_context`, `is_hidden`, ...) and the actions that add hide / assembly / unlink ops. Draws nothing: main.gd
@@ -43,8 +44,8 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   `reconcile()` (H264) squares the screen with the confirmed boards plus the live drafts: a board a live draft
   replaces (Move, Flip) is hidden, every other shown; picking data from the newest live draft of a board, else the
   board; then `apply_context`. It runs when confirmed boards are shown, after ops are removed (undo, rejection) and in
-  `history._on_synced` (mark waves, show boards, drop confirmed drafts, remove rejected ops in one `remove_ops`,
-  reconcile, label, `confirmed`).
+  `history.apply_answer` (mark waves, show boards, drop confirmed drafts, remove rejected ops in one `remove_ops`,
+  reconcile, label, `confirmed`). `apply_reload` prepares waves, shows the outside save, and redraws guides and profiles.
 - `profiles.gd` (H188): drawn profiles (rectangles, circles, polygons, lines and arcs), `pres.profiles`: owns `rects`
   and `loose_lines`, their drafts, closed ground-loop fills, and their prediction from Move and Delete ops. The presenter forwards `rects`,
   `loose_lines`, `CIRCLE_SEGMENTS`, `arc_points`, `polyline_segments`, `lines_on`, `drawn_region`,
@@ -62,8 +63,8 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - `save_prompts.gd` (T113): the close and outside-save questions, `m.prompts` (a Node, main's child): their dialogs,
   state, deadlines and choices; document.gd decides when to save or reload, main connects its signals here.
 - `worker_process.gd` (T113): the FreeCAD worker's process, `m.worker`: finds, probes, picks, starts, restarts, watches
-  and stops the worker, and writes worker.log. main keeps opening the model and reconnects
-  (`_send_open`, `_on_link_up`); `worker_client.gd` owns the socket.
+  and stops the worker, and writes worker.log. The document sends the open request and handles reconnects
+  (`send_open`, `on_link_up`); `worker_client.gd` owns the socket.
 - `ui.gd` (T113): the interface, `m.ui`: the theme and palette (`c`, `box`), toolbar, Properties panel, status bar,
   tooltip, toggle buttons and the save indicator. Toolbar buttons show icons from `icons/` (H323: `<id>.svg`, `<id>_dark.svg`; `ui.icon_for`, `set_button_face`; the name and key stay in the tooltip, the text label only where an icon is missing). Main keeps the label nodes (`ui_hint`, `ui_tip`,
   `ui_saved`); MeasureBox styles its box through `m.ui`.
@@ -99,7 +100,8 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   exact edges and corners, as PackedVector3Array bytes); `presenter.gd` `show_answer` builds only files it
   hasn't seen (A29). The last 40 confirmed states are remembered (`_remember_state`), so undo shows at once (A28).
 - Model history (U01, U07, H438; a selection's own steps in Properties are its board history): `document.gd` keeps each action in `model_history_tree.gd`; the worker still receives the
-  selected path as a linear op list. Undo goes to the parent, redo follows the preferred child and new edits can
+  selected path as a linear op list. `model_history_panel.gd` formats the action labels for the panel and rail.
+  Properties displays its own Board history labels from the worker's inspection. Undo goes to the parent, redo follows the preferred child and new edits can
   fork. Rejections and merged board history clicks delete their steps. The left rail (`model_history_rail.gd`) restores
   a step or enters a side branch through its spur. The worker records the tree from the syncs and saves it with the model (H431, `journal_file.record_sync`); this one mirrors it: it predicts by the same rules, sends what it took out for another reason as `oplog.removed` (`model_history_tree.erased`), and takes the worker's tree as is on open and reload (`reset(ops, floor, saved)`). `test_document.gd` compares the two at every step (P21). Trees from before a FreeCAD edit come back `archived`: one closed branch row, never restorable. Esc cancels the tool's
   gesture (`in_gesture()`) first, then the selection, then the assembly you're in.

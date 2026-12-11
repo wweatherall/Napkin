@@ -271,14 +271,14 @@ func _fresh(name: String, ops := [], own_file := false) -> void:
 	_q_lap(name)
 	var shared := m.out_dir.path_join("quick_shared.FCStd")
 	if own_file or m.model_path != shared:
-		m.switch_model(shared if not own_file else m.out_dir.path_join("quick_%s.FCStd" % name), true)
+		m.files.switch_model(shared if not own_file else m.out_dir.path_join("quick_%s.FCStd" % name), true)
 		if not await _wait_model(): return
 	else:
-		m._reset_model_state()
+		m.files.reset_model_state()
 	m.new_board = false; m.ui.update_toggles(); m.grid_snap = true
 	m.ops.append_array(ops)
 	m.doc.restore_counters()
-	m.sync()
+	m.doc.sync()
 	await _wait_confirm()
 	for id in m.tools:          # H380: every tool's kept variant goes back to its first (default) entry
 		var t = m.tools[id]

@@ -779,7 +779,18 @@ func check_confirmed_drafts(statuses: Array, data: Array) -> void:
 		mismatch_log.compare_boards(m.model_path, _draft_bodies, statuses, data)
 
 
-func prepare_reload(data: Array, changed: Array) -> void:
+func apply_reload(resp: Dictionary) -> void:
+	"""Show the outside save and keep the drafts drawn while it was loading."""
+	var answer := document.last_answer
+	_prepare_reload(answer.boards, resp.get("changed", []))
+	check_confirmed_drafts(resp.ops, answer.boards)
+	show_answer(answer)
+	rebuild_guides(document.ops, true)
+	rebuild_history_drawings()
+	apply_context()
+
+
+func _prepare_reload(data: Array, changed: Array) -> void:
 	"""A FreeCAD save invalidates remembered states. Stage the waves before attaching the changed nodes."""
 	_states.clear()
 	_state_lru.clear()
@@ -976,6 +987,28 @@ var _states := {}             # ops key -> mesh keys, cuts, stock frames, board 
 var _state_lru: Array = []    # keys, oldest first
 var shown_key := ""           # the confirmed state on screen
 var predicted_undo := false   # the model on screen is a remembered state; FreeCAD is still catching up
+
+
+func on_op_removed(op: Dictionary) -> void:
+	forget_op(op, document.ops, document.consumed_rects())
+
+
+func on_removed() -> void:
+	var key := Document.ops_key(document.ops)
+	if key != shown_key and show_state(key):
+		predicted_undo = true
+	reconcile()  # a board an undone or rejected Move hid comes back
+
+
+func on_history_selected(redone: bool) -> void:
+	rebuild_history_drawings()
+	if redone:
+		show_state(Document.ops_key(document.ops))
+		apply_context()
+
+
+func rebuild_history_drawings() -> void:
+	rebuild_rect_drafts(document.ops, document.consumed_rects())
 
 
 func _remember_state(key: String, files: Dictionary, data: Array, dir: String) -> void:

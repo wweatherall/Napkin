@@ -1,20 +1,27 @@
 extends RefCounted
 ## Model files: settings, last model, output folders, window title, and switching models (`m.files`).
-## `m.files`; main.gd keeps `SETTINGS`, `_beside_project`, `_model_before`, `switch_model`, and `_reset_model_state`
-## so `ui.gd`, `worker_process.gd`, `history.gd`, `menus.gd`, and tests don't change.
-## Entry points: _beside_project, _last_model, _remember_model, _out_for, _set_title, switch_model, _reset_model_state.
+## Owns which file to open and what to do when it belongs to another window.
+
+signal open_completed
 
 const SETTINGS := "user://settings.cfg"
 const Status := preload("res://status.gd")
+const Document := preload("res://document.gd")
+const MeasureBox := preload("res://measure_box.gd")
+const Rejections := preload("res://rejections.gd")
 
-var m                               # main.gd: doc, pres, sel, measure, prompts, tools, marker, ...
+var m                               # main.gd: pres, sel, prompts, tools, marker, ...
 var status: Status
+var document: Document
+var measure: MeasureBox
+var rejections: Rejections
 var out_root := ""                  # each model's outputs go in a folder of their own under here
 var _model_before := ""             # the model this window had before an Open (to go back if it's taken)
 
 
-func _init(main = null, status_line: Status = null) -> void:
+func _init(main: Node, doc: Document, status_line: Status) -> void:
 	m = main
+	document = doc
 	status = status_line
 
 
@@ -52,35 +59,65 @@ func _out_for(path: String) -> String:
 
 func _set_title() -> void:
 	if m.test_mode: return
-	DisplayServer.window_set_title("%s — Napkin" % m.model_path.get_file().get_basename())
+	DisplayServer.window_set_title("%s — Napkin" % document.model_path.get_file().get_basename())
 
 
 func switch_model(path: String, fresh := false) -> void:
 	"""Close the current model (the worker keeps it saved) and open another; fresh = start it empty."""
 	if path.get_extension().to_lower() != "fcstd": path += ".FCStd"
-	if path == m.model_path and not fresh: return
-	if m.opened: _model_before = m.model_path
-	_reset_model_state()
-	m.model_path = path
+	if path == document.model_path and not fresh: return
+	if document.opened: _model_before = document.model_path
+	reset_model_state()
+	document.model_path = path
 	if not m.test_mode:
-		m.out_dir = _out_for(path)
+		document.out_dir = _out_for(path)
 		_remember_model(path)
-	DirAccess.make_dir_recursive_absolute(m.out_dir)
+	DirAccess.make_dir_recursive_absolute(document.out_dir)
 	_set_title()
-	m.doc.open(path, fresh)
+	document.open(path, fresh)
 	status.quiet("opening %s" % path.get_file())
 
 
-func _reset_model_state() -> void:
+func on_open_reply(resp: Dictionary) -> void:
+	if not document.is_current_open(resp):
+		print("NAPKIN ignored a late open reply for %s" % resp.get("model", "?"))
+	elif resp.get("error", "") == "already_open":
+		_return_from_taken_model()
+	else:
+		_model_before = ""
+		status.clear_action_notes()
+		if resp.get("ok", false):
+			if document.accept_open(resp) and resp.get("external", false):
+				rejections.reject_note = ""
+				status.waiting("opened %s - changed in FreeCAD since Napkin last saved it" % document.model_path.get_file())
+			open_completed.emit()
+		else:
+			status.error("✗ couldn't open %s: %s" % [document.model_path, resp.get("error", "?")])
+	if document.opened and measure.waiting_for_startup_units:
+		measure.apply_waiting_for_facts()
+
+
+func _return_from_taken_model() -> void:
+	if _model_before.is_empty():
+		# The other window came forward. A window launched just for this model can close (W13).
+		print("NAPKIN %s is open in another window: closing this one" % document.model_path)
+		m.get_tree().quit()
+	else:
+		var name := document.model_path.get_file()
+		switch_model(_model_before)
+		status.worker_message("%s is open in another window" % name)
+
+
+func reset_model_state() -> void:
 	m.prompts.reset_outside_question()
 	m.properties_seq = -1
 	m.properties_request += 1
 	m.sel.set_selection([])
 	m.sel.reset_levels()
-	m.doc.reset()                     # a reply still on its way belongs to the old model: it's ignored
-	m.measure.reset_for_model()
+	document.reset()                  # a reply still on its way belongs to the old model: it's ignored
+	measure.reset_for_model()
 	m.pres.reset()
-	m.reject_note = ""
+	rejections.reject_note = ""
 	m.tools["move"].last_oid = ""; m.tools["move"].memo.clear()
 	m.tools["arc"].last_corner_radius = 0.0
 	m.set_tool(m.tool)

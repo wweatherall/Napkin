@@ -133,7 +133,7 @@ func run() -> void:
 	# 7. Reopen preserves the tilted plane normal
 	var saved_path: String = m.model_path
 	await harness._fresh("tilt_other", [], true)
-	m.switch_model(saved_path)
+	m.files.switch_model(saved_path)
 	if not await harness._wait_model():
 		harness._ok("reopening model succeeds", false, saved_path)
 		return

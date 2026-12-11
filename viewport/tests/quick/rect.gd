@@ -194,7 +194,7 @@ func _check_journal_rebuild(id: String, gesture: Dictionary) -> void:
 	if not await harness._wait_until(saved, 5000, "Rectangle is saved before reopening"):
 		return
 	await harness._fresh("rect_journal", [], true)
-	m.switch_model(model)
+	m.files.switch_model(model)
 	if not await harness._wait_model(): return
 	harness._ok("reopening draws the amended Rectangle from the saved journal",
 		presenter.drafts.has(id) and presenter.rects.get(id) == gesture

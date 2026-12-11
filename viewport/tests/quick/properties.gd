@@ -972,7 +972,7 @@ func _board_history_refused() -> void:
 	ops.append({"id": "f3", "type": "fillet", "radius": 2.0, "targets": top.map(func(e): return {"body": "b3", "a": e[0], "b": e[1]})})
 	m.ops.append_array(ops)              # as _fresh puts a section's ops in
 	m.doc.restore_counters()
-	m.sync()
+	m.doc.sync()
 	await harness._wait_confirm()
 	await _select("b3")
 	harness._ok("a board with rounded edges has two steps", panel.history_steps.get_child_count() == 2
@@ -1052,7 +1052,7 @@ func _board_history_apply() -> void:
 	ops.append({"id": "f5", "type": "fillet", "radius": 2.0, "targets": [{"body": "b5", "a": [0, 500, 20], "b": [100, 500, 20]}]})
 	m.ops.append_array(ops)
 	doc.restore_counters()
-	m.sync()
+	m.doc.sync()
 	await harness._wait_confirm()
 	await _select("b4")
 	var plain := 100.0 * 60.0 * 20.0

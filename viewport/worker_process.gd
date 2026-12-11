@@ -34,14 +34,17 @@ var lifecycle_test := false
 var _worker_shut := false
 var _warned_freecad_seed := false
 const Status := preload("res://status.gd")
+const MismatchLog := preload("res://mismatch_log.gd")
 
 var m: Node
 var status: Status
+var _mismatch_log: MismatchLog
 
 
-func _init(window: Node, status_line: Status = null) -> void:
+func _init(window: Node, status_line: Status = null, mismatch_log: MismatchLog = null) -> void:
 	m = window
 	status = status_line
+	_mismatch_log = mismatch_log
 
 
 func new_message_check() -> MessageCheck:
@@ -54,7 +57,7 @@ func _message_mismatch(issue: String, message) -> void:
 		if m.is_inside_tree(): m.get_tree().quit(1)
 		return
 	var model = message.get("model", m.model_path) if message is Dictionary else m.model_path
-	m.history.mismatch_log.record_message(str(model), issue)
+	_mismatch_log.record_message(str(model), issue)
 
 
 func _free_port(from: int) -> int:
@@ -230,7 +233,7 @@ func _start_worker() -> void:
 		DirAccess.remove_absolute(port_file)
 		worker_port = 0
 	var strict := "1" if m.test_mode else "0"
-	var mismatch_log := "" if m.test_mode else ProjectSettings.globalize_path(m.history.mismatch_log.LOG_PATH)
+	var mismatch_log := "" if m.test_mode else ProjectSettings.globalize_path(MismatchLog.LOG_PATH)
 	if OS.get_name() == "Windows":
 		OS.set_environment("SERVE_MESSAGE_TEST", strict)
 		OS.set_environment("SERVE_MISMATCH_LOG", mismatch_log)

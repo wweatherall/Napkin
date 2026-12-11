@@ -144,7 +144,8 @@ func _test_add_op() -> void:
 	d.remove_op(draft.id, false)
 	check("cancelling an unsynced add restores the redo key without sending",
 		d.seq == before_cancel and d.can_redo() and d.ops == [first] and not d.dirty)
-	check("redo restores the original ID and doesn't emit op_added", d.take_redo() == second and added.size() == 3)
+	check("redo restores the original ID and doesn't emit op_added", d.redo() == second and added.size() == 3)
+	var after_redo := d.seq
 	var next := d.add_op("line", {}, false)
 	check("cancelling an unsynced add keeps the counter and abandoned ID reservation",
 		next.id.begins_with("r4_") and d.counters.r == 4 and d.reserved_ids.has(draft.id))
@@ -152,7 +153,7 @@ func _test_add_op() -> void:
 	d.remove_op(next.id, false)
 	var amended := d.add_op("line", {"id": next.id, "end": [0, 10, 0]}, false)
 	check("an amendment reuses the removed ID without allocating another serial",
-		amended.id == next.id and d.counters.r == 4 and d.seq == before_cancel)
+		amended.id == next.id and d.counters.r == 4 and d.seq == after_redo)
 
 
 func _test_history_tree() -> void:
@@ -186,10 +187,10 @@ func _test_history_tree() -> void:
 	d.on_sync_reply(reply(d, [a.id, other.id], latest))
 	check("the second restore alone confirms", seen.answered.size() == 1 and d.history_confirmed == other.id)
 	d.undo()
-	check("undo records the preferred child at a fork", d.can_redo() and d.take_redo() == other)
+	check("undo records the preferred child at a fork", d.can_redo() and d.redo() == other)
 	d.undo()
 	d.model_history_tree.nodes[a.id].preferred = ""
-	check("redo cannot silently choose between unpreferred futures", not d.can_redo() and d.take_redo().is_empty())
+	check("redo cannot silently choose between unpreferred futures", not d.can_redo() and d.redo().is_empty())
 	d.restore(move.id)
 	var count := d.model_history_tree.nodes.size()
 	check("typed Move takes its tip aside for redrawing", d.begin_amend(move.id) and d.ops.size() == 2)
@@ -222,7 +223,7 @@ func _test_history_tree() -> void:
 	d.undo()
 	check("undo during a red wave prunes the failed node and can redo the independent action",
 		d.ops == [a] and not d.model_history_tree.nodes.has(rejected.id)
-		and d.take_redo() == independent and d.ops == [a, independent])
+		and d.redo() == independent and d.ops == [a, independent])
 
 	t = make(); d = t[0]
 	a = d.add_op("rect", {}, false)
@@ -250,8 +251,7 @@ func _test_history_tree() -> void:
 		nodes.size() == 2 and nodes[0] != nodes[1] and d.ops == [older, newer])
 	d.undo()
 	check("undo and redo identify each legacy step despite its repeated op ID",
-		d.ops == [older] and d.take_redo() == newer and d.ops == [older, newer])
-	d.sync()
+		d.ops == [older] and d.redo() == newer and d.ops == [older, newer])
 	d.on_sync_reply(reply(d, ["pp1"], d.in_flight_seq))
 	d.on_sync_reply(reply(d, ["pp1", "pp1"], d.in_flight_seq))
 	check("confirmation identifies the later legacy node by position", d.history_confirmed == nodes[1])
@@ -504,9 +504,21 @@ func _init() -> void:
 	check("saved and pending start at the file's revision", d.saved_rev == 5 and d.pending_rev == 5)
 	d.send_open()
 	check("a later open keeps the file", c.last()["fresh"] == false)
-	var t2 := make(); var d2 = t2[0]
-	d2.on_opened({"ok": true, "rev": 2, "ops": [op("r1")]}, false)
-	check("a test's first open doesn't adopt the history", d2.ops.is_empty() and d2.opened and d2.saved_rev == 2)
+	var t2 := make()
+	var d2: Document = t2[0]
+	var c2: FakeClient = t2[1]
+	d2.start_fresh = true
+	d2.send_open()
+	d2.accept_open(open_reply(c2.last_of("open"), [op("r1")], {"rev": 2}))
+	check("a test's first open doesn't adopt the history or sync",
+		d2.ops.is_empty() and d2.opened and d2.saved_rev == 2 and c2.syncs().is_empty())
+	var opened := []
+	d2.model_opened.connect(func(resp, adopt): opened.append([adopt, resp.units, d2.ops.duplicate(), c2.syncs().size()]))
+	d2.reset()
+	d2.open("/tmp/doc-next.FCStd", false)
+	d2.accept_open(open_reply(c2.last_of("open"), [op("r2")], {"units": "mm:2", "rev": 3}))
+	check("the next file's history and units are ready for the window before the first sync",
+		opened == [[true, "mm:2", [op("r2")], 0]] and c2.last().oplog.ops == [op("r2")])
 	check("consumed rects", d.consumed_rects() == {"r1": true})
 	var t_reg := make(); var d_reg = t_reg[0]
 	d_reg.ops = [op("r1"), {"id": "pp1", "type": "new_board", "body": "b1",
@@ -527,10 +539,10 @@ func _init() -> void:
 		and seen["removed"] == 1 and seen["started"] == 1)
 	d.undo()
 	check("redo is available after undo", d.can_redo())
-	var back: Dictionary = d.take_redo()
+	var back: Dictionary = d.redo()
 	check("redo brings back the most recent undo first", back["id"] == "r2" and d.ops.size() == 2)
 	d.ops.append(op("r9"))
-	check("a new leaf has nothing to redo", not d.can_redo() and d.take_redo().is_empty())
+	check("a new leaf has nothing to redo", not d.can_redo() and d.redo().is_empty())
 
 	_test_history_tree()
 	_test_history_mirror()

@@ -40,7 +40,7 @@ var _last_current: Variant = null
 var _follow := true
 var _document: Document
 var _restore: Callable
-var _action_label: Callable
+var _format_length: Callable
 var _icon_for: Callable
 var _affected: Callable
 var _picture: Callable
@@ -71,11 +71,11 @@ var _choice_origin := ""
 var _choice_anchor: Control
 
 
-func configure(document: Document, restore: Callable, label: Callable, icon: Callable,
+func configure(document: Document, restore: Callable, format_length: Callable, icon: Callable,
 		affected: Callable, picture: Callable, ink: Color, surface: Color, amber: Color, style: StyleBoxFlat) -> void:
 	_document = document
 	_restore = restore
-	_action_label = label
+	_format_length = format_length
 	_icon_for = icon
 	_affected = affected
 	_picture = picture
@@ -322,9 +322,109 @@ func _update_pin() -> void:
 	now_pin.show()
 
 
+# The labels use names from FreeCAD's board export and the window's current display units.
+const ACTIONS := {
+	"rect": "Draw rectangle", "circle": "Draw circle", "polygon": "Draw polygon", "line": "Draw line",
+	"arc": "Draw arc", "curve": "Draw curve", "guide": "Draw guide", "delete_guides": "Delete guides",
+	"new_board": "Make", "push_pull": "Pull", "resize_stock": "Resize", "move": "Move", "rotate": "Rotate",
+	"mirror": "Mirror", "loft": "Loft", "sweep": "Sweep", "fillet": "Round", "chamfer": "Chamfer",
+	"hole": "Drill", "profile_cut": "Cut profile on", "profile_add": "Add profile to",
+	"make_unique": "Make unique", "detach": "Detach", "make_component": "Make component",
+	"make_assembly": "Group", "ungroup": "Ungroup", "array_number": "Resize array of",
+	"set_material": "Paint", "turn_grain": "Turn grain on", "hide": "Hide", "delete": "Delete",
+	"rename": "Rename", "property_edit": "Edit", "fit": "Fit", "unfit": "Unfit", "set_board_tip": "Show",
+}
+const DRAWINGS := ["rect", "circle", "polygon", "line", "arc", "curve"]
+
+
+func action_label(op: Dictionary, node: Dictionary) -> Dictionary:
+	"""The action and its optional value, styled separately by the history view."""
+	if op.is_empty():
+		return {"text": "FreeCAD baseline" if _document.undo_floor > 0 else "Start of history", "value": ""}
+	var type: String = op.type
+	var verb: String = ACTIONS.get(type, type.capitalize())
+	var object := _action_object(node, _object_id(op), op.get("targets", []).size())
+	var value := ""
+	match type:
+		"rect":
+			var sides: Array = op.get("size", [])
+			if sides.size() == 2: value = "%s × %s" % [_length(sides[0]), _length(sides[1])]
+		"circle", "polygon", "fillet":
+			if op.has("radius"): value = _length(op.radius)
+		"chamfer":
+			if op.has("size"): value = _length(op.size)
+		"hole":
+			if op.has("diameter"): value = "⌀ " + _length(op.diameter)
+		"new_board", "push_pull", "resize_stock":
+			if op.has("distance"):
+				if type == "push_pull" and op.distance < 0: verb = "Cut"
+				value = _length(absf(float(op.distance)))
+		"move", "rotate":
+			if op.get("copy", false):
+				verb = "Copy" if type == "move" else "Rotate copies of"
+				var count: int = int(op.get("count", 1))
+				if count > 1: value = "%d copies" % count
+			if value.is_empty() and op.get("vector", []).size() == 3:
+				var v: Array = op.vector
+				value = _length(Vector3(v[0], v[1], v[2]).length())
+			elif value.is_empty() and op.has("angle"):
+				value = "%s°" % str(snappedf(float(op.angle), 0.01))
+		"solid": verb = str(op.get("kind", "Combine")).capitalize()
+		"set_board_tip": value = "Step %d" % int(op.step)
+		"hide":
+			if not op.get("hidden", true): verb = "Show"
+		"rename": value = str(op.get("label", ""))
+		"set_material": value = str(op.get("material", "")).replace("_", " ").capitalize()
+		"array_number":
+			if op.has("count"): value = "%d copies" % int(op.count)
+	if type in DRAWINGS and not object.is_empty(): object = "on " + object
+	if type == "new_board" and object.is_empty(): object = "board"
+	return {"text": verb if object.is_empty() else verb + " " + object, "value": value}
+
+
+func capture_action_name(op: Dictionary) -> void:
+	# A later rename doesn't change earlier rows. A newly created board can acquire its name on first hover.
+	var node: Dictionary = _document.model_history_tree.nodes[_document.model_history_tree.current]
+	_action_object(node, _object_id(op), op.get("targets", []).size())
+
+
+func _object_id(op: Dictionary) -> String:
+	var target: Dictionary = op.get("target", {})
+	var on: Dictionary = op.get("plane", {}).get("on", {})
+	var body: String = op.get("body", op.get("object_id", target.get("face", op.get("face", on)).get("body", "")))
+	if body.is_empty() and target.has("rect"):
+		var node: Dictionary = _document.model_history_tree.nodes.get(target.rect, {})
+		var profile: Dictionary = node.op if node.has("op") else _document.op_of(target.rect)
+		body = profile.get("plane", {}).get("on", {}).get("body", "")
+	var targets: Array = op.get("targets", [])
+	if body.is_empty() and targets.size() == 1:
+		var first = targets[0]
+		body = first.get("body", "") if first is Dictionary else str(first)
+	if op.get("cut") is Dictionary: body = op.cut.get("body", body)
+	return body
+
+
+func _action_object(node: Dictionary, id: String, count: int) -> String:
+	if count > 1: return "%d objects" % count
+	if id.is_empty(): return ""
+	if node.get("labelled_object", "") == id: return node.object_label
+	var name: String = _document.board_labels.get(id, "")
+	if not name.is_empty():
+		node["labelled_object"] = id
+		node["object_label"] = name
+		return name
+	var friendly := Document.board_name(id)
+	if friendly != id: return friendly
+	return "Drawing" if id.begins_with("r") else "Board"
+
+
+func _length(mm: float) -> String:
+	return str(_format_length.call(mm))
+
+
 func _label(id: String) -> String:
 	var node: Dictionary = _document.model_history_tree.display_step(id)
-	var label: Dictionary = _action_label.call(node.get("op", {}), node)
+	var label: Dictionary = action_label(node.get("op", {}), node)
 	return label.text if label.value == "" else "%s · %s" % [label.text, label.value]
 
 

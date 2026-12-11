@@ -73,7 +73,7 @@ func run() -> void:
 		and harness._bbox("b1") == before and harness._shown_ids() == ["b1"], [m.ops, harness._bbox("b1")])
 
 	for i in 22: _move(Vector3(1, 0, 0), false)
-	m.sync()
+	m.doc.sync()
 	await harness._wait_confirm()
 	harness._ok("retained A is restorable past FreeCAD's native undo limit", m.doc.restore(a.id))
 	await harness._wait_confirm()

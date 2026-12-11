@@ -92,7 +92,7 @@ Request: `cmd: "open"`, `model: string`, `fresh?: boolean = false`, `seq?: integ
 
 A refusal has exactly `ok: false`, `cmd: "open"`, `error: "already_open"`, `model: string`, `seq`. The owning connection receives a `focus` event. Other errors use the generic envelope below. On an outside edit, the worker adopts successful journal operations but prevents undo below `undo_floor`; without a valid journal it marks the file external. `undo_floor` counts operations, not FreeCAD transactions. Failed journal operations are omitted when reopening. `tree: object` (protocol 59, H431) is the model's saved history tree in the journal's form (below, "History tree"), with its `path` matching `ops` past `undo_floor`; a model saved before it, or a new one, has an empty tree (`path: []`, no `branches`): one path. The worker is the tree's only writer; the window takes it as is (`model_history_tree.reset`) and predicts by the same rules until the next open.
 
-Producer/consumer: [worker/serve.py](../worker/serve.py):`on_open`, `session_for`, `claim`; [worker/session.py](../worker/session.py):`Session._open_existing`; [viewport/document.gd](../viewport/document.gd):`send_open`, `on_opened`; [viewport/history.gd](../viewport/history.gd):`_on_open` (first drops a reply `is_current_open` rejects; then adopts history and requests sync, or closes a duplicate launch/reverts a refused switch).
+Producer/consumer: [worker/serve.py](../worker/serve.py):`on_open`, `session_for`, `claim`; [worker/session.py](../worker/session.py):`Session._open_existing`; [viewport/document.gd](../viewport/document.gd):`send_open`, `is_current_open`, `accept_open` (adopts the journal and requests sync); [viewport/model_files.gd](../viewport/model_files.gd):`on_open_reply` (drops a reply `is_current_open` rejects, closes a duplicate launch or reverts a refused switch).
 
 ### `sync`
 
@@ -257,7 +257,7 @@ All five are unsolicited, worker → window only; there is no matching request o
 {"ok":true,"cmd":"focus","model":"/tmp/chair.FCStd"}
 ```
 
-Producer/consumer: [worker/serve.py](../worker/serve.py):`save_pending`, `Worker.hold`, `Worker.handle`; [viewport/main.gd](../viewport/main.gd):`_on_worker`; [viewport/history.gd](../viewport/history.gd):`_on_open`; [viewport/document.gd](../viewport/document.gd):`on_saved` (matches normalized model path; monotonically advances saved revision; clears `save_error`), `on_save_failed` (sets `save_error`, the message without the exception's name), `on_save_check` (a difference sets `save_error` and goes to the mismatch log), `on_outside_save`.
+Producer/consumer: [worker/serve.py](../worker/serve.py):`save_pending`, `Worker.hold`, `Worker.handle`; [viewport/main.gd](../viewport/main.gd):`_on_worker`; [viewport/history.gd](../viewport/history.gd):`_on_worker`; [viewport/model_files.gd](../viewport/model_files.gd):`on_open_reply`; [viewport/document.gd](../viewport/document.gd):`on_saved` (matches normalized model path; monotonically advances saved revision; clears `save_error`), `on_save_failed` (sets `save_error`, the message without the exception's name), `on_save_check` (a difference sets `save_error` and goes to the mismatch log), `on_outside_save`.
 
 ### Generic request errors
 

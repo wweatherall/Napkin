@@ -679,7 +679,7 @@ func _make_toolbar_hint(parent: Control, bar_color: Color) -> void:
 	_toolbar_note.resized.connect(_place_toolbar_hint)
 
 
-func make_ui(document, restore_history: Callable, action_label: Callable, amber: Color,
+func make_ui(document, restore_history: Callable, format_length: Callable, amber: Color,
 		affected: Callable, picture: Callable, status_label: Label) -> void:
 	dark = DisplayServer.is_dark_mode_supported() and DisplayServer.is_dark_mode()
 	for a in OS.get_cmdline_user_args():
@@ -802,18 +802,18 @@ func make_ui(document, restore_history: Callable, action_label: Callable, amber:
 	m.ui_tip.add_theme_stylebox_override("normal", tip)
 	m.ui_tip.visible = false
 	root.add_child(m.ui_tip)
-	_make_history(document, restore_history, action_label, amber, affected, picture, tip)
+	_make_history(document, restore_history, format_length, amber, affected, picture, tip)
 	update_toggles()
 
 
-func _make_history(document, restore: Callable, label: Callable, amber: Color,
+func _make_history(document, restore: Callable, format_length: Callable, amber: Color,
 		affected: Callable, picture: Callable, tip: StyleBoxFlat) -> void:
 	model_history_rail = ModelHistoryRail.new()
-	root.add_child(model_history_rail)
-	model_history_rail.configure(document, restore, label, Color(0.16, 0.17, 0.20), amber, tip)
 	model_history_panel = ModelHistoryPanel.new()
+	root.add_child(model_history_rail)
+	model_history_rail.configure(document, restore, model_history_panel.action_label, Color(0.16, 0.17, 0.20), amber, tip)
 	root.add_child(model_history_panel)
-	model_history_panel.configure(document, restore, label, icon_for, affected, picture,
+	model_history_panel.configure(document, restore, format_length, icon_for, affected, picture,
 		c(Color(0.14, 0.16, 0.19), Color(0.91, 0.92, 0.94)),
 		c(Color(0.96, 0.96, 0.97), Color(0.17, 0.17, 0.18)), amber, tip)
 	model_history_panel.size_changed.connect(_dock_history)

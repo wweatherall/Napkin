@@ -22,7 +22,7 @@ func run() -> void:
 	o.append({"id": "mv1", "type": "move", "targets": ["b1"], "vector": [0, 0, 100], "copy": true, "count": 39, "new_ids": copies})
 	m.ops = o
 	m.counters["r"] = 25; m.counters["pp"] = 25; m.counters["b"] = 40; m.counters["mv"] = 1
-	m.sync(); await harness._wait_confirm()
+	m.doc.sync(); await harness._wait_confirm()
 	await harness._view(Vector3(600, 300, 2000), -30, -20, 6.0)
 	await harness._frames(20)
 	var worst := []
@@ -32,7 +32,7 @@ func run() -> void:
 			"point": [120 + trial * 140, 140, 18]}}, "size": [20, 20]})
 		m.ops.append({"id": "pp%d" % n, "type": "push_pull", "target": {"rect": "r%d" % n}, "distance": -18})
 		m.counters["r"] = n; m.counters["pp"] = n
-		m.sync()
+		m.doc.sync()
 		var w := 0
 		var t := Time.get_ticks_usec()
 		while m.dirty or m.in_flight:

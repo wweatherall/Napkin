@@ -368,7 +368,7 @@ func _shortcut_drawings() -> void:
 	await harness._fresh("move_shortcut_drawings", [
 		{"id": "r1", "type": "circle", "plane": {"origin": [110, 65, 0], "normal": [0, 0, 1]}, "center": [12, -6], "radius": 37},
 		{"id": "r2", "type": "line", "plane": {"origin": [230, 80, 0], "normal": [0, 0, 1]}, "end": [320, 80, 0]}])
-	m._rebuild_rect_drafts()
+	m.pres.rebuild_history_drawings()
 	await harness._view(Vector3(210, 65, 0), 0, -82, 0.78)
 	m.set_tool("select")
 	await harness._click_at(centre + Vector3(17, 8, 0))
@@ -402,7 +402,7 @@ func _drawing_face_moves() -> void:
 	ops.append({"id": "ln1", "type": "line", "plane": {"on": {"body": "b1", "point": [15, 85, 18],
 		"normal": [0, 0, 1]}}, "end": [140, 85, 18]})
 	await harness._fresh("drawing_face_move", ops, true)
-	m._rebuild_rect_drafts()
+	m.pres.rebuild_history_drawings()
 	await harness._view(Vector3(80, 60, 18), 0, -80, 0.55)
 	var rid := harness.id("r2")
 	var board := harness.id("b1")
@@ -436,7 +436,7 @@ func _drawing_face_moves() -> void:
 	await harness._wait_wave()
 	var saved := m.model_path
 	await harness._fresh("drawing_face_move_other")
-	m.switch_model(saved)
+	m.files.switch_model(saved)
 	while not m.opened: await harness._frames(1)
 	await harness._wait_confirm()
 	harness._ok("Reopening confirms the detached owner even though the drawing is back on the face",
@@ -508,7 +508,7 @@ func _test_fitted_board_moves() -> void:
 	await harness._view(Vector3(100, 65, 40), -35, -30, 1.1)
 	var b1 := harness.id("b1")
 	var b2 := harness.id("b2")
-	var mismatch_log = m.history.mismatch_log
+	var mismatch_log = m.mismatch_log
 	mismatch_log.test_path = "user://test_h369_mismatches.jsonl"
 	mismatch_log._rows.clear()
 

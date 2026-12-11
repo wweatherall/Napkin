@@ -16,7 +16,7 @@ func run() -> void:
 	m.ops.append({"id": "r2", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [400, 0, 0]}, "size": [100, 100]})
 	m.ops.append({"id": "pp2", "type": "new_board", "target": {"rect": "r2"}, "distance": 50, "body": "b2"})
 	m.counters["r"] = 2; m.counters["pp"] = 2; m.counters["b"] = 2
-	m.sync(); await harness._wait_confirm()
+	m.doc.sync(); await harness._wait_confirm()
 	await harness._view(Vector3(250, 100, 20), -30, -35, 1.1)
 	m.set_tool("rect")
 	var mid := m.snap(m.pick(harness._screen_of(Vector3(150, 0, 18))), harness._screen_of(Vector3(150, 0, 18)))
@@ -60,7 +60,7 @@ func run() -> void:
 	# a real hole: rectangle on b2's top, pushed in to the back face -> a through cut FreeCAD keeps through (I24)
 	var rop := {"id": "r3", "type": "rect", "plane": {"on": {"body": "b2", "normal": [0, 0, 1], "point": [440, 40, 50]}}, "size": [20, 20]}
 	m.ops.append(rop); m._register_rect(rop); m.counters["r"] = 3
-	m.sync(); await harness._wait_confirm()
+	m.doc.sync(); await harness._wait_confirm()
 	m.set_tool("push")
 	push.click(harness._screen_of(Vector3(450, 50, 50), Vector2.ZERO))
 	push.mouse_moved(harness._screen_of(Vector3(450, 50, 2), Vector2.ZERO))
