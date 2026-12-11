@@ -1,6 +1,6 @@
 ### H456 — Window cleanup 2a: drafts come from the action for Rotate
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H452, H449) | For: medium, codex
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H449) | For: medium, codex
 
 Kind: refactor
 Brief effort: files_read=6 questions=0 revisions=0 full=true
