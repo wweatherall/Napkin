@@ -1024,3 +1024,7 @@
 ### 2026-12-11 15:00 — H476 (claude, e28f3a75-19ba-4710-a71a-f24cf4741647, first submit)
 - **How was working on this job in our code base?** The brief was clear. The mismatch record has no tolerance field, so I copied the 0.01 mm constant from mismatch_log.gd; storing it in the record would remove that copy.
 - **Any improvements you can think of?** A tool to print one tests-only quick lane (skipping feature runs) would speed tooling jobs further.
+
+### 2026-12-11 15:36 — H477 (claude, 9dd86ae6-499f-469b-abee-1f9e684d7fcc, first submit)
+- **How was working on this job in our code base?** The H261 timing patch rots every phase: it needed re-pointing by hand again and silently lost the undo mark when history.gd was deleted (run just timed out). A probe that fails loud on a missing mark would have saved a 10-minute rerun.
+- **Any improvements you can think of?** Make the frame probe's marks live in the app behind a FrameProbe autoload that main/presenter call at fixed named points, instead of a patch; then phases move code without breaking the probe (H467's suggestion).
