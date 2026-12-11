@@ -11,8 +11,12 @@ extends PanelContainer
 ## a row of step buttons that wraps (the shown step green, later grey, a broken one red); a click moves the green at
 ## once (`scrub_requested`) and the worker's answer redraws the board. While stepped back the panel says where a new cut goes (G13); a step FreeCAD can't
 ## build any more is red with its reason. Groups and drawings keep the read-only breadcrumb (`piece_history`).
+## A click runs the confirmation wave's look across the clicked button (H425, W01–W09): a green fill led by an amber
+## front, breathing while FreeCAD works (`step_wave`, drawn on a "wave" child of the button with the waves' timing),
+## then finishing green (`step_confirmed`), or turning red and fading back to a later step's grey (`step_refused`, the
+## reason in the notice).
 ## Entry points: display, message, format_length, evaluate_length, refresh_requested, edit_requested, select_requested,
-## scrub_requested, scrub_to, show_step, release_history.
+## scrub_requested, scrub_to, show_step, release_history, step_confirmed, step_refused.
 signal refresh_requested
 signal edit_requested(change: Dictionary)
 signal select_requested(action: String, body: String)
@@ -42,6 +46,12 @@ var history_notice: Label
 var history_steps: HFlowContainer        # H424: one button per step, wrapping when they don't fit
 var shown_step := 0                      # the step on show in the panel (moves at once when you scrub)
 var _held_body := ""                     # a scrub is on its way: keep the History block while FreeCAD catches up
+var step_wave := {}                      # H425: the clicked step's wave: body, step, from, state (pending/ok/rejected), p, ...
+var refusal := ""                        # H425: why FreeCAD refused the last click, shown in the notice until the next
+var amber := Color(0.95, 0.72, 0.3)      # the waves' amber ("new"): main hands over its draft colour
+const Waves := preload("res://waves.gd")
+const STEP_WAVE_DUR := 0.5               # seconds for the front to cross a button (begin_wave's shortest wave)
+const STEP_BAND := 0.18                  # the amber front's half-width, as a fraction of the button
 const ERROR_RED := Color(0.75, 0.1, 0.1)
 const LATER := Color(0.55, 0.55, 0.6)
 var rename_input: LineEdit
@@ -280,6 +290,10 @@ func _fill_history() -> void:
 	var broken: Array = steps.filter(func(st): return not st.get("valid", true))
 	if not broken.is_empty() and shown_step < n:
 		history_notice.text += "\n%s no longer fits: %s" % [broken[0].label, broken[0].get("error", "")]
+	if refusal != "":
+		history_notice.visible = true
+		history_notice.text = "✗ " + refusal + ("\n" + history_notice.text if shown_step < n else "")
+	var waving: bool = not step_wave.is_empty() and step_wave.body == str(data.get("body", "")) and step_wave.step <= n
 	for c in history_steps.get_children():
 		history_steps.remove_child(c)
 		c.queue_free()
@@ -289,12 +303,15 @@ func _fill_history() -> void:
 		b.name = "step%d" % (i + 1)
 		b.text = str(st.label)
 		b.add_theme_font_size_override("font_size", 11)
+		var wave_here: bool = waving and step_wave.step == i + 1
+		var filled := i + 1 == shown_step and not wave_here
 		for state in ["normal", "hover", "pressed", "focus"]:
-			b.add_theme_stylebox_override(state, _step_box(i + 1 == shown_step, state))
+			b.add_theme_stylebox_override(state, _step_box(filled, state, i + 1 == shown_step))
 		var detail := _fill(str(st.get("detail", "")), st.get("detail_mm", []))
 		b.tooltip_text = "%d. %s%s" % [i + 1, st.label, (": " + detail) if detail != "" else ""]
 		var later := i + 1 > shown_step
-		var colour := Color.WHITE if i + 1 == shown_step else LATER if later else Color(0, 0, 0, 0)
+		var colour := Color.WHITE if filled else LATER if later else Color(0, 0, 0, 0)
+		if wave_here and step_wave.state == "rejected" and not step_wave.get("fading", false): colour = Color.WHITE
 		if not st.get("valid", true):
 			colour = ERROR_RED if i + 1 != shown_step else colour
 			b.tooltip_text += "\nNo longer fits: %s" % st.get("error", "")
@@ -303,13 +320,16 @@ func _fill_history() -> void:
 				b.add_theme_color_override(key, colour)
 		b.set_meta("later", later)
 		b.set_meta("shown", i + 1 == shown_step)
+		b.set_meta("wave", step_wave.state if wave_here else "")
 		var step := i + 1
 		b.pressed.connect(func(): scrub_to(step))
 		history_steps.add_child(b)
+		if wave_here: _attach_wave(b)
 
 
-func _step_box(shown: bool, state: String) -> StyleBoxFlat:
-	"""A step button's face: the shown step filled green (SHOWN_STEP), the rest outlined only."""
+func _step_box(shown: bool, state: String, outlined := false) -> StyleBoxFlat:
+	"""A step button's face: the shown step filled green (SHOWN_STEP), the rest outlined only (green while its wave
+	runs, `outlined`)."""
 	var box := StyleBoxFlat.new()
 	box.set_corner_radius_all(4)
 	box.content_margin_left = 6
@@ -317,7 +337,7 @@ func _step_box(shown: bool, state: String) -> StyleBoxFlat:
 	box.content_margin_top = 1
 	box.content_margin_bottom = 1
 	box.set_border_width_all(1)
-	box.border_color = Palette.SHOWN_STEP if shown else Color(0.5, 0.5, 0.55, 0.6)
+	box.border_color = Palette.SHOWN_STEP if shown or outlined else Color(0.5, 0.5, 0.55, 0.6)
 	box.bg_color = Palette.SHOWN_STEP if shown else Color(0.5, 0.5, 0.55, 0.15 if state == "hover" else 0.0)
 	return box
 
@@ -332,6 +352,8 @@ func scrub_to(step: int) -> void:
 	var from := shown_step
 	shown_step = step
 	_held_body = str(data.get("body", ""))
+	refusal = ""
+	_start_wave(_held_body, step, from)
 	_fill_history()
 	scrub_requested.emit(_held_body, step, from)
 
@@ -341,12 +363,141 @@ func show_step(body: String, step: int) -> void:
 	if body != str(data.get("body", "")) or _steps().is_empty(): return
 	shown_step = clampi(step, 1, _steps().size())
 	_held_body = body
+	step_wave = {}
+	refusal = ""
+	set_process(false)
 	_fill_history()
 
 
 func release_history() -> void:
-	"""Another piece, or none: stop holding the History block."""
+	"""Another piece, or none: stop holding the History block (and its wave)."""
 	_held_body = ""
+	step_wave = {}
+	refusal = ""
+	set_process(false)
+
+
+# ---------------- the step button's wave (H425) ----------------
+func _start_wave(body: String, step: int, from: int) -> void:
+	"""The wave starts on the clicked button at once (G01) and runs to the waves' HOLD, then breathes."""
+	step_wave = {"body": body, "step": step, "from": from, "state": "pending", "p": 0.0, "v": 1.0 / STEP_WAVE_DUR,
+		"bphase": 0.0, "rt": -1.0}
+	set_process(true)
+
+
+func step_confirmed(body: String, step: int) -> void:
+	"""FreeCAD built the board at the clicked step: the front runs on and the button finishes green."""
+	if step_wave.get("body", "") != body or step_wave.get("step", -1) != step or step_wave.state != "pending": return
+	step_wave.state = "ok"
+	_mark_wave()
+
+
+func step_refused(body: String, step: int, why: String) -> void:
+	"""FreeCAD refused the clicked step (G10): the green goes back to where the board stayed at once, the clicked
+	button turns red and fades back to a later step's grey, and the notice says why."""
+	if step_wave.get("body", "") != body or step_wave.get("step", -1) != step: return
+	step_wave.state = "rejected"
+	step_wave.rt = 0.0
+	shown_step = int(step_wave.from)
+	refusal = why
+	_fill_history()
+
+
+func _mark_wave() -> void:
+	for b in history_steps.get_children():
+		if b.get_meta("wave", "") != "": b.set_meta("wave", step_wave.get("state", ""))
+
+
+func _attach_wave(b: Button) -> void:
+	var face := Control.new()
+	face.name = "wave"
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.set_anchors_preset(Control.PRESET_FULL_RECT)
+	face.show_behind_parent = true                    # under the button's outline and label
+	face.clip_contents = true
+	face.draw.connect(_draw_wave.bind(face))
+	b.add_child(face)
+
+
+func _process(delta: float) -> void:
+	if step_wave.is_empty():
+		set_process(false)
+		return
+	var w := step_wave
+	var v0 := 1.0 / STEP_WAVE_DUR
+	if w.state == "pending":
+		# as waves.gd: run, ease into HOLD, then glide between BREATH_LO and HOLD while FreeCAD works
+		var goal := Waves.HOLD
+		if w.bphase > 0.0:
+			var mid := (Waves.HOLD + Waves.BREATH_LO) * 0.5
+			goal = mid + (Waves.HOLD - mid) * cos(w.bphase)
+		var vdes := v0 * clampf((goal - w.p) / Waves.SLOW, -1.0, 1.0)
+		w.v += (vdes - w.v) * (1.0 - exp(-delta / Waves.TAU))
+		if w.bphase > 0.0 or absf(w.v) < 0.15 * v0: w.bphase += Waves.BREATH_W * delta
+	elif w.state == "ok":
+		w.v += (v0 - w.v) * (1.0 - exp(-delta / Waves.TAU_UP))
+		if w.p >= 1.0 + STEP_BAND:                 # the front has left the button: plain green from here
+			step_wave = {}
+			set_process(false)
+			_fill_history()
+			return
+	else:
+		w.rt += delta
+		if w.rt >= Waves.REJECT_DUR and not w.get("fading", false):   # the red is across: its label goes back too
+			w.fading = true
+			_fill_history()
+		if w.rt >= 2.0 * Waves.REJECT_DUR:          # red back across, then the fade to grey
+			step_wave = {}
+			set_process(false)
+			_fill_history()
+			return
+	w.p += w.v * delta if w.state != "rejected" else 0.0
+	for b in history_steps.get_children():
+		var face = b.get_node_or_null("wave")
+		if face != null: face.queue_redraw()
+
+
+func wave_look() -> Dictionary:
+	"""What the clicked button's wave shows now (tests, screenshots): its state, the fill colour behind the front,
+	the front's colour and where it is (0..1 across the button), and the red's strength while it fades."""
+	if step_wave.is_empty(): return {}
+	var w := step_wave
+	if w.state == "rejected":
+		var red := 1.0 if w.rt < Waves.REJECT_DUR else 1.0 - smoothstep(0.0, 1.0, (w.rt - Waves.REJECT_DUR) / Waves.REJECT_DUR)
+		return {"state": "rejected", "fill": ERROR_RED, "front": ERROR_RED,
+			"at": 1.0 - smoothstep(0.0, 1.0, minf(w.rt / Waves.REJECT_DUR, 1.0)), "red": red}
+	return {"state": w.state, "fill": Palette.SHOWN_STEP, "front": amber, "at": w.p, "red": 0.0}
+
+
+func _draw_wave(face: Control) -> void:
+	"""The clicked button's face: green behind an amber front (the edit wave's band), or a red front running back to
+	the start and then fading out to the later step's grey."""
+	var look := wave_look()
+	if look.is_empty(): return
+	var sz := face.size
+	var at: float = look.at
+	var box := StyleBoxFlat.new()
+	box.set_corner_radius_all(4)
+	if look.state == "rejected":
+		var red: Color = look.fill
+		red.a = look.red
+		box.bg_color = red
+		var reach := 1.0 - at                        # the red covers from the right back to its front
+		face.draw_style_box(box, Rect2(Vector2(sz.x * at, 0), Vector2(sz.x * reach, sz.y)))
+		return
+	box.bg_color = look.fill
+	var x := clampf(at, 0.0, 1.0) * sz.x
+	if x > 0.5: face.draw_style_box(box, Rect2(Vector2.ZERO, Vector2(x, sz.y)))
+	var half := STEP_BAND * sz.x
+	var steps := 8
+	for k in steps:                                   # a soft amber band, strongest at the front
+		var u0 := -1.0 + 2.0 * k / steps
+		var u1 := -1.0 + 2.0 * (k + 1) / steps
+		var c: Color = look.front
+		c.a = exp(-pow((u0 + u1) * 0.5 * 1.6, 2.0)) * 0.95
+		var x0 := clampf(x + u0 * half, 0.0, sz.x)
+		var x1 := clampf(x + u1 * half, 0.0, sz.x)
+		if x1 > x0: face.draw_rect(Rect2(Vector2(x0, 0), Vector2(x1 - x0, sz.y)), c)
 
 
 func _name_input(event: InputEvent) -> void:
