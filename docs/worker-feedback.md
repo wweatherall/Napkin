@@ -869,3 +869,7 @@
 ### 2026-12-10 23:02 — H432 (claude, claude-ash-1210-223716, first submit)
 - **How was working on this job in our code base?** Clear brief; William's five bundles were one grid session, and the bundle's ops.json (rects at 10 mm steps, one crossing x=0) located both 'missing line' causes faster than the screenshots did.
 - **Any improvements you can think of?** READ_WILLIAMS_FEEDBACK.py could print the camera (target, yaw, pitch, dist) in State and fold repeated replay lines ('scrolled up x40'), so a view can be reproduced and the note isn't buried under 200 scroll lines.
+
+### 2026-12-10 23:30 — H431 (claude, h431-resume-1210-231810, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** The return notes were precise, and the rewritten brief made the one-writer design easy to follow; finding that derive_tree was already the right seed was satisfying. The surprise: my first window-side plant passed because I compared only the final tree; comparing at every sync caught it. Also, Document.oplog() hands out the live ops array, so FakeClient's stored requests mutate after sending; worth a line in test_document's FakeClient comment.
+- **Any improvements you can think of?** A shared 'run journal_file / plain-python worker code from a Godot test' helper in tests/worker_data.gd (temp-file argument passing, since argv JSON gets mangled), so the next P21 check between a .gd and a pure-python worker module is one call.
