@@ -1028,3 +1028,7 @@
 ### 2026-12-11 15:36 — H477 (claude, 9dd86ae6-499f-469b-abee-1f9e684d7fcc, first submit)
 - **How was working on this job in our code base?** The H261 timing patch rots every phase: it needed re-pointing by hand again and silently lost the undo mark when history.gd was deleted (run just timed out). A probe that fails loud on a missing mark would have saved a 10-minute rerun.
 - **Any improvements you can think of?** Make the frame probe's marks live in the app behind a FrameProbe autoload that main/presenter call at fixed named points, instead of a patch; then phases move code without breaking the probe (H467's suggestion).
+
+### 2026-12-11 16:18 — H480 (claude, c439615d-c550-41c2-834f-e84d5f2cc699, first submit)
+- **How was working on this job in our code base?** Brief was clear. coupling.json is empty ({}), so I used jobs.jsonl counts (55 and 51 changes) and phase-3-measure.md for the queue evidence.
+- **Any improvements you can think of?** Regenerate docs/metrics/coupling.json so split plans can cite files-changed-together; dependency_map.py takes no file argument, only callers/touches.
