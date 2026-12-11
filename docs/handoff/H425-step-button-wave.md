@@ -32,7 +32,9 @@ Touches: viewport/property_panel.gd, viewport/document.gd, viewport/main.gd, vie
 Request:
 1. **The wave on the clicked button.** A click runs the waves' look across the button's face at once (G01), breathes
    amber while FreeCAD works, and finishes green when the board reaches that step, or red when FreeCAD refuses it,
-   leaving the board where it was with the reason in the notice. Reuse `waves.gd`'s timing constants and the
+   leaving the board where it was with the reason in the notice. A red finish then fades back to the grey of a later
+   step (William, 2026-12-10: *"if it comes back red, it can just fade back to gray"*); the broken step keeps
+   H424's red label text and tooltip reason, as now. Use the waves' `REJECT_DUR` for the fade, or say why not. Reuse `waves.gd`'s timing constants and the
    palette's colours (amber is "new", red "rejects", `SHOWN_STEP` green); a shader on the button or a drawn fill is
    your choice, say which. Undo/redo moving the green needs no wave.
 2. **Clicks before an edit become one action.** When an ordinary op is added to the list while this visit's run of
@@ -44,7 +46,8 @@ Request:
 What can fail:
 - A click shows amber on that button before FreeCAD answers, then green (`Check: viewport/tests/quick/properties.gd`).
 - Going forward past a broken step: the button ends red, the board stays at the step before, the notice names the
-  reason (`Check: viewport/tests/quick/properties.gd`). Plant the fault first (no red on refusal): it must fail.
+  reason, then the red fades back to grey (`Check: viewport/tests/quick/properties.gd`). Plant the fault first (no
+  red on refusal): it must fail.
 - "click 3, click 2, cut, click 1, leave": ⌘Z ×3 takes back click 1, the cut (its ops), then 2→4 in one
   (`Check: viewport/tests/quick/properties.gd`).
 - H424's existing `board_history` checks still pass.
