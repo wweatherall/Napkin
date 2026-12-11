@@ -982,3 +982,7 @@
 ### 2026-12-11 09:15 — H467 (claude, claude-walnut-1211-090120, first submit)
 - **How was working on this job in our code base?** Clear and well grouped; checking each point against main was quick. The best find came from the logs rather than the code: scanning recent temp feature logs showed which tests had ever passed with a SCRIPT ERROR, which made the runner fix safe to make.
 - **Any improvements you can think of?** The mismatch step would go faster with a one-line diff per record (max abs difference per bound vs the tolerance) printed by job.py mismatches, rather than raw JSON to compare by eye.
+
+### 2026-12-11 13:14 — H469 (claude, claude-cherry-1211-125856, first submit)
+- **How was working on this job in our code base?** Brief was clear. Quick runner is quicktest.sh --section rotate; RUN_ONE_TEST.sh times out on quick files.
+- **Any improvements you can think of?** Name quicktest.sh --section <name> in the reading path for viewport/tests/quick files.
