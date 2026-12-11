@@ -65,8 +65,7 @@ func run() -> void:
 				size_box = row.get_child(1)
 		harness._ok("the %s size box is there" % "XYZ"[axis], size_box != null)
 		if size_box == null: continue
-		size_box.text = ["150", "80", "25"][axis]
-		size_box.text_submitted.emit(size_box.text)
+		await harness._type_in_field(size_box, ["150", "80", "25"][axis])
 		await harness._wait_confirm()
 		await harness._wait_properties()
 		harness._ok("Return in the %s size box sets that size" % "XYZ"[axis], is_equal_approx(float(harness._bodies().b1.volume_mm3), sized[axis]), harness._bodies().b1.volume_mm3)
@@ -74,6 +73,7 @@ func run() -> void:
 		await harness._wait_confirm()
 		await harness._wait_properties()
 	await _leave_applies()
+	await _inline_grid()
 	var fit_scene :=harness._plank(1, Vector3.ZERO, Vector3(100,50,20))
 	var target_board := harness._plank(2, Vector3(-20,-10,100), Vector3(150,80,10))
 	var tilt := Vector3(0.32,0,0.9474).normalized()
@@ -1039,6 +1039,54 @@ func _x_box() -> LineEdit:
 	return null
 
 
+func _grid_row(axis: int) -> HBoxContainer:
+	var panel = m.properties_panel
+	for row in panel.summary.get_children():
+		if row is HBoxContainer and row.get_child_count() >= 2 and row.get_child(0) is Label and row.get_child(0).text == "XYZ"[axis]:
+			return row
+	return null
+
+
+func _inline_grid() -> void:
+	"""H448: a plain board's inline grid, typed into for real: a size, then a position beside it, each one undo step."""
+	var panel = m.properties_panel
+	m.sel.set_selection([harness.id("b1")])
+	await harness._wait_properties()
+	var row := _grid_row(1)
+	var size_box: LineEdit = row.get_child(1) if row != null else null
+	var position_box: LineEdit = row.get_child(2) if row != null and row.get_child(2) is LineEdit else null
+	harness._ok("grid: the plain board shows its Y size and position side by side", size_box != null and position_box != null,
+		row.get_children().map(func(c): return c.get_class()) if row != null else null)
+	if position_box == null: return
+	var ops_before: int = m.ops.size()
+	await harness._type_in_field(size_box, "80 mm")
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	var volume := float(harness._bodies().get("b1", {}).get("volume_mm3", 0.0))
+	harness._ok("grid: typing 80 mm and Return in the Y size sets it", is_equal_approx(volume, 160000.0)
+		and m.ops.size() == ops_before + 1, [volume, m.ops.size() - ops_before])
+	if m.ops.size() != ops_before + 1: return       # nothing to undo: undo would take back the board itself
+	m.undo()
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	row = _grid_row(1)
+	position_box = row.get_child(2)
+	var before: Array = harness._bbox(harness.id("b1"))
+	var was: float = panel._parse_mm(position_box.text)
+	await harness._type_in_field(position_box, "%d" % int(was + 30.0))
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	var after: Array = harness._bbox(harness.id("b1"))
+	harness._ok("grid: typing a Y position and Return moves the board along Y only",
+		after.size() == 6 and is_equal_approx(after[1] - before[1], 30.0) and is_equal_approx(after[0], before[0])
+		and m.ops.back().get("type", "") == "property_edit", [before, after, m.ops.back()])
+	m.undo()
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	var back: Array = harness._bbox(harness.id("b1"))
+	harness._ok("grid: undo puts the board back", back.size() == 6 and range(6).all(func(i): return is_equal_approx(back[i], before[i])), back)
+
+
 func _leave_applies() -> void:
 	"""H442: clicking out of a field applies a changed value as Enter does; unchanged does nothing; Esc puts it back."""
 	var box := _x_box()
@@ -1046,9 +1094,7 @@ func _leave_applies() -> void:
 	if box == null: return
 	var empty_spot := Vector3(400, 400, 0)          # well clear of the 100 x 50 board
 	var ops_before: int = m.ops.size()
-	box.grab_focus()
-	box.text = "150"
-	await harness._click_at(empty_spot)
+	await harness._type_in_field(box, "150", "click", empty_spot)
 	harness._ok("leave: clicking the view takes focus from the field", not box.has_focus())
 	await harness._wait_confirm()
 	await harness._wait_properties()
@@ -1061,17 +1107,14 @@ func _leave_applies() -> void:
 	await harness._wait_properties()
 	box = _x_box()
 	ops_before = m.ops.size()
-	box.grab_focus()
-	await harness._click_at(empty_spot)
+	await harness._type_in_field(box, "", "click", empty_spot)
 	await harness._frames(2)
 	harness._ok("leave: in and out without a change is no op", m.ops.size() == ops_before and not box.has_focus(), m.ops.size())
 	m.sel.set_selection([harness.id("b1")])
 	await harness._wait_properties()
 	box = _x_box()
 	var shown := box.text
-	box.grab_focus()
-	box.text = "170"
-	await harness._key(KEY_ESCAPE)
+	await harness._type_in_field(box, "170", "esc")
 	await harness._frames(2)
 	harness._ok("leave: Esc puts the old value back", box.text == shown, [box.text, shown])
 	harness._ok("leave: Esc applies nothing", m.ops.size() == ops_before, m.ops.size())
@@ -1083,8 +1126,7 @@ func _leave_applies() -> void:
 		panel._name_input(dbl)
 		harness._ok("leave: double-click opens the rename box", panel.rename_input.visible and panel.rename_input.has_focus())
 		ops_before = m.ops.size()
-		panel.rename_input.text = "Shelf"
-		await harness._click_at(empty_spot)
+		await harness._type_in_field(panel.rename_input, "Shelf", "click", empty_spot)
 		await harness._wait_confirm()
 		harness._ok("leave: clicking out of rename renames", m.ops.size() == ops_before + 1 and str(m.ops.back().get("type", "")) == "rename" \
 			and str(m.ops.back().get("label", "")) == "Shelf", m.ops.back())
