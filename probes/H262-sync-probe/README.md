@@ -8,3 +8,8 @@ tworker.py wraps the worker's functions by name; when export's parts move, move 
 `row_of`/`row_sources`, ghosts, ties, `level_paths`; `world_shape` is a classmethod now). H262's PROBE_FIX patch went
 into the app with H265. res_base_*/res_fix_* are H262's client-side files (their worker logs weren't kept);
 res_now_* and worker_now_* are H452's.
+H464 (three caches): res_before_*/worker_before_* are main at f217921f, res_after_*/worker_after_* the branch, both on a
+fresh source200.FCStd; `python3 table.py before_a,before_b` and `after_a,after_b`. The `paths` timer now wraps
+`Session.level_paths` (H464's memo), so it counts building `ModelNames` too: about 30 ms on a changing sync, where the
+old `ModelNames.paths` timer showed 17 and the constructor went uncounted. `sync ties` is inside `undo+rc`; `grain` is
+`grain_world` plus `grain_key`.

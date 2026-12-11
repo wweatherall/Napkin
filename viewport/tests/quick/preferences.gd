@@ -135,8 +135,30 @@ func run() -> void:
 	_write(pref_path, "{\"tuning\": {\"TOOLBAR_ICON_PX\": 99}}\n")
 	await _until(func(): return m.ui_sync.text.contains("TOOLBAR_ICON_PX"))
 	harness._ok("TOOLBAR_ICON_PX out of range keeps 40", m.ui.icon_px == 40, m.ui_sync.text)
+
+	# AXIS_GAP_FRAC (H450; each write a different size from the one before: the poll compares mtime and size): a live edit re-gaps the negative axes at once; 0 is a solid axis; out of range is refused
+	var neg_x: MeshInstance3D = m.get_node_or_null("AxisNegX")
+	var gap_of := func() -> float:
+		return float((neg_x.mesh.surface_get_material(0) as ShaderMaterial).get_shader_parameter("gap_frac"))
+	harness._ok("the negative axis starts at the default gap 0.1", neg_x != null and is_equal_approx(gap_of.call(), 0.1),
+		gap_of.call() if neg_x != null else "no AxisNegX")
+	_write(pref_path, "{\"tuning\": {\"AXIS_GAP_FRAC\": 0.3}}\n")
+	await _until(func(): return is_equal_approx(gap_of.call(), 0.3))
+	harness._ok("live AXIS_GAP_FRAC 0.3 widens the axis gaps without a restart and reports it",
+		is_equal_approx(gap_of.call(), 0.3) and m.ui_sync.text.contains("AXIS_GAP_FRAC 0.3"),
+		[gap_of.call(), m.ui_sync.text])
+	_write(pref_path, "{\"tuning\": {\"AXIS_GAP_FRAC\": 0}}\n")
+	await _until(func(): return is_zero_approx(gap_of.call()))
+	harness._ok("AXIS_GAP_FRAC 0 gives a solid axis (the shader skips gaps at 0)", is_zero_approx(gap_of.call()),
+		gap_of.call())
+	_write(pref_path, "{\"tuning\": {\"AXIS_GAP_FRAC\": 0.9}}\n")
+	await _until(func(): return m.ui_sync.text.contains("AXIS_GAP_FRAC"))
+	harness._ok("AXIS_GAP_FRAC out of range keeps 0", is_zero_approx(gap_of.call()), [gap_of.call(), m.ui_sync.text])
+
 	_write(pref_path, "{\"tuning\": {\"SNAP_PX\": 18, \"ZOOM_STEP\": 0.9}}\n")
-	await _until(func(): return m.ui.icon_px == 30)
+	await _until(func(): return is_equal_approx(Inference.snap_px, 18.0))
+	harness._ok("leaving AXIS_GAP_FRAC out puts the default gap back", is_equal_approx(gap_of.call(), 0.1),
+		gap_of.call())
 
 	# 6. Bad edit after a good one: last good values stay (not built-ins), status line says problem.
 	_write(pref_path, "{broken json")

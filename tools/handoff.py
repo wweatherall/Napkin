@@ -9,7 +9,11 @@ entry template; the lists of open and archived entries are printed here when ask
                                             section before "## Entry template") into its own file; an entry that has
                                             a file and was answered inline (on a branch made before T77) updates its
                                             file, if only responses were added
-  python3 tools/handoff.py check [H037 ...]  validate Touches (all open and queued entries by default)
+  python3 tools/handoff.py check [H037 ...]  validate Touches (all open and queued entries by default): a glob, a bare
+                                            name or a path that doesn't exist (not marked "(new)") is an error, exit 1;
+                                            for each brief not yet committed (or each named), also what
+                                            BUILD_THE_TOUCHES finds missing ("add or say why not") and the open jobs
+                                            it overlaps, the notes the commit would print after (H462)
   python3 tools/handoff.py fill --staged     add to each brief this commit adds what BUILD_THE_TOUCHES finds its
                                             Touches missing, with reasons (the pre-commit hook runs it on main)
   python3 tools/handoff.py overlaps          list files two open jobs both touch (P11; queued jobs don't count); exit 1 if any
@@ -375,6 +379,40 @@ def check_touches(root, ids=(), staged=False):
     return problems
 
 
+def uncommitted_briefs(root):
+    """File names of the open or queued briefs in docs/handoff/ that differ from HEAD (new, staged or edited)."""
+    out = _git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames", "--", FOLDER).stdout
+    names = []
+    for item in out.split("\0"):
+        path = item[3:]
+        if item[:2] == " D" or item[:2] == "D " or os.path.dirname(path) != FOLDER or not path.endswith(".md"):
+            continue
+        name = os.path.basename(path)
+        with open(os.path.join(root, path), encoding="utf-8") as f:
+            meta = next((l for l in f.read().splitlines() if l.startswith("Author:")), "")
+        if ID.match(name) and re.search(r"(?:^| \| )Status: (?:open|queued)(?=\s|$)", meta):
+            names.append(name)
+    return sorted(names, key=order)
+
+
+def notes_before_commit(root, names):
+    """Lines for these briefs (file names) that would otherwise come only after the commit (H462): what
+    missing_touches finds (the hook's fill_staged writes it in) and the open jobs each overlaps (P45)."""
+    lines = []
+    folder = os.path.join(root, FOLDER)
+    for name in names:
+        with open(os.path.join(folder, name), encoding="utf-8") as f:
+            missing = missing_touches(root, name, f.read())
+        if missing:
+            lines.append(f"{name}: Touches: add or say why not (\"(not <path>: why)\"): "
+                         + ", ".join(f"{p} ({why})" for p, why in missing))
+    ids = {ID.match(n)[0] for n in names}
+    for path, jobs in overlaps(root):
+        if ids & set(jobs):
+            lines.append(f"{path}: overlaps: {', '.join(jobs)} (run one after the other, or say | Builds on:)")
+    return lines
+
+
 TOUCHES_LINE = re.compile(r"(?ms)^Touches:(.*?)(?=\n\s*\n|\Z)")
 FILLED = "Added when it went on the board: "
 
@@ -520,7 +558,16 @@ def main():
         staged = args[1:] == ["--staged"]
         problems = check_touches(root, () if staged else args[1:], staged=staged)
         for problem in problems:
-            print(problem)
+            print(f"error: {problem}")
+        if not staged:      # the hook's check stays the path check; it runs fill, which prints the rest
+            wanted = set(args[1:])
+            names = ([n for n, _, _ in entries(root) if (m := ID.match(n)) and m[0] in wanted] if wanted
+                     else uncommitted_briefs(root))
+            for line in notes_before_commit(root, names):
+                print(line)
+            if not problems:
+                print(f"checked {len(names)} brief{'' if len(names) == 1 else 's'} not yet committed"
+                      if not wanted else "checked")
         sys.exit(bool(problems))
     elif args[:1] == ["fill"] and args[1:] == ["--staged"]:
         fill_staged(root)

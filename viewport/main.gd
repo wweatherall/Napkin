@@ -283,6 +283,8 @@ func _ready() -> void:
 	measure.status = status
 	pres.history_source_camera = cam
 	pres.bodies_root = bodies_root
+	pres.drafts_root = drafts_root
+	pres.profile_material = mat_rect
 	pres.history_document = doc
 	pres.history_affected = _history_affected
 	ui.make_ui(doc, restore_history, history.action_label, mat_draft.albedo_color,
@@ -743,7 +745,13 @@ func _edit_property(change: Dictionary) -> void:
 		change.erase("adding")
 		change["new_ids"] = made
 	elif sel.inspection_unit().is_empty() or change.body != selection[0]: return
-	doc.add_op(kind, change, false)
+	var prediction := {}
+	if change.has("rotation_draft"):
+		var placement: Dictionary = change.rotation_draft
+		change.erase("rotation_draft")
+		prediction = tools["rotate"].property_prediction(change, placement)
+	doc.add_op(kind, change, false, prediction)
+	if not prediction.is_empty(): pres.show_selection()
 	properties_panel.message("Applying property…")
 	sync()
 

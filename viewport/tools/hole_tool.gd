@@ -225,7 +225,6 @@ func commit(t: Dictionary) -> Dictionary:
 	op["face"] = {"body": t.body, "normal": Geo.arr3(t.n), "point": Geo.arr3(t.center)}
 	op["center"] = Geo.arr3(t.center)
 	if op.preset == "Custom": op.preset = ""
-	op = ctx.document.append(op)
 	var length: float = t.depth if sp.depth_type == "through" else sp.depth
 	var pieces := []
 	if length > 0.0:
@@ -237,8 +236,9 @@ func commit(t: Dictionary) -> Dictionary:
 			var copy := piece.duplicate()
 			copy.tris = sibling
 			pieces.append(copy)
-	ctx.view.present_draft(op, pieces, {"origin": t.center, "tris": ctx.model.triangles(t.body), "is_new": false,
-		"bodies": [t.body], "attach": "confirmed"})
+	var wave := {"origin": t.center, "tris": ctx.model.triangles(t.body), "is_new": false,
+		"bodies": [t.body], "attach": "confirmed"}
+	op = ctx.document.append(op, {"pieces": pieces, "wave": wave})
 	hover = {}
 	ctx.view.clear_preview()
 	ctx.view.clear_see_through()

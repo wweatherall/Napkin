@@ -741,8 +741,8 @@ func take_redo() -> Dictionary:
 	var child := model_history_tree.redo_child(model_history_tree.current)
 	if not model_history_tree.restorable(child): return {}
 	var entered := _select_history(child)
-	history_selected.emit(true)
 	_replay_predictions(entered)
+	history_selected.emit(true)
 	return ops.back()
 
 
@@ -751,9 +751,10 @@ func restore(node: String) -> bool:
 	_ensure_history()
 	if history_blocked() or node == model_history_tree.current or not model_history_tree.restorable(node): return false
 	var entered := _select_history(node)
-	history_selected.emit(false)
 	removed.emit()
 	_replay_predictions(entered)
+	# The journal redraw fills in older actions and applies consumption and drawing edits.
+	history_selected.emit(false)
 	sync()
 	return true
 

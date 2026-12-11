@@ -1,6 +1,6 @@
 ### H457 — Window cleanup 3a, part 1: opening and reloading leave history.gd for the document and model_files
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H453, H454, H455, H456) | For: medium, codex
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H454, H456) | For: medium, codex
 
 Kind: refactor
 Brief effort: files_read=8 questions=0 revisions=0 full=true

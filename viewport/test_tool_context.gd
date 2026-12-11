@@ -44,6 +44,11 @@ class DraftScene:
 	var line_scale := 1.0
 	var test_mode := true
 
+	func bind(pres: Presenter) -> void:
+		pres.m = self
+		pres.drafts_root = drafts_root
+		pres.profile_material = mat_rect
+
 
 class FakeAppearance:
 	var calls: Array
@@ -78,18 +83,6 @@ class CircleInference:
 	func ray(_screen: Vector2) -> Dictionary: return {"origin": ray_at + Vector3(0, 0, 500), "direction": Vector3(0, 0, -1)}
 	func snap_radius() -> float: return 10.0
 	func cursor() -> Vector2: return Vector2.ZERO
-
-
-class ProfilePresenter:
-	## Circle's presenter stand-in: the real circle_geometry, register_rect recorded (no Main to draw with).
-	var real
-	var rects := {}
-	var registered: Array = []
-	func circle_geometry(c: Vector3, n: Vector3, r: float) -> Dictionary: return real.circle_geometry(c, n, r)
-	func register_rect(o: Dictionary) -> void:
-		registered.append(o.duplicate(true))
-		rects[o["id"]] = {"tris": PackedVector3Array(), "n": Vector3(0, 0, 1), "on": "board-under", "pts": PackedVector3Array(), "kind": o["type"]}
-		o["radius"] = -1.0
 
 
 class FakeMeasure:
@@ -131,7 +124,7 @@ const ALLOW := {
 	"document": ["next_id", "op", "is_last", "append", "begin_amend", "remove", "sync"],
 	"view": ["preview", "mirror_preview", "clear_preview", "marker", "hide_marker", "guides", "clear_guides",
 			 "dashed", "clear_dashed", "preview_guide", "selection_box", "clear_selection_box", "face_highlight",
-			 "clear_face_highlight", "register_profile", "register_line", "present_draft", "linked_push_geometry", "see_through", "clear_see_through"],
+			 "clear_face_highlight", "register_line", "present_draft", "linked_push_geometry", "see_through", "clear_see_through"],
 	"ui": ["typed_text", "clear_typed", "format_length", "refresh_measurements", "refresh_tip", "clear_rejection", "show_rejection", "refresh_hint", "show_status", "tool_active", "new_board", "pick_list", "profile_strip", "option_strip", "profile_editor"],
 	"paint": ["current_name", "apply"],
 }
@@ -378,7 +371,7 @@ func _initialize() -> void:
 	var overlay := MeshInstance3D.new(); var overlay_lines := MeshInstance3D.new(); made.append(overlay); made.append(overlay_lines)
 	var scene := DraftScene.new()
 	made.append(scene.drafts_root); made.append(scene.bodies_root)
-	pres.m = scene
+	scene.bind(pres)
 	var mats := {"hover": StandardMaterial3D.new(), "profile": StandardMaterial3D.new()}
 	var vparts: Dictionary = t["parts"].duplicate()
 	vparts.merge({"overlay": overlay, "overlay_lines": overlay_lines, "materials": mats,
@@ -535,10 +528,9 @@ func _initialize() -> void:
 
 	# Circle runs without Main too: centre click, radius from the ray, the op through the document (T88 step 3).
 	var cinfer := CircleInference.new()
-	var cpres := ProfilePresenter.new(); cpres.real = pres
 	var cparts: Dictionary = vparts.duplicate()
 	var cmeasure := FakeMeasure.new()
-	cparts.merge({"infer": cinfer, "pres": cpres, "measure": cmeasure}, true)
+	cparts.merge({"infer": cinfer, "measure": cmeasure}, true)
 	var circle = load("res://tools/circle_tool.gd").new()
 	circle.setup_context(ToolContext.new(cparts))
 	cinfer.hit = {"hit": true, "point": Vector3(10, 20, 0), "normal": Vector3(0, 0, 1), "body": "", "rect": ""}
@@ -557,9 +549,11 @@ func _initialize() -> void:
 	check("Circle commits one circle op through the document: next id, the exact radius, the plane",
 		doc.ops.size() == c_count + 1 and cop["type"] == "circle" and String(cop["id"]).begins_with("r")
 		and absf(cop["radius"] - 30.25) < 1e-4 and cop["plane"] == {"origin": [10.0, 20.0, 0.0], "normal": [0.0, 0.0, 1.0]}, cop)
-	check("Circle registers a copy as a profile, clears its preview and syncs", cpres.registered.size() == 1
-		and cpres.registered[0]["id"] == cop["id"] and cop["radius"] > 0 and overlay.mesh == null and overlay_lines.mesh == null
-		and doc.seq == c_seq + 1 and not circle.busy())
+	check("Circle's action draws its pickable profile, clears its preview and syncs",
+		pres.drafts.has(cop.id) and pres.rects.get(cop.id, {}).get("kind") == "circle"
+		and doc.model_history_tree.nodes[cop.id].has("prediction") and not cop.has("prediction")
+		and overlay.mesh == null and overlay_lines.mesh == null and doc.seq == c_seq + 1 and not circle.busy())
+	pres.rects[cop.id].on = "board-under"
 	cinfer.hit = {"hit": true, "point": Vector3(12, 22, 0), "normal": Vector3(0, 0, 1), "body": "", "rect": cop["id"]}
 	circle.click(Vector2.ZERO)
 	check("Circle on a drawn profile reads the profile's board through ctx.model", circle.busy() and circle.state["on"] == "board-under")
@@ -577,10 +571,9 @@ func _initialize() -> void:
 
 	# Rectangle uses the same context without Main, preserving its plane and signed dimension rules.
 	var rinfer := CircleInference.new()
-	var rpres := ProfilePresenter.new(); rpres.real = pres
 	var rmeasure := FakeMeasure.new()
 	var rparts: Dictionary = vparts.duplicate()
-	rparts.merge({"infer": rinfer, "pres": rpres, "measure": rmeasure}, true)
+	rparts.merge({"infer": rinfer, "measure": rmeasure}, true)
 	var rect = load("res://tools/rect_tool.gd").new()
 	rect.setup_context(ToolContext.new(rparts))
 	rinfer.hit = {"hit": false}
@@ -609,9 +602,11 @@ func _initialize() -> void:
 		doc.ops.size() == r_count + 1 and rop["type"] == "rect" and String(rop["id"]).begins_with("r")
 		and rop["size"] == [30.25, 40.125] and rop["corner"] == [0.0, 0.0]
 		and rop["plane"] == {"origin": [10.0, 20.0, 0.0], "normal": [0.0, 0.0, 1.0]}, rop)
-	check("Rectangle registers a profile copy, clears its preview and syncs",
-		rpres.registered == [rop] and not rop.has("radius") and not rect.in_gesture() and rect.busy()
-		and overlay.mesh == null and overlay_lines.mesh == null and doc.seq == r_seq + 1)
+	check("Rectangle's action draws its pickable profile, clears its preview and syncs",
+		pres.drafts.has(rop.id) and pres.rects.get(rop.id, {}).get("kind") == "rect"
+		and doc.model_history_tree.nodes[rop.id].has("prediction") and not rop.has("prediction")
+		and not rect.in_gesture() and rect.busy() and overlay.mesh == null and overlay_lines.mesh == null and doc.seq == r_seq + 1)
+	pres.rects[rop.id].on = "board-under"
 
 	# A tilted profile resolves its supporting board and preserves the drag quadrant for typed sizes.
 	rinfer.snap_at = null; rinfer.snap_kind = "grid"
@@ -781,7 +776,7 @@ func _test_push() -> void:
 	var client: FakeClient = t.client
 	var pres: Presenter = t.pres
 	var scene := DraftScene.new()
-	pres.m = scene
+	scene.bind(pres)
 	made.append(scene.drafts_root); made.append(scene.bodies_root)
 	var infer := PaintInference.new()
 	var parts: Dictionary = t.parts.duplicate()
@@ -792,8 +787,8 @@ func _test_push() -> void:
 	var normal := Vector3(0, 0, 1)
 	var plane := {"origin": [0, 0, 0], "normal": [0, 0, 1]}
 	var rect := {"id": "profile", "type": "rect", "plane": plane, "corner": [0, 0], "size": [10, 10]}
-	t.doc.ops.append(rect.duplicate(true))
-	ctx.view.register_profile(rect)
+	doc.ops.append(rect.duplicate(true))
+	pres.register_rect(rect)
 	var profile_node: Node = pres.drafts.profile
 	infer.hit = {"hit": true, "point": Vector3(4, 4, 0), "normal": normal, "rect": "profile", "body": ""}
 	push.click(Vector2.ZERO)
@@ -834,7 +829,8 @@ func _test_push() -> void:
 		var profile := rect.duplicate(true)
 		profile.id = id
 		profile.plane = {"on": {"body": board, "normal": [0, 0, 1], "point": [0, 0, 6.25]}}
-		t.doc.ops.append(profile); ctx.view.register_profile(profile)
+		doc.ops.append(profile)
+		pres.register_rect(profile)
 		infer.hit.rect = id
 		push.click(Vector2.ZERO)
 		push.typed(str(distance))
@@ -851,7 +847,8 @@ func _test_push() -> void:
 	push.click(Vector2.ZERO); push.typed("1")
 	check("a face push leaves the profile rejection armed", pres.draft_tests.reject_next and t.doc.ops.back().target.has("face"))
 	rect.id = "rejected-profile"
-	t.doc.ops.append(rect.duplicate(true)); ctx.view.register_profile(rect)
+	doc.ops.append(rect.duplicate(true))
+	pres.register_rect(rect)
 	infer.hit.rect = rect.id; infer.hit.body = ""; infer.hit.point.z = 0
 	push.click(Vector2.ZERO); push.typed("3")
 	var rejected: Dictionary = t.doc.ops.back()
@@ -883,7 +880,7 @@ func _test_move() -> void:
 	var t := make()
 	var scene := DraftScene.new()
 	var pres: Presenter = t.pres
-	pres.m = scene
+	scene.bind(pres)
 	made.append(scene.drafts_root); made.append(scene.bodies_root)
 	scene.overlay = MeshInstance3D.new()
 	scene.overlay_lines = MeshInstance3D.new()
@@ -968,7 +965,7 @@ func _test_profile_contracts() -> void:
 	var t := make()
 	var pres: Presenter = t.pres
 	var scene := DraftScene.new()
-	pres.m = scene
+	scene.bind(pres)
 	made.append(scene.drafts_root); made.append(scene.bodies_root)
 	var infer := CircleInference.new()
 	var measure := FakeMeasure.new()

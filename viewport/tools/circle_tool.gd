@@ -1,5 +1,6 @@
 extends "res://tools/tool.gd"
 const Palette := preload("res://palette.gd")
+const Profiles := preload("res://profiles.gd")
 const TiltPlane := preload("res://tilt_plane.gd")
 ## Circle (C): centre, then radius; the same click/drag gesture as Rectangle (I43).
 ##
@@ -145,8 +146,7 @@ func commit_circle(radius: float) -> void:
 	else:
 		plane = {"origin": Geo.arr3(state["origin"]), "normal": Geo.arr3(state["n"])}
 	var op := {"type": "circle", "plane": plane, "radius": radius}
-	op = ctx.document.append(op)
-	ctx.view.register_profile(op)      # shared loose-profile presentation and picking
+	ctx.document.append(op, {"profile": Profiles.circle_profile(op)})
 	reset()
 	ctx.view.clear_preview()
 	ctx.document.sync()

@@ -87,23 +87,16 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H449 | medium | **Done**: for review (codex) | Board rotation in Properties: three angles (FreeCAD's yaw, pitch, roll), drawn at once with Rotate's draft | [H449](docs/handoff/H449-board-rotation-three-axes.md) |  |
-| H450 | small | **Done**: for review (claude) | The negative axes' gaps as a live setting | [H450](docs/handoff/H450-axis-gap-setting.md) |  |
-| H451 | small | In progress (claude since 07:59) | Board history: a line through the step buttons shows their order | [H451](docs/handoff/H451-step-order-line.md) |  |
-| H453 | medium, Codex | In progress (codex since 08:01) | Window cleanup 2a: drafts come from the action for Rectangle, Circle and Polygon | [H453](docs/handoff/H453-drafts-profiles.md) |  |
-| H454 | medium, Codex | Queued | Window cleanup 2a: drafts come from the action for Line, Arc and Guide | [H454](docs/handoff/H454-drafts-lines.md) | H453 |
-| H455 | medium, Codex | **Ready** | Window cleanup 2a: drafts come from the action for Hole and Fillet | [H455](docs/handoff/H455-drafts-cuts.md) |  |
-| H456 | medium, Codex | Queued | Window cleanup 2a: drafts come from the action for Rotate | [H456](docs/handoff/H456-drafts-rotate.md) | H449 |
-| H457 | medium, Codex | Queued | Window cleanup 3a, part 1: opening and reloading leave history.gd for the document and model_files | [H457](docs/handoff/H457-history-gd-open-reload.md) | H453, H454, H455, H456 |
+| H454 | medium, Codex | In progress (codex since 08:45) | Window cleanup 2a: drafts come from the action for Line, Arc and Guide | [H454](docs/handoff/H454-drafts-lines.md) |  |
+| H456 | medium, Codex | **Ready** | Window cleanup 2a: drafts come from the action for Rotate | [H456](docs/handoff/H456-drafts-rotate.md) |  |
+| H457 | medium, Codex | Queued | Window cleanup 3a, part 1: opening and reloading leave history.gd for the document and model_files | [H457](docs/handoff/H457-history-gd-open-reload.md) | H454, H456 |
 | H458 | medium, Codex | Queued | Window cleanup 3a, part 2: replies go with their handlers, and history.gd goes | [H458](docs/handoff/H458-history-gd-goes.md) | H457 |
-| H459 | medium, Codex | Queued | Window cleanup 3b: the Properties panel gets a controller | [H459](docs/handoff/H459-properties-controller.md) | H458, H449, H451 |
-| H460 | small | **Ready** | Tooling: the integrator can take a job so the hopper won't send it | [H460](docs/handoff/H460-integrator-takes-a-job.md) |  |
-| H461 | small | Queued | Tooling: `job.py review <id>` prints everything the integrator reads before a merge | [H461](docs/handoff/H461-job-review.md) | H460 |
-| H462 | small | **Ready** | Tooling: the brief check names missing Touches before the commit, not after | [H462](docs/handoff/H462-overlap-before-commit.md) |  |
+| H459 | medium, Codex | Queued | Window cleanup 3b: the Properties panel gets a controller | [H459](docs/handoff/H459-properties-controller.md) | H458 |
+| H461 | small | **Done**: for review (claude) | Tooling: `job.py review <id>` prints everything the integrator reads before a merge | [H461](docs/handoff/H461-job-review.md) |  |
 | H463 | small | Queued | Tooling: the waiter wakes the integrator only for something new | [H463](docs/handoff/H463-waiter-wakes-on-new.md) | H461 |
-| H464 | medium | **Ready** | Worker: a sync that changes nothing, 133 ms → about 90 on 200 boards (three caches) | [H464](docs/handoff/H464-quiet-sync-caches.md) |  |
-| H465 | medium | **Ready** | Worker: why undo past the cache got 5 s slower (10.9 → 16.5 s), then make it faster (probe first) | [H465](docs/handoff/H465-undo-past-cache.md) |  |
-| H466 | small | Queued | Tooling: Touches suggested from callers and covering tests when a brief is numbered | [H466](docs/handoff/H466-touches-from-callers.md) | H462 |
+| H466 | small | In progress (claude since 08:51) | Tooling: Touches suggested from callers and covering tests when a brief is numbered | [H466](docs/handoff/H466-touches-from-callers.md) |  |
+| H467 | small | **Ready** | Worker feedback digest: 15 entries | [H467](docs/handoff/H467-feedback-digest.md) |  |
+| H468 | medium | **Ready** | Worker: undo into the history from before opening rebuilds from a saved checkpoint, and the replay skips scans with nothing to find | [H468](docs/handoff/H468-undo-past-cache-fix.md) |  |
 
 <!-- end of job table -->
 

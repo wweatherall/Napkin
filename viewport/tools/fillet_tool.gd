@@ -493,17 +493,15 @@ func typed(txt: String) -> void:
 		ctx.ui.show_rejection("%s: nothing %s. %s" % [name, "chamfered" if chamfer else "rounded", "; ".join(notes)])
 		return
 	var targets := fits.map(func(e): return {"body": e.body, "a": Geo.arr3(e.a), "b": Geo.arr3(e.b)})
-	var op: Dictionary
+	var action: Dictionary
 	if chamfer:
-		var body := {"type": "chamfer", "targets": targets, "size": r}
-		if spec.has("size2"): body.merge({"kind": "distances", "size2": spec.size2})
-		if spec.has("angle"): body.merge({"kind": "angle", "size2": spec.angle})
-		if flip: body["flip"] = true
-		op = ctx.document.append(body)
+		action = {"type": "chamfer", "targets": targets, "size": r}
+		if spec.has("size2"): action.merge({"kind": "distances", "size2": spec.size2})
+		if spec.has("angle"): action.merge({"kind": "angle", "size2": spec.angle})
+		if flip: action["flip"] = true
 	else:
-		op = ctx.document.append({"type": "fillet", "targets": targets, "radius": r})
-	if op.is_empty(): return
-	_present(op, fits, spec)
+		action = {"type": "fillet", "targets": targets, "radius": r}
+	if ctx.document.append(action, _edge_prediction(fits, spec)).is_empty(): return
 	reset()
 	if not notes.is_empty():
 		ctx.ui.show_status("%s: left out what won't fit. %s" % [name, "; ".join(notes)])
@@ -758,9 +756,7 @@ func _typed_profile(spec: Dictionary) -> void:
 			"profile": {"name": entry.name, "segments": entry.segments}}
 		if spec.has("size2"): body.merge({"width": spec.size, "depth": spec.size2})
 		else: body["size"] = spec.size
-		var op := ctx.document.append(body)
-		if op.is_empty(): return
-		_present_profile(op, g.edges, spec, entry)
+		if ctx.document.append(body, _profile_prediction(g.edges, spec, entry)).is_empty(): return
 	reset()
 	if not plan.notes.is_empty():
 		ctx.ui.show_status("%s: left out what doesn't take it. %s" % [name, "; ".join(plan.notes)])
@@ -783,7 +779,7 @@ func _profile_items(edges: Array, spec: Dictionary) -> Array:
 	return items
 
 
-func _present_profile(op: Dictionary, edges: Array, spec: Dictionary, entry: Dictionary) -> void:
+func _profile_prediction(edges: Array, spec: Dictionary, entry: Dictionary) -> Dictionary:
 	var body: String = edges[0].body
 	var tris := ctx.model.triangles(body)
 	var curve := Library.points(entry.segments)
@@ -792,7 +788,9 @@ func _present_profile(op: Dictionary, edges: Array, spec: Dictionary, entry: Dic
 	tris = profiled(tris, items, curve, profile == "add")
 	var pieces := [{"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": body, "replace": true}]
 	var first: Dictionary = edges[0]
-	ctx.view.present_draft(op, pieces, {"origin": (Vector3(first.a) + Vector3(first.b)) * 0.5, "tris": tris, "is_new": false, "bodies": [body], "attach": "drafts"})
+	var wave := {"origin": (Vector3(first.a) + Vector3(first.b)) * 0.5, "tris": tris,
+		"is_new": false, "bodies": [body], "attach": "drafts"}
+	return {"pieces": pieces, "wave": wave}
 
 
 static func profiled(tris: PackedVector3Array, items: Array, curve: PackedVector2Array, additive: bool) -> PackedVector3Array:
@@ -903,14 +901,13 @@ func _profile_cue(p: Dictionary) -> void:
 
 # ---------------- the draft (G01) ----------------
 
-func _present(op: Dictionary, edges: Array, spec: Dictionary) -> void:
+func _edge_prediction(edges: Array, spec: Dictionary) -> Dictionary:
 	var by_body := {}
 	for e in edges:
 		if not by_body.has(e.body): by_body[e.body] = []
 		by_body[e.body].append(e)
 	var pieces := []
 	var all := PackedVector3Array()
-	var origin := Vector3.ZERO
 	var r: float = spec.size
 	for body in by_body:
 		var tris := ctx.model.triangles(body)
@@ -931,8 +928,9 @@ func _present(op: Dictionary, edges: Array, spec: Dictionary) -> void:
 		pieces.append({"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": body, "replace": true})
 		all.append_array(tris)
 	var first: Dictionary = edges[0]
-	origin = (Vector3(first.a) + Vector3(first.b)) * 0.5
-	ctx.view.present_draft(op, pieces, {"origin": origin, "tris": all, "is_new": false, "bodies": by_body.keys(), "attach": "drafts"})
+	var wave := {"origin": (Vector3(first.a) + Vector3(first.b)) * 0.5, "tris": all,
+		"is_new": false, "bodies": by_body.keys(), "attach": "drafts"}
+	return {"pieces": pieces, "wave": wave}
 
 
 static func chamfered(tris: PackedVector3Array, items: Array) -> PackedVector3Array:

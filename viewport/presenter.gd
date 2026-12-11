@@ -52,6 +52,8 @@ const AXIS_LINE_PX := 1.75
 const DASH_PT := 8.0     # dashed lines (construction guides, dashed previews): dash and gap measured on
 const GAP_PT := 12.0     # screen, so they read as dashed at any zoom (William, 2026-12-06)
 const AXIS_GAP_FRAC := 0.1   # negative axes (H440): a gap this fraction of each ladder step wide on every round mark
+static var axis_gap_frac := AXIS_GAP_FRAC   # the live value: preferences.json AXIS_GAP_FRAC (H450); 0 = solid axes
+static var _gap_mat_refs: Array[WeakRef] = []   # every presenter's negative-axis materials, so a preference edit reaches them
 const GRID_EXTENT := 2000.0   # mm: legacy ground extent kept for reference
 const AXIS_EXTENT := 10000.0  # mm: axes run 10 m each way so they don't visibly end at normal zoom
 const AXIS_LINE_COLORS := [Color(0.85, 0.1, 0.1), Color(0.1, 0.65, 0.1), Color(0.1, 0.25, 0.9)]
@@ -128,6 +130,8 @@ var m                               # main.gd
 var sel                             # selection.gd: what to highlight, ghost and hide
 var appearance: Appearance
 var bodies_root: Node3D
+var drafts_root: Node3D
+var profile_material: Material
 var mismatch_log: MismatchLog       # supplied by Main for a live document
 
 var body_tris := {}                 # body id -> PackedVector3Array (model mm, 3 per tri)
@@ -291,13 +295,16 @@ func clear_face_highlight() -> void:
 
 
 func draw_prediction(op: Dictionary, prediction: Dictionary) -> void:
+	if prediction.has("profile"):
+		profiles.draw_profile(op, prediction.profile)
+		return
 	var visual_op: Dictionary = prediction.get("visual_op", op)
 	if visual_op != op: visual_op = visual_op.merged({"id": op.id}, true)
 	present_draft(visual_op, prediction.pieces, prediction.wave)
 
 
 func restore_predictions(steps: Array, state_key: String, prefix_key: String) -> void:
-	if shown_key == state_key and _states.has(state_key): return
+	if show_state(state_key): return
 	show_state(prefix_key)
 	for step in steps:
 		draw_prediction(step.op, step.prediction)
@@ -433,10 +440,23 @@ func _axis_gap_mat(color: Color) -> ShaderMaterial:
 	material.set_shader_parameter("color", color)
 	material.set_shader_parameter("width_px", AXIS_LINE_PX * m.line_scale)
 	material.set_shader_parameter("bias", m.overlay_bias)
-	material.set_shader_parameter("gap_frac", AXIS_GAP_FRAC)
+	material.set_shader_parameter("gap_frac", axis_gap_frac)
 	_axis_gap_mats.append(material)
+	_gap_mat_refs.append(weakref(material))
 	_set_axis_gaps(material)
 	return material
+
+
+## Set the negative axes' gap width (H450, preferences.json AXIS_GAP_FRAC): every live axis takes it at once.
+static func set_axis_gap_frac(frac: float) -> void:
+	axis_gap_frac = frac
+	var live: Array[WeakRef] = []
+	for ref in _gap_mat_refs:
+		var mat: ShaderMaterial = ref.get_ref()
+		if mat == null: continue
+		mat.set_shader_parameter("gap_frac", frac)
+		live.append(ref)
+	_gap_mat_refs = live
 
 
 func _set_axis_gaps(material: ShaderMaterial) -> void:
@@ -1039,11 +1059,11 @@ func register_rect(op: Dictionary) -> void:
 
 
 func circle_geometry(center: Vector3, normal: Vector3, radius: float) -> Dictionary:
-	return profiles.circle_geometry(center, normal, radius)
+	return Profiles.circle_geometry(center, normal, radius)
 
 
 func polygon_geometry(center: Vector3, normal: Vector3, radius: float, sides: int, toward := Vector3.ZERO) -> Dictionary:
-	return profiles.polygon_geometry(center, normal, radius, sides, toward)
+	return Profiles.polygon_geometry(center, normal, radius, sides, toward)
 
 
 func rebuild_rect_drafts(ops: Array, used: Dictionary) -> void:

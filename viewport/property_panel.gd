@@ -18,6 +18,8 @@ extends PanelContainer
 ## Right-click (or Control-click) a grey step: Apply just this step (H446, T323 stage 2): the step moves at once to
 ## just after the shown one and is shown (`apply_step`), its wave runs there, and FreeCAD makes it again on the board as
 ## it is (`apply_step_requested`); refused, it goes back to its place, red fading to grey, with the reason.
+## A thin line joins the step buttons in step order, wrapping as text reads (H451, `_draw_step_line`): green up to the shown
+## step, grey after; drawn by the flow container behind its buttons, so a wave never covers it.
 ## Entry points: display, message, format_length, evaluate_length, refresh_requested, edit_requested, select_requested,
 ## scrub_requested, apply_step_requested, scrub_to, apply_step, show_step, release_history, step_confirmed, step_refused.
 signal refresh_requested
@@ -279,10 +281,15 @@ func _make_history() -> void:
 	history_title = Label.new()
 	history_title.add_theme_font_size_override("font_size", 12)
 	history_box.add_child(history_title)
+	var steps_margin := MarginContainer.new()      # room for the step line's turns beside the first and last buttons
+	for side in ["margin_left", "margin_right"]: steps_margin.add_theme_constant_override(side, STEP_LINE_TURN + 1)
+	history_box.add_child(steps_margin)
 	history_steps = HFlowContainer.new()
-	history_steps.add_theme_constant_override("h_separation", 3)
-	history_steps.add_theme_constant_override("v_separation", 3)
-	history_box.add_child(history_steps)
+	history_steps.add_theme_constant_override("h_separation", 8)
+	history_steps.add_theme_constant_override("v_separation", 7)
+	history_steps.draw.connect(_draw_step_line)    # the container draws before its buttons: the line runs behind them
+	history_steps.sort_children.connect(history_steps.queue_redraw)   # a resize rewraps the buttons: the line follows
+	steps_margin.add_child(history_steps)
 	history_notice = Label.new()
 	history_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	history_notice.add_theme_font_size_override("font_size", 11)
@@ -368,6 +375,55 @@ func _fill_history() -> void:
 		if wave_here: _attach_wave(b)
 
 
+# ---------------- the step line (H451) ----------------
+const STEP_LINE_TURN := 4.0              # how far the line goes past a row's last button (and before the next row's first) to turn
+const STEP_LINE_WIDTH := 1.5
+
+
+func _step_links() -> Array:
+	"""The step line between the buttons, in step order, as text reads: along a row from one button's right side to the
+	next one's left, and at a row's end out past the last button, down into the gap between the rows, back to before
+	the next row's first button and into it. One entry per step after the first: {to (1-based step), points}."""
+	var buttons := history_steps.get_children().filter(func(c): return c is Button and not c.is_queued_for_deletion())
+	var links := []
+	for i in range(1, buttons.size()):
+		var a: Rect2 = buttons[i - 1].get_rect()
+		var b: Rect2 = buttons[i].get_rect()
+		var out := Vector2(a.end.x, a.get_center().y)
+		var into := Vector2(b.position.x, b.get_center().y)
+		var pts := PackedVector2Array([out])
+		if b.position.y > a.position.y + a.size.y * 0.5:     # b starts a new row
+			var gap_y := (a.end.y + b.position.y) * 0.5
+			pts.append_array([Vector2(out.x + STEP_LINE_TURN, out.y), Vector2(out.x + STEP_LINE_TURN, gap_y),
+				Vector2(into.x - STEP_LINE_TURN, gap_y), Vector2(into.x - STEP_LINE_TURN, into.y)])
+		pts.append(into)
+		links.append({"to": i + 1, "points": pts})
+	return links
+
+
+func step_line_points() -> PackedVector2Array:
+	"""The whole step line (tests): each button's left and right middle in step order, with the links' turns between."""
+	var buttons := history_steps.get_children().filter(func(c): return c is Button and not c.is_queued_for_deletion())
+	var pts := PackedVector2Array()
+	var links := _step_links()
+	for i in buttons.size():
+		var r: Rect2 = buttons[i].get_rect()
+		if i > 0: pts.append_array(links[i - 1].points.slice(1, -1))
+		pts.append_array([Vector2(r.position.x, r.get_center().y), Vector2(r.end.x, r.get_center().y)])
+	return pts
+
+
+func step_line_colour(to: int) -> Color:
+	"""The link into step `to`: the shown step's green up to it (the steps the board is built through), grey after; the
+	green as faint as the grey, so the line stays quiet beside the green button."""
+	return Color(Palette.SHOWN_STEP, Palette.STEP_LINE.a) if to <= shown_step else Palette.STEP_LINE
+
+
+func _draw_step_line() -> void:
+	for link in _step_links():
+		history_steps.draw_polyline(link.points, step_line_colour(link.to), STEP_LINE_WIDTH, true)
+
+
 func _step_keys() -> Array:
 	# The worker already includes the native feature's action stamps in its read-only fields.
 	var by_name := {}
@@ -413,7 +469,7 @@ func _step_box(shown: bool, state: String, outlined := false) -> StyleBoxFlat:
 	box.content_margin_top = 1
 	box.content_margin_bottom = 1
 	box.set_border_width_all(1)
-	box.border_color = Palette.SHOWN_STEP if shown or outlined else Color(0.5, 0.5, 0.55, 0.6)
+	box.border_color = Palette.SHOWN_STEP if shown or outlined else Palette.STEP_LINE
 	box.bg_color = Palette.SHOWN_STEP if shown else Color(0.5, 0.5, 0.55, 0.15 if state == "hover" else 0.0)
 	return box
 
@@ -910,10 +966,10 @@ func _build_summary() -> void:
 			picking_axis = i
 			result.text = "Click a face, edge or corner on another rectangular board · Esc cancels")
 		row.add_child(pick)
-	if inline_position:   # the whole board's Rotation goes with its Position (H441); the Position section is skipped
+	if inline_position:   # translations are in the grid above; the board angles follow them
 		for section in data.get("summary", {}).get("values", []):
 			for entry in section.fields if section.key == "position" else []:
-				if entry.key == "position.rotation": _add_value(entry, summary)
+				if entry.get("unit") == "deg": _add_value(entry, summary)
 	var actions := HBoxContainer.new()
 	summary.add_child(actions)
 	mode_picker = OptionButton.new()
@@ -1038,6 +1094,10 @@ func _add_value(entry: Dictionary, parent: VBoxContainer) -> void:
 	var change = entry.get("edit")
 	input.editable = change != null
 	input.tooltip_text = "Enter to apply" if change != null else "Read-only"
+	if entry.key.begins_with("position.") and entry.unit == "deg":
+		var axis: String = {"Yaw": "Z", "Pitch": "Y", "Roll": "X"}[entry.label]
+		input.tooltip_text = "%s about %s · degrees" % [entry.label, axis]
+		input.tooltip_text += "\nAt ±90° pitch, FreeCAD shows yaw as 0° and combines yaw and roll in the roll field."
 	row.add_child(input)
 	if entry.get("calculated", false):       # greyed with a dashed outline, and says what it comes from
 		input.add_theme_color_override("font_color", CALCULATED)
@@ -1065,8 +1125,8 @@ func _add_value(entry: Dictionary, parent: VBoxContainer) -> void:
 			input.tooltip_text = "Calculated %s · type to change %s" % [source.text,
 				"its row: it leaves the row" if str(change.get("type", "")) == "move" else "what it comes from"]
 	if change != null:
-		input.text_submitted.connect(func(text: String): submit_value(entry, text))
 		_apply_on_leave(input)
+		input.text_submitted.connect(func(text: String): submit_value(entry, text))
 
 
 func _input(event: InputEvent) -> void:
@@ -1095,6 +1155,12 @@ func _apply_on_leave(input: LineEdit) -> void:
 		if input.text != str(input.get_meta("applied")): input.text_submitted.emit(input.text))
 
 
+func rotation_snapshot() -> Dictionary:
+	for section in data.get("summary", {}).get("values", []):
+		if section.key == "position": return section.get("rotation", {})
+	return {}
+
+
 func submit_value(entry: Dictionary, text: String) -> void:
 	"""Every value goes back as one op: a property_edit (H285 step 5), a copy's typed position as a move out of
 	its row (the design's 'Take out of the row'), or a row's Number as an array_number (H292)."""
@@ -1118,6 +1184,15 @@ func submit_value(entry: Dictionary, text: String) -> void:
 		var vector := [0.0, 0.0, 0.0]
 		vector[int(change.axis)] = float(length.mm) - float(entry.value)
 		edit_requested.emit({"type": "move", "targets": [change.body], "vector": vector, "detach": true})
+		return
+	if entry.key.begins_with("position.") and entry.unit == "deg":
+		var degrees = Units.parse_angle(typed)
+		if degrees == null:
+			status.text = "Enter an angle in degrees or radians"
+			status.visible = true
+			return
+		edit_requested.emit({"body": data.body, "object": change.object, "property": change.property,
+			"value": degrees, "mode": "value", "expected": change.expected, "rotation_draft": rotation_snapshot()})
 		return
 	if length.get("ok", false): typed = String.num(float(length.mm), 9) + " mm"   # a bare number in the model's units (G06)
 	edit_requested.emit({"body": data.body, "object": change.object, "property": change.property,

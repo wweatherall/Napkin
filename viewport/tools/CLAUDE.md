@@ -29,11 +29,11 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
   `docs/specs/T88-tool-interface.md`): `ctx.pick` (inference: hit, snap, on_grid, point, axis, axis_dest,
   plane_dest, ray, project, cursor, grid), `ctx.model` (boards' triangles, feature edges, faces' triangles and edges, names, profiles, saved lines, drawn regions, stock frames, cuts),
   `ctx.selection` (ids, context, unit_of, set_ids, enter, ...), `ctx.document` (next_id, op, append, remove, sync),
-  `ctx.view` (preview, marker, guides, mirror_preview, selection box, face highlight, see-through lines, register_profile, present_draft: a committed draft's pieces and its wave), `ctx.ui` (typed text and clearing it,
+  `ctx.view` (preview, marker, guides, mirror_preview, selection box, face highlight, see-through lines, register_line, present_draft: a committed draft's pieces and its wave), `ctx.ui` (typed text and clearing it,
   measurements, tooltip, rejection note, New board, the pick list at the top of the view) and `ctx.paint` (`current_name`, `apply`; owned by `../appearance.gd`). Answers are copies; no adapter gives out
   Main, a node, a material or a cache map. Pure geometry is `Geo` (`../tool_geometry.gd`), preloaded in tool.gd.
 - Every tool gets only the context (A40, T88 step 6): no `m`, no `infer`, no Main preload; use only `ctx` and
-  `Geo`. Push/Pull (H079) is the worked example of a tool that commits drafts, Move (H083) of one with mirror
+  pure geometry helpers. Push/Pull (H079) is the worked example of a tool that commits drafts, Move (H083) of one with mirror
   previews and guides. Snap only through inference (`ctx.pick`): one snapping engine for every tool (I03b).
 - `mouse_moved`, `click`, `double_click`, `release` (a press-and-drag ends here), `key(e)` (keys the tool handles
   itself; return true when handled), `typed(txt)` (a value from the measurements box, after Return), `reset()`
@@ -58,9 +58,11 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
 ## Making an action
 1. Build the op with its `type` and geometry references (`{body, normal, point}`, A03). Allocate any new board
    or assembly IDs with `ctx.document.next_id("b")` or `next_id("a")`. The document allocates the op ID.
-2. Push/Pull and Move pass `{"pieces": pieces, "wave": wave}` as the second argument to `ctx.document.append`.
-   The presenter draws it at once, and the document keeps it with the action for redo and History restore.
-   Other tools use the op returned by `ctx.document.append(op)` to register their drawing or call
+2. Rectangle, Circle and Polygon pass `{"profile": profile}` to `ctx.document.append`. The pure geometry builders in
+   `profiles.gd` also read the journal's dimensions on reopen and reload. Push/Pull, Move, Hole and the Fillet variants pass
+   `{"pieces": pieces, "wave": wave}`. The presenter draws the prediction at once, and the document keeps it with the
+   action for redo and History restore. Other tools use the op returned by `ctx.document.append(op)` to draw, with
+   `ctx.view.register_line(op)` or
    `ctx.view.present_draft(op, pieces, wave)`. Clear the tool's state and overlays, then call
    `ctx.document.sync()`. FreeCAD confirms the action later.
 3. The worker needs a matching `op_<type>` (worker/CLAUDE.md); the window needs the op's ID prefix in

@@ -74,6 +74,7 @@ func run() -> void:
 		await harness._wait_properties()
 	await _leave_applies()
 	await _inline_grid()
+	await _board_angles()
 	var fit_scene :=harness._plank(1, Vector3.ZERO, Vector3(100,50,20))
 	var target_board := harness._plank(2, Vector3(-20,-10,100), Vector3(150,80,10))
 	var tilt := Vector3(0.32,0,0.9474).normalized()
@@ -875,7 +876,91 @@ func _board_history() -> void:
 	harness._ok("⌘Z: the clicks 4 -> 2 in one (4 of 4)", _at_step() == 4 and m.ops.size() == base, _at_step())
 	await _board_history_refused()
 	await _board_history_apply()
+	await _step_line()
 	panel.hide()
+
+
+const STEP_LABELS := ["Rectangle & Pull", "Circle cut", "Rectangle cut", "Fillet", "Hole", "Chamfer", "Rectangle cut"]
+
+
+func _show_steps(panel, n: int, at: int) -> void:
+	"""The step buttons for `n` made-up steps, shown at `at` (only the buttons and their line are looked at)."""
+	var steps := []
+	for i in n: steps.append({"label": STEP_LABELS[i % STEP_LABELS.size()], "feature": "none%d" % i})
+	panel.data.summary.steps = steps
+	panel.data.summary.step = at
+	panel._fill_history()
+	await harness._frames(2)
+
+
+func _rows(panel) -> Array:
+	"""The step buttons' row tops, top to bottom."""
+	var tops := []
+	for b in panel.history_steps.get_children():
+		if not int(b.position.y) in tops: tops.append(int(b.position.y))
+	return tops
+
+
+func _line_through_buttons(panel) -> String:
+	"""'' if the step line passes through every button's left then right middle, in step order; else what's wrong."""
+	var pts: PackedVector2Array = panel.step_line_points()
+	var at := -1
+	for b in panel.history_steps.get_children():
+		var r: Rect2 = b.get_rect()
+		for p in [Vector2(r.position.x, r.get_center().y), Vector2(r.end.x, r.get_center().y)]:
+			var k := -1
+			for j in range(at + 1, pts.size()):
+				if pts[j].distance_to(p) < 0.5: k = j; break
+			if k < 0: return "%s: %s not on the line after point %d" % [b.name, p, at]
+			at = k
+	# and between two buttons the line never crosses one (it runs behind them, so it may only touch their sides)
+	for link in panel._step_links():
+		for j in link.points.size() - 1:
+			for t in range(1, 20):
+				var p: Vector2 = link.points[j].lerp(link.points[j + 1], t / 20.0)
+				for b in panel.history_steps.get_children():
+					if b.get_rect().grow(-1.0).has_point(p): return "the link into step %d crosses %s" % [link.to, b.name]
+	return ""
+
+
+func _step_line() -> void:
+	"""H451: a thin line joins the step buttons in step order, reading like text when they wrap: green up to the shown
+	step, grey after; it follows a resize, and a running wave doesn't cover it (it's drawn outside the buttons)."""
+	var panel = m.properties_panel
+	var keep: Dictionary = panel.data.summary.duplicate(true)
+	var keep_refusal: String = panel.refusal
+	panel.refusal = ""
+	await _show_steps(panel, 11, 5)
+	var rows := _rows(panel)
+	harness._ok("11 steps wrap onto three rows", rows.size() == 3, [rows, panel.history_steps.size])
+	var wrong := _line_through_buttons(panel)
+	harness._ok("11 steps on three rows: the line passes through every button in order", wrong == "", wrong)
+	var links: Array = panel._step_links()
+	harness._ok("the line is green into the shown step and grey after it", links.size() == 10
+		and panel.step_line_colour(5) == Color(Palette.SHOWN_STEP, Palette.STEP_LINE.a) and panel.step_line_colour(6) == Palette.STEP_LINE
+		and links[3].to == 5, links.map(func(l): return l.to))
+	await harness._shot("step_line_11")
+	await _show_steps(panel, 3, 2)
+	harness._ok("3 steps: one row, two links", _rows(panel).size() == 1 and panel._step_links().size() == 2
+		and _line_through_buttons(panel) == "", _rows(panel))
+	await harness._shot("step_line_3")
+	await _show_steps(panel, 20, 20)
+	wrong = _line_through_buttons(panel)
+	harness._ok("20 steps: the line passes through every button in order", wrong == "" and _rows(panel).size() >= 4, [wrong, _rows(panel)])
+	await harness._shot("step_line_20")
+	# a wider panel rewraps the buttons: the line follows (narrower is held up by the fields' own widths)
+	var before := _rows(panel).size()
+	var keep_left: float = panel.offset_left
+	panel.offset_left = keep_left - 160
+	await harness._frames(3)
+	wrong = _line_through_buttons(panel)
+	harness._ok("widened, the buttons take fewer rows and the line follows", _rows(panel).size() < before and wrong == "",
+		[before, _rows(panel).size(), wrong])
+	panel.offset_left = keep_left
+	panel.data.summary = keep
+	panel.refusal = keep_refusal
+	panel._fill_history()
+	await harness._frames(2)
 
 
 func _board_history_refused() -> void:
@@ -1085,6 +1170,102 @@ func _inline_grid() -> void:
 	await harness._wait_properties()
 	var back: Array = harness._bbox(harness.id("b1"))
 	harness._ok("grid: undo puts the board back", back.size() == 6 and range(6).all(func(i): return is_equal_approx(back[i], before[i])), back)
+
+
+func _board_angles() -> void:
+	var panel = m.properties_panel
+	var yaw := panel.summary.get_node_or_null("value_position_yaw/input") as LineEdit
+	var pitch := panel.summary.get_node_or_null("value_position_pitch/input") as LineEdit
+	var roll := panel.summary.get_node_or_null("value_position_roll/input") as LineEdit
+	harness._ok("Position shows editable Yaw, Pitch and Roll", [yaw, pitch, roll].all(
+		func(input): return input != null and input.editable and input.text.ends_with("°") and is_zero_approx(float(input.text.trim_suffix("°")))))
+	if yaw == null or pitch == null or roll == null: return
+	var bid: String = harness.id("b1")
+	var before: Array = harness._bbox(bid)
+	var count: int = m.ops.size()
+	var presenter = m.pres
+	m.test_delay_ms = 700
+	await harness._type_in_field(yaw, "90")
+	var oid: String = m.ops.back().id
+	var turned := [25.0, -25.0, 0.0, 75.0, 75.0, 20.0]
+	var pending: Dictionary = presenter.op_waves.get(oid, {})
+	var drawn := _displayed_bounds(presenter.body_tris.get(bid, PackedVector3Array()))
+	harness._ok("Yaw draws its turned board and starts the amber wave before FreeCAD answers",
+		m.in_flight and m.ops.size() == count + 1 and pending.get("state") == "pending"
+		and presenter.drafts.has(oid) and _same_bounds(drawn, turned) and _same_bounds(harness._bbox(bid), before),
+		[drawn, pending.get("state"), m.in_flight, m.ops.size() - count])
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	harness._ok("FreeCAD confirms the same turned bounds and Yaw reads 90°",
+		_same_bounds(harness._bbox(bid), turned) and is_equal_approx(float(_value(panel, "position/position.yaw").get("value", 0.0)), 90.0),
+		[harness._bbox(bid), _value(panel, "position/position.yaw")])
+	if m.ops.size() != count + 1: return
+	pitch = panel.summary.get_node("value_position_pitch/input")
+	roll = panel.summary.get_node("value_position_roll/input")
+	await harness._type_in_field(pitch, "0.5 rad", "")
+	roll.grab_focus()
+	oid = m.ops.back().id
+	var pitched: Array = _displayed_bounds(presenter.body_tris.get(bid, PackedVector3Array()))
+	harness._ok("Leaving Pitch applies a second turned draft without undoing Yaw",
+		m.in_flight and m.ops.size() == count + 2 and presenter.drafts.has(oid) and not _same_bounds(pitched, turned))
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	var placement: Dictionary = panel.rotation_snapshot()
+	var angles: Array = placement.get("angles", [0.0, 0.0, 0.0])
+	harness._ok("FreeCAD confirms the compound draft and keeps the other two angle values",
+		_same_bounds(harness._bbox(bid), pitched, 0.011) and is_equal_approx(angles[0], 90.0)
+		and is_equal_approx(angles[1], rad_to_deg(0.5)) and is_zero_approx(angles[2]),
+		[harness._bbox(bid), pitched, angles])
+	if m.ops.size() != count + 2: return
+	m.undo()
+	await harness._wait_confirm()
+	m.undo()
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	harness._ok("Undo restores the board's original bounds after editing both angles", _same_bounds(harness._bbox(bid), before))
+	await _angle_refusal(presenter)
+
+
+func _angle_refusal(presenter) -> void:
+	var fitted_scene := harness._plank(1, Vector3(-100, 0, 200), Vector3(120, 60, 20))
+	fitted_scene.append_array(harness._plank(2, Vector3(0, 0, 80), Vector3(80, 40, 20)))
+	fitted_scene.append({"id": "fit_b2", "type": "fit", "body": "b2", "target_body": "b1", "axis": 2,
+		"face": {"normal": [0, 0, -1], "point": [0, 20, 200]}, "fit_mode": 0})
+	await harness._fresh("properties_angle_refused", fitted_scene)
+	var bid: String = harness.id("b2")
+	m.sel.set_selection([bid])
+	await harness._wait_properties()
+	var panel = m.properties_panel
+	var pitch := panel.find_child("value_position_pitch", true, false) as HBoxContainer
+	harness._ok("The fitted board has a live fit and an editable Pitch",
+		panel.data.boards.get(bid, {}).get("fitted", false) and pitch != null)
+	if pitch == null: return
+	var before: Array = harness._bbox(bid)
+	var count: int = m.ops.size()
+	m.test_delay_ms = 400
+	await harness._type_in_field(pitch.get_node("input"), "90")
+	var oid: String = m.ops.back().id
+	var red: bool = await harness.until(func(): return presenter.op_waves.get(oid, {}).get("state") == "rejected", 2000)
+	var reason: String = m.reject_note
+	harness._ok("A Properties turn that breaks a live fit runs the red wave and says why",
+		red and reason.contains("can't reach that face"), reason)
+	await harness._wait_wave()
+	await harness._wait_properties()
+	harness._ok("The refused turn leaves the fit and the original board in place",
+		m.ops.size() == count and not presenter.drafts.has(oid) and _same_bounds(harness._bbox(bid), before)
+		and panel.data.boards.get(bid, {}).get("fitted", false), [harness._bbox(bid), m.ops.size() - count])
+
+
+func _displayed_bounds(tris: PackedVector3Array) -> Array:
+	if tris.is_empty(): return []
+	var box := AABB(tris[0], Vector3.ZERO)
+	for point in tris: box = box.expand(point)
+	return [box.position.x, box.position.y, box.position.z, box.end.x, box.end.y, box.end.z]
+
+
+func _same_bounds(actual: Array, expected: Array, tolerance := 0.001) -> bool:
+	return actual.size() == expected.size() and range(actual.size()).all(
+		func(i): return absf(float(actual[i]) - float(expected[i])) < tolerance)
 
 
 func _leave_applies() -> void:

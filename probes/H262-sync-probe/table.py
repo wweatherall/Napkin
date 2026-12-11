@@ -1,4 +1,4 @@
-"""table.py (H452 adds row_of/row_sources to arrays, and ghosts, ties, level_paths columns; they are 0 in H262's files): medians per op type from res_*.json (client) and worker_*.jsonl (worker), warm-ups (i < 2) dropped."""
+"""table.py (H464 adds sync ties and grain; H452 adds row_of/row_sources to arrays, and ghosts, ties, level_paths columns; they are 0 in H262's files): medians per op type from res_*.json (client) and worker_*.jsonl (worker), warm-ups (i < 2) dropped."""
 import json, statistics as st, sys
 def load(tag):
     rows = json.load(open(f"res_{tag}.json"))["rows"]
@@ -29,7 +29,9 @@ cols = [("rt", lambda r, w: r["rt"]), ("worker", lambda r, w: r["wall_ms"]),
         ("entry", lambda r, w: w.get("export.world_shape", 0) + w.get("export.cuts_of", 0)),
         ("ghosts", lambda r, w: w.get("export.ghost_file", 0)),
         ("ties", lambda r, w: w.get("export.ties", 0)),
-        ("rest", lambda r, w: w.get("export", 0) - sum(w.get("export." + k, 0) for k in ("stock_snapshot", "arrays_of", "row_of", "row_sources", "mesh_file", "world_shape", "cuts_of", "ghost_file", "ties"))),
+        ("sync ties", lambda r, w: w.get("sync.ties", 0)),          # H464: inside "undo+rc" too
+        ("grain", lambda r, w: w.get("export.grain_world", 0) + w.get("export.grain_key", 0)),
+        ("rest", lambda r, w: w.get("export", 0) - sum(w.get("export." + k, 0) for k in ("stock_snapshot", "arrays_of", "row_of", "row_sources", "mesh_file", "world_shape", "cuts_of", "ghost_file", "ties", "grain_world", "grain_key"))),
         ("paths", lambda r, w: w.get("level_paths", 0)),
         ("dumps", lambda r, w: w.get("json_dumps", 0)),
         ("sock+parse", lambda r, w: r["rt"] - r["wall_ms"] - w.get("json_dumps", 0)),

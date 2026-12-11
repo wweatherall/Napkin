@@ -14,8 +14,20 @@ func _rows() -> Array:
 	return m.ui.pick_list_rows()
 
 
+func _check_replayed_draft(label: String, board: String, op: Dictionary, gesture: PackedVector3Array, replay: Callable) -> void:
+	var presenter = m.pres
+	presenter._states.clear()
+	presenter._state_lru.clear()
+	replay.call()
+	var id: String = op.get("id", "")
+	harness._ok(label, m.ops.back() == op and presenter.drafts.has(id) and m.op_waves.has(id)
+		and not gesture.is_empty() and presenter.body_tris.get(board) == gesture)
+	await harness._wait_wave()
+
+
 func run() -> void:
-	await harness._fresh("fillet", harness._plank(1, Vector3.ZERO, Vector3(600, 400, 18)))
+	var plank := harness._plank(1, Vector3.ZERO, Vector3(600, 400, 18))
+	await harness._fresh("fillet", plank)
 	await harness._view(Vector3(300, 200, 0), -20, -45, 1.65)
 	var tool = m.tools["fillet"]
 	var b1 := harness.id("b1")
@@ -32,8 +44,11 @@ func run() -> void:
 	await harness._frames(2); await harness._shot("fillet_1_list")
 	var before := m.ops.size()
 	m.last_reject_note = ""
+	m.test_delay_ms = 400
 	await harness._type("5\n")
 	var op: Dictionary = m.ops.back() if m.ops.size() > before else {}
+	var rounded_op := op
+	var rounded_draft: PackedVector3Array = m.body_tris[b1]
 	harness._ok("typing 5 makes one fillet op with the two edges",
 		m.ops.size() == before + 1 and op.get("type") == "fillet" and op.get("targets", []).size() == 2 and is_equal_approx(float(op.get("radius", 0)), 5.0), op)
 	await harness._frames(1); await harness._shot("fillet_2_draft")
@@ -42,6 +57,8 @@ func run() -> void:
 	await harness._wait_wave()
 	await harness._shot("fillet_3_freecad")
 	harness._ok("FreeCAD rounds the two edges", m.last_reject_note == "" and m.body_tris[b1].size() > tris_before, m.last_reject_note)
+	m.undo(); await harness._wait_wave()
+	await _check_replayed_draft("Round redo draws the same draft as the gesture on a cache miss", b1, rounded_op, rounded_draft, m.redo)
 	m.undo(); await harness._wait_wave()
 
 	# with nothing selected: clicks add rows; hover; remove one
@@ -67,6 +84,8 @@ func run() -> void:
 		and op.get("targets", []).all(func(e): return is_equal_approx(float(e.a[2]), 18.0) and is_equal_approx(float(e.b[2]), 18.0)), op)
 	await harness._wait_wave()
 	harness._ok("FreeCAD rounds the top face's edges", m.last_reject_note == "", m.last_reject_note)
+	await _check_replayed_draft("restoring the two-edge branch draws its Round draft at once", b1,
+		rounded_op, rounded_draft, m.restore_history.bind(rounded_op.get("id", "")))
 	m.undo(); await harness._wait_wave()
 
 	# too big: nothing is made, saying why
@@ -80,6 +99,9 @@ func run() -> void:
 	harness._ok("Esc clears the list", _rows().is_empty() and tool.rows.is_empty(), _rows())
 
 	# H356: Chamfer, the tool's second variant
+	await harness._fresh("chamfer", plank)
+	await harness._view(Vector3(300, 200, 0), -20, -45, 1.65)
+	b1 = harness.id("b1")
 	await _chamfer_steps(tool, b1)
 
 	# H393: edit a fillet afterwards via Properties and by re-picking a rounded edge in the tool
@@ -149,12 +171,19 @@ func _chamfer_steps(tool, b1: String) -> void:
 	var cases := [["5", {}, "equal distance"], ["5,10", {"kind": "distances", "size2": 10.0}, "two distances"],
 		["10,30°", {"kind": "angle", "size2": 30.0}, "distance and angle"]]
 	var tris_before: int = m.body_tris[b1].size()
+	var equal_op := {}
+	var equal_draft := PackedVector3Array()
 	for c in cases:
 		await harness._click_at(Vector3(300, 200, 18))
 		var before: int = m.doc.ops.size()
 		m.rejections.last_reject_note = ""
+		var equal: bool = c[1].is_empty()
+		if equal: m.test_delay_ms = 400
 		await harness._type(c[0] + "\n")
 		var op: Dictionary = m.doc.ops.back() if m.doc.ops.size() > before else {}
+		if equal:
+			equal_op = op
+			equal_draft = m.body_tris[b1]
 		var want: Dictionary = c[1]
 		harness._ok("Chamfer, %s: typing %s sends one chamfer op with the top face's four edges" % [c[2], c[0]],
 			m.doc.ops.size() == before + 1 and op.get("type") == "chamfer" and op.get("targets", []).size() == 4
@@ -169,6 +198,9 @@ func _chamfer_steps(tool, b1: String) -> void:
 		harness._ok("FreeCAD chamfers the four edges (%s)" % c[2], m.rejections.last_reject_note == "", m.rejections.last_reject_note)
 		await harness._shot("chamfer_" + c[2].replace(" ", "_"))
 		m.undo(); await harness._wait_wave()
+		if equal:
+			await _check_replayed_draft("Chamfer redo draws the same draft as the gesture on a cache miss", b1, equal_op, equal_draft, m.redo)
+			m.undo(); await harness._wait_wave()
 	# Tab puts the first distance on the other face, said in the hint and sent as flip
 	await harness._click_at(Vector3(300, 200, 18))
 	harness._ok("the hint says the first distance is on the upper face", m.ui_hint.text.contains("upper face"), m.ui_hint.text)
@@ -181,6 +213,8 @@ func _chamfer_steps(tool, b1: String) -> void:
 	harness._ok("the flipped chamfer op carries flip", flipped.get("type") == "chamfer" and flipped.get("flip", false) == true and not tool.flip, flipped)
 	await harness._wait_wave()
 	harness._ok("FreeCAD makes the flipped chamfer", m.rejections.last_reject_note == "", m.rejections.last_reject_note)
+	await _check_replayed_draft("restoring the equal-distance branch draws its Chamfer draft at once", b1,
+		equal_op, equal_draft, m.restore_history.bind(equal_op.get("id", "")))
 	m.undo(); await harness._wait_wave()
 	# too big: nothing is made, saying why
 	await harness._click_at(Vector3(300, 200, 18))

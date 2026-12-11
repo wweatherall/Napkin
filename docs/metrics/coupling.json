@@ -1,1 +1,92 @@
-{}
+{
+ "viewport/main.gd": {
+  "changed_with": {
+   "viewport/document.gd": 3,
+   "viewport/presenter.gd": 3,
+   "viewport/property_panel.gd": 3,
+   "viewport/test_tool_context.gd": 2,
+   "viewport/tests/quick/properties.gd": 3
+  },
+  "missed_in": [
+   "H446",
+   "H437",
+   "H449",
+   "H450",
+   "H451",
+   "H453"
+  ]
+ },
+ "viewport/tools/rotate_tool.gd": {
+  "changed_with": {
+   "viewport/live_preferences.gd": 1,
+   "viewport/palette.gd": 1,
+   "viewport/preferences.gd": 1,
+   "viewport/presenter.gd": 2,
+   "viewport/tests/quick/preferences.gd": 1
+  },
+  "missed_in": [
+   "H450",
+   "H451",
+   "H453"
+  ]
+ },
+ "viewport/units.gd": {
+  "changed_with": {
+   "viewport/presenter.gd": 2,
+   "viewport/property_panel.gd": 2,
+   "viewport/tests/quick/properties.gd": 2,
+   "viewport/tools/rotate_tool.gd": 1,
+   "worker/object_properties.py": 1
+  },
+  "missed_in": [
+   "H449",
+   "H450",
+   "H451",
+   "H453"
+  ]
+ },
+ "worker/object_properties.py": {
+  "changed_with": {
+   "viewport/live_preferences.gd": 1,
+   "viewport/palette.gd": 1,
+   "viewport/preferences.gd": 1,
+   "viewport/presenter.gd": 2,
+   "viewport/tests/quick/preferences.gd": 1
+  },
+  "missed_in": [
+   "H450",
+   "H451",
+   "H453"
+  ]
+ },
+ "worker/rotate.py": {
+  "changed_with": {
+   "viewport/live_preferences.gd": 1,
+   "viewport/palette.gd": 1,
+   "viewport/preferences.gd": 1,
+   "viewport/presenter.gd": 2,
+   "viewport/tests/quick/preferences.gd": 1
+  },
+  "missed_in": [
+   "H450",
+   "H451",
+   "H453"
+  ]
+ },
+ "worker/serve.py": {
+  "changed_with": {
+   "viewport/presenter.gd": 2,
+   "viewport/property_panel.gd": 3,
+   "viewport/tests/quick/properties.gd": 2,
+   "worker/object_properties.py": 2,
+   "worker/test_properties.py": 2
+  },
+  "missed_in": [
+   "H441",
+   "H449",
+   "H450",
+   "H451",
+   "H453"
+  ]
+ }
+}

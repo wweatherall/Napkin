@@ -26,13 +26,12 @@ from shared_facts import FACTS
 from hole import HOLE_PRESETS
 from profiles import PRESETS
 from session import Session, atomic_json, file_rev
-from naming import ModelNames
 import length_input
 from protocol_spec import MESSAGES, MessageCheck
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 # Reported in hello; a window whose PROTOCOL_VERSION (viewport/main.gd) differs starts its own worker.
-PROTOCOL_VERSION = 61
+PROTOCOL_VERSION = 65
 OP_CONTRACTS = contract_paths()
 
 
@@ -44,13 +43,15 @@ def run_sync(session, req):
     how, ms = session.sync(ops, oplog.get("reserved_ids", []), removed=oplog.get("removed", []))
     outdir = req.get("outdir") or os.path.dirname(session.path)
     drawing = req.get("drawing", False)
-    boards, export_ms = session.export(outdir, write_boards=drawing or os.environ.get("SERVE_BOARDS_FILE") == "1")
+    # The ties sync just collected, from the same document: export doesn't read them twice (H464).
+    boards, export_ms = session.export(outdir, write_boards=drawing or os.environ.get("SERVE_BOARDS_FILE") == "1",
+                                       ties=session._live_ties)
     if drawing:                             # drawing.py runs when the reply arrives: views.json first (H249)
         session.write_views(outdir)
     result = {"oplog": req.get("name", "live"), "total_ms": ms, "export_ms": export_ms, "how": how,
               "ops": session.status(), "rev": session.rev + (1 if session.dirty else 0), "model": session.path,
               "drawing_owners": session.model.drawing_owners()}
-    result["level_paths"] = ModelNames(session.model, session.applied).paths()
+    result["level_paths"] = session.level_paths()
     if os.environ.get("SERVE_STATUS_FILE") == "1":     # tools/fulltest.sh compares it with tests/reference (H172)
         atomic_json(os.path.join(outdir, "status.json"), result)
     result["boards"] = boards
@@ -458,7 +459,7 @@ def on_reload(w, conn, req, t0):            # take FreeCAD's save as the model (
     w.to_save.pop(path, None)               # what wasn't saved is in the journal's dropped list now
     w.failed.discard(path)
     resp = dict(open_reply(s, reply_seq(req)), cmd="reload", outdir=outdir,
-                level_paths=ModelNames(s.model, s.applied).paths(), **info)
+                level_paths=s.level_paths(), **info)
     print(f"WORKER reloaded {os.path.basename(path)}: changed {info['changed']}, removed "
           f"{info['removed']}, dropped {len(info['dropped'])} actions", flush=True)
     return resp, None

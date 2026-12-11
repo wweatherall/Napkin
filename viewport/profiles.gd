@@ -20,6 +20,7 @@ var _drawing_edits := {}
 var _move_owners := {}              # drawing move history key -> predicted or confirmed owner
 var saved_guides: Array[Dictionary] = []   # newest first, up to the last Delete Guides action
 var loose_lines := {}               # line id -> {a, b, n, on}; rebuilt from journal
+var _profile_from_op := {"rect": rect_profile, "circle": circle_profile, "polygon": polygon_profile, "line": _outline_profile}
 
 
 func _init(p) -> void:
@@ -229,63 +230,91 @@ func drawn_region(source: PackedVector3Array, body: String, normal: Vector3, poi
 
 
 func register_rect(op: Dictionary) -> void:
-	var pl: Dictionary = op["plane"]
-	var src: Dictionary = pl["on"] if pl.has("on") else pl
-	var origin := Vector3(src["point"][0], src["point"][1], src["point"][2]) if pl.has("on") else Vector3(src["origin"][0], src["origin"][1], src["origin"][2])
-	var n := Vector3(src["normal"][0], src["normal"][1], src["normal"][2])
-	var b: Array = Geo.plane_basis(n)
-	if pl.has("xdir"):
-		var px := Vector3(pl["xdir"][0], pl["xdir"][1], pl["xdir"][2])
-		px = (px - n * px.dot(n)).normalized()
-		if px.length() > 0.5:
-			b = [px, n.cross(px).normalized()]
-	if op["type"] == "rect" and op.get("x") != null:
-		var bx := Vector3(op["x"][0], op["x"][1], op["x"][2])
-		bx = (bx - n * bx.dot(n)).normalized()
-		if bx.length() > 0.5:
-			b = [bx, n.cross(bx).normalized()]
-	var pts: PackedVector3Array
-	var tris: PackedVector3Array
-	var lines := PackedVector3Array()
-	if op["type"] == "line":
-		for p in op.outline: pts.append(Vector3(p[0], p[1], p[2]))
-		var poly := PackedVector2Array()
-		for p in pts: poly.append(Vector2(p.dot(b[0]), p.dot(b[1])))
-		var indices := Geometry2D.triangulate_polygon(poly)
-		if indices.is_empty(): return
-		for i in indices: tris.append(pts[i])
-		for i in pts.size(): lines.append_array([pts[i], pts[(i + 1) % pts.size()]])
-	elif op["type"] == "circle":
-		var center: Array = op.get("center", [0, 0])
-		var shape := circle_geometry(origin + b[0] * float(center[0]) + b[1] * float(center[1]), n, op["radius"])
-		pts = shape.pts; tris = shape.tris; lines = shape.lines
-	elif op["type"] == "polygon":
-		var center: Array = op.get("center", [0, 0])
-		var toward: Array = op.get("x", [0, 0, 0])
-		var shape := polygon_geometry(origin + b[0] * float(center[0]) + b[1] * float(center[1]), n, op["radius"],
-				int(op["sides"]), Vector3(toward[0], toward[1], toward[2]))
-		pts = shape.pts; tris = shape.tris; lines = shape.lines
-	else:
-		var corner: Array = op.get("corner", [0, 0])
-		var o2: Vector3 = origin + b[0] * float(corner[0]) + b[1] * float(corner[1])
-		pts = Geo.rect_points(o2, b[0], b[1], op["size"][0], op["size"][1])
-		tris = PackedVector3Array([pts[0], pts[1], pts[2], pts[0], pts[2], pts[3]])
-		lines = PackedVector3Array([pts[0], pts[1], pts[1], pts[2], pts[2], pts[3], pts[3], pts[0]])
-	rects[op["id"]] = {"tris": tris, "n": n, "on": src.get("body", "") if pl.has("on") else "", "pts": pts, "kind": op["type"]}
+	# Journal drawings still need geometry after reopen, reload, and drawing edits.
+	var make_profile: Callable = _profile_from_op[op.type]
+	var profile: Dictionary = make_profile.call(op)
+	if not profile.is_empty(): draw_profile(op, profile)
+
+
+func draw_profile(op: Dictionary, profile: Dictionary) -> void:
+	var id: String = op.id
+	rects[id] = {"tris": profile.tris, "n": profile.n, "on": profile.on, "pts": profile.pts, "kind": op.type}
 	var mi := MeshInstance3D.new()
-	mi.mesh = pres.tri_mesh(tris, pres.m.mat_rect)
-	mi.add_child(pres.lines(lines, Palette.DRAWING_LINE))
-	pres.m.drafts_root.add_child(mi)
-	pres.add_collision(mi, "rect_id", op["id"])
-	pres.drafts[op["id"]] = mi
+	mi.mesh = pres.tri_mesh(profile.tris, pres.profile_material)
+	mi.add_child(pres.lines(profile.lines, Palette.DRAWING_LINE))
+	pres.drafts_root.add_child(mi)
+	pres.add_collision(mi, "rect_id", id)
+	pres.drafts[id] = mi
 
 
-func circle_geometry(center: Vector3, normal: Vector3, radius: float) -> Dictionary:
+static func _profile_plane(op: Dictionary) -> Dictionary:
+	var plane: Dictionary = op.plane
+	var src: Dictionary = plane.get("on", plane)
+	var origin: Array = src["point" if plane.has("on") else "origin"]
+	var n := Vector3(src.normal[0], src.normal[1], src.normal[2])
+	var basis := Geo.plane_basis(n)
+	if plane.has("xdir"): basis = _with_plane_x(n, basis, plane.xdir)
+	return {"origin": Vector3(origin[0], origin[1], origin[2]), "n": n,
+		"basis": basis, "on": src.get("body", "") if plane.has("on") else ""}
+
+
+static func _with_plane_x(n: Vector3, basis: Array, direction: Array) -> Array:
+	var x := Vector3(direction[0], direction[1], direction[2])
+	x = (x - n * x.dot(n)).normalized()
+	return [x, n.cross(x).normalized()] if x.length() > 0.5 else basis
+
+
+static func _profile_point(plane: Dictionary, uv: Array) -> Vector3:
+	return plane.origin + plane.basis[0] * float(uv[0]) + plane.basis[1] * float(uv[1])
+
+
+static func rect_profile(op: Dictionary) -> Dictionary:
+	var plane := _profile_plane(op)
+	if op.get("x") != null: plane.basis = _with_plane_x(plane.n, plane.basis, op.x)
+	var origin := _profile_point(plane, op.get("corner", [0, 0]))
+	var pts := Geo.rect_points(origin, plane.basis[0], plane.basis[1], op.size[0], op.size[1])
+	var tris := PackedVector3Array([pts[0], pts[1], pts[2], pts[0], pts[2], pts[3]])
+	var lines := PackedVector3Array([pts[0], pts[1], pts[1], pts[2], pts[2], pts[3], pts[3], pts[0]])
+	return {"pts": pts, "tris": tris, "lines": lines, "n": plane.n, "on": plane.on}
+
+
+static func circle_profile(op: Dictionary) -> Dictionary:
+	var plane := _profile_plane(op)
+	var center := _profile_point(plane, op.get("center", [0, 0]))
+	return circle_geometry(center, plane.n, op.radius).merged({"n": plane.n, "on": plane.on})
+
+
+static func polygon_profile(op: Dictionary) -> Dictionary:
+	var plane := _profile_plane(op)
+	var center := _profile_point(plane, op.get("center", [0, 0]))
+	var x: Array = op.get("x", [0, 0, 0])
+	var shape := polygon_geometry(center, plane.n, op.radius, int(op.sides), Vector3(x[0], x[1], x[2]))
+	return shape.merged({"n": plane.n, "on": plane.on})
+
+
+static func _outline_profile(op: Dictionary) -> Dictionary:
+	var plane := _profile_plane(op)
+	var pts := PackedVector3Array()
+	var poly := PackedVector2Array()
+	for p in op.outline:
+		var point := Vector3(p[0], p[1], p[2])
+		pts.append(point)
+		poly.append(Vector2(point.dot(plane.basis[0]), point.dot(plane.basis[1])))
+	var indices := Geometry2D.triangulate_polygon(poly)
+	if indices.is_empty(): return {}
+	var tris := PackedVector3Array()
+	var lines := PackedVector3Array()
+	for i in indices: tris.append(pts[i])
+	for i in pts.size(): lines.append_array([pts[i], pts[(i + 1) % pts.size()]])
+	return {"pts": pts, "tris": tris, "lines": lines, "n": plane.n, "on": plane.on}
+
+
+static func circle_geometry(center: Vector3, normal: Vector3, radius: float) -> Dictionary:
 	return polygon_geometry(center, normal, radius, CIRCLE_SEGMENTS)
 
 
 # A regular polygon, its first corner `radius` toward `toward` (zero: the plane's own x), as worker/polygon.py.
-func polygon_geometry(center: Vector3, normal: Vector3, radius: float, sides: int, toward := Vector3.ZERO) -> Dictionary:
+static func polygon_geometry(center: Vector3, normal: Vector3, radius: float, sides: int, toward := Vector3.ZERO) -> Dictionary:
 	var basis: Array = Geo.plane_basis(normal)   # pure: works with no Main (T88 step 3)
 	var x: Vector3 = toward - normal * (toward.dot(normal) / normal.length_squared())
 	if x.length() > 1e-6: basis = [x.normalized(), normal.cross(x).normalized()]

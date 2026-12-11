@@ -1,5 +1,6 @@
 extends "res://tools/tool.gd"
 const Palette := preload("res://palette.gd")
+const Profiles := preload("res://profiles.gd")
 const TiltPlane := preload("res://tilt_plane.gd")
 ## Rectangle (R): click a face or the ground, then click or type  width, height  + Return.
 ## Pressing R again toggles Rotated Rectangle (3-point: start, first edge, width; I64).
@@ -339,8 +340,7 @@ func commit_rect(du: float, dv: float, reuse_oid := "") -> void:
 		var x: Vector3 = state["x"]
 		op["x"] = [x.x, x.y, x.z]  # unrounded: a 0.001 step turns a snapped corner up to ~0.7 mm off over 1 m
 	if reuse_oid != "": op["id"] = reuse_oid
-	op = ctx.document.append(op)
-	ctx.view.register_profile(op)
+	op = ctx.document.append(op, {"profile": Profiles.rect_profile(op)})
 	last_oid = op["id"]
 	last_meta = {
 		"origin": state["origin"], "n": n, "x": state["x"], "y": state["y"], "on": state["on"],

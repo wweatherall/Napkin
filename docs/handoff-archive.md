@@ -29025,3 +29025,534 @@ The 200-board model isn't committed (build_fixture.py makes it; both READMEs say
 Result: a82632f6; phase-1-measure.md: frame (first draft 200→11 ms, push answer 21→37), sync no-change 486→133 ms (55 predicted; new per-board work), main.gd queueing 25→11→2, queue moved to document.gd/presenter.gd, Touches misses 47→61%; order unchanged; probes/H261-frame-probe, H262-sync-probe, H452-measure-phase-1
 
 Resolution: merged into main by the integrator, 2026-12-11.
+
+### H449 — Board rotation in Properties: three angles (FreeCAD's yaw, pitch, roll), drawn at once with Rotate's draft
+
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: resolved | For: medium
+
+Kind: feature
+Brief effort: files_read=5 questions=0 revisions=0 full=true
+
+References: H441 (today's one-angle board Rotation in Position), H370 (the Rotate tool: `turn_boards`, its amber
+draft in `rotate_tool.gd` `_preview` / `present_draft`), H442 (fields apply on leaving), W01-W09 (the wave), G01,
+G14 (FreeCAD first).
+
+William, 2026-12-11: *"What rotation does FreeCAD have? I realize now that you need 3 axes of rotation to fully
+adjust a board. There's probably also other ways of doing rotation, isn't there? Also, can we steal the instant
+amber preview from the rotation tool itself for that? So you just get the confirmation wave, from freecad."*
+
+FreeCAD: a Placement's Rotation is one full 3D rotation (a quaternion). Its property editor shows it as Axis +
+Angle; its Placement dialog also offers Euler angles, Yaw-Pitch-Roll (about Z, then Y, then X, FreeCAD's
+`Rotation.toEuler()` / `setYawPitchRoll`). Other ways a board gets turned: the Rotate tool (an axis through a point,
+H370), attaching it to a face or plane, aligning one of its faces to another.
+
+Today: H441 gives a board one Rotation, about its own normal through its centre (`object_properties.turn_board`,
+`board_turn`); the panel waits for FreeCAD before the board moves.
+
+Reading path: `worker/object_properties.py` (`board_turn`, `turn_board`, the `Placement.Turn` field) →
+`worker/rotate.py` (`turn_boards`) → `viewport/tools/rotate_tool.gd` (`_preview`, the committed draft) →
+`viewport/property_panel.gd` (Position, `submit_value`) → `viewport/presenter.gd` (`present_draft`).
+
+Touches: worker/object_properties.py, worker/rotate.py, viewport/property_panel.gd, viewport/tools/rotate_tool.gd,
+viewport/presenter.gd, worker/test_properties.py, viewport/tests/quick/properties.gd
+
+Request:
+1. Position shows three angles, named as FreeCAD's Placement dialog names them (Yaw, Pitch, Roll, or about Z, Y, X:
+   say which reads better beside X, Y, Z), using FreeCAD's convention, so the numbers match FreeCAD's dialog for the
+   same board. Each turns the whole board about its centre (as H441). Typing one leaves the other two as shown.
+2. The board turns on screen the moment the value applies, with the Rotate tool's amber draft (share its code,
+   don't copy it), then FreeCAD's confirmation wave; a refusal runs red as anywhere else.
+3. Still never an edit to an earlier step (H441); mirrors and rows still pointed to the Rotate tool.
+4. Pitch at ±90° (where yaw and roll become the same turn): say what the fields show and that typing still does
+   what was typed.
+
+What can fail:
+- Yaw 30, then Pitch 20: the board's Placement matches `setYawPitchRoll(30, 20, 0)` about its centre; volume
+  unchanged (`Check: worker/test_properties.py`).
+- Typing an angle draws the turned board before FreeCAD answers (`Check: viewport/tests/quick/properties.gd`, with
+  the worker delayed). Plant the fault first: without the draft, this check must fail.
+- An old file with H441's one angle reads it as Yaw (`Check: worker/test_properties.py`).
+
+Checks:
+- `tools/TEST_YOUR_CODE_FAST.sh`.
+
+#### Response (codex-coder, codex-teak-1211-070611, 2026-12-11)
+
+Branch `codex/h449-board-rotation-three-axes`, commit `18262ac9`.
+
+Position shows Yaw, Pitch and Roll. The board turns as a single piece around its fixed centre. Enter and leaving an edited field both start Rotate's amber draft before FreeCAD answers. The usual wave confirms the mesh or runs red with the refusal, then restores the original pose. Rows point to Rotate, and mirrors point to Rotate on the original. Turning a board leaves Board history at the step it already shows.
+
+The worker checks the exact FreeCAD Placement after Yaw 30° then Pitch 20°, including the fixed pivot, unaltered hole and pull geometry, and volume. It checks Roll, both pitch poles, undo, and an on-disk H441 journal reopening with its level board's former angle as Yaw. Before the draft was connected, the delayed viewport test failed with the board still in its old place while FreeCAD confirmed the final pose. The finished check saw the turned draft and pending wave while the worker still held the old pose. It also applied a second angle on leaving its field and checked that a turn that would break a live fit runs red and restores the fit.
+
+Changed from the brief: `viewport/main.gd` carries the angles' local draft into the existing document prediction path. `viewport/units.gd` shares the angle parser across Properties, Rotate and Tilt Plane. `worker/serve.py` and `docs/protocol.md` record the Properties snapshot change in protocol 62. The hook regenerated `docs/dependency-map.md`. `worker/scenario/99_board_history.py` checks the new Pitch edit on a stepped-back board.
+Behaviour choices: Yaw, Pitch and Roll match FreeCAD's names and are distinct from the X, Y and Z position fields. Their tooltips name the axes. At pitch ±90° FreeCAD reads back Yaw 0° and the combined turn in Roll. Each field edit applies the requested component together with the other two displayed values, then reads back FreeCAD's canonical angles (G02, I36).
+Behaviour choices: A sketch-based board keeps H441's pivot at its base sketch centre, and a board with no supported base sketch uses its local solid's bounds centre. H441 journals keep their original normal-axis geometry and read back the actual FreeCAD Euler angles. The new fields accept numeric degrees and radians (G06, G09).
+For the integrator: No new decision IDs or manual merge steps.
+The clean quick gate passed 1,220 viewport checks, 123 Properties checks, 222 tool-context checks and both scenario lanes (2,528 checks). The focused Properties run passed 241 checks. The thorough run passed its feature tests, targeted viewport suites and field audit. Four recorded suites match their references. Move and Mirror have existing reference differences. I reran both on the claiming commit, 476a6195, and confirmed that H449 gives the same geometry and operation statuses.
+Result: 18262ac9; quick gate 1220/0 viewport, 123/0 Properties, 222/0 tool context and 2528/0 scenarios; three FreeCAD Placement angles with Rotate's immediate draft, confirmation and rejection.
+
+Resolution: merged into main by the integrator, 2026-12-11.
+
+### H450 — The negative axes' gaps as a live setting
+
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: resolved | For: small
+
+Kind: feature
+Brief effort: files_read=3 questions=0 revisions=0 full=true
+
+References: H440 (gaps on round marks, `presenter.AXIS_GAP_FRAC` 0.1), I63 (live preferences, `preferences.gd`).
+William, 2026-12-11: *"Regarding the grid lines, they look more stable now. Could you make a run able setting for
+them."*
+
+Today: the gap width is a constant (`viewport/presenter.gd` line 54, sent to `line.gdshader` as `gap_frac`).
+
+Reading path: `viewport/preferences.gd` (DEFAULTS, LIMITS) → `viewport/live_preferences.gd` → `viewport/presenter.gd`
+(`AXIS_GAP_FRAC`, line 436) → `viewport/tests/quick/preferences.gd`.
+
+Touches: viewport/preferences.gd, viewport/live_preferences.gd, viewport/presenter.gd,
+viewport/tests/quick/preferences.gd
+
+Request:
+1. A preference `AXIS_GAP_FRAC` (default 0.1; 0 = solid axes; a sensible upper limit) that changes the axes the
+   moment the preferences file is saved, like the others.
+2. If the faint far-away gaps (H440's follow-up) want their own setting (the coarsest level shown, or a fade
+   distance), add it beside; say why.
+
+What can fail:
+- Change it in the file: the gap width changes without a restart; 0 gives a solid axis
+  (`Check: viewport/tests/quick/preferences.gd`).
+
+Checks:
+- `tools/TEST_YOUR_CODE_FAST.sh`.
+
+#### Response (sonnet-coder, claude-teak-1211-075017, 2026-12-11)
+
+Branch `claude/h450-axis-gap-setting`, commit `ceaad0db`.
+
+`preferences.json` now takes `tuning.AXIS_GAP_FRAC` (default 0.1, range 0 to 0.5). Saving the file re-gaps both windows' negative axes within the 0.5 s poll, no restart; 0 is a solid axis (the shader skips gaps at 0, `line.gdshader` `gap_frac > 0.0`). The status line says `Preferences: AXIS_GAP_FRAC 0.3` like the others; out of range is refused and keeps the last good value. `presenter.gd` keeps the constant as the built-in default and holds the live value as a static (`Presenter.axis_gap_frac`, the `Ties.lock_ms` pattern); `Presenter.set_axis_gap_frac` sets it on every live axis material (weak references, so a freed presenter's materials drop out). No new `m.x.y` reach-through: `live_preferences.gd` calls the static.
+
+Request 2: no second setting. The far-away gaps already fade with the grid's own minor fade (`gap_minor_fade` = the grid's `minor_fade`, and the coarsest level is the grid's ladder below the axis length), so the axis gaps and the grid lines thin out together. A separate fade distance would let them disagree, which is what H440 set out to stop; if William wants the faint gaps sooner or later, the grid's fade is the one knob, and it's a separate job.
+
+Test: `tests/quick/preferences.gd` checks the default 0.1 on `AxisNegX`, a live 0.3 with its status line, 0 (solid), 0.9 refused (keeps 0), and the default back when the key is left out. Planted fault (setter not touching materials): 3 fail. Note for the next test writer: the poll compares mtime and size, so two writes in the same second must differ in length (my first 0.25 matched the previous file's byte count and was never seen).
+
+Changed from the brief: none beyond the four Touches.
+For the integrator: no decision IDs; `Tunables` table in the decision log may want an AXIS_GAP_FRAC row.
+Result: ceaad0db; quick 1225/0 viewport, feature tests green (PREFERENCES 201/0); preferences section 20/0.
+
+Resolution: merged into main by the integrator, 2026-12-11.
+
+### H451 — Board history: a line through the step buttons shows their order
+
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: resolved | For: small
+
+Kind: feature
+Brief effort: files_read=2 questions=0 revisions=0 full=true
+
+References: H424-H426, H446 (the step buttons); G07, G20. William, feedback bundle `2026-12-10 224654`: *"the undo is
+so good! nice work! what would be a good way to show chronology here?"*; 2026-12-11: *"let's try your idea with the
+line and see how it goes."* (The idea: a thin line running through the buttons in order, wrapping like text.)
+
+Today: `property_panel.gd` puts one button per step in an `HFlowContainer` (`history_steps`, line 282); when they wrap
+onto two or three rows the order isn't obvious.
+
+Reading path: `viewport/property_panel.gd` (`history_steps`, the step buttons, H425's wave) → `viewport/palette.gd`.
+
+Touches: viewport/property_panel.gd, viewport/palette.gd, viewport/tests/quick/properties.gd
+
+Request:
+1. A thin line joins the buttons in step order: along each row, and from a row's last button down and back to the
+   next row's first, like reading text. Quiet (the palette's muted line colour); the part up to the shown step
+   may take the shown step's green, the rest grey, if it reads well: say.
+2. It follows the wrap when the panel is resized, and the wave doesn't cover it.
+3. Screenshots in light and dark with 3, 11 and 20 steps, looked at.
+
+What can fail:
+- 11 steps on three rows: the line's points pass through every button in order (`Check:
+  viewport/tests/quick/properties.gd`).
+
+Checks:
+- `tools/TEST_YOUR_CODE_FAST.sh`.
+
+#### Response (sonnet-coder, claude-teak-1211-075911, 2026-12-11)
+
+Branch `claude/h451-step-order-line`, commit `bb2af8ab`.
+
+A thin line (1.5 px, antialiased) now joins the step buttons in step order. Along a row it runs from one button's right side to the next one's left. At a row's end it goes 4 px past the last button, down into the gap between the rows, back to 4 px before the next row's first button, and into it, the way you read text. The flow container draws it (`history_steps.draw` → `_draw_step_line`), so it sits behind the buttons and never crosses one. The wave is drawn inside its button, so it never covers the line. `sort_children` redraws it, so it follows a resize or a rewrap. To make room, the buttons' gaps went from 3 px to 8 px across and 7 px down, and the flow sits in a 5 px side margin so the turns have space at the panel's edges.
+
+Colour (request 1): the link into each step up to the shown one is the shown step's green; the rest is grey. It reads well. With the green at full strength, a finished board's line looked loud beside the green button, so both colours use the grey's 0.6 alpha. That grey is now `Palette.STEP_LINE` (Color(0.5, 0.5, 0.55, 0.6)), and a later step's outline uses it too, as it did before under a literal (G20: one meaning, a quiet step outline / step line).
+
+Screenshots (request 3), looked at: `probes/H451-step-line/step_line_shots.png`. Light is on the left, dark on the right. It shows 3 steps at step 2 (one row), 11 at step 5 (three rows) and 20 at step 20 (five rows). Both themes read clearly; the grey turns are visible on dark without standing out.
+
+Test: `tests/quick/properties.gd` `_step_line`, run after the board history sections, uses made-up step lists. It checks that 11 steps wrap onto three rows, and that the line passes through every button's left and right middle in step order. Every link is also sampled at 20 points to check it never crosses a button. It checks green into the shown step and grey after, 3 steps on one row, 20 steps, and that a panel widened by 160 px takes fewer rows with the line following. Planted fault (no turn at a row's end, so the line cuts diagonally): 3 fail. My first check looked only at each link's midpoint, which lies in the row gap, so it missed that fault; sampling along the link fixed it.
+
+Changed from the brief: probes/H451-step-line/ (screenshots + README) is outside Touches; P63's probes rule allows it.
+Behaviour choices: green up to the shown step, grey after, both at 0.6 alpha; G20 (green is the step shown) and the brief's "quiet".
+Follow-up: narrowing the panel can't be tested below its 350 px minimum, so the test widens it instead.
+Result: bb2af8ab; quick 1226/0 viewport, feature tests green; properties section 247/0 light and dark; a line through the Board history step buttons in step order, green to the shown step.
+
+Resolution: merged into main by the integrator, 2026-12-11.
+
+### H453 — Window cleanup 2a: drafts come from the action for Rectangle, Circle and Polygon
+
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: resolved | For: medium, codex
+
+Kind: refactor
+Brief effort: files_read=6 questions=0 revisions=0 full=true
+
+Completes: T329 (in part: Phase 2a, Rectangle, Circle and Polygon)
+
+References: `docs/proposals/architecture-plan.md`; T329; William, 2026-12-11: *"1. Do it. Then once it comes back: 2. Batch out the tools as you see fit. 3. Do 3a 4. Do 3b"*. H437 did Push/Pull and Move: follow it.
+
+Today: Rectangle, Circle and Polygon still draw their own drafts when they commit. H437 gave the document `add_op(..., prediction)`
+(`prediction_ready`, `predictions_restored`) and the presenter draws from it, so redo and restoring a model history
+path show the draft at once even when no remembered state matches.
+
+Reading path: H437's brief and its diff (`git log --grep H437`) → `viewport/document.gd` (`add_op`, the two signals)
+→ `viewport/presenter.gd` → the tools below → `viewport/profiles.gd` (its per-op-type branches for these tools).
+
+Touches: viewport/tools/rect_tool.gd, viewport/tools/circle_tool.gd, viewport/tools/polygon_tool.gd, viewport/tests/quick/rect.gd, viewport/tests/quick/circle.gd, viewport/tests/quick/polygon.gd, viewport/document.gd, viewport/presenter.gd, viewport/profiles.gd, viewport/test_tool_context.gd
+
+Request:
+1. Each tool hands its prediction to `add_op`; the presenter draws it; nothing else in the tool draws the committed
+   draft. Previews during the gesture stay as they are.
+2. Redo and restoring a path draw each one at once with the remembered states cleared.
+3. Delete the per-op-type branches in `profiles.gd` (and elsewhere) that this makes unused; say how many went.
+
+What can fail:
+- For each tool: redo draws what the gesture drew, remembered states cleared (`Check: viewport/tests/quick/` the
+  tool's section). Plant the fault first for one tool: without the prediction, the check must fail.
+- Reopen and outside-save reload still draw from the journal (`Check: viewport/test_document.gd`).
+
+Checks:
+- `tools/TEST_YOUR_CODE_FAST.sh`; the recorded suites that cover these tools unchanged.
+
+Response — codex-coder, 2026-12-11
+
+Branch `codex/h453-drafts-profiles`, tested commit `e546ac26`. Rectangle, Circle and Polygon
+submit their committed profile geometry with the action. The presenter installs its fill, outline
+and pick collision before sync. On a cache miss the document replays the stored draft, then the
+journal redraw fills in older actions and applies drawing edits and profile consumption. An
+amended Rectangle keeps its ID and replays the latest dimensions (U08).
+
+Removed three shape-specific branches from the shared drawing path. The journal uses the same
+geometry builders and retains the saved line-outline builder. The action predictions stay in the
+window's History nodes. No decision IDs added.
+
+Both Rectangle replay assertions failed before the prediction was supplied. All three tools now
+pass immediate redo and History restore with remembered states cleared. Rectangle also passed a
+real reopen and a worker-detected outside save that restored its amended profile from the journal.
+All six recorded suites matched the claiming commit `c45d3ef3` on board geometry and op statuses.
+Move and Mirror reproduced their existing differences from the checked-in references.
+
+Changed from the brief: `viewport/main.gd` supplies the draft root and profile material directly to the presenter.
+Changed from the brief: Removed the unused `register_profile` capability from `viewport/tool_context.gd` and updated the tool guide.
+Changed from the brief: The commit hook regenerated `docs/dependency-map.md` for the three profile builder callers.
+
+Result: e546ac26; clean quick gate with 1,232 viewport, 322 document and 222 tool-context checks, recorded suites match c45d3ef3; Rectangle, Circle and Polygon replay their action drafts immediately on redo and History restore.
+
+Resolution: merged into main by the integrator, 2026-12-11.
+
+### H455 — Window cleanup 2a: drafts come from the action for Hole and Fillet
+
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: resolved | For: medium, codex
+
+Kind: refactor
+Brief effort: files_read=6 questions=0 revisions=0 full=true
+
+Completes: T329 (in part: Phase 2a, Hole and Fillet)
+
+References: `docs/proposals/architecture-plan.md`; T329; William, 2026-12-11: *"1. Do it. Then once it comes back: 2. Batch out the tools as you see fit. 3. Do 3a 4. Do 3b"*. H437 did Push/Pull and Move: follow it.
+
+Today: Hole and Fillet (round and chamfer) still draw their own drafts when they commit. H437 gave the document `add_op(..., prediction)`
+(`prediction_ready`, `predictions_restored`) and the presenter draws from it, so redo and restoring a model history
+path show the draft at once even when no remembered state matches.
+
+Reading path: H437's brief and its diff (`git log --grep H437`) → `viewport/document.gd` (`add_op`, the two signals)
+→ `viewport/presenter.gd` → the tools below → `viewport/profiles.gd` (its per-op-type branches for these tools).
+
+Touches: viewport/tools/hole_tool.gd, viewport/tools/fillet_tool.gd, viewport/tests/quick/hole.gd, viewport/tests/quick/fillet.gd, viewport/document.gd, viewport/presenter.gd, viewport/profiles.gd, viewport/test_tool_context.gd
+
+Request:
+1. Each tool hands its prediction to `add_op`; the presenter draws it; nothing else in the tool draws the committed
+   draft. Previews during the gesture stay as they are.
+2. Redo and restoring a path draw each one at once with the remembered states cleared.
+3. Delete the per-op-type branches in `profiles.gd` (and elsewhere) that this makes unused; say how many went.
+
+What can fail:
+- For each tool: redo draws what the gesture drew, remembered states cleared (`Check: viewport/tests/quick/` the
+  tool's section). Plant the fault first for one tool: without the prediction, the check must fail.
+- Reopen and outside-save reload still draw from the journal (`Check: viewport/test_document.gd`).
+
+Checks:
+- `tools/TEST_YOUR_CODE_FAST.sh`; the recorded suites that cover these tools unchanged.
+
+Response — codex-coder, 2026-12-11
+
+Branch `codex/h455-drafts-cuts`, tested commit `1f7d5ab1`. Hole and all four
+Fillet variants supply mesh and wave predictions when they append actions. The
+presenter draws from the document's existing signals. Profile cut and Profile
+add still compute and append one group at a time, using the previous group's
+draft when it changed the same board.
+
+With remembered states cleared, Hole, Round and Chamfer replay the original
+draft on Redo and when restoring a sibling branch. Both Hole replay checks
+failed on the claiming commit and passed with the migration. The document tests
+and outside-save viewport checks passed. All six recorded suites match the
+claiming commit `eaba7e44` on board geometry and op statuses. The checked-in
+Mirror and Move reference differences were reproduced on both commits. No
+decision IDs added or open questions.
+
+Changed from the brief: Added the Hole checks in `viewport/tests/quick/hole_tool.gd`; `hole.gd` exercises moving a Push/Pull cut, while `hole_tool.gd` clicks the drill tool.
+Changed from the brief: Migrated Profile cut and Profile add as well; both are Fillet variants and shared its direct presentation path.
+Changed from the brief: Updated the tool guide's action instructions to include Hole and the Fillet variants.
+Changed from the brief: Removed three direct calls to draw committed drafts in the tools and zero per-op-type branches. There were no cut-specific draft branches in `profiles.gd`, and the existing journal reconstruction and document/presenter signal wiring already cover these actions.
+For the integrator: H455 was assigned on top of H453.
+
+Result: 1f7d5ab1; clean quick gate with 1,238 viewport checks, 322 document checks and 222 tool-context checks, six recorded suites match the claiming commit; Hole and the Fillet variants draw from action predictions.
+
+Resolution: merged into main by the integrator, 2026-12-11.
+
+### H460 — Tooling: the integrator can take a job so the hopper won't send it
+
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: resolved | For: small
+
+Kind: tooling
+Brief effort: files_read=3 questions=0 revisions=0 full=true
+
+References: William, 2026-12-11 (asked how the system works for the integrator): *"Sure I like the artifact and then make jobs to fix the complaints that you listed."*; fix in the tool, not the agents; G15 (workflow tools: no tests beyond use, existing tests stay green).
+
+The complaint: on 2026-12-11 every coder was below its quota floor, so the integrator did the H434 feedback digest by
+hand. Meanwhile quota came back, the hopper sent the same job to a coder, and both did it. The coder's branch had to
+be picked over and the duplicate jobs (H443, half of H445) dropped.
+
+Reading path: `tools/job.py` (`take`, how a claim is recorded, `hopper_wake_conditions`, what makes a job launchable)
+→ `docs/integrator.md` (Writing jobs, the queue watch).
+
+Touches: tools/job.py, docs/integrator.md
+
+Request:
+1. `job.py take <id> --as <integrator session>`: the integrator claims a Ready job; the hopper never launches a
+   taken job; the board shows it as the integrator's. `job.py merged <id>` (or archiving its brief) ends it.
+2. If a coder already has the job, refuse and say who.
+3. One line in docs/integrator.md: before doing a job by hand, take it.
+
+Checks:
+- Exercise against a scratch queue state: take, then a hopper pass launches nothing for it; take a claimed job:
+  refused. `tools/TEST_YOUR_CODE_FAST.sh` (tools only).
+
+Response — sonnet-coder (claude-teak-1211-081613), 2026-12-11: branch claude/h460-integrator-takes-a-job, commit e52f4b9e.
+- `job.py take <id> --as <session>` (an H id as the first argument routes to `take_by_hand`; a coder's `take --as claude`
+  is unchanged). Lock holder or live hopper watcher only (`_authorized_controller`, as `send` uses). It records the job
+  in a new state `by hand` (agent `integrator`, the session, taken time) and drops any pending send override.
+- `by hand` is in ACTIVE, so `takeable` (and so the hopper's `_next_hopper_candidate`, `status`'s "next for", `send`)
+  never offers it, and its Touches are held: a coder's job overlapping it is passed over, as for any job in progress.
+  The board and `status` show `Integrator's, by hand (<session> since HH:MM)`; no deadline or stale check (those are WORKING only).
+- Refused, saying who: a coder has it (`refused: codex (codex-x) has H900: it's in progress on codex/h900-x`), the
+  hopper launched someone who hasn't taken it yet, a branch claims it, it's merged, or it isn't on main's board.
+- Ends: `job.py merged <id>` (already marks a branchless job merged), or archiving its brief: `end_archived_takes`
+  marks a `by hand` job merged once its brief leaves main's docs/handoff/, run by each hopper pass and by `status`.
+- docs/integrator.md, Writing jobs: "Before doing a job by hand, take it".
+- Verified with probes/H460-take-by-hand/exercise.py on a scratch state: take H901 → no agent's takeable and the
+  hopper candidate skip it, H903 (same Touches) passed over; take a coder's H900 and a launched H902: refused, naming
+  them; non-holder refused; archive H901 + a hopper pass → merged; `job.py merged` ends a fresh take. Quick test (tools) green.
+Behaviour choices: a by-hand job holds its Touches like a coder's; fix in the tool (the integrator edits those files on main too).
+Changed from the brief: `--as` takes the integrator session and the lock check refuses anyone else; the brief didn't say; so a coder can't park a job by mistake.
+Follow-up: under a `one at a time` pace, `takeable`'s blocking states don't include `by hand`, so its Touches aren't held then (pace mode counts only workers); fine unless William wants otherwise.
+Result: e52f4b9e; quick (tools) green, probe ALL OK; job.py take <id> --as <integrator session> holds a job for the integrator, the hopper never launches it, refused if a coder has it; ended by merged or archiving
+
+Resolution: merged into main by the integrator, 2026-12-11.
+
+### H462 — Tooling: the brief check names missing Touches before the commit, not after
+
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: resolved | For: small
+
+Kind: tooling
+Brief effort: files_read=3 questions=0 revisions=0 full=true
+
+References: William, 2026-12-11 (asked how the system works for the integrator): *"Sure I like the artifact and then make jobs to fix the complaints that you listed."*; fix in the tool, not the agents; G15 (workflow tools: no tests beyond use, existing tests stay green).
+
+The complaint: `CHECK_JOBS_DONT_OVERLAP.py` prints its suggestions (`H446-...md: Touches + tests/op_creations.json
+(op contract creations), ...`, `Touches: path does not exist`) only when run after the briefs are committed, so the
+integrator commits, reads them, fixes the brief and commits again.
+
+Reading path: `tools/handoff.py` (`check`, `check_touches`) → `tools/CHECK_JOBS_DONT_OVERLAP.py` → `tools/NUMBER_A_NEW_ID.py`
+→ `tools/brief_touches.py` (the suggestion groups) → `docs/integrator.md` (Writing jobs).
+
+Touches: tools/handoff.py, tools/CHECK_JOBS_DONT_OVERLAP.py, tools/NUMBER_A_NEW_ID.py, tools/brief_touches.py,
+docs/integrator.md
+
+Request:
+1. `handoff.py check` (which the integrator runs after numbering, before committing) prints the same suggestions and
+   overlaps for briefs not yet committed, and `NUMBER_A_NEW_ID.py` runs it at the end.
+2. A path that doesn't exist and isn't marked "(new)" or "(new in H...)" is an error there, not a later note.
+3. Suggestions stay suggestions (a coder may still need less), but say "add or say why not".
+
+Checks:
+- Write a scratch brief missing a usual file and with a bad path: numbering prints both before any commit;
+  `tools/TEST_YOUR_CODE_FAST.sh` (handoff tests green).
+
+Response — sonnet-coder (claude-maple-1211-082053), 2026-12-11: branch claude/h462-overlap-before-commit, commit fd2aa860.
+- `handoff.py check` (no IDs) still checks every open and queued brief's paths, now prefixed `error:` (exit 1): a glob,
+  a bare name, or a path that doesn't exist and isn't marked "(new)" (`touches_problems`, unchanged rules).
+- Then, for each open or queued brief that differs from HEAD (`uncommitted_briefs`: new, staged or edited, via
+  `git status`), `notes_before_commit` prints what `missing_touches` finds, the same list the hook's `fill --staged`
+  would write in after: `H467-x.md: Touches: add or say why not ("(not <path>: why)"): tests/op_creations.json (op
+  contract creations), ...`, and each overlap with an open job: `tools/handoff.py: overlaps: H462, H467 (run one after
+  the other, or say | Builds on:)`. Both are notes, not errors. With IDs (`check H462`), the same for those briefs.
+  Ends with `checked N briefs not yet committed` when nothing's wrong.
+- "Say why not" is a `(not <path>: why)` aside in Touches: `missing_touches` already treats a path named anywhere in
+  the paragraph as listed, the path check and overlaps already drop `(not ...)` asides, so fill_staged at commit then
+  adds nothing.
+- `NUMBER_A_NEW_ID.py` runs `handoff.py check` after numbering (not with --dry-run/--help) and exits with its code.
+  `CHECK_JOBS_DONT_OVERLAP.py` docstring points there. `check --staged` (the hook's) is unchanged but for `error:`.
+- docs/integrator.md: the numbering line says what it now prints; Build Touches says to write `(not <path>: why)`.
+- Verified on a scratch clone: an H-new-1 brief with "a new op", two nonexistent paths and tools/handoff.py →
+  numbering printed H467, both path errors, seven suggestions and the overlap with H462, exit 1, before any commit;
+  with the paths fixed and the seven written as `(not ...)` asides: exit 0, overlaps only, and a hooked commit on main
+  left Touches as written. test_handoff 25/0, test_number_ids 56/0; quick (tools) green.
+Behaviour choices: overlaps and suggestions don't fail the check (overlaps can be meant; a coder may need less).
+Changed from the brief: brief_touches.py untouched (missing_touches already wraps it).
+Result: fd2aa860; quick (tools) green; numbering now prints a new brief's bad paths (error), missing Touches ("add or say why not") and overlaps before the commit
+
+Resolution: merged into main by the integrator, 2026-12-11.
+
+### H464 — Worker: a sync that changes nothing, 133 ms → about 90 on 200 boards (three caches)
+
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: resolved | For: medium
+
+Kind: performance
+Brief effort: files_read=5 questions=0 revisions=0 full=true
+
+Completes: T329 (in part: H452's worker follow-up)
+
+References: `docs/proposals/phase-1-measure.md` (H452); T329; William, 2026-12-11: *"how did the timing probe go to see if we're getting any savings with our architecture changes?"* H262 and H265 (the first two caches; 486 → 133 ms).
+
+Today (H452 section 2, worker timers on the 200-board fixture): of the 133 ms, `level_paths` (`ModelNames.paths`,
+called in `serve.run_sync`) is 17; the ties are collected twice, `Session._collect_ties` in `sync` and again in
+export (9 + 7); `paint.grain_world` runs for every board to make its `_ENTRY_CACHE` key (15; H262 section 5).
+
+Reading path: `docs/proposals/phase-1-measure.md` section 2 → `probes/H262-sync-probe/` (`tworker.py`, `all.sh`: run it
+before and after) → `worker/serve.py` (`run_sync`) → `worker/naming.py` (`paths`) → `worker/session.py`
+(`_collect_ties`, lines 948 and 1073-1103) → `worker/export.py` (`_ENTRY_CACHE`) → `worker/paint.py` (`grain_world`).
+
+Touches: worker/serve.py, worker/naming.py, worker/session.py, worker/export.py, worker/paint.py,
+probes/H262-sync-probe/, worker/scenario/99_edit_composite.py
+
+Request:
+1. Cache `level_paths` on the ops key (and whatever else it reads); collect the ties once per sync and hand them to
+   export; key `_ENTRY_CACHE` on `shape_key` and the material so `grain_world` runs only on a miss.
+2. Each cache says in a comment what invalidates it; a stale cache is the bug to fear (G09): the scenario's every-
+   step checks must still pass with deep checks on.
+3. Re-run H262's probe: a table before and after, every op type.
+
+What can fail:
+- A paint or grain change still changes what the window gets (`Check: worker/scenario/99_edit_composite.py`).
+  Plant the fault first: a grain cache that ignores the material must fail a check.
+- A renamed level (U07) still shows in `level_paths` (`Check: worker/scenario/99_edit_composite.py`).
+
+Checks:
+- `tools/TEST_YOUR_CODE_FAST.sh`; the scenario with `NAPKIN_SCENARIO_DEEP=1`; the probe's table.
+
+#### Response (sonnet-coder, claude-maple-1211-082618, 2026-12-11)
+
+Branch `claude/h464-quiet-sync-caches`, commit `852dc302`.
+
+A sync that changes nothing on the 200-board fixture: **139 → 83 ms** round trip (worker 125 → 70), medians of 16.
+Every changing sync also got about 20 ms faster (ties 7, grain 13).
+
+The three caches (request 1), each with a comment on what invalidates it (request 2):
+- `level_paths`: `Session.level_paths()` (session.py) memoises `ModelNames(...).paths()` on the document object and
+  the applied entries' `(key, status)`. The document only changes through those ops, and a reload or rebuild makes a
+  new document. Only the last answer is kept, so going back to an earlier op list always passes through a different
+  one first. `serve.py` uses it in `run_sync` and the reload reply (serve no longer imports ModelNames).
+- Ties: a sync that took nothing back and applied no document op keeps `_live_ties` instead of collecting again;
+  `export(..., ties=)` takes the ties sync just collected, and `run_sync` hands them over. Other callers of `export`
+  still collect their own.
+- Grain: the entry key is `(shape_key, material, component, m.grain_key(obj))`. `PaintActions.grain_key` (paint.py)
+  is what `grain_world` reads besides shape and placement: the definition's `SSGrain`, through a mirror to its
+  source. `grain_world` runs only on a miss.
+
+Scenario (`99_edit_composite.py`, the materials block, one session): an unchanged sync returns the same paths object;
+a Turn Grain on the mirror and a repaint after an export reach the next export; a rename after the paths were memoised
+shows in them. Planted faults: `grain_key` returning `()` fails "a grain turned and a board repainted..." (the
+existing grain checks all passed with it, since each uses a fresh session); a memo keyed on `()` fails "a renamed
+board shows in the level paths...". Deep scenario (`NAPKIN_SCENARIO_DEEP=1`, both lanes): 1052 + 1552 passed, 0 failed.
+
+Probe (request 3): `probes/H262-sync-probe/`, before = main at f217921f, after = this branch, fresh source200.FCStd.
+Round trip / worker, ms:
+
+| Op | before rt | after rt | before worker | after worker |
+|---|---|---|---|---|
+| nothing | 139 | **83** | 125 | 70 |
+| Push/Pull plain, do / undo | 221 / 168 | 199 / 147 | 205 / 152 | 185 / 132 |
+| Push/Pull chain, do / undo | 284 / 220 | 277 / 209 | 269 / 204 | 263 / 194 |
+| move, do / undo | 187 / 157 | 181 / 147 | 173 / 142 | 166 / 130 |
+| copy, do / undo | 197 / 157 | 186 / 148 | 183 / 142 | 170 / 131 |
+| array, do / undo | 196 / 159 | 195 / 152 | 180 / 143 | 179 / 135 |
+| rect, do / undo | 186 / 165 | 176 / 148 | 171 / 151 | 159 / 131 |
+| hole, do / undo | 263 / 194 | 238 / 177 | 246 / 178 | 222 / 160 |
+| paint, do / undo | 188 / 163 | 180 / 148 | 174 / 147 | 163 / 132 |
+| hide, do / undo | 212 / 187 | 191 / 165 | 195 / 171 | 175 / 149 |
+
+On a no-change sync: paths 17 → 0.1, ties 7 + 10 → 0 + 0, grain 16 → 3. Load average 7-13 before, 5-6 after (other
+sessions); the no-change and grain/ties columns are well past that noise, the changing ops less so.
+
+Changed from the brief: the level-path cache is `Session.level_paths()` in session.py rather than in serve.py or
+naming.py, so the scenario can check it on a session and a reload's copied session misses on its new document.
+Changed from the brief: "key `_ENTRY_CACHE` on `shape_key` and the material" — material was already in the key; the
+part that replaces the computed grain is `grain_key` (the SSGrain), which is what a cache ignoring the paint/grain
+would miss; the planted fault drops that.
+Changed from the brief: the probe's `paths` timer now wraps `Session.level_paths`, which includes building
+`ModelNames`: about 30 ms on a changing sync where the old timer showed 17 (the constructor was untimed before). The
+worker totals show changing syncs got faster, not slower. `table.py` gains `sync ties` and `grain` columns; README says so.
+Follow-up: `ModelNames` costs about 30 ms on every sync that changes the document (rebuilt in full for one changed
+board); an incremental index (only changed boards' paths) is the next worker saving on a changing sync.
+Follow-up: the stock frames (15 ms, all hits) and the uncounted export "rest" (22 ms) are the biggest parts of the
+83 ms left.
+Result: 852dc302; quick green (scenario 1013 + 1518, viewport 1206), deep scenario 1052 + 1552 / 0; a sync that changes nothing 139 -> 83 ms on 200 boards (level paths memo, ties once, grain keyed on SSGrain).
+
+Resolution: merged into main by the integrator, 2026-12-11.
+
+### H465 — Worker: why undo past the cache got 5 s slower (10.9 → 16.5 s), then make it faster (probe first)
+
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: resolved | For: medium
+
+Kind: probe
+Brief effort: files_read=5 questions=0 revisions=0 full=true
+
+References: `docs/proposals/phase-1-measure.md` (H452); T329; William, 2026-12-11: *"how did the timing probe go to see if we're getting any savings with our architecture changes?"* H452: *"Undo past the cache takes 16.5 s, against 10.9. That is FreeCAD's rebuild in the worker (the window's
+frame is the same 60 ms) ... it's the slowest thing you can do with one key."* T10, T205 (rebuild from the newest
+fitting in-memory autosave, else the floor copy, else empty).
+
+Reading path: `docs/proposals/phase-1-measure.md` section 1 → `probes/H261-frame-probe/` (the undo past the cache
+case) → `worker/session.py` (`sync`, the rebuild path, the autosave copies) → `worker/journal_file.py`.
+
+Touches: probes/H465-undo-past-cache/ (new), docs/proposals/undo-past-cache.md (new)
+
+Request:
+1. Time the rebuild's parts on the 200-board fixture (which autosave it starts from, how many ops it replays, the
+   recompute, export) and find what grew since H261 (git log on the parts, or run H261's commit if needed).
+2. Write `docs/proposals/undo-past-cache.md`: where the 16.5 s goes, what grew and why, and the two or three cheapest
+   ways to make it faster (keeping more or closer autosave copies, replaying less, a lighter recompute), each
+   with its estimate. Don't change the worker here: the fix is its own job.
+
+Checks:
+- The probe's table, run twice.
+
+**Response — Codex, 2026-12-11 (codex-cedar-1211-082701):** `codex/h465-undo-past-cache`,
+tested commit `ef4a3493`. The 602- and 601-op autosaves both miss the 600-op target. On the low-load
+pair, replay went from 8.8 to 15.0 s. The four added document-wide passes accounted for 3.4 s,
+native recompute grew by 1.2 s, and export fell from 3.2 to 2.5 s. The history-tree update took under
+1 ms. A third round with CPU timing confirmed the replay regression after machine load skewed round 2.
+
+An exact matching autosave gave a 1.3–2.2 s worker reply. An autosave 30 ops back gave 2.6–5.4 s.
+All three rounds checked the rebuild path, operation status, replay count and 200-board geometry.
+The clean quick test passed all 466 tooling checks. The technical findings and three estimates are in
+`docs/proposals/undo-past-cache.md`.
+
+Follow-up: Design how an eligible earlier save can survive reopening while preserving the atomic model
+save and the FreeCAD edit floor. The probe supplied saved bytes directly to the existing cache.
+
+Result: ef4a3493; three probe rounds and 466 quick tooling checks passed; traced replay growth and measured earlier checkpoints in probes/H465-undo-past-cache/
+
+Resolution: merged into main by the integrator, 2026-12-11.

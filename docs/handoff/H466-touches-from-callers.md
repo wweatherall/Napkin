@@ -1,6 +1,6 @@
 ### H466 — Tooling: Touches suggested from callers and covering tests when a brief is numbered
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H462) | For: small
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: small
 
 Kind: tooling
 Brief effort: files_read=4 questions=0 revisions=0 full=true
