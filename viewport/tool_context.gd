@@ -446,10 +446,6 @@ class ViewCapability extends _Capability:
 		if _pres == null: return []
 		return _pres.selection_view.linked_push_geometry(body, tris)
 
-	func register_profile(o: Dictionary) -> void:
-		"""Draw a just-made rect or circle op as a pickable profile (presenter.gd register_rect)."""
-		_pres.register_rect(o.duplicate(true))
-
 	func register_line(o: Dictionary) -> void:
 		"""Preserve a loose segment and its optional closed outline in the presenter."""
 		_pres.register_line(o.duplicate(true))

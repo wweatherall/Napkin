@@ -35,12 +35,7 @@ func run() -> void:
 		and op.get("sides") == 6 and is_equal_approx(op.get("radius", 0.0), 40.0) and Vector3(op.x[0], op.x[1], op.x[2]).is_equal_approx(Vector3(1, 0, 0)), op)
 	harness._ok("its draft has six corners", m.rects.get(harness.id("r1"), {}).get("pts", []).size() == 6, m.rects.keys())
 	await harness._wait_confirm()
-	m.undo()
-	await harness._wait_confirm()
-	harness._ok("undo removes the loose polygon", m.rects.is_empty(), m.rects.keys())
-	m.redo()
-	await harness._wait_confirm()
-	harness._ok("redo restores the loose polygon and its picking draft", m.rects.has(harness.id("r1")) and m.drafts.has(harness.id("r1")), m.rects.keys())
+	await _check_replay(harness.id("r1"))
 	await harness._push(Vector3.ZERO, Vector3(0, 0, 60), "100")
 	await harness._wait_wave()
 	harness._ok("FreeCAD makes the exact hexagonal prism", absf(_volume("b1") - _area(6, 40) * 100) < 0.1, harness._bodies())
@@ -132,6 +127,35 @@ func run() -> void:
 	harness._ok("a polygon on a face cuts an exact through hole", absf(_volume("b1") - (300.0 * 200 * 18 - _area(6, 20) * 18)) < 0.1
 		and m.ops.back().get("through", false), harness._bodies())
 	await _check_predictions()
+
+
+func _check_replay(id: String) -> void:
+	var presenter = m.pres
+	var document = m.doc
+	var gesture: Dictionary = presenter.rects.get(id, {})
+	var replayed: Array[Node3D] = []
+	var watch := func(_steps: Array, _key: String, _prefix: String): replayed.append(presenter.drafts.get(id))
+	document.predictions_restored.connect(watch)
+	m.undo()
+	await harness._wait_confirm()
+	harness._ok("undo removes the loose polygon", presenter.rects.is_empty(), presenter.rects.keys())
+	presenter._states.clear()
+	presenter._state_lru.clear()
+	m.redo()
+	harness._ok("Polygon redo immediately replays the gesture draft on a cache miss",
+		not gesture.is_empty() and presenter.rects.get(id) == gesture and presenter.drafts.has(id)
+		and replayed == [presenter.drafts.get(id)])
+	await harness._wait_confirm()
+	m.undo()
+	await harness._wait_confirm()
+	presenter._states.clear()
+	presenter._state_lru.clear()
+	replayed.clear()
+	m.restore_history(id)
+	harness._ok("History immediately replays the Polygon draft on a cache miss",
+		presenter.rects.get(id) == gesture and presenter.drafts.has(id) and replayed == [presenter.drafts.get(id)])
+	document.predictions_restored.disconnect(watch)
+	await harness._wait_confirm()
 
 
 func _check_predictions() -> void:
