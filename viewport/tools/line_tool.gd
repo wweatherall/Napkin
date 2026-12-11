@@ -144,8 +144,7 @@ func _commit(single: bool) -> void:
 	var closed := chain.size() >= 3 and b.distance_to(chain[0]) < GEOMETRY_TOLERANCE_MM
 	if closed: op["outline"] = chain.map(func(v): return [v.x, v.y, v.z])
 	ctx.ui.clear_rejection()
-	op = ctx.document.append(op)
-	ctx.view.register_line(op)
+	ctx.document.append(op, Profiles.line_prediction(op))
 	if single or closed: reset()
 	else:
 		chain.append(b)
@@ -221,7 +220,6 @@ func _curve_commit() -> void:
 	var op := {"type": "curve", "plane": plane, "poles": poles.map(func(v): return [v.x, v.y, v.z]),
 		"snap_start": state.get("start_snap", false), "snap_end": state.get("end_snap", false)}
 	ctx.ui.clear_rejection()
-	op = ctx.document.append(op)
-	ctx.view.register_line(op)
+	ctx.document.append(op, Profiles.curve_prediction(op))
 	reset()
 	ctx.document.sync()

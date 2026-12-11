@@ -294,6 +294,7 @@ func apply_answer(resp: Dictionary) -> void:
 		presenter.check_confirmed_drafts(res.ops, answer.boards)
 	presenter.show_answer(answer)
 	if is_reload:
+		presenter.rebuild_guides(document.ops, true)
 		presenter.rebuild_rect_drafts(document.ops, document.consumed_rects())
 		presenter.apply_context()
 		return

@@ -1,6 +1,8 @@
 extends RefCounted
 ## I90/I91: construction guides through the real input, history, and save paths.
 
+const Document := preload("res://document.gd")
+const Presenter := preload("res://presenter.gd")
 const Main := preload("res://main.gd")
 const Harness := preload("res://tests/harness.gd")
 var harness: Harness
@@ -78,10 +80,31 @@ func run() -> void:
 	harness._ok("the rectangle corner lands at the exact crossing", origin.distance_to(Vector3(140, 50, 20)) < 0.01, origin)
 	await harness._key(KEY_ESCAPE)
 
+	var presenter: Presenter = m.pres
+	var document: Document = m.doc
+	var last_guide: String = guide_ops.back().id
+	var drawing := presenter.saved_guides.duplicate(true)
+	var replayed: Array = []
+	var watch := func(_steps: Array, _key: String, _prefix: String):
+		replayed.append(presenter.saved_guides.duplicate(true) if presenter.saved_guide_lines.mesh != null else [])
+	document.predictions_restored.connect(watch)
 	m.undo()
-	harness._ok("undo removes the last guide on the same frame", m.pres.saved_guides.size() == 3)
+	harness._ok("undo removes the last guide on the same frame", presenter.saved_guides.size() == 3)
+	presenter._states.clear()
+	presenter._state_lru.clear()
 	m.redo()
-	harness._ok("redo restores the guide on the same frame", m.pres.saved_guides.size() == 4)
+	harness._ok("Guide immediately replays its drawing on a cache-miss redo",
+		drawing.size() == 4 and replayed == [drawing] and presenter.saved_guides == drawing)
+	if not await harness._wait_confirm(): return
+	m.undo()
+	if not await harness._wait_confirm(): return
+	presenter._states.clear()
+	presenter._state_lru.clear()
+	replayed.clear()
+	m.restore_history(last_guide)
+	harness._ok("Model history immediately replays the Guide drawing",
+		drawing.size() == 4 and replayed == [drawing] and presenter.saved_guides == drawing)
+	document.predictions_restored.disconnect(watch)
 	if not await harness._wait_confirm(): return
 	if not await harness._wait_until(func(): return m.doc.saved_rev == m.doc.pending_rev and FileAccess.file_exists(model),
 			20000, "the guide model saves"): return
@@ -110,6 +133,47 @@ func run() -> void:
 		m.pres.saved_guides.is_empty() and m.ops.back().type == "delete_guides")
 
 	await _axes_lines_and_along_edge()
+	await _journal_drawings()
+
+
+func _journal_drawings() -> void:
+	var plane := {"origin": [10, 10, 0], "normal": [0, 0, 1]}
+	await harness._fresh("guide_line_arc_journal", [
+		{"id": "r1", "type": "line", "plane": plane, "end": [50, 10, 0]},
+		{"id": "r2", "type": "arc", "plane": plane, "mid": [30, 30, 0], "end": [50, 10, 0]},
+		{"id": "g1", "type": "guide", "point": [25, 40, 0]},
+	], true)
+	var document: Document = m.doc
+	var presenter: Presenter = m.pres
+	var model := m.model_path
+	var saved := func(): return document.pending_rev > 0 and document.saved_rev >= document.pending_rev
+	if not await harness._wait_until(saved, 5000, "the Line, Arc and Guide journal saves"): return
+
+	var backup := model + ".with_drawings"
+	var copied := DirAccess.copy_absolute(model, backup)
+	harness._ok("the drawing journal can be restored as an outside save", copied == OK, copied)
+	if copied != OK: return
+	await harness._fresh("drawing_journal_blank", [], true)
+	m.switch_model(model)
+	if not await harness._wait_model() or not await harness._wait_confirm(): return
+	var line := presenter.profiles.drawing("r1")
+	var arc := presenter.profiles.drawing("r2")
+	var guides := presenter.saved_guides.duplicate(true)
+	harness._ok("reopen draws the Line, Arc and Guide straight from the journal",
+		line.get("segments", []).size() == 2 and arc.get("segments", []).size() > 2 and guides.size() == 1
+		and presenter.drafts.has("line:r1") and presenter.drafts.has("line:r2") and presenter.saved_guide_lines.mesh != null)
+
+	document.remove_ops(["g1", "r2", "r1"])
+	if not await harness._wait_confirm(): return
+	if not await harness._wait_until(saved, 5000, "removing the journal drawings saves"): return
+	harness._ok("removing the drawings clears both snap data and meshes",
+		presenter.loose_lines.is_empty() and presenter.saved_guides.is_empty() and presenter.saved_guide_lines.mesh == null)
+	var replaced := DirAccess.rename_absolute(backup, model)
+	harness._ok("an outside save redraws the journal Line, Arc and Guide",
+		replaced == OK and await harness.until(func(): return document.at_undo_floor(), 5000)
+		and presenter.profiles.drawing("r1") == line and presenter.profiles.drawing("r2") == arc
+		and presenter.drafts.has("line:r1") and presenter.drafts.has("line:r2")
+		and presenter.saved_guides == guides and presenter.saved_guide_lines.mesh != null)
 
 
 func _axes_lines_and_along_edge() -> void:

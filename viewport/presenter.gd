@@ -13,7 +13,7 @@ extends Node
 ## shape, `show_ghosts`). Reuses board nodes by mesh
 ## filename + material/grain key and caches up to 40 confirmed states (eviction must never become history deletion).
 ## `_build_board` reads meshes/<board>-<key>.bin (change together with worker/export.py:board_mesh_file).
-## Entry points: show_answer, show_state, reconcile, forget_op, register_rect, register_line, lines_on,
+## Entry points: show_answer, show_state, reconcile, forget_op, register_rect, lines_on,
 ## drawn_region, circle_geometry, present_draft, tri_mesh, line_mesh, lines, add_collision, face_highlight, begin_wave,
 ## step_waves, apply_context, show_selection, show_siblings, forget_siblings, reset.
 
@@ -171,6 +171,7 @@ class DraftTestRecorder:
 var guides: MeshInstance3D
 var dashed_lines: MeshInstance3D
 var saved_guide_lines: MeshInstance3D
+var saved_guides: Array[Dictionary] = []   # newest first, up to the last Delete Guides action
 var marker_snap := ""
 
 
@@ -230,8 +231,32 @@ func clear_dashed() -> void:
 	if dashed_lines: dashed_lines.mesh = null
 
 
-func rebuild_guides(ops: Array) -> void:
-	if not profiles.rebuild_guides(ops): return
+static func _journal_guide(op: Dictionary) -> Dictionary:
+	var point: Array = op.point
+	var direction: Array = op.get("direction", [0, 0, 0])
+	return {"id": op.id, "point": Vector3(point[0], point[1], point[2]),
+		"direction": Vector3(direction[0], direction[1], direction[2]).normalized()}
+
+
+func rebuild_guides(ops: Array, from_journal := false) -> void:
+	var drawn := {}
+	if not from_journal:
+		for guide in saved_guides: drawn[guide.id] = guide
+	var next: Array[Dictionary] = []
+	for i in range(ops.size() - 1, -1, -1):
+		var op: Dictionary = ops[i]
+		if op.type == "delete_guides": break
+		if op.type != "guide": continue
+		if drawn.has(op.id):
+			next.append(drawn[op.id])
+		else:
+			next.append(_journal_guide(op))
+	if next == saved_guides: return
+	saved_guides = next
+	_draw_guides()
+
+
+func _draw_guides() -> void:
 	var segments := PackedVector3Array()      # guide lines, dashed
 	var crosses := PackedVector3Array()       # guide points, solid
 	for guide in saved_guides:
@@ -295,8 +320,15 @@ func clear_face_highlight() -> void:
 
 
 func draw_prediction(op: Dictionary, prediction: Dictionary) -> void:
+	if prediction.has("stroke"):
+		profiles.draw_stroke(op, prediction)
+		return
 	if prediction.has("profile"):
 		profiles.draw_profile(op, prediction.profile)
+		return
+	if prediction.has("guide"):
+		saved_guides.push_front(prediction.guide.merged({"id": op.id}))
+		_draw_guides()
 		return
 	var visual_op: Dictionary = prediction.get("visual_op", op)
 	if visual_op != op: visual_op = visual_op.merged({"id": op.id}, true)
@@ -304,10 +336,12 @@ func draw_prediction(op: Dictionary, prediction: Dictionary) -> void:
 
 
 func restore_predictions(steps: Array, state_key: String, prefix_key: String) -> void:
-	if show_state(state_key): return
-	show_state(prefix_key)
+	var remembered := show_state(state_key)
+	if not remembered: show_state(prefix_key)
 	for step in steps:
-		draw_prediction(step.op, step.prediction)
+		# A remembered FreeCAD export contains boards. Drawing and guide drafts still need their predictions.
+		if not remembered or not step.prediction.has("pieces"):
+			draw_prediction(step.op, step.prediction)
 
 
 func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
@@ -1026,8 +1060,6 @@ func base_of(mi: MeshInstance3D) -> Color:
 
 # ---------------- drawn profiles (profiles.gd), operation wave (waves.gd) & selection/context (selection_view.gd) ----------------
 var profiles: Profiles = Profiles.new(self)
-var saved_guides: Array[Dictionary]:
-	get: return profiles.saved_guides
 var rects: Dictionary:
 	get: return profiles.rects
 var loose_lines: Dictionary:
@@ -1040,10 +1072,6 @@ static func arc_points(a: Vector3, mid: Vector3, b: Vector3) -> PackedVector3Arr
 
 static func polyline_segments(points: PackedVector3Array) -> PackedVector3Array:
 	return Profiles.polyline_segments(points)
-
-
-func register_line(op: Dictionary) -> void:
-	profiles.register_line(op)
 
 
 func lines_on(body: String, normal: Vector3, point: Vector3) -> Array:
@@ -1071,6 +1099,12 @@ func rebuild_rect_drafts(ops: Array, used: Dictionary) -> void:
 
 
 func forget_op(op: Dictionary, ops: Array, used: Dictionary) -> void:
+	if op.type == "guide":
+		for i in saved_guides.size():
+			if saved_guides[i].id != op.id: continue
+			saved_guides.remove_at(i)
+			_draw_guides()
+			break
 	ties.forget_draft(String(op.get("id", "")))
 	profiles.forget_op(op, ops, used)
 

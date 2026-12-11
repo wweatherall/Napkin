@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## Seven capabilities: `pick`, `model`, `selection`, `document`, `view`, `ui`, `paint`. Never leaks Main, controllers,
 ## nodes, materials or cache maps (allowlist in `test_tool_context.gd`). Tools format `vcb_value` only through
-## `ui.format_length(mm)`; `document.is_last(id)` guards in-place amendments; `view.register_line` deep-copies.
+## `ui.format_length(mm)`; `document.is_last(id)` guards in-place amendments.
 ## Entry points: pick.*, model.*, selection.*, document.*, view.*, ui.*, paint.*.
 ##   pick       inference.gd: what's under the cursor, snaps, axis and plane moves, camera rays and projection
 ##   model      presenter.gd: boards' triangles, feature edges and names, faces' triangles and edges, profiles
@@ -445,10 +445,6 @@ class ViewCapability extends _Capability:
 	func linked_push_geometry(body: String, tris: PackedVector3Array) -> Array[PackedVector3Array]:
 		if _pres == null: return []
 		return _pres.selection_view.linked_push_geometry(body, tris)
-
-	func register_line(o: Dictionary) -> void:
-		"""Preserve a loose segment and its optional closed outline in the presenter."""
-		_pres.register_line(o.duplicate(true))
 
 	var _see_through: MeshInstance3D
 

@@ -43,14 +43,20 @@ func run() -> void:
 	var curve: Dictionary = m.ops.back() if not m.ops.is_empty() else {}
 	harness._ok("Return finishes: one curve op with its four poles", curve.get("type", "") == "curve" and curve.poles.size() == 4
 		and _xyz(curve.poles[3]).distance_to(Vector3(100, 0, 0)) < 0.01 and not m.tools.line.busy(), curve)
-	harness._ok("the curve is drawn as a faceted drawing at once", m.pres.loose_lines.get(curve.get("id", ""), {}).get("pts", []).size() == 17)
+	var presenter = m.pres
+	var id: String = curve.get("id", "")
+	var drawing: Dictionary = presenter.profiles.drawing(id)
+	harness._ok("the curve is drawn as a faceted drawing at once", drawing.get("segments", []).size() == 32)
 	await harness._wait_confirm()
 	m.undo()
 	await harness._wait_confirm()
-	harness._ok("curve undo removes the drawing", not m.pres.loose_lines.has(curve.id) and not m.drafts.has("line:" + curve.id))
+	harness._ok("curve undo removes the drawing", presenter.profiles.drawing(id).is_empty() and not presenter.drafts.has("line:" + id))
+	presenter._states.clear()
+	presenter._state_lru.clear()
 	m.redo()
+	harness._ok("curve redo immediately restores the faceted drawing on a cache miss",
+		not drawing.is_empty() and presenter.profiles.drawing(id) == drawing and presenter.drafts.has("line:" + id))
 	await harness._wait_confirm()
-	harness._ok("curve redo restores it", m.pres.loose_lines.has(curve.id))
 
 	# Double-click finishes; Esc cancels; fewer than four points is refused with a note.
 	await harness._click_at(Vector3(200, 0, 0))

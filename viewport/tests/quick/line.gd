@@ -1,5 +1,7 @@
 extends RefCounted
 ## T82: real chain/drag/typed gestures, undo/redo, snapping and exact polygon Push/Pull.
+const Document := preload("res://document.gd")
+const Presenter := preload("res://presenter.gd")
 const Main := preload("res://main.gd")
 const Harness := preload("res://tests/harness.gd")
 var harness: Harness
@@ -17,12 +19,24 @@ func run() -> void:
 	await harness._drag_to(Vector3(100, 0, 0), 6)
 	await harness._button(false)
 	harness._ok("Line drag releases one saved segment", m.ops.size() == 1 and m.ops.back().type == "line" and not m.tools.line.busy(), m.ops)
+	var presenter: Presenter = m.pres
+	var id: String = m.ops.back().id
+	var drawing := presenter.profiles.drawing(id)
+	var document: Document = m.doc
+	var replayed: Array[Dictionary] = []
+	var watch := func(_steps: Array, _key: String, _prefix: String): replayed.append(presenter.profiles.drawing(id))
+	document.predictions_restored.connect(watch)
+	await harness._wait_confirm()
 	m.undo()
 	await harness._wait_confirm()
-	harness._ok("line undo removes drawing and snap data", m.pres.loose_lines.is_empty(), m.pres.loose_lines)
+	harness._ok("line undo removes drawing and snap data", presenter.loose_lines.is_empty(), presenter.loose_lines)
+	presenter._states.clear()
+	presenter._state_lru.clear()
 	m.redo()
+	harness._ok("Line immediately replays its committed stroke on a cache-miss redo",
+		not drawing.is_empty() and replayed == [drawing] and presenter.drafts.has("line:" + id))
+	document.predictions_restored.disconnect(watch)
 	await harness._wait_confirm()
-	harness._ok("line redo restores the drawing", m.pres.loose_lines.size() == 1 and m.drafts.has(("line:" + harness.id("r1"))), m.pres.loose_lines)
 	# A chain starts at the end of the earlier single line and closes a triangle.
 	await harness._click_at(Vector3(100, 0, 0))
 	await harness._click_at(Vector3(100, 60, 0))
@@ -90,6 +104,25 @@ func run() -> void:
 	await harness._key(KEY_L)
 	for point in [Vector3(60,60,20), Vector3(100,60,20), Vector3(100,100,20), Vector3(60,100,20), Vector3(60,60,20)]:
 		await harness._click_at(point)
+	var closing: Dictionary = m.ops.back()
+	var closed_stroke := presenter.profiles.drawing(closing.id)
+	var fill: PackedVector3Array = presenter.rects.get(closing.id, {}).get("tris", PackedVector3Array())
+	await harness._wait_confirm()
+	m.undo()
+	await harness._wait_confirm()
+	harness._ok("undo takes away both the closing stroke and the face fill",
+		presenter.profiles.drawing(closing.id).is_empty() and not presenter.drafts.has(closing.id))
+	presenter._states.clear()
+	presenter._state_lru.clear()
+	replayed.clear()
+	var watch_fill := func(_steps: Array, _key: String, _prefix: String):
+		replayed.append({"stroke": presenter.profiles.drawing(closing.id), "fill": presenter.rects.get(closing.id, {}).get("tris")})
+	document.predictions_restored.connect(watch_fill)
+	m.restore_history(closing.id)
+	harness._ok("Model history replays the closing Line and its face fill together",
+		closing.has("outline") and absf(_area(fill) - 1600.0) < 0.1
+		and replayed == [{"stroke": closed_stroke, "fill": fill}] and presenter.drafts.has(closing.id))
+	document.predictions_restored.disconnect(watch_fill)
 	await harness._wait_confirm()
 	harness._ok("closed line loop on face preserves source volume", absf(harness._bodies().get(harness.id("b1"), {}).get("volume_mm3", 0.0) - 800000) < 0.1)
 	await harness._push(Vector3(80,80,20), Vector3(80,80,0), "-5")
@@ -252,10 +285,11 @@ func _break_and_close_loop(label: String, on_face: bool, saved_outline: bool) ->
 	m.redo()
 	m.ui.model_history_panel.choose_redo()  # moving the edge is the other future at this fork
 	await harness._wait_confirm()
+	var profiles = m.pres.profiles
 	var replacement: Dictionary = ops[2 if on_face else 0].duplicate(true)
 	replacement.id = m.doc.next_id("r")
 	m.ops.append(replacement)
-	m.pres.register_line(replacement)
+	profiles.register_line(replacement)
 	m.sync()
 	await harness._wait_confirm()
 	m._rebuild_rect_drafts()
