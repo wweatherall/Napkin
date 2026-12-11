@@ -883,3 +883,7 @@
 ### 2026-12-11 00:32 — H439 (claude, 24cc6c70-71d1-492d-b919-72979738b09d, first submit)
 - **How was working on this job in our code base?** Brief was clear and the reading path exact; it didn't foresee that every older quick section assumes a 10 mm snap at its zoom (98 checks), which forced a harness pin outside Touches.
 - **Any improvements you can think of?** A brief that changes a global default (snap, units, tunables) could list the test harness in Touches, or say up front how existing suites should cope.
+
+### 2026-12-11 00:44 — H440 (claude, claude-walnut-1211-003307, first submit)
+- **How was working on this job in our code base?** Clear brief; the integrator's gaps-on-the-marks idea was exactly right and made the nesting fall out of the ladder for free.
+- **Any improvements you can think of?** quicktest.sh --section runs the whole feature suite too (~2.5 min); a flag for 'just this viewport section' (--viewport-only works, but isn't in the brief checklist) would speed the plant-the-fault loop.

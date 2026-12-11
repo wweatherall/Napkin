@@ -50,6 +50,27 @@ float line_screen_dist(vec3 here, vec3 there, vec2 uv, mat4 modelview, mat4 proj
 	return uv.x < 0.5 ? -half_px * 0.5 : len + half_px * 0.5;
 }
 
+// Model millimetres along the line from end A to this vertex, with the near-plane clip line_position makes (H440:
+// the negative axes' gaps sit at round lengths along the axis). Perspective-correct once interpolated.
+float line_model_dist_mm(vec3 here, vec3 there, vec2 uv, mat4 modelview) {
+	vec4 va = modelview * vec4(uv.x < 0.5 ? here : there, 1.0);
+	vec4 vb = modelview * vec4(uv.x < 0.5 ? there : here, 1.0);
+	vec3 a0 = va.xyz;
+	if (va.z > -LINE_NEAR && vb.z <= -LINE_NEAR) va = mix(va, vb, (va.z + LINE_NEAR) / (va.z - vb.z));
+	if (vb.z > -LINE_NEAR && va.z <= -LINE_NEAR) vb = mix(vb, va, (vb.z + LINE_NEAR) / (vb.z - va.z));
+	return length((uv.x < 0.5 ? va.xyz : vb.xyz) - a0) * 1000.0;
+}
+
+// How much of this pixel is a gap of one ladder level: a gap gap_frac * step_mm wide centred on every multiple of
+// step_mm past the first (none at the origin), so a dash runs from one round mark to the next. mm_px: model mm per
+// screen pixel along the line. A gap under a pixel wide only dims the line, in proportion.
+float round_gap_coverage(float d_mm, float mm_px, float step_mm, float gap_frac) {
+	if (step_mm <= 0.0 || d_mm < step_mm * 0.5) return 0.0;
+	float half_gap = step_mm * gap_frac * 0.5;
+	float off = abs(mod(d_mm + step_mm * 0.5, step_mm) - step_mm * 0.5);
+	return clamp((half_gap - off) / mm_px + 0.5, 0.0, 1.0) * clamp(2.0 * half_gap / mm_px, 0.0, 1.0);
+}
+
 // coverage along a dashed line: dash_px on, gap_px off, soft over a pixel at each dash end
 float dash_coverage(float d, float dash_px, float gap_px) {
 	if (dash_px <= 0.0) return 1.0;

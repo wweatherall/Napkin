@@ -455,7 +455,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T323 | Per-object undo tree with merging (William, 2026-12-09, from T312): each object keeps i... | On the board (H446) |
 | T324 | Read the coders' journals for what each enjoys and how they work, and let the hopper le... | Open |
 | T326 | Axis lines break up close in: with the origin behind the camera, the +Y axis draws as a... | Open |
-| T327 | Dashed negative axes: dashes of a definite size and place along the axis (not screen-me... | On the board (H440) |
+| T327 | Dashed negative axes: dashes of a definite size and place along the axis (not screen-me... | Open |
 | T328 | Grid snap in an imperial model snaps to imperial steps, not 10 mm (William 2026-12-10 2... | Open |
 | T329 | Follow through on the architecture review of 2026-12-11 (docs/proposals/architecture-re... | On the board (H435, H436, H437) |
 | T330 | Move the organization's tools (job queue, hopper, integrator, handoffs, decision log, t... | Open |

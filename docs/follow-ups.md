@@ -26,3 +26,5 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H429 (2026-12-10): H430 adds the expanded panel and branch chooser. H431 persists branches and keeps earlier epochs across external reloads.
 - H433 (2026-12-11): tests/test_coverage.json names the old `serve.*` closures (`serve.handle`, `serve.claim`, ...); the next coverage run regenerates it with the `Worker.*` and `on_*` names.
 - H439 (2026-12-11): the older quick sections and recorded suites still test at the pinned 10 mm; moving them onto the real grid step (and dropping the pin) is its own job if wanted.
+- H440 (2026-12-11): "Far away" is relative. At the camera's 50 m limit, 1 m gaps (10 cm) still show faintly, so the axis is never fully solid within the zoom range. A smaller `AXIS_GAP_FRAC` makes it quieter. Worth William feeling it.
+- H440 (2026-12-11): the `+5 m` snap check in axes.gd fails when the section runs alone (`--section axes`), because the grid snap is not pinned there. It passes in the lanes. This was already so on main (H432 log).
