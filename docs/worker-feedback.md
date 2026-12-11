@@ -982,3 +982,7 @@
 ### 2026-12-11 09:15 — H467 (claude, claude-walnut-1211-090120, first submit)
 - **How was working on this job in our code base?** Clear and well grouped; checking each point against main was quick. The best find came from the logs rather than the code: scanning recent temp feature logs showed which tests had ever passed with a SCRIPT ERROR, which made the runner fix safe to make.
 - **Any improvements you can think of?** The mismatch step would go faster with a one-line diff per record (max abs difference per bound vs the tolerance) printed by job.py mismatches, rather than raw JSON to compare by eye.
+
+### 2026-12-11 13:19 — H457 (codex, 01a2667b-940f-7d73-9a65-8bf22e857fd8, first submit)
+- **How was working on this job in our code base?** The document and reconciliation tests gave me a clear way to check the move. The recorded Move and Mirror fixtures were already different from the checked-in references, and a before-and-after run distinguished those differences from this refactor.
+- **Any improvements you can think of?** When a job asks for a forwarder count, distinguish single-statement delegates from handlers whose first statement delegates. The dependency scanner catches both.
