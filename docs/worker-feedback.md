@@ -1014,3 +1014,7 @@
 ### 2026-12-11 14:34 — H474 (claude, 1cb72d3f-dd80-4ec7-a34c-d426b6964212, first submit)
 - **How was working on this job in our code base?** Smooth: the brief named the exact hang and the checks. Cost me two quick runs because test_freecad_user_cfg.py pattern-matches in_lane lines, so a changed argument list failed it; env vars avoided that.
 - **Any improvements you can think of?** featuretest.sh and gate.sh each define a fallback in_lane; one shared definition would stop edits needing three places. A real stale-job test of running_note would be worth adding.
+
+### 2026-12-11 14:51 — H459 (codex, 01a266d1-b999-7c02-96e8-93394f76b2e0, first submit)
+- **How was working on this job in our code base?** The Properties quick section and reconciliation tests made it straightforward to check the extraction. The claimed worktree was behind the H458 merge, so I fast-forwarded before changing the reply route.
+- **Any improvements you can think of?** When a job becomes Ready, include the commit that satisfies its final dependency in the claim output. That would make it easier to spot a worktree forked before the dependency landed.
