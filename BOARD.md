@@ -90,6 +90,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H458 | medium, Codex | **Ready** | Window cleanup 3a, part 2: replies go with their handlers, and history.gd goes | [H458](docs/handoff/H458-history-gd-goes.md) |  |
 | H459 | medium, Codex | Queued | Window cleanup 3b: the Properties panel gets a controller | [H459](docs/handoff/H459-properties-controller.md) | H458 |
 | H470 | small | **Ready** | Tooling: four small fixes workers asked for (H467) | [H470](docs/handoff/H470-tool-friction-bundle.md) |  |
+| H472 | small | **Ready** | Worker feedback digest: 10 entries | [H472](docs/handoff/H472-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
