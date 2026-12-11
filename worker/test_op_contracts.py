@@ -72,7 +72,7 @@ def _sample_value(spec, fname=""):
         return {"point": [0, 200, 0], "normal": [0, 2, 0]}
     if kind == "PropertySnapshot":
         return {"value": "sample", "expression": ""}
-    if kind in ("any", "CutRef", "AssemblyCopyIds", "[EdgeRef]"):
+    if kind in ("any", "CutRef", "AssemblyCopyIds", "[EdgeRef]", "[op]"):
         return None
     raise ValueError(f"unsupported contract field kind: {kind!r}")
 
@@ -174,6 +174,16 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         op.update(kind="board", object_id=_make_board(m, "named"))
     elif op_type == "set_board_tip":      # T312: a board's one shape step (past the end means its last)
         op.update(body=_make_board(m, "stepped"), step=1)
+    elif op_type == "board_apply_step":   # H446: a board with a cut, shown at step 1; the cut applied on its own
+        bid = _make_board(m, "applied")
+        rid, pid = _next_tag("r_cut"), _next_tag("pp_cut")
+        cut = [{"id": rid, "type": "rect", "size": [10, 10],
+                "plane": {"on": {"body": bid, "normal": [0, 0, 1], "point": [50, 50, 18]}}},
+               {"id": pid, "type": "push_pull", "target": {"rect": rid}, "distance": -5}]
+        for o in cut:
+            m.apply(o)
+        m.apply({"id": _next_tag("st"), "type": "set_board_tip", "body": bid, "step": 1})
+        op.update(body=bid, at=1, step=2, ops=cut)
     elif op_type == "property_edit":
         bid = _make_board(m, "property")
         obj = m.body(bid)

@@ -78,6 +78,12 @@ def _check_basic_kind(val, kind):
             and all(isinstance(pt, list) and len(pt) == 3 and all(_is_number(x) for x in pt) for pt in val),
             "a list of 3-number lists",
         )
+    if kind == "[op]":
+        return (
+            isinstance(val, list) and bool(val)
+            and all(isinstance(o, dict) and isinstance(o.get("id"), str) and isinstance(o.get("type"), str) for o in val),
+            "a non-empty list of ops, each with an id and a type",
+        )
     return isinstance(val, dict), "an object"
 
 

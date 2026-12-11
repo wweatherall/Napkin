@@ -15,14 +15,18 @@ extends PanelContainer
 ## front, breathing while FreeCAD works (`step_wave`, drawn on a "wave" child of the button with the waves' timing),
 ## then finishing green (`step_confirmed`), or turning red and fading back to a later step's grey (`step_refused`, the
 ## reason in the notice).
+## Right-click (or Control-click) a grey step: Apply just this step (H446, T323 stage 2): the step moves at once to
+## just after the shown one and is shown (`apply_step`), its wave runs there, and FreeCAD makes it again on the board as
+## it is (`apply_step_requested`); refused, it goes back to its place, red fading to grey, with the reason.
 ## Entry points: display, message, format_length, evaluate_length, refresh_requested, edit_requested, select_requested,
-## scrub_requested, scrub_to, show_step, release_history, step_confirmed, step_refused.
+## scrub_requested, apply_step_requested, scrub_to, apply_step, show_step, release_history, step_confirmed, step_refused.
 signal refresh_requested
 signal edit_requested(change: Dictionary)
 signal select_requested(action: String, body: String)
 signal history_steps_changed(board: String, keys: Array)
 signal history_step_hovered(keys: Array)
 signal scrub_requested(body: String, step: int, from_step: int)   # Board history (T312): show the board at a step
+signal apply_step_requested(body: String, step: int, at: int, ops: Array)   # H446: apply just one later step
 var data := {}
 var object_picker: OptionButton
 var fields: VBoxContainer
@@ -52,6 +56,7 @@ var shown_step := 0                      # the step on show in the panel (moves 
 var _held_body := ""                     # a scrub is on its way: keep the Board history block while FreeCAD catches up
 var step_wave := {}                      # H425: the clicked step's wave: body, step, from, state (pending/ok/rejected), p, ...
 var refusal := ""                        # H425: why FreeCAD refused the last click, shown in the notice until the next
+var step_menu: PopupMenu                 # H446: a grey step's right-click menu (Apply just this step)
 var amber := Color(0.95, 0.72, 0.3)      # the waves' amber ("new"): main hands over its draft colour
 const Waves := preload("res://waves.gd")
 const STEP_WAVE_DUR := 0.5               # seconds for the front to cross a button (begin_wave's shortest wave)
@@ -357,6 +362,8 @@ func _fill_history() -> void:
 		b.set_meta("wave", step_wave.state if wave_here else "")
 		var step := i + 1
 		b.pressed.connect(func(): scrub_to(step))
+		if later and not st.get("ops", []).is_empty():
+			b.gui_input.connect(_step_button_input.bind(step))
 		history_steps.add_child(b)
 		if wave_here: _attach_wave(b)
 
@@ -427,6 +434,49 @@ func scrub_to(step: int) -> void:
 	scrub_requested.emit(_held_body, step, from)
 
 
+func _step_button_input(event: InputEvent, step: int) -> void:
+	"""A grey step's right-click (or Control-click, as on a Mac) opens its menu: Apply just this step (H446)."""
+	var mb := event as InputEventMouseButton
+	if mb == null or not mb.pressed: return
+	if mb.button_index != MOUSE_BUTTON_RIGHT and not (mb.button_index == MOUSE_BUTTON_LEFT and mb.ctrl_pressed): return
+	get_viewport().set_input_as_handled()
+	if step_menu == null:
+		step_menu = PopupMenu.new()
+		step_menu.name = "StepMenu"
+		step_menu.add_item("Apply just this step", 0)
+		step_menu.id_pressed.connect(func(_id): apply_step(int(step_menu.get_meta("step"))))
+		add_child(step_menu)
+	step_menu.set_meta("step", step)
+	step_menu.reset_size()
+	step_menu.popup(Rect2i(Vector2i(get_global_mouse_position()), Vector2i.ZERO))
+
+
+func apply_step(step: int) -> void:
+	"""Apply just this step (H446): the later `step` goes at once to just after the shown one, shown (G01), with the
+	wave on its button; the steps between stay grey. FreeCAD makes it again by replay; refused, it goes back to its
+	place (`step_refused`)."""
+	var steps := _steps()
+	if step <= shown_step or step > steps.size() or steps[step - 1].get("ops", []).is_empty(): return
+	var body := str(data.get("body", ""))
+	var at := shown_step
+	var before: Array = steps.duplicate(true)
+	var moved: Dictionary = steps[step - 1].duplicate(true)
+	var predicted: Array = steps.duplicate(true)
+	predicted.remove_at(step - 1)
+	moved.active = true
+	moved.valid = true
+	predicted.insert(at, moved)
+	data.summary.steps = predicted
+	shown_step = at + 1
+	_held_body = body
+	refusal = ""
+	_start_wave(body, shown_step, at)
+	step_wave.applied = step               # where it goes back to if FreeCAD refuses it
+	step_wave.restore = before
+	_fill_history()
+	apply_step_requested.emit(body, step, at, moved.ops)
+
+
 func show_step(body: String, step: int) -> void:
 	"""⌘Z or ⇧⌘Z moved this board's Board history (U06): move the green there at once, before FreeCAD answers (G01)."""
 	if body != str(data.get("body", "")) or _steps().is_empty(): return
@@ -468,6 +518,9 @@ func step_refused(body: String, step: int, why: String) -> void:
 	step_wave.state = "rejected"
 	step_wave.rt = 0.0
 	shown_step = int(step_wave.from)
+	if step_wave.has("restore"):           # an Apply refused (H446): the step goes back to its place, and turns red there
+		data.summary.steps = step_wave.restore
+		step_wave.step = int(step_wave.applied)
 	refusal = why
 	_fill_history()
 
