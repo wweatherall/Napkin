@@ -32873,6 +32873,119 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H452",
+      "merge_date": "2026-12-11",
+      "merge_commit": "6170e09146e1b82b09a83bc316abf73e2df97967",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/work/T329.md": 2,
+        "BOARD.md": 13,
+        "docs/handoff-archive.md": 63,
+        "docs/handoff/H452-measure-phase-1.md": 31,
+        "docs/proposals/phase-1-measure.md": 200,
+        "docs/worker-feedback.md": 4,
+        "probes/H261-frame-probe/README.md": 17,
+        "probes/H261-frame-probe/results-H452/cold1.txt": 20,
+        "probes/H261-frame-probe/results-H452/cold2.txt": 20,
+        "probes/H261-frame-probe/results-H452/cold3.txt": 20,
+        "probes/H261-frame-probe/results-H452/one1.txt": 15,
+        "probes/H261-frame-probe/results-H452/one2.txt": 15,
+        "probes/H261-frame-probe/results-H452/one3.txt": 15,
+        "probes/H261-frame-probe/table.py": 5,
+        "probes/H261-frame-probe/timing-points.patch": 236,
+        "probes/H262-sync-probe/README.md": 10,
+        "probes/H262-sync-probe/all.sh": 9,
+        "probes/H262-sync-probe/client.py": 4,
+        "probes/H262-sync-probe/res_now_a.json": 2866,
+        "probes/H262-sync-probe/res_now_b.json": 2866,
+        "probes/H262-sync-probe/res_now_off.json": 466,
+        "probes/H262-sync-probe/table.py": 9,
+        "probes/H262-sync-probe/tworker.py": 68,
+        "probes/H262-sync-probe/worker_now_a.jsonl": 192,
+        "probes/H262-sync-probe/worker_now_b.jsonl": 192,
+        "probes/H262-sync-probe/worker_now_off.jsonl": 31,
+        "probes/H452-measure-phase-1/README.md": 6,
+        "probes/H452-measure-phase-1/friction-2026-12-11.txt": 30,
+        "probes/H452-measure-phase-1/friction.py": 90
+      },
+      "changed_file_count": 29,
+      "lines_changed": 7515,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "6ba57e3d-a843-44e3-86cc-eb65a5ebdf5b",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796995227.213502,
+          "ended": 1796997014.577677
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/metrics/jobs.jsonl",
+        "docs/proposals/architecture-plan.md",
+        "docs/proposals/big-answer-frame-time.md",
+        "docs/proposals/job-friction.md",
+        "docs/proposals/sync-time-breakdown.md",
+        "probes/H261-frame-probe/README.md",
+        "probes/H261-frame-probe/all.sh",
+        "probes/H261-frame-probe/run.sh",
+        "probes/H261-frame-probe/table.py",
+        "probes/H261-frame-probe/timing-points.patch",
+        "probes/H262-sync-probe/all.sh",
+        "probes/H262-sync-probe/client.py",
+        "probes/H262-sync-probe/table.py",
+        "probes/H262-sync-probe/tworker.py",
+        "probes/README.md",
+        "viewport/main.gd",
+        "worker/serve.py",
+        "worker/session.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 10,
+          "unique": 1661,
+          "repeated": 1
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 6,
+          "unique": 564,
+          "repeated": 3
+        },
+        "other": {
+          "files": 2,
+          "unique": 306,
+          "repeated": 305
+        }
+      },
+      "search_output_lines": 309,
+      "searches_with_unattributed_output": 63,
+      "tokens_before_first_edit": 1049622,
+      "tokens_total": 15265114,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 46,
+        "search": 84,
+        "edit": 47,
+        "other": 167
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 3
     }
   ]
 }
