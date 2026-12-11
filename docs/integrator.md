@@ -25,6 +25,12 @@ answer from the code (P90).
   all work is paused (P74), or at once on a stale job or a failed launch. Run it again after each wake, and after
   each start-up or clear. (`WAIT_FOR_THE_NEXT_JOB.py` still wakes on the next single queue event, when you want that.)
 - Each wake, one command: `INTEGRATOR_TICK.py --as <session>` lists the jobs that need you, each with its command.
+- William's open items (William, 2026-12-11): every question for him goes into `comitatus/06_To-dos/waiting_on_William/`
+  (a Work list item whose Result says `your call: ...`, or a file written there by hand for another code base),
+  never only in chat, and chat never re-lists them ("Stop repeating outstanding things in the chat"). His phone page
+  is generated from that folder by `tools/william_page.py`; the tick's last line says when it's out of date: `render`,
+  `publish_files` to its slug, then `published <slug> <version>`. Each tick, read the page's comments
+  (`read_comments`); record his words (`log.py note`, a decision ID after the `your call`), resolve the comment.
 - The hopper (P78, P74, P75) launches the jobs by quota (`Pace:` in `BOARD.md`) and wakes or brings in an integrator
   when all work pauses (William, 2026-12-01); what it does is in `RUN_THE_HOPPER.py --help`.
 - Kill switch: `STOP_THE_HOPPER.py <session> "<reason>"` (William, 2026-11-28; lock holder or watcher only, P81).
