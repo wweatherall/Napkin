@@ -89,6 +89,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H479 | medium | **Stale** (codex, no beat since 16:45) | Window cleanup 3c: main.gd's remaining forwarders retire to their owners | [H479](docs/handoff/H479-retire-main-forwarders.md) |  |
+| H484 | small | **Ready** | Worker feedback digest: 14 entries | [H484](docs/handoff/H484-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
