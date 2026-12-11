@@ -1028,3 +1028,7 @@
 ### 2026-12-11 15:36 — H477 (claude, 9dd86ae6-499f-469b-abee-1f9e684d7fcc, first submit)
 - **How was working on this job in our code base?** The H261 timing patch rots every phase: it needed re-pointing by hand again and silently lost the undo mark when history.gd was deleted (run just timed out). A probe that fails loud on a missing mark would have saved a 10-minute rerun.
 - **Any improvements you can think of?** Make the frame probe's marks live in the app behind a FrameProbe autoload that main/presenter call at fixed named points, instead of a patch; then phases move code without breaking the probe (H467's suggestion).
+
+### 2026-12-11 17:06 — H483 (claude, claude-ash-1211-165501, first submit)
+- **How was working on this job in our code base?** The brief was clear and the reading path pointed at the right files; the hard part was seeing that the hopper's existing one-launch override could carry each contender, so launch.py and integrate.py needed no change. The branch-claim rule (any branch named after a job blocks a take) was a trap I only found by reading takeable.
+- **Any improvements you can think of?** A tiny scratch-queue fixture helper (repo with a brief, take, commit, mark done) in scratch_repo.py would make queue-flow tests like this one much cheaper to write; the job.py docstring and COMMANDS help repeat each command's text, which is easy to let drift.
