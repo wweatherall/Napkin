@@ -88,7 +88,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H459 | medium, Codex | **Ready** | Window cleanup 3b: the Properties panel gets a controller | [H459](docs/handoff/H459-properties-controller.md) |  |
-| H474 | small | **Done**: for review (claude) | Tests: a test that hangs is stopped and named, not left running for hours | [H474](docs/handoff/H474-hung-test-watchdog.md) |  |
 
 <!-- end of job table -->
 

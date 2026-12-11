@@ -621,6 +621,20 @@ def refresh(root, job, now, procs=None):
     return act
 
 
+def running_note(job, procs=None):
+    """H474: what a stale job is stuck in: its oldest process from the worktree, so the line names the test."""
+    try:
+        if procs is None and job.get("worktree") and os.path.isdir(job["worktree"]):
+            procs = processes(job["worktree"])
+    except (PermissionError, OSError):
+        procs = []
+    if not procs:
+        return ""
+    _, age, cmd = max(procs, key=lambda p: p[1])
+    m = re.search(r"[\w./-]*test_\w+\.\w+|[\w./-]*scenario/\w+\.py|lane \d+/\d+", cmd)
+    return f"; in {(m.group(0) if m else cmd[:80])} for {age // 60} min"
+
+
 def stale(job, act, now):
     return job.get("state") == "in progress" and now - act > DEADLINE
 
@@ -2158,7 +2172,7 @@ def conditions(root, st, jobs, order, now, procs=None):
                 out[("waiting", k, j.get("since"))] = waiting_line(k, j)
             if j["state"] == "in progress" and stale(j, act, now):
                 out[("stale", k, act)] = (f"stale: {k} ({j.get('agent')}) no beat since {hhmm(act)}: check "
-                                          f"{j.get('branch')} in {j.get('worktree')}")
+                                          f"{j.get('branch')} in {j.get('worktree')}{running_note(j, (procs or {}).get(k))}")
     claims = branch_claims(root)
     waiting_agents = active_waiting(st, now)
     for agent in AGENTS:
@@ -3299,7 +3313,7 @@ def hopper_wake_conditions(root, st, jobs, order, now, claims=None, pace="all at
             act = refresh(root, j, now, (procs or {}).get(k))
             if j["state"] == "in progress" and stale(j, act, now):
                 conds[("stale", k, act)] = (
-                    f"stale: {k} ({j.get('agent')}) no beat since {hhmm(act)}: check {j.get('branch')} in {j.get('worktree')}"
+                    f"stale: {k} ({j.get('agent')}) no beat since {hhmm(act)}: check {j.get('branch')} in {j.get('worktree')}{running_note(j, (procs or {}).get(k))}"
                 )
     launched = st.get("launched", {})
     for jid, info in list(launched.items()):

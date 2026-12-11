@@ -1011,3 +1011,6 @@
 ### 2026-12-11 14:16 — H473 (claude, fcca3159-48f2-43c3-a556-f33dfd34cd3b, first submit)
 - **How was working on this job in our code base?** Quick-mode mouse gestures missed a tilted face (rect/polygon/push); I drove commit functions directly instead. The polygon-on-tilted-face FreeCAD rejection ('no face ... through') is unexplained.
 - **Any improvements you can think of?** A harness helper that finds a face centre FreeCAD accepts (not a mesh centroid) would let tilted-face checks use real gestures and compare draft to FreeCAD.
+### 2026-12-11 14:34 — H474 (claude, 1cb72d3f-dd80-4ec7-a34c-d426b6964212, first submit)
+- **How was working on this job in our code base?** Smooth: the brief named the exact hang and the checks. Cost me two quick runs because test_freecad_user_cfg.py pattern-matches in_lane lines, so a changed argument list failed it; env vars avoided that.
+- **Any improvements you can think of?** featuretest.sh and gate.sh each define a fallback in_lane; one shared definition would stop edits needing three places. A real stale-job test of running_note would be worth adding.

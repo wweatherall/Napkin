@@ -3,6 +3,8 @@ checkout, worker and the gate; the rest wait for a clear lane. A lane is a lock 
 so a crash frees it. Time limits start once a process has its lane (--started), so queueing never fails a test.
 
   python3 tools/lanes.py run [--started FILE] -- <command...>   take a lane, run the command in it
+      With NAPKIN_IDLE_LOG and NAPKIN_IDLE_LIMIT (seconds) set: once the lane is held, a command whose log gets no new
+      output for the limit is stopped (exit 143) and the log ends with a FAIL line naming it and its last lines (H474: a hung test is named, not left running)
   python3 tools/lanes.py status                                  which lanes are busy
 
 A command already in a lane (NAPKIN_TEST_LANE set: a test that runs tests) runs at once in its parent's lane.
@@ -53,10 +55,32 @@ def take_lane(folder, count, poll=0.25):
         time.sleep(poll)
 
 
+def idle_watch(child, log, limit, stop):
+    """Stop child when LOG has had no new output for limit seconds (the log's mtime, from when the watch starts)."""
+    quiet_since = time.time()
+    while child.poll() is None:
+        time.sleep(min(1.0, limit))
+        try:
+            quiet_since = max(quiet_since, os.stat(log).st_mtime)
+        except OSError:
+            pass
+        if time.time() - quiet_since >= limit:
+            try:
+                tail = "".join(Path(log).read_text(errors="replace").splitlines(True)[-8:])
+            except OSError:
+                tail = ""
+            with open(log, "a") as f:
+                f.write(f"\nFAIL stopped: no output for {limit:.0f} s (FEATURE_IDLE_LIMIT); last lines of the log:\n{tail}")
+            stop(signal.SIGTERM, None)
+            return
+
+
 def run(argv):
-    started = None
+    started, watch = None, None
     if argv[:1] == ["--started"]:
         started, argv = argv[1], argv[2:]
+    if os.environ.get("NAPKIN_IDLE_LOG") and os.environ.get("NAPKIN_IDLE_LIMIT"):
+        watch = (os.environ["NAPKIN_IDLE_LOG"], float(os.environ["NAPKIN_IDLE_LIMIT"]))
     if argv[:1] == ["--"]:
         argv = argv[1:]
     if not argv:
@@ -82,6 +106,8 @@ def run(argv):
 
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sig, stop)
+    if watch:
+        threading.Thread(target=idle_watch, args=(child, watch[0], watch[1], stop), daemon=True).start()
     rc = child.wait()
     lane.close()
     if stopped:
