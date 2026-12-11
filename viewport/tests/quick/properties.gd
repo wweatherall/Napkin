@@ -73,7 +73,8 @@ func run() -> void:
 		m.undo()
 		await harness._wait_confirm()
 		await harness._wait_properties()
-	var fit_scene := harness._plank(1, Vector3.ZERO, Vector3(100,50,20))
+	await _leave_applies()
+	var fit_scene :=harness._plank(1, Vector3.ZERO, Vector3(100,50,20))
 	var target_board := harness._plank(2, Vector3(-20,-10,100), Vector3(150,80,10))
 	var tilt := Vector3(0.32,0,0.9474).normalized()
 	target_board[0].plane.normal = [tilt.x,tilt.y,tilt.z]
@@ -930,3 +931,64 @@ func _board_history_refused() -> void:
 	await _wave_done()
 	harness._ok("fixed, the same click is tried afresh and goes green: the board at 2 of 2", _at_step() == 2
 		and _solid_green_at() == [2] and panel.refusal == "", [_at_step(), _solid_green_at(), panel.refusal])
+
+
+func _x_box() -> LineEdit:
+	for row in m.properties_panel.summary.get_children():
+		if row is HBoxContainer and row.get_child_count() >= 2 and row.get_child(0) is Label and row.get_child(0).text == "X":
+			return row.get_child(1)
+	return null
+
+
+func _leave_applies() -> void:
+	"""H442: clicking out of a field applies a changed value as Enter does; unchanged does nothing; Esc puts it back."""
+	var box := _x_box()
+	harness._ok("leave: the X size box is there", box != null)
+	if box == null: return
+	var empty_spot := Vector3(400, 400, 0)          # well clear of the 100 x 50 board
+	var ops_before: int = m.ops.size()
+	box.grab_focus()
+	box.text = "150"
+	await harness._click_at(empty_spot)
+	harness._ok("leave: clicking the view takes focus from the field", not box.has_focus())
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	harness._ok("leave: a changed size applies on clicking out", is_equal_approx(float(harness._bodies().b1.volume_mm3), 150000.0), harness._bodies().b1.volume_mm3)
+	harness._ok("leave: it is one undo step", m.ops.size() == ops_before + 1, [ops_before, m.ops.size()])
+	m.undo()
+	await harness._wait_confirm()
+	harness._ok("leave: undo puts the size back", is_equal_approx(float(harness._bodies().b1.volume_mm3), 100000.0))
+	m.sel.set_selection([harness.id("b1")])
+	await harness._wait_properties()
+	box = _x_box()
+	ops_before = m.ops.size()
+	box.grab_focus()
+	await harness._click_at(empty_spot)
+	await harness._frames(2)
+	harness._ok("leave: in and out without a change is no op", m.ops.size() == ops_before and not box.has_focus(), m.ops.size())
+	m.sel.set_selection([harness.id("b1")])
+	await harness._wait_properties()
+	box = _x_box()
+	var shown := box.text
+	box.grab_focus()
+	box.text = "170"
+	await harness._key(KEY_ESCAPE)
+	await harness._frames(2)
+	harness._ok("leave: Esc puts the old value back", box.text == shown, [box.text, shown])
+	harness._ok("leave: Esc applies nothing", m.ops.size() == ops_before, m.ops.size())
+	harness._ok("leave: Esc keeps the selection", m.selection == [harness.id("b1")], m.selection)
+	var panel = m.properties_panel
+	if panel.data.get("summary", {}).has("rename"):
+		var dbl := InputEventMouseButton.new()
+		dbl.button_index = MOUSE_BUTTON_LEFT; dbl.pressed = true; dbl.double_click = true
+		panel._name_input(dbl)
+		harness._ok("leave: double-click opens the rename box", panel.rename_input.visible and panel.rename_input.has_focus())
+		ops_before = m.ops.size()
+		panel.rename_input.text = "Shelf"
+		await harness._click_at(empty_spot)
+		await harness._wait_confirm()
+		harness._ok("leave: clicking out of rename renames", m.ops.size() == ops_before + 1 and str(m.ops.back().get("type", "")) == "rename" \
+			and str(m.ops.back().get("label", "")) == "Shelf", m.ops.back())
+		m.undo()
+		await harness._wait_confirm()
+	else: harness._ok("leave: the board can be renamed here", false, panel.data.get("summary", {}).keys())

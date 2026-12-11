@@ -124,7 +124,9 @@ func _ready() -> void:
 			rename_input.accept_event()
 			_cancel_rename())
 	rename_input.text_submitted.connect(_submit_rename)
-	rename_input.focus_exited.connect(_cancel_rename)
+	rename_input.focus_exited.connect(func():       # leaving the box renames, as Enter does (H442)
+		if rename_input.text != piece_title.text: _submit_rename(rename_input.text)
+		else: _cancel_rename())
 	title_row.add_child(rename_input)
 	parametric_badge = Label.new()
 	parametric_badge.text = "Parametric"
@@ -684,6 +686,7 @@ func _add_field(obj: Dictionary, entry: Dictionary, parent: VBoxContainer) -> vo
 			"expected": {"value": entry.value, "expression": entry.expression}})
 	apply.pressed.connect(submit)
 	input.text_submitted.connect(func(_text): submit.call())
+	_apply_on_leave(input)
 
 func cancel_pick() -> void:
 	direct_link = false
@@ -827,6 +830,7 @@ func _build_summary() -> void:
 			position_input.focus_entered.connect(cancel_pick)
 			position_input.text_submitted.connect(func(value):
 				edit_requested.emit({"body":data.body,"object":root.name,"property":entry.path,"value":value,"mode":"value","expected":{"value":entry.value,"expression":entry.expression}}))
+			_apply_on_leave(position_input)
 		var native_name: String = board.extrusion if i == 2 else board.plane
 		# the board's sketch names its sides Constraints.Length / Constraints.Width and its Pad has Length (A54);
 		# Width / Length / LengthFwd are the retired Part::Plane and Part::Extrusion names (A59)
@@ -844,6 +848,7 @@ func _build_summary() -> void:
 					else: status.text = "Edit the existing expression in native properties."
 					return
 			status.text = "This size can't be set here; use native properties.")
+		_apply_on_leave(field)
 		var pick := Button.new()
 		pick.text = "Pick face…"
 		pick.disabled = board.fitted and board.linked_axis != i
@@ -1008,6 +1013,33 @@ func _add_value(entry: Dictionary, parent: VBoxContainer) -> void:
 				"its row: it leaves the row" if str(change.get("type", "")) == "move" else "what it comes from"]
 	if change != null:
 		input.text_submitted.connect(func(text: String): submit_value(entry, text))
+		_apply_on_leave(input)
+
+
+func _input(event: InputEvent) -> void:
+	"""A click anywhere outside the field being typed in (the 3D view, a label) leaves it, as on a Mac (H442): Godot
+	moves focus only to another control that takes it."""
+	if not (event is InputEventMouseButton and event.pressed) or get_viewport() == null: return
+	var owner := get_viewport().gui_get_focus_owner()
+	if owner is LineEdit and is_ancestor_of(owner) and not owner.get_global_rect().has_point(event.position):
+		owner.release_focus()
+
+
+func _apply_on_leave(input: LineEdit) -> void:
+	"""Leaving a field (a click elsewhere, Tab) applies a changed value exactly as Enter does; an unchanged one does
+	nothing, and Esc puts the last applied value back (H442). A field taken away by a new snapshot applies nothing:
+	its value belongs to what the panel showed before."""
+	var built_for := data
+	input.set_meta("applied", input.text)
+	input.text_submitted.connect(func(text: String): input.set_meta("applied", text))
+	input.gui_input.connect(func(event: InputEvent):
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			input.text = str(input.get_meta("applied"))
+			input.accept_event()
+			input.release_focus())
+	input.focus_exited.connect(func():
+		if not input.editable or not is_same(built_for, data): return
+		if input.text != str(input.get_meta("applied")): input.text_submitted.emit(input.text))
 
 
 func submit_value(entry: Dictionary, text: String) -> void:
