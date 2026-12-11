@@ -1,6 +1,6 @@
 ### H437 — Window cleanup 2a: drafts come from the action, piloted on Push/Pull, then Move (architecture plan Phase 2a)
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: medium, codex
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: medium, codex
 
 Kind: refactor
 Brief effort: files_read=8 questions=0 revisions=0 full=true
@@ -40,3 +40,26 @@ What can fail:
 
 Checks:
 - `tools/TEST_YOUR_CODE_FAST.sh`; the recorded Move suite (`--movetest`) unchanged.
+
+Response — codex-coder, 2026-12-11
+
+Branch `codex/h437-drafts-from-action`, tested commit `42c99c0f`. T329 Phase 2a now stores
+the Push/Pull and Move predictions with their History nodes and emits them before sync.
+Redo and History restore replay the entered steps in order. A typed correction replaces
+the prediction on the same node (U08). The worker still receives the original op format.
+Open and outside-save reload continue to rebuild journal drawings. Predictions for actions
+added while an outside-save reload is in flight stay with those pending actions.
+
+Before the fix, the cache-miss checks failed for Push/Pull redo, older-path restore, Move
+redo, and amended Move redo. All four pass with the fix. The recorded Move suite matches
+the pre-change H436 baseline on all nine boards and seven op statuses. Both runs have
+the same existing `b11` difference from the checked-in reference. No decision IDs added.
+
+Changed from the brief: Signal wiring also needed `viewport/main.gd` and `viewport/history.gd`; moved the redo cache lookup before the replay so a remembered state keeps its existing display.
+Changed from the brief: The tool and viewport guides described the old append-and-draw rule; updated both for the two migrated tools.
+Changed from the brief: `model_files.gd` needed no change; the document's existing History reset clears predictions when switching models.
+Changed from the brief: The headless Push/Pull fixture called a removed presenter method; switched it to the normal settlement entry point so its join, cut and rejection checks run.
+Behaviour choices: Prefer the full remembered state on a hit; on a miss use a remembered common prefix when available and draw the entered predictions (A28, G01).
+For the integrator: The job was assigned on the H436 tip `111f0a2f`.
+
+Result: 42c99c0f; clean quick gate with 1,197 viewport checks, 222 tool-context checks, and recorded Move matching baseline; Push/Pull and Move replay their action drafts on redo and History restore.
