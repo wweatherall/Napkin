@@ -387,8 +387,9 @@ func reset_drawing_edits() -> void:
 	_move_owners.clear()
 
 
-func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false, native_owners := {}) -> void:
-	"""Project explicitly moved or deleted drawings from their original ops, including undo and reopen."""
+func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false, native_owners := {},
+		drawing_transforms := {}) -> void:
+	"""Project drawing edits from their original ops. Use action transforms when available, or read the journal."""
 	var sources := {}
 	var edits := {}
 	var changed_lines := false
@@ -411,7 +412,8 @@ func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false, nati
 						var n: Vector3 = _op_normal(sources[id])
 						var axis := Vector3(op.axis[0], op.axis[1], op.axis[2]).normalized()
 						if absf(absf(axis.dot(n)) - 1.0) > 1e-6: on = ""
-					edits[id] = {"xf": turn_transform(op) * _edit_transform(prior), "on": on, "key": key}
+					var transform := _drawing_turn(op, drawing_transforms)
+					edits[id] = {"xf": transform * _edit_transform(prior), "on": on, "key": key}
 			"move", "delete":
 				for id in op.targets:
 					if not sources.has(id): continue
@@ -479,7 +481,7 @@ func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false, nati
 			register_rect(op)
 		if used.has(id): drop_draft(id)
 	if changed_lines or rebuilding:
-		_refresh_saved_outlines(ops, used)
+		_refresh_saved_outlines(ops, used, drawing_transforms)
 		_refresh_loop_drafts()
 	pres.apply_context()
 	pres.show_selection()
@@ -491,6 +493,11 @@ static func turn_transform(op: Dictionary) -> Transform3D:
 	var axis := Vector3(op.axis[0], op.axis[1], op.axis[2]).normalized()
 	var turn := Basis(axis, deg_to_rad(float(op.angle)))
 	return Transform3D(Basis(), c) * Transform3D(turn, Vector3.ZERO) * Transform3D(Basis(), -c)
+
+
+static func _drawing_turn(op: Dictionary, transforms: Dictionary) -> Transform3D:
+	if transforms.has(op.id): return transforms[op.id]
+	return turn_transform(op)
 
 
 static func _edit_transform(edit: Dictionary) -> Transform3D:
@@ -653,7 +660,7 @@ static func _matches_edge(p: Vector3, q: Vector3, a: Vector3, b: Vector3) -> boo
 		p.distance_to(b) <= Regions.EPS and q.distance_to(a) <= Regions.EPS)
 
 
-func _refresh_saved_outlines(ops: Array, used: Dictionary) -> void:
+func _refresh_saved_outlines(ops: Array, used: Dictionary, drawing_transforms := {}) -> void:
 	# Track the geometry at each edit. FreeCAD clears matching native outlines that already existed.
 	var segments := {}
 	var outlines := []
@@ -663,7 +670,7 @@ func _refresh_saved_outlines(ops: Array, used: Dictionary) -> void:
 			segments[op.id] = [_stroke_start(op.plane), _point(op.end)]
 			if op.has("outline"): outlines.append({"op": op, "first_edit": edited_edges.size()})
 		elif op.type == "rotate" and not op.get("copy", false):
-			var xf := turn_transform(op)
+			var xf := _drawing_turn(op, drawing_transforms)
 			for id in op.targets:
 				if not segments.has(id): continue
 				var turned: Array = segments[id]

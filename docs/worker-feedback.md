@@ -970,6 +970,9 @@
 - **How was working on this job in our code base?** H261's fixture and one-push sequence made the historical comparison direct. The third run used CPU timing after machine load skewed the second.
 - **Any improvements you can think of?** Capture process CPU time alongside wall time on the first pass when a performance probe shares the Mac with other jobs.
 
+### 2026-12-11 09:12 — H456 (codex, 01a2659b-f1a2-73c3-b473-a9d56f730fcc, first submit)
+- **How was working on this job in our code base?** The presenter signal made it possible to check the drawing before the journal redraw. The old fixture seeded the journal without making the rectangle visible to the gesture.
+- **Any improvements you can think of?** Create visible drawings through their tool when a gesture test relies on the viewport geometry.
 ### 2026-12-11 08:57 — H454 (codex, 01a26590-8f80-7fa3-8a27-f456df4ea30d, first submit)
 - **How was working on this job in our code base?** The H453 precedent gave me a clear path for strokes and closed fills. The Guide path was different because the sync signal used to reconstruct guides, which made the real outside-save test important.
 - **Any improvements you can think of?** For replay refactors, include the journal redraw owner and every variant of the tool in Touches. Name the pre-change recorded baseline when the checked-in references already differ.

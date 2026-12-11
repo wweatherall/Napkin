@@ -60,11 +60,12 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
    or assembly IDs with `ctx.document.next_id("b")` or `next_id("a")`. The document allocates the op ID.
 2. Rectangle, Circle and Polygon pass `{"profile": profile}` to `ctx.document.append`. Line, Curve and Arc pass
    their stroke geometry, with a profile fill for a closed Line chain. Guide passes its point and direction.
-   Push/Pull, Move, Hole and the Fillet variants pass `{"pieces": pieces, "wave": wave}`. The presenter draws these
-   predictions at once, and the document keeps them with the action for redo and Model history restore. Reopen and
-   outside-save reload reconstruct drawings and guides from the journal. Other tools can draw by passing the op
-   returned by `ctx.document.append(op)` to `ctx.view.present_draft(op, pieces, wave)`. Clear the tool's state and
-   overlays, then call `ctx.document.sync()`. FreeCAD confirms the action later.
+   Push/Pull, Move, Rotate, Hole and the Fillet variants pass `{"pieces": pieces, "wave": wave}`; Rotate adds a
+   `drawing_transform` for selected drawings. The presenter draws these predictions at once, and the document keeps
+   them with the action for redo and Model history restore. Reopen and outside-save reload reconstruct drawings and
+   guides from the journal. Other tools can draw by passing the op returned by `ctx.document.append(op)` to
+   `ctx.view.present_draft(op, pieces, wave)`. Clear the tool's state and overlays, then call
+   `ctx.document.sync()`. FreeCAD confirms the action later.
 3. The worker needs a matching `op_<type>` (worker/CLAUDE.md); the window needs the op's ID prefix in
    `../document.gd` `OP_PREFIXES`, and a tool taking typed lengths its id in `../measure_box.gd` `apply`'s list. Add a quick-test step in `tests/quick/<section>.gd` (a new section file is picked up by itself; list it in `tests/quick_runner.gd` QUICK_LANES only to pin its lane).
 Tools talk to the worker only through `ctx.document` (`append`, `sync`).
@@ -174,5 +175,6 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   counter-clockwise when the axis points at you). Angles snap to 15° (`SNAP_DEG`); holding Shift frees them. Option
   makes one linked copy (`new_ids`, `groups` for whole assemblies, as Move). What turns: the selection, else the unit
   under the centre click (a row member turns its row; inside an entered row the op carries `detach`). A number typed
-  right after a turn changes its angle (`_amend_last_turn`). One `rotate` op (worker/rotate.py); drawings are turned
-  in `../profiles.gd` (`turned_op`, `turn_transform`). The ring is drawn with `ctx.view.see_through`.
+  right after a turn changes its angle (`_amend_last_turn`). One `rotate` op (worker/rotate.py). Its prediction carries
+  the turned board pieces and, for selected drawings, a `drawing_transform` for `../profiles.gd`.
+  The ring is drawn with `ctx.view.see_through`.

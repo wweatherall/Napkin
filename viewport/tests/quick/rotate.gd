@@ -24,12 +24,48 @@ func _start(centre: Vector3, start: Vector3) -> void:
 
 
 func _last_rotate() -> Dictionary:
-	for i in range(m.ops.size() - 1, -1, -1):
-		if m.ops[i].type == "rotate": return m.ops[i]
+	var ops: Array = m.ops
+	for i in range(ops.size() - 1, -1, -1):
+		if ops[i].type == "rotate": return ops[i]
 	return {}
 
 
+func _drafts_for(presenter, id: String) -> Dictionary:
+	var pieces: Dictionary = presenter._draft_bodies.get(id, {})
+	var triangles := {}
+	for body in pieces:
+		triangles[body] = pieces[body].tris
+	return triangles
+
+
+func _clear_states(presenter) -> void:
+	presenter._states.clear()
+	presenter._state_lru.clear()
+
+
+func _check_solid_replay(label: String, op: Dictionary, gesture: Dictionary, presenter) -> void:
+	var id: String = op.get("id", "")
+	m.undo()
+	await harness._wait_wave()
+	_clear_states(presenter)
+	m.redo()
+	harness._ok("%s redo immediately draws the committed draft on a cache miss" % label,
+		_last_rotate() == op and not gesture.is_empty() and _drafts_for(presenter, id) == gesture
+		and presenter.op_waves.has(id))
+	await harness._wait_wave()
+	m.undo()
+	await harness._wait_wave()
+	_clear_states(presenter)
+	m.restore_history(id)
+	harness._ok("History immediately draws the committed %s draft on a cache miss" % label,
+		_last_rotate() == op and not gesture.is_empty() and _drafts_for(presenter, id) == gesture
+		and presenter.op_waves.has(id))
+	await harness._wait_wave()
+
+
 func run() -> void:
+	var presenter = m.pres
+	var document = m.doc
 	var plank := harness._plank(1, Vector3.ZERO, Vector3(200, 100, 18))
 	await harness._fresh("rotate", plank)
 	await harness._view(Vector3(50, 50, 0), -30, -50, 1.4)
@@ -64,11 +100,13 @@ func run() -> void:
 		and _close(harness._bbox(b1), [-50, 0, 0, 200 * cos(PI / 6), 200 * sin(PI / 6) + 100 * cos(PI / 6), 18], 0.1),
 		[op, harness._bbox(b1)])
 	await harness._type("-15deg\n")
+	var amended_draft := _drafts_for(presenter, _last_rotate().get("id", ""))
 	await harness._wait_wave()
 	op = _last_rotate()
 	harness._ok("a number typed right after changes that turn's angle (-15deg), one op", op.get("angle") == -15.0
-		and m.ops.filter(func(o): return o.type == "rotate").size() == 1
+		and document.ops.filter(func(o): return o.type == "rotate").size() == 1
 		and _close(harness._bbox(b1).slice(0, 2), [0, 200 * sin(-PI / 12)], 0.1), [op, harness._bbox(b1)])
+	await _check_solid_replay("amended Rotate", op, amended_draft, presenter)
 
 	# Option makes a linked copy: the original stays, the copy turns.
 	await harness._fresh("rotate_copy", plank)
@@ -80,12 +118,14 @@ func run() -> void:
 	await harness._click_at(Vector3(0, 0, 18))
 	await harness._click_at(Vector3(100, 0, 18))
 	await harness._type("90\n")
+	var copy_draft := _drafts_for(presenter, _last_rotate().get("id", ""))
 	await harness._wait_wave()
 	op = _last_rotate()
 	var made: String = op.get("new_ids", [""])[0]
 	harness._ok("Option copies: the original stays and its linked copy is turned a quarter",
 		op.get("copy", false) and _close(harness._bbox(b1), [0, 0, 0, 200, 100, 18])
 		and _close(harness._bbox(made), [-100, 0, 0, 0, 200, 18]), [op, harness._bbox(b1), harness._bbox(made)])
+	await _check_solid_replay("Rotate copy", op, copy_draft, presenter)
 
 	# Tab before the first click picks the red axis: the board tips up about its near edge.
 	await harness._fresh("rotate_tab", plank)
@@ -115,24 +155,32 @@ func run() -> void:
 		[m.ops.size(), count])
 
 	# A drawing turns with its outline at once (profiles.gd turned_op), and FreeCAD agrees.
-	var drawing := [{"id": "r1", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 0]}, "size": [100, 40]}]
-	await harness._fresh("rotate_drawing", drawing)
+	await harness._fresh("rotate_drawing", [], true)
 	await harness._view(Vector3(0, 50, 0), -30, -50, 1.2)
-	var rid := harness.id("r1")
+	await harness._rect(Vector3.ZERO, Vector3(100, 40, 0), "100,40")
+	await harness._wait_confirm()
+	var rid: String = document.ops.back().id
 	m.sel.set_selection([rid])
 	await _start(Vector3(0, 0, 0), Vector3(100, 0, 0))
-	await harness._type("90\n")
+	var profiles = presenter.profiles
 	var corners := func() -> Array:
-		var pts: PackedVector3Array = m.pres.profiles.rects.get(rid, {}).get("pts", PackedVector3Array())
+		var pts: PackedVector3Array = profiles.rects.get(rid, {}).get("pts", PackedVector3Array())
 		var out := []
 		for p in pts: out.append([snappedf(p.x, 0.001), snappedf(p.y, 0.001)])
 		out.sort()
 		return out
-	var drawn_at_once: Array = corners.call()
+	var drawn_at_once: Array = []
+	var on_commit := func(_op: Dictionary, _prediction: Dictionary): drawn_at_once.append(corners.call())
+	document.prediction_ready.connect(on_commit)
+	await harness._type("90\n")
+	document.prediction_ready.disconnect(on_commit)
 	await harness._wait_wave()
 	var want := [[-40.0, 0.0], [-40.0, 100.0], [0.0, 0.0], [0.0, 100.0]]
-	harness._ok("a drawing turns a quarter at once and stays turned when FreeCAD answers", drawn_at_once == want
+	harness._ok("a drawing turns on the action prediction and stays turned when FreeCAD answers", drawn_at_once == [want]
 		and corners.call() == want and _last_rotate().get("targets") == [rid], [drawn_at_once, corners.call()])
+	var turn_id: String = _last_rotate().get("id", "")
+	await _check_drawing_replay(turn_id, want, corners, document, presenter)
+	await _check_drawing_journal(turn_id, want, corners, document)
 
 	# Polar copies: 5x after an Option-copy turn repeats the angle; /5 divides it evenly.
 	var spoke := [
@@ -169,6 +217,7 @@ func run() -> void:
 	await harness._type("90\n")
 	await harness._wait_wave()
 	await harness._type("/5\n")
+	var polar_draft := _drafts_for(presenter, _last_rotate().get("id", ""))
 	await harness._wait_wave()
 	op = _last_rotate()
 	var made_div5: Array = op.get("new_ids", [])
@@ -176,3 +225,53 @@ func run() -> void:
 		op.get("copy", false) and int(op.get("count", 1)) == 5 and bool(op.get("divide", false))
 		and made_div5.size() == 5 and _close(harness._bbox(made_div5[4]), [-20, 100, 0, 0, 160, 18]),
 		[op, made_div5, harness._bbox(made_div5[4]) if made_div5.size() == 5 else []])
+
+	await _check_solid_replay("amended polar copy", op, polar_draft, presenter)
+
+
+func _check_drawing_replay(id: String, want: Array, corners: Callable, document, presenter) -> void:
+	var replayed: Array = []
+	var on_replay := func(_steps: Array, _key: String, _prefix: String): replayed.append(corners.call())
+	document.predictions_restored.connect(on_replay)
+	m.undo()
+	await harness._wait_confirm()
+	_clear_states(presenter)
+	m.redo()
+	harness._ok("drawing Rotate redo shows the turned outline before the journal redraw",
+		replayed == [want] and corners.call() == want)
+	await harness._wait_confirm()
+	m.undo()
+	await harness._wait_confirm()
+	_clear_states(presenter)
+	replayed.clear()
+	m.restore_history(id)
+	harness._ok("History draws the turned outline before the journal redraw",
+		replayed == [want] and corners.call() == want)
+	document.predictions_restored.disconnect(on_replay)
+	await harness._wait_confirm()
+
+
+func _check_drawing_journal(id: String, want: Array, corners: Callable, document) -> void:
+	var model: String = m.model_path
+	var saved := func(): return document.pending_rev > 0 and document.saved_rev >= document.pending_rev
+	if not await harness._wait_until(saved, 5000, "turned drawing is saved before reopening"):
+		return
+	await harness._fresh("rotate_journal", [], true)
+	m.switch_model(model)
+	if not await harness._wait_model(): return
+	harness._ok("reopening draws the turned outline from the saved journal",
+		corners.call() == want and not document.model_history_tree.nodes.get(id, {}).has("prediction"))
+	await harness._wait_confirm()
+
+	var before_undo := model + ".before_rotate_undo"
+	var copied := DirAccess.copy_absolute(model, before_undo)
+	harness._ok("saved Rotate revision can be put back as an outside save", copied == OK, copied)
+	if copied != OK: return
+	m.undo()
+	await harness._wait_confirm()
+	if not await harness._wait_until(saved, 5000, "Rotate undo is saved before the outside save"):
+		return
+	var replaced := DirAccess.rename_absolute(before_undo, model)
+	harness._ok("the outside save draws the turned outline from the journal",
+		replaced == OK and await harness.until(func(): return document.at_undo_floor() and corners.call() == want, 5000)
+		and not document.model_history_tree.nodes.get(id, {}).has("prediction"))
