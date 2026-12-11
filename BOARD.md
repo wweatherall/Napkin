@@ -86,8 +86,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H427 | medium, Claude | In progress (claude since 21:42) | Undo tree side panel: a design mock-up by Claude, for William | [H427](docs/handoff/H427-undo-tree-mockup-claude.md) |  |
-| H428 | medium, Codex | In progress (codex since 21:43) | Undo tree side panel: a design mock-up by GPT (Codex), for William | [H428](docs/handoff/H428-undo-tree-mockup-gpt.md) |  |
+| H428 | medium, Codex | **Done**: for review (codex) | Undo tree side panel: a design mock-up by GPT (Codex), for William | [H428](docs/handoff/H428-undo-tree-mockup-gpt.md) |  |
 
 <!-- end of job table -->
 
