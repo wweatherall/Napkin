@@ -1,0 +1,33 @@
+### H481 — Worker, plan and pilot: ask a board's kind instead of testing it (architecture review item 3)
+
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: medium
+
+Kind: design
+Brief effort: files_read=2 questions=0 revisions=0 full=false
+
+References: T333 (William: "carry on with the migration"); `docs/proposals/architecture-review-2026-12-11.md` Part 1
+item 3 (765 cross-file `self.` calls; ~250 places test a board's kind themselves; move/rows/assembly the tight
+cluster); T267 (`BoardRef`); `worker/CLAUDE.md` (the kind table); G04, G14.
+
+Today: every new feature pays a "teach it all seven kinds" tax because ops test `SSRole`, `SSArrayKind`, `row_kind(`,
+`TypeId ==` themselves instead of asking the kind.
+
+Reading path: the review's item 3 → `worker/CLAUDE.md` (kind table) → `worker/board_kinds.py` (`BoardRef`) → the call
+sites (`grep -n "SSRole\|SSArrayKind\|row_kind(" worker/*.py`).
+
+Touches: docs/proposals/worker-kinds.md (new), worker/board_kinds.py, worker/move.py, worker/test_board_kinds.py (new)
+
+Request:
+1. Write `docs/proposals/worker-kinds.md`: the columns of the kind table as questions a kind answers (how it moves,
+   detaches, is made unique, is deleted, where a feature goes), the count of call sites per column today, and the
+   order of jobs, one column each.
+2. Pilot the first column you'd do (probably "how it moves"): the kinds answer it, `move.py` asks instead of testing,
+   and the count of kind tests in move.py before and after.
+3. Measure the tax: how many files a new kind-aware feature had to touch before (pick two recent ones) and would after.
+
+What can fail:
+- Every move scenario and the six recorded suites match the claiming commit (`Check: worker/scenario/` move cases
+  under `--deep`).
+- A kind that doesn't answer the question fails loudly in a test, not silently in a model.
+
+Result line: the plan's job count, and kind tests in move.py before and after.

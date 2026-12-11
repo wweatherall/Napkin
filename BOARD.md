@@ -88,6 +88,10 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H478 | small | **Ready** | Worker: a sync that changes something stops paying 22 ms for level paths and 6.5 ms for ties | [H478](docs/handoff/H478-sync-paths-ties.md) |  |
+| H479 | medium | **Ready** | Window cleanup 3c: main.gd's remaining forwarders retire to their owners | [H479](docs/handoff/H479-retire-main-forwarders.md) |  |
+| H480 | small | **Ready** | Window cleanup 4, plan: split presenter.gd by what it does, as 3a split history.gd | [H480](docs/handoff/H480-presenter-split-plan.md) |  |
+| H481 | medium | **Ready** | Worker, plan and pilot: ask a board's kind instead of testing it (architecture review item 3) | [H481](docs/handoff/H481-worker-kind-boundary-plan.md) |  |
 
 <!-- end of job table -->
 
