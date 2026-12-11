@@ -1018,3 +1018,6 @@
 ### 2026-12-11 14:51 — H459 (codex, 01a266d1-b999-7c02-96e8-93394f76b2e0, first submit)
 - **How was working on this job in our code base?** The Properties quick section and reconciliation tests made it straightforward to check the extraction. The claimed worktree was behind the H458 merge, so I fast-forwarded before changing the reply route.
 - **Any improvements you can think of?** When a job becomes Ready, include the commit that satisfies its final dependency in the claim output. That would make it easier to spot a worktree forked before the dependency landed.
+### 2026-12-11 14:55 — H475 (claude, 48607bcd-f09a-4b02-ad39-e776fccc388c, first submit)
+- **How was working on this job in our code base?** Brief was clear. I could not reproduce the failure; the brief's claim 'fails on main' did not hold, which cost a few probes. Section --section=name:func made iterating fast.
+- **Any improvements you can think of?** Quick checks that commit an op should wait for FreeCAD's answer before returning (a helper like harness.commit_and_wait would stop stale answers landing in the next section).

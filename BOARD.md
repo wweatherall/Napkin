@@ -87,7 +87,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H475 | small | **Done**: for review (claude) | Polygon on a tilted face: FreeCAD finds no face where the polygon is drawn | [H475](docs/handoff/H475-polygon-tilted-face.md) |  |
 | H476 | small | **Done**: for review (claude) | Tooling: three small fixes from H472's digest | [H476](docs/handoff/H476-worker-tool-nits.md) |  |
 
 <!-- end of job table -->

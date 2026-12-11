@@ -1,6 +1,7 @@
 extends RefCounted
 ## T84: the Polygon button, its side count, real gestures, exact Push/Pull, and who gets keys before a gesture.
 const Main := preload("res://main.gd")
+const Geo := preload("res://tool_geometry.gd")
 const Harness := preload("res://tests/harness.gd")
 var harness: Harness
 var m: Main:
@@ -128,6 +129,7 @@ func run() -> void:
 		and m.ops.back().get("through", false), harness._bodies())
 	await _check_predictions()
 	await _check_tilted_face()
+	await _check_tilted_accepted()
 
 
 func _check_replay(id: String) -> void:
@@ -207,4 +209,25 @@ func _check_tilted_face() -> void:
 	var got := Vector3(op.get("plane", {}).get("on", op.get("plane", {})).get("normal", [9, 9, 9])[0], op.get("plane", {}).get("on", op.get("plane", {})).get("normal", [9, 9, 9])[1], op.get("plane", {}).get("on", op.get("plane", {})).get("normal", [9, 9, 9])[2])
 	harness._ok("a polygon on a tilted board's face carries its unrounded direction (1e-5)",
 		op.type == "polygon" and got.distance_to(want) < 0.00001, [op, want])
+	await harness._wait_confirm()      # H475: FreeCAD's answer arrives here, not in the next section's model
 
+
+
+func _check_tilted_accepted() -> void:
+	"""H475: FreeCAD accepts a Polygon, Rectangle and Circle drawn on the top face of a board turned about a tilted axis."""
+	var t: Dictionary = await harness._tilted_top("polygon_tilted_ok")
+	var b := Geo.plane_basis(t.n)
+	var on: String = harness.id("b1")
+	var tests := [
+		["polygon", func(): m.tools["polygon"].state = {"active": true, "origin": t.centre, "n": t.n, "x": t.u, "on": on}; m.tools["polygon"].commit_polygon(30.0)],
+		["rect", func(): m.tools["rect"].state = {"active": true, "origin": t.centre, "n": t.n, "x": b[0], "y": b[1], "on": on,
+			"du": 0.0, "dv": 0.0, "rotated": false, "point_snap": false, "tilted": false, "xdir": Vector3.ZERO}; m.tools["rect"].commit_rect(30.0, 20.0)],
+		["circle", func(): m.tools["circle"].state = {"active": true, "origin": t.centre, "n": t.n, "on": on, "radius": 0.0, "tilted": false, "xdir": Vector3.ZERO}; m.tools["circle"].commit_circle(20.0)],
+	]
+	for c in tests:
+		m.set_tool(c[0])
+		m.rejections.last_reject_note = ""
+		c[1].call()
+		await harness._wait_confirm()
+		await harness._frames(2)
+		harness._ok("FreeCAD accepts a %s on a tilted board's face (H475)" % c[0], m.rejections.last_reject_note == "", m.rejections.last_reject_note)
