@@ -86,6 +86,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H425 | medium | **Ready** | Board history step buttons: the amber wave on a click, and clicks before an edit become one action (T323) | [H425](docs/handoff/H425-step-button-wave.md) |  |
 
 <!-- end of job table -->
 
