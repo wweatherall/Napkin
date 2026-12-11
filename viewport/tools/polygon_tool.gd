@@ -188,12 +188,12 @@ func commit_polygon(radius: float) -> void:
 	if not is_finite(radius) or radius < GEOMETRY_TOLERANCE_MM: return
 	var plane := {}
 	if state["on"] != "":
-		plane = {"on": {"body": state["on"], "normal": Geo.arr3(state["n"]), "point": Geo.arr3(state["origin"])}}
+		plane = {"on": {"body": state["on"], "normal": Geo.dir3(state["n"]), "point": Geo.arr3(state["origin"])}}
 	elif state.get("tilted", false):
 		var tx: Vector3 = state["xdir"]
-		plane = {"origin": Geo.arr3(state["origin"]), "normal": [state["n"].x, state["n"].y, state["n"].z], "xdir": [tx.x, tx.y, tx.z]}
+		plane = {"origin": Geo.arr3(state["origin"]), "normal": Geo.dir3(state["n"]), "xdir": [tx.x, tx.y, tx.z]}
 	else:
-		plane = {"origin": Geo.arr3(state["origin"]), "normal": Geo.arr3(state["n"])}
+		plane = {"origin": Geo.arr3(state["origin"]), "normal": Geo.dir3(state["n"])}
 	var op := {"type": "polygon", "plane": plane, "radius": radius, "sides": sides}
 	# Toward the first corner, unrounded: three decimals would move a snapped corner of a large polygon.
 	var x: Vector3 = state["x"]

@@ -89,6 +89,7 @@ func run() -> void:
 	await _pocket_floor_tie()
 	await _hover_and_drag_cache()
 	await _filleted_strip()
+	await _check_tilted_face()
 
 
 func _draft_vertices(id: String) -> PackedVector3Array:
@@ -357,3 +358,21 @@ func _filleted_strip() -> void:
 			z0_seam += 1
 	harness._ok("pulling bottom face leaves each side face as one face (no edge at old bottom)",
 		segs_seam.size() == 30 and z0_seam == 0, [segs_seam.size(), z0_seam])
+
+
+func _check_tilted_face() -> void:
+	"""H473: a pull on a face of a board turned about a tilted axis sends the face's direction, not one rounded to 0.001."""
+	var t: Dictionary = await harness._tilted_top("push_tilted")
+	var tool = m.tools["push"]
+	var top := PackedVector3Array()
+	var all: PackedVector3Array = tool.ctx.model.triangles(harness.id("b1"))
+	for i in range(0, all.size(), 3):
+		if (all[i + 1] - all[i]).cross(all[i + 2] - all[i]).normalized().dot(t.n) > 0.99: top.append_array(all.slice(i, i + 3))
+	var sec: Dictionary = tool._connect_section({"tris": top, "n": t.n, "body": harness.id("b1"), "anchor": t.centre})
+	var op: Dictionary = sec
+	var fn: Array = sec.get("op", {}).get("face", {}).get("normal", [9, 9, 9])
+	var want: Vector3 = t.n
+	var got := Vector3(fn[0], fn[1], fn[2])
+	harness._ok("a pull on a tilted board's face carries its unrounded direction (1e-5)",
+		sec.has("op") and got.distance_to(want) < 0.00001, [op, want])
+

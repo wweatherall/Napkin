@@ -170,6 +170,7 @@ func run() -> void:
 	await _shortcut_drawings()
 	await _drawing_face_moves()
 	await _shortcut_entered_copy()
+	await _check_tilted_face()
 
 
 func _redo_draft() -> void:
@@ -643,3 +644,19 @@ func _min_y(bid: String) -> float:
 	var lo := INF
 	for p in m.body_tris.get(bid, PackedVector3Array()): lo = minf(lo, p.y)
 	return lo
+
+
+func _check_tilted_face() -> void:
+	"""H473: a mirror on a face of a board turned about a tilted axis sends the face's direction, not one rounded to 0.001."""
+	var t: Dictionary = await harness._tilted_top("mirror_tilted")
+	var tool = m.tools["move"]
+	m.set_tool("move")
+	tool.state = {"mirror_targets": [harness.id("b1")], "starts_mirror_group": false, "ref": t.centre}
+	tool.commit_mirror(t.centre, t.n)
+	await harness._wait_wave()
+	var op: Dictionary = m.ops.back()
+	var want: Vector3 = t.n
+	var got := Vector3(op.get("plane", {}).get("on", op.get("plane", {})).get("normal", [9, 9, 9])[0], op.get("plane", {}).get("on", op.get("plane", {})).get("normal", [9, 9, 9])[1], op.get("plane", {}).get("on", op.get("plane", {})).get("normal", [9, 9, 9])[2])
+	harness._ok("a mirror on a tilted board's face carries its unrounded direction (1e-5)",
+		op.type == "mirror" and got.distance_to(want) < 0.00001, [op, want])
+

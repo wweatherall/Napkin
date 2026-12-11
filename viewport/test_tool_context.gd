@@ -618,7 +618,7 @@ func _initialize() -> void:
 	rop = doc.ops.back()
 	check("Rectangle typed fractional and sub-millimetre sizes keep the quadrant and exact plane",
 		rop["size"] == [12.375, 0.125] and rop["corner"] == [-12.375, 0.0]
-		and rop["plane"] == {"on": {"body": "board-under", "normal": Geo.arr3(rn), "point": Geo.arr3(origin)}}
+		and rop["plane"] == {"on": {"body": "board-under", "normal": Geo.dir3(rn), "point": Geo.arr3(origin)}}
 		and not rect.in_gesture() and rect.busy(), rop)
 	sel.context = "assembly:a1"
 	rinfer.hit = {"hit": true, "point": Vector3.ZERO, "normal": Vector3(0, 0, 1), "body": "b6", "rect": ""}

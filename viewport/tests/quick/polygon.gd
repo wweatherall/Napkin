@@ -127,6 +127,7 @@ func run() -> void:
 	harness._ok("a polygon on a face cuts an exact through hole", absf(_volume("b1") - (300.0 * 200 * 18 - _area(6, 20) * 18)) < 0.1
 		and m.ops.back().get("through", false), harness._bodies())
 	await _check_predictions()
+	await _check_tilted_face()
 
 
 func _check_replay(id: String) -> void:
@@ -192,3 +193,18 @@ func _check_predictions() -> void:
 			if matches: matches = absf(bounds[axis] - lo[axis]) <= 0.01 and absf(bounds[axis + 3] - hi[axis]) <= 0.01
 		harness._ok("polygon prediction %d: the preview's corners are FreeCAD's" % i,
 			matches and absf(native.get("volume_mm3", -1.0) - _area(sides, radius) * height) < maxf(0.1, _area(sides, radius) * height * 0.000002), [native, lo, hi])
+
+
+func _check_tilted_face() -> void:
+	"""H473: a polygon on a face of a board turned about a tilted axis sends the face's direction, not one rounded to 0.001."""
+	var t: Dictionary = await harness._tilted_top("polygon_tilted")
+	var tool = m.tools["polygon"]
+	m.set_tool("polygon")
+	tool.state = {"active": true, "origin": t.centre, "n": t.n, "x": t.u, "on": harness.id("b1")}
+	tool.commit_polygon(30.0)
+	var op: Dictionary = m.ops.back()      # as sent: FreeCAD may still answer (read before the wave)
+	var want: Vector3 = t.n
+	var got := Vector3(op.get("plane", {}).get("on", op.get("plane", {})).get("normal", [9, 9, 9])[0], op.get("plane", {}).get("on", op.get("plane", {})).get("normal", [9, 9, 9])[1], op.get("plane", {}).get("on", op.get("plane", {})).get("normal", [9, 9, 9])[2])
+	harness._ok("a polygon on a tilted board's face carries its unrounded direction (1e-5)",
+		op.type == "polygon" and got.distance_to(want) < 0.00001, [op, want])
+

@@ -1008,3 +1008,6 @@
 ### 2026-12-11 13:41 — H472 (claude, f53f7eac-e81d-4472-b801-415d02e74a92, first submit)
 - **How was working on this job in our code base?** Clear brief; entries came with answers cut sensibly. Checking each against main was quick via grep; the G15 rule settled the two 'add a test' asks at once.
 - **Any improvements you can think of?** The brief could say where Response goes (end of the job file worked) and that Status is set by hand to answered.
+### 2026-12-11 14:16 — H473 (claude, fcca3159-48f2-43c3-a556-f33dfd34cd3b, first submit)
+- **How was working on this job in our code base?** Quick-mode mouse gestures missed a tilted face (rect/polygon/push); I drove commit functions directly instead. The polygon-on-tilted-face FreeCAD rejection ('no face ... through') is unexplained.
+- **Any improvements you can think of?** A harness helper that finds a face centre FreeCAD accepts (not a mesh centroid) would let tilted-face checks use real gestures and compare draft to FreeCAD.

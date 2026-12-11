@@ -299,6 +299,30 @@ func _q_lap(name: String) -> void:
 	_q_section = name
 	_q_mark = now
 
+func _tilted_top(name: String) -> Dictionary:
+	"""H473: a board turned 20 deg about a tilted axis (an axis that is no X, Y or Z), seen from above; returns its
+	top face's centre, normal and in-face direction u (model axes), for a tool's tilted-face check."""
+	var tilt := Vector3(0.3, 0.5, 0.81).normalized()
+	var ops := _plank(1, Vector3.ZERO, Vector3(400, 100, 18))
+	ops.append({"id": "tilt", "type": "rotate", "targets": ["b1"], "centre": [0, 0, 0],
+		"axis": [tilt.x, tilt.y, tilt.z], "angle": 20.0})
+	await _fresh(name, ops)
+	await _view(Vector3(100, 50, 100), -30, -50, 1.0)
+	var turn := Basis(tilt, deg_to_rad(20.0))
+	var top_n: Vector3 = turn * Vector3(0, 0, 1)
+	var tris: PackedVector3Array = m.tools["rotate"].ctx.model.triangles(id("b1"))
+	var face := Vector3.ZERO
+	var best := 0.0
+	for i in range(0, tris.size(), 3):
+		var nn := (tris[i + 1] - tris[i]).cross(tris[i + 2] - tris[i])
+		if nn.normalized().dot(top_n) > 0.99 and nn.length() > best:
+			best = nn.length()
+			face = (tris[i] + tris[i + 1] + tris[i + 2]) / 3.0
+	await _wait_wave()
+	await _frames(2)
+	await get_tree().physics_frame                  # picking by physics ray needs one (H344)
+	return {"centre": face, "n": top_n, "u": turn * Vector3(1, 0, 0), "v": turn * Vector3(0, 1, 0)}
+
 func _plank(i: int, origin: Vector3, size: Vector3) -> Array:
 	return [{"id": "r%d" % i, "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [origin.x, origin.y, origin.z]}, "size": [size.x, size.y]},
 		{"id": "pp%d" % i, "type": "new_board", "target": {"rect": "r%d" % i}, "distance": size.z, "body": "b%d" % i}]

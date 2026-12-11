@@ -328,12 +328,12 @@ func commit_rect(du: float, dv: float, reuse_oid := "") -> void:
 	var is_rotated: bool = state.get("rotated", rotated)
 	var plane := {}
 	if state["on"] != "":
-		plane = {"on": {"body": state["on"], "normal": Geo.arr3(n), "point": Geo.arr3(state["origin"])}}
+		plane = {"on": {"body": state["on"], "normal": Geo.dir3(n), "point": Geo.arr3(state["origin"])}}
 	elif state.get("tilted", false):
 		var tx: Vector3 = state["xdir"]
-		plane = {"origin": Geo.arr3(state["origin"]), "normal": [n.x, n.y, n.z], "xdir": [tx.x, tx.y, tx.z]}
+		plane = {"origin": Geo.arr3(state["origin"]), "normal": Geo.dir3(n), "xdir": [tx.x, tx.y, tx.z]}
 	else:
-		plane = {"origin": Geo.arr3(state["origin"]), "normal": Geo.arr3(n)}
+		plane = {"origin": Geo.arr3(state["origin"]), "normal": Geo.dir3(n)}
 	var op := {"type": "rect", "plane": plane,
 			   "corner": [minf(0, du), minf(0, dv)], "size": [absf(du), absf(dv)]}
 	if is_rotated:
