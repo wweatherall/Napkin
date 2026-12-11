@@ -924,3 +924,7 @@
 ### 2026-12-11 03:39 — H448 (claude, claude-maple-1211-032611, first submit)
 - **How was working on this job in our code base?** The brief's reading path was exactly right and the plant-the-fault check worked first time. The one snag: a planted fault made an undo take the board itself, which turned a clean FAIL into a script error; worth knowing when writing undo steps.
 - **Any improvements you can think of?** quick sections named by file run every section in that file (properties runs 12); a --section that names one function inside a file would cut the loop further. A reader flag that prints only the board history would help when replay is long.
+
+### 2026-12-11 07:24 — H449 (codex, 01a26536-1726-7233-b5a0-e709953fd8d8, first submit)
+- **How was working on this job in our code base?** The brief gave concrete placement, replay and delayed-preview failure cases. I also verified the red wave with a real refused live fit.
+- **Any improvements you can think of?** Give each Properties field one submission handler that records the submitted text before a synchronous layout change can fire focus loss. The angle fields now do this through the existing apply-on-leave binding.
