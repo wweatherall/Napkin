@@ -7,13 +7,17 @@ import collections, glob, json, os, re, statistics, subprocess, sys
 
 HOT = ["viewport/main.gd", "viewport/history.gd", "viewport/presenter.gd", "viewport/document.gd"]
 PHASE1_DONE = "H437"   # first job taken after H435 and H436 (Phase 1) merged
+PHASE3_FROM = "H453"   # H477: first job of 2a's tools (H453-H456), then 3a, 3b: the span after H452's measure
 def num(j): return int(j[1:])
 def git(*a): return subprocess.run(["git", *a], capture_output=True, text=True).stdout
 def period(j):
     n = num(j)
-    return "then" if n <= 263 else ("after1" if n >= num(PHASE1_DONE) else "now")
-LABEL = {"then": "H001-H263 (H263's span)", "now": "H264-H436 (Phase 0 to Phase 1)", "after1": "H437 on (after Phase 1)"}
-ORDER = ["then", "now", "after1"]
+    if n <= 263: return "then"
+    if n >= num(PHASE3_FROM): return "after3"
+    return "after1" if n >= num(PHASE1_DONE) else "now"
+LABEL = {"then": "H001-H263 (H263's span)", "now": "H264-H436 (Phase 0 to Phase 1)", "after1": "H437-H452 (after Phase 1)",
+         "after3": "H453 on (Phases 2a, 3a, 3b)"}
+ORDER = ["then", "now", "after1", "after3"]
 
 # 1. Touches misses and hot files, from job metrics
 J = [json.loads(l) for l in open("docs/metrics/jobs.jsonl")]
@@ -89,6 +93,20 @@ for p in ORDER:
     print(f"| {LABEL[p]} | {len(rows)} | {len(known)} | {len(shared)} | {len(mg)} | {round(statistics.median(ws),1) if ws else '-'} | {', '.join(f'{os.path.basename(f)} {n}' for f, n in c.most_common(5))} |")
     if p != "then":
         print("   ", p, "behind main.gd:", sorted(j for j in shared if "viewport/main.gd" in shared[j]))
+
+# 3. H477: conflicts settled by hand = merge commits of main into a job's branch whose message lists 'Conflicts:'
+# (git writes that when a merge stopped on a conflict), counted per job span, with the files named.
+print("\n## Conflicts settled by hand (merge of main into a job branch that listed 'Conflicts:')")
+print("| span | jobs with one | conflicted files (top) |")
+bymerge = collections.defaultdict(set); cf = collections.defaultdict(collections.Counter)
+for rec in git("log", "--all", "--merges", "--format=%x00%s%x01%b").split("\x00")[1:]:
+    subj, _, body = rec.partition("\x01")
+    m = re.search(r"into \S*?[/ ](h\d{3})", subj.lower()) or re.search(r"into \S*(h\d{3})", subj.lower())
+    if not m or "Conflicts:" not in body: continue
+    job = m.group(1).upper(); bymerge[period(job)].add(job)
+    for f in re.findall(r"^\s+(\S+)$", body.split("Conflicts:", 1)[1], re.M): cf[period(job)][f] += 1
+for p in ORDER:
+    print(f"| {LABEL[p]} | {len(bymerge[p])} | {', '.join(f'{f} {n}' for f, n in cf[p].most_common(4))} |")
 
 # 4. H466: the Touches suggester (brief_touches.suggest_touches) on the last 40 merged briefs, each run on the tree its
 # brief was written against (the merge's first parent), from the Touches the brief predicted. Only with --suggest.

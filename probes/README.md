@@ -39,3 +39,4 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H419-failed-op | FreeCAD's undo/redo lists and its application-wide active transaction around a failed op, undo by undo | docs/handoff/H419-failed-op-transaction.md Result, session.py `_close_transaction` |
 | H431-journal-size | the journal's size and open time for 500 actions with 3 paths left behind, with the history tree and without | its README, H431's Result |
 | H444-hole-after-pull | William's bundle replayed: a pull put in before a through hole; where each Hole's sketch sits and what's left on its axis | H444's Result, worker/hole.py `reseat_through_holes` |
+| H477-measure-after-phase-3 | H452's frame, sync and job-friction measures after Phases 2a, 3a, 3b (timing patch for the new answer path, results) | docs/proposals/phase-3-measure.md |
