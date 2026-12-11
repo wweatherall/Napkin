@@ -1,6 +1,6 @@
 ### H458 — Window cleanup 3a, part 2: replies go with their handlers, and history.gd goes
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H457) | For: medium, codex
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: medium, codex
 
 Kind: refactor
 Brief effort: files_read=8 questions=0 revisions=0 full=true
@@ -32,3 +32,16 @@ What can fail:
 
 Checks:
 - `tools/TEST_YOUR_CODE_FAST.sh`; the recorded suites unchanged.
+
+Response — Codex, 2026-12-11:
+
+Branch `codex/h458-history-gd-goes`, code commit `e8cba519`. WorkerClient routes replies by command to their handlers. Document tracks sync revisions and saved history steps. Presenter marks waves and shows the accepted export before settling drafts, removing rejected actions in one batch, and reconciling. Waves signals when the red animation finishes and Rejections removes the affected actions. Main still wires the handlers and publishes the status and confirmation in their existing order. `history.gd` and its Main forwarders are gone.
+
+Reconciliation sends stale sync, Flush, reload and length replies through the production dispatch table. The tests verify that a stale reply changes neither the accepted answer nor the screen, a Flush leaves the sync in flight, and a rejected action and its dependent leave in one request. The document test also covers a save event arriving while recording mode holds the sync reply.
+
+All six recorded suites match the pre-change run at `a902de49`. The stock comparison again reports the pre-existing Move and Mirror differences against the checked-in references. The targeted viewport suites and field audit pass.
+
+Changed from the brief: `viewport/tests/quick/outside_save.gd` and `viewport/tests/quick/status_line.gd` send synthetic replies through WorkerClient after removal of Main's reply entry point.
+Changed from the brief: `viewport/profiles.gd` drops its obsolete reference to History, `viewport/history.gd.uid` leaves with its script, and the commit hook regenerated `docs/dependency-map.md`.
+
+Result: e8cba519; clean quick gate, 1,264 viewport, 325 document and 28 reconciliation checks, protocol map check, six recorded suites match a902de49; worker replies reach their handlers directly and history.gd is removed.
