@@ -1,6 +1,6 @@
 ### H425 — Board history step buttons: the amber wave on a click, no lasting red, and clicks before an edit become one action (T323)
 
-Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: open | For: medium
+Author: comitatus-03 (integrator) | Date: 2026-12-10 | Status: answered | For: medium
 
 Kind: feature
 Brief effort: files_read=4 questions=0 revisions=0 full=true
@@ -67,3 +67,15 @@ What can fail:
 Checks:
 - `tools/TEST_YOUR_CODE_FAST.sh`
 - `viewport/tests/quick/properties.gd`'s `board_history` section.
+
+Response — sonnet-coder (claude-maple-1210-194240), 2026-12-10:
+Branch claude/h425-step-button-wave, code commit 7ac1a1e5 (main merged in f43999c8, with both brief changes, eb16a5f1 and 20185cf4, followed as the integrator asked).
+1. The wave is a drawn fill (not a shader): a "wave" child under the clicked button (`show_behind_parent`, clipped) draws green behind a soft amber front (main hands the panel its draft amber, `properties_panel.amber`). `_process` moves it with waves.gd's own constants: runs, eases into `HOLD` (with `LEAD`, `SLOW`, `TAU`), breathes between `BREATH_LO` and `HOLD` at `BREATH_W` while FreeCAD works, speeds out with `TAU_UP` on success (then plain green). On a refusal the green goes back at once to the step the board stayed at, a red front runs back across the button over `REJECT_DUR`, then the red fades to a later step's grey over another `REJECT_DUR`. The reason goes in the notice ("✗ Step 2 of Board 3, Round edges, no longer fits…") until the next click, undo/redo or change (`edited`, from `doc.op_added`). main watches the latest click's op (`_scrub_op`, `_answer_scrub` on `doc.synced`): its status in the reply calls `step_confirmed` or `step_refused`; a click gone from the list (merged away) finishes green. Undo/redo (`show_step`) and leaving the board drop the wave.
+2. `add_op` of any op but `set_board_tip` first merges this visit's trailing run of clicks (`_merge_scrubs_before_edit` → `merge_board_scrubs("", false)`: removes the merged clicks without a sync of their own; the edit's sync carries them). `scrub_board` now returns its op.
+3. A later step is never red: the label's red, its "No longer fits" tooltip line and the notice's standing line only apply to steps up to the shown one (H424's red there left as it is, for H426).
+Verified: board_history 78/0 (was 46): amber at once with FreeCAD not yet answered, front held at or before HOLD, plain green after; refused click (a 1 mm board under 2 mm rounded edges): red, green back at 1 at once, reason in the notice, fades to grey, no op left, no standing red, a change clears the reason, fixed and clicked again: green, board at 2; click 3, click 2, cut, click 1, leave: [4→2], rect, push_pull, [3→1], undone in that order. Planted no red on refusal: 3 fail; planted no merge before an edit: 5 fail. worker/scenario/99_board_history.py: refused, then made 20 thick again, clicked again: step 3, every step valid, the finished volume. Quick 1063/0, features pass. Screenshots looked at, light and dark: mid-wave (green behind the amber front) and refused (red running back, the notice).
+Behaviour choices: during a wave the clicked button's label uses the panel's own text colour, not white: white vanished on the not-yet-filled part in light mode (seen in the light shot); G20.
+Behaviour choices: the red runs back across the button over REJECT_DUR before fading over another REJECT_DUR, as the 3D rejection wave travels back before it goes; W01–W09.
+Changed from the brief: it said "the reason in the notice"; the reason stays until the next click, undo/redo, change or leaving the board, as the later brief change said.
+Follow-up: the wave front's band is drawn square-ended inside the rounded button (clipped to the button's rectangle, not its corners); invisible at 11 pt in the shots, but a shader would round it if wanted.
+Result: 7ac1a1e5 (merged f43999c8); board_history 78/0, quick 1063/0, scenario pass, both plants caught; History click wave (amber, green, or red fading to grey), no lasting red past the shown step, clicks before an edit merge into one action
