@@ -8,6 +8,8 @@
 #   tools/quicktest.sh --lane N   run only viewport lane N (1..6)
 #   tools/quicktest.sh --section <name>  parse, then that one quick section in one window: no feature tests and no
 #                                        recorded quick pass (the plant-the-fault loop, H448)
+#                                        --section <name>:<func> runs just that argument-free function of the section
+#                                        (it must set up its own state); an unknown one lists the section's functions (H470)
 #   tools/quicktest.sh --appearance=light|dark  force light or dark appearance
 #   tools/quicktest.sh --shots=<dir>     write viewport screenshots here
 #   tools/quicktest.sh --full     all feature tests and the viewport lanes
@@ -136,7 +138,7 @@ viewport_tests() {
   for i in "${!PIDS[@]}"; do
     sed -n "s/^QUICK .* in \(.*\)$/TIMING quick lane $((i + 1)): \1/p" "$OUT/vp$((i + 1)).log"
   done
-  [ -n "$SECTION" ] && grep -h "^QUICK section " "$OUT"/vp*.log 2>/dev/null || true
+  grep -h "^QUICK section " "$OUT"/vp*.log 2>/dev/null || true   # one line per section with its check count (H451)
   cat "$OUT"/stopped.log 2>/dev/null
   grep -hE "QUICK FAIL|SCRIPT ERROR" "$OUT"/vp*.log && VP=1
   # one summary: checks added up over the lanes, the slowest lane's time

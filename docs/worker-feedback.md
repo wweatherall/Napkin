@@ -1002,3 +1002,6 @@
 ### 2026-12-11 13:38 — H458 (codex, 01a2668e-36ff-7ea1-8d1e-6e61fe16c7a5, first submit)
 - **How was working on this job in our code base?** The reconciliation fixtures could exercise the production reply table directly. A clean pre-change run made the existing Move and Mirror reference differences easy to distinguish from the refactor.
 - **Any improvements you can think of?** Start dependent-job worktrees from a commit that contains the merged prerequisite. H458 was created at a commit from before H457's merge and needed a fast-forward to reach the brief's starting point.
+### 2026-12-11 13:38 — H470 (claude, c89d182c-728d-4c8c-9658-e65de63f2e92, first submit)
+- **How was working on this job in our code base?** The brief was clear; 'functions of a section' was ambiguous since most helpers take arguments, so I limited it to argument-free ones.
+- **Any improvements you can think of?** A tools test for job.take's passed_over events and a test for --section name:func would help.

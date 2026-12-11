@@ -34,6 +34,10 @@ func run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--quick-lane="): lane = int(a.substr(13))
 		elif a.begins_with("--section="): only_section = a.substr(10)
+	var only_func := ""
+	if ":" in only_section:                        # --section <name>:<func> runs one function of the section (H470)
+		only_func = only_section.get_slice(":", 1)
+		only_section = only_section.get_slice(":", 0)
 	var sections: Array = []
 	if only_section != "":
 		sections.append(only_section)
@@ -48,6 +52,20 @@ func run() -> void:
 			continue
 		var section = load(path).new()
 		section.harness = harness
+		if only_func != "":
+			var funcs: Array = []
+			var runnable := false
+			for md in section.get_script().get_script_method_list():
+				funcs.append(md["name"])
+				if md["name"] == only_func and md["args"].is_empty(): runnable = true
+			if not runnable:
+				print("QUICK FAIL section %s has no argument-free function '%s'; its functions: %s" % [s, only_func, ", ".join(funcs)])
+				harness.get_tree().quit(2)
+				return
+			print("QUICK section %s: running only %s()" % [s, only_func])
+			harness._q_lap("%s:%s" % [s, only_func])
+			await section.call(only_func)
+			continue
 		await section.run()
 
 	harness._q_lap("")

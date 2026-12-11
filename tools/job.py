@@ -307,6 +307,18 @@ def event(st, kind, jid, text, now):
     st["events"].append({"at": now, "kind": kind, "job": jid, "text": text})
 
 
+def record_passed_over(st, why, now):
+    """Keep a take-time "H123: <reason>" (Touches overlap, dependency, quota...) as a `passed_over` event on that job,
+    so job_metrics can count them (H452); a reason already the job's latest one isn't kept again (H470)."""
+    m = re.match(r"(H\d+(?:-new-\S+)?): (.*)", why)
+    if not m:
+        return
+    jid, text = m.groups()
+    last = next((e for e in reversed(st["events"]) if e["job"] == jid and e["kind"] == "passed_over"), None)
+    if not last or last["text"] != text:
+        event(st, "passed_over", jid, text, now)
+
+
 # ---- the jobs (handoff entries) ----
 
 def handoff_texts(root, ref=None):
@@ -706,6 +718,7 @@ def _take(cwd, agent, session, now=None, out=print):
             job, why = takeable(root, st, agent, jobs, order, pace=pace)
         for w in why:
             out(f"passed over {w}")
+            record_passed_over(st, w, now)
         if not job:
             out(f"nothing Ready for {agent}: say so and stop (the integrator is told)")
             return None, "empty"
