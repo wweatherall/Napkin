@@ -928,3 +928,7 @@
 ### 2026-12-11 07:24 — H449 (codex, 01a26536-1726-7233-b5a0-e709953fd8d8, first submit)
 - **How was working on this job in our code base?** The brief gave concrete placement, replay and delayed-preview failure cases. I also verified the red wave with a real refused live fit.
 - **Any improvements you can think of?** Give each Properties field one submission handler that records the submitted text before a synchronous layout change can fire focus loss. The angle fields now do this through the existing apply-on-leave binding.
+
+### 2026-12-11 08:16 — H451 (claude, claude-teak-1211-075911, first submit)
+- **How was working on this job in our code base?** Clear brief; the 'say if green reads well' invitation was nice. The quick section with --appearance and --shots made light/dark shots one command each.
+- **Any improvements you can think of?** A harness helper to crop a shot to a node's rect (the panel's Board history) would save the magick step; quick OK lines aren't printed, so confirming a new check ran means counting passes.
