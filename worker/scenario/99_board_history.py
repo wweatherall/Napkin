@@ -159,6 +159,8 @@ def run(ctx):
         return checks
     ctx.step("history: a later step that no longer fits", FIX + MADE + [tip("bh_t", 1, 3), thicker("1")], broken)
 
+    stepped_back_edit(ctx, square, thicker)
+
     # Saved rolled back, the file reopens rolled back, with its ghost, and steps forward (William Q2).
     path = ctx_tmp("bh_saved.FCStd")
     rolled = MADE + [tip("bh_t", 2, 3)]
@@ -184,6 +186,89 @@ def run(ctx):
         ("refused, saying why", st[-1]["status"] != "ok" and "row" in (st[-1].get("message") or ""), st[-1])])
 
     edges_kept(ctx)
+
+
+def stepped_back_edit(ctx, square, thicker):
+    """H426 (T323): on a board shown before its last step, an edit to an earlier step happens at that step: the board
+    goes back there in the edit's own transaction and the later steps are clicked back one at a time (William: "it
+    should just be rolled back to a working step"). A board at its last step keeps its cuts (an ordinary resize)."""
+    FIX = ctx.FIX
+    S = lambda: ctx.S
+    four = BOARD + CUT + square + ROUND + PAINT                  # Pull, Circle cut, Rectangle cut, Round edges
+    at3 = four + [tip("bh_t", 3, 4)]
+
+    def edit_back(st, a, b):
+        h = steps(S())
+        last = st[-1]
+        return [ok(st, len(at3) + 1),
+                ("a 4-step board shown at 3, a length edit at step 1: the board is at step 1",
+                 h["step"] == 1 and [x["active"] for x in h["steps"]] == [True, False, False, False], h),
+                ("with the new length only", abs(vol(b) - PLAIN * 1.5) < 1e-6, vol(b)),
+                ("and says so", "is at step 1 now: click the later steps" in (last.get("message") or ""), last)]
+    ctx.step("history: an edit before the shown step takes the board back to it", FIX + at3 + [thicker("30")],
+             edit_back)
+
+    def undone(st, a, b):
+        h = steps(S())
+        return [ok(st, len(at3)),
+                ("one undo takes back the edit and the step back: at step 3 as before", h["step"] == 3
+                 and [x["active"] for x in h["steps"]] == [True, True, True, False], h),
+                ("the old length", abs(vol(b) - (PLAIN - HOLE - 500)) < 1, vol(b))]
+    S().sync(FIX + at3 + [thicker("30")])
+    ctx.step("history: undoing that edit", FIX + at3, undone)
+
+    def clicked_back(st, a, b):
+        h = steps(S())
+        return [ok(st, len(at3) + 3),
+                ("clicking 2, then 3: the board is at 3 with the new length", h["step"] == 3
+                 and abs(vol(b) - (PLAIN * 1.5 - HOLE - 500)) < 1, (h, vol(b)))]
+    ctx.step("history: later steps clicked back after the edit",
+             FIX + at3 + [thicker("30"), tip("bh_t2", 2, 1), tip("bh_t3", 3, 2)], clicked_back)
+
+    def no_fit(st, a, b):
+        h = steps(S())
+        bad = next((i for i, x in enumerate(h["steps"]) if not x["valid"]), None)
+        checks = [ok(st, len(at3) + 1),
+                  ("an edit a later step no longer fits lands, at step 1", h["step"] == 1
+                   and abs(vol(b) - PLAIN / 20) < 1e-6, (h, vol(b))),
+                  ("a later step is marked as not fitting", bad is not None, h["steps"])]
+        if bad is None:
+            return checks
+        S().sync(FIX + at3 + [thicker("1"), tip("bh_t2", bad + 1, 1)])
+        last = S().status()[-1]
+        checks += [("clicking it is refused with its reason", last["status"] != "ok"
+                    and f"Step {bad + 1} of" in (last.get("message") or ""), last),
+                   ("and the board stays at step 1", steps(S())["step"] == 1, steps(S()))]
+        return checks
+    ctx.step("history: an edit before the shown step that a later step doesn't fit", FIX + at3 + [thicker("1")],
+             no_fit)
+
+    # A board at its last step: an ordinary resize keeps its cuts; one a later step can't take is refused, as before.
+    def resized(st, a, b):
+        h = steps(S())
+        return [ok(st, len(four) + 1),
+                ("at its last step, a length edit keeps every step", h["step"] == 4
+                 and all(x["active"] and x["valid"] for x in h["steps"])
+                 and abs(vol(b) - (PLAIN * 1.5 - HOLE - 500 - ROUNDING)) < 10, (h, vol(b))),
+                ("and says nothing about steps", "is at step" not in (st[-1].get("message") or ""), st[-1])]
+    ctx.step("history: a length edit at the last step keeps the cuts", FIX + four + [thicker("30")], resized)
+    ctx.step("history: one a later step can't take is refused at the last step", FIX + four + [thicker("1")],
+             lambda st, a, b: [("refused", st[-1]["status"] != "ok", st[-1]),
+                               ("the board still at step 4", steps(S())["step"] == 4, steps(S()))])
+
+    # Saved after the step back, the file opens at that step.
+    path = os.path.join(ctx.TESTDIR, "bh_edit_back.FCStd")
+    with closing(Session(path, fresh=True)) as s:
+        s.sync(at3)
+        pad = next(o for o in s.model.definition(s.model.body("bh")).Group if o.TypeId == "PartDesign::Pad")
+        s.sync(at3 + [dict(thicker("30"), object=pad.Name)])
+        ctx.check("history: saved after an edit took the board back (the edit landed)", s.status()[-1]["status"] == "ok",
+                  s.status()[-1])
+        s.save()
+    with closing(Session(path)) as s:
+        h = steps(s)
+        ctx.check("history: saved after an edit took the board back, it opens at step 1",
+                  h["step"] == 1 and [x["active"] for x in h["steps"]] == [True, False, False, False], h)
 
 
 # H415: a cut made while stepped back renumbers FreeCAD's edges; a later fillet or chamfer keeps its own edges, found

@@ -6,7 +6,7 @@ dependency chain, writability, and `expected` snapshot before mutating. Drawings
 Entry points: related, describe, inspect, apply."""
 import math
 import FreeCAD as App
-from board_kinds import is_native_row, row_host, row_kind
+from board_kinds import is_native_row, linear_row_of, row_host, row_kind
 from common import TOL, V, rotation_from, unit
 from naming import ModelNames, _profile
 
@@ -733,6 +733,31 @@ def inspect(model, body, group=None, *, applied=()):
                 objects=[describe(o) for o in objs],
                 references=[dict(name=o.Name, label=o.Label) for o in model.doc.Objects if _shape_reference(o)])
 
+def step_back_to_edit(model, bid, obj):
+    """An edit to a shape step before the one a stepped-back board is shown at happens at that step (H426, T323):
+    Tip moves there in the edit's own transaction, and the steps after it are later steps, each put back by clicking
+    it (William: "it should just be rolled back to a working step"). A board at its last step keeps its later steps
+    (an ordinary resize keeps the cuts), and so does an edit at or past the shown step. Says so in the op's note."""
+    from naming import shape_chain
+    ref = model.board(model.body(bid))
+    definition = ref.definition
+    if ref.kind not in ('body', 'link') or linear_row_of(definition) is not None:
+        return
+    chain = shape_chain(definition)
+    names = [f.Name for f in chain]
+    tip = getattr(definition, 'Tip', None)
+    if tip is None or tip.Name not in names or tip.Name == names[-1]:
+        return
+    shown = names.index(tip.Name)
+    # The step an object belongs to: the feature itself, or the first step built straight from it (its sketch).
+    at = next((i for i, f in enumerate(chain) if f == obj or obj in f.OutList), None)
+    if at is None or at >= shown:
+        return
+    model.set_tip(definition, chain[at])
+    from common import board_label
+    model.add_status_note(f"{board_label(bid)} is at step {at + 1} now: click the later steps to put them back")
+
+
 def apply(model, op):
     candidates = {o.Name: o for o in related(model, op['body'])}
     obj = candidates.get(op['object'])
@@ -747,6 +772,7 @@ def apply(model, op):
     if expected is not None and expected != {'value': row['value'], 'expression': row['expression']}:
         raise ValueError('Property changed; refresh before editing it')
     text = str(op['value']).strip()
+    step_back_to_edit(model, op['body'], obj)
     if op.get('mode') == 'expression':
         if row['kind'] not in ('number', 'length', 'angle') or not text:
             raise ValueError('Enter a numeric FreeCAD expression')
