@@ -65,7 +65,9 @@ answer from the code (P90).
 - Put back a job that fails review or the gate with `RETURN_JOB.py`; hand one to another agent with `job.py reassign`
   (P63).
 - Placeholder IDs (T74) are numbered at merge; jobs you write on main get numbers with `NUMBER_A_NEW_ID.py` before
-  committing.
+  committing: it ends with `handoff.py check`, which prints, for each brief not yet committed, the
+  Touches errors (a path that doesn't exist and isn't marked "(new)"), what BUILD_THE_TOUCHES finds missing ("add or
+  say why not": `(not <path>: why)` in Touches) and the open jobs it overlaps. Fix them, then commit (H462).
 - Results (T91, P17, P92): a response without a `Result:` line is yours to record; pass `--status T<n>=Done` when an
   item is done and its brief had no `Completes: T<n>`. Clear a follow-up (P26) in the commit that does it. Flag
   `Behaviour choices:` lines (P103) in William's summary. A merge finished outside `integrate.py`: `job.py merged <ID>`.
@@ -89,7 +91,8 @@ Token use: `../../09_Tools/MEASURE_TOKEN_USE.py` (outside the sandbox).
 - **Before doing a job by hand, take it**: `python3 tools/job.py take <id> --as <your session>`, so the hopper
   won't send it to a coder too (H460); `job.py merged <id>` or archiving its brief ends it.
 - **Build `Touches` from the tools**: `BUILD_THE_TOUCHES.py` (H268), then trim by judgment; fix a brief the board's
-  "Touches may be missing" names. Touches name files, never folders: a folder overlaps every job in it (H369, H378).
+  "Touches may be missing" names. A trimmed file says why in Touches (`(not <path>: why)`), or the commit hook writes
+  it back in. Touches name files, never folders: a folder overlaps every job in it (H369, H378).
 - Who builds it (P89, P95): a brief's `For:` is a size: `large` (several modules, a tricky reading path, FreeCAD
   geometry, a protocol or saving change), `medium` or `small`; `tools/hopper_settings.toml` maps sizes to agents, and
   quota is William's and the watcher's, not yours. Add a brand (`For: medium, codex`) only when the job needs that

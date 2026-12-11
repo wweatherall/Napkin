@@ -953,3 +953,7 @@
 ### 2026-12-11 08:20 — H460 (claude, claude-teak-1211-081613, first submit)
 - **How was working on this job in our code base?** Brief was exact and small: the reading path went straight to takeable/ACTIVE, which made the whole thing one new state. Exercising against a scratch state needed monkeypatching four functions (state_path, main_root, main_view, branch_claims) plus the lock check.
 - **Any improvements you can think of?** A job.py helper for a scratch queue (fake jobs + state file in one call) would make 'exercise against a scratch state' checks a few lines instead of a hand-built harness; my probes/H460-take-by-hand/exercise.py could seed it.
+
+### 2026-12-11 08:26 — H462 (claude, claude-maple-1211-082053, first submit)
+- **How was working on this job in our code base?** Clear and small; the reading path was exactly right. The one thing I had to work out was what 'say why not' means mechanically: missing_touches already counts any path named in the Touches paragraph, so a (not <path>: why) aside works with no new code.
+- **Any improvements you can think of?** fill_staged could print its suggestions in the same 'add or say why not' wording, so the commit-time and pre-commit notes read alike; and test_handoff has no hook test for the check's new notes (left out per G15).
