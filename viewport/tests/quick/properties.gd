@@ -876,7 +876,91 @@ func _board_history() -> void:
 	harness._ok("⌘Z: the clicks 4 -> 2 in one (4 of 4)", _at_step() == 4 and m.ops.size() == base, _at_step())
 	await _board_history_refused()
 	await _board_history_apply()
+	await _step_line()
 	panel.hide()
+
+
+const STEP_LABELS := ["Rectangle & Pull", "Circle cut", "Rectangle cut", "Fillet", "Hole", "Chamfer", "Rectangle cut"]
+
+
+func _show_steps(panel, n: int, at: int) -> void:
+	"""The step buttons for `n` made-up steps, shown at `at` (only the buttons and their line are looked at)."""
+	var steps := []
+	for i in n: steps.append({"label": STEP_LABELS[i % STEP_LABELS.size()], "feature": "none%d" % i})
+	panel.data.summary.steps = steps
+	panel.data.summary.step = at
+	panel._fill_history()
+	await harness._frames(2)
+
+
+func _rows(panel) -> Array:
+	"""The step buttons' row tops, top to bottom."""
+	var tops := []
+	for b in panel.history_steps.get_children():
+		if not int(b.position.y) in tops: tops.append(int(b.position.y))
+	return tops
+
+
+func _line_through_buttons(panel) -> String:
+	"""'' if the step line passes through every button's left then right middle, in step order; else what's wrong."""
+	var pts: PackedVector2Array = panel.step_line_points()
+	var at := -1
+	for b in panel.history_steps.get_children():
+		var r: Rect2 = b.get_rect()
+		for p in [Vector2(r.position.x, r.get_center().y), Vector2(r.end.x, r.get_center().y)]:
+			var k := -1
+			for j in range(at + 1, pts.size()):
+				if pts[j].distance_to(p) < 0.5: k = j; break
+			if k < 0: return "%s: %s not on the line after point %d" % [b.name, p, at]
+			at = k
+	# and between two buttons the line never crosses one (it runs behind them, so it may only touch their sides)
+	for link in panel._step_links():
+		for j in link.points.size() - 1:
+			for t in range(1, 20):
+				var p: Vector2 = link.points[j].lerp(link.points[j + 1], t / 20.0)
+				for b in panel.history_steps.get_children():
+					if b.get_rect().grow(-1.0).has_point(p): return "the link into step %d crosses %s" % [link.to, b.name]
+	return ""
+
+
+func _step_line() -> void:
+	"""H451: a thin line joins the step buttons in step order, reading like text when they wrap: green up to the shown
+	step, grey after; it follows a resize, and a running wave doesn't cover it (it's drawn outside the buttons)."""
+	var panel = m.properties_panel
+	var keep: Dictionary = panel.data.summary.duplicate(true)
+	var keep_refusal: String = panel.refusal
+	panel.refusal = ""
+	await _show_steps(panel, 11, 5)
+	var rows := _rows(panel)
+	harness._ok("11 steps wrap onto three rows", rows.size() == 3, [rows, panel.history_steps.size])
+	var wrong := _line_through_buttons(panel)
+	harness._ok("11 steps on three rows: the line passes through every button in order", wrong == "", wrong)
+	var links: Array = panel._step_links()
+	harness._ok("the line is green into the shown step and grey after it", links.size() == 10
+		and panel.step_line_colour(5) == Color(Palette.SHOWN_STEP, Palette.STEP_LINE.a) and panel.step_line_colour(6) == Palette.STEP_LINE
+		and links[3].to == 5, links.map(func(l): return l.to))
+	await harness._shot("step_line_11")
+	await _show_steps(panel, 3, 2)
+	harness._ok("3 steps: one row, two links", _rows(panel).size() == 1 and panel._step_links().size() == 2
+		and _line_through_buttons(panel) == "", _rows(panel))
+	await harness._shot("step_line_3")
+	await _show_steps(panel, 20, 20)
+	wrong = _line_through_buttons(panel)
+	harness._ok("20 steps: the line passes through every button in order", wrong == "" and _rows(panel).size() >= 4, [wrong, _rows(panel)])
+	await harness._shot("step_line_20")
+	# a wider panel rewraps the buttons: the line follows (narrower is held up by the fields' own widths)
+	var before := _rows(panel).size()
+	var keep_left: float = panel.offset_left
+	panel.offset_left = keep_left - 160
+	await harness._frames(3)
+	wrong = _line_through_buttons(panel)
+	harness._ok("widened, the buttons take fewer rows and the line follows", _rows(panel).size() < before and wrong == "",
+		[before, _rows(panel).size(), wrong])
+	panel.offset_left = keep_left
+	panel.data.summary = keep
+	panel.refusal = keep_refusal
+	panel._fill_history()
+	await harness._frames(2)
 
 
 func _board_history_refused() -> void:

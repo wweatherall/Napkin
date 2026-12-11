@@ -935,3 +935,6 @@
 ### 2026-12-11 07:58 — H450 (claude, claude-teak-1211-075017, first submit)
 - **How was working on this job in our code base?** Clear, small brief; the reading path was exactly right. The reach-through note steered me to a static setter instead of m.pres.
 - **Any improvements you can think of?** The prefs poll compares mtime+size, so same-length writes in one second are silently missed; a test helper _write that pads or bumps mtime would stop the next writer losing a run to it.
+### 2026-12-11 08:16 — H451 (claude, claude-teak-1211-075911, first submit)
+- **How was working on this job in our code base?** Clear brief; the 'say if green reads well' invitation was nice. The quick section with --appearance and --shots made light/dark shots one command each.
+- **Any improvements you can think of?** A harness helper to crop a shot to a node's rect (the panel's Board history) would save the magick step; quick OK lines aren't printed, so confirming a new check ran means counting passes.

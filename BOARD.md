@@ -87,14 +87,13 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H451 | small | **Done**: for review (claude) | Board history: a line through the step buttons shows their order | [H451](docs/handoff/H451-step-order-line.md) |  |
 | H453 | medium, Codex | **Done**: for review (codex) | Window cleanup 2a: drafts come from the action for Rectangle, Circle and Polygon | [H453](docs/handoff/H453-drafts-profiles.md) |  |
 | H454 | medium, Codex | Queued | Window cleanup 2a: drafts come from the action for Line, Arc and Guide | [H454](docs/handoff/H454-drafts-lines.md) | H453 |
 | H455 | medium, Codex | **Done**: for review (codex) | Window cleanup 2a: drafts come from the action for Hole and Fillet | [H455](docs/handoff/H455-drafts-cuts.md) |  |
 | H456 | medium, Codex | **Ready** | Window cleanup 2a: drafts come from the action for Rotate | [H456](docs/handoff/H456-drafts-rotate.md) |  |
 | H457 | medium, Codex | Queued | Window cleanup 3a, part 1: opening and reloading leave history.gd for the document and model_files | [H457](docs/handoff/H457-history-gd-open-reload.md) | H453, H454, H455, H456 |
 | H458 | medium, Codex | Queued | Window cleanup 3a, part 2: replies go with their handlers, and history.gd goes | [H458](docs/handoff/H458-history-gd-goes.md) | H457 |
-| H459 | medium, Codex | Queued | Window cleanup 3b: the Properties panel gets a controller | [H459](docs/handoff/H459-properties-controller.md) | H458, H451 |
+| H459 | medium, Codex | Queued | Window cleanup 3b: the Properties panel gets a controller | [H459](docs/handoff/H459-properties-controller.md) | H458 |
 | H460 | small | **Done**: for review (claude) | Tooling: the integrator can take a job so the hopper won't send it | [H460](docs/handoff/H460-integrator-takes-a-job.md) |  |
 | H461 | small | Queued | Tooling: `job.py review <id>` prints everything the integrator reads before a merge | [H461](docs/handoff/H461-job-review.md) | H460 |
 | H462 | small | **Done**: for review (claude) | Tooling: the brief check names missing Touches before the commit, not after | [H462](docs/handoff/H462-overlap-before-commit.md) |  |
