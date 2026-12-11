@@ -873,3 +873,7 @@
 ### 2026-12-10 23:30 — H431 (claude, h431-resume-1210-231810, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** The return notes were precise, and the rewritten brief made the one-writer design easy to follow; finding that derive_tree was already the right seed was satisfying. The surprise: my first window-side plant passed because I compared only the final tree; comparing at every sync caught it. Also, Document.oplog() hands out the live ops array, so FakeClient's stored requests mutate after sending; worth a line in test_document's FakeClient comment.
 - **Any improvements you can think of?** A shared 'run journal_file / plain-python worker code from a Godot test' helper in tests/worker_data.gd (temp-file argument passing, since argv JSON gets mangled), so the next P21 check between a .gd and a pure-python worker module is one call.
+
+### 2026-12-11 00:17 — H433 (claude, claude-juniper-1211-001011, first submit)
+- **How was working on this job in our code base?** Clear brief with a good reading path; it missed that tools/protocol_map.py parses serve.py's ladder, which the commit hook enforces, and that the worker has no seq checks to move (T70 puts them in the window).
+- **Any improvements you can think of?** brief_touches.py could add tools/protocol_map.py whenever a brief touches the structure of worker/serve.py, since it reads serve.py's source.
