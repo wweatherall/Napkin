@@ -22,7 +22,10 @@ func run() -> void:
 		m.tools["push"].tip().ends_with("Join into one solid · ⌥ separate piece"), m.tools["push"].tip())
 	await harness._key(KEY_ALT)
 	harness._ok("the Option pull tip shows separate piece", m.tools["push"].tip().begins_with("Separate piece"))
+	m.test_delay_ms = 400
 	await harness._type("20\n")
+	var separate: Dictionary = m.ops.back()
+	var gesture := _draft_vertices(separate.id)
 	await harness._wait_wave()
 	var piece: String = m.ops.back().get("body", "")
 	var pair: Array = harness._bodies().keys()
@@ -40,6 +43,15 @@ func run() -> void:
 	await harness._wait_wave()
 	harness._ok("one undo leaves the one board", harness._shown_ids() == [harness.id("b1")] and m.body_assembly.get(harness.id("b1"), "") == "",
 		[harness._shown_ids(), m.body_assembly])
+	var presenter = m.pres
+	presenter._states.clear()
+	presenter._state_lru.clear()
+	m.redo()
+	harness._ok("Push/Pull redo draws the same draft as the gesture on a cache miss",
+		m.ops.back() == separate and not gesture.is_empty() and _draft_vertices(separate.id) == gesture)
+	await harness._wait_wave()
+	m.undo()
+	await harness._wait_wave()
 	await harness._key(KEY_P)
 	await harness._drag_to(Vector3(125, 75, 18), 10); await harness._press()
 	await harness._drag_to(Vector3(125, 75, 30), 10)
@@ -67,9 +79,24 @@ func run() -> void:
 	harness._ok("with B, a separate board", harness._shown_ids().size() == 2 and not m.ops.back().has("group")
 		and m.body_assembly.values().all(func(a): return a == ""), [harness._shown_ids(), m.ops.back()])
 
+	presenter._states.clear()
+	presenter._state_lru.clear()
+	m.restore_history(separate.id)
+	harness._ok("restoring an older history path draws its Push/Pull draft at once",
+		m.ops.back() == separate and not gesture.is_empty() and _draft_vertices(separate.id) == gesture)
+	await harness._wait_wave()
+
 	await _pocket_floor_tie()
 	await _hover_and_drag_cache()
 	await _filleted_strip()
+
+
+func _draft_vertices(id: String) -> PackedVector3Array:
+	var presenter = m.pres
+	var root: Node3D = presenter.drafts.get(id)
+	if root == null or root.get_child_count() == 0: return PackedVector3Array()
+	var surface := root.get_child(0) as MeshInstance3D
+	return surface.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 
 
 func _hover_and_drag_cache() -> void:

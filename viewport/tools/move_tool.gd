@@ -796,12 +796,9 @@ func commit_move(vec: Vector3, count := 1, divide := false, reuse_oid := "") -> 
 				made.append(ctx.document.next_id("b"))
 		op["new_ids"] = made
 	if reuse_oid != "": op["id"] = reuse_oid
-	op = ctx.document.append(op)
-	var oid: String = op["id"]
 	var pieces := []
 	var all := PackedVector3Array()
 	var src: PackedVector3Array = state["tris"]
-	memo[oid] = {"tris": src, "ref": state["ref"], "unit": unit.duplicate(true)}
 	# A row move has one op target but previews every member. Copies follow the
 	# same target-then-offset order used above to allocate their new body IDs.
 	var wave_bodies: Array = made if copy else sources.duplicate()
@@ -821,9 +818,14 @@ func commit_move(vec: Vector3, count := 1, divide := false, reuse_oid := "") -> 
 		pieces.append(_board_piece(f_moved, fid))
 		wave_bodies.append(fid)
 	var dest: Vector3 = state["ref"] + offsets.back()
+	var prediction := {}
 	if not pieces.is_empty():
-		ctx.view.present_draft(op, pieces, {"origin": dest, "tris": all, "is_new": copy, "bodies": wave_bodies, "attach": "drafts"})
-	last_oid = oid
+		prediction = {"pieces": pieces, "wave": {"origin": dest, "tris": all, "is_new": copy,
+			"bodies": wave_bodies, "attach": "drafts"}}
+	var added := ctx.document.append(op, prediction)
+	if added.is_empty(): return
+	last_oid = added.id
+	memo[last_oid] = {"tris": src, "ref": state["ref"], "unit": unit.duplicate(true)}
 	_end_commit()
 
 
@@ -837,11 +839,8 @@ func _commit_cut_move(vec: Vector3, count: int, divide: bool, reuse_oid: String)
 		op["count"] = count
 		op["divide"] = divide
 	if reuse_oid != "": op["id"] = reuse_oid
-	op = ctx.document.append(op)
-	var oid: String = op["id"]
 	var pieces := []
 	var src: PackedVector3Array = state["tris"]
-	memo[oid] = {"tris": src, "ref": state["ref"], "cut": cut}
 	var offsets := _move_offsets(vec, count, divide, copy)
 	for off in offsets:
 		var moved := PackedVector3Array()
@@ -850,8 +849,11 @@ func _commit_cut_move(vec: Vector3, count: int, divide: bool, reuse_oid: String)
 			"line_color": Color(0.35, 0.15, 0.6), "body_id": "", "replace": false})
 	var dest: Vector3 = state["ref"] + offsets.back()
 	var wave_tris := ctx.model.triangles(body) if ctx.model.has_body(body) else src
-	ctx.view.present_draft(op, pieces, {"origin": dest, "tris": wave_tris, "is_new": false, "bodies": [body], "attach": "confirmed"})
-	last_oid = oid
+	var wave := {"origin": dest, "tris": wave_tris, "is_new": false, "bodies": [body], "attach": "confirmed"}
+	var added := ctx.document.append(op, {"pieces": pieces, "wave": wave})
+	if added.is_empty(): return
+	last_oid = added.id
+	memo[last_oid] = {"tris": src, "ref": state["ref"], "cut": cut}
 	_end_commit()
 
 

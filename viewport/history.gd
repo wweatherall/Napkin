@@ -79,14 +79,15 @@ func redo() -> void:
 		var futures: Array = tree.nodes[tree.current].children
 		status.quiet("Choose a history branch" if futures.size() > 1 else "Nothing to redo")
 		return
-	m._show_state(_ops_key(document.ops))          # the state it led to, if remembered: on screen at once
-	m._apply_context()
 	sync()
 	status.waiting("↷ redone - FreeCAD catching up (%d ops)" % document.ops.size())
 
 
-func _on_history_selected() -> void:
+func _on_history_selected(redone: bool) -> void:
 	_rebuild_rect_drafts()
+	if redone:
+		presenter.show_state(_ops_key(document.ops))
+		presenter.apply_context()
 
 
 func _on_op_removed(op: Dictionary) -> void:

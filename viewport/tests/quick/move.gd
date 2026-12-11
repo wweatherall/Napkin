@@ -165,10 +165,62 @@ func run() -> void:
 		[moved, m.ops.back(), length_id, m.length_id])
 
 
+	await _redo_draft()
 	await _shortcut_boards()
 	await _shortcut_drawings()
 	await _drawing_face_moves()
 	await _shortcut_entered_copy()
+
+
+func _redo_draft() -> void:
+	await harness._fresh("move_redo_draft", harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18)))
+	await harness._view(Vector3(125, 25, 0), -30, -45, 1.5)
+	var board := harness.id("b1")
+	var presenter = m.pres
+	await harness._grab(Vector3(0, 25, 18))
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(80, 25, 18), 6)
+	m.test_delay_ms = 400
+	await harness._press()
+	var original: Dictionary = m.ops.back()
+	var gesture: PackedVector3Array = presenter.body_tris.get(board, PackedVector3Array())
+	var had_draft: bool = presenter.drafts.has(original.id)
+	await harness._wait_wave()
+
+	m.undo()
+	await harness._wait_wave()
+	presenter._states.clear()
+	presenter._state_lru.clear()
+	m.redo()
+	harness._ok("Move redo draws the same draft as the gesture on a cache miss",
+		had_draft and m.ops.back() == original and presenter.drafts.has(original.id)
+		and presenter.body_tris.get(board) == gesture)
+	await harness._wait_wave()
+
+	var start_x := float(original.vector[0])
+	await harness._grab(Vector3(start_x, 25, 18))
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(start_x + 45, 25, 18), 6)
+	await harness._press()
+	var uncorrected: Dictionary = m.ops.back()
+	await harness._wait_wave()
+	m.test_delay_ms = 400
+	await _type_measurement("150")
+	var amended: Dictionary = m.ops.back()
+	var corrected: PackedVector3Array = presenter.body_tris.get(board, PackedVector3Array())
+	var corrected_draft: bool = presenter.drafts.has(uncorrected.id)
+	await harness._wait_wave()
+	m.undo()
+	await harness._wait_wave()
+	presenter._states.clear()
+	presenter._state_lru.clear()
+	m.redo()
+	harness._ok("Move redo draws the amended distance under the same ID on a cache miss",
+		corrected_draft and amended.id == uncorrected.id and amended.vector == [150.0, 0.0, 0.0]
+		and _draft_bbox(board).slice(0, 2) == [snappedf(start_x + 150.0, 0.01), 0.0]
+		and presenter.drafts.has(amended.id) and presenter.body_tris.get(board) == corrected,
+		[corrected_draft, amended, _draft_bbox(board)])
+	await harness._wait_wave()
 
 
 func _shortcut_boards() -> void:

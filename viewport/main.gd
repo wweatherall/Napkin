@@ -317,6 +317,8 @@ func _ready() -> void:
 		sent_clock[n] = movie_clock
 		doc.model_history_tree.note_sent(n, undo_floor))
 	doc.answered.connect(_on_answered)
+	doc.prediction_ready.connect(pres.draw_prediction)
+	doc.predictions_restored.connect(pres.restore_predictions)
 	doc.op_added.connect(history.capture_action_name)
 	doc.op_added.connect(pres.capture_history_action)
 	doc.op_added.connect(func(op: Dictionary):
