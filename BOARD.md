@@ -89,13 +89,16 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H497 | large | Queued | Worker kinds, column 5: naming, Properties, export and visibility ask how a board is shown | [H497](docs/handoff/H497-kinds-col5-naming.md) | H503 |
-| H503 | medium | Bake-off: build 1 of 2 | Polar rows: Delete and Make Unique work on every board of the row | [H503](docs/handoff/H503-polar-rows-delete-unique.md) |  |
+| H503 | medium | Bake-off: build 2 of 2 | Polar rows: Delete and Make Unique work on every board of the row | [H503](docs/handoff/H503-polar-rows-delete-unique.md) |  |
 | H504 | small | **Ready** | Mirror and Move recorded suites match their references again | [H504](docs/handoff/H504-refresh-mirror-move-refs.md) |  |
 | H506 | large | In progress (codex since 22:51) | A pull off a face makes a separate board by default, riding on the board it came off | [H506](docs/handoff/H506-pull-separate-default.md) |  |
 | H507 | medium | **Ready** | Export button: the Drawing button gets an arrow, and 3D print sends a 3MF to the slicer | [H507](docs/handoff/H507-export-button-3d-print.md) |  |
 | H508 | small | Queued | Export: a 3D model a browser can open | [H508](docs/handoff/H508-export-browser-model.md) | H507 |
 | H509 | large | Queued | Export: Render through Blender | [H509](docs/handoff/H509-export-render-blender.md) | H508 |
 | H510 | medium | **Ready** | Four bugs from William's evening session: history pictures, Shift-pan, a board vanishing on a fit, a drawing left behind | [H510](docs/handoff/H510-feedback-bugs-1211-night.md) |  |
+| H511 | small | **Ready** | Saving tells the truth, and the render can't stop a save | [H511](docs/handoff/H511-save-truth-glb-order.md) |  |
+| H512 | medium | **Ready** | One test selection for every runner | [H512](docs/handoff/H512-one-test-selection.md) |  |
+| H513 | medium | Queued | Leaving a model is one path with one guarantee | [H513](docs/handoff/H513-one-leave-model-path.md) | H511, H507 |
 
 <!-- end of job table -->
 
