@@ -1,6 +1,6 @@
 ### H490 — Window cleanup 4, P6: boards and states leave presenter.gd, the ordered answer path in one body
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H489) | For: large
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: large
 
 Kind: refactor
 Brief effort: files_read=1 questions=0 revisions=0 full=false

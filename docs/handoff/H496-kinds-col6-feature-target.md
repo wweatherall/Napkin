@@ -1,6 +1,6 @@
 ### H496 — Worker kinds, column 6: push, fillet and plane fit ask where a feature goes
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H495) | For: large
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: large
 
 Kind: refactor
 Brief effort: files_read=1 questions=0 revisions=0 full=false
