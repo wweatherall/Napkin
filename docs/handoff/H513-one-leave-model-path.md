@@ -1,6 +1,6 @@
 ### H513 — Leaving a model is one path with one guarantee
 
-Author: comitatus-03 (integrator) | Date: 2026-12-12 | Status: queued (after H511, H507) | For: medium
+Author: comitatus-03 (integrator) | Date: 2026-12-12 | Status: queued (after H507) | For: medium
 
 Kind: bug
 Brief effort: files_read=4 questions=0 revisions=0 full=false
