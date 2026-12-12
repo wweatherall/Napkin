@@ -38870,6 +38870,480 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H514",
+      "merge_date": "2026-12-12",
+      "merge_commit": "47e97fdd36684b672b6b5f98f77fd04bddf54cdb",
+      "agent": "codex",
+      "model": "gpt-6.2-sol",
+      "kind": "tools/process",
+      "files_changed": {
+        "BOARD.md": 7,
+        "docs/handoff-archive.md": 122,
+        "docs/handoff/H514-feedback-digest.md": 61,
+        "docs/testing.md": 4,
+        "docs/worker-feedback.md": 4,
+        "probes/H495-compare-commits/compare.py": 14,
+        "tools/compare_suites.py": 24
+      },
+      "changed_file_count": 7,
+      "lines_changed": 236,
+      "sessions": [
+        {
+          "agent": "codex",
+          "session": "01a26bba-00c6-7042-9860-23c20d0c888e",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797103690.069068,
+          "ended": 1797104120.614352
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "03_Past_Decisions/work/T349.md",
+        "BOARD.md",
+        "docs/handoff-archive.md",
+        "docs/proposals/worker-kinds.md",
+        "docs/testing.md",
+        "docs/worker-feedback.md",
+        "probes/H495-compare-commits/README.md",
+        "probes/H495-compare-commits/compare.py",
+        "probes/H495-compare-commits/delete_cases.py",
+        "probes/H503-polar-rows/README.md",
+        "tools/COMPARE_TEST_SUITES.py",
+        "tools/WRITE_IN_YOUR_JOURNAL.py",
+        "tools/WRITE_IN_YOUR_LOG.py",
+        "tools/comitatus_commit.py",
+        "tools/compare_suites.py",
+        "tools/count_kind_tests.py",
+        "tools/fulltest.sh",
+        "tools/gate.sh",
+        "tools/handoff.py",
+        "tools/job.py",
+        "tools/launch.py",
+        "tools/mutate.py",
+        "tools/personal_space.py",
+        "tools/quicktest.sh",
+        "tools/test_inventory.py",
+        "viewport/feedback.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 17,
+          "unique": 1652,
+          "repeated": 11
+        },
+        "tests": {
+          "files": 1,
+          "unique": 105,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 8,
+          "unique": 441,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 407,
+      "searches_with_unattributed_output": 25,
+      "tokens_before_first_edit": 419260,
+      "tokens_total": 18733872,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 32,
+        "search": 39,
+        "edit": 4,
+        "other": 61
+      },
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 0
+    },
+    {
+      "job": "H515",
+      "merge_date": "2026-12-12",
+      "merge_commit": "97f99e5a92f3fa9a9b6d6db6c2733ff25ea3de1d",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "tools/process",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 53,
+        "docs/handoff/H515-measure-after-migration.md": 34,
+        "docs/proposals/phase-3-measure.md": 154,
+        "docs/worker-feedback.md": 3,
+        "probes/H262-sync-probe/res_h515q_a.json": 2866,
+        "probes/H262-sync-probe/res_h515q_b.json": 2866,
+        "probes/H262-sync-probe/res_h515q_off.json": 466,
+        "probes/H262-sync-probe/worker_h515q_a.jsonl": 192,
+        "probes/H262-sync-probe/worker_h515q_b.jsonl": 192,
+        "probes/H262-sync-probe/worker_h515q_off.jsonl": 31,
+        "probes/H452-measure-phase-1/friction.py": 26,
+        "probes/H477-measure-after-phase-3/README.md": 5,
+        "probes/H477-measure-after-phase-3/frame-h515-run1.txt": 12,
+        "probes/H477-measure-after-phase-3/frame-h515-run3.txt": 8,
+        "probes/H477-measure-after-phase-3/frame-suite-H515.patch": 83,
+        "probes/H477-measure-after-phase-3/friction-2026-12-12.txt": 56,
+        "probes/H477-measure-after-phase-3/sync-H515-control-H477-commit.txt": 22,
+        "probes/H477-measure-after-phase-3/sync-H515.txt": 22,
+        "probes/H477-measure-after-phase-3/timing-points-H515.patch": 196
+      },
+      "changed_file_count": 20,
+      "lines_changed": 7288,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "2b65153e-10a9-48ad-8a83-cf5291b00961",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797104989.539554,
+          "ended": 1797108127.633248
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/proposals/phase-3-measure.md",
+        "docs/proposals/worker-kinds.md",
+        "probes/H261-frame-probe/README.md",
+        "probes/H261-frame-probe/build_fixture.py",
+        "probes/H261-frame-probe/frame.gd",
+        "probes/H261-frame-probe/run.sh",
+        "probes/H261-frame-probe/table.py",
+        "probes/H262-sync-probe/README.md",
+        "probes/H262-sync-probe/all.sh",
+        "probes/H452-measure-phase-1/friction.py",
+        "probes/H477-measure-after-phase-3/README.md",
+        "probes/H477-measure-after-phase-3/all.sh",
+        "probes/H477-measure-after-phase-3/sync-H515.txt",
+        "probes/H477-measure-after-phase-3/timing-points.patch",
+        "probes/README.md"
+      ],
+      "reads": {
+        "code": {
+          "files": 7,
+          "unique": 253,
+          "repeated": 1
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 6,
+          "unique": 311,
+          "repeated": 18
+        },
+        "other": {
+          "files": 2,
+          "unique": 98,
+          "repeated": 10
+        }
+      },
+      "search_output_lines": 52,
+      "searches_with_unattributed_output": 50,
+      "tokens_before_first_edit": 270563,
+      "tokens_total": 6761236,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 40,
+        "search": 50,
+        "edit": 45,
+        "other": 157
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
+      "job": "H516",
+      "merge_date": "2026-12-12",
+      "merge_commit": "c5475922fa94fc90af5842943a17e77ac6f45d8a",
+      "agent": "codex",
+      "model": "gpt-6.2-sol",
+      "kind": "mixed",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/follow-ups.md": 1,
+        "docs/handoff-archive.md": 88,
+        "docs/handoff/H516-row-delete-unique-leftovers.md": 43,
+        "docs/worker-feedback.md": 3,
+        "probes/H503-polar-rows/README.md": 5,
+        "probes/H503-polar-rows/after_edits.py": 76,
+        "worker/CLAUDE.md": 4,
+        "worker/board_kinds.py": 14,
+        "worker/model.py": 2,
+        "worker/move.py": 9,
+        "worker/plane_fit.py": 4,
+        "worker/push.py": 6,
+        "worker/rows.py": 108,
+        "worker/scenario/99_board_kinds.py": 12,
+        "worker/scenario/99_row_edits.py": 113,
+        "worker/test_board_kinds.py": 2
+      },
+      "changed_file_count": 17,
+      "lines_changed": 491,
+      "sessions": [
+        {
+          "agent": "codex",
+          "session": "01a26bc1-01a1-7fb1-99dc-fb31bd5babcf",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797104148.244949,
+          "ended": 1797105238.799577
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "probes/H495-compare-commits/README.md",
+        "probes/H495-compare-commits/compare.py",
+        "probes/H495-compare-commits/delete_cases.py",
+        "probes/H495-compare-commits/dump.py",
+        "probes/H495-compare-commits/feature_cases.py",
+        "probes/H503-polar-rows/README.md",
+        "probes/H503-polar-rows/after_edits.py",
+        "probes/H503-polar-rows/row_positions.py",
+        "probes/README.md",
+        "tools/RUN_ONE_TEST.sh",
+        "viewport/tests/quick/protocol.gd",
+        "worker/CLAUDE.md",
+        "worker/assembly.py",
+        "worker/board_kinds.py",
+        "worker/common.py",
+        "worker/deletion.py",
+        "worker/export.py",
+        "worker/model.py",
+        "worker/move.py",
+        "worker/plane_fit.py",
+        "worker/push.py",
+        "worker/rows.py",
+        "worker/scenario/99_failed_op_undo.py",
+        "worker/scenario/99_fit_native.py",
+        "worker/scenario/99_polar_rows.py",
+        "worker/scenario/99_row_edits.py",
+        "worker/scenario/99_unique_row.py",
+        "worker/scenario/context.py",
+        "worker/session.py",
+        "worker/test_board_kinds.py",
+        "worker/test_scenario.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 18,
+          "unique": 4015,
+          "repeated": 3780
+        },
+        "tests": {
+          "files": 9,
+          "unique": 1123,
+          "repeated": 137
+        },
+        "docs": {
+          "files": 5,
+          "unique": 390,
+          "repeated": 203
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 611,
+      "searches_with_unattributed_output": 85,
+      "tokens_before_first_edit": 7303572,
+      "tokens_total": 306721130,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 132,
+        "search": 88,
+        "edit": 18,
+        "other": 115
+      },
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
+      "job": "H517",
+      "merge_date": "2026-12-12",
+      "merge_commit": "47ce4a33ce69924eaa13afc8d2e90f95fdd9ed03",
+      "agent": "codex",
+      "model": "gpt-6.2-sol",
+      "kind": "mixed",
+      "files_changed": {
+        ".githooks/pre-commit": 7,
+        "03_Past_Decisions/decision-log.md": 147,
+        "BOARD.md": 2,
+        "docs/dependency-map.md": 31,
+        "docs/follow-ups.md": 89,
+        "docs/handoff-archive.md": 131,
+        "docs/handoff/H517-one-place-per-value.md": 58,
+        "docs/protocol.md": 6,
+        "docs/testing.md": 2,
+        "docs/worker-feedback.md": 3,
+        "tools/QUEUE_A_JOB.py": 18,
+        "tools/README.md": 10,
+        "tools/check_guide_overlap.py": 35,
+        "tools/follow_ups.py": 79,
+        "tools/handoff.py": 7,
+        "tools/hopper_settings.toml": 9,
+        "tools/integrate.py": 82,
+        "tools/job.py": 27,
+        "tools/lanes.py": 13,
+        "tools/launch.py": 2,
+        "tools/log.py": 41,
+        "tools/org_todos.py": 8,
+        "tools/sort_decision_log.py": 11,
+        "tools/staged_text.py": 14,
+        "tools/startup.py": 3,
+        "tools/test_handoff.py": 4,
+        "tools/test_integrate.py": 47,
+        "tools/tunables.py": 193,
+        "viewport/CLAUDE.md": 4,
+        "viewport/board_view.gd": 2,
+        "viewport/camera_rig.gd": 12,
+        "viewport/confirm_wave.gdshader": 10,
+        "viewport/confirm_wave_lines.gdshader": 8,
+        "viewport/confirm_wave_opaque.gdshader": 8,
+        "viewport/grid.gd": 7,
+        "viewport/inference.gd": 11,
+        "viewport/main.gd": 13,
+        "viewport/mismatch_log.gd": 4,
+        "viewport/preferences.gd": 32,
+        "viewport/presenter.gd": 4,
+        "viewport/save_prompts.gd": 4,
+        "viewport/ties.gd": 5,
+        "viewport/tools/CLAUDE.md": 2,
+        "viewport/tools/tool.gd": 7,
+        "viewport/ui.gd": 3,
+        "viewport/waves.gd": 58,
+        "viewport/worker_process.gd": 2,
+        "worker/CLAUDE.md": 6,
+        "worker/plane_fit.py": 2,
+        "worker/save_check.py": 4,
+        "worker/serve.py": 14
+      },
+      "changed_file_count": 51,
+      "lines_changed": 1301,
+      "sessions": [
+        {
+          "agent": "codex",
+          "session": "01a26bd1-e71a-7e21-bea6-5af5fa5f9d0a",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797105257.01997,
+          "ended": 1797106712.287369
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        ".githooks/pre-commit",
+        "03_Past_Decisions/decision-log.md",
+        "BOARD.md",
+        "docs/follow-ups.md",
+        "docs/testing.md",
+        "tools/QUEUE_A_JOB.py",
+        "tools/README.md",
+        "tools/WRITE_IN_YOUR_JOURNAL.py",
+        "tools/WRITE_IN_YOUR_LOG.py",
+        "tools/check_guide_overlap.py",
+        "tools/follow_ups.py",
+        "tools/handoff.py",
+        "tools/hopper_settings.toml",
+        "tools/integrate.py",
+        "tools/job.py",
+        "tools/job_metrics.py",
+        "tools/lanes.py",
+        "tools/load_slack.py",
+        "tools/log.py",
+        "tools/number_ids.py",
+        "tools/org_todos.py",
+        "tools/parsecheck.sh",
+        "tools/scratch_repo.py",
+        "tools/sort_decision_log.py",
+        "tools/staged_text.py",
+        "tools/startup.py",
+        "tools/test_handoff.py",
+        "tools/test_integrate.py",
+        "tools/tunables.py",
+        "viewport/CLAUDE.md",
+        "viewport/camera_rig.gd",
+        "viewport/confirm_wave.gdshader",
+        "viewport/confirm_wave_lines.gdshader",
+        "viewport/confirm_wave_opaque.gdshader",
+        "viewport/grid.gd",
+        "viewport/main.gd",
+        "viewport/mismatch_log.gd",
+        "viewport/ties.gd",
+        "viewport/tools/CLAUDE.md",
+        "viewport/waves.gd",
+        "worker/CLAUDE.md",
+        "worker/serve.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 27,
+          "unique": 2671,
+          "repeated": 1805
+        },
+        "tests": {
+          "files": 2,
+          "unique": 425,
+          "repeated": 36
+        },
+        "docs": {
+          "files": 8,
+          "unique": 1008,
+          "repeated": 281
+        },
+        "other": {
+          "files": 5,
+          "unique": 326,
+          "repeated": 382
+        }
+      },
+      "search_output_lines": 1034,
+      "searches_with_unattributed_output": 80,
+      "tokens_before_first_edit": 695539,
+      "tokens_total": 323872555,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 120,
+        "search": 93,
+        "edit": 43,
+        "other": 146
+      },
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }

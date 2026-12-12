@@ -1,16 +1,45 @@
 {
+ "viewport/main.gd": {
+  "changed_with": {
+   "viewport/grid.gd": 1,
+   "viewport/palette.gd": 1,
+   "viewport/property_panel.gd": 1,
+   "viewport/tests/quick/axes.gd": 1,
+   "viewport/units.gd": 1
+  },
+  "missed_in": [
+   "H505",
+   "H510",
+   "H517"
+  ]
+ },
  "worker/model.py": {
   "changed_with": {
-   "viewport/tools/push_tool.gd": 1,
-   "worker/board_kinds.py": 2,
-   "worker/move.py": 1,
-   "worker/rows.py": 1,
-   "worker/test_board_kinds.py": 2
+   "worker/board_kinds.py": 3,
+   "worker/move.py": 2,
+   "worker/push.py": 2,
+   "worker/rows.py": 2,
+   "worker/test_board_kinds.py": 3
   },
   "missed_in": [
    "H503",
    "H506",
-   "H497"
+   "H497",
+   "H516"
+  ]
+ },
+ "worker/serve.py": {
+  "changed_with": {
+   "viewport/menus.gd": 1,
+   "viewport/tools/push_tool.gd": 1,
+   "worker/push.py": 1,
+   "worker/test_op_contracts.py": 1,
+   "worker/test_undo_untouched.py": 1
+  },
+  "missed_in": [
+   "H506",
+   "H508",
+   "H517"
   ]
  }
 }
