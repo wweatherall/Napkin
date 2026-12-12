@@ -465,6 +465,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T337 | Screw wave and failure: amber wave should run down the screw's shaft from the head, sho... | Open |
 | T338 | Grid fade steps in jumpily as zoom changes; soften the background green axis line to gr... | Open |
 | T339 | Model history: genie-out-of-the-bottle effect on open and a small ghost picture per ste... | Open |
+| T340 | Saving tells the truth and can't be blocked by the render (G09; from an outside review,... | Open |
 
 ## Tunables
 
