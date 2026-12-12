@@ -1156,3 +1156,7 @@
 ### 2026-12-12 13:03 — H513 (claude, b15807d2-10bc-4d42-b7e4-03d64c586344, first submit)
 - **How was working on this job in our code base?** Brief was clear; the Touches list missed the many tests that wait on m.doc.opened after a switch, which cost three quick runs.
 - **Any improvements you can think of?** A harness helper for 'wait until this model is open' used by every test, so a change to switching doesn't need edits in ten files.
+
+### 2026-12-12 13:53 — H516 (codex, 01a26bc1-01a1-7fb1-99dc-fb31bd5babcf, first submit)
+- **How was working on this job in our code base?** The H503 probes made the failures reproducible. H495 caught a tied-cut regression and verified that limiting the new PolarPattern path to outside pushes kept inside cuts intact.
+- **Any improvements you can think of?** Include the operation ID and case name in each H495 dump record so native differences can be attributed to cases without correlating the separate logs.
