@@ -1107,3 +1107,7 @@
 ### 2026-12-11 22:28 — H491 (codex, 01a26869-a0d1-7773-bda1-c15eb22de4aa, first submit)
 - **How was working on this job in our code base?** Moving callers one owner at a time made the changes reviewable. The ordered reconciliation checks protected the drawing sequence, and the standalone parser caught a Godot resource leak before the UI tests.
 - **Any improvements you can think of?** For facade retirements, include dynamic receiver names such as _presenter in the caller inventory and list the resulting production and test files in Touches. Keep the claiming-commit recordings as a comparison target when the checked-in references already differ.
+
+### 2026-12-11 22:41 — H502 (claude, acbc0ac4-87b2-4272-a3c2-7092c519c241, first submit)
+- **How was working on this job in our code base?** Brief was clear; checking each point against main was quick with grep. The Request said 'Status: open' sits in the header, easy to miss with sed.
+- **Any improvements you can think of?** A tool that greps a feedback entry's named file/tool against main would speed the already-fixed check.
