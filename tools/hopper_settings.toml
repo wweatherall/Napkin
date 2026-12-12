@@ -48,7 +48,7 @@ integrator_quiet_minutes = 20
 # hopper skips anyone at their quota floor; if everyone in a list is at their floor, the job waits. Each item is
 # "agent" (it uses the model in [models]), "agent:model", or "agent:model:thinking" (low, medium, high, xhigh, max;
 # Claude and Codex). Agents: "gemini", "codex", "claude".
-large = ["codex:gpt-6.3-astra", "gemini:gemini-4-neon-medium", "claude:opus"]   # William, 2026-12-04: Gemini (Neon Medium) before Claude for large jobs; William, 2026-12-11: "just use astra for heavy jobs going forward", then "astra 6.3 is out now and also only use it for large jobs"
+large = ["codex:gpt-6.2-astra", "gemini:gemini-4-neon-medium", "claude:opus"]   # William, 2026-12-04: Gemini (Neon Medium) before Claude for large jobs; William, 2026-12-11: "just use astra for heavy jobs going forward", then "astra 6.3 is out now and also only use it for large jobs" (6.3 refused on 2026-12-11: "not supported when using Codex with a ChatGPT account", so 6.2 until it is)
 medium = ["gemini", "codex", "claude:sonnet"]   # William, 2026-12-03: Codex got a reset, put it back second; 2026-12-11: astra only for large jobs
 small = ["gemini", "claude:sonnet"]
 
