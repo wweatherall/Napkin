@@ -1054,3 +1054,7 @@
 ### 2026-12-11 17:44 — H492 (claude, claude-ash-1211-172239, first submit)
 - **How was working on this job in our code base?** The brief was clear and the pilot gave a pattern to follow. The one thing I had to decide myself was how wide 'moves' is: I took row count change and ghost slots in, and left detach and delete for their columns.
 - **Any improvements you can think of?** A tools/count_kind_tests.py that runs the proposal's grep on HEAD and a base commit would make the Result line one command, and keep later column jobs counting the same way (my assembly.py count differs from the proposal's by 2 because of the regex).
+
+### 2026-12-11 18:15 — H485 (claude, 027277cd-8fd1-45b5-bee3-d4e4aa6236d6, first submit)
+- **How was working on this job in our code base?** Brief was clear; a bare Presenter in fit_detach_demo leaked the new child node, which the parse check caught: a note that presenters are made outside main would help.
+- **Any improvements you can think of?** parsecheck's failure line only names the scene; printing the leaked resource (--verbose) would save a step.

@@ -41,11 +41,11 @@ func run() -> void:
 	await _shot("small-left")
 	await _click(panel._mode.get_global_rect().get_center())
 	harness._ok("same size control opens the large panel", panel.view_size == ModelHistoryPanel.ViewSize.LARGE and panel.position.x == 0)
-	var small: Texture2D = m.pres.history_picture(d.id, false)
-	var large: Texture2D = m.pres.history_picture(d.id, true)
+	var small: Texture2D = m.pres.history_pictures.history_picture(d.id, false)
+	var large: Texture2D = m.pres.history_pictures.history_picture(d.id, true)
 	harness._ok("each drawn and confirmed action has its own pictures",
-		_has_picture(small) and _has_picture(large) and _has_picture(m.pres.history_picture(c.id, false))
-		and _has_picture(m.pres.history_picture(c.id, true)))
+		_has_picture(small) and _has_picture(large) and _has_picture(m.pres.history_pictures.history_picture(c.id, false))
+		and _has_picture(m.pres.history_pictures.history_picture(c.id, true)))
 	if small != null and large != null:
 		harness._ok("the changed region has its own smaller transparent crop",
 			small.get_width() <= 96 and small.get_height() <= 56 and large.get_width() <= 256
@@ -192,31 +192,31 @@ func _check_refusal() -> void:
 
 func _scroll_benchmark() -> void:
 	var actual := m.doc.ops.duplicate(true)
-	var picture: Texture2D = m.pres.history_picture(m.doc.history_confirmed, true)
+	var picture: Texture2D = m.pres.history_pictures.history_picture(m.doc.history_confirmed, true)
 	if picture != null:
-		for i in 49: m.pres._store_history_picture("sample%d" % i, true, picture)
+		for i in 49: m.pres.history_pictures._store_history_picture("sample%d" % i, true, picture)
 	harness._ok("picture cache is FIFO and drops the oldest at the cap", picture != null
-		and m.pres._history_order.size() == m.pres.HISTORY_PICTURE_LIMIT
-		and not m.pres._history_pictures.has("sample0") and m.pres._history_pictures.has("sample48"))
+		and m.pres.history_pictures._history_order.size() == m.pres.history_pictures.HISTORY_PICTURE_LIMIT
+		and not m.pres.history_pictures._history_pictures.has("sample0") and m.pres.history_pictures._history_pictures.has("sample48"))
 	var before_times := []
 	var after_times := []
-	var enqueue_before: int = m.pres.history_picture_times.enqueue_usec
-	var requests_before: int = m.pres.history_picture_times.requests
+	var enqueue_before: int = m.pres.history_pictures.history_picture_times.enqueue_usec
+	var requests_before: int = m.pres.history_pictures.history_picture_times.requests
 	for block in 4:
 		m.doc.replace_ops(actual.duplicate(true))
-		m.pres.history_capture_enabled = block % 2 == 1
-		var times := after_times if m.pres.history_capture_enabled else before_times
+		m.pres.history_pictures.history_capture_enabled = block % 2 == 1
+		var times := after_times if m.pres.history_pictures.history_capture_enabled else before_times
 		for i in 125:
 			var start := Time.get_ticks_usec()
 			_rename("Rail %d" % i, false)
 			times.append(Time.get_ticks_usec() - start)
-	m.pres.history_capture_enabled = true
-	var enqueue: int = m.pres.history_picture_times.enqueue_usec - enqueue_before
-	var requests: int = m.pres.history_picture_times.requests - requests_before
+	m.pres.history_pictures.history_capture_enabled = true
+	var enqueue: int = m.pres.history_pictures.history_picture_times.enqueue_usec - enqueue_before
+	var requests: int = m.pres.history_pictures.history_picture_times.requests - requests_before
 	print("HISTORY commit (µs), capture off p50/p95 %d/%d, on %d/%d; enqueue mean %.1f over %d actions" % [
 		_percentile(before_times, 0.5), _percentile(before_times, 0.95),
 		_percentile(after_times, 0.5), _percentile(after_times, 0.95), float(enqueue) / maxi(1, requests), requests])
-	var metrics: Dictionary = m.pres.history_picture_times
+	var metrics: Dictionary = m.pres.history_pictures.history_picture_times
 	print("HISTORY picture frame (µs) mean %.1f, max %d, %d pictures" % [
 		float(metrics.frame_usec) / maxi(1, metrics.frames), metrics.max_frame_usec, metrics.frames])
 

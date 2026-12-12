@@ -88,8 +88,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H485 | small | **Done**: for review (claude) | Window cleanup 4, P1: history pictures leave presenter.gd | [H485](docs/handoff/H485-presenter-p1-history-pictures.md) |  |
-| H486 | small | Queued | Window cleanup 4, P2: guides leave presenter.gd | [H486](docs/handoff/H486-presenter-p2-guides.md) | H485 |
+| H486 | small | **Ready** | Window cleanup 4, P2: guides leave presenter.gd | [H486](docs/handoff/H486-presenter-p2-guides.md) |  |
 | H487 | small | Queued | Window cleanup 4, P3: the grid and axes leave presenter.gd | [H487](docs/handoff/H487-presenter-p3-grid.md) | H486 |
 | H488 | small | Queued | Window cleanup 4, P4: ghosts and cuts leave presenter.gd | [H488](docs/handoff/H488-presenter-p4-ghosts-cuts.md) | H487 |
 | H489 | medium | Queued | Window cleanup 4, P5: drafts leave presenter.gd | [H489](docs/handoff/H489-presenter-p5-drafts.md) | H488 |
