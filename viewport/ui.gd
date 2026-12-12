@@ -6,6 +6,7 @@ extends RefCounted
 ## Entry points: make_ui, update_toggles, update_saved, c, box.
 # System font, macOS colours (light or dark, your accent colour), a segmented control for the tools,
 # push buttons, a quiet status bar and a measurements field that lights up while you type.
+const PreferenceDefaults := preload("res://preferences.gd").DEFAULTS["tuning"]
 const Document := preload("res://document.gd")
 const ModelFiles := preload("res://model_files.gd")
 const Units := preload("res://units.gd")
@@ -141,7 +142,7 @@ func _make_theme() -> Theme:
 	return t
 
 
-var icon_px := 30       # TOOLBAR_ICON_PX (preferences.json, live): the icons' size in pixels
+var icon_px := PreferenceDefaults["TOOLBAR_ICON_PX"]
 var _icon_buttons: Array = []  # every button wearing an icon, re-faced when icon_px changes
 
 

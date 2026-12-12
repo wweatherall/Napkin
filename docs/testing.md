@@ -15,7 +15,7 @@ covering tests at merge, the rest at night (P98). Which tests exist and what the
   tested: the merge, the integrator lock, ID numbering, and what decides which app tests run.
 
 ## Lanes (P99)
-Every test run on the machine shares 6 lanes (tunable `TEST_LANES`): each viewport window, feature test and
+`TEST_LANES` sets the shared limit for simultaneous tests. Each viewport window, feature test and
 full-suite Godot run waits for a clear lane, and its time limit starts once it has one. A slow run may just be
 queued: `python3 tools/lanes.py status` shows who holds the lanes.
 

@@ -3,18 +3,19 @@ extends Node
 ## the model axes (solid positive, negative with gaps at round lengths, H440/H450), zoom (the grid's unit ladder and
 ## fade follow the camera) and the negative axes' gap materials.
 
+const PreferenceDefaults := preload("res://preferences.gd").DEFAULTS["tuning"]
 const Units := preload("res://units.gd")
 const Geo := preload("res://tool_geometry.gd")
 const LINE_SHADER := preload("res://line.gdshader")
-const GRID_LINE_PX := 1.0
+const GRID_LINE_PX := 1.0  # tunable: Width of grid lines, in points. (W12)
 const GRID_MIN_PX := 8.0        # minimum on-screen spacing between grid lines before stepping up the unit ladder
 const GRID_FADE_RANGE := 2.5    # ratio over which the next finer grid level fades in (min_px .. min_px * fade_range)
 const GRID_EXTENT_M := 250.0    # half-size of the ground quad in metres (past max fade_end)
 const GRID_COLOR := Color(0.62, 0.66, 0.7)
 const MINOR_ALPHA := 0.45
 const MAJOR_ALPHA := 0.95
-const AXIS_LINE_PX := 1.75
-const AXIS_GAP_FRAC := 0.1   # negative axes (H440): a gap this fraction of each ladder step wide on every round mark
+const AXIS_LINE_PX := 1.75  # tunable: Width of the red/green/blue axes, in points. (W12)
+const AXIS_GAP_FRAC := PreferenceDefaults["AXIS_GAP_FRAC"]
 static var axis_gap_frac := AXIS_GAP_FRAC   # the live value: preferences.json AXIS_GAP_FRAC (H450); 0 = solid axes
 static var _gap_mat_refs: Array[WeakRef] = []   # every presenter's negative-axis materials, so a preference edit reaches them
 const GRID_EXTENT := 2000.0   # mm: legacy ground extent kept for reference

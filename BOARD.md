@@ -81,6 +81,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
   with `### H-new-N — Short subject`, `Author: ... | Date: YYYY-MM-DD | Status: open | For: ...`, `References:`,
   `Touches:`, `Request:` (say what each rule is for, P44; `FreeCAD first:` if FreeCAD has it, G14; `What can fail:`
   with named checks when touching saving/reloading/worker link, P42), `Response — Author, YYYY-MM-DD:`, `Resolution:`.
+  Cite an open follow-up as `[[follow-ups#^ANCHOR]]` in References to close it when committing the brief.
 
 ## Jobs
 

@@ -5,6 +5,7 @@ extends RefCounted
 ## via `m.pick`; `handle_input` returns false for non-camera events (left button, plain motion).
 ## Entry points: handle_input, update_camera.
 
+const PreferenceDefaults := preload("res://preferences.gd").DEFAULTS["tuning"]
 const Geo := preload("res://tool_geometry.gd")
 
 var m
@@ -18,11 +19,11 @@ var dist := 2.0
 var orbiting := false
 var panning := false
 
-const TRACKPAD_PX := 33.0     # Godot scales a trackpad's scroll by 0.03: this makes one finger-pixel = one mouse-pixel
+const TRACKPAD_PX := PreferenceDefaults["TRACKPAD_PX"]
 var trackpad_px := TRACKPAD_PX
 
-const ZOOM_STEP := 0.88       # zoom per notch of a plain wheel (scroll amount 1)
-const ZOOM_MAX_STEPS := 3.0   # one scroll event never zooms more than this many notches
+const ZOOM_STEP := PreferenceDefaults["ZOOM_STEP"]
+const ZOOM_MAX_STEPS := 3.0  # tunable: One scroll event never zooms more than this many notches. (I30)
 var zoom_step := ZOOM_STEP
 
 
@@ -91,8 +92,9 @@ func update_camera() -> void:
 	camera.position = target + off
 	camera.look_at(target, Vector3.UP)
 	if grid_mat != null:       # the grid fades out past a few orbit distances (no shimmer toward the horizon)
-		grid_mat.set_shader_parameter("fade_start", dist * 1.5 + 0.5)
-		grid_mat.set_shader_parameter("fade_end", dist * 3.5 + 1.5)
+		var fade := Vector2(dist * 1.5 + 0.5, dist * 3.5 + 1.5)  # tunable [Grid fade]: Where the grid starts and finishes fading out. (W12)
+		grid_mat.set_shader_parameter("fade_start", fade.x)
+		grid_mat.set_shader_parameter("fade_end", fade.y)
 	if grid != null:
 		var vp: Viewport = camera.get_viewport() if camera != null else null
 		var vp_h := maxf(240.0, float(vp.get_visible_rect().size.y)) if vp != null else 720.0

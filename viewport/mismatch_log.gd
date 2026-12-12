@@ -3,7 +3,7 @@ extends RefCounted
 ## Also records mismatches from the socket checker. Only a mismatch schedules a write to the app's local log.
 
 const Geo := preload("res://tool_geometry.gd")
-const MISMATCH_TOLERANCE_MM := 0.01
+const MISMATCH_TOLERANCE_MM := 0.01  # tunable: Maximum difference in each board bounding box coordinate or typed length before the viewport records a mismatch. (T227)
 # The sync reply rounds FreeCAD's volume to a tenth of a cubic millimetre.
 const VOLUME_TOLERANCE_MM3 := 0.05
 
@@ -137,6 +137,8 @@ func _record(model: String, op_id: Variant, kind: String, predicted, actual, det
 	if _rows.is_empty(): _append.call_deferred()
 	var row := {"time": Time.get_unix_time_from_system(), "model": model,
 		"action": {"id": op_id, "kind": kind}, "predicted": predicted, "freecad": actual}
+	if kind != "message" and kind != "save":
+		row["tolerance_mm"] = MISMATCH_TOLERANCE_MM
 	row.merge(details)
 	_rows.append(JSON.stringify(row, "", true, true).substr(1))  # the child prefixes the build commit
 

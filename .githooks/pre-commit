@@ -7,11 +7,11 @@ if git diff --cached --name-only | grep -q "^03_Past_Decisions/rulings/\|^03_Pas
   if [ "$(git branch --show-current)" = main ]; then
     python3 tools/sort_decision_log.py --move-process || exit 1
   fi
-  python3 02_Habits/WHEN_THE_LOG_IS_COMMITTED_TIDY_IT.py || exit 1
+  python3 02_Habits/WHEN_THE_LOG_IS_COMMITTED_TIDY_IT.py --skip-tunables || exit 1
   git add 03_Past_Decisions/decision-log.md
   [ -f 03_Past_Decisions/decision-archive.md ] && git add 03_Past_Decisions/decision-archive.md
   [ -d 03_Past_Decisions/rulings ] && git add 03_Past_Decisions/rulings
-  python3 02_Habits/WHEN_THE_LOG_IS_COMMITTED_TIDY_IT.py --check || exit 1
+  python3 02_Habits/WHEN_THE_LOG_IS_COMMITTED_TIDY_IT.py --skip-tunables --check || exit 1
 fi
 # A brief this commit adds on main gets what BUILD_THE_TOUCHES finds its Touches missing (H412). Only new files, so
 # a later hand edit stands. Fail-open: a problem prints one line and never stops the commit.
@@ -22,6 +22,7 @@ fi
 # A staged job brief's Touches must name real paths.
 if git diff --cached --name-only | grep -q "^docs/handoff/"; then
   python3 tools/handoff.py check --staged || exit 1
+  python3 tools/handoff.py close-follow-ups --staged || exit 1
 fi
 # BOARD.md's job table is built from docs/handoff/ and the job queue (P24, tools/job.py): rebuild it on main only
 # (workers don't edit the board, so their branches never carry a rebuilt table to conflict with main's).
@@ -46,6 +47,8 @@ if grep -q "protocol map: built by tools/protocol_map.py" docs/protocol.md 2>/de
   git add docs/protocol.md
   python3 tools/protocol_map.py --check || exit 1
 fi
+# Tunables come from the proposed commit, even when its only change is the source of a setting.
+python3 tools/tunables.py --commit || exit 1
 # comitatus/06_To-dos fills itself from main (T134): one file per thing waiting on William or the integrator.
 # Fail-open: a to-do file is never a reason to refuse a commit.
 if [ "$(git branch --show-current)" = main ]; then

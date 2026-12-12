@@ -103,7 +103,7 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   as the plane's point, `mid`, `end`, snap flags), with a tessellated stroke prediction, so it splits
   faces for Push/Pull; FreeCAD keeps an exact Block-constrained sketch arc (worker/arc.py).
   On a corner (I61, H086, I88, H300, H301): a 2-Point arc from one outline edge to the adjoining one, snaps its equal-setback
-  end and tangent bulge within 28 px (`ARC_TANGENT_PX`, live in `preferences.json`; magenta, "Tangent at corner");
+  end and tangent bulge within `ARC_TANGENT_PX` (live in `preferences.json`; magenta, "Tangent at corner");
   `50r` there places a 50 mm fillet, moving both ends along their edges. After a corner arc, hovering an edge with a
   corner offers the same radius (`Same as last arc (<radius>)`) within 28 px until the model switches. A tangent arc's
   points go into the op unrounded. While 2-Point mode is on a face with saved corner arcs, amber dashed lines

@@ -20,6 +20,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import follow_ups
 import sort_decision_log as s
 
 ID_RE = re.compile(r"\b([A-Z]{1,2}\d+[a-z]?)\b")
@@ -382,7 +383,7 @@ def waiting_on_william(log, entries, board, lock_held, work_entries=None, live_j
 
 def follow_up_lines(text, limit=None):
     """The report's lines for docs/follow-ups.md (P26, T97): one per open follow-up, or "(none)"."""
-    rows = [l for l in (text or "").split("\n") if re.match(r"^- \S+ \([^)]*\): ", l)]
+    rows = follow_ups.open_rows(text or "")
     if not rows:
         return ["  (none)"]
     if limit is not None and len(rows) > limit:

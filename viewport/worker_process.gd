@@ -21,7 +21,7 @@ const FREECAD_CANDIDATES := ["/Applications/FreeCAD.app/Contents/Resources/bin/f
 	"/Applications/FreeCAD.app/Contents/Resources/bin/FreeCADCmd", "/Applications/FreeCAD.app/Contents/MacOS/freecadcmd",
 	"/Applications/FreeCAD.app/Contents/MacOS/FreeCADCmd", "/usr/bin/freecadcmd", "/usr/local/bin/freecadcmd"]
 const MessageCheck := preload("res://message_check.gd")
-const WORKER_MAX_RESTARTS := 5      # in a minute; after that, say so and stop trying
+const WORKER_MAX_RESTARTS := 5  # tunable: Worker restarts allowed in a minute before Napkin gives up and says so. (A27)
 var freecad_path := ""
 var worker_script := ""
 var worker_log := ""

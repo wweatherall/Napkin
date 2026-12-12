@@ -260,12 +260,57 @@ finally:
     shutil.rmtree(p98_base, ignore_errors=True)
 
 
-# 4. The protocol version: a branch's bump goes on top of main's (A35), and files outside the Touches list are flagged.
 def write(root, rel, text):
     os.makedirs(os.path.dirname(os.path.join(root, rel)) or root, exist_ok=True)
     open(os.path.join(root, rel), "w").write(text)
 
 
+# Main and a worker independently regenerate the same section from different source changes.
+root = repo()
+follow_ups_path = os.path.join(root, integrate.FOLLOW_UPS)
+removed = "- H050 (2026-12-12): Closed by the worker. ^H050-closed\n"
+kept = "- H051 (2026-12-12): Added by main. ^H051-keep\n"
+
+
+def write_generated_log(root):
+    with open(os.path.join(root, integrate.LOG)) as f:
+        fresh = integrate.tunables.refresh(root, f.read())
+    write(root, integrate.LOG, fresh)
+
+
+write(root, integrate.LOG, "# Log\n\n## Subjects\n\n## Tunables\n\n## Details\n")
+write(root, "tools/hopper_settings.toml", "# tunable: A quota floor. (P106)\n[quota]\nclaude = 0.30\n")
+write(root, "worker/config.py", "WAIT = 5  # tunable: Seconds to wait. (P106)\n")
+write(root, integrate.FOLLOW_UPS, integrate.follow_up_file.HEADER + removed)
+write_generated_log(root)
+sh(root, "git", "add", "-A"); sh(root, "git", "commit", "-qm", "generated table base")
+sh(root, "git", "checkout", "-qb", "agent/tunables")
+write(root, "worker/config.py", "WAIT = 7  # tunable: Seconds to wait. (P106)\n")
+write(root, integrate.FOLLOW_UPS, integrate.follow_up_file.close(open(follow_ups_path).read(), {"H050-closed"})[0])
+write_generated_log(root)
+sh(root, "git", "add", "-A"); sh(root, "git", "commit", "-qm", "update worker setting and close a follow-up")
+sh(root, "git", "checkout", "-q", "main")
+write(root, "tools/hopper_settings.toml", "# tunable: A quota floor. (P106)\n[quota]\nclaude = 0.35\n")
+write(root, integrate.FOLLOW_UPS, integrate.follow_up_file.HEADER + removed + kept)
+write_generated_log(root)
+sh(root, "git", "commit", "-qam", "update hopper setting and add a follow-up")
+integrator.take(integrator.lock_path(root), "tester", out=lambda *a: None)
+out = io.StringIO(); cwd = os.getcwd(); os.chdir(root)
+try:
+    with contextlib.redirect_stdout(out):
+        rc = integrate.main(["agent/tunables", "--as", "tester", "--no-gate"])
+finally:
+    os.chdir(cwd)
+merged = sh(root, "git", "show", f"HEAD:{integrate.LOG}").stdout
+follow_ups_after = sh(root, "git", "show", f"HEAD:{integrate.FOLLOW_UPS}").stdout
+check("merging generated Tunables keeps both changes from their actual sources",
+      rc == 0 and "| WAIT | `7` |" in merged and "| quota.claude | `0.35` |" in merged, out.getvalue())
+check("merging a follow-up closure preserves a concurrent addition",
+      rc == 0 and follow_ups_after == integrate.follow_up_file.HEADER + kept, follow_ups_after)
+shutil.rmtree(root)
+
+
+# 4. The protocol version: a branch's bump goes on top of main's (A35), and files outside the Touches list are flagged.
 root = repo()
 write(root, "worker/serve.py", "PROTOCOL_VERSION = 2\n")
 write(root, "docs/protocol.md", "The wire protocol's own version is **2** (currently 2).\n")

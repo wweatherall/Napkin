@@ -95,7 +95,8 @@ var movie_clock := 0.0
 var sent_clock := {}
 var held_resp: Dictionary = {}
 var fast_test := false    # --fast: any suite at the quick test's pace (T48; not for recordings)
-const OVERLAY_BIAS := 0.001   # overlays sit 0.1% of the camera distance nearer the eye (invisible, beats z-fighting)
+const OVERLAY_BIAS := 0.001  # tunable: How far highlights, drafts and lines are pulled toward the camera, as a fraction of their distance (invisible; beats flicker). (W11, W12)
+const DRAFT_ALPHA := 0.55  # tunable [draft_alpha]: Opacity of draft (unconfirmed) boards. (W05)
 var overlay_bias := OVERLAY_BIAS
 var line_scale := 1.0         # physical pixels per point
 var grid_mat: ShaderMaterial
@@ -340,7 +341,7 @@ func _overlay_mat(col: Color) -> ShaderMaterial:
 
 func _make_materials() -> void:
 	mat_draft = StandardMaterial3D.new()
-	mat_draft.albedo_color = Color(0.95, 0.72, 0.3, 0.55)
+	mat_draft.albedo_color = Color(0.95, 0.72, 0.3, DRAFT_ALPHA)
 	mat_draft.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat_draft.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat_cut = mat_draft.duplicate()

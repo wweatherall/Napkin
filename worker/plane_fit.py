@@ -14,7 +14,7 @@ from common import TOL
 V = App.Vector
 FACES = ('Left', 'Right', 'Front', 'Back', 'Bottom', 'Top')
 MODES = ('Butt to plane', 'Slice at plane', 'Fully reach plane')
-FIT_PAUSE_DEG = 2.0
+FIT_PAUSE_DEG = 2.0  # tunable: Degrees within 90 where a fit to a rotating rectangular target pauses instead of jumping to the opposite face (I76)
 
 
 def _unwrap_mirror(board):

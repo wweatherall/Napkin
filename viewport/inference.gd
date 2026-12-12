@@ -13,14 +13,15 @@ extends RefCounted
 ## geometry caches (read only: body_verts, body_edges, rects), selection's is_hidden and the grid toggle. It holds
 ## no reference to main.gd. The grid and snap settings are its own constants (main.gd keeps the old names).
 
+const PreferenceDefaults := preload("res://preferences.gd").DEFAULTS["tuning"]
 const Profiles := preload("res://profiles.gd")
 const Geo := preload("res://tool_geometry.gd")
 const Grid := preload("res://grid.gd")
-const GRID := 10.0              # mm, grid snap step
-const SNAP_PX := 14.0           # endpoint and midpoint snap radius on screen, pixels
-const EDGE_PX := 8.0            # on-edge snap radius, pixels
-const INFER_DEG := 8.0          # drag within this angle of an axis's on-screen direction -> sticks to it
-const RELEASE_DEG := 12.0       # ...and lets go beyond this (hysteresis)
+const GRID := PreferenceDefaults["GRID"]
+const SNAP_PX := PreferenceDefaults["SNAP_PX"]
+const EDGE_PX := PreferenceDefaults["EDGE_PX"]
+const INFER_DEG := PreferenceDefaults["INFER_DEG"]
+const RELEASE_DEG := PreferenceDefaults["RELEASE_DEG"]
 const CROSSING_TOL := 0.002     # mm: only intersecting geometry, with room for mesh/ray roundoff
 const PLANE_TOL := 0.5          # mm: how far off a plane a point may sit and still count as on it
 static var grid := GRID         # mm, the snap step in use: what the grid shows, or the GRID preference (H439)
