@@ -38093,6 +38093,97 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H512",
+      "merge_date": "2026-12-12",
+      "merge_commit": "70bdba191fc4aa740147a063c30ea2c230f6dc82",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "tools/process",
+      "files_changed": {
+        "BOARD.md": 5,
+        "docs/handoff-archive.md": 45,
+        "docs/handoff/H512-one-test-selection.md": 33,
+        "docs/worker-feedback.md": 4,
+        "tests/test_inventory.json": 2063,
+        "tools/featuretest.sh": 48,
+        "tools/gate.sh": 75,
+        "tools/mutate.py": 8,
+        "tools/test_integrate.py": 6,
+        "tools/test_inventory.py": 32,
+        "tools/test_scope.py": 87,
+        "tools/test_test_inventory.py": 7,
+        "tools/test_test_scope.py": 41
+      },
+      "changed_file_count": 13,
+      "lines_changed": 2454,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "958aa126-5a93-4abc-afca-5fad054587a6",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797087522.351073,
+          "ended": 1797088249.745986
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "tools/RUN_THE_NIGHT_TESTS.sh",
+        "tools/featuretest.sh",
+        "tools/gate.sh",
+        "tools/mutate.py",
+        "tools/test_featuretest.py",
+        "tools/test_integrate.py",
+        "tools/test_inventory.py",
+        "tools/test_scope.py",
+        "tools/test_test_scope.py",
+        "worker/test_link.py",
+        "worker/test_load.py",
+        "worker/test_native_common.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 4,
+          "unique": 458,
+          "repeated": 51
+        },
+        "tests": {
+          "files": 8,
+          "unique": 527,
+          "repeated": 12
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 86,
+      "searches_with_unattributed_output": 15,
+      "tokens_before_first_edit": 785648,
+      "tokens_total": 2923046,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 24,
+        "search": 18,
+        "edit": 20,
+        "other": 27
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
