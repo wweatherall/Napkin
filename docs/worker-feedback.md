@@ -1058,3 +1058,7 @@
 ### 2026-12-11 18:15 — H485 (claude, 027277cd-8fd1-45b5-bee3-d4e4aa6236d6, first submit)
 - **How was working on this job in our code base?** Brief was clear; a bare Presenter in fit_detach_demo leaked the new child node, which the parse check caught: a note that presenters are made outside main would help.
 - **Any improvements you can think of?** parsecheck's failure line only names the scene; printing the leaked resource (--verbose) would save a step.
+
+### 2026-12-11 18:40 — H498 (claude, 44dcfb05-6713-4f21-985f-418324ada037, first submit)
+- **How was working on this job in our code base?** Brief clear. Step failed on main (p undefined), passes after: grow to 5, undo, shrink to 2. Quick green. Reopen/rebuild of point row not added.
+- **Any improvements you can think of?** A scenario helper to make a point row would save copying the recipe from 99_board_kinds.
