@@ -1156,3 +1156,7 @@
 ### 2026-12-12 13:03 — H513 (claude, b15807d2-10bc-4d42-b7e4-03d64c586344, first submit)
 - **How was working on this job in our code base?** Brief was clear; the Touches list missed the many tests that wait on m.doc.opened after a switch, which cost three quick runs.
 - **Any improvements you can think of?** A harness helper for 'wait until this model is open' used by every test, so a change to switching doesn't need edits in ten files.
+
+### 2026-12-12 14:18 — H517 (codex, 01a26bd1-e71a-7e21-bea6-5af5fa5f9d0a, first submit)
+- **How was working on this job in our code base?** The audit gave me a good baseline for the table diff, and the merge check made the required concurrent behavior clear.
+- **Any improvements you can think of?** For commit-hook jobs, include a check that runs the real hook against a path-limited commit and verifies preservation of unrelated staged and unstaged edits.
