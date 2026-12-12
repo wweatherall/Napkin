@@ -1136,3 +1136,7 @@
 ### 2026-12-12 10:03 — H497 (claude, 54ca9e7f-3a76-4a77-b806-bdbd59572b32, first submit)
 - **How was working on this job in our code base?** The brief was clear and its reading path was enough. The order of the columns helped: H496's shared questions covered half of this one.
 - **Any improvements you can think of?** The brief's grep misses 'ref.kind in (...)' tests; five of those asked one question in four files. Add 'kind in (' to it for any later job.
+
+### 2026-12-12 10:55 — H507 (claude, 2334cb1b-716e-4d6a-8b56-41996d0285ba, first submit)
+- **How was working on this job in our code base?** Brief was clear and the reading path led straight to the right places. The slicer list as a preferences tunable needed preferences.gd, which wasn't in Touches, and the toolbar label list in registry.gd and the inventory json needed edits too.
+- **Any improvements you can think of?** BUILD_THE_TOUCHES could add tests/quick/registry.gd and tests/test_inventory.json when a toolbar button or a new worker test is in the brief; a 'new test file' in Touches could say it needs the inventory entry (test_inventory.py --missing).
