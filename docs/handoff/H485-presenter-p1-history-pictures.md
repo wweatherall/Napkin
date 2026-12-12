@@ -1,6 +1,6 @@
 ### H485 — Window cleanup 4, P1: history pictures leave presenter.gd
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H479) | For: small
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: small
 
 Kind: refactor
 Brief effort: files_read=1 questions=0 revisions=0 full=false
