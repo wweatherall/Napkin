@@ -88,11 +88,11 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H488 | small | **Ready** | Window cleanup 4, P4: ghosts and cuts leave presenter.gd | [H488](docs/handoff/H488-presenter-p4-ghosts-cuts.md) |  |
+| H488 | small | **Done**: for review (claude) | Window cleanup 4, P4: ghosts and cuts leave presenter.gd | [H488](docs/handoff/H488-presenter-p4-ghosts-cuts.md) |  |
 | H489 | medium | Queued | Window cleanup 4, P5: drafts leave presenter.gd | [H489](docs/handoff/H489-presenter-p5-drafts.md) | H488 |
 | H490 | large | Queued | Window cleanup 4, P6: boards and states leave presenter.gd, the ordered answer path in one body | [H490](docs/handoff/H490-presenter-p6-board-view.md) | H489 |
 | H491 | medium | Queued | Window cleanup 4, P7: presenter.gd becomes the composition root, its forwarders retire | [H491](docs/handoff/H491-presenter-p7-composition-root.md) | H490 |
-| H494 | large | **Ready** | Worker kinds, column 3: a board answers how it is made unique | [H494](docs/handoff/H494-kinds-col3-unique.md) |  |
+| H494 | large | In progress (claude since 19:38) | Worker kinds, column 3: a board answers how it is made unique | [H494](docs/handoff/H494-kinds-col3-unique.md) |  |
 | H495 | large | Queued | Worker kinds, column 4: a board answers how it is deleted | [H495](docs/handoff/H495-kinds-col4-delete.md) | H494 |
 | H496 | large | Queued | Worker kinds, column 6: push, fillet and plane fit ask where a feature goes | [H496](docs/handoff/H496-kinds-col6-feature-target.md) | H495 |
 | H497 | large | Queued | Worker kinds, column 5: naming, Properties, export and visibility ask how a board is shown | [H497](docs/handoff/H497-kinds-col5-naming.md) | H496 |

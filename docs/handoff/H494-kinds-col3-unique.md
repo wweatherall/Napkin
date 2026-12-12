@@ -1,6 +1,6 @@
 ### H494 — Worker kinds, column 3: a board answers how it is made unique
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H493) | For: large
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: large
 
 Kind: refactor
 Brief effort: files_read=1 questions=0 revisions=0 full=false
