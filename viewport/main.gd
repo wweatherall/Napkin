@@ -317,7 +317,7 @@ func _warm_up_previews() -> void:
 	holder.queue_free()
 	# The confirmation wave shaders stalled the first Push/Pull's draft (H266: 200 ms, 13 with both ready). Each takes
 	# ~100 ms to prepare, so they go one a frame after the window's first draw, which would otherwise grow by them.
-	var face := pres.waves.board_material(true)
+	var face: ShaderMaterial = pres.waves.board_material(true)
 	var speck := MeshInstance3D.new()
 	speck.mesh = pres.tri_mesh(PackedVector3Array([ahead, ahead + Vector3(0.001, 0, 0), ahead + Vector3(0, 0, 0.001)]), face)
 	add_child(speck)
