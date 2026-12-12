@@ -88,12 +88,20 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H478 | small | **Done**: for review (claude) | Worker: a sync that changes something stops paying 22 ms for level paths and 6.5 ms for ties | [H478](docs/handoff/H478-sync-paths-ties.md) |  |
-| H479 | medium | In progress (codex since 15:56) | Window cleanup 3c: main.gd's remaining forwarders retire to their owners | [H479](docs/handoff/H479-retire-main-forwarders.md) |  |
-| H480 | small | **Done**: for review (claude) | Window cleanup 4, plan: split presenter.gd by what it does, as 3a split history.gd | [H480](docs/handoff/H480-presenter-split-plan.md) |  |
-| H481 | medium | **Done**: for review (claude) | Worker, plan and pilot: ask a board's kind instead of testing it (architecture review item 3) | [H481](docs/handoff/H481-worker-kind-boundary-plan.md) |  |
-| H482 | small, Claude | **Done**: for review (claude) | Measure: where a Codex job's tokens go, and how to start it on less | [H482](docs/handoff/H482-codex-onboarding.md) |  |
-| H483 | medium, Claude | **Ready** | Tooling: blind bake-offs, one new job built by two models, judged without knowing which is which | [H483](docs/handoff/H483-blind-bakeoff.md) |  |
+| H484 | small | **Done**: for review (claude) | Worker feedback digest: 14 entries | [H484](docs/handoff/H484-feedback-digest.md) |  |
+| H485 | small | **Ready** | Window cleanup 4, P1: history pictures leave presenter.gd | [H485](docs/handoff/H485-presenter-p1-history-pictures.md) |  |
+| H486 | small | Queued | Window cleanup 4, P2: guides leave presenter.gd | [H486](docs/handoff/H486-presenter-p2-guides.md) | H485 |
+| H487 | small | Queued | Window cleanup 4, P3: the grid and axes leave presenter.gd | [H487](docs/handoff/H487-presenter-p3-grid.md) | H486 |
+| H488 | small | Queued | Window cleanup 4, P4: ghosts and cuts leave presenter.gd | [H488](docs/handoff/H488-presenter-p4-ghosts-cuts.md) | H487 |
+| H489 | medium | Queued | Window cleanup 4, P5: drafts leave presenter.gd | [H489](docs/handoff/H489-presenter-p5-drafts.md) | H488 |
+| H490 | large | Queued | Window cleanup 4, P6: boards and states leave presenter.gd, the ordered answer path in one body | [H490](docs/handoff/H490-presenter-p6-board-view.md) | H489 |
+| H491 | medium | Queued | Window cleanup 4, P7: presenter.gd becomes the composition root, its forwarders retire | [H491](docs/handoff/H491-presenter-p7-composition-root.md) | H490 |
+| H492 | large | **Done**: for review (claude) | Worker kinds, column 1 elsewhere: rows, assemblies and the model ask how a board moves | [H492](docs/handoff/H492-kinds-col1-rest.md) |  |
+| H493 | large | Queued | Worker kinds, column 2: a board answers how it detaches from its row | [H493](docs/handoff/H493-kinds-col2-detach.md) | H492 |
+| H494 | large | Queued | Worker kinds, column 3: a board answers how it is made unique | [H494](docs/handoff/H494-kinds-col3-unique.md) | H493 |
+| H495 | large | Queued | Worker kinds, column 4: a board answers how it is deleted | [H495](docs/handoff/H495-kinds-col4-delete.md) | H494 |
+| H496 | large | Queued | Worker kinds, column 6: push, fillet and plane fit ask where a feature goes | [H496](docs/handoff/H496-kinds-col6-feature-target.md) | H495 |
+| H497 | large | Queued | Worker kinds, column 5: naming, Properties, export and visibility ask how a board is shown | [H497](docs/handoff/H497-kinds-col5-naming.md) | H496 |
 
 <!-- end of job table -->
 

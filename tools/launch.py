@@ -28,6 +28,10 @@ AGENTS = ("claude", "codex", "gemini")
 TARGETS = AGENTS + ("integrator",)
 import hopper_settings   # the default model per agent lives in tools/hopper_settings.toml [models] (P78)
 DEFAULT_MODEL = hopper_settings.DEFAULTS["models"]   # the built-in values; default_model() reads the file
+# Codex workers compact their context at this many tokens: Codex re-sends its whole context every step, so a long job
+# pays for its early reads hundreds of times (H482: est. 15-25% fewer tokens on heavy jobs). 0 turns it off.
+CODEX_COMPACT_TOKENS = 100_000
+CODEX_COMPACT = f" -c model_auto_compact_token_limit={CODEX_COMPACT_TOKENS}" if CODEX_COMPACT_TOKENS else ""
 
 
 def default_model(agent):
@@ -148,7 +152,7 @@ def agent_command(agent, root, prompt_file, name, model=None):
                f"{shlex.quote(name)} {first}")
     else:
         run = f"codex -C {shlex.quote(root)} --add-dir {wt}" + (f" -m {shlex.quote(model)}" if model else "") + \
-            (f" -c model_reasoning_effort={shlex.quote(effort)}" if effort else "") + f" {first}"
+            (f" -c model_reasoning_effort={shlex.quote(effort)}" if effort else "") + CODEX_COMPACT + f" {first}"
     start = comitatus_of(root) if agent in ("claude", "integrator") else root   # Claude starts in comitatus (William)
     return f"cd {shlex.quote(start)} && NAPKIN_SPACE={shlex.quote(space)} {run}"
 
@@ -240,7 +244,7 @@ def resume_command(agent, resume_cmd, worktree, prompt_file, space=None, root=No
         run = f"{resume_cmd}{skip} -i {first}"
     elif agent == "codex" and resume_cmd.startswith("codex resume "):
         # Name the folder, or Codex stops to ask which one to resume in and the job waits unseen.
-        run = f"codex resume -C {shlex.quote(worktree)} {resume_cmd[len('codex resume '):]} {first}"
+        run = f"codex resume -C {shlex.quote(worktree)}{CODEX_COMPACT} {resume_cmd[len('codex resume '):]} {first}"
     elif agent == "claude" and root:
         wt = shlex.quote(worktrees_dir(root))
         # The prompt goes BEFORE --add-dir: that option takes a list, so a prompt after it is read as one more folder

@@ -24,7 +24,7 @@ func _line(description: String, expected: String, colour = null) -> void:
 
 
 func _confirmed() -> String:
-	return "✓ FreeCAD confirmed  (round trip %d ms)" % m.last_sync_ms
+	return "✓ FreeCAD confirmed  (round trip %d ms)" % m.doc.last_sync_ms
 
 
 func _type(text: String) -> void:
@@ -60,15 +60,15 @@ func _status_writers(path: String, assignment: RegEx) -> Array[String]:
 
 func _open() -> void:
 	m._say_status("")
-	var missing := m.out_dir.path_join("quick_status_missing.FCStd")
+	var missing := m.doc.out_dir.path_join("quick_status_missing.FCStd")
 	m.files.switch_model(missing, true)
 	_line("opening starts in the theme's quiet colour", "opening quick_status_missing.FCStd")
 	m.client.dispatch_reply({"cmd": "open", "seq": m.doc.open_seq, "model": missing, "ok": false, "error": "test failure"})
 	_line("failed open is red", "✗ couldn't open %s: test failure" % missing, ERROR)
 
-	m.files.switch_model(m.out_dir.path_join("quick_status_open.FCStd"), true)
+	m.files.switch_model(m.doc.out_dir.path_join("quick_status_open.FCStd"), true)
 	_line("a new open clears the previous error colour", "opening quick_status_open.FCStd")
-	m.test_delay_ms = 250
+	m.doc.test_delay_ms = 250
 	if not await harness._wait_model(): return
 	_line("opening a model proceeds to amber while loading history", "● draft - FreeCAD catching up (0 ops)", WAITING)
 	if await harness._wait_confirm(): _line("the worker's answer turns the line green", _confirmed(), CONFIRMED)
@@ -76,9 +76,9 @@ func _open() -> void:
 
 func _save() -> void:
 	m.saved_shown.clear()
-	m.ops.append_array(harness._plank(1, Vector3(500, 500, 0), Vector3(100, 100, 18)))
+	m.doc.ops.append_array(harness._plank(1, Vector3(500, 500, 0), Vector3(100, 100, 18)))
 	m.doc.restore_counters()
-	m.test_delay_ms = 250
+	m.doc.test_delay_ms = 250
 	m.doc.sync()
 	_line("a pending change is amber", "● draft - FreeCAD catching up (2 ops)", WAITING)
 	var at_confirmation := []
@@ -93,7 +93,7 @@ func _save() -> void:
 		m.saved_shown)
 	m.prompts.close_done = false
 
-	m.test_delay_ms = 250
+	m.doc.test_delay_ms = 250
 	m.doc.sync()
 	m.prompts.request_close()
 	m.prompts.close_choice("cancel")
@@ -105,8 +105,8 @@ func _save() -> void:
 	_line("canceling the close leaves the rejection visible", "✗ rejected test refusal", ERROR)
 	if await harness._wait_confirm():
 		_line("the retained rejection is red again after the worker confirms", "✗ rejected test refusal", ERROR)
-	m.reject_note = ""
-	m.last_reject_note = ""
+	m.rejections.reject_note = ""
+	m.rejections.last_reject_note = ""
 	m.doc.sync()
 	await harness._wait_confirm()
 
@@ -121,25 +121,25 @@ func _length() -> void:
 	m.doc.sync_started.connect(func(): during_sync.assign(_sample()), CONNECT_ONE_SHOT)
 	_type("1ft^1")
 	_line("worker length evaluation clears the last confirmation's green", "Evaluating length…")
-	var evaluated: bool = await harness.until(func(): return m.length_pending.is_empty())
+	var evaluated: bool = await harness.until(func(): return m.measure.length_pending.is_empty())
 	if await harness._wait_confirm():
 		harness._ok("an evaluated length produces an amber draft",
 			evaluated and during_sync == ["● draft - FreeCAD catching up (3 ops)", WAITING], during_sync)
 		_line("the draft from the evaluated length is confirmed in green", _confirmed(), CONFIRMED)
 
 	_type("badlength")
-	var declined: bool = await harness.until(func(): return m.length_pending.is_empty())
+	var declined: bool = await harness.until(func(): return m.measure.length_pending.is_empty())
 	harness._ok("the worker returns the invalid length", declined)
 	_line("the worker's length error is red", BAD_LENGTH, ERROR)
 
 	_type("badlength")
 	m._say_rejection("keep this refusal visible")
 	_line("the rejection takes the line during a length request", "✗ rejected keep this refusal visible", ERROR)
-	declined = await harness.until(func(): return m.length_pending.is_empty())
+	declined = await harness.until(func(): return m.measure.length_pending.is_empty())
 	harness._ok("the second length answer arrived", declined)
 	_line("the late length error leaves the rejection visible", "✗ rejected keep this refusal visible", ERROR)
-	m.reject_note = ""
-	m.last_reject_note = ""
+	m.rejections.reject_note = ""
+	m.rejections.last_reject_note = ""
 
 
 func _restart() -> void:

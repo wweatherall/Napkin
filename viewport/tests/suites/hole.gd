@@ -44,5 +44,5 @@ func run() -> void:
 	# 4. undo the move, and the array
 	m.undo()
 	await harness._checkpoint("H6_undo_move")
-	print("HOLETEST done, ops: ", m.ops.size(), " | ", m.ui_sync.text)
+	print("HOLETEST done, ops: ", m.doc.ops.size(), " | ", m.ui_sync.text)
 	harness.get_tree().quit()

@@ -33,7 +33,7 @@ func run() -> void:
 	var checker := MessageCheck.new(true, func(issue, _message): issues.append(issue))
 	checker.reply(r)
 	var sent := checker.request({"cmd": "open"})
-	var received := checker.reply({"cmd": "saved", "ok": true, "model": m.model_path, "rev": false})
+	var received := checker.reply({"cmd": "saved", "ok": true, "model": m.doc.model_path, "rev": false})
 	harness._ok("a strict viewport rejects a request missing the open model",
 		not sent and "request 'open': model expected text (missing)" in issues, issues)
 	harness._ok("a strict viewport rejects a saved revision with the wrong type",

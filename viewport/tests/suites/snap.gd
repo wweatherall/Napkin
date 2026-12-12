@@ -11,11 +11,11 @@ var m: Main:
 func run() -> void:
 	# Q16: Rectangle and Push/Pull snap like Move (endpoint > midpoint > on edge > grid; push to a point)
 	m.cursor2d.visible = false
-	m.ops.append({"id": "r1", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 0]}, "size": [300, 200]})
-	m.ops.append({"id": "pp1", "type": "new_board", "target": {"rect": "r1"}, "distance": 18, "body": "b1"})
-	m.ops.append({"id": "r2", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [400, 0, 0]}, "size": [100, 100]})
-	m.ops.append({"id": "pp2", "type": "new_board", "target": {"rect": "r2"}, "distance": 50, "body": "b2"})
-	m.counters["r"] = 2; m.counters["pp"] = 2; m.counters["b"] = 2
+	m.doc.ops.append({"id": "r1", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 0]}, "size": [300, 200]})
+	m.doc.ops.append({"id": "pp1", "type": "new_board", "target": {"rect": "r1"}, "distance": 18, "body": "b1"})
+	m.doc.ops.append({"id": "r2", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [400, 0, 0]}, "size": [100, 100]})
+	m.doc.ops.append({"id": "pp2", "type": "new_board", "target": {"rect": "r2"}, "distance": 50, "body": "b2"})
+	m.doc.counters["r"] = 2; m.doc.counters["pp"] = 2; m.doc.counters["b"] = 2
 	m.doc.sync(); await harness._wait_confirm()
 	await harness._view(Vector3(250, 100, 20), -30, -35, 1.1)
 	m.set_tool("rect")
@@ -59,13 +59,13 @@ func run() -> void:
 		through, through_kind, free, free_kind])
 	# a real hole: rectangle on b2's top, pushed in to the back face -> a through cut FreeCAD keeps through (I24)
 	var rop := {"id": "r3", "type": "rect", "plane": {"on": {"body": "b2", "normal": [0, 0, 1], "point": [440, 40, 50]}}, "size": [20, 20]}
-	m.ops.append(rop); m._register_rect(rop); m.counters["r"] = 3
+	m.doc.ops.append(rop); m._register_rect(rop); m.doc.counters["r"] = 3
 	m.doc.sync(); await harness._wait_confirm()
 	m.set_tool("push")
 	push.click(harness._screen_of(Vector3(450, 50, 50), Vector2.ZERO))
 	push.mouse_moved(harness._screen_of(Vector3(450, 50, 2), Vector2.ZERO))
 	push.click(harness._screen_of(Vector3(450, 50, 2), Vector2.ZERO))
-	var hole_op: Dictionary = m.ops.back()
+	var hole_op: Dictionary = m.doc.ops.back()
 	await harness._wait_wave()
 	var b2_vol := -1.0
 	for b in m.doc.confirmed_boards:

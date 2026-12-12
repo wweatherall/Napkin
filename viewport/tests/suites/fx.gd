@@ -60,7 +60,7 @@ func run() -> void:
 	await harness._drag_to(Vector3(760, 200, 0), 12)
 	await harness._type("140,200\n")
 	await harness._key(KEY_P)
-	m.force_reject_next = true
+	m.pres.draft_tests.reject_next = true
 	await harness._drag_to(Vector3(690, 100, 0), 10); await harness._press()
 	await harness._drag_to(Vector3(690, 100, 250), 14)
 	await harness._type("250\n")
@@ -73,5 +73,5 @@ func run() -> void:
 	await harness._type("-40\n")
 	await harness._wait_wave()
 	await harness._hold(20)
-	print("FXTEST done, ops: ", m.ops.size(), " | ", m.ui_sync.text)
+	print("FXTEST done, ops: ", m.doc.ops.size(), " | ", m.ui_sync.text)
 	harness.get_tree().quit()

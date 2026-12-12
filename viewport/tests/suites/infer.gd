@@ -73,5 +73,5 @@ func run() -> void:
 		await harness._key(KEY_RIGHT); modes.append(m.move_state["lock_mode"])
 	print("INFER cycle ", modes)
 	await harness._key(KEY_ESCAPE)
-	print("INFERTEST done, ops: ", m.ops.size(), " | ", m.ui_sync.text)
+	print("INFERTEST done, ops: ", m.doc.ops.size(), " | ", m.ui_sync.text)
 	harness.get_tree().quit()

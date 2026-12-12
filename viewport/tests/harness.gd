@@ -1,6 +1,7 @@
 extends Node
 ## One harness per test window: shared viewport, pacing, assertions and quick-section timing.
 
+const ModelFiles := preload("res://model_files.gd")
 const Main := preload("res://main.gd")
 const Inference := preload("res://inference.gd")
 var m: Main
@@ -96,7 +97,7 @@ func _hold(frames: int) -> void:
 
 func _wait_wave() -> void:
 	if not await _wait_confirm(): return
-	if not await _wait_until(func(): return m.op_waves.is_empty() and not m.dirty and not m.in_flight,
+	if not await _wait_until(func(): return m.pres.op_waves.is_empty() and not m.doc.dirty and not m.doc.in_flight,
 			90000, "confirmation wave finishes"): return
 	await _frames(2 if quick else 12)            # quick test: the checks read state, not pixels (T48)
 
@@ -170,7 +171,7 @@ func _shown_ids() -> Array:
 	for mi in m.bodies_root.find_children("*", "MeshInstance3D", true, false):
 		if mi.has_meta("body_mesh"): ids.append(String(mi.name))
 	ids.sort()
-	var keys := m.body_tris.keys()
+	var keys = m.pres.body_tris.keys()
 	keys.sort()
 	return ids if ids == keys else ["MISMATCH meshes %s vs picking data %s" % [ids, keys]]
 
@@ -190,7 +191,7 @@ func _button(pressed: bool) -> void:
 	await _frames(1)
 
 func _last_rect() -> Array:
-	var rs := m.ops.filter(func(o): return o["type"] == "rect")
+	var rs := m.doc.ops.filter(func(o): return o["type"] == "rect")
 	return [rs.size(), rs.back()["size"] if not rs.is_empty() else null]
 
 func _board_ops(w: float, h: float) -> Array:
@@ -211,7 +212,7 @@ func _ok(name: String, cond: bool, detail = "", slack := 0.0) -> void:
 
 func _load_sample() -> Vector2:
 	var output := []
-	var helper := m._beside_project("tools/load_slack.py")
+	var helper := ModelFiles._beside_project("tools/load_slack.py")
 	if OS.execute("python3", PackedStringArray([helper]), output) == 0:
 		var values := str(output[0]).strip_edges().split(" ")
 		return Vector2(values[0].to_float(), values[1].to_float())
@@ -250,7 +251,7 @@ func _wait_until(ready: Callable, base_ms: int, name: String, detail = "") -> bo
 	return true
 
 func _wait_model() -> bool:
-	return await _wait_until(func(): return m.opened, 20000, "model opens", m.model_path)
+	return await _wait_until(func(): return m.doc.opened, 20000, "model opens", m.doc.model_path)
 
 func _bodies() -> Dictionary:
 	var out := {}
@@ -269,14 +270,14 @@ func _fresh(name: String, ops := [], own_file := false) -> void:
 	window forgets the last section's state and syncs the new ops, and the worker takes the rest back with FreeCAD
 	undo (or rebuilds). own_file = a model of its own (File > New), for checks about switching models."""
 	_q_lap(name)
-	var shared := m.out_dir.path_join("quick_shared.FCStd")
-	if own_file or m.model_path != shared:
-		m.files.switch_model(shared if not own_file else m.out_dir.path_join("quick_%s.FCStd" % name), true)
+	var shared := m.doc.out_dir.path_join("quick_shared.FCStd")
+	if own_file or m.doc.model_path != shared:
+		m.files.switch_model(shared if not own_file else m.doc.out_dir.path_join("quick_%s.FCStd" % name), true)
 		if not await _wait_model(): return
 	else:
 		m.files.reset_model_state()
 	m.new_board = false; m.ui.update_toggles(); m.grid_snap = true
-	m.ops.append_array(ops)
+	m.doc.ops.append_array(ops)
 	m.doc.restore_counters()
 	m.doc.sync()
 	await _wait_confirm()
@@ -376,7 +377,7 @@ func _type(txt: String) -> void:
 		Input.parse_input_event(up)
 	await _frames(1)
 
-	await _wait_until(func(): return m.length_pending.is_empty(), 10000, "typed length reply arrives from FreeCAD", txt)
+	await _wait_until(func(): return m.measure.length_pending.is_empty(), 10000, "typed length reply arrives from FreeCAD", txt)
 
 ## Types into a panel field as William does (H448): focus it, select what's there, real key events, then finish:
 ## "enter" applies, "esc" puts the last applied value back, "click" clicks the view at `away` (leaving the field
@@ -418,7 +419,7 @@ func _key(k: Key) -> void:
 	await _frames(1)
 
 func _wait_confirm() -> bool:
-	if not await _wait_until(func(): return not m.dirty and not m.in_flight, 90000, "worker confirms changes"):
+	if not await _wait_until(func(): return not m.doc.dirty and not m.doc.in_flight, 90000, "worker confirms changes"):
 		return false
 	await _frames(3)
 	return true
@@ -427,7 +428,7 @@ func _wait_confirm() -> bool:
 func id(alias: String) -> String:
 	# Resolve current-path identities first: reopened reservations also include abandoned futures.
 	var current := {}
-	_collect_ids(m.ops, current)
+	_collect_ids(m.doc.ops, current)
 	if current.has(alias): return alias
 	for identity in current:
 		if String(identity).begins_with(alias + "_"): return identity

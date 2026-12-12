@@ -20,7 +20,7 @@ func _check_replayed_draft(label: String, board: String, op: Dictionary, gesture
 	presenter._state_lru.clear()
 	replay.call()
 	var id: String = op.get("id", "")
-	harness._ok(label, m.ops.back() == op and presenter.drafts.has(id) and m.op_waves.has(id)
+	harness._ok(label, m.doc.ops.back() == op and presenter.drafts.has(id) and m.pres.op_waves.has(id)
 		and not gesture.is_empty() and presenter.body_tris.get(board) == gesture)
 	await harness._wait_wave()
 
@@ -33,7 +33,7 @@ func run() -> void:
 	var b1 := harness.id("b1")
 	var front := {"body": b1, "a": Vector3(0, 0, 18), "b": Vector3(600, 0, 18)}
 	var left := {"body": b1, "a": Vector3(0, 0, 18), "b": Vector3(0, 400, 18)}
-	var tris_before: int = m.body_tris[b1].size()
+	var tris_before: int = m.pres.body_tris[b1].size()
 
 	# with a selection: F takes it at once
 	m.set_tool("select")
@@ -42,21 +42,21 @@ func run() -> void:
 	harness._ok("F picks Fillet and takes the two selected edges as two rows",
 		m.tool == "fillet" and _rows() == ["Top front edge of Board 1", "Top left edge of Board 1"] and m.sel.edges.is_empty(), [m.tool, _rows()])
 	await harness._frames(2); await harness._shot("fillet_1_list")
-	var before := m.ops.size()
-	m.last_reject_note = ""
-	m.test_delay_ms = 400
+	var before := m.doc.ops.size()
+	m.rejections.last_reject_note = ""
+	m.doc.test_delay_ms = 400
 	await harness._type("5\n")
-	var op: Dictionary = m.ops.back() if m.ops.size() > before else {}
+	var op: Dictionary = m.doc.ops.back() if m.doc.ops.size() > before else {}
 	var rounded_op := op
-	var rounded_draft: PackedVector3Array = m.body_tris[b1]
+	var rounded_draft: PackedVector3Array = m.pres.body_tris[b1]
 	harness._ok("typing 5 makes one fillet op with the two edges",
-		m.ops.size() == before + 1 and op.get("type") == "fillet" and op.get("targets", []).size() == 2 and is_equal_approx(float(op.get("radius", 0)), 5.0), op)
+		m.doc.ops.size() == before + 1 and op.get("type") == "fillet" and op.get("targets", []).size() == 2 and is_equal_approx(float(op.get("radius", 0)), 5.0), op)
 	await harness._frames(1); await harness._shot("fillet_2_draft")
 	harness._ok("the list clears and the rounded draft shows at once",
-		_rows().is_empty() and m.drafts.has(op.get("id", "")) and m.body_tris[b1].size() > tris_before, [_rows(), m.body_tris[b1].size()])
+		_rows().is_empty() and m.pres.drafts.has(op.get("id", "")) and m.pres.body_tris[b1].size() > tris_before, [_rows(), m.pres.body_tris[b1].size()])
 	await harness._wait_wave()
 	await harness._shot("fillet_3_freecad")
-	harness._ok("FreeCAD rounds the two edges", m.last_reject_note == "" and m.body_tris[b1].size() > tris_before, m.last_reject_note)
+	harness._ok("FreeCAD rounds the two edges", m.rejections.last_reject_note == "" and m.pres.body_tris[b1].size() > tris_before, m.rejections.last_reject_note)
 	m.undo(); await harness._wait_wave()
 	await _check_replayed_draft("Round redo draws the same draft as the gesture on a cache miss", b1, rounded_op, rounded_draft, m.redo)
 	m.undo(); await harness._wait_wave()
@@ -76,14 +76,14 @@ func run() -> void:
 	harness._ok("leaving the row clears it", xray.mesh == null)
 	list_rows[0].find_child("Remove", true, false).pressed.emit()
 	harness._ok("the remove button takes its row out", _rows() == ["Top face of Board 1"], _rows())
-	before = m.ops.size()
+	before = m.doc.ops.size()
 	await harness._type("3\n")
-	op = m.ops.back() if m.ops.size() > before else {}
+	op = m.doc.ops.back() if m.doc.ops.size() > before else {}
 	harness._ok("typing 3 makes one op with the top face's four edges",
-		m.ops.size() == before + 1 and op.get("type") == "fillet" and op.get("targets", []).size() == 4 and is_equal_approx(float(op.get("radius", 0)), 3.0)
+		m.doc.ops.size() == before + 1 and op.get("type") == "fillet" and op.get("targets", []).size() == 4 and is_equal_approx(float(op.get("radius", 0)), 3.0)
 		and op.get("targets", []).all(func(e): return is_equal_approx(float(e.a[2]), 18.0) and is_equal_approx(float(e.b[2]), 18.0)), op)
 	await harness._wait_wave()
-	harness._ok("FreeCAD rounds the top face's edges", m.last_reject_note == "", m.last_reject_note)
+	harness._ok("FreeCAD rounds the top face's edges", m.rejections.last_reject_note == "", m.rejections.last_reject_note)
 	await _check_replayed_draft("restoring the two-edge branch draws its Round draft at once", b1,
 		rounded_op, rounded_draft, m.restore_history.bind(rounded_op.get("id", "")))
 	m.undo(); await harness._wait_wave()
@@ -91,10 +91,10 @@ func run() -> void:
 	# too big: nothing is made, saying why
 	m.set_tool("fillet")
 	await harness._click_at(Vector3(300, 200, 18))
-	before = m.ops.size()
+	before = m.doc.ops.size()
 	await harness._type("30\n")
 	harness._ok("30 mm on an 18 mm board makes nothing and says why",
-		m.ops.size() == before and m.last_reject_note.contains("18") and m.last_reject_note.contains("won't fit"), m.last_reject_note)
+		m.doc.ops.size() == before and m.rejections.last_reject_note.contains("18") and m.rejections.last_reject_note.contains("won't fit"), m.rejections.last_reject_note)
 	await harness._key(KEY_ESCAPE)
 	harness._ok("Esc clears the list", _rows().is_empty() and tool.rows.is_empty(), _rows())
 
@@ -122,17 +122,17 @@ func run() -> void:
 		if c[1].is_empty(): m.sel.set_selection([b1])
 		else: m.sel.set_parts(c[1].map(func(e): return {"body": b1, "a": e.a, "b": e.b}), [])
 		await harness._key(KEY_F)
-		m.test_delay_ms = 3000
-		before = m.ops.size()
+		m.doc.test_delay_ms = 3000
+		before = m.doc.ops.size()
 		await harness._type("25.4\n")
 		await harness._frames(2)
-		var draft: PackedVector3Array = m.body_tris[b1]
+		var draft: PackedVector3Array = m.pres.body_tris[b1]
 		var over := 0.0                # how far a draft vertex lies outside what FreeCAD will make
 		for p in draft:
 			over = maxf(over, _outside(p, c[0], W, D, H, rad))
 		await harness._shot("fillet_corners_" + c[0].replace(" ", "_"))
 		harness._ok("%s: no draft vertex stands outside the rounded box (most: %.3f mm)" % [c[0], over],
-			m.ops.size() == before + 1 and draft.size() > 0 and over < 0.01, [m.ops.size() - before, draft.size(), over])
+			m.doc.ops.size() == before + 1 and draft.size() > 0 and over < 0.01, [m.doc.ops.size() - before, draft.size(), over])
 		if c[0] == "all twelve edges": worst = over
 		await harness._wait_wave()
 		m.undo(); await harness._wait_wave()
@@ -170,7 +170,7 @@ func _chamfer_steps(tool, b1: String) -> void:
 		m.tool == "fillet" and tool.chamfer and m.ui.tool_buttons["fillet"].get_meta("icon_id") == "chamfer", [m.tool, tool.variant()])
 	var cases := [["5", {}, "equal distance"], ["5,10", {"kind": "distances", "size2": 10.0}, "two distances"],
 		["10,30°", {"kind": "angle", "size2": 30.0}, "distance and angle"]]
-	var tris_before: int = m.body_tris[b1].size()
+	var tris_before: int = m.pres.body_tris[b1].size()
 	var equal_op := {}
 	var equal_draft := PackedVector3Array()
 	for c in cases:
@@ -178,22 +178,22 @@ func _chamfer_steps(tool, b1: String) -> void:
 		var before: int = m.doc.ops.size()
 		m.rejections.last_reject_note = ""
 		var equal: bool = c[1].is_empty()
-		if equal: m.test_delay_ms = 400
+		if equal: m.doc.test_delay_ms = 400
 		await harness._type(c[0] + "\n")
 		var op: Dictionary = m.doc.ops.back() if m.doc.ops.size() > before else {}
 		if equal:
 			equal_op = op
-			equal_draft = m.body_tris[b1]
+			equal_draft = m.pres.body_tris[b1]
 		var want: Dictionary = c[1]
 		harness._ok("Chamfer, %s: typing %s sends one chamfer op with the top face's four edges" % [c[2], c[0]],
 			m.doc.ops.size() == before + 1 and op.get("type") == "chamfer" and op.get("targets", []).size() == 4
 			and is_equal_approx(float(op.get("size", 0)), float(c[0].split(",")[0])) and op.get("kind", "") == want.get("kind", "")
 			and is_equal_approx(float(op.get("size2", 0)), want.get("size2", 0.0)) and not op.has("flip"), op)
 		await harness._frames(1)
-		harness._ok("the bevelled draft shows at once", m.drafts.has(op.get("id", "")) and m.body_tris[b1].size() > tris_before, m.body_tris[b1].size())
+		harness._ok("the bevelled draft shows at once", m.pres.drafts.has(op.get("id", "")) and m.pres.body_tris[b1].size() > tris_before, m.pres.body_tris[b1].size())
 		var corner := Vector3(float(c[0].split(",")[0]), float(c[0].split(",")[0]), 18.0)       # where the top face's new corner is
 		harness._ok("the draft's top face is cut back by the first distance (%s)" % c[2],
-			Array(m.body_tris[b1]).any(func(p): return p.distance_to(corner) < 0.01), corner)
+			Array(m.pres.body_tris[b1]).any(func(p): return p.distance_to(corner) < 0.01), corner)
 		await harness._wait_wave()
 		harness._ok("FreeCAD chamfers the four edges (%s)" % c[2], m.rejections.last_reject_note == "", m.rejections.last_reject_note)
 		await harness._shot("chamfer_" + c[2].replace(" ", "_"))

@@ -13,7 +13,7 @@ func _until(cond: Callable, ms := 10000) -> bool:
 
 
 func _ids() -> Array:
-	return m.ops.map(func(o): return o["id"])
+	return m.doc.ops.map(func(o): return o["id"])
 
 
 func run() -> void:
@@ -23,17 +23,17 @@ func run() -> void:
 	var planks: Array = harness._plank(1, Vector3.ZERO, Vector3(300, 100, 18))
 	planks.append_array(harness._plank(2, Vector3(0, 200, 0), Vector3(300, 100, 18)))
 	await harness._fresh("outside_save", planks, true)
-	await _until(func(): return m.pending_rev > 0 and m.saved_rev >= m.pending_rev)
-	var model: String = m.model_path
+	await _until(func(): return m.doc.pending_rev > 0 and m.doc.saved_rev >= m.doc.pending_rev)
+	var model: String = m.doc.model_path
 	var rev1 := model + ".rev1"
 	DirAccess.copy_absolute(model, rev1)
-	m.ops.append({"id": "del1", "type": "delete", "targets": ["b2"]})
+	m.doc.ops.append({"id": "del1", "type": "delete", "targets": ["b2"]})
 	m.doc.restore_counters()
 	m.doc.sync()
 	await harness._wait_confirm()
-	await _until(func(): return m.saved_rev >= m.pending_rev)
-	harness._ok("the delete is saved before FreeCAD's save comes in", not m.body_tris.has(harness.id("b2")) and m.saved_rev >= 2,
-		[m.body_tris.keys(), m.saved_rev])
+	await _until(func(): return m.doc.saved_rev >= m.doc.pending_rev)
+	harness._ok("the delete is saved before FreeCAD's save comes in", not m.pres.body_tris.has(harness.id("b2")) and m.doc.saved_rev >= 2,
+		[m.pres.body_tris.keys(), m.doc.saved_rev])
 
 	var reloads := [0]
 	m.doc.answered.connect(func(resp: Dictionary):
@@ -43,8 +43,8 @@ func run() -> void:
 	harness._ok("an outside save is reloaded with no action from Napkin's side", reloads[0] == 1, reloads)
 	var reload_waves: Array = m.pres.op_waves.keys().filter(func(id: String): return id.begins_with("reload:"))
 	harness._ok("the board FreeCAD's save has is back, and the wave runs over it",
-		m.body_tris.has(harness.id("b2")) and reload_waves == ["reload:" + harness.id("b2")],
-		[m.body_tris.keys(), reload_waves])
+		m.pres.body_tris.has(harness.id("b2")) and reload_waves == ["reload:" + harness.id("b2")],
+		[m.pres.body_tris.keys(), reload_waves])
 	harness._ok("the delete it didn't have leaves the list and is kept as dropped",
 		_ids() == [harness.id("r1"), harness.id("pp1"), harness.id("r2"), harness.id("pp2")] and m.doc.dropped.map(func(o): return o["id"]) == [harness.id("del1")], [_ids(), m.doc.dropped])
 	harness._ok("the status line says what came in", m.ui_sync.text.begins_with("↻ took FreeCAD's save"), m.ui_sync.text)
@@ -65,10 +65,10 @@ func run() -> void:
 	m.prompts.outside_asked.clear()
 
 	# Inject the error reply a failed reload would send and verify the prompt in the window.
-	m.doc.outside = {"rev": m.saved_rev, "unsaved": false}
+	m.doc.outside = {"rev": m.doc.saved_rev, "unsaved": false}
 	m.doc._outside_command = "reload"
-	m.doc.outside_seq = m.seq
-	m.client.dispatch_reply({"cmd": "reload", "ok": false, "seq": m.seq, "error": "Invalid project file"})
+	m.doc.outside_seq = m.doc.seq
+	m.client.dispatch_reply({"cmd": "reload", "ok": false, "seq": m.doc.seq, "error": "Invalid project file"})
 	harness._ok("a failed reload immediately asks with the worker's exact error",
 		m.prompts.outside_asked == ["couldn't open FreeCAD's save: Invalid project file"], m.prompts.outside_asked)
 	m.prompts.outside_choice("freecad")
@@ -83,7 +83,7 @@ func run() -> void:
 		dismissed[0] = m.prompts.outside_closed == 1 and reload_seq >= 0 and m.doc.outside_seq == reload_seq \
 			and not m.doc.outside.is_empty())
 	m.doc.sync()
-	m.doc.on_outside_save({"model": model, "rev": m.saved_rev, "unsaved": true})
+	m.doc.on_outside_save({"model": model, "rev": m.doc.saved_rev, "unsaved": true})
 	m.prompts.ask_outside()
 	await _until(func(): return reloads[0] == 3, 5000)
 	harness._ok("landing actions close the outside-save question and a stale click sends no keep_mine",
@@ -99,12 +99,12 @@ func run() -> void:
 	]
 	# 1. Switching/reopening a model while the outside-save question is open leaves it stuck
 	m.prompts.outside_asked.clear()
-	m.doc.outside = {"rev": m.saved_rev, "unsaved": true}
+	m.doc.outside = {"rev": m.doc.saved_rev, "unsaved": true}
 	m.prompts.ask_outside()
 	m.files.switch_model(model, true)
-	await _until(func(): return m.opened, 10000)
+	await _until(func(): return m.doc.opened, 10000)
 	m.prompts.outside_asked.clear()
-	m.doc.outside = {"rev": m.saved_rev, "unsaved": true}
+	m.doc.outside = {"rev": m.doc.saved_rev, "unsaved": true}
 	m.prompts.ask_outside()
 	harness._ok(h098_checks[0],
 		m.prompts.outside_asked.size() == 1, [m.prompts.outside_asked, m.prompts.outside_question_model])
@@ -114,8 +114,8 @@ func run() -> void:
 
 	# 2. Real unreadable outside save on disk asks the window end-to-end
 	await harness._fresh("outside_save_broken", planks, true)
-	await _until(func(): return m.pending_rev > 0 and m.saved_rev >= m.pending_rev)
-	var broken_model: String = m.model_path
+	await _until(func(): return m.doc.pending_rev > 0 and m.doc.saved_rev >= m.doc.pending_rev)
+	var broken_model: String = m.doc.model_path
 	m.prompts.outside_asked.clear()
 	var bad_tmp := broken_model + ".invalid"
 	var f := FileAccess.open(bad_tmp, FileAccess.WRITE)

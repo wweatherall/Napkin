@@ -50,12 +50,12 @@ func press(e: InputEventKey) -> void:
 		KEY_ESCAPE:                        # cancel active input first, then go up from the current level
 			if m.tools[m.tool].in_gesture() or box.vcb != "" or box.last_value != "": m.set_tool(m.tool)
 			elif not m.sel.edges.is_empty() or not m.sel.faces.is_empty(): m.sel.set_selection([])
-			elif m.context != "": m.sel.leave_context()
-			elif not m.selection.is_empty(): m.sel.set_selection([])
+			elif m.sel.context != "": m.sel.leave_context()
+			elif not m.sel.selection.is_empty(): m.sel.set_selection([])
 			else: m.set_tool(m.tool)
 			return
 		KEY_UP:
-			if m.context != "" and box.vcb == "" and not m.tools[m.tool].in_gesture():
+			if m.sel.context != "" and box.vcb == "" and not m.tools[m.tool].in_gesture():
 				m.sel.leave_context()
 				return
 		KEY_ENTER, KEY_KP_ENTER: box.apply(); return
@@ -78,7 +78,7 @@ func press(e: InputEventKey) -> void:
 	if not t.busy() and not cmd and ch != "" and t.has_method("accepts_idle") and t.accepts_idle(ch, box.vcb):
 		box.type_char(ch); return
 	if e.keycode == KEY_T and e.shift_pressed and not cmd and not e.alt_pressed:
-		appearance.turn_grain(m.hover_body)
+		appearance.turn_grain(m.sel.hover_body)
 		return
 	if m.tool_keys.has(e.keycode): m.set_tool(m.tool_keys[e.keycode], true); return   # each tool's own key (its TOOL)
 	match e.keycode:

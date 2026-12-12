@@ -20,27 +20,26 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   wheel tunables. main dispatches camera input to it and owns the scene Camera3D (`m.cam`); tests set a view through
   `m.camera_rig` (`target`, `yaw`, `pitch`, `dist`, then `update_camera()`).
 - `measure_box.gd` (T75): the measurements box, `m.measure`: typed text (`vcb`), `typing`, the box itself, typed
-  values (`apply`) and `length` requests FreeCAD works out. main forwards the old names (`m.vcb`, `m.apply_vcb()`,
+  values (`apply`) and `length` requests FreeCAD works out. tests and tools read `m.measure.vcb`, `.typing`, `.length_pending`; main keeps `m.apply_vcb()`,
   `m._update_vcb()`, ...).
 - `document.gd` (T39, A31, T113): the document controller, `m.doc`. Owns the op list, `add_op`, ID reservations and `next_id` (the only ID allocator, T67), `seq` / `in_flight` /
   `dirty`, which reply counts, confirmed ids, undo floor, redo stack, open / reset, save revisions, and rejection
   bookkeeping (`reject`, `rejected_ids`, `REJECT_WINDOW_MS`, cleared on `reset`); reports by signals and knows
-  nothing of meshes. main.gd forwards the property names (`m.ops`, `m.seq`, ...) to it (no longer `can_redo`,
+  nothing of meshes. callers read `m.doc.ops`, `m.doc.seq`, `m.doc.model_path`, ... (main no longer forwards them, nor `can_redo`,
   `remove_ops`, `remove_op`, `_restore_counters`, `_consumed_rects` or `_op_of`: callers use `m.doc.*`). Undo, redo
   and branch selection go through it. On open it adopts the journal and signals units and drawing before sync.
   On reload it adopts the outside save, keeps actions drawn while it was loading, and signals the accepted answer before syncing those actions.
 - `selection.gd` (T41, A33b): selection and context, `m.sel`. Owns `selection`, `context`, each board's assembly /
   row / family / array / mirror plane, the hidden/deleted sets, `show_hidden`, `hover_body`; deletion (T34, I46); the queries (`unit_of`,
   `in_context`, `is_hidden`, ...) and the actions that add hide / assembly / unlink ops. Draws nothing: main.gd
-  and the presenter draw on its signals. main forwards its properties (`m.selection`, `m.context`, ...); its methods are
+  and the presenter draw on its signals. callers read `m.sel.selection`, `m.sel.context`, ... (H479); its methods are
   called as `m.sel.*` (H114).
 - `presenter.gd` (T41, A33b): geometry on screen, `m.pres`. Owns `body_tris` / `body_verts` / `body_edges` /
   `body_cuts`, `drafts`, confirmed board nodes, remembered states, and through `profiles` / `waves` / `selection_view` the drawn profiles (`rects`, `loose_lines`), the waves (`step_waves` each frame) and the
   selection / context highlights. Also owns a unit's joined triangles (`m.pres.unit_tris`), Select's drag box (T88 step 2), the mesh / line / collision /
   marker helpers (`tri_mesh`, `line_mesh` (a mesh for a node already in the scene: previews, outlines, guides), `lines` (a new node), `add_collision`, `show_marker`), Push/Pull's face highlight, Move's guides (`draw_guides` / `clear_guides`) and
   `mirror_preview` (T88 step 6), and `present_draft` (a committed draft and its wave, Push/Pull's and Move's);
-  `draft_tests` (was `push_tests`) is the test recorder of new boards' draft bounds and the rejection filter. main forwards the old
-  names (`m.body_tris`, `m.drafts`, `m._begin_wave`, ...). main routes the document's signals to it.
+  `draft_tests` (was `push_tests`) is the test recorder of new boards' draft bounds and the rejection filter. callers read `m.pres.body_tris`, `m.pres.drafts`, ... (H479). main routes the document's signals to it.
   `reconcile()` (H264) squares the screen with the confirmed boards plus the live drafts: a board a live draft
   replaces (Move, Flip) is hidden, every other shown; picking data from the newest live draft of a board, else the
   board; then `apply_context`. It runs when confirmed boards are shown, after ops are removed (undo, rejection) and in

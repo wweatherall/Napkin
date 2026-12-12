@@ -30635,3 +30635,345 @@ Changed from the brief: also `probes/README.md` (table row), `probes/H262-sync-p
 Result: Sync: a no-change sync is 70 ms on 200 boards (was 133), a Push/Pull 154 ms (was 209), from H464's caches. Frames: unchanged where it counts (first draft 11 ms, Push/Pull answer frame 34 ms vs 38, cached undo 28 vs 34); undo past the cache 12.8 s vs 16.5, FreeCAD's rebuild. Friction: Touches misses still 62% of jobs (was 61%); conflicts settled by hand 0 in the 39 jobs since H437 (14 in H264-H436); main.gd still changed by 33% of app jobs, the queue sits on presenter.gd and document.gd.
 
 Resolution: merged into main by the integrator, 2026-12-11.
+
+### H478 — Worker: a sync that changes something stops paying 22 ms for level paths and 6.5 ms for ties
+
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: resolved | For: small
+
+Kind: performance
+Brief effort: files_read=3 questions=0 revisions=0 full=false
+
+References: T333 (William: "carry on with the migration"); H477 (`docs/proposals/phase-3-measure.md`, "Next" item 1),
+H464 (the memo and tie reuse this extends), H452; G01.
+
+Today (H477): a no-change sync is 70 ms on 200 boards, but a sync that changes something still pays ~22 ms in
+`Session.level_paths()` (the H464 memo is keyed on the whole op list, so any change misses) and ~6.5 ms collecting
+ties in `sync` (`_collect_ties` runs when the document changed).
+
+Reading path: `docs/proposals/phase-3-measure.md` (the sync table) → `worker/session.py` (`level_paths`,
+`_paths_memo`, `sync`'s `before_ties`/`after_ties`, `_collect_ties`) → `probes/H262-sync-probe/`.
+
+Touches: worker/session.py, worker/scenario/99_edit_composite.py, probes/H262-sync-probe/, worker/test_link_composite.py
+
+Request:
+1. Level paths: recompute only for the boards an op changed (or whose parents did), reusing the rest. Say how you know
+   which boards a sync touched, and what makes it fall back to the full walk.
+2. Ties: collect once per sync, and only for the Bodies that changed, if that's safe; else say why not.
+3. Rerun the H262 sync probe before and after (CPU time beside wall, probes/README.md).
+
+What can fail:
+- A rename, a move into or out of an assembly, a delete and an undo each leave level paths equal to a full walk
+  (`Check: worker/scenario/99_edit_composite.py`); plant a stale-memo fault first and see it fail.
+- Ties after a Push/Pull that ends on a tied face equal a full collection.
+
+Result line: per-op sync times before and after on 200 boards.
+
+
+## Response (claude-walnut-1211-155551, 2026-12-11)
+
+**Level paths.** `Session.level_paths` keeps, with its memo, the facts of each op (key, status, type, `changed`). On a miss it
+takes the ops after the common prefix of the old and new lists (the ones taken back and the ones applied) and decides:
+- all of them `PATH_NEUTRAL` (paint, grain, hide): no name can move, the old paths stand (0.3 ms);
+- some are `PATH_LOCAL` (push/pull, rectangle), rest neutral: `ModelNames` is built (9 ms) but a path is worked out again only for
+  an identity that is new, is in a touched op's `changed` list, shares a definition with one (a pull renames its linked
+  copies), or has a touched board in its old path (its row, assembly or drawing owner); the rest keep the old list object;
+- anything else (move, copy, mirror, delete, rename, assembly, any journal-only op): the full walk. Those reshape the tree or
+  rename a level. A new document object (reload, rebuild) also misses.
+
+**Ties.** Not per Body, and why: a collection is one pass over the document (`_active_tips`) plus one over every Body's
+features (`pocket_ties`), about 7 ms of which a per-Body filter would save only the second pass's loop; a tie also depends on its
+target board's faces, so "the Bodies that changed" must grow to every tie aimed at them, which is a second place to be stale.
+Instead: it is collected once per sync (as before), and not at all when every op taken back or applied is paint, grain, hide
+or rename (`TIE_NEUTRAL_OPS`): geometry and floors can't move. Rename is tie-neutral but not path-neutral.
+
+**Numbers** (200 boards; `probes/H262-sync-probe`, res_h478_before/after; the after run had load1 16-25 so wall times are
+inflated, the CPU numbers are from `cpu_paths.py`, one process, `process_time`):
+
+| op | level paths before | after | ties in sync before | after |
+|---|---|---|---|---|
+| paint, hide (do and undo) | 23 ms wall (24.6 cpu) | 0.3 ms (0.4 cpu) | 6.5 | 0 |
+| push/pull (plain, chain, hole) | 23 ms wall (26.9-28.6 cpu) | 14 ms wall (8.3-10.4 cpu) | 6.8 | collected once, unchanged |
+| rect | 22 | 12-14 wall | 6.5 | unchanged |
+| move, copy, array | 23-63 | full walk (no gain) | 6-20 | unchanged |
+
+**Checks** (`worker/scenario/99_edit_composite.py`, in the materials session): after a pull, taking it back, a paint, a rename
+then a pull, a move, taking back, a delete and its undo, level paths equal `ModelNames(...).paths()`; a loose board's path is the
+same object after a pull on another; ties after a push that ends on a pocket floor (`pocket_floor` tie), a paint, a rename, a hide
+and a deeper pull equal a full collection. Planted faults: turning off the touched-board recompute fails "equal a full walk after
+a pull" and "a pull renames the boards sharing its definition"; making push_pull tie-neutral fails "ties equal a full collection
+after a deeper pull". Quick test green (viewport 1271/0, scenario 1029+1536, link composite 130).
+
+Not done: a push still pays the `ModelNames` constructor (9 ms) and ties 7 ms; the constructor's pass over `doc.Objects` could be
+made lazy (naming.py, not in Touches). test_link_composite.py needed no edit.
+
+Result: on 200 boards, a paint or hide sync no longer pays level paths (23 -> 0.3 ms) or ties (6.5 -> 0); a push/pull pays
+8-10 ms CPU for level paths (was 25-29), ties unchanged (7 ms); move, copy, array and rename keep the full walk.
+
+Resolution: merged into main by the integrator, 2026-12-11.
+
+### H480 — Window cleanup 4, plan: split presenter.gd by what it does, as 3a split history.gd
+
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: resolved | For: small
+
+Kind: design
+Brief effort: files_read=2 questions=0 revisions=0 full=false
+
+References: T333 (William: "carry on with the migration"); H477 (jobs now queue behind presenter.gd, 1,480 lines, +123
+since Phase 1, and document.gd); `docs/proposals/architecture-plan.md` (3a's method: by transition, one owner at a
+time, order kept); H453–H459.
+
+Today: presenter.gd holds draft drawing (2a predictions), the accepted answer and waves, guides, face highlights and
+journal redraw on reopen. 4 of 9 queued jobs that shared a file with their blocker shared presenter.gd or document.gd.
+
+Reading path: `docs/proposals/phase-3-measure.md` → `viewport/presenter.gd` (by section) →
+`python3 tools/dependency_map.py` (who calls what) → `docs/metrics/coupling.json` (files changed together).
+
+Touches: docs/proposals/presenter-split.md (new)
+
+Request:
+1. Write `docs/proposals/presenter-split.md`: what presenter.gd does today, grouped by transition (commit a draft,
+   accept an answer, reject, reopen/reload, guides, highlights); the owner each group moves to (an existing file or a
+   new one); the order of jobs (each leaves the app working and the gate passing); and what to keep together.
+2. Do the same, briefly, for document.gd: does it need splitting, or is it the right owner and just busy? Say which.
+3. For each proposed job: its Touches, the order constraints it must keep (H264, 1a), and how we'll know it helped
+   (which jobs would no longer have queued).
+
+No code changes.
+
+Result line: the number of jobs proposed and the first one.
+
+## Response
+
+Wrote `docs/proposals/presenter-split.md`: presenter.gd grouped into ten parts by what changes together, seven jobs
+(P1 history pictures, P2 guides, P3 grid and axes, P4 ghosts and cuts, P5 drafts, P6 boards and states with the
+ordered answer path kept in one body, P7 forwarders retire), with Touches, order constraints (H264, 1a, reload,
+prediction replay) and how to measure. document.gd: right owner, just busy; don't split it whole. One optional job, P8
+(`op_graph.gd`, the pure rejection/reference walk), if it still queues.
+
+Caveat: line numbers and "which jobs would stop queueing" are from reading the file and phase-3-measure.md, not a
+fresh coupling run (docs/metrics/coupling.json is empty).
+
+Result: 8 jobs proposed (7 for presenter.gd, 1 optional for document.gd); first is P1, history_pictures.gd.
+
+Resolution: merged into main by the integrator, 2026-12-11.
+
+### H481 — Worker, plan and pilot: ask a board's kind instead of testing it (architecture review item 3)
+
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: resolved | For: medium
+
+Kind: design
+Brief effort: files_read=2 questions=0 revisions=0 full=false
+
+References: T333 (William: "carry on with the migration"); `docs/proposals/architecture-review-2026-12-11.md` Part 1
+item 3 (765 cross-file `self.` calls; ~250 places test a board's kind themselves; move/rows/assembly the tight
+cluster); T267 (`BoardRef`); `worker/CLAUDE.md` (the kind table); G04, G14.
+
+Today: every new feature pays a "teach it all seven kinds" tax because ops test `SSRole`, `SSArrayKind`, `row_kind(`,
+`TypeId ==` themselves instead of asking the kind.
+
+Reading path: the review's item 3 → `worker/CLAUDE.md` (kind table) → `worker/board_kinds.py` (`BoardRef`) → the call
+sites (`grep -n "SSRole\|SSArrayKind\|row_kind(" worker/*.py`).
+
+Touches: docs/proposals/worker-kinds.md (new), worker/board_kinds.py, worker/move.py, worker/test_board_kinds.py (new)
+
+Request:
+1. Write `docs/proposals/worker-kinds.md`: the columns of the kind table as questions a kind answers (how it moves,
+   detaches, is made unique, is deleted, where a feature goes), the count of call sites per column today, and the
+   order of jobs, one column each.
+2. Pilot the first column you'd do (probably "how it moves"): the kinds answer it, `move.py` asks instead of testing,
+   and the count of kind tests in move.py before and after.
+3. Measure the tax: how many files a new kind-aware feature had to touch before (pick two recent ones) and would after.
+
+What can fail:
+- Every move scenario and the six recorded suites match the claiming commit (`Check: worker/scenario/` move cases
+  under `--deep`).
+- A kind that doesn't answer the question fails loudly in a test, not silently in a model.
+
+Result line: the plan's job count, and kind tests in move.py before and after.
+
+## Response (claude, 2026-12-11)
+`docs/proposals/worker-kinds.md`: seven columns as questions a kind answers, with site counts (about 270 board/row kind
+tests over 14 files), and 6 jobs after the pilot, one column each. Pilot, column "how it moves": `board_kinds.py` gets
+`ROW_ANSWERS`/`row_answers()` (a row kind with no entry raises KeyError) and `BoardRef.is_plain_body`; `move.py` asks
+them in 7 places. `worker/test_board_kinds.py` (28 checks) fails if any row kind lacks an answer. Tax: H317 touched 13
+non-test worker files for two row kinds, H371 touched 9 for one; the plan estimates 2-3 for the next (an estimate).
+Quick suite green (viewport 1271/0, scenarios 1029/0 and 1518/0, new test 28/0). I did not run `--deep`.
+
+Changed from the brief: none.
+
+Result: 6 jobs after the pilot (7 with it); kind tests in move.py 18 before, 11 after.
+
+Resolution: merged into main by the integrator, 2026-12-11.
+
+### H482 — Measure: where a Codex job's tokens go, and how to start it on less
+
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: resolved | For: small, claude
+
+Kind: measure
+Brief effort: files_read=1 questions=0 revisions=0 full=false
+
+References: William, 2026-12-11: "let's think about ways to make Codex's on-boarding more efficient or just use astra
+for heavy jobs going forward" (then: "astra 6.3 is out now and also only use it for large jobs": large Codex jobs use gpt-6.3-astra, tools/hopper_settings.toml);
+H263 section 5 (Claude workers spend a median 31% of a job's tokens before their first edit); C07.
+
+Today: Codex jobs used 13–34% of Codex's 5-hour window each today (H449 19.4 M input tokens, 99% cached, 40 k
+output, in 18 minutes), about 1.7% per million input tokens, against 1–5% for Claude jobs. Codex resends its whole
+context at every step, so cost ≈ steps × context size.
+
+Reading path: `.git/napkin-usage.jsonl` (`session_metrics`, `quota_deltas`, `session` per job) → the Codex rollout
+files in `~/.codex/sessions/2026/12/11/` for H449, H453, H457, H458, H459 (match by session id) → what a Codex worker
+is given at start (`02_Habits/REMEMBER_WHO_YOU_ARE.py --role worker`, `AGENTS.md`, the folder guides, `BOARD.md`).
+
+Touches: docs/proposals/codex-onboarding.md (new), probes/H482-codex-onboarding/ (new)
+
+Request:
+1. For each of those jobs: number of steps, context size at each step (a small chart or table), tokens before the
+   first edit, and the biggest single additions to context (which file or command output, how many tokens).
+2. Split the cost: start-up brief and guides, reading code, test output, the job itself. Which part would a change we
+   control shrink most (a shorter start-up for Codex, briefs that name line ranges, quieter test output, smaller
+   reads)?
+3. Write `docs/proposals/codex-onboarding.md`: the numbers, and the three changes worth making, each with its likely
+   saving. Note anything that applies to Claude workers too.
+4. If any gpt-6.3-astra jobs have finished by the time you write it, compare their quota per million tokens with sol's.
+
+No code changes (a probe script is fine).
+
+Result line: the share of tokens spent before the first edit, and the top change with its estimated saving.
+
+#### Response (claude-spruce-1211-163918, 2026-12-11)
+
+Branch `claude/h482-codex-onboarding`. Wrote `docs/proposals/codex-onboarding.md` and `probes/H482-codex-onboarding/` (rollout reader, 41-job summary, quota fit; results kept).
+
+Result: **7% of input tokens are spent before the first edit** (median of 41 Codex jobs, max 19%; Claude: 31%), so start-up is not the cost: reading is (38–62%, re-sent at every step). Top change: **compact Codex's context at ~100 k tokens** (`model_auto_compact_token_limit`), keeping 68% of input, estimated **15–25% saving** on jobs over 100 steps. Next: line-range briefs (~10–15%), fewer guardian reviews (~5%; they add a median 6.7% tokens). No astra job has finished: nothing to compare; `quota_fit.py` does it when one does (sol: 2.18% of the 5-hour window per M input).
+
+Changed from the brief: also edited `probes/README.md` (table row for the new probe).
+
+Resolution: merged into main by the integrator, 2026-12-11.
+
+### H483 — Tooling: blind bake-offs, one new job built by two models, judged without knowing which is which
+
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: resolved | For: medium, claude
+
+Kind: tooling
+Brief effort: files_read=2 questions=0 revisions=0 full=false
+
+References: William, 2026-12-11: "Is there a way for us to run like a blind benchmark between Sol and Astra? On like a
+complex task?", then "I would like number 2 only [a new job, not a replay of a past one]. And just, if we have the
+infrastructure, then we can do these blind bake-offs every so often for new complex jobs, or even just like a medium
+job to see if we can punt it to a lower model." P89, P95 (routes); C07.
+
+Today: a job is built once, by whoever the route picks. The usage ledger records tokens, quota and time per job, but
+there's no way to compare two models on the same work.
+
+Reading path: `tools/hopper_settings.toml` ([routes]: "agent:model:thinking") → `tools/job.py` (take, `reassign`, the
+queue state, `review`) → `tools/LAUNCH_A_WORKER.py` / `tools/launch.py` (how a worker starts with a model) →
+`tools/integrate.py` (merge).
+
+Touches: tools/job.py, tools/launch.py, tools/integrate.py, tools/test_integrate.py, tools/bakeoff.py (new),
+docs/integrator.md, docs/bakeoffs.md (new)
+
+Request:
+1. `job.py bakeoff <id> <agent:model[:thinking]> <agent:model[:thinking]>` marks an open job as a bake-off. The hopper
+   builds it twice from the same main commit, once per contender, one after the other (so quota readings don't mix),
+   on two branches. Any agent and model may be named, so a medium job can pit its usual model against a cheaper one.
+2. Blind: the branches the integrator sees are `bakeoff/<id>-A` and `-B` (order random, kept in `.git/`). Commit
+   author lines, trailers, response headers and worker log names that would give the model away are hidden in what
+   `job.py bakeoff-review <id>` prints. That prints, for A and B side by side: the merge gate result for each,
+   diffstat, files outside Touches, the response, and a scoring sheet (correctness and tests, planted faults caught,
+   scope, clarity of the response, rework needed: 1–5 each, plus a note).
+3. `job.py bakeoff-score <id> A=<n,...> B=<n,...> --pick A|B "<why>"` records the scores, then reveals who was who,
+   with each side's tokens, quota used and time. It writes a line to `docs/bakeoffs.md` (a table: job, size,
+   contenders, scores, pick, cost of each), and leaves the picked branch ready for `MERGE_JOB.py`; the other is kept
+   for a week, then deleted.
+4. docs/integrator.md: when to run one (every so often on a new large job; on a medium job to see if a cheaper model
+   will do), and that the scoring is done before the reveal.
+
+What can fail:
+- Nothing in `bakeoff-review` names the model or agent (a test greps its output for every model and agent name).
+- The two builds start from the same commit, and a contender at its quota floor waits rather than being swapped.
+- A normal job is untouched by any of this.
+
+Checks: tools quick lane.
+
+Result line: the commands, and a dry run on a scratch queue showing a blind review and a reveal.
+
+#### Response (claude-ash-1211-165501, 2026-12-11)
+
+Branch `claude/h483-blind-bakeoff`. New `tools/bakeoff.py`; `tools/job.py` calls it (commands `bakeoff`, `bakeoff-review`, `bakeoff-score`, listed in `--help`); 24 checks added to `tools/test_integrate.py`; `docs/bakeoffs.md` (how it runs, and the table `bakeoff-score` appends to) and a section in `docs/integrator.md`.
+
+How it works: `job.py bakeoff <id> <spec> <spec>` records the main commit and a random A/B label per contender in the queue file (`.git/napkin-jobs.json`, `"bakeoffs"`), and sets a one-launch override for contender 1. When that worker runs `job.py done`, its branch is renamed `bakeoff/<id>-A|B`, its queue entry removed (the job is Ready again) and contender 2's override set; the second build's worktree is `<id>-build2`, and both start from the recorded commit, not main's tip. After build 2 the job is held off the hopper until scored. `bakeoff-review` prints A and B scrubbed of every agent, model, session and personal-space name, with the merge gate run per branch (in a throwaway worktree, kept once run; `--no-gate` skips it), diffstat (personal-space logs left out), files outside Touches, the response, and the 1-5 sheet. `bakeoff-score` records the scores, reveals who was who with tokens, quota and minutes from the usage ledger, adds the `docs/bakeoffs.md` row (left uncommitted for you), turns the picked build into the job's ordinary done entry for `MERGE_JOB.py`, and the hopper's poll deletes the other branch after 7 days.
+
+What can fail: a test greps the review for every name, and fails (planted: scrubbing off) when one leaks; a contender whose agent is at its quota floor is skipped by the hopper's pick, so the job waits; normal jobs take the old path (checked: branch `<agent>/<id>-<slug>`, plain worktree, no record).
+
+Scope: all inside Touches; `tools/launch.py` and `tools/integrate.py` needed no change (the hopper's existing override carries the contender; `integrate.review_brief` and `outside_touches` are reused).
+
+Behaviour choices: the board row of a bake-off says only "Bake-off: build N of 2" / "both built, for blind review", never the agent. The worker's own session name and branch name still show who it is while it builds (the blind is for the judging, not for the builder). The gate in `bakeoff-review` runs `tools/gate.sh` scoped to each branch's changes since the base, so it can take minutes: run it once, it is kept.
+
+Follow-up: cost lines read the usage ledger by session, so a build whose ledger has no `done` row shows `tokens ?`; not tried against a real two-model run.
+
+Dry run on a scratch queue (codex:gpt-6.2-sol vs claude:sonnet): start, two builds, `bakeoff-review` (both responses read `Response — [hidden] ([hidden]): ...`), then `bakeoff-score H900 A=4,4,5,4,4 B=3,3,3,4,2 --pick A "tighter scope"` printed `A: claude:sonnet`, `B: codex:gpt-6.2-sol` with their cost lines and added the table row; it is in the test's `bakeoff-score` checks.
+
+Result: b4c752b9; test_integrate 155 passed 0 failed, quick lane green; `job.py bakeoff <id> <spec> <spec>`, `bakeoff-review <id>`, `bakeoff-score <id> A=.. B=.. --pick A|B "<why>"`; a scratch-queue dry run (test + above) shows a blind review and the reveal.
+
+Resolution: merged into main by the integrator, 2026-12-11.
+
+### H479 — Window cleanup 3c: main.gd's remaining forwarders retire to their owners
+
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: resolved | For: medium
+
+Kind: refactor
+Brief effort: files_read=2 questions=0 revisions=0 full=false
+
+References: T333 (William: "carry on with the migration"); `docs/proposals/architecture-plan.md` Phase 3c; H457 (77
+forwarders left, counted with the dependency scanner), H458, H459; H477 (main.gd still changed by a third of app jobs).
+
+Today: main.gd is 1,074 lines with about 77 methods or properties whose body only forwards to another object (H457's
+count). Callers (tools via `tool_context.gd`, panels, tests) still go through Main.
+
+Reading path: `docs/proposals/architecture-plan.md` (3c) → `python3 tools/dependency_map.py callers viewport/main.gd:<name>`
+→ `viewport/tool_context.gd` (the allowlist and its test) → `viewport/main.gd`.
+
+Touches: viewport/main.gd, viewport/tool_context.gd, viewport/test_tool_context.gd, viewport/tests/harness.gd,
+viewport/ui.gd, viewport/menus.gd, docs/dependency-map.md (not other readers of a forwarder: the table in step 1 finds them; ask with job.py wait --scope)
+
+Request:
+1. List the forwarders with their readers and owner (a table in your response). Retire each one whose readers can
+   name the owner directly: point them there and delete it. Tests that name Main change to name the owner (3c: no big
+   rename script; one owner at a time, committed separately).
+2. A forwarder that must stay (a signal hub, a test seam, the tool interface's allowlist): say why in one line.
+3. Keep the order of every answer, status and wave step that H264 and 1a pinned.
+
+What can fail:
+- The quick gate and the six recorded suites match the claiming commit (Move and Mirror reference differences already
+  exist: compare with the claiming commit, not the references).
+- `tool_context.gd`'s allowlist test still passes; no tool reaches Main.
+
+Result line: forwarders before and after, main.gd lines before and after, and what stays and why.
+
+
+## Response (Claude, continuing Codex's start)
+
+Retired, one owner per commit (readers were tests and runtime modules that now name the owner; Codex had already retired the geometry wrappers, menus/ui/save-indicator document hand-over):
+
+| Forwarders on Main | Owner now named by readers | Readers changed |
+|---|---|---|
+| vcb, typing, length_id, length_pending, ui_vcb, ui_vcb_label, ui_vcb_box | `m.measure` (`.vcb`, `.typing`, `.length_id`, `.length_pending`, `.ui_value`, `.ui_label`, `.ui_box`) | 9 test files |
+| reject_note, last_reject_note | `m.rejections` | 9 test files |
+| force_reject_next | `m.pres.draft_tests.reject_next` | 3 tests |
+| preferences_path, prefs, _prefs_timer | `m.live_prefs` | tests/quick/preferences.gd |
+| body_tris, body_verts, rects, drafts, stock_frames, op_waves, trace_wave, trace_rows, _plane_node, mat_hidden_ghost | `m.pres` (`.waves.trace_*`, `.plane_node`) | ~13 test files |
+| selection, context, body_assembly/row/family/array/hidden, hover_body | `m.sel` | ~10 test files, menus.gd |
+| ops (setter -> `doc.replace_ops`), counters, seq, in_flight, dirty, last_sync_ms, model_path, out_dir, confirmed_ids, opened, pending_rev, saved_rev, test_delay_ms | `m.doc` | ~57 files incl. save_prompts.gd, worker_process.gd, presenter.gd (call sites only), measure_box.gd |
+
+Stays, and why:
+- `apply_vcb`, `_register_rect`, `_apply_context`, `_init/_start/_apply/_open_preferences`: entry points called by signals, menus and tests (call-site list too long for this job; next cut).
+- `m2g`, `arr3`: static helpers tools and tests call as `Main.m2g`.
+- `ui_sync` (status.label), `properties_panel`, `draft_bboxes`, `move_state`, `hover`: read seams for the recorded suites and the quick test.
+
+Result: Main's property forwarders 77 -> about 12 (5 getters + 8 one-line methods); main.gd 1,074 -> 926 lines; the tool_context allowlist test passes, no tool reaches Main.
+
+Changed from the brief (outside Touches, mechanical): the test files above (tests/quick/*, tests/suites/*, tests/harness.gd, test_reconcile.gd), worker_process.gd, save_prompts.gd, measure_box.gd, presenter.gd (call sites only), live_preferences.gd comment, tests/worker_data.gd (its fake window needs a `doc`), viewport/CLAUDE.md (names the owners). `:=` became `=` where reading through the untyped `m.pres` / `m.sel` loses the type.
+
+Not run: the six recorded suites (night run). Quick test green: 1271 window checks, headless suites all passed.
+
+Resolution: merged into main by the integrator, 2026-12-11.

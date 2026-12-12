@@ -56,7 +56,7 @@ func run() -> void:
 	harness._ok("branch disclosure shows both steps without restoring",
 		panel._indices.has(b.id) and panel._indices.has(c.id) and m.doc.model_history_tree.current == d.id and harness._bbox("b1") == d_bounds)
 	if panel._indices.has(c.id):
-		m.test_delay_ms = 250
+		m.doc.test_delay_ms = 250
 		await _click(_row_point(panel.rows[panel._indices[c.id]]))
 		harness._ok("clicking a different path requests amber while the worker is catching up",
 			m.doc.history_pending and m.doc.model_history_tree.current == c.id)
@@ -140,7 +140,7 @@ func _undo_redo_fork(parent: String, child: String) -> void:
 func _check_save(current: String) -> void:
 	await harness._wait_until(func(): return panel.saved_node == current, 4000, "save badge reaches confirmed step")
 	harness._ok("Saved badge follows the landed worker save", panel.saved_node == current)
-	m.test_delay_ms = 250
+	m.doc.test_delay_ms = 250
 	var waiting := _rename("Renamed at the bench")
 	harness._ok("a newer unsaved action does not take the old Saved badge",
 		panel.saved_node == current and panel.saved_node != waiting.id)
@@ -191,7 +191,7 @@ func _check_refusal() -> void:
 
 
 func _scroll_benchmark() -> void:
-	var actual := m.ops.duplicate(true)
+	var actual := m.doc.ops.duplicate(true)
 	var picture: Texture2D = m.pres.history_picture(m.doc.history_confirmed, true)
 	if picture != null:
 		for i in 49: m.pres._store_history_picture("sample%d" % i, true, picture)

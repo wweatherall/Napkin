@@ -40,3 +40,4 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H431-journal-size | the journal's size and open time for 500 actions with 3 paths left behind, with the history tree and without | its README, H431's Result |
 | H444-hole-after-pull | William's bundle replayed: a pull put in before a through hole; where each Hole's sketch sits and what's left on its axis | H444's Result, worker/hole.py `reseat_through_holes` |
 | H477-measure-after-phase-3 | H452's frame, sync and job-friction measures after Phases 2a, 3a, 3b (timing patch for the new answer path, results) | docs/proposals/phase-3-measure.md |
+| H482-codex-onboarding | where a Codex worker's tokens go: steps, context per step, first-edit share, cost by kind of output, what a context cap keeps | docs/proposals/codex-onboarding.md |

@@ -19,17 +19,17 @@ func run() -> void:
 	harness._ok("a rectangle started on a corner grows at once, not held at its own corner (I44)", st.get("du", 0.0) != 0.0 or st.get("dv", 0.0) != 0.0, [st.get("du"), st.get("dv")])
 	await harness._button(false); await harness._key(KEY_ESCAPE)
 
-	var n := m.ops.size()
+	var n := m.doc.ops.size()
 	m.set_tool("push")
 	await harness._drag_to(Vector3(150, 100, 18), 4); await harness._button(true)
 	await harness._drag_to(Vector3(150, 100, 40), 6); await harness._button(false)
-	harness._ok("Push/Pull: press, drag, let go makes the push on release (I43)", m.ops.size() == n + 1 and m.ops.back()["type"] == "resize_stock" and not m.tools["push"].busy(), [m.ops.size() - n, m.ops.back()])
+	harness._ok("Push/Pull: press, drag, let go makes the push on release (I43)", m.doc.ops.size() == n + 1 and m.doc.ops.back()["type"] == "resize_stock" and not m.tools["push"].busy(), [m.doc.ops.size() - n, m.doc.ops.back()])
 	await harness._wait_wave()
-	n = m.ops.size()
+	n = m.doc.ops.size()
 	await harness._drag_to(Vector3(250, 150, 18), 4); await harness._press()
 	await _nudge(Vector3(250, 150, -40), 4)
 	var pd: Dictionary = m.tools["push"].state
-	harness._ok("Push/Pull: a click goes on until the next click", m.ops.size() == n and m.tools["push"].busy(), [m.ops.size() - n])
+	harness._ok("Push/Pull: a click goes on until the next click", m.doc.ops.size() == n and m.tools["push"].busy(), [m.doc.ops.size() - n])
 	harness._ok("pushing in follows the cursor before it snaps to the back face (I45)", pd.get("dist", 0.0) < 0.0 and pd.get("dist", 0.0) > -18.0 and pd.get("snap", "") == "", [pd.get("dist"), pd.get("snap")])
 	await harness._key(KEY_ESCAPE)
 
@@ -38,10 +38,10 @@ func run() -> void:
 	await harness._drag_to(Vector3(500, 150, 18), 6); await harness._button(false)
 	await harness._wait_wave()
 	harness._ok("Move: press, drag, let go makes the move on release (I43)", not m.tools["move"].in_gesture() and harness._bbox(harness.id("b2")).slice(0, 2) != [400.0, 0.0], harness._bbox(harness.id("b2")))
-	n = m.ops.size()
+	n = m.doc.ops.size()
 	await harness._drag_to(Vector3(450, 25 + harness._bbox(harness.id("b2"))[1], 18), 4); await harness._press()
 	await _nudge(Vector3(600, 300, 18), 20)
-	harness._ok("Move: a click goes on until the next click", m.ops.size() == n and m.tools["move"].in_gesture(), [m.ops.size() - n])
+	harness._ok("Move: a click goes on until the next click", m.doc.ops.size() == n and m.tools["move"].in_gesture(), [m.doc.ops.size() - n])
 	await harness._key(KEY_ESCAPE)
 
 

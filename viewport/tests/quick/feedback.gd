@@ -11,7 +11,7 @@ var m: Main:
 func run() -> void:
 	await harness._fresh("feedback", harness._plank(1, Vector3.ZERO, Vector3(100, 60, 20)))
 	await harness._view(Vector3(50, 30, 20), -30, -30, 1.0)
-	m.feedback.output_dir = m.out_dir.path_join("feedback_bundles")
+	m.feedback.output_dir = m.doc.out_dir.path_join("feedback_bundles")
 
 	# Record mouse movement and key presses before opening.
 	await harness._drag_to(Vector3(50, 30, 20), 4)

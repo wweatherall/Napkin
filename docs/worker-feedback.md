@@ -1032,3 +1032,21 @@
 ### 2026-12-11 17:20 — H484 (claude, 169d0503-4c32-4d77-a5a7-4a0efef96fd7, first submit)
 - **How was working on this job in our code base?** Clear brief; entries with answers cut to 300 chars were enough, and grep against main settled most. coupling.json being empty was quick to spot.
 - **Any improvements you can think of?** Let the brief's entry list say whether a probe named in an entry is on main yet (H482's was still on its branch).
+### 2026-12-11 16:14 — H478 (claude, 5e90b569-a86b-49b8-8f56-90cadefa5a21, first submit)
+- **How was working on this job in our code base?** The brief fit: the memo, the facts-per-op idea and 'say what makes it fall back' were enough. The H262 probe needs source200.FCStd and the README sends you through H261's fixture builder, which took a few minutes to find; a one-line rebuild command in its README would help.
+- **Any improvements you can think of?** Wall times in the sync probe move with load (16-25 here); a CPU-time column in table.py would save writing cpu_paths.py each time. Ties stay 7 ms because the document passes dominate; a lazy ModelNames constructor (naming.py) is the next 9 ms.
+### 2026-12-11 16:18 — H480 (claude, c439615d-c550-41c2-834f-e84d5f2cc699, first submit)
+- **How was working on this job in our code base?** Brief was clear. coupling.json is empty ({}), so I used jobs.jsonl counts (55 and 51 changes) and phase-3-measure.md for the queue evidence.
+- **Any improvements you can think of?** Regenerate docs/metrics/coupling.json so split plans can cite files-changed-together; dependency_map.py takes no file argument, only callers/touches.
+### 2026-12-11 16:36 — H481 (claude, 267871f9-962f-4700-823a-4a30f06d84ca, first submit)
+- **How was working on this job in our code base?** The brief's 'ask a board's kind' fits rows better than boards: row_kind/is_native_row tests are the bulk, and board_kind already covers boards. A pre-made grep for the kind-test count would save the 'what counts' decision.
+- **Any improvements you can think of?** A tools script that counts kind tests per file (the pattern I used) would let later column jobs show before/after the same way; I kept it only in /tmp.
+### 2026-12-11 16:47 — H482 (claude, claude-spruce-1211-163918, first submit)
+- **How was working on this job in our code base?** The brief was clear. One gap: it didn't say rollouts hold a hidden guardian session beside each worker; I found it by listing files.
+- **Any improvements you can think of?** A tools/ script that prints a Codex job's steps and cost split (probes/H482-codex-onboarding/codex_tokens.py) would let the integrator check a job's token use without a measure job.
+### 2026-12-11 17:06 — H483 (claude, claude-ash-1211-165501, first submit)
+- **How was working on this job in our code base?** The brief was clear and the reading path pointed at the right files; the hard part was seeing that the hopper's existing one-launch override could carry each contender, so launch.py and integrate.py needed no change. The branch-claim rule (any branch named after a job blocks a take) was a trap I only found by reading takeable.
+- **Any improvements you can think of?** A tiny scratch-queue fixture helper (repo with a brief, take, commit, mark done) in scratch_repo.py would make queue-flow tests like this one much cheaper to write; the job.py docstring and COMMANDS help repeat each command's text, which is easy to let drift.
+### 2026-12-11 18:01 — H479 (claude, 7d2c2c08-17e5-4beb-8664-df57b18114bd, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** Brief's reader table was easy to rebuild with a small script; the untyped m.pres/m.sel cost me two parse rounds (:= inference), worth a typed var pres/sel in main.gd.
+- **Any improvements you can think of?** A tools/retire_forwarder.py (rename m.X to m.owner.X across files, skip main.gd) would make 3c a one-line job; headless fake windows (TestWindow) hide doc-name breaks until the full quick.

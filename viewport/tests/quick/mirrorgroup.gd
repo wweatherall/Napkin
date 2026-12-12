@@ -21,13 +21,13 @@ func run() -> void:
 	await harness._press()
 	await harness._wait_wave()
 	var pair: Array = harness._shown_ids()
-	var grp: String = m.body_assembly.get(harness.id("b1"), "")
-	harness._ok("a mirrored copy makes a mirror group with its original", pair.size() == 2 and grp != "" and m.body_assembly.get(pair[1], "") == grp,
-		[pair, m.body_assembly])
+	var grp: String = m.sel.body_assembly.get(harness.id("b1"), "")
+	harness._ok("a mirrored copy makes a mirror group with its original", pair.size() == 2 and grp != "" and m.sel.body_assembly.get(pair[1], "") == grp,
+		[pair, m.sel.body_assembly])
 	var mir_b: String = pair[1]
 	m.set_tool("select")
 	await harness._double_click_at(Vector3(50, 25, 18))
-	harness._ok("inside the mirror group its plane shows", m.context == "assembly:" + grp and m._plane_node.mesh != null, m.context)
+	harness._ok("inside the mirror group its plane shows", m.sel.context == "assembly:" + grp and m.pres.plane_node.mesh != null, m.sel.context)
 	var x0: float = harness._bbox(harness.id("b1"))[0]
 	var mx: float = (harness._bbox(mir_b)[0] + harness._bbox(mir_b)[3]) * 0.5
 	await harness._grab(Vector3(mx, 25, 18))
@@ -62,7 +62,7 @@ func run() -> void:
 	m.sel.enter_context_of(base)
 	var source_unit: Dictionary = m.sel.unit_of(base)
 	harness._ok("inside the mirror group the plane shows and the component is picked whole",
-		m._plane_node.mesh != null and source_unit.bodies.size() == 2 and source_unit.bodies.has(piece), source_unit)
+		m.pres.plane_node.mesh != null and source_unit.bodies.size() == 2 and source_unit.bodies.has(piece), source_unit)
 	m.sel.enter_context_of(base)
 	harness._ok("inside the component only the pointed-at solid is picked",
-		m.sel.unit_of(base).bodies == [base] and m.sel.unit_of(piece).bodies == [piece], m.context)
+		m.sel.unit_of(base).bodies == [base] and m.sel.unit_of(piece).bodies == [piece], m.sel.context)

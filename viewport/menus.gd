@@ -5,6 +5,7 @@ extends RefCounted
 ## drops duplicate commands arriving via both menu shortcut and window key; shows New/Open dialogs.
 ## Entry points: make_menus, run, update_menu_checks, update_units_menu, build_materials_menu, update_wood_checks.
 
+const Document := preload("res://document.gd")
 const Units := preload("res://units.gd")
 const Geo := preload("res://tool_geometry.gd")
 const SOLID_TOOLS := ["Union", "Subtract", "Intersect", "Trim"]   # one list: the menu bar and the toolbar button (H355)
@@ -40,13 +41,13 @@ func bind_feedback(fn: Callable) -> void:
 var m                                     # main.gd: tool registry, window and model commands
 
 
-var _add_op: Callable
+var _document: Document
 var _switch_model: Callable
 
 
-func _init(main, add_op: Callable, switch_model: Callable) -> void:
+func _init(main, document: Document, switch_model: Callable) -> void:
 	m = main
-	_add_op = add_op
+	_document = document
 	_switch_model = switch_model
 
 
@@ -160,7 +161,7 @@ func _run_solid(kind: String) -> void:
 	kind = kind.to_lower()                 # the menu bar's tags are lowercase, the toolbar's list is capitalised
 	solid_last = kind.capitalize()
 	m.ui.sync_solid_face()
-	var op: Dictionary = _add_op.call("solid", {"kind": kind, "targets": ids,
+	var op: Dictionary = _document.add_op("solid", {"kind": kind, "targets": ids,
 		"inside": not _selection.context.is_empty() and not _selection.context.begins_with("row:")}, false)
 	_selection.set_selection([])
 	_preview_solid(op, kind, ids)
@@ -327,7 +328,7 @@ func update_menu_checks() -> void:
 	if not menus.has("View"): return
 	NativeMenu.set_item_checked(menus["View"], 0, m.grid_snap)
 	NativeMenu.set_item_checked(menus["View"], 1, m.new_board)
-	NativeMenu.set_item_checked(menus["View"], 2, m.show_hidden)
+	NativeMenu.set_item_checked(menus["View"], 2, _selection.show_hidden)
 
 
 func run(tag) -> void:
@@ -350,7 +351,7 @@ func run(tag) -> void:
 		"newwindow": m.new_window()
 		"new": _file_dialog(true)
 		"open": _file_dialog(false)
-		"reveal": OS.shell_show_in_file_manager(m.model_path)
+		"reveal": OS.shell_show_in_file_manager(_document.model_path)
 		"drawing": m.export_drawing()
 		"undo": m.undo()
 		"redo": m.redo()
@@ -359,7 +360,7 @@ func run(tag) -> void:
 		"unique": m.sel.linked_op("make_unique")
 		"detach": m.sel.linked_op("detach")
 		"delete": m.tools[m.tool].reset(); m.sel.delete_selected()
-		"delete_guides": _add_op.call("delete_guides", {})
+		"delete_guides": _document.add_op("delete_guides", {})
 		"hide": m.sel.hide_selected()
 		"unhide_selected": m.sel.unhide("selected")
 		"unhide_last": m.sel.unhide("last")
@@ -389,7 +390,7 @@ var _wood_menu_rid := RID()
 
 func _on_wood_menu(tag) -> void:
 	if tag == "turn":
-		m.appearance.turn_grain(m.hover_body); return
+		m.appearance.turn_grain(m.sel.hover_body); return
 	m.appearance.set_paint_material(String(tag))
 
 
@@ -412,7 +413,7 @@ static func dialog_start(model_path: String) -> String:
 
 
 func _file_dialog(new: bool) -> void:
-	var start: String = dialog_start(m.model_path)
+	var start: String = dialog_start(_document.model_path)
 	var name := "Untitled.FCStd" if new else ""
 	var filters := PackedStringArray(["*.FCStd ; FreeCAD model"])
 	var mode := DisplayServer.FILE_DIALOG_MODE_SAVE_FILE if new else DisplayServer.FILE_DIALOG_MODE_OPEN_FILE

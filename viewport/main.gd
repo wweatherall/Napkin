@@ -3,8 +3,7 @@ extends Node3D
 ## Model space = Z-up millimetres (what the op log uses). Godot space = Y-up metres.
 ##
 ## Composition root: scene nodes, labels (ui_hint, ui_tip, ui_saved), status, m.cam, input dispatch to keys.gd /
-## camera_rig.gd, tool picking, model switching, worker reply wiring, and legacy m.* forwarders (_lines,
-## _begin_wave, draft_bboxes, force_reject_next, selection property forwarders). Runtime-loads tools and tests
+## camera_rig.gd, tool picking, model switching, worker reply wiring. Runtime-loads tools and tests
 ## while those preload Main, avoiding preload cycles; tool_context, tool_geometry, inference and appearance never
 ## reference Main.
 ## Entry points: _ready, _make_tools, _make_tool_context, undo, redo,
@@ -24,51 +23,17 @@ const ModelFiles := preload("res://model_files.gd")
 const Units := preload("res://units.gd")
 const ProfileLibrary := preload("res://profile_library.gd")
 const Tool := preload("res://tools/tool.gd")
-const GRID := Inference.GRID          # the grid and snap settings are inference's (T88); old names for consumers
-const SNAP_PX := Inference.SNAP_PX
 
 # ---------------- state ----------------
-# The model's actions and their sync with FreeCAD live in the document controller (document.gd, A31, T39). These
-# names forward to it; the ops setter installs a list for loading and tests.
+# The model's actions and their sync with FreeCAD live in the document controller (document.gd, A31, T39): callers
+# read `m.doc.ops`, `m.doc.seq`, ...; `m.doc.replace_ops(list)` installs a list for loading and tests.
 const Document := preload("res://document.gd")
 var doc: Document = Document.new()
 var status := Status.new()
 var mismatch_log := preload("res://mismatch_log.gd").new()
 var files := ModelFiles.new(self, doc, status)
 var appearance = load("res://appearance.gd").new(doc, _beside_project)
-var ops: Array:
-	get: return doc.ops
-	set(v): doc.replace_ops(v)
-var counters: Dictionary:
-	get: return doc.counters
-var seq: int:
-	get: return doc.seq
-var in_flight: bool:
-	get: return doc.in_flight
-var dirty: bool:
-	get: return doc.dirty
-var last_sync_ms: int:
-	get: return doc.last_sync_ms
-var model_path: String:       # the FreeCAD file: the model itself (A21)
-	get: return doc.model_path
-	set(v): doc.model_path = v
-var out_dir: String:
-	get: return doc.out_dir
-	set(v): doc.out_dir = v
-var undo_floor: int:
-	get: return doc.undo_floor
-var confirmed_ids: Dictionary:  # op ids FreeCAD has already confirmed
-	get: return doc.confirmed_ids
-var opened: bool:             # the worker has answered our "open"
-	get: return doc.opened
-var pending_rev: int:
-	get: return doc.pending_rev
-var saved_rev: int:
-	get: return doc.saved_rev
-var test_delay_ms: int:       # test hook: ask the worker to sit on its answer
-	get: return doc.test_delay_ms
-	set(v): doc.test_delay_ms = v
-var menus = load("res://menus.gd").new(self, doc.add_op, files.switch_model)
+var menus = load("res://menus.gd").new(self, doc, files.switch_model)
 var ui = load("res://ui.gd").new(self)
 var level_trail: ScrollContainer
 var feedback = load("res://feedback.gd").new(self, doc, sel, measure, worker, ui, rejections, pick, _say_status)
@@ -76,26 +41,8 @@ var tool := "rect"
 var grid_snap := true
 var new_board := false       # a shape pulled off a face makes a component (A49); ⌥ joins, B makes a separate board
 # The measurements box (typed values, `typing`, lengths FreeCAD is working out) lives in measure_box.gd (T75);
-# these names forward to it, so tools and tests keep writing m.vcb, m.apply_vcb().
+# tools and tests write m.measure.vcb; `apply_vcb()` stays.
 var measure = load("res://measure_box.gd").new()
-var vcb: String:
-	get: return measure.vcb
-	set(v): measure.vcb = v
-var typing: bool:                   # the measurements box has Delete/Backspace (I48)
-	get: return measure.typing
-	set(v): measure.typing = v
-var length_id: int:
-	get: return measure.length_id
-var length_pending: Dictionary:     # a length FreeCAD is working out
-	get: return measure.length_pending
-	set(v): measure.length_pending = v
-var ui_vcb: Label:
-	get: return measure.ui_value
-var ui_vcb_label: Label:
-	get: return measure.ui_label
-var ui_vcb_box: PanelContainer:
-	get: return measure.ui_box
-func _update_vcb() -> void: measure.update()
 func apply_vcb() -> void: measure.apply()
 
 
@@ -120,28 +67,9 @@ var overlay_lines: MeshInstance3D
 var marker: MeshInstance3D
 
 # What's on screen (boards' triangles, corners, edges and cuts; drafts; confirmed boards; remembered states; waves)
-# lives in the presenter (presenter.gd, A33b, T41). These names forward to it, for the window and its test suites.
+# lives in the presenter (presenter.gd, A33b, T41): callers read `m.pres.body_tris`, `m.pres.drafts`, `m.pres.rects`, ...
 var pres = Presenter.new()
-var body_tris: Dictionary:          # body id -> PackedVector3Array (model mm, 3 per tri)
-	get: return pres.body_tris
-var body_verts: Dictionary:         # body id -> PackedVector3Array (unique corners)
-	get: return pres.body_verts
-var rects: Dictionary:              # rect id -> {"tris","n","on","pts"}
-	get: return pres.rects
-var drafts: Dictionary:             # op id -> Node3D
-	get: return pres.drafts
-var stock_frames: Dictionary:       # body id -> rectangular stock frame (plane fits, I40)
-	get: return pres.stock_frames
-var op_waves: Dictionary:           # op id -> wave state
-	get: return pres.op_waves
-var trace_wave: String:             # test hook: record this op's front over time
-	get: return pres.trace_wave
-	set(v): pres.trace_wave = v
-var trace_rows: Array[String]:
-	get: return pres.trace_rows
 func _register_rect(op: Dictionary) -> void: pres.register_rect(op)
-func _begin_wave(oid: String, origin_m: Vector3, tris: PackedVector3Array, is_new: bool, body) -> void:
-	pres.begin_wave(oid, origin_m, tris, is_new, body)
 
 
 func _make_presenter() -> void:
@@ -167,6 +95,7 @@ var held_resp: Dictionary = {}
 var fast_test := false    # --fast: any suite at the quick test's pace (T48; not for recordings)
 const OVERLAY_BIAS := 0.001   # overlays sit 0.1% of the camera distance nearer the eye (invisible, beats z-fighting)
 var overlay_bias := OVERLAY_BIAS
+var line_scale := 1.0         # physical pixels per point
 var grid_mat: ShaderMaterial
 var caption: Label
 var draft_bboxes: Dictionary:   # predicted bounds read by the recorded suites
@@ -204,10 +133,7 @@ var mat_draft_edge: StandardMaterial3D
 # The pure functions live in tool_geometry.gd (T88 step 0); these wrappers keep the old names for main.gd, the
 # presenter, panels and tests until each moves to Geo itself.
 static func m2g(p: Vector3) -> Vector3: return Geo.m2g(p)
-static func g2m(p: Vector3) -> Vector3: return Geo.g2m(p)
-static func n_g2m(n: Vector3) -> Vector3: return Geo.n_g2m(n)
 static func arr3(v: Vector3) -> Array: return Geo.arr3(v)
-static func plane_basis(n: Vector3) -> Array: return Geo.plane_basis(n)
 
 func _from_launch_dir(path: String) -> String:
 	"""A relative output path is relative to where the command ran, not to viewport/ (Godot's folder after --path):
@@ -220,8 +146,8 @@ func _read_args(args: PackedStringArray) -> int:
 	"""Set what the command line asks for; returns --port's number (a worker already running there, tests), else -1."""
 	var port := -1
 	for a in args:
-		if a.begins_with("--model="): model_path = a.substr(8)
-		elif a.begins_with("--out="): out_dir = _from_launch_dir(a.substr(6))
+		if a.begins_with("--model="): doc.model_path = a.substr(8)
+		elif a.begins_with("--out="): doc.out_dir = _from_launch_dir(a.substr(6))
 		elif a.begins_with("--drawing="): drawing_script = a.substr(10)
 		elif a.begins_with("--shots="): shots_dir = _from_launch_dir(a.substr(8))
 		elif a.begins_with("--port="): port = int(a.substr(7))
@@ -254,11 +180,11 @@ func _ready() -> void:
 	# The app redraws only when something on screen changes (project.godot, William 2026-12-06: idle Napkin used half a
 	# core). Tests keep drawing every frame, as their timing and shots were tuned for.
 	if test_mode: OS.low_processor_usage_mode = false
-	files.out_root = out_dir if out_dir != "" else ProjectSettings.globalize_path("user://out")
-	if model_path == "":
-		model_path = (files.out_root + "/model.FCStd") if test_mode else files._last_model()
-	out_dir = files.out_root if test_mode else files._out_for(model_path)
-	DirAccess.make_dir_recursive_absolute(out_dir)
+	files.out_root = doc.out_dir if doc.out_dir != "" else ProjectSettings.globalize_path("user://out")
+	if doc.model_path == "":
+		doc.model_path = (files.out_root + "/model.FCStd") if test_mode else files._last_model()
+	doc.out_dir = files.out_root if test_mode else files._out_for(doc.model_path)
+	DirAccess.make_dir_recursive_absolute(doc.out_dir)
 	if drawing_script == "" and not test_mode:
 		drawing_script = _beside_project("worker/drawing.py")
 	if port < 0:
@@ -291,7 +217,7 @@ func _ready() -> void:
 	menus.bind_feedback(feedback.open)
 	menus.make_menus()
 	files._set_title()
-	if not test_mode: files._remember_model(model_path)
+	if not test_mode: files._remember_model(doc.model_path)
 	client = WorkerClient.new()
 	client.message_check = worker.new_message_check()
 	add_child(client)
@@ -310,8 +236,8 @@ func _ready() -> void:
 	files.model_resetting.connect(properties.invalidate)
 	global_history.row_hovered.connect(properties.outline_history_step)
 	doc.sync_started.connect(_on_sync_started)
-	doc.sync_started.connect(func(): pres.rebuild_guides(ops))
-	doc.sync_started.connect(func(): pres.profiles.apply_drawing_edits(ops, doc.consumed_rects()))
+	doc.sync_started.connect(func(): pres.rebuild_guides(doc.ops))
+	doc.sync_started.connect(func(): pres.profiles.apply_drawing_edits(doc.ops, doc.consumed_rects()))
 	if true_latency:
 		doc.sent.connect(func(n: int): sent_clock[n] = movie_clock)
 		doc.defer_sync_reply = _hold_recorded_reply
@@ -379,8 +305,8 @@ func _warm_up_previews() -> void:
 		am.surface_set_material(0, mat)
 		mi.mesh = am
 		holder.add_child(mi)
-	var ahead := g2m(cam.global_position - cam.global_transform.basis.z * 0.5)
-	var lines := _lines(PackedVector3Array([ahead, ahead + Vector3(0.001, 0, 0)]), Color(0.6, 0.35, 0.0))
+	var ahead := Geo.g2m(cam.global_position - cam.global_transform.basis.z * 0.5)
+	var lines := pres.lines(PackedVector3Array([ahead, ahead + Vector3(0.001, 0, 0)]), Color(0.6, 0.35, 0.0))
 	add_child(lines)
 	for i in 3: await get_tree().process_frame
 	holder.queue_free()
@@ -478,20 +404,6 @@ func _make_world() -> void:
 	camera_rig.pres = pres
 
 
-# ---------------- mesh helpers ----------------
-const LINE_PX := Presenter.LINE_PX          # width of edges and outlines, in points (doubled on a Retina screen)
-var line_scale := 1.0         # physical pixels per point
-
-
-func _lines(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bias := -1.0) -> MeshInstance3D:
-	return pres.lines(segs_m, color, width_pt, bias)
-
-
-static func _ekey(p: Vector3, q: Vector3) -> String: return Geo.edge_key(p, q)
-static func feature_edges(tris: PackedVector3Array) -> PackedVector3Array: return Geo.feature_edges(tris)
-static func unique_verts(tris: PackedVector3Array) -> PackedVector3Array: return Geo.unique_verts(tris)
-
-
 # ---------------- tools ----------------
 # Each tool is its own object in tools/ (T4); they all snap through inference.gd. This section only hands
 # them the cursor, clicks and typed values.
@@ -531,7 +443,7 @@ func _make_tool_context():
 		"materials": {"hover": mat_hover, "profile": mat_rect, "draft": mat_draft, "cut": mat_cut, "cut_highlight": mat_cut_hl},
 		"show_marker": pres.show_marker, "hide_marker": func(): marker.visible = false,
 		"push_filter": pres.draft_tests.filter if test_mode else Callable(),
-		"refresh_tip": _update_tip, "clear_rejection": func(): reject_note = "", "show_rejection": _say_rejection,
+		"refresh_tip": _update_tip, "clear_rejection": func(): rejections.reject_note = "", "show_rejection": _say_rejection,
 		"refresh_hint": func(): ui_hint.text = tools[tool].hint(),
 		"show_status": _say_status, "tool_active": func(id: String) -> bool: return tool == id,
 		"new_board": func() -> bool: return new_board, "pick_list": func(rows, hover, remove): ui.show_pick_list(rows, hover, remove),
@@ -560,10 +472,10 @@ func snap(p: Dictionary, screen: Vector2) -> Dictionary:
 
 
 func set_tool(t: String, from_shortcut := false) -> void:
-	length_pending = {}
+	measure.length_pending = {}
 	tool = t
 	for k in tools: tools[k].reset()
-	vcb = ""
+	measure.vcb = ""
 	measure.clear_last()
 	pres.clear_guides()
 	if ui_tip: ui_tip.visible = false
@@ -576,11 +488,11 @@ func set_tool(t: String, from_shortcut := false) -> void:
 		var screen := _cursor_pos()
 		tools[t].shortcut_started(screen, ui.is_over_view(screen))
 	ui.update_toolbar_hint(tools[t].toolbar_hint())
-	_update_vcb()
+	measure.update()
 
 
 func tool_move(screen: Vector2) -> void:
-	if not length_pending.is_empty(): return
+	if not measure.length_pending.is_empty(): return
 	tools[tool].mouse_moved(screen)
 	_show_siblings(pick(screen).get("body", ""))
 	_update_tip(screen)
@@ -589,11 +501,7 @@ func tool_move(screen: Vector2) -> void:
 func tool_click(screen: Vector2) -> void:
 	if tool != "move": tools["move"].last_oid = ""
 	tools[tool].click(screen)
-	_update_vcb()
-
-
-static func _rect_pts(origin: Vector3, x: Vector3, y: Vector3, du: float, dv: float) -> PackedVector3Array:
-	return Geo.rect_points(origin, x, y, du, dv)
+	measure.update()
 
 
 func _update_tip(screen: Vector2) -> void:
@@ -604,8 +512,8 @@ func _update_tip(screen: Vector2) -> void:
 		if not txt.ends_with(pres.marker_snap):
 			if txt != "": txt += "\n"
 			txt += pres.marker_snap
-	var n := sel.siblings_of(hover_body).size()
-	if n > 0 and (tool != "push" or not sel.outside_push_scope(hover_body)):
+	var n := sel.siblings_of(sel.hover_body).size()
+	if n > 0 and (tool != "push" or not sel.outside_push_scope(sel.hover_body)):
 		txt = ((txt + "\n") if txt != "" else "") + "changes %d linked board%s" % [n + 1, "" if n == 0 else "s"]
 	ui_tip.visible = txt != ""
 	ui_tip.text = doc.readable_ids(txt)
@@ -618,41 +526,16 @@ func _update_tip(screen: Vector2) -> void:
 # while callers use m.sel.* directly for its methods. main draws what its signals say.
 const Selection := preload("res://selection.gd")
 var sel: Selection = Selection.new()
-var selection: Array:
-	get: return sel.selection
-var context: String:                # "" outside; "assembly:<id>" or "row:<original>" inside
-	get: return sel.context
-var body_assembly: Dictionary:      # board id -> assembly id, "" if none
-	get: return sel.body_assembly
-var body_row: Dictionary:           # board id -> the original its array row was copied from, "" if none
-	get: return sel.body_row
-var body_mirror_plane: Dictionary:  # mirrored board id -> [point, normal] of its plane (model mm)
-	get: return sel.body_mirror_plane
-var body_family: Dictionary:        # board id -> its family (shared definition), "" if it isn't linked
-	get: return sel.body_family
-var body_array: Dictionary:         # board id -> the array it's a copy in, "" if none
-	get: return sel.body_array
-var body_hidden: Dictionary:        # board id -> true while it's hidden
-	get: return sel.body_hidden
-var show_hidden: bool:              # View > Hidden geometry: hidden boards ghosted and pickable
-	get: return sel.show_hidden
-var hover_body: String:             # the board under the cursor (Make unique / Detach / Hide act on it)
-	get: return sel.hover_body
-	set(v): sel.hover_body = v
-var _plane_node: MeshInstance3D:    # the mirror plane, shown inside an entered mirror group (A11b; the presenter's)
-	get: return pres.plane_node
-var mat_hidden_ghost: StandardMaterial3D:
-	get: return pres.mat_hidden_ghost
 
 
 func _make_selection() -> void:
 	sel.name = "Selection"
 	sel.doc = doc
-	sel.has_board = func(b): return body_tris.has(b)
+	sel.has_board = func(b): return pres.body_tris.has(b)
 	sel.drawing_owner = pres.profiles.drawing_owner
 	add_child(sel)
 	sel.selection_changed.connect(_on_selection_changed)
-	sel.selection_changed.connect(func(): ui.model_history_panel.set_selection(selection))
+	sel.selection_changed.connect(func(): ui.model_history_panel.set_selection(sel.selection))
 	sel.context_changed.connect(_on_context_changed)
 	sel.hidden_changed.connect(_on_hidden_changed)
 	sel.links_changed.connect(pres.forget_siblings)
@@ -662,7 +545,7 @@ func _make_selection() -> void:
 func _on_context_changed() -> void:
 	_apply_context()
 	level_trail.display(sel.context_path())
-	if context == "": ui_hint.text = tools[tool].hint()
+	if sel.context == "": ui_hint.text = tools[tool].hint()
 	else: ui_hint.text = "Up or Esc goes up one level"
 
 
@@ -691,7 +574,7 @@ func _on_selection_changed() -> void:
 
 
 func _show_siblings(bid: String) -> void:
-	hover_body = bid
+	sel.hover_body = bid
 	pres.show_siblings(sel.siblings_of(bid) if tool_info.get(tool, {}).get("show_links", false) else [])
 
 
@@ -700,32 +583,21 @@ func _say_status(txt: String) -> void:
 
 
 func _say_rejection(txt: String) -> void:
-	reject_note = txt
-	last_reject_note = txt
+	rejections.reject_note = txt
+	rejections.last_reject_note = txt
 	feedback.record_rejection(txt)
 	status.rejection(txt)
-
-
-# ---------------- snapping visuals (the engine is inference.gd) ----------------
-const SNAP_COLORS := Presenter.SNAP_COLORS   # the rendering constants are the presenter's (T88)
 
 
 func _cursor_pos() -> Vector2:
 	return cursor2d.position if test_mode and cursor2d != null else get_viewport().get_mouse_position()
 
 
-# ---------------- axes ----------------
-const AXIS_COLORS := Presenter.AXIS_COLORS
-
-static func _axis_vec(ax: int) -> Vector3: return Geo.axis_vector(ax)
-static func reflect_tris(tris: PackedVector3Array, p: Vector3, n: Vector3) -> PackedVector3Array: return Geo.reflect_tris(tris, p, n)
-static func _mirror_tris(tris: PackedVector3Array, ax: int, c: float) -> PackedVector3Array: return Geo.mirror_triangles(tris, ax, c)
-
 # ---------------- history controls ----------------
 func undo() -> void:
 	ui.model_history_panel.close_chooser()
 	var undone := doc.undo()
-	measure.clear_last(); _update_vcb()
+	measure.clear_last(); measure.update()
 	properties.on_history_undone(undone)
 
 
@@ -737,14 +609,14 @@ func redo() -> void:
 			if panel.chooser_open(): panel.choose_redo()
 			else: ui.offer_history_redo(choices)
 			return
-	doc.redo(); measure.clear_last(); _update_vcb()
+	doc.redo(); measure.clear_last(); measure.update()
 	properties.show_history_tip(doc.ops.back() if not doc.ops.is_empty() else {})
 
 
 func _redo_history_choice(node: String) -> void:
 	restore_history(node)
 	measure.clear_last()
-	_update_vcb()
+	measure.update()
 	properties.show_history_tip(doc.model_history_tree.nodes[node].op)
 
 
@@ -783,7 +655,7 @@ func _history_affected(op: Dictionary) -> Array:
 func restore_history(node: String) -> void:
 	# Leave the unfinished gesture only if the document can select the requested step.
 	if doc.restore(node, func(): set_tool(tool)):
-		status.waiting("● Restoring history… (%d ops)" % ops.size())
+		status.waiting("● Restoring history… (%d ops)" % doc.ops.size())
 
 
 func _on_sync_started() -> void:
@@ -826,11 +698,11 @@ func _on_hello(resp: Dictionary) -> void:
 	if presets is Dictionary: ProfileLibrary.presets = presets
 	if resp.get("holes") is Dictionary: tools["hole"].set_presets(resp["holes"])
 	_init_preferences()
-	if not opened and not measure.units_user_set:
+	if not doc.opened and not measure.units_user_set:
 		measure.units = measure.default_units()
 	tools["polygon"].apply_waiting_for_sides()
 	menus.update_units_menu()
-	_update_vcb()
+	measure.update()
 	print("NAPKIN hello received (%d ms after launch)" % Time.get_ticks_msec())
 
 
@@ -860,17 +732,7 @@ func _on_answered(resp: Dictionary) -> void:
 
 
 # ---------------- the frame & rejections (rejections.gd) ----------------
-const DEFAULT_BASE := Presenter.DEFAULT_BASE   # a board's colour before FreeCAD says (tools start waves with it)
 var rejections := Rejections.new(doc, pres.waves)
-var reject_note: String:
-	get: return rejections.reject_note
-	set(v): rejections.reject_note = v
-var last_reject_note: String:        # the latest rejection message (kept for tests; the status bar clears on your next action)
-	get: return rejections.last_reject_note
-	set(v): rejections.last_reject_note = v
-var force_reject_next: bool:
-	get: return pres.draft_tests.reject_next
-	set(v): pres.draft_tests.reject_next = v
 
 
 func _process(delta: float) -> void:
@@ -901,7 +763,7 @@ var op_contracts: Dictionary = {}   # op_type -> {"creates", "refers_to"} from h
 
 
 func _on_link_down() -> void:
-	if worker.worker_pid > 0 or opened:
+	if worker.worker_pid > 0 or doc.opened:
 		status.worker_message("● lost the FreeCAD worker - reconnecting")
 
 
@@ -925,7 +787,6 @@ func _notification(what: int) -> void:
 
 
 # ---------------- model files (model_files.gd, T8) ----------------
-const SETTINGS := ModelFiles.SETTINGS
 func _beside_project(rel: String) -> String: return ModelFiles._beside_project(rel)
 
 
@@ -933,15 +794,6 @@ func _beside_project(rel: String) -> String: return ModelFiles._beside_project(r
 const PREFERENCES_PATH := LivePreferences.PREFERENCES_PATH
 const PREFERENCES_KEY := LivePreferences.PREFERENCES_KEY
 var live_prefs := LivePreferences.new(self)
-var preferences_path: String:
-	get: return live_prefs.preferences_path
-	set(v): live_prefs.preferences_path = v
-var prefs: Preferences:
-	get: return live_prefs.prefs
-	set(v): live_prefs.prefs = v
-var _prefs_timer: Timer:
-	get: return live_prefs._prefs_timer
-	set(v): live_prefs._prefs_timer = v
 func _init_preferences() -> void: live_prefs._init_preferences()
 func _start_preferences() -> void: live_prefs._start_preferences()
 func _apply_preferences(values: Dictionary) -> void: live_prefs._apply_preferences(values)
@@ -984,8 +836,8 @@ func _run_drawing_script() -> void:
 	if worker.freecad_path != "" and FileAccess.file_exists(worker.freecad_path.get_base_dir().path_join("python")):
 		python = worker.freecad_path.get_base_dir().path_join("python")
 	var t0 := Time.get_ticks_msec()
-	var outdir := out_dir                   # this model's, even if the window switches model meanwhile
-	var proc := OS.execute_with_pipe(python, [drawing_script, outdir, model_path], false)
+	var outdir: String = doc.out_dir                   # this model's, even if the window switches model meanwhile
+	var proc := OS.execute_with_pipe(python, [drawing_script, outdir, doc.model_path], false)
 	if proc.is_empty():
 		status.drawing("✗ drawing failed: couldn't start %s" % python)
 		return
@@ -1039,7 +891,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	if e is InputEventMouseButton and e.pressed: ui.model_history_panel.close_chooser()
-	if (e is InputEventKey and e.pressed) or (e is InputEventMouseButton and e.pressed): length_pending = {}
+	if (e is InputEventKey and e.pressed) or (e is InputEventMouseButton and e.pressed): measure.length_pending = {}
 	if fx_test and cursor2d != null and (e is InputEventMouseMotion or e is InputEventMouseButton) \
 			and e.position.distance_to(cursor2d.position) > 0.5:
 		return       # tests: the real pointer over the window isn't the test's cursor; ignore it
@@ -1056,7 +908,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			tool_click(e.position)
 		elif e.button_index == MOUSE_BUTTON_LEFT:
 			tools[tool].release(e.position)
-			_update_vcb()
+			measure.update()
 	elif e is InputEventMouseMotion:
 		tool_move(e.position)
 	elif e is InputEventKey and e.pressed and not e.echo:

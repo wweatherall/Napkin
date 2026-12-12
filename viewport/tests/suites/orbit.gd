@@ -33,5 +33,5 @@ func run() -> void:
 	await harness._wait_wave()
 	harness._save_boards("orbit")
 	await harness._shot("O3_result")
-	print("ORBITTEST done, ops: ", m.ops.size(), " | ", m.ui_sync.text)
+	print("ORBITTEST done, ops: ", m.doc.ops.size(), " | ", m.ui_sync.text)
 	harness.get_tree().quit()
