@@ -460,7 +460,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T332 | Worker board kinds (architecture review 2026-12-11, Part 1 item 3): keep each operation... | Open |
 | T333 | After the window cleanup: what next, from H477's measure (docs/proposals/phase-3-measur... | In progress |
 | T334 | Pull end taken from another object's face should stay linked to it (William, feedback 2... | Open |
-| T335 | Push/Pull default: woodworking pulls are mostly a separate piece, not Join (William 202... | Open |
+| T335 | Push/Pull default: woodworking pulls are mostly a separate piece, not Join (William 202... | In progress |
 | T336 | Screw (hole tool) on curved faces: William asked 'do screws not work on curved surfaces... | Open |
 | T337 | Screw wave and failure: amber wave should run down the screw's shaft from the head, sho... | Open |
 | T338 | Two separate things (William 2026-12-11 feedback 174016 and 173410; corrected by Willia... | In progress |
