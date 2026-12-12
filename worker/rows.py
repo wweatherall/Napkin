@@ -1085,6 +1085,7 @@ class RowActions:
                 if nid in existing:
                     raise OpError(f"'{nid}' is already a board", about=[source.BodyId])
                 existing.add(nid)
+                p = step * idx   # the row's next station, as _bind_station_to_spacing places it
                 v = Draft.make_point(p.x, p.y, p.z)
                 v.Label = f"Station {idx + 1}"
                 v.Visibility = False

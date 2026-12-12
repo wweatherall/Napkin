@@ -157,3 +157,41 @@ def run(ctx):
             rebuilt.close()
     finally:
         s.close()
+    point_row(ctx, path)
+
+
+POINTS = [dict(id="pp-rect", type="rect", plane=dict(normal=[0, 0, 1], origin=[0, 0, 0]), size=[40, 50]),
+          dict(id="pp-pull", type="new_board", target=dict(rect="pp-rect"), distance=18, body="p1"),
+          dict(id="pp-copy", type="move", targets=["p1"], copy=True, count=2, vector=[100, 0, 0], new_ids=["p2", "p3"]),
+          dict(id="pp-off", type="move", targets=["p3"], detach=True, vector=[0, 80, 0])]
+
+
+def point_row(ctx, path):
+    """H498: a Draft Point row grows and shrinks its Number: the new station is the row's next one (H292)."""
+    s = Session(str(Path(path).with_name("array-number-points.FCStd")), fresh=True)
+    check = ctx.check
+
+    def xs():
+        boards = s.model.bodies()
+        return {b: round(s.model.world_shape(o).BoundBox.XMin, 6) for b, o in boards.items() if b[0] == "p"}
+
+    try:
+        with ctx.model("array number, point row"):
+            s.sync(POINTS)
+            check("array number: the point row builds", *ok(s.status(), len(POINTS))[1:])
+            start = xs()
+            grow = POINTS + [number("pn5", "p1", "pp-copy", 5, ["p4", "p5"])]
+            with ctx.affects("p3"):
+                s.sync(grow)
+            check("array number: a point row grows to 5 at the next stations", s.status()[-1]["status"] == "ok"
+                  and {k: v for k, v in xs().items() if k in ("p1", "p2", "p4", "p5")}
+                  == {"p1": start["p1"], "p2": start["p2"], "p4": start["p1"] + 300, "p5": start["p1"] + 400}, xs())
+            with ctx.affects("p3"):
+                s.sync(grow[:-1])
+            check("array number: undo takes the point row back to 3", xs() == start, xs())
+            shrink = POINTS + [number("pn2", "p1", "pp-copy", 2)]
+            with ctx.affects("p3"):
+                s.sync(shrink)
+            check("array number: a point row shrinks to 2", set(xs()) == {"p1", "p2"}, xs())
+    finally:
+        s.close()
