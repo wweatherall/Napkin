@@ -8,7 +8,7 @@ const Inference := preload("res://inference.gd")
 const Preferences := preload("res://preferences.gd")
 const Tool := preload("res://tools/tool.gd")
 const Ties := preload("res://ties.gd")
-const Presenter := preload("res://presenter.gd")
+const Grid := preload("res://grid.gd")
 
 const PREFERENCES_PATH := "user://preferences.json"
 const PREFERENCES_KEY := KEY_MASK_META | KEY_COMMA
@@ -78,7 +78,7 @@ func _apply_preferences(values: Dictionary) -> void:
 	if t.has("TOOLBAR_ICON_PX") and m.ui != null: m.ui.set_icon_px(int(t["TOOLBAR_ICON_PX"]))
 	if t.has("TIE_LOCK_MS"): Ties.lock_ms = int(t["TIE_LOCK_MS"])
 	if t.has("TIE_CRUMBLE_MS"): Ties.crumble_ms = int(t["TIE_CRUMBLE_MS"])
-	if t.has("AXIS_GAP_FRAC"): Presenter.set_axis_gap_frac(float(t["AXIS_GAP_FRAC"]))
+	if t.has("AXIS_GAP_FRAC"): Grid.set_axis_gap_frac(float(t["AXIS_GAP_FRAC"]))
 	if typeof(values.get("units")) == TYPE_DICTIONARY:
 		var def_u = values["units"].get("default")
 		m.measure.pref_default_units = String(def_u) if typeof(def_u) == TYPE_STRING else ""
@@ -120,7 +120,7 @@ func _live_tuning(key: String) -> float:
 		"TOOLBAR_ICON_PX": return float(m.ui.icon_px)
 		"TIE_LOCK_MS": return float(Ties.lock_ms)
 		"TIE_CRUMBLE_MS": return float(Ties.crumble_ms)
-		"AXIS_GAP_FRAC": return Presenter.axis_gap_frac
+		"AXIS_GAP_FRAC": return Grid.axis_gap_frac
 	return 0.0
 
 
