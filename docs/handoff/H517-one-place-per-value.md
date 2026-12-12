@@ -5,7 +5,8 @@ Author: opus-integrator | Date: 2026-12-12 | Status: open | For: medium
 Kind: tooling
 Brief effort: files_read=4 questions=0 revisions=0 full=false
 
-References: C06 ("Documentation should be in one spot per idea; if in several, can it be written automatically?");
+References: P106 (William, 2026-12-12: "any value I or the hopper watcher set should be able to change the
+behaviour of the programs"); C06 ("Documentation should be in one spot per idea; if in several, can it be written automatically?");
 William, 2026-12-12: a value is kept (1) only if necessary, (2) generated automatically if it can be, (3) if written by
 hand, in one place only. C05 (a Python script, not a habit). The integrator's audit, 2026-12-12 (below).
 
@@ -42,7 +43,11 @@ Request:
    fine) and say it in BOARD.md's template in one line.
 3. Guides cite a tunable by name, not its number: drop the numbers written beside tunable names in the guides, and add
    a check (`check_guide_overlap.py` or beside it, advice only) that lists any guide line giving a tunable's value.
-4. Anything else you find stored twice by hand while doing this: list it in the response; fix it only if small.
+4. P106: a value William or the hopper watcher sets must change what the programs do. Each generated row says where
+   to change it (the code, `hopper_settings.toml` / `SAVE_THE_HOPPER_SETTINGS.py`, or the Preferences window) and the
+   table is marked generated; a hand edit to it is refused at commit, saying where the value really lives. List any
+   setting a person can set today that nothing reads (a dead setting), and wire it or remove it.
+5. Anything else you find stored twice by hand while doing this: list it in the response; fix it only if small.
 
 What can fail:
 - The generated table must match the current one's values (apart from the drifted hopper floors and stale files,
