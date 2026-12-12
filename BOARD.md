@@ -89,8 +89,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H519 | large | In progress (codex since 15:11) | Properties: every kind of board is editable, with its own history (one general way) | [H519](docs/handoff/H519-properties-every-kind.md) |  |
-| H520 | small | **Ready** | 3D print: a safe file name, and the model at the centre of the bed | [H520](docs/handoff/H520-3mf-name-and-bed.md) |  |
+| H519 | large | **Stale** (codex, no beat since 15:18) | Properties: every kind of board is editable, with its own history (one general way) | [H519](docs/handoff/H519-properties-every-kind.md) |  |
+| H520 | small | **Done**: for review (claude) | 3D print: a safe file name, and the model at the centre of the bed | [H520](docs/handoff/H520-3mf-name-and-bed.md) |  |
 | H521 | medium | **Ready** | Exports show they are working: amber, with a progress bar | [H521](docs/handoff/H521-working-cue.md) |  |
 | H522 | medium | **Ready** | Chamfer: an edge to a sharp point, and a plain reason when a chamfer is too big | [H522](docs/handoff/H522-chamfer-edges.md) |  |
 | H523 | medium | **Ready** | Mirror: the mirror plane snaps to the middle of an object | [H523](docs/handoff/H523-mirror-plane-middle.md) |  |
@@ -100,6 +100,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H527 | small | **Ready** | A FreeCAD left behind crashes in the background and shows a macOS crash report | [H527](docs/handoff/H527-orphan-freecad-crash.md) |  |
 | H528 | medium | **Ready** | Guide: a parallel guide can leave the face it started on, along the axis you follow | [H528](docs/handoff/H528-axis-inference-foreshortened.md) |  |
 | H529 | small | **Ready** | Coder windows close themselves after bake-offs and hand launches | [H529](docs/handoff/H529-leftover-windows.md) |  |
+| H530 | medium | **Ready** | Export > Plans in FreeCAD: open FreeCAD with the plan page already made | [H530](docs/handoff/H530-plans-in-freecad.md) |  |
 
 <!-- end of job table -->
 
