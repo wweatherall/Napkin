@@ -211,7 +211,7 @@ class Model(*action_mixins()):
         """Per-gap distances in mm for slots 0..Occurrences-1 of a PartDesign::LinearPattern."""
         occ = max(int(getattr(arr, "Occurrences", 1)), 1)
         g_def = cls.linear_row_default_gap(arr)
-        sp = list(getattr(arr, "Spacings", ()))
+        sp = list(arr.Spacings) if str(arr.Mode) == "Spacing" else []
         return [float(sp[k]) if (k < len(sp) and sp[k] >= 0.0) else g_def for k in range(occ - 1)]
 
     @staticmethod

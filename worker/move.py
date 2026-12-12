@@ -6,7 +6,7 @@ component; array holders are `App::Placement` objects with expression-driven mem
 import json
 import FreeCAD as App
 import Part
-from board_kinds import is_array_assembly, linear_row_of, outside_member_shape, row_answers, row_host
+from board_kinds import is_array_assembly, linear_row_of, outside_member_shape, row_answers, row_host, row_kind
 from common import OpError, TOL, V, add_props, board_label, unit, vec
 from naming import set_label
 
@@ -579,7 +579,7 @@ class MoveActions:
         dfn = link.LinkedObject
         placement, label, hidden = link.Placement, link.Label, link.SSHidden
         index, pulled = link.SSArrayIndex, link.SSPulledFrom
-        heirs = self.delete_draft_member(link, targets) if is_source else []
+        heirs = self.delete_draft_member(link, [t] if row_kind(arr) == "ortho" else targets) if is_source else []
         copy = self._clone_board(dfn)
         self._name_board(copy, t, label, placement)
         if assembly is not None and not is_array_assembly(assembly):
@@ -611,7 +611,8 @@ class MoveActions:
         array, index = ("", 0) if is_source else (arr.Name, link.SSArrayIndex)
         station = entry.get("station", "")
         if is_source:
-            self.delete_draft_member(link, [*targets, *(p["id"] for p in entry.get("parts", ()))])   # the whole station
+            parts = [p["id"] for p in entry.get("parts", ())]
+            self.delete_draft_member(link, parts if row_kind(arr) == "ortho" else [*targets, *parts])
         made, changed = [], []
         for p in entry.get("parts", ()):
             if p.get("deleted"):
@@ -679,7 +680,7 @@ class MoveActions:
         self._drop_cloned_fit(copy)
         heirs = []
         if is_source:
-            heirs = self.delete_draft_member(link, targets)
+            heirs = self.delete_draft_member(link, [t] if row_kind(arr) == "linear" else targets)
         else:
             getattr(self, row_answers(arr).vacate)(arr, link.slot_idx, t, mark_key="external")
         self._set_or_add(copy, SSArray="" if is_source else arr.Name, SSArrayIndex=0 if is_source else index,

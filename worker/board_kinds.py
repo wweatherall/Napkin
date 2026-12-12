@@ -543,7 +543,7 @@ FEATURE_ANSWERS = {
     "linear_station": FeatureAnswers(before_pattern=True, outside="after_pattern", own_placement=False),
     "ortho_station": FeatureAnswers(before_pattern=False, outside="stack", own_placement=False),
     "point_station": FeatureAnswers(before_pattern=False, outside="stack", own_placement=False),
-    "polar_station": FeatureAnswers(before_pattern=False, outside="after_pattern", own_placement=False),
+    "polar_station": FeatureAnswers(before_pattern=True, outside="after_pattern", own_placement=False),
     "polar_link_station": FeatureAnswers(before_pattern=False, outside="stack", own_placement=False),
 }
 
@@ -780,7 +780,7 @@ class BoardRef:
         obj = self.obj
         if isinstance(obj, ArrayMember):
             dfn = obj.LinkedObject
-            tip = obj.arr.BaseFeature if row_kind(obj.arr) == "linear" else single_board_tip(dfn)
+            tip = obj.arr.BaseFeature if self.is_pattern_station else single_board_tip(dfn)
             base = tip.Shape if tip is not None and not tip.Shape.isNull() else Part.getShape(dfn)
             if base is None or base.isNull():
                 return Part.Shape()
@@ -797,10 +797,9 @@ class BoardRef:
             outside = outside_tip(obj.arr)
             if outside is not None:
                 return _outside_member_shape(shape, outside)
-            if row_kind(obj.arr) == "linear":
-                lp = obj.arr
-                body = linear_host_body(lp)
-                if body is not None and body.Tip is not lp and not body.Shape.isNull():
+            if self.is_pattern_station:
+                body = self.row_host
+                if body is not None and body.Tip is not obj.arr and not body.Shape.isNull():
                     return _outside_member_shape(shape, body)
             return shape
         shape = native_world_shape(obj)
@@ -912,7 +911,7 @@ class BoardRef:
         return obj, fr
 
     def inside_target(self):
-        """Where an inside feature goes: (definition_body, Frame, linear_pattern_or_None)."""
+        """Where an inside feature goes: (definition_body, Frame, pattern_or_None)."""
         body, fr = self.edit_frame()
         pattern = self.obj.arr if self.features.before_pattern else None
         return body, fr, pattern
