@@ -20,6 +20,8 @@ cp "$GD" "$C/MacOS/Napkin"              # Godot runs "<its name>.pck" from Resou
 for f in worker/*.py; do                       # every worker script but the tests (T42: replay.py is split in modules)
   case "$(basename "$f")" in test_*) ;; *) cp "$f" "$C/Resources/worker/" ;; esac
 done
+cp -R worker/web_viewer "$C/Resources/worker/"     # the browser model's viewer (H508)
+mkdir -p "$C/Resources/tools" && cp tools/render.py "$C/Resources/tools/"     # Blender runs it (H509)
 # FreeCAD imports .py entry points before their code can disable bytecode. A macro runs directly.
 cp worker/replay.py "$C/Resources/worker/replay.FCMacro"
 mkdir -p "$C/Resources/materials" && cp -R materials/textures "$C/Resources/materials/"     # wood (T15)

@@ -20,12 +20,14 @@ const EXPORT_ITEMS := [
 		"tip": "Drawing and cut list (D)", "reason": ""},
 	{"tag": "print3d", "name": "3D print", "key": "", "icon": "print3d",
 		"tip": "3D print: a 3MF of the selected boards (the whole model if none), opened in your slicer", "reason": ""},
-	{"tag": "render", "name": "Render", "key": "", "icon": "", "tip": "", "reason": "Render through Blender comes next"},
+	{"tag": "render", "name": "Render", "key": "", "icon": "render",
+		"tip": "Render: a picture of the model as you see it now, its wood and soft light, made by Blender", "reason": ""},
 	{"tag": "webmodel", "name": "3D model for a browser", "key": "", "icon": "webmodel",
 		"tip": "3D model for a browser: a folder with the model and a page that shows it (orbit, zoom), opened in your browser", "reason": ""},
 ]
 ## Slicers tried in this order, by app name in the Applications folders (D03: Cura first, so it feels automatic).
 const SLICERS := ["UltiMaker Cura", "PrusaSlicer", "OrcaSlicer", "Bambu Studio", "BambuStudio", "Creality Print"]
+const BLENDER := ["Blender"]
 const APP_FOLDERS := ["/Applications", "~/Applications"]
 var export_last := "drawing"       # the Export button's face: the last item picked
 var slicers: Array = SLICERS       # tests put their own list here
@@ -38,6 +40,8 @@ var _selection
 var _presenter
 var _sync_solid: Callable
 var _open_feedback: Callable
+var _render                            # render_export.gd
+var _status                            # status.gd
 
 
 func bind_solids(selection, presenter, sync: Callable) -> void:
@@ -53,6 +57,12 @@ func bind_solids(selection, presenter, sync: Callable) -> void:
 
 func bind_feedback(fn: Callable) -> void:
 	_open_feedback = fn
+
+
+func bind_render(render, status) -> void:
+	_render = render
+	_status = status
+
 
 var m                                     # main.gd: tool registry, window and model commands
 
@@ -116,9 +126,13 @@ func _build_export_menu(file_menu: RID) -> void:
 	var rid := NativeMenu.create_menu()
 	for item in export_menu_items():
 		NativeMenu.add_item(rid, item["label"], run, Callable(), "export:" + item["tag"])
-		if item["disabled"]:
-			NativeMenu.set_item_disabled(rid, NativeMenu.get_item_count(rid) - 1, true)
-			NativeMenu.set_item_tooltip(rid, NativeMenu.get_item_count(rid) - 1, item["tooltip"])
+	var update := func() -> void:                  # Blender may come or go while Napkin runs
+		var items := export_menu_items()
+		for i in items.size():
+			NativeMenu.set_item_disabled(rid, i, items[i]["disabled"])
+			NativeMenu.set_item_tooltip(rid, i, items[i]["tooltip"])
+	NativeMenu.set_popup_open_callback(rid, update)
+	update.call()
 	NativeMenu.add_separator(file_menu)
 	NativeMenu.add_submenu_item(file_menu, "Export", rid)
 
@@ -133,16 +147,26 @@ func export_item(tag: String) -> Dictionary:
 func export_menu_items() -> Array:
 	var out := []
 	for spec in EXPORT_ITEMS:
-		var reason: String = spec["reason"]
+		var reason := export_block_reason(spec["tag"])
 		var label: String = spec["name"] + ("    " + spec["key"] if spec["key"] != "" else "")
 		out.append({"tag": spec["tag"], "label": label, "icon": spec["icon"], "disabled": not reason.is_empty(),
 			"tooltip": reason if not reason.is_empty() else spec["tip"]})
 	return out
 
 
+func export_block_reason(tag: String) -> String:
+	"""Why an Export item is greyed, or "" when it can run (G10)."""
+	if tag == "render" and find_app(BLENDER, app_folders).is_empty():
+		return "Render needs Blender in your Applications folder (free, from blender.org)"
+	return export_item(tag)["reason"]
+
+
 func run_export(tag: String) -> void:
-	"""Run an Export item; it becomes the button's face. A greyed item does nothing."""
-	if not export_menu_items().filter(func(i): return i["tag"] == tag and not i["disabled"]).size() == 1: return
+	"""Run an Export item; it becomes the button's face. A blocked one (the button's face can be) says why."""
+	var reason := export_block_reason(tag)
+	if reason != "":
+		if _status != null: _status.drawing(reason)
+		return
 	export_last = tag
 	if m.ui != null: m.ui.sync_export_face()
 	run(tag)
@@ -188,7 +212,7 @@ func _on_web_reply(resp: Dictionary) -> void:
 		" (opened in your browser)" if shown else " (couldn't open the page; it's in the folder)"])
 
 
-static func find_slicer(names: Array, folders: Array) -> Dictionary:
+static func find_app(names: Array, folders: Array) -> Dictionary:
 	"""The first of `names` installed as <name>.app in `folders`: {name, path}, or {} when none is."""
 	for name in names:
 		for folder in folders:
@@ -201,7 +225,7 @@ static func find_slicer(names: Array, folders: Array) -> Dictionary:
 static func open_3mf(path: String, names: Array, folders: Array, open_with: Callable, reveal: Callable) -> String:
 	"""Open the 3MF in the first slicer found, else the Mac's default app for .3mf, else show it in Finder. Returns
 	what happened, for the status line. open_with(app_path_or_empty, file) returns the exit code of `open`."""
-	var slicer := find_slicer(names, folders)
+	var slicer := find_app(names, folders)
 	if not slicer.is_empty() and int(open_with.call(slicer["path"], path)) == 0:
 		return "opened in %s" % slicer["name"]
 	if int(open_with.call("", path)) == 0:
@@ -480,6 +504,7 @@ func run(tag) -> void:
 		"reveal": OS.shell_show_in_file_manager(_document.model_path)
 		"drawing": m.export_drawing()
 		"print3d": print_3d()
+		"render": _render.start(find_app(BLENDER, app_folders)["path"])
 		"webmodel": web_model()
 		"undo": m.undo()
 		"redo": m.redo()

@@ -50,6 +50,7 @@ Examples are illustrative JSON lines. Timing values, paths, IDs and hashes vary.
 | `set_units` | `cmd: text`, `seq?: number or null`, `delay_ms?: number`, `model: text`, `units: text` | `cmd: text`, `ok: bool`, `seq: number or null`, `model: text`, `units: text`, `rev: number` |
 | `export_3mf` | `cmd: text`, `seq?: number or null`, `delay_ms?: number`, `model: text`, `outdir: text`, `targets?: list` | `cmd: text`, `ok: bool`, `seq: number or null`, `model: text`, `path: text`, `objects: number`, `boards: list` |
 | `export_web` | `cmd: text`, `seq?: number or null`, `delay_ms?: number`, `model: text`, `outdir: text` | `cmd: text`, `ok: bool`, `seq: number or null`, `model: text`, `folder: text`, `page: text`, `objects: number` |
+| `export_glb` | `cmd: text`, `seq?: number or null`, `delay_ms?: number`, `model: text`, `outdir: text` | `cmd: text`, `ok: bool`, `seq: number or null`, `model: text`, `path: text`, `objects: number` |
 | `flush` | `cmd: text`, `seq?: number or null`, `model?: text` | `cmd: text`, `ok: bool`, `seq: number or null`, `saved: list`, `failed: list` |
 | `bye` | `cmd: text`, `seq?: number or null` | `cmd: text`, `ok: bool`, `seq: number or null`, `saved: list`, `failed: list` |
 | `quit` | `cmd: text`, `seq?: number or null` | `cmd: text`, `ok: bool`, `seq: number or null`, `saved: list`, `failed: list`, `stopped: bool` |
@@ -77,7 +78,7 @@ Request: `cmd: "hello"`, `seq?`. Success: `ok: true`, `cmd: "hello"`, `seq` (ech
 
 ```json
 {"cmd":"hello"}
-{"ok":true,"cmd":"hello","seq":null,"app":"napkin","protocol":68,"worker":"0123456789abcdef0123456789abcdef","pid":1234,"facts":{"display_formats":[{"id":"mm","label":"Metric — mm","unit":"mm","default":"0.1","precisions":["1","0.1","0.01"]}],"length_units_mm":{"mm":1.0,"in":25.4},"length_unit_symbols":{"\"":"in"},"length_functions":["sqrt"],"length_constants":["pi"],"polygon_sides":{"min":3,"max":64},"geometry_tolerance_mm":0.001},"messages":{"requests":{"hello":{"cmd":"text","seq":"?number|null"}}},"op_contracts":{"rect":{"creates":["id"],"refers_to":["plane.on.body"]}},"profiles":{"cove":[{"arc":{"c":[0,0],"r":1,"a0":0,"a1":90}}]},"holes":{"screws":[{"name":"#8","clearance":4.4,"head":8.1}],"angles":[82,90],"counterbore_depth":6,"custom_diameter":6,"blind_depth":20,"default":"#8"}}
+{"ok":true,"cmd":"hello","seq":null,"app":"napkin","protocol":69,"worker":"0123456789abcdef0123456789abcdef","pid":1234,"facts":{"display_formats":[{"id":"mm","label":"Metric — mm","unit":"mm","default":"0.1","precisions":["1","0.1","0.01"]}],"length_units_mm":{"mm":1.0,"in":25.4},"length_unit_symbols":{"\"":"in"},"length_functions":["sqrt"],"length_constants":["pi"],"polygon_sides":{"min":3,"max":64},"geometry_tolerance_mm":0.001},"messages":{"requests":{"hello":{"cmd":"text","seq":"?number|null"}}},"op_contracts":{"rect":{"creates":["id"],"refers_to":["plane.on.body"]}},"profiles":{"cove":[{"arc":{"c":[0,0],"r":1,"a0":0,"a1":90}}]},"holes":{"screws":[{"name":"#8","clearance":4.4,"head":8.1}],"angles":[82,90],"counterbore_depth":6,"custom_diameter":6,"blind_depth":20,"default":"#8"}}
 ```
 
 Producer/consumer: [worker/serve.py](../worker/serve.py):`on_hello`, `worker_identity`; [viewport/worker_process.gd](../viewport/worker_process.gd):`probe_worker` (`hello`, `worker_of`); [viewport/main.gd](../viewport/main.gd):`_on_hello`; [viewport/units.gd](../viewport/units.gd):`set_facts`. Probing uses a separate short-lived connection.
@@ -205,6 +206,12 @@ Producer/consumer: [worker/serve.py](../worker/serve.py):`on_export_3mf`; [worke
 Request: `cmd: "export_web"`, `model`, `outdir` (the model's output folder), `seq?`. Reply: `ok`, `cmd: "export_web"`, `model`, `folder` (`<outdir>/<model name>_web`), `page` (its `index.html`), `objects` (boards in the glb), `seq`. The folder holds `model.glb` (`write_glb`: visible boards, wood base colours, metres, Y up), `index.html` (Google's `<model-viewer>` script and the glb inline, so it opens from `file://` offline; orbit, zoom) and the viewer's licence. The model and its save state don't change (protocol 68, H508). Fails with `no boards to show`. The window opens `index.html` in the default browser.
 
 Producer/consumer: [worker/serve.py](../worker/serve.py):`on_export_web`; [worker/export.py](../worker/export.py):`write_web_model`; [viewport/menus.gd](../viewport/menus.gd):`web_model`.
+
+### `export_glb`
+
+Request: `cmd: "export_glb"`, `model`, `outdir` (the model's output folder), `seq?`. Reply: `ok`, `cmd: "export_glb"`, `model`, `path` (`<outdir>/model.glb`), `objects` (boards in it), `seq`. It writes the render's copy as the model is now; the one an autosave leaves there can be older, or missing for a model just opened. The glb holds the visible boards in metres, Y up, with each wood's pictures and real sizes in the materials' `extras` and `grain_zup` / `across_zup` in the nodes'. The model and its save state don't change (protocol 69, H509). Fails with `no boards to render`. The window then starts Blender on it, with the camera as it was when Render was picked.
+
+Producer/consumer: [worker/serve.py](../worker/serve.py):`on_export_glb`; [worker/export.py](../worker/export.py):`write_glb`; [viewport/render_export.gd](../viewport/render_export.gd):`start`; [tools/render.py](../tools/render.py) reads the glb inside Blender.
 
 ### `set_units`
 

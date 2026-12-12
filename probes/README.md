@@ -44,3 +44,4 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H495-compare-commits | whether two commits leave the same FreeCAD document: every object property after every call of the methods you name; delete cases for every kind of row, feature cases for every kind of board (H496), and how each kind is named, listed and shown (H497) | its README, H495's Result |
 | H503-polar-rows | where every board stands after Delete and Make Unique, for every kind of row, after undo and reopening; what moves a PolarPattern's copies in FreeCAD | its README |
 | H510-fit-vanish | a bundle's ops replayed op by op with every board's volume and box (a fit that dropped a board's slab) | H510's Result, worker/plane_fit.py `fit_stock` |
+| H509-render | how long Export > Render takes in Blender by samples, how the bookcase looks beside the window's own view, the window's frames meanwhile | its README |

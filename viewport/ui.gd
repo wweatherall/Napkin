@@ -340,7 +340,7 @@ func pick_group(index: int) -> void:
 
 func _make_export_button(row: Control) -> void:
 	"""The Export button and its arrow (H507), after Redo: click repeats the last pick (the drawing at first, D); the
-	arrow lists Drawing and cut list, 3D print, and the two that come later, greyed with their reason (G10)."""
+	arrow lists the export items, one that can't run greyed with its reason (G10)."""
 	var group := HBoxContainer.new()
 	group.add_theme_constant_override("separation", 0)
 	export_button = Button.new()
@@ -351,7 +351,7 @@ func _make_export_button(row: Control) -> void:
 	export_arrow.theme_type_variation = "SegmentArrow"
 	export_arrow.focus_mode = Control.FOCUS_NONE
 	export_arrow.set_meta("icon_scale", 0.45)
-	set_button_face(export_arrow, "arrow_down", "Export options", "Export: Drawing and cut list, 3D print, 3D model for a browser")
+	set_button_face(export_arrow, "arrow_down", "Export options", "Export: Drawing and cut list, 3D print, Render, 3D model for a browser")
 	export_arrow.pressed.connect(open_export_menu)
 	group.add_child(export_arrow)
 	row.add_child(group)
