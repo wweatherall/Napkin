@@ -1071,3 +1071,7 @@
 ### 2026-12-11 18:55 — H500 (claude, ca2c8248-8fda-414f-a296-d6b1f2cc5128, first submit)
 - **How was working on this job in our code base?** Clear brief; grep against main settled each point. The William bundle step (reproduce, fix or To-do) is the heavy part: one line saying feature wishes go straight to a To-do would save thought.
 - **Any improvements you can think of?** List which bundles are praise or questions in the brief, and give the replay a readable scroll/zoom summary so bundles can be reproduced without guessing.
+
+### 2026-12-11 19:23 — H487 (claude, 7245e608-1ef0-49e1-8791-9d68a0470d84, first submit)
+- **How was working on this job in our code base?** Parse gate counts Godot's 'resources still in use at exit' as a parse failure; it fired when presenter.gd lost its only use of a static (took long to bisect). Worker half of quick ran past the 10 min cap once under load.
+- **Any improvements you can think of?** Have parsecheck.sh print which static or const went unused, or ignore the exit-leak warning; the leak message gave no hint.
