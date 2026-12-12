@@ -1,4 +1,4 @@
-"""H481, H492, H493: every board kind and row kind answers the questions callers ask of it (worker-kinds.md).
+"""H481, H492, H493, H494: every board kind and row kind answers the questions callers ask of it (worker-kinds.md).
 
 A kind that doesn't answer fails here, loudly, not silently inside a model. Plain objects stand in for FreeCAD's."""
 import os
@@ -7,8 +7,9 @@ from types import SimpleNamespace as NS
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_load  # noqa: F401
-from board_kinds import (ArrayMember, BoardRef, DETACH_PLANS, GHOSTS, NOT_A_ROW, ROW_ANSWERS, STEPS,
-                         RowAnswers, board_kind, is_native_row, is_row, row_answers, row_kind)
+from board_kinds import (ArrayMember, BoardRef, DETACH_PLANS, GHOSTS, HOLDER_TYPES, NOT_A_ROW, ROW_ANSWERS, STEPS,
+                         UNIQUE_PLANS, RowAnswers, board_kind, is_native_row, is_row, row_answers, row_kind)
+from common import OpError
 from model import Model
 
 passed = failed = 0
@@ -118,6 +119,42 @@ for obj, method in ((external, "_detach_row_expressions"), (link.obj, "_detach_r
     kind = board_kind(obj)
     check(f"{kind} detaches with {method}", callable(getattr(Model, method, None))
           and len(calls) == 1 and calls[0] is obj)
+
+# Make unique: every kind names its method, or says it shares nothing, and the op calls the one it names.
+check("every board kind has a make-unique plan", set(UNIQUE_PLANS) == set(KINDS))
+check("only a link or a station can be made unique",
+      {k for k, v in UNIQUE_PLANS.items() if v is None} == {"body", "mirror"}, UNIQUE_PLANS)
+for obj in (plain.obj, link.obj, mirror.obj, *(station(k) for k in ("linear", "ortho", "point", "polar", "polar_link"))):
+    ref = BoardRef(None, obj)
+    plan = UNIQUE_PLANS[ref.kind]
+    calls = []
+    model = NS(body=lambda t, o=obj: o, pulled_pieces=lambda o: [], board=lambda t, r=ref: r,
+               assembly_of=lambda o: None, linked_instances=lambda o: [], doc=NS(recompute=lambda: None))
+    if plan is None:
+        try:
+            Model.op_make_unique(model, {"targets": ["b1"]})
+            check(f"{ref.kind} is refused", False)
+        except OpError as e:
+            check(f"{ref.kind} is refused", "isn't linked to anything" in str(e), e)
+        continue
+    setattr(model, plan, lambda r, targets, assembly, siblings: calls.append(r) or ["b1"])
+    made = Model.op_make_unique(model, {"targets": ["b1"]})
+    check(f"{ref.kind} is made unique by {plan}", callable(getattr(Model, plan, None)) and calls == [ref]
+          and made == ["b1"], (calls, made))
+saved_link = UNIQUE_PLANS.pop("link")
+try:
+    link.unique_plan
+    check("a board kind with no make-unique plan raises", False)
+except KeyError:
+    check("a board kind with no make-unique plan raises", True)
+finally:
+    UNIQUE_PLANS["link"] = saved_link
+
+# Holders: the groups and components that list a board, not the features and links that use it.
+holders = [NS(TypeId=t) for t in HOLDER_TYPES]
+held = BoardRef(None, NS(TypeId="PartDesign::Body", InList=[NS(TypeId="App::Link"), *holders, NS(TypeId="Part::Cut")]))
+check("a board's holders are its groups and components", held.holders == holders, held.holders)
+check("a loose board has no holder", BoardRef(None, NS(TypeId="PartDesign::Body", InList=[])).holders == [])
 
 print(f"BOARD KINDS TESTS: {passed} passed, {failed} failed", flush=True)
 sys.exit(1 if failed else 0)

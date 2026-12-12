@@ -6,7 +6,7 @@ component; array holders are `App::Placement` objects with expression-driven mem
 import json
 import FreeCAD as App
 import Part
-from board_kinds import is_array_assembly, outside_member_shape, row_answers, row_host
+from board_kinds import is_array_assembly, linear_row_of, outside_member_shape, row_answers, row_host
 from common import OpError, TOL, V, add_props, board_label, unit, vec
 from naming import set_label
 
@@ -546,323 +546,274 @@ class MoveActions:
 
     def op_make_unique(self, op):
         """Make unique (I28): the board gets its own copy of the shared features, so editing it no longer changes
-        its siblings. It keeps its place in an array (Q29)."""
-        from plane_fit import freeze_native_fit
-
+        its siblings. It keeps its place in an array (Q29). Its kind's `unique_plan` says which method makes it."""
         changed = []
         targets = dict.fromkeys(op["targets"])
         for t in op["targets"]:
             for piece in self.pulled_pieces(self.body(t)):
-                if self.board(piece).is_instance:
+                if self.board(piece).unique_plan:
                     targets.setdefault(piece.BodyId)
-        already_made = set()
         for t in targets:
-            if t in already_made:
+            if t in changed:            # made with its component's station
                 continue
-            link_ref = self.board(t)
-            link = link_ref.obj
-            if not link_ref.is_instance:
+            ref = self.board(t)
+            if ref.unique_plan is None:
                 raise OpError(f"'{t}' isn't linked to anything", about=[t])
-            dfn = link.LinkedObject
-            assembly = self.assembly_of(link)
-            siblings = self.linked_instances(link)
+            assembly = self.assembly_of(ref.obj)
+            siblings = self.linked_instances(ref.obj)
             self.doc.recompute()
-            if link_ref.is_station:
-                arr = link.arr
-                is_source = (arr.SSSource == t)
-                if link._part is not None:
-                    # Multi-Body component station: materialize every part in this station (cloned if in targets, linked if not).
-                    entry = link._entry
-                    aid = entry.get("assembly_id", "")
-                    aid_label = entry.get("assembly_label", "") or aid
-                    local_pl = self.draft_slot_local_placement(arr, link.slot_idx, entry)
-                    station_pl = arr.Placement.multiply(local_pl)
-                    station_index = link.SSArrayIndex
-                    st_name = entry.get("station", "")
-                    heirs = self.delete_draft_member(link, targets) if is_source else []
-                    made_objs = []
-                    for p in entry.get("parts", ()):
-                        if p.get("deleted"):
-                            continue
-                        sub = self.doc.getObject(p["body_name"])
-                        if sub is None:
-                            continue
-                        pl = station_pl.multiply(sub.Placement)
-                        pid = p["id"]
-                        if pid in targets:
-                            obj_p = self.doc.copyObject(sub, True)
-                            for g in list(obj_p.InList):
-                                if g.TypeId in ("App::DocumentObjectGroup", "App::Part"):
-                                    g.removeObject(obj_p)
-                            set_label(obj_p, p.get("label") or board_label(pid))
-                            obj_p.SSRole = "body"
-                            obj_p.BodyId = pid
-                            obj_p.ComponentName = ""
-                            obj_p.Visibility = True
-                            obj_p.Placement = pl
-                            if hasattr(getattr(obj_p, "Tip", None), "SSStock"):
-                                freeze_native_fit(obj_p.Tip)
-                                obj_p.Tip.SSTargetId = ""
-                                obj_p.Tip.SSFitResult = "Detached · shape kept"
-                                if hasattr(obj_p.Tip, "SSSourceBodyId"):
-                                    obj_p.Tip.SSSourceBodyId = ""
-                        else:
-                            obj_p = self.new_link(sub, pid, pl, array="" if is_source else arr.Name,
-                                                  index=0 if is_source else station_index)
-                            set_label(obj_p, p.get("label") or board_label(pid))
-                        for nm, val in dict(SSArray="" if is_source else arr.Name,
-                                            SSArrayIndex=0 if is_source else station_index,
-                                            SSArrayNudge=0.0).items():
-                            if hasattr(obj_p, nm):
-                                setattr(obj_p, nm, val)
-                            else:
-                                add_props(obj_p, **{nm: val})
-                        if not hasattr(obj_p, "SSHidden"):
-                            add_props(obj_p, SSHidden=False)
-                        obj_p.SSHidden = bool(p.get("hidden", False))
-                        if p.get("pulled_from"):
-                            if "SSPulledFrom" in obj_p.PropertiesList:
-                                obj_p.SSPulledFrom = p["pulled_from"]
-                            else:
-                                add_props(obj_p, SSPulledFrom=p["pulled_from"])
-                        if not is_source:
-                            self._bind_external_to_draft_row(obj_p, arr, station_index, st_name, extra_offset=sub.Placement.Base)
-                        made_objs.append(obj_p)
-                        if pid in targets:
-                            already_made.add(pid)
-                            changed.append(pid)
-                    if not is_source:
-                        entries = self.draft_entries(arr)
-                        for e in entries:
-                            if e.get("assembly_id") == aid:
-                                e["external"] = True
-                                break
-                        self._set_draft_entries(arr, entries)
-                        if row_answers(arr).point_stations and st_name:
-                            stations = arr.PointObject
-                            stations.Links = [v for v in stations.Links if v.Name != st_name]
-                    if aid and len(made_objs) >= 2:
-                        self.op_make_assembly({"targets": [o.BodyId for o in made_objs], "new_id": aid, "name": aid_label})
-                    continue
-                if link_ref.is_linear_station:
-                    # A56 Make Unique on LinearPattern: remove slot from pattern (merging gaps in Spacings)
-                    # and place a cloned standalone PartDesign::Body (without LinearPattern) in its former place.
-                    body = link_ref.row_host
-                    member_placement = link.Placement
-                    member_label = link.Label
-                    member_hidden = link.SSHidden
-                    member_index = link.SSArrayIndex
-                    member_nudge = link.SSArrayNudge
-                    member_pulled = link.SSPulledFrom
-                    slot_idx = link.slot_idx
-                    affected = set()
-                    stock = link_ref.upstream_shape()
-                    volume = stock.Volume
-                    for feature in self.post_pattern_pushes(body, arr):
-                        shape = outside_member_shape(stock, feature)
-                        new_volume = 0.0 if shape.isNull() else shape.Volume
-                        if abs(new_volume - volume) > 1e-3:
-                            affected.add(feature.SSOp)
-                        volume = new_volume
-                    # Clone Body, strip the cloned LinearPattern & RowAxis so the unique Body is a single solid.
-                    copy = self.doc.copyObject(body, True)
-                    for g in list(copy.InList):
-                        if g.TypeId == "App::DocumentObjectGroup":
-                            g.removeObject(copy)
-                    cloned_lp = next((o for o in copy.Group if getattr(o, "SSRole", "") == "array"), None)
-                    pushes = self.take_post_pattern_pushes(copy, cloned_lp) if cloned_lp is not None else ()
-                    if cloned_lp is not None:
-                        base_f = cloned_lp.BaseFeature
-                        cloned_ax = cloned_lp.Direction[0] if (cloned_lp.Direction and cloned_lp.Direction[0] is not None
-                                                               and cloned_lp.Direction[0].TypeId == "PartDesign::Line") else None
-                        copy.Tip = base_f
-                        copy.removeObject(cloned_lp)
-                        self.doc.removeObject(cloned_lp.Name)
-                        if cloned_ax is not None:
-                            copy.removeObject(cloned_ax)
-                            self.doc.removeObject(cloned_ax.Name)
-                        if base_f is not None:
-                            base_f.Visibility = True
-                    copy.AllowCompound = False
-                    set_label(copy, member_label)
-                    copy.SSRole = "body"
-                    copy.BodyId = t
-                    copy.ComponentName = ""
-                    copy.Visibility = True
-                    copy.Placement = member_placement
-                    self.restore_unique_pushes(copy, self._parent_placement(body).multiply(member_placement), pushes, affected)
-                    if assembly is not None and not is_array_assembly(assembly):
-                        assembly.addObject(copy)
-                    if member_pulled:
-                        if "SSPulledFrom" in copy.PropertiesList:
-                            copy.SSPulledFrom = member_pulled
-                        else:
-                            add_props(copy, SSPulledFrom=member_pulled)
-                    if hasattr(getattr(copy, "Tip", None), "SSStock"):
-                        freeze_native_fit(copy.Tip)
-                        copy.Tip.SSTargetId = ""
-                        copy.Tip.SSFitResult = "Detached · shape kept"
-                        if hasattr(copy.Tip, "SSSourceBodyId"):
-                            copy.Tip.SSSourceBodyId = ""
-                    if is_source:
-                        heirs = self.delete_draft_member(link, targets)
-                        heir = heirs[0] if heirs else None
-                    else:
-                        self._remove_linear_slot(arr, slot_idx, t, mark_key="external")
-                        heir = None
-                    array_name = "" if is_source else arr.Name
-                    for name, value in dict(SSArray=array_name, SSArrayIndex=0 if is_source else member_index,
-                                            SSArrayNudge=0.0 if is_source else member_nudge).items():
-                        if hasattr(copy, name):
-                            setattr(copy, name, value)
-                        else:
-                            add_props(copy, **{name: value})
-                    if not hasattr(copy, "SSHidden"):
-                        add_props(copy, SSHidden=False)
-                    copy.SSHidden = member_hidden
-                    if not is_source:
-                        self._bind_external_to_draft_row(copy, arr, member_index, nudge=member_nudge)
-                    elif assembly is not None and not is_array_assembly(assembly):
-                        self.bind_assembly_member(copy, assembly)
-                    successor = heir if heir is not None else (siblings[0] if siblings else None)
-                    if successor is not None and body.BodyId == t:
-                        body.BodyId = successor.BodyId
-                    changed.append(t)
-                    continue
-                member_placement = link.Placement
-                member_label = link.Label
-                member_hidden = link.SSHidden
-                member_index = link.SSArrayIndex
-                member_pulled = link.SSPulledFrom
-                heirs = self.delete_draft_member(link, targets) if is_source else []
-                heir = heirs[0] if heirs else None
-                copy = self.doc.copyObject(dfn, True)
-                for g in copy.InList:
-                    if g.TypeId == "App::DocumentObjectGroup":
-                        g.removeObject(copy)
-                set_label(copy, member_label)
-                copy.SSRole = "body"
-                copy.BodyId = t
-                copy.ComponentName = ""
-                copy.Visibility = True
-                copy.Placement = member_placement
-                if assembly is not None and not is_array_assembly(assembly):
-                    assembly.addObject(copy)
-                if member_pulled:
-                    if "SSPulledFrom" in copy.PropertiesList:
-                        copy.SSPulledFrom = member_pulled
-                    else:
-                        add_props(copy, SSPulledFrom=member_pulled)
-                if hasattr(getattr(copy, "Tip", None), "SSStock"):
-                    freeze_native_fit(copy.Tip)
-                    copy.Tip.SSTargetId = ""
-                    copy.Tip.SSFitResult = "Detached · shape kept"
-                    if hasattr(copy.Tip, "SSSourceBodyId"):
-                        copy.Tip.SSSourceBodyId = ""
-                array_name = "" if is_source else arr.Name
-                for name, value in dict(SSArray=array_name, SSArrayIndex=0 if is_source else member_index, SSArrayNudge=0.0).items():
-                    if hasattr(copy, name):
-                        setattr(copy, name, value)
-                    else:
-                        add_props(copy, **{name: value})
-                if not hasattr(copy, "SSHidden"):
-                    add_props(copy, SSHidden=False)
-                copy.SSHidden = member_hidden
-                if not is_source:
-                    entries = self.draft_entries(arr)
-                    st_name = ""
-                    for e in entries:
-                        if e.get("id") == t:
-                            e["external"] = True
-                            st_name = e.get("station", "")
-                            break
-                    self._set_draft_entries(arr, entries)
-                    if row_answers(arr).point_stations and st_name:
-                        stations = arr.PointObject
-                        stations.Links = [v for v in stations.Links if v.Name != st_name]
-                    self._bind_external_to_draft_row(copy, arr, member_index, st_name)
-                elif assembly is not None and not is_array_assembly(assembly):
-                    self.bind_assembly_member(copy, assembly)
-                successor = heir if heir is not None else (siblings[0] if siblings else None)
-                if successor is not None and dfn.BodyId == t:
-                    dfn.BodyId = successor.BodyId
-                if hasattr(getattr(dfn, "Tip", None), "SSStock") and getattr(dfn.Tip, "SSSourceBodyId", "") == t:
-                    dfn.Tip.SSSourceBodyId = successor.BodyId if successor is not None else ""
-                    if successor is None:
-                        dfn.Tip.SSTargetId = ""
-                changed.append(t)
-                continue
-            heirs = self.promote_row_sources(link, targets)
-            heir = heirs[0] if heirs else None
-            copy = self.doc.copyObject(dfn, True)
-            for g in copy.InList:
-                if g.TypeId == "App::DocumentObjectGroup":
-                    g.removeObject(copy)
-            set_label(copy, link.Label)
-            copy.SSRole = "body"
-            copy.BodyId = t
-            copy.ComponentName = ""
-            copy.Visibility = True
-            copy.Placement = link.Placement
-            if assembly is not None:
-                assembly.removeObject(link)
-                assembly.addObject(copy)
-            if parent := getattr(link, "SSPulledFrom", ""):
-                if "SSPulledFrom" in copy.PropertiesList:
-                    copy.SSPulledFrom = parent
-                else:
-                    add_props(copy, SSPulledFrom=parent)
-            if hasattr(getattr(copy, "Tip", None), "SSStock"):
-                freeze_native_fit(copy.Tip)
-                copy.Tip.SSTargetId = ""
-                copy.Tip.SSFitResult = "Detached · shape kept"
-                if hasattr(copy.Tip, "SSSourceBodyId"):
-                    copy.Tip.SSSourceBodyId = ""
-            array = getattr(link, "SSArray", "")
-            index = int(getattr(link, "SSArrayIndex", 0))
-            nudge = float(getattr(link, "SSArrayNudge", 0.0))
-            for name, value in dict(SSArray=array, SSArrayIndex=index, SSArrayNudge=nudge).items():
-                if hasattr(copy, name):
-                    setattr(copy, name, value)
-                else:
-                    add_props(copy, **{name: value})
-            if not hasattr(copy, "SSHidden"):           # (a definition from a file older than T28)
-                add_props(copy, SSHidden=False)
-            copy.SSHidden = bool(getattr(link, "SSHidden", False))
-            if array:
-                arr_obj = self.doc.getObject(array)
-                if row_answers(arr_obj).native:
-                    entries = self.draft_entries(arr_obj)
-                    st_name = ""
-                    for e in entries:
-                        if e.get("id") == t:
-                            e["external"] = True
-                            e["nudged"] = False
-                            st_name = e.get("station", "")
-                            break
-                    self._set_draft_entries(arr_obj, entries)
-                    self._bind_external_to_draft_row(copy, arr_obj, index, st_name, nudge=nudge)
-                else:
-                    self.array_follow(copy, arr_obj, index, nudge=nudge)
-            else:
-                self.bind_assembly_member(copy, assembly)
-            for wrapper in link.InList:
-                if getattr(wrapper, "SSRole", "") == "mirror-input":
-                    wrapper.Links = [copy]
-            link.BodyId = ""
-            link.SSRole = "unique-replaced"
-            if getattr(assembly, "SSAnchor", "") == t:
-                self.place_assembly(assembly, t)
-            self.doc.removeObject(link.Name)
-            successor = heir if heir is not None else (siblings[0] if siblings else None)
-            if successor is not None and dfn.BodyId == t:
-                dfn.BodyId = successor.BodyId
-            if hasattr(getattr(dfn, "Tip", None), "SSStock") and getattr(dfn.Tip, "SSSourceBodyId", "") == t:
-                dfn.Tip.SSSourceBodyId = successor.BodyId if successor is not None else ""
-                if successor is None:
-                    dfn.Tip.SSTargetId = ""
-            changed.append(t)
+            changed += getattr(self, ref.unique_plan)(ref, targets, assembly, siblings)
         return changed
+
+    # ---------- Make unique, one method per plan (board_kinds.UNIQUE_PLANS) ----------
+    # Each takes the board, all the op's targets, the board's assembly and its linked siblings (both read before
+    # anything changes), and returns the BodyIds it made unique.
+
+    def _unique_draft_station(self, ref, targets, assembly, siblings):
+        """A station whose board is the row's shared definition: the row gives up the slot and a copy of the
+        definition stands there, still bound to the row."""
+        link, arr, t = ref.obj, ref.obj.arr, ref.id
+        if link._part is not None:
+            return self._unique_component_station(ref, targets)
+        is_source = arr.SSSource == t
+        dfn = link.LinkedObject
+        placement, label, hidden = link.Placement, link.Label, link.SSHidden
+        index, pulled = link.SSArrayIndex, link.SSPulledFrom
+        heirs = self.delete_draft_member(link, targets) if is_source else []
+        copy = self._clone_board(dfn)
+        self._name_board(copy, t, label, placement)
+        if assembly is not None and not is_array_assembly(assembly):
+            assembly.addObject(copy)
+        if pulled:
+            self._set_or_add(copy, SSPulledFrom=pulled)
+        self._drop_cloned_fit(copy)
+        self._set_or_add(copy, SSArray="" if is_source else arr.Name, SSArrayIndex=0 if is_source else index,
+                         SSArrayNudge=0.0, SSHidden=hidden)
+        if not is_source:
+            entries = self.draft_entries(arr)
+            station = self._mark_external(entries, "id", t)
+            self._set_draft_entries(arr, entries)
+            self._drop_station_point(arr, station)
+            self._bind_external_to_draft_row(copy, arr, index, station)
+        elif assembly is not None and not is_array_assembly(assembly):
+            self.bind_assembly_member(copy, assembly)
+        self._hand_over_definition(dfn, t, heirs, siblings)
+        return [t]
+
+    def _unique_component_station(self, ref, targets):
+        """A station of a multi-Body component: every part in it becomes its own board, a copy of the part if it is
+        a target and a link to it if not."""
+        link, arr, t = ref.obj, ref.obj.arr, ref.id
+        is_source = arr.SSSource == t
+        entry = link._entry
+        aid = entry.get("assembly_id", "")
+        station_pl = arr.Placement.multiply(self.draft_slot_local_placement(arr, link.slot_idx, entry))
+        array, index = ("", 0) if is_source else (arr.Name, link.SSArrayIndex)
+        station = entry.get("station", "")
+        if is_source:
+            self.delete_draft_member(link, targets)
+        made, changed = [], []
+        for p in entry.get("parts", ()):
+            if p.get("deleted"):
+                continue
+            sub = self.doc.getObject(p["body_name"])
+            if sub is None:
+                continue
+            pid, placement = p["id"], station_pl.multiply(sub.Placement)
+            label = p.get("label") or board_label(pid)
+            if pid in targets:
+                piece = self._clone_board(sub)
+                self._name_board(piece, pid, label, placement)
+                self._drop_cloned_fit(piece)
+                changed.append(pid)
+            else:
+                piece = self.new_link(sub, pid, placement, array=array, index=index)
+                set_label(piece, label)
+            self._set_or_add(piece, SSArray=array, SSArrayIndex=index, SSArrayNudge=0.0,
+                             SSHidden=bool(p.get("hidden", False)))
+            if p.get("pulled_from"):
+                self._set_or_add(piece, SSPulledFrom=p["pulled_from"])
+            if not is_source:
+                self._bind_external_to_draft_row(piece, arr, index, station, extra_offset=sub.Placement.Base)
+            made.append(piece)
+        if not is_source:
+            entries = self.draft_entries(arr)
+            self._mark_external(entries, "assembly_id", aid)
+            self._set_draft_entries(arr, entries)
+            self._drop_station_point(arr, station)
+        if aid and len(made) >= 2:
+            self.op_make_assembly({"targets": [o.BodyId for o in made], "new_id": aid,
+                                   "name": entry.get("assembly_label", "") or aid})
+        return changed
+
+    def _unique_linear_station(self, ref, targets, assembly, siblings):
+        """A56, a LinearPattern station: the slot leaves the pattern (merging its gaps in Spacings) and a copy of
+        the host Body without the pattern stands in its place."""
+        link, arr, t = ref.obj, ref.obj.arr, ref.id
+        is_source = arr.SSSource == t
+        body = ref.row_host
+        placement, label, hidden = link.Placement, link.Label, link.SSHidden
+        index, nudge, pulled = link.SSArrayIndex, link.SSArrayNudge, link.SSPulledFrom
+        affected = set()
+        stock = ref.upstream_shape()
+        volume = stock.Volume
+        for feature in self.post_pattern_pushes(body, arr):
+            shape = outside_member_shape(stock, feature)
+            new_volume = 0.0 if shape.isNull() else shape.Volume
+            if abs(new_volume - volume) > 1e-3:
+                affected.add(feature.SSOp)
+            volume = new_volume
+        copy = self._clone_board(body)
+        pushes = self._strip_cloned_pattern(copy)
+        copy.AllowCompound = False
+        self._name_board(copy, t, label, placement)
+        self.restore_unique_pushes(copy, self._parent_placement(body).multiply(placement), pushes, affected)
+        if assembly is not None and not is_array_assembly(assembly):
+            assembly.addObject(copy)
+        if pulled:
+            self._set_or_add(copy, SSPulledFrom=pulled)
+        self._drop_cloned_fit(copy)
+        heirs = []
+        if is_source:
+            heirs = self.delete_draft_member(link, targets)
+        else:
+            self._remove_linear_slot(arr, link.slot_idx, t, mark_key="external")
+        self._set_or_add(copy, SSArray="" if is_source else arr.Name, SSArrayIndex=0 if is_source else index,
+                         SSArrayNudge=0.0 if is_source else nudge, SSHidden=hidden)
+        if not is_source:
+            self._bind_external_to_draft_row(copy, arr, index, nudge=nudge)
+        elif assembly is not None and not is_array_assembly(assembly):
+            self.bind_assembly_member(copy, assembly)
+        successor = next(iter(heirs or siblings), None)
+        if successor is not None and body.BodyId == t:
+            body.BodyId = successor.BodyId
+        return [t]
+
+    def _unique_link(self, ref, targets, assembly, siblings):
+        """A linked copy: a copy of its definition replaces the link, in its assembly, row and mirrors."""
+        link, t = ref.obj, ref.id
+        dfn = link.LinkedObject
+        heirs = self.promote_row_sources(link, targets)
+        copy = self._clone_board(dfn)
+        self._name_board(copy, t, link.Label, link.Placement)
+        if assembly is not None:
+            assembly.removeObject(link)
+            assembly.addObject(copy)
+        if parent := getattr(link, "SSPulledFrom", ""):
+            self._set_or_add(copy, SSPulledFrom=parent)
+        self._drop_cloned_fit(copy)
+        array = getattr(link, "SSArray", "")
+        index = int(getattr(link, "SSArrayIndex", 0))
+        nudge = float(getattr(link, "SSArrayNudge", 0.0))
+        self._set_or_add(copy, SSArray=array, SSArrayIndex=index, SSArrayNudge=nudge,
+                         SSHidden=bool(getattr(link, "SSHidden", False)))
+        if array:
+            arr = self.doc.getObject(array)
+            if row_answers(arr).native:
+                entries = self.draft_entries(arr)
+                station = self._mark_external(entries, "id", t, nudged=False)
+                self._set_draft_entries(arr, entries)
+                self._bind_external_to_draft_row(copy, arr, index, station, nudge=nudge)
+            else:
+                self.array_follow(copy, arr, index, nudge=nudge)
+        else:
+            self.bind_assembly_member(copy, assembly)
+        for wrapper in link.InList:
+            if getattr(wrapper, "SSRole", "") == "mirror-input":
+                wrapper.Links = [copy]
+        link.BodyId = ""
+        link.SSRole = "unique-replaced"
+        if getattr(assembly, "SSAnchor", "") == t:
+            self.place_assembly(assembly, t)
+        self.doc.removeObject(link.Name)
+        self._hand_over_definition(dfn, t, heirs, siblings)
+        return [t]
+
+    # ---------- What the make-unique plans share ----------
+
+    def _clone_board(self, source):
+        """A copy of a board's Body and everything it is built from, in no group or component."""
+        copy = self.doc.copyObject(source, True)
+        for holder in self.board(copy).holders:
+            holder.removeObject(copy)
+        return copy
+
+    def _name_board(self, copy, bid, label, placement):
+        """Make a cloned Body the board `bid`."""
+        set_label(copy, label)
+        copy.SSRole = "body"
+        copy.BodyId = bid
+        copy.ComponentName = ""
+        copy.Visibility = True
+        copy.Placement = placement
+
+    def _strip_cloned_pattern(self, copy):
+        """Take the LinearPattern and its axis out of a cloned row Body, so it is a single solid; returns the
+        pushes that came after the pattern."""
+        lp = linear_row_of(copy)
+        if lp is None:
+            return ()
+        pushes = self.take_post_pattern_pushes(copy, lp)
+        base = lp.BaseFeature
+        axis = lp.Direction[0] if lp.Direction else None
+        copy.Tip = base
+        copy.removeObject(lp)
+        self.doc.removeObject(lp.Name)
+        if axis is not None and axis.TypeId == "PartDesign::Line":
+            copy.removeObject(axis)
+            self.doc.removeObject(axis.Name)
+        if base is not None:
+            base.Visibility = True
+        return pushes
+
+    @staticmethod
+    def _set_or_add(obj, **props):
+        """Set Napkin properties, adding any the object lacks (a definition from a file older than T28)."""
+        for name, value in props.items():
+            if hasattr(obj, name):
+                setattr(obj, name, value)
+            else:
+                add_props(obj, **{name: value})
+
+    @staticmethod
+    def _drop_cloned_fit(copy):
+        """A fitted board's copy keeps its shape and stops following the fit."""
+        from plane_fit import freeze_native_fit
+
+        tip = getattr(copy, "Tip", None)
+        if hasattr(tip, "SSStock"):
+            freeze_native_fit(tip)
+            tip.SSTargetId = ""
+            tip.SSFitResult = "Detached · shape kept"
+            if hasattr(tip, "SSSourceBodyId"):
+                tip.SSSourceBodyId = ""
+
+    @staticmethod
+    def _mark_external(entries, key, value, **marks):
+        """Mark the row entry whose `key` is `value` as standing outside the row; returns its station's name."""
+        for entry in entries:
+            if entry.get(key) == value:
+                entry.update(external=True, **marks)
+                return entry.get("station", "")
+        return ""
+
+    @staticmethod
+    def _drop_station_point(arr, station):
+        if row_answers(arr).point_stations and station:
+            stations = arr.PointObject
+            stations.Links = [v for v in stations.Links if v.Name != station]
+
+    @staticmethod
+    def _hand_over_definition(dfn, bid, heirs, siblings):
+        """The shared definition answers to a surviving copy once board `bid` has its own."""
+        successor = next(iter(heirs or siblings), None)
+        if successor is not None and dfn.BodyId == bid:
+            dfn.BodyId = successor.BodyId
+        tip = getattr(dfn, "Tip", None)
+        if hasattr(tip, "SSStock") and getattr(tip, "SSSourceBodyId", "") == bid:
+            tip.SSSourceBodyId = successor.BodyId if successor is not None else ""
+            if successor is None:
+                tip.SSTargetId = ""
 
     def move_selection(self, op):
         members = {t: self.body(t) for t in op["targets"]}

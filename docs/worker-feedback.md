@@ -1085,3 +1085,7 @@
 ### 2026-12-11 19:38 — H488 (claude, 5465a7c4-4fe7-4454-a83f-8fb2075a304a, first submit)
 - **How was working on this job in our code base?** Brief was clear; the grid.gd pattern from H487 made this quick. Recorded suites not run.
 - **Any improvements you can think of?** Handoff doc location and Response format are only discoverable by reading a past branch; a template in BOARD.md would save a few steps.
+
+### 2026-12-11 19:54 — H494 (claude, bad6f233-a861-4117-876f-a15f18536537, first submit)
+- **How was working on this job in our code base?** The brief was clear, and H493's response showed how to count and what to compare. Comparing old and new took most of the effort.
+- **Any improvements you can think of?** A tool that runs a scenario list on two commits and compares every object property afterwards would serve H495-H497: matching pass counts can hide a changed model. The scenarios have no make_unique on a polar row.
