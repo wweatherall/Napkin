@@ -214,6 +214,28 @@ class Model(*action_mixins()):
         return [float(sp[k]) if (k < len(sp) and sp[k] >= 0.0) else g_def for k in range(occ - 1)]
 
     @staticmethod
+    def polar_row_step(arr):
+        """Degrees from one slot of a polar row to the next: a PolarPattern's Offset in Spacing mode, else its (or the
+        Draft array's) Angle shared out; a full circle's last copy stops one step short of the first."""
+        if str(getattr(arr, "Mode", "Extent")) == "Spacing":
+            return float(arr.Offset.Value)
+        n = int(getattr(arr, row_answers(arr).count_property, 1))
+        if n <= 1:
+            return float(getattr(arr, "SSStepAngle", 0.0))
+        raw = getattr(arr, "Angle", 0.0)
+        angle = float(raw.Value) if hasattr(raw, "Value") else float(raw)
+        return angle / n if abs(abs(angle) - 360.0) < 1e-6 else angle / (n - 1)
+
+    @classmethod
+    def polar_slot_angle(cls, arr, slot_idx):
+        """Degrees from a polar row's first board to slot `slot_idx`. Only Spacing mode reads Spacings (-1: the Offset)."""
+        step = cls.polar_row_step(arr)
+        if str(getattr(arr, "Mode", "Extent")) != "Spacing":
+            return step * slot_idx
+        sp = list(arr.Spacings)
+        return sum(step if k >= len(sp) or sp[k] == -1.0 else float(sp[k]) for k in range(slot_idx))
+
+    @staticmethod
     def is_array_member(obj):
         return isinstance(obj, ArrayMember)
 
@@ -298,16 +320,7 @@ class Model(*action_mixins()):
         """Slot placement in `arr`'s local frame (before `arr.Placement`)."""
         answers = row_answers(arr)
         if answers.step == "turn":
-            n = max(int(getattr(arr, answers.count_property, 1)), 1)
-            raw_angle = getattr(arr, "Angle", 0.0)
-            angle = float(raw_angle.Value) if hasattr(raw_angle, "Value") else float(raw_angle)
-            if n <= 1:
-                step_deg = 0.0
-            elif abs(abs(angle) - 360.0) < 1e-6:
-                step_deg = angle / n
-            else:
-                step_deg = angle / (n - 1)
-            slot_angle = step_deg * slot_idx
+            slot_angle = self.polar_slot_angle(arr, slot_idx)
             if answers.on_host:
                 ax_obj = arr.Axis[0] if getattr(arr, "Axis", None) else None
                 local_centre = V(ax_obj.Placement.Base) if ax_obj is not None else V()

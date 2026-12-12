@@ -611,7 +611,7 @@ class MoveActions:
         array, index = ("", 0) if is_source else (arr.Name, link.SSArrayIndex)
         station = entry.get("station", "")
         if is_source:
-            self.delete_draft_member(link, targets)
+            self.delete_draft_member(link, [*targets, *(p["id"] for p in entry.get("parts", ()))])   # the whole station
         made, changed = [], []
         for p in entry.get("parts", ()):
             if p.get("deleted"):
@@ -629,6 +629,10 @@ class MoveActions:
             else:
                 piece = self.new_link(sub, pid, placement, array=array, index=index)
                 set_label(piece, label)
+                if row_answers(arr).step == "turn":
+                    # A link answers for its source's properties, so without its own the links to one part share an
+                    # offset from their assemblies; in a turned row each one's differs.
+                    add_props(piece, SSAssemblyOffset=V())
             self._set_or_add(piece, SSArray=array, SSArrayIndex=index, SSArrayNudge=0.0,
                              SSHidden=bool(p.get("hidden", False)))
             if p.get("pulled_from"):
@@ -646,9 +650,9 @@ class MoveActions:
                                    "name": entry.get("assembly_label", "") or aid})
         return changed
 
-    def _unique_linear_station(self, ref, targets, assembly, siblings):
-        """A56, a LinearPattern station: the slot leaves the pattern (merging its gaps in Spacings) and a copy of
-        the host Body without the pattern stands in its place."""
+    def _unique_pattern_station(self, ref, targets, assembly, siblings):
+        """A56, a LinearPattern or PolarPattern station: the slot leaves the pattern (merging its gaps in Spacings) and
+        a copy of the host Body without the pattern stands in its place."""
         link, arr, t = ref.obj, ref.obj.arr, ref.id
         is_source = arr.SSSource == t
         body = ref.row_host
@@ -677,7 +681,7 @@ class MoveActions:
         if is_source:
             heirs = self.delete_draft_member(link, targets)
         else:
-            self._remove_linear_slot(arr, link.slot_idx, t, mark_key="external")
+            getattr(self, row_answers(arr).vacate)(arr, link.slot_idx, t, mark_key="external")
         self._set_or_add(copy, SSArray="" if is_source else arr.Name, SSArrayIndex=0 if is_source else index,
                          SSArrayNudge=0.0 if is_source else nudge, SSHidden=hidden)
         if not is_source:
@@ -748,14 +752,15 @@ class MoveActions:
         copy.Placement = placement
 
     def _strip_cloned_pattern(self, copy):
-        """Take the LinearPattern and its axis out of a cloned row Body, so it is a single solid; returns the
+        """Take the row's pattern and its axis out of a cloned row Body, so it is a single solid; returns the
         pushes that came after the pattern."""
         lp = linear_row_of(copy)
         if lp is None:
             return ()
         pushes = self.take_post_pattern_pushes(copy, lp)
         base = lp.BaseFeature
-        axis = lp.Direction[0] if lp.Direction else None
+        line = lp.Axis if row_answers(lp).step == "turn" else lp.Direction
+        axis = line[0] if line else None
         copy.Tip = base
         copy.removeObject(lp)
         self.doc.removeObject(lp.Name)

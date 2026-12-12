@@ -53,6 +53,8 @@ def expressions(obj):
 def editable(obj, prop):
     if prop in PROTECTED or prop.startswith('SS'):
         return False
+    if prop == 'Angle' and row_kind(obj) == 'polar':
+        return True   # FreeCAD locks it in Spacing mode (a slot missing); spread_polar_row lays the copies out from it
     try:
         if 'ReadOnly' in obj.getEditorMode(prop) or 'ReadOnly' in obj.getPropertyStatus(prop):
             return False
@@ -961,9 +963,7 @@ def apply(model, op):
             if row_kind(obj) == 'linear' and path in ('Offset', 'Length'):
                 model._rebuild_linear_spacings(obj)
             elif row_kind(obj) in ('polar', 'polar_link') and path == 'Angle' and hasattr(obj, 'SSStepAngle'):
-                n = model.row_total_count(obj)
-                if n > 1:
-                    obj.SSStepAngle = value / n if abs(abs(value) - 360.0) < 1e-6 else value / (n - 1)
+                model.spread_polar_row(obj, value)
         elif len(parts) == 3:  # placement translation; reassign the native Placement
             place = getattr(obj, parts[0])
             vector = place.Base
