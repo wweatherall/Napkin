@@ -35630,6 +35630,194 @@
       "unresolved_read_paths": 1
     },
     {
+      "job": "H479",
+      "merge_date": "2026-12-11",
+      "merge_commit": "a665a779cbbf7aed93571b0acd4013a2ceea4895",
+      "agent": "codex + claude",
+      "model": "gpt-6.2-sol + claude-sonnet-5-5",
+      "kind": "viewport tool",
+      "files_changed": {
+        "BOARD.md": 7,
+        "docs/dependency-map.md": 4,
+        "docs/handoff-archive.md": 61,
+        "docs/handoff/H479-retire-main-forwarders.md": 32,
+        "docs/protocol.md": 2,
+        "docs/worker-feedback.md": 3,
+        "viewport/CLAUDE.md": 9,
+        "viewport/keys.gd": 8,
+        "viewport/live_preferences.gd": 2,
+        "viewport/main.gd": 236,
+        "viewport/measure_box.gd": 19,
+        "viewport/menus.gd": 19,
+        "viewport/presenter.gd": 2,
+        "viewport/save_prompts.gd": 34,
+        "viewport/test_reconcile.gd": 24,
+        "viewport/test_tool_context.gd": 54,
+        "viewport/tests/harness.gd": 25,
+        "viewport/tests/quick/arc.gd": 58,
+        "viewport/tests/quick/assembly.gd": 30,
+        "viewport/tests/quick/assembly_row.gd": 24,
+        "viewport/tests/quick/circle.gd": 20,
+        "viewport/tests/quick/connect.gd": 24,
+        "viewport/tests/quick/curve.gd": 14,
+        "viewport/tests/quick/faces.gd": 2,
+        "viewport/tests/quick/feedback.gd": 2,
+        "viewport/tests/quick/fillet.gd": 50,
+        "viewport/tests/quick/groups.gd": 22,
+        "viewport/tests/quick/guides.gd": 12,
+        "viewport/tests/quick/hide.gd": 10,
+        "viewport/tests/quick/hole_tool.gd": 26,
+        "viewport/tests/quick/line.gd": 72,
+        "viewport/tests/quick/linked.gd": 58,
+        "viewport/tests/quick/mirrorgroup.gd": 12,
+        "viewport/tests/quick/model_history_panel.gd": 6,
+        "viewport/tests/quick/model_history_rail.gd": 8,
+        "viewport/tests/quick/models.gd": 6,
+        "viewport/tests/quick/move.gd": 150,
+        "viewport/tests/quick/outside_save.gd": 36,
+        "viewport/tests/quick/polygon.gd": 42,
+        "viewport/tests/quick/preferences.gd": 42,
+        "viewport/tests/quick/press.gd": 12,
+        "viewport/tests/quick/profiles.gd": 8,
+        "viewport/tests/quick/properties.gd": 202,
+        "viewport/tests/quick/protocol.gd": 2,
+        "viewport/tests/quick/push.gd": 66,
+        "viewport/tests/quick/rect.gd": 68,
+        "viewport/tests/quick/reject.gd": 12,
+        "viewport/tests/quick/rotate.gd": 10,
+        "viewport/tests/quick/save_failure.gd": 12,
+        "viewport/tests/quick/selection.gd": 90,
+        "viewport/tests/quick/small.gd": 44,
+        "viewport/tests/quick/snap_grid.gd": 8,
+        "viewport/tests/quick/solid_tools.gd": 16,
+        "viewport/tests/quick/status_line.gd": 28,
+        "viewport/tests/quick/ties.gd": 16,
+        "viewport/tests/quick/tilt.gd": 16,
+        "viewport/tests/quick/undo.gd": 26,
+        "viewport/tests/quick/units.gd": 128,
+        "viewport/tests/quick/variants.gd": 14,
+        "viewport/tests/quick/worker.gd": 2,
+        "viewport/tests/quick_runner.gd": 2,
+        "viewport/tests/suites/breath.gd": 16,
+        "viewport/tests/suites/face.gd": 2,
+        "viewport/tests/suites/fx.gd": 4,
+        "viewport/tests/suites/heavy.gd": 6,
+        "viewport/tests/suites/hole.gd": 2,
+        "viewport/tests/suites/infer.gd": 2,
+        "viewport/tests/suites/join.gd": 8,
+        "viewport/tests/suites/lifecycle.gd": 12,
+        "viewport/tests/suites/mirror.gd": 4,
+        "viewport/tests/suites/model.gd": 2,
+        "viewport/tests/suites/move.gd": 2,
+        "viewport/tests/suites/orbit.gd": 2,
+        "viewport/tests/suites/perf.gd": 16,
+        "viewport/tests/suites/reject.gd": 12,
+        "viewport/tests/suites/shell.gd": 18,
+        "viewport/tests/suites/snap.gd": 14,
+        "viewport/tests/suites/undo.gd": 22,
+        "viewport/tests/worker_data.gd": 11,
+        "viewport/ui.gd": 26,
+        "viewport/worker_process.gd": 4
+      },
+      "changed_file_count": 81,
+      "lines_changed": 2234,
+      "sessions": [
+        {
+          "agent": "codex",
+          "session": "01a2671b-6d8f-7ae1-814b-0a69bfbe95a4",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797026187.995497,
+          "ended": 1797032015.1676311
+        },
+        {
+          "agent": "claude",
+          "session": "7d2c2c08-17e5-4beb-8664-df57b18114bd",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 2,
+          "started": 1797032653.676163,
+          "ended": 1797033714.865039
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "docs/dependency-map.md",
+        "docs/proposals/architecture-plan.md",
+        "docs/protocol.md",
+        "probes/README.md",
+        "tools/SUBMIT_JOB.py",
+        "tools/compare_suites.py",
+        "tools/dependency_map.py",
+        "tools/fulltest.sh",
+        "tools/job.py",
+        "tools/quicktest.sh",
+        "viewport/CLAUDE.md",
+        "viewport/camera_rig.gd",
+        "viewport/document.gd",
+        "viewport/feedback.gd",
+        "viewport/keys.gd",
+        "viewport/main.gd",
+        "viewport/measure_box.gd",
+        "viewport/menus.gd",
+        "viewport/presenter.gd",
+        "viewport/rejections.gd",
+        "viewport/test_reconcile.gd",
+        "viewport/test_tool_context.gd",
+        "viewport/tests.gd",
+        "viewport/tests/harness.gd",
+        "viewport/tests/worker_data.gd",
+        "viewport/tool_context.gd",
+        "viewport/tool_geometry.gd",
+        "viewport/ui.gd",
+        "viewport/worker_process.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 19,
+          "unique": 3188,
+          "repeated": 2947
+        },
+        "tests": {
+          "files": 5,
+          "unique": 443,
+          "repeated": 7
+        },
+        "docs": {
+          "files": 6,
+          "unique": 498,
+          "repeated": 3
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 2101,
+      "searches_with_unattributed_output": 132,
+      "tokens_before_first_edit": 775330,
+      "tokens_total": 23385523,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 80,
+        "search": 187,
+        "edit": 54,
+        "other": 289
+      },
+      "models": [
+        "gpt-6.2-sol",
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 3
+    },
+    {
       "job": "H480",
       "merge_date": "2026-12-11",
       "merge_commit": "e3ee1883398cda7598a45b4f65b5cf395398fbe6",
@@ -35956,6 +36144,94 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 2
+    },
+    {
+      "job": "H492",
+      "merge_date": "2026-12-11",
+      "merge_commit": "036188ea0abd58e1ece2795258b8ee719f1ce961",
+      "agent": "claude",
+      "model": "claude-opus-5-5",
+      "kind": "worker op",
+      "files_changed": {
+        "BOARD.md": 3,
+        "docs/follow-ups.md": 3,
+        "docs/handoff-archive.md": 75,
+        "docs/handoff/H492-kinds-col1-rest.md": 26,
+        "docs/worker-feedback.md": 4,
+        "worker/assembly.py": 14,
+        "worker/board_kinds.py": 104,
+        "worker/model.py": 73,
+        "worker/rows.py": 335,
+        "worker/test_board_kinds.py": 47
+      },
+      "changed_file_count": 10,
+      "lines_changed": 684,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "87cc51e0-a771-412e-82da-d1e23c178810",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797031365.2328992,
+          "ended": 1797032648.350805
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "docs/proposals/worker-kinds.md",
+        "docs/testing.md",
+        "tools/RUN_ONE_TEST.sh",
+        "tools/TEST_YOUR_CODE_THOROUGHLY.sh",
+        "tools/fulltest.sh",
+        "worker/assembly.py",
+        "worker/board_kinds.py",
+        "worker/model.py",
+        "worker/move.py",
+        "worker/rows.py",
+        "worker/test_board_kinds.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 8,
+          "unique": 2566,
+          "repeated": 1695
+        },
+        "tests": {
+          "files": 1,
+          "unique": 108,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 3,
+          "unique": 101,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 75,
+      "searches_with_unattributed_output": 38,
+      "tokens_before_first_edit": 1252774,
+      "tokens_total": 7035667,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 36,
+        "search": 46,
+        "edit": 8,
+        "other": 54
+      },
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
