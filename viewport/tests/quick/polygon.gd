@@ -1,5 +1,6 @@
 extends RefCounted
 ## T84: the Polygon button, its side count, real gestures, exact Push/Pull, and who gets keys before a gesture.
+const Profiles := preload("res://profiles.gd")
 const Main := preload("res://main.gd")
 const Geo := preload("res://tool_geometry.gd")
 const Harness := preload("res://tests/harness.gd")
@@ -34,7 +35,7 @@ func run() -> void:
 	var op: Dictionary = m.doc.ops.back() if not m.doc.ops.is_empty() else {}
 	harness._ok("press-drag-release makes a 6-sided polygon of radius 40 with a corner toward the cursor", op.get("type") == "polygon"
 		and op.get("sides") == 6 and is_equal_approx(op.get("radius", 0.0), 40.0) and Vector3(op.x[0], op.x[1], op.x[2]).is_equal_approx(Vector3(1, 0, 0)), op)
-	harness._ok("its draft has six corners", m.pres.rects.get(harness.id("r1"), {}).get("pts", []).size() == 6, m.pres.rects.keys())
+	harness._ok("its draft has six corners", m.pres.profiles.rects.get(harness.id("r1"), {}).get("pts", []).size() == 6, m.pres.profiles.rects.keys())
 	await harness._wait_confirm()
 	await _check_replay(harness.id("r1"))
 	await harness._push(Vector3.ZERO, Vector3(0, 0, 60), "100")
@@ -135,28 +136,28 @@ func run() -> void:
 func _check_replay(id: String) -> void:
 	var presenter = m.pres
 	var document = m.doc
-	var gesture: Dictionary = presenter.rects.get(id, {})
+	var gesture: Dictionary = presenter.profiles.rects.get(id, {})
 	var replayed: Array[Node3D] = []
-	var watch := func(_steps: Array, _key: String, _prefix: String): replayed.append(presenter.drafts.get(id))
+	var watch := func(_steps: Array, _key: String, _prefix: String): replayed.append(presenter.draft_layer.drafts.get(id))
 	document.predictions_restored.connect(watch)
 	m.undo()
 	await harness._wait_confirm()
-	harness._ok("undo removes the loose polygon", presenter.rects.is_empty(), presenter.rects.keys())
-	presenter._states.clear()
-	presenter._state_lru.clear()
+	harness._ok("undo removes the loose polygon", presenter.profiles.rects.is_empty(), presenter.profiles.rects.keys())
+	presenter.board_view._states.clear()
+	presenter.board_view._state_lru.clear()
 	m.redo()
 	harness._ok("Polygon redo immediately replays the gesture draft on a cache miss",
-		not gesture.is_empty() and presenter.rects.get(id) == gesture and presenter.drafts.has(id)
-		and replayed == [presenter.drafts.get(id)])
+		not gesture.is_empty() and presenter.profiles.rects.get(id) == gesture and presenter.draft_layer.drafts.has(id)
+		and replayed == [presenter.draft_layer.drafts.get(id)])
 	await harness._wait_confirm()
 	m.undo()
 	await harness._wait_confirm()
-	presenter._states.clear()
-	presenter._state_lru.clear()
+	presenter.board_view._states.clear()
+	presenter.board_view._state_lru.clear()
 	replayed.clear()
 	m.restore_history(id)
 	harness._ok("History immediately replays the Polygon draft on a cache miss",
-		presenter.rects.get(id) == gesture and presenter.drafts.has(id) and replayed == [presenter.drafts.get(id)])
+		presenter.profiles.rects.get(id) == gesture and presenter.draft_layer.drafts.has(id) and replayed == [presenter.draft_layer.drafts.get(id)])
 	document.predictions_restored.disconnect(watch)
 	await harness._wait_confirm()
 
@@ -182,7 +183,7 @@ func _check_predictions() -> void:
 		center = Vector3(op.plane.origin[0], op.plane.origin[1], op.plane.origin[2])
 		normal = Vector3(op.plane.normal[0], op.plane.normal[1], op.plane.normal[2]).normalized()
 		await harness._fresh("polygon_prediction_%d" % i, [op, {"id": "pp1", "type": "new_board", "target": {"rect": "r1"}, "distance": height, "body": "b1"}])
-		var shape: Dictionary = m.pres.polygon_geometry(center, normal, radius, sides, toward)
+		var shape: Dictionary = Profiles.polygon_geometry(center, normal, radius, sides, toward)
 		var lo := Vector3(INF, INF, INF)
 		var hi := -lo
 		for p in shape.pts:

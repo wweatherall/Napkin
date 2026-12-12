@@ -13,8 +13,9 @@ extends RefCounted
 ## geometry caches (read only: body_verts, body_edges, rects), selection's is_hidden and the grid toggle. It holds
 ## no reference to main.gd. The grid and snap settings are its own constants (main.gd keeps the old names).
 
+const Profiles := preload("res://profiles.gd")
 const Geo := preload("res://tool_geometry.gd")
-const Presenter := preload("res://presenter.gd")
+const Grid := preload("res://grid.gd")
 const GRID := 10.0              # mm, grid snap step
 const SNAP_PX := 14.0           # endpoint and midpoint snap radius on screen, pixels
 const EDGE_PX := 8.0            # on-edge snap radius, pixels
@@ -23,7 +24,7 @@ const RELEASE_DEG := 12.0       # ...and lets go beyond this (hysteresis)
 const CROSSING_TOL := 0.002     # mm: only intersecting geometry, with room for mesh/ray roundoff
 const PLANE_TOL := 0.5          # mm: how far off a plane a point may sit and still count as on it
 static var grid := GRID         # mm, the snap step in use: what the grid shows, or the GRID preference (H439)
-static var grid_shown := GRID   # the grid step you can see now; presenter.update_zoom sets it (show_grid_step)
+static var grid_shown := GRID   # the grid step visible at the current zoom
 static var grid_pref := GRID    # the GRID preference (I63): other than the built-in 10 mm, it fixes the step
 static var grid_pinned := 0.0   # test hook (P02): the suites written for a fixed 10 mm snap pin it; 0 follows the grid
 static var snap_px := SNAP_PX
@@ -40,7 +41,7 @@ var _curved_cache := {}                             # bid -> {"segs": PackedVect
 
 
 static func show_grid_step(mm: float) -> void:
-	"""The presenter's zoom update: the step of the grid lines you can see now (H439)."""
+	"""The grid's zoom update gives the step of the grid lines you can see now (H439)."""
 	grid_shown = mm
 	_settle_grid()
 
@@ -82,7 +83,7 @@ func pick(screen: Vector2, with_profiles := true) -> Dictionary:
 		var res := {"hit": true, "point": Geo.g2m(r["position"]), "normal": Geo.clean_normal(Geo.n_g2m(n)),
 					"body": String(col.get_meta("body_id", "")), "rect": String(col.get_meta("rect_id", ""))}
 		if res["rect"] != "":
-			res["normal"] = pres.rects[res["rect"]]["n"]
+			res["normal"] = pres.profiles.rects[res["rect"]]["n"]
 		return res
 	if absf(d.y) > 1e-6:
 		var t := -o.y / d.y
@@ -111,7 +112,7 @@ func drawing_hit(screen: Vector2, hit: Dictionary) -> Dictionary:
 	"""A profile face or a visible loose edge near the cursor."""
 	var best := {}
 	var distance := minf(snap_px, 6.0)
-	for id in pres.loose_lines:
+	for id in pres.profiles.loose_lines:
 		if not sel.in_context(id) or sel.is_hidden(id): continue
 		var drawing: Dictionary = pres.profiles.drawing(id)
 		var segments: PackedVector3Array = drawing.segments
@@ -129,7 +130,7 @@ func drawing_hit(screen: Vector2, hit: Dictionary) -> Dictionary:
 			best = {"hit": true, "body": id, "rect": "", "point": point, "normal": drawing.normal}
 	if not best.is_empty(): return best
 	var id: String = hit.get("rect", "")
-	if id != "" and not pres.loose_lines.has(id) and sel.in_context(id) and not sel.is_hidden(id):
+	if id != "" and not pres.profiles.loose_lines.has(id) and sel.in_context(id) and not sel.is_hidden(id):
 		best = hit.duplicate()
 		best.body = id
 	return best
@@ -138,7 +139,7 @@ func drawing_hit(screen: Vector2, hit: Dictionary) -> Dictionary:
 func snap(p: Dictionary, screen: Vector2) -> Dictionary:
 	"""Snap on the picked face or drawing plane. Visible guides can also be picked against open space."""
 	var picked: bool = p.get("hit", false)
-	if not picked and pres.saved_guides.is_empty(): return p
+	if not picked and pres.guide_layer.saved_guides.is_empty(): return p
 	var plane := {"n": p.normal, "p": p.point} if picked else {}
 	var hit := point(screen, "", plane, true, {}, p.get("ground", not picked))
 	if hit.is_empty() and picked and p.get("body", "") != "":
@@ -206,18 +207,18 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 	for bid in pres.body_edges:
 		if bid != exclude and not sel.is_hidden(bid): edges[bid] = pres.body_edges[bid]
 	if with_rects:
-		for rid in pres.rects:
-			var pts: PackedVector3Array = PackedVector3Array(pres.rects[rid]["pts"])
+		for rid in pres.profiles.rects:
+			var pts: PackedVector3Array = PackedVector3Array(pres.profiles.rects[rid]["pts"])
 			verts["rect " + rid] = pts
 			edges["rect " + rid] = _perimeter(pts)
-	for lid in pres.loose_lines:
-		var line: Dictionary = pres.loose_lines[lid]
+	for lid in pres.profiles.loose_lines:
+		var line: Dictionary = pres.profiles.loose_lines[lid]
 		if "line " + lid == exclude or lid == exclude or sel.is_hidden(lid): continue
 		verts["line " + lid] = PackedVector3Array([line.a, line.b])
 		var drawing_id: String = "line " + lid
 		if line.has("pts"):
 			if line.has("mid"): arc_midpoints[drawing_id] = line.mid      # an arc halfway point; a curve has none (H363)
-			edges[drawing_id] = pres.polyline_segments(line.pts)
+			edges[drawing_id] = Profiles.polyline_segments(line.pts)
 		else:
 			edges[drawing_id] = PackedVector3Array([line.a, line.b])
 	var keep := func(v: Vector3) -> bool: return _on_plane(v, plane) and not _on_other(v, not_on)
@@ -228,7 +229,7 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 	for bid in verts:
 		for v in verts[bid]:
 			if keep.call(v): cands.append([v, bid])
-	for guide in pres.saved_guides:
+	for guide in pres.guide_layer.saved_guides:
 		if guide.direction == Vector3.ZERO and guide_keep.call(guide.point): cands.append([guide.point, ""])
 	if keep.call(Vector3.ZERO) and not _has_candidate(cands, Vector3.ZERO):
 		cands.append([Vector3.ZERO, ""])
@@ -268,7 +269,7 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 	var d: Vector3 = pointer.direction
 	var guide_lines: Array[Dictionary] = []
 	var guide_hits := []
-	for guide in pres.saved_guides:
+	for guide in pres.guide_layer.saved_guides:
 		if guide.direction == Vector3.ZERO: continue
 		var near := _nearest_on_guide(guide, o, d)
 		if _screen_d(near, screen) >= maxf(snap_px, edge_px): continue
@@ -282,9 +283,9 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 		var crossing_edges := edges.values()
 		if not with_rects:
 			# Even tools that pick boards only can snap where a guide meets a profile.
-			for rid in pres.rects:
+			for rid in pres.profiles.rects:
 				if rid != exclude and not sel.is_hidden(rid):
-					crossing_edges.append(_perimeter(PackedVector3Array(pres.rects[rid].pts)))
+					crossing_edges.append(_perimeter(PackedVector3Array(pres.profiles.rects[rid].pts)))
 		best = _guide_crossing(guide_lines, crossing_edges, screen, guide_keep)
 		if not best.is_empty(): return best
 	# on an edge
@@ -304,8 +305,8 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 	cands = []
 	for ax in 3:
 		var dir := Geo.axis_vector(ax)
-		var a := -dir * Presenter.AXIS_EXTENT
-		var b := dir * Presenter.AXIS_EXTENT
+		var a := -dir * Grid.AXIS_EXTENT
+		var b := dir * Grid.AXIS_EXTENT
 		if not (_on_plane(a, plane) and _on_plane(b, plane)): continue
 		var q := closest_on_segment_to_ray(a, b, o, d)
 		var g := _grid_along(q, a, b)
@@ -403,7 +404,7 @@ func _face_centre(screen: Vector2, exclude: String, keep: Callable) -> Array:
 	var rid: String = hit.get("rect", "")
 	if rid != "":
 		if rid == exclude or "rect " + rid == exclude or sel.is_hidden(rid): return []
-		var rect: Dictionary = pres.rects.get(rid, {})
+		var rect: Dictionary = pres.profiles.rects.get(rid, {})
 		var pts: PackedVector3Array = rect.get("pts", PackedVector3Array())
 		if pts.size() < 3: return []
 		var c: Variant = _polygon_centre(pts, hit["point"], hit["normal"])

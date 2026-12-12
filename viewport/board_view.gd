@@ -1,7 +1,6 @@
 extends RefCounted
 ## Confirmed boards and remembered states (H490, P6 of docs/proposals/presenter-split.md), `m.pres.board_view`: shows
 ## FreeCAD's answer, a reload and undo's remembered states, and squares the screen with the live drafts (`reconcile`).
-## Moved unchanged from presenter.gd (groups e and f); the presenter forwards the public names.
 ## The order inside `apply_sync` and `show_answer` is the contract (H264, 1a): keep each in its one function body.
 ## test_reconcile.gd `_answer_order` pins it. Board nodes are reused by mesh filename + material/grain
 ## key; up to 40 confirmed states are remembered, and dropping one never deletes history.
@@ -175,7 +174,7 @@ func reconcile() -> void:
 	from the board itself. Then Hide and Delete win (apply_context). Called after ops are removed (undo, rejection),
 	when confirmed boards are shown, and at the end of applying FreeCAD's answer."""
 	for oid in pres.draft_layer.bodies.keys():
-		if not pres.drafts.has(oid): pres.draft_layer.bodies.erase(oid)
+		if not pres.draft_layer.drafts.has(oid): pres.draft_layer.bodies.erase(oid)
 	pres.body_tris = {}; pres.body_verts = {}; pres.body_edges = {}
 	for bid in _shown_files:
 		var e: Dictionary = _boards.get(_shown_files[bid], {})
@@ -231,7 +230,7 @@ func rebuild_history_drawings() -> void:
 
 
 func _remember_state(key: String, files: Dictionary, data: Array, dir: String) -> void:
-	_states[key] = {"files": files, "cuts": pres.body_cuts.duplicate(), "fillets": pres.body_fillets.duplicate(), "stock_frames": pres.stock_frames.duplicate(), "boards": data.duplicate(true), "dir": dir}
+	_states[key] = {"files": files, "cuts": pres.cuts.body_cuts.duplicate(), "fillets": pres.cuts.body_fillets.duplicate(), "stock_frames": pres.stock_frames.duplicate(), "boards": data.duplicate(true), "dir": dir}
 	_state_lru.erase(key); _state_lru.append(key)
 	shown_key = key
 	var evicted := false
@@ -257,8 +256,8 @@ func show_state(key: String) -> bool:
 	if key == shown_key: return true
 	var st: Dictionary = _states[key]
 	_prepare_boards(st["boards"], st["dir"])
-	pres.body_cuts = st["cuts"].duplicate()
-	pres.body_fillets = st.get("fillets", {}).duplicate()
+	pres.cuts.body_cuts = st["cuts"].duplicate()
+	pres.cuts.body_fillets = st.get("fillets", {}).duplicate()
 	pres.stock_frames = st["stock_frames"].duplicate()
 	_show_boards(st["files"])
 	pres.ghost_layer.show_ghosts(st["dir"], st["boards"])
@@ -272,4 +271,4 @@ func _prepare_boards(data: Array, dir: String) -> void:
 	# Both an accepted export and a remembered state need these before the meshes and context are shown.
 	pres.sel.set_boards(data)
 	pres.appearance.prepare_boards(data, dir)
-	pres.forget_siblings()
+	pres.selection_view.forget_siblings()

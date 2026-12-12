@@ -234,7 +234,7 @@ func _edit_end(end: Vector3, check_preview := false) -> void:
 
 func _check_sibling_drafts(label: String, distance: float) -> void:
 	var op: Dictionary = m.doc.ops.back()
-	var draft: Node3D = m.pres.drafts.get(op.id)
+	var draft: Node3D = m.pres.draft_layer.drafts.get(op.id)
 	var placed := []
 	if draft != null:
 		for piece in draft.get_children():

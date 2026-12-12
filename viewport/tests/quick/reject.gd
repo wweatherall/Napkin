@@ -14,7 +14,7 @@ func run() -> void:
 	await harness._view(Vector3(300, 150, 30), -30, -40, 1.6)
 	m.doc.test_delay_ms = 600
 	m.rejections.last_reject_note = ""
-	m.pres.draft_tests.reject_next = true
+	m.pres.draft_layer.draft_tests.reject_next = true
 	await harness._rect(Vector3(400, 0, 0), Vector3(500, 100, 0), "100,100")
 	await harness._push(Vector3(450, 50, 0), Vector3(450, 50, 50), "50")
 	await harness._rect(Vector3(420, 20, 50), Vector3(480, 80, 50), "60,60")

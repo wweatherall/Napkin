@@ -30,7 +30,7 @@ var paint: PaintCapability
 
 
 func _init(parts := {}) -> void:
-	"""parts: infer, pres, sel, doc, measure (owner objects); cursor, show_marker, hide_marker,
+	"""parts: infer, pres, profiles, cuts, guides, drafts, sel, doc, measure (owner objects); cursor, show_marker, hide_marker,
 	tri_mesh, line_mesh, refresh_tip, clear_rejection, show_rejection, refresh_hint, show_status, tool_active, new_board,
 	pick_list (Callables); appearance (wood/paint owner);
 	overlay, overlay_lines (nodes); materials (style -> Material). Anything missing is null / a no-op."""
@@ -46,6 +46,7 @@ func _init(parts := {}) -> void:
 const Inference := preload("res://inference.gd")
 const Units := preload("res://units.gd")
 const Document := preload("res://document.gd")
+const Profiles := preload("res://profiles.gd")
 const SelectionView := preload("res://selection_view.gd")
 
 
@@ -149,9 +150,13 @@ class PickCapability extends _Capability:
 # ---------------------------------------------------------------- model reads (presenter.gd)
 class ModelCapability extends _Capability:
 	var _pres
+	var _profiles
+	var _cuts
 
 	func _init(parts: Dictionary) -> void:
 		_pres = parts.get("pres")
+		_profiles = parts.get("profiles")
+		_cuts = parts.get("cuts")
 
 	func body_ids() -> Array:
 		return _pres.body_tris.keys()
@@ -180,7 +185,7 @@ class ModelCapability extends _Capability:
 
 	func fillets(id: String) -> Array:
 		"""Live fillet and chamfer edges reported by FreeCAD for this board (H393)."""
-		return _pres.body_fillets.get(id, []).duplicate(true)
+		return _cuts.body_fillets.get(id, []).duplicate(true)
 
 	func face_triangles(face: Dictionary) -> PackedVector3Array:
 		"""The triangles of the planar face a {body, normal, point} reference names (empty if it isn't there)."""
@@ -214,20 +219,20 @@ class ModelCapability extends _Capability:
 
 	func profile(id: String) -> Dictionary:
 		"""A drawn rectangle, circle or polygon: {tris, n, on, pts, kind}; {} if there's none (a missing kind: a rectangle)."""
-		return _pres.rects.get(id, {}).duplicate(true)
+		return _profiles.rects.get(id, {}).duplicate(true)
 
 	func drawing_ids() -> Array:
-		return _pres.rects.keys() + _pres.loose_lines.keys().filter(func(id): return not _pres.rects.has(id))
+		return _profiles.rects.keys() + _profiles.loose_lines.keys().filter(func(id): return not _profiles.rects.has(id))
 
 	func drawing(id: String) -> Dictionary:
-		return _pres.profiles.drawing(id) if _pres.get("profiles") != null else {}
+		return _profiles.drawing(id) if _profiles != null else {}
 
 	func lines_on(body: String, normal: Vector3, point: Vector3) -> Array:
 		"""Saved segment snapshots on this body/plane, including ids."""
-		return _pres.lines_on(body, normal, point)
+		return _profiles.lines_on(body, normal, point)
 
 	func drawn_region(source: PackedVector3Array, body: String, normal: Vector3, point: Vector3) -> Dictionary:
-		return _pres.drawn_region(source, body, normal, point).duplicate(true)
+		return _profiles.drawn_region(source, body, normal, point).duplicate(true)
 
 	func stock_frame(id: String) -> Dictionary:
 		return _pres.stock_frames.get(id, {}).duplicate(true)
@@ -237,20 +242,20 @@ class ModelCapability extends _Capability:
 		return _pres.unit_tris(unit)
 
 	func cut_at(body: String, p: Vector3) -> Dictionary:
-		return _pres.cut_at(body, p).duplicate(true)
+		return _cuts.cut_at(body, p).duplicate(true)
 
 	func cut_triangles(body: String, op_id: String) -> PackedVector3Array:
-		return PackedVector3Array(_pres.cut_tris(body, op_id))
+		return PackedVector3Array(_cuts.cut_tris(body, op_id))
 
 	func active_fits() -> Array:
 		"""All live and draft plane-fit ties: [{board, target_board, point, normal, target_face}]."""
 		return _pres.ties.active_fits()
 
 	func circle_geometry(center: Vector3, normal: Vector3, radius: float) -> Dictionary:
-		return _pres.circle_geometry(center, normal, radius).duplicate(true)
+		return Profiles.circle_geometry(center, normal, radius).duplicate(true)
 
 	func polygon_geometry(center: Vector3, normal: Vector3, radius: float, sides: int, toward := Vector3.ZERO) -> Dictionary:
-		return _pres.polygon_geometry(center, normal, radius, sides, toward).duplicate(true)
+		return Profiles.polygon_geometry(center, normal, radius, sides, toward).duplicate(true)
 
 
 # ---------------------------------------------------------------- selection and context (selection.gd)
@@ -376,6 +381,8 @@ class ViewCapability extends _Capability:
 	var _show_marker
 	var _hide_marker
 	var _pres
+	var _guides
+	var _drafts
 
 	func _init(parts: Dictionary) -> void:
 		_tri_mesh = parts.get("tri_mesh"); _line_mesh = parts.get("line_mesh")
@@ -383,6 +390,8 @@ class ViewCapability extends _Capability:
 		_materials = parts.get("materials", {})
 		_show_marker = parts.get("show_marker"); _hide_marker = parts.get("hide_marker")
 		_pres = parts.get("pres")
+		_guides = parts.get("guides")
+		_drafts = parts.get("drafts")
 
 	func preview(tris: PackedVector3Array, style: String, lines := PackedVector3Array(), line_color := Color(0.6, 0.35, 0)) -> void:
 		"""Show the shared preview: tris in a style (hover, profile, draft, cut, cut_highlight) and outline lines.
@@ -407,20 +416,20 @@ class ViewCapability extends _Capability:
 
 	func guides(ref: Vector3, axis: int, plane_axis: int) -> void:
 		"""Move's dotted axis line or plane grid through ref (-1: none)."""
-		_pres.draw_guides(ref, axis, plane_axis)
+		_guides.draw_guides(ref, axis, plane_axis)
 
 	func clear_guides() -> void:
-		_pres.clear_guides()
+		_guides.clear_guides()
 
 	func dashed(segments: PackedVector3Array, color: Color) -> void:
 		"""Dashed lines in model space (pairs of endpoints), e.g. corner-arc guides."""
-		if _pres != null: _pres.draw_dashed(segments, color)
+		if _guides != null: _guides.draw_dashed(segments, color)
 
 	func preview_guide(start: Vector3, point: Vector3, direction: Vector3) -> void:
-		if _pres != null: _pres.preview_guide(start, point, direction)
+		if _guides != null: _guides.preview_guide(start, point, direction)
 
 	func clear_dashed() -> void:
-		if _pres != null: _pres.clear_dashed()
+		if _guides != null: _guides.clear_dashed()
 
 	func mirror_preview(tris: PackedVector3Array, corners: PackedVector3Array, axis := -1) -> void:
 		_pres.mirror_preview(tris.duplicate(), corners.duplicate(), axis)
@@ -440,7 +449,7 @@ class ViewCapability extends _Capability:
 		if _pres != null: _pres.clear_face_highlight()
 
 	func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
-		_pres.present_draft(op.duplicate(true), pieces.duplicate(true), wave.duplicate(true))
+		_drafts.present_draft(op.duplicate(true), pieces.duplicate(true), wave.duplicate(true))
 
 	func linked_push_geometry(body: String, tris: PackedVector3Array) -> Array[PackedVector3Array]:
 		if _pres == null: return []

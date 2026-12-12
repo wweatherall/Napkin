@@ -10,7 +10,7 @@ const Geo := preload("res://tool_geometry.gd")
 var m
 var camera: Camera3D
 var grid_mat: ShaderMaterial
-var pres
+var grid
 var target := Vector3(0.25, 0.2, -0.15)
 var yaw := deg_to_rad(-38.0)
 var pitch := deg_to_rad(-26.0)
@@ -84,8 +84,8 @@ func update_camera() -> void:
 	if grid_mat != null:       # the grid fades out past a few orbit distances (no shimmer toward the horizon)
 		grid_mat.set_shader_parameter("fade_start", dist * 1.5 + 0.5)
 		grid_mat.set_shader_parameter("fade_end", dist * 3.5 + 1.5)
-	if pres != null:
+	if grid != null:
 		var vp: Viewport = camera.get_viewport() if camera != null else null
 		var vp_h := maxf(240.0, float(vp.get_visible_rect().size.y)) if vp != null else 720.0
 		var fov_deg := camera.fov if camera != null else 45.0
-		pres.update_zoom(dist, vp_h, fov_deg)
+		grid.update_zoom(dist, vp_h, fov_deg)

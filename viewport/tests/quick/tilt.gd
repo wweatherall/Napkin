@@ -127,7 +127,7 @@ func run() -> void:
 	await harness._wait_confirm()
 	var line_op: Dictionary = m.doc.ops.back()
 	harness._ok("line loop on tilted plane closes and fills",
-		line_op.get("type") == "line" and line_op.has("outline") and m.pres.rects.has(line_op["id"]),
+		line_op.get("type") == "line" and line_op.has("outline") and m.pres.profiles.rects.has(line_op["id"]),
 		line_op)
 
 	# 7. Reopen preserves the tilted plane normal
@@ -138,5 +138,5 @@ func run() -> void:
 		harness._ok("reopening model succeeds", false, saved_path)
 		return
 	await harness._wait_confirm()
-	var reopened_n: Vector3 = m.pres.rects.get(line_op["id"], {}).get("n", Vector3.ZERO)
+	var reopened_n: Vector3 = m.pres.profiles.rects.get(line_op["id"], {}).get("n", Vector3.ZERO)
 	harness._ok("reopening model preserves the 30 degree tilt normal", _check_tilt_30(reopened_n), reopened_n)

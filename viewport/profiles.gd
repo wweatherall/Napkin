@@ -1,10 +1,6 @@
 extends RefCounted
 ## Drawn profiles (rectangles, circles, polygons, lines and arcs), `pres.profiles`: owns `rects` and `loose_lines`, their drafts, loop fills, and op cleanup.
 ##
-## Owned and instantiated by presenter.gd, which keeps forwarders for main.gd, inference.gd,
-## tool_context.gd and tests (`rects`, `loose_lines`, `CIRCLE_SEGMENTS`, `arc_points`,
-## `polyline_segments`, `lines_on`, `drawn_region`, `register_rect`, `circle_geometry`,
-## `polygon_geometry`, `rebuild_rect_drafts`, `forget_op`, `drop_confirmed_drafts`).
 ## Entry points: register_line, lines_on, drawn_region, register_rect, circle_geometry, polygon_geometry,
 ## rebuild_rect_drafts, apply_drawing_edits, reset_drawing_edits, forget_op, drop_confirmed_drafts.
 
@@ -142,7 +138,7 @@ func draw_stroke(op: Dictionary, prediction: Dictionary, refresh := true) -> voi
 	drop_draft(key)
 	var node: MeshInstance3D = pres.lines(_stroke_segments(stroke), Palette.DRAWING_LINE)
 	pres.drafts_root.add_child(node)
-	pres.drafts[key] = node
+	pres.draft_layer.drafts[key] = node
 	if refresh:
 		var profile: Dictionary = prediction.get("profile", {})
 		if not profile.is_empty(): draw_profile(op, profile)
@@ -151,7 +147,7 @@ func draw_stroke(op: Dictionary, prediction: Dictionary, refresh := true) -> voi
 
 func drawing_owner(id: String) -> Variant:
 	if loose_lines.has(id): return loose_lines[id].on
-	if rects.has(id) and pres.drafts.has(id): return rects[id].on
+	if rects.has(id) and pres.draft_layer.drafts.has(id): return rects[id].on
 	return null
 
 
@@ -160,7 +156,7 @@ func drawing(id: String) -> Dictionary:
 		var line: Dictionary = loose_lines[id]
 		var segments := _stroke_segments(line)
 		return {"on": line.on, "normal": line.n, "segments": segments, "tris": PackedVector3Array()}
-	if rects.has(id) and pres.drafts.has(id):
+	if rects.has(id) and pres.draft_layer.drafts.has(id):
 		var profile: Dictionary = rects[id]
 		return {"on": profile.on, "normal": profile.n, "segments": PackedVector3Array(), "tris": profile.tris}
 	return {}
@@ -176,7 +172,7 @@ func _canonical_normal(n: Vector3) -> Vector3:
 func _point_in_ground_line_draft(pt: Vector3, normal: Vector3) -> bool:
 	var basis := Geo.plane_basis(normal)
 	for rid in rects:
-		if not pres.drafts.has(rid): continue
+		if not pres.draft_layer.drafts.has(rid): continue
 		var r: Dictionary = rects[rid]
 		if r.get("kind", "") != "line" or r.get("on", "") != "": continue
 		if absf(r.n.normalized().dot(normal)) < 0.9999: continue
@@ -222,7 +218,7 @@ func _refresh_loop_drafts() -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = pres.tri_mesh(all_tris, pres.m.mat_rect)
 	pres.m.drafts_root.add_child(mi)
-	pres.drafts["line:loops"] = mi
+	pres.draft_layer.drafts["line:loops"] = mi
 
 
 func lines_on(body: String, normal: Vector3, point: Vector3) -> Array:
@@ -271,7 +267,7 @@ func draw_profile(op: Dictionary, profile: Dictionary) -> void:
 	mi.add_child(pres.lines(profile.lines, Palette.DRAWING_LINE))
 	pres.drafts_root.add_child(mi)
 	pres.add_collision(mi, "rect_id", id)
-	pres.drafts[id] = mi
+	pres.draft_layer.drafts[id] = mi
 
 
 static func _profile_plane(op: Dictionary) -> Dictionary:
@@ -360,11 +356,11 @@ static func polygon_geometry(center: Vector3, normal: Vector3, radius: float, si
 
 
 func drop_draft(oid: String) -> void:
-	if pres.drafts.has(oid):
-		var node: Node3D = pres.drafts[oid]
+	if pres.draft_layer.drafts.has(oid):
+		var node: Node3D = pres.draft_layer.drafts[oid]
 		node.get_parent().remove_child(node)
 		node.queue_free()
-		pres.drafts.erase(oid)
+		pres.draft_layer.drafts.erase(oid)
 
 
 func rebuild_rect_drafts(ops: Array, used: Dictionary) -> void:
@@ -377,7 +373,7 @@ func rebuild_rect_drafts(ops: Array, used: Dictionary) -> void:
 			if used.has(op["id"]):
 				if not rects.has(op.id): register_rect(op)
 				drop_draft(op.id)
-			elif not pres.drafts.has(op["id"]):
+			elif not pres.draft_layer.drafts.has(op["id"]):
 				register_rect(op)
 	apply_drawing_edits(ops, used, true)
 
@@ -551,7 +547,7 @@ func _predict_face_attachment(id: String, owner: String, offset: Vector3, delta:
 	if points.size() < 2: return null
 	var normal: Vector3 = (profile.n if line.is_empty() else line.n).normalized()
 	var shown = _drawing_edits.get(id)
-	var board_shift := delta if op.targets.has(owner) and pres.drafts.has(op.id) else Vector3.ZERO
+	var board_shift := delta if op.targets.has(owner) and pres.draft_layer.drafts.has(op.id) else Vector3.ZERO
 	if absf((delta - board_shift).dot(normal)) > Regions.EPS: return false
 	var relative: Vector3 = offset - (shown.offset if shown != null else Vector3.ZERO)
 	var origin := points[0] + relative + board_shift
@@ -742,9 +738,9 @@ func forget_op(op: Dictionary, ops: Array, used: Dictionary) -> void:
 
 func drop_confirmed_drafts(used: Dictionary) -> void:
 	"""FreeCAD answered: drafts give way to its boards (a rejected one stays until its red wave is done)."""
-	for k in pres.drafts.keys():
+	for k in pres.draft_layer.drafts.keys():
 		var w = pres.waves.op_waves.get(k)
 		if w != null and w["state"] == "rejected": continue
 		if k.begins_with("line:"): continue
 		if not rects.has(k) or used.has(k):
-			pres.drafts[k].queue_free(); pres.drafts.erase(k)
+			pres.draft_layer.drafts[k].queue_free(); pres.draft_layer.drafts.erase(k)

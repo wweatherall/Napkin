@@ -13,7 +13,7 @@ func run() -> void:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(m.preload_path))
 	m.doc.replace_ops(d["ops"])
 	m.doc.restore_counters()
-	m.pres.rebuild_history_drawings()
+	m.pres.board_view.rebuild_history_drawings()
 	for op in m.doc.ops: m.doc.confirmed_ids[op["id"]] = true
 	m.doc.sync()
 	await harness._wait_confirm()

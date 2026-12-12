@@ -185,16 +185,16 @@ func _redo_draft() -> void:
 	await harness._press()
 	var original: Dictionary = m.doc.ops.back()
 	var gesture: PackedVector3Array = presenter.body_tris.get(board, PackedVector3Array())
-	var had_draft: bool = presenter.drafts.has(original.id)
+	var had_draft: bool = presenter.draft_layer.drafts.has(original.id)
 	await harness._wait_wave()
 
 	m.undo()
 	await harness._wait_wave()
-	presenter._states.clear()
-	presenter._state_lru.clear()
+	presenter.board_view._states.clear()
+	presenter.board_view._state_lru.clear()
 	m.redo()
 	harness._ok("Move redo draws the same draft as the gesture on a cache miss",
-		had_draft and m.doc.ops.back() == original and presenter.drafts.has(original.id)
+		had_draft and m.doc.ops.back() == original and presenter.draft_layer.drafts.has(original.id)
 		and presenter.body_tris.get(board) == gesture)
 	await harness._wait_wave()
 
@@ -209,17 +209,17 @@ func _redo_draft() -> void:
 	await _type_measurement("150")
 	var amended: Dictionary = m.doc.ops.back()
 	var corrected: PackedVector3Array = presenter.body_tris.get(board, PackedVector3Array())
-	var corrected_draft: bool = presenter.drafts.has(uncorrected.id)
+	var corrected_draft: bool = presenter.draft_layer.drafts.has(uncorrected.id)
 	await harness._wait_wave()
 	m.undo()
 	await harness._wait_wave()
-	presenter._states.clear()
-	presenter._state_lru.clear()
+	presenter.board_view._states.clear()
+	presenter.board_view._state_lru.clear()
 	m.redo()
 	harness._ok("Move redo draws the amended distance under the same ID on a cache miss",
 		corrected_draft and amended.id == uncorrected.id and amended.vector == [150.0, 0.0, 0.0]
 		and _draft_bbox(board).slice(0, 2) == [snappedf(start_x + 150.0, 0.01), 0.0]
-		and presenter.drafts.has(amended.id) and presenter.body_tris.get(board) == corrected,
+		and presenter.draft_layer.drafts.has(amended.id) and presenter.body_tris.get(board) == corrected,
 		[corrected_draft, amended, _draft_bbox(board)])
 	await harness._wait_wave()
 
@@ -369,7 +369,7 @@ func _shortcut_drawings() -> void:
 	await harness._fresh("move_shortcut_drawings", [
 		{"id": "r1", "type": "circle", "plane": {"origin": [110, 65, 0], "normal": [0, 0, 1]}, "center": [12, -6], "radius": 37},
 		{"id": "r2", "type": "line", "plane": {"origin": [230, 80, 0], "normal": [0, 0, 1]}, "end": [320, 80, 0]}])
-	m.pres.rebuild_history_drawings()
+	m.pres.board_view.rebuild_history_drawings()
 	await harness._view(Vector3(210, 65, 0), 0, -82, 0.78)
 	m.set_tool("select")
 	await harness._click_at(centre + Vector3(17, 8, 0))
@@ -381,7 +381,7 @@ func _shortcut_drawings() -> void:
 	var circle := harness.id("r1")
 	harness._ok("M picks up a circle by its centre and a click moves the circle intact",
 		anchor.is_equal_approx(centre) and m.doc.ops.back().get("targets") == [circle]
-		and m.pres.rects[circle].pts[0].is_equal_approx(centre + Vector3(57, 30, 0)), [anchor, m.doc.ops.back()])
+		and m.pres.profiles.rects[circle].pts[0].is_equal_approx(centre + Vector3(57, 30, 0)), [anchor, m.doc.ops.back()])
 
 	m.set_tool("select")
 	await harness._click_at(Vector3(302, 80, 0))
@@ -403,7 +403,7 @@ func _drawing_face_moves() -> void:
 	ops.append({"id": "ln1", "type": "line", "plane": {"on": {"body": "b1", "point": [15, 85, 18],
 		"normal": [0, 0, 1]}}, "end": [140, 85, 18]})
 	await harness._fresh("drawing_face_move", ops, true)
-	m.pres.rebuild_history_drawings()
+	m.pres.board_view.rebuild_history_drawings()
 	await harness._view(Vector3(80, 60, 18), 0, -80, 0.55)
 	var rid := harness.id("r2")
 	var board := harness.id("b1")
@@ -416,7 +416,7 @@ func _drawing_face_moves() -> void:
 	var moved := Vector3(70, 45, 18)
 	_commit_drawing_move(rid, Vector3(30, 30, 18), Vector3(40, 15, 0))
 	harness._ok("The moved profile draft stays attached before FreeCAD replies",
-		m.doc.in_flight and m.pres.rects[rid].on == board and m.pres.rects[rid].pts[0].is_equal_approx(moved), m.pres.rects[rid])
+		m.doc.in_flight and m.pres.profiles.rects[rid].on == board and m.pres.profiles.rects[rid].pts[0].is_equal_approx(moved), m.pres.profiles.rects[rid])
 	await harness._wait_wave()
 	await harness._push(moved + Vector3(10, 7, 0), moved + Vector3(10, 7, -3), "-5")
 	await harness._wait_wave()
@@ -425,15 +425,15 @@ func _drawing_face_moves() -> void:
 		and is_equal_approx(harness._bodies()[board].volume_mm3, 160.0 * 120 * 18 - 20 * 15 * 5), m.doc.ops.back())
 	m.undo()
 	harness._ok("Undoing the cut restores the draft at its moved position",
-		m.pres.rects[rid].on == board and m.pres.rects[rid].pts[0].is_equal_approx(moved), m.pres.rects[rid])
+		m.pres.profiles.rects[rid].on == board and m.pres.profiles.rects[rid].pts[0].is_equal_approx(moved), m.pres.profiles.rects[rid])
 	await harness._wait_wave()
 
 	var overhang := Vector3(150, 45, 18)
 	_commit_drawing_move(rid, moved, overhang - moved)
-	harness._ok("A partly overhanging profile detaches in the draft", m.doc.in_flight and m.pres.rects[rid].on == "", m.pres.rects[rid])
+	harness._ok("A partly overhanging profile detaches in the draft", m.doc.in_flight and m.pres.profiles.rects[rid].on == "", m.pres.profiles.rects[rid])
 	await harness._wait_wave()
 	_commit_drawing_move(rid, overhang, moved - overhang)
-	harness._ok("Returning a detached draft to the face keeps it detached", m.pres.rects[rid].on == "", m.pres.rects[rid])
+	harness._ok("Returning a detached draft to the face keeps it detached", m.pres.profiles.rects[rid].on == "", m.pres.profiles.rects[rid])
 	await harness._wait_wave()
 	var saved := m.doc.model_path
 	await harness._fresh("drawing_face_move_other")
@@ -441,7 +441,7 @@ func _drawing_face_moves() -> void:
 	while not m.doc.opened: await harness._frames(1)
 	await harness._wait_confirm()
 	harness._ok("Reopening confirms the detached owner even though the drawing is back on the face",
-		m.pres.rects[rid].on == "" and m.pres.rects[rid].pts[0].is_equal_approx(moved), m.pres.rects[rid])
+		m.pres.profiles.rects[rid].on == "" and m.pres.profiles.rects[rid].pts[0].is_equal_approx(moved), m.pres.profiles.rects[rid])
 
 
 func _commit_drawing_move(id: String, point: Vector3, delta: Vector3) -> void:

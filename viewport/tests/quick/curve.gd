@@ -50,12 +50,12 @@ func run() -> void:
 	await harness._wait_confirm()
 	m.undo()
 	await harness._wait_confirm()
-	harness._ok("curve undo removes the drawing", presenter.profiles.drawing(id).is_empty() and not presenter.drafts.has("line:" + id))
-	presenter._states.clear()
-	presenter._state_lru.clear()
+	harness._ok("curve undo removes the drawing", presenter.profiles.drawing(id).is_empty() and not presenter.draft_layer.drafts.has("line:" + id))
+	presenter.board_view._states.clear()
+	presenter.board_view._state_lru.clear()
 	m.redo()
 	harness._ok("curve redo immediately restores the faceted drawing on a cache miss",
-		not drawing.is_empty() and presenter.profiles.drawing(id) == drawing and presenter.drafts.has("line:" + id))
+		not drawing.is_empty() and presenter.profiles.drawing(id) == drawing and presenter.draft_layer.drafts.has("line:" + id))
 	await harness._wait_confirm()
 
 	# Double-click finishes; Esc cancels; fewer than four points is refused with a note.

@@ -1,8 +1,7 @@
 extends Node
 ## Model history pictures (H485, P1 of docs/proposals/presenter-split.md), `m.pres.history_pictures`: the small and
 ## large pictures the Model history panel shows. They use their own small transparent viewport; only a camera pose and a
-## deferred request cross the tool's commit path. Moved unchanged from presenter.gd (group j); the presenter holds this
-## node and forwards `capture_history_action`, `capture_history_confirmation` and `history_picture`.
+## deferred request cross the tool's commit path.
 
 const Geo := preload("res://tool_geometry.gd")
 
@@ -96,7 +95,7 @@ func _stage_history_picture(job: Dictionary) -> void:
 		history_picture_changed.emit(job.id, true)
 	if job.id != tree.current or job.large and job.id != history_document.history_confirmed: return
 	if job.large and history_picture(job.id, true) != null: return
-	var draft: Node3D = pres.drafts.get(job.op.id, pres.drafts.get("line:" + job.op.id))
+	var draft: Node3D = pres.draft_layer.drafts.get(job.op.id, pres.draft_layer.drafts.get("line:" + job.op.id))
 	var affected: Array = [] if job.large else history_affected.call(job.op)
 	var guide := str(job.op.type) == "guide"
 	if not job.large and affected.is_empty() and not is_instance_valid(draft) and not guide: return
@@ -106,15 +105,15 @@ func _stage_history_picture(job: Dictionary) -> void:
 		if board is MeshInstance3D and board.visible:
 			_history_mesh_parts(board, String(board.name) in affected, pieces, not job.large)
 	if job.large:
-		for draw_id in pres.drafts:
+		for draw_id in pres.draft_layer.drafts:
 			if pieces.size() >= HISTORY_MESH_LIMIT: break
 			var drawing_id := String(draw_id).trim_prefix("line:")
 			if history_document.confirmed_ids.has(drawing_id) and pres.profiles.drawing_owner(drawing_id) != null:
-				_history_mesh_parts(pres.drafts[draw_id], false, pieces, true)
+				_history_mesh_parts(pres.draft_layer.drafts[draw_id], false, pieces, true)
 	elif is_instance_valid(draft) and pieces.size() < HISTORY_MESH_LIMIT:
 		_history_mesh_parts(draft, true, pieces)
-	if is_instance_valid(pres.saved_guide_lines) and (guide or job.large):
-		_history_mesh_parts(pres.saved_guide_lines, false, pieces)
+	if is_instance_valid(pres.guide_layer.saved_guide_lines) and (guide or job.large):
+		_history_mesh_parts(pres.guide_layer.saved_guide_lines, false, pieces)
 	if guide and job.op.get("point", []).size() == 3:
 		var point: Array = job.op.point
 		job["focus"] = Geo.m2g(Vector3(point[0], point[1], point[2]))

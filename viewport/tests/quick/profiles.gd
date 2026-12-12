@@ -45,7 +45,7 @@ func run() -> void:
 	await harness._frames(1)
 	await harness._shot("profiles_2_draft")
 	harness._ok("the cove's draft shows at once, cut back from the top face's corner",
-		m.pres.drafts.has(op.get("id", "")) and m.pres.body_tris[b1].size() > tris_before and Array(m.pres.body_tris[b1]).any(func(p): return p.distance_to(Vector3(8, 8, 18)) < 0.01), m.pres.body_tris[b1].size())
+		m.pres.draft_layer.drafts.has(op.get("id", "")) and m.pres.body_tris[b1].size() > tris_before and Array(m.pres.body_tris[b1]).any(func(p): return p.distance_to(Vector3(8, 8, 18)) < 0.01), m.pres.body_tris[b1].size())
 	await harness._wait_wave()
 	harness._ok("FreeCAD cuts the cove", m.rejections.last_reject_note == "", m.rejections.last_reject_note)
 	await harness._shot("profiles_3_freecad")
@@ -143,7 +143,7 @@ func _pocket_steps() -> void:
 			m.doc.ops.size() == before + 1 and op.get("type") == c[0] and op.get("targets", []).size() == 1 and is_equal_approx(float(op.get("size", 0)), 6.0), op)
 		await harness._frames(1)
 		await harness._shot("profiles_5_%s_draft" % c[0])
-		harness._ok("%s: the draft shows at once" % c[1], m.pres.drafts.has(op.get("id", "")) and m.pres.body_tris[b1].size() != tris_before, [m.pres.body_tris[b1].size(), tris_before])
+		harness._ok("%s: the draft shows at once" % c[1], m.pres.draft_layer.drafts.has(op.get("id", "")) and m.pres.body_tris[b1].size() != tris_before, [m.pres.body_tris[b1].size(), tris_before])
 		await harness._wait_wave()
 		await harness._shot("profiles_6_%s_freecad" % c[0])
 		var delta: float = harness._bodies()[b1]["volume_mm3"] - base

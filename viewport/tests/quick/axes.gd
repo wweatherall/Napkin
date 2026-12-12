@@ -2,7 +2,7 @@ extends RefCounted
 ## H305 / H347: dotted negative axis extension lines, hidden axis grid lines, and snapping across both halves.
 
 const Main := preload("res://main.gd")
-const Presenter := preload("res://presenter.gd")
+const Grid := preload("res://grid.gd")
 const Geo := preload("res://tool_geometry.gd")
 const Units := preload("res://units.gd")
 const Harness := preload("res://tests/harness.gd")
@@ -25,7 +25,7 @@ func run() -> void:
 			gmat != null and gmat.shader != null and gmat.shader.code.contains("axis_mask"))
 		# William 2026-12-10 223546: past the axes' end the grid draws its own line along them (none was missing there)
 		harness._ok("grid hides its axis lines only as far as the axes run",
-			gmat != null and is_equal_approx(float(gmat.get_shader_parameter("axis_extent_mm")), Presenter.AXIS_EXTENT),
+			gmat != null and is_equal_approx(float(gmat.get_shader_parameter("axis_extent_mm")), Grid.AXIS_EXTENT),
 			[gmat.get_shader_parameter("axis_extent_mm") if gmat != null else null])
 
 	# Test zoom- and unit-aware grid, and the negative axes' gap steps following it, across 3 zoom levels in mm and inches.
@@ -70,13 +70,13 @@ func run() -> void:
 	m.camera_rig.dist = 2.0
 	m.camera_rig.update_camera()
 	var base_minor := float(m.grid_mat.get_shader_parameter("minor_mm"))
-	m.pres.grid_min_px = 80.0
-	m.pres.grid_fade_range = 3.0
+	m.pres.grid.grid_min_px = 80.0
+	m.pres.grid.grid_fade_range = 3.0
 	m.camera_rig.update_camera()
 	var wide_minor := float(m.grid_mat.get_shader_parameter("minor_mm"))
 	harness._ok("grid_min_px tunable steps up spacing", wide_minor > base_minor, [base_minor, wide_minor])
-	m.pres.grid_min_px = Presenter.GRID_MIN_PX
-	m.pres.grid_fade_range = Presenter.GRID_FADE_RANGE
+	m.pres.grid.grid_min_px = Grid.GRID_MIN_PX
+	m.pres.grid.grid_fade_range = Grid.GRID_FADE_RANGE
 	m.set_units(orig_units)
 	m.camera_rig.dist = orig_dist
 	m.camera_rig.update_camera()
@@ -85,7 +85,7 @@ func run() -> void:
 	var names := ["X", "Y", "Z"]
 	for ax in 3:
 		var dir := Geo.axis_vector(ax)
-		var want_col: Color = Presenter.AXIS_LINE_COLORS[ax]
+		var want_col: Color = Grid.AXIS_LINE_COLORS[ax]
 		var pos: MeshInstance3D = m.get_node_or_null("AxisPos" + names[ax])
 		var neg: MeshInstance3D = m.get_node_or_null("AxisNeg" + names[ax])
 		harness._ok("axis %s has positive and negative meshes" % names[ax],
@@ -100,22 +100,22 @@ func run() -> void:
 		var nw: float = nmat.get_shader_parameter("width_px")
 		harness._ok("dotted %s axis keeps axis colour and width" % names[ax],
 			pcol.is_equal_approx(want_col) and ncol.is_equal_approx(want_col)
-			and is_equal_approx(pw, Presenter.AXIS_LINE_PX * m.line_scale)
-			and is_equal_approx(nw, Presenter.AXIS_LINE_PX * m.line_scale),
+			and is_equal_approx(pw, Grid.AXIS_LINE_PX * m.line_scale)
+			and is_equal_approx(nw, Grid.AXIS_LINE_PX * m.line_scale),
 			[ncol, nw])
 
 		var pverts: PackedVector3Array = pos.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		var nverts: PackedVector3Array = neg.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-		var want_pos_end := Geo.m2g(dir * Presenter.AXIS_EXTENT)
+		var want_pos_end := Geo.m2g(dir * Grid.AXIS_EXTENT)
 		var want_neg_dir := Geo.m2g(-dir).normalized()
 		var neg_end := nverts[nverts.size() - 2]
-		harness._ok("axis %s extends solid positive and dotted negative to %.0f mm" % [names[ax], Presenter.AXIS_EXTENT],
+		harness._ok("axis %s extends solid positive and dotted negative to %.0f mm" % [names[ax], Grid.AXIS_EXTENT],
 			pverts.size() == 4 and pverts[0].is_equal_approx(Vector3.ZERO)
 			and pverts[2].is_equal_approx(want_pos_end)
 			and nverts.size() == 4 and nmat.get_shader_parameter("gap_frac") != null
 			and float(nmat.get_shader_parameter("gap_frac")) > 0.0
 			and neg_end.normalized().is_equal_approx(want_neg_dir)
-			and neg_end.length() >= (Presenter.AXIS_EXTENT - 30.0) * 0.001,
+			and neg_end.length() >= (Grid.AXIS_EXTENT - 30.0) * 0.001,
 			[pverts.size(), nverts.size(), neg_end])
 
 	m.set_tool("rect")

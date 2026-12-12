@@ -113,7 +113,7 @@ func run() -> void:
 		await harness._wait_confirm()
 		await harness._wait_properties()
 		harness._ok("dimension click links an edge midpoint without Apply",m.doc.ops.back().get("type","") == "fit" and m.doc.ops.back().get("id","").begins_with("ft") and m.doc.ops.back().get("face") is Dictionary and panel.data.boards.b1.fitted,m.doc.ops.back())
-		var visible_box: AABB = m.pres._sel_overlay.mesh.get_aabb()
+		var visible_box: AABB = m.pres.selection_view._sel_overlay.mesh.get_aabb()
 		var actual := AABB(Main.m2g(m.pres.body_tris.b1[0]),Vector3.ZERO)
 		for vertex in m.pres.body_tris.b1: actual = actual.expand(Main.m2g(vertex))
 		harness._ok("selection tint follows resized stock",visible_box.is_equal_approx(actual),[visible_box,actual])
@@ -162,8 +162,8 @@ func run() -> void:
 		await harness._press()
 		var fit_id: String = m.doc.ops.back().get("id", "")
 		harness._ok("face fit creates one draft and one wave",
-				m.drafts_root.get_child_count() == 1 and m.pres.op_waves.has(fit_id),
-				[m.drafts_root.get_child_count(), m.pres.op_waves.keys()])
+				m.drafts_root.get_child_count() == 1 and m.pres.waves.op_waves.has(fit_id),
+				[m.drafts_root.get_child_count(), m.pres.waves.op_waves.keys()])
 		await harness._wait_confirm()
 		harness._ok("edge fit saved in a single push",m.doc.ops.back().get("type","")=="fit"
 				and m.doc.ops.back().get("face")==initial_face and m.pres.stock_frames.b1.fitted
@@ -284,7 +284,7 @@ func run() -> void:
 				m.sel.context == "component:b1"
 				and n_b1 != null and n_b1.material_override == null
 				and n_b3 != null and n_b3.material_override == m.mat_sibling
-				and n_b2 != null and n_b2.material_override == m.pres.mat_ghost,
+				and n_b2 != null and n_b2.material_override == m.pres.selection_view.mat_ghost,
 				[m.sel.context])
 		m.sel.leave_context()
 		m._apply_context()
@@ -764,7 +764,7 @@ func _board_history() -> void:
 	await _settle()
 	var b1: Dictionary = harness._bodies().get("b1", {})
 	harness._ok("the board shows step 1, with a ghost of the finished board", absf(float(b1.get("volume_mm3", 0)) - plain) < 1.0
-		and str(b1.get("ghost", "")) != "" and m.pres.ghosts.size() == 1 and _green_at() == [1], [b1.get("volume_mm3"), _green_at()])
+		and str(b1.get("ghost", "")) != "" and m.pres.ghost_layer.ghosts.size() == 1 and _green_at() == [1], [b1.get("volume_mm3"), _green_at()])
 	await harness._view(Vector3(50, 30, 10), -32, -35, 0.25)
 	await harness._shot("history_step1")
 
@@ -1188,11 +1188,11 @@ func _board_angles() -> void:
 	await harness._type_in_field(yaw, "90")
 	var oid: String = m.doc.ops.back().id
 	var turned := [25.0, -25.0, 0.0, 75.0, 75.0, 20.0]
-	var pending: Dictionary = presenter.op_waves.get(oid, {})
+	var pending: Dictionary = presenter.waves.op_waves.get(oid, {})
 	var drawn := _displayed_bounds(presenter.body_tris.get(bid, PackedVector3Array()))
 	harness._ok("Yaw draws its turned board and starts the amber wave before FreeCAD answers",
 		m.doc.in_flight and m.doc.ops.size() == count + 1 and pending.get("state") == "pending"
-		and presenter.drafts.has(oid) and _same_bounds(drawn, turned) and _same_bounds(harness._bbox(bid), before),
+		and presenter.draft_layer.drafts.has(oid) and _same_bounds(drawn, turned) and _same_bounds(harness._bbox(bid), before),
 		[drawn, pending.get("state"), m.doc.in_flight, m.doc.ops.size() - count])
 	await harness._wait_confirm()
 	await harness._wait_properties()
@@ -1207,7 +1207,7 @@ func _board_angles() -> void:
 	oid = m.doc.ops.back().id
 	var pitched: Array = _displayed_bounds(presenter.body_tris.get(bid, PackedVector3Array()))
 	harness._ok("Leaving Pitch applies a second turned draft without undoing Yaw",
-		m.doc.in_flight and m.doc.ops.size() == count + 2 and presenter.drafts.has(oid) and not _same_bounds(pitched, turned))
+		m.doc.in_flight and m.doc.ops.size() == count + 2 and presenter.draft_layer.drafts.has(oid) and not _same_bounds(pitched, turned))
 	await harness._wait_confirm()
 	await harness._wait_properties()
 	var placement: Dictionary = panel.rotation_snapshot()
@@ -1245,14 +1245,14 @@ func _angle_refusal(presenter) -> void:
 	m.doc.test_delay_ms = 400
 	await harness._type_in_field(pitch.get_node("input"), "90")
 	var oid: String = m.doc.ops.back().id
-	var red: bool = await harness.until(func(): return presenter.op_waves.get(oid, {}).get("state") == "rejected", 2000)
+	var red: bool = await harness.until(func(): return presenter.waves.op_waves.get(oid, {}).get("state") == "rejected", 2000)
 	var reason: String = m.rejections.reject_note
 	harness._ok("A Properties turn that breaks a live fit runs the red wave and says why",
 		red and reason.contains("can't reach that face"), reason)
 	await harness._wait_wave()
 	await harness._wait_properties()
 	harness._ok("The refused turn leaves the fit and the original board in place",
-		m.doc.ops.size() == count and not presenter.drafts.has(oid) and _same_bounds(harness._bbox(bid), before)
+		m.doc.ops.size() == count and not presenter.draft_layer.drafts.has(oid) and _same_bounds(harness._bbox(bid), before)
 		and panel.data.boards.get(bid, {}).get("fitted", false), [harness._bbox(bid), m.doc.ops.size() - count])
 
 

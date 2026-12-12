@@ -67,9 +67,9 @@ var overlay_lines: MeshInstance3D
 var marker: MeshInstance3D
 
 # What's on screen (boards' triangles, corners, edges and cuts; drafts; confirmed boards; remembered states; waves)
-# lives in the presenter (presenter.gd, A33b, T41): callers read `m.pres.body_tris`, `m.pres.drafts`, `m.pres.rects`, ...
+# is composed by the presenter (A33b, T41). Callers use each drawing owner's API.
 var pres = Presenter.new()
-func _register_rect(op: Dictionary) -> void: pres.register_rect(op)
+func _register_rect(op: Dictionary) -> void: pres.profiles.register_rect(op)
 
 
 func _make_presenter() -> void:
@@ -99,7 +99,7 @@ var line_scale := 1.0         # physical pixels per point
 var grid_mat: ShaderMaterial
 var caption: Label
 var draft_bboxes: Dictionary:   # predicted bounds read by the recorded suites
-	get: return pres.draft_tests.bounds
+	get: return pres.draft_layer.draft_tests.bounds
 var preload_path := ""
 var cursor2d: Node2D
 
@@ -227,7 +227,7 @@ func _ready() -> void:
 	add_child(doc)
 	doc.model_opened.connect(measure.on_opened)
 	doc.model_opened.connect(func(_resp, adopt):
-		if adopt: pres.rebuild_history_drawings())
+		if adopt: pres.board_view.rebuild_history_drawings())
 	doc.op_added.connect(global_history.capture_action_name)
 	doc.op_added.connect(pres.history_pictures.capture_history_action)
 	properties = PropertiesController.new(doc, sel, client.send, ui.properties_panel)
@@ -236,14 +236,14 @@ func _ready() -> void:
 	files.model_resetting.connect(properties.invalidate)
 	global_history.row_hovered.connect(properties.outline_history_step)
 	doc.sync_started.connect(_on_sync_started)
-	doc.sync_started.connect(func(): pres.rebuild_guides(doc.ops))
+	doc.sync_started.connect(func(): pres.guide_layer.rebuild_guides(doc.ops))
 	doc.sync_started.connect(func(): pres.profiles.apply_drawing_edits(doc.ops, doc.consumed_rects()))
 	if true_latency:
 		doc.sent.connect(func(n: int): sent_clock[n] = movie_clock)
 		doc.defer_sync_reply = _hold_recorded_reply
 	doc.answered.connect(_on_answered)
-	doc.prediction_ready.connect(pres.draw_prediction)
-	doc.predictions_restored.connect(pres.restore_predictions)
+	doc.prediction_ready.connect(pres.draft_layer.draw_prediction)
+	doc.predictions_restored.connect(pres.draft_layer.restore_predictions)
 	measure.mismatch_log = mismatch_log
 	doc.sync_failed.connect(status.sync_failed)
 	doc.save_changed.connect(ui.update_saved)
@@ -252,9 +252,9 @@ func _ready() -> void:
 	doc.close_ready.connect(prompts.close_now)
 	doc.close_blocked.connect(prompts.ask_close)
 	get_tree().set_auto_accept_quit(false)       # closing waits for the latest save first (I55, prompts.request_close)
-	doc.op_removed.connect(pres.on_op_removed)
-	doc.removed.connect(pres.on_removed)
-	doc.history_selected.connect(pres.on_history_selected)
+	doc.op_removed.connect(pres.board_view.on_op_removed)
+	doc.removed.connect(pres.board_view.on_removed)
+	doc.history_selected.connect(pres.board_view.on_history_selected)
 	doc.history_notice.connect(status.quiet)
 	doc.undo_floor_reached.connect(func(): status.error("✗ can't undo past changes made in FreeCAD (yet)"))
 	doc.redone.connect(func(): status.waiting("↷ redone - FreeCAD catching up (%d ops)" % doc.ops.size()))
@@ -401,7 +401,7 @@ func _make_world() -> void:
 	# ground grid + axes (model X red, Y green, Z blue, like SketchUp)
 	grid_mat = pres.grid.build_grid_and_axes(self)
 	camera_rig.grid_mat = grid_mat
-	camera_rig.pres = pres
+	camera_rig.grid = pres.grid
 
 
 # ---------------- tools ----------------
@@ -437,12 +437,13 @@ func _make_tools() -> void:
 func _make_tool_context():
 	"""Wire the capability owners and window callbacks shared by every tool."""
 	return load("res://tool_context.gd").new({
-		"infer": infer, "pres": pres, "sel": sel, "doc": doc, "measure": measure,
+		"infer": infer, "pres": pres, "profiles": pres.profiles, "cuts": pres.cuts,
+		"guides": pres.guide_layer, "drafts": pres.draft_layer, "sel": sel, "doc": doc, "measure": measure,
 		"cursor": _cursor_pos,
 		"tri_mesh": pres.tri_mesh, "line_mesh": pres.line_mesh, "overlay": overlay, "overlay_lines": overlay_lines,
 		"materials": {"hover": mat_hover, "profile": mat_rect, "draft": mat_draft, "cut": mat_cut, "cut_highlight": mat_cut_hl},
 		"show_marker": pres.show_marker, "hide_marker": func(): marker.visible = false,
-		"push_filter": pres.draft_tests.filter if test_mode else Callable(),
+		"push_filter": pres.draft_layer.draft_tests.filter if test_mode else Callable(),
 		"refresh_tip": _update_tip, "clear_rejection": func(): rejections.reject_note = "", "show_rejection": _say_rejection,
 		"refresh_hint": func(): ui_hint.text = tools[tool].hint(),
 		"show_status": _say_status, "tool_active": func(id: String) -> bool: return tool == id,
@@ -477,7 +478,7 @@ func set_tool(t: String, from_shortcut := false) -> void:
 	for k in tools: tools[k].reset()
 	measure.vcb = ""
 	measure.clear_last()
-	pres.clear_guides()
+	pres.guide_layer.clear_guides()
 	if ui_tip: ui_tip.visible = false
 	marker.visible = false
 	overlay.mesh = null; overlay_lines.mesh = null
@@ -538,7 +539,7 @@ func _make_selection() -> void:
 	sel.selection_changed.connect(func(): ui.model_history_panel.set_selection(sel.selection))
 	sel.context_changed.connect(_on_context_changed)
 	sel.hidden_changed.connect(_on_hidden_changed)
-	sel.links_changed.connect(pres.forget_siblings)
+	sel.links_changed.connect(func(): pres.selection_view.forget_siblings())
 	sel.say.connect(_say_status)
 
 
@@ -553,7 +554,7 @@ func _on_hidden_changed(by_op: bool) -> void:
 	_apply_context()
 	if by_op:
 		if overlay != null: overlay.mesh = null
-		pres.forget_siblings()
+		pres.selection_view.forget_siblings()
 	else:
 		menus.update_menu_checks()
 
@@ -659,8 +660,8 @@ func restore_history(node: String) -> void:
 
 
 func _on_sync_started() -> void:
-	var message := "↶ undone" if pres.predicted_undo else "● draft"
-	pres.predicted_undo = false
+	var message := "↶ undone" if pres.board_view.predicted_undo else "● draft"
+	pres.board_view.predicted_undo = false
 	status.waiting("%s - FreeCAD catching up (%d ops)" % [message, doc.ops.size()])
 
 
@@ -711,11 +712,11 @@ func _on_answered(resp: Dictionary) -> void:
 	var result: Dictionary = resp if is_reload else resp.result
 	if is_reload:
 		measure.on_reloaded(resp)
-		pres.apply_reload(resp)
+		pres.board_view.apply_reload(resp)
 		prompts.on_reloaded(resp)
 		ui.model_history_panel.invalidate()
 	else:
-		var ok_note: String = pres.apply_sync(result, rejections, status)
+		var ok_note: String = pres.board_view.apply_sync(result, rejections, status)
 		if true_latency:
 			doc.last_sync_ms = int((movie_clock - float(sent_clock.get(doc.seq, movie_clock))) * 1000.0)
 		if status.sync_answer(doc.last_sync_ms, result.get("how", "") == "rebuilt",
