@@ -1058,3 +1058,7 @@
 ### 2026-12-11 18:15 — H485 (claude, 027277cd-8fd1-45b5-bee3-d4e4aa6236d6, first submit)
 - **How was working on this job in our code base?** Brief was clear; a bare Presenter in fit_detach_demo leaked the new child node, which the parse check caught: a note that presenters are made outside main would help.
 - **Any improvements you can think of?** parsecheck's failure line only names the scene; printing the leaked resource (--verbose) would save a step.
+
+### 2026-12-11 18:55 — H500 (claude, ca2c8248-8fda-414f-a296-d6b1f2cc5128, first submit)
+- **How was working on this job in our code base?** Clear brief; grep against main settled each point. The William bundle step (reproduce, fix or To-do) is the heavy part: one line saying feature wishes go straight to a To-do would save thought.
+- **Any improvements you can think of?** List which bundles are praise or questions in the brief, and give the replay a readable scroll/zoom summary so bundles can be reproduced without guessing.
