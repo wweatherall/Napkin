@@ -45,6 +45,9 @@ def main(argv=None):
     git = lambda *x: subprocess.run(["git", "-C", ROOT, *x], capture_output=True, text=True)
     if git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip() != "main":
         print("QUEUE_A_JOB: run it on main (IDs are numbered there)"); return 1
+    if git("rev-parse", "-q", "--verify", "MERGE_HEAD").returncode == 0:
+        # Its commit would take the open merge with it, unchecked and pushed (H509, 2026-12-12).
+        print("QUEUE_A_JOB: a merge is open on main (a failed gate leaves one): finish or abort it first"); return 1
     draft = f"docs/proposals/{{ID}}-{a.slug}.md"
     result = f"queued{': after ' + a.after if a.after else ''}; draft {draft}"
     out = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "RECORD_A_DECISION.py"), "T", a.text,
