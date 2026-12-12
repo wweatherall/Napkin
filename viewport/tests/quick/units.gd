@@ -106,14 +106,14 @@ func run() -> void:
 
 	var model_b := m.doc.out_dir.path_join("quick_units_new.FCStd")
 	m.files.switch_model(model_b, true)
-	await _until(func(): return m.doc.opened)
+	await _until(func(): return m.doc.opened and not m.prompts.leaving())
 	await _until(func(): return not m.measure.units_dirty and m.doc.saved_rev >= m.doc.pending_rev)
 	harness._ok("a new model starts with the last units used (settings.cfg)", m.measure.units == "in-dec:0.001", m.measure.units)
 
 	m.set_units("cm:0.01")
 	await _until(func(): return not m.measure.units_dirty and m.doc.saved_rev >= m.doc.pending_rev)
 	m.files.switch_model(saved_model, false)
-	await _until(func(): return m.doc.opened)
+	await _until(func(): return m.doc.opened and not m.prompts.leaving())
 	await harness._wait_confirm()
 	harness._ok("reopening a saved model restores its own saved units", m.measure.units == "in-dec:0.001", m.measure.units)
 
@@ -123,7 +123,7 @@ func run() -> void:
 	await _until(func(): return not m.measure.units_dirty and m.doc.saved_rev >= m.doc.pending_rev)
 	var model_auto := m.doc.out_dir.path_join("quick_units_auto.FCStd")
 	m.files.switch_model(model_auto, true)
-	await _until(func(): return m.doc.opened)
+	await _until(func(): return m.doc.opened and not m.prompts.leaving())
 	await harness._view(Vector3(100, 100, 0), -30, -50, 1.2)
 	harness._ok("new/unset model starts on previous settings and stays unlocked",
 		m.measure.units == "mm:0.1" and not m.measure.units_explicit, [m.measure.units, m.measure.units_explicit])
@@ -163,22 +163,22 @@ func run() -> void:
 
 	# 5d. Reopen after auto-adoption restores the adopted unit and stays locked.
 	m.files.switch_model(saved_model, false)
-	await _until(func(): return m.doc.opened)
+	await _until(func(): return m.doc.opened and not m.prompts.leaving())
 	m.files.switch_model(model_auto, false)
-	await _until(func(): return m.doc.opened)
+	await _until(func(): return m.doc.opened and not m.prompts.leaving())
 	harness._ok("reopening auto-adopted model restores in-frac:1/16 and locks units_explicit",
 		m.measure.units == "in-frac:1/16" and m.measure.units_explicit, [m.measure.units, m.measure.units_explicit])
 
 	# 5e. Model already has saved NapkinUnits (mm:0.1): typing 4", 5" converts without flipping units.
 	var model_saved_mm := m.doc.out_dir.path_join("quick_units_saved_mm.FCStd")
 	m.files.switch_model(model_saved_mm, true)
-	await _until(func(): return m.doc.opened)
+	await _until(func(): return m.doc.opened and not m.prompts.leaving())
 	m.set_units("mm:0.1")
 	await _until(func(): return not m.measure.units_dirty and m.doc.saved_rev >= m.doc.pending_rev)
 	m.files.switch_model(saved_model, false)
-	await _until(func(): return m.doc.opened)
+	await _until(func(): return m.doc.opened and not m.prompts.leaving())
 	m.files.switch_model(model_saved_mm, false)
-	await _until(func(): return m.doc.opened)
+	await _until(func(): return m.doc.opened and not m.prompts.leaving())
 	await harness._view(Vector3(100, 100, 0), -30, -50, 1.2)
 	m.set_tool("rect")
 	await harness._drag_to(Vector3(0, 0, 0), 2); await harness._press()
@@ -194,7 +194,7 @@ func run() -> void:
 	# 5f. Manual Units menu pick on a new model locks units so typing 50mm afterward converts without flipping.
 	var model_menu := m.doc.out_dir.path_join("quick_units_menu_lock.FCStd")
 	m.files.switch_model(model_menu, true)
-	await _until(func(): return m.doc.opened)
+	await _until(func(): return m.doc.opened and not m.prompts.leaving())
 	await harness._view(Vector3(100, 100, 0), -30, -50, 1.2)
 	m.menus.on_units_menu("format:in-dec")
 	await _until(func(): return not m.measure.units_dirty and m.doc.saved_rev >= m.doc.pending_rev)
@@ -209,7 +209,7 @@ func run() -> void:
 	# 5g. FreeCAD-evaluated expression on unset model (declined locally -> worker evaluates) adopts ft-in:1/16.
 	var model_fc := m.doc.out_dir.path_join("quick_units_freecad_eval.FCStd")
 	m.files.switch_model(model_fc, true)
-	await _until(func(): return m.doc.opened)
+	await _until(func(): return m.doc.opened and not m.prompts.leaving())
 	await harness._view(Vector3(100, 100, 0), -30, -50, 1.2)
 	m.set_tool("line")
 	await harness._drag_to(Vector3(0, 0, 0), 2); await harness._press()
@@ -230,7 +230,7 @@ func run() -> void:
 	m.measure.settings_path = fresh_cfg
 	var model_fresh := m.doc.out_dir.path_join("quick_units_fresh_bare.FCStd")
 	m.files.switch_model(model_fresh, true)
-	await _until(func(): return m.doc.opened)
+	await _until(func(): return m.doc.opened and not m.prompts.leaving())
 	await harness._view(Vector3(100, 100, 0), -30, -50, 1.2)
 	m.set_tool("rect")
 	await harness._drag_to(Vector3(0, 0, 0), 2); await harness._press()
@@ -252,7 +252,7 @@ func run() -> void:
 
 	var model_after_fresh := m.doc.out_dir.path_join("quick_units_after_fresh.FCStd")
 	m.files.switch_model(model_after_fresh, true)
-	await _until(func(): return m.doc.opened)
+	await _until(func(): return m.doc.opened and not m.prompts.leaving())
 	await harness._view(Vector3(100, 100, 0), -30, -50, 1.2)
 	m.set_tool("rect")
 	await harness._drag_to(Vector3(0, 0, 0), 2); await harness._press()

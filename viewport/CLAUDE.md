@@ -68,7 +68,7 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - `appearance.gd` (T88 step 1, T113): wood: the library, each board's material, the wood shader material presenter.gd
   asks for (`wood_material`), the current Paint wood, and the Paint and T (grain) commands. Made with the document
   and a texture-path callable, not Main.
-- `save_prompts.gd` (T113): the close and outside-save questions, `m.prompts` (a Node, main's child): their dialogs,
+- `save_prompts.gd` (T113, H513): the one way out of a model, `request_leave(then)` (Close, Quit, New, Open and recent files: send what's unsent, wait for the save, ask on failure, then `then`), and the outside-save questions, `m.prompts` (a Node, main's child): their dialogs,
   state, deadlines and choices; document.gd decides when to save or reload, main connects its signals here.
 - `worker_process.gd` (T113): the FreeCAD worker's process, `m.worker`: finds, probes, picks, starts, restarts, watches
   and stops the worker, and writes worker.log. The document sends the open request and handles reconnects

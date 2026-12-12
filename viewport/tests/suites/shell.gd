@@ -19,7 +19,7 @@ func run() -> void:
 	var a_top := harness._top()
 	var b: String = m.doc.out_dir.path_join("other.FCStd")
 	m.files.switch_model(b, true)
-	while not m.doc.opened: await harness._frames(1)
+	while not m.doc.opened or m.prompts.leaving(): await harness._frames(1)
 	await harness._wait_confirm()
 	var b_empty: bool = m.doc.ops.is_empty() and harness._shown_ids().is_empty()
 	m.doc.ops.append_array(harness._board_ops(150, 40)); m.doc.counters["r"] = 1; m.doc.counters["pp"] = 1; m.doc.counters["b"] = 1
@@ -27,7 +27,7 @@ func run() -> void:
 	var b_top := harness._top()
 	await harness._frames(30)                   # let the worker autosave
 	m.files.switch_model(a)
-	while not m.doc.opened: await harness._frames(1)
+	while not m.doc.opened or m.prompts.leaving(): await harness._frames(1)
 	await harness._wait_confirm()
 	var back := harness._top()
 	print("SHELLTEST A has a board %s mm tall | new model B starts empty %s, its board %s mm | back to A: %d ops, boards %s, top %s mm (want 18) | B saved %s | menus %s" % [

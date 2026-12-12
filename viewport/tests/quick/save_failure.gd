@@ -20,7 +20,7 @@ func run() -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
 	OS.execute("chmod", ["755", folder])
 	m.files.switch_model(folder.path_join("quick_savefail.FCStd"), true)
-	await _until(func(): return m.doc.opened, 20000)
+	await _until(func(): return m.doc.opened and not m.prompts.leaving(), 20000)
 	m.doc.ops.append_array(harness._plank(1, Vector3.ZERO, Vector3(300, 100, 18)))
 	m.doc.restore_counters()
 	m.doc.sync()

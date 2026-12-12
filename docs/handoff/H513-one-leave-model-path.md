@@ -1,6 +1,6 @@
 ### H513 — Leaving a model is one path with one guarantee
 
-Author: comitatus-03 (integrator) | Date: 2026-12-12 | Status: open | For: medium
+Author: comitatus-03 (integrator) | Date: 2026-12-12 | Status: answered | For: medium
 
 Kind: bug
 Brief effort: files_read=4 questions=0 revisions=0 full=false
@@ -33,3 +33,25 @@ What can fail:
 - A failed save on switch goes unreported.
 
 Result line: what the probe found, and the step every way of leaving now goes through.
+
+
+Response:
+- Probe (read, not run in a window): `switch_model` reset the document at once. `Document.reset` drops `dirty`, so an
+  edit not yet sent was lost, and an unconfirmed one was left to the worker's idle save with no save-failed report
+  reaching the new model's window (the old model's `owners` entry goes; the failure had nobody to tell).
+- One step: `save_prompts.request_leave(then)`. Quit/Close (`request_close`) and `files.switch_model` (New, Open, recent)
+  all go through it: flush the units box, `doc.begin_close()` (sends what's unsent, waits, worker `flush`), on a
+  failed save the Close question (Retry / Close without saving / Cancel), then `then` (close the window, or enter the new model).
+- Worker: `SERVE_MAX_UNSAVED_S` (5 s, Tunables row) - `unsaved_since` per path; busy windows no longer hold a model's save off past it.
+- Tests: quick section `leave_model` (unconfirmed edit kept; failed save asks, Cancel stays, then switches), worker check in
+  test_link_composite.py. Quick green.
+
+Changed from the brief:
+- Tests outside Touches that switched models and then waited on `m.doc.opened` now also wait on `not m.prompts.leaving()`
+  (harness.gd, quick_runner.gd, models, move, outside_save, preferences, save_failure, units, suites/shell); status_line waits for the save first;
+  outside_save drops a faked pending outside save before a switch and clears the broken-file one at its end (leaving waits on an open outside save, as Close does).
+- docs/protocol.md and viewport/CLAUDE.md one line each.
+- `m.prompts.request_leave` in model_files is a reach-through: main.gd (not in Touches) would need to hand model_files the prompts.
+- The status line still says "saving X before closing…" while a switch waits (status.gd not in Touches).
+
+Result: switching models was lossless only by luck; New, Open, recent files, Close and Quit now all go through `request_leave`: send, wait for the save, ask on failure, then leave.

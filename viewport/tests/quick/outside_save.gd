@@ -99,10 +99,9 @@ func run() -> void:
 	]
 	# 1. Switching/reopening a model while the outside-save question is open leaves it stuck
 	m.prompts.outside_asked.clear()
-	m.doc.outside = {"rev": m.doc.saved_rev, "unsaved": true}
-	m.prompts.ask_outside()
+	m.prompts.ask_outside()          # the question alone: a real pending outside save would make the leave wait (H513)
 	m.files.switch_model(model, true)
-	await _until(func(): return m.doc.opened, 10000)
+	await _until(func(): return m.doc.opened and not m.prompts.leaving(), 10000)
 	m.prompts.outside_asked.clear()
 	m.doc.outside = {"rev": m.doc.saved_rev, "unsaved": true}
 	m.prompts.ask_outside()
@@ -136,3 +135,5 @@ func run() -> void:
 		previous_question.size() == 1 and m.prompts.outside_asked == previous_question + previous_question
 		and m.ui_sync.text.ends_with("PermissionError: read-only"),
 		[m.prompts.outside_asked, m.ui_sync.text])
+	m.prompts.reset_outside_question()
+	m.doc.outside = {}              # the broken file stays unresolved; leaving a model waits on an open outside save (H513)

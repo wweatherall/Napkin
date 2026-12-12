@@ -257,7 +257,7 @@ func _wait_until(ready: Callable, base_ms: int, name: String, detail = "") -> bo
 	return true
 
 func _wait_model() -> bool:
-	return await _wait_until(func(): return m.doc.opened, 20000, "model opens", m.doc.model_path)
+	return await _wait_until(func(): return m.doc.opened and not m.prompts.leaving(), 20000, "model opens", m.doc.model_path)
 
 func _bodies() -> Dictionary:
 	var out := {}

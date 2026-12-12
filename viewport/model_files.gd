@@ -64,9 +64,17 @@ func _set_title() -> void:
 
 
 func switch_model(path: String, fresh := false) -> void:
-	"""Close the current model (the worker keeps it saved) and open another; fresh = start it empty."""
+	"""Leave the current model the way Close does (H513: send what's unsent, wait for its save, ask if it fails), then
+	open another; fresh = start it empty."""
 	if path.get_extension().to_lower() != "fcstd": path += ".FCStd"
 	if path == document.model_path and not fresh: return
+	if document.opened:
+		m.prompts.request_leave(_enter_model.bind(path, fresh))
+	else:
+		_enter_model(path, fresh)
+
+
+func _enter_model(path: String, fresh: bool) -> void:
 	if document.opened: _model_before = document.model_path
 	reset_model_state()
 	document.model_path = path

@@ -540,5 +540,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | FEEDBACK_QUIET_MINUTES | 30 | Minutes of quiet after William's last unread feedback bundle before queueing a digest job | tools/job.py | P93 |
 | AXIS_GAP_FRAC | 0.1 | Width of the negative axes' gaps as a fraction of each round step (0 = solid axes, up to 0.5); live from preferences.json | viewport/presenter.gd | T327 |
 | CODEX_COMPACT_TOKENS | 100000 | Codex workers compact their context at this many tokens (0: off); Codex re-sends its whole context every step | tools/launch.py | T333, H482 |
+| SERVE_MAX_UNSAVED_S | 5 s | longest a model's unsaved work waits for a quiet moment across all windows before the worker saves it anyway | worker/serve.py | G09, H513 |
 
 ## Details
