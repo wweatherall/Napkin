@@ -1092,3 +1092,7 @@
 ### 2026-12-11 20:37 — H489 (claude, claude-teak-1211-202547, first submit)
 - **How was working on this job in our code base?** The brief was clear. The reach-through note conflicted with test_tool_context.gd's fake presenter, which lacks bodies_root, so I kept m.bodies_root. A one-line mention of tests that build their own presenter would help.
 - **Any improvements you can think of?** A tool that lists every outside reader of a presenter private name (like _draft_bodies in rotate.gd) before the move would have saved a failed quick run.
+
+### 2026-12-11 21:21 — H490 (claude, 9b183589-cc35-45ce-b455-9c116cf38ca9, first submit)
+- **How was working on this job in our code base?** The brief named the one real risk (the answer order) and asked for the check before the move, which was the right order of work. The split plan's 'What to keep together' list turned straight into the check's expected sequence.
+- **Any improvements you can think of?** compare_suites.py only compares a run with tests/reference, and mirrortest and movetest have differed there for a while, so every refactor job has to compare two runs by hand (I pointed its REF at the baseline run through symlinks). A --against <runs dir> option would do it. Refreshing those two references would help too, once someone confirms the differences are intended.
