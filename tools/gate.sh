@@ -286,6 +286,10 @@ run_logged() {
   [ "${statuses[1]}" -eq 0 ] || return 1
   return "${statuses[0]}"
 }
+# H501: while the gate runs, job.py run holds back a coder's full test run (it reads this file: our pid).
+GATE_MARK="$(git rev-parse --git-common-dir 2>/dev/null)/napkin-gate-running"
+echo $$ > "$GATE_MARK" 2>/dev/null
+trap 'rm -f "$GATE_MARK"' EXIT
 export GATE_RERUN=1
 resolve_test_scope "$@"
 echo "$TEST_SCOPE_DESC"

@@ -991,9 +991,38 @@ def absolute_log_file(cwd, cmd):
     return cmd
 
 
+GATE_WAIT = 20 * 60         # a full test run waits at most this long for a running merge gate (tunable)
+FULL_TEST = re.compile(r"fulltest\.sh|TEST_YOUR_CODE_THOROUGHLY")
+
+
+def gate_running(cwd):
+    """The merge gate's pid (tools/gate.sh writes it to the git common dir while it runs), or None."""
+    r = git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    try:
+        pid = int(open(os.path.join(r.stdout.strip(), "napkin-gate-running")).read().strip())
+    except (OSError, ValueError):
+        return None
+    return pid if _pid_alive(pid) else None
+
+
+def wait_for_gate(cwd, cmd, out=print, sleep=time.sleep, limit=None):
+    """H501: a coder's full test run waits while the merge gate runs (chosen over lower priority: nice doesn't help
+    FreeCAD's memory or the Godot windows, and the gate is what everyone is waiting for)."""
+    if not FULL_TEST.search(" ".join(cmd)):
+        return
+    limit, waited = limit or GATE_WAIT, 0
+    while gate_running(cwd) and waited < limit:
+        if waited == 0:
+            out("run: the merge gate is running; this full test run waits for it (at most "
+                f"{limit // 60} min) so the gate gets the machine to itself")
+        sleep(5)
+        waited += 5
+
+
 def run(cwd, cmd, limit=None, out=print):
     """Run cmd in its own process group; past limit (HUNG_AFTER) stop the group: the worker is woken either way."""
     cmd = absolute_log_file(cwd, cmd)
+    wait_for_gate(cwd, cmd, out)
     limit = limit or HUNG_AFTER
     quiet = lambda s: None
     beat(cwd, None, out=quiet)
@@ -2336,6 +2365,11 @@ def tick(cwd, out=print, now=None, session="<your session>"):
             resets += [t for t in r.values() if t > now]
         out("nobody gets jobs; earliest reset " + (datetime.datetime.fromtimestamp(min(resets)).strftime("%H:%M")
                                                    if resets else "unknown"))
+    try:                                         # H501: leftover test processes of merged or gone jobs
+        import sweep
+        sweep.sweep(kill=True, out=lambda l: out("sweep: " + l))
+    except Exception as e:
+        out(f"sweep: unavailable ({e})")
     hp = _running_pid(hopper_pid_path(root))
     hw = _running_pid(hopper_wait_pid_path(root))
     out("hopper: " + (f"stopped by {stopped}" if stopped else "running" if hp else "NOT running")

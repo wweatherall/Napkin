@@ -96,7 +96,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H495 | large | Queued | Worker kinds, column 4: a board answers how it is deleted | [H495](docs/handoff/H495-kinds-col4-delete.md) | H494 |
 | H496 | large | Queued | Worker kinds, column 6: push, fillet and plane fit ask where a feature goes | [H496](docs/handoff/H496-kinds-col6-feature-target.md) | H495 |
 | H497 | large | Queued | Worker kinds, column 5: naming, Properties, export and visibility ask how a board is shown | [H497](docs/handoff/H497-kinds-col5-naming.md) | H496 |
-| H501 | small, Claude | **Done**: for review (claude) | Tooling: test runs clean up their FreeCAD and Godot processes, and the gate gets the machine to itself | [H501](docs/handoff/H501-test-leftovers-and-gate-room.md) |  |
 
 <!-- end of job table -->
 

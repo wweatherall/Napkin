@@ -55,6 +55,13 @@ def take_lane(folder, count, poll=0.25):
         time.sleep(poll)
 
 
+def kill_group(pgid, sig):
+    try:
+        os.killpg(pgid, sig)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
 def idle_watch(child, log, limit, stop):
     """Stop child when LOG has had no new output for limit seconds (the log's mtime, from when the watch starts)."""
     quiet_since = time.time()
@@ -93,7 +100,10 @@ def run(argv):
     env = dict(os.environ, NAPKIN_TEST_LANE=str(n))  # the test leaves behind can't keep the lane
     if started:
         Path(started).touch()
-    child = subprocess.Popen(argv, env=env)
+    # H501: the test runs in its own process group (chosen over a process-tree walk: one killpg reaches the FreeCAD
+    # and Godot processes it started however deep, with no race against pids being reused). Whatever ends the run
+    # (pass, fail, watchdog, Ctrl-C), the group is killed afterwards.
+    child = subprocess.Popen(argv, env=env, start_new_session=True)
 
     stopped = []
 
@@ -101,14 +111,17 @@ def run(argv):
         # Asked to stop (a watchdog, a time limit): pass it on, and kill the test if it hasn't gone in 1.5 s. Never
         # wait here: the main line is in child.wait(), whose lock a second wait would block on forever.
         stopped.append(signum)
-        child.send_signal(signum)
-        threading.Timer(1.5, lambda: child.poll() is None and child.kill()).start()
+        kill_group(child.pid, signum)
+        threading.Timer(1.5, lambda: kill_group(child.pid, signal.SIGKILL)).start()
 
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sig, stop)
     if watch:
         threading.Thread(target=idle_watch, args=(child, watch[0], watch[1], stop), daemon=True).start()
-    rc = child.wait()
+    try:
+        rc = child.wait()
+    finally:
+        kill_group(child.pid, signal.SIGKILL)   # anything the test left behind
     lane.close()
     if stopped:
         raise SystemExit(128 + stopped[0])

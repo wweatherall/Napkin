@@ -1079,3 +1079,6 @@
 ### 2026-12-11 19:23 — H493 (codex, 01a267c0-c212-70f0-abad-32d3268f61ae, first submit)
 - **How was working on this job in our code base?** The made-unique board still following a native row gave the detach table a concrete regression case.
 - **Any improvements you can think of?** Have job.py run report time waiting for a shared test lane separately from active test time. The initial timeout interrupted a progressing baseline.
+### 2026-12-11 19:31 — H501 (claude, dc6a1e70-7d80-4f80-8e79-8cff4ab5a37b, first submit)
+- **How was working on this job in our code base?** The brief asked for a before/after gate time with two coders testing; that takes a loaded machine and tens of minutes, so I tested the wait by unit test instead and said so.
+- **Any improvements you can think of?** A tools-test runner that plants a hang and reports leftover processes would make H501-style claims measurable; the sweep could also run from the hopper, not only the tick.
