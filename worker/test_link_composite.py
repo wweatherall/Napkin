@@ -89,6 +89,28 @@ for line in sys.stdin:
         doc.save()
         App.closeDocument(doc.Name)
         print("HELPER_RESP:" + json.dumps({"ok": True}), flush=True)
+    elif cmd == "glb_fails":
+        import session as session_module
+        from session import Session
+        session = Session(req["model"], fresh=True)
+        session.sync(req["ops"])
+        outdir = os.path.join(os.path.dirname(req["model"]), "glb_out")
+        os.makedirs(outdir, exist_ok=True)
+        real = session_module.write_glb
+        def broken(model, path):
+            raise OSError("injected glb failure")
+        session_module.write_glb = broken
+        try:
+            session.save(outdir)
+            saved = True
+        except Exception:
+            saved = False
+        session_module.write_glb = real
+        failed_state = saved and session.glb_dirty and os.path.exists(req["model"]) and session.rev == 1
+        session.save(outdir)
+        retried = (not session.glb_dirty) and os.path.exists(os.path.join(outdir, "model.glb"))
+        session.close()
+        print("HELPER_RESP:" + json.dumps({"ok": True, "saved": failed_state, "retried": retried}), flush=True)
     elif cmd == "read_label":
         doc = App.openDocument(req["model"])
         label = doc.Label
@@ -984,6 +1006,9 @@ try:
                    "ops": board_ops(300) + second(200)})
     check("a journal whose revision isn't the file's falls back to no ops", sm["mismatch"], sm)
     check("a failed save restores Meta and a retry saves the new revision and journal", sm["rollback"], sm)
+    gf = _fc_call({"cmd": "glb_fails", "model": fresh_model("glb_failed"), "ops": board_ops(300)})
+    check("a model.glb failure doesn't stop the model saving, and glb_dirty stays set", gf["saved"], gf)
+    check("the next save writes the model.glb again", gf["retried"], gf)
     check("a save writes no NapkinOps, and a file that had one opens with the same ops", sm["one_op_list"], sm)
 
     # H172: SERVE_STATUS_FILE=1 writes status.json; H249: the one-off replay doesn't (launch replay.py in parallel with w_st)

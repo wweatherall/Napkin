@@ -94,9 +94,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H508 | small | Queued | Export: a 3D model a browser can open | [H508](docs/handoff/H508-export-browser-model.md) | H507 |
 | H509 | large | Queued | Export: Render through Blender | [H509](docs/handoff/H509-export-render-blender.md) | H508 |
 | H510 | medium | **Ready** | Four bugs from William's evening session: history pictures, Shift-pan, a board vanishing on a fit, a drawing left behind | [H510](docs/handoff/H510-feedback-bugs-1211-night.md) |  |
-| H511 | small | **Done**: for review (claude) | Saving tells the truth, and the render can't stop a save | [H511](docs/handoff/H511-save-truth-glb-order.md) |  |
 | H512 | medium | In progress (claude since 08:58) | One test selection for every runner | [H512](docs/handoff/H512-one-test-selection.md) |  |
-| H513 | medium | Queued | Leaving a model is one path with one guarantee | [H513](docs/handoff/H513-one-leave-model-path.md) | H511, H507 |
+| H513 | medium | Queued | Leaving a model is one path with one guarantee | [H513](docs/handoff/H513-one-leave-model-path.md) | H507 |
 
 <!-- end of job table -->
 

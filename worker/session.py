@@ -1260,11 +1260,6 @@ class Session:
         if not self.path:
             return None
         t0 = time.perf_counter()
-        if outdir:
-            glb_path = os.path.join(outdir, "model.glb")
-            if self.glb_dirty or not os.path.exists(glb_path):
-                write_glb(self.model, glb_path)     # the whole model, for renders (A07)
-                self.glb_dirty = False
         saved_ops = [e for e in self.applied if e["status"] == "ok"]
         meta = self.doc.Meta
         prev_meta = dict(meta)
@@ -1299,6 +1294,15 @@ class Session:
         for old in sorted(self.rev_ops)[:-50]:        # the last 50 revisions are plenty for FreeCAD's open copy
             del self.rev_ops[old]
         self.external = False   # the file is exactly our journal again; the undo floor stays (the journal keeps it)
+        if outdir:      # the render's copy comes after the model: a failure here never stops the model saving (H511)
+            glb_path = os.path.join(outdir, "model.glb")
+            if self.glb_dirty or not os.path.exists(glb_path):
+                try:
+                    write_glb(self.model, glb_path)     # the whole model, for renders (A07)
+                    self.glb_dirty = False
+                except Exception as exc:                # glb_dirty stays set: the next save tries again
+                    self.glb_dirty = True
+                    print(f"WORKER model.glb not written: {exc}", flush=True)
         return round((time.perf_counter() - t0) * 1000, 1)
 
     def _pick_checkpoint(self):

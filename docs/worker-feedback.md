@@ -1121,3 +1121,7 @@
 ### 2026-12-12 08:50 — H504 (claude, claude-birch-1212-084030, first submit)
 - **How was working on this job in our code base?** Brief said bisect between H308 and H493 with COMPARE_TEST_SUITES; that tool compares a finished run dir, so I wrote a one-suite-per-commit script in scratch. A tools/bisect_suite.py would save the next person that.
 - **Any improvements you can think of?** Add a one-suite runner (fulltest.sh <suite>) so bisecting a recorded suite takes ~15 s per commit; also a note in docs/testing.md that compare_suites prints 'op statuses same: False' (easy to grep wrongly).
+
+### 2026-12-12 08:58 — H511 (claude, dd442957-0550-49dc-ade2-b010bfb8df7d, first submit)
+- **How was working on this job in our code base?** The brief was clear and the touches were right. Nothing missing.
+- **Any improvements you can think of?** A quicktest summary line naming which lane covered the changed file would save me guessing.

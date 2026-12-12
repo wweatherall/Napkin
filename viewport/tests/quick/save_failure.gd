@@ -43,6 +43,10 @@ func run() -> void:
 	await _until(func(): return m.prompts.close_asked.size() == 1)
 	harness._ok("closing with the save failing asks, with the reason, and doesn't close",
 		m.prompts.close_asked == ["the folder savefail_ro is read-only"] and not m.prompts.close_done, [m.prompts.close_asked, m.prompts.close_done])
+	var words: String = m.prompts.close_text("quick_savefail.FCStd", "the folder savefail_ro is read-only")
+	harness._ok("the question says the changes since the last save live only in this window, and not a journal beside the file",
+		words == "quick_savefail.FCStd couldn't be saved: the folder savefail_ro is read-only.\nChanges since its last save are only in this window; closing loses them."
+		and not words.contains("beside"), words)
 	m.prompts.close_choice("cancel")
 	harness._ok("Cancel keeps the window, still saying it couldn't save",
 		not m.doc.closing and not m.prompts.close_done and m.ui_saved.text.begins_with("Couldn't save"), m.ui_saved.text)
