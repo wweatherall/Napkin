@@ -5,6 +5,9 @@ exports every board; a selection exports just those; the file reads back with as
 volume within the mesh tolerance of its solid; the model and its saved file are untouched.
   python3 worker/test_export.py   (TESTDIR=<folder> for its files; FREECAD=<freecadcmd> to override)"""
 import hashlib
+import json
+import re
+import struct
 import os
 import sys
 import tempfile
@@ -37,6 +40,16 @@ def read_3mf(path):
             total += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6.0
         volumes.append(abs(total))
     return root.get("unit"), volumes
+
+
+def read_glb(path):
+    """(node count, min, max) of the positions, from the file itself."""
+    data = open(path, "rb").read()
+    n = struct.unpack("<I", data[12:16])[0]
+    js = json.loads(data[20:20 + n])
+    lo = [min(a["min"][i] for a in js["accessors"] if "min" in a) for i in range(3)]
+    hi = [max(a["max"][i] for a in js["accessors"] if "max" in a) for i in range(3)]
+    return len(js["nodes"]), lo, hi
 
 
 def digest(path):
@@ -83,6 +96,23 @@ try:
 
     r3 = w.ask({"cmd": "export_3mf", "model": model, "outdir": out, "targets": ["nope"]}, "export_3mf")
     check("nothing to print says so and writes nothing new", r3 and not r3["ok"] and "no boards" in r3.get("error", ""), r3)
+
+    rw = w.ask({"cmd": "export_web", "model": model, "outdir": out}, "export_web")
+    folder = (rw or {}).get("folder", "")
+    check("web model: a folder named after the model with model.glb and index.html",
+          rw and rw["ok"] and folder == os.path.join(out, "print_me_web")
+          and os.path.exists(os.path.join(folder, "model.glb")) and os.path.exists(os.path.join(folder, "index.html")), rw)
+    nodes, lo, hi = read_glb(os.path.join(folder, "model.glb"))
+    check("the glb has one node per board", nodes == len(boards) == rw["objects"], (nodes, boards))
+    # b1 300x100x18 at the origin, b2 its copy 150 mm along Y, b3 120x100x18 at y=400: metres, Y up (z -> y, y -> -z)
+    want_lo, want_hi = [0, 0, -0.5], [0.3, 0.018, 0.0]
+    check("the glb's bounds match the model's (metres, Y up)",
+          all(abs(a - b) < 0.002 for a, b in zip(lo + hi, want_lo + want_hi)), (lo, hi))
+    page = open(os.path.join(folder, "index.html"), encoding="utf-8").read()
+    check("the page carries its viewer and the model inline, and fetches nothing from the web",
+          "customElements.define" in page and "<model-viewer" in page and "atob(" in page
+          and not re.search(r'(src|href)="https?:', page), len(page))
+    check("the viewer's licence is copied in", os.path.exists(os.path.join(folder, "LICENSE-model-viewer.txt")))
 
     time.sleep(0.6)
     flushed2 = w.ask({"cmd": "flush"}, "flush")

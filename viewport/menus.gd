@@ -21,7 +21,8 @@ const EXPORT_ITEMS := [
 	{"tag": "print3d", "name": "3D print", "key": "", "icon": "print3d",
 		"tip": "3D print: a 3MF of the selected boards (the whole model if none), opened in your slicer", "reason": ""},
 	{"tag": "render", "name": "Render", "key": "", "icon": "", "tip": "", "reason": "Render through Blender comes next"},
-	{"tag": "webmodel", "name": "3D model for a browser", "key": "", "icon": "", "tip": "", "reason": "A 3D model a browser can open comes next"},
+	{"tag": "webmodel", "name": "3D model for a browser", "key": "", "icon": "webmodel",
+		"tip": "3D model for a browser: a folder with the model and a page that shows it (orbit, zoom), opened in your browser", "reason": ""},
 ]
 ## Slicers tried in this order, by app name in the Applications folders (D03: Cura first, so it feels automatic).
 const SLICERS := ["UltiMaker Cura", "PrusaSlicer", "OrcaSlicer", "Bambu Studio", "BambuStudio", "Creality Print"]
@@ -165,6 +166,26 @@ func _on_print_reply(resp: Dictionary) -> void:
 	var count := int(resp.get("objects", 0))
 	var said := open_3mf(path, slicers, app_folders, _open_with, OS.shell_show_in_file_manager)
 	m.status.drawing("✓ 3MF of %d board%s: %s" % [count, "" if count == 1 else "s", said])
+
+
+func web_model() -> void:
+	"""3D model for a browser (H508): the worker writes <model>_web/ (model.glb and an index.html that carries its own
+	viewer, so it works offline); the reply opens index.html in the default browser. Nothing in the model changes."""
+	if _document.model_path == "" or m.client == null: return
+	m.client.reply_handlers["export_web"] = _on_web_reply
+	m.client.send({"cmd": "export_web", "model": _document.model_path, "outdir": _document.out_dir})
+	m.status.drawing("… making the web page")
+
+
+func _on_web_reply(resp: Dictionary) -> void:
+	if not resp.get("ok", false):
+		m.status.drawing("✗ 3D model for a browser: %s" % str(resp.get("error", "?")))
+		return
+	var page := String(resp.get("page", ""))
+	var count := int(resp.get("objects", 0))
+	var shown := OS.shell_open(page) == OK
+	m.status.drawing("✓ %d board%s in %s%s" % [count, "" if count == 1 else "s", String(resp.get("folder", "")).get_file(),
+		" (opened in your browser)" if shown else " (couldn't open the page; it's in the folder)"])
 
 
 static func find_slicer(names: Array, folders: Array) -> Dictionary:
@@ -459,6 +480,7 @@ func run(tag) -> void:
 		"reveal": OS.shell_show_in_file_manager(_document.model_path)
 		"drawing": m.export_drawing()
 		"print3d": print_3d()
+		"webmodel": web_model()
 		"undo": m.undo()
 		"redo": m.redo()
 		"assemble": m.sel.make_assembly()

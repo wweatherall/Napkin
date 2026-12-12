@@ -1144,3 +1144,7 @@
 ### 2026-12-12 11:14 — H510 (claude, f94cff44-efc7-4722-af7e-4ea71498a796, first submit)
 - **How was working on this job in our code base?** The replay-from-bundle probe found bug 3 fast; a ready tool to replay ops.json and print per-board volumes would save the next worker an hour. BSD sed '-i' needs an empty suffix and GDScript has no [:n] slicing, which cost runs.
 - **Any improvements you can think of?** Add tools/REPLAY_A_BUNDLE.py wrapping probes/H510-fit-vanish/replay.py; quicktest --section reports 'section file exists' failures for names that are functions, not files, which is confusing.
+
+### 2026-12-12 11:44 — H508 (claude, 447677fd-9013-42a3-9a6c-ad2bdd69f5db, first submit)
+- **How was working on this job in our code base?** The brief was clear and the draft-free scope fit. Chrome's file:// limits (no module scripts, no fetch) weren't in the brief; I found them by thinking it through, so inlining was my call.
+- **Any improvements you can think of?** Touches could list worker/serve.py, protocol_spec.py and docs/protocol.md for any new worker request; a standing note on file:// limits for offline pages would help.
