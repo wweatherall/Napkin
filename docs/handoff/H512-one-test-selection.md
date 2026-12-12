@@ -1,6 +1,6 @@
 ### H512 — One test selection for every runner
 
-Author: comitatus-03 (integrator) | Date: 2026-12-12 | Status: open | For: medium
+Author: comitatus-03 (integrator) | Date: 2026-12-12 | Status: answered | For: medium
 
 Kind: tools
 Brief effort: files_read=4 questions=0 revisions=0 full=false
@@ -41,4 +41,3 @@ Response:
 
 Result: selection lives in `tools/test_scope.py:select_tests`. Before: `GATE PASS: day gate passes (full: unmapped file worker/unmapped.py)` (really all feature tests, no full test); after: `GATE PASS: day gate passes (1 unmapped file(s) (worker/unmapped.py): all feature tests ran, not the full test; full test not run)`, and `(dense + 1 covering; full test not run)` for a mapped file. Quick green (1273).
 
-Status: answered
