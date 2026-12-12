@@ -1062,3 +1062,6 @@
 ### 2026-12-11 18:30 — H486 (claude, 3fe703fa-a185-46b7-96a0-b1aa6679b5b3, first submit)
 - **How was working on this job in our code base?** Brief was clear. Getters made the forwarder rule easy for vars. A static helper using a presenter constant was the only surprise.
 - **Any improvements you can think of?** Brief could say whether moved vars get property getters or reader edits; Touches could list the test files that read moved vars.
+### 2026-12-11 18:40 — H498 (claude, 44dcfb05-6713-4f21-985f-418324ada037, first submit)
+- **How was working on this job in our code base?** Brief clear. Step failed on main (p undefined), passes after: grow to 5, undo, shrink to 2. Quick green. Reopen/rebuild of point row not added.
+- **Any improvements you can think of?** A scenario helper to make a point row would save copying the recipe from 99_board_kinds.
