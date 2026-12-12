@@ -42,6 +42,14 @@ def read_3mf(path):
     return root.get("unit"), volumes
 
 
+def bounds_3mf(path):
+    """(min, max) over every vertex of every object, as the file places them."""
+    with zipfile.ZipFile(path) as z:
+        root = ET.fromstring(z.read("3D/3dmodel.model"))
+    v = [(float(e.get("x")), float(e.get("y")), float(e.get("z"))) for e in root.iter(NS + "vertex")]
+    return [min(p[i] for p in v) for i in range(3)], [max(p[i] for p in v) for i in range(3)]
+
+
 def read_glb(path):
     """(node count, min, max) of the positions, from the file itself."""
     data = open(path, "rb").read()
@@ -89,10 +97,36 @@ try:
     check("the cut and the fillet took material off (the board is under its plain block)",
           min(want) > 0 and sorted(want)[-1] < 300 * 100 * 18, want)
 
+    lo3, hi3 = bounds_3mf(path)
     r2 = w.ask({"cmd": "export_3mf", "model": model, "outdir": out, "targets": ["b3"]}, "export_3mf")
     unit2, vols2 = read_3mf(r2["path"])
     check("a selection exports only those boards", r2["ok"] and r2["objects"] == 1 and len(vols2) == 1
           and abs(vols2[0] - 120 * 100 * 18) < 1.0, (r2["objects"], vols2))
+
+    check("the model sits at the bed's centre: footprint centred on X and Y, lowest point at Z = 0",
+          abs(lo3[0] + hi3[0]) < 0.01 and abs(lo3[1] + hi3[1]) < 0.01 and abs(lo3[2]) < 0.01 and hi3[2] > 17, (lo3, hi3))
+    check("the boards keep their relative positions (300 long; b3 ends 500 from b1's start in Y)",
+          abs((hi3[0] - lo3[0]) - 300) < 0.1 and abs((hi3[1] - lo3[1]) - 500) < 0.1, (lo3, hi3))
+
+    long_name = fresh_model(tmp, "wall mount")
+    w3 = Window(worker.port)
+    w3.ask({"cmd": "open", "model": long_name, "fresh": True}, "open")
+    sync(w3, long_name, board_ops(120), long_name + "-out")
+    shared = os.path.join(tmp, "shared-out")
+    ra = w3.ask({"cmd": "export_3mf", "model": long_name, "outdir": shared}, "export_3mf")
+    check("a model called 'wall mount' exports as wall_mou.3mf (underscores, 8 characters)",
+          ra and ra["ok"] and os.path.basename(ra["path"]) == "wall_mou.3mf" and os.path.exists(ra["path"]), ra)
+    ra2 = w3.ask({"cmd": "export_3mf", "model": long_name, "outdir": shared}, "export_3mf")
+    check("the same model again overwrites its own file", ra2 and os.path.basename(ra2["path"]) == "wall_mou.3mf", ra2)
+    other = fresh_model(tmp, "wall mounted")
+    w4 = Window(worker.port)
+    w4.ask({"cmd": "open", "model": other, "fresh": True}, "open")
+    sync(w4, other, board_ops(120), other + "-out")
+    rb = w4.ask({"cmd": "export_3mf", "model": other, "outdir": shared}, "export_3mf")
+    check("another model with the same 8 characters gets a digit instead of overwriting",
+          rb and rb["ok"] and os.path.basename(rb["path"]) == "wall_mo1.3mf" and os.path.exists(os.path.join(shared, "wall_mou.3mf")), rb)
+    w3.ask({"cmd": "bye"}, "bye")
+    w4.ask({"cmd": "bye"}, "bye")
 
     r3 = w.ask({"cmd": "export_3mf", "model": model, "outdir": out, "targets": ["nope"]}, "export_3mf")
     check("nothing to print says so and writes nothing new", r3 and not r3["ok"] and "no boards" in r3.get("error", ""), r3)

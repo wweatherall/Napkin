@@ -477,10 +477,35 @@ PRINT_LINEAR_MM = 0.01       # FreeCAD's mesher at a fine tolerance: a curve is 
 PRINT_ANGULAR_RAD = 0.1
 
 
+def print_file_name(model_path, outdir):
+    """The 3MF's path (H520): an 8.3 name (letters, digits, underscores; at most 8 before .3mf) that older printers and FAT
+    drives read: "wall mount" -> wall_mou.3mf. A different model that shortens to the same 8 characters gets a digit
+    (wall_mo1.3mf); outdir/.print_names.json remembers which model owns which name."""
+    stem = re.sub(r"[^A-Za-z0-9_]", "", os.path.splitext(os.path.basename(model_path))[0].replace(" ", "_")) or "model"
+    stem = stem[:8]
+    book_path = os.path.join(outdir, ".print_names.json")
+    try:
+        book = json.load(open(book_path))
+    except (OSError, ValueError):
+        book = {}
+    me = os.path.abspath(model_path)
+    name = stem
+    n = 0
+    while book.get(name, me) != me:
+        n += 1
+        name = stem[:8 - len(str(n))] + str(n)
+    book[name] = me
+    os.makedirs(outdir, exist_ok=True)
+    with open(book_path, "w") as f:
+        json.dump(book, f)
+    return os.path.join(outdir, name + ".3mf")
+
+
 def write_3mf(model, path, targets=None):
     """The boards' world solids as a 3MF in millimetres, each board its own object (H507). `targets` are board IDs
     (None or empty: every board that isn't hidden). Meshes live in a throwaway document, so the model, its history
-    and its save state stay as they were. Returns [{"body", "volume_mm3" (the solid's), "mesh_mm3"}]."""
+    and its save state stay as they were. The model sits on the bed's centre: its footprint centred on the origin at X and Y,
+    its lowest point at Z = 0, the boards' relative positions unchanged (H520). Returns [{"body", "volume_mm3" (the solid's), "mesh_mm3"}]."""
     import Mesh
     import MeshPart
     wanted = list(targets or [])
@@ -503,6 +528,14 @@ def write_3mf(model, path, targets=None):
             made.append({"body": bid, "volume_mm3": ws.Volume, "mesh_mm3": mesh.Volume})
         if not feats:
             raise ValueError("no boards to print")
+        boxes = [f.Mesh.BoundBox for f in feats]
+        dx = -(min(b.XMin for b in boxes) + max(b.XMax for b in boxes)) / 2
+        dy = -(min(b.YMin for b in boxes) + max(b.YMax for b in boxes)) / 2
+        dz = -min(b.ZMin for b in boxes)
+        for f in feats:
+            mesh = f.Mesh.copy()
+            mesh.translate(dx, dy, dz)
+            f.Mesh = mesh
         tmp = os.path.join(os.path.dirname(path) or ".", "." + os.path.basename(path).replace(".3mf", "") + ".tmp.3mf")
         Mesh.export(feats, tmp)
         os.replace(tmp, path)
