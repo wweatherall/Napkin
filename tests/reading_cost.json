@@ -36458,6 +36458,89 @@
       "unresolved_read_paths": 1
     },
     {
+      "job": "H488",
+      "merge_date": "2026-12-11",
+      "merge_commit": "7a9827162e7981d2a572b93f30c89f627d7a57af",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "viewport tool",
+      "files_changed": {
+        "BOARD.md": 5,
+        "docs/dependency-map.md": 4,
+        "docs/follow-ups.md": 1,
+        "docs/handoff-archive.md": 36,
+        "docs/handoff/H488-presenter-p4-ghosts-cuts.md": 27,
+        "docs/worker-feedback.md": 3,
+        "viewport/cuts.gd": 50,
+        "viewport/cuts.gd.uid": 1,
+        "viewport/ghosts.gd": 73,
+        "viewport/ghosts.gd.uid": 1,
+        "viewport/presenter.gd": 126
+      },
+      "changed_file_count": 11,
+      "lines_changed": 327,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "5465a7c4-4fe7-4454-a83f-8fb2075a304a",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797039172.4638069,
+          "ended": 1797039497.398565
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "docs/proposals/presenter-split.md",
+        "viewport/cuts.gd",
+        "viewport/ghosts.gd",
+        "viewport/grid.gd",
+        "viewport/presenter.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 4,
+          "unique": 298,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 2,
+          "unique": 220,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 50,
+      "searches_with_unattributed_output": 25,
+      "tokens_before_first_edit": 437730,
+      "tokens_total": 1735041,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 18,
+        "search": 25,
+        "edit": 7,
+        "other": 35
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
       "job": "H492",
       "merge_date": "2026-12-11",
       "merge_commit": "036188ea0abd58e1ece2795258b8ee719f1ce961",
@@ -36642,6 +36725,96 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H494",
+      "merge_date": "2026-12-11",
+      "merge_commit": "974ad8293d192b6fdf1d49ce1a67a35fd800fd98",
+      "agent": "claude",
+      "model": "claude-opus-5-5",
+      "kind": "worker op",
+      "files_changed": {
+        "BOARD.md": 3,
+        "docs/follow-ups.md": 1,
+        "docs/handoff-archive.md": 50,
+        "docs/handoff/H494-kinds-col3-unique.md": 26,
+        "docs/proposals/worker-kinds.md": 4,
+        "docs/worker-feedback.md": 4,
+        "worker/CLAUDE.md": 2,
+        "worker/board_kinds.py": 25,
+        "worker/move.py": 563,
+        "worker/test_board_kinds.py": 43
+      },
+      "changed_file_count": 10,
+      "lines_changed": 721,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "bad6f233-a861-4117-876f-a15f18536537",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797039508.154269,
+          "ended": 1797040464.386538
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "docs/proposals/worker-kinds.md",
+        "tools/RUN_ONE_TEST.sh",
+        "tools/TEST_YOUR_CODE_THOROUGHLY.sh",
+        "tools/compare_suites.py",
+        "tools/fulltest.sh",
+        "worker/assembly.py",
+        "worker/board_kinds.py",
+        "worker/model.py",
+        "worker/move.py",
+        "worker/rows.py",
+        "worker/scenario/99_rotate.py",
+        "worker/scenario/99_unique_row.py",
+        "worker/test_board_kinds.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 9,
+          "unique": 1702,
+          "repeated": 1854
+        },
+        "tests": {
+          "files": 3,
+          "unique": 336,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 2,
+          "unique": 183,
+          "repeated": 85
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 94,
+      "searches_with_unattributed_output": 42,
+      "tokens_before_first_edit": 461410,
+      "tokens_total": 3249207,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 38,
+        "search": 42,
+        "edit": 33,
+        "other": 151
+      },
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 0
     },
     {
       "job": "H498",
