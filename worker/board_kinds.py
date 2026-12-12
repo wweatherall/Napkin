@@ -398,6 +398,21 @@ DETACH_PLANS = {
     "polar_link_station": "detach_draft_member",
 }
 
+# The Model method that makes a board unique (worker-kinds.md, column 3). None: it shares nothing with another board.
+UNIQUE_PLANS = {
+    "body": None,
+    "link": "_unique_link",
+    "mirror": None,
+    "linear_station": "_unique_linear_station",
+    "ortho_station": "_unique_draft_station",
+    "point_station": "_unique_draft_station",
+    "polar_station": "_unique_draft_station",
+    "polar_link_station": "_unique_draft_station",
+}
+
+# The FreeCAD objects that hold boards: an assembly's group (T20) and a component's part (A53).
+HOLDER_TYPES = ("App::DocumentObjectGroup", "App::Part")
+
 
 # ---------- BoardRef ----------
 
@@ -455,6 +470,16 @@ class BoardRef:
     def detach_plan(self):
         """Model method for detaching this board once row_slot confirms it is a copy."""
         return DETACH_PLANS[self.kind]
+
+    @property
+    def unique_plan(self):
+        """Model method that makes this board unique, or None when it isn't linked to anything."""
+        return UNIQUE_PLANS[self.kind]
+
+    @property
+    def holders(self):
+        """The groups and components that list this object itself (a station's row is listed, not the station)."""
+        return [g for g in self.obj.InList if g.TypeId in HOLDER_TYPES]
 
     @property
     def motion_path(self):
