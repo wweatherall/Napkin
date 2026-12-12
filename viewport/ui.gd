@@ -662,9 +662,13 @@ func _place_toolbar_hint() -> void:
 	if model_history_panel != null and model_history_panel.visible:
 		var edge := model_history_panel.get_global_rect()
 		x = minf(x, edge.position.x - _toolbar_note.size.x - 6) if model_history_panel.dock_right else maxf(x, edge.end.x + 6)
-		if _level_trail != null and x < _level_trail.get_global_rect().end.x:
-			x = _level_trail.get_global_rect().end.x + 6
-	_toolbar_note.global_position = Vector2(x, _bar.get_global_rect().end.y + 3)
+	var y := _bar.get_global_rect().end.y + 3
+	# The note never covers the level trail (William, 2026-12-11: "Model" under the tool hint).
+	if _level_trail != null and _level_trail.visible:
+		var trail := _level_trail.get_global_rect()
+		if Rect2(Vector2(x, y), _toolbar_note.size).intersects(trail):
+			x = trail.end.x + 6
+	_toolbar_note.global_position = Vector2(x, y)
 
 
 func _make_toolbar_hint(parent: Control, bar_color: Color) -> void:
