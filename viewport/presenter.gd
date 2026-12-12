@@ -34,6 +34,7 @@ const Ties := preload("res://ties.gd")
 const Grid := preload("res://grid.gd")
 const Cuts := preload("res://cuts.gd")
 const Ghosts := preload("res://ghosts.gd")
+const Drafts := preload("res://drafts.gd")
 static var _Inference = load("res://inference.gd")   # load, not preload: inference.gd preloads this file
 const LINE_SHADER := preload("res://line.gdshader")
 const LINE_PX := 1.5
@@ -79,33 +80,19 @@ var body_fillets: Dictionary:
 	set(v): cuts.body_fillets = v
 var ghosts: Dictionary:
 	get: return ghost_layer.ghosts
-var drafts := {}                    # op id -> Node3D
-var _draft_bodies := {}             # op id -> {body id -> {tris, verts, edges, replace}}, oldest draft first (reconcile)
+var draft_layer := Drafts.new(self) # H489: drafts.gd holds the drafts and their bodies (below, forwarded)
+var drafts: Dictionary:
+	get: return draft_layer.drafts
+var draft_tests:
+	get: return draft_layer.draft_tests
+var _draft_bodies: Dictionary:   # tests/quick/rotate.gd reads it
+	get: return draft_layer.bodies
 var _shown_files := {}              # board id -> mesh key of the confirmed boards on screen
 var stock_frames := {}              # body id -> confirmed rectangular stock frame (plane fits, I40)
 
 
 var _selection_box: Panel
 var _face: MeshInstance3D
-var draft_tests := DraftTestRecorder.new()
-
-
-class DraftTestRecorder:
-	var reject_next := false
-	var bounds := {}
-
-	func filter(op: Dictionary) -> void:
-		if reject_next and op.target.has("rect"):
-			op.target = {"rect": "r_missing"}
-			reject_next = false
-
-	func record(id: String, tris: PackedVector3Array) -> void:
-		var lo := Vector3(INF, INF, INF)
-		var hi := -lo
-		for point in tris:
-			lo = lo.min(point)
-			hi = hi.max(point)
-		bounds[id] = [Geo.arr3(lo), Geo.arr3(hi)]
 
 
 var marker_snap := ""
@@ -145,145 +132,11 @@ func clear_face_highlight() -> void:
 	if is_instance_valid(_face): _face.mesh = null
 
 
-func draw_prediction(op: Dictionary, prediction: Dictionary) -> void:
-	var drawing_transforms := {}
-	_draw_prediction(op, prediction, drawing_transforms)
-	_draw_predicted_transforms(drawing_transforms)
+# ---------------- drafts live in drafts.gd (H489); these forward to it (P7 retires them) ----------------
 
-
-func _draw_prediction(op: Dictionary, prediction: Dictionary, drawing_transforms: Dictionary, skip_pieces := false) -> void:
-	if prediction.has("stroke"):
-		profiles.draw_stroke(op, prediction)
-		return
-	if prediction.has("guide"):
-		guide_layer.add_saved(prediction.guide.merged({"id": op.id}))
-		return
-	if prediction.has("profile"):
-		profiles.draw_profile(op, prediction.profile)
-	if prediction.has("pieces") and not skip_pieces:
-		var visual_op: Dictionary = prediction.get("visual_op", op)
-		if visual_op != op: visual_op = visual_op.merged({"id": op.id}, true)
-		present_draft(visual_op, prediction.pieces, prediction.wave)
-	if prediction.has("drawing_transform"):
-		drawing_transforms[op.id] = prediction.drawing_transform
-
-
-func restore_predictions(steps: Array, state_key: String, prefix_key: String) -> void:
-	var remembered := show_state(state_key)
-	if not remembered: show_state(prefix_key)
-	var drawing_transforms := {}
-	for step in steps:
-		# A remembered FreeCAD export contains boards. Drawing and guide drafts still need their predictions.
-		_draw_prediction(step.op, step.prediction, drawing_transforms, remembered)
-	_draw_predicted_transforms(drawing_transforms)
-
-
-func _draw_predicted_transforms(transforms: Dictionary) -> void:
-	if transforms.is_empty(): return
-	profiles.apply_drawing_edits(document.ops, document.consumed_rects(), false, {}, transforms)
-
-
-func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
-	var root := Node3D.new()
-	m.drafts_root.add_child(root)
-	drafts[op.id] = root
-	for piece in pieces:
-		if piece.has("outline"):
-			root.add_child(lines(piece.outline, piece.line_color))
-			continue
-		if piece.get("remove", false):
-			if not _draft_bodies.has(op.id): _draft_bodies[op.id] = {}
-			_draft_bodies[op.id][piece.body_id] = {"remove": true, "replace": true}
-			continue
-		var tris: PackedVector3Array = piece.tris
-		var surface := MeshInstance3D.new()
-		surface.mesh = tri_mesh(tris, m.mat_cut if piece.style == "cut" else m.mat_draft, wave.get("oriented", false))
-		var segments := Geo.feature_edges(tris)
-		surface.add_child(lines(segments, piece.line_color))
-		root.add_child(surface)
-		var id: String = piece.body_id
-		if id.is_empty(): continue
-		add_collision(surface, "body_id", id)
-		body_tris[id] = tris
-		body_verts[id] = Geo.unique_verts(tris)
-		body_edges[id] = segments
-		if not _draft_bodies.has(op.id): _draft_bodies[op.id] = {}
-		var draft := {"tris": tris, "verts": body_verts[id], "edges": segments, "replace": piece.replace}
-		if not tris.is_empty() and mismatch_log != null and mismatch_log.enabled(m.test_mode):
-			var prediction := {"bounds_mm": MismatchLog.model_bounds(surface.mesh.get_aabb())}
-			if piece.has("volume_mm3"): prediction["volume_mm3"] = piece.volume_mm3
-			draft["prediction"] = prediction
-		_draft_bodies[op.id][id] = draft
-		if m.test_mode: draft_tests.record(id, tris)
-		if piece.replace:
-			for old in m.bodies_root.find_children(id, "MeshInstance3D", true, false):
-				old.visible = false
-
-	if op.type == "solid": reconcile()
-	if op.type in ["push_pull", "new_board"] and not op.target.has("region"): profiles.drop_draft(op.target.get("rect", ""))
-	var bodies: Array = wave.bodies
-	waves.begin_wave(op.id, wave.origin, wave.tris, wave.is_new, bodies[0] if op.type in ["push_pull", "new_board", "resize_stock"] or op.has("cut") else bodies)
-	if wave.attach == "drafts":
-		for surface in root.get_children():
-			waves.attach_wave(op.id, surface, surface.get_child(0), DEFAULT_BASE)
-	else:
-		for id in wave.bodies:
-			for surface in m.bodies_root.find_children(id, "MeshInstance3D", true, false):
-				waves.attach_wave(op.id, surface, surface.get_meta("edges"), base_of(surface))
-	_present_draft_tie(op, wave)
-
-
-func _present_draft_tie(op: Dictionary, wave: Dictionary) -> void:
-	var oid := String(op.get("id", ""))
-	if oid.is_empty():
-		return
-	var otype := String(op.get("type", ""))
-	if otype == "fit":
-		var board := String(op.get("body", ""))
-		var target_board := String(op.get("target_body", ""))
-		var axis := int(op.get("axis", -1))
-		var rev := 1 if op.get("reverse", false) else 0
-		var face: Dictionary = op.get("face", {}) if typeof(op.get("face")) == TYPE_DICTIONARY else {}
-		var normal = face.get("normal", [0.0, 0.0, 1.0])
-		var sf: Dictionary = stock_frames.get(board, {})
-		if sf.has("axes") and axis >= 0 and axis < sf.axes.size():
-			var ax = sf.axes[axis]
-			var s := -1.0 if rev == 1 else 1.0
-			normal = [float(ax[0]) * s, float(ax[1]) * s, float(ax[2]) * s]
-		ties.add_draft_tie(oid, {
-			"id": "fit:%s:%d:%d" % [board, axis, rev],
-			"kind": "fit",
-			"board": board,
-			"target_board": target_board,
-			"point": Geo.arr3(wave.get("origin", Vector3.ZERO)),
-			"normal": normal,
-			"target_face": face,
-		})
-	elif otype == "new_board" and typeof(op.get("fit")) == TYPE_DICTIONARY and not (op["fit"] as Dictionary).is_empty():
-		var board := String(op.get("body", ""))
-		var fit_dict: Dictionary = op["fit"]
-		var target_board := String(fit_dict.get("target_body", ""))
-		var face: Dictionary = fit_dict.get("face", {}) if typeof(fit_dict.get("face")) == TYPE_DICTIONARY else {}
-		ties.add_draft_tie(oid, {
-			"id": "draft:" + oid,
-			"kind": "fit",
-			"board": board,
-			"target_board": target_board,
-			"point": Geo.arr3(wave.get("origin", Vector3.ZERO)),
-			"normal": face.get("normal", [0.0, 0.0, 1.0]),
-			"target_face": face,
-		})
-	elif otype == "push_pull" and typeof(op.get("to_face")) == TYPE_DICTIONARY:
-		var wb: Array = wave.get("bodies", [])
-		var board := String(wb[0]) if not wb.is_empty() else ""
-		var to_face: Dictionary = op["to_face"]
-		ties.add_draft_tie(oid, {
-			"id": "pocket:%s:%s" % [board, oid],
-			"kind": "pocket_floor",
-			"board": board,
-			"target_board": board,
-			"point": to_face.get("point", Geo.arr3(wave.get("origin", Vector3.ZERO))),
-		})
+func draw_prediction(op: Dictionary, prediction: Dictionary) -> void: draft_layer.draw_prediction(op, prediction)
+func restore_predictions(steps: Array, state_key: String, prefix_key: String) -> void: draft_layer.restore_predictions(steps, state_key, prefix_key)
+func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void: draft_layer.present_draft(op, pieces, wave)
 
 
 var _line_mats := {}          # [color, width, bias] -> ShaderMaterial, shared
@@ -485,7 +338,7 @@ func reset() -> void:
 	for c in m.bodies_root.get_children(): m.bodies_root.remove_child(c)
 	for f in _boards: _boards[f]["node"].queue_free()
 	_boards.clear(); _states.clear(); _state_lru.clear(); shown_key = ""
-	_draft_bodies.clear(); _shown_files.clear()
+	draft_layer.bodies.clear(); _shown_files.clear()
 	body_tris = {}; body_verts = {}; body_edges = {}; body_cuts = {}; body_fillets = {}; stock_frames = {}
 	for name in ghosts: ghosts[name].queue_free()
 	ghosts.clear()
@@ -504,7 +357,7 @@ func check_confirmed_drafts(statuses: Array, data: Array) -> void:
 		if typeof(st) == TYPE_DICTIONARY and String(st.get("status", "")) != "ok":
 			ties.forget_draft(String(st.get("id", "")))
 	if mismatch_log != null and mismatch_log.enabled(m.test_mode):
-		mismatch_log.compare_boards(m.doc.model_path, _draft_bodies, statuses, data)
+		mismatch_log.compare_boards(m.doc.model_path, draft_layer.bodies, statuses, data)
 
 
 func apply_sync(result: Dictionary, rejections: Rejections, status: Status) -> String:
@@ -640,17 +493,17 @@ func reconcile() -> void:
 	(a Move, a Flip) is hidden, every other one shown; picking data comes from the newest live draft of a board, else
 	from the board itself. Then Hide and Delete win (apply_context). Called after ops are removed (undo, rejection),
 	when confirmed boards are shown, and at the end of applying FreeCAD's answer."""
-	for oid in _draft_bodies.keys():
-		if not drafts.has(oid): _draft_bodies.erase(oid)
+	for oid in draft_layer.bodies.keys():
+		if not drafts.has(oid): draft_layer.bodies.erase(oid)
 	body_tris = {}; body_verts = {}; body_edges = {}
 	for bid in _shown_files:
 		var e: Dictionary = _boards.get(_shown_files[bid], {})
 		if e.is_empty(): continue
 		body_tris[bid] = e["tris"]; body_verts[bid] = e["verts"]; body_edges[bid] = e["edges"]
 	var replaced := {}
-	for oid in _draft_bodies:                        # oldest first: the newest draft of a board wins
-		for bid in _draft_bodies[oid]:
-			var piece: Dictionary = _draft_bodies[oid][bid]
+	for oid in draft_layer.bodies:                        # oldest first: the newest draft of a board wins
+		for bid in draft_layer.bodies[oid]:
+			var piece: Dictionary = draft_layer.bodies[oid][bid]
 			if piece["replace"]: replaced[bid] = true
 			if piece.get("remove", false):
 				body_tris.erase(bid); body_verts.erase(bid); body_edges.erase(bid)
@@ -845,9 +698,9 @@ var mat_hidden_ghost: StandardMaterial3D:
 
 func apply_context() -> void:
 	selection_view.apply_context()
-	for oid in _draft_bodies:
-		for bid in _draft_bodies[oid]:
-			if not _draft_bodies[oid][bid].get("remove", false): continue
+	for oid in draft_layer.bodies:
+		for bid in draft_layer.bodies[oid]:
+			if not draft_layer.bodies[oid][bid].get("remove", false): continue
 			for old in m.bodies_root.find_children(bid, "MeshInstance3D", true, false):
 				for child in old.get_children():
 					if child is StaticBody3D: child.collision_layer = 0
