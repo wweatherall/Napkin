@@ -1114,3 +1114,7 @@
 ### 2026-12-11 22:50 — H505 (codex, 01a2688f-0abc-7173-ae8a-eae7368b2064, first submit)
 - **How was working on this job in our code base?** The brief named the exact feedback bundle and the grid code. The raw wheel factors let me compare the same distance path on both revisions, and the axes and snap sections already covered the surrounding behaviour.
 - **Any improvements you can think of?** Save the camera distance at the start of the feedback replay window so a zoom replay can recover the exact distance path from the raw factors.
+
+### 2026-12-12 08:50 — H504 (claude, claude-birch-1212-084030, first submit)
+- **How was working on this job in our code base?** Brief said bisect between H308 and H493 with COMPARE_TEST_SUITES; that tool compares a finished run dir, so I wrote a one-suite-per-commit script in scratch. A tools/bisect_suite.py would save the next person that.
+- **Any improvements you can think of?** Add a one-suite runner (fulltest.sh <suite>) so bisecting a recorded suite takes ~15 s per commit; also a note in docs/testing.md that compare_suites prints 'op statuses same: False' (easy to grep wrongly).
