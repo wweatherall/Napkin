@@ -1,9 +1,9 @@
 ### H503 — Polar rows: Delete and Make Unique work on every board of the row
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H497) | For: medium
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: medium
 
 Kind: bug
-Bake-off (William, 2026-12-12: "let's compare some models on that job"): when H497 merges and this is Ready, the integrator runs `job.py bakeoff H503 claude:opus codex:gpt-6.2-astra` before any coder takes it.
+Bake-off (William, 2026-12-12: "let's compare some models on that job"): run at once as `job.py bakeoff H503 claude:opus codex:gpt-6.2-astra`, ahead of H507 (William). No longer waits for H497: both touch board_kinds.py (different tables); whichever merges second takes the other's rows.
 Brief effort: files_read=3 questions=0 revisions=0 full=false
 
 References: T343; H494 and H495 follow-ups (both found it, before and after their jobs); `docs/proposals/worker-kinds.md`
