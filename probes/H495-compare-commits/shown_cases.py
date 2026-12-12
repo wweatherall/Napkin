@@ -5,6 +5,7 @@ boards, and after typing into each field the panel lets you edit. Run by compare
 import hashlib
 import json
 import os
+import re
 import sys
 import tempfile
 
@@ -64,6 +65,13 @@ def groups_of(s):
     return out
 
 
+def panel(m, bid, group, applied):
+    """`inspect`, its objects by name: their order differs between two runs of one commit."""
+    answer = inspect(m, bid, group, applied=applied)
+    answer["objects"].sort(key=lambda o: o["name"])
+    return answer
+
+
 def shown(s, folder):
     m = s.model
     names = ModelNames(m, s.applied)
@@ -71,7 +79,7 @@ def shown(s, folder):
     return {"status": [{k: v for k, v in st.items() if k != "ms"} for st in s.status() if st["status"] != "ok"],
             "kinds": {bid: m.board(o).kind for bid, o in m.bodies().items()},
             "rows": {o.Name: getattr(o, "SSArrayKind", "legacy") for o in m.doc.Objects if getattr(o, "SSRole", "") == "array"},
-            "panel": {key: attempt(lambda: inspect(m, bid, group, applied=s.applied)) for key, (bid, group) in ask.items()},
+            "panel": {key: attempt(lambda: panel(m, bid, group, s.applied)) for key, (bid, group) in ask.items()},
             "paths": names.paths(), "drawn": [o.Name for o in drawing_sources(m.doc)],
             "visible": {o.Name: [o.Visibility, list(getattr(o, "VisibilityList", ()))] for o in m.doc.Objects},
             "ghosts": {bid: attempt(lambda: ghost_mesh_file(bid, o, m, folder)) for bid, o in m.bodies().items()}}
@@ -96,10 +104,10 @@ def main():
         def case(what, ops):
             s.sync(setup + ops)
             answer = shown(s, folder)
-            text = json.dumps(answer, sort_keys=True, default=str)
+            text = re.sub(r"0x[0-9a-f]+|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", "(random)", json.dumps(answer, sort_keys=True, default=str)).replace(folder, "TMP")
             if os.environ.get("SHOWN_FULL"):
                 print(f"FULL {name}: {what}: {text}")
-            print(f"CASE {name}: {what}: {hashlib.sha1(text.replace(folder, 'TMP').encode()).hexdigest()}"
+            print(f"CASE {name}: {what}: {hashlib.sha1(text.encode()).hexdigest()}"
                   f" rows {sorted(set(answer['rows'].values()))} refused {[st.get('reason') or st for st in answer['status']]}", flush=True)
             return answer
 
