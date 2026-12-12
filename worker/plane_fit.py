@@ -8,8 +8,8 @@ refit_changed, family_bodies."""
 import math
 import FreeCAD as App
 import Part
-from board_kinds import BoardRef, parent_placement as _parent_placement
-from common import Frame, TOL
+from board_kinds import BoardRef, is_board, is_folder, is_kept_source, parent_placement as _parent_placement
+from common import TOL
 
 V = App.Vector
 FACES = ('Left', 'Right', 'Front', 'Back', 'Bottom', 'Top')
@@ -24,38 +24,12 @@ def _unwrap_mirror(board):
 
 def _def(board):
     """Return (definition PartDesign::Body, world placement) for a plain board, component instance, or mirror, else (None, None)."""
-    cur = _unwrap_mirror(board)
-    t = getattr(cur, 'TypeId', '')
-    if t == 'PartDesign::Body':
-        return cur, _parent_placement(cur).multiply(cur.Placement)
-    if t == 'Napkin::ArrayMember':
-        dfn = getattr(cur, 'LinkedObject', None)
-        if getattr(dfn, 'TypeId', '') == 'PartDesign::Body':
-            return dfn, cur.Placement
-    if t == 'App::Link':
-        dfn = getattr(cur, 'LinkedObject', None)
-        if getattr(dfn, 'TypeId', '') == 'PartDesign::Body':
-            return dfn, _parent_placement(cur).multiply(cur.Placement)
-    return None, None
+    return BoardRef(None, board).placed_definition
 
 
 def _target_frame(board):
     """common.Frame mapping world -> target's definition-local frame (through mirrors and component links)."""
-    from model import Model
-
-    fr = Frame()
-    cur = board
-    while getattr(cur, 'TypeId', '') == 'Part::Mirroring':
-        fr.mirror(*Model.mirror_plane(cur))
-        cur = Model.mirror_source(cur)
-    if getattr(cur, 'TypeId', '') == 'Napkin::ArrayMember':
-        fr.into(cur.Placement)
-    elif getattr(cur, 'TypeId', '') in ('App::Link', 'PartDesign::Body'):
-        parent_pl = _parent_placement(cur)
-        if not parent_pl.isIdentity(1e-9):
-            fr.into(parent_pl)
-        fr.into(cur.Placement)  # A component instance supplies the placement of its definition.
-    return fr
+    return BoardRef(None, board).definition_frame()[1]
 
 
 def _frame_to_world(fr, pt, n):
@@ -81,7 +55,7 @@ def _family_bodies(model, dfn, bodies=None):
         return []
     if bodies is None:
         bodies = model.bodies()
-    if getattr(dfn, 'SSRole', '') == 'body' and getattr(dfn, 'BodyId', ''):
+    if is_board(dfn) and dfn.BodyId:
         return [dfn.BodyId] if dfn.BodyId in bodies else []
     return [bid for bid, obj in bodies.items() if _def(obj)[0] == dfn]
 
@@ -93,14 +67,14 @@ def family_bodies(model, board):
 
 
 def _driving_body(model, dfn, tip, bodies, promote=False):
-    if getattr(dfn, 'SSRole', '') == 'body' and getattr(dfn, 'BodyId', '') in bodies:
+    if is_board(dfn) and dfn.BodyId in bodies:
         return dfn
     fam = _family_bodies(model, dfn, bodies)
     if not fam:
         return None
-    non_mirror = [bid for bid in fam if getattr(bodies[bid], 'TypeId', '') != 'Part::Mirroring']
+    non_mirror = [bid for bid in fam if not BoardRef(None, bodies[bid]).is_mirror]
     if not non_mirror:
-        return dfn if getattr(dfn, 'SSRole', '') in ('source', 'deleted') else None
+        return dfn if is_kept_source(dfn) else None
     src_id = getattr(tip, 'SSSourceBodyId', '')
     if src_id in non_mirror:
         return bodies[src_id]
@@ -123,9 +97,9 @@ def _dependent_bodies(dfn, bodies):
             continue
         seen.add(cur.Name)
         for parent in getattr(cur, 'InList', ()):
-            if getattr(parent, 'SSRole', '') == 'body' and getattr(parent, 'BodyId', '') in bodies:
+            if is_board(parent) and parent.BodyId in bodies:
                 out.append(parent.BodyId)
-            elif getattr(parent, 'TypeId', '') != 'App::DocumentObjectGroup':
+            elif not is_folder(parent):
                 stack.append(parent)
     return out
 
@@ -141,7 +115,7 @@ def _active_tips(model, bodies, promote=False):
             continue
         fam = _family_bodies(model, dfn, bodies)
         if not fam:
-            if getattr(dfn, 'SSRole', '') in ('source', 'deleted'):
+            if is_kept_source(dfn):
                 dep_fam = _dependent_bodies(dfn, bodies)
                 if dep_fam:
                     out.append((tip, dfn, dfn, dep_fam))
@@ -236,7 +210,7 @@ def _ortho_axes(direction):
 
 
 def stock(board, feature=None):
-    if getattr(board, 'TypeId', '') == 'Part::Mirroring':
+    if BoardRef(None, board).is_mirror:
         return
     dfn, placement = _def(board)
     if dfn is None:
@@ -384,7 +358,7 @@ def planar_faces(target):
                 outward = normal if positive else -normal
                 out.append((point, outward))
         return out
-    if getattr(target, 'TypeId', '') == 'Part::Mirroring':
+    if BoardRef(None, target).is_mirror:
         shape = getattr(target, 'Shape', None)
         placement = _parent_placement(target)
     else:
@@ -433,7 +407,7 @@ def _is_rect_target(target):
     """True if `target` is plain rectangular stock (or a mirror of plain rectangular stock)."""
     if stock(target) is not None:
         return True
-    if getattr(target, 'TypeId', '') == 'Part::Mirroring':
+    if BoardRef(None, target).is_mirror:
         dfn, _ = _def(target)
         return dfn is not None and stock(dfn) is not None
     return False
@@ -854,7 +828,7 @@ def _plane_motion(board, target, plane):
     """World displacements of a resolved plane relative to the fitting profile."""
     point, normal = plane
     for obj, sign in ((target, 1), (board, -1)):
-        if obj.TypeId not in ('PartDesign::Body', 'App::Link') or not _parent_placement(obj).isIdentity(1e-9):
+        if not BoardRef(None, obj).placement_drives:
             continue
         for j, axis in enumerate('xyz'):
             basis = V(*(sign if i == j else 0 for i in range(3)))

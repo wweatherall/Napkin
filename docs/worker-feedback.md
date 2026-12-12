@@ -1099,3 +1099,7 @@
 ### 2026-12-11 21:21 — H490 (claude, 9b183589-cc35-45ce-b455-9c116cf38ca9, first submit)
 - **How was working on this job in our code base?** The brief named the one real risk (the answer order) and asked for the check before the move, which was the right order of work. The split plan's 'What to keep together' list turned straight into the check's expected sequence.
 - **Any improvements you can think of?** compare_suites.py only compares a run with tests/reference, and mirrortest and movetest have differed there for a while, so every refactor job has to compare two runs by hand (I pointed its REF at the baseline run through symlinks). A --against <runs dir> option would do it. Refreshing those two references would help too, once someone confirms the differences are intended.
+
+### 2026-12-11 21:45 — H496 (claude, 69bb332c-22f2-405d-bd9b-c4a93b533610, first submit)
+- **How was working on this job in our code base?** The column table in worker-kinds.md and H495's compare probe made this quick to start. The brief listed fillet.py from the proposal's grep count, but none of its 14 matches is about a board, so 'the count goes down in each file' couldn't honestly hold there.
+- **Any improvements you can think of?** count_kind_tests.py could count board and row kinds apart from feature and geometry types (Pad, Pocket, GeomPlane), so a column's number shows what is really left. compare.py could compare the old commit with itself as well and print only what goes beyond that noise.
