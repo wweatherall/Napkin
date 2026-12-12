@@ -1028,3 +1028,7 @@
 ### 2026-12-11 15:36 — H477 (claude, 9dd86ae6-499f-469b-abee-1f9e684d7fcc, first submit)
 - **How was working on this job in our code base?** The H261 timing patch rots every phase: it needed re-pointing by hand again and silently lost the undo mark when history.gd was deleted (run just timed out). A probe that fails loud on a missing mark would have saved a 10-minute rerun.
 - **Any improvements you can think of?** Make the frame probe's marks live in the app behind a FrameProbe autoload that main/presenter call at fixed named points, instead of a patch; then phases move code without breaking the probe (H467's suggestion).
+
+### 2026-12-11 18:01 — H479 (claude, 7d2c2c08-17e5-4beb-8664-df57b18114bd, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** Brief's reader table was easy to rebuild with a small script; the untyped m.pres/m.sel cost me two parse rounds (:= inference), worth a typed var pres/sel in main.gd.
+- **Any improvements you can think of?** A tools/retire_forwarder.py (rename m.X to m.owner.X across files, skip main.gd) would make 3c a one-line job; headless fake windows (TestWindow) hide doc-name breaks until the full quick.
