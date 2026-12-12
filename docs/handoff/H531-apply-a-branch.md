@@ -25,8 +25,16 @@ Request:
 1. Right-clicking a step on a greyed-out branch (rail and panel) offers "Apply to current model" (and the step's name:
    "Apply 2 steps to current model"). It takes that branch's steps from the branching point down to the clicked one,
    in order, and appends copies of their ops on top of the current step (new op ids from `document.next_id`, references
-   kept as they are: faces by geometry, A03). They land as one undo step, labelled "Applied from branch" in the history.
-   The branch stays as it was.
+   kept as they are: faces by geometry, A03). Each lands as its own step, named as the original was, restorable and
+   undone one at a time like any other step. The branch stays as it was.
+1b. The merge notation (William: "like a stream coming back in. So you can still like bounce around to individual items
+   in there, but like you have a separation, then the two actions, then they stream back into the other one, and you
+   still have that grayed out one, that the third action that you didn't reapply"): the rail draws a line from the last
+   applied branch step down into the main line where the copies landed (as the branch line leaves at the split, so the
+   two read as a pair); the branch's applied steps are marked as applied (a small merge mark, same grey), the rest of
+   the branch stays plain grey. Each copy knows the branch step it came from (`from` on its tree node, saved with the
+   tree, so the worker's recorded tree carries it too and it survives save and reopen). Hovering a copy highlights its
+   source step, and the reverse. Applying the rest later draws a second stream from further down.
 2. William's example as the test: undo 3, add a cut, right-click 2 down the old branch: the model has the cut, then
    those two steps. Each step is drawn as a draft at once, as any action is (G01).
 3. A step FreeCAD refuses (its face is gone) gets the usual red wave and is left out; the rest stay; the status line says
@@ -38,6 +46,6 @@ Request:
    show branches yet, add them (the board's steps on the branches the Model history tree holds), greyed as the rail's are,
    and say so in the handoff.
 6. Disabled, with the reason in the menu (G10): the clicked step is on the current path, or the apply would be empty.
-7. Quick-test steps for the rail and Board history, and `test_document.gd` cases for 2, 3 and 4.
+7. Quick-test steps for the rail (the stream drawn, `from` kept after save and reopen) and Board history, and `test_document.gd` cases for 2, 3 and 4.
 
-Result line: William's example before and after (screenshot of the rail), and one refused step's note.
+Result line: William's example before and after (screenshot of the rail with the stream), and one refused step's note.
