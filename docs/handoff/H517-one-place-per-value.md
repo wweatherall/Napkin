@@ -1,6 +1,6 @@
 ### H517 — One place per value: the Tunables table and follow-ups keep themselves
 
-Author: opus-integrator | Date: 2026-12-12 | Status: open | For: medium
+Author: opus-integrator | Date: 2026-12-12 | Status: answered | For: medium
 
 Kind: tooling
 Brief effort: files_read=4 questions=0 revisions=0 full=false
@@ -56,3 +56,73 @@ What can fail:
   generated: `tools/test_integrate.py`.
 
 Result line: the Tunables table generated (rows, and what it corrected), how follow-ups close, guide numbers removed.
+
+Response — Codex, 2026-12-12 (codex-juniper-1212-135405):
+
+Branch `codex/h517-one-place-per-value`, code `57bc86ed`. No new decision IDs. The proposed commit supplies
+the table's values and locations, including source-only commits. The hook rejects a divergent edit to the generated
+section and points to the source. Hopper saves include the regenerated section in the same commit. The save command
+also reconciles Git's ordinary index while preserving unrelated staged and unstaged changes.
+
+**Table diff against `8eb0eeaf`.** 60 → 78 rows. Of the 54 names retained, 30 kept the same value text and 24
+now show the equivalent source spelling, including the wave duration and grid fade expressions. For example,
+`1800 s` became `30 * 60`, and grid fade became `Vector2(dist * 1.5 + 0.5, dist * 3.5 + 1.5)`.
+The grouped quota row became the actual 5-hour and weekly settings:
+
+| Agent | Old documented floor | Actual 5-hour | Actual weekly |
+| --- | ---: | ---: | ---: |
+| Claude | 0.25 | 0.30 | 0.30 |
+| Codex | 0.10 | 0.31 | 0.03 |
+| Gemini | 0.10 | 0.15 | 0.01 |
+
+The hopper edit adds marker comments. Its 19 values are the same as before. The existing metrics and integrator
+settings use their qualified TOML names. The table also picks up five previously unlisted settings
+(`SAVE_CHECK_MAX_S`, `SERVE_IDLE_EXIT`, `TIE_CRUMBLE_MS`, `TIE_LOCK_MS`, and `units.default`).
+The undo count comes from FreeCAD at runtime, with journal replay beyond it (A28). The simulator is a command
+listed in the tools guide. The table omits the runtime undo count and the simulator command.
+
+The file cell changed for 36 retained rows. The destinations are `viewport/waves.gd` (13),
+`viewport/preferences.gd` (12), `viewport/camera_rig.gd` (2), `viewport/grid.gd` (2),
+`viewport/save_prompts.gd` (2), and one each in `viewport/board_view.gd`, `viewport/main.gd`,
+`viewport/presenter.gd`, `viewport/worker_process.gd`, and `worker/serve.py`.
+
+The audit found two unused opaque-wave uniforms (`draft_alpha` and `softness`), draft-alpha shader defaults
+that were always replaced by the board material, and a documented `TEST_LANES=0` override that had fallen back
+to the lane count. The shader defaults now come from the wave setup, and zero bypasses the lane limit.
+The 19 hopper values and 15 user preferences all have readers. The duplicate preference defaults and
+worker environment fallbacks now come from one definition each. New mismatch records carry the actual viewport
+tolerance, so diagnostics no longer repeat its value. The hopper reader retains its separate recovery values for
+missing or invalid TOML. The guides cite named tunables and the advisory check reports likely numeric copies
+on the lines where they occur.
+
+A brief can close an anchored entry from References, and `QUEUE_A_JOB.py --follow-up` closes it when it queues
+the Work list item. The merge keeps concurrent additions, and the generated table uses both branches' definitions.
+Disposable commits exercised both closure paths, hand-edit refusal, source-only regeneration, and hopper save
+isolation. The integration suite passed 157 checks.
+
+Changed from the brief: the definitions needed markers and shared defaults; updated
+`tools/hopper_settings.toml`, `tools/job.py`, `tools/lanes.py`, `tools/launch.py`, `viewport/board_view.gd`,
+`viewport/camera_rig.gd`, `viewport/grid.gd`, `viewport/inference.gd`, `viewport/main.gd`,
+`viewport/mismatch_log.gd`, `viewport/preferences.gd`, `viewport/presenter.gd`, `viewport/save_prompts.gd`,
+`viewport/ties.gd`, `viewport/tools/tool.gd`, `viewport/ui.gd`, `viewport/waves.gd`,
+`viewport/worker_process.gd`, `worker/plane_fit.py`, `worker/save_check.py`, and `worker/serve.py`; these
+files supply the actual values or consume the shared definitions.
+
+Changed from the brief: the generated table and closures needed commit wiring; updated `.githooks/pre-commit`
+and added `tools/tunables.py`, `tools/follow_ups.py`, and `tools/staged_text.py`; both workflows use staged
+content and preserve separate working edits.
+
+Changed from the brief: the Board template, to-do reader, and guides needed the new names; updated
+`BOARD.md`, `tools/org_todos.py`, `docs/protocol.md`, and `viewport/tools/CLAUDE.md`; the commit hook
+rebuilt `docs/dependency-map.md` from the imports and preloads.
+
+Changed from the brief: wave values were repeated or unused in the shaders; updated
+`viewport/confirm_wave.gdshader`, `viewport/confirm_wave_lines.gdshader`, and
+`viewport/confirm_wave_opaque.gdshader`; the live and warm-up material paths now share the same source.
+
+Behaviour choices: `TEST_LANES=0` disables the shared limit while retaining test supervision; P99, P106.
+
+Behaviour choices: the classic numeric defaults and the existing Preferences grid-follow behavior still apply;
+P106, I03b.
+
+Result: 57bc86ed; clean full quick gate passed 1,286 viewport checks and every feature suite, including 2,741 scenario, 157 integration and 38 handoff checks; generated 78 Tunables rows with current locations and hopper floors, closed referenced follow-ups at commit, and removed the copies of named values from the guides.
