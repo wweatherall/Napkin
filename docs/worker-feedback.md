@@ -1068,3 +1068,6 @@
 ### 2026-12-11 18:50 — H499 (claude, f4b65a1c-46db-4c0c-b47b-2219f467b6f4, first submit)
 - **How was working on this job in our code base?** The brief was clear and the five items were independent. The one decision was how to find a dependency's merge commit: I used the branch name in the merge subject (/h485-). A note on where Waits survives after resolving would help.
 - **Any improvements you can think of?** A tools test for the claim path (a fork predating a dependency) would catch stale-fork regressions; I only smoke-tested sync_to_dependencies by hand.
+### 2026-12-11 18:55 — H500 (claude, ca2c8248-8fda-414f-a296-d6b1f2cc5128, first submit)
+- **How was working on this job in our code base?** Clear brief; grep against main settled each point. The William bundle step (reproduce, fix or To-do) is the heavy part: one line saying feature wishes go straight to a To-do would save thought.
+- **Any improvements you can think of?** List which bundles are praise or questions in the brief, and give the replay a readable scroll/zoom summary so bundles can be reproduced without guessing.
