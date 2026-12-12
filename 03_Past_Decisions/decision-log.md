@@ -465,9 +465,9 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T336 | Screw (hole tool) on curved faces: William asked 'do screws not work on curved surfaces... | Open |
 | T337 | Screw wave and failure: amber wave should run down the screw's shaft from the head, sho... | Open |
 | T339 | Model history: genie-out-of-the-bottle effect on open and a small ghost picture per ste... | Open |
-| T340 | Saving tells the truth and can't be blocked by the render (G09; from an outside review,... | Open |
-| T341 | One test selection for every runner (from an outside review, 2026-12-11). | Open |
-| T342 | Leaving a model is one path with one guarantee (G09; from an outside review, 2026-12-11). | Open |
+| T340 | Saving tells the truth and can't be blocked by the render (G09; from an outside review,... | In progress |
+| T341 | One test selection for every runner (from an outside review, 2026-12-11). | In progress |
+| T342 | Leaving a model is one path with one guarantee (G09; from an outside review, 2026-12-11). | In progress |
 | T343 | Polar rows: Delete and Make Unique (found by H494 and H495; wrong before and after both). | In progress |
 | T344 | Refresh the Mirror and Move recorded-suite references: H493, H494 and H495 each found b... | In progress |
 | T345 | Linked values the way a spreadsheet links cells (William's model: Apple Numbers): in a ... | Open |
