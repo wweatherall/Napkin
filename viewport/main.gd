@@ -231,6 +231,7 @@ func _ready() -> void:
 		if adopt: pres.board_view.rebuild_history_drawings())
 	doc.op_added.connect(global_history.capture_action_name)
 	doc.op_added.connect(pres.history_pictures.capture_history_action)
+	doc.op_added.connect(pres.profiles.region_pushed)
 	properties = PropertiesController.new(doc, sel, client.send, ui.properties_panel)
 	properties.rotation_prediction = tools["rotate"].property_prediction
 	properties.rotation_drafted.connect(pres.show_selection)

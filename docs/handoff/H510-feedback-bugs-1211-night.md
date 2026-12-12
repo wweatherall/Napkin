@@ -1,6 +1,6 @@
 ### H510 — Four bugs from William's evening session: history pictures, Shift-pan, a board vanishing on a fit, a drawing left behind
 
-Author: comitatus-03 (integrator) | Date: 2026-12-12 | Status: open | For: medium
+Author: comitatus-03 (integrator) | Date: 2026-12-12 | Status: answered | For: medium
 
 Kind: bug
 Brief effort: files_read=4 questions=0 revisions=0 full=false
@@ -34,3 +34,9 @@ What can fail:
 - (1) Pictures show after an undo and after reopening the model.
 
 Result line: the cause of each, and its check.
+
+## Response (claude-maple-1212-105932)
+
+Result: (1) Pictures were only ever made for an action drawn in this window, so a step restored by undo, a history click or a reopened model never got one; `capture_history_confirmation` now also pictures the confirmed step when nothing was drawn for it (check: quick `model_history_panel`, "a restored step gets its picture although none was drawn for it", fails without the fix). H485's wiring was fine. A plain reopen pictures only the current step once something confirms; earlier steps get one when visited. (2) William's middle button reaches Godot without the Shift flag (his Shift press precedes it by 50-100 ms, yet `e.shift_pressed` was off); `camera_rig.gd` now asks `Input.is_key_pressed(KEY_SHIFT)` too and re-decides orbit vs pan on every motion, so Shift pressed mid-drag pans (check: quick `trackpad`, two checks fail without it). (3) Gone in FreeCAD, not only hidden: `plane_fit.stock()` took the last pull's Pad (a post on the slab, BaseFeature set) for the board's plain stock, so the fit rebuilt the board as that post's box and dropped the slab (replay: probes/H510-fit-vanish; volume 39.7M to 3.1M, "Tip shape is empty"). New `fit_stock()` is used by the fit paths only (resize_stock keeps `stock()`): a board with a pull on it is fitted through its underlying stock pad, and here is refused with "The entire target plane must be ahead of the starting end", the board whole (check: `scenario/99_fit_composite.py` H510, fails without). Not run: a reopen check of William's own model; the replay is from its ops. (4) A region pull deliberately leaves its lines, but the closed-loop fill (`line:loops`) kept drawing the cell the pull used; `profiles.gd` now skips a fill whose cell lies inside a pulled region's outline (holes excepted) and redraws it when the pull is undone (check: quick `arc_ground_loop`, 3 checks).
+
+Changed from the brief: `main.gd` (not in Touches) gets one line wiring `doc.op_added` to `profiles.region_pushed` (mechanical, P73); tests in `tests/quick/` and `worker/scenario/99_fit_composite.py`, `probes/README.md`. The reach-through note: none of the changed lines used `m.x.y`.

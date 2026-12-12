@@ -240,9 +240,19 @@ def stock(board, feature=None):
     return ext, pose.Base, axes, [base.Length.Value, base.Width.Value, ext.LengthFwd.Value]
 
 
+def fit_stock(board, feature=None):
+    """`stock()` for a fit: only a board whose stock Pad has nothing under it. A Pad on top of earlier steps (a pull, a
+    join) is not the stock: its box alone would be rebuilt as the whole board and drop them (H510)."""
+    tip = feature or getattr(_def(board)[0], 'Tip', None)
+    ext = getattr(tip, 'SSStock', tip)
+    if _is_straight_pad(ext) and getattr(ext, 'BaseFeature', None) is not None:
+        return None
+    return stock(board, feature)
+
+
 def _source_frame_and_profile(board, feature=None):
     """Return ((ext, origin, axes, sizes), profile) for plain rectangular stock OR any board with a reachable Part::Extrusion or PartDesign::Pad."""
-    rect = stock(board, feature)
+    rect = fit_stock(board, feature)
     if rect is not None:
         return rect, None
     dfn, placement = _def(board)
@@ -973,7 +983,7 @@ def update(model, board, tip, reference=None):
     inv = (placement if native else board.Placement).inverse()
     local = [inv.multVec(p) for p in corners + ends]
     previous = tip.SSFitCorners
-    is_rect = stock(board, tip) is not None
+    is_rect = fit_stock(board, tip) is not None
     if native:
         _update_native_fit(model, board, target, tip, src, plane, corners, depths, local)
     elif len(previous) != 8 or any((a - b).Length > 1e-8 for a, b in zip(previous, local)):
@@ -1071,7 +1081,7 @@ def apply(model, op):
     face_idx, t_plane = _resolve_face_spec(target, face)
     if board == target or board_dfn is None or target_dfn is None or board_dfn == target_dfn or not src or t_plane is None:
         raise ValueError('Pick a planar face on a different board')
-    is_rect = stock(board) is not None
+    is_rect = fit_stock(board) is not None
     if (axis not in range(3) if is_rect else axis != 2) or mode not in range(3):
         raise ValueError('Unknown plane fit')
     bodies = model.bodies()

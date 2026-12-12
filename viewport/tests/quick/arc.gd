@@ -276,6 +276,14 @@ func _ground_mixed_loop() -> void:
 		m.doc.ops.back().target.has("region") and not body.is_empty()
 		and absf(float(bbox[5]) - float(bbox[2]) - 25.0) < 0.05
 		and absf(float(body.get("volume_mm3", 0.0)) - expected_area * 25.0) < 0.5, body)
+	harness._ok("the pulled ground loop's fill is used up, as a pulled rectangle is (H510)",
+		not m.pres.draft_layer.drafts.has("line:loops"), m.pres.draft_layer.drafts.keys())
+	m.undo()
+	await harness._wait_confirm()
+	harness._ok("undoing the pull gives the loop's fill back", m.pres.draft_layer.drafts.has("line:loops"))
+	m.redo()
+	await harness._wait_confirm()
+	harness._ok("redoing the pull uses the fill up again", not m.pres.draft_layer.drafts.has("line:loops"))
 
 
 func _corner_arc_guides_check() -> void:

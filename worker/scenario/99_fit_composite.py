@@ -464,7 +464,35 @@ def _drawing_moves(ctx, check):
     s.close()
 
 
+def _fit_after_pull(check, folder):
+    """H510: a board with a pull on top of its stock keeps every step through a fit: it is fitted whole or refused
+    with a reason, never rebuilt as the pull's box alone (William's flat board that vanished)."""
+    s = Session(os.path.join(folder, "h510.FCStd"), fresh=True)
+    try:
+        base = _board("panel", [0, 0, 200], [120, 80, 20]) + _board("shelf", [10, 10, 0], [30, 30, 20]) + [
+            {"id": "post_r", "type": "rect", "plane": {"on": {"body": "shelf", "normal": [0, 0, 1], "point": [20, 20, 20]}},
+             "size": [10, 10]},
+            {"id": "post", "type": "push_pull", "target": {"rect": "post_r"}, "distance": 30}]
+        s.sync(base)
+        before = s.model.world_shape(s.model.body("shelf"))
+        fit = {"id": "f_post", "type": "fit", "body": "shelf", "target_body": "panel", "axis": 2,
+               "face": {"normal": [0, 0, -1], "point": [0, 0, 200]}, "fit_mode": 0}
+        s.sync(base + [fit])
+        after = s.model.world_shape(s.model.body("shelf"))
+        status = s.status()[-1]
+        check("H510 a fit on a board with a pull on it is applied whole or refused with a reason",
+              status["status"] == "failed" and bool(status.get("error") or status.get("message"))
+              or after.BoundBox.XLength > 29.99 and after.BoundBox.YLength > 29.99 and after.Volume >= before.Volume - 0.01,
+              (status, before.Volume, after.Volume, after.BoundBox))
+        check("H510 the board is still there whole after the fit",
+              after.BoundBox.XLength > 29.99 and after.BoundBox.YLength > 29.99 and after.Volume >= before.Volume - 0.01,
+              (before.Volume, after.Volume, after.BoundBox))
+    finally:
+        s.close()
+
+
 def run(ctx):
     with ctx.not_checking():
+        _fit_after_pull(ctx.check, tempfile.mkdtemp(prefix="fit-pull-", dir=ctx.TESTDIR))
         _plane_fits(ctx.check, tempfile.mkdtemp(prefix="fit-planes-", dir=ctx.TESTDIR))
         _drawing_moves(ctx, ctx.check)

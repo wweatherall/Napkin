@@ -33,8 +33,8 @@ func _init(main) -> void:
 func handle_input(e: InputEvent) -> bool:
 	if e is InputEventMouseButton:
 		if e.button_index in [MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_RIGHT]:
-			orbiting = e.pressed and not e.shift_pressed
-			panning = e.pressed and e.shift_pressed
+			orbiting = e.pressed and not shift_held(e)
+			panning = e.pressed and shift_held(e)
 		elif e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and e.pressed:
 			# zoom by how much was scrolled: a smooth-scrolling mouse (MX Master) sends many small steps per notch
 			var amount := clampf(e.factor if e.factor > 0.0 else 1.0, 0.0, ZOOM_MAX_STEPS)
@@ -54,6 +54,10 @@ func handle_input(e: InputEvent) -> bool:
 	elif e is InputEventMagnifyGesture:
 		_zoom(1.0 / maxf(e.factor, 0.01), e.position)      # pinch out = closer, toward the cursor
 	elif e is InputEventMouseMotion:
+		# Shift is looked at while dragging too (SketchUp, G03): the mouse's middle button may not carry it, or it comes a moment later (H510)
+		if orbiting or panning:
+			panning = shift_held(e)
+			orbiting = not panning
 		if orbiting:
 			yaw -= e.relative.x * 0.008
 			pitch = clampf(pitch - e.relative.y * 0.008, -1.5, 1.5)
@@ -67,6 +71,11 @@ func handle_input(e: InputEvent) -> bool:
 	else:
 		return false
 	return true
+
+
+func shift_held(e: InputEventWithModifiers) -> bool:
+	"""Shift is down: on this event, or on the keyboard (a mouse driver can send its middle button without the modifier)."""
+	return e.shift_pressed or Input.is_key_pressed(KEY_SHIFT)
 
 
 func _zoom(f: float, screen: Vector2) -> void:

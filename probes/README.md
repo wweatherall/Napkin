@@ -43,3 +43,4 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H482-codex-onboarding | where a Codex worker's tokens go: steps, context per step, first-edit share, cost by kind of output, what a context cap keeps | docs/proposals/codex-onboarding.md |
 | H495-compare-commits | whether two commits leave the same FreeCAD document: every object property after every call of the methods you name; delete cases for every kind of row, feature cases for every kind of board (H496), and how each kind is named, listed and shown (H497) | its README, H495's Result |
 | H503-polar-rows | where every board stands after Delete and Make Unique, for every kind of row, after undo and reopening; what moves a PolarPattern's copies in FreeCAD | its README |
+| H510-fit-vanish | a bundle's ops replayed op by op with every board's volume and box (a fit that dropped a board's slab) | H510's Result, worker/plane_fit.py `fit_stock` |
