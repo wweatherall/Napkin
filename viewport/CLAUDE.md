@@ -35,11 +35,14 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   and the presenter draw on its signals. callers read `m.sel.selection`, `m.sel.context`, ... (H479); its methods are
   called as `m.sel.*` (H114).
 - `presenter.gd` (T41, A33b): geometry on screen, `m.pres`. Owns `body_tris` / `body_verts` / `body_edges` /
-  `body_cuts`, `drafts`, confirmed board nodes, remembered states, and through `profiles` / `waves` / `selection_view` the drawn profiles (`rects`, `loose_lines`), the waves (`step_waves` each frame) and the
+  `body_cuts`, `drafts`, and through `profiles` / `waves` / `selection_view` the drawn profiles (`rects`, `loose_lines`), the waves (`step_waves` each frame) and the
   selection / context highlights. Also owns a unit's joined triangles (`m.pres.unit_tris`), Select's drag box (T88 step 2), the mesh / line / collision /
   marker helpers (`tri_mesh`, `line_mesh` (a mesh for a node already in the scene: previews, outlines, guides), `lines` (a new node), `add_collision`, `show_marker`), Push/Pull's face highlight, Move's guides (`draw_guides` / `clear_guides`) and
   `mirror_preview` (T88 step 6), and `present_draft` (a committed draft and its wave, Push/Pull's and Move's);
   `draft_tests` (was `push_tests`) is the test recorder of new boards' draft bounds and the rejection filter. callers read `m.pres.body_tris`, `m.pres.drafts`, ... (H479). main routes the document's signals to it.
+- `board_view.gd` (H490), `m.pres.board_view`: the confirmed board nodes, the remembered states, and applying FreeCAD's answer, a
+  reload or an undo. The presenter forwards `apply_sync`, `apply_reload`, `show_answer`, `show_state`, `reconcile`, `on_removed`,
+  `shown_key`, ... The order inside `apply_sync` and `show_answer` is the contract; `test_reconcile.gd` pins it.
   `reconcile()` (H264) squares the screen with the confirmed boards plus the live drafts: a board a live draft
   replaces (Move, Flip) is hidden, every other shown; picking data from the newest live draft of a board, else the
   board; then `apply_context`. It runs when confirmed boards are shown, after ops are removed (undo, rejection) and in
@@ -103,7 +106,7 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - The viewport draws each draft and starts its wave before calling `sync()` (see Making an action in
   [the tool guide](tools/CLAUDE.md)). FreeCAD catches up and the real mesh replaces the draft (W01–W09).
 - Confirmed boards: the worker writes `bodies.json` plus `meshes/<board>-<key>.bin` (triangles, normals, FreeCAD's
-  exact edges and corners, as PackedVector3Array bytes); `presenter.gd` `show_answer` builds only files it
+  exact edges and corners, as PackedVector3Array bytes); `board_view.gd` `show_answer` builds only files it
   hasn't seen (A29). The last 40 confirmed states are remembered (`_remember_state`), so undo shows at once (A28).
 - Model history (U01, U07, H438; a selection's own steps in Properties are its board history): `document.gd` keeps each action in `model_history_tree.gd`; the worker still receives the
   selected path as a linear op list. `model_history_panel.gd` formats the action labels for the panel and rail.

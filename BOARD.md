@@ -88,9 +88,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H490 | large | **Done**: for review (claude) | Window cleanup 4, P6: boards and states leave presenter.gd, the ordered answer path in one body | [H490](docs/handoff/H490-presenter-p6-board-view.md) |  |
-| H491 | medium | Queued | Window cleanup 4, P7: presenter.gd becomes the composition root, its forwarders retire | [H491](docs/handoff/H491-presenter-p7-composition-root.md) | H490 |
-| H496 | large | In progress (claude since 21:21) | Worker kinds, column 6: push, fillet and plane fit ask where a feature goes | [H496](docs/handoff/H496-kinds-col6-feature-target.md) |  |
+| H491 | medium | **Ready** | Window cleanup 4, P7: presenter.gd becomes the composition root, its forwarders retire | [H491](docs/handoff/H491-presenter-p7-composition-root.md) |  |
+| H496 | large | **Done**: for review (claude) | Worker kinds, column 6: push, fillet and plane fit ask where a feature goes | [H496](docs/handoff/H496-kinds-col6-feature-target.md) |  |
 | H497 | large | Queued | Worker kinds, column 5: naming, Properties, export and visibility ask how a board is shown | [H497](docs/handoff/H497-kinds-col5-naming.md) | H496 |
 | H502 | small | **Ready** | Worker feedback digest: 11 entries | [H502](docs/handoff/H502-feedback-digest.md) |  |
 | H503 | medium | Queued | Polar rows: Delete and Make Unique work on every board of the row | [H503](docs/handoff/H503-polar-rows-delete-unique.md) | H497 |
