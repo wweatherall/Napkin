@@ -88,7 +88,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H486 | small | **Ready** | Window cleanup 4, P2: guides leave presenter.gd | [H486](docs/handoff/H486-presenter-p2-guides.md) |  |
+| H486 | small | **Done**: for review (claude) | Window cleanup 4, P2: guides leave presenter.gd | [H486](docs/handoff/H486-presenter-p2-guides.md) |  |
 | H487 | small | Queued | Window cleanup 4, P3: the grid and axes leave presenter.gd | [H487](docs/handoff/H487-presenter-p3-grid.md) | H486 |
 | H488 | small | Queued | Window cleanup 4, P4: ghosts and cuts leave presenter.gd | [H488](docs/handoff/H488-presenter-p4-ghosts-cuts.md) | H487 |
 | H489 | medium | Queued | Window cleanup 4, P5: drafts leave presenter.gd | [H489](docs/handoff/H489-presenter-p5-drafts.md) | H488 |
@@ -99,8 +99,9 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H495 | large | Queued | Worker kinds, column 4: a board answers how it is deleted | [H495](docs/handoff/H495-kinds-col4-delete.md) | H494 |
 | H496 | large | Queued | Worker kinds, column 6: push, fillet and plane fit ask where a feature goes | [H496](docs/handoff/H496-kinds-col6-feature-target.md) | H495 |
 | H497 | large | Queued | Worker kinds, column 5: naming, Properties, export and visibility ask how a board is shown | [H497](docs/handoff/H497-kinds-col5-naming.md) | H496 |
-| H498 | small | **Ready** | Growing a row of Draft Points: `p` is undefined, so it most likely fails | [H498](docs/handoff/H498-draft-point-row-grow.md) |  |
+| H498 | small | In progress (claude since 18:30) | Growing a row of Draft Points: `p` is undefined, so it most likely fails | [H498](docs/handoff/H498-draft-point-row-grow.md) |  |
 | H499 | small | **Ready** | Tooling: five fixes from H484's digest and today's merges | [H499](docs/handoff/H499-tooling-from-h484.md) |  |
+| H500 | small | **Ready** | Worker feedback digest: 4 entries | [H500](docs/handoff/H500-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
