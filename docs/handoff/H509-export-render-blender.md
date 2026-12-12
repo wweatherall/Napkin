@@ -1,6 +1,6 @@
 ### H509 — Export: Render through Blender
 
-Author: comitatus-03 (integrator) | Date: 2026-12-12 | Status: queued (after H508) | For: large
+Author: comitatus-03 (integrator) | Date: 2026-12-12 | Status: open | For: large
 
 Kind: feature
 Brief effort: files_read=3 questions=0 revisions=0 full=false
