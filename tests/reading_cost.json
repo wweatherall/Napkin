@@ -36298,6 +36298,82 @@
       "unresolved_read_paths": 0
     },
     {
+      "job": "H486",
+      "merge_date": "2026-12-11",
+      "merge_commit": "94e9ef1d02b6a512c51cc9fa6c41447ec674e405",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "viewport tool",
+      "files_changed": {
+        "BOARD.md": 9,
+        "docs/dependency-map.md": 5,
+        "docs/handoff-archive.md": 38,
+        "docs/handoff/H486-presenter-p2-guides.md": 27,
+        "docs/worker-feedback.md": 4,
+        "viewport/guides.gd": 138,
+        "viewport/guides.gd.uid": 1,
+        "viewport/presenter.gd": 147
+      },
+      "changed_file_count": 8,
+      "lines_changed": 369,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "3fe703fa-a185-46b7-96a0-b1aa6679b5b3",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797035062.640312,
+          "ended": 1797035414.809535
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "viewport/history_pictures.gd",
+        "viewport/presenter.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 2,
+          "unique": 228,
+          "repeated": 15
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 159,
+      "searches_with_unattributed_output": 17,
+      "tokens_before_first_edit": 266253,
+      "tokens_total": 1265194,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 9,
+        "search": 22,
+        "edit": 6,
+        "other": 24
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
       "job": "H492",
       "merge_date": "2026-12-11",
       "merge_commit": "036188ea0abd58e1ece2795258b8ee719f1ce961",
@@ -36384,6 +36460,247 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H498",
+      "merge_date": "2026-12-11",
+      "merge_commit": "44958297f588e408a39204c36c2bca3b88ee4935",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "worker op",
+      "files_changed": {
+        "BOARD.md": 3,
+        "docs/handoff-archive.md": 30,
+        "docs/handoff/H498-draft-point-row-grow.md": 20,
+        "docs/worker-feedback.md": 3,
+        "worker/rows.py": 1,
+        "worker/scenario/99_array_number.py": 38
+      },
+      "changed_file_count": 6,
+      "lines_changed": 95,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "44dcfb05-6713-4f21-985f-418324ada037",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797035435.4107342,
+          "ended": 1797036003.902223
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "worker/rows.py",
+        "worker/scenario/99_array_number.py",
+        "worker/scenario/99_board_kinds.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 1,
+          "unique": 173,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 2,
+          "unique": 251,
+          "repeated": 2
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 91,
+      "searches_with_unattributed_output": 4,
+      "tokens_before_first_edit": 623536,
+      "tokens_total": 1738868,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 11,
+        "search": 9,
+        "edit": 7,
+        "other": 18
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
+      "job": "H499",
+      "merge_date": "2026-12-11",
+      "merge_commit": "181ce33725b75aa9775da761284fccf2c3f9cda9",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "mixed",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/dependency-map.md": 2,
+        "docs/handoff-archive.md": 45,
+        "docs/handoff/H499-tooling-from-h484.md": 33,
+        "docs/worker-feedback.md": 3,
+        "probes/H482-codex-onboarding/codex_tokens.py": 82,
+        "tools/codex_tokens.py": 90,
+        "tools/count_kind_tests.py": 57,
+        "tools/gate.sh": 17,
+        "tools/job.py": 26,
+        "viewport/tests/harness.gd": 11,
+        "viewport/tests/quick/polygon.gd": 7
+      },
+      "changed_file_count": 12,
+      "lines_changed": 374,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "f4b65a1c-46db-4c0c-b47b-2219f467b6f4",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797036022.557003,
+          "ended": 1797036610.136988
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/proposals/worker-kinds.md",
+        "docs/worker-feedback.md",
+        "tools/gate.sh",
+        "tools/job.py",
+        "tools/test_scope.py",
+        "viewport/tests/harness.gd",
+        "viewport/tests/quick/polygon.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 2,
+          "unique": 349,
+          "repeated": 16
+        },
+        "tests": {
+          "files": 3,
+          "unique": 224,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 2,
+          "unique": 34,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 223,
+      "searches_with_unattributed_output": 25,
+      "tokens_before_first_edit": 466979,
+      "tokens_total": 3041050,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 16,
+        "search": 30,
+        "edit": 10,
+        "other": 40
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 2
+    },
+    {
+      "job": "H500",
+      "merge_date": "2026-12-11",
+      "merge_commit": "1f6d2b6a631cccac6d1509475419ec4313b54c98",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "viewport tool",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 6,
+        "03_Past_Decisions/work/T334.md": 7,
+        "03_Past_Decisions/work/T335.md": 7,
+        "03_Past_Decisions/work/T336.md": 7,
+        "03_Past_Decisions/work/T337.md": 7,
+        "03_Past_Decisions/work/T338.md": 7,
+        "03_Past_Decisions/work/T339.md": 7,
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 78,
+        "docs/handoff/H500-feedback-digest.md": 57,
+        "docs/worker-feedback.md": 3,
+        "viewport/ui.gd": 10
+      },
+      "changed_file_count": 12,
+      "lines_changed": 197,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "ca2c8248-8fda-414f-a296-d6b1f2cc5128",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797036621.1427572,
+          "ended": 1797036951.726636
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "tools/parsecheck.sh",
+        "viewport/level_trail.gd",
+        "viewport/ui.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 3,
+          "unique": 131,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 44,
+      "searches_with_unattributed_output": 21,
+      "tokens_before_first_edit": 729133,
+      "tokens_total": 1244345,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 6,
+        "search": 25,
+        "edit": 3,
+        "other": 42
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 0
     }
   ]
 }
