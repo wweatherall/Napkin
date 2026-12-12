@@ -203,13 +203,11 @@ func _check_tilted_face() -> void:
 	var tool = m.tools["polygon"]
 	m.set_tool("polygon")
 	tool.state = {"active": true, "origin": t.centre, "n": t.n, "x": t.u, "on": harness.id("b1")}
-	tool.commit_polygon(30.0)
-	var op: Dictionary = m.doc.ops.back()      # as sent: FreeCAD may still answer (read before the wave)
+	var op: Dictionary = await harness.commit_and_wait(func(): tool.commit_polygon(30.0))   # as sent; FreeCAD's answer is in before we go on
 	var want: Vector3 = t.n
 	var got := Vector3(op.get("plane", {}).get("on", op.get("plane", {})).get("normal", [9, 9, 9])[0], op.get("plane", {}).get("on", op.get("plane", {})).get("normal", [9, 9, 9])[1], op.get("plane", {}).get("on", op.get("plane", {})).get("normal", [9, 9, 9])[2])
 	harness._ok("a polygon on a tilted board's face carries its unrounded direction (1e-5)",
 		op.type == "polygon" and got.distance_to(want) < 0.00001, [op, want])
-	await harness._wait_confirm()      # H475: FreeCAD's answer arrives here, not in the next section's model
 
 
 
@@ -227,7 +225,6 @@ func _check_tilted_accepted() -> void:
 	for c in tests:
 		m.set_tool(c[0])
 		m.rejections.last_reject_note = ""
-		c[1].call()
-		await harness._wait_confirm()
+		await harness.commit_and_wait(c[1])
 		await harness._frames(2)
 		harness._ok("FreeCAD accepts a %s on a tilted board's face (H475)" % c[0], m.rejections.last_reject_note == "", m.rejections.last_reject_note)
