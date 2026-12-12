@@ -476,6 +476,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T351 | Row names in Properties read alike for every kind: today a linear row is 'Array of 4 Re... | Open |
 | T352 | Slicer list as a preference: add 'slicers' to preferences.gd DEFAULTS and validation, r... | Open |
 | T353 | Render: the status line says the first render on a Mac can take a few minutes (Blender ... | Open |
+| T354 | Leaving a model: the status line says 'saving X before closing…' while a switch to anot... | Open |
 
 ## Tunables
 
