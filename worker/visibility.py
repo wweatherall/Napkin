@@ -3,7 +3,8 @@
 Auto-discovered `VisibilityActions`: FreeCAD's undo restores `SSHidden` but not `Visibility`, so ops never set a
 board's `Visibility` directly; `Session.sync` calls `show_as_hidden()` after every change. Older files get `SSHidden`
 on open via `add_hidden_props` (outside any transaction)."""
-from board_kinds import linear_row_of, outside_base, outside_tip, row_kind
+from board_kinds import (is_board, is_component, is_deleted, is_outside_feature, is_row_host, linear_row_of, outside_base,
+                         outside_tip, row_answers)
 from common import OpError, add_props
 from naming import shape_chain
 
@@ -48,7 +49,7 @@ class VisibilityActions:
         """Sync each Draft Link Array's VisibilityList from SSMembers inside the current transaction (H317). Draft makes
         its link arrays as Part::FeaturePython, which FreeCAD finds by type without walking the document (H468)."""
         for obj in self.doc.findObjects(Type="Part::FeaturePython"):
-            if row_kind(obj) not in ("ortho", "point", "polar_link"):
+            if not row_answers(obj).is_link_array:
                 continue
             slots = self.draft_active_slots(obj)
             old_vis = list(getattr(obj, "VisibilityList", ()))
@@ -68,26 +69,25 @@ class VisibilityActions:
     def show_as_hidden(self):
         """Each board's Visibility from SSHidden (a board without it is shown). Never mutates transactional properties."""
         for obj in self.doc.Objects:
-            role = getattr(obj, "SSRole", "")
-            if role in ("body", "deleted"):
-                want = role == "body" and not bool(getattr(obj, "SSHidden", False))
+            if is_board(obj) or is_deleted(obj):
+                want = is_board(obj) and not bool(getattr(obj, "SSHidden", False))
                 tip = outside_tip(obj) if self.board(obj).is_link else None
                 scope = getattr(obj, "SSOutsideScope", None)
-                self.show_outside_result(obj, tip, want and (scope is None or row_kind(scope) == "linear"))
-            elif role == "assembly" and getattr(obj, "SSKind", "") == "component":
+                self.show_outside_result(obj, tip, want and (scope is None or not row_answers(scope).piece_stacks))
+            elif is_component(obj):
                 tip = outside_tip(obj)
                 if tip is not None:
                     self.show_outside_result(obj, tip, any(
                         not o.SSHidden for o in self.assembly_members(obj)))
                 elif obj.getParentGeoFeatureGroup() is None:
                     obj.Visibility = True
-            elif role == "pattern-host":
+            elif is_row_host(obj):
                 lp = linear_row_of(obj)
                 if lp is not None:
                     any_vis = any(not e.get("hidden") and not e.get("deleted") and not e.get("solid_consumed") and not e.get("external")
                                   for _, e in self.draft_active_slots(lp))
                     self.show_outside_result(obj, outside_tip(lp), any_vis)
-            elif row_kind(obj) in ("ortho", "point", "polar_link"):
+            elif row_answers(obj).is_link_array:
                 base = getattr(obj, "Base", None)
                 if base is not None and base.Visibility:
                     base.Visibility = False
@@ -106,14 +106,14 @@ class VisibilityActions:
             if body.Tip not in chain:
                 continue
             for feat in chain:
-                if getattr(feat, "SSRole", "") != "outside-feature" and feat.Visibility != (feat == body.Tip):
+                if not is_outside_feature(feat) and feat.Visibility != (feat == body.Tip):
                     feat.Visibility = feat == body.Tip
 
     def show_outside_result(self, source, tip, visible):
         want = visible and tip is None
         if source.Visibility != want:
             source.Visibility = want
-        while tip is not None and getattr(tip, "SSRole", "") == "outside-feature":
+        while is_outside_feature(tip):
             if tip.Visibility != visible:
                 tip.Visibility = visible
             visible = False

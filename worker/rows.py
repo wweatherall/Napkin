@@ -172,6 +172,10 @@ class RowActions:
             sp.append(-1.0 if abs(gap - g_def) < 1e-6 else float(gap))
         lp.Spacings = sp
 
+    def respace_linear_row(self, lp, _value):
+        """The panel's Offset or Length, already set on the row: its copies' gaps follow."""
+        self._rebuild_linear_spacings(lp)
+
     def nudge_linear_row_member(self, member, nudge):
         """A56: an along-axis bump updates PartDesign::LinearPattern.Spacings directly (zero extra objects)."""
         lp = member.arr

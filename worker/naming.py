@@ -3,7 +3,7 @@ from collections import defaultdict
 
 import FreeCAD as App
 
-from board_kinds import linear_row_of, row_host, row_kind
+from board_kinds import is_assembly, is_board, is_definition, is_row, linear_row_of, row_answers, row_host
 from common import OpError, board_label
 
 CONTRACT = {
@@ -155,7 +155,7 @@ class NamingActions:
         elif kind == "assembly":
             obj = self.assemblies().get(target)
         elif kind == "row":
-            obj = next((r for r in self.doc.Objects if getattr(r, "SSRole", "") == "array"
+            obj = next((r for r in self.doc.Objects if is_row(r)
                         and getattr(r, "SSSource", "") == target), None)
         else:
             obj = self.drawing(target)
@@ -171,7 +171,7 @@ class NamingActions:
             target_obj.Label2 = secondary
         else:
             set_label(obj, label)
-        if kind == "component" and getattr(obj, "SSRole", "") == "definition":
+        if kind == "component" and is_definition(obj):
             obj.ComponentName = label
         return [bid for bid, body in self.bodies().items()
                 if body == obj or (kind == "component" and self.definition(body) == obj)]
@@ -190,7 +190,7 @@ class ModelNames:
                 self.drawings[line] = obj
             elif profile := getattr(obj, "RectId", ""):
                 self.drawings.setdefault(profile, obj)
-            if getattr(obj, "SSRole", "") == "array" and (source := getattr(obj, "SSSource", "")):
+            if is_row(obj) and (source := getattr(obj, "SSSource", "")):
                 self.rows[source].append(obj)
         self.entries = [entry for entry in applied if entry["status"] == "ok"]
         self.ops = {entry["op"]["id"]: entry["op"] for entry in self.entries}
@@ -308,14 +308,14 @@ class ModelNames:
     def row_name(self, row):
         if not hasattr(row, "SSOp"):
             return row.Label
-        base_label = (getattr(row_host(row), "Label", "") if row_kind(row) == "linear"
-                      else getattr(getattr(row, "Base", None), "Label", ""))
+        named_after = {"host": row_host(row), "base": getattr(row, "Base", None), None: None}[row_answers(row).named_after]
+        base_label = getattr(named_after, "Label", "")
         defaults = (_row_label(row), f"{base_label} row") if base_label else (_row_label(row),)
         if label := self._given(row, ("row", row.SSSource), *defaults):
             return label
         member = self._row_member(row)
         name = "Board" if member is None else (
-            self.assembly_name(member) if getattr(member, "SSRole", "") == "assembly" else self.board_name(member))
+            self.assembly_name(member) if is_assembly(member) else self.board_name(member))
         return f"Array of {self.model.row_total_count(row)} {name}"
 
     def row_for(self, source):
@@ -345,29 +345,28 @@ class ModelNames:
 
     def _parent(self, obj):
         native = self._native_parent(obj)
-        role = getattr(obj, "SSRole", "")
-        if role == "array" and hasattr(obj, "SSSource"):
+        if is_row(obj) and hasattr(obj, "SSSource"):
             member = self._row_member(obj)
             if member is not None:
                 if (previous_row := self._slot_row(member)) is not None and previous_row != obj:
                     return previous_row
                 return self._native_parent(member)
-        if role == "assembly":
+        if is_assembly(obj):
             if master := getattr(obj, "SSParentArray", ""):
                 return self.model.doc.getObject(master)
             anchor = self.bodies.get(getattr(obj, "SSAnchor", ""))
             row = self._row_of(anchor) if anchor is not None else None
-            if row is not None and getattr(self._row_member(row), "SSRole", "") == "assembly":
+            if row is not None and is_assembly(self._row_member(row)):
                 return row
-        if role == "body":
+        if is_board(obj):
             row = self._row_of(obj)
-            if native is not None and getattr(native, "SSRole", "") == "assembly":
+            if native is not None and is_assembly(native):
                 if (master := getattr(native, "SSParentArray", "")) and (row is None or row.Name == master):
                     return native
                 anchor = self.bodies.get(getattr(native, "SSAnchor", ""))
                 anchor_row = self._row_of(anchor) if anchor is not None else None
                 if (anchor_row is not None and row == anchor_row
-                        and getattr(self._row_member(anchor_row), "SSRole", "") == "assembly"):
+                        and is_assembly(self._row_member(anchor_row))):
                     return native
             if row is not None:
                 return row
@@ -375,17 +374,16 @@ class ModelNames:
             owner = self.bodies.get(getattr(obj, "OnBody", ""))
             if owner is not None:
                 return owner
-            if getattr(native, "SSRole", "") == "definition":
+            if is_definition(native):
                 return self.bodies.get(getattr(native, "BodyId", ""))
         return native
 
     def _level(self, obj):
-        role = getattr(obj, "SSRole", "")
-        if role == "body":
+        if is_board(obj):
             return dict(kind="component", id=obj.BodyId, label=self.board_name(obj))
-        if role == "assembly":
+        if is_assembly(obj):
             return dict(kind="assembly", id=obj.AssemblyId, label=self.assembly_name(obj))
-        if role == "array":
+        if is_row(obj):
             return dict(kind="row", id=getattr(obj, "SSSource", obj.Name), label=self.row_name(obj))
         if rid := getattr(obj, "SSLineId", "") or getattr(obj, "RectId", ""):
             return dict(kind="drawing", id=rid, label=self.drawing_name(rid, obj))
@@ -456,7 +454,7 @@ class ModelNames:
         whether it is Tip, and whether FreeCAD could build it (`valid`, else `error`). `step` is Tip's place (1-based)
         and `steps` empty for a board whose shape comes from a row, a mirror or a station: those don't roll back."""
         ref = self.model.board(obj)
-        if ref.kind not in ("body", "link"):
+        if not ref.shown.steps_back:
             return dict(steps=[], step=0)
         definition = ref.definition
         if linear_row_of(definition) is not None:
@@ -503,7 +501,7 @@ class ModelNames:
                 raise OpError(f"'{source}' no longer belongs to an array", about=[source])
             member = self._row_member(row)
             members = ([m.BodyId for m in self.model.assembly_members(member)]
-                       if getattr(member, "SSRole", "") == "assembly" else [row.SSSource])
+                       if is_assembly(member) else [row.SSSource])
             return dict(label=self.row_name(row), history=self._history(members, row=row), path=self.path(row),
                         rename=dict(kind=kind, object_id=row.SSSource))
         if kind == "assembly":

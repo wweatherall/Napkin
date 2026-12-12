@@ -194,12 +194,18 @@ class RowAnswers:
     drop: the Model method that deletes one of its copies, handing the row on when it was the first (None: legacy,
       whose copies are boards of their own).
     vacate: the Model method that takes one slot out of the pattern and leaves every other copy where it is (None: the
-      slot stays, empty)."""
+      slot stays, empty).
+    named_after: whose name the row's default label is made from: "host" (its host Body), "base" (the object it
+      repeats), or None.
+    panel: the `object_properties.PanelValues` method that lists its Number, spacing and position.
+    typed: {property: Model method called with (row, value) once a person has typed that property in the panel}.
+    unlocked: properties the panel edits even while FreeCAD marks them read-only."""
     __slots__ = ("native", "point_stations", "station", "on_host", "position_on_host", "count_property", "step",
-                 "ghosts", "off_axis", "piece_stacks", "nudges_along", "recount", "drop", "vacate")
+                 "ghosts", "off_axis", "piece_stacks", "nudges_along", "recount", "drop", "vacate", "named_after", "panel",
+                 "typed", "unlocked")
 
     def __init__(self, *, native, point_stations, station, on_host, position_on_host, count_property, step, ghosts,
-                 off_axis, piece_stacks, nudges_along, recount, drop, vacate):
+                 off_axis, piece_stacks, nudges_along, recount, drop, vacate, named_after, panel, typed, unlocked):
         self.native = native
         self.point_stations = point_stations
         self.station = station
@@ -214,6 +220,15 @@ class RowAnswers:
         self.recount = recount
         self.drop = drop
         self.vacate = vacate
+        self.named_after = named_after
+        self.panel = panel
+        self.typed = typed
+        self.unlocked = unlocked
+
+    @property
+    def is_link_array(self):
+        """A Draft Link Array: the row object itself is what FreeCAD shows, its copies through VisibilityList."""
+        return self.native and not self.on_host
 
     def __repr__(self):
         return "RowAnswers(" + ", ".join(f"{k}={getattr(self, k)!r}" for k in self.__slots__) + ")"
@@ -221,36 +236,44 @@ class RowAnswers:
 
 STEPS = ("pattern", "interval", "spacing", "turn", "holder")
 GHOSTS = ("deleted", "empty_slots", "moved_or_deleted", "holder")
+NAMED_AFTER = ("host", "base", None)
 
 ROW_ANSWERS = {
     "linear": RowAnswers(native=True, point_stations=False, station="linear_station", on_host=True,
                          position_on_host=True, count_property="Occurrences", step="pattern", ghosts="deleted",
                          off_axis="convert_linear_to_point", piece_stacks=False, nudges_along=True,
-                         recount="_recount_linear", drop="_drop_linear_member", vacate="_remove_linear_slot"),
+                         recount="_recount_linear", drop="_drop_linear_member", vacate="_remove_linear_slot",
+                         named_after="host", panel="linear_array",
+                         typed={"Offset": "respace_linear_row", "Length": "respace_linear_row"}, unlocked=()),
     "ortho": RowAnswers(native=True, point_stations=False, station="ortho_station", on_host=False,
                         position_on_host=False, count_property="NumberX", step="interval", ghosts="empty_slots",
                         off_axis="convert_ortho_to_point", piece_stacks=True, nudges_along=False,
-                        recount="_recount_ortho", drop="_drop_draft_member", vacate=None),
+                        recount="_recount_ortho", drop="_drop_draft_member", vacate=None, named_after="base",
+                        panel="draft_array", typed={}, unlocked=()),
     "point": RowAnswers(native=True, point_stations=True, station="point_station", on_host=False,
                         position_on_host=False, count_property=None, step="spacing", ghosts="moved_or_deleted",
                         off_axis=None, piece_stacks=True, nudges_along=False, recount="_recount_point",
-                        drop="_drop_draft_member", vacate=None),
+                        drop="_drop_draft_member", vacate=None, named_after="base", panel="draft_array", typed={},
+                        unlocked=()),
     "polar": RowAnswers(native=True, point_stations=False, station="polar_station", on_host=True,
                         position_on_host=False, count_property="Occurrences", step="turn", ghosts="moved_or_deleted",
                         off_axis=None, piece_stacks=True, nudges_along=False, recount="_recount_polar",
-                        drop="_drop_polar_member", vacate="_remove_polar_slot"),
+                        drop="_drop_polar_member", vacate="_remove_polar_slot", named_after=None, panel="polar_array",
+                        typed={"Angle": "spread_polar_row"},
+                        unlocked=("Angle",)),   # FreeCAD locks it in Spacing mode (a slot missing)
     "polar_link": RowAnswers(native=True, point_stations=False, station="polar_link_station", on_host=False,
                              position_on_host=False, count_property="NumberPolar", step="turn",
                              ghosts="moved_or_deleted", off_axis=None, piece_stacks=True, nudges_along=False,
-                             recount="_recount_polar_link", drop="_drop_polar_member", vacate=None),
+                             recount="_recount_polar_link", drop="_drop_polar_member", vacate=None, named_after="base",
+                             panel="polar_array", typed={"Angle": "spread_polar_row"}, unlocked=()),
     "legacy": RowAnswers(native=False, point_stations=False, station="point_station", on_host=False,
                          position_on_host=False, count_property="Count", step="holder", ghosts="holder",
                          off_axis=None, piece_stacks=True, nudges_along=False, recount=None, drop=None,
-                         vacate=None),
+                         vacate=None, named_after="base", panel="legacy_array", typed={}, unlocked=()),
 }
 NOT_A_ROW = RowAnswers(native=False, point_stations=False, station=None, on_host=False, position_on_host=False,
                        count_property=None, step=None, ghosts=None, off_axis=None, piece_stacks=True, nudges_along=False,
-                       recount=None, drop=None, vacate=None)
+                       recount=None, drop=None, vacate=None, named_after=None, panel=None, typed={}, unlocked=())
 
 
 def row_answers(obj):
@@ -297,6 +320,26 @@ def is_board(obj):
     return getattr(obj, "SSRole", "") == "body"
 
 
+def is_definition(obj):
+    """A shared Body that linked copies and rows repeat; no board of its own."""
+    return getattr(obj, "SSRole", "") == "definition"
+
+
+def is_assembly(obj):
+    """A group of boards: an assembly, a component or a mirror group (T20, A53)."""
+    return getattr(obj, "SSRole", "") == "assembly"
+
+
+def is_row_host(obj):
+    """The Body a PartDesign row repeats inside; it shows the whole row."""
+    return getattr(obj, "SSRole", "") == "pattern-host"
+
+
+def is_outside_feature(obj):
+    """One step of an outside stack: a Part feature over a row, a component or an instance (A52)."""
+    return getattr(obj, "SSRole", "") == "outside-feature"
+
+
 def is_kept_source(obj):
     """No board of its own, only what others are built from: a deleted original or a hidden source."""
     return getattr(obj, "SSRole", "") in ("source", "deleted")
@@ -338,7 +381,7 @@ def outside_dependents(scope):
 
 
 def outside_features(scope):
-    return [obj for obj in outside_dependents(scope) if obj.SSRole == "outside-feature"]
+    return [obj for obj in outside_dependents(scope) if is_outside_feature(obj)]
 
 
 def outside_pieces(scope):
@@ -504,6 +547,31 @@ FEATURE_ANSWERS = {
     "polar_link_station": FeatureAnswers(before_pattern=False, outside="stack", own_placement=False),
 }
 
+
+class ShownAnswers:
+    """How Properties and the window show one kind of board (worker-kinds.md, column 5). Every answer is required.
+
+    turns: Properties lists its own Yaw, Pitch and Roll, and a typed one turns it (a mirror turns with its original, a
+      station with its row).
+    steps_back: it can be shown at an earlier shape step, with its finished shape as a ghost (T312)."""
+    __slots__ = ("turns", "steps_back")
+
+    def __init__(self, *, turns, steps_back):
+        self.turns = turns
+        self.steps_back = steps_back
+
+
+SHOWN_ANSWERS = {
+    "body": ShownAnswers(turns=True, steps_back=True),
+    "link": ShownAnswers(turns=True, steps_back=True),
+    "mirror": ShownAnswers(turns=False, steps_back=False),
+    "linear_station": ShownAnswers(turns=False, steps_back=False),
+    "ortho_station": ShownAnswers(turns=False, steps_back=False),
+    "point_station": ShownAnswers(turns=False, steps_back=False),
+    "polar_station": ShownAnswers(turns=False, steps_back=False),
+    "polar_link_station": ShownAnswers(turns=False, steps_back=False),
+}
+
 # The FreeCAD objects that hold boards: an assembly's group (T20) and a component's part (A53).
 HOLDER_TYPES = ("App::DocumentObjectGroup", "App::Part")
 
@@ -589,6 +657,11 @@ class BoardRef:
     def features(self):
         """Where a feature on this board goes (`FeatureAnswers`)."""
         return FEATURE_ANSWERS[self.kind]
+
+    @property
+    def shown(self):
+        """How Properties and the window show this board (`ShownAnswers`)."""
+        return SHOWN_ANSWERS[self.kind]
 
     @property
     def motion_path(self):

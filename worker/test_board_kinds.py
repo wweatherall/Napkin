@@ -1,4 +1,4 @@
-"""H481, H492, H493, H494, H495, H496: every board kind and row kind answers the questions callers ask of it (worker-kinds.md).
+"""H481, H492, H493, H494, H495, H496, H497: every board kind and row kind answers the questions callers ask of it (worker-kinds.md).
 
 A kind that doesn't answer fails here, loudly, not silently inside a model. Plain objects stand in for FreeCAD's."""
 import os
@@ -7,10 +7,12 @@ from types import SimpleNamespace as NS
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_load  # noqa: F401
-from board_kinds import (ArrayMember, BoardRef, DELETE_PLANS, DETACH_PLANS, FEATURE_ANSWERS, GHOSTS, HOLDER_TYPES, NOT_A_ROW,
-                         OUTSIDE_PLACES, ROW_ANSWERS, STEPS, UNIQUE_PLANS, FeatureAnswers, RowAnswers, board_kind, is_native_row, is_row, row_answers, row_kind)
+from board_kinds import (ArrayMember, BoardRef, DELETE_PLANS, DETACH_PLANS, FEATURE_ANSWERS, GHOSTS, HOLDER_TYPES, NAMED_AFTER, NOT_A_ROW,
+                         OUTSIDE_PLACES, ROW_ANSWERS, SHOWN_ANSWERS, STEPS, UNIQUE_PLANS, FeatureAnswers, RowAnswers,
+                         ShownAnswers, board_kind, is_native_row, is_row, row_answers, row_kind)
 from common import OpError
 from model import Model
+from object_properties import PanelValues, can_turn_board, editable, turn_rotation_row
 
 passed = failed = 0
 
@@ -59,6 +61,10 @@ for kind in ("linear", "ortho", "point", "polar", "polar_link", "legacy"):
         method = getattr(answers, column)
         check(f"row kind {kind}'s {column} is a Model method or none",
               method is None or callable(getattr(Model, method, None)), method)
+    check(f"row kind {kind} names what its label comes from", answers.named_after in NAMED_AFTER, answers.named_after)
+    check(f"row kind {kind} has a panel section", callable(getattr(PanelValues, answers.panel, None)), answers.panel)
+    check(f"row kind {kind}'s typed properties name Model methods",
+          all(callable(getattr(Model, method, None)) for method in answers.typed.values()), answers.typed)
     check(f"row kind {kind} is a row", is_row(obj))
     check(f"row kind {kind} recounts if native", (answers.recount is not None) == answers.native, answers.recount)
 check("the table covers the kinds row_kind() names", set(ROW_ANSWERS) == {"linear", "ortho", "point", "polar", "polar_link", "legacy"})
@@ -76,6 +82,20 @@ check("linear and ortho rows become point rows off their axis",
       {k: v.off_axis for k, v in ROW_ANSWERS.items() if v.off_axis} ==
       {"linear": "convert_linear_to_point", "ortho": "convert_ortho_to_point"})
 check("only a linear row nudges its own gaps", [k for k, v in ROW_ANSWERS.items() if v.nudges_along] == ["linear"])
+
+check("the Draft rows are shown as link arrays",
+      [k for k, v in ROW_ANSWERS.items() if v.is_link_array] == ["ortho", "point", "polar_link"] and not NOT_A_ROW.is_link_array)
+check("only a PolarPattern's Angle is edited while FreeCAD locks it",
+      {k: v.unlocked for k, v in ROW_ANSWERS.items() if v.unlocked} == {"polar": ("Angle",)})
+locked = {"getEditorMode": lambda p: ["ReadOnly"], "getPropertyStatus": lambda p: []}
+check("the panel edits that Angle and no other locked value",
+      [(k, p) for k in ROW_ANSWERS for p in ("Angle", "Offset") if editable(NS(**vars(row(k)), **locked), p)] == [("polar", "Angle")])
+for kind, answers in ROW_ANSWERS.items():
+    calls = []
+    values = NS(**{method: lambda arr, first, name=method: calls.append(name)
+                   for method in ("linear_array", "polar_array", "draft_array", "legacy_array")})
+    PanelValues.array(values, row(kind), None)
+    check(f"the panel lists a {kind} row with {answers.panel}", calls == [answers.panel], calls)
 
 check("only a linear row keeps a separate piece out of the stack", [k for k, v in ROW_ANSWERS.items() if not v.piece_stacks] == ["linear"])
 check("a separate piece beside an instance stacks", NOT_A_ROW.piece_stacks)
@@ -222,6 +242,29 @@ try:
     check("a feature entry missing an answer can't be made", False)
 except TypeError:
     check("a feature entry missing an answer can't be made", True)
+
+# How a board is shown: every kind answers, and Properties asks it.
+check("every board kind says how it is shown", set(SHOWN_ANSWERS) == set(KINDS))
+check("only a board with its own features turns by its angles and steps back",
+      [k for k, a in SHOWN_ANSWERS.items() if a.turns] == [k for k, a in SHOWN_ANSWERS.items() if a.steps_back] == ["body", "link"])
+loose = NS(board=lambda o: BoardRef(None, o), row_slot=lambda o: None, arrays_of=lambda o: [])
+for ref in (plain, link, mirror, *(BoardRef(None, station(k)) for k in ROW_ANSWERS)):
+    check(f"Properties {'turns' if ref.shown.turns else 'does not turn'} a {ref.kind}",
+          can_turn_board(loose, ref.obj) == ref.shown.turns)
+check("a feature has no board angles", turn_rotation_row(NS(TypeId="PartDesign::Pad"), "Placement.Yaw") is None)
+saved_link = SHOWN_ANSWERS.pop("link")
+try:
+    link.shown
+    check("a board kind that doesn't say how it is shown raises", False)
+except KeyError:
+    check("a board kind that doesn't say how it is shown raises", True)
+finally:
+    SHOWN_ANSWERS["link"] = saved_link
+try:
+    ShownAnswers(turns=True)
+    check("a shown entry missing an answer can't be made", False)
+except TypeError:
+    check("a shown entry missing an answer can't be made", True)
 
 # What goes with the last thing that used it, and what stays.
 for kind in ROW_ANSWERS:

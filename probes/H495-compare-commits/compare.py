@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Does a refactor leave the same FreeCAD document? Runs tests on two commits and compares every object property
-after every call of the methods you name.
+after every call of the methods you name, and the CASE lines a script prints.
 
     compare.py <old> <new> --methods deletion.DeleteActions.op_delete[,...] [--out <dir>] <script> [<script> ...]
 
@@ -60,6 +60,12 @@ def differences(old, new):
     return found
 
 
+def printed(out):
+    """What the script printed about its cases, for answers no method's document shows (H497: names, panel values)."""
+    with open(out + ".log", errors="replace") as f:
+        return [normal(m[0].replace(out + ".tmp", "TMP")) for line in f if (m := re.search("CASE .*", line))]   # after FreeCAD's progress
+
+
 def reordered(old, new):
     """Calls after which the same objects are listed in another order. Two runs of one commit do this too (H495: 7 of
     the scenarios' 81 deletes), so it is a note, not a difference."""
@@ -89,10 +95,13 @@ def main():
         exits = [r.wait() for r in runs]
         old, new = (records(outs[side]) for side in outs)
         found = differences(old, new)
+        lines = [printed(outs[side]) for side in outs]
+        if wrong := sum(a != b for a, b in zip(*lines)) + abs(len(lines[0]) - len(lines[1])):
+            found["printed CASE lines"] = wrong
         summaries = [SUMMARY.findall(open(outs[side] + ".log", errors="replace").read()) for side in outs]
         same = not found and len(old) == len(new) and exits[0] == exits[1] and summaries[0] == summaries[1]
         bad |= not same or not old
-        print(f"{'SAME' if same else 'DIFFERENT'}  {text}: {len(old)} and {len(new)} calls, "
+        print(f"{'SAME' if same else 'DIFFERENT'}  {text}: {len(old)} and {len(new)} calls, {len(lines[0])} CASE lines, "
               f"{sum(len(r['objects']) for r in old)} objects, {sum('raised' in r for r in old)} raised, exits {exits}, "
               f"{summaries[0]} {summaries[1]}" + ("" if old else "  (the methods were never called)"), flush=True)
         if n := reordered(old, new):

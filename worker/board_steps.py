@@ -59,7 +59,7 @@ class BoardStepsActions:
         ref = self.board(self.body(bid))
         definition = ref.definition
         name = board_label(bid)
-        if ref.kind not in ("body", "link") or linear_row_of(definition) is not None:
+        if not ref.shown.steps_back or linear_row_of(definition) is not None:
             raise OpError(f"{name}'s shape comes from a row or a mirror: apply the step on the board it copies",
                           about=[bid])
         chain = shape_chain(definition)

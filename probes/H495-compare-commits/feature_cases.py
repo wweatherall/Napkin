@@ -108,4 +108,5 @@ def main():
             s.close()
 
 
-main()
+if __name__ == "__main__":   # shown_cases.py uses KINDS
+    main()
