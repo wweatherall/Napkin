@@ -1096,3 +1096,7 @@
 ### 2026-12-11 21:02 — H495 (claude, 015e7c5f-2aeb-4fe3-b0e0-1c43b29fa874, first submit)
 - **How was working on this job in our code base?** The brief was clear, and H494's response said what to compare. The edit was small; proving the same behaviour took most of the time. Comparing the old commit with itself was what showed that 7 differences were noise.
 - **Any improvements you can think of?** Use probes/H495-compare-commits/compare.py for H496 and H497, and always run old against old as a control. Polar rows need a job of their own: delete and make_unique are both wrong there, and no scenario covers either.
+
+### 2026-12-11 21:45 — H496 (claude, 69bb332c-22f2-405d-bd9b-c4a93b533610, first submit)
+- **How was working on this job in our code base?** The column table in worker-kinds.md and H495's compare probe made this quick to start. The brief listed fillet.py from the proposal's grep count, but none of its 14 matches is about a board, so 'the count goes down in each file' couldn't honestly hold there.
+- **Any improvements you can think of?** count_kind_tests.py could count board and row kinds apart from feature and geometry types (Pad, Pocket, GeomPlane), so a column's number shows what is really left. compare.py could compare the old commit with itself as well and print only what goes beyond that noise.
