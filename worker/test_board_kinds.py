@@ -211,11 +211,11 @@ except KeyError:
 finally:
     DELETE_PLANS["link"] = saved_link
 
-# Where a feature goes: every kind answers, and inside_target / outside_mode / placement_drives use its answer.
+# Where a feature goes: every kind answers, and feature_target / outside_mode / placement_drives use its answer.
 check("every board kind says where a feature goes", set(FEATURE_ANSWERS) == set(KINDS))
 check("every outside place is one BoardRef knows", all(a.outside in OUTSIDE_PLACES for a in FEATURE_ANSWERS.values()))
 check("only a linear station's inside features go before the pattern",
-      [k for k, a in FEATURE_ANSWERS.items() if a.before_pattern] == ["linear_station", "polar_station"])
+      [k for k, a in FEATURE_ANSWERS.items() if a.before_pattern] == ["linear_station"])
 for kind, place in (("linear", "after_pattern"), ("polar", "after_pattern"), ("ortho", "stack"), ("point", "stack"),
                     ("polar_link", "stack")):
     ref = BoardRef(None, station(kind))

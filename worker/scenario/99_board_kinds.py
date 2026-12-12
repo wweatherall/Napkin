@@ -49,7 +49,7 @@ def run(ctx):
 
         # 1. Plain Body
         r_body = m.board("b_plain")
-        body_dfn, _, body_pat = r_body.inside_target()
+        body_dfn, _, body_pat = r_body.feature_target()
         ctx.check(
             "board_kinds: plain body kind, shape, definition, feature target",
             r_body.kind == "body"
@@ -62,7 +62,7 @@ def run(ctx):
 
         # 2. App::Link
         r_link = m.board("b_src")
-        link_dfn, _, link_pat = r_link.inside_target()
+        link_dfn, _, link_pat = r_link.feature_target()
         ctx.check(
             "board_kinds: link kind, shape, definition, feature target",
             r_link.kind == "link" and r_link.is_instance
@@ -75,7 +75,7 @@ def run(ctx):
 
         # 3. LinearPattern station (world_shape is ONE station, never the whole row)
         r_lin = m.board("b_lin_2")
-        lin_dfn, _, lin_pat = r_lin.inside_target()
+        lin_dfn, _, lin_pat = r_lin.feature_target()
         lin_ws = r_lin.world_shape()
         ctx.check(
             "board_kinds: linear_station kind, single-station shape, definition, feature target",
@@ -91,7 +91,7 @@ def run(ctx):
 
         # 4. Draft Ortho station
         r_ortho = m.board("b_ortho_2")
-        ortho_dfn, _, ortho_pat = r_ortho.inside_target()
+        ortho_dfn, _, ortho_pat = r_ortho.feature_target()
         ortho_ws = r_ortho.world_shape()
         ctx.check(
             "board_kinds: ortho_station kind, single-station shape, definition, feature target",
@@ -106,7 +106,7 @@ def run(ctx):
 
         # 5. Draft Point station
         r_pt = m.board("b_pt_2")
-        pt_dfn, _, pt_pat = r_pt.inside_target()
+        pt_dfn, _, pt_pat = r_pt.feature_target()
         pt_ws = r_pt.world_shape()
         ctx.check(
             "board_kinds: point_station kind, single-station shape, definition, feature target",
@@ -121,7 +121,7 @@ def run(ctx):
 
         # 6. Mirror
         r_mir = m.board("b_mir")
-        mir_dfn, _, mir_pat = r_mir.inside_target()
+        mir_dfn, _, mir_pat = r_mir.feature_target()
         ctx.check(
             "board_kinds: mirror kind, shape, definition, mirror_source/root, feature target",
             r_mir.kind == "mirror" and r_mir.is_mirror

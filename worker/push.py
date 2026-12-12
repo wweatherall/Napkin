@@ -932,7 +932,7 @@ class PushActions:
         if axis is None:
             return
         ref = self.board(target)
-        if ref.features.before_pattern:
+        if ref.is_pattern_station:
             upstream = target.arr.BaseFeature
             reference = f"{target.arr.Name}.BaseFeature"
         else:
@@ -1246,7 +1246,7 @@ class PushActions:
         if on_hint and on_hint in self.bodies():
             hint_ref = self.board(on_hint)
             if not (outside and hint_ref.outside_mode != "after_pattern"):
-                hc, _, hpat = hint_ref.inside_target()
+                hc, _, hpat = hint_ref.feature_target(outside=outside)
                 if hpat is not None and outside:
                     hpre, hdress = self.trailing_dressups(hc, stop_at=hpat, tip=hc.Tip)
                 elif hpat is not None:
@@ -1302,7 +1302,7 @@ class PushActions:
                         changed.extend(self._push_outside(op, member, world_face, n, pl, loose and member == target))
                     return changed
             return self._push_outside(op, target, world_face, n, pl, loose)
-        c, fr, pattern = target_ref.inside_target()
+        c, fr, pattern = target_ref.feature_target(outside=outside)
         face_shift = None
         if "face" in tgt and "region" not in tgt:
             local_pt = fr.pt(vec(tgt["face"]["point"]))
