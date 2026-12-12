@@ -48,6 +48,7 @@ Examples are illustrative JSON lines. Timing values, paths, IDs and hashes vary.
 | `reload` | `cmd: text`, `seq?: number or null`, `delay_ms?: number`, `model: text`, `outdir?: text`, `previous_boards?: list` | `cmd: text`, `ok: bool`, `seq: number or null`, `model: text`, `rev: number`, `ops: list`, `undo_floor: number`, `external: bool`, `reserved_ids: list`, `tree: object`, `units?: text`, `outdir: text`, `level_paths: object`, `changed: list`, `removed: list`, `dropped: list`, `boards: list` |
 | `keep_mine` | `cmd: text`, `seq?: number or null`, `delay_ms?: number`, `model: text`, `outdir?: text` | `cmd: text`, `ok: bool`, `seq: number or null`, `model: text`, `aside: text or null`, `rev: number` |
 | `set_units` | `cmd: text`, `seq?: number or null`, `delay_ms?: number`, `model: text`, `units: text` | `cmd: text`, `ok: bool`, `seq: number or null`, `model: text`, `units: text`, `rev: number` |
+| `export_3mf` | `cmd: text`, `seq?: number or null`, `delay_ms?: number`, `model: text`, `outdir: text`, `targets?: list` | `cmd: text`, `ok: bool`, `seq: number or null`, `model: text`, `path: text`, `objects: number`, `boards: list` |
 | `flush` | `cmd: text`, `seq?: number or null`, `model?: text` | `cmd: text`, `ok: bool`, `seq: number or null`, `saved: list`, `failed: list` |
 | `bye` | `cmd: text`, `seq?: number or null` | `cmd: text`, `ok: bool`, `seq: number or null`, `saved: list`, `failed: list` |
 | `quit` | `cmd: text`, `seq?: number or null` | `cmd: text`, `ok: bool`, `seq: number or null`, `saved: list`, `failed: list`, `stopped: bool` |
@@ -75,7 +76,7 @@ Request: `cmd: "hello"`, `seq?`. Success: `ok: true`, `cmd: "hello"`, `seq` (ech
 
 ```json
 {"cmd":"hello"}
-{"ok":true,"cmd":"hello","seq":null,"app":"napkin","protocol":66,"worker":"0123456789abcdef0123456789abcdef","pid":1234,"facts":{"display_formats":[{"id":"mm","label":"Metric — mm","unit":"mm","default":"0.1","precisions":["1","0.1","0.01"]}],"length_units_mm":{"mm":1.0,"in":25.4},"length_unit_symbols":{"\"":"in"},"length_functions":["sqrt"],"length_constants":["pi"],"polygon_sides":{"min":3,"max":64},"geometry_tolerance_mm":0.001},"messages":{"requests":{"hello":{"cmd":"text","seq":"?number|null"}}},"op_contracts":{"rect":{"creates":["id"],"refers_to":["plane.on.body"]}},"profiles":{"cove":[{"arc":{"c":[0,0],"r":1,"a0":0,"a1":90}}]},"holes":{"screws":[{"name":"#8","clearance":4.4,"head":8.1}],"angles":[82,90],"counterbore_depth":6,"custom_diameter":6,"blind_depth":20,"default":"#8"}}
+{"ok":true,"cmd":"hello","seq":null,"app":"napkin","protocol":67,"worker":"0123456789abcdef0123456789abcdef","pid":1234,"facts":{"display_formats":[{"id":"mm","label":"Metric — mm","unit":"mm","default":"0.1","precisions":["1","0.1","0.01"]}],"length_units_mm":{"mm":1.0,"in":25.4},"length_unit_symbols":{"\"":"in"},"length_functions":["sqrt"],"length_constants":["pi"],"polygon_sides":{"min":3,"max":64},"geometry_tolerance_mm":0.001},"messages":{"requests":{"hello":{"cmd":"text","seq":"?number|null"}}},"op_contracts":{"rect":{"creates":["id"],"refers_to":["plane.on.body"]}},"profiles":{"cove":[{"arc":{"c":[0,0],"r":1,"a0":0,"a1":90}}]},"holes":{"screws":[{"name":"#8","clearance":4.4,"head":8.1}],"angles":[82,90],"counterbore_depth":6,"custom_diameter":6,"blind_depth":20,"default":"#8"}}
 ```
 
 Producer/consumer: [worker/serve.py](../worker/serve.py):`on_hello`, `worker_identity`; [viewport/worker_process.gd](../viewport/worker_process.gd):`probe_worker` (`hello`, `worker_of`); [viewport/main.gd](../viewport/main.gd):`_on_hello`; [viewport/units.gd](../viewport/units.gd):`set_facts`. Probing uses a separate short-lived connection.
@@ -186,6 +187,17 @@ After an `outside_save` event (below), the window answers with one of these. `re
 ```
 
 Producer/consumer: [worker/serve.py](../worker/serve.py):`on_reload`, `on_keep_mine`, `keep_both`, `save_pending`; [worker/session.py](../worker/session.py):`Session.reload_outside`, `Session.copy_outside_aside`; [viewport/worker_client.gd](../viewport/worker_client.gd):`dispatch_reply`; [viewport/document.gd](../viewport/document.gd):`on_outside_save`, `on_reload_reply`, `on_keep_mine_reply`.
+
+### `export_3mf`
+
+Request: `cmd: "export_3mf"`, `model`, `outdir` (the model's output folder), `targets?: string[]` (board IDs; none or empty means every board that isn't hidden), `seq?`. Reply: `ok`, `cmd: "export_3mf"`, `model`, `path` (`<outdir>/<model name>.3mf`), `objects` (how many boards were written), `boards: [{body, volume_mm3, mesh_mm3}]` (the board's solid, and the mesh it was written as), `seq`. The 3MF is in millimetres, one object per board in world position, no scale; FreeCAD's own mesher (`MeshPart.meshFromShape`, 0.01 mm / 0.1 rad) and Mesh exporter, in a throwaway document: the model, its history and its save state don't change (protocol 67, H507). Fails with `no boards to print` when nothing has a solid. The window then opens the file in the first slicer it finds (UltiMaker Cura, PrusaSlicer, OrcaSlicer, Bambu Studio, Creality Print), else the Mac's default app for .3mf, else Show in Finder.
+
+```json
+{"cmd":"export_3mf","model":"/tmp/chair.FCStd","outdir":"/tmp/chair-out","targets":["b1"]}
+{"ok":true,"cmd":"export_3mf","model":"/tmp/chair.FCStd","path":"/tmp/chair-out/chair.3mf","objects":1,"boards":[{"body":"b1","volume_mm3":540000.0,"mesh_mm3":540000.0}],"seq":null}
+```
+
+Producer/consumer: [worker/serve.py](../worker/serve.py):`on_export_3mf`; [worker/export.py](../worker/export.py):`write_3mf`; [viewport/worker_client.gd](../viewport/worker_client.gd):`dispatch_reply`; [viewport/menus.gd](../viewport/menus.gd):`print_3d`, `open_3mf`.
 
 ### `set_units`
 

@@ -32,6 +32,9 @@ var _solid_menu: PopupMenu
 var group_button: Button      # the toolbar's Group button (H378): groups the selection (⌘G)
 var group_arrow: Button       # its down arrow: Group, Ungroup, Make unique
 var _group_menu: PopupMenu
+var _export_menu: PopupMenu
+var export_button: Button        # Export (H507): the last pick is its face; D still makes the drawing
+var export_arrow: Button
 const SOLID_TIPS := {
 	"Union": "Union: join the selected boards into one",
 	"Subtract": "Subtract: cut the other boards out of the first picked (the cutter)",
@@ -333,6 +336,54 @@ func pick_group(index: int) -> void:
 	var items: Array = m.menus.group_menu_items()
 	if index >= 0 and index < items.size():
 		m.menus.run(items[index].tag)
+
+
+func _make_export_button(row: Control) -> void:
+	"""The Export button and its arrow (H507), after Redo: click repeats the last pick (the drawing at first, D); the
+	arrow lists Drawing and cut list, 3D print, and the two that come later, greyed with their reason (G10)."""
+	var group := HBoxContainer.new()
+	group.add_theme_constant_override("separation", 0)
+	export_button = Button.new()
+	export_button.focus_mode = Control.FOCUS_NONE
+	export_button.pressed.connect(m.menus.run.bind("export"))
+	group.add_child(export_button)
+	export_arrow = Button.new()
+	export_arrow.theme_type_variation = "SegmentArrow"
+	export_arrow.focus_mode = Control.FOCUS_NONE
+	export_arrow.set_meta("icon_scale", 0.45)
+	set_button_face(export_arrow, "arrow_down", "Export options", "Export: Drawing and cut list, 3D print")
+	export_arrow.pressed.connect(open_export_menu)
+	group.add_child(export_arrow)
+	row.add_child(group)
+	sync_export_face()
+
+
+func sync_export_face() -> void:
+	var item: Dictionary = m.menus.export_item(m.menus.export_last)
+	set_button_face(export_button, item["icon"], "Export: " + item["name"], item["tip"])
+
+
+func open_export_menu() -> void:
+	var menu := _export_menu
+	menu.clear()
+	var items: Array = m.menus.export_menu_items()
+	for i in items.size():
+		var item: Dictionary = items[i]
+		if item["icon"] != "" and not item["disabled"]:
+			menu.add_icon_check_item(icon_for(item["icon"]), item["label"], i)
+		else:
+			menu.add_check_item(item["label"], i)
+		menu.set_item_checked(i, item["tag"] == m.menus.export_last)
+		menu.set_item_disabled(i, item["disabled"])
+		menu.set_item_tooltip(i, item["tooltip"])
+	menu.reset_size()
+	menu.popup(Rect2i(Vector2i(int(export_button.get_global_rect().position.x), int(export_arrow.get_global_rect().end.y) + 2), Vector2i.ZERO))
+
+
+func pick_export(index: int) -> void:
+	var items: Array = m.menus.export_menu_items()
+	if index >= 0 and index < items.size() and not items[index]["disabled"]:
+		m.menus.run_export(items[index]["tag"])
 
 
 func _segments(items: Array, toggles: bool) -> PanelContainer:
@@ -724,11 +775,11 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	var command := func(label: String, tag: String, key: String, tip := "") -> Array:
 		var suffix := " (%s)" % key
 		return [label + suffix, tag, (label if tip.is_empty() else tip) + suffix]
-	for spec in [command.call("Undo", "undo", "⌘Z"), command.call("Redo", "redo", "⇧⌘Z"),
-			command.call("Drawing", "drawing", "D", "Drawing and cut list")]:
+	for spec in [command.call("Undo", "undo", "⌘Z"), command.call("Redo", "redo", "⇧⌘Z")]:
 		var b := Button.new(); set_button_face(b, spec[1], spec[0], spec[2]); b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(m.menus.run.bind(spec[1]))
 		row.add_child(b)
+	_make_export_button(row)
 	var gap := Control.new(); gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(gap)
 	row.add_child(_segments([command.call("Grid snap", "grid", "G", "Snap to the grid lines you can see"),
@@ -757,6 +808,10 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	_group_menu = PopupMenu.new()
 	_group_menu.id_pressed.connect(pick_group)
 	root.add_child(_group_menu)
+	_export_menu = PopupMenu.new()
+	_export_menu.add_theme_constant_override("icon_max_width", 22)
+	_export_menu.id_pressed.connect(pick_export)
+	root.add_child(_export_menu)
 	_make_toolbar_hint(root, bar_style.bg_color)
 	_make_pick_list(root)
 	_make_profile_strip(root)

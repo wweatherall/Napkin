@@ -31,7 +31,7 @@ from protocol_spec import MESSAGES, MessageCheck
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 # Reported in hello; a window whose PROTOCOL_VERSION (viewport/main.gd) differs starts its own worker.
-PROTOCOL_VERSION = 66
+PROTOCOL_VERSION = 67
 OP_CONTRACTS = contract_paths()
 
 
@@ -507,6 +507,20 @@ def on_inspect_properties(w, conn, req, t0):    # the Properties panel's snapsho
 
 
 @model_handler
+def on_export_3mf(w, conn, req, t0):        # a 3MF of the boards for a slicer; changes nothing in the model (H507)
+    model = os.path.abspath(req["model"])
+    w.claim_or_refuse(conn, model)
+    s = w.session_for(model)
+    outdir = req["outdir"]
+    os.makedirs(outdir, exist_ok=True)
+    path = os.path.join(outdir, os.path.splitext(os.path.basename(model))[0] + ".3mf")
+    from export import write_3mf
+    made = write_3mf(s.model, path, req.get("targets"))
+    return {"ok": True, "cmd": "export_3mf", "seq": reply_seq(req), "model": model, "path": path,
+            "objects": len(made), "boards": made}, None
+
+
+@model_handler
 def on_sync(w, conn, req, t0):
     model = os.path.abspath(req.get("model") or os.path.join(req["outdir"], "model.FCStd"))
     w.claim_or_refuse(conn, model)
@@ -529,7 +543,7 @@ def unknown(w, conn, req, t0):
 
 HANDLERS = {"length": on_length, "hello": on_hello, "quit": on_quit, "bye": on_bye, "flush": on_flush,
             "open": on_open, "reload": on_reload, "keep_mine": on_keep_mine, "set_units": on_set_units,
-            "inspect_properties": on_inspect_properties, "sync": on_sync}
+            "inspect_properties": on_inspect_properties, "export_3mf": on_export_3mf, "sync": on_sync}
 
 
 def serve(port):

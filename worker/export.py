@@ -470,6 +470,45 @@ def write_step(model, path):
     return len(solids)
 
 
+# ---------- 3MF export for a slicer (H507) ----------
+PRINT_LINEAR_MM = 0.01       # FreeCAD's mesher at a fine tolerance: a curve is off by at most this much
+PRINT_ANGULAR_RAD = 0.1
+
+
+def write_3mf(model, path, targets=None):
+    """The boards' world solids as a 3MF in millimetres, each board its own object (H507). `targets` are board IDs
+    (None or empty: every board that isn't hidden). Meshes live in a throwaway document, so the model, its history
+    and its save state stay as they were. Returns [{"body", "volume_mm3" (the solid's), "mesh_mm3"}]."""
+    import Mesh
+    import MeshPart
+    wanted = list(targets or [])
+    bodies = model.bodies()
+    chosen = [(bid, bodies[bid]) for bid in wanted if bid in bodies] if wanted else \
+        [(bid, o) for bid, o in bodies.items() if not getattr(o, "SSHidden", False)]
+    scratch = App.newDocument("NapkinPrint")
+    made = []
+    try:
+        feats = []
+        for bid, obj in chosen:
+            ws = model.world_shape(obj)
+            if ws is None or ws.isNull() or not ws.Solids:
+                continue
+            mesh = MeshPart.meshFromShape(Shape=ws, LinearDeflection=PRINT_LINEAR_MM, AngularDeflection=PRINT_ANGULAR_RAD)
+            f = scratch.addObject("Mesh::Feature", re.sub(r"\W", "_", bid) or "board")
+            f.Label = bid
+            f.Mesh = mesh
+            feats.append(f)
+            made.append({"body": bid, "volume_mm3": ws.Volume, "mesh_mm3": mesh.Volume})
+        if not feats:
+            raise ValueError("no boards to print")
+        tmp = os.path.join(os.path.dirname(path) or ".", "." + os.path.basename(path).replace(".3mf", "") + ".tmp.3mf")
+        Mesh.export(feats, tmp)
+        os.replace(tmp, path)
+    finally:
+        App.closeDocument(scratch.Name)
+    return made
+
+
 # ---------- TechDraw page ----------
 def drawing_sources(doc):
     """Visible document objects to project on a TechDraw page (standalone bodies + LinearPattern hosts + Draft Link Arrays)."""

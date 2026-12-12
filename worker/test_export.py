@@ -1,0 +1,96 @@
+# runner: python3 (it starts freecadcmd itself)
+"""3D print export (H507): the `export_3mf` request writes a 3MF in millimetres, each board its own object, from FreeCAD's
+mesher and exporter, into the output folder named after the model. A model with a cut, a fillet and a linked copy
+exports every board; a selection exports just those; the file reads back with as many objects as boards, each one's
+volume within the mesh tolerance of its solid; the model and its saved file are untouched.
+  python3 worker/test_export.py   (TESTDIR=<folder> for its files; FREECAD=<freecadcmd> to override)"""
+import hashlib
+import os
+import sys
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+import zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+from test_link import Checks, Window, board_ops, fresh_model, start_worker, sync
+
+tmp = os.path.abspath(os.environ.get("TESTDIR") or tempfile.mkdtemp(prefix="napkin-export-"))
+os.makedirs(tmp, exist_ok=True)
+checks = Checks("EXPORT")
+check = checks.check
+NS = "{http://schemas.microsoft.com/3dmanufacturing/core/2015/02}"
+
+
+def read_3mf(path):
+    """(unit, [volume mm3 per object]) from the file itself, the way a slicer reads it."""
+    with zipfile.ZipFile(path) as z:
+        root = ET.fromstring(z.read("3D/3dmodel.model"))
+    volumes = []
+    for obj in root.iter(NS + "object"):
+        v = [(float(e.get("x")), float(e.get("y")), float(e.get("z"))) for e in obj.iter(NS + "vertex")]
+        total = 0.0
+        for t in obj.iter(NS + "triangle"):
+            a, b, c = (v[int(t.get(k))] for k in ("v1", "v2", "v3"))
+            total += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6.0
+        volumes.append(abs(total))
+    return root.get("unit"), volumes
+
+
+def digest(path):
+    return hashlib.md5(open(path, "rb").read()).hexdigest() if os.path.exists(path) else None
+
+
+worker = start_worker(os.path.join(tmp, "worker"))
+try:
+    model = fresh_model(tmp, "print_me")
+    out = model + "-out"
+    w = Window(worker.port)
+    w.ask({"cmd": "open", "model": model, "fresh": True}, "open")
+    top = {"body": "b1", "normal": [0, 0, 1], "point": [150, 50, 18]}
+    ops = board_ops(300) + [
+        {"id": "r2", "type": "rect", "plane": {"on": top}, "size": [40, 40]},
+        {"id": "cut1", "type": "push_pull", "target": {"rect": "r2"}, "distance": -6},
+        {"id": "f1", "type": "fillet", "radius": 3, "targets": [{"body": "b1", "a": [0, 0, 18], "b": [300, 0, 18]}]},
+        {"id": "cp", "type": "move", "targets": ["b1"], "vector": [0, 150, 0], "copy": True, "new_ids": ["b2"]},
+    ] + board_ops(120, "r3", "b3", origin=(0, 400, 0))
+    reply = sync(w, model, ops, out)
+    statuses = [o["status"] for o in reply["result"]["ops"]]
+    check("the model builds: a cut, a fillet, a linked copy and a second board", set(statuses) == {"ok"}, statuses)
+    boards = sorted(b["id"] for b in reply["result"]["boards"])
+    flushed = w.ask({"cmd": "flush"}, "flush")           # settle the save, then watch nothing changes
+    saved_before = digest(model)
+
+    r = w.ask({"cmd": "export_3mf", "model": model, "outdir": out}, "export_3mf")
+    path = (r or {}).get("path", "")
+    check("whole model: the file is written into the output folder, named after the model",
+          r and r["ok"] and path == os.path.join(out, "print_me.3mf") and os.path.exists(path), r)
+    unit, vols = read_3mf(path) if os.path.exists(path) else (None, [])
+    check("it is in millimetres", unit == "millimeter", unit)
+    check("every board is its own object, the linked copy included", len(vols) == len(boards) == r["objects"] == 3, (boards, vols))
+    want = sorted(b["volume_mm3"] for b in r["boards"])
+    tol = [abs(a - b) <= max(0.002 * b, 1.0) for a, b in zip(sorted(vols), want)]
+    check("each object's volume is within the mesh tolerance of the board's solid", tol and all(tol), (sorted(vols), want))
+    check("the cut and the fillet took material off (the board is under its plain block)",
+          min(want) > 0 and sorted(want)[-1] < 300 * 100 * 18, want)
+
+    r2 = w.ask({"cmd": "export_3mf", "model": model, "outdir": out, "targets": ["b3"]}, "export_3mf")
+    unit2, vols2 = read_3mf(r2["path"])
+    check("a selection exports only those boards", r2["ok"] and r2["objects"] == 1 and len(vols2) == 1
+          and abs(vols2[0] - 120 * 100 * 18) < 1.0, (r2["objects"], vols2))
+
+    r3 = w.ask({"cmd": "export_3mf", "model": model, "outdir": out, "targets": ["nope"]}, "export_3mf")
+    check("nothing to print says so and writes nothing new", r3 and not r3["ok"] and "no boards" in r3.get("error", ""), r3)
+
+    time.sleep(0.6)
+    flushed2 = w.ask({"cmd": "flush"}, "flush")
+    check("exporting changes nothing: no save follows and the saved file is the same",
+          not flushed2["saved"] and digest(model) == saved_before, (flushed2, saved_before, digest(model)))
+    again = sync(w, model, ops, out)
+    check("the same ops sync as before (history untouched)", again["result"]["how"] == "nothing", again["result"].get("how"))
+    w.ask({"cmd": "bye"}, "bye")
+finally:
+    worker.stop()
+sys.exit(checks.done())

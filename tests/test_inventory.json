@@ -1868,6 +1868,25 @@
       "parsed": true
     },
     {
+      "file": "worker/test_export.py",
+      "suite": "worker",
+      "runner": "python3",
+      "seconds": 1.505,
+      "checks": [
+        "a selection exports only those boards",
+        "each object's volume is within the mesh tolerance of the board's solid",
+        "every board is its own object, the linked copy included",
+        "exporting changes nothing: no save follows and the saved file is the same",
+        "it is in millimetres",
+        "nothing to print says so and writes nothing new",
+        "the cut and the fillet took material off (the board is under its plain block)",
+        "the model builds: a cut, a fillet, a linked copy and a second board",
+        "the same ops sync as before (history untouched)",
+        "whole model: the file is written into the output folder, named after the model"
+      ],
+      "parsed": true
+    },
+    {
       "file": "worker/test_field_audit.py",
       "suite": "worker",
       "runner": "freecadcmd",
@@ -6329,6 +6348,10 @@
       "file": "worker/test_serve_dispatch.py"
     },
     {
+      "name": "a selection exports only those boards",
+      "file": "worker/test_export.py"
+    },
+    {
       "name": "a separate piece beside an instance stacks",
       "file": "worker/test_board_kinds.py"
     },
@@ -8829,6 +8852,10 @@
       "file": "worker/test_runs.py"
     },
     {
+      "name": "each object's volume is within the mesh tolerance of the board's solid",
+      "file": "worker/test_export.py"
+    },
+    {
       "name": "each open carries its own seq",
       "file": "viewport/test_document.gd"
     },
@@ -8913,6 +8940,10 @@
       "file": "viewport/test_suite_flags.gd"
     },
     {
+      "name": "every board is its own object, the linked copy included",
+      "file": "worker/test_export.py"
+    },
+    {
       "name": "every board kind has a delete plan",
       "file": "worker/test_board_kinds.py"
     },
@@ -8983,6 +9014,10 @@
     {
       "name": "export wrote bodies.json and meshes",
       "file": "worker/test_undo_untouched.py"
+    },
+    {
+      "name": "exporting changes nothing: no save follows and the saved file is the same",
+      "file": "worker/test_export.py"
     },
     {
       "name": "expression result and formula exposed",
@@ -10195,6 +10230,10 @@
     {
       "name": "it answers at least 95% of FreeCAD's lengths at once",
       "file": "viewport/test_units.gd"
+    },
+    {
+      "name": "it is in millimetres",
+      "file": "worker/test_export.py"
     },
     {
       "name": "it is still unmerged afterwards (nothing staged over it)",
@@ -11611,6 +11650,10 @@
     {
       "name": "nothing is left unstaged",
       "file": "tools/test_handoff.py"
+    },
+    {
+      "name": "nothing to print says so and writes nothing new",
+      "file": "worker/test_export.py"
     },
     {
       "name": "numeric re-pull keeps dimensions editable",
@@ -15181,6 +15224,10 @@
       "file": "worker/test_save_check.py"
     },
     {
+      "name": "the cut and the fillet took material off (the board is under its plain block)",
+      "file": "worker/test_export.py"
+    },
+    {
       "name": "the cut list names a board without a component b3, not its random ID; old IDs stay as they are",
       "file": "worker/test_drawing_ids.py"
     },
@@ -15275,6 +15322,10 @@
     {
       "name": "the mirrored copy follows when its instance moves",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "the model builds: a cut, a fillet, a linked copy and a second board",
+      "file": "worker/test_export.py"
     },
     {
       "name": "the model is right after every one of those undos",
@@ -15387,6 +15438,10 @@
     {
       "name": "the same function in main.gd overlaps and is named in the report",
       "file": "tools/test_number_ids.py"
+    },
+    {
+      "name": "the same ops sync as before (history untouched)",
+      "file": "worker/test_export.py"
     },
     {
       "name": "the scripts' flags were found (the quick suite, recorded and targeted ones)",
@@ -16371,6 +16426,10 @@
     {
       "name": "what FreeCAD's save didn't have is dropped from the list and remembered",
       "file": "viewport/test_document.gd"
+    },
+    {
+      "name": "whole model: the file is written into the output folder, named after the model",
+      "file": "worker/test_export.py"
     },
     {
       "name": "whole-profile push still consumes its rect",
