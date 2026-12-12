@@ -469,7 +469,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T342 | Leaving a model is one path with one guarantee (G09; from an outside review, 2026-12-11). | In progress |
 | T344 | Refresh the Mirror and Move recorded-suite references: H493, H494 and H495 each found b... | In progress |
 | T345 | Linked values the way a spreadsheet links cells (William's model: Apple Numbers): in a ... | Open |
-| T346 | Four bugs from William's feedback, 2026-12-11 22:54-23:02, all in ~/Documents/Napkin/Un... | In progress |
 | T347 | A group's Properties (William 225834: 'it would be nice to have the clickable history l... | Open |
 | T348 | Model history rail against the GPT undo-tree mock-up (William 230324: 'I feel like this... | Open |
 | T349 | Mirror suite: press Escape twice after a typed value (T319 made one Escape clear the ke... | Open |

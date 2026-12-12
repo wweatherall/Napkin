@@ -404,6 +404,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T335 | Push/Pull default: woodworking pulls are mostly a separate piece, not Join (William 202... | Done |
 | T338 | Two separate things (William 2026-12-11 feedback 174016 and 173410; corrected by Willia... | Done |
 | T343 | Polar rows: Delete and Make Unique (found by H494 and H495; wrong before and after both). | Done |
+| T346 | Four bugs from William's feedback, 2026-12-11 22:54-23:02, all in ~/Documents/Napkin/Un... | Done |
 
 ## Details
 
