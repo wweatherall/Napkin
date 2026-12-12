@@ -1156,3 +1156,7 @@
 ### 2026-12-12 13:03 — H513 (claude, b15807d2-10bc-4d42-b7e4-03d64c586344, first submit)
 - **How was working on this job in our code base?** Brief was clear; the Touches list missed the many tests that wait on m.doc.opened after a switch, which cost three quick runs.
 - **Any improvements you can think of?** A harness helper for 'wait until this model is open' used by every test, so a change to switching doesn't need edits in ten files.
+
+### 2026-12-12 14:42 — H515 (claude, claude-maple-1212-134940, first submit)
+- **How was working on this job in our code base?** The old frame probe needed three reworks (patch, suite forwarders, a status wait that still fails); a per-job probe that rots like this wants a smoke check in the quick test or a note in probes/README of which marks live where. The load from other sessions (60-300) threw away two runs; job.py run could print load and refuse to start above a threshold.
+- **Any improvements you can think of?** friction.py now counts hand-settled merges from the combined diff, and takes a PHASE4_FROM span; the next measure adds a span with one line. A control run of the older commit the same hour was the only way to read a sync that moved 10%; worth doing every time.
