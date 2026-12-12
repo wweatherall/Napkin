@@ -89,7 +89,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H497 | large | **Ready** | Worker kinds, column 5: naming, Properties, export and visibility ask how a board is shown | [H497](docs/handoff/H497-kinds-col5-naming.md) |  |
-| H504 | small | **Done**: for review (claude) | Mirror and Move recorded suites match their references again | [H504](docs/handoff/H504-refresh-mirror-move-refs.md) |  |
 | H506 | large | **Stale** (codex, no beat since 08:28) | A pull off a face makes a separate board by default, riding on the board it came off | [H506](docs/handoff/H506-pull-separate-default.md) |  |
 | H507 | medium | **Ready** | Export button: the Drawing button gets an arrow, and 3D print sends a 3MF to the slicer | [H507](docs/handoff/H507-export-button-3d-print.md) |  |
 | H508 | small | Queued | Export: a 3D model a browser can open | [H508](docs/handoff/H508-export-browser-model.md) | H507 |

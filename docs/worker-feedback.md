@@ -1117,3 +1117,7 @@
 ### 2026-12-11 23:14 — H503 (claude, 83e4a2e8-91c6-4df0-aa52-0ebdab65b0fb, first submit)
 - **How was working on this job in our code base?** The reading path and the named cases got me to the failure quickly. delete_cases.py prints which boards are left but not where they stand, so a moved board passes it; I wrote row_positions.py for that. Listing Touches from the symptom missed model.py, object_properties.py and paint.py, which all read where a polar slot stands.
 - **Any improvements you can think of?** compare.py could create its --out folder and print differences per case. A standing check that Delete and Make Unique leave every other board in place, for every row kind, would have caught this and the linear /N fault; row_positions.py could become it once the linear and ortho follow-ups are fixed.
+
+### 2026-12-12 08:50 — H504 (claude, claude-birch-1212-084030, first submit)
+- **How was working on this job in our code base?** Brief said bisect between H308 and H493 with COMPARE_TEST_SUITES; that tool compares a finished run dir, so I wrote a one-suite-per-commit script in scratch. A tools/bisect_suite.py would save the next person that.
+- **Any improvements you can think of?** Add a one-suite runner (fulltest.sh <suite>) so bisecting a recorded suite takes ~15 s per commit; also a note in docs/testing.md that compare_suites prints 'op statuses same: False' (easy to grep wrongly).
