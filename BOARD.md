@@ -100,7 +100,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H527 | small | **Ready** | A FreeCAD left behind crashes in the background and shows a macOS crash report | [H527](docs/handoff/H527-orphan-freecad-crash.md) |  |
 | H528 | medium | **Ready** | Guide: a parallel guide can leave the face it started on, along the axis you follow | [H528](docs/handoff/H528-axis-inference-foreshortened.md) |  |
 | H529 | small | **Ready** | Coder windows close themselves after bake-offs and hand launches | [H529](docs/handoff/H529-leftover-windows.md) |  |
-| H530 | medium | **Ready** | Export > Plans in FreeCAD: open FreeCAD with the plan page already made | [H530](docs/handoff/H530-plans-in-freecad.md) |  |
+| H530 | large | **Ready** | Export > Plans in FreeCAD: the plan page in the model's own file, opened in FreeCAD | [H530](docs/handoff/H530-plans-in-freecad.md) |  |
 
 <!-- end of job table -->
 

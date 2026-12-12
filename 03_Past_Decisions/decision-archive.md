@@ -48,6 +48,7 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | I33 | Turn grain 90° is T, on the board under the cursor (G was already Grid snap). | Superseded |
 | I39 | An edge midpoint can link a push to an adjacent face. | Superseded |
 | I47 | Copying a whole assembly (from outside it) makes a new assembly holding linked copies o... | Superseded |
+| I68 | Automatically created TechDraw drawing pages are deleted after the PDF/SVG drawing is g... | Superseded |
 | I72 | A click that starts a Polygon gesture clears side-count digits typed before it and not ... | Superseded |
 | I99 | A cut on a board inside a plain assembly group (Edit > Make assembly, Cmd+G) stays on t... | Superseded |
 | P05 | Interaction principles: immediate and predictable. | Superseded |
@@ -119,6 +120,7 @@ Questions that have their answer; the Notes say where it went.
 | Q29 | Codex suggestion (not approved): keep component geometry linkage independent of array p... | Decided |
 | Q30 | Codex suggestion (not approved): store grain orientation and physical texture scale rel... | Decided |
 | Q31 | Codex suggestion (not approved): explicit material mappings for Godot and Blender, with... | Decided |
+| Q34 | Revisit retaining automatically created TechDraw drawing pages inside .FCStd (I68 delet... | Decided |
 | Q36 | Three worker types? | Decided |
 | Q37 | App name: Napkin / Napkin CAD, Model It, Modeln, SpeedCAD, Build It, Draw Print Build, ... | Decided |
 
