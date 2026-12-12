@@ -1,6 +1,6 @@
 ### H497 — Worker kinds, column 5: naming, Properties, export and visibility ask how a board is shown
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H496) | For: large
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: large
 
 Kind: refactor
 Brief effort: files_read=1 questions=0 revisions=0 full=false

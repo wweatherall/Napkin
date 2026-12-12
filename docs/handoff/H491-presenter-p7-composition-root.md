@@ -1,6 +1,6 @@
 ### H491 — Window cleanup 4, P7: presenter.gd becomes the composition root, its forwarders retire
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H490) | For: medium
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: medium
 
 Kind: refactor
 Brief effort: files_read=1 questions=0 revisions=0 full=false
