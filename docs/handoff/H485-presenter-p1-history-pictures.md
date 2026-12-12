@@ -1,6 +1,6 @@
 ### H485 — Window cleanup 4, P1: history pictures leave presenter.gd
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H479) | For: small
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: small
 
 Kind: refactor
 Brief effort: files_read=1 questions=0 revisions=0 full=false
@@ -24,3 +24,11 @@ What can fail:
 - presenter.gd's public names still work (one-line forwarders; P7 retires them); no behaviour changes.
 
 Result line: lines moved, presenter.gd lines before and after.
+
+## Response (claude)
+
+Group j (history pictures, `capture_*`, `history_picture_changed`) now lives in `viewport/history_pictures.gd`, a Node the presenter makes and adds in `_init` (so scenes that make a bare Presenter, like fit_detach_demo, free it). Code moved unchanged; it reaches `drafts`, `bodies_root`, `profiles` and `saved_guide_lines` through `pres`. Presenter keeps one-line forwarders for `capture_history_action`, `capture_history_confirmation`, `history_picture`; `reset()` calls `history_pictures.reset()`.
+
+Changed from the brief: the vars and signal (`history_source_camera`, `history_document`, `history_affected`, `history_capture_enabled`, `history_picture_times`, `history_picture_changed`) have no forwarders; main.gd and model_history_panel.gd use `pres.history_pictures.*` directly (they were the only readers).
+
+Result: 237 lines moved; presenter.gd 1480 -> 1252 (includes 8 lines of init and forwarders); history_pictures.gd 254. Quick green (1271 + headless features). Recorded suites not run.
