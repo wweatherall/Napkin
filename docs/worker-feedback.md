@@ -1157,6 +1157,9 @@
 - **How was working on this job in our code base?** Brief was clear; the Touches list missed the many tests that wait on m.doc.opened after a switch, which cost three quick runs.
 - **Any improvements you can think of?** A harness helper for 'wait until this model is open' used by every test, so a change to switching doesn't need edits in ten files.
 
+### 2026-12-12 14:53 — H518 (claude, dfed2e3d-2c5c-4c2d-91be-a2bb83356f6a, first submit)
+- **How was working on this job in our code base?** The brief and reading path were enough; the 22 bundles had no triage, and most are feature asks that need William's call, not a reproduction.
+- **Any improvements you can think of?** The digest brief could list which bundle notes are already on the board, so the worker doesn't re-check each against the To-dos by hand.
 ### 2026-12-12 13:35 — H514 (codex, 01a26bba-00c6-7042-9860-23c20d0c888e, first submit)
 - **How was working on this job in our code base?** The inline entries gave me the job IDs and context. The named files made it straightforward to verify current main, and an existing FreeCAD probe exercised the reporting change.
 - **Any improvements you can think of?** Show the recorded quick-test status in return notes, and let a single recorded-suite run return the comparator status to git bisect.
