@@ -1107,3 +1107,7 @@
 ### 2026-12-11 22:28 — H491 (codex, 01a26869-a0d1-7773-bda1-c15eb22de4aa, first submit)
 - **How was working on this job in our code base?** Moving callers one owner at a time made the changes reviewable. The ordered reconciliation checks protected the drawing sequence, and the standalone parser caught a Godot resource leak before the UI tests.
 - **Any improvements you can think of?** For facade retirements, include dynamic receiver names such as _presenter in the caller inventory and list the resulting production and test files in Touches. Keep the claiming-commit recordings as a comparison target when the checked-in references already differ.
+
+### 2026-12-11 22:50 — H505 (codex, 01a2688f-0abc-7173-ae8a-eae7368b2064, first submit)
+- **How was working on this job in our code base?** The brief named the exact feedback bundle and the grid code. The raw wheel factors let me compare the same distance path on both revisions, and the axes and snap sections already covered the surrounding behaviour.
+- **Any improvements you can think of?** Save the camera distance at the start of the feedback replay window so a zoom replay can recover the exact distance path from the raw factors.
