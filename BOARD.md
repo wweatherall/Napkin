@@ -101,6 +101,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H528 | medium | **Ready** | Guide: a parallel guide can leave the face it started on, along the axis you follow | [H528](docs/handoff/H528-axis-inference-foreshortened.md) |  |
 | H529 | small | **Ready** | Coder windows close themselves after bake-offs and hand launches | [H529](docs/handoff/H529-leftover-windows.md) |  |
 | H530 | large | **Ready** | Export > Plans in FreeCAD: the plan page in the model's own file, opened in FreeCAD | [H530](docs/handoff/H530-plans-in-freecad.md) |  |
+| H531 | large | **Ready** | Apply a branch: right-click a greyed-out step to replay its branch on the current model | [H531](docs/handoff/H531-apply-a-branch.md) |  |
 
 <!-- end of job table -->
 
