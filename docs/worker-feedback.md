@@ -1089,3 +1089,6 @@
 ### 2026-12-11 19:54 — H494 (claude, bad6f233-a861-4117-876f-a15f18536537, first submit)
 - **How was working on this job in our code base?** The brief was clear, and H493's response showed how to count and what to compare. Comparing old and new took most of the effort.
 - **Any improvements you can think of?** A tool that runs a scenario list on two commits and compares every object property afterwards would serve H495-H497: matching pass counts can hide a changed model. The scenarios have no make_unique on a polar row.
+### 2026-12-11 20:37 — H489 (claude, claude-teak-1211-202547, first submit)
+- **How was working on this job in our code base?** The brief was clear. The reach-through note conflicted with test_tool_context.gd's fake presenter, which lacks bodies_root, so I kept m.bodies_root. A one-line mention of tests that build their own presenter would help.
+- **Any improvements you can think of?** A tool that lists every outside reader of a presenter private name (like _draft_bodies in rotate.gd) before the move would have saved a failed quick run.
