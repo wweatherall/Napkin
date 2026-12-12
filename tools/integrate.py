@@ -1611,13 +1611,16 @@ def _list_skipped(skipped, name, say):
         print(f"    python3 tools/MERGE_JOB.py {item['branch']} --as {name}")
 
 
-def _drop_job(root, head, untracked_before):
-    """Undo one job's half-made batch merge: back to head, minus the files the attempt created."""
+def _drop_job(root, head, untracked_before, branch=None):
+    """Undo one job's half-made batch merge: back to head, minus the files the attempt created. Only files the job's
+    branch holds are removed: anything else new (a brief the integrator is writing meanwhile) is someone's work."""
     if git("rev-parse", "-q", "--verify", "MERGE_HEAD", root=root).returncode == 0:
         git("merge", "--abort", root=root)
     git("reset", "--hard", head, root=root)
+    theirs = set(git("ls-tree", "-r", "--name-only", branch, root=root).stdout.splitlines()) if branch else None
     for rel in _untracked(root) - untracked_before:
-        os.remove(os.path.join(root, rel))
+        if theirs is None or rel in theirs:
+            os.remove(os.path.join(root, rel))
 
 
 def _untracked(root):
@@ -1732,7 +1735,7 @@ def batch_main(argv):
         except SystemExit as e:
             rc, s.last_said = 1, str(e)
         if rc != 0:
-            _drop_job(root, head, untracked)
+            _drop_job(root, head, untracked, branch)
             skipped.append({"jid": jid, "branch": branch, "why": " ".join(s.last_said.split())})
             say(f"left {jid} out of the batch; going on")
             continue
