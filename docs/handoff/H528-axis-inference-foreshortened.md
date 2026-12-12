@@ -17,9 +17,12 @@ Touches: viewport/tools/guide_tool.gd, viewport/tools/tool.gd, viewport/inferenc
 viewport/test_tools.gd, viewport/tests/quick/, viewport/tests/suites/infer.gd, tests/reference/infertest. Added when it went on the board: viewport/model_files.gd.
 
 Request:
-1. Free drag (no lock): the offset of a parallel guide may go in any direction square to its edge, not only within the
-   start face's plane. Infer the axis the cursor follows (`ctx.pick.axis` from the start point, the axes square to the
-   edge), as Move does; with no axis inferred, fall back to the start face's plane as now.
+1. William, 2026-12-12: "an edge should give you a parallel guide on two axes". Dragging from an edge, the parallel
+   guide's offset goes along either of the two axes square to the edge (an edge along X: Y or Z), whichever the cursor
+   follows from the start point (`ctx.pick.axis` with those two axes, with `RELEASE_DEG` hysteresis so it doesn't
+   flicker), whichever face the drag started on. For an edge on no model axis (a sloped edge), the two directions are
+   the start face's in-plane square and its normal. Off both (neither inferred), fall back to the start face's plane
+   as now. The marker and tooltip say which ("on green axis").
 2. Replay 140720: from William's camera, starting on that front face and moving along Y gives a guide offset along Y.
 3. A guide point (dragging along the edge) and the arrow locks keep working as now.
 4. Quick-test steps for 1 and 2. If an infertest reference changes, say where and why.
