@@ -182,7 +182,7 @@ func _preview_solid(op: Dictionary, kind: String, ids: Array) -> void:
 			for id in ids:
 				combined.append_array(_presenter.body_tris[id])
 				outline.append_array(_presenter.body_edges.get(id, PackedVector3Array()))
-		_presenter.present_draft(op, [{"outline": outline, "line_color": Color(0.92, 0.63, 0.24)}],
+		_presenter.draft_layer.present_draft(op, [{"outline": outline, "line_color": Color(0.92, 0.63, 0.24)}],
 			{"bodies": ids, "origin": combined[0], "tris": combined, "is_new": false, "attach": "confirmed"})
 		return
 	if kind not in ["subtract", "trim"] or not two_boxes: return
@@ -192,7 +192,7 @@ func _preview_solid(op: Dictionary, kind: String, ids: Array) -> void:
 	var pieces := [{"tris": carved, "style": "cut", "line_color": Color(0.58, 0.36, 0.84),
 		"body_id": ids[1], "replace": true, "volume_mm3": second.get_volume() - overlap.get_volume()}]
 	if kind == "subtract": pieces.append({"body_id": ids[0], "remove": true})
-	_presenter.present_draft(op, pieces, {"bodies": [ids[1]], "origin": overlap.get_center(),
+	_presenter.draft_layer.present_draft(op, pieces, {"bodies": [ids[1]], "origin": overlap.get_center(),
 		"tris": carved, "is_new": false, "attach": "drafts", "oriented": true})
 
 

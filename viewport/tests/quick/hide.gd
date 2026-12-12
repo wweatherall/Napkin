@@ -35,7 +35,7 @@ func run() -> void:
 	await harness._key(KEY_H)
 	await harness._wait_wave()
 	await harness._menu("hiddengeom")
-	harness._ok("View > Hidden geometry shows it ghosted", node.call(harness.id("b1")).visible and node.call(harness.id("b1")).material_override == m.pres.mat_hidden_ghost,
+	harness._ok("View > Hidden geometry shows it ghosted", node.call(harness.id("b1")).visible and node.call(harness.id("b1")).material_override == m.pres.selection_view.mat_hidden_ghost,
 		node.call(harness.id("b1")).material_override)
 	await harness._click_at(Vector3(50, 25, 18))
 	harness._ok("a ghosted board can be selected", m.sel.selection == [harness.id("b1")], m.sel.selection)

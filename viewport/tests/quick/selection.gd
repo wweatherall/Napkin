@@ -156,7 +156,7 @@ func _select_drawings() -> void:
 		{"id": "r5", "type": "arc", "plane": {"origin": [190, 120, 0], "normal": [0, 0, 1]}, "mid": [220, 145, 0], "end": [250, 120, 0]},
 	]
 	await harness._fresh("profile_selection", drawing_ops)
-	m.pres.rebuild_history_drawings()
+	m.pres.board_view.rebuild_history_drawings()
 	await harness._view(Vector3(165, 75, 0), 0, -82, 0.9)
 	m.set_tool("select")
 	for example in [
@@ -167,7 +167,7 @@ func _select_drawings() -> void:
 		["r5", "arc", Vector3(220, 145, 0)],
 	]:
 		await harness._click_at(example[2])
-		var overlay: MeshInstance3D = m.pres.selection_view._sel_edges if example[0] in ["r4", "r5"] else m.pres._sel_overlay
+		var overlay: MeshInstance3D = m.pres.selection_view._sel_edges if example[0] in ["r4", "r5"] else m.pres.selection_view._sel_overlay
 		harness._ok("click-select highlights a drawn %s" % example[1],
 			m.sel.selection == [harness.id(example[0])] and overlay.mesh != null, m.sel.selection)
 
@@ -194,11 +194,11 @@ func _select_drawings() -> void:
 	var rectangle := harness.id("r1")
 	await harness._click_at(Vector3(50, 25, 0))
 	await harness._key(KEY_DELETE)
-	harness._ok("Delete immediately removes a selected drawing", not m.pres.drafts.has(rectangle), m.pres.drafts.keys())
+	harness._ok("Delete immediately removes a selected drawing", not m.pres.draft_layer.drafts.has(rectangle), m.pres.draft_layer.drafts.keys())
 	await harness._wait_wave()
 	m.undo()
 	await harness._wait_wave()
-	harness._ok("Undo restores the deleted drawing", m.pres.drafts.has(rectangle), m.pres.drafts.keys())
+	harness._ok("Undo restores the deleted drawing", m.pres.draft_layer.drafts.has(rectangle), m.pres.draft_layer.drafts.keys())
 	await harness._click_at(Vector3(50, 25, 0))
 	m.set_tool("move")
 	await harness._grab(Vector3(50, 25, 0))
@@ -208,10 +208,10 @@ func _select_drawings() -> void:
 	await harness._wait_wave()
 	harness._ok("Move translates the selected drawing by the typed distance",
 		m.doc.ops.back().type == "move" and m.doc.ops.back().targets == [rectangle]
-		and is_equal_approx(m.pres.rects[rectangle].pts[0].x, 35.0), [m.doc.ops.back(), m.pres.rects[rectangle].pts])
+		and is_equal_approx(m.pres.profiles.rects[rectangle].pts[0].x, 35.0), [m.doc.ops.back(), m.pres.profiles.rects[rectangle].pts])
 	m.undo()
 	await harness._wait_wave()
-	harness._ok("Undo restores the drawing placement", is_zero_approx(m.pres.rects[rectangle].pts[0].x))
+	harness._ok("Undo restores the drawing placement", is_zero_approx(m.pres.profiles.rects[rectangle].pts[0].x))
 
 
 func _select_board_geometry() -> void:
@@ -243,7 +243,7 @@ func _select_board_geometry() -> void:
 	var normals: Array = selection.faces().map(func(ref): return ref.normal)
 	harness._ok("I93 a second edge click grows to the two incident faces",
 		normals.size() == 2 and normals.has(Vector3.BACK) and normals.has(Vector3.DOWN)
-		and selection.edges().is_empty() and line.mesh == null and m.pres._sel_overlay.mesh != null, normals)
+		and selection.edges().is_empty() and line.mesh == null and m.pres.selection_view._sel_overlay.mesh != null, normals)
 	await harness._press()
 	harness._ok("I93 a third edge click grows to the whole board",
 		selection.ids() == [board] and selection.faces().is_empty(), selection.ids())
@@ -268,13 +268,13 @@ func _select_board_geometry() -> void:
 	harness._ok("I93 a face click tints just that face blue",
 		selected_face.size() == 1 and selected_face[0].body == board and selected_face[0].normal == Vector3.BACK
 		and is_equal_approx(selected_face[0].point.z, 18.0)
-		and m.pres._sel_overlay.mesh != null and m.pres._sel_overlay.mesh.surface_get_array_len(0) == 6, selected_face)
+		and m.pres.selection_view._sel_overlay.mesh != null and m.pres.selection_view._sel_overlay.mesh.surface_get_array_len(0) == 6, selected_face)
 	await harness._shot("selection_face")
 	await harness._double_click_at(Vector3(310, 205, 18))
 	normals = selection.faces().map(func(ref): return ref.normal)
 	harness._ok("I93 a second face click grows to the four faces that share an edge",
 		normals.size() == 4 and [Vector3.LEFT, Vector3.RIGHT, Vector3.UP, Vector3.DOWN].all(func(n): return normals.has(n))
-		and m.pres._sel_overlay.mesh != null and m.pres._sel_overlay.mesh.surface_get_array_len(0) == 24, normals)
+		and m.pres.selection_view._sel_overlay.mesh != null and m.pres.selection_view._sel_overlay.mesh.surface_get_array_len(0) == 24, normals)
 	await harness._press()
 	harness._ok("I93 a third face click grows to the whole board", selection.ids() == [board])
 	await harness._key(KEY_ESCAPE)

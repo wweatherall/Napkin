@@ -1,5 +1,6 @@
 extends RefCounted
 ## T81: real Circle gestures, length syntax, exact Push/Pull, and profile undo/redo.
+const Profiles := preload("res://profiles.gd")
 const Main := preload("res://main.gd")
 const Harness := preload("res://tests/harness.gd")
 var harness: Harness
@@ -36,10 +37,10 @@ func run() -> void:
 	await harness._shot("circle_dowel")
 	m.undo()
 	await harness._wait_wave()
-	harness._ok("undo push restores the loose circle", m.pres.drafts.has(harness.id("r1")) and not m.pres.body_tris.has(harness.id("b1")), m.pres.drafts.keys())
+	harness._ok("undo push restores the loose circle", m.pres.draft_layer.drafts.has(harness.id("r1")) and not m.pres.body_tris.has(harness.id("b1")), m.pres.draft_layer.drafts.keys())
 	m.redo()
 	await harness._wait_wave()
-	harness._ok("redo push consumes the loose circle again", not m.pres.drafts.has(harness.id("r1")) and m.pres.body_tris.has(harness.id("b1")), m.pres.drafts.keys())
+	harness._ok("redo push consumes the loose circle again", not m.pres.draft_layer.drafts.has(harness.id("r1")) and m.pres.body_tris.has(harness.id("b1")), m.pres.draft_layer.drafts.keys())
 	await _circle(Vector3(180, 0, 0), Vector3(210, 0, 0), "3/4\"")
 	harness._ok("typed fractional inches become an unrounded radius", m.doc.ops.back().type == "circle" and absf(m.doc.ops.back().get("radius", 0.0) - 19.05) < 1e-9, m.doc.ops.back())
 	# A completed click starts the circle; only the second click ends it.
@@ -84,28 +85,28 @@ func run() -> void:
 func _check_replay(id: String) -> void:
 	var presenter = m.pres
 	var document = m.doc
-	var gesture: Dictionary = presenter.rects.get(id, {})
+	var gesture: Dictionary = presenter.profiles.rects.get(id, {})
 	var replayed: Array[Node3D] = []
-	var watch := func(_steps: Array, _key: String, _prefix: String): replayed.append(presenter.drafts.get(id))
+	var watch := func(_steps: Array, _key: String, _prefix: String): replayed.append(presenter.draft_layer.drafts.get(id))
 	document.predictions_restored.connect(watch)
 	m.undo()
 	await harness._wait_confirm()
-	harness._ok("undo removes the loose circle", presenter.rects.is_empty(), presenter.rects.keys())
-	presenter._states.clear()
-	presenter._state_lru.clear()
+	harness._ok("undo removes the loose circle", presenter.profiles.rects.is_empty(), presenter.profiles.rects.keys())
+	presenter.board_view._states.clear()
+	presenter.board_view._state_lru.clear()
 	m.redo()
 	harness._ok("Circle redo immediately replays the gesture draft on a cache miss",
-		not gesture.is_empty() and presenter.rects.get(id) == gesture and presenter.drafts.has(id)
-		and replayed == [presenter.drafts.get(id)])
+		not gesture.is_empty() and presenter.profiles.rects.get(id) == gesture and presenter.draft_layer.drafts.has(id)
+		and replayed == [presenter.draft_layer.drafts.get(id)])
 	await harness._wait_confirm()
 	m.undo()
 	await harness._wait_confirm()
-	presenter._states.clear()
-	presenter._state_lru.clear()
+	presenter.board_view._states.clear()
+	presenter.board_view._state_lru.clear()
 	replayed.clear()
 	m.restore_history(id)
 	harness._ok("History immediately replays the Circle draft on a cache miss",
-		presenter.rects.get(id) == gesture and presenter.drafts.has(id) and replayed == [presenter.drafts.get(id)])
+		presenter.profiles.rects.get(id) == gesture and presenter.draft_layer.drafts.has(id) and replayed == [presenter.draft_layer.drafts.get(id)])
 	document.predictions_restored.disconnect(watch)
 	await harness._wait_confirm()
 
@@ -159,7 +160,7 @@ func _check_predictions() -> void:
 			{"id": "r1", "type": "circle", "plane": {"origin": Main.arr3(center), "normal": Main.arr3(normal)}, "radius": radius},
 			{"id": "pp1", "type": "new_board", "target": {"rect": "r1"}, "distance": height, "body": "b1"},
 		])
-		var shape: Dictionary = m.pres.circle_geometry(center, normal, radius)
+		var shape: Dictionary = Profiles.circle_geometry(center, normal, radius)
 		var predicted_radius: float = (shape.pts[0] - center).length()
 		var predicted_volume := PI * predicted_radius * predicted_radius * height
 		var native: Dictionary = harness._bodies().get(harness.id("b1"), {})
@@ -172,7 +173,7 @@ func _check_predictions() -> void:
 			hi = hi.max(p).max(p + normal * height)
 		var bounds: Array = native.get("world_bbox", [])
 		var matches := bounds.size() == 6
-		var tolerance := radius * (1.0 - cos(PI / m.pres.CIRCLE_SEGMENTS)) + 0.001
+		var tolerance := radius * (1.0 - cos(PI / Profiles.CIRCLE_SEGMENTS)) + 0.001
 		for axis in 3:
 			if matches:
 				matches = absf(bounds[axis] - lo[axis]) <= tolerance and absf(bounds[axis + 3] - hi[axis]) <= tolerance

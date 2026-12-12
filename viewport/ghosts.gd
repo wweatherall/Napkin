@@ -1,9 +1,8 @@
 extends RefCounted
 ## Ghosts of later steps (H488, P4 of docs/proposals/presenter-split.md), `m.pres.ghost_layer`: the faint shell of a
-## stepped-back board's finished shape. Moved unchanged from presenter.gd (group g); the presenter forwards the public
-## names (`ghosts`, `show_ghosts`).
+## stepped-back board's finished shape.
 
-var pres   # the presenter: add_child, sel, lines, M2G_BASIS, LINE_PX
+var pres   # the presenter: add_child, sel, lines, LINE_PX
 
 
 func _init(p) -> void:
@@ -14,6 +13,7 @@ func _init(p) -> void:
 # A board stepped back in its history (Properties' Board history) still has its later steps in FreeCAD; the worker sends
 # their finished shape as `ghost`. It shows as a faint neutral grey-white shell with dashed edges (G20: not amber,
 # violet or red, which mean other things), and nothing picks or snaps to it.
+const BoardView := preload("res://board_view.gd")
 const GHOST_FILL := Color(0.93, 0.93, 0.95, 0.16)
 const GHOST_LINE := Color(0.6, 0.6, 0.64, 0.7)
 var ghosts := {}                  # ghost file -> MeshInstance3D on screen
@@ -62,8 +62,8 @@ func build_ghost(path: String) -> MeshInstance3D:
 	if not tris.is_empty():
 		var arr := []
 		arr.resize(Mesh.ARRAY_MAX)
-		arr[Mesh.ARRAY_VERTEX] = Transform3D(pres.M2G_BASIS * 0.001, Vector3.ZERO) * tris
-		arr[Mesh.ARRAY_NORMAL] = Transform3D(pres.M2G_BASIS, Vector3.ZERO) * (parts[1] as PackedVector3Array)
+		arr[Mesh.ARRAY_VERTEX] = Transform3D(BoardView.M2G_BASIS * 0.001, Vector3.ZERO) * tris
+		arr[Mesh.ARRAY_NORMAL] = Transform3D(BoardView.M2G_BASIS, Vector3.ZERO) * (parts[1] as PackedVector3Array)
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		mesh.surface_set_material(0, _mat_later)

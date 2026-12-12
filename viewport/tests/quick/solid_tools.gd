@@ -37,7 +37,7 @@ func run() -> void:
 	var op: Dictionary = m.doc.ops.back()
 	harness._ok("Tools > Solid Tools > Union records one op and outlines the inputs immediately",
 		m.doc.ops.size() == before + 1 and op.get("type") == "solid" and op.get("kind") == "union"
-		and op.get("targets") == [first, second] and m.pres.drafts.has(op.id), op)
+		and op.get("targets") == [first, second] and m.pres.draft_layer.drafts.has(op.id), op)
 	await harness._wait_wave()
 	var bodies: Dictionary = harness._bodies()
 	harness._ok("Union displays one confirmed board using the first pick's ID",
@@ -51,7 +51,7 @@ func run() -> void:
 	m.menus.run("solid:subtract")
 	op = m.doc.ops.back()
 	harness._ok("Subtract immediately previews the remaining portion and removes the cutter from the draft view",
-		m.pres.drafts.has(op.id) and not m.pres.body_tris.has(first), op)
+		m.pres.draft_layer.drafts.has(op.id) and not m.pres.body_tris.has(first), op)
 	await harness._wait_wave()
 	bodies = harness._bodies()
 	harness._ok("Subtract confirms the drafted half cube", bodies.size() == 1 and bodies.has(second)

@@ -40,7 +40,7 @@ func run() -> void:
 	await harness._type("200, 120\n")
 	await harness._wait_confirm()
 	var amended: Dictionary = m.doc.ops.back()
-	var pts: PackedVector3Array = m.pres.rects.get(rid, {}).get("pts", PackedVector3Array())
+	var pts: PackedVector3Array = m.pres.profiles.rects.get(rid, {}).get("pts", PackedVector3Array())
 	var lo := Vector3(INF, INF, INF)
 	var hi := -lo
 	for p in pts:
@@ -111,7 +111,7 @@ func run() -> void:
 	await harness._press()
 	await harness._wait_confirm()
 	var rot_op: Dictionary = m.doc.ops.back().duplicate(true)
-	var rot_pts: PackedVector3Array = m.pres.rects.get(rot_op.get("id", ""), {}).get("pts", PackedVector3Array())
+	var rot_pts: PackedVector3Array = m.pres.profiles.rects.get(rot_op.get("id", ""), {}).get("pts", PackedVector3Array())
 	var expected_pts := [Vector3(0, 0, 0), Vector3(80, 60, 0), Vector3(50, 100, 0), Vector3(-30, 40, 0)]
 	var pts_ok := rot_pts.size() == 4
 	if pts_ok:
@@ -161,27 +161,27 @@ func run() -> void:
 func _check_amended_replay(id: String) -> void:
 	var presenter = m.pres
 	var document = m.doc
-	var gesture: Dictionary = presenter.rects.get(id, {})
+	var gesture: Dictionary = presenter.profiles.rects.get(id, {})
 	var replayed: Array[Node3D] = []
-	var watch := func(_steps: Array, _key: String, _prefix: String): replayed.append(presenter.drafts.get(id))
+	var watch := func(_steps: Array, _key: String, _prefix: String): replayed.append(presenter.draft_layer.drafts.get(id))
 	document.predictions_restored.connect(watch)
 	m.undo()
 	await harness._wait_confirm()
-	presenter._states.clear()
-	presenter._state_lru.clear()
+	presenter.board_view._states.clear()
+	presenter.board_view._state_lru.clear()
 	m.redo()
 	harness._ok("Rectangle redo immediately replays the amended draft on a cache miss",
-		not gesture.is_empty() and presenter.rects.get(id) == gesture and presenter.drafts.has(id)
-		and replayed == [presenter.drafts.get(id)])
+		not gesture.is_empty() and presenter.profiles.rects.get(id) == gesture and presenter.draft_layer.drafts.has(id)
+		and replayed == [presenter.draft_layer.drafts.get(id)])
 	await harness._wait_confirm()
 	m.undo()
 	await harness._wait_confirm()
-	presenter._states.clear()
-	presenter._state_lru.clear()
+	presenter.board_view._states.clear()
+	presenter.board_view._state_lru.clear()
 	replayed.clear()
 	m.restore_history(id)
 	harness._ok("History immediately replays the amended Rectangle draft on a cache miss",
-		presenter.rects.get(id) == gesture and presenter.drafts.has(id) and replayed == [presenter.drafts.get(id)])
+		presenter.profiles.rects.get(id) == gesture and presenter.draft_layer.drafts.has(id) and replayed == [presenter.draft_layer.drafts.get(id)])
 	document.predictions_restored.disconnect(watch)
 	await harness._wait_confirm()
 
@@ -199,7 +199,7 @@ func _check_journal_rebuild(id: String, gesture: Dictionary) -> void:
 	m.files.switch_model(model)
 	if not await harness._wait_model(): return
 	harness._ok("reopening draws the amended Rectangle from the saved journal",
-		presenter.drafts.has(id) and presenter.rects.get(id) == gesture
+		presenter.draft_layer.drafts.has(id) and presenter.profiles.rects.get(id) == gesture
 		and not document.model_history_tree.nodes.get(id, {}).has("prediction"))
 	await harness._wait_confirm()
 
@@ -213,8 +213,8 @@ func _check_journal_rebuild(id: String, gesture: Dictionary) -> void:
 		return
 	var replaced := DirAccess.rename_absolute(before_undo, model)
 	harness._ok("the outside save redraws the amended Rectangle from the journal",
-		replaced == OK and await harness.until(func(): return document.at_undo_floor() and presenter.drafts.has(id), 5000)
-		and presenter.rects.get(id) == gesture and not document.model_history_tree.nodes.get(id, {}).has("prediction"))
+		replaced == OK and await harness.until(func(): return document.at_undo_floor() and presenter.draft_layer.drafts.has(id), 5000)
+		and presenter.profiles.rects.get(id) == gesture and not document.model_history_tree.nodes.get(id, {}).has("prediction"))
 
 
 func _check_tilted_face() -> void:

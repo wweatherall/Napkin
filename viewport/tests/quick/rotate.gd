@@ -31,7 +31,7 @@ func _last_rotate() -> Dictionary:
 
 
 func _drafts_for(presenter, id: String) -> Dictionary:
-	var pieces: Dictionary = presenter._draft_bodies.get(id, {})
+	var pieces: Dictionary = presenter.draft_layer.bodies.get(id, {})
 	var triangles := {}
 	for body in pieces:
 		triangles[body] = pieces[body].tris
@@ -39,8 +39,8 @@ func _drafts_for(presenter, id: String) -> Dictionary:
 
 
 func _clear_states(presenter) -> void:
-	presenter._states.clear()
-	presenter._state_lru.clear()
+	presenter.board_view._states.clear()
+	presenter.board_view._state_lru.clear()
 
 
 func _check_solid_replay(label: String, op: Dictionary, gesture: Dictionary, presenter) -> void:
@@ -51,7 +51,7 @@ func _check_solid_replay(label: String, op: Dictionary, gesture: Dictionary, pre
 	m.redo()
 	harness._ok("%s redo immediately draws the committed draft on a cache miss" % label,
 		_last_rotate() == op and not gesture.is_empty() and _drafts_for(presenter, id) == gesture
-		and presenter.op_waves.has(id))
+		and presenter.waves.op_waves.has(id))
 	await harness._wait_wave()
 	m.undo()
 	await harness._wait_wave()
@@ -59,7 +59,7 @@ func _check_solid_replay(label: String, op: Dictionary, gesture: Dictionary, pre
 	m.restore_history(id)
 	harness._ok("History immediately draws the committed %s draft on a cache miss" % label,
 		_last_rotate() == op and not gesture.is_empty() and _drafts_for(presenter, id) == gesture
-		and presenter.op_waves.has(id))
+		and presenter.waves.op_waves.has(id))
 	await harness._wait_wave()
 
 

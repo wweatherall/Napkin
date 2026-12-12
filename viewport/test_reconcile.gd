@@ -94,12 +94,12 @@ class SpyTies extends Ties:
 	var order: Array
 	var before := ""                               # the state on screen until the answer's is remembered
 	func apply_confirmed(boards: Array, replay_events := true) -> void:
-		order.append("ties" if pres.shown_key == before else "ties after remembering"); super(boards, replay_events)
+		order.append("ties" if pres.board_view.shown_key == before else "ties after remembering"); super(boards, replay_events)
 class SpyProfiles extends Profiles:
 	var order: Array
 	var before := ""
 	func drop_confirmed_drafts(used: Dictionary) -> void:
-		order.append("drop drafts" if pres.shown_key != before else "drop drafts before remembering"); super(used)
+		order.append("drop drafts" if pres.board_view.shown_key != before else "drop drafts before remembering"); super(used)
 	func rebuild_rect_drafts(ops: Array, used: Dictionary) -> void: order.append("drawings"); super(ops, used)
 class SpyGuides extends Guides:
 	var order: Array
@@ -172,7 +172,7 @@ func _run() -> void:
 
 # ---------------- helpers ----------------
 func _write_mesh(name: String, lo: Vector3, hi: Vector3) -> void:
-	var tris: PackedVector3Array = Presenter._box_tris(lo, hi)
+	var tris: PackedVector3Array = Cuts.box_tris(lo, hi)
 	var normals := PackedVector3Array()
 	normals.resize(tris.size())
 	var f := FileAccess.open(dir.path_join("meshes").path_join(name), FileAccess.WRITE)
@@ -199,7 +199,7 @@ func answer(rejected := {}, boards: Variant = null) -> void:
 
 func play_waves_out() -> void:
 	for i in 400:
-		if m.pres.op_waves.is_empty(): return
+		if m.pres.waves.op_waves.is_empty(): return
 		m.pres.step_waves(0.05)
 
 
@@ -220,9 +220,9 @@ func move(oid: String, dy: float, from_y: float) -> void:
 	"""What the Move tool does: record the op, draw a replacing draft of b1 dy further on, start its wave, sync."""
 	var op := {"id": oid, "type": "move", "targets": ["b1"], "vector": [0, dy, 0]}
 	m.doc.ops.append(op)
-	var tris: PackedVector3Array = Presenter._box_tris(Vector3(0, from_y + dy, 0), Vector3(100, from_y + dy + 50, 18))
+	var tris: PackedVector3Array = Cuts.box_tris(Vector3(0, from_y + dy, 0), Vector3(100, from_y + dy + 50, 18))
 	var piece := {"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": "b1", "replace": true}
-	m.pres.present_draft(op, [piece], {"origin": Vector3.ZERO, "tris": tris, "is_new": false, "bodies": ["b1"], "attach": "drafts"})
+	m.pres.draft_layer.present_draft(op, [piece], {"origin": Vector3.ZERO, "tris": tris, "is_new": false, "bodies": ["b1"], "attach": "drafts"})
 	m.doc.sync()
 
 
@@ -245,7 +245,7 @@ func _undo_of_an_unanswered_move() -> void:
 	check("a Move's draft hides the board and picks at the new place", not node("b1").visible and ymin("b1") == 250.0)
 	doc.undo()
 	check("a moved board undone before FreeCAD answers is visible where it was, at once",
-		node("b1").visible and ymin("b1") == 0.0 and not m.pres.drafts.has("mv1"))
+		node("b1").visible and ymin("b1") == 0.0 and not m.pres.draft_layer.drafts.has("mv1"))
 	answer()
 	check("...and still after FreeCAD answers", ids(m.doc.ops) == ["r1", "pp1"] and node("b1").visible and ymin("b1") == 0.0)
 
@@ -253,11 +253,11 @@ func _undo_of_an_unanswered_move() -> void:
 func _rejected_move() -> void:
 	move("mv2", 250, 0)
 	answer({"mv2": "no such body"})
-	check("a rejected Move's draft stays for its red wave", m.pres.drafts.has("mv2") and not node("b1").visible)
+	check("a rejected Move's draft stays for its red wave", m.pres.draft_layer.drafts.has("mv2") and not node("b1").visible)
 	play_waves_out()
 	answer()
 	check("a rejected Move leaves its board visible and pickable where it was",
-		ids(m.doc.ops) == ["r1", "pp1"] and node("b1").visible and ymin("b1") == 0.0 and not m.pres.drafts.has("mv2"))
+		ids(m.doc.ops) == ["r1", "pp1"] and node("b1").visible and ymin("b1") == 0.0 and not m.pres.draft_layer.drafts.has("mv2"))
 
 
 func _two_queued_moves() -> void:
@@ -267,7 +267,7 @@ func _two_queued_moves() -> void:
 	check("the second of two queued Moves is the one picked", ymin("b1") == 350.0 and not node("b1").visible)
 	doc.undo()
 	check("two queued Moves, the second undone: the first's draft shows",
-		m.pres.drafts.has("mv3") and not node("b1").visible and ymin("b1") == 250.0)
+		m.pres.draft_layer.drafts.has("mv3") and not node("b1").visible and ymin("b1") == 250.0)
 	doc.undo()
 	answer()
 	check("...and undoing the first too shows the board where it was", node("b1").visible and ymin("b1") == 0.0)
@@ -313,7 +313,7 @@ func _cached_undo_and_stale_reply() -> void:
 	var doc: Document = m.doc
 	var presenter: Presenter = m.pres
 	var selection = m.sel
-	var base_key := presenter.shown_key
+	var base_key := presenter.board_view.shown_key
 	var base_node := node("b1")
 	move("mv-cache", 250, 0)
 	_write_mesh("b1-moved.bin", Vector3(0, 250, 0), Vector3(100, 300, 18))
@@ -323,15 +323,15 @@ func _cached_undo_and_stale_reply() -> void:
 	answer({}, moved)
 	var last := doc.last_answer.duplicate(true)
 	check("the accepted answer includes the new mesh and cut",
-		last.boards == moved and last.ops_key == presenter.shown_key and ymin("b1") == 250.0
-		and presenter.body_cuts.b1.size() == 1 and selection.shown_boards == moved)
+		last.boards == moved and last.ops_key == presenter.board_view.shown_key and ymin("b1") == 250.0
+		and presenter.cuts.body_cuts.b1.size() == 1 and selection.shown_boards == moved)
 	var answers := []
 	var remember := func(resp): answers.append(resp)
 	doc.answered.connect(remember)
 	doc.undo()
 	check("cached undo changes the board, picking and displayed cuts, leaving the last answer intact",
-		presenter.shown_key == base_key and node("b1") == base_node and ymin("b1") == 0.0
-		and presenter.body_cuts.b1.is_empty() and selection.shown_boards == _boards()
+		presenter.board_view.shown_key == base_key and node("b1") == base_node and ymin("b1") == 0.0
+		and presenter.cuts.body_cuts.b1.is_empty() and selection.shown_boards == _boards()
 		and doc.last_answer == last and answers.is_empty())
 	var stale_seq := doc.in_flight_seq
 	doc.sync()
@@ -341,7 +341,7 @@ func _cached_undo_and_stale_reply() -> void:
 	client.dispatch_reply({"cmd": "sync", "ok": true, "seq": stale_seq, "outdir": dir,
 		"result": {"ops": [{"id": "r1", "status": "ok"}, {"id": "pp1", "status": "ok"}], "boards": []}})
 	check("a stale reply changes neither the accepted answer nor the screen",
-		doc.last_answer == last and answers.is_empty() and presenter.shown_key == base_key
+		doc.last_answer == last and answers.is_empty() and presenter.board_view.shown_key == base_key
 		and node("b1") == base_node and node("b1").visible and ymin("b1") == 0.0)
 	answer()
 	check("the current reply updates the last answer and reuses the shown board",
@@ -374,8 +374,8 @@ func _order_of(action: Callable) -> Array:
 		spy[2].order = order
 	m.rejections.waves = presenter.waves
 	presenter.appearance.sel = m.sel
-	presenter.ties.before = presenter.shown_key
-	presenter.profiles.before = presenter.shown_key
+	presenter.ties.before = presenter.board_view.shown_key
+	presenter.profiles.before = presenter.board_view.shown_key
 	var dropped := func(op): order.append("remove " + op.id)
 	var resync := func(): order.append("sync")
 	document.op_removed.connect(dropped); document.sync_started.connect(resync)
@@ -439,8 +439,8 @@ func _pending_drafts_through_a_reload() -> void:
 	move("mv7", 250, 0)
 	var made := {"id": "nb1", "type": "new_board", "body": "b9", "target": {"region": {}}}
 	m.doc.ops.append(made)
-	var tris: PackedVector3Array = Presenter._box_tris(Vector3(500, 0, 0), Vector3(600, 50, 18))
-	m.pres.present_draft(made, [{"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": "b9", "replace": false}],
+	var tris: PackedVector3Array = Cuts.box_tris(Vector3(500, 0, 0), Vector3(600, 50, 18))
+	m.pres.draft_layer.present_draft(made, [{"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": "b9", "replace": false}],
 		{"origin": Vector3.ZERO, "tris": tris, "is_new": true, "bodies": ["b9"], "attach": "drafts"})
 	doc.sync()
 	var before: int = link.syncs().size()
@@ -450,7 +450,7 @@ func _pending_drafts_through_a_reload() -> void:
 	client.dispatch_reply({"cmd": "reload", "ok": true, "seq": reload_seq, "outdir": dir, "ops": base,
 		"undo_floor": base.size(), "boards": reloaded, "changed": ["b1"]})
 	check("reload replaces geometry for the same ops key and starts the wave on the changed board",
-		node("b1") != old_node and presenter.op_waves.has("reload:b1") and doc.confirmed_boards == reloaded)
+		node("b1") != old_node and presenter.waves.op_waves.has("reload:b1") and doc.confirmed_boards == reloaded)
 	check("a pending Move survives a reload on screen and in picking", not node("b1").visible and ymin("b1") == 250.0)
 	check("a pending new board keeps its picking data through a reload", presenter.body_tris.has("b9"))
 	check("reload sends the two pending edits on top in one sync",

@@ -16,7 +16,7 @@ func run() -> void:
 		"plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [360, 10, 20]}}}
 	ops.append(profile)
 	await harness._fresh("guides", ops, true)
-	m.pres.register_rect(profile)
+	m.pres.profiles.register_rect(profile)
 	m.set_units("mm:0.1")
 	var model := m.doc.model_path
 	await harness._view(Vector3(240, 125, 20), 0, -75, 0.8)
@@ -25,8 +25,8 @@ func run() -> void:
 		and m.tools["guide"].vcb_label() == "Distance", m.tool)
 	await harness._click_at(Vector3(150, 2, 20))
 	await harness._drag_to(Vector3(150, 75, 20), 3)
-	harness._ok("parallel guide previews before committing", m.pres.dashed_lines != null
-		and m.pres.dashed_lines.mesh != null and m.pres.saved_guides.is_empty())
+	harness._ok("parallel guide previews before committing", m.pres.guide_layer.dashed_lines != null
+		and m.pres.guide_layer.dashed_lines.mesh != null and m.pres.guide_layer.saved_guides.is_empty())
 	await harness._type("50\n")
 	var guide_ops := _guide_ops()
 	var parallel: Dictionary = guide_ops.back() if not guide_ops.is_empty() else {}
@@ -70,7 +70,7 @@ func run() -> void:
 	await harness._drag_to(Vector3(190, 170, 20), 3)
 	await harness._key(KEY_ESCAPE)
 	harness._ok("Esc cancels a guide gesture", not m.tools["guide"].busy()
-		and (m.pres.dashed_lines == null or m.pres.dashed_lines.mesh == null) and _guide_ops().size() == 4)
+		and (m.pres.guide_layer.dashed_lines == null or m.pres.guide_layer.dashed_lines.mesh == null) and _guide_ops().size() == 4)
 
 	await harness._key(KEY_R)
 	await harness._drag_to(Vector3(140, 50, 20), 3)
@@ -83,54 +83,54 @@ func run() -> void:
 	var presenter: Presenter = m.pres
 	var document: Document = m.doc
 	var last_guide: String = guide_ops.back().id
-	var drawing := presenter.saved_guides.duplicate(true)
+	var drawing := presenter.guide_layer.saved_guides.duplicate(true)
 	var replayed: Array = []
 	var watch := func(_steps: Array, _key: String, _prefix: String):
-		replayed.append(presenter.saved_guides.duplicate(true) if presenter.saved_guide_lines.mesh != null else [])
+		replayed.append(presenter.guide_layer.saved_guides.duplicate(true) if presenter.guide_layer.saved_guide_lines.mesh != null else [])
 	document.predictions_restored.connect(watch)
 	m.undo()
-	harness._ok("undo removes the last guide on the same frame", presenter.saved_guides.size() == 3)
-	presenter._states.clear()
-	presenter._state_lru.clear()
+	harness._ok("undo removes the last guide on the same frame", presenter.guide_layer.saved_guides.size() == 3)
+	presenter.board_view._states.clear()
+	presenter.board_view._state_lru.clear()
 	m.redo()
 	harness._ok("Guide immediately replays its drawing on a cache-miss redo",
-		drawing.size() == 4 and replayed == [drawing] and presenter.saved_guides == drawing)
+		drawing.size() == 4 and replayed == [drawing] and presenter.guide_layer.saved_guides == drawing)
 	if not await harness._wait_confirm(): return
 	m.undo()
 	if not await harness._wait_confirm(): return
-	presenter._states.clear()
-	presenter._state_lru.clear()
+	presenter.board_view._states.clear()
+	presenter.board_view._state_lru.clear()
 	replayed.clear()
 	m.restore_history(last_guide)
 	harness._ok("Model history immediately replays the Guide drawing",
-		drawing.size() == 4 and replayed == [drawing] and presenter.saved_guides == drawing)
+		drawing.size() == 4 and replayed == [drawing] and presenter.guide_layer.saved_guides == drawing)
 	document.predictions_restored.disconnect(watch)
 	if not await harness._wait_confirm(): return
 	if not await harness._wait_until(func(): return m.doc.saved_rev == m.doc.pending_rev and FileAccess.file_exists(model),
 			20000, "the guide model saves"): return
 	m.files.switch_model(m.doc.out_dir.path_join("guides_blank.FCStd"), true)
 	if not await harness._wait_model(): return
-	harness._ok("another model clears the guide mesh", m.pres.saved_guides.is_empty()
-		and (m.pres.saved_guide_lines == null or m.pres.saved_guide_lines.mesh == null))
+	harness._ok("another model clears the guide mesh", m.pres.guide_layer.saved_guides.is_empty()
+		and (m.pres.guide_layer.saved_guide_lines == null or m.pres.guide_layer.saved_guide_lines.mesh == null))
 	m.files.switch_model(model, false)
 	if not await harness._wait_model() or not await harness._wait_confirm(): return
 	await harness._view(Vector3(240, 125, 20), 0, -75, 0.8)
 	harness._ok("reopening the guide model redraws and snaps to the saved guides",
-		m.pres.saved_guides.size() == 4 and m.pres.saved_guide_lines.mesh != null
-		and _snap(Vector3(140, 50, 20)).get("snap") == "guide crossing", m.pres.saved_guides)
+		m.pres.guide_layer.saved_guides.size() == 4 and m.pres.guide_layer.saved_guide_lines.mesh != null
+		and _snap(Vector3(140, 50, 20)).get("snap") == "guide crossing", m.pres.guide_layer.saved_guides)
 
 	await harness._menu("delete_guides")
 	harness._ok("Delete Guides appends one action and removes all guide geometry",
-		m.doc.ops.back().type == "delete_guides" and m.pres.saved_guides.is_empty() and m.pres.saved_guide_lines.mesh == null)
+		m.doc.ops.back().type == "delete_guides" and m.pres.guide_layer.saved_guides.is_empty() and m.pres.guide_layer.saved_guide_lines.mesh == null)
 	m.undo()
-	harness._ok("undo of Delete Guides restores every guide immediately", m.pres.saved_guides.size() == 4)
+	harness._ok("undo of Delete Guides restores every guide immediately", m.pres.guide_layer.saved_guides.size() == 4)
 	m.redo()
-	harness._ok("redo of Delete Guides clears every guide immediately", m.pres.saved_guides.is_empty())
+	harness._ok("redo of Delete Guides clears every guide immediately", m.pres.guide_layer.saved_guides.is_empty())
 	if not await harness._wait_confirm(): return
 	m.doc.add_op("guide", {"point": [80, 120, 20], "direction": [2, 0, 0]})
 	if not await harness._wait_confirm(): return
 	harness._ok("a rejected guide leaves no geometry in the viewport or journal",
-		m.pres.saved_guides.is_empty() and m.doc.ops.back().type == "delete_guides")
+		m.pres.guide_layer.saved_guides.is_empty() and m.doc.ops.back().type == "delete_guides")
 
 	await _axes_lines_and_along_edge()
 	await _journal_drawings()
@@ -158,22 +158,22 @@ func _journal_drawings() -> void:
 	if not await harness._wait_model() or not await harness._wait_confirm(): return
 	var line := presenter.profiles.drawing("r1")
 	var arc := presenter.profiles.drawing("r2")
-	var guides := presenter.saved_guides.duplicate(true)
+	var guides := presenter.guide_layer.saved_guides.duplicate(true)
 	harness._ok("reopen draws the Line, Arc and Guide straight from the journal",
 		line.get("segments", []).size() == 2 and arc.get("segments", []).size() > 2 and guides.size() == 1
-		and presenter.drafts.has("line:r1") and presenter.drafts.has("line:r2") and presenter.saved_guide_lines.mesh != null)
+		and presenter.draft_layer.drafts.has("line:r1") and presenter.draft_layer.drafts.has("line:r2") and presenter.guide_layer.saved_guide_lines.mesh != null)
 
 	document.remove_ops(["g1", "r2", "r1"])
 	if not await harness._wait_confirm(): return
 	if not await harness._wait_until(saved, 5000, "removing the journal drawings saves"): return
 	harness._ok("removing the drawings clears both snap data and meshes",
-		presenter.loose_lines.is_empty() and presenter.saved_guides.is_empty() and presenter.saved_guide_lines.mesh == null)
+		presenter.profiles.loose_lines.is_empty() and presenter.guide_layer.saved_guides.is_empty() and presenter.guide_layer.saved_guide_lines.mesh == null)
 	var replaced := DirAccess.rename_absolute(backup, model)
 	harness._ok("an outside save redraws the journal Line, Arc and Guide",
 		replaced == OK and await harness.until(func(): return document.at_undo_floor(), 5000)
 		and presenter.profiles.drawing("r1") == line and presenter.profiles.drawing("r2") == arc
-		and presenter.drafts.has("line:r1") and presenter.drafts.has("line:r2")
-		and presenter.saved_guides == guides and presenter.saved_guide_lines.mesh != null)
+		and presenter.draft_layer.drafts.has("line:r1") and presenter.draft_layer.drafts.has("line:r2")
+		and presenter.guide_layer.saved_guides == guides and presenter.guide_layer.saved_guide_lines.mesh != null)
 
 
 func _axes_lines_and_along_edge() -> void:

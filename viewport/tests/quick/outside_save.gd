@@ -41,7 +41,7 @@ func run() -> void:
 	DirAccess.rename_absolute(rev1, model)
 	await _until(func(): return reloads[0] > 0, 5000)
 	harness._ok("an outside save is reloaded with no action from Napkin's side", reloads[0] == 1, reloads)
-	var reload_waves: Array = m.pres.op_waves.keys().filter(func(id: String): return id.begins_with("reload:"))
+	var reload_waves: Array = m.pres.waves.op_waves.keys().filter(func(id: String): return id.begins_with("reload:"))
 	harness._ok("the board FreeCAD's save has is back, and the wave runs over it",
 		m.pres.body_tris.has(harness.id("b2")) and reload_waves == ["reload:" + harness.id("b2")],
 		[m.pres.body_tris.keys(), reload_waves])

@@ -1,8 +1,6 @@
 extends RefCounted
 ## Selection, context and sibling highlights (A33b), `pres.selection_view`: draws selection, ghosting, hidden boards, mirror plane and siblings from selection.gd.
 ##
-## Owned and instantiated by presenter.gd, which keeps forwarders for main.gd, save_prompts.gd and tests
-## (`plane_node`, `mat_ghost`, `mat_hidden_ghost`, `_sel_overlay`, `apply_context`, `show_selection`, `show_siblings`, `forget_siblings`).
 ## Entry points: apply_context, show_selection, show_siblings, forget_siblings.
 
 const Palette := preload("res://palette.gd")
@@ -76,8 +74,8 @@ func apply_context() -> void:
 			collider.remove_meta("ss_deleted")
 			collider.collision_layer = 1
 			collider.get_parent().visible = true
-	for id in pres.rects:
-		var shape: MeshInstance3D = pres.drafts.get(id)
+	for id in pres.profiles.rects:
+		var shape: MeshInstance3D = pres.draft_layer.drafts.get(id)
 		if shape == null: continue
 		var visible: bool = not pres.sel.is_hidden(id)
 		var inside: bool = visible and pres.sel.in_context(id)
@@ -85,8 +83,8 @@ func apply_context() -> void:
 		shape.material_override = null if inside else mat_ghost
 		for child in shape.get_children():
 			if child is StaticBody3D: child.collision_layer = 2 if inside else 0
-	for id in pres.loose_lines:
-		var line: Node3D = pres.drafts.get("line:" + id)
+	for id in pres.profiles.loose_lines:
+		var line: Node3D = pres.draft_layer.drafts.get("line:" + id)
 		if line != null: line.visible = not pres.sel.is_hidden(id) and pres.sel.in_context(id)
 	show_source()
 	show_empty_slots()

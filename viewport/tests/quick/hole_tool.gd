@@ -23,7 +23,7 @@ func _holes() -> Array:
 
 func _draft_vertices(id: String) -> PackedVector3Array:
 	var presenter = m.pres
-	var root: Node3D = presenter.drafts.get(id)
+	var root: Node3D = presenter.draft_layer.drafts.get(id)
 	if root == null or root.get_child_count() == 0: return PackedVector3Array()
 	var surface := root.get_child(0) as MeshInstance3D
 	return surface.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
@@ -108,8 +108,8 @@ func run() -> void:
 		[_holes().size(), _volume(m.pres.body_tris[b1]), whole])
 
 	var presenter = m.pres
-	presenter._states.clear()
-	presenter._state_lru.clear()
+	presenter.board_view._states.clear()
+	presenter.board_view._state_lru.clear()
 	m.redo()
 	harness._ok("Hole redo draws the same draft as the gesture on a cache miss",
 		m.doc.ops.back() == drilled_op and not gesture.is_empty() and _draft_vertices(drilled_id) == gesture)
@@ -138,8 +138,8 @@ func run() -> void:
 	var want := whole - PI * 9.0 * 18.0 - PI * 9.0 * 15.0
 	harness._ok("FreeCAD drills both (one through, one blind)", absf(_volume(m.pres.body_tris[b1]) - want) <= 0.04 * PI * 9 * 33,
 		[_volume(m.pres.body_tris[b1]), want])
-	presenter._states.clear()
-	presenter._state_lru.clear()
+	presenter.board_view._states.clear()
+	presenter.board_view._state_lru.clear()
 	m.restore_history(drilled_id)
 	harness._ok("restoring the countersink branch draws its Hole draft at once",
 		m.doc.ops.back() == drilled_op and not gesture.is_empty() and _draft_vertices(drilled_id) == gesture)

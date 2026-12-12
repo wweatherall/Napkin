@@ -20,7 +20,7 @@ var failed := 0
 var made: Array = []
 
 
-class RegionPresenter:
+class RegionProfiles:
 	var region := {"outline": [Vector3.ZERO], "holes": [[Vector3.ONE]], "lines": ["rline"]}
 	func drawn_region(_source: PackedVector3Array, _body: String, _normal: Vector3, _point: Vector3) -> Dictionary:
 		return region
@@ -164,10 +164,11 @@ func make() -> Dictionary:
 	sel.doc = doc
 	var pres := Presenter.new(); made.append(pres)
 	pres.document = doc
-	doc.prediction_ready.connect(pres.draw_prediction)
+	doc.prediction_ready.connect(pres.draft_layer.draw_prediction)
 	pres.sel = sel
 	var infer := Inference.new()
-	var parts := {"doc": doc, "sel": sel, "pres": pres, "infer": infer}
+	var parts := {"doc": doc, "sel": sel, "pres": pres, "infer": infer,
+		"profiles": pres.profiles, "cuts": pres.cuts, "guides": pres.guide_layer, "drafts": pres.draft_layer}
 	return {"doc": doc, "client": client, "sel": sel, "pres": pres, "infer": infer, "parts": parts,
 			"ctx": ToolContext.new(parts)}
 
@@ -196,19 +197,19 @@ func _initialize() -> void:
 			if pm["methods"].has(r) or pm["props"].has(r): leaks.append("%s.%s" % [cap, r])
 	check("no capability exposes Main, a controller, the camera, a node or a cache by name", leaks.is_empty(), leaks)
 
-	var region_pres := RegionPresenter.new()
-	var region_ctx := ToolContext.new({"pres": region_pres})
+	var region_profiles := RegionProfiles.new()
+	var region_ctx := ToolContext.new({"profiles": region_profiles})
 
 	var region := region_ctx.model.drawn_region(PackedVector3Array(), "b1", Vector3.UP, Vector3.ZERO)
 	region.outline.clear(); region.holes[0].clear(); region.lines.clear()
 	check("model.drawn_region returns independent outlines, holes and line IDs",
-		region_pres.region == {"outline": [Vector3.ZERO], "holes": [[Vector3.ONE]], "lines": ["rline"]})
+		region_profiles.region == {"outline": [Vector3.ZERO], "holes": [[Vector3.ONE]], "lines": ["rline"]})
 
 	# --- snapshots: what a tool gets back is its own copy ---
 	var pres = t["pres"]; var sel = t["sel"]; var doc = t["doc"]
 	var tri := PackedVector3Array([Vector3(0, 0, 0), Vector3(10, 0, 0), Vector3(0, 10, 0)])
 	pres.body_tris["b1"] = tri
-	pres.rects["r1"] = {"tris": tri, "n": Vector3(0, 0, 1), "on": "", "pts": PackedVector3Array([Vector3.ZERO]), "kind": "rect",
+	pres.profiles.rects["r1"] = {"tris": tri, "n": Vector3(0, 0, 1), "on": "", "pts": PackedVector3Array([Vector3.ZERO]), "kind": "rect",
 						"nested": {"a": [1, 2]}}
 	pres.stock_frames["b1"] = {"fitted": false, "axes": [[1, 0, 0]]}
 	var got: PackedVector3Array = ctx.model.triangles("b1")
@@ -216,13 +217,13 @@ func _initialize() -> void:
 	check("model.triangles is a copy", pres.body_tris["b1"][0] == Vector3.ZERO)
 	var prof: Dictionary = ctx.model.profile("r1")
 	prof["n"] = Vector3(1, 0, 0); prof["nested"]["a"].append(3); prof["pts"][0] = Vector3.ONE
-	check("model.profile is a deep copy", pres.rects["r1"]["n"] == Vector3(0, 0, 1) and pres.rects["r1"]["nested"]["a"].size() == 2
-		and pres.rects["r1"]["pts"][0] == Vector3.ZERO)
+	check("model.profile is a deep copy", pres.profiles.rects["r1"]["n"] == Vector3(0, 0, 1) and pres.profiles.rects["r1"]["nested"]["a"].size() == 2
+		and pres.profiles.rects["r1"]["pts"][0] == Vector3.ZERO)
 	check("model.profile keeps kind, and {} for a missing profile", ctx.model.profile("r1")["kind"] == "rect" and ctx.model.profile("r9").is_empty())
-	pres.loose_lines["rline"] = {"a": Vector3.ZERO, "b": Vector3(10,0,0), "n": Vector3(0,0,1), "on": "b1"}
+	pres.profiles.loose_lines["rline"] = {"a": Vector3.ZERO, "b": Vector3(10,0,0), "n": Vector3(0,0,1), "on": "b1"}
 	var saved: Array = ctx.model.lines_on("b1", Vector3(0,0,1), Vector3.ZERO)
 	saved[0].a = Vector3.ONE
-	check("model.lines_on returns a snapshot with ids", saved[0].id == "rline" and pres.loose_lines.rline.a == Vector3.ZERO)
+	check("model.lines_on returns a snapshot with ids", saved[0].id == "rline" and pres.profiles.loose_lines.rline.a == Vector3.ZERO)
 	check("model.lines_on filters body and plane", ctx.model.lines_on("b2", Vector3(0,0,1), Vector3.ZERO).is_empty() and ctx.model.lines_on("b1", Vector3(0,0,1), Vector3(0,0,1)).is_empty())
 	var sf: Dictionary = ctx.model.stock_frame("b1")
 	sf["axes"][0].append(5)
@@ -544,10 +545,10 @@ func _initialize() -> void:
 		doc.ops.size() == c_count + 1 and cop["type"] == "circle" and String(cop["id"]).begins_with("r")
 		and absf(cop["radius"] - 30.25) < 1e-4 and cop["plane"] == {"origin": [10.0, 20.0, 0.0], "normal": [0.0, 0.0, 1.0]}, cop)
 	check("Circle's action draws its pickable profile, clears its preview and syncs",
-		pres.drafts.has(cop.id) and pres.rects.get(cop.id, {}).get("kind") == "circle"
+		pres.draft_layer.drafts.has(cop.id) and pres.profiles.rects.get(cop.id, {}).get("kind") == "circle"
 		and doc.model_history_tree.nodes[cop.id].has("prediction") and not cop.has("prediction")
 		and overlay.mesh == null and overlay_lines.mesh == null and doc.seq == c_seq + 1 and not circle.busy())
-	pres.rects[cop.id].on = "board-under"
+	pres.profiles.rects[cop.id].on = "board-under"
 	cinfer.hit = {"hit": true, "point": Vector3(12, 22, 0), "normal": Vector3(0, 0, 1), "body": "", "rect": cop["id"]}
 	circle.click(Vector2.ZERO)
 	check("Circle on a drawn profile reads the profile's board through ctx.model", circle.busy() and circle.state["on"] == "board-under")
@@ -597,10 +598,10 @@ func _initialize() -> void:
 		and rop["size"] == [30.25, 40.125] and rop["corner"] == [0.0, 0.0]
 		and rop["plane"] == {"origin": [10.0, 20.0, 0.0], "normal": [0.0, 0.0, 1.0]}, rop)
 	check("Rectangle's action draws its pickable profile, clears its preview and syncs",
-		pres.drafts.has(rop.id) and pres.rects.get(rop.id, {}).get("kind") == "rect"
+		pres.draft_layer.drafts.has(rop.id) and pres.profiles.rects.get(rop.id, {}).get("kind") == "rect"
 		and doc.model_history_tree.nodes[rop.id].has("prediction") and not rop.has("prediction")
 		and not rect.in_gesture() and rect.busy() and overlay.mesh == null and overlay_lines.mesh == null and doc.seq == r_seq + 1)
-	pres.rects[rop.id].on = "board-under"
+	pres.profiles.rects[rop.id].on = "board-under"
 
 	# A tilted profile resolves its supporting board and preserves the drag quadrant for typed sizes.
 	rinfer.snap_at = null; rinfer.snap_kind = "grid"
@@ -788,7 +789,7 @@ func _test_push() -> void:
 	made.append(scene.drafts_root); made.append(scene.bodies_root)
 	var infer := PaintInference.new()
 	var parts: Dictionary = t.parts.duplicate()
-	parts.merge({"infer": infer, "push_filter": pres.draft_tests.filter}, true)
+	parts.merge({"infer": infer, "push_filter": pres.draft_layer.draft_tests.filter}, true)
 	var ctx := ToolContext.new(parts)
 	var push = load("res://tools/push_tool.gd").new()
 	push.setup_context(ctx)
@@ -796,8 +797,8 @@ func _test_push() -> void:
 	var plane := {"origin": [0, 0, 0], "normal": [0, 0, 1]}
 	var rect := {"id": "profile", "type": "rect", "plane": plane, "corner": [0, 0], "size": [10, 10]}
 	doc.ops.append(rect.duplicate(true))
-	pres.register_rect(rect)
-	var profile_node: Node = pres.drafts.profile
+	pres.profiles.register_rect(rect)
+	var profile_node: Node = pres.draft_layer.drafts.profile
 	infer.hit = {"hit": true, "point": Vector3(4, 4, 0), "normal": normal, "rect": "profile", "body": ""}
 	push.click(Vector2.ZERO)
 	push.typed("6.25")
@@ -808,22 +809,22 @@ func _test_push() -> void:
 		and not sent.ops.back().has("prediction"))
 	var board: String = op.body
 	var predicted := Geo.prism(ctx.model.profile("profile").tris, normal, 6.25)
-	var surface: MeshInstance3D = pres.drafts[op.id].get_child(0)
+	var surface: MeshInstance3D = pres.draft_layer.drafts[op.id].get_child(0)
 	var colliders := surface.find_children("*", "StaticBody3D", true, false)
 	check("context-only Push makes a board, consumes the profile and syncs",
 		not push.busy() and op.distance == 6.25 and op.target.rect == "profile"
-		and not pres.drafts.has("profile") and profile_node.is_queued_for_deletion() and t.doc.seq == 1)
+		and not pres.draft_layer.drafts.has("profile") and profile_node.is_queued_for_deletion() and t.doc.seq == 1)
 	check("new draft is pickable with its vertices and edges installed together",
 		colliders.size() == 1 and colliders[0].get_meta("body_id") == board and colliders[0].collision_layer == 1
 		and ctx.model.triangles(board) == predicted and pres.body_verts[board] == Geo.unique_verts(predicted)
 		and pres.body_edges[board] == Geo.feature_edges(predicted))
-	var w: Dictionary = pres.op_waves[op.id]
+	var w: Dictionary = pres.waves.op_waves[op.id]
 	check("new draft owns the wave and records bounds", w.bodies == [board] and w.links[0][0] == surface
 		and w.links[0][1] == surface.get_child(0) and w.og == Geo.m2g(Vector3(4, 4, 6.25))
-		and pres.draft_tests.bounds[board] == [[0.0, 0.0, 0.0], [10.0, 10.0, 6.25]])
-	var root: Node = pres.drafts[op.id]
+		and pres.draft_layer.draft_tests.bounds[board] == [[0.0, 0.0, 0.0], [10.0, 10.0, 6.25]])
+	var root: Node = pres.draft_layer.drafts[op.id]
 	pres.settle_sync_drafts(doc.ops, {}, {})
-	check("confirmation frees the whole draft root", root.is_queued_for_deletion() and not pres.drafts.has(op.id))
+	check("confirmation frees the whole draft root", root.is_queued_for_deletion() and not pres.draft_layer.drafts.has(op.id))
 
 	var confirmed := MeshInstance3D.new()
 	confirmed.name = board
@@ -838,38 +839,38 @@ func _test_push() -> void:
 		profile.id = id
 		profile.plane = {"on": {"body": board, "normal": [0, 0, 1], "point": [0, 0, 6.25]}}
 		doc.ops.append(profile)
-		pres.register_rect(profile)
+		pres.profiles.register_rect(profile)
 		infer.hit.rect = id
 		push.click(Vector2.ZERO)
 		push.typed(str(distance))
 		var edit: Dictionary = t.doc.ops.back()
-		var patch: MeshInstance3D = pres.drafts[edit.id].get_child(0)
+		var patch: MeshInstance3D = pres.draft_layer.drafts[edit.id].get_child(0)
 		check("context-only %s edits the existing board and waves on its confirmed mesh" % id,
 			not edit.has("body") and edit.target == {"rect": id} and edit.distance == distance
-			and edit.get("through", false) == (distance < 0) and pres.op_waves[edit.id].links[0][0] == confirmed
+			and edit.get("through", false) == (distance < 0) and pres.waves.op_waves[edit.id].links[0][0] == confirmed
 			and patch.mesh.surface_get_material(0) == (scene.mat_cut if distance < 0 else scene.mat_draft)
 			and patch.find_children("*", "StaticBody3D", true, false).is_empty() and ctx.model.triangles(board) == predicted)
 
-	pres.draft_tests.reject_next = true
+	pres.draft_layer.draft_tests.reject_next = true
 	infer.hit.rect = ""; infer.hit.body = board
 	push.click(Vector2.ZERO); push.typed("1")
-	check("a face push leaves the profile rejection armed", pres.draft_tests.reject_next and t.doc.ops.back().target.has("face"))
+	check("a face push leaves the profile rejection armed", pres.draft_layer.draft_tests.reject_next and t.doc.ops.back().target.has("face"))
 	rect.id = "rejected-profile"
 	doc.ops.append(rect.duplicate(true))
-	pres.register_rect(rect)
+	pres.profiles.register_rect(rect)
 	infer.hit.rect = rect.id; infer.hit.body = ""; infer.hit.point.z = 0
 	push.click(Vector2.ZERO); push.typed("3")
 	var rejected: Dictionary = t.doc.ops.back()
-	var doomed: Node = pres.drafts[rejected.id]
-	check("only the submitted profile target changes on forced rejection", not pres.draft_tests.reject_next
-		and rejected.target == {"rect": "r_missing"} and not pres.drafts.has(rect.id))
-	pres.op_waves[rejected.id].state = "rejected"
+	var doomed: Node = pres.draft_layer.drafts[rejected.id]
+	check("only the submitted profile target changes on forced rejection", not pres.draft_layer.draft_tests.reject_next
+		and rejected.target == {"rect": "r_missing"} and not pres.draft_layer.drafts.has(rect.id))
+	pres.waves.op_waves[rejected.id].state = "rejected"
 	pres.settle_sync_drafts(doc.ops, {}, {})
-	check("the rejected draft survives confirmation until rollback", pres.drafts.has(rejected.id) and not doomed.is_queued_for_deletion())
+	check("the rejected draft survives confirmation until rollback", pres.draft_layer.drafts.has(rejected.id) and not doomed.is_queued_for_deletion())
 	t.doc.op_removed.connect(func(removed): pres.forget_op(removed, t.doc.ops, {}))
 	ctx.document.remove(rejected.id)
 	check("rollback removes the op, wave, draft root and all three prediction caches", ctx.document.op(rejected.id).is_empty()
-		and doomed.is_queued_for_deletion() and not pres.drafts.has(rejected.id) and not pres.op_waves.has(rejected.id)
+		and doomed.is_queued_for_deletion() and not pres.draft_layer.drafts.has(rejected.id) and not pres.waves.op_waves.has(rejected.id)
 		and not ctx.model.has_body(rejected.body) and not pres.body_edges.has(rejected.body) and not pres.body_verts.has(rejected.body))
 
 	# A multi-piece draft exercises replacement and verifies that caller-owned arrays remain snapshots.
@@ -880,8 +881,8 @@ func _test_push() -> void:
 	piece.tris[0] = Vector3.INF
 	wave.bodies.clear()
 	check("present_draft hides replaced meshes and attaches ordered pieces under one root",
-		not confirmed.visible and pres.drafts.replacement.get_child_count() == 2 and pres.op_waves.replacement.links.size() == 2
-		and ctx.model.triangles(board) == predicted and pres.op_waves.replacement.bodies == [board])
+		not confirmed.visible and pres.draft_layer.drafts.replacement.get_child_count() == 2 and pres.waves.op_waves.replacement.links.size() == 2
+		and ctx.model.triangles(board) == predicted and pres.waves.op_waves.replacement.bodies == [board])
 
 
 func _test_move() -> void:
@@ -908,17 +909,17 @@ func _test_move() -> void:
 			and mesh.surface_get_material(1).albedo_color.is_equal_approx(color)
 			and mesh.surface_get_array_len(1) == 6 and scene.overlay_lines.mesh.surface_get_array_len(0) == 28)
 	ctx.view.guides(Vector3.ZERO, 1, -1)
-	check("axis guide draws its 200 dashes", pres.guides.mesh.surface_get_array_len(0) == 800)
+	check("axis guide draws its 200 dashes", pres.guide_layer.guides.mesh.surface_get_array_len(0) == 800)
 	ctx.view.guides(Vector3.ZERO, -1, 1)
-	check("plane guide draws its grid", pres.guides.mesh.surface_get_array_len(0) == 104)
+	check("plane guide draws its grid", pres.guide_layer.guides.mesh.surface_get_array_len(0) == 104)
 	ctx.view.clear_guides()
-	check("clearing guides removes the guide mesh", pres.guides.mesh == null)
+	check("clearing guides removes the guide mesh", pres.guide_layer.guides.mesh == null)
 	ctx.view.dashed(PackedVector3Array([Vector3.ZERO, Vector3(100, 0, 0)]), Color(0.95, 0.72, 0.30))
 	check("dashed draws segments on presenter's dashed_lines node",
-		pres.dashed_lines.mesh != null and pres.dashed_lines.mesh.surface_get_array_len(0) == 4
-		and float(pres.dashed_lines.mesh.surface_get_material(0).get_shader_parameter("dash_px")) > 0.0)
+		pres.guide_layer.dashed_lines.mesh != null and pres.guide_layer.dashed_lines.mesh.surface_get_array_len(0) == 4
+		and float(pres.guide_layer.dashed_lines.mesh.surface_get_material(0).get_shader_parameter("dash_px")) > 0.0)
 	ctx.view.clear_dashed()
-	check("clearing dashed removes the dashed mesh", pres.dashed_lines.mesh == null)
+	check("clearing dashed removes the dashed mesh", pres.guide_layer.dashed_lines.mesh == null)
 
 	var confirmed := MeshInstance3D.new()
 	confirmed.name = "board"
@@ -933,16 +934,16 @@ func _test_move() -> void:
 	var op: Dictionary = t.doc.ops.back()
 	check("context-only Move replaces the board at its destination",
 		op.targets == ["board"] and not confirmed.visible and pres.body_tris.board[0] == Vector3.RIGHT * 10
-		and pres.op_waves[op.id].links[0][0] == pres.drafts[op.id].get_child(0))
+		and pres.waves.op_waves[op.id].links[0][0] == pres.draft_layer.drafts[op.id].get_child(0))
 
 	move.copy = true
 	move.click(Vector2.ZERO)
 	move.commit_move(Vector3.UP * 20, 2)
 	op = t.doc.ops.back()
-	var wave: Dictionary = pres.op_waves[op.id]
+	var wave: Dictionary = pres.waves.op_waves[op.id]
 	check("context-only copy array gives each copy a draft and ends the wave at the last offset",
 		op.new_ids.size() == 2 and wave.bodies == op.new_ids and wave.links.size() == 2
-		and wave.og == Geo.m2g(Vector3.UP * 40) and pres.draft_tests.bounds[op.new_ids[1]][0] == [10.0, 40.0, 0.0])
+		and wave.og == Geo.m2g(Vector3.UP * 40) and pres.draft_layer.draft_tests.bounds[op.new_ids[1]][0] == [10.0, 40.0, 0.0])
 
 	move.click(Vector2.ZERO)
 	move.commit_mirror(Vector3.ZERO, Vector3.RIGHT)
@@ -950,16 +951,16 @@ func _test_move() -> void:
 	check("context-only mirror copy reflects the board into its reserved body",
 		op.type == "mirror" and op.has("group") and op.targets == ["board"]
 		and pres.body_tris[op.new_ids[0]] == Geo.reflect_tris(pres.body_tris.board, Vector3.ZERO, Vector3.RIGHT)
-		and pres.op_waves[op.id].bodies == op.new_ids)
+		and pres.waves.op_waves[op.id].bodies == op.new_ids)
 
-	pres.body_cuts.board = [{"kind": "cut", "op": "hole", "lo": Vector3.ZERO, "hi": Vector3.ONE}]
+	pres.cuts.body_cuts.board = [{"kind": "cut", "op": "hole", "lo": Vector3.ZERO, "hi": Vector3.ONE}]
 	move.click(Vector2.ZERO)
 	move.commit_move(Vector3.RIGHT * 5, 2)
 	op = t.doc.ops.back()
-	wave = pres.op_waves[op.id]
-	var patch: MeshInstance3D = pres.drafts[op.id].get_child(0)
+	wave = pres.waves.op_waves[op.id]
+	var patch: MeshInstance3D = pres.draft_layer.drafts[op.id].get_child(0)
 	check("context-only cut array keeps its wave on the confirmed board and its edges",
-		op.cut == {"body": "board", "op": "hole"} and op.count == 2 and pres.drafts[op.id].get_child_count() == 2
+		op.cut == {"body": "board", "op": "hole"} and op.count == 2 and pres.draft_layer.drafts[op.id].get_child_count() == 2
 		and patch.mesh.surface_get_material(0) == scene.mat_cut and patch.get_child_count() == 1
 		and wave.body == "board" and wave.links.size() == 1 and wave.links[0][0] == confirmed
 		and wave.links[0][1] == edges and wave.og == Geo.m2g(Vector3.RIGHT * 10) and t.doc.seq == 4)
@@ -1053,12 +1054,12 @@ func _test_profile_contracts() -> void:
 			var draft_op := _build_contract_op(draft_id, contract, include_optional)
 			if op_type in ["line", "arc"]:
 				pres.profiles.register_line(draft_op)
-				var has_line := pres.drafts.has("line:" + draft_id)
-				var has_outline: bool = (not include_optional) or op_type != "line" or pres.drafts.has(draft_id)
+				var has_line := pres.draft_layer.drafts.has("line:" + draft_id)
+				var has_outline: bool = (not include_optional) or op_type != "line" or pres.draft_layer.drafts.has(draft_id)
 				check("H191: register_line draws %s %s op" % [tag, op_type], has_line and has_outline, draft_op)
 			else:
-				pres.register_rect(draft_op)
-				check("H191: register_rect draws %s %s op" % [tag, op_type], pres.drafts.has(draft_id), draft_op)
+				pres.profiles.register_rect(draft_op)
+				check("H191: register_rect draws %s %s op" % [tag, op_type], pres.draft_layer.drafts.has(draft_id), draft_op)
 
 	# 3. H192: Appearance builders (set_material, turn_grain) match their contracts.
 	var Appearance = load("res://appearance.gd")

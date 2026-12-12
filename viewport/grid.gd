@@ -1,8 +1,7 @@
 extends Node
 ## The ground grid and the axes (H487, P3 of docs/proposals/presenter-split.md), `m.pres.grid`: the grid shader quad,
 ## the model axes (solid positive, negative with gaps at round lengths, H440/H450), zoom (the grid's unit ladder and
-## fade follow the camera) and the negative axes' gap materials. Moved unchanged from presenter.gd (group b); the
-## presenter holds this node and forwards the public names.
+## fade follow the camera) and the negative axes' gap materials.
 
 const Units := preload("res://units.gd")
 const Geo := preload("res://tool_geometry.gd")
@@ -76,6 +75,8 @@ void fragment() {
 	ALPHA = a;
 }
 """
+
+signal snap_step_shown(step: float)
 
 var pres   # the presenter: m (line_scale, overlay_bias, current_units), lines, set_dash_zoom
 var grid_min_px := GRID_MIN_PX
@@ -188,7 +189,7 @@ func update_zoom(dist: float, vp_h: float, fov_deg: float, unit_spec: String = "
 		_grid_mat.set_shader_parameter("minor_mm", levels["minor_mm"])
 		_grid_mat.set_shader_parameter("major_mm", levels["major_mm"])
 		_grid_mat.set_shader_parameter("minor_fade", levels["minor_fade"])
-	pres.show_grid_step(levels["snap_mm"])   # grid snap follows the lines you can see (H439)
+	snap_step_shown.emit(levels["snap_mm"])   # grid snap follows the lines you can see (H439)
 	_axis_gap_levels = levels.merged({"ladder": Units.grid_ladder(spec)})
 	for mat in _axis_gap_mats: _set_axis_gaps(mat)
 	pres.set_dash_zoom(dist)

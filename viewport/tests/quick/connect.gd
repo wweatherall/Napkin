@@ -17,7 +17,7 @@ func _last_loft() -> Dictionary:
 
 func _seed(name: String, ops: Array) -> void:
 	await harness._fresh(name, ops)
-	m.pres.rebuild_rect_drafts(m.doc.ops, m.doc.consumed_rects())
+	m.pres.profiles.rebuild_rect_drafts(m.doc.ops, m.doc.consumed_rects())
 	await harness.get_tree().physics_frame
 
 

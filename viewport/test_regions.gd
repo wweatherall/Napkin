@@ -1,7 +1,7 @@
 extends SceneTree
 ## I51/P21: pure planar arrangement cases; optionally export predictions for the FreeCAD scenario.
 const Regions := preload("res://regions.gd")
-const Presenter := preload("res://presenter.gd")
+const Profiles := preload("res://profiles.gd")
 const Geo := preload("res://tool_geometry.gd")
 var passed := 0
 var failed := 0
@@ -60,7 +60,7 @@ func _arc_example() -> Dictionary:
 	var start := Vector3(850, 0, 20)
 	var mid := Vector3(870, 50, 20)
 	var end := Vector3(850, 100, 20)
-	var facets := Presenter.arc_points(start, mid, end)
+	var facets := Profiles.arc_points(start, mid, end)
 	check("arc facets use the circle's angular density", facets.size() == 17, facets.size())
 	var stock := tris(PackedVector3Array([Vector3(800, 0, 20), Vector3(900, 0, 20),
 		Vector3(900, 100, 20), Vector3(800, 100, 20)]), n)
@@ -81,7 +81,7 @@ func _arc_example() -> Dictionary:
 	check("both cell outlines follow every arc facet", shared_facets)
 	var inner_start := start + Vector3(0, 0.04, 0)
 	var inner_end := end - Vector3(0, 0.04, 0)
-	var inner_line := {"a": inner_start, "b": inner_end, "pts": Presenter.arc_points(inner_start, mid, inner_end)}
+	var inner_line := {"a": inner_start, "b": inner_end, "pts": Profiles.arc_points(inner_start, mid, inner_end)}
 	var unsnapped := Regions.find(stock, [inner_line], n, at)
 	inner_line.merge({"snap_start": true, "snap_end": true})
 	var snapped := Regions.find(stock, [inner_line], n, at)
@@ -94,7 +94,7 @@ func _arc_example() -> Dictionary:
 func _mixed_loop_examples() -> void:
 	var n := Vector3.BACK
 	# 1. Ground loop of 3 lines + 1 arc (arch/tombstone): 100x80 base + semicircle r=50
-	var arch_pts := Presenter.arc_points(Vector3(0, 80, 0), Vector3(50, 130, 0), Vector3(100, 80, 0))
+	var arch_pts := Profiles.arc_points(Vector3(0, 80, 0), Vector3(50, 130, 0), Vector3(100, 80, 0))
 	var arch_lines := [
 		{"a": Vector3(0, 0, 0), "b": Vector3(100, 0, 0)},
 		{"a": Vector3(100, 0, 0), "b": Vector3(100, 80, 0)},
@@ -111,8 +111,8 @@ func _mixed_loop_examples() -> void:
 		[arch_found.get("area", 0.0), arch_all.size()])
 
 	# 2. 2-arc lens: chord 100, sagitta 20 on both sides (r=72.5)
-	var top_arc := Presenter.arc_points(Vector3(0, 0, 0), Vector3(50, 20, 0), Vector3(100, 0, 0))
-	var bot_arc := Presenter.arc_points(Vector3(0, 0, 0), Vector3(50, -20, 0), Vector3(100, 0, 0))
+	var top_arc := Profiles.arc_points(Vector3(0, 0, 0), Vector3(50, 20, 0), Vector3(100, 0, 0))
+	var bot_arc := Profiles.arc_points(Vector3(0, 0, 0), Vector3(50, -20, 0), Vector3(100, 0, 0))
 	var lens_lines := [
 		{"a": Vector3(0, 0, 0), "b": Vector3(100, 0, 0), "pts": top_arc},
 		{"a": Vector3(0, 0, 0), "b": Vector3(100, 0, 0), "pts": bot_arc},
@@ -143,7 +143,7 @@ func _mixed_loop_examples() -> void:
 		{"a": Vector3(120, 120, 0), "b": Vector3(0, 120, 0)},
 		{"a": Vector3(0, 120, 0), "b": Vector3(0, 0, 0)},
 	]
-	var inner_arc := Presenter.arc_points(Vector3(40, 30, 0), Vector3(70, 60, 0), Vector3(40, 90, 0))
+	var inner_arc := Profiles.arc_points(Vector3(40, 30, 0), Vector3(70, 60, 0), Vector3(40, 90, 0))
 	var inner := [
 		{"a": Vector3(40, 30, 0), "b": Vector3(40, 90, 0)},
 		{"a": Vector3(40, 30, 0), "b": Vector3(40, 90, 0), "pts": inner_arc},

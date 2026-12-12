@@ -16,11 +16,11 @@ func _rows() -> Array:
 
 func _check_replayed_draft(label: String, board: String, op: Dictionary, gesture: PackedVector3Array, replay: Callable) -> void:
 	var presenter = m.pres
-	presenter._states.clear()
-	presenter._state_lru.clear()
+	presenter.board_view._states.clear()
+	presenter.board_view._state_lru.clear()
 	replay.call()
 	var id: String = op.get("id", "")
-	harness._ok(label, m.doc.ops.back() == op and presenter.drafts.has(id) and m.pres.op_waves.has(id)
+	harness._ok(label, m.doc.ops.back() == op and presenter.draft_layer.drafts.has(id) and m.pres.waves.op_waves.has(id)
 		and not gesture.is_empty() and presenter.body_tris.get(board) == gesture)
 	await harness._wait_wave()
 
@@ -53,7 +53,7 @@ func run() -> void:
 		m.doc.ops.size() == before + 1 and op.get("type") == "fillet" and op.get("targets", []).size() == 2 and is_equal_approx(float(op.get("radius", 0)), 5.0), op)
 	await harness._frames(1); await harness._shot("fillet_2_draft")
 	harness._ok("the list clears and the rounded draft shows at once",
-		_rows().is_empty() and m.pres.drafts.has(op.get("id", "")) and m.pres.body_tris[b1].size() > tris_before, [_rows(), m.pres.body_tris[b1].size()])
+		_rows().is_empty() and m.pres.draft_layer.drafts.has(op.get("id", "")) and m.pres.body_tris[b1].size() > tris_before, [_rows(), m.pres.body_tris[b1].size()])
 	await harness._wait_wave()
 	await harness._shot("fillet_3_freecad")
 	harness._ok("FreeCAD rounds the two edges", m.rejections.last_reject_note == "" and m.pres.body_tris[b1].size() > tris_before, m.rejections.last_reject_note)
@@ -190,7 +190,7 @@ func _chamfer_steps(tool, b1: String) -> void:
 			and is_equal_approx(float(op.get("size", 0)), float(c[0].split(",")[0])) and op.get("kind", "") == want.get("kind", "")
 			and is_equal_approx(float(op.get("size2", 0)), want.get("size2", 0.0)) and not op.has("flip"), op)
 		await harness._frames(1)
-		harness._ok("the bevelled draft shows at once", m.pres.drafts.has(op.get("id", "")) and m.pres.body_tris[b1].size() > tris_before, m.pres.body_tris[b1].size())
+		harness._ok("the bevelled draft shows at once", m.pres.draft_layer.drafts.has(op.get("id", "")) and m.pres.body_tris[b1].size() > tris_before, m.pres.body_tris[b1].size())
 		var corner := Vector3(float(c[0].split(",")[0]), float(c[0].split(",")[0]), 18.0)       # where the top face's new corner is
 		harness._ok("the draft's top face is cut back by the first distance (%s)" % c[2],
 			Array(m.pres.body_tris[b1]).any(func(p): return p.distance_to(corner) < 0.01), corner)
@@ -260,7 +260,7 @@ func _edit_afterwards_steps(tool, b1: String) -> void:
 	var pe_op: Dictionary = doc.ops.back() if doc.ops.size() > before else {}
 	var rad_row2: Node = panel.values_box.find_child("value_fillet1_radius", true, false)
 	var rad_input2: LineEdit = rad_row2.find_child("input", true, false) if rad_row2 != null else null
-	var radii_after_pe: Array = pres.body_fillets.get(b1, []).map(func(f): return roundf(float(f.get("radius", 0.0))))
+	var radii_after_pe: Array = pres.cuts.body_fillets.get(b1, []).map(func(f): return roundf(float(f.get("radius", 0.0))))
 	harness._ok("Properties Radius edit sends property_edit and updates Fillet to 6 mm",
 		doc.ops.size() == before + 1 and pe_op.get("type") == "property_edit" and pe_op.get("property") == "Radius"
 		and rejections.last_reject_note == "" and rad_input2 != null and rad_input2.text.contains("6")
@@ -280,9 +280,9 @@ func _edit_afterwards_steps(tool, b1: String) -> void:
 	await harness._frames(1)
 	harness._ok("re-filleting a rounded edge shows the new draft at once",
 		doc.ops.size() == before + 1 and split_op.get("type") == "fillet"
-		and is_equal_approx(float(split_op.get("radius", 0)), 10.0) and pres.drafts.has(split_op.get("id", "")), split_op)
+		and is_equal_approx(float(split_op.get("radius", 0)), 10.0) and pres.draft_layer.drafts.has(split_op.get("id", "")), split_op)
 	await harness._wait_wave()
-	var radii_after_split: Array = pres.body_fillets.get(b1, []).map(func(f): return roundf(float(f.get("radius", 0.0))))
+	var radii_after_split: Array = pres.cuts.body_fillets.get(b1, []).map(func(f): return roundf(float(f.get("radius", 0.0))))
 	radii_after_split.sort()
 	harness._ok("FreeCAD splits the rounded edge to 10 mm while the other three stay 6 mm",
 		rejections.last_reject_note == "" and radii_after_split == [6.0, 6.0, 6.0, 10.0],

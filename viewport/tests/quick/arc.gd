@@ -41,21 +41,21 @@ func run() -> void:
 	await harness._wait_confirm()
 	m.undo()
 	await harness._wait_confirm()
-	harness._ok("arc undo removes draft and snap geometry", presenter.profiles.drawing(id).is_empty() and not presenter.drafts.has("line:" + id))
-	presenter._states.clear()
-	presenter._state_lru.clear()
+	harness._ok("arc undo removes draft and snap geometry", presenter.profiles.drawing(id).is_empty() and not presenter.draft_layer.drafts.has("line:" + id))
+	presenter.board_view._states.clear()
+	presenter.board_view._state_lru.clear()
 	m.redo()
 	harness._ok("Arc immediately replays its faceted drawing on a cache-miss redo",
-		drawing.get("segments", []).size() > 2 and replayed == [drawing] and presenter.drafts.has("line:" + id))
+		drawing.get("segments", []).size() > 2 and replayed == [drawing] and presenter.draft_layer.drafts.has("line:" + id))
 	await harness._wait_confirm()
 	m.undo()
 	await harness._wait_confirm()
-	presenter._states.clear()
-	presenter._state_lru.clear()
+	presenter.board_view._states.clear()
+	presenter.board_view._state_lru.clear()
 	replayed.clear()
 	m.restore_history(id)
 	harness._ok("Model history immediately replays the Arc drawing",
-		not drawing.is_empty() and replayed == [drawing] and presenter.drafts.has("line:" + id))
+		not drawing.is_empty() and replayed == [drawing] and presenter.draft_layer.drafts.has("line:" + id))
 	document.predictions_restored.disconnect(watch)
 	await harness._wait_confirm()
 	var midpoint := _xyz(arc.mid)
@@ -178,13 +178,13 @@ func _rounded_corner() -> void:
 	await harness._push(corner_hit, Vector3(5, 5, 0), "-20")
 	var cut: Dictionary = m.doc.ops.back()
 	harness._ok("corner Push/Pull immediately drafts a through-cut of the bounded cell",
-		cut.get("through", false) and cut.target.has("region") and m.pres.drafts.has(cut.id), cut)
+		cut.get("through", false) and cut.target.has("region") and m.pres.draft_layer.drafts.has(cut.id), cut)
 	await harness._wait_wave()
 	var body: Dictionary = harness._bodies().get(harness.id("b1"), {})
 	var native := (600.0 * 400.0 * 20.0 - float(body.get("volume_mm3", 0.0))) / 20.0
 	harness._ok("viewport corner area agrees with the confirmed FreeCAD mesh volume",
 		absf(native - 2500.0 * (1 - PI / 4)) < 0.01 and absf(predicted - native) < 5.0
-		and m.pres.body_tris.has(harness.id("b1")) and not m.pres.drafts.has(cut.id), [predicted, native])
+		and m.pres.body_tris.has(harness.id("b1")) and not m.pres.draft_layer.drafts.has(cut.id), [predicted, native])
 
 
 func _angled_corner() -> void:
@@ -252,14 +252,14 @@ func _ground_mixed_loop() -> void:
 	await harness._click_at(Vector3(100, 0, 0))
 	await harness._click_at(Vector3(100, 80, 0))
 	await harness._key(KEY_ESCAPE)
-	harness._ok("open 3-line chain on ground has no closed-loop fill yet", not m.pres.drafts.has("line:loops"))
+	harness._ok("open 3-line chain on ground has no closed-loop fill yet", not m.pres.draft_layer.drafts.has("line:loops"))
 	await harness._key(KEY_A)
 	await harness._click_at(Vector3(0, 80, 0))
 	await harness._click_at(Vector3(100, 80, 0))
 	await harness._drag_to(Vector3(50, 125, 0), 4)
 	await harness._type("50\n")
 	await harness._wait_confirm()
-	harness._ok("closing a ground loop with an arc shows a closed-loop face fill", m.pres.drafts.has("line:loops"))
+	harness._ok("closing a ground loop with an arc shows a closed-loop face fill", m.pres.draft_layer.drafts.has("line:loops"))
 	await harness._key(KEY_P)
 	await harness._drag_to(Vector3(50, 50, 0), 6)
 	var hover: Dictionary = m.tools.push.hover
@@ -280,7 +280,7 @@ func _ground_mixed_loop() -> void:
 
 func _corner_arc_guides_check() -> void:
 	await harness._drag_to(Vector3(100, 100, 20), 4)
-	var mesh: Mesh = m.pres.dashed_lines.mesh if m.pres.dashed_lines != null else null
+	var mesh: Mesh = m.pres.guide_layer.dashed_lines.mesh if m.pres.guide_layer.dashed_lines != null else null
 	var mat: ShaderMaterial = mesh.surface_get_material(0) if mesh != null else null
 	var segs: PackedVector3Array = m.tools.arc._corner_arc_guides(
 		m.pres.body_tris.get(harness.id("b1"), PackedVector3Array()), Vector3(100, 100, 20), Vector3(0, 0, 1), harness.id("b1"))
@@ -294,20 +294,20 @@ func _corner_arc_guides_check() -> void:
 		and has_600 and has_400, [segs, mat.get_shader_parameter("color") if mat != null else null])
 	await harness._key(KEY_A)
 	await harness._drag_to(Vector3(110, 100, 20), 2)
-	harness._ok("Centre mode hides corner-arc guide lines", m.pres.dashed_lines.mesh == null)
+	harness._ok("Centre mode hides corner-arc guide lines", m.pres.guide_layer.dashed_lines.mesh == null)
 	await harness._key(KEY_A)
 	await harness._drag_to(Vector3(100, 100, 20), 2)
-	harness._ok("returning to 2-Point mode restores corner-arc guide lines", m.pres.dashed_lines.mesh != null)
+	harness._ok("returning to 2-Point mode restores corner-arc guide lines", m.pres.guide_layer.dashed_lines.mesh != null)
 	await harness._drag_to(Vector3(50, 0, 10), 4)
-	harness._ok("side face (y = 0) of the same board hides corner-arc guide lines", m.pres.dashed_lines.mesh == null)
+	harness._ok("side face (y = 0) of the same board hides corner-arc guide lines", m.pres.guide_layer.dashed_lines.mesh == null)
 	await harness._view(Vector3(50, 500, 20), -30, -50, 0.65)
 	await harness._drag_to(Vector3(50, 500, 20), 4)
-	harness._ok("another board's top hides corner-arc guide lines", m.pres.dashed_lines.mesh == null)
+	harness._ok("another board's top hides corner-arc guide lines", m.pres.guide_layer.dashed_lines.mesh == null)
 	await harness._view(Vector3(55, 55, 20), -30, -50, 0.65)
 	m.undo()
 	await harness._frames(2)
 	await harness._drag_to(Vector3(100, 100, 20), 2)
-	harness._ok("after undo of the corner arc there are no corner-arc guide lines", m.pres.dashed_lines.mesh == null)
+	harness._ok("after undo of the corner arc there are no corner-arc guide lines", m.pres.guide_layer.dashed_lines.mesh == null)
 	m.redo()
 	await harness._frames(2)
 	await harness._wait_confirm()

@@ -1,8 +1,6 @@
 extends RefCounted
 ## Drafts (H489, P5 of docs/proposals/presenter-split.md), `m.pres.draft_layer`: what a gesture draws before FreeCAD
-## answers, its wave and its tie, and the replay of remembered predictions (restore_predictions). Moved unchanged from
-## presenter.gd (group d); the presenter forwards the public names (`drafts`, `draft_tests`, `present_draft`,
-## `draw_prediction`, `restore_predictions`). `reconcile()` reads `bodies`.
+## answers, its wave and its tie, and the replay of remembered predictions. BoardView reconciles against `bodies`.
 
 const Geo := preload("res://tool_geometry.gd")
 const MismatchLog := preload("res://mismatch_log.gd")
@@ -61,8 +59,8 @@ func _draw_prediction(op: Dictionary, prediction: Dictionary, drawing_transforms
 
 
 func restore_predictions(steps: Array, state_key: String, prefix_key: String) -> void:
-	var remembered: bool = pres.show_state(state_key)
-	if not remembered: pres.show_state(prefix_key)
+	var remembered: bool = pres.board_view.show_state(state_key)
+	if not remembered: pres.board_view.show_state(prefix_key)
 	var drawing_transforms := {}
 	for step in steps:
 		# A remembered FreeCAD export contains boards. Drawing and guide drafts still need their predictions.
@@ -111,7 +109,7 @@ func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 			for old in pres.m.bodies_root.find_children(id, "MeshInstance3D", true, false):
 				old.visible = false
 
-	if op.type == "solid": pres.reconcile()
+	if op.type == "solid": pres.board_view.reconcile()
 	if op.type in ["push_pull", "new_board"] and not op.target.has("region"): pres.profiles.drop_draft(op.target.get("rect", ""))
 	var wave_bodies: Array = wave.bodies
 	pres.waves.begin_wave(op.id, wave.origin, wave.tris, wave.is_new, wave_bodies[0] if op.type in ["push_pull", "new_board", "resize_stock"] or op.has("cut") else wave_bodies)

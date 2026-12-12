@@ -88,7 +88,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H491 | medium | In progress (codex since 22:01) | Window cleanup 4, P7: presenter.gd becomes the composition root, its forwarders retire | [H491](docs/handoff/H491-presenter-p7-composition-root.md) |  |
 | H497 | large | Queued | Worker kinds, column 5: naming, Properties, export and visibility ask how a board is shown | [H497](docs/handoff/H497-kinds-col5-naming.md) | H503 |
 | H502 | small | **Ready** | Worker feedback digest: 11 entries | [H502](docs/handoff/H502-feedback-digest.md) |  |
 | H503 | medium | Bake-off: build 1 of 2 | Polar rows: Delete and Make Unique work on every board of the row | [H503](docs/handoff/H503-polar-rows-delete-unique.md) |  |

@@ -1103,3 +1103,7 @@
 ### 2026-12-11 21:45 — H496 (claude, 69bb332c-22f2-405d-bd9b-c4a93b533610, first submit)
 - **How was working on this job in our code base?** The column table in worker-kinds.md and H495's compare probe made this quick to start. The brief listed fillet.py from the proposal's grep count, but none of its 14 matches is about a board, so 'the count goes down in each file' couldn't honestly hold there.
 - **Any improvements you can think of?** count_kind_tests.py could count board and row kinds apart from feature and geometry types (Pad, Pocket, GeomPlane), so a column's number shows what is really left. compare.py could compare the old commit with itself as well and print only what goes beyond that noise.
+
+### 2026-12-11 22:28 — H491 (codex, 01a26869-a0d1-7773-bda1-c15eb22de4aa, first submit)
+- **How was working on this job in our code base?** Moving callers one owner at a time made the changes reviewable. The ordered reconciliation checks protected the drawing sequence, and the standalone parser caught a Godot resource leak before the UI tests.
+- **Any improvements you can think of?** For facade retirements, include dynamic receiver names such as _presenter in the caller inventory and list the resulting production and test files in Touches. Keep the claiming-commit recordings as a comparison target when the checked-in references already differ.
