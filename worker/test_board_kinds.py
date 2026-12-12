@@ -1,4 +1,4 @@
-"""H481, H492, H493, H494: every board kind and row kind answers the questions callers ask of it (worker-kinds.md).
+"""H481, H492, H493, H494, H495: every board kind and row kind answers the questions callers ask of it (worker-kinds.md).
 
 A kind that doesn't answer fails here, loudly, not silently inside a model. Plain objects stand in for FreeCAD's."""
 import os
@@ -7,8 +7,8 @@ from types import SimpleNamespace as NS
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_load  # noqa: F401
-from board_kinds import (ArrayMember, BoardRef, DETACH_PLANS, GHOSTS, HOLDER_TYPES, NOT_A_ROW, ROW_ANSWERS, STEPS,
-                         UNIQUE_PLANS, RowAnswers, board_kind, is_native_row, is_row, row_answers, row_kind)
+from board_kinds import (ArrayMember, BoardRef, DELETE_PLANS, DETACH_PLANS, GHOSTS, HOLDER_TYPES, NOT_A_ROW, ROW_ANSWERS,
+                         STEPS, UNIQUE_PLANS, RowAnswers, board_kind, is_native_row, is_row, row_answers, row_kind)
 from common import OpError
 from model import Model
 
@@ -155,6 +155,42 @@ holders = [NS(TypeId=t) for t in HOLDER_TYPES]
 held = BoardRef(None, NS(TypeId="PartDesign::Body", InList=[NS(TypeId="App::Link"), *holders, NS(TypeId="Part::Cut")]))
 check("a board's holders are its groups and components", held.holders == holders, held.holders)
 check("a loose board has no holder", BoardRef(None, NS(TypeId="PartDesign::Body", InList=[])).holders == [])
+
+# The assemblies among them: a plain folder and a component's definition part are holders, not assemblies.
+assembly, component = (NS(TypeId=t, SSRole="assembly") for t in HOLDER_TYPES)
+held = BoardRef(None, NS(InList=[NS(TypeId="App::DocumentObjectGroup"), assembly,
+                                 NS(TypeId="App::Part", SSRole="component-definition"), component]))
+check("a board's assemblies leave out folders and definitions", held.assemblies == [assembly, component], held.assemblies)
+
+# Delete: every kind names its method, and the op calls the one it names.
+check("every board kind has a delete plan", set(DELETE_PLANS) == set(KINDS))
+for obj in (plain.obj, link.obj, mirror.obj, *(station(k) for k in ("linear", "ortho", "point", "polar", "polar_link"))):
+    ref = BoardRef(None, obj)
+    expect = "_delete_station" if ref.is_station else "_delete_board"
+    calls = []
+    model = NS(bodies=lambda o=obj: {"b1": o}, board=lambda t, r=ref: r, forget_drawing_outlines=lambda drawings: None,
+               doc=NS(recompute=lambda: None), remove_unneeded=lambda: None)
+    setattr(model, expect, lambda r, targets: calls.append(r) or {})
+    Model.op_delete(model, {"targets": ["b1"]})
+    check(f"{ref.kind} is deleted by {expect}", callable(getattr(Model, expect, None)) and calls == [ref], calls)
+saved_link = DELETE_PLANS.pop("link")
+try:
+    link.delete_plan
+    check("a board kind with no delete plan raises", False)
+except KeyError:
+    check("a board kind with no delete plan raises", True)
+finally:
+    DELETE_PLANS["link"] = saved_link
+
+# What goes with the last thing that used it, and what stays.
+for kind in ROW_ANSWERS:
+    check(f"an unused {kind} row {'stays' if ROW_ANSWERS[kind].native else 'goes'}",
+          Model._removable(NS(TypeId="App::FeaturePython", **vars(row(kind)))) == (not ROW_ANSWERS[kind].native))
+for label, obj, goes in (("board", plain.obj, False), ("assembly", assembly, False), ("component", component, False),
+                         ("row's host Body", NS(TypeId="PartDesign::Body", SSRole="pattern-host"), False),
+                         ("folder", NS(TypeId="App::DocumentObjectGroup"), False), ("definition", definition.obj, True),
+                         ("feature", NS(TypeId="PartDesign::Pad"), True)):
+    check(f"an unused {label} {'goes' if goes else 'stays'}", Model._removable(obj) == goes)
 
 print(f"BOARD KINDS TESTS: {passed} passed, {failed} failed", flush=True)
 sys.exit(1 if failed else 0)
