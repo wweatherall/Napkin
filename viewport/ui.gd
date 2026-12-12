@@ -351,7 +351,7 @@ func _make_export_button(row: Control) -> void:
 	export_arrow.theme_type_variation = "SegmentArrow"
 	export_arrow.focus_mode = Control.FOCUS_NONE
 	export_arrow.set_meta("icon_scale", 0.45)
-	set_button_face(export_arrow, "arrow_down", "Export options", "Export: Drawing and cut list, 3D print")
+	set_button_face(export_arrow, "arrow_down", "Export options", "Export: Drawing and cut list, 3D print, 3D model for a browser")
 	export_arrow.pressed.connect(open_export_menu)
 	group.add_child(export_arrow)
 	row.add_child(group)

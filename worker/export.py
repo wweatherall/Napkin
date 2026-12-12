@@ -3,7 +3,7 @@
 `board_mesh_file` writes `meshes/<board>-<key>.bin`, the key a hash of the contents (packed pos, normal, edges, corners; change with
 `board_view.gd:_build_board`). `write_glb` skips hidden boards and writes PBR base-colour materials plus custom
 material/node extras (`grain_zup`, `across_zup`) for a Blender consumer.
-Entry points: mesh_of, board_mesh_file, ghost_mesh_file (T312), write_glb, write_step, cuts_of, fillets_of, add_drawing_page, drawing_sources."""
+Entry points: write_web_model (H508), mesh_of, board_mesh_file, ghost_mesh_file (T312), write_glb, write_step, cuts_of, fillets_of, add_drawing_page, drawing_sources."""
 import FreeCAD as App
 import Part
 import hashlib
@@ -507,6 +507,52 @@ def write_3mf(model, path, targets=None):
     finally:
         App.closeDocument(scratch.Name)
     return made
+
+
+# ---------- a 3D model a browser can open (H508) ----------
+WEB_VIEWER = os.path.join(HERE, "web_viewer", "model-viewer.min.js")    # Google's <model-viewer> (Apache-2.0), kept in the repo
+
+
+def write_web_model(model, folder, title):
+    """A folder with model.glb (write_glb: the boards, their wood colours) and an index.html that shows it: orbit, zoom.
+    Works offline from file://: Chrome refuses module scripts and fetches from file://, so index.html carries the viewer's
+    script and the model inline; model.glb stays beside it for anything else. Returns the number of boards in the glb."""
+    import base64
+    import html
+    os.makedirs(folder, exist_ok=True)
+    glb = os.path.join(folder, "model.glb")
+    write_glb(model, glb)
+    data = open(glb, "rb").read()
+    count = len(json.loads(data[20:20 + struct.unpack("<I", data[12:16])[0]]).get("nodes", []))
+    if not count:
+        raise ValueError("no boards to show")
+    script = open(WEB_VIEWER, encoding="utf-8").read().replace("</script", "<\\/script")
+    page = _WEB_PAGE.replace("{title}", html.escape(title)).replace("{count}", "%d board%s" % (count, "" if count == 1 else "s")) \
+        .replace("{glb}", base64.b64encode(data).decode()).replace("{script}", script)
+    tmp = os.path.join(folder, ".index.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(page)
+    os.replace(tmp, os.path.join(folder, "index.html"))
+    import shutil
+    shutil.copy(os.path.join(HERE, "web_viewer", "LICENSE-model-viewer.txt"), folder)
+    return count
+
+
+_WEB_PAGE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{title}</title>
+<style>html,body{margin:0;height:100%;background:#eceae4;font:14px -apple-system,sans-serif;color:#2d3037}
+model-viewer{width:100%;height:100%;--poster-color:transparent}
+p{position:fixed;left:12px;bottom:10px;margin:0;opacity:.7}</style></head><body>
+<model-viewer id="m" alt="{title}" camera-controls touch-action="pan-y" shadow-intensity="1" exposure="1"
+  environment-image="neutral" interaction-prompt="none"></model-viewer>
+<p>{title}: {count}. Drag to orbit, scroll to zoom, shift-drag to pan.</p>
+<script type="module">{script}</script>
+<script type="module">
+const b = Uint8Array.from(atob("{glb}"), c => c.charCodeAt(0));
+document.getElementById("m").src = URL.createObjectURL(new Blob([b], {type: "model/gltf-binary"}));
+</script></body></html>
+"""
 
 
 # ---------- TechDraw page ----------
