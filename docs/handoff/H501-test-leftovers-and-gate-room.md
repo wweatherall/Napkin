@@ -1,6 +1,6 @@
 ### H501 — Tooling: test runs clean up their FreeCAD and Godot processes, and the gate gets the machine to itself
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: small, claude
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: small, claude
 
 Kind: tooling
 Brief effort: files_read=1 questions=0 revisions=0 full=false
