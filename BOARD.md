@@ -88,13 +88,13 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H514 | small | In progress (codex since 13:28) | Worker feedback digest: 10 entries | [H514](docs/handoff/H514-feedback-digest.md) |  |
+| H514 | small | **Done**: for review (codex) | Worker feedback digest: 10 entries | [H514](docs/handoff/H514-feedback-digest.md) |  |
 | H515 | small | **Ready** | Measure: what the presenter split and worker kinds bought (rerun H477) | [H515](docs/handoff/H515-measure-after-migration.md) |  |
-| H516 | medium | **Ready** | Rows: the Delete, Make Unique and fit bugs the worker-kinds comparisons found | [H516](docs/handoff/H516-row-delete-unique-leftovers.md) |  |
+| H516 | medium | In progress (codex since 13:35) | Rows: the Delete, Make Unique and fit bugs the worker-kinds comparisons found | [H516](docs/handoff/H516-row-delete-unique-leftovers.md) |  |
+| H517 | medium | **Ready** | One place per value: the Tunables table and follow-ups keep themselves | [H517](docs/handoff/H517-one-place-per-value.md) |  |
 
 <!-- end of job table -->
 
-Done since the board started: H033 (T74 + T77), H034 (T76), H035 (T44), T56 (startup report), H036 (T75), H037 (T54), H038 (T78), H039 (T80), H040 (T33), H043 (T85), H044 (T58), H042 (T70), H041 (T81, Circle), H045 (T86), H047 (T88 spec), H048 (T79), H051 (T88 step 0), H049 (T90), H056 (T94), H058 (T96), H054 (T92), H055 (T93), H053 (T91).
 
 ## Notes
 
