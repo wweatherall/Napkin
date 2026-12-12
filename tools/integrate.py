@@ -667,7 +667,7 @@ def review(root, jid, out=print):
         out(f"brief: {rel}")
         m = RESPONSE_HEADING.search(text)
         if not m:   # some workers write a bare "Response: ..." line after the brief: take the last one
-            m = ([None] + list(re.finditer(r"(?m)^Response:", text)))[-1]
+            m = ([None] + list(re.finditer(r"(?m)^Response\b", text)))[-1]
         out("-- response --")
         out(text[m.start():].rstrip() if m else "(no Response section)")
         out("-- to read --")
