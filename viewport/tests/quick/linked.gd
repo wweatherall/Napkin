@@ -64,10 +64,10 @@ func _outside_stack() -> void:
 	var third := harness.id("b3")
 	await harness._view(Vector3(200, 25, 18), -25, -55, 0.7)
 	await harness._rect(Vector3(172, 12, 18), Vector3(192, 32, 18), "20,20")
-	await harness._push(Vector3(182, 22, 18), Vector3(182, 22, 30), "12", true)
+	await harness._push(Vector3(182, 22, 18), Vector3(182, 22, 30), "12")
 	await harness._wait_wave()
 	var piece: String = m.doc.ops.back().get("body", "")
-	harness._ok("A52 Option adds one separate piece at the picked second station",
+	harness._ok("A52 adds one separate piece at the picked second station",
 		harness._shown_ids().size() == 5 and harness._bodies().get(piece, {}).get("volume_mm3", 0.0) == 4800.0
 		and m.sel.body_row.get(piece, "") == first and m.doc.ops.back().get("outside", false), m.doc.ops.back())
 	await harness._view(Vector3(350, 25, 18), -25, -55, 0.7)

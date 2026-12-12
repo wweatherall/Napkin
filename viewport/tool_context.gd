@@ -286,6 +286,34 @@ class SelectionCapability extends _Capability:
 	func assembly_of(body: String) -> String:
 		return String(_sel.body_assembly.get(body, ""))
 
+	func has_siblings(board: String) -> bool:
+		return not _sel.siblings_of(board).is_empty()
+
+	func attached_descendants(sources: Array) -> Array:
+		var children := {}
+		for board in _sel.shown_boards:
+			if board.has("support"):
+				if not children.has(board.support): children[board.support] = []
+				children[board.support].append(board.id)
+		# A newly pulled piece can still be waiting for its first worker answer.
+		for i in range(_sel.doc.ops.size() - 1, -1, -1):
+			var op: Dictionary = _sel.doc.ops[i]
+			if _sel.doc.confirmed_ids.has(op.id): break
+			if op.type == "new_board" and op.has("support"):
+				# A Draft array station owns the placement of pieces added inside its component.
+				var assembly: String = op.get("assembly", "")
+				if _sel.assembly_kind.get(assembly) == "component" and _sel.members_of(assembly).any(
+						func(id): return _sel.body_row.get(id, "") != ""): continue
+				if not children.has(op.support): children[op.support] = []
+				children[op.support].append(op.body)
+		var moving := sources.duplicate()
+		var cursor := 0
+		while cursor < moving.size():
+			for child in children.get(moving[cursor], []):
+				if not moving.has(child): moving.append(child)
+			cursor += 1
+		return moving.slice(sources.size())
+
 	func members_of(assembly: String) -> Array:
 		return _sel.members_of(assembly).duplicate()
 

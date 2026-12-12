@@ -363,6 +363,47 @@ class PushActions:
             start = x * min(p.dot(x) for p in pts) + y * min(p.dot(y) for p in pts) + n * pts[0].dot(n)
         return App.Placement(start, rotation_from(x, y, n))
 
+    @staticmethod
+    def face_support(obj):
+        if (obj.TypeId == "PartDesign::Body" and getattr(obj, "MapMode", "") == "FlatFace"
+                and getattr(obj, "AttachmentSupport", None)):
+            support = obj.AttachmentSupport[0][0]
+            if getattr(support, "BodyId", ""):
+                return support
+        return None
+
+    def move_attached_piece(self, obj, turn, moving_names):
+        """Apply a world motion through the attachment offset, once per selected chain."""
+        support = self.face_support(obj)
+        if support is None:
+            return False
+        while support is not None:
+            if support.Name in moving_names:
+                return True
+            support = self.face_support(support)
+        world = obj.getGlobalPlacement()
+        obj.AttachmentOffset = obj.AttachmentOffset.multiply(world.inverse()).multiply(turn).multiply(world)
+        return True
+
+    def attach_pulled_piece(self, piece, source, profile, normal, pose):
+        """Pick by overlap in the drawing plane. FreeCAD maintains the resulting subelement link."""
+        candidates = []
+        for index, face in enumerate(self.world_shape(source).Faces, 1):
+            if not isinstance(face.Surface, Part.Plane) or face.normalAt(0, 0).dot(normal) < NORMAL_TOL:
+                continue
+            if abs((face.CenterOfMass - profile.CenterOfMass).dot(normal)) <= TOL:
+                overlap = face.common(profile).Area
+                if overlap > TOL * TOL:
+                    candidates.append((overlap, index))
+        if not candidates:
+            raise OpError("the drawn profile no longer overlaps its support face", about=[source.BodyId])
+        index = max(candidates)[1]
+        piece.addExtension("Part::AttachExtensionPython")
+        piece.AttachmentSupport = [(source, f"Face{index}")]
+        piece.MapMode = "FlatFace"
+        self.doc.recompute()
+        piece.AttachmentOffset = piece.getGlobalPlacement().inverse().multiply(pose)
+
     def _new_board_op(self, op):
         """Create a new board from a profile or region, optionally fitted to another board (I74)."""
         d = float(op["distance"])
@@ -382,6 +423,12 @@ class PushActions:
         if group and not on:
             raise OpError("a new component needs the board the shape was drawn on")
         near = self._component_origin(op, on) if on and (group or op.get("assembly")) else None
+        support = op.get("support")
+        if support:
+            if on != support or group or outside is not None or d < 0:
+                raise OpError("a separate piece needs the face it was drawn on", about=[support])
+            if near is None:
+                near = self.board_position(self.body(on))
         if near is not None and geom and geom[0] == "rect":
             geom = self._rect_from_corner(geom, near)
         # A47: the board holds its whole pose (where the drawing started, which way it faces); the drawing sits
@@ -445,6 +492,7 @@ class PushActions:
             if asm is None:
                 raise OpError(f"unknown assembly '{assembly}'", about=[assembly])
             if is_array_assembly(asm):
+                support = None  # the station frame places this piece (T20)
                 arr = asm.arr
                 entries = self.draft_entries(arr)
                 for e in entries:
@@ -458,7 +506,10 @@ class PushActions:
                 self._set_draft_entries(arr, entries)
             else:
                 asm.addObject(c)
-                self.bind_assembly_member(c, asm)
+                if not support:
+                    self.bind_assembly_member(c, asm)
+        if support:
+            self.attach_pulled_piece(c, self.body(on), world_face, n, pose)
         self.doc.recompute()
         if not self.world_shape(c).Solids:
             raise OpError("the push didn't make a solid")

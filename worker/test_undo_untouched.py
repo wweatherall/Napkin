@@ -121,4 +121,28 @@ with tempfile.TemporaryDirectory(prefix="napkin-undo-untouched-", dir=os.environ
     finally:
         s.close()
 
+# A61: a native attachment is restored by a FreeCAD transaction undo.
+profile = OPS[:3]
+pull = dict(id="pulled", type="new_board", target=dict(rect="r_cut"), distance=15, body="piece", support="b1")
+move = dict(id="shifted", type="move", targets=["b1"], vector=[30, 10, 5])
+s = Session(None)
+try:
+    s.sync(profile + [pull, move])
+    for label, ops in [("source move", profile + [pull]), ("face pull", profile)]:
+        how, _ = s.sync(ops)
+        reference = Session(None)
+        try:
+            reference.sync(ops)
+            check(f"undo {label} matches a fresh model", how == "undid 1, applied 0"
+                  and board_snapshot(s) == board_snapshot(reference), (how, board_snapshot(s)))
+            if label == "source move":
+                check("undo source move preserves the native face attachment",
+                      s.model.face_support(s.model.body("piece")) == s.model.body("b1"))
+            else:
+                check("undo face pull restores the source drawing", s.model.rect_obj("r_cut") is not None)
+        finally:
+            reference.close()
+finally:
+    s.close()
+
 sys.exit(checks.done())

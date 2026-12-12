@@ -116,7 +116,7 @@ const ALLOW := {
 			 "grid_enabled", "grid_step", "snap_radius"],
 	"model": ["body_ids", "drawing_ids", "drawing", "has_body", "triangles", "face_at", "adjacent_faces", "profile", "stock_frame", "unit_triangles", "cut_at",
 			  "cut_triangles", "circle_geometry", "polygon_geometry", "lines_on", "drawn_region", "board_name", "edges", "fillets", "face_triangles", "face_edges", "active_fits"],
-	"selection": ["ids", "edges", "faces", "set_parts", "entered_board", "context", "assembly_of", "members_of", "unit_of", "in_context", "is_hidden",
+	"selection": ["ids", "edges", "faces", "set_parts", "entered_board", "context", "assembly_of", "members_of", "has_siblings", "attached_descendants", "unit_of", "in_context", "is_hidden",
 				  "context_assembly", "outside_push_scope", "cut_reach", "edit_blocked", "set_ids", "enter", "leave"],
 	"document": ["next_id", "op", "is_last", "append", "begin_amend", "remove", "sync"],
 	"view": ["preview", "mirror_preview", "clear_preview", "marker", "hide_marker", "guides", "clear_guides",
@@ -238,6 +238,16 @@ func _initialize() -> void:
 	check("model.unit_triangles is a snapshot from its presenter owner", pres.body_tris.b1[0] == Vector3.ZERO
 		and pres.unit_tris({"bodies": ["b1"]}) == tri)
 	sel.set_boards([{"id": "b1", "assembly": "a1"}, {"id": "b2", "assembly": "a1"}, {"id": "b3"}])
+	doc.ops = [{"id": "pull", "type": "new_board", "assembly": "a1", "body": "piece", "support": "b1"}]
+	check("a pending pull in an ordinary group follows its source during Move",
+		ctx.selection.attached_descendants(["b1"]) == ["piece"])
+	sel.assembly_kind["a1"] = "component"
+	sel.body_row["b1"] = "row1"
+	check("a pending pull inside a row station uses the row placement",
+		ctx.selection.attached_descendants(["b1"]).is_empty())
+	sel.assembly_kind.erase("a1")
+	sel.body_row["b1"] = ""
+	doc.ops = []
 	sel.selection = ["b3"]
 	var sids: Array = ctx.selection.ids(); sids.append("b1")
 	check("selection.ids is a copy", sel.selection == ["b3"])
@@ -833,6 +843,7 @@ func _test_push() -> void:
 	confirmed.add_child(edges); confirmed.set_meta("edges", edges)
 	scene.bodies_root.add_child(confirmed)
 	infer.hit.point.z = 6.25
+	push.set_variant("join")
 	for distance in [2.0, -6.25]:
 		var id := "join" if distance > 0 else "cut"
 		var profile := rect.duplicate(true)

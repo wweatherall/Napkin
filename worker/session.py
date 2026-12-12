@@ -1228,6 +1228,9 @@ class Session:
                                mirror_plane=([list(v) for v in mirror_ref.mirror_plane] if mirror_ref.is_mirror else []),
                                ties=live_ties.get(bid, []),
                                broken_ties=self._broken_ties.get(bid, [])))
+            support = m.face_support(obj)
+            if support is not None:
+                bodies[-1]["support"] = support.BodyId
         shared = {}
         for e in bodies:
             shared[e["family"]] = shared.get(e["family"], 0) + 1

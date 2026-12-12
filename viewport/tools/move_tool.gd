@@ -747,6 +747,13 @@ func _preview_move() -> void:
 			for i in n_src: all[base_v + i] = src[i] + off
 			var base_e := oi * n_edg
 			for i in n_edg: edges[base_e + i] = src_edges[i] + off
+	if not sources.is_empty():
+		if state.get("attachment_sources") != sources:
+			state["attachment_sources"] = sources
+			state["attached"] = ctx.selection.attached_descendants(sources)
+		for id in state.attached:
+			for p in ctx.model.triangles(id): all.append(p + state["vec"])
+			for p in ctx.model.edges(id): edges.append(p + state["vec"])
 	for p in state.get("segments", PackedVector3Array()): edges.append(p + state["vec"])
 	ctx.view.preview(all, "draft" if state.get("cut", {}).is_empty() else "cut", edges)
 	ctx.ui.refresh_measurements()
@@ -802,9 +809,10 @@ func commit_move(vec: Vector3, count := 1, divide := false, reuse_oid := "") -> 
 	var src: PackedVector3Array = state["tris"]
 	# A row move has one op target but previews every member. Copies follow the
 	# same target-then-offset order used above to allocate their new body IDs.
+	if not copy: sources.append_array(ctx.selection.attached_descendants(sources))
 	var wave_bodies: Array = made if copy else sources.duplicate()
 	for source_id in sources:
-		var source := src if unit["kind"] == "board" and state.get("drawing_ids", []).is_empty() else ctx.model.triangles(source_id)
+		var source := src if source_id == body and unit["kind"] == "board" and state.get("drawing_ids", []).is_empty() else ctx.model.triangles(source_id)
 		var board_fits: Array = fit_plan.fits_by_board.get(source_id, [])
 		for offset in offsets:
 			var moved := _deform_fitted_tris(source, offset, board_fits) if not copy and not board_fits.is_empty() else PackedVector3Array()

@@ -9,7 +9,7 @@ var m: Main:
 
 
 func run() -> void:
-	# 2. Push/Pull: join by default, Option makes a separate piece in the component, B makes a free board.
+	# 2. Push/Pull: separate by default, Option joins, B makes a free board.
 	# the saved indicator (Q22)
 	await harness._fresh("push", harness._plank(1, Vector3.ZERO, Vector3(300, 200, 18)))
 	await harness._view(Vector3(150, 100, 20), -30, -40, 1.0)
@@ -18,10 +18,7 @@ func run() -> void:
 	await harness._key(KEY_P)
 	await harness._drag_to(Vector3(125, 75, 18), 10); await harness._press()
 	await harness._drag_to(Vector3(125, 75, 30), 10)
-	harness._ok("the default pull joins, and the tip offers a separate piece with Option",
-		m.tools["push"].tip().ends_with("Join into one solid · ⌥ separate piece"), m.tools["push"].tip())
-	await harness._key(KEY_ALT)
-	harness._ok("the Option pull tip shows separate piece", m.tools["push"].tip().begins_with("Separate piece"))
+	harness._ok("the default tip offers Join for this pull", m.tools.push.tip().ends_with("Separate piece · ⌥ join into one solid"), m.tools.push.tip())
 	m.doc.test_delay_ms = 400
 	await harness._type("20\n")
 	var separate: Dictionary = m.doc.ops.back()
@@ -30,9 +27,9 @@ func run() -> void:
 	var piece: String = m.doc.ops.back().get("body", "")
 	var pair: Array = harness._bodies().keys()
 	pair.sort()
-	harness._ok("Option makes a component of the board and its separate piece (A53)", m.doc.ops.back().type == "new_board"
-		and m.doc.ops.back().has("group") and pair.size() == 2 and m.sel.body_assembly.get(harness.id("b1"), "") != ""
-		and m.sel.body_assembly.get(harness.id("b1"), "") == m.sel.body_assembly.get(piece, "-"), [m.doc.ops.back(), m.sel.body_assembly])
+	harness._ok("a default pull makes an attached board and leaves both boards ungrouped",
+		separate.type == "new_board" and pair.size() == 2 and harness._bodies()[piece].get("support") == harness.id("b1")
+		and m.sel.body_assembly.values().all(func(a): return a == ""), [separate, m.sel.body_assembly])
 	harness._ok("each keeps its own solid: 300 x 200 x 18 and 50 x 50 x 20",
 		is_equal_approx(harness._bodies()[harness.id("b1")]["volume_mm3"], 300.0 * 200 * 18)
 		and is_equal_approx(harness._bodies().get(piece, {}).get("volume_mm3", 0.0), 50.0 * 50 * 20), harness._bodies())
@@ -55,6 +52,7 @@ func run() -> void:
 	await harness._key(KEY_P)
 	await harness._drag_to(Vector3(125, 75, 18), 10); await harness._press()
 	await harness._drag_to(Vector3(125, 75, 30), 10)
+	await harness._key(KEY_ALT)
 	var joined_tip: String = m.tools["push"].tip()
 	m.doc.test_delay_ms = 400
 	await harness._type("20\n")
@@ -69,14 +67,14 @@ func run() -> void:
 		[b1_mesh != null, b1_mesh.visible if b1_mesh != null else false, b1_edges != null and b1_edges.visible, b1_shader])
 	m.doc.test_delay_ms = 0
 	await harness._wait_wave()
-	harness._ok("the default pull joins it into the board", joined_tip.ends_with("Join into one solid · ⌥ separate piece")
+	harness._ok("one Option press joins it into the board", joined_tip.ends_with("Join into one solid · ⌥ separate piece")
 		and harness._shown_ids() == [harness.id("b1")] and m.doc.ops.back().type == "push_pull", [joined_tip, harness._shown_ids(), m.doc.ops.back()])
 	harness._ok("the joined bump adds 50 x 50 x 20", is_equal_approx(harness._bodies()[harness.id("b1")]["volume_mm3"], 300.0 * 200 * 18 + 50 * 50 * 20), harness._bodies()[harness.id("b1")]["volume_mm3"])
 	await harness._key(KEY_B)
 	await harness._rect(Vector3(200, 50, 18), Vector3(250, 100, 18), "40,40")
 	await harness._push(Vector3(220, 70, 18), Vector3(220, 70, 30), "10")
 	await harness._wait_wave()
-	harness._ok("with B, a separate board", harness._shown_ids().size() == 2 and not m.doc.ops.back().has("group")
+	harness._ok("with B, a separate board", harness._shown_ids().size() == 2 and not m.doc.ops.back().has("support") and not m.doc.ops.back().has("group")
 		and m.sel.body_assembly.values().all(func(a): return a == ""), [harness._shown_ids(), m.doc.ops.back()])
 
 	presenter.board_view._states.clear()
@@ -85,6 +83,34 @@ func run() -> void:
 	harness._ok("restoring an older history path draws its Push/Pull draft at once",
 		m.doc.ops.back() == separate and not gesture.is_empty() and _draft_vertices(separate.id) == gesture)
 	await harness._wait_wave()
+
+	var before: Array = harness._bbox(piece)
+	await harness._grab(Vector3(40, 40, 18))
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(70, 40, 18), 6)
+	var drag_delta: Vector3 = m.move_state.vec
+	var corner := Main.m2g(Vector3(before[3], before[4], before[5]) + drag_delta)
+	var preview: PackedVector3Array = m.overlay.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if m.overlay.mesh != null else PackedVector3Array()
+	var corner_visible := false
+	for point in preview:
+		if point.distance_to(corner) < 0.00001: corner_visible = true
+	harness._ok("the piece's top corner follows the source before releasing the drag",
+		drag_delta.length() > 1 and corner_visible, [drag_delta, corner, preview.size()])
+	m.doc.test_delay_ms = 500
+	await harness._type("30\n")
+	var verts: PackedVector3Array = m.pres.body_tris.get(piece, PackedVector3Array())
+	var predicted: Array = []
+	if not verts.is_empty():
+		var bounds := AABB(verts[0], Vector3.ZERO)
+		for vertex in verts: bounds = bounds.expand(vertex)
+		predicted = [bounds.position.x, bounds.position.y, bounds.position.z, bounds.end.x, bounds.end.y, bounds.end.z]
+	await harness._wait_wave()
+	var actual := harness._bbox(piece)
+	harness._ok("moving only the source drafts the attached piece where FreeCAD places it",
+		m.doc.ops.back().get("targets", []) == [harness.id("b1")] and predicted.size() == 6
+		and is_equal_approx(predicted[0], before[0] + 30) and range(6).all(func(i): return is_equal_approx(predicted[i], actual[i])),
+		[before, predicted, actual])
+	m.doc.test_delay_ms = 0
 
 	await _pocket_floor_tie()
 	await _hover_and_drag_cache()

@@ -22,7 +22,7 @@ func run() -> void:
 		return b.get_parent().get_child(b.get_index() + 1) == m.ui.variant_arrows[id]), arrows)
 	# the menu: items in the tool's own order, the current one ticked, each naming its key
 	var shapes := {"line": ["Line", "Curve"], "rect": ["Rectangle", "Rotated Rectangle"], "arc": ["2-Point Arc", "Centre Arc"],
-		"move": ["Move", "Copy", "Mirror", "Mirror copy"], "fillet": ["Fillet", "Chamfer", "Profile cut", "Profile add"], "push": ["Join into one solid", "Separate piece", "Connect", "Sweep along a path", "To a point"]}
+		"move": ["Move", "Copy", "Mirror", "Mirror copy"], "fillet": ["Fillet", "Chamfer", "Profile cut", "Profile add"], "push": ["Separate piece", "Join into one solid", "Connect", "Sweep along a path", "To a point"]}
 	for id in shapes:
 		m.ui.variant_arrows[id].pressed.emit()
 		var menu: PopupMenu = m.ui._variant_menu
@@ -55,13 +55,13 @@ func run() -> void:
 	m.set_tool("select")
 	harness._ok("Move's Copy lasts only while Move is active, as before, and the button shows Move again", not m.tools.move.copy and _icon_of("move") == "move", _icon_of("move"))
 	# Push/Pull: Join / Separate piece stays until changed, and the toolbar names it
-	m.menus.pick_variant("push", "separate")
-	harness._ok("Separate piece is picked, shown on the button and named in the toolbar hint",
-		m.tools.push.separate and _icon_of("push") == "push_separate" and "Separate piece" in m.tools.push.toolbar_hint(), m.tools.push.toolbar_hint())
+	m.menus.pick_variant("push", "join")
+	harness._ok("Join is picked, shown on the button and named in the toolbar hint",
+		not m.tools.push.separate and _icon_of("push") == "push" and "Join into one solid" in m.tools.push.toolbar_hint(), m.tools.push.toolbar_hint())
 	m.set_tool("select")
 	m.set_tool("push")
-	harness._ok("Push/Pull keeps Separate piece between pulls", m.tools.push.separate and _icon_of("push") == "push_separate", m.tools.push.variant())
-	m.menus.pick_variant("push", "join")
+	harness._ok("Push/Pull keeps Join until changed", m.tools.push.variant() == "join" and _icon_of("push") == "push", m.tools.push.variant())
+	m.menus.pick_variant("push", "separate")
 	# the Tools menu has a variants submenu for each (checked on a Mac menu bar only)
 	if NativeMenu.has_feature(NativeMenu.FEATURE_GLOBAL_MENU):
 		var tools_menu: RID = m.menus.menus["Tools"]

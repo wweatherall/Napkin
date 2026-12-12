@@ -78,7 +78,7 @@ func run() -> void:
 	await harness._drag_to(Vector3(50,50,20), 4)
 	var hover: Dictionary = m.tools.push.hover
 	harness._ok("Push/Pull previews only the quadrant under cursor", hover.has("region") and absf(hover.get("region", {}).get("area", 0.0) - 10000) < 0.1, hover)
-	await harness._push(Vector3(50,50,20), Vector3(50,50,40), "10")
+	await harness._push(Vector3(50,50,20), Vector3(50,50,40), "10", true)
 	await harness._wait_wave()
 	bodies = harness._bodies()
 	harness._ok("one region op joins only the chosen quadrant", m.doc.ops.back().type == "push_pull" and m.doc.ops.back().target.has("region") and not m.doc.ops.back().has("resize_stock") and absf(bodies.get(harness.id("b1"), {}).get("volume_mm3", 0.0) - 900000) < 0.1, bodies)
@@ -130,7 +130,7 @@ func run() -> void:
 	harness._ok("closed line loop cuts a pocket on its own face", absf(harness._bodies().get(harness.id("b1"), {}).get("volume_mm3", 0.0) - 792000) < 0.1, harness._bodies())
 	await harness._drag_to(Vector3(30,30,20), 4)
 	harness._ok("outside loop previews a region with its hole", not m.tools.push.hover.is_empty() and absf(_area(m.tools.push.hover.tris) - 38400) < 0.1, m.tools.push.hover)
-	await harness._push(Vector3(30,30,20), Vector3(30,30,40), "10")
+	await harness._push(Vector3(30,30,20), Vector3(30,30,40), "10", true)
 	await harness._wait_wave()
 	harness._ok("outer region push leaves the pocket alone", absf(harness._bodies().get(harness.id("b1"), {}).get("volume_mm3", 0.0) - 1176000) < 0.1, harness._bodies())
 
@@ -146,7 +146,7 @@ func run() -> void:
 	await harness._wait_wave()
 	harness._ok("unrelated lines preserve exact Circle Push/Pull", not m.doc.ops.back().target.has("region") and absf(harness._bodies().get(harness.id("b1"), {}).get("volume_mm3",0.0) - PI*1600*20) < 0.1, harness._bodies())
 	await _segment(Vector3(0,-39.8,20), Vector3(0,40,20))
-	await harness._push(Vector3(-20,0,20), Vector3(-20,0,40), "10")
+	await harness._push(Vector3(-20,0,20), Vector3(-20,0,40), "10", true)
 	await harness._wait_wave()
 	var divider: Dictionary = m.pres.profiles.lines_on(harness.id("b1"), Vector3(0,0,1), Vector3(0,0,20))[0]
 	var ab: Vector3 = divider.b - divider.a
@@ -306,7 +306,7 @@ func _break_and_close_loop(label: String, on_face: bool, saved_outline: bool) ->
 		[m.tools.push.busy(), m.rejections.reject_note])
 	m.redo()
 	await harness._wait_confirm()
-	await harness._push(center, center + Vector3(0, 0, 40), "10")
+	await harness._push(center, center + Vector3(0, 0, 40), "10", on_face)
 	await harness._wait_wave()
 	var board := harness.id("b1")
 	var expected := 864000.0 if on_face else 64000.0

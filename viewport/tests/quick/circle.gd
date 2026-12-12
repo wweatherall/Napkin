@@ -66,7 +66,7 @@ func run() -> void:
 	bodies = harness._bodies()
 	harness._ok("a circle on a face cuts an exact round through hole", bodies.has(harness.id("b1")) and absf(bodies.b1.volume_mm3 - (300.0 * 200 * 18 - PI * 400 * 18)) < 0.1 and m.doc.ops.back().get("through", false), bodies)
 	await _circle(Vector3(150, 60, 18), Vector3(170, 60, 18), "20")
-	await harness._push(Vector3(150, 60, 18), Vector3(150, 60, 38), "20")
+	await harness._push(Vector3(150, 60, 18), Vector3(150, 60, 38), "20", true)
 	await harness._wait_wave()
 	bodies = harness._bodies()
 	harness._ok("a positive circle push joins as a boss", not m.doc.ops.back().has("body") and absf(bodies.b1.volume_mm3 - (300.0 * 200 * 18 + PI * 400 * 2)) < 0.1, bodies)

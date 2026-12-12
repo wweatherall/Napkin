@@ -4,7 +4,7 @@ extends "res://tools/tool.gd"
 ## Context-only: hands predicted pieces and wave to `view.present_draft`. `_edge_inference` ranks reachable planes
 ## (Tab cycles, Option cycles end condition). `_finish_push` sends `to_face` only on a pointer cut whose snap is
 ## "face behind" (never on a typed distance, nor with `through`, `new_board`, `fit`, or `resize_stock`).
-## A53: a profile pulled off a face joins the solid. Option makes a separate piece in its component or row.
+## A61: a profile pulled off a face makes a separate piece. Option flips the menu choice for this pull.
 ## B (New board) makes a free board. A52: from outside a row or component, cuts and pulls stack once.
 ## Entry points: commit_push.
 
@@ -17,13 +17,13 @@ var state := {}
 const FIT_MODES := ["Butt to plane", "Slice at plane", "Fully reach plane"]   # I41: ⌥ Option cycles them
 const PULL_MODES := ["Join into one solid", "Separate piece"]
 const VARIANTS := [
-	{"id": "join", "label": "Join into one solid", "keys": "P", "icon": "push"},
-	{"id": "separate", "label": "Separate piece", "keys": "⌥ on a pull off a face", "icon": "push_separate"},
+	{"id": "separate", "label": "Separate piece", "keys": "P", "icon": "push_separate"},
+	{"id": "join", "label": "Join into one solid", "keys": "⌥ on a pull off a face", "icon": "push"},
 	{"id": "connect", "label": "Connect", "keys": "Tab smooth / ruled", "icon": "connect"},
 	{"id": "sweep", "label": "Sweep along a path", "keys": "", "icon": "sweep"},
 	{"id": "to_point", "label": "To a point", "keys": "", "icon": "to_point"},
 ]   # T290, H373, H374, H375: the toolbar arrow and the Tools submenu; the pick stays until changed
-var separate := false    # Separate piece picked in the menu (A53, T290): kept between pulls; ⌥ flips it for one pull (state.flip_separate)
+var separate := true    # Separate piece picked in the menu (A61, T290): kept between pulls; ⌥ flips it for one pull (state.flip_separate)
 var connect_mode := false   # Connect (Loft) variant (H373, T295): multi-section loft between drawings or faces
 var connect_ruled := false  # Tab toggles Smooth / Ruled in Connect mode
 var sweep_mode := false     # Sweep along a path variant (H374, T295): profile swept along line/arc/curve path
@@ -221,7 +221,7 @@ func tip() -> String:
 
 
 func _pulling_off_face() -> bool:
-	"""A shape drawn on a board's face, being pulled out of it, with New board (B) off (A53)."""
+	"""A shape drawn on a board's face, being pulled out of it, with New board (B) off (A61)."""
 	if not state.get("active", false) or state.get("dist", 0.0) <= 0 or ctx.ui.new_board(): return false
 	if state.get("rect", "") != "": return ctx.model.profile(state.rect).get("on", "") != ""
 	return state.has("region") and state.get("body", "") != ""
@@ -529,7 +529,7 @@ func _choose_face(index: int) -> void:
 
 func key(e: InputEventKey) -> bool:
 	"""Pushing into a face (I40, I41): Tab switches the face, ⌥ Option the end condition (it holds for this push).
-	Pulling a shape off a face (A53): ⌥ Option switches between joining and a separate piece for this pull.
+	Pulling a shape off a face (A61): ⌥ Option switches between joining and a separate piece for this pull.
 	Connect (H373): Tab toggles Smooth / Ruled."""
 	if to_point_mode and state.get("to_point", false) and axis_lock_key(e, state):
 		_to_point_hover(ctx.pick.cursor())
@@ -744,9 +744,12 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 					op["assembly"] = ctx.selection.context_assembly()
 				elif as_separate and ctx.selection.assembly_of(on) != "":
 					op["assembly"] = ctx.selection.assembly_of(on)
-				elif as_separate:
-					op["group"] = ctx.document.next_id("a")
-				if as_separate: op["share_piece"] = true
+				if as_separate:
+					if ctx.selection.has_siblings(on):
+						if not op.has("assembly"): op["group"] = ctx.document.next_id("a")
+						op["share_piece"] = true
+					else:
+						op["support"] = on
 			if not edge_fit.is_empty(): op["fit"] = edge_fit.duplicate(true)
 		elif not outside and not state.has("region") and state.rect == "" and not ctx.model.stock_frame(on).get("fitted", true) and ctx.model.stock_frame(on).get("rectangular", true):
 			op = {"type": "resize_stock", "target": target, "distance": d}
