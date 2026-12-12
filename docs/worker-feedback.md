@@ -1085,3 +1085,7 @@
 ### 2026-12-11 19:38 — H488 (claude, 5465a7c4-4fe7-4454-a83f-8fb2075a304a, first submit)
 - **How was working on this job in our code base?** Brief was clear; the grid.gd pattern from H487 made this quick. Recorded suites not run.
 - **Any improvements you can think of?** Handoff doc location and Response format are only discoverable by reading a past branch; a template in BOARD.md would save a few steps.
+
+### 2026-12-11 20:37 — H489 (claude, claude-teak-1211-202547, first submit)
+- **How was working on this job in our code base?** The brief was clear. The reach-through note conflicted with test_tool_context.gd's fake presenter, which lacks bodies_root, so I kept m.bodies_root. A one-line mention of tests that build their own presenter would help.
+- **Any improvements you can think of?** A tool that lists every outside reader of a presenter private name (like _draft_bodies in rotate.gd) before the move would have saved a failed quick run.
