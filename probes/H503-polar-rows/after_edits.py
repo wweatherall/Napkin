@@ -1,6 +1,4 @@
-"""A cut on one copy of a PolarPattern lands on the first board, before H503 too: its "outside" cases say nothing yet.
-
-What was made on or from a polar row keeps its place when the first board goes, and the row still works after a slot
+"""What was made on or from a row keeps its place when the first board goes, and the row still works after a slot
 has gone: Number, Angle, a whole-row move, a cut that reaches every copy. Prints one line per case.
 Run: freecadcmd -u <tmp cfg> -s <tmp cfg> probes/H503-polar-rows/after_edits.py"""
 import os
@@ -10,7 +8,7 @@ ROOT = os.environ.get("COMPARE_ROOT") or os.path.join(os.path.dirname(os.path.ab
 sys.path.insert(0, os.path.join(ROOT, "worker"))
 os.environ["ROWS"] = "none"
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from row_positions import B, COMPONENT, Session, move, turn, where, wrong
+from row_positions import B, COMPONENT, Session, board, move, turn, where, wrong
 
 
 def face(body, normal, point):
@@ -69,3 +67,73 @@ case("polar, b2 gone, number 4", R + DEL2, number(4, ["n"]), compare=False)
 case("circle, b2 gone, number 4 fills the empty slot", C + DEL2, number(4, ["n"]), compare=False)
 case("circle, b2 unique, number 5 is refused", C + [{"id": "u", "type": "make_unique", "targets": ["b2"]}], number(5, ["n"]))
 case("polar, b2 gone, move the row", R + DEL2, [{"id": "mv", "type": "move", "targets": ["b"], "vector": [0, 0, 100]}], compare=False)
+
+
+def h516(name, setup, edits, inspect):
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as directory:
+        path = os.path.join(directory, "row.FCStd")
+        s = Session(path, fresh=True)
+        try:
+            s.sync(setup)
+            start = where(s.model)
+            s.sync(setup + edits)
+            status = s.status()[-1]
+            errors = inspect(s, start, status)
+            result = where(s.model)
+            how, _ = s.sync(setup)
+            if how == "rebuilt" or wrong(where(s.model), start):
+                errors.append(f"undo: {how} {wrong(where(s.model), start)}")
+            s.sync(setup + edits)
+            s.save()
+            s.close()
+            s = Session(path)
+            if issue := wrong(where(s.model), result):
+                errors.append(f"reopened: {issue}")
+            errors.extend(inspect(s, start, status))
+            print(f"CASE H516 {name}: {' | '.join(dict.fromkeys(errors)) or 'right'}", flush=True)
+        finally:
+            s.close()
+
+
+for label, setup, point in (("linear", B + [move()], [370, 10, 12]),
+                            ("ortho", COMPONENT + [move()], [370, 10, 12]),
+                            ("polar", R, [-10, 215, 12])):
+    for distance in (-5, 5):
+        edits = pull("x", "b4", point, distance, outside=True) + DEL
+
+        def outside(s, start, status):
+            got = where(s.model)
+            unchanged = {bid: v for bid, v in start.items() if bid not in ("b", "b4")}
+            issue = wrong({bid: v for bid, v in got.items() if bid != "b4"}, unchanged)
+            volume = got.get("b4", (None,))[0]
+            return [msg for msg in (issue, "" if status["status"] == "ok" else str(status),
+                                    "" if volume == 9600 + 36 * distance else f"b4 volume {volume}") if msg]
+
+        h516(f"{label} outside {distance:+} then delete first", setup, edits, outside)
+
+
+for label, setup, point in (("linear", B + [move()], [370, 10, 12]), ("polar", R, [-10, 215, 12])):
+    wall = board("w", point[0] - 5, point[1] - 5) + [{"id": "mv", "type": "move", "targets": ["w"], "vector": [0, 0, 60]}]
+    fit = {"id": "f", "type": "fit", "body": "b4", "target_body": "w", "axis": 2, "fit_mode": 0,
+           "face": {"normal": [0, 0, -1], "point": [*point[:2], 60]}}
+
+    def fit_copy(s, start, status):
+        issue = wrong(where(s.model), start)
+        return [msg for msg in (issue, "" if status["status"] != "ok" and "unique" in status.get("message", "") else str(status)) if msg]
+
+    h516(f"fit a {label} copy", setup + wall, [fit], fit_copy)
+
+
+def detached(s, start, status):
+    got = where(s.model)
+    arr = s.model.body("b").arr
+    link = s.model.body("b2")
+    actual = len(link.Shape.Solids)
+    return [msg for msg in (wrong(got, start), "" if status["status"] == "ok" else str(status),
+                            "" if arr.Occurrences == 3 and actual == 1 else
+                            f"{arr.Occurrences} pattern occurrences and {actual} solids in the detached link") if msg]
+
+
+h516("detach a PolarPattern copy", R, [{"id": "dt", "type": "detach", "targets": ["b2"]}], detached)

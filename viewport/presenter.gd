@@ -21,12 +21,12 @@ const BoardView := preload("res://board_view.gd")
 # Keep the runtime load so Godot releases the drawing scripts after standalone parse checks.
 static var _Inference = load("res://inference.gd")
 const LINE_SHADER := preload("res://line.gdshader")
-const LINE_PX := 1.5
+const LINE_PX := 1.5  # tunable: Width of board edges, outlines and previews, in points (doubled on a Retina screen). (W12)
 const WOOD := preload("res://wood.gdshader")
 # Rendering constants (T88: moved from main.gd, which keeps the old names)
 const DEFAULT_BASE := Color(0.82, 0.80, 0.76)   # a board's colour before FreeCAD says (tools start waves with it)
 const GUIDE_COLOR := Color(0.4, 0.4, 0.4)
-const SNAP_MARKER_PX := 10.0
+const SNAP_MARKER_PX := 10.0  # tunable: Screen-pixel diameter of the snap marker dot/box at all zoom levels (G03,I85)
 const SNAP_MARKER_BASE_SIZE := 0.012
 const SNAP_COLORS := {"endpoint": Color(0.1, 0.65, 0.1), "midpoint": Color(0.1, 0.7, 0.8), "on edge": Color(0.85, 0.15, 0.15),
 	"on guide": GUIDE_COLOR, "guide crossing": Color(0.1, 0.65, 0.1), "centre": Color(0.1, 0.7, 0.8),

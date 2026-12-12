@@ -1160,3 +1160,15 @@
 ### 2026-12-12 14:53 — H518 (claude, dfed2e3d-2c5c-4c2d-91be-a2bb83356f6a, first submit)
 - **How was working on this job in our code base?** The brief and reading path were enough; the 22 bundles had no triage, and most are feature asks that need William's call, not a reproduction.
 - **Any improvements you can think of?** The digest brief could list which bundle notes are already on the board, so the worker doesn't re-check each against the To-dos by hand.
+### 2026-12-12 13:35 — H514 (codex, 01a26bba-00c6-7042-9860-23c20d0c888e, first submit)
+- **How was working on this job in our code base?** The inline entries gave me the job IDs and context. The named files made it straightforward to verify current main, and an existing FreeCAD probe exercised the reporting change.
+- **Any improvements you can think of?** Show the recorded quick-test status in return notes, and let a single recorded-suite run return the comparator status to git bisect.
+### 2026-12-12 14:42 — H515 (claude, claude-maple-1212-134940, first submit)
+- **How was working on this job in our code base?** The old frame probe needed three reworks (patch, suite forwarders, a status wait that still fails); a per-job probe that rots like this wants a smoke check in the quick test or a note in probes/README of which marks live where. The load from other sessions (60-300) threw away two runs; job.py run could print load and refuse to start above a threshold.
+- **Any improvements you can think of?** friction.py now counts hand-settled merges from the combined diff, and takes a PHASE4_FROM span; the next measure adds a span with one line. A control run of the older commit the same hour was the only way to read a sync that moved 10%; worth doing every time.
+### 2026-12-12 13:53 — H516 (codex, 01a26bc1-01a1-7fb1-99dc-fb31bd5babcf, first submit)
+- **How was working on this job in our code base?** The H503 probes made the failures reproducible. H495 caught a tied-cut regression and verified that limiting the new PolarPattern path to outside pushes kept inside cuts intact.
+- **Any improvements you can think of?** Include the operation ID and case name in each H495 dump record so native differences can be attributed to cases without correlating the separate logs.
+### 2026-12-12 14:18 — H517 (codex, 01a26bd1-e71a-7e21-bea6-5af5fa5f9d0a, first submit)
+- **How was working on this job in our code base?** The audit gave me a good baseline for the table diff, and the merge check made the required concurrent behavior clear.
+- **Any improvements you can think of?** For commit-hook jobs, include a check that runs the real hook against a path-limited commit and verifies preservation of unrelated staged and unstaged edits.

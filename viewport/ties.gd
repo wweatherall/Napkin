@@ -7,11 +7,12 @@ extends RefCounted
 ## `crumble_ms` (TIE_CRUMBLE_MS). Entry points: apply_confirmed, add_draft_tie, forget_draft,
 ## refresh_visibility, step, reset.
 
+const PreferenceDefaults := preload("res://preferences.gd").DEFAULTS["tuning"]
 const Palette := preload("res://palette.gd")
 const Geo := preload("res://tool_geometry.gd")
 
-const LOCK_MS := 280       # built-in default (<= 400 ms per I86 / H343); live value is `lock_ms`
-const CRUMBLE_MS := 450    # built-in default; live value is `crumble_ms`
+const LOCK_MS := PreferenceDefaults["TIE_LOCK_MS"]
+const CRUMBLE_MS := PreferenceDefaults["TIE_CRUMBLE_MS"]
 const ICON_PX := 26.0      # target screen width of the chain icon in CSS-like pixels
 const CRUMBLE_COLOR := Color(0.85, 0.15, 0.15, 1.0)
 

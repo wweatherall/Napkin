@@ -1306,10 +1306,12 @@ def move_process_rulings(root, out=print):
 
 
 def main():
+    import tunables
+
     if "-h" in sys.argv[1:] or "--help" in sys.argv[1:]:
         print(__doc__)
         return
-    args = [a for a in sys.argv[1:] if a not in ("--check", "--move-process")]
+    args = [a for a in sys.argv[1:] if a not in ("--check", "--move-process", "--skip-tunables")]
     live_path = args[0] if args else LIVE
     arch_path = args[1] if len(args) > 1 else os.path.join(os.path.dirname(live_path), os.path.basename(ARCHIVE))
     base_dir = os.path.dirname(os.path.abspath(live_path))
@@ -1326,6 +1328,7 @@ def main():
     work_dir = os.path.join(base_dir, "work")
     questions_dir = os.path.join(base_dir, "questions")
     live = open(live_path, encoding="utf-8").read()
+    refreshed = live if "--skip-tunables" in sys.argv else tunables.refresh(root, live)
     archive = open(arch_path, encoding="utf-8").read() if os.path.isfile(arch_path) else None
     if "--check" in sys.argv:
         notes = []
@@ -1336,6 +1339,8 @@ def main():
             questions_dir=questions_dir if archive is not None else None,
             notes=notes,
         )
+        if refreshed != live:
+            problems.append("Tunables are stale. Run python3 tools/tunables.py.")
         for n in notes:
             print(n)
         if problems:
@@ -1343,13 +1348,13 @@ def main():
             sys.exit(1)
         return
     if archive is None:
-        new = sort_text(live)
+        new = sort_text(refreshed)
         if new != live:
             open(live_path, "w", encoding="utf-8").write(new)
             print(f"sorted {live_path} by ID")
         return
     notes = []
-    l2, a2 = tidy(live, archive, rulings_dir=rulings_arg, work_dir=work_dir, questions_dir=questions_dir, notes=notes)
+    l2, a2 = tidy(refreshed, archive, rulings_dir=rulings_arg, work_dir=work_dir, questions_dir=questions_dir, notes=notes)
     for n in notes:
         print(n)
     for path, old, new in ((live_path, live, l2), (arch_path, archive, a2)):

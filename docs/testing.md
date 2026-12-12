@@ -15,7 +15,7 @@ covering tests at merge, the rest at night (P98). Which tests exist and what the
   tested: the merge, the integrator lock, ID numbering, and what decides which app tests run.
 
 ## Lanes (P99)
-Every test run on the machine shares 6 lanes (tunable `TEST_LANES`): each viewport window, feature test and
+`TEST_LANES` sets the shared limit for simultaneous tests. Each viewport window, feature test and
 full-suite Godot run waits for a clear lane, and its time limit starts once it has one. A slow run may just be
 queued: `python3 tools/lanes.py status` shows who holds the lanes.
 
@@ -31,6 +31,10 @@ port. Its Godot run stops after 120 s.
 (`tools/COMPARE_TEST_SUITES.py`), the targeted suites and the feature tests; the suites run in four lanes side by
 side, each with its own worker (T49), at the quick test's pace (`--fast`, same results; `--full-pace` as recorded).
 After an intended change in behaviour: `tools/TEST_YOUR_CODE_THOROUGHLY.sh --update-reference`.
+
+For a refactor, keep the claiming commit's run directory and compare it with the new run using
+`tools/COMPARE_TEST_SUITES.py --against <baseline-runs> <new-runs> [suite...]`. The comparator exits 1 for a
+difference or missing suite output. On a `DIFFERENT` line, `op statuses same: False` flags changed op outcomes.
 
 Both the quick and the thorough test first run `tools/CHECK_THE_SCRIPTS_PARSE.sh` (every viewport script, side by
 side, ~1 s).

@@ -12,8 +12,8 @@ import os
 import sys
 import time
 
-VOLUME_TOLERANCE = 1e-6     # tunable: relative difference in an object's volume that counts as a change
-BOX_TOLERANCE_MM = 1e-3     # tunable: a bounding-box corner that moved further than this counts as a change
+VOLUME_TOLERANCE = 1e-6  # tunable [save_check.VOLUME_TOLERANCE]: a reopened object's volume differing by more than this counts as a change (G09, T228)
+BOX_TOLERANCE_MM = 1e-3  # tunable [save_check.BOX_TOLERANCE_MM]: a reopened object's bounding-box corner moving further than this counts as a change (G09, T228)
 
 
 def summarize(doc):

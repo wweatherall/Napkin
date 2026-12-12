@@ -7,7 +7,7 @@ shorter than --min-words words (default 6) is left out. Two sentences in differe
 the same, or when difflib's ratio over the two word lists is at least --ratio (default 0.8: about four words in five
 shared, in the same order). Each match prints both places as file:line.
 
-Advice, not a gate: it always exits 0.
+It also reports numeric values written next to a tunable name. The report is advisory.
 
 Usage: python3 tools/check_guide_overlap.py [--ratio R] [--min-words N] [guide ...]
 """
@@ -17,9 +17,11 @@ from collections import Counter
 from difflib import SequenceMatcher
 from pathlib import Path
 
+import tunables
+
 ROOT = Path(__file__).resolve().parent.parent
 GUIDES = ("AGENTS.md", "BOARD.md", "docs/integrator.md", "docs/testing.md", "worker/CLAUDE.md",
-          "viewport/CLAUDE.md", "viewport/tools/CLAUDE.md")
+          "viewport/CLAUDE.md", "viewport/tools/CLAUDE.md", "docs/protocol.md", "tools/README.md")
 BREAK = re.compile(r"^\s*(#|[-*+] |\d+[.)] |\||>|$)")
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 WORD = re.compile(r"[a-z0-9_]+")
@@ -91,6 +93,30 @@ def overlaps(guides, ratio=0.8, min_words=6):
     return found
 
 
+def copied_values(guides, rows):
+    """Find likely numeric copies next to known names, including stale numbers."""
+    number = r"[-+]?\d+(?:\.\d+)?(?:e[-+]?\d+)?\b"
+    unit = r"(?:ms|seconds?|secs?|s|minutes?|mins?|mm|px|pixels?|lanes?|degrees?|jobs?)\b|%"
+    patterns = []
+    for row in rows:
+        setting = rf"(?<![\w.])`?{re.escape(row.name)}`?(?![\w.])"
+        after = rf"{setting}\s*(?:[(=:,]|(?:is|defaults? to|to|at)\s+)\s*`?{number}"
+        before = rf"{number}\s*(?:{unit})?\s*\((?:tunable\s+)?{setting}"
+        patterns.append((row, re.compile(rf"{after}|{before}", re.IGNORECASE)))
+    for name in guides:
+        path = ROOT / name
+        if not path.is_file():
+            continue
+        fenced = False
+        for line, text in enumerate(path.read_text().splitlines(), 1):
+            if text.lstrip().startswith("```"):
+                fenced = not fenced
+            elif not fenced:
+                for row, pattern in patterns:
+                    if pattern.search(text):
+                        yield name, line, row
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
@@ -98,7 +124,8 @@ def main(argv=None):
     ap.add_argument("--min-words", type=int, default=6, help="shortest sentence compared (default 6)")
     ap.add_argument("guides", nargs="*", help=f"guides to compare (default: {', '.join(GUIDES)})")
     args = ap.parse_args(argv)
-    found = overlaps(args.guides or GUIDES, args.ratio, args.min_words)
+    guides = args.guides or GUIDES
+    found = overlaps(guides, args.ratio, args.min_words)
     for r, (fa, la, sa), (fb, lb, sb) in found:
         print(f"{'same' if r == 1.0 else f'{r:.2f}'}  {fa}:{la}  {fb}:{lb}")
         print(f"    {sa}")
@@ -106,6 +133,8 @@ def main(argv=None):
             print(f"    {sb}")
     print(f"{len(found)} sentence(s) found in two guides (ratio >= {args.ratio}, {args.min_words}+ words);"
           " advice only: move each to one spot and point to it.")
+    for file, line, row in copied_values(guides, tunables.collect(ROOT)):
+        print(f"{file}:{line}: cite {row.name} by name. Its definition is in {row.file}.")
     return 0
 
 

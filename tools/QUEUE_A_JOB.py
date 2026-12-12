@@ -2,7 +2,7 @@
 """Queue a job with its draft in one step (C13: draft before it goes on the board). Integrator, on main.
 
   python3 tools/QUEUE_A_JOB.py "what the job does" --covers "files" --slug short-name
-        [--after "the 2026-11-29 mutation run"] [--trailer "Co-Authored-By: ..."]... [--no-push]
+        [--follow-up ANCHOR]... [--after "the 2026-11-29 mutation run"] [--trailer "Co-Authored-By: ..."]... [--no-push]
 
 Adds the Work list item (RECORD_A_DECISION.py), writes docs/proposals/<ID>-<slug>.md as a stub to fill in (kept if
 it exists), and commits both, then pushes."""
@@ -11,6 +11,9 @@ import os
 import re
 import subprocess
 import sys
+
+import follow_ups
+from staged_text import read_index
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -38,6 +41,7 @@ def main(argv=None):
     ap.add_argument("text")
     ap.add_argument("--covers", required=True)
     ap.add_argument("--slug", required=True)
+    ap.add_argument("--follow-up", action="append", default=[], help="close this open follow-up anchor")
     ap.add_argument("--after", default="")
     ap.add_argument("--trailer", action="append", default=[])
     ap.add_argument("--no-push", action="store_true")
@@ -48,8 +52,15 @@ def main(argv=None):
     if git("rev-parse", "-q", "--verify", "MERGE_HEAD").returncode == 0:
         # Its commit would take the open merge with it, unchecked and pushed (H509, 2026-12-12).
         print("QUEUE_A_JOB: a merge is open on main (a failed gate leaves one): finish or abort it first"); return 1
+    anchors = {name.removeprefix("^") for name in a.follow_up}
+    if anchors:
+        _, found = follow_ups.close(read_index(ROOT, follow_ups.FILE), anchors)
+        if missing := anchors - found:
+            print(f"QUEUE_A_JOB: no open follow-up for {', '.join(sorted(missing))}"); return 1
     draft = f"docs/proposals/{{ID}}-{a.slug}.md"
     result = f"queued{': after ' + a.after if a.after else ''}; draft {draft}"
+    if anchors:
+        result += "; closes follow-up " + ", ".join(sorted(anchors))
     out = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "RECORD_A_DECISION.py"), "T", a.text,
                           "--covers", a.covers, "--result", result], capture_output=True, text=True, cwd=ROOT)
     tid = item_id(out.stdout)
@@ -65,7 +76,10 @@ def main(argv=None):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w") as f:
             f.write(stub(tid, a.text, a.after))
-    git("add", "03_Past_Decisions", path)
+    staged = git("add", "03_Past_Decisions", path)
+    if staged.returncode:
+        print(staged.stderr); return 1
+    follow_ups.close_staged(ROOT, anchors)
     c = subprocess.run(["git", "-C", ROOT, "-c", "core.hooksPath=.githooks", "commit", "-q", "-F", "-"],
                        input=message(tid, a.slug, a.trailer), capture_output=True, text=True)
     if c.returncode:

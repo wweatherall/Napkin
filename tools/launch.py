@@ -30,7 +30,7 @@ import hopper_settings   # the default model per agent lives in tools/hopper_set
 DEFAULT_MODEL = hopper_settings.DEFAULTS["models"]   # the built-in values; default_model() reads the file
 # Codex workers compact their context at this many tokens: Codex re-sends its whole context every step, so a long job
 # pays for its early reads hundreds of times (H482: est. 15-25% fewer tokens on heavy jobs). 0 turns it off.
-CODEX_COMPACT_TOKENS = 100_000
+CODEX_COMPACT_TOKENS = 100_000  # tunable: Codex workers compact their context at this many tokens (0: off); Codex re-sends its whole context every step (T333, H482)
 CODEX_COMPACT = f" -c model_auto_compact_token_limit={CODEX_COMPACT_TOKENS}" if CODEX_COMPACT_TOKENS else ""
 
 

@@ -9,7 +9,6 @@ uniform vec3 draft_color : source_color = vec3(0.95, 0.72, 0.30);
 uniform vec3 pigment : source_color = vec3(0.36, 0.20, 0.10);
 uniform vec3 reject_color : source_color = vec3(0.86, 0.18, 0.13);
 uniform vec3 reject_pigment : source_color = vec3(0.42, 0.05, 0.04);
-uniform float draft_alpha = 0.55;
 uniform float from_draft = 0.0;        // always 0.0 on this shader (kept so waves.gd shares one parameter path)
 uniform vec3 origin;                   // world space, metres
 uniform float t = 0.0;                 // forward wave time (held by the script while waiting)
@@ -19,10 +18,9 @@ uniform float bphase = 0.0;            // breathing phase, starts at 0 when the 
 uniform float duration = 0.8;
 uniform float reach = 0.5;
 uniform float reject_t = -1.0;         // seconds since the red return wave started (-1 = none)
-uniform float reject_dur = 0.6;
-uniform float cell_size = 0.016;
-uniform float softness = 0.05;         // metres of blur across the colour front
-uniform float pigment_strength = 0.4;
+uniform float reject_dur;
+uniform float cell_size;
+uniform float pigment_strength;
 
 varying vec3 wpos;
 

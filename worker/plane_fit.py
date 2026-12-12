@@ -9,12 +9,12 @@ import math
 import FreeCAD as App
 import Part
 from board_kinds import BoardRef, is_board, is_folder, is_kept_source, parent_placement as _parent_placement
-from common import TOL
+from common import OpError, TOL
 
 V = App.Vector
 FACES = ('Left', 'Right', 'Front', 'Back', 'Bottom', 'Top')
 MODES = ('Butt to plane', 'Slice at plane', 'Fully reach plane')
-FIT_PAUSE_DEG = 2.0
+FIT_PAUSE_DEG = 2.0  # tunable: Degrees within 90 where a fit to a rotating rectangular target pauses instead of jumping to the opposite face (I76)
 
 
 def _unwrap_mirror(board):
@@ -1074,6 +1074,8 @@ def dependency_reaches(target, definition, bodies):
 
 def apply(model, op):
     board, target = model.body(op['body']), model.body(op['target_body'])
+    if model.board(board).is_pattern_station:
+        raise OpError("Make this row copy unique before fitting it to another board", about=[board.BodyId])
     axis, face, mode = (op[k] for k in ('axis','face','fit_mode'))
     board_dfn, _ = _def(board)
     target_dfn, _ = _def(target)

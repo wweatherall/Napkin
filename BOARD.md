@@ -81,6 +81,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
   with `### H-new-N — Short subject`, `Author: ... | Date: YYYY-MM-DD | Status: open | For: ...`, `References:`,
   `Touches:`, `Request:` (say what each rule is for, P44; `FreeCAD first:` if FreeCAD has it, G14; `What can fail:`
   with named checks when touching saving/reloading/worker link, P42), `Response — Author, YYYY-MM-DD:`, `Resolution:`.
+  Cite an open follow-up as `[[follow-ups#^ANCHOR]]` in References to close it when committing the brief.
 
 ## Jobs
 
@@ -88,10 +89,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H514 | small | **Done**: for review (codex) | Worker feedback digest: 10 entries | [H514](docs/handoff/H514-feedback-digest.md) |  |
-| H515 | small | **Ready** | Measure: what the presenter split and worker kinds bought (rerun H477) | [H515](docs/handoff/H515-measure-after-migration.md) |  |
-| H516 | medium | In progress (codex since 13:35) | Rows: the Delete, Make Unique and fit bugs the worker-kinds comparisons found | [H516](docs/handoff/H516-row-delete-unique-leftovers.md) |  |
-| H517 | medium | **Ready** | One place per value: the Tunables table and follow-ups keep themselves | [H517](docs/handoff/H517-one-place-per-value.md) |  |
+| H518 | small | **Ready** | Worker feedback digest: 10 entries | [H518](docs/handoff/H518-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
