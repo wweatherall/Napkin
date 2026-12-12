@@ -170,9 +170,11 @@ for obj in (plain.obj, link.obj, mirror.obj, *(station(k) for k in ("linear", "o
     calls = []
     model = NS(bodies=lambda o=obj: {"b1": o}, board=lambda t, r=ref: r, forget_drawing_outlines=lambda drawings: None,
                doc=NS(recompute=lambda: None), remove_unneeded=lambda: None)
-    setattr(model, expect, lambda r, targets: calls.append(r) or {})
+    for method in ("_delete_board", "_delete_station"):
+        setattr(model, method, lambda r, targets, name=method: calls.append((name, r)) or {})
     Model.op_delete(model, {"targets": ["b1"]})
-    check(f"{ref.kind} is deleted by {expect}", callable(getattr(Model, expect, None)) and calls == [ref], calls)
+    check(f"{ref.kind} is deleted by {expect}",
+          callable(getattr(Model, expect, None)) and calls == [(expect, ref)], calls)
 saved_link = DELETE_PLANS.pop("link")
 try:
     link.delete_plan

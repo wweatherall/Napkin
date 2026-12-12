@@ -41,3 +41,4 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H444-hole-after-pull | William's bundle replayed: a pull put in before a through hole; where each Hole's sketch sits and what's left on its axis | H444's Result, worker/hole.py `reseat_through_holes` |
 | H477-measure-after-phase-3 | H452's frame, sync and job-friction measures after Phases 2a, 3a, 3b (timing patch for the new answer path, results) | docs/proposals/phase-3-measure.md |
 | H482-codex-onboarding | where a Codex worker's tokens go: steps, context per step, first-edit share, cost by kind of output, what a context cap keeps | docs/proposals/codex-onboarding.md |
+| H495-compare-commits | whether two commits leave the same FreeCAD document: every object property after every call of the methods you name; delete cases for every kind of row | its README, H495's Result |
