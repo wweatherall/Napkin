@@ -40,7 +40,7 @@ import time
 import tokenize
 import traceback
 
-from test_inventory import FEATURE_SUMMARY_RE, QUICK_SUMMARY_RE, discover_feature_tests, strip_detail
+from test_inventory import FEATURE_SUMMARY_RE, QUICK_SUMMARY_RE, discover_feature_tests, refresh_missing, strip_detail
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE_SEED = 171
@@ -1285,6 +1285,12 @@ def run_or_export(args, directory, budget):
               flush=True)
         return 0
     inventory_path = ROOT / "tests" / "test_inventory.json"
+    try:
+        added = refresh_missing(ROOT, inventory_path)   # a new test file can't leave the inventory stale (H512)
+        if added:
+            print("refreshed tests/test_inventory.json: " + ", ".join(added), flush=True)
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        print(f"could not refresh tests/test_inventory.json: {error}", flush=True)
     feature_tests = json.loads(inventory_path.read_text())["files"] if inventory_path.is_file() else []
     if args.score:
         inventory = {test["file"]: test for test in feature_tests if test["suite"] in ("worker", "tools")}

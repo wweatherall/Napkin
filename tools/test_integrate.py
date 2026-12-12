@@ -222,7 +222,7 @@ try:
     sh(p98_wt, "git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qam", "edit mapped")
     rc1, out1, ran1, full1 = run_p98_gate("agent/mapped")
     check("P98 day gate on mapped worker file runs dense + covering without deep or fulltest",
-          rc1 == 0 and "GATE PASS: day gate passes (dense + 1 covering)" in out1
+          rc1 == 0 and "GATE PASS: day gate passes (dense + 1 covering; full test not run)" in out1
           and "dense" in ran1 and "mapped" in ran1 and "other" not in ran1
           and any(l.startswith("scenario:0:") and "--dense" in l for l in ran1)
           and full1 is None,
@@ -233,7 +233,7 @@ try:
     sh(p98_wt, "git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qam", "edit deep_target")
     rc2, out2, ran2, full2 = run_p98_gate("agent/deep")
     check("P98 day gate on deep-covered file sets NAPKIN_SCENARIO_DEEP=1",
-          rc2 == 0 and "GATE PASS: day gate passes (dense + 1 covering)" in out2
+          rc2 == 0 and "GATE PASS: day gate passes (dense + 1 covering; full test not run)" in out2
           and any(l.startswith("scenario:1:") for l in ran2) and "other" not in ran2 and full2 is None,
           (rc2, out2, ran2, full2))
 
@@ -243,7 +243,7 @@ try:
     sh(p98_wt, "git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "add unmapped")
     rc3, out3, ran3, full3 = run_p98_gate("agent/unmapped")
     check("P98 day gate on unmapped file runs full feature suite without deep and names file",
-          rc3 == 0 and "GATE PASS: day gate passes (full: unmapped file worker/unmapped.py)" in out3
+          rc3 == 0 and "GATE PASS: day gate passes (1 unmapped file(s) (worker/unmapped.py): all feature tests ran, not the full test; full test not run)" in out3
           and {"dense", "mapped", "other"}.issubset(set(ran3))
           and any(l.startswith("scenario:0:") and "--dense" not in l for l in ran3)
           and full3 is None,

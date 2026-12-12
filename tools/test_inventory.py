@@ -147,9 +147,11 @@ done
     return tests, test_tmpdir
 
 
-def run_feature_tests(root: Path = ROOT) -> tuple[list[dict], str]:
-    """Run all feature tests side by side via featuretest.sh and return file entries + tmpdir."""
+def run_feature_tests(root: Path = ROOT, only: set[str] | None = None) -> tuple[list[dict], str]:
+    """Run feature tests side by side via featuretest.sh (only those files, when given); return file entries + tmpdir."""
     tests, test_tmpdir = discover_feature_tests(root)
+    if only is not None:
+        tests = [t for t in tests if t["file"] in only]
     out_dir = Path(tempfile.mkdtemp(prefix="napkin-inventory-", dir=test_tmpdir))
     env = os.environ.copy()
     env["TMPDIR"] = test_tmpdir
@@ -226,6 +228,26 @@ def run_quick_tests(root: Path = ROOT, test_tmpdir: str | None = None) -> list[d
             entry["check_count"] = check_count
         entries.append(entry)
     return entries
+
+
+def refresh_missing(root: Path = ROOT, path: Path | None = None) -> list[str]:
+    """Add the tests the saved inventory lacks (measured now) and drop the ones that no longer exist (H512).
+
+    The mutation runner calls this first, so a new test file can't leave the inventory stale. Returns the files added."""
+    path = path or root / "tests" / "test_inventory.json"
+    saved = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"files": []}
+    tests, _ = discover_feature_tests(root)
+    wanted = {t["file"] for t in tests}
+    have = {e["file"] for e in saved["files"]}
+    missing = wanted - have
+    stale = {f for f in have if f not in wanted and not f.startswith("viewport-quick") and (root / f).suffix and not (root / f).exists()}
+    if not missing and not stale:
+        return []
+    entries = [e for e in saved["files"] if e["file"] not in stale]
+    if missing:
+        entries += run_feature_tests(root, only=missing)[0]
+    path.write_text(json.dumps(build_inventory(entries), indent=2) + "\n", encoding="utf-8")
+    return sorted(missing)
 
 
 def build_inventory(file_entries: list[dict]) -> dict:
@@ -555,6 +577,7 @@ def format_coverage_report(coverage: dict) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build and report the Napkin test inventory.")
     parser.add_argument("--quick", action="store_true", help="Also run quicktest.sh --full and include lane logs")
+    parser.add_argument("--missing", action="store_true", help="Measure only tests the saved inventory lacks, drop deleted ones")
     parser.add_argument("--report", action="store_true", help="Print report from saved JSON without running tests")
     parser.add_argument("--out", default=str(DEFAULT_OUT_JSON), help="Path to inventory JSON")
     parser.add_argument("--coverage", action="store_true", help="Run worker/tools tests under line_trace.py")
@@ -579,6 +602,11 @@ def main(argv: list[str] | None = None) -> int:
         cov_path.parent.mkdir(parents=True, exist_ok=True)
         cov_path.write_text(json.dumps(cov, indent=2) + "\n", encoding="utf-8")
         print(format_coverage_report(cov))
+        return 0
+
+    if args.missing:
+        added = refresh_missing(ROOT, out_path)
+        print("inventory: added " + (", ".join(added) if added else "nothing"))
         return 0
 
     if args.report:

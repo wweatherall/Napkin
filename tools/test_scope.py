@@ -7,7 +7,9 @@ Prints `tools` or `full` on the first line, followed by the files that decided i
 git failure, or no changed files).
 """
 import fnmatch
+import json
 import os
+import re
 import subprocess
 import sys
 
@@ -141,8 +143,93 @@ def classify(root):
     return "tools", files
 
 
+def _load_json(root, name):
+    with open(os.path.join(root, "tests", name + ".json")) as handle:
+        return json.load(handle)
+
+
+def select_tests(root=".", changed=None):
+    """The one changed-files -> tests mapping for gate.sh and featuretest.sh (H512).
+
+    Returns {"tests": sorted test files, "unmapped": sorted changed files no test covers, "deep": bool}.
+    Rules: coverage and the inventory; the scenario fixture and models; a tools test that names a viewport or worker
+    file (H499); a new worker/<stem>.py -> worker/test_<stem>.py and any scenario model naming the stem; a changed
+    test file itself; any other viewport .gd or .uid -> the viewport tests. Tools and doc files need no mapping.
+    Raises OSError/KeyError/ValueError when a source can't be read."""
+    root = str(root)
+    inventory = _load_json(root, "test_inventory")
+    coverage = _load_json(root, "test_coverage")
+    if changed is None:
+        changed = changed_files(root)
+    if changed is None:
+        raise ValueError("changed files could not be determined")
+    changed = [c.replace("\\", "/").removeprefix("./") for c in changed]
+    tests = {e["file"] for e in inventory["files"] if e["suite"] != "viewport-quick"}
+    by_file = {path: {path} for path in tests}
+    for entry in coverage["files"]:
+        for function in entry["functions"]:
+            by_file.setdefault(function.partition(":")[0], set()).add(entry["file"])
+    by_file["tests/scenario_fixture.json"] = {"worker/test_scenario.py"}
+    scenario = os.path.join(root, "worker", "scenario")
+    if os.path.isdir(scenario):
+        for name in os.listdir(scenario):   # a scenario model is run by the scenario test (William, 2026-12-10)
+            if name.endswith(".py"):
+                by_file["worker/scenario/" + name] = {"worker/test_scenario.py"}
+    mapped_before = set(by_file)   # the viewport fallback below still applies to a file only tools tests name
+    # A tools test that names a viewport or worker file in its text covers it (H499).
+    for name in sorted(os.listdir(os.path.join(root, "tools"))):
+        test = "tools/" + name
+        if not (name.startswith("test_") and name.endswith(".py")) or test not in tests:
+            continue
+        with open(os.path.join(root, test), errors="replace") as handle:
+            text = handle.read()
+        named = set(re.findall(r"(?:viewport|worker)/[\w./-]+\.(?:gd|py)", text))
+        named |= {"viewport/" + m for m in re.findall(r"res://([\w./-]+\.gd)", text)}
+        for source in named:
+            if os.path.isfile(os.path.join(root, source)):
+                by_file.setdefault(source, set()).add(test)
+    viewport_tests = set()
+    viewport_dir = os.path.join(root, "viewport")
+    if os.path.isdir(viewport_dir):
+        viewport_tests = {"viewport/" + n for n in os.listdir(viewport_dir) if n.startswith("test_") and n.endswith(".gd")}
+    # Anything else the checkout can map by name (a new worker module, a changed test file, a scenario model).
+    for source in changed:
+        if source in mapped_before:
+            continue
+        parent, _, base = source.rpartition("/")
+        if parent == "worker" and base.endswith(".py"):
+            if base.startswith("test_"):
+                if os.path.isfile(os.path.join(root, source)):
+                    by_file.setdefault(source, set()).add(source)
+            else:
+                stem = base[:-3]
+                matched = set()
+                if os.path.isfile(os.path.join(root, "worker", f"test_{stem}.py")):
+                    matched.add(f"worker/test_{stem}.py")
+                if os.path.isdir(scenario) and any(n.endswith(".py") and stem in n for n in os.listdir(scenario)):
+                    matched.add("worker/test_scenario.py")
+                if matched:
+                    by_file.setdefault(source, set()).update(matched)
+        elif parent == "worker/scenario" and base.endswith(".py") and os.path.isfile(os.path.join(root, source)):
+            by_file[source] = {"worker/test_scenario.py"}
+        elif is_viewport_gd(source) and viewport_tests:
+            by_file.setdefault(source, set()).update(viewport_tests)
+    covering = set()
+    for source in changed:
+        covering.update(by_file.get(source, ()))
+    unmapped = sorted(p for p in changed if p not in by_file and not is_tools_file(p))
+    deep = "worker/test_scenario.py" in covering or needs_deep_scenario(changed)
+    return {"tests": sorted(covering), "unmapped": unmapped, "deep": bool(deep)}
+
+
 def main(argv=None):
     args = argv if argv is not None else sys.argv[1:]
+    if args and args[0] == "select":   # the selection both scripts use, as JSON (H512)
+        try:
+            print(json.dumps(select_tests(args[1] if len(args) > 1 else ".")))
+        except (OSError, KeyError, TypeError, ValueError) as error:
+            print(json.dumps({"error": str(error)}))
+        return 0
     root = args[0] if args else os.getcwd()
     scope, files = classify(root)
     print(scope)

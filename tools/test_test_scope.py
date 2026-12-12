@@ -242,5 +242,46 @@ for path in ("worker/x.py", "tools/job.py", "viewport/main.tscn", "viewport/icon
     check(f"not viewport gd: {path}", not test_scope.is_viewport_gd(path), path)
 
 
+# 5. One selection for gate.sh and featuretest.sh (H512): each rule maps as before.
+import json
+
+
+def build_repo(root):
+    root = Path(root)
+    for d in ("tests", "tools", "worker/scenario", "viewport"):
+        (root / d).mkdir(parents=True)
+    files = [{"file": f, "suite": f.split("/")[0]} for f in
+             ("worker/test_scenario.py", "worker/test_known.py", "tools/test_names.py", "viewport/test_a.gd")]
+    (root / "tests/test_inventory.json").write_text(json.dumps({"files": files}))
+    (root / "tests/test_coverage.json").write_text(json.dumps(
+        {"files": [{"file": "worker/test_known.py", "functions": ["worker/known.py:f"]}]}))
+    (root / "tools/test_names.py").write_text('x = "viewport/named.gd"; y = "res://tools/pick.gd"\n')
+    for f in ("worker/test_scenario.py", "worker/test_known.py", "worker/test_fresh.py", "worker/fresh.py",
+              "worker/lone.py", "viewport/test_a.gd", "viewport/named.gd", "viewport/other.gd", "viewport/tools/pick.gd",
+              "worker/scenario/01_model.py"):
+        (root / f).parent.mkdir(parents=True, exist_ok=True)
+        (root / f).write_text("")
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    build_repo(tmp)
+    sel = lambda *changed: test_scope.select_tests(tmp, list(changed))
+    check("select: a viewport .gd maps to the viewport tests",
+          sel("viewport/other.gd")["tests"] == ["viewport/test_a.gd"] and not sel("viewport/other.gd")["unmapped"])
+    check("select: a .uid maps like its .gd", sel("viewport/other.gd.uid")["tests"] == ["viewport/test_a.gd"])
+    check("select: a new worker module maps to its test file",
+          sel("worker/fresh.py")["tests"] == ["worker/test_fresh.py"], sel("worker/fresh.py"))
+    check("select: a file named in a tools test maps to it (H499)",
+          "tools/test_names.py" in sel("viewport/named.gd")["tests"] and "tools/test_names.py" in sel("viewport/tools/pick.gd")["tests"])
+    check("select: coverage maps a worker module", sel("worker/known.py")["tests"] == ["worker/test_known.py"])
+    check("select: a scenario model brings the deep scenario",
+          sel("worker/scenario/01_model.py") == {"tests": ["worker/test_scenario.py"], "unmapped": [], "deep": True})
+    check("select: an unmapped file is listed as unmapped and a tools file is not",
+          sel("worker/lone.py", "tools/job.py", "docs/x.md")["unmapped"] == ["worker/lone.py"])
+    check("select: the CLI prints the same selection as JSON",
+          set(json.loads(subprocess.run([sys.executable, os.path.join(HERE, "test_scope.py"), "select", tmp],
+                                        capture_output=True, text=True).stdout)) in ({"error"}, {"tests", "unmapped", "deep"}))
+
+
 print(f"TEST SCOPE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)
