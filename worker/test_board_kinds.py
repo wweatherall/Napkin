@@ -1,4 +1,4 @@
-"""H481, H492: every board kind and row kind answers the questions callers ask of it (worker-kinds.md).
+"""H481, H492, H493: every board kind and row kind answers the questions callers ask of it (worker-kinds.md).
 
 A kind that doesn't answer fails here, loudly, not silently inside a model. Plain objects stand in for FreeCAD's."""
 import os
@@ -7,8 +7,8 @@ from types import SimpleNamespace as NS
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_load  # noqa: F401
-from board_kinds import (ArrayMember, BoardRef, GHOSTS, NOT_A_ROW, ROW_ANSWERS, STEPS, RowAnswers, board_kind, is_native_row,
-                         is_row, row_answers, row_kind)
+from board_kinds import (ArrayMember, BoardRef, DETACH_PLANS, GHOSTS, NOT_A_ROW, ROW_ANSWERS, STEPS,
+                         RowAnswers, board_kind, is_native_row, is_row, row_answers, row_kind)
 from model import Model
 
 passed = failed = 0
@@ -103,6 +103,21 @@ check("a definition is not", not definition.is_plain_body)
 check("a link is not", not link.is_plain_body)
 check("a mirror is not", not mirror.is_plain_body)
 check("a station is not", not BoardRef(None, station("linear")).is_plain_body)
+
+# Check the actual dispatch for each kind of row copy, including a made-unique board in a native row.
+check("every board kind has a detach plan", set(DETACH_PLANS) == set(KINDS))
+external = NS(TypeId="PartDesign::Body", SSRole="body", SSArray="LinearPattern")
+for obj, method in ((external, "_detach_row_expressions"), (link.obj, "_detach_row_expressions"),
+                    (mirror.obj, "_detach_row_expressions"), (station("linear"), "_detach_linear_station"),
+                    (station("ortho"), "detach_draft_member"), (station("point"), "detach_draft_member"),
+                    (station("polar"), "detach_draft_member"), (station("polar_link"), "detach_draft_member")):
+    calls = []
+    model = NS(board=lambda member: BoardRef(None, member))
+    setattr(model, method, calls.append)
+    Model.detach_array_member(model, obj)
+    kind = board_kind(obj)
+    check(f"{kind} detaches with {method}", callable(getattr(Model, method, None))
+          and len(calls) == 1 and calls[0] is obj)
 
 print(f"BOARD KINDS TESTS: {passed} passed, {failed} failed", flush=True)
 sys.exit(1 if failed else 0)

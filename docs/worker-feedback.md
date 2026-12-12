@@ -1075,3 +1075,7 @@
 ### 2026-12-11 19:23 — H487 (claude, 7245e608-1ef0-49e1-8791-9d68a0470d84, first submit)
 - **How was working on this job in our code base?** Parse gate counts Godot's 'resources still in use at exit' as a parse failure; it fired when presenter.gd lost its only use of a static (took long to bisect). Worker half of quick ran past the 10 min cap once under load.
 - **Any improvements you can think of?** Have parsecheck.sh print which static or const went unused, or ignore the exit-leak warning; the leak message gave no hint.
+
+### 2026-12-11 19:23 — H493 (codex, 01a267c0-c212-70f0-abad-32d3268f61ae, first submit)
+- **How was working on this job in our code base?** The made-unique board still following a native row gave the detach table a concrete regression case.
+- **Any improvements you can think of?** Have job.py run report time waiting for a shared test lane separately from active test time. The initial timeout interrupted a progressing baseline.

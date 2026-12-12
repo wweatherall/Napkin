@@ -508,6 +508,9 @@ class MoveActions:
         return list(dict.fromkeys([source.BodyId] + changed))
 
     def detach_array_member(self, obj):
+        getattr(self, self.board(obj).detach_plan)(obj)
+
+    def _detach_row_expressions(self, obj):
         for target, path in self.row_motion(obj):
             value = self.motion_value(target, path)
             for prop, _ in self.motion_paths(path):
@@ -533,10 +536,7 @@ class MoveActions:
             obj = self.bodies().get(t)
             if obj is None or self.row_slot(obj) is None:
                 continue
-            if self.board(obj).is_station:
-                self.detach_draft_member(obj)
-            else:
-                self.detach_array_member(obj)
+            self.detach_array_member(obj)
             group = self.assembly_of(self.body(t))
             if getattr(group, "SSAnchor", "") == t:
                 anchors.add(group)

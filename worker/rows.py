@@ -1100,16 +1100,15 @@ class RowActions:
             self._set_draft_entries(arr, live)
         return list(dict.fromkeys([source.BodyId] + changed))
 
+    def _detach_linear_station(self, member):
+        """Restore the shared single-solid definition before making a link to it."""
+        bid = member.BodyId
+        self.convert_linear_to_point(member.arr)
+        self.detach_draft_member(self.body(bid))
+
     def detach_draft_member(self, member):
         """Materialize standalone App::Link(s) for a native row member (or component station) and remove its slot."""
         arr = member.arr
-        if row_kind(arr) == "linear":
-            # Convert LinearPattern -> Point Link Array first so Body becomes a clean single-solid definition,
-            # then detach this member as an App::Link to that shared Body definition.
-            bid = member.BodyId
-            self.convert_linear_to_point(arr)
-            member = self.body(bid)
-            arr = member.arr
         asm = self.assembly_of(arr)
         entries = self.draft_entries(arr)
         if member._part is not None:

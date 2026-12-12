@@ -1,11 +1,13 @@
 """One board-kind layer for the worker (T267, H340).
 
-Every board in a Napkin document is one of six kinds:
+Every board in a Napkin document is one of eight kinds:
   - "body": plain PartDesign::Body (standalone or inside an App::Part component)
   - "link": App::Link to a shared definition Body
   - "linear_station": one station (ArrayMember) of a PartDesign::LinearPattern row
   - "ortho_station": one station (ArrayMember) of a Draft Ortho Link Array
   - "point_station": one station (ArrayMember) of a Draft Point Link Array
+  - "polar_station": one station of a PartDesign::PolarPattern row
+  - "polar_link_station": one station of a Draft Polar Link Array
   - "mirror": Part::Mirroring
 
 `BoardRef` is constructed per call from the live object and holds no cached shape or
@@ -383,6 +385,20 @@ def board_kind(obj):
     return "body"
 
 
+# An external board can still follow a native row by expression after Make Unique.
+# Its own kind determines how to detach it, even when its row is a LinearPattern.
+DETACH_PLANS = {
+    "body": "_detach_row_expressions",
+    "link": "_detach_row_expressions",
+    "mirror": "_detach_row_expressions",
+    "linear_station": "_detach_linear_station",
+    "ortho_station": "detach_draft_member",
+    "point_station": "detach_draft_member",
+    "polar_station": "detach_draft_member",
+    "polar_link_station": "detach_draft_member",
+}
+
+
 # ---------- BoardRef ----------
 
 class BoardRef:
@@ -434,6 +450,11 @@ class BoardRef:
     @property
     def is_mirror(self):
         return self.kind == "mirror"
+
+    @property
+    def detach_plan(self):
+        """Model method for detaching this board once row_slot confirms it is a copy."""
+        return DETACH_PLANS[self.kind]
 
     @property
     def motion_path(self):
