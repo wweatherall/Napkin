@@ -1,8 +1,9 @@
-"""Compare viewport suite results with the reference runs: python3 tools/compare_suites.py [--fused] <runs dir> [suite...]
+"""Compare viewport suite results with the reference runs or another run directory.
 Each suite's final boards must match (volume within 0.1 mm³, world box within 0.001 mm, hole list) and so must
 every op's status. With --fused, compare fused geometry (summed volume, union world_bbox, cuts) per component
 instead of per-board IDs, for split/fuse suites. Exit 1 if any differ."""
 import argparse, json, os, re, sys
+from pathlib import Path
 
 REF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "reference")
 
@@ -51,13 +52,28 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fused", action="store_true",
                         help="compare fused geometry (volume, union world_bbox, cuts) per component")
+    parser.add_argument("--against", type=Path, metavar="RUNS_DIR",
+                        help="use another runs directory as the baseline instead of tests/reference")
     parser.add_argument("runs", help="directory containing suite runs")
-    parser.add_argument("suites", nargs="*", help="optional suite names (default: all reference suites)")
+    parser.add_argument("suites", nargs="*", help="suite names (default: all reference suites or suites in either run)")
     args = parser.parse_args(argv)
-    suites = args.suites or sorted(os.listdir(REF))
+    suites = args.suites
+    if args.against is not None:
+        roots = (args.against, Path(args.runs))
+        for root in roots:
+            if not root.is_dir():
+                parser.error(f"runs directory does not exist: {root}")
+        suites = suites or sorted({
+            path.name for root in roots for path in root.iterdir() if (path / "out").is_dir()
+        })
+        if not suites:
+            parser.error("neither runs directory contains a suite output")
+    else:
+        suites = suites or sorted(os.listdir(REF))
     bad_any = False
     for suite in suites:
-        pa, pb = os.path.join(REF, suite), os.path.join(args.runs, suite, "out")
+        pa = os.path.join(args.against, suite, "out") if args.against is not None else os.path.join(REF, suite)
+        pb = os.path.join(args.runs, suite, "out")
         try:
             ba = json.load(open(os.path.join(pa, "bodies.json")))
             bb = json.load(open(os.path.join(pb, "bodies.json")))

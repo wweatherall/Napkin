@@ -32,6 +32,10 @@ port. Its Godot run stops after 120 s.
 side, each with its own worker (T49), at the quick test's pace (`--fast`, same results; `--full-pace` as recorded).
 After an intended change in behaviour: `tools/TEST_YOUR_CODE_THOROUGHLY.sh --update-reference`.
 
+For a refactor, keep the claiming commit's run directory and compare it with the new run using
+`tools/COMPARE_TEST_SUITES.py --against <baseline-runs> <new-runs> [suite...]`. The comparator exits 1 for a
+difference or missing suite output. On a `DIFFERENT` line, `op statuses same: False` flags changed op outcomes.
+
 Both the quick and the thorough test first run `tools/CHECK_THE_SCRIPTS_PARSE.sh` (every viewport script, side by
 side, ~1 s).
 
