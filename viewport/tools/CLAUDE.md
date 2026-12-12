@@ -92,7 +92,7 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   edge, drawn line/profile edge, or ground axis as the hinge, drag or type degrees (`30`, `30deg`; 15° snap, Shift
   frees), click or Return sets the amber plane, and the next click starts the shape in it (`{origin, normal, xdir}`,
   `on` empty); Tab again or Esc drops the tilt.
-- `push_tool.gd` (P, A52/A53, H373): a face profile joins by default. Option makes a separate piece and B makes a free
+- `push_tool.gd` (P, A52/A61, H373): an outward face-profile pull makes a separate board attached to its support face. Option flips Join and Separate for one pull. B makes a free
   board. Outside a row or component the op carries `outside: true` and the preview shows one place. After entering,
   the preview and the definition edit reach the linked copies. Variant Connect (T295): click two or more drawings or
   faces for an amber loft draft, Tab toggles Smooth/Ruled, Return or double-click commits a `loft` op.

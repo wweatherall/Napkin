@@ -1129,3 +1129,7 @@
 ### 2026-12-12 09:10 — H512 (claude, 958aa126-5a93-4abc-afca-5fad054587a6, first submit)
 - **How was working on this job in our code base?** Brief said seven missing inventory files; it was 14 (plus 3 helpers marked runner: none that are exempt). Gate 'full:' label was really all feature tests, now worded so.
 - **Any improvements you can think of?** mutate.py now refreshes the inventory itself; a next step could regenerate coverage the same way.
+
+### 2026-12-12 09:36 — H506 (claude, 10fc089f-8c95-4b43-aa68-3286d38ced2e, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** Brief was clear; Codex's uncommitted work was nearly complete, so the job was verify, commit, submit. Its response had unfilled {commit}/{viewport} placeholders.
+- **Any improvements you can think of?** A resumed job could say whether the last scratch quick log matches the working tree. A stale codex process blocked submit; the handoff could mention it. board_history flaked once under load 90.

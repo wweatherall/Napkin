@@ -215,7 +215,8 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         op["body"] = _next_tag("nb_b")
         op["assembly"] = aid
         op["fit"] = {"target_body": tb, "face": {"normal": [0.0, 0.0, -1.0], "point": [0.0, 0.0, 200.0]}, "fit_mode": 0}
-        op.pop("group", None)             # The Option group has its own sample below.
+        op.pop("group", None)             # The legacy group has its own sample below.
+        op.pop("support", None)           # This drawing is on the ground.
         if include_optional:
             op["outside"] = False         # Assembly and fit are exercised on the ordinary new-board path.
     elif op_type == "solid":

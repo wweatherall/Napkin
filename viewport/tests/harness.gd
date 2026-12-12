@@ -116,13 +116,19 @@ func _rect(start_m: Vector3, toward_m: Vector3, dims: String) -> void:
 	await _drag_to(toward_m, 10)
 	await _type(dims + "\n")
 
-func _push(at_m: Vector3, toward_m: Vector3, dist_txt: String, separate := false) -> void:
-	"""Separate enables Option for an independent piece (A53)."""
+func _push(at_m: Vector3, toward_m: Vector3, dist_txt: String, flip_mode := false) -> void:
+	"""Press Option once to flip the current pull mode (A61)."""
 	await _key(KEY_P)
 	await _drag_to(at_m, 10); await _press()
 	await _drag_to(toward_m, 10)
-	if separate: await _key(KEY_ALT)
+	if flip_mode: await _key(KEY_ALT)
 	await _type(dist_txt + "\n")
+
+func _legacy_pulled_component(distance: float) -> void:
+	# Replay the grouped pull stored by A53 models. The mirror tests exercise that component.
+	m.doc.add_op("new_board", {"target": {"rect": m.doc.ops.back().id}, "distance": distance,
+		"body": m.doc.next_id("b"), "group": m.doc.next_id("a"), "share_piece": true})
+	await _wait_wave()
 
 func _checkpoint(tag: String) -> void:
 	await _wait_wave()

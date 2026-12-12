@@ -208,7 +208,10 @@ class RotateActions:
         holders, moved = self.rotation_holders(targets, detach)
         touched = self.fits_touched(moved)
         rebase = {}
+        moving_names = {obj.Name for obj in holders}
         for obj in holders:
+            if self.move_attached_piece(obj, turn, moving_names):
+                continue
             group = self.assembly_of(obj)
             pose = self.assembly_pose(group) if group is not None else None
             before = App.Placement(obj.Placement)

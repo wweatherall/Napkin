@@ -139,7 +139,7 @@ class AssemblyActions:
 
     def bind_assembly_member(self, obj, assembly):
         pose = self.assembly_pose(assembly)
-        if pose is None or self.row_slot(obj) is not None:
+        if pose is None or self.row_slot(obj) is not None or self.face_support(obj) is not None:
             return
         ref = self.board(obj)
         if ref.is_station:
@@ -731,6 +731,8 @@ class AssemblyActions:
         for o in members + hidden:
             oref = self.board(o)
             if oref.is_station or oref.is_mirror or o in members and (self.row_slot(o) is not None or follows_moving_holder(o)):
+                continue
+            if self.move_attached_piece(o, App.Placement(moves[o.Name], App.Rotation()), moves):
                 continue
             self.shift_group_member(o, "Placement.Base", moves[o.Name], self.assembly_pose(self.assembly_of(o)))
         for pose in moving_poses:
