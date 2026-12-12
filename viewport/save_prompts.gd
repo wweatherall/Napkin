@@ -26,10 +26,22 @@ var close_asked: Array = []         # tests: the reasons the dialog would have g
 var close_done := false             # tests: close_now ran (the window would have gone)
 
 
+var _leave_then := Callable()       # what happens once the model is saved (or the person says leave anyway): close, or switch models
+var leave_asked := 0                # tests: questions asked while leaving by switching models
+
+
 func request_close() -> void:
+	request_leave(_close_window)
+
+
+## The one way out of a model (H513): send what's unsent, wait for the worker's save, ask on failure, and only then
+## call `then` (close the window, or switch to another model). Quit, Close, New, Open and recent files all come here.
+func request_leave(then: Callable) -> void:
 	if _close_asking or m.doc.closing: return      # already waiting, or asking
+	_leave_then = then
+	m.measure.flush_units_if_dirty()
 	if m.doc.begin_close():
-		close_now()
+		_leave_now()
 		return
 	status.closing_save(m.doc.model_path.get_file())
 	_close_try += 1
@@ -40,6 +52,23 @@ func request_close() -> void:
 		if m.doc.closing and not _close_asking and _close_try == try_then:
 			m.doc.cancel_close()
 			ask_close("FreeCAD hasn't answered"))
+
+
+func leaving() -> bool:
+	"""A model switch or close is waiting for the save (tests wait on this before `m.doc.opened` means the new model)."""
+	return _leave_then.is_valid()
+
+
+func _leave_now() -> void:
+	var then := _leave_then
+	_leave_then = Callable()
+	status.finish_closing_save()
+	if then.is_valid(): then.call()
+
+
+func close_now() -> void:
+	"""The document says the latest revision is on disk (main connects close_ready here): go on with the leave."""
+	_leave_now()
 
 
 ## What the failed-save question says. The journal is inside the .FCStd (A44), so nothing beside the file holds the
@@ -73,18 +102,20 @@ func ask_close(reason: String) -> void:
 func close_choice(choice: String) -> void:
 	_close_asking = false
 	match choice:
-		"retry": request_close()
+		"retry": request_leave(_leave_then)
 		"discard":
-			print("NAPKIN closing without saving %s (rev %d not saved: %s)" % [m.doc.model_path, m.doc.pending_rev, m.doc.save_error])
-			close_now()
+			print("NAPKIN leaving without saving %s (rev %d not saved: %s)" % [m.doc.model_path, m.doc.pending_rev, m.doc.save_error])
+			m.doc.cancel_close()
+			if not _leave_then.is_valid(): _leave_then = _close_window
+			_leave_now()
 		_:
+			_leave_then = Callable()
 			m.doc.cancel_close()
 			m.ui.update_saved()
 			status.finish_closing_save()
 
 
-func close_now() -> void:
-	status.finish_closing_save()
+func _close_window() -> void:
 	close_done = true
 	if m.test_mode: return                # tests check close_done; the run goes on
 	m.worker.shutdown_worker()

@@ -88,7 +88,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H513 | medium | **Ready** | Leaving a model is one path with one guarantee | [H513](docs/handoff/H513-one-leave-model-path.md) |  |
 | H514 | small | **Ready** | Worker feedback digest: 10 entries | [H514](docs/handoff/H514-feedback-digest.md) |  |
 
 <!-- end of job table -->

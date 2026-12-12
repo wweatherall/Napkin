@@ -216,7 +216,7 @@ func run() -> void:
 		[m.ui_sync.text, m.measure.units])
 	var new_model := m.doc.out_dir.path_join("quick_prefs_new.FCStd")
 	m.files.switch_model(new_model, true)
-	await _until(func(): return m.doc.opened)
+	await _until(func(): return m.doc.opened and not m.prompts.leaving())
 	await _until(func(): return not m.measure.units_dirty)
 	harness._ok("File > New model opens in the preference's default units",
 		m.measure.units == "in-dec:0.01", m.measure.units)

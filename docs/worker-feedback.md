@@ -1152,3 +1152,7 @@
 ### 2026-12-12 12:08 — H509 (claude, 94d503c6-e251-40ba-9029-bf86b707e848, first submit)
 - **How was working on this job in our code base?** A pleasure: write_glb had carried the grain and texture sizes for Blender since T15, so the render had everything it needed. Touches missed the worker request files again (H508 said the same), and the app build turned out to be broken on main with nothing saying so.
 - **Any improvements you can think of?** Run tools/BUILD_THE_APP.sh in the night tests: H507 and H508 broke its tool check and H508's viewer never reached the app, and no test noticed. A shared probe helper that opens the real window with ops and no default suite would save each probe finding out that --test quits by itself.
+
+### 2026-12-12 13:03 — H513 (claude, b15807d2-10bc-4d42-b7e4-03d64c586344, first submit)
+- **How was working on this job in our code base?** Brief was clear; the Touches list missed the many tests that wait on m.doc.opened after a switch, which cost three quick runs.
+- **Any improvements you can think of?** A harness helper for 'wait until this model is open' used by every test, so a change to switching doesn't need edits in ten files.

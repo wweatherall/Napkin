@@ -438,7 +438,7 @@ func _drawing_face_moves() -> void:
 	var saved := m.doc.model_path
 	await harness._fresh("drawing_face_move_other")
 	m.files.switch_model(saved)
-	while not m.doc.opened: await harness._frames(1)
+	while not m.doc.opened or m.prompts.leaving(): await harness._frames(1)
 	await harness._wait_confirm()
 	harness._ok("Reopening confirms the detached owner even though the drawing is back on the face",
 		m.pres.profiles.rects[rid].on == "" and m.pres.profiles.rects[rid].pts[0].is_equal_approx(moved), m.pres.profiles.rects[rid])

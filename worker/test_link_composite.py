@@ -1265,6 +1265,26 @@ try:
     finally:
         tw.stop()
 
+    bw = start_worker(own_dir, SERVE_IDLE_SAVE_S="0.4", SERVE_WATCH_S="60", SERVE_MAX_UNSAVED_S="0.6")
+    try:
+        a = Window(bw.port)
+        busy = Window(bw.port)
+        m = saved_model(a, "held_off")
+        sync(a, m, board_ops(470))
+        landed = None
+        start = time.monotonic()
+        while landed is None and time.monotonic() - start < 3:     # another window never lets the worker go quiet
+            busy.ask({"cmd": "hello"}, "hello")
+            time.sleep(0.1)
+            landed = a.wait("saved", timeout=0.01, model=m, fixed=True)
+        took = time.monotonic() - start
+        check("a busy window doesn't hold another model's save off past SERVE_MAX_UNSAVED_S",
+              landed and landed["ok"] is True and width(m) == 470 and 0.5 <= took < 2.0, (landed, width(m), took))
+        a.drop()
+        busy.drop()
+    finally:
+        bw.stop()
+
     wt = start_worker(own_dir, SERVE_IDLE_SAVE_S="0.05", SERVE_WATCH_S="0.1")
     try:
         a = Window(wt.port)

@@ -104,10 +104,12 @@ class Worker:
     def __init__(self):
         self.sessions = {}
         self.to_save = {}         # session path -> (session, outdir)
+        self.unsaved_since = {}   # path in to_save -> when it first had unsaved work (H513: no window's work holds it off forever)
         self.failed = set()       # paths in to_save whose last save failed: retried on the next sync or flush, not by the timer
         self.owners = {}          # model path -> the connection (window) that has it open
         self.clients = {}         # connection -> {"buf": bytes, "models": set of paths}
         self.IDLE_SAVE_S = float(os.environ.get("SERVE_IDLE_SAVE_S", "0.25") or 0.25)
+        self.MAX_UNSAVED_S = float(os.environ.get("SERVE_MAX_UNSAVED_S", "5") or 5)   # tunable (H513): longest a model waits for a quiet moment
         self.WATCH_S = float(os.environ.get("SERVE_WATCH_S", "0.25") or 0.25)  # how often each open model's file is looked at for an outside save (A36)
         self.held = {}            # model path -> the outside save it waits on: {"rev", "since"} (nothing saves over it)
         self.settling = {}        # model path -> the changed file's (mtime, size) last look: it must hold still one look
@@ -183,6 +185,10 @@ class Worker:
                   f"{os.path.basename(aside)}", flush=True)
         return aside
 
+    def overdue(self, now):
+        """Paths that have waited MAX_UNSAVED_S for a quiet moment (not failed ones: the timer doesn't retry those)."""
+        return {p for p in self.to_save if p not in self.failed and now - self.unsaved_since.get(p, now) >= self.MAX_UNSAVED_S}
+
     def save_pending(self, paths=None, retry=True):
         """Save what's pending (only `paths`, if given). retry=False (the timer) skips saves that last failed, and
         held models (A36); an explicit save (flush, bye, quit) of a held model keeps both (keep_both).
@@ -213,6 +219,7 @@ class Worker:
                 continue
             print(f"WORKER saved rev {sess.rev} in {save_ms} ms", flush=True)
             self.to_save.pop(path, None)
+            self.unsaved_since.pop(path, None)
             self.failed.discard(path)
             if self.checking.get("path") == path:
                 self.stop_check("saved again")     # the newest save is the one to check
@@ -377,6 +384,7 @@ class Worker:
         self.send(conn, resp)
         if after:
             self.to_save[after[0].path] = after
+            self.unsaved_since.setdefault(after[0].path, time.monotonic())
             self.failed.discard(after[0].path)      # a new change: the timer tries its save again (T79)
         print(f"WORKER {cmd} seq={reply_seq(req)} {resp.get('wall_ms')} ms "
               f"{resp.get('result', {}).get('how', '') if resp.get('ok') else resp.get('error')}"
@@ -458,6 +466,7 @@ def on_reload(w, conn, req, t0):            # take FreeCAD's save as the model (
     w.settling.pop(path, None)
     w.to_save.pop(path, None)               # what wasn't saved is in the journal's dropped list now
     w.failed.discard(path)
+    w.unsaved_since.pop(path, None)
     resp = dict(open_reply(s, reply_seq(req)), cmd="reload", outdir=outdir,
                 level_paths=s.level_paths(), **info)
     print(f"WORKER reloaded {os.path.basename(path)}: changed {info['changed']}, removed "
@@ -555,6 +564,7 @@ def on_sync(w, conn, req, t0):
     res, outdir = run_sync(s, req)
     if req.get("drawing") and s.dirty:     # drawing.py reads the ops from the file's journal (H249)
         w.to_save[s.path] = (s, outdir)
+        w.unsaved_since.setdefault(s.path, time.monotonic())
         w.failed.discard(s.path)
         w.save_pending([s.path], retry=False)
         res["rev"] = s.rev + (1 if s.dirty else 0)
@@ -603,6 +613,8 @@ def serve(port):
         if now - clock["watch"] >= w.WATCH_S:        # a stat per open model: has FreeCAD saved one? (A36)
             clock["watch"] = now
             w.watch()
+        if w.to_save and readable and (late := w.overdue(now)):       # busy windows don't hold a model's save off for ever
+            w.save_pending(late, retry=False)
         if not readable:
             if w.to_save and now - clock["active"] >= w.IDLE_SAVE_S:
                 w.save_pending(retry=False)

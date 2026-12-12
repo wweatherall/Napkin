@@ -59,6 +59,7 @@ func _status_writers(path: String, assignment: RegEx) -> Array[String]:
 
 
 func _open() -> void:
+	await harness.until(func(): return not m.doc.unsaved() and not m.doc.busy())     # leaving a model waits for its save (H513)
 	m._say_status("")
 	var missing := m.doc.out_dir.path_join("quick_status_missing.FCStd")
 	m.files.switch_model(missing, true)
