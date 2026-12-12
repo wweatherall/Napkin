@@ -49,26 +49,39 @@ func begin_wave(oid: String, origin_m: Vector3, tris: PackedVector3Array, is_new
 					 "bodies": [body] if body is String else body, "links": []}
 
 
+func board_material(is_new: bool) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = WAVE if is_new else WAVE_OPAQUE
+	var draft: StandardMaterial3D = pres.m.mat_draft
+	mat.set_shader_parameter("draft_color", Color(draft.albedo_color.r, draft.albedo_color.g, draft.albedo_color.b))
+	if is_new:
+		mat.set_shader_parameter("draft_alpha", draft.albedo_color.a)
+		mat.set_shader_parameter("softness", SOFTNESS)
+	mat.set_shader_parameter("cell_size", CELL_SIZE)
+	mat.set_shader_parameter("pigment_strength", PIGMENT_STRENGTH)
+	mat.set_shader_parameter("reject_dur", REJECT_DUR)
+	return mat
+
+
+func line_material() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = WAVE_LINES
+	mat.set_shader_parameter("width_px", pres.LINE_PX * pres.m.line_scale)
+	mat.set_shader_parameter("bias", pres.m.overlay_bias)
+	mat.set_shader_parameter("softness", SOFTNESS)
+	mat.set_shader_parameter("reject_dur", REJECT_DUR)
+	return mat
+
+
 func attach_wave(oid: String, mi: MeshInstance3D, edges: MeshInstance3D, base: Color) -> void:
 	var w: Dictionary = op_waves[oid]
-	var draft: StandardMaterial3D = pres.m.mat_draft
-	var sm := ShaderMaterial.new(); sm.shader = WAVE if w["new"] else WAVE_OPAQUE
+	var sm := board_material(w["new"])
 	sm.set_shader_parameter("base_color", Color(base.r, base.g, base.b))
-	sm.set_shader_parameter("draft_color", Color(draft.albedo_color.r, draft.albedo_color.g, draft.albedo_color.b))
-	if w["new"]:
-		sm.set_shader_parameter("draft_alpha", draft.albedo_color.a)
-		sm.set_shader_parameter("softness", SOFTNESS)
-	sm.set_shader_parameter("cell_size", CELL_SIZE)
-	sm.set_shader_parameter("pigment_strength", PIGMENT_STRENGTH)
-	var lm := ShaderMaterial.new(); lm.shader = WAVE_LINES
-	lm.set_shader_parameter("width_px", pres.LINE_PX * pres.m.line_scale)
-	lm.set_shader_parameter("bias", pres.m.overlay_bias)
-	lm.set_shader_parameter("softness", SOFTNESS)
+	var lm := line_material()
 	for mat in [sm, lm]:
 		mat.set_shader_parameter("origin", w["og"])
 		mat.set_shader_parameter("reach", w["reach"])
 		mat.set_shader_parameter("duration", w["dur"])
-		mat.set_shader_parameter("reject_dur", REJECT_DUR)
 		mat.set_shader_parameter("from_draft", 1.0 if w["new"] else 0.0)
 	mi.material_override = sm
 	if edges != null: edges.material_override = lm
