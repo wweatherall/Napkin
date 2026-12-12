@@ -42,9 +42,15 @@ func request_close() -> void:
 			ask_close("FreeCAD hasn't answered"))
 
 
+## What the failed-save question says. The journal is inside the .FCStd (A44), so nothing beside the file holds the
+## changes: they are only in this window until a save lands (H511).
+static func close_text(file: String, reason: String) -> String:
+	return "%s couldn't be saved: %s.\nChanges since its last save are only in this window; closing loses them." % [file, reason]
+
+
 func ask_close(reason: String) -> void:
 	_close_asking = true
-	var text := "%s couldn't be saved: %s.\nIts actions are kept in its journal beside the file." % [m.doc.model_path.get_file(), reason]
+	var text := close_text(m.doc.model_path.get_file(), reason)
 	if m.test_mode:
 		close_asked.append(reason)
 		return

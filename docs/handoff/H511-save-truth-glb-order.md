@@ -1,6 +1,6 @@
 ### H511 — Saving tells the truth, and the render can't stop a save
 
-Author: comitatus-03 (integrator) | Date: 2026-12-12 | Status: open | For: small
+Author: comitatus-03 (integrator) | Date: 2026-12-12 | Status: answered | For: small
 
 Kind: bug
 Brief effort: files_read=3 questions=0 revisions=0 full=false
@@ -28,3 +28,11 @@ What can fail:
 - A glb failure still fails the save, or clears `glb_dirty`.
 
 Result line: the new prompt text, and the test that shows a glb failure doesn't stop the save.
+
+## Response
+
+Done. `Session.save` now writes the .FCStd first, then model.glb; a `write_glb` failure is printed (`WORKER model.glb not written: ...`), leaves `glb_dirty` set and the save still succeeds. The prompt text comes from a new static `SavePrompts.close_text` and `save_failure.gd` checks the words themselves. No reach-through lines changed, so none removed.
+
+Result: new prompt text: "<file> couldn't be saved: <reason>.\nChanges since its last save are only in this window; closing loses them." Test: `worker/test_link_composite.py` checks "a model.glb failure doesn't stop the model saving, and glb_dirty stays set" and "the next save writes the model.glb again". Quick test green (1274 viewport, worker composite 132).
+
+Status: answered
