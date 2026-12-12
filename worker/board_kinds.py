@@ -267,6 +267,21 @@ def is_board_container(obj):
     return obj is not None and obj.TypeId == "PartDesign::Body" and hasattr(obj, "Tip")
 
 
+def is_folder(obj):
+    """A document group: it lists objects and doesn't use them."""
+    return obj.TypeId == "App::DocumentObjectGroup"
+
+
+def is_deleted(obj):
+    """Deleted in Napkin; it stays in the file, hidden, only while something still builds from it."""
+    return getattr(obj, "SSRole", "") == "deleted"
+
+
+def is_living_holder(obj):
+    """A living board, an assembly, or the Body hosting a native row."""
+    return getattr(obj, "SSRole", "") in ("body", "assembly", "pattern-host")
+
+
 def is_array_assembly(obj):
     return isinstance(obj, ArrayAssembly)
 
@@ -410,6 +425,19 @@ UNIQUE_PLANS = {
     "polar_link_station": "_unique_draft_station",
 }
 
+# The Model method that deletes a board (worker-kinds.md, column 4): a board that is its own object is marked deleted,
+# and a native row drops one of its copies.
+DELETE_PLANS = {
+    "body": "_delete_board",
+    "link": "_delete_board",
+    "mirror": "_delete_board",
+    "linear_station": "_delete_station",
+    "ortho_station": "_delete_station",
+    "point_station": "_delete_station",
+    "polar_station": "_delete_station",
+    "polar_link_station": "_delete_station",
+}
+
 # The FreeCAD objects that hold boards: an assembly's group (T20) and a component's part (A53).
 HOLDER_TYPES = ("App::DocumentObjectGroup", "App::Part")
 
@@ -480,6 +508,16 @@ class BoardRef:
     def holders(self):
         """The groups and components that list this object itself (a station's row is listed, not the station)."""
         return [g for g in self.obj.InList if g.TypeId in HOLDER_TYPES]
+
+    @property
+    def assemblies(self):
+        """The holders that are Napkin assemblies or components (not a plain folder or a component's definition)."""
+        return [g for g in self.holders if getattr(g, "SSRole", "") == "assembly"]
+
+    @property
+    def delete_plan(self):
+        """Model method that deletes this board."""
+        return DELETE_PLANS[self.kind]
 
     @property
     def motion_path(self):

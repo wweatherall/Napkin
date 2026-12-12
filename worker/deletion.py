@@ -3,7 +3,10 @@ array still builds from it: then it stays, hidden (SSRole 'deleted'), until that
 
 Auto-discovered `DeleteActions`: `remove_unneeded` removes dependencies before dependents so FreeCAD undo keeps
 expression links. `Model.bodies()` excludes `SSRole=deleted` from picking metadata, GLB, drawings and cut lists.
-When a row or assembly loses its anchor, the first survivor takes over in place."""
+When a row or assembly loses its anchor, the first survivor takes over in place.
+
+Each board kind names its own method in `board_kinds.DELETE_PLANS` (H495)."""
+from board_kinds import is_deleted, is_folder, is_living_holder, row_answers
 
 
 CONTRACT = {
@@ -25,62 +28,69 @@ class DeleteActions:
         self.forget_drawing_outlines(drawings)
         for drawing in drawings:
             self.doc.removeObject(drawing.Name)
-        affected_groups = {}
+        left = {}   # the assemblies that lost something, by name
         for t in targets:
-            if t not in boards:
-                continue
-            obj = self.bodies().get(t)
-            if obj is None:
-                continue
-            if self.is_array_member(obj):
-                arr = obj.arr
-                dfn = obj.LinkedObject
-                heirs = self.delete_draft_member(obj, targets)
-                if dfn is not None and getattr(dfn, "BodyId", "") == t:
-                    survivors = sorted((o for b, o in self.bodies().items()
-                                        if b not in targets and self.definition(o) is dfn), key=lambda o: o.BodyId)
-                    if survivors:
-                        dfn.BodyId = (heirs[0] if heirs else survivors[0]).BodyId
-                if getattr(arr, "SSRole", "") == "deleted":
-                    for group in list(arr.InList):
-                        if getattr(group, "SSRole", "") == "assembly":
-                            affected_groups[group.Name] = group
-                            group.removeObject(arr)
-                continue
-            heirs = self.promote_row_sources(obj, targets)
-            dfn = self.definition(obj)
-            if dfn is not obj and getattr(dfn, "BodyId", "") == obj.BodyId:
-                survivors = sorted((o for b, o in self.bodies().items()
-                                    if b not in targets and self.definition(o) is dfn), key=lambda o: o.BodyId)
-                if survivors:
-                    dfn.BodyId = (heirs[0] if heirs else survivors[0]).BodyId
-            for group in list(obj.InList):
-                if getattr(group, "SSRole", "") == "assembly":
-                    affected_groups[group.Name] = group
-                    group.removeObject(obj)
-            slot = self.row_slot(obj)
-            if self.is_draft_row(slot):
-                entries = self.draft_entries(slot)
-                for e in entries:
-                    if e.get("id") == obj.BodyId:
-                        e["deleted"] = True
-                        e["external"] = False
-                        e["nudged"] = False
-                        break
-                self._set_draft_entries(slot, entries)
-            obj.SSRole = "deleted"
+            obj = self.bodies().get(t) if t in boards else None
+            if obj is not None:
+                ref = self.board(obj)
+                left.update(getattr(self, ref.delete_plan)(ref, targets))
         self.doc.recompute()
-        for group in affected_groups.values():
+        for group in left.values():
             if self.assembly_pose(group) is not None:
                 self.place_assembly(group)
         self.remove_unneeded()
         return targets
 
+    def _delete_board(self, ref, targets):
+        """A board that is its own object: hand on what it was the source of, then mark it deleted. Returns the
+        assemblies it left, by name."""
+        obj = ref.obj
+        heirs = self.promote_row_sources(obj, targets)
+        self._hand_on_definition(obj, self.definition(obj), heirs, targets)
+        left = self._leave_assemblies(ref)
+        slot = self.row_slot(obj)
+        if self.is_draft_row(slot):
+            entries = self.draft_entries(slot)
+            for e in entries:
+                if e.get("id") == obj.BodyId:
+                    e["deleted"] = True
+                    e["external"] = False
+                    e["nudged"] = False
+                    break
+            self._set_draft_entries(slot, entries)
+        obj.SSRole = "deleted"
+        return left
+
+    def _delete_station(self, ref, targets):
+        """A copy in a native row: its row drops it, and leaves its assemblies if that was the last one. Returns
+        those assemblies, by name."""
+        obj, arr = ref.obj, ref.row
+        dfn = obj.LinkedObject
+        heirs = self.delete_draft_member(obj, targets)
+        self._hand_on_definition(obj, dfn, heirs, targets)
+        return self._leave_assemblies(self.board(arr)) if is_deleted(arr) else {}
+
+    def _hand_on_definition(self, obj, dfn, heirs, targets):
+        """A definition named after the deleted board takes the name of its heir, or of the first board still using it."""
+        if dfn is None or dfn is obj or getattr(dfn, "BodyId", "") != obj.BodyId:
+            return
+        survivors = sorted((o for b, o in self.bodies().items()
+                            if b not in targets and self.definition(o) is dfn), key=lambda o: o.BodyId)
+        if survivors:
+            dfn.BodyId = (heirs[0] if heirs else survivors[0]).BodyId
+
+    @staticmethod
+    def _leave_assemblies(ref):
+        assemblies = ref.assemblies
+        for group in assemblies:
+            group.removeObject(ref.obj)
+        return {group.Name: group for group in assemblies}
+
     def remove_unneeded(self):
         """Take every deleted board nothing else needs out of the document, with the objects only it used
         (features, a component's definition, a mirror's placed input, an array whose members are all gone)."""
         doomed = set()
-        frontier = [o for o in self.doc.Objects if getattr(o, "SSRole", "") == "deleted"]
+        frontier = [o for o in self.doc.Objects if is_deleted(o)]
         while frontier:                                   # grow to a fixed point: removing one can free another
             grew = False
             for o in list(frontier):
@@ -105,11 +115,9 @@ class DeleteActions:
     @staticmethod
     def _removable(o):
         """Living boards, assemblies, native rows and document folders are never removed with something else."""
-        return (o.TypeId != "App::DocumentObjectGroup"
-                and getattr(o, "SSRole", "") not in ("body", "assembly", "pattern-host")
-                and not (getattr(o, "SSRole", "") == "array" and getattr(o, "SSArrayKind", "") in ("linear", "ortho", "point", "polar", "polar_link")))
+        return not (is_folder(o) or is_living_holder(o) or row_answers(o).native)
 
     @staticmethod
     def _free(o, doomed):
         """Nothing outside what's being removed uses `o` (folders don't count: they only list it)."""
-        return all(d.Name in doomed or d is o or d.TypeId == "App::DocumentObjectGroup" for d in o.InList)
+        return all(d.Name in doomed or d is o or is_folder(d) for d in o.InList)

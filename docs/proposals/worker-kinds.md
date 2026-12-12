@@ -33,7 +33,7 @@ Each is a question callers now answer by testing. Sites are lines mentioning the
 | 1 | How does it move? (placement, mirror base, row spacing, station point; is the row native) | `RowAnswers.native`, `point_stations`; `BoardRef.motion_path` | 57 | **piloted** (below) |
 | 2 | How does it detach from its row? | `DETACH_PLANS`, `BoardRef.detach_plan` | 16 | done (H493) |
 | 3 | How is it made unique? | `UNIQUE_PLANS`, `BoardRef.unique_plan`; `BoardRef.holders` (the groups and components listing it) | 13 (+ the `g.TypeId` group tests in move.py 595-802) | done (H494) |
-| 4 | How is it deleted? (middle copy of a row, a definition, an original promoted) | `deletion.py` | 8 tests in 4 defs | |
+| 4 | How is it deleted? (middle copy of a row, a definition, an original promoted) | `DELETE_PLANS`, `BoardRef.delete_plan`; `BoardRef.assemblies` (the ones it leaves) | 8 tests in 4 defs | done (H495) |
 | 5 | How is it named, listed and shown? (labels, Properties panel, bodies.json) | naming.py 16, object_properties.py 30, export.py 10, visibility.py 8 | ~64 | |
 | 6 | Where does a feature go? (inside entered row / outside) | `BoardRef.inside_target`, `outside_scope/mode/frame/tip` | 61, mostly asking already; the tests left are in push.py 28, fillet.py 14, plane_fit.py 14 | |
 | 7 | How does its shape read? | `world_shape`, `upstream_shape`, `visible_bounds` | already asked | done (H340) |
