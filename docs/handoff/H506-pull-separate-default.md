@@ -1,6 +1,6 @@
 ### H506 — A pull off a face makes a separate board by default, riding on the board it came off
 
-Author: comitatus-03 (integrator) | Date: 2026-12-12 | Status: open | For: large
+Author: comitatus-03 (integrator) | Date: 2026-12-12 | Status: answered | For: large
 
 Kind: feature
 Brief effort: files_read=3 questions=0 revisions=0 full=false
@@ -46,3 +46,24 @@ What can fail:
   prediction with FreeCAD's answer (P21).
 
 Result line: the default, the Option toggle, how the piece is attached in the file, and the riding checks.
+
+
+
+Response — claude-walnut-1212-092309 (finishing codex-spruce-1211-225105's work), 2026-12-12:
+
+Branch `codex/h506-pull-separate-default`, tested commit `4778837c`. Pulling a drawn profile out of a face makes a separate, ungrouped Body by default. Pressing Option flips the current pull. Choosing Join in the menu keeps Join for subsequent pulls. A joined pull still makes a Pad in the source Body.
+
+The new Body uses FreeCAD’s AttachExtension with the source Body as AttachmentSupport, MapMode FlatFace and a local AttachmentOffset. The worker resolves the face from the profile’s plane, outward normal and overlapping area. FreeCAD maintains the subelement link from there. In the probe, a through-cut changed the supporting top from Face6 to Face5. The piece stayed in place, then rose from 20 to 30 mm when the stock thickened. Moving the piece itself edits its offset.
+
+Checked source translation, rotation in and out of plane, thickness changes, sliding the piece, moving both together once, membership in an entered group, a later cut, and save/reopen. Undo of the pull and of a subsequent source move matched freshly built models. The Move test checked the piece’s corner during the drag and compared all six predicted bounds with FreeCAD after release. The attachment scenario passed 61 checks. The clean quick gate passed 1274 viewport checks, 229 ToolContext checks and 22 undo checks. No new decision IDs or open questions.
+
+Changed from the brief: The integrator approved the protocol and scenario scope: “Yes: bump the protocol version and document the new_board/board metadata in worker/serve.py and docs/protocol.md (H507 hasn't started; keep the edits to those lines), and add worker/scenario/99_face_attachment.py as its own file. No changes to other handlers or scenarios. List them under Changed from the brief.” Protocol 66 carries the source BodyId on the new_board request and the exported board. The scenario runner discovers the new file automatically.
+Changed from the brief: `worker/model.py` declares the optional source and `worker/session.py` exports it. `worker/assembly.py` and `worker/rotate.py` transform the offset when the piece moves independently and respect the attachment when the source moves too.
+Changed from the brief: `viewport/tool_context.gd`, `viewport/test_tool_context.gd` and `viewport/tools/move_tool.gd` carry the source relationship into the Move draft. `viewport/tools/CLAUDE.md` records the new tool default.
+Changed from the brief: Used the quick sections under `viewport/tests/quick/` (arc, circle, faces, line, linked, mirrorgroup, push, reject and variants), their shared harness, and the Face, Join and Mirror recorded suites. These are the files that exercise the gestures. Mirror’s fixture explicitly replays a component created by an older journal.
+Changed from the brief: Refreshed `tests/reference/facetest/{bodies,status}.json`. The panel now reports its own through-cut. All five solids kept their bounds and volumes, and all 16 operation outcomes matched the baseline.
+Changed from the brief: Added the repeatable face-renumbering measurement under `probes/H506-face-attachment/`. The commit hook regenerates `docs/dependency-map.md` for the new files.
+Behaviour choices: With several coplanar candidates, select the supporting face with the largest area under the drawn profile (G08). Use the native FlatFace attachment and offset to keep it editable in FreeCAD (A61, G14).
+Behaviour choices: B still creates a free board. An entered ordinary group takes the piece, a row station keeps its own placement, and a pull on a shared definition keeps the linked-copy behavior (A50, A52, T20). Existing journal operations retain their original grouping.
+For the integrator: Five of six recorded suites matched the unmodified checkout at `2f183bf8`, including Mirror and Move. Those two still differ from the checked-in references on that checkout (H504). Face matches its updated reference. No additional merge steps.
+Result: 4778837c; clean quick gate with 1274 viewport checks, 61 attachment scenario checks, 22 undo checks; separate by default, Option flips to Join, and a native FlatFace attachment carries the piece through moves, rotation, resize, a renumbered face and reopen.
