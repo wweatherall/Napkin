@@ -63,6 +63,18 @@ func run() -> void:
 		await harness._wait_confirm()
 		harness._ok("confirmed branch is the active line and restores its original board",
 			panel.rows[panel._indices[c.id]].active and harness._bbox("b1") == original)
+	# H510: a model just opened (or undone) has no pictures behind its steps; restoring one still draws its picture.
+	m.pres.history_pictures.reset()
+	if panel._indices.has(b.id):
+		await _click(_row_point(panel.rows[panel._indices[b.id]]))
+		await harness._wait_confirm()
+		for _i in 30:
+			if m.pres.history_pictures.history_picture(b.id, true) != null: break
+			await m.get_tree().process_frame
+		harness._ok("a restored step gets its picture although none was drawn for it",
+			_has_picture(m.pres.history_pictures.history_picture(b.id, true)))
+		await _click(_row_point(panel.rows[panel._indices[c.id]]))
+		await harness._wait_confirm()
 	await _shot("large-left")
 	await _click(panel._pictures.get_global_rect().get_center())
 	harness._ok("large pictures collapse without changing the current action",

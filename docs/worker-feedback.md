@@ -1140,3 +1140,7 @@
 ### 2026-12-12 10:55 — H507 (claude, 2334cb1b-716e-4d6a-8b56-41996d0285ba, first submit)
 - **How was working on this job in our code base?** Brief was clear and the reading path led straight to the right places. The slicer list as a preferences tunable needed preferences.gd, which wasn't in Touches, and the toolbar label list in registry.gd and the inventory json needed edits too.
 - **Any improvements you can think of?** BUILD_THE_TOUCHES could add tests/quick/registry.gd and tests/test_inventory.json when a toolbar button or a new worker test is in the brief; a 'new test file' in Touches could say it needs the inventory entry (test_inventory.py --missing).
+
+### 2026-12-12 11:14 — H510 (claude, f94cff44-efc7-4722-af7e-4ea71498a796, first submit)
+- **How was working on this job in our code base?** The replay-from-bundle probe found bug 3 fast; a ready tool to replay ops.json and print per-board volumes would save the next worker an hour. BSD sed '-i' needs an empty suffix and GDScript has no [:n] slicing, which cost runs.
+- **Any improvements you can think of?** Add tools/REPLAY_A_BUNDLE.py wrapping probes/H510-fit-vanish/replay.py; quicktest --section reports 'section file exists' failures for names that are functions, not files, which is confusing.

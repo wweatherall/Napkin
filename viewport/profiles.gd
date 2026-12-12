@@ -188,6 +188,11 @@ func _point_in_ground_line_draft(pt: Vector3, normal: Vector3) -> bool:
 	return false
 
 
+func region_pushed(op: Dictionary) -> void:
+	"""A push/pull took a region (or its undo gave it back): the cell's fill is used up, or is back (H510)."""
+	if op.get("target", {}).has("region"): _refresh_loop_drafts()
+
+
 func _refresh_loop_drafts() -> void:
 	"""Translucent fill for closed ground loops of loose_lines not already shown by a line-profile rect draft."""
 	drop_draft("line:loops")
@@ -213,12 +218,40 @@ func _refresh_loop_drafts() -> void:
 			if tris.size() < 3: continue
 			var sample: Vector3 = (tris[0] + tris[1] + tris[2]) / 3.0
 			if _point_in_ground_line_draft(sample, g.n): continue
+			if _in_pulled_region(sample): continue
 			all_tris.append_array(tris)
 	if all_tris.is_empty(): return
 	var mi := MeshInstance3D.new()
 	mi.mesh = pres.tri_mesh(all_tris, pres.m.mat_rect)
 	pres.m.drafts_root.add_child(mi)
 	pres.draft_layer.drafts["line:loops"] = mi
+
+
+func _in_pulled_region(sample: Vector3) -> bool:
+	"""A cell a push/pull took as a region is used up, as a pulled rectangle is (H510): its fill isn't drawn again.
+	`sample` is a point of the cell, in model mm like the op's outline."""
+	var p := sample
+	for op in pres.document.ops:
+		if op.get("type", "") not in ["push_pull", "new_board"]: continue
+		var region: Dictionary = op.get("target", {}).get("region", {})
+		var outline: Array = region.get("outline", [])
+		if outline.size() < 3: continue
+		var normal := Vector3(region.normal[0], region.normal[1], region.normal[2]).normalized()
+		var first := Vector3(outline[0][0], outline[0][1], outline[0][2])
+		if absf((p - first).dot(normal)) > 0.5: continue
+		var basis := Geo.plane_basis(normal)
+		var flat := func(q: Vector3) -> Vector2: return Vector2((q - first).dot(basis[0]), (q - first).dot(basis[1]))
+		var ring := PackedVector2Array()
+		for q in outline: ring.append(flat.call(Vector3(q[0], q[1], q[2])))
+		var at: Vector2 = flat.call(p)
+		if not Geometry2D.is_point_in_polygon(at, ring): continue
+		var in_hole := false
+		for hole in region.get("holes", []):
+			var hole_ring := PackedVector2Array()
+			for q in hole: hole_ring.append(flat.call(Vector3(q[0], q[1], q[2])))
+			if Geometry2D.is_point_in_polygon(at, hole_ring): in_hole = true
+		if not in_hole: return true
+	return false
 
 
 func lines_on(body: String, normal: Vector3, point: Vector3) -> Array:
@@ -724,6 +757,7 @@ func forget_op(op: Dictionary, ops: Array, used: Dictionary) -> void:
 	elif op["type"] in ["push_pull", "new_board"]:
 		if op["type"] == "new_board" and op.has("body"):
 			pres.body_tris.erase(op["body"]); pres.body_verts.erase(op["body"]); pres.body_edges.erase(op["body"])
+		if op["target"].has("region"): _refresh_loop_drafts()
 		var rid: String = op["target"].get("rect", "")
 		if rid != "" and not op["target"].has("region"):
 			for r in ops:

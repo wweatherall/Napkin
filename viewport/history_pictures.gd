@@ -49,12 +49,14 @@ func capture_history_action(op: Dictionary) -> void:
 
 
 func capture_history_confirmation(_resp: Dictionary) -> void:
-	if _uncaptured_confirmations.is_empty(): return
 	var tree = history_document.model_history_tree
 	var id: String = tree.current
 	var first = _uncaptured_confirmations.get(id)
 	for step in tree.path_to(id): _uncaptured_confirmations.erase(step)
-	if id == "" or history_document.history_confirmed != id or not is_same(first, tree.nodes[id].op): return
+	if id == "" or history_document.history_confirmed != id: return
+	# A step with no drawn action behind it (restored by undo or a click, or from a model just opened) still gets its
+	# picture of what is on screen now: nothing else would ever make one (H510).
+	if first != null and not is_same(first, tree.nodes[id].op): return
 	_request_history_picture(id, tree.nodes[id].op, true)
 
 
