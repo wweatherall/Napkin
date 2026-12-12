@@ -1114,3 +1114,7 @@
 ### 2026-12-11 22:50 — H505 (codex, 01a2688f-0abc-7173-ae8a-eae7368b2064, first submit)
 - **How was working on this job in our code base?** The brief named the exact feedback bundle and the grid code. The raw wheel factors let me compare the same distance path on both revisions, and the axes and snap sections already covered the surrounding behaviour.
 - **Any improvements you can think of?** Save the camera distance at the start of the feedback replay window so a zoom replay can recover the exact distance path from the raw factors.
+
+### 2026-12-12 09:36 — H506 (claude, 10fc089f-8c95-4b43-aa68-3286d38ced2e, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** Brief was clear; Codex's uncommitted work was nearly complete, so the job was verify, commit, submit. Its response had unfilled {commit}/{viewport} placeholders.
+- **Any improvements you can think of?** A resumed job could say whether the last scratch quick log matches the working tree. A stale codex process blocked submit; the handoff could mention it. board_history flaked once under load 90.
