@@ -1,6 +1,6 @@
 ### H488 — Window cleanup 4, P4: ghosts and cuts leave presenter.gd
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H487) | For: small
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: small
 
 Kind: refactor
 Brief effort: files_read=1 questions=0 revisions=0 full=false
@@ -25,3 +25,9 @@ What can fail:
 - presenter.gd's public names still work (one-line forwarders; P7 retires them); no behaviour changes.
 
 Result line: lines moved, presenter.gd lines before and after.
+
+**Response (2026-12-11, claude-larch-1211-193231, claude/h488-presenter-p4-ghosts-cuts):** Group g now lives in `viewport/ghosts.gd` (73 lines, a plain object `pres.ghost_layer`, like Profiles) and group h in `viewport/cuts.gd` (50 lines, `pres.cuts`). `show_answer` and `show_state` call `_load_cuts` and `show_ghosts` at the same points; presenter.gd keeps one-line forwarders (`show_ghosts`, `cut_at`, `cut_tris`, `_load_cuts`, static `_box_tris`) and get/set properties for `ghosts`, `body_cuts`, `body_fillets`. No reader (tool_context, tests) changed.
+
+Changed from the brief: `_box_tris` and `_load_cuts` became public (`box_tris`, `load_cuts`) in cuts.gd because the presenter now calls them across objects; ghosts.gd's `sel`, `lines`, `add_child`, `M2G_BASIS`, `LINE_PX` go through `pres.`. The `m.x.y` lines in presenter.gd were not touched. The six recorded suites were not run.
+Follow-up: P7 retires the forwarders.
+Result: quick green (1271); 123 lines moved (73 + 50, with headers; 108 deleted from presenter.gd), presenter.gd 1003 -> 913.

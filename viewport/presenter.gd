@@ -32,6 +32,8 @@ const HistoryPictures := preload("res://history_pictures.gd")
 const Guides := preload("res://guides.gd")
 const Ties := preload("res://ties.gd")
 const Grid := preload("res://grid.gd")
+const Cuts := preload("res://cuts.gd")
+const Ghosts := preload("res://ghosts.gd")
 static var _Inference = load("res://inference.gd")   # load, not preload: inference.gd preloads this file
 const LINE_SHADER := preload("res://line.gdshader")
 const LINE_PX := 1.5
@@ -67,8 +69,16 @@ var mismatch_log: MismatchLog       # supplied by Main for a live document
 var body_tris := {}                 # body id -> PackedVector3Array (model mm, 3 per tri)
 var body_verts := {}                # body id -> PackedVector3Array (unique corners)
 var body_edges := {}                # body id -> feature edge segments (model mm)
-var body_cuts := {}                 # body id -> [{op, kind, lo, hi}] from FreeCAD: holes and added pieces
-var body_fillets := {}              # body id -> [{feature, kind, radius|size, a, b, faces?}] from FreeCAD (H393)
+var cuts := Cuts.new()              # H488: cuts.gd holds body_cuts and body_fillets (below, forwarded)
+var ghost_layer := Ghosts.new(self) # H488: ghosts.gd holds the later-step ghosts (below, forwarded)
+var body_cuts: Dictionary:
+	get: return cuts.body_cuts
+	set(v): cuts.body_cuts = v
+var body_fillets: Dictionary:
+	get: return cuts.body_fillets
+	set(v): cuts.body_fillets = v
+var ghosts: Dictionary:
+	get: return ghost_layer.ghosts
 var drafts := {}                    # op id -> Node3D
 var _draft_bodies := {}             # op id -> {body id -> {tris, verts, edges, replace}}, oldest draft first (reconcile)
 var _shown_files := {}              # board id -> mesh key of the confirmed boards on screen
@@ -601,69 +611,6 @@ func _build_board(dir: String, b: Dictionary) -> Dictionary:
 	return {"node": mi, "bid": bid, "tris": tris, "verts": parts[3], "edges": parts[2]}
 
 
-# ---------------- ghosts of later steps (T312) ----------------
-# A board stepped back in its history (Properties' Board history) still has its later steps in FreeCAD; the worker sends
-# their finished shape as `ghost`. It shows as a faint neutral grey-white shell with dashed edges (G20: not amber,
-# violet or red, which mean other things), and nothing picks or snaps to it.
-const GHOST_FILL := Color(0.93, 0.93, 0.95, 0.16)
-const GHOST_LINE := Color(0.6, 0.6, 0.64, 0.7)
-var ghosts := {}                  # ghost file -> MeshInstance3D on screen
-var _ghost_root: Node3D
-var _mat_later: StandardMaterial3D
-
-
-func show_ghosts(dir: String, data: Array) -> void:
-	"""Show exactly the ghosts these boards carry; a file the worker has since replaced is simply left out."""
-	if _ghost_root == null:
-		_ghost_root = Node3D.new(); _ghost_root.name = "Ghosts"; add_child(_ghost_root)
-		_mat_later = StandardMaterial3D.new()
-		_mat_later.albedo_color = GHOST_FILL
-		_mat_later.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_mat_later.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_mat_later.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_mat_later.no_depth_test = false
-	var want := {}
-	for b in data:
-		var name: String = b.get("ghost", "")
-		if name == "" or sel.body_deleted.has(b["id"]) or (sel.body_hidden.has(b["id"]) and not sel.show_hidden): continue
-		want[name] = b["id"]
-	for name in ghosts.keys():
-		if not want.has(name):
-			ghosts[name].queue_free(); ghosts.erase(name)
-	for name in want:
-		if ghosts.has(name): continue
-		var node := _build_ghost(dir.path_join("meshes").path_join(name))
-		if node == null: continue
-		node.name = "%s_ghost" % want[name]
-		_ghost_root.add_child(node)
-		ghosts[name] = node
-
-
-func _build_ghost(path: String) -> MeshInstance3D:
-	var bytes := FileAccess.get_file_as_bytes(path)
-	if bytes.size() < 8: return null
-	var parts := []
-	var off := 0
-	for i in 3:                                      # tris, normals, edges (a ghost has no corners: nothing snaps)
-		var size := 8 + int(bytes.decode_u32(off + 4)) * 12
-		parts.append(bytes_to_var(bytes.slice(off, off + size)))
-		off += size
-	var mi := MeshInstance3D.new()
-	var tris: PackedVector3Array = parts[0]
-	if not tris.is_empty():
-		var arr := []
-		arr.resize(Mesh.ARRAY_MAX)
-		arr[Mesh.ARRAY_VERTEX] = Transform3D(M2G_BASIS * 0.001, Vector3.ZERO) * tris
-		arr[Mesh.ARRAY_NORMAL] = Transform3D(M2G_BASIS, Vector3.ZERO) * (parts[1] as PackedVector3Array)
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		mesh.surface_set_material(0, _mat_later)
-		mi.mesh = mesh
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.add_child(lines(parts[2], GHOST_LINE, LINE_PX, -1.0, true))
-	return mi
-
-
 func _show_boards(files: Dictionary) -> void:
 	"""Put exactly these boards (board id -> mesh file) on screen, keeping the ones already there."""
 	var want := {}
@@ -794,50 +741,13 @@ func _prepare_boards(data: Array, dir: String) -> void:
 	forget_siblings()
 
 
-# ---------------- cuts: holes and added pieces, as FreeCAD reports them ----------------
+# ---------------- cuts and ghosts live in cuts.gd and ghosts.gd (H488); these forward to them (P7 retires them) ----------------
 
-func _load_cuts(data: Array) -> void:
-	body_cuts = {}
-	body_fillets = {}
-	for b in data:
-		var lst := []
-		for c in b.get("cuts", []):
-			lst.append({"op": c["op"], "kind": c["kind"],
-				"lo": Vector3(c["lo"][0], c["lo"][1], c["lo"][2]), "hi": Vector3(c["hi"][0], c["hi"][1], c["hi"][2])})
-		body_cuts[b["id"]] = lst
-		body_fillets[b["id"]] = b.get("fillets", [])
-
-
-func cut_at(bid: String, pt: Vector3) -> Dictionary:
-	"""The hole (or added piece) of a board under this point: its walls, floor or top."""
-	var best := {}
-	var best_vol := INF
-	for c in body_cuts.get(bid, []):
-		var lo: Vector3 = c["lo"] - Vector3.ONE * 0.3
-		var hi: Vector3 = c["hi"] + Vector3.ONE * 0.3
-		if pt.x >= lo.x and pt.y >= lo.y and pt.z >= lo.z and pt.x <= hi.x and pt.y <= hi.y and pt.z <= hi.z:
-			var sz: Vector3 = c["hi"] - c["lo"]
-			if sz.x * sz.y * sz.z < best_vol:                # the smallest one wins (a pin hole inside a dado)
-				best = c
-				best_vol = sz.x * sz.y * sz.z
-	return best
-
-
-static func _box_tris(lo: Vector3, hi: Vector3) -> PackedVector3Array:
-	var c := [Vector3(lo.x, lo.y, lo.z), Vector3(hi.x, lo.y, lo.z), Vector3(hi.x, hi.y, lo.z), Vector3(lo.x, hi.y, lo.z),
-		Vector3(lo.x, lo.y, hi.z), Vector3(hi.x, lo.y, hi.z), Vector3(hi.x, hi.y, hi.z), Vector3(lo.x, hi.y, hi.z)]
-	var out := PackedVector3Array()
-	for f in [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]:
-		out.append_array([c[f[0]], c[f[1]], c[f[2]], c[f[0]], c[f[2]], c[f[3]]])
-	return out
-
-
-func cut_tris(bid: String, op_id: String) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	for c in body_cuts.get(bid, []):
-		if c["op"] == op_id: out.append_array(_box_tris(c["lo"], c["hi"]))
-	return out
-
+func _load_cuts(data: Array) -> void: cuts.load_cuts(data)
+func cut_at(bid: String, pt: Vector3) -> Dictionary: return cuts.cut_at(bid, pt)
+static func _box_tris(lo: Vector3, hi: Vector3) -> PackedVector3Array: return Cuts.box_tris(lo, hi)
+func cut_tris(bid: String, op_id: String) -> PackedVector3Array: return cuts.cut_tris(bid, op_id)
+func show_ghosts(dir: String, data: Array) -> void: ghost_layer.show_ghosts(dir, data)
 
 func base_of(mi: MeshInstance3D) -> Color:
 	var mat = mi.mesh.surface_get_material(0)
