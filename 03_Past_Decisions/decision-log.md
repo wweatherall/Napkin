@@ -4,7 +4,7 @@ The live half of the decision log (P09, P23): what holds now. Each ruling (princ
 `M`, `P`, `U`, `W`, ...) lives in its own file at `03_Past_Decisions/rulings/<ID>.md`, except `Subject: Process`
 rulings, which live in `comitatus/03_Past_Decisions/rulings/<ID>.md` (T146); every ruling stays in its folder even
 when Superseded (P01). This file keeps generated indexes (`Subjects`, `Principles`, `Decisions`), plus `Open questions`,
-`Work list`, `Tunables`, and `Details` (for `Q`/`T`). [decision-archive.md](decision-archive.md) keeps the index of
+`Work list`, generated `Tunables`, and `Details` (for `Q`/`T`). [decision-archive.md](decision-archive.md) keeps the index of
 Superseded rulings, decided questions, and done Work list items. Read a ruling with
 `python3 tools/log.py show I34` (or open `03_Past_Decisions/rulings/I34.md`). Before 2026-11-21 it was a claude.ai
 Sheet (revision 83 was the last); git history has every earlier export.
@@ -481,67 +481,88 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 
 ## Tunables
 
-| Setting | Value | What it does | File | Decision |
-|---|---|---|---|---|
-| HOLD | 0.6 | Top of the breathing range (fraction of the wave's travel). | viewport/main.gd | W07 |
-| BREATH_LO | 0.3 | Bottom of the breathing range. | viewport/main.gd | W07 |
-| BREATH_W | 2.4 | Breathing speed in rad/s (2.4 ≈ one glide back and forth every 2.6 s). | viewport/main.gd | W07 |
-| SLOW | 0.35 | How far before the hold the front starts slowing (longer = gentler arrival). | viewport/main.gd | W09 |
-| TAU | 0.12 | Seconds per smoothing stage while waiting. | viewport/main.gd | W09 |
-| TAU_UP | 0.2 | Seconds per smoothing stage when speeding back up after FreeCAD accepts. | viewport/main.gd | W09 |
-| LEAD | 0.1 | Seconds of look-ahead; cancels overshoot from the smoothing. | viewport/main.gd | W09 |
-| AMP_COMP | 1.11 | Widens the breathing aim so the smoothed front really spans 30–60%. | viewport/main.gd | W09 |
-| REJECT_DUR | 0.6 | Seconds for the red rejection wave. | viewport/main.gd | W06 |
-| Wave duration | reach ÷ 0.7 m/s, clamped 0.5–1.0 s | How long the front takes to cross a board. | viewport/main.gd _begin_wave() | W01 |
-| softness | 0.05 | Width of the blurred colour front, in metres. | viewport/confirm_wave.gdshader | W03 |
-| pigment_strength | 0.4 | Darkness of the pigment cells. | viewport/confirm_wave.gdshader | W03 |
-| cell_size | 0.016 | Size of the pigment cells, in metres. | viewport/confirm_wave.gdshader | W03 |
-| draft_alpha | 0.55 | Opacity of draft (unconfirmed) boards. | viewport/confirm_wave.gdshader | W05 |
-| GRID | 10 | Grid snap step, mm. | viewport/inference.gd (main.gd keeps the name) | I03 |
-| SNAP_PX | 14 | Corner snap radius on screen, pixels. | viewport/inference.gd (main.gd keeps the name) | I03 |
-| Simulator | tools/front_sim.py | Try SLOW/TAU/LEAD/AMP_COMP values without launching Godot. | tools/front_sim.py | W09 |
-| INFER_DEG | 8 | Drag within this many degrees of an axis's on-screen direction to stick to it. | viewport/main.gd | I18 |
-| RELEASE_DEG | 12 | Angle at which an inferred axis lets go (bigger than INFER_DEG so it doesn't flicker). | viewport/main.gd | I18 |
-| EDGE_PX | 8 | On-edge snap radius on screen, pixels. | viewport/main.gd | I18 |
-| IDLE_SAVE_S | 0.25 | Seconds of quiet before the worker autosaves. | worker/replay.py serve() | A24 |
-| Undo steps | 20 | FreeCAD's undo steps per session (fixed in its command-line program; the old MaxUndoSize = 500 setting had no effect there). Past them, undo rebuilds from the journal. | worker/replay.py (top) | A28 |
-| OVERLAY_BIAS | 0.001 | How far highlights, drafts and lines are pulled toward the camera, as a fraction of their distance (invisible; beats flicker). | viewport/main.gd | W11, W12 |
-| LINE_PX | 1.5 | Width of board edges, outlines and previews, in points (doubled on a Retina screen). | viewport/main.gd | W12 |
-| GRID_LINE_PX | 1 | Width of grid lines, in points. | viewport/main.gd | W12 |
-| AXIS_LINE_PX | 1.75 | Width of the red/green/blue axes, in points. | viewport/main.gd | W12 |
-| Grid fade | 1.5× → 3.5× the orbit distance (+0.5 / +1.5 m) | Where the grid starts and finishes fading out. | viewport/main.gd _update_camera() | W12 |
-| TRACKPAD_PX | 33 | Trackpad speed: 33 makes one finger-pixel turn the view as much as one mouse-pixel. | viewport/main.gd | I22 |
-| STATE_CACHE_MAX | 40 | Confirmed model states the viewport remembers for instant undo. | viewport/main.gd | A28 |
-| WORKER_MAX_RESTARTS | 5 | Worker restarts allowed in a minute before Shop Sketch gives up and says so. | viewport/main.gd | A27 |
-| DRAG_PX | 6 | Rectangle, Push/Pull, Move: the cursor moving this far with the button down makes it a drag (ends on release). | viewport/tools/tool.gd | I43 |
-| HOLD_MS | 300 | Rectangle, Push/Pull, Move: a press held this long also counts as a drag. | viewport/tools/tool.gd | I43 |
-| ZOOM_STEP | 0.88 | Zoom per notch of a plain mouse wheel (0.88 = 12% closer); smooth-scrolling mice add up to the same per notch. | viewport/main.gd | I30 |
-| ZOOM_MAX_STEPS | 3 | One scroll event never zooms more than this many notches. | viewport/main.gd | I30 |
-| CLOSE_WAIT_S | 10.0 | Closing a window waits this long (seconds) for FreeCAD to save the latest revision before asking Retry / Close without saving / Cancel. | viewport/main.gd | I55 |
-| OUTSIDE_SAVE_WAIT | 10.0 | FreeCAD saved the open model while Shop Sketch had actions on their way: they get this long (seconds) to land before the dialog asks Use FreeCAD's version / Keep Shop Sketch's. | viewport/main.gd | A36 |
-| WATCH_S | 0.25 | How often the worker looks at each open model's file for a FreeCAD save (one stat per model); a change must hold still for one look. | worker/serve.py | A36 |
-| DEADLINE | 1800 s | The job queue's dead man's switch: a job in progress with no beat (job.py command, commit, test run) for this long is reported stale to the integrator. | tools/job.py | P24 |
-| HUNG_AFTER | 600 s | job.py check flags a process from the job's worktree older than this as looking hung (and it no longer counts as a beat). | tools/job.py | P24 |
-| WATCH_POLL | 20 s | How often job.py watch looks at the queue, and how often take --wait looks for a job. | tools/job.py | P24, P27 |
-| MAX_JOBS | 1 | Jobs one worker session takes before job.py refuses the next and it asks William for a /clear. | tools/job.py | P37 |
-| WORKER_WAIT | 1200 s | How long job.py take --wait looks for a Ready job before it stops (exit 1). | tools/job.py | P27 |
-| FIT_PAUSE_DEG | 2.0 | Degrees within 90 where a fit to a rotating rectangular target pauses instead of jumping to the opposite face | worker/plane_fit.py | I76 |
-| QUOTA_FLOOR | gemini 0.10, codex 0.10, claude 0.25 | Fraction of an agent's 5-hour or weekly quota left at or under which the hopper gives it no new job (with the routes, models and Gemini freshness) | tools/hopper_settings.toml | P78 |
-| review_every | 10 | Merged jobs between reviews for William | tools/hopper_settings.toml | T186 |
-| finding_margin | 0.20 | Relative worsening that triggers a scorecard finding. Any increase from zero qualifies. | tools/hopper_settings.toml | T186 |
-| integrator_quiet_minutes | 20 | Minutes of quiet before the hopper can start a new integrator while work is paused. | tools/hopper_settings.toml | T187, P74 |
-| MISMATCH_TOLERANCE_MM | 0.01 mm | Maximum difference in each board bounding box coordinate or typed length before the viewport records a mismatch. | viewport/mismatch_log.gd | T227 |
-| SERVE_SAVE_CHECK_IDLE_S | 20 s | how long nobody has sent anything before the newest save is reopened and checked | worker/serve.py | G09, T228 |
-| SERVE_SAVE_CHECK_LOAD | 0.5 | the 1-minute load average must be below this fraction of the cores for a save check to start | worker/serve.py | G09, T228 |
-| save_check.VOLUME_TOLERANCE | 1e-6 (relative) | a reopened object's volume differing by more than this counts as a change | worker/save_check.py | G09, T228 |
-| save_check.BOX_TOLERANCE_MM | 0.001 mm | a reopened object's bounding-box corner moving further than this counts as a change | worker/save_check.py | G09, T228 |
-| ARC_TANGENT_PX | 28 | How far, on screen in pixels, an arc's tangent end and tangent bulge at a corner (and the same-as-last start) catch the cursor. | viewport/tools/tool.gd | I88 |
-| TEST_LANES | 6 | How many heavy test processes (viewport windows, feature tests, full-suite runs) run at once on the machine; the rest wait for a clear lane. 0 turns lanes off | tools/lanes.py | P99 |
-| TOOLBAR_ICON_PX | 30 | Toolbar icon size in pixels (16-48); the icons are redrawn and the bars grow at once when preferences.json changes. | viewport/ui.gd (preferences.json) | I96, H327 |
-| SNAP_MARKER_PX | 10.0 | Screen-pixel diameter of the snap marker dot/box at all zoom levels | viewport/presenter.gd | G03,I85 |
-| FEEDBACK_QUIET_MINUTES | 30 | Minutes of quiet after William's last unread feedback bundle before queueing a digest job | tools/job.py | P93 |
-| AXIS_GAP_FRAC | 0.1 | Width of the negative axes' gaps as a fraction of each round step (0 = solid axes, up to 0.5); live from preferences.json | viewport/presenter.gd | T327 |
-| CODEX_COMPACT_TOKENS | 100000 | Codex workers compact their context at this many tokens (0: off); Codex re-sends its whole context every step | tools/launch.py | T333, H482 |
-| SERVE_MAX_UNSAVED_S | 5 s | longest a model's unsaved work waits for a quiet moment across all windows before the worker saves it anyway | worker/serve.py | G09, H513 |
+<!-- Tunables generated by tools/tunables.py -->
+Generated from the definitions. Change the setting in the place named in **Change it in**, or edit its description and decision in the source marker.
+
+| Setting | Value | What it does | File | Decision | Change it in |
+|---|---|---|---|---|---|
+| AMP_COMP | `1.11` | Widens the breathing aim so the smoothed front spans BREATH_LO to HOLD. | viewport/waves.gd | W09 | Code |
+| ARC_TANGENT_PX | `28.0` | How far, on screen in pixels, an arc's tangent end and tangent bulge at a corner (and the same-as-last start) catch the cursor. | viewport/preferences.gd | I88 | Preferences |
+| AXIS_GAP_FRAC | `0.1` | Width of each negative-axis gap as a fraction of its grid step. Zero draws solid axes. | viewport/preferences.gd | T327 | Preferences |
+| AXIS_LINE_PX | `1.75` | Width of the red/green/blue axes, in points. | viewport/grid.gd | W12 | Code |
+| BREATH_LO | `0.3` | Bottom of the breathing range. | viewport/waves.gd | W07 | Code |
+| BREATH_W | `2.4` | Breathing speed in radians per second. | viewport/waves.gd | W07 | Code |
+| cell_size | `0.016` | Size of the pigment cells, in metres. | viewport/waves.gd | W03 | Code |
+| CLOSE_WAIT_S | `10.0` | Closing a window waits this long (seconds) for FreeCAD to save the latest revision before asking Retry / Close without saving / Cancel. | viewport/save_prompts.gd | I55 | Code |
+| CODEX_COMPACT_TOKENS | `100_000` | Codex workers compact their context at this many tokens (0: off); Codex re-sends its whole context every step | tools/launch.py | T333, H482 | Code |
+| DEADLINE | `30 * 60` | The job queue's dead man's switch: a job in progress with no beat (job.py command, commit, test run) for this long is reported stale to the integrator. | tools/job.py | P24 | Code |
+| draft_alpha | `0.55` | Opacity of draft (unconfirmed) boards. | viewport/main.gd | W05 | Code |
+| DRAG_PX | `6.0` | Rectangle, Push/Pull, Move: the cursor moving this far with the button down makes it a drag (ends on release). | viewport/preferences.gd | I43 | Preferences |
+| EDGE_PX | `8.0` | On-edge snap radius on screen, pixels. | viewport/preferences.gd | I18 | Preferences |
+| FEEDBACK_QUIET_MINUTES | `30` | Minutes of quiet after William's last unread feedback bundle before queueing a digest job | tools/job.py | P93 | Code |
+| FIT_PAUSE_DEG | `2.0` | Degrees within 90 where a fit to a rotating rectangular target pauses instead of jumping to the opposite face | worker/plane_fit.py | I76 | Code |
+| GRID | `10.0` | Grid snap step in millimetres. Its built-in value follows the displayed grid. | viewport/preferences.gd | I03, I03b | Preferences |
+| Grid fade | `Vector2(dist * 1.5 + 0.5, dist * 3.5 + 1.5)` | Where the grid starts and finishes fading out. | viewport/camera_rig.gd | W12 | Code |
+| GRID_LINE_PX | `1.0` | Width of grid lines, in points. | viewport/grid.gd | W12 | Code |
+| HOLD | `0.6` | Top of the breathing range (fraction of the wave's travel). | viewport/waves.gd | W07 | Code |
+| HOLD_MS | `300` | Rectangle, Push/Pull, Move: a press held this long also counts as a drag. | viewport/preferences.gd | I43 | Preferences |
+| HUNG_AFTER | `10 * 60` | job.py check flags a process from the job's worktree older than this as looking hung (and it no longer counts as a beat). | tools/job.py | P24 | Code |
+| IDLE_SAVE_S | `0.25` | Seconds of quiet before the worker autosaves. | worker/serve.py | A24 | `SERVE_IDLE_SAVE_S` environment variable |
+| INFER_DEG | `8.0` | Drag within this many degrees of an axis's on-screen direction to stick to it. | viewport/preferences.gd | I18 | Preferences |
+| integrator.integrator_quiet_minutes | `20` | Minutes of quiet used by the integrator lock and by notices sent to its window. | tools/hopper_settings.toml | T187, P74 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| LEAD | `0.10` | Seconds of look-ahead; cancels overshoot from the smoothing. | viewport/waves.gd | W09 | Code |
+| LINE_PX | `1.5` | Width of board edges, outlines and previews, in points (doubled on a Retina screen). | viewport/presenter.gd | W12 | Code |
+| MAX_JOBS | `1` | Jobs one worker session takes before job.py refuses the next and it asks William for a /clear. | tools/job.py | P37 | Code |
+| metrics.finding_margin | `0.20` | Relative worsening that triggers a scorecard finding. Any increase from zero qualifies. | tools/hopper_settings.toml | T186 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| metrics.review_every | `10` | Merged jobs between reviews for William. | tools/hopper_settings.toml | T186 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| MISMATCH_TOLERANCE_MM | `0.01` | Maximum difference in each board bounding box coordinate or typed length before the viewport records a mismatch. | viewport/mismatch_log.gd | T227 | Code |
+| models.claude | `"sonnet"` | Model used when a route or launcher names no model. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| models.codex | `"gpt-6.2-sol"` | Model used when a route or launcher names no model. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| models.gemini | `"gemini-4-hydrogen-medium"` | Model used when a route or launcher names no model. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| models.integrator | `"opus"` | Model used when a route or launcher names no model. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| models.watcher | `"haiku"` | Model used when a route or launcher names no model. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| models.watcher_effort | `"low"` | Thinking level for the hopper watcher. | tools/hopper_settings.toml | P81 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| OUTSIDE_SAVE_WAIT | `10.0` | Seconds pending actions have to land after a save in FreeCAD before Napkin asks which version to keep. | viewport/save_prompts.gd | A36 | Code |
+| OVERLAY_BIAS | `0.001` | How far highlights, drafts and lines are pulled toward the camera, as a fraction of their distance (invisible; beats flicker). | viewport/main.gd | W11, W12 | Code |
+| pigment_strength | `0.4` | Darkness of the pigment cells. | viewport/waves.gd | W03 | Code |
+| quota.gemini_fresh_minutes | `30` | Minutes a Gemini quota reading stays fresh. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| quota_floor_5h.claude | `0.30` | Remaining fraction of the 5-hour quota at or below which a worker gets no job. | tools/hopper_settings.toml | P78, P85 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| quota_floor_5h.codex | `0.31` | Remaining fraction of the 5-hour quota at or below which a worker gets no job. | tools/hopper_settings.toml | P78, P85 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| quota_floor_5h.gemini | `0.15` | Remaining fraction of the 5-hour quota at or below which a worker gets no job. | tools/hopper_settings.toml | P78, P85 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| quota_floor_weekly.claude | `0.30` | Remaining fraction of the weekly quota at or below which a worker gets no job. | tools/hopper_settings.toml | P78, P85 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| quota_floor_weekly.codex | `0.03` | Remaining fraction of the weekly quota at or below which a worker gets no job. | tools/hopper_settings.toml | P78, P85 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| quota_floor_weekly.gemini | `0.01` | Remaining fraction of the weekly quota at or below which a worker gets no job. | tools/hopper_settings.toml | P78, P85 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| REJECT_DUR | `0.6` | Seconds for the red rejection wave. | viewport/waves.gd | W06 | Code |
+| RELEASE_DEG | `12.0` | Angle at which an inferred axis lets go (bigger than INFER_DEG so it doesn't flicker). | viewport/preferences.gd | I18 | Preferences |
+| routes.large | `["codex:gpt-6.2-astra", "gemini:gemini-4-neon-medium", "claude:opus"]` | Worker routes in priority order for this job size. | tools/hopper_settings.toml | P89, P95 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| routes.medium | `["gemini", "codex", "claude:sonnet"]` | Worker routes in priority order for this job size. | tools/hopper_settings.toml | P89, P95 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| routes.small | `["gemini", "claude:sonnet"]` | Worker routes in priority order for this job size. | tools/hopper_settings.toml | P89, P95 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| save_check.BOX_TOLERANCE_MM | `1e-3` | a reopened object's bounding-box corner moving further than this counts as a change | worker/save_check.py | G09, T228 | Code |
+| save_check.VOLUME_TOLERANCE | `1e-6` | a reopened object's volume differing by more than this counts as a change | worker/save_check.py | G09, T228 | Code |
+| SAVE_CHECK_MAX_S | `600.0` | Maximum seconds a background save check can run. | worker/serve.py | T228, H281 | Code |
+| SERVE_IDLE_EXIT | `0` | Seconds to stay alive after the last client leaves. Zero disables the timer. | worker/serve.py | W13 | `SERVE_IDLE_EXIT` environment variable |
+| SERVE_MAX_UNSAVED_S | `5` | longest a model's unsaved work waits for a quiet moment across all windows before the worker saves it anyway | worker/serve.py | G09, H513 | `SERVE_MAX_UNSAVED_S` environment variable |
+| SERVE_SAVE_CHECK_IDLE_S | `20` | how long nobody has sent anything before the newest save is reopened and checked | worker/serve.py | G09, T228 | `SERVE_SAVE_CHECK_IDLE_S` environment variable |
+| SERVE_SAVE_CHECK_LOAD | `0.5` | the 1-minute load average must be below this fraction of the cores for a save check to start | worker/serve.py | G09, T228 | `SERVE_SAVE_CHECK_LOAD` environment variable |
+| SLOW | `0.35` | How far before the hold the front starts slowing (longer = gentler arrival). | viewport/waves.gd | W09 | Code |
+| SNAP_MARKER_PX | `10.0` | Screen-pixel diameter of the snap marker dot/box at all zoom levels | viewport/presenter.gd | G03,I85 | Code |
+| SNAP_PX | `14.0` | Corner snap radius on screen, pixels. | viewport/preferences.gd | I03 | Preferences |
+| softness | `0.05` | Width of the blurred colour front, in metres. | viewport/waves.gd | W03 | Code |
+| STATE_CACHE_MAX | `40` | Confirmed model states the viewport remembers for instant undo. | viewport/board_view.gd | A28 | Code |
+| TAU | `0.12` | Seconds per smoothing stage while waiting. | viewport/waves.gd | W09 | Code |
+| TAU_UP | `0.20` | Seconds per smoothing stage when speeding back up after FreeCAD accepts. | viewport/waves.gd | W09 | Code |
+| TEST_LANES | `6` | Maximum heavy test processes at once. Zero disables the shared limit. | tools/lanes.py | P99 | `TEST_LANES` environment variable |
+| TIE_CRUMBLE_MS | `450` | Milliseconds the tie crumbles when removed. | viewport/preferences.gd | I86 | Preferences |
+| TIE_LOCK_MS | `280` | Milliseconds the tie gesture holds before locking. | viewport/preferences.gd | I86, H343 | Preferences |
+| TOOLBAR_ICON_PX | `30` | Toolbar icon size in pixels; the icons are redrawn and the bars grow at once when preferences.json changes. | viewport/preferences.gd | I96, H327 | Preferences |
+| TRACKPAD_PX | `33.0` | Trackpad speed during orbit and pan. | viewport/preferences.gd | I22 | Preferences |
+| units.default | `null` | Default display units for new models. | viewport/preferences.gd | I63 | Preferences |
+| WATCH_POLL | `20` | How often job.py watch looks at the queue, and how often take --wait looks for a job. | tools/job.py | P24, P27 | Code |
+| WATCH_S | `0.25` | How often the worker looks at each open model's file for a FreeCAD save (one stat per model); a change must hold still for one look. | worker/serve.py | A36 | `SERVE_WATCH_S` environment variable |
+| Wave duration | `clampf(reach / 0.7, 0.5, 1.0)` | How long the front takes to cross a board. | viewport/waves.gd | W01 | Code |
+| WORKER_MAX_RESTARTS | `5` | Worker restarts allowed in a minute before Napkin gives up and says so. | viewport/worker_process.gd | A27 | Code |
+| WORKER_WAIT | `20 * 60` | How long job.py take --wait looks for a Ready job before it stops (exit 1). | tools/job.py | P27 | Code |
+| ZOOM_MAX_STEPS | `3.0` | One scroll event never zooms more than this many notches. | viewport/camera_rig.gd | I30 | Code |
+| ZOOM_STEP | `0.88` | Zoom per notch of a mouse wheel. Smooth-scrolling mice add up to the same per notch. | viewport/preferences.gd | I30 | Preferences |
 
 ## Details

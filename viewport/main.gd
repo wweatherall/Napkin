@@ -95,7 +95,8 @@ var movie_clock := 0.0
 var sent_clock := {}
 var held_resp: Dictionary = {}
 var fast_test := false    # --fast: any suite at the quick test's pace (T48; not for recordings)
-const OVERLAY_BIAS := 0.001   # overlays sit 0.1% of the camera distance nearer the eye (invisible, beats z-fighting)
+const OVERLAY_BIAS := 0.001  # tunable: How far highlights, drafts and lines are pulled toward the camera, as a fraction of their distance (invisible; beats flicker). (W11, W12)
+const DRAFT_ALPHA := 0.55  # tunable [draft_alpha]: Opacity of draft (unconfirmed) boards. (W05)
 var overlay_bias := OVERLAY_BIAS
 var line_scale := 1.0         # physical pixels per point
 var grid_mat: ShaderMaterial
@@ -316,16 +317,14 @@ func _warm_up_previews() -> void:
 	holder.queue_free()
 	# The confirmation wave shaders stalled the first Push/Pull's draft (H266: 200 ms, 13 with both ready). Each takes
 	# ~100 ms to prepare, so they go one a frame after the window's first draw, which would otherwise grow by them.
-	var face := ShaderMaterial.new(); face.shader = preload("res://confirm_wave.gdshader")
+	var face: ShaderMaterial = pres.waves.board_material(true)
 	var speck := MeshInstance3D.new()
 	speck.mesh = pres.tri_mesh(PackedVector3Array([ahead, ahead + Vector3(0.001, 0, 0), ahead + Vector3(0, 0, 0.001)]), face)
 	add_child(speck)
 	await get_tree().process_frame
-	var face_opaque := ShaderMaterial.new(); face_opaque.shader = preload("res://confirm_wave_opaque.gdshader")
-	speck.material_override = face_opaque
+	speck.material_override = pres.waves.board_material(false)
 	await get_tree().process_frame
-	var edge := ShaderMaterial.new(); edge.shader = preload("res://confirm_wave_lines.gdshader")
-	lines.material_override = edge
+	lines.material_override = pres.waves.line_material()
 	for i in 3: await get_tree().process_frame
 	speck.queue_free(); lines.queue_free()
 
@@ -340,7 +339,7 @@ func _overlay_mat(col: Color) -> ShaderMaterial:
 
 func _make_materials() -> void:
 	mat_draft = StandardMaterial3D.new()
-	mat_draft.albedo_color = Color(0.95, 0.72, 0.3, 0.55)
+	mat_draft.albedo_color = Color(0.95, 0.72, 0.3, DRAFT_ALPHA)
 	mat_draft.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat_draft.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat_cut = mat_draft.duplicate()

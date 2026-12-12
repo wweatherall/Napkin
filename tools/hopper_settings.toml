@@ -17,12 +17,14 @@
 # Quota floors (P85): an agent at or under EITHER of its two floors gets no new jobs.
 # A fraction from 0 to 1: 0.10 means 10% left. 0 turns that floor off for that agent.
 
+# tunable: Remaining fraction of the 5-hour quota at or below which a worker gets no job. (P78, P85)
 [quota_floor_5h]
 # Left of the 5-hour window: enough to finish a job without stalling partway.
 gemini = 0.15
 codex = 0.31        # William, 2026-12-04: Codex 5-hour floor to 31%
 claude = 0.30        # higher, because the integrator is usually a Claude session; William, 2026-12-10: Claude's 5-hour floor to 30%
 
+# tunable: Remaining fraction of the weekly quota at or below which a worker gets no job. (P78, P85)
 [quota_floor_weekly]
 # Left of the week: can be lower, since a full 5-hour window may still fit inside what's left.
 gemini = 0.01        # William, 2026-11-30: run Gemini down to 1% of the week (Codex out of credits)
@@ -30,18 +32,21 @@ codex = 0.03       # William, 2026-11-30: run Codex down to 3% of the week
 claude = 0.30        # William, 2026-12-08: Claude's weekly floor to 15%; William, 2026-12-10: to 30%
 
 
+# tunable: Minutes a Gemini quota reading stays fresh. (P78)
 [quota]
 # How many minutes a Gemini quota reading still counts. Gemini's monitor gives no reset time, so an older reading is
 # ignored (the hopper then treats Gemini as having quota). Claude and Codex readings count until their window resets.
 gemini_fresh_minutes = 30
 
 
+# tunable: Minutes of quiet used by the integrator lock and by notices sent to its window. (T187, P74)
 [integrator]
 # A hopper-started integrator stands down if the lock's holder was active within these minutes (T187). The hopper
 # itself no longer waits on this: it starts an integrator only when no integrator window is open (William, 2026-12-01).
 integrator_quiet_minutes = 20
 
 
+# tunable: Worker routes in priority order for this job size. (P89, P95)
 [routes]
 # Who takes each size of job, first choice first (P89). A brief's For: line names a size (large, medium, small) and,
 # optionally, a brand ("For: medium, codex"): then only that brand takes it, and the job waits for it (P95). The
@@ -53,6 +58,7 @@ medium = ["gemini", "codex", "claude:sonnet"]   # William, 2026-12-03: Codex got
 small = ["gemini", "claude:sonnet"]
 
 
+# tunable: Model used when a route or launcher names no model. (P78)
 [models]
 # The model each agent launches with when a route doesn't name one.
 gemini = "gemini-4-hydrogen-medium"   # or "gemini-4-neon-medium"
@@ -60,11 +66,14 @@ codex = "gpt-6.2-sol"                 # others: "gpt-6.3-astra", "gpt-6.2-astra"
 claude = "sonnet"                     # or "opus", "haiku"
 integrator = "opus"
 watcher = "haiku"                     # the hopper watcher (P81): it shows you the hopper when you ask
+# tunable: Thinking level for the hopper watcher. (P81)
 watcher_effort = "low"                # "low", "medium", "high", "xhigh" or "max"
 
 
 [metrics]
 # Merged jobs between reviews for William.
+# tunable: Merged jobs between reviews for William. (T186)
 review_every = 10
 # Relative worsening that triggers a scorecard finding. 0.20 means 20%.
+# tunable: Relative worsening that triggers a scorecard finding. Any increase from zero qualifies. (T186)
 finding_margin = 0.20

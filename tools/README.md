@@ -23,7 +23,7 @@ when to use a tool. Each script is a thin wrapper around a library module in thi
 - `MERGE_JOB.py` — review, gate and merge a job branch into `main`: `<branch> --as <name> [--push] [--yes]` (`integrate.py`). (`--help`)
 - `MERGE_THE_BATCH.py` — merge every `done` job with one review pause and one gate: `[--push] [--yes]` (`integrate.py --batch`). (`--help`)
 - `HOLD_THE_INTEGRATOR_LOCK.py` — `<session> [--william] [--archive <ID> --push]` takes the integrator lock (`integrator.py take`). (`--help`)
-- `QUEUE_A_JOB.py` — `"text" --covers "files" --slug name [--after ...] [--no-push]` adds a Work list item and a `docs/proposals/<ID>-<slug>.md` stub, commits and pushes (C13).
+- `QUEUE_A_JOB.py` — `"text" --covers "files" --slug name [--follow-up ANCHOR] [--after ...] [--no-push]` adds a Work list item and a `docs/proposals/<ID>-<slug>.md` stub, commits and pushes (C13).
 - `ARCHIVE_A_FINISHED_JOB.py` — `<ID> [--push]` archives a resolved handoff entry (`handoff.py archive`; `handoff.py list` lists; `handoff.py fill` writes a new brief's missing Touches from the commit hook). (`--help`)
 - `CHECK_JOBS_DONT_OVERLAP.py` — check open jobs for overlapping `Touches` (`handoff.py overlaps`). (`--help`)
 - `BUILD_THE_TOUCHES.py` — build a brief's `Touches:` line from the dependency map, test coverage and pins (`brief_touches.py`). (`--help`)
@@ -43,16 +43,18 @@ when to use a tool. Each script is a thin wrapper around a library module in thi
 - `job.py quota` — each agent's 5-hour and weekly quota left, and whether the hopper gives it jobs (`quota.py` reads it).
 
 ## Decisions and IDs
-- `RECORD_A_DECISION.py` — add a ruling, Work list item, question, or tunable (`log.py add`). (`--help`)
+- `RECORD_A_DECISION.py` — add a ruling, Work list item, or question (`log.py add`). (`--help`)
 - `ADD_A_NOTE_TO_A_DECISION.py` — append a note to a decision or Work list item (`log.py note`). (`--help`)
 - `PICK_UP_A_TO_DO.py` — claim a Work list item to turn into jobs (`log.py pick`). (`--help`)
 - `NUMBER_A_NEW_ID.py` — number `I-new-N` / `T-new-N` / `H-new-N` placeholders (`number_ids.py`; `--dry-run` first). (`--help`)
 - `dependency_map.py` — rebuild or `--check` `docs/dependency-map.md`; `callers <f:fn>`, `touches <f:fn>...`. (`--help`)
 - `protocol_map.py` — rebuild or `--check` the message table in `docs/protocol.md`.
-- `check_guide_overlap.py` — list sentences written in two or more guides (same words, or `--ratio`, default 0.8), each with both places; advice, exits 0. (`--help`)
+- `tunables.py` — rebuild or `--check` the decision log’s Tunables table. Mark a definition with `# tunable: description (decision IDs)` (`//` in shaders). The commit hook reads the proposed sources and rejects table edits.
+- `check_guide_overlap.py` — report repeated guide sentences and literal values written beside a tunable’s name. Advice only. (`--help`)
 
 ## Tests
-- `TEST_YOUR_CODE_FAST.sh` — run the quick test (`quicktest.sh`; 6 no-focus corner lanes side by side).
+- `front_sim.py` — protocol and latency simulator for replay diagnostics (P03, P05).
+- `TEST_YOUR_CODE_FAST.sh` — run the quick test (`quicktest.sh`; no-focus windows in the corner).
 - `TEST_YOUR_CODE_THOROUGHLY.sh` — run the full test (`fulltest.sh`; recorded suites + feature tests, run at night or when quick fails).
 - `TEST_WITHOUT_THE_APP.sh` — run the headless feature tests (`featuretest.sh`; background priority via `nice -n 10`, up to `FEATURE_JOBS` at once).
 - `RUN_ONE_TEST.sh` — run one feature test file the way `featuretest.sh` runs it and print its summary line.

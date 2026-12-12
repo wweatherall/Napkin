@@ -61,7 +61,9 @@ def scratch():
     return scratch_repo.make(
         {rel: text for rel, text in (("tools/brief_touches.py", STUB), ("tools/a.py", ""), ("tools/b.py", ""),
                                      ("tools/test_a.py", ""), ("viewport/tools/tool.gd", ""), ("probes/README.md", ""))},
-        prefix="handoff-fill-", hooks=True, copy={"tools/handoff.py": os.path.join(HERE, "handoff.py")},
+        prefix="handoff-fill-", hooks=True,
+        copy={f"tools/{name}": os.path.join(HERE, name)
+              for name in ("handoff.py", "follow_ups.py", "staged_text.py", "tunables.py")},
         dirs=("docs/handoff",))
 
 

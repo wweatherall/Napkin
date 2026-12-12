@@ -19,12 +19,13 @@ import sys
 import threading
 import time
 
-DEFAULT_LANES = 6          # tunable TEST_LANES (2026-12-06: an 8-core machine, gates at load 85-185 without lanes)
+DEFAULT_LANES = 6  # tunable [TEST_LANES; `TEST_LANES` environment variable]: Maximum heavy test processes at once. Zero disables the shared limit. (P99)
 
 
 def lane_count():
     try:
-        return max(1, int(os.environ.get("TEST_LANES", DEFAULT_LANES)))
+        count = int(os.environ.get("TEST_LANES", DEFAULT_LANES))
+        return count if count >= 0 else DEFAULT_LANES
     except ValueError:
         return DEFAULT_LANES
 
@@ -96,8 +97,9 @@ def run(argv):
         if started:
             Path(started).touch()
         os.execvp(argv[0], argv)
-    n, lane = take_lane(lane_dir(), lane_count())   # held by this process only (closed in the child), so a worker
-    env = dict(os.environ, NAPKIN_TEST_LANE=str(n))  # the test leaves behind can't keep the lane
+    count = lane_count()
+    n, lane = take_lane(lane_dir(), count) if count else (0, None)
+    env = dict(os.environ, NAPKIN_TEST_LANE=str(n))
     if started:
         Path(started).touch()
     # H501: the test runs in its own process group (chosen over a process-tree walk: one killpg reaches the FreeCAD
@@ -122,7 +124,8 @@ def run(argv):
         rc = child.wait()
     finally:
         kill_group(child.pid, signal.SIGKILL)   # anything the test left behind
-    lane.close()
+    if lane is not None:
+        lane.close()
     if stopped:
         raise SystemExit(128 + stopped[0])
     raise SystemExit(128 - rc if rc < 0 else rc)

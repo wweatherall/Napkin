@@ -64,12 +64,14 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import dependency_map
+import follow_ups as follow_up_file
 import handoff
 import integrator
 import job
 import job_metrics
 import number_ids
 import sort_decision_log
+import tunables
 
 LOG = sort_decision_log.LIVE
 ARCHIVE = sort_decision_log.ARCHIVE
@@ -229,15 +231,8 @@ def all_rows(live, archive):
     return out
 
 
-def tunable_rows(text):
-    """{setting: row} in ## Tunables (not ID-keyed, so carried by name)."""
-    lines = text.split("\n")
-    return {sort_decision_log.cells(lines[r])[0]: lines[r] for h, hc, rs, sec, g in sort_decision_log.tables(lines)
-            if sec == "## Tunables" for r in rs}
-
-
 def settle_log(ours, base, theirs, subjects=None, rulings_dir=None, work_dir=None, questions_dir=None):
-    """Main's two log files plus the rows, Tunables and Details the branch added or changed since base.
+    """Main's two log files plus the rows and Details the branch added or changed since base.
     ours, base, theirs: (live, archive) texts (archive "" when that side has none). Returns
     ((live, archive), asks): asks lists (ID, Area, decision) for new old-layout decisions with no clear subject,
     and then nothing should be written."""
@@ -282,12 +277,6 @@ def settle_log(ours, base, theirs, subjects=None, rulings_dir=None, work_dir=Non
             asks.append((key, g or sec, S.cells(row)[1]))
     if asks:
         return None, asks
-    bt, tt = tunable_rows(base[0]), tunable_rows(theirs[0])
-    for name, row in tt.items():
-        if bt.get(name) == row:
-            continue
-        have = tunable_rows(texts[0])
-        texts[0] = texts[0].replace(have[name], row, 1) if name in have else S.insert_row(texts[0], row, "## Tunables")
     bd = {**S.details_sections(base[0]), **S.details_sections(base[1])}
     td = {**S.details_sections(theirs[0]), **S.details_sections(theirs[1])}
     for key, body in td.items():
@@ -518,17 +507,9 @@ RESPONSE_FIELD = re.compile(
     r"^[ \t]*[-*]?[ \t]*(Follow-up|For the integrator|Changed from the brief|Behaviour choices|From FreeCAD|Result):[ \t]*(.*)"
 )
 RESPONSE_HEADING = re.compile(r"(?m)^(?:#{1,6}[ \t]+Response\b|\*\*Response\b|Response (?:—|from\b))")
-FOLLOW_UPS = "docs/follow-ups.md"
-FOLLOW_UPS_HEADER = """# Follow-ups
-
-Leftovers from merged jobs (P26): a worker writes each one as its own `Follow-up: <what>` line in its handoff
-response, and tools/integrate.py copies it here at merge. The integrator removes a line in the commit that does it,
-or that turns it into a Work list item. `python3 tools/startup.py` lists the open ones.
-
-## Open
-
-"""
-FOLLOW_UP_ROW = re.compile(r"^- (\S+) \([^)]*\): (.+?)\s*$")
+FOLLOW_UPS = follow_up_file.FILE
+FOLLOW_UPS_HEADER = follow_up_file.HEADER
+FOLLOW_UP_ROW = follow_up_file.ROW
 
 
 def response_values(text, field):
@@ -684,27 +665,24 @@ def review(root, jid, out=print):
     return True
 
 
-def open_follow_ups(text):
-    """The open lines of docs/follow-ups.md ("- H0NN (<date>): <what>")."""
-    return [l.rstrip() for l in (text or "").split("\n") if FOLLOW_UP_ROW.match(l)]
-
-
 def add_follow_ups(root, items, date=None):
     """Append each (hid, what) to docs/follow-ups.md, made with its header if missing; a line already there (same
     entry and text, any date) isn't added twice. Returns the lines added."""
     p = os.path.join(root, FOLLOW_UPS)
     text = open(p, encoding="utf-8").read() if os.path.isfile(p) else FOLLOW_UPS_HEADER + "(none)\n"
-    have = {(m.group(1), m.group(2)) for m in map(FOLLOW_UP_ROW.match, text.split("\n")) if m}
+    have = {(m[1], follow_up_file.ANCHOR.sub("", m[2]))
+            for m in map(FOLLOW_UP_ROW.match, follow_up_file.open_rows(text))}
     date = date or time.strftime("%Y-%m-%d")
     added = []
     for hid, what in items:
         what = " ".join(what.split())
         if (hid, what) not in have:
-            have.add((hid, what)); added.append(f"- {hid} ({date}): {what}")
+            have.add((hid, what))
+            added.append(f"- {hid} ({date}): {what} ^{follow_up_file.anchor(hid, what)}")
     if not added:
         return []
     text = re.sub(r"(?m)^\(none\)\n?", "", text).rstrip("\n") + "\n"
-    if not open_follow_ups(text) and not text.endswith("\n\n"):
+    if not follow_up_file.open_rows(text) and not text.endswith("\n\n"):
         text += "\n"
     os.makedirs(os.path.dirname(p), exist_ok=True)
     open(p, "w", encoding="utf-8").write(text + "\n".join(added) + "\n")
@@ -992,6 +970,23 @@ def move_conflict_to_branch(s, left):
     return False
 
 
+def settle_follow_ups(root, base, branch):
+    """Resolve a follow-up list conflict when the branch only removed anchored rows."""
+    def at(revision):
+        return git("show", f"{revision}:{FOLLOW_UPS}", root=root).stdout
+
+    old, theirs = at(base), at(branch)
+    anchors = {
+        match[1] for line in follow_up_file.open_rows(theirs) if (match := follow_up_file.ANCHOR.search(line))
+    }
+    removed = {match[1] for line in follow_up_file.open_rows(old)
+               if (match := follow_up_file.ANCHOR.search(line)) and match[1] not in anchors}
+    if not removed or follow_up_file.close(old, removed)[0] != theirs:
+        return False
+    Path(root, FOLLOW_UPS).write_text(follow_up_file.close(at("HEAD"), removed)[0])
+    return True
+
+
 def settle_conflicts(s):
     root, branch, base, settled, conflicts, say = s.root, s.branch, s.base, s.settled, s.conflicts, s.say
     show = lambda ref, rel: git("show", f"{ref}:{rel}", root=root).stdout
@@ -1032,11 +1027,14 @@ def settle_conflicts(s):
     briefs = settle_status_only_briefs(root, base, branch, conflicts)
     for f in briefs:
         say(f"{f}: took the branch's (main had only changed its Status line, e.g. on unblocking it)")
-    moved_rulings = {sort_decision_log.RULINGS_DIR + "/" + ident + ".md"
+    settled_paths = {sort_decision_log.RULINGS_DIR + "/" + ident + ".md"
                      for ident in sort_decision_log.move_process_rulings(root, out=say)} | set(briefs)
+    if FOLLOW_UPS in conflicts and settle_follow_ups(root, base, branch):
+        settled_paths.add(FOLLOW_UPS)
+        say(f"settled {FOLLOW_UPS} by closing the branch's follow-ups on main")
     # Before staging anything: staging clears git's "unmerged" mark even with conflict markers still in a file.
     left = [f for f in conflicts if f not in (handoff.HANDOFF, LOG, ARCHIVE, job.BOARD, dependency_map.OUTPUT)
-            and f not in moved_rulings]
+            and f not in settled_paths]
     if left:
         move_conflict_to_branch(s, left); return s.stop(1)
     if dependency_map.OUTPUT in conflicts:      # generated: the generator's answer, from the merged code (H418)
@@ -1095,9 +1093,11 @@ def archive_entries(s):
     results, missing, later, now, changed, behaviour, completes = [], [], [], [], [], [], []
     metrics_jobs = []
     tip = branch_tip(root, getattr(s, "branch", None))
+    anchors = set().union(*(follow_up_file.references(body) for _, body, _ in handoff.staged_briefs(root)))
     for rel in answered:
         text = open(os.path.join(root, rel), encoding="utf-8").read()
         hid, got, tid = entry_id(text, rel), result_line(text, tip), entry_item(text, [t for t, _ in statuses])
+        anchors.update(follow_up_file.references(text))
         metrics_jobs.append(hid)
         for c_tid in header_items(text, "Completes"):
             if c_tid not in status_tids and c_tid not in completes:
@@ -1111,6 +1111,12 @@ def archive_entries(s):
         else:
             missing.append(f"{hid} ({'no Result line in its response' if not got else 'no Work list item: give --status T<n>=...'})")
         say(f"resolved and archived {resolve(root, rel)}")
+    path = Path(root, FOLLOW_UPS)
+    if anchors and path.is_file():
+        closed, removed = follow_up_file.close(path.read_text(), anchors)
+        if removed:
+            path.write_text(closed)
+            say(f"follow-ups: {len(removed)} closed in {FOLLOW_UPS}")
     added = add_follow_ups(root, later)
     if added:
         say(f"follow-ups: {len(added)} added to {FOLLOW_UPS}")
@@ -1136,6 +1142,12 @@ def rebuild_and_check(s):
         for line in sort_decision_log.board_statuses(root):
             say(line)
     number_ids.tidy_log(root)
+    log_path = Path(root, LOG)
+    if log_path.is_file():
+        old = log_path.read_text()
+        regenerated = tunables.refresh(root, old)
+        if regenerated != old:
+            log_path.write_text(regenerated)
     git("add", "-A", root=root)
     arch = os.path.join(root, ARCHIVE)
     rdir = os.path.join(root, sort_decision_log.RULINGS_DIR)

@@ -86,7 +86,7 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   opening the dialog, and Send writes the local bundle under `~/Documents/Napkin/Feedback/<YYYY-MM-DD HHMMSS>/`.
 - `preferences.gd` (I63, T111): reads, checks and watches the preferences JSON (the default units and the feel
   tunables); standalone, the caller passes the path; tests make their own file. main.gd loads and watches it outside
-  test mode (H103); code reads the live tunables (TOOLBAR_ICON_PX, 16-48, is redrawn by `ui.set_icon_px`, H327) (`Inference.snap_px`, `Tool.drag_px`, ...), never the constants,
+  test mode (H103); code reads the live tunables (`TOOLBAR_ICON_PX` is redrawn by `ui.set_icon_px`, H327) (`Inference.snap_px`, `Tool.drag_px`, ...), never the constants,
   which stay the built-in defaults. A test that changes them puts the defaults back (`_apply_preferences(DEFAULTS)`).
 - `profile_library.gd` (H361): the edge profiles Fillet's Profile cut / add offer: presets (from `hello`'s `profiles`), the user library file, a profile's curve as points (`points`, `reflect`).
 - `profile_editor.gd` (H362): the docked graph-paper editor for a profile (`ui.profile_editor`, opened by `ctx.ui.profile_editor` from the strip's New / Edit): Line, 2-Point Arc, Curve, snaps, Mirror 45, Save / Use now into `profile_library.gd`. Arcs are saved from their three points at full precision: rounding them leaves gaps FreeCAD's pipe refuses (probes/H362-drawn-ogee). `main._unhandled_input` offers it keys first (`handle_key`).
@@ -109,7 +109,7 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   [the tool guide](tools/CLAUDE.md)). FreeCAD catches up and the real mesh replaces the draft (W01–W09).
 - Confirmed boards: the worker writes `bodies.json` plus `meshes/<board>-<key>.bin` (triangles, normals, FreeCAD's
   exact edges and corners, as PackedVector3Array bytes); `board_view.gd` `show_answer` builds only files it
-  hasn't seen (A29). The last 40 confirmed states are remembered (`_remember_state`), so undo shows at once (A28).
+  hasn't seen (A29). The last `STATE_CACHE_MAX` confirmed states are remembered (`_remember_state`), so undo shows at once (A28).
 - Model history (U01, U07, H438; a selection's own steps in Properties are its board history): `document.gd` keeps each action in `model_history_tree.gd`; the worker still receives the
   selected path as a linear op list. `model_history_panel.gd` formats the action labels for the panel and rail.
   Properties displays its own Board history labels from the worker's inspection. Undo goes to the parent, redo follows the preferred child and new edits can

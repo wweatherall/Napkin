@@ -107,14 +107,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import handoff
 
-DEADLINE = 30 * 60          # seconds with no beat before a job in progress is stale (P24, tunable)
+DEADLINE = 30 * 60  # tunable: The job queue's dead man's switch: a job in progress with no beat (job.py command, commit, test run) for this long is reported stale to the integrator. (P24)
 QUIET_NOTE = 60             # `job.py run` says what is running each minute (H476)
-HUNG_AFTER = 10 * 60        # a process from the worktree older than this looks hung (tunable)
+HUNG_AFTER = 10 * 60  # tunable: job.py check flags a process from the job's worktree older than this as looking hung (and it no longer counts as a beat). (P24)
 IDLE_LAUNCH = 5 * 60       # seconds a launched, untaken worker's process may sit without using any CPU before it is relaunched (H321)
 LAUNCH_TIMEOUT = 10 * 60    # seconds a launched worker has to take its job before the hopper wakes (H185)
-WATCH_POLL = 20             # seconds between watch, take --wait and wait polls (tunable)
-MAX_JOBS = 1                # jobs one session takes before it asks William for a /clear (P37, was 3 under P27; tunable)
-WORKER_WAIT = 20 * 60       # seconds a worker waits for a job or an answer before timing out (P27, tunable)
+WATCH_POLL = 20  # tunable: How often job.py watch looks at the queue, and how often take --wait looks for a job. (P24, P27)
+MAX_JOBS = 1  # tunable: Jobs one worker session takes before job.py refuses the next and it asks William for a /clear. (P37)
+WORKER_WAIT = 20 * 60  # tunable: How long job.py take --wait looks for a Ready job before it stops (exit 1). (P27)
 QUICKTEST = ["tools/quicktest.sh"]
 AGENTS = ("claude", "codex", "gemini")
 BOARD = "BOARD.md"
@@ -1540,7 +1540,7 @@ def record_feedback(top, jid, agent, session, resubmit, feedback, improvements, 
 
 
 FEEDBACK_DIGEST_AT = 10
-FEEDBACK_QUIET_MINUTES = 30
+FEEDBACK_QUIET_MINUTES = 30  # tunable: Minutes of quiet after William's last unread feedback bundle before queueing a digest job (P93)
 FEEDBACK_DIGEST_SLUG = "feedback-digest"    # H0NN-feedback-digest.md: how a digest job is told apart
 FEEDBACK_KEY_PREFIX = "- entry: "           # one line per listed entry in a digest brief; read back at merge
 MISMATCH_FILE = "~/Library/Application Support/Godot/app_userdata/Napkin/mismatches.jsonl"
@@ -1608,9 +1608,6 @@ def print_digest_mismatches(brief, out):
         out(f"{missing} listed mismatch records are missing from {MISMATCH_FILE}")
 
 
-MISMATCH_TOLERANCE_MM = 0.01    # viewport/mismatch_log.gd MISMATCH_TOLERANCE_MM
-
-
 def mismatch_summary(line):
     """H476: one line for a mismatch record: action kind, worst bound difference against the tolerance, app commit."""
     row = json.loads(line)
@@ -1621,7 +1618,10 @@ def mismatch_summary(line):
     except (KeyError, TypeError, ValueError):
         pass
     diff = f"worst bound difference {worst:.3g} mm" if worst is not None else "; ".join(map(str, row.get("differences") or [])) or "no bounds"
-    return f"{row['action']['kind']}: {diff} (tolerance {MISMATCH_TOLERANCE_MM} mm); app {row.get('app_commit', '?')}"
+    tolerance = row.get("tolerance_mm")
+    if isinstance(tolerance, (int, float)):
+        diff += f" (tolerance {tolerance:g} mm)"
+    return f"{row['action']['kind']}: {diff}; app {row.get('app_commit', '?')}"
 
 
 def mismatches(cwd, out=print, raw=False):
@@ -4103,6 +4103,7 @@ def save_settings(cwd, session, words, out=print, finder=None):
     """Commit William's edit to tools/hopper_settings.toml on main (P88): lock holder or live watcher only; the file
     must read without a problem; nothing else is committed, and nothing while a merge is in progress."""
     import hopper_settings
+    import tunables
     root = main_root(cwd)
     if not _authorized_controller(root, session, "save the hopper settings", out=out, finder=finder):
         return 1
@@ -4126,6 +4127,7 @@ def save_settings(cwd, session, words, out=print, finder=None):
             out("problem: " + p)
         out(f"refused: fix the edit (or put it back with git checkout -- {rel}) and save again")
         return 1
+    previous_head = git(root, "rev-parse", "HEAD").stdout.strip()
     r = git(root, "-c", "core.hooksPath=.githooks", "commit", "-q", "-m", f"Hopper settings: {words}", "-m",
             f"Saved by {session} on William's word (P88).",
             "--", rel)
@@ -4133,6 +4135,11 @@ def save_settings(cwd, session, words, out=print, finder=None):
         out("refused: the commit failed: " + (r.stderr or r.stdout).strip()[-300:])
         return 1
     sha = git(root, "rev-parse", "--short", "HEAD").stdout.strip()
+    try:
+        tunables.sync_saved_settings(root, previous_head)
+    except subprocess.CalledProcessError as error:
+        out(f"saved {sha}, but could not update the generated Tunables section in the index: {error}")
+        return 1
     out(f"saved {sha}: the hopper uses it at its next poll; the integrator pushes it with the next merge")
     return 0
 

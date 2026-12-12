@@ -200,7 +200,7 @@ func reconcile() -> void:
 # The last few model states FreeCAD confirmed (which board files they had). Undo shows the previous one at once,
 # so you can keep undoing while FreeCAD catches up, even when it has to rebuild the whole model (its
 # command-line program keeps only 20 undo steps). FreeCAD's answer then matches what's on screen: no reload.
-const STATE_CACHE_MAX := 40
+const STATE_CACHE_MAX := 40  # tunable: Confirmed model states the viewport remembers for instant undo. (A28)
 var _states := {}             # ops key -> mesh keys, cuts, stock frames, board list and output folder
 var _state_lru: Array = []    # keys, oldest first
 var shown_key := ""           # the confirmed state on screen

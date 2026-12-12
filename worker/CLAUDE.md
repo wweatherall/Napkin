@@ -35,8 +35,8 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
 - `save_check.py`: self-checking saves (H281). serve.py writes down each shaped object's volume and box for a
   model's newest save (taken at the pause, while the document is still exactly the saved one: 190 ms on 200
   boards is too long for every autosave) and runs this file in its own freecadcmd at background priority
-  (`taskpolicy -b`) after `SERVE_SAVE_CHECK_IDLE_S` (20 s) with no message from any window and the 1-minute load
-  below `SERVE_SAVE_CHECK_LOAD` (0.5) of the cores. Any message stops it until the next pause; a newer save
+  (`taskpolicy -b`) after `SERVE_SAVE_CHECK_IDLE_S` with no message from any window and the 1-minute load
+  below `SERVE_SAVE_CHECK_LOAD` of the cores. Any message stops it until the next pause; a newer save
   replaces it. A difference goes to the window as `save_check`. Tolerances: `VOLUME_TOLERANCE`, `BOX_TOLERANCE_MM`.
 - `materials.py`: the wood library (T15, M03). `drawing.py`: shop drawings (not the worker: the app runs it with the python beside freecadcmd, for Qt's PDF). `journal_file.py`: reads a model's journal without FreeCAD (A44), for plain python3 and drawing.py.
 - `hello` reports `PROTOCOL_VERSION` (serve.py, the only copy; the window keeps `MIN_PROTOCOL` in worker_process.gd): bump it when a message or
@@ -118,7 +118,7 @@ Notes under the table:
   (stored, named and hashed by the journal's `checkpoint`), and reopening offers it as the oldest copy, so the first
   undo after opening needn't replay from empty (H468). A file FreeCAD changed offers none.
 - After each action: `bodies.json` plus `meshes/<board>-<key>.bin` for boards whose shape changed (A29).
-- Autosave is atomic, after 0.25 s idle, one file per model (A44: `<model>.saving.FCStd` renamed atomically over
+- Autosave is atomic, after `IDLE_SAVE_S` seconds idle, one file per model (A44: `<model>.saving.FCStd` renamed atomically over
   `<model>.FCStd`; nothing is written beside the model; a leftover `.saving.FCStd` is removed on open); model.glb at
   autosave. `doc.Meta["NapkinJournal"]` holds the one op list and its results (A45), and (format 0.2, H431) the model history tree beside it (the window's `viewport/model_history_tree.gd` mirrors it), which the worker alone records from the syncs (`journal_file.record_sync`, `Session.tree`): what a sync takes back stays a branch, `oplog.removed` and failed ops go, a same-ID op with a new payload replaces its node's op (U08); a FreeCAD edit moves the whole tree to `archived`. The other Meta keys are
   `NapkinRev`, `NapkinUnits`, and `NapkinContentSha256` (content hash excluding `GuiDocument.xml`,

@@ -1166,3 +1166,6 @@
 ### 2026-12-12 13:53 — H516 (codex, 01a26bc1-01a1-7fb1-99dc-fb31bd5babcf, first submit)
 - **How was working on this job in our code base?** The H503 probes made the failures reproducible. H495 caught a tied-cut regression and verified that limiting the new PolarPattern path to outside pushes kept inside cuts intact.
 - **Any improvements you can think of?** Include the operation ID and case name in each H495 dump record so native differences can be attributed to cases without correlating the separate logs.
+### 2026-12-12 14:18 — H517 (codex, 01a26bd1-e71a-7e21-bea6-5af5fa5f9d0a, first submit)
+- **How was working on this job in our code base?** The audit gave me a good baseline for the table diff, and the merge check made the required concurrent behavior clear.
+- **Any improvements you can think of?** For commit-hook jobs, include a check that runs the real hook against a path-limited commit and verifies preservation of unrelated staged and unstaged edits.

@@ -18,6 +18,7 @@ entry template; the lists of open and archived entries are printed here when ask
                                             using it (brief_touches.suggest_touches, H466: notes, never written in)
   python3 tools/handoff.py fill --staged     add to each brief this commit adds what BUILD_THE_TOUCHES finds its
                                             Touches missing, with reasons (the pre-commit hook runs it on main)
+  python3 tools/handoff.py close-follow-ups --staged  close anchors named in staged briefs
   python3 tools/handoff.py overlaps          list files two open jobs both touch (P11; queued jobs don't count); exit 1 if any
   python3 tools/handoff.py archive H037 [--commit | --push]
                                             move the entry to the bottom of docs/handoff-archive.md, word for word;
@@ -31,6 +32,8 @@ import re
 import subprocess
 import sys
 from fnmatch import fnmatchcase
+
+import follow_ups
 
 FOLDER = "docs/handoff"
 HANDOFF = "docs/agent-handoff.md"
@@ -600,6 +603,10 @@ def main():
         sys.exit(bool(problems))
     elif args[:1] == ["fill"] and args[1:] == ["--staged"]:
         fill_staged(root)
+    elif args == ["close-follow-ups", "--staged"]:
+        anchors = set().union(*(follow_ups.references(body) for _, body, _ in staged_briefs(root)))
+        for anchor in sorted(follow_ups.close_staged(root, anchors)):
+            print(f"closed follow-up {anchor}")
     elif args[:1] == ["overlaps"]:
         found = overlaps(root)
         for path, ids in found:

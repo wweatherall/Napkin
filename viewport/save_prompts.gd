@@ -19,7 +19,7 @@ func _init(window: Node, status_line: Status) -> void:
 # ---------------- closing the window (I55, T79) ----------------
 # Closing (the window's close button, Cmd+Q) waits until the latest revision is on disk. If it can't be saved, a
 # dialog says why: Retry, Close without saving (the journal still has the actions), or Cancel.
-const CLOSE_WAIT_S := 10.0          # FreeCAD hasn't answered closing's save in this long: ask (tunable)
+const CLOSE_WAIT_S := 10.0  # tunable: Closing a window waits this long (seconds) for FreeCAD to save the latest revision before asking Retry / Close without saving / Cancel. (I55)
 var _close_asking := false          # the dialog is up
 var _close_try := 0                 # numbers each try, so an old try's timer can't ask during a newer one
 var close_asked: Array = []         # tests: the reasons the dialog would have given (it isn't shown in test mode)
@@ -126,7 +126,7 @@ func _close_window() -> void:
 # FreeCAD saved the open model. The document reloads it once nothing is on its way; if actions haven't landed in
 # OUTSIDE_SAVE_WAIT, a dialog asks: Use FreeCAD's version (reload; the unfinished actions stay in the journal) or
 # Keep Napkin's (FreeCAD's file copied aside first). The worker writes nothing over FreeCAD's save meanwhile.
-const OUTSIDE_SAVE_WAIT := 10.0     # seconds actions pending at an outside save get to land before asking (tunable)
+const OUTSIDE_SAVE_WAIT := 10.0  # tunable: Seconds pending actions have to land after a save in FreeCAD before Napkin asks which version to keep. (A36)
 var _outside_try := 0               # numbers each wait, so an old wait's timer can't ask
 var _outside_dialog: ConfirmationDialog
 var outside_question_model := ""  # the open Godot dialog, or the question simulated in test mode

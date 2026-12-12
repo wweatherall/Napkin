@@ -4,8 +4,8 @@ render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabl
 
 #include "res://line.gdshaderinc"
 
-uniform float width_px = 1.5;
-uniform float bias = 0.001;
+uniform float width_px;
+uniform float bias;
 
 uniform vec3 origin;
 uniform float t = 0.0;
@@ -16,8 +16,8 @@ uniform float duration = 0.8;
 uniform float reach = 0.5;
 uniform float from_draft = 1.0;
 uniform float reject_t = -1.0;
-uniform float reject_dur = 0.6;
-uniform float softness = 0.05;
+uniform float reject_dur;
+uniform float softness;
 uniform vec3 draft_edge : source_color = vec3(0.6, 0.35, 0.0);
 uniform vec3 final_edge : source_color = vec3(0.08, 0.08, 0.08);
 uniform vec3 reject_edge : source_color = vec3(0.7, 0.08, 0.05);
