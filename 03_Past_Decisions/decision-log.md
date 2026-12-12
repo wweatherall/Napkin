@@ -478,6 +478,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T353 | Render: the status line says the first render on a Mac can take a few minutes (Blender ... | Open |
 | T354 | Leaving a model: the status line says 'saving X before closing…' while a switch to anot... | Open |
 | T355 | PolarPattern detach: the detached board links to a live single-board definition (today ... | Open |
+| T356 | From the H518 digest: (1) night tests build the app (tools/BUILD_THE_APP.sh in fulltest... | Open |
 
 ## Tunables
 
