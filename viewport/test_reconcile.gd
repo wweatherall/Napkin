@@ -1,5 +1,5 @@
 extends SceneTree
-## The screen squared with confirmed boards plus live drafts (presenter.gd `reconcile`, H264, T215), and FreeCAD's
+## The screen squared with confirmed boards plus live drafts (board_view.gd `reconcile`, H264, T215), and FreeCAD's
 ## answer applied in one ordered step (document.gd `answered`). Builds the real Main headless with a stand-in
 ## worker and a fake link, then routes fake replies through WorkerClient. It drives undo, rejection and two queued Moves: a board a Move hid
 ## comes back where it was, picking follows the newest live draft, and rejected actions without waves leave in

@@ -1,7 +1,7 @@
 """Outputs for the viewport and renders: board entries, mesh files, model.glb, the TechDraw page.
 
 `board_mesh_file` writes `meshes/<board>-<key>.bin`, the key a hash of the contents (packed pos, normal, edges, corners; change with
-`presenter.gd:_build_board`). `write_glb` skips hidden boards and writes PBR base-colour materials plus custom
+`board_view.gd:_build_board`). `write_glb` skips hidden boards and writes PBR base-colour materials plus custom
 material/node extras (`grain_zup`, `across_zup`) for a Blender consumer.
 Entry points: mesh_of, board_mesh_file, ghost_mesh_file (T312), write_glb, write_step, cuts_of, fillets_of, add_drawing_page, drawing_sources."""
 import FreeCAD as App
