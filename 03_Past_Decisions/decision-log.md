@@ -467,6 +467,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T339 | Model history: genie-out-of-the-bottle effect on open and a small ghost picture per ste... | Open |
 | T340 | Saving tells the truth and can't be blocked by the render (G09; from an outside review,... | Open |
 | T341 | One test selection for every runner (from an outside review, 2026-12-11). | Open |
+| T342 | Leaving a model is one path with one guarantee (G09; from an outside review, 2026-12-11). | Open |
 
 ## Tunables
 
