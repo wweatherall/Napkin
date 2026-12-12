@@ -402,6 +402,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T328 | Grid snap in an imperial model snaps to imperial steps, not 10 mm (William 2026-12-10 2... | Done |
 | T329 | Follow through on the architecture review of 2026-12-11 (docs/proposals/architecture-re... | Done |
 | T338 | Two separate things (William 2026-12-11 feedback 174016 and 173410; corrected by Willia... | Done |
+| T343 | Polar rows: Delete and Make Unique (found by H494 and H495; wrong before and after both). | Done |
 
 ## Details
 
