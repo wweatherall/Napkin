@@ -418,6 +418,17 @@ func _key(k: Key) -> void:
 	Input.parse_input_event(up)
 	await _frames(1)
 
+## Run `commit` (a Callable that commits an op), wait for FreeCAD's answer, and return the op as it was sent (H499):
+## a quick check that commits and leaves would let the answer arrive in the next section's model (H475, H473).
+## Reading the sent op before the answer is the point, so this hands it back instead of making you read doc.ops.
+func commit_and_wait(commit: Callable) -> Dictionary:
+	var before: int = m.doc.ops.size()
+	commit.call()
+	var sent: Dictionary = m.doc.ops.back() if m.doc.ops.size() > before else {}
+	await _frames(1)
+	await _wait_confirm()
+	return sent
+
 func _wait_confirm() -> bool:
 	if not await _wait_until(func(): return not m.doc.dirty and not m.doc.in_flight, 90000, "worker confirms changes"):
 		return false

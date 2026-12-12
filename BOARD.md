@@ -98,7 +98,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H495 | large | Queued | Worker kinds, column 4: a board answers how it is deleted | [H495](docs/handoff/H495-kinds-col4-delete.md) | H494 |
 | H496 | large | Queued | Worker kinds, column 6: push, fillet and plane fit ask where a feature goes | [H496](docs/handoff/H496-kinds-col6-feature-target.md) | H495 |
 | H497 | large | Queued | Worker kinds, column 5: naming, Properties, export and visibility ask how a board is shown | [H497](docs/handoff/H497-kinds-col5-naming.md) | H496 |
-| H499 | small | **Done**: for review (claude) | Tooling: five fixes from H484's digest and today's merges | [H499](docs/handoff/H499-tooling-from-h484.md) |  |
 | H500 | small | **Done**: for review (claude) | Worker feedback digest: 4 entries | [H500](docs/handoff/H500-feedback-digest.md) |  |
 
 <!-- end of job table -->

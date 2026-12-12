@@ -1065,3 +1065,6 @@
 ### 2026-12-11 18:40 — H498 (claude, 44dcfb05-6713-4f21-985f-418324ada037, first submit)
 - **How was working on this job in our code base?** Brief clear. Step failed on main (p undefined), passes after: grow to 5, undo, shrink to 2. Quick green. Reopen/rebuild of point row not added.
 - **Any improvements you can think of?** A scenario helper to make a point row would save copying the recipe from 99_board_kinds.
+### 2026-12-11 18:50 — H499 (claude, f4b65a1c-46db-4c0c-b47b-2219f467b6f4, first submit)
+- **How was working on this job in our code base?** The brief was clear and the five items were independent. The one decision was how to find a dependency's merge commit: I used the branch name in the merge subject (/h485-). A note on where Waits survives after resolving would help.
+- **Any improvements you can think of?** A tools test for the claim path (a fork predating a dependency) would catch stale-fork regressions; I only smoke-tested sync_to_dependencies by hand.

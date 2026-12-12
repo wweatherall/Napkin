@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""Per-step token use of Codex worker rollouts (H482). Usage: codex_tokens.py JOB [JOB...] | --all-quota.
+"""A Codex job's steps, context growth and cost split (H482, promoted by H499). Usage: tools/codex_tokens.py JOB [JOB...]
 Reads ~/.codex/sessions/*/*/*/rollout-*.jsonl and the repo's .git/napkin-usage.jsonl. Read-only."""
-import glob, json, os, re, sys, collections
+import glob, json, os, re, subprocess, sys, collections
 
-USAGE = os.environ.get("NAPKIN_USAGE", os.path.expanduser(
-    "~/Sites/comitatus/08_Code_Bases/Napkin/.git/napkin-usage.jsonl"))
+def _usage_path():
+    common = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                            capture_output=True, text=True).stdout.strip()
+    return os.path.join(common or ".git", "napkin-usage.jsonl")
+
+USAGE = os.environ.get("NAPKIN_USAGE") or _usage_path()
 
 def usage_rows():
     return [json.loads(l) for l in open(USAGE)]
@@ -52,7 +56,10 @@ def analyse(f):
 
 def report(job):
     sess = [r["session"] for r in usage_rows() if r["job"] == job and r["event"] == "take" and r.get("session")]
-    f = rollout_for(sess[-1])
+    f = rollout_for(sess[-1]) if sess else None
+    if not f:
+        print(f"{job}: no Codex rollout found (no 'take' with a session in {USAGE}, or no file under ~/.codex/sessions)")
+        return None
     steps, calls, outs, order = analyse(f)
     first_edit = next((i for i, c in enumerate(order) if calls[c][0] == "edit"), None)
     # step index whose usage record came before the first edit call was issued
@@ -79,4 +86,5 @@ def report(job):
     return steps
 
 if __name__ == "__main__":
+    if len(sys.argv) < 2: sys.exit(__doc__)
     for j in sys.argv[1:]: report(j)

@@ -725,6 +725,29 @@ def take(cwd, agent, session, now=None, out=print):
     return _take(cwd, agent, session, now, out)[0]
 
 
+def dependency_merges(root, waits):
+    """{dependency id: its newest merge commit on main} for the H-ids a brief waited on (H499)."""
+    found = {}
+    for dep in dict.fromkeys(DEP_ID.findall(waits or "")):
+        r = git(root, "log", "main", "--merges", "-1", "--format=%H", "-i", f"--grep=/{dep.lower()}-")
+        if r.returncode == 0 and r.stdout.strip():
+            found[dep] = r.stdout.strip()
+    return found
+
+
+def sync_to_dependencies(root, wt, waits, out=print):
+    """A new worktree forked before its last dependency merged (a start from origin/main or a done branch, H458, H459)
+    fast-forwards to that merge; always says which commit it is on (H499)."""
+    for dep, merge in dependency_merges(root, waits).items():
+        if git(wt, "merge-base", "--is-ancestor", merge, "HEAD").returncode == 0:
+            continue
+        r = git(wt, "merge", "-q", "--ff-only", merge)
+        out(f"note: the fork predated {dep}'s merge ({merge[:8]}): " + ("moved up to it" if r.returncode == 0 else
+            f"couldn't fast-forward ({r.stderr.strip()[:120]}); run `git merge main` before you start"))
+    head = git(wt, "log", "-1", "--format=%h %s").stdout.strip()
+    out(f"on {head[:90]}")
+
+
 def _take(cwd, agent, session, now=None, out=print):
     """(job id, None) or (None, "refused" | "empty")."""
     now = now or time.time()
@@ -812,6 +835,9 @@ def _take(cwd, agent, session, now=None, out=print):
                     return None, "refused"
                 base_ref = "main"
                 out(f"note: {stacked_on} conflicts with main, so this job starts from main alone")
+        if prev.get("state") != "returned":
+            raw = next((x for x in jobs if x["id"] == job["id"]), {})
+            sync_to_dependencies(root, wt, raw.get("waits", ""), out)
         wt = os.path.realpath(wt)
         os.makedirs(os.path.join(wt, "scratch"), exist_ok=True)     # where the job's logs go (P25); git ignores it
         brief = os.path.join(wt, handoff.FOLDER, job["name"])
