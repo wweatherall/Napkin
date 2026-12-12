@@ -1125,3 +1125,7 @@
 ### 2026-12-12 08:58 — H511 (claude, dd442957-0550-49dc-ade2-b010bfb8df7d, first submit)
 - **How was working on this job in our code base?** The brief was clear and the touches were right. Nothing missing.
 - **Any improvements you can think of?** A quicktest summary line naming which lane covered the changed file would save me guessing.
+
+### 2026-12-12 09:10 — H512 (claude, 958aa126-5a93-4abc-afca-5fad054587a6, first submit)
+- **How was working on this job in our code base?** Brief said seven missing inventory files; it was 14 (plus 3 helpers marked runner: none that are exempt). Gate 'full:' label was really all feature tests, now worded so.
+- **Any improvements you can think of?** mutate.py now refreshes the inventory itself; a next step could regenerate coverage the same way.

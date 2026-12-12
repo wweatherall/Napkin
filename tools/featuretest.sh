@@ -77,7 +77,7 @@ dense_plan() {
   PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools python3 - <<'PY'
 import json
 from pathlib import Path
-from test_scope import changed_files, is_tools_file, is_viewport_gd
+from test_scope import select_tests
 
 
 def load(name):
@@ -92,48 +92,10 @@ try:
         raise ValueError("invalid scenario lane count")
     if not all(Path("worker/scenario", model).is_file() for model in dense["models"]):
         raise ValueError("a dense scenario model is missing")
-    inventory = load("test_inventory")
-    coverage = load("test_coverage")
-    tests = {entry["file"] for entry in inventory["files"] if entry["suite"] != "viewport-quick"}
-    by_file = {path: {path} for path in tests}
-    for entry in coverage["files"]:
-        for function in entry["functions"]:
-            source, _, _ = function.partition(":")
-            by_file.setdefault(source, set()).add(entry["file"])
-    by_file["tests/scenario_fixture.json"] = {"worker/test_scenario.py"}
-    changed = changed_files(".")
-    if changed is None:
-        raise ValueError("changed files could not be determined")
-    # Workflow files need no app test (G15): only the mapped ones bring their tests along.
-    # A new worker/<stem>.py with no coverage mapping yet brings worker/test_<stem>.py
-    # and any worker/scenario/*<stem>*.py instead of falling back to the full suite.
-    for source in changed:
-        if source in by_file:
-            continue
-        p = Path(source)
-        if p.parent == Path("worker") and p.suffix == ".py":
-            if p.name.startswith("test_") and p.is_file():
-                by_file[source] = {source}
-            elif not p.name.startswith("test_"):
-                matched = set()
-                test_file = Path("worker") / f"test_{p.stem}.py"
-                if test_file.is_file():
-                    matched.add(test_file.as_posix())
-                if any(Path("worker/scenario").glob(f"*{p.stem}*.py")):
-                    matched.add("worker/test_scenario.py")
-                if matched:
-                    by_file[source] = matched
-        elif p.parent == Path("worker/scenario") and p.suffix == ".py" and p.is_file():
-            by_file[source] = {"worker/test_scenario.py"}
-    viewport_tests = {p.as_posix() for p in Path(".").glob("viewport/test_*.gd")}
-    for source in changed:
-        if source not in by_file and is_viewport_gd(source) and viewport_tests:
-            by_file[source] = viewport_tests
-    unknown = {path for path in set(changed).difference(by_file) if not is_tools_file(path)}
-    if unknown:
-        raise ValueError("no coverage mapping for " + ", ".join(sorted(unknown)))
-    for source in changed:
-        files.update(by_file.get(source, ()))
+    sel = select_tests(".")   # the same selection gate.sh records (tools/test_scope.py, H512)
+    if sel["unmapped"]:
+        raise ValueError("no coverage mapping for " + ", ".join(sel["unmapped"]))
+    files.update(sel["tests"])
     if any(not Path(path).is_file() for path in files):
         raise ValueError("a selected feature test is missing")
     print(f"dense {lanes}")

@@ -106,71 +106,32 @@ resolve_gate_plan() {
   local plan
   plan=$(PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools python3 - <<'PY' 2>/dev/null
 import json
-from pathlib import Path
-from test_scope import changed_files, is_tools_file, is_viewport_gd, needs_deep_scenario
+import subprocess
+import sys
 
-
-def load(name):
-    return json.loads(Path("tests", name + ".json").read_text())
-
-
+# the same selection featuretest.sh uses (tools/test_scope.py select, H512)
+out = subprocess.run([sys.executable, "tools/test_scope.py", "select"], capture_output=True, text=True).stdout
 try:
-    dense = load("dense_set")
-    inventory = load("test_inventory")
-    coverage = load("test_coverage")
-    tests = {entry["file"] for entry in inventory["files"] if entry["suite"] != "viewport-quick"}
-    by_file = {path: {path} for path in tests}
-    for entry in coverage["files"]:
-        for function in entry["functions"]:
-            source, _, _ = function.partition(":")
-            by_file.setdefault(source, set()).add(entry["file"])
-    by_file["tests/scenario_fixture.json"] = {"worker/test_scenario.py"}
-    for model in Path("worker/scenario").glob("*.py"):   # a scenario model is run by the scenario test (William, 2026-12-10)
-        by_file[model.as_posix()] = {"worker/test_scenario.py"}
-    # A tools test that names a viewport or worker file in its text (a path string, load("res://x.gd")) covers it (H499:
-    # test_freecad_user_cfg.py drives worker_process.gd, and main failed it unseen after H479 changed that file).
-    import re
-    mapped_before = set(by_file)   # the viewport fallback below still applies to a file only tools tests name
-    for test in Path("tools").glob("test_*.py"):
-        if test.as_posix() not in tests:
-            continue
-        text = test.read_text(errors="replace")
-        named = set(re.findall(r"(?:viewport|worker)/[\w./-]+\.(?:gd|py)", text))
-        named |= {"viewport/" + m for m in re.findall(r"res://([\w./-]+\.gd)", text)}
-        for source in named:
-            if Path(source).is_file():
-                by_file.setdefault(source, set()).add(test.as_posix())
-    changed = changed_files(".")
-    if changed is None:
-        raise ValueError("git diff unavailable")
-    viewport_tests = {p.as_posix() for p in Path(".").glob("viewport/test_*.gd")}
-    for source in changed:
-        if source not in mapped_before and is_viewport_gd(source) and viewport_tests:
-            by_file[source] = viewport_tests
-    covering = set()
-    for source in changed:
-        covering.update(by_file.get(source, ()))
-    deep = "1" if ("worker/test_scenario.py" in covering or needs_deep_scenario(changed)) else "0"
-    unknown = sorted({path for path in set(changed).difference(mapped_before) if not is_tools_file(path)})
-    if unknown:
-        if len(unknown) == 1:
-            what = f"full: unmapped file {unknown[0]}"
-        else:
-            shown = ", ".join(unknown[:3])
-            more = ", ..." if len(unknown) > 3 else ""
-            what = f"full: {len(unknown)} unmapped files ({shown}{more})"
+    sel = json.loads(out)
+except ValueError:
+    sel = {"error": "selection unavailable"}
+if "error" in sel:
+    print(f"0\tall feature tests (no selection: {sel['error']})")
+else:
+    unmapped = sel["unmapped"]
+    if unmapped:
+        shown = ", ".join(unmapped[:3]) + (", ..." if len(unmapped) > 3 else "")
+        what = f"{len(unmapped)} unmapped file(s) ({shown}): all feature tests ran, not the full test"
     else:
-        what = f"dense + {len(covering)} covering"
-    print(f"{deep}\t{what}")
-except (OSError, KeyError, TypeError, ValueError) as error:
-    print(f"0\tfull: {error}")
+        what = f"dense + {len(sel['tests'])} covering"
+    print(f"{'1' if sel['deep'] else '0'}\t{what}")
 PY
 )
   if [ -n "$plan" ]; then
     GATE_DEEP=${plan%%$'\t'*}
     GATE_WHAT=${plan#*$'\t'}
   else
-    GATE_WHAT="full: plan unavailable"
+    GATE_WHAT="all feature tests (plan unavailable)"
   fi
 }
 
@@ -361,6 +322,6 @@ if [ $NEW -eq 0 ] && [ $FRC -eq 0 ]; then
   if [ "${GATE_FULL:-0}" = "1" ]; then
     finish_gate 0 "GATE PASS: full test passes; ${Q:-quick test}; $KNOWN_SEEN known failure(s); $((SECONDS - START)) s total (logs: $OUT)"
   fi
-  finish_gate 0 "GATE PASS: day gate passes${GATE_WHAT:+ ($GATE_WHAT)}; ${Q:-quick test}; $KNOWN_SEEN known failure(s); $((SECONDS - START)) s total (logs: $OUT)"
+  finish_gate 0 "GATE PASS: day gate passes${GATE_WHAT:+ ($GATE_WHAT; full test not run)}; ${Q:-quick test}; $KNOWN_SEEN known failure(s); $((SECONDS - START)) s total (logs: $OUT)"
 fi
 finish_gate 1 "GATE FAIL${GATE_WHAT:+ ($GATE_WHAT)}: $NEW new quick-test failure(s); full test $([ $FRC -eq 0 ] && echo passes || echo FAILS); $((SECONDS - START)) s total (logs: $OUT)"

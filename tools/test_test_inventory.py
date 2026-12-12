@@ -308,6 +308,13 @@ with tempfile.TemporaryDirectory() as tmp:
           and "[children untraced]" in rep_untraced,
           f"cov={cov_untraced}\nreport={rep_untraced}")
 
+# Every worker test with a runner is in the saved inventory, so the nightly mutation runner can't hit a stale one (H512).
+saved = {e["file"] for e in json.loads((ROOT / "tests" / "test_inventory.json").read_text())["files"]}
+listed, _ = test_inventory.discover_feature_tests(ROOT)
+missing = sorted(t["file"] for t in listed if t["suite"] == "worker" and t["file"] not in saved)
+check("every worker/test_*.py with a runner is in tests/test_inventory.json (python3 tools/test_inventory.py --missing)",
+      not missing, ", ".join(missing))
+
 passed = sum(1 for r in RESULTS if r)
 failed = len(RESULTS) - passed
 print(f"TEST INVENTORY TESTS: {passed} passed, {failed} failed")
