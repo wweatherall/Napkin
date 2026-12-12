@@ -14,6 +14,21 @@ const GROUP_ACTIONS := [
 	["Ungroup (⇧⌘G)", "ungroup", "ungroup_block_reason", "Take the selected group apart (⇧⌘G)"],
 	["Make unique (U)", "unique", "make_unique_block_reason", "Make this board independent of its copies (U)"],
 ]
+## The Export button's items (H507, D03): the last pick is its face. A greyed one says why (G10).
+const EXPORT_ITEMS := [
+	{"tag": "drawing", "name": "Drawing and cut list", "key": "D", "icon": "drawing",
+		"tip": "Drawing and cut list (D)", "reason": ""},
+	{"tag": "print3d", "name": "3D print", "key": "", "icon": "print3d",
+		"tip": "3D print: a 3MF of the selected boards (the whole model if none), opened in your slicer", "reason": ""},
+	{"tag": "render", "name": "Render", "key": "", "icon": "", "tip": "", "reason": "Render through Blender comes next"},
+	{"tag": "webmodel", "name": "3D model for a browser", "key": "", "icon": "", "tip": "", "reason": "A 3D model a browser can open comes next"},
+]
+## Slicers tried in this order, by app name in the Applications folders (D03: Cura first, so it feels automatic).
+const SLICERS := ["UltiMaker Cura", "PrusaSlicer", "OrcaSlicer", "Bambu Studio", "BambuStudio", "Creality Print"]
+const APP_FOLDERS := ["/Applications", "~/Applications"]
+var export_last := "drawing"       # the Export button's face: the last item picked
+var slicers: Array = SLICERS       # tests put their own list here
+var app_folders: Array = APP_FOLDERS
 var solid_last := "Union"          # the toolbar Solid button's operation: the last one picked
 
 var _solid_menu := RID()
@@ -66,7 +81,7 @@ func make_menus() -> void:
 	var spec := [
 		["File", [["New Window", "newwindow", KEY_MASK_META | KEY_MASK_SHIFT | KEY_N], ["New…", "new", KEY_MASK_META | KEY_N],
 				  ["Open…", "open", KEY_MASK_META | KEY_O], [],
-				  ["Show in Finder", "reveal", 0], [], ["Drawing and cut list (D)", "drawing", 0]]],
+				  ["Show in Finder", "reveal", 0]]],
 		["Edit", [["Undo", "undo", KEY_MASK_META | KEY_Z], ["Redo", "redo", KEY_MASK_META | KEY_MASK_SHIFT | KEY_Z], [], ["Group", "assemble", KEY_MASK_META | KEY_G],
 				  ["Ungroup", "ungroup", KEY_MASK_META | KEY_MASK_SHIFT | KEY_G],
 				  ["Delete (⌫)", "delete", 0], ["Delete Guides", "delete_guides", 0], ["Make unique (U)", "unique", 0], ["Detach from array", "detach", 0], [],
@@ -87,11 +102,95 @@ func make_menus() -> void:
 			else:
 				NativeMenu.add_item(rid, it[0], run, Callable(), it[1], it[2])
 		NativeMenu.add_submenu_item(main_menu, group[0], rid)
+	_build_export_menu(menus["File"])
 	_build_solid_menu()
 	update_menu_checks()
 	_build_units_menu()
 	NativeMenu.set_popup_open_callback(menus["Edit"], update_ungroup_item)   # the board list changes without a signal
 	update_ungroup_item()
+
+
+func _build_export_menu(file_menu: RID) -> void:
+	"""File > Export: the same items as the toolbar button's arrow (H507)."""
+	var rid := NativeMenu.create_menu()
+	for item in export_menu_items():
+		NativeMenu.add_item(rid, item["label"], run, Callable(), "export:" + item["tag"])
+		if item["disabled"]:
+			NativeMenu.set_item_disabled(rid, NativeMenu.get_item_count(rid) - 1, true)
+			NativeMenu.set_item_tooltip(rid, NativeMenu.get_item_count(rid) - 1, item["tooltip"])
+	NativeMenu.add_separator(file_menu)
+	NativeMenu.add_submenu_item(file_menu, "Export", rid)
+
+
+func export_item(tag: String) -> Dictionary:
+	for spec in EXPORT_ITEMS:
+		if spec["tag"] == tag:
+			return spec
+	return EXPORT_ITEMS[0]
+
+
+func export_menu_items() -> Array:
+	var out := []
+	for spec in EXPORT_ITEMS:
+		var reason: String = spec["reason"]
+		var label: String = spec["name"] + ("    " + spec["key"] if spec["key"] != "" else "")
+		out.append({"tag": spec["tag"], "label": label, "icon": spec["icon"], "disabled": not reason.is_empty(),
+			"tooltip": reason if not reason.is_empty() else spec["tip"]})
+	return out
+
+
+func run_export(tag: String) -> void:
+	"""Run an Export item; it becomes the button's face. A greyed item does nothing."""
+	if not export_menu_items().filter(func(i): return i["tag"] == tag and not i["disabled"]).size() == 1: return
+	export_last = tag
+	if m.ui != null: m.ui.sync_export_face()
+	run(tag)
+
+
+func print_3d() -> void:
+	"""3D print (H507): the worker writes a 3MF of the selected boards (the whole model when none) into this model's
+	output folder; the reply opens it in the first slicer found. Nothing in the model changes."""
+	if _document.model_path == "" or m.client == null: return
+	var ids := _solid_targets()
+	m.client.reply_handlers["export_3mf"] = _on_print_reply
+	m.client.send({"cmd": "export_3mf", "model": _document.model_path, "outdir": _document.out_dir, "targets": ids})
+	m.status.drawing("… making the 3MF")
+
+
+func _on_print_reply(resp: Dictionary) -> void:
+	if not resp.get("ok", false):
+		m.status.drawing("✗ 3D print: %s" % str(resp.get("error", "?")))
+		return
+	var path := String(resp.get("path", ""))
+	var count := int(resp.get("objects", 0))
+	var said := open_3mf(path, slicers, app_folders, _open_with, OS.shell_show_in_file_manager)
+	m.status.drawing("✓ 3MF of %d board%s: %s" % [count, "" if count == 1 else "s", said])
+
+
+static func find_slicer(names: Array, folders: Array) -> Dictionary:
+	"""The first of `names` installed as <name>.app in `folders`: {name, path}, or {} when none is."""
+	for name in names:
+		for folder in folders:
+			var path := String(folder).replace("~", OS.get_environment("HOME")).path_join(String(name) + ".app")
+			if DirAccess.dir_exists_absolute(path):
+				return {"name": name, "path": path}
+	return {}
+
+
+static func open_3mf(path: String, names: Array, folders: Array, open_with: Callable, reveal: Callable) -> String:
+	"""Open the 3MF in the first slicer found, else the Mac's default app for .3mf, else show it in Finder. Returns
+	what happened, for the status line. open_with(app_path_or_empty, file) returns the exit code of `open`."""
+	var slicer := find_slicer(names, folders)
+	if not slicer.is_empty() and int(open_with.call(slicer["path"], path)) == 0:
+		return "opened in %s" % slicer["name"]
+	if int(open_with.call("", path)) == 0:
+		return "opened in the app your Mac uses for .3mf (no slicer found)"
+	reveal.call(path)
+	return "no slicer or app for .3mf found, shown in Finder (%s)" % path.get_file()
+
+
+static func _open_with(app: String, file: String) -> int:
+	return OS.execute("open", ["-a", app, file] if app != "" else [file])
 
 
 func _build_solid_menu() -> void:
@@ -338,6 +437,12 @@ func run(tag) -> void:
 	if String(tag).begins_with("solid:"):
 		_run_solid(String(tag).substr(6))
 		return
+	if String(tag).begins_with("export:"):
+		run_export(String(tag).substr(7))
+		return
+	if tag == "export":      # the toolbar button: the last pick
+		run_export(export_last)
+		return
 	if tag == "solid":        # the toolbar button: the last one picked
 		_run_solid(solid_last)
 		return
@@ -353,6 +458,7 @@ func run(tag) -> void:
 		"open": _file_dialog(false)
 		"reveal": OS.shell_show_in_file_manager(_document.model_path)
 		"drawing": m.export_drawing()
+		"print3d": print_3d()
 		"undo": m.undo()
 		"redo": m.redo()
 		"assemble": m.sel.make_assembly()

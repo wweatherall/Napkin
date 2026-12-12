@@ -88,11 +88,10 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H507 | medium | **Ready** | Export button: the Drawing button gets an arrow, and 3D print sends a 3MF to the slicer | [H507](docs/handoff/H507-export-button-3d-print.md) |  |
-| H508 | small | Queued | Export: a 3D model a browser can open | [H508](docs/handoff/H508-export-browser-model.md) | H507 |
+| H508 | small | **Ready** | Export: a 3D model a browser can open | [H508](docs/handoff/H508-export-browser-model.md) |  |
 | H509 | large | Queued | Export: Render through Blender | [H509](docs/handoff/H509-export-render-blender.md) | H508 |
-| H510 | medium | **Ready** | Four bugs from William's evening session: history pictures, Shift-pan, a board vanishing on a fit, a drawing left behind | [H510](docs/handoff/H510-feedback-bugs-1211-night.md) |  |
-| H513 | medium | Queued | Leaving a model is one path with one guarantee | [H513](docs/handoff/H513-one-leave-model-path.md) | H507 |
+| H510 | medium | In progress (claude since 10:59) | Four bugs from William's evening session: history pictures, Shift-pan, a board vanishing on a fit, a drawing left behind | [H510](docs/handoff/H510-feedback-bugs-1211-night.md) |  |
+| H513 | medium | **Ready** | Leaving a model is one path with one guarantee | [H513](docs/handoff/H513-one-leave-model-path.md) |  |
 | H514 | small | **Ready** | Worker feedback digest: 10 entries | [H514](docs/handoff/H514-feedback-digest.md) |  |
 
 <!-- end of job table -->

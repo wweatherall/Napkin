@@ -60,7 +60,41 @@ func _init() -> void:
 	fb.pressed = true; fb.meta_pressed = true; fb.shift_pressed = true; fb.keycode = KEY_F
 	check("Cmd+Shift+F is taken by before_gui so it works over open popup menus",
 		keys.before_gui(fb) and menu_hit["name"] == "feedback", menu_hit)
+	_check_export()
 	print("  %s holds %s; the registry lists %s" % [Registry.DIR, Array(DirAccess.get_files_at(Registry.DIR)).filter(
 			func(f): return not f.ends_with(".uid")), Array(ResourceLoader.list_directory(Registry.DIR))])
 	print("TOOL TESTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
+
+
+func _check_export() -> void:
+	"""Export > 3D print (H507): which slicer opens the 3MF, and what happens when none is installed."""
+	var Menus = load("res://menus.gd")
+	var root := ProjectSettings.globalize_path("user://h507_apps")
+	for sub in ["a/Prusa Studio.app", "a/PrusaSlicer.app", "b/UltiMaker Cura.app", "b/Creality Print.app"]:
+		DirAccess.make_dir_recursive_absolute(root.path_join(sub))
+	var a := root.path_join("a")
+	var b := root.path_join("b")
+	check("the slicer list starts with UltiMaker Cura, then PrusaSlicer, OrcaSlicer, Bambu Studio, Creality Print",
+		Menus.SLICERS.slice(0, 3) == ["UltiMaker Cura", "PrusaSlicer", "OrcaSlicer"] and Menus.SLICERS[-1] == "Creality Print", Menus.SLICERS)
+	check("Cura wins when several are installed, in any folder", Menus.find_slicer(Menus.SLICERS, [a, b]).get("name") == "UltiMaker Cura")
+	check("without Cura, the next one in the list", Menus.find_slicer(["PrusaSlicer", "Creality Print"], [a, b]).get("name") == "PrusaSlicer")
+	check("an empty app list finds nothing", Menus.find_slicer([], [a, b]).is_empty())
+	var calls := []
+	var ok_open := func(app: String, file: String) -> int:
+		calls.append(app); return 0
+	var said: String = Menus.open_3mf("/x/m.3mf", Menus.SLICERS, [a, b], ok_open, func(_p): pass)
+	check("it opens the file in the slicer it found and says which", said == "opened in UltiMaker Cura" and calls == [b.path_join("UltiMaker Cura.app")], [said, calls])
+	calls.clear()
+	var revealed := []
+	said = Menus.open_3mf("/x/m.3mf", [], [a, b], ok_open, func(p): revealed.append(p))
+	check("no slicer: the Mac's default app for .3mf, saying so", said.begins_with("opened in the app your Mac uses") and calls == [""] and revealed.is_empty(), [said, calls])
+	var none_open := func(_app: String, _file: String) -> int: return 1
+	said = Menus.open_3mf("/x/m.3mf", [], [a, b], none_open, func(p): revealed.append(p))
+	check("no slicer and no app for .3mf: shown in Finder, with the reason", revealed == ["/x/m.3mf"] and said.contains("shown in Finder"), [said, revealed])
+	var tags: Array = Menus.EXPORT_ITEMS.map(func(i): return i["tag"])
+	check("Export lists Drawing and cut list, 3D print, Render and the browser model, Drawing first", tags == ["drawing", "print3d", "render", "webmodel"], tags)
+	check("Render and the browser model are greyed with their reason, the other two aren't",
+		Menus.EXPORT_ITEMS.map(func(i): return i["reason"] != "") == [false, false, true, true])
+	check("3D print has its icon in light and dark",
+		FileAccess.file_exists("res://icons/print3d.svg") and FileAccess.file_exists("res://icons/print3d_dark.svg"))
