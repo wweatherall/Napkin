@@ -39344,6 +39344,80 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H518",
+      "merge_date": "2026-12-12",
+      "merge_commit": "2566dcaa9d7056c70d07bdc3ed11962268330ae4",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "docs only",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 1,
+        "03_Past_Decisions/work/T357.md": 7,
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 109,
+        "docs/handoff/H518-feedback-digest.md": 86,
+        "docs/worker-feedback.md": 3
+      },
+      "changed_file_count": 6,
+      "lines_changed": 207,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "dfed2e3d-2c5c-4c2d-91be-a2bb83356f6a",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797108668.708137,
+          "ended": 1797108787.5512881
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/worker-feedback.md",
+        "tools/brief_touches.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 1,
+          "unique": 37,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 1,
+          "unique": 39,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 39,
+      "searches_with_unattributed_output": 29,
+      "tokens_before_first_edit": 1104399,
+      "tokens_total": 1104399,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 4,
+        "search": 29,
+        "edit": 1,
+        "other": 46
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
