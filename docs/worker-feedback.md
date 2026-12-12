@@ -1103,3 +1103,7 @@
 ### 2026-12-11 21:45 — H496 (claude, 69bb332c-22f2-405d-bd9b-c4a93b533610, first submit)
 - **How was working on this job in our code base?** The column table in worker-kinds.md and H495's compare probe made this quick to start. The brief listed fillet.py from the proposal's grep count, but none of its 14 matches is about a board, so 'the count goes down in each file' couldn't honestly hold there.
 - **Any improvements you can think of?** count_kind_tests.py could count board and row kinds apart from feature and geometry types (Pad, Pocket, GeomPlane), so a column's number shows what is really left. compare.py could compare the old commit with itself as well and print only what goes beyond that noise.
+
+### 2026-12-11 23:14 — H503 (claude, 83e4a2e8-91c6-4df0-aa52-0ebdab65b0fb, first submit)
+- **How was working on this job in our code base?** The reading path and the named cases got me to the failure quickly. delete_cases.py prints which boards are left but not where they stand, so a moved board passes it; I wrote row_positions.py for that. Listing Touches from the symptom missed model.py, object_properties.py and paint.py, which all read where a polar slot stands.
+- **Any improvements you can think of?** compare.py could create its --out folder and print differences per case. A standing check that Delete and Make Unique leave every other board in place, for every row kind, would have caught this and the linear /N fault; row_positions.py could become it once the linear and ortho follow-ups are fixed.
