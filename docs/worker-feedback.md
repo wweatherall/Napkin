@@ -1114,3 +1114,7 @@
 ### 2026-12-11 22:50 — H505 (codex, 01a2688f-0abc-7173-ae8a-eae7368b2064, first submit)
 - **How was working on this job in our code base?** The brief named the exact feedback bundle and the grid code. The raw wheel factors let me compare the same distance path on both revisions, and the axes and snap sections already covered the surrounding behaviour.
 - **Any improvements you can think of?** Save the camera distance at the start of the feedback replay window so a zoom replay can recover the exact distance path from the raw factors.
+
+### 2026-12-12 09:10 — H512 (claude, 958aa126-5a93-4abc-afca-5fad054587a6, first submit)
+- **How was working on this job in our code base?** Brief said seven missing inventory files; it was 14 (plus 3 helpers marked runner: none that are exempt). Gate 'full:' label was really all feature tests, now worded so.
+- **Any improvements you can think of?** mutate.py now refreshes the inventory itself; a next step could regenerate coverage the same way.
