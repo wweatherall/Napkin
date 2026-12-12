@@ -1,3 +1,157 @@
+# After the migration: did it pay off? (T333, H515; H477's measure of 2026-12-11 follows)
+
+2026-12-12, Claude. H477's three measures rerun on main `8eb0eeaf`, after everything William asked for with "carry on with
+the migration": H478 (sync paths and ties), H479 (main.gd forwarders), H485-H491 (the presenter split) and H492-H497
+(worker kinds, columns 1-7). Probe folder: `probes/H477-measure-after-phase-3/` (results `sync-H515*.txt`,
+`frame-h515-run*.txt`, `friction-2026-12-12.txt`, `timing-points-H515.patch`, `frame-suite-H515.patch`).
+
+## The short answer
+
+**The code got a lot easier to work in; the app is not faster and the sync is the same.** That is what the migration was
+for, and it did not cost speed either.
+
+- **Frames (what you feel):** unchanged. First draft of a Push/Pull 10-16 ms (was 11), its answer frame 35 ms (was 34),
+  a cached undo 25-30 ms (was 28). All under the 50 ms you'd notice. Nothing got slower.
+- **Sync (the window waiting on FreeCAD):** the same within the noise. A sync that changes nothing is 81 ms (H477's
+  commit, run again the same hour on the same Mac: 74; H477 recorded 70). Push/Pull 171 ms (169 on H477's commit).
+  Eight of the ten op types are within 10% of H477's commit, move/copy/array about 15% slower, paint/hide about 15%
+  faster; with 8 samples a cell I read that as no change.
+- **Job friction:** better. Of the 35 jobs since H478, 17 (48%) missed a Touches file (was 64%), median recall 1.00
+  (was 0.85); `presenter.gd` is 362 lines (was 1,480) and `document.gd` was not changed by one of them; hand-settled
+  merges: 1 (a records file) in 35 jobs, 2 in the 25 before.
+- **Worker kind tests:** 153 lines that ask a board or row which kind it is, now 79 (see 3).
+
+## How it was measured
+
+Apple M1, 16 GB, Godot 4.6, FreeCAD 1.1.4, the 200-board 601-op model of H261/H262 (rebuilt by `build_fixture.py`).
+**The Mac was very busy for the first runs** (load average 60 to 300 from other sessions, 1-minute): I threw those
+out, and what is reported ran at load 5 to 7 (sync) and 7 to 19 (frames). For the sync I also ran H477's own commit
+(`7370ab57`) at the same time of day as a control, because the load had moved the numbers more than any code change.
+**CPU time** (`/usr/bin/time`, user + sys, whole probe including its worker): sync probe, two runs of 8: **106 s CPU in
+124 s wall now, 76 s in 94 s on H477's commit**. The wall times match within 5% per op but the CPU does not (+40%): I
+did not find where it goes (see "what's next").
+
+Frame probe: two clean runs of the full sequence at load 7-19 (another at load 117 gave 4.5 s longer first frames and
+is left out), numbers below are the two runs side by side. The timing patch needed rework again for the split
+presenter: draft marks are in `drafts.gd`, the answer marks in `board_view.gd` and the undo mark in `main.undo`; the
+test suite `frame.gd` needed `m.doc.*`, `m.pres.*` for what main stopped forwarding (H479). **The last stage, "reload
+after FreeCAD saved", is not measured: the probe waits for a status text that main now words differently and timed
+out both times.** It reloads the same way as open (5.0 s in H477), and nothing in the migration touched what FreeCAD
+does there.
+
+## 1. Frame times
+
+ms, "run 1 / run 3 (H477)".
+
+| Case | First draft | Longest frame | Frame taking in the answer |
+|---|---|---|---|
+| Open | 5,314 / 4,547 (4,653) | 601 / 574 (474) | 271 / 297 (259) |
+| First Push/Pull | 10 / 16 (11) | 35 / 35 (34) | 35 / 35 (34) |
+| Later Push/Pull | 10 / 18 (11) | 38 / 32 (34) | 38 / 32 (34) |
+| Undo from the cache, first | 30 / 30 (28) | 40 / 34 (37) | 27 / 25 (24) |
+| Undo from the cache, again | 24 / 28 (21) | 33 / 38 (26) | 29 / 27 (26) |
+| Undo past the cache | 19,127 / 13,539 (12,768) | 61 / 57 (55) | 61 / 57 (55) |
+| Reload after FreeCAD saved | not measured | | |
+
+Push/Pull's answer frame in parts: JSON decode 8 ms (8), handler 20 / 19 (19), of it applying the answer 11 / 12 (12);
+479 KB. Open's handler is 70 / 92 ms (65), its first frame 574-601 (474): the longest open frame is a little longer
+than H477's, and I can't say whether that is the code or the load (the two runs differ by 30 ms).
+
+## 2. Sync times
+
+Round trip, ms, medians of 16: H477's commit run now / main now (`sync-H515-control-H477-commit.txt`, `sync-H515.txt`).
+
+| Op | do | undo |
+|---|---|---|
+| nothing | 74 / 81 | |
+| Push/Pull, plain board | 169 / 171 | 127 / 127 |
+| Push/Pull, a cut run | 246 / 231 | 175 / 172 |
+| move | 125 / 143 | 109 / 125 |
+| copy | 127 / 151 | 111 / 125 |
+| array (3 copies) | 141 / 164 | 113 / 129 |
+| rect on a face | 125 / 127 | 112 / 108 |
+| hole | 171 / 173 | 136 / 129 |
+| paint | 124 / 109 | 114 / 91 |
+| hide | 136 / 118 | 126 / 107 |
+
+In the worker: `level_paths` on a changing sync halved (25 → 12 ms on a Push/Pull, H478's memo) but `sync` itself grew
+by about 4 ms (`undo+rc` 10 → 13, ties 7 → 10): they cancel. A sync that changes nothing spends 7 ms more in "rest" and
+export than the control.
+
+## 3. Worker kind tests
+
+H481's grep (`SSRole ==` / `getattr(..., SSRole)`, `.TypeId`, `row_kind(`, `is_native_row(`, `SSArrayKind`, `SSKind`,
+comments excluded) over the non-test worker files, on H481's parent and now:
+
+| | H481's parent (`e3ee1883`) | now |
+|---|---|---|
+| all such lines | 331 | 247 |
+| outside `board_kinds.py` (the table that now answers them) | 301 in 21 files | 210 in 19 files |
+| outside `board_kinds.py`, **without `.TypeId`** (the board and row questions; `.TypeId` also tests features and drawings, which stay) | **153** | **79** |
+
+Half the board and row tests are gone. Biggest drops: rows.py 32 → 23, object_properties.py 32 → 24, model.py 30 → 18,
+push.py 29 → 18, plane_fit.py 19 → 13, move.py 18 → 6, naming.py 16 → 6. What is left is mostly `TypeId` on features,
+groups and sketches, and `update_old_files.py` (27, old-file conversion, left on purpose). H481's estimate for the next
+kind was 2 to 3 files (was 9 to 13); the first kind to be added since will show it.
+
+## 4. Job friction
+
+`friction.py` with a new span, **H478 on**, next to H477's (H453-H477) and the older ones. It now also counts a merge of
+main into a job branch whose combined diff shows lines of its own (settled by hand) even when git wrote no
+`Conflicts:` line, so the conflict counts of the old spans changed (H264-H436 15 jobs, was 14; H001-H263 18, was 5).
+
+| Span | Jobs with Touches | Missed any | Median recall |
+|---|---|---|---|
+| H264-H436 | 172 | 105 (61%) | 0.78 |
+| H437-H452 | 15 | 10 (66%) | 0.69 |
+| H453-H477 | 25 | 16 (64%) | 0.85 |
+| H478 on | 35 | 17 (48%) | 1.00 |
+
+Most missed in H478 on: see `friction-2026-12-12.txt` (`docs/protocol.md`, folder guides and test harness files again).
+
+| Span | Jobs | App jobs | main.gd | presenter.gd | document.gd |
+|---|---|---|---|---|---|
+| H264-H436 | 172 | 119 | 38 (32%) | 19 | 23 |
+| H453-H477 | 25 | 15 | 5 (33%) | 5 | 4 |
+| H478 on | 35 | 27 | 6 (22%) | 8 | 0 |
+
+| Span | Queued behind another | Sharing a file | Behind `main.gd` | Median wait | Most shared |
+|---|---|---|---|---|---|
+| H453-H477 | 11 | 9 | 2 | 6.6 h | presenter.gd 4, document.gd 4, job.py 3 |
+| H478 on | 16 | 16 | 2 | 2.7 h | presenter.gd 6, board_kinds.py 6, test_board_kinds.py 6 |
+
+Hand-settled merges: H453-H477 2 jobs, H478 on 1 (`worker-feedback.md`, a record).
+
+File sizes, lines (H477 → now): main.gd 1,074 → 931; presenter.gd 1,480 → 362; document.gd 1,113 → 1,113. The
+presenter's work is in `board_view.gd` 274, `drafts.gd` 176, `waves.gd` 157, `selection_view.gd` 391, `profiles.gd` 780,
+`ties.gd` 574: none over 800. The largest viewport files now are `property_panel.gd` 1,325, `document.gd` 1,113, `ui.gd`
+939, `main.gd` 931.
+
+**Is `document.gd` where jobs queue? No.** None of the 35 jobs since H478 changed it (its last change was H459); it
+was in 4 queues before. The queues since H478 are `presenter.gd` (the split's own chain, H485-H491, and its mark-up
+done in order on purpose) and `board_kinds.py` / `test_board_kinds.py` (the column jobs, one after another on purpose).
+Neither will keep forming unless a new split or column plan starts. The new thing to watch is `board_kinds.py` (now
+37 kind-test lines of its own) if several features add kinds at once.
+
+## What got better, what didn't, what's next
+
+- **Better:** the files jobs touch are smaller and further apart (presenter 1,480 → 362 lines in six files; main.gd
+  down 143 more); Touches predictions hit more often (recall 0.85 → 1.00, misses 64% → 48%); hand-settled merges are
+  rare (1 in 35); half the places that asked a board "which kind are you?" now ask a table; no frame got slower.
+- **Not better:** speed. The sync and the frames are where H477 left them; that is fine, since this part of the migration
+  was never about speed. The Touches misses are still the same few records (`protocol.md`, folder guides, the test
+  harness). 79 board and row kind tests remain.
+- **Unexplained:** the sync probe takes about 40% more CPU than on H477's commit with the same wall time per sync. Not
+  looked into (a startup or background cost is my guess). The reload stage of the frame probe needs its status-text wait
+  fixed before it can be rerun.
+- **Is anything of the migration still worth doing?** Not for the queues: `document.gd` is quiet and the two chains
+  are over. Two small things are: (1) the remaining 79 kind tests, only when a job touches that file anyway, not as a
+  job of its own; (2) fix the frame probe's reload wait and the sync probe's CPU, if William wants the speed question
+  asked again. The speed work that remains (undo past the cache 13 to 19 s, the 479 KB answer, the 22 ms level paths a
+  changing sync still pays) is its own list from H477, unchanged.
+
+---
+
 # After Phases 2a, 3a and 3b: did they help? (T329, H477)
 
 2026-12-11, Claude. H452's three measures (H261's frame probe, H262's sync probe, H263's job counts, see

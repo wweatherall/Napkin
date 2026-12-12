@@ -88,7 +88,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H515 | small | **Done**: for review (claude) | Measure: what the presenter split and worker kinds bought (rerun H477) | [H515](docs/handoff/H515-measure-after-migration.md) |  |
 | H516 | medium | **Done**: for review (codex) | Rows: the Delete, Make Unique and fit bugs the worker-kinds comparisons found | [H516](docs/handoff/H516-row-delete-unique-leftovers.md) |  |
 | H517 | medium | **Done**: for review (codex) | One place per value: the Tunables table and follow-ups keep themselves | [H517](docs/handoff/H517-one-place-per-value.md) |  |
 

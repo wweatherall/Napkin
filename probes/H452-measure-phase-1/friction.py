@@ -8,16 +8,18 @@ import collections, glob, json, os, re, statistics, subprocess, sys
 HOT = ["viewport/main.gd", "viewport/history.gd", "viewport/presenter.gd", "viewport/document.gd"]
 PHASE1_DONE = "H437"   # first job taken after H435 and H436 (Phase 1) merged
 PHASE3_FROM = "H453"   # H477: first job of 2a's tools (H453-H456), then 3a, 3b: the span after H452's measure
+PHASE4_FROM = "H478"   # H515: after H477's measure: H478 (sync paths, ties), H479 (forwarders), H485-H491 (presenter split), H492-H497 (worker kinds)
 def num(j): return int(j[1:])
 def git(*a): return subprocess.run(["git", *a], capture_output=True, text=True).stdout
 def period(j):
     n = num(j)
     if n <= 263: return "then"
+    if n >= num(PHASE4_FROM): return "after4"
     if n >= num(PHASE3_FROM): return "after3"
     return "after1" if n >= num(PHASE1_DONE) else "now"
 LABEL = {"then": "H001-H263 (H263's span)", "now": "H264-H436 (Phase 0 to Phase 1)", "after1": "H437-H452 (after Phase 1)",
-         "after3": "H453 on (Phases 2a, 3a, 3b)"}
-ORDER = ["then", "now", "after1", "after3"]
+         "after3": "H453-H477 (Phases 2a, 3a, 3b)", "after4": "H478 on (presenter split, worker kinds)"}
+ORDER = ["then", "now", "after1", "after3", "after4"]
 
 # 1. Touches misses and hot files, from job metrics
 J = [json.loads(l) for l in open("docs/metrics/jobs.jsonl")]
@@ -99,12 +101,22 @@ for p in ORDER:
 print("\n## Conflicts settled by hand (merge of main into a job branch that listed 'Conflicts:')")
 print("| span | jobs with one | conflicted files (top) |")
 bymerge = collections.defaultdict(set); cf = collections.defaultdict(collections.Counter)
-for rec in git("log", "--all", "--merges", "--format=%x00%s%x01%b").split("\x00")[1:]:
-    subj, _, body = rec.partition("\x01")
+for rec in git("log", "--all", "--merges", "--format=%x00%H%x01%s%x01%b").split("\x00")[1:]:
+    sha, subj, body = rec.split("\x01", 2)
     m = re.search(r"into \S*?[/ ](h\d{3})", subj.lower()) or re.search(r"into \S*(h\d{3})", subj.lower())
-    if not m or "Conflicts:" not in body: continue
-    job = m.group(1).upper(); bymerge[period(job)].add(job)
-    for f in re.findall(r"^\s+(\S+)$", body.split("Conflicts:", 1)[1], re.M): cf[period(job)][f] += 1
+    if m and "Conflicts:" in body:
+        job = m.group(1).upper(); bymerge[period(job)].add(job)
+        for f in re.findall(r"^\s+(\S+)$", body.split("Conflicts:", 1)[1], re.M): cf[period(job)][f] += 1
+        continue
+    # H515: git only writes 'Conflicts:' sometimes; a merge of main into a job branch whose combined diff (--cc) shows
+    # lines of its own was resolved by hand. Subjects: 'Merge main into H461 ...', "Merge branch 'main' into claude/h431-...".
+    m = re.match(r"(?i)merge (?:branch 'main'|main)\b.*?\b(h\d{3})", subj)
+    if not m: continue
+    job = m.group(1).upper()
+    cc = git("diff-tree", "--cc", "--no-commit-id", "--name-only", "-r", sha).split()
+    if cc:
+        bymerge[period(job)].add(job)
+        for f in cc: cf[period(job)][f] += 1
 for p in ORDER:
     print(f"| {LABEL[p]} | {len(bymerge[p])} | {', '.join(f'{f} {n}' for f, n in cf[p].most_common(4))} |")
 
