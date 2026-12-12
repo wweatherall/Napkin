@@ -16,6 +16,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+from itertools import zip_longest
 
 FC = "/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -81,6 +82,8 @@ def main():
     ap.add_argument("--out")
     ap.add_argument("scripts", nargs="+")
     args = ap.parse_args()
+    if args.out is not None:
+        os.makedirs(args.out, exist_ok=True)
     base = os.path.realpath(tempfile.mkdtemp(prefix="compare-", dir=args.out))
     top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True).stdout.strip()
     for side in ("old", "new"):
@@ -96,8 +99,9 @@ def main():
         old, new = (records(outs[side]) for side in outs)
         found = differences(old, new)
         lines = [printed(outs[side]) for side in outs]
-        if wrong := sum(a != b for a, b in zip(*lines)) + abs(len(lines[0]) - len(lines[1])):
-            found["printed CASE lines"] = wrong
+        case_changes = [(n, a, b) for n, (a, b) in enumerate(zip_longest(*lines), 1) if a != b]
+        if case_changes:
+            found["printed CASE lines"] = len(case_changes)
         summaries = [SUMMARY.findall(open(outs[side] + ".log", errors="replace").read()) for side in outs]
         same = not found and len(old) == len(new) and exits[0] == exits[1] and summaries[0] == summaries[1]
         bad |= not same or not old
@@ -108,6 +112,12 @@ def main():
             print(f"    note: {n} calls list the same objects in another order; compare <old> with itself to see if that's noise")
         for what, n in found.most_common(20):
             print(f"    {n:5d}  {what}")
+        for n, old_line, new_line in case_changes[:20]:
+            before = json.loads(old_line) if old_line is not None else "<missing>"
+            after = json.loads(new_line) if new_line is not None else "<missing>"
+            print(f"    CASE line {n}\n      old: {before}\n      new: {after}")
+        if len(case_changes) > 20:
+            print(f"    {len(case_changes) - 20} more CASE differences in the logs")
     print(f"logs and dumps: {base}")
     sys.exit(bad)
 
