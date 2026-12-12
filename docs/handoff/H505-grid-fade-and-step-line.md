@@ -1,6 +1,6 @@
 ### H505 — The grid comes in smoothly as you zoom; the Board history step line goes grey with a hint of green
 
-Author: comitatus-03 (integrator) | Date: 2026-12-12 | Status: open | For: medium
+Author: comitatus-03 (integrator) | Date: 2026-12-12 | Status: answered | For: medium
 
 Kind: feel
 Brief effort: files_read=3 questions=0 revisions=0 full=false
@@ -34,3 +34,28 @@ What can fail:
 - The step line's colour is checked against the palette constant, and differs from SHOWN_STEP.
 
 Result line: what caused the pop; the largest per-step alpha change before and after; the step line's new colour.
+
+Response — codex-cedar-1211-224212, 2026-12-12:
+
+Branch `codex/h505-grid-fade-and-step-line`, code commit `c4409d25`. The old
+shader swapped two spacing slots at the ladder threshold. The incoming coarse
+spacing went straight from absent to full major opacity. Each world spacing
+now blends between minor and major styles as finer spacings become visible.
+The grid still fades with distance, and the negative axes and snap step still
+follow the visible ladder.
+
+The 0.4% distance sweep from 0.08 m to 50 m measured a maximum per-spacing
+opacity change of 0.950000 on main and 0.006973 here in both unit systems.
+William's 693 recorded wheel events measured 0.950000 and 0.179015 respectively
+at the recorded 1280 × 800 size. The replay feeds the original wheel factors
+through CameraRig. It seeds the camera at the default distance before the
+earlier recorded events because the initial distance was not captured. The
+replay reached the captured 50 m endpoint.
+
+Changed from the brief: main.gd was outside Touches; supplied Grid with the current-units callable at composition; Grid no longer reaches through the presenter for units.
+Changed from the brief: the existing quick Properties and snap-grid checks were outside Touches; updated their colour expectation and grid material reads; the checks now use the palette and per-spacing opacity.
+Changed from the brief: added probes/H505-grid-fade; kept the before/after wheel replay and sweep reproducible; the commit hook refreshed docs/dependency-map.md.
+Behaviour choices: blend each spacing's opacity and width across the existing fade range with camera response as before (G01, W12).
+Behaviour choices: use `Color(0.48, 0.53, 0.49, 0.6)` through the shown step, retaining the grey line's opacity (T338, G20).
+
+Result: c4409d25; clean quick gate, 1,273 viewport checks and dense feature tests; probes/H505-grid-fade showed a coarse spacing appearing at full opacity at the ladder threshold, peak per-step change 0.950000 → 0.006973 in the fine sweep and 0.950000 → 0.179015 on the wheel replay, and the shown Board history line is #7A877D at 60% opacity.
