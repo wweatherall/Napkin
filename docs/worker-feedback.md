@@ -1071,3 +1071,7 @@
 ### 2026-12-11 18:55 — H500 (claude, ca2c8248-8fda-414f-a296-d6b1f2cc5128, first submit)
 - **How was working on this job in our code base?** Clear brief; grep against main settled each point. The William bundle step (reproduce, fix or To-do) is the heavy part: one line saying feature wishes go straight to a To-do would save thought.
 - **Any improvements you can think of?** List which bundles are praise or questions in the brief, and give the replay a readable scroll/zoom summary so bundles can be reproduced without guessing.
+
+### 2026-12-11 19:31 — H501 (claude, dc6a1e70-7d80-4f80-8e79-8cff4ab5a37b, first submit)
+- **How was working on this job in our code base?** The brief asked for a before/after gate time with two coders testing; that takes a loaded machine and tens of minutes, so I tested the wait by unit test instead and said so.
+- **Any improvements you can think of?** A tools-test runner that plants a hang and reports leftover processes would make H501-style claims measurable; the sweep could also run from the hopper, not only the tick.
