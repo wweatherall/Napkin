@@ -210,28 +210,56 @@ class RowActions:
         merging its two adjacent gaps in Spacings so no other copy moves."""
         occ = int(lp.Occurrences)
         gaps = self.linear_row_gaps(lp)
-        g_def = self.linear_row_default_gap(lp)
-        sp = list(lp.Spacings)
-        while len(sp) < occ - 1:
-            sp.append(-1.0)
         if 0 < slot_idx < occ - 1:
-            merged = gaps[slot_idx - 1] + gaps[slot_idx]
-            new_sp = sp[:slot_idx - 1] + [float(merged)] + sp[slot_idx + 1:]
+            gaps[slot_idx - 1:slot_idx + 1] = [sum(gaps[slot_idx - 1:slot_idx + 1])]
         elif slot_idx == occ - 1:
-            new_sp = sp[:-1]
+            gaps = gaps[:-1]
         else:
-            new_sp = sp[1:]
-        lp.Occurrences = max(occ - 1, 1)
-        lp.Spacings = new_sp[:max(lp.Occurrences - 1, 0)]
-        if str(getattr(lp, "Mode", "")) == "Extent" and lp.Occurrences > 1:
-            new_gaps = [float(x) if x >= 0.0 else g_def for x in lp.Spacings]
-            lp.Length = sum(new_gaps)
+            gaps = gaps[1:]
+        self._set_linear_gaps(lp, gaps)
         entries = self.draft_entries(lp)
         for e in entries:
             if e.get("id") == bid:
                 e[mark_key] = True
                 break
         self._set_draft_entries(lp, entries)
+
+    def _set_linear_gaps(self, arr, gaps):
+        default = self.linear_row_default_gap(arr)
+        spacings = [-1.0 if abs(gap - default) < 1e-6 else gap for gap in gaps]
+        switched = arr.Mode == "Extent" and any(gap >= 0 for gap in spacings)
+        if switched:
+            arr.Mode = "Spacing"
+            arr.Offset = default
+        arr.Occurrences = len(gaps) + 1
+        arr.Spacings = spacings
+        if arr.Mode == "Extent" and gaps:
+            arr.Length = sum(gaps)
+        if switched:
+            for board in self.row_members(arr):
+                if getattr(board, "SSRole", "") == "body" and not self.board(board).is_station:
+                    self._bind_external_to_draft_row(board, arr, board.SSArrayIndex, nudge=board.SSArrayNudge)
+
+    def _rebase_straight_row(self, arr, placement):
+        """Move the host to its new first copy and keep outside sketches and cutters in place."""
+        host = row_host(arr)
+        back = placement.inverse().multiply(host.Placement)
+        assembly = self.assembly_of(host)
+        self.clear_motion(host, "Placement.Base", self.assembly_pose(assembly))
+        host.Placement = placement
+        self.bind_row_to_assembly(arr, assembly)
+        if row_answers(arr).on_host:
+            self._rebase_pattern_sketches(host, arr, back)
+        else:
+            for obj in self.doc.Objects:
+                if hasattr(obj, "SSLocalPlacement") and any(expr.startswith(host.Name + ".Placement")
+                                                            for _, expr in obj.ExpressionEngine):
+                    obj.SSLocalPlacement = back.multiply(obj.SSLocalPlacement)
+
+    def _rebase_pattern_sketches(self, host, arr, back):
+        for feature in self.post_pattern_pushes(host, arr):
+            sketch = feature.Profile[0]
+            sketch.Placement = back.multiply(sketch.Placement)
 
     @staticmethod
     def rebind_outside_through(dependents, pattern_name, body):
@@ -1196,6 +1224,16 @@ class RowActions:
         over if it was the first, as a list."""
         return getattr(self, row_answers(member.arr).drop)(member, excluding)
 
+    def _straight_row_heir(self, arr, excluding):
+        members = self.row_members(arr, excluding)
+        heir = next((m for m in members if not self.board(m).is_body), None)
+        # A board made unique before the new first copy no longer has a slot to follow.
+        tied = [m.BodyId for m in members if self.board(m).is_body
+                and (heir is None or m.SSArrayIndex < heir.SSArrayIndex)]
+        if tied:
+            self.op_detach({"targets": tied})
+        return heir
+
     def _drop_linear_member(self, member, excluding):
         """A LinearPattern: its gaps close up round the deleted copy; the first survivor takes the host Body over."""
         arr = member.arr
@@ -1204,32 +1242,19 @@ class RowActions:
         entries = self.draft_entries(arr)
         body = linear_host_body(arr)
         if is_source:
-            survivors = [m for m in self.row_members(arr, excluding)]
-            if not survivors:
+            heir = self._straight_row_heir(arr, excluding)
+            if heir is None:
                 arr.SSRole = "deleted"
                 if body is not None:
                     body.SSRole = "deleted"
                 return []
-            heir = survivors[0]
             heir_bid = heir.BodyId
             heir_pl = heir.Placement
             heir_idx = int(heir.SSArrayIndex)
             heir_nudge = float(getattr(heir, "SSArrayNudge", 0.0) or 0.0)
-            if body is not None:
-                body.Placement = heir_pl
+            self._rebase_straight_row(arr, heir_pl)
             arr.SSSource = heir_bid
-            occ = int(arr.Occurrences)
-            sp = list(arr.Spacings)
-            while len(sp) < occ - 1:
-                sp.append(-1.0)
-            drop_slots = heir.slot_idx if self.board(heir).is_station else 1
-            new_occ = max(occ - drop_slots, 1)
-            new_sp = sp[drop_slots:]
-            arr.Occurrences = new_occ
-            arr.Spacings = new_sp[:max(new_occ - 1, 0)]
-            if str(getattr(arr, "Mode", "")) == "Extent" and new_occ > 1:
-                g_def = self.linear_row_default_gap(arr)
-                arr.Length = sum(float(x) if x >= 0.0 else g_def for x in arr.Spacings)
+            self._set_linear_gaps(arr, self.linear_row_gaps(arr)[heir.slot_idx:])
             remaining = []
             for e in entries:
                 idx = int(e.get("index", 0))
@@ -1257,11 +1282,17 @@ class RowActions:
         rk = row_kind(arr)
         if member._part is not None:
             # Multi-Body component station: mark the part deleted, and promote if deleting the source station.
+            if is_source and rk == "ortho":
+                partners = [m for m in self.draft_row_members(arr) if m.slot_idx == member.slot_idx
+                            and m.BodyId != bid and m.BodyId not in excluding]
+                if partners:
+                    arr.SSSource = partners[0].BodyId
+                    is_source = False
             if is_source:
-                survivors = [m for m in self.row_members(arr, excluding)
-                             if m.slot_idx != member.slot_idx and not getattr(m, "SSPulledFrom", "")]
+                later = [m for m in self.draft_row_members(arr) if m.BodyId not in excluding and m.slot_idx > member.slot_idx]
+                survivors = [m for m in later if not getattr(m, "SSPulledFrom", "")]
                 if not survivors:
-                    survivors = [m for m in self.row_members(arr, excluding) if m.slot_idx != member.slot_idx]
+                    survivors = later
                 if not survivors:
                     arr.SSRole = "deleted"
                     if rk == "point" and hasattr(getattr(arr, "PointObject", None), "SSRole"):
@@ -1270,7 +1301,7 @@ class RowActions:
                 heir = survivors[0]
                 if rk == "ortho":
                     shift_slots = heir.slot_idx
-                    arr.Placement = arr.Placement.multiply(self.draft_slot_local_placement(arr, shift_slots, heir._entry))
+                    self._rebase_straight_row(arr, arr.Placement.multiply(self.draft_slot_local_placement(arr, shift_slots, heir._entry)))
                     arr.SSSource = heir.BodyId
                     remaining = []
                     for i, e in enumerate(entries):
@@ -1325,8 +1356,8 @@ class RowActions:
             self._set_draft_entries(arr, entries)
             return []
         if is_source:
-            survivors = [m for m in self.row_members(arr, excluding)]
-            if not survivors:
+            heir = self._straight_row_heir(arr, excluding) if rk == "ortho" else next(iter(self.row_members(arr, excluding)), None)
+            if heir is None:
                 # Whole array is gone: mark array (and stations/spacing) deleted for remove_unneeded().
                 arr.SSRole = "deleted"
                 if rk == "point":
@@ -1335,13 +1366,12 @@ class RowActions:
                     if hasattr(getattr(arr, "SSSpacing", None), "SSRole"):
                         arr.SSSpacing.SSRole = "deleted"
                 return []
-            heir = survivors[0]
             heir_bid = heir.BodyId
             if rk == "ortho":
                 shift_slots = int(heir.SSArrayIndex)
                 heir_nudge = float(getattr(heir, "SSArrayNudge", 0.0) or 0.0)
                 heir_pl = heir.Placement
-                arr.Placement = heir_pl
+                self._rebase_straight_row(arr, heir_pl)
                 arr.SSSource = heir_bid
                 # If heir was a nudged App::Link, fold it back into slot 0 of arr.
                 if self.board(heir).is_link:
@@ -1481,6 +1511,8 @@ class RowActions:
         self.clear_motion(host, "Placement.Base", self.assembly_pose(assembly))
         host.Placement = host.Placement.multiply(turn)
         self.bind_row_to_assembly(arr, assembly)
+        if row_answers(arr).on_host:
+            self._rebase_pattern_sketches(host, arr, back)
         for o in framed:
             o.SSLocalPlacement = back.multiply(o.SSLocalPlacement)
         for o in followers:

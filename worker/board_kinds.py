@@ -797,10 +797,10 @@ class BoardRef:
             outside = outside_tip(obj.arr)
             if outside is not None:
                 return _outside_member_shape(shape, outside)
-            if row_kind(obj.arr) == "linear":
-                lp = obj.arr
-                body = linear_host_body(lp)
-                if body is not None and body.Tip is not lp and not body.Shape.isNull():
+            if self.is_pattern_station:
+                body = self.row_host
+                if (body is not None and body.Tip is not obj.arr and not body.Shape.isNull()
+                        and (self.is_linear_station or any(getattr(f, "SSOutsideTarget", "") for f in body.Group))):
                     return _outside_member_shape(shape, body)
             return shape
         shape = native_world_shape(obj)
@@ -911,8 +911,8 @@ class BoardRef:
             raise OpError(f"'{obj.Label}' is not a Napkin board")
         return obj, fr
 
-    def inside_target(self):
-        """Where an inside feature goes: (definition_body, Frame, linear_pattern_or_None)."""
+    def feature_target(self, *, outside=False):
+        """Where a push goes: (definition_body, Frame, pattern_or_None)."""
         body, fr = self.edit_frame()
-        pattern = self.obj.arr if self.features.before_pattern else None
+        pattern = self.obj.arr if self.features.before_pattern or (outside and self.is_pattern_station) else None
         return body, fr, pattern

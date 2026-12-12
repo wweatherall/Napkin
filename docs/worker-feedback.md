@@ -1163,3 +1163,6 @@
 ### 2026-12-12 14:42 — H515 (claude, claude-maple-1212-134940, first submit)
 - **How was working on this job in our code base?** The old frame probe needed three reworks (patch, suite forwarders, a status wait that still fails); a per-job probe that rots like this wants a smoke check in the quick test or a note in probes/README of which marks live where. The load from other sessions (60-300) threw away two runs; job.py run could print load and refuse to start above a threshold.
 - **Any improvements you can think of?** friction.py now counts hand-settled merges from the combined diff, and takes a PHASE4_FROM span; the next measure adds a span with one line. A control run of the older commit the same hour was the only way to read a sync that moved 10%; worth doing every time.
+### 2026-12-12 13:53 — H516 (codex, 01a26bc1-01a1-7fb1-99dc-fb31bd5babcf, first submit)
+- **How was working on this job in our code base?** The H503 probes made the failures reproducible. H495 caught a tied-cut regression and verified that limiting the new PolarPattern path to outside pushes kept inside cuts intact.
+- **Any improvements you can think of?** Include the operation ID and case name in each H495 dump record so native differences can be attributed to cases without correlating the separate logs.
