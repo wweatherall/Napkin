@@ -65,7 +65,7 @@ class ArrayMember:
 
     @property
     def LinkedObject(self):
-        if row_kind(self.arr) in ("linear", "polar"):
+        if row_answers(self.arr).on_host:
             return linear_host_body(self.arr)
         if self._part is not None:
             sub = self.arr.Document.getObject(self._part["body_name"])
@@ -76,7 +76,7 @@ class ArrayMember:
     @property
     def Placement(self):
         local_pl = self._model.draft_slot_local_placement(self.arr, self.slot_idx, self._entry)
-        if row_kind(self.arr) in ("linear", "polar"):
+        if row_answers(self.arr).on_host:
             body = linear_host_body(self.arr)
             return body.Placement.multiply(local_pl) if body is not None else local_pl
         world_pl = self.arr.Placement.multiply(local_pl)
@@ -154,33 +154,86 @@ def row_kind(obj):
 
 
 def is_native_row(obj):
-    return row_kind(obj) in ("linear", "ortho", "point", "polar", "polar_link")
+    return row_answers(obj).native
 
 
-# ---------- What a row's kind answers (H481: worker-kinds.md, column "how it moves") ----------
+def is_row(obj):
+    """A row of any kind (a holder of copies), native or legacy."""
+    return row_kind(obj) is not None
+
+
+# ---------- What a row's kind answers (H481, H492: worker-kinds.md, column 1 "how it moves") ----------
 
 class RowAnswers:
-    """One row kind's answers to the questions callers used to settle by testing SSRole/SSArrayKind (H481).
+    """One row kind's answers to the questions callers used to settle by testing SSRole/SSArrayKind (H481, H492).
 
-    native: the row is a native FreeCAD array (not the pre-H317 legacy placement holder), so its stations move by the
-    row's own properties. point_stations: a station is a Draft Point in the row's `Stations` compound, so taking a
-    copy out of the row must drop that point."""
-    __slots__ = ("native", "point_stations")
+    Every answer is required by the constructor, so a new kind can't leave one out; test_board_kinds.py checks each
+    value is one this module and Model know.
+    native: a native FreeCAD array (not the pre-H317 legacy placement holder): its stations move by its own properties.
+    point_stations: a station is a Draft Point in the row's `Stations` compound (taking a copy out drops that point;
+      the count is the live points).
+    station: the board kind (`board_kind`) of one of its stations.
+    on_host: the row is a feature inside a host PartDesign::Body, which carries its placement (`row_host`) and whose
+      single-board copies made unique are counted beside `count_property`.
+    position_on_host: `row_position`/`set_row_position`/`row_term` read the host Body. Only the LinearPattern: a
+      PolarPattern's position is read from its own Placement, as it was before H492.
+    count_property: the property holding the number of regular slots (None: counted from the station points).
+    step: how one slot follows the next: "pattern" (LinearPattern axis x gaps), "interval" (Draft IntervalX),
+      "spacing" (the SSSpacing VarSet's IntervalX), "turn" (an angle about an axis: no linear step), "holder"
+      (legacy Step).
+    ghosts: which slots leave a dashed ghost (A55): "deleted", "empty_slots" (unoccupied numbered slots),
+      "moved_or_deleted", or "holder" (legacy: unoccupied slots).
+    off_axis: the Model method that turns the row into a Draft Point row before a copy moves off its axis (None: it
+      stays as it is).
+    nudges_along: a copy moved along the axis changes the row's own gaps instead of leaving it.
+    recount: the Model method that changes its number of copies (None: legacy, handled by op_array_number)."""
+    __slots__ = ("native", "point_stations", "station", "on_host", "position_on_host", "count_property", "step",
+                 "ghosts", "off_axis", "nudges_along", "recount")
 
-    def __init__(self, native, point_stations):
+    def __init__(self, *, native, point_stations, station, on_host, position_on_host, count_property, step, ghosts,
+                 off_axis, nudges_along, recount):
         self.native = native
         self.point_stations = point_stations
+        self.station = station
+        self.on_host = on_host
+        self.position_on_host = position_on_host
+        self.count_property = count_property
+        self.step = step
+        self.ghosts = ghosts
+        self.off_axis = off_axis
+        self.nudges_along = nudges_along
+        self.recount = recount
 
+    def __repr__(self):
+        return "RowAnswers(" + ", ".join(f"{k}={getattr(self, k)!r}" for k in self.__slots__) + ")"
+
+
+STEPS = ("pattern", "interval", "spacing", "turn", "holder")
+GHOSTS = ("deleted", "empty_slots", "moved_or_deleted", "holder")
 
 ROW_ANSWERS = {
-    "linear": RowAnswers(native=True, point_stations=False),
-    "ortho": RowAnswers(native=True, point_stations=False),
-    "point": RowAnswers(native=True, point_stations=True),
-    "polar": RowAnswers(native=True, point_stations=False),
-    "polar_link": RowAnswers(native=True, point_stations=False),
-    "legacy": RowAnswers(native=False, point_stations=False),
+    "linear": RowAnswers(native=True, point_stations=False, station="linear_station", on_host=True,
+                         position_on_host=True, count_property="Occurrences", step="pattern", ghosts="deleted",
+                         off_axis="convert_linear_to_point", nudges_along=True, recount="_recount_linear"),
+    "ortho": RowAnswers(native=True, point_stations=False, station="ortho_station", on_host=False,
+                        position_on_host=False, count_property="NumberX", step="interval", ghosts="empty_slots",
+                        off_axis="convert_ortho_to_point", nudges_along=False, recount="_recount_ortho"),
+    "point": RowAnswers(native=True, point_stations=True, station="point_station", on_host=False,
+                        position_on_host=False, count_property=None, step="spacing", ghosts="moved_or_deleted",
+                        off_axis=None, nudges_along=False, recount="_recount_point"),
+    "polar": RowAnswers(native=True, point_stations=False, station="polar_station", on_host=True,
+                        position_on_host=False, count_property="Occurrences", step="turn", ghosts="moved_or_deleted",
+                        off_axis=None, nudges_along=False, recount="_recount_polar"),
+    "polar_link": RowAnswers(native=True, point_stations=False, station="polar_link_station", on_host=False,
+                             position_on_host=False, count_property="NumberPolar", step="turn",
+                             ghosts="moved_or_deleted", off_axis=None, nudges_along=False,
+                             recount="_recount_polar_link"),
+    "legacy": RowAnswers(native=False, point_stations=False, station="point_station", on_host=False,
+                         position_on_host=False, count_property="Count", step="holder", ghosts="holder",
+                         off_axis=None, nudges_along=False, recount=None),
 }
-NOT_A_ROW = RowAnswers(native=False, point_stations=False)
+NOT_A_ROW = RowAnswers(native=False, point_stations=False, station=None, on_host=False, position_on_host=False,
+                       count_property=None, step=None, ghosts=None, off_axis=None, nudges_along=False, recount=None)
 
 
 def row_answers(obj):
@@ -197,13 +250,13 @@ def linear_host_body(arr):
 
 def row_host(arr):
     """Object carrying a row's placement (host Body for LinearPattern/PolarPattern, else the row object itself)."""
-    return linear_host_body(arr) if row_kind(arr) in ("linear", "polar") else arr
+    return linear_host_body(arr) if row_answers(arr).on_host else arr
 
 
 def linear_row_of(body):
     """The PartDesign::LinearPattern or PolarPattern inside a host Body, or None."""
     for feature in getattr(body, "Group", ()):
-        if row_kind(feature) in ("linear", "polar"):
+        if row_answers(feature).on_host:
             return feature
     return None
 
@@ -321,16 +374,7 @@ _outside_member_shape = outside_member_shape
 def board_kind(obj):
     """Canonical kind string for any Napkin board object."""
     if isinstance(obj, ArrayMember):
-        rk = row_kind(obj.arr)
-        if rk == "linear":
-            return "linear_station"
-        if rk == "ortho":
-            return "ortho_station"
-        if rk == "polar":
-            return "polar_station"
-        if rk == "polar_link":
-            return "polar_link_station"
-        return "point_station"
+        return row_answers(obj.arr).station
     t = getattr(obj, "TypeId", "")
     if t == "App::Link":
         return "link"

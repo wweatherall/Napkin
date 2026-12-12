@@ -1,4 +1,4 @@
-"""H481: every board kind and row kind answers the questions callers ask of it (worker-kinds.md).
+"""H481, H492: every board kind and row kind answers the questions callers ask of it (worker-kinds.md).
 
 A kind that doesn't answer fails here, loudly, not silently inside a model. Plain objects stand in for FreeCAD's."""
 import os
@@ -7,7 +7,9 @@ from types import SimpleNamespace as NS
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_load  # noqa: F401
-from board_kinds import (ArrayMember, BoardRef, NOT_A_ROW, ROW_ANSWERS, RowAnswers, board_kind, row_answers, row_kind)
+from board_kinds import (ArrayMember, BoardRef, GHOSTS, NOT_A_ROW, ROW_ANSWERS, STEPS, RowAnswers, board_kind, is_native_row,
+                         is_row, row_answers, row_kind)
+from model import Model
 
 passed = failed = 0
 
@@ -16,6 +18,10 @@ def check(label, cond, detail=""):
     global passed, failed
     passed, failed = (passed + 1, failed) if cond else (passed, failed + 1)
     print(("PASS " if cond else "FAIL ") + label + ("" if cond else f"  {detail}"), flush=True)
+
+
+KINDS = ("body", "link", "mirror", "linear_station", "ortho_station", "point_station", "polar_station",
+         "polar_link_station")
 
 
 def row(kind):
@@ -35,25 +41,54 @@ for kind in ("linear", "ortho", "point", "polar", "polar_link", "legacy"):
     obj = row(kind)
     check(f"row kind {kind} is named", row_kind(obj) == kind, row_kind(obj))
     answers = row_answers(obj)
-    check(f"row kind {kind} answers every column",
-          all(isinstance(getattr(answers, c), bool) for c in RowAnswers.__slots__), answers)
+    check(f"row kind {kind} answers the yes/no columns",
+          all(isinstance(getattr(answers, c), bool) for c in ("native", "point_stations", "on_host",
+                                                               "position_on_host", "nudges_along")), answers)
+    check(f"row kind {kind} names a station kind", answers.station in KINDS, answers.station)
+    check(f"row kind {kind} names a step", answers.step in STEPS, answers.step)
+    check(f"row kind {kind} names where it leaves ghosts", answers.ghosts in GHOSTS, answers.ghosts)
+    check(f"row kind {kind}'s count property is a name or the station points",
+          (answers.count_property is None) == answers.point_stations and
+          (answers.count_property is None or isinstance(answers.count_property, str)), answers.count_property)
+    for column in ("off_axis", "recount"):
+        method = getattr(answers, column)
+        check(f"row kind {kind}'s {column} is a Model method or none",
+              method is None or callable(getattr(Model, method, None)), method)
+    check(f"row kind {kind} is a row", is_row(obj))
+    check(f"row kind {kind} recounts if native", (answers.recount is not None) == answers.native, answers.recount)
 check("the table covers the kinds row_kind() names", set(ROW_ANSWERS) == {"linear", "ortho", "point", "polar", "polar_link", "legacy"})
 check("a non-row answers 'not a row'", row_answers(None) is NOT_A_ROW and row_answers(NS(SSRole="body")) is NOT_A_ROW)
+check("a non-row is not a row", not is_row(None) and not is_row(NS(SSRole="body")) and not is_native_row(None))
 
 # The columns' values.
 check("only the legacy row is not native", [k for k, v in ROW_ANSWERS.items() if not v.native] == ["legacy"])
 check("only the point row's stations are points", [k for k, v in ROW_ANSWERS.items() if v.point_stations] == ["point"])
+check("the PartDesign rows sit in a host Body", [k for k, v in ROW_ANSWERS.items() if v.on_host] == ["linear", "polar"])
+check("only the LinearPattern reads its position from the host",
+      [k for k, v in ROW_ANSWERS.items() if v.position_on_host] == ["linear"])
+check("the polar rows turn", [k for k, v in ROW_ANSWERS.items() if v.step == "turn"] == ["polar", "polar_link"])
+check("linear and ortho rows become point rows off their axis",
+      {k: v.off_axis for k, v in ROW_ANSWERS.items() if v.off_axis} ==
+      {"linear": "convert_linear_to_point", "ortho": "convert_ortho_to_point"})
+check("only a linear row nudges its own gaps", [k for k, v in ROW_ANSWERS.items() if v.nudges_along] == ["linear"])
+
+# A new kind can't leave a column out: the constructor needs every answer.
+try:
+    RowAnswers(native=True, point_stations=False)
+    check("an entry missing a column can't be made", False)
+except TypeError:
+    check("an entry missing a column can't be made", True)
 
 # A row kind the table doesn't know raises, never defaults.
 unknown_row = NS(SSRole="array", SSArrayKind="linear")
-ROW_ANSWERS.pop("linear")
+saved_linear = ROW_ANSWERS.pop("linear")
 try:
     row_answers(unknown_row)
     check("a row kind with no entry raises", False)
 except KeyError:
     check("a row kind with no entry raises", True)
 finally:
-    ROW_ANSWERS["linear"] = RowAnswers(native=True, point_stations=False)
+    ROW_ANSWERS["linear"] = saved_linear
 
 # Board kinds: each station kind and each plain kind is named, and is_plain_body asks, not tests.
 for kind, expect in (("linear", "linear_station"), ("ortho", "ortho_station"), ("point", "point_station"),

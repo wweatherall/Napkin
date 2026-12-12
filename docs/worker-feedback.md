@@ -1047,3 +1047,7 @@
 ### 2026-12-11 18:01 — H479 (claude, 7d2c2c08-17e5-4beb-8664-df57b18114bd, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** Brief's reader table was easy to rebuild with a small script; the untyped m.pres/m.sel cost me two parse rounds (:= inference), worth a typed var pres/sel in main.gd.
 - **Any improvements you can think of?** A tools/retire_forwarder.py (rename m.X to m.owner.X across files, skip main.gd) would make 3c a one-line job; headless fake windows (TestWindow) hide doc-name breaks until the full quick.
+
+### 2026-12-11 17:44 — H492 (claude, claude-ash-1211-172239, first submit)
+- **How was working on this job in our code base?** The brief was clear and the pilot gave a pattern to follow. The one thing I had to decide myself was how wide 'moves' is: I took row count change and ghost slots in, and left detach and delete for their columns.
+- **Any improvements you can think of?** A tools/count_kind_tests.py that runs the proposal's grep on HEAD and a base commit would make the Result line one command, and keep later column jobs counting the same way (my assembly.py count differs from the proposal's by 2 because of the regex).
