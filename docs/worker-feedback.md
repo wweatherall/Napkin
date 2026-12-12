@@ -1079,3 +1079,7 @@
 ### 2026-12-11 19:23 — H493 (codex, 01a267c0-c212-70f0-abad-32d3268f61ae, first submit)
 - **How was working on this job in our code base?** The made-unique board still following a native row gave the detach table a concrete regression case.
 - **Any improvements you can think of?** Have job.py run report time waiting for a shared test lane separately from active test time. The initial timeout interrupted a progressing baseline.
+
+### 2026-12-11 19:54 — H494 (claude, bad6f233-a861-4117-876f-a15f18536537, first submit)
+- **How was working on this job in our code base?** The brief was clear, and H493's response showed how to count and what to compare. Comparing old and new took most of the effort.
+- **Any improvements you can think of?** A tool that runs a scenario list on two commits and compares every object property afterwards would serve H495-H497: matching pass counts can hide a changed model. The scenarios have no make_unique on a polar row.
