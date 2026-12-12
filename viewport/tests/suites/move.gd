@@ -65,5 +65,5 @@ func run() -> void:
 	await harness._shot("MV7_overview")
 	var f := FileAccess.open(m.shots_dir.path_join("draft_bboxes.json"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(m.draft_bboxes)); f.close()
-	print("MOVETEST done, ops: ", m.ops.size(), " | ", m.ui_sync.text)
+	print("MOVETEST done, ops: ", m.doc.ops.size(), " | ", m.ui_sync.text)
 	harness.get_tree().quit()

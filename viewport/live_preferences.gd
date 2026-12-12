@@ -1,6 +1,6 @@
 extends RefCounted
 ## Live preferences (I63, T111): loads, watches and applies user://preferences.json to live tunables and default units.
-## `m.live_prefs`; main.gd forwards `PREFERENCES_PATH`, `PREFERENCES_KEY`, `preferences_path`, `prefs`, `_prefs_timer`,
+## `m.live_prefs`; main forwards `PREFERENCES_PATH`, `PREFERENCES_KEY`; tests use `m.live_prefs.preferences_path`, `.prefs`, `._prefs_timer`,
 ## `_init_preferences`, `_start_preferences`, `_apply_preferences`, and `_open_preferences` so menus and tests don't change.
 ## Entry points: _init_preferences, _start_preferences, _apply_preferences, _open_preferences.
 

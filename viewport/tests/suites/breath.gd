@@ -11,10 +11,10 @@ var m: Main:
 func run() -> void:
 	# start from a saved session (the stool) so the scene isn't empty
 	var d = JSON.parse_string(FileAccess.get_file_as_string(m.preload_path))
-	m.ops = d["ops"]
+	m.doc.replace_ops(d["ops"])
 	m.doc.restore_counters()
 	m.pres.rebuild_history_drawings()
-	for op in m.ops: m.confirmed_ids[op["id"]] = true
+	for op in m.doc.ops: m.doc.confirmed_ids[op["id"]] = true
 	m.doc.sync()
 	await harness._wait_confirm()
 	m.camera_rig.target = Main.m2g(Vector3(420, 150, 220))
@@ -32,8 +32,8 @@ func run() -> void:
 	await harness._key(KEY_P)
 	await harness._drag_to(Vector3(640, 150, 0), 10); await harness._press()
 	await harness._drag_to(Vector3(640, 150, 500), 18)
-	m.test_delay_ms = 9000
-	m.trace_wave = "pp%d" % (m.counters["pp"] + 1)
+	m.doc.test_delay_ms = 9000
+	m.pres.waves.trace_wave = "pp%d" % (m.doc.counters["pp"] + 1)
 	await harness._type("600\n")
 	await harness._wait_wave()
 	await harness._hold(15)
@@ -41,12 +41,12 @@ func run() -> void:
 	await harness._key(KEY_P)
 	await harness._drag_to(Vector3(330, 220, 420), 14); await harness._press()
 	await harness._drag_to(Vector3(330, 220, 395), 10)
-	m.test_delay_ms = 9000
+	m.doc.test_delay_ms = 9000
 	await harness._type("-40\n")
 	await harness._wait_wave()
 	await harness._hold(20)
-	var f := FileAccess.open(m.out_dir.path_join("front_trace.csv"), FileAccess.WRITE)
-	f.store_string("tn,progress,velocity,reach_m,state\n" + "\n".join(m.trace_rows))
+	var f := FileAccess.open(m.doc.out_dir.path_join("front_trace.csv"), FileAccess.WRITE)
+	f.store_string("tn,progress,velocity,reach_m,state\n" + "\n".join(m.pres.waves.trace_rows))
 	f.close()
-	print("BREATHTEST done, ops: ", m.ops.size(), " | ", m.ui_sync.text)
+	print("BREATHTEST done, ops: ", m.doc.ops.size(), " | ", m.ui_sync.text)
 	harness.get_tree().quit()

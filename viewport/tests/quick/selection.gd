@@ -15,39 +15,39 @@ func run() -> void:
 	var select = m.tools["select"]
 	var lo := Vector2(INF, INF); var hi := -lo
 	for b in [harness.id("b1"), harness.id("b2"), harness.id("b3")]:
-		for v in m.body_verts[b]:
+		for v in m.pres.body_verts[b]:
 			var point: Vector2 = m.cam.unproject_position(Main.m2g(v))
 			lo = lo.min(point); hi = hi.max(point)
 	lo -= Vector2(8, 8); hi += Vector2(8, 8)
 	select.click(lo); select.mouse_moved(hi); select.release(hi)
-	harness._ok("window drag selects three enclosed boards", m.selection.size() == 3, m.selection)
+	harness._ok("window drag selects three enclosed boards", m.sel.selection.size() == 3, m.sel.selection)
 	var center: Vector2 = m.cam.unproject_position(Main.m2g(Vector3(250, 25, 18)))
 	harness._ok("tiny enclosing window misses partial board", select.box_ids(center - Vector2(2, 2), center + Vector2(2, 2)).is_empty())
 	harness._ok("crossing drag selects triangle interior without an enclosed vertex", select.box_ids(center + Vector2(2, -2), center + Vector2(-2, 2)) == [harness.id("b2")])
 	select.click(lo); select.mouse_moved(hi); select.reset()
-	harness._ok("Esc cancels drag and restores selection", m.selection.size() == 3 and not select.in_gesture())
+	harness._ok("Esc cancels drag and restores selection", m.sel.selection.size() == 3 and not select.in_gesture())
 	m.sel.set_selection([])
 	await harness._click_at(Vector3(50, 25, 18))
-	harness._ok("Select click picks a board", m.selection == [harness.id("b1")], m.selection)
+	harness._ok("Select click picks a board", m.sel.selection == [harness.id("b1")], m.sel.selection)
 	await harness._key_state(KEY_SHIFT, true); await harness._click_at(Vector3(250, 25, 18)); await harness._key_state(KEY_SHIFT, false)
-	harness._ok("Shift-click adds to the reusable selection", m.selection.size() == 2 and m.selection.has(harness.id("b2")), m.selection)
+	harness._ok("Shift-click adds to the reusable selection", m.sel.selection.size() == 2 and m.sel.selection.has(harness.id("b2")), m.sel.selection)
 	await harness._key_state(KEY_SHIFT, true); await harness._click_at(Vector3(250, 25, 18)); await harness._key_state(KEY_SHIFT, false)
-	harness._ok("Shift-click toggles a selected board off", m.selection == [harness.id("b1")], m.selection)
+	harness._ok("Shift-click toggles a selected board off", m.sel.selection == [harness.id("b1")], m.sel.selection)
 	select.click(lo); select.mouse_moved(hi); select.release(hi)
-	var before := m.ops.size()
+	var before := m.doc.ops.size()
 	await harness._grab(Vector3(50, 25, 18)); await harness._key(KEY_RIGHT); await harness._drag_to(Vector3(100, 25, 18), 6); await harness._type("40\n"); await harness._wait_wave()
-	harness._ok("select first: one move moves all three boards", m.ops.size() == before + 1 and harness._bbox(harness.id("b1"))[0] == 40.0 and harness._bbox(harness.id("b2"))[0] == 240.0 and harness._bbox(harness.id("b3"))[0] == 440.0, m.ops.back())
+	harness._ok("select first: one move moves all three boards", m.doc.ops.size() == before + 1 and harness._bbox(harness.id("b1"))[0] == 40.0 and harness._bbox(harness.id("b2"))[0] == 240.0 and harness._bbox(harness.id("b3"))[0] == 440.0, m.doc.ops.back())
 	m.undo(); await harness._wait_wave()
 	harness._ok("multi-move undoes as one action", harness._bbox(harness.id("b1"))[0] == 0.0 and harness._bbox(harness.id("b3"))[0] == 400.0)
 	m.redo(); await harness._wait_wave()
 	harness._ok("multi-move redoes as one action", harness._bbox(harness.id("b1"))[0] == 40.0 and harness._bbox(harness.id("b3"))[0] == 440.0)
 	m.sel.set_selection([harness.id("b1"), harness.id("b2"), harness.id("b3")])
 	await harness._grab(Vector3(90, 25, 18)); await harness._key(KEY_ALT); await harness._key(KEY_LEFT); await harness._drag_to(Vector3(90, 80, 18), 6); await harness._type("100\n"); await harness._wait_wave()
-	harness._ok("three selected boards copy in one action", m.ops.back().get("new_ids", []).size() == 3 and harness._shown_ids().size() == 6, m.ops.back())
+	harness._ok("three selected boards copy in one action", m.doc.ops.back().get("new_ids", []).size() == 3 and harness._shown_ids().size() == 6, m.doc.ops.back())
 	await harness._type("2x\n"); await harness._wait_wave()
-	harness._ok("multi-copy count amendment retains every target", harness._shown_ids().size() == 9 and m.ops.back()["targets"].size() == 3 and m.ops.back()["new_ids"].size() == 6, m.ops.back())
+	harness._ok("multi-copy count amendment retains every target", harness._shown_ids().size() == 9 and m.doc.ops.back()["targets"].size() == 3 and m.doc.ops.back()["new_ids"].size() == 6, m.doc.ops.back())
 	await harness._type("/2\n"); await harness._wait_wave()
-	harness._ok("multi-copy distribution amendment retains every target", harness._shown_ids().size() == 9 and m.ops.back()["divide"] and m.ops.back()["targets"].size() == 3, m.ops.back())
+	harness._ok("multi-copy distribution amendment retains every target", harness._shown_ids().size() == 9 and m.doc.ops.back()["divide"] and m.doc.ops.back()["targets"].size() == 3, m.doc.ops.back())
 	await harness._type("1x\n"); await harness._wait_wave()
 	m.undo(); await harness._wait_wave()
 	harness._ok("multi-copy undo removes all copies", harness._shown_ids().size() == 3, harness._shown_ids())
@@ -56,7 +56,7 @@ func run() -> void:
 	m.sel.set_selection([harness.id("b1"), harness.id("b2"), harness.id("b3")])
 	m.set_tool("move")
 	await harness._key(KEY_DELETE)                # in Move, nothing typed: Delete removes the selection (I48)
-	harness._ok("Delete predicts removal immediately", m.selection.is_empty() and not m.bodies_root.get_node(harness.id("b1")).visible)
+	harness._ok("Delete predicts removal immediately", m.sel.selection.is_empty() and not m.bodies_root.get_node(harness.id("b1")).visible)
 	await harness._wait_wave()
 	harness._ok("Delete preserves unselected linked copies", harness._shown_ids().size() == 3 and not harness._shown_ids().has(harness.id("b1")), harness._shown_ids())
 	m.undo(); await harness._wait_wave()
@@ -66,7 +66,7 @@ func run() -> void:
 	m.undo(); await harness._wait_wave()
 	m.sel.set_selection([harness.id("b1"), harness.id("b2"), harness.id("b3")])
 	await harness._grab(Vector3(90, 25, 18)); await harness._key(KEY_ALT); await harness._key(KEY_SHIFT); await harness._key(KEY_RIGHT); await harness._type("300\n"); await harness._wait_wave()
-	harness._ok("three selected boards mirror in one action", m.ops.back()["type"] == "mirror" and m.ops.back()["targets"].size() == 3 and harness._shown_ids().size() == 9, m.ops.back())
+	harness._ok("three selected boards mirror in one action", m.doc.ops.back()["type"] == "mirror" and m.doc.ops.back()["targets"].size() == 3 and harness._shown_ids().size() == 9, m.doc.ops.back())
 	m.undo(); await harness._wait_wave()
 	harness._ok("multi-mirror undoes as one action", harness._shown_ids().size() == 6)
 
@@ -75,47 +75,47 @@ func run() -> void:
 	m.set_tool("select")
 	await harness._click_at(Vector3(90, 25, 18))
 	harness._ok("I82(a) a click selects both instances of a component outside an array",
-		m.selection.size() == 2 and m.selection.has(first) and m.selection.has(sibling), m.selection)
+		m.sel.selection.size() == 2 and m.sel.selection.has(first) and m.sel.selection.has(sibling), m.sel.selection)
 	m.sel.set_selection([])
 	await harness._grab(Vector3(90, 25, 18))
 	await harness._key(KEY_RIGHT); await harness._drag_to(Vector3(130, 25, 18), 6); await harness._type("20\n"); await harness._wait_wave()
-	var targets: Array = m.ops.back()["targets"]
+	var targets: Array = m.doc.ops.back()["targets"]
 	harness._ok("I82(a) tool-first Move translates both instances of a standalone component",
 		targets.size() == 2 and targets.has(first) and targets.has(sibling)
-		and harness._bbox(first)[0] == 60.0 and harness._bbox(sibling)[0] == 60.0, m.ops.back())
+		and harness._bbox(first)[0] == 60.0 and harness._bbox(sibling)[0] == 60.0, m.doc.ops.back())
 	m.undo(); await harness._wait_wave()
 	m.undo(); await harness._wait_wave()
 
 	# A loose board is still a single target for tool-first Move and Delete.
 	m.sel.set_selection([])
 	await harness._grab(Vector3(90, 25, 18))
-	harness._ok("tool-first grab after undo uses restored relationships", m.tools["move"].state.get("active", false) and m.body_assembly.get(harness.id("b1"), "") == "", [m.tools["move"].state, m.body_assembly])
+	harness._ok("tool-first grab after undo uses restored relationships", m.tools["move"].state.get("active", false) and m.sel.body_assembly.get(harness.id("b1"), "") == "", [m.tools["move"].state, m.sel.body_assembly])
 	await harness._key(KEY_RIGHT); await harness._drag_to(Vector3(130, 25, 18), 6); await harness._type("20\n"); await harness._wait_wave()
-	harness._ok("tool first moves only the pointed board", m.ops.back()["targets"] == [harness.id("b1")] and harness._bbox(harness.id("b2"))[0] == 240.0, m.ops.back())
+	harness._ok("tool first moves only the pointed board", m.doc.ops.back()["targets"] == [harness.id("b1")] and harness._bbox(harness.id("b2"))[0] == 240.0, m.doc.ops.back())
 	await harness._grab(Vector3(240 + 50, 25, 18)); await harness._drag_to(Vector3(330, 25, 18), 6)
 	await harness._key(KEY_BACKSPACE); await harness._wait_wave()
 	harness._ok("mid-move, nothing typed: Backspace deletes the board being moved, and only it (I48)",
-		m.ops.back()["type"] == "delete" and m.ops.back()["targets"] == [harness.id("b2")] and not m.tools["move"].in_gesture()
-		and not harness._shown_ids().has(harness.id("b2")) and harness._shown_ids().has(harness.id("b1")), [m.ops.back(), harness._shown_ids()])
+		m.doc.ops.back()["type"] == "delete" and m.doc.ops.back()["targets"] == [harness.id("b2")] and not m.tools["move"].in_gesture()
+		and not harness._shown_ids().has(harness.id("b2")) and harness._shown_ids().has(harness.id("b1")), [m.doc.ops.back(), harness._shown_ids()])
 	m.sel.set_selection([harness.id("b1")]); m.set_tool("move")
-	var n_ops := m.ops.size()
+	var n_ops := m.doc.ops.size()
 	var x1: float = harness._bbox(harness.id("b1"))[0] + 50
 	await harness._grab(Vector3(x1, 25, 18)); await harness._drag_to(Vector3(x1 + 40, 25, 18), 6); await harness._type("12"); await harness._key(KEY_BACKSPACE)
-	harness._ok("with text typed, Backspace only edits the text (I48)", m.ops.size() == n_ops and m.vcb == "1" and m.tools["move"].in_gesture(), [m.ops.back(), m.vcb])
+	harness._ok("with text typed, Backspace only edits the text (I48)", m.doc.ops.size() == n_ops and m.measure.vcb == "1" and m.tools["move"].in_gesture(), [m.doc.ops.back(), m.measure.vcb])
 	await harness._key(KEY_BACKSPACE); await harness._key(KEY_BACKSPACE)
-	harness._ok("once typing, emptying the box doesn't make the next Backspace delete (I48)", m.ops.size() == n_ops and m.tools["move"].in_gesture(), m.ops.back())
+	harness._ok("once typing, emptying the box doesn't make the next Backspace delete (I48)", m.doc.ops.size() == n_ops and m.tools["move"].in_gesture(), m.doc.ops.back())
 	await harness._key(KEY_ESCAPE)
 	m.set_tool("select")
 	await harness._click_at(Vector3(x1, 25, 18))
 	var click := InputEventMouseButton.new(); click.button_index = MOUSE_BUTTON_LEFT; click.pressed = true
-	m.ui_vcb_box.gui_input.emit(click)
+	m.measure.ui_box.gui_input.emit(click)
 	await harness._key(KEY_BACKSPACE)
-	harness._ok("a click on the measurements box gives it Backspace too (I48)", m.typing and m.ops.size() == n_ops and m.selection == [harness.id("b1")], [m.ops.back(), m.selection])
+	harness._ok("a click on the measurements box gives it Backspace too (I48)", m.measure.typing and m.doc.ops.size() == n_ops and m.sel.selection == [harness.id("b1")], [m.doc.ops.back(), m.sel.selection])
 	await harness._click_at(Vector3(x1, 25, 18))
 	m.set_tool("push")
 	await harness._key(KEY_BACKSPACE); await harness._wait_wave()
 	harness._ok("after picking the board again, Backspace deletes it, in any tool (Push/Pull here) (I48)",
-		m.ops.size() == n_ops + 1 and m.ops.back()["targets"] == [harness.id("b1")] and not harness._shown_ids().has(harness.id("b1")), m.ops.back())
+		m.doc.ops.size() == n_ops + 1 and m.doc.ops.back()["targets"] == [harness.id("b1")] and not harness._shown_ids().has(harness.id("b1")), m.doc.ops.back())
 
 	# Enter a real row and delete its original: context, identity and linked survivors follow promotion.
 	await harness._fresh("selection_row", harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18)) + [{"id": "mv1", "type": "move", "targets": ["b1"], "vector": [150, 0, 0], "copy": true, "count": 5, "new_ids": ["b2", "b3", "b4", "b5", "b6"]}])
@@ -125,17 +125,17 @@ func run() -> void:
 	var member := harness.id("b2")
 	var original := harness.id("b1")
 	harness._ok("double-click on one of five linked copies isolates that instance and tints its siblings",
-		m.context == "component:" + member and m.sel.in_context(member) and not m.sel.in_context(original)
-		and m.bodies_root.get_node(original).material_override == m.mat_sibling, m.context)
+		m.sel.context == "component:" + member and m.sel.in_context(member) and not m.sel.in_context(original)
+		and m.bodies_root.get_node(original).material_override == m.mat_sibling, m.sel.context)
 	await harness._key(KEY_ESCAPE)
 	m.sel.context = "row:" + original
 	m._apply_context()
 	m.sel.set_selection([original])
 	await harness._key(KEY_BACKSPACE); await harness._wait_wave()
-	harness._ok("entered row Delete preserves siblings and promotes a new original", harness._shown_ids().size() == 5 and m.context == "row:b2" and m.body_row.get(harness.id("b3"), "") == harness.id("b2") and m.body_array.get(harness.id("b2"), "") == "", [m.context, m.body_row, m.body_array])
+	harness._ok("entered row Delete preserves siblings and promotes a new original", harness._shown_ids().size() == 5 and m.sel.context == "row:b2" and m.sel.body_row.get(harness.id("b3"), "") == harness.id("b2") and m.sel.body_array.get(harness.id("b2"), "") == "", [m.sel.context, m.sel.body_row, m.sel.body_array])
 	harness._ok("window selection excludes out-of-context and deleted boards", not m.tools["select"].box_ids(Vector2.ZERO, harness.get_viewport().get_visible_rect().size).has(harness.id("b1")))
 	m.undo(); await harness._wait_wave()
-	harness._ok("undo restores the row's original and entered context", harness._shown_ids().size() == 6 and m.context == "row:b1", m.context)
+	harness._ok("undo restores the row's original and entered context", harness._shown_ids().size() == 6 and m.sel.context == "row:b1", m.sel.context)
 	m.sel.set_selection([harness.id("b2")]); m.sel.hide_selected(); await harness._wait_wave()
 	var window: Array = m.tools["select"].box_ids(Vector2.ZERO, harness.get_viewport().get_visible_rect().size)
 	harness._ok("window selection leaves hidden boards out", not window.has(harness.id("b2")) and window.has(harness.id("b3")), window)
@@ -169,7 +169,7 @@ func _select_drawings() -> void:
 		await harness._click_at(example[2])
 		var overlay: MeshInstance3D = m.pres.selection_view._sel_edges if example[0] in ["r4", "r5"] else m.pres._sel_overlay
 		harness._ok("click-select highlights a drawn %s" % example[1],
-			m.selection == [harness.id(example[0])] and overlay.mesh != null, m.selection)
+			m.sel.selection == [harness.id(example[0])] and overlay.mesh != null, m.sel.selection)
 
 	var select = m.tools["select"]
 	var lo := Vector2(INF, INF)
@@ -189,16 +189,16 @@ func _select_drawings() -> void:
 	select.click(lo)
 	select.mouse_moved(hi)
 	select.release(hi)
-	harness._ok("box-select includes drawn profiles and loose edges", m.selection.size() == 5, m.selection)
+	harness._ok("box-select includes drawn profiles and loose edges", m.sel.selection.size() == 5, m.sel.selection)
 
 	var rectangle := harness.id("r1")
 	await harness._click_at(Vector3(50, 25, 0))
 	await harness._key(KEY_DELETE)
-	harness._ok("Delete immediately removes a selected drawing", not m.drafts.has(rectangle), m.drafts.keys())
+	harness._ok("Delete immediately removes a selected drawing", not m.pres.drafts.has(rectangle), m.pres.drafts.keys())
 	await harness._wait_wave()
 	m.undo()
 	await harness._wait_wave()
-	harness._ok("Undo restores the deleted drawing", m.drafts.has(rectangle), m.drafts.keys())
+	harness._ok("Undo restores the deleted drawing", m.pres.drafts.has(rectangle), m.pres.drafts.keys())
 	await harness._click_at(Vector3(50, 25, 0))
 	m.set_tool("move")
 	await harness._grab(Vector3(50, 25, 0))
@@ -207,11 +207,11 @@ func _select_drawings() -> void:
 	await harness._type("35mm\n")
 	await harness._wait_wave()
 	harness._ok("Move translates the selected drawing by the typed distance",
-		m.ops.back().type == "move" and m.ops.back().targets == [rectangle]
-		and is_equal_approx(m.rects[rectangle].pts[0].x, 35.0), [m.ops.back(), m.rects[rectangle].pts])
+		m.doc.ops.back().type == "move" and m.doc.ops.back().targets == [rectangle]
+		and is_equal_approx(m.pres.rects[rectangle].pts[0].x, 35.0), [m.doc.ops.back(), m.pres.rects[rectangle].pts])
 	m.undo()
 	await harness._wait_wave()
-	harness._ok("Undo restores the drawing placement", is_zero_approx(m.rects[rectangle].pts[0].x))
+	harness._ok("Undo restores the drawing placement", is_zero_approx(m.pres.rects[rectangle].pts[0].x))
 
 
 func _select_board_geometry() -> void:
@@ -229,7 +229,7 @@ func _select_board_geometry() -> void:
 		selection.ids() == [board] and selection.edges().is_empty())
 	await harness._double_click_at(top)
 	harness._ok("I93 double-click enters the plank and clears the whole-board hover",
-		selection.entered_board() == board and m.overlay.mesh == null, m.context)
+		selection.entered_board() == board and m.overlay.mesh == null, m.sel.context)
 	await harness._click_at(front - Vector3(0, 5, 0))
 	var edges: Array = selection.edges()
 	harness._ok("I93 inside the plank, the top front edge has two geometric endpoints",
@@ -256,9 +256,9 @@ func _select_board_geometry() -> void:
 	await harness._click_at(side)
 	await harness._key_state(KEY_META, false)
 	harness._ok("I93 Cmd-click toggles that edge off", selection.edges() == edges, selection.edges())
-	var n_ops := m.ops.size()
+	var n_ops := m.doc.ops.size()
 	await harness._key(KEY_DELETE)
-	harness._ok("I93 Delete leaves the edge and board alone", m.ops.size() == n_ops and selection.edges() == edges)
+	harness._ok("I93 Delete leaves the edge and board alone", m.doc.ops.size() == n_ops and selection.edges() == edges)
 	await harness._key(KEY_ESCAPE)
 	harness._ok("I93 Escape clears the edge and stays inside the board",
 		selection.edges().is_empty() and selection.entered_board() == board and line.mesh == null)
@@ -294,19 +294,19 @@ func _click_outside_leaves_group() -> void:
 	m.set_tool("select")
 	var b1 := harness.id("b1")
 	await harness._double_click_at(Vector3(50, 25, 18))
-	harness._ok("T317 double-click enters the group", m.context.begins_with("assembly:"), m.context)
+	harness._ok("T317 double-click enters the group", m.sel.context.begins_with("assembly:"), m.sel.context)
 
 	await harness._click_at(Vector3(50, 25, 18))
 	await harness._click_at(Vector3(150, 25, 9))
 	harness._ok("T317 clicking a gap inside the group's rectangle clears selection and stays inside",
-		m.context.begins_with("assembly:") and m.selection.is_empty(), [m.context, m.selection])
+		m.sel.context.begins_with("assembly:") and m.sel.selection.is_empty(), [m.sel.context, m.sel.selection])
 
 	await harness._click_at(Vector3(50, 25, 18))
 	await harness._key_state(KEY_SHIFT, true)
 	await harness._click_at(Vector3(150, 250, 0))
 	await harness._key_state(KEY_SHIFT, false)
 	harness._ok("T317 Shift-click outside stays inside and keeps selection",
-		m.context.begins_with("assembly:") and m.selection == [b1], [m.context, m.selection])
+		m.sel.context.begins_with("assembly:") and m.sel.selection == [b1], [m.sel.context, m.sel.selection])
 
 	var select = m.tools["select"]
 	var lo := Vector2(INF, INF)
@@ -319,8 +319,8 @@ func _click_outside_leaves_group() -> void:
 	select.mouse_moved(hi)
 	select.release(hi)
 	harness._ok("T317 dragging a box inside the group stays inside and selects",
-		m.context.begins_with("assembly:") and m.selection == [b1], [m.context, m.selection])
+		m.sel.context.begins_with("assembly:") and m.sel.selection == [b1], [m.sel.context, m.sel.selection])
 
 	await harness._click_at(Vector3(150, 250, 0))
 	harness._ok("T317 plain click on empty space outside the group leaves to top level and clears selection",
-		m.context == "" and m.selection.is_empty(), [m.context, m.selection])
+		m.sel.context == "" and m.sel.selection.is_empty(), [m.sel.context, m.sel.selection])

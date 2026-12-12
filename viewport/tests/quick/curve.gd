@@ -38,9 +38,9 @@ func run() -> void:
 		and m.ui.tool_buttons["line"].get_meta("icon_id") == "curve", m.ui.tool_buttons["line"].get_meta("icon_id"))
 	for p in [Vector3.ZERO, Vector3(30, 60, 0), Vector3(70, 60, 0), Vector3(100, 0, 0)]:
 		await harness._click_at(p)
-	harness._ok("clicks add control points without saving an op", m.tools.line.busy() and m.ops.is_empty() and m.tools.line.state.poles.size() == 4, m.tools.line.state.get("poles"))
+	harness._ok("clicks add control points without saving an op", m.tools.line.busy() and m.doc.ops.is_empty() and m.tools.line.state.poles.size() == 4, m.tools.line.state.get("poles"))
 	await harness._type("\n")
-	var curve: Dictionary = m.ops.back() if not m.ops.is_empty() else {}
+	var curve: Dictionary = m.doc.ops.back() if not m.doc.ops.is_empty() else {}
 	harness._ok("Return finishes: one curve op with its four poles", curve.get("type", "") == "curve" and curve.poles.size() == 4
 		and _xyz(curve.poles[3]).distance_to(Vector3(100, 0, 0)) < 0.01 and not m.tools.line.busy(), curve)
 	var presenter = m.pres
@@ -62,13 +62,13 @@ func run() -> void:
 	await harness._click_at(Vector3(200, 0, 0))
 	await harness._click_at(Vector3(220, 40, 0))
 	await harness._type("\n")
-	harness._ok("two points are refused and the curve stays open", m.tools.line.busy() and m.ops.size() == 1 and m.ui_sync.text == "A curve needs at least four control points", m.ui_sync.text)
+	harness._ok("two points are refused and the curve stays open", m.tools.line.busy() and m.doc.ops.size() == 1 and m.ui_sync.text == "A curve needs at least four control points", m.ui_sync.text)
 	await harness._key(KEY_ESCAPE)
-	harness._ok("Esc cancels the curve in progress", not m.tools.line.busy() and m.ops.size() == 1)
+	harness._ok("Esc cancels the curve in progress", not m.tools.line.busy() and m.doc.ops.size() == 1)
 	for p in [Vector3(200, 0, 0), Vector3(210, 40, 0), Vector3(240, 40, 0), Vector3(260, 0, 0)]:
 		await harness._click_at(p)
 	await harness._double_click_at(Vector3(260, 0, 0))
-	harness._ok("a double-click finishes with the points clicked", m.ops.size() == 2 and m.ops.back().type == "curve" and m.ops.back().poles.size() >= 4 and not m.tools.line.busy(), m.ops.back())
+	harness._ok("a double-click finishes with the points clicked", m.doc.ops.size() == 2 and m.doc.ops.back().type == "curve" and m.doc.ops.back().poles.size() >= 4 and not m.tools.line.busy(), m.doc.ops.back())
 
 	# A loop of one line and one curve is a face: Push/Pull it.
 	await harness._fresh("curve_loop")
@@ -83,7 +83,7 @@ func run() -> void:
 	await harness._click_at(Vector3(100, 0, 0))
 	await harness._click_at(Vector3.ZERO)
 	await harness._key(KEY_ESCAPE)
-	harness._ok("the line closes the loop", m.ops.size() == 2 and m.ops.back().type == "line", m.ops)
+	harness._ok("the line closes the loop", m.doc.ops.size() == 2 and m.doc.ops.back().type == "line", m.doc.ops)
 	await harness._wait_confirm()
 	await harness.get_tree().physics_frame
 	await harness._key(KEY_P)
@@ -99,7 +99,7 @@ func run() -> void:
 	m.menus.pick_variant("line", "curve")
 	for p in [Vector3.ZERO, Vector3(60, 0, 0), Vector3(60, 60, 0), Vector3(0, 60, 0), Vector3.ZERO]:
 		await harness._click_at(p)
-	var closed: Dictionary = m.ops.back() if not m.ops.is_empty() else {}
+	var closed: Dictionary = m.doc.ops.back() if not m.doc.ops.is_empty() else {}
 	harness._ok("clicking the start closes the curve: first pole = last pole, gesture over", closed.get("type", "") == "curve"
 		and closed.poles.size() == 5 and _xyz(closed.poles[0]).distance_to(_xyz(closed.poles[4])) < 0.001 and not m.tools.line.busy(), closed)
 	await harness._wait_confirm()

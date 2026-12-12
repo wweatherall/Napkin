@@ -20,7 +20,7 @@ func run() -> void:
 	var c := _move(Vector3(0, 60, 0))
 	await harness._wait_confirm()
 	var before := harness._bbox("b1")
-	var c_ops := m.ops.duplicate(true)
+	var c_ops := m.doc.ops.duplicate(true)
 	harness._ok("left rail rests at 12 px below the toolbar, on the confirmed tick",
 		rail.visible and rail.position.x == 0 and rail.position.y > 0 and rail.size.x == 12
 		and rail.current_tick == c.id and not rail.pending_tick)
@@ -57,7 +57,7 @@ func run() -> void:
 		and not rail._tip.visible and rail.size.x == 12)
 
 	await _hover(branch_point)
-	m.test_delay_ms = 250
+	m.doc.test_delay_ms = 250
 	await _button(branch_point, MOUSE_BUTTON_LEFT)
 	harness._ok("clicking a spur requests the labelled branch step in amber", rail.current_tick == b.id and rail.pending_tick
 		and rail._value.text == "· " + m.measure.format_length(120))
@@ -69,8 +69,8 @@ func run() -> void:
 	await _hover(c_point)
 	await _button(c_point, MOUSE_BUTTON_LEFT)
 	await harness._wait_confirm()
-	harness._ok("clicking C brings back the exact A/B/C path and board", m.ops == c_ops
-		and harness._bbox("b1") == before and harness._shown_ids() == ["b1"], [m.ops, harness._bbox("b1")])
+	harness._ok("clicking C brings back the exact A/B/C path and board", m.doc.ops == c_ops
+		and harness._bbox("b1") == before and harness._shown_ids() == ["b1"], [m.doc.ops, harness._bbox("b1")])
 
 	for i in 22: _move(Vector3(1, 0, 0), false)
 	m.doc.sync()

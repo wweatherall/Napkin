@@ -18,7 +18,7 @@ func run() -> void:
 	await harness._fresh("guides", ops, true)
 	m.pres.register_rect(profile)
 	m.set_units("mm:0.1")
-	var model := m.model_path
+	var model := m.doc.model_path
 	await harness._view(Vector3(240, 125, 20), 0, -75, 0.8)
 	await harness._key(KEY_T)
 	harness._ok("T opens Guide with its Distance measurement", m.tool == "guide"
@@ -108,7 +108,7 @@ func run() -> void:
 	if not await harness._wait_confirm(): return
 	if not await harness._wait_until(func(): return m.doc.saved_rev == m.doc.pending_rev and FileAccess.file_exists(model),
 			20000, "the guide model saves"): return
-	m.files.switch_model(m.out_dir.path_join("guides_blank.FCStd"), true)
+	m.files.switch_model(m.doc.out_dir.path_join("guides_blank.FCStd"), true)
 	if not await harness._wait_model(): return
 	harness._ok("another model clears the guide mesh", m.pres.saved_guides.is_empty()
 		and (m.pres.saved_guide_lines == null or m.pres.saved_guide_lines.mesh == null))
@@ -121,7 +121,7 @@ func run() -> void:
 
 	await harness._menu("delete_guides")
 	harness._ok("Delete Guides appends one action and removes all guide geometry",
-		m.ops.back().type == "delete_guides" and m.pres.saved_guides.is_empty() and m.pres.saved_guide_lines.mesh == null)
+		m.doc.ops.back().type == "delete_guides" and m.pres.saved_guides.is_empty() and m.pres.saved_guide_lines.mesh == null)
 	m.undo()
 	harness._ok("undo of Delete Guides restores every guide immediately", m.pres.saved_guides.size() == 4)
 	m.redo()
@@ -130,7 +130,7 @@ func run() -> void:
 	m.doc.add_op("guide", {"point": [80, 120, 20], "direction": [2, 0, 0]})
 	if not await harness._wait_confirm(): return
 	harness._ok("a rejected guide leaves no geometry in the viewport or journal",
-		m.pres.saved_guides.is_empty() and m.ops.back().type == "delete_guides")
+		m.pres.saved_guides.is_empty() and m.doc.ops.back().type == "delete_guides")
 
 	await _axes_lines_and_along_edge()
 	await _journal_drawings()
@@ -145,7 +145,7 @@ func _journal_drawings() -> void:
 	], true)
 	var document: Document = m.doc
 	var presenter: Presenter = m.pres
-	var model := m.model_path
+	var model := m.doc.model_path
 	var saved := func(): return document.pending_rev > 0 and document.saved_rev >= document.pending_rev
 	if not await harness._wait_until(saved, 5000, "the Line, Arc and Guide journal saves"): return
 
@@ -390,7 +390,7 @@ func _ys(skip: int) -> Array:
 
 
 func _guide_ops() -> Array:
-	return m.ops.filter(func(op): return op.type == "guide")
+	return m.doc.ops.filter(func(op): return op.type == "guide")
 
 
 func _snap(point: Vector3) -> Dictionary:

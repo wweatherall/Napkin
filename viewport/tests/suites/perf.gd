@@ -20,28 +20,28 @@ func run() -> void:
 	var copies := []
 	for i in 39: copies.append("b%d" % (i + 2))
 	o.append({"id": "mv1", "type": "move", "targets": ["b1"], "vector": [0, 0, 100], "copy": true, "count": 39, "new_ids": copies})
-	m.ops = o
-	m.counters["r"] = 25; m.counters["pp"] = 25; m.counters["b"] = 40; m.counters["mv"] = 1
+	m.doc.replace_ops(o)
+	m.doc.counters["r"] = 25; m.doc.counters["pp"] = 25; m.doc.counters["b"] = 40; m.doc.counters["mv"] = 1
 	m.doc.sync(); await harness._wait_confirm()
 	await harness._view(Vector3(600, 300, 2000), -30, -20, 6.0)
 	await harness._frames(20)
 	var worst := []
 	for trial in 3:
-		var n: int = m.counters["r"] + 1
-		m.ops.append({"id": "r%d" % n, "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1],
+		var n: int = m.doc.counters["r"] + 1
+		m.doc.ops.append({"id": "r%d" % n, "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1],
 			"point": [120 + trial * 140, 140, 18]}}, "size": [20, 20]})
-		m.ops.append({"id": "pp%d" % n, "type": "push_pull", "target": {"rect": "r%d" % n}, "distance": -18})
-		m.counters["r"] = n; m.counters["pp"] = n
+		m.doc.ops.append({"id": "pp%d" % n, "type": "push_pull", "target": {"rect": "r%d" % n}, "distance": -18})
+		m.doc.counters["r"] = n; m.doc.counters["pp"] = n
 		m.doc.sync()
 		var w := 0
 		var t := Time.get_ticks_usec()
-		while m.dirty or m.in_flight:
+		while m.doc.dirty or m.doc.in_flight:
 			await harness.get_tree().process_frame
 			var now := Time.get_ticks_usec(); w = maxi(w, now - t); t = now
 		for f in 5:
 			await harness.get_tree().process_frame
 			var now := Time.get_ticks_usec(); w = maxi(w, now - t); t = now
 		worst.append(w / 1000.0)
-	print("PERFTEST %d boards on screen | worst frame while each of 3 answers is applied: %s ms" % [m.body_tris.size(), worst])
+	print("PERFTEST %d boards on screen | worst frame while each of 3 answers is applied: %s ms" % [m.pres.body_tris.size(), worst])
 	print("PERFTEST done")
 	harness.get_tree().quit()

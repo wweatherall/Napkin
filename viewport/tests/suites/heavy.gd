@@ -11,10 +11,10 @@ var m: Main:
 func run() -> void:
 	# a real model opened from its FreeCAD file: an 18 mm panel with 32 through-holes
 	var t0 := Time.get_ticks_msec()
-	while m.ops.is_empty() and Time.get_ticks_msec() - t0 < 20000:
+	while m.doc.ops.is_empty() and Time.get_ticks_msec() - t0 < 20000:
 		await harness._frames(1)
 	await harness._wait_confirm()
-	print("HEAVYTEST opened %s with %d ops" % [m.model_path.get_file(), m.ops.size()])
+	print("HEAVYTEST opened %s with %d ops" % [m.doc.model_path.get_file(), m.doc.ops.size()])
 	m.camera_rig.target = Main.m2g(Vector3(560, 300, 0))
 	m.camera_rig.dist = 1.9
 	m.camera_rig.yaw = deg_to_rad(-28)
@@ -48,5 +48,5 @@ func run() -> void:
 	print("HEAVYTEST heavy action confirmed after %d ms wall | %s" % [Time.get_ticks_msec() - tb, m.ui_sync.text])
 	harness._say("FreeCAD confirmed: %s" % m.ui_sync.text.replace("✓ FreeCAD confirmed  ", ""))
 	await harness._hold(90)
-	print("HEAVYTEST done, ops: ", m.ops.size(), " | ", m.ui_sync.text)
+	print("HEAVYTEST done, ops: ", m.doc.ops.size(), " | ", m.ui_sync.text)
 	harness.get_tree().quit()

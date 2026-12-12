@@ -53,7 +53,7 @@ func run() -> void:
 	await harness._drag_to(Vector3(0, 0, 0), 4); await harness._press()
 	await harness._drag_to(Vector3(90, 60, 0), 6)
 	await harness._type("33.3, 47.7\n")
-	var typed: Dictionary = m.ops.back()
+	var typed: Dictionary = m.doc.ops.back()
 	harness._ok("a typed 33.3, 47.7 stays 33.3 x 47.7 on a %s mm grid" % step,
 		typed["type"] == "rect" and typed["size"] == [33.3, 47.7], typed)
 
@@ -80,11 +80,11 @@ func _click_rect(a: Vector3, b: Vector3) -> Dictionary:
 	"""Click-click a rectangle from a toward b, off the grid; returns {origin, corner, size} of the op it made."""
 	m.set_tool("rect")
 	await harness._frames(1)
-	var n := m.ops.size()
+	var n := m.doc.ops.size()
 	await harness._drag_to(a, 4); await harness._press()
 	await harness._drag_to(b, 6); await harness._press()
-	if m.ops.size() != n + 1 or m.ops.back()["type"] != "rect": return {}
-	var op: Dictionary = m.ops.back()
+	if m.doc.ops.size() != n + 1 or m.doc.ops.back()["type"] != "rect": return {}
+	var op: Dictionary = m.doc.ops.back()
 	return {"origin": op["plane"]["origin"], "corner": op["corner"], "size": op["size"]}
 
 

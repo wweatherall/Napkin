@@ -10,14 +10,14 @@ var m: Main:
 
 
 func _last_loft() -> Dictionary:
-	for i in range(m.ops.size() - 1, -1, -1):
-		if m.ops[i].type == "loft": return m.ops[i]
+	for i in range(m.doc.ops.size() - 1, -1, -1):
+		if m.doc.ops[i].type == "loft": return m.doc.ops[i]
 	return {}
 
 
 func _seed(name: String, ops: Array) -> void:
 	await harness._fresh(name, ops)
-	m.pres.rebuild_rect_drafts(m.ops, m.doc.consumed_rects())
+	m.pres.rebuild_rect_drafts(m.doc.ops, m.doc.consumed_rects())
 	await harness.get_tree().physics_frame
 
 
@@ -106,12 +106,12 @@ func run() -> void:
 	await harness._view(Vector3(65, 25, 0), -25, -45, 0.7)
 	menus.pick_variant("push", "connect")
 	push = m.tools["push"]
-	var before_ops := m.ops.size()
+	var before_ops := m.doc.ops.size()
 	await harness._click_at(Vector3(25, 25, 0))
 	await harness._click_at(Vector3(105, 25, 0))
 	harness._ok("coplanar second section is refused and not added",
-		push.state.get("sections", []).size() == 1 and m.ops.size() == before_ops,
-		[push.state.get("sections", []).size(), m.ops.size()])
+		push.state.get("sections", []).size() == 1 and m.doc.ops.size() == before_ops,
+		[push.state.get("sections", []).size(), m.doc.ops.size()])
 	menus.pick_variant("push", "join")
 
 	# 5. Sweep along a path: rect swept along line + arc, plus off-plane refusal
@@ -136,9 +136,9 @@ func run() -> void:
 	await harness._key(KEY_ENTER)
 	await harness._wait_wave()
 	var sw_op := {}
-	for i in range(m.ops.size() - 1, -1, -1):
-		if m.ops[i].type == "sweep":
-			sw_op = m.ops[i]
+	for i in range(m.doc.ops.size() - 1, -1, -1):
+		if m.doc.ops[i].type == "sweep":
+			sw_op = m.doc.ops[i]
 			break
 	var sw_bid: String = sw_op.get("body", "")
 	harness._ok("Return commits sweep op with profile and path",
@@ -197,14 +197,14 @@ func run() -> void:
 	push = m.tools["push"]
 	await harness._click_at(Vector3(50, 50, 20))
 	# Refusal: apex on the drawing's plane (height 0)
-	var before_cut := m.ops.size()
+	var before_cut := m.doc.ops.size()
 	await harness._type("0")
 	await harness._key(KEY_ENTER)
-	harness._ok("To a point refuses apex on the drawing's plane", m.ops.size() == before_cut and push.busy(), m.ops.size())
+	harness._ok("To a point refuses apex on the drawing's plane", m.doc.ops.size() == before_cut and push.busy(), m.doc.ops.size())
 	# Refusal: cut through the board (-30 on a 20mm board)
 	await harness._type("-30")
 	await harness._key(KEY_ENTER)
-	harness._ok("To a point refuses cut going through the board", m.ops.size() == before_cut and push.busy(), m.ops.size())
+	harness._ok("To a point refuses cut going through the board", m.doc.ops.size() == before_cut and push.busy(), m.doc.ops.size())
 	# Arrow key locks axis, then typed -12 makes dimple cut
 	await harness._key(KEY_RIGHT)
 	harness._ok("Right arrow locks red axis in To a point", push.state.get("lock", -1) == 0 and push.state.get("lock_mode", "") == "axis", push.state)

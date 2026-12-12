@@ -51,7 +51,7 @@ func run() -> void:
 		await harness._wait_confirm()
 		await harness._wait_properties()
 		harness._ok("property edit changes confirmed geometry", is_equal_approx(float(harness._bodies().b1.volume_mm3), 150000.0))
-		harness._ok("property edits are journal actions", m.ops.back().type == "property_edit")
+		harness._ok("property edits are journal actions", m.doc.ops.back().type == "property_edit")
 		m.undo()
 		await harness._wait_confirm()
 		await harness._wait_properties()
@@ -112,10 +112,10 @@ func run() -> void:
 		await harness._click_at(mid_edge)
 		await harness._wait_confirm()
 		await harness._wait_properties()
-		harness._ok("dimension click links an edge midpoint without Apply",m.ops.back().get("type","") == "fit" and m.ops.back().get("id","").begins_with("ft") and m.ops.back().get("face") is Dictionary and panel.data.boards.b1.fitted,m.ops.back())
+		harness._ok("dimension click links an edge midpoint without Apply",m.doc.ops.back().get("type","") == "fit" and m.doc.ops.back().get("id","").begins_with("ft") and m.doc.ops.back().get("face") is Dictionary and panel.data.boards.b1.fitted,m.doc.ops.back())
 		var visible_box: AABB = m.pres._sel_overlay.mesh.get_aabb()
-		var actual := AABB(Main.m2g(m.body_tris.b1[0]),Vector3.ZERO)
-		for vertex in m.body_tris.b1: actual = actual.expand(Main.m2g(vertex))
+		var actual := AABB(Main.m2g(m.pres.body_tris.b1[0]),Vector3.ZERO)
+		for vertex in m.pres.body_tris.b1: actual = actual.expand(Main.m2g(vertex))
 		harness._ok("selection tint follows resized stock",visible_box.is_equal_approx(actual),[visible_box,actual])
 		m.undo()
 		await harness._wait_confirm()
@@ -126,7 +126,7 @@ func run() -> void:
 		await harness._click_at(Vector3(-20,-10,100) + tilt*10)
 		await harness._wait_confirm()
 		await harness._wait_properties()
-		harness._ok("dimension corner click commits the inferred face",m.ops.back().get("type","") == "fit" and m.ops.back().get("id","").begins_with("ft") and m.ops.back().get("face") is Dictionary and panel.data.boards.b1.fitted,m.ops.back())
+		harness._ok("dimension corner click commits the inferred face",m.doc.ops.back().get("type","") == "fit" and m.doc.ops.back().get("id","").begins_with("ft") and m.doc.ops.back().get("face") is Dictionary and panel.data.boards.b1.fitted,m.doc.ops.back())
 	m.properties_panel.hide()
 	await harness._fresh("edge_fit",fit_scene)
 	await harness._view(Vector3(55,30,65), -32,-25,0.45)
@@ -150,7 +150,7 @@ func run() -> void:
 	var edge := Vector3(-20,10,100) + tilt*10
 	await harness._drag_to(edge,12)
 	var edge_tool = m.tools.push
-	harness._ok("edge infers the rail top",edge_tool.state.get("edge_face_idx",-1)==5,[edge_tool.tip(),edge_tool.state.get("body"),edge_tool.state.get("n"),m.stock_frames.keys(),m.infer.point(m.cursor2d.position,"")])
+	harness._ok("edge infers the rail top",edge_tool.state.get("edge_face_idx",-1)==5,[edge_tool.tip(),edge_tool.state.get("body"),edge_tool.state.get("n"),m.pres.stock_frames.keys(),m.infer.point(m.cursor2d.position,"")])
 	if edge_tool.state.has("edge_fit"):
 		var initial: int = edge_tool.state.edge_face_idx
 		var initial_face: Dictionary = edge_tool.state.edge_fit.face.duplicate(true)
@@ -160,17 +160,17 @@ func run() -> void:
 		await harness._key(KEY_ALT)                       # Slice at plane: the draft's end lies on the tilted rail
 		await harness._shot("push_edge_inferred_face")
 		await harness._press()
-		var fit_id: String = m.ops.back().get("id", "")
+		var fit_id: String = m.doc.ops.back().get("id", "")
 		harness._ok("face fit creates one draft and one wave",
 				m.drafts_root.get_child_count() == 1 and m.pres.op_waves.has(fit_id),
 				[m.drafts_root.get_child_count(), m.pres.op_waves.keys()])
 		await harness._wait_confirm()
-		harness._ok("edge fit saved in a single push",m.ops.back().get("type","")=="fit"
-				and m.ops.back().get("face")==initial_face and m.stock_frames.b1.fitted
-				and m.ops.back().get("fit_mode",-1) == 1 and "Slice at plane" in str(m.stock_frames.b1.result),m.ops.back())
+		harness._ok("edge fit saved in a single push",m.doc.ops.back().get("type","")=="fit"
+				and m.doc.ops.back().get("face")==initial_face and m.pres.stock_frames.b1.fitted
+				and m.doc.ops.back().get("fit_mode",-1) == 1 and "Slice at plane" in str(m.pres.stock_frames.b1.result),m.doc.ops.back())
 		m.undo()
 		await harness._wait_confirm()
-		harness._ok("one Undo undoes face fit", not m.stock_frames.b1.fitted, m.stock_frames.b1)
+		harness._ok("one Undo undoes face fit", not m.pres.stock_frames.b1.fitted, m.pres.stock_frames.b1)
 	# All three incident planes are reachable for this small piece under a doubly tilted rail.
 	var corner_scene := harness._plank(1,Vector3(-18,-18,0),Vector3(8,8,15))
 	var corner_target := harness._plank(2,Vector3(0,0,150),Vector3(70,60,12))
@@ -183,7 +183,7 @@ func run() -> void:
 	m.set_tool("push")
 	await harness._click_at(Vector3(-14,-14,15))
 	await harness._drag_to(Vector3(0,0,150) + corner_normal*12,12)
-	harness._ok("corner offers its three reachable faces",edge_tool.state.get("snap","") == "endpoint" and edge_tool.state.get("options",[]).size() == 3,[edge_tool.state.get("body"),edge_tool.state.get("n"),edge_tool.state.get("snap"),edge_tool.tip(),m.infer.point(m.cursor2d.position,""),m.stock_frames.keys()])
+	harness._ok("corner offers its three reachable faces",edge_tool.state.get("snap","") == "endpoint" and edge_tool.state.get("options",[]).size() == 3,[edge_tool.state.get("body"),edge_tool.state.get("n"),edge_tool.state.get("snap"),edge_tool.tip(),m.infer.point(m.cursor2d.position,""),m.pres.stock_frames.keys()])
 	if edge_tool.state.get("options",[]).size() == 3:
 		var chosen := []
 		var chosen_faces := []
@@ -196,7 +196,7 @@ func run() -> void:
 		harness._ok("Tab cycles each incident face once",distinct == [0,2,5] and edge_tool.state.edge_face_idx == chosen[0],chosen)
 		await harness._press()
 		await harness._wait_confirm()
-		harness._ok("corner click commits its previewed face",m.stock_frames.b1.fitted and m.ops.back().get("type","") == "fit" and m.ops.back().get("face") == chosen_faces[0])
+		harness._ok("corner click commits its previewed face",m.pres.stock_frames.b1.fitted and m.doc.ops.back().get("type","") == "fit" and m.doc.ops.back().get("face") == chosen_faces[0])
 	# T60: Push/Pull edge-inference onto a fitted board B's fitted end creates A <- B <- C, and moving A updates both.
 	var chain_scene := harness._plank(1, Vector3(-100, 0, 200), Vector3(120, 60, 20))
 	chain_scene.append_array(harness._plank(2, Vector3(0, 0, 80), Vector3(80, 40, 20)))
@@ -211,15 +211,15 @@ func run() -> void:
 	harness._ok("push onto fitted board end infers its fitted face",
 			m.tools.push.state.get("edge_fit", {}).get("target_body", "") == "b2"
 			and m.tools.push.state.get("edge_face_idx", -1) == 5,
-			[m.tools.push.tip(), m.tools.push.state.get("edge_fit", {}), m.stock_frames.get("b2", {})])
+			[m.tools.push.tip(), m.tools.push.state.get("edge_fit", {}), m.pres.stock_frames.get("b2", {})])
 	if m.tools.push.state.has("edge_fit"):
 		await harness._press()
 		await harness._wait_confirm()
 		harness._ok("chain push commits C tied to B",
-				m.stock_frames.b2.fitted and m.stock_frames.b3.fitted
+				m.pres.stock_frames.b2.fitted and m.pres.stock_frames.b3.fitted
 				and is_equal_approx(float(harness._bodies().b3.volume_mm3), 320000.0),
-				[m.ops.back(), harness._bodies().b3.volume_mm3])
-		m.ops.append({"id": "mv_chain_a", "type": "move", "targets": ["b1"], "vector": [0, 0, 40]})
+				[m.doc.ops.back(), harness._bodies().b3.volume_mm3])
+		m.doc.ops.append({"id": "mv_chain_a", "type": "move", "targets": ["b1"], "vector": [0, 0, 40]})
 		m.doc.sync()
 		await harness._wait_confirm()
 		harness._ok("moving A updates both B and C on screen",
@@ -238,16 +238,16 @@ func run() -> void:
 	harness._ok("push from linked copy infers target face",
 			m.tools.push.state.get("edge_fit", {}).get("target_body", "") == "b2"
 			and m.tools.push.state.get("edge_face_idx", -1) == 5,
-			[m.tools.push.tip(), m.tools.push.state.get("edge_fit", {}), m.stock_frames.get("b1", {})])
+			[m.tools.push.tip(), m.tools.push.state.get("edge_fit", {}), m.pres.stock_frames.get("b1", {})])
 	if m.tools.push.state.has("edge_fit"):
 		await harness._press()
 		await harness._wait_confirm()
 		harness._ok("linked copy fit updates both siblings on screen",
-				m.stock_frames.b1.fitted and m.stock_frames.b3.fitted
+				m.pres.stock_frames.b1.fitted and m.pres.stock_frames.b3.fitted
 				and is_equal_approx(float(harness._bodies().b1.volume_mm3), 256000.0)
 				and is_equal_approx(float(harness._bodies().b3.volume_mm3), 256000.0),
 				[harness._bodies().b1.volume_mm3, harness._bodies().b3.volume_mm3])
-		m.ops.append({"id": "mv_linked_target", "type": "move", "targets": ["b2"], "vector": [0, 0, 30]})
+		m.doc.ops.append({"id": "mv_linked_target", "type": "move", "targets": ["b2"], "vector": [0, 0, 30]})
 		m.doc.sync()
 		await harness._wait_confirm()
 		harness._ok("moving target updates both linked copies on screen",
@@ -314,7 +314,7 @@ func run() -> void:
 		await harness._wait_confirm()
 		await harness._wait_properties()
 		harness._ok("T62 circular target fit applied", p62.data.boards.b1.fitted and is_equal_approx(float(harness._bodies().b1.volume_mm3), 224000.0), harness._bodies().b1.volume_mm3)
-		m.ops.append({"id": "mv_t62_cyl", "type": "move", "targets": ["b2"], "vector": [0, 0, 30]})
+		m.doc.ops.append({"id": "mv_t62_cyl", "type": "move", "targets": ["b2"], "vector": [0, 0, 30]})
 		m.doc.sync()
 		await harness._wait_confirm()
 		harness._ok("T62 moving circular target updates tied board on screen", is_equal_approx(float(harness._bodies().b1.volume_mm3), 272000.0), harness._bodies().b1.volume_mm3)
@@ -351,19 +351,19 @@ func run() -> void:
 	# H199: commit_push shows normal rejections for missing stock frame and unmatched axis
 	m.set_tool("push")
 	var pt = m.tools.push
-	var ops_before: int = m.ops.size()
+	var ops_before: int = m.doc.ops.size()
 	pt.state = {"rect": "", "body": "no_such_board", "n": Vector3(0, 0, 1), "anchor": Vector3.ZERO}
 	pt.commit_push(10.0, {"target_body": harness.id("b3"), "face": 4})
 	harness._ok("H199 commit_push rejects missing stock frame with reason",
-			m.ops.size() == ops_before and m.reject_note == "Source has no extrudable stock"
+			m.doc.ops.size() == ops_before and m.rejections.reject_note == "Source has no extrudable stock"
 			and m.ui_sync.text == "✗ rejected Source has no extrudable stock" and not pt.busy(),
-			[m.reject_note, m.ui_sync.text])
+			[m.rejections.reject_note, m.ui_sync.text])
 	pt.state = {"rect": "", "body": harness.id("b1"), "n": Vector3(1, 1, 0).normalized(), "anchor": Vector3.ZERO}
 	pt.commit_push(10.0, {"target_body": harness.id("b3"), "face": 4})
 	harness._ok("H199 commit_push rejects unmatched axis with reason",
-			m.ops.size() == ops_before and m.reject_note == "Source face no longer matches the chosen dimension"
+			m.doc.ops.size() == ops_before and m.rejections.reject_note == "Source face no longer matches the chosen dimension"
 			and m.ui_sync.text == "✗ rejected Source face no longer matches the chosen dimension" and not pt.busy(),
-			[m.reject_note, m.ui_sync.text])
+			[m.rejections.reject_note, m.ui_sync.text])
 
 
 func _compound_properties() -> void:
@@ -551,8 +551,8 @@ func _panel_values() -> void:
 	await harness._wait_confirm()
 	await harness._wait_properties()
 	harness._ok("H285 the member's radius, typed with the whole array selected, changes all four in one op",
-		m.ops.back().type == "property_edit" and ["b1", "b2", "b3", "b4"].all(func(b): return is_equal_approx(_width(b), 100.0)),
-		[_width("b1"), _width("b4"), m.ops.back()])
+		m.doc.ops.back().type == "property_edit" and ["b1", "b2", "b3", "b4"].all(func(b): return is_equal_approx(_width(b), 100.0)),
+		[_width("b1"), _width("b4"), m.doc.ops.back()])
 	m.undo()
 	await harness._wait_confirm()
 	await harness._wait_properties()
@@ -576,10 +576,10 @@ func _panel_values() -> void:
 	await harness._wait_properties()
 	feature = panel.values_box.find_child("section_feature1", true, false)
 	harness._ok("H285 Select Board 1 enters the row and shows the prism's values in full",
-		m.selection == [harness.id("b1")] and m.sel.context != "" and not panel.data.get("objects", []).is_empty()
+		m.sel.selection == [harness.id("b1")] and m.sel.context != "" and not panel.data.get("objects", []).is_empty()
 		and feature != null and feature.get_node("fold").button_pressed
 		and _input_of(panel, "feature1.x") != null and _input_of(panel, "feature1.depth").get_node_or_null("dashed") != null,
-		[m.selection, m.sel.context])
+		[m.sel.selection, m.sel.context])
 	await harness._shot("panel_values_prism")
 	m.sel.set_selection([harness.id("b2")])
 	await harness._wait_properties()
@@ -592,9 +592,9 @@ func _panel_values() -> void:
 	await harness._wait_confirm()
 	await harness._wait_properties()
 	harness._ok("H285 typing a copy's position moves its station in one move",
-		m.ops.back().type == "move" and m.ops.back().get("detach", false)
+		m.doc.ops.back().type == "move" and m.doc.ops.back().get("detach", false)
 		and is_equal_approx(harness._bbox(harness.id("b2"))[1], harness._bbox(harness.id("b1"))[1] + 250.0),
-		[m.ops.back(), harness._bbox(harness.id("b2"))])
+		[m.doc.ops.back(), harness._bbox(harness.id("b2"))])
 	m.undo()
 	await harness._wait_confirm()
 	await harness._wait_properties()
@@ -606,19 +606,19 @@ func _panel_values() -> void:
 	if buttons.size() == 2: buttons[1].pressed.emit()
 	await harness._wait_properties()
 	harness._ok("H285 Select the row selects the whole row again",
-		m.selection.size() == 4 and _input_of(panel, "number") != null, m.selection)
+		m.sel.selection.size() == 4 and _input_of(panel, "number") != null, m.sel.selection)
 	# H292 (T237): Number typed in the panel adds copies at the end of the row in one op, and undo takes them back.
-	var ops_before: int = m.ops.size()
+	var ops_before: int = m.doc.ops.size()
 	panel.submit_value(_value(panel, "array/number"), "6")
 	await harness._wait_confirm()
 	await harness._wait_properties()
-	var made: Array = m.ops.back().get("new_ids", [])
+	var made: Array = m.doc.ops.back().get("new_ids", [])
 	harness._ok("H292 typing Number 6 adds two copies at the end of the row in one op",
-		m.ops.size() == ops_before + 1 and m.ops.back().type == "array_number" and made.size() == 2
+		m.doc.ops.size() == ops_before + 1 and m.doc.ops.back().type == "array_number" and made.size() == 2
 		and harness._bodies().size() == 6
 		and is_equal_approx(harness._bbox(made[1])[0] - harness._bbox(harness.id("b1"))[0], 500.0)
 		and _input_of(panel, "number") != null and _input_of(panel, "number").text == "6",
-		[m.ops.back(), harness._bodies().keys()])
+		[m.doc.ops.back(), harness._bodies().keys()])
 	m.undo()
 	await harness._wait_confirm()
 	await harness._wait_properties()
@@ -628,7 +628,7 @@ func _panel_values() -> void:
 
 # ---------------- T312 (H408): Board history in Properties ----------------
 func _tips() -> Array:
-	return m.ops.filter(func(op): return op.get("type", "") == "set_board_tip")
+	return m.doc.ops.filter(func(op): return op.get("type", "") == "set_board_tip")
 
 
 func _history_title() -> String:
@@ -732,8 +732,8 @@ func _board_history() -> void:
 	var look: Dictionary = panel.wave_look()
 	harness._ok("the click starts the wave on that button at once: amber front, green behind, FreeCAD not yet answered (H425)",
 		look.get("state") == "pending" and look.get("front") == panel.amber and look.get("fill") == Palette.SHOWN_STEP
-		and _step_button(3).get_node_or_null("wave") != null and _step_button(3).get_meta("wave") == "pending" and m.in_flight
-		and (_step_button(3).get_theme_stylebox("normal") as StyleBoxFlat).bg_color.a == 0.0, [look, m.in_flight])
+		and _step_button(3).get_node_or_null("wave") != null and _step_button(3).get_meta("wave") == "pending" and m.doc.in_flight
+		and (_step_button(3).get_theme_stylebox("normal") as StyleBoxFlat).bg_color.a == 0.0, [look, m.doc.in_flight])
 	await harness._frames(6)
 	await harness._shot("history_wave_mid")
 	var held: float = panel.wave_look().get("at", 0.0)
@@ -749,7 +749,7 @@ func _board_history() -> void:
 	await _select("b2")
 	await _select("b1")
 	harness._ok("there and back again leaves nothing to undo", _tips().is_empty(), _tips())
-	var base := m.ops.size()
+	var base := m.doc.ops.size()
 
 	# Click 3, 2, 1 without waiting: the green moves at once each time, and each click is its own op.
 	_step_button(3).pressed.emit()
@@ -760,7 +760,7 @@ func _board_history() -> void:
 	_step_button(2).pressed.emit()
 	_step_button(1).pressed.emit()
 	harness._ok("three clicks are three set_board_tips, each from where the last left off (U06)", _tips().size() == 3
-		and m.ops.size() == base + 3 and _tips().map(func(t): return [int(t.prev_step), int(t.step)]) == [[4, 3], [3, 2], [2, 1]], _tips())
+		and m.doc.ops.size() == base + 3 and _tips().map(func(t): return [int(t.prev_step), int(t.step)]) == [[4, 3], [3, 2], [2, 1]], _tips())
 	await _settle()
 	var b1: Dictionary = harness._bodies().get("b1", {})
 	harness._ok("the board shows step 1, with a ghost of the finished board", absf(float(b1.get("volume_mm3", 0)) - plain) < 1.0
@@ -781,9 +781,9 @@ func _board_history() -> void:
 	# Click 3, 2, 1, then select another board: one Undo step puts the first board back at 4.
 	for i in [3, 2, 1]: _step_button(i).pressed.emit()
 	await _settle()
-	var before_clicks: Dictionary = m.ops[base - 1]
+	var before_clicks: Dictionary = m.doc.ops[base - 1]
 	await _select("b2")
-	harness._ok("leaving the board makes its clicks one action, 4 -> 1 (U06)", _tips().size() == 1 and m.ops.size() == base + 1
+	harness._ok("leaving the board makes its clicks one action, 4 -> 1 (U06)", _tips().size() == 1 and m.doc.ops.size() == base + 1
 		and int(_tips()[0].prev_step) == 4 and int(_tips()[0].step) == 1, _tips())
 	await _settle()
 	harness._ok("the board stays at the last step clicked", absf(float(harness._bodies().b1.volume_mm3) - plain) < 1.0,
@@ -793,8 +793,8 @@ func _board_history() -> void:
 	harness._ok("one ⌘Z after leaving puts the board back at 4", _tips().is_empty()
 		and absf(float(harness._bodies().b1.volume_mm3) - finished) < 1.0, harness._bodies().b1.volume_mm3)
 	m.undo()
-	harness._ok("the next ⌘Z takes back what came before, not a click", m.ops.size() == base - 1
-		and not m.ops.has(before_clicks) and before_clicks.type != "set_board_tip", [m.ops.size() - base, before_clicks.type])
+	harness._ok("the next ⌘Z takes back what came before, not a click", m.doc.ops.size() == base - 1
+		and not m.doc.ops.has(before_clicks) and before_clicks.type != "set_board_tip", [m.doc.ops.size() - base, before_clicks.type])
 	m.redo()
 	m.redo()
 	await _settle()
@@ -810,15 +810,15 @@ func _board_history() -> void:
 	m.undo()
 	m.undo()
 	await _settle()
-	harness._ok("…and two ⌘Z leave the board as it was", _tips().is_empty() and m.ops.size() == base
-		and absf(float(harness._bodies().b1.volume_mm3) - finished) < 1.0, m.ops.size() - base)
+	harness._ok("…and two ⌘Z leave the board as it was", _tips().is_empty() and m.doc.ops.size() == base
+		and absf(float(harness._bodies().b1.volume_mm3) - finished) < 1.0, m.doc.ops.size() - base)
 
 	# Click 2 then 4, leave: back where it began, nothing to undo.
 	await _select("b1")
 	_step_button(2).pressed.emit()
 	_step_button(4).pressed.emit()
 	await _select("b2")
-	harness._ok("clicks that end where they began leave nothing to undo", _tips().is_empty() and m.ops.size() == base, _tips())
+	harness._ok("clicks that end where they began leave nothing to undo", _tips().is_empty() and m.doc.ops.size() == base, _tips())
 	await _settle()
 
 	# Click 2, make a cut, click 1, leave: Undo takes the click, the cut, then the click before it.
@@ -833,19 +833,19 @@ func _board_history() -> void:
 		and _history_title() == "Board history (Step 3 of 5)", [_at_step(), steps.size()])
 	_step_button(1).pressed.emit()
 	await _select("b2")
-	var kinds: Array = m.ops.slice(base).map(func(o): return o.type)
+	var kinds: Array = m.doc.ops.slice(base).map(func(o): return o.type)
 	harness._ok("a cut splits the clicks: nothing merges across it", kinds == ["set_board_tip", "rect", "push_pull", "set_board_tip"], kinds)
 	await _select("b1")
 	m.undo()
 	await _settle()
-	harness._ok("⌘Z: the click after the cut (back at 3 of 5)", _at_step() == 3 and m.ops.size() == base + 3, _at_step())
+	harness._ok("⌘Z: the click after the cut (back at 3 of 5)", _at_step() == 3 and m.doc.ops.size() == base + 3, _at_step())
 	m.undo()
 	m.undo()
 	await _settle()
-	harness._ok("⌘Z: the cut (2 of 4)", _at_step() == 2 and m.ops.size() == base + 1, _at_step())
+	harness._ok("⌘Z: the cut (2 of 4)", _at_step() == 2 and m.doc.ops.size() == base + 1, _at_step())
 	m.undo()
 	await _settle()
-	harness._ok("⌘Z: the click before the cut (4 of 4)", _at_step() == 4 and m.ops.size() == base, _at_step())
+	harness._ok("⌘Z: the click before the cut (4 of 4)", _at_step() == 4 and m.doc.ops.size() == base, _at_step())
 
 	# H425: click 3, click 2, cut, click 1, leave: the clicks before the cut become one action when the cut goes in.
 	_step_button(3).pressed.emit()
@@ -853,27 +853,27 @@ func _board_history() -> void:
 	await _settle()
 	drawn = m.doc.add_op("rect", {"plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [60, 45, 20]}}, "size": [10, 10]}, false)
 	harness._ok("the cut's first op merges the clicks before it into one, 4 -> 2 (H425)",
-		_tips().map(func(t): return [int(t.prev_step), int(t.step)]) == [[4, 2]] and m.ops.size() == base + 2, _tips())
+		_tips().map(func(t): return [int(t.prev_step), int(t.step)]) == [[4, 2]] and m.doc.ops.size() == base + 2, _tips())
 	m.doc.add_op("push_pull", {"target": {"rect": drawn.id}, "distance": -5.0})
 	await _settle()
 	await _wave_done()
 	_step_button(1).pressed.emit()
 	await _select("b2")
-	kinds = m.ops.slice(base).map(func(o): return o.type)
+	kinds = m.doc.ops.slice(base).map(func(o): return o.type)
 	harness._ok("click 3, click 2, cut, click 1, leave: one click action, the cut, one click action", kinds
 		== ["set_board_tip", "rect", "push_pull", "set_board_tip"] and _tips().map(func(t): return [int(t.prev_step), int(t.step)])
 		== [[4, 2], [3, 1]], [kinds, _tips()])
 	await _select("b1")
 	m.undo()
 	await _settle()
-	harness._ok("⌘Z: click 1 (back at 3 of 5)", _at_step() == 3 and m.ops.size() == base + 3, _at_step())
+	harness._ok("⌘Z: click 1 (back at 3 of 5)", _at_step() == 3 and m.doc.ops.size() == base + 3, _at_step())
 	m.undo()
 	m.undo()
 	await _settle()
-	harness._ok("⌘Z: the cut (2 of 4)", _at_step() == 2 and m.ops.size() == base + 1, _at_step())
+	harness._ok("⌘Z: the cut (2 of 4)", _at_step() == 2 and m.doc.ops.size() == base + 1, _at_step())
 	m.undo()
 	await _settle()
-	harness._ok("⌘Z: the clicks 4 -> 2 in one (4 of 4)", _at_step() == 4 and m.ops.size() == base, _at_step())
+	harness._ok("⌘Z: the clicks 4 -> 2 in one (4 of 4)", _at_step() == 4 and m.doc.ops.size() == base, _at_step())
 	await _board_history_refused()
 	await _board_history_apply()
 	await _step_line()
@@ -970,7 +970,7 @@ func _board_history_refused() -> void:
 	var top := [[[0, 200, 20], [100, 200, 20]], [[100, 200, 20], [100, 260, 20]], [[0, 260, 20], [100, 260, 20]], [[0, 200, 20], [0, 260, 20]]]
 	var ops := harness._plank(3, Vector3(0, 200, 0), Vector3(100, 60, 20))
 	ops.append({"id": "f3", "type": "fillet", "radius": 2.0, "targets": top.map(func(e): return {"body": "b3", "a": e[0], "b": e[1]})})
-	m.ops.append_array(ops)              # as _fresh puts a section's ops in
+	m.doc.ops.append_array(ops)              # as _fresh puts a section's ops in
 	m.doc.restore_counters()
 	m.doc.sync()
 	await harness._wait_confirm()
@@ -989,7 +989,7 @@ func _board_history_refused() -> void:
 		_at_step() == 1 and _step_button(2).get_theme_color("font_color") == Color(0.55, 0.55, 0.6)
 		and not "no longer fits" in panel.history_notice.text and not "No longer fits" in _step_button(2).tooltip_text,
 		[_at_step(), _step_button(2).get_theme_color("font_color"), panel.history_notice.text])
-	var before := m.ops.size()
+	var before := m.doc.ops.size()
 	_step_button(2).pressed.emit()
 	var red := false
 	if await harness._wait_until(func(): return panel.wave_look().get("state", "") == "rejected", 20000, "FreeCAD refuses the click"):
@@ -1003,10 +1003,10 @@ func _board_history_refused() -> void:
 	await _wave_done()
 	await _settle()
 	harness._ok("…the red fades back to a later step's grey, the board stays at 1 and the click leaves nothing behind",
-		_at_step() == 1 and _step_button(2).get_node_or_null("wave") == null and m.ops.size() == before
+		_at_step() == 1 and _step_button(2).get_node_or_null("wave") == null and m.doc.ops.size() == before
 		and _step_button(2).get_theme_color("font_color") == Color(0.55, 0.55, 0.6) and _solid_green_at() == [1]
 		and "✗ Step 2" in panel.history_notice.text,
-		[_at_step(), m.ops.size() - before, _step_button(2).get_theme_color("font_color"), panel.history_notice.text])
+		[_at_step(), m.doc.ops.size() - before, _step_button(2).get_theme_color("font_color"), panel.history_notice.text])
 	thin["value"] = "20"
 	m.doc.add_op("property_edit", thin)
 	harness._ok("a change takes the refusal's reason from the notice", panel.refusal == ""
@@ -1050,13 +1050,13 @@ func _board_history_apply() -> void:
 		ops.append({"id": cut[0] + "p", "type": "push_pull", "target": {"rect": cut[0]}, "distance": cut[2]})
 	ops.append_array(harness._plank(5, Vector3(0, 500, 0), Vector3(100, 60, 20)))
 	ops.append({"id": "f5", "type": "fillet", "radius": 2.0, "targets": [{"body": "b5", "a": [0, 500, 20], "b": [100, 500, 20]}]})
-	m.ops.append_array(ops)
+	m.doc.ops.append_array(ops)
 	doc.restore_counters()
 	m.doc.sync()
 	await harness._wait_confirm()
 	await _select("b4")
 	var plain := 100.0 * 60.0 * 20.0
-	var base := m.ops.size()
+	var base := m.doc.ops.size()
 	_step_button(1).pressed.emit()
 	await _settle()
 	await _wave_done()
@@ -1065,8 +1065,8 @@ func _board_history_apply() -> void:
 		_history_title() == "Board history (Step 2 of 3)" and _labels(panel) == ["Rectangle & Pull [20.0]", "Rectangle cut [3.0]",
 		"Rectangle cut [5.0]"] and _step_button(2).get_meta("wave") == "pending" and _step_button(3).get_meta("later"),
 		[_history_title(), _labels(panel)])
-	var applied: Dictionary = m.ops.back()
-	harness._ok("apply: one op, at step 1, step 3, carrying the step's two ops", m.ops.size() == base + 2
+	var applied: Dictionary = m.doc.ops.back()
+	harness._ok("apply: one op, at step 1, step 3, carrying the step's two ops", m.doc.ops.size() == base + 2
 		and applied.type == "board_apply_step" and int(applied.at) == 1 and int(applied.step) == 3
 		and applied.ops.map(func(o): return o.id) == ["qb", "qbp"], applied)
 	await _settle()
@@ -1077,15 +1077,15 @@ func _board_history_apply() -> void:
 		[harness._bodies().b4.volume_mm3, _at_step(), _labels(panel)])
 	await harness._shot("history_applied")
 	await _select("b2")
-	var kinds: Array = m.ops.slice(base).map(func(o): return o.type)
+	var kinds: Array = m.doc.ops.slice(base).map(func(o): return o.type)
 	harness._ok("apply: leaving the board folds the click before it in: one action, from step 3", kinds == ["board_apply_step"]
-		and int(m.ops.back().prev_step) == 3, [kinds, m.ops.back()])
+		and int(m.doc.ops.back().prev_step) == 3, [kinds, m.doc.ops.back()])
 	await _settle()
 	m.undo()
 	await _settle()
 	harness._ok("apply: one ⌘Z after leaving puts the board back as it was, at 3 of 3",
-		m.ops.size() == base and absf(float(harness._bodies().b4.volume_mm3) - (plain - 800.0)) < 1.0,
-		[m.ops.size() - base, harness._bodies().b4.volume_mm3])
+		m.doc.ops.size() == base and absf(float(harness._bodies().b4.volume_mm3) - (plain - 800.0)) < 1.0,
+		[m.doc.ops.size() - base, harness._bodies().b4.volume_mm3])
 
 	# The notch case: the edge step 3 rounds is gone (a through cut made at step 1 took it).
 	await _select("b5")
@@ -1098,7 +1098,7 @@ func _board_history_apply() -> void:
 	await _settle()
 	await _wave_done()
 	var steps_before := _labels(panel)
-	var count := m.ops.size()
+	var count := m.doc.ops.size()
 	var volume := float(harness._bodies().b5.volume_mm3)
 	harness._ok("apply: the notch is step 2 and shown; the rounding grey", steps_before.size() == 3 and _at_step() == 2, steps_before)
 	_right_click_apply(panel, 3)
@@ -1111,10 +1111,10 @@ func _board_history_apply() -> void:
 	await _wave_done()
 	await _settle()
 	harness._ok("apply: …the red fades to grey and nothing changed: the board, its steps, nothing to undo",
-		m.ops.size() == count and _at_step() == 2 and _labels(panel) == steps_before
+		m.doc.ops.size() == count and _at_step() == 2 and _labels(panel) == steps_before
 		and absf(float(harness._bodies().b5.volume_mm3) - volume) < 0.01
 		and _step_button(3).get_theme_color("font_color") == Color(0.55, 0.55, 0.6),
-		[m.ops.size() - count, _at_step(), _labels(panel)])
+		[m.doc.ops.size() - count, _at_step(), _labels(panel)])
 
 
 func _x_box() -> LineEdit:
@@ -1143,14 +1143,14 @@ func _inline_grid() -> void:
 	harness._ok("grid: the plain board shows its Y size and position side by side", size_box != null and position_box != null,
 		row.get_children().map(func(c): return c.get_class()) if row != null else null)
 	if position_box == null: return
-	var ops_before: int = m.ops.size()
+	var ops_before: int = m.doc.ops.size()
 	await harness._type_in_field(size_box, "80 mm")
 	await harness._wait_confirm()
 	await harness._wait_properties()
 	var volume := float(harness._bodies().get("b1", {}).get("volume_mm3", 0.0))
 	harness._ok("grid: typing 80 mm and Return in the Y size sets it", is_equal_approx(volume, 160000.0)
-		and m.ops.size() == ops_before + 1, [volume, m.ops.size() - ops_before])
-	if m.ops.size() != ops_before + 1: return       # nothing to undo: undo would take back the board itself
+		and m.doc.ops.size() == ops_before + 1, [volume, m.doc.ops.size() - ops_before])
+	if m.doc.ops.size() != ops_before + 1: return       # nothing to undo: undo would take back the board itself
 	m.undo()
 	await harness._wait_confirm()
 	await harness._wait_properties()
@@ -1164,7 +1164,7 @@ func _inline_grid() -> void:
 	var after: Array = harness._bbox(harness.id("b1"))
 	harness._ok("grid: typing a Y position and Return moves the board along Y only",
 		after.size() == 6 and is_equal_approx(after[1] - before[1], 30.0) and is_equal_approx(after[0], before[0])
-		and m.ops.back().get("type", "") == "property_edit", [before, after, m.ops.back()])
+		and m.doc.ops.back().get("type", "") == "property_edit", [before, after, m.doc.ops.back()])
 	m.undo()
 	await harness._wait_confirm()
 	await harness._wait_properties()
@@ -1182,32 +1182,32 @@ func _board_angles() -> void:
 	if yaw == null or pitch == null or roll == null: return
 	var bid: String = harness.id("b1")
 	var before: Array = harness._bbox(bid)
-	var count: int = m.ops.size()
+	var count: int = m.doc.ops.size()
 	var presenter = m.pres
-	m.test_delay_ms = 700
+	m.doc.test_delay_ms = 700
 	await harness._type_in_field(yaw, "90")
-	var oid: String = m.ops.back().id
+	var oid: String = m.doc.ops.back().id
 	var turned := [25.0, -25.0, 0.0, 75.0, 75.0, 20.0]
 	var pending: Dictionary = presenter.op_waves.get(oid, {})
 	var drawn := _displayed_bounds(presenter.body_tris.get(bid, PackedVector3Array()))
 	harness._ok("Yaw draws its turned board and starts the amber wave before FreeCAD answers",
-		m.in_flight and m.ops.size() == count + 1 and pending.get("state") == "pending"
+		m.doc.in_flight and m.doc.ops.size() == count + 1 and pending.get("state") == "pending"
 		and presenter.drafts.has(oid) and _same_bounds(drawn, turned) and _same_bounds(harness._bbox(bid), before),
-		[drawn, pending.get("state"), m.in_flight, m.ops.size() - count])
+		[drawn, pending.get("state"), m.doc.in_flight, m.doc.ops.size() - count])
 	await harness._wait_confirm()
 	await harness._wait_properties()
 	harness._ok("FreeCAD confirms the same turned bounds and Yaw reads 90°",
 		_same_bounds(harness._bbox(bid), turned) and is_equal_approx(float(_value(panel, "position/position.yaw").get("value", 0.0)), 90.0),
 		[harness._bbox(bid), _value(panel, "position/position.yaw")])
-	if m.ops.size() != count + 1: return
+	if m.doc.ops.size() != count + 1: return
 	pitch = panel.summary.get_node("value_position_pitch/input")
 	roll = panel.summary.get_node("value_position_roll/input")
 	await harness._type_in_field(pitch, "0.5 rad", "")
 	roll.grab_focus()
-	oid = m.ops.back().id
+	oid = m.doc.ops.back().id
 	var pitched: Array = _displayed_bounds(presenter.body_tris.get(bid, PackedVector3Array()))
 	harness._ok("Leaving Pitch applies a second turned draft without undoing Yaw",
-		m.in_flight and m.ops.size() == count + 2 and presenter.drafts.has(oid) and not _same_bounds(pitched, turned))
+		m.doc.in_flight and m.doc.ops.size() == count + 2 and presenter.drafts.has(oid) and not _same_bounds(pitched, turned))
 	await harness._wait_confirm()
 	await harness._wait_properties()
 	var placement: Dictionary = panel.rotation_snapshot()
@@ -1216,7 +1216,7 @@ func _board_angles() -> void:
 		_same_bounds(harness._bbox(bid), pitched, 0.011) and is_equal_approx(angles[0], 90.0)
 		and is_equal_approx(angles[1], rad_to_deg(0.5)) and is_zero_approx(angles[2]),
 		[harness._bbox(bid), pitched, angles])
-	if m.ops.size() != count + 2: return
+	if m.doc.ops.size() != count + 2: return
 	m.undo()
 	await harness._wait_confirm()
 	m.undo()
@@ -1241,19 +1241,19 @@ func _angle_refusal(presenter) -> void:
 		panel.data.boards.get(bid, {}).get("fitted", false) and pitch != null)
 	if pitch == null: return
 	var before: Array = harness._bbox(bid)
-	var count: int = m.ops.size()
-	m.test_delay_ms = 400
+	var count: int = m.doc.ops.size()
+	m.doc.test_delay_ms = 400
 	await harness._type_in_field(pitch.get_node("input"), "90")
-	var oid: String = m.ops.back().id
+	var oid: String = m.doc.ops.back().id
 	var red: bool = await harness.until(func(): return presenter.op_waves.get(oid, {}).get("state") == "rejected", 2000)
-	var reason: String = m.reject_note
+	var reason: String = m.rejections.reject_note
 	harness._ok("A Properties turn that breaks a live fit runs the red wave and says why",
 		red and reason.contains("can't reach that face"), reason)
 	await harness._wait_wave()
 	await harness._wait_properties()
 	harness._ok("The refused turn leaves the fit and the original board in place",
-		m.ops.size() == count and not presenter.drafts.has(oid) and _same_bounds(harness._bbox(bid), before)
-		and panel.data.boards.get(bid, {}).get("fitted", false), [harness._bbox(bid), m.ops.size() - count])
+		m.doc.ops.size() == count and not presenter.drafts.has(oid) and _same_bounds(harness._bbox(bid), before)
+		and panel.data.boards.get(bid, {}).get("fitted", false), [harness._bbox(bid), m.doc.ops.size() - count])
 
 
 func _displayed_bounds(tris: PackedVector3Array) -> Array:
@@ -1274,23 +1274,23 @@ func _leave_applies() -> void:
 	harness._ok("leave: the X size box is there", box != null)
 	if box == null: return
 	var empty_spot := Vector3(400, 400, 0)          # well clear of the 100 x 50 board
-	var ops_before: int = m.ops.size()
+	var ops_before: int = m.doc.ops.size()
 	await harness._type_in_field(box, "150", "click", empty_spot)
 	harness._ok("leave: clicking the view takes focus from the field", not box.has_focus())
 	await harness._wait_confirm()
 	await harness._wait_properties()
 	harness._ok("leave: a changed size applies on clicking out", is_equal_approx(float(harness._bodies().b1.volume_mm3), 150000.0), harness._bodies().b1.volume_mm3)
-	harness._ok("leave: it is one undo step", m.ops.size() == ops_before + 1, [ops_before, m.ops.size()])
+	harness._ok("leave: it is one undo step", m.doc.ops.size() == ops_before + 1, [ops_before, m.doc.ops.size()])
 	m.undo()
 	await harness._wait_confirm()
 	harness._ok("leave: undo puts the size back", is_equal_approx(float(harness._bodies().b1.volume_mm3), 100000.0))
 	m.sel.set_selection([harness.id("b1")])
 	await harness._wait_properties()
 	box = _x_box()
-	ops_before = m.ops.size()
+	ops_before = m.doc.ops.size()
 	await harness._type_in_field(box, "", "click", empty_spot)
 	await harness._frames(2)
-	harness._ok("leave: in and out without a change is no op", m.ops.size() == ops_before and not box.has_focus(), m.ops.size())
+	harness._ok("leave: in and out without a change is no op", m.doc.ops.size() == ops_before and not box.has_focus(), m.doc.ops.size())
 	m.sel.set_selection([harness.id("b1")])
 	await harness._wait_properties()
 	box = _x_box()
@@ -1298,19 +1298,19 @@ func _leave_applies() -> void:
 	await harness._type_in_field(box, "170", "esc")
 	await harness._frames(2)
 	harness._ok("leave: Esc puts the old value back", box.text == shown, [box.text, shown])
-	harness._ok("leave: Esc applies nothing", m.ops.size() == ops_before, m.ops.size())
-	harness._ok("leave: Esc keeps the selection", m.selection == [harness.id("b1")], m.selection)
+	harness._ok("leave: Esc applies nothing", m.doc.ops.size() == ops_before, m.doc.ops.size())
+	harness._ok("leave: Esc keeps the selection", m.sel.selection == [harness.id("b1")], m.sel.selection)
 	var panel = m.properties_panel
 	if panel.data.get("summary", {}).has("rename"):
 		var dbl := InputEventMouseButton.new()
 		dbl.button_index = MOUSE_BUTTON_LEFT; dbl.pressed = true; dbl.double_click = true
 		panel._name_input(dbl)
 		harness._ok("leave: double-click opens the rename box", panel.rename_input.visible and panel.rename_input.has_focus())
-		ops_before = m.ops.size()
+		ops_before = m.doc.ops.size()
 		await harness._type_in_field(panel.rename_input, "Shelf", "click", empty_spot)
 		await harness._wait_confirm()
-		harness._ok("leave: clicking out of rename renames", m.ops.size() == ops_before + 1 and str(m.ops.back().get("type", "")) == "rename" \
-			and str(m.ops.back().get("label", "")) == "Shelf", m.ops.back())
+		harness._ok("leave: clicking out of rename renames", m.doc.ops.size() == ops_before + 1 and str(m.doc.ops.back().get("type", "")) == "rename" \
+			and str(m.doc.ops.back().get("label", "")) == "Shelf", m.doc.ops.back())
 		m.undo()
 		await harness._wait_confirm()
 	else: harness._ok("leave: the board can be renamed here", false, panel.data.get("summary", {}).keys())
