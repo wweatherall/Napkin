@@ -54,8 +54,9 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   `Part::Extrusion` boards are retired (A59) and refused on open with a message naming
   `tools/UPDATE_OLD_FILES.py --partdesign`.
 - Back-to-back coplanar same-depth non-overlapping cuts on a `PartDesign::Body` share one `PartDesign::Pocket` and
-  sketch (`Hole run`, A22b/Q18). A53: default pull off a face adds a `PartDesign::Pad` in the board's Body; ⌥ makes a
-  separate `PartDesign::Body` and places both in one `App::Part` component.
+  sketch (`Hole run`, A22b/Q18). A61 (replaces A53): a pull off a face makes a
+  separate `PartDesign::Body` by default, attached to the face it came off (FlatFace `AttachmentSupport`, H506) and
+  in no component; ⌥ toggles it to a `PartDesign::Pad` in the board's Body.
 - A cut pushed to the opposite face (op `"through": true`, `SSThrough`) uses native `PartDesign::Pocket`
   `Type = ThroughAll` with `SideType = Symmetric` (I24): it stays through when the board changes.
 - Blind Pockets tied to another pocket's floor derive their Length from the two profile planes and the earlier
