@@ -1058,3 +1058,7 @@
 ### 2026-12-11 18:15 — H485 (claude, 027277cd-8fd1-45b5-bee3-d4e4aa6236d6, first submit)
 - **How was working on this job in our code base?** Brief was clear; a bare Presenter in fit_detach_demo leaked the new child node, which the parse check caught: a note that presenters are made outside main would help.
 - **Any improvements you can think of?** parsecheck's failure line only names the scene; printing the leaked resource (--verbose) would save a step.
+
+### 2026-12-11 18:30 — H486 (claude, 3fe703fa-a185-46b7-96a0-b1aa6679b5b3, first submit)
+- **How was working on this job in our code base?** Brief was clear. Getters made the forwarder rule easy for vars. A static helper using a presenter constant was the only surprise.
+- **Any improvements you can think of?** Brief could say whether moved vars get property getters or reader edits; Touches could list the test files that read moved vars.
