@@ -9,7 +9,8 @@ import math
 import re
 import FreeCAD as App
 import Part
-from board_kinds import is_array_assembly, is_native_row, linear_row_of, outside_tip, row_host, row_kind
+from board_kinds import (is_array_assembly, is_board, is_component, is_folder, linear_row_of, outside_pieces, outside_tip,
+                         row_answers, row_host)
 from common import NORMAL_TOL, Frame, OpError, TOL, V, add_props, rotation_from, unit, vec
 from naming import set_label
 
@@ -169,7 +170,7 @@ class PushActions:
         r3 = lambda v: [round(float(v.x), 6) + 0.0, round(float(v.y), 6) + 0.0, round(float(v.z), 6) + 0.0]
         for bid, obj in bodies.items():
             dfn, placement = plane_fit._def(obj)
-            if dfn is None or placement is None or getattr(dfn, "TypeId", "") != "PartDesign::Body":
+            if dfn is None:
                 continue
             for pock in dfn.Group:
                 if pock.TypeId != "PartDesign::Pocket" or not self._has_expr(pock, "Length"):
@@ -286,7 +287,7 @@ class PushActions:
                 world_face = Part.Face(Part.makePolygon([p0, p0 + ex, p0 + ex + ey, p0 + ey, p0]))
                 geom = ("rect", (p0, ex, ey))
             on = pl.OnBody
-            loose = any(g.TypeId == "App::DocumentObjectGroup" for g in pl.InList)
+            loose = any(is_folder(g) for g in pl.InList)
         elif "face" in tgt:
             _, world_face, n = self.resolve_face(tgt["face"])
             on = tgt["face"]["body"]
@@ -422,7 +423,7 @@ class PushActions:
             frame = self._outside_frame(outside)
             self._bind_outside_placement(c, frame, pose)
             self._tag_outside_scope(c, outside)
-            if row_kind(outside) != "linear":
+            if row_answers(outside).piece_stacks:
                 self._stack_outside_piece(c, outside, frame, oid)
         elif siblings:                           # A50: both boards keep their own shared definitions
             changed = self.attach_linked_pull(source, c, siblings, group, self.pulled_assembly_name(group), assembly)
@@ -579,7 +580,7 @@ class PushActions:
 
     def _remove_loose_drawing(self, pl):
         for g in list(pl.InList):
-            if g.TypeId == "App::DocumentObjectGroup":
+            if is_folder(g):
                 g.removeObject(pl)
         self.doc.removeObject(pl.Name)
 
@@ -660,7 +661,7 @@ class PushActions:
     def _parallel_cut_stop(self, target, world_face, direction, depth, to_face):
         """Find a unique, editable stop plane on a different board at the picked depth."""
         import plane_fit
-        if to_face is None or target.TypeId not in ("PartDesign::Body", "App::Link", "Napkin::ArrayMember"):
+        if to_face is None or self.board(target).is_mirror:
             return None
         point, normal = vec(to_face["point"]), unit(vec(to_face["normal"]))
         start = world_face.CenterOfMass
@@ -833,7 +834,7 @@ class PushActions:
             owner.addObject(obj)
         frame_world = self._parent_placement(frame).multiply(frame.Placement)
         expression = f"{frame.Name}.Placement"
-        if frame.TypeId == "App::Part" and (pose := self.assembly_pose(frame)) is not None:
+        if is_component(frame) and (pose := self.assembly_pose(frame)) is not None:
             frame_world = frame_world.multiply(pose.Placement)
             expression += f" * {pose.Name}.Placement"
         obj.addProperty("App::PropertyPlacement", "SSLocalPlacement", "Napkin")
@@ -844,7 +845,7 @@ class PushActions:
         tip = outside_tip(scope)
         if tip is not None:
             return tip
-        if frame.TypeId != "App::Part":
+        if not is_component(frame):
             return frame
         # A Part boolean can use a placed link to a GeoFeatureGroup. Linking
         # the App::Part directly makes FreeCAD claim the tool into that group.
@@ -865,7 +866,7 @@ class PushActions:
         owner = frame.getParentGeoFeatureGroup()
         if owner is not None:
             owner.addObject(result)
-        set_label(result, "Row and separate piece" if is_native_row(scope) else "Component and separate piece")
+        set_label(result, "Row and separate piece" if row_answers(scope).native else "Component and separate piece")
         result.Links = [base, piece]
         add_props(result, SSRole="outside-feature", SSOp=oid)
         self._tag_outside_scope(result, scope)
@@ -880,7 +881,7 @@ class PushActions:
         if axis is None:
             return
         ref = self.board(target)
-        if ref.is_linear_station:
+        if ref.features.before_pattern:
             upstream = target.arr.BaseFeature
             reference = f"{target.arr.Name}.BaseFeature"
         else:
@@ -932,7 +933,7 @@ class PushActions:
         selected = {board.BodyId for board in component}
         row_boards = self.draft_row_members(row)
         others = [board for board in row_boards if board.BodyId not in selected]
-        others.extend(obj for obj in self.outside_dependents(row) if obj.SSRole == "body" and obj.BodyId not in selected)
+        others.extend(piece for piece in outside_pieces(row) if piece.BodyId not in selected)
         if not others:
             return depth
         origin = face.CenterOfMass
@@ -957,7 +958,7 @@ class PushActions:
         before = self._native_world_shape(base)
         distance = float(op["distance"])
         direction = normal if distance > 0 else -normal
-        if distance < 0 and is_native_row(scope):
+        if distance < 0 and row_answers(scope).native:
             distance = -self._row_cut_depth(scope, target, world_face, direction, -distance, reach=op.get("reach"))
         pose = self._board_pose(world_face, direction, None, None, {})
         sketch = self.doc.addObject("Sketcher::SketchObject", "OutsideProfile")
@@ -1067,7 +1068,7 @@ class PushActions:
             self.doc.recompute()
         # Independent Option Bodies were outside the patterned Body, even if cut profiles crossed them.
         for piece in companions:
-            if piece.SSRole == "body" and not any(
+            if is_board(piece) and not any(
                     feature.TypeId == "Part::Compound" and piece in feature.Links for feature in companions):
                 self._stack_outside_piece(piece, row, row, piece.Tip.SSOp)
 
@@ -1082,8 +1083,7 @@ class PushActions:
                     out.append(boards[bid])
             return out
         component = self.assembly_of(target)
-        if component is not None and (getattr(component, "SSKind", "") == "component"
-                                      or self.is_pulled_component(component)):
+        if component is not None and (is_component(component) or self.is_pulled_component(component)):
             return [target, *(board for board in self.assembly_leaf_members(component) if board.BodyId != target.BodyId)]
         return [target]
 
@@ -1116,7 +1116,7 @@ class PushActions:
             if loose:
                 master = drawing
                 for group in list(master.InList):
-                    if group.TypeId == "App::DocumentObjectGroup":
+                    if is_folder(group):
                         group.removeObject(master)
                 set_label(master, label)
             else:
@@ -1230,7 +1230,7 @@ class PushActions:
         # draw-on-face edit: the feature lands in the target board's own frame
         target_ref = self.board(on)
         target = target_ref.obj
-        if d < 0 and op["type"] == "push_pull" and not target_ref.is_linear_station and not outside:
+        if d < 0 and op["type"] == "push_pull" and not target_ref.features.before_pattern and not outside:
             targets = self._component_cut_members(target, world_face, n * d, reach=reach)
             if len(targets) > 1:
                 definitions = {self.board(member).definition.Name for member in targets}

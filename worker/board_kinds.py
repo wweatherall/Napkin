@@ -187,13 +187,15 @@ class RowAnswers:
       "moved_or_deleted", or "holder" (legacy: unoccupied slots).
     off_axis: the Model method that turns the row into a Draft Point row before a copy moves off its axis (None: it
       stays as it is).
+    piece_stacks: a separate piece pulled outside the row (Option) joins the row's outside stack. A LinearPattern's
+      stays its own Body beside the row.
     nudges_along: a copy moved along the axis changes the row's own gaps instead of leaving it.
     recount: the Model method that changes its number of copies (None: legacy, handled by op_array_number)."""
     __slots__ = ("native", "point_stations", "station", "on_host", "position_on_host", "count_property", "step",
-                 "ghosts", "off_axis", "nudges_along", "recount")
+                 "ghosts", "off_axis", "piece_stacks", "nudges_along", "recount")
 
     def __init__(self, *, native, point_stations, station, on_host, position_on_host, count_property, step, ghosts,
-                 off_axis, nudges_along, recount):
+                 off_axis, piece_stacks, nudges_along, recount):
         self.native = native
         self.point_stations = point_stations
         self.station = station
@@ -203,6 +205,7 @@ class RowAnswers:
         self.step = step
         self.ghosts = ghosts
         self.off_axis = off_axis
+        self.piece_stacks = piece_stacks
         self.nudges_along = nudges_along
         self.recount = recount
 
@@ -216,26 +219,29 @@ GHOSTS = ("deleted", "empty_slots", "moved_or_deleted", "holder")
 ROW_ANSWERS = {
     "linear": RowAnswers(native=True, point_stations=False, station="linear_station", on_host=True,
                          position_on_host=True, count_property="Occurrences", step="pattern", ghosts="deleted",
-                         off_axis="convert_linear_to_point", nudges_along=True, recount="_recount_linear"),
+                         off_axis="convert_linear_to_point", piece_stacks=False, nudges_along=True,
+                         recount="_recount_linear"),
     "ortho": RowAnswers(native=True, point_stations=False, station="ortho_station", on_host=False,
                         position_on_host=False, count_property="NumberX", step="interval", ghosts="empty_slots",
-                        off_axis="convert_ortho_to_point", nudges_along=False, recount="_recount_ortho"),
+                        off_axis="convert_ortho_to_point", piece_stacks=True, nudges_along=False,
+                        recount="_recount_ortho"),
     "point": RowAnswers(native=True, point_stations=True, station="point_station", on_host=False,
                         position_on_host=False, count_property=None, step="spacing", ghosts="moved_or_deleted",
-                        off_axis=None, nudges_along=False, recount="_recount_point"),
+                        off_axis=None, piece_stacks=True, nudges_along=False, recount="_recount_point"),
     "polar": RowAnswers(native=True, point_stations=False, station="polar_station", on_host=True,
                         position_on_host=False, count_property="Occurrences", step="turn", ghosts="moved_or_deleted",
-                        off_axis=None, nudges_along=False, recount="_recount_polar"),
+                        off_axis=None, piece_stacks=True, nudges_along=False, recount="_recount_polar"),
     "polar_link": RowAnswers(native=True, point_stations=False, station="polar_link_station", on_host=False,
                              position_on_host=False, count_property="NumberPolar", step="turn",
-                             ghosts="moved_or_deleted", off_axis=None, nudges_along=False,
+                             ghosts="moved_or_deleted", off_axis=None, piece_stacks=True, nudges_along=False,
                              recount="_recount_polar_link"),
     "legacy": RowAnswers(native=False, point_stations=False, station="point_station", on_host=False,
                          position_on_host=False, count_property="Count", step="holder", ghosts="holder",
-                         off_axis=None, nudges_along=False, recount=None),
+                         off_axis=None, piece_stacks=True, nudges_along=False, recount=None),
 }
 NOT_A_ROW = RowAnswers(native=False, point_stations=False, station=None, on_host=False, position_on_host=False,
-                       count_property=None, step=None, ghosts=None, off_axis=None, nudges_along=False, recount=None)
+                       count_property=None, step=None, ghosts=None, off_axis=None, piece_stacks=True, nudges_along=False,
+                       recount=None)
 
 
 def row_answers(obj):
@@ -277,6 +283,21 @@ def is_deleted(obj):
     return getattr(obj, "SSRole", "") == "deleted"
 
 
+def is_board(obj):
+    """A living board (not a shared definition, a deleted original or another helper object)."""
+    return getattr(obj, "SSRole", "") == "body"
+
+
+def is_kept_source(obj):
+    """No board of its own, only what others are built from: a deleted original or a hidden source."""
+    return getattr(obj, "SSRole", "") in ("source", "deleted")
+
+
+def is_component(obj):
+    """An assembly whose boards share one App::Part, so copies repeat them together (A53)."""
+    return getattr(obj, "SSRole", "") == "assembly" and getattr(obj, "SSKind", "") == "component"
+
+
 def is_living_holder(obj):
     """A living board, an assembly, or the Body hosting a native row."""
     return getattr(obj, "SSRole", "") in ("body", "assembly", "pattern-host")
@@ -311,6 +332,11 @@ def outside_features(scope):
     return [obj for obj in outside_dependents(scope) if obj.SSRole == "outside-feature"]
 
 
+def outside_pieces(scope):
+    """The separate boards (Option) pulled outside `scope`."""
+    return [obj for obj in outside_dependents(scope) if is_board(obj)]
+
+
 def outside_base(feature):
     if feature.TypeId == "Part::Compound":
         return next(iter(feature.Links), None)
@@ -329,7 +355,7 @@ def outside_scope_of(obj):
     if (scope := getattr(obj, "SSOutsideScope", None)) is not None and obj.SSRole == "body":
         return scope
     owner = obj.getParentGeoFeatureGroup() if hasattr(obj, "getParentGeoFeatureGroup") else None
-    if getattr(owner, "SSRole", "") == "assembly" and getattr(owner, "SSKind", "") == "component":
+    if is_component(owner):
         return owner
     return obj if obj.TypeId == "App::Link" else None
 
@@ -438,6 +464,37 @@ DELETE_PLANS = {
     "polar_link_station": "_delete_station",
 }
 
+
+class FeatureAnswers:
+    """Where a feature goes on one kind of board (worker-kinds.md, column 6). Every answer is required.
+
+    before_pattern: an inside feature goes before the row's own pattern, in the Body the row repeats.
+    outside: where an outside feature goes: "after_pattern" (after the row's pattern in its host Body, A57), "stack"
+      (Part features beside the row, A52), or "scope" (what the board is in decides: a component, an instance or the
+      row it was pulled from; nowhere for a loose board).
+    own_placement: the board is an object whose Placement an expression can read (a station's is worked out from its
+      row, a mirror's from its source)."""
+    __slots__ = ("before_pattern", "outside", "own_placement")
+
+    def __init__(self, *, before_pattern, outside, own_placement):
+        self.before_pattern = before_pattern
+        self.outside = outside
+        self.own_placement = own_placement
+
+
+OUTSIDE_PLACES = ("after_pattern", "stack", "scope")
+
+FEATURE_ANSWERS = {
+    "body": FeatureAnswers(before_pattern=False, outside="scope", own_placement=True),
+    "link": FeatureAnswers(before_pattern=False, outside="scope", own_placement=True),
+    "mirror": FeatureAnswers(before_pattern=False, outside="scope", own_placement=False),
+    "linear_station": FeatureAnswers(before_pattern=True, outside="after_pattern", own_placement=False),
+    "ortho_station": FeatureAnswers(before_pattern=False, outside="stack", own_placement=False),
+    "point_station": FeatureAnswers(before_pattern=False, outside="stack", own_placement=False),
+    "polar_station": FeatureAnswers(before_pattern=False, outside="after_pattern", own_placement=False),
+    "polar_link_station": FeatureAnswers(before_pattern=False, outside="stack", own_placement=False),
+}
+
 # The FreeCAD objects that hold boards: an assembly's group (T20) and a component's part (A53).
 HOLDER_TYPES = ("App::DocumentObjectGroup", "App::Part")
 
@@ -520,6 +577,11 @@ class BoardRef:
         return DELETE_PLANS[self.kind]
 
     @property
+    def features(self):
+        """Where a feature on this board goes (`FeatureAnswers`)."""
+        return FEATURE_ANSWERS[self.kind]
+
+    @property
     def motion_path(self):
         return "Base" if self.is_mirror else "Placement.Base"
 
@@ -563,6 +625,18 @@ class BoardRef:
             return self.obj.Placement
         ppl = parent_placement(self.obj)
         return self.obj.Placement if ppl.isIdentity(1e-9) else ppl.multiply(self.obj.Placement)
+
+    @property
+    def placement_drives(self):
+        """Its own Placement is its place in the world, so an expression elsewhere can follow it."""
+        return self.features.own_placement and parent_placement(self.obj).isIdentity(1e-9)
+
+    @property
+    def placed_definition(self):
+        """(the Body whose features an edit changes, this copy's world placement of it), or (None, None)."""
+        copy = self.mirror_root
+        dfn = copy.obj.LinkedObject if copy.is_instance else copy.obj
+        return (dfn, copy.world_placement) if is_board_container(dfn) else (None, None)
 
     @property
     def can_fit_native_bound(self):
@@ -612,10 +686,10 @@ class BoardRef:
 
     @property
     def outside_mode(self):
-        if self.is_pattern_station:
-            return "after_pattern"
-        sep = getattr(self.obj, "SSOutsideScope", None)
-        if row_kind(sep) in ("linear", "polar"):
+        place = self.features.outside
+        if place != "scope":
+            return place
+        if row_answers(getattr(self.obj, "SSOutsideScope", None)).on_host:
             return "after_pattern"
         return "stack" if self.outside_scope is not None else None
 
@@ -731,25 +805,26 @@ class BoardRef:
             return getattr(getattr(obj, "Tip", None), "Shape", None)
         return getattr(obj, "Shape", None)
 
-    def edit_frame(self):
-        """Container that an inside edit lands in, and the world -> container Frame."""
+    def definition_frame(self):
+        """(the object this board's features are in, the world -> its own Frame), through mirrors, a link or a row."""
         fr = Frame()
         obj = self.obj
         while getattr(obj, "TypeId", "") == "Part::Mirroring":
             fr.mirror(*mirror_plane_of(obj))
             obj = mirror_source_of(obj)
-        if isinstance(obj, ArrayMember):
+        copy = BoardRef(self._model, obj)
+        if copy.is_station:
             fr.into(obj.Placement)
-            obj = obj.LinkedObject
-        else:
+        elif copy.is_link or is_board_container(obj):
             ppl = parent_placement(obj)
             if not ppl.isIdentity(1e-9):
                 fr.into(ppl)
-            if getattr(obj, "TypeId", "") == "App::Link":
-                fr.into(obj.Placement)
-                obj = obj.LinkedObject
-            else:
-                fr.into(obj.Placement)
+            fr.into(obj.Placement)
+        return (obj.LinkedObject if copy.is_instance else obj), fr
+
+    def edit_frame(self):
+        """Container that an inside edit lands in, and the world -> container Frame."""
+        obj, fr = self.definition_frame()
         if not is_board_container(obj):
             raise OpError(f"'{obj.Label}' is not a Napkin board")
         return obj, fr
@@ -757,5 +832,5 @@ class BoardRef:
     def inside_target(self):
         """Where an inside feature goes: (definition_body, Frame, linear_pattern_or_None)."""
         body, fr = self.edit_frame()
-        pattern = self.obj.arr if self.is_linear_station else None
+        pattern = self.obj.arr if self.features.before_pattern else None
         return body, fr, pattern

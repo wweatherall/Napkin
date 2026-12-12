@@ -35,7 +35,7 @@ Each is a question callers now answer by testing. Sites are lines mentioning the
 | 3 | How is it made unique? | `UNIQUE_PLANS`, `BoardRef.unique_plan`; `BoardRef.holders` (the groups and components listing it) | 13 (+ the `g.TypeId` group tests in move.py 595-802) | done (H494) |
 | 4 | How is it deleted? (middle copy of a row, a definition, an original promoted) | `DELETE_PLANS`, `BoardRef.delete_plan`; `BoardRef.assemblies` (the ones it leaves) | 8 tests in 4 defs | done (H495) |
 | 5 | How is it named, listed and shown? (labels, Properties panel, bodies.json) | naming.py 16, object_properties.py 30, export.py 10, visibility.py 8 | ~64 | |
-| 6 | Where does a feature go? (inside entered row / outside) | `BoardRef.inside_target`, `outside_scope/mode/frame/tip` | 61, mostly asking already; the tests left are in push.py 28, fillet.py 14, plane_fit.py 14 | |
+| 6 | Where does a feature go? (inside entered row / outside) | `FEATURE_ANSWERS`, `BoardRef.features`; `inside_target`, `outside_scope/mode/frame/tip`, `placed_definition`, `definition_frame`; `RowAnswers.piece_stacks` | 61, mostly asking already; the tests left were in push.py 28, plane_fit.py 14 (fillet.py's 14 are feature types, not boards) | done (H496) |
 | 7 | How does its shape read? | `world_shape`, `upstream_shape`, `visible_bounds` | already asked | done (H340) |
 
 ## Order of jobs, one column each

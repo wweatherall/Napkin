@@ -1,4 +1,4 @@
-"""H481, H492, H493, H494, H495: every board kind and row kind answers the questions callers ask of it (worker-kinds.md).
+"""H481, H492, H493, H494, H495, H496: every board kind and row kind answers the questions callers ask of it (worker-kinds.md).
 
 A kind that doesn't answer fails here, loudly, not silently inside a model. Plain objects stand in for FreeCAD's."""
 import os
@@ -7,8 +7,8 @@ from types import SimpleNamespace as NS
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_load  # noqa: F401
-from board_kinds import (ArrayMember, BoardRef, DELETE_PLANS, DETACH_PLANS, GHOSTS, HOLDER_TYPES, NOT_A_ROW, ROW_ANSWERS,
-                         STEPS, UNIQUE_PLANS, RowAnswers, board_kind, is_native_row, is_row, row_answers, row_kind)
+from board_kinds import (ArrayMember, BoardRef, DELETE_PLANS, DETACH_PLANS, FEATURE_ANSWERS, GHOSTS, HOLDER_TYPES, NOT_A_ROW,
+                         OUTSIDE_PLACES, ROW_ANSWERS, STEPS, UNIQUE_PLANS, FeatureAnswers, RowAnswers, board_kind, is_native_row, is_row, row_answers, row_kind)
 from common import OpError
 from model import Model
 
@@ -44,7 +44,7 @@ for kind in ("linear", "ortho", "point", "polar", "polar_link", "legacy"):
     answers = row_answers(obj)
     check(f"row kind {kind} answers the yes/no columns",
           all(isinstance(getattr(answers, c), bool) for c in ("native", "point_stations", "on_host",
-                                                               "position_on_host", "nudges_along")), answers)
+                                                               "position_on_host", "piece_stacks", "nudges_along")), answers)
     check(f"row kind {kind} names a station kind", answers.station in KINDS, answers.station)
     check(f"row kind {kind} names a step", answers.step in STEPS, answers.step)
     check(f"row kind {kind} names where it leaves ghosts", answers.ghosts in GHOSTS, answers.ghosts)
@@ -72,6 +72,9 @@ check("linear and ortho rows become point rows off their axis",
       {k: v.off_axis for k, v in ROW_ANSWERS.items() if v.off_axis} ==
       {"linear": "convert_linear_to_point", "ortho": "convert_ortho_to_point"})
 check("only a linear row nudges its own gaps", [k for k, v in ROW_ANSWERS.items() if v.nudges_along] == ["linear"])
+
+check("only a linear row keeps a separate piece out of the stack", [k for k, v in ROW_ANSWERS.items() if not v.piece_stacks] == ["linear"])
+check("a separate piece beside an instance stacks", NOT_A_ROW.piece_stacks)
 
 # A new kind can't leave a column out: the constructor needs every answer.
 try:
@@ -183,6 +186,38 @@ except KeyError:
     check("a board kind with no delete plan raises", True)
 finally:
     DELETE_PLANS["link"] = saved_link
+
+# Where a feature goes: every kind answers, and inside_target / outside_mode / placement_drives use its answer.
+check("every board kind says where a feature goes", set(FEATURE_ANSWERS) == set(KINDS))
+check("every outside place is one BoardRef knows", all(a.outside in OUTSIDE_PLACES for a in FEATURE_ANSWERS.values()))
+check("only a linear station's inside features go before the pattern",
+      [k for k, a in FEATURE_ANSWERS.items() if a.before_pattern] == ["linear_station"])
+for kind, place in (("linear", "after_pattern"), ("polar", "after_pattern"), ("ortho", "stack"), ("point", "stack"),
+                    ("polar_link", "stack")):
+    ref = BoardRef(None, station(kind))
+    check(f"outside a {kind} station is {place}", ref.outside_mode == place, ref.outside_mode)
+    check(f"a {kind} station has no Placement to follow", not ref.placement_drives)
+for label, obj, place in (
+        ("a loose board", NS(TypeId="PartDesign::Body", SSRole="body"), None),
+        ("a linked instance", NS(TypeId="App::Link", SSRole="body"), "stack"),
+        ("a piece pulled from a linear row", NS(TypeId="PartDesign::Body", SSRole="body", SSOutsideScope=row("linear")), "after_pattern"),
+        ("a piece pulled from a point row", NS(TypeId="PartDesign::Body", SSRole="body", SSOutsideScope=row("point")), "stack")):
+    check(f"outside {label} is {place}", BoardRef(None, obj).outside_mode == place, BoardRef(None, obj).outside_mode)
+check("a Body's and a link's Placement can be followed, a mirror's can't",
+      (plain.placement_drives, link.placement_drives, mirror.placement_drives) == (True, True, False))
+saved_link = FEATURE_ANSWERS.pop("link")
+try:
+    link.outside_mode
+    check("a board kind that doesn't say where a feature goes raises", False)
+except KeyError:
+    check("a board kind that doesn't say where a feature goes raises", True)
+finally:
+    FEATURE_ANSWERS["link"] = saved_link
+try:
+    FeatureAnswers(before_pattern=True, outside="stack")
+    check("a feature entry missing an answer can't be made", False)
+except TypeError:
+    check("a feature entry missing an answer can't be made", True)
 
 # What goes with the last thing that used it, and what stays.
 for kind in ROW_ANSWERS:
