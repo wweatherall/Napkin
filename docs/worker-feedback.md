@@ -1065,3 +1065,7 @@
 ### 2026-12-11 18:40 — H498 (claude, 44dcfb05-6713-4f21-985f-418324ada037, first submit)
 - **How was working on this job in our code base?** Brief clear. Step failed on main (p undefined), passes after: grow to 5, undo, shrink to 2. Quick green. Reopen/rebuild of point row not added.
 - **Any improvements you can think of?** A scenario helper to make a point row would save copying the recipe from 99_board_kinds.
+
+### 2026-12-11 19:23 — H493 (codex, 01a267c0-c212-70f0-abad-32d3268f61ae, first submit)
+- **How was working on this job in our code base?** The made-unique board still following a native row gave the detach table a concrete regression case.
+- **Any improvements you can think of?** Have job.py run report time waiting for a shared test lane separately from active test time. The initial timeout interrupted a progressing baseline.
