@@ -1125,3 +1125,7 @@
 ### 2026-12-12 08:58 — H511 (claude, dd442957-0550-49dc-ade2-b010bfb8df7d, first submit)
 - **How was working on this job in our code base?** The brief was clear and the touches were right. Nothing missing.
 - **Any improvements you can think of?** A quicktest summary line naming which lane covered the changed file would save me guessing.
+
+### 2026-12-12 10:03 — H497 (claude, 54ca9e7f-3a76-4a77-b806-bdbd59572b32, first submit)
+- **How was working on this job in our code base?** The brief was clear and its reading path was enough. The order of the columns helped: H496's shared questions covered half of this one.
+- **Any improvements you can think of?** The brief's grep misses 'ref.kind in (...)' tests; five of those asked one question in four files. Add 'kind in (' to it for any later job.
