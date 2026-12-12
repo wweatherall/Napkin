@@ -1,6 +1,6 @@
 # Worker kinds: ask the board, don't test it (H481, architecture review item 3)
 
-Status: plan, with the first column piloted (H481). Author: claude, 2026-12-11.
+Status: done: every column merged (H481, H492–H497). Author: claude, 2026-12-11.
 
 ## The problem
 A board is one of eight kinds (`board_kinds.board_kind`: body, link, mirror, and the linear/ortho/point/polar/polar-link
@@ -30,7 +30,7 @@ Each is a question callers now answer by testing. Sites are lines mentioning the
 
 | # | Question | Answered by | Sites today | State |
 |---|---|---|---|---|
-| 1 | How does it move? (placement, mirror base, row spacing, station point; is the row native) | `RowAnswers.native`, `point_stations`; `BoardRef.motion_path` | 57 | **piloted** (below) |
+| 1 | How does it move? (placement, mirror base, row spacing, station point; is the row native) | `RowAnswers.native`, `point_stations`; `BoardRef.motion_path` | 57 | done (H481 pilot, H492) |
 | 2 | How does it detach from its row? | `DETACH_PLANS`, `BoardRef.detach_plan` | 16 | done (H493) |
 | 3 | How is it made unique? | `UNIQUE_PLANS`, `BoardRef.unique_plan`; `BoardRef.holders` (the groups and components listing it) | 13 (+ the `g.TypeId` group tests in move.py 595-802) | done (H494) |
 | 4 | How is it deleted? (middle copy of a row, a definition, an original promoted) | `DELETE_PLANS`, `BoardRef.delete_plan`; `BoardRef.assemblies` (the ones it leaves) | 8 tests in 4 defs | done (H495) |

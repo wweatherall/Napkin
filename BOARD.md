@@ -88,7 +88,9 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H514 | small | **Ready** | Worker feedback digest: 10 entries | [H514](docs/handoff/H514-feedback-digest.md) |  |
+| H514 | small | In progress (codex since 13:28) | Worker feedback digest: 10 entries | [H514](docs/handoff/H514-feedback-digest.md) |  |
+| H515 | small | **Ready** | Measure: what the presenter split and worker kinds bought (rerun H477) | [H515](docs/handoff/H515-measure-after-migration.md) |  |
+| H516 | medium | **Ready** | Rows: the Delete, Make Unique and fit bugs the worker-kinds comparisons found | [H516](docs/handoff/H516-row-delete-unique-leftovers.md) |  |
 
 <!-- end of job table -->
 
