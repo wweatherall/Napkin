@@ -98,6 +98,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H525 | medium | **Ready** | Guide lines feel like physical objects; a grid pick makes a guide line | [H525](docs/handoff/H525-guides-physical.md) |  |
 | H526 | medium | **Ready** | A faint grid on the surface under the cursor, showing the snap points there | [H526](docs/handoff/H526-surface-grid.md) |  |
 | H527 | small | **Ready** | A FreeCAD left behind crashes in the background and shows a macOS crash report | [H527](docs/handoff/H527-orphan-freecad-crash.md) |  |
+| H528 | medium | **Ready** | Axis inference picks the axis you're following when two look alike on screen | [H528](docs/handoff/H528-axis-inference-foreshortened.md) |  |
 
 <!-- end of job table -->
 
