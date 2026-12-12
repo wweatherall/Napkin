@@ -38767,6 +38767,109 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H513",
+      "merge_date": "2026-12-12",
+      "merge_commit": "ef3f15e174abddbe621b167789038aae1a4b21f9",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "mixed",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 1,
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 60,
+        "docs/handoff/H513-one-leave-model-path.md": 35,
+        "docs/protocol.md": 2,
+        "docs/worker-feedback.md": 4,
+        "viewport/CLAUDE.md": 2,
+        "viewport/model_files.gd": 10,
+        "viewport/save_prompts.gd": 43,
+        "viewport/tests/harness.gd": 2,
+        "viewport/tests/quick/leave_model.gd": 58,
+        "viewport/tests/quick/leave_model.gd.uid": 1,
+        "viewport/tests/quick/models.gd": 2,
+        "viewport/tests/quick/move.gd": 2,
+        "viewport/tests/quick/outside_save.gd": 7,
+        "viewport/tests/quick/preferences.gd": 2,
+        "viewport/tests/quick/save_failure.gd": 2,
+        "viewport/tests/quick/status_line.gd": 1,
+        "viewport/tests/quick/units.gd": 24,
+        "viewport/tests/quick_runner.gd": 2,
+        "viewport/tests/suites/shell.gd": 4,
+        "worker/serve.py": 12,
+        "worker/test_link_composite.py": 20
+      },
+      "changed_file_count": 23,
+      "lines_changed": 297,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "b15807d2-10bc-4d42-b7e4-03d64c586344",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797100443.511462,
+          "ended": 1797102187.459382
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "03_Past_Decisions/decision-log.md",
+        "tools/RUN_ONE_TEST.sh",
+        "viewport/document.gd",
+        "viewport/main.gd",
+        "viewport/model_files.gd",
+        "viewport/save_prompts.gd",
+        "viewport/tests/harness.gd",
+        "viewport/tests/quick/leave_model.gd",
+        "viewport/tests/quick/models.gd",
+        "viewport/tests/quick/outside_save.gd",
+        "viewport/tests/quick/save_failure.gd",
+        "viewport/tests/quick_runner.gd",
+        "worker/serve.py",
+        "worker/test_link_composite.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 6,
+          "unique": 753,
+          "repeated": 1
+        },
+        "tests": {
+          "files": 7,
+          "unique": 329,
+          "repeated": 19
+        },
+        "docs": {
+          "files": 1,
+          "unique": 9,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 211,
+      "searches_with_unattributed_output": 42,
+      "tokens_before_first_edit": 514931,
+      "tokens_total": 4830184,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 31,
+        "search": 50,
+        "edit": 22,
+        "other": 94
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
