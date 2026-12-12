@@ -924,7 +924,7 @@ func _line_through_buttons(panel) -> String:
 
 
 func _step_line() -> void:
-	"""H451: a thin line joins the step buttons in step order, reading like text when they wrap: green up to the shown
+	"""H451: a thin line joins the step buttons in step order, reading like text when they wrap: grey-green up to the shown
 	step, grey after; it follows a resize, and a running wave doesn't cover it (it's drawn outside the buttons)."""
 	var panel = m.properties_panel
 	var keep: Dictionary = panel.data.summary.duplicate(true)
@@ -936,8 +936,9 @@ func _step_line() -> void:
 	var wrong := _line_through_buttons(panel)
 	harness._ok("11 steps on three rows: the line passes through every button in order", wrong == "", wrong)
 	var links: Array = panel._step_links()
-	harness._ok("the line is green into the shown step and grey after it", links.size() == 10
-		and panel.step_line_colour(5) == Color(Palette.SHOWN_STEP, Palette.STEP_LINE.a) and panel.step_line_colour(6) == Palette.STEP_LINE
+	harness._ok("the line is grey-green into the shown step and grey after it", links.size() == 10
+		and panel.step_line_colour(5) == Palette.STEP_LINE_SHOWN and Palette.STEP_LINE_SHOWN != Palette.SHOWN_STEP
+		and panel.step_line_colour(6) == Palette.STEP_LINE
 		and links[3].to == 5, links.map(func(l): return l.to))
 	await harness._shot("step_line_11")
 	await _show_steps(panel, 3, 2)

@@ -11,6 +11,8 @@ const GRID_MIN_PX := 8.0        # minimum on-screen spacing between grid lines b
 const GRID_FADE_RANGE := 2.5    # ratio over which the next finer grid level fades in (min_px .. min_px * fade_range)
 const GRID_EXTENT_M := 250.0    # half-size of the ground quad in metres (past max fade_end)
 const GRID_COLOR := Color(0.62, 0.66, 0.7)
+const MINOR_ALPHA := 0.45
+const MAJOR_ALPHA := 0.95
 const AXIS_LINE_PX := 1.75
 const AXIS_GAP_FRAC := 0.1   # negative axes (H440): a gap this fraction of each ladder step wide on every round mark
 static var axis_gap_frac := AXIS_GAP_FRAC   # the live value: preferences.json AXIS_GAP_FRAC (H450); 0 = solid axes
@@ -24,11 +26,9 @@ render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabl
 
 uniform vec4 color : source_color = vec4(0.62, 0.66, 0.7, 1.0);
 uniform float width_px = 1.0;
-uniform float minor_mm = 100.0;
-uniform float major_mm = 1000.0;
-uniform float minor_fade = 1.0;
-uniform float minor_alpha = 0.45;
-uniform float major_alpha = 0.95;
+// Seven spacings from the model's unit ladder and one final coarse spacing.
+uniform float grid_spacings_mm[8];
+uniform vec2 grid_styles[8];   // opacity, line width multiplier
 uniform float fade_start = 0.0;
 uniform float fade_end = 0.0;
 uniform float axis_extent_mm = 10000.0;   // the axes' length: past it the grid draws its own line along them
@@ -63,22 +63,26 @@ void fragment() {
 		step(width_px * 0.5 + 1.0, axis_px.x),
 		step(width_px * 0.5 + 1.0, axis_px.y)
 	), beyond);
-	float minor_cov = grid_line_coverage(pos_mm, fw_mm, minor_mm, width_px, axis_mask);
-	float major_cov = grid_line_coverage(pos_mm, fw_mm, major_mm, width_px * 1.15, axis_mask);
-	float maj_a = mix(minor_alpha, major_alpha, minor_fade) * major_cov;
-	float min_a = minor_alpha * minor_fade * minor_cov;
-	float a = color.a * max(maj_a, min_a);
+	float a = 0.0;
+	for (int i = 0; i < 8; i++) {
+		vec2 style = grid_styles[i];
+		if (style.x > 0.0) {
+			float cov = grid_line_coverage(pos_mm, fw_mm, grid_spacings_mm[i], width_px * style.y, axis_mask);
+			a = max(a, cov * style.x);
+		}
+	}
 	if (fade_end > fade_start) {
 		a *= 1.0 - smoothstep(fade_start, fade_end, view_dist);
 	}
 	ALBEDO = color.rgb;
-	ALPHA = a;
+	ALPHA = a * color.a;
 }
 """
 
 signal snap_step_shown(step: float)
 
-var pres   # the presenter: m (line_scale, overlay_bias, current_units), lines, set_dash_zoom
+var pres   # the presenter: m (line_scale, overlay_bias), lines, set_dash_zoom
+var current_units: Callable
 var grid_min_px := GRID_MIN_PX
 var grid_fade_range := GRID_FADE_RANGE
 var _grid_mat: ShaderMaterial
@@ -91,10 +95,10 @@ var _last_grid_units := ""
 
 
 func _process(_delta: float) -> void:
-	if _grid_mat != null and is_instance_valid(pres.m) and pres.m.has_method("current_units"):
+	if _grid_mat != null and current_units.is_valid():
 		var vp: Viewport = get_viewport()
 		var vp_h := maxf(240.0, float(vp.get_visible_rect().size.y)) if vp != null else _last_grid_vp_h
-		var u: String = pres.m.current_units()
+		var u: String = current_units.call()
 		if u != _last_grid_units or not is_equal_approx(vp_h, _last_grid_vp_h):
 			update_zoom(_last_grid_dist, vp_h, _last_grid_fov, u)
 
@@ -129,8 +133,7 @@ static func set_axis_gap_frac(frac: float) -> void:
 func _set_axis_gaps(material: ShaderMaterial) -> void:
 	var levels := _axis_gap_levels
 	if levels.is_empty():
-		levels = Units.grid_levels(Units.DEFAULT_SPEC, 2.0, grid_min_px, grid_fade_range).merged(
-			{"ladder": Units.grid_ladder(Units.DEFAULT_SPEC)})
+		levels = Units.grid_levels(Units.DEFAULT_SPEC, 2.0, grid_min_px, grid_fade_range)
 	var steps := PackedFloat32Array()
 	steps.resize(8)
 	var i := 0
@@ -181,15 +184,30 @@ func update_zoom(dist: float, vp_h: float, fov_deg: float, unit_spec: String = "
 	_last_grid_dist = dist
 	_last_grid_vp_h = maxf(240.0, vp_h)
 	_last_grid_fov = fov_deg
-	var spec: String = unit_spec if unit_spec != "" else (str(pres.m.current_units()) if is_instance_valid(pres.m) and pres.m.has_method("current_units") else Units.DEFAULT_SPEC)
+	var spec := unit_spec
+	if spec.is_empty():
+		spec = current_units.call() if current_units.is_valid() else Units.DEFAULT_SPEC
 	_last_grid_units = spec
 	var mm_per_px := (2.0 * dist * tan(deg_to_rad(fov_deg * 0.5)) / _last_grid_vp_h) * 1000.0
 	var levels := Units.grid_levels(spec, mm_per_px, grid_min_px, grid_fade_range)
 	if _grid_mat != null:
-		_grid_mat.set_shader_parameter("minor_mm", levels["minor_mm"])
-		_grid_mat.set_shader_parameter("major_mm", levels["major_mm"])
-		_grid_mat.set_shader_parameter("minor_fade", levels["minor_fade"])
+		_set_grid_levels(levels["ladder"], levels["fades"])
 	snap_step_shown.emit(levels["snap_mm"])   # grid snap follows the lines you can see (H439)
-	_axis_gap_levels = levels.merged({"ladder": Units.grid_ladder(spec)})
+	_axis_gap_levels = levels
 	for mat in _axis_gap_mats: _set_axis_gaps(mat)
 	pres.set_dash_zoom(dist)
+
+
+func _set_grid_levels(ladder: Array, fades: PackedFloat32Array) -> void:
+	var styles := PackedVector2Array()
+	var finer_fade := 0.0
+	var second_finer_fade := 0.0
+	for fade in fades:
+		# This spacing takes on the major line's style as the next finer lines appear, then fades out
+		# as there are two finer levels to draw. Its style follows its spacing through every ladder step.
+		var alpha := fade * (1.0 - second_finer_fade) * lerpf(MINOR_ALPHA, MAJOR_ALPHA, finer_fade)
+		styles.append(Vector2(alpha, lerpf(1.0, 1.15, finer_fade)))
+		second_finer_fade = finer_fade
+		finer_fade = fade
+	_grid_mat.set_shader_parameter("grid_spacings_mm", PackedFloat32Array(ladder))
+	_grid_mat.set_shader_parameter("grid_styles", styles)

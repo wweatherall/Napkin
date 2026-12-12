@@ -420,9 +420,8 @@ func step_line_points() -> PackedVector2Array:
 
 
 func step_line_colour(to: int) -> Color:
-	"""The link into step `to`: the shown step's green up to it (the steps the board is built through), grey after; the
-	green as faint as the grey, so the line stays quiet beside the green button."""
-	return Color(Palette.SHOWN_STEP, Palette.STEP_LINE.a) if to <= shown_step else Palette.STEP_LINE
+	"""The link into step `to`: grey-green through the steps the board shows, grey after."""
+	return Palette.STEP_LINE_SHOWN if to <= shown_step else Palette.STEP_LINE
 
 
 func _draw_step_line() -> void:

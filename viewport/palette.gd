@@ -12,6 +12,7 @@ const DRAWING_LINE := Color(0.22, 0.24, 0.28)       # graphite: drawn lines and 
 const CUT := Color(0.5, 0.3, 0.85, 0.45)            # violet
 const SHOWN_STEP := Color(0.13, 0.55, 0.27)          # green: the step a board is shown at in Board history (H424; white text 4.3:1)
 const STEP_LINE := Color(0.5, 0.5, 0.55, 0.6)        # muted grey: a later step's outline, and the line joining the steps in order (H451)
+const STEP_LINE_SHOWN := Color(0.48, 0.53, 0.49, 0.6) # grey-green: the line up to the shown step (H505)
 
 const STATUS_WAITING := Color(0.75, 0.45, 0.0)
 const STATUS_CONFIRMED := Color(0.1, 0.5, 0.15)

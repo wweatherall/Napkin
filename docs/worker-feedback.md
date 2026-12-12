@@ -1111,3 +1111,6 @@
 ### 2026-12-11 22:41 — H502 (claude, acbc0ac4-87b2-4272-a3c2-7092c519c241, first submit)
 - **How was working on this job in our code base?** Brief was clear; checking each point against main was quick with grep. The Request said 'Status: open' sits in the header, easy to miss with sed.
 - **Any improvements you can think of?** A tool that greps a feedback entry's named file/tool against main would speed the already-fixed check.
+### 2026-12-11 22:50 — H505 (codex, 01a2688f-0abc-7173-ae8a-eae7368b2064, first submit)
+- **How was working on this job in our code base?** The brief named the exact feedback bundle and the grid code. The raw wheel factors let me compare the same distance path on both revisions, and the axes and snap sections already covered the surrounding behaviour.
+- **Any improvements you can think of?** Save the camera distance at the start of the feedback replay window so a zoom replay can recover the exact distance path from the raw factors.

@@ -2,6 +2,7 @@ extends RefCounted
 ## H305 / H347: dotted negative axis extension lines, hidden axis grid lines, and snapping across both halves.
 
 const Main := preload("res://main.gd")
+const CameraRig := preload("res://camera_rig.gd")
 const Grid := preload("res://grid.gd")
 const Geo := preload("res://tool_geometry.gd")
 const Units := preload("res://units.gd")
@@ -17,12 +18,14 @@ func run() -> void:
 	await harness._shot("axes_default")
 
 	var grid: MeshInstance3D = m.get_node_or_null("Grid")
+	var gmat := m.grid_mat
+	var rig: CameraRig = m.camera_rig
 	harness._ok("ground grid node exists", grid != null and grid.mesh != null)
 	if grid != null and grid.mesh != null:
 		harness._ok("ground grid uses a single PlaneMesh", grid.mesh is PlaneMesh)
-		var gmat := grid.mesh.surface_get_material(0) as ShaderMaterial
 		harness._ok("ground grid has ShaderMaterial hiding axis lines",
-			gmat != null and gmat.shader != null and gmat.shader.code.contains("axis_mask"))
+			gmat != null and gmat == grid.mesh.surface_get_material(0) and gmat.shader != null
+			and gmat.shader.code.contains("axis_mask"))
 		# William 2026-12-10 223546: past the axes' end the grid draws its own line along them (none was missing there)
 		harness._ok("grid hides its axis lines only as far as the axes run",
 			gmat != null and is_equal_approx(float(gmat.get_shader_parameter("axis_extent_mm")), Grid.AXIS_EXTENT),
@@ -34,7 +37,6 @@ func run() -> void:
 	var zoom_dists := {"close": 0.15, "default": 2.0, "far": 25.0}
 	var neg_x: MeshInstance3D = m.get_node_or_null("AxisNegX")
 	var neg_x_mat := neg_x.mesh.surface_get_material(0) as ShaderMaterial if neg_x != null and neg_x.mesh != null else null
-	var gap_minors := {}
 
 	for unit_label in ["mm", "in"]:
 		var spec := "mm:0.1" if unit_label == "mm" else "ft-in:1/16"
@@ -46,17 +48,20 @@ func run() -> void:
 			m.camera_rig.update_camera()
 			await harness._frames(2)
 			await harness._shot("axes_%s_%s" % [unit_label, zname])
-			var minor_mm := float(m.grid_mat.get_shader_parameter("minor_mm"))
-			var major_mm := float(m.grid_mat.get_shader_parameter("major_mm"))
-			var minor_fade := float(m.grid_mat.get_shader_parameter("minor_fade"))
+			var spacings: PackedFloat32Array = gmat.get_shader_parameter("grid_spacings_mm")
+			var styles: PackedVector2Array = gmat.get_shader_parameter("grid_styles")
+			var minor_idx := _first_visible_level(styles)
+			var minor_mm := spacings[minor_idx]
+			var minor_fade := styles[minor_idx].x / Grid.MINOR_ALPHA
 			var in_ladder := false
 			for step in ladder:
 				if is_equal_approx(minor_mm, float(step)):
 					in_ladder = true
 					break
 			harness._ok("%s %s grid spacing %.4f mm is on unit ladder and coarser than prev" % [unit_label, zname, minor_mm],
-				in_ladder and major_mm > minor_mm and minor_mm >= prev_minor and minor_fade >= 0.0 and minor_fade <= 1.0,
-				[minor_mm, major_mm, minor_fade])
+				in_ladder and spacings[minor_idx + 1] > minor_mm and minor_mm >= prev_minor
+				and minor_fade > 0.0 and minor_fade <= 1.000001,
+				[minor_mm, minor_fade])
 			prev_minor = minor_mm
 			if neg_x_mat != null:
 				var steps: Variant = neg_x_mat.get_shader_parameter("gap_steps_mm")
@@ -64,19 +69,22 @@ func run() -> void:
 					steps is PackedFloat32Array and steps.size() > 0 and is_equal_approx(steps[0], minor_mm)
 					and is_equal_approx(float(neg_x_mat.get_shader_parameter("gap_minor_fade")), minor_fade),
 					[steps, minor_mm, neg_x_mat.get_shader_parameter("gap_minor_fade"), minor_fade])
+		_grid_fade_sweep(rig, gmat, unit_label)
 
 	# Tunables: raising grid_min_px steps up the grid spacing at the same distance.
 	m.set_units("mm:0.1")
-	m.camera_rig.dist = 2.0
-	m.camera_rig.update_camera()
-	var base_minor := float(m.grid_mat.get_shader_parameter("minor_mm"))
-	m.pres.grid.grid_min_px = 80.0
-	m.pres.grid.grid_fade_range = 3.0
-	m.camera_rig.update_camera()
-	var wide_minor := float(m.grid_mat.get_shader_parameter("minor_mm"))
+	rig.dist = 2.0
+	rig.update_camera()
+	var spacings: PackedFloat32Array = gmat.get_shader_parameter("grid_spacings_mm")
+	var base_minor := spacings[_first_visible_level(gmat.get_shader_parameter("grid_styles"))]
+	var grid_layer: Grid = rig.grid
+	grid_layer.grid_min_px = 80.0
+	grid_layer.grid_fade_range = 3.0
+	rig.update_camera()
+	var wide_minor := spacings[_first_visible_level(gmat.get_shader_parameter("grid_styles"))]
 	harness._ok("grid_min_px tunable steps up spacing", wide_minor > base_minor, [base_minor, wide_minor])
-	m.pres.grid.grid_min_px = Grid.GRID_MIN_PX
-	m.pres.grid.grid_fade_range = Grid.GRID_FADE_RANGE
+	grid_layer.grid_min_px = Grid.GRID_MIN_PX
+	grid_layer.grid_fade_range = Grid.GRID_FADE_RANGE
 	m.set_units(orig_units)
 	m.camera_rig.dist = orig_dist
 	m.camera_rig.update_camera()
@@ -143,6 +151,39 @@ func run() -> void:
 	m.set_units(orig_units)
 
 
+func _first_visible_level(styles: PackedVector2Array) -> int:
+	for i in styles.size():
+		if styles[i].x > 0.0:
+			return i
+	return -1
+
+
+func _grid_fade_sweep(rig: CameraRig, mat: ShaderMaterial, label: String) -> void:
+	# Sweep 8 cm to 50 m in ~0.4% zoom increments. Compare opacity by world spacing, even across a ladder step.
+	var spacings: PackedFloat32Array = mat.get_shader_parameter("grid_spacings_mm")
+	var prev := PackedVector2Array()
+	var peak := 0.0
+	var first_level := -1
+	var steps := 1600
+	for i in steps + 1:
+		rig.dist = 0.08 * pow(50.0 / 0.08, float(i) / steps)
+		rig.update_camera()
+		var styles: PackedVector2Array = mat.get_shader_parameter("grid_styles")
+		if styles.size() != spacings.size() or mat.get_shader_parameter("grid_spacings_mm") != spacings:
+			harness._ok("%s grid maintains a style for each fixed spacing as zoom changes" % label, false, rig.dist)
+			return
+		if i == 0:
+			first_level = _first_visible_level(styles)
+		else:
+			for j in styles.size():
+				peak = maxf(peak, absf(styles[j].x - prev[j].x))
+		prev = styles
+	var last_level := _first_visible_level(prev)
+	harness._ok("%s grid opacity changes smoothly across at least two ladder steps" % label,
+		first_level >= 0 and last_level - first_level >= 2 and peak > 0.0 and peak < 0.015,
+		[peak, first_level, last_level])
+
+
 # H440: the negative axes' gaps sit at round lengths along the axis in model units, read from the pixels.
 func _gap_pixels() -> void:
 	m.set_units("mm:0.1")
@@ -161,8 +202,9 @@ func _gap_pixels() -> void:
 	var unbroken := true
 	for x in range(-150, -851, -50):
 		unbroken = unbroken and _red_at(Vector3(x, 0, 0))
+	var grid_mat := m.grid_mat
 	harness._ok("far away the negative X axis reads as one line between round metres", unbroken,
-		[m.grid_mat.get_shader_parameter("minor_mm")])
+		[grid_mat.get_shader_parameter("grid_styles")])
 
 	# 10 cm per 30 px: gaps every 10 cm, dashes between them.
 	await _look_at(Vector3(-450, 0, 0), 100.0 / 30.0)
