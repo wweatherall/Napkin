@@ -38399,6 +38399,112 @@
       "unresolved_read_paths": 0
     },
     {
+      "job": "H510",
+      "merge_date": "2026-12-12",
+      "merge_commit": "3dc373b10d7daf13668179a9584ca7bd61b4578f",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "mixed",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 45,
+        "docs/handoff/H510-feedback-bugs-1211-night.md": 36,
+        "docs/worker-feedback.md": 4,
+        "probes/H510-fit-vanish/README.md": 5,
+        "probes/H510-fit-vanish/replay.py": 34,
+        "probes/README.md": 1,
+        "viewport/camera_rig.gd": 13,
+        "viewport/history_pictures.gd": 6,
+        "viewport/main.gd": 1,
+        "viewport/profiles.gd": 34,
+        "viewport/tests/quick/arc.gd": 8,
+        "viewport/tests/quick/model_history_panel.gd": 12,
+        "viewport/tests/quick/trackpad.gd": 32,
+        "worker/plane_fit.py": 16,
+        "worker/scenario/99_fit_composite.py": 28
+      },
+      "changed_file_count": 16,
+      "lines_changed": 276,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "f94cff44-efc7-4722-af7e-4ea71498a796",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797094776.178667,
+          "ended": 1797095663.987351
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "probes/H506-face-attachment/attachment.py",
+        "probes/README.md",
+        "tools/RUN_ONE_TEST.sh",
+        "tools/SUBMIT_JOB.py",
+        "viewport/camera_rig.gd",
+        "viewport/document.gd",
+        "viewport/history_pictures.gd",
+        "viewport/keys.gd",
+        "viewport/main.gd",
+        "viewport/model_history_panel.gd",
+        "viewport/presenter.gd",
+        "viewport/profiles.gd",
+        "viewport/test_document.gd",
+        "viewport/tests/quick/arc.gd",
+        "viewport/tests/quick/line.gd",
+        "viewport/tests/quick/model_history_panel.gd",
+        "viewport/tests/quick/trackpad.gd",
+        "viewport/tests/suites/gesture.gd",
+        "worker/plane_fit.py",
+        "worker/replay.py",
+        "worker/scenario/99_face_attachment.py",
+        "worker/scenario/99_fit_composite.py",
+        "worker/scenario/99_polygon.py",
+        "worker/test_undo_untouched.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 13,
+          "unique": 1452,
+          "repeated": 30
+        },
+        "tests": {
+          "files": 10,
+          "unique": 536,
+          "repeated": 6
+        },
+        "docs": {
+          "files": 1,
+          "unique": 45,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 431,
+      "searches_with_unattributed_output": 73,
+      "tokens_before_first_edit": 896815,
+      "tokens_total": 13257435,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 55,
+        "search": 99,
+        "edit": 43,
+        "other": 113
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
       "job": "H511",
       "merge_date": "2026-12-12",
       "merge_commit": "f10cf94d92a448cb358ea08b83be531086af440a",
