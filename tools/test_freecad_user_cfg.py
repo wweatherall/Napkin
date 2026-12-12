@@ -60,15 +60,18 @@ check("both Godot launch paths use the config argument list",
 DRIVER = '''
 extends SceneTree
 
+class TestDoc extends RefCounted:
+	var out_dir := ""
+
 class TestWindow extends Node:
 	var test_mode := true
-	var out_dir := ""
+	var doc := TestDoc.new()   # worker_process reads m.doc.out_dir (H479)
 	var client: Node
 
 func _initialize() -> void:
 	var folder := OS.get_environment("TESTDIR")
 	var window := TestWindow.new()
-	window.out_dir = folder
+	window.doc.out_dir = folder
 	var worker = load("res://worker_process.gd").new(window)
 	worker.worker_log = folder.path_join("worker.log")
 	var source := folder.path_join("source.cfg")
