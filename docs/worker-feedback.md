@@ -1058,3 +1058,7 @@
 ### 2026-12-11 18:15 — H485 (claude, 027277cd-8fd1-45b5-bee3-d4e4aa6236d6, first submit)
 - **How was working on this job in our code base?** Brief was clear; a bare Presenter in fit_detach_demo leaked the new child node, which the parse check caught: a note that presenters are made outside main would help.
 - **Any improvements you can think of?** parsecheck's failure line only names the scene; printing the leaked resource (--verbose) would save a step.
+
+### 2026-12-11 18:50 — H499 (claude, f4b65a1c-46db-4c0c-b47b-2219f467b6f4, first submit)
+- **How was working on this job in our code base?** The brief was clear and the five items were independent. The one decision was how to find a dependency's merge commit: I used the branch name in the merge subject (/h485-). A note on where Waits survives after resolving would help.
+- **Any improvements you can think of?** A tools test for the claim path (a fork predating a dependency) would catch stale-fork regressions; I only smoke-tested sync_to_dependencies by hand.
