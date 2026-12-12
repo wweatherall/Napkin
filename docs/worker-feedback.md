@@ -1089,3 +1089,7 @@
 ### 2026-12-11 19:54 — H494 (claude, bad6f233-a861-4117-876f-a15f18536537, first submit)
 - **How was working on this job in our code base?** The brief was clear, and H493's response showed how to count and what to compare. Comparing old and new took most of the effort.
 - **Any improvements you can think of?** A tool that runs a scenario list on two commits and compares every object property afterwards would serve H495-H497: matching pass counts can hide a changed model. The scenarios have no make_unique on a polar row.
+
+### 2026-12-11 21:02 — H495 (claude, 015e7c5f-2aeb-4fe3-b0e0-1c43b29fa874, first submit)
+- **How was working on this job in our code base?** The brief was clear, and H494's response said what to compare. The edit was small; proving the same behaviour took most of the time. Comparing the old commit with itself was what showed that 7 differences were noise.
+- **Any improvements you can think of?** Use probes/H495-compare-commits/compare.py for H496 and H497, and always run old against old as a control. Polar rows need a job of their own: delete and make_unique are both wrong there, and no scenario covers either.
