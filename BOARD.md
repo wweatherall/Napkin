@@ -88,7 +88,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H489 | medium | **Ready** | Window cleanup 4, P5: drafts leave presenter.gd | [H489](docs/handoff/H489-presenter-p5-drafts.md) |  |
+| H489 | medium | In progress (claude since 20:25) | Window cleanup 4, P5: drafts leave presenter.gd | [H489](docs/handoff/H489-presenter-p5-drafts.md) |  |
 | H490 | large | Queued | Window cleanup 4, P6: boards and states leave presenter.gd, the ordered answer path in one body | [H490](docs/handoff/H490-presenter-p6-board-view.md) | H489 |
 | H491 | medium | Queued | Window cleanup 4, P7: presenter.gd becomes the composition root, its forwarders retire | [H491](docs/handoff/H491-presenter-p7-composition-root.md) | H490 |
 | H495 | large | **Ready** | Worker kinds, column 4: a board answers how it is deleted | [H495](docs/handoff/H495-kinds-col4-delete.md) |  |

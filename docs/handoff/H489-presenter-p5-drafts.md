@@ -1,6 +1,6 @@
 ### H489 — Window cleanup 4, P5: drafts leave presenter.gd
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: queued (after H488) | For: medium
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: medium
 
 Kind: refactor
 Brief effort: files_read=1 questions=0 revisions=0 full=false
