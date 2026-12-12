@@ -1075,3 +1075,7 @@
 ### 2026-12-11 19:23 — H487 (claude, 7245e608-1ef0-49e1-8791-9d68a0470d84, first submit)
 - **How was working on this job in our code base?** Parse gate counts Godot's 'resources still in use at exit' as a parse failure; it fired when presenter.gd lost its only use of a static (took long to bisect). Worker half of quick ran past the 10 min cap once under load.
 - **Any improvements you can think of?** Have parsecheck.sh print which static or const went unused, or ignore the exit-leak warning; the leak message gave no hint.
+
+### 2026-12-11 19:38 — H488 (claude, 5465a7c4-4fe7-4454-a83f-8fb2075a304a, first submit)
+- **How was working on this job in our code base?** Brief was clear; the grid.gd pattern from H487 made this quick. Recorded suites not run.
+- **Any improvements you can think of?** Handoff doc location and Response format are only discoverable by reading a past branch; a template in BOARD.md would save a few steps.
