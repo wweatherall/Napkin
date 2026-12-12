@@ -37352,6 +37352,114 @@
       "unresolved_read_paths": 1
     },
     {
+      "job": "H497",
+      "merge_date": "2026-12-12",
+      "merge_commit": "223e8e1f99ff872078b682be48cea90144b09698",
+      "agent": "claude",
+      "model": "claude-opus-5-5",
+      "kind": "mixed",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/follow-ups.md": 1,
+        "docs/handoff-archive.md": 49,
+        "docs/handoff/H497-kinds-col5-naming.md": 26,
+        "docs/proposals/worker-kinds.md": 2,
+        "docs/worker-feedback.md": 3,
+        "probes/H495-compare-commits/README.md": 6,
+        "probes/H495-compare-commits/compare.py": 13,
+        "probes/H495-compare-commits/feature_cases.py": 3,
+        "probes/H495-compare-commits/shown_cases.py": 140,
+        "probes/README.md": 2,
+        "worker/CLAUDE.md": 2,
+        "worker/board_kinds.py": 95,
+        "worker/board_steps.py": 2,
+        "worker/export.py": 17,
+        "worker/model.py": 2,
+        "worker/naming.py": 40,
+        "worker/object_properties.py": 233,
+        "worker/rows.py": 4,
+        "worker/test_board_kinds.py": 49,
+        "worker/visibility.py": 22
+      },
+      "changed_file_count": 21,
+      "lines_changed": 712,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "54ca9e7f-3a76-4a77-b806-bdbd59572b32",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797089032.153225,
+          "ended": 1797091415.55231
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/proposals/worker-kinds.md",
+        "docs/testing.md",
+        "probes/H495-compare-commits/README.md",
+        "probes/H495-compare-commits/compare.py",
+        "probes/H495-compare-commits/delete_cases.py",
+        "probes/H495-compare-commits/dump.py",
+        "probes/H495-compare-commits/feature_cases.py",
+        "tools/COMPARE_TEST_SUITES.py",
+        "tools/RUN_ONE_TEST.sh",
+        "tools/TEST_YOUR_CODE_THOROUGHLY.sh",
+        "tools/compare_suites.py",
+        "tools/fulltest.sh",
+        "worker/board_kinds.py",
+        "worker/export.py",
+        "worker/naming.py",
+        "worker/object_properties.py",
+        "worker/rows.py",
+        "worker/serve.py",
+        "worker/session.py",
+        "worker/test_board_kinds.py",
+        "worker/visibility.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 17,
+          "unique": 3398,
+          "repeated": 2066
+        },
+        "tests": {
+          "files": 1,
+          "unique": 280,
+          "repeated": 280
+        },
+        "docs": {
+          "files": 3,
+          "unique": 106,
+          "repeated": 5
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 398,
+      "searches_with_unattributed_output": 52,
+      "tokens_before_first_edit": 878575,
+      "tokens_total": 6028157,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 62,
+        "search": 52,
+        "edit": 19,
+        "other": 263
+      },
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
       "job": "H498",
       "merge_date": "2026-12-11",
       "merge_commit": "44958297f588e408a39204c36c2bca3b88ee4935",

@@ -1,1 +1,16 @@
-{}
+{
+ "worker/model.py": {
+  "changed_with": {
+   "viewport/tools/push_tool.gd": 1,
+   "worker/board_kinds.py": 2,
+   "worker/move.py": 1,
+   "worker/rows.py": 1,
+   "worker/test_board_kinds.py": 2
+  },
+  "missed_in": [
+   "H503",
+   "H506",
+   "H497"
+  ]
+ }
+}
