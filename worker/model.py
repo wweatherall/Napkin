@@ -1044,7 +1044,7 @@ class Model(*action_mixins()):
         bid = op["body"]
         ref = self.board(self.body(bid))
         definition = ref.definition
-        if ref.kind not in ("body", "link") or linear_row_of(definition) is not None:
+        if not ref.shown.steps_back or linear_row_of(definition) is not None:
             raise OpError(f"{board_label(bid)}'s shape comes from a row or a mirror: step back on the board it copies",
                           about=[bid])
         chain = shape_chain(definition)

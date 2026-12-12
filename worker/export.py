@@ -12,7 +12,7 @@ import os
 import re
 import struct
 import materials as wood
-from board_kinds import BoardRef, row_kind
+from board_kinds import BoardRef, is_board, is_outside_feature, is_row_host, row_answers
 from common import HERE, V, is_line
 from naming import rolled_back
 
@@ -325,7 +325,7 @@ def ghost_mesh_file(bid, obj, model, outdir):
     in the Body while Tip is earlier (probes/H405-board-history.py), in the world, written like a board's file but
     with no corners (nothing snaps to a ghost). "" when the board is at its last step."""
     ref = model.board(obj)
-    if ref.kind not in ("body", "link"):
+    if not ref.shown.steps_back:
         return ""
     later = [f for f in rolled_back(ref.definition) if f.isValid() and not f.Shape.isNull()]
     folder = os.path.join(outdir, "meshes")
@@ -475,15 +475,12 @@ def drawing_sources(doc):
     """Visible document objects to project on a TechDraw page (standalone bodies + LinearPattern hosts + Draft Link Arrays)."""
     out = []
     for o in doc.Objects:
-        role = getattr(o, "SSRole", None)
-        if role == "body" and not getattr(o, "SSHidden", False) and getattr(o, "Visibility", True):
-            if BoardRef(None, o).outside_tip is None:
+        if not getattr(o, "Visibility", True):
+            continue
+        if is_board(o):
+            if not getattr(o, "SSHidden", False) and BoardRef(None, o).outside_tip is None:
                 out.append(o)
-        elif role == "outside-feature" and getattr(o, "Visibility", True):
-            out.append(o)
-        elif role == "pattern-host" and getattr(o, "Visibility", True):
-            out.append(o)
-        elif row_kind(o) in ("ortho", "point", "polar_link") and getattr(o, "Visibility", True):
+        elif is_outside_feature(o) or is_row_host(o) or row_answers(o).is_link_array:
             out.append(o)
     return out
 

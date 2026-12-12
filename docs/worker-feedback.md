@@ -1133,3 +1133,6 @@
 ### 2026-12-12 09:36 — H506 (claude, 10fc089f-8c95-4b43-aa68-3286d38ced2e, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** Brief was clear; Codex's uncommitted work was nearly complete, so the job was verify, commit, submit. Its response had unfilled {commit}/{viewport} placeholders.
 - **Any improvements you can think of?** A resumed job could say whether the last scratch quick log matches the working tree. A stale codex process blocked submit; the handoff could mention it. board_history flaked once under load 90.
+### 2026-12-12 10:03 — H497 (claude, 54ca9e7f-3a76-4a77-b806-bdbd59572b32, first submit)
+- **How was working on this job in our code base?** The brief was clear and its reading path was enough. The order of the columns helped: H496's shared questions covered half of this one.
+- **Any improvements you can think of?** The brief's grep misses 'ref.kind in (...)' tests; five of those asked one question in four files. Add 'kind in (' to it for any later job.
