@@ -88,8 +88,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H484 | small | **Done**: for review (claude) | Worker feedback digest: 14 entries | [H484](docs/handoff/H484-feedback-digest.md) |  |
-| H485 | small | In progress (claude since 18:02) | Window cleanup 4, P1: history pictures leave presenter.gd | [H485](docs/handoff/H485-presenter-p1-history-pictures.md) |  |
+| H485 | small | **Done**: for review (claude) | Window cleanup 4, P1: history pictures leave presenter.gd | [H485](docs/handoff/H485-presenter-p1-history-pictures.md) |  |
 | H486 | small | Queued | Window cleanup 4, P2: guides leave presenter.gd | [H486](docs/handoff/H486-presenter-p2-guides.md) | H485 |
 | H487 | small | Queued | Window cleanup 4, P3: the grid and axes leave presenter.gd | [H487](docs/handoff/H487-presenter-p3-grid.md) | H486 |
 | H488 | small | Queued | Window cleanup 4, P4: ghosts and cuts leave presenter.gd | [H488](docs/handoff/H488-presenter-p4-ghosts-cuts.md) | H487 |
@@ -101,8 +100,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H495 | large | Queued | Worker kinds, column 4: a board answers how it is deleted | [H495](docs/handoff/H495-kinds-col4-delete.md) | H494 |
 | H496 | large | Queued | Worker kinds, column 6: push, fillet and plane fit ask where a feature goes | [H496](docs/handoff/H496-kinds-col6-feature-target.md) | H495 |
 | H497 | large | Queued | Worker kinds, column 5: naming, Properties, export and visibility ask how a board is shown | [H497](docs/handoff/H497-kinds-col5-naming.md) | H496 |
-| H-new-1 | small | **Ready** | Growing a row of Draft Points: `p` is undefined, so it most likely fails | [H-new-1](docs/handoff/H-new-1-draft-point-row-grow.md) |  |
-| H-new-2 | small | **Ready** | Tooling: four fixes from H484's digest | [H-new-2](docs/handoff/H-new-2-tooling-from-h484.md) |  |
 
 <!-- end of job table -->
 
