@@ -1690,8 +1690,12 @@ def digest_brief(jid, keys, date, mismatch_groups=(), bundle_names=(), answers=N
         listed += "\n".join(BUNDLE_KEY_PREFIX + name for name in bundle_names)
         extra_requests += (
             f"{next_step}. Read each listed William feedback bundle with "
-            "`python3 tools/READ_WILLIAMS_FEEDBACK.py \"<name>\"`, reproduce it, make the P22 fix if it is one, "
-            "else write a To-do (`python3 tools/RECORD_A_DECISION.py`) and ask William (`python3 tools/job.py wait`).\n"
+            "`python3 tools/READ_WILLIAMS_FEEDBACK.py \"<name>\"`, reproduce it, and act on every one (P107: William's "
+            "feedback becomes work, never a question whether to do it): make the P22 fix if it is one; else write a job "
+            "brief for it (`docs/handoff/H-new-N-<slug>.md`, BOARD.md's template, ready to run; bundles about one thing "
+            "share a brief); only where it is unclear what he wants, a To-do for him naming the one question "
+            "(`python3 tools/RECORD_A_DECISION.py`). A question he asks in a bundle (\"why...?\") gets its answer in "
+            "your response. List each bundle with what it became.\n"
         )
     return f"""### {jid} — Worker feedback digest: {count} entries
 
