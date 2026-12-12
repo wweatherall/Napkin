@@ -12,7 +12,7 @@ TechDraw page on a throwaway copy today), H520 (3D print opens the slicer the sa
 
 Touches: worker/session.py, worker/export.py, worker/serve.py, docs/protocol.md, viewport/menus.gd, viewport/main.gd, viewport/document.gd, viewport/save_prompts.gd, worker/journal_file.py,
 viewport/icons/build_icons.py, viewport/icons/, viewport/test_tools.gd, viewport/tests/quick/, worker/test_native.py,
-worker/CLAUDE.md, viewport/CLAUDE.md, tools/protocol_map.py, worker/test_export.py (not worker/test_scenario.py: the scenarios don't make plans; not worker/test_link_composite.py: untouched)
+worker/CLAUDE.md, viewport/CLAUDE.md, tools/protocol_map.py, worker/test_export.py, viewport/test_document.gd (not worker/test_drawing.py, worker/test_drawing_ids.py, worker/test_properties.py: journal_file.py only learns to skip TechDraw objects; not worker/test_scenario.py: the scenarios don't make plans; not worker/test_link_composite.py: untouched)
 
 Request:
 1. A new Export item, "Plans in FreeCAD" (after "Drawing and cut list"; its own icon from `build_icons.py`; tip: "Plans in
