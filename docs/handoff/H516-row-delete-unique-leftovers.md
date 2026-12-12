@@ -1,6 +1,6 @@
 ### H516 — Rows: the Delete, Make Unique and fit bugs the worker-kinds comparisons found
 
-Author: opus-integrator | Date: 2026-12-12 | Status: open | For: medium
+Author: opus-integrator | Date: 2026-12-12 | Status: answered | For: medium
 
 Kind: bug
 Brief effort: files_read=3 questions=0 revisions=0 full=false
@@ -41,3 +41,45 @@ What can fail:
 - Scenario steps for each fixed case, so they stay fixed.
 
 Result line: each case, wrong before and right after (or why left), and the comparison for the other kinds.
+
+Response — codex-coder, 2026-12-12:
+
+Branch `codex/h516-row-delete-unique-leftovers`, tested commit `5c9bdf80` against claim `878814f1`.
+
+1. A middle delete in a linear /3 row moved survivors in Extent mode. The same delete now leaves the three native
+   solids at X = 200, 300 and 350 mm. The pattern uses Spacing with a 100 mm gap over the deleted copy.
+2. After deleting the source of a linear or ortho row, the edited copy used to return to its original 9,600 mm³.
+   Rebasing the outside edit with the host keeps the cut at 9,420 mm³ and the pull at 9,780 mm³ in their original positions.
+3. Whole-row Make Unique used to stop at “unknown body 'b2'”. All four boards now become independent in place,
+   in either selection order, for both linear and ortho rows.
+4. Deleting the source in a two-board ortho row used to drop its partner. The partner and every later board now stay
+   in place. Napkin records the individual removal in the station data of the shared Draft array, as H503 did.
+5. Detach from a PolarPattern is reproduced and deferred. Four pattern occurrences remain, the detached link has
+   four native solids, an extra `b_4` appears, and two later boards move.
+6. Fitting from either native pattern used to fail with “Could not make a solid for this fit”. It now asks the user
+   to make the row copy unique first. Fitting a separate board to a pattern copy still works in the comparison cases.
+7. A PolarPattern outside cut or pull now uses a native feature after the pattern. The picked solid alone changes,
+   and its reported shape keeps the edit after the source is deleted and the file is reopened.
+
+The clean quick gate passed 1,286 viewport checks and all selected feature suites, including 2,809 scenario checks.
+The placement probe passed all 160 cases, and eight H516 outside-edit and fit probes passed. In a separate check,
+undoing just the source deletion retained the pre-existing cut or pull in all six combinations.
+
+H495 compared 234 delete and 500 feature cases plus the draft array suite. Native differences were confined to 33
+source/partner deletion cases in linear or ortho rows and 26 cases covering outside PolarPattern edits or the fit refusal.
+The draft array suite matched in all 29 recorded calls. The existing mirror placement failures in the H503 probe
+reproduced on both commits.
+
+Changed from the brief: `worker/model.py` now reads linear gaps according to the native pattern mode; the shared reader
+must agree with FreeCAD when a saved pattern carries stale Spacings in Extent mode.
+
+Changed from the brief: `worker/CLAUDE.md` records native outside pushes on PolarPattern and the feature-target method name;
+the guide described the worker path this job changed.
+
+Behaviour choices: refuse a fit from a LinearPattern or PolarPattern copy with a Make Unique instruction; G10 and I34.
+
+Follow-up: make PolarPattern detach link to a live single-board definition. Reducing Occurrences alone still leaves
+the detached link pointing at a multi-solid Body. Preserve the copy's angle, outside edits and live stock relationship
+when handing a slot over to that link (G04).
+
+Result: 5c9bdf80; clean quick gate, placement/undo/reopen probes and H495 comparison; six row cases fixed and PolarPattern detach reproduced for follow-up
