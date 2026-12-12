@@ -88,6 +88,10 @@ try:
     path = (r or {}).get("path", "")
     check("whole model: the file is written into the output folder, named after the model",
           r and r["ok"] and path == os.path.join(out, "print_me.3mf") and os.path.exists(path), r)
+    ticks = [m for m in w.extra if m.get("cmd") == "export_progress" and m.get("what") == "3mf"]
+    w.extra[:] = [m for m in w.extra if m not in ticks]
+    check("the 3MF reports each board before it's meshed (H521): done 0, 1, 2 of 3",
+          [(t["done"], t["total"]) for t in ticks] == [(0, 3), (1, 3), (2, 3)], ticks)
     unit, vols = read_3mf(path) if os.path.exists(path) else (None, [])
     check("it is in millimetres", unit == "millimeter", unit)
     check("every board is its own object, the linked copy included", len(vols) == len(boards) == r["objects"] == 3, (boards, vols))
@@ -136,6 +140,10 @@ try:
     check("web model: a folder named after the model with model.glb and index.html",
           rw and rw["ok"] and folder == os.path.join(out, "print_me_web")
           and os.path.exists(os.path.join(folder, "model.glb")) and os.path.exists(os.path.join(folder, "index.html")), rw)
+    ticks = [m for m in w.extra if m.get("cmd") == "export_progress" and m.get("what") == "web"]
+    w.extra[:] = [m for m in w.extra if m not in ticks]
+    check("the browser model reports each board meshed (H521): the last one is 3 of 3",
+          [(t["done"], t["total"]) for t in ticks] == [(1, 3), (2, 3), (3, 3)], ticks)
     nodes, lo, hi = read_glb(os.path.join(folder, "model.glb"))
     check("the glb has one node per board", nodes == len(boards) == rw["objects"], (nodes, boards))
     # b1 300x100x18 at the origin, b2 its copy 150 mm along Y, b3 120x100x18 at y=400: metres, Y up (z -> y, y -> -z)
@@ -146,6 +154,7 @@ try:
     check("the page carries its viewer and the model inline, and fetches nothing from the web",
           "customElements.define" in page and "<model-viewer" in page and "atob(" in page
           and not re.search(r'(src|href)="https?:', page), len(page))
+    check("the page says Loading… until the model appears", 'id="wait">Loading…' in page and '"load"' in page)
     check("the viewer's licence is copied in", os.path.exists(os.path.join(folder, "LICENSE-model-viewer.txt")))
 
     glb = os.path.join(out, "model.glb")

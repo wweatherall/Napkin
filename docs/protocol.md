@@ -56,6 +56,7 @@ Examples are illustrative JSON lines. Timing values, paths, IDs and hashes vary.
 | `quit` | `cmd: text`, `seq?: number or null` | `cmd: text`, `ok: bool`, `seq: number or null`, `saved: list`, `failed: list`, `stopped: bool` |
 | `focus` (event) | — | `cmd: text`, `ok: bool`, `model: text` |
 | `outside_save` (event) | — | `cmd: text`, `ok: bool`, `model: text`, `rev: number or null`, `unsaved: bool` |
+| `export_progress` (event) | — | `cmd: text`, `ok: bool`, `what: text`, `done: number`, `total: number` |
 | `saved` (event) | — | `cmd: text`, `ok: bool`, `model: text`, `rev: number` |
 | `save_failed` (event) | — | `cmd: text`, `ok: bool`, `model: text`, `rev: number`, `error: text` |
 | `save_check` (event) | — | `cmd: text`, `ok: bool`, `model: text`, `rev: number`, `differences: list`, `ms: number or null` |
@@ -78,7 +79,7 @@ Request: `cmd: "hello"`, `seq?`. Success: `ok: true`, `cmd: "hello"`, `seq` (ech
 
 ```json
 {"cmd":"hello"}
-{"ok":true,"cmd":"hello","seq":null,"app":"napkin","protocol":69,"worker":"0123456789abcdef0123456789abcdef","pid":1234,"facts":{"display_formats":[{"id":"mm","label":"Metric — mm","unit":"mm","default":"0.1","precisions":["1","0.1","0.01"]}],"length_units_mm":{"mm":1.0,"in":25.4},"length_unit_symbols":{"\"":"in"},"length_functions":["sqrt"],"length_constants":["pi"],"polygon_sides":{"min":3,"max":64},"geometry_tolerance_mm":0.001},"messages":{"requests":{"hello":{"cmd":"text","seq":"?number|null"}}},"op_contracts":{"rect":{"creates":["id"],"refers_to":["plane.on.body"]}},"profiles":{"cove":[{"arc":{"c":[0,0],"r":1,"a0":0,"a1":90}}]},"holes":{"screws":[{"name":"#8","clearance":4.4,"head":8.1}],"angles":[82,90],"counterbore_depth":6,"custom_diameter":6,"blind_depth":20,"default":"#8"}}
+{"ok":true,"cmd":"hello","seq":null,"app":"napkin","protocol":70,"worker":"0123456789abcdef0123456789abcdef","pid":1234,"facts":{"display_formats":[{"id":"mm","label":"Metric — mm","unit":"mm","default":"0.1","precisions":["1","0.1","0.01"]}],"length_units_mm":{"mm":1.0,"in":25.4},"length_unit_symbols":{"\"":"in"},"length_functions":["sqrt"],"length_constants":["pi"],"polygon_sides":{"min":3,"max":64},"geometry_tolerance_mm":0.001},"messages":{"requests":{"hello":{"cmd":"text","seq":"?number|null"}}},"op_contracts":{"rect":{"creates":["id"],"refers_to":["plane.on.body"]}},"profiles":{"cove":[{"arc":{"c":[0,0],"r":1,"a0":0,"a1":90}}]},"holes":{"screws":[{"name":"#8","clearance":4.4,"head":8.1}],"angles":[82,90],"counterbore_depth":6,"custom_diameter":6,"blind_depth":20,"default":"#8"}}
 ```
 
 Producer/consumer: [worker/serve.py](../worker/serve.py):`on_hello`, `worker_identity`; [viewport/worker_process.gd](../viewport/worker_process.gd):`probe_worker` (`hello`, `worker_of`); [viewport/main.gd](../viewport/main.gd):`_on_hello`; [viewport/units.gd](../viewport/units.gd):`set_facts`. Probing uses a separate short-lived connection.
@@ -249,10 +250,11 @@ Each row is an independent request/reply example, not one stream after bye. Save
 
 Producer: [worker/serve.py](../worker/serve.py):`on_flush`, `on_bye`, `on_quit`, `save_pending`, `let_go`, `release`. Consumer: closing a window (`save_prompts.gd:request_close`, `document.gd:begin_close`) waits for the sync in flight, sends `flush` with its `model`, and closes on an ok answer with the latest revision saved; otherwise it asks Retry / Close without saving / Cancel (I55; no answer in `CLOSE_WAIT_S` asks too). Then [viewport/worker_process.gd](../viewport/worker_process.gd):`shutdown_worker` sends bye for a shared worker (waits up to 4 s) or quit for a private worker (then kills if still running); `document.gd:on_flush_reply` takes flush's answers; [worker/test_serve.py](../worker/test_serve.py) uses flush and checks lifecycle behaviour. `worker_client.gd:dispatch_reply` routes flush replies to `document.gd:on_flush_reply`. It ignores successful bye and quit replies and passes their errors to the status line.
 
-### `saved`, `save_failed`, `save_check`, `outside_save` and `focus` events
+### `saved`, `save_failed`, `save_check`, `outside_save`, `focus` and `export_progress` events
 
-All five are unsolicited, worker → window only; there is no matching request or `seq`.
+All six are unsolicited, worker → window only; there is no matching request or `seq`.
 
+- `export_progress` (protocol 70, H521): `ok: true`, `cmd: "export_progress"`, `what: "3mf" | "web" | "glb"`, `done`, `total` (boards meshed so far, of all), sent to the window that asked while `export_3mf`, `export_web` or `export_glb` runs, before its reply. The window's status bar shows it as an amber bar.
 - `saved`: `ok: true`, `cmd: "saved"`, `model: absolute string`, `rev: integer`, sent only to the owner after successful pending save (drives the viewport's quiet 'Saved' indicator, Q22).
 
 ```json

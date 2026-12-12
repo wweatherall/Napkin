@@ -108,6 +108,35 @@ func _check_export() -> void:
 		_has_icon("webmodel"))
 	check("3D print has its icon in light and dark",
 		_has_icon("print3d"))
+	_check_working_cue()
+
+
+func _check_working_cue() -> void:
+	"""H521: an export's line is amber with a bar until it ends; a sync's confirmation waits, a failure is red."""
+	var Status := preload("res://status.gd")
+	var Palette := preload("res://palette.gd")
+	var st := Status.new()
+	var label := st.create_label()
+	var bar := st.create_bar()
+	var flips := []
+	st.working_changed.connect(func(on: bool): flips.append(on))
+	st.export_working("Making the 3MF: board 1 of 4…", 0.25)
+	check("an export shows its line in amber with a bar at its fraction",
+		label.text.begins_with("Making the 3MF") and label.get_theme_color("font_color") == Palette.STATUS_WAITING
+		and bar.visible and not bar.indeterminate and bar.value == 0.25 and flips == [true], [label.text, bar.value, flips])
+	st.export_working("Making the drawing…")
+	check("a length it can't know slides the bar", bar.indeterminate and bar.visible)
+	st.confirmed("✓ FreeCAD confirmed")
+	check("a sync's confirmation doesn't replace the export's line", label.text == "Making the drawing…" and flips == [true], label.text)
+	st.export_done("✓ done")
+	check("done is the usual green status, the bar and the cue gone",
+		label.text == "✓ done" and label.get_theme_color("font_color") == Palette.STATUS_CONFIRMED and not bar.visible and flips == [true, false])
+	st.export_working("Rendering…")
+	st.export_failed("✗ Render: no boards")
+	check("a failure says why in red and ends the cue",
+		label.text == "✗ Render: no boards" and label.get_theme_color("font_color") == Palette.STATUS_ERROR and not bar.visible and not st.working)
+	bar.free()
+	label.free()
 
 
 # An icon in light and dark: imported (the built app holds only imported resources) or a plain file (a checkout

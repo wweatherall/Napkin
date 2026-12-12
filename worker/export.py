@@ -377,8 +377,11 @@ def board_mesh_file(bid, obj, model, outdir, *, ws=None, fp=None):
     return name
 
 
-def write_glb(model, path):
-    """Every shown board to a glb, whole or not at all. Returns how many boards are in it."""
+def write_glb(model, path, progress=None):
+    """Every shown board to a glb, whole or not at all. Returns how many boards are in it. `progress(done, total)` is
+    called after each board is meshed (H521)."""
+    total = sum(1 for o in model.bodies().values() if not getattr(o, "SSHidden", False))
+    done = 0
     bin_parts, accessors, views, meshes, nodes, mats = [], [], [], [], [], []
     mat_index = {}
     offset = 0
@@ -395,6 +398,9 @@ def write_glb(model, path):
         if getattr(obj, "SSHidden", False):
             continue                                  # hidden boards stay out of renders (T28, I37)
         mesh = mesh_of(bid, obj, model)
+        done += 1
+        if progress:
+            progress(done, total)
         if mesh is None:
             continue
         pdata, ndata, count, lo, hi = mesh
@@ -501,11 +507,11 @@ def print_file_name(model_path, outdir):
     return os.path.join(outdir, name + ".3mf")
 
 
-def write_3mf(model, path, targets=None):
+def write_3mf(model, path, targets=None, progress=None):
     """The boards' world solids as a 3MF in millimetres, each board its own object (H507). `targets` are board IDs
     (None or empty: every board that isn't hidden). Meshes live in a throwaway document, so the model, its history
     and its save state stay as they were. The model sits on the bed's centre: its footprint centred on the origin at X and Y,
-    its lowest point at Z = 0, the boards' relative positions unchanged (H520). Returns [{"body", "volume_mm3" (the solid's), "mesh_mm3"}]."""
+    its lowest point at Z = 0, the boards' relative positions unchanged (H520). `progress(done, total)` is called after each board (H521). Returns [{"body", "volume_mm3" (the solid's), "mesh_mm3"}]."""
     import Mesh
     import MeshPart
     wanted = list(targets or [])
@@ -516,7 +522,9 @@ def write_3mf(model, path, targets=None):
     made = []
     try:
         feats = []
-        for bid, obj in chosen:
+        for n, (bid, obj) in enumerate(chosen, 1):
+            if progress:
+                progress(n - 1, len(chosen))
             ws = model.world_shape(obj)
             if ws is None or ws.isNull() or not ws.Solids:
                 continue
@@ -548,7 +556,7 @@ def write_3mf(model, path, targets=None):
 WEB_VIEWER = os.path.join(HERE, "web_viewer", "model-viewer.min.js")    # Google's <model-viewer> (Apache-2.0), kept in the repo
 
 
-def write_web_model(model, folder, title):
+def write_web_model(model, folder, title, progress=None):
     """A folder with model.glb (write_glb: the boards, their wood colours) and an index.html that shows it: orbit, zoom.
     Works offline from file://: Chrome refuses module scripts and fetches from file://, so index.html carries the viewer's
     script and the model inline; model.glb stays beside it for anything else. Returns the number of boards in the glb."""
@@ -556,7 +564,7 @@ def write_web_model(model, folder, title):
     import html
     os.makedirs(folder, exist_ok=True)
     glb = os.path.join(folder, "model.glb")
-    count = write_glb(model, glb)
+    count = write_glb(model, glb, progress)
     if not count:
         raise ValueError("no boards to show")
     data = open(glb, "rb").read()
@@ -577,14 +585,17 @@ _WEB_PAGE = """<!doctype html>
 <title>{title}</title>
 <style>html,body{margin:0;height:100%;background:#eceae4;font:14px -apple-system,sans-serif;color:#2d3037}
 model-viewer{width:100%;height:100%;--poster-color:transparent}
-p{position:fixed;left:12px;bottom:10px;margin:0;opacity:.7}</style></head><body>
+p{position:fixed;left:12px;bottom:10px;margin:0;opacity:.7}
+#wait{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;color:#b87300;pointer-events:none}</style></head><body>
 <model-viewer id="m" alt="{title}" camera-controls touch-action="pan-y" shadow-intensity="1" exposure="1"
   environment-image="neutral" interaction-prompt="none"></model-viewer>
+<div id="wait">Loading…</div>
 <p>{title}: {count}. Drag to orbit, scroll to zoom, shift-drag to pan.</p>
 <script type="module">{script}</script>
 <script type="module">
 const b = Uint8Array.from(atob("{glb}"), c => c.charCodeAt(0));
 document.getElementById("m").src = URL.createObjectURL(new Blob([b], {type: "model/gltf-binary"}));
+document.getElementById("m").addEventListener("load", () => document.getElementById("wait").remove());
 </script></body></html>
 """
 

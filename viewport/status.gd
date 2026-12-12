@@ -9,9 +9,12 @@ const Document := preload("res://document.gd")
 const Palette := preload("res://palette.gd")
 
 enum Tone { QUIET, WAITING, CONFIRMED, ERROR, INHERIT }
+signal working_changed(on: bool)   # an export started or ended: the Export button's face follows (H521)
 enum Activity { NONE, CLOSING_SAVE, LENGTH }
 
 var label: Label
+var bar: ProgressBar                # beside the line while an export runs; indeterminate when its length can't be known
+var working := false                # an export is running: quiet and confirmed lines wait, errors still show
 var _activity := Activity.NONE
 var _shown_action_notes := {}       # an action's note appears once per open model (H394)
 
@@ -23,6 +26,50 @@ func create_label() -> Label:
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.clip_text = true
 	return label
+
+
+func create_bar() -> ProgressBar:
+	bar = ProgressBar.new()
+	bar.custom_minimum_size = Vector2(110, 8)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.show_percentage = false
+	bar.max_value = 1.0
+	bar.visible = false
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Palette.STATUS_WAITING
+	bar.add_theme_stylebox_override("fill", fill)
+	return bar
+
+
+func export_working(text: String, fraction := -1.0) -> void:
+	"""An export is running (H521): amber line and bar; fraction < 0 means its length can't be known (the bar slides
+	back and forth, never a made-up percentage). The Export button's face stays amber until export_done / export_failed."""
+	var was := working
+	working = true
+	_activity = Activity.NONE
+	label.text = text
+	label.add_theme_color_override("font_color", Palette.STATUS_WAITING)
+	bar.visible = true
+	bar.indeterminate = fraction < 0.0
+	if fraction >= 0.0: bar.value = clampf(fraction, 0.0, 1.0)
+	if not was: working_changed.emit(true)
+
+
+func export_done(text: String) -> void:
+	_end_working()
+	_show(text, Tone.CONFIRMED)
+
+
+func export_failed(text: String) -> void:
+	_end_working()
+	_show(text, Tone.ERROR)
+
+
+func _end_working() -> void:
+	var was := working
+	working = false
+	if bar != null: bar.visible = false
+	if was: working_changed.emit(false)
 
 
 func quiet(text: String) -> void:
@@ -109,6 +156,7 @@ func drawing(text: String) -> void:
 
 
 func _show(text: String, tone: Tone, activity := Activity.NONE) -> void:
+	if working and tone != Tone.ERROR and tone != Tone.INHERIT: return     # the export's line stays amber until it ends
 	_activity = activity
 	label.text = text
 	match tone:

@@ -179,17 +179,31 @@ func print_3d() -> void:
 	var ids := _solid_targets()
 	m.client.reply_handlers["export_3mf"] = _on_print_reply
 	m.client.send({"cmd": "export_3mf", "model": _document.model_path, "outdir": _document.out_dir, "targets": ids})
-	m.status.drawing("… making the 3MF")
+	_status.export_working("Making the 3MF…", 0.0)
+
+
+func on_export_progress(resp: Dictionary) -> void:
+	"""The worker's count while it meshes (H521): boards done of all, for the 3MF and the browser model; the render's own
+	first step (its glb) reports in render_export.gd."""
+	var total := maxi(int(resp.get("total", 0)), 1)
+	var fraction := float(resp.get("done", 0)) / total
+	var what := String(resp.get("what", ""))
+	if what == "3mf":
+		_status.export_working("Making the 3MF: board %d of %d…" % [int(resp.get("done", 0)) + 1, total], fraction)
+	elif what == "web":
+		_status.export_working("Making the browser model: board %d of %d…" % [int(resp.get("done", 0)), total], fraction)
+	elif _render != null:
+		_render.on_glb_progress(int(resp.get("done", 0)), total)
 
 
 func _on_print_reply(resp: Dictionary) -> void:
 	if not resp.get("ok", false):
-		m.status.drawing("✗ 3D print: %s" % str(resp.get("error", "?")))
+		_status.export_failed("✗ 3D print: %s" % str(resp.get("error", "?")))
 		return
 	var path := String(resp.get("path", ""))
 	var count := int(resp.get("objects", 0))
 	var said := open_3mf(path, slicers, app_folders, _open_with, OS.shell_show_in_file_manager)
-	m.status.drawing("✓ 3MF of %d board%s: %s" % [count, "" if count == 1 else "s", said])
+	_status.export_done("✓ 3MF of %d board%s: %s" % [count, "" if count == 1 else "s", said])
 
 
 func web_model() -> void:
@@ -198,17 +212,17 @@ func web_model() -> void:
 	if _document.model_path == "" or m.client == null: return
 	m.client.reply_handlers["export_web"] = _on_web_reply
 	m.client.send({"cmd": "export_web", "model": _document.model_path, "outdir": _document.out_dir})
-	m.status.drawing("… making the web page")
+	_status.export_working("Making the browser model…", 0.0)
 
 
 func _on_web_reply(resp: Dictionary) -> void:
 	if not resp.get("ok", false):
-		m.status.drawing("✗ 3D model for a browser: %s" % str(resp.get("error", "?")))
+		_status.export_failed("✗ 3D model for a browser: %s" % str(resp.get("error", "?")))
 		return
 	var page := String(resp.get("page", ""))
 	var count := int(resp.get("objects", 0))
 	var shown := OS.shell_open(page) == OK
-	m.status.drawing("✓ %d board%s in %s%s" % [count, "" if count == 1 else "s", String(resp.get("folder", "")).get_file(),
+	_status.export_done("✓ %d board%s in %s%s" % [count, "" if count == 1 else "s", String(resp.get("folder", "")).get_file(),
 		" (opened in your browser)" if shown else " (couldn't open the page; it's in the folder)"])
 
 

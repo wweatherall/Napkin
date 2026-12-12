@@ -31,7 +31,7 @@ from protocol_spec import MESSAGES, MessageCheck
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 # Reported in hello; a window whose PROTOCOL_VERSION (viewport/main.gd) differs starts its own worker.
-PROTOCOL_VERSION = 69
+PROTOCOL_VERSION = 70
 OP_CONTRACTS = contract_paths()
 
 
@@ -129,6 +129,9 @@ class Worker:
             conn.sendall((json.dumps(obj) + "\n").encode())
         except OSError:
             pass
+
+    def export_progress(self, conn, what, done, total):     # an event: boards meshed so far, while an export runs (H521)
+        self.send(conn, {"ok": True, "cmd": "export_progress", "what": what, "done": done, "total": total})
 
     def owned(self, path):
         """The window that owns this model, if it's still connected."""
@@ -515,6 +518,11 @@ def on_inspect_properties(w, conn, req, t0):    # the Properties panel's snapsho
             "properties": inspect(s.model, req["body"], req.get("group"), applied=s.applied)}, None
 
 
+def export_progress(w, conn, what):
+    """A callback(done, total) that tells the window how far an export is (H521)."""
+    return lambda done, total: w.export_progress(conn, what, done, total)
+
+
 @model_handler
 def on_export_3mf(w, conn, req, t0):        # a 3MF of the boards for a slicer; changes nothing in the model (H507)
     model = os.path.abspath(req["model"])
@@ -524,7 +532,7 @@ def on_export_3mf(w, conn, req, t0):        # a 3MF of the boards for a slicer; 
     os.makedirs(outdir, exist_ok=True)
     from export import print_file_name, write_3mf
     path = print_file_name(model, outdir)
-    made = write_3mf(s.model, path, req.get("targets"))
+    made = write_3mf(s.model, path, req.get("targets"), export_progress(w, conn, "3mf"))
     return {"ok": True, "cmd": "export_3mf", "seq": reply_seq(req), "model": model, "path": path,
             "objects": len(made), "boards": made}, None
 
@@ -537,7 +545,7 @@ def on_export_web(w, conn, req, t0):        # a folder with model.glb and an ind
     name = os.path.splitext(os.path.basename(model))[0]
     folder = os.path.join(req["outdir"], name + "_web")
     from export import write_web_model
-    count = write_web_model(s.model, folder, name)
+    count = write_web_model(s.model, folder, name, export_progress(w, conn, "web"))
     return {"ok": True, "cmd": "export_web", "seq": reply_seq(req), "model": model, "folder": folder,
             "page": os.path.join(folder, "index.html"), "objects": count}, None
 
@@ -550,7 +558,7 @@ def on_export_glb(w, conn, req, t0):        # model.glb as the model is now, for
     os.makedirs(req["outdir"], exist_ok=True)
     path = os.path.join(req["outdir"], "model.glb")
     from export import write_glb
-    count = write_glb(s.model, path)
+    count = write_glb(s.model, path, export_progress(w, conn, "glb"))
     if not count:
         raise ValueError("no boards to render")
     return {"ok": True, "cmd": "export_glb", "seq": reply_seq(req), "model": model, "path": path, "objects": count}, None
