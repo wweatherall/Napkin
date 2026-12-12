@@ -1,6 +1,6 @@
 ### H499 — Tooling: five fixes from H484's digest and today's merges
 
-Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: open | For: small
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: answered | For: small
 
 Kind: tooling
 Brief effort: files_read=1 questions=0 revisions=0 full=false
@@ -31,3 +31,12 @@ What can fail:
 Checks: tools quick lane.
 
 Result line: what each does.
+
+## Response (claude, claude/h499-tooling-from-h484, 4783e080)
+Result:
+1. `job.py` take: `sync_to_dependencies` finds each dependency's newest merge on main (branch name in the merge subject), fast-forwards a new fork that lacks it, and prints `on <sha> <subject>` (a note if it can't fast-forward). Returned jobs are left alone.
+2. `harness.commit_and_wait(callable)`: runs the commit, returns the op as sent, waits for FreeCAD's answer. polygon.gd's tilted checks use it (the `m.doc.ops.back()` reach-through there is gone).
+3. `tools/codex_tokens.py JOB...`: promoted from the probe (git mv); finds the usage log through the git common dir, says so when no rollout exists.
+4. `tools/count_kind_tests.py [<commit>]`: H492's grep per non-test worker file; with a commit prints before (commit) / after (HEAD) / change. Now: 293 in 22 files.
+5. gate.sh: any tools/test_*.py naming a viewport/worker file (path string or `res://`) now covers it, so worker_process.gd selects test_freecad_user_cfg.py; the viewport-test fallback for unmapped viewport files still applies.
+Tests: quick green (1271 + features). Sync was smoke-tested by hand, not by a test; the gate mapping was checked by regex on the test file only (not a full gate run).
