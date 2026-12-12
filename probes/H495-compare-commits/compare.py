@@ -50,14 +50,21 @@ def differences(old, new):
         for key in ("method", "op", "result", "raised"):
             if normal(a.get(key)) != normal(b.get(key)):
                 found[f"call {key}"] += 1
-        if list(a["objects"]) != list(b["objects"]):
-            found["object names or order"] += 1
+        if set(a["objects"]) != set(b["objects"]):
+            found["object names"] += 1
         for name in set(a["objects"]) & set(b["objects"]):
             p, q = a["objects"][name], b["objects"][name]
             for key in set(p) | set(q):
                 if normal(p.get(key)) != normal(q.get(key)):
                     found[f"{p['TypeId']}.{key}"] += 1
     return found
+
+
+def reordered(old, new):
+    """Calls after which the same objects are listed in another order. Two runs of one commit do this too (H495: 7 of
+    the scenarios' 81 deletes), so it is a note, not a difference."""
+    return sum(list(a["objects"]) != list(b["objects"]) and set(a["objects"]) == set(b["objects"])
+               for a, b in zip(old, new))
 
 
 def main():
@@ -88,6 +95,8 @@ def main():
         print(f"{'SAME' if same else 'DIFFERENT'}  {text}: {len(old)} and {len(new)} calls, "
               f"{sum(len(r['objects']) for r in old)} objects, {sum('raised' in r for r in old)} raised, exits {exits}, "
               f"{summaries[0]} {summaries[1]}" + ("" if old else "  (the methods were never called)"), flush=True)
+        if n := reordered(old, new):
+            print(f"    note: {n} calls list the same objects in another order; compare <old> with itself to see if that's noise")
         for what, n in found.most_common(20):
             print(f"    {n:5d}  {what}")
     print(f"logs and dumps: {base}")
