@@ -79,6 +79,8 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - `menus.gd` (T113): the native menus, `m.menus`: builds them (the Tools menu from the registry, Units, Wood, Help), keeps
   their check marks and shows New / Open's dialogs. Toolbar buttons, menu items and keys.gd's shortcuts all call
   `m.menus.run(tag)`; model switching and new windows stay in main.
+- `render_export.gd` (H509), Export > Render: asks the worker for a fresh `model.glb`, then runs Blender on
+  `tools/render.py` beside the window; a second render replaces the first. `menus.gd` greys the item without Blender.
 - `feedback.gd` (T302, H366): in-memory ring buffers for the last 60 s / 300 key presses and ~20 Hz mouse path + clicks/wheel,
   `m.feedback`; Help > Send feedback…, toolbar Feedback button, or `⌘⇧F` freezes the buffers, captures the screenshot before
   opening the dialog, and Send writes the local bundle under `~/Documents/Napkin/Feedback/<YYYY-MM-DD HHMMSS>/`.

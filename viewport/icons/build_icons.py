@@ -126,6 +126,11 @@ def icons(p):
                           f'<path d="M4 15.5H15.5" fill="none" stroke="{WOOD3}" stroke-width="1.3" stroke-linecap="round"/>' + dot(20, 11, 2.2, WOOD2) + dot(13, 4, 2.2, WOOD2))
     out["profile_add"] = (f'<path d="M4 4H9V14H20V20H4Z" fill="{WOOD1}" {st}/>'
                           f'<path d="M9 8A6 6 0 0 0 15 14H9Z" fill="{pa}" {st}/>')
+    # Render (H509): a framed picture of a wooden box under a small sun.
+    out["render"] = (f'<rect x="2.5" y="4" width="19" height="16" rx="1.5" fill="{pa}" {st}/>'
+                     f'<path d="M11.5 9L17 11.5L11.5 14L6 11.5Z" fill="{WOOD1}" stroke="{i}" stroke-width="1.2" stroke-linejoin="round"/>'
+                     f'<path d="M6 11.5V14.5L11.5 17L17 14.5V11.5L11.5 14Z" fill="{WOOD3}" stroke="{i}" stroke-width="1.2" stroke-linejoin="round"/>'
+                     f'<circle cx="18" cy="7.5" r="1.5" fill="{i2}"/>')
     # Solid tools (H355): two overlapping boxes, the first (cutter) up and left, the second down and right.
     dashed = f'fill="none" stroke="{i2}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 3"'
     out["solid_union"] = f'<path d="M3 3H15V9H21V21H9V15H3Z" fill="{WOOD1}" {st}/>'

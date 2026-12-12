@@ -66,3 +66,4 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H497 (2026-12-12): rows of one kind are named differently from another in Properties, before and after this job: a linear row is "Array of 4 Rectangular board", a polar row "b polar row" and a component's row "b row", because `row_name` doesn't recognise those default labels. `named_after` is where to fix it.
 - H507 (2026-12-12): make the slicer list a preference (add `slicers` to `preferences.gd` DEFAULTS and validation); Render and the browser model items; remember the last pick across launches if wanted.
 - H508 (2026-12-12): the page shows flat colours; baked wood from Blender is H509.
+- H509 (2026-12-12): Blender says the first render on a Mac may take a few minutes (it compiles its GPU kernels); the status line doesn't say so. Closing the window mid-render leaves that Blender to finish its picture, unopened.

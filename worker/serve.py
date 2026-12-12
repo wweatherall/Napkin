@@ -31,7 +31,7 @@ from protocol_spec import MESSAGES, MessageCheck
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 # Reported in hello; a window whose PROTOCOL_VERSION (viewport/main.gd) differs starts its own worker.
-PROTOCOL_VERSION = 68
+PROTOCOL_VERSION = 69
 OP_CONTRACTS = contract_paths()
 
 
@@ -534,6 +534,20 @@ def on_export_web(w, conn, req, t0):        # a folder with model.glb and an ind
 
 
 @model_handler
+def on_export_glb(w, conn, req, t0):        # model.glb as the model is now, for Blender (an autosave's may be older or missing); changes nothing (H509)
+    model = os.path.abspath(req["model"])
+    w.claim_or_refuse(conn, model)
+    s = w.session_for(model)
+    os.makedirs(req["outdir"], exist_ok=True)
+    path = os.path.join(req["outdir"], "model.glb")
+    from export import write_glb
+    count = write_glb(s.model, path)
+    if not count:
+        raise ValueError("no boards to render")
+    return {"ok": True, "cmd": "export_glb", "seq": reply_seq(req), "model": model, "path": path, "objects": count}, None
+
+
+@model_handler
 def on_sync(w, conn, req, t0):
     model = os.path.abspath(req.get("model") or os.path.join(req["outdir"], "model.FCStd"))
     w.claim_or_refuse(conn, model)
@@ -556,7 +570,8 @@ def unknown(w, conn, req, t0):
 
 HANDLERS = {"length": on_length, "hello": on_hello, "quit": on_quit, "bye": on_bye, "flush": on_flush,
             "open": on_open, "reload": on_reload, "keep_mine": on_keep_mine, "set_units": on_set_units,
-            "inspect_properties": on_inspect_properties, "export_3mf": on_export_3mf, "export_web": on_export_web, "sync": on_sync}
+            "inspect_properties": on_inspect_properties, "export_3mf": on_export_3mf, "export_web": on_export_web,
+            "export_glb": on_export_glb, "sync": on_sync}
 
 
 def serve(port):

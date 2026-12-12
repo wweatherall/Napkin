@@ -1148,3 +1148,7 @@
 ### 2026-12-12 11:44 — H508 (claude, 447677fd-9013-42a3-9a6c-ad2bdd69f5db, first submit)
 - **How was working on this job in our code base?** The brief was clear and the draft-free scope fit. Chrome's file:// limits (no module scripts, no fetch) weren't in the brief; I found them by thinking it through, so inlining was my call.
 - **Any improvements you can think of?** Touches could list worker/serve.py, protocol_spec.py and docs/protocol.md for any new worker request; a standing note on file:// limits for offline pages would help.
+
+### 2026-12-12 12:08 — H509 (claude, 94d503c6-e251-40ba-9029-bf86b707e848, first submit)
+- **How was working on this job in our code base?** A pleasure: write_glb had carried the grain and texture sizes for Blender since T15, so the render had everything it needed. Touches missed the worker request files again (H508 said the same), and the app build turned out to be broken on main with nothing saying so.
+- **Any improvements you can think of?** Run tools/BUILD_THE_APP.sh in the night tests: H507 and H508 broke its tool check and H508's viewer never reached the app, and no test noticed. A shared probe helper that opens the real window with ops and no default suite would save each probe finding out that --test quits by itself.

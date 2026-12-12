@@ -12,6 +12,7 @@ extends Node3D
 const Palette := preload("res://palette.gd")
 const Status := preload("res://status.gd")
 const WorkerClient := preload("res://worker_client.gd")
+const RenderExport := preload("res://render_export.gd")
 const PropertiesController := preload("res://properties_controller.gd")
 const Geo := preload("res://tool_geometry.gd")
 const Inference := preload("res://inference.gd")
@@ -224,6 +225,7 @@ func _ready() -> void:
 	add_child(client)
 	doc.name = "Document"
 	doc.client = client
+	menus.bind_render(RenderExport.new(doc, client, cam, status, _beside_project("tools/render.py")), status)
 	doc.start_fresh = test_mode and suite != "heavy"
 	add_child(doc)
 	doc.model_opened.connect(measure.on_opened)

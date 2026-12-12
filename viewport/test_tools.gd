@@ -77,9 +77,9 @@ func _check_export() -> void:
 	var b := root.path_join("b")
 	check("the slicer list starts with UltiMaker Cura, then PrusaSlicer, OrcaSlicer, Bambu Studio, Creality Print",
 		Menus.SLICERS.slice(0, 3) == ["UltiMaker Cura", "PrusaSlicer", "OrcaSlicer"] and Menus.SLICERS[-1] == "Creality Print", Menus.SLICERS)
-	check("Cura wins when several are installed, in any folder", Menus.find_slicer(Menus.SLICERS, [a, b]).get("name") == "UltiMaker Cura")
-	check("without Cura, the next one in the list", Menus.find_slicer(["PrusaSlicer", "Creality Print"], [a, b]).get("name") == "PrusaSlicer")
-	check("an empty app list finds nothing", Menus.find_slicer([], [a, b]).is_empty())
+	check("Cura wins when several are installed, in any folder", Menus.find_app(Menus.SLICERS, [a, b]).get("name") == "UltiMaker Cura")
+	check("without Cura, the next one in the list", Menus.find_app(["PrusaSlicer", "Creality Print"], [a, b]).get("name") == "PrusaSlicer")
+	check("an empty app list finds nothing", Menus.find_app([], [a, b]).is_empty())
 	var calls := []
 	var ok_open := func(app: String, file: String) -> int:
 		calls.append(app); return 0
@@ -94,9 +94,17 @@ func _check_export() -> void:
 	check("no slicer and no app for .3mf: shown in Finder, with the reason", revealed == ["/x/m.3mf"] and said.contains("shown in Finder"), [said, revealed])
 	var tags: Array = Menus.EXPORT_ITEMS.map(func(i): return i["tag"])
 	check("Export lists Drawing and cut list, 3D print, Render and the browser model, Drawing first", tags == ["drawing", "print3d", "render", "webmodel"], tags)
-	check("only Render is greyed, with its reason (the browser model is live, H508)",
-		Menus.EXPORT_ITEMS.map(func(i): return i["reason"] != "") == [false, false, true, false])
+	var menus = Menus.new(null, null, Callable())
+	var greyed := func() -> Array: return menus.export_menu_items().map(func(i): return i["disabled"])
+	menus.app_folders = [a, b]
+	check("without Blender only Render is greyed, and its reason names Blender (H509)",
+		greyed.call() == [false, false, true, false] and "Blender" in menus.export_menu_items()[2]["tooltip"], menus.export_menu_items())
+	DirAccess.make_dir_recursive_absolute(b.path_join("Blender.app"))
+	check("with Blender in an Applications folder nothing is greyed", greyed.call() == [false, false, false, false], menus.export_menu_items())
+	DirAccess.remove_absolute(b.path_join("Blender.app"))
+	check("Render has its icon in light and dark",
+		ResourceLoader.exists("res://icons/render.svg") and ResourceLoader.exists("res://icons/render_dark.svg"))
 	check("the browser model has its icon in light and dark",
-		FileAccess.file_exists("res://icons/webmodel.svg") and FileAccess.file_exists("res://icons/webmodel_dark.svg"))
+		ResourceLoader.exists("res://icons/webmodel.svg") and ResourceLoader.exists("res://icons/webmodel_dark.svg"))
 	check("3D print has its icon in light and dark",
-		FileAccess.file_exists("res://icons/print3d.svg") and FileAccess.file_exists("res://icons/print3d_dark.svg"))
+		ResourceLoader.exists("res://icons/print3d.svg") and ResourceLoader.exists("res://icons/print3d_dark.svg"))

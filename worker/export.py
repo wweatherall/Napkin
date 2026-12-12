@@ -2,7 +2,7 @@
 
 `board_mesh_file` writes `meshes/<board>-<key>.bin`, the key a hash of the contents (packed pos, normal, edges, corners; change with
 `board_view.gd:_build_board`). `write_glb` skips hidden boards and writes PBR base-colour materials plus custom
-material/node extras (`grain_zup`, `across_zup`) for a Blender consumer.
+material/node extras (`grain_zup`, `across_zup`) for Blender (tools/render.py, H509).
 Entry points: write_web_model (H508), mesh_of, board_mesh_file, ghost_mesh_file (T312), write_glb, write_step, cuts_of, fillets_of, add_drawing_page, drawing_sources."""
 import FreeCAD as App
 import Part
@@ -378,6 +378,7 @@ def board_mesh_file(bid, obj, model, outdir, *, ws=None, fp=None):
 
 
 def write_glb(model, path):
+    """Every shown board to a glb, whole or not at all. Returns how many boards are in it."""
     bin_parts, accessors, views, meshes, nodes, mats = [], [], [], [], [], []
     mat_index = {}
     offset = 0
@@ -409,7 +410,7 @@ def write_glb(model, path):
             r, g, b = material_color(m)
             mat = {"name": m or "unassigned",
                    "pbrMetallicRoughness": {"baseColorFactor": [r, g, b, 1], "metallicFactor": 0, "roughnessFactor": 0.8}}
-            if m in wood.SPECIES:                     # for a Blender set-up: the textures and their real size (T15)
+            if m in wood.SPECIES:                     # for Blender (tools/render.py): the textures and their real size (T15)
                 sp = wood.SPECIES[m]
                 tdir = os.path.normpath(os.path.join(HERE, "..", "materials", "textures"))
                 mat["extras"] = {"wood": sp[0], "texture": os.path.join(tdir, sp[7] + ".jpg"),
@@ -432,7 +433,7 @@ def write_glb(model, path):
             f.write(struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(js)))
             f.write(struct.pack("<I4s", len(js), b"JSON")); f.write(js)
         os.replace(tmp, path)
-        return
+        return 0
     gltf = {"asset": {"version": "2.0", "generator": "Napkin worker 0.2"},
             "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}],
             "nodes": nodes, "meshes": meshes, "materials": mats,
@@ -446,6 +447,7 @@ def write_glb(model, path):
         f.write(struct.pack("<I4s", len(js), b"JSON")); f.write(js)
         f.write(struct.pack("<I4s", len(binblob), b"BIN\x00")); f.write(binblob)
     os.replace(tmp, path)
+    return len(nodes)
 
 
 # ---------- STEP export (evaluated world shapes, H314/H317) ----------
@@ -521,11 +523,10 @@ def write_web_model(model, folder, title):
     import html
     os.makedirs(folder, exist_ok=True)
     glb = os.path.join(folder, "model.glb")
-    write_glb(model, glb)
-    data = open(glb, "rb").read()
-    count = len(json.loads(data[20:20 + struct.unpack("<I", data[12:16])[0]]).get("nodes", []))
+    count = write_glb(model, glb)
     if not count:
         raise ValueError("no boards to show")
+    data = open(glb, "rb").read()
     script = open(WEB_VIEWER, encoding="utf-8").read().replace("</script", "<\\/script")
     page = _WEB_PAGE.replace("{title}", html.escape(title)).replace("{count}", "%d board%s" % (count, "" if count == 1 else "s")) \
         .replace("{glb}", base64.b64encode(data).decode()).replace("{script}", script)

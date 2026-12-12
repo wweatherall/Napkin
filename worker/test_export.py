@@ -114,6 +114,18 @@ try:
           and not re.search(r'(src|href)="https?:', page), len(page))
     check("the viewer's licence is copied in", os.path.exists(os.path.join(folder, "LICENSE-model-viewer.txt")))
 
+    glb = os.path.join(out, "model.glb")
+    os.remove(glb)                                       # a model just opened has no autosaved one yet
+    rg = w.ask({"cmd": "export_glb", "model": model, "outdir": out}, "export_glb")
+    check("for a render: model.glb is written on request, one node per board",
+          rg and rg["ok"] and rg["path"] == glb and os.path.exists(glb) and read_glb(glb)[0] == len(boards) == rg["objects"], rg)
+    empty = fresh_model(tmp, "empty")
+    w2 = Window(worker.port)
+    w2.ask({"cmd": "open", "model": empty, "fresh": True}, "open")
+    re_ = w2.ask({"cmd": "export_glb", "model": empty, "outdir": empty + "-out"}, "export_glb")
+    check("a model with no boards says so", re_ and not re_["ok"] and "no boards to render" in re_.get("error", ""), re_)
+    w2.ask({"cmd": "bye"}, "bye")
+
     time.sleep(0.6)
     flushed2 = w.ask({"cmd": "flush"}, "flush")
     check("exporting changes nothing: no save follows and the saved file is the same",
