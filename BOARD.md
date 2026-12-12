@@ -95,6 +95,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H502 | small | **Ready** | Worker feedback digest: 11 entries | [H502](docs/handoff/H502-feedback-digest.md) |  |
 | H503 | medium | Queued | Polar rows: Delete and Make Unique work on every board of the row | [H503](docs/handoff/H503-polar-rows-delete-unique.md) | H497 |
 | H504 | small | **Ready** | Mirror and Move recorded suites match their references again | [H504](docs/handoff/H504-refresh-mirror-move-refs.md) |  |
+| H505 | medium | **Ready** | The grid comes in smoothly as you zoom; the Board history step line goes grey with a hint of green | [H505](docs/handoff/H505-grid-fade-and-step-line.md) |  |
 
 <!-- end of job table -->
 
