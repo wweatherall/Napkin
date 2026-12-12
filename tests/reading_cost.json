@@ -38294,6 +38294,111 @@
       "unresolved_read_paths": 2
     },
     {
+      "job": "H507",
+      "merge_date": "2026-12-12",
+      "merge_commit": "55466f7cf84968a27e8464f5a233ab841151d888",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "mixed",
+      "files_changed": {
+        "BOARD.md": 7,
+        "docs/dependency-map.md": 8,
+        "docs/follow-ups.md": 1,
+        "docs/handoff-archive.md": 62,
+        "docs/handoff/H507-export-button-3d-print.md": 46,
+        "docs/protocol.md": 14,
+        "docs/worker-feedback.md": 4,
+        "tests/test_inventory.json": 59,
+        "viewport/icons/print3d.svg": 1,
+        "viewport/icons/print3d_dark.svg": 1,
+        "viewport/menus.gd": 108,
+        "viewport/test_tools.gd": 34,
+        "viewport/tests/quick/registry.gd": 2,
+        "viewport/ui.gd": 59,
+        "worker/export.py": 39,
+        "worker/protocol_spec.py": 2,
+        "worker/serve.py": 18,
+        "worker/test_export.py": 96
+      },
+      "changed_file_count": 18,
+      "lines_changed": 561,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "2334cb1b-716e-4d6a-8b56-41996d0285ba",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797093435.838242,
+          "ended": 1797094538.5036821
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "docs/handoff/H513-one-leave-model-path.md",
+        "docs/protocol.md",
+        "tools/protocol_map.py",
+        "viewport/icons/drawing.svg",
+        "viewport/icons/drawing_dark.svg",
+        "viewport/main.gd",
+        "viewport/measure_box.gd",
+        "viewport/menus.gd",
+        "viewport/status.gd",
+        "viewport/test_tools.gd",
+        "viewport/tests/quick/registry.gd",
+        "viewport/ui.gd",
+        "worker/export.py",
+        "worker/model.py",
+        "worker/protocol_spec.py",
+        "worker/scenario/87_hole_tool.py",
+        "worker/serve.py",
+        "worker/test_drawing.py",
+        "worker/test_export.py",
+        "worker/test_link_composite.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 10,
+          "unique": 932,
+          "repeated": 1
+        },
+        "tests": {
+          "files": 6,
+          "unique": 233,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 3,
+          "unique": 42,
+          "repeated": 0
+        },
+        "other": {
+          "files": 2,
+          "unique": 2,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 358,
+      "searches_with_unattributed_output": 46,
+      "tokens_before_first_edit": 386039,
+      "tokens_total": 6279703,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 36,
+        "search": 68,
+        "edit": 14,
+        "other": 61
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 0
+    },
+    {
       "job": "H511",
       "merge_date": "2026-12-12",
       "merge_commit": "f10cf94d92a448cb358ea08b83be531086af440a",
