@@ -469,6 +469,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T341 | One test selection for every runner (from an outside review, 2026-12-11). | Open |
 | T342 | Leaving a model is one path with one guarantee (G09; from an outside review, 2026-12-11). | Open |
 | T343 | Polar rows: Delete and Make Unique (found by H494 and H495; wrong before and after both). | Open |
+| T344 | Refresh the Mirror and Move recorded-suite references: H493, H494 and H495 each found b... | Open |
 
 ## Tunables
 
