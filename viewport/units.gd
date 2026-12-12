@@ -343,23 +343,28 @@ static func grid_ladder(spec: String) -> Array:
 
 
 static func grid_levels(spec: String, mm_per_px: float, min_px: float = 8.0, fade_range: float = 2.5) -> Dictionary:
-	"""Pick minor and major grid spacings (in mm) and minor fade [0..1] from the model's unit ladder, and the step
-	snapping uses (snap_mm, H439): the minor step once its lines are at least half faded in, else the major."""
-	var ladder := grid_ladder(spec)
+	"""Fade each spacing in as it becomes wide enough. Snapping (H439) and axis gaps use the first visible
+	spacing as minor, or the next coarser one as major."""
+	var ladder := grid_ladder(spec).duplicate()
+	ladder.append(float(ladder.back()) * 10.0)
 	var safe_mm_per_px := maxf(mm_per_px, 1e-6)
 	var safe_min_px := maxf(min_px, 1.0)
 	var safe_fade := maxf(fade_range, 1.05)
+	var fades := PackedFloat32Array()
+	for i in ladder.size() - 1:
+		var px_spacing := float(ladder[i]) / safe_mm_per_px
+		fades.append(smoothstep(safe_min_px, safe_min_px * safe_fade, px_spacing))
+	fades.append(1.0)   # the final coarse level has no successor
 	var min_mm := safe_min_px * safe_mm_per_px
 	var idx := 0
-	while idx < ladder.size() - 1 and float(ladder[idx]) < min_mm:
+	while idx < ladder.size() - 2 and float(ladder[idx]) < min_mm:
 		idx += 1
 	var minor_mm := float(ladder[idx])
-	var major_mm := float(ladder[idx + 1]) if idx + 1 < ladder.size() else minor_mm * 10.0
-	var px_spacing := minor_mm / safe_mm_per_px
-	var t := clampf((px_spacing - safe_min_px) / (safe_min_px * (safe_fade - 1.0)), 0.0, 1.0)
-	var minor_fade := t * t * (3.0 - 2.0 * t)
+	var major_mm := float(ladder[idx + 1])
+	var minor_fade := fades[idx]
 	var snap_mm := minor_mm if minor_fade >= SNAP_FADE else major_mm
-	return {"minor_mm": minor_mm, "major_mm": major_mm, "minor_fade": minor_fade, "snap_mm": snap_mm}
+	return {"ladder": ladder, "fades": fades, "minor_mm": minor_mm, "major_mm": major_mm,
+		"minor_fade": minor_fade, "snap_mm": snap_mm}
 
 
 static func parse_spec(spec: String) -> Dictionary:

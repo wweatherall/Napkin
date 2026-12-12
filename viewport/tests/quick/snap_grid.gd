@@ -4,6 +4,7 @@ extends RefCounted
 ## metric one; a typed length is never snapped.
 
 const Main := preload("res://main.gd")
+const Grid := preload("res://grid.gd")
 const Units := preload("res://units.gd")
 const Inference := preload("res://inference.gd")
 const Harness := preload("res://tests/harness.gd")
@@ -71,9 +72,13 @@ func _zoom_to(mm_per_px: float, target: Vector3) -> void:
 
 func _shown_step() -> float:
 	"""The step the drawn grid shows clearly: the minor lines once half faded in, else the major."""
-	var minor := float(m.grid_mat.get_shader_parameter("minor_mm"))
-	var fade := float(m.grid_mat.get_shader_parameter("minor_fade"))
-	return minor if fade >= Units.SNAP_FADE else float(m.grid_mat.get_shader_parameter("major_mm"))
+	var grid_mat := m.grid_mat
+	var spacings: PackedFloat32Array = grid_mat.get_shader_parameter("grid_spacings_mm")
+	var styles: PackedVector2Array = grid_mat.get_shader_parameter("grid_styles")
+	for i in spacings.size():
+		if styles[i].x >= Grid.MINOR_ALPHA * Units.SNAP_FADE:
+			return spacings[i]
+	return 0.0
 
 
 func _click_rect(a: Vector3, b: Vector3) -> Dictionary:
