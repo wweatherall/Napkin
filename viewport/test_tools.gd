@@ -103,8 +103,17 @@ func _check_export() -> void:
 	check("with Blender in an Applications folder nothing is greyed", greyed.call() == [false, false, false, false], menus.export_menu_items())
 	DirAccess.remove_absolute(b.path_join("Blender.app"))
 	check("Render has its icon in light and dark",
-		ResourceLoader.exists("res://icons/render.svg") and ResourceLoader.exists("res://icons/render_dark.svg"))
+		_has_icon("render"))
 	check("the browser model has its icon in light and dark",
-		ResourceLoader.exists("res://icons/webmodel.svg") and ResourceLoader.exists("res://icons/webmodel_dark.svg"))
+		_has_icon("webmodel"))
 	check("3D print has its icon in light and dark",
-		ResourceLoader.exists("res://icons/print3d.svg") and ResourceLoader.exists("res://icons/print3d_dark.svg"))
+		_has_icon("print3d"))
+
+
+# An icon in light and dark: imported (the built app holds only imported resources) or a plain file (a checkout
+# Godot hasn't imported yet, as in the merge gate's fresh worktree).
+func _has_icon(name: String) -> bool:
+	for path in ["res://icons/%s.svg" % name, "res://icons/%s_dark.svg" % name]:
+		if not (ResourceLoader.exists(path) or FileAccess.file_exists(path)):
+			return false
+	return true
