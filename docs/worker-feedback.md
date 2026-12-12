@@ -1172,3 +1172,7 @@
 ### 2026-12-12 14:18 — H517 (codex, 01a26bd1-e71a-7e21-bea6-5af5fa5f9d0a, first submit)
 - **How was working on this job in our code base?** The audit gave me a good baseline for the table diff, and the merge check made the required concurrent behavior clear.
 - **Any improvements you can think of?** For commit-hook jobs, include a check that runs the real hook against a path-limited commit and verifies preservation of unrelated staged and unstaged edits.
+
+### 2026-12-12 16:00 — H520 (claude, claude-walnut-1212-155425, first submit)
+- **How was working on this job in our code base?** The brief was clear; Touches missed worker/serve.py, where the file name is built.
+- **Any improvements you can think of?** Touches pins could list the handler file for each export command.
