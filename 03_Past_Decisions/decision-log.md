@@ -460,7 +460,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T330 | Move the organization's tools (job queue, hopper, integrator, handoffs, decision log, t... | Open |
 | T331 | Try what merged on 2026-12-11 in the app (rebuild with tools/BUILD_THE_APP.sh): grid sn... | Open |
 | T332 | Worker board kinds (architecture review 2026-12-11, Part 1 item 3): keep each operation... | Open |
-| T333 | After the window cleanup: what next, from H477's measure (docs/proposals/phase-3-measur... | In progress |
 | T334 | Pull end taken from another object's face should stay linked to it (William, feedback 2... | Open |
 | T336 | Screw (hole tool) on curved faces: William asked 'do screws not work on curved surfaces... | Open |
 | T337 | Screw wave and failure: amber wave should run down the screw's shaft from the head, sho... | Open |

@@ -401,6 +401,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T327 | Dashed negative axes: dashes of a definite size and place along the axis (not screen-me... | Done |
 | T328 | Grid snap in an imperial model snaps to imperial steps, not 10 mm (William 2026-12-10 2... | Done |
 | T329 | Follow through on the architecture review of 2026-12-11 (docs/proposals/architecture-re... | Done |
+| T333 | After the window cleanup: what next, from H477's measure (docs/proposals/phase-3-measur... | Done |
 | T335 | Push/Pull default: woodworking pulls are mostly a separate piece, not Join (William 202... | Done |
 | T338 | Two separate things (William 2026-12-11 feedback 174016 and 173410; corrected by Willia... | Done |
 | T343 | Polar rows: Delete and Make Unique (found by H494 and H495; wrong before and after both). | Done |
