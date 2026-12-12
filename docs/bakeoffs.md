@@ -26,3 +26,4 @@ Scores are 1-5 for: correctness and tests, planted faults caught, scope, clarity
 
 | Date | Job | Size | Contenders | Scores | Pick | Cost A | Cost B |
 |---|---|---|---|---|---|---|---|
+| 2026-12-12 | H503 | medium | A=claude:opus, B=codex:gpt-6.2-astra | A 5/5/4/5/4 (=23), B 3/2/4/2/2 (=13) | A: A: every polar case right (own probe), undo/reopen/other-kinds (584 calls) all checked, clear response with real follow-ups; 4 files outside Touches, each justified. B: A's row_positions.py run on B: 18 of 38 wrong on the non-divided PolarPattern row (middle/last delete or unique moves the other boards, also after reopen); no reopen or other-kinds check; no own response. | 291,105 in / 3,022 out; claude-5h 14%, claude-7d 2%; 32 min | 2,805,365 in / 9,533 out; codex-5h 92%, codex-weekly 14%; 20 min |
