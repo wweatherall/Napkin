@@ -10,6 +10,16 @@ const Document = preload("res://document.gd")
 const Presenter = preload("res://presenter.gd")
 const WorkerClient := preload("res://worker_client.gd")
 const WorkerData := preload("res://tests/worker_data.gd")
+const Waves := preload("res://waves.gd")
+const Rejections := preload("res://rejections.gd")
+const MismatchLog := preload("res://mismatch_log.gd")
+const Appearance := preload("res://appearance.gd")
+const Cuts := preload("res://cuts.gd")
+const Ghosts := preload("res://ghosts.gd")
+const Ties := preload("res://ties.gd")
+const Profiles := preload("res://profiles.gd")
+const SelectionView := preload("res://selection_view.gd")
+const Guides := preload("res://guides.gd")
 var passed := 0
 var failed := 0
 var m
@@ -44,6 +54,57 @@ class FakeClient:
 	func last_sync() -> Dictionary:
 		var s := syncs()
 		return s.back() if not s.is_empty() else {}
+
+
+# Stand-ins for what the presenter calls while it applies an answer: each notes the call, then does the real thing (the
+# mismatch log, a diagnostic that is off here, only notes it).
+class SpyWaves extends Waves:
+	var order: Array
+	func begin_wave(oid: String, origin_m: Vector3, tris: PackedVector3Array, is_new: bool, body) -> void:
+		order.append("begin wave " + oid); super(oid, origin_m, tris, is_new, body)
+	func accept(oid: String) -> void: order.append("accept " + oid); super(oid)
+class SpyRejections extends Rejections:
+	var order: Array
+	func on_rejected(op_status: Dictionary, drop_now: Array) -> void:
+		order.append("reject " + op_status.id); super(op_status, drop_now)
+class SpyMismatch extends MismatchLog:
+	var order: Array
+	func enabled(_test_mode: bool) -> bool: return true
+	func compare_boards(_model: String, _drafts: Dictionary, _statuses: Array, _boards: Array) -> void:
+		order.append("compare drafts")
+class SpyAppearance extends Appearance:
+	var order: Array
+	var sel
+	func prepare_boards(data: Array, dir: String) -> void:
+		order.append("materials" if sel.shown_boards == data else "materials before relationships"); super(data, dir)
+	func wood_material(bid: String, b: Dictionary, base: Color) -> ShaderMaterial:
+		order.append("build " + bid); return super(bid, b, base)
+class SpyCuts extends Cuts:
+	var order: Array
+	func load_cuts(data: Array) -> void: order.append("cuts"); super(data)
+class SpySelectionView extends SelectionView:
+	var order: Array
+	func forget_siblings() -> void: order.append("forget siblings"); super()
+	func apply_context() -> void: order.append("context"); super()
+	func show_selection() -> void: order.append("selection"); super()
+class SpyGhosts extends Ghosts:
+	var order: Array
+	func show_ghosts(dir: String, data: Array) -> void: order.append("ghosts"); super(dir, data)
+class SpyTies extends Ties:
+	var order: Array
+	var before := ""                               # the state on screen until the answer's is remembered
+	func apply_confirmed(boards: Array, replay_events := true) -> void:
+		order.append("ties" if pres.shown_key == before else "ties after remembering"); super(boards, replay_events)
+class SpyProfiles extends Profiles:
+	var order: Array
+	var before := ""
+	func drop_confirmed_drafts(used: Dictionary) -> void:
+		order.append("drop drafts" if pres.shown_key != before else "drop drafts before remembering"); super(used)
+	func rebuild_rect_drafts(ops: Array, used: Dictionary) -> void: order.append("drawings"); super(ops, used)
+class SpyGuides extends Guides:
+	var order: Array
+	func rebuild_guides(ops: Array, from_journal := false) -> void:
+		order.append("guides"); super(ops, from_journal)
 
 
 func check(label: String, condition: bool) -> void:
@@ -99,6 +160,7 @@ func _run() -> void:
 	_move_there_and_back()
 	_cached_undo_and_stale_reply()
 	_no_wave_rejections()
+	_answer_order()
 	await _prediction_mismatches()
 	_pending_drafts_through_a_reload()
 	var presenter: Presenter = m.pres
@@ -286,6 +348,85 @@ func _cached_undo_and_stale_reply() -> void:
 		answers.size() == 1 and doc.last_answer.ops_key == base_key and doc.last_answer.boards == _boards()
 		and node("b1") == base_node)
 	doc.answered.disconnect(remember)
+
+
+func _swap(owner: Object, field: String, stand_in: Object) -> void:
+	"""Put `stand_in` in a field, holding everything the object there held."""
+	var old: Object = owner.get(field)
+	for p in old.get_property_list():
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.name in stand_in: stand_in.set(p.name, old.get(p.name))
+	owner.set(field, stand_in)
+
+
+func _order_of(action: Callable) -> Array:
+	"""What the presenter did, in order, while `action` ran."""
+	var presenter: Presenter = m.pres
+	var order := []
+	var spies := [[presenter, "waves", SpyWaves.new(presenter)], [presenter, "cuts", SpyCuts.new()],
+		[presenter, "selection_view", SpySelectionView.new(presenter)], [presenter, "ghost_layer", SpyGhosts.new(presenter)],
+		[presenter, "ties", SpyTies.new(presenter)], [presenter, "profiles", SpyProfiles.new(presenter)],
+		[presenter, "mismatch_log", SpyMismatch.new()], [presenter, "appearance", SpyAppearance.new(document)],
+		[presenter, "guide_layer", SpyGuides.new()], [m, "rejections", SpyRejections.new(document, presenter.waves)]]
+	var originals := []
+	for spy in spies:
+		originals.append(spy[0].get(spy[1]))
+		_swap(spy[0], spy[1], spy[2])
+		spy[2].order = order
+	m.rejections.waves = presenter.waves
+	presenter.appearance.sel = m.sel
+	presenter.ties.before = presenter.shown_key
+	presenter.profiles.before = presenter.shown_key
+	var dropped := func(op): order.append("remove " + op.id)
+	var resync := func(): order.append("sync")
+	document.op_removed.connect(dropped); document.sync_started.connect(resync)
+	action.call()
+	document.op_removed.disconnect(dropped); document.sync_started.disconnect(resync)
+	for i in spies.size():
+		_swap(spies[i][0], spies[i][1], originals[i])
+	m.rejections.waves = presenter.waves
+	for spy in spies:
+		if spy[2] is Node: spy[2].free()
+	return order
+
+
+func _check_order(label: String, got: Array, want: Array) -> void:
+	check(label, got == want)
+	if got != want: print("     got  %s\n     want %s" % [got, want])
+
+
+func _answer_order() -> void:
+	"""The one ordered path (H264, 1a; docs/proposals/presenter-split.md, "What to keep together")."""
+	_write_mesh("b1-order.bin", Vector3(0, 250, 0), Vector3(100, 300, 18))
+	var moved := _boards()
+	moved[0].merge({"mesh": "b1-order.bin", "world_bbox": [0, 250, 0, 100, 300, 18]}, true)
+	document.ops.append({"id": "r4", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [900, 0, 0]}, "size": [10, 10]})
+	move("mv-order", 250, 0)
+	var reply := {"cmd": "sync", "ok": true, "seq": document.in_flight_seq, "outdir": dir, "result": {"how": "applied",
+		"rev": 1, "boards": moved, "ops": [{"id": "r1", "status": "ok"}, {"id": "pp1", "status": "ok"},
+		{"id": "r4", "status": "error", "message": "bad"}, {"id": "mv-order", "status": "ok"}]}}
+	_check_order("an answer is applied in one order: waves, drafts compared, boards shown, drafts settled, rejections out, reconciled",
+		_order_of(func(): client.dispatch_reply(reply)),
+		["accept r1", "accept pp1", "reject r4", "accept mv-order", "compare drafts",
+		"materials", "forget siblings", "build b1", "cuts", "context", "selection", "ghosts", "ties",
+		"drop drafts", "remove r4", "context", "guides", "sync", "context"])
+	answer({}, moved)
+	_check_order("a remembered state (undo) is shown in the same order, before the resync",
+		_order_of(func(): document.undo()),
+		["remove mv-order", "materials", "forget siblings", "context", "selection", "ghosts", "ties", "context",
+		"drawings", "context", "selection", "guides", "sync"])
+	answer()
+	_write_mesh("b1-saved.bin", Vector3(0, 250, 0), Vector3(100, 300, 20))
+	var saved := _boards()
+	saved[0].merge({"mesh": "b1-saved.bin", "world_bbox": [0, 250, 0, 100, 300, 20]}, true)
+	document.send_reload()
+	var reload := {"cmd": "reload", "ok": true, "seq": document.outside_seq, "outdir": dir, "ops": document.ops.duplicate(true),
+		"undo_floor": 0, "boards": saved, "changed": ["b1"]}
+	_check_order("a reload stages its waves, shows the save, then redraws guides and drawings",
+		_order_of(func(): client.dispatch_reply(reload)),
+		["begin wave reload:b1", "accept reload:b1", "compare drafts", "materials", "forget siblings", "build b1", "cuts",
+		"context", "selection", "ghosts", "ties", "guides", "drawings", "context", "selection", "context"])
+	answer()
+	play_waves_out()
 
 
 func _pending_drafts_through_a_reload() -> void:
