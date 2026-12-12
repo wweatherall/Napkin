@@ -401,6 +401,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T327 | Dashed negative axes: dashes of a definite size and place along the axis (not screen-me... | Done |
 | T328 | Grid snap in an imperial model snaps to imperial steps, not 10 mm (William 2026-12-10 2... | Done |
 | T329 | Follow through on the architecture review of 2026-12-11 (docs/proposals/architecture-re... | Done |
+| T338 | Two separate things (William 2026-12-11 feedback 174016 and 173410; corrected by Willia... | Done |
 
 ## Details
 
