@@ -11,5 +11,12 @@ From the repo root, outside the sandbox:
 - `dump.py`: what runs inside freecadcmd, wrapping the methods. The code compared isn't changed.
 - `delete_cases.py`: every kind of row, alone and in an assembly, with its first, middle, last or all copies deleted.
   The scenarios delete no polar copies. For another op, write a script like it.
+- `feature_cases.py` (H496): cuts, pulls, separate pieces, fillets, chamfers and fits on all eight kinds of board,
+  inside and outside the row. Use it with `push.PushActions.op_push_pull`, `model.Model.op_new_board`,
+  `model.Model.op_resize_stock`, `fillet.FilletActions.op_fillet`, `fillet.FilletActions.op_chamfer`,
+  `model.Model.op_fit` and `move.MoveActions.op_move`. The other ops in a case aren't compared unless you name them.
+
+The scenarios make random IDs (99_branch_ids, 99_edit_composite), so `--deep` compared with itself shows DIFFERENT for
+about 13 objects' IDs and some sketch geometry: run old vs old too and look for anything beyond that.
 
 Shapes are compared by type, solid and face counts, volume (0.01 mm³) and bounds (0.001 mm).

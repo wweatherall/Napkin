@@ -26,7 +26,7 @@ def start(root, out, words, methods):
     script = os.path.join(root, words[0]) if os.path.exists(os.path.join(root, words[0])) else os.path.abspath(words[0])
     os.makedirs(out + ".tmp")
     env = dict(os.environ, COMPARE_ROOT=root, COMPARE_OUT=out + ".jsonl", COMPARE_METHODS=methods,
-               COMPARE_SCRIPT=script, COMPARE_ARGS=json.dumps(words[1:]), TMPDIR=out + ".tmp")
+               COMPARE_SCRIPT=script, COMPARE_ARGS=json.dumps(words[1:]), TMPDIR=out + ".tmp", TESTDIR=out + ".tmp")
     log = open(out + ".log", "w")
     return subprocess.Popen([FC, "-u", out + ".user.cfg", "-s", out + ".system.cfg", os.path.join(HERE, "dump.py")],
                             cwd=root, env=env, stdout=log, stderr=subprocess.STDOUT)
