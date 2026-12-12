@@ -190,12 +190,16 @@ class RowAnswers:
     piece_stacks: a separate piece pulled outside the row (Option) joins the row's outside stack. A LinearPattern's
       stays its own Body beside the row.
     nudges_along: a copy moved along the axis changes the row's own gaps instead of leaving it.
-    recount: the Model method that changes its number of copies (None: legacy, handled by op_array_number)."""
+    recount: the Model method that changes its number of copies (None: legacy, handled by op_array_number).
+    drop: the Model method that deletes one of its copies, handing the row on when it was the first (None: legacy,
+      whose copies are boards of their own).
+    vacate: the Model method that takes one slot out of the pattern and leaves every other copy where it is (None: the
+      slot stays, empty)."""
     __slots__ = ("native", "point_stations", "station", "on_host", "position_on_host", "count_property", "step",
-                 "ghosts", "off_axis", "piece_stacks", "nudges_along", "recount")
+                 "ghosts", "off_axis", "piece_stacks", "nudges_along", "recount", "drop", "vacate")
 
     def __init__(self, *, native, point_stations, station, on_host, position_on_host, count_property, step, ghosts,
-                 off_axis, piece_stacks, nudges_along, recount):
+                 off_axis, piece_stacks, nudges_along, recount, drop, vacate):
         self.native = native
         self.point_stations = point_stations
         self.station = station
@@ -208,6 +212,8 @@ class RowAnswers:
         self.piece_stacks = piece_stacks
         self.nudges_along = nudges_along
         self.recount = recount
+        self.drop = drop
+        self.vacate = vacate
 
     def __repr__(self):
         return "RowAnswers(" + ", ".join(f"{k}={getattr(self, k)!r}" for k in self.__slots__) + ")"
@@ -220,28 +226,31 @@ ROW_ANSWERS = {
     "linear": RowAnswers(native=True, point_stations=False, station="linear_station", on_host=True,
                          position_on_host=True, count_property="Occurrences", step="pattern", ghosts="deleted",
                          off_axis="convert_linear_to_point", piece_stacks=False, nudges_along=True,
-                         recount="_recount_linear"),
+                         recount="_recount_linear", drop="_drop_linear_member", vacate="_remove_linear_slot"),
     "ortho": RowAnswers(native=True, point_stations=False, station="ortho_station", on_host=False,
                         position_on_host=False, count_property="NumberX", step="interval", ghosts="empty_slots",
                         off_axis="convert_ortho_to_point", piece_stacks=True, nudges_along=False,
-                        recount="_recount_ortho"),
+                        recount="_recount_ortho", drop="_drop_draft_member", vacate=None),
     "point": RowAnswers(native=True, point_stations=True, station="point_station", on_host=False,
                         position_on_host=False, count_property=None, step="spacing", ghosts="moved_or_deleted",
-                        off_axis=None, piece_stacks=True, nudges_along=False, recount="_recount_point"),
+                        off_axis=None, piece_stacks=True, nudges_along=False, recount="_recount_point",
+                        drop="_drop_draft_member", vacate=None),
     "polar": RowAnswers(native=True, point_stations=False, station="polar_station", on_host=True,
                         position_on_host=False, count_property="Occurrences", step="turn", ghosts="moved_or_deleted",
-                        off_axis=None, piece_stacks=True, nudges_along=False, recount="_recount_polar"),
+                        off_axis=None, piece_stacks=True, nudges_along=False, recount="_recount_polar",
+                        drop="_drop_polar_member", vacate="_remove_polar_slot"),
     "polar_link": RowAnswers(native=True, point_stations=False, station="polar_link_station", on_host=False,
                              position_on_host=False, count_property="NumberPolar", step="turn",
                              ghosts="moved_or_deleted", off_axis=None, piece_stacks=True, nudges_along=False,
-                             recount="_recount_polar_link"),
+                             recount="_recount_polar_link", drop="_drop_polar_member", vacate=None),
     "legacy": RowAnswers(native=False, point_stations=False, station="point_station", on_host=False,
                          position_on_host=False, count_property="Count", step="holder", ghosts="holder",
-                         off_axis=None, piece_stacks=True, nudges_along=False, recount=None),
+                         off_axis=None, piece_stacks=True, nudges_along=False, recount=None, drop=None,
+                         vacate=None),
 }
 NOT_A_ROW = RowAnswers(native=False, point_stations=False, station=None, on_host=False, position_on_host=False,
                        count_property=None, step=None, ghosts=None, off_axis=None, piece_stacks=True, nudges_along=False,
-                       recount=None)
+                       recount=None, drop=None, vacate=None)
 
 
 def row_answers(obj):
@@ -444,10 +453,10 @@ UNIQUE_PLANS = {
     "body": None,
     "link": "_unique_link",
     "mirror": None,
-    "linear_station": "_unique_linear_station",
+    "linear_station": "_unique_pattern_station",
     "ortho_station": "_unique_draft_station",
     "point_station": "_unique_draft_station",
-    "polar_station": "_unique_draft_station",
+    "polar_station": "_unique_pattern_station",
     "polar_link_station": "_unique_draft_station",
 }
 

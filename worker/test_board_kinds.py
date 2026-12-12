@@ -48,6 +48,10 @@ for kind in ("linear", "ortho", "point", "polar", "polar_link", "legacy"):
     check(f"row kind {kind} names a station kind", answers.station in KINDS, answers.station)
     check(f"row kind {kind} names a step", answers.step in STEPS, answers.step)
     check(f"row kind {kind} names where it leaves ghosts", answers.ghosts in GHOSTS, answers.ghosts)
+    check(f"row kind {kind} names how it drops a copy", answers.drop is None if not answers.native
+          else callable(getattr(Model, answers.drop, None)), answers.drop)
+    check(f"row kind {kind} names how a slot leaves its pattern", answers.vacate is None if not answers.on_host
+          else callable(getattr(Model, answers.vacate, None)), answers.vacate)
     check(f"row kind {kind}'s count property is a name or the station points",
           (answers.count_property is None) == answers.point_stations and
           (answers.count_property is None or isinstance(answers.count_property, str)), answers.count_property)

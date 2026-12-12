@@ -1114,3 +1114,6 @@
 ### 2026-12-11 22:50 — H505 (codex, 01a2688f-0abc-7173-ae8a-eae7368b2064, first submit)
 - **How was working on this job in our code base?** The brief named the exact feedback bundle and the grid code. The raw wheel factors let me compare the same distance path on both revisions, and the axes and snap sections already covered the surrounding behaviour.
 - **Any improvements you can think of?** Save the camera distance at the start of the feedback replay window so a zoom replay can recover the exact distance path from the raw factors.
+### 2026-12-11 23:14 — H503 (claude, 83e4a2e8-91c6-4df0-aa52-0ebdab65b0fb, first submit)
+- **How was working on this job in our code base?** The reading path and the named cases got me to the failure quickly. delete_cases.py prints which boards are left but not where they stand, so a moved board passes it; I wrote row_positions.py for that. Listing Touches from the symptom missed model.py, object_properties.py and paint.py, which all read where a polar slot stands.
+- **Any improvements you can think of?** compare.py could create its --out folder and print differences per case. A standing check that Delete and Make Unique leave every other board in place, for every row kind, would have caught this and the linear /N fault; row_positions.py could become it once the linear and ortho follow-ups are fixed.

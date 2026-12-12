@@ -987,17 +987,23 @@ class RowActions:
         return list(dict.fromkeys([source.BodyId] + changed))
 
     def _recount_polar(self, arr, source, number, new_ids, changed, entries):
-        """A PolarPattern row: Occurrences."""
+        """A PolarPattern row: Occurrences. With a slot missing (a copy deleted or made unique) every copy keeps its
+        place."""
         live = [e for e in entries if not e.get("deleted")]
         old_n = len(live)
         distributed = bool(getattr(arr, "Distributed", False))
         step_deg = float(getattr(arr, "SSStepAngle", 0.0))
+        even = [int(e.get("index", i)) for i, e in enumerate(live) if not e.get("external")] == list(range(old_n))
+        step = self.polar_row_step(arr)
         if number < old_n:
             keep = live[:number]
             drop = live[number:]
             doomed_ext = [e["id"] for e in drop if e.get("external") and e["id"] in self.bodies()]
             if doomed_ext:
                 self.op_delete({"targets": doomed_ext})
+            if not even:
+                self._lay_out_polar_row(arr, keep, step)
+                return list(dict.fromkeys([source.BodyId] + changed))
             self._set_draft_entries(arr, keep)
             new_occ = max(sum(1 for e in keep if not e.get("external")), 1)
             arr.Occurrences = new_occ
@@ -1007,7 +1013,7 @@ class RowActions:
             existing = set(self.bodies().keys())
             next_idx = (max(int(e.get("index", 0)) for e in live) + 1) if live else 0
             for k in range(old_n, number):
-                idx = next_idx + (k - old_n)
+                idx = next_idx + (k - old_n) if even else self._free_polar_index(arr, live, step)
                 nid = new_ids.pop(0) if new_ids else f"{source.BodyId}_{idx + 1}"
                 if nid in existing:
                     raise OpError(f"'{nid}' is already a board", about=[source.BodyId])
@@ -1015,6 +1021,9 @@ class RowActions:
                 live.append({"id": nid, "index": idx, "label": board_label(nid),
                              "hidden": False, "nudge": 0.0, "external": False, "deleted": False})
                 changed.append(nid)
+            if not even:
+                self._lay_out_polar_row(arr, sorted(live, key=lambda e: int(e.get("index", 0))), step)
+                return list(dict.fromkeys([source.BodyId] + changed))
             self._set_draft_entries(arr, live)
             new_occ = max(sum(1 for e in live if not e.get("external")), 1)
             arr.Occurrences = new_occ
@@ -1179,58 +1188,69 @@ class RowActions:
         return link
 
     def delete_draft_member(self, member, excluding):
-        """Delete one member from a Draft Link Array, promoting the first survivor if it was the source."""
+        """Delete one copy from a native row, as its kind says (`RowAnswers.drop`); returns the copy that took the row
+        over if it was the first, as a list."""
+        return getattr(self, row_answers(member.arr).drop)(member, excluding)
+
+    def _drop_linear_member(self, member, excluding):
+        """A LinearPattern: its gaps close up round the deleted copy; the first survivor takes the host Body over."""
+        arr = member.arr
+        bid = member.BodyId
+        is_source = (arr.SSSource == bid)
+        entries = self.draft_entries(arr)
+        body = linear_host_body(arr)
+        if is_source:
+            survivors = [m for m in self.row_members(arr, excluding)]
+            if not survivors:
+                arr.SSRole = "deleted"
+                if body is not None:
+                    body.SSRole = "deleted"
+                return []
+            heir = survivors[0]
+            heir_bid = heir.BodyId
+            heir_pl = heir.Placement
+            heir_idx = int(heir.SSArrayIndex)
+            heir_nudge = float(getattr(heir, "SSArrayNudge", 0.0) or 0.0)
+            if body is not None:
+                body.Placement = heir_pl
+            arr.SSSource = heir_bid
+            occ = int(arr.Occurrences)
+            sp = list(arr.Spacings)
+            while len(sp) < occ - 1:
+                sp.append(-1.0)
+            drop_slots = heir.slot_idx if self.board(heir).is_station else 1
+            new_occ = max(occ - drop_slots, 1)
+            new_sp = sp[drop_slots:]
+            arr.Occurrences = new_occ
+            arr.Spacings = new_sp[:max(new_occ - 1, 0)]
+            if str(getattr(arr, "Mode", "")) == "Extent" and new_occ > 1:
+                g_def = self.linear_row_default_gap(arr)
+                arr.Length = sum(float(x) if x >= 0.0 else g_def for x in arr.Spacings)
+            remaining = []
+            for e in entries:
+                idx = int(e.get("index", 0))
+                if idx < heir_idx or e.get("id") == bid:
+                    continue
+                ne = dict(e)
+                ne["index"] = idx - heir_idx
+                ne["nudge"] = float(ne.get("nudge", 0.0) or 0.0) - heir_nudge
+                remaining.append(ne)
+            self._set_draft_entries(arr, remaining)
+            for o in list(self.doc.Objects):
+                if getattr(o, "SSRole", "") == "body" and getattr(o, "SSArray", "") == arr.Name:
+                    o.SSArrayIndex = max(int(o.SSArrayIndex) - heir_idx, 0)
+                    self._bind_external_to_draft_row(o, arr, o.SSArrayIndex, nudge=float(getattr(o, "SSArrayNudge", 0.0)) - heir_nudge)
+            return [heir]
+        self._remove_linear_slot(arr, member.slot_idx, bid, mark_key="deleted")
+        return []
+
+    def _drop_draft_member(self, member, excluding):
+        """A Draft Ortho or Point row: the first survivor takes the array over if the first board goes."""
         arr = member.arr
         bid = member.BodyId
         is_source = (arr.SSSource == bid)
         entries = self.draft_entries(arr)
         rk = row_kind(arr)
-        if rk == "linear":
-            body = linear_host_body(arr)
-            if is_source:
-                survivors = [m for m in self.row_members(arr, excluding)]
-                if not survivors:
-                    arr.SSRole = "deleted"
-                    if body is not None:
-                        body.SSRole = "deleted"
-                    return []
-                heir = survivors[0]
-                heir_bid = heir.BodyId
-                heir_pl = heir.Placement
-                heir_idx = int(heir.SSArrayIndex)
-                heir_nudge = float(getattr(heir, "SSArrayNudge", 0.0) or 0.0)
-                if body is not None:
-                    body.Placement = heir_pl
-                arr.SSSource = heir_bid
-                occ = int(arr.Occurrences)
-                sp = list(arr.Spacings)
-                while len(sp) < occ - 1:
-                    sp.append(-1.0)
-                drop_slots = heir.slot_idx if self.board(heir).is_station else 1
-                new_occ = max(occ - drop_slots, 1)
-                new_sp = sp[drop_slots:]
-                arr.Occurrences = new_occ
-                arr.Spacings = new_sp[:max(new_occ - 1, 0)]
-                if str(getattr(arr, "Mode", "")) == "Extent" and new_occ > 1:
-                    g_def = self.linear_row_default_gap(arr)
-                    arr.Length = sum(float(x) if x >= 0.0 else g_def for x in arr.Spacings)
-                remaining = []
-                for e in entries:
-                    idx = int(e.get("index", 0))
-                    if idx < heir_idx or e.get("id") == bid:
-                        continue
-                    ne = dict(e)
-                    ne["index"] = idx - heir_idx
-                    ne["nudge"] = float(ne.get("nudge", 0.0) or 0.0) - heir_nudge
-                    remaining.append(ne)
-                self._set_draft_entries(arr, remaining)
-                for o in list(self.doc.Objects):
-                    if getattr(o, "SSRole", "") == "body" and getattr(o, "SSArray", "") == arr.Name:
-                        o.SSArrayIndex = max(int(o.SSArrayIndex) - heir_idx, 0)
-                        self._bind_external_to_draft_row(o, arr, o.SSArrayIndex, nudge=float(getattr(o, "SSArrayNudge", 0.0)) - heir_nudge)
-                return [heir]
-            self._remove_linear_slot(arr, member.slot_idx, bid, mark_key="deleted")
-            return []
         if member._part is not None:
             # Multi-Body component station: mark the part deleted, and promote if deleting the source station.
             if is_source:
@@ -1401,6 +1421,124 @@ class RowActions:
             self._set_draft_entries(arr, entries)
         return []
 
+    def _drop_polar_member(self, member, excluding):
+        """Either polar row. The first board hands the row to the next copy. Any other copy leaves its slot: taken out of
+        a PolarPattern, left empty in a Draft array. A part of a component goes alone while the rest of it stays."""
+        arr, bid = member.arr, member.BodyId
+        partners = [m for m in self.draft_row_members(arr) if m.slot_idx == member.slot_idx and m.BodyId != bid
+                    and m.BodyId not in excluding]
+        if arr.SSSource == bid and not partners:
+            return self._hand_on_polar_row(member)
+        if arr.SSSource == bid:
+            arr.SSSource = partners[0].BodyId
+        if (vacate := row_answers(arr).vacate) is not None:
+            getattr(self, vacate)(arr, member.slot_idx, bid)
+            return []
+        entries = self.draft_entries(arr)
+        for entry in entries:
+            parts = entry.get("parts", ())
+            for item in parts or [entry]:
+                if item["id"] == bid:
+                    item["deleted"] = True
+                    entry["deleted"] = all(p.get("deleted") for p in parts or [entry])
+        self._set_draft_entries(arr, entries)
+        return []
+
+    def _hand_on_polar_row(self, member):
+        """The next copy becomes a polar row's first board: the row turns to stand there (the turn leaves its own centre
+        and axis where they are) and the slots before it go. What was placed from the row keeps its place. Returns the
+        new first board, or nothing when no copy is left: then the row is deleted."""
+        arr, host = member.arr, row_host(member.arr)
+        boards = [o for o in self.doc.Objects if getattr(o, "SSRole", "") == "body" and getattr(o, "SSArray", "") == arr.Name]
+        later = [m for m in self.draft_row_members(arr) if m.slot_idx > member.slot_idx]
+        if not later:
+            if boards:
+                self.op_detach({"targets": [o.BodyId for o in boards]})
+            arr.SSRole = host.SSRole = "deleted"
+            return []
+        part = (member._part or {}).get("body_name")
+        heir = min(later, key=lambda m: (m.slot_idx, (m._part or {}).get("body_name") != part))
+        entries, step = self.draft_entries(arr), self.polar_row_step(arr)
+        at = next(i for i, e in enumerate(entries) if e["id"] == heir._entry["id"])
+        first = int(entries[at].get("index", at))
+        # Boards made unique from slots before the new first one have no slot any more.
+        if before := [o.BodyId for o in boards if int(o.SSArrayIndex) < first]:
+            self.op_detach({"targets": before})
+        for o in boards:
+            if o.BodyId not in before:
+                o.SSArrayIndex = int(o.SSArrayIndex) - first
+
+        assembly = self.assembly_of(host)
+        followers = [o for o in self.doc.Objects if self.follows_motion(o, host)]
+        framed = [o for o in self.doc.Objects if hasattr(o, "SSLocalPlacement")
+                  and any(e.startswith(host.Name + ".Placement") for _, e in o.ExpressionEngine)]   # outside features
+        turn = self.draft_slot_local_placement(arr, heir.slot_idx, heir._entry)
+        back = turn.inverse()
+        self.clear_motion(host, "Placement.Base", self.assembly_pose(assembly))
+        host.Placement = host.Placement.multiply(turn)
+        self.bind_row_to_assembly(arr, assembly)
+        for o in framed:
+            o.SSLocalPlacement = back.multiply(o.SSLocalPlacement)
+        for o in followers:
+            if getattr(o, "SSRole", "") == "assembly-placement":
+                self.follow_assembly(o, "Placement.Base", host)
+            elif getattr(o, "SSRole", "") in ("body", "source"):
+                self._bind_external_to_draft_row(o, arr, int(getattr(o, "SSArrayIndex", 0)))
+
+        arr.SSSource = heir.BodyId
+        kept = [dict(e, index=int(e.get("index", at + i)) - first) for i, e in enumerate(entries[at:])]
+        self._lay_out_polar_row(arr, kept, step)
+        return [self.body(heir.BodyId)]
+
+    def _remove_polar_slot(self, arr, slot_idx, bid, *, mark_key="deleted"):
+        """Take `bid`'s slot out of a PolarPattern: one copy fewer, and the two angles beside it become one."""
+        step = self.polar_row_step(arr)
+        entries = self.draft_entries(arr)
+        for entry in entries:
+            if entry.get("id") == bid:
+                entry[mark_key] = True
+        self._lay_out_polar_row(arr, entries, step)
+
+    def _lay_out_polar_row(self, arr, entries, step):
+        """Stand a polar row's copies at `step` degrees x their index, in FreeCAD's own properties. A PolarPattern with no
+        slot missing is an Extent over its Angle; with one missing it is a Spacing of Offset `step`, the wider angle in
+        Spacings (Extent doesn't read them). A Draft array keeps its empty slots."""
+        answers = row_answers(arr)
+        self._set_draft_entries(arr, entries)
+        slots = list(range(len(entries)))
+        if answers.on_host:
+            slots = [int(e.get("index", i)) for i, e in enumerate(entries) if not e.get("deleted") and not e.get("external")]
+        n = len(slots)
+        even = slots == list(range(n))
+        setattr(arr, answers.count_property, n)
+        arr.SSStepAngle = step
+        arr.Angle = step * n if even and abs(abs(step * n) - 360.0) < 1e-6 else step * max(slots[-1], 1)
+        if answers.on_host:
+            arr.Mode = "Extent" if even else "Spacing"
+            arr.Offset = step
+            arr.Spacings = [-1.0 if b - a == 1 else step * (b - a) for a, b in zip(slots, slots[1:])]
+
+    def spread_polar_row(self, arr, angle):
+        """The panel's Angle, already set on the row: its copies spread over it, an empty slot staying one."""
+        if str(getattr(arr, "Mode", "Extent")) != "Spacing":
+            if int(getattr(arr, row_answers(arr).count_property)) > 1:
+                arr.SSStepAngle = self.polar_row_step(arr)
+            return
+        entries = self.draft_entries(arr)
+        last = max(int(e.get("index", 0)) for e in entries if not e.get("deleted") and not e.get("external"))
+        self._lay_out_polar_row(arr, entries, angle / (last + 1 if abs(abs(angle) - 360.0) < 1e-6 else last))
+
+    def _free_polar_index(self, arr, live, step):
+        """The index for one more copy of a PolarPattern with a slot missing: after the last, or a free one if that
+        would come round to the first board."""
+        taken = {int(e.get("index", 0)) for e in live}
+        index = max(taken) + 1
+        if abs(step * index) > 360.0 - 1e-6:
+            index = next((i for i in range(1, index) if i not in taken), None)
+        if index is None:
+            raise OpError(f"{arr.Label} has no room on the circle for another copy", about=[arr.SSSource])
+        return index
+
     def row_members(self, arr, excluding=()):
         return sorted((o for b, o in self.bodies().items()
                        if b not in excluding and getattr(o, "SSArray", "") == arr.Name),
@@ -1468,6 +1606,8 @@ class RowActions:
             if not is_row(arr) or hasattr(arr, "Origin"):
                 continue
             answers = row_answers(arr)
+            if answers.step == "turn":
+                continue                      # no linear step: an offset would draw the ghost over the first board
             if answers.native:
                 step = self.row_step(arr)
                 if answers.ghosts == "deleted":

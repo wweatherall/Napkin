@@ -56,3 +56,10 @@ or that turns it into a Work list item. `python3 tools/startup.py` lists the ope
 - H490 (2026-12-11): for P7 (H491), the quick sections that clear `_states` and `_state_lru` by hand could call one `board_view` method.
 - H496 (2026-12-11): fitting a board of a linear or polar row to another board is refused with "ValueError: Could not make a solid for this fit", before and after this job. G10 wants a plain reason, or the fit should work. `feature_cases.py` has the cases ("it fitted").
 - H491 (2026-12-11): Update the drawing examples in `viewport/CLAUDE.md` that still use pre-P7 forwarding names.
+- H503 (2026-12-12): a cut or pull on one copy of a PolarPattern lands on the first board, inside or outside the row, and the board's reported shape doesn't show it (before this job too). push.py treats only the LinearPattern as a pattern.
+- H503 (2026-12-12): deleting a middle copy of a linear /N row moves the others: FreeCAD ignores `Spacings` in `Extent`, so the row spreads out evenly. The fix is the one used here.
+- H503 (2026-12-12): deleting the first board of a linear or ortho row moves an outside cut that was on another copy.
+- H503 (2026-12-12): Make Unique on every board of a linear or ortho row at once is refused ("unknown body 'b2'").
+- H503 (2026-12-12): deleting one board of the first station of a two-board ortho row also removes the other board of that station.
+- H503 (2026-12-12): detaching a PolarPattern copy uses the Draft rows' method, which doesn't reduce `Occurrences`; from reading the code I expect the extra board here too. Not run.
+- H503 (2026-12-12): `follow_assembly` tests `hasattr` on an App::Link, which answers for its source, so links to one part share one `SSAssemblyOffset`. It shows only where copies turn; I gave polar pieces their own rather than change the other kinds.
