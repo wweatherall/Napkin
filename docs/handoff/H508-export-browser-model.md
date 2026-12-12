@@ -1,6 +1,6 @@
 ### H508 — Export: a 3D model a browser can open
 
-Author: comitatus-03 (integrator) | Date: 2026-12-12 | Status: queued (after H507) | For: small
+Author: comitatus-03 (integrator) | Date: 2026-12-12 | Status: open | For: small
 
 Kind: feature
 Brief effort: files_read=2 questions=0 revisions=0 full=false
