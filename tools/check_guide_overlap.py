@@ -97,18 +97,24 @@ def copied_values(guides, rows):
     """Find likely numeric copies next to known names, including stale numbers."""
     number = r"[-+]?\d+(?:\.\d+)?(?:e[-+]?\d+)?\b"
     unit = r"(?:ms|seconds?|secs?|s|minutes?|mins?|mm|px|pixels?|lanes?|degrees?|jobs?)\b|%"
+    patterns = []
+    for row in rows:
+        setting = rf"(?<![\w.])`?{re.escape(row.name)}`?(?![\w.])"
+        after = rf"{setting}\s*(?:[(=:,]|(?:is|defaults? to|to|at)\s+)\s*`?{number}"
+        before = rf"{number}\s*(?:{unit})?\s*\((?:tunable\s+)?{setting}"
+        patterns.append((row, re.compile(rf"{after}|{before}", re.IGNORECASE)))
     for name in guides:
         path = ROOT / name
         if not path.is_file():
             continue
-        for line, sentence in sentences(path.read_text()):
-            for row in rows:
-                setting = rf"(?<![\w.])`?{re.escape(row.name)}`?(?![\w.])"
-                after = rf"{setting}\s*(?:[(=:,]|(?:is|defaults? to|at)\s+)\s*`?{number}"
-                before = rf"{number}\s*(?:{unit})?\s*\((?:tunable\s+)?{setting}"
-                if re.search(rf"{after}|{before}", sentence, re.IGNORECASE):
-                    yield name, line, row
-
+        fenced = False
+        for line, text in enumerate(path.read_text().splitlines(), 1):
+            if text.lstrip().startswith("```"):
+                fenced = not fenced
+            elif not fenced:
+                for row, pattern in patterns:
+                    if pattern.search(text):
+                        yield name, line, row
 
 
 def main(argv=None):
