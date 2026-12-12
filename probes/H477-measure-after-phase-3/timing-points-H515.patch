@@ -1,0 +1,196 @@
+diff -ru -x *.uid -x frame_probe.gd -x frame.gd viewport/board_view.gd viewport/board_view.gd
+--- viewport/board_view.gd	2026-12-12 13:49:50
++++ viewport/board_view.gd	2026-12-12 13:51:32
+@@ -105,6 +105,8 @@
+ 	pres.ghost_layer.show_ghosts(dir, data)
+ 	pres.ties.apply_confirmed(data, true)
+ 	_remember_state(key, files, data, dir)
++	if FrameProbe.stage in ["open", "undo_miss", "reload"]:
++		FrameProbe.visual_ready = true
+ 
+ 
+ # Reads meshes/<board>-<key>.bin: change together with worker/export.py:board_mesh_file.
+diff -ru -x *.uid -x frame_probe.gd -x frame.gd viewport/document.gd viewport/document.gd
+--- viewport/document.gd	2026-12-12 13:49:50
++++ viewport/document.gd	2026-12-12 13:51:17
+@@ -134,7 +134,9 @@
+ 	history_pending = true
+ 	seq += 1
+ 	dirty = true
++	var pt_u_sync_started := Time.get_ticks_usec()
+ 	sync_started.emit()
++	FrameProbe.add("u_sync_started", Time.get_ticks_usec() - pt_u_sync_started)
+ 	if not in_flight:
+ 		_send()
+ 
+@@ -161,8 +163,13 @@
+ 	sent_at[seq] = Time.get_ticks_msec()
+ 	model_history_tree.note_sent(seq, undo_floor)
+ 	sent.emit(seq)
+-	client.send({"cmd": "sync", "model": model_path, "oplog": oplog(), "outdir": out_dir, "seq": seq,
++	var probe_t := Time.get_ticks_usec()
++	var probe_log := oplog()
++	FrameProbe.add("u_oplog", Time.get_ticks_usec() - probe_t)
++	probe_t = Time.get_ticks_usec()
++	client.send({"cmd": "sync", "model": model_path, "oplog": probe_log, "outdir": out_dir, "seq": seq,
+ 		"drawing": drawing, "delay_ms": test_delay_ms})
++	FrameProbe.add("u_send", Time.get_ticks_usec() - probe_t)
+ 	model_history_tree.erased.clear()        # the worker has them now (H431: it takes those nodes out of its tree too)
+ 	test_delay_ms = 0
+ 
+@@ -201,14 +208,20 @@
+ 				var step := i - undo_floor
+ 				if step >= 0 and step < path.size() and model_history_tree.nodes[path[step]].op.id == o.id:
+ 					history_confirmed = path[step]
++		var _pt_a_record := Time.get_ticks_usec()
+ 		_record_answer(res.get("boards", []), ops.filter(func(op): return ok_ids.has(op.id)), resp.get("outdir", out_dir))
++		FrameProbe.add("a_record", Time.get_ticks_usec() - _pt_a_record)
+ 		history_pending = false
+ 		if res.get("how", "nothing") != "nothing":
+ 			pending_rev = maxi(pending_rev, int(res.get("rev", 0)))
+ 			save_changed.emit()
+ 		last_sync_ms = Time.get_ticks_msec() - int(sent_at.get(seq, Time.get_ticks_msec()))
++		var _pt_a_answered := Time.get_ticks_usec()
+ 		answered.emit(resp)
++		FrameProbe.add("a_answered", Time.get_ticks_usec() - _pt_a_answered)
++		var _pt_hc := Time.get_ticks_usec()
+ 		history_changed.emit()
++		FrameProbe.add("a_history_changed", Time.get_ticks_usec() - _pt_hc)
+ 	if dirty and not in_flight:
+ 		_send()
+ 	elif not in_flight:
+@@ -735,8 +748,12 @@
+ 
+ 
+ func _after_removal() -> void:
++	var pt := Time.get_ticks_usec()
+ 	removed.emit()
++	FrameProbe.add("u_removed", Time.get_ticks_usec() - pt)
++	pt = Time.get_ticks_usec()
+ 	sync()
++	FrameProbe.add("u_sync", Time.get_ticks_usec() - pt)
+ 
+ 
+ func at_undo_floor() -> bool:
+diff -ru -x *.uid -x frame_probe.gd -x frame.gd viewport/drafts.gd viewport/drafts.gd
+--- viewport/drafts.gd	2026-12-12 13:49:50
++++ viewport/drafts.gd	2026-12-12 13:51:32
+@@ -54,6 +54,7 @@
+ 		var visual_op: Dictionary = prediction.get("visual_op", op)
+ 		if visual_op != op: visual_op = visual_op.merged({"id": op.id}, true)
+ 		present_draft(visual_op, prediction.pieces, prediction.wave)
++		if FrameProbe.stage == "push": FrameProbe.visual_ready = true
+ 	if prediction.has("drawing_transform"):
+ 		drawing_transforms[op.id] = prediction.drawing_transform
+ 
+diff -ru -x *.uid -x frame_probe.gd -x frame.gd viewport/main.gd viewport/main.gd
+--- viewport/main.gd	2026-12-12 13:49:50
++++ viewport/main.gd	2026-12-12 13:51:32
+@@ -226,7 +226,7 @@
+ 	doc.name = "Document"
+ 	doc.client = client
+ 	menus.bind_render(RenderExport.new(doc, client, cam, status, _beside_project("tools/render.py")), status)
+-	doc.start_fresh = test_mode and suite != "heavy"
++	doc.start_fresh = test_mode and suite not in ["heavy", "frame"]
+ 	add_child(doc)
+ 	doc.model_opened.connect(measure.on_opened)
+ 	doc.model_opened.connect(func(_resp, adopt):
+@@ -283,6 +283,7 @@
+ 	# open the model file; the worker answers with its history, which we adopt (tests start clean)
+ 	measure.waiting_for_startup_units = true
+ 	client.send({"cmd": "hello"})
++	FrameProbe.begin("open")
+ 	doc.send_open()
+ 	if test_mode:                     # scripted tests live in tests.gd (T4)
+ 		var t: Node = load("res://tests.gd").new()
+@@ -600,8 +601,12 @@
+ 
+ # ---------------- history controls ----------------
+ func undo() -> void:
++	FrameProbe.mark_input()
++	var _pt_u := Time.get_ticks_usec()
+ 	ui.model_history_panel.close_chooser()
+ 	var undone := doc.undo()
++	FrameProbe.add("undo_dispatch", Time.get_ticks_usec() - _pt_u)
++	if FrameProbe.stage == "undo_hit": FrameProbe.visual_ready = true
+ 	measure.clear_last(); measure.update()
+ 	properties.on_history_undone(undone)
+ 
+@@ -714,6 +719,7 @@
+ func _on_answered(resp: Dictionary) -> void:
+ 	var is_reload: bool = resp.get("cmd", "") == "reload"
+ 	var result: Dictionary = resp if is_reload else resp.result
++	var _pt_a := Time.get_ticks_usec()
+ 	if is_reload:
+ 		measure.on_reloaded(resp)
+ 		pres.board_view.apply_reload(resp)
+@@ -733,7 +739,10 @@
+ 		pres.history_pictures.capture_history_confirmation(resp)
+ 		properties.on_sync_applied(result)
+ 		if rejections.reject_note != "": feedback.record_rejection(rejections.reject_note)
++	var _pt_l := Time.get_ticks_usec()
+ 	sel.update_level_paths(result.get("level_paths", {}))
++	FrameProbe.add("a_level_paths", Time.get_ticks_usec() - _pt_l)
++	FrameProbe.add("a_apply_answer", _pt_l - _pt_a)
+ 
+ 
+ # ---------------- the frame & rejections (rejections.gd) ----------------
+@@ -917,6 +926,8 @@
+ 	elif e is InputEventMouseMotion:
+ 		tool_move(e.position)
+ 	elif e is InputEventKey and e.pressed and not e.echo:
++		if FrameProbe.stage == "push" and e.keycode == KEY_ENTER:
++			FrameProbe.mark_input()
+ 		keys.press(e)
+ 
+ 
+diff -ru -x *.uid -x frame_probe.gd -x frame.gd viewport/project.godot viewport/project.godot
+--- viewport/project.godot	2026-12-12 13:49:50
++++ viewport/project.godot	2026-12-12 13:51:17
+@@ -7,6 +7,9 @@
+ run/low_processor_mode=true
+ config/features=PackedStringArray("4.6")
+ 
++[autoload]
++FrameProbe="*res://frame_probe.gd"
++
+ [display]
+ window/size/viewport_width=1280
+ window/size/viewport_height=800
+diff -ru -x *.uid -x frame_probe.gd -x frame.gd viewport/tests.gd viewport/tests.gd
+--- viewport/tests.gd	2026-12-12 13:49:50
++++ viewport/tests.gd	2026-12-12 13:51:17
+@@ -7,7 +7,7 @@
+ const Main := preload("res://main.gd")
+ const Harness := preload("res://tests/harness.gd")
+ # the suites that run with 'New board' off, as the app starts
+-const NEW_BOARD_OFF := ["quick", "join", "reject", "snap", "rect", "undo", "shell", "perf", "line", "gesture", "lifecycle"]
++const NEW_BOARD_OFF := ["quick", "join", "reject", "snap", "rect", "undo", "shell", "perf", "line", "gesture", "lifecycle", "frame"]
+ var m: Main
+ var harness: Harness
+ 
+diff -ru -x *.uid -x frame_probe.gd -x frame.gd viewport/worker_client.gd viewport/worker_client.gd
+--- viewport/worker_client.gd	2026-12-12 13:49:50
++++ viewport/worker_client.gd	2026-12-12 13:51:17
+@@ -86,12 +86,21 @@
+ 		var i := buf.find(10)  # '\n'
+ 		if i < 0:
+ 			return found
++		var t := Time.get_ticks_usec()
+ 		var line := buf.slice(0, i).get_string_from_utf8()
+ 		buf = buf.slice(i + 1)
++		FrameProbe.add("framing", Time.get_ticks_usec() - t)
++		t = Time.get_ticks_usec()
+ 		var parsed = JSON.parse_string(line)
++		FrameProbe.add("json", Time.get_ticks_usec() - t)
++		t = Time.get_ticks_usec()
+ 		if message_check != null and not message_check.reply(parsed):
+ 			return found
++		FrameProbe.add("check", Time.get_ticks_usec() - t)
+ 		if parsed is Dictionary:
++			FrameProbe.reply(parsed, i)
++			t = Time.get_ticks_usec()
+ 			if dispatch: dispatch_reply(parsed)
++			FrameProbe.add("handler", Time.get_ticks_usec() - t)
+ 			if wait_for != "" and parsed.get("cmd") == wait_for: found = true
+ 	return found
