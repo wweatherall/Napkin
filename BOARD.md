@@ -88,13 +88,16 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H491 | medium | **Ready** | Window cleanup 4, P7: presenter.gd becomes the composition root, its forwarders retire | [H491](docs/handoff/H491-presenter-p7-composition-root.md) |  |
+| H491 | medium | In progress (codex since 22:01) | Window cleanup 4, P7: presenter.gd becomes the composition root, its forwarders retire | [H491](docs/handoff/H491-presenter-p7-composition-root.md) |  |
 | H497 | large | **Ready** | Worker kinds, column 5: naming, Properties, export and visibility ask how a board is shown | [H497](docs/handoff/H497-kinds-col5-naming.md) |  |
 | H502 | small | **Ready** | Worker feedback digest: 11 entries | [H502](docs/handoff/H502-feedback-digest.md) |  |
 | H503 | medium | Queued | Polar rows: Delete and Make Unique work on every board of the row | [H503](docs/handoff/H503-polar-rows-delete-unique.md) | H497 |
 | H504 | small | **Ready** | Mirror and Move recorded suites match their references again | [H504](docs/handoff/H504-refresh-mirror-move-refs.md) |  |
 | H505 | medium | **Ready** | The grid comes in smoothly as you zoom; the Board history step line goes grey with a hint of green | [H505](docs/handoff/H505-grid-fade-and-step-line.md) |  |
 | H506 | large | **Ready** | A pull off a face makes a separate board by default, riding on the board it came off | [H506](docs/handoff/H506-pull-separate-default.md) |  |
+| H507 | medium | **Ready** | Export button: the Drawing button gets an arrow, and 3D print sends a 3MF to the slicer | [H507](docs/handoff/H507-export-button-3d-print.md) |  |
+| H508 | small | Queued | Export: a 3D model a browser can open | [H508](docs/handoff/H508-export-browser-model.md) | H507 |
+| H509 | large | Queued | Export: Render through Blender | [H509](docs/handoff/H509-export-render-blender.md) | H508 |
 
 <!-- end of job table -->
 
