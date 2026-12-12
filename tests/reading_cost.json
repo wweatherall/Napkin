@@ -37675,6 +37675,181 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 0
+    },
+    {
+      "job": "H502",
+      "merge_date": "2026-12-11",
+      "merge_commit": "41aa3efb404910c0031ee249bec953fe9e3c8bf0",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "docs only",
+      "files_changed": {
+        "BOARD.md": 5,
+        "docs/handoff-archive.md": 82,
+        "docs/handoff/H502-feedback-digest.md": 64,
+        "docs/worker-feedback.md": 4
+      },
+      "changed_file_count": 4,
+      "lines_changed": 155,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "acbc0ac4-87b2-4272-a3c2-7092c519c241",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797050411.141689,
+          "ended": 1797050503.895062
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "tools/job.py",
+        "tools/parsecheck.sh"
+      ],
+      "reads": {
+        "code": {
+          "files": 2,
+          "unique": 81,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 1,
+          "unique": 32,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 15,
+      "searches_with_unattributed_output": 25,
+      "tokens_before_first_edit": 401407,
+      "tokens_total": 401407,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 6,
+        "search": 25,
+        "edit": 1,
+        "other": 11
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
+      "job": "H505",
+      "merge_date": "2026-12-11",
+      "merge_commit": "fee5fd302cfe36694de1b61949f08d3970d7d0f3",
+      "agent": "codex",
+      "model": "gpt-6.2-sol",
+      "kind": "mixed",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/dependency-map.md": 4,
+        "docs/handoff-archive.md": 64,
+        "docs/handoff/H505-grid-fade-and-step-line.md": 36,
+        "docs/worker-feedback.md": 3,
+        "probes/H505-grid-fade/README.md": 17,
+        "probes/H505-grid-fade/replay.gd": 111,
+        "viewport/grid.gd": 60,
+        "viewport/main.gd": 1,
+        "viewport/palette.gd": 1,
+        "viewport/property_panel.gd": 5,
+        "viewport/tests/quick/axes.gd": 78,
+        "viewport/tests/quick/properties.gd": 7,
+        "viewport/tests/quick/snap_grid.gd": 11,
+        "viewport/units.gd": 23
+      },
+      "changed_file_count": 15,
+      "lines_changed": 422,
+      "sessions": [
+        {
+          "agent": "codex",
+          "session": "01a2688f-0abc-7173-ae8a-eae7368b2064",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797050543.140194,
+          "ended": 1797051049.653737
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "probes/H451-step-line/README.md",
+        "probes/README.md",
+        "tools/READ_WILLIAMS_FEEDBACK.py",
+        "tools/SUBMIT_JOB.py",
+        "tools/WRITE_IN_YOUR_JOURNAL.py",
+        "tools/WRITE_IN_YOUR_LOG.py",
+        "tools/quicktest.sh",
+        "viewport/CLAUDE.md",
+        "viewport/camera_rig.gd",
+        "viewport/grid.gd",
+        "viewport/main.gd",
+        "viewport/measure_box.gd",
+        "viewport/palette.gd",
+        "viewport/presenter.gd",
+        "viewport/property_panel.gd",
+        "viewport/test_units.gd",
+        "viewport/tests/quick/axes.gd",
+        "viewport/tests/quick/properties.gd",
+        "viewport/tests/quick/snap_grid.gd",
+        "viewport/units.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 13,
+          "unique": 746,
+          "repeated": 213
+        },
+        "tests": {
+          "files": 4,
+          "unique": 409,
+          "repeated": 248
+        },
+        "docs": {
+          "files": 4,
+          "unique": 352,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 153,
+      "searches_with_unattributed_output": 23,
+      "tokens_before_first_edit": 301506,
+      "tokens_total": 2555747,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 26,
+        "search": 34,
+        "edit": 6,
+        "other": 45
+      },
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 0
     }
   ]
 }
