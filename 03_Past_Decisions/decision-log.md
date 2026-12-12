@@ -474,6 +474,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T348 | Model history rail against the GPT undo-tree mock-up (William 230324: 'I feel like this... | Open |
 | T349 | Mirror suite: press Escape twice after a typed value (T319 made one Escape clear the ke... | Open |
 | T350 | Snap: the straight-edge fallback H397 added to inference.gd snap() runs for any picked ... | Open |
+| T351 | Row names in Properties read alike for every kind: today a linear row is 'Array of 4 Re... | Open |
 
 ## Tunables
 
