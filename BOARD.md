@@ -90,7 +90,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H553 | large | **Ready** | Probe: which design changes came from work not thought through, per model (T361) | [H553](docs/handoff/H553-thought-through.md) |  |
-| H554 | large | **Done**: for review (gemini) | Probe: each job's burn as a percent of quota, and what predicts it (T362) | [H554](docs/handoff/H554-quota-burn.md) |  |
 | H555 | small | In progress (gemini since 17:29) | Token records count right: Codex's 50x overcount; tokens kept by kind (T363) | [H555](docs/handoff/H555-token-records.md) |  |
 
 <!-- end of job table -->
