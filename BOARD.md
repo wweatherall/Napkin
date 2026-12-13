@@ -96,6 +96,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H532 | small | **Ready** | The hopper resumes a job its worker left at a usage limit, once the quota is back | [H532](docs/handoff/H532-resume-after-quota.md) |  |
 | H533 | small | **Ready** | Mirror: the middle-plane snap for groups and selections, and the dashed plane | [H533](docs/handoff/H533-mirror-middle-groups.md) |  |
 | H534 | medium | **Ready** | Research: cycling through alignment snaps (outside to inside, middle to middle) in other CAD tools | [H534](docs/handoff/H534-snap-alignment-research.md) |  |
+| H535 | small | **Ready** | Worker feedback digest: 10 entries | [H535](docs/handoff/H535-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
