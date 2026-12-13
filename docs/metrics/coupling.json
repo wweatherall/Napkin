@@ -2,43 +2,27 @@
  "viewport/main.gd": {
   "changed_with": {
    "docs/follow-ups.md": 1,
-   "viewport/camera_rig.gd": 1,
-   "viewport/history_pictures.gd": 1,
-   "viewport/profiles.gd": 1,
-   "worker/plane_fit.py": 1
+   "docs/testing.md": 1,
+   "tools/QUEUE_A_JOB.py": 1,
+   "tools/README.md": 1,
+   "tools/check_guide_overlap.py": 1
   },
   "missed_in": [
-   "H510",
    "H517",
    "H519",
    "H521",
    "H526"
   ]
  },
- "worker/model.py": {
-  "changed_with": {
-   "worker/board_kinds.py": 3,
-   "worker/export.py": 1,
-   "worker/naming.py": 1,
-   "worker/object_properties.py": 2,
-   "worker/test_board_kinds.py": 3
-  },
-  "missed_in": [
-   "H497",
-   "H516",
-   "H519"
-  ]
- },
  "worker/serve.py": {
   "changed_with": {
    "docs/follow-ups.md": 1,
-   "viewport/menus.gd": 1,
-   "viewport/ui.gd": 1,
-   "worker/export.py": 2,
-   "worker/test_export.py": 2
+   "docs/testing.md": 1,
+   "tools/QUEUE_A_JOB.py": 1,
+   "tools/README.md": 1,
+   "tools/check_guide_overlap.py": 1
   },
   "missed_in": [
-   "H508",
    "H517",
    "H519",
    "H520",
