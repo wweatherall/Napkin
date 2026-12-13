@@ -1,6 +1,6 @@
 ### H546 — The slicer list as a preference (T352)
 
-Author: Claude (integrator) | Date: 2026-12-13 | Status: open | For: small
+Author: Claude (integrator) | Date: 2026-12-13 | Status: answered | For: small
 
 Item: T352
 Completes: T352
@@ -22,6 +22,6 @@ Request:
 
 Checks: `tools/TEST_YOUR_CODE_FAST.sh`.
 
-Response —
+Response — `slicers` is a top-level preference (default = the old list, Cura first), validated in `load_from` (list of non-empty strings; otherwise keeps the last good list and reports "slicers must be a list of app names"), written by `write_defaults`, and shows in the "Preferences: ..." status when changed. `live_preferences._apply_preferences` hands it to `m.menus.slicers`, so a change applies without a restart; `Menus.SLICERS` is now `Preferences.DEFAULTS["slicers"]`. Tests: `_test_slicers` in test_preferences.gd (default, custom order, bad values, missing, write_defaults) and a quick step in quick/preferences.gd.
 
-Resolution:
+Resolution: Done. Quick test green (1361 passed, 0 failed). Result: merged-ready on claude/h546-slicers-preference.
