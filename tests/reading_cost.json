@@ -42431,6 +42431,173 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H552",
+      "merge_date": "2026-12-13",
+      "merge_commit": "acd43e92e358bd156746ac5166202a4c3a502201",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T360.md": 4,
+        "03_Past_Decisions/work/T362.md": 2,
+        "03_Past_Decisions/work/T363.md": 2,
+        "BOARD.md": 7,
+        "docs/handoff-archive.md": 49,
+        "docs/handoff/H552-fault-origins.md": 37,
+        "docs/proposals/T359-correction-causes.md": 34,
+        "docs/worker-feedback.md": 3,
+        "probes/H550-correction-causes/build_tables.py": 95,
+        "probes/H550-correction-causes/pairs.csv": 302,
+        "probes/H550-correction-causes/results.md": 41
+      },
+      "changed_file_count": 12,
+      "lines_changed": 578,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "f23c1787-9f9d-40ff-b76f-1f41781ea671",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797203250.7739,
+          "ended": 1797203582.80596
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/proposals/T359-correction-causes.md",
+        "probes/H542-job-quality/README.md",
+        "probes/H550-correction-causes/README.md",
+        "probes/H550-correction-causes/build_tables.py",
+        "probes/H550-correction-causes/pairs.csv"
+      ],
+      "reads": {
+        "code": {
+          "files": 1,
+          "unique": 158,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 3,
+          "unique": 139,
+          "repeated": 0
+        },
+        "other": {
+          "files": 1,
+          "unique": 151,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 0,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 2406908,
+      "tokens_total": 3812895,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 6,
+        "search": 0,
+        "edit": 6,
+        "other": 43
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
+      "job": "H554",
+      "merge_date": "2026-12-13",
+      "merge_commit": "31caa00a4acea06ad985bf9346a82d6f24934bba",
+      "agent": "gemini",
+      "model": "gemini-4-neon-medium",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T362.md": 4,
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 74,
+        "docs/handoff/H554-quota-burn.md": 54,
+        "docs/proposals/T362-quota-burn.md": 196,
+        "docs/worker-feedback.md": 4,
+        "probes/H554-quota-burn/README.md": 25,
+        "probes/H554-quota-burn/analyze_quota.py": 716,
+        "probes/H554-quota-burn/exchange_rates.json": 1028,
+        "probes/H554-quota-burn/extract_turns.py": 351,
+        "probes/H554-quota-burn/fit_rates.py": 688,
+        "probes/H554-quota-burn/jobs_quota.csv": 511,
+        "probes/H554-quota-burn/quota_summary.json": 11234
+      },
+      "changed_file_count": 14,
+      "lines_changed": 14888,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "a9d1610a-73bb-44c9-ad90-60755662b2ae",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797203794.3284311,
+          "ended": 1797204523.1604638
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/proposals/T358-token-burn-proxy.md",
+        "docs/proposals/T362-quota-burn.md",
+        "probes/H549-token-burn-proxy/analyze.py",
+        "probes/H549-token-burn-proxy/extract_tokens.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 2,
+          "unique": 1025,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 2,
+          "unique": 382,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 0,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 671534,
+      "tokens_total": 4830625,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 7,
+        "search": 0,
+        "edit": 14,
+        "other": 48
+      },
+      "models": [
+        "gemini-4-neon-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
