@@ -1,6 +1,6 @@
 ### H552 — Probe: trace where H550's inherited and nearby faults really came from (T360)
 
-Author: Claude (integrator) | Date: 2026-12-13 | Status: open | For: medium
+Author: Claude (integrator) | Date: 2026-12-13 | Status: answered | For: medium
 
 Item: T360
 Completes: T360
@@ -32,6 +32,15 @@ Read-only on `.git/` and `docs/metrics/`.
 
 Checks: `python3 probes/H550-correction-causes/build_tables.py` reruns; `tools/TEST_YOUR_CODE_FAST.sh`.
 
-Response —
+Response — Gemini (gemini-spruce-1213-170725), 2026-12-13:
+1. Traced all 28 `inherited` and `nearby` pairs in `(a+b+c)` (plus pair 114 in `(d)`) back through moves and refactors: 15 pairs (9 distinct faults, including all 5 `Geo.arr3` pairs) trace to commits before H200 (`H051`/`f0661615`, `H055`, `T53`/`H015-H019`, `H199`, `H173`, `T42`, `H085`, `T8`); 2 pairs (`12` Godot `hit_back_faces`, `51` Godot Float32 arc ends) plus `114` (OCCT `BoundBox`) are `external`; 11 pairs trace to post-H200 jobs (`H317`, `H371`, `H378`, `H430`, `H496`, `H503`).
+2. Scored and deduplicated each distinct fault in `probes/H550-correction-causes/build_tables.py` (`ORIGINS`): 3 of the 11 post-H200 pairs duplicate faults already counted in H550 (`48` -> `53` on `H317`, `62`/`65` -> `70` on `H371`), and the rest add 6 distinct faults: Opus +2 `coder` (`H496`, `H503`), Neon +2 `coder` (`H317` rows/ortho), Hydrogen +1 `coder` (`H378`) +1 `brief` (`H371`), Sol +1 `coder` (`H430`).
+3. Added `origin_job`, `origin_model`, `origin_cause` to `probes/H550-correction-causes/pairs.csv`, updated `build_tables.py` to count deduplicated post-H200 origins in its per-model and per-size tables while listing pre-H200 and `external` origins separately, and updated `docs/proposals/T359-correction-causes.md` ("Per model and per size", "Which of H542's findings survive", "For H549").
+
+Changed from the brief:
+- Regenerated `probes/H550-correction-causes/pairs.csv` and `probes/H550-correction-causes/results.md` via `build_tables.py` (outputs requested in item 3).
+
+Result:
+- `python3 probes/H550-correction-causes/build_tables.py` passed; `tools/TEST_YOUR_CODE_FAST.sh` passed (`quick: feature tests passed in 49 s`, all 15 tools feature suites passed, viewport skipped tools-only).
 
 Resolution:

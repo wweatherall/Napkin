@@ -8,26 +8,43 @@
 | (a+b+c) | 110 | 13 | 6 | 27 | 20 | 8 | 35 | 1 |
 | (d), random 40 | 40 | 0 | 0 | 1 | 1 | 0 | 38 | 0 |
 
-### Per model of the source job
+### Per model of the originating job
 
-| | code jobs | added lines | H542: jobs with a (a) | H542: (a) pairs / 1k L | H542: jobs with (b) | re-read: coder pairs | brief pairs | william pairs | jobs with a counted pair | counted pairs / job | counted pairs / 1k L | coder / 1k L |
+| | code jobs | added lines | H542: jobs with a (a) | H542: (a) pairs / 1k L | H542: jobs with (b) | origins: coder | brief | william | jobs with a counted fault | counted / job | counted / 1k L | coder / 1k L |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| opus | 25 | 6669 | 11 (44%) | 2.25 | 0 (0%) | 2 | 1 | 3 | 4 (16%) | 0.24 | 0.90 | 0.30 |
-| sonnet | 102 | 11919 | 10 (10%) | 0.92 | 2 (2%) | 2 | 2 | 4 | 8 (8%) | 0.08 | 0.67 | 0.17 |
-| sol | 59 | 14424 | 7 (12%) | 0.69 | 6 (10%) | 2 | 1 | 6 | 8 (14%) | 0.15 | 0.62 | 0.14 |
+| opus | 25 | 6669 | 12 (48%) | 2.40 | 0 (0%) | 4 | 1 | 3 | 6 (24%) | 0.32 | 1.20 | 0.60 |
+| sonnet | 103 | 11949 | 11 (11%) | 1.00 | 2 (2%) | 2 | 2 | 4 | 8 (8%) | 0.08 | 0.67 | 0.17 |
+| sol | 59 | 14424 | 7 (12%) | 0.69 | 6 (10%) | 3 | 1 | 6 | 9 (15%) | 0.17 | 0.69 | 0.21 |
 | astra | 2 | 204 | 0 (0%) | 0.00 | 0 (0%) | 0 | 0 | 0 | 0 (0%) | 0.00 | 0.00 | 0.00 |
-| hydrogen | 65 | 11242 | 13 (20%) | 1.51 | 2 (3%) | 4 | 2 | 12 | 12 (18%) | 0.28 | 1.60 | 0.36 |
-| neon | 16 | 8059 | 6 (38%) | 1.12 | 2 (12%) | 2 | 0 | 1 | 2 (12%) | 0.19 | 0.37 | 0.25 |
+| hydrogen | 68 | 11306 | 13 (19%) | 1.50 | 2 (3%) | 5 | 3 | 12 | 12 (18%) | 0.29 | 1.77 | 0.44 |
+| neon | 16 | 8059 | 6 (38%) | 1.12 | 2 (12%) | 4 | 0 | 1 | 2 (12%) | 0.31 | 0.62 | 0.50 |
 | codex-auto-review | 1 | 504 | 1 (100%) | 3.97 | 0 (0%) | 0 | 0 | 1 | 1 (100%) | 1.00 | 1.98 | 0.00 |
 
-### Per `For:` size of the source job
+### Per `For:` size of the originating job
 
-| | code jobs | added lines | H542: jobs with a (a) | H542: (a) pairs / 1k L | H542: jobs with (b) | re-read: coder pairs | brief pairs | william pairs | jobs with a counted pair | counted pairs / job | counted pairs / 1k L | coder / 1k L |
+| | code jobs | added lines | H542: jobs with a (a) | H542: (a) pairs / 1k L | H542: jobs with (b) | origins: coder | brief | william | jobs with a counted fault | counted / job | counted / 1k L | coder / 1k L |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| small | 67 | 4557 | 5 (7%) | 1.10 | 0 (0%) | 1 | 0 | 4 | 4 (6%) | 0.07 | 1.10 | 0.22 |
-| medium | 83 | 12950 | 15 (18%) | 1.39 | 2 (2%) | 5 | 2 | 6 | 12 (14%) | 0.16 | 1.00 | 0.39 |
-| large | 51 | 20809 | 18 (35%) | 1.25 | 4 (8%) | 5 | 1 | 5 | 8 (16%) | 0.22 | 0.53 | 0.24 |
+| small | 71 | 4651 | 5 (7%) | 1.08 | 0 (0%) | 1 | 0 | 4 | 4 (6%) | 0.07 | 1.08 | 0.22 |
+| medium | 83 | 12950 | 16 (19%) | 1.47 | 2 (2%) | 7 | 3 | 6 | 13 (16%) | 0.19 | 1.24 | 0.54 |
+| large | 51 | 20809 | 19 (37%) | 1.30 | 4 (8%) | 9 | 1 | 5 | 10 (20%) | 0.29 | 0.72 | 0.43 |
 | pre-P89 | 71 | 15236 | 11 (15%) | 1.05 | 6 (8%) | 2 | 3 | 12 | 12 (17%) | 0.24 | 1.12 | 0.13 |
+
+### Pre-H200 and external origins (listed, not counted above)
+
+| pairs | origin | origin_cause | fault |
+|---|---|---|---|
+| 1, 21, 69, 72, 73 | before H200 | coder | H051/f0661615 Geo.arr3 rounded unit normals to 0.001 |
+| 8 | before H200 | coder | H055 (2c91ed7f) waiting_handoffs ASK/ANSWERED regex matched false positives |
+| 12 | external | external | Godot trimesh intersect_ray with hit_back_faces=true returns far face |
+| 13 | before H200 | william | T53/H015-H019 added fit without stretch draft; William requested I101 in H369 |
+| 25, 52 | before H200 | coder | H199 (d5c17e84) DEFAULT_PATHS pointed at William's real model paths |
+| 26 | before H200 | brief | H173 (e4efcc9e2) checked undo_floor > 0 before stage-3 adopted files (floor 0) existed |
+| 27 | before H200 | coder | T42 (d39a7f58) export checked isinstance(e.Curve, Part.Line), missing corner curves |
+| 51 | external | external | Godot Float32 Vector3 single-precision arc endpoints vs FreeCAD TOL |
+| 71 | before H200 | coder | H085 (5212f66d3) / line_tool used tight 0.001 mm plane check against Float32 hits |
+| 89, 98 | before H200 | brief | T8 (8999dabb) added switch_model before close-path save guarantees existed |
+| 97 | before H200 | coder | H173 (e4efcc9e2) moved journal inside .FCStd (A44) without updating H048's 'beside the file' text |
+| 114 (d) | external | external | OCCT untessellated BoundBox is loose on curved fillet faces (used since H063) |
 
 ### Same family
 
