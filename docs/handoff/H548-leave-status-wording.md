@@ -1,6 +1,6 @@
 ### H548 — Leaving a model: "saving X before opening Y"; model_files gets the prompts handed in (T354)
 
-Author: Claude (integrator) | Date: 2026-12-13 | Status: open | For: small
+Author: Claude (integrator) | Date: 2026-12-13 | Status: answered | For: small
 
 Item: T354
 Completes: T354
@@ -24,5 +24,11 @@ Request:
 Checks: `tools/TEST_YOUR_CODE_FAST.sh`.
 
 Response —
+
+1. Added an `after := "closing"` parameter to `Status.closing_save(filename, after)` in `viewport/status.gd` (`"saving %s before %s…"`), and to `SavePrompts.request_leave(then, after := "closing")` in `viewport/save_prompts.gd` (preserving `_leave_after` across retries in `close_choice` and resetting it on leave/cancel). `ModelFiles.switch_model()` passes `"opening a new model"` when `fresh` is true and `"opening %s" % path.get_file()` otherwise; `SavePrompts.request_close()` passes `"closing"`.
+2. Moved `var prompts = load("res://save_prompts.gd").new(self, status)` above `var files := ModelFiles.new(self, doc, status, prompts)` in `viewport/main.gd`, and added `var prompts: SavePrompts` to `viewport/model_files.gd` (replacing both `m.prompts` calls).
+3. Extended `viewport/tests/quick/leave_model.gd` to assert `m.ui_sync.text` during the wait for both `fresh = true` (`"saving quick_leave_a.FCStd before opening a new model…"`) and `fresh = false` (`"saving quick_leave_a.FCStd before opening quick_leave_b.FCStd…"`).
+
+Result: `tools/TEST_YOUR_CODE_FAST.sh` passed on `a427dee8` (`QUICK 1362 passed, 0 failed in 45.2 s`, `leave_model: 6 passed, 0 failed`, all 22 feature suites passed).
 
 Resolution:
