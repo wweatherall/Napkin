@@ -1123,6 +1123,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 2946413,
       "tokens_total": 9643699,
+      "tokens_by_kind": {
+        "fresh_input": 375902,
+        "cache_write": 0,
+        "cache_read": 9176422,
+        "output": 91375
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 52,
@@ -1202,6 +1208,12 @@
       "searches_with_unattributed_output": 9,
       "tokens_before_first_edit": 587980,
       "tokens_total": 1355726,
+      "tokens_by_kind": {
+        "fresh_input": 42,
+        "cache_write": 55982,
+        "cache_read": 1284119,
+        "output": 15583
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 11,
@@ -1279,6 +1291,12 @@
       "searches_with_unattributed_output": 11,
       "tokens_before_first_edit": 389244,
       "tokens_total": 1135724,
+      "tokens_by_kind": {
+        "fresh_input": 34,
+        "cache_write": 62282,
+        "cache_read": 1055107,
+        "output": 18301
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 8,
@@ -1357,6 +1375,12 @@
       "searches_with_unattributed_output": 10,
       "tokens_before_first_edit": 453896,
       "tokens_total": 759926,
+      "tokens_by_kind": {
+        "fresh_input": 26,
+        "cache_write": 53481,
+        "cache_read": 697424,
+        "output": 8995
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 8,
@@ -1477,6 +1501,12 @@
       "searches_with_unattributed_output": 21,
       "tokens_before_first_edit": 600659,
       "tokens_total": 1969714,
+      "tokens_by_kind": {
+        "fresh_input": 62,
+        "cache_write": 58080,
+        "cache_read": 1893761,
+        "output": 17811
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 14,
@@ -1653,6 +1683,12 @@
       "searches_with_unattributed_output": 8,
       "tokens_before_first_edit": 573752,
       "tokens_total": 1309527,
+      "tokens_by_kind": {
+        "fresh_input": 38,
+        "cache_write": 60426,
+        "cache_read": 1234849,
+        "output": 14214
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 12,
@@ -1732,6 +1768,12 @@
       "searches_with_unattributed_output": 14,
       "tokens_before_first_edit": 560810,
       "tokens_total": 1624500,
+      "tokens_by_kind": {
+        "fresh_input": 48,
+        "cache_write": 62432,
+        "cache_read": 1547078,
+        "output": 14942
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 12,
@@ -1975,6 +2017,12 @@
       "searches_with_unattributed_output": 17,
       "tokens_before_first_edit": 1026123,
       "tokens_total": 3655457,
+      "tokens_by_kind": {
+        "fresh_input": 74,
+        "cache_write": 95918,
+        "cache_read": 3540785,
+        "output": 18680
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 23,
@@ -2060,6 +2108,12 @@
       "searches_with_unattributed_output": 56,
       "tokens_before_first_edit": 644954,
       "tokens_total": 11444802,
+      "tokens_by_kind": {
+        "fresh_input": 234,
+        "cache_write": 144603,
+        "cache_read": 11250520,
+        "output": 49445
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 31,
@@ -2133,6 +2187,12 @@
       "searches_with_unattributed_output": 12,
       "tokens_before_first_edit": 512038,
       "tokens_total": 1667315,
+      "tokens_by_kind": {
+        "fresh_input": 44,
+        "cache_write": 58312,
+        "cache_read": 1592943,
+        "output": 16016
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 14,
@@ -2244,6 +2304,12 @@
       "searches_with_unattributed_output": 23,
       "tokens_before_first_edit": 555142,
       "tokens_total": 3014974,
+      "tokens_by_kind": {
+        "fresh_input": 66,
+        "cache_write": 90701,
+        "cache_read": 2909144,
+        "output": 15063
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 24,
@@ -2325,6 +2391,12 @@
       "searches_with_unattributed_output": 21,
       "tokens_before_first_edit": 531328,
       "tokens_total": 3542127,
+      "tokens_by_kind": {
+        "fresh_input": 86,
+        "cache_write": 79544,
+        "cache_read": 3444654,
+        "output": 17843
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 20,
@@ -2481,6 +2553,12 @@
       "searches_with_unattributed_output": 7,
       "tokens_before_first_edit": 478828,
       "tokens_total": 2046565,
+      "tokens_by_kind": {
+        "fresh_input": 46,
+        "cache_write": 78097,
+        "cache_read": 1940458,
+        "output": 27964
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 10,
@@ -2765,6 +2843,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 572583,
       "tokens_total": 2351028,
+      "tokens_by_kind": {
+        "fresh_input": 156060,
+        "cache_write": 0,
+        "cache_read": 2147783,
+        "output": 47185
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 18,
@@ -2849,6 +2933,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 446884,
       "tokens_total": 1324307,
+      "tokens_by_kind": {
+        "fresh_input": 145695,
+        "cache_write": 0,
+        "cache_read": 1145044,
+        "output": 33568
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 16,
@@ -2957,6 +3047,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 461845,
       "tokens_total": 3557604,
+      "tokens_by_kind": {
+        "fresh_input": 299952,
+        "cache_write": 0,
+        "cache_read": 3190228,
+        "output": 67424
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 27,
@@ -3036,6 +3132,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 367304,
       "tokens_total": 930289,
+      "tokens_by_kind": {
+        "fresh_input": 167368,
+        "cache_write": 0,
+        "cache_read": 741227,
+        "output": 21694
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 11,
@@ -3188,6 +3290,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 620234,
       "tokens_total": 1787845,
+      "tokens_by_kind": {
+        "fresh_input": 127071,
+        "cache_write": 0,
+        "cache_read": 1638669,
+        "output": 22105
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 19,
@@ -3280,6 +3388,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 2469643,
       "tokens_total": 5002040,
+      "tokens_by_kind": {
+        "fresh_input": 428702,
+        "cache_write": 0,
+        "cache_read": 4546866,
+        "output": 26472
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 29,
@@ -3364,6 +3478,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 129616,
       "tokens_total": 2076865,
+      "tokens_by_kind": {
+        "fresh_input": 153240,
+        "cache_write": 0,
+        "cache_read": 1874842,
+        "output": 48783
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 17,
@@ -3418,17 +3538,17 @@
       "reads": {
         "code": {
           "files": 8,
-          "unique": 3077,
+          "unique": 4333,
           "repeated": 0
         },
         "tests": {
           "files": 4,
-          "unique": 1355,
+          "unique": 1699,
           "repeated": 0
         },
         "docs": {
           "files": 4,
-          "unique": 595,
+          "unique": 518,
           "repeated": 0
         },
         "other": {
@@ -3441,6 +3561,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 889724,
       "tokens_total": 5287865,
+      "tokens_by_kind": {
+        "fresh_input": 265749,
+        "cache_write": 0,
+        "cache_read": 4928459,
+        "output": 93657
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 26,
@@ -3522,6 +3648,12 @@
       "searches_with_unattributed_output": 4,
       "tokens_before_first_edit": 381800,
       "tokens_total": 2089673,
+      "tokens_by_kind": {
+        "fresh_input": 150536,
+        "cache_write": 0,
+        "cache_read": 1919656,
+        "output": 19481
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 16,
@@ -3644,6 +3776,12 @@
       "searches_with_unattributed_output": 3,
       "tokens_before_first_edit": 315992,
       "tokens_total": 1980315,
+      "tokens_by_kind": {
+        "fresh_input": 139576,
+        "cache_write": 0,
+        "cache_read": 1794440,
+        "output": 46299
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 17,
@@ -3743,6 +3881,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 802568,
       "tokens_total": 7369511,
+      "tokens_by_kind": {
+        "fresh_input": 461905,
+        "cache_write": 0,
+        "cache_read": 6838304,
+        "output": 69302
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 29,
@@ -3826,6 +3970,12 @@
       "searches_with_unattributed_output": 2,
       "tokens_before_first_edit": 678721,
       "tokens_total": 3979462,
+      "tokens_by_kind": {
+        "fresh_input": 339095,
+        "cache_write": 0,
+        "cache_read": 3586677,
+        "output": 53690
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 16,
@@ -3907,6 +4057,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 680163,
       "tokens_total": 2227957,
+      "tokens_by_kind": {
+        "fresh_input": 143515,
+        "cache_write": 0,
+        "cache_read": 2046353,
+        "output": 38089
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 15,
@@ -4067,6 +4223,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 272205,
       "tokens_total": 2007674,
+      "tokens_by_kind": {
+        "fresh_input": 142401,
+        "cache_write": 0,
+        "cache_read": 1843263,
+        "output": 22010
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 17,
@@ -4272,6 +4434,12 @@
       "searches_with_unattributed_output": 3,
       "tokens_before_first_edit": 283980,
       "tokens_total": 1883281,
+      "tokens_by_kind": {
+        "fresh_input": 131733,
+        "cache_write": 0,
+        "cache_read": 1731080,
+        "output": 20468
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 18,
@@ -4530,6 +4698,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 433838,
       "tokens_total": 1212885,
+      "tokens_by_kind": {
+        "fresh_input": 147010,
+        "cache_write": 0,
+        "cache_read": 1048432,
+        "output": 17443
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 15,
@@ -4607,6 +4781,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 226577,
       "tokens_total": 1439590,
+      "tokens_by_kind": {
+        "fresh_input": 133326,
+        "cache_write": 0,
+        "cache_read": 1290603,
+        "output": 15661
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 9,
@@ -4696,6 +4876,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 358201,
       "tokens_total": 2717857,
+      "tokens_by_kind": {
+        "fresh_input": 212851,
+        "cache_write": 0,
+        "cache_read": 2450953,
+        "output": 54053
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 13,
@@ -4784,6 +4970,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 613444,
       "tokens_total": 2978372,
+      "tokens_by_kind": {
+        "fresh_input": 280873,
+        "cache_write": 0,
+        "cache_read": 2657078,
+        "output": 40421
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 15,
@@ -4879,6 +5071,12 @@
       "searches_with_unattributed_output": 5,
       "tokens_before_first_edit": 575317,
       "tokens_total": 4039441,
+      "tokens_by_kind": {
+        "fresh_input": 318851,
+        "cache_write": 29952,
+        "cache_read": 3630331,
+        "output": 60307
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 29,
@@ -4990,6 +5188,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 977251,
       "tokens_total": 3201498,
+      "tokens_by_kind": {
+        "fresh_input": 291198,
+        "cache_write": 0,
+        "cache_read": 2844894,
+        "output": 65406
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 41,
@@ -5093,6 +5297,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 448162,
       "tokens_total": 6080361,
+      "tokens_by_kind": {
+        "fresh_input": 269492,
+        "cache_write": 0,
+        "cache_read": 5752412,
+        "output": 58457
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 48,
@@ -5201,6 +5411,12 @@
       "searches_with_unattributed_output": 31,
       "tokens_before_first_edit": 548808,
       "tokens_total": 3197669,
+      "tokens_by_kind": {
+        "fresh_input": 48,
+        "cache_write": 148944,
+        "cache_read": 3016088,
+        "output": 32589
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 40,
@@ -5360,6 +5576,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 1038955,
       "tokens_total": 2063663,
+      "tokens_by_kind": {
+        "fresh_input": 118064,
+        "cache_write": 0,
+        "cache_read": 1921657,
+        "output": 23942
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 29,
@@ -5437,6 +5659,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 262895,
       "tokens_total": 1097553,
+      "tokens_by_kind": {
+        "fresh_input": 93282,
+        "cache_write": 0,
+        "cache_read": 989350,
+        "output": 14921
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 13,
@@ -5523,6 +5751,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 274063,
       "tokens_total": 3671320,
+      "tokens_by_kind": {
+        "fresh_input": 390849,
+        "cache_write": 0,
+        "cache_read": 3228303,
+        "output": 52168
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 16,
@@ -5610,6 +5844,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 444590,
       "tokens_total": 1970303,
+      "tokens_by_kind": {
+        "fresh_input": 138441,
+        "cache_write": 0,
+        "cache_read": 1799271,
+        "output": 32591
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 14,
@@ -5696,6 +5936,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 470578,
       "tokens_total": 3781157,
+      "tokens_by_kind": {
+        "fresh_input": 206299,
+        "cache_write": 0,
+        "cache_read": 3503380,
+        "output": 71478
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 26,
@@ -5785,6 +6031,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 444920,
       "tokens_total": 2681112,
+      "tokens_by_kind": {
+        "fresh_input": 148284,
+        "cache_write": 0,
+        "cache_read": 2501542,
+        "output": 31286
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 21,
@@ -5862,6 +6114,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 294792,
       "tokens_total": 1445696,
+      "tokens_by_kind": {
+        "fresh_input": 116036,
+        "cache_write": 0,
+        "cache_read": 1309071,
+        "output": 20589
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 13,
@@ -5948,6 +6206,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 127808,
       "tokens_total": 702810,
+      "tokens_by_kind": {
+        "fresh_input": 76627,
+        "cache_write": 0,
+        "cache_read": 594708,
+        "output": 31475
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 5,
@@ -6039,6 +6303,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 423884,
       "tokens_total": 2267290,
+      "tokens_by_kind": {
+        "fresh_input": 141292,
+        "cache_write": 0,
+        "cache_read": 2105566,
+        "output": 20432
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 15,
@@ -6133,6 +6403,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 172164,
       "tokens_total": 543124,
+      "tokens_by_kind": {
+        "fresh_input": 67881,
+        "cache_write": 0,
+        "cache_read": 465019,
+        "output": 10224
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 16,
@@ -6205,6 +6481,12 @@
       "searches_with_unattributed_output": 9,
       "tokens_before_first_edit": 371478,
       "tokens_total": 1096525,
+      "tokens_by_kind": {
+        "fresh_input": 30,
+        "cache_write": 56226,
+        "cache_read": 1033324,
+        "output": 6945
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 5,
@@ -6286,6 +6568,12 @@
       "searches_with_unattributed_output": 8,
       "tokens_before_first_edit": 321510,
       "tokens_total": 655024,
+      "tokens_by_kind": {
+        "fresh_input": 18,
+        "cache_write": 55184,
+        "cache_read": 595453,
+        "output": 4369
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 12,
@@ -6371,6 +6659,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 494752,
       "tokens_total": 2948252,
+      "tokens_by_kind": {
+        "fresh_input": 153047,
+        "cache_write": 0,
+        "cache_read": 2748031,
+        "output": 47174
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 21,
@@ -6447,6 +6741,12 @@
       "searches_with_unattributed_output": 2,
       "tokens_before_first_edit": 419317,
       "tokens_total": 1620462,
+      "tokens_by_kind": {
+        "fresh_input": 111824,
+        "cache_write": 0,
+        "cache_read": 1473426,
+        "output": 35212
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 12,
@@ -6772,6 +7072,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 749352,
       "tokens_total": 4910786,
+      "tokens_by_kind": {
+        "fresh_input": 202670,
+        "cache_write": 0,
+        "cache_read": 4643779,
+        "output": 64337
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 33,
@@ -7062,6 +7368,12 @@
       "searches_with_unattributed_output": 6,
       "tokens_before_first_edit": 1506546,
       "tokens_total": 4951269,
+      "tokens_by_kind": {
+        "fresh_input": 232156,
+        "cache_write": 0,
+        "cache_read": 4662229,
+        "output": 56884
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 33,
@@ -7225,6 +7537,12 @@
       "searches_with_unattributed_output": 4,
       "tokens_before_first_edit": 877590,
       "tokens_total": 4780944,
+      "tokens_by_kind": {
+        "fresh_input": 205843,
+        "cache_write": 0,
+        "cache_read": 4515404,
+        "output": 59697
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 52,
@@ -7298,6 +7616,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 191996,
       "tokens_total": 1491981,
+      "tokens_by_kind": {
+        "fresh_input": 108894,
+        "cache_write": 0,
+        "cache_read": 1367387,
+        "output": 15700
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 14,
@@ -7388,6 +7712,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 1334708,
       "tokens_total": 4223170,
+      "tokens_by_kind": {
+        "fresh_input": 181806,
+        "cache_write": 0,
+        "cache_read": 4000466,
+        "output": 40898
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 37,
@@ -7544,6 +7874,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 942000,
       "tokens_total": 2290894,
+      "tokens_by_kind": {
+        "fresh_input": 147536,
+        "cache_write": 0,
+        "cache_read": 2103028,
+        "output": 40330
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 35,
@@ -7629,6 +7965,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 222390,
       "tokens_total": 1237448,
+      "tokens_by_kind": {
+        "fresh_input": 99188,
+        "cache_write": 0,
+        "cache_read": 1118547,
+        "output": 19713
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 15,
@@ -7712,6 +8054,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 192923,
       "tokens_total": 1360304,
+      "tokens_by_kind": {
+        "fresh_input": 167098,
+        "cache_write": 0,
+        "cache_read": 1172495,
+        "output": 20711
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 11,
@@ -7796,6 +8144,12 @@
       "searches_with_unattributed_output": 3,
       "tokens_before_first_edit": 307532,
       "tokens_total": 1905870,
+      "tokens_by_kind": {
+        "fresh_input": 121390,
+        "cache_write": 0,
+        "cache_read": 1757149,
+        "output": 27331
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 11,
@@ -7886,6 +8240,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 149587,
       "tokens_total": 4446950,
+      "tokens_by_kind": {
+        "fresh_input": 200864,
+        "cache_write": 0,
+        "cache_read": 4197776,
+        "output": 48310
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 22,
@@ -7968,6 +8328,12 @@
       "searches_with_unattributed_output": 4,
       "tokens_before_first_edit": 355595,
       "tokens_total": 1349850,
+      "tokens_by_kind": {
+        "fresh_input": 102635,
+        "cache_write": 0,
+        "cache_read": 1227108,
+        "output": 20107
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 17,
@@ -8051,6 +8417,12 @@
       "searches_with_unattributed_output": 2,
       "tokens_before_first_edit": 467160,
       "tokens_total": 1781296,
+      "tokens_by_kind": {
+        "fresh_input": 123875,
+        "cache_write": 0,
+        "cache_read": 1631380,
+        "output": 26041
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 23,
@@ -8134,6 +8506,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 332093,
       "tokens_total": 1667384,
+      "tokens_by_kind": {
+        "fresh_input": 117884,
+        "cache_write": 0,
+        "cache_read": 1521891,
+        "output": 27609
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 16,
@@ -8220,6 +8598,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 404581,
       "tokens_total": 1489418,
+      "tokens_by_kind": {
+        "fresh_input": 110553,
+        "cache_write": 0,
+        "cache_read": 1359088,
+        "output": 19777
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 19,
@@ -8387,6 +8771,12 @@
       "searches_with_unattributed_output": 3,
       "tokens_before_first_edit": 421165,
       "tokens_total": 11816531,
+      "tokens_by_kind": {
+        "fresh_input": 309600,
+        "cache_write": 0,
+        "cache_read": 11428320,
+        "output": 78611
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 46,
@@ -8526,6 +8916,12 @@
       "searches_with_unattributed_output": 10,
       "tokens_before_first_edit": 34764,
       "tokens_total": 5644734,
+      "tokens_by_kind": {
+        "fresh_input": 210061,
+        "cache_write": 0,
+        "cache_read": 5389225,
+        "output": 45448
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 18,
@@ -8605,6 +9001,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 550009,
       "tokens_total": 2990907,
+      "tokens_by_kind": {
+        "fresh_input": 155560,
+        "cache_write": 0,
+        "cache_read": 2804531,
+        "output": 30816
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 17,
@@ -8694,6 +9096,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 593839,
       "tokens_total": 2588730,
+      "tokens_by_kind": {
+        "fresh_input": 150946,
+        "cache_write": 0,
+        "cache_read": 2391107,
+        "output": 46677
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 19,
@@ -8782,6 +9190,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 332665,
       "tokens_total": 1545393,
+      "tokens_by_kind": {
+        "fresh_input": 109030,
+        "cache_write": 0,
+        "cache_read": 1420961,
+        "output": 15402
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 20,
@@ -8882,6 +9296,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 786086,
       "tokens_total": 3368581,
+      "tokens_by_kind": {
+        "fresh_input": 168295,
+        "cache_write": 0,
+        "cache_read": 3163102,
+        "output": 37184
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 36,
@@ -8961,6 +9381,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 357371,
       "tokens_total": 929025,
+      "tokens_by_kind": {
+        "fresh_input": 84136,
+        "cache_write": 0,
+        "cache_read": 830689,
+        "output": 14200
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 14,
@@ -9056,6 +9482,12 @@
       "searches_with_unattributed_output": 3,
       "tokens_before_first_edit": 1112023,
       "tokens_total": 9864709,
+      "tokens_by_kind": {
+        "fresh_input": 286994,
+        "cache_write": 0,
+        "cache_read": 9490187,
+        "output": 87528
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 28,
@@ -9149,6 +9581,12 @@
       "searches_with_unattributed_output": 9,
       "tokens_before_first_edit": 373089,
       "tokens_total": 3787958,
+      "tokens_by_kind": {
+        "fresh_input": 246929,
+        "cache_write": 0,
+        "cache_read": 3468116,
+        "output": 72913
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 16,
@@ -9243,6 +9681,12 @@
       "searches_with_unattributed_output": 3,
       "tokens_before_first_edit": 1445429,
       "tokens_total": 7193684,
+      "tokens_by_kind": {
+        "fresh_input": 572951,
+        "cache_write": 0,
+        "cache_read": 6560490,
+        "output": 60243
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 32,
@@ -9328,6 +9772,12 @@
       "searches_with_unattributed_output": 6,
       "tokens_before_first_edit": 280927,
       "tokens_total": 1103319,
+      "tokens_by_kind": {
+        "fresh_input": 94205,
+        "cache_write": 0,
+        "cache_read": 997125,
+        "output": 11989
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 13,
@@ -9407,6 +9857,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 546985,
       "tokens_total": 2403940,
+      "tokens_by_kind": {
+        "fresh_input": 139513,
+        "cache_write": 0,
+        "cache_read": 2236821,
+        "output": 27606
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 15,
@@ -9488,6 +9944,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 161778,
       "tokens_total": 1170924,
+      "tokens_by_kind": {
+        "fresh_input": 99472,
+        "cache_write": 0,
+        "cache_read": 1055655,
+        "output": 15797
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 11,
@@ -9570,6 +10032,12 @@
       "searches_with_unattributed_output": 9,
       "tokens_before_first_edit": 562408,
       "tokens_total": 1184474,
+      "tokens_by_kind": {
+        "fresh_input": 107881,
+        "cache_write": 0,
+        "cache_read": 1059906,
+        "output": 16687
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 20,
@@ -9655,6 +10123,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 550305,
       "tokens_total": 2304548,
+      "tokens_by_kind": {
+        "fresh_input": 138283,
+        "cache_write": 0,
+        "cache_read": 2136518,
+        "output": 29747
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 21,
@@ -9731,6 +10205,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 233436,
       "tokens_total": 1631823,
+      "tokens_by_kind": {
+        "fresh_input": 114980,
+        "cache_write": 0,
+        "cache_read": 1490367,
+        "output": 26476
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 14,
@@ -9807,6 +10287,12 @@
       "searches_with_unattributed_output": 3,
       "tokens_before_first_edit": 147742,
       "tokens_total": 1041683,
+      "tokens_by_kind": {
+        "fresh_input": 89421,
+        "cache_write": 0,
+        "cache_read": 940508,
+        "output": 11754
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 8,
@@ -9907,6 +10393,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 295808,
       "tokens_total": 1775070,
+      "tokens_by_kind": {
+        "fresh_input": 128546,
+        "cache_write": 0,
+        "cache_read": 1622966,
+        "output": 23558
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 22,
@@ -9990,6 +10482,12 @@
       "searches_with_unattributed_output": 2,
       "tokens_before_first_edit": 91157,
       "tokens_total": 1978452,
+      "tokens_by_kind": {
+        "fresh_input": 198178,
+        "cache_write": 0,
+        "cache_read": 1752258,
+        "output": 28016
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 14,
@@ -10077,6 +10575,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 715041,
       "tokens_total": 4939617,
+      "tokens_by_kind": {
+        "fresh_input": 211807,
+        "cache_write": 0,
+        "cache_read": 4673899,
+        "output": 53911
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 27,
@@ -10153,6 +10657,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 36383,
       "tokens_total": 451898,
+      "tokens_by_kind": {
+        "fresh_input": 93954,
+        "cache_write": 0,
+        "cache_read": 350720,
+        "output": 7224
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 4,
@@ -10230,6 +10740,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 191619,
       "tokens_total": 892427,
+      "tokens_by_kind": {
+        "fresh_input": 87134,
+        "cache_write": 0,
+        "cache_read": 788412,
+        "output": 16881
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 9,
@@ -10306,6 +10822,12 @@
       "searches_with_unattributed_output": 2,
       "tokens_before_first_edit": 281333,
       "tokens_total": 1321799,
+      "tokens_by_kind": {
+        "fresh_input": 177199,
+        "cache_write": 0,
+        "cache_read": 1121841,
+        "output": 22759
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 9,
@@ -10399,6 +10921,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 297211,
       "tokens_total": 2136959,
+      "tokens_by_kind": {
+        "fresh_input": 134750,
+        "cache_write": 0,
+        "cache_read": 1971835,
+        "output": 30374
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 23,
@@ -10471,6 +10999,12 @@
       "searches_with_unattributed_output": 2,
       "tokens_before_first_edit": 924962,
       "tokens_total": 2804550,
+      "tokens_by_kind": {
+        "fresh_input": 153463,
+        "cache_write": 0,
+        "cache_read": 2621709,
+        "output": 29378
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 18,
@@ -10565,6 +11099,12 @@
       "searches_with_unattributed_output": 5,
       "tokens_before_first_edit": 878426,
       "tokens_total": 3070778,
+      "tokens_by_kind": {
+        "fresh_input": 155227,
+        "cache_write": 0,
+        "cache_read": 2883363,
+        "output": 32188
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 30,
@@ -10668,6 +11208,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 975603,
       "tokens_total": 3015042,
+      "tokens_by_kind": {
+        "fresh_input": 153086,
+        "cache_write": 0,
+        "cache_read": 2827367,
+        "output": 34589
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 35,
@@ -10756,6 +11302,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 357263,
       "tokens_total": 1482937,
+      "tokens_by_kind": {
+        "fresh_input": 114043,
+        "cache_write": 0,
+        "cache_read": 1346793,
+        "output": 22101
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 25,
@@ -10837,6 +11389,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 321587,
       "tokens_total": 1419134,
+      "tokens_by_kind": {
+        "fresh_input": 102192,
+        "cache_write": 0,
+        "cache_read": 1298492,
+        "output": 18450
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 13,
@@ -10941,6 +11499,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 316419,
       "tokens_total": 2512508,
+      "tokens_by_kind": {
+        "fresh_input": 230127,
+        "cache_write": 0,
+        "cache_read": 2248806,
+        "output": 33575
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 14,
@@ -11028,6 +11592,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 996721,
       "tokens_total": 3378194,
+      "tokens_by_kind": {
+        "fresh_input": 180628,
+        "cache_write": 0,
+        "cache_read": 3145007,
+        "output": 52559
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 23,
@@ -11119,6 +11689,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 873784,
       "tokens_total": 3647467,
+      "tokens_by_kind": {
+        "fresh_input": 167681,
+        "cache_write": 0,
+        "cache_read": 3451478,
+        "output": 28308
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 30,
@@ -11308,6 +11884,12 @@
       "searches_with_unattributed_output": 19,
       "tokens_before_first_edit": 2886059,
       "tokens_total": 22133041,
+      "tokens_by_kind": {
+        "fresh_input": 568095,
+        "cache_write": 0,
+        "cache_read": 21468133,
+        "output": 96813
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 75,
@@ -11419,6 +12001,12 @@
       "searches_with_unattributed_output": 3,
       "tokens_before_first_edit": 867243,
       "tokens_total": 3694861,
+      "tokens_by_kind": {
+        "fresh_input": 174215,
+        "cache_write": 0,
+        "cache_read": 3489686,
+        "output": 30960
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 32,
@@ -11536,6 +12124,12 @@
       "searches_with_unattributed_output": 2,
       "tokens_before_first_edit": 2499758,
       "tokens_total": 19651187,
+      "tokens_by_kind": {
+        "fresh_input": 405855,
+        "cache_write": 0,
+        "cache_read": 19125292,
+        "output": 120040
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 52,
@@ -11653,6 +12247,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 617682,
       "tokens_total": 2901637,
+      "tokens_by_kind": {
+        "fresh_input": 208305,
+        "cache_write": 0,
+        "cache_read": 2653410,
+        "output": 39922
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 23,
@@ -11825,6 +12425,12 @@
       "searches_with_unattributed_output": 5,
       "tokens_before_first_edit": 760344,
       "tokens_total": 4990145,
+      "tokens_by_kind": {
+        "fresh_input": 187110,
+        "cache_write": 0,
+        "cache_read": 4761050,
+        "output": 41985
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 20,
@@ -11913,6 +12519,12 @@
       "searches_with_unattributed_output": 2,
       "tokens_before_first_edit": 909676,
       "tokens_total": 3100959,
+      "tokens_by_kind": {
+        "fresh_input": 158685,
+        "cache_write": 0,
+        "cache_read": 2898013,
+        "output": 44261
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 24,
@@ -12015,6 +12627,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 975912,
       "tokens_total": 5088837,
+      "tokens_by_kind": {
+        "fresh_input": 207461,
+        "cache_write": 0,
+        "cache_read": 4826019,
+        "output": 55357
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 20,
@@ -12282,6 +12900,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 226124,
       "tokens_total": 1261657,
+      "tokens_by_kind": {
+        "fresh_input": 102009,
+        "cache_write": 0,
+        "cache_read": 1134235,
+        "output": 25413
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 18,
@@ -12359,6 +12983,12 @@
       "searches_with_unattributed_output": 4,
       "tokens_before_first_edit": 385976,
       "tokens_total": 2097112,
+      "tokens_by_kind": {
+        "fresh_input": 133925,
+        "cache_write": 0,
+        "cache_read": 1938336,
+        "output": 24851
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 7,
@@ -12440,6 +13070,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 255885,
       "tokens_total": 2151553,
+      "tokens_by_kind": {
+        "fresh_input": 134444,
+        "cache_write": 0,
+        "cache_read": 1986247,
+        "output": 30862
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 12,
@@ -12641,6 +13277,12 @@
       "searches_with_unattributed_output": 5,
       "tokens_before_first_edit": 487779,
       "tokens_total": 1448469,
+      "tokens_by_kind": {
+        "fresh_input": 111058,
+        "cache_write": 0,
+        "cache_read": 1317993,
+        "output": 19418
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 17,
@@ -12736,6 +13378,12 @@
       "searches_with_unattributed_output": 15,
       "tokens_before_first_edit": 678913,
       "tokens_total": 2462629,
+      "tokens_by_kind": {
+        "fresh_input": 38,
+        "cache_write": 169670,
+        "cache_read": 2264699,
+        "output": 28222
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 34,
@@ -12825,6 +13473,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 846973,
       "tokens_total": 3624546,
+      "tokens_by_kind": {
+        "fresh_input": 168943,
+        "cache_write": 0,
+        "cache_read": 3418913,
+        "output": 36690
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 24,
@@ -12905,6 +13559,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 580528,
       "tokens_total": 2429286,
+      "tokens_by_kind": {
+        "fresh_input": 142164,
+        "cache_write": 0,
+        "cache_read": 2260754,
+        "output": 26368
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 18,
@@ -12980,6 +13640,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 289442,
       "tokens_total": 1863601,
+      "tokens_by_kind": {
+        "fresh_input": 122391,
+        "cache_write": 0,
+        "cache_read": 1708617,
+        "output": 32593
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 10,
@@ -13058,6 +13724,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 1077755,
       "tokens_total": 5938107,
+      "tokens_by_kind": {
+        "fresh_input": 333657,
+        "cache_write": 0,
+        "cache_read": 5552344,
+        "output": 52106
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 28,
@@ -13456,8 +14128,14 @@
       },
       "search_output_lines": 622,
       "searches_with_unattributed_output": 61,
-      "tokens_before_first_edit": 771429,
-      "tokens_total": 9918365,
+      "tokens_before_first_edit": 705157,
+      "tokens_total": 9943947,
+      "tokens_by_kind": {
+        "fresh_input": 164967,
+        "cache_write": 0,
+        "cache_read": 9748224,
+        "output": 30756
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 134,
@@ -13569,8 +14247,14 @@
       },
       "search_output_lines": 707,
       "searches_with_unattributed_output": 42,
-      "tokens_before_first_edit": 363442,
-      "tokens_total": 8356180,
+      "tokens_before_first_edit": 389133,
+      "tokens_total": 8238618,
+      "tokens_by_kind": {
+        "fresh_input": 138103,
+        "cache_write": 0,
+        "cache_read": 8075008,
+        "output": 25507
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 81,
@@ -13694,8 +14378,14 @@
       },
       "search_output_lines": 327,
       "searches_with_unattributed_output": 26,
-      "tokens_before_first_edit": 662199,
-      "tokens_total": 6775766,
+      "tokens_before_first_edit": 606855,
+      "tokens_total": 6801532,
+      "tokens_by_kind": {
+        "fresh_input": 170651,
+        "cache_write": 0,
+        "cache_read": 6588544,
+        "output": 42337
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 60,
@@ -13797,8 +14487,14 @@
       },
       "search_output_lines": 478,
       "searches_with_unattributed_output": 29,
-      "tokens_before_first_edit": 387587,
-      "tokens_total": 5219531,
+      "tokens_before_first_edit": 413160,
+      "tokens_total": 5245104,
+      "tokens_by_kind": {
+        "fresh_input": 105560,
+        "cache_write": 0,
+        "cache_read": 5119616,
+        "output": 19928
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 40,
@@ -13898,7 +14594,7 @@
       "reads": {
         "code": {
           "files": 7,
-          "unique": 704,
+          "unique": 716,
           "repeated": 115
         },
         "tests": {
@@ -13919,8 +14615,14 @@
       },
       "search_output_lines": 235,
       "searches_with_unattributed_output": 25,
-      "tokens_before_first_edit": 483986,
-      "tokens_total": 7054528,
+      "tokens_before_first_edit": 440207,
+      "tokens_total": 7080179,
+      "tokens_by_kind": {
+        "fresh_input": 232735,
+        "cache_write": 0,
+        "cache_read": 6807808,
+        "output": 39636
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 55,
@@ -14024,7 +14726,7 @@
       "reads": {
         "code": {
           "files": 16,
-          "unique": 2177,
+          "unique": 2189,
           "repeated": 122
         },
         "tests": {
@@ -14045,8 +14747,14 @@
       },
       "search_output_lines": 319,
       "searches_with_unattributed_output": 23,
-      "tokens_before_first_edit": 1202680,
-      "tokens_total": 9317106,
+      "tokens_before_first_edit": 1130201,
+      "tokens_total": 9342802,
+      "tokens_by_kind": {
+        "fresh_input": 195575,
+        "cache_write": 0,
+        "cache_read": 9119488,
+        "output": 27739
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 58,
@@ -14188,8 +14896,14 @@
       },
       "search_output_lines": 1174,
       "searches_with_unattributed_output": 77,
-      "tokens_before_first_edit": 476126,
-      "tokens_total": 17132886,
+      "tokens_before_first_edit": 501839,
+      "tokens_total": 17158599,
+      "tokens_by_kind": {
+        "fresh_input": 208851,
+        "cache_write": 103882,
+        "cache_read": 16767487,
+        "output": 78379
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 64,
@@ -14300,8 +15014,14 @@
       },
       "search_output_lines": 90,
       "searches_with_unattributed_output": 51,
-      "tokens_before_first_edit": 611370,
-      "tokens_total": 3486053,
+      "tokens_before_first_edit": 551863,
+      "tokens_total": 3511836,
+      "tokens_by_kind": {
+        "fresh_input": 117825,
+        "cache_write": 0,
+        "cache_read": 3374208,
+        "output": 19803
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 45,
@@ -14429,8 +15149,14 @@
       },
       "search_output_lines": 494,
       "searches_with_unattributed_output": 69,
-      "tokens_before_first_edit": 443307,
-      "tokens_total": 10226783,
+      "tokens_before_first_edit": 382524,
+      "tokens_total": 10252525,
+      "tokens_by_kind": {
+        "fresh_input": 188201,
+        "cache_write": 82185,
+        "cache_read": 9944614,
+        "output": 37525
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 63,
@@ -14514,6 +15240,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 905093,
       "tokens_total": 2962659,
+      "tokens_by_kind": {
+        "fresh_input": 315391,
+        "cache_write": 0,
+        "cache_read": 2614630,
+        "output": 32638
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 16,
@@ -14600,6 +15332,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 682914,
       "tokens_total": 4820373,
+      "tokens_by_kind": {
+        "fresh_input": 275687,
+        "cache_write": 0,
+        "cache_read": 4497135,
+        "output": 47551
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 15,
@@ -14703,6 +15441,12 @@
       "searches_with_unattributed_output": 47,
       "tokens_before_first_edit": 96996,
       "tokens_total": 15503766,
+      "tokens_by_kind": {
+        "fresh_input": 228755,
+        "cache_write": 136563,
+        "cache_read": 15048933,
+        "output": 89515
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 65,
@@ -14802,6 +15546,12 @@
       "searches_with_unattributed_output": 21,
       "tokens_before_first_edit": 498873,
       "tokens_total": 6416581,
+      "tokens_by_kind": {
+        "fresh_input": 90,
+        "cache_write": 140053,
+        "cache_read": 6249538,
+        "output": 26900
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 40,
@@ -14901,6 +15651,12 @@
       "searches_with_unattributed_output": 36,
       "tokens_before_first_edit": 267814,
       "tokens_total": 2031691,
+      "tokens_by_kind": {
+        "fresh_input": 32,
+        "cache_write": 134206,
+        "cache_read": 1879692,
+        "output": 17761
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 35,
@@ -14993,6 +15749,12 @@
       "searches_with_unattributed_output": 40,
       "tokens_before_first_edit": 2399238,
       "tokens_total": 5418372,
+      "tokens_by_kind": {
+        "fresh_input": 68,
+        "cache_write": 163212,
+        "cache_read": 5226480,
+        "output": 28612
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 20,
@@ -15110,6 +15872,12 @@
       "searches_with_unattributed_output": 62,
       "tokens_before_first_edit": 1259663,
       "tokens_total": 14609189,
+      "tokens_by_kind": {
+        "fresh_input": 200,
+        "cache_write": 165721,
+        "cache_read": 14387845,
+        "output": 55423
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 58,
@@ -15193,6 +15961,12 @@
       "searches_with_unattributed_output": 32,
       "tokens_before_first_edit": 546503,
       "tokens_total": 5132073,
+      "tokens_by_kind": {
+        "fresh_input": 78,
+        "cache_write": 120890,
+        "cache_read": 4971719,
+        "output": 39386
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 19,
@@ -15289,6 +16063,12 @@
       "searches_with_unattributed_output": 32,
       "tokens_before_first_edit": 1097406,
       "tokens_total": 7885106,
+      "tokens_by_kind": {
+        "fresh_input": 114,
+        "cache_write": 138066,
+        "cache_read": 7707500,
+        "output": 39426
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 48,
@@ -15386,6 +16166,12 @@
       "searches_with_unattributed_output": 22,
       "tokens_before_first_edit": 412618,
       "tokens_total": 1901515,
+      "tokens_by_kind": {
+        "fresh_input": 40,
+        "cache_write": 74284,
+        "cache_read": 1813418,
+        "output": 13773
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 17,
@@ -15482,8 +16268,14 @@
       },
       "search_output_lines": 137,
       "searches_with_unattributed_output": 15,
-      "tokens_before_first_edit": 295708,
-      "tokens_total": 4275438,
+      "tokens_before_first_edit": 246482,
+      "tokens_total": 4178685,
+      "tokens_by_kind": {
+        "fresh_input": 112665,
+        "cache_write": 0,
+        "cache_read": 4049408,
+        "output": 16612
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 34,
@@ -15565,6 +16357,12 @@
       "searches_with_unattributed_output": 21,
       "tokens_before_first_edit": 555886,
       "tokens_total": 3393994,
+      "tokens_by_kind": {
+        "fresh_input": 64,
+        "cache_write": 93898,
+        "cache_read": 3269323,
+        "output": 30709
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 12,
@@ -15659,8 +16457,14 @@
       },
       "search_output_lines": 213,
       "searches_with_unattributed_output": 37,
-      "tokens_before_first_edit": 360351,
-      "tokens_total": 4683630,
+      "tokens_before_first_edit": 319408,
+      "tokens_total": 4607287,
+      "tokens_by_kind": {
+        "fresh_input": 94516,
+        "cache_write": 0,
+        "cache_read": 4493312,
+        "output": 19459
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 53,
@@ -15794,8 +16598,14 @@
       },
       "search_output_lines": 260,
       "searches_with_unattributed_output": 37,
-      "tokens_before_first_edit": 632281,
-      "tokens_total": 4422583,
+      "tokens_before_first_edit": 574188,
+      "tokens_total": 4315767,
+      "tokens_by_kind": {
+        "fresh_input": 123367,
+        "cache_write": 0,
+        "cache_read": 4169856,
+        "output": 22544
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 66,
@@ -15920,8 +16730,14 @@
       },
       "search_output_lines": 472,
       "searches_with_unattributed_output": 35,
-      "tokens_before_first_edit": 335454,
-      "tokens_total": 6279883,
+      "tokens_before_first_edit": 361568,
+      "tokens_total": 6305997,
+      "tokens_by_kind": {
+        "fresh_input": 128405,
+        "cache_write": 0,
+        "cache_read": 6154368,
+        "output": 23224
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 60,
@@ -16007,6 +16823,12 @@
       "searches_with_unattributed_output": 36,
       "tokens_before_first_edit": 131262,
       "tokens_total": 3522907,
+      "tokens_by_kind": {
+        "fresh_input": 60,
+        "cache_write": 104408,
+        "cache_read": 3399156,
+        "output": 19283
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 16,
@@ -16099,8 +16921,14 @@
       },
       "search_output_lines": 580,
       "searches_with_unattributed_output": 7,
-      "tokens_before_first_edit": 427426,
-      "tokens_total": 1502217,
+      "tokens_before_first_edit": 453175,
+      "tokens_total": 1441061,
+      "tokens_by_kind": {
+        "fresh_input": 89902,
+        "cache_write": 0,
+        "cache_read": 1344384,
+        "output": 6775
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 24,
@@ -16217,8 +17045,14 @@
       },
       "search_output_lines": 881,
       "searches_with_unattributed_output": 59,
-      "tokens_before_first_edit": 565567,
-      "tokens_total": 3698809,
+      "tokens_before_first_edit": 502988,
+      "tokens_total": 3729686,
+      "tokens_by_kind": {
+        "fresh_input": 69874,
+        "cache_write": 164429,
+        "cache_read": 3456310,
+        "output": 39073
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 61,
@@ -16329,8 +17163,14 @@
       },
       "search_output_lines": 459,
       "searches_with_unattributed_output": 39,
-      "tokens_before_first_edit": 358456,
-      "tokens_total": 5155049,
+      "tokens_before_first_edit": 312536,
+      "tokens_total": 5180904,
+      "tokens_by_kind": {
+        "fresh_input": 63797,
+        "cache_write": 160104,
+        "cache_read": 4913871,
+        "output": 43132
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 59,
@@ -16413,6 +17253,12 @@
       "searches_with_unattributed_output": 20,
       "tokens_before_first_edit": 1300971,
       "tokens_total": 4303302,
+      "tokens_by_kind": {
+        "fresh_input": 78,
+        "cache_write": 115690,
+        "cache_read": 4152171,
+        "output": 35363
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 35,
@@ -16497,6 +17343,12 @@
       "searches_with_unattributed_output": 34,
       "tokens_before_first_edit": 201162,
       "tokens_total": 4808677,
+      "tokens_by_kind": {
+        "fresh_input": 72,
+        "cache_write": 145661,
+        "cache_read": 4627599,
+        "output": 35345
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 15,
@@ -16596,6 +17448,12 @@
       "searches_with_unattributed_output": 54,
       "tokens_before_first_edit": 910125,
       "tokens_total": 10571509,
+      "tokens_by_kind": {
+        "fresh_input": 152,
+        "cache_write": 141642,
+        "cache_read": 10387901,
+        "output": 41814
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 57,
@@ -16685,6 +17543,12 @@
       "searches_with_unattributed_output": 20,
       "tokens_before_first_edit": 847641,
       "tokens_total": 6875527,
+      "tokens_by_kind": {
+        "fresh_input": 116,
+        "cache_write": 103551,
+        "cache_read": 6739502,
+        "output": 32358
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 36,
@@ -16787,6 +17651,12 @@
       "searches_with_unattributed_output": 35,
       "tokens_before_first_edit": 580590,
       "tokens_total": 4452758,
+      "tokens_by_kind": {
+        "fresh_input": 68,
+        "cache_write": 122118,
+        "cache_read": 4300118,
+        "output": 30454
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 31,
@@ -16894,6 +17764,12 @@
       "searches_with_unattributed_output": 31,
       "tokens_before_first_edit": 1308404,
       "tokens_total": 4445191,
+      "tokens_by_kind": {
+        "fresh_input": 50,
+        "cache_write": 173088,
+        "cache_read": 4225547,
+        "output": 46506
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 38,
@@ -16983,6 +17859,12 @@
       "searches_with_unattributed_output": 3,
       "tokens_before_first_edit": 1077777,
       "tokens_total": 2578430,
+      "tokens_by_kind": {
+        "fresh_input": 124181,
+        "cache_write": 0,
+        "cache_read": 2420503,
+        "output": 33746
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 16,
@@ -17066,6 +17948,12 @@
       "searches_with_unattributed_output": 13,
       "tokens_before_first_edit": 494471,
       "tokens_total": 1594876,
+      "tokens_by_kind": {
+        "fresh_input": 30,
+        "cache_write": 89287,
+        "cache_read": 1490687,
+        "output": 14872
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 27,
@@ -17178,6 +18066,12 @@
       "searches_with_unattributed_output": 81,
       "tokens_before_first_edit": 1644331,
       "tokens_total": 19045663,
+      "tokens_by_kind": {
+        "fresh_input": 206,
+        "cache_write": 204909,
+        "cache_read": 18779439,
+        "output": 61109
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 66,
@@ -17277,6 +18171,12 @@
       "searches_with_unattributed_output": 7,
       "tokens_before_first_edit": 2009354,
       "tokens_total": 15457212,
+      "tokens_by_kind": {
+        "fresh_input": 1088704,
+        "cache_write": 0,
+        "cache_read": 14300312,
+        "output": 68196
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 40,
@@ -17353,6 +18253,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 691775,
       "tokens_total": 1339491,
+      "tokens_by_kind": {
+        "fresh_input": 83252,
+        "cache_write": 0,
+        "cache_read": 1239034,
+        "output": 17205
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 7,
@@ -17461,6 +18367,12 @@
       "searches_with_unattributed_output": 45,
       "tokens_before_first_edit": 2247120,
       "tokens_total": 8536937,
+      "tokens_by_kind": {
+        "fresh_input": 130,
+        "cache_write": 118913,
+        "cache_read": 8383323,
+        "output": 34571
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 35,
@@ -17593,8 +18505,14 @@
       },
       "search_output_lines": 325,
       "searches_with_unattributed_output": 61,
-      "tokens_before_first_edit": 549389,
-      "tokens_total": 11994005,
+      "tokens_before_first_edit": 487965,
+      "tokens_total": 11841958,
+      "tokens_by_kind": {
+        "fresh_input": 151757,
+        "cache_write": 0,
+        "cache_read": 11640832,
+        "output": 49369
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 65,
@@ -17688,6 +18606,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 315895,
       "tokens_total": 8226599,
+      "tokens_by_kind": {
+        "fresh_input": 256726,
+        "cache_write": 0,
+        "cache_read": 7909466,
+        "output": 60407
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 28,
@@ -17791,6 +18715,12 @@
       "searches_with_unattributed_output": 2,
       "tokens_before_first_edit": 256434,
       "tokens_total": 2922395,
+      "tokens_by_kind": {
+        "fresh_input": 153040,
+        "cache_write": 0,
+        "cache_read": 2747901,
+        "output": 21454
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 17,
@@ -17883,6 +18813,12 @@
       "searches_with_unattributed_output": 2,
       "tokens_before_first_edit": 696960,
       "tokens_total": 5634461,
+      "tokens_by_kind": {
+        "fresh_input": 423522,
+        "cache_write": 0,
+        "cache_read": 5172138,
+        "output": 38801
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 26,
@@ -17970,6 +18906,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 1374665,
       "tokens_total": 4491243,
+      "tokens_by_kind": {
+        "fresh_input": 266637,
+        "cache_write": 0,
+        "cache_read": 4189954,
+        "output": 34652
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 13,
@@ -18122,7 +19064,7 @@
       "reads": {
         "code": {
           "files": 31,
-          "unique": 4667,
+          "unique": 4679,
           "repeated": 1655
         },
         "tests": {
@@ -18143,8 +19085,14 @@
       },
       "search_output_lines": 783,
       "searches_with_unattributed_output": 81,
-      "tokens_before_first_edit": 743814,
-      "tokens_total": 12330919,
+      "tokens_before_first_edit": 667506,
+      "tokens_total": 12183349,
+      "tokens_by_kind": {
+        "fresh_input": 161177,
+        "cache_write": 51496,
+        "cache_read": 11925722,
+        "output": 44954
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 90,
@@ -18278,8 +19226,14 @@
       },
       "search_output_lines": 493,
       "searches_with_unattributed_output": 75,
-      "tokens_before_first_edit": 732746,
-      "tokens_total": 16168093,
+      "tokens_before_first_edit": 671931,
+      "tokens_total": 16009046,
+      "tokens_by_kind": {
+        "fresh_input": 186563,
+        "cache_write": 0,
+        "cache_read": 15782400,
+        "output": 40083
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 126,
@@ -18387,6 +19341,7 @@
         "CLAUDE.md",
         "docs/agent-handoff.md",
         "docs/protocol.md",
+        "probes/H262-sync-probe/README.md",
         "probes/H262-sync-probe/client.py",
         "probes/H282-message-checks/README.md",
         "probes/README.md",
@@ -18430,8 +19385,8 @@
           "repeated": 0
         },
         "docs": {
-          "files": 9,
-          "unique": 753,
+          "files": 10,
+          "unique": 768,
           "repeated": 171
         },
         "other": {
@@ -18442,8 +19397,14 @@
       },
       "search_output_lines": 489,
       "searches_with_unattributed_output": 66,
-      "tokens_before_first_edit": 589486,
-      "tokens_total": 14192335,
+      "tokens_before_first_edit": 520256,
+      "tokens_total": 14008377,
+      "tokens_by_kind": {
+        "fresh_input": 181624,
+        "cache_write": 0,
+        "cache_read": 13778816,
+        "output": 47937
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 132,
@@ -18454,8 +19415,10 @@
       "models": [
         "gpt-6.2-sol"
       ],
-      "current_file_fallbacks": [],
-      "unresolved_read_paths": 2
+      "current_file_fallbacks": [
+        "probes/H262-sync-probe/README.md"
+      ],
+      "unresolved_read_paths": 1
     },
     {
       "job": "H283",
@@ -18543,8 +19506,14 @@
       },
       "search_output_lines": 558,
       "searches_with_unattributed_output": 47,
-      "tokens_before_first_edit": 1005288,
-      "tokens_total": 11460460,
+      "tokens_before_first_edit": 936800,
+      "tokens_total": 11320714,
+      "tokens_by_kind": {
+        "fresh_input": 158814,
+        "cache_write": 0,
+        "cache_read": 11119616,
+        "output": 42284
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 51,
@@ -18678,8 +19647,14 @@
       },
       "search_output_lines": 462,
       "searches_with_unattributed_output": 100,
-      "tokens_before_first_edit": 904222,
-      "tokens_total": 11959755,
+      "tokens_before_first_edit": 824833,
+      "tokens_total": 11781425,
+      "tokens_by_kind": {
+        "fresh_input": 167258,
+        "cache_write": 0,
+        "cache_read": 11570048,
+        "output": 44119
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 94,
@@ -18857,6 +19832,12 @@
       "searches_with_unattributed_output": 54,
       "tokens_before_first_edit": 1958020,
       "tokens_total": 16720705,
+      "tokens_by_kind": {
+        "fresh_input": 186,
+        "cache_write": 201225,
+        "cache_read": 16459953,
+        "output": 59341
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 73,
@@ -18999,8 +19980,14 @@
       },
       "search_output_lines": 267,
       "searches_with_unattributed_output": 59,
-      "tokens_before_first_edit": 2618470,
-      "tokens_total": 12831469,
+      "tokens_before_first_edit": 2540406,
+      "tokens_total": 12685388,
+      "tokens_by_kind": {
+        "fresh_input": 156663,
+        "cache_write": 0,
+        "cache_read": 12488064,
+        "output": 40661
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 60,
@@ -19087,8 +20074,14 @@
       },
       "search_output_lines": 138,
       "searches_with_unattributed_output": 16,
-      "tokens_before_first_edit": 231294,
-      "tokens_total": 3019549,
+      "tokens_before_first_edit": 257576,
+      "tokens_total": 2964811,
+      "tokens_by_kind": {
+        "fresh_input": 74803,
+        "cache_write": 0,
+        "cache_read": 2881152,
+        "output": 8856
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 31,
@@ -19171,6 +20164,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 189097,
       "tokens_total": 1625564,
+      "tokens_by_kind": {
+        "fresh_input": 94875,
+        "cache_write": 0,
+        "cache_read": 1518165,
+        "output": 12524
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 16,
@@ -19306,6 +20305,12 @@
       "searches_with_unattributed_output": 29,
       "tokens_before_first_edit": 1425583,
       "tokens_total": 8392389,
+      "tokens_by_kind": {
+        "fresh_input": 124,
+        "cache_write": 130518,
+        "cache_read": 8231280,
+        "output": 30467
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 35,
@@ -19415,6 +20420,12 @@
       "searches_with_unattributed_output": 34,
       "tokens_before_first_edit": 1958012,
       "tokens_total": 9263880,
+      "tokens_by_kind": {
+        "fresh_input": 130,
+        "cache_write": 135415,
+        "cache_read": 9085884,
+        "output": 42451
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 41,
@@ -19542,8 +20553,14 @@
       },
       "search_output_lines": 517,
       "searches_with_unattributed_output": 93,
-      "tokens_before_first_edit": 68258,
-      "tokens_total": 14190397,
+      "tokens_before_first_edit": 94597,
+      "tokens_total": 14037186,
+      "tokens_by_kind": {
+        "fresh_input": 146208,
+        "cache_write": 0,
+        "cache_read": 13840640,
+        "output": 50338
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 94,
@@ -19624,6 +20641,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 1118929,
       "tokens_total": 1638179,
+      "tokens_by_kind": {
+        "fresh_input": 98201,
+        "cache_write": 0,
+        "cache_read": 1525704,
+        "output": 14274
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 10,
@@ -19699,6 +20722,12 @@
       "searches_with_unattributed_output": 2,
       "tokens_before_first_edit": 581094,
       "tokens_total": 1033360,
+      "tokens_by_kind": {
+        "fresh_input": 73545,
+        "cache_write": 0,
+        "cache_read": 945627,
+        "output": 14188
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 8,
@@ -19826,8 +20855,14 @@
       },
       "search_output_lines": 290,
       "searches_with_unattributed_output": 94,
-      "tokens_before_first_edit": 810019,
-      "tokens_total": 12984078,
+      "tokens_before_first_edit": 741128,
+      "tokens_total": 12837042,
+      "tokens_by_kind": {
+        "fresh_input": 167215,
+        "cache_write": 0,
+        "cache_read": 12637568,
+        "output": 32259
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 88,
@@ -19969,8 +21004,14 @@
       },
       "search_output_lines": 296,
       "searches_with_unattributed_output": 87,
-      "tokens_before_first_edit": 468055,
-      "tokens_total": 24750946,
+      "tokens_before_first_edit": 419576,
+      "tokens_total": 24574670,
+      "tokens_by_kind": {
+        "fresh_input": 195242,
+        "cache_write": 0,
+        "cache_read": 24326144,
+        "output": 53284
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 146,
@@ -20047,6 +21088,131 @@
       ],
       "unmatched_recorded_sessions": [],
       "missing_transcript": "recorded session or transcript unavailable"
+    },
+    {
+      "job": "H302",
+      "merge_date": "2026-12-06",
+      "merge_commit": "297c94de0f692d19c816f1a4a66861cef2320932",
+      "agent": "codex",
+      "model": "gpt-6.2-sol",
+      "kind": "docs only",
+      "files_changed": {
+        "docs/worker-feedback.md": 4
+      },
+      "changed_file_count": 1,
+      "lines_changed": 4,
+      "sessions": [
+        {
+          "agent": "codex",
+          "session": "01a24a0c-ddea-7303-9077-85cdf591ff07",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796538763.009734,
+          "ended": 1796542401.841627
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "03_Past_Decisions/rulings/I90.md",
+        "03_Past_Decisions/rulings/I91.md",
+        "BOARD.md",
+        "CLAUDE.md",
+        "docs/agent-handoff.md",
+        "docs/protocol.md",
+        "tools/RUN_ONE_TEST.sh",
+        "tools/featuretest.sh",
+        "tools/fulltest.sh",
+        "tools/gate.sh",
+        "tools/job.py",
+        "tools/load_slack.py",
+        "tools/parsecheck.sh",
+        "tools/personal_space.py",
+        "tools/quicktest.sh",
+        "viewport/CLAUDE.md",
+        "viewport/document.gd",
+        "viewport/history.gd",
+        "viewport/inference.gd",
+        "viewport/main.gd",
+        "viewport/measure_box.gd",
+        "viewport/presenter.gd",
+        "viewport/profiles.gd",
+        "viewport/test_tool_context.gd",
+        "viewport/test_tools.gd",
+        "viewport/tests/harness.gd",
+        "viewport/tests/quick/snap.gd",
+        "viewport/tests/quick/wood.gd",
+        "viewport/tests/quick_runner.gd",
+        "viewport/tool_context.gd",
+        "viewport/tool_geometry.gd",
+        "viewport/tools/CLAUDE.md",
+        "viewport/tools/arc_tool.gd",
+        "viewport/tools/circle_tool.gd",
+        "viewport/tools/line_tool.gd",
+        "viewport/tools/push_tool.gd",
+        "viewport/tools/rect_tool.gd",
+        "viewport/tools/tool.gd",
+        "viewport/ui.gd",
+        "viewport/worker_process.gd",
+        "worker/CLAUDE.md",
+        "worker/model.py",
+        "worker/op_contracts.py",
+        "worker/scenario/90_mirrored_hole.py",
+        "worker/scenario/99_op_registry.py",
+        "worker/scenario/99_tangent_corner.py",
+        "worker/scenario/context.py",
+        "worker/serve.py",
+        "worker/session.py",
+        "worker/test_op_contracts.py",
+        "worker/test_scenario.py",
+        "worker/visibility.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 31,
+          "unique": 5065,
+          "repeated": 528
+        },
+        "tests": {
+          "files": 12,
+          "unique": 1049,
+          "repeated": 46
+        },
+        "docs": {
+          "files": 9,
+          "unique": 658,
+          "repeated": 103
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 824,
+      "searches_with_unattributed_output": 100,
+      "tokens_before_first_edit": 540247,
+      "tokens_total": 28635596,
+      "tokens_by_kind": {
+        "fresh_input": 489395,
+        "cache_write": 0,
+        "cache_read": 28083712,
+        "output": 62489
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 171,
+        "search": 108,
+        "edit": 33,
+        "other": 359
+      },
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 4
     },
     {
       "job": "H303",
@@ -20127,8 +21293,14 @@
       },
       "search_output_lines": 136,
       "searches_with_unattributed_output": 31,
-      "tokens_before_first_edit": 282190,
-      "tokens_total": 6644590,
+      "tokens_before_first_edit": 252878,
+      "tokens_total": 6560991,
+      "tokens_by_kind": {
+        "fresh_input": 85534,
+        "cache_write": 0,
+        "cache_read": 6453248,
+        "output": 22209
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 33,
@@ -20251,6 +21423,12 @@
       "searches_with_unattributed_output": 2,
       "tokens_before_first_edit": 880045,
       "tokens_total": 4303405,
+      "tokens_by_kind": {
+        "fresh_input": 189151,
+        "cache_write": 0,
+        "cache_read": 4086525,
+        "output": 27729
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 22,
@@ -20366,7 +21544,13 @@
       "search_output_lines": 326,
       "searches_with_unattributed_output": 77,
       "tokens_before_first_edit": 369812,
-      "tokens_total": 12696621,
+      "tokens_total": 12721786,
+      "tokens_by_kind": {
+        "fresh_input": 115820,
+        "cache_write": 69265,
+        "cache_read": 12496608,
+        "output": 40093
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 114,
@@ -20554,8 +21738,14 @@
       },
       "search_output_lines": 399,
       "searches_with_unattributed_output": 138,
-      "tokens_before_first_edit": 312633,
-      "tokens_total": 24218939,
+      "tokens_before_first_edit": 267956,
+      "tokens_total": 23999466,
+      "tokens_by_kind": {
+        "fresh_input": 241137,
+        "cache_write": 0,
+        "cache_read": 23706624,
+        "output": 51705
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 151,
@@ -20677,8 +21867,14 @@
       },
       "search_output_lines": 459,
       "searches_with_unattributed_output": 60,
-      "tokens_before_first_edit": 746721,
-      "tokens_total": 12639885,
+      "tokens_before_first_edit": 681939,
+      "tokens_total": 12493453,
+      "tokens_by_kind": {
+        "fresh_input": 158456,
+        "cache_write": 0,
+        "cache_read": 12299648,
+        "output": 35349
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 73,
@@ -20813,6 +22009,12 @@
       "searches_with_unattributed_output": 84,
       "tokens_before_first_edit": 2883877,
       "tokens_total": 29676833,
+      "tokens_by_kind": {
+        "fresh_input": 288,
+        "cache_write": 271682,
+        "cache_read": 29302476,
+        "output": 102387
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 73,
@@ -20949,8 +22151,14 @@
       },
       "search_output_lines": 493,
       "searches_with_unattributed_output": 114,
-      "tokens_before_first_edit": 570489,
-      "tokens_total": 23623476,
+      "tokens_before_first_edit": 510964,
+      "tokens_total": 23649903,
+      "tokens_by_kind": {
+        "fresh_input": 238993,
+        "cache_write": 0,
+        "cache_read": 23349888,
+        "output": 61022
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 137,
@@ -21048,6 +22256,12 @@
       "searches_with_unattributed_output": 11,
       "tokens_before_first_edit": 298993,
       "tokens_total": 1845741,
+      "tokens_by_kind": {
+        "fresh_input": 52,
+        "cache_write": 40138,
+        "cache_read": 1788136,
+        "output": 17415
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 15,
@@ -21143,8 +22357,14 @@
       },
       "search_output_lines": 61,
       "searches_with_unattributed_output": 22,
-      "tokens_before_first_edit": 247612,
-      "tokens_total": 1873049,
+      "tokens_before_first_edit": 223795,
+      "tokens_total": 1899906,
+      "tokens_by_kind": {
+        "fresh_input": 52006,
+        "cache_write": 0,
+        "cache_read": 1835520,
+        "output": 12380
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 10,
@@ -21256,8 +22476,14 @@
       },
       "search_output_lines": 167,
       "searches_with_unattributed_output": 91,
-      "tokens_before_first_edit": 389794,
-      "tokens_total": 15380061,
+      "tokens_before_first_edit": 342987,
+      "tokens_total": 15405293,
+      "tokens_by_kind": {
+        "fresh_input": 166602,
+        "cache_write": 0,
+        "cache_read": 15191424,
+        "output": 47267
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 54,
@@ -21434,6 +22660,12 @@
       "searches_with_unattributed_output": 30,
       "tokens_before_first_edit": 2137534,
       "tokens_total": 41158386,
+      "tokens_by_kind": {
+        "fresh_input": 545774,
+        "cache_write": 0,
+        "cache_read": 40468193,
+        "output": 144419
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 77,
@@ -21586,6 +22818,12 @@
       "searches_with_unattributed_output": 8,
       "tokens_before_first_edit": 1438444,
       "tokens_total": 55703094,
+      "tokens_by_kind": {
+        "fresh_input": 803018,
+        "cache_write": 0,
+        "cache_read": 54641198,
+        "output": 258878
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 89,
@@ -21704,8 +22942,14 @@
       },
       "search_output_lines": 423,
       "searches_with_unattributed_output": 145,
-      "tokens_before_first_edit": 609010,
-      "tokens_total": 37908078,
+      "tokens_before_first_edit": 545087,
+      "tokens_total": 37646153,
+      "tokens_by_kind": {
+        "fresh_input": 257817,
+        "cache_write": 0,
+        "cache_read": 37305600,
+        "output": 82736
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 128,
@@ -21813,6 +23057,12 @@
       "searches_with_unattributed_output": 7,
       "tokens_before_first_edit": 161278,
       "tokens_total": 854369,
+      "tokens_by_kind": {
+        "fresh_input": 32,
+        "cache_write": 23611,
+        "cache_read": 824870,
+        "output": 5856
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 5,
@@ -21897,6 +23147,12 @@
       "searches_with_unattributed_output": 32,
       "tokens_before_first_edit": 511746,
       "tokens_total": 2067063,
+      "tokens_by_kind": {
+        "fresh_input": 46,
+        "cache_write": 51809,
+        "cache_read": 1998111,
+        "output": 17097
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 19,
@@ -22042,6 +23298,12 @@
       "searches_with_unattributed_output": 28,
       "tokens_before_first_edit": 648351,
       "tokens_total": 3836200,
+      "tokens_by_kind": {
+        "fresh_input": 72,
+        "cache_write": 87193,
+        "cache_read": 3720716,
+        "output": 28219
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 22,
@@ -22149,6 +23411,12 @@
       "searches_with_unattributed_output": 45,
       "tokens_before_first_edit": 83879,
       "tokens_total": 2481811,
+      "tokens_by_kind": {
+        "fresh_input": 283988,
+        "cache_write": 0,
+        "cache_read": 2169884,
+        "output": 27939
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 10,
@@ -22242,6 +23510,12 @@
       "searches_with_unattributed_output": 2,
       "tokens_before_first_edit": 577427,
       "tokens_total": 6106587,
+      "tokens_by_kind": {
+        "fresh_input": 339952,
+        "cache_write": 0,
+        "cache_read": 5727608,
+        "output": 39027
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 28,
@@ -22342,6 +23616,12 @@
       "searches_with_unattributed_output": 36,
       "tokens_before_first_edit": 378345,
       "tokens_total": 2505350,
+      "tokens_by_kind": {
+        "fresh_input": 60,
+        "cache_write": 60723,
+        "cache_read": 2431090,
+        "output": 13477
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 21,
@@ -22423,6 +23703,12 @@
       "searches_with_unattributed_output": 20,
       "tokens_before_first_edit": 427210,
       "tokens_total": 2345267,
+      "tokens_by_kind": {
+        "fresh_input": 46,
+        "cache_write": 70916,
+        "cache_read": 2243966,
+        "output": 30339
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 12,
@@ -22506,6 +23792,12 @@
       "searches_with_unattributed_output": 10,
       "tokens_before_first_edit": 1026010,
       "tokens_total": 1658571,
+      "tokens_by_kind": {
+        "fresh_input": 102853,
+        "cache_write": 0,
+        "cache_read": 1538271,
+        "output": 17447
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 12,
@@ -22587,6 +23879,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 1135102,
       "tokens_total": 3077307,
+      "tokens_by_kind": {
+        "fresh_input": 143189,
+        "cache_write": 0,
+        "cache_read": 2909259,
+        "output": 24859
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 17,
@@ -22664,6 +23962,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 142065,
       "tokens_total": 2287245,
+      "tokens_by_kind": {
+        "fresh_input": 123114,
+        "cache_write": 0,
+        "cache_read": 2139151,
+        "output": 24980
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 7,
@@ -22732,6 +24036,12 @@
       "searches_with_unattributed_output": 14,
       "tokens_before_first_edit": 638256,
       "tokens_total": 1117457,
+      "tokens_by_kind": {
+        "fresh_input": 32,
+        "cache_write": 31151,
+        "cache_read": 1081142,
+        "output": 5132
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 6,
@@ -22800,6 +24110,12 @@
       "searches_with_unattributed_output": 15,
       "tokens_before_first_edit": 525630,
       "tokens_total": 1279304,
+      "tokens_by_kind": {
+        "fresh_input": 34,
+        "cache_write": 45163,
+        "cache_read": 1224561,
+        "output": 9546
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 12,
@@ -22890,6 +24206,12 @@
       "searches_with_unattributed_output": 16,
       "tokens_before_first_edit": 371915,
       "tokens_total": 1467124,
+      "tokens_by_kind": {
+        "fresh_input": 36,
+        "cache_write": 43060,
+        "cache_read": 1414953,
+        "output": 9075
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 14,
@@ -22962,6 +24284,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 407496,
       "tokens_total": 536578,
+      "tokens_by_kind": {
+        "fresh_input": 42690,
+        "cache_write": 0,
+        "cache_read": 484794,
+        "output": 9094
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 3,
@@ -22971,6 +24299,131 @@
       },
       "models": [
         "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
+      "job": "H336",
+      "merge_date": "2026-12-07",
+      "merge_commit": "f5374d7f9f558f0d3b5c6891f4f720386ac167aa",
+      "agent": "gemini",
+      "model": "gemini-4-neon-medium",
+      "kind": "mixed",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T264.md": 4,
+        "03_Past_Decisions/work/T265.md": 2,
+        "03_Past_Decisions/work/T283.md": 2,
+        "04_Napkin_Drawings/Array example.FCStd": null,
+        "04_Napkin_Drawings/morror array holes.FCStd": null,
+        "04_Napkin_Drawings/old-layout-backup/Array example.FCStd": null,
+        "04_Napkin_Drawings/old-layout-backup/morror array holes.FCStd": null,
+        "BOARD.md": 11,
+        "docs/handoff-archive.md": 95,
+        "docs/handoff/H336-retire-old-board-layout.md": 52,
+        "docs/worker-feedback.md": 4,
+        "examples/holed_panel.FCStd": null,
+        "examples/holed_panel.napkin.json": 1494,
+        "examples/old-layout-backup/holed_panel.FCStd": null,
+        "examples/old-layout-backup/holed_panel.napkin.json": 1494,
+        "probes/H336-convert/README.md": 11,
+        "probes/H336-convert/compare.py": 166,
+        "probes/H336-convert/results.md": 10,
+        "worker/CLAUDE.md": 20,
+        "worker/assembly.py": 21,
+        "worker/export.py": 20,
+        "worker/fillet.py": 3,
+        "worker/model.py": 61,
+        "worker/move.py": 58,
+        "worker/object_properties.py": 68,
+        "worker/plane_fit.py": 12,
+        "worker/push.py": 209,
+        "worker/scenario/99_bookcase.py": 15,
+        "worker/scenario/99_level_trail.py": 4,
+        "worker/session.py": 15,
+        "worker/test_draft_arrays.py": 2,
+        "worker/test_partdesign_bodies.py": 16,
+        "worker/test_update_old_files.py": 253,
+        "worker/update_old_files.py": 172
+      },
+      "changed_file_count": 35,
+      "lines_changed": 4296,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "146cbcb3-0fcd-45ab-b170-67e09c1a24f1",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1796651710.73646,
+          "ended": 1796654317.810584
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "probes/README.md",
+        "worker/CLAUDE.md",
+        "worker/assembly.py",
+        "worker/export.py",
+        "worker/fillet.py",
+        "worker/model.py",
+        "worker/move.py",
+        "worker/object_properties.py",
+        "worker/plane_fit.py",
+        "worker/push.py",
+        "worker/scenario/88_array_stacking.py",
+        "worker/scenario/99_bookcase.py",
+        "worker/scenario/99_level_trail.py",
+        "worker/session.py",
+        "worker/test_draft_arrays.py",
+        "worker/test_partdesign_bodies.py",
+        "worker/test_update_old_files.py",
+        "worker/update_old_files.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 10,
+          "unique": 2687,
+          "repeated": 493
+        },
+        "tests": {
+          "files": 6,
+          "unique": 516,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 2,
+          "unique": 230,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 193,
+      "searches_with_unattributed_output": 6,
+      "tokens_before_first_edit": 319581,
+      "tokens_total": 6244987,
+      "tokens_by_kind": {
+        "fresh_input": 219866,
+        "cache_write": 0,
+        "cache_read": 5968412,
+        "output": 56709
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 33,
+        "search": 12,
+        "edit": 28,
+        "other": 55
+      },
+      "models": [
+        "gemini-4-neon-medium"
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
@@ -23051,6 +24504,12 @@
       "searches_with_unattributed_output": 14,
       "tokens_before_first_edit": 198641,
       "tokens_total": 1782552,
+      "tokens_by_kind": {
+        "fresh_input": 54,
+        "cache_write": 28022,
+        "cache_read": 1747826,
+        "output": 6650
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 9,
@@ -23145,6 +24604,12 @@
       "searches_with_unattributed_output": 12,
       "tokens_before_first_edit": 371435,
       "tokens_total": 1185704,
+      "tokens_by_kind": {
+        "fresh_input": 28,
+        "cache_write": 57568,
+        "cache_read": 1114069,
+        "output": 14039
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 18,
@@ -23214,6 +24679,12 @@
       "searches_with_unattributed_output": 28,
       "tokens_before_first_edit": 1285410,
       "tokens_total": 4108557,
+      "tokens_by_kind": {
+        "fresh_input": 88,
+        "cache_write": 59532,
+        "cache_read": 4035014,
+        "output": 13923
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 16,
@@ -23322,6 +24793,12 @@
       "searches_with_unattributed_output": 3,
       "tokens_before_first_edit": 995667,
       "tokens_total": 16933804,
+      "tokens_by_kind": {
+        "fresh_input": 376059,
+        "cache_write": 0,
+        "cache_read": 16457891,
+        "output": 99854
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 57,
@@ -23410,6 +24887,12 @@
       "searches_with_unattributed_output": 25,
       "tokens_before_first_edit": 352291,
       "tokens_total": 1808622,
+      "tokens_by_kind": {
+        "fresh_input": 44,
+        "cache_write": 38793,
+        "cache_read": 1760923,
+        "output": 8862
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 12,
@@ -23515,6 +24998,12 @@
       "searches_with_unattributed_output": 14,
       "tokens_before_first_edit": 444948,
       "tokens_total": 2780931,
+      "tokens_by_kind": {
+        "fresh_input": 66,
+        "cache_write": 57492,
+        "cache_read": 2711243,
+        "output": 12130
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 22,
@@ -23626,6 +25115,12 @@
       "searches_with_unattributed_output": 10,
       "tokens_before_first_edit": 2158057,
       "tokens_total": 18619509,
+      "tokens_by_kind": {
+        "fresh_input": 363536,
+        "cache_write": 0,
+        "cache_read": 18186976,
+        "output": 68997
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 50,
@@ -23706,6 +25201,12 @@
       "searches_with_unattributed_output": 16,
       "tokens_before_first_edit": 591605,
       "tokens_total": 1830809,
+      "tokens_by_kind": {
+        "fresh_input": 44,
+        "cache_write": 47021,
+        "cache_read": 1776112,
+        "output": 7632
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 7,
@@ -23791,6 +25292,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 926283,
       "tokens_total": 2205729,
+      "tokens_by_kind": {
+        "fresh_input": 263500,
+        "cache_write": 0,
+        "cache_read": 1921079,
+        "output": 21150
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 21,
@@ -23868,6 +25375,12 @@
       "searches_with_unattributed_output": 23,
       "tokens_before_first_edit": 377725,
       "tokens_total": 3199978,
+      "tokens_by_kind": {
+        "fresh_input": 70,
+        "cache_write": 60091,
+        "cache_read": 3124610,
+        "output": 15207
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 13,
@@ -23975,6 +25488,12 @@
       "searches_with_unattributed_output": 9,
       "tokens_before_first_edit": 279406,
       "tokens_total": 828648,
+      "tokens_by_kind": {
+        "fresh_input": 24,
+        "cache_write": 27523,
+        "cache_read": 796303,
+        "output": 4798
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 5,
@@ -24053,6 +25572,12 @@
       "searches_with_unattributed_output": 37,
       "tokens_before_first_edit": 761995,
       "tokens_total": 4268734,
+      "tokens_by_kind": {
+        "fresh_input": 88,
+        "cache_write": 78463,
+        "cache_read": 4168827,
+        "output": 21356
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 29,
@@ -24154,6 +25679,12 @@
       "searches_with_unattributed_output": 56,
       "tokens_before_first_edit": 520367,
       "tokens_total": 7132842,
+      "tokens_by_kind": {
+        "fresh_input": 116,
+        "cache_write": 113591,
+        "cache_read": 6985990,
+        "output": 33145
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 33,
@@ -24251,6 +25782,12 @@
       "searches_with_unattributed_output": 10,
       "tokens_before_first_edit": 564968,
       "tokens_total": 8792065,
+      "tokens_by_kind": {
+        "fresh_input": 249472,
+        "cache_write": 0,
+        "cache_read": 8487498,
+        "output": 55095
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 22,
@@ -24326,6 +25863,12 @@
       "searches_with_unattributed_output": 6,
       "tokens_before_first_edit": 272659,
       "tokens_total": 1166583,
+      "tokens_by_kind": {
+        "fresh_input": 34,
+        "cache_write": 24552,
+        "cache_read": 1137182,
+        "output": 4815
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 6,
@@ -24411,6 +25954,12 @@
       "searches_with_unattributed_output": 8,
       "tokens_before_first_edit": 210415,
       "tokens_total": 7367743,
+      "tokens_by_kind": {
+        "fresh_input": 349760,
+        "cache_write": 0,
+        "cache_read": 6974671,
+        "output": 43312
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 30,
@@ -24531,6 +26080,12 @@
       "searches_with_unattributed_output": 39,
       "tokens_before_first_edit": 457550,
       "tokens_total": 6464789,
+      "tokens_by_kind": {
+        "fresh_input": 104,
+        "cache_write": 123919,
+        "cache_read": 6299149,
+        "output": 41617
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 37,
@@ -24630,6 +26185,12 @@
       "searches_with_unattributed_output": 15,
       "tokens_before_first_edit": 477244,
       "tokens_total": 5801857,
+      "tokens_by_kind": {
+        "fresh_input": 118,
+        "cache_write": 74419,
+        "cache_read": 5710946,
+        "output": 16374
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 29,
@@ -24750,6 +26311,12 @@
       "searches_with_unattributed_output": 61,
       "tokens_before_first_edit": 986388,
       "tokens_total": 13440609,
+      "tokens_by_kind": {
+        "fresh_input": 150,
+        "cache_write": 187275,
+        "cache_read": 13186626,
+        "output": 66558
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 53,
@@ -24841,6 +26408,12 @@
       "searches_with_unattributed_output": 2,
       "tokens_before_first_edit": 245255,
       "tokens_total": 2011650,
+      "tokens_by_kind": {
+        "fresh_input": 307440,
+        "cache_write": 0,
+        "cache_read": 1656898,
+        "output": 47312
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 13,
@@ -24938,6 +26511,12 @@
       "searches_with_unattributed_output": 14,
       "tokens_before_first_edit": 352948,
       "tokens_total": 2583569,
+      "tokens_by_kind": {
+        "fresh_input": 54,
+        "cache_write": 69582,
+        "cache_read": 2486504,
+        "output": 27429
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 9,
@@ -25017,6 +26596,12 @@
       "searches_with_unattributed_output": 5,
       "tokens_before_first_edit": 719699,
       "tokens_total": 934188,
+      "tokens_by_kind": {
+        "fresh_input": 68221,
+        "cache_write": 0,
+        "cache_read": 854529,
+        "output": 11438
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 12,
@@ -25123,6 +26708,12 @@
       "searches_with_unattributed_output": 40,
       "tokens_before_first_edit": 1297820,
       "tokens_total": 9071475,
+      "tokens_by_kind": {
+        "fresh_input": 114,
+        "cache_write": 157139,
+        "cache_read": 8854311,
+        "output": 59911
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 33,
@@ -25231,6 +26822,12 @@
       "searches_with_unattributed_output": 50,
       "tokens_before_first_edit": 1067854,
       "tokens_total": 7376383,
+      "tokens_by_kind": {
+        "fresh_input": 84,
+        "cache_write": 172288,
+        "cache_read": 7149857,
+        "output": 54154
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 27,
@@ -25333,6 +26930,12 @@
       "searches_with_unattributed_output": 53,
       "tokens_before_first_edit": 869695,
       "tokens_total": 10443390,
+      "tokens_by_kind": {
+        "fresh_input": 132,
+        "cache_write": 165774,
+        "cache_read": 10210505,
+        "output": 66979
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 32,
@@ -25475,6 +27078,12 @@
       "searches_with_unattributed_output": 78,
       "tokens_before_first_edit": 1278673,
       "tokens_total": 11374023,
+      "tokens_by_kind": {
+        "fresh_input": 150,
+        "cache_write": 167052,
+        "cache_read": 11162348,
+        "output": 44473
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 51,
@@ -25552,6 +27161,12 @@
       "searches_with_unattributed_output": 3,
       "tokens_before_first_edit": 206558,
       "tokens_total": 439307,
+      "tokens_by_kind": {
+        "fresh_input": 12,
+        "cache_write": 26437,
+        "cache_read": 406616,
+        "output": 6242
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 4,
@@ -25637,6 +27252,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 329747,
       "tokens_total": 1719611,
+      "tokens_by_kind": {
+        "fresh_input": 231757,
+        "cache_write": 0,
+        "cache_read": 1466365,
+        "output": 21489
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 14,
@@ -25748,6 +27369,12 @@
       "searches_with_unattributed_output": 3,
       "tokens_before_first_edit": 2346832,
       "tokens_total": 10351750,
+      "tokens_by_kind": {
+        "fresh_input": 413850,
+        "cache_write": 0,
+        "cache_read": 9887861,
+        "output": 50039
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 38,
@@ -25839,6 +27466,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 929363,
       "tokens_total": 1932872,
+      "tokens_by_kind": {
+        "fresh_input": 107562,
+        "cache_write": 0,
+        "cache_read": 1801016,
+        "output": 24294
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 17,
@@ -25956,6 +27589,12 @@
       "searches_with_unattributed_output": 4,
       "tokens_before_first_edit": 2086213,
       "tokens_total": 5634726,
+      "tokens_by_kind": {
+        "fresh_input": 208426,
+        "cache_write": 0,
+        "cache_read": 5367880,
+        "output": 58420
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 33,
@@ -26099,6 +27738,12 @@
       "searches_with_unattributed_output": 79,
       "tokens_before_first_edit": 3440948,
       "tokens_total": 25092233,
+      "tokens_by_kind": {
+        "fresh_input": 230,
+        "cache_write": 265777,
+        "cache_read": 24736151,
+        "output": 90075
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 77,
@@ -26205,6 +27850,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 917594,
       "tokens_total": 10998401,
+      "tokens_by_kind": {
+        "fresh_input": 562159,
+        "cache_write": 0,
+        "cache_read": 10371920,
+        "output": 64322
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 52,
@@ -26310,6 +27961,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 2287881,
       "tokens_total": 10217555,
+      "tokens_by_kind": {
+        "fresh_input": 268205,
+        "cache_write": 0,
+        "cache_read": 9884005,
+        "output": 65345
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 30,
@@ -26440,6 +28097,12 @@
       "searches_with_unattributed_output": 4,
       "tokens_before_first_edit": 1691254,
       "tokens_total": 25730255,
+      "tokens_by_kind": {
+        "fresh_input": 939728,
+        "cache_write": 0,
+        "cache_read": 24706883,
+        "output": 83644
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 69,
@@ -26542,6 +28205,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 705242,
       "tokens_total": 8604023,
+      "tokens_by_kind": {
+        "fresh_input": 279112,
+        "cache_write": 0,
+        "cache_read": 8265415,
+        "output": 59496
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 24,
@@ -26639,6 +28308,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 737762,
       "tokens_total": 7933166,
+      "tokens_by_kind": {
+        "fresh_input": 261032,
+        "cache_write": 0,
+        "cache_read": 7613243,
+        "output": 58891
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 30,
@@ -26754,6 +28429,12 @@
       "searches_with_unattributed_output": 2,
       "tokens_before_first_edit": 3603200,
       "tokens_total": 8900776,
+      "tokens_by_kind": {
+        "fresh_input": 248363,
+        "cache_write": 0,
+        "cache_read": 8578252,
+        "output": 74161
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 40,
@@ -26837,6 +28518,12 @@
       "searches_with_unattributed_output": 19,
       "tokens_before_first_edit": 738582,
       "tokens_total": 2952987,
+      "tokens_by_kind": {
+        "fresh_input": 58,
+        "cache_write": 70436,
+        "cache_read": 2869125,
+        "output": 13368
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 14,
@@ -26939,6 +28626,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 2209729,
       "tokens_total": 5881776,
+      "tokens_by_kind": {
+        "fresh_input": 196352,
+        "cache_write": 0,
+        "cache_read": 5642815,
+        "output": 42609
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 30,
@@ -27013,6 +28706,12 @@
       "searches_with_unattributed_output": 30,
       "tokens_before_first_edit": 626983,
       "tokens_total": 626983,
+      "tokens_by_kind": {
+        "fresh_input": 18,
+        "cache_write": 22657,
+        "cache_read": 600080,
+        "output": 4228
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 6,
@@ -27091,6 +28790,12 @@
       "searches_with_unattributed_output": 14,
       "tokens_before_first_edit": 362451,
       "tokens_total": 1423538,
+      "tokens_by_kind": {
+        "fresh_input": 36,
+        "cache_write": 41013,
+        "cache_read": 1375504,
+        "output": 6985
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 11,
@@ -27205,6 +28910,12 @@
       "searches_with_unattributed_output": 12,
       "tokens_before_first_edit": 450186,
       "tokens_total": 1468518,
+      "tokens_by_kind": {
+        "fresh_input": 36,
+        "cache_write": 46354,
+        "cache_read": 1412777,
+        "output": 9351
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 12,
@@ -27296,6 +29007,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 1817343,
       "tokens_total": 3845525,
+      "tokens_by_kind": {
+        "fresh_input": 251943,
+        "cache_write": 0,
+        "cache_read": 3569644,
+        "output": 23938
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 33,
@@ -27381,6 +29098,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 689162,
       "tokens_total": 2383887,
+      "tokens_by_kind": {
+        "fresh_input": 306293,
+        "cache_write": 0,
+        "cache_read": 2059281,
+        "output": 18313
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 15,
@@ -27466,6 +29189,12 @@
       "searches_with_unattributed_output": 3,
       "tokens_before_first_edit": 49503,
       "tokens_total": 3908271,
+      "tokens_by_kind": {
+        "fresh_input": 240534,
+        "cache_write": 0,
+        "cache_read": 3640117,
+        "output": 27620
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 26,
@@ -27571,6 +29300,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 3560230,
       "tokens_total": 7466055,
+      "tokens_by_kind": {
+        "fresh_input": 229432,
+        "cache_write": 0,
+        "cache_read": 7193280,
+        "output": 43343
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 39,
@@ -27656,6 +29391,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 639665,
       "tokens_total": 2420718,
+      "tokens_by_kind": {
+        "fresh_input": 119843,
+        "cache_write": 0,
+        "cache_read": 2281018,
+        "output": 19857
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 12,
@@ -27735,6 +29476,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 353831,
       "tokens_total": 1867282,
+      "tokens_by_kind": {
+        "fresh_input": 102862,
+        "cache_write": 0,
+        "cache_read": 1741612,
+        "output": 22808
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 13,
@@ -27822,6 +29569,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 189934,
       "tokens_total": 12629286,
+      "tokens_by_kind": {
+        "fresh_input": 365534,
+        "cache_write": 0,
+        "cache_read": 12198175,
+        "output": 65577
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 38,
@@ -27910,6 +29663,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 704397,
       "tokens_total": 1914809,
+      "tokens_by_kind": {
+        "fresh_input": 101489,
+        "cache_write": 0,
+        "cache_read": 1795047,
+        "output": 18273
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 19,
@@ -27985,6 +29744,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 835607,
       "tokens_total": 2039442,
+      "tokens_by_kind": {
+        "fresh_input": 171171,
+        "cache_write": 0,
+        "cache_read": 1846799,
+        "output": 21472
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 115,
@@ -28074,6 +29839,12 @@
       "searches_with_unattributed_output": 3,
       "tokens_before_first_edit": 1713559,
       "tokens_total": 2288174,
+      "tokens_by_kind": {
+        "fresh_input": 122689,
+        "cache_write": 0,
+        "cache_read": 2139129,
+        "output": 26356
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 32,
@@ -28179,6 +29950,12 @@
       "searches_with_unattributed_output": 2,
       "tokens_before_first_edit": 712014,
       "tokens_total": 15073161,
+      "tokens_by_kind": {
+        "fresh_input": 327663,
+        "cache_write": 0,
+        "cache_read": 14666993,
+        "output": 78505
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 27,
@@ -28277,6 +30054,12 @@
       "searches_with_unattributed_output": 2,
       "tokens_before_first_edit": 305067,
       "tokens_total": 10585924,
+      "tokens_by_kind": {
+        "fresh_input": 423294,
+        "cache_write": 0,
+        "cache_read": 10089683,
+        "output": 72947
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 32,
@@ -28365,6 +30148,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 1421565,
       "tokens_total": 4184532,
+      "tokens_by_kind": {
+        "fresh_input": 366377,
+        "cache_write": 0,
+        "cache_read": 3778166,
+        "output": 39989
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 20,
@@ -28451,6 +30240,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 814928,
       "tokens_total": 2454200,
+      "tokens_by_kind": {
+        "fresh_input": 210782,
+        "cache_write": 0,
+        "cache_read": 2214513,
+        "output": 28905
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 16,
@@ -28539,6 +30334,12 @@
       "searches_with_unattributed_output": 3,
       "tokens_before_first_edit": 1032666,
       "tokens_total": 4750576,
+      "tokens_by_kind": {
+        "fresh_input": 184584,
+        "cache_write": 0,
+        "cache_read": 4513697,
+        "output": 52295
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 22,
@@ -28628,6 +30429,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 1214680,
       "tokens_total": 4056799,
+      "tokens_by_kind": {
+        "fresh_input": 383619,
+        "cache_write": 0,
+        "cache_read": 3631794,
+        "output": 41386
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 22,
@@ -28713,6 +30520,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 237858,
       "tokens_total": 1936615,
+      "tokens_by_kind": {
+        "fresh_input": 105288,
+        "cache_write": 0,
+        "cache_read": 1808135,
+        "output": 23192
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 15,
@@ -28812,6 +30625,12 @@
       "searches_with_unattributed_output": 4,
       "tokens_before_first_edit": 45552,
       "tokens_total": 10412875,
+      "tokens_by_kind": {
+        "fresh_input": 673974,
+        "cache_write": 0,
+        "cache_read": 9677807,
+        "output": 61094
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 37,
@@ -28902,6 +30721,12 @@
       "searches_with_unattributed_output": 23,
       "tokens_before_first_edit": 286714,
       "tokens_total": 7842893,
+      "tokens_by_kind": {
+        "fresh_input": 530169,
+        "cache_write": 0,
+        "cache_read": 7252812,
+        "output": 59912
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 23,
@@ -29039,6 +30864,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 1744760,
       "tokens_total": 4302459,
+      "tokens_by_kind": {
+        "fresh_input": 379976,
+        "cache_write": 0,
+        "cache_read": 3886649,
+        "output": 35834
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 36,
@@ -29119,6 +30950,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 614749,
       "tokens_total": 1619225,
+      "tokens_by_kind": {
+        "fresh_input": 94796,
+        "cache_write": 0,
+        "cache_read": 1509163,
+        "output": 15266
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 12,
@@ -29201,6 +31038,12 @@
       "searches_with_unattributed_output": 4,
       "tokens_before_first_edit": 422922,
       "tokens_total": 1507017,
+      "tokens_by_kind": {
+        "fresh_input": 94820,
+        "cache_write": 0,
+        "cache_read": 1392968,
+        "output": 19229
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 13,
@@ -29278,6 +31121,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 900797,
       "tokens_total": 1055551,
+      "tokens_by_kind": {
+        "fresh_input": 80550,
+        "cache_write": 0,
+        "cache_read": 963517,
+        "output": 11484
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 10,
@@ -29360,6 +31209,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 480234,
       "tokens_total": 1780017,
+      "tokens_by_kind": {
+        "fresh_input": 104130,
+        "cache_write": 0,
+        "cache_read": 1656952,
+        "output": 18935
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 17,
@@ -29483,6 +31338,12 @@
       "searches_with_unattributed_output": 71,
       "tokens_before_first_edit": 4260834,
       "tokens_total": 24323841,
+      "tokens_by_kind": {
+        "fresh_input": 242,
+        "cache_write": 249390,
+        "cache_read": 24003470,
+        "output": 70739
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 78,
@@ -29578,6 +31439,12 @@
       "searches_with_unattributed_output": 24,
       "tokens_before_first_edit": 370998,
       "tokens_total": 5037722,
+      "tokens_by_kind": {
+        "fresh_input": 84,
+        "cache_write": 111578,
+        "cache_read": 4881310,
+        "output": 44750
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 22,
@@ -29655,6 +31522,12 @@
       "searches_with_unattributed_output": 32,
       "tokens_before_first_edit": 542933,
       "tokens_total": 1265480,
+      "tokens_by_kind": {
+        "fresh_input": 36,
+        "cache_write": 36350,
+        "cache_read": 1221491,
+        "output": 7603
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 11,
@@ -29745,6 +31618,12 @@
       "searches_with_unattributed_output": 20,
       "tokens_before_first_edit": 1136097,
       "tokens_total": 3904739,
+      "tokens_by_kind": {
+        "fresh_input": 70,
+        "cache_write": 96972,
+        "cache_read": 3777336,
+        "output": 30361
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 24,
@@ -29827,6 +31706,12 @@
       "searches_with_unattributed_output": 22,
       "tokens_before_first_edit": 759133,
       "tokens_total": 1866372,
+      "tokens_by_kind": {
+        "fresh_input": 44,
+        "cache_write": 60016,
+        "cache_read": 1787545,
+        "output": 18767
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 16,
@@ -29915,6 +31800,12 @@
       "searches_with_unattributed_output": 17,
       "tokens_before_first_edit": 199724,
       "tokens_total": 3114421,
+      "tokens_by_kind": {
+        "fresh_input": 64,
+        "cache_write": 76206,
+        "cache_read": 3016404,
+        "output": 21747
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 28,
@@ -30066,6 +31957,12 @@
       "searches_with_unattributed_output": 44,
       "tokens_before_first_edit": 426491,
       "tokens_total": 5491409,
+      "tokens_by_kind": {
+        "fresh_input": 88,
+        "cache_write": 109387,
+        "cache_read": 5348683,
+        "output": 33251
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 22,
@@ -30154,6 +32051,12 @@
       "searches_with_unattributed_output": 23,
       "tokens_before_first_edit": 1206189,
       "tokens_total": 5776855,
+      "tokens_by_kind": {
+        "fresh_input": 90,
+        "cache_write": 133940,
+        "cache_read": 5594970,
+        "output": 47855
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 19,
@@ -30231,6 +32134,12 @@
       "searches_with_unattributed_output": 6,
       "tokens_before_first_edit": 333653,
       "tokens_total": 961356,
+      "tokens_by_kind": {
+        "fresh_input": 26,
+        "cache_write": 33755,
+        "cache_read": 921961,
+        "output": 5614
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 6,
@@ -30315,6 +32224,12 @@
       "searches_with_unattributed_output": 23,
       "tokens_before_first_edit": 742627,
       "tokens_total": 2039969,
+      "tokens_by_kind": {
+        "fresh_input": 50,
+        "cache_write": 50967,
+        "cache_read": 1977784,
+        "output": 11168
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 19,
@@ -30397,6 +32312,12 @@
       "searches_with_unattributed_output": 17,
       "tokens_before_first_edit": 457786,
       "tokens_total": 2962018,
+      "tokens_by_kind": {
+        "fresh_input": 62,
+        "cache_write": 71554,
+        "cache_read": 2871974,
+        "output": 18428
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 10,
@@ -30474,6 +32395,12 @@
       "searches_with_unattributed_output": 27,
       "tokens_before_first_edit": 384570,
       "tokens_total": 1224818,
+      "tokens_by_kind": {
+        "fresh_input": 34,
+        "cache_write": 35284,
+        "cache_read": 1182294,
+        "output": 7206
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 5,
@@ -30549,6 +32476,12 @@
       "searches_with_unattributed_output": 15,
       "tokens_before_first_edit": 192907,
       "tokens_total": 946804,
+      "tokens_by_kind": {
+        "fresh_input": 26,
+        "cache_write": 39534,
+        "cache_read": 903524,
+        "output": 3720
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 8,
@@ -30642,6 +32575,12 @@
       "searches_with_unattributed_output": 22,
       "tokens_before_first_edit": 431976,
       "tokens_total": 2031858,
+      "tokens_by_kind": {
+        "fresh_input": 50,
+        "cache_write": 49198,
+        "cache_read": 1972018,
+        "output": 10592
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 21,
@@ -30717,6 +32656,12 @@
       "searches_with_unattributed_output": 3,
       "tokens_before_first_edit": 255993,
       "tokens_total": 781536,
+      "tokens_by_kind": {
+        "fresh_input": 22,
+        "cache_write": 30828,
+        "cache_read": 744206,
+        "output": 6480
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 3,
@@ -30804,6 +32749,12 @@
       "searches_with_unattributed_output": 27,
       "tokens_before_first_edit": 1056546,
       "tokens_total": 4482724,
+      "tokens_by_kind": {
+        "fresh_input": 82,
+        "cache_write": 96690,
+        "cache_read": 4355911,
+        "output": 30041
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 25,
@@ -30896,6 +32847,12 @@
       "searches_with_unattributed_output": 37,
       "tokens_before_first_edit": 2284142,
       "tokens_total": 8824781,
+      "tokens_by_kind": {
+        "fresh_input": 130,
+        "cache_write": 138822,
+        "cache_read": 8643275,
+        "output": 42554
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 29,
@@ -30980,6 +32937,12 @@
       "searches_with_unattributed_output": 23,
       "tokens_before_first_edit": 1109770,
       "tokens_total": 2950583,
+      "tokens_by_kind": {
+        "fresh_input": 62,
+        "cache_write": 80733,
+        "cache_read": 2855350,
+        "output": 14438
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 18,
@@ -31056,6 +33019,12 @@
       "searches_with_unattributed_output": 18,
       "tokens_before_first_edit": 1008332,
       "tokens_total": 4728312,
+      "tokens_by_kind": {
+        "fresh_input": 82,
+        "cache_write": 111600,
+        "cache_read": 4556060,
+        "output": 60570
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 23,
@@ -31133,8 +33102,14 @@
       },
       "search_output_lines": 190,
       "searches_with_unattributed_output": 11,
-      "tokens_before_first_edit": 417184,
-      "tokens_total": 2064071,
+      "tokens_before_first_edit": 379296,
+      "tokens_total": 1984665,
+      "tokens_by_kind": {
+        "fresh_input": 87355,
+        "cache_write": 0,
+        "cache_read": 1868800,
+        "output": 28510
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 11,
@@ -31282,8 +33257,14 @@
       },
       "search_output_lines": 1156,
       "searches_with_unattributed_output": 70,
-      "tokens_before_first_edit": 256155,
-      "tokens_total": 16795267,
+      "tokens_before_first_edit": 276995,
+      "tokens_total": 16550823,
+      "tokens_by_kind": {
+        "fresh_input": 233696,
+        "cache_write": 0,
+        "cache_read": 16261120,
+        "output": 56007
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 118,
@@ -31406,8 +33387,14 @@
       },
       "search_output_lines": 749,
       "searches_with_unattributed_output": 92,
-      "tokens_before_first_edit": 1351329,
-      "tokens_total": 21688286,
+      "tokens_before_first_edit": 1267211,
+      "tokens_total": 21477155,
+      "tokens_by_kind": {
+        "fresh_input": 343661,
+        "cache_write": 0,
+        "cache_read": 21075712,
+        "output": 57782
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 83,
@@ -31515,6 +33502,12 @@
       "searches_with_unattributed_output": 37,
       "tokens_before_first_edit": 1654530,
       "tokens_total": 11716521,
+      "tokens_by_kind": {
+        "fresh_input": 126,
+        "cache_write": 187713,
+        "cache_read": 11469555,
+        "output": 59127
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 34,
@@ -31599,6 +33592,12 @@
       "searches_with_unattributed_output": 54,
       "tokens_before_first_edit": 1315198,
       "tokens_total": 9142617,
+      "tokens_by_kind": {
+        "fresh_input": 154,
+        "cache_write": 123347,
+        "cache_read": 8987641,
+        "output": 31475
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 29,
@@ -31688,6 +33687,12 @@
       "searches_with_unattributed_output": 31,
       "tokens_before_first_edit": 617157,
       "tokens_total": 5387371,
+      "tokens_by_kind": {
+        "fresh_input": 92,
+        "cache_write": 108057,
+        "cache_read": 5244368,
+        "output": 34854
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 25,
@@ -31700,6 +33705,80 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H434",
+      "merge_date": "2026-12-11",
+      "merge_commit": null,
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "unknown",
+      "files_changed": null,
+      "changed_file_count": null,
+      "lines_changed": null,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "22f48f84-0751-424f-8d16-946ea1142c20",
+          "matched_by": "successful claim",
+          "claims": 1,
+          "split_at_claim": false
+        }
+      ],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "tools/READ_WILLIAMS_FEEDBACK.py",
+        "tools/job.py",
+        "viewport/feedback.gd",
+        "viewport/icons/build_icons.py",
+        "viewport/icons/hole.svg",
+        "viewport/icons/rotate.svg",
+        "viewport/property_panel.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 5,
+          "unique": 679,
+          "repeated": 2
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 2,
+          "unique": 2,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 96,
+      "searches_with_unattributed_output": 17,
+      "tokens_before_first_edit": 1579595,
+      "tokens_total": 4505881,
+      "tokens_by_kind": {
+        "fresh_input": 86,
+        "cache_write": 113068,
+        "cache_read": 4368055,
+        "output": 24672
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 25,
+        "search": 32,
+        "edit": 10,
+        "other": 61
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 0
     },
     {
       "job": "H435",
@@ -31792,8 +33871,14 @@
       },
       "search_output_lines": 1053,
       "searches_with_unattributed_output": 39,
-      "tokens_before_first_edit": 398290,
-      "tokens_total": 7690614,
+      "tokens_before_first_edit": 336498,
+      "tokens_total": 7558601,
+      "tokens_by_kind": {
+        "fresh_input": 145606,
+        "cache_write": 0,
+        "cache_read": 7387136,
+        "output": 25859
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 43,
@@ -31911,8 +33996,14 @@
       },
       "search_output_lines": 644,
       "searches_with_unattributed_output": 51,
-      "tokens_before_first_edit": 595617,
-      "tokens_total": 5927236,
+      "tokens_before_first_edit": 616554,
+      "tokens_total": 5817800,
+      "tokens_by_kind": {
+        "fresh_input": 115762,
+        "cache_write": 0,
+        "cache_read": 5675264,
+        "output": 26774
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 41,
@@ -32017,8 +34108,14 @@
       },
       "search_output_lines": 866,
       "searches_with_unattributed_output": 60,
-      "tokens_before_first_edit": 402149,
-      "tokens_total": 5691370,
+      "tokens_before_first_edit": 340627,
+      "tokens_total": 5574956,
+      "tokens_by_kind": {
+        "fresh_input": 132478,
+        "cache_write": 0,
+        "cache_read": 5421696,
+        "output": 20782
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 49,
@@ -32135,6 +34232,12 @@
       "searches_with_unattributed_output": 37,
       "tokens_before_first_edit": 1898703,
       "tokens_total": 5824263,
+      "tokens_by_kind": {
+        "fresh_input": 110,
+        "cache_write": 95703,
+        "cache_read": 5711654,
+        "output": 16796
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 21,
@@ -32233,6 +34336,12 @@
       "searches_with_unattributed_output": 29,
       "tokens_before_first_edit": 789803,
       "tokens_total": 3573968,
+      "tokens_by_kind": {
+        "fresh_input": 68,
+        "cache_write": 90024,
+        "cache_read": 3463168,
+        "output": 20708
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 24,
@@ -32320,6 +34429,12 @@
       "searches_with_unattributed_output": 21,
       "tokens_before_first_edit": 882028,
       "tokens_total": 2754146,
+      "tokens_by_kind": {
+        "fresh_input": 50,
+        "cache_write": 98666,
+        "cache_read": 2626091,
+        "output": 29339
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 25,
@@ -32404,6 +34519,12 @@
       "searches_with_unattributed_output": 26,
       "tokens_before_first_edit": 1040068,
       "tokens_total": 4696198,
+      "tokens_by_kind": {
+        "fresh_input": 78,
+        "cache_write": 104618,
+        "cache_read": 4569783,
+        "output": 21719
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 19,
@@ -32481,6 +34602,12 @@
       "searches_with_unattributed_output": 16,
       "tokens_before_first_edit": 656663,
       "tokens_total": 2220559,
+      "tokens_by_kind": {
+        "fresh_input": 48,
+        "cache_write": 62703,
+        "cache_read": 2142084,
+        "output": 15724
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 14,
@@ -32565,6 +34692,12 @@
       "searches_with_unattributed_output": 13,
       "tokens_before_first_edit": 365593,
       "tokens_total": 2847544,
+      "tokens_by_kind": {
+        "fresh_input": 56,
+        "cache_write": 83211,
+        "cache_read": 2741550,
+        "output": 22727
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 13,
@@ -32638,6 +34771,12 @@
       "searches_with_unattributed_output": 12,
       "tokens_before_first_edit": 430037,
       "tokens_total": 843829,
+      "tokens_by_kind": {
+        "fresh_input": 24,
+        "cache_write": 36752,
+        "cache_read": 801802,
+        "output": 5251
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 10,
@@ -32748,6 +34887,12 @@
       "searches_with_unattributed_output": 58,
       "tokens_before_first_edit": 1050938,
       "tokens_total": 14893640,
+      "tokens_by_kind": {
+        "fresh_input": 168,
+        "cache_write": 207893,
+        "cache_read": 14624576,
+        "output": 61003
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 54,
@@ -32861,6 +35006,12 @@
       "searches_with_unattributed_output": 27,
       "tokens_before_first_edit": 701915,
       "tokens_total": 4962596,
+      "tokens_by_kind": {
+        "fresh_input": 90,
+        "cache_write": 107718,
+        "cache_read": 4828807,
+        "output": 25981
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 21,
@@ -32978,8 +35129,14 @@
       },
       "search_output_lines": 1018,
       "searches_with_unattributed_output": 100,
-      "tokens_before_first_edit": 545348,
-      "tokens_total": 19428579,
+      "tokens_before_first_edit": 476007,
+      "tokens_total": 19449493,
+      "tokens_by_kind": {
+        "fresh_input": 179489,
+        "cache_write": 0,
+        "cache_read": 19229440,
+        "output": 40564
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 124,
@@ -33060,6 +35217,12 @@
       "searches_with_unattributed_output": 16,
       "tokens_before_first_edit": 338483,
       "tokens_total": 1622737,
+      "tokens_by_kind": {
+        "fresh_input": 40,
+        "cache_write": 54112,
+        "cache_read": 1558670,
+        "output": 9915
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 11,
@@ -33143,6 +35306,12 @@
       "searches_with_unattributed_output": 26,
       "tokens_before_first_edit": 477305,
       "tokens_total": 4419294,
+      "tokens_by_kind": {
+        "fresh_input": 86,
+        "cache_write": 80485,
+        "cache_read": 4320416,
+        "output": 18307
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 30,
@@ -33256,6 +35425,12 @@
       "searches_with_unattributed_output": 63,
       "tokens_before_first_edit": 1049622,
       "tokens_total": 15265114,
+      "tokens_by_kind": {
+        "fresh_input": 206,
+        "cache_write": 180495,
+        "cache_read": 15034300,
+        "output": 50113
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 46,
@@ -33366,8 +35541,14 @@
       },
       "search_output_lines": 812,
       "searches_with_unattributed_output": 71,
-      "tokens_before_first_edit": 568756,
-      "tokens_total": 9365639,
+      "tokens_before_first_edit": 496890,
+      "tokens_total": 9217075,
+      "tokens_by_kind": {
+        "fresh_input": 151234,
+        "cache_write": 0,
+        "cache_read": 9038848,
+        "output": 26993
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 74,
@@ -33480,8 +35661,14 @@
       },
       "search_output_lines": 820,
       "searches_with_unattributed_output": 53,
-      "tokens_before_first_edit": 726035,
-      "tokens_total": 7813415,
+      "tokens_before_first_edit": 657008,
+      "tokens_total": 7685632,
+      "tokens_by_kind": {
+        "fresh_input": 131868,
+        "cache_write": 0,
+        "cache_read": 7531136,
+        "output": 22628
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 59,
@@ -33585,8 +35772,14 @@
       },
       "search_output_lines": 827,
       "searches_with_unattributed_output": 77,
-      "tokens_before_first_edit": 290781,
-      "tokens_total": 6520471,
+      "tokens_before_first_edit": 312090,
+      "tokens_total": 6404085,
+      "tokens_by_kind": {
+        "fresh_input": 121034,
+        "cache_write": 0,
+        "cache_read": 6266112,
+        "output": 16939
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 70,
@@ -33688,8 +35881,14 @@
       },
       "search_output_lines": 330,
       "searches_with_unattributed_output": 46,
-      "tokens_before_first_edit": 643246,
-      "tokens_total": 8363899,
+      "tokens_before_first_edit": 664340,
+      "tokens_total": 8384993,
+      "tokens_by_kind": {
+        "fresh_input": 130510,
+        "cache_write": 0,
+        "cache_read": 8230016,
+        "output": 24467
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 51,
@@ -33825,8 +36024,14 @@
       },
       "search_output_lines": 1135,
       "searches_with_unattributed_output": 35,
-      "tokens_before_first_edit": 639427,
-      "tokens_total": 13603253,
+      "tokens_before_first_edit": 571512,
+      "tokens_total": 13454064,
+      "tokens_by_kind": {
+        "fresh_input": 153192,
+        "cache_write": 0,
+        "cache_read": 13271808,
+        "output": 29064
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 51,
@@ -33939,8 +36144,14 @@
       },
       "search_output_lines": 1223,
       "searches_with_unattributed_output": 51,
-      "tokens_before_first_edit": 3281310,
-      "tokens_total": 13241109,
+      "tokens_before_first_edit": 3302585,
+      "tokens_total": 13103359,
+      "tokens_by_kind": {
+        "fresh_input": 141746,
+        "cache_write": 0,
+        "cache_read": 12933504,
+        "output": 28109
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 69,
@@ -34050,8 +36261,14 @@
       },
       "search_output_lines": 617,
       "searches_with_unattributed_output": 47,
-      "tokens_before_first_edit": 667429,
-      "tokens_total": 8637361,
+      "tokens_before_first_edit": 606454,
+      "tokens_total": 8525090,
+      "tokens_by_kind": {
+        "fresh_input": 118964,
+        "cache_write": 0,
+        "cache_read": 8382720,
+        "output": 23406
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 46,
@@ -34131,6 +36348,12 @@
       "searches_with_unattributed_output": 15,
       "tokens_before_first_edit": 716413,
       "tokens_total": 1853374,
+      "tokens_by_kind": {
+        "fresh_input": 42,
+        "cache_write": 59936,
+        "cache_read": 1781203,
+        "output": 12193
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 24,
@@ -34210,6 +36433,12 @@
       "searches_with_unattributed_output": 15,
       "tokens_before_first_edit": 1034026,
       "tokens_total": 2462363,
+      "tokens_by_kind": {
+        "fresh_input": 56,
+        "cache_write": 60714,
+        "cache_read": 2387692,
+        "output": 13901
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 15,
@@ -34291,6 +36520,12 @@
       "searches_with_unattributed_output": 17,
       "tokens_before_first_edit": 503445,
       "tokens_total": 1466618,
+      "tokens_by_kind": {
+        "fresh_input": 36,
+        "cache_write": 44686,
+        "cache_read": 1410700,
+        "output": 11196
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 12,
@@ -34366,6 +36601,12 @@
       "searches_with_unattributed_output": 14,
       "tokens_before_first_edit": 355123,
       "tokens_total": 1018896,
+      "tokens_by_kind": {
+        "fresh_input": 28,
+        "cache_write": 39238,
+        "cache_read": 971682,
+        "output": 7948
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 9,
@@ -34468,6 +36709,12 @@
       "searches_with_unattributed_output": 30,
       "tokens_before_first_edit": 410115,
       "tokens_total": 6013792,
+      "tokens_by_kind": {
+        "fresh_input": 108,
+        "cache_write": 102477,
+        "cache_read": 5885052,
+        "output": 26155
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 33,
@@ -34570,8 +36817,14 @@
       },
       "search_output_lines": 318,
       "searches_with_unattributed_output": 32,
-      "tokens_before_first_edit": 459326,
-      "tokens_total": 6490121,
+      "tokens_before_first_edit": 407753,
+      "tokens_total": 6511663,
+      "tokens_by_kind": {
+        "fresh_input": 101625,
+        "cache_write": 0,
+        "cache_read": 6384896,
+        "output": 25142
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 53,
@@ -34655,6 +36908,12 @@
       "searches_with_unattributed_output": 14,
       "tokens_before_first_edit": 1240769,
       "tokens_total": 4899596,
+      "tokens_by_kind": {
+        "fresh_input": 90,
+        "cache_write": 94458,
+        "cache_read": 4772961,
+        "output": 32087
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 17,
@@ -34779,6 +37038,12 @@
       "searches_with_unattributed_output": 33,
       "tokens_before_first_edit": 1789228,
       "tokens_total": 12483553,
+      "tokens_by_kind": {
+        "fresh_input": 166,
+        "cache_write": 327124,
+        "cache_read": 12104607,
+        "output": 51656
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 44,
@@ -34856,6 +37121,12 @@
       "searches_with_unattributed_output": 19,
       "tokens_before_first_edit": 321358,
       "tokens_total": 1864028,
+      "tokens_by_kind": {
+        "fresh_input": 48,
+        "cache_write": 42079,
+        "cache_read": 1810261,
+        "output": 11640
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 14,
@@ -34940,6 +37211,12 @@
       "searches_with_unattributed_output": 19,
       "tokens_before_first_edit": 659273,
       "tokens_total": 1571332,
+      "tokens_by_kind": {
+        "fresh_input": 36,
+        "cache_write": 58996,
+        "cache_read": 1503626,
+        "output": 8674
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 15,
@@ -35015,6 +37292,12 @@
       "searches_with_unattributed_output": 9,
       "tokens_before_first_edit": 189823,
       "tokens_total": 3457944,
+      "tokens_by_kind": {
+        "fresh_input": 92,
+        "cache_write": 44335,
+        "cache_read": 3402826,
+        "output": 10691
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 18,
@@ -35088,6 +37371,12 @@
       "searches_with_unattributed_output": 23,
       "tokens_before_first_edit": 328398,
       "tokens_total": 700152,
+      "tokens_by_kind": {
+        "fresh_input": 22,
+        "cache_write": 31704,
+        "cache_read": 663130,
+        "output": 5296
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 6,
@@ -35183,6 +37472,12 @@
       "searches_with_unattributed_output": 33,
       "tokens_before_first_edit": 255482,
       "tokens_total": 4432862,
+      "tokens_by_kind": {
+        "fresh_input": 92,
+        "cache_write": 101983,
+        "cache_read": 4307295,
+        "output": 23492
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 23,
@@ -35263,6 +37558,12 @@
       "searches_with_unattributed_output": 22,
       "tokens_before_first_edit": 347228,
       "tokens_total": 4018825,
+      "tokens_by_kind": {
+        "fresh_input": 100,
+        "cache_write": 59782,
+        "cache_read": 3943505,
+        "output": 15438
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 23,
@@ -35345,6 +37646,12 @@
       "searches_with_unattributed_output": 26,
       "tokens_before_first_edit": 750800,
       "tokens_total": 3071359,
+      "tokens_by_kind": {
+        "fresh_input": 68,
+        "cache_write": 70857,
+        "cache_read": 2989488,
+        "output": 10946
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 17,
@@ -35421,6 +37728,12 @@
       "searches_with_unattributed_output": 20,
       "tokens_before_first_edit": 686177,
       "tokens_total": 1504706,
+      "tokens_by_kind": {
+        "fresh_input": 42,
+        "cache_write": 40245,
+        "cache_read": 1457306,
+        "output": 7113
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 11,
@@ -35524,6 +37837,12 @@
       "searches_with_unattributed_output": 33,
       "tokens_before_first_edit": 196715,
       "tokens_total": 5460880,
+      "tokens_by_kind": {
+        "fresh_input": 106,
+        "cache_write": 101979,
+        "cache_read": 5335091,
+        "output": 23704
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 39,
@@ -35616,6 +37935,12 @@
       "searches_with_unattributed_output": 24,
       "tokens_before_first_edit": 811954,
       "tokens_total": 5713724,
+      "tokens_by_kind": {
+        "fresh_input": 100,
+        "cache_write": 104274,
+        "cache_read": 5579921,
+        "output": 29429
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 24,
@@ -35801,8 +38126,14 @@
       },
       "search_output_lines": 2101,
       "searches_with_unattributed_output": 132,
-      "tokens_before_first_edit": 775330,
-      "tokens_total": 23385523,
+      "tokens_before_first_edit": 716760,
+      "tokens_total": 23406580,
+      "tokens_by_kind": {
+        "fresh_input": 191433,
+        "cache_write": 87277,
+        "cache_read": 23070043,
+        "output": 57827
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 80,
@@ -35878,6 +38209,12 @@
       "searches_with_unattributed_output": 10,
       "tokens_before_first_edit": 557170,
       "tokens_total": 1073837,
+      "tokens_by_kind": {
+        "fresh_input": 26,
+        "cache_write": 58585,
+        "cache_read": 1004402,
+        "output": 10824
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 7,
@@ -35965,6 +38302,12 @@
       "searches_with_unattributed_output": 18,
       "tokens_before_first_edit": 417001,
       "tokens_total": 2695140,
+      "tokens_by_kind": {
+        "fresh_input": 62,
+        "cache_write": 55232,
+        "cache_read": 2623045,
+        "output": 16801
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 35,
@@ -36044,6 +38387,12 @@
       "searches_with_unattributed_output": 15,
       "tokens_before_first_edit": 499672,
       "tokens_total": 2765011,
+      "tokens_by_kind": {
+        "fresh_input": 54,
+        "cache_write": 82789,
+        "cache_read": 2659267,
+        "output": 22901
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 3,
@@ -36132,6 +38481,12 @@
       "searches_with_unattributed_output": 33,
       "tokens_before_first_edit": 1773841,
       "tokens_total": 5820642,
+      "tokens_by_kind": {
+        "fresh_input": 88,
+        "cache_write": 126586,
+        "cache_read": 5649510,
+        "output": 44458
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 50,
@@ -36204,6 +38559,12 @@
       "searches_with_unattributed_output": 27,
       "tokens_before_first_edit": 483573,
       "tokens_total": 714869,
+      "tokens_by_kind": {
+        "fresh_input": 22,
+        "cache_write": 31537,
+        "cache_read": 678117,
+        "output": 5193
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 4,
@@ -36284,6 +38645,12 @@
       "searches_with_unattributed_output": 13,
       "tokens_before_first_edit": 377662,
       "tokens_total": 2108226,
+      "tokens_by_kind": {
+        "fresh_input": 50,
+        "cache_write": 56967,
+        "cache_read": 2043054,
+        "output": 8155
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 12,
@@ -36360,6 +38727,12 @@
       "searches_with_unattributed_output": 17,
       "tokens_before_first_edit": 266253,
       "tokens_total": 1265194,
+      "tokens_by_kind": {
+        "fresh_input": 34,
+        "cache_write": 44452,
+        "cache_read": 1212351,
+        "output": 8357
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 9,
@@ -36444,6 +38817,12 @@
       "searches_with_unattributed_output": 72,
       "tokens_before_first_edit": 457823,
       "tokens_total": 7188684,
+      "tokens_by_kind": {
+        "fresh_input": 128,
+        "cache_write": 95198,
+        "cache_read": 7051504,
+        "output": 41854
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 17,
@@ -36527,6 +38906,12 @@
       "searches_with_unattributed_output": 25,
       "tokens_before_first_edit": 437730,
       "tokens_total": 1735041,
+      "tokens_by_kind": {
+        "fresh_input": 56,
+        "cache_write": 32741,
+        "cache_read": 1692795,
+        "output": 9449
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 18,
@@ -36606,6 +38991,12 @@
       "searches_with_unattributed_output": 24,
       "tokens_before_first_edit": 360762,
       "tokens_total": 1749594,
+      "tokens_by_kind": {
+        "fresh_input": 40,
+        "cache_write": 54912,
+        "cache_read": 1683860,
+        "output": 10782
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 18,
@@ -36710,6 +39101,12 @@
       "searches_with_unattributed_output": 37,
       "tokens_before_first_edit": 622457,
       "tokens_total": 2935380,
+      "tokens_by_kind": {
+        "fresh_input": 40,
+        "cache_write": 146800,
+        "cache_read": 2763993,
+        "output": 24547
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 41,
@@ -36848,8 +39245,14 @@
       },
       "search_output_lines": 1927,
       "searches_with_unattributed_output": 100,
-      "tokens_before_first_edit": 109690,
-      "tokens_total": 565897756,
+      "tokens_before_first_edit": 88135,
+      "tokens_total": 8831641,
+      "tokens_by_kind": {
+        "fresh_input": 243385,
+        "cache_write": 0,
+        "cache_read": 8559872,
+        "output": 28384
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 72,
@@ -36938,6 +39341,12 @@
       "searches_with_unattributed_output": 38,
       "tokens_before_first_edit": 1252774,
       "tokens_total": 7035667,
+      "tokens_by_kind": {
+        "fresh_input": 116,
+        "cache_write": 112299,
+        "cache_read": 6888110,
+        "output": 35142
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 36,
@@ -37034,8 +39443,14 @@
       },
       "search_output_lines": 704,
       "searches_with_unattributed_output": 14,
-      "tokens_before_first_edit": 606110,
-      "tokens_total": 332947948,
+      "tokens_before_first_edit": 565598,
+      "tokens_total": 7705288,
+      "tokens_by_kind": {
+        "fresh_input": 120977,
+        "cache_write": 0,
+        "cache_read": 7567616,
+        "output": 16695
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 62,
@@ -37126,6 +39541,12 @@
       "searches_with_unattributed_output": 42,
       "tokens_before_first_edit": 461410,
       "tokens_total": 3249207,
+      "tokens_by_kind": {
+        "fresh_input": 60,
+        "cache_write": 120355,
+        "cache_read": 3101073,
+        "output": 27719
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 38,
@@ -37235,6 +39656,12 @@
       "searches_with_unattributed_output": 61,
       "tokens_before_first_edit": 470468,
       "tokens_total": 6539215,
+      "tokens_by_kind": {
+        "fresh_input": 90,
+        "cache_write": 151557,
+        "cache_read": 6351461,
+        "output": 36107
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 49,
@@ -37338,6 +39765,12 @@
       "searches_with_unattributed_output": 60,
       "tokens_before_first_edit": 1041214,
       "tokens_total": 4843442,
+      "tokens_by_kind": {
+        "fresh_input": 58,
+        "cache_write": 184097,
+        "cache_read": 4625899,
+        "output": 33388
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 56,
@@ -37446,6 +39879,12 @@
       "searches_with_unattributed_output": 52,
       "tokens_before_first_edit": 878575,
       "tokens_total": 6028157,
+      "tokens_by_kind": {
+        "fresh_input": 66,
+        "cache_write": 199340,
+        "cache_read": 5790126,
+        "output": 38625
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 62,
@@ -37521,6 +39960,12 @@
       "searches_with_unattributed_output": 4,
       "tokens_before_first_edit": 623536,
       "tokens_total": 1738868,
+      "tokens_by_kind": {
+        "fresh_input": 46,
+        "cache_write": 52781,
+        "cache_read": 1679494,
+        "output": 6547
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 11,
@@ -37606,6 +40051,12 @@
       "searches_with_unattributed_output": 25,
       "tokens_before_first_edit": 466979,
       "tokens_total": 3041050,
+      "tokens_by_kind": {
+        "fresh_input": 70,
+        "cache_write": 63132,
+        "cache_read": 2962681,
+        "output": 15167
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 16,
@@ -37687,6 +40138,12 @@
       "searches_with_unattributed_output": 21,
       "tokens_before_first_edit": 729133,
       "tokens_total": 1244345,
+      "tokens_by_kind": {
+        "fresh_input": 30,
+        "cache_write": 59242,
+        "cache_read": 1176872,
+        "output": 8201
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 6,
@@ -37771,6 +40228,12 @@
       "searches_with_unattributed_output": 23,
       "tokens_before_first_edit": 600745,
       "tokens_total": 1998353,
+      "tokens_by_kind": {
+        "fresh_input": 46,
+        "cache_write": 51816,
+        "cache_read": 1932297,
+        "output": 14194
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 19,
@@ -37844,6 +40307,12 @@
       "searches_with_unattributed_output": 25,
       "tokens_before_first_edit": 401407,
       "tokens_total": 401407,
+      "tokens_by_kind": {
+        "fresh_input": 12,
+        "cache_write": 25011,
+        "cache_read": 373143,
+        "output": 3241
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 6,
@@ -37908,18 +40377,18 @@
       "reads": {
         "code": {
           "files": 14,
-          "unique": 3664,
+          "unique": 3753,
           "repeated": 1173
         },
         "tests": {
           "files": 5,
-          "unique": 870,
+          "unique": 863,
           "repeated": 169
         },
         "docs": {
           "files": 3,
-          "unique": 32131,
-          "repeated": 32079
+          "unique": 34841,
+          "repeated": 34783
         },
         "other": {
           "files": 0,
@@ -37931,6 +40400,12 @@
       "searches_with_unattributed_output": 49,
       "tokens_before_first_edit": 710973,
       "tokens_total": 7922914,
+      "tokens_by_kind": {
+        "fresh_input": 74,
+        "cache_write": 243854,
+        "cache_read": 7621028,
+        "output": 57958
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 53,
@@ -38009,6 +40484,12 @@
       "searches_with_unattributed_output": 19,
       "tokens_before_first_edit": 1086007,
       "tokens_total": 2248596,
+      "tokens_by_kind": {
+        "fresh_input": 54,
+        "cache_write": 60677,
+        "cache_read": 2175327,
+        "output": 12538
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 12,
@@ -38109,8 +40590,14 @@
       },
       "search_output_lines": 153,
       "searches_with_unattributed_output": 23,
-      "tokens_before_first_edit": 301506,
-      "tokens_total": 2555747,
+      "tokens_before_first_edit": 326526,
+      "tokens_total": 2482795,
+      "tokens_by_kind": {
+        "fresh_input": 77804,
+        "cache_write": 0,
+        "cache_read": 2386944,
+        "output": 18047
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 26,
@@ -38277,8 +40764,14 @@
       },
       "search_output_lines": 678,
       "searches_with_unattributed_output": 229,
-      "tokens_before_first_edit": 712367,
-      "tokens_total": 431004782,
+      "tokens_before_first_edit": 739686,
+      "tokens_total": 8169938,
+      "tokens_by_kind": {
+        "fresh_input": 424872,
+        "cache_write": 31917,
+        "cache_read": 7683134,
+        "output": 30015
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 212,
@@ -38385,6 +40878,12 @@
       "searches_with_unattributed_output": 46,
       "tokens_before_first_edit": 386039,
       "tokens_total": 6279703,
+      "tokens_by_kind": {
+        "fresh_input": 98,
+        "cache_write": 126078,
+        "cache_read": 6124786,
+        "output": 28741
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 36,
@@ -38480,6 +40979,12 @@
       "searches_with_unattributed_output": 45,
       "tokens_before_first_edit": 567734,
       "tokens_total": 3324873,
+      "tokens_by_kind": {
+        "fresh_input": 72,
+        "cache_write": 136693,
+        "cache_read": 3172354,
+        "output": 15754
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 28,
@@ -38489,6 +40994,103 @@
       },
       "models": [
         "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
+      "job": "H509",
+      "merge_date": "2026-12-12",
+      "merge_commit": null,
+      "agent": "claude",
+      "model": "claude-opus-5-5",
+      "kind": "unknown",
+      "files_changed": null,
+      "changed_file_count": null,
+      "lines_changed": null,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "94d503c6-e251-40ba-9029-bf86b707e848",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797098161.628672,
+          "ended": 1797098911.059325
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/protocol.md",
+        "probes/H505-grid-fade/README.md",
+        "probes/README.md",
+        "tools/BUILD_THE_APP.sh",
+        "tools/RUN_ONE_TEST.sh",
+        "tools/build_app.sh",
+        "tools/freecad_probe.py",
+        "viewport/camera_rig.gd",
+        "viewport/icons/build_icons.py",
+        "viewport/main.gd",
+        "viewport/menus.gd",
+        "viewport/model_files.gd",
+        "viewport/project.godot",
+        "viewport/status.gd",
+        "viewport/test_tools.gd",
+        "viewport/tests.gd",
+        "viewport/ui.gd",
+        "viewport/wood.gdshader",
+        "worker/export.py",
+        "worker/materials.py",
+        "worker/protocol_spec.py",
+        "worker/scenario/99_bookcase.py",
+        "worker/serve.py",
+        "worker/test_export.py",
+        "worker/test_load.py",
+        "worker/test_native.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 15,
+          "unique": 1993,
+          "repeated": 7
+        },
+        "tests": {
+          "files": 6,
+          "unique": 326,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 3,
+          "unique": 72,
+          "repeated": 0
+        },
+        "other": {
+          "files": 2,
+          "unique": 65,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 432,
+      "searches_with_unattributed_output": 48,
+      "tokens_before_first_edit": 609370,
+      "tokens_total": 5466737,
+      "tokens_by_kind": {
+        "fresh_input": 60,
+        "cache_write": 187864,
+        "cache_read": 5238825,
+        "output": 39988
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 59,
+        "search": 51,
+        "edit": 25,
+        "other": 201
+      },
+      "models": [
+        "claude-opus-5-5"
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
@@ -38586,6 +41188,12 @@
       "searches_with_unattributed_output": 73,
       "tokens_before_first_edit": 896815,
       "tokens_total": 13257435,
+      "tokens_by_kind": {
+        "fresh_input": 178,
+        "cache_write": 173029,
+        "cache_read": 13041490,
+        "output": 42738
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 55,
@@ -38664,6 +41272,12 @@
       "searches_with_unattributed_output": 13,
       "tokens_before_first_edit": 614976,
       "tokens_total": 1315966,
+      "tokens_by_kind": {
+        "fresh_input": 36,
+        "cache_write": 43646,
+        "cache_read": 1267094,
+        "output": 5190
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 7,
@@ -38755,6 +41369,12 @@
       "searches_with_unattributed_output": 15,
       "tokens_before_first_edit": 785648,
       "tokens_total": 2923046,
+      "tokens_by_kind": {
+        "fresh_input": 62,
+        "cache_write": 69280,
+        "cache_read": 2834342,
+        "output": 19362
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 24,
@@ -38858,6 +41478,12 @@
       "searches_with_unattributed_output": 42,
       "tokens_before_first_edit": 514931,
       "tokens_total": 4830184,
+      "tokens_by_kind": {
+        "fresh_input": 88,
+        "cache_write": 99131,
+        "cache_read": 4706655,
+        "output": 24310
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 31,
@@ -38955,8 +41581,14 @@
       },
       "search_output_lines": 407,
       "searches_with_unattributed_output": 25,
-      "tokens_before_first_edit": 419260,
-      "tokens_total": 18733872,
+      "tokens_before_first_edit": 444098,
+      "tokens_total": 3067779,
+      "tokens_by_kind": {
+        "fresh_input": 91158,
+        "cache_write": 0,
+        "cache_read": 2964224,
+        "output": 12397
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 32,
@@ -39058,6 +41690,12 @@
       "searches_with_unattributed_output": 50,
       "tokens_before_first_edit": 270563,
       "tokens_total": 6761236,
+      "tokens_by_kind": {
+        "fresh_input": 122,
+        "cache_write": 112554,
+        "cache_read": 6613328,
+        "output": 35232
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 40,
@@ -39171,8 +41809,14 @@
       },
       "search_output_lines": 611,
       "searches_with_unattributed_output": 85,
-      "tokens_before_first_edit": 7303572,
-      "tokens_total": 306721130,
+      "tokens_before_first_edit": 1051703,
+      "tokens_total": 6618983,
+      "tokens_by_kind": {
+        "fresh_input": 255818,
+        "cache_write": 0,
+        "cache_read": 6330112,
+        "output": 33053
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 132,
@@ -39330,8 +41974,14 @@
       },
       "search_output_lines": 1034,
       "searches_with_unattributed_output": 80,
-      "tokens_before_first_edit": 695539,
-      "tokens_total": 323872555,
+      "tokens_before_first_edit": 630847,
+      "tokens_total": 6108376,
+      "tokens_by_kind": {
+        "fresh_input": 278924,
+        "cache_write": 0,
+        "cache_read": 5789696,
+        "output": 39756
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 120,
@@ -39406,6 +42056,12 @@
       "searches_with_unattributed_output": 29,
       "tokens_before_first_edit": 1104399,
       "tokens_total": 1104399,
+      "tokens_by_kind": {
+        "fresh_input": 30,
+        "cache_write": 36708,
+        "cache_read": 1060547,
+        "output": 7114
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 4,
@@ -39525,8 +42181,14 @@
       },
       "search_output_lines": 2433,
       "searches_with_unattributed_output": 143,
-      "tokens_before_first_edit": 8260991,
-      "tokens_total": 321105187,
+      "tokens_before_first_edit": 991480,
+      "tokens_total": 6010085,
+      "tokens_by_kind": {
+        "fresh_input": 370104,
+        "cache_write": 0,
+        "cache_read": 5614976,
+        "output": 25005
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 187,
@@ -39605,6 +42267,12 @@
       "searches_with_unattributed_output": 7,
       "tokens_before_first_edit": 374075,
       "tokens_total": 1380459,
+      "tokens_by_kind": {
+        "fresh_input": 34,
+        "cache_write": 48541,
+        "cache_read": 1324626,
+        "output": 7258
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 8,
@@ -39707,6 +42375,12 @@
       "searches_with_unattributed_output": 50,
       "tokens_before_first_edit": 658358,
       "tokens_total": 5930025,
+      "tokens_by_kind": {
+        "fresh_input": 102,
+        "cache_write": 97507,
+        "cache_read": 5807112,
+        "output": 25304
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 46,
@@ -39763,6 +42437,7 @@
       "unmatched_recorded_attempts": [],
       "unmatched_recorded_sessions": [],
       "files_read": [
+        ".git",
         "BOARD.md",
         "probes/H356-chamfer/README.md",
         "probes/H356-chamfer/probe.py",
@@ -39828,15 +42503,21 @@
           "repeated": 224
         },
         "other": {
-          "files": 0,
-          "unique": 0,
+          "files": 1,
+          "unique": 1,
           "repeated": 0
         }
       },
       "search_output_lines": 1048,
       "searches_with_unattributed_output": 136,
-      "tokens_before_first_edit": 612137,
-      "tokens_total": 448114256,
+      "tokens_before_first_edit": 551247,
+      "tokens_total": 7667459,
+      "tokens_by_kind": {
+        "fresh_input": 312074,
+        "cache_write": 0,
+        "cache_read": 7319552,
+        "output": 35833
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 134,
@@ -39847,8 +42528,10 @@
       "models": [
         "gpt-6.2-sol"
       ],
-      "current_file_fallbacks": [],
-      "unresolved_read_paths": 3
+      "current_file_fallbacks": [
+        ".git"
+      ],
+      "unresolved_read_paths": 2
     },
     {
       "job": "H523",
@@ -39915,6 +42598,12 @@
       "searches_with_unattributed_output": 23,
       "tokens_before_first_edit": 500201,
       "tokens_total": 2567580,
+      "tokens_by_kind": {
+        "fresh_input": 52,
+        "cache_write": 71075,
+        "cache_read": 2485640,
+        "output": 10813
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 12,
@@ -39997,6 +42686,12 @@
       "searches_with_unattributed_output": 15,
       "tokens_before_first_edit": 317508,
       "tokens_total": 2287542,
+      "tokens_by_kind": {
+        "fresh_input": 56,
+        "cache_write": 50801,
+        "cache_read": 2225417,
+        "output": 11268
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 21,
@@ -40088,6 +42783,12 @@
       "searches_with_unattributed_output": 19,
       "tokens_before_first_edit": 641305,
       "tokens_total": 3035935,
+      "tokens_by_kind": {
+        "fresh_input": 56,
+        "cache_write": 91581,
+        "cache_read": 2925402,
+        "output": 18896
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 23,
@@ -40176,6 +42877,12 @@
       "searches_with_unattributed_output": 17,
       "tokens_before_first_edit": 596521,
       "tokens_total": 1288135,
+      "tokens_by_kind": {
+        "fresh_input": 32,
+        "cache_write": 58479,
+        "cache_read": 1216374,
+        "output": 13250
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 15,
@@ -40256,6 +42963,12 @@
       "searches_with_unattributed_output": 27,
       "tokens_before_first_edit": 1315588,
       "tokens_total": 3156140,
+      "tokens_by_kind": {
+        "fresh_input": 78,
+        "cache_write": 55106,
+        "cache_read": 3088214,
+        "output": 12742
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 13,
@@ -40342,6 +43055,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 2282168,
       "tokens_total": 6891783,
+      "tokens_by_kind": {
+        "fresh_input": 355801,
+        "cache_write": 0,
+        "cache_read": 6484928,
+        "output": 51054
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 24,
@@ -40423,6 +43142,12 @@
       "searches_with_unattributed_output": 20,
       "tokens_before_first_edit": 518007,
       "tokens_total": 1415834,
+      "tokens_by_kind": {
+        "fresh_input": 36,
+        "cache_write": 46075,
+        "cache_read": 1360497,
+        "output": 9226
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 15,
@@ -40575,8 +43300,14 @@
       },
       "search_output_lines": 1454,
       "searches_with_unattributed_output": 205,
-      "tokens_before_first_edit": 255526,
-      "tokens_total": 751606638,
+      "tokens_before_first_edit": 282879,
+      "tokens_total": 11468651,
+      "tokens_by_kind": {
+        "fresh_input": 438684,
+        "cache_write": 0,
+        "cache_read": 10983181,
+        "output": 46786
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 279,
@@ -40717,8 +43448,14 @@
       },
       "search_output_lines": 1513,
       "searches_with_unattributed_output": 148,
-      "tokens_before_first_edit": 5379356,
-      "tokens_total": 262121554,
+      "tokens_before_first_edit": 803725,
+      "tokens_total": 6812442,
+      "tokens_by_kind": {
+        "fresh_input": 405735,
+        "cache_write": 0,
+        "cache_read": 6369623,
+        "output": 37084
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 186,
@@ -40798,6 +43535,12 @@
       "searches_with_unattributed_output": 14,
       "tokens_before_first_edit": 529960,
       "tokens_total": 1801917,
+      "tokens_by_kind": {
+        "fresh_input": 42,
+        "cache_write": 55574,
+        "cache_read": 1731501,
+        "output": 14800
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 15,
@@ -40882,6 +43625,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 1277912,
       "tokens_total": 5038708,
+      "tokens_by_kind": {
+        "fresh_input": 190386,
+        "cache_write": 0,
+        "cache_read": 4806369,
+        "output": 41953
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 17,
@@ -40958,6 +43707,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 684108,
       "tokens_total": 1250251,
+      "tokens_by_kind": {
+        "fresh_input": 91781,
+        "cache_write": 0,
+        "cache_read": 1132940,
+        "output": 25530
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 6,
@@ -41034,6 +43789,12 @@
       "searches_with_unattributed_output": 2,
       "tokens_before_first_edit": 1038920,
       "tokens_total": 1445534,
+      "tokens_by_kind": {
+        "fresh_input": 99612,
+        "cache_write": 0,
+        "cache_read": 1333042,
+        "output": 12880
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 8,
@@ -41132,6 +43893,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 1523908,
       "tokens_total": 8455086,
+      "tokens_by_kind": {
+        "fresh_input": 261827,
+        "cache_write": 0,
+        "cache_read": 8149190,
+        "output": 44069
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 37,
@@ -41228,6 +43995,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 2238869,
       "tokens_total": 6081316,
+      "tokens_by_kind": {
+        "fresh_input": 222382,
+        "cache_write": 0,
+        "cache_read": 5821873,
+        "output": 37061
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 34,
@@ -41327,6 +44100,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 662398,
       "tokens_total": 1727572,
+      "tokens_by_kind": {
+        "fresh_input": 210184,
+        "cache_write": 0,
+        "cache_read": 1484677,
+        "output": 32711
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 29,
@@ -41417,6 +44196,12 @@
       "searches_with_unattributed_output": 2,
       "tokens_before_first_edit": 1455060,
       "tokens_total": 8752022,
+      "tokens_by_kind": {
+        "fresh_input": 267888,
+        "cache_write": 0,
+        "cache_read": 8435301,
+        "output": 48833
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 27,
@@ -41490,6 +44275,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 964991,
       "tokens_total": 1184961,
+      "tokens_by_kind": {
+        "fresh_input": 81336,
+        "cache_write": 0,
+        "cache_read": 1090036,
+        "output": 13589
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 8,
@@ -41584,6 +44375,12 @@
       "searches_with_unattributed_output": 3,
       "tokens_before_first_edit": 1732636,
       "tokens_total": 5124127,
+      "tokens_by_kind": {
+        "fresh_input": 223337,
+        "cache_write": 0,
+        "cache_read": 4869535,
+        "output": 31255
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 22,
@@ -41667,6 +44464,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 453099,
       "tokens_total": 3963965,
+      "tokens_by_kind": {
+        "fresh_input": 312522,
+        "cache_write": 0,
+        "cache_read": 3570213,
+        "output": 81230
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 9,
@@ -41747,6 +44550,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 543552,
       "tokens_total": 2859978,
+      "tokens_by_kind": {
+        "fresh_input": 147018,
+        "cache_write": 0,
+        "cache_read": 2684733,
+        "output": 28227
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 13,
@@ -41825,6 +44634,12 @@
       "searches_with_unattributed_output": 1,
       "tokens_before_first_edit": 42765,
       "tokens_total": 872206,
+      "tokens_by_kind": {
+        "fresh_input": 81298,
+        "cache_write": 0,
+        "cache_read": 780908,
+        "output": 10000
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 4,
@@ -41909,6 +44724,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 827448,
       "tokens_total": 3911488,
+      "tokens_by_kind": {
+        "fresh_input": 172026,
+        "cache_write": 0,
+        "cache_read": 3707206,
+        "output": 32256
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 25,
@@ -41992,6 +44813,12 @@
       "searches_with_unattributed_output": 13,
       "tokens_before_first_edit": 383992,
       "tokens_total": 1753719,
+      "tokens_by_kind": {
+        "fresh_input": 42,
+        "cache_write": 56966,
+        "cache_read": 1688908,
+        "output": 7803
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 12,
@@ -42075,6 +44902,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 372196,
       "tokens_total": 1294464,
+      "tokens_by_kind": {
+        "fresh_input": 85078,
+        "cache_write": 0,
+        "cache_read": 1195753,
+        "output": 13633
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 7,
@@ -42158,6 +44991,12 @@
       "searches_with_unattributed_output": 2,
       "tokens_before_first_edit": 235258,
       "tokens_total": 746042,
+      "tokens_by_kind": {
+        "fresh_input": 62884,
+        "cache_write": 0,
+        "cache_read": 671122,
+        "output": 12036
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 9,
@@ -42249,6 +45088,12 @@
       "searches_with_unattributed_output": 0,
       "tokens_before_first_edit": 706579,
       "tokens_total": 4124342,
+      "tokens_by_kind": {
+        "fresh_input": 193963,
+        "cache_write": 0,
+        "cache_read": 3856354,
+        "output": 74025
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 13,
@@ -42342,6 +45187,12 @@
       "searches_with_unattributed_output": 6,
       "tokens_before_first_edit": 390589,
       "tokens_total": 6894270,
+      "tokens_by_kind": {
+        "fresh_input": 72,
+        "cache_write": 273038,
+        "cache_read": 6575831,
+        "output": 45329
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 19,
@@ -42419,6 +45270,12 @@
       "searches_with_unattributed_output": 13,
       "tokens_before_first_edit": 439802,
       "tokens_total": 709063,
+      "tokens_by_kind": {
+        "fresh_input": 62393,
+        "cache_write": 0,
+        "cache_read": 636432,
+        "output": 10238
+      },
       "first_edit_observed": true,
       "calls": {
         "read": 7,
