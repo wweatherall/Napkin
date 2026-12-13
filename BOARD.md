@@ -89,7 +89,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H540 | small | **Ready** | Worker feedback digest: 13 entries | [H540](docs/handoff/H540-feedback-digest.md) |  |
+| H540 | small | **Done**: for review (gemini) | Worker feedback digest: 13 entries | [H540](docs/handoff/H540-feedback-digest.md) |  |
+| H541 | small | **Ready** | Seven small fixes the coders asked for (H540's digest) | [H541](docs/handoff/H541-digest-fixes-2.md) |  |
 
 <!-- end of job table -->
 
