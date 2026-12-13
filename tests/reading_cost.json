@@ -41429,6 +41429,79 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 2
+    },
+    {
+      "job": "H540",
+      "merge_date": "2026-12-13",
+      "merge_commit": "020f48eb8f664c7c326b063df215d39a0c051b29",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "docs only",
+      "files_changed": {
+        "BOARD.md": 3,
+        "docs/handoff-archive.md": 100,
+        "docs/handoff/H540-feedback-digest.md": 70,
+        "docs/worker-feedback.md": 3
+      },
+      "changed_file_count": 4,
+      "lines_changed": 176,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "a0742fd6-d312-4304-af9f-82f949d48dd6",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797196921.372291,
+          "ended": 1797197068.9160728
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/worker-feedback.md",
+        "tools/job.py",
+        "viewport/tests/harness.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 1,
+          "unique": 100,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 1,
+          "unique": 47,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 1,
+          "unique": 56,
+          "repeated": 46
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 20,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 964991,
+      "tokens_total": 1184961,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 8,
+        "search": 1,
+        "edit": 1,
+        "other": 23
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }

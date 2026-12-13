@@ -12,19 +12,5 @@
    "H526",
    "H536"
   ]
- },
- "worker/serve.py": {
-  "changed_with": {
-   "viewport/tests/quick/fillet.gd": 1,
-   "viewport/tools/fillet_tool.gd": 1,
-   "worker/export.py": 1,
-   "worker/fillet.py": 1,
-   "worker/test_export.py": 1
-  },
-  "missed_in": [
-   "H520",
-   "H522",
-   "H523"
-  ]
  }
 }
