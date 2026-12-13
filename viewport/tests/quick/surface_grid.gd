@@ -23,7 +23,7 @@ func run() -> void:
 	await harness._drag_to(Vector3(437, 33, 18), 4)
 	await harness._frames(2)
 	var g = m.pres.grid
-	var flat: Dictionary = m.tool_ctx.pick.snap(m.tool_ctx.pick.hit(m.cursor2d.position), m.cursor2d.position)
+	var flat: Dictionary = harness.snapped_hit(m.cursor2d.position)
 	harness._ok("hovering a board's top shows the surface grid", g.surface_shown(), flat)
 	harness._ok("it lies on x and y, the snap's step", g._surface_mat.get_shader_parameter("axes") == Vector3(1, 1, 0)
 		and is_equal_approx(g._surface_mat.get_shader_parameter("step_mm"), Inference.grid), g._surface_mat.get_shader_parameter("axes"))
@@ -33,7 +33,7 @@ func run() -> void:
 	await harness._view(Vector3(100, 40, 30), -25, -45, 1.0)
 	await harness._drag_to(Vector3(93, 47, 5), 4)
 	await harness._frames(2)
-	var tilt: Dictionary = m.tool_ctx.pick.snap(m.tool_ctx.pick.hit(m.cursor2d.position), m.cursor2d.position)
+	var tilt: Dictionary = harness.snapped_hit(m.cursor2d.position)
 	harness._ok("hovering a turned board's face shows the surface grid", g.surface_shown() and tilt.get("hit", false), tilt)
 	harness._ok("on the turned face the snapped point is a crossing of the grid's lines", _crossing(tilt, g), [tilt, g._surface_mat.get_shader_parameter("axes")])
 
