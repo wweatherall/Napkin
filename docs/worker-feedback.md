@@ -1194,3 +1194,7 @@
 ### 2026-12-12 18:53 — H529 (claude, 28b887c7-9493-4c51-b381-690e4be5c15f, first submit)
 - **How was working on this job in our code base?** Brief was clear; item 4 left 'the job it would take' open, so I matched by agent.
 - **Any improvements you can think of?** A hand launch could name its job so the double-launch check could be exact.
+
+### 2026-12-12 20:12 — H523 (claude, 5ed4f7bf-0f12-4d3d-8f77-beef6b44fa2b, first submit)
+- **How was working on this job in our code base?** Brief was clear; Touches fit. The quick test is slow when the machine is loaded.
+- **Any improvements you can think of?** A harness helper for the cursor's pixel distance to a point would save guessing snap radii in tests.
