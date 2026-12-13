@@ -479,7 +479,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T356 | From the H518 digest: (1) night tests build the app (tools/BUILD_THE_APP.sh in fulltest... | Open |
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
 | T358 | Token-burn probe (William, 2026-12-13: 'find a reliable proxy for token burn on the dif... | On the board (H549) |
-| T359 | Re-attribute H542's corrections by reading each one (William, 2026-12-13: 'What I care ... | On the board (H550) |
+| T359 | Re-attribute H542's corrections by reading each one (William, 2026-12-13: 'What I care ... | Open |
 
 ## Tunables
 

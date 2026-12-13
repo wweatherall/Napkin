@@ -1,0 +1,15 @@
+31	coder	nothing visible (log lines could interleave)	H281 added a second writer to mismatches.jsonl with no lock; 'architecture review point 3' moved every write behind one lock
+32	brief	false alarm: save check reported a move that did not happen	summarize() compared BoundBox as briefed; FreeCAD's cached tessellation shrinks curved boxes, which the brief did not warn of
+33	feature	nothing visible	later diff only adds the exit code to a message string; the real H527 fix was elsewhere
+34	coder	nothing visible (log lines could interleave)	H282's MessageCheck wrote the same log without the lock the window uses; fixed with the one-lock change
+35	feature	nothing visible	selection.gd gains mirror-group maps; new behaviour of H297 (A51)
+36	nearby	a window test failed (selection change not announced)	H383 adds selection_changed when level paths change; the failure came from H375/H378/H381 merges, not from H284's trail
+37	william	wrong feel (typed value left unapplied)	William bundle 2026-12-10: 'when you click out of the text box it should try to apply the edit'; H284 cancelled rename on focus-out as briefed
+38	william	wrong feel (cut boards not editable, no undo)	H519 cites William 2026-12-12 'should have editable properties'; the read-only comment for cut boards was H285's decision
+39	william	wrong model (only the rectangle turned)	H441 cites William 2026-12-10 'should not the whole board with all its edits be rotated?'; H285 edited the first sketch's spin as its brief said
+40	feature	nothing visible	same selection.gd additions for H297's piece-follows-board; new behaviour
+41	coder	wrong model (a fitted board lost on reopen, 34 actions failed)	check_fitted_end indexed MODES with fit_mode that reloads from JSON as a float; no int() in H299's check
+42	william	wrong feel (guides dotted by model length, not dashed on screen)	William asked dashes like the negative axes, small-fixes message says (William)
+43	feature	nothing visible	snap now covers the drawn axes both ways; new behaviour after H305 drew negative axes
+44	william	wrong feel (dashes)	small-fixes message says (William); dashes moved to the shader
+45	william	wrong feel (dashes)	small-fixes message says (William); one dash per 40 mm instead of 20

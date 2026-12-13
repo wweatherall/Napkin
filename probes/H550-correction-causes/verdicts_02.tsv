@@ -1,0 +1,15 @@
+16	coder	crash (AttributeError in take, pace one-at-a-time)	default () where a dict was needed; H225 diff changes touches_by_id.get(jid, ()) to {}
+17	william	nothing visible	P90 William policy; usage text lines
+18	feature	nothing visible	later diff swaps hand-parsing of the lock's 'seen' for a shared integrator.seen_timestamp; a refactor with H237's fix
+19	william	wrong model (piece left behind)	H297 request quotes William A51 'Piece comes along'; ghost now uses mirror_tris; the piece did not exist when H231 was written
+20	william	nothing visible	deleted check_architecture.py with P90 (William)
+21	inherited	wrong feel (0.018 mm tilt)	same Geo.arr3 rounding as pair 1, mirror normal in move_tool; shared helper, not H234's
+22	william	nothing visible	P90 William policy; usage text
+23	william	nothing visible	P97 William policy; start_integrator on William's word
+24	william	nothing visible	I106 (William: 'why not use the same model file?') supersedes H249's throwaway-copy plan pages
+25	inherited	risk to William's real files (nothing happened)	git log -S: DEFAULT_PATHS came from H199 (2026-11-27); H251 only touched the line
+26	inherited	wrong model (undo gave empty model)	H289: floor at 0 treated as no floor in two places, the floor copy design (A38/A42) predates H255
+27	inherited	export failed (undefined curve type)	isinstance(e.Curve, Part.Line) read FreeCAD's unnamed corner curves as curved; export check older than H266's work
+28	brief	a brief the integrator was writing could be deleted	H267 asked batch drop to undo a half-made merge; removing every new untracked file was what it said; concurrent integrator files unforeseen
+29	feature	nothing visible	H334 changes the tool to do by itself what the integrator did by hand; new behaviour
+30	feature	nothing visible	selection.gd gains assembly_kind / member maps for mirror groups; H297's new behaviour

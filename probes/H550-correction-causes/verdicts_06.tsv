@@ -1,0 +1,15 @@
+76	feature	nothing visible	H407 moves Push/Pull's inline plane check into a shared snap_to_face_plane for Line and Arc; a refactor to share code, not a fault in H389's fix
+77	feature	nothing visible	later diff gives fillet edge rows names ('top front edge'), new behaviour
+78	feature	nothing visible	H516 renames accessors (inside_target -> feature_target, before_pattern -> is_pattern_station); mechanical
+79	william	wrong feel (guide slid onto Z when William moved along Y)	H528 quotes William 2026-12-12; the guide-in-face-plane design was I90's, now changed to either square axis
+80	feature	nothing visible	H397 adds a hover tip and stores the hover hit in guide_tool; new behaviour
+81	coder	wrong model (a drawn point snapped to a neighbour's edge, b11 at x 580 not 420)	H397's straight-edge fallback ran on every picked body, not only curved faces, which its own brief (T313: curved face beside an edge) said
+82	william	wrong feel (grid pops in)	H505 'William's words' on zoom; H398 was briefed as 'an attempt, can be adjusted later'
+83	william	wrong feel (snap not at the visible grid)	H439 quotes William 2026-12-11: 'snap should be to the minor grid lines that you can see'
+84	feature	nothing visible	ghost signature and shape_chain renamed for H519's all-kinds panel; new behaviour
+85	coder	a commit was refused by its own Touches check (tool)	H412's add_to_touches wrote reasons with a slash (undo/redo) that touches_problems rejects
+86	feature	nothing visible	docstring and import change inside H519's editable-panel work
+87	feature	nothing visible	one-line refactor of spin_of within H441's new behaviour (William: whole board rotates)
+88	feature	nothing visible	PROTOCOL_VERSION bump 59 -> 60, mechanical
+89	nearby	possible unsaved edit when switching models (G09)	H513: Leave paths (New, Open, recent) skipped the close path's guarantees; the status-line change H436 only sat beside it
+90	william	wrong feel (grid snap fade)	H505 reworks the fade after William's feedback; H439 coded the snap-fade rule as briefed (sonnet-coder)

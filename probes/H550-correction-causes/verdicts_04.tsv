@@ -1,0 +1,15 @@
+46	feature	nothing visible	H340 is a planned consolidation (T267, 'one board-kind layer'); the 85 lines swap per-module checks for board_kinds calls; not a fault fix
+47	william	wrong feel (pull default)	A61 (William 2026-12-12) replaces A53: a pull makes a separate piece by default
+48	nearby	wrong data (row copy volume x3)	H330: the whole patterned Body read as one board's volume; the Tip logic became wrong when H317 made rows LinearPatterns, not in H308's design
+49	coder	wrong model (William's draft stayed with 'undefined curve type')	H310's edge match tested Curve.TypeId == Part::GeomLine, so FreeCAD's unnamed corner curves were mistaken; the three-roundings corner is a case a fillet test should have had
+50	feature	nothing visible	H340 consolidation again (24 lines of is_pd_body etc. to ref.is_station)
+51	nearby	wrong model (corner cut refused: region no longer matches curved face)	the cause is the window's single-precision arc ends vs worker tolerance; the fix snaps in model.py but the lines it sat beside were H316's
+52	inherited	risk to William's real files (nothing happened)	same DEFAULT_PATHS line, from H199
+53	coder	wrong data (row copies' volume x3)	H317 built the single-board LinearPattern row and its tip read gave the whole pattern; H330 brief: 'H317 built it'
+54	william	wrong feel (pull default)	A61 William replaces A53; same as pair 47
+55	inherited	wrong layout (row gaps read in the wrong mode)	H516 brief: 'All were there before the migration; its before/after comparisons exposed them'
+56	feature	nothing visible	diff is imports and a docstring of the panel's new editable values; William's H519 request, new behaviour
+57	coder	a macOS crash report shown in the background	H326's new probe quit through Qt, whose teardown throws; H527 replaced it with os._exit and a parent watch
+58	feature	nothing visible	H340 consolidation moves ArrayMember into board_kinds
+59	feature	nothing visible	H340 consolidation
+60	feature	nothing visible	one-line refactor of spin_of inside H441's new behaviour (William 2026-12-10: whole board should rotate)

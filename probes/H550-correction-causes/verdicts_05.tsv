@@ -1,0 +1,15 @@
+61	feature	nothing visible	H340 consolidation (93 lines re-pointed at board_kinds helpers); H337 itself only moved the code
+62	nearby	wrong model (polar row copies jump after delete / make unique)	H503: polar rows (H371) had no Delete/Make Unique plan; H337 only moved the lines, verbatim
+63	inherited	wrong layout after Delete / Make Unique in rows	H516 brief: 'All were there before the migration'; H337's code was a verbatim move
+64	inherited	wrong shape on pattern stations with outside features	H516 brief: faults predate the migration; H340 lines rewritten to is_pattern_station
+65	nearby	wrong model (polar copies jump)	H503 fix adds _lay_out_polar_row to a function whose gap is polar-row handling from H371
+66	feature	nothing visible	import list changed by H519's editable-panel work
+67	william	wrong feel (pull default)	A61 William 2026-12-12 replaces the A53 join default; menu order swapped
+68	william	nothing visible	P107 William: his feedback always becomes work; digest brief text edited
+69	inherited	wrong prediction (0.017 mm tilt of a turn)	Geo.arr3 rounding of unit axes, shared by every tool (H469 -> H473); H370 used the helper everyone used
+70	brief	wrong model (polar copies do not keep their place after Delete / Make Unique)	H371's brief named only 5x and /5; H503 says H494/H495 found Delete/Make Unique after the fact
+71	inherited	wrong pick (a click on a face missed its plane by float32 error)	H407: Push/Pull had the same tight 0.001 mm check before H389; H372's lines kept it
+72	inherited	wrong feel (0.018 mm tilt)	Geo.arr3 rounding again, in polygon/rect planes
+73	inherited	wrong feel (0.018 mm tilt)	Geo.arr3 rounding again, in push face targets
+74	coder	script error in To a point's hover (r.dir does not exist)	H383 diff: r.dir -> r.direction on a ray result
+75	coder	a window test failed (group icon not found headless)	H378's trail loaded res://icons/group.svg with load(); H383 adds a file-reading fallback

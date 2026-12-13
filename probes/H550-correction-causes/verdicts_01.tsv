@@ -1,0 +1,15 @@
+1	inherited	wrong feel (0.018 mm tilt)	H473 brief: Geo.arr3 rounding was the shared helper every tool used; H201 sent the normal the way all tools did
+2	feature	nothing visible	later diff only deletes the unused oplog_path option (dead-code cleanup) in a small-fixes merge about Circle; not a fault in H204's rename
+3	william	nothing visible	P90 (William) scraps ARCHITECTURE.md; usage text lines edited with it
+4	william	nothing visible	P79/P80 are William's new policy; the launch.py text changed to match
+5	william	nothing visible	P78 William's routing policy replaces P77
+6	brief	nothing visible (idle windows cost memory)	H207 title and brief say close after the merge and code did; integrator moved it to 2 min after submit
+7	william	nothing visible	P97 William policy on starting an integrator
+8	nearby	nothing visible (false 'waiting' listing)	H220 fixes startup.waiting_handoffs regex false positives from follow-ups; the line is not H207's logic
+9	unclear	a resumed session sat idle	diff is H332's --add-dir argument order in resume_command; H207 recorded resume commands but I could not tie the faulty line to its lines
+10	feature	nothing visible	tooltip wording changed because H439 changed what grid snap does
+11	william	wrong model feel (push of a broken loop)	H233 request quotes William 2026-11-28 'only complete circles/polygons work'; refactor of register_line carried it
+12	inherited	wrong pick (far face through near)	H344: Godot trimesh back-face hits; the ray query is older than H211's changes
+13	inherited	wrong prediction against FreeCAD (Z max 87 vs 67)	H369: move draft never modelled fitted boards; H211 touched one line
+14	coder	dev tool run stopped	macOS EPERM on killpg of exited group not handled in H217's mutate.py
+15	brief	dev tool run stopped	H217 ensure_clean raised on a dirty lane as designed; a test writing a checked-in file was not foreseen

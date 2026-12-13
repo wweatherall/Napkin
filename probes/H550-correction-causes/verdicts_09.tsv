@@ -1,0 +1,15 @@
+121	feature	nothing visible	H284 adds a 'rename' op prefix to document.gd (new op)
+122	feature	nothing visible	H363 adds 'curve' op prefix (new tool)
+123	feature	nothing visible	H340 planned consolidation moved ArrayMember into board_kinds
+124	feature	nothing visible	H497 planned refactor (column 5 of worker kinds)
+125	feature	nothing visible	PROTOCOL_VERSION 28 -> 29 bump for H283's new protocol; mechanical
+126	feature	nothing visible	H243 adds scoring to mutate.py (new behaviour)
+127	feature	nothing visible	H517 moves camera_rig constants into the one tunables table; William P106
+128	feature	nothing visible	H517 moves grid.gd constants into the tunables table; William P106
+129	feature	nothing visible	H491 planned refactor: forwarders retired
+130	william	wrong feel (pull default component vs join)	comment and PULL_MODES switch from A49 (component default) to A53 (join default): William's rulings changed in H308's design round
+131	feature	nothing visible	H456 planned refactor: Rotate drafts from the action
+132	feature	nothing visible	H438 renames history_tree to model_history_tree (G05 naming; William: call it by what it is)
+133	feature	nothing visible	H378 adds the Group button's action list (new behaviour)
+134	feature	nothing visible	job.py: a job sent out now goes first (P88); new behaviour
+135	feature	nothing visible	H227 records attempts; docstring and constant added to job.py

@@ -89,8 +89,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H549 | large | Queued | Probe: a reliable proxy for token burn, per job size class (T358) | [H549](docs/handoff/H549-token-burn-proxy.md) | H550 |
-| H550 | large, Claude | **Done**: for review (claude) | Probe: the real cause of each correction H542 counted (T359) | [H550](docs/handoff/H550-correction-causes.md) |  |
+| H549 | large | **Ready** | Probe: a reliable proxy for token burn, per job size class (T358) | [H549](docs/handoff/H549-token-burn-proxy.md) |  |
 
 <!-- end of job table -->
 
