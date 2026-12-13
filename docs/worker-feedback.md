@@ -1274,3 +1274,7 @@
 ### 2026-12-13 16:08 — H543 (gemini, 1adb6e00-4763-4074-8218-63253defeab0, first submit)
 - **How was working on this job in our code base?** none
 - **Any improvements you can think of?** none
+
+### 2026-12-13 16:38 — H547 (gemini, cf8e0c3b-74bf-4236-aeab-bf1add89f237, first submit)
+- **How was working on this job in our code base?** The brief's note on avoiding m.x.y reach-throughs was super helpful and pointed straight to handing render.stop to SavePrompts from main.gd; Touches listed viewport/test_tools.gd instead of viewport/test_render_export.gd, though the request wording ('where the render tests live today') made the right file unambiguous.
+- **Any improvements you can think of?** In tools/brief_touches.py or brief generation, render-export briefs could include viewport/test_render_export.gd and viewport/main.gd when wiring a new callback between two main-owned modules.
