@@ -1210,3 +1210,7 @@
 ### 2026-12-12 22:52 — H526 (claude, 6735edaa-f32a-4cda-9cc7-c5a95dec8396, first submit)
 - **How was working on this job in our code base?** The brief was clear; the marker pick already carried body and normal, so one hook in show_marker covered every tool. Touches listed overlay.gdshader/inference.gd, which I didn't need.
 - **Any improvements you can think of?** Tests could use a helper for the cursor's snapped hit; I rebuilt pick.snap(pick.hit(...)) by hand.
+
+### 2026-12-13 00:07 — H532 (claude, b0b781ef-0d54-4e44-9007-6552f3d88cdb, first submit)
+- **How was working on this job in our code base?** Brief was clear; Touches covered it. Wanted to say where the wait shows (tick, not BOARD.md).
+- **Any improvements you can think of?** job.py run killed a test_integrate run at 10 min that takes 86 s directly: worth a look.
