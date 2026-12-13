@@ -31,7 +31,7 @@ Request:
    and William.
 4. **Rates** per model and per size: `not thought through` per job and per 1,000 added lines, beside H550's coder and
    brief rates, so the total "cost of the coder" shows per model. Show the sample size and say plainly where it's too
-   small to separate models (Neon has 16 code jobs, Opus 25).
+   small to separate models (Neon has 16 code jobs, Opus 25). William, 2026-12-13: "I can handle some variation in the data; 16 and 25 will give me an idea if it is like a qualitative difference": say the per-model picture plainly, with the sample size stated once.
 5. **What the small models miss:** group the `not thought through` items by kind (edge cases, consistency with other
    tools, feel/defaults, cleanup, Mac conventions...) and say per model which kinds it misses.
 6. **Bake-off plan** (don't run it): pick 4-6 past briefs whose result drew a `not thought through` reaction, built

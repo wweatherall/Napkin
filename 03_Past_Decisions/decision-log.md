@@ -49,7 +49,7 @@ One subject per decision; the Decisions column is generated.
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09 |
 | Materials | Wood cards, grain and painting. | A05, I91, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, D03, I106, P06 |
-| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P81, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98, P99, P100, P102, P103, P104, P105, P106, P107 |
+| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P81, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98, P99, P100, P102, P103, P104, P105, P106, P107, P108 |
 
 ## Principles
 
@@ -384,6 +384,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | P105 | The integrator may review a job's Changed from the brief: and Behaviour choices: lines ... | Active |
 | P106 | Any value William or the hopper watcher sets changes the programs' behaviour: a setting... | Active |
 | P107 | William's feedback from the app always becomes work: a job for the integrator or a code... | Active |
+| P108 | Worker feedback digests queue at 30 unread entries, not 10. | Active |
 
 ## Open questions
 
@@ -500,6 +501,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | draft_alpha | `0.55` | Opacity of draft (unconfirmed) boards. | viewport/main.gd | W05 | Code |
 | DRAG_PX | `6.0` | Rectangle, Push/Pull, Move: the cursor moving this far with the button down makes it a drag (ends on release). | viewport/preferences.gd | I43 | Preferences |
 | EDGE_PX | `8.0` | On-edge snap radius on screen, pixels. | viewport/preferences.gd | I18 | Preferences |
+| FEEDBACK_DIGEST_AT | `30` | Unread worker feedback entries that queue a digest job | tools/job.py | P93, P108: William, 2026-12-13, 30, was 10 | Code |
 | FEEDBACK_QUIET_MINUTES | `30` | Minutes of quiet after William's last unread feedback bundle before queueing a digest job | tools/job.py | P93 | Code |
 | FIT_PAUSE_DEG | `2.0` | Degrees within 90 where a fit to a rotating rectangular target pauses instead of jumping to the opposite face | worker/plane_fit.py | I76 | Code |
 | GRID | `10.0` | Grid snap step in millimetres. Its built-in value follows the displayed grid. | viewport/preferences.gd | I03, I03b | Preferences |

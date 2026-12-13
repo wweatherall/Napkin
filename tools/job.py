@@ -1611,7 +1611,7 @@ def record_feedback(top, jid, agent, session, resubmit, feedback, improvements, 
     return r.returncode == 0
 
 
-FEEDBACK_DIGEST_AT = 10
+FEEDBACK_DIGEST_AT = 30  # tunable: Unread worker feedback entries that queue a digest job (P93, P108: William, 2026-12-13, 30, was 10)
 FEEDBACK_QUIET_MINUTES = 30  # tunable: Minutes of quiet after William's last unread feedback bundle before queueing a digest job (P93)
 FEEDBACK_DIGEST_SLUG = "feedback-digest"    # H0NN-feedback-digest.md: how a digest job is told apart
 FEEDBACK_KEY_PREFIX = "- entry: "           # one line per listed entry in a digest brief; read back at merge
