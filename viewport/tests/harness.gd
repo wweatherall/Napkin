@@ -13,6 +13,7 @@ var _q_times := []
 var _q_mark := 0
 var _q_fresh_ms := 0
 var _test_slack := 1.0
+var _held_keys := {}
 
 
 class FakeStatus extends RefCounted:
@@ -91,6 +92,7 @@ func _menu(tag: String) -> void:
 	m.menus.run(tag)
 
 func _key_state(k: Key, down: bool) -> void:
+	_held_keys[k] = down
 	var ev := InputEventKey.new(); ev.keycode = k; ev.pressed = down
 	Input.parse_input_event(ev)
 	await _frames(1)
@@ -449,10 +451,18 @@ func _key_cmd_shift(k: Key) -> void:
 func _key(k: Key) -> void:
 	await _menu_settle()
 	var ev := InputEventKey.new(); ev.keycode = k; ev.pressed = true
+	ev.shift_pressed = _held_keys.get(KEY_SHIFT, false) or Input.is_key_pressed(KEY_SHIFT)
+	ev.meta_pressed = _held_keys.get(KEY_META, false) or Input.is_key_pressed(KEY_META)
+	ev.ctrl_pressed = _held_keys.get(KEY_CTRL, false) or Input.is_key_pressed(KEY_CTRL)
+	ev.alt_pressed = _held_keys.get(KEY_ALT, false) or Input.is_key_pressed(KEY_ALT)
 	Input.parse_input_event(ev)
 	var up := ev.duplicate(); up.pressed = false
 	Input.parse_input_event(up)
 	await _frames(1)
+
+
+func snapped_hit(screen: Vector2) -> Dictionary:
+	return m.tool_ctx.pick.snap(m.tool_ctx.pick.hit(screen), screen)
 
 ## Run `commit` (a Callable that commits an op), wait for FreeCAD's answer, and return the op as it was sent (H499):
 ## a quick check that commits and leaves would let the answer arrive in the next section's model (H475, H473).

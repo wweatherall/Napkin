@@ -1981,5 +1981,22 @@ with patch.object(job, "_quota_left", _fake_quota), patch.object(job, "_settings
           not _launched and any(k[0] == "stale" for k in _conds), (_launched, _conds))
 shutil.rmtree(_q, ignore_errors=True)
 
+# job.run() uses time.monotonic(), so a wall-clock jump (Mac sleep) does not trip the watchdog.
+_wall = [1000.0]
+_mono = [100.0]
+def _jump_wall():
+    _wall[0] += 900.0
+    return _wall[0]
+def _step_mono():
+    _mono[0] += 0.01
+    return _mono[0]
+_run_notes = []
+with patch.object(job.time, "time", side_effect=_jump_wall), \
+     patch.object(job.time, "monotonic", side_effect=_step_mono), \
+     patch.object(job, "beat", lambda *a, **k: None), \
+     patch.object(job, "wait_for_gate", lambda *a, **k: None):
+    _run_rc = job.run(HERE, [sys.executable, "-c", "pass"], limit=5, out=_run_notes.append)
+check("job.run() ignores wall-clock jumps (uses time.monotonic)", _run_rc == 0 and not _run_notes, (_run_rc, _run_notes))
+
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary

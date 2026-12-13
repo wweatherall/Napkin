@@ -696,7 +696,9 @@ func _check_tab_snap_cycling() -> void:
 	await harness._key(KEY_TAB)
 	var v_out: Vector3 = m.move_state.get("vec", Vector3.ZERO)
 	var tip_out: String = tool.tip()
-	await harness._key_shift(KEY_TAB)
+	await harness._key_state(KEY_SHIFT, true)
+	await harness._key(KEY_TAB)
+	await harness._key_state(KEY_SHIFT, false)
 	var v_back: Vector3 = m.move_state.get("vec", Vector3.ZERO)
 	var cursor_same := m.cursor2d.position == cursor_before
 	harness._ok("Tab cycles grab/inside/middle/outside, Shift+Tab goes back, cursor stays put, closed hand while held",

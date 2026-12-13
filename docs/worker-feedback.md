@@ -1263,3 +1263,7 @@
 ### 2026-12-13 15:20 — H539 (gemini, 9176bd6e-e08c-4bdc-bb96-1c51100360eb, first submit)
 - **How was working on this job in our code base?** Implemented H539 cleanly: Tab/Shift+Tab snap cycling in Move/Copy/Mirror, board jumps to keep held point under cursor, snap dot and Holding tooltip, macOS hand cursors via UiCapability.set_cursor, and quick tests + screenshot.
 - **Any improvements you can think of?** harness._key_shift(KEY_TAB) is needed for Shift+Tab in quick tests (harness._key_state(KEY_SHIFT, true) + harness._key(KEY_TAB) doesn't set shift_pressed on the key event).
+
+### 2026-12-13 15:41 — H541 (gemini, 53cb9df2-bd05-4e86-88ce-de953b55238a, first submit)
+- **How was working on this job in our code base?** Clean, well-scoped digest fixes job; having one commit per item made it easy to verify each piece independently (test_integrate under job.py run, test_scenario for Session.save_to, fulltest --update-reference for mirrortest/movetest, and TEST_YOUR_CODE_FAST.sh at the end).
+- **Any improvements you can think of?** None noticed—fulltest.sh --update-reference worked smoothly and caught that mirrortest/movetest had not been refreshed since H297/H199.
