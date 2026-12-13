@@ -133,8 +133,10 @@ func _draw() -> void:
 			draw_circle(Vector2(5, y), 1.5, color, true, -1, true)
 		else:
 			draw_line(Vector2(2, y), Vector2(8, y), color, 1.5, true)
-		if _fork(i) != "":
-			draw_line(Vector2(8, y), Vector2(11.5, y + 3), Color(_ink, 0.65), 1.25, true)
+		var fork := _fork(i)
+		if fork != "":
+			var external: bool = _document.model_history_tree.nodes[fork].op.get("type") == "freecad_save"
+			draw_line(Vector2(8, y), Vector2(11.5, y + 3), Color(_ink, 0.35 if external else 0.65), 1.25, true)
 	var toward := -1.0 if dock_right else 1.0
 	var arrow := Vector2(6, _track_height() + SIZE_CONTROL / 2)
 	draw_polyline(PackedVector2Array([arrow + Vector2(-2 * toward, -4), arrow + Vector2(2 * toward, 0),

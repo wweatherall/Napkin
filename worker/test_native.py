@@ -616,8 +616,8 @@ App.closeDocument(qd.Name)
 import zipfile
 check("the fixture file has a FreeCAD TechDraw page", "TechDraw" in zipfile.ZipFile(qp).read("Document.xml").decode(), qp)
 s = Session(qp)
-check("it opens again (the page and its views are cleared from the live document)",
-      not [o for o in s.model.doc.Objects if o.TypeId.startswith("TechDraw")]
+check("it opens again (the page is kept with live updates off)",
+      s.doc.Drawing is not None and not s.doc.Drawing.KeepUpdated
       and "b1" in s.model.bodies(), qp)
 s.close()
 

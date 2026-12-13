@@ -93,14 +93,14 @@ func _check_export() -> void:
 	said = Menus.open_3mf("/x/m.3mf", [], [a, b], none_open, func(p): revealed.append(p))
 	check("no slicer and no app for .3mf: shown in Finder, with the reason", revealed == ["/x/m.3mf"] and said.contains("shown in Finder"), [said, revealed])
 	var tags: Array = Menus.EXPORT_ITEMS.map(func(i): return i["tag"])
-	check("Export lists Drawing and cut list, 3D print, Render and the browser model, Drawing first", tags == ["drawing", "print3d", "render", "webmodel"], tags)
+	check("Export lists Drawing and cut list, 3D print, Render and the browser model, Drawing first", tags == ["drawing", "plans", "print3d", "render", "webmodel"], tags)
 	var menus = Menus.new(null, null, Callable())
 	var greyed := func() -> Array: return menus.export_menu_items().map(func(i): return i["disabled"])
 	menus.app_folders = [a, b]
-	check("without Blender only Render is greyed, and its reason names Blender (H509)",
-		greyed.call() == [false, false, true, false] and "Blender" in menus.export_menu_items()[2]["tooltip"], menus.export_menu_items())
+	check("missing FreeCAD and Blender grey their exports with reasons (H509)",
+		greyed.call() == [false, true, false, true, false] and "FreeCAD" in menus.export_menu_items()[1]["tooltip"] and "Blender" in menus.export_menu_items()[3]["tooltip"], menus.export_menu_items())
 	DirAccess.make_dir_recursive_absolute(b.path_join("Blender.app"))
-	check("with Blender in an Applications folder nothing is greyed", greyed.call() == [false, false, false, false], menus.export_menu_items())
+	check("with Blender installed only the missing FreeCAD is greyed", greyed.call() == [false, true, false, false, false], menus.export_menu_items())
 	DirAccess.remove_absolute(b.path_join("Blender.app"))
 	check("Render has its icon in light and dark",
 		_has_icon("render"))

@@ -732,6 +732,21 @@ func _init() -> void:
 	d.on_save_check({"ok": false, "cmd": "save_check", "model": d.model_path, "rev": 4, "differences": ["x"]})
 	check("the next save clears it, and an older save's check doesn't bring it back", d.save_error == "")
 
+	t = make(); d = t[0]; c = t[1]; seen = t[2]
+	var own_ops := [op("r1"), op("r2")]
+	d.on_opened({"ok": true, "rev": 2, "ops": own_ops}, true)
+	d.on_outside_save(outside_save(d, false, {"freecad": true}))
+	var branch_req: Dictionary = c.last_of("reload")
+	var native_step := {"id": "native", "type": "freecad_save", "snapshot": "abc"}
+	var saved_tree := {"path": ["r1", "r2"], "branches": [{"id": "native", "parent": "r1", "op": native_step}]}
+	d.on_reload_reply(reload_reply(branch_req, own_ops, {"tree": saved_tree, "undo_floor": 0,
+		"branched": true, "plans_merged": true}))
+	check("a FreeCAD page edit joins our line with a restorable branch off the opened step",
+		branch_req.get("branch") and d.ops == own_ops and seen.answered.back().plans_merged
+		and d.model_history_tree.nodes.native.parent == "r1")
+	check("the FreeCAD step selects its file and the Napkin step brings back its own actions",
+		d.restore("native") and d.ops == [own_ops[0], native_step] and d.restore("r2") and d.ops == own_ops)
+
 	# --- outside saves (A36, T64): FreeCAD saved the model ---
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
 	var waits := [0]
