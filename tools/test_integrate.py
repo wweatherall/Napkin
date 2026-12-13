@@ -1890,5 +1890,39 @@ with patch.dict(os.environ, {"NAPKIN_USAGE_TOOL": ""}), patch.object(job, "USAGE
     shutil.rmtree(os.path.dirname(os.path.dirname(st["jobs"]["H901"]["worktree"])), ignore_errors=True)
     shutil.rmtree(broot, ignore_errors=True)
 
+# H529: a bake-off build's windows and a hand launch's window close; a double launch is refused
+import launch as _launch
+_h = tempfile.mkdtemp()
+subprocess.run(["git", "init", "-q", _h], check=True)
+_win = lambda i: {"id": i, "tty": f"/dev/ttys0{i}", "pid": 99999999}
+_state = {"jobs": {}, "bakeoffs": {"H9": {"phase": "review", "contenders": [], "built": [
+              {"label": "A", "done": 1000, "windows": [_win(31)]}]}},
+          "hand_launched": [dict(_win(32), name="claude-x", at=1000)]}
+with job.locked(job.state_path(_h)) as _s:
+    _s.update(_state)
+_closed = []
+_kw = dict(closer=lambda w: _closed.append(w) or 0, alive_fn=lambda p: False, tty_pids_fn=lambda t: [],
+           sleep=lambda x: None, window_tty_fn=lambda w: None if w in _closed else f"/dev/ttys0{w}", out=lambda x: None)
+job._close_merged_windows(_h, now=1000 + job.CLOSE_AFTER_DONE - 1, **_kw)
+check("a bake-off build's window stays until CLOSE_AFTER_DONE", _closed == [])
+job._close_merged_windows(_h, now=1000 + job.CLOSE_AFTER_DONE, **_kw)
+check("a bake-off build's window closes CLOSE_AFTER_DONE after its submit", _closed == [31], _closed)
+with job.locked(job.state_path(_h)) as _s:
+    job.expire_hand_launches(_s, 1000 + job.LAUNCH_TIMEOUT - 1)
+    _early = len(_s["abandoned_windows"]) if "abandoned_windows" in _s else 0
+    job.expire_hand_launches(_s, 1000 + job.LAUNCH_TIMEOUT)
+check("a hand-launched window nobody took is left until the launch timeout, then queued to close",
+      _early == 0 and [w["id"] for w in _s["abandoned_windows"]] == [32] and not _s["hand_launched"], _s)
+job._close_merged_windows(_h, now=1000 + job.LAUNCH_TIMEOUT, **_kw)
+check("the timed-out hand launch's window closes", _closed == [31, 32], _closed)
+with job.locked(job.state_path(_h)) as _s:
+    _s["launched"] = {"H5": {"at": 2000, "agent": "claude", "window": {"id": 7, "name": "claude-walnut"}}}
+    _s["jobs"] = {}
+check("a hand launch is refused while the hopper's worker for the agent hasn't taken its job",
+      "already launched" in (_launch.pending_hopper_launch("claude", now=2018, root=_h) or "")
+      and _launch.pending_hopper_launch("codex", now=2018, root=_h) is None
+      and _launch.pending_hopper_launch("claude", now=2000 + job.LAUNCH_TIMEOUT, root=_h) is None)
+shutil.rmtree(_h, ignore_errors=True)
+
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary

@@ -100,7 +100,22 @@ def check(job):
     return res
 
 
+def exit_with_parent():
+    """The worker that started this check is gone (killed, crashed): nobody will read the answer, so leave at once
+    without FreeCAD's shutdown, which can end in a macOS crash report (H527)."""
+    import threading
+    parent = os.getppid()
+
+    def watch():
+        while True:
+            time.sleep(1)
+            if os.getppid() != parent:
+                os._exit(0)
+    threading.Thread(target=watch, daemon=True).start()
+
+
 def main():
+    exit_with_parent()
     out = os.environ["SAVE_CHECK_OUT"]
     try:
         with open(os.environ["SAVE_CHECK_JOB"]) as f:

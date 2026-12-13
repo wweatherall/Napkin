@@ -1079,6 +1079,33 @@
       "parsed": true
     },
     {
+      "file": "viewport/test_render_export.gd",
+      "suite": "viewport",
+      "runner": "godot",
+      "seconds": 4.051,
+      "checks": [
+        "Blender's sample count is read from its log",
+        "a crash says so with its log, not the last failure's reason",
+        "a failed render gives render.py's reason and opens nothing",
+        "a replaced render says nothing of its own",
+        "a slow render leaves the window free",
+        "an unknown count slides the bar, never a made-up percentage",
+        "it asks the worker for a fresh glb in this model's output folder",
+        "the bar follows the samples",
+        "the first render on this Mac says it takes a few minutes",
+        "the glb step shows a bar that counts boards",
+        "the job carries the glb, and the camera as it was at the click",
+        "the newest of three renders is the one that finishes, opened once",
+        "the next render doesn't say it again",
+        "the picture has the window's shape, 1920 along its long side",
+        "the picture is opened when Blender is done",
+        "the replaced Blender is gone, and only two were ever started",
+        "the status line says it's rendering, then that it's done, with the file",
+        "the worker's refusal is said, and Blender isn't started"
+      ],
+      "parsed": true
+    },
+    {
       "file": "viewport/test_selection.gd",
       "suite": "viewport",
       "runner": "godot",
@@ -2386,6 +2413,14 @@
         "unfit: required-only op reads all sent fields",
         "unfit: required-only op reads no undocumented fields"
       ],
+      "parsed": false
+    },
+    {
+      "file": "worker/test_orphans.py",
+      "suite": "worker",
+      "runner": "python3",
+      "seconds": 4.502,
+      "checks": [],
       "parsed": false
     },
     {
@@ -4080,6 +4115,10 @@
       "file": "tools/test_readme_help.py"
     },
     {
+      "name": "Blender's sample count is read from its log",
+      "file": "viewport/test_render_export.gd"
+    },
+    {
       "name": "CHECK_JOBS_DONT_OVERLAP.py --help exits 0 and says something",
       "file": "tools/test_readme_help.py"
     },
@@ -5752,6 +5791,10 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "a crash says so with its log, not the last failure's reason",
+      "file": "viewport/test_render_export.gd"
+    },
+    {
       "name": "a cut after the merges starts a third run",
       "file": "worker/test_runs.py"
     },
@@ -5818,6 +5861,10 @@
     {
       "name": "a failed reload keeps the save pending and emits its error without sending anything",
       "file": "viewport/test_document.gd"
+    },
+    {
+      "name": "a failed render gives render.py's reason and opens nothing",
+      "file": "viewport/test_render_export.gd"
     },
     {
       "name": "a failed save keeps its reason, without the exception's name",
@@ -6252,6 +6299,10 @@
       "file": "viewport/test_tools.gd"
     },
     {
+      "name": "a replaced render says nothing of its own",
+      "file": "viewport/test_render_export.gd"
+    },
+    {
       "name": "a reply from before a reconnect doesn't clear in_flight",
       "file": "viewport/test_document.gd"
     },
@@ -6354,6 +6405,10 @@
     {
       "name": "a separate piece beside an instance stacks",
       "file": "worker/test_board_kinds.py"
+    },
+    {
+      "name": "a slow render leaves the window free",
+      "file": "viewport/test_render_export.gd"
     },
     {
       "name": "a spike gets probes/<ID>-<what>/",
@@ -6806,6 +6861,10 @@
     {
       "name": "an unknown cmd gets the generic error reply with its cmd and seq",
       "file": "worker/test_serve_dispatch.py"
+    },
+    {
+      "name": "an unknown count slides the bar, never a made-up percentage",
+      "file": "viewport/test_render_export.gd"
     },
     {
       "name": "an unknown op id produces an empty rejection result",
@@ -10230,6 +10289,10 @@
     {
       "name": "it answers at least 95% of FreeCAD's lengths at once",
       "file": "viewport/test_units.gd"
+    },
+    {
+      "name": "it asks the worker for a fresh glb in this model's output folder",
+      "file": "viewport/test_render_export.gd"
     },
     {
       "name": "it is in millimetres",
@@ -15168,6 +15231,10 @@
       "file": "worker/test_protocol_spec.py"
     },
     {
+      "name": "the bar follows the samples",
+      "file": "viewport/test_render_export.gd"
+    },
+    {
       "name": "the base board is confirmed, visible and pickable",
       "file": "viewport/test_reconcile.gd"
     },
@@ -15260,6 +15327,10 @@
       "file": "tools/test_job_digest.py"
     },
     {
+      "name": "the first render on this Mac says it takes a few minutes",
+      "file": "viewport/test_render_export.gd"
+    },
+    {
       "name": "the fixture file has a FreeCAD TechDraw page",
       "file": "worker/test_native.py"
     },
@@ -15270,6 +15341,10 @@
     {
       "name": "the gated batch records one row per job with distinct merge parents",
       "file": "tools/test_integrate.py"
+    },
+    {
+      "name": "the glb step shows a bar that counts boards",
+      "file": "viewport/test_render_export.gd"
     },
     {
       "name": "the hand-over is logged",
@@ -15286,6 +15361,10 @@
     {
       "name": "the holder can take it again (a cleared session keeps its name)",
       "file": "tools/test_integrator.py"
+    },
+    {
+      "name": "the job carries the glb, and the camera as it was at the click",
+      "file": "viewport/test_render_export.gd"
     },
     {
       "name": "the last window's quit stops the worker",
@@ -15340,8 +15419,16 @@
       "file": "worker/test_save_check.py"
     },
     {
+      "name": "the newest of three renders is the one that finishes, opened once",
+      "file": "viewport/test_render_export.gd"
+    },
+    {
       "name": "the newest save is the one checked, at the next pause",
       "file": "worker/test_save_check.py"
+    },
+    {
+      "name": "the next render doesn't say it again",
+      "file": "viewport/test_render_export.gd"
     },
     {
       "name": "the old model's answer, still on its way, is ignored",
@@ -15374,6 +15461,14 @@
     {
       "name": "the pending actions land before the outside-save notification",
       "file": "worker/test_link_composite.py"
+    },
+    {
+      "name": "the picture has the window's shape, 1920 along its long side",
+      "file": "viewport/test_render_export.gd"
+    },
+    {
+      "name": "the picture is opened when Blender is done",
+      "file": "viewport/test_render_export.gd"
     },
     {
       "name": "the polar rows turn",
@@ -15424,6 +15519,10 @@
       "file": "worker/test_link_composite.py"
     },
     {
+      "name": "the replaced Blender is gone, and only two were ever started",
+      "file": "viewport/test_render_export.gd"
+    },
+    {
       "name": "the report names each placeholder, its number and its files",
       "file": "tools/test_number_ids.py"
     },
@@ -15458,6 +15557,10 @@
     {
       "name": "the spike brief passes handoff check",
       "file": "tools/test_handoff.py"
+    },
+    {
+      "name": "the status line says it's rendering, then that it's done, with the file",
+      "file": "viewport/test_render_export.gd"
     },
     {
       "name": "the stopped check sent nothing",
@@ -15498,6 +15601,10 @@
     {
       "name": "the window that owns a model hears when it's saved",
       "file": "worker/test_link_composite.py"
+    },
+    {
+      "name": "the worker's refusal is said, and Blender isn't started",
+      "file": "viewport/test_render_export.gd"
     },
     {
       "name": "the working file is what was committed",

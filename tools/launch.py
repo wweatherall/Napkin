@@ -455,14 +455,48 @@ def launch_resume(agent, jid, resume_cmd, notes, branch, worktree, space=None, d
     return 0, win
 
 
+def pending_hopper_launch(agent, now=None, root=None):
+    """H529: the line to print, with nothing launched, when the hopper has launched a worker of this agent that hasn't
+    taken its job yet (a hand launch 18 s after the hopper's gave two workers one job), else None."""
+    import job
+    now = now or __import__("time").time()
+    try:
+        with job.state_read(job.state_path(root or main_root()), readonly=True) as st:
+            for jid, info in (st.get("launched") or {}).items():
+                if info.get("agent") == agent and st["jobs"].get(jid, {}).get("state") not in job.TAKEN \
+                        and now - info.get("at", 0) < job.LAUNCH_TIMEOUT:
+                    return (f"not launched: the hopper already launched a {agent} worker for {jid} "
+                            f"({info.get('window', {}).get('name', 'its window')}); it takes the job")
+    except Exception:
+        return None
+    return None
+
+
+def record_hand_launch(win, now=None):
+    """H529: remember a hand launch's window until a take moves it onto its job (or the launch timeout closes it)."""
+    import job
+    try:
+        with job.locked(job.state_path(main_root())) as st:
+            st.setdefault("hand_launched", []).append(dict(win, at=now or __import__("time").time()))
+    except Exception:
+        pass
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if "-h" in argv or "--help" in argv:
         print(__doc__)
         return 0
     o = parse(argv)
-    rc, _ = launch_agent(o["agent"], model=o["model"], name=o["name"], wake=o["wake"], dry_run=o["dry"],
+    if o["agent"] != "integrator" and not o["dry"]:
+        said = pending_hopper_launch(o["agent"])
+        if said:
+            print(said)
+            return 0
+    rc, win = launch_agent(o["agent"], model=o["model"], name=o["name"], wake=o["wake"], dry_run=o["dry"],
                            william=o["william"])
+    if rc == 0 and win and o["agent"] != "integrator":
+        record_hand_launch(win)
     return rc
 
 

@@ -15,7 +15,7 @@ worktree (T102).
 1. `python3 tools/GET_A_JOB.py --as claude` (or `--as codex` / `--as gemini`, outside sandbox if `.git/` is sandboxed)
    makes your job's worktree and branch and prints the full handoff entry — keep it in context instead of re-reading
    the file later (a returned job comes first). Nothing Ready: run `python3 tools/GET_A_JOB.py --wait` in the
-   background; if it gives up (20 min), tell William.
+   background; if it gives up (20 min), tell William. Nothing Ready (or it gave up): say so and end your session (H529), so the hopper can close your window.
 2. Read the Notes at the bottom for anything addressed to you. Follow the brief's `Reading path:` and batch
    independent searches and file-slice reads in one turn; read `AGENTS.md` only for a rule `startup.py`, `BOARD.md`
    and your brief don't cover (Claude loads it by itself).
@@ -94,9 +94,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H524 | medium | **Ready** | Two bugs from William's first printed project: a board won't cut a mirror; a board won't place | [H524](docs/handoff/H524-mirror-cut-and-place.md) |  |
 | H525 | medium | **Ready** | Guide lines feel like physical objects; a grid pick makes a guide line | [H525](docs/handoff/H525-guides-physical.md) |  |
 | H526 | medium | **Ready** | A faint grid on the surface under the cursor, showing the snap points there | [H526](docs/handoff/H526-surface-grid.md) |  |
-| H527 | small | **Done**: for review (claude) | A FreeCAD left behind crashes in the background and shows a macOS crash report | [H527](docs/handoff/H527-orphan-freecad-crash.md) |  |
 | H528 | medium | **Ready** | Guide: a parallel guide can leave the face it started on, along the axis you follow | [H528](docs/handoff/H528-axis-inference-foreshortened.md) |  |
-| H529 | small | **Done**: for review (claude) | Coder windows close themselves after bake-offs and hand launches | [H529](docs/handoff/H529-leftover-windows.md) |  |
 | H530 | large | **Ready** | Export > Plans in FreeCAD: the plan page in the model's own file, opened in FreeCAD | [H530](docs/handoff/H530-plans-in-freecad.md) |  |
 | H531 | large | **Ready** | Apply a branch: right-click a greyed-out step to replay its branch on the current model | [H531](docs/handoff/H531-apply-a-branch.md) |  |
 | H532 | small | **Ready** | The hopper resumes a job its worker left at a usage limit, once the quota is back | [H532](docs/handoff/H532-resume-after-quota.md) |  |

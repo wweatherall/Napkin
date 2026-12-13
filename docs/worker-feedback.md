@@ -1187,3 +1187,10 @@
 ### 2026-12-12 17:03 — H521 (claude, 7ad92649-2f43-445e-8f3a-d08d4a9216eb, first submit)
 - **How was working on this job in our code base?** Brief was clear and the Touches list was right; the protocol_map hook only finds events sent from Worker methods or handlers, which cost one failed commit (a note in worker/CLAUDE.md would help). Blender may buffer its log, so the sample bar is unverified in the real app.
 - **Any improvements you can think of?** Let render.py flush its log or print progress itself so the sample bar is reliable; a test helper for a fake Status would save each test file redefining it.
+
+### 2026-12-12 18:05 — H527 (claude, 86e28f72-26de-4296-80b7-8c5c6bf16334, first submit)
+- **How was working on this job in our code base?** The brief's Touches (serve, drawing, render, menus) pointed away from the real source, tools/freecad_probe.py; a crash report's stack (GUI main window vs freecadcmd) tells the process at once and could go in briefs.
+- **Any improvements you can think of?** Mention in worker/CLAUDE.md that FreeCAD children must exit with their parent and leave with os._exit; the quick test's inventory check fails on any new test file until test_inventory.py --missing is run.
+### 2026-12-12 18:53 — H529 (claude, 28b887c7-9493-4c51-b381-690e4be5c15f, first submit)
+- **How was working on this job in our code base?** Brief was clear; item 4 left 'the job it would take' open, so I matched by agent.
+- **Any improvements you can think of?** A hand launch could name its job so the double-launch check could be exact.

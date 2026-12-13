@@ -64,18 +64,28 @@ def _write_status(code):
 
 
 def _quit_gui(code):
-    try:
-        from PySide6 import QtCore, QtWidgets
-        app = QtWidgets.QApplication.instance()
-        if app is not None:
-            QtCore.QTimer.singleShot(50, app.quit)
-            return
-    except Exception:
-        pass
+    # Leave without FreeCAD's own shutdown: its Qt/PySide teardown throws (a destroyed mutex) and macOS shows a
+    # crash report for it (H527). The probe's answer is already written.
+    sys.stdout.flush()
+    sys.stderr.flush()
     os._exit(code)
 
 
+def _exit_with_parent():
+    # A probe whose parent is gone (killed, timed out) has nobody to answer: leave quietly (H527).
+    import threading, time
+    parent = os.getppid()
+
+    def watch():
+        while True:
+            time.sleep(1)
+            if os.getppid() != parent:
+                os._exit(0)
+    threading.Thread(target=watch, daemon=True).start()
+
+
 def _run_probe():
+    _exit_with_parent()
     sys.argv = [_SCRIPT, *_ARGS]
     script_dir = os.path.dirname(_SCRIPT)
     if script_dir and script_dir not in sys.path:

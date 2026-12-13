@@ -864,6 +864,11 @@ def _take(cwd, agent, session, now=None, out=print):
         launched_info = st.get("launched", {}).pop(job["id"], None) or {}
         if launched_info.get("window") and launched_info["window"] not in entry.get("windows", []):
             entry.setdefault("windows", []).append(launched_info["window"])
+        for hw in list(st.get("hand_launched") or []):     # H529: a hand launch's window goes onto the job taken
+            if hw.get("name") in (session, raw_session):
+                st["hand_launched"].remove(hw)
+                if hw not in entry.get("windows", []):
+                    entry.setdefault("windows", []).append(hw)
         st["jobs"][job["id"]] = entry
         answers = prev.get("answers", []) if prev.get("state") == "returned" else []
         st.get("waiting_workers", {}).pop(session, None)
@@ -2649,6 +2654,18 @@ def _is_shell(pid):
     return os.path.basename(r.stdout.strip()) in {"login", "zsh", "-zsh", "bash", "-bash", "sh", "-sh"}
 
 
+def expire_hand_launches(st, now):
+    """H529: a hand-launched window nobody took a job in within LAUNCH_TIMEOUT closes with the abandoned ones."""
+    keep = []
+    for hw in st.get("hand_launched") or []:
+        if now - hw.get("at", 0) >= LAUNCH_TIMEOUT:
+            st.setdefault("abandoned_windows", []).append(dict(hw, job="a hand launch"))
+        else:
+            keep.append(hw)
+    if "hand_launched" in st:
+        st["hand_launched"] = keep
+
+
 def _close_merged_windows(root, now=None, out=print, closer=None, alive_fn=None, kill_fn=None,
                           tty_pids_fn=None, sleep=time.sleep, window_tty_fn=None, only=None):
     """End recorded agent processes and close recorded Terminal windows once a job is submitted (CLOSE_AFTER_DONE
@@ -2675,6 +2692,14 @@ def _close_merged_windows(root, now=None, out=print, closer=None, alive_fn=None,
             for idx, w in enumerate(j.get("windows") or []):
                 if isinstance(w, dict) and w.get("id") is not None and not w.get("closed"):
                     targets.append((jid, idx, dict(w)))
+        if only is None:                    # H529: a bake-off build's windows close as a submitted job's do
+            for bid, rec in (st.get("bakeoffs") or {}).items():
+                for bi, b in enumerate(rec.get("built") or []):
+                    if b.get("done") is None or now - float(b["done"]) < CLOSE_AFTER_DONE:
+                        continue
+                    for idx, w in enumerate(b.get("windows") or []):
+                        if isinstance(w, dict) and w.get("id") is not None and not w.get("closed"):
+                            targets.append((("bake", bid, bi), idx, dict(w)))
         if only is None:                    # launches that timed out before their worker took the job
             for idx, w in enumerate(st.get("abandoned_windows") or []):
                 if st["jobs"].get(w.get("job"), {}).get("state") in TAKEN and \
@@ -2716,12 +2741,16 @@ def _close_merged_windows(root, now=None, out=print, closer=None, alive_fn=None,
             sleep(0.5)
             if w.get("tty") and window_tty_fn(w["id"]) == w["tty"]:
                 continue     # Terminal took the close and kept the window (27 left open overnight, 2026-12-07): retry
-            out(f"{hhmm(now)} closed window {w['id']} for {jid or w.get('job', '?') + ' (launch timed out)'}")
+            label = f"{jid[1]} build {jid[2] + 1}" if isinstance(jid, tuple) else jid
+            out(f"{hhmm(now)} closed window {w['id']} for {label or w.get('job', '?') + ' (launch timed out)'}")
             closed.append((jid, idx))
     if closed:
         with locked(state_path(root)) as st:
             for jid, idx in closed:
-                wins = (st.get("abandoned_windows") or []) if jid is None else (st["jobs"].get(jid, {}).get("windows") or [])
+                if isinstance(jid, tuple):
+                    wins = st["bakeoffs"][jid[1]]["built"][jid[2]].get("windows") or []
+                else:
+                    wins = (st.get("abandoned_windows") or []) if jid is None else (st["jobs"].get(jid, {}).get("windows") or [])
                 if idx < len(wins) and isinstance(wins[idx], dict):
                     wins[idx]["closed"] = now
             st["abandoned_windows"] = [w for w in st.get("abandoned_windows") or [] if not w.get("closed")]
@@ -3520,6 +3549,8 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
     custom_launcher = launcher is not None
     launcher = launcher or _default_launch
     if not dry_run:
+        with locked(state_path(root)) as _st:
+            expire_hand_launches(_st, now)
         _close_merged_windows(root, now=now, out=out, closer=window_closer)
         mark_digested_feedback(root, out=out)
         queue_feedback_digest(root, now=now, out=out)
