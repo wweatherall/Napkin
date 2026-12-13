@@ -39851,6 +39851,84 @@
       "unresolved_read_paths": 3
     },
     {
+      "job": "H523",
+      "merge_date": "2026-12-12",
+      "merge_commit": "012947b936f12a366f85dab8415f768afdc1b597",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "viewport tool",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/follow-ups.md": 1,
+        "docs/handoff-archive.md": 37,
+        "docs/handoff/H523-mirror-plane-middle.md": 26,
+        "docs/worker-feedback.md": 4,
+        "viewport/tests/quick/faceplane.gd": 22,
+        "viewport/tools/move_tool.gd": 35
+      },
+      "changed_file_count": 7,
+      "lines_changed": 126,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "5ed4f7bf-0f12-4d3d-8f77-beef6b44fa2b",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797126521.942821,
+          "ended": 1797127937.033185
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "viewport/tests/quick/faceplane.gd",
+        "viewport/tests/suites/mirror.gd",
+        "viewport/tool_context.gd",
+        "viewport/tools/move_tool.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 2,
+          "unique": 324,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 2,
+          "unique": 132,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 1,
+          "unique": 15,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 103,
+      "searches_with_unattributed_output": 23,
+      "tokens_before_first_edit": 500201,
+      "tokens_total": 2567580,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 12,
+        "search": 31,
+        "edit": 6,
+        "other": 44
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
       "job": "H527",
       "merge_date": "2026-12-12",
       "merge_commit": "9bec266f7fc859be2c91325196231a3c2cf5345b",
