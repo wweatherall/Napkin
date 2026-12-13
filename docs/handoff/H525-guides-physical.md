@@ -1,6 +1,6 @@
 ### H525 — Guide lines feel like physical objects; a grid pick makes a guide line
 
-Author: opus-integrator | Date: 2026-12-12 | Status: open | For: medium
+Author: opus-integrator | Date: 2026-12-12 | Status: answered | For: medium
 
 Kind: feature
 Brief effort: files_read=2 questions=0 revisions=0 full=false
@@ -26,3 +26,12 @@ Request:
 4. Quick-test steps: a dash's model position unchanged across an orbit and a pan; 140507's gesture makes a line.
 
 Result line: dashes fixed in space, the fade, and 140507's gesture before and after.
+
+### Response (claude-juniper-1212-214816, 2026-12-12)
+Branch claude/h525-guides-physical. Quick test green (1313 viewport, all features). New steps in quick `guides.gd`: `_grid_start` and `_fixed_dashes`.
+Dashes: a guide's gaps are now model-space marks (line.gdshader: the H440 axis-gap path plus a per-level `gap_fades` array), at multiples of a step from the guide's point, steps 4 mm doubling per level (presenter `set_guide_gaps`, called from grid `update_zoom` with mm per pixel). Levels whose period is at least 16 px on screen show; each fades in between 16 and 40 px like the grid's finer lines. No camera term is left in them, so an orbit or pan changes nothing (tested: steps and fades identical); a zoom moves them by whole doublings with the new gaps fading in (tested). The preview guide uses the same marks; other dashed previews keep their screen dashes.
+140507 rule now: Guide started on a grid pick (no edge) and dragged within 15 deg of a grid axis in the face's plane makes a guide LINE along the other in-plane axis through where the drag ends (a line across the drag, as from an edge); any other angle, a sloped face, or an axis lock still makes a guide point. Before: always a point. Replay: click on the board's face grid point then a second click elsewhere gave the point at [47.75, 2.5, 22].
+Changed from the brief: none to the Touches; only presenter, grid, guides, line.gdshader, guide_tool and the quick test changed.
+Behaviour choices: "across" the drag (not along it), since a line along the drag through the start would ignore where you ended; from edges nothing changed. Double-click on a grid start still does nothing.
+Follow-up: never tried by hand in the real app; gap width 0.4 and the 16 px minimum are by eye. A click without a move still makes nothing (as before).
+Result: dashes fixed in model space and fading in per zoom step; 140507's gesture was a point, now a line across the drag from a grid point; quick green.
