@@ -9,7 +9,6 @@ the next. A cumulative story at the end chains several steps and must equal a fr
 Exceptions are caught per step (freecadcmd reruns a script that raises)."""
 from collections import deque
 from contextlib import contextmanager
-from copy import copy
 from difflib import SequenceMatcher
 import json
 import math
@@ -244,17 +243,9 @@ def invariants(sess, ops, status, before, after, facts, allowed, validity):
 def reopened_snapshot(sess, directory):
     """Save through Session while preserving the live session's path, journal and undo state."""
     with tempfile.TemporaryDirectory(prefix="invariants-", dir=directory) as folder:
-        saving = copy(sess)
-        saving.path = os.path.join(folder, "model.FCStd")
-        saving.file_sig = None
-        saving.file_sha = None
-        saving.rev_ops = {}
-        meta, label = sess.doc.Meta, sess.doc.Label
-        try:
-            saving.save()
-        finally:
-            sess.doc.Meta, sess.doc.Label = meta, label
-        opened = Session(saving.path)
+        path = os.path.join(folder, "model.FCStd")
+        sess.save_to(path)
+        opened = Session(path)
         try:
             return snap(opened), [e["key"] for e in opened.applied]
         finally:

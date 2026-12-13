@@ -1425,6 +1425,21 @@ class Session:
                     print(f"WORKER model.glb not written: {exc}", flush=True)
         return round((time.perf_counter() - t0) * 1000, 1)
 
+    def save_to(self, path, outdir=None):
+        """Save a copy of the session's document to a new path without mutating this session or tripping the
+        outside-save guard on the old path's file_sig / file_sha."""
+        saving = copy(self)
+        saving.path = path
+        saving.file_sig = None
+        saving.file_sha = None
+        saving.rev_ops = {}
+        meta, label = self.doc.Meta, self.doc.Label
+        try:
+            saving.save(outdir)
+        finally:
+            self.doc.Meta, self.doc.Label = meta, label
+        return saving
+
     def _pick_checkpoint(self):
         """(ops, bytes): the newest rebuild starting point of an earlier point in this history, at or above the undo
         floor, to keep inside the file (H468), or None. Statuses must match too: a copy where an op failed isn't one
