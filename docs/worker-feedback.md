@@ -1300,3 +1300,6 @@
 ### 2026-12-13 17:07 — H551 (gemini, a73acc88-afba-4a4f-b49b-9209468d2753, first submit)
 - **How was working on this job in our code base?** Clean, fast digest job: all 10 entries (H540-H548, H550) were inline in the brief with exact keys in docs/worker-feedback.md, making verification against main straightforward.
 - **Any improvements you can think of?** Nothing blocked this job.
+### 2026-12-13 17:13 — H552 (gemini, f23c1787-9f9d-40ff-b76f-1f41781ea671, first submit)
+- **How was working on this job in our code base?** The brief was clear and well-scoped; probes/H542-job-quality/jobs_enriched.json and classified_pairs.json are gitignored so build_tables.py needs extract_jobs.py + classify_corrections.py run first, which worked cleanly.
+- **Any improvements you can think of?** Listing pairs.csv and results.md in Touches alongside build_tables.py when build_tables.py regenerates them would avoid needing a Changed from the brief note.

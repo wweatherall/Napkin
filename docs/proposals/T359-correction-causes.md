@@ -47,32 +47,32 @@ Only 5 of the 19 would have changed what he saw in a model; 11 touched tools or 
 
 ## Per model and per size
 
-H542's numbers next to the re-read ones. "Counted" is coder + brief + william. H542's (a) column is its pair count per 1,000 app lines added by the job (rerun today, so a little different from its write-up).
+H542's numbers next to the origin-traced re-read ones (H552 traced all 28 `inherited` and `nearby` pairs in `(a+b+c)` back to their originating commit; shared faults are counted once, and pre-H200 / `external` origins are listed below without being counted). "Counted" is coder + brief + william. H542's (a) column is its pair count per 1,000 app lines added by the job (rerun today, so a little different from its write-up).
 
-| Source model | code jobs | lines added | H542 (a) jobs | H542 (a) / 1k L | H542 (b) jobs | coder pairs | brief | william | counted / job | counted / 1k L | coder / 1k L |
+| Source / origin model | code jobs | lines added | H542 (a) jobs | H542 (a) / 1k L | H542 (b) jobs | origins: coder | brief | william | counted / job | counted / 1k L | coder / 1k L |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| opus | 25 | 6669 | 11 (44%) | 2.25 | 0 | 2 | 1 | 3 | 0.24 | 0.90 | 0.30 |
-| sonnet | 102 | 11919 | 10 (10%) | 0.92 | 2 | 2 | 2 | 4 | 0.08 | 0.67 | 0.17 |
-| sol | 59 | 14424 | 7 (12%) | 0.69 | 6 | 2 | 1 | 6 | 0.15 | 0.62 | 0.14 |
-| hydrogen | 65 | 11242 | 13 (20%) | 1.51 | 2 | 4 | 2 | 12 | 0.28 | 1.60 | 0.36 |
-| neon | 16 | 8059 | 6 (38%) | 1.12 | 2 | 2 | 0 | 1 | 0.19 | 0.37 | 0.25 |
+| opus | 25 | 6669 | 12 (48%) | 2.40 | 0 | 4 | 1 | 3 | 0.32 | 1.20 | 0.60 |
+| sonnet | 103 | 11949 | 11 (11%) | 1.00 | 2 | 2 | 2 | 4 | 0.08 | 0.67 | 0.17 |
+| sol | 59 | 14424 | 7 (12%) | 0.69 | 6 | 3 | 1 | 6 | 0.17 | 0.69 | 0.21 |
+| hydrogen | 68 | 11306 | 13 (19%) | 1.50 | 2 | 5 | 3 | 12 | 0.29 | 1.77 | 0.44 |
+| neon | 16 | 8059 | 6 (38%) | 1.12 | 2 | 4 | 0 | 1 | 0.31 | 0.62 | 0.50 |
 | astra | 2 | 204 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
-| Source `For:` size | code jobs | lines added | H542 (a) jobs | H542 (a) / 1k L | coder | brief | william | counted / job | counted / 1k L | coder / 1k L |
+| Origin `For:` size | code jobs | lines added | H542 (a) jobs | H542 (a) / 1k L | coder | brief | william | counted / job | counted / 1k L | coder / 1k L |
 |---|---|---|---|---|---|---|---|---|---|---|
-| small | 67 | 4557 | 5 (7%) | 1.10 | 1 | 0 | 4 | 0.07 | 1.10 | 0.22 |
-| medium | 83 | 12950 | 15 (18%) | 1.39 | 5 | 2 | 6 | 0.16 | 1.00 | 0.39 |
-| large | 51 | 20809 | 18 (35%) | 1.25 | 5 | 1 | 5 | 0.22 | 0.53 | 0.24 |
+| small | 71 | 4651 | 5 (7%) | 1.08 | 1 | 0 | 4 | 0.07 | 1.08 | 0.22 |
+| medium | 83 | 12950 | 16 (19%) | 1.47 | 7 | 3 | 6 | 0.19 | 1.24 | 0.54 |
+| large | 51 | 20809 | 19 (37%) | 1.30 | 9 | 1 | 5 | 0.29 | 0.72 | 0.43 |
 | pre-P89 (no size) | 71 | 15236 | 11 (15%) | 1.05 | 2 | 3 | 12 | 0.24 | 1.12 | 0.13 |
 
-(One source job, H299, has no model in the ledger; its fault, pair 41, is in no model row. One `codex-auto-review` job has one `william` pair.) Read the counts, not the rates: every model has 0 to 4 coder pairs, so one pair moves a rate by 0.1 to 0.4 per 1,000 lines.
+(One source job, H299, has no model in the ledger; its fault, pair 41, is in no model row. One `codex-auto-review` job has one `william` pair.) Of the 28 `inherited` and `nearby` pairs in `(a+b+c)`: 11 trace to post-H200 jobs (3 duplicate faults already counted in H550, and 6 add distinct new faults: Opus +2 coder in H496/H503, Neon +2 coder in H317, Hydrogen +1 coder in H378 and +1 brief in H371, Sol +1 coder in H430); 15 (9 distinct faults, including the 5 `Geo.arr3` pairs) trace to commits before H200; 2 trace to `external` Godot limits (trimesh back-face ray hits in H344, Float32 arc endpoints). Read the counts, not the rates: every model has 2 to 5 coder faults, so one fault moves a rate by 0.1 to 0.3 per 1,000 lines.
 
 ## Which of H542's findings survive
 
-- **Model ranking: mostly not.** H542 had Opus worst (2.25 `(a)` per 1,000 lines, 3.3 times Sol). Re-read, coder faults per 1,000 lines are Hydrogen 0.36, Opus 0.30, Neon 0.25, Sonnet 0.17, Sol 0.14: Opus is still about twice Sol, but on **2 pairs each**. Hydrogen, which H542 routes first for small jobs, is the highest, and its counted rate (1.60) is mostly `william` (12 pairs: small jobs he then tuned by hand). No pair of models differs by more than the noise. By size, large jobs do not have the highest coder rate (0.24 per 1,000 lines against medium's 0.39).
-- **Opus's 0% brief gaps and the "same-model blind spot": no.** The 0% came from the later brief not saying "omitted X". Real brief gaps are rare (6 of 150 pairs): Opus 1 (H281 / H325), Sonnet 2, Hydrogen 2, Sol 1, Neon 0. Opus is not at 0, and the numbers cannot tell Opus from Sol. The blind-spot idea is not supported; it is not refuted either (H542's own open question 3, a non-Opus integrator briefing Opus, is still the real test).
-- **Neon's rate: holds.** Neon had the biggest diffs (8,059 lines in 16 jobs) and the lowest counted rate (0.37 per 1,000 lines, 2 jobs with a counted pair of 16); its two coder pairs are H375's `r.dir` script error and H317's row volume. It was already half of Opus's per 1,000 lines on H542's numbers, and still is. It is also still small numbers.
-- **Corrections are rarer than H542 said.** 19 faults in the source's code or brief across the 150 pairs, and 11 of the 19 touched only tools or tests.
+- **Model ranking: mostly not.** H542 had Opus worst (2.40 `(a)` per 1,000 lines, 3.5 times Sol). After tracing inherited and nearby faults to their origins and counting each distinct fault once, coder faults per 1,000 lines are Opus 0.60 (4 faults), Neon 0.50 (4 faults), Hydrogen 0.44 (5 faults), Sol 0.21 (3 faults), Sonnet 0.17 (2 faults). Opus and Neon are higher than in H550 (H496/H503 added 2 coder faults to Opus; H317 added 2 coder faults to Neon), while Hydrogen's high counted rate (1.77) is still mostly `william` (12 faults: small jobs he tuned by hand). With only 2 to 5 coder faults per model, no pair of models differs by more than small-number noise. By size, medium has the highest coder rate (0.54 per 1,000 lines, 7 faults), ahead of large (0.43, 9 faults) and small (0.22, 1 fault).
+- **Opus's 0% brief gaps and the "same-model blind spot": no.** The 0% came from the later brief not saying "omitted X". Real brief gaps are rare (7 distinct faults across the 150 pairs): Opus 1 (H281 / H325), Sonnet 2, Hydrogen 3, Sol 1, Neon 0. Opus is not at 0, and the numbers cannot tell Opus from Sol. The blind-spot idea is not supported; it is not refuted either (H542's own open question 3, a non-Opus integrator briefing Opus, is still the real test).
+- **Neon's rate: holds on counted faults, narrows on coder faults.** Neon had the biggest diffs (8,059 lines in 16 jobs) and the lowest counted rate (0.62 per 1,000 lines, 5 faults across 2 jobs), though H317's row bugs raise its coder rate from 0.25 to 0.50 per 1,000 lines (4 faults: 3 in H317, 1 in H375). It is still well below Opus (1.20) and Hydrogen (1.77) on counted faults, and still small numbers.
+- **Corrections are rarer than H542 said.** Even after attributing inherited and nearby faults to their post-H200 origins, there are 19 distinct coder faults and 7 brief gaps across the 150 pairs (plus 9 distinct pre-H200 faults and 2 external Godot limits).
 
 ## Same family
 
@@ -80,7 +80,7 @@ H542's numbers next to the re-read ones. "Counted" is coder + brief + william. H
 
 ## For H549
 
-`probes/H550-correction-causes/pairs.csv`: one row per pair read; use `cause` (or `counted`) instead of H542's category for a bug-versus-feature comparison. It covers 150 of H542's 817 pairs; the other 667 (d) pairs were not read and are about 95% `feature`.
+`probes/H550-correction-causes/pairs.csv`: one row per pair read; use `cause` (or `counted`) instead of H542's category for a bug-versus-feature comparison, and `origin_job` / `origin_model` / `origin_cause` for where `inherited` and `nearby` faults originated. It covers 150 of H542's 817 pairs; the other 667 (d) pairs were not read and are about 95% `feature`.
 
 ## Limits
 
