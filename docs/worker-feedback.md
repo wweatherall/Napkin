@@ -1297,3 +1297,6 @@
 ### 2026-12-13 17:05 — H549 (gemini, e842cb32-f1bc-4f69-932d-72ec46c67235, first submit)
 - **How was working on this job in our code base?** Clean brief and smooth rerun; catching two token-accounting bugs in existing logs (Claude napkin-usage.jsonl recording only last-turn context, and tools/reading_cost.py ~50x Codex overcount from interleaving token_usage_record and token_count) was the main surprise.
 - **Any improvements you can think of?** Fix tools/reading_cost.py read_codex to track only event_msg/token_count (not interleaved with token_usage_record) and fix Claude session_metrics in MEASURE_TOKEN_USE.py to sum all API requests instead of taking only the last turn, so future token analyses can trust the ledgers directly.
+### 2026-12-13 17:07 — H551 (gemini, a73acc88-afba-4a4f-b49b-9209468d2753, first submit)
+- **How was working on this job in our code base?** Clean, fast digest job: all 10 entries (H540-H548, H550) were inline in the brief with exact keys in docs/worker-feedback.md, making verification against main straightforward.
+- **Any improvements you can think of?** Nothing blocked this job.
