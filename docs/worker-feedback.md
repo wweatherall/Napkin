@@ -1242,3 +1242,7 @@
 ### 2026-12-13 15:03 — H536 (gemini, a8acb5d3-b336-4ef1-86c4-fdbdcbc9dc48, first submit)
 - **How was working on this job in our code base?** No blockers; main.gd init order bug was a good catch by the new quick test.
 - **Any improvements you can think of?** Keep checking initialization order in main.gd when adding cross-module dependencies.
+
+### 2026-12-13 15:20 — H539 (gemini, 9176bd6e-e08c-4bdc-bb96-1c51100360eb, first submit)
+- **How was working on this job in our code base?** Implemented H539 cleanly: Tab/Shift+Tab snap cycling in Move/Copy/Mirror, board jumps to keep held point under cursor, snap dot and Holding tooltip, macOS hand cursors via UiCapability.set_cursor, and quick tests + screenshot.
+- **Any improvements you can think of?** harness._key_shift(KEY_TAB) is needed for Shift+Tab in quick tests (harness._key_state(KEY_SHIFT, true) + harness._key(KEY_TAB) doesn't set shift_pressed on the key event).
