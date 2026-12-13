@@ -1172,3 +1172,7 @@
 ### 2026-12-12 14:18 — H517 (codex, 01a26bd1-e71a-7e21-bea6-5af5fa5f9d0a, first submit)
 - **How was working on this job in our code base?** The audit gave me a good baseline for the table diff, and the merge check made the required concurrent behavior clear.
 - **Any improvements you can think of?** For commit-hook jobs, include a check that runs the real hook against a path-limited commit and verifies preservation of unrelated staged and unstaged edits.
+
+### 2026-12-12 18:53 — H529 (claude, 28b887c7-9493-4c51-b381-690e4be5c15f, first submit)
+- **How was working on this job in our code base?** Brief was clear; item 4 left 'the job it would take' open, so I matched by agent.
+- **Any improvements you can think of?** A hand launch could name its job so the double-launch check could be exact.
