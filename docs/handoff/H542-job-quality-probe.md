@@ -1,6 +1,6 @@
 ### H542 — Probe: which jobs' work holds up, and why: a per-job quality record to route jobs by
 
-Author: opus-integrator | Date: 2026-12-13 | Status: open | For: large, gemini
+Author: opus-integrator | Date: 2026-12-13 | Status: answered | For: large, gemini
 
 Kind: research
 Brief effort: files_read=4 questions=0 revisions=0 full=false
@@ -59,3 +59,21 @@ Request (no app code; scripts in the probe folder, rerunnable):
    (fields for `jobs.jsonl`), and 2–3 bake-offs worth running to settle what the data can't.
 
 Result line: the corrections rate by model with (a)/(b)/(c) split, the best complexity predictor, and the routing change you'd make.
+
+Response:
+Completed the rerunnable quality probe in `probes/H542-job-quality/` (`extract_jobs.py`, `classify_corrections.py`, `analyze.py`, `per_job_quality.csv`, `hand_check_30.csv`, `README.md`) and wrote the full findings, routing table, `jobs.jsonl` schema additions, and 3 bake-offs in `docs/proposals/job-quality-probe.md`.
+
+Key findings across all 338 merged jobs since H200 (270 app-code jobs, 813 14-day `git blame --first-parent` pairs):
+- **Corrections by model** — raw 14-day blame `(a) coder / (b) brief / (c) William` (and noise-filtered `>=3L or explicitly named` `(a)` rate):
+  - **Opus 5.5** (n=33): `33.3% / 0.0% / 15.2%` (`45.5%` any a+b+c; `21.2%` filtered `(a)`, `2.25` (a)/1k app L)
+  - **Gemini Neon** (n=20): `30.0% / 10.0% / 15.0%` (`40.0%` any; `20.0%` filtered `(a)`, `1.12` (a)/1k app L on 396L median diffs)
+  - **Gemini Hydrogen** (n=83): `14.5% / 2.4% / 7.2%` (`19.3%` any; `10.8%` filtered `(a)`, `1.43` (a)/1k app L)
+  - **Codex Sol** (n=69): `10.1% / 8.7% / 7.2%` (`24.6%` any; `2.9%` filtered `(a)`, `0.69` (a)/1k app L)
+  - **Sonnet 5.5** (n=128): `7.8% / 1.6% / 4.7%` (`11.7%` any; `4.7%` filtered `(a)`, `0.92` (a)/1k app L; note 2.6d median exposure)
+  - **Codex Astra** (n=2): `0.0% / 0.0% / 0.0%` (only 2 jobs, 1.3d median exposure — needs a bake-off)
+- **William's hunch confirmed (matched Opus-integrator slice: `>=100` app lines, `>=3` days exposure):** Opus-coded jobs had `60.0%` `(a)` (`1.99`/1kL, `0.0%` `(b)`) vs Codex Sol's `18.5%` `(a)` (`0.86`/1kL, `14.8%` `(b)`), and `66.7%` vs `20.0%` (`2.10` vs `0.78`/1kL) on features alone — showing a clear same-model blind spot when Opus codes under an Opus integrator.
+- **Complexity:** Pre-job `touches_predicted` app-code file count (`AUC 0.762`, `0.784` post-P89) and our 15-second 0–5 rubric (`AUC 0.753` post-P89) beat `For:` size (`0.709`); post-hoc `app_lines_added` is strongest (`0.823`); `tokens_per_line` is negatively correlated (`AUC 0.373`, `rho=-0.181`).
+- **Hand-check (30 jobs, 5 Opus / 5 Sonnet / 6 Sol / 2 Astra / 6 Hydrogen / 6 Neon):** `24/30 = 80.0%` exact agreement; all 6 disagreements were 1–2 line incidental git-blame false positives on big migrations/renames.
+- **Verification:** Ran `probes/H542-job-quality/extract_jobs.py`, `classify_corrections.py`, `analyze.py` end-to-end and `tools/TEST_YOUR_CODE_FAST.sh`.
+
+Result: probes/H542-job-quality/ & docs/proposals/job-quality-probe.md; corrections (a/b/c, raw 14d blame; filtered >=3L/named (a)): Opus 33.3%/0.0%/15.2% (21.2%), Neon 30.0%/10.0%/15.0% (20.0%), Hydrogen 14.5%/2.4%/7.2% (10.8%), Sol 10.1%/8.7%/7.2% (2.9%), Sonnet 7.8%/1.6%/4.7% (4.7%), Astra 0%/0%/0% (n=2, 1.3d exp); 30-job hand-check 24/30 (80.0%) agreement; best pre-job complexity predictor is `touches_predicted` app-code file count (AUC 0.784 vs `For:` size 0.709; 0–5 rubric 0.753; post-hoc `app_lines_added` 0.823; `tokens_per_line` negative at 0.373); routing change: drop `claude:opus` from default `large` coding routes under Opus integrator (`large = [sol, neon, astra]` pending Astra bake-off), put `sonnet` + `sol` ahead of `hydrogen` on `medium` (2–3pt), keep `hydrogen` first on `small` (0–1pt).

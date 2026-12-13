@@ -1,0 +1,31 @@
+job,model,size,kind,app_lines_added,auto_cats,manual_cats,agree,notes
+H249,opus,pre-P89,feature,179,c,c,true,H530 replaced I68 on William's decision to keep plans in .FCStd
+H310,opus,large,feature,758,a,a,true,small-fixes:4df1989 fixed Fillet corner rounding crash in worker/fillet.py
+H492,opus,large,refactor,288,a,a,true,H503 fixed Polar rows Delete/Make Unique in worker/board_kinds.py moved by H492
+H221,opus,pre-P89,tooling,200,d,d,true,Only planned follow-on tooling (H223, H348)
+H292,opus,large,feature,94,d,d,true,Only planned refactor (H459 controller split)
+H266,sonnet,pre-P89,feature,49,a,d,false,small-fixes:4df1989 (1L in export.py) was H310 Fillet corner bug; incidental 1L blame
+H426,sonnet,medium,feature,27,a+c,a+c,true,H441 fixed Rotation stepping board back (a); H519 made every board kind editable (c)
+H483,sonnet,medium,tooling,545,a,a,true,H529 fixed leftover coder windows after bake-offs in tools/bakeoff.py
+H240,sonnet,pre-P89,feature,4,none,none,true,Clean; no later modifications
+H440,sonnet,medium,feature,40,d,d,true,Only planned presenter split (H487)
+H201,sol,pre-P89,feature,367,b,b,true,H473 fixed unrounded unit directions across tools; cross-cutting spec not in H201 brief
+H234,sol,pre-P89,feature,119,b+c,d,false,7c9aa11 was org P90 policy (scrap ARCHITECTURE.md) and H473 was 1L incidental touch
+H282,sol,large,feature,406,a,a,true,direct:4e643e3 added missing shared lock to mismatch_log introduced by H282
+H202,sol,pre-P89,design,234,none,none,true,Clean design prototype
+H241,sol,pre-P89,feature,16,none,none,true,Clean deliverables verification
+H430,sol,large,feature,1262,d,d,true,Only planned refactors (H485 presenter split, H438 naming, H459 controller)
+H493,astra,large,refactor,32,none,none,true,Clean (only 1.5d exposure so far)
+H519,astra,large,bug,172,d,d,true,Clean 1L touch (only 1.0d exposure so far)
+H204,hydrogen,pre-P89,feature,223,a+c,d,false,Repo-wide ShopSketch->Napkin rename caused git blame to attribute unrelated 1-2L fixes (47f0d97, 7c9aa11)
+H304,hydrogen,small,bug,42,a,a,true,H347 explicitly names H304: axis snapping missed negative directions
+H371,hydrogen,medium,feature,566,b,b,true,H503 added Delete/Make Unique for polar rows; missed scope in brief (recall 0.36)
+H200,hydrogen,pre-P89,feature,56,d,d,true,Only normal follow-on work
+H295,hydrogen,small,research,1,none,none,true,Clean feedback digest
+H388,hydrogen,medium,feature,197,none,none,true,Clean feedback markup feature
+H316,neon,large,feature,1090,a,d,false,Huge PartDesign Body migration blamed for two unrelated 1L fixes (df68cf7 inch curved cuts, H345 test safety)
+H336,neon,large,refactor,144,a,d,false,H340 (One board-kind layer) was planned follow-on refactor, not fixing broken H336; H441 was 1L touch
+H373,neon,large,feature,531,a,b,false,H473 (1L in push_tool.gd) fixed repo-wide unit-direction rounding convention, not a loft bug
+H215,neon,pre-P89,research,512,d,d,true,Clean line coverage tooling
+H343,neon,large,feature,764,d,d,true,Only planned presenter splits (H489, H490)
+H376,neon,large,feature,95,d,d,true,Clean group-cutting feature (I103)
