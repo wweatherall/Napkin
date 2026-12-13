@@ -90,6 +90,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H541 | small | In progress (gemini since 15:29) | Seven small fixes the coders asked for (H540's digest) | [H541](docs/handoff/H541-digest-fixes-2.md) |  |
+| H542 | large, Gemini | **Ready** | Probe: which jobs' work holds up, and why: a per-job quality record to route jobs by | [H542](docs/handoff/H542-job-quality-probe.md) |  |
 
 <!-- end of job table -->
 
