@@ -1214,3 +1214,6 @@
 ### 2026-12-13 00:07 — H528 (gemini, 38a33b0e-d37a-4e72-a615-6dcccaf2eee6, first submit)
 - **How was working on this job in our code base?** The 140720 bundle (with screenshot.png and state.json) made the root cause immediately clear and easy to reproduce in a quick test.
 - **Any improvements you can think of?** None needed; tools/quicktest.sh --section guides made iterating on the new test cases fast.
+### 2026-12-13 00:07 — H532 (claude, b0b781ef-0d54-4e44-9007-6552f3d88cdb, first submit)
+- **How was working on this job in our code base?** Brief was clear; Touches covered it. Wanted to say where the wait shows (tick, not BOARD.md).
+- **Any improvements you can think of?** job.py run killed a test_integrate run at 10 min that takes 86 s directly: worth a look.

@@ -1924,5 +1924,58 @@ check("a hand launch is refused while the hopper's worker for the agent hasn't t
       and _launch.pending_hopper_launch("claude", now=2000 + job.LAUNCH_TIMEOUT, root=_h) is None)
 shutil.rmtree(_h, ignore_errors=True)
 
+# H532: a job stale while its agent's quota is under a floor waits for the reset and is resumed by the hopper; one stale
+# with quota left is the integrator's. H519's case: Codex hit its 5-hour limit, the quota came back three hours later.
+_q = repo()
+_T = _time.time() + 100000
+_RESET = _T + 3 * 3600
+_quota = {"left": 0.0}
+
+
+def _fake_quota(agent, now, resets=None):
+    if agent != "codex":
+        return {}
+    if resets is not None:
+        resets["codex-5h"] = _RESET
+    return {"codex-5h": 0.0 if now < _RESET else 0.9, "codex-weekly": 0.9}
+
+
+def _qstate(agent):
+    with job.locked(job.state_path(_q)) as st:
+        st["jobs"] = {"H519": {"state": "in progress", "agent": agent, "beat": _T, "taken": _T, "branch": "HEAD",
+                               "resume_cmd": "codex resume x", "session": "s"}}
+
+
+_said, _launched = [], []
+_fake_launch = lambda *a, **k: (_launched.append(a[:3]) or 0, None)
+with patch.object(job, "_quota_left", _fake_quota), patch.object(job, "_settings", lambda: {
+        "quota_floor_5h": {"claude": .2, "codex": .2, "gemini": .2}, "quota_floor_weekly": {"claude": .1, "codex": .1, "gemini": .1}}):
+    _qstate("codex")
+    _t1 = _T + job.DEADLINE + 60
+    job.resume_quota_waits(_q, _t1, out=_said.append, launcher=_fake_launch, closer=lambda w: 0)
+    with job.state_read(job.state_path(_q), readonly=True) as st:
+        _conds = job.conditions(_q, st, *job.main_view(_q), _t1)
+        _w = st["jobs"]["H519"].get("quota_wait")
+    check("stale with the quota under a floor: marked as waiting with the reset, not reported stale, not resumed",
+          _w and _w["reset"] == _RESET and not any(k[0] == "stale" for k in _conds) and not _launched
+          and any("H519: waiting for Codex's quota (back" in x for x in _said), (_w, _said, _conds))
+    job.resume_quota_waits(_q, _RESET - 60, out=_said.append, launcher=_fake_launch, closer=lambda w: 0)
+    check("it keeps waiting until the reset", not _launched)
+    job.resume_quota_waits(_q, _RESET + 60, out=_said.append, launcher=_fake_launch, closer=lambda w: 0)
+    with job.state_read(job.state_path(_q), readonly=True) as st:
+        _j = st["jobs"]["H519"]
+    check("at the first poll after the reset the hopper resumes its session, clears the wait and notes the digest",
+          _launched and _launched[0][:2] == ("codex", "H519") and not _j.get("quota_wait") and _j["beat"] == _RESET + 60
+          and "H519" in open(job.digest_path(_q)).read(), (_launched, _j))
+    _launched.clear()
+    _qstate("claude")
+    job.resume_quota_waits(_q, _t1, out=_said.append, launcher=_fake_launch, closer=lambda w: 0)
+    job.resume_quota_waits(_q, _RESET + 60, out=_said.append, launcher=_fake_launch, closer=lambda w: 0)
+    with job.state_read(job.state_path(_q), readonly=True) as st:
+        _conds = job.conditions(_q, st, *job.main_view(_q), _RESET + 60)
+    check("stale with quota left is reported to the integrator and never resumed",
+          not _launched and any(k[0] == "stale" for k in _conds), (_launched, _conds))
+shutil.rmtree(_q, ignore_errors=True)
+
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary
