@@ -412,6 +412,9 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T350 | Snap: the straight-edge fallback H397 added to inference.gd snap() runs for any picked ... | Done |
 | T351 | Row names in Properties read alike for every kind: today a linear row is 'Array of 4 Re... | Done |
 | T352 | Slicer list as a preference: add 'slicers' to preferences.gd DEFAULTS and validation, r... | Done |
+| T353 | Render: the status line says the first render on a Mac can take a few minutes (Blender ... | Done |
+| T354 | Leaving a model: the status line says 'saving X before closing…' while a switch to anot... | Done |
+| T359 | Re-attribute H542's corrections by reading each one (William, 2026-12-13: 'What I care ... | Done |
 
 ## Details
 
