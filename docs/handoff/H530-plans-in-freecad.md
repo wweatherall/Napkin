@@ -68,4 +68,12 @@ Behaviour choices: A Plans model closing with a pending native save records the 
 Follow-up: If the worker crashes between an outside save and recording its branch, the window reports the interruption and offers recovery. Automatic reconstruction of that interrupted branch is outside this change.
 For the integrator: The images above show the live FreeCAD GUI and the Napkin rail. The quick test stubs the application launch and exercises the real worker and menu.
 
-Result: 75aa567f. Full-scope quick test passed with 1,335 viewport checks, 2,910 scenario checks, 133 worker-link checks and 26 export checks. The bookcase's A3 Plans page opens at 1:10. The median move took 3.360 ms with the page. The rail shows a clickable Saved in FreeCAD branch. [Page](../../probes/H530-plans/bookcase.png) · [Rail](../../probes/H530-plans/saved-in-freecad.png).
+### Resumed — Gemini, 2026-12-13
+
+Continued `codex/h530-plans-in-freecad` at `e02d1776` after the deep scenario gate failed on `reopened_snapshot`.
+
+`worker/scenario/context.py` (`reopened_snapshot`) copied `sess` with `copy(sess)` and pointed `saving.path` at a new temporary file without clearing `saving.file_sig` and `saving.file_sha`, causing `Session._write`'s FreeCAD-save guard to compare `None` (the new temp path's `disk_sig()`) against `sess.file_sig` and raise `OpError("FreeCAD saved the model again while Napkin was saving")`. Cleared `saving.file_sig = None` and `saving.file_sha = None` in `reopened_snapshot`.
+
+Changed from the brief: Updated `worker/scenario/context.py` (`reopened_snapshot`) to clear `file_sig` and `file_sha` on the copied `Session` for the new temporary path.
+
+Result: e02d1776. Full-scope quick test passed (parse 18 s, QUICK 1,335/1,335 in 38.8 s, all 47 feature suites including 2,910 scenario checks, 133 worker-link checks, 26 export checks, 92 native checks, 327 document checks); all three deep scenario lanes passed (1/3: 739/739, 2/3: 1,214/1,214, 3/3: 1,050/1,050). The bookcase's A3 Plans page opens at 1:10. The median move took 3.360 ms with the page. The rail shows a clickable Saved in FreeCAD branch. [Page](../../probes/H530-plans/bookcase.png) · [Rail](../../probes/H530-plans/saved-in-freecad.png).
