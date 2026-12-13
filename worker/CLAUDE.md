@@ -173,7 +173,8 @@ Notes under the table:
   lanes from `tests/dense_set.json` beside the viewport lanes (including `test_undo_untouched.py`, which checks that
   save, export, `_build_gui_document`, `write_views`, and `object_properties.inspect` leave FreeCAD's undo history and
   object state untouched). The dense worker set takes ~6 s on its own.
-  Changed files add covering tests from `tests/test_inventory.json` and `tests/test_coverage.json`. The full feature
+  Changed files add covering tests from `tests/test_inventory.json` and `tests/test_coverage.json` (`mutate.py` calls
+  `test_inventory.refresh_missing()` so new `worker/test_*.py` files are picked up automatically). The full feature
   suite runs before merging, with `--full`, or when a changed file has no coverage mapping.
 - Composites distill older files' checks under the same names (T194-T196). All eleven older files (`test_serve.py`,
   `test_outside_save.py`, `test_length_protocol.py` in H277, and `test_model_units.py`, `test_arrays.py`,
