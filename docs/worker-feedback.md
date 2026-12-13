@@ -1274,3 +1274,7 @@
 ### 2026-12-13 16:08 — H543 (gemini, 1adb6e00-4763-4074-8218-63253defeab0, first submit)
 - **How was working on this job in our code base?** none
 - **Any improvements you can think of?** none
+
+### 2026-12-13 16:34 — H546 (claude, cdeebd57-8089-4b10-915a-e929fee221f4, first submit)
+- **How was working on this job in our code base?** Brief was clear; the only snag was my quick step applying DEFAULTS and resetting trackpad/zoom for the next step.
+- **Any improvements you can think of?** A note in viewport/CLAUDE.md that quick steps should apply partial dicts to _apply_preferences, not DEFAULTS, would save the detour.
