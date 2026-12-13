@@ -1922,6 +1922,10 @@ check("a hand launch is refused while the hopper's worker for the agent hasn't t
       "already launched" in (_launch.pending_hopper_launch("claude", now=2018, root=_h) or "")
       and _launch.pending_hopper_launch("codex", now=2018, root=_h) is None
       and _launch.pending_hopper_launch("claude", now=2000 + job.LAUNCH_TIMEOUT, root=_h) is None)
+check("--job matches only that job in the double-launch check and parses in launch.py",
+      _launch.parse(["claude", "--job", "H5"])["job"] == "H5"
+      and "already launched" in (_launch.pending_hopper_launch("claude", now=2018, root=_h, jid="H5") or "")
+      and _launch.pending_hopper_launch("claude", now=2018, root=_h, jid="H99") is None)
 shutil.rmtree(_h, ignore_errors=True)
 
 # H532: a job stale while its agent's quota is under a floor waits for the reset and is resumed by the hopper; one stale

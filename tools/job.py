@@ -1738,10 +1738,48 @@ def _feedback_answers(key, answers):
     return "".join("\n  " + l for l in cut)
 
 
-def digest_brief(jid, keys, date, mismatch_groups=(), bundle_names=(), answers=None):
+def _bundle_references(root, bundle_names):
+    """For each unread bundle id, return sorted brief/To-do IDs (H*, T*, Q*) that already quote it."""
+    if not bundle_names:
+        return {}
+    docs = []
+    handoff_dir = os.path.join(root, handoff.FOLDER)
+    if os.path.isdir(handoff_dir):
+        for fn in sorted(os.listdir(handoff_dir)):
+            if fn.endswith(".md") and not _is_digest(fn):
+                docs.append((fn[:-3].split("-", 1)[0], os.path.join(handoff_dir, fn)))
+    for sub in ("work", "questions"):
+        folder = os.path.join(root, "03_Past_Decisions", sub)
+        if os.path.isdir(folder):
+            for fn in sorted(os.listdir(folder)):
+                if fn.endswith(".md"):
+                    docs.append((fn[:-3], os.path.join(folder, fn)))
+    texts = []
+    for doc_id, path in docs:
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                texts.append((doc_id, f.read()))
+        except OSError:
+            continue
+    refs = {}
+    for name in bundle_names:
+        parts = name.split()
+        time_pat = re.compile(rf"\b{re.escape(parts[1])}\b") if len(parts) == 2 else None
+        found = []
+        for doc_id, body in texts:
+            if name in body or (time_pat is not None and parts[0] in body and time_pat.search(body)):
+                if doc_id not in found:
+                    found.append(doc_id)
+        if found:
+            refs[name] = found
+    return refs
+
+
+def digest_brief(jid, keys, date, mismatch_groups=(), bundle_names=(), answers=None, root=None):
     """The handoff entry for a digest job over these feedback and mismatch entry keys (P93). `answers` maps a key to
     its entry's lines, written under the key so the worker needn't open the feedback file."""
     answers = answers or {}
+    root = root or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     listed = "\n".join(FEEDBACK_KEY_PREFIX + k + _feedback_answers(k, answers) for k in keys)
     count = len(keys) + sum(len(rows) for _, rows in mismatch_groups)
     next_step = 6
@@ -1758,8 +1796,12 @@ def digest_brief(jid, keys, date, mismatch_groups=(), bundle_names=(), answers=N
         )
         next_step += 1
     if bundle_names:
+        refs = _bundle_references(root, bundle_names)
         listed += "\n\nWilliam's feedback\n"
-        listed += "\n".join(BUNDLE_KEY_PREFIX + name for name in bundle_names)
+        listed += "\n".join(
+            BUNDLE_KEY_PREFIX + name + (f" (quoted in {', '.join(refs[name])})" if name in refs else "")
+            for name in bundle_names
+        )
         extra_requests += (
             f"{next_step}. Read each listed William feedback bundle with "
             "`python3 tools/READ_WILLIAMS_FEEDBACK.py \"<name>\"`, reproduce it, and act on every one (P107: William's "
@@ -1809,7 +1851,11 @@ def digest_keys(text):
 
 
 def digest_bundle_names(text):
-    return [l[len(BUNDLE_KEY_PREFIX):].strip() for l in text.split("\n") if l.startswith(BUNDLE_KEY_PREFIX)]
+    return [
+        l[len(BUNDLE_KEY_PREFIX):].strip().partition(" (quoted in ")[0]
+        for l in text.split("\n")
+        if l.startswith(BUNDLE_KEY_PREFIX)
+    ]
 
 
 def _is_digest(name):
@@ -1909,7 +1955,7 @@ def queue_feedback_digest(root, now=None, out=print):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         f.write(digest_brief(placeholder, keys, time.strftime("%Y-%m-%d", time.localtime(now)), groups, bundle_names,
-                             answers=dict(unread)))
+                             answers=dict(unread), root=root))
     jid = number_ids.apply(root, files=[rel], out=lambda *_: None).get(placeholder)
     new_rel = rel.replace(placeholder, jid) if jid else rel
     git(root, "add", new_rel)

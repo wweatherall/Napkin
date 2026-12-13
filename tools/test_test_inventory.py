@@ -308,12 +308,32 @@ with tempfile.TemporaryDirectory() as tmp:
           and "[children untraced]" in rep_untraced,
           f"cov={cov_untraced}\nreport={rep_untraced}")
 
-# Every worker test with a runner is in the saved inventory, so the nightly mutation runner can't hit a stale one (H512).
-saved = {e["file"] for e in json.loads((ROOT / "tests" / "test_inventory.json").read_text())["files"]}
-listed, _ = test_inventory.discover_feature_tests(ROOT)
-missing = sorted(t["file"] for t in listed if t["suite"] == "worker" and t["file"] not in saved)
-check("every worker/test_*.py with a runner is in tests/test_inventory.json (python3 tools/test_inventory.py --missing)",
-      not missing, ", ".join(missing))
+# refresh_missing picks up a new worker/test_*.py automatically and drops deleted ones, so a new test file never fails this suite (H512, H537).
+with tempfile.TemporaryDirectory() as tmp:
+    tmp_root = Path(tmp)
+    (tmp_root / "worker").mkdir()
+    (tmp_root / "tools").mkdir()
+    (tmp_root / "tests").mkdir()
+    shutil.copy(ROOT / "tools" / "featuretest.sh", tmp_root / "tools" / "featuretest.sh")
+    shutil.copy(ROOT / "tools" / "gate.sh", tmp_root / "tools" / "gate.sh")
+    (tmp_root / "worker" / "test_added.py").write_text(
+        "# runner: python3\n"
+        "print('PASS added check')\n"
+        "print('ADDED TESTS: 1 passed, 0 failed')\n",
+        encoding="utf-8",
+    )
+    inv_path = tmp_root / "tests" / "test_inventory.json"
+    inv_path.write_text(json.dumps({
+        "files": [{"file": "worker/test_gone.py", "suite": "worker", "runner": "python3",
+                   "seconds": 0.1, "checks": ["old"], "parsed": True}],
+        "checks": [{"file": "worker/test_gone.py", "name": "old"}],
+    }), encoding="utf-8")
+    added = test_inventory.refresh_missing(tmp_root, inv_path)
+    inv_after = json.loads(inv_path.read_text(encoding="utf-8"))
+    files_after = [e["file"] for e in inv_after["files"]]
+    check("refresh_missing picks up a new worker/test_*.py and drops deleted ones",
+          added == ["worker/test_added.py"] and files_after == ["worker/test_added.py"],
+          f"added={added}, files={files_after}")
 
 passed = sum(1 for r in RESULTS if r)
 failed = len(RESULTS) - passed
