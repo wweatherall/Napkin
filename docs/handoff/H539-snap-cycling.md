@@ -1,6 +1,6 @@
 ### H539 — Move, Copy and Mirror: Tab cycles the moving board's snap point; the board follows; the grab hand
 
-Author: opus-integrator | Date: 2026-12-13 | Status: open | For: medium
+Author: opus-integrator | Date: 2026-12-13 | Status: answered | For: medium
 
 Kind: feature
 Brief effort: files_read=4 questions=0 revisions=0 full=false
@@ -31,3 +31,14 @@ Request:
    only if Mirror's default changes it, and say so.
 
 Result line: the four landings measured, and a screenshot with the hand and the marked point.
+
+Response:
+- `viewport/keys.gd`: added `"move"` to `before_gui` so `Tab` and `Shift+Tab` reach `move_tool.gd` mid-move.
+- `viewport/tools/move_tool.gd`: mid-move `Tab` cycles `grab -> inside -> middle -> outside` (`Shift+Tab` reverses); the board jumps so the held point sits under the cursor (`vec = dest - hold`), marked with a snap-coloured dot (`on face` blue for inside/outside, `midpoint` cyan for middle) and `"Holding: <point>"` in `tip()`. Move/Copy reset to `grab` after each move; Mirror (`Shift`) starts at `mirror_plane`, cycles `mirror_plane -> inside -> middle -> outside`, and remembers its choice while Move stays active.
+- `viewport/model_files.gd`: clears `m.tools["move"].mirror_snap = "mirror_plane"` on `reset_model_state()`.
+- `viewport/tool_context.gd` + `viewport/test_tool_context.gd`: added `UiCapability.set_cursor(kind)` mapping `"closed"` -> `Input.CURSOR_DRAG` (macOS `closedHandCursor`), `"open"` -> `Input.CURSOR_CAN_DROP` (`openHandCursor`), else `Input.CURSOR_ARROW`. Verified `closedHandCursor` and `openHandCursor` in the Godot macOS binary.
+- `viewport/tests/quick/move.gd`: added `_check_tab_snap_cycling()` testing cursor shapes, `Tab`/`Shift+Tab` cycling, cursor staying put, all 4 landings, reset after commit, and Mirror's start/memory/model-switch clear.
+- `tests/reference/mirrortest`: not refreshed because Mirror's default (`mirror_plane`) did not change it (pre-existing reference diff from H297+).
+- `viewport/tools/CLAUDE.md`: documented Move's Tab snap cycling, Mirror memory, and hand cursor.
+
+Result: four landings on `b1` `[0..100]` grabbed at `x=20` moving to `x=250`: grab `[230.0, 330.0]`, inside `[150.0, 250.0]`, middle `[200.0, 300.0]`, outside `[250.0, 350.0]`; screenshot `probes/H539-snap-cycling/tab-middle-plane.png` (`Input.CURSOR_DRAG` verified in quick test); `TEST_YOUR_CODE_FAST.sh` passed (QUICK 1359/1359 in 43.9 s, all 47 feature suites).
