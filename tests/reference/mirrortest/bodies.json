@@ -1,6 +1,6 @@
 [
  {
-  "id": "b3_d6d5d92c39c6f7eeb004aaa23aa2db62",
+  "id": "b3_0181c914fc9761761452022c39f4bee7",
   "material": "",
   "component": null,
   "grain": [
@@ -28,6 +28,7 @@
   ],
   "volume_mm3": 3780000.0,
   "cuts": [],
+  "fillets": [],
   "stock_frame": {
    "label": "Board 3",
    "rectangular": false,
@@ -109,7 +110,7 @@
    "reverse": false,
    "linked_axis": -1,
    "result": "",
-   "extrusion": "Extrude",
+   "extrusion": "Pad",
    "origin": [
     -110.0,
     0.0,
@@ -138,7 +139,8 @@
     400.0
    ]
   },
-  "mesh": "b3_d6d5d92c39c6f7eeb004aaa23aa2db62-fa7e267410c0b875.bin",
+  "mesh": "b3_0181c914fc9761761452022c39f4bee7-fc12e2726c979a02.bin",
+  "ghost": "",
   "color": [
    0.82,
    0.8,
@@ -146,7 +148,7 @@
   ],
   "family": "Board",
   "array": "",
-  "assembly": "linked_assembly_6ad58cefd893aff7f2df8264ab26f06b",
+  "assembly": "linked_assembly_7ab4de68cfe72ec5a552be373fa953b0",
   "assembly_kind": "component",
   "row": "",
   "empty_slots": [],
@@ -162,10 +164,12 @@
     0.0,
     0.0
    ]
-  ]
+  ],
+  "ties": [],
+  "broken_ties": []
  },
  {
-  "id": "b4_d619a603f814b666446b094738df4423",
+  "id": "b4_7c2108ddc136587d90c42baee7f0930c",
   "material": "",
   "component": null,
   "grain": [
@@ -193,6 +197,7 @@
   ],
   "volume_mm3": 180000.0,
   "cuts": [],
+  "fillets": [],
   "stock_frame": {
    "label": "Board 4",
    "rectangular": false,
@@ -216,9 +221,9 @@
       110.0
      ],
      "normal": [
-      -0.0,
+      0.0,
       -1.0,
-      -0.0
+      0.0
      ]
     },
     {
@@ -274,7 +279,7 @@
    "reverse": false,
    "linked_axis": -1,
    "result": "",
-   "extrusion": "Extrude001",
+   "extrusion": "Pad001",
    "origin": [
     -80.0,
     0.0,
@@ -303,7 +308,8 @@
     30.0
    ]
   },
-  "mesh": "b4_d619a603f814b666446b094738df4423-7eb960dfaa3f1fd8.bin",
+  "mesh": "b4_7c2108ddc136587d90c42baee7f0930c-b266ba1771d0a1cc.bin",
+  "ghost": "",
   "color": [
    0.82,
    0.8,
@@ -311,7 +317,7 @@
   ],
   "family": "Board001",
   "array": "",
-  "assembly": "linked_assembly_6ad58cefd893aff7f2df8264ab26f06b",
+  "assembly": "linked_assembly_7ab4de68cfe72ec5a552be373fa953b0",
   "assembly_kind": "component",
   "row": "",
   "empty_slots": [],
@@ -327,10 +333,12 @@
     0.0,
     0.0
    ]
-  ]
+  ],
+  "ties": [],
+  "broken_ties": []
  },
  {
-  "id": "b5_9eb99753990240afac5829cd04112e2d",
+  "id": "b5_0e2f08b6b4943527f891a3d53db03d4a",
   "material": "",
   "component": null,
   "grain": [
@@ -358,6 +366,7 @@
   ],
   "volume_mm3": 3780000.0,
   "cuts": [],
+  "fillets": [],
   "stock_frame": {
    "label": "Board 5",
    "rectangular": false,
@@ -439,7 +448,7 @@
    "reverse": false,
    "linked_axis": -1,
    "result": "",
-   "extrusion": "Extrude",
+   "extrusion": "Pad",
    "origin": [
     -110.0,
     0.0,
@@ -468,7 +477,8 @@
     400.0
    ]
   },
-  "mesh": "b5_9eb99753990240afac5829cd04112e2d-183f645141530609.bin",
+  "mesh": "b5_0e2f08b6b4943527f891a3d53db03d4a-e9f2a3eaa3eb8854.bin",
+  "ghost": "",
   "color": [
    0.82,
    0.8,
@@ -476,7 +486,7 @@
   ],
   "family": "Board",
   "array": "",
-  "assembly": "linked_assembly_4fdacf891bfbc96f621b2d2950bf176d",
+  "assembly": "linked_assembly_1e3e0326b0ff4e41b2afbecc773cd9b1",
   "assembly_kind": "component",
   "row": "",
   "empty_slots": [],
@@ -492,10 +502,12 @@
     1.0,
     0.0
    ]
-  ]
+  ],
+  "ties": [],
+  "broken_ties": []
  },
  {
-  "id": "b6_ed917403ad77d65ad4111a728c655750",
+  "id": "b6_613db6983b1da5448684653bce6cf517",
   "material": "",
   "component": null,
   "grain": [
@@ -523,6 +535,7 @@
   ],
   "volume_mm3": 180000.0,
   "cuts": [],
+  "fillets": [],
   "stock_frame": {
    "label": "Board 6",
    "rectangular": false,
@@ -604,7 +617,7 @@
    "reverse": false,
    "linked_axis": -1,
    "result": "",
-   "extrusion": "Extrude001",
+   "extrusion": "Pad001",
    "origin": [
     -80.0,
     0.0,
@@ -633,7 +646,8 @@
     30.0
    ]
   },
-  "mesh": "b6_ed917403ad77d65ad4111a728c655750-49a8f77e383c4b4c.bin",
+  "mesh": "b6_613db6983b1da5448684653bce6cf517-9f61afc349fa8ab1.bin",
+  "ghost": "",
   "color": [
    0.82,
    0.8,
@@ -641,7 +655,7 @@
   ],
   "family": "Board001",
   "array": "",
-  "assembly": "linked_assembly_4fdacf891bfbc96f621b2d2950bf176d",
+  "assembly": "linked_assembly_1e3e0326b0ff4e41b2afbecc773cd9b1",
   "assembly_kind": "component",
   "row": "",
   "empty_slots": [],
@@ -657,10 +671,12 @@
     1.0,
     0.0
    ]
-  ]
+  ],
+  "ties": [],
+  "broken_ties": []
  },
  {
-  "id": "b1_66785e814b5a4ed1c7f3798bd5d2812b",
+  "id": "b1_7242f0cbce0d0538c7e3b591fd0976e0",
   "material": "",
   "component": null,
   "grain": [
@@ -688,6 +704,7 @@
   ],
   "volume_mm3": 3780000.0,
   "cuts": [],
+  "fillets": [],
   "stock_frame": {
    "label": "Board 1",
    "rectangular": false,
@@ -769,7 +786,7 @@
    "reverse": false,
    "linked_axis": -1,
    "result": "",
-   "extrusion": "Extrude",
+   "extrusion": "Pad",
    "origin": [
     -110.0,
     0.0,
@@ -798,7 +815,8 @@
     400.0
    ]
   },
-  "mesh": "b1_66785e814b5a4ed1c7f3798bd5d2812b-1f26674733b61464.bin",
+  "mesh": "b1_7242f0cbce0d0538c7e3b591fd0976e0-c52d9282e2038df8.bin",
+  "ghost": "",
   "color": [
    0.82,
    0.8,
@@ -806,15 +824,17 @@
   ],
   "family": "Board",
   "array": "",
-  "assembly": "a1_d1a3336ce987774d1a4d747f2d5fe36e",
+  "assembly": "a1_0146949dc8e138ed46107d97367a1742",
   "assembly_kind": "component",
   "row": "",
   "empty_slots": [],
   "hidden": false,
-  "mirror_plane": []
+  "mirror_plane": [],
+  "ties": [],
+  "broken_ties": []
  },
  {
-  "id": "b2_aef851ac587fbb058149f3dfe103d944",
+  "id": "b2_6dd48f5e0cb1b55aa1e10178173d8c1a",
   "material": "",
   "component": null,
   "grain": [
@@ -842,6 +862,7 @@
   ],
   "volume_mm3": 180000.0,
   "cuts": [],
+  "fillets": [],
   "stock_frame": {
    "label": "Board 2",
    "rectangular": false,
@@ -865,9 +886,9 @@
       110.0
      ],
      "normal": [
-      -0.0,
+      0.0,
       -1.0,
-      -0.0
+      0.0
      ]
     },
     {
@@ -923,7 +944,7 @@
    "reverse": false,
    "linked_axis": -1,
    "result": "",
-   "extrusion": "Extrude001",
+   "extrusion": "Pad001",
    "origin": [
     -80.0,
     0.0,
@@ -952,7 +973,8 @@
     30.0
    ]
   },
-  "mesh": "b2_aef851ac587fbb058149f3dfe103d944-19bfbf54d7356e6e.bin",
+  "mesh": "b2_6dd48f5e0cb1b55aa1e10178173d8c1a-442081de8169dbc1.bin",
+  "ghost": "",
   "color": [
    0.82,
    0.8,
@@ -960,11 +982,13 @@
   ],
   "family": "Board001",
   "array": "",
-  "assembly": "a1_d1a3336ce987774d1a4d747f2d5fe36e",
+  "assembly": "a1_0146949dc8e138ed46107d97367a1742",
   "assembly_kind": "component",
   "row": "",
   "empty_slots": [],
   "hidden": false,
-  "mirror_plane": []
+  "mirror_plane": [],
+  "ties": [],
+  "broken_ties": []
  }
 ]
