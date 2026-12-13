@@ -90,6 +90,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H542 | large, Gemini | In progress (gemini since 15:42) | Probe: which jobs' work holds up, and why: a per-job quality record to route jobs by | [H542](docs/handoff/H542-job-quality-probe.md) |  |
+| H543 | medium | **Ready** | Snap: the straight-edge fallback only on a curved face (T350) | [H543](docs/handoff/H543-snap-fallback-curved-only.md) |  |
+| H544 | small | **Ready** | Mirror suite: Escape twice after a typed value (T349) | [H544](docs/handoff/H544-mirror-suite-escape.md) |  |
 
 <!-- end of job table -->
 
