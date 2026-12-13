@@ -91,6 +91,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 |---|---|---|---|---|---|
 | H549 | large | In progress (gemini since 16:51) | Probe: a reliable proxy for token burn, per job size class (T358) | [H549](docs/handoff/H549-token-burn-proxy.md) |  |
 | H551 | small | **Ready** | Worker feedback digest: 10 entries | [H551](docs/handoff/H551-feedback-digest.md) |  |
+| H552 | medium | **Ready** | Probe: trace where H550's inherited and nearby faults really came from (T360) | [H552](docs/handoff/H552-fault-origins.md) |  |
 
 <!-- end of job table -->
 
