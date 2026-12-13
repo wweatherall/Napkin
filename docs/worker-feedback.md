@@ -1232,6 +1232,9 @@
 - **How was working on this job in our code base?** The H538 brief was clear and self-contained: every source to parse in tools/key_audit.py was named explicitly, and docs/proposals/snap-alignment-research.md gave full context for the H534 snap-cycling decision.
 - **Any improvements you can think of?** Nothing blocked me; the commit hook updating docs/dependency-map.md and job.py test reusing the tools-only pass worked smoothly.
 
+### 2026-12-13 15:24 — H540 (gemini, a0742fd6-d312-4304-af9f-82f949d48dd6, first submit)
+- **How was working on this job in our code base?** The H540 digest brief carried all 13 entries inline and checking each against main (a7888782) was fast and unambiguous.
+- **Any improvements you can think of?** Note that the worktree branched from origin/main (9418bfc8) rather than local main (a7888782), so checking local main explicitly was important to see H530/H531/H537/H539 already landed.
 ### 2026-12-13 05:55 — H530 (codex, 01a26e03-d26c-7ba0-af23-478c80af2a86, first submit)
 - **How was working on this job in our code base?** Opening the bookcase in the real GUI revealed that FreeCAD normalizes some model properties on open. The native probe and rail test made it possible to check a hand-edited page and both restored versions.
 - **Any improvements you can think of?** Use a clock that measures awake time for the job watchdog on macOS. Two full-suite attempts hit the ten-minute wall limit around a large clock jump, though the same suite finished in a little over three minutes uninterrupted.
