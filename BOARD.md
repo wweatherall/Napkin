@@ -91,7 +91,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 |---|---|---|---|---|---|
 | H552 | medium | **Done**: for review (gemini) | Probe: trace where H550's inherited and nearby faults really came from (T360) | [H552](docs/handoff/H552-fault-origins.md) |  |
 | H553 | large | Queued | Probe: which design changes came from work not thought through, per model (T361) | [H553](docs/handoff/H553-thought-through.md) | H552 |
-| H554 | large | **Ready** | Probe: each job's burn as a percent of quota, and what predicts it (T362) | [H554](docs/handoff/H554-quota-burn.md) |  |
+| H554 | large | In progress (gemini since 17:16) | Probe: each job's burn as a percent of quota, and what predicts it (T362) | [H554](docs/handoff/H554-quota-burn.md) |  |
+| H555 | small | **Ready** | Token records count right: Codex's 50x overcount; tokens kept by kind (T363) | [H555](docs/handoff/H555-token-records.md) |  |
 
 <!-- end of job table -->
 
