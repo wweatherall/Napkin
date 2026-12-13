@@ -39721,6 +39721,136 @@
       "unresolved_read_paths": 1
     },
     {
+      "job": "H522",
+      "merge_date": "2026-12-12",
+      "merge_commit": "232feb8a05e54176fbcd9397a3656f07453c476c",
+      "agent": "codex",
+      "model": "gpt-6.2-sol",
+      "kind": "mixed",
+      "files_changed": {
+        "BOARD.md": 3,
+        "docs/handoff-archive.md": 44,
+        "docs/handoff/H522-chamfer-edges.md": 24,
+        "docs/protocol.md": 8,
+        "docs/worker-feedback.md": 4,
+        "probes/H522-chamfer-edges/README.md": 17,
+        "probes/H522-chamfer-edges/probe.py": 90,
+        "viewport/model_history_panel.gd": 3,
+        "viewport/tests/quick/fillet.gd": 50,
+        "viewport/tools/fillet_tool.gd": 72,
+        "viewport/tools/hole_tool.gd": 2,
+        "worker/fillet.py": 189,
+        "worker/naming.py": 9,
+        "worker/scenario/87_chamfer.py": 30,
+        "worker/scenario/87_chamfer_opposite.py": 102,
+        "worker/serve.py": 2,
+        "worker/test_op_contracts.py": 2
+      },
+      "changed_file_count": 17,
+      "lines_changed": 651,
+      "sessions": [
+        {
+          "agent": "codex",
+          "session": "01a26cf9-42b5-71f1-b339-64be972f7e59",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797124611.976613,
+          "ended": 1797125906.576013
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "probes/H356-chamfer/README.md",
+        "probes/H356-chamfer/probe.py",
+        "probes/H510-fit-vanish/README.md",
+        "probes/H510-fit-vanish/replay.py",
+        "probes/H522-chamfer-edges/README.md",
+        "probes/H522-chamfer-edges/probe.py",
+        "probes/README.md",
+        "tests/scenario_fixture.json",
+        "tools/CHECK_JOBS_DONT_OVERLAP.py",
+        "tools/RUN_ONE_TEST.sh",
+        "tools/TEST_YOUR_CODE_FAST.sh",
+        "tools/freecad_probe.py",
+        "tools/job.py",
+        "tools/quicktest.sh",
+        "viewport/CLAUDE.md",
+        "viewport/board_view.gd",
+        "viewport/document.gd",
+        "viewport/feedback.gd",
+        "viewport/main.gd",
+        "viewport/model_history_panel.gd",
+        "viewport/rejections.gd",
+        "viewport/status.gd",
+        "viewport/tests/harness.gd",
+        "viewport/tests/quick/fillet.gd",
+        "viewport/tool_context.gd",
+        "viewport/tools/CLAUDE.md",
+        "viewport/tools/fillet_tool.gd",
+        "viewport/tools/hole_tool.gd",
+        "viewport/ui.gd",
+        "viewport/waves.gd",
+        "viewport/worker_process.gd",
+        "worker/CLAUDE.md",
+        "worker/board_kinds.py",
+        "worker/fillet.py",
+        "worker/hole.py",
+        "worker/journal_file.py",
+        "worker/model.py",
+        "worker/naming.py",
+        "worker/op_contracts.py",
+        "worker/polygon.py",
+        "worker/scenario/87_chamfer.py",
+        "worker/scenario/87_hole_tool.py",
+        "worker/scenario/context.py",
+        "worker/session.py",
+        "worker/test_op_contracts.py",
+        "worker/test_scenario.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 31,
+          "unique": 4639,
+          "repeated": 2712
+        },
+        "tests": {
+          "files": 8,
+          "unique": 1123,
+          "repeated": 572
+        },
+        "docs": {
+          "files": 8,
+          "unique": 745,
+          "repeated": 224
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 1048,
+      "searches_with_unattributed_output": 136,
+      "tokens_before_first_edit": 612137,
+      "tokens_total": 448114256,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 134,
+        "search": 139,
+        "edit": 25,
+        "other": 169
+      },
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 3
+    },
+    {
       "job": "H527",
       "merge_date": "2026-12-12",
       "merge_commit": "9bec266f7fc859be2c91325196231a3c2cf5345b",

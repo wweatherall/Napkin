@@ -16,14 +16,13 @@
  },
  "worker/model.py": {
   "changed_with": {
-   "worker/board_kinds.py": 4,
-   "worker/move.py": 2,
+   "viewport/tools/push_tool.gd": 1,
+   "worker/board_kinds.py": 3,
+   "worker/object_properties.py": 2,
    "worker/push.py": 2,
-   "worker/rows.py": 2,
-   "worker/test_board_kinds.py": 4
+   "worker/test_board_kinds.py": 3
   },
   "missed_in": [
-   "H503",
    "H506",
    "H497",
    "H516",
@@ -43,7 +42,8 @@
    "H508",
    "H517",
    "H519",
-   "H520"
+   "H520",
+   "H522"
   ]
  }
 }
