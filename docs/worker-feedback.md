@@ -1210,3 +1210,7 @@
 ### 2026-12-12 22:52 — H526 (claude, 6735edaa-f32a-4cda-9cc7-c5a95dec8396, first submit)
 - **How was working on this job in our code base?** The brief was clear; the marker pick already carried body and normal, so one hook in show_marker covered every tool. Touches listed overlay.gdshader/inference.gd, which I didn't need.
 - **Any improvements you can think of?** Tests could use a helper for the cursor's snapped hit; I rebuilt pick.snap(pick.hit(...)) by hand.
+
+### 2026-12-13 00:07 — H528 (gemini, 38a33b0e-d37a-4e72-a615-6dcccaf2eee6, first submit)
+- **How was working on this job in our code base?** The 140720 bundle (with screenshot.png and state.json) made the root cause immediately clear and easy to reproduce in a quick test.
+- **Any improvements you can think of?** None needed; tools/quicktest.sh --section guides made iterating on the new test cases fast.
