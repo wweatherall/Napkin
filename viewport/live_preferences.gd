@@ -79,6 +79,7 @@ func _apply_preferences(values: Dictionary) -> void:
 	if t.has("TIE_LOCK_MS"): Ties.lock_ms = int(t["TIE_LOCK_MS"])
 	if t.has("TIE_CRUMBLE_MS"): Ties.crumble_ms = int(t["TIE_CRUMBLE_MS"])
 	if t.has("AXIS_GAP_FRAC"): Grid.set_axis_gap_frac(float(t["AXIS_GAP_FRAC"]))
+	if typeof(values.get("slicers")) == TYPE_ARRAY: m.menus.slicers = values["slicers"].duplicate()
 	if typeof(values.get("units")) == TYPE_DICTIONARY:
 		var def_u = values["units"].get("default")
 		m.measure.pref_default_units = String(def_u) if typeof(def_u) == TYPE_STRING else ""
@@ -98,7 +99,9 @@ func _preferences_status(res: Dictionary, at_start: bool) -> String:
 		return ""
 	var parts: Array[String] = []
 	for k in changed:
-		if k == "units.default":
+		if k == "slicers":
+			parts.append("slicers %s" % ", ".join(PackedStringArray(m.menus.slicers)))
+		elif k == "units.default":
 			parts.append("default units %s" % (m.measure.pref_default_units if m.measure.pref_default_units != "" else "none"))
 		else:
 			parts.append("%s %s" % [k, Preferences.format_num(_live_tuning(k))])

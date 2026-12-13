@@ -75,6 +75,7 @@ func _init() -> void:
 	_test_changed_on_disk()
 	_test_write_defaults()
 	_test_units_validation()
+	_test_slicers()
 	_test_measure_box_default_units()
 	_test_dialog_start()
 
@@ -478,6 +479,35 @@ func _test_write_defaults() -> void:
 	var r3 := Preferences.new().load_from(p3)
 	check("write_defaults current values read back SNAP_PX 21", is_equal_approx(r3["values"]["tuning"]["SNAP_PX"], 21.0))
 	check("write_defaults current values read back units default", r3["values"]["units"] == {"default": "in-dec:0.01"})
+
+
+func _test_slicers() -> void:
+	var prefs := Preferences.new()
+	var p := tmp_dir.path_join("slicers_check.json")
+	var r0 := prefs.load_from(p)
+	check("slicers default: today's list, Cura first", r0["values"]["slicers"] == Preferences.DEFAULTS["slicers"] and r0["values"]["slicers"][0] == "UltiMaker Cura")
+	write_text(p, "{\"slicers\": [\"OrcaSlicer\", \"Cura\"]}\n")
+	var r1 := prefs.load_from(p)
+	check("slicers custom order applied", r1["problems"].is_empty() and r1["values"]["slicers"] == ["OrcaSlicer", "Cura"])
+	check("slicers custom marks slicers changed", r1["changed"] == ["slicers"])
+	for bad in ["\"Cura\"", "[]", "[1]", "[\"\"]", "[\"Cura\", null]", "{\"a\": 1}"]:
+		var ok_empty: bool = bad == "[]"
+		write_text(p, "{\"slicers\": %s}\n" % bad)
+		var rb := prefs.load_from(p)
+		if ok_empty:
+			check("slicers empty list accepted", rb["problems"].is_empty() and rb["values"]["slicers"] == [])
+			prefs.load_from(tmp_dir.path_join("none.json"))
+			write_text(p, "{\"slicers\": [\"OrcaSlicer\", \"Cura\"]}\n")
+			prefs.load_from(p)
+		else:
+			check("bad slicers %s keeps last good and says so" % bad,
+				rb["values"]["slicers"] == ["OrcaSlicer", "Cura"] and rb["problems"].size() == 1 and "slicers must be a list" in rb["problems"][0])
+	write_text(p, "{\"tuning\": {\"SNAP_PX\": 20}}\n")
+	var rd := prefs.load_from(p)
+	check("slicers missing from file falls back to the default", rd["values"]["slicers"] == Preferences.DEFAULTS["slicers"])
+	var w := tmp_dir.path_join("slicers_written.json")
+	Preferences.new().write_defaults(w)
+	check("write_defaults writes slicers", "\"slicers\"" in read_text(w) and "UltiMaker Cura" in read_text(w))
 
 
 func _test_units_validation() -> void:

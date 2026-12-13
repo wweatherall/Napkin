@@ -7,6 +7,7 @@ extends RefCounted
 
 const Document := preload("res://document.gd")
 const Units := preload("res://units.gd")
+const Preferences := preload("res://preferences.gd")
 const Geo := preload("res://tool_geometry.gd")
 const SOLID_TOOLS := ["Union", "Subtract", "Intersect", "Trim"]   # one list: the menu bar and the toolbar button (H355)
 const GROUP_ACTIONS := [
@@ -28,7 +29,7 @@ const EXPORT_ITEMS := [
 		"tip": "3D model for a browser: a folder with the model and a page that shows it (orbit, zoom), opened in your browser", "reason": ""},
 ]
 ## Slicers tried in this order, by app name in the Applications folders (D03: Cura first, so it feels automatic).
-const SLICERS := ["UltiMaker Cura", "PrusaSlicer", "OrcaSlicer", "Bambu Studio", "BambuStudio", "Creality Print"]
+const SLICERS: Array = Preferences.DEFAULTS["slicers"]   # the built-in order; preferences.json "slicers" replaces it (H546)
 const BLENDER := ["Blender"]
 const APP_FOLDERS := ["/Applications", "~/Applications"]
 var export_last := "drawing"       # the Export button's face: the last item picked
