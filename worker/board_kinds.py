@@ -553,23 +553,25 @@ class ShownAnswers:
 
     turns: Properties lists its own Yaw, Pitch and Roll, and a typed one turns it (a mirror turns with its original, a
       station with its row).
-    steps_back: it can be shown at an earlier shape step, with its finished shape as a ghost (T312)."""
-    __slots__ = ("turns", "steps_back")
+    position: Properties writes the placement, moves the mirror or station, or explains the polar constraint.
+    Dimensions always edit BoardRef.definition. steps_back selects a shape step on that same definition (T312)."""
+    __slots__ = ("turns", "steps_back", "position")
 
-    def __init__(self, *, turns, steps_back):
+    def __init__(self, *, turns, steps_back, position):
+        self.position = position
         self.turns = turns
         self.steps_back = steps_back
 
 
 SHOWN_ANSWERS = {
-    "body": ShownAnswers(turns=True, steps_back=True),
-    "link": ShownAnswers(turns=True, steps_back=True),
-    "mirror": ShownAnswers(turns=False, steps_back=False),
-    "linear_station": ShownAnswers(turns=False, steps_back=False),
-    "ortho_station": ShownAnswers(turns=False, steps_back=False),
-    "point_station": ShownAnswers(turns=False, steps_back=False),
-    "polar_station": ShownAnswers(turns=False, steps_back=False),
-    "polar_link_station": ShownAnswers(turns=False, steps_back=False),
+    "body": ShownAnswers(turns=True, steps_back=True, position="placement"),
+    "link": ShownAnswers(turns=True, steps_back=True, position="placement"),
+    "mirror": ShownAnswers(turns=False, steps_back=True, position="mirror"),
+    "linear_station": ShownAnswers(turns=False, steps_back=True, position="station"),
+    "ortho_station": ShownAnswers(turns=False, steps_back=True, position="station"),
+    "point_station": ShownAnswers(turns=False, steps_back=True, position="station"),
+    "polar_station": ShownAnswers(turns=False, steps_back=True, position="polar"),
+    "polar_link_station": ShownAnswers(turns=False, steps_back=True, position="polar"),
 }
 
 # The FreeCAD objects that hold boards: an assembly's group (T20) and a component's part (A53).

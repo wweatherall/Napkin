@@ -1,0 +1,12 @@
+[
+  {"corner": [0.0, 0.0], "id": "r1", "plane": {"normal": [0.0, 0.0, 1.0], "origin": [0.0, 0.0, 0.0]}, "size": [1219.19995117188, 609.599975585938], "type": "rect"},
+  {"body": "b1", "distance": 76.2, "id": "nb1", "target": {"rect": "r1"}, "type": "new_board"},
+  {"copy": false, "id": "mv1", "selection": false, "targets": ["b1"], "type": "move", "vector": [0.0, 0.0, 812.799987792969]},
+  {"direction": [1.0, 0.0, 0.0], "id": "g1", "point": [457.200012207031, 25.3999996185303, 812.799987792969], "type": "guide"},
+  {"direction": [-1.0, 0.0, 0.0], "id": "g2", "point": [889.0, 584.200012207031, 812.799987792969], "type": "guide"},
+  {"direction": [0.0, 1.0, 0.0], "id": "g3", "point": [1143.0, 152.399993896484, 812.799987792969], "type": "guide"},
+  {"direction": [0.0, -1.0, 0.0], "id": "g4", "point": [76.1999969482422, 279.399993896484, 812.799987792969], "type": "guide"},
+  {"corner": [0.0, -38.1], "id": "r2", "plane": {"on": {"body": "b1", "normal": [0.0, 0.0, -1.0], "point": [76.2, 25.4, 812.8]}}, "size": [76.2, 38.1], "type": "rect"},
+  {"body": "b2", "distance": 812.799987792969, "id": "nb2", "support": "b1", "target": {"rect": "r2"}, "type": "new_board"},
+  {"group": "a1", "id": "m1", "new_ids": ["b3"], "plane": {"normal": [0.0, 1.0, 0.0], "point": [0.0, 336.55, 0.0]}, "targets": ["b2"], "type": "mirror"}
+]

@@ -13,7 +13,7 @@ from contextlib import closing
 
 from naming import ModelNames
 from object_properties import inspect
-from scenario.context import face, ok, only
+from scenario.context import diff, face, ok, only, reopened_snapshot, snap
 from session import Session
 
 requires = ()
@@ -178,15 +178,85 @@ def run(ctx):
         ctx.check("history: reopened, steps forward to the finished board",
                   s.status()[-1]["status"] == "ok" and steps(s)["step"] == 3 and abs(v - (PLAIN - HOLE - ROUNDING)) < 10, v)
 
-    # A row's copy doesn't roll back on its own.
-    row = BOARD + [{"id": "bh_row", "type": "move", "targets": ["bh"], "copy": True, "vector": [0, 100, 0], "count": 2,
+    # A station selects the shared input step while the native pattern keeps every copy.
+    row = BOARD + CUT + [{"id": "bh_row", "type": "move", "targets": ["bh"], "copy": True, "vector": [0, 100, 0], "count": 2,
                     "new_ids": ["bh2", "bh3"], "detach": False}]
-    ctx.step("history: a row's copy is refused", FIX + row + [
-        {"id": "bh_t", "type": "set_board_tip", "body": "bh2", "step": 1}], lambda st, a, b: [
-        ("refused, saying why", st[-1]["status"] != "ok" and "row" in (st[-1].get("message") or ""), st[-1])])
+    def row_rolled(st, before, after):
+        ids = ("bh", "bh2", "bh3")
+        histories = [inspect(S().model, bid)["summary"] for bid in ids]
+        return [ok(st, len(row) + 1),
+                ("all stations have the stock volume", all(abs(after["boards"][bid]["vol"] - PLAIN) < 1
+                                                          for bid in ids), [after["boards"][bid]["vol"] for bid in ids]),
+                ("every station shows step 1 of 2", all(h["step"] == 1 and len(h["steps"]) == 2 for h in histories),
+                 [h["steps"] for h in histories])]
+    ctx.step("history: a station steps the row back", FIX + row + [
+        dict(tip("bh_t", 1, 2), body="bh2")], row_rolled, affects=("bh", "bh2", "bh3"))
 
+    shared_history(ctx)
     edges_kept(ctx)
     apply_just_one(ctx)
+
+
+def shared_history(ctx):
+    component = dict(id="bh_comp", type="make_component", body="bh", name="Rail")
+    copies = dict(id="bh_row", type="move", targets=["bh"], new_ids=["bh2", "bh3"], vector=[0, 180, 0],
+                  copy=True, count=2)
+    polar = dict(id="bh_polar", type="rotate", targets=["bh"], new_ids=["bh2", "bh3"], centre=[X - 70, Y, 0],
+                 axis=[0, 0, 1], angle=90, copy=True, count=2)
+    nudge = dict(id="bh_move", type="move", targets=["bh2"], vector=[7, 0, 0], detach=True)
+    mirror = dict(id="bh_m", type="mirror", targets=["bh"], new_ids=["bh2"], group="bh_group",
+                  plane=dict(normal=[0, 1, 0], point=[0, Y + 150, 0]))
+    cases = {"body": [], "link": [dict(copies, count=1, new_ids=["bh2"])], "mirror": [mirror],
+             "linear_station": [copies], "ortho_station": [component, copies], "point_station": [copies, nudge],
+             "polar_station": [polar], "polar_link_station": [component, polar]}
+    for kind, relationship in cases.items():
+        ops = BOARD + CUT + relationship
+        path = os.path.join(ctx.TESTDIR, f"shared-history-{kind}.FCStd")
+        with closing(Session(path, fresh=True)) as s:
+            s.sync(ops)
+            before = snap(s)
+            bid = "bh2" if relationship else "bh"
+            ctx.check(f"{kind}: the fixture makes this kind", s.model.board(s.model.body(bid)).kind == kind, s.status())
+            panel = inspect(s.model, bid)["summary"]
+            field = next(f for section in panel["values"] for f in section["fields"] if f["key"] == "shape.length")
+            target = field["edit"]
+            resize = dict(id="bh_resize", type="property_edit", body=bid, object=target["object"],
+                          property=target["property"], expected=target["expected"], value="110", mode="value")
+            back = dict(tip("bh_tip", 1, 2), body=bid)
+            x = next(f for section in panel["values"] for f in section["fields"] if f["key"] == "position.x")
+            edits = [resize, back]
+            if kind in ("polar_station", "polar_link_station"):
+                ctx.check(f"{kind}: the position field explains the row angle", x["edit"] is None
+                          and "Angle" in x["source"], x)
+            elif x["edit"].get("type") == "move":
+                move = x["edit"]
+                edits.append(dict(id="bh_x", type="move", targets=move.get("targets", [bid]), vector=[5, 0, 0],
+                                  detach="targets" not in move))
+            else:
+                edits.append(dict(id="bh_x", type="property_edit", body=bid, object=x["edit"]["object"],
+                                  property=x["edit"]["property"], value=str(x["value"] + 5), mode="value"))
+            for edit in edits:
+                with ctx.affects(*before["boards"]):
+                    s.sync(ops + [edit])
+                now = snap(s)
+                if edit == back:
+                    changed = all(abs(b["vol"] - PLAIN) < 0.01 for b in now["boards"].values())
+                    changed &= all(inspect(s.model, b)["summary"]["step"] == 1 for b in now["boards"])
+                elif edit == resize:
+                    changed = all(b["vol"] > before["boards"][key]["vol"] for key, b in now["boards"].items())
+                else:
+                    moved = ({bid, "bh"} if kind == "mirror" else {bid})
+                    changed = all(abs(b["box"][0] - before["boards"][key]["box"][0]
+                                      - (5 if key in moved else 0)) < 0.001 for key, b in now["boards"].items())
+                ctx.check(f"{kind}: {edit['id']} changes the intended boards", changed and s.status()[-1]["status"] == "ok",
+                          (s.status()[-1], diff(before, now)))
+                reopened, _ = reopened_snapshot(s, ctx.TESTDIR)
+                ctx.check(f"{kind}: {edit['type']} survives reopening", reopened == now, diff(now, reopened))
+                with ctx.affects(*before["boards"]):
+                    s.sync(ops)
+                restored = snap(s)
+                ctx.check(f"{kind}: undo {edit['type']} agrees with the fresh model", restored == before,
+                          diff(before, restored))
 
 
 def stepped_back_edit(ctx, square, thicker):

@@ -26,7 +26,7 @@ from board_kinds import (
 from common import (
     Frame, NORMAL_TOL, OpError, PICK_TOL, TOL, V, add_props, board_label, rotation_from, unit, vec,
 )
-from naming import rolled_back, set_label, shape_chain, step_of
+from naming import board_shape_chain, rolled_back, set_label, step_of
 
 CONTRACTS = [
     {
@@ -1036,6 +1036,21 @@ class Model(*action_mixins()):
         from object_properties import apply
         return apply(self, op)
 
+    def set_board_step(self, definition, feature, chain):
+        pattern = linear_row_of(definition)
+        if pattern is None:
+            self.set_tip(definition, feature)
+            return
+        # Keep the pattern (and any later whole-row features) in the Body. Its input selects the shared step.
+        if feature != chain[-1] and "SSHistoryEnd" not in pattern.PropertiesList:
+            pattern.addProperty("App::PropertyLink", "SSHistoryEnd", "Napkin")
+            pattern.SSHistoryEnd = chain[-1]
+        pattern.BaseFeature = feature
+        if pattern.Originals:
+            pattern.Originals = [feature]
+        if feature == chain[-1] and "SSHistoryEnd" in pattern.PropertiesList:
+            pattern.removeProperty("SSHistoryEnd")
+
     def op_set_board_tip(self, op):
         """Show a board at one of its 3D shape steps (T312): Tip moves to that step's feature and the later steps stay
         in the Body, built on whatever comes before them (FreeCAD's own rollback, saved as it is, William Q2). `step`
@@ -1044,14 +1059,14 @@ class Model(*action_mixins()):
         bid = op["body"]
         ref = self.board(self.body(bid))
         definition = ref.definition
-        if not ref.shown.steps_back or linear_row_of(definition) is not None:
+        if not ref.shown.steps_back:
             raise OpError(f"{board_label(bid)}'s shape comes from a row or a mirror: step back on the board it copies",
                           about=[bid])
-        chain = shape_chain(definition)
+        chain = board_shape_chain(definition)
         if not chain:
             raise OpError(f"{board_label(bid)} has no shape steps", about=[bid])
         step = min(max(int(op["step"]), 1), len(chain))
-        self.set_tip(definition, chain[step - 1])
+        self.set_board_step(definition, chain[step - 1], chain)
         self.doc.recompute()
         for i, feat in enumerate(chain[:step]):
             if not feat.isValid() or feat.Shape.isNull():

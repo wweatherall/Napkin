@@ -3,7 +3,7 @@ extends PanelContainer
 ##
 ## Handles one selected piece (not bulk edits). Value mode clears existing formulas; Expression mode uses `setExpression`.
 ## `pick_reference` / `_preview` projects four corner rays onto the target face's plane for plane fits. Non-rectangular
-## and cut boards (`rectangular: False`) keep read-only BoundBox summary dimensions. Coordinates are local to owner.
+## and cut boards expose the driving sketch and feature dimensions. Coordinates are local to owner.
 ## The values (H285, T181): the worker's `summary.values` sections (an array's Number, Offset and Span; a board's 2D
 ## shape, pull and the shapes drawn on it; its position) as text boxes; a calculated one is greyed with a dashed
 ## outline and says what it comes from, and typing in it still writes the value it comes from (`edit.template`).
@@ -22,6 +22,9 @@ extends PanelContainer
 ## step, grey after; drawn by the flow container behind its buttons, so a wave never covers it.
 ## Entry points: display, message, format_length, evaluate_length, refresh_requested, edit_requested, select_requested,
 ## scrub_requested, apply_step_requested, scrub_to, apply_step, show_step, release_history, step_confirmed, step_refused.
+signal affected_changed(bodies: Array)
+var affected_boards: Array = []
+
 signal refresh_requested
 signal edit_requested(change: Dictionary)
 signal select_requested(action: String, body: String)
@@ -87,6 +90,7 @@ const FACE_NAMES := ["Left", "Right", "Front", "Back", "Bottom", "Top"]
 func _ready() -> void:
 	visibility_changed.connect(func():
 		if not visible:
+			_show_affected([])
 			_history_hover = null
 			history_step_hovered.emit([]))
 	custom_minimum_size.x = 350
@@ -212,7 +216,22 @@ func _ready() -> void:
 	fields.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	native_scroll.add_child(fields)
 
+func _show_affected(bodies: Array) -> void:
+	if affected_boards == bodies: return
+	affected_boards = bodies
+	affected_changed.emit(bodies)
+
+
+func _preview_shared(control: Control, family: Array) -> void:
+	if family.is_empty(): return
+	control.mouse_entered.connect(_show_affected.bind(family))
+	control.mouse_exited.connect(_show_affected.bind([]))
+	control.focus_entered.connect(_show_affected.bind(family))
+	control.focus_exited.connect(_show_affected.bind([]))
+
+
 func message(text: String) -> void:
+	_show_affected([])
 	_cancel_rename()
 	ready_to_edit = false
 	cancel_pick()
@@ -234,6 +253,7 @@ func message(text: String) -> void:
 	for child in fields.get_children(): child.queue_free()
 
 func display(snapshot: Dictionary) -> void:
+	_show_affected([])
 	_cancel_rename()
 	data = snapshot
 	reference_picker.get_popup().clear()
@@ -367,6 +387,7 @@ func _fill_history() -> void:
 			for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 				b.add_theme_color_override(key, colour)
 		b.set_meta("step_keys", step_keys[i])
+		_preview_shared(b, data.get("summary", {}).get("affected", []))
 		b.mouse_entered.connect(_hover_history_step.bind(b))
 		b.mouse_exited.connect(_leave_history_step.bind(b))
 		b.draw.connect(_draw_global_outline.bind(b))
@@ -858,11 +879,13 @@ func _build_summary() -> void:
 	var has_values: bool = not data.get("summary", {}).get("values", []).is_empty()
 	if not inline_position and not location.is_empty() and not has_values: _show_location(location)
 	if board.is_empty() or not board.get("rectangular", true):
-		var dims: Array = data.get("summary", {}).get("dimensions", []) if board.is_empty() or not has_values else []
+		var show_extents: bool = data.objects.is_empty() or _steps().is_empty() or not data.summary.get("values", []).any(
+			func(section): return section.get("main", false) and not section.fields.is_empty())
+		var dims: Array = data.get("summary", {}).get("dimensions", []) if show_extents or not has_values else []
 		summary.visible = not dims.is_empty() or not board.is_empty() or not location.is_empty()
 		if not dims.is_empty():
 			var ro_title := Label.new()
-			ro_title.text = "Dimensions (read-only)"
+			ro_title.text = "Overall size"
 			summary.add_child(ro_title)
 			for dim in dims:
 				var row := HBoxContainer.new()
@@ -873,6 +896,8 @@ func _build_summary() -> void:
 				row.add_child(k)
 				var v := Label.new()
 				v.text = _format_mm(float(dim.get("value_mm", 0.0)))
+				v.tooltip_text = "Measured from the outside faces of the selection."
+				v.mouse_filter = Control.MOUSE_FILTER_PASS
 				row.add_child(v)
 		if not board.is_empty() and str(board.get("extrusion", "")) != "":
 			var pick := Button.new()
@@ -923,6 +948,7 @@ func _build_summary() -> void:
 		field.custom_minimum_size.x = 62
 		field.tooltip_text = "Current evaluated length · Enter a new length to remove the fit" if board.linked_axis == i else "Size along the stock axis · Enter to apply"
 		row.add_child(field)
+		_preview_shared(field, data.get("summary", {}).get("affected", []))
 		if not board.fitted or board.linked_axis == i:
 			field.gui_input.connect(func(event):
 				if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
@@ -940,6 +966,8 @@ func _build_summary() -> void:
 			position_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			position_input.editable = entry.editable and entry.expression == ""
 			position_input.tooltip_text = "Position in the model · Enter to apply"
+			if not position_input.editable:
+				position_input.tooltip_text = "Position follows " + str(entry.expression) if entry.expression != "" else "FreeCAD controls this placement."
 			row.add_child(position_input)
 			position_input.focus_entered.connect(cancel_pick)
 			position_input.text_submitted.connect(func(value):
@@ -1009,6 +1037,8 @@ func _inline_position() -> bool:
 	"""A plain rectangular board shows its position beside its sizes."""
 	var board: Dictionary = data.get("boards", {}).get(data.get("body", ""), {})
 	var location: Dictionary = data.get("summary", {}).get("location", {})
+	for section in data.get("summary", {}).get("values", []):
+		if section.key == "position" and section.has("affected"): return false
 	return not board.is_empty() and board.get("rectangular", true) and location.get("label", "Position") == "Position" \
 		and not data.get("objects", []).is_empty() and data.objects[0].type != "Part::Mirroring"
 
@@ -1068,7 +1098,8 @@ func _add_section(section: Dictionary, open: bool) -> void:
 		note.add_theme_color_override("font_color", CALCULATED)
 		(body if section.get("fold", false) else box).add_child(note)
 	box.add_child(body)
-	for entry in section.get("fields", []): _add_value(entry, body)
+	var affected: Array = section.get("affected", []) if section.key == "position" else data.summary.get("affected", [])
+	for entry in section.get("fields", []): _add_value(entry, body, affected)
 	for action in section.get("buttons", []):
 		var button := Button.new()
 		button.text = str(action.label)
@@ -1084,7 +1115,7 @@ func _value_text(entry: Dictionary) -> String:
 	return str(int(entry.value))
 
 
-func _add_value(entry: Dictionary, parent: VBoxContainer) -> void:
+func _add_value(entry: Dictionary, parent: VBoxContainer, affected: Array = []) -> void:
 	var row := HBoxContainer.new()
 	row.name = "value_" + str(entry.key).replace(".", "_")
 	parent.add_child(row)
@@ -1098,7 +1129,9 @@ func _add_value(entry: Dictionary, parent: VBoxContainer) -> void:
 	input.text = _value_text(entry)
 	var change = entry.get("edit")
 	input.editable = change != null
-	input.tooltip_text = "Enter to apply" if change != null else "Read-only"
+	input.tooltip_text = "Enter to apply" if change != null else _fill(str(entry.get("source", "")), entry.get("source_mm", []))
+	if input.tooltip_text.is_empty(): input.tooltip_text = "FreeCAD calculates this value from its feature."
+	_preview_shared(input, affected)
 	if entry.key.begins_with("position.") and entry.unit == "deg":
 		var axis: String = {"Yaw": "Z", "Pitch": "Y", "Roll": "X"}[entry.label]
 		input.tooltip_text = "%s about %s · degrees" % [entry.label, axis]
@@ -1128,7 +1161,7 @@ func _add_value(entry: Dictionary, parent: VBoxContainer) -> void:
 		parent.add_child(source)
 		if change != null:
 			input.tooltip_text = "Calculated %s · type to change %s" % [source.text,
-				"its row: it leaves the row" if str(change.get("type", "")) == "move" else "what it comes from"]
+				"its station position" if str(change.get("type", "")) == "move" else "what it comes from"]
 	if change != null:
 		_apply_on_leave(input)
 		input.text_submitted.connect(func(text: String): submit_value(entry, text))
@@ -1188,7 +1221,7 @@ func submit_value(entry: Dictionary, text: String) -> void:
 			return
 		var vector := [0.0, 0.0, 0.0]
 		vector[int(change.axis)] = float(length.mm) - float(entry.value)
-		edit_requested.emit({"type": "move", "targets": [change.body], "vector": vector, "detach": true})
+		edit_requested.emit({"type": "move", "targets": change.get("targets", [change.body]), "vector": vector, "detach": not change.has("targets")})
 		return
 	if entry.key.begins_with("position.") and entry.unit == "deg":
 		var degrees = Units.parse_angle(typed)

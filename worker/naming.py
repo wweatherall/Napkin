@@ -3,7 +3,7 @@ from collections import defaultdict
 
 import FreeCAD as App
 
-from board_kinds import is_assembly, is_board, is_definition, is_row, linear_row_of, row_answers, row_host
+from board_kinds import is_assembly, is_board, is_definition, is_row, linear_row_of, row_answers, row_host, single_board_tip
 from common import OpError, board_label
 
 CONTRACT = {
@@ -87,10 +87,23 @@ def shape_chain(body):
     return best[::-1]
 
 
+def board_shape_chain(body):
+    """The definition's steps. A native row repeats its input and keeps any whole-row edits downstream."""
+    pattern = linear_row_of(body)
+    if pattern is None:
+        return shape_chain(body)
+    feature = getattr(pattern, "SSHistoryEnd", None) or pattern.BaseFeature
+    chain = []
+    while feature is not None and feature.isDerivedFrom("PartDesign::Feature") and feature not in chain:
+        chain.append(feature)
+        feature = feature.BaseFeature
+    return chain[::-1]
+
+
 def rolled_back(body):
     """The shape steps after a Body's Tip ([] when Tip is the last step, or not in the chain)."""
-    chain = shape_chain(body)
-    tip = getattr(body, "Tip", None)
+    chain = board_shape_chain(body)
+    tip = single_board_tip(body)
     names = [f.Name for f in chain]
     return chain[names.index(tip.Name) + 1:] if tip is not None and tip.Name in names else []
 
@@ -452,22 +465,21 @@ class ModelNames:
     def board_steps(self, obj):
         """A board's 3D shape steps (T312): each with whether it is in the board's shape now (`active`, up to Tip),
         whether it is Tip, and whether FreeCAD could build it (`valid`, else `error`). `step` is Tip's place (1-based)
-        and `steps` empty for a board whose shape comes from a row, a mirror or a station: those don't roll back."""
+        and followers report the steps of their shared definition."""
         ref = self.model.board(obj)
         if not ref.shown.steps_back:
             return dict(steps=[], step=0)
         definition = ref.definition
-        if linear_row_of(definition) is not None:
-            return dict(steps=[], step=0)
-        chain = shape_chain(definition)
-        tip = getattr(definition, "Tip", None)
+        chain = board_shape_chain(definition)
+        tip = single_board_tip(definition)
         names = [f.Name for f in chain]
         at = names.index(tip.Name) + 1 if tip is not None and tip.Name in names else len(chain)
         steps = []
+        native_row = linear_row_of(definition) is not None
         for i, feat in enumerate(chain):
             step = step_of(feat, i)
             valid = feat.isValid() and not feat.Shape.isNull()
-            step.update(active=i < at, tip=i + 1 == at, valid=valid, ops=self.step_ops(feat),
+            step.update(active=i < at, tip=i + 1 == at, valid=valid, ops=[] if native_row else self.step_ops(feat),
                         error="" if valid else (feat.getStatusString() or "FreeCAD couldn't build this step"))
             steps.append(step)
         return dict(steps=steps, step=at)

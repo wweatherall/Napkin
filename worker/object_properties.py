@@ -1,12 +1,11 @@
 """Inspectable native properties and journalled edits, shared by the worker and tests.
 
-`_summary()` checks `rectangular` so non-rectangular/cut boards keep read-only BoundBox dimensions. `apply()` checks
-dependency chain, writability, and `expected` snapshot before mutating. Drawings and compounds (an `inspect_properties`
-`group`) get a summary only: name, kind and overall size (H211).
+PanelValues resolves editable dimensions on the FreeCAD definition. Position acts on the selected instance or
+group. apply() checks dependency chain, writability, and expected snapshot before mutating.
 Entry points: related, describe, inspect, apply."""
 import math
 import FreeCAD as App
-from board_kinds import BoardRef, is_assembly, is_row, linear_row_of, row_answers, row_host
+from board_kinds import BoardRef, is_assembly, is_row, row_answers, row_host, single_board_tip
 from common import OpError, TOL, V, rotation_from, unit
 from naming import ModelNames, _profile
 from rotate import rotation_about
@@ -42,6 +41,7 @@ def related(model, body):
         if row_answers(slot).native:
             visit(slot)
             visit(model.row_spacing_obj(slot))
+    visit(model.definition(root))
     return [o for o in found.values() if not o.TypeId.startswith(('App::Origin', 'App::Line', 'App::Plane', 'App::Point'))]
 
 def expressions(obj):
@@ -442,19 +442,32 @@ def _inspect_group(model, body, group, names):
                    **names.group_details(body, group))
     if (location := _group_location(model, group, arrays)) is not None:
         summary["location"] = location
-    if kind == 'row' and arrays:
-        values = PanelValues(model)
+    values = PanelValues(model)
+    if kind == 'assembly' and getattr(model.assemblies()[group['source']], 'SSKind', '') == 'mirror':
+        # William's table leg is selected as a pair from outside its group.
+        if all(model.definition(member) == model.definition(members[0]) for member in members):
+            summary.update(names.board_steps(members[0]))
+            summary.update(_shared_shape(model, members[0]))
+            location = summary.get('location') or dict(value=list(bounds.Center))
+            summary['values'] = values.board(members[0]) + [values.move_position(
+                location['value'], group['members'], 'Moves the mirror group together.', group['members'])]
+    elif kind == 'row' and arrays:
         master = next((a for a in arrays if a.SSSource == source.BodyId), arrays[0])
         sections = values.array(master, model.body(master.SSSource))
         position = next((section for section in sections if section['key'] == 'position'), sections[0])
         position['note'] += '. ' + ROW_ROTATION_NOTE
+        position['affected'] = group['members']
         if not any(assemblies):          # a row of boards: the member's own values follow, shared by all (H285)
             sections += values.board(source)
             summary['shared'] = _shared_note(model, source)
         summary['values'] = sections
     elif kind == 'component':
-        summary['values'] = PanelValues(model).board(members[0])
+        summary.update(names.board_steps(members[0]))
+        summary['values'] = values.board(members[0]) + [values.move_position(
+            list(bounds.Center), group['members'], 'Moves the selected instances together.', group['members'])]
         summary['shared'] = _shared_note(model, members[0])
+    if kind in ('row', 'component') and summary.get('shared'):
+        summary['affected'] = _shared_shape(model, members[0]).get('affected', [])
     return dict(body=body, summary=summary, boards={}, objects=[], references=[])
 
 
@@ -534,7 +547,8 @@ class PanelValues:
             fields.append(self.field(key + '.radius', 'Radius', radius, base, 'Constraints.Radius'))
             summary, summary_mm = 'radius {0}', [radius]
             if getattr(base, 'SSRole', '') == 'polygon-profile':
-                fields.append(self.field(key + '.sides', 'Sides', len(base.Geometry) - 1, unit=''))
+                fields.append(self.field(key + '.sides', 'Sides', len(base.Geometry) - 1, unit='',
+                                         source='The polygon drawing sets the number of sides.'))
         return kind, fields, summary, summary_mm
 
     def turn(self, base, key, kind):
@@ -614,17 +628,36 @@ class PanelValues:
         return [self.field(f'{key}.{c}', c.upper(), float(holder.Placement.Base[i]), holder, f'Placement.Base.{c}')
                 for i, c in enumerate('xyz')]
 
+    def move_position(self, at, targets, note, affected):
+        fields = [self.field(f'position.{axis}', axis.upper(), float(at[i]),
+                             edit=dict(type='move', body=targets[0], targets=targets, axis=i))
+                  for i, axis in enumerate('xyz')]
+        return dict(key='position', title='Position', fields=fields, note=note, affected=affected)
+
     def position(self, obj):
         """A board's position (A47): a copy's comes from its row, Board 1's is the row's, a free board holds its own."""
         model, bid = self.model, obj.BodyId
-        if model.board(obj).is_mirror:
-            return [dict(key='rotation', title='Rotation', note='Use Rotate on the original to turn this mirror.',
-                         fields=[])]
+        ref = model.board(obj)
+        policy = ref.shown.position
+        mirrors = [other for other in model.bodies().values() if model.board(other).is_mirror
+                   and model.board(other).mirror_root.id == ref.mirror_root.id]
+        if policy == 'mirror' or mirrors and model.row_slot(obj) is None and not model.arrays_of(obj):
+            from plane_fit import _frame_to_world
+            origin, _ = _frame_to_world(ref.definition_frame()[1], V(), V(0, 0, 1))
+            family = [ref.mirror_root.id, *(other.BodyId for other in mirrors)]
+            note = 'Moves the original by reflection.' if policy == 'mirror' else 'The mirrored boards follow this move.'
+            return self.with_rotation(obj, self.move_position(origin, [bid], note, family))
         slot = model.row_slot(obj)
         rows = [a for a in model.arrays_of(obj) if getattr(a, 'SSSource', '') == bid] if slot is None else []
+        row_ids = list(dict.fromkeys([bid] + [m.BodyId for arr in rows for m in model.row_members(arr)]))
         at = obj.Placement.Base
         if slot is not None:
-            fields = [self.field(f'position.{c}', c.upper(), float(at[i]), calculated=True, source='from the row',
+            if policy == 'polar' and bid != slot.SSSource:
+                reason = 'The row angle fixes this station on its circle. Edit Angle on the row to reposition the copies.'
+                fields = [self.field(f'position.{c}', c.upper(), float(at[i]), calculated=True, source=reason)
+                          for i, c in enumerate('xyz')]
+            else:
+                fields = [self.field(f'position.{c}', c.upper(), float(at[i]), calculated=True, source='from the row',
                                  edit=dict(type='move', body=bid, axis=i)) for i, c in enumerate('xyz')]
             return [dict(key='position', title='Position', fields=fields, note=ROW_ROTATION_NOTE,
                          buttons=[dict(label='Take out of the row', action='detach', body=bid),
@@ -633,22 +666,27 @@ class PanelValues:
             pos_holder = row_host(rows[0])
             return [dict(key='position', title='Position',
                          note=f'{obj.Label} sits at the start of the row. {ROW_ROTATION_NOTE}',
-                         fields=self.holder_position(pos_holder))]
+                         fields=self.holder_position(pos_holder), affected=row_ids)]
         fields = [self.field(f'position.{c}', c.upper(), float(at[i]), obj, f'Placement.Base.{c}')
                   for i, c in enumerate('xyz')]
         section = dict(key='position', title='Position', fields=fields)
+        if rows:
+            section['affected'] = row_ids
         if rows or getattr(obj, 'SSOutsideScope', None) is not None:
             section['note'] = ROW_ROTATION_NOTE
-        if can_turn_board(model, obj):
+        return self.with_rotation(obj, section)
+
+    def with_rotation(self, obj, section):
+        if can_turn_board(self.model, obj):
             rotation = obj.Placement.Rotation
             angles = list(rotation.toEuler())
             section['rotation'] = dict(angles=angles, quaternion=list(rotation.Q),
-                                       centre=list(board_turn_centre(model, obj)))
+                                       centre=list(board_turn_centre(self.model, obj)))
             for angle, label, path in zip(angles, BOARD_ANGLES, ANGLE_PATHS):
                 row = turn_rotation_row(obj, path, angle)
                 edit = dict(object=obj.Name, property=path, template='{}',
                             expected=dict(value=row['value'], expression=row['expression']))
-                fields.append(self.field(f'position.{label.lower()}', label, angle, unit='deg', edit=edit))
+                section['fields'].append(self.field(f'position.{label.lower()}', label, angle, unit='deg', edit=edit))
         return [section]
 
     def array(self, arr, first):
@@ -662,7 +700,7 @@ class PanelValues:
         fixed = (fixed or self.model.board(first).is_mirror
                  or getattr(self.model.assembly_of(first), 'SSParentArray', '') == arr.Name)
         edit = None if fixed else dict(type='array_number', body=first.BodyId, row=getattr(arr, 'SSOp', ''), number=total)
-        return self.field('number', 'Number', total, unit='', edit=edit)
+        return self.field('number', 'Number', total, unit='', edit=edit, source='The parent row sets the number of copies.' if fixed else '')
 
     def array_sections(self, arr, first, fields, note):
         return [dict(key='array', title='Array', note=note, fields=fields),
@@ -763,6 +801,15 @@ class PanelValues:
         return sections[:1] if hasattr(arr, 'Origin') else sections
 
 
+def _shared_shape(model, obj):
+    definition = model.definition(obj)
+    family = [bid for bid, other in model.bodies().items() if model.definition(other) == definition]
+    if len(family) < 2:
+        return {}
+    who = 'both boards' if len(family) == 2 else f'all {len(family)} copies'
+    return dict(shared=f'Dimensions and history change {who}.', affected=family)
+
+
 def _shared_note(model, obj):
     definition = model.definition(obj)
     count = sum(1 for o in model.bodies().values() if model.definition(o).Name == definition.Name)
@@ -803,7 +850,7 @@ def inspect(model, body, group=None, *, applied=()):
     root = model.body(body)
     values = PanelValues(model)
     summary['values'] = values.board(root) + values.position(root)
-    summary['shared'] = _shared_note(model, root)
+    summary.update(_shared_shape(model, root))
     return dict(body=body, boards=boards, summary=summary,
                 objects=[describe(o) for o in objs],
                 references=[dict(name=o.Name, label=o.Label) for o in model.doc.Objects if _shape_reference(o)])
@@ -813,17 +860,17 @@ def step_back_to_edit(model, bid, obj):
     Tip moves there in the edit's own transaction, and the steps after it are later steps, each put back by clicking
     it (William: "it should just be rolled back to a working step"). A board at its last step keeps its later steps
     (an ordinary resize keeps the cuts), and so does an edit at or past the shown step. Says so in the op's note."""
-    from naming import shape_chain
+    from naming import board_shape_chain
     root = model.body(bid)
     if obj.Name == root.Name:   # the board's own Placement (its Position, its Rotation) is no step (H441)
         return
     ref = model.board(root)
     definition = ref.definition
-    if not ref.shown.steps_back or linear_row_of(definition) is not None:
+    if not ref.shown.steps_back:
         return
-    chain = shape_chain(definition)
+    chain = board_shape_chain(definition)
     names = [f.Name for f in chain]
-    tip = getattr(definition, 'Tip', None)
+    tip = single_board_tip(definition)
     if tip is None or tip.Name not in names or tip.Name == names[-1]:
         return
     shown = names.index(tip.Name)
@@ -831,7 +878,7 @@ def step_back_to_edit(model, bid, obj):
     at = next((i for i, f in enumerate(chain) if f == obj or obj in f.OutList), None)
     if at is None or at >= shown:
         return
-    model.set_tip(definition, chain[at])
+    model.set_board_step(definition, chain[at], chain)
     from common import board_label
     model.add_status_note(f"{board_label(bid)} is at step {at + 1} now: click the later steps to put them back")
 

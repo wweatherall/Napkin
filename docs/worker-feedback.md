@@ -1172,3 +1172,7 @@
 ### 2026-12-12 14:18 — H517 (codex, 01a26bd1-e71a-7e21-bea6-5af5fa5f9d0a, first submit)
 - **How was working on this job in our code base?** The audit gave me a good baseline for the table diff, and the merge check made the required concurrent behavior clear.
 - **Any improvements you can think of?** For commit-hook jobs, include a check that runs the real hook against a path-limited commit and verifies preservation of unrelated staged and unstaged edits.
+
+### 2026-12-12 19:16 — H519 (codex, 01a26c18-fd24-7720-93a1-be3a4f7e08b6, first submit)
+- **How was working on this job in our code base?** The two feedback bundles carried the same operations. The screenshot identified the whole mirror pair as the selected object, which made it possible to reproduce the failure through the actual panel.
+- **Any improvements you can think of?** For future Properties feedback, capturing the selection's member IDs and whether the group was entered alongside ops.json would let a regression test replay the exact selection directly.
