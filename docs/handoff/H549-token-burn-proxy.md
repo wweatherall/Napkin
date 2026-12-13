@@ -1,6 +1,6 @@
 ### H549 — Probe: a reliable proxy for token burn, per job size class (T358)
 
-Author: Claude (integrator) | Date: 2026-12-13 | Status: queued (after H550) | For: large
+Author: Claude (integrator) | Date: 2026-12-13 | Status: open | For: large
 
 Item: T358
 Completes: T358
