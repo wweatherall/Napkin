@@ -42172,6 +42172,97 @@
       "unresolved_read_paths": 1
     },
     {
+      "job": "H549",
+      "merge_date": "2026-12-13",
+      "merge_commit": "58efa8183ed535e30f2c28f01ad3efb5ce7fd2ad",
+      "agent": "gemini",
+      "model": "gemini-4-neon-medium",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T358.md": 4,
+        "03_Past_Decisions/work/T360.md": 2,
+        "BOARD.md": 5,
+        "docs/handoff-archive.md": 61,
+        "docs/handoff/H549-token-burn-proxy.md": 46,
+        "docs/proposals/T358-token-burn-proxy.md": 186,
+        "docs/worker-feedback.md": 4,
+        "probes/H549-token-burn-proxy/README.md": 21,
+        "probes/H549-token-burn-proxy/analysis_summary.json": 10199,
+        "probes/H549-token-burn-proxy/analyze.py": 697,
+        "probes/H549-token-burn-proxy/extract_features.py": 473,
+        "probes/H549-token-burn-proxy/extract_tokens.py": 575,
+        "probes/H549-token-burn-proxy/job_dataset.csv": 506,
+        "probes/H549-token-burn-proxy/worst_15_dossier.txt": 316
+      },
+      "changed_file_count": 15,
+      "lines_changed": 13097,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "e842cb32-f1bc-4f69-932d-72ec46c67235",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797202291.9388218,
+          "ended": 1797203114.7062242
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/proposals/T358-token-burn-proxy.md",
+        "docs/proposals/T359-correction-causes.md",
+        "docs/proposals/job-quality-probe.md",
+        "probes/H542-job-quality/README.md",
+        "probes/H542-job-quality/extract_jobs.py",
+        "probes/H549-token-burn-proxy/worst_15_dossier.txt",
+        "probes/H550-correction-causes/README.md",
+        "probes/README.md",
+        "tools/dependency_map.py",
+        "tools/reading_cost.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 3,
+          "unique": 686,
+          "repeated": 13
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 6,
+          "unique": 416,
+          "repeated": 0
+        },
+        "other": {
+          "files": 1,
+          "unique": 316,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 48,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 706579,
+      "tokens_total": 4124342,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 13,
+        "search": 4,
+        "edit": 12,
+        "other": 42
+      },
+      "models": [
+        "gemini-4-neon-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
       "job": "H550",
       "merge_date": "2026-12-13",
       "merge_commit": "bb108c2a749090b05c0ae163c44e818dbfab6701",
@@ -42263,6 +42354,83 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 10
+    },
+    {
+      "job": "H551",
+      "merge_date": "2026-12-13",
+      "merge_commit": "c36d9b756fa7b5c772dbf2119e86017c8e091954",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "docs only",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 101,
+        "docs/handoff/H551-feedback-digest.md": 61,
+        "docs/worker-feedback.md": 3,
+        "viewport/CLAUDE.md": 2
+      },
+      "changed_file_count": 5,
+      "lines_changed": 168,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "a73acc88-afba-4a4f-b49b-9209468d2753",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797203124.0727239,
+          "ended": 1797203235.790926
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        ".gitignore",
+        "docs/metrics/jobs.jsonl",
+        "docs/worker-feedback.md",
+        "tools/brief_touches.py",
+        "tools/job.py",
+        "viewport/CLAUDE.md"
+      ],
+      "reads": {
+        "code": {
+          "files": 2,
+          "unique": 152,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 2,
+          "unique": 109,
+          "repeated": 0
+        },
+        "other": {
+          "files": 2,
+          "unique": 17,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 23,
+      "searches_with_unattributed_output": 13,
+      "tokens_before_first_edit": 439802,
+      "tokens_total": 709063,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 7,
+        "search": 15,
+        "edit": 3,
+        "other": 21
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
