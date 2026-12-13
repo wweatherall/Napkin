@@ -4,6 +4,8 @@ extends SceneTree
 const RenderExport := preload("res://render_export.gd")
 const Document := preload("res://document.gd")
 const Harness := preload("res://tests/harness.gd")
+const SavePrompts := preload("res://save_prompts.gd")
+const Status := preload("res://status.gd")
 var passed := 0
 var failed := 0
 
@@ -12,6 +14,10 @@ class FakeClient extends RefCounted:
 	var reply_handlers := {}
 	var sent := []
 	func send(msg: Dictionary) -> void: sent.append(msg)
+
+
+class FakeWindow extends Node:
+	var test_mode := true
 
 
 func check(label: String, condition: bool, detail = "") -> void:
@@ -135,6 +141,24 @@ func _go() -> void:
 	check("a crash says so with its log, not the last failure's reason", "stopped (code 11)" in status.said[-1], status.said)
 	render.start(good); client.reply_handlers["export_glb"].call({"ok": false, "error": "no boards to render"})
 	check("the worker's refusal is said, and Blender isn't started", status.said[-1] == "✗ Render: no boards to render" and not render.running(), status.said)
+
+	DirAccess.remove_absolute(root.path_join("started"))
+	status.said.clear()
+	render.start(slow); client.reply_handlers["export_glb"].call(ok)
+	await _until(func(): return _alive(root) == 1)
+	var fake_win := FakeWindow.new()
+	var prompt_status := Status.new()
+	var prompts := SavePrompts.new(fake_win, prompt_status)
+	prompts.on_close = render.stop
+	prompts._close_window()
+	await _until(func(): return _alive(root) == 0)
+	await create_timer(0.25).timeout
+	check("closing the window stops a running Blender and leaves the status line alone",
+		prompts.close_done and not render.running() and _alive(root) == 0
+		and status.said.filter(func(s): return not s.begins_with("…")).is_empty(),
+		[prompts.close_done, render.running(), _alive(root), status.said])
+	prompts.free()
+	fake_win.free()
 
 	OS.execute("/bin/rm", ["-rf", root])
 	doc.free()

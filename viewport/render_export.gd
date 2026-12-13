@@ -5,7 +5,7 @@ extends RefCounted
 ## when the picture is done. One Blender at a time: a render asked for while one runs replaces it, so the picture is
 ## always of the newest view. Nothing in the model changes.
 ## While it runs the status line is amber with a bar: the glb's boards meshed, then Blender's own sample count read from
-## its log (H521); the bar slides when no count is known. Entry points: start, running, on_glb_progress.
+## its log (H521); the bar slides when no count is known. Entry points: start, stop, running, on_glb_progress.
 
 const Document := preload("res://document.gd")
 const LONG_SIDE_PX := 1920
@@ -37,12 +37,20 @@ func running() -> bool:
 	return _pid > 0 and OS.is_process_running(_pid)
 
 
+func stop() -> void:
+	"""Stop any running Blender and ignore its exit (window closing)."""
+	_turn += 1
+	if running(): OS.kill(_pid)
+	_pid = 0
+
+
 func start(blender_app: String) -> void:
 	"""Render the view as it is at this moment. `blender_app` is Blender.app's path."""
 	if _document.model_path == "": return
+	_turn += 1
 	var stem := _document.out_dir.path_join(_document.model_path.get_file().get_basename() + "_render")
 	var job := {"png": stem + ".png", "log": stem + ".log", "camera": view_of(_camera), "size": picture_size(_camera)}
-	_client.reply_handlers["export_glb"] = _on_glb.bind(blender_app, stem + ".json", job)
+	_client.reply_handlers["export_glb"] = _on_glb.bind(blender_app, stem + ".json", job, _turn)
 	_client.send({"cmd": "export_glb", "model": _document.model_path, "outdir": _document.out_dir})
 	_status.export_working("Getting the model ready for Blender…", 0.0)
 
@@ -86,7 +94,8 @@ static func picture_size(camera: Camera3D) -> Array:
 	return [maxi(2, roundi(seen.x * scale)), maxi(2, roundi(seen.y * scale))]
 
 
-func _on_glb(resp: Dictionary, blender_app: String, job_path: String, job: Dictionary) -> void:
+func _on_glb(resp: Dictionary, blender_app: String, job_path: String, job: Dictionary, turn: int) -> void:
+	if turn != _turn: return
 	if not resp.get("ok", false):
 		_status.export_failed("✗ Render: %s" % str(resp.get("error", "?")))
 		return

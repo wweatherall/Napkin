@@ -227,7 +227,9 @@ func _ready() -> void:
 	add_child(client)
 	doc.name = "Document"
 	doc.client = client
-	menus.bind_render(RenderExport.new(doc, client, cam, status, _beside_project("tools/render.py")), status)
+	var render := RenderExport.new(doc, client, cam, status, _beside_project("tools/render.py"))
+	menus.bind_render(render, status)
+	prompts.on_close = render.stop
 	doc.start_fresh = test_mode and suite != "heavy"
 	add_child(doc)
 	doc.model_opened.connect(measure.on_opened)

@@ -28,6 +28,7 @@ var close_done := false             # tests: close_now ran (the window would hav
 
 var _leave_then := Callable()       # what happens once the model is saved (or the person says leave anyway): close, or switch models
 var leave_asked := 0                # tests: questions asked while leaving by switching models
+var on_close := Callable()          # main.gd: stop background work (a running render) before quitting
 
 
 func request_close() -> void:
@@ -117,6 +118,7 @@ func close_choice(choice: String) -> void:
 
 func _close_window() -> void:
 	close_done = true
+	if on_close.is_valid(): on_close.call()
 	if m.test_mode: return                # tests check close_done; the run goes on
 	m.worker.shutdown_worker()
 	get_tree().quit()
