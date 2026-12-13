@@ -75,7 +75,8 @@ with tempfile.TemporaryDirectory() as tmp:
           and "Return in the X size box" in out
           and str(b2 / "screenshot.png") in out
           and str(b2 / "worker.log") in out
-          and str(b2 / "godot.log") in out,
+          and str(b2 / "godot.log") in out
+          and f'python3 tools/replay_bundle.py "{b2}"' in out,
           out + r_one.stderr)
     check("reading a bundle marks it read", (b2 / "read").exists() and not (b1 / "read").exists())
 
@@ -121,6 +122,46 @@ with tempfile.TemporaryDirectory() as tmp:
           r_ops.returncode == 0 and "Board history (from ops.json, per board):" in r_ops.stdout
           and "b1: (stepped back: shows step 4 of 5)" in r_ops.stdout and "4. Screw hole #8   <- shown" in r_ops.stdout
           and "1. Hexagon & Pull, 18 mm thick" in r_ops.stdout and not (b3 / "read").exists(), r_ops.stdout + r_ops.stderr)
+
+    # H536: replay_bundle.py (--then with refused op, --model, and pre-H536 bundle missing-data note)
+    REPLAY_SCRIPT = os.path.join(HERE, "replay_bundle.py")
+    b4 = root / "2026-12-13 100000"
+    b4.mkdir()
+    b4_ops = [
+        {"id": "r1", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 0]}, "size": [100, 60]},
+        {"id": "nb1", "type": "new_board", "target": {"rect": "r1"}, "distance": 20, "body": "b1"},
+    ]
+    (b4 / "ops.json").write_text(json.dumps({
+        "total_ops": 2,
+        "ops": b4_ops,
+        "statuses": [{"id": "r1", "type": "rect", "status": "ok"}, {"id": "nb1", "type": "new_board", "status": "ok"}],
+        "branches": [],
+    }), encoding="utf-8")
+    then_file = root / "extra_refused.json"
+    then_file.write_text(json.dumps([
+        {"id": "fl_bad", "type": "fillet", "radius": 500, "targets": [{"body": "b1", "a": [0, 0, 0], "b": [0, 0, 20]}]},
+    ]), encoding="utf-8")
+    out_fcstd = root / "rebuilt.FCStd"
+    r_rep = subprocess.run(
+        [sys.executable, REPLAY_SCRIPT, str(b4), "--then", str(then_file), "--model", str(out_fcstd)],
+        capture_output=True, text=True,
+    )
+    check("replay_bundle.py reports appended refused op without raising and writes --model",
+          r_rep.returncode == 0 and "ok      nb1 (new_board)" in r_rep.stdout
+          and "refused fl_bad (fillet)" in r_rep.stdout and "2/3 ops ok" in r_rep.stdout and out_fcstd.is_file(),
+          r_rep.stdout + r_rep.stderr)
+
+    b_old = root / "2026-12-12 090000"
+    b_old.mkdir()
+    (b_old / "ops.json").write_text(json.dumps({"total_ops": 5, "ops": b4_ops}), encoding="utf-8")
+    r_old = subprocess.run([sys.executable, REPLAY_SCRIPT, str(b_old)], capture_output=True, text=True)
+    check("replay_bundle.py replays pre-H536 bundle from what it has and says what is missing",
+          r_old.returncode == 0
+          and "Missing: first 3 of 5 ops" in r_old.stdout
+          and "Missing: op statuses" in r_old.stdout
+          and "Missing: rolled-back branch ops" in r_old.stdout
+          and "2/2 ops ok" in r_old.stdout,
+          r_old.stdout + r_old.stderr)
 
 print(f"READ WILLIAMS FEEDBACK TESTS: {passed} passed, {failed} failed")
 raise SystemExit(1 if failed else 0)

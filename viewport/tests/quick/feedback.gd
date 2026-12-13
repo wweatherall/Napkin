@@ -143,7 +143,88 @@ func run() -> void:
 		and marked_diff < 0.05 and orig_diff > 0.2,
 		[marked_img.get_size(), orig_img.get_size(), marked_px, orig_px])
 
-	m.feedback.output_dir = ""
+	# H536: full journal (> 40 ops), op statuses, rolled-back branches, edge/face/group selection, and replay.
+	var doc := m.doc
+	var sel := m.sel
+	var r2: Dictionary = doc.add_op("rect", {"plane": {"normal": [0, 0, 1], "origin": [120, 0, 0]}, "size": [60, 40]}, false)
+	doc.add_op("new_board", {"target": {"rect": r2.id}, "distance": 15, "body": "b2"}, false)
+	var aid: String = doc.next_id("a")
+	doc.add_op("make_assembly", {"targets": ["b1", "b2"], "new_id": aid, "name": "Group 1"}, false)
+	for i in 40:
+		doc.add_op("guide", {"point": [float(i), 0.0, 0.0], "direction": [0, 1, 0]}, false)
+	doc.sync()
+	await harness._wait_until(func(): return not doc.in_flight and not doc.dirty, 10000, "feedback sync")
+	doc.undo()
+	doc.sync()
+	await harness._wait_until(func(): return not doc.in_flight and not doc.dirty, 10000, "feedback undo sync")
+
+	sel.set_parts(
+		[{"body": "b1", "a": Vector3(0, 0, 20), "b": Vector3(100, 0, 20)}],
+		[{"body": "b1", "normal": Vector3(0, 0, 1), "point": Vector3(50, 30, 20)}]
+	)
+	await harness._menu("feedback")
+	await harness._frames(2)
+	var full_bundle: String = fb.send()
+	await harness._frames(1)
+
+	var ops_data = JSON.parse_string(FileAccess.get_file_as_string(full_bundle.path_join("ops.json")))
+	var ops_arr: Array = ops_data.get("ops", []) if ops_data is Dictionary else []
+	var statuses_arr: Array = ops_data.get("statuses", []) if ops_data is Dictionary else []
+	var branches_arr: Array = ops_data.get("branches", []) if ops_data is Dictionary else []
+	harness._ok("ops.json writes the whole journal (> 40 ops) with statuses and rolled-back branches",
+		ops_arr.size() == doc.ops.size() and ops_arr.size() > 40
+		and statuses_arr.size() == doc.ops.size() and branches_arr.size() >= 1,
+		[ops_arr.size(), doc.ops.size(), statuses_arr.size(), branches_arr.size()])
+
+	var st_parts = JSON.parse_string(FileAccess.get_file_as_string(full_bundle.path_join("state.json")))
+	var sel_edges: Array = st_parts.get("selected_edges", []) if st_parts is Dictionary else []
+	var sel_faces: Array = st_parts.get("selected_faces", []) if st_parts is Dictionary else []
+	harness._ok("state.json records edge and face refs in model mm",
+		sel_edges.size() == 1 and sel_edges[0].get("body", "") == "b1"
+		and sel_edges[0].get("b", []) == [100.0, 0.0, 20.0]
+		and sel_faces.size() == 1 and sel_faces[0].get("body", "") == "b1"
+		and sel_faces[0].get("point", []) == [50.0, 30.0, 20.0],
+		[sel_edges, sel_faces])
+
+	sel.set_selection(["b1", "b2"])
+	await harness._menu("feedback")
+	await harness._frames(2)
+	var group_bundle: String = fb.send()
+	await harness._frames(1)
+	var st_group = JSON.parse_string(FileAccess.get_file_as_string(group_bundle.path_join("state.json")))
+	var sel_groups: Dictionary = st_group.get("selected_groups", {}) if st_group is Dictionary else {}
+	var grp_members: Array = sel_groups.get(aid, [])
+	harness._ok("state.json expands selected group member IDs",
+		grp_members.has("b1") and grp_members.has("b2"),
+		sel_groups)
+
+	var replay_script := ProjectSettings.globalize_path("res://..").simplify_path().path_join("tools/replay_bundle.py")
+	var replay_out := []
+	var replay_rc := OS.execute("python3", PackedStringArray([replay_script, full_bundle, "--json"]), replay_out, true)
+	var replay_res = JSON.parse_string(str(replay_out[0])) if replay_rc == 0 and not replay_out.is_empty() else null
+	var replayed_boards: Array = replay_res.get("boards", []) if replay_res is Dictionary else []
+	var live_boards: Array = doc.confirmed_boards if doc.confirmed_boards is Array else []
+	var bounds_ok := replayed_boards.size() == live_boards.size() and live_boards.size() == 2
+	if bounds_ok:
+		var live_by_id := {}
+		for b in live_boards: live_by_id[b["id"]] = b["world_bbox"]
+		for rb in replayed_boards:
+			var bid := str(rb.get("id", ""))
+			if not live_by_id.has(bid):
+				bounds_ok = false
+				break
+			var lb: Array = live_by_id[bid]
+			var rbb: Array = rb.get("world_bbox", [])
+			if lb.size() != 6 or rbb.size() != 6:
+				bounds_ok = false
+				break
+			for j in 6:
+				if absf(float(lb[j]) - float(rbb[j])) > 0.01:
+					bounds_ok = false
+	harness._ok("replay_bundle.py rebuilds the quick-test bundle to the same boards (count and bounds)",
+		replay_rc == 0 and bounds_ok, [replay_rc, replayed_boards.size(), live_boards.size()])
+
+	fb.output_dir = ""
 
 
 func _drag_preview(canvas: Control, local_pts: Array) -> void:

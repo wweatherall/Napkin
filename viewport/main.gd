@@ -37,7 +37,6 @@ var appearance = load("res://appearance.gd").new(doc, _beside_project)
 var menus = load("res://menus.gd").new(self, doc, files.switch_model)
 var ui = load("res://ui.gd").new(self)
 var level_trail: ScrollContainer
-var feedback = load("res://feedback.gd").new(self, doc, sel, measure, worker, ui, rejections, pick, _say_status)
 var tool := "rect"
 var grid_snap := true
 var new_board := false       # a shape pulled off a face makes a component (A49); ⌥ joins, B makes a separate board
@@ -768,6 +767,7 @@ func _hold_recorded_reply(resp: Dictionary) -> bool:
 
 # ---------------- the FreeCAD worker (T6) ----------------
 var worker = load("res://worker_process.gd").new(self, status, mismatch_log)
+var feedback = load("res://feedback.gd").new(self, doc, sel, measure, worker, ui, rejections, pick, _say_status)
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 var op_contracts: Dictionary = {}   # op_type -> {"creates", "refers_to"} from hello (H298)

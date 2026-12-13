@@ -1,6 +1,6 @@
 ### H536 — Feedback bundles carry the whole story, and replay in one command
 
-Author: opus-integrator | Date: 2026-12-13 | Status: open | For: medium
+Author: opus-integrator | Date: 2026-12-13 | Status: answered | For: medium
 
 Kind: tooling
 Brief effort: files_read=2 questions=0 revisions=0 full=false
@@ -24,3 +24,17 @@ Request:
 4. One line in docs/integrator.md and viewport/CLAUDE.md on using it.
 
 Result line: 142205 replayed in one command, op count and time.
+
+Changed from the brief:
+- `viewport/document.gd`: added `op_statuses` (seeded in `accept_open`, updated in `on_sync_reply`, cleared in `reset`) so `feedback.gd` has each op's worker status.
+- `viewport/main.gd`: moved `var feedback = ...` after `var worker = ...` because `feedback` was previously initialized before `measure`, `sel`, `rejections`, and `worker`, leaving `_sel`/`_measure`/`_rejections`/`_worker` null in `feedback.gd`.
+- `tools/replay_bundle.py`: added `--json` flag so `viewport/tests/quick/feedback.gd` can verify replayed board count and `world_bbox` bounds directly.
+
+Response:
+- `viewport/feedback.gd`: writes the full journal in `ops.json` (removed `OPS_TAIL_COUNT = 40` truncation) along with `statuses` (per-op worker status) and `branches` (rolled-back ops from `model_history_tree.export()`), and writes `selected_edges`, `selected_faces` (model mm), and `selected_groups` (expanded member IDs) in `state.json`.
+- `tools/replay_bundle.py`: rebuilds any bundle's `ops.json` in `freecadcmd` (`--then` to append extra ops, `--model` to save `.FCStd`, `--json` for structured output), prints each op's result (`ok` or `refused` with the worker's message and time) without raising on refused ops, and notes missing data on pre-H536 bundles (`total_ops > len(ops)`, missing `statuses` / `branches`).
+- `tools/READ_WILLIAMS_FEEDBACK.py`: prints `selected_groups`, `selected_edges`, `selected_faces`, non-ok op statuses, rolled-back branch count, and the `python3 tools/replay_bundle.py "<bundle>"` command for each bundle.
+- `docs/integrator.md` & `viewport/CLAUDE.md`: added one-line usage note for `tools/replay_bundle.py`.
+- Tests: `viewport/tests/quick/feedback.gd` (21/21 passed, including > 40 ops, statuses, rolled-back branches, edge/face/group selection, and `replay_bundle.py` board count & `world_bbox` match) and `tools/test_read_williams_feedback.py` (10/10 passed, including `--then` refused op, `--model`, and pre-H536 missing-data notes). Full `TEST_YOUR_CODE_FAST.sh` passed (QUICK 1355/1355 in 46.6 s, all 47 feature suites).
+
+Result: 142205 replayed in one command: 10/40 ops ok in 87.0 ms (missing first 17 of 57 ops, op statuses, and rolled-back branch ops noted).

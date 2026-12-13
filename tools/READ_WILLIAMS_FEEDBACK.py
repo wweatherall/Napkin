@@ -356,6 +356,12 @@ def print_bundle(bundle: Path, mark_read: bool = True) -> None:
             tool_str += f" ({st['variant']})"
         print("\nState:")
         print(f"  tool: {tool_str} | selection: {sel} | context: {st.get('context', '')!r}")
+        if st.get("selected_groups"):
+            print(f"  selected groups: {st['selected_groups']}")
+        if st.get("selected_edges"):
+            print(f"  selected edges: {len(st['selected_edges'])} {st['selected_edges']}")
+        if st.get("selected_faces"):
+            print(f"  selected faces: {len(st['selected_faces'])} {st['selected_faces']}")
         print(f"  panel: {st.get('open_panel', '') or 'none'} | units: {st.get('units', '')} | window: {st.get('window_size', [])}")
         print(f"  model: {st.get('model_path', '')}")
         print(f"  app: {st.get('app_hash', '')} | worker: {st.get('worker_hash', '')}")
@@ -393,6 +399,15 @@ def print_bundle(bundle: Path, mark_read: bool = True) -> None:
                     print(f"    {i}. {label}" + ("   <- shown" if i == b["tip"] and shown else ""))
         else:
             print("  (no board steps in ops.json)")
+        statuses = data.get("statuses", []) if isinstance(data, dict) else []
+        failed_ops = [s for s in statuses if isinstance(s, dict) and s.get("status") not in (None, "ok")]
+        if failed_ops:
+            print("  Op statuses (non-ok):")
+            for s in failed_ops:
+                print(f"    {s.get('id', '?')} ({s.get('type', '?')}): {s.get('status')} - {s.get('message', '')}")
+        branches = data.get("branches", []) if isinstance(data, dict) else []
+        if branches:
+            print(f"  Rolled-back branch ops: {len(branches)}")
 
     notes_path = bundle / "session_notes.json"
     if notes_path.exists():
@@ -411,6 +426,8 @@ def print_bundle(bundle: Path, mark_read: bool = True) -> None:
         p = bundle / name
         if p.exists():
             print(f"  {name}: {p}")
+    print("\nReplay command:")
+    print(f'  python3 tools/replay_bundle.py "{bundle}"')
 
 
 def main() -> int:

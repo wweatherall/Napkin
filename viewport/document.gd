@@ -84,6 +84,7 @@ var defer_sync_reply: Callable      # recording only: hold a reply until its ela
 var undo_floor := 0                 # ops before this came from a file FreeCAD has since edited
 var scrub_run_start := -1           # U06: where this visit's Board history clicks began in `ops` (-1: none since the last leave)
 var confirmed_ids := {}             # op ids FreeCAD has already confirmed
+var op_statuses := {}               # op id -> last status dict from the worker (H536)
 var board_labels := {}              # last seen display label per board ID, including boards on other paths
 var history_confirmed := ""         # last accepted history node
 var history_pending := false       # the selected path is on its way to FreeCAD
@@ -198,6 +199,7 @@ func on_sync_reply(resp: Dictionary) -> void:
 		var statuses: Array = res.ops
 		for i in statuses.size():
 			var o: Dictionary = statuses[i]
+			op_statuses[o.id] = o.duplicate(true)
 			if o.status == "ok":
 				ok_ids[o.id] = true
 				confirmed_ids[o.id] = true
@@ -501,7 +503,9 @@ func on_opened(resp: Dictionary, adopt: bool) -> void:
 	_reset_history(resp.get("tree", {}))     # the worker's tree, as is: the paths you left come back (H431)
 	history_confirmed = model_history_tree.current
 	restore_counters()
-	for op in ops: confirmed_ids[op["id"]] = true     # already in the file: no wave
+	for op in ops:
+		confirmed_ids[op["id"]] = true     # already in the file: no wave
+		op_statuses[op["id"]] = {"id": op["id"], "type": op.get("type", ""), "status": "ok"}
 
 
 func reset() -> void:
@@ -518,6 +522,7 @@ func reset() -> void:
 	last_answer = {}
 	_accepted_ops.clear()
 	confirmed_ids.clear()
+	op_statuses.clear()
 	reserved_ids.clear()
 	_reserved_ops_count = 0
 	ops = []
