@@ -143,7 +143,7 @@ func snap(p: Dictionary, screen: Vector2) -> Dictionary:
 	if not picked and pres.guide_layer.saved_guides.is_empty(): return p
 	var plane := {"n": p.normal, "p": p.point} if picked else {}
 	var hit := point(screen, "", plane, true, {}, p.get("ground", not picked))
-	if hit.is_empty() and picked and p.get("body", "") != "":
+	if hit.is_empty() and picked and p.get("body", "") != "" and _is_curved_face(p, screen):
 		hit = _straight_edge_near(screen)
 		if not hit.is_empty():
 			var flat_n: Variant = _flat_face_normal_near(hit["point"], hit["edge_direction"])
@@ -349,6 +349,22 @@ static func _curved_edge_segments(segs: PackedVector3Array) -> Dictionary:
 			curved[inc[0][0]] = true
 			curved[inc[1][0]] = true
 	return curved
+
+
+func _is_curved_face(p: Dictionary, screen: Vector2) -> bool:
+	"""True when the picked face's normal varies smoothly across adjacent facets (a curved face like a fillet)."""
+	if p.get("rect", "") != "": return false
+	var bid: String = p.get("body", "")
+	var n: Vector3 = p.normal
+	for d in [3.0, 7.0]:
+		for off in [Vector2(d, 0), Vector2(-d, 0), Vector2(0, d), Vector2(0, -d)]:
+			var q := pick_board(screen + off)
+			if not q.get("hit", false) or q.get("ground", false) or q.get("body", "") != bid:
+				continue
+			var cos_a: float = n.dot(q.normal)
+			if cos_a > 0.85 and cos_a < 0.9998:
+				return true
+	return false
 
 
 func _straight_edge_near(screen: Vector2) -> Dictionary:
