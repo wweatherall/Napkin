@@ -897,6 +897,9 @@ func _make_history(document, restore: Callable, format_length: Callable, amber: 
 	model_history_panel.configure(document, restore, format_length, icon_for, affected, picture,
 		c(Color(0.14, 0.16, 0.19), Color(0.91, 0.92, 0.94)),
 		c(Color(0.96, 0.96, 0.97), Color(0.17, 0.17, 0.18)), amber, tip)
+	model_history_rail.apply_requested.connect(model_history_panel.open_apply_menu)
+	properties_panel.branch_requested.connect(model_history_panel.open_apply_menu)
+	properties_panel.branch_label = model_history_panel._label
 	model_history_panel.size_changed.connect(_dock_history)
 	model_history_rail.size_requested.connect(model_history_panel.cycle_size)
 	_bar.item_rect_changed.connect(_place_history)

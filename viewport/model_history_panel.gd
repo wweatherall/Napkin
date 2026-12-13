@@ -31,9 +31,17 @@ var painted_rows := 0
 var paint_usec := 0
 var rows := []
 var _indices := {}
+var _headers := {}
 var _expanded := {}
 var _rows_height := 0.0
 var _dirty := true
+var apply_menu := PopupMenu.new()
+var _apply_id := ""
+var _apply_body := ""
+var _apply_epoch := -1
+var _copies := {}
+var _streams := {}
+
 var _refresh_queued := false
 var _epoch := -1
 var _last_current: Variant = null
@@ -118,6 +126,10 @@ func configure(document: Document, restore: Callable, format_length: Callable, i
 		now_pin.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, Color.WHITE)
 	now_pin.hide()
 
+	get_parent().add_child(apply_menu)
+	apply_menu.id_pressed.connect(func(_choice):
+		if _apply_epoch == _document.model_history_tree.epoch:
+			_document.apply_branch(_apply_id, _label, _apply_body))
 	_chooser = PanelContainer.new()
 	_chooser.name = "ModelHistoryRedoChoices"
 	_chooser.z_index = 3
@@ -215,14 +227,18 @@ func _refresh() -> void:
 	if not visible or not _dirty: return
 	_dirty = false
 	rows = _document.model_history_tree.browse_rows(_expanded)
+	_copies = _document.model_history_tree.applied_sources()
+	_streams = _document.model_history_tree.merge_streams(_copies)
 	_indices.clear()
+	_headers.clear()
 	_rows_height = 0
 	for i in rows.size():
 		var row: Dictionary = rows[i]
 		row.y = _rows_height
 		row.h = _row_height(row)
 		_rows_height += row.h
-		if not row.branch: _indices[row.id] = i
+		if row.branch: _headers[row.id] = i
+		else: _indices[row.id] = i
 	_layout()
 	if _follow:
 		_follow = false
@@ -343,6 +359,8 @@ func action_label(op: Dictionary, node: Dictionary) -> Dictionary:
 		return {"text": "FreeCAD baseline" if _document.undo_floor > 0 else "Start of history", "value": ""}
 	var type: String = op.type
 	if type == "freecad_save": return {"text": "Saved in FreeCAD", "value": ""}
+	var source: Dictionary = _document.model_history_tree.nodes.get(node.get("from", ""), {})
+	if node.has("from") and source.has("op"): node = source
 	var verb: String = ACTIONS.get(type, type.capitalize())
 	var object := _action_object(node, _object_id(op), op.get("targets", []).size())
 	var value := ""
@@ -447,6 +465,18 @@ func _branch_label(row: Dictionary) -> String:
 
 func _paint() -> void:
 	var before := Time.get_ticks_usec()
+	var tree := _document.model_history_tree
+	for link in _streams.values():
+		var source: String = link[0]
+		while source != "" and not _indices.has(source) and not _headers.has(source): source = tree.nodes[source].parent
+		if source == "" or not _indices.has(link[1]): continue
+		var start: Dictionary = rows[_indices.get(source, _headers.get(source))]
+		var end_row: Dictionary = rows[_indices[link[1]]]
+		var y1: float = start.y + start.h / 2 - _scroll.value
+		var y2: float = end_row.y + end_row.h / 2 - _scroll.value
+		var color := Color(_ink, 0.48)
+		_canvas.draw_polyline(PackedVector2Array([Vector2(8 + mini(start.depth, 5) * 7, y1),
+			Vector2(3, y1 + 6), Vector2(3, y2 - 5), Vector2(8, y2)]), color, 1.3, true)
 	var i := _index_at(_scroll.value)
 	painted_rows = 0
 	var end := _scroll.value + _canvas.size.y
@@ -486,12 +516,14 @@ func _paint_row(row: Dictionary) -> void:
 	if current: fill = Color(Palette.SHOWN_STEP, 0.98 if large else 0.86)
 	elif pending: fill = Color(_amber, 0.90 if large else 0.74)
 	elif failed: fill = Color(RED, 0.16)
-	elif _hover_id == id: fill = Color(_ink if large else BENCH_INK, 0.12)
+	elif _hover_id == id or (_hover_id != null and (_copies.get(id) == _hover_id or _copies.get(_hover_id) == id)): fill = Color(_ink if large else BENCH_INK, 0.12)
 	_card_style.bg_color = fill
 	_canvas.draw_style_box(_card_style, card)
 	_canvas.draw_circle(Vector2(lane, row_center), 2.2, Color(Palette.SHOWN_STEP if current else _amber if pending else RED if failed else ink, opacity), true, -1, true)
 
 	var fore := Color.WHITE if current else BENCH_INK if pending else ink
+	if not row.get("active", false) and not failed: fore = Color(fore, 0.68)
+	if _copies.has(id): _canvas.draw_circle(Vector2(lane, row_center), 4.1, line, false, 1.25, true)
 	var badge := "Saved" if saved_node == id else ""
 	var x := card.position.x + 5
 	if id == "" or large:
@@ -615,11 +647,35 @@ func _update_hover() -> void:
 	_canvas.queue_redraw()
 
 
+func open_apply_menu(id: String, body := "", at := Vector2.INF) -> void:
+	var tree := _document.model_history_tree
+	_apply_id = id
+	_apply_body = body
+	_apply_epoch = tree.epoch
+	var steps := _document.branch_steps(id, body)
+	var title := "Apply %d %s to current model" % [steps.size(), "step" if steps.size() == 1 else "steps"]
+	var reason := ""
+	if id == "" or tree.path_to(tree.current).has(id): reason = "Already on the current path"
+	elif not tree.restorable(id): reason = "This step cannot be replayed"
+	elif steps.is_empty(): reason = "No remaining steps to apply"
+	apply_menu.clear()
+	apply_menu.add_separator(_label(id))
+	apply_menu.add_item(title if reason.is_empty() else "Apply to current model · " + reason, 0)
+	apply_menu.set_item_disabled(1, not reason.is_empty())
+	apply_menu.reset_size()
+	apply_menu.popup(Rect2i(Vector2i(at if at.is_finite() else get_global_mouse_position()), Vector2i.ZERO))
+
+
 func _canvas_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		_mouse = event.position
 		_update_hover()
 	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_RIGHT or (event.button_index == MOUSE_BUTTON_LEFT and event.ctrl_pressed):
+			var row := _row_at(event.position.y)
+			if not row.is_empty(): open_apply_menu(row.id, "", _canvas.get_global_transform() * event.position)
+			_canvas.accept_event()
+			return
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 				var direction := -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1

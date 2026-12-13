@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from test_link import FC, Checks, Window, board_ops, fresh_model, run_with_timeout, start_worker, sync
-from journal_file import read_journal
+from journal_file import empty_tree, record_sync, read_journal
 
 tmp = os.path.abspath(os.environ.get("TESTDIR") or tempfile.mkdtemp(prefix="napkin-drawing-"))
 os.makedirs(tmp, exist_ok=True)
@@ -73,6 +73,16 @@ try:
     r = run_with_timeout([PYTHON, os.path.join(HERE, "drawing.py"), out, missing], capture_output=True, text=True, timeout=60)
     check("File > Drawing: drawing.py on a model with no journal says so and fails",
           r.returncode != 0 and "no Napkin journal in never_saved.FCStd" in r.stderr, (r.returncode, r.stderr[-300:]))
+    # The ordinary sync carries the source of each copied op through the same journal writer as Drawing.
+    original = first + [{"id": "m1", "type": "move", "targets": ["b1"], "vector": [5, 0, 0]}]
+    tree, _ = record_sync(empty_tree(), [], [], 0, original)
+    cut_path = first + [{"id": "cut", "type": "push_pull"}]
+    tree, _ = record_sync(tree, original, [True] * len(original), len(first), cut_path)
+    copied = dict(original[-1], id="m2", history_apply={"from": "m1", "batch": "m2"})
+    tree, _ = record_sync(tree, cut_path, [True] * len(cut_path), len(cut_path), cut_path + [copied])
+    check("record_sync keeps the source branch and records a replayed move after the cut",
+          tree["path"][-2:] == ["cut", "m2"] and tree["from"] == {"m2": "m1"}
+          and any(node["id"] == "m1" and node["op"] == original[-1] for node in tree["branches"]), tree)
     w.ask({"cmd": "bye"}, "bye")
     w.drop()
 finally:
