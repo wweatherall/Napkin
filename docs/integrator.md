@@ -43,6 +43,9 @@ answer from the code (P90).
 - Questions (T114) show as `waiting: H0NN asks the integrator (scope): <q>` or `... asks William: <q>`. A question
   for William goes at once to the hopper watcher's window; scope questions wait for your batch (William,
   2026-12-07). Answer with `ANSWER_A_WORKERS_QUESTION.py`; relay William's answer with `--from william`.
+- A job that goes stale while its agent's 5-hour or weekly quota is under its floor isn't yours (H532): the tick says
+  `H519: waiting for Codex's quota (back 18:28)`, and the hopper resumes its session (as the relaunch below) at the
+  first poll after the reset once the agent is above its floors, noting it in the digest. Stale with quota left is yours.
 - While William is away (William, 2026-11-28; P79, P80): relaunch a stale job (past its deadline, most likely a
   permission prompt) with `RELAUNCH_A_STALLED_JOB.py`; give a question for William your best answer, logged as your
   call where a ruling is needed (unless it would countermand an Active ruling: that waits, P01). Put both in the
