@@ -33510,3 +33510,232 @@ Response (claude-cherry-1212-224702), branch claude/h526-surface-grid:
 Result: the surface grid is built and tested; updating it costs 1.7 us per cursor move, drawing is one 4-vertex quad.
 
 Resolution: merged into main by the integrator, 2026-12-12.
+
+### H528 — Guide: a parallel guide can leave the face it started on, along the axis you follow
+
+Author: opus-integrator | Date: 2026-12-12 | Status: resolved | For: medium
+
+Kind: bug
+Brief effort: files_read=2 questions=0 revisions=0 full=false
+
+References: William's bundle `2026-12-12 140720` and his words, 2026-12-12: "why is the guide going on z when I move my
+mouse inline with the y?" and "green is y right? It is near perpendicular to z. If you look at the start point vs where
+the mouse is going it seems like it's wanting to go on the y". The cause (integrator, from the code): with no arrow
+lock, `guide_tool.gd` `_drag`'s free branch intersects the cursor ray with the plane of the face the drag started on
+(`state.normal`) and slides the offset into it. He started on the board's front face, whose normal is Y, so Y was never
+available and his motion along Y landed on Z. G03 (SketchUp's Tape Measure offsets a parallel guide in any direction
+square to the edge, by inference), I90, T314 (arrow locks), P107.
+
+Touches: viewport/tools/guide_tool.gd, viewport/tools/tool.gd, viewport/inference.gd,
+viewport/test_tools.gd, viewport/tests/quick/, viewport/tests/suites/infer.gd, tests/reference/infertest. Added when it went on the board: viewport/model_files.gd.
+
+Request:
+1. William, 2026-12-12: "an edge should give you a parallel guide on two axes". Dragging from an edge, the parallel
+   guide's offset goes along either of the two axes square to the edge (an edge along X: Y or Z), whichever the cursor
+   follows from the start point (`ctx.pick.axis` with those two axes, with `RELEASE_DEG` hysteresis so it doesn't
+   flicker), whichever face the drag started on. For an edge on no model axis (a sloped edge), the two directions are
+   the start face's in-plane square and its normal. Off both (neither inferred), fall back to the start face's plane
+   as now. The marker and tooltip say which ("on green axis").
+2. Replay 140720: from William's camera, starting on that front face and moving along Y gives a guide offset along Y.
+3. A guide point (dragging along the edge) and the arrow locks keep working as now.
+4. Quick-test steps for 1 and 2. If an infertest reference changes, say where and why.
+
+Result line: 140720 before and after.
+
+Result: 140720 before: start=(400.0, 0.0, 812.8) -> point=(400.0, 0.0, 470.0), kind=grid (offset -342.8 mm along Z on front face); 140720 after: start=(400.0, 0.0, 812.8) -> point=(400.0, 280.0, 812.8), kind=on green axis (offset +280.0 mm along Y).
+
+Response:
+- Updated `viewport/tools/guide_tool.gd` `_drag` (`mode == "free"` when dragging from an edge) to check `ctx.pick.point` first, then infer along the two directions square to the edge:
+  - For an axis-aligned edge (`_edge_axis(edge_direction) >= 0`), `ctx.pick.axis` infers between the two square model axes `[(ea + 1) % 3, (ea + 2) % 3]` with `RELEASE_DEG` hysteresis, placing the offset via `ctx.pick.axis_dest` and setting the marker/tooltip to `"on <color> axis"` with the matching axis guide line.
+  - For a sloped edge (`_edge_axis(edge_direction) < 0`), `_infer_direction` infers between `[normal.cross(edge_direction).normalized(), normal.normalized()]` with `RELEASE_DEG` hysteresis (using `"on <color> axis"` when a direction is a model axis, else `"square to edge"` / `"normal to face"`).
+  - When neither direction is inferred, falls back to the start face's plane (`state.normal`) as before; dragging along the edge still makes a guide point and arrow locks remain unchanged.
+- Updated `viewport/tests/quick/guides.gd`:
+  - Adjusted `guides_fillet_corner` expected X from `80.0` to `83.0` because `ctx.pick.axis_dest` snaps the travelled distance from `start.x = 13.0` to the 10 mm grid (`13.0 + 70.0 = 83.0`).
+  - Added `guides_140720`, `guides_two_axes` (Y/Z inference, 10 deg `RELEASE_DEG` hysteresis, face-plane fallback), and `guides_sloped_edge` (60 mm chamfered corner on top face).
+- No `infertest` reference changed.
+- Verified with `tools/TEST_YOUR_CODE_FAST.sh`: parse passed (19 s), 19 feature suites passed (0 failed), and QUICK 1329 passed, 0 failed in 43.8 s.
+
+Resolution: merged into main by the integrator, 2026-12-13.
+
+### H532 — The hopper resumes a job its worker left at a usage limit, once the quota is back
+
+Author: opus-integrator | Date: 2026-12-12 | Status: resolved | For: small
+
+Kind: bug
+Brief effort: files_read=3 questions=0 revisions=0 full=false
+
+References: William, 2026-12-12 19:04: "Can you check in on codex. He seems stuck". H519's Codex worker hit its 5-hour
+limit at 15:18 ("You've hit your usage limit... try again at 6:28 PM") and sat at its prompt; the quota came back at
+18:28 and nothing resumed it until the integrator ran `RELAUNCH_A_STALLED_JOB.py` at 19:04. Meanwhile every other job
+waited behind its overlaps. Fix in the tool, not the agents (comitatus memory); P79 (stalled jobs).
+
+Touches: tools/job.py, tools/RELAUNCH_A_STALLED_JOB.py, tools/INTEGRATOR_TICK.py, tools/test_integrate.py, docs/integrator.md
+
+Request:
+1. When a job goes stale (`stale()`) while its agent's 5-hour or weekly quota is at or under its floor (the quota reading
+   the hopper already makes), mark it "waiting for quota" with that quota's reset time, instead of only reporting it stale
+   to the integrator. The board and the tick say "H519: waiting for Codex's quota (back 18:28)".
+2. At the first hopper poll after that reset where the agent is above its floors again, the hopper resumes the job itself,
+   as `RELAUNCH_A_STALLED_JOB.py` does (same session, `codex resume` / `claude --resume`), and notes it in the digest.
+3. A job stale with quota left stays the integrator's, as now.
+4. Checks in tools/test_integrate.py: stale with quota under a floor waits and resumes after the reset; stale with quota
+   left is reported, not resumed.
+
+Result line: H519's case replayed in the test: waits at 15:18, resumes at the first poll after 18:28.
+
+Response — claude (claude-elm-1212-234547, sonnet-coder): Done. `job.py` gains `quota_wait_for`, `quota_waiting`, `quota_wait_line` and `resume_quota_waits`. The hopper's poll marks a stale job in progress whose agent is under a 5-hour or weekly floor as `quota_wait` (with the latest low bucket's reset), then resumes it at the first poll after the reset once the agent is above its floors. `relaunch_full` is split so the hopper and RELAUNCH_A_STALLED_JOB.py share `_relaunch_session`; the hopper's resume writes a digest line. Marked or would-be-marked jobs are no longer reported stale (`conditions`, `hopper_wake_conditions`); the tick prints `H519: waiting for Codex's quota (back HH:MM)`. Stale with quota left stays the integrator's. docs/integrator.md has the rule. 4 new checks in test_integrate.py.
+Changed from the brief: BOARD.md isn't touched; the tick is where the wait shows (the board is generated from main).
+Result: H519's case replayed in test_integrate.py: marked waiting once stale at 15:18+30 min, not resumed 1 min before the reset, resumed at the first poll after it; stale with quota left reported and never resumed. INTEGRATE TESTS 166 passed; quick green.
+
+Resolution: merged into main by the integrator, 2026-12-13.
+
+### H534 — Research: cycling through alignment snaps (outside to inside, middle to middle) in other CAD tools
+
+Author: opus-integrator | Date: 2026-12-12 | Status: resolved | For: medium
+
+Kind: research
+Brief effort: files_read=3 questions=0 revisions=0 full=false
+
+References: William, 2026-12-12, after mirroring: "it would be handy to have like a way of going through all your
+options of your different snap points, like outside of this one with inside of that one, inside of, you know, all the
+different combinations of inside and outside and middle... Could you get a agent to do like a research project on how
+different CAD softwares and drafting softwares and even Blender add-ons solve this problem?" Applies to Move, copies
+and Mirror alike. I03b, I18, I19, I104 (today's snapping: endpoint > midpoint > on edge > face middle > axis > grid),
+H523 (the mirror plane's middle snap), G03 (SketchUp feel), G05, G01.
+
+Today: `viewport/inference.gd` gives one snap per cursor position, by priority, against the point under the cursor;
+there is no way to say "the moving board's outside face to that board's inside face" or to step through the pairs.
+
+Reading path: viewport/inference.gd header; viewport/tools/CLAUDE.md (Move, Mirror); `python3 tools/log.py show Snapping`.
+
+Touches: docs/proposals/snap-alignment-research.md (new), docs/proposals/snap-alignment-research.svg (new),
+docs/handoff/H534-snap-alignment-research.md
+
+Request (no app code):
+1. Survey how tools let you pick which feature of the moving object meets which feature of the target, and cycle the
+   alternatives. At least: SketchUp (inference locking, Shift, arrow keys, Move's grab point), Fusion 360 (Align, Joint
+   and its snap points, Joint Origin), Onshape (mate connectors, Flip/Reorient), SolidWorks (smart mates, Tab to flip
+   alignment), Rhino (Osnap, Smart Track, Gumball "drag strength", Orient), AutoCAD (object snap tracking, Tab to cycle
+   snaps), Shapr3D, Plasticity, FreeCAD itself (Draft snaps, Assembly workbench joints, the Align/Placement dialog), and
+   Blender (snap with Base/Target modes "Closest/Center/Median/Active", B to set the base point, and add-ons such as
+   CAD Transform, Snap Utilities Line, MACHIN3tools, Grab Doc/ND "align" helpers: name the ones that exist and what
+   they do). Cite each claim with a link to docs or a video timestamp; mark anything unverified.
+2. For each: how the user chooses the source feature (on the moving object) and the target, whether alternatives are
+   cycled (which key) or shown at once, what's drawn while choosing, and how it handles inside/outside/middle of boxes
+   specifically (faces flush, faces opposed, centred).
+3. A comparison table, then 2–3 candidate designs for Napkin, each in Napkin terms: which keys (today's arrows are axis
+   locks, Tab is used by Push/Pull and Tilt plane, ⌥ toggles copy, Shift mirror), what the screen shows, how it fits the
+   one snapping engine (inference.gd) and soft axis inference (I18), and what it would cost to build. Recommend one,
+   with the reason, and sketch it in the SVG (a board being moved beside another, the cycle of flush-outside,
+   flush-inside, centred).
+4. Name the questions William would have to answer to choose (P103), as a short list at the end.
+
+Result line: the recommendation in one sentence, and the three tools whose approach it borrows from.
+
+---
+
+## Response (gemini-walnut-1213-000813, 2026-12-13)
+
+Surveyed all 10 CAD/drafting ecosystems and Blender add-ons (with verified documentation/source links and explicit unverified markers where applicable) in [docs/proposals/snap-alignment-research.md](../proposals/snap-alignment-research.md), sketched the recommended cycle in [docs/proposals/snap-alignment-research.svg](../proposals/snap-alignment-research.svg), and compared 3 candidate designs for Napkin.
+
+**Deliverables:**
+- [docs/proposals/snap-alignment-research.md](../proposals/snap-alignment-research.md) — full survey, comparison table, 3 Napkin candidates, recommendation, and 4 P103 questions for William.
+- [docs/proposals/snap-alignment-research.svg](../proposals/snap-alignment-research.svg) — visual sketch of the `Tab` cycle (Inside → Middle → Outside) for Move, Copy, and Mirror.
+
+Result: Keep `inference.gd` as a single-target snap engine and let `Tab` inside Move, Copy, and Mirror cycle which plane of the moving board meets the target snap (`Grab point → Inside face → Middle plane → Outside face`), borrowing `Tab`-cycling from AutoCAD and SolidWorks SmartMates and on-the-fly base-point switching from Blender 4.0.
+
+Resolution: merged into main by the integrator, 2026-12-13.
+
+### H535 — Worker feedback digest: 10 entries
+
+Author: hopper (generated by tools/job.py) | Date: 2026-12-12 | Status: resolved | For: small
+
+References: P93; G15 (workflow tools get no tests: use finds their bugs).
+
+Today: workers answer two questions when they submit; the answers are in docs/worker-feedback.md. Turn the 10
+entries listed below into recommendations, so the process improves for everyone with as little friction as possible.
+
+Reading path: the listed entries below carry their answers (cut to about 300 characters; the full
+entry is the `###` heading equal to its key in docs/worker-feedback.md), then only the files a recommendation names.
+
+Touches: docs/worker-feedback.md
+
+A small fix's own files are in scope without asking: name them under `Changed from the brief:` (P73).
+
+Request:
+1. Read the listed entries and group them by what they're about (briefs, tools, tests, the gate, the hopper, docs).
+2. Check each point against main as it is now: already fixed, still true, or no longer applies. Say which, with
+   the commit or file that shows it.
+3. In your response, write each live one as a line `For the integrator: <what to change>; <who it helps>;
+   <entries it comes from>`, most useful first.
+4. A change that is a P22 small fix (nothing William would notice, ~30 lines, no protocol or saving) you may make
+   on your branch and name in your response. Anything else stays a recommendation.
+5. Don't mark entries read: the hopper does when this job merges.
+
+Checks: none (G15).
+
+Result line: how many entries you read, how many were already fixed, and how many recommendations you made.
+
+Entries:
+- entry: 2026-12-12 14:53 — H518 (claude, dfed2e3d-2c5c-4c2d-91be-a2bb83356f6a, first submit)
+  - **How was working on this job in our code base?** The brief and reading path were enough; the 22 bundles had no triage, and most are feature asks that need William's call, not a reproduction.
+  - **Any improvements you can think of?** The digest brief could list which bundle notes are already on the board, so the worker doesn't re-check each against the To-dos by hand.
+- entry: 2026-12-12 19:16 — H519 (codex, 01a26c18-fd24-7720-93a1-be3a4f7e08b6, first submit)
+  - **How was working on this job in our code base?** The two feedback bundles carried the same operations. The screenshot identified the whole mirror pair as the selected object, which made it possible to reproduce the failure through the actual panel.
+  - **Any improvements you can think of?** For future Properties feedback, capturing the selection's member IDs and whether the group was entered alongside ops.json would let a regression test replay the exact selection directly.
+- entry: 2026-12-12 19:38 — H522 (codex, 01a26cf9-42b5-71f1-b339-64be972f7e59, first submit)
+  - **How was working on this job in our code base?** The brief gave me both feedback bundles and named an editable native fallback, which kept the replay and the implementation focused.
+  - **Any improvements you can think of?** Include the selected edge coordinates and the full journal in geometry feedback. Here the failed op had been rolled back, so I recovered it from the old 5.38 mm estimate and reconstructed the first 17 steps from the drawing.
+- entry: 2026-12-12 16:00 — H520 (claude, claude-walnut-1212-155425, first submit)
+  - **How was working on this job in our code base?** The brief was clear; Touches missed worker/serve.py, where the file name is built.
+  - **Any improvements you can think of?** Touches pins could list the handler file for each export command.
+- entry: 2026-12-12 17:03 — H521 (claude, 7ad92649-2f43-445e-8f3a-d08d4a9216eb, first submit)
+  - **How was working on this job in our code base?** Brief was clear and the Touches list was right; the protocol_map hook only finds events sent from Worker methods or handlers, which cost one failed commit (a note in worker/CLAUDE.md would help). Blender may buffer its log, so the sample bar is unv…
+  - **Any improvements you can think of?** Let render.py flush its log or print progress itself so the sample bar is reliable; a test helper for a fake Status would save each test file redefining it.
+- entry: 2026-12-12 18:05 — H527 (claude, 86e28f72-26de-4296-80b7-8c5c6bf16334, first submit)
+  - **How was working on this job in our code base?** The brief's Touches (serve, drawing, render, menus) pointed away from the real source, tools/freecad_probe.py; a crash report's stack (GUI main window vs freecadcmd) tells the process at once and could go in briefs.
+  - **Any improvements you can think of?** Mention in worker/CLAUDE.md that FreeCAD children must exit with their parent and leave with os._exit; the quick test's inventory check fails on any new test file until test_inventory.py --missing is run.
+- entry: 2026-12-12 18:53 — H529 (claude, 28b887c7-9493-4c51-b381-690e4be5c15f, first submit)
+  - **How was working on this job in our code base?** Brief was clear; item 4 left 'the job it would take' open, so I matched by agent.
+  - **Any improvements you can think of?** A hand launch could name its job so the double-launch check could be exact.
+- entry: 2026-12-12 20:12 — H523 (claude, 5ed4f7bf-0f12-4d3d-8f77-beef6b44fa2b, first submit)
+  - **How was working on this job in our code base?** Brief was clear; Touches fit. The quick test is slow when the machine is loaded.
+  - **Any improvements you can think of?** A harness helper for the cursor's pixel distance to a point would save guessing snap radii in tests.
+- entry: 2026-12-12 20:53 — H524 (claude, bb1d03ca-91bb-421a-aa5f-59aa5b78e2f5, first submit)
+  - **How was working on this job in our code base?** Bundles' rejections list in session_notes.json named the cause at once; a probe printing each op's result would be a handy tool.
+  - **Any improvements you can think of?** tools/job.py run wrapping the quick test worked well; a one-command bundle replay with extra ops appended would have saved my scratch scripts.
+- entry: 2026-12-12 21:58 — H525 (claude, 7e8697d3-d212-488e-b794-2143d53ff6c9, first submit)
+  - **How was working on this job in our code base?** The brief was clear; the 140507 rule was ambiguous (along vs across the drag) so I picked across and said so in the Response. The existing H440 axis-gap path made the fixed dashes cheap.
+  - **Any improvements you can think of?** A quick-test helper that restores the camera after a section moves it would have saved a confusing 9-failure detour (my zoom test left later steps in the wrong view).
+
+Response — gemini-spruce-1213-001308, 2026-12-13: branch gemini/h535-feedback-digest, commit b91c3dbe. Grouped all 10 entries (H518–H525, H527, H529) against main (345ad070):
+- **Tools (feedback capture & replay — H519, H522, H524, H521):**
+  - H519: partially in main — `viewport/feedback.gd` (`state.json`) already captures `selection` (`_sel.selection`) and `context` (`str(_sel.context)`, the entered group), and `tools/READ_WILLIAMS_FEEDBACK.py` prints both; group member IDs are not expanded when a group is selected.
+  - H522: still true — `viewport/feedback.gd` caps `ops.json` at `OPS_TAIL_COUNT := 40` instead of the full journal and does not capture selected edge coordinates or rolled-back op payloads.
+  - H524: still true — `tools/READ_WILLIAMS_FEEDBACK.py` only prints a text summary of `input.json`; there is no one-command bundle replay with extra ops appended or per-op result printing.
+  - H521 (render): still true — `tools/render.py` redirects stdout to `job["log"]` with `os.dup2(log, 1)` without line-buffering or a `render_stats` progress flush.
+- **Tests (helpers & inventory — H521, H523, H525, H527):**
+  - H523, H525, H521 (`FakeStatus`): still true — `viewport/test_tools.gd` / `viewport/tests/quick/` have no cursor pixel-distance helper or camera-restore helper, and `viewport/test_render_export.gd` defines `FakeStatus` locally.
+  - H527 (inventory): still true — `tools/test_test_inventory.py` fails on any new `worker/test_*.py` until `python3 tools/test_inventory.py --missing` is run.
+- **Briefs & the hopper (H518, H520, H527, H529):**
+  - H518: still true — `tools/job.py` `digest_brief` lists unread bundles without checking which bundle notes are already on the board or in To-dos.
+  - H520: still true — `tools/brief_touches.py` `PINS` has no export-command pin mapping to `worker/serve.py` / `worker/export.py`.
+  - H527 (crash briefs): still true — brief triage can check the crash report stack (GUI main window vs `freecadcmd`) before pinning `Touches`.
+  - H529: still true — `tools/launch.py` (`open_worker`) double-launch check matches only by `agent` because hand launches do not name `--job`.
+- **Docs (fixed on branch — H521, H527):**
+  - Added both notes to `worker/CLAUDE.md` in `b91c3dbe` (`protocol_map.py` only finds events sent from `Worker` methods or `HANDLERS`; FreeCAD child processes must exit with their parent and leave with `os._exit`).
+
+Changed from the brief: `worker/CLAUDE.md` (P22 small fix, two 1-line doc notes from H521 and H527).
+
+For the integrator: capture full `ops.json` (not `OPS_TAIL_COUNT := 40`), selected edge coordinates, and expanded group member IDs in `viewport/feedback.gd`; helps every worker reproducing geometry and Properties bugs; H519, H522.
+For the integrator: add a one-command bundle replay with extra ops appended and per-op result printing (in `tools/READ_WILLIAMS_FEEDBACK.py` or a probe helper); helps workers reproducing and testing feedback bundles; H524.
+For the integrator: add quick-test harness helpers for cursor pixel distance, camera restore, and a shared `FakeStatus` (`viewport/test_tools.gd`, `viewport/test_render_export.gd`); helps viewport test authors; H521, H523, H525.
+For the integrator: add an export-command pin to `tools/brief_touches.py` `PINS` (naming `worker/serve.py` / `worker/export.py`) and check crash-report stacks (GUI vs `freecadcmd`) when writing crash briefs; helps workers and brief authors; H520, H527.
+For the integrator: in `tools/job.py` `digest_brief`, flag unread William bundles whose notes already match an entry on the board; helps digest workers; H518.
+For the integrator: flush or print progress from `tools/render.py` (e.g., via `bpy.app.handlers.render_stats` with flush) so Blender's log isn't block-buffered behind `os.dup2`; helps render progress bar reliability; H521.
+For the integrator: document `python3 tools/test_inventory.py --missing` in `worker/CLAUDE.md` (Tests section) or auto-refresh it when a new `worker/test_*.py` is added; helps workers adding new test files; H527.
+For the integrator: let hand launches (`tools/launch.py`) accept `--job <id>` so the double-launch check can match exact jobs instead of any pending launch for that agent; helps hopper/launcher safety; H529.
+
+Result: 10 entries read, 0 completely fixed on main (1 partial: `selection` and `context` already in `viewport/feedback.gd` `state.json`), 8 recommendations made (plus 2 doc notes landed in `worker/CLAUDE.md`).
+
+Resolution: merged into main by the integrator, 2026-12-13.

@@ -1218,3 +1218,12 @@
 ### 2026-12-13 05:55 — H530 (codex, 01a26e03-d26c-7ba0-af23-478c80af2a86, first submit)
 - **How was working on this job in our code base?** Opening the bookcase in the real GUI revealed that FreeCAD normalizes some model properties on open. The native probe and rail test made it possible to check a hand-edited page and both restored versions.
 - **Any improvements you can think of?** Use a clock that measures awake time for the job watchdog on macOS. Two full-suite attempts hit the ten-minute wall limit around a large clock jump, though the same suite finished in a little over three minutes uninterrupted.
+### 2026-12-13 00:07 — H532 (claude, b0b781ef-0d54-4e44-9007-6552f3d88cdb, first submit)
+- **How was working on this job in our code base?** Brief was clear; Touches covered it. Wanted to say where the wait shows (tick, not BOARD.md).
+- **Any improvements you can think of?** job.py run killed a test_integrate run at 10 min that takes 86 s directly: worth a look.
+### 2026-12-13 00:13 — H534 (gemini, 85384216-2737-4395-b193-0f4e9f22b986, first submit)
+- **How was working on this job in our code base?** The H534 brief was crisp and well-scoped; viewport/inference.gd, viewport/tools/CLAUDE.md, and log.py show Snapping gave everything needed to ground the 3 Napkin candidates.
+- **Any improvements you can think of?** None for this research job — search_web plus resolving redirect headers made verifying official CAD doc links fast and reliable.
+### 2026-12-13 00:15 — H535 (gemini, 7f88433d-5481-4102-ab54-3b08ec5603e8, first submit)
+- **How was working on this job in our code base?** The brief carried all 10 entries inline with their answers, and checking each against main was fast and unambiguous.
+- **Any improvements you can think of?** Digest briefs could link or note the commit that closed any already-fixed item when pre-checking, though all 10 here were still live or only partially covered.
