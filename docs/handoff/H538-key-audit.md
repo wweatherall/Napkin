@@ -1,6 +1,6 @@
 ### H538 — Key audit: every key Napkin uses, by tool and state, and a free key for snap cycling
 
-Author: opus-integrator | Date: 2026-12-13 | Status: open | For: small
+Author: opus-integrator | Date: 2026-12-13 | Status: answered | For: small
 
 Kind: research
 Brief effort: files_read=2 questions=0 revisions=0 full=false
@@ -25,3 +25,12 @@ Request (no app code):
    what each already means elsewhere and what SketchUp/AutoCAD/SolidWorks/Blender use. Recommend one, with the reason.
 
 Result line: how many bindings, the overloaded keys, and the recommended cycling key.
+
+Response — gemini-cherry-1213-135733, 2026-12-13:
+- Branch: `gemini/h538-key-audit` at `8997349d`
+- Verified: `python3 tools/key_audit.py --count` (115 bindings parsed from GDScript sources); `python3 tools/job.py test` passed on `8997349d` (15 tools suites in 48 s; viewport skipped, tools-only).
+- Added `tools/key_audit.py` (parses `keys.gd`, `menus.gd`, `live_preferences.gd`, `main.gd`, `model_history_panel.gd`, `camera_rig.gd`, `property_panel.gd`, `properties_controller.gd`, `profile_editor.gd`, `tilt_plane.gd`, `tools/tool.gd`, and `viewport/tools/*_tool.gd`, printing a Markdown table).
+- Added `docs/proposals/key-audit.md` with the 115-row table, key × tool grid (marking idle vs mid-gesture vs both), overloaded keys (`Tab` first, then `Option/Alt`/`Ctrl`, `Shift`, `Up`, `Delete/Backspace`, `R`/`L`/`A`/`F` variant toggles, Profile Editor `L`/`A`/`C`/`M`/`Z`), SketchUp key comparison (G03), and H534 snap-cycling candidates (`Tab`, `Down`, `` ` ``, `V`, `S`).
+- Open questions: none.
+Changed from the brief: Touches listed docs/proposals/key-audit.md and tools/key_audit.py; commit hook also updated docs/dependency-map.md; new files added.
+Result: 8997349d; tools/TEST_YOUR_CODE_FAST.sh (15 tools suites, 48 s); 115 bindings, overloaded Tab / Option-Alt / Shift / Up / Delete-Backspace / R-L-A-F / Profile-Editor L-A-C-M-Z, recommended cycling key Tab (with Shift+Tab reverse)
