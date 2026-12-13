@@ -1,9 +1,11 @@
 ### H549 — Probe: a reliable proxy for token burn, per job size class (T358)
 
-Author: Claude (integrator) | Date: 2026-12-13 | Status: queued (after H550) | For: large
+Author: Claude (integrator) | Date: 2026-12-13 | Status: answered | For: large
 
 Item: T358
 Completes: T358
+Messages: 16:57 opus-integrator: Use H550's pairs.csv (now on main: merge main in) for request item 4, not H542's categories. A later job, H552, will trace where 28 inherited/nearby faults really came from and add origin_job/origin_cause columns; don't wait for it. Write item 4 so it reruns from pairs.csv, and note in your write-up that those 28 aren't yet credited to their origin.
+
 Kind: investigation
 Brief effort: files_read=4 questions=0 revisions=0 full=false
 
@@ -42,5 +44,15 @@ New files go in a new folder named for this job under probes/. Read-only on `.gi
 Checks: the probe reruns end to end from its README; `tools/TEST_YOUR_CODE_FAST.sh`.
 
 Response —
+Followed the integrator's note: item 4 runs directly from H550's `probes/H550-correction-causes/pairs.csv` (already on our base commit `bb108c2a`, not H542's `(a)/(b)/(c)` categories) and notes in `docs/proposals/T358-token-burn-proxy.md` that the 28 `inherited`/`nearby` faults are not yet credited to their origin (awaiting H552).
+
+Built a pure-Python rerunnable probe in `probes/H549-token-burn-proxy/` (`extract_tokens.py`, `extract_features.py`, `analyze.py`, `README.md`) and replaced the draft in `docs/proposals/T358-token-burn-proxy.md` (no changes to `probes/H542-job-quality/extract_jobs.py` or `tools/hopper_settings.toml`):
+1. **Token audit:** 443 of 505 merged jobs have usable real token counts (zero quota-percent backfill: Claude 180/189, Gemini 189/191, Codex 73/110 [53 with API turns], joint 1/1, unknown 0/14). Fixed two log traps: Claude's `napkin-usage.jsonl` only logs last-turn context (read transcripts directly), and `reading_cost.py` overcounted Codex ~50x by interleaving `token_usage_record` and `token_count` (read `event_msg/token_count` alone).
+2. **Pre-job proxies & newest-20% chronological holdout (train 354, holdout 89):** No pre-job proxy is reliable for exact token burn (best holds at `holdout R² = +0.353`, median error `1.64x`, and `For: large` median burn drifted 2.4x downward in the newest 20% from 15.5M to 6.3M). However, `log1p(touches_total_files) + h542_rubric` is a reliable ranker (`holdout rho = +0.604` without model, `+0.594` with model; holds inside every size class: `small +0.62`, `medium +0.45`, `large +0.60`) and beats `For:` alone (`+0.46`). `brief_words` overfits (`+0.240 -> -0.104`). Model burn multipliers vs Hydrogen: Neon `1.50x`, Sonnet `1.55x`, Opus `1.83x`, Sol `2.54x`.
+3. **Bug fixes vs features at matched `Touches:` size:** Bug fixes are not cheaper (`0.90x` regression-adjusted overall; `0.93x` at 1 file, `1.13x` at 2–3 files, `0.64x` at 4+ files) and carry the same `coder+brief` fault density per 1,000 app lines added (`0.37` vs `0.36/1kL`; `1.47` vs `0.90/1kL` for `coder+brief+william` in `pairs.csv`), looking safer per job (`0.023` vs `0.102`) only because their diffs are 4.5x smaller.
+4. **Hand check (15 worst misses):** 8 of 10 worst over-burns had 2 sessions (returns/debug loops, 135–454 turns), 3 of 10 were probes/scenarios with `0` app-code files, and 4 of 5 worst under-burns were mechanical 5–13 file edits finished in 10–19 turns.
+5. **Formula & routing:** `log10(tokens) = 6.2731 + 0.1235*ln(1+n_files) + 0.0836*rubric` (with optional model offsets). Sit beside `For:` as an advisory mismatch flag; do not replace `For:`.
+
+Result: Built rerunnable token-burn probe in `probes/H549-token-burn-proxy/` (443/505 merged jobs with real token counts) and wrote `docs/proposals/T358-token-burn-proxy.md`: no pre-job proxy reliably predicts exact burn (`holdout R² = 0.353`, median error `1.64x`), but `log1p(touches_total_files) + h542_rubric` reliably ranks jobs (`holdout rho = +0.604`, holding in all 3 size classes) and should sit beside `For:` as a mismatch flag; at matched `Touches:` size, bug fixes are as costly (`0.90x`, `1.13x` at 2–3 files) and as risky per line (`0.37` vs `0.36` `coder+brief`/1kL on H550 `pairs.csv`) as features. End-to-end probe rerun and `tools/TEST_YOUR_CODE_FAST.sh` passed (536 passed, 0 failed).
 
 Resolution:
