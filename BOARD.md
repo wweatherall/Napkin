@@ -89,7 +89,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H539 | medium | **Done**: for review (gemini) | Move, Copy and Mirror: Tab cycles the moving board's snap point; the board follows; the grab hand | [H539](docs/handoff/H539-snap-cycling.md) |  |
 
 <!-- end of job table -->
 

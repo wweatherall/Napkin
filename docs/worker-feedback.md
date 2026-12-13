@@ -1256,3 +1256,7 @@
 ### 2026-12-13 06:05 — H537 (gemini, de8a86cc-70ab-4d0b-9ed9-54e7b70d970e, first submit)
 - **How was working on this job in our code base?** Smooth and well-scoped; having all six fixes clearly itemized in the brief with exact Touches made one-commit-per-fix straightforward, and TEST_YOUR_CODE_FAST.sh verified everything cleanly.
 - **Any improvements you can think of?** None noticed—test_inventory.refresh_missing() was already wired into mutate.py, so removing the stale-inventory failure on ROOT in test_test_inventory.py was the only missing piece.
+
+### 2026-12-13 15:20 — H539 (gemini, 9176bd6e-e08c-4bdc-bb96-1c51100360eb, first submit)
+- **How was working on this job in our code base?** Implemented H539 cleanly: Tab/Shift+Tab snap cycling in Move/Copy/Mirror, board jumps to keep held point under cursor, snap dot and Holding tooltip, macOS hand cursors via UiCapability.set_cursor, and quick tests + screenshot.
+- **Any improvements you can think of?** harness._key_shift(KEY_TAB) is needed for Shift+Tab in quick tests (harness._key_state(KEY_SHIFT, true) + harness._key(KEY_TAB) doesn't set shift_pressed on the key event).

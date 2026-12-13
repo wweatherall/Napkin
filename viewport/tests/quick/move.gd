@@ -171,6 +171,7 @@ func run() -> void:
 	await _drawing_face_moves()
 	await _shortcut_entered_copy()
 	await _check_tilted_face()
+	await _check_tab_snap_cycling()
 
 
 func _redo_draft() -> void:
@@ -659,4 +660,114 @@ func _check_tilted_face() -> void:
 	var got := Vector3(op.get("plane", {}).get("on", op.get("plane", {})).get("normal", [9, 9, 9])[0], op.get("plane", {}).get("on", op.get("plane", {})).get("normal", [9, 9, 9])[1], op.get("plane", {}).get("on", op.get("plane", {})).get("normal", [9, 9, 9])[2])
 	harness._ok("a mirror on a tilted board's face carries its unrounded direction (1e-5)",
 		op.type == "mirror" and got.distance_to(want) < 0.00001, [op, want])
+
+
+func _check_tab_snap_cycling() -> void:
+	"""H539: Tab cycles grab -> inside -> middle -> outside, board follows, cursor hand, Mirror memory."""
+	await harness._fresh("move_tab_snap", harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18))
+		+ harness._plank(2, Vector3(250, 0, 0), Vector3(100, 50, 18)))
+	await harness._view(Vector3(175, 25, 0), -30, -45, 1.4)
+	var b1 := harness.id("b1")
+	var tool = m.tools["move"]
+	m.set_tool("move")
+	await harness._drag_to(Vector3(-100, -100, 0), 2)
+	var arrow_ok := Input.get_current_cursor_shape() == Input.CURSOR_ARROW
+	await harness._drag_to(Vector3(20, 25, 18), 2)
+	var open_ok := Input.get_current_cursor_shape() == Input.CURSOR_CAN_DROP
+	harness._ok("Move cursor shows arrow on empty space and open hand over a board", arrow_ok and open_ok,
+		[arrow_ok, open_ok, Input.get_current_cursor_shape()])
+
+	await harness._grab(Vector3(20, 25, 18))
+	var closed_ok := Input.get_current_cursor_shape() == Input.CURSOR_DRAG
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(250, 25, 18), 4)
+	var cursor_before: Vector2 = m.cursor2d.position
+	var v_grab: Vector3 = m.move_state.get("vec", Vector3.ZERO)
+	await harness._key(KEY_TAB)
+	var v_in: Vector3 = m.move_state.get("vec", Vector3.ZERO)
+	var tip_in: String = tool.tip()
+	await harness._key(KEY_TAB)
+	var v_mid: Vector3 = m.move_state.get("vec", Vector3.ZERO)
+	var tip_mid: String = tool.tip()
+	var shot_dir := ProjectSettings.globalize_path("res://../probes/H539-snap-cycling")
+	DirAccess.make_dir_recursive_absolute(shot_dir)
+	await harness._frames(2)
+	m.get_viewport().get_texture().get_image().save_png(shot_dir.path_join("tab-middle-plane.png"))
+	await harness._key(KEY_TAB)
+	var v_out: Vector3 = m.move_state.get("vec", Vector3.ZERO)
+	var tip_out: String = tool.tip()
+	await harness._key_shift(KEY_TAB)
+	var v_back: Vector3 = m.move_state.get("vec", Vector3.ZERO)
+	var cursor_same := m.cursor2d.position == cursor_before
+	harness._ok("Tab cycles grab/inside/middle/outside, Shift+Tab goes back, cursor stays put, closed hand while held",
+		closed_ok and cursor_same
+		and is_equal_approx(v_grab.x, 230.0) and is_equal_approx(v_in.x, 150.0)
+		and is_equal_approx(v_mid.x, 200.0) and is_equal_approx(v_out.x, 250.0)
+		and is_equal_approx(v_back.x, 200.0)
+		and "Holding: inside face" in tip_in and "Holding: middle plane" in tip_mid and "Holding: outside face" in tip_out,
+		[closed_ok, cursor_same, v_grab.x, v_in.x, v_mid.x, v_out.x, v_back.x, tip_mid])
+
+	# Commit middle plane landing (currently at middle) and verify reset to grab point on next move.
+	await harness._press()
+	await harness._wait_wave()
+	var mid_box := harness._bbox(b1)
+	m.undo()
+	await harness._wait_wave()
+
+	await harness._grab(Vector3(20, 25, 18))
+	var reset_to_grab: bool = tool.tip().find("Holding:") < 0
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(250, 25, 18), 4)
+	await harness._press()
+	await harness._wait_wave()
+	var grab_box := harness._bbox(b1)
+	m.undo()
+	await harness._wait_wave()
+
+	await harness._grab(Vector3(20, 25, 18))
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(250, 25, 18), 4)
+	await harness._key(KEY_TAB) # inside
+	await harness._press()
+	await harness._wait_wave()
+	var in_box := harness._bbox(b1)
+	m.undo()
+	await harness._wait_wave()
+
+	await harness._grab(Vector3(20, 25, 18))
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(250, 25, 18), 4)
+	await harness._key(KEY_TAB); await harness._key(KEY_TAB); await harness._key(KEY_TAB) # outside
+	await harness._press()
+	await harness._wait_wave()
+	var out_box := harness._bbox(b1)
+	m.undo()
+	await harness._wait_wave()
+
+	harness._ok("All four landings measure as expected and Move resets to grab point after commit",
+		reset_to_grab
+		and [grab_box[0], grab_box[3]] == [230.0, 330.0]
+		and [in_box[0], in_box[3]] == [150.0, 250.0]
+		and [mid_box[0], mid_box[3]] == [200.0, 300.0]
+		and [out_box[0], out_box[3]] == [250.0, 350.0],
+		[reset_to_grab, grab_box, in_box, mid_box, out_box])
+
+	# Mirror: starts at mirror_plane, remembers last choice while Move stays active, clears on model switch.
+	await harness._grab(Vector3(20, 25, 18))
+	await harness._key_state(KEY_SHIFT, true)
+	await harness._key_state(KEY_SHIFT, false)
+	var mirror_start_ok: bool = tool.mirror and tool.mirror_snap == "mirror_plane"
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(250, 25, 18), 4)
+	await harness._key(KEY_TAB) # inside
+	await harness._press()
+	await harness._wait_wave()
+	var mirror_in_box := harness._bbox(b1)
+	var mirror_remembered: bool = tool.mirror_snap == "inside"
+	m.files.reset_model_state()
+	var mirror_cleared: bool = tool.mirror_snap == "mirror_plane"
+	harness._ok("Mirror starts at mirror plane, lands inside on Tab, remembers choice while active, clears on model switch",
+		mirror_start_ok and [mirror_in_box[0], mirror_in_box[3]] == [250.0, 350.0]
+		and mirror_remembered and mirror_cleared,
+		[mirror_start_ok, mirror_in_box, mirror_remembered, mirror_cleared])
 
