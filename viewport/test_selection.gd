@@ -237,6 +237,18 @@ func _init() -> void:
 		"solo": [Selection.MODEL_LEVEL],
 	})
 	check("loose linked copy has no outside (I103 3)", not s.outside_push_scope("leg1") and not s.outside_push_scope("leg2"))
+	s.set_boards([{"id": "m1", "assembly": "am", "assembly_kind": "mirror", "family": "fm"},
+		{"id": "m2", "assembly": "am", "assembly_kind": "mirror", "family": "fm", "mirror_plane": [[0, 0, 0], [1, 0, 0]]}])
+	check("a mirror group's boards have no outside scope: cuts and new boards on them go through (H524)",
+		not s.outside_push_scope("m1") and not s.outside_push_scope("m2"))
+	s.set_boards([
+		{"id": "g1", "assembly": "a_out"},
+		{"id": "g2", "assembly": "a_in"},
+		{"id": "g3", "assembly": "a_in"},
+		{"id": "leg1", "family": "f_leg"},
+		{"id": "leg2", "family": "f_leg"},
+		{"id": "solo"},
+	])
 	check("cut_reach on loose board is empty", s.cut_reach("solo").is_empty())
 	check("cut_reach from outside reaches outermost group including nested group",
 		sorted(s.cut_reach("g1")) == ["g1", "g2", "g3"] and sorted(s.cut_reach("g2")) == ["g1", "g2", "g3"])
