@@ -1300,3 +1300,7 @@
 ### 2026-12-13 17:07 — H551 (gemini, a73acc88-afba-4a4f-b49b-9209468d2753, first submit)
 - **How was working on this job in our code base?** Clean, fast digest job: all 10 entries (H540-H548, H550) were inline in the brief with exact keys in docs/worker-feedback.md, making verification against main straightforward.
 - **Any improvements you can think of?** Nothing blocked this job.
+
+### 2026-12-13 17:28 — H554 (gemini, a9d1610a-73bb-44c9-ad90-60755662b2ae, first submit)
+- **How was working on this job in our code base?** The brief was crisp and well-scoped, with exact monitor history paths and clear reuse instructions for H549's extract_tokens.py and analyze.py. Two real-data surprises worth noting: (1) both claude-usage and agy-usage-monitor history.jsonl have stale-cache upward echoes within an epoch that need a running-minimum envelope before differencing, and (2) 14 multi-provider jobs (notably H530/H531 starting on Codex Astra and finishing on Gemini Hydrogen) must split quota by provider so Astra's ~15-22% burn isn't billed to Hydrogen.
+- **Any improvements you can think of?** napkin-usage.jsonl currently tags Gemini and Codex jobs as shared-int whenever the Claude integrator is running, even though they are on completely separate provider quotas; recording provider-scoped concurrency (same-provider overlap only) would make raw monitor deltas directly usable on ~55 solo jobs without needing a full-disk transcript scan.
