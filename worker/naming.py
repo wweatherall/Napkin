@@ -324,9 +324,14 @@ class ModelNames:
     def row_name(self, row):
         if not hasattr(row, "SSOp"):
             return row.Label
-        named_after = {"host": row_host(row), "base": getattr(row, "Base", None), None: None}[row_answers(row).named_after]
-        base_label = getattr(named_after, "Label", "")
-        defaults = (_row_label(row), f"{base_label} row") if base_label else (_row_label(row),)
+        answers = row_answers(row)
+        named_after = {"host": row_host(row), "base": getattr(row, "Base", None), None: None}[answers.named_after]
+        source = self.bodies.get(getattr(row, "SSSource", ""))
+        defaults = [_row_label(row)]
+        if answers.label_suffix:
+            for obj in (named_after, source):
+                if label := getattr(obj, "Label", ""):
+                    defaults.append(f"{label} {answers.label_suffix}")
         if label := self._given(row, ("row", row.SSSource), *defaults):
             return label
         member = self._row_member(row)
