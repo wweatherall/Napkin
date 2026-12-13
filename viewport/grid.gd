@@ -6,6 +6,7 @@ extends Node
 const PreferenceDefaults := preload("res://preferences.gd").DEFAULTS["tuning"]
 const Units := preload("res://units.gd")
 const Geo := preload("res://tool_geometry.gd")
+const Palette := preload("res://palette.gd")
 const LINE_SHADER := preload("res://line.gdshader")
 const GRID_LINE_PX := 1.0  # tunable: Width of grid lines, in points. (W12)
 const GRID_MIN_PX := 8.0        # minimum on-screen spacing between grid lines before stepping up the unit ladder
@@ -80,10 +81,56 @@ void fragment() {
 }
 """
 
+const SURFACE_GRID_SHADER_CODE := """
+// H526: the faint grid on the face under the cursor. Lines lie where the snapped coordinates are multiples of the
+// step (the two axes the face's normal doesn't point along, as Inference.on_grid snaps them), fading out from the cursor.
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
+
+uniform vec4 color : source_color = vec4(0.25, 0.32, 0.45, 0.5);
+uniform float bias = 0.001;
+uniform float width_px = 1.0;
+uniform float step_mm = 10.0;
+uniform vec3 axes = vec3(1.0, 1.0, 0.0);      // 1 on the model axes that snap
+uniform vec3 centre_mm = vec3(0.0);
+uniform float radius_mm = 100.0;
+
+varying vec3 world_pos;
+
+void vertex() {
+	vec4 wp = MODEL_MATRIX * vec4(VERTEX, 1.0);
+	world_pos = wp.xyz;
+	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	v.xyz *= (1.0 - bias);
+	POSITION = PROJECTION_MATRIX * v;
+}
+
+void fragment() {
+	vec3 mm = vec3(world_pos.x, -world_pos.z, world_pos.y) * 1000.0;
+	float a = 0.0;
+	for (int i = 0; i < 3; i++) {
+		if (axes[i] > 0.5) {
+			float fw = max(fwidth(mm[i]), 1e-5);
+			float d = abs(fract(mm[i] / step_mm - 0.5) - 0.5) * step_mm / fw;
+			float cov = clamp(width_px * 0.5 + 0.5 - d, 0.0, 1.0);
+			float nyquist = 1.0 - smoothstep(step_mm * 0.18, step_mm * 0.48, fw);
+			a = max(a, cov * nyquist);
+		}
+	}
+	a *= 1.0 - smoothstep(radius_mm * 0.25, radius_mm, length(mm - centre_mm));
+	ALBEDO = color.rgb;
+	ALPHA = a * color.a;
+}
+"""
+const SURFACE_GRID_PX := 130.0   # tunable: how far from the cursor the surface grid reaches, in screen pixels (H526)
+
 signal snap_step_shown(step: float)
 
 var pres   # the presenter: m (line_scale, overlay_bias), lines, set_dash_zoom
 var current_units: Callable
+var snaps_to_grid: Callable = func() -> bool: return true   # the window's grid toggle (H526)
+var _surface: MeshInstance3D
+var _surface_mat: ShaderMaterial
 var grid_min_px := GRID_MIN_PX
 var grid_fade_range := GRID_FADE_RANGE
 var _grid_mat: ShaderMaterial
@@ -213,3 +260,49 @@ func _set_grid_levels(ladder: Array, fades: PackedFloat32Array) -> void:
 		finer_fade = fade
 	_grid_mat.set_shader_parameter("grid_spacings_mm", PackedFloat32Array(ladder))
 	_grid_mat.set_shader_parameter("grid_styles", styles)
+
+
+## H526: a faint grid of `step` mm on the face at `point` (model mm) with unit `normal`, lines where the snap puts the
+## point, fading out from the cursor over SURFACE_GRID_PX of screen. Hidden when grid snap is off or `step` is not > 0.
+func show_surface(point: Vector3, normal: Vector3, step: float) -> void:
+	var cam: Camera3D = get_viewport().get_camera_3d() if get_viewport() != null else null
+	if not snaps_to_grid.call() or step <= 0.0 or cam == null or normal.length() < 0.5:
+		hide_surface()
+		return
+	if _surface == null:
+		_surface = MeshInstance3D.new()
+		_surface.name = "SurfaceGrid"
+		_surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var quad := QuadMesh.new()
+		quad.size = Vector2(2.0, 2.0)
+		_surface_mat = ShaderMaterial.new()
+		_surface_mat.shader = Shader.new()
+		_surface_mat.shader.code = SURFACE_GRID_SHADER_CODE
+		_surface_mat.set_shader_parameter("color", Palette.SURFACE_GRID)
+		_surface_mat.set_shader_parameter("bias", pres.m.overlay_bias)
+		_surface_mat.set_shader_parameter("width_px", GRID_LINE_PX * pres.m.line_scale)
+		quad.material = _surface_mat
+		_surface.mesh = quad
+		add_child(_surface)
+	var centre := Geo.m2g(point)
+	var vp_h := maxf(240.0, float(get_viewport().get_visible_rect().size.y))
+	var mm_per_px := 2.0 * cam.global_position.distance_to(centre) * tan(deg_to_rad(cam.fov * 0.5)) / vp_h * 1000.0
+	var radius_mm := SURFACE_GRID_PX * mm_per_px
+	var n := Geo.m2g(normal.normalized()).normalized()
+	var u := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized()
+	var r := radius_mm * 0.001
+	_surface.global_transform = Transform3D(Basis(u * r, n.cross(u) * r, n), centre)
+	var axes := Vector3(float(absf(normal.x) < 0.5), float(absf(normal.y) < 0.5), float(absf(normal.z) < 0.5))
+	_surface_mat.set_shader_parameter("axes", axes)
+	_surface_mat.set_shader_parameter("step_mm", step)
+	_surface_mat.set_shader_parameter("centre_mm", point)
+	_surface_mat.set_shader_parameter("radius_mm", radius_mm)
+	_surface.visible = true
+
+
+func hide_surface() -> void:
+	if _surface != null and _surface.visible: _surface.visible = false
+
+
+func surface_shown() -> bool:
+	return _surface != null and _surface.visible
