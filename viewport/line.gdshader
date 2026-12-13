@@ -17,6 +17,10 @@ uniform float dash_zoom = 0.0;         // log4(camera dist): drives hierarchical
 uniform float gap_frac = 0.0;
 uniform float gap_steps_mm[8];
 uniform float gap_minor_fade = 1.0;
+// H525: guides. gap_fades[i] (when gap_use_fades) is how far level i's gaps have faded in, as the grid's finer lines
+// do, in place of gap_minor_fade; every level's gaps sit at multiples of its step from end A, fixed in model space.
+uniform bool gap_use_fades = false;
+uniform float gap_fades[8];
 
 varying float side;
 varying float half_px;
@@ -45,8 +49,8 @@ void fragment() {
 	if (dash_px > 0.0) a *= fractal_dash_coverage(dash_dw / dash_w, dash_px, gap_px, dash_zoom);
 	if (gap_frac > 0.0) {
 		float mm_px = max(length(vec2(dFdx(along_mm), dFdy(along_mm))), 1e-6);
-		float gap = round_gap_coverage(along_mm, mm_px, gap_steps_mm[0], gap_frac) * gap_minor_fade;
-		for (int i = 1; i < 8; i++) gap = max(gap, round_gap_coverage(along_mm, mm_px, gap_steps_mm[i], gap_frac));
+		float gap = round_gap_coverage(along_mm, mm_px, gap_steps_mm[0], gap_frac) * (gap_use_fades ? gap_fades[0] : gap_minor_fade);
+		for (int i = 1; i < 8; i++) gap = max(gap, round_gap_coverage(along_mm, mm_px, gap_steps_mm[i], gap_frac) * (gap_use_fades ? gap_fades[i] : 1.0));
 		a *= 1.0 - gap;
 	}
 	if (fade_end > fade_start) a *= 1.0 - smoothstep(fade_start, fade_end, view_dist);
