@@ -10,7 +10,7 @@ Brief effort: files_read=2 questions=0 revisions=0 full=false
 References: H507 follow-up. `viewport/menus.gd` tries `SLICERS` in order (D03: Cura first) to open a 3MF; the list is a
 constant, so someone whose slicer isn't on it, or who prefers another first, can't change it.
 
-Touches: viewport/preferences.gd, viewport/menus.gd, viewport/test_preferences.gd
+Touches: viewport/preferences.gd, viewport/menus.gd, viewport/test_preferences.gd, viewport/tests/quick/preferences.gd
 
 Request:
 1. `preferences.gd`: a top-level `"slicers"` in `DEFAULTS` (today's list, in today's order) beside `units` and `tuning`,
