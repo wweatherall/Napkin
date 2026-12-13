@@ -214,6 +214,8 @@ func vcb_value() -> String:
 
 func tip() -> String:
 	if state.get("active", false) and mirror and state.get("mir_face", "") != "":
+		if state.get("mir_middle", false):
+			return "Mirror%s across the middle of %s\ntype a distance to stand the plane off it" % [" + copy" if copy else "", state["mir_face"]]
 		return "Mirror%s across %s's face\ntype a distance to stand the plane off it" % [" + copy" if copy else "", state["mir_face"]]
 	if state.get("active", false) and mirror and state.has("mir_c"):
 		var g := _mirror_face_gap(state["mir_ax"], state["mir_c"])
@@ -258,12 +260,45 @@ func _face_plane_under_cursor() -> Dictionary:
 	var p := ctx.pick.hit(ctx.pick.cursor())
 	var b: String = p.get("body", "")
 	if not p.get("hit", false) or b == "" or b == state["body"] or state.get("unit", {}).get("bodies", []).has(b): return {}
+	var mid := _middle_plane_near(b, p)
+	if not mid.is_empty(): return mid
 	return {"p": p["point"], "n": Geo.clean_normal(p["normal"]), "body": b}
+
+
+const MIDDLE_SNAP_PX := 8.0
+
+
+func _middle_plane_near(body: String, p: Dictionary) -> Dictionary:
+	"""H523: the plane through the middle of a board, on x, y or z, when the cursor is within a few pixels of
+	where it crosses the face under the cursor (as I104 snaps lines to middles). Its normal faces the cursor's side."""
+	var tris: PackedVector3Array = ctx.model.triangles(body)
+	if tris.is_empty(): return {}
+	var lo := Vector3(INF, INF, INF); var hi := -lo
+	for q in tris: lo = lo.min(q); hi = hi.max(q)
+	var pt: Vector3 = p["point"]
+	var here: Dictionary = ctx.pick.project(pt)
+	var best := {}
+	var best_gap := MIDDLE_SNAP_PX
+	var fn: Vector3 = Geo.clean_normal(p["normal"])
+	for ax in 3:
+		if absf(fn[ax]) > 0.5: continue                       # the face's own thickness is reached from a side face
+		var c: float = (lo[ax] + hi[ax]) * 0.5
+		var on := pt
+		on[ax] = c
+		var there: Dictionary = ctx.pick.project(on)
+		if there.get("behind", true) or here.get("behind", true): continue
+		var gap: float = (here["screen"] as Vector2).distance_to(there["screen"])
+		if gap >= best_gap: continue
+		best_gap = gap
+		var n := Geo.axis_vector(ax) * (1.0 if pt[ax] >= c else -1.0)
+		best = {"p": on, "n": n, "body": body, "middle": true}
+	return best
 
 
 func _preview_mirror_move() -> void:
 	var fp := _face_plane_under_cursor()
 	state["mir_face"] = fp.get("body", "")
+	state["mir_middle"] = fp.get("middle", false)
 	if not fp.is_empty():
 		_preview_mirror_plane(fp["p"], fp["n"])
 		return
