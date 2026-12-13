@@ -24,3 +24,11 @@ Request:
 3. A quick-test step: a small board on top of a long one, mirrored across the long one's middle, lands symmetric.
 
 Result line: the snap, and what changed for the old way.
+
+### Response (claude-walnut-1212-194833, 2026-12-12)
+Branch claude/h523-mirror-plane-middle, commit 3bcb5ad4. Quick test green (viewport and features). New quick section `middleplane` (faceplane.gd): a 30 mm board on a 300 mm board, mirrored with Shift+Option across the long board's middle, lands at x 250..280.
+Mirror hovering a board now snaps the plane to the board's middle on x, y or z when the cursor is within 8 px of where that middle plane crosses the face under it (`move_tool.gd _middle_plane_near`); the tip says "across the middle of bN", a typed distance stands the plane off it on the cursor's side. A face's own thickness middle is reached from a side face.
+Changed from the brief: it asked for group and selection bounds and a dashed one-per-axis plane; I did single boards only and drew the usual plane ghost; kept small (C03), groups and selections left.
+Behaviour choices: the middle line wins over the face plane only within 8 px of it, so faces stay reachable (G03, I104).
+Follow-up: middle planes of a group's or selection's bounds; cycling the axis when two middles are close.
+Result: 3bcb5ad4; quick green; Mirror snaps to a board's middle plane, the old face-and-distance way is unchanged except that pointing at a face's exact middle now takes the middle plane (faceplane test aims 303,5 on a wider board).
