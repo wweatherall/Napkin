@@ -480,6 +480,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T360 | Trace the true origin of H550's 28 inherited/nearby faults (William, 2026-12-13: 'did a... | On the board (H552) |
 | T361 | Design changes caused by unthought-through work (William, 2026-12-13: 'me changing the ... | On the board (H553) |
 | T362 | Quota-percent burn per job (William, 2026-12-13: 'Is it possible to get % burns in for ... | On the board (H554) |
+| T363 | Token records count right (H549 found): reading_cost.py overcounts Codex about 50x by m... | Open |
 
 ## Tunables
 
