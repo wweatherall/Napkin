@@ -1300,3 +1300,7 @@
 ### 2026-12-13 17:07 — H551 (gemini, a73acc88-afba-4a4f-b49b-9209468d2753, first submit)
 - **How was working on this job in our code base?** Clean, fast digest job: all 10 entries (H540-H548, H550) were inline in the brief with exact keys in docs/worker-feedback.md, making verification against main straightforward.
 - **Any improvements you can think of?** Nothing blocked this job.
+
+### 2026-12-13 17:41 — H555 (gemini, 917df275-e8d5-42bf-a8a9-ad9cb0203cea, first submit)
+- **How was working on this job in our code base?** Clean brief with exact references to H549 and reading_cost.py; checking all 180 Codex rollouts confirmed event_msg/token_count is complete across old and new rollouts.
+- **Any improvements you can think of?** None — scope, tests, and snapshot regeneration all fit together cleanly.
