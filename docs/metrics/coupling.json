@@ -11,19 +11,19 @@
    "H510",
    "H517",
    "H519",
-   "H521"
+   "H521",
+   "H526"
   ]
  },
  "worker/model.py": {
   "changed_with": {
-   "viewport/tools/push_tool.gd": 1,
    "worker/board_kinds.py": 3,
+   "worker/export.py": 1,
+   "worker/naming.py": 1,
    "worker/object_properties.py": 2,
-   "worker/push.py": 2,
    "worker/test_board_kinds.py": 3
   },
   "missed_in": [
-   "H506",
    "H497",
    "H516",
    "H519"
@@ -31,14 +31,13 @@
  },
  "worker/serve.py": {
   "changed_with": {
-   "viewport/tools/push_tool.gd": 1,
+   "docs/follow-ups.md": 1,
+   "viewport/menus.gd": 1,
+   "viewport/ui.gd": 1,
    "worker/export.py": 2,
-   "worker/push.py": 1,
-   "worker/test_export.py": 2,
-   "worker/test_op_contracts.py": 1
+   "worker/test_export.py": 2
   },
   "missed_in": [
-   "H506",
    "H508",
    "H517",
    "H519",
