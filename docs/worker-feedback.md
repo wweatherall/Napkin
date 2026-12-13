@@ -1202,3 +1202,7 @@
 ### 2026-12-12 20:53 — H524 (claude, bb1d03ca-91bb-421a-aa5f-59aa5b78e2f5, first submit)
 - **How was working on this job in our code base?** Bundles' rejections list in session_notes.json named the cause at once; a probe printing each op's result would be a handy tool.
 - **Any improvements you can think of?** tools/job.py run wrapping the quick test worked well; a one-command bundle replay with extra ops appended would have saved my scratch scripts.
+
+### 2026-12-12 21:58 — H525 (claude, 7e8697d3-d212-488e-b794-2143d53ff6c9, first submit)
+- **How was working on this job in our code base?** The brief was clear; the 140507 rule was ambiguous (along vs across the drag) so I picked across and said so in the Response. The existing H440 axis-gap path made the fixed dashes cheap.
+- **Any improvements you can think of?** A quick-test helper that restores the camera after a section moves it would have saved a confusing 9-failure detour (my zoom test left later steps in the wrong view).
