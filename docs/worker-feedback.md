@@ -1274,3 +1274,7 @@
 ### 2026-12-13 16:08 — H543 (gemini, 1adb6e00-4763-4074-8218-63253defeab0, first submit)
 - **How was working on this job in our code base?** none
 - **Any improvements you can think of?** none
+
+### 2026-12-13 16:29 — H545 (gemini, 8cf828c2-67a0-4163-8dfa-46751c0f345a, first submit)
+- **How was working on this job in our code base?** The brief was clear and well-scoped: pointing directly to RowAnswers.named_after and naming.py row_name made the table-driven fix immediate, and noting the mechanical test_board_kinds.py update for the new RowAnswers field was straightforward.
+- **Any improvements you can think of?** Including the expected member name for a component row (when _row_member returns the source body vs an assembly with SSParentArray) in the brief would have saved one test iteration.
