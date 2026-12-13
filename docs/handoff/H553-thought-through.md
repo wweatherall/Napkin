@@ -1,6 +1,6 @@
 ### H553 — Probe: which design changes came from work not thought through, per model (T361)
 
-Author: Claude (integrator) | Date: 2026-12-13 | Status: queued (after H552) | For: large
+Author: Claude (integrator) | Date: 2026-12-13 | Status: open | For: large
 
 Item: T361
 Completes: T361
